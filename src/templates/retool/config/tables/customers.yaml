@@ -1,0 +1,162 @@
+# The trade customers: one record per company that buys from the shop, with
+# its plan, what it spends a month and what it has bought so far. The order
+# count, the lifetime value and the last order are worked out from the orders
+# that link to it, so they are never typed in.
+id: 1
+name: customers
+label: '$t:ui.customer'
+labelPlural: '$t:ui.customers'
+fields:
+  - id: 1
+    name: name
+    label: '$t:ui.name'
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: '$t:ui.billing-email'
+    type: email
+    required: true
+  - id: 3
+    name: plan
+    label: '$t:ui.plan'
+    type: single-select
+    required: true
+    options:
+      - { value: Starter, label: '$t:ui.opt-starter', color: '#7A7F8C' }
+      - { value: Trade, label: '$t:ui.opt-trade', color: '#2F6F57' }
+      - { value: Studio, label: '$t:ui.opt-studio', color: '#5B3FA8' }
+    default: Starter
+  - id: 4
+    name: monthly_revenue
+    label: '$t:ui.monthly-revenue'
+    type: currency
+    currency: EUR
+    precision: 0
+  - id: 5
+    name: country
+    label: '$t:ui.country'
+    type: single-select
+    options:
+      - { value: France, label: '$t:ui.opt-france' }
+      - { value: Belgium, label: '$t:ui.opt-belgium' }
+      - { value: Germany, label: '$t:ui.opt-germany' }
+      - { value: Netherlands, label: '$t:ui.opt-netherlands' }
+      - { value: Spain, label: '$t:ui.opt-spain' }
+      - { value: Italy, label: '$t:ui.opt-italy' }
+  - id: 6
+    name: orders
+    label: '$t:ui.orders'
+    type: relationship
+    relatedTable: orders
+    relationType: one-to-many
+  - id: 7
+    name: order_count
+    label: '$t:ui.order-count'
+    type: count
+    relationshipField: orders
+  - id: 8
+    name: lifetime_value
+    label: '$t:ui.lifetime-value'
+    type: rollup
+    relationshipField: orders
+    relatedField: total
+    aggregation: SUM
+    filters: { field: status, operator: in, value: [Paid, Shipped] }
+  - id: 9
+    name: last_order_at
+    label: '$t:ui.last-order'
+    type: rollup
+    relationshipField: orders
+    relatedField: placed_at
+    aggregation: MAX
+    format: date
+  - id: 10
+    name: notes
+    label: '$t:ui.notes'
+    type: long-text
+  - id: 11
+    name: created_at
+    label: '$t:ui.customer-since'
+    type: created-at
+  # Where the customer takes deliveries: one pin each on the customer map.
+  - id: 12
+    name: location
+    label: '$t:ui.location'
+    type: geolocation
+  - id: 13
+    name: city
+    label: '$t:ui.city'
+    type: single-line-text
+  # Invoiced without VAT (an exempt public body or an export customer).
+  - id: 14
+    name: vat_exempt
+    label: '$t:ui.vat-exempt'
+    type: checkbox
+  # The customer's own people who sign in to the portal. A contact reads the
+  # orders of her company and of no other (the row rule in orders.yaml).
+  - id: 15
+    name: contacts
+    label: '$t:ui.portal-contacts'
+    type: user
+    allowMultiple: true
+
+views:
+  - id: customers_all
+    name: All customers
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  - id: customers_top
+    name: Top spenders
+    sorts:
+      - { field: lifetime_value, direction: desc }
+  - id: customers_by_plan
+    name: By plan
+    sorts:
+      - { field: name, direction: asc }
+    groupBy:
+      field: plan
+
+# The team reads the customers; ops, finance and admins add and edit them, and
+# only an admin deletes one, since its orders point at it. A customer contact
+# reads none of them: the comments on a customer are the team's, and whoever
+# may read a record reads every comment on it, so a contact is kept off the
+# table entirely. Her portal reads her orders, which name her company.
+
+# A thread on each customer: the team notes what was agreed, mentions a
+# teammate, and the customer's page shows it under Comments.
+comments: { threading: true }
+
+permissions:
+  read: [admin, finance, ops, viewer]
+  create: [admin, finance, ops]
+  update: [admin, finance, ops]
+  delete: [admin]
+  # The team comments on a customer; a viewer reads the thread.
+  comment: [admin, finance, ops]
+  # What the team writes about a customer stays with the team: a customer
+  # contact reading her own company on the portal sees neither.
+  fields:
+    - field: notes
+      read: [admin, finance, ops, viewer]
+    - field: monthly_revenue
+      read: [admin, finance, ops, viewer]
+    # Figures over the customer's orders and its portal contacts are the
+    # team's, so a contact reading her own company sees neither.
+    - field: order_count
+      read: [admin, finance, ops, viewer]
+    - field: lifetime_value
+      read: [admin, finance, ops, viewer]
+    - field: last_order_at
+      read: [admin, finance, ops, viewer]
+    - field: contacts
+      read: [admin, finance, ops, viewer]
+      write: [admin]
+
+# Readable by the support desk's assistant and, once MCP_ENABLED is set, by
+# the team's own AI client over MCP. Read only: nothing is written that way.
+aiAccess:
+  description: >-
+    The trade customers: plan, country and city, and their order count and lifetime value. Use this when someone asks about a customer or what it has bought.
+  operations: [list, read]

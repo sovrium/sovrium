@@ -24,27 +24,24 @@
 
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
-import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { linkedAttachmentsFor } from '@/application/use-cases/buckets/attachment-link-withholding'
+import { writeOnlyBlock } from '@/domain/models/app/tables/field-read-filter-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { languageMergesIn } from '@/domain/models/app/tables/translatable-write-service'
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
-import { enrichRecordWithAttachmentUrls } from './attachment-url-enricher'
 import { applyAuthorshipOverrides } from './authorship-overrides'
+import { cellColorsBlock } from './cell-colors-block'
+import { encryptedColumnsForWrite } from './encrypted-write-columns'
 import { omitFromWriteEcho, writeEchoReaderOf } from './hidden-lookup-omission'
 import { namedAccounts, refuseUnreadableLinkTargets } from './link-target-check'
 import { getManyToManyFieldSpecs } from './many-to-many-fields'
-import { refuseWhenNoSingleIdAddress } from './read-record-programs'
 import { announceRecordWrites } from './record-change-announcement'
-import {
-  mergeManyToManyFields,
-  removedLinksOf,
-  splitManyToManyFields,
-} from './record-link-enrichment'
+import { removedLinksOf, splitManyToManyFields } from './record-link-enrichment'
+import { attachmentUrlsOf, echoedRecord, linkReaderOf } from './record-write-echo'
 import { refuseSelfLinkCycle } from './self-link-cycle-check'
 import { settleSignatureWrites, writeOnceColumnsOf } from './signature-write-once-check'
-import { readWrittenLinkLists } from './to-many-link-reads'
-import { writeOnlyBlock } from './write-only-presence'
+import { refuseWhenNoSingleIdAddress } from './single-record-address-refusal'
 import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -58,13 +55,12 @@ import type {
   ValidationError,
 } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
-import type { TransformedRecord } from '@/domain/models/app/tables/record-transformer-service'
 
 interface CreateRecordConfig {
   readonly session: Readonly<UserSession>
   readonly tableName: string
   readonly fields: Readonly<Record<string, unknown>>
-  readonly app?: App
+  readonly app: App
   readonly userRole?: string
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups?: readonly string[]
@@ -79,82 +75,12 @@ interface CreateRecordConfig {
   readonly linkReader?: LinkReader
 }
 
-/**
- * Whose read rules judge the rows a write links to: the reader the caller
- * named, else the writing session under `userRole`, else nobody — a write with
- * no reader identity (a seed, an automation nobody started) links as the
- * system, checked for existence only.
- */
-const linkReaderOf = (
-  session: Readonly<UserSession>,
-  userRole: string | undefined,
-  linkReader: LinkReader | undefined
-): LinkReader | undefined =>
-  linkReader ?? (userRole === undefined ? undefined : { session, role: userRole })
-
-/**
- * The user fields a write hands back for the caller named by `userRole` and
- * `userGroups`: the record less the fields they may not read, transformed and
- * enriched. `undefined` when no caller is named — the record is then answered
- * as stored.
- */
-const readableEchoFields = (
-  record: Readonly<Record<string, unknown>>,
-  ctx: {
-    readonly app?: App | undefined
-    readonly tableName: string
-    readonly userRole?: string | undefined
-    readonly userGroups?: readonly string[] | undefined
-    readonly enrich?: (record: TransformedRecord) => TransformedRecord
-  }
-): Readonly<TransformedRecord['fields']> | undefined => {
-  const { app, tableName, userRole } = ctx
-  if (app === undefined || userRole === undefined || userRole === '') return undefined
-  const caller = { role: userRole, groups: ctx.userGroups ?? [] }
-  const filtered = filterReadableFields({ app, tableName, caller, record })
-  const transformed = transformRecord(filtered, { app, tableName })
-  return (ctx.enrich === undefined ? transformed : ctx.enrich(transformed)).fields
-}
-
-/**
- * The user fields a write echoes: the record less what the caller may not read,
- * then each many-to-many list the write named, read back as a read lists it.
- */
-const echoedFields = (
-  session: Readonly<UserSession>,
-  echo: {
-    readonly record: Readonly<Record<string, unknown>>
-    readonly transformed: TransformedRecord
-    readonly written: Readonly<Record<string, unknown>>
-    readonly readable: Parameters<typeof readableEchoFields>[1]
-    readonly linkReader?: LinkReader | undefined
-  }
-) =>
+/** A create's new row, written: every check a create makes, then the insert. */
+const insertNewRecord = (config: CreateRecordConfig, fields: Readonly<Record<string, unknown>>) =>
   Effect.gen(function* () {
-    const { app, tableName, userRole } = echo.readable
-    const links = yield* readWrittenLinkLists(app, tableName, echo.transformed.id, {
-      written: echo.written,
-      reader: linkReaderOf(session, userRole, echo.linkReader),
-    })
-    return mergeManyToManyFields(
-      readableEchoFields(echo.record, echo.readable) ?? echo.transformed.fields,
-      echo.transformed.id,
-      links
-    ) as TransformedRecord['fields']
-  })
-
-/** A write echo's attachment fields, given the download URLs a read hands out. */
-const attachmentUrlsOf =
-  (app: App | undefined, tableName: string, origin: string | undefined, env: ProcessEnvShape) =>
-  (rec: TransformedRecord): TransformedRecord =>
-    enrichRecordWithAttachmentUrls(rec, { app, tableName, origin: origin ?? '', env })
-
-export function createRecordProgram(config: CreateRecordConfig) {
-  const { session, tableName, app, userRole, origin } = config
-  const stored = storedValuesIn(app?.tables, tableName, config.fields)
-  const fields = languageMergesIn(app, tableName, stored)
-  return Effect.gen(function* () {
+    const { session, tableName, app, userRole } = config
     const repo = yield* TableRepository
+    const encrypted = yield* encryptedColumnsForWrite(app, tableName, [fields]) // refuses `***`
 
     // Links are judged before anything is written, so a refused one leaves no record.
     yield* refuseUnreadableLinkTargets({
@@ -178,8 +104,14 @@ export function createRecordProgram(config: CreateRecordConfig) {
     )
 
     const accounts = namedAccounts(app, tableName, [fields])
-    const created = yield* repo.createRecord(session, tableName, baseFields, { links, accounts })
+    const written = { links, accounts, encrypted }
+    return yield* repo.createRecord(session, tableName, baseFields, written)
+  })
 
+/** What a create hands back: the new record as its writer may read it. */
+const echoOfNewRecord = (config: CreateRecordConfig, created: Readonly<Record<string, unknown>>) =>
+  Effect.gen(function* () {
+    const { session, tableName, app, userRole, origin } = config
     // The answer holds no more than the writer's own read of the record.
     const [record = created] = yield* omitFromWriteEcho(
       app,
@@ -189,38 +121,80 @@ export function createRecordProgram(config: CreateRecordConfig) {
     )
 
     // Attachment fields carry their download URLs, as a GET or LIST answers them.
-    const enrich = attachmentUrlsOf(app, tableName, origin, yield* ProcessEnv)
+    const enrich = yield* linkedAttachmentsFor(
+      { app, tableName, session, userRole },
+      attachmentUrlsOf(app, tableName, origin, yield* ProcessEnv),
+      transformRecord(record, app ? { app, tableName } : undefined)
+    )
 
     const transformed = enrich(transformRecord(record, app ? { app, tableName } : undefined))
 
-    const filteredFields = yield* echoedFields(session, {
+    const echoed = yield* echoedRecord(session, {
       ...{ record, transformed, written: config.fields, linkReader: config.linkReader },
       readable: { ...config, enrich },
     })
 
-    // System fields at the root, user fields nested (canonical) and flat (`record.file`).
     return {
-      ...filteredFields,
-      id: transformed.id,
-      fields: filteredFields,
-      createdAt: transformed.createdAt,
-      updatedAt: transformed.updatedAt,
-      ...(transformed.createdBy ? { createdBy: transformed.createdBy } : {}),
-      ...(transformed.updatedBy ? { updatedBy: transformed.updatedBy } : {}),
-      ...(transformed.deletedBy ? { deletedBy: transformed.deletedBy } : {}),
+      ...echoed,
       ...writeOnlyBlock({ ...config, record }),
     }
-  }).pipe(announceRecordWrites(app), Effect.withSpan('tables.create-record-program'))
+  })
+
+type InsertNewRecord = ReturnType<typeof insertNewRecord>
+type EchoOfNewRecord = ReturnType<typeof echoOfNewRecord>
+
+/** A create that answers the new record's id only. */
+type CreatedIdProgram = Effect.Effect<
+  { readonly id: string },
+  Effect.Error<InsertNewRecord>,
+  Effect.Services<InsertNewRecord>
+>
+
+/** A create that answers the record as its writer may read it. */
+type CreatedEchoProgram = Effect.Effect<
+  Effect.Success<EchoOfNewRecord>,
+  Effect.Error<InsertNewRecord | EchoOfNewRecord>,
+  Effect.Services<InsertNewRecord | EchoOfNewRecord>
+>
+
+/**
+ * Create one record. `echo: false` is for a writer that reads nothing back but
+ * the new record's id (the seed): the record is written exactly as it is with
+ * the echo, checks, links and announcement included, and only the reads that
+ * build the echo are skipped.
+ */
+// The two answers are aliases of Effect's own type, which reads as Mutable and is exempted
+// by annotation text only; spelled inline, each overload would
+// count as an Effect export of its own in the span census, though only the body opens the span.
+// The echo overload stays LAST: `ReturnType<typeof createRecordProgram>` reads the last signature,
+// and the HTTP create (`record-create-orchestration.ts`) types its errors and services from it.
+/* eslint-disable functional/prefer-immutable-types -- Effect's own type, aliased: see above */
+export function createRecordProgram(
+  config: CreateRecordConfig & { readonly echo: false }
+): CreatedIdProgram
+export function createRecordProgram(config: CreateRecordConfig): CreatedEchoProgram
+/* eslint-enable functional/prefer-immutable-types -- the two overload signatures end here */
+export function createRecordProgram(config: CreateRecordConfig & { readonly echo?: false }) {
+  const { tableName, app } = config
+  const stored = storedValuesIn(app?.tables, tableName, config.fields)
+  const fields = languageMergesIn(app, tableName, stored)
+  const created = insertNewRecord(config, fields)
+  const answer =
+    config.echo === false
+      ? Effect.map(created, (row) => ({ id: String(row.id) }))
+      : Effect.flatMap(created, (row) => echoOfNewRecord(config, row))
+  return answer.pipe(announceRecordWrites(app), Effect.withSpan('tables.create-record-program'))
 }
 
 /** What the base-row write of an update is given. */
 interface BaseRecordUpdate {
   readonly fields: Readonly<Record<string, unknown>>
-  readonly app?: App
+  readonly app: App
   readonly userRole?: string
   readonly linkReader?: LinkReader
   readonly expectedUpdatedAt?: string
   readonly auditContext?: Readonly<Record<string, string>>
+  readonly acceptedProposals?: readonly string[]
   readonly linkLists?: 'replace'
   readonly judge?: InTransactionRuleJudge | undefined
 }
@@ -264,11 +238,12 @@ const resolveUpdatedBaseRecord = (
   Effect.gen(function* () {
     const repo = yield* TableRepository
     const reader = linkReaderOf(session, params.userRole, params.linkReader)
+    const encrypted = yield* encryptedColumnsForWrite(params.app, tableName, [params.fields])
     // Judged before the first write; a key the row already holds is not a new link.
     const held = repo.getRecord(session, tableName, recordId)
     yield* refuseUnreadableLinkTargets({
       ...{ app: params.app, session, tableName, reader },
-      writes: [{ fields: params.fields, held }],
+      writes: [{ fields: params.fields, held, recordId }],
     })
     const { app, fields } = params
     yield* refuseSelfLinkCycle({ app, session, tableName, recordId, fields })
@@ -293,13 +268,14 @@ const resolveUpdatedBaseRecord = (
     if (!writesRow && (yield* repo.getRecord(session, tableName, recordId)) === null) return {}
 
     const unlinks = yield* removedLinksOf({ ...params, tableName, recordId, reader, m2mSpecs })
-    const { expectedUpdatedAt, auditContext, judge } = params
+    const { expectedUpdatedAt, auditContext, acceptedProposals, judge } = params
     return yield* repo.updateRecord(session, tableName, recordId, {
       ...{ fields: baseWithAuthorship, app: params.app, links, unlinks },
-      writeOnce: writeOnceColumnsOf(app, tableName),
+      ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted },
       accounts: namedAccounts(params.app, tableName, [params.fields]),
       ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
       ...(auditContext === undefined ? {} : { auditContext }),
+      ...(acceptedProposals === undefined ? {} : { acceptedProposals }),
       ...(judge === undefined ? {} : { judge }),
     })
   })
@@ -307,7 +283,7 @@ const resolveUpdatedBaseRecord = (
 /** What an update writes, and who the record it hands back is read as. */
 interface UpdateRecordParams {
   readonly fields: Readonly<Record<string, unknown>>
-  readonly app?: App
+  readonly app: App
   readonly userRole?: string
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups?: readonly string[]
@@ -325,6 +301,8 @@ interface UpdateRecordParams {
   readonly expectedUpdatedAt?: string
   /** The surface the change is recorded as made through (a form edit link). */
   readonly auditContext?: Readonly<Record<string, string>>
+  /** The reviewed AI fields whose waiting proposal this update accepts (its history names them). */
+  readonly acceptedProposals?: readonly string[]
   /**
    * `replace`: a many-to-many list in the change is the whole set of links the
    * writer keeps, so the readable links it leaves out are removed. Absent, a
@@ -368,27 +346,21 @@ export function updateRecordProgram(
     )
 
     // Attachment fields carry their download URLs, as the create echo and a read do
-    const enrich = attachmentUrlsOf(params.app, tableName, params.origin, yield* ProcessEnv)
+    const enrich = yield* linkedAttachmentsFor(
+      { app: params.app, tableName, session, userRole: params.userRole },
+      attachmentUrlsOf(params.app, tableName, params.origin, yield* ProcessEnv),
+      transformRecord(record, { app: params.app, tableName })
+    )
     const transformed = enrich(transformRecord(record, { app: params.app, tableName }))
 
-    const filteredFields = yield* echoedFields(session, {
+    const echoed = yield* echoedRecord(session, {
       ...{ record, transformed, written: params.fields, linkReader: params.linkReader },
       readable: { ...params, tableName, enrich },
     })
 
-    // The create echo's envelope: system fields at root, user fields nested and flat.
-    return {
-      ...filteredFields,
-      // A record id reads as a string on every records-API response, as on create.
-      id: transformed.id,
-      fields: filteredFields,
-      createdAt: transformed.createdAt,
-      updatedAt: transformed.updatedAt,
-      ...(transformed.createdBy ? { createdBy: transformed.createdBy } : {}),
-      ...(transformed.updatedBy ? { updatedBy: transformed.updatedBy } : {}),
-      ...(transformed.deletedBy ? { deletedBy: transformed.deletedBy } : {}),
-      ...writeOnlyBlock({ ...params, tableName, record }),
-    }
+    // The colours as they stand once the write is made, those set beside it included.
+    const colours = cellColorsBlock({ ...params, tableName, record: written })
+    return { ...echoed, ...writeOnlyBlock({ ...params, tableName, record }), ...colours }
   }).pipe(
     announceRecordWrites(params.app),
     Effect.withSpan('tables.update-record-program', { attributes: { tableName, recordId } })

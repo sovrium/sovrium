@@ -13,6 +13,8 @@ import { conditionalRead } from '@/presentation/api/runtime/conditional-read'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { effectValidator } from '@/presentation/api/runtime/effect-validator'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import { servesLeanEnvelope } from './envelope-param'
+import { servesListBody } from './list-body-param'
 import { refuseTableWithNoReaderRow } from './readable-table-gate'
 import { servesRecordLanguage } from './record-read-language'
 import { resolveTableReadCaller } from './table-read-caller'
@@ -66,6 +68,9 @@ export function chainViewRoutesMethods<T extends Hono>(honoApp: T, app: App) {
         effectValidator('query', listRecordsQuerySchema),
         // Translatable fields are served in the reader's language, as on the records list.
         servesRecordLanguage(app),
+        servesListBody(app),
+        // `envelope=lean`: each row with its id and the envelope keys `fields` names.
+        servesLeanEnvelope(),
         (c) => handleListViewRecords(c, app)
       )
   )

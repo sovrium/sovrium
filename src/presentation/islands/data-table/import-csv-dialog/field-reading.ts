@@ -7,8 +7,8 @@
 
 import { optionLabel, optionValue } from '@/domain/models/app/tables/select-option'
 import { normalizeHeaderText } from './parser'
-import type { ImportTranslate } from './import-words'
 import type { FieldMeta, FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ImportTranslate } from './import-words'
 
 /** The key and English words naming how a kind of field reads a CSV value. */
 type Reading = readonly [key: string, english: string]
@@ -55,6 +55,15 @@ export function fieldReading(meta: FieldMeta | undefined, t: ImportTranslate): s
 }
 
 /** Whether a field takes ONE of its declared options, so a foreign value must be matched to one. */
+/**
+ * The fields a CSV file must fill: the required ones, less those that declare a
+ * default, which a row leaving them out (no column, or an empty cell) takes.
+ */
+export const fieldsTheFileMustFill = (fieldMeta: FieldMetaMap | undefined): readonly string[] =>
+  Object.entries(fieldMeta ?? {})
+    .filter(([, meta]) => meta.required === true && meta.hasDefault !== true)
+    .map(([name]) => name)
+
 export const isSingleChoice = (meta: FieldMeta | undefined): boolean =>
   (meta?.type === 'single-select' || meta?.type === 'status') && (meta.options?.length ?? 0) > 0
 

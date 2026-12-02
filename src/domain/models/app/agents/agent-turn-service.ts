@@ -33,6 +33,14 @@ export const isAgentActionName = (name: string): boolean => AGENT_ACTIONS.has(na
  */
 export const needsAutomationRun = (action: string): boolean => action.startsWith('state.')
 
+/**
+ * Is this one of the manual tools (`manual.search`, `manual.read`)? They read
+ * the manual the binary carries, never a table, so the agent runtime answers
+ * them itself rather than through an automation handler.
+ */
+export const isManualAction = (action: string): boolean =>
+  action === 'manual.search' || action === 'manual.read'
+
 /** An agent action as the automation engine names its handler: `record.create` → `record`/`create`. */
 export const agentActionKey = (
   action: string
@@ -95,6 +103,46 @@ const ACTION_DESCRIPTIONS: Readonly<Record<string, string>> = {
 }
 
 /**
+ * The manual tools, which name no table: what each does and the one argument
+ * it takes.
+ */
+const MANUAL_TOOLS: Readonly<
+  Record<
+    string,
+    { readonly description: string; readonly argument: string; readonly about: string }
+  >
+> = {
+  'manual.search': {
+    description:
+      'Search the Sovrium manual. Takes `query`; returns at most 5 articles, each with its ' +
+      '`address`, its `title` and an excerpt. Read one with manual.read.',
+    argument: 'query',
+    about: 'The words to look for.',
+  },
+  'manual.read': {
+    description:
+      'Read one article of the Sovrium manual. Takes `address`, as manual.search returns it ' +
+      '(`section/slug`).',
+    argument: 'address',
+    about: 'The article address, such as `section/slug`.',
+  },
+}
+
+/** The tool of a manual action: its argument, and no table. */
+const manualTool = (action: string, tool: (typeof MANUAL_TOOLS)[string]): ChatToolDefinition => ({
+  type: 'function' as const,
+  function: {
+    name: action,
+    description: tool.description,
+    parameters: {
+      type: 'object',
+      properties: { [tool.argument]: { type: 'string', description: tool.about } },
+      required: [tool.argument],
+    },
+  },
+})
+
+/**
  * The tools an agent is offered: one per allowlisted action, scoped to its
  * tables. `tablesFor` names the tables one action's description lists — by
  * default the whole allowlist; a turn answering a person narrows it to the
@@ -108,6 +156,8 @@ export const buildAgentActionTools = (
   const { tools } = agent
   if (tools === undefined) return []
   return tools.actions.map((action) => {
+    const manual = MANUAL_TOOLS[action]
+    if (manual !== undefined) return manualTool(action, manual)
     const named = tablesFor(action)
     const tableList = named.length === 0 ? 'none' : named.join(', ')
     return {

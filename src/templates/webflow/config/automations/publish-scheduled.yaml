@@ -1,0 +1,27 @@
+# At the top of every hour, every Scheduled post whose publish date has come
+# becomes Published, and appears on the blog, on its own page and on the home
+# page at once: a post scheduled for a day goes live in its first hour.
+name: publish-scheduled
+label: Publish the posts whose date has come
+description: Every hour, publish each scheduled post whose publish date has passed.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 * * * *'
+actions:
+  - name: publish
+    type: record
+    operator: update
+    props:
+      table: posts
+      filter:
+        logic: and
+        conditions:
+          - field: status
+            operator: equals
+            value: Scheduled
+          - field: published_at
+            operator: lessThanOrEqual
+            value: '{{now}}'
+      data:
+        status: Published

@@ -1,0 +1,157 @@
+# One order and everything ops and admins may run on it, on any screen: the
+# grid's row menu and the order's sheet both lead here, so a phone (whose grid
+# draws no row menu) reaches every action. Each button waits for its workflow
+# and says how it ended: a failure shows its error alone. Track shipment and
+# Ask the carrier keep the carrier's answer on the order, shown below.
+name: order-actions
+path: /orders/:id/actions
+access:
+  require: [admin, ops]
+  redirectTo: /sign-in
+meta:
+  title: Order actions · Alder & Pine Supply
+  description: Run an order's actions, and read what the carrier last said about it.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.order-actions'
+          - type: container
+            props:
+              className: flex w-full max-w-xl flex-col gap-3 px-5 pb-5 pt-4
+            dataSource:
+              table: orders
+              mode: single
+              param: id
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: $record.reference
+              - type: button
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.make-invoice'
+                action:
+                  type: automation
+                  name: make-invoice
+                  inputData: { recordId: $record.id }
+                  await: true
+                  onSuccess:
+                    toast: { message: '$t:ui.invoice-done' }
+                  onError:
+                    toast: { message: '$t:ui.invoice-failed', variant: error }
+              - type: button
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.check-stock'
+                action:
+                  type: automation
+                  name: check-stock
+                  inputData: { recordId: $record.id }
+                  await: true
+                  onSuccess:
+                    toast: { message: '$t:ui.stock-done' }
+                  onError:
+                    toast: { message: '$t:ui.stock-failed', variant: error }
+              - type: button
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.track-shipment'
+                action:
+                  type: automation
+                  name: track-shipment
+                  inputData: { recordId: $record.id }
+                  await: true
+                  onSuccess:
+                    toast: { message: '$t:ui.carrier-done' }
+                    reload: true
+                  onError:
+                    toast: { message: '$t:ui.carrier-failed', variant: error }
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: '$t:ui.ask-the-carrier-intro'
+              - type: button
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.ask-the-carrier'
+                action:
+                  type: automation
+                  name: carrier-status
+                  inputData: { recordId: $record.id }
+                  await: true
+                  onSuccess:
+                    toast: { message: '$t:ui.the-carrier-answered' }
+                    reload: true
+                  onError:
+                    toast: { message: '$t:ui.carrier-not-asked', variant: error }
+              # Print labels asks first, as the row menu does: the button opens
+              # the question, and Print labels in it runs the labels.
+              - type: button
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.print-labels'
+                action: { action: openDialog, component: print-labels-confirm }
+              - type: dialog
+                props:
+                  id: print-labels-confirm
+                  title: '$t:ui.print-labels-confirm'
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: '$t:ui.print-labels-confirm-message'
+                  - type: button
+                    props:
+                      className: self-start
+                    content: '$t:ui.print-labels'
+                    action:
+                      type: automation
+                      name: print-labels
+                      inputData: { reference: $record.reference }
+                      await: true
+                      onSuccess:
+                        toast: { message: '$t:ui.labels-done' }
+                        close: true
+                      onError:
+                        toast: { message: '$t:ui.labels-failed', variant: error }
+              - type: link
+                props:
+                  href: /orders/$record.id/signature
+                  className: self-start text-sm text-primary underline-offset-4 hover:underline
+                content: '$t:ui.delivery-signature'
+              - type: text
+                element: h3
+                props:
+                  className: pt-2 text-sm font-semibold text-foreground
+                content: '$t:ui.carrier-status'
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-foreground
+                content: $record.carrier_status

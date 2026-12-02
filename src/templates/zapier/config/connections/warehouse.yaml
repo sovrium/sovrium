@@ -1,0 +1,10 @@
+# The warehouse's order endpoint, signed with the key the warehouse gave you.
+# notify-warehouse and resend-to-warehouse both call it, so the address and
+# the key are written once, here.
+name: warehouse
+label: Warehouse
+description: The warehouse's order endpoint. notify-warehouse and resend-to-warehouse call it.
+type: bearer
+baseUrl: $env.WAREHOUSE_WEBHOOK_URL
+props:
+  token: $env.WAREHOUSE_API_KEY

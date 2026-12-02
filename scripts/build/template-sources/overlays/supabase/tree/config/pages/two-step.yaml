@@ -1,0 +1,10 @@
+# The second sign-in step, for a person who turned on two-step sign-in on
+# /account: the code her authenticator app shows, or one of her backup codes.
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Fieldbook
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - component: auth-two-factor

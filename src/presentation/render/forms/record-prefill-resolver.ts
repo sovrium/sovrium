@@ -18,8 +18,8 @@
  * call sites on one definition — no parallel `submitContext` grammar.
  */
 
+import { resolveNowToken, type NowTokenColumn } from '@/domain/kernel/time/now-token'
 import { resolvePrefillEntry } from './form-prefill-resolver'
-import type { NowTokenColumn } from '@/domain/kernel/time/now-token'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Tables } from '@/domain/models/app/tables'
 
@@ -158,7 +158,14 @@ function resolveRecordPrefillValue(
     return resolved.filter((item): item is string => typeof item === 'string')
   }
   if (typeof resolved === 'number' || typeof resolved === 'boolean') return resolved
-  return String(resolved)
+  return recordText(key, resolved, tokens)
+}
+
+/** A record value as text: a date read as a `Date` as the field's column reads it, as `$now` is. */
+function recordText(key: string, resolved: unknown, tokens: PrefillRequestTokens): string {
+  return resolved instanceof Date
+    ? resolveNowToken(resolved, tokens.columns?.[key])
+    : String(resolved)
 }
 
 /**

@@ -34,7 +34,7 @@ import { columnExists } from '@/infrastructure/database/sql/dialect-introspectio
 import { containsInsensitive } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import {
   allLanguagesTextSqlOn,
-  languageValueSqlOn,
+  labelTextSqlOn,
 } from '@/infrastructure/database/sql/translatable-value-sql'
 import { buildUserFilterConditions } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
@@ -64,18 +64,36 @@ const wrap = makeDbWrap((error) => new CommandSearchDatabaseError({ cause: error
  * table has no searchable columns, so `searchTable` is never asked to build a
  * label out of nothing.
  */
+/** How each column is read: a translatable one in every language, a typed one as text. */
+interface ColumnReading {
+  readonly languages: Readonly<Record<string, string>>
+  readonly castColumns: readonly string[]
+}
+
+/** How the request asks each column to be read. */
+const readingOf = (input: {
+  readonly languageColumns?: Readonly<Record<string, string>>
+  readonly castColumns?: readonly string[]
+}): ColumnReading => ({
+  languages: input.languageColumns ?? {},
+  castColumns: input.castColumns ?? [],
+})
+
+/** A column as text: cast when a `postgres.columns` entry types it (uuid, citext). */
+const columnText = (column: string, castColumns: readonly string[]): SQL =>
+  castColumns.includes(column)
+    ? sql`${sql.identifier(column)}::text`
+    : sql`${sql.identifier(column)}`
+
 const labelExpression = (
   dialect: Dialect,
   columns: readonly string[],
-  languages: Readonly<Record<string, string>>
+  languages: Readonly<Record<string, string>>,
+  castColumns: readonly string[] = []
 ): Readonly<SQL> => {
   // A translatable column is labelled by its default-language value.
-  const text = (column: string): Readonly<SQL> => {
-    const language = languages[column]
-    return language === undefined
-      ? sql`${sql.identifier(column)}`
-      : languageValueSqlOn(dialect.kind, column, language)
-  }
+  const text = (column: string): Readonly<SQL> =>
+    labelTextSqlOn(dialect.kind, column, languages, columnText(column, castColumns))
   const [onlyColumn] = columns
   if (columns.length === 1 && onlyColumn !== undefined) return text(onlyColumn)
   return sql`COALESCE(${sql.join(columns.map(text), sql`, `)})`
@@ -90,11 +108,12 @@ const likePredicateOf = (
   dialect: Dialect,
   columns: readonly string[],
   query: string,
-  languages: Readonly<Record<string, string>>
+  reading: ColumnReading
 ): SQL => {
+  const { languages, castColumns } = reading
   const searched = (column: string): SQL =>
     languages[column] === undefined
-      ? sql`${sql.identifier(column)}`
+      ? columnText(column, castColumns)
       : allLanguagesTextSqlOn(dialect.kind, column)
   return sql.join(
     columns.map((column) => containsInsensitive(searched(column), query)),
@@ -121,10 +140,12 @@ const ftsCandidatePredicate = (
   search: {
     readonly columns: readonly string[]
     readonly query: string
-    readonly mapColumns: readonly string[]
+    readonly reading: ColumnReading
   }
 ): Readonly<SQL> | undefined => {
-  const { columns, query, mapColumns } = search
+  const { columns, query, reading } = search
+  const { castColumns } = reading
+  const mapColumns = columns.filter((column) => reading.languages[column] !== undefined)
   const tokens = toFtsTokens(query)
   if (tokens.length === 0) return undefined
 
@@ -151,7 +172,7 @@ const ftsCandidatePredicate = (
   // is the exact cost this predicate exists to remove. Both come from
   // `pgSearchVectorExpression`; do not inline it here.
   // sql-literal: ddl -- must stay byte-identical to the GIN index expression; columns are the table's declared text fields
-  return sql`${sql.raw(pgSearchVectorExpression(columns, mapColumns))} @@ to_tsquery('simple', ${toPgTsQuery(tokens)})`
+  return sql`${sql.raw(pgSearchVectorExpression(columns, mapColumns, castColumns))} @@ to_tsquery('simple', ${toPgTsQuery(tokens)})`
 }
 
 /** The reader's row-level read rule as one condition, or `undefined` when none narrows the scan. */
@@ -204,8 +225,8 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
           // candidate set only narrows what this predicate is asked to verify, so
           // the literal-metacharacter contract is inherited rather than
           // re-derived.
-          const languages = input.languageColumns ?? {}
-          const likePredicate = likePredicateOf(dialect, columns, query, languages)
+          const reading = readingOf(input)
+          const likePredicate = likePredicateOf(dialect, columns, query, reading)
 
           // Soft-deleted rows are not search results. `deleted_at` is an
           // INTRINSIC column every `CREATE TABLE` emits, but the probe mirrors
@@ -239,7 +260,7 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
             executeRawOn(
               dialect.kind,
               db,
-              sql`SELECT id, ${labelExpression(dialect, columns, languages)} AS __label
+              sql`SELECT id, ${labelExpression(dialect, columns, reading.languages, reading.castColumns)} AS __label
                 FROM ${sql.identifier(physicalTable)}
                 WHERE ${conjoin(livePredicate, rulePredicate, candidate, sql`(${likePredicate})`)}
                 LIMIT 25`
@@ -248,7 +269,7 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
           const candidate = ftsCandidatePredicate(dialect, physicalTable, {
             columns,
             query,
-            mapColumns: columns.filter((column) => languages[column] !== undefined),
+            reading,
           })
           // The index is an ACCELERATOR, so its absence is not a failure: a table
           // created before this feature shipped, one whose reconciliation was

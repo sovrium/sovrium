@@ -7,21 +7,26 @@
 
 import { useContext } from 'react'
 import {
+  computeTableFillScrollClasses,
   computeTablePagerClasses,
   computeTableToolbarButtonClasses,
 } from '@/presentation/design/table-default-classes'
 import { usePhoneViewport } from '../../../hooks/use-phone-viewport'
 import { LoadMoreButton } from '../../../parts/load-more-button'
 import { GridInfiniteFooter } from '../../pagination/grid-infinite-footer'
+import { pageSizeOffer } from '../../pagination/page-size-offer'
 import { PaginationControls } from '../../pagination/pagination-controls'
+import { ReadAheadMark } from '../../pagination/read-ahead-mark'
 import { useSpansPages } from '../../pagination/use-spans-pages'
 import { SessionControls } from '../../view-options/session-controls'
 import { ToolbarViewOptions } from '../../view-options/toolbar-view-options'
 import { SelectionBar } from '../bulk-actions'
 import { drawsCompactFill } from '../fill-empty'
 import { GridCaptionContext } from '../grid-caption'
+import { LoadingStatus } from '../grid-frame-parts'
 import { TableContent } from '../table-content'
 import { PhoneAddRow, PhoneRows } from './phone-rows'
+import { PhoneSkeletonItems } from './phone-skeleton-items'
 import type { GridBodyProps } from '../view-props'
 
 /**
@@ -58,9 +63,12 @@ function hidesAField(table: GridBodyProps['table']): boolean {
     .some((column) => column.columnDef.meta?.field !== undefined && !column.getIsVisible())
 }
 
-/** The toolbar View menu: on a grid of several pages, or while a field waits hidden. */
-function drawsToolbarView(props: GridBodyProps, spansPages: boolean): boolean {
-  return props.viewOptions === 'toolbar' && (spansPages || hidesAField(props.table))
+/**
+ * The toolbar View menu: on a grid of several pages, while a field waits
+ * hidden, or while the rows read as items, which have no header to sort from.
+ */
+function drawsToolbarView(props: GridBodyProps, spansPages: boolean, items: boolean): boolean {
+  return props.viewOptions === 'toolbar' && (spansPages || items || hidesAField(props.table))
 }
 
 /**
@@ -79,7 +87,7 @@ function GridPager({ props }: { readonly props: GridBodyProps }) {
       table={props.table}
       total={props.totalRecords}
       reading={props.unanswered}
-      pageSizeOptions={props.paginationConfig?.pageSizeOptions}
+      pageSizeOptions={pageSizeOffer(props.paginationConfig)}
       position="top"
     />
   )
@@ -102,7 +110,7 @@ function BottomBar({ props, paged }: { readonly props: GridBodyProps; readonly p
       table={props.table}
       total={props.totalRecords}
       reading={props.unanswered}
-      pageSizeOptions={props.paginationConfig?.pageSizeOptions}
+      pageSizeOptions={pageSizeOffer(props.paginationConfig)}
       position="bottom"
       paged={paged}
       leading={
@@ -139,43 +147,37 @@ function BottomBar({ props, paged }: { readonly props: GridBodyProps; readonly p
  * respect to placement — it reads the table instance — so drawing it twice
  * needs no new state either.
  */
-export function GridBody(props: GridBodyProps) {
-  // `phoneLayout: rows` swaps the grid for items on a phone, and only there —
-  // and only while there are rows to read: an empty grid keeps its empty
-  // message. The New row entry follows the items, as it follows the rows.
-  const phone = usePhoneViewport(props.phoneLayout === 'rows')
-  const empty = props.grid.table.getRowModel().rows.length === 0 && !props.grid.isLoading
-  const phoneRows = phone && !empty
+export function GridBody(gridProps: GridBodyProps) {
+  // `phoneLayout: rows` swaps the grid for items on a phone, and only there;
+  // `rows-always` at every width. Only while there are rows to read, or while
+  // they load (placeholder items) or failed to (the list holds its place): an
+  // empty grid keeps its empty message. The New row entry follows the items.
+  const phone = usePhoneViewport(gridProps.phoneLayout === 'rows')
+  const { grid } = gridProps
+  const empty = grid.table.getRowModel().rows.length === 0 && !grid.isLoading && !grid.unanswered
+  const phoneRows = (phone || gridProps.phoneLayout === 'rows-always') && !empty
+  // Items carry no column headers, so their sort is offered by the view
+  // options, beside Group by; a grid drawn as a table offers it in its headers.
+  const props = phoneRows
+    ? { ...gridProps, session: { ...gridProps.session, offersSort: true } }
+    : gridProps
   // A grid whose rows fit on one page draws no page navigation and no View
-  // menu (unless a field waits hidden behind it): one count line says what it
-  // holds.
+  // menu (unless a field waits hidden behind it, or its rows read as items):
+  // one count line says what it holds.
   const spansPages = useSpansPages({
     table: props.table,
     total: props.totalRecords,
-    pageSizeOptions: props.paginationConfig?.pageSizeOptions,
   })
   return (
     <>
-      {drawsToolbarView(props, spansPages) && (
+      {drawsToolbarView(props, spansPages, phoneRows) && (
         <ToolbarViewOptions
           session={props.session}
           channel={props.viewChannel}
         />
       )}
       {drawsTopPager(props, spansPages) && <GridPager props={props} />}
-      {phoneRows ? (
-        <>
-          <PhoneRows
-            table={props.grid.table}
-            ariaLabel={props.grid.ariaLabel}
-            onRowClickAction={props.grid.onRowClickAction}
-            tableName={props.grid.tableName}
-          />
-          <PhoneAddRow grid={props.grid} />
-        </>
-      ) : (
-        <TableContent {...props.grid} />
-      )}
+      {phoneRows ? <PhoneItems grid={props.grid} /> : <TableContent {...props.grid} />}
       <GridFooter
         {...props}
         spansPages={spansPages}
@@ -185,20 +187,53 @@ export function GridBody(props: GridBodyProps) {
 }
 
 /**
+ * The grid read as items, and its New row entry. Under `layout: fill` they
+ * scroll in the box a table's rows would, so the pager below stays on screen.
+ */
+function PhoneItems({ grid }: { readonly grid: GridBodyProps['grid'] }) {
+  const items = (
+    <>
+      <LoadingStatus loading={grid.isLoading} />
+      {grid.isLoading ? (
+        <PhoneSkeletonItems ariaLabel={grid.ariaLabel} />
+      ) : (
+        <PhoneRows
+          table={grid.table}
+          ariaLabel={grid.ariaLabel}
+          onRowClickAction={grid.onRowClickAction}
+          tableName={grid.tableName}
+        />
+      )}
+      <PhoneAddRow grid={grid} />
+    </>
+  )
+  if (grid.layout !== 'fill') return items
+  return (
+    <div className={computeTableFillScrollClasses({ rowHeight: grid.currentRowHeight })}>
+      {items}
+    </div>
+  )
+}
+
+/**
  * Whether the bottom bar numbers pages and holds the selection. A filling grid
  * holding no row has nothing to page through or check, so it draws neither.
+ * A bar that turns pages reads the next one ahead once it is in view.
  */
-function footerBars(props: GridBodyProps): {
+function footerBars(props: GridBodyProps & { readonly spansPages: boolean }): {
   readonly paged: boolean
   readonly selectable: boolean
+  readonly readNext: (() => void) | undefined
 } {
   const compact = drawsCompactFill(props.grid.layout, {
     ...props.grid,
     rowCount: props.table.getRowModel().rows.length,
   })
+  const paged = showsPagerAt(props, 'bottom') && !compact
   return {
-    paged: showsPagerAt(props, 'bottom') && !compact,
+    paged,
     selectable: props.selection !== undefined && !compact,
+    readNext: paged && props.spansPages ? props.readNextPage : undefined,
   }
 }
 
@@ -210,11 +245,12 @@ const LOAD_MORE_FOOTER_CLASSES = `${computeTablePagerClasses({ position: 'bottom
  * while more rows exist: at the end there is nothing to offer.
  */
 function GridFooter(props: GridBodyProps & { readonly spansPages: boolean }) {
-  const { paged, selectable } = footerBars(props)
+  const { paged, selectable, readNext } = footerBars(props)
   // A caption is drawn in the bottom bar, so a grid declaring one always has it.
   const captioned = useContext(GridCaptionContext) !== undefined
   return (
     <>
+      <ReadAheadMark read={readNext} />
       {[paged, selectable, captioned].includes(true) && (
         <BottomBar
           props={props}
@@ -242,6 +278,7 @@ function GridFooter(props: GridBodyProps & { readonly spansPages: boolean }) {
           // button centred.
           footerClassName={LOAD_MORE_FOOTER_CLASSES}
           buttonClassName={computeTableToolbarButtonClasses({ disabled: props.isLoadingMore })}
+          buttonSize="default"
         />
       )}
     </>

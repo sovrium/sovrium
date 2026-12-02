@@ -1,0 +1,108 @@
+# The web door. The email form first; below it, one button per other way in
+# that is on. A way in that reads a variable (GitHub, single sign-on) draws no
+# button until the variable is set, so a fresh copy shows the email form,
+# the emailed link and "Continue as a guest". The emailed link, and the
+# "Forgot your password?" link the email form draws, need outgoing mail
+# (`SMTP_HOST`): set it before you rely on either.
+name: login
+path: /login
+meta:
+  title: Sign in · Fieldbook
+  description: Sign in to Fieldbook to read and write your field notes.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: section
+    props:
+      className: flex min-h-svh justify-center bg-muted p-6 sm:items-center md:p-10
+    children:
+      - type: container
+        props:
+          data-slot: card
+          className: flex w-full max-w-96 flex-col gap-6 self-start text-sm sm:self-auto sm:rounded-xl sm:bg-card sm:p-6 sm:text-card-foreground sm:ring-1 sm:ring-foreground/10
+        children:
+          - type: flex
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold tracking-tight text-foreground
+                content: Sign in to Fieldbook
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-balance text-muted-foreground
+                content: Use the email address of your account. No account yet? Open one, or try Fieldbook as a guest.
+          - type: form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              submitLabel: Sign in
+              onSuccess:
+                navigate: /notes
+              onTwoFactor:
+                navigate: /two-step
+          - type: flex
+            props:
+              className: flex flex-col gap-3 border-t border-border pt-6 empty:hidden
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm font-medium text-foreground
+                content: Or get a sign-in link by email
+              - type: form
+                action:
+                  type: auth
+                  method: login
+                  strategy: magicLink
+                  submitLabel: Email me a sign-in link
+              - type: form
+                action:
+                  type: auth
+                  method: login
+                  strategy: oauth
+                  provider: github
+                  submitLabel: Continue with GitHub
+                  onSuccess:
+                    navigate: /notes
+              - type: form
+                action:
+                  type: auth
+                  method: login
+                  strategy: sso
+                  onSuccess:
+                    navigate: /notes
+              # A guest account: no address, no password. Signing up later
+              # keeps it, and the notes written as a guest.
+              - type: button
+                variant: outline
+                props:
+                  className: w-full
+                content: Continue as a guest
+                action:
+                  type: fetch
+                  method: POST
+                  url: /api/auth/sign-in/anonymous
+                  onSuccess:
+                    type: toast
+                    message: You are in as a guest. Open an account to keep your notes.
+                    navigate: /notes
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /sign-up
+                  className: underline underline-offset-4 hover:text-foreground
+                content: Open an account
+              - type: link
+                props:
+                  href: /
+                  className: ml-3 underline underline-offset-4 hover:text-foreground
+                content: Use the API

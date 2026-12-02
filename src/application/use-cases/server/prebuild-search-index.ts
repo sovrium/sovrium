@@ -9,6 +9,7 @@ import { Data, Effect } from 'effect'
 import { StaticOutputWriter } from '@/application/ports/services/static-output-writer'
 import { generateSearchIndex } from '@/application/use-cases/server/generate-search-index'
 import { generateStatic } from '@/application/use-cases/server/generate-static'
+import { expandQuestionReferences } from '@/domain/models/app/forms/form-question-ref-service'
 import { hasPageSearchComponent } from '@/domain/models/app/pages/has-page-search'
 import { getPublicPagePaths } from '@/domain/models/app/pages/public-pages'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -141,7 +142,8 @@ const buildInto = (
     // The sitemap/robots/manifest passes are all disabled: the
     // indexer reads HTML and nothing else, and everything else would be
     // copy-wasted into a directory removed moments later.
-    yield* generateStatic(rawApp, {
+    // The config as written may place questions from other forms: expanded as a boot reads it.
+    yield* generateStatic(expandQuestionReferences(rawApp).config, {
       outputDir: tempStaticDir,
       generateSitemap: false,
       generateRobotsTxt: false,

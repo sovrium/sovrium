@@ -22,7 +22,7 @@ import {
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { resolveAppVarValues } from '@/domain/models/app/pages/app-vars'
-import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
+import { isListablePage } from '@/domain/models/app/pages/page-access-check'
 import { findDeclaredPage } from '@/domain/models/app/pages/page-path-resolvability'
 import { tableLabelPlural } from '@/domain/models/app/tables/table-display-name-service'
 import {
@@ -45,12 +45,18 @@ import type { Component } from '@/domain/models/app/pages/components'
 import type { CallerFieldReader } from '@/domain/models/app/tables/field-read-filter-service'
 
 /**
- * The one "may this caller open that page?" question every palette page list
- * asks — the same `checkPageAccess` the page route applies. A misconfigured
+ * The one "may this list name that page, at that address?" question every
+ * palette page list asks — `isListablePage`, built on the `checkPageAccess` the
+ * page route applies, then the page's embedded forms; a page behind a shared
+ * password, or an address that is a pattern, is never named. A misconfigured
  * `access` (an unknown role or group) is not `allowed`, so it drops the page.
  */
-const mayOpenPage = (page: Page, app: App, session: SessionInfo | undefined): boolean =>
-  checkPageAccess(page.access, app, session).allowed
+const mayListPage = (
+  page: Page,
+  address: string,
+  app: App,
+  session: SessionInfo | undefined
+): boolean => isListablePage({ ...page, path: address }, app, session)
 
 /**
  * Filter an AUTHORED palette's `props.pages` list for this caller.
@@ -74,7 +80,11 @@ const filterAuthoredPages = (
       typeof path === 'string'
         ? findDeclaredPage(app, path)?.page
         : (app.pages ?? []).find((page) => typeof name === 'string' && page.name === name)
-    return declared === undefined || mayOpenPage(declared, app, session)
+    if (declared === undefined) return true
+    // The address the entry names, or its page's own when it names the page by name.
+    const address =
+      typeof path === 'string' ? path : primaryPagePath(declared.path, app.languages?.default)
+    return mayListPage(declared, address, app, session)
   })
 }
 
@@ -91,15 +101,16 @@ const filterAuthoredPages = (
  * A render-time-only `command-palette` component is appended to every page so
  * the global `Cmd+K` palette is available app-wide without schema authoring.
  *
- * The synthesized component carries the app's navigable pages (static pages
- * only — record-detail templates with a `:param` segment are excluded) in its
+ * The synthesized component carries the app's navigable pages (one page per
+ * address only — a `:param` template or a `*` pattern is excluded) in its
  * `props.pages` so the palette runtime can offer "Go to <page>" quick actions
  * without an extra API call. Tables reach the renderer separately via the
  * component-dispatch `tables` config.
  *
- * Only the pages THIS caller may open are listed, decided by the same
- * `checkPageAccess` the page route applies (roles, the admin tier, groups,
- * `authenticated`, `all`). The palette is rendered per request, so unlike the
+ * Only the pages THIS caller is served are listed, decided by `isListablePage`:
+ * the same `checkPageAccess` the page route applies (roles, the admin tier,
+ * groups, `authenticated`, `all`), then the page's embedded forms; a page behind
+ * a shared password is never listed. The palette is rendered per request, so unlike the
  * sitemap or the feed it can follow the session — and a page the caller
  * cannot open must not be named in the markup that carries the palette.
  *
@@ -118,8 +129,7 @@ export const buildCommandPaletteComponent = (
   // A path per language is listed at its default-language address.
   const pathOf = (page: Page): string => primaryPagePath(page.path, app.languages?.default)
   const navigablePages = (app.pages ?? [])
-    .filter((page) => !pathOf(page).includes(':'))
-    .filter((page) => mayOpenPage(page, app, session))
+    .filter((page) => mayListPage(page, pathOf(page), app, session))
     .map((page) => ({
       name: page.name,
       path: pathOf(page),

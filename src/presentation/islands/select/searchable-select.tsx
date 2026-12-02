@@ -6,7 +6,15 @@
  */
 
 import { Combobox } from '@base-ui/react/combobox'
-import { useId, useMemo, type KeyboardEventHandler, type ReactElement } from 'react'
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEventHandler,
+  type ReactElement,
+} from 'react'
 import { cn } from '@/presentation/design/class-merge'
 import {
   computeComboboxAddonClasses,
@@ -16,11 +24,13 @@ import {
   computeSelectIconClasses,
   computeSelectLabelClasses,
 } from '../../design/select-default-classes'
+import { useAnnouncedValue, useFieldTurnedOff } from '../hooks/use-announced-value'
 import { useSharedFilterPublisher } from '../hooks/use-shared-filter-publisher'
 import { ComboboxChipsField } from './combobox-chips'
 import { ChevronDown } from './select-icons'
 import { ComboboxPopupContent } from './select-option-renderers'
 import { useComboboxCustomValue } from './use-combobox-custom-value'
+import { useOfferedOptions } from './use-offered-options'
 import type { OptionItem, SelectIslandProps } from './select-island-types'
 
 interface ComboboxInputGroupProps {
@@ -141,6 +151,7 @@ function ComboboxField({
         inputId={group.inputId}
         name={name}
         label={group.label}
+        labelledBy={group.labelledBy}
         placeholder={group.inputPlaceholder}
       />
     )
@@ -191,6 +202,61 @@ function useStartingValue(
   )
 }
 
+/** What the combobox holds of `value` while only `offered` is offered: a withdrawn choice is let go. */
+const keptOf = (value: unknown, offered: readonly OptionItem[]): unknown => {
+  const offers = (option: unknown) => offered.includes(option as OptionItem)
+  if (Array.isArray(value)) return value.filter(offers)
+  return value === undefined || offers(value) ? value : undefined
+}
+
+/** The held value as the form reads it: each chosen value, in the order chosen. */
+const serialOf = (value: unknown): string =>
+  (Array.isArray(value) ? value : [value])
+    .map((option) =>
+      typeof option === 'string' ? option : ((option as OptionItem | null)?.value ?? '')
+    )
+    .join('\u0000')
+
+/**
+ * The options listed, the value they start on and how a change is published;
+ * and, in a hosted form's field, the options offered now (`useOfferedOptions`)
+ * with the key that redraws the combobox on what it still holds when an answer
+ * elsewhere withdraws some: a set keeps its other choices, and lets the
+ * withdrawn ones go. Anywhere else, every option and one key. A combobox that
+ * posts under a `name` tells its form each time what it holds changes.
+ */
+function useOfferedItems(
+  options: SelectIslandProps['options'],
+  start: Pick<
+    SelectIslandProps,
+    'defaultValue' | 'defaultValues' | 'multiple' | 'name' | 'disabled'
+  >,
+  publishes: SelectIslandProps['publishes']
+) {
+  const publish = useSharedFilterPublisher(publishes)
+  const items: readonly OptionItem[] = useMemo(() => options ?? [], [options])
+  const starting = useStartingValue(items, start)
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+  const offered = useOfferedOptions(items, anchor)
+  const held = useRef<unknown>(starting)
+  const [chosen, setChosen] = useState<unknown>(starting)
+  const onValueChange = useCallback(
+    (value: unknown) => {
+      held.current = value
+      setChosen(value)
+      publish(value)
+    },
+    [publish]
+  )
+  const kept = useMemo(() => keptOf(held.current, offered), [offered])
+  const root = useMemo(() => ({ current: anchor }), [anchor])
+  useAnnouncedValue(root, serialOf(keptOf(chosen, offered)), start.name)
+  const key = offered.map((option) => option.value).join('\u0000')
+  // Off while its form field's condition holds it off, read live (served off outside a field).
+  const off = useFieldTurnedOff(anchor, start.disabled === true)
+  return { offered, kept, onValueChange, off, anchorRef: setAnchor, key }
+}
+
 /**
  * The searchable Select: Base UI's combobox, holding one choice or a set. It
  * takes the same publisher wiring as `PlainSelect`: a searchable filter is an
@@ -202,8 +268,6 @@ export function SearchableSelect({
   placeholder,
   searchPlaceholder,
   allowCustomValue,
-  defaultValue,
-  disabled,
   label: caption,
   labelledBy,
   ariaLabel,
@@ -212,26 +276,29 @@ export function SearchableSelect({
   multiple,
   chips,
   name,
-  defaultValues,
   uiStrings,
+  // The starting choice(s) and the served `disabled`, which the offered items read.
+  ...start
 }: SelectIslandProps): ReactElement {
-  const publish = useSharedFilterPublisher(publishes)
-  const items: readonly OptionItem[] = useMemo(() => options ?? [], [options])
-  const starting = useStartingValue(items, { defaultValue, defaultValues, multiple })
   const label = controlName(caption, labelledBy, ariaLabel)
   const prompts = comboboxPrompts(label, searchPlaceholder, placeholder, uiStrings)
   const custom = useCustomValueWiring(allowCustomValue === true && multiple !== true)
   const inputId = useId()
+  const offer = useOfferedItems(options, { ...start, multiple, name }, publishes)
 
   return (
-    <div className={cn(className)}>
+    <div
+      ref={offer.anchorRef}
+      className={cn(className)}
+    >
       <Combobox.Root
-        items={items}
+        key={offer.key}
+        items={offer.offered}
         multiple={multiple}
         name={name}
-        defaultValue={starting}
-        disabled={disabled}
-        onValueChange={publish}
+        defaultValue={offer.kept}
+        disabled={offer.off}
+        onValueChange={offer.onValueChange}
         inputValue={custom.inputValue}
         onInputValueChange={custom.onInputValueChange}
       >

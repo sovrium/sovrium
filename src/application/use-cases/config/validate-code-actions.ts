@@ -92,9 +92,12 @@ export const validateCodeActionBodies = async (app: unknown): Promise<readonly s
  * Pure.
  */
 const formatCodeActionRefusal = (error: Readonly<TSValidationError>): string =>
-  `TypeScript validation failed in automation "${error.automationId}", ` +
-  `code action #${String(error.actionIndex)} ` +
-  `(line ${String(error.line)}, column ${String(error.column)}): ${error.message}`
+  error.readModel === true
+    ? `TypeScript validation failed in read model "${error.automationId}" ` +
+      `(line ${String(error.line)}, column ${String(error.column)}): ${error.message}`
+    : `TypeScript validation failed in automation "${error.automationId}", ` +
+      `code action #${String(error.actionIndex)} ` +
+      `(line ${String(error.line)}, column ${String(error.column)}): ${error.message}`
 
 /** Narrow an unknown to the tagged shape without importing the class at runtime. */
 const isTSValidationError = (value: unknown): value is TSValidationError =>

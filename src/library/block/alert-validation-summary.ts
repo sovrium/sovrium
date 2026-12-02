@@ -37,7 +37,7 @@ export const entry = defineLibraryEntry({
           children: [
             stack(
               [
-                span('3 fields need attention', 'text-md font-semibold'),
+                span('3 fields need attention', 'text-sm font-semibold'),
                 {
                   type: 'container',
                   element: 'nav',

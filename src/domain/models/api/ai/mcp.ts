@@ -48,10 +48,27 @@ export const mcpClientServerSchema = Schema.Struct({
   ),
 })
 
-/** MCP client enablement and the configured external servers. */
+/** A server an agent names that the environment does not declare: no address, nothing sent. */
+export const mcpUndeclaredServerSchema = Schema.Struct({
+  name: Schema.String.annotate({ description: 'Name an agent gives it in mcp.servers' }),
+  status: Schema.Literal('undeclared').annotate({
+    description:
+      'MCP_CLIENT_SERVERS does not declare it: the agents naming it start without its tools',
+  }),
+  agents: Schema.Array(Schema.String).annotate({ description: 'The agents that name it' }),
+  reason: Schema.String.annotate({
+    description:
+      'Why its tools are not offered, naming the variable that declares it; never an address',
+  }),
+})
+
+/** MCP client enablement and the configured external servers, then the undeclared ones. */
 export const mcpClientStatusSchema = Schema.Struct({
-  enabled: Schema.Literal(true),
-  servers: Schema.Array(mcpClientServerSchema),
+  enabled: Schema.Boolean.annotate({
+    description:
+      'Whether any server is declared. False with servers listed: agents name servers the environment does not declare',
+  }),
+  servers: Schema.Array(Schema.Union([mcpClientServerSchema, mcpUndeclaredServerSchema])),
 })
 
 /** A tool a connected server listed. */

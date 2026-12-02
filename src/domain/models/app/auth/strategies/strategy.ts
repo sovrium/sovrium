@@ -14,7 +14,27 @@ import { OAuthProviderSchema } from './oauth/providers'
  * description only when every branch agrees, so the three must share it.
  */
 const STRATEGY_TYPE_DESCRIPTION =
-  'Which sign-in strategy this entry configures: emailAndPassword (an email and a password), magicLink (a one-time link sent by email) or oauth (a social provider such as Google or GitHub).'
+  'Which sign-in strategy this entry configures: emailAndPassword (an email and a password), magicLink (a one-time link sent by email), oauth (a social provider such as Google or GitHub), anonymous (a guest account with no address, upgraded later), phone (a one-time code texted to a phone number) or wallet (a message signed with an Ethereum or Solana wallet).'
+
+/**
+ * The fewest characters `minPasswordLength` may ask for: the NIST SP 800-63B
+ * floor for a memorised secret. An app may ask for more, never for less.
+ */
+export const MIN_PASSWORD_FLOOR = 8
+
+/**
+ * The most characters a password may have, on every app. It caps the hashing
+ * work one sign-in attempt can cost the server; no option moves it.
+ */
+export const MAX_PASSWORD_LENGTH = 128
+
+/**
+ * The one description every `allowSignUp` key carries (magic link, phone and wallet):
+ * the option tree merges them into a single `auth.strategies[].allowSignUp`
+ * row and keeps a description only when every branch agrees.
+ */
+const STRATEGY_SIGN_UP_DESCRIPTION =
+  'Whether this way in may create an account for someone who has none: a magic link asked for an address with no account, a texted code confirmed for a number with no account, or a wallet signature from an address with no account. false lets only existing accounts in this way, while the other sign-in ways keep auth.allowSignUp; true opens account creation this way alone.'
 
 /**
  * Email and Password Strategy Schema
@@ -35,18 +55,19 @@ export const EmailAndPasswordStrategySchema = Schema.Struct({
     Schema.Finite.pipe(
       Schema.annotate({
         defaultNote: '8',
-        description: 'Minimum password length (6-128, default: 8)',
+        description:
+          'The fewest characters a password may have, from 8 to 128. A password is never longer than 128 characters, whatever this says.',
       }),
-      Schema.check(Schema.isBetween({ minimum: 6, maximum: 128 }))
-    )
-  ),
-  maxPasswordLength: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        defaultNote: '128',
-        description: 'Maximum password length (8-256, default: 128)',
-      }),
-      Schema.check(Schema.isBetween({ minimum: 8, maximum: 256 }))
+      Schema.check(
+        Schema.makeFilter((value: number) => {
+          if (value < MIN_PASSWORD_FLOOR) {
+            return `minPasswordLength: ${String(value)} is below ${String(MIN_PASSWORD_FLOOR)}. A password needs at least ${String(MIN_PASSWORD_FLOOR)} characters on every app, so a shorter minimum is no longer accepted: write ${String(MIN_PASSWORD_FLOOR)} or more.`
+          }
+          return value <= MAX_PASSWORD_LENGTH
+            ? true
+            : `minPasswordLength: ${String(value)} is above ${String(MAX_PASSWORD_LENGTH)}, the most characters a password may have.`
+        })
+      )
     )
   ),
   requireEmailVerification: Schema.optional(
@@ -67,6 +88,15 @@ export const EmailAndPasswordStrategySchema = Schema.Struct({
       })
     )
   ),
+  rejectBreachedPasswords: Schema.optional(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        defaultNote: 'false',
+        description:
+          'Refuse a new password that appears in a list of passwords exposed in data breaches. The list is the operator’s: a file named by SOVRIUM_BREACHED_PASSWORDS_FILE, or a range service named by SOVRIUM_BREACHED_PASSWORDS_RANGE_URL. A password already set keeps signing in.',
+      })
+    )
+  ),
 }).pipe(
   Schema.annotate({
     title: 'Email and Password Strategy',
@@ -84,12 +114,12 @@ export type EmailAndPasswordStrategy = Schema.Schema.Type<typeof EmailAndPasswor
 /**
  * Magic Link Strategy Schema
  *
- * Passwordless authentication via email link.
+ * Passwordless authentication via email link. A link lives 15 minutes
+ * (a fixed lifetime, not an option) and is used once.
  *
  * @example
  * ```typescript
  * { type: 'magicLink' }
- * { type: 'magicLink', expirationMinutes: 30 }
  * { type: 'magicLink', allowSignUp: false }
  * ```
  */
@@ -97,21 +127,10 @@ export const MagicLinkStrategySchema = Schema.Struct({
   type: Schema.Literal('magicLink').pipe(
     Schema.annotate({ description: STRATEGY_TYPE_DESCRIPTION })
   ),
-  expirationMinutes: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        defaultNote: '15',
-        description:
-          'Link expiration time in minutes (default: 15). At most 60: a link is a credential sitting in a mailbox, so it may not outlive an hour.',
-      }),
-      Schema.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(60))
-    )
-  ),
   allowSignUp: Schema.optional(
     Schema.Boolean.pipe(
       Schema.annotate({
-        description:
-          'Whether a link asked for an address with no account creates that account. false sends links to existing accounts only, while the other sign-in ways keep auth.allowSignUp; true opens account creation by link alone.',
+        description: STRATEGY_SIGN_UP_DESCRIPTION,
         defaultNote: 'auth.allowSignUp, itself false by default',
       })
     )
@@ -120,11 +139,7 @@ export const MagicLinkStrategySchema = Schema.Struct({
   Schema.annotate({
     title: 'Magic Link Strategy',
     description: 'Passwordless authentication via email link',
-    examples: [
-      { type: 'magicLink' as const },
-      { type: 'magicLink' as const, expirationMinutes: 30 },
-      { type: 'magicLink' as const, allowSignUp: false },
-    ],
+    examples: [{ type: 'magicLink' as const }, { type: 'magicLink' as const, allowSignUp: false }],
   })
 )
 
@@ -152,13 +167,217 @@ export const OAuthStrategySchema = Schema.Struct({
 }).pipe(
   Schema.annotate({
     title: 'OAuth Strategy',
-    description: 'Social login with OAuth providers (google, github, microsoft, slack, gitlab)',
+    description:
+      'Social sign-in through built-in providers (Google, GitHub, Microsoft, Apple, Discord and others); credentials come from the environment.',
     examples: [{ type: 'oauth' as const, providers: ['google', 'github'] }],
   })
 )
 
 /** @public */
 export type OAuthStrategy = Schema.Schema.Type<typeof OAuthStrategySchema>
+
+/**
+ * A number of whole days, written `<n>d`, between `min` and `max` days.
+ */
+const DAYS_PATTERN = /^[1-9]\d*d$/
+
+const days = (
+  key: string,
+  bounds: { readonly min: number; readonly max: number; readonly defaultNote: string },
+  description: string,
+  example: string
+) =>
+  Schema.String.pipe(
+    Schema.annotate({ description, defaultNote: bounds.defaultNote, examples: [example] }),
+    Schema.check(
+      Schema.makeFilter((value: string) => {
+        if (!DAYS_PATTERN.test(value)) {
+          return `auth.strategies[].${key}: ${JSON.stringify(value)} is not a number of days. Write a whole number followed by d, such as "${example}".`
+        }
+        const count = Number(value.slice(0, -1))
+        return count >= bounds.min && count <= bounds.max
+          ? true
+          : `auth.strategies[].${key}: ${JSON.stringify(value)} is outside ${String(bounds.min)}d to ${String(bounds.max)}d.`
+      })
+    )
+  )
+
+/**
+ * Anonymous Strategy Schema
+ *
+ * A visitor signs in as a guest: an account with no address and no password,
+ * holding `role`, which she can later upgrade to a full account by signing
+ * up from the guest session (the same account, so what she made stays hers).
+ * Which roles `role` may name (a declared role, never an administrator role,
+ * never the default role) is checked against the rest of the app.
+ *
+ * @example
+ * ```typescript
+ * { type: 'anonymous', role: 'guest' }
+ * { type: 'anonymous', role: 'guest', deleteAfter: '7d' }
+ * ```
+ */
+export const AnonymousStrategySchema = Schema.Struct({
+  type: Schema.Literal('anonymous').pipe(
+    Schema.annotate({ description: STRATEGY_TYPE_DESCRIPTION })
+  ),
+  role: Schema.String.pipe(
+    Schema.annotate({
+      description:
+        'The role a guest account holds until it is upgraded. A role the app declares, held by guest accounts only: no other way of joining or of changing a role may give it, and it may not be an administrator role or the default role.',
+      examples: ['guest'],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  ),
+  deleteAfter: Schema.optional(
+    days(
+      'deleteAfter',
+      { min: 1, max: 365, defaultNote: '30d' },
+      'Delete a guest account, with everything erasing an account deletes, once nobody has used it for this many days. From 1d to 365d.',
+      '30d'
+    )
+  ),
+}).pipe(
+  Schema.annotate({
+    title: 'Anonymous Strategy',
+    description:
+      'Guest sign-in: a visitor gets an account with no address, holding a role of its own, and can turn it into a full account later by signing up from it.',
+    examples: [
+      { type: 'anonymous' as const, role: 'guest' },
+      { type: 'anonymous' as const, role: 'guest', deleteAfter: '7d' },
+    ],
+  })
+)
+
+/** @public */
+export type AnonymousStrategy = Schema.Schema.Type<typeof AnonymousStrategySchema>
+
+/**
+ * Phone Strategy Schema
+ *
+ * Sign-in by a one-time code texted to a phone number, through the
+ * operator's SMS gateway (`SMS_GATEWAY_URL`, `SMS_ALLOWED_COUNTRY_CODES`). An
+ * account made this way holds a confirmed number and no address. A code lives
+ * 5 minutes (a fixed lifetime, not an option) and three tries.
+ *
+ * @example
+ * ```typescript
+ * { type: 'phone' }
+ * { type: 'phone', allowSignUp: true }
+ * ```
+ */
+export const PhoneStrategySchema = Schema.Struct({
+  type: Schema.Literal('phone').pipe(Schema.annotate({ description: STRATEGY_TYPE_DESCRIPTION })),
+  allowSignUp: Schema.optional(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        description: STRATEGY_SIGN_UP_DESCRIPTION,
+        defaultNote: 'auth.allowSignUp, itself false by default',
+      })
+    )
+  ),
+}).pipe(
+  Schema.annotate({
+    title: 'Phone Strategy',
+    description:
+      'Sign-in by a one-time code texted to a phone number, through the SMS gateway the operator configures.',
+    examples: [{ type: 'phone' as const }, { type: 'phone' as const, allowSignUp: true }],
+  })
+)
+
+/** @public */
+export type PhoneStrategy = Schema.Schema.Type<typeof PhoneStrategySchema>
+
+/**
+ * Wallet Strategy Schema
+ *
+ * Sign-in by a message signed with a crypto wallet: an EIP-4361 message for
+ * Ethereum, a Sign-In With Solana message for Solana. The engine issues the
+ * message's nonce, checks the signature and the message itself, and never
+ * calls a chain node. An account made this way holds the wallet's address and
+ * no email address.
+ *
+ * Checked here: the chains are listed once each, and Ethereum chain ids are
+ * positive integers given only when Ethereum is listed.
+ *
+ * @example
+ * ```typescript
+ * { type: 'wallet', chains: ['ethereum'] }
+ * { type: 'wallet', chains: ['ethereum', 'solana'], ethereumChainIds: [1, 8453], allowSignUp: true }
+ * ```
+ */
+export const WalletStrategySchema = Schema.Struct({
+  type: Schema.Literal('wallet').pipe(Schema.annotate({ description: STRATEGY_TYPE_DESCRIPTION })),
+  chains: Schema.Array(
+    Schema.Literals(['ethereum', 'solana']).pipe(
+      Schema.annotate({ description: 'A chain whose wallets may sign in: ethereum or solana.' })
+    )
+  ).pipe(
+    Schema.annotate({
+      description:
+        'The chains whose wallets may sign in: ethereum (a message signed as EIP-4361 describes) and solana (a Sign-In With Solana message). Each listed once.',
+      examples: [['ethereum', 'solana']],
+    }),
+    Schema.check(
+      Schema.makeFilter((chains: readonly string[]) => {
+        if (chains.length === 0) {
+          return 'auth.strategies[].chains: no chain is listed. List ethereum, solana or both.'
+        }
+        const repeated = chains.find((chain, index) => chains.indexOf(chain) !== index)
+        return repeated === undefined
+          ? true
+          : `auth.strategies[].chains lists ${JSON.stringify(repeated)} twice. List each chain once.`
+      })
+    )
+  ),
+  ethereumChainIds: Schema.optional(
+    Schema.Array(
+      Schema.Finite.pipe(
+        Schema.annotate({ description: 'One Ethereum chain id, such as 1 for mainnet.' }),
+        Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
+      )
+    ).pipe(
+      Schema.annotate({
+        defaultNote: '[1]',
+        description:
+          'The chain ids an Ethereum message may name: 1 is mainnet, 10 Optimism, 8453 Base. A message naming any other chain id is refused. Only with ethereum in chains.',
+        examples: [[1, 10, 8453]],
+      })
+    )
+  ),
+  allowSignUp: Schema.optional(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        description: STRATEGY_SIGN_UP_DESCRIPTION,
+        defaultNote: 'auth.allowSignUp, itself false by default',
+      })
+    )
+  ),
+}).pipe(
+  Schema.annotate({
+    title: 'Wallet Strategy',
+    description:
+      'Sign-in with an Ethereum or Solana wallet: the person signs a message the app prepares, and the signature is checked on the server, with no call to a chain.',
+    examples: [
+      { type: 'wallet' as const, chains: ['ethereum' as const] },
+      {
+        type: 'wallet' as const,
+        chains: ['ethereum' as const, 'solana' as const],
+        ethereumChainIds: [1, 8453],
+      },
+    ],
+  }),
+  Schema.check(
+    Schema.makeFilter((strategy) =>
+      strategy.ethereumChainIds === undefined || strategy.chains.includes('ethereum')
+        ? true
+        : 'auth.strategies[].ethereumChainIds is set, but ethereum is not in chains. Add ethereum to chains, or remove ethereumChainIds.'
+    )
+  )
+)
+
+/** @public */
+export type WalletStrategy = Schema.Schema.Type<typeof WalletStrategySchema>
 
 /**
  * Auth Strategy Schema
@@ -177,11 +396,14 @@ export const AuthStrategySchema = Schema.Union([
   EmailAndPasswordStrategySchema,
   MagicLinkStrategySchema,
   OAuthStrategySchema,
+  AnonymousStrategySchema,
+  PhoneStrategySchema,
+  WalletStrategySchema,
 ]).pipe(
   Schema.annotate({
     title: 'Auth Strategy',
     description:
-      'Authentication strategy configuration. Discriminated by `type` field: emailAndPassword, magicLink, or oauth.',
+      'Authentication strategy configuration. Discriminated by `type` field: emailAndPassword, magicLink, oauth, anonymous, phone or wallet.',
     examples: [
       { type: 'emailAndPassword' as const },
       { type: 'magicLink' as const },

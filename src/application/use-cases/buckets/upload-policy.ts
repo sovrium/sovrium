@@ -26,10 +26,13 @@ import {
   isCanonicalStorageKey,
   isChatAttachmentKey,
   isStagingName,
+  isStoreMarkName,
   STORAGE_KEY_MAX_BYTES,
   STORAGE_KEY_SEGMENT_MAX_BYTES,
   STORAGE_KEY_UUID_PREFIX_LENGTH,
 } from '@/domain/kernel/identity/storage-key'
+import { isAdmittedBy, judgeUpload } from '@/domain/kernel/identity/upload-claims'
+import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { Bucket } from '@/domain/models/app/buckets'
 
 /** Why an upload was refused. */
@@ -169,16 +172,27 @@ export const checkUploadPath = (path: string): UploadRejection | undefined => {
       message: 'Invalid path: a segment named ".sovrium-staging-<id>" is reserved',
     }
   }
+  if (isStoreMarkName(path)) {
+    return { reason: 'invalid-path', message: 'Invalid path: ".sovrium-store" is reserved' }
+  }
   return checkPathSpelling(path)
 }
 
-/** Whether the bucket's `allowedMimeTypes` admits this type. An absent list admits all. */
+/**
+ * Whether the bucket's `allowedMimeTypes` admits this type. An absent list
+ * admits all. The type is compared without its parameters and in any case:
+ * `text/calendar; charset=utf-8` is a `text/calendar` file.
+ */
 export const isMimeTypeAllowed = (bucket: Readonly<Bucket>, mimeType: string): boolean => {
   const allowed = bucket.allowedMimeTypes
   if (!allowed || allowed.length === 0) return true
-  return allowed.some((entry) =>
-    entry.endsWith('/*') ? mimeType.startsWith(entry.slice(0, -1)) : mimeType === entry
-  )
+  const essence = (mimeType.split(';')[0] ?? '').trim().toLowerCase()
+  return allowed.some((entry) => {
+    const declared = entry.toLowerCase()
+    return declared.endsWith('/*')
+      ? essence.startsWith(declared.slice(0, -1))
+      : essence === declared
+  })
 }
 
 /** The refusal of a type the bucket does not declare — a file's, or the one its path names. */
@@ -240,22 +254,86 @@ export const checkUploadFile = (
   bucket: Readonly<Bucket>,
   file: Readonly<UploadCandidate>
 ): UploadRejection | undefined => {
-  const filenameRejection = checkUploadFilename(file.name)
-  if (filenameRejection) return filenameRejection
-
-  // A cap names the LARGEST size accepted, at both tiers: a file of exactly
-  // `maxFileSize` or exactly `STORAGE_MAX_FILE_SIZE` is stored.
-  const sizeLimit = resolveMaxFileSize(bucket)
-  if (sizeLimit && file.size > sizeLimit.limit) {
-    return {
-      reason: 'file-too-large',
-      message: `File size ${file.size} bytes exceeds ${sizeLimit.tier} limit of ${sizeLimit.limit} bytes`,
-    }
-  }
+  const shape = checkUploadShape(bucket, file)
+  if (shape) return shape
 
   if (!isMimeTypeAllowed(bucket, file.type)) {
     return typeRefusal(bucket, file.type)
   }
 
   return undefined
+}
+
+/**
+ * The refusal of a file of `size` bytes in `bucket`, or `undefined` when it
+ * fits. A cap names the LARGEST size accepted, at both tiers: a file of exactly
+ * `maxFileSize` or exactly `STORAGE_MAX_FILE_SIZE` is stored. An upload read as
+ * a stream asks it of the bytes counted so far.
+ */
+export const checkUploadSize = (
+  bucket: Readonly<Bucket>,
+  size: number
+): UploadRejection | undefined => {
+  const sizeLimit = resolveMaxFileSize(bucket)
+  if (sizeLimit === undefined || size <= sizeLimit.limit) return undefined
+  return {
+    reason: 'file-too-large',
+    message: `File size ${size} bytes exceeds ${sizeLimit.tier} limit of ${sizeLimit.limit} bytes`,
+  }
+}
+
+/** The rules a file is held to before its content is read: its name, then its size. */
+export const checkUploadShape = (
+  bucket: Readonly<Bucket>,
+  file: Readonly<Pick<UploadCandidate, 'name' | 'size'>>
+): UploadRejection | undefined =>
+  checkUploadFilename(file.name) ?? checkUploadSize(bucket, file.size)
+
+/**
+ * Every rule a posted file is held to in `bucket`: its name and size
+ * ({@link checkUploadShape}), then the type its content shows
+ * ({@link judgeUploadContent}). The answer is the type it is stored and served
+ * as, or the refusal.
+ */
+export const judgeBucketUpload = (
+  bucket: Readonly<Bucket>,
+  file: {
+    readonly name: string
+    /** The whole file, or a sample of one read as a stream (its `length` is the file's). */
+    readonly bytes: Uint8Array | ByteSample
+    readonly declaredType: string
+  }
+): { readonly type: string; readonly vouched: readonly string[] } | UploadRejection =>
+  checkUploadShape(bucket, { name: file.name, size: file.bytes.length }) ??
+  judgeUploadContent(bucket, file)
+
+/**
+ * The type a file is stored as in `bucket`, or why it is refused, naming the
+ * file. The file's claims (its name's type, its declared type) are checked
+ * against its content ({@link judgeUpload}); a bucket that lists its types
+ * takes it when the list names a claim that holds or the type its content is
+ * judged as.
+ */
+export const judgeUploadContent = (
+  bucket: Readonly<Bucket>,
+  file: {
+    readonly name: string
+    readonly bytes: Uint8Array | ByteSample
+    readonly declaredType: string
+  }
+): { readonly type: string; readonly vouched: readonly string[] } | UploadRejection => {
+  const verdict = judgeUpload(file.bytes, { name: file.name, mimeType: file.declaredType }, 'name')
+  const vouched = [...verdict.holding, ...(verdict.judged === undefined ? [] : [verdict.judged])]
+  const listed = (bucket.allowedMimeTypes ?? []).length > 0
+  if (!listed || isAdmittedBy(verdict, (type) => isMimeTypeAllowed(bucket, type))) {
+    return { type: verdict.stored, vouched }
+  }
+  const read =
+    verdict.judged === undefined
+      ? 'is not what its name or declared type says'
+      : `reads as ${verdict.judged}`
+  return {
+    reason: 'mime-type-not-allowed',
+    message: `File '${file.name}' is not a type this bucket takes: its content ${read}. Allowed types: ${(bucket.allowedMimeTypes ?? []).join(', ')}`,
+  }
 }

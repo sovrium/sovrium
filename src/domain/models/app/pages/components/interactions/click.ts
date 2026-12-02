@@ -90,13 +90,15 @@ export const ClickInteractionSchema = Schema.Struct({
   animation: Schema.optional(ClickAnimationSchema),
   navigate: Schema.optional(
     Schema.String.annotate({
-      description: 'Path to navigate to',
+      description:
+        'Where a click sends the reader: a path on this site, `#section-id`, a web address, or a `mailto:` or `tel:` address. Any other address is not followed.',
       examples: ['/contact', '/pricing', '#section-id'],
     })
   ),
   openUrl: Schema.optional(
     Schema.String.annotate({
-      description: 'External URL to open',
+      description:
+        'The address a click opens: a web address, a path on this site, or a `mailto:` or `tel:` address. Any other address is not followed.',
     })
   ),
   openInNewTab: Schema.optional(

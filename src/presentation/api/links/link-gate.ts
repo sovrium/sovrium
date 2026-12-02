@@ -25,6 +25,7 @@ import {
   buildEnvLookup,
   resolveEnvInString,
 } from '@/application/use-cases/automations/resolve-env-vars'
+import { constantTimeEqual } from '@/presentation/api/runtime/constant-time-equal'
 import type { App } from '@/domain/models/app'
 import type { ResolvableLink } from '@/domain/models/app/links/link-resolver'
 import type { Context } from 'hono'
@@ -46,15 +47,18 @@ export const gatePassword = (app: App, link: ResolvableLink): string | undefined
 /**
  * Whether the visitor supplied the right password.
  *
- * Length-independent comparison is not attempted: this is a shared link
- * password, not a per-user credential, and the rate limiting that would make a
- * timing attack the cheapest avenue does not exist here. What DOES matter is
- * that an unset variable never opens the gate.
+ * Compared in constant time (`constantTimeEqual`), like every other shared
+ * secret the server checks; each submission is also counted against the
+ * per-address ceiling. An unset variable never opens the gate.
  */
 export const verifyPassword = (
   expected: string | undefined,
   supplied: string | undefined
-): boolean => expected !== undefined && expected !== '' && supplied === expected
+): boolean =>
+  expected !== undefined &&
+  expected !== '' &&
+  supplied !== undefined &&
+  constantTimeEqual(supplied, expected)
 
 /** The password field of a submitted gate form, if any. */
 export const submittedPassword = async (c: Context): Promise<string | undefined> => {

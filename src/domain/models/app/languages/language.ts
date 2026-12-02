@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { LanguageConfigSchema } from './supported/language-config'
+import { TranslationSettingsSchema } from './translation-settings'
 import { TranslationsSchema } from './translations'
 
 /**
@@ -47,13 +48,11 @@ export const LanguageCodeSchema = Schema.String.pipe(
  * - supported: Array of supported languages with metadata (required)
  * - fallback: Language to use when translation is missing (optional, defaults to default language)
  * - detectBrowser: Auto-detect language from browser (optional, defaults to true)
- * - persistSelection: Remember the user's language choice — in the browser AND
- *   in the `sovrium_language` cookie the SERVER reads, so the next document is
- *   composed in the chosen language rather than merely repainted after
- *   hydration (optional, defaults to true). `false` disables BOTH sides: the
- *   switcher writes no cookie, and a cookie that arrives anyway is ignored.
- *   See `LANGUAGE_PREFERENCE_COOKIE` / `resolvePreferredLanguage` in
- *   `./language-detection`.
+ * The reader's language choice is always remembered — in the browser AND in
+ *   the `sovrium_language` cookie the SERVER reads, and on a signed-in
+ *   account — so the next document is composed in the chosen language. No
+ *   option turns that off. See `LANGUAGE_PREFERENCE_COOKIE` /
+ *   `resolvePreferredLanguage` in `./language-detection`.
  * - translations: Centralized translation dictionaries (optional, keyed by short codes)
  *
  * Language codes follow a dual pattern:
@@ -69,7 +68,6 @@ export const LanguageCodeSchema = Schema.String.pipe(
  *     { code: 'fr', locale: 'fr-FR', label: 'Français', direction: 'ltr' }
  *   ],
  *   detectBrowser: true,
- *   persistSelection: true,
  *   translations: {
  *     'en': { 'common.save': 'Save' },
  *     'fr': { 'common.save': 'Enregistrer' }
@@ -95,14 +93,8 @@ export const LanguagesSchema = Schema.Struct({
         "Picks the language from the reader's browser on a first visit, when the address itself does not name one.",
     })
   ),
-  persistSelection: Schema.optional(
-    Schema.Boolean.annotate({
-      title: 'Persist Language Selection',
-      description:
-        'Remember the reader’s language choice (default: true). Remembered in BOTH halves at once: the browser, and the `sovrium_language` cookie the SERVER reads, so the next document is composed in the chosen language rather than repainted after it arrives. `false` disables both sides: the switcher writes nothing, and a cookie or account preference that arrives anyway is ignored. It never disables the language feature itself: a `/{lang}/` address still works.',
-    })
-  ),
   translations: Schema.optional(TranslationsSchema),
+  translation: Schema.optional(TranslationSettingsSchema),
 }).pipe(
   Schema.annotate({
     identifier: 'Languages',

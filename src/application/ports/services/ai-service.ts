@@ -6,6 +6,10 @@
  */
 
 import { Context, Data } from 'effect'
+import type {
+  AgentCallRefusalReason,
+  QuotableFileCharacters,
+} from '@/domain/models/app/agents/agent-daily-budget-service'
 import type { ChatToolDefinition } from '@/domain/models/app/agents/ai-chat-tools'
 import type { Effect, Stream } from 'effect'
 
@@ -55,8 +59,29 @@ export class AiTimeoutError extends Data.TaggedError('AiTimeoutError')<{
   readonly timeoutMs: number
 }> {}
 
+/**
+ * An agent's model call was refused before the model was asked, by the one
+ * gate every call of a declared agent passes (`meterModelStep`): its day could
+ * not hold the call's estimate, or could not be read.
+ *
+ * Carried in {@link AiError} so a turn that is refused travels the same
+ * channel as one whose provider failed; each road answers it on its own terms
+ * (a `429`, a `503`, a failed step), never as a provider failure. `message` is
+ * the sentence the caller reads.
+ */
+export class AgentCallRefused extends Data.TaggedError('AgentCallRefused')<{
+  readonly agent: string
+  readonly reason: AgentCallRefusalReason
+  readonly message: string
+  /** For a spent day, the seconds until it starts again (the next midnight UTC). */
+  readonly retryAfterSeconds?: number | undefined
+}> {}
+
 /** Union of all errors surfaced by the `AiService` port. */
-export type AiError = AiProviderError | AiConfigError | AiTimeoutError
+export type AiProviderFailure = AiProviderError | AiConfigError | AiTimeoutError
+
+/** Why a model call failed: its provider's failure, or an agent call refused before it. */
+export type AiError = AiProviderFailure | AgentCallRefused
 
 // ---------------------------------------------------------------------------
 // Message + chat-completion shapes
@@ -262,6 +287,22 @@ export type ChatChunk =
 // ---------------------------------------------------------------------------
 
 /**
+ * The figures the adapter applies to every call, which an agent's estimate
+ * counts with: the instance's answer cap and how much of each attached file a
+ * call may quote.
+ */
+export interface AiCallBounds {
+  /** The instance's `AI_MAX_TOKENS`, when set. */
+  readonly maxTokens: number | undefined
+  /** `AI_CHAT_MAX_FILE_CHARS` and `AI_CHAT_MAX_TURN_FILE_CHARS`, as the adapter applies them. */
+  readonly files: QuotableFileCharacters
+}
+
+/** Why an AI call fails while no provider is configured; what a status read reports then. */
+export const AI_PROVIDER_NOT_CONFIGURED_MESSAGE =
+  'AI provider not configured. Set AI_PROVIDER (and AI_BASE_URL / AI_API_KEY) to enable AI chat.'
+
+/**
  * AI Service Port
  *
  * Provides AI chat-completion operations. The live adapter (`AiServiceLive`)
@@ -292,21 +333,21 @@ export class AiService extends Context.Service<
   AiService,
   {
     /** Non-streaming chat completion. Returns the assistant message text. */
-    readonly chat: (input: ChatInput) => Effect.Effect<ChatReply, AiError>
+    readonly chat: (input: ChatInput) => Effect.Effect<ChatReply, AiProviderFailure>
     /**
      * Streaming chat completion. Emits `content` / `reasoning` deltas as the
      * provider produces tokens and each `tool_call` once complete, terminated
      * by a single `done` chunk. Errors raised before or during the stream
      * surface on the `AiError` channel.
      */
-    readonly chatStream: (input: ChatInput) => Stream.Stream<ChatChunk, AiError>
+    readonly chatStream: (input: ChatInput) => Stream.Stream<ChatChunk, AiProviderFailure>
     /**
      * Generate a vector embedding for a piece of text. Routed through the
      * same eco-precedence provider resolution as `chat`
      * (env-controlled, local-first — never a hard-coded cloud provider).
      * Backs the RAG pipeline (the AI RAG requirement-*).
      */
-    readonly embed: (input: EmbedInput) => Effect.Effect<EmbedReply, AiError>
+    readonly embed: (input: EmbedInput) => Effect.Effect<EmbedReply, AiProviderFailure>
     /**
      * The embedding model the live adapter will use — `AI_EMBEDDING_MODEL`
      * when set, otherwise a provider-appropriate default. Used by the RAG
@@ -315,5 +356,10 @@ export class AiService extends Context.Service<
     readonly embeddingModel: () => string
     /** True when the live adapter found AI env vars; false for the no-op stub. */
     readonly isConfigured: () => boolean
+    /**
+     * The figures the adapter applies to a call. An adapter that reports none
+     * is estimated with the defaults (no `AI_MAX_TOKENS`, the default file bounds).
+     */
+    readonly callBounds?: () => AiCallBounds
   }
 >()('AiService') {}

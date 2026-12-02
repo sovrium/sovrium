@@ -6,26 +6,23 @@
  */
 
 import { Schema } from 'effect'
+import { isBusyStatus, parseRetryAfterMs } from '@/domain/kernel/time/busy-retry-delay'
+import { retryDelayMs, type RetryDelayMode } from '@/domain/kernel/time/retry-backoff'
 
 // ─── Webhook Retry Policy ───────────────────────────────────────────────────
 
 /** The most retries one delivery may make after its first attempt. */
 const MAX_RETRY_ATTEMPTS = 10
-/** The shortest wait, in milliseconds, before a delivery's first retry. */
-const MIN_INITIAL_DELAY_MS = 100
-/** The longest wait, in milliseconds, between two retries of one delivery: one hour. */
-const MAX_RETRY_DELAY_MS = 3_600_000
 
 /**
  * Webhook retry configuration for failed deliveries.
  *
- * Every field is bounded so that one webhook cannot keep a dead receiver busy
- * for ever: at most ten retries, a first retry at least 100 ms after the
- * failed attempt, and at most an hour between two retries.
+ * Only how hard to try is configured: at most ten retries. How long each
+ * retry waits is the engine's, the one curve of {@link computeRetryDelay}.
  *
  * @example
  * ```typescript
- * { maxAttempts: 5, backoff: 'exponential', initialDelay: 1000, maxDelay: 300000 }
+ * { maxAttempts: 5 }
  * ```
  */
 export const WebhookRetrySchema = Schema.Struct({
@@ -34,51 +31,13 @@ export const WebhookRetrySchema = Schema.Struct({
     Schema.annotate({
       title: 'Max Attempts',
       description:
-        'Number of retry attempts after the initial delivery failure, from 0 (no retries) to 10. Required once a `retry` block is present; 3 is what applies when the whole block is omitted. A value above 10 is refused when the config is validated.',
+        'Number of retry attempts after the initial delivery failure, from 0 (no retries) to 10. Required once a `retry` block is present; 3 is what applies when the whole block is omitted. A value above 10 is refused when the config is validated. Each retry waits a random share of one, two, four… up to sixty seconds, or the `Retry-After` a busy receiver names (at most one hour).',
       defaultNote: '3, when `retry` is omitted entirely',
     }),
     Schema.check(
       Schema.isInt(),
       Schema.isGreaterThanOrEqualTo(0),
       Schema.isLessThanOrEqualTo(MAX_RETRY_ATTEMPTS)
-    )
-  ),
-
-  /** Backoff strategy between retries (default: exponential). */
-  backoff: Schema.optional(
-    Schema.Literals(['exponential', 'fixed']).pipe(
-      Schema.annotate({
-        description: "Retry backoff strategy. Defaults to 'exponential'.",
-        defaultNote: 'exponential',
-      })
-    )
-  ),
-
-  /** Milliseconds before first retry, at least 100 (default: 1000). */
-  initialDelay: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          'Initial delay in milliseconds before the first retry, at least 100. Defaults to 1000. A value below 100 is refused when the config is validated.',
-        defaultNote: '1000',
-      }),
-      Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(MIN_INITIAL_DELAY_MS))
-    )
-  ),
-
-  /** Maximum delay between retries in milliseconds, at most one hour (default: 60000). */
-  maxDelay: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          'Upper bound on the delay between retries, in milliseconds, at most 3600000 (one hour). Defaults to 60000. A value above one hour is refused when the config is validated.',
-        defaultNote: '60000',
-      }),
-      Schema.check(
-        Schema.isInt(),
-        Schema.isGreaterThan(0),
-        Schema.isLessThanOrEqualTo(MAX_RETRY_DELAY_MS)
-      )
     )
   ),
 }).pipe(
@@ -96,34 +55,28 @@ export type WebhookRetry = Schema.Schema.Type<typeof WebhookRetrySchema>
 
 /** Default number of retry attempts when `retry` is omitted. */
 const DEFAULT_MAX_ATTEMPTS = 3
-/** Default backoff strategy when `retry.backoff` is omitted. */
-const DEFAULT_BACKOFF = 'exponential' as const
-/** Default initial delay in milliseconds when `retry.initialDelay` is omitted. */
-const DEFAULT_INITIAL_DELAY = 1000
-/** Default maximum delay in milliseconds when `retry.maxDelay` is omitted. */
-const DEFAULT_MAX_DELAY = 60_000
+
+/** The longest `Retry-After` a delivery waits; a receiver asking for more waits this long. */
+export const WEBHOOK_RETRY_AFTER_MAX_MS = 3_600_000
+
+/** The one backoff a delivery's retries follow, as the delivery log names it. */
+export const WEBHOOK_RETRY_STRATEGY = 'exponential'
 
 /**
- * A fully-resolved retry policy — every field concrete, no optionals. Produced
- * by {@link resolveRetryPolicy} from an optional {@link WebhookRetry} config.
+ * A fully-resolved retry policy, produced by {@link resolveRetryPolicy} from an
+ * optional {@link WebhookRetry} config. How long each retry waits is not part
+ * of it: every delivery follows the one curve of {@link computeRetryDelay}.
  *
  * @public
  */
 export interface ResolvedRetryPolicy {
   /** Retry attempts after the initial delivery (0 = no retries). */
   readonly maxAttempts: number
-  /** Backoff strategy between retries. */
-  readonly backoff: 'exponential' | 'fixed'
-  /** Milliseconds before the first retry. */
-  readonly initialDelay: number
-  /** Upper bound on the delay between retries. */
-  readonly maxDelay: number
 }
 
 /**
- * Resolve an optional webhook retry config into a concrete policy, applying
- * the documented defaults (3 attempts, exponential backoff, 1s initial delay,
- * 60s cap) for any omitted field.
+ * Resolve an optional webhook retry config into a concrete policy: 3 retries
+ * when `retry` is omitted.
  *
  * Pure function — no side effects, deterministic.
  *
@@ -131,26 +84,34 @@ export interface ResolvedRetryPolicy {
  */
 export const resolveRetryPolicy = (retry: WebhookRetry | undefined): ResolvedRetryPolicy => ({
   maxAttempts: retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
-  backoff: retry?.backoff ?? DEFAULT_BACKOFF,
-  initialDelay: retry?.initialDelay ?? DEFAULT_INITIAL_DELAY,
-  maxDelay: retry?.maxDelay ?? DEFAULT_MAX_DELAY,
 })
 
 /**
- * Compute the delay in milliseconds before retry attempt `attemptIndex`
- * (1-based: 1 = first retry, 2 = second retry, ...).
+ * The delay in milliseconds before retry `retryNumber` of a delivery (1-based:
+ * 1 = first retry, 2 = second retry, ...).
  *
- * - `exponential`: `initialDelay * 2^(attemptIndex - 1)`, capped at `maxDelay`.
- * - `fixed`: a constant `initialDelay`, capped at `maxDelay`.
+ * A `429` or `503` whose `Retry-After` reads as a wait is waited exactly that
+ * long, at most {@link WEBHOOK_RETRY_AFTER_MAX_MS}. Any other failure waits a
+ * random share of `min(60 s, 1 s × 2^(retryNumber−1))`: exponential backoff
+ * with full jitter, the whole bound in `max` mode.
  *
- * Pure function — deterministic given the policy and attempt index.
+ * Pure function — the clock and the random source are parameters.
  *
  * @public
  */
-export const computeRetryDelay = (policy: ResolvedRetryPolicy, attemptIndex: number): number => {
-  const raw =
-    policy.backoff === 'exponential'
-      ? policy.initialDelay * 2 ** Math.max(0, attemptIndex - 1)
-      : policy.initialDelay
-  return Math.min(raw, policy.maxDelay)
+export const computeRetryDelay = (input: {
+  readonly retryNumber: number
+  readonly httpStatus: number | undefined
+  readonly retryAfter: string | undefined
+  readonly now: number
+  readonly mode: RetryDelayMode
+  readonly random: () => number
+}): number => {
+  const asked =
+    input.httpStatus !== undefined && isBusyStatus(input.httpStatus)
+      ? parseRetryAfterMs(input.retryAfter, input.now)
+      : undefined
+  return asked === undefined
+    ? retryDelayMs(input.retryNumber, input.mode, input.random)
+    : Math.min(asked, WEBHOOK_RETRY_AFTER_MAX_MS)
 }

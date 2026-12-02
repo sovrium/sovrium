@@ -14,7 +14,8 @@
  * calls `splitManyToManyFields`, so a `many-to-many` field reaches the base
  * INSERT as a phantom column. Only `createRecordProgram` splits link fields out
  * and writes the junction rows. A seeder wired to the batch program produces a
- * green run and zero links, which looks exactly like success.
+ * green run and zero links, which looks exactly like success. The default
+ * mode's rows are written in `create-rows.ts`, each table in one transaction.
  *
  * `--mode upsert` is the one exception: `upsertProgram` writes base columns
  * only, so each row's link set is replaced afterwards (`links.ts`).
@@ -37,9 +38,7 @@
  * surfaces another visitor's data.
  */
 
-import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
-import { linkTablesTouching } from '@/application/use-cases/seed/reset-app-data'
 import { explainWriteFailure } from '@/application/use-cases/seed/seed-write-failure'
 import { upsertProgram } from '@/application/use-cases/tables/batch-operations'
 import { seededSignaturesIn } from '@/application/use-cases/tables/signature-write-once-check'
@@ -47,22 +46,24 @@ import {
   createRecordProgram,
   updateRecordProgram,
 } from '@/application/use-cases/tables/write-record-programs'
-import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
+import { cancelRequestsOnTable } from '@/infrastructure/database/seed-reset-record-locks'
 import { runTableProgram } from '@/infrastructure/layers/table-layer'
+import { notifyWrittenTables } from '@/infrastructure/server/cache/write-generations'
+import { readAccountIndex } from './account-reads'
+import { createPlannedAccounts, type AccountPlan } from './accounts'
+import { insertSession, sessionBatches, splitAuthor } from './authors'
 import { alignSeededAutonumbers } from './autonumber'
+import { createAll } from './create-rows'
+import { seedDatabase } from './database'
+import { refuseFrozenTables } from './frozen-tables'
 import { replaceSeededLinks, splitSeedLinks, upsertReportLine } from './links'
 import { dryRunLines } from './report'
-import { emptyKeyIndex, resolveSeedFields, seedAssetStore, withKey } from './resolve'
-import {
-  addCreatedLinks,
-  resolveDeferredLinks,
-  resolveEachRecord,
-  rowFieldsOf,
-  writeSelfLinks,
-} from './row-links'
+import { emptyKeyIndex, seedAssetStore } from './resolve'
+import { resolveDeferredLinks, resolveEachRecord, rowFieldsOf, writeSelfLinks } from './row-links'
+import { clearJunctions, countRows, deleteSeededRows } from './table-rows'
 import { indexUpsertedKeys, partitionReplay, storeChangedAssets } from './upsert'
 import { SeedWriteError } from './write-error'
+import type { SessionBatch } from './authors'
 import type { WriteRowLinks } from './links'
 import type { Resolved, SeedKeyIndex, SeedResolveContext } from './resolve'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -85,6 +86,11 @@ export interface ExecuteSeedPlanInput {
   readonly session: Readonly<UserSession>
   /** Account ids by lower-cased email, for `@user:<email>` values. */
   readonly accounts: ReadonlyMap<string, string>
+  /**
+   * Checked between tables: once aborted, the run stops before its next table
+   * (a writing command handling a signal, `writing-command.ts`).
+   */
+  readonly stop?: AbortSignal | undefined
 }
 
 /** The report line(s) one table produced, and the index after writing it. */
@@ -105,107 +111,11 @@ const finished = (index: SeedKeyIndex, lines: readonly string[]): TableRows => (
   finish: (carried) => Promise.resolve({ value: lines, index: carried }),
 })
 
-/** Total rows in a table, INCLUDING soft-deleted ones. */
-export const countRows = (
-  { client, dialect }: DatabaseService,
-  tableName: string
-): Promise<number> => {
-  return executeRawOn(
-    dialect.kind,
-    client,
-    sql`SELECT COUNT(*) AS n FROM ${tableIdentifier(tableName)}`
-  ).then((rows) => Number(rows[0]?.n ?? 0))
-}
-
-/** Hard-delete every row of a table, soft-deleted ones included. */
-export const deleteAllRows = (
-  { client, dialect }: DatabaseService,
-  tableName: string
-): Promise<void> => {
-  return executeRawOn(dialect.kind, client, sql`DELETE FROM ${tableIdentifier(tableName)}`).then(
-    () => undefined
-  )
-}
-
-/**
- * Clear the junction rows that point at a table's rows before they are deleted.
- *
- * A junction carries a foreign key to both ends, so deleting the rows first
- * fails the constraint. Every link table with the table at either end is
- * cleared: its own fields' and every other table's many-to-many field to it,
- * a reciprocal declaration mirroring each link into the related table's own.
- * A junction that does not exist is not an error.
- */
-export const clearJunctions = (
-  { client, dialect }: DatabaseService,
-  tableName: string,
-  tables: readonly SeedTableConfig[]
-): Promise<void> => {
-  const junctions = linkTablesTouching(tableName, tables)
-  return Promise.all(
-    junctions.map((junction) => deleteAllRows({ client, dialect }, junction).catch(() => undefined))
-  ).then(() => undefined)
-}
-
-/** Insert one row through the record-create path (splits many-to-many links). */
-const createOne = async (step: {
-  readonly input: ExecuteSeedPlanInput
-  readonly context: SeedResolveContext
-  readonly index: SeedKeyIndex
-  readonly table: PlannedSeedTable
-  readonly record: PlannedSeedTable['records'][number]
-}): Promise<SeedKeyIndex> => {
-  const { input, context, index, table, record } = step
-  const resolved = await resolveSeedFields(context, index, rowFieldsOf(table, record.fields), {
-    table: table.name,
-    key: record.key,
-  })
-  // A seeded signature is the operator's own, stored as imported.
-  const result = await runTableProgram(
-    Effect.flatMap(seededSignaturesIn(input.app, table.name, [resolved.value]), ([fields]) =>
-      createRecordProgram({
-        ...{ session: input.session, tableName: table.name, app: input.app, origin: '' },
-        fields: fields ?? resolved.value,
-      })
-    )
-  )
-  if (result._tag === 'Failure') {
-    const explained = explainWriteFailure(result.failure, {
-      table: input.tables.find((candidate) => candidate.name === table.name),
-      fields: resolved.value,
-    })
-    throw new SeedWriteError(`${table.fileName} (key "${record.key}"): ${explained}`)
-  }
-  const { id } = result.success
-  return typeof id === 'string' || typeof id === 'number'
-    ? withKey(resolved.index, table.name, record.key, id)
-    : resolved.index
-}
+/** The raw programs the default mode's rows go in through (`create-rows.ts`). */
+const SEED_PROGRAMS = { create: createRecordProgram, update: updateRecordProgram }
 
 /** Best-effort human text for whatever a table program failed with. */
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-/** Every row of one table, sequentially — later rows may reference earlier ids. */
-const createAll = (
-  input: ExecuteSeedPlanInput,
-  context: SeedResolveContext,
-  index: SeedKeyIndex,
-  table: PlannedSeedTable
-): Promise<TableRows> =>
-  table.records
-    .reduce<Promise<SeedKeyIndex>>(
-      (previous, record) =>
-        previous.then((carried) => createOne({ input, context, index: carried, table, record })),
-      Promise.resolve(index)
-    )
-    .then((created) => writeSelfLinks(writeRowLinks(input, table), context, created, table))
-    .then((next) => ({
-      index: next,
-      finish: async (carried) => ({
-        value: [`${table.name}: created ${table.records.length} records`],
-        index: await addCreatedLinks(writeRowLinks(input, table), context, carried, table),
-      }),
-    }))
 
 /** Write a row's link fields onto it — the many-to-many half of an upsert. */
 const writeRowLinks =
@@ -224,16 +134,15 @@ const writeRowLinks =
     }
   }
 
-/** Merge the rows a replay would change; a refusal names the file and the reason. */
-const upsertChanged = async (
+/** Merge one session's batch of the rows a replay changes; a refusal names the file and the reason. */
+const upsertBatch = async (
   input: ExecuteSeedPlanInput,
   table: PlannedSeedTable,
-  changed: readonly Record<string, unknown>[]
+  { session, rows: changed }: SessionBatch
 ): Promise<{ readonly created: number; readonly updated: number }> => {
-  if (changed.length === 0) return { created: 0, updated: 0 }
   const result = await runTableProgram(
     Effect.flatMap(seededSignaturesIn(input.app, table.name, changed), (rows) =>
-      upsertProgram(input.session, table.name, {
+      upsertProgram(session, table.name, {
         ...{ recordsData: rows.map((row) => ({ ...row })), fieldsToMergeOn: table.mergeOn },
         ...{ returnRecords: true, app: input.app },
       })
@@ -246,6 +155,24 @@ const upsertChanged = async (
   }
   return result.success
 }
+
+/** Merge the rows a replay would change, one batch per session that writes them. */
+const upsertChanged = (
+  input: ExecuteSeedPlanInput,
+  table: PlannedSeedTable,
+  batches: readonly SessionBatch[]
+): Promise<{ readonly created: number; readonly updated: number }> =>
+  batches.reduce(
+    (previous, batch) =>
+      previous.then(async (counts) => {
+        const written = await upsertBatch(input, table, batch)
+        return {
+          created: counts.created + written.created,
+          updated: counts.updated + written.updated,
+        }
+      }),
+    Promise.resolve({ created: 0, updated: 0 })
+  )
 
 /** Replay one table idempotently through the upsert path. */
 const upsertAll = async (
@@ -265,10 +192,17 @@ const upsertAll = async (
     table,
     (fields) => rowFieldsOf(table, fields)
   )
-  const bases = resolved.value
-  const { changed, unchanged } = await partitionReplay(input.database, table, bases, input.app)
+  // A row is inserted by the author its record names; a matched row keeps its author.
+  const rows = resolved.value.map((fields) => splitAuthor(input.tables, table.name, fields))
+  const bases = rows.map((row) => row.fields)
+  const replay = await partitionReplay(input.database, table, bases, input.app)
+  const { changed, unchanged } = replay
   await storeChangedAssets(context, table, bases, changed)
-  const written = await upsertChanged(input, table, changed)
+  const sessionOf = (fields: Readonly<Record<string, unknown>>) =>
+    replay.fresh.has(fields)
+      ? insertSession(input.session, rows[bases.indexOf(fields)]?.authorId)
+      : input.session
+  const written = await upsertChanged(input, table, sessionBatches(changed, sessionOf))
   const indexed = await indexUpsertedKeys(input.database, resolved.index, table, bases)
   const finish = async (carried: SeedKeyIndex): Promise<TableOutcome> => {
     const links = await resolveDeferredLinks(context, carried, table)
@@ -300,11 +234,21 @@ const seedOneTable = async (
   if (existing > 0) {
     return finished(index, [`${table.name}: skipped (${existing} rows already present)`])
   }
-  const write = input.mode === 'upsert' ? upsertAll : createAll
-  const outcome = await write(input, context, index, table)
+  const outcome =
+    input.mode === 'upsert'
+      ? await upsertAll(input, context, index, table)
+      : await createAll({ ...input, programs: SEED_PROGRAMS }, context, index, table)
   await alignSeededAutonumbers(input.database, table, input.tables)
   return outcome
 }
+
+/**
+ * Tell a running server, right after a raw delete committed, which table it
+ * emptied: the notice of a writing command on PostgreSQL, nothing otherwise
+ * (`write-generations.ts`). Never rejects.
+ */
+const noticeCommitted = (table: string): Promise<void> =>
+  Effect.runPromise(notifyWrittenTables([table]))
 
 /** Clear every in-scope table, children first, before anything is inserted. */
 const runReplaceDeletes = (input: ExecuteSeedPlanInput): Promise<void> =>
@@ -313,8 +257,12 @@ const runReplaceDeletes = (input: ExecuteSeedPlanInput): Promise<void> =>
     .reduce<Promise<void>>(
       (previous, name) =>
         previous
-          .then(() => clearJunctions(input.database, name, input.tables))
-          .then(() => deleteAllRows(input.database, name)),
+          .then(() => input.stop?.throwIfAborted())
+          .then(() => clearJunctions(input.database, name, input.tables, noticeCommitted))
+          // A frozen record does not refuse the operator emptying its table.
+          .then(() => cancelRequestsOnTable(input.database, name))
+          .then(() => deleteSeededRows(input.database, { appId: input.app.name, tableName: name }))
+          .then(() => noticeCommitted(name)),
       Promise.resolve()
     )
     .catch((error: unknown) => {
@@ -362,6 +310,7 @@ export const executeSeedPlan = async (input: ExecuteSeedPlanInput): Promise<Tabl
   const rows = await tables.reduce<Promise<Resolved<readonly TableRows[]>>>(
     (previous, table) =>
       previous.then(async (carried) => {
+        input.stop?.throwIfAborted()
         const written = await seedOneTable(input, context, carried.index, table)
         return { value: [...carried.value, written], index: written.index }
       }),
@@ -371,9 +320,32 @@ export const executeSeedPlan = async (input: ExecuteSeedPlanInput): Promise<Tabl
   return rows.value.reduce<Promise<TableOutcome>>(
     (previous, table) =>
       previous.then(async (carried) => {
+        input.stop?.throwIfAborted()
         const done = await table.finish(carried.index)
         return { value: [...carried.value, ...done.value], index: done.index }
       }),
     Promise.resolve({ value: [], index: rows.index })
   )
+}
+
+/**
+ * The write phase's first step: the run's database and its accounts, read
+ * under `--dry-run`, else created once {@link refuseFrozenTables} lets the run
+ * go ahead, so a run refused for a frozen table creates no account either.
+ */
+export const runAccounts = async (
+  app: Readonly<App>,
+  run: {
+    readonly accountPlan: AccountPlan
+    readonly plan: SeedPlan
+    readonly mode: SeedMode
+    readonly options: { readonly dryRun: boolean }
+  }
+) => {
+  const database = seedDatabase()
+  if (run.options.dryRun) {
+    return { database, accounts: await readAccountIndex(database), invitations: [] }
+  }
+  await refuseFrozenTables(database, run.plan, run.mode)
+  return { database, ...(await createPlannedAccounts(database, app, run.accountPlan)) }
 }

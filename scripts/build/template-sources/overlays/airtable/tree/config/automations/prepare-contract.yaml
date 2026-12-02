@@ -1,0 +1,23 @@
+# A deal that enters the "In negotiation" view needs a contract. The trigger
+# fires once each time a write brings a deal into that view, whatever the
+# write was (a drag on the board, an edit in the drawer, an import), and not
+# again while the deal stays there.
+name: prepare-contract
+label: Deal in negotiation — prepare its contract
+description: When a deal enters the In negotiation view, add a "Prepare the contract" task.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [enter]
+  view: in_negotiation
+actions:
+  - name: addContractTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Prepare the contract for {{trigger.data.record.name}}'
+        deal: '{{trigger.data.record.id}}'
+        status: To do

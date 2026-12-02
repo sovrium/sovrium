@@ -1,0 +1,718 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# The back office of a small furniture supplier: customers with the selected
+# one beside the list, orders with their refund requests, an approvals queue
+# that knows who may decide which amount, a dashboard over the period you
+# pick, and the settings the team changes while the app runs. A workflow asks
+# for each refund decision and writes it back, with every run kept in the
+# app's own database.
+name: alder-and-pine
+displayName: Alder & Pine Supply
+version: 1.0.0
+description: >-
+  The back office of a small furniture supplier: customers, orders, refund
+  requests decided by the right people, a dashboard on the period you pick,
+  and settings, with every way to sign in.
+
+# Every outside service reads its address and its secret from the
+# environment, and every one is optional: the app starts without them, and
+# each feature that needs one says so until it is set (no single sign-on on
+# the sign-in page, "unavailable" on Stock, a run that names the missing
+# variable). `.env.example` lists them all.
+env:
+  - key: SSO_CLIENT_ID
+    description: Client id your identity provider gave this app, for single sign-on.
+    required: false
+  - key: SSO_CLIENT_SECRET
+    description: Client secret your identity provider gave this app, for single sign-on.
+    required: false
+  - key: ORDER_INTAKE_TOKEN
+    description: 'Bearer token the storefront sends with each order to the order-intake webhook. A long random value.'
+    required: false
+  - key: CARRIER_API_URL
+    description: "Address of your delivery carrier's API, for Track shipment."
+    required: false
+  - key: MCP_CLIENT_SERVERS
+    description: "The carrier's MCP server, as carrier=<its address>, for Ask the carrier and the assistant."
+    required: false
+  - key: CARRIER_API_KEY
+    description: "Your delivery carrier's API key."
+    required: false
+  - key: STOCK_SERVICE_URL
+    description: 'Address of your stock service, which Check stock asks.'
+    required: false
+  - key: WAREHOUSE_DB_HOST
+    description: "Host of the warehouse's PostgreSQL database, read in place on the Stock page."
+    required: false
+  - key: WAREHOUSE_DB_NAME
+    description: 'Name of the warehouse database.'
+    required: false
+  - key: WAREHOUSE_DB_USER
+    description: 'A read-only user of the warehouse database.'
+    required: false
+  - key: WAREHOUSE_DB_PASSWORD
+    description: "That user's password."
+    required: false
+  - key: WAREHOUSE_SSH_HOST
+    description: 'Host of the warehouse label server, reached over SSH by Print labels.'
+    required: false
+  - key: WAREHOUSE_SSH_USER
+    description: 'The account Print labels signs in as on the label server.'
+    required: false
+  - key: WAREHOUSE_SSH_KEY
+    description: "That account's private key."
+    required: false
+  - key: WAREHOUSE_SSH_HOST_KEY
+    description: "The label server's host key fingerprint (SHA256:…), so the app talks to that machine only."
+    required: false
+  - key: AI_MODEL
+    description: "The model the refund summary uses; the provider's default when unset."
+    required: false
+  - key: SCIM_TOKEN
+    description: Bearer token your identity provider sends to create and deactivate accounts over SCIM, at least 32 characters.
+    required: false
+
+# English and French. Every page the team and the customers read is in both:
+# /fr/ serves the French, a reader's choice is remembered, and each string is
+# a key below (`$t:` in the pages). The engine's own words (buttons it draws,
+# dates, the grid) follow the same choice.
+languages:
+  default: en
+  supported:
+    - { code: en, locale: en-GB, label: English, direction: ltr }
+    - { code: fr, locale: fr-FR, label: Français, direction: ltr }
+  translations:
+    en:
+      ui.30-days: '30 days'
+      ui.7-days: '7 days'
+      ui.90-days: '90 days'
+      ui.a-refund-above-the-threshold-needs-an-admin-s-ap: 'A refund above the threshold needs finance or an admin to approve it; up to it, ops may approve too. A change applies to the next request.'
+      ui.a-refund-request-appears-here-when-ops-file-one: 'A refund request appears here when ops file one from an order and the amount is yours to decide.'
+      ui.a-run-appears-here-each-time-a-workflow-starts-f: 'A run appears here each time a workflow starts, from its webhook, its schedule or a new record, such as a refund request.'
+      ui.add-one-with-new-order-or-bring-your-existing-da: 'Add one with New order, or bring your existing database across with sovrium import.'
+      ui.add-settings: 'Add settings'
+      ui.add-the-customer: 'Add the customer'
+      ui.add-the-first-one-with-new-customer-or-bring-you: 'Add the first one with New customer, or bring your existing database across with sovrium import.'
+      ui.admin: 'Admin'
+      ui.alder-pine-supply: 'Alder & Pine Supply'
+      ui.all-customers-by-city: 'All customers, by city'
+      ui.amount: 'Amount'
+      ui.amount-asked-for-eur: 'Amount asked for (EUR)'
+      ui.approvals: 'Approvals'
+      ui.approve: 'Approve'
+      ui.approve-this-refund: 'Approve this refund?'
+      ui.archive: 'Archive'
+      ui.archived: 'Archived'
+      ui.archived-she-can-no-longer-sign-in: 'Archived. She can no longer sign in.'
+      ui.as-printed-on-your-delivery-note-such-as-ap-1042: 'As printed on your delivery note, such as AP-1042.'
+      ui.ask-for-a-return: 'Ask for a return'
+      ui.ask-where-an-order-is-what-a-customer-bought-or: 'Ask where an order is, what a customer bought, or what the return policy says'
+      ui.assistant: 'Assistant'
+      ui.billing-email: 'Billing email'
+      ui.bin: 'Bin'
+      ui.cards: 'Cards'
+      ui.carrier-status: 'Carrier status'
+      ui.category: 'Category'
+      ui.check-stock: 'Check stock'
+      ui.choose-a-row-to-see-the-customer-s-plan-spend-an: "Choose a row to see the customer's plan, spend and latest orders here."
+      ui.city: 'City'
+      ui.company: 'Company'
+      ui.company-name: 'Company name'
+      ui.cost: 'Cost'
+      ui.country: 'Country'
+      ui.customer: 'Customer'
+      ui.customer-detail: 'Customer detail'
+      ui.customer-email: 'Customer email'
+      ui.customer-since: 'Customer since'
+      ui.customer-views: 'Customer views'
+      ui.customers: 'Customers'
+      ui.decided: 'Decided'
+      ui.decided-by: 'Decided by'
+      ui.decision: 'Decision'
+      ui.declare-one-in-config-automations-or-bring-yours: 'Declare one in config/automations/, or bring yours with sovrium import ./workflow.json.'
+      ui.deliveries: 'Deliveries'
+      ui.delivery: 'Delivery'
+      ui.delivery-photo: 'Delivery photo'
+      ui.delivery-signature: 'Delivery signature'
+      ui.dispatched: 'Dispatched'
+      ui.duration: 'Duration'
+      ui.each-pin-is-a-customer-where-it-takes-deliveries: 'Each pin is a customer where it takes deliveries. To draw streets under the pins, set MAP_TILES_URL to your tile server and restart the app.'
+      ui.each-workflow-is-a-trigger-and-the-steps-after-i: 'Each workflow is a trigger and the steps after it, declared in config/automations/. A workflow that is Off runs nothing. To switch one on, set what its To set column names, change enabled to true in its file, and restart.'
+      ui.edit: 'Edit'
+      ui.email: 'Email'
+      ui.email-me-a-sign-in-link: 'Email me a sign-in link'
+      ui.error: 'Error'
+      ui.expected-monthly-spend: 'Expected monthly spend'
+      ui.from-dispatch-to-delivery: 'From dispatch to delivery'
+      ui.help: 'Help'
+      ui.invitation-sent-she-signs-in-to-the-portal-once: 'Invitation made. She gets it by email once SMTP_HOST is set (until then the server log holds her link), and signs in to the portal once she chooses her password.'
+      ui.invite-a-customer-contact: 'Invite a customer contact'
+      ui.invoice: 'Invoice'
+      ui.invoiced-without-vat: 'Invoiced without VAT'
+      ui.last-30-days: 'last 30 days'
+      ui.last-7-days: 'last 7 days'
+      ui.last-90-days: 'last 90 days'
+      ui.last-order: 'Last order'
+      ui.latest-orders: 'Latest orders'
+      ui.lifetime-value: 'Lifetime value'
+      ui.line-items: 'Line items'
+      ui.location: 'Location'
+      ui.make-invoice: 'Make invoice'
+      ui.map: 'Map'
+      ui.margin: 'Margin'
+      ui.menu: 'Menu'
+      ui.month: 'Month'
+      ui.monthly: 'Monthly'
+      ui.monthly-revenue: 'Monthly revenue'
+      ui.name: 'Name'
+      ui.new-customer: 'New customer'
+      ui.no-customer-selected: 'No customer selected'
+      ui.no-customers-match-these-filters: 'No customers match these filters.'
+      ui.no-customers-yet: 'No customers yet.'
+      ui.no-customers-yet-add-one-with-new-customer: 'No customers yet. Add one with New customer.'
+      ui.no-decision-yet-each-request-approved-or-rejecte: 'No decision yet. Each request approved or rejected is listed here, with who decided it and when.'
+      ui.no-order-yet-an-order-for-this-customer-appears: 'No order yet. An order for this customer appears here.'
+      ui.no-orders-match-these-filters: 'No orders match these filters.'
+      ui.no-orders-yet: 'No orders yet.'
+      ui.no-orders-yet-your-orders-appear-here-once-we-re: 'No orders yet. Your orders appear here once we receive them.'
+      ui.no-paid-order-in-this-period-revenue-appears-her: 'No paid order in this period. Revenue appears here as orders come in.'
+      ui.no-paid-order-yet-spend-appears-here-month-by-mo: 'No paid order yet. Spend appears here month by month.'
+      ui.no-refund-request-is-waiting: 'No refund request is waiting.'
+      ui.no-refund-request-is-waiting-requests-appear-her: 'No refund request is waiting. Requests appear here when ops file one from an order.'
+      ui.no-refund-requested-on-this-order: 'No refund requested on this order.'
+      ui.no-refund-requests-yet: 'No refund requests yet.'
+      ui.no-requests-match-these-filters: 'No requests match these filters.'
+      ui.no-run-yet: 'No run yet.'
+      ui.no-settings-yet-until-a-threshold-is-set-every-r: 'No settings yet. Until a threshold is set, every refund request goes to finance or an admin. An admin adds the settings with Add settings.'
+      ui.no-stock-lines-read: 'No stock lines read.'
+      ui.no-workflow-yet: 'No workflow yet.'
+      ui.nobody-has-a-sign-in-yet: 'Nobody has a sign-in yet.'
+      ui.notes: 'Notes'
+      ui.nothing-is-waiting-for-you: 'Nothing is waiting for you.'
+      ui.nothing-waiting-is-within-your-limit-larger-requ: 'Nothing waiting is within your limit, or no limit is set for you yet: an admin sets it on your account.'
+      ui.on-hand: 'On hand'
+      ui.open-an-order-and-add-one-under-its-refund-reque: 'Open an order and add one under its refund requests; it then waits on the Approvals page for a decision.'
+      ui.open-approvals: 'Open approvals'
+      ui.open-your-orders: 'Open your orders'
+      ui.order: 'Order'
+      ui.order-count: 'Order count'
+      ui.order-reference: 'Order reference'
+      ui.orders: 'Orders'
+      ui.overview: 'Overview'
+      ui.period: 'Period'
+      ui.pieces: 'Pieces'
+      ui.placed: 'Placed'
+      ui.plan: 'Plan'
+      ui.portal-contacts: 'Portal contacts'
+      ui.print-labels: 'Print labels'
+      ui.product: 'Product'
+      ui.read-from-the-warehouse-s-own-database-as-it-is: "Read from the warehouse's own database as it is now: set WAREHOUSE_DB_HOST, WAREHOUSE_DB_NAME, WAREHOUSE_DB_USER and WAREHOUSE_DB_PASSWORD, then restart, and it shows here. To change a figure, change it in the warehouse system."
+      ui.reason: 'Reason'
+      ui.refund-approval-threshold: 'Refund approval threshold'
+      ui.refund-approved: 'Approval recorded. A request you asked for yourself goes to another approver.'
+      ui.refund-rejected: 'Refund rejected'
+      ui.refund-request: 'Refund request'
+      ui.refund-requests: 'Refund requests'
+      ui.refund-requests-waiting-for-you: 'Refund requests waiting for you'
+      ui.refunds-requested: 'Refunds requested'
+      ui.reject: 'Reject'
+      ui.reject-this-refund: 'Reject this refund?'
+      ui.rejected-if-undecided: 'Rejected if undecided'
+      ui.request: 'Request'
+      ui.requested: 'Requested'
+      ui.requested-by: 'Requested by'
+      ui.requests: 'Requests'
+      ui.restore: 'Restore'
+      ui.restored-she-can-sign-in-again: 'Restored. She can sign in again.'
+      ui.returns: 'Returns'
+      ui.revenue: 'Revenue'
+      ui.revenue-by-day: 'Revenue by day'
+      ui.role: 'Role'
+      ui.run-history: 'Run history'
+      ui.runs: 'Runs'
+      ui.sales: 'Sales'
+      ui.send-my-request: 'Send my request'
+      ui.send-the-invitation: 'Send the invitation'
+      ui.set-the-warehouse-db-variables-to-read-the-wareh: 'Set the WAREHOUSE_DB_* variables to read the warehouse database, then restart the app.'
+      ui.settings: 'Settings'
+      ui.sign-in: 'Sign in'
+      ui.sign-out: 'Sign out'
+      ui.sku: 'SKU'
+      ui.something-wrong-with-a-delivery: 'Something wrong with a delivery?'
+      ui.spend-by-month: 'Spend by month'
+      ui.started: 'Started'
+      ui.state: 'State'
+      ui.statement: 'Statement'
+      ui.status: 'Status'
+      ui.stock: 'Stock'
+      ui.stock-line: 'Stock line'
+      ui.summary: 'Summary'
+      ui.support-email: 'Support email'
+      ui.table: 'Table'
+      ui.tags: 'Tags'
+      ui.team: 'Team'
+      ui.thank-you-we-have-your-request-and-answer-within: 'Thank you. We have your request and answer within two working days.'
+      ui.the-carrier-s-answer-is-in-run-history: "The carrier's answer is in Run history."
+      ui.the-customer-is-paid-back-the-amount-requested-t: 'The customer is paid back the amount requested, and the decision is written on the request. A request you asked for yourself is not paid on your approval: it goes to another approver.'
+      ui.the-customer-s-name-exactly-as-in-customers-such: "The customer's name exactly as in Customers, such as Fjord Hotel Group."
+      ui.the-invoice-is-filed-in-this-order-s-invoice-fie: "The invoice is filed in this order's Invoice field."
+      ui.the-labels-are-printing-at-the-warehouse: 'The labels are printing at the warehouse.'
+      ui.the-request-is-closed-as-rejected-ops-can-file-a: 'The request is closed as rejected. Ops can file a new one if something changes.'
+      ui.the-stock-service-answered-its-reply-is-in-run-h: 'The stock service answered; its reply is in Run history.'
+      ui.to-set: 'To set'
+      ui.total: 'Total'
+      ui.track-shipment: 'Track shipment'
+      ui.tracking-number: 'Tracking number'
+      ui.trigger: 'Trigger'
+      ui.up-to-the-threshold-in-settings-ops-or-an-admin: 'Up to the threshold in Settings, ops decide a refund, and finance does above it; a request ops filed goes to finance, and an admin may decide any. Nobody decides her own request: approving it asks someone else. A request nobody decides within seven days is rejected.'
+      ui.use-single-sign-on: 'Use single sign-on'
+      ui.vat-exempt: 'VAT exempt'
+      ui.waiting-for-a-decision: 'Waiting for a decision'
+      ui.waiting-for-you: 'Waiting for you'
+      ui.welcome-back-use-the-email-address-of-your-accou: 'Welcome back. Use the email address of your account.'
+      ui.what-went-wrong: 'What went wrong'
+      ui.white-glove-delivery: 'White-glove delivery'
+      ui.within-your-limit: 'Within your limit'
+      ui.workflow: 'Workflow'
+      ui.workflows: 'Workflows'
+      ui.written-by: 'Written by'
+      ui.your-company-s-orders-and-returns-are-on-your-ac: "Your company's orders and returns are on your account page."
+      ui.your-email: 'Your email'
+      ui.your-limit: 'Your limit'
+      ui.your-orders: 'Your orders'
+      ui.order-actions: 'Order actions'
+      ui.print-labels-confirm: "Print this order's labels?"
+      ui.print-labels-confirm-message: 'The warehouse printer prints one shipping label per piece.'
+      ui.statements: 'Statements'
+      ui.no-statement-yet: 'No statement yet. One is written on the first of each month.'
+      ui.invoice-done: "The invoice is filed in the order's Invoice field."
+      ui.invoice-failed: 'The invoice could not be made. Run history says why.'
+      ui.stock-done: 'The stock service answered. Its reply is in Run history.'
+      ui.stock-failed: 'Stock not checked: the stock service is not set up (STOCK_SERVICE_URL) or did not answer.'
+      ui.labels-done: 'The labels are printing at the warehouse.'
+      ui.labels-failed: 'Labels not printed: the label server is not set up (WAREHOUSE_SSH_*) or did not answer.'
+      ui.carrier-done: 'The carrier answered: its reply is on the order, under Carrier status.'
+      ui.carrier-failed: 'Not tracked: the carrier is not set up (CARRIER_API_URL, CARRIER_API_KEY) or did not answer.'
+      ui.request-sent: 'Request sent'
+      ui.opt-paid: 'Paid'
+      ui.opt-shipped: 'Shipped'
+      ui.opt-refunded: 'Refunded'
+      ui.opt-cancelled: 'Cancelled'
+      ui.opt-pending: 'Pending'
+      ui.opt-approved: 'Approved'
+      ui.opt-rejected: 'Rejected'
+      ui.opt-damaged: 'Damaged'
+      ui.opt-late: 'Late'
+      ui.opt-other: 'Other'
+      ui.opt-starter: 'Starter'
+      ui.opt-trade: 'Trade'
+      ui.opt-studio: 'Studio'
+      ui.opt-france: 'France'
+      ui.opt-belgium: 'Belgium'
+      ui.opt-germany: 'Germany'
+      ui.opt-netherlands: 'Netherlands'
+      ui.opt-spain: 'Spain'
+      ui.opt-italy: 'Italy'
+      ui.export-csv: 'Export CSV'
+      ui.import-csv: 'Import CSV'
+      ui.new-order: 'New order'
+      ui.search-orders: 'Search orders'
+      ui.order-controls: 'Order controls'
+      ui.search-customers: 'Search customers'
+      ui.customer-controls: 'Customer controls'
+      ui.new-request: 'New request'
+      ui.search-requests: 'Search requests'
+      ui.request-controls: 'Refund request controls'
+      ui.one-of-your-company-s-orders: "One of your company's orders, the latest first."
+      ui.your-account: 'Your account'
+      ui.two-step-sign-in: 'Two-step sign-in'
+      ui.two-step-is-on: 'Two-step sign-in is on: after your password, each sign-in asks for the code from your authenticator app.'
+      ui.two-step-is-off: 'Turn on two-step sign-in, and each sign-in asks for a code from an authenticator app after your password, so your password alone no longer opens your account.'
+      ui.turn-two-step-on: 'Turn on two-step sign-in'
+      ui.turn-two-step-off: 'Turn off two-step sign-in'
+      ui.ask-the-carrier: 'Ask the carrier'
+      ui.ask-the-carrier-intro: "The support assistant asks the carrier where this order is right now, with the carrier's own tracking tool. Its answer shows below."
+      ui.the-carrier-answered: 'The carrier answered: its reply is below, under Carrier status.'
+      ui.carrier-not-asked: 'Not answered: the carrier is not declared yet (MCP_CLIENT_SERVERS), or it did not answer.'
+      ui.connections: 'Connections'
+      ui.no-outside-server: 'No outside server is named by an agent.'
+      ui.connections-explained: "An outside server the assistant reaches. Not declared yet: set MCP_CLIENT_SERVERS and the server's MCP_AUTH_* variables, then restart."
+      ui.comments: 'Comments'
+      ui.no-comment-yet: 'No comment yet. Note what was agreed with this customer, or mention a teammate.'
+      ui.your-limit-explained: 'Your own list: the requests waiting at or under the approval limit an admin sets on your account, so you see first what is yours to clear. It does not change who may decide: the threshold in Settings does.'
+      ui.sign-for-a-delivery: 'Sign for a delivery'
+      ui.nothing-to-sign: 'Nothing left to sign: every delivery on its way is signed for.'
+    fr:
+      ui.sign-for-a-delivery: 'Faire signer une livraison'
+      ui.nothing-to-sign: 'Plus rien à faire signer : chaque livraison en cours est signée.'
+      ui.your-limit-explained: "Votre propre liste : les demandes en attente jusqu'au plafond d'approbation qu'un admin fixe sur votre compte, pour voir d'abord ce qui vous revient. Elle ne change pas qui peut décider : c'est le seuil fixé dans Paramètres."
+      ui.comments: 'Commentaires'
+      ui.no-comment-yet: "Aucun commentaire pour l'instant. Notez ce qui a été convenu avec ce client, ou mentionnez un collègue."
+      ui.invoice-done: 'La facture est rangée dans le champ Facture de la commande.'
+      ui.invoice-failed: "La facture n'a pas pu être faite. L'historique des exécutions dit pourquoi."
+      ui.stock-done: "Le service de stock a répondu. Sa réponse est dans l'historique des exécutions."
+      ui.stock-failed: "Stock non vérifié : le service de stock n'est pas configuré (STOCK_SERVICE_URL) ou n'a pas répondu."
+      ui.labels-done: "Les étiquettes s'impriment à l'entrepôt."
+      ui.labels-failed: "Étiquettes non imprimées : le serveur d'étiquettes n'est pas configuré (WAREHOUSE_SSH_*) ou n'a pas répondu."
+      ui.carrier-done: 'Le transporteur a répondu : sa réponse est sur la commande, sous Suivi du transporteur.'
+      ui.carrier-failed: "Envoi non suivi : le transporteur n'est pas configuré (CARRIER_API_URL, CARRIER_API_KEY) ou n'a pas répondu."
+      ui.request-sent: 'Demande envoyée'
+      ui.opt-paid: 'Payée'
+      ui.opt-shipped: 'Expédiée'
+      ui.opt-refunded: 'Remboursée'
+      ui.opt-cancelled: 'Annulée'
+      ui.opt-pending: 'En attente'
+      ui.opt-approved: 'Approuvée'
+      ui.opt-rejected: 'Refusée'
+      ui.opt-damaged: 'Abîmé'
+      ui.opt-late: 'En retard'
+      ui.opt-other: 'Autre'
+      ui.opt-starter: 'Starter'
+      ui.opt-trade: 'Pro'
+      ui.opt-studio: 'Studio'
+      ui.opt-france: 'France'
+      ui.opt-belgium: 'Belgique'
+      ui.opt-germany: 'Allemagne'
+      ui.opt-netherlands: 'Pays-Bas'
+      ui.opt-spain: 'Espagne'
+      ui.opt-italy: 'Italie'
+      ui.export-csv: 'Exporter en CSV'
+      ui.import-csv: 'Importer un CSV'
+      ui.new-order: 'Nouvelle commande'
+      ui.search-orders: 'Rechercher des commandes'
+      ui.order-controls: 'Outils des commandes'
+      ui.search-customers: 'Rechercher des clients'
+      ui.customer-controls: 'Outils des clients'
+      ui.new-request: 'Nouvelle demande'
+      ui.search-requests: 'Rechercher des demandes'
+      ui.request-controls: 'Outils des demandes de remboursement'
+      ui.one-of-your-company-s-orders: "L'une des commandes de votre société, la plus récente en premier."
+      ui.your-account: 'Votre compte'
+      ui.two-step-sign-in: 'Connexion en deux étapes'
+      ui.two-step-is-on: "La connexion en deux étapes est active : après votre mot de passe, chaque connexion demande le code de votre application d'authentification."
+      ui.two-step-is-off: "Activez la connexion en deux étapes : chaque connexion demandera, après votre mot de passe, un code de votre application d'authentification. Votre mot de passe seul n'ouvrira plus votre compte."
+      ui.turn-two-step-on: 'Activer la connexion en deux étapes'
+      ui.turn-two-step-off: 'Désactiver la connexion en deux étapes'
+      ui.ask-the-carrier: 'Demander au transporteur'
+      ui.ask-the-carrier-intro: "L'assistant demande au transporteur où en est cette commande, avec l'outil de suivi du transporteur. Sa réponse s'affiche ci-dessous."
+      ui.the-carrier-answered: 'Le transporteur a répondu : sa réponse est ci-dessous, sous Suivi du transporteur.'
+      ui.carrier-not-asked: "Pas de réponse : le transporteur n'est pas encore déclaré (MCP_CLIENT_SERVERS), ou il n'a pas répondu."
+      ui.connections: 'Connexions'
+      ui.no-outside-server: "Aucun serveur extérieur n'est nommé par un agent."
+      ui.connections-explained: "Un serveur extérieur que l'assistant joint. Pas encore déclaré : renseignez MCP_CLIENT_SERVERS et les variables MCP_AUTH_* du serveur, puis redémarrez."
+      ui.statements: 'Relevés'
+      ui.no-statement-yet: "Aucun relevé pour l'instant. Un relevé est rédigé le premier de chaque mois."
+      ui.order-actions: 'Actions sur la commande'
+      ui.print-labels-confirm: 'Imprimer les étiquettes de cette commande ?'
+      ui.print-labels-confirm-message: "L'imprimante de l'entrepôt imprime une étiquette d'expédition par pièce."
+      ui.30-days: '30 jours'
+      ui.7-days: '7 jours'
+      ui.90-days: '90 jours'
+      ui.a-refund-above-the-threshold-needs-an-admin-s-ap: "Au-delà du seuil, un remboursement demande l'accord de la finance ou d'un admin ; en deçà, les ops peuvent aussi l'approuver. Un changement vaut pour la demande suivante."
+      ui.a-refund-request-appears-here-when-ops-file-one: 'Une demande de remboursement apparaît ici quand les ops en déposent une depuis une commande et que le montant relève de vous.'
+      ui.a-run-appears-here-each-time-a-workflow-starts-f: "Une exécution apparaît ici à chaque démarrage d'un workflow, par son webhook, son horaire ou un nouvel enregistrement, comme une demande de remboursement."
+      ui.add-one-with-new-order-or-bring-your-existing-da: 'Ajoutez-en une avec Nouvelle commande, ou importez votre base existante avec sovrium import.'
+      ui.add-settings: 'Ajouter les paramètres'
+      ui.add-the-customer: 'Ajouter le client'
+      ui.add-the-first-one-with-new-customer-or-bring-you: 'Ajoutez le premier avec Nouveau client, ou importez votre base existante avec sovrium import.'
+      ui.admin: 'Administration'
+      ui.alder-pine-supply: 'Alder & Pine Supply'
+      ui.all-customers-by-city: 'Tous les clients, par ville'
+      ui.amount: 'Montant'
+      ui.amount-asked-for-eur: 'Montant demandé (EUR)'
+      ui.approvals: 'Approbations'
+      ui.approve: 'Approuver'
+      ui.approve-this-refund: 'Approuver ce remboursement ?'
+      ui.archive: 'Archiver'
+      ui.archived: 'Archivé'
+      ui.archived-she-can-no-longer-sign-in: 'Archivée. Elle ne peut plus se connecter.'
+      ui.as-printed-on-your-delivery-note-such-as-ap-1042: "Tel qu'imprimé sur votre bon de livraison, par exemple AP-1042."
+      ui.ask-for-a-return: 'Demander un retour'
+      ui.ask-where-an-order-is-what-a-customer-bought-or: "Demandez où en est une commande, ce qu'un client a acheté, ou ce que dit la politique de retour"
+      ui.assistant: 'Assistant'
+      ui.billing-email: 'E-mail de facturation'
+      ui.bin: 'Emplacement'
+      ui.cards: 'Cartes'
+      ui.carrier-status: 'Suivi du transporteur'
+      ui.category: 'Catégorie'
+      ui.check-stock: 'Vérifier le stock'
+      ui.choose-a-row-to-see-the-customer-s-plan-spend-an: 'Choisissez une ligne pour voir ici la formule, les dépenses et les dernières commandes du client.'
+      ui.city: 'Ville'
+      ui.company: 'Société'
+      ui.company-name: 'Nom de la société'
+      ui.cost: 'Coût'
+      ui.country: 'Pays'
+      ui.customer: 'Client'
+      ui.customer-detail: 'Fiche client'
+      ui.customer-email: 'E-mail du client'
+      ui.customer-since: 'Client depuis'
+      ui.customer-views: 'Vues des clients'
+      ui.customers: 'Clients'
+      ui.decided: 'Décidé'
+      ui.decided-by: 'Décidé par'
+      ui.decision: 'Décision'
+      ui.declare-one-in-config-automations-or-bring-yours: 'Déclarez-en un dans config/automations/, ou importez le vôtre avec sovrium import ./workflow.json.'
+      ui.deliveries: 'Livraisons'
+      ui.delivery: 'Livraison'
+      ui.delivery-photo: 'Photo de livraison'
+      ui.delivery-signature: 'Signature de livraison'
+      ui.dispatched: 'Expédiée le'
+      ui.duration: 'Durée'
+      ui.each-pin-is-a-customer-where-it-takes-deliveries: "Chaque repère est un client, là où il est livré. Pour afficher les rues sous les repères, renseignez MAP_TILES_URL avec votre serveur de tuiles et redémarrez l'application."
+      ui.each-workflow-is-a-trigger-and-the-steps-after-i: "Chaque workflow est un déclencheur et les étapes qui le suivent, déclarés dans config/automations/. Un workflow désactivé n'exécute rien. Pour en activer un, renseignez ce que nomme sa colonne À renseigner, passez enabled à true dans son fichier, et redémarrez."
+      ui.edit: 'Modifier'
+      ui.email: 'E-mail'
+      ui.email-me-a-sign-in-link: "M'envoyer un lien de connexion"
+      ui.error: 'Erreur'
+      ui.expected-monthly-spend: 'Dépense mensuelle prévue'
+      ui.from-dispatch-to-delivery: "De l'expédition à la livraison"
+      ui.help: 'Aide'
+      ui.invitation-sent-she-signs-in-to-the-portal-once: "Invitation créée. Elle la reçoit par e-mail une fois SMTP_HOST renseignée (d'ici là, le journal du serveur contient son lien), et se connecte au portail dès qu'elle a choisi son mot de passe."
+      ui.invite-a-customer-contact: 'Inviter un contact client'
+      ui.invoice: 'Facture'
+      ui.invoiced-without-vat: 'Facturé hors TVA'
+      ui.last-30-days: '30 derniers jours'
+      ui.last-7-days: '7 derniers jours'
+      ui.last-90-days: '90 derniers jours'
+      ui.last-order: 'Dernière commande'
+      ui.latest-orders: 'Dernières commandes'
+      ui.lifetime-value: 'Valeur cumulée'
+      ui.line-items: 'Lignes'
+      ui.location: 'Emplacement'
+      ui.make-invoice: 'Faire la facture'
+      ui.map: 'Carte'
+      ui.margin: 'Marge'
+      ui.menu: 'Menu'
+      ui.month: 'Mois'
+      ui.monthly: 'Mensuel'
+      ui.monthly-revenue: 'Revenu mensuel'
+      ui.name: 'Nom'
+      ui.new-customer: 'Nouveau client'
+      ui.no-customer-selected: 'Aucun client sélectionné'
+      ui.no-customers-match-these-filters: 'Aucun client ne correspond à ces filtres.'
+      ui.no-customers-yet: "Aucun client pour l'instant."
+      ui.no-customers-yet-add-one-with-new-customer: "Aucun client pour l'instant. Ajoutez-en un avec Nouveau client."
+      ui.no-decision-yet-each-request-approved-or-rejecte: "Aucune décision pour l'instant. Chaque demande approuvée ou refusée est listée ici, avec qui l'a décidée et quand."
+      ui.no-order-yet-an-order-for-this-customer-appears: "Aucune commande pour l'instant. Une commande de ce client apparaît ici."
+      ui.no-orders-match-these-filters: 'Aucune commande ne correspond à ces filtres.'
+      ui.no-orders-yet: "Aucune commande pour l'instant."
+      ui.no-orders-yet-your-orders-appear-here-once-we-re: "Aucune commande pour l'instant. Vos commandes apparaissent ici dès que nous les recevons."
+      ui.no-paid-order-in-this-period-revenue-appears-her: "Aucune commande payée sur cette période. Le chiffre d'affaires apparaît ici au fil des commandes."
+      ui.no-paid-order-yet-spend-appears-here-month-by-mo: "Aucune commande payée pour l'instant. Les dépenses apparaissent ici mois par mois."
+      ui.no-refund-request-is-waiting: "Aucune demande de remboursement n'attend."
+      ui.no-refund-request-is-waiting-requests-appear-her: "Aucune demande de remboursement n'attend. Les demandes apparaissent ici quand les ops en déposent une depuis une commande."
+      ui.no-refund-requested-on-this-order: 'Aucun remboursement demandé sur cette commande.'
+      ui.no-refund-requests-yet: "Aucune demande de remboursement pour l'instant."
+      ui.no-requests-match-these-filters: 'Aucune demande ne correspond à ces filtres.'
+      ui.no-run-yet: "Aucune exécution pour l'instant."
+      ui.no-settings-yet-until-a-threshold-is-set-every-r: "Pas encore de paramètres. Tant qu'aucun seuil n'est fixé, chaque demande de remboursement revient à la finance ou à un admin. Un admin les ajoute avec Ajouter les paramètres."
+      ui.no-stock-lines-read: 'Aucune ligne de stock lue.'
+      ui.no-workflow-yet: "Aucun workflow pour l'instant."
+      ui.nobody-has-a-sign-in-yet: "Personne n'a encore d'accès."
+      ui.notes: 'Notes'
+      ui.nothing-is-waiting-for-you: 'Rien ne vous attend.'
+      ui.nothing-waiting-is-within-your-limit-larger-requ: "Rien en attente n'est dans votre plafond, ou aucun plafond n'est encore fixé pour vous : un admin le fixe sur votre compte."
+      ui.on-hand: 'En stock'
+      ui.open-an-order-and-add-one-under-its-refund-reque: 'Ouvrez une commande et ajoutez-en une sous ses demandes de remboursement ; elle attend ensuite une décision sur la page Approbations.'
+      ui.open-approvals: 'Ouvrir les approbations'
+      ui.open-your-orders: 'Voir vos commandes'
+      ui.order: 'Commande'
+      ui.order-count: 'Commandes'
+      ui.order-reference: 'Référence de commande'
+      ui.orders: 'Commandes'
+      ui.overview: 'Aperçu'
+      ui.period: 'Période'
+      ui.pieces: 'Pièces'
+      ui.placed: 'Passée le'
+      ui.plan: 'Formule'
+      ui.portal-contacts: 'Contacts du portail'
+      ui.print-labels: 'Imprimer les étiquettes'
+      ui.product: 'Produit'
+      ui.read-from-the-warehouse-s-own-database-as-it-is: "Lu tel quel dans la base de l'entrepôt : renseignez WAREHOUSE_DB_HOST, WAREHOUSE_DB_NAME, WAREHOUSE_DB_USER et WAREHOUSE_DB_PASSWORD, puis redémarrez, et il s'affiche ici. Pour changer un chiffre, changez-le dans le système de l'entrepôt."
+      ui.reason: 'Motif'
+      ui.refund-approval-threshold: "Seuil d'approbation des remboursements"
+      ui.refund-approved: 'Approbation enregistrée. Une demande que vous avez faite vous-même passe à un autre approbateur.'
+      ui.refund-rejected: 'Remboursement refusé'
+      ui.refund-request: 'Demande de remboursement'
+      ui.refund-requests: 'Demandes de remboursement'
+      ui.refund-requests-waiting-for-you: 'Demandes de remboursement qui vous attendent'
+      ui.refunds-requested: 'Remboursements demandés'
+      ui.reject: 'Refuser'
+      ui.reject-this-refund: 'Refuser ce remboursement ?'
+      ui.rejected-if-undecided: 'Refusé sans décision le'
+      ui.request: 'Demande'
+      ui.requested: 'Demandé le'
+      ui.requested-by: 'Demandé par'
+      ui.requests: 'Demandes'
+      ui.restore: 'Rétablir'
+      ui.restored-she-can-sign-in-again: 'Rétablie. Elle peut de nouveau se connecter.'
+      ui.returns: 'Retours'
+      ui.revenue: "Chiffre d'affaires"
+      ui.revenue-by-day: "Chiffre d'affaires par jour"
+      ui.role: 'Rôle'
+      ui.run-history: 'Historique des exécutions'
+      ui.runs: 'Exécutions'
+      ui.sales: 'Ventes'
+      ui.send-my-request: 'Envoyer ma demande'
+      ui.send-the-invitation: "Envoyer l'invitation"
+      ui.set-the-warehouse-db-variables-to-read-the-wareh: "Renseignez les variables WAREHOUSE_DB_* pour lire la base de l'entrepôt, puis redémarrez l'application."
+      ui.settings: 'Paramètres'
+      ui.sign-in: 'Connexion'
+      ui.sign-out: 'Se déconnecter'
+      ui.sku: 'Référence'
+      ui.something-wrong-with-a-delivery: 'Un problème avec une livraison ?'
+      ui.spend-by-month: 'Dépenses par mois'
+      ui.started: 'Démarré'
+      ui.state: 'État'
+      ui.statement: 'Relevé'
+      ui.status: 'Statut'
+      ui.stock: 'Stock'
+      ui.stock-line: 'Ligne de stock'
+      ui.summary: 'Résumé'
+      ui.support-email: 'E-mail du support'
+      ui.table: 'Tableau'
+      ui.tags: 'Étiquettes'
+      ui.team: 'Équipe'
+      ui.thank-you-we-have-your-request-and-answer-within: 'Merci. Nous avons votre demande et répondons sous deux jours ouvrés.'
+      ui.the-carrier-s-answer-is-in-run-history: "La réponse du transporteur est dans l'historique des exécutions."
+      ui.the-customer-is-paid-back-the-amount-requested-t: "Le client est remboursé du montant demandé, et la décision est inscrite sur la demande. Une demande que vous avez faite vous-même n'est pas payée sur votre approbation : elle passe à un autre approbateur."
+      ui.the-customer-s-name-exactly-as-in-customers-such: 'Le nom du client exactement comme dans Clients, par exemple Fjord Hotel Group.'
+      ui.the-invoice-is-filed-in-this-order-s-invoice-fie: 'La facture est rangée dans le champ Facture de cette commande.'
+      ui.the-labels-are-printing-at-the-warehouse: "Les étiquettes s'impriment à l'entrepôt."
+      ui.the-request-is-closed-as-rejected-ops-can-file-a: 'La demande est close comme refusée. Les ops peuvent en déposer une nouvelle si quelque chose change.'
+      ui.the-stock-service-answered-its-reply-is-in-run-h: "Le service de stock a répondu ; sa réponse est dans l'historique des exécutions."
+      ui.to-set: 'À renseigner'
+      ui.total: 'Total'
+      ui.track-shipment: "Suivre l'envoi"
+      ui.tracking-number: 'Numéro de suivi'
+      ui.trigger: 'Déclencheur'
+      ui.up-to-the-threshold-in-settings-ops-or-an-admin: "Jusqu'au seuil fixé dans Paramètres, les ops décident d'un remboursement, et la finance au-delà ; une demande faite par les ops revient à la finance, et un admin peut décider de tout. Personne ne décide de sa propre demande : l'approuver la soumet à quelqu'un d'autre. Une demande non décidée sous sept jours est refusée."
+      ui.use-single-sign-on: "Utiliser l'authentification unique"
+      ui.vat-exempt: 'Exonéré de TVA'
+      ui.waiting-for-a-decision: 'En attente de décision'
+      ui.waiting-for-you: 'Vous attend'
+      ui.welcome-back-use-the-email-address-of-your-accou: "Bon retour. Utilisez l'adresse e-mail de votre compte."
+      ui.what-went-wrong: 'Ce qui ne va pas'
+      ui.white-glove-delivery: 'Livraison avec installation'
+      ui.within-your-limit: 'Dans votre plafond'
+      ui.workflow: 'Workflow'
+      ui.workflows: 'Automatisations'
+      ui.written-by: 'Rédigé par'
+      ui.your-company-s-orders-and-returns-are-on-your-ac: 'Les commandes et retours de votre société sont sur votre page de compte.'
+      ui.your-email: 'Votre e-mail'
+      ui.your-limit: 'Votre plafond'
+      ui.your-orders: 'Vos commandes'
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/customers.yaml
+  - $ref: ./config/tables/orders.yaml
+  - $ref: ./config/tables/refunds.yaml
+  - $ref: ./config/tables/settings.yaml
+  - $ref: ./config/tables/statements.yaml
+  - $ref: ./config/tables/stock.yaml
+
+# The photos, signatures and invoices filed on the orders. Only the team
+# uploads; a customer contact reads the files of her own orders.
+buckets:
+  - name: documents
+    allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg, application/pdf]
+    permissions:
+      upload: [admin, finance, ops]
+      download: authenticated
+      delete: [admin]
+      sign: [admin]
+
+# Each workflow is a trigger and the steps after it, run on the server.
+automations:
+  - $ref: ./config/automations/refund-approval.yaml
+  - $ref: ./config/automations/mark-order-refunded.yaml
+  - $ref: ./config/automations/refund-reminder.yaml
+  - $ref: ./config/automations/refund-failed.yaml
+  - $ref: ./config/automations/return-request.yaml
+  - $ref: ./config/automations/order-intake.yaml
+  - $ref: ./config/automations/stale-orders.yaml
+  - $ref: ./config/automations/monthly-statements.yaml
+  - $ref: ./config/automations/make-invoice.yaml
+  - $ref: ./config/automations/track-shipment.yaml
+  - $ref: ./config/automations/carrier-status.yaml
+  - $ref: ./config/automations/stamp-placed.yaml
+  - $ref: ./config/automations/check-stock.yaml
+  - $ref: ./config/automations/print-labels.yaml
+  - $ref: ./config/automations/welcome.yaml
+  - $ref: ./config/automations/invite-contact.yaml
+  - $ref: ./config/automations/archive-person.yaml
+  - $ref: ./config/automations/restore-person.yaml
+
+# The outside services the workflows reach: the carrier's API, the
+# warehouse's own database (read in place by the Stock page) and its label
+# server. Each reads its address and secret from the environment.
+connections:
+  - $ref: ./config/connections/carrier.yaml
+  - $ref: ./config/connections/warehouse.yaml
+  - $ref: ./config/connections/warehouse-server.yaml
+
+# A form answers at /forms/<name>; new-customer and invite-contact are also
+# placed on app pages.
+forms:
+  - $ref: ./config/forms/return-request.yaml
+  - $ref: ./config/forms/new-customer.yaml
+  - $ref: ./config/forms/invite-contact.yaml
+
+# The support desk's assistant, on the Assistant page.
+agents:
+  - $ref: ./config/agents/support-desk.yaml
+
+# Listed in the order of the sidebar, then the sign-in pages.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/customers.yaml
+  - $ref: ./config/pages/customers-cards.yaml
+  - $ref: ./config/pages/customers-map.yaml
+  - $ref: ./config/pages/customers-new.yaml
+  - $ref: ./config/pages/customer.yaml
+  - $ref: ./config/pages/orders.yaml
+  - $ref: ./config/pages/order-signature.yaml
+  - $ref: ./config/pages/order-actions.yaml
+  - $ref: ./config/pages/deliveries.yaml
+  - $ref: ./config/pages/stock.yaml
+  - $ref: ./config/pages/refunds.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/portal.yaml
+  - $ref: ./config/pages/team.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/settings.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/magic-link.yaml
+  - $ref: ./config/pages/sso.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: this is the team's own back office, and the
+# portal its customers sign in to carries the business's name alone.
+badge: false
+
+# Installable on a phone or a desktop as an app of its own, named Alder &
+# Pine: the delivery crew opens it from the home screen to sign for an order.
+install:
+  shortName: Alder & Pine
+  display: standalone
+
+# The sign-in pages, and the toolbar above each table: search, a facet, the
+# filter bar, Export CSV, Import CSV and New. Each one is a library block,
+# installed with `sovrium library add`.
+components:
+  - $ref: ./library/block/auth-magic-link.yaml
+  - $ref: ./library/block/auth-sso.yaml
+  - $ref: ./library/block/auth-two-factor.yaml
+  - $ref: ./library/block/customers-toolbar.yaml
+  - $ref: ./library/block/orders-toolbar.yaml
+  - $ref: ./library/block/refunds-toolbar.yaml

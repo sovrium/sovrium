@@ -1,0 +1,49 @@
+# Drafts the explanation of an onboarding check question with AI, the moment
+# a manager adds a question to Explanations without writing one. The draft
+# is only a draft: it is shown to nobody until a manager reads it, edits it if
+# needed, and ticks Kept (config/tables/onboarding-check-explanations.yaml).
+#
+# It needs an AI provider (AI_PROVIDER and AI_MODEL in `.env`); without one it
+# stops at its first step and the explanation is written by hand.
+name: draft-explanations
+label: Explanations — draft with AI
+description: Draft the explanation of a new onboarding check question with AI, for a manager to keep.
+enabled: true
+trigger:
+  type: record
+  table: onboarding_check_explanations
+  events:
+    - create
+actions:
+  - name: onlyWithAProvider
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: $env.AI_PROVIDER, operator: isNotEmpty }
+          - { field: '{{trigger.data.record.explanation}}', operator: isEmpty }
+      onFalse: stop
+  - name: draft
+    type: ai
+    operator: generate
+    props:
+      prompt: |
+        Meridian is a sixty-person engineering consultancy. Staff ask for time off and
+        equipment through an internal requests desk. In two plain sentences, explain to a
+        newcomer the right answer to the onboarding check question named
+        "{{trigger.data.record.question}}" (who_approves: who approves time off, the manager;
+        new_laptop: where to ask for a laptop, the equipment request form; old_laptop: what to
+        do with an old laptop, hand it back to operations; client_files: where client files
+        go, the company drive). No greeting, no exclamation marks.
+  - name: writeDraft
+    type: record
+    operator: update
+    props:
+      table: onboarding_check_explanations
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+      data:
+        explanation: '{{draft.text}}'
+        kept: false

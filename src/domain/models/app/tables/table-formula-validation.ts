@@ -100,9 +100,40 @@ const findRefusedFunction = (formula: string): string | undefined => {
 }
 
 /**
- * Detect circular dependencies in formula fields using depth-first search.
- * A circular dependency exists when a formula field references itself directly or indirectly
- * through a chain of other formula fields.
+ * A text literal (skipped), a double-quoted name or a name in braces, or a
+ * bare word, the last two followed or not by the parenthesis of a call.
+ */
+const CIRCLE_TOKEN =
+  /'(?:[^']|'')*'?|"((?:[^"]|"")*)"(\s*\()?|\{([^}]*)\}|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?/g
+
+/** A bare word read as a field, as the reference check reads it: never a keyword. */
+const bareReference = (word: string | undefined): string | undefined =>
+  word === undefined || FORMULA_KEYWORDS.has(word.toLowerCase()) ? undefined : word
+
+/**
+ * The fields of the table a formula names, for the circle check: a bare word
+ * that is no keyword, a double-quoted name or a name in braces, each compared
+ * in any letter case with the table's fields. A called name is never a
+ * reference, and a text literal is never read.
+ */
+const circleReferences = (
+  formula: string,
+  fieldsByLowerName: ReadonlyMap<string, string>
+): ReadonlyArray<string> =>
+  [...formula.matchAll(CIRCLE_TOKEN)].flatMap((match) => {
+    const [, quoted, quotedCall, braced, bare, bareCall] = match
+    const name =
+      quoted !== undefined && quotedCall === undefined
+        ? quoted.replace(/""/g, '"')
+        : (braced?.trim() ?? (bareCall === undefined ? bareReference(bare) : undefined))
+    const field = name === undefined ? undefined : fieldsByLowerName.get(name.toLowerCase())
+    return field === undefined ? [] : [field]
+  })
+
+/**
+ * Detect circular dependencies in formula fields, in time linear in the
+ * formulas' length: a formula field that reads itself directly or through a
+ * chain of other formula fields, however each names the next.
  *
  * @param fields - Array of fields to validate
  * @returns Array of field names involved in circular dependencies, or empty array if none found
@@ -110,6 +141,9 @@ const findRefusedFunction = (formula: string): string | undefined => {
 const detectCircularDependencies = (
   fields: ReadonlyArray<{ readonly name: string; readonly type: string; readonly formula?: string }>
 ): ReadonlyArray<string> => {
+  const fieldsByLowerName: ReadonlyMap<string, string> = new Map(
+    fields.map((field) => [field.name.toLowerCase(), field.name] as const)
+  )
   // Build dependency graph: field name -> fields it references
   const dependencyGraph: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
     fields
@@ -117,7 +151,7 @@ const detectCircularDependencies = (
         (field): field is typeof field & { formula: string } =>
           'formula' in field && typeof field.formula === 'string'
       )
-      .map((field) => [field.name, extractFieldReferences(field.formula)] as const)
+      .map((field) => [field.name, circleReferences(field.formula, fieldsByLowerName)] as const)
   )
 
   // Use shared cycle detection utility

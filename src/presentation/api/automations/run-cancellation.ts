@@ -11,6 +11,7 @@ import { AutomationRunRepository } from '@/application/ports/repositories/automa
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { BrowserDriver } from '@/application/ports/services/browser-driver'
 import { dropClosedRunHistory } from '@/application/use-cases/automations/run/run-history-drop'
+import { forgetRunWrites } from '@/application/use-cases/automations/run/run-write-journal'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -20,6 +21,21 @@ import type { App } from '@/domain/models/app'
  */
 const STATUSES_WITHOUT_A_FIBER: ReadonlySet<string> = new Set([
   'waiting-approval',
+  'pending',
+  'retrying',
+])
+
+/**
+ * The statuses a run can still be cancelled from: it waits for a slot, runs,
+ * or waits for an approval (`pending` and `retrying` are never written by the
+ * engine; a client that reads one may still cancel it). Every other status is
+ * an ended run.
+ */
+export const CANCELLABLE_RUN_STATUSES: ReadonlySet<string> = new Set([
+  'queued',
+  'running',
+  'waiting-approval',
+  'waiting-delay',
   'pending',
   'retrying',
 ])
@@ -52,6 +68,8 @@ export const closeCancelledRun = (
         ? undefined
         : yield* approvals.resolvePending({ id: pendingId, status: 'rejected' })
     const repo = yield* AutomationRunRepository
+    // A cancelled run keeps its writes: what it kept to undo them goes now.
+    yield* forgetRunWrites(repo, id)
     const { automationName, triggerName, status: current } = run
     const keepHistoryLevel = dropClosedRunHistory({
       app,

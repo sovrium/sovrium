@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Data Compare Action (type: data, operator: compare)
@@ -17,7 +17,7 @@ import { ActionBaseFields } from '../base'
  * data snapshots.
  */
 export const DataCompareActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('data').pipe(
     Schema.annotate({
       description: "Constant value 'data' for type discrimination in discriminated unions",

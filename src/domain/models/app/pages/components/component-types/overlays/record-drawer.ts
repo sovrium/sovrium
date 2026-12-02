@@ -153,6 +153,33 @@ export const RecordDrawerFieldSchema = Schema.Struct({
     })
   ),
   /**
+   * The words a `renderAs: key-value` entry prints for each key of the value it
+   * shows, so a structured value with no table schema behind it (a system
+   * endpoint's `metadata`) reads under labels rather than under its raw keys.
+   *
+   * A key the map leaves out still reads as words: its underscores, hyphens,
+   * dots and camelCase boundaries become spaces and its first letter is a
+   * capital, so `retry_after` reads « Retry after ». Display only: the record
+   * and every API answer keep their keys.
+   *
+   * @example
+   * ```yaml
+   * recordFields:
+   *   - name: metadata
+   *     type: json
+   *     renderAs: key-value
+   *     keyLabels: { field: Field, reason: Reason }
+   * ```
+   */
+  keyLabels: Schema.optional(
+    ValueLabelsSchema.annotate({
+      title: 'Key Labels',
+      description:
+        'Map of a key of a `renderAs: key-value` value -> the label it reads under. A key left out reads in sentence case (`retry_after` reads "Retry after"). Display only: the record and the API keep their keys.',
+      examples: [{ field: 'Field', reason: 'Reason' }],
+    })
+  ),
+  /**
    * Per-record visibility: the entry is drawn only when the open record's
    * `field` satisfies the operator(s); omit it to draw the entry on every record.
    *
@@ -245,7 +272,7 @@ export const RecordDrawerActionSchema = Schema.Struct({
     'A drawer footer action (actions[].action)',
     'RecordDrawerFooterAction',
     'Record Sheet Footer Action',
-    'The action a sheet footer button runs against the record the sheet loaded. Every action type except `fill`, which runs only from a button on the page, a list item click or a board drop hook.'
+    'The action a sheet footer button runs against the record the sheet loaded. Every action type except `fill`, which runs only from a button on the page, a list item click or a board drop hook. An action may run an automation, as a button does, on the record the sheet shows: its `$record.*` read from that record, its message able to quote the run (`$response.id`, `$response.status`), and the record read again after a success.'
   ),
   /** Optional button variant (visual style) — same set as the `button` component. */
   variant: Schema.optional(ButtonVariantSchema),

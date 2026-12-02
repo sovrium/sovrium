@@ -1,0 +1,40 @@
+# What a practitioner has to do before a visit. Approving an intake adds
+# "Prepare the first visit of <patient>" for the practitioner it is assigned
+# to (config/automations/welcome-approved-patient.yaml); the Summary lists the
+# open ones.
+id: 4
+name: tasks
+label: Task
+labelPlural: Tasks
+fields:
+  - id: 1
+    name: title
+    label: Task
+    type: single-line-text
+    required: true
+  - id: 2
+    name: intake
+    label: Patient intake
+    type: relationship
+    relatedTable: patient_intake_responses
+    relationType: many-to-one
+    displayField: full_name
+    onDelete: cascade
+  - id: 3
+    name: assignee
+    label: Practitioner
+    type: user
+    allowMultiple: false
+  - id: 4
+    name: due
+    label: Due
+    type: date
+  - id: 5
+    name: done
+    label: Done
+    type: checkbox
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

@@ -10,29 +10,33 @@
  *
  * The page draws `accept` and `maxFileSize` into the file picker, but the
  * submission endpoint is public: a visitor posting by hand skips the page. So the
- * server answers the same two questions again, and answers the type question on
- * the CONTENT as well as on the claim:
+ * server answers the same two questions again, and checks the file's CLAIMS
+ * against its content ({@link judgeUpload}, shared by every upload road):
  *
- *  - The type judged is the one the bytes announce when they announce one
- *    ({@link sniffContentType}: markup, or a raster image magic number), and the
- *    declared type otherwise. Markup is judged HTML or SVG whatever its name or
- *    declared type says.
+ *  - A claim the content can check (PDF, images, Office and other ZIP-based
+ *    files, ISO media, Ogg, TIFF, gzip, executables) holds only when the
+ *    content is of that family; a text claim holds on any readable text; any
+ *    other claim stands. The `accept` list admits the file when it names a
+ *    claim that holds, or the type the content is judged as.
+ *  - Markup and executables are what they are: HTML or SVG content is judged
+ *    HTML or SVG whatever its name or declared type says.
  *  - A wildcard entry (`image/*`, `text/*`) never admits HTML or SVG: both can
  *    carry a script, so a field that wants one names it (`image/svg+xml`,
  *    `.svg`).
- *  - An extension entry admits a file by its name — but markup only when the
- *    extension itself names that markup type, so `headshot.png` carrying HTML is
- *    still refused by `.png`.
+ *  - An extension entry admits a file by its name only when the name's claim
+ *    holds, so `report.pdf` holding an archive is refused by `.pdf`, and
+ *    `headshot.png` carrying HTML by `.png`.
  *  - The size limit names the LARGEST size accepted: a file of exactly
  *    `maxFileSize` bytes is admitted.
  *
- * The admitted answer carries the type to STORE — the sniffed one when the
- * content announced it, so a file renamed or relabelled is catalogued as what it
- * is.
+ * The admitted answer carries the type to STORE — the most specific of what
+ * the content bears out, so a file renamed or relabelled is catalogued as what
+ * it is.
  */
 
-import { sniffContentType } from '@/domain/kernel/identity/content-sniff'
 import { canonicalMimeType } from '@/domain/kernel/identity/mime-types'
+import { isAdmittedBy, judgeUpload } from '@/domain/kernel/identity/upload-claims'
+import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 
 /** What an attachment field declares about the files it takes. */
 export interface FormFileFieldLimits {
@@ -44,7 +48,8 @@ export interface FormFileFieldLimits {
 export interface PostedFormFile {
   readonly name: string
   readonly declaredType: string
-  readonly bytes: Uint8Array
+  /** The whole file, or the sample of its two ends; either way `length` is its size. */
+  readonly bytes: Uint8Array | ByteSample
 }
 
 /** The verdict on one posted file. */
@@ -52,11 +57,9 @@ export type FormFileAdmission =
   | { readonly admitted: true; readonly mimeType: string }
   | { readonly admitted: false; readonly reason: 'type' | 'size'; readonly message: string }
 
-const FALLBACK_TYPE = 'application/octet-stream'
-
-/** The type a posted file is judged and stored as. */
+/** The type a posted file is stored as: the most specific of what its content bears out. */
 export const effectiveFileType = (file: Readonly<PostedFormFile>): string =>
-  sniffContentType(file.bytes) ?? (canonicalMimeType(file.declaredType) || FALLBACK_TYPE)
+  judgeUpload(file.bytes, { name: file.name, mimeType: file.declaredType }, 'declared').stored
 
 /**
  * Whether one `accept` entry admits a file of `type` named `name` — the entry
@@ -137,13 +140,23 @@ export const admitFormFile = (
       message: `is larger than the ${limits.maxFileSize} bytes this field accepts`,
     }
   }
-  const mimeType = effectiveFileType(file)
-  if (!isAcceptedFileType(limits.accept, mimeType, file.name)) {
+  const verdict = judgeUpload(
+    file.bytes,
+    { name: file.name, mimeType: file.declaredType },
+    'declared'
+  )
+  // A name admits a file by its extension only when the name's claim holds.
+  const name = verdict.nameStands ? file.name : ''
+  const names = (type: string): boolean => isAcceptedFileType(limits.accept, type, name)
+  if (!isAdmittedBy(verdict, names) && !names(verdict.stored)) {
     return {
       admitted: false,
       reason: 'type',
-      message: `does not accept files of type ${mimeType}`,
+      message:
+        verdict.judged === undefined
+          ? `does not accept this file: its content is not what its name or declared type says`
+          : `does not accept files of type ${verdict.judged}`,
     }
   }
-  return { admitted: true, mimeType }
+  return { admitted: true, mimeType: verdict.stored }
 }

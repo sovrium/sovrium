@@ -26,8 +26,8 @@ import { FILE_SOURCE_MAX_BYTES } from '../file/support'
 import { noteStepFileInput } from '../step-file-inputs'
 import { isRecord, type Raw } from './run'
 import { renderTemplateText, type TemplateText } from './template'
-import type { DocumentRenderSetup } from './render-setup'
 import type { ActionRunContext } from '../shared'
+import type { DocumentRenderSetup } from './render-setup'
 import type { EmailAttachment } from '@/application/ports/services/email-sender'
 
 /**

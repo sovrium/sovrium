@@ -1,0 +1,45 @@
+# When a member moves a panelist to Scheduled by hand, the panelist is emailed
+# the day and time of her interview. A volunteer who booked herself on the
+# booking form already has its confirmation, so she is skipped ("Booked
+# through the form" on her panel record). The time is written in the
+# operator's zone (SOVRIUM_TIMEZONE, see .env.example); with no mail server
+# configured the email is written to the server log.
+name: interview-booked
+label: Panelist scheduled — email the booking
+description: Email a panelist her interview time when a member moves her to Scheduled.
+enabled: true
+trigger:
+  type: record
+  table: panel
+  events:
+    - update
+  watchFields:
+    - status
+actions:
+  - name: onlyScheduledByHand
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{trigger.data.record.status}}'
+            operator: equals
+            value: Scheduled
+          - field: '{{trigger.data.record.self_booked}}'
+            operator: notEquals
+            value: true
+      onFalse: stop
+  - name: emailThePanelist
+    type: email
+    operator: send
+    props:
+      from: 'Northlight research <research@northlight.example>'
+      to: '{{trigger.data.record.email}}'
+      subject: Your interview with Northlight is booked
+      body: |
+        <p>Hello,</p>
+        <p>Your 30-minute interview with the Northlight research team is booked for
+        {{formatDate trigger.data.record.interview_slot "EEEE d MMMM 'at' HH:mm"}}.
+        Reply to this email if the time does not suit you.</p>
+        <p>Northlight research</p>

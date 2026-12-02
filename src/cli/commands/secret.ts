@@ -15,10 +15,11 @@
  * to disk where it might be committed.
  *
  * Sub-arg selects scope:
- *   sovrium secret generate              → both AUTH_SECRET + SOVRIUM_ENCRYPTION_KEY
- *   sovrium secret generate all          → both (explicit)
+ *   sovrium secret generate              → AUTH_SECRET, SOVRIUM_ENCRYPTION_KEY, SIGNATURE_OTP_SECRET
+ *   sovrium secret generate all          → all three (explicit)
  *   sovrium secret generate auth         → AUTH_SECRET only
  *   sovrium secret generate encryption   → SOVRIUM_ENCRYPTION_KEY only
+ *   sovrium secret generate signatures   → SIGNATURE_OTP_SECRET only
  *
  * `sovrium secret adopt` deliberately BREAKS the rule above and writes a secret
  * to disk, so it owes an explanation. A server now provisions its own root
@@ -57,6 +58,7 @@ const generateSecretValue = (): string => randomBytes(32).toString('hex')
 
 const AUTH_SECRET = 'AUTH_SECRET'
 const ENCRYPTION_KEY = 'SOVRIUM_ENCRYPTION_KEY'
+const SIGNATURE_OTP_SECRET = 'SIGNATURE_OTP_SECRET'
 
 /**
  * Resolve which secrets to emit from the (optional) scope argument.
@@ -69,6 +71,7 @@ const resolveScope = (scope?: string): readonly NamedSecret[] | undefined => {
     return [
       { envVar: AUTH_SECRET, value: generateSecretValue() },
       { envVar: ENCRYPTION_KEY, value: generateSecretValue() },
+      { envVar: SIGNATURE_OTP_SECRET, value: generateSecretValue() },
     ]
   }
   if (normalized === 'auth') {
@@ -76,6 +79,9 @@ const resolveScope = (scope?: string): readonly NamedSecret[] | undefined => {
   }
   if (normalized === 'encryption') {
     return [{ envVar: ENCRYPTION_KEY, value: generateSecretValue() }]
+  }
+  if (normalized === 'signatures') {
+    return [{ envVar: SIGNATURE_OTP_SECRET, value: generateSecretValue() }]
   }
   return undefined
 }
@@ -180,7 +186,7 @@ export const handleSecretCommand = async (subcommand?: string, scope?: string): 
   if (subcommand !== 'generate') {
     return stopCommand(
       1,
-      'Error: Unknown secret subcommand\n\nUsage:\n  sovrium secret generate [auth|encryption|all]   Print fresh secret(s) as .env lines\n  sovrium secret adopt                            Persist $SOVRIUM_ENCRYPTION_KEY to the data dir'
+      'Error: Unknown secret subcommand\n\nUsage:\n  sovrium secret generate [auth|encryption|signatures|all]   Print fresh secret(s) as .env lines\n  sovrium secret adopt                                       Persist $SOVRIUM_ENCRYPTION_KEY to the data dir'
     )
   }
 
@@ -189,7 +195,7 @@ export const handleSecretCommand = async (subcommand?: string, scope?: string): 
   if (secrets === undefined) {
     return stopCommand(
       1,
-      `Error: Unknown secret scope "${scope ?? ''}".\n\nValid scopes: auth, encryption, all (default).`
+      `Error: Unknown secret scope "${scope ?? ''}".\n\nValid scopes: auth, encryption, signatures, all (default).`
     )
   }
 

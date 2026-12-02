@@ -1,0 +1,178 @@
+# Fourteen items in four categories. Whether an item is out is not written
+# here: it is read from the loans below. A charge time is in seconds (7200 is
+# two hours); weights are in kilograms.
+records:
+  - key: fn-cam-014
+    fields:
+      asset_tag: 'FN-CAM-014'
+      name: 'Mirrorless camera body A'
+      category: 'Camera'
+      condition: 'Good'
+      location: '@locations.cage'
+      purchase_price: 1890
+      purchased_on: '{{today-610d}}'
+      accessories: [Batteries, Charger]
+      weight_kg: 0.7
+      battery_health: 92
+      charge_time: 7200
+  - key: fn-cam-015
+    fields:
+      asset_tag: 'FN-CAM-015'
+      name: 'Mirrorless camera body B'
+      category: 'Camera'
+      condition: 'Good'
+      location: '@locations.cage'
+      purchase_price: 1890
+      purchased_on: '{{today-610d}}'
+      accessories: [Batteries, Charger]
+      weight_kg: 0.7
+      battery_health: 78
+      charge_time: 7200
+      for_hire: true
+      day_rate: 120
+  - key: fn-cam-021
+    fields:
+      asset_tag: 'FN-CAM-021'
+      name: 'Cinema camera kit'
+      category: 'Camera'
+      condition: 'Worn'
+      location: '@locations.cage'
+      purchase_price: 6400
+      purchased_on: '{{today-1200d}}'
+      accessories: [Hard case, Batteries, Charger, Cables]
+      weight_kg: 4.6
+      battery_health: 85
+      charge_time: 10800
+      care_notes: '<p>Before it leaves the cage:</p><ul><li>Check the sensor for dust with the loupe.</li><li>Format both media cards in the camera, never on a laptop.</li><li>Pack the body in the hard case with the cap on.</li></ul><p><strong>Never</strong> leave it in a car overnight.</p>'
+  - key: fn-len-003
+    fields:
+      asset_tag: 'FN-LEN-003'
+      name: '24–70 mm zoom lens'
+      category: 'Lens'
+      condition: 'Good'
+      location: '@locations.cage'
+      purchase_price: 1150
+      purchased_on: '{{today-540d}}'
+      accessories: [Hard case]
+      weight_kg: 0.9
+  - key: fn-len-007
+    fields:
+      asset_tag: 'FN-LEN-007'
+      name: '50 mm prime lens'
+      category: 'Lens'
+      condition: 'Good'
+      location: '@locations.cage'
+      purchase_price: 480
+      purchased_on: '{{today-900d}}'
+      weight_kg: 0.4
+      for_hire: true
+      day_rate: 25
+  - key: fn-len-009
+    fields:
+      asset_tag: 'FN-LEN-009'
+      name: '85 mm prime lens'
+      category: 'Lens'
+      condition: 'In repair'
+      location: '@locations.cage'
+      purchase_price: 760
+      purchased_on: '{{today-700d}}'
+      weight_kg: 0.5
+  - key: fn-len-012
+    fields:
+      asset_tag: 'FN-LEN-012'
+      name: '70–200 mm zoom lens'
+      category: 'Lens'
+      condition: 'Good'
+      location: '@locations.cage'
+      purchase_price: 1690
+      purchased_on: '{{today-300d}}'
+      accessories: [Hard case]
+      weight_kg: 1.5
+  - key: fn-aud-002
+    fields:
+      asset_tag: 'FN-AUD-002'
+      name: 'Field recorder'
+      category: 'Audio'
+      condition: 'Good'
+      location: '@locations.sound'
+      purchase_price: 620
+      purchased_on: '{{today-480d}}'
+      accessories: [Batteries, Cables]
+      weight_kg: 0.6
+      battery_health: 96
+      charge_time: 5400
+      for_hire: true
+      day_rate: 45
+  - key: fn-aud-005
+    fields:
+      asset_tag: 'FN-AUD-005'
+      name: 'Shotgun microphone'
+      category: 'Audio'
+      condition: 'Good'
+      location: '@locations.sound'
+      purchase_price: 390
+      purchased_on: '{{today-480d}}'
+      accessories: [Rain cover, Cables]
+      weight_kg: 0.2
+  - key: fn-aud-006
+    fields:
+      asset_tag: 'FN-AUD-006'
+      name: 'Boom pole'
+      category: 'Audio'
+      condition: 'Worn'
+      location: '@locations.sound'
+      purchase_price: 140
+      purchased_on: '{{today-1300d}}'
+      weight_kg: 0.8
+      for_hire: true
+      day_rate: 15
+  - key: fn-aud-011
+    fields:
+      asset_tag: 'FN-AUD-011'
+      name: 'Wireless lavalier pair'
+      category: 'Audio'
+      condition: 'Good'
+      location: '@locations.sound'
+      purchase_price: 540
+      purchased_on: '{{today-200d}}'
+      accessories: [Batteries, Charger]
+      weight_kg: 0.3
+      battery_health: 74
+      charge_time: 3600
+  - key: fn-lgt-001
+    fields:
+      asset_tag: 'FN-LGT-001'
+      name: 'LED panel kit'
+      category: 'Lighting'
+      condition: 'Good'
+      location: '@locations.annex'
+      purchase_price: 980
+      purchased_on: '{{today-820d}}'
+      accessories: [Hard case, Cables]
+      weight_kg: 3.2
+      for_hire: true
+      day_rate: 60
+  - key: fn-lgt-004
+    fields:
+      asset_tag: 'FN-LGT-004'
+      name: 'Fresnel light'
+      category: 'Lighting'
+      condition: 'Good'
+      location: '@locations.annex'
+      purchase_price: 720
+      purchased_on: '{{today-1100d}}'
+      accessories: [Cables]
+      weight_kg: 2.1
+  - key: fn-lgt-008
+    fields:
+      asset_tag: 'FN-LGT-008'
+      name: 'Light stand set'
+      category: 'Lighting'
+      condition: 'Retired'
+      location: '@locations.annex'
+      purchase_price: 210
+      purchased_on: '{{today-2100d}}'
+      accessories: [Batteries, Charger]
+      weight_kg: 1.1
+      battery_health: 88
+      charge_time: 9000

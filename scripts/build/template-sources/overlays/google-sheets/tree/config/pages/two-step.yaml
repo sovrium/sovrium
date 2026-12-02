@@ -1,0 +1,12 @@
+# The second step for an account with two-step sign-in on: the six-digit code
+# from an authenticator app, asked after the password, or one of the recovery
+# codes shown when it was turned on. The sign-in form sends such an account
+# here; opened with no sign-in waiting, the page offers the way back to it.
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Harbourline Studio
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - component: two-step

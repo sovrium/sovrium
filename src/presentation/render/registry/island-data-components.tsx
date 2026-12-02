@@ -7,7 +7,9 @@
 
 import { resolveCardBadgeClasses } from '@/presentation/design/card-badge-class-resolution'
 import { TIMELINE_SHELL_CLASSES } from '@/presentation/design/timeline-anatomy-classes'
-import { withRecordTextProp } from '@/presentation/render/props/record-value-format'
+import { plannedReadHostMark } from '@/presentation/render/page/page-data-payload'
+import { callerTableOf } from '@/presentation/render/props/caller-table-inputs'
+import { withRecordTextProp } from '@/presentation/render/props/record-text-prop'
 import { hostClassName } from '@/presentation/render/registry/island-host-attributes'
 import { boundTableComponent } from './bound-table-component'
 import { galleryComponents } from './gallery-component'
@@ -82,8 +84,12 @@ function extractTimelineProps(elementProps: Record<string, unknown>): Record<str
     showToday: elementProps.showToday,
     showDependencies: elementProps.showDependencies,
     dependencyField: elementProps.dependencyField,
+    milestones: elementProps.milestones,
+    criticalPath: elementProps.criticalPath,
+    summary: elementProps.summary,
     emptyMessage: elementProps.emptyMessage,
     resizeFields: elementProps.resizeFields,
+    timeZone: elementProps.timeZone,
   }
 }
 
@@ -159,10 +165,16 @@ export const islandDataComponents: Partial<Record<DispatchableComponentType, Com
   chart: islandChartComponent,
   kpi: islandKpiComponent,
   kanban: ({ elementProps, currentLang, languages, tables }) => {
-    const text = { tables, languages, locale: currentLang }
+    const text = {
+      tables,
+      languages,
+      locale: currentLang,
+      callerTable: callerTableOf({ props: elementProps }),
+    }
     const loading = islandLoadingLabel('kanban.loading', currentLang, languages)
+    const boardProps = extractKanbanProps(elementProps)
     const propsJson = JSON.stringify({
-      ...withRecordTextProp(extractKanbanProps(elementProps), text),
+      ...withRecordTextProp(boardProps, text),
       uiStrings: islandUiStrings('kanban', currentLang, languages),
     })
     return (
@@ -170,6 +182,7 @@ export const islandDataComponents: Partial<Record<DispatchableComponentType, Com
         id={elementProps.id as string | undefined}
         data-island="kanban"
         data-island-props={propsJson}
+        {...plannedReadHostMark('kanban', boardProps)}
         data-component="kanban"
         data-component-type="kanban"
         data-testid={elementProps['data-testid'] as string | undefined}

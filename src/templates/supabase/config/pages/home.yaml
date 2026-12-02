@@ -1,0 +1,306 @@
+# The one page of a headless backend: a reference a developer copies from.
+#
+# It answers the questions in the order they come: where is the API, how do I
+# get a key, what does a call look like, who sees which rows, and how do I
+# call it from my own front-end. Then it gets out of the way: the API and its
+# reference are the product, the operator console is where the data is read.
+# The API reference and the OpenAPI document open to the console's readers
+# (the admin, and the reviewer read only). Their links show to the admin;
+# everyone else finds every call on this page.
+#
+# `$app.origin` prints the address this request arrived on, so every call
+# shown here is right on any host and port, and works when pasted. No secret
+# is ever printed: the key is a variable the reader fills.
+name: home
+path: /
+meta:
+  title: Fieldbook API
+  description: The backend of the Fieldbook app. Profiles, notes and teams behind a REST API, each note kept with the person who wrote it.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - type: container
+        element: header
+        props:
+          role: banner
+          className: flex h-14 shrink-0 items-center gap-3 border-b border-border px-6 max-md:px-4
+        children:
+          - type: text
+            element: span
+            props:
+              className: text-sm font-semibold
+            content: Fieldbook API
+          - type: text
+            element: span
+            props:
+              className: rounded-md border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground
+            content: v$app.version
+          - type: container
+            props:
+              className: grow
+          - type: container
+            element: nav
+            props:
+              aria-label: Reference
+              className: flex items-center gap-4 text-sm
+            children:
+              - type: link
+                visibility:
+                  roles: [admin]
+                props:
+                  href: /api/scalar
+                  className: text-muted-foreground hover:text-foreground
+                content: API reference
+              - type: link
+                visibility:
+                  roles: [admin]
+                props:
+                  href: /api/openapi.json
+                  className: text-muted-foreground hover:text-foreground max-md:hidden
+                content: OpenAPI
+              - type: link
+                visibility:
+                  roles: [admin, reviewer]
+                props:
+                  href: /_admin
+                  className: text-muted-foreground hover:text-foreground
+                content: Console
+              - type: link
+                props:
+                  href: /notes
+                  className: text-muted-foreground hover:text-foreground
+                content: Open the app
+
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-10 max-md:gap-8 max-md:px-4 max-md:py-6
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-3xl font-semibold tracking-tight max-md:text-2xl
+                content: Fieldbook API
+              - type: text
+                element: p
+                props:
+                  className: text-base text-muted-foreground
+                content: The backend of the Fieldbook app. Profiles, notes and teams behind a REST API, a private bucket for attachments, and accounts anyone can open. Each note stays with the person who wrote it.
+              - type: code
+                props:
+                  language: bash
+                filename: base URL
+                content: $app.origin/api
+
+          # 1 · An account and a key.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-lg font-semibold
+                content: 1. Open an account and get a key
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Anyone can sign up. Sign in, then ask for an API key. Its value is shown once, so keep it in a variable.
+              - type: code
+                props:
+                  language: bash
+                filename: terminal
+                content: |-
+                  curl -H "content-type: application/json" \
+                    -d '{"email":"you@example.com","password":"choose-a-password","name":"You"}' \
+                    $app.origin/api/auth/sign-up/email
+                  curl -c jar -H "content-type: application/json" \
+                    -d '{"email":"you@example.com","password":"choose-a-password"}' \
+                    $app.origin/api/auth/sign-in/email
+                  curl -b jar -H "content-type: application/json" -d '{"name":"my script"}' \
+                    $app.origin/api/auth/api-key/create      # → { "key": "…" }
+                  export FIELDBOOK_KEY=<the key>
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: A key acts as the person who created it, with the same rules. In a browser or a mobile app, sign in and use the session instead.
+
+          # 2 · Calls.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-lg font-semibold
+                content: 2. Read and write your notes
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: The list answers 200 with your notes and those of your teams. A new note is yours.
+              - type: code
+                props:
+                  language: bash
+                filename: terminal
+                content: |-
+                  curl -H "x-api-key: $FIELDBOOK_KEY" \
+                    $app.origin/api/tables/notes/records
+                  curl -H "x-api-key: $FIELDBOOK_KEY" -H "content-type: application/json" \
+                    -d '{"fields":{"title":"First note","body":"Written from the terminal."}}' \
+                    $app.origin/api/tables/notes/records
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Ask for a note that is not yours and the answer is 404, the same as for a note that does not exist. Without a key, 401.
+              - type: code
+                props:
+                  language: bash
+                filename: terminal
+                content: |-
+                  curl -i -H "x-api-key: $FIELDBOOK_KEY" \
+                    $app.origin/api/tables/notes/records/1      # someone else's → 404
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Search the note bodies with q, read a saved view, and get each note's team in the same answer with expand.
+              - type: code
+                props:
+                  language: bash
+                filename: terminal
+                content: |-
+                  curl -H "x-api-key: $FIELDBOOK_KEY" "$app.origin/api/tables/notes/records?q=silt"
+                  curl -H "x-api-key: $FIELDBOOK_KEY" "$app.origin/api/tables/notes/records?view=todo_notes"
+                  curl -H "x-api-key: $FIELDBOOK_KEY" "$app.origin/api/tables/notes/records?expand=team"
+
+          # 3 · Files.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-lg font-semibold
+                content: 3. Attach a file
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: The attachments bucket is private and takes images and PDFs up to 5 MB. Upload the file, then put the key it returns on a note.
+              - type: code
+                props:
+                  language: bash
+                filename: terminal
+                content: |-
+                  curl -H "x-api-key: $FIELDBOOK_KEY" -F "file=@sketch.png" \
+                    $app.origin/api/buckets/attachments/files     # → { "key": "…" }
+                  curl -H "x-api-key: $FIELDBOOK_KEY" -H "content-type: application/json" \
+                    -d '{"fields":{"title":"Reed bed","attachment":"<the key>"}}' \
+                    $app.origin/api/tables/notes/records
+
+          # 4 · Rules, one sentence per table.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-lg font-semibold
+                content: Who sees which rows
+              - type: table
+                caption: The tables the API serves at /api/tables/<table>/records, and the rule on each
+                classes:
+                  parts:
+                    caption: sr-only
+                tableHeaders: [Table, Rule, List it]
+                tableColumns:
+                  - className: font-mono text-xs
+                  - className: text-muted-foreground whitespace-normal
+                  - className: font-mono text-xs max-md:hidden
+                tableRows:
+                  - [
+                      notes,
+                      'Yours, and those filed under a team you belong to. Only you edit or delete yours.',
+                      'GET /api/tables/notes/records',
+                    ]
+                  - [teams, 'The teams you are a member of.', 'GET /api/tables/teams/records']
+                  - [
+                      profiles,
+                      'Readable by anyone, without a key. Only you edit yours.',
+                      'GET /api/tables/profiles/records',
+                    ]
+                  - [
+                      webhook_events,
+                      'What other systems send. Admins only.',
+                      'GET /api/tables/webhook_events/records',
+                    ]
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Each table answers at /api/tables/<table>/records. An admin reaches every row; the reviewer reads every note and changes none.
+
+          # 5 · Front-end and AI.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-lg font-semibold
+                content: Call it from your own front-end
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: In the project folder, write one typed file with what a member may read, and copy it into your app. Nothing to install.
+              - type: code
+                props:
+                  language: typescript
+                filename: sovrium client app.yaml --audience member
+                content: |-
+                  import { createClient } from './sovrium-client'
+
+                  const fieldbook = createClient({ url: '$app.origin' })
+                  await fieldbook.auth.signIn({ email, password })
+                  const { data } = await fieldbook.from('notes').list({ sort: 'updated_at:desc' })
+              - type: alert
+                title: Connect your AI
+                content: Started with MCP_ENABLED=true, the app serves its notes over MCP at /mcp. An assistant given your key lists and reads the notes you may read, and nothing more.
+
+      - type: container
+        element: footer
+        props:
+          role: contentinfo
+          className: flex h-12 shrink-0 items-center gap-3 border-t border-border px-6 text-xs text-muted-foreground max-md:px-4
+        children:
+          - type: text
+            element: span
+            content: Fieldbook · generated from app.yaml
+          - type: container
+            props:
+              className: grow
+          - type: link
+            props:
+              href: https://sovrium.com
+              className: hover:text-foreground
+            content: Built with Sovrium

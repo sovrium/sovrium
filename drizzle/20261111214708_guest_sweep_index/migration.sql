@@ -1,0 +1,1 @@
+CREATE INDEX "user_anonymous_id_idx" ON "auth"."user" ("id") WHERE "is_anonymous";

@@ -27,6 +27,7 @@ import { dispatch } from '../runtime/event-bus'
 import { renderToast } from '../runtime/toast'
 import { toastWriteFailure, toastWriteRefusal } from '../runtime/write-refusal'
 import type { CrudAction } from '@/domain/models/app/pages/components/action-operations'
+import type { ActionResponse } from '@/domain/models/app/pages/components/action-response'
 
 /** The page-language words of a refused write, keyed by catalogue key. */
 export type WriteRefusalStrings = Readonly<Record<string, string>>
@@ -64,16 +65,22 @@ export interface CrudSettle {
   readonly onWritten: () => void
 }
 
+/** A crud `onSuccess` that is one response, not a toggle's pair split by direction. */
+const isPlainSuccess = (onSuccess: CrudAction['onSuccess']): onSuccess is ActionResponse =>
+  onSuccess !== undefined && !('created' in onSuccess || 'deleted' in onSuccess)
+
 /**
  * An accepted write: its toast, the grid told, and the sheet closed after a
  * delete — or, kept open after an update, reading its record again.
  */
 function settleWritten(action: CrudAction, recordId: string, settle: CrudSettle): void {
-  const toast = action.onSuccess?.toast
+  // A sheet's footer updates or deletes; the split by direction is a toggle's alone.
+  const onSuccess = isPlainSuccess(action.onSuccess) ? action.onSuccess : undefined
+  const toast = onSuccess?.toast
   if (toast?.message) renderToast(toast.message, toast.variant)
   const operation = action.operation === 'delete' ? 'delete' : 'update'
   dispatch('sovrium:crud-success', { table: action.table, operation, recordId })
-  if (operation === 'delete' || action.onSuccess?.close === true) settle.onLeave()
+  if (operation === 'delete' || onSuccess?.close === true) settle.onLeave()
   else settle.onWritten()
 }
 

@@ -71,3 +71,15 @@ export const parseSovriumTimezone = (
   }
   return { zoneId: DateTime.zoneToString(zone.value) }
 }
+
+/**
+ * The instance timezone's zone id at run time, where the boot already refused
+ * an unknown one: a value that would not pass reads as the default, UTC.
+ */
+export const instanceZoneId = (env: Readonly<Record<string, string | undefined>>): string => {
+  try {
+    return parseSovriumTimezone(env).zoneId
+  } catch {
+    return SOVRIUM_TIMEZONE_DEFAULT
+  }
+}

@@ -23,8 +23,10 @@
  */
 
 import { buildSortParam, toApiConditions } from '../runtime/records-api'
+import { writeThrough } from '../runtime/write-through'
 import type { ListboxCandidate } from './option-listbox'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 
 /** Server-side page size for candidates. A picker is a shortlist, not a table. */
 export const CANDIDATE_LIMIT = 20
@@ -57,6 +59,36 @@ export interface CandidateScope {
   readonly sort?: readonly DataSort[]
   /** How many candidates one page holds. Defaults to {@link CANDIDATE_LIMIT}. */
   readonly pageSize?: number
+  /**
+   * A link's selection: the records list's offered-records read (`offeredFor`,
+   * with the `values` its `$record` fields read, or the `recordId` they are read
+   * on), which answers exactly the records a write of the link accepts.
+   */
+  readonly offered?: Readonly<Record<string, string>>
+}
+
+/**
+ * The candidate scope a link's selection sets, for every picker of the link
+ * (the form, the record sheet, the grid's cell): the records the server says
+ * the link offers, the `$record` fields read from `values` (a new record's as
+ * typed so far) or from the record `recordId` names. The page never carries
+ * the selection itself, so nothing is narrowed here; the write judges again.
+ */
+export function selectionScope(
+  selection: LinkSelectionMeta | undefined,
+  values: Readonly<Record<string, unknown>>,
+  recordId?: string | number
+): CandidateScope {
+  if (selection === undefined) return {}
+  const read = selection.reads.filter((name) => values[name] !== undefined)
+  const typed = Object.fromEntries(read.map((name) => [name, values[name]]))
+  return {
+    offered: {
+      offeredFor: selection.offeredFor,
+      ...(read.length > 0 && { values: JSON.stringify(typed) }),
+      ...(recordId !== undefined && { recordId: String(recordId) }),
+    },
+  }
 }
 
 /**
@@ -77,10 +109,13 @@ export function buildCandidatesUrl(args: {
 }): string {
   const { relatedTable, displayField, term, page } = args
   const scope = args.scope ?? {}
+  // The records a selection offers come in its view's order unless the author sorts.
+  const sort = buildSortParam(scope.sort) ?? (scope.offered === undefined ? 'id:asc' : undefined)
   const params = new URLSearchParams({
     limit: String(scope.pageSize ?? CANDIDATE_LIMIT),
-    sort: buildSortParam(scope.sort) ?? 'id:asc',
+    ...(sort === undefined ? {} : { sort }),
     page: String(page),
+    ...scope.offered,
   })
   // The author's conditions and the typed term share ONE `and` group, so the
   // scope is enforced on the first page and on every keystroke after it — and
@@ -141,6 +176,9 @@ export async function fetchCandidatePage(args: {
     signal,
     credentials: 'include',
   })
+  // A link she may not write offers her nothing: the same answer as no record.
+  if (res.status === 404 && scope?.offered !== undefined)
+    return { candidates: [], hasMore: false, total: 0 }
   if (!res.ok) {
     throw new Error(`Failed to load ${relatedTable} candidates: ${res.status}`)
   }
@@ -240,12 +278,19 @@ export async function createRelatedRecord(args: {
   if (!displayField) {
     return { ok: false, message: 'This field declares no display column to create by' }
   }
-  const res = await fetch(`/api/tables/${encodeURIComponent(relatedTable)}/records`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ fields: { [displayField]: term } }),
-  })
-  const body: unknown = await res.json().catch(() => undefined)
-  return res.ok ? { ok: true, id: createdId(body) } : { ok: false, message: refusalMessage(body) }
+  const values = { [displayField]: term }
+  // The page's write: every list of the related table on the page shows the new record.
+  const { ok, answer } = await writeThrough(
+    { table: relatedTable, kind: 'create', values, quiet: true },
+    (headers) =>
+      fetch(`/api/tables/${encodeURIComponent(relatedTable)}/records`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        credentials: 'include',
+        body: JSON.stringify({ fields: values }),
+      })
+  )
+  return ok
+    ? { ok: true, id: createdId(answer.body) }
+    : { ok: false, message: refusalMessage(answer.body) }
 }

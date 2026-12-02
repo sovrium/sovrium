@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { cn } from '@/presentation/design/class-merge'
 import { type FieldDef, labelOf } from '../parts/crud-form/fields'
 import { type SuccessPageConfig } from './types'
@@ -101,6 +104,7 @@ export function SuccessPage(props: {
             action.action === 'navigate' ? (
               <a
                 key={action.label}
+                {...buttonSlotAttributes()}
                 href={action.url ?? '/'}
                 data-success-action="navigate"
                 className={computeButtonDefaultClasses({ variant: 'secondary' })}
@@ -110,6 +114,7 @@ export function SuccessPage(props: {
             ) : (
               <button
                 key={action.label}
+                {...buttonSlotAttributes()}
                 type="button"
                 data-success-action="reset"
                 onClick={onReset}

@@ -49,6 +49,8 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
   xml: 'application/xml',
   yaml: 'application/yaml',
   yml: 'application/yaml',
+  ics: 'text/calendar',
+  vcf: 'text/vcard',
 }
 
 export const mimeByExt = (key: string | undefined): string | undefined => {

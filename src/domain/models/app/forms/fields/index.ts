@@ -7,7 +7,12 @@
 
 export * from './field'
 
+export * from './appointment'
+export * from './appointment-busy-times'
 export * from './calculation'
+export * from './media'
+export * from './question-ref'
+export * from './repeat'
 export * from './section'
 export * from './signature'
 export * from './standalone'

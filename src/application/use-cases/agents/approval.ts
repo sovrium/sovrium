@@ -29,6 +29,24 @@ import {
   type ApprovalMirrorRecord,
   type ApprovalUserIdentity,
 } from '@/application/ports/repositories/ai/approval-repository'
+import type { ApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
+
+/** The columns a request's row keeps, read off the request as the store holds it. */
+export const mirrorRecordOf = (record: Readonly<ApprovalRecord>): ApprovalMirrorRecord => ({
+  id: record.id,
+  status: record.status,
+  agentName: record.agentName,
+  actionPayload: record.actionPayload,
+  actionExecuted: record.actionExecuted,
+  timeoutSeconds: record.timeoutSeconds,
+  escalated: record.escalated,
+  executedAs: record.executedAs,
+  escalatedTo: record.escalatedTo,
+  expiresAtMs: record.expiresAtMs,
+  requestedById: record.requestedById,
+  origin: record.origin,
+  execution: record.execution,
+})
 
 /** Mirror a freshly created agent-approval record into the DB table. */
 export const mirrorApprovalCreate = (

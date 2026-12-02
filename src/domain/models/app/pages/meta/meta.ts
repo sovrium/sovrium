@@ -7,11 +7,10 @@
 
 import { Schema } from 'effect'
 import { AnalyticsSchema } from './analytics'
+import { validateAnalyticsProviders } from './analytics-validation'
 import { CustomElementsSchema } from './custom-elements'
-import { DnsPrefetchSchema } from './dns-prefetch'
 import { FaviconSchema, FaviconSetSchema, FaviconsConfigSchema } from './favicon'
 import { OpenGraphSchema } from './open-graph'
-import { PreloadSchema } from './preload'
 import {
   isItemListCarrier,
   isItemListSource,
@@ -154,13 +153,15 @@ export const MetaSchema = Schema.Struct({
         "Schema.org structured data describing this page, either in the shorthand form (organization, faqPage, …) or as a full Schema.org object, passed through to the page as JSON-LD. One key is read rather than passed through: `itemList` builds an ItemList from a table's rows for each reader. The shorthand keys are in `sovrium docs seo-structured-data`.",
     })
   ),
-  preload: Schema.optional(PreloadSchema),
-  dnsPrefetch: Schema.optional(DnsPrefetchSchema),
   analytics: Schema.optional(
-    Schema.Union([Schema.Record(Schema.String, Schema.Unknown), AnalyticsSchema]).annotate({
-      description:
-        'Analytics loaded on this page: the `providers` form, or a free-form object passed through for a provider the schema does not model.',
-    })
+    Schema.Union([Schema.Record(Schema.String, Schema.Unknown), AnalyticsSchema])
+      .annotate({
+        description:
+          'Analytics loaded on this page: the `providers` form, or a free-form object passed through for a provider the schema does not model.',
+      })
+      // The open-record branch accepts a key the provider struct removed, so a
+      // removed provider key is refused here rather than as an excess key.
+      .pipe(Schema.check(Schema.makeFilter(validateAnalyticsProviders)))
   ),
   customElements: Schema.optional(CustomElementsSchema),
   // Aliases for test compatibility

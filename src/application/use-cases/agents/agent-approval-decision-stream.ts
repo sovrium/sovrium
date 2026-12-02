@@ -19,6 +19,10 @@
 
 import { Effect, Option, Stream } from 'effect'
 import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
+import {
+  executionOfOutcome,
+  settledApproval,
+} from '@/domain/models/app/agents/approval-execution-service'
 import { answerUnanswered } from './agent-approval-resume'
 import {
   runAgentTurn,
@@ -72,7 +76,16 @@ export const resumeDecidedTurn = <R>(input: {
       const result =
         input.decision === 'approve'
           ? yield* runAgentAction(spec.agent, call, { ...spec, caller }).pipe(
-              Effect.tap(() => store.markExecuted(approvalId))
+              // What the call did, written once it ran: executed only when it succeeded.
+              Effect.tap((ran) =>
+                store.settle(
+                  approvalId,
+                  settledApproval(
+                    { agentName: spec.agent?.name ?? '' },
+                    executionOfOutcome(ran.outcome, ran.content)
+                  )
+                )
+              )
             )
           : deniedResult(call)
       const answered: AgentTurnEvent = { type: 'tool_result', ...result }

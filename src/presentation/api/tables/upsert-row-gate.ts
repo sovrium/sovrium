@@ -35,6 +35,7 @@ import {
   readerListsEveryRow,
   rowsReaderMayNotList,
 } from '@/application/use-cases/tables/row-read-admission'
+import { sheetColumnsOf } from '@/application/use-cases/tables/sheet-list-summaries'
 import { isResolvableColumnName } from '@/domain/models/app/tables/system-fields'
 import {
   enforceBulkCreateGate,
@@ -141,7 +142,7 @@ const ruleHiddenMergeMatches = (
         session as UserSession,
         tableName,
         { and: [{ field: 'id', operator: 'in', value: matched }, clause] },
-        true
+        { includeDeleted: true, omitColumns: sheetColumnsOf(app, tableName) }
       )
     )
     if (readable._tag === 'Failure') return matched

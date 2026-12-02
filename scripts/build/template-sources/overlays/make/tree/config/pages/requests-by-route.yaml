@@ -1,0 +1,70 @@
+# The requests in one column per route of the router: Urgent, Standard and
+# Fallback, the route the workflow sent each one down. Drag a card to another
+# column to re-route it by hand; a card opens the request in the same drawer
+# as the grid.
+name: requests-by-route
+path: /requests/by-route
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Requests by route · Ferrybox
+  description: The requests in one column per route the workflow sent them down.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Requests by route
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: requests-toolbar
+              - type: kanban
+                dataSource:
+                  table: requests
+                  bindTo: requests-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: received_at, direction: asc }
+                kanbanGroupBy:
+                  field: route
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No request took this route.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.subject
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.request_ref
+                  footer:
+                    - { field: category, format: badge }
+                    - { field: status, format: badge }
+                  onClick:
+                    action: openSheet
+                    component: requests-record
+              - $ref: ./_requests-record.yaml

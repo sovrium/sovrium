@@ -24,10 +24,19 @@
  * (`crud-form-field-resolver.ts`).
  *
  * Only tables whose field names occur in the document are read, so a page that
- * names no field of a table costs no read of it. A no-op without auth, and
- * where no reader was injected (a render outside the page route funnel).
+ * names no field of a table costs no read of it. A no-op where no reader was
+ * injected (a render outside the page route funnel), and in an app without
+ * `auth`. There the payload holds no value its visitor may not read: every
+ * data source behind it already read its rows under her read plan
+ * (`noAuthReadPlan`, `read-plan-gates.ts`), less the rows her table's read
+ * rule excludes and the values of the fields her grants withhold. What this
+ * filter would still take out there is configuration — a column's name, its
+ * label, its option values — which such an app hands its islands as declared.
  */
 
+import { callerReaderFromSession } from '@/domain/models/app/tables/caller-record-gate-service'
+import { isFieldReadableUnderFieldRules } from '@/domain/models/app/tables/field-read-filter-service'
+import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
 import { readableFieldsOf } from '@/presentation/render/props/caller-table-inputs'
 import {
   hidesNothing,
@@ -56,15 +65,25 @@ function termsOf(field: Table['fields'][number]): readonly string[] {
   return [label, ...optionValues].filter((term): term is string => typeof term === 'string')
 }
 
-/** One table as one reader may read it: what she may not, less what she may. */
-function scopeOf(table: Table, callerTable: CallerTableView): ReaderFieldScope {
-  const readable = new Set(readableFieldsOf(table, callerTable))
+/**
+ * One table as one reader may read it: what she may not, less what she may.
+ * A write-only field she could read under the field rules is named to her by
+ * the records API (its `_writeOnly` flag, an edit form's set-or-replace
+ * control), never its value, so its name is not hidden from her (`named`).
+ */
+function scopeOf(
+  table: Table,
+  callerTable: CallerTableView,
+  named: ReadonlySet<string>
+): ReaderFieldScope {
+  const readable = new Set([...readableFieldsOf(table, callerTable), ...named])
   const hidden = table.fields.filter((field) => !readable.has(field.name))
   const shown = table.fields.filter((field) => readable.has(field.name))
   const shownTerms = new Set(shown.flatMap((field) => [field.name, ...termsOf(field)]))
   return {
     hiddenNames: new Set(hidden.map((field) => field.name)),
     hiddenTerms: new Set(hidden.flatMap(termsOf).filter((term) => !shownTerms.has(term))),
+    fieldNames: new Set(table.fields.map((field) => field.name)),
   }
 }
 
@@ -109,12 +128,28 @@ async function readerModelOf(
   const read = await Promise.all(
     named.map(async (table) => [table, await ctx.read(ctx.app, table.name, ctx.session)] as const)
   )
+  const reader = callerReaderFromSession(ctx.session, ctx.app)
+  const namedTo = (table: Table): ReadonlySet<string> =>
+    new Set(
+      reader === undefined
+        ? []
+        : writeOnlyFieldNames(ctx.app, table.name).filter((name) =>
+            isFieldReadableUnderFieldRules(ctx.app, table.name, reader, name)
+          )
+    )
   const byTable: ReadonlyMap<string, ReaderFieldScope> = new Map(
     read
       .filter(([, callerTable]) => callerTable.permissionMap?.table.read === true)
-      .map(([table, callerTable]) => [table.name, scopeOf(table, callerTable)] as const)
+      .map(
+        ([table, callerTable]) => [table.name, scopeOf(table, callerTable, namedTo(table))] as const
+      )
   )
-  return { byTable, everywhere: everywhereScope(ctx.app, byTable) }
+  const tableFields = new Map(
+    (ctx.app.tables ?? []).map(
+      (table) => [table.name, new Set(table.fields.map((field) => field.name))] as const
+    )
+  )
+  return { byTable, everywhere: everywhereScope(ctx.app, byTable), tableFields }
 }
 
 /** An attribute value as React escapes it, and back. */

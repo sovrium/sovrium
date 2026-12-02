@@ -54,6 +54,7 @@ import { demoDataRefusal, loadDemoData } from './from-bundle-demo'
 import { openBundle, type OpenedBundle } from './from-bundle-open'
 import { readBundleSource, refuse, type BundleSource, type Step } from './from-bundle-source'
 import { planProjectFiles, writeBundleProject } from './from-bundle-write'
+import { nextStepsBlock } from './init-summary'
 import { printInspection } from './inspection'
 
 /** What `index.ts` hands over from the parsed command line. */
@@ -171,7 +172,7 @@ const importInto = async (options: InitFromBundleOptions, targetDir: string): Pr
       ),
     ],
     [{ text: `Created Sovrium project ${bundle.manifest.app.name} in ${targetDir}` }],
-    [{ text: `Run 'sovrium start' in ${targetDir} to see it running.` }],
+    nextStepsBlock(targetDir, 'start'),
   ])
   if (options.withDemoData) await printDemoData(targetDir, bundle)
 }

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Data Aggregate Action (type: data, operator: aggregate)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * array. With `groupBy`, produces a per-group map of results instead.
  */
 export const DataAggregateActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('data').pipe(
     Schema.annotate({
       description: "Constant value 'data' for type discrimination in discriminated unions",
@@ -35,15 +35,19 @@ export const DataAggregateActionSchema = Schema.Struct({
     ),
 
     /** Aggregation function to apply */
-    function: Schema.Literals(['sum', 'avg', 'min', 'max', 'count']).pipe(
-      Schema.annotate({ description: 'Aggregation function to apply' })
+    function: Schema.Literals(['sum', 'avg', 'min', 'max', 'count', 'collect']).pipe(
+      Schema.annotate({
+        description:
+          "Aggregation function to apply: sum, avg, min and max over a numeric field, count, or collect (the list of the field's values)",
+      })
     ),
 
     /** Numeric field to aggregate (required for all functions except count) */
     field: Schema.optional(
       TemplateStringSchema.pipe(
         Schema.annotate({
-          description: 'Numeric field to aggregate (required for all functions except count)',
+          description:
+            'The field to aggregate: numeric for sum, avg, min and max, any for collect (required for all functions except count)',
         })
       )
     ),
@@ -72,7 +76,8 @@ export const DataAggregateActionSchema = Schema.Struct({
   Schema.annotate({
     identifier: 'DataAggregateAction',
     title: 'Data Aggregate Action',
-    description: 'Compute sum/avg/min/max/count over a numeric field of an array',
+    description:
+      "Compute sum/avg/min/max/count over a numeric field of an array, or collect a field's values into a list",
   })
 )
 

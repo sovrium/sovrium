@@ -6,7 +6,7 @@
  */
 
 import { runSuccessOutcome, toastShownAhead } from '../../runtime/action-outcome'
-import { automationPressHeaders } from '../../runtime/automation-press-headers'
+import { sendPress } from '../../runtime/automation-press-headers'
 import { applyFetchSuccessEffects } from '../../runtime/fetch-action-effects'
 import { substituteRecord, substituteRecordInBody } from '../../runtime/fetch-action-substitution'
 
@@ -31,6 +31,8 @@ export type AutomationRowAction = {
   readonly await?: boolean
   readonly onSuccess?: OutcomeSuccess
   readonly onError?: OutcomeToast
+  /** What an awaited press answered `202` says, in the page language (`action-confirm-lift.ts`). */
+  readonly startedMessage?: string
   /** The row the press was made on, when the action is a conditioned control (`row-action-control.ts`). */
   readonly press?: { readonly table: string; readonly recordId: string; readonly control: string }
 }
@@ -54,12 +56,27 @@ const pressBody = (action: AutomationRowAction, record: Record<string, unknown>)
   })
 
 /**
+ * What a press's answer says: an awaited run still going (`202`), a refused
+ * press or a run that `failed`, or an accepted one.
+ */
+async function readPressAnswer(
+  response: Response,
+  awaitRun: boolean
+): Promise<'started' | 'failed' | 'accepted'> {
+  if (awaitRun && response.status === 202) return 'started'
+  const body = (await response.json().catch(() => undefined)) as
+    { readonly status?: unknown } | undefined
+  return !response.ok || (awaitRun && body?.status === 'failed') ? 'failed' : 'accepted'
+}
+
+/**
  * Press an automation from a row: the same request a page `button` with this
  * action sends (`POST /api/automations/<name>/form-action` with `{ inputData }`),
  * its `$record.<field>` references filled from the clicked row rather than the
  * page's record. The toast rules match the page button's: a fire-and-forget
  * press shows `onSuccess` on the press itself, an awaited one reads the run's
- * status, and a refused press or a network failure shows `onError`. An
+ * status (a `202`, its run going on, shows only `startedMessage`), and a
+ * refused press or a network failure shows `onError`. An
  * accepted press then closes the overlay holding the table when `onSuccess.close`
  * asks (`origin` is the pressed button), and follows `onSuccess.navigate`,
  * filled from the same row.
@@ -79,28 +96,25 @@ export async function runAutomationRowAction(
   const awaitRun = action.await === true
   if (!awaitRun) show(action.onSuccess)
   try {
-    const response = await fetch(
-      `/api/automations/${encodeURIComponent(action.name)}/form-action`,
-      {
-        method: 'POST',
-        headers: automationPressHeaders(),
-        body: pressBody(action, record),
-      }
-    )
-    const body = (await response.json().catch(() => undefined)) as
-      { readonly status?: unknown } | undefined
-    if (!response.ok || (awaitRun && body?.status === 'failed')) {
+    // What its run wrote refreshes every element it concerns, the grid included.
+    const response = await sendPress(action.name, pressBody(action, record), {
+      reload: action.onSuccess?.reload,
+    })
+    const answer = await readPressAnswer(response, awaitRun)
+    // An awaited run answered `202` has neither succeeded nor failed yet: only
+    // the server's words for it, and nothing the success or the failure asks.
+    if (answer === 'started') {
+      show({ toast: { message: action.startedMessage } })
+      return false
+    }
+    if (answer === 'failed') {
       show(action.onError)
       return false
     }
     runSuccessOutcome(origin, {
       toast: awaitRun ? () => show(action.onSuccess) : undefined,
       shownToast: toastShownAhead(awaitRun, action.onSuccess),
-      effects: () =>
-        applyFetchSuccessEffects({
-          refetch: action.onSuccess?.refetch,
-          reload: action.onSuccess?.reload,
-        }),
+      effects: () => applyFetchSuccessEffects({ reload: action.onSuccess?.reload }),
       close: action.onSuccess?.close,
       navigate: rowNavigate(action.onSuccess, record),
     })

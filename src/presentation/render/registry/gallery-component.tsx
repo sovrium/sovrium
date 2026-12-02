@@ -23,11 +23,18 @@ import { islandFallback, specimenEmpty } from './specimen-island-states'
 import type { ComponentDispatchConfig, ComponentRenderer } from './component-dispatch-config'
 import type { PartClassMap } from '@/domain/models/app/design/component-parts'
 
-/** The bound view's first `groupBy` level, when the gallery reads through a grouped view. */
-const groupByProp = (dataSource: unknown, tables: ComponentDispatchConfig['tables']) => {
+/**
+ * The bound view's first `groupBy` level, when the gallery reads through a
+ * view grouped for its reader (`_callerTable`, the view as its route answers her).
+ */
+const groupByProp = (
+  elementProps: Record<string, unknown>,
+  tables: ComponentDispatchConfig['tables']
+) => {
   const groupBy = boundViewGroupBy(
-    dataSource as Parameters<typeof boundViewGroupBy>[0],
-    tables as Parameters<typeof boundViewGroupBy>[1]
+    elementProps.dataSource as Parameters<typeof boundViewGroupBy>[0],
+    tables as Parameters<typeof boundViewGroupBy>[1],
+    elementProps._callerTable as Parameters<typeof boundViewGroupBy>[2]
   )
   return groupBy === undefined ? {} : { groupBy }
 }
@@ -51,7 +58,7 @@ function extractGalleryProps(
     // The channel the gallery publishes the card a reader selects on.
     publishes: elementProps.publishes,
     // The bound view's grouping: the cards are drawn under its groups.
-    ...groupByProp(elementProps.dataSource, tables),
+    ...groupByProp(elementProps, tables),
     // `dataSource.mine`: the reader's own rows, read on the server (`viewer-own-rows.ts`).
     ...(elementProps._viewerRows === undefined ? {} : { viewerRows: elementProps._viewerRows }),
     ...declaredGalleryPartClasses(parts),

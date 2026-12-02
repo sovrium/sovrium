@@ -1,0 +1,114 @@
+# Twelve trade customers on three plans. The order count, the lifetime value
+# and the last order are worked out from the orders below, never typed in.
+records:
+  - key: alder
+    fields:
+      name: 'Alder & Pine Studio'
+      email: billing@alderstudio.example
+      plan: Studio
+      monthly_revenue: 1480
+      country: France
+      city: Lyon
+      location: '(45.764,4.8357)'
+      notes: 'Refits two studios a year; prefers delivery on Mondays.'
+  - key: birchline
+    fields:
+      name: 'Birchline Interiors'
+      email: accounts@birchline.example
+      plan: Trade
+      monthly_revenue: 620
+      country: Belgium
+      city: Ghent
+      location: '(51.0543,3.7174)'
+  - key: cobalt
+    fields:
+      name: 'Cobalt Desk Co'
+      email: finance@cobaltdesk.example
+      plan: Trade
+      monthly_revenue: 540
+      country: Germany
+      city: Berlin
+      location: '(52.52,13.405)'
+  - key: dune
+    fields:
+      name: 'Dune Architects'
+      email: office@dunearch.example
+      plan: Studio
+      monthly_revenue: 1210
+      country: Netherlands
+      city: Rotterdam
+      location: '(51.9244,4.4777)'
+  - key: ember
+    fields:
+      name: 'Ember Coworking'
+      email: hello@embercowork.example
+      plan: Trade
+      monthly_revenue: 880
+      country: France
+      city: Nantes
+      location: '(47.2184,-1.5536)'
+  - key: fjord
+    fields:
+      name: 'Fjord Hotel Group'
+      email: procurement@fjordhotels.example
+      plan: Studio
+      monthly_revenue: 2350
+      country: Germany
+      city: Hamburg
+      location: '(53.5511,9.9937)'
+      contacts: ['@user:jo.whitfield@fjordhotels.example']
+      notes: 'Framework contract for three hotels; invoices go to procurement.'
+  - key: grove
+    fields:
+      name: 'Grove Dental'
+      email: admin@grovedental.example
+      plan: Starter
+      monthly_revenue: 140
+      country: France
+      city: Bordeaux
+      location: '(44.8378,-0.5792)'
+  - key: harbor
+    fields:
+      name: 'Harbor Lofts'
+      email: team@harborlofts.example
+      plan: Trade
+      monthly_revenue: 460
+      country: Spain
+      city: Valencia
+      location: '(39.4699,-0.3763)'
+  - key: iris
+    fields:
+      name: 'Iris Photo Studio'
+      email: iris@irisphoto.example
+      plan: Starter
+      monthly_revenue: 95
+      country: Italy
+      city: Turin
+      location: '(45.0703,7.6869)'
+  - key: juniper
+    fields:
+      name: 'Juniper Labs'
+      email: ops@juniperlabs.example
+      plan: Trade
+      monthly_revenue: 710
+      country: Netherlands
+      city: Utrecht
+      location: '(52.0907,5.1214)'
+  - key: kiln
+    fields:
+      name: 'Kiln Ceramics'
+      email: studio@kilnceramics.example
+      plan: Starter
+      monthly_revenue: 120
+      country: Belgium
+      city: Antwerp
+      location: '(51.2194,4.4025)'
+  - key: linden
+    fields:
+      name: 'Linden Library Trust'
+      email: facilities@lindentrust.example
+      plan: Studio
+      monthly_revenue: 990
+      country: France
+      city: Lille
+      location: '(50.6292,3.0573)'

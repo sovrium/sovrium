@@ -1,0 +1,56 @@
+# Where the stock sits. Every movement names its warehouse, so a warehouse's
+# drawer lists what came in and went out of it.
+id: 2
+name: warehouses
+label: Warehouse
+labelPlural: Warehouses
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: address
+    label: Address
+    type: long-text
+  # The region a warehouse ships to, the facet the toolbar filters on.
+  - id: 5
+    name: region
+    label: Region
+    type: single-select
+    options:
+      - North
+      - Midlands
+      - South West
+      - Scotland
+  - id: 3
+    name: movements
+    label: Movements
+    type: relationship
+    relatedTable: movements
+    relationType: one-to-many
+  # Who checks the dispatches that leave this warehouse.
+  - id: 6
+    name: manager
+    label: Manager
+    type: user
+    allowMultiple: false
+  - id: 4
+    name: movement_count
+    label: Movements recorded
+    type: count
+    relationshipField: movements
+
+views:
+  - id: all_warehouses
+    name: All warehouses
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]

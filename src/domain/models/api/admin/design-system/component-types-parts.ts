@@ -162,7 +162,7 @@ export const componentTypeSharedModuleSchema = Schema.Struct({
  * ─── WHY A ROW AND NOT A BARE STRING ───────────────────────────────────────
  *
  * A row template reaches its data through `$record.<field>`, whose grammar is
- * `[a-zA-Z0-9_]+` and admits NO dots — and `SystemRowsFetcher` hands the
+ * `[a-zA-Z0-9_]+` and admits NO dots — and `ReadEndpointRows` hands the
  * expansion `Record<string, unknown>[]`. A `string[]` at `body[rowsKey]` would
  * therefore expand into rows with no fields at all, and every `$record.` in the
  * template would resolve to nothing. The axis is published as rows of objects

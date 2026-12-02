@@ -36,6 +36,10 @@ import {
   keyOf,
   rewriteComponent,
 } from '@/presentation/render/resolve/component-rewrite'
+import {
+  rewriteComponentSlots,
+  type ComponentListEntry,
+} from '@/presentation/render/resolve/component-slot-walk'
 import type { App } from '@/domain/models/app'
 import type { PermissionValue } from '@/domain/models/app/auth/permissions'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -263,24 +267,6 @@ function isFormRefOffered(formRef: string, app: App, session: SessionInfo | unde
   return table === undefined || isCrudCreateAllowed(table, app.tables, session)
 }
 
-/** The `responsive` overrides with each breakpoint's children passed through `filterChildren`. */
-function filterResponsiveChildren(
-  responsive: unknown,
-  filterChildren: (children: Page['components']) => Page['components']
-): unknown {
-  if (typeof responsive !== 'object' || responsive === null) return responsive
-  return Object.fromEntries(
-    Object.entries(responsive as Record<string, unknown>).map(([breakpoint, value]) => {
-      const children = (value as { readonly children?: unknown } | null)?.children
-      if (!Array.isArray(children)) return [breakpoint, value]
-      return [
-        breakpoint,
-        { ...(value as object), children: filterChildren(children as Page['components']) },
-      ]
-    })
-  )
-}
-
 /**
  * Remove, at any depth, every `formRef` embedding (a `form` or a `dialog`)
  * whose form {@link isFormRefOffered} does not offer this caller. Removed
@@ -304,21 +290,24 @@ export function withholdUnofferedFormRefs(
   })
 }
 
-/** The component with its `children` and responsive children passed through `filterChildren`. */
+/**
+ * The component with its `children`, each slot its type declares and each
+ * breakpoint's `children` passed through `filterChildren`: a delete button in a
+ * card's footer, or a form embedded in a dialog's footer, is judged exactly as
+ * the same node among the children.
+ */
 function withFilteredChildren(
   component: Component,
   filterChildren: (children: Page['components']) => Page['components']
 ): Component {
-  const { children, responsive } = componentFields(component)
-  if (!Array.isArray(children) && responsive === undefined) return component
-  return rewriteComponent(component, {
-    ...(Array.isArray(children)
-      ? { children: filterChildren(children as Page['components']) }
-      : {}),
-    ...(responsive === undefined
-      ? {}
-      : { responsive: filterResponsiveChildren(responsive, filterChildren) }),
-  })
+  const { children } = componentFields(component)
+  const own = Array.isArray(children)
+    ? rewriteComponent(component, { children: filterChildren(children as Page['components']) })
+    : component
+  return rewriteComponentSlots(
+    own,
+    (entries) => filterChildren(entries as Page['components']) as readonly ComponentListEntry[]
+  )
 }
 
 /**

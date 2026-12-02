@@ -1,0 +1,15 @@
+# The open alternative to a sectioned form tool: a public registration form
+# split into steps, one of which a respondent skips depending on an answer,
+# a grid question asked one row at a time, workshops with a seat count and a
+# waitlist, and the responses sheet the organisers work from. Built on the
+# shared forms archetype.
+archetype: forms
+name: 'Google Forms alternative'
+description: 'Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'registration', 'events']
+importFrom: [google-forms]
+replaces: [events]
+substitutions:
+  'Forms App': 'Riverside Makers'
+  'forms-app': 'riverside-makers'

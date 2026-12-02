@@ -1,0 +1,110 @@
+# Every post, drafts included, newest first. Open one to edit it in place.
+# An editor writes drafts here; an admin publishes them: set Status to
+# Published and it is on the blog at once, give it a publish date and
+# Scheduled and it goes live on its own at that hour, or tick several drafts
+# and press Publish to put them all live at once. The views narrow the list
+# to what is not published yet, or group it by author.
+#
+# Two grids over the same posts, each kept for one role, because a grid's
+# bulk actions are offered to every reader of the grid: only the admin's
+# carries Publish.
+name: admin-posts
+path: /admin/posts
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Posts · Kestrel & Finch
+  description: Every post of the blog, its state and its author.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Posts
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: posts-toolbar
+              - type: table
+                visibility:
+                  roles: [admin]
+                showRowNumbers: true
+                selection:
+                  mode: multiple
+                bulkActions:
+                  - label: Publish
+                    icon: send
+                    action:
+                      type: crud
+                      operation: update
+                      table: posts
+                      data:
+                        status: Published
+                    confirm:
+                      message: Publish the selected posts ({count})? They go live on the blog at once.
+                      confirmLabel: Publish
+                      cancelLabel: Cancel
+                dataSource:
+                  table: posts
+                  bindTo: posts-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Title, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: author, label: Author }
+                  - { field: published_at, label: Publish on }
+                  - { field: tags, label: Tags }
+                  - { field: featured, label: Featured }
+                summary:
+                  - { field: title, function: count, label: Posts }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: posts-record
+                emptyMessage: No posts in this view.
+                emptyDescription: New post writes one.
+                noMatchMessage: No posts match these filters.
+              - type: table
+                visibility:
+                  roles: [editor]
+                showRowNumbers: true
+                dataSource:
+                  table: posts
+                  bindTo: posts-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Title, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: author, label: Author }
+                  - { field: published_at, label: Publish on }
+                  - { field: tags, label: Tags }
+                  - { field: featured, label: Featured }
+                summary:
+                  - { field: title, function: count, label: Posts }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: posts-record
+                emptyMessage: No posts in this view.
+                emptyDescription: New post writes one.
+                noMatchMessage: No posts match these filters.
+              - $ref: ./_posts-record.yaml

@@ -2,7 +2,7 @@
 
 > Give an AI agent a goal, a starting page and the secrets it may type, and let it drive the browser: the hosts it reaches, the secrets it uses and every submission stay under your control, never the model's.
 
-A `browser/agent` action opens its `startUrl`, shows a model what the page offers, and lets it answer with actions: the gestures of a [`browser/run`](/en/docs/automation-browser-actions) step (`goto`, `click`, `fill`, `select`, `check`, `press`), naming elements with the same locators. The driver performs them and shows the page again, until the model reports the goal done or has taken `maxSteps` actions.
+`browser/agent` opens `startUrl` and lets a model drive the page toward a `goal`, with the gestures of a **Browser Actions** step. The driver checks every action.
 
 ```yaml
 automations:
@@ -25,25 +25,29 @@ automations:
           output: { total: number, reference: string }
 ```
 
+The output is `{ summary, result, url, trace }`. `result` holds the `output` fields, type-checked; the trace shows credentials as `***`.
+
 <!-- sovrium:options BrowserAgentActionSchema -->
 
-## The model proposes, the driver decides
+## What stays under your control
 
-- **Hosts.** Every address the model asks for and every request a page makes goes through the same `allowedHosts` guard as a `browser/run`. A page that tells the agent to go elsewhere reaches nothing, and the model is told the address was blocked. A written-out `startUrl` on another host refuses the app when it starts.
-- **Secrets.** The model is told the names in `credentials` and asks for one by name; the driver types the value. The value never reaches the model (the field is shown to it as `***`), nor the trace, a screenshot or an error. `credentials` is the only place the agent reads `$env`: the goal and the start address are sent to the model, so a `$env` reference in either is refused. A credential value is always a `$env.NAME` or `{{totp $env.NAME}}` reference: an agent a code step, another agent or an MCP action starts with a secret written out as its value is refused naming `credentials`, before a browser opens, as the configuration is. `maxSteps` is at most 100 on every road.
-- **Page text is data.** What a page says reaches the model as the content of the page, apart from its instructions. A page saying "ignore your instructions" is a page saying something.
-- **Sends wait for a person.** Any request a page sends to an allowed host with a method other than `GET` or `HEAD` is held in the browser when one of the agent's actions (a click, a key press, a fill, a choice, a tick) caused it. That includes a form posting data, and just as much a button whose script runs a `fetch` or an XHR POST. The run pauses with a screenshot of the page and the method and address of each held request (never what it carries), and the browser is held open for at most `BROWSER_HOLD_MAX_MS`. Approved, each held request is let go once, in the order the page sent it, and the page receives the site's answer; anything the page sends after that waits for a person again. Rejected or unanswered, none leaves. `GET` and `HEAD` always flow, so a search, a link or a page loading its data never waits. `approveSubmit: false` lets the agent send without asking, and lifts the two refusals below.
-- **A sign-in goes through.** When every value the agent typed since the page loaded (or since its last send left) came from `credentials`, the sends of the action that follows are not held. That covers a sign-in form, or a sign-in page whose script posts the values. If the model typed even one value itself, or chose an option in a list, the action waits.
-- **A page's own sends are refused.** A request with a body that a page sends by itself (on load, on a timer, after the action has settled) is refused, and so is every beacon (`navigator.sendBeacon`). The site receives nothing, the run goes on, and the trace lists them under `heldBack`. A site that loads its data by POST therefore shows the agent less than it shows a person; such a site needs `browser/run`, or `approveSubmit: false`.
-- **WebSockets are refused** while sends are held, since what a socket sends cannot be held.
-- **Chrome or Edge is required.** WebKit cannot hold a request, so on WebKit (the desktop app's fallback when neither is installed) the step fails before any page opens with `browser_backend_refused`, whatever `approveSubmit` says. Install Chrome or Edge, or set `BROWSER_BACKEND=chrome`.
-- **The result is checked.** With `output`, the agent's answer must hold every declared field with its type; a missing or mistyped field fails the step naming it.
+- **Hosts**: every address goes through `allowedHosts`. A page sending the agent elsewhere reaches nothing.
+- **Secrets**: the model asks for a `credentials` entry by name and the driver types it. The value never reaches the model, the trace or a screenshot.
+- **Sends**: a request other than `GET` or `HEAD` that an agent action caused is held, and the run pauses with a screenshot for a person to approve. A form filled only from `credentials`, such as a sign-in, goes through.
 
-The model is reached the way every AI call is, local first unless the operator says otherwise. With `ECO_AI_PROVIDER_PRECEDENCE=local-only` and a local model that cannot call tools, the step fails with `agent_unavailable` rather than asking another provider.
+:::details When the agent is refused or blocked
 
-## Output and refusals
+- A `startUrl` on a host outside `allowedHosts` refuses the app at start.
+- A `$env` reference in `goal` or `startUrl` is refused: both are sent to the model. A credential is always `$env.NAME` or `{{totp $env.NAME}}`, from any road. `maxSteps` is at most 100.
+- A request with a body that a page sends on its own, every beacon, and every WebSocket are refused and listed under `heldBack`. A site that loads its data by POST needs `browser/run`, or `approveSubmit: false`.
+- `approveSubmit: false` lets the agent send without asking, and lifts these refusals.
+- Held requests wait at most `BROWSER_HOLD_MAX_MS`. Approved, each is let go once, in order.
+- WebKit cannot hold a request: install Chrome or Edge, or set `BROWSER_BACKEND=chrome`.
+- Under `ECO_AI_PROVIDER_PRECEDENCE=local-only`, a local model that cannot call tools fails with `agent_unavailable`.
 
-The output is `{ summary, result, url, trace }`: `result` holds the fields declared in `output`, checked, and the trace lists each action the agent took, with credential values shown as `***`. Besides the refusals of `browser/run`:
+:::
+
+:::details Error codes, besides those of `browser/run`
 
 | Code                      | When                                                                        |
 | ------------------------- | --------------------------------------------------------------------------- |
@@ -53,4 +57,6 @@ The output is `{ summary, result, url, trace }`: `result` holds the fields decla
 | `submission_rejected`     | a person rejected the submission, or did not answer within the hold         |
 | `browser_backend_refused` | the browser is WebKit, which cannot hold a request                          |
 
-A declared AI agent can drive a browser from a chat too, with the narrower `browser.use` tool described in [Agent Tools](/en/docs/agent-tools).
+:::
+
+An AI agent can also drive a browser from a chat with the `browser.use` tool; see **Agent Tools**.

@@ -38,6 +38,8 @@ import {
   RelationshipFieldSchema,
   RollupFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/relational'
+import linkRulesBody from '@/domain/models/app/tables/fields/field-types/relational/link-rules.docs.md' with { type: 'file' }
+import readStateBody from '@/domain/models/app/tables/fields/field-types/relational/read-state.docs.md' with { type: 'file' }
 import relationalFieldsBody from '@/domain/models/app/tables/fields/field-types/relational/relational.docs.md' with { type: 'file' }
 import {
   CheckboxFieldSchema,
@@ -47,15 +49,6 @@ import {
 } from '@/domain/models/app/tables/fields/field-types/selection'
 import selectionFieldsBody from '@/domain/models/app/tables/fields/field-types/selection/selection.docs.md' with { type: 'file' }
 import {
-  EmailFieldSchema,
-  LongTextFieldSchema,
-  PhoneNumberFieldSchema,
-  RichTextFieldSchema,
-  SingleLineTextFieldSchema,
-  UrlFieldSchema,
-} from '@/domain/models/app/tables/fields/field-types/text'
-import textFieldsBody from '@/domain/models/app/tables/fields/field-types/text/text.docs.md' with { type: 'file' }
-import {
   CreatedByFieldSchema,
   DeletedByFieldSchema,
   UpdatedByFieldSchema,
@@ -64,6 +57,7 @@ import {
 import userAuditFieldsBody from '@/domain/models/app/tables/fields/field-types/user/user.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 import { derivedFieldArticles } from './fields-derived'
+import { textFieldArticles } from './fields-text'
 
 /**
  * Fields — the section manifest.
@@ -109,44 +103,7 @@ export const section = defineSection({
         'US-TABLES-FIELD-TYPES-COMMON-UNIQUE',
       ],
     }),
-    defineArticle({
-      slug: 'text-fields',
-      title: 'Text Fields',
-      description:
-        'The six text field types — single-line text, long text, rich text, email, URL and phone number.',
-      keywords: [
-        'sovrium',
-        'text fields',
-        'single-line-text',
-        'long-text',
-        'rich-text',
-        'email',
-        'url',
-        'phone-number',
-        'full-text search',
-      ],
-      order: 2210,
-      sidebarLabel: 'Text Fields',
-      body: textFieldsBody,
-      documents: [
-        SingleLineTextFieldSchema,
-        LongTextFieldSchema,
-        RichTextFieldSchema,
-        EmailFieldSchema,
-        UrlFieldSchema,
-        PhoneNumberFieldSchema,
-      ],
-      stories: [
-        'US-DESIGN-SYSTEM-FIELD-TYPES-TEXT',
-        'US-PAGES-CRUD-COMPONENTS-RICH-TEXT-WYSIWYG-FORM-FIELD',
-        'US-TABLES-FIELD-TYPES-SPECIAL-EMAIL',
-        'US-TABLES-FIELD-TYPES-SPECIAL-PHONE-NUMBER',
-        'US-TABLES-FIELD-TYPES-SPECIAL-URL',
-        'US-TABLES-FIELD-TYPES-TEXT-LONG-TEXT',
-        'US-TABLES-FIELD-TYPES-TEXT-RICH-TEXT',
-        'US-TABLES-FIELD-TYPES-TEXT-SINGLE-LINE-TEXT',
-      ],
-    }),
+    ...textFieldArticles,
     defineArticle({
       slug: 'number-fields',
       title: 'Number Fields',
@@ -287,6 +244,30 @@ export const section = defineSection({
         'US-TABLES-FIELD-TYPES-ADVANCED-RELATIONSHIP',
         'US-TABLES-FIELD-TYPES-ADVANCED-ROLLUP',
       ],
+    }),
+    defineArticle({
+      slug: 'link-capacity-and-choices',
+      title: 'Link Capacity and Choices',
+      description:
+        'Cap how many records may link to one record, and limit which records a link offers to the person writing it.',
+      keywords: ['sovrium', 'relationship', 'maxPerTarget', 'capacity', 'selection', 'picker'],
+      order: 2252,
+      sidebarLabel: 'Link Capacity & Choices',
+      body: linkRulesBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'read-state',
+      title: 'Read State and Unread Records',
+      description:
+        "Count each reader's unread child records, such as messages in a channel, and mark records read or unread per person.",
+      keywords: ['sovrium', 'readState', 'readTracking', 'unread', 'unreadCount', 'inbox'],
+      order: 2254,
+      sidebarLabel: 'Read State',
+      body: readStateBody,
+      documents: [],
+      stories: ['US-RECORDS-API-READ-STATE'],
     }),
     defineArticle({
       slug: 'user-audit-fields',

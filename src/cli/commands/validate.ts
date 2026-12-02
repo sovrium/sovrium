@@ -5,18 +5,35 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { dirname, basename, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { printConfigDeprecationWarnings } from '@/cli/runtime/config-deprecation-warnings'
 import { lazyImportSchema } from '@/cli/runtime/lazy-modules'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
 import { formatMessageReport } from '@/domain/models/app/app-config-report-service'
+import { readOnlyWebhookSourceHints } from '@/domain/models/app/app-read-model-hint-service'
+import { readModelHiddenFieldNotices } from '@/domain/models/app/app-read-model-notice-service'
+import { authorshipWriteWarnings } from '@/domain/models/app/automations/authorship-write-validation'
+import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automations/trigger/webhook-anonymous-destination-validation'
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
+import { postgresOnlyRefusalWarnings } from '@/domain/models/app/config-sql-validation'
+import { mutedContrastWarnings } from '@/domain/models/app/design/muted-contrast-service'
 import { slugFieldUniquenessWarnings } from '@/domain/models/app/pages/collection-slug-field-validation'
+import { formUserFieldOptionWarnings } from '@/domain/models/app/pages/form-user-field-options-validation'
+import { aggregateRowRuleNotices } from '@/domain/models/app/tables/aggregate-row-rule-notice-service'
 import { savedClockFormulaNotices } from '@/domain/models/app/tables/formula-clock-notice-service'
-import { narrowedFormulaGrantNotices } from '@/domain/models/app/tables/formula-grant-notice-service'
+import {
+  narrowedFormulaGrantNotices,
+  withheldFormulaNotices,
+} from '@/domain/models/app/tables/formula-grant-notice-service'
 import { emptyLookupReadNotices } from '@/domain/models/app/tables/lookup-empty-read-service'
+import { unknownTimeZoneNotices } from '@/domain/models/app/tables/time-zone-notice-service'
+import { viewHiddenFieldNotices } from '@/domain/models/app/tables/views/view-field-notice-service'
+import {
+  parseMcpClientEnv,
+  undeclaredAgentMcpServerWarnings,
+} from '@/domain/models/process-env/mcp-client'
 import { printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import {
   parseConfigWithRefSources,
@@ -25,8 +42,8 @@ import {
 } from './validate-config-source'
 import { undrawnInlineSvgWarnings } from './validate-inline-svg-files'
 import { missingMarkdownFileWarnings } from './validate-markdown-files'
+import { validateRefusals } from './validate-post-decode-checks'
 import { coveredFiles, discoverValidationConfig, printJsonReport } from './validate-report'
-import { seedLanguageIssues } from './validate-seed-languages'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import type { App } from '@/domain/models/app'
 
@@ -88,137 +105,6 @@ export const loadConfigForValidationWithSources = async (
 }
 
 /**
- * Check if a field type is recognized.
- *
- * A type is recognized if:
- * 1. It exactly matches a known type
- * 2. Its hyphenated form (underscores -> hyphens) matches a known type
- *
- * Anything else is unknown — a single word included. An earlier third rule
- * waved through any separator-free string as a "plausible alias" (`number`,
- * `text`), so `foobar` validated and then refused to boot. `number` is now a
- * catalogued type in its own right; nothing else single-word is an alias.
- */
-const isRecognizedFieldType = (fieldType: string, knownTypes: readonly string[]): boolean =>
-  knownTypes.includes(fieldType) || knownTypes.includes(fieldType.replace(/_/g, '-'))
-
-/**
- * Detect unknown field types in tables and report with source file attribution
- */
-export const detectUnknownFieldTypes = async (
-  parsed: unknown,
-  refSources: ReadonlyMap<string, string>
-): Promise<readonly string[]> => {
-  const { KNOWN_FIELD_TYPES } =
-    await import('@/domain/models/app/tables/fields/field-types/advanced/unknown-field')
-
-  const { tables } = parsed as Record<string, unknown>
-
-  if (!Array.isArray(tables)) {
-    return []
-  }
-
-  // Bulk source: the entire `tables` array came from a single `$ref` file
-  // (e.g. `tables: { $ref: ./tables.yaml }`). Each entity in that array
-  // shares the same source label.
-  const bulkSourceFile = refSources.get('tables')
-  const bulkSourceLabel = bulkSourceFile ? basename(bulkSourceFile) : undefined
-
-  return tables.flatMap((table: Readonly<Record<string, unknown>>, index: number) => {
-    const { fields } = table
-    if (!Array.isArray(fields)) {
-      return []
-    }
-
-    // Per-entity source: this specific table came from an array-element `$ref`
-    // (e.g. `tables: [{ $ref: ./tables/widgets.yaml }]`). Per-index attribution
-    // wins over the bulk label so error messages point at the entity file.
-    const perIndexSourceFile = refSources.get(`tables[${index}]`)
-    const sourceLabel = perIndexSourceFile ? basename(perIndexSourceFile) : bulkSourceLabel
-
-    return fields
-      .filter(
-        (field: Readonly<Record<string, unknown>>) =>
-          typeof field.type === 'string' && !isRecognizedFieldType(field.type, KNOWN_FIELD_TYPES)
-      )
-      .map((field: Readonly<Record<string, unknown>>) => {
-        const prefix = sourceLabel ? `${sourceLabel}: ` : ''
-        return `${prefix}Unknown field type "${field.type}" in field "${field.name}". Known field types: ${KNOWN_FIELD_TYPES.join(', ')}`
-      })
-  })
-}
-
-/**
- * The post-decode sweeps `validate` runs on its own.
- *
- * Two of them, for opposite reasons. The code-action type-check is here because
- * `start` runs it and `validate` did not — a gap that let this command print
- * `Valid configuration` for a config whose boot dies with `TSValidationError`;
- * see `validate-code-actions.ts` for why that gate crosses over and the ten
- * env/network-dependent ones deliberately do not. The unknown-field-type sweep
- * below is the reverse case: `validate`-only on purpose, documented at its own
- * definition.
- *
- * ON THE UNKNOWN-FIELD-TYPE SWEEP, which is the `validate`-only one. The
- * data-table field-reference sweep, the cross-component field-reference sweep
- * and the `rowColorField` sweep run inside `decodeAppConfigObject`, so `start`
- * and `build` refuse the same configs `validate` does. This sweep deliberately
- * does NOT run there.
- *
- * NOT BECAUSE OF THE SOURCE MAP. It is tempting to say the sweep "depends on
- * the `$ref` source map collected at parse time, which an in-memory config
- * never has". It does not: `refSources` is used for ATTRIBUTION only — the `<file>: ` prefix
- * naming which partial a table came from. Detection is
- * `isRecognizedFieldType(field.type, KNOWN_FIELD_TYPES)` and needs no map at
- * all; handed an empty one the sweep still detects, it just cannot name a
- * source. That is graceful degradation, not a dependency.
- *
- * THE REAL REASON: BOOT ALREADY REFUSES, AND THREE SPECS PIN HOW. An
- * unrecognised `type` reaches `generateCreateTableDDL`, which throws `Unknown
- * field type: <type>` from INSIDE the migration transaction. A migration error spec
- * and its two siblings assert that exact message AND the rollback it causes —
- * that a sibling table named earlier in the same config was not created.
- * Refusing at decode time would move the refusal before any transaction opened,
- * so those specs would keep passing while no longer exercising a rollback at
- * all: green assertions over an unreached code path. Changing where this refusal
- * lives is a re-specification of the migration contract, not a tightening of the
- * config contract, and it belongs with the specs that own that message.
- *
- * ONE NARROW GAP THIS LEAVES, recorded rather than papered over: the DDL
- * refusal fires when the table is CREATED. A second boot on an unchanged config
- * can take the schema-checksum fast path and never reach DDL, so `validate`
- * refuses where that boot would not. It is a real divergence and a small one —
- * the first boot of any such config already fails, so the config never reaches
- * a steady state this could hide.
- *
- * Returns a flat list of human-readable errors, empty when the config is clean.
- *
- * Exported because `sovrium mcp` owes the identical sweep: `{app}_config_validate`
- * reports on the config ON DISK, so a config that decodes and would then refuse
- * to boot must not come back clean there either. A second copy would be free to
- * drift, and only one of the two would receive the next fix.
- *
- * @public
- */
-export const runPostDecodeChecks = async (
-  decoded: Readonly<{ readonly raw: unknown; readonly app: unknown }>,
-  refSources: ReadonlyMap<string, string>
-): Promise<readonly string[]> => {
-  // Lazily imported for the same reason the decoder above is: it keeps the
-  // compiled-binary `validate` path from resolving modules it may never need.
-  const { validateCodeActionBodies } =
-    await import('@/application/use-cases/config/validate-code-actions')
-  // The code-action check is handed the DECODED app, which is what
-  // `startServer` type-checks — so the two commands examine the same bodies
-  // rather than two parses that could drift.
-  const [fieldTypeErrors, codeActionErrors] = await Promise.all([
-    detectUnknownFieldTypes(decoded.raw, refSources),
-    validateCodeActionBodies(decoded.app),
-  ])
-  return [...fieldTypeErrors, ...codeActionErrors]
-}
-
-/**
  * The verdict on one already-parsed config: the shared pipeline plus the CLI's
  * own sweeps that need the `$ref` source map.
  */
@@ -262,12 +148,85 @@ export interface ValidationOutcome {
   readonly warnings: readonly string[]
 }
 
+/**
+ * An app that names no engine (no `postgres` block, no `DATABASE_URL`) is read
+ * with SQLite's rules, as a start in this environment reads it; what only a
+ * start on PostgreSQL would refuse is a warning. A start never prints it.
+ */
+const engineReadingWarnings = (app: App): readonly string[] =>
+  app.postgres === undefined && (process.env['DATABASE_URL'] ?? '').trim() === ''
+    ? postgresOnlyRefusalWarnings(app)
+    : []
+
+/**
+ * The agents that would start without an MCP server this environment does not
+ * declare: the warning a start writes. A malformed declaration is the start's
+ * to refuse, not the config's, so it prints nothing here.
+ */
+const undeclaredMcpServerWarnings = (app: App): readonly string[] => {
+  const parsed = parseMcpClientEnv(process.env)
+  return parsed.ok ? undeclaredAgentMcpServerWarnings(app.agents ?? [], parsed.config.servers) : []
+}
+
 /** The notices read off the decoded schema: lookups that read empty, and formulas that mislead. */
 const schemaNotices = (app: App): readonly string[] => [
   ...emptyLookupReadNotices(app),
   ...savedClockFormulaNotices(app),
   ...narrowedFormulaGrantNotices(app),
+  ...withheldFormulaNotices(app),
+  ...viewHiddenFieldNotices(app),
+  ...aggregateRowRuleNotices(app),
+  ...readModelHiddenFieldNotices(app),
+  ...unknownTimeZoneNotices(app),
 ]
+
+/**
+ * The warnings `validate` prints beside a valid config: none refuses it, each
+ * names a declaration that will not behave as its author likely meant.
+ */
+const configWarnings = async (
+  parsed: unknown,
+  app: App,
+  projectDir: string
+): Promise<readonly string[]> => [
+  ...(await missingMarkdownFileWarnings(app.pages, projectDir)),
+  ...(await undrawnInlineSvgWarnings(app, projectDir)),
+  ...sessionWebhookCacheWarnings(parsed),
+  ...authorshipWriteWarnings(app),
+  ...anonymousWebhookDestinationWarnings(parsed),
+  ...slugFieldUniquenessWarnings(app),
+  ...formUserFieldOptionWarnings(app),
+  ...mutedContrastWarnings(app.design),
+  ...engineReadingWarnings(app),
+  ...undeclaredMcpServerWarnings(app),
+  ...(await staleAcceptanceWarnings(app)),
+  // A page source that is a read-only webhook automation: a read model says it better.
+  ...readOnlyWebhookSourceHints(app),
+]
+
+/**
+ * Every line `sovrium validate` prints on stderr for a config that decodes,
+ * without its `Warning:` prefix and each once: the raw-config deprecation
+ * warnings, the decoder's and the schema's notices, and the warnings beside a
+ * valid config. What the stdio config tools return as `notices`, so an
+ * assistant is told what an operator running `sovrium validate` would read.
+ */
+export const validateNoticeList = async (
+  decoded: Readonly<{
+    readonly raw: unknown
+    readonly app: App
+    readonly notices: readonly string[]
+  }>,
+  configFile: string
+): Promise<readonly string[]> => {
+  const { configToolNotices } = await import('@/cli/runtime/config-deprecation-warnings')
+  const { assetProjectDir } = await import('@/infrastructure/assets/private-assets')
+  const projectDir = assetProjectDir(resolve(configFile))
+  return configToolNotices(decoded.notices, decoded.raw, [
+    ...schemaNotices(decoded.app),
+    ...(await configWarnings(decoded.raw, decoded.app, projectDir)),
+  ])
+}
 
 /**
  * Validate one parsed config. THE single decode path behind both the
@@ -311,19 +270,15 @@ export const validateParsedConfig = async (
     }
   }
 
-  // The asset files, checked as the boot loads them: same function, same verdict.
-  const { assetProjectDir, assetTemplateIssues, loadPrivateAssets } =
-    await import('@/infrastructure/assets/private-assets')
+  // The checks a start and a reload run on the same config when they read it,
+  // plus the two only this command runs: one set, so the three readers agree.
+  const { assetProjectDir } = await import('@/infrastructure/assets/private-assets')
   const projectDir = assetProjectDir(configFile)
-  const assets = await loadPrivateAssets(decoded.app.assets, projectDir, join(projectDir, 'public'))
-  // The agent skills likewise: the boot's own check, anchored on the config file.
-  const { agentSkillIssues } = await import('@/infrastructure/server/agent-skills-check')
-  const postDecodeErrors = [
-    ...(await runPostDecodeChecks(decoded, refSources)),
-    ...(assets.ok ? assetTemplateIssues(decoded.app, assets.store) : assets.issues),
-    ...(await agentSkillIssues(decoded.app.agents, configFile)),
-    ...(await seedLanguageIssues(decoded.app, projectDir)),
-  ]
+  const postDecodeErrors = await validateRefusals(decoded, {
+    refSources,
+    ...(configFile !== undefined && { configFile }),
+    publicDir: join(projectDir, 'public'),
+  })
   return {
     valid: postDecodeErrors.length === 0,
     name: decoded.name,
@@ -337,13 +292,19 @@ export const validateParsedConfig = async (
     report: formatMessageReport(postDecodeErrors),
     // Only `validate` says it: the boot decodes through the pipeline, not here.
     notices: [...decoded.notices, ...schemaNotices(decoded.app)],
-    warnings: [
-      ...(await missingMarkdownFileWarnings(decoded.app.pages, projectDir)),
-      ...(await undrawnInlineSvgWarnings(decoded.app, projectDir)),
-      ...sessionWebhookCacheWarnings(parsed),
-      ...slugFieldUniquenessWarnings(decoded.app),
-    ],
+    warnings: await configWarnings(parsed, decoded.app, projectDir),
   }
+}
+
+/**
+ * Each acceptance of an accepted decision that names a finding this config
+ * does not raise: a warning, never a refusal. Lazily imported, like the other
+ * application reads of this command.
+ */
+const staleAcceptanceWarnings = async (app: App): Promise<readonly string[]> => {
+  const { staleAcceptanceWarnings: warningsOf } =
+    await import('@/application/use-cases/admin/organisation-graph-acceptance')
+  return warningsOf(app)
 }
 
 /** Print an outcome's warnings, one `Warning:` line each, on stderr. */

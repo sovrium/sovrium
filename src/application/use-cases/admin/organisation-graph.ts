@@ -72,6 +72,11 @@ import { OrganizationTeamRepository } from '@/application/ports/repositories/aut
 import { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import { UsersDirectoryRepository } from '@/application/ports/repositories/tables/users-directory-repository'
 import {
+  consoleLabels,
+  type ConsoleLanguage,
+} from '@/application/use-cases/admin/operator-language'
+import { partitionAcceptedFindings } from '@/application/use-cases/admin/organisation-graph-acceptance'
+import {
   agentEdges,
   automationEdges,
   grantEdges,
@@ -287,7 +292,12 @@ const collectDegraded = (sources: GraphSources): readonly string[] =>
  * over the finished edge list. Computing either earlier would read a collection
  * that is not yet closed.
  */
-const assembleGraph = (app: App, sources: GraphSources): AdminOrganisationGraphResponse => {
+const assembleGraph = (
+  app: App,
+  sources: GraphSources,
+  language: ConsoleLanguage
+): AdminOrganisationGraphResponse => {
+  const labels = consoleLabels(app, language)
   const targets = resourceTargets(app)
   const agents = app.agents ?? []
   const automations = app.automations ?? []
@@ -303,11 +313,11 @@ const assembleGraph = (app: App, sources: GraphSources): AdminOrganisationGraphR
 
   const nodes = [
     ...personNodes(principals),
-    ...agentNodes(agents),
-    ...roleNodes(app, principals, edges),
-    ...teamNodes(app, memberships, edges),
+    ...agentNodes(agents, language),
+    ...roleNodes(app, principals, edges, labels),
+    ...teamNodes(app, memberships, edges, labels),
     ...openNodes(edges),
-    ...resourceNodes(targets),
+    ...resourceNodes(targets, language),
     // `undefined` when the pause ledger was unreadable, which is what makes
     // every lane ship without a `state` key rather than claiming `active`.
     ...automationNodes(
@@ -316,12 +326,17 @@ const assembleGraph = (app: App, sources: GraphSources): AdminOrganisationGraphR
     ),
   ]
 
-  const findings = deriveFindings(targets, principals, memberships)
+  // What an accepted decision accepts is listed apart, and counts and marks nothing.
+  const { findings, acceptedFindings } = partitionAcceptedFindings(
+    app,
+    deriveFindings(targets, principals, memberships)
+  )
   return {
     nodes: withFindingMembership(withPrincipalFigures(nodes, edges), findings),
     edges: withEndpointLabels(edges, nodes),
     findings,
     ...countFindings(findings),
+    acceptedFindings,
     exceptions: deriveExceptions(app),
     degraded: collectDegraded(sources),
     generatedAt: new Date().toISOString(),
@@ -367,9 +382,11 @@ const narrowResponse = (
  */
 export const buildAdminOrganisationGraph = (
   app: App,
-  query: AdminOrganisationGraphQuery = {}
+  query: AdminOrganisationGraphQuery = {},
+  /** The reader's console language: the words role, team and family nodes are named in. */
+  language: ConsoleLanguage = 'en'
 ): Effect.Effect<AdminOrganisationGraphResponse, never, AdminOrganisationGraphServices> =>
   Effect.gen(function* () {
     const sources = yield* readSources()
-    return narrowResponse(assembleGraph(app, sources), query.node)
+    return narrowResponse(assembleGraph(app, sources, language), query.node)
   }).pipe(Effect.withSpan('admin.build-admin-organisation-graph'))

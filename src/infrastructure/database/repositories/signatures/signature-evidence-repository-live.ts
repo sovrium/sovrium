@@ -37,6 +37,7 @@ import {
   parseCanonicalEvent,
   type ChainedSignatureEvent,
 } from '@/domain/models/app/signatures/signature-evidence-chain-service'
+import { announceErasedTableNames } from '@/infrastructure/database/account-purge-generations'
 import { layerOverDatabase, type Dialect } from '@/infrastructure/database/drizzle/layer'
 import { deleteChallengesOfSignerOn } from '@/infrastructure/database/signature-challenge-queries'
 import {
@@ -53,17 +54,21 @@ import {
 import {
   accountSignerRowsOn,
   clearSignerAccountOn,
-  closeRecordCaptureOn,
   deleteRequestRowsOn,
   dueForDeletionOn,
   linkSignerAccountOn,
-  recordCaptureRequestsOn,
+  deleteRecordCapturesOn,
   signerContactRowsOn,
 } from '@/infrastructure/database/signature-evidence-retention-queries'
 import {
   completedWithoutOutputsOn,
   recordRequestOutputsOn,
 } from '@/infrastructure/database/signature-output-queries'
+import {
+  storedRequestTable,
+  withCurrentTable,
+} from '@/infrastructure/database/signature-request-table-names'
+import { tableNameHistoryOn } from '@/infrastructure/database/table-name-history-queries'
 import { isUniqueConstraintViolation } from '@/infrastructure/database/table-queries/mutation-helpers/create-record-helpers'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import type { SignatureIdentity } from '@/domain/models/api/signatures/common'
@@ -162,6 +167,12 @@ const chainOf = (
 
 const runner = (db: PortableDb): Readonly<RawSqlRunner> => db as Readonly<RawSqlRunner>
 
+/** A request row's stored table and when it was written, as `withCurrentTable` reads them. */
+const tableOf = (row: Readonly<Record<string, unknown>>) => ({
+  tableName: String(row['table_name']),
+  createdAt: isoOfStoredInstant(row['created_at']) ?? '',
+})
+
 /** The first non-empty value of `column` across subject rows. */
 const firstOf = (
   rows: ReadonlyArray<Record<string, unknown>>,
@@ -179,12 +190,16 @@ const methodOf = (chain: readonly ChainedSignatureEvent[], signer: string): stri
   return typeof method === 'string' ? method : undefined
 }
 
-/** Every signature account `userId` gave, with her contact details and how she signed. */
+/**
+ * Every signature account `userId` gave, with her contact details and how she
+ * signed; each request naming the table its stored name denotes today.
+ */
 const readAccountSignaturesOn = async (
   on: Readonly<RawSqlRunner>,
   dialect: Dialect,
   userId: string
 ): Promise<readonly AccountSignatureRow[]> => {
+  const current = withCurrentTable(await tableNameHistoryOn(on, dialect.kind))
   const signers = await accountSignerRowsOn(on, dialect, userId)
   return signers.reduce<Promise<readonly AccountSignatureRow[]>>(async (previous, row) => {
     const done = await previous
@@ -197,7 +212,7 @@ const readAccountSignaturesOn = async (
       ...done,
       {
         ...{ requestId: String(row['request_id']), flowName: String(row['flow_name']) },
-        ...{ signerName, tableName: String(row['table_name']) },
+        ...{ signerName, tableName: current(tableOf(row)).tableName },
         ...{ recordId: String(row['record_id']), fieldName: optionalString(row['field_name']) },
         signedAt: isoOfStoredInstant(row['signed_at']),
         identityKind: String(row['identity_kind']) as SignatureIdentity['kind'],
@@ -215,12 +230,14 @@ const readAccountSignaturesOn = async (
 export const SignatureEvidenceRepositoryLive = layerOverDatabase(SignatureEvidenceRepository, {
   readRequest: (db, dialect) => (requestId) =>
     Effect.tryPromise({
-      try: () => readRequestOn(runner(db), dialect, requestId),
+      try: async () => {
+        const row = await readRequestOn(runner(db), dialect, requestId)
+        return row === undefined
+          ? undefined
+          : withCurrentTable(await tableNameHistoryOn(runner(db), dialect.kind))(requestOf(row))
+      },
       catch: databaseError('Failed to read a signature request'),
-    }).pipe(
-      Effect.map((row) => (row === undefined ? undefined : requestOf(row))),
-      Effect.withSpan('signatures.read-request')
-    ),
+    }).pipe(Effect.withSpan('signatures.read-request')),
 
   readSigners: (db, dialect) => (requestId) =>
     Effect.tryPromise({
@@ -273,12 +290,13 @@ export const SignatureEvidenceRepositoryLive = layerOverDatabase(SignatureEviden
             : { requestId: input.requestId, seq: last.seq, hash: last.hash },
           input.event
         )
-        yield* withPromiseTransaction(
+        const redacted = yield* withPromiseTransaction(
           db,
           async (tx) => {
             const on = tx as Readonly<RawSqlRunner>
             // The cell first: the subject rows are what tells whose it was.
-            if (input.cell !== undefined) await redactSignatureCellOn(on, dialect, input.cell)
+            const rewritten =
+              input.cell !== undefined && (await redactSignatureCellOn(on, dialect, input.cell))
             await deleteSubjectsOfSignerOn(on, dialect, input.signerId)
             await deleteChallengesOfSignerOn(on, dialect, input.signerId)
             await clearSignerAccountOn(on, dialect, input.signerId)
@@ -286,9 +304,15 @@ export const SignatureEvidenceRepositoryLive = layerOverDatabase(SignatureEviden
               ...{ requestId: input.requestId, event, canonicalBytes },
               createdAtMs: Date.now(),
             })
+            return rewritten
           },
           attemptFailure('Failed to erase a signer')
         )
+        // Committed: the record's table is told to read again, naming no one.
+        if (redacted && input.cell !== undefined) {
+          const { appId, tableName } = input.cell
+          yield* Effect.sync(() => announceErasedTableNames(appId, [tableName]))
+        }
         return event
       })
     ).pipe(Effect.withSpan('signatures.erase-signer')),
@@ -328,24 +352,25 @@ export const SignatureEvidenceRepositoryLive = layerOverDatabase(SignatureEviden
     ).pipe(Effect.withSpan('signatures.delete-request')),
 
   deleteRecordCaptures: (db, dialect) => (record) =>
-    withPromiseTransaction(
-      db,
-      async (tx) => {
-        const on = tx as Readonly<RawSqlRunner>
-        const requestIds = await recordCaptureRequestsOn(on, dialect, record)
-        return requestIds.reduce<Promise<readonly string[]>>(async (previous, requestId) => {
-          const marks = await previous
-          // The marks its `signed` events name: a typed signature stored none.
-          const named = (await readChainOn(on, dialect, requestId))
-            .map((row) => parseCanonicalEvent(row.canonicalBytes)?.data['markKey'])
-            .filter((key): key is string => typeof key === 'string' && key !== '')
-          await closeRecordCaptureOn(on, dialect, requestId)
-          await deleteRequestRowsOn(on, dialect, requestId)
-          return [...marks, ...named]
-        }, Promise.resolve([]))
-      },
-      databaseError('Failed to delete the signature evidence of a record')
-    ).pipe(Effect.withSpan('signatures.delete-record-captures')),
+    Effect.tryPromise({
+      try: () => tableNameHistoryOn(runner(db), dialect.kind),
+      catch: databaseError('Failed to read the table-name history'),
+    }).pipe(
+      Effect.flatMap((history) =>
+        withPromiseTransaction(
+          db,
+          (tx) =>
+            deleteRecordCapturesOn(
+              tx as Readonly<RawSqlRunner>,
+              dialect,
+              record,
+              storedRequestTable(history, record.tableName)
+            ),
+          databaseError('Failed to delete the signature evidence of a record')
+        )
+      ),
+      Effect.withSpan('signatures.delete-record-captures')
+    ),
 
   linkSignerAccount: (db, dialect) => (input) =>
     Effect.tryPromise({

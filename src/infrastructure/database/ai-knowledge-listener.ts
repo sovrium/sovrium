@@ -22,6 +22,7 @@ import {
 } from '@/infrastructure/ai/knowledge-sync'
 import { logDebug, logError } from '@/infrastructure/logging/logger'
 import { Database, type DatabaseService } from './drizzle/layer'
+import { signedPayloadSql } from './notification-signature'
 import {
   makePgNotifyListenerLayer,
   type PgNotifyListenerDriver,
@@ -80,14 +81,15 @@ const buildTriggerSql = (table: string): readonly string[] => {
   const quoted = quoteSqlIdentifier(relation)
   return [
     `CREATE OR REPLACE FUNCTION ${fn}() RETURNS trigger AS $$
-       DECLARE rec_id text;
+       DECLARE rec_id text; payload text;
        BEGIN
          IF (TG_OP = 'DELETE') THEN rec_id := OLD.id::text;
          ELSE rec_id := NEW.id::text;
          END IF;
-         PERFORM pg_notify('${CHANNEL}', json_build_object(
+         payload := json_build_object(
            'op', TG_OP, 'table', '${escapeSqlString(table)}', 'id', rec_id
-         )::text);
+         )::text;
+         PERFORM pg_notify('${CHANNEL}', ${signedPayloadSql('payload')});
          IF (TG_OP = 'DELETE') THEN RETURN OLD; ELSE RETURN NEW; END IF;
        END;
      $$ LANGUAGE plpgsql`,

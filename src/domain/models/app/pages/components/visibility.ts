@@ -11,6 +11,7 @@ import {
   FieldConditionSchema,
 } from '@/domain/models/app/tables/condition-operators'
 import { PageCapabilitySchema } from '../requires'
+import { DataVisibilitySchema } from './visibility-data'
 
 /**
  * The same predicate over a declared `page.query` property instead of a record
@@ -136,9 +137,10 @@ export type CallerCapability = Schema.Schema.Type<typeof CallerCapabilitySchema>
  * `declares: 'agents'` renders a composer whose only possible outcome is a
  * panel saying it is unavailable.
  *
- * | Capability | Predicate                     |
- * | ---------- | ----------------------------- |
- * | `ai`       | `isAiProviderConfigured(env)` |
+ * | Capability | Predicate                        |
+ * | ---------- | -------------------------------- |
+ * | `ai`       | `isAiProviderConfigured(env)`    |
+ * | `email`    | `isOutgoingEmailConfigured(env)` |
  *
  * ─── THE PROVIDER HALF ALONE ───────────────────────────────────────────────
  *
@@ -161,10 +163,16 @@ export type CallerCapability = Schema.Schema.Type<typeof CallerCapabilitySchema>
  * `appRequiresEmail` already ship as the app halves of two further conjunctions
  * of exactly this shape.
  *
- * THE SET SHIPS WITH EXACTLY ONE MEMBER. `storage` and `email` are the reason
- * the set exists, not members of it: a member with no call site is the
- * inert-config class this schema already refuses in `unlessCapability`'s
- * docstring.
+ * A MEMBER JOINS WITH ITS FIRST CALL SITE. `email` joined with the operator
+ * console's password-recovery request, whose form is drawn only where outgoing
+ * mail is configured and gives way to a line saying recovery by email is not
+ * set up here. `storage` is still the reason the set is closed rather than a
+ * member of it: a member with no call site is the inert-config class this
+ * schema already refuses in `unlessCapability`'s docstring.
+ *
+ * `email` reads the transport alone, as `ai` reads the provider alone: whether
+ * mail can LEAVE this deployment, never whether the app declares anything that
+ * sends it (`appRequiresEmail` stays a boot-time check).
  *
  * ─── WHERE THE ENVIRONMENT ENTERS, AND WHERE IT MUST NOT ───────────────────
  *
@@ -180,7 +188,7 @@ export type CallerCapability = Schema.Schema.Type<typeof CallerCapabilitySchema>
  * @see src/domain/models/app/requires-ai.ts — the boot-check predicate, not part of this gate
  * @see src/domain/models/process-env/ai/ai-providers.ts — the env half
  */
-export const RUNTIME_CAPABILITIES = ['ai'] as const
+export const RUNTIME_CAPABILITIES = ['ai', 'email'] as const
 
 /** One runtime capability from the closed set. */
 export const RuntimeCapabilitySchema = Schema.Literals([...RUNTIME_CAPABILITIES]).annotate({
@@ -191,7 +199,7 @@ export const RuntimeCapabilitySchema = Schema.Literals([...RUNTIME_CAPABILITIES]
   // `identifier`, so a use-site annotation would fork its `$def`. The gate's
   // direction belongs to the key name; this says what the value NAMES.
   description:
-    'A capability the host app can actually RUN on this deployment. `ai` holds wherever a provider is configured, since every app carries the built-in System Agent even when it declares no AI of its own',
+    'A capability the host app can actually RUN on this deployment. `ai` holds wherever a provider is configured, since every app carries the built-in System Agent even when it declares no AI of its own. `email` holds wherever outgoing mail is configured (an SMTP host, or an email provider with its key), so a message the app sends can leave',
 })
 
 /** @public */
@@ -482,6 +490,10 @@ export const VisibilitySchema = Schema.Struct({
    * different label, keyboard affordance and endpoint. No amount of degradation
    * inside `ai-chat` produces a `command-palette`.
    *
+   * `email` asks the same question of outgoing mail: a form whose only outcome
+   * is a message (a password-recovery request, an invitation) is drawn where
+   * mail can leave, and its honest alternative where it cannot.
+   *
    * @example
    * ```yaml
    * # The assistant composer, only where a provider is configured
@@ -489,6 +501,10 @@ export const VisibilitySchema = Schema.Struct({
    *   props: { agent: assistant }
    *   visibility:
    *     runtime: ai
+   * # The recovery request, only where mail can leave
+   * - type: form
+   *   visibility:
+   *     runtime: email
    * ```
    */
   runtime: Schema.optional(RuntimeCapabilitySchema),
@@ -681,10 +697,41 @@ export const VisibilitySchema = Schema.Struct({
         'URL-state gate: render only when the named `page.query` property resolves to a value satisfying the operator(s). Evaluated server-side; a failing gate omits the component and its subtree entirely.',
     })
   ),
+  /**
+   * ANOTHER-TABLE visibility: rendered only while a record the reader may read
+   * matches a filter (or, with `exists: false`, while none does). Asked as the
+   * reader and failing closed in both polarities: see
+   * {@link DataVisibilitySchema}.
+   */
+  data: Schema.optional(DataVisibilitySchema),
+  /**
+   * The medium a component is shown on: `print` on paper only, `screen` on
+   * screen only.
+   *
+   * Unlike every other key here it removes nothing from the page: the
+   * component is drawn for the reader the other keys admit, and hidden on the
+   * other medium. It composes with them by AND, so a component a reader may
+   * not see is absent on screen and on paper alike.
+   *
+   * @example
+   * ```yaml
+   * # A line only the printed report carries
+   * visibility: { media: print }
+   * # A hint the paper does not need
+   * visibility: { media: screen }
+   * ```
+   */
+  media: Schema.optional(
+    Schema.Literals(['print', 'screen']).annotate({
+      description:
+        '`print` shows the component only on paper, when the page is printed; `screen` shows it only on screen and leaves it off paper. Unlike the other keys it removes nothing: the component is in the page for whoever the other keys admit, and hidden on the other medium.',
+      defaultNote: 'both',
+    })
+  ),
 }).annotate({
   title: 'Visibility',
   description:
-    'Conditional component visibility based on authentication state, user roles, a session field, or, inside a row template, the bound record',
+    'Conditional component visibility based on authentication state, user roles, a session field, the records of another table, or, inside a row template, the bound record; and the medium, screen or paper, a component is shown on',
 })
 
 /** @public */

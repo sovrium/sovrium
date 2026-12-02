@@ -227,8 +227,33 @@ export const mentionableUsersResponseSchema = Schema.Struct({
  * Record history entry schema — one change, as `GET …/history` answers it.
  */
 export const recordHistoryEntrySchema = Schema.Struct({
-  action: Schema.Literals(['create', 'update', 'delete', 'restore', 'permanent_delete']).annotate({
-    description: 'What happened to the record',
+  id: optionalField(
+    Schema.String.annotate({
+      description:
+        'The entry identifier: the version it left is restored or named through it (`…/history/{id}/restore`, `…/history/{id}/label`)',
+    })
+  ),
+  label: optionalField(
+    Schema.NullOr(Schema.String).annotate({
+      description: 'The name given to the version this entry left, or null when it has none',
+    })
+  ),
+  restoredFrom: optionalField(
+    Schema.String.annotate({
+      description: 'On an entry a restore wrote: the id of the entry whose version was restored',
+    })
+  ),
+  action: Schema.Literals([
+    'create',
+    'update',
+    'delete',
+    'restore',
+    'permanent_delete',
+    'share',
+    'unshare',
+  ]).annotate({
+    description:
+      'What happened to the record. `share` and `unshare` (the record shared with, or withdrawn from, a person or a group) appear only to an admin-equivalent caller',
   }),
   createdAt: Schema.String.annotate({ description: 'When it happened, as an ISO 8601 timestamp' }),
   changes: Schema.NullOr(

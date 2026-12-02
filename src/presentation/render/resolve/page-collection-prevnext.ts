@@ -39,6 +39,7 @@ import {
   type RenderProps,
 } from './component-rewrite'
 import { encoderForTemplate, startsAsMarkup, type ValueEncoder } from './html-template-values'
+import { fillTagAddresses, holdAddresses, type HeldNamespace } from './record-address-attributes'
 import { hasPlainTextPin, withPlainTextPin } from './record-substitution'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
@@ -181,13 +182,20 @@ export function substituteCollectionVars(
   )
 }
 
+/** The namespace whose values this pass fills, held when one begins an address. */
+const COLLECTION_NAMESPACE: HeldNamespace = (namespace) => namespace === 'collection'
+
 /**
  * A component's `content` with its neighbours' values written as TEXT — the
  * `$record` rule. The template decides, never the value: an HTML template
  * (`<p>Up next: <strong>$collection.next.title</strong></p>`) keeps the
- * author's markup and takes each value HTML-escaped; a text template takes it
- * verbatim, and is pinned to text when the result would read as markup, so a
- * stored title cannot flip the element onto the raw-HTML branch.
+ * author's markup and takes each value written for the place it lands in
+ * (`fillTagAddresses`): HTML-escaped in text and quoted attributes, its spaces
+ * as references in an unquoted one, empty where it is not text (a handler, a
+ * style, a script), and held to a web address or a site path when it begins an
+ * address. A text template takes it verbatim, and is pinned to text when the
+ * result would read as markup, so a stored title cannot flip the element onto
+ * the raw-HTML branch.
  */
 function substituteCollectionContent(
   component: Component,
@@ -197,7 +205,15 @@ function substituteCollectionContent(
   const template = componentField(component, 'content')
   if (typeof template !== 'string') return { content: template, props }
   const encode = hasPlainTextPin(props) ? undefined : encoderForTemplate(template)
-  const content = substituteCollectionVars(template, adjacency, encode)
+  if (encode !== undefined) {
+    const fill = (text: string, encodeValue?: ValueEncoder): string =>
+      substituteCollectionVars(text, adjacency, encodeValue)
+    return {
+      content: fillTagAddresses(template, { fill, held: COLLECTION_NAMESPACE }, encode),
+      props,
+    }
+  }
+  const content = substituteCollectionVars(template, adjacency)
   const flipped = !startsAsMarkup(template) && startsAsMarkup(content)
   return { content, props: withPlainTextPin(props, flipped) }
 }
@@ -238,16 +254,27 @@ function componentRefsNullSide(component: Component, adjacency: CollectionAdjace
   return [...gatherCollectionSides(component)].some((side) => adjacency[side] === undefined)
 }
 
+/**
+ * A component's props with its neighbours' values filled in. An address a
+ * value BEGINS (`href: $collection.next.website`, a click's `navigate`) is
+ * held to a web address or a site path, as a record's is (`holdAddresses`),
+ * and left out when the check refuses it: React escapes an attribute, but a
+ * `data:` address, an address React does not check, or one a script follows
+ * would still open what the value chose. After the author's own path
+ * (`/lessons/$collection.next.slug`) the value is filled as written.
+ */
 function substituteCollectionInProps(
   props: Record<string, unknown>,
   adjacency: CollectionAdjacency
 ): Record<string, unknown> {
-  return Object.fromEntries(
+  const fill = (text: string): string => substituteCollectionVars(text, adjacency)
+  const filled = Object.fromEntries(
     Object.entries(props).map(([key, value]) => [
       key,
-      typeof value === 'string' ? substituteCollectionVars(value, adjacency) : value,
+      typeof value === 'string' ? fill(value) : value,
     ])
   )
+  return holdAddresses(props, filled, fill, COLLECTION_NAMESPACE) as Record<string, unknown>
 }
 
 /**
@@ -257,6 +284,12 @@ function substituteCollectionInProps(
  * level relevant to the side it references) has a null adjacent record —
  * the caller filters out undefined entries from the parent's `children`
  * list.
+ *
+ * The children of a component with its own `dataSource` are LEFT AS WRITTEN,
+ * as the `$record` pass leaves them (`substituteRecordInCollectionTemplate`):
+ * they are a row template filled later against each row it reads, so a
+ * neighbour's value written into it would be read again as a template, and a
+ * stored title holding `$record.<field>` would print that field of every row.
  */
 export function substituteCollectionInComponent(
   component: Component,
@@ -264,7 +297,8 @@ export function substituteCollectionInComponent(
 ): Component | undefined {
   if (componentRefsNullSide(component, adjacency)) return undefined
 
-  const filteredChildren = component.children
+  const rowTemplate = componentField(component, 'dataSource') !== undefined
+  const filteredChildren = (rowTemplate ? undefined : component.children)
     ?.map((child): ComponentEntry | undefined =>
       typeof child === 'string'
         ? substituteCollectionVars(child, adjacency)

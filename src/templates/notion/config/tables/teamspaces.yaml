@@ -1,0 +1,43 @@
+# Teamspaces: a corner of the workspace for one team, listed in the sidebar of
+# the people who belong to it. A teamspace's row is read only by its members
+# (the row rule below), so the sidebar's Teamspaces section, which reads this
+# table, lists each member her own, and the teamspace's page answers 404 to a
+# member or a guest outside it. An admin reads every row, as everywhere in
+# the app, so she sees every teamspace. An admin adds a teamspace and its
+# members from the console's Tables page.
+id: 8
+name: teamspaces
+label: Teamspace
+labelPlural: Teamspaces
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  # The last part of the teamspace's address: /teams/design.
+  - id: 2
+    name: slug
+    label: Address
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 3
+    name: purpose
+    label: What it is for
+    type: long-text
+  - id: 4
+    name: members
+    label: Members
+    type: user
+    allowMultiple: true
+
+permissions:
+  read: [admin, member, viewer]
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+
+rowLevelPermissions:
+  read:
+    when: { field: members, operator: contains, value: $currentUser.id }

@@ -21,17 +21,17 @@ An entry of the top-level `agents` list is a virtual user of type `agent`, with 
 
 ## Identity keys
 
-| Key                                 | Rule                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------- |
-| `name`                              | kebab-case, unique; `system` is reserved for the built-in agent                         |
-| `role`                              | must exist: a built-in role or one under `auth.roles`. Give the agent a role of its own |
-| `systemPrompt`                      | required: who the agent is                                                              |
-| `instructions`                      | optional list, one behavioural rule per entry, appended as numbered rules               |
-| `description`                       | display text for the console; the agent never reads it, so it is not a prompt           |
-| `model`, `temperature`, `maxTokens` | per-agent overrides of `AI_MODEL`, `AI_TEMPERATURE`, `AI_MAX_TOKENS`                    |
-| `enabled`                           | `true` by default; a disabled agent cannot run and skips its schedule                   |
+| Key                        | Rule                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `name`                     | kebab-case, unique; `system` is reserved for the built-in agent                         |
+| `role`                     | must exist: a built-in role or one under `auth.roles`. Give the agent a role of its own |
+| `systemPrompt`             | required: who the agent is                                                              |
+| `instructions`             | optional list, one behavioural rule per entry, appended as numbered rules               |
+| `description`              | display text for the console; the agent never reads it, so it is not a prompt           |
+| `temperature`, `maxTokens` | per-agent overrides of `AI_TEMPERATURE`, `AI_MAX_TOKENS`                                |
+| `enabled`                  | `true` by default; a disabled agent cannot run and skips its schedule                   |
 
-Keep `model` out of the config unless one agent truly needs another model: the operator's environment decides the provider, and a model name tied to one provider breaks when the operator moves to another.
+An agent names no model: every agent, AI field and AI step calls the model the operator sets in `AI_MODEL`, for the provider `AI_PROVIDER` selects, and a config naming `model` is refused. A model name tied to one provider would break the day the operator moves to another.
 
 ## Who the agent acts as
 

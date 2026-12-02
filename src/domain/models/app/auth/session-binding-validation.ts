@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { toRateLimitKey } from '@/domain/kernel/url/rate-limit-key'
+
 /**
  * Session binding: a session is honoured only from the client it was issued to.
  *
@@ -69,12 +71,27 @@ const VERSION_PARTS: readonly (readonly [RegExp, string])[] = [
 const userAgentFamily = (userAgent: string): string =>
   VERSION_PARTS.reduce((blanked, [pattern, blank]) => blanked.replace(pattern, blank), userAgent)
 
+/**
+ * Whether two addresses are the same for a session: compared in one canonical
+ * form, the one every per-address limit counts by (`toRateLimitKey`). An IPv4
+ * address is itself, an IPv4-mapped one is its IPv4 address, and an IPv6
+ * address is its /64, which is what the auth library records for one; so a
+ * session recorded as an expanded /64 matches the compressed address the
+ * request is read as.
+ */
+const sameSessionAddress = (recorded: string, current: string): boolean =>
+  toRateLimitKey(recorded) === toRateLimitKey(current)
+
 /** Whether a session may be honoured for a request with this fingerprint. */
 export const isSessionBindingValid = (
   binding: SessionBinding,
   current: RequestFingerprint
 ): boolean => {
-  if (binding.ipAddress && current.ipAddress && binding.ipAddress !== current.ipAddress) {
+  if (
+    binding.ipAddress &&
+    current.ipAddress &&
+    !sameSessionAddress(binding.ipAddress, current.ipAddress)
+  ) {
     return false
   }
   if (

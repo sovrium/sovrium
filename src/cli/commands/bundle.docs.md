@@ -2,7 +2,7 @@
 
 > Package an app for deployment with `sovrium bundle`: one archive holding the config resolved and validated into JSON, the static files, the seed data and the files its pages read, with every entry checksummed.
 
-A deployment target should not have to run your TypeScript, chase your `$ref` files or guess which files belong to the app. `sovrium bundle` does that work once, on your machine, and writes the result into one gzipped tar a host can verify before it trusts anything.
+`sovrium bundle` resolves your TypeScript and `$ref` files once, on your machine, and writes one checksummed `.tar.gz` a host can verify before trusting it.
 
 ## `sovrium bundle`
 
@@ -20,11 +20,7 @@ $ sovrium bundle app.ts --output dist/crm.tar.gz
 Bundle written to dist/crm.tar.gz (6 files, 41 KB).
 ```
 
-Without `--output`, the archive lands in the current directory as `sovrium-bundle-<app>-<YYYYMMDD>-<HHMMSS>.tar.gz`, where `<app>` is the app name made URL-safe (`@atelier/crm` becomes `atelier-crm`).
-
-### Validated first, or not at all
-
-The config is read and validated exactly as `sovrium validate` reads and validates it. A config that does not validate prints the same report, exits `1`, and writes nothing. A bundle that exists is a bundle the engine accepted.
+Without `--output`, the archive is `sovrium-bundle-<app>-<YYYYMMDD>-<HHMMSS>.tar.gz` in the current directory, with the app name made URL-safe (`@atelier/crm` becomes `atelier-crm`). The config is validated first, as `sovrium validate` does; an invalid one prints the report, exits 1 and writes nothing.
 
 ### What the archive holds
 
@@ -39,19 +35,28 @@ The config is read and validated exactly as `sovrium validate` reads and validat
 | `project/CLAUDE.md` | The project's `CLAUDE.md`, the brief an AI reads first, when one sits beside the config                                                                                                          |
 | `project/PROMPT.md` | The project's `PROMPT.md`, the first prompt to give that AI, when one sits beside the config                                                                                                     |
 
-`project/app.json` is the document you wrote, with its references followed. It is not a copy with every default filled in, so the engine that boots it applies its own defaults. `$env.NAME` references stay references: no environment value is ever written into a bundle, and the `.env` file is never included.
+`project/app.json` is your config with references followed, not filled with defaults. `$env.NAME` references stay references, and `.env` is never included. `SOVRIUM_PUBLIC_DIR` picks another static directory, and `SOVRIUM_PUBLIC_DIR=none` leaves it out.
 
-The static files follow the same rules as `sovrium start`: `SOVRIUM_PUBLIC_DIR` points at another directory, and `SOVRIUM_PUBLIC_DIR=none` leaves them out.
+A `CLAUDE.md` and `PROMPT.md` beside the config make the bundle a starter: `sovrium init --from-bundle` puts them back at the project root.
 
-The private files declared under `assets` travel too, so an email template or a document model the config reads is there when the app starts: `templates/invoice.html` is written to `project/templates/invoice.html`, where the unpacked config finds it. They are checked first, exactly as `sovrium validate` checks them: a declared file that is missing, outside the project or inside `public/` stops the bundle with its name, and nothing is written. An asset declared as `app.json` is refused, since that name is the config's own entry. An engine older than 0.38 refuses a bundle that carries an asset when it reads its manifest; a bundle without one is unchanged.
+Unpacked, a bundle runs as it is: `sovrium start <root>/project/app.json` serves `<root>/public/`, and `sovrium seed <root>/project/app.json` reads `<root>/seed/`. It is an ordinary `.tar.gz`, so `tar -xzf` opens it and `sovrium validate project/app.json` re-checks it.
 
-The markdown a page reads from disk travels the same way. Every file a page's `contentDir` matches (its `directory` expanded by `include`, `**/*.md` when none is set) and the file a `markdown.file` names, or a page's `source.file` that ends in `.md`, are written under `project/`, at their path from the config's directory, so `content/docs/en/intro.md` becomes `project/content/docs/en/intro.md` and an unpacked bundle renders the same articles and serves the same `/feed.xml` as its source. Only the files `include` matches are carried, and a file two pages read, or that is also declared under `assets`, is carried once. A path that is absolute or leads outside the config's directory stops the bundle with its name, as does one that would be written over `project/app.json`, and nothing is written. A `source.file` with another extension is not markdown to the renderer, so the bundle neither carries nor checks it. A `contentDir` directory that does not exist yet is not an error, but it is told: the page carries no file, and the bundle prints one warning naming the page by its position and the directory, the same warning `sovrium validate` prints. A `markdown.file` that names a file that does not exist is not an error either, but it is told: the bundle prints one warning naming the page and the path, carries nothing for that page, still writes the archive and exits `0`. It is the same warning `sovrium validate` prints.
+:::details When the bundle stops, or warns
 
-Unpacked, a bundle runs as it is: `sovrium start <root>/project/app.json` serves `<root>/public/` and `sovrium seed <root>/project/app.json` reads `<root>/seed/`, unless `SOVRIUM_PUBLIC_DIR` (or `none`) or `--dir` says otherwise. Sovrium recognises an unpacked bundle by its config sitting at `project/app.json` with `manifest.json` one level up.
+The bundle stops, names the file, and writes nothing when:
 
-A `CLAUDE.md` and a `PROMPT.md` beside the config make the bundle a starter: both travel byte for byte, and `sovrium init --from-bundle` puts them back at the root of the project it opens, for the person and the AI that will edit it. A project without them carries neither.
+- **a `$ref` target is outside the config's directory**;
+- **a declared asset is missing, outside the project, or inside `public/`**, or is named `app.json`;
+- **a markdown path is absolute, leads outside the config's directory**, or would overwrite `project/app.json`.
 
-A `$ref` target outside the config's directory is refused, so a bundle never carries a file from beyond the project you meant to ship.
+It warns, carries nothing for that page, and still exits 0 when:
+
+- **a `contentDir` directory does not exist yet**;
+- **a `markdown.file` names a missing file**.
+
+A file two pages read, or also declared as an asset, is carried once. A `source.file` that is not `.md` is neither carried nor checked. An engine older than 0.38 refuses a bundle that carries an asset.
+
+:::
 
 ### The manifest
 
@@ -68,15 +73,11 @@ A `$ref` target outside the config's directory is refused, so a bundle never car
 }
 ```
 
-`containsDemoData` is `true` when the archive carries `seed/` files, so whoever opens the bundle knows there is demo data to load before unpacking anything. A bundle with no `seed/` file leaves the field out. It is optional, so `formatVersion` stays `1` and an older reader ignores it.
-
-`configHash` is the sha256 of `project/app.json`, so two bundles of the same resolved config compare equal however they were written. `engine.minVersion` is the version that validated the config: a host running an older engine should refuse the bundle rather than guess.
-
-It is an ordinary `.tar.gz`: `tar -xzf` opens it on any machine, and `sovrium validate project/app.json` re-checks the config it carries.
+`containsDemoData` is `true` when the archive carries `seed/` files, and absent otherwise. `configHash` is the sha256 of `project/app.json`, so two bundles of the same resolved config compare equal. A host older than `engine.minVersion` should refuse the bundle.
 
 ### Checking a stored bundle
 
-An app that receives deployments (archives written by `sovrium bundle` and uploaded to its storage) checks one with the `validateBundle` operator before anything applies it:
+An app that receives deployments checks an uploaded archive with the `validateBundle` operator before applying it:
 
 ```yaml
 automations:
@@ -92,4 +93,17 @@ automations:
           objectKey: '{{trigger.data.objectKey}}'
 ```
 
-It reads the archive stored at `objectKey`, reads its `manifest.json`, checks every file against the size and sha256 the manifest lists, and then validates the config the bundle carries exactly as `validateConfig` would. The step exposes `valid`, `name` (the app name in the manifest), `manifest` (`app`, `configHash`, `engineVersion`, `createdAt`) and `errors`. As with `validateConfig`, a bad bundle is a successful step reporting `valid: false`: an altered file is named (`project/app.json does not match its sha256`), a refused config comes with the validation report, an object that is not a bundle archive says so, and so does one that would unpack to more than 256 MiB, since it is inflated as a stream and abandoned at that size, never unpacked whole. Only a key with nothing stored under it (or whose stored size cannot be read), or an object larger than 100 MiB stored, fails the step. In a run someone started by hand, `objectKey` is read as its starter may read it: a file stored in a table field's bucket, or in a bucket she may not download, fails the step with `Resource not found`, exactly as a key nothing holds does. A bundle written to the store with no catalog row, as the control plane writes its deploys, is read as before; a starter with the admin role reads every key.
+It checks every file against the manifest's size and sha256, then validates the config as `validateConfig` does. The step exposes `valid`, `name`, `manifest` (`app`, `configHash`, `engineVersion`, `createdAt`) and `errors`.
+
+:::details When `validateBundle` reports invalid, or fails
+
+A bad bundle is a successful step with `valid: false`, and `errors` says why:
+
+- an altered file: `project/app.json does not match its sha256`;
+- a refused config, with its validation report;
+- an object that is not a bundle archive;
+- an archive that would unpack to more than 256 MiB.
+
+The step fails when the key holds nothing, its size cannot be read, or the object is over 100 MiB. In a run started by hand, the starter must be allowed to download the key; otherwise it fails with `Resource not found`. A bundle stored with no catalog row is readable, and an admin starter reads every key.
+
+:::

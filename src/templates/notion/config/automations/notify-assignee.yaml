@@ -1,0 +1,24 @@
+# A task given to someone tells her in the app: a line in her Inbox and her
+# bell, naming the task, which opens it. A task she gives herself tells
+# nobody.
+name: notify-assignee
+label: Task assigned — tell the person in the app
+description: When a task's assignee changes, notify the new assignee, naming the task.
+enabled: true
+trigger:
+  type: record
+  table: tasks
+  events: [update]
+  watchFields: [assignee]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.assignee}}', operator: isNotEmpty }
+actions:
+  - name: tell
+    type: notification
+    operator: create
+    props:
+      kind: assigned
+      recipients: '{{trigger.data.record.assignee}}'
+      source: { table: tasks, recordId: '{{trigger.data.record.id}}' }
+      title: 'You were given the task {{trigger.data.record.title}}'

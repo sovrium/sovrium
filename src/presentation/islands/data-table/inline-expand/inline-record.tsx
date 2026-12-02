@@ -11,8 +11,8 @@ import { useRecordSave } from '../../overlays/record-drawer-save'
 import { toEntryFormValues, type Values } from '../../overlays/record-drawer-values'
 import { useDrawerHandlers } from '../../overlays/use-record-drawer-handlers'
 import { FieldIdScope } from '../../parts/crud-form/field-id-scope'
-import type { InlineExpandConfig } from './inline-expand-context'
 import type { TableRecord } from '../../runtime/types'
+import type { InlineExpandConfig } from './inline-expand-context'
 
 const doNothing = (): void => undefined
 const NO_WORDS = {}

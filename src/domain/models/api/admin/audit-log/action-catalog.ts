@@ -70,6 +70,13 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   'account.deletion.requested': 'user',
   'account.deletion.deferred': 'user',
   'account.deletion.purged': 'user',
+  // An account's erasure waits on an outside database holding her rows: the
+  // metadata names the connection and the kind of failure, never a value.
+  'account.erasure_deferred': 'user',
+  // That erasure was still waiting thirty days after it was due.
+  'account.erasure_overdue': 'user',
+  // An erased account never verified its address: her outside rows were left, named.
+  'account.erasure_elsewhere_skipped': 'user',
   // Admin config readbacks
   'config.version.queried': 'config',
   // Config-reflection readbacks authorised by [internal ref] amendment A1:
@@ -110,6 +117,12 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   // `system.automation_runs` carries no actor column in either dialect, so the
   // caller identity threaded into the run is never persisted alongside it.
   'table.record.button.invoked': 'table.record',
+  // A view or a table emailed as a file from a page (POST …/export/email):
+  // targets the table. Its metadata counts the recipients and never names one.
+  'records.export.emailed': 'table',
+  // A view summarised by an agent from a page (POST /api/ai/summaries): targets
+  // the table. Its metadata names the view, the agent and the rows read, never a row or the text.
+  'ai.summary.generated': 'table',
   // Admin buckets readbacks — every `bucket.*` action shares the singular
   // resource type per the audit-log story.
   // `bucket.files.queried` (the per-bucket file browser, the admin buckets files requirement)
@@ -195,6 +208,51 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   //   sorted list of group NAMES (never team ids), plus `automation` when an
   //   automation made it. A write that changes nothing records nothing.
   'user.groups.changed': 'user',
+  'user.attributes.changed': 'user',
+  // - `user.data.exported` — an administrator exported a person's data through
+  //   `GET /api/admin/users/:userId/export`. The actor is the administrator,
+  //   the resource the person by her id. No metadata: nothing of the export
+  //   itself is written here.
+  'user.data.exported': 'user',
+  // - `user.sessions.replaced` — with `auth.sessions.single`, a sign-in ended
+  //   the account's other sessions. The account is both actor and resource;
+  //   `metadata: { ended }`, how many sessions it ended. A session ended by an
+  //   idle or absolute timeout records nothing.
+  'user.sessions.replaced': 'user',
+  // Invite links (`auth.inviteLinks`), on the resource type `user`:
+  // - `user.invite_link.created` / `.revoked` — the actor is who acted, the
+  //   resource the link by its id; `metadata: { role, maxUses, expiresAt }`.
+  // - `user.invite_link.used` — an account was made through a link; the
+  //   account is actor and resource; `metadata: { linkId, role }`.
+  // Never the secret, the link's address or a typed address.
+  'user.invite_link.created': 'user',
+  'user.invite_link.revoked': 'user',
+  'user.invite_link.used': 'user',
+  // Guest accounts (`auth.strategies[].type: anonymous`), on the resource type `user`:
+  // - `user.anonymous.upgraded` — a guest signed up from her guest session and
+  //   kept the account; the account is actor and resource.
+  // - `user.anonymous.expired` — one entry per retention sweep that deleted
+  //   guest accounts nobody used for `deleteAfter`; the system is the actor and
+  //   `metadata: { deleted }` the number deleted, never an id.
+  'user.anonymous.upgraded': 'user',
+  'user.anonymous.expired': 'user',
+  // Phone sign-in (`auth.strategies[].type: phone`, `auth.twoFactor.phone`):
+  // - `user.phone.confirmed` — a signed-in person confirmed a number on her
+  //   account with a texted code; the account is actor and resource, and the
+  //   entry never holds the number.
+  // - `auth.sms.limit_reached` — the instance reached `SOVRIUM_AUTH_SMS_PER_HOUR`,
+  //   at most once per clock hour; the system is the actor and nothing names a number.
+  'user.phone.confirmed': 'user',
+  'auth.sms.limit_reached': 'auth.sms',
+  // Access requests (`auth.accessRequests`), on the resource type
+  // `access_request`: made, approved, declined, withdrawn, expired. The actor
+  // is who acted (the requester, the approver, or the system for an expiry);
+  // `metadata: { kind, role }`, never the address or the note.
+  'access_request.created': 'access_request',
+  'access_request.approved': 'access_request',
+  'access_request.declined': 'access_request',
+  'access_request.withdrawn': 'access_request',
+  'access_request.expired': 'access_request',
   // SCIM provisioning writes, made by the identity provider (actor
   // `{ id: null, type: 'system', role: 'system' }`, `metadata.source: 'scim'`).
   // A read records nothing.
@@ -233,6 +291,23 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   // (`SOVRIUM_AUTOMATION_AUTOPAUSE`). A distinct action from
   // `automation.paused`, whose actor is always a person.
   'automation.auto_paused': 'automation',
+  // Flood protection: a burst held (once, when its first run is held), and
+  // the shell's release and discard of the held runs, and the retention sweep
+  // that discarded some. Keyed on the automation; `metadata` carries its name,
+  // the threshold or the number of runs, never trigger data.
+  'automation.flood.held': 'automation',
+  'automation.flood.released': 'automation',
+  'automation.flood.discarded': 'automation',
+  'automation.flood.expired': 'automation',
+  // A run started by hand whose manual trigger names write-only fields in
+  // `revealWriteOnly`: its record steps read them as stored. Keyed on the run
+  // it revealed them to; the actor is the starter, `metadata` carries the
+  // automation and the `table.field` NAMES, never a value.
+  'automation.run.write_only_revealed': 'automation.run',
+  // A failed run of an automation with `onFailure: rollback` whose record
+  // writes were undone. Keyed on the run; the actor is the system, `metadata`
+  // carries the automation and the counts (undone, left as it was), never a value.
+  'automation.run.rolled_back': 'automation.run',
   // Admin agent-conversations readbacks. The
   // conversation list + detail endpoints both key on the singular `agent`
   // resource type — a conversation read is a read OF an agent's history, so
@@ -259,6 +334,13 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   // sub-resource read keys on the parent resource type, not a compound type).
   'connection.list.queried': 'connection',
   'connection.detail.queried': 'connection',
+  // A credential request link: asked for by an admin, used once by whoever
+  // follows it, or removed by the sweep once expired. The entries name the
+  // connection, never the link's secret.
+  'connection.credential_request.created': 'connection',
+  'connection.credential_request.completed': 'connection',
+  'connection.credential_request.expired': 'connection',
+  'connection.credential_request.revoked': 'connection',
 
   // Short-link mutations. All five key on the
   // singular `link`, so one `?resourceType=link` filter returns a link's whole
@@ -287,11 +369,41 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   // rather than throwing, so an entry missing from here would leave the
   // publication with no trace at all.
   //
-  // Segment spelling is load-bearing: `action-catalog.test.ts` pins
-  // `/^[a-z]+(\.[a-z]+)+$/`, so `design.share-link.created` reads more
-  // naturally and fails the test. Dots, never hyphens.
+  // Segment spelling is load-bearing: `action-catalog.test.ts` pins the
+  // shape. A hyphen is kept only for a name the product already uses
+  // (`storage.owed-deletes.forgotten`); a share is a `design.share`, so dots.
   'design.share.created': 'design.share',
   'design.share.revoked': 'design.share',
+
+  // ── Storage ─────────────────────────────────────────────────────────────
+  //
+  // An operator on the host forgot the file deletes still owed on a store she
+  // emptied herself (`sovrium storage forget-owed`). The entity is the STORE,
+  // named by its identity, never a credential; the metadata carries the count.
+  // A WRITE, and a consequential one: it drops deletes owed on someone's
+  // behalf, possibly an erased person's. The segment `owed-deletes` keeps its
+  // hyphen: it is the name the command and the log line use.
+  'storage.owed-deletes.forgotten': 'storage.store',
+  // An operator said the files and deletes recorded under one store's name
+  // are in the store the server uses now (`sovrium storage moved`): a renamed
+  // endpoint, a copied bucket. The entity is the store the server uses; the
+  // metadata names the old store and how many records moved.
+  'storage.store.moved': 'storage.store',
+  // An operator carried the files kept in the database into the store the
+  // server uses (`sovrium storage transfer`), each written, read back and
+  // checked before its record moved. The entity is the store the server uses;
+  // the metadata names the source and how many files and bytes moved.
+  'storage.store.transferred': 'storage.store',
+  // Received email, exported or erased by its sender's address (the email
+  // trigger's ledger). The entity is the received mail; the metadata holds
+  // the counts, never the address: the audit trail outlives the erasure.
+  'inbound_mail.exported': 'inbound_mail',
+  'inbound_mail.erased': 'inbound_mail',
+  // An address was put back on a mailing list (`email/unsuppress` or the
+  // admin route). The entity is the category lifted, or `*` for every one;
+  // the metadata holds the count and the reasons, never the address: the
+  // audit trail outlives an account erasure.
+  'email.suppression.lifted': 'email.suppression',
 }
 
 /**
@@ -315,6 +427,9 @@ export const AUDIT_ACTIONS = {
   ACCOUNT_DELETION_REQUESTED: 'account.deletion.requested',
   ACCOUNT_DELETION_DEFERRED: 'account.deletion.deferred',
   ACCOUNT_DELETION_PURGED: 'account.deletion.purged',
+  ACCOUNT_ERASURE_DEFERRED: 'account.erasure_deferred',
+  ACCOUNT_ERASURE_OVERDUE: 'account.erasure_overdue',
+  ACCOUNT_ERASURE_ELSEWHERE_SKIPPED: 'account.erasure_elsewhere_skipped',
   CONFIG_VERSION_QUERIED: 'config.version.queried',
   CONFIG_SCHEMA_QUERIED: 'config.schema.queried',
   CONFIG_ENV_QUERIED: 'config.env.queried',
@@ -322,6 +437,8 @@ export const AUDIT_ACTIONS = {
   AUDIT_EXPORT_QUERIED: 'audit.export.queried',
   TABLE_OVERVIEW_QUERIED: 'table.overview.queried',
   TABLE_RECORD_BUTTON_INVOKED: 'table.record.button.invoked',
+  RECORDS_EXPORT_EMAILED: 'records.export.emailed',
+  AI_SUMMARY_GENERATED: 'ai.summary.generated',
   BUCKET_LIST_QUERIED: 'bucket.list.queried',
   BUCKET_OVERVIEW_QUERIED: 'bucket.overview.queried',
   BUCKET_FILES_QUERIED: 'bucket.files.queried',
@@ -347,19 +464,44 @@ export const AUDIT_ACTIONS = {
   SCIM_GROUP_MEMBERS_UPDATED: 'scim.group.members.updated',
   USER_UNBANNED: 'user.unbanned',
   USER_GROUPS_CHANGED: 'user.groups.changed',
+  USER_ATTRIBUTES_CHANGED: 'user.attributes.changed',
+  USER_DATA_EXPORTED: 'user.data.exported',
   USER_PASSWORD_SET: 'user.password.set',
+  USER_SESSIONS_REPLACED: 'user.sessions.replaced',
+  USER_INVITE_LINK_CREATED: 'user.invite_link.created',
+  USER_INVITE_LINK_REVOKED: 'user.invite_link.revoked',
+  USER_INVITE_LINK_USED: 'user.invite_link.used',
+  USER_ANONYMOUS_UPGRADED: 'user.anonymous.upgraded',
+  USER_ANONYMOUS_EXPIRED: 'user.anonymous.expired',
+  USER_PHONE_CONFIRMED: 'user.phone.confirmed',
+  AUTH_SMS_LIMIT_REACHED: 'auth.sms.limit_reached',
+  ACCESS_REQUEST_CREATED: 'access_request.created',
+  ACCESS_REQUEST_APPROVED: 'access_request.approved',
+  ACCESS_REQUEST_DECLINED: 'access_request.declined',
+  ACCESS_REQUEST_WITHDRAWN: 'access_request.withdrawn',
+  ACCESS_REQUEST_EXPIRED: 'access_request.expired',
   AUTOMATION_OVERVIEW_QUERIED: 'automation.overview.queried',
   AUTOMATION_RUNS_LIST_QUERIED: 'automation.runs.list.queried',
   AUTOMATION_RUNS_DETAIL_QUERIED: 'automation.runs.detail.queried',
   AUTOMATION_PAUSED: 'automation.paused',
   AUTOMATION_RESUMED: 'automation.resumed',
   AUTOMATION_AUTO_PAUSED: 'automation.auto_paused',
+  AUTOMATION_FLOOD_HELD: 'automation.flood.held',
+  AUTOMATION_FLOOD_RELEASED: 'automation.flood.released',
+  AUTOMATION_FLOOD_DISCARDED: 'automation.flood.discarded',
+  AUTOMATION_FLOOD_EXPIRED: 'automation.flood.expired',
+  AUTOMATION_RUN_WRITE_ONLY_REVEALED: 'automation.run.write_only_revealed',
+  AUTOMATION_RUN_ROLLED_BACK: 'automation.run.rolled_back',
   AGENT_LIST_QUERIED: 'agent.list.queried',
   AGENT_DETAIL_QUERIED: 'agent.detail.queried',
   AGENT_CONVERSATION_LIST_QUERIED: 'agent.conversation.list.queried',
   AGENT_CONVERSATION_DETAIL_QUERIED: 'agent.conversation.detail.queried',
   CONNECTION_LIST_QUERIED: 'connection.list.queried',
   CONNECTION_DETAIL_QUERIED: 'connection.detail.queried',
+  CONNECTION_CREDENTIAL_REQUEST_CREATED: 'connection.credential_request.created',
+  CONNECTION_CREDENTIAL_REQUEST_COMPLETED: 'connection.credential_request.completed',
+  CONNECTION_CREDENTIAL_REQUEST_EXPIRED: 'connection.credential_request.expired',
+  CONNECTION_CREDENTIAL_REQUEST_REVOKED: 'connection.credential_request.revoked',
   LINK_CREATED: 'link.created',
   LINK_UPDATED: 'link.updated',
   LINK_DELETED: 'link.deleted',
@@ -367,6 +509,12 @@ export const AUDIT_ACTIONS = {
   LINK_ENABLED: 'link.enabled',
   DESIGN_SHARE_CREATED: 'design.share.created',
   DESIGN_SHARE_REVOKED: 'design.share.revoked',
+  STORAGE_OWED_DELETES_FORGOTTEN: 'storage.owed-deletes.forgotten',
+  STORAGE_STORE_MOVED: 'storage.store.moved',
+  STORAGE_STORE_TRANSFERRED: 'storage.store.transferred',
+  INBOUND_MAIL_EXPORTED: 'inbound_mail.exported',
+  INBOUND_MAIL_ERASED: 'inbound_mail.erased',
+  EMAIL_SUPPRESSION_LIFTED: 'email.suppression.lifted',
 } as const
 
 /** @public — union of all valid audit action codes. */

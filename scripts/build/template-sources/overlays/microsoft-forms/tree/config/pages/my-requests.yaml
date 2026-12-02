@@ -1,0 +1,161 @@
+# The requests of whoever is signed in, newest first: time off, then
+# equipment, each with its decision and the reason when one was declined,
+# then their onboarding check with its score and the manager's note. At the
+# foot, the QR code of the time-off form, for the office board.
+# The filter names the signed-in person, so a manager reading this page sees
+# their own requests too, not the whole desk.
+name: my-requests
+path: /my-requests
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: My requests · Meridian Desk
+  description: Your time-off and equipment requests and what was decided.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: My requests
+              - type: link
+                props:
+                  href: /ask/equipment
+                  className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: Ask for equipment
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: My time off
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Time off
+                  - type: table
+                    readOnly: true
+                    viewSwitcher: false
+                    dataSource:
+                      table: time_off_responses
+                      filter:
+                        - { field: requester, operator: eq, value: $currentUser.id }
+                      sort:
+                        - { field: submitted, direction: desc }
+                    columns:
+                      - { field: leave_type, label: Type }
+                      - { field: start_date, label: From }
+                      - { field: end_date, label: To }
+                      - { field: days, label: Days, align: right }
+                      - { field: status, label: Decision }
+                      - { field: decided_on, label: Decided on }
+                      - { field: decision_note, label: Reason }
+                    onRowClick:
+                      action: openSheet
+                      component: time_off_responses-record
+                    emptyMessage: You have not asked for time off yet.
+                    emptyDescription: Ask for it from Forms in the sidebar; your request appears here with its decision.
+              - type: container
+                element: section
+                props:
+                  aria-label: My equipment
+                  className: flex min-w-0 flex-col gap-2.5 pt-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Equipment
+                  - type: table
+                    readOnly: true
+                    viewSwitcher: false
+                    dataSource:
+                      table: equipment_responses
+                      filter:
+                        - { field: requester, operator: eq, value: $currentUser.id }
+                      sort:
+                        - { field: submitted, direction: desc }
+                    columns:
+                      - { field: item, label: Item }
+                      - { field: needed_by, label: Needed by }
+                      - { field: estimated_cost, label: Cost, align: right }
+                      - { field: status, label: Decision }
+                      - { field: decided_on, label: Decided on }
+                      - { field: decision_note, label: Reason }
+                    onRowClick:
+                      action: openSheet
+                      component: equipment_responses-record
+                    emptyMessage: You have not asked for equipment yet.
+                    emptyDescription: Ask for it from Forms in the sidebar; your request appears here with its decision.
+              - type: container
+                element: section
+                props:
+                  aria-label: My onboarding check
+                  className: flex min-w-0 flex-col gap-2.5 pt-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Onboarding check
+                  - type: table
+                    readOnly: true
+                    viewSwitcher: false
+                    dataSource:
+                      table: onboarding_check_responses
+                      filter:
+                        - { field: requester, operator: eq, value: $currentUser.id }
+                      sort:
+                        - { field: submitted, direction: desc }
+                    columns:
+                      - { field: submitted, label: Taken on }
+                      - { field: score, label: Score, align: right }
+                      - { field: result, label: Result }
+                      - { field: feedback, label: "Manager's note" }
+                    emptyMessage: You have not taken the onboarding check yet.
+                    emptyDescription: Take it from Forms in the sidebar; your score and your manager's note appear here.
+              # A poster for the office: the QR code opens the time-off form
+              # on a phone, which asks to sign in first.
+              - type: container
+                element: section
+                props:
+                  aria-label: Time-off form on a phone
+                  className: flex min-w-0 flex-col gap-2.5 pt-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Time off from your phone
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: Scan the code to open the time-off form, or print it for the office board.
+                  - type: image
+                    props:
+                      src: /forms/time-off/qr.svg
+                      alt: QR code of the time off form
+                      className: h-32 w-32 rounded-md border border-border bg-white p-2
+              - $ref: ./_time_off_responses-record.yaml
+              - $ref: ./_equipment_responses-record.yaml

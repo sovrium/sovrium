@@ -1,0 +1,6 @@
+# Tomas's answer to this month's room check.
+records:
+  - key: rc01
+    fields:
+      checked_by: '@user:tomas.berg@brightwell.example'
+      findings: 'Gym: one resistance band frayed, taken out of use. First-aid kit restocked. Nothing else to fix.'

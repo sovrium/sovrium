@@ -1,0 +1,40 @@
+# The team's own form: a call with a stockist, logged in a few seconds from a
+# phone. Only the roles that may add a task open it (an admin, a member or an
+# editor); a stranger is sent to sign in.
+# Each call is stored as a done task on its deal, so the deal's drawer shows
+# what was said next to what is still to do.
+id: 2
+name: call-log
+title: Log a call
+description: What was said, and which deal it moves forward.
+access:
+  require: [admin, member, editor]
+  redirectTo: /sign-in
+submitTo:
+  table: tasks
+prefill:
+  status: Done
+  owner: $user.id
+display:
+  submitLabel: Log the call
+fields:
+  - kind: table-field
+    column: deal
+    label: Deal
+    required: true
+  - kind: table-field
+    column: title
+    label: What was said
+    required: true
+  - kind: table-field
+    column: due_date
+    label: Date of the call
+  - kind: table-field
+    column: status
+    hidden: true
+  - kind: table-field
+    column: owner
+    hidden: true
+onSuccess:
+  type: reset
+  message: Call logged. Log the next one, or go back to the deals.

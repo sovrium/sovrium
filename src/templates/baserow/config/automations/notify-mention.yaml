@@ -1,0 +1,20 @@
+# A colleague mentioned in a product comment is told: the bell at the top of
+# the sidebar counts it, and a click opens the product.
+name: notify-mention
+label: Mention in a comment — notify the person mentioned
+description: Notify each person a product comment mentions.
+enabled: true
+trigger:
+  type: comment
+  table: products
+  when: created
+  filter: { mentionsOnly: true }
+actions:
+  - name: notify
+    type: notification
+    operator: create
+    props:
+      kind: mention
+      recipients: '{{trigger.mentions}}'
+      source: { table: products, recordId: '{{trigger.record.id}}' }
+      title: '{{trigger.comment.author.name}} mentioned you on {{trigger.record.name}}'

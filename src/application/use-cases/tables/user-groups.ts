@@ -26,6 +26,7 @@
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
 import { toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
 import { effectiveRolesOnTable } from '@/domain/models/app/tables/caller-record-gate-service'
 import { logError } from '@/infrastructure/logging/logger'
@@ -34,8 +35,8 @@ import { logError } from '@/infrastructure/logging/logger'
  * Resolve the names of every group the given user belongs to.
  *
  * Yields a bare list of group names (NOT `group:`-prefixed). An empty array is
- * returned when the user belongs to no groups, or when the team tables do not
- * exist (auth not configured) — a best-effort lookup that cannot fail.
+ * returned when the user belongs to no groups, or when the read fails (logged
+ * with its cause) — a lookup that cannot fail, and fails closed.
  *
  * @param userId - Better Auth `user.id`
  */
@@ -44,9 +45,16 @@ export const getUserGroups = (
 ): Effect.Effect<readonly string[], never, AuthRepository> =>
   Effect.gen(function* () {
     const repo = yield* AuthRepository
-    return yield* repo.getUserGroups(userId)
+    return yield* rememberedForCaller({ kind: 'groups' }, userId, repo.getUserGroups(userId))
   }).pipe(
-    // effect-swallow: team tables absent (auth not configured) is the ordinary case, not an incident — it means "no group memberships", and keeping it total stops a missing table failing the permission gate open OR closed by accident.
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError('[PERMISSIONS] group membership lookup failed; proceeding with no group', cause, {
+          userId,
+        })
+      )
+    ),
+    // effect-swallow: failing closed — with no group a `group:` entry admits nobody, so a lookup fault can only NARROW access, and keeping it total stops a missing table failing a gate open OR closed by accident.
     Effect.orElseSucceed(() => [] as readonly string[]),
     Effect.withSpan('tables.get-user-groups')
   )
@@ -69,7 +77,11 @@ export const getUserAccessRoles = (
 ): Effect.Effect<readonly string[], never, DataSourceRepository> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
-    return yield* repo.fetchUserAccessRoles(userId).pipe(
+    return yield* rememberedForCaller(
+      { kind: 'accessRoles' },
+      userId,
+      repo.fetchUserAccessRoles(userId)
+    ).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() =>
           logError(

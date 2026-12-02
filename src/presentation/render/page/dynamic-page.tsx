@@ -10,25 +10,23 @@ import { primaryPagePath } from '@/domain/kernel/matching/localized-path'
 import { fillRoutePattern, type RouteParams } from '@/domain/kernel/matching/route-matcher'
 import { resolveDensityStep } from '@/domain/models/app/design/density-service'
 import { placeFooterBadge } from '@/presentation/render/page/badge-shell-inset'
-import { ClientRuntimeScript } from '@/presentation/render/page/client-script-paths'
-import { IslandEntryScript } from '@/presentation/render/page/island-entry-script'
 import { PageAccessibilityChrome } from '@/presentation/render/page/page-accessibility-chrome'
 import { PageBodyScripts } from '@/presentation/render/page/page-body-scripts'
 import { pageClockAttributes } from '@/presentation/render/page/page-clock-attributes'
-import { hasClientSideNavigation } from '@/presentation/render/page/page-island-detection'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
 import { PageMain } from '@/presentation/render/page/page-main'
 import { usePageMetadata } from '@/presentation/render/page/page-metadata'
 import { groupScriptsByPosition } from '@/presentation/render/page/page-scripts'
 import { PageSidebar } from '@/presentation/render/page/page-sidebar'
-import { PageSpaNavMount } from '@/presentation/render/page/page-spa-nav-mount'
 import { pageToastAttributes } from '@/presentation/render/page/page-toast-attributes'
 import { PageToastContainer } from '@/presentation/render/page/page-toast-container'
 import { PlatformChrome } from '@/presentation/render/page/platform-chrome'
 import { PresenceIndicatorMount } from '@/presentation/render/page/presence-indicator-mount'
-// Island detection: page-island-detection.ts; here only interactive-runtime detection.
 import { DynamicPageHead, type DynamicPageHeadProps } from './dynamic-page-head'
-import { hasInteractiveFeatures, mergeComponentMetaIntoPage } from './page-interactivity'
+import { mergeComponentMetaIntoPage } from './page-interactivity'
+import { navigationAttributes } from './page-navigation-attributes'
+import { buildDataAttributes } from './page-route-data-attributes'
+import { PageRuntimeScripts } from './page-runtime-scripts'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Buckets } from '@/domain/models/app/buckets'
 import type { Components } from '@/domain/models/app/components'
@@ -93,6 +91,8 @@ type DynamicPageProps = {
    * end-user chrome — today just the `/_admin` operator console.
    */
   readonly devNoticeEnabled?: boolean
+  /** The app's in-page navigation marker, when its pages take part (never the console's). */
+  readonly navigation?: string
 }
 
 type DynamicPageBodyProps = {
@@ -128,55 +128,7 @@ type DynamicPageBodyProps = {
   readonly session?: SessionInfo
   readonly badgePlacement?: BadgePlacement
   readonly devNoticeEnabled?: boolean
-}
-
-/**
- * Generic parameter names that require context from path segments
- * These parameters get prefixed with their context (e.g., product-id, user-key)
- */
-const GENERIC_PARAM_NAMES = new Set(['id', 'key', 'uid', 'pk'])
-
-/**
- * Converts route parameters to data attributes for testing
- * Uses context-aware naming: generic params (id, key) get prefixed, descriptive ones (slug) don't
- *
- * @param routeParams - Route parameters extracted from URL
- * @param path - Page path pattern (e.g., '/blog/:slug')
- * @returns Data attributes object
- */
-function buildDataAttributes(
-  routeParams: RouteParams | undefined,
-  path: string | undefined
-): Record<string, string> {
-  if (!routeParams || !path) {
-    return {}
-  }
-
-  const pathSegments = path.split('/').filter(Boolean)
-
-  return Object.entries(routeParams).reduce<Record<string, string>>((acc, [key, value]) => {
-    // Check if parameter name is generic and needs context
-    if (GENERIC_PARAM_NAMES.has(key)) {
-      // Generic parameter - add context from previous path segment
-      // e.g., /products/:id -> data-product-id
-      const paramIndex = pathSegments.findIndex((seg) => seg === `:${key}`)
-      if (paramIndex > 0) {
-        const contextSegment = pathSegments[paramIndex - 1]
-        if (!contextSegment) {
-          return { ...acc, [`data-${key}`]: value }
-        }
-        // Convert plural to singular (e.g., 'products' -> 'product')
-        const singularContext = contextSegment.endsWith('s')
-          ? contextSegment.slice(0, -1)
-          : contextSegment
-        return { ...acc, [`data-${singularContext}-${key}`]: value }
-      }
-      // No context available, use parameter name only
-      return { ...acc, [`data-${key}`]: value }
-    }
-    // Descriptive parameter - use as-is (e.g., /blog/:slug -> data-slug)
-    return { ...acc, [`data-${key}`]: value }
-  }, {})
+  readonly navigation: boolean
 }
 
 /**
@@ -218,6 +170,7 @@ function DynamicPageBody({
   session,
   badgePlacement,
   devNoticeEnabled,
+  navigation,
 }: DynamicPageBodyProps): Readonly<ReactElement> {
   const dataAttributes = buildDataAttributes(routeParams, primaryPagePath(page.path))
   const sidebarSections = selectSidebarSections(resolvedSidebar, page)
@@ -254,7 +207,6 @@ function DynamicPageBody({
         session={session}
         markdownPayload={markdownPayload}
       />
-      {hasClientSideNavigation(page, components) && <PageSpaNavMount />}
       {page.presence === true && (
         <PresenceIndicatorMount
           pagePath={fillRoutePattern(primaryPagePath(page.path), routeParams ?? {})}
@@ -285,11 +237,11 @@ function DynamicPageBody({
         lang={lang}
         frontmatter={markdownPayload?.frontmatter}
       />
-      {hasInteractiveFeatures(page, components) && <ClientRuntimeScript />}
-      <IslandEntryScript
+      <PageRuntimeScripts
         page={page}
         components={components}
         islandEntryFile={islandEntryFile}
+        navigation={navigation}
       />
     </body>
   )
@@ -322,6 +274,7 @@ export function DynamicPage({
   badgePlacement,
   devNoticeEnabled,
   feed,
+  navigation,
 }: DynamicPageProps): Readonly<ReactElement> {
   // Resolve the locale ONCE, then hand it to the metadata extractor. Both used
   // to derive it independently, which is how `<html lang>` and `<title>` drifted
@@ -335,6 +288,7 @@ export function DynamicPage({
   const pageWithMeta = mergeComponentMetaIntoPage(page, components)
   // On a window-high shell, a footer badge closes its scrolling inset instead.
   const placed = placeFooterBadge(page, badgePlacement)
+  const navigationMarker = navigation
 
   return (
     <html
@@ -354,6 +308,8 @@ export function DynamicPage({
         languages?.supported.map((language) => language.code)
       )}
       {...(page.scripts && { 'data-features': JSON.stringify(page.scripts.features || {}) })}
+      // Every app page taking part in in-page navigation says so (never the console's).
+      {...navigationAttributes(navigationMarker, langConfig.lang, languages)}
     >
       <DynamicPageHead
         mergedPage={pageWithMeta}
@@ -393,6 +349,7 @@ export function DynamicPage({
         session={session}
         badgePlacement={placed.badgePlacement}
         devNoticeEnabled={devNoticeEnabled}
+        navigation={navigationMarker !== undefined}
       />
     </html>
   )

@@ -1,0 +1,18 @@
+# Two crossing checks from the last days, as check-disruptions keeps them:
+# the crossing, a two-line summary of the page it found and that page. The
+# addresses are made up, on example.com.
+records:
+  - key: d01
+    fields:
+      place: Calais
+      summary: 'Crossings from Calais run about two hours late this morning after high winds. Allow extra time for parcels on the early ferries.'
+      source_title: 'Channel crossings delayed by high winds'
+      source_url: 'https://news.example.com/channel-crossings-delayed'
+      checked_at: '{{today-1d 06:40}}'
+  - key: d02
+    fields:
+      place: Dunkirk
+      summary: 'Sailings from Dunkirk run on time today; the page reports no delay.'
+      source_title: 'Dunkirk ferry timetable, today'
+      source_url: 'https://ferries.example.com/dunkirk/today'
+      checked_at: '{{today 06:45}}'

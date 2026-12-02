@@ -41,6 +41,7 @@
 // gated on `!isSystemSource` by construction. The DB
 // binding is what keeps them, which is why `columnsFrom` exists at all.
 
+import dashboardDataRecord from './dashboard-data-record.page.json'
 import dashboardDataTablesTable from './dashboard-data-tables-table.page.json'
 import dashboardDataTables from './dashboard-data-tables.page.json'
 import type { Page as PageConfig } from '@/domain/models/app'
@@ -48,4 +49,7 @@ import type { Page as PageConfig } from '@/domain/models/app'
 export default [
   dashboardDataTables as PageConfig,
   dashboardDataTablesTable as PageConfig,
+  // One record, read-only, at its own address: every field the reader may
+  // read, under the record's name, with a way back to its table.
+  dashboardDataRecord as PageConfig,
 ] satisfies readonly PageConfig[]

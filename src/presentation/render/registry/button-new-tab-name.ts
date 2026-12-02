@@ -9,8 +9,9 @@ import { resolveInterpreterString } from '@/domain/models/app/languages/translat
 import { newTabName } from '@/presentation/design/new-tab-attributes'
 import type { Languages } from '@/domain/models/app/languages'
 
-/** Whether a button opens its address in a new tab: an `openUrl` click, or a `navigate` action. */
+/** Whether a button opens its address in a new tab: an `openUrl` click, a `navigate` action, or `openPrint`. */
 function opensNewTab(interactions: unknown, action: unknown): boolean {
+  if ((action as { action?: unknown } | undefined)?.action === 'openPrint') return true
   const click = (interactions as { click?: { openUrl?: unknown; openInNewTab?: unknown } })?.click
   if (click?.openInNewTab === true && typeof click.openUrl === 'string') return true
   const navigate = action as { type?: unknown; openInNewTab?: unknown } | undefined

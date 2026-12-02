@@ -1,0 +1,14 @@
+# One task opened in place: every field of the table, in its order, with its
+# activity and the records that link to it. Save writes it back; an admin also
+# finds Delete under More actions. `?record=<id>` opens it directly, and
+# `?record=new` (or the toolbar's New button) opens it empty to add one.
+type: sheet
+id: tasks-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: tasks
+# Previous and Next step through the list the sheet was opened from, in its
+# order and with its filter, and the header says where you are in it.
+navigation:
+  siblings: true

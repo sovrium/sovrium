@@ -24,7 +24,6 @@
 
 import { Effect } from 'effect'
 import {
-  forRoles,
   hasCreatePermissionForRoles,
   hasDeletePermissionForRoles,
   hasUpdatePermissionForRoles,
@@ -35,8 +34,10 @@ import {
   type AllowedVerdict,
   type NotFoundVerdict,
 } from '@/domain/models/app/auth/table-read-grant-service'
+import { admitsCommentPost } from '@/domain/models/app/tables/comment-rights-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
+import { sheetFieldNamesOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import {
   projectRowRule,
   rowRuleBatchFilter,
@@ -113,7 +114,10 @@ const fieldSetsOf = (
 }
 
 /** The part of the caller the table-level grant reads. */
-export type GrantCaller = Pick<AuthorizationCaller, 'effectiveRoles' | 'allTables' | 'signedOut'>
+export type GrantCaller = Pick<
+  AuthorizationCaller,
+  'effectiveRoles' | 'allTables' | 'signedOut' | 'unlockedReadPasswords'
+>
 
 /**
  * Whether the caller's effective roles pass the table-level grant for `op`:
@@ -310,7 +314,8 @@ const authorizeBatchMutation = (
   const filter = rowRuleBatchFilter(target.ids, rlp, caller.current, op)
   if (filter === 'empty') return Effect.succeed(NOT_FOUND)
   const { session, tableName, ids, changes, includeDeleted } = target
-  const listed = rawListRecordsProgram(session as UserSession, tableName, filter, includeDeleted)
+  const options = { includeDeleted, omitColumns: sheetFieldNamesOf(table.fields) }
+  const listed = rawListRecordsProgram(session as UserSession, tableName, filter, options)
   return listed.pipe(
     Effect.map((rows): Verdict => {
       const allowedIds = new Set(rows.map((row) => String(row.id)))
@@ -369,8 +374,6 @@ export const authorizeComment = (
 ): Verdict => {
   const { effectiveRoles, allTables } = caller
   if (table === undefined) return NOT_FOUND
-  const admitted =
-    forRoles('read')(table, effectiveRoles, allTables) &&
-    forRoles('comment')(table, effectiveRoles, allTables)
-  return admitted ? allowed('no-rlp') : NOT_FOUND
+  // The one post rule a page's comment box is drawn by too (`comment-rights-service`).
+  return admitsCommentPost(table, effectiveRoles, allTables) ? allowed('no-rlp') : NOT_FOUND
 }

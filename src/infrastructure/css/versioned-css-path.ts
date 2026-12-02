@@ -37,6 +37,7 @@
 import { createHash } from 'node:crypto'
 import { isOperatorConsoleApp } from '@/domain/models/app/admin/admin-data-nav'
 import { designCascadeKey } from '@/domain/models/app/design/console-design-cascade'
+import { appPrintsPages } from '@/domain/models/app/pages/page-print-action-service'
 import { getCSSCacheKey } from '@/infrastructure/css/cache/css-cache-service'
 import { designSystemScopeKey } from '@/infrastructure/css/design-system-scope'
 import { mountIdentityKey } from '@/infrastructure/css/mount-identity'
@@ -206,18 +207,19 @@ const OPERATOR_CONSOLE_CSS_KEY = 'sovrium:operator-console'
  *
  * A THIRD input joined them when the operator's own `design` began cascading
  * onto the console chrome ([internal ref] A4's runtime; the console design-cascade rule). The console's
- * compiled bytes now move with the operator's declared colours, type ladder,
- * density and component classes, so those have to move the URL too — otherwise
- * one operator's `immutable`-cached console stylesheet is served for another's
- * document, which is the exact bug this versioned URL exists to prevent.
+ * compiled bytes now move with what of the operator's `design` reaches the
+ * console (all of it but its zone map and its marks and words, sizes
+ * included), so that has to move the URL too — otherwise one operator's
+ * `immutable`-cached console stylesheet is served for another's document,
+ * which is the exact bug this versioned URL exists to prevent.
  *
- * `designCascadeKey` deliberately keys on ALL SEVEN cascading families rather
- * than only the four that reach a CSS emitter today. Over-keying costs a cache
- * miss; under-keying costs correctness, and a hand-maintained "which keys emit"
- * list is the thing that would rot the first time one of the other three gains
- * a generator. An operator declaring nothing contributes the empty string,
- * which is what keeps an undesigned instance's console hash unchanged from
- * before the cascade existed.
+ * `designCascadeKey` keys on that PROJECTION, every family in it, including
+ * the ones no CSS emitter reads yet. Over-keying costs a cache miss;
+ * under-keying costs correctness, and a hand-maintained "which keys emit" list
+ * is the thing that would rot the first time one of them gains a generator. An
+ * operator whose design contributes nothing to the console contributes the
+ * empty string, which is what keeps an undesigned instance's console hash
+ * unchanged from before the cascade existed.
  *
  * @param app - a console surface app, possibly carrying a scope and a mount.
  */
@@ -261,9 +263,13 @@ export const getVersionedCssHash = (app: App): string => {
  * operator's file.
  *
  * The Typeset segment is the empty string for every app whose stylesheet
- * carries Typeset (the generic compile included), and marks the apps whose
- * stylesheet leaves it out (`appSetsTypeset`): two configs alike in design and
+ * carries Typeset, and marks the apps whose stylesheet leaves it out
+ * (`appSetsTypeset`, the generic compile included): two configs alike in design and
  * candidates, one with a markdown page and one without, compile different bytes.
+ *
+ * The print segment is the empty string for every app that lays no page out
+ * for paper, so it moves no URL there, and marks the apps whose stylesheet
+ * carries the page print sheet (`appPrintsPages`).
  *
  * `ECO_DESIGN_LAYER` is deliberately absent: it changes the engine's own
  * default layer, which the engine fingerprint already hashes.
@@ -271,7 +277,8 @@ export const getVersionedCssHash = (app: App): string => {
 export const cssCompileKey = (app?: App): string =>
   getCSSCacheKey(app?.design, resolveNativeFreeCandidates(app)) +
   designSystemScopeKey(app) +
-  (appSetsTypeset(app) ? '' : ':no-typeset')
+  (appSetsTypeset(app) ? '' : ':no-typeset') +
+  (appPrintsPages(app) ? ':prints' : '')
 
 /** The 8-hex digest of {@link cssCompileKey} under this engine. */
 const appCssInputsHash = (app?: App): string =>

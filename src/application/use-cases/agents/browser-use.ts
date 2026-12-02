@@ -16,7 +16,10 @@ import { logError } from '@/infrastructure/logging/logger'
 import { runAgentLoop, type AgentEnd } from '../automations/action-handlers/browser/agent-loop'
 import { outputTypesOf } from '../automations/action-handlers/browser/agent-park'
 import { storedJar } from '../automations/action-handlers/browser/browser'
+import { meteredModelCall } from './agent-model-call'
+import type { ChargedTurn } from './agent-turn-charges'
 import type { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
+import type { AgentGuard } from '@/application/ports/services/agent-guard'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
 /**
@@ -120,11 +123,22 @@ const openBrowser = (agent: Agent, args: Args) =>
 /**
  * Run one `browser_use` call for `agent`. Never fails: every outcome is the
  * text the chat model reads as the tool result.
+ *
+ * Each model call of the browser's loop passes the gate of the turn that
+ * called the tool (`turn`): reserved of the agent's day, settled once, and
+ * charged to the member whose turn it is when the agent counts her allowance.
+ * A call the day refuses ends the tool call, the browser closed, with the
+ * refusal as the tool result.
  */
 export const runBrowserUse = (
   agent: Agent,
-  args: Args
-): Effect.Effect<string, never, AiService | BrowserDriver | BrowserSessionRepository> =>
+  args: Args,
+  turn: ChargedTurn
+): Effect.Effect<
+  string,
+  never,
+  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository
+> =>
   Effect.gen(function* () {
     const refusal = refusalOf(agent, args)
     if (refusal !== undefined) return refusal
@@ -136,6 +150,12 @@ export const runBrowserUse = (
     const { browser } = opened
     const ms = driver.limits.stepTimeoutMs
     const startUrl = text(args, 'startUrl') ?? ''
+    const services = yield* Effect.context<AiService | AgentGuard>()
+    // Each request names the agent's answer cap, the one its estimate reserves.
+    const callModel = (request: Parameters<ReturnType<typeof meteredModelCall>>[0]) =>
+      meteredModelCall(turn)(
+        agent.maxTokens === undefined ? request : { ...request, maxTokens: agent.maxTokens }
+      ).pipe(Effect.provideContext(services))
     return yield* Effect.gen(function* () {
       const went = yield* Effect.result(browser.goto(startUrl, ms))
       if (went._tag === 'Failure') return `error: ${went.failure.message}`
@@ -148,7 +168,7 @@ export const runBrowserUse = (
           maxSteps: MAX_STEPS,
           submitPolicy: 'refuse',
           stepTimeoutMs: ms,
-          ...(agent.model === undefined ? {} : { model: agent.model }),
+          callModel,
         },
         { steps: 0, trace: [], url: startUrl }
       )

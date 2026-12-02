@@ -8,6 +8,7 @@
 import { useState, type MouseEvent } from 'react'
 import { COPY_BUTTON_CLASS } from '../../parts/report-read'
 import { CopyGlyph } from '../../parts/reported-failure'
+import { copyRefusedAt } from '../../runtime/copy-courtesy'
 
 /**
  * The copy button of a column declaring `copyLabel`: it copies the WHOLE stored
@@ -17,6 +18,8 @@ export function CellCopy({ value, label }: { readonly value: string; readonly la
   const [copied, setCopied] = useState(false)
   const copy = (event: MouseEvent) => {
     event.stopPropagation()
+    // Outside the table's export audience, nothing is copied.
+    if (copyRefusedAt(event.currentTarget)) return
     void navigator.clipboard?.writeText(value).then(
       () => setCopied(true),
       () => setCopied(false)
@@ -29,6 +32,7 @@ export function CellCopy({ value, label }: { readonly value: string; readonly la
       aria-label={label}
       title={label}
       data-slot="button"
+      data-size="icon-xs"
       data-copied={copied ? 'true' : undefined}
       className={COPY_BUTTON_CLASS}
     >

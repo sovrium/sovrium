@@ -178,7 +178,7 @@ export const computeAccordionIconClasses = (): string =>
 // ACCORDION PANEL (collapsible content region)
 // ──────────────────────────────────────────────────────────────────────────────
 
-const ACCORDION_PANEL_LAYOUT = 'overflow-hidden px-4 pb-3 text-md'
+const ACCORDION_PANEL_LAYOUT = 'overflow-hidden px-4 pb-3 text-sm'
 
 const ACCORDION_PANEL_SURFACE = 'text-muted-foreground'
 

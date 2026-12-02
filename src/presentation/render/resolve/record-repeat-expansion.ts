@@ -42,7 +42,8 @@
  * Its `href`, `src` and `alt`, on the node or in its props, take the stored
  * value, exactly as `$record.` fills those props on a bound page — the same
  * destination with the same rule, so a value is no more trusted inside a copy
- * than outside one. A `description-list`'s pairs resolve as they do on a bound
+ * than outside one: an address a value begins is held to a web address or a
+ * site path, left out of the props or cleared on the node when refused. A `description-list`'s pairs resolve as they do on a bound
  * page: `term` and `detail` as text, `action.href` as the stored value, and a
  * formatted lone-token detail as the element's stored value. Every other prop
  * keeps its tokens verbatim. Widening that
@@ -101,10 +102,11 @@ import {
   type ComponentListEntry,
 } from './component-slot-walk'
 import { withLinkedRows } from './linked-rows'
+import { addressInScope, propsInScope, typedKeysInScope } from './record-repeat-copy-keys'
 import {
   substituteRecordInComponent,
   substituteScopesInContent,
-  withPlainTextPin,
+  withContentPins,
 } from './record-substitution'
 import {
   filterChildrenForElement,
@@ -228,38 +230,6 @@ export function pageScopeReads(
   }
 }
 
-/** The sentences a copy carries on its own node, resolved as text. */
-const TEXT_KEYS: ReadonlySet<string> = new Set(['title', 'description', 'label'])
-
-/** The addresses and the alternative text a copy carries, resolved to the stored value. */
-const ADDRESS_KEYS: ReadonlySet<string> = new Set(['href', 'src', 'alt'])
-
-/** A copy's props: `data-*` and address strings resolve, every other prop is left as written. */
-function propsInScope(props: RenderProps | undefined, scope: RecordScope): RenderProps | undefined {
-  if (props === undefined) return props
-  return Object.fromEntries(
-    Object.entries(props).map(([key, value]) => [
-      key,
-      (key.startsWith('data-') || ADDRESS_KEYS.has(key)) && typeof value === 'string'
-        ? substituteScopedVars(value, scope.printable)
-        : value,
-    ])
-  )
-}
-
-/** A copy's own typed keys: its sentences as text, its addresses as the stored value. */
-function typedKeysInScope(node: Component, scope: RecordScope): RenderProps {
-  const text = withScopesText(scope.printable)
-  return Object.fromEntries(
-    Object.entries(node).flatMap(([key, value]) => {
-      if (typeof value !== 'string') return []
-      if (TEXT_KEYS.has(key)) return [[key, substituteScopedVars(value, text)]]
-      if (ADDRESS_KEYS.has(key)) return [[key, substituteScopedVars(value, scope.printable)]]
-      return []
-    })
-  )
-}
-
 /**
  * One `description-list` pair inside a copy, resolved as the bound page resolves
  * it: `term` and `detail` are sentences and print as text; `action.href` is an
@@ -283,7 +253,15 @@ function itemInScope(item: unknown, scope: RecordScope): unknown {
     term: fill(term, text),
     ...(detail !== undefined && { detail: fill(detail, text) }),
     ...(formatValue !== undefined && { _formatValue: formatValue }),
-    ...(isFields(action) && { action: { ...action, href: fill(action['href'], scope.printable) } }),
+    ...(isFields(action) && {
+      action: {
+        ...action,
+        href:
+          typeof action['href'] === 'string'
+            ? addressInScope('href', action['href'], scope.printable)
+            : action['href'],
+      },
+    }),
   }
 }
 
@@ -300,9 +278,9 @@ function nodeInScope(entry: ComponentEntry, scope: RecordScope): ComponentEntry 
   const json = node.type === 'code' ? loneTokenJson(node.content, scope) : undefined
   const resolved = substituteScopesInContent(componentField(node, 'content'), scope.printable)
   const own = rewriteComponent(node, {
-    ...typedKeysInScope(node, scope),
+    ...typedKeysInScope(node, scope.printable),
     ...itemsInScope(node, scope),
-    props: withPlainTextPin(propsInScope(node.props, scope), resolved.forcePlainText),
+    props: withContentPins(propsInScope(node.props, scope.printable), resolved),
     content: json ?? resolved.content,
   })
   if (isRepeating(own)) return expandRepeat(own, scope)

@@ -23,11 +23,15 @@
 
 import { Effect } from 'effect'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
+import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
 import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   assignmentScopeKeysOfRule,
   parseAssignmentScopeKey,
+  rulesNameAttributes,
   rulesNameCurrentUser,
   signedOutContext,
   type CurrentUserContext,
@@ -75,7 +79,11 @@ export const loadCurrentUserContext = (
     const email =
       session.email ??
       (rulesNameCurrentUser(rlp, 'email') ? yield* findUserEmailById(session.userId) : undefined)
-    const ctx = yield* loadContextWithKnownEmail({ ...session, email }, rlp)
+    const known = yield* loadContextWithKnownEmail({ ...session, email }, rlp)
+    // A rule reading `$currentUser.attributes.<name>` reads the account's values, fresh.
+    const ctx = rulesNameAttributes(rlp)
+      ? { ...known, attributes: yield* findUserAttributesById(session.userId) }
+      : known
     // A rule reading through a relationship (`app_ref.created_by`) needs the
     // related rows it admits; without `scope` such a rule admits no row.
     return yield* withChainMatches(ctx, rlp, scope)
@@ -114,7 +122,11 @@ export const loadContextWithKnownEmail = (
     const entries = yield* Effect.forEach(
       scopeTables,
       (slug) =>
-        repo.fetchUserAssignments(session.userId, ...scopeArgs(slug)).pipe(
+        rememberedForCaller(
+          { kind: 'assignments', scope: JSON.stringify(scopeArgs(slug)) },
+          session.userId,
+          repo.fetchUserAssignments(session.userId, ...scopeArgs(slug))
+        ).pipe(
           Effect.catch((error) => {
             logError(
               '[PERMISSIONS] Row-level scope lookup failed; denying access for this scope table',
@@ -130,7 +142,9 @@ export const loadContextWithKnownEmail = (
 
     return {
       userId: session.userId,
-      email: session.email,
+      // A guest account's placeholder is no address: a rule naming
+      // `$currentUser.email` matches no row for her, nor across guests.
+      email: readableAddress(session.email) ?? undefined,
       role: session.role,
       isUnrestricted: session.isUnrestricted,
       assignments: new Map(entries),

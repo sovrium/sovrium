@@ -83,7 +83,8 @@ type ToastRenderer = (message: string, variant?: string) => void
 /** The request an action sends for `record`, or none when its target is unresolved. */
 function requestFor(action: AccountRowAction, record: TableRecord): AccountRequest | undefined {
   const id = substituteRecordVars(action.target ?? '$record.id', record)
-  if (id === '' || id.includes('$record.')) return undefined
+  // One value names one account item: a dot segment names none.
+  if (id === '' || id === '.' || id === '..' || id.includes('$record.')) return undefined
   return accountRequest(action.method, id, record)
 }
 

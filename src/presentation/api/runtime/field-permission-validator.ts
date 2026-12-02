@@ -5,18 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import {
-  forbiddenWriteFields,
-  type FieldWriter,
-} from '@/domain/models/app/tables/field-write-permission-service'
+import { hiddenWriteNames } from '@/domain/models/app/tables/field-name-write-validation'
 import type { App } from '@/domain/models/app'
+import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 
 /**
  * Check if user has permission to write to specific fields
  *
- * Returns the fields the caller cannot write to — the shared domain rule
- * (`forbiddenWriteFields`): a field the caller may not read is writable only
- * through an explicit `write` grant. An admin-equivalent role bypasses it.
+ * Returns the names the caller is answered for as fields she may not write
+ * (`hiddenWriteNames`): the fields the shared rule refuses her
+ * (`forbiddenWriteFields` — a field she may not read is writable only through
+ * an explicit `write` grant; an admin-equivalent role bypasses it), a computed
+ * field she may not read, and, on a table holding a field she may neither read
+ * nor write, a name the table does not declare — so every door answers that
+ * name exactly as it answers a field she may not write.
  *
  * @param app - Application configuration
  * @param tableName - Name of the table
@@ -30,5 +32,5 @@ export function validateFieldWritePermissions(
   writer: FieldWriter,
   fields: Readonly<Record<string, unknown>>
 ): readonly string[] {
-  return forbiddenWriteFields(app, tableName, writer, fields)
+  return hiddenWriteNames(app, tableName, writer, fields)
 }

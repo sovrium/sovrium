@@ -1,0 +1,75 @@
+# Everyone who agrees to a follow-up interview is added to the panel as
+# Invited, linked to their response, with an interviewer chosen by their
+# score, and is emailed the link to book a time. Nobody who said yes is lost
+# in the responses table.
+#
+# The interviewer comes from config/tables/researchers.yaml: the researcher
+# with the highest "takes volunteers from score" at or below the volunteer's
+# score. In the demo, Iris (the lead) meets volunteers scoring 13 or more and
+# Kofi everyone else; change the numbers there to change the routing.
+#
+# The link is built on BASE_URL, the address your app is served at (see
+# `env` in app.yaml). With no mail server configured (SMTP_HOST unset, see
+# .env.example) the email is written to the server log instead of being sent.
+name: add-to-panel
+label: New volunteer — add to the panel
+description: Add each respondent who agreed to an interview to the panel, with an interviewer, and send the booking link.
+enabled: true
+trigger:
+  type: record
+  table: research_survey_responses
+  events:
+    - create
+actions:
+  - name: onlyVolunteers
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{trigger.data.record.join_panel}}'
+            operator: equals
+            value: true
+          - field: '{{trigger.data.record.email}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: interviewer
+    type: record
+    operator: list
+    props:
+      table: researchers
+      filter:
+        conditions:
+          - {
+              field: takes_from_score,
+              operator: lessThanOrEqual,
+              value: '{{trigger.data.record.score}}',
+            }
+      sort:
+        - { field: takes_from_score, direction: desc }
+      limit: 1
+  - name: addPanelist
+    type: record
+    operator: create
+    props:
+      table: panel
+      data:
+        name: '{{trigger.data.record.volunteer_name}}'
+        email: '{{trigger.data.record.email}}'
+        response: '{{trigger.data.record.id}}'
+        status: Invited
+        interviewer: '{{interviewer.records.0.account}}'
+  - name: sendBookingLink
+    type: email
+    operator: send
+    props:
+      from: 'Northlight research <research@northlight.example>'
+      to: '{{trigger.data.record.email}}'
+      subject: Choose a time for your interview
+      body: |
+        <p>Hello,</p>
+        <p>Thank you for agreeing to a 30-minute interview about how your team runs
+        research. Pick a time that suits you:</p>
+        <p><a href="$env.BASE_URL/forms/book-an-interview?email={{trigger.data.record.email}}">Choose a time</a></p>
+        <p>Northlight research</p>

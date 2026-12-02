@@ -37,7 +37,6 @@ export const section = defineSection({
         'sovrium',
         'search',
         'search engine',
-        'searchEngine',
         'mode search',
         'client search',
         'full-text search',
@@ -55,12 +54,12 @@ export const section = defineSection({
       slug: 'full-text-search',
       title: 'Full-Text Search',
       description:
-        'What `indexed` and `fullTextSearch` emit into the database, how PostgreSQL and SQLite differ, and which searches read an index.',
+        'What `fullTextSearch` and the derived indexes put in the database, how PostgreSQL and SQLite differ, and which searches read an index.',
       keywords: [
         'sovrium',
         'full-text search',
         'fullTextSearch',
-        'indexed',
+        'derived index',
         'tsvector',
         'GIN index',
         'rich text',

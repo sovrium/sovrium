@@ -5,126 +5,167 @@
     "category": "starter",
     "topics": ["sovrium", "template", "self-hosted", "starter"]
   },
-  "landing-page": {
-    "name": "Landing Page",
-    "description": "A bilingual product landing page with a demo request form.",
+  "airtable": {
+    "name": "Airtable alternative",
+    "description": "Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form.",
+    "category": "tables",
+    "topics": ["sovrium", "template", "self-hosted", "tables", "database"],
+    "archetype": "tables-base",
+    "importFrom": ["airtable"],
+    "replaces": ["crm", "content-calendar"]
+  },
+  "baserow": {
+    "name": "Baserow alternative",
+    "description": "Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.",
+    "category": "tables",
+    "topics": ["sovrium", "template", "self-hosted", "tables", "database", "inventory"],
+    "archetype": "tables-base",
+    "importFrom": ["baserow"],
+    "replaces": ["inventory"]
+  },
+  "google-sheets": {
+    "name": "Google Sheets alternative",
+    "description": "Harbourline Studio: an expense sheet, budgets, workbooks and a monthly report.",
+    "category": "tables",
+    "topics": ["sovrium", "template", "self-hosted", "tables", "spreadsheet", "expenses"],
+    "archetype": "tables-base",
+    "importFrom": ["google-sheets"],
+    "replaces": ["expenses"]
+  },
+  "zite": {
+    "name": "Zite alternative",
+    "description": "Fieldnote Studios: kit loans in linked tables, with an assistant.",
+    "category": "tables",
+    "topics": ["sovrium", "template", "self-hosted", "tables", "internal-tools", "assets", "ai"],
+    "archetype": "tables-base",
+    "importFrom": ["zite"],
+    "replaces": ["assets"]
+  },
+  "typeform": {
+    "name": "Typeform alternative",
+    "description": "Northlight: a one-question-per-screen survey, its results and a panel.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "survey"],
+    "archetype": "forms",
+    "importFrom": ["typeform"]
+  },
+  "tally": {
+    "name": "Tally alternative",
+    "description": "Lumen Labs: a product waitlist with link sources, a score and invites.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "waitlist"],
+    "archetype": "forms",
+    "importFrom": ["tally"]
+  },
+  "google-forms": {
+    "name": "Google Forms alternative",
+    "description": "Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "registration", "events"],
+    "archetype": "forms",
+    "importFrom": ["google-forms"],
+    "replaces": ["events"]
+  },
+  "jotform": {
+    "name": "Jotform alternative",
+    "description": "Brightwell Clinic: a patient intake with upload, signature, review and booking.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "intake", "approvals"],
+    "archetype": "forms",
+    "importFrom": ["jotform"],
+    "replaces": ["helpdesk", "people"]
+  },
+  "fillout": {
+    "name": "Fillout alternative",
+    "description": "Harbor & Co: three hiring forms, link parameters and a candidate pipeline.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "hiring"],
+    "archetype": "forms",
+    "importFrom": ["fillout"]
+  },
+  "microsoft-forms": {
+    "name": "Microsoft Forms alternative",
+    "description": "Meridian: staff requests, a manager approval list and a scored check.",
+    "category": "forms",
+    "topics": ["sovrium", "template", "self-hosted", "forms", "approvals"],
+    "archetype": "forms",
+    "importFrom": ["microsoft-forms"]
+  },
+  "zapier": {
+    "name": "Zapier alternative",
+    "description": "Birch & Co: shop orders from a webhook, a digest, failures, runs kept.",
+    "category": "automations",
+    "topics": ["sovrium", "template", "self-hosted", "automations", "workflows", "webhooks"],
+    "archetype": "automations",
+    "importFrom": ["zapier"],
+    "replaces": ["automation-recipes"]
+  },
+  "make": {
+    "name": "Make alternative",
+    "description": "Ferrybox: support requests routed by filters, parcels iterated, runs kept.",
+    "category": "automations",
+    "topics": [
+      "sovrium",
+      "template",
+      "self-hosted",
+      "automations",
+      "workflows",
+      "router",
+      "webhooks"
+    ],
+    "archetype": "automations",
+    "importFrom": ["make"]
+  },
+  "n8n": {
+    "name": "n8n alternative",
+    "description": "Bramblewood: leads scored, split by IF and Switch, failures caught.",
+    "category": "automations",
+    "topics": [
+      "sovrium",
+      "template",
+      "self-hosted",
+      "automations",
+      "workflows",
+      "webhooks",
+      "error-workflow"
+    ],
+    "archetype": "automations",
+    "importFrom": ["n8n"]
+  },
+  "notion": {
+    "name": "Notion alternative",
+    "description": "Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.",
+    "category": "workspace",
+    "topics": ["sovrium", "template", "self-hosted", "workspace", "wiki", "projects", "mcp"],
+    "archetype": "none",
+    "importFrom": ["notion"],
+    "replaces": ["docs-site", "knowledge-base", "intranet", "mcp-server", "projects"]
+  },
+  "webflow": {
+    "name": "Webflow alternative",
+    "description": "Kestrel & Finch: a studio site with a blog, team, case studies, contact.",
     "category": "website",
-    "topics": ["sovrium", "template", "self-hosted", "website", "landing-page"]
+    "topics": ["sovrium", "template", "self-hosted", "website", "cms", "blog"],
+    "archetype": "none",
+    "importFrom": ["webflow"],
+    "replaces": ["landing-page", "marketing-site", "blog"]
   },
-  "blog": {
-    "name": "Blog",
-    "description": "Field Notes: essays with covers, moderated comments, RSS, scheduling.",
-    "category": "blog",
-    "topics": ["sovrium", "template", "self-hosted", "blog", "cms"]
+  "supabase": {
+    "name": "Supabase alternative",
+    "description": "Fieldbook: a backend with owner-only rows, a private bucket and API keys.",
+    "category": "backend",
+    "topics": ["sovrium", "template", "self-hosted", "backend", "rest-api", "mcp"],
+    "archetype": "none",
+    "importFrom": ["supabase"],
+    "replaces": ["api-only"]
   },
-  "docs-site": {
-    "name": "Docs Site",
-    "description": "A docs website from markdown files: a Docusaurus alternative.",
-    "category": "docs",
-    "topics": ["sovrium", "template", "self-hosted", "docs", "markdown"]
-  },
-  "api-only": {
-    "name": "Task API",
-    "description": "Task API: a REST API called with a key, per-role rules, one landing page.",
-    "category": "apiAi",
-    "topics": ["sovrium", "template", "self-hosted", "api", "headless"],
-    "headless": true
-  },
-  "mcp-server": {
-    "name": "Team knowledge base",
-    "description": "Team knowledge base: documents an assistant reads over MCP, with a key.",
-    "category": "apiAi",
-    "topics": ["sovrium", "template", "self-hosted", "mcp", "ai", "headless"],
-    "headless": true
-  },
-  "crm": {
-    "name": "CRM",
-    "description": "Kestrel CRM: a sales pipeline with forecast, contacts, tasks, assistant.",
+  "retool": {
+    "name": "Retool alternative",
+    "description": "Alder & Pine Supply: customers, orders, refund approvals, a dashboard.",
     "category": "internal",
-    "topics": ["sovrium", "template", "self-hosted", "crm", "sales"]
-  },
-  "projects": {
-    "name": "Projects",
-    "description": "Dashboard, task board, timeline by project, deadline calendar.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "project-management"]
-  },
-  "helpdesk": {
-    "name": "Helpdesk",
-    "description": "A public ticket form, a queue by who holds each ticket, and ratings.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "helpdesk", "support"]
-  },
-  "content-calendar": {
-    "name": "Content Calendar",
-    "description": "Loomwork Content: a month by channel, review approvals, campaigns.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "marketing", "editorial"]
-  },
-  "people": {
-    "name": "People",
-    "description": "HR: a directory with salaries withheld, time off, contracts signed online.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "hr", "e-signature"]
-  },
-  "events": {
-    "name": "Events",
-    "description": "Fieldday Events: what is on with seats left, no-account signup, a waitlist.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "events"]
-  },
-  "assets": {
-    "name": "Assets",
-    "description": "Arden Assets: a register with holders, check-outs, locations, lifecycle.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "inventory", "assets"]
-  },
-  "inventory": {
-    "name": "Inventory",
-    "description": "Brunel Stock: products, stock per warehouse, orders, reorder list.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "inventory", "orders"]
-  },
-  "expenses": {
-    "name": "Expenses",
-    "description": "Halden Expenses: own claims, receipts, in-app approval, repayment.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "expenses", "finance"]
-  },
-  "intranet": {
-    "name": "Intranet",
-    "description": "Halden Intranet: the must-read first, news, people and resources.",
-    "category": "portal",
-    "topics": ["sovrium", "template", "self-hosted", "intranet", "portal"]
-  },
-  "knowledge-base": {
-    "name": "Knowledge Base",
-    "description": "A private company handbook in markdown, with a search and an assistant.",
-    "category": "docs",
-    "topics": ["sovrium", "template", "self-hosted", "knowledge-base", "docs"]
-  },
-  "automation-recipes": {
-    "name": "Automation Recipes",
-    "description": "Automations that run in your own app, with every run kept.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "automations"]
-  },
-  "company-os": {
-    "name": "Company OS",
-    "description": "Orrin OS: pipeline, projects, tickets, team and time off, one client list.",
-    "category": "business",
-    "topics": ["sovrium", "template", "self-hosted", "company-os", "erp"]
-  },
-  "app-starter": {
-    "name": "App starter",
-    "description": "A business-app skeleton: every sign-in way, dashboards, settings, records.",
-    "category": "starter",
-    "topics": ["sovrium", "template", "self-hosted", "starter", "auth", "dashboard"]
-  },
-  "marketing-site": {
-    "name": "Marketing site",
-    "description": "A marketing website built from every marketing block of the library.",
-    "category": "website",
-    "topics": ["sovrium", "template", "self-hosted", "website", "marketing"]
+    "topics": ["sovrium", "template", "self-hosted", "internal-tools", "back-office", "approvals"],
+    "archetype": "none",
+    "importFrom": ["retool-database", "retool-workflows", "retool-classic"],
+    "replaces": ["app-starter", "company-os"]
   }
 }

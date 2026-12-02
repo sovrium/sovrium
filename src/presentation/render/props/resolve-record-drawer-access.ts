@@ -36,11 +36,17 @@ import { toManyLinksRefusedTo } from '@/domain/models/app/tables/related-field-r
 import { reverseRelationsOf } from '@/domain/models/app/tables/reverse-relations-service'
 import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
 import {
+  commentRightsOf,
+  type CommentRights,
+} from '@/presentation/render/resolve/comment-reader-render-gate'
+import {
   componentFields,
   entryAsComponent,
   mapComponentChildren,
   rewriteComponent,
+  type ComponentEntry,
 } from '@/presentation/render/resolve/component-rewrite'
+import { rewriteComponentSlots } from '@/presentation/render/resolve/component-slot-walk'
 import {
   drawerLanguagesFor,
   withDrawerLanguages,
@@ -213,6 +219,8 @@ export interface DrawerHostFacts {
    * may administer accounts.
    */
   readonly console?: { readonly admin: boolean }
+  /** Her comment rights on the table (its Comments tab); absent on a mounted console. */
+  readonly comments?: CommentRights
 }
 
 /** What the reader may read and write on each table linking to `tableName`. */
@@ -275,8 +283,12 @@ const hostFactsFor = (
 ): DrawerHostFacts => {
   const linkedAccess = linkedAccessFor(fieldAccessReaderOf(app, session, caller), tableName)
   const hostApp = caller.hostApp ?? app
+  const facts = callerFacts(app, session, caller.capabilities)
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  const judged = facts.console === undefined && table?.comments !== undefined
   return {
-    ...callerFacts(app, session, caller.capabilities),
+    ...facts,
+    ...(judged ? { comments: commentRightsOf(table, app, session) } : {}),
     ...((hostApp.auth?.scopeTables ?? []).includes(tableName) ? { scoped: true } : {}),
     ...(Object.keys(linkedAccess).length === 0 ? {} : { linkedAccess }),
   }
@@ -287,8 +299,7 @@ const isGenericSheet = (record: Readonly<Record<string, unknown>>): boolean =>
   record['recordFields'] === undefined && record['related'] === undefined
 
 /**
- * Stamp each record-bound drawer with what its reader may read and write
- * (`_drawerFieldAccess`) and, for a generic sheet, the host facts above.
+ * Stamp each record-bound drawer, in any list it sits in, with `_drawerFieldAccess` (+ host facts).
  */
 export function markDrawerFieldAccess(
   components: readonly Component[],
@@ -298,13 +309,10 @@ export function markDrawerFieldAccess(
 ): readonly Component[] {
   const mark = (component: Component): Component => {
     const record = componentFields(component)
-    const withChildren = Array.isArray(component.children)
-      ? mapComponentChildren(component, (children) =>
-          children.map((child) =>
-            typeof child === 'string' ? child : mark(entryAsComponent(child))
-          )
-        )
-      : component
+    const withChildren = rewriteComponentSlots(
+      Array.isArray(component.children) ? mapComponentChildren(component, markAll) : component,
+      markAll
+    )
     const tableName = drawerTable(record)
     if (tableName === undefined) return withChildren
     const access = withDrawerLanguages(
@@ -322,6 +330,8 @@ export function markDrawerFieldAccess(
       },
     })
   }
+  const markAll = (entries: readonly ComponentEntry[]): readonly ComponentEntry[] =>
+    entries.map((child) => (typeof child === 'string' ? child : mark(entryAsComponent(child))))
   return components.map(mark)
 }
 

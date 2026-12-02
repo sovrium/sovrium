@@ -58,6 +58,52 @@ export type PostgresTargetState =
       readonly preExistingRoutines: readonly string[]
     }
 
+/** The archive's uploads handed to a cross-dialect copy (storage key → bytes). */
+export interface ArchivedUploadsInput {
+  readonly files: ReadonlyMap<string, Uint8Array>
+  /** Whether the restored server keeps them in the database, so the copy loads them. */
+  readonly intoDatabase: boolean
+  /**
+   * The folder the files are written to, when the restored server reads its
+   * uploads from it: what their rows record as their store. `undefined` when
+   * it reads them from elsewhere (an object store), and they record none.
+   */
+  readonly folder: string | undefined
+}
+
+/** The archived uploads of a same-dialect restore, by storage key, and where they are written. */
+export interface RestoredUploadsInput {
+  readonly archivedKeys: readonly string[]
+  /** As {@link ArchivedUploadsInput.folder}. */
+  readonly folder: string | undefined
+}
+
+/** What a restore decided of the archived uploads, from the backup's own database. */
+export interface RestoredUploads {
+  /** The uploads written back, their rows re-keyed to the store they are written to. */
+  readonly restored: readonly string[]
+  /** Uploads still in progress or still owed a delete: never written. */
+  readonly leftBehind: readonly string[]
+  /** Uploads nothing in the backup describes: never written, never named. */
+  readonly undescribed: readonly string[]
+  /**
+   * The store of the folder the uploads are written to, decided before
+   * anything is written: the restore writes its mark before the files.
+   */
+  readonly folderStore?: string | undefined
+}
+
+/** What a cross-dialect copy did: rows copied, and the archived uploads left in the backup. */
+export interface CrossDialectCopy {
+  readonly rows: number
+  /** Uploads still in progress or still owed a delete: never loaded, never written. */
+  readonly leftBehind: readonly string[]
+  /** As {@link RestoredUploads.folderStore}. */
+  readonly folderStore?: string | undefined
+  /** Uploads nothing in the backup describes: never loaded, never written, never named. */
+  readonly undescribed: readonly string[]
+}
+
 /** One schema build: the database, the config it builds, and a private scratch directory. */
 export interface SchemaBuildRequest {
   readonly dialect: 'sqlite' | 'postgres'
@@ -66,6 +112,12 @@ export interface SchemaBuildRequest {
   readonly configPath: string
   readonly scratchDirectory: string
 }
+
+/**
+ * One entry of an archive being written: its bytes, or a file on disk read as
+ * the archive is written, `size` being its length when it was measured.
+ */
+export type BackupArchiveEntry = Uint8Array | { readonly path: string; readonly size: number }
 
 /** The config a backup starts from: its declared name and every file it was read from. */
 export interface BackupConfigGraph {
@@ -123,8 +175,16 @@ export class BackupWorkspace extends Context.Service<
     readonly snapshotSqlite: (databasePath: string) => Effect.Effect<Uint8Array, BackupIoError>
     /** Whether an executable of that name is on `PATH`. Never connects to anything. */
     readonly hasExecutable: (name: string) => Effect.Effect<boolean>
-    /** A plain-SQL logical dump of a PostgreSQL database, made by `pg_dump`. */
-    readonly dumpPostgres: (databaseUrl: string) => Effect.Effect<Uint8Array, BackupIoError>
+    /**
+     * Write a plain-SQL logical dump of a PostgreSQL database, made by
+     * `pg_dump`, to a new file at `path` readable by its owner only, without
+     * holding it in memory. Resolves with its size in bytes; a failed dump
+     * leaves no file.
+     */
+    readonly dumpPostgresToFile: (
+      databaseUrl: string,
+      path: string
+    ) => Effect.Effect<number, BackupIoError>
     /**
      * Replay a plain-SQL dump into a PostgreSQL database with `psql`, in one
      * transaction. With `replace`, the app's own objects are dropped first in
@@ -135,6 +195,23 @@ export class BackupWorkspace extends Context.Service<
       dump: Uint8Array,
       replace: boolean
     ) => Effect.Effect<void, BackupIoError>
+    /**
+     * Decide a SQLite backup's archived uploads from its own database (the
+     * archive's bytes, read in memory, nothing written), and answer the
+     * database to write with the restored files re-keyed to their store.
+     */
+    readonly settleSqliteBackupUploads: (
+      database: Uint8Array,
+      uploads: RestoredUploadsInput
+    ) => Effect.Effect<RestoredUploads & { readonly database: Uint8Array }, BackupIoError>
+    /**
+     * Decide a PostgreSQL backup's archived uploads from the database its dump
+     * was just replayed into, and re-key the restored files to their store.
+     */
+    readonly settlePostgresRestoredUploads: (
+      databaseUrl: string,
+      uploads: RestoredUploadsInput
+    ) => Effect.Effect<RestoredUploads, BackupIoError>
     /** How many stored files the database's file catalogue lists. */
     readonly countCatalogueFiles: (
       database:
@@ -143,13 +220,17 @@ export class BackupWorkspace extends Context.Service<
     ) => Effect.Effect<number, BackupIoError>
     /** Hex sha256 of some bytes. */
     readonly sha256: (bytes: Uint8Array) => Effect.Effect<string>
+    /** Hex sha256 of a file's bytes, read from disk as a stream. */
+    readonly sha256File: (path: string) => Effect.Effect<string, BackupIoError>
     /**
      * Write a gzipped tar holding exactly these entries, atomically: a failure
-     * leaves no file at `path`. Resolves with the archive's size in bytes.
+     * leaves no file at `path`. A file entry is read from disk as the archive
+     * is written, and refused when its size is no longer the one given.
+     * Resolves with the archive's size in bytes.
      */
     readonly writeArchive: (
       path: string,
-      entries: ReadonlyMap<string, Uint8Array>
+      entries: ReadonlyMap<string, BackupArchiveEntry>
     ) => Effect.Effect<number, BackupIoError>
     /** Every entry of a tar or tar.gz, or `undefined` when the file is not a readable one. */
     readonly readArchive: (
@@ -164,11 +245,23 @@ export class BackupWorkspace extends Context.Service<
     /** Remove a file or a directory tree; nothing to remove is not an error. */
     readonly removePath: (path: string) => Effect.Effect<void, BackupIoError>
     /**
+     * Write the mark naming `store` into the uploads `folder`, created
+     * exclusively; a mark already there must name the same store.
+     */
+    readonly writeStoreMark: (folder: string, store: string) => Effect.Effect<void, BackupIoError>
+    /**
      * A new directory readable by its owner only (`0700`), for what a
      * cross-dialect restore holds in clear while it works; each run creates a
      * new one. The caller removes it.
      */
     readonly createPrivateDirectory: Effect.Effect<string, BackupIoError>
+    /**
+     * A new directory readable by its owner only (`0700`) INSIDE `parent`,
+     * `parent` created when missing: scratch space on the archive's own disk,
+     * never a temporary file system whose pages count as memory. Each call
+     * creates a new one. The caller removes it.
+     */
+    readonly createScratchDirectory: (parent: string) => Effect.Effect<string, BackupIoError>
     /**
      * Whether the PostgreSQL database is reachable, and every relation it holds
      * outside the catalogue and the installed extensions. Read-only.
@@ -184,17 +277,20 @@ export class BackupWorkspace extends Context.Service<
     /**
      * Copy every row of a SQLite database into a PostgreSQL database whose
      * schema was built from the same config, in one transaction, sequences
-     * continued past the highest number ever issued. With `uploads` (storage
-     * key → bytes), each file is loaded into the database's file table beside
-     * its file record, in the same transaction, and the record rewritten to say
-     * the database holds it; a file without a record, or a locally stored
-     * record without its file, stops the copy.
+     * continued past the highest number ever issued. An upload still in
+     * progress is not copied, and its bytes, like bytes still owed a delete,
+     * are left in the backup: `leftBehind` names them for the caller, which
+     * must not write them either. So are bytes nothing in the backup describes,
+     * named apart in `undescribed`. When `uploads.intoDatabase`, each stored
+     * file is loaded into the database's file table beside its file record, in
+     * the same transaction, and the record rewritten to say the database holds
+     * it; a locally stored record without its file stops the copy.
      */
     readonly copySqliteToPostgres: (
       sqlitePath: string,
       databaseUrl: string,
-      uploads: ReadonlyMap<string, Uint8Array> | undefined
-    ) => Effect.Effect<number, CrossDialectCopyFailure>
+      uploads: ArchivedUploadsInput
+    ) => Effect.Effect<CrossDialectCopy, CrossDialectCopyFailure>
     /**
      * Return a PostgreSQL database a failed restore built into to empty: drop
      * only the schemas, relations and routines the restore created (the

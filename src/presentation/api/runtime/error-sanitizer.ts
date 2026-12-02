@@ -9,31 +9,24 @@ import {
   classifyDriverFailure,
   type CallerInputRejectionClass,
 } from '@/domain/errors/driver-failure'
+import {
+  SOURCE_REFUSED_WRITE_MESSAGE,
+  SOURCE_UNAVAILABLE_MESSAGE,
+} from '@/domain/errors/table-source-error'
 import { transactionConflictOf } from '@/domain/errors/transaction-conflict-error'
 import { NOT_FOUND_ERROR, NOT_FOUND_MESSAGE } from '@/domain/models/api/error'
 import { logDebug } from '@/infrastructure/logging/logger'
 import {
   constraintAnswer,
+  triggerRefusalAnswer,
   VALUE_REFUSAL_ANSWERS,
   type AnsweredFieldError,
 } from './error-sanitizer-answers'
 import { DEFAULT_SANITIZER_LOG, logAnsweredError, type SanitizerLog } from './error-sanitizer-log'
+import { getStatusCode, type ErrorCode } from './error-status-code'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
-/**
- * Sanitized error codes for client responses
- *
- * These codes are safe to expose to clients and map to standard HTTP status codes.
- */
-export type ErrorCode =
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'VALIDATION_ERROR'
-  | 'CONFLICT'
-  | 'RATE_LIMITED'
-  | 'INTERNAL_ERROR'
-  | 'SERVICE_UNAVAILABLE'
+export { getStatusCode, type ErrorCode } from './error-status-code'
 
 /**
  * Sanitized error response for clients
@@ -71,21 +64,12 @@ export const statusOf = (answer: SanitizedError): ContentfulStatusCode =>
   answer.status ?? getStatusCode(answer.code)
 
 /**
- * Check if error indicates "not found".
- *
- * Single canonical answer to "is this a 404?" used by both the API error
- * sanitizer and storage download routes. Detects:
- *
- * - Generic message text: "not found", "access denied" (treated as 404 to
- *   avoid leaking the existence of protected resources)
- * - S3 SDK errors via name+message: `NoSuchKey` (name) and "The specified
- *   key does not exist." (message)
- * - Local filesystem ENOENT: "ENOENT" anywhere in name or message
- * - Other adapter conventions: "key does not exist"
- *
- * Both error name and message are inspected because the S3 SDK puts the
- * error class on `error.name` ("NoSuchKey"), while local/bytea adapters
- * encode the failure in the message text.
+ * Check if error indicates "not found": the single canonical answer to "is
+ * this a 404?" for the API error sanitizer and the storage download routes.
+ * It reads the message ("not found"; "access denied", so a protected resource
+ * is never told apart from a missing one; "key does not exist"; "ENOENT") and
+ * the error's name (`NoSuchKey`, `ENOENT`): the S3 SDK names its class, while
+ * the local and bytea adapters word the failure in the message.
  */
 export function isNotFoundError(error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error)).toLowerCase()
@@ -174,9 +158,8 @@ function extractActualError(error: unknown): ErrorObject {
       const jsonRep = errorObj.toJSON()
       if (jsonRep?.cause?.failure) {
         const actualError = jsonRep.cause.failure
-        logDebug(
-          `[API Error - extracted from toJSON cause.failure] _tag=${actualError._tag} message=${actualError.message} details=${JSON.stringify(actualError.details)}`
-        )
+        // The tag alone: a message can be a trigger's sentence or the caller's input.
+        logDebug(`[API Error - extracted from toJSON cause.failure] _tag=${actualError._tag}`)
         return actualError
       }
     } catch (e) {
@@ -187,13 +170,51 @@ function extractActualError(error: unknown): ErrorObject {
   return errorObj
 }
 
-/** Map tagged error to sanitized response */
 /** The one 404 answer: a denial, a missing row and a missing table read alike (S1). */
 const NOT_FOUND_ANSWER = {
   error: NOT_FOUND_ERROR,
   code: 'NOT_FOUND',
   message: NOT_FOUND_MESSAGE,
 } as const satisfies SanitizedError
+
+/** An outside table's source, down or refusing: answered without its own words. */
+const SOURCE_UNAVAILABLE_ANSWER = {
+  error: 'Service Unavailable',
+  code: 'SOURCE_UNAVAILABLE',
+  message: SOURCE_UNAVAILABLE_MESSAGE,
+} as const satisfies SanitizedError
+
+const SOURCE_ANSWERS: Readonly<Record<string, SanitizedError>> = {
+  SourceUnavailable: SOURCE_UNAVAILABLE_ANSWER,
+  SourceTimedOut: SOURCE_UNAVAILABLE_ANSWER,
+  SourceRefusedStatement: SOURCE_UNAVAILABLE_ANSWER,
+  SourceRefusedWrite: {
+    error: 'Conflict',
+    code: 'SOURCE_REFUSED_WRITE',
+    message: SOURCE_REFUSED_WRITE_MESSAGE,
+  },
+}
+
+/** Answers whose status is not their code's: a database function timed out (504) or busy (503). */
+const unavailable =
+  (error: string, status: 503 | 504) =>
+  (actual: ErrorObject): SanitizedError => ({
+    error,
+    code: 'SERVICE_UNAVAILABLE',
+    message: actual.message ?? error,
+    status,
+  })
+const UNAVAILABLE_ANSWERS: Readonly<Record<string, (error: ErrorObject) => SanitizedError>> = {
+  DatabaseFunctionTimeoutError: unavailable('Gateway Timeout', 504),
+  DatabaseFunctionBusyError: unavailable('Service Unavailable', 503),
+  CodeReadModelBusyError: unavailable('Service Unavailable', 503),
+}
+
+/** The internal error, whatever the cause: a function body's failure, an unreadable secret. */
+const INTERNAL_FAULT_TAGS: ReadonlySet<string> = new Set([
+  'DatabaseFunctionFailedError',
+  'DatabaseSecretUnreadableError',
+])
 
 function mapTaggedError(errorTag: string, actualError: ErrorObject): SanitizedError | undefined {
   const valueRefusal = VALUE_REFUSAL_ANSWERS[errorTag]
@@ -313,6 +334,9 @@ function mapDriverFailure(error: unknown): ClassifiedAnswer | undefined {
     }
     case 'operator':
       return serverSide(INTERNAL_ERROR)
+    // A trigger the app declared refused the write: its sentence, as the operator wrote it.
+    case 'trigger-refusal':
+      return { answer: triggerRefusalAnswer(failure.message), callerSide: 'trigger-refusal' }
     case 'application':
       return undefined
   }
@@ -323,8 +347,13 @@ function classifyError(error: unknown): ClassifiedAnswer {
   const actualError = extractActualError(error)
   const errorTag = actualError._tag
   // Known safe error types — every one of them a 4xx about the request.
-  const tagged = errorTag ? mapTaggedError(errorTag, actualError) : undefined
+  const tagged = errorTag
+    ? (SOURCE_ANSWERS[errorTag] ??
+      UNAVAILABLE_ANSWERS[errorTag]?.(actualError) ??
+      mapTaggedError(errorTag, actualError))
+    : undefined
   if (tagged) return { answer: tagged, callerSide: `tagged:${errorTag}` }
+  if (errorTag !== undefined && INTERNAL_FAULT_TAGS.has(errorTag)) return serverSide(INTERNAL_ERROR)
   // Classify against the database driver BEFORE any message-shaped matching:
   // a constraint rejection gets the status that describes it (identically on
   // both dialects), and any other driver failure stays an alertable 500.
@@ -366,33 +395,4 @@ export function sanitizeError(
   const answered = `${statusOf(answer)} ${answer.code}`
   logAnsweredError({ error, requestId, answered, callerSide }, log)
   return answer
-}
-
-/**
- * Get HTTP status code for error code
- *
- * Maps sanitized error codes to appropriate HTTP status codes.
- *
- * @param code - The error code
- * @returns HTTP status code
- */
-export function getStatusCode(code: ErrorCode): ContentfulStatusCode {
-  switch (code) {
-    case 'UNAUTHORIZED':
-      return 401
-    case 'FORBIDDEN':
-      return 403
-    case 'NOT_FOUND':
-      return 404
-    case 'VALIDATION_ERROR':
-      return 400
-    case 'CONFLICT':
-      return 409
-    case 'RATE_LIMITED':
-      return 429
-    case 'INTERNAL_ERROR':
-      return 500
-    case 'SERVICE_UNAVAILABLE':
-      return 503
-  }
 }

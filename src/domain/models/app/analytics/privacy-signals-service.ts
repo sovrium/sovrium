@@ -6,97 +6,40 @@
  */
 
 import { serializeJsonForScript } from '@/domain/kernel/sanitize/json-script-serialization'
-import type { BuiltInAnalytics } from './analytics'
 
 /**
- * Which browser privacy signals the built-in analytics honours.
- *
- * Both default to `true`: an unset option behaves exactly like the documented
- * default, in the shorthand `analytics: true` and in an object omitting the key.
- */
-export type PrivacySignalSettings = {
-  readonly respectDoNotTrack: boolean
-  readonly respectGlobalPrivacyControl: boolean
-}
-
-/**
- * Resolves the two privacy-signal options to their effective values.
- *
- * Every road a visitor event takes (page views, outbound clicks, short-link
- * clicks, QR scans, and the trackers a page inlines) reads its settings here,
- * so no road can default differently from another.
- */
-export function resolvePrivacySignals(
-  analytics: BuiltInAnalytics | undefined
-): PrivacySignalSettings {
-  const settings = typeof analytics === 'object' ? analytics : undefined
-  return {
-    respectDoNotTrack: settings?.respectDoNotTrack ?? true,
-    respectGlobalPrivacyControl: settings?.respectGlobalPrivacyControl ?? true,
-  }
-}
-
-/**
- * Whether a request carries a signal the settings say to honour.
+ * Whether a request carries a browser privacy signal: Do Not Track (`DNT: 1`)
+ * or Global Privacy Control (`Sec-GPC: 1`). Both are honoured on every app and
+ * every road a visitor event takes (page views, outbound clicks, short-link
+ * clicks, QR scans, form submissions); no option turns either off.
  *
  * Only the exact value `1` is a signal, for `DNT` and `Sec-GPC` alike: `0`, an
  * empty value or a missing header is recorded like any other request.
  *
- * @param settings - The effective settings, from {@link resolvePrivacySignals}
+ * The server-side twin of {@link BROWSER_SIGNAL_TEST}.
+ *
  * @param header - Reads one request header by name
  */
-export function requestDeclinesTracking(
-  settings: PrivacySignalSettings,
-  header: (name: string) => string | undefined
-): boolean {
-  if (settings.respectDoNotTrack && header('DNT') === '1') return true
-  return settings.respectGlobalPrivacyControl && header('Sec-GPC') === '1'
+export function requestDeclinesTracking(header: (name: string) => string | undefined): boolean {
+  return header('DNT') === '1' || header('Sec-GPC') === '1'
 }
 
 /**
- * Whether a request carries a privacy signal the app's analytics settings
- * honour: {@link requestDeclinesTracking} over {@link resolvePrivacySignals},
- * for a road that holds the app's `analytics` value rather than resolved settings.
- *
- * @param analytics - The app's `analytics` value
- * @param header - Reads one request header by name
- */
-export function trackingDeclinedUnder(
-  analytics: BuiltInAnalytics | undefined,
-  header: (name: string) => string | undefined
-): boolean {
-  return requestDeclinesTracking(resolvePrivacySignals(analytics), header)
-}
-
-/**
- * The first statement of every tracker the engine emits: it stops the script
- * before anything is sent when the browser reports a signal the settings
- * honour. The client-side twin of {@link requestDeclinesTracking}, shared so
- * the inlined tracker and `/assets/analytics.js` cannot drift apart.
- *
- * `navigator.doNotTrack` reports the string `"1"`; `navigator.globalPrivacyControl`
- * reports the boolean `true`.
- */
-export function trackerPrivacyGuard(settings: PrivacySignalSettings): string {
-  return `${browserSignalDeclarations(settings)}
-if(${BROWSER_SIGNAL_TEST})return;`
-}
-
-/**
- * Declares `D` and `G`, the two settings {@link BROWSER_SIGNAL_TEST} reads, as
- * literal booleans.
- */
-export function browserSignalDeclarations(settings: PrivacySignalSettings): string {
-  return `var D=${settings.respectDoNotTrack};var G=${settings.respectGlobalPrivacyControl};`
-}
-
-/**
- * The expression, over `D` and `G`, that is true when the browser reports a
- * privacy signal the settings honour. The tracker stops on it, and the
+ * The expression that is true when the browser reports a privacy signal:
+ * `navigator.doNotTrack` reports the string `"1"`, and
+ * `navigator.globalPrivacyControl` the boolean `true`. The client-side twin of
+ * {@link requestDeclinesTracking}: the tracker stops on it, and the
  * `consent-choice` control disables itself on it, so both read the same rule.
  */
 export const BROWSER_SIGNAL_TEST =
-  '(D&&navigator.doNotTrack==="1")||(G&&navigator.globalPrivacyControl===true)'
+  'navigator.doNotTrack==="1"||navigator.globalPrivacyControl===true'
+
+/**
+ * The first statement of every tracker the engine emits: it stops the script
+ * before anything is sent when the browser reports a privacy signal. Shared so
+ * the inlined tracker and `/assets/analytics.js` cannot drift apart.
+ */
+export const TRACKER_PRIVACY_GUARD = `if(${BROWSER_SIGNAL_TEST})return;`
 
 /**
  * The browser-storage key a visitor's own choice is kept under, shared by
@@ -158,7 +101,7 @@ export function trackerConsentHoldReader(hold: TrackerConsentHold): string {
  *
  * Any failure (storage blocked, an absent or malformed value) answers `false`:
  * only an explicit `denied` stops the tracker. The privacy signals are judged
- * separately, by {@link trackerPrivacyGuard}, and win over a stored `granted`.
+ * separately, by {@link TRACKER_PRIVACY_GUARD}, and win over a stored `granted`.
  */
 export function trackerConsentReader(): string {
   return `var K=function(){try{return JSON.parse(localStorage.getItem(${serializeJsonForScript(CONSENT_STORAGE_KEY)})).purposes.analytics==="denied"}catch(e){return false}};`

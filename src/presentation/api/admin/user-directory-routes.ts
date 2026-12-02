@@ -28,6 +28,7 @@ import {
   appListsUserDirectory,
   pickedPersonFieldNames,
 } from '@/domain/models/app/tables/fields/field-types/user/user-directory-need-service'
+import { candidateRolesOf } from '@/domain/models/app/tables/fields/field-types/user/user-field-candidates-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound, unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
@@ -38,9 +39,9 @@ import type { Context, Hono } from 'hono'
 /**
  * `GET /api/users/directory` — the candidate source for a `user` field picker.
  *
- * A `user` field emits a foreign key to the Better Auth user table and nothing
- * else: `UserFieldSchema` declares only `type` and `allowMultiple`, so there is
- * no schema-level candidate configuration to consult. Before this endpoint the
+ * A `user` field holds Better Auth account ids; the only candidate
+ * configuration it declares is `candidates.roles`, which a picker reaches by
+ * naming its field (below). Before this endpoint the
  * SSR `UserInput` rendered an EMPTY `<select>` under a JSDoc promising that
  * "the runtime populates `<option>` entries on hydration" — no consumer of that
  * marker existed. This is that runtime.
@@ -80,6 +81,12 @@ import type { Context, Hono } from 'hono'
  * The narrowing is part of the query, so the presence filter and `?q=` search
  * reach no one outside it either. An admin-equivalent role, and every caller of
  * an app without scope tables, is listed every pickable account.
+ *
+ * A picker serving one field names it, `?table=<table>&field=<field>`: the
+ * listing then narrows to that field's `candidates` roles, inside whatever the
+ * caller may list. Naming a field she may not write, a field that is not a
+ * `user` field, or a table or field the app does not have is answered the
+ * 404, before anyone is read. Entries never carry a role.
  *
  * ## Where the query lives
  *
@@ -132,16 +139,20 @@ const isShownPresence = (app: App, readerId: string) =>
   })
 
 /**
- * Whether the reader needs the directory to pick a person, other than through
- * presence: a page of the app lists it, or she may create or update records of
- * a table holding a `user` field she may write — judged by the records API's
- * own evaluators, over her role, her groups and, under row-level rules, her
- * assignment roles for the table, and over her role and groups for the field.
+ * Whether the reader may write at least one of the `user` fields `fieldsOf`
+ * names in one of `tables`: she may create or update records of the table —
+ * judged by the records API's own evaluators, over her role, her groups and,
+ * under row-level rules, her assignment roles for the table — and her role and
+ * groups may write the field. A reader whose identity cannot be read may write
+ * none.
  */
-const needsDirectory = (app: App, readerId: string) =>
+const writesPersonField = (
+  app: App,
+  readerId: string,
+  tables: readonly NonNullable<App['tables']>[number][],
+  fieldsOf: (table: NonNullable<App['tables']>[number]) => readonly string[]
+) =>
   Effect.gen(function* () {
-    if (appListsUserDirectory(app)) return true
-    const tables = (app.tables ?? []).filter((table) => pickedPersonFieldNames(table).length > 0)
     if (tables.length === 0) return false
     const underRowRules = tables.some((table) => table.rowLevelPermissions !== undefined)
     // effect-swallow: a caller whose identity cannot be read shows no need; she is answered the 404.
@@ -161,12 +172,46 @@ const needsDirectory = (app: App, readerId: string) =>
         hasUpdatePermissionForRoles(table, roles, app)
       return (
         writesRecords &&
-        pickedPersonFieldNames(table).some(
+        fieldsOf(table).some(
           (field) =>
             forbiddenWriteFields(app, table.name, { role, groups }, { [field]: true }).length === 0
         )
       )
     })
+  })
+
+/**
+ * Whether the reader needs the directory to pick a person, other than through
+ * presence: a page of the app lists it, or she may write a `user` field of a
+ * table ({@link writesPersonField}).
+ */
+const needsDirectory = (app: App, readerId: string) =>
+  Effect.gen(function* () {
+    if (appListsUserDirectory(app)) return true
+    const tables = (app.tables ?? []).filter((table) => pickedPersonFieldNames(table).length > 0)
+    return yield* writesPersonField(app, readerId, tables, pickedPersonFieldNames)
+  })
+
+/**
+ * The narrowing a picker asks for with `?table=<table>&field=<field>`: the
+ * candidate roles of that `user` field (`undefined` when it names none),
+ * `'refused'` when the table or the field does not exist, the field is no
+ * `user` field, or the reader may not write it — answered the 404, before
+ * anyone is read — and `'none'` when the request names no field. Naming a
+ * field only ever narrows: it never lists anyone the reader could not list.
+ */
+const fieldNarrowingOf = (c: Context, app: App, readerId: string) =>
+  Effect.gen(function* () {
+    const tableName = c.req.query('table')
+    const fieldName = c.req.query('field')
+    if (tableName === undefined && fieldName === undefined) return 'none' as const
+    const table = (app.tables ?? []).find((candidate) => candidate.name === tableName)
+    const field = table?.fields.find((candidate) => candidate.name === fieldName)
+    if (table === undefined || field === undefined || field.type !== 'user') {
+      return 'refused' as const
+    }
+    const writes = yield* writesPersonField(app, readerId, [table], () => [field.name])
+    return writes ? { roles: candidateRolesOf(field) } : ('refused' as const)
   })
 
 /**
@@ -241,7 +286,7 @@ function onlineAskedBy(raw: string | undefined): boolean | undefined {
 }
 
 /**
- * `GET /api/users/directory?q=&limit=&filter=`
+ * `GET /api/users/directory?q=&limit=&filter=&table=&field=`
  */
 const handleDirectory = (c: Context, app: App): Promise<Response> | Response => {
   const session = getSessionContext(c)
@@ -252,8 +297,11 @@ const handleDirectory = (c: Context, app: App): Promise<Response> | Response => 
 /** Who asks decides who is listed; what is listed leaves through the directory's contract. */
 const directoryProgram = (c: Context, app: App, readerId: string) =>
   Effect.gen(function* () {
+    const narrowing = yield* fieldNarrowingOf(c, app, readerId)
+    if (narrowing === 'refused') return notFound(c)
     const shown = yield* isShownPresence(app, readerId)
-    if (!shown && !(yield* needsDirectory(app, readerId))) return notFound(c)
+    const needed = narrowing !== 'none' || shown || (yield* needsDirectory(app, readerId))
+    if (!needed) return notFound(c)
 
     const term = c.req.query('q')?.trim()
     const limit = resolveLimit(c.req.query('limit'))
@@ -277,6 +325,7 @@ const directoryProgram = (c: Context, app: App, readerId: string) =>
           term,
           limit,
           scope,
+          roles: narrowing === 'none' ? undefined : narrowing.roles,
           ids:
             online === undefined ? undefined : { within: online, ids: people.onlineOf(app.name) },
         })

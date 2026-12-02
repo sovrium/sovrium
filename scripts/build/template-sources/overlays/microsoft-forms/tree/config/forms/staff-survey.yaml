@@ -1,0 +1,45 @@
+# The 2026 staff survey, open through October 2026 and closed since. It is
+# kept so a link to it from an old email still says something useful: after
+# its end date the address shows the closed page below, and a late answer is
+# refused. To run next year's survey, copy this file, give it a new name and
+# new dates.
+#
+# Anonymous: the answers table names nobody (config/tables/), and only a
+# manager or a reviewer reads it. A sign-in is still asked, so only staff
+# answer.
+id: 4
+name: staff-survey
+title: Staff survey 2026
+description: Ten minutes on how the year went for you. Answers are anonymous.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+submitTo:
+  table: staff_survey_responses
+availability:
+  opensAt: '2026-10-01T00:00:00Z'
+  closesAt: '2026-10-31T23:59:59Z'
+  closedPage:
+    title: The 2026 staff survey has closed
+    message: Thank you to the 64 people who answered in October. The results go to every team in December.
+    cta: { label: Back to the desk, href: / }
+display:
+  submitLabel: Send my answers
+fields:
+  - kind: table-field
+    column: team
+    label: Your team
+    required: true
+  - kind: table-field
+    column: workload
+    label: How was your workload this year?
+    helpText: 1 far too light, 5 far too heavy.
+  - kind: table-field
+    column: one_change
+    label: One thing you would change next year
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your answers are in, with no name attached.
+  actions:
+    - { label: Back to the desk, action: navigate, url: / }

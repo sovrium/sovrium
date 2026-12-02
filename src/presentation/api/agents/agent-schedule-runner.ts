@@ -27,7 +27,7 @@
  * envelope belongs to the route, the work belongs here.
  */
 
-import { Effect, Option } from 'effect'
+import { Effect } from 'effect'
 import { dispatchAgentAction } from '@/application/use-cases/agents/agent-action-dispatch'
 import {
   runAgentTurnToEnd,
@@ -44,10 +44,11 @@ import {
   acquireConcurrencySlot,
   releaseConcurrencySlot,
 } from '@/infrastructure/ai/agents/agent-limits'
-import { logError } from '@/infrastructure/logging/logger'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import { recordAgentActivity } from './agent-activity-log'
 import { recordFeedAction } from './approval-store-access'
+import type { AgentCallRefused } from '@/application/ports/services/ai-service'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
@@ -62,6 +63,12 @@ const SCHEDULE_MAX_STEPS = 10
 export type ScheduledRunOutcome = (
   | { readonly kind: 'completed' }
   | { readonly kind: 'pending_approval'; readonly approvalId: string }
+  | {
+      /** A model call the agent's day refused: before the first, nothing ran or was recorded. */
+      readonly kind: 'refused'
+      readonly refused: AgentCallRefused
+      readonly beforeFirstCall: boolean
+    }
 ) & {
   /** Actions the run took past the agent's rate and window gates — each charged as it passed. */
   readonly actionsCharged: number
@@ -73,12 +80,26 @@ const chargedActions = (turn: AgentTurnResult | undefined): number =>
     (result) => isAgentActionName(result.name) && result.outcome !== 'denied'
   ).length
 
-/** The scheduled run itself, on the agent runtime; `undefined` when it could not run. */
-const scheduledTurn = (agent: Agent, taskPrompt: string, app: App) =>
+/**
+ * Charge each model call of a run a member started by hand to her allowance
+ * (`limits.perMember`); the schedule's own runs pass none and count toward no member.
+ */
+type MemberCharge = ((tokens: number) => Effect.Effect<void>) | undefined
+
+/** How a scheduled run ended: its turn, the call the agent's day refused, or neither (a failure). */
+interface ScheduledTurn {
+  readonly turn?: AgentTurnResult | undefined
+  readonly refused?: AgentCallRefused | undefined
+  readonly beforeFirstCall?: boolean | undefined
+}
+
+/** The scheduled run itself, on the agent runtime, each model call admitted by the agent's day. */
+const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, chargeMember: MemberCharge) =>
   runAgentTurnToEnd({
     surface: 'schedule',
     agent,
     app,
+    chargeMember,
     tools: {
       runAction: (action, props) =>
         dispatchAgentAction({ app, agentName: agent.name, action, props }),
@@ -89,17 +110,19 @@ const scheduledTurn = (agent: Agent, taskPrompt: string, app: App) =>
     ],
     toolDefinitions: buildAgentActionTools(agent),
     maxSteps: SCHEDULE_MAX_STEPS,
-    model: { model: agent.model, temperature: agent.temperature, maxTokens: agent.maxTokens },
+    model: { temperature: agent.temperature, maxTokens: agent.maxTokens },
   }).pipe(
-    Effect.asSome,
+    Effect.map((turn): ScheduledTurn => ({ turn, refused: turn.refused, beforeFirstCall: false })),
+    Effect.catchTag('AgentCallRefused', (refused) =>
+      Effect.succeed<ScheduledTurn>({ refused, beforeFirstCall: true })
+    ),
     Effect.tapCause((cause) =>
       Effect.sync(() => {
         logError('[agents] scheduled run failed', cause, { agent: agent.name })
       })
     ),
     // effect-swallow: a run whose provider failed is still a run the schedule fired — it is recorded like any other, and the failure is logged above.
-    Effect.catchCause(() => Effect.succeedNone),
-    Effect.map(Option.getOrUndefined)
+    Effect.catchCause(() => Effect.succeed<ScheduledTurn>({}))
   )
 
 /**
@@ -109,14 +132,32 @@ const scheduledTurn = (agent: Agent, taskPrompt: string, app: App) =>
  * starts at once, and only an action the agent's approval rule covers waits for
  * a human — the run's outcome is then `pending_approval`, naming it.
  *
- * The run is charged to the agent's daily token budget and recorded on the
+ * The run is charged to the agent's daily token budget, and to the allowance
+ * of the member who started it by hand when `chargeMember` is given, and recorded on the
  * activity feeds as `agent.scheduled`; each action it took is recorded as
  * itself. The caller owns the concurrency slot.
  */
-export const scheduledAgentTask = (agent: Agent, taskPrompt: string, app: App | undefined) =>
+export const scheduledAgentTask = (
+  agent: Agent,
+  taskPrompt: string,
+  app: App | undefined,
+  chargeMember?: MemberCharge
+) =>
   Effect.gen(function* () {
     const agentName = agent.name
-    const turn = app === undefined ? undefined : yield* scheduledTurn(agent, taskPrompt, app)
+    const ran: ScheduledTurn =
+      app === undefined ? {} : yield* scheduledTurn(agent, taskPrompt, app, chargeMember)
+    // Refused before its first call, the run did nothing: nothing is recorded.
+    if (ran.refused !== undefined && ran.beforeFirstCall === true) {
+      const skipped: ScheduledRunOutcome = {
+        kind: 'refused',
+        refused: ran.refused,
+        beforeFirstCall: true,
+        actionsCharged: 0,
+      }
+      return skipped
+    }
+    const { turn } = ran
 
     yield* recordAgentActivity({
       actorName: agentName,
@@ -134,6 +175,15 @@ export const scheduledAgentTask = (agent: Agent, taskPrompt: string, app: App | 
 
     const pending = turn?.toolResults.find((result) => result.approvalId !== undefined)
     const actionsCharged = chargedActions(turn)
+    if (ran.refused !== undefined) {
+      const refused: ScheduledRunOutcome = {
+        kind: 'refused',
+        refused: ran.refused,
+        beforeFirstCall: false,
+        actionsCharged,
+      }
+      return refused
+    }
     const outcome: ScheduledRunOutcome =
       pending?.approvalId === undefined
         ? { kind: 'completed', actionsCharged }
@@ -167,7 +217,13 @@ export const fireAgentSchedule = async (
   if (!acquireConcurrencySlot(agent.name, limits.maxConcurrentTasks)) return
   try {
     // The one run site of this directory: a cron tick has no request to run on.
-    await runOnDomain(services, scheduledAgentTask(agent, schedule.taskPrompt, app))
+    const outcome = await runOnDomain(services, scheduledAgentTask(agent, schedule.taskPrompt, app))
+    // A firing the agent's day refused before its first call is skipped: no model call, no row.
+    if (outcome.kind === 'refused' && outcome.beforeFirstCall) {
+      logWarning(`[agents] scheduled run skipped: ${outcome.refused.message}`, {
+        agent: agent.name,
+      })
+    }
   } finally {
     releaseConcurrencySlot(agent.name)
   }

@@ -21,6 +21,9 @@ import { validateLanguageSubdirectory } from '@/domain/models/app/languages/lang
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { isPublicArticle } from '@/domain/models/app/pages/content-dir-access'
 import { isPublicPage } from '@/domain/models/app/pages/is-public'
+import { opensOnePage } from '@/domain/models/app/pages/page-access-check'
+import { isPagePublishedIn } from '@/domain/models/app/pages/page-languages-service'
+import { isPageInSitemap } from '@/domain/models/app/pages/sitemap-builder'
 import type { App, Page } from '@/domain/models/app'
 
 /**
@@ -119,11 +122,14 @@ const CONTENT_DIR_READ_CONCURRENCY = 4
 const pagesForLanguage = (app: App, language: string | undefined): readonly Page[] => {
   const pages = (app.pages ?? []).filter(isPublicPage)
   if (language === undefined) return pages
-  return pages.filter((page) =>
-    pageRoutePatterns(page.path).some((path) => {
-      const declared = validateLanguageSubdirectory(app, path)
-      return declared === undefined || declared === language
-    })
+  return pages.filter(
+    (page) =>
+      // A page not published in this language is a draft there, absent from its index.
+      isPagePublishedIn(page, app.languages, language) &&
+      pageRoutePatterns(page.path).some((path) => {
+        const declared = validateLanguageSubdirectory(app, path)
+        return declared === undefined || declared === language
+      })
   )
 }
 
@@ -202,13 +208,15 @@ const configPageAddresses = (
       if (!declaresLanguageSegment(path)) return [path]
       return routeLanguage === undefined ? [] : [withLanguagePrefix(routeLanguage, path)]
     })
-    .filter((path) => !path.includes(':') && !path.includes('*'))
+    .filter(opensOnePage)
 }
 
 /**
  * The `- [title](path): description` bullets of the config pages section: the
- * public pages with no `contentDir` that declare a `meta.description`, which is
- * the author's statement that the page deserves a line. Empty unless the app
+ * pages the sitemap lists (`isPageInSitemap`, so a `noindex` page, a
+ * `sitemap: false` page or a `/_` page is left out of both) with no `contentDir`
+ * that declare a `meta.description`, which is the author's statement that the
+ * page deserves a line. Empty unless the app
  * opts in with `llms.includeConfigPages`, so an index that does not ask for
  * them is unchanged. Title and description resolve `$t:` in the route language.
  */
@@ -221,7 +229,7 @@ const configPageBullets = (
   if (app.llms?.includeConfigPages !== true) return []
   const translate = (text: string): string =>
     resolveTranslationPattern(text, language ?? app.languages?.default ?? '', app.languages)
-  return pages.flatMap((page) => {
+  return pages.filter(isPageInSitemap).flatMap((page) => {
     const description = page.meta?.description
     if (page.contentDir !== undefined || page.meta === undefined || description === undefined) {
       return []

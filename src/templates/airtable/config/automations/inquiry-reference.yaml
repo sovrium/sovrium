@@ -1,0 +1,32 @@
+# Every inquiry gets a short reference to quote on the phone, INQ followed by
+# four digits. A code step works it out from the record's number, which shows
+# how to put a few lines of TypeScript between two steps when no ready-made
+# step does what you need. The code runs in a sandbox with no network and no
+# file access.
+name: inquiry-reference
+label: New inquiry — give it a reference
+description: Give each new inquiry a reference such as INQ-0042, worked out by a code step.
+enabled: true
+trigger:
+  type: record
+  table: inquiries
+  events: [create]
+actions:
+  - name: makeReference
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { id: '{{trigger.data.record.id}}' }
+      code: |
+        async function execute(context) {
+          const digits = String(context.inputData.id).padStart(4, '0').slice(-4)
+          return { reference: `INQ-${digits}` }
+        }
+  - name: saveReference
+    type: record
+    operator: update
+    props:
+      table: inquiries
+      id: '{{trigger.data.record.id}}'
+      data:
+        reference: '{{makeReference.result.reference}}'

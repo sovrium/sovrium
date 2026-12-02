@@ -37,19 +37,51 @@ import {
 import { BUILT_IN_ROLES, BUILT_IN_ROLE_LEVELS } from '@/domain/models/app/auth/roles/role'
 import type { OrganizationTeamMembershipRecord } from '@/application/ports/repositories/auth/organization-team-repository'
 import type { DirectoryUserRow } from '@/application/ports/repositories/tables/users-directory-repository'
+import type {
+  ConsoleLabels,
+  ConsoleLanguage,
+} from '@/application/use-cases/admin/operator-language'
 import type { AdminOrganisationGraphEdge } from '@/domain/models/api/admin/organisation/graph'
 import type { App } from '@/domain/models/app'
 import type { ProjectedNode } from '@/domain/models/app/admin/organisation-graph-denormalisation-service'
 
 // ─── Resources and people ───────────────────────────────────────────────────
 
+type ResourceFamily = NonNullable<ProjectedNode['family']>
+
+/**
+ * Each resource family as the console names it, in its two languages: the word
+ * a heading over the family's rows reads (`familyLabel`). Buckets read as
+ * files, which is what an operator keeps in them.
+ */
+const FAMILY_WORDS: Readonly<Record<ConsoleLanguage, Readonly<Record<ResourceFamily, string>>>> = {
+  en: { tables: 'Tables', pages: 'Pages', forms: 'Forms', buckets: 'Files', agents: 'Agents' },
+  fr: {
+    tables: 'Tables',
+    pages: 'Pages',
+    forms: 'Formulaires',
+    buckets: 'Fichiers',
+    agents: 'Agents',
+  },
+}
+
+/** A family and its word, the pair every resource node carries. */
+const familyOf = (family: ResourceFamily, language: ConsoleLanguage) => ({
+  family,
+  familyLabel: FAMILY_WORDS[language][family],
+})
+
 /** The drawable node for one resource target. */
-export const resourceNodes = (targets: readonly ResourceTarget[]): readonly ProjectedNode[] =>
+export const resourceNodes = (
+  targets: readonly ResourceTarget[],
+  language: ConsoleLanguage
+): readonly ProjectedNode[] =>
   targets.map((target) => ({
     id: target.nodeId,
     kind: target.kind,
     label: target.label,
-    family: target.family,
+    ...familyOf(target.family, language),
+    ...(target.detail === undefined ? {} : { detail: target.detail }),
   }))
 
 export const personNodes = (rows: readonly DirectoryUserRow[]): readonly ProjectedNode[] =>
@@ -117,32 +149,40 @@ const roleLevel = (app: App, name: string): number | undefined => {
   return level !== undefined && Number.isInteger(level) && level >= 0 ? level : undefined
 }
 
+/**
+ * A role column, named as the console names the role for its reader: the
+ * declared label, else the console's word for a built-in role (« Admin »), else
+ * the name made readable. The node id keeps the address.
+ */
 export const roleNodes = (
   app: App,
   principals: readonly DirectoryUserRow[],
-  edges: readonly AdminOrganisationGraphEdge[]
+  edges: readonly AdminOrganisationGraphEdge[],
+  labels: ConsoleLabels
 ): readonly ProjectedNode[] =>
   roleNamesOf(app, principals, edges).map((name) => {
     const level = roleLevel(app, name)
     return {
       id: roleNodeId(name),
       kind: 'role' as const,
-      label: name,
+      label: labels.role(name),
       ...(level === undefined ? {} : { level }),
     }
   })
 
+/** A team column, named by its declared label (« Loading bay »), else its name made readable. */
 export const teamNodes = (
   app: App,
   memberships: readonly OrganizationTeamMembershipRecord[],
-  edges: readonly AdminOrganisationGraphEdge[]
+  edges: readonly AdminOrganisationGraphEdge[],
+  labels: ConsoleLabels
 ): readonly ProjectedNode[] =>
   teamNamesOf(app, memberships, edges).map((name) => {
     const members = memberships.filter((membership) => membership.teamName === name).length
     return {
       id: teamNodeId(name),
       kind: 'team' as const,
-      label: name,
+      label: labels.group(name),
       // Omitted at zero rather than rendered as "0 members": `detail` may never
       // be the empty string, so absence has exactly one spelling and a count
       // that is not there is not a count of nothing.
@@ -178,14 +218,17 @@ export const openNodes = (
  * truth is a grant: `agent` is the principal that acts, `agent-resource` is the
  * same agent seen as a thing that can be invoked.
  */
-export const agentNodes = (agents: readonly AppAgent[]): readonly ProjectedNode[] =>
+export const agentNodes = (
+  agents: readonly AppAgent[],
+  language: ConsoleLanguage
+): readonly ProjectedNode[] =>
   agents.flatMap((agent) => [
     { id: agentNodeId(agent.name), kind: 'agent' as const, label: agent.name, detail: agent.role },
     {
       id: agentResourceNodeId(agent.name),
       kind: 'agent-resource' as const,
       label: agent.name,
-      family: 'agents' as const,
+      ...familyOf('agents', language),
       state: agent.enabled === false ? ('disabled' as const) : ('active' as const),
     },
   ])

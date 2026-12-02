@@ -25,6 +25,7 @@
  */
 
 import { type ButtonVariant } from '@/presentation/design/button-default-classes'
+import { floorGivingWayTo } from '@/presentation/design/component-floor'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { yieldOutlineToAuthor } from '@/presentation/render/styling/outline-yield'
 import {
@@ -116,18 +117,26 @@ export const mergePrestyle = (
  * Build the merged className for a `link` component. Validates the schema's
  * `variant` field against the prestyled vocabulary; unknown values fall back
  * to `computeLinkClasses`' own `'default'` so a typo doesn't crash.
+ *
+ * With the accessibility floor armed (`floorArmed`), the recipe's focus block
+ * gives way on the same terms as the floor it replays: the floor already left
+ * `authorClassName` where a layer set its focus underline, and the recipe sits
+ * below every layer, so its own outline removal would otherwise
+ * survive and hide the browser's focus outline.
  */
 export const buildLinkClassName = (
   componentRaw: Record<string, unknown>,
   authorClassName: string | undefined,
-  replaceDefaults = false
+  replaceDefaults = false,
+  floorArmed = false
 ): string => {
   const rawVariant = componentRaw['variant']
   const variant = LINK_VARIANTS.has(rawVariant as LinkVariant)
     ? (rawVariant as LinkVariant)
     : undefined
+  const recipe = computeLinkClasses(variant ? { variant } : {})
   return mergePrestyle(
-    computeLinkClasses(variant ? { variant } : {}),
+    floorArmed ? floorGivingWayTo(recipe, authorClassName) : recipe,
     authorClassName,
     replaceDefaults
   )

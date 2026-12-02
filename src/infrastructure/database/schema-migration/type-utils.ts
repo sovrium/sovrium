@@ -11,6 +11,7 @@ import { isUserListField } from '@/domain/models/app/tables/user-list-field-serv
 import { isFormulaReturningArray } from '../formula/formula-utils'
 import { isPhysicalColumnField } from '../sql/sql-field-predicates'
 import { mapFieldTypeToPostgres } from '../sql/sql-generators'
+import { postgresColumnTypeOf } from '../sql/sql-postgres-column-types'
 import { translatableUsingClause } from '../sql/sql-translatable-columns'
 import { mapFormulaResultTypeToPostgres } from '../sql/sql-type-mappings'
 import { resolvePrimaryKeyColumnType } from '../table-operations/column-generators'
@@ -132,6 +133,8 @@ export const doesColumnTypeMatch = (
   existingDataType: string,
   tablePrimaryKeyTypes?: ReadonlyMap<string, string | undefined>
 ): boolean => {
+  // A column the app's `postgres.columns` types is converted by its own step.
+  if (postgresColumnTypeOf(field) !== undefined) return true
   const expectedType = resolveExpectedColumnType(field, tablePrimaryKeyTypes)
   const normalizedExpected = normalizeDataType(expectedType)
   const normalizedExisting = normalizeDataType(existingDataType)

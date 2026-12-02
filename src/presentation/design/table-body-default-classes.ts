@@ -19,6 +19,28 @@
 
 import type { RowHeight } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
+/**
+ * The ink of a value drawn straight on a FILLED row: the row's own colour.
+ *
+ * A filled row paints the author's hex as its background and the fill's derived
+ * foreground (black or white, `deriveOptionChipColors`) as its `color`, and it
+ * marks itself with `data-filled-ink`. A value recipe naming a theme colour
+ * (`text-foreground`, `text-muted-foreground`, `text-input`) would otherwise
+ * keep that colour on the fill, and the theme colour flips with the mode while
+ * the fill does not: near-black on a dark fill in light mode, near-white on a
+ * pale fill in dark mode. Under the marker, the recipe resolves to
+ * `currentColor`, which is the row's derived ink, so every glyph reads at the
+ * derivation's floor (4.58:1) in both modes.
+ *
+ * There is no quieter variant on purpose: no grey holds 4.5:1 on every hex.
+ *
+ * An element with its own surface (an option chip, a linked-record pill, a user
+ * chip, a control) sets its own `color`, so `currentColor` beneath it is that
+ * element's ink and never the row's. A row without a fill carries no marker and
+ * draws exactly what it always drew.
+ */
+export const ON_FILL_INK = 'in-data-filled-ink:text-current'
+
 // ──────────────────────────────────────────────────────────────────────────────
 // CELL — the body `<td>`
 // ──────────────────────────────────────────────────────────────────────────────
@@ -270,9 +292,11 @@ export const computeTableTrailingPinCellClasses = (): string => TABLE_TRAILING_P
  * make `1` narrower than `8`, so a run of row numbers wanders horizontally
  * down the left edge of the grid.
  *
- * Muted, like every secondary readout in the grid.
+ * Muted, like every secondary readout in the grid, except on a filled row,
+ * where it takes the fill's own ink ({@link ON_FILL_INK}).
  */
-export const computeTableRowNumberClasses = (): string => 'tabular-nums text-muted-foreground'
+export const computeTableRowNumberClasses = (): string =>
+  `tabular-nums text-muted-foreground ${ON_FILL_INK}`
 
 /**
  * Compute the default className for the em-dash a cell shows when it holds
@@ -281,7 +305,7 @@ export const computeTableRowNumberClasses = (): string => 'tabular-nums text-mut
  * Tone ONLY: no `tabular-nums`, which the row number needs and a placeholder
  * does not.
  */
-export const computeTableEmptyValueClasses = (): string => 'text-muted-foreground'
+export const computeTableEmptyValueClasses = (): string => `text-muted-foreground ${ON_FILL_INK}`
 
 /**
  * The inline text editor, laid OVER its cell rather than inside its flow: the
@@ -309,13 +333,35 @@ export const computeTableCellEditorClasses = (): string =>
 export const computeTableCheckboxCellClasses = (): string => 'w-8 pr-0 pl-2 align-middle'
 
 /**
+ * The wrapper of a grid checkbox (`data-slot=checkbox`): the `<label>` around
+ * shadcn/ui's 16px box, padded 4px on every side, so its own box is a 24px
+ * target, WCAG 2.2's minimum. An equal negative margin takes the padding back,
+ * so it takes a 16px place and moves nothing in the 36px row; the cell's own
+ * padding holds the rest. A header cell holds it in a row of its own, which
+ * makes room for it with {@link computeTableCheckboxHeaderRowClasses}.
+ *
+ * The reach is the label's own box rather than an absolute layer past it: a
+ * layer reaching past its box is overflow, and every box around it would then
+ * measure taller than it is drawn, a scroll area a flowing grid must not have.
+ */
+export const computeTableCheckboxClasses = (): string =>
+  'relative -m-1 inline-flex size-6 shrink-0 p-1 align-middle'
+
+/**
+ * The row a header cell draws its checkbox in: padded 4px above and below, so
+ * the checkbox's 24px box sits inside it, and taking those 4px back with a
+ * negative margin, so the header stands exactly as tall as before.
+ */
+export const computeTableCheckboxHeaderRowClasses = (): string => 'py-1 -my-1'
+
+/**
  * shadcn/ui's `Checkbox` box (base-nova), drawn on a native input: the
  * user agent's drawing turned off, a muted-foreground outline that holds 3:1
  * against the page while unticked, and the primary fill once ticked or partly
  * ticked. The mark is {@link computeTableCheckboxIndicatorClasses}.
  */
 const TABLE_CHECKBOX_BOX =
-  'peer m-0 size-4 shrink-0 appearance-none rounded-[4px] border border-muted-foreground bg-transparent outline-none transition-colors checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 dark:checked:bg-primary dark:indeterminate:bg-primary'
+  'peer relative m-0 size-4 shrink-0 appearance-none rounded-[4px] border border-muted-foreground bg-transparent outline-none transition-colors checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 dark:checked:bg-primary dark:indeterminate:bg-primary'
 
 /**
  * The box of every checkbox the grid draws — the header's select-all, a row's
@@ -334,4 +380,4 @@ export const computeTableCheckboxControlClasses = ({
  * shown once the box is ticked or partly ticked, in the primary's foreground.
  */
 export const computeTableCheckboxIndicatorClasses = (): string =>
-  'pointer-events-none invisible absolute inset-0 grid place-content-center text-primary-foreground peer-checked:visible peer-indeterminate:visible [&>svg]:size-3.5'
+  'pointer-events-none invisible absolute inset-1 grid place-content-center text-primary-foreground peer-checked:visible peer-indeterminate:visible [&>svg]:size-3.5'

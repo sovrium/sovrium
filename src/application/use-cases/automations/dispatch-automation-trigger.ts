@@ -12,11 +12,14 @@ import { logError } from '@/infrastructure/logging/logger'
 import { defaultActionHandlers } from './action-handlers'
 import {
   executeAutomationRun,
+  type ExecuteAutomationRunInput,
   type ExecuteAutomationRunRequirements,
   type RunAutomationResult,
 } from './run-automation'
 import type { TriggerData } from './resolve-trigger-data'
+import type { WriteOnlyInheritance } from './run/write-only-values'
 import type { App } from '@/domain/models/app'
+import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /**
@@ -100,6 +103,8 @@ export const dispatchAutomationOnce = (input: {
   readonly userId: string | undefined
   /** See `ExecuteAutomationRunInput.recordEventDepth`; omitted means 0. */
   readonly recordEventDepth?: number
+  /** See `ExecuteAutomationRunInput.callDepth`: a run a request the app sent to itself starts; omitted means 0. */
+  readonly callDepth?: number
   /**
    * A person started this run by hand (a page press by a signed-in caller):
    * the run records `userId` as its starter and its record actions write as
@@ -108,6 +113,24 @@ export const dispatchAutomationOnce = (input: {
   readonly startedByHand?: boolean
   /** The press had no session: the run acts as a visitor who is not signed in. */
   readonly startedAsGuest?: boolean
+  /** A page press's manual reveal (`run/manual-reveal.ts`), granted once its role was checked. */
+  readonly writeOnly?: WriteOnlyInheritance
+  /** Told the run's id once its `'queued'` row lands (`ExecuteAutomationRunInput.onPersisted`). */
+  readonly onPersisted?: (runId: string) => void
+  /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
+  readonly onAdmitted?: (runId: string) => void
+  /** The mail mark of the run whose write emitted the event (`mail-origin-service.ts`). */
+  readonly mailOrigin?: MailOrigin
+  /**
+   * What a press a request the app sent to itself asked for owes the asking
+   * run: the asking run as its relay, what it had read when it asked (so the
+   * erasure index holds this run against the same records), and whether it
+   * hands that run its refs as it ends.
+   */
+  readonly handOver?: Pick<
+    ExecuteAutomationRunInput,
+    'relay' | 'fedReads' | 'handRefsTo' | 'handsRefsBack'
+  >
 }): Effect.Effect<RunAutomationResult | undefined, never, ExecuteAutomationRunRequirements> =>
   Effect.gen(function* () {
     const { automation, app, triggerData, userId } = input
@@ -124,7 +147,13 @@ export const dispatchAutomationOnce = (input: {
       handlers: defaultActionHandlers,
       userId,
       ...(input.recordEventDepth === undefined ? {} : { recordEventDepth: input.recordEventDepth }),
+      ...(input.callDepth === undefined ? {} : { callDepth: input.callDepth }),
       ...(input.startedByHand === true ? { startedByHand: true } : {}),
       ...(input.startedAsGuest === true ? { startedAsGuest: true } : {}),
+      ...(input.writeOnly === undefined ? {} : { writeOnly: input.writeOnly }),
+      ...(input.onPersisted === undefined ? {} : { onPersisted: input.onPersisted }),
+      ...(input.onAdmitted === undefined ? {} : { onAdmitted: input.onAdmitted }),
+      ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
+      ...input.handOver,
     })
   }).pipe(Effect.withSpan('automations.dispatch-automation-once'))

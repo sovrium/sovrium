@@ -1,0 +1,57 @@
+# The runs that failed after their last retry, as the log-failure workflow
+# wrote them. The Open view hides the ones marked Resolved. A row opens the
+# failure; its run id finds the run, step by step, in Run history.
+name: failures
+path: /failures
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Failures · Ferrybox
+  description: The runs that failed after their retries, until someone marks them resolved.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Failures
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: failures-toolbar
+              - type: table
+                dataSource:
+                  table: failures
+                  bindTo: failures-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: workflow, label: Workflow, frozen: true }
+                  - { field: error, label: Error }
+                  - { field: attempts, label: Attempts }
+                  - { field: failed_at, label: Failed }
+                  - { field: status, label: Status }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: failures-record
+                emptyMessage: No failures.
+                emptyDescription: When a workflow fails after its last attempt, it is written here by its name, with its error.
+                noMatchMessage: No failures match these filters.
+              - $ref: ./_failures-record.yaml

@@ -32,12 +32,19 @@ export interface RunPark {
   readonly frames: readonly ResumeFrame[]
   /** Where a loop or a path is inside itself, for the frame its parent writes. */
   readonly container?: ResumeContainerFrame
+  /**
+   * Set when the run waits on an approval rather than a clock: it pauses as
+   * `waiting-approval`, with no resume time, and only the request's resolution
+   * resumes it, in its own row, from where it paused (`resume-approval.ts`).
+   */
+  readonly awaits?: 'approval'
 }
 
 /** The park once the sequence that ran `step` at `index` has written its frame. */
 export const parkedAt = (park: RunPark, step: string, index: number): RunPark => ({
   resumeAt: park.resumeAt,
   frames: [{ step, index, ...park.container }, ...park.frames],
+  ...(park.awaits === undefined ? {} : { awaits: park.awaits }),
 })
 
 /** What a resumed container re-enters with. */
@@ -50,6 +57,8 @@ export interface ContainerResume {
   readonly prior: { readonly output: unknown; readonly nested: StoredNested }
   /** When the run resumed (ISO 8601), which the wait step's output gains. */
   readonly resumedAt: string
+  /** What a resolved approval answers, read by its step in place of the wait's output. */
+  readonly answer?: Readonly<Record<string, unknown>>
 }
 
 /**

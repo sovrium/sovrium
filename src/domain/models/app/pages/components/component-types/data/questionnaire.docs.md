@@ -2,7 +2,7 @@
 
 > The `questionnaire` component is a questionnaire: one question per screen, answered by choosing, with a count of how many remain.
 
-An onboarding quiz, an intake survey, a "which plan fits you" flow: one question at a time, answered by choosing, with "Question 2 of 5" above it. A `questionnaire` holds the answers in the page and sends them **once**, at the end, through one of the app's own forms. The form keeps its validation, its storage and its permissions, and nothing is written until the last screen. Reference: shadcn/ui Questionnaire.
+A `questionnaire` asks one question per screen, with "Question 2 of 5" above it. It sends the answers once, at the end, through one of the app's forms, which keeps its validation, storage and permissions. Reference: shadcn/ui Questionnaire.
 
 ```yaml
 forms:
@@ -24,7 +24,7 @@ pages:
         formRef: onboarding-quiz
         submitLabel: Finish
         items:
-          - name: team_size
+          - name: team_size # the form field that stores the answer
             prompt: How many people will use the workspace?
             choices:
               - value: 1-5
@@ -33,13 +33,21 @@ pages:
                 label: 6 to 20
           - name: budget_note
             prompt: Anything we should know about your budget?
-            required: false
+            required: false # offers Skip, and stores an empty answer
             input:
               label: Budget note
 ```
 
+Each item is one screen. `choices` offers answers, or `input` asks for a typed one. A single choice moves on at once. `multiple: true` keeps several and waits for **Next**. `shortcuts: true` lets the number keys pick a choice.
+
+:::details When a questionnaire is refused
+
+`sovrium validate` refuses these. Fix the config as each line says.
+
+- A `formRef` naming no form of the app. Name a form under `forms`.
+- An item whose `name` is not a field of that form. Add the field to the form, or rename the item.
+- An item with neither `choices` nor `input`. Give it one of them.
+
+:::
+
 <!-- sovrium:options type:questionnaire -->
-
-`formRef` and `items` are required. Each item is one screen: its `name` is the field of the form the answer is stored in, `prompt` is the question, and `choices` are the answers offered, or `input` asks for a typed answer instead. A single-choice item moves on as soon as a choice is picked; `multiple: true` keeps several choices and waits for Next. `required: false` offers Skip, and a skipped answer is stored empty. Previous returns to an earlier question with its answer still chosen. `shortcuts: true` lets the number keys pick the choices. A `formRef` naming no form, an item naming no field of it, and an item with neither choices nor an input are refused when the config is validated.
-
-Because it renders a live submit control, a questionnaire is reported, not drawn, in the operator console's component catalogue.

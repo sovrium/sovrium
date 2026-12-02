@@ -33,13 +33,23 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { validateBootEnvironment } from '@/application/use-cases/server/validate-boot-environment'
 import { ServerReloadError } from '@/domain/errors/server-reload-error'
+import { servedAppOf } from '@/domain/models/app/app-served-config-service'
+import { rejectsBreachedPasswords } from '@/domain/models/app/auth/breached-password-service'
+import { breachFileRefusal } from '@/infrastructure/auth/breached-password-list'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import { logDebug, logWarning } from '@/infrastructure/logging/logger'
 import { notifyDevReload } from '@/infrastructure/realtime/dev-reload-channel'
 import { purgeStaleCalendarFeedAddresses } from '@/infrastructure/server/calendar-feed-purge'
 import { writeLockFile as writeLockFileToDisk } from '@/infrastructure/server/lock-file'
 import { LockFileWriteError } from '@/infrastructure/server/lock-file-write-error'
+import {
+  AppOperatorEnvError,
+  appOperatorEnvRefusal,
+  operatorRunnableApp,
+} from '@/infrastructure/server/validate-app-operator-env'
 import type { App } from '@/domain/models/app'
 import type { Hono } from 'hono'
 
@@ -63,11 +73,50 @@ export interface ServerReloadDeps {
   readonly swapHandler: (honoApp: Readonly<Hono>, app: App) => void
   /** The `Database` this server's runtime owns: a swap's writes go through its lease. */
   readonly database: DatabaseService
+  /** Told the app a swap now serves, once it serves it: an apply of a configuration. */
+  readonly onApplied?: ((app: App) => Effect.Effect<void>) | undefined
   /** Absolute config path recorded in the lock file; `''` when there is none. */
   readonly configPath: string
   /** A silent server owns no lock file and registers no cleanup — see `createServer`. */
   readonly silent: boolean
+  /** The environment the served app is derived under; the process's own by default. */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined
 }
+
+/**
+ * The app a reload serves, from the DECODED config: the boot's environment
+ * checks first (the operator's switches, required variables, the timezone and
+ * the other boot gates), then the boot's own derivation (the pages a missing
+ * capability hides, the operator's switches, the roles a row rule exempts).
+ * ONE derivation for the library's `reload` and the `--watch` hot path alike.
+ */
+export const servedReloadApp = (
+  app: App,
+  env: Readonly<Record<string, string | undefined>>
+): Effect.Effect<App, ServerReloadError> =>
+  Effect.gen(function* () {
+    const refusal = appOperatorEnvRefusal(app, env)
+    if (refusal !== undefined) {
+      return yield* Effect.fail(
+        new ServerReloadError(new AppOperatorEnvError({ message: refusal }))
+      )
+    }
+    yield* validateBootEnvironment(app).pipe(
+      Effect.provideService(ProcessEnv, env),
+      Effect.mapError((cause) => new ServerReloadError(cause))
+    )
+    // The breach list a password check names must serve, as at boot.
+    const breachRefusal = rejectsBreachedPasswords(app.auth)
+      ? // effect-promise: total -- breachFileRefusal catches every read failure and answers it as a refusal sentence
+        yield* Effect.promise(() => breachFileRefusal(env))
+      : undefined
+    if (breachRefusal !== undefined) {
+      return yield* Effect.fail(
+        new ServerReloadError(new AppOperatorEnvError({ message: breachRefusal }))
+      )
+    }
+    return operatorRunnableApp(servedAppOf(app, env).app, env)
+  }).pipe(Effect.withSpan('server.served-reload-app'))
 
 /**
  * Rewrite the lock file so `sovrium stop` / `sovrium restart` keep naming the
@@ -109,9 +158,9 @@ const refreshLockFile = (
  * port while the watcher printed that the previous server was still serving.
  *
  * @param deps - The live listener and the builders bound to it.
- * @returns A `reload` function taking the SERVED new config (decoded, then
- *   derived by `servedAppOf`, exactly as a boot runs it) plus the hash of the
- *   config file it came from.
+ * @returns A `reload` function taking the DECODED new config, which it holds
+ *   to the boot's environment checks and derives as a boot does
+ *   ({@link servedReloadApp}), plus the hash of the config file it came from.
  */
 export const createServerReload =
   (deps: ServerReloadDeps) =>
@@ -119,8 +168,9 @@ export const createServerReload =
     Effect.gen(function* () {
       logDebug('[server] hot-swapping the request handler…')
 
+      const served = yield* servedReloadApp(app, deps.env ?? process.env)
       const nextHonoApp = yield* Effect.tryPromise({
-        try: () => deps.buildHonoApp(app, configHash),
+        try: () => deps.buildHonoApp(served, configHash),
         catch: (cause) => new ServerReloadError(cause),
       })
 
@@ -139,14 +189,16 @@ export const createServerReload =
       // Closing them here was considered and rejected: it would drop live data
       // connections on a save that changed a page's text, which is a worse
       // developer experience than a stream that is at most 25 s stale.
-      yield* Effect.sync(() => deps.swapHandler(nextHonoApp, app))
+      yield* Effect.sync(() => deps.swapHandler(nextHonoApp, served))
 
       // A swap applies the new config without the boot chain, so it deletes the
       // feed addresses of tables the new config no longer publishes here.
       // Best-effort: it logs and never fails the reload.
-      yield* purgeStaleCalendarFeedAddresses(app).pipe(
+      yield* purgeStaleCalendarFeedAddresses(served).pipe(
         Effect.provideService(Database, deps.database)
       )
+      // The swap applied a configuration: recorded, and announced when it is new.
+      yield* deps.onApplied?.(served) ?? Effect.void
 
       if (!deps.silent) {
         yield* refreshLockFile(deps.server.port ?? 0, configHash, deps.configPath)

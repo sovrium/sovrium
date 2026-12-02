@@ -1,0 +1,170 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Harbor & Co hires its summer team: a careers page lists the openings, each
+# with its own application link; the application, the reference, the offer
+# answer, an interview booking and a short barista quiz need no account; the
+# team works the pipeline behind a sign-in, from the first answer to the hire.
+name: harbor-co
+displayName: Harbor & Co
+version: 1.0.0
+description: >-
+  Seasonal hiring for a group of three cafés: a careers page, public forms for
+  the application, the reference, the offer and the interview, and the
+  pipeline that moves every candidate on.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The application is offered in English and French. The words the platform
+# draws itself (buttons, errors) follow the visitor's language; the forms'
+# own words are listed in config/languages.yaml.
+languages:
+  $ref: ./config/languages.yaml
+
+# Variables the operator sets in the environment. None is needed to try the
+# app: each one switches on a part that talks to a service of your own.
+env:
+  - key: BASE_URL
+    description: The address people reach this app at; the reference and offer emails build their links on it.
+    required: false
+    default: 'http://localhost:3000'
+    secret: false
+  - key: HARBOR_LINK_SECRET
+    description: A long random string mixed into each candidate's link key. Optional; set it once and keep it.
+    required: false
+  - key: HARBOR_INTERVIEW_CALENDAR
+    description: >-
+      The hiring manager's secret iCal address. The interview booking hides the times it shows as
+      busy. The default is a placeholder that cannot be read, so the booking offers every weekly
+      hour until you set yours.
+    required: false
+    default: https://calendar.harborandco.example/hiring-manager.ics
+    secret: false
+  - key: AI_PROVIDER
+    description: The AI provider that writes the application summaries. Leave it empty to add candidates without one.
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the provider has no default one.
+    required: false
+  - key: HIRING_WEBHOOK_URL
+    description: Address that receives every new application as JSON (your own tool, or a chat channel's incoming webhook). Leave it empty to send nothing.
+    required: false
+  - key: HARBOR_SSO_CERT
+    description: Signing certificate (PEM) of your identity provider, for SAML single sign-on. Leave it empty to keep email sign-in only.
+    required: false
+    secret: true
+
+# Uploaded files: the CVs and voice notes sent with an application, and the
+# offer letters the app writes. Each attachment field names its bucket, so
+# each keeps its own list of allowed file types. Reading any needs a session.
+buckets:
+  - name: cvs
+    public: false
+    maxFileSize: 10485760
+    allowedMimeTypes:
+      - application/pdf
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - image/png
+      - image/jpeg
+    permissions:
+      upload: authenticated
+      download: authenticated
+  - name: voice-notes
+    public: false
+    maxFileSize: 20971520
+    allowedMimeTypes: [audio/*]
+    permissions:
+      upload: authenticated
+      download: authenticated
+  - name: offer-letters
+    public: false
+    maxFileSize: 5242880
+    allowedMimeTypes: [application/pdf]
+    permissions:
+      upload: authenticated
+      download: authenticated
+
+tables:
+  - $ref: ./config/tables/application-responses.yaml
+  - $ref: ./config/tables/candidates.yaml
+  - $ref: ./config/tables/reference-responses.yaml
+  - $ref: ./config/tables/offer-acceptance-responses.yaml
+  - $ref: ./config/tables/past-jobs.yaml
+  - $ref: ./config/tables/staff-referrals.yaml
+  - $ref: ./config/tables/team-members.yaml
+  - $ref: ./config/tables/barista-quiz-responses.yaml
+  - $ref: ./config/tables/interviews.yaml
+  - $ref: ./config/tables/tasks.yaml
+
+# A form answers at /forms/<name>. Every form but the staff referral needs
+# no account.
+forms:
+  - $ref: ./config/forms/application.yaml
+  - $ref: ./config/forms/reference.yaml
+  - $ref: ./config/forms/offer-acceptance.yaml
+  - $ref: ./config/forms/book-an-interview.yaml
+  - $ref: ./config/forms/barista-quiz.yaml
+  - $ref: ./config/forms/staff-referral.yaml
+  - $ref: ./config/forms/summer-2026.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/add-candidate.yaml
+  - $ref: ./config/automations/welcome-the-application.yaml
+  - $ref: ./config/automations/transcribe-the-voice-note.yaml
+  - $ref: ./config/automations/post-the-application.yaml
+  - $ref: ./config/automations/prepare-the-interview.yaml
+  - $ref: ./config/automations/request-reference.yaml
+  - $ref: ./config/automations/drop-forged-reference.yaml
+  - $ref: ./config/automations/send-the-offer.yaml
+  - $ref: ./config/automations/drop-forged-offer-answer.yaml
+  - $ref: ./config/automations/record-offer-answer.yaml
+  - $ref: ./config/automations/approve-the-hire.yaml
+  - $ref: ./config/automations/write-the-offer-letter.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/candidates.yaml
+  - $ref: ./config/pages/candidates-board.yaml
+  - $ref: ./config/pages/interviews.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/application-responses.yaml
+  - $ref: ./config/pages/reference-responses.yaml
+  - $ref: ./config/pages/offer-acceptance-responses.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/new-hires.yaml
+  - $ref: ./config/pages/quiz-answers.yaml
+  - $ref: ./config/pages/careers.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/security.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The forms carry the cafés' own logo, so the "Built with Sovrium" badge is
+# switched off: an applicant reads Harbor & Co, and nothing else.
+badge: false
+
+# The cookie notice. The barista quiz tells the cafés' advertising tools
+# which job adverts bring people in (see its `analytics`); nothing of that
+# loads until the visitor accepts, and a refusal is remembered.
+consent:
+  purposes:
+    - id: marketing
+      label: Advertising
+      description: Lets Meta and Google Ads tell us which of our job adverts bring people to the barista quiz.
+  policyHref: /privacy
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/candidates-toolbar.yaml
+  - $ref: ./library/block/application-responses-toolbar.yaml
+  - $ref: ./library/block/reference-responses-toolbar.yaml
+  - $ref: ./library/block/offer-acceptance-responses-toolbar.yaml

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import type { ActionIdentity } from './action-identity'
 
 /** What a masked prop value is recorded as — the mark the env redaction paints. */
@@ -103,11 +104,12 @@ export const maskSecretOutput = (
  */
 export const runSecretValues = (
   steps: ReadonlyArray<ActionIdentity>,
-  outputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  outputs: Readonly<Record<string, unknown>>
 ): readonly string[] =>
   steps.flatMap((step) =>
     secretOutputKeys(step).flatMap((key) => {
-      const value = outputs[step.name]?.[key]
+      const output = outputs[step.name]
+      const value = isRecord(output) ? output[key] : undefined
       return typeof value === 'string' && value !== '' ? [value] : []
     })
   )

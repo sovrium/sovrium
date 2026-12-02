@@ -20,11 +20,10 @@ import { codemirrorDedupePlugin } from '@/infrastructure/assets/codemirror-dedup
 import { getRuntimeAssets } from '@/infrastructure/assets/embedded-runtime-assets'
 import { diskChunkReader } from '@/infrastructure/assets/island-chunk-readers'
 import {
-  computeIslandPreloadManifest,
-  type IslandChunkReader,
-  type IslandPreloadManifest,
-} from '@/infrastructure/assets/island-preload-manifest'
-import { islandPageReachOf, islandReachOf } from '@/infrastructure/assets/island-reach'
+  islandPageReachOf,
+  islandPreloadsOf,
+  islandReachOf,
+} from '@/infrastructure/assets/island-reach'
 import { logError, logDebug } from '@/infrastructure/logging/logger'
 import { isBundled, isCompiled, resolvePackagePath } from '@/infrastructure/process/package-paths'
 import {
@@ -34,6 +33,10 @@ import {
   isProduction,
 } from './asset-cache-control'
 import { islandDirName, sweepStaleIslandDirs } from './island-dir-sweep'
+import type {
+  IslandChunkReader,
+  IslandPreloadResolver,
+} from '@/infrastructure/assets/island-preload-manifest'
 
 /**
  * The React island bundle: where its chunks are built, how they are built, and
@@ -83,14 +86,11 @@ export interface IslandBuildResult {
   /** Relative path of the entry file (e.g., "island-client-a7f3b2.js" or "island-entry.js") */
   readonly entryFile: string
   /**
-   * Island type -> the chunk paths a page mounting it must already have when the
-   * entry evaluates, so the document can declare them as `modulepreload`.
-   *
-   * An empty map is a valid answer (nothing resolved, or nothing left after
-   * subtracting the entry's own closure) and degrades to a page that declares no
-   * `modulepreload` at all. See `@/infrastructure/assets/island-preload-manifest`.
+   * The island types a page renders -> the chunk paths it declares as
+   * `modulepreload`: the entry's static closure and each type's. Never rejects;
+   * a failure answers no links. See `@/infrastructure/assets/island-preload-manifest`.
    */
-  readonly preloads: IslandPreloadManifest
+  readonly preloadsFor: IslandPreloadResolver
   /**
    * Every `.js` file THIS build emitted, relative to the island directory —
    * set by a build from source only; a prebuilt bundle is listed by its reader.
@@ -175,7 +175,7 @@ export const buildIslands = (() => {
 
     return {
       entryFile,
-      preloads: await computeIslandPreloadManifest(reader, entryFile),
+      preloadsFor: islandPreloadsOf(reader, entryFile),
       outputs: await reader.list(),
     }
   }

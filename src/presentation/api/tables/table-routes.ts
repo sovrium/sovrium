@@ -21,7 +21,12 @@ import {
 import { listWebhooksResponseSchema } from '@/domain/models/api/tables/webhooks'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { respondWith, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import { handleAiDrafts } from './ai-drafts-handler'
+import { handleAiSummary } from './ai-summary-handler'
+import { handleEmailExport, type EmailExportSessionReader } from './export-email-handler'
 import { handleExportTableCsv } from './export-handlers'
+import { handlePrintDocument } from './print-handler'
+import { handleAskProposals, handleDismissProposals } from './proposal-handlers'
 import { refuseTableWithNoReaderRow } from './readable-table-gate'
 import { resolveAccessRolesFor } from './row-level-guard'
 import { resolveTableReadCaller } from './table-read-caller'
@@ -45,7 +50,7 @@ function handleListTables(c: Context, app: App) {
     const [userRole, userGroups]: readonly [string, readonly string[]] =
       session === undefined
         ? ['guest', []]
-        : yield* Effect.all([getUserRole(session.userId), getUserGroups(session.userId)], {
+        : yield* Effect.all([getUserRole(session.userId, app), getUserGroups(session.userId)], {
             concurrency: 'unbounded',
           })
     // The `user_access` roles the records route adds on a table with row-level
@@ -114,7 +119,11 @@ function handleGetPermissions(c: Context, app: App) {
   return runHandlerEffect(c, respondWith(c, program))
 }
 
-export function chainTableRoutesMethods<T extends Hono>(honoApp: T, app: App) {
+export function chainTableRoutesMethods<T extends Hono>(
+  honoApp: T,
+  app: App,
+  getSession?: EmailExportSessionReader
+) {
   return (
     honoApp
       .get('/api/tables', (c) => handleListTables(c, app))
@@ -139,5 +148,19 @@ export function chainTableRoutesMethods<T extends Hono>(honoApp: T, app: App) {
       .get('/api/tables/:tableId/export', refuseTableWithNoReaderRow(app), (c) =>
         handleExportTableCsv(c, app)
       )
+      // The same export, drawn as a document to print from a page (`openPrint`),
+      // refused exactly as the download is.
+      .get('/api/tables/:tableId/print', refuseTableWithNoReaderRow(app), (c) =>
+        handlePrintDocument(c, app)
+      )
+      // The same export, emailed as a file from a page (`openEmailExport`).
+      .post('/api/tables/:tableId/export/email', (c) => handleEmailExport(c, app, getSession))
+      // A view summarised by an agent from a page (`openAiSummary`), read as the caller's export.
+      .post('/api/ai/summaries', (c) => handleAiSummary(c, app, getSession))
+      // Records drafted by an agent from a page (`openAiDrafts`); it writes nothing.
+      .post('/api/ai/drafts', (c) => handleAiDrafts(c, app, getSession))
+      // Proposals of a reviewed AI field asked for existing records, or dismissed.
+      .post('/api/tables/:tableId/proposals', (c) => handleAskProposals(c, app))
+      .post('/api/tables/:tableId/proposals/dismiss', (c) => handleDismissProposals(c, app))
   )
 }

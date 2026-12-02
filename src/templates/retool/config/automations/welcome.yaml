@@ -1,0 +1,23 @@
+# When an invited teammate sets her password, she gets a short note on where
+# to start: the overview, her orders, and the approvals her role decides.
+name: welcome
+label: Welcome a new teammate
+description: Email an invited teammate the first steps once she accepts.
+enabled: true
+trigger:
+  type: auth
+  events: [invitationAccepted]
+actions:
+  - name: hello
+    type: email
+    operator: send
+    continueOnError: true
+    props:
+      to: '{{trigger.data.user.email}}'
+      subject: 'Welcome to the Alder & Pine back office'
+      body: |
+        Hello {{trigger.data.user.name}},
+
+        You are in. Start on the Overview: it shows the week's revenue, the orders to ship and the refunds waiting for a decision. Orders and Deliveries are where the day's work is; Approvals lists the refunds your role decides.
+
+        {{trigger.data.invitedBy.name}} invited you. Ask them if anything is unclear.

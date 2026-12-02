@@ -7,12 +7,19 @@
 
 import { Effect } from 'effect'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { judgeStoredBucketFiles } from '@/application/use-cases/buckets/file-rule-judgement'
 import { logError } from '@/infrastructure/logging/logger'
 import { decodedHandler, type DecodedAction } from './decoded-handler'
 import { listFilesUnder } from './file/ops'
 import { FileListSettings } from './file/settings'
 import { actionAttributes } from './shared'
-import { starterMayReach, starterStanding, type StarterStanding } from './starter-file-gate'
+import { ruledBucketOf } from './starter-file-condition'
+import {
+  starterMayReach,
+  starterStanding,
+  type StarterGateRequirements,
+  type StarterStanding,
+} from './starter-file-gate'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
 import type { App } from '@/domain/models/app'
 
@@ -36,8 +43,10 @@ export const STARTER_LIST_PAGE = 1000
 
 /**
  * The keys among one page the starter may reach, in order, judged with one
- * catalog read. A page whose catalog rows cannot be read is left out whole:
- * an unjudged key is never shown.
+ * catalog read, then narrowed by each bucket's download condition with one
+ * more read per bucket that states one ({@link conditionAdmitted}). A page
+ * whose catalog rows cannot be read is left out whole: an unjudged key is never
+ * shown.
  */
 const reachableInPage = (
   storage: Storage,
@@ -45,17 +54,14 @@ const reachableInPage = (
   standing: Extract<StarterStanding, { readonly kind: 'judged' }>,
   keys: readonly string[]
 ) =>
-  storage.catalogBuckets(keys).pipe(
-    Effect.map((rows) =>
-      keys.filter((key) =>
-        starterMayReach(
-          judge.app,
-          judge.automation,
-          { key, bucket: rows.get(key), recorded: rows.has(key) },
-          standing
-        )
-      )
-    ),
+  Effect.gen(function* () {
+    const rows = yield* storage.catalogBuckets(keys)
+    const reached = keys
+      .map((key) => ({ key, bucket: rows.get(key), recorded: rows.has(key) }))
+      .filter((entry) => starterMayReach(judge.app, judge.automation, entry, standing))
+    const admitted = yield* conditionAdmitted(judge, standing, reached)
+    return reached.filter((entry) => admitted.has(entry.key)).map((entry) => entry.key)
+  }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
         logError('[automations] a listing page could not be judged for its starter', cause)
@@ -64,6 +70,32 @@ const reachableInPage = (
     // effect-swallow: an unreadable catalog leaves the page out, which only narrows the listing; logged just above.
     Effect.orElseSucceed((): readonly string[] => [])
   )
+
+/**
+ * The keys among `entries` the download condition of their bucket admits to
+ * the starter: ONE catalogue read per bucket that states one. A file this run
+ * wrote, a file in no bucket and a bucket with no condition are admitted.
+ */
+const conditionAdmitted = (
+  judge: { readonly app: App; readonly automation: AutomationContext },
+  standing: Extract<StarterStanding, { readonly kind: 'judged' }>,
+  entries: readonly { readonly key: string; readonly bucket: string | undefined }[]
+) =>
+  Effect.gen(function* () {
+    const { app, automation } = judge
+    const ruled = (entry: { readonly key: string; readonly bucket: string | undefined }) =>
+      ruledBucketOf(app, automation, entry, 'download')
+    const free = entries.filter((entry) => ruled(entry) === undefined).map((entry) => entry.key)
+    const buckets = [...new Set(entries.map(ruled).filter((bucket) => bucket !== undefined))]
+    const verdicts = yield* Effect.forEach(buckets, (bucket) => {
+      const keys = entries.filter((entry) => ruled(entry) === bucket).map((entry) => entry.key)
+      const caller = { app, bucket, userId: automation.userId, role: standing.caller?.role }
+      return Effect.map(judgeStoredBucketFiles(caller, 'download', keys), (judged) =>
+        keys.filter((key) => judged.get(key) === true)
+      )
+    })
+    return new Set([...free, ...verdicts.flat()])
+  })
 
 /**
  * The keys under `prefix` the starter may reach, page after page, until
@@ -81,7 +113,7 @@ const walkPages = (
   },
   cursor: { readonly after: string | undefined; readonly seen: ReadonlySet<string> },
   found: readonly (readonly string[])[]
-): Effect.Effect<readonly string[] | undefined> =>
+): Effect.Effect<readonly string[] | undefined, never, StarterGateRequirements> =>
   Effect.gen(function* () {
     const { after, seen } = cursor
     // effect-swallow: a page that cannot be read fails the listing as a whole, as a repeated cursor does; the cause is logged on the way.
@@ -123,7 +155,7 @@ const pagedListing = (
   action: FileListAction,
   judge: { readonly app: App; readonly automation: AutomationContext },
   standing: Extract<StarterStanding, { readonly kind: 'judged' }>
-): Effect.Effect<ActionOutcome, never, StorageService> =>
+): Effect.Effect<ActionOutcome, never, StarterGateRequirements> =>
   Effect.gen(function* () {
     const { prefix, limit } = action.props
     const storage = yield* StorageService

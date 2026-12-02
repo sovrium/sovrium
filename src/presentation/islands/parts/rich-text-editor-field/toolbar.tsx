@@ -14,7 +14,7 @@ import {
 } from '@/presentation/design/rich-text-editor-default-classes'
 import { TOOLBAR_ACTIONS, type RichTextWords, type ToolbarActionDef } from './actions'
 import type { Editor } from '@tiptap/react'
-import type { ReactElement } from 'react'
+import type { MouseEvent, ReactElement } from 'react'
 
 interface ToolbarProps {
   readonly editor: Editor | null
@@ -26,6 +26,9 @@ interface ToolbarProps {
 const TOOLBAR_CLASSES = computeRichTextToolbarClasses()
 const BUTTON_CLASSES = computeRichTextToolbarButtonClasses()
 const SEPARATOR_CLASSES = computeRichTextSeparatorClasses()
+
+/** A pointer press on a button keeps the focus in the text, so a mark applies where she types next. */
+const keepTextFocus = (event: MouseEvent): void => event.preventDefault()
 
 /** lucide's glyph for one action, drawn at the button's icon size. */
 function ActionGlyph({ paths }: { readonly paths: readonly string[] }): ReactElement {
@@ -104,6 +107,7 @@ export function Toolbar({ editor, items, onImageButtonClick, words }: ToolbarPro
             data-size="sm"
             aria-label={words?.[def.word] ?? def.ariaLabel}
             aria-pressed={pressed?.[items.indexOf(item)] === '1'}
+            onMouseDown={keepTextFocus}
             onClick={() => run(item, def)}
             className={BUTTON_CLASSES}
           >

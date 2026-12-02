@@ -19,6 +19,14 @@ import type { ElemProps, RawProps } from './island-form-props'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 /**
+ * A single select draws its clear control once a value is chosen, unless it
+ * cannot be emptied: the field around it is required (`_fieldRequired`, marked
+ * by the field) or it carries `props.required`.
+ */
+const drawsClearControl = (rawProps: RawProps): boolean =>
+  rawProps?.['required'] !== true && rawProps?.['_fieldRequired'] !== true
+
+/**
  * `emptyOption` is folded into `options` HERE rather than in either renderer, so
  * the platform `<select>` and the themed island receive one list and cannot
  * disagree about what is in it — and so the declaration itself never reaches the
@@ -45,7 +53,7 @@ function buildSelectProps(
     ),
     placeholder: rawProps?.placeholder,
     multiple: pickFromComponent(c, rawProps, 'multiple'),
-    clearable: pickFromComponent(c, rawProps, 'clearable'),
+    clearable: drawsClearControl(rawProps),
     chips: pickFromComponent(c, rawProps, 'chips'),
     name: rawProps?.name,
     // `native` selects the PLATFORM control. Read here rather than in

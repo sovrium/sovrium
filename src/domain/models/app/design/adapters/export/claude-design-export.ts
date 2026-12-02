@@ -14,7 +14,7 @@ import { coverPreview } from './claude-design-cover-export'
 import { claudeDesignTokens, type ClaudeDesignFontFile } from './claude-design-tokens-export'
 import type { ClaudeDesignIndex } from '@/domain/models/api/admin/design-system/adapter-claude-design-index'
 import type { ComponentKitEntry } from '@/domain/models/api/admin/design-system/component-kit-manifest'
-import type { SovriumDesignExtension } from '@/domain/models/api/admin/design-system/design-system'
+import type { SovriumDesignExtension } from '@/domain/models/api/admin/design-system/design-system-guidance'
 
 /**
  * The Claude Design adapter: a Design System artifact project (contract

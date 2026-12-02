@@ -12,8 +12,9 @@
 
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
-import { useContext, useLayoutEffect, useState, type ReactElement } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { cn } from '@/presentation/design/class-merge'
+import { useAnnouncedValue, useFieldTurnedOff } from '../hooks/use-announced-value'
 import { IslandHostIdContext } from '../runtime/island-host-context'
 
 interface OptionItem {
@@ -31,6 +32,8 @@ interface RadioIslandProps {
   readonly label?: string
   /** The group's name when it draws no legend (a form question labels it already). */
   readonly ariaLabel?: string
+  /** The id of the element naming the group, so a label the page rewrites names it too. */
+  readonly labelledBy?: string
   /**
    * Draw each item as a native `<button>`, so the label around it names the
    * button alone rather than the radio input Base UI keeps beside it — the
@@ -111,9 +114,14 @@ const checkedIn = (host: HTMLElement | null): string | undefined =>
  * The group's value, starting on the option checked on the server's radios in
  * the island's host. React keeps those radios on screen for a moment after the
  * island first renders, so a choice made on them meanwhile is followed until
- * the island commits, then taken over. Only a host with an id is read.
+ * the island commits, then taken over, without telling the form again: the
+ * browser's radio told it already. Only a host with an id is read.
  */
-function useHostChoice(hostId: string | undefined, defaultValue: string | undefined) {
+function useHostChoice(
+  hostId: string | undefined,
+  defaultValue: string | undefined,
+  known: { readonly current: (value: string) => void }
+) {
   const [early] = useState(() => {
     const host = hostId === undefined ? null : document.getElementById(hostId)
     const box = { value: checkedIn(host), stop: (): void => undefined }
@@ -128,8 +136,11 @@ function useHostChoice(hostId: string | undefined, defaultValue: string | undefi
   const [value, setValue] = useState<string | null>(early.value ?? defaultValue ?? null)
   useLayoutEffect(() => {
     early.stop()
-    if (early.value !== undefined) setValue(early.value)
-  }, [early])
+    if (early.value === undefined) return
+    // The browser already told the form of a choice made on its own radios.
+    known.current(early.value)
+    setValue(early.value)
+  }, [early, known])
   return [value, setValue] as const
 }
 
@@ -140,7 +151,8 @@ function useHostChoice(hostId: string | undefined, defaultValue: string | undefi
  * carries a dot in the primary foreground.
  *
  * Supports horizontal/vertical layout, keyboard navigation (arrow keys),
- * and roving tabindex for accessibility.
+ * and roving tabindex for accessibility. A group posting under a `name` tells
+ * its form each time its choice changes.
  */
 export default function RadioIsland({
   options = [],
@@ -150,14 +162,20 @@ export default function RadioIsland({
   name,
   label,
   ariaLabel,
+  labelledBy,
   nativeButtons = false,
   className,
   id,
   'data-testid': testId,
 }: RadioIslandProps): ReactElement {
-  const [value, setValue] = useHostChoice(useContext(IslandHostIdContext), defaultValue)
+  const known = useRef<(value: string) => void>(() => undefined)
+  const [value, setValue] = useHostChoice(useContext(IslandHostIdContext), defaultValue, known)
+  const root = useRef<HTMLFieldSetElement>(null)
+  known.current = useAnnouncedValue(root, value ?? '', name)
+  const off = useFieldTurnedOff(root, disabled)
   return (
     <fieldset
+      ref={root}
       className={cn(className)}
       id={id}
       data-testid={testId}
@@ -174,9 +192,10 @@ export default function RadioIsland({
       <RadioGroup
         value={value}
         onValueChange={setValue}
-        disabled={disabled}
+        disabled={off}
         name={name}
         aria-label={ariaLabel}
+        aria-labelledby={labelledBy}
         className={GROUP_LAYOUT[orientation]}
         data-slot="radio-group"
       >
@@ -184,7 +203,7 @@ export default function RadioIsland({
           <RadioItem
             key={option.value}
             option={option}
-            groupDisabled={disabled}
+            groupDisabled={off}
             nativeButton={nativeButtons}
           />
         ))}

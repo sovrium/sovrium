@@ -1,0 +1,10 @@
+# One visit as the front desk reads it: who, when, where, with whom. It
+# changes nothing.
+type: sheet
+id: appointments-frontdesk
+visibility: { roles: [receptionist] }
+drawerSide: right
+drawerSize: md
+canEdit: false
+dataSource:
+  table: appointments

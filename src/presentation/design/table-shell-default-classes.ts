@@ -227,14 +227,12 @@ const TABLE_FILL_FRAME_FLOOR: Readonly<Record<RowHeight, string>> = {
 }
 
 /**
- * Resolve the row height a fill floor is written in.
- *
- * Tolerant on purpose: the value reaches these recipes from an author's config
- * on the server and from a JSON prop bag on the client, where it is typed as a
- * plain string, and an unrecognised density must still draw a floor rather than
- * none.
+ * Resolve the row height a fill floor is written in. Tolerant on purpose: the
+ * value reaches these recipes from an author's config on the server and from a
+ * JSON prop bag on the client, typed as a plain string. An undeclared height is
+ * the grid's default, `short`; an unrecognised one still draws `medium`'s floor.
  */
-const resolveRowHeight = (rowHeight: string | undefined): RowHeight =>
+const resolveRowHeight = (rowHeight: string = 'short'): RowHeight =>
   rowHeight === 'short' || rowHeight === 'tall' ? rowHeight : 'medium'
 
 // Canvas, the frame half: `flex:1; min-height:<floor>; display:flex;

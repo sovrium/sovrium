@@ -176,6 +176,12 @@ const cycleShape = (decided: readonly Decided[]) =>
       ...(typeof row.decision.settings['relationshipField'] === 'string'
         ? { relationshipField: row.decision.settings['relationshipField'] }
         : {}),
+      ...(typeof row.decision.settings['relatedField'] === 'string'
+        ? { relatedField: row.decision.settings['relatedField'] }
+        : {}),
+      ...(row.decision.settings['filters'] === undefined
+        ? {}
+        : { filters: row.decision.settings['filters'] }),
       ...(row.decision.relatedTable === undefined
         ? {}
         : { relatedTable: row.decision.relatedTable }),

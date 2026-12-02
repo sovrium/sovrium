@@ -132,8 +132,11 @@ export type AnalyticsClickPayload = typeof analyticsClickSchema.Type
 export const analyticsQuerySchema = Schema.Struct({
   /** Start of date range (ISO 8601) */
   from: Schema.String.annotate({ description: 'Start of date range (ISO 8601 datetime)' }),
-  /** End of date range (ISO 8601) */
-  to: Schema.String.annotate({ description: 'End of date range (ISO 8601 datetime)' }),
+  /** End of date range (ISO 8601): a date includes that whole day, in UTC */
+  to: Schema.String.annotate({
+    description:
+      'End of the range: an ISO 8601 date-time, or a date, which includes that whole day (UTC)',
+  }),
   /** Time series granularity */
   granularity: Schema.Literals(['hour', 'day', 'week', 'month'])
     .annotate({

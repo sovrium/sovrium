@@ -24,9 +24,16 @@ import { logDebug, logError, logInfo, logWarning } from '@/infrastructure/loggin
 import { disposeDomainRuntime } from '@/infrastructure/server/domain-runtime'
 import { trackRequest } from '@/infrastructure/server/idle-exit'
 import { isAddressInUse, portInUseRefusal } from '@/infrastructure/server/port-availability'
-import { withIdleCutWatch } from '@/infrastructure/server/request-idle-guard'
+import { withIdleGuard } from '@/infrastructure/server/request-idle-guard'
+import {
+  recordRebuiltRequest,
+  serverAnsweringOriginals,
+} from '@/infrastructure/server/request-originals'
+import { guardedAppEnvOf, listenerDeadlinesOf } from '@/infrastructure/server/request-phase-owners'
+import { compressAnswer } from '@/infrastructure/server/response-compression'
 import { shutdownTelemetry } from '@/infrastructure/telemetry/telemetry-sink'
 import type { DomainRuntime } from '@/infrastructure/server/domain-runtime'
+import type { InstalledHandler } from '@/infrastructure/server/self-request-handler'
 import type { Hono } from 'hono'
 
 /**
@@ -231,7 +238,8 @@ export const withBindAddressUrl = (
   if (request.headers.get('Host') !== null) return request
   const origin = `http://${authorityOf(bound.hostname, bound.port)}`
   const { pathname, search } = new URL(request.url, origin)
-  return new Request(new URL(`${pathname}${search}`, origin), request)
+  const rebuilt = new Request(new URL(`${pathname}${search}`, origin), request)
+  return recordRebuiltRequest(rebuilt, request)
 }
 
 /** The address the live server reports, falling back to the configured one. */
@@ -256,22 +264,20 @@ const malformedHostResponse = (): Response =>
 /**
  * Build the `Bun.serve` options for the Hono app.
  *
- * The `websocket` handler powers the Records API real-time WebSocket
- * transport: the `/api/tables/:slug/subscribe` route handler upgrades a
- * `Upgrade: websocket` request via Hono's `upgradeWebSocket` helper (which
- * calls `server.upgrade()` under the hood) and Bun routes the upgraded
- * connection to the matched `websocket` handler imported from `hono/bun`.
- *
- * Bun passes the live `server` as the second `fetch` argument; we forward it
- * to Hono as the `env` so `upgradeWebSocket` (via `getBunServer(c)`) can
- * reach `server.upgrade()`.
- *
- * `maxRequestBodySize` is `resolveMaxRequestBodySize` (`request-body-ceiling.ts`): a body above it is
- * refused with `413` by Bun itself.
+ * `websocket` carries the Records API's real-time transport: the subscribe
+ * route upgrades through Hono's `upgradeWebSocket` (`server.upgrade()`), and Bun
+ * routes the connection to the `websocket` handler from `hono/bun`. Hono gets
+ * Bun's live `server` as `env`, answering for the request Bun received
+ * (`request-originals.ts`), so `getConnInfo` reads the client's address.
+ * `maxRequestBodySize` (`request-body-ceiling.ts`): Bun refuses more with `413`.
  *
  * `idleTimeout` is `SOVRIUM_REQUEST_IDLE_TIMEOUT_S` (10 s, Bun's own default,
- * unless an operator widens it): a request still unanswered past it has its
- * connection closed by Bun, and `withIdleCutWatch` leaves one warning per cut.
+ * unless an operator widens it): `withIdleGuard` answers a request that stayed
+ * silent past it with a `503`, and moves Bun's own close of that request a few
+ * seconds later, as a backstop. The routes that bound part of a request
+ * themselves are read off the app (`request-phase-owners.ts`). Outermost, every
+ * answer leaving over the socket is compressed when it qualifies
+ * (`response-compression.ts`); in-process requests to itself are not.
  */
 export const buildBunServeOptions = (
   honoApp: Readonly<Hono>,
@@ -280,24 +286,48 @@ export const buildBunServeOptions = (
   maxRequestBodySize: number
 ) => {
   const idleTimeout = resolveRequestIdleTimeoutSeconds(process.env)
+  const guard = { guardSeconds: idleTimeout, ...listenerDeadlinesOf(honoApp) }
   return {
     port,
     hostname,
     maxRequestBodySize,
     idleTimeout,
-    fetch: (request: Request, server: unknown): Response | Promise<Response> =>
-      trackRequest(() =>
-        withIdleCutWatch(request, idleTimeout, () =>
-          hasMalformedHost(request)
-            ? malformedHostResponse()
-            : honoApp.fetch(withBindAddressUrl(request, boundAddress(server, { hostname, port })), {
-                server,
-              })
+    fetch: async (request: Request, server: unknown): Promise<Response> =>
+      compressAnswer(
+        request,
+        await trackRequest(() =>
+          withIdleGuard(request, { ...guard, server }, (guarded) =>
+            hasMalformedHost(request)
+              ? malformedHostResponse()
+              : honoApp.fetch(
+                  guarded.watch(
+                    withBindAddressUrl(request, boundAddress(server, { hostname, port }))
+                  ),
+                  { server: serverAnsweringOriginals(server), ...guardedAppEnvOf(guarded) }
+                )
+          )
         )
       ),
     websocket,
   }
 }
+
+/**
+ * The handler a listener serving `honoApp` installs for the requests the app
+ * makes to its own origin, in process (`AppSelfDispatch`): the same app, under
+ * the same body cap. A `Host` a step set is judged as an outside one is: a
+ * malformed one never reaches the app. `createServer` installs it in the
+ * server's own slot (`ServerState`) on every bind and every `--watch` swap, so
+ * the two never disagree.
+ */
+export const selfRequestHandlerFor = (
+  honoApp: Readonly<Hono>,
+  maxRequestBodySize: number
+): InstalledHandler => ({
+  fetch: (request, env) =>
+    hasMalformedHost(request) ? malformedHostResponse() : honoApp.fetch(request, env),
+  maxRequestBodySize,
+})
 
 /**
  * Replace a LIVE listener's request handler, keeping the socket bound.

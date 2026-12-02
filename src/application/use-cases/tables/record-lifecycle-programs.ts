@@ -28,11 +28,12 @@
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { NotFoundError, UniqueConstraintViolationError, ValidationError } from '@/domain/errors'
+import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
 import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { omitFromWriteEcho, writeEchoReaderOf } from './hidden-lookup-omission'
-import { refuseWhenNoSingleIdAddress } from './read-record-programs'
 import { announceRecordWrites } from './record-change-announcement'
+import { refuseWhenNoSingleIdAddress } from './single-record-address-refusal'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
@@ -147,9 +148,12 @@ export function restoreRecordProgram(
   }).pipe(announceRecordWrites(params?.app), Effect.withSpan('tables.restore-record-program'))
 }
 
-/** What a delete is judged by: the app, and the table's rules judged inside its transaction. */
+/**
+ * What a delete is judged by: the app, whose name keys the delete of the
+ * record's AI-field statuses, and the table's rules judged inside its transaction.
+ */
 interface DeleteRules {
-  readonly app?: App | undefined
+  readonly app: App
   readonly judge?: InTransactionRuleJudge | undefined
 }
 
@@ -158,7 +162,7 @@ export function deleteRecordProgram(
   session: Readonly<UserSession>,
   tableName: string,
   recordId: string,
-  { app, judge }: DeleteRules = {}
+  { app, judge }: DeleteRules
 ): Effect.Effect<
   { success: boolean; setNullPerformed: boolean; restrictViolation: boolean },
   DatabaseError | ValidationError | BusinessRuleViolationError,
@@ -168,7 +172,7 @@ export function deleteRecordProgram(
     const repo = yield* TableRepository
     yield* refuseWhenNoSingleIdAddress(app, tableName)
     return yield* repo.deleteRecord(session, tableName, recordId, {
-      ...(app === undefined ? {} : { app }),
+      app,
       ...(judge === undefined ? {} : { judge }),
     })
   }).pipe(announceRecordWrites(app), Effect.withSpan('tables.delete-record-program'))
@@ -179,10 +183,15 @@ export function permanentlyDeleteRecordProgram(
   session: Readonly<UserSession>,
   tableName: string,
   recordId: string,
-  { app, judge }: DeleteRules = {}
+  { app, judge }: DeleteRules
 ): Effect.Effect<boolean, DatabaseError | BusinessRuleViolationError, TableRepository> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
-    return yield* repo.permanentlyDeleteRecord(session, tableName, recordId, judge)
+    return yield* repo.permanentlyDeleteRecord(session, tableName, recordId, {
+      ...(judge === undefined ? {} : { judge }),
+      appId: app.name,
+      // A booking deleted for good takes the form submission that made it.
+      erasedForms: formsBookingInto(app.forms, tableName),
+    })
   }).pipe(announceRecordWrites(app), Effect.withSpan('tables.permanently-delete-record-program'))
 }

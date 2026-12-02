@@ -143,7 +143,7 @@ export const menuLink = (label: string, href: string, nested = false): BlockNode
   props: {
     href,
     className: nested
-      ? 'block border-b border-border py-3 pl-4 text-md text-muted-foreground'
+      ? 'block border-b border-border py-3 pl-4 text-sm text-muted-foreground'
       : 'block border-b border-border py-3 text-lg font-medium text-foreground',
   },
   content: label,

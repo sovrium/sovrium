@@ -12,23 +12,19 @@
 
 import { Effect } from 'effect'
 import { mirrorApprovalCreate } from '@/application/use-cases/agents/approval'
-import {
-  requiresApproval,
-  resolveAgentLimits,
-} from '@/domain/models/app/agents/agent-gate-validation'
+import { requiresApproval } from '@/domain/models/app/agents/agent-gate-validation'
 import { buildApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
-import {
-  isTokenBudgetExhausted,
-  recordTokenUsage,
-  releaseConcurrencySlot,
-} from '@/infrastructure/ai/agents/agent-limits'
+import { releaseConcurrencySlot } from '@/infrastructure/ai/agents/agent-limits'
+import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { recordAgentActivity } from './agent-activity-log'
 import { callAgentAi } from './agent-ai-call'
-import { checkLimitGates, tokenBudgetExhausted } from './agent-execution-gates'
+import { checkLimitGates } from './agent-execution-gates'
 import { mirrorBestEffort, toMirrorRecord } from './approval-mirror'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
 import { openApproval, recordFeedAction } from './approval-store-access'
+import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
+import type { AdminRoleResolvable } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context } from 'hono'
 
@@ -76,34 +72,38 @@ const logAgentAction = (c: Context, agentName: string, action: string, body: Exe
  */
 export const runAgentAction = (
   c: Context,
-  agent: Agent,
+  target: { readonly app: AdminRoleResolvable | undefined; readonly agent: Agent },
   body: ExecuteRequestBody,
   action: string
 ) =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
+    const { app, agent } = target
     const { name: agentName } = agent
+
+    // A member past her allowance (`limits.perMember`) → 429 before the provider is called.
+    const overAllowance = yield* agentAllowanceRefusal(c, app ?? {}, agent)
+    if (overAllowance) return overAllowance
 
     // Rate + concurrency gates. A `queued`
     // response is returned WITHOUT calling the AI provider — the action is
     // deferred, not executed.
     const limitGate = checkLimitGates(c, agent)
-    if (limitGate) return Effect.succeed(limitGate)
+    if (limitGate) return limitGate
 
     // A concurrency slot is now held — release it on every exit path below.
-    return executeWithinSlot(c, agent, body, action).pipe(
+    return yield* executeWithinSlot(c, agent, body, action).pipe(
       Effect.ensuring(Effect.sync(() => releaseConcurrencySlot(agentName)))
     )
   })
 
 /**
- * Execute the agent action while holding a concurrency slot: AI round-trip,
- * token accounting, activity log, and the completed / approval-pending /
- * token-exhausted decision.
+ * Execute the agent action while holding a concurrency slot: the AI
+ * round-trip, admitted by the agent's daily budget before the model is asked,
+ * the activity log, and the completed / approval-pending decision.
  */
 const executeWithinSlot = (c: Context, agent: Agent, body: ExecuteRequestBody, action: string) =>
   Effect.gen(function* () {
     const { name: agentName } = agent
-    const limits = resolveAgentLimits(agent.limits)
     const payload: Record<string, unknown> = {
       action,
       ...(typeof body.table === 'string' && { table: body.table }),
@@ -111,18 +111,12 @@ const executeWithinSlot = (c: Context, agent: Agent, body: ExecuteRequestBody, a
       ...(body.fields !== undefined && { fields: body.fields }),
     }
 
-    // The AI round-trip is observational; its `usage.total_tokens` feeds the
-    // per-day token budget.
-    const tokensUsed = yield* callAgentAi(agent, action)
-    recordTokenUsage(agentName, tokensUsed)
-
-    // Once the daily token budget can no longer cover
-    // another LLM round-trip, the action fails with an explicit error. The AI
-    // call above has already been made (and observed) — the budget check is
-    // post-call so the provider round-trip is never silently skipped.
-    if (isTokenBudgetExhausted(agentName, limits.maxTokensPerDay)) {
-      return tokenBudgetExhausted(c, agentName)
-    }
+    // The AI round-trip is observational, and charged to the agent's day. A
+    // day that cannot hold it refuses the action before the model is asked.
+    // A member starting the action by hand spends her own allowance.
+    const chargeMember = yield* memberTurnCharge(agent, getSessionContext(c)?.userId)
+    const refused = yield* callAgentAi(agent, action, chargeMember)
+    if (refused !== undefined) return agentCallRefusalResponse(c, refused)
 
     const startedById = yield* logAgentAction(c, agentName, action, body)
 
@@ -137,6 +131,7 @@ const executeWithinSlot = (c: Context, agent: Agent, body: ExecuteRequestBody, a
       action,
       payload,
       requestedById: startedById,
+      origin: { kind: 'execute' },
     })
     yield* openApproval(record)
     yield* mirrorBestEffort(mirrorApprovalCreate(toMirrorRecord(record)))

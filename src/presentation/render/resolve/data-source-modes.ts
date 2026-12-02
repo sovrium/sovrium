@@ -15,9 +15,13 @@
  * The same gates applied one container down are `nested-table-gates.ts`.
  */
 
-import { pageRecordOf } from '@/presentation/render/props/record-value-format'
+import { readsRowsAtRender } from '@/domain/models/app/pages/data-plan/render-rows-read-service'
+import { candidateFieldsOf } from '@/domain/models/app/tables/fields/field-types/user/user-field-candidates-service'
+import { INTRINSIC_ID_COLUMN } from '@/domain/models/app/tables/system-fields'
+import { translatableFieldNamesOf } from '@/domain/models/app/tables/translatable-query-service'
+import { displayLabelText, pageRecordOf } from '@/presentation/render/props/record-value-format'
 import { withCallerTableView } from './caller-table-stamp'
-import { withChannelFilter } from './channel-row-lists'
+import { channelSearchOf, withChannelFilter } from './channel-row-lists'
 import {
   componentField,
   rewriteComponent,
@@ -32,62 +36,100 @@ import {
   type DataSourceDb,
   type DataSourceSectionResult,
 } from './data-source-contracts'
-import { withDrawnContent } from './drawn-island-content'
+import { withDrawnContent, withDrawnItem } from './drawn-island-content'
 import { applyFieldLevelPermissions } from './field-permission-filter'
+import { followedBy } from './followed-by-siblings'
 import {
   boundManyToManyFields,
   narrowRecordToComponent,
   withManyToManyLinks,
 } from './form-bound-record'
-import { ftsFirstRows, ftsSearchProps } from './fts-search-binding'
+import { SEARCH_READ_WINDOW, searchWindowOf } from './fts-search-binding'
 import { bindRecordToButtonsWithin } from './page-record-buttons'
+import { withPlannedFirstAnswer } from './planned-first-answer'
 import { gateInheritedRecord, holdsInheritedRecord, withheldFieldsProps } from './read-plan-gates'
 import { restrictedColumnsForReader } from './reader-row-admission'
-import { labelledPageRows, withRecordLabels } from './record-display-labels'
-import { readRowsForCaller, type CallerRowsQuery } from './record-read-gate'
+import { labelledPageRows, recordLabelsOf, withRecordLabels } from './record-display-labels'
 import { substituteBoundRecord } from './record-repeat-expansion'
 import { addressRowAttachments, recordAddresser } from './row-attachment-addresses'
+import { withRowsBoundLine } from './rows-bound-line'
+import { bindingQuery, sectionRows } from './section-rows'
 import { readBoundRecordForCaller } from './single-record-read'
+import { boundViewOf, readRowsThrough } from './view-route-rows'
 import { bindReadRows } from './viewer-own-rows'
 import { isReadWithheld } from './withheld-component'
 import { withWritePermissionGates } from './write-permission-gates'
+import type { NestedListBatch } from './nested-list-batch'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Component } from '@/domain/models/app/pages/components'
-import type { DataSource } from '@/domain/models/app/pages/components/data-source'
+import type { PageSearchValue } from '@/domain/models/app/tables/page-search-service'
 import type { ReadAccessPlan } from '@/domain/models/app/tables/read-access-plan-service'
+
+/**
+ * The names of the people a `user` field with `candidates` holds, as this
+ * reader reads them (`_display`): its picker lists only the candidates, so a
+ * person held who no longer is one is named from here, never shown as an id.
+ */
+function heldPeopleLabels(app: App, tableName: string, row: RecordRow): RecordRow {
+  const labels = recordLabelsOf(row)
+  // One person per picker: a list's label joins several names, which no one id may carry.
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  const single = table?.fields.filter((field) => !('allowMultiple' in field && field.allowMultiple))
+  const held = candidateFieldsOf(single).flatMap(({ name }) => {
+    const label = displayLabelText(labels?.[name])
+    return label === undefined ? [] : [[name, label] as const]
+  })
+  return held.length === 0 ? {} : { _heldLabels: Object.fromEntries(held) }
+}
 
 /**
  * The star toggle bound to a detail page's record, drawn for a signed-in reader alone: favourites
  * belong to a person, and a session exists only in an app declaring `auth`. A visitor gets none.
  */
-function favoritesStar(tableName: string, record: RecordRow, session: SessionInfo | undefined) {
+function favoritesStar(
+  record: RecordRow,
+  ctx: Pick<SingleModeOptions, 'tableName' | 'session'>
+): readonly Component[] {
   const { id } = record
   const entityId = id === undefined || id === null ? '' : String(id)
-  const star = { type: 'favorites-button', entityType: 'record', entityId, tableName }
-  return session === undefined ? [] : [synthesizedComponent(star)]
+  const star = {
+    type: 'favorites-button',
+    entityType: 'record',
+    entityId,
+    tableName: ctx.tableName,
+  }
+  return ctx.session === undefined ? [] : [synthesizedComponent(star)]
 }
 
 function applySingleRecordToComponent(
   component: Component,
   record: RecordRow,
-  ctx: Pick<SingleModeOptions, 'tableName' | 'plan' | 'db' | 'session'> & { pageFields: RecordRow }
+  ctx: Pick<SingleModeOptions, 'app' | 'tableName' | 'plan' | 'db' | 'session'> & {
+    pageFields: RecordRow
+  }
 ): Component {
   const pageRecord = pageRecordOf(ctx.pageFields, ctx.tableName, ctx.db.recordText)
   // Its `crud` buttons act on this record, by the record's own id, as on a page bound to one.
+  // A list drawing the record by its item template carries the item it prints.
   const substituted = bindRecordToButtonsWithin(
-    substituteBoundRecord(component, pageRecord, ctx.tableName),
+    withDrawnItem(substituteBoundRecord(component, pageRecord, ctx.tableName), pageRecord),
     record,
     ctx.tableName
   )
   const existingChildren = substituted.children ?? []
+  const star = favoritesStar(record, ctx)
+  // A list's children are its row template, copied per item: its star is drawn after it.
+  const isList = component.type === 'list'
   return rewriteComponent(substituted, {
-    children: [...existingChildren, ...favoritesStar(ctx.tableName, record, ctx.session)],
+    children: isList ? existingChildren : [...existingChildren, ...star],
+    ...(isList ? followedBy(star) : {}),
     props: {
       ...(substituted.props ?? {}),
       ...withheldFieldsProps(component, ctx.plan),
       _dataSourceBound: true,
       _record: narrowRecordToComponent(component, record),
+      ...heldPeopleLabels(ctx.app, ctx.tableName, ctx.pageFields),
     },
   })
 }
@@ -105,6 +147,8 @@ interface SingleModeOptions {
   readonly plan: ReadAccessPlan | undefined
   /** The many-to-many fields the component reads, whose links live in junction tables. */
   readonly manyToManyFields: ReturnType<typeof boundManyToManyFields>
+  /** The one read the copies of a record binding in each row of a list share. */
+  readonly nestedListBatch?: NestedListBatch | undefined
 }
 
 /**
@@ -133,6 +177,7 @@ async function resolveSingleMode(
     at: paramValue ? { param: paramName, value: paramValue } : 'first-readable',
     fields: options.requestedFields,
     binding: tableBindingOf(component),
+    batch: options.nestedListBatch,
   })
   if (gatedRecord === undefined) return SINGLE_RECORD_NOT_FOUND
   const record = await withManyToManyLinks(gatedRecord, options)
@@ -150,14 +195,9 @@ export function checkFieldErrors(
   tableFields: readonly { readonly name: string }[]
 ): Component | undefined {
   if (!requestedFields || requestedFields.length === 0) return undefined
-  const tableFieldNames = new Set(tableFields.map((f) => f.name))
+  // Every row carries its `id` without a declared field of that name: a binding may name it.
+  const tableFieldNames = new Set([INTRINSIC_ID_COLUMN, ...tableFields.map((f) => f.name)])
   return validateDataSourceFields(component, tableName, requestedFields, tableFieldNames)
-}
-
-/** Rows a server-drawn section reads: `limit`, its page size, or the smaller of both. */
-function rowCap(dataSource: DataSource | undefined): number | undefined {
-  const { limit, pagination } = dataSource ?? {}
-  return limit === undefined ? pagination?.pageSize : Math.min(limit, pagination?.pageSize ?? limit)
 }
 
 /** Who a server-side read of rows answers, and through which reader. */
@@ -165,18 +205,6 @@ interface CallerReadContext {
   readonly app: App
   readonly session: SessionInfo | undefined
   readonly db: DataSourceDb
-}
-
-/** A binding's own `fields`, `filter` and `sort`, as one query of rows. */
-function bindingQuery(
-  dataSource: DataSource | undefined,
-  requestedFields: readonly string[] | undefined
-): CallerRowsQuery {
-  return {
-    ...(requestedFields !== undefined ? { fields: requestedFields } : {}),
-    ...(dataSource?.filter !== undefined ? { filter: dataSource.filter } : {}),
-    ...(dataSource?.sort !== undefined ? { sort: dataSource.sort } : {}),
-  }
 }
 
 /**
@@ -188,19 +216,21 @@ function bindingQuery(
 async function resolveListMode(
   component: Component,
   tableName: string,
-  ctx: CallerReadContext & { readonly requestedFields: readonly string[] | undefined }
+  ctx: CallerReadContext & {
+    readonly requestedFields: readonly string[] | undefined
+    readonly nestedListBatch?: NestedListBatch | undefined
+    readonly nestedInRows?: boolean | undefined
+    readonly search?: PageSearchValue | undefined
+  }
 ): Promise<Component> {
+  // A KPI, a grid, a chart and a board draw only what their island's planned
+  // first read answers, read once for the drawing and the data block alike.
+  const planned = await withPlannedFirstAnswer(component, tableName, ctx)
+  if (planned !== undefined) return expandBoundRows(planned, [], undefined, ctx)
   const dataSource = tableBindingOf(component)
   const pagination = dataSource?.pagination
   const pageSize = pagination?.pageSize
-  const { rows, total: totalCount } = await readRowsForCaller({
-    app: ctx.app,
-    tableName,
-    session: ctx.session,
-    db: ctx.db,
-    query: { ...bindingQuery(dataSource, ctx.requestedFields), pageSize: rowCap(dataSource) },
-    withTotal: pageSize !== undefined,
-  })
+  const { rows, total: totalCount, bounded } = await sectionRows(dataSource, tableName, ctx)
 
   // `limit` caps the whole section, so the pager never offers a page it may not draw.
   const total = Math.min(totalCount, dataSource?.limit ?? totalCount)
@@ -212,14 +242,17 @@ async function resolveListMode(
   const pageRows = await labelledPageRows(addressed.rows, { ...ctx, tableName })
   // A KPI or a grid draws its first answer from these rows (`drawn-island-content.ts`).
   const drawn = withDrawnContent(addressed.component, pageRows)
-  return expandBoundRows(drawn, pageRows, paginationMeta, ctx)
+  const expanded = await expandBoundRows(drawn, pageRows, paginationMeta, ctx)
+  // Past the engine's bound, the section says how many of her rows it shows.
+  return bounded ? withRowsBoundLine(expanded, { shown: rows.length, total }, ctx) : expanded
 }
 
 function buildSearchProps(
   component: Component,
-  records: readonly Record<string, unknown>[]
+  records: readonly Record<string, unknown>[],
+  where: { readonly _searchServer?: string }
 ): Record<string, unknown> {
-  const { table, searchFields, debounceMs, limit, bindTo } = tableBindingOf(component) ?? {}
+  const { table, searchFields, limit, bindTo } = tableBindingOf(component) ?? {}
   // `listDisplay` is the declarative search-first display config (itemTemplate,
   // emptyMessage, loadMore, highlight). Only `list` components carry it.
   const listDisplay = componentField(component, 'listDisplay')
@@ -228,7 +261,6 @@ function buildSearchProps(
     _searchMode: true,
     _searchRecords: JSON.stringify(records),
     _searchFields: JSON.stringify(searchFields ?? []),
-    _searchDebounceMs: debounceMs ?? 0,
     _searchLimit: limit ?? 0,
     _searchChildTemplate: JSON.stringify(component.children ?? []),
     // The table the rows come from, carried into the island props so the page's
@@ -236,7 +268,7 @@ function buildSearchProps(
     // THIS table's hidden fields — not only against names hidden on every table,
     // which a readable field of the same name on another table would mask.
     ...(typeof table === 'string' ? { _searchTable: table } : {}),
-    ...ftsSearchProps(tableBindingOf(component)),
+    ...where,
     // `bindTo` defers the query to an external `search-input` component; the list
     // then renders results only (no own input box) to avoid duplicate inputs.
     ...(bindTo !== undefined ? { _searchBindTo: bindTo } : {}),
@@ -248,10 +280,12 @@ function buildSearchProps(
 }
 
 /**
- * Resolve a `mode: search` binding: the matching rows — every one, or the first
- * page on `searchEngine: 'fts'` — go into the island's props with the text they
- * print, read through the records gate ({@link readRowsForCaller}): only the rows
- * the row-level rule shows this visitor, each less the columns she may not read.
+ * Resolve a `mode: search` binding: the matching rows — every one when they fit
+ * on one records page, the first `limit` otherwise, with each query then asked
+ * of the database ({@link searchWindowOf}) — go into the island's props with the
+ * text they print, read through the records gate ({@link readRowsForCaller}):
+ * only the rows the row-level rule shows this visitor, each less the columns she
+ * may not read.
  */
 async function resolveSearchMode(
   component: Component,
@@ -259,15 +293,18 @@ async function resolveSearchMode(
   ctx: CallerReadContext & { readonly requestedFields: readonly string[] | undefined }
 ): Promise<Component> {
   const dataSource = tableBindingOf(component)
-  const { rows } = await readRowsForCaller({
+  const { rows } = await readRowsThrough(boundViewOf(ctx.app, dataSource), {
     app: ctx.app,
     tableName,
     session: ctx.session,
     db: ctx.db,
-    query: { ...bindingQuery(dataSource, ctx.requestedFields), ...ftsFirstRows(dataSource) },
+    query: { ...bindingQuery(dataSource, ctx.requestedFields), ...SEARCH_READ_WINDOW },
   })
-  const pageRows = rows.map((row) => pageRecordOf(row, tableName, ctx.db.recordText))
-  return rewriteComponent(component, { props: buildSearchProps(component, pageRows) })
+  const shipped = searchWindowOf(dataSource, rows)
+  const pageRows = shipped.rows.map((row) => pageRecordOf(row, tableName, ctx.db.recordText))
+  return rewriteComponent(component, {
+    props: buildSearchProps(component, pageRows, shipped.props),
+  })
 }
 
 /** Resolves a validated component by mode (list/single/search) with field-level filtering. */
@@ -279,6 +316,8 @@ export async function resolveByMode(ctx: {
   readonly routeParams: Readonly<Record<string, string>>
   readonly db: DataSourceDb
   readonly plan: ReadAccessPlan | undefined
+  readonly nestedListBatch?: NestedListBatch | undefined
+  readonly nestedInRows?: boolean | undefined
 }): Promise<DataSourceSectionResult> {
   // A form holding the record its page handed down has nothing left to fetch:
   // it is not a list, and resolving it as one queried the whole table only to
@@ -289,15 +328,19 @@ export async function resolveByMode(ctx: {
   // returned none for a table declaring no `permissions.fields`, so a `viewer`
   // saw every column the records API stripped) — less the columns a grant
   // shows her on every row her list admits.
-  const restricted = await restrictedColumnsForReader({ ...ctx, tableName })
+  // Bound to a view, its route serves only what it serves her: a channel condition
+  // on a field it leaves out is dropped, and a field it leaves out prints nothing.
+  const bound = boundViewOf(ctx.app, tableBindingOf(ctx.component))
+  const restricted = bound?.leftOut ?? (await restrictedColumnsForReader({ ...ctx, tableName }))
   const viewed = await withCallerTableView(withWritePermissionGates(ctx), ctx)
+  const translatable = translatableFieldNamesOf(ctx.app, tableName)
+  const search = channelSearchOf(viewed, { table: ctx.table, restricted, translatable })
   const gated = withChannelFilter(viewed, ctx.table, restricted)
   if (isReadWithheld(gated)) return gated
-  const { component: fc, fields: ff } = applyFieldLevelPermissions(
-    gated,
-    requestedFields,
-    restricted
-  )
+  const { component: fc, fields: ff } =
+    bound === undefined
+      ? applyFieldLevelPermissions(gated, requestedFields, restricted)
+      : { component: gated, fields: requestedFields }
   if (mode === 'single') {
     return resolveSingleMode(fc, {
       app: ctx.app,
@@ -308,10 +351,19 @@ export async function resolveByMode(ctx: {
       routeParams: ctx.routeParams,
       db: ctx.db,
       plan: ctx.plan,
-      manyToManyFields: boundManyToManyFields(fc, ctx.table, { ...ctx, requestedFields: ff }),
+      nestedListBatch: ctx.nestedListBatch,
+      manyToManyFields: boundManyToManyFields(fc, ctx.table, {
+        ...ctx,
+        requestedFields: ff,
+      }).filter((field) => bound?.leftOut.has(field.fieldName) !== true),
     })
   }
   const reader = { app: ctx.app, session: ctx.session, db: ctx.db, requestedFields: ff }
   if (mode === 'search') return resolveSearchMode(fc, tableName, reader)
-  return resolveListMode(fc, tableName, reader)
+  // A gallery, a calendar, a timeline, a map or a tree draws none of its rows on
+  // the server: its island reads them once it starts, so no row is read here (a
+  // gallery joining the reader's own rows still gets them, read on their own).
+  if (!readsRowsAtRender(fc.type)) return (await bindReadRows(fc, [], reader)).component
+  const { nestedListBatch, nestedInRows } = ctx
+  return resolveListMode(fc, tableName, { ...reader, nestedListBatch, nestedInRows, search })
 }

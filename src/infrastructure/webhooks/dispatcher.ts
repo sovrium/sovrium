@@ -91,5 +91,7 @@ export const deliverWebhook = async (
     duration,
     success: response.status >= 200 && response.status < 300,
     requestHeaders: headers,
+    // A busy receiver says when to come back; the retry loop reads it.
+    retryAfter: response.headers.get('retry-after'),
   }
 }

@@ -1,0 +1,223 @@
+# The catalogue. Nobody types the stock in: "On hand" adds up every movement
+# of the product, so recording a delivery is what moves the figure, and the
+# two fields after it are worked out from it on every read.
+id: 3
+name: products
+label: Product
+labelPlural: Products
+fields:
+  - id: 1
+    name: sku
+    label: SKU
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 3
+    name: category
+    label: Category
+    type: single-select
+    required: true
+    options:
+      - Black tea
+      - Green tea
+      - Herbal
+      - Accessories
+  - id: 4
+    name: unit_price
+    label: Unit price
+    type: currency
+    currency: GBP
+    precision: 2
+    required: true
+  - id: 5
+    name: reorder_level
+    label: Reorder level
+    type: integer
+    min: 0
+    default: 0
+  - id: 6
+    name: supplier
+    label: Supplier
+    type: relationship
+    relatedTable: suppliers
+    relationType: many-to-one
+    displayField: name
+  # The reverse side of `movements.product`, summed just below.
+  - id: 7
+    name: movements
+    label: Movements
+    type: relationship
+    relatedTable: movements
+    relationType: one-to-many
+    # Each movement listed in the product's sheet reads "#33 · Received 48".
+    displayField: summary
+  # Receipts count up and dispatches count down, so the sum is what is left.
+  - id: 8
+    name: on_hand
+    label: On hand
+    type: rollup
+    relationshipField: movements
+    relatedField: quantity
+    aggregation: SUM
+  # The flag the "Below reorder level" view filters on. An import cannot
+  # carry a formula across, so this one is written here, in the template.
+  - id: 9
+    name: stock_state
+    label: Stock state
+    type: formula
+    formula: "CASE WHEN on_hand < reorder_level THEN 'Reorder' ELSE 'In stock' END"
+    resultType: string
+  - id: 10
+    name: stock_value
+    label: Stock value
+    type: formula
+    formula: unit_price * on_hand
+    resultType: number
+    format: currency
+    currency: GBP
+    precision: 2
+  # A product shot or the label artwork; the gallery shows the first image.
+  - id: 11
+    name: photo
+    label: Photo
+    type: multiple-attachments
+    bucket: product-photos
+    maxFiles: 4
+    allowedFileTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+  - id: 12
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 13
+    name: updated_at
+    label: Last modified
+    type: updated-at
+  # Ticked for the teas grown without synthetic inputs; the herbal range is.
+  - id: 14
+    name: organic
+    label: Organic
+    type: checkbox
+    default: false
+  # Written by an automation, never typed: the day of the latest movement
+  # (config/automations/stamp-last-movement.yaml).
+  - id: 15
+    name: last_moved_on
+    label: Last moved on
+    type: date
+  # Set by the Request a recount button, cleared once the shelf is counted.
+  - id: 17
+    name: recount_requested
+    label: Recount requested
+    type: checkbox
+    default: false
+  - id: 18
+    name: request_recount
+    label: Request a recount
+    type: button
+    action: automation
+    automation: request-recount
+  # A tasting note written by the AI from the name and the category, so a new
+  # product reads well on the shop's list without anyone writing it. It needs
+  # AI_PROVIDER; without it the field keeps a plain first draft.
+  - id: 19
+    name: tasting_note
+    label: Tasting note
+    type: ai-generate
+    sourceFields: [name, category]
+    prompt: 'Write one short tasting note, under twenty words, for {{name}}, a {{category}} sold by a tea wholesaler.'
+    temperature: 0.4
+  # The reorder email the AI drafts when the product falls under its level
+  # (config/automations/draft-reorder.yaml), to read and send by hand.
+  - id: 20
+    name: reorder_draft
+    label: Reorder draft
+    type: long-text
+  # How long the tea steeps, printed on the shelf label.
+  - id: 21
+    name: brew_time
+    label: Brew time
+    type: duration
+    displayFormat: 'h:mm:ss'
+  # When the tea suits best; a product may suit several.
+  - id: 22
+    name: occasions
+    label: Best for
+    type: multi-select
+    options:
+      - { value: Breakfast, color: '#b45309' }
+      - { value: Afternoon, color: '#2f6f4e' }
+      - { value: Evening, color: '#4c1d95' }
+      - { value: Iced, color: '#0369a1' }
+  # Written by the app itself: when the product was added and by whom, and
+  # who changed it last.
+  - id: 23
+    name: added_on
+    label: Added on
+    type: created-at
+  - id: 24
+    name: added_by
+    label: Added by
+    type: created-by
+  - id: 25
+    name: modified_by
+    label: Last modified by
+    type: updated-by
+
+# Each view is a named question about the catalogue, listed in the grid's
+# Views switcher, with its own filter, sort and grouping kept for everyone.
+views:
+  - id: all_products
+    name: All products
+    isDefault: true
+    sorts:
+      - { field: sku, direction: asc }
+  - id: below_reorder
+    name: Below reorder level
+    filters:
+      and:
+        - { field: stock_state, operator: equals, value: Reorder }
+    sorts:
+      - { field: on_hand, direction: asc }
+  - id: by_category
+    name: Grouped by category
+    sorts:
+      - { field: sku, direction: asc }
+    groupBy:
+      field: category
+  # The public catalogue on /catalogue. A public view opens past the sign-in,
+  # to anyone with the link, and serves only the fields it names: the SKU, the
+  # name and the category, never a price or a stock figure.
+  - id: catalogue
+    name: Catalogue
+    fields: [sku, name, category]
+    sorts:
+      - { field: name, direction: asc }
+    permissions: { public: true }
+
+# The team talks about a product on the product itself: the sheet's Comments
+# tab holds the thread, and typing @ mentions a colleague, who is notified
+# (config/automations/notify-mention.yaml).
+comments:
+  threading: true
+
+# Everyone signed in reads the catalogue and edits a product; only an admin
+# adds or deletes one, because a product carries its stock history with it.
+# The prices are the operations lead's: a member reads every other field, and
+# never the unit price or the stock value worked out from it.
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: unit_price, read: [admin], write: [admin] }
+    - { field: stock_value, read: [admin] }

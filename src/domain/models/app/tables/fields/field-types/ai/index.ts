@@ -8,6 +8,7 @@
 export { AiCategorizeFieldSchema, type AiCategorizeField } from './ai-categorize-field'
 export { AiExtractFieldSchema, type AiExtractField } from './ai-extract-field'
 export { AiGenerateFieldSchema, type AiGenerateField } from './ai-generate-field'
+export { AiReviewSchema, type AiReview } from './ai-review'
 export { AiSentimentFieldSchema, type AiSentimentField } from './ai-sentiment-field'
 export { AiSummaryFieldSchema, type AiSummaryField } from './ai-summary-field'
 export { AiTagFieldSchema, type AiTagField } from './ai-tag-field'

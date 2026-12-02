@@ -13,8 +13,17 @@ import {
   updatedByFieldNames,
 } from '@/domain/models/app/tables/authorship-fields'
 import { userListFieldNames } from '@/domain/models/app/tables/user-list-field-service'
+import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
+import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
+import {
+  forgetCascadedActivityValues,
+  forgetRecordActivityValues,
+} from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { AUTHORSHIP_FIELDS } from '@/infrastructure/database/table-queries/mutation-helpers/authorship-helpers'
+import { deletionPlanOf, storedLinksOf, type StoredLink } from './account-purge-link-order'
+import { requiredUserFieldNames } from './account-purge-required-persons'
 import {
   cascadingChildren,
   userFieldNames,
@@ -66,7 +75,7 @@ const SHED_AUTHORSHIP_FIELDS = [AUTHORSHIP_FIELDS.UPDATED_BY, AUTHORSHIP_FIELDS.
  * table field and generates a column called `author`; nothing auto-creates a
  * `created_by` alongside it. Matching `created_by` by literal name would delete
  * ZERO app-table rows, silently, for a config that never uses that spelling —
- * `src/templates/api-only` and `src/templates/mcp-server` are exactly this shape —
+ * `src/templates/retool` (a `requested_by` column) is exactly this shape —
  * behind an HTTP 200 and a truthful-looking `purgedCount: 1`.
  *
  * Resolution is by FIELD TYPE, via the same `authorship-fields` helpers the
@@ -89,13 +98,26 @@ export interface PurgeTableAuthorship {
   readonly shedColumns: readonly string[]
   /** The `user` fields: a person named on somebody else's row (`ON DELETE SET NULL`). */
   readonly userColumns?: readonly string[]
+  /** The `user` fields that cannot hold empty: the row cannot exist without her, so it goes. */
+  readonly requiredUserColumns?: readonly string[]
   /** The `user` fields holding several people: her id is taken out of each list. */
   readonly userListColumns?: readonly string[]
   /** The tables whose rows the config deletes with this table's. */
   readonly cascadedBy?: readonly CascadingChild[]
   /** The `signature` fields: her name and image are stripped from the ones she gave. */
   readonly signatureColumns?: readonly string[]
+  /** The relationship columns this table stores, and the tables they point at. */
+  readonly links?: readonly StoredLink[]
 }
+
+/**
+ * The columns whose match makes a row HERS: her authorship, and a `user` field she
+ * cannot be removed from naming her. The one definition both the erasure (which
+ * deletes these rows) and the export (which lists them) read, so they cannot diverge.
+ */
+export const deletingColumnsOf = (table: PurgeTableAuthorship): readonly string[] => [
+  ...new Set([...table.createdByColumns, ...(table.requiredUserColumns ?? [])]),
+]
 
 /** The app tables as the run scrub reads them: what names her, and what goes with her rows. */
 export const erasureReach = (
@@ -103,7 +125,7 @@ export const erasureReach = (
 ): readonly ErasureReachTable[] =>
   appTables.map((table) => ({
     name: table.name,
-    createdByColumns: table.createdByColumns,
+    createdByColumns: deletingColumnsOf(table),
     namingColumns: [...table.shedColumns, ...(table.userColumns ?? [])],
     listColumns: table.userListColumns ?? [],
     cascadedBy: table.cascadedBy ?? [],
@@ -114,6 +136,10 @@ interface ProbedAuthorship {
   readonly createdBy: readonly string[]
   readonly shed: readonly string[]
   readonly lists: readonly string[]
+  /** Whether rows are addressed by an `id` column (a composite key has none, and no AI field). */
+  readonly hasId: boolean
+  /** The relationship columns the table stores. */
+  readonly links: readonly string[]
 }
 
 /**
@@ -139,9 +165,11 @@ export const resolvePurgeTableAuthorship = (
     ]),
   ],
   userColumns: userFieldNames(tables, tableName),
+  requiredUserColumns: requiredUserFieldNames(tables, tableName),
   userListColumns: userListFieldNames(tables?.find((table) => table.name === tableName)?.fields),
   cascadedBy: cascadingChildren(tables, tableName),
   signatureColumns: signatureFieldNames(tables, tableName),
+  links: storedLinksOf(tables?.find((table) => table.name === tableName)?.fields ?? []),
 })
 
 /**
@@ -169,14 +197,18 @@ async function authorshipColumnsByTable(
   const probed = await Promise.all(
     sanitized.map(async (table) => {
       const lists = table.userListColumns ?? []
-      const candidates = [...new Set([...table.createdByColumns, ...table.shedColumns, ...lists])]
+      const links = (table.links ?? []).map((link) => link.column)
+      const deleting = deletingColumnsOf(table)
+      const candidates = [...new Set(['id', ...deleting, ...table.shedColumns, ...lists, ...links])]
       const existing = await getExistingColumnNames(dialect.kind, tx, table.name, candidates)
       return [
         table.name,
         {
-          createdBy: table.createdByColumns.filter((column) => existing.has(column)),
+          createdBy: deleting.filter((column) => existing.has(column)),
           shed: table.shedColumns.filter((column) => existing.has(column)),
           lists: lists.filter((column) => existing.has(column)),
+          hasId: existing.has('id'),
+          links: links.filter((column) => existing.has(column)),
         },
       ] as const
     })
@@ -190,43 +222,159 @@ async function authorshipColumnsByTable(
 }
 
 /**
+ * The authorship tables in the groups her rows are deleted in: a table linking
+ * to another before the table it links to, and the tables of a cycle of links
+ * together (`account-purge-link-order.ts`).
+ */
+const sweepGroupsOf = (
+  authorshipTables: ReadonlyMap<string, ProbedAuthorship>,
+  appTables: readonly PurgeTableAuthorship[]
+): ReadonlyArray<readonly string[]> => {
+  const linked = appTables.map((table) => ({
+    name: sanitizeTableName(table.name),
+    links: (table.links ?? []).map((link) => ({
+      column: link.column,
+      table: sanitizeTableName(link.table),
+    })),
+  }))
+  return deletionPlanOf(linked.filter((table) => authorshipTables.has(table.name))).groups
+}
+
+/** The ids of her rows one table lost, to forget their AI-field statuses. */
+type Erased = ReadonlyArray<{ readonly table: string; readonly ids: readonly unknown[] }>
+
+/** Delete her authored rows of one table, a statement per authorship column. */
+async function deleteAuthored(
+  { tx, dialect }: TransactionOn,
+  userId: string,
+  tableName: string,
+  columns: ProbedAuthorship
+): Promise<Erased> {
+  return columns.createdBy.reduce<Promise<Erased>>(async (previous, column) => {
+    const done = await previous
+    const returning = columns.hasId ? sql` RETURNING id` : sql``
+    const rows = await executeRawOn(
+      dialect.kind,
+      tx,
+      sql`DELETE FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${userId}${returning}`
+    )
+    return [...done, { table: tableName, ids: columns.hasId ? rows.map((row) => row['id']) : [] }]
+  }, Promise.resolve([]))
+}
+
+/**
+ * Delete her authored rows of the tables of a cycle of links together, so no
+ * link is emptied first (a required one cannot be) and the links are checked
+ * once every row is gone. On PostgreSQL one statement deletes them all, and
+ * its links are checked at its end. On SQLite the transaction checks its links
+ * at commit from here on: switching that back off mid-transaction would drop
+ * the checks still owed, so it stays on until the erasure commits or rolls
+ * back. Either way a row of hers another person's row still requires makes
+ * the whole erasure fail, and nothing is kept of it.
+ */
+async function deleteAuthoredTogether(
+  on: TransactionOn,
+  userId: string,
+  group: ReadonlyArray<readonly [string, ProbedAuthorship]>
+): Promise<Erased> {
+  const { tx, dialect } = on
+  if (dialect.kind === 'sqlite') {
+    await executeRawOn(dialect.kind, tx, sql`PRAGMA defer_foreign_keys = ON`)
+    return group.reduce<Promise<Erased>>(
+      async (previous, [tableName, columns]) => [
+        ...(await previous),
+        ...(await deleteAuthored(on, userId, tableName, columns)),
+      ],
+      Promise.resolve([])
+    )
+  }
+  const deletes = group.flatMap(([tableName, columns]) =>
+    columns.createdBy.map((column) => ({ tableName, column, hasId: columns.hasId }))
+  )
+  const ctes = sql.join(
+    deletes.map(
+      ({ tableName, column, hasId }, index) =>
+        sql`${sql.identifier(`erased_${String(index)}`)} AS (DELETE FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${userId} RETURNING ${hasId ? sql`id::text` : sql`NULL::text`} AS id)`
+    ),
+    sql`, `
+  )
+  const selects = sql.join(
+    deletes.map(
+      (_, index) =>
+        sql`SELECT ${index}::int AS step, id FROM ${sql.identifier(`erased_${String(index)}`)}`
+    ),
+    sql` UNION ALL `
+  )
+  const rows = await executeRawOn(dialect.kind, tx, sql`WITH ${ctes} ${selects}`)
+  return deletes.map(({ tableName, hasId }, index) => ({
+    table: tableName,
+    ids: hasId ? rows.filter((row) => Number(row['step']) === index).map((row) => row['id']) : [],
+  }))
+}
+
+/**
  * Sweep the app tables' authorship columns, with a different verdict per column.
  *
- * `created_by` DELETES the record: it says the record IS the user's content.
+ * `created_by` DELETES the record: it says the record IS the user's content. So
+ * does a `user` field she cannot be removed from: the record cannot exist without her.
  * `updated_by` / `deleted_by` only NULL the stamp: they say the user acted ON a
  * record that — by construction, since the `created_by` pass has already run —
  * belongs to somebody else. See {@link SHED_AUTHORSHIP_FIELDS}.
  *
  * The delete runs first on each table so the shed only ever touches the
  * survivors, and each table is handled in full before the next so a table
- * carrying all three columns is never left half-swept.
+ * carrying all three columns is never left half-swept. Tables are swept
+ * children first: one whose rows link to another table's before that table,
+ * so a row of hers linked from another row of hers is never refused as still
+ * referenced; the tables of a cycle of links are deleted together, no link
+ * emptied first. Her AI-field statuses are forgotten 500 record ids at a time.
  *
  * @param tx - the open erasure transaction.
  * @param userId - the user being erased.
  * @param appTables - app tables to scan for authorship columns.
+ * @param appId - the app's name, keying the delete of her records' AI-field statuses.
  */
 export async function sweepAppTableAuthorship(
   { tx, dialect }: TransactionOn,
   userId: string,
-  appTables: readonly PurgeTableAuthorship[]
+  appTables: readonly PurgeTableAuthorship[],
+  appId: string
 ): Promise<void> {
   const authorshipTables = await authorshipColumnsByTable({ tx, dialect }, appTables)
+  const configNames = new Map(appTables.map((table) => [sanitizeTableName(table.name), table.name]))
 
-  for (const [tableName, columns] of authorshipTables) {
-    for (const column of columns.createdBy) {
-      await executeRawOn(
-        dialect.kind,
-        tx,
-        sql`DELETE FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${userId}`
-      )
+  for (const names of sweepGroupsOf(authorshipTables, appTables)) {
+    const group = names.flatMap((name) => {
+      const columns = authorshipTables.get(name)
+      return columns === undefined ? [] : [[name, columns] as const]
+    })
+    // The records the database deletes with hers are read while they still exist.
+    for (const [tableName, { createdBy }] of group) {
+      const holding = { columns: createdBy, value: userId }
+      await forgetCascadedActivityValues(tx, dialect, tableName, { holding })
+    }
+    const [single] = group
+    const erased =
+      group.length === 1 && single !== undefined
+        ? await deleteAuthored({ tx, dialect }, userId, single[0], single[1])
+        : await deleteAuthoredTogether({ tx, dialect }, userId, group)
+    // Her records are gone for good, so their AI-field statuses and translation memory go in the same transaction.
+    for (const { table, ids } of erased) {
+      const tableName = configNames.get(table) ?? table
+      await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, ids)
+      await forgetRecordTranslations(tx, dialect, { tableName }, ids)
+      await forgetRecordActivityValues(tx, dialect, { tableName }, ids)
+      await forgetBookingLinks(tx, dialect, { tableName }, ids)
     }
 
-    for (const column of columns.shed) {
-      await executeRawOn(
-        dialect.kind,
-        tx,
-        sql`UPDATE ${sql.identifier(tableName)} SET ${sql.identifier(column)} = NULL WHERE ${sql.identifier(column)} = ${userId}`
-      )
+    for (const [tableName, columns] of group) {
+      for (const column of columns.shed) {
+        await executeRawOn(
+          dialect.kind,
+          tx,
+          sql`UPDATE ${sql.identifier(tableName)} SET ${sql.identifier(column)} = NULL WHERE ${sql.identifier(column)} = ${userId}`
+        )
+      }
     }
   }
 }

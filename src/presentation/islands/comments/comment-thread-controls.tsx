@@ -72,6 +72,7 @@ export function NumberedPagination({
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         onClick={() => onSelect(Math.max(0, offset - limit))}
         disabled={currentPage === 1}
         className={PAGER_BUTTON}
@@ -83,6 +84,7 @@ export function NumberedPagination({
           key={page}
           type="button"
           data-slot="button"
+          data-size="sm"
           onClick={() => onSelect((page - 1) * limit)}
           className={page === currentPage ? CURRENT_PAGE_BUTTON : PAGER_BUTTON}
         >
@@ -92,6 +94,7 @@ export function NumberedPagination({
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         onClick={() => onSelect(Math.min((pageCount - 1) * limit, offset + limit))}
         disabled={currentPage === pageCount}
         className={PAGER_BUTTON}

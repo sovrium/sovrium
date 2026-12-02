@@ -1,0 +1,97 @@
+# The persistent navigation, included at the top of every working page.
+#
+# A spreadsheet keeps its sheets as tabs along the bottom; here each sheet is
+# an entry in the sidebar, with the summary page first. The saved views of a
+# sheet (to approve, to repay, by category…) sit in the Views switcher above
+# its rows, and the timeline is a tab beside them, so the sidebar stays one
+# line per sheet. The
+# workbooks, the free-form spreadsheets of the studio, have their own group.
+#
+# The `sidebar` renders the entries as one navigation landmark of real links
+# and marks the current page with `aria-current`. Below the `md` breakpoint (a
+# phone) it leaves the layout and a menu button opens the same entries in a
+# drawer, so a sheet gets the whole width of the screen. Its `header` and
+# `footer` travel into that drawer too: that is why the notification bell sits
+# in the header and Sign out in the footer, never beside the sidebar, where a
+# phone would lose them.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    drawer:
+      below: md
+      label: Menu
+    # Sidebar clicks swap only the main region; revisited pages open from cache.
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: receipt
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1
+            content: Harbourline Studio
+          # Tells each person when an expense of theirs changes status, or when
+          # someone asks about it in a comment; a click opens the expense.
+          - type: notification-bell
+            emptyLabel: Nothing new. When an expense of yours is approved or someone asks about it, it shows up here.
+            sourceHrefs:
+              expenses: /expenses?record={recordId}
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: button
+            variant: ghost
+            props:
+              className: h-7 px-2 text-xs
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Pages
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+      - label: Sheets
+        landmark: Pages
+        headingLevel: 2
+        items:
+          # The count beside the expense sheet is what still waits for approval.
+          - label: Expenses
+            href: /expenses
+            icon: table
+            badge:
+              endpoint: /api/tables/expenses/records?limit=1&view=to_approve
+              valuePath: pagination.total
+          - { label: Budgets, href: /budgets, icon: table }
+      - landmark: Pages
+        items:
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      - label: Workbooks
+        landmark: Pages
+        headingLevel: 2
+        items:
+          - { label: All workbooks, href: /workbooks, icon: file-spreadsheet }
+      # Each person's own settings: two-step sign-in.
+      - landmark: Pages
+        items:
+          - { label: Account, href: /account, icon: user-round }
+      # Only an admin deletes an expense, so only an admin is offered the page
+      # where deleted expenses wait to be restored.
+      - landmark: Pages
+        items:
+          - { label: Trash, href: /trash, icon: trash-2, capability: administer-accounts }

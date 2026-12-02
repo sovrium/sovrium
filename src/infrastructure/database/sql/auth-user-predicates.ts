@@ -27,8 +27,9 @@
  * discriminator true on both engines.
  */
 
+import { sql, type SQL } from 'drizzle-orm'
+import { GUEST_ADDRESS_DOMAIN } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { notEndsWithInsensitive, type LikeOperand } from './dialect-sql-helpers'
-import type { SQL } from 'drizzle-orm'
 
 /** Accounts mirrored from `app.agents[]` carry this email suffix. */
 const AGENT_EMAIL_SUFFIX = '@agents.sovrium.local'
@@ -45,3 +46,14 @@ const AGENT_EMAIL_SUFFIX = '@agents.sovrium.local'
  */
 export const notAnAgentAccount = (emailColumn: LikeOperand): SQL =>
   notEndsWithInsensitive(emailColumn, AGENT_EMAIL_SUFFIX)
+
+/**
+ * The address column as a search reads it: `NULL` for the engine's placeholder
+ * in the address column of an account without one (a guest's, one made by
+ * phone), the stored address otherwise. A search over it never matches the
+ * placeholder, so such an account is found by its name only, on both dialects
+ * (`CASE` and `LIKE` are portable; the pattern is a bound parameter). The
+ * domain is fixed and holds no `%` or `_`.
+ */
+export const searchableAddress = (emailColumn: LikeOperand): SQL =>
+  sql`CASE WHEN lower(${emailColumn}) LIKE ${`%@${GUEST_ADDRESS_DOMAIN}`} THEN NULL ELSE ${emailColumn} END`

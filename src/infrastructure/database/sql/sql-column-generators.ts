@@ -7,6 +7,11 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { isEmptyDateValue } from '@/domain/models/app/tables/empty-date-service'
+import {
+  formattedDateDefaultOf,
+  isMomentDefault,
+  momentDefaultOf,
+} from '@/domain/models/app/tables/fields/field-types/date-time/moment-default-service'
 import { translateFormula } from '../formula/formula-translation'
 import {
   castFormulaDivisionOperands,
@@ -89,6 +94,23 @@ const formatArrayDefault = (defaultValue: readonly unknown[], dialect: DatabaseD
 }
 
 /**
+ * A date default written the way the field writes one (stored as the ISO date it
+ * names), or a moment in any spelling, filled when the record is written.
+ */
+const momentDefaultClause = (
+  field: Fields[number],
+  defaultValue: unknown,
+  dialect: DatabaseDialect
+): string | undefined => {
+  // A date written the way the field writes one is stored as the ISO date it names.
+  const iso = formattedDateDefaultOf(field, defaultValue)
+  if (iso !== undefined) return ` DEFAULT '${iso}'`
+  if (!isMomentDefault(field.type, defaultValue)) return undefined
+  if (momentDefaultOf(defaultValue) === 'today') return ' DEFAULT CURRENT_DATE'
+  return dialect === 'sqlite' ? ` DEFAULT (${SQLITE_ISO_NOW})` : ' DEFAULT NOW()'
+}
+
+/**
  * Format special default values (date/time functions, durations, arrays).
  *
  * SQLite differences:
@@ -106,6 +128,8 @@ const formatSpecialDefault = (
   if (typeof defaultValue === 'string' && defaultValue.toUpperCase() === 'CURRENT_DATE') {
     return ' DEFAULT CURRENT_DATE'
   }
+  const dated = momentDefaultClause(field, defaultValue, dialect)
+  if (dated !== undefined) return dated
   // NOW() — Postgres function; SQLite's CURRENT_TIMESTAMP yields a non-ISO
   // "YYYY-MM-DD HH:MM:SS" string that fails the ISO-8601 response validator, so
   // SQLite uses the ISO-emitting strftime form (SQLITE_ISO_NOW) instead.

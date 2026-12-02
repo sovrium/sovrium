@@ -11,10 +11,10 @@ import { cellRendererOf } from './cell-renderer-registry'
 import { buildButtonCellRenderer } from './cells/button-cell'
 import { buildCellFieldOptions } from './cells/cell-field-options'
 import { presentedTypeOf, typePlacementOf } from './cells/type-placement'
-import { columnSortable } from './column-presentation'
+import { columnCompares, columnSortable } from './column-presentation'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
-import type { DataTableCellContext, DataTableColumnDef } from './island/table-features'
 import type { TableRecord } from '../runtime/types'
+import type { DataTableCellContext, DataTableColumnDef } from './island/table-features'
 
 /**
  * Columns the grid generates when the author declares none: one per field of
@@ -64,30 +64,23 @@ export interface AutoColumnOptions {
    * column's dates read like a declared column's on the same page.
    */
   readonly locale: string
-  /**
-   * Opts every generated column into inline double-click editing — used by
-   * `refreshMode: 'realtime'` data tables, which are inline-editable by
-   * default so optimistic updates can be exercised.
-   */
-  readonly editable?: boolean
   readonly fieldMeta?: FieldMetaMap
   readonly tableName?: string
   /** Re-reads the rows after a button run that may have written to one. */
   readonly onButtonInvoked?: () => void
+  /** The keys the bound endpoint orders by, when its answer names them (`sortKeys`). */
+  readonly sortKeys?: readonly string[] | undefined
 }
 
-/** The column def shared by both auto-generation paths. */
-/** A generated column's meta: its field, its type's placement, and whether it edits inline. */
+/**
+ * A generated column's meta: its field and its type's placement. A generated
+ * column never edits in place: editing is declared per column (`editable`).
+ */
 function autoColumnMeta(
   field: string,
-  meta: FieldMetaMap[string] | undefined,
-  editable: boolean
+  meta: FieldMetaMap[string] | undefined
 ): DataTableColumnDef['meta'] {
-  return {
-    field,
-    ...typePlacementOf(undefined, presentedTypeOf(meta)),
-    ...(editable && meta?.readOnly !== true && { editable: true }),
-  }
+  return { field, ...typePlacementOf(undefined, presentedTypeOf(meta)) }
 }
 
 function buildAutoColumn(field: string, options: AutoColumnOptions): DataTableColumnDef {
@@ -100,8 +93,9 @@ function buildAutoColumn(field: string, options: AutoColumnOptions): DataTableCo
   return {
     accessorKey: field,
     header,
-    enableSorting: columnSortable({ field }, options.fieldMeta),
-    meta: autoColumnMeta(field, meta, options.editable === true),
+    enableSorting: columnSortable({ field }, options.fieldMeta, header, options.sortKeys),
+    enableColumnFilter: columnCompares({ field }, options.fieldMeta),
+    meta: autoColumnMeta(field, meta),
     ...(cellRenderer && { cell: cellRenderer }),
   } satisfies DataTableColumnDef
 }
@@ -118,11 +112,21 @@ const ENVELOPE_TIMESTAMP_META: FieldMetaMap = {
 }
 
 /**
+ * The reader's own read state a row of a table tracking reading carries: never
+ * a column there, since the row's unread marker is how the reader sees it. On
+ * a table that does not track reading, a key so named is a field or a count of
+ * its own, and keeps its column. (Spelled here rather than imported: the
+ * domain module holding the name is a schema this island must not load.)
+ */
+const READER_STATE_KEY = 'unread'
+
+/**
  * Auto-generates column defs from record keys when no explicit columns provided
  */
 export function autoGenerateColumns(
   records: readonly TableRecord[],
-  baseOptions: AutoColumnOptions
+  baseOptions: AutoColumnOptions,
+  tracksReading = false
 ): readonly DataTableColumnDef[] {
   const firstRecord = records[0]
   if (!firstRecord) return []
@@ -136,7 +140,8 @@ export function autoGenerateColumns(
   const buttonFields = Object.keys(options.fieldMeta ?? {}).filter(
     (name) => options.fieldMeta?.[name]?.button && !(name in firstRecord)
   )
-  return [...Object.keys(firstRecord), ...buttonFields].map((key) => buildAutoColumn(key, options))
+  const keys = Object.keys(firstRecord).filter((key) => !tracksReading || key !== READER_STATE_KEY)
+  return [...keys, ...buttonFields].map((key) => buildAutoColumn(key, options))
 }
 
 /**

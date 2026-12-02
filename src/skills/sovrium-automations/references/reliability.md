@@ -67,19 +67,19 @@ Sovrium's `retry` block follows this table for `http` steps: a network error, a 
 
 ```yaml
 # Idempotent call (a GET, a PUT with a key, a lookup)
-retry: { maxAttempts: 5, delayMs: 2000, strategy: exponential }
+retry: { maxAttempts: 5 }
 
 # Non-idempotent call (a payment, an email, a POST without a key)
-retry: { maxAttempts: 2, delayMs: 5000, strategy: exponential } # only with an idempotency key; otherwise no retry block at all
+retry: { maxAttempts: 2 } # only with an idempotency key; otherwise no retry block at all
 ```
 
-`maxAttempts` counts the first attempt, so `2` means one retry. With `exponential`, the waits are `delayMs`, `2×`, `4×` …; each wait is capped at 30 seconds.
+`maxAttempts` counts the first attempt, so `2` means one retry. Each retry waits a random share of one, two, four… seconds, never more than sixty; the curve is the engine's, not the config's.
 
 ## Backoff, jitter and Retry-After
 
-Exponential backoff spreads retries out; jitter (a random part of each wait) keeps many clients from retrying in lockstep. Sovrium's automation retry waits out a `Retry-After` on `429` or `503` (and does not retry when the server asks for more than 30 seconds), but it adds no jitter. Three mitigations:
+Exponential backoff spreads retries out; jitter (a random part of each wait) keeps many clients from retrying in lockstep. Sovrium's automation retry does both (full jitter on an exponential curve) and waits out a `Retry-After` on `429` or `503` exactly, unless the wait would end after the run's timeout. Three habits still help:
 
-- Keep `maxAttempts` low and `delayMs` generous on calls to rate-limited APIs.
+- Keep `maxAttempts` low on calls to rate-limited APIs.
 - Use the provider's `connection` operations from the library where they exist (`sovrium library add <provider>/<operation>`): those steps wait out a `Retry-After` on `429` or `503`, up to three times and never longer than 60 seconds.
 - For bulk work, move from "call per event" to "cron + `filterNew` + one batch call", which is gentler than any retry policy.
 

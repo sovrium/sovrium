@@ -73,7 +73,13 @@ export const MAX_SERIAL_KEY = 2_147_483_647n
 /** The largest id a `BIGSERIAL` (int8) key holds. */
 const MAX_BIGSERIAL_KEY = 9_223_372_036_854_775_807n
 
-/** Every spelling PostgreSQL accepts for a `uuid`: 32 hex digits, hyphens optional, braces optional. */
+/**
+ * The spellings a `uuid` key the engine creates is addressed by: 32 hex digits,
+ * hyphens and braces optional. SQLite now writes the hyphenated form, but a
+ * record an earlier engine created there keeps its 32 hex digits, so both stay
+ * addressable. An outside table's `uuid` key is not judged here: it is
+ * addressed only in its hyphenated form (`keyCanHold`).
+ */
 const UUID_SPELLING = /^\{?[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}?$/i
 
 /** A table's primary key, as far as the shape of its record ids depends on it. */
@@ -126,8 +132,8 @@ export const withEffectivePrimaryKey = <T extends RecordKeyShape>(
  * Only the keys the engine generates are checked: the default serial key and
  * `bigserial` take a plain non-negative integer in range, `uuid` takes a UUID.
  * A `text` key — including the one a scope table gets (see
- * {@link effectiveKeyType}), a 32-hex string on SQLite and a hyphenated UUID on
- * PostgreSQL — takes any string, and a composite key, or a table declaring its
+ * {@link effectiveKeyType}), a hyphenated UUID on both engines unless an earlier
+ * engine wrote 32 hex digits on SQLite — takes any string, and a composite key, or a table declaring its
  * own `id` field, is left to the query, which knows its type.
  */
 export const isRecordKeyShaped = (

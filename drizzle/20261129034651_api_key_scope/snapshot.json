@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bda4a40f-4a4c-4a71-9390-3b7328ca8d60",
+  "prevIds": [
+    "43105567-f570-48d9-a3bd-66e25192af69"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "api_key",
+        "scope"
+      ],
+      "writes": [
+        "s|col|auth.api_key.scope",
+        "n|col|auth.api_key.scope",
+        "e|col|auth.api_key.scope"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key",
+        "name": "scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

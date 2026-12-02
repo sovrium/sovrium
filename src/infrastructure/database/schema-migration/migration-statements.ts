@@ -6,8 +6,12 @@
  */
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-service'
+import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { translatableCollapseRefusal } from '@/domain/models/app/tables/translatable-field-service'
 import {
+  generateCellColorsColumn,
+  generateSheetSummariesColumn,
   generateCreatedAtColumn,
   generateDeletedAtColumn,
   generateUpdatedAtColumn,
@@ -91,6 +95,40 @@ const generateSpecialFieldStatements = (
       : []),
   ]
 }
+
+/**
+ * The statement giving a table that starts keeping hand colours (`cellColors:
+ * true`) their column. A table that keeps none, or has the column already, gets
+ * none; one that stops keeping them keeps the column, unread.
+ */
+const cellColorsColumnStatements = (
+  table: Table,
+  existingColumns: ReadonlyMap<string, ExistingColumnInfo>,
+  physicalTableName: string,
+  dialect: DatabaseDialect
+): readonly string[] =>
+  existingColumns.has(CELL_COLORS_COLUMN)
+    ? []
+    : generateCellColorsColumn(table, dialect).map(
+        (def) => `ALTER TABLE ${physicalTableName} ADD COLUMN ${def}`
+      )
+
+/**
+ * The statement giving a table that gains a `sheet` field the column its
+ * summaries are recorded in. A record written before reads as the empty
+ * document's summary until its next batch.
+ */
+const sheetSummariesColumnStatements = (
+  table: Table,
+  existingColumns: ReadonlyMap<string, ExistingColumnInfo>,
+  physicalTableName: string,
+  dialect: DatabaseDialect
+): readonly string[] =>
+  existingColumns.has(SHEET_SUMMARIES_COLUMN)
+    ? []
+    : generateSheetSummariesColumn(table, dialect).map(
+        (def) => `ALTER TABLE ${physicalTableName} ADD COLUMN ${def}`
+      )
 
 /**
  * Refuse a migration whose field renames form a cycle — two fields of one table
@@ -354,6 +392,8 @@ export const generateAlterTableStatements = (options: {
     ...dropStatements,
     ...addStatements,
     ...generateSpecialFieldStatements(table, existingColumns, physicalTableName, dialect),
+    ...cellColorsColumnStatements(table, existingColumns, physicalTableName, dialect),
+    ...sheetSummariesColumnStatements(table, existingColumns, physicalTableName, dialect),
     ...columnReshapeStatements,
   ]
   return { statements, drops }

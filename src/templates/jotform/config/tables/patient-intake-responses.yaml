@@ -1,0 +1,335 @@
+# One record per completed intake: a column per question, the insurance card
+# the patient uploaded, the consent they signed, and the review that follows.
+# The public form (config/forms/patient-intake.yaml) writes the answers; the
+# team reads them, assigns each intake to a practitioner and decides on it.
+#
+# The table is named after the form, `<form>_responses`, the name
+# `sovrium import` gives the responses of a form it brings across, so an
+# imported form sits beside this one under the same rule.
+id: 1
+name: patient_intake_responses
+label: Intake
+labelPlural: Intakes
+# Each teammate sees which intakes she has not opened yet: a new intake is
+# unread to everyone, and opening it beside the list marks it read for her
+# alone, like a shared inbox.
+readTracking: true
+# What an AI client connected to the app over MCP may do with the intakes:
+# read and list them, as the signed-in person it acts for, field rules
+# included. It never writes one.
+aiAccess:
+  description: The clinic's patient intakes. Use this when asked who sent an intake, why they come, or what still waits for review.
+  operations: [read, list]
+fields:
+  - id: 1
+    name: full_name
+    label: Full name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: date_of_birth
+    label: Date of birth
+    type: date
+    required: true
+  # Worked out when the intake is saved, from the date of birth, in whole
+  # years. It holds the age the patient had on that day.
+  - id: 25
+    name: age
+    label: Age
+    type: formula
+    formula: 'days_between(CURRENT_DATE, date_of_birth) * 100 / 36525'
+    resultType: integer
+  - id: 3
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 4
+    name: phone
+    label: Phone
+    type: phone-number
+    required: true
+  - id: 5
+    name: address
+    label: Address
+    type: long-text
+  - id: 6
+    name: reason
+    label: Reason for visit
+    type: single-select
+    required: true
+    options:
+      - Physiotherapy
+      - Sports injury
+      - Back and neck pain
+      - Post-surgery rehab
+      - General check-up
+  - id: 7
+    name: symptoms
+    label: Symptoms
+    type: multi-select
+    options:
+      - Pain
+      - Stiffness
+      - Swelling
+      - Numbness
+      - Reduced movement
+  # The part of the body the visit is about, asked once a reason is picked.
+  - id: 32
+    name: affected_area
+    label: Affected area
+    type: single-line-text
+  # Asked only for a physiotherapy or sports visit, 1 (mild) to 10 (severe).
+  - id: 8
+    name: pain_level
+    label: Pain level
+    type: integer
+    min: 1
+    max: 10
+  # The pain level read as a band, for the queue and the board.
+  - id: 26
+    name: pain_band
+    label: Pain band
+    type: formula
+    formula: "IF(pain_level >= 8, 'Severe', IF(pain_level >= 4, 'Moderate', IF(pain_level >= 1, 'Mild')))"
+    resultType: string
+  - id: 9
+    name: returning_patient
+    label: Returning patient
+    type: checkbox
+  # Skipped for a returning patient: the clinic already holds their history.
+  - id: 10
+    name: medications
+    label: Current medication
+    type: long-text
+  - id: 11
+    name: allergies
+    label: Allergies
+    type: long-text
+  - id: 24
+    name: goals
+    label: Goals
+    type: long-text
+  # The uploaded card is kept in the app's own bucket, never a third party's.
+  - id: 12
+    name: insurance_card
+    label: Insurance card
+    type: single-attachment
+    bucket: intake-files
+    allowedFileTypes:
+      - image/jpeg
+      - image/png
+      - image/webp
+      - application/pdf
+  # The insurance policy number, needed only when the clinic bills the
+  # insurer. Encrypted in the database and write-only: no page, export or
+  # records API answer carries it back, the admin's included; an automation
+  # acting as the system can read it to send it to the insurer. Its table and
+  # field ids are written out because the encryption is bound to them.
+  - id: 31
+    name: insurance_policy_number
+    label: Insurance policy number
+    # Long text because encryption is offered on a write-only long-text
+    # field only.
+    type: long-text
+    writeOnly: true
+    encrypted: true
+  # The patient's own signature on the last step of the intake, kept with the
+  # sentence she signed under. Optional.
+  - id: 29
+    name: patient_signature
+    label: Signature
+    type: signature
+    bucket: intake-files
+  # The whole intake as a PDF, written by config/automations/save-the-intake.yaml
+  # when the intake arrives, for the patient's paper file.
+  - id: 28
+    name: intake_pdf
+    label: Intake PDF
+    type: single-attachment
+    bucket: intake-files
+    allowedFileTypes:
+      - application/pdf
+  # Coloured tags the team puts on an intake: who to call back, who needs an
+  # X-ray before the first visit.
+  - id: 27
+    name: tags
+    label: Tags
+    type: multi-select
+    options:
+      - { value: Call back, color: '#fde68a' }
+      - { value: X-ray needed, color: '#bfdbfe' }
+      - { value: Interpreter, color: '#ddd6fe' }
+  # The consent to treatment the patient signs once the intake is approved:
+  # the clinic attaches its consent PDF here, and approving the intake sends it
+  # to the patient for signature (config/signatures/treatment-consent.yaml).
+  - id: 13
+    name: consent_form
+    label: Consent form
+    type: single-attachment
+    bucket: intake-files
+    allowedFileTypes:
+      - application/pdf
+  # The four fields below are written by the engine alone, as the patient
+  # signs: their signature, the signed PDF, the proof file listing every step
+  # of the request, and where the request stands. A form, the records API or
+  # an automation that tries to write them is refused.
+  - id: 20
+    name: consent_signature
+    label: Consent signature
+    type: signature
+    bucket: intake-files
+  - id: 21
+    name: signed_consent
+    label: Signed consent
+    type: single-attachment
+    bucket: intake-files
+  - id: 22
+    name: consent_proof
+    label: Signature proof
+    type: single-attachment
+    bucket: intake-files
+  # A status field lists every value the engine may write while the request
+  # runs, from sent to completed.
+  - id: 23
+    name: consent_status
+    label: Consent
+    type: status
+    options:
+      - value: sent
+      - value: in-progress
+      - value: sealing
+      - value: completed
+      - value: declined
+      - value: cancelled
+      - value: expired
+  # A hidden field, filled from the intake link: /forms/patient-intake?referral=GP-REF
+  - id: 14
+    name: referral
+    label: Referral
+    type: single-line-text
+  # Where the intake stands. Every new one waits for review; the team
+  # approves it, asks the patient for more, or declines it.
+  - id: 15
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Waiting for review
+      - Needs information
+      - Approved
+      - Declined
+    default: Waiting for review
+  # Set by an automation from the answers (config/automations/flag-urgent-intakes.yaml).
+  - id: 16
+    name: priority
+    label: Priority
+    type: single-select
+    options:
+      - Urgent
+      - Routine
+    default: Routine
+  # The practitioner who reviews the intake and sees the patient.
+  - id: 17
+    name: assignee
+    label: Practitioner
+    type: user
+    allowMultiple: false
+  - id: 18
+    name: review_note
+    label: Review note
+    type: long-text
+  - id: 19
+    name: submitted
+    label: Submitted
+    type: created-at
+  # A short reply to the patient, from the intake's drawer: she is told her
+  # intake is read and the clinic will call to book (config/automations/
+  # reply-to-patient.yaml). It stores nothing.
+  - id: 30
+    name: reply
+    type: button
+    label: Reply by email
+    action: automation
+    automation: reply-to-patient
+
+views:
+  - id: all_intakes
+    name: All intakes
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  # The review queue: what still waits on someone, urgent first, then oldest
+  # first. Urgent sorts before Routine because it is the first option.
+  - id: to_review
+    name: To review
+    filters:
+      or:
+        - { field: status, operator: equals, value: Waiting for review }
+        - { field: status, operator: equals, value: Needs information }
+    sorts:
+      - { field: priority, direction: asc }
+      - { field: submitted, direction: asc }
+  - id: by_status
+    name: By status
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: status
+  - id: by_practitioner
+    name: By practitioner
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: assignee
+  # The intakes someone tagged to call back, oldest first.
+  - id: call_back
+    name: Call back
+    filters:
+      and:
+        - { field: tags, operator: contains, value: Call back }
+    sorts:
+      - { field: submitted, direction: asc }
+  # The physiotherapy team's own intakes (config/pages/physiotherapy.yaml).
+  - id: physiotherapy
+    name: Physiotherapy
+    filters:
+      and:
+        - { field: reason, operator: equals, value: Physiotherapy }
+    sorts:
+      - { field: submitted, direction: desc }
+
+# The practitioners discuss an intake in the Comments tab of its drawer,
+# mentioning a colleague with @. The front desk does not read them.
+comments:
+  threading: true
+
+# The form writes an intake for a patient with no account. Inside the app the
+# admin and the practitioners read it whole, assign it, comment and decide on
+# it; the front desk reads who the patient is, never the clinical answers.
+# Only an admin deletes an intake, since a signed intake cannot be asked for
+# again.
+permissions:
+  read: [admin, member, receptionist]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  comment: [admin, member]
+  readComments: [admin, member]
+  # The clinical answers: read by the admin and the practitioners only. The
+  # public form still writes them (`write: all`), so the questions stay on the
+  # intake; the front desk is answered the intake without these columns,
+  # everywhere records are read. The pain band and the intake PDF hold the
+  # same answers, so they follow.
+  fields:
+    - { field: symptoms, read: [admin, member], write: all }
+    - { field: affected_area, read: [admin, member], write: all }
+    - { field: pain_level, read: [admin, member], write: all }
+    - { field: medications, read: [admin, member], write: all }
+    - { field: allergies, read: [admin, member], write: all }
+    - { field: goals, read: [admin, member], write: all }
+    - { field: review_note, read: [admin, member], write: [admin, member] }
+    - { field: intake_pdf, read: [admin, member], write: [admin, member] }
+    - { field: reply, read: [admin, member] }
+    - { field: pain_band, read: [admin, member] }

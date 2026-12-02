@@ -25,8 +25,7 @@ import {
  * consumes via `sharedFilter.params`.
  *
  * Inert (returns a stable empty bag) unless BOTH `bindTo` and `sharedFilter`
- * are present — mirroring how `pollIntervalMs` is silently ignored without
- * `refreshMode: poll`.
+ * are present.
  *
  * ONE CHANNEL, MANY CONTRIBUTORS. Every publisher — a search box, a select, a
  * filter bar, a selection — contributes its own keys to one bag, MERGED rather

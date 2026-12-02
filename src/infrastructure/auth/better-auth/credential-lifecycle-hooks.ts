@@ -5,6 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { knownMailDisplayNameOf } from '@/domain/models/app/display-name-service'
+import { logError } from '@/infrastructure/logging/logger'
+import { traceAccountKeysRevoked } from './api-key-tombstones'
 import {
   credentialAddedNotifierFor,
   type CredentialAddedNotifier,
@@ -12,6 +15,7 @@ import {
 import { endpointSucceeded, type AuthMiddlewareCtx } from './hook-context'
 import type { Auth } from '@/domain/models/app/auth'
 import type { Languages } from '@/domain/models/app/languages'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /** The adapter calls revocation needs, as every Better Auth context carries them. */
 interface ApiKeyRowWriter {
@@ -28,10 +32,22 @@ const stringOf = (value: unknown): string | undefined =>
 /**
  * Delete every API key the account owns. A key is a credential that outlives
  * any session, so the acts that shut out whoever else holds the account (a
- * password reset, turning on two-step verification) end its keys too.
+ * password reset, turning on two-step verification) end its keys too. Each
+ * leaves its trace first (`api-key-tombstones.ts`), as a revocation by hand does;
+ * a trace that cannot be written never keeps a key alive.
  */
-const revokeAccountApiKeys = (adapter: ApiKeyRowWriter, userId: string) =>
-  adapter.deleteMany({ model: 'apikey', where: [{ field: 'referenceId', value: userId }] })
+const revokeAccountApiKeys = async (
+  adapter: ApiKeyRowWriter,
+  userId: string,
+  database: DatabaseService | undefined
+): Promise<void> => {
+  if (database !== undefined) {
+    await traceAccountKeysRevoked(database, userId).catch((error: unknown) => {
+      logError('[api-key-trace] account revocation failed; the keys are revoked anyway', error)
+    })
+  }
+  await adapter.deleteMany({ model: 'apikey', where: [{ field: 'referenceId', value: userId }] })
+}
 
 /**
  * The key revocation a password reset runs, bound to its instance's adapter
@@ -39,11 +55,13 @@ const revokeAccountApiKeys = (adapter: ApiKeyRowWriter, userId: string) =>
  * instance exists). Unbound, as on an app that takes no API keys, it revokes
  * nothing.
  */
-export const lateApiKeyRevoker = () => {
+export const lateApiKeyRevoker = (database?: DatabaseService) => {
   const slot: { adapter?: Promise<ApiKeyRowWriter> } = {}
   return {
     revoke: async (userId: string): Promise<void> => {
-      if (slot.adapter !== undefined) await revokeAccountApiKeys(await slot.adapter, userId)
+      if (slot.adapter !== undefined) {
+        await revokeAccountApiKeys(await slot.adapter, userId, database)
+      }
     },
     bind: (context: Promise<{ readonly adapter: ApiKeyRowWriter }>): void => {
       slot.adapter = context.then((resolved) => resolved.adapter)
@@ -117,14 +135,17 @@ const turnedTwoFactorOn = (ctx: AuthMiddlewareCtx): string | undefined => {
  * nothing. The session that turned it on (the one Better Auth just issued)
  * stays signed in.
  */
-const revokeAfterTwoFactorOn = async (ctx: AuthMiddlewareCtx, apiKeys: boolean) => {
+const revokeAfterTwoFactorOn = async (
+  ctx: AuthMiddlewareCtx,
+  { apiKeys, database }: Pick<CredentialLifecycle, 'apiKeys' | 'database'>
+) => {
   const userId = turnedTwoFactorOn(ctx)
   if (userId === undefined) return
   const kept = ctx.context.newSession?.session.token
   const sessions = await ctx.context.internalAdapter.listSessions(userId)
   const others = sessions.map((session) => session.token).filter((token) => token !== kept)
   if (others.length > 0) await ctx.context.internalAdapter.deleteSessions(others)
-  if (apiKeys) await revokeAccountApiKeys(ctx.context.adapter, userId)
+  if (apiKeys) await revokeAccountApiKeys(ctx.context.adapter, userId, database)
 }
 
 /** Mail the owner of a key or a passkey that was just added. */
@@ -156,16 +177,24 @@ export interface CredentialLifecycle {
   readonly notify: CredentialAddedNotifier
   /** Whether the app takes API keys at all (else there is no key to revoke). */
   readonly apiKeys: boolean
+  /** Where a revoked key's trace is written; absent, none is. */
+  readonly database?: DatabaseService
 }
 
-/** The credential rules of an app: its notice in its own name and languages, unless one is given. */
+/**
+ * The credential rules of an app: its notice in its own name and languages, and
+ * the database a revoked key's trace is written to.
+ */
 export const credentialLifecycleOf = (
   authConfig: Auth | undefined,
-  appMeta: { readonly name?: string; readonly languages?: Languages } | undefined,
-  notify?: CredentialAddedNotifier
+  appMeta:
+    | { readonly name?: string; readonly displayName?: string; readonly languages?: Languages }
+    | undefined,
+  database?: DatabaseService
 ): CredentialLifecycle => ({
-  notify: notify ?? credentialAddedNotifierFor(appMeta?.name, appMeta?.languages),
+  notify: credentialAddedNotifierFor(knownMailDisplayNameOf(appMeta), appMeta?.languages),
   apiKeys: Boolean(authConfig?.apiKeys),
+  ...(database === undefined ? {} : { database }),
 })
 
 /**
@@ -177,6 +206,6 @@ export async function applyCredentialLifecycleAfterHooks(
   ctx: AuthMiddlewareCtx,
   options: CredentialLifecycle
 ): Promise<void> {
-  await revokeAfterTwoFactorOn(ctx, options.apiKeys)
+  await revokeAfterTwoFactorOn(ctx, options)
   await noticeAddedCredential(ctx, options.notify)
 }

@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { EmailSendActionSchema } from './send'
 import { EmailStatsActionSchema } from './stats'
 import { EmailSuppressActionSchema } from './suppress'
+import { EmailUnsuppressActionSchema } from './unsuppress'
 
 /**
  * Email Action — union of all email operators
@@ -16,13 +17,14 @@ import { EmailSuppressActionSchema } from './suppress'
 export const EmailActionSchema = Schema.Union([
   EmailSendActionSchema,
   EmailSuppressActionSchema,
+  EmailUnsuppressActionSchema,
   EmailStatsActionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'EmailAction',
     title: 'Email Action',
     description:
-      'Email operations: sending a message, suppressing an address that bounced, complained or left a list, and counting what a campaign sent',
+      'Email operations: sending a message, suppressing an address that bounced, complained or left a list, putting an address back on a list, and counting what a campaign sent',
   })
 )
 /** @public */

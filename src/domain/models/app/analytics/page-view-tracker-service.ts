@@ -9,10 +9,10 @@ import { serializeJsonForScript } from '@/domain/kernel/sanitize/json-script-ser
 import {
   CONSENT_CHANGE_EVENT,
   trackerConsentHoldReader,
+  TRACKER_PRIVACY_GUARD,
   trackerConsentReader,
-  trackerPrivacyGuard,
 } from './privacy-signals-service'
-import type { PrivacySignalSettings, TrackerConsentHold } from './privacy-signals-service'
+import type { TrackerConsentHold } from './privacy-signals-service'
 
 /**
  * The page-view sender every tracker shares: it reads the page, the referrer,
@@ -57,12 +57,8 @@ export interface PageViewTrackerOptions {
   readonly endpoint: string
   /** The app the tracker reports for. */
   readonly appName: string
-  /** The browser signals that stop the tracker before it sends anything. */
-  readonly privacySignals: PrivacySignalSettings
   /** Set when the app declares an `analytics` purpose: nothing is sent until it is accepted. */
   readonly consentHold?: TrackerConsentHold
-  /** More declarations on the first `var` line, each starting with a comma. */
-  readonly extraDeclarations?: string
   /** Statements run after the page-view sender, inside the same function. */
   readonly epilogue?: string
 }
@@ -72,16 +68,16 @@ export interface PageViewTrackerOptions {
  *
  * The ONE builder behind both trackers the engine emits, the script inlined
  * into a page and `/assets/analytics.js`, so they cannot drift apart on what
- * they send, on the privacy signals they honour, or on how they escape the
+ * they send, on the privacy signals they honour (both, always), or on how they escape the
  * endpoint and the app name.
  */
 export function buildPageViewTracker(options: PageViewTrackerOptions): string {
-  const declarations = `var E=${serializeJsonForScript(options.endpoint)},A=${serializeJsonForScript(options.appName)}${options.extraDeclarations ?? ''};`
+  const declarations = `var E=${serializeJsonForScript(options.endpoint)},A=${serializeJsonForScript(options.appName)};`
   const epilogue = options.epilogue === undefined ? '' : `${options.epilogue}\n`
   return `(function(){
 "use strict";
 ${declarations}
-${trackerPrivacyGuard(options.privacySignals)}
+${TRACKER_PRIVACY_GUARD}
 ${options.consentHold === undefined ? trackerConsentReader() : trackerConsentHoldReader(options.consentHold)}
 ${PAGE_VIEW_SENDER}
 ${options.consentHold === undefined ? '' : `${HELD_PAGE_VIEW_RELEASE}\n`}${epilogue}})();`

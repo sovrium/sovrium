@@ -25,6 +25,35 @@ export interface ByteaTransactor {
 }
 
 /**
+ * The store another provider wrote `key`'s settled row to, locked for the
+ * replace: once replaced here, those bytes are no row's, so their delete is
+ * owed there ({@link oweOn}). `undefined` for a free key, a database row, or a
+ * row that recorded no store.
+ */
+const foreignStoreAt = async (tx: RawSqlRunner, key: string): Promise<string | undefined> => {
+  const rows = (await executeRawOn(
+    'postgres',
+    tx,
+    sql`SELECT store FROM system.file_storage_metadata
+        WHERE key = ${key} AND store IS NOT NULL AND store <> 'bytea'
+          AND storage_provider NOT LIKE 'claim:%'
+        FOR UPDATE`
+  )) as readonly { readonly store: string }[]
+  return rows[0]?.store
+}
+
+/** Owe `key`'s bytes a delete on `store`, with a fresh token, in the replace's transaction. */
+const oweOn = async (tx: RawSqlRunner, store: string, key: string): Promise<void> => {
+  await executeRawOn(
+    'postgres',
+    tx,
+    sql`INSERT INTO system.owed_object_deletes (store, key, token)
+        VALUES (${store}, ${key}, ${crypto.randomUUID()})
+        ON CONFLICT (store, key) DO UPDATE SET token = EXCLUDED.token`
+  )
+}
+
+/**
  * Upsert a file: write metadata row (or update on key conflict) and
  * upsert binary content keyed by the resulting metadata id, in ONE
  * transaction — a payload that cannot be written leaves the previous row and
@@ -46,22 +75,25 @@ export const byteaUploadIn =
   ): Promise<void> => {
     const { bucket, uploadedById, generatedBy } = uploadTargetParts(target)
     const filename = key.split('/').at(-1) ?? key
-    const buf = Buffer.from(content)
+    // A view of the bytes, not a copy: the file is held once.
+    const buf = Buffer.from(content.buffer, content.byteOffset, content.byteLength)
     const pinned = pinnedCreatedAtSql()
 
     await database.transaction(async (tx) => {
+      const foreign = await foreignStoreAt(tx, key)
       const result = await executeRawOn(
         'postgres',
         tx,
         sql`
         INSERT INTO system.file_storage_metadata
-          (key, filename, mime_type, size, storage_provider, bucket, uploaded_by_id, generated_by${pinned.column})
-        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value})
+          (key, filename, mime_type, size, storage_provider, store, bucket, uploaded_by_id, generated_by${pinned.column})
+        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value})
         ON CONFLICT (key) DO UPDATE SET
           filename = EXCLUDED.filename,
           mime_type = EXCLUDED.mime_type,
           size = EXCLUDED.size,
-          storage_provider = EXCLUDED.storage_provider
+          storage_provider = EXCLUDED.storage_provider,
+          store = EXCLUDED.store
         WHERE file_storage_metadata.bucket IS NOT DISTINCT FROM EXCLUDED.bucket
         RETURNING id
       `
@@ -92,5 +124,6 @@ export const byteaUploadIn =
           write_count = file_storage_bytea.write_count + 1
       `
       )
+      if (foreign !== undefined) await oweOn(tx, foreign, key)
     })
   }

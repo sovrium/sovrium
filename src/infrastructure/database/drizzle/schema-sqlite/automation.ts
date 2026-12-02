@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { text, integer, index, primaryKey } from 'drizzle-orm/sqlite-core'
+import { text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
 
@@ -128,6 +128,12 @@ export const automationRuns = systemTable(
      */
     startedAsGuest: integer('started_as_guest', { mode: 'boolean' }).notNull().default(false),
     /**
+     * The account the run's steps acted as: its automation's `runAs` account, or
+     * the person who started it by hand; NULL for a run acting as the system.
+     * Erasing the account sets it to NULL, as `triggered_by_user_id`.
+     */
+    actedAs: text('acted_as').references(() => users.id, { onDelete: 'set null' }),
+    /**
      * The name of the trigger entry that started the run (its own `name`, else
      * its type). NULL for a run recorded before an automation could declare
      * several triggers: it reads as its automation's first trigger.
@@ -136,6 +142,10 @@ export const automationRuns = systemTable(
     startedAt: integer('started_at', { mode: 'timestamp_ms' }),
     completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
     durationMs: integer('duration_ms'),
+    /** The step executions the run performed, its segments before a pause included. */
+    stepExecutions: integer('step_executions').notNull().default(0),
+    /** Keeps no value once ended: marked at its start, read at its end whatever the config says. */
+    confidential: integer('confidential', { mode: 'boolean' }).notNull().default(false),
     error: text('error'),
     /**
      * For a run the engine abandoned on an internal error, the class of the
@@ -157,6 +167,20 @@ export const automationRuns = systemTable(
      */
     relay: text('relay', { mode: 'json' }),
     /**
+     * `mail` for a run received mail started, or one such a run started (a
+     * call, a record event its write emitted); NULL for every other run.
+     * `root_run_id` names the run the message started, that run's own id on itself.
+     */
+    origin: text('origin'),
+    rootRunId: text('root_run_id'),
+    /**
+     * On the run received mail started: the records its chain wrote, as
+     * `[table, id]` pairs, appended by every run of the chain; past 1,000 no
+     * more are appended and the chain counts every record as written. NULL on
+     * every other run. Deleted with the run.
+     */
+    chainWrites: text('chain_writes', { mode: 'json' }),
+    /**
      * While the run waits on a long delay (`waiting-delay`): the instant it
      * resumes at, and where it paused — one frame per level of loop and path
      * nesting, the last one the wait step. Both NULL once the run moves on.
@@ -171,6 +195,31 @@ export const automationRuns = systemTable(
      * changed meanwhile. Keys only, never bytes. NULL once the run moves on.
      */
     filesLedger: text('files_ledger', { mode: 'json' }),
+    /**
+     * While the run can still go on (queued, held or paused), the values the
+     * run that started it in process handed it: its trigger data holds them
+     * whole, so its steps receive them, and every read of the run masks them.
+     * No read serves this column. NULL once the run ends, when its trigger
+     * data is stored with them masked.
+     */
+    handedValues: text('handed_values', { mode: 'json' }),
+    /**
+     * While the run can still go on (queued, held or paused), the mutation id of
+     * the write or request that started it and the session that sent it, so the
+     * change events of its later writes still carry the id back to that session
+     * alone. A correlation token, never a permission: no read serves this
+     * column. NULL for a run started without one, and once the run ends.
+     */
+    writeMark: text('write_mark', { mode: 'json' }),
+    /**
+     * On a read model's kept failure only: what kind of failure it was in which
+     * hour (`<kind>|<YYYY-MM-DDTHH>`), unique per read model, so a repeat of it
+     * adds to `occurrences` instead of keeping a run of its own. NULL on every
+     * other run.
+     */
+    failureKey: text('failure_key'),
+    /** How often that failure happened in its hour, 1 when kept. NULL on every other run. */
+    occurrences: integer('occurrences'),
     /**
      * When the values this run captured were erased with the account of a
      * person they named: trigger data, step inputs, outputs, errors and logs,
@@ -188,6 +237,15 @@ export const automationRuns = systemTable(
     index('automation_runs_createdAt_idx').on(table.createdAt),
     index('automation_runs_triggeredByUserId_idx').on(table.triggeredByUserId),
     index('automation_runs_status_resumeAt_idx').on(table.status, table.resumeAt),
+    // Flood protection counts an automation's starts in a trailing window, and the
+    // retention sweep pages through the held runs oldest first.
+    index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
+    index('automation_runs_status_createdAt_idx').on(table.status, table.createdAt),
+    // A read model's failure of one kind is kept once per hour, whatever the concurrency.
+    uniqueIndex('automation_runs_automationId_failureKey_idx').on(
+      table.automationId,
+      table.failureKey
+    ),
   ]
 )
 
@@ -314,60 +372,6 @@ export const automationDelayedSteps = systemTable(
       .$defaultFn(() => new Date()),
   },
   (table) => [index('automation_delayed_steps_resumeAt_idx').on(table.resumeAt)]
-)
-
-/**
- * Automation Approval Requests Table
- *
- * Pending human approval requests with timeout and escalation. Used both by
- * automation steps (where `runId` references an automation run) and by AI
- * agent action approvals (where `runId` is null and `agentName` identifies
- * the requesting agent). The `stepIndex` column is 0 for agent approvals.
- */
-export const automationApprovalRequests = systemTable(
-  'automation_approval_requests',
-  {
-    id: text('id')
-      .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
-    runId: text('run_id').references(() => automationRuns.id, { onDelete: 'cascade' }),
-    stepIndex: integer('step_index').notNull(),
-    requestedById: text('requested_by_id').references(() => users.id, { onDelete: 'set null' }),
-    approvedById: text('approved_by_id').references(() => users.id, { onDelete: 'set null' }),
-    status: text('status').notNull().default('pending'),
-    message: text('message'),
-    /**
-     * Who may resolve an automation-step request, as rendered when it was
-     * created: the string `all-admins` or an array of emails and role names.
-     * Null for agent approvals and for requests recorded before the column
-     * existed, both of which read as `all-admins`.
-     */
-    approvers: text('approvers', { mode: 'json' }),
-    /** Agent name when this approval is for an AI agent action (null for automation steps) */
-    agentName: text('agent_name'),
-    /** JSON-encoded agent action descriptor (action, table, recordId, fields) */
-    actionPayload: text('action_payload', { mode: 'json' }),
-    /** True once the underlying action has been executed */
-    actionExecuted: integer('action_executed', { mode: 'boolean' }).notNull().default(false),
-    /** Identity the action executed as (the agent name) */
-    executedAs: text('executed_as'),
-    /** Approval timeout in seconds */
-    timeoutSeconds: integer('timeout_seconds'),
-    /** True once the request has been escalated */
-    escalated: integer('escalated', { mode: 'boolean' }).notNull().default(false),
-    /** Role the request was escalated to */
-    escalatedTo: text('escalated_to'),
-    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
-    respondedAt: integer('responded_at', { mode: 'timestamp_ms' }),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (table) => [
-    index('automation_approval_requests_runId_idx').on(table.runId),
-    index('automation_approval_requests_status_idx').on(table.status),
-    index('automation_approval_requests_agentName_idx').on(table.agentName),
-  ]
 )
 
 // Type inference

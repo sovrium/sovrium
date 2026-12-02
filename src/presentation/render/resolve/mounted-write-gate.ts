@@ -35,17 +35,3 @@ export function gateMountedWrites(
     props: { ...component.props, _canCreate: false, _canUpdate: false, _canDelete: false },
   }
 }
-
-/**
- * Prune a sidebar's `footer` — the account block — with the same rule as its
- * `children`: it is rendered server-side like them, so a gated node in it (a
- * role badge) is withheld the same way rather than shipped to every reader.
- */
-export function pruneFooterSlot(
-  node: unknown,
-  prune: (nodes: readonly unknown[]) => readonly unknown[]
-): unknown {
-  const { footer } = node as { readonly footer?: unknown }
-  if (!Array.isArray(footer) || footer.length === 0) return node
-  return { ...(node as Record<string, unknown>), footer: prune(footer) }
-}

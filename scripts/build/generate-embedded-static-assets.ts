@@ -154,7 +154,7 @@ const sqliteBlock = buildDialect('drizzle/sqlite')
 
 // Templates — recursively walk `src/templates/` ([internal ref] A4), embedding every
 // non-source file. Keys use the path relative to the templates ROOT, not the
-// repository (e.g. `crm/app.yaml`, `crm/config/tables/contacts.yaml`), so they
+// repository (e.g. `airtable/app.yaml`, `airtable/config/tables/contacts.yaml`), so they
 // did not change when the tree moved under `src/` and init enumerates
 // per-template directory trees exactly as before. A `.ts` is never embedded:
 // the tree holds none (its layout policy forbids code), and embedding one would
@@ -312,9 +312,46 @@ export const collectTemplateFiles = (
   rules: readonly IgnoreRule[] = readProjectIgnoreRules()
 ): readonly string[] => walkTemplates(templatesRoot, templatesRoot, rules)
 
+/**
+ * The `licenses/` file of every font a template self-hosts, keyed by its path
+ * relative to the templates root. A template's font ships in the binary like
+ * any other template file, so it needs the same attribution as Geist: the
+ * entry line names the licence file, and Third-Party License Drift checks that
+ * an `asset` row in `generate-embedded-licenses.ts` lists this module in its
+ * `embeddedIn`. A font with no entry here fails the build (see
+ * {@link templateFontLicense}), so a new one cannot ship unattributed.
+ */
+export const TEMPLATE_FONT_LICENSES: Readonly<Record<string, string>> = {
+  'typeform/public/fonts/inter-latin.woff2': 'OFL-1.1-inter.txt',
+}
+
+const TEMPLATE_FONT_FILE = /\.(?:woff2?|ttf|otf)$/
+
+/**
+ * The `licenses/` file a template file needs named beside it: `undefined` for
+ * a file that is not a font, the mapped file for a font, and a throw for a
+ * font with no mapping.
+ */
+export const templateFontLicense = (
+  key: string,
+  table: Readonly<Record<string, string>> = TEMPLATE_FONT_LICENSES
+): string | undefined => {
+  if (!TEMPLATE_FONT_FILE.test(key)) return undefined
+  const file = table[key]
+  if (file === undefined) {
+    throw new Error(
+      `Template font ${key} has no licence: add its text under licenses/, an asset row in ` +
+        `scripts/build/generate-embedded-licenses.ts, and an entry in TEMPLATE_FONT_LICENSES.`
+    )
+  }
+  return file
+}
+
 const templateEntries = collectTemplateFiles(TEMPLATES_ROOT).map((abs) => {
   const key = posixRelative(TEMPLATES_ROOT, abs)
-  return `  ${JSON.stringify(key)}: ${addImport(`${TEMPLATES_ROOT_REL}/${key}`)},`
+  const license = templateFontLicense(key)
+  const note = license === undefined ? '' : ` // licenses/${license}`
+  return `  ${JSON.stringify(key)}: ${addImport(`${TEMPLATES_ROOT_REL}/${key}`)},${note}`
 })
 
 // Design-system console sample media — the still, the clip and the chime that

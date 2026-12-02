@@ -32,8 +32,9 @@ import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table
  *   and the third is why it belongs here: a planner that could not open the
  *   database at all is an unanswered question, and an unanswered question is
  *   refused on this side of the stop (see {@link unanswerableRefusal});
- * - the required-env declaration, which is a pure function of the config and
- *   `process.env`.
+ * - the boot's environment gates (`validateBootEnvironment`: the required-env
+ *   declaration, the operator's forms audience and the other switches), pure
+ *   functions of the config and `process.env`, the same ones a hot save asks.
  *
  * CSS compilation is NOT here, and that is a judgement rather than an
  * oversight. Compiling a stylesheet is the single most expensive step of a
@@ -51,25 +52,6 @@ import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table
 /** The sentence a tagged error carries, without its tag. */
 const describeCause = (cause: unknown): string =>
   typeof cause === 'string' ? cause : cause instanceof Error ? cause.message : String(cause)
-
-/**
- * The required environment variables the config declares and the environment
- * does not supply.
- *
- * `validateRequiredEnvVars` runs inside `startServer` well before the listener
- * binds but well AFTER `restartServer` has stopped the old one, which makes it
- * the cheapest boot refusal there is to reach from the wrong side of a stop.
- * Asking the same question here costs nothing and moves it to the right side.
- */
-const envRefusals = async (app: App): Promise<readonly string[]> => {
-  const { validateRequiredEnvVars } =
-    await import('@/application/use-cases/config/validate-required-env-vars')
-  const { Effect } = await import('effect')
-
-  // The reload pre-flight is a Promise pipeline of the watcher, not a command.
-  const result = await Effect.runPromise(validateRequiredEnvVars(app.env).pipe(Effect.result))
-  return result._tag === 'Failure' ? [describeCause(result.failure.cause)] : []
-}
 
 /**
  * A pre-flight that could not ask the database refuses, in the words the operator
@@ -92,18 +74,49 @@ const unanswerableRefusal = (cause: string): string =>
   `anything was stopped — the server you have is still serving. Fix the database and save\n` +
   `again.\n  ${cause}`
 
+/** The innermost sentence a refusal carries, through the wrappers around it. */
+const innermostMessage = (error: unknown, depth = 0): string | undefined => {
+  if (typeof error === 'string') return error === '' ? undefined : error
+  if (typeof error !== 'object' || error === null || depth > 8) return undefined
+  const { message, cause } = error as { readonly message?: unknown; readonly cause?: unknown }
+  return typeof message === 'string' && message !== ''
+    ? message
+    : innermostMessage(cause, depth + 1)
+}
+
+/**
+ * Why a hot `--watch` save must not swap in, or an empty list: the gates a
+ * start runs over the decoded config (the operator's switches and the boot's
+ * environment checks), asked BEFORE the swap. A refusal here is a refused
+ * configuration in the gate's own words, never a fault: the running server
+ * keeps serving the last good config.
+ */
+export const preflightHotReload = async (
+  app: App,
+  env: Readonly<Record<string, string | undefined>>
+): Promise<readonly string[]> => {
+  const { servedReloadApp } = await import('@/infrastructure/server/server-reload')
+  const { Effect } = await import('effect')
+  // The reload pre-flight is a Promise pipeline of the watcher, not a command.
+  const result = await Effect.runPromise(servedReloadApp(app, env).pipe(Effect.result))
+  if (result._tag !== 'Failure') return []
+  return [innermostMessage(result.failure.cause) ?? describeCause(result.failure.cause)]
+}
+
 /** Why a restart-class reload must not proceed, or an empty list. */
 export const preflightRestartReload = async (
   app: App,
   authoredTableIds: AuthoredTableIds
 ): Promise<readonly string[]> => {
   const { planDatabaseRefusals } = await import('./app-prelude')
-  const [migration, env] = await Promise.all([
+  // The boot's own environment gates (required variables, the operator's forms
+  // audience and the rest), asked once, as the hot path asks them.
+  const [migration, gates] = await Promise.all([
     planDatabaseRefusals(app, authoredTableIds),
-    envRefusals(app),
+    preflightHotReload(app, process.env),
   ])
   return [
     ...(migration.kind === 'planned' ? migration.refusals : [unanswerableRefusal(migration.cause)]),
-    ...env,
+    ...gates,
   ]
 }

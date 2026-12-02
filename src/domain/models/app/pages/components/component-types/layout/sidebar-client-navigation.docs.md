@@ -1,50 +1,61 @@
 # Client-side Navigation
 
-> Two sidebar options for apps that move between pages without a full reload: `clientSideNavigation`, on by default, swaps the content region on a link click, and `trackNavigation` keeps the current-entry mark true after a swap.
+> Every page of an app moves to another page of the same app without reloading the document. The current-entry mark follows every move, including one a script of your own makes.
 
-A link that loads a whole document is simple and always correct, but everything on the page (tables, boards, their loaded rows) starts again from nothing. A sidebar therefore swaps the page content on an in-app link by default, so moving between pages feels instant; these two options control that navigation.
+A link to another page of your app swaps the page's content in place, with nothing to configure. Tables and boards you have seen show their rows at once when you come back.
 
-## `clientSideNavigation`
+```html
+<a href="/pipeline">Pipeline</a>
+<a
+  href="/export.csv"
+  data-no-spa
+  >Download</a
+>
+<!-- data-no-spa loads the page in full -->
+```
 
-A `sidebar` turns a click on an in-app link into a content swap unless it sets `clientSideNavigation: false`. Sovrium fetches only the destination's `<main id="main-content">` element and replaces the current one in place; the document itself is never reloaded. Leaving the option out and setting it to `true` mean the same thing in a running app.
+The title, back and forward follow the destination, and the sidebar marks the right entry. A site built with `sovrium build` navigates the same way on any static host.
+
+:::details When a link loads the whole page instead
+
+- A click with a modifier key, a middle click, `target="_blank"`, `download`, or `data-no-spa`.
+- A link to another site, to `/_admin`, `/api/`, `/assets/`, or to a fragment of the current page.
+- A destination that declares `scripts`, sets `presence: true` or uses a record-bound `layout.sidebar`, or answers with an error or a redirect.
+- After someone signs in or out (in any tab), after the server ends the session or changes the reader's access, or after any write from the page: every kept page is dropped.
+
+:::
+
+:::details What is kept, and the cookie it relies on
+
+- Up to 20 pages, in the tab's memory only, never in browser storage. A page the server marks never to store (an invitation, a password-unlocked page) is never kept.
+- A kept page shows at once, then is read again in the background. It is replaced where you are only if you have not started using it; otherwise the fresh page shows on your next visit.
+- A form comes back as the server drew it, never with what was typed.
+- An app with sign-in sets `sovrium-session-mark` (`__Host-sovrium-session-mark` over HTTPS) beside the session cookie. It holds a one-way digest of the session, names nobody, is no credential, and is strictly necessary: it needs no consent.
+- It is `SameSite=Strict`, or `SameSite=None` when `SOVRIUM_CORS_ORIGINS` makes the session cookie cross-site.
+- Hovering or focusing a link fetches its page ahead, kept 30 seconds. Pages fetched ahead count no visit until you actually go there. Nothing is fetched ahead in data-saver mode or on a very slow connection.
+- A page slower than a tenth of a second shows a thin progress bar. A slow section arrives in its place after the rest of the page.
+- The sidebar is drawn again with each page, so its own scroll returns to the top.
+
+:::
+
+## Keeping the current entry marked
+
+The sidebar moves its current-entry mark on its own, with nothing to set.
 
 ```yaml
 pages:
   - name: deals
     path: /deals
     components:
-      - type: sidebar
-        clientSideNavigation: false # opt out: every link loads a whole document
+      - type: sidebar # no key: every link moves in place and the mark follows
         groups:
           - label: Sales
             items:
               - { label: Deals, href: /deals }
-              - { label: Pipeline, href: /pipeline }
+              - { label: Pipeline, href: /pipeline, activeMatch: prefix }
 ```
 
-The first page whose sidebar takes part mounts the navigation, and from then on it swaps every in-app link the reader follows in that document, including a link to a page with no sidebar, or with a sidebar set to `false`. Setting `false` stops a page from mounting the navigation: a reader who arrives on it by a document load gets ordinary page loads from its links. Opt out on every page whose links must always load in full.
-
-**What survives the swap.** The document, the client runtime, and the data it has already loaded. A table or board the reader has seen renders its rows at once on return, with no loading skeleton, and refreshes them in the background. The page title follows the destination, and so do browser back and forward: each re-swaps the region the address bar points at. Controls that bring their own small script (a form placed with `formRef` and its `onSuccess`, a guest comment form, a placed toast, a reorderable list, a folding sidebar) work on a swapped page as on a loaded one, and each action still has exactly one effect however many times the reader came back.
-
-**The sidebar comes with the content.** It sits inside `<main id="main-content">`, so the server renders it again for the destination with the right entry carrying `aria-current="page"`. You do not need `trackNavigation` alongside it. A group's fetched entries (its `source`) are kept for the life of the document: the sidebar the destination brings draws them at once from what was already fetched, then refreshes them in the background, so a list of entries never blanks during a swap. A page load starts afresh.
-
-**What is never intercepted.** A click with a modifier key, a middle click, a link with `target="_blank"` or `download`, a link to another origin, a link to `/_admin`, `/api/` or `/assets/`, a fragment link within the current page, and any link carrying the `data-no-spa` attribute. Each behaves exactly as it would without the option. Use `data-no-spa` on a link that must always load a fresh document.
-
-**Pages that always load in full.** A destination that declares `scripts`, sets `presence: true`, or uses a record-bound `layout.sidebar` is loaded as a whole document, because each of those lives outside the swapped region. The same happens when the destination answers with an error, redirects (to sign-in, for example), or when the page the reader is leaving has a record-bound `layout.sidebar` or `presence: true` of its own. The reader still arrives, through a full page load.
-
-**Static builds.** A static host answers no partial request, so `sovrium build` reads a sidebar that leaves the option out as off: its pages ship no navigation and every link loads a whole document. Set `clientSideNavigation: true` explicitly to keep the swap in a static build.
-
-**Listeners keep working.** After every swap, `sovrium:navigated` is dispatched on `document`, the same event described under `trackNavigation` below, so a script listening for it sees client-side navigations as it would any other.
-
-**One known difference.** The sidebar is rendered again with each destination, so its own scroll position returns to the top on every navigation. In a long sidebar the reader keeps their place in the content, not in the list.
-
-## `trackNavigation`
-
-`aria-current="page"` is resolved on the server, which is right and sufficient for an app whose every navigation is a page load. An app that swaps its content region in place leaves the sidebar mounted and the server's mark frozen on the page the reader has already left, so the one element that answers "where am I" becomes the one element that is wrong.
-
-`trackNavigation: true` re-derives the mark on the client after a same-document navigation. It is opt-in because it costs a client island, and an app doing only full page loads gains nothing from it.
-
-The mark moves on two signals. **`popstate`** (browser back and forward) needs nothing from your app. The other is **`sovrium:navigated`**, the event an in-app swapper announces. Update `window.location` first, then dispatch a `CustomEvent` on `document`:
+Back and forward need nothing. After your own `pushState`, dispatch `sovrium:navigated`, address first:
 
 ```ts
 history.pushState({}, '', '/products/widgets')
@@ -53,6 +64,12 @@ document.dispatchEvent(
 )
 ```
 
-That order is the contract, not a convention: the sidebar reads `window.location` itself, so `detail.path` is informational, and dispatching before the location is updated re-derives the mark onto the page the reader is leaving.
+Dispatch it after the address changes: the sidebar reads `window.location`, not `detail.path`. Sovrium dispatches the same event after each of its own swaps, so your listeners see every navigation.
 
-`activeMatch` is re-evaluated by the same rule on the client as on the server, so a `prefix` entry keeps its mark across a drill-in. A disclosure whose section becomes current opens with it, but is never re-opened after the reader has deliberately collapsed it.
+:::details How the mark moves
+
+- A `prefix` entry keeps its mark across a drill-in.
+- A section you collapsed is never re-opened by a move.
+- Only the current look changes: your own `link` classes stay on both entries.
+
+:::

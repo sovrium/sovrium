@@ -23,6 +23,7 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import {
   computeSubmitButtonClasses,
   type ButtonVariant,
+  buttonSlotAttributes,
 } from '@/presentation/design/button-default-classes'
 import {
   AUTH_ERROR_BANNER_STYLE,
@@ -50,6 +51,7 @@ import {
   type AuthFormField,
   type FieldErrors,
 } from './auth-form-validation'
+import { continuesAuthorize } from './authorize-request'
 import {
   RecoveryCodesStep,
   ScanStep,
@@ -57,6 +59,9 @@ import {
   type FieldRefusals,
 } from './two-factor-enrolment'
 import { TwoFactorNoticeView, type TwoFactorNotice } from './two-factor-notice'
+
+/** The submit's button anatomy, and the component type it reports. */
+const SUBMIT_BUTTON_PARTS = { ...buttonSlotAttributes(), 'data-component-type': 'button' } as const
 
 export { AccountLinkControl } from './account-link-control'
 
@@ -212,6 +217,8 @@ function useAccountSubmit(props: AccountMethodFormProps) {
   const [pending, setPending] = useState(false)
 
   const succeed = (data: Readonly<Record<string, unknown>> | undefined): void => {
+    // A code that continued an authorize request: Better Auth's client follows the answer.
+    if (continuesAuthorize(data)) return
     const changed = CHANGED_ACCOUNT_LIST[method]
     if (changed !== undefined) dispatchIslandEvent('sovrium:refetch', { id: changed })
     const target = toSafeRedirectPath(landingOf(method, data, props.redirectUrl))
@@ -361,8 +368,8 @@ export function AccountMethodForm(props: AccountMethodFormProps): ReactElement {
       ) : undefined}
       <Feedback {...result} />
       <button
+        {...SUBMIT_BUTTON_PARTS}
         type="submit"
-        data-component-type="button"
         {...pendingControlProps(pending)}
         className={`${computeSubmitButtonClasses(props.submitVariant)} w-full`}
       >

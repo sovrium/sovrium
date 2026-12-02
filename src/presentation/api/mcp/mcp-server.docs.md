@@ -2,7 +2,18 @@
 
 > The six surfaces that become tools once the server is running, how an entity declares itself eligible, and the risk hints a client reads before deciding whether to ask its user first.
 
-Nothing is exposed by default. An entity appears only when its schema declares `aiAccess`, and a credential is shown only the tools its permissions let it call.
+Nothing is exposed by default. A table, a manual automation or an action template becomes a tool only when it declares `aiAccess`.
+
+```yaml
+tables:
+  - id: 1
+    name: contacts
+    fields:
+      - { id: 1, name: full_name, type: single-line-text }
+    aiAccess: true
+```
+
+The operator still has to turn the server on (see **MCP Overview**). Each credential sees only the tools its role and groups may call.
 
 ## The six surfaces that become tools
 
@@ -15,31 +26,86 @@ Nothing is exposed by default. An entity appears only when its schema declares `
 | Configuration      | `{app}_config_*`                  | Read-only views of the config, its findings, its schema and its run state, admin role only |
 | Admin reads        | `{app}_admin_*`                   | The admin API's own reads, automation run history first; admin role only, audited          |
 
-A table name keeps its capitals and hyphens in its tool names, and any other character (most often a space) becomes `_`, because MCP clients refuse a tool name with a space in it: `Open Deals` in an app named `crm` gives `crm_Open_Deals_list`. The tool list is filtered per connection, by the same permissions the records API applies: the credential's role and its groups. A credential is offered a table's list and read tools only where its records list would answer it, and a create, update or delete tool only where the table's `permissions` admit it to that write; a viewer is never offered one. A table it may write without reading keeps its write tools; a table it may neither read nor write offers it no tool at all, so `all` and `whitelist` never name that table's fields to it. A call naming a tool the credential is not offered is answered exactly as a call naming a tool the server does not have: `-32601 Tool not found`. Only manual-trigger automations qualify: a cron or record-change automation has no caller to expose.
+A table name keeps its capitals and hyphens, and any other character becomes `_`: `Open Deals` in an app named `crm` gives `crm_Open_Deals_list`.
 
-A create, update or delete tool runs the same write the records API runs, so the table's webhooks and the automations triggered by that record event fire for it exactly as they do for a `POST`, `PATCH` or `DELETE`. An assistant's change is not a quieter one.
+A create, update or delete tool runs the same write as the records API. The table's webhooks and record automations fire for it as they do for a `POST`, `PATCH` or `DELETE`.
 
-### The configuration tools
+:::details Which tools a credential is offered
 
-The configuration row is one of two you do not declare. `{app}_config_read`, `{app}_config_validate`, `{app}_config_schema` and `{app}_config_status` are compiled from your app's name alone, so every instance has exactly these four and no configuration can add, remove or rename one. They are **admin-only** here, filtered out of the tool list for every other role, and all four are reads: none of them can change what the instance runs. **Your Config over MCP** describes what each one returns, and the local `sovrium mcp` path where the process boundary replaces the role check.
+- List and read tools appear only where the credential's records list would answer. Write tools appear only where the table's `permissions` admit that write. A viewer is never offered one.
+- A table the credential may neither read nor write offers no tool, so `all` and `whitelist` never name its fields.
+- Calling a tool the credential is not offered answers `-32601 Tool not found`, the same as a tool that does not exist.
+- Only manual-trigger automations become tools. A cron or record-change automation has no caller.
+- A run that outlasts the request returns `{ runId, status, message }`, with `status` `queued` or `running`. Read it later with `{app}_admin_automation_run_read` or `GET /api/automations/runs/{runId}`.
 
-`{app}_config_read` redacts declared secrets, and `{app}_config_validate` reports what is wrong with a config without quoting the value it objected to. A rejected value travels only where it is a name checked against a closed list, such as an unknown component `type`. Neither tool hands a credential to the assistant that asked.
+:::
 
-**A table named `config` is refused at boot.** It would compile to `{app}_config_read`, the name the configuration tool already answers to, and two tools cannot share one name without one of them silently becoming unreachable. Rather than pick a loser, the server refuses to start and names the table:
+## Describing a table to the model
 
-```text
-MCP tool-name collision: the table 'config' compiles to 'crm_config_read', which is the name of
-this instance's configuration read tool. Rename the table — 'config' is reserved on the MCP
-surface for the same reason 'auth_*' and 'system_*' are.
+The object form tunes the tool. Supplying any object turns it on; there is no `enabled` field.
+
+```yaml
+tables:
+  - id: 1
+    name: contacts
+    fields:
+      - { id: 1, name: full_name, type: single-line-text }
+    aiAccess:
+      description: Customer contacts. Use this when the user asks about people.
+      operations: [read, list, create, update]
+      fieldExposure: permissioned
+      annotations:
+        readOnly: false
+        destructive: false
 ```
 
-The refusal fires when the route actually mounts: `MCP_ENABLED=true` on the default transport. A table called `config` is fine on an app that does not serve MCP over HTTP.
+**Write the `description` first.** The model picks tools by reading them, so say when to use the tool, not only what it touches. Automations and action templates accept the same block and ignore `operations`.
 
-**Only the exact name is reserved.** `auth_*` and `system_*` are refused as table-name _prefixes_, judged on the name the table is stored under (so `System Activity Logs` is refused as `system_activity_logs` would be), and no table of yours can produce those names at all; the configuration family is not comparable, because it is four exact names. A table called `config_backup` is an ordinary table of yours, its tools are ordinary data tools, and every role that may call them sees them.
+<!-- sovrium:options AiAccessConfigSchema -->
 
-### The admin read tools
+## How much of a table the tool schema names
 
-The last row is the other one you do not declare. Each admin read tool runs the same read as an admin endpoint, with the same filters, and answers the same JSON body, so an assistant can investigate an incident the way the operator console does, without a database client and without a second, weaker copy of the read. They are compiled from your app's name alone, offered only to an admin-tier credential, and refused by name to every other role.
+| Mode           | Fields in the tool schema                                    |
+| -------------- | ------------------------------------------------------------ |
+| `permissioned` | No field list: an opaque `data` object. The default          |
+| `all`          | Every field, still subject to field-level rules at call time |
+| `whitelist`    | Only the names in `whitelistFields`                          |
+
+Every caller sees the same tool schema. `permissioned` names no fields, so it reveals nothing about your columns to a role that cannot use them. Field rules still apply at call time: a read omits fields the caller may not read, and a write to such a field is refused.
+
+Use `whitelist` to hide columns a role may read but the model has no use for. Each record's `fields` then holds only those fields, with `createdAt` and `updatedAt` at the record's top level.
+
+## Risk hints
+
+Annotations tell a client whether to run a call silently or ask its user first. They map onto the protocol's own hints.
+
+<!-- sovrium:options ToolAnnotationsSchema -->
+
+Left unset, they follow the operation type. `MCP_CONFIRM_DESTRUCTIVE`, on by default, also marks delete tools and non-idempotent automations as destructive.
+
+Set `requireConfirmation: true` on an automation that cannot be undone but looks idempotent, such as sending an email or charging a card.
+
+## The configuration tools
+
+Every instance has exactly four: `{app}_config_read`, `{app}_config_validate`, `{app}_config_schema` and `{app}_config_status`. They are reads, offered to admins only. **Your Config over MCP** describes what each returns.
+
+`{app}_config_read` redacts declared secrets. `{app}_config_validate` reports problems without quoting the rejected value, except a name checked against a closed list, such as an unknown component `type`.
+
+:::details When a table name is refused at boot
+
+- A table named `config` compiles to `{app}_config_read`, so the server refuses to start: `MCP tool-name collision: the table 'config' compiles to 'crm_config_read'…`. Rename the table.
+- A table whose tool would take an admin read tool's name, such as `admin_automation_runs` with `list`, is refused the same way.
+- Table names starting with `auth_` or `system_` are refused, judged on the stored name (`System Activity Logs` counts as `system_activity_logs`).
+- Only exact names are reserved. `config_backup` and `admin_notes` are ordinary tables.
+- These checks run only when the route mounts: `MCP_ENABLED=true` on the default transport.
+
+:::
+
+## The admin read tools
+
+Each admin read tool runs the same read as an admin endpoint, with the same filters and the same JSON body. They are offered to admin-tier credentials only.
+
+"Which runs failed in the last hour?" is one call: `{app}_admin_automation_runs_list` with `status: "failed"` and `from` an hour ago. `q` searches the automation name and the failure message.
 
 | Tool                                       | Same read as                                               | Arguments                                                                                               |
 | ------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -107,6 +173,7 @@ The last row is the other one you do not declare. Each admin read tool runs the 
 | `{app}_admin_roles_list`                   | `GET /api/admin/roles`                                     | none                                                                                                    |
 | `{app}_admin_groups_list`                  | `GET /api/admin/groups`                                    | none                                                                                                    |
 | `{app}_admin_organisation_graph`           | `GET /api/admin/organisation/graph`                        | `node`                                                                                                  |
+| `{app}_admin_record_access_read`           | `GET /api/admin/tables/:table/records/:recordId/access`    | `table`, `recordId`                                                                                     |
 | `{app}_admin_audit_log_list`               | `GET /api/admin/audit-log`                                 | `actorId`, `action`, `transport`, `resourceType`, `q`, `from`, `to`, `reads`, `limit`, `cursor`         |
 | `{app}_admin_audit_log_facets`             | `GET /api/admin/audit-log/facets`                          | none                                                                                                    |
 | `{app}_admin_audit_log_entry_read`         | `GET /api/admin/audit-log/:id`                             | `id`                                                                                                    |
@@ -116,68 +183,18 @@ The last row is the other one you do not declare. Each admin read tool runs the 
 | `{app}_admin_report_latest_read`           | `GET /api/admin/reports/latest`                            | none                                                                                                    |
 | `{app}_admin_signature_requests_list`      | `GET /api/admin/signatures`                                | `q`                                                                                                     |
 
-The configuration, console and design-system tools answer exactly what their endpoints answer, redaction included: the configuration reads never carry a credential the config holds, and the environment read says whether a variable is set and where from, never its value. The markdown tool answers the export's text byte for byte rather than JSON. The share list names each live public share of the design system by its id and creation time and never its link: the link is the token, handed out once when the share is minted.
+:::details What the admin read tools hold back
 
-"Which runs failed in the last hour?" is one call: `status: "failed"` with `from` an hour ago. The list is newest first, a page holds only matches, `limit` runs from 1 to 200 (50 by default) and `nextCursor` is `null` on the last page. `q` searches the automation name and the failure message: the text that says _why_ a run failed, which no column shows. A `from` later than `to` is refused as invalid arguments. Reading one run answers its steps in order, each with what it wrote to `context.log`; an unknown run id and a malformed one get the same not-found error, so the shape of an id reveals nothing.
+- They withhold what their endpoints withhold. Configuration reads never carry a credential, and the environment read says whether a variable is set, never its value.
+- A connection read names each token's user, expiry and status, never the token or stored credentials.
+- Submission reads leave out the submitted body. `reveal: true` returns it only when `ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED=true` and the caller is an admin, and it writes a critical audit event. Otherwise the read is refused with `body-capture-disabled`.
+- The submissions export blanks every field your role may not read.
+- The design-system share list gives each share's id and creation time, never its link.
+- The OAuth callback and the export of one person's data have no tool. Use the console.
+- The `system_automation_runs` tools mask write-only fields and credential headers in trigger data. A `where` on trigger data is refused.
+- Run lists are newest first, `limit` runs from 1 to 200 (50 by default), and `nextCursor` is `null` on the last page. A `from` later than `to` is refused.
+- An unknown run id and a malformed one get the same not-found error.
 
-A tool answers exactly what its endpoint answers, so it withholds what the endpoint withholds: a connection read names each token's user, expiry and status, never the token, the refresh token or the stored credentials, and a submission read or the submissions list leaves out the submitted body. `reveal: true` returns it only where the endpoint would (the instance sets `ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED=true` and the caller is an admin), and writes the same critical audit event, one per list read; anywhere else a submission read is refused with `body-capture-disabled` in the error, and the list answers without bodies. The submissions export answers the same CSV text the endpoint downloads, every field your role may not read left blank. The OAuth callback beside the connection reads is not a tool: it exchanges a code and stores a token, which makes it an action.
+:::
 
-The raw `system_automation_runs` list and read tools answer a run's trigger data with the same masks as the admin read: a value held under a write-only field name and a credential header are masked, the rest of the event stays. A `where` on trigger data is refused, on both engines.
-
-Every tool here is a read: each is marked `readOnlyHint`, not destructive and idempotent, and none of them can retry, pause, resume, approve or reject anything. Each call is recorded in the tool-call log: its argument names, any number or true/false value, and the size of its answer, never the answer or any other value. A tool whose endpoint writes an admin audit event writes the same one, marked as coming through MCP (see **Auth, RBAC and Rate Limiting**).
-
-**Only the exact names are reserved.** A table of yours whose tool would answer to one of these names, such as a table called `admin_automation_runs` that opts into `list`, is refused when the route mounts, naming the table, for the same reason a table called `config` is. A table called `admin_notes` is an ordinary table: its tools are ordinary data tools, and every role that may call them sees them.
-
-## Declaring eligibility
-
-`aiAccess` is the schema author's declaration of intent, deliberately separate from the operator's switch. Writing it exposes nothing on its own, and the switch exposes nothing you did not write. Both have to act before anything is exposed.
-
-```yaml
-tables:
-  - name: contacts
-    aiAccess: true
-```
-
-The boolean is the common case. The object form takes over when the defaults are not right, and **supplying any object is itself the enable signal**. There is no `enabled` field to set.
-
-```yaml
-tables:
-  - name: contacts
-    aiAccess:
-      description: Customer contacts. Use this when the user asks about people.
-      operations: [read, list, create, update]
-      fieldExposure: permissioned
-      annotations:
-        readOnly: false
-        destructive: false
-```
-
-<!-- sovrium:options AiAccessConfigSchema -->
-
-Automations and action templates accept the same block but ignore `operations`: each exposes a single invocation tool.
-
-**`description` is the highest-leverage field here.** The model chooses tools by reading them, so "Customer contacts. Use this when the user asks about people" produces materially better behaviour than an auto-generated "Read from contacts": it says _when_ to reach for the tool rather than only what it touches. Spend the effort here before tuning anything else.
-
-## How much of a table the tool schema names
-
-| Mode           | Fields in the tool schema                                    |
-| -------------- | ------------------------------------------------------------ |
-| `permissioned` | No field list: an opaque `data` object. The default          |
-| `all`          | Every field, still subject to field-level rules at call time |
-| `whitelist`    | Only the names in `whitelistFields`                          |
-
-Every caller is shown the same tool schema. The catalogue is compiled once from the config, so the per-connection step decides _which_ tools a role sees, not what shape each one has.
-
-That is why `permissioned` names no fields and why it is the default: it is the one mode that reveals nothing about your columns to a role that could not use them. Enforcement lands at call time instead: a read omits fields the caller may not read, and a write to a field it may not write is refused. Reach for `all` or `whitelist` when a real argument hint is worth more than the reticence, and for `whitelist` in particular when a table holds columns a role may read but that are none of the model's business.
-
-With `whitelist`, each record's `fields` carries exactly the whitelisted fields; its timestamps appear at the record's top level as `createdAt` and `updatedAt`.
-
-## Risk hints
-
-Annotations compile into the tool definition so a client can decide whether to run a call silently or ask its user first. They map one-to-one onto the protocol's own hints.
-
-<!-- sovrium:options ToolAnnotationsSchema -->
-
-Left unset, sensible values are derived from the operation type, and `MCP_CONFIRM_DESTRUCTIVE`, on by default, additionally marks delete tools and non-idempotent automations as destructive.
-
-The case worth setting by hand is the automation that is technically idempotent but practically irreversible: sending an email, charging a card. Calling it twice writes no duplicate row, so nothing derives a warning from its shape, and `requireConfirmation: true` is how you say so anyway.
+Every admin read tool is marked read-only and idempotent; none can retry, approve or change anything. Each call is logged with its argument names and the size of its answer, never the answer. A tool whose endpoint writes an admin audit event writes the same one, marked as coming through MCP (see **Auth, RBAC and Rate Limiting**).

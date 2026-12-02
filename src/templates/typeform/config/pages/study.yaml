@@ -1,0 +1,79 @@
+# The study's public page, at /study: who is asking, what happens to the
+# answers, and the survey itself, placed on the page with `formRef`. This is
+# the address for a newsletter, a community post or a slide; every public
+# form of the app ends with a link back here. The team's sign-in is one link
+# away in the header row. Its words are looked up in config/languages.yaml,
+# so the same page at /fr/study reads in French, the survey on it too.
+name: study
+path: /study
+meta:
+  title: $t:study.metaTitle
+  description: $t:study.metaDescription
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-8 px-5 py-10 text-foreground
+    children:
+      - type: container
+        props:
+          className: flex items-center gap-2.5 text-sm font-semibold
+        children:
+          - type: icon
+            props:
+              name: clipboard-list
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: Northlight
+          - type: link
+            props:
+              href: /sign-in
+              className: ml-auto text-sm font-medium text-primary underline underline-offset-4
+            content: $t:study.signIn
+      - type: container
+        props:
+          className: flex flex-col gap-3
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-3xl font-semibold tracking-tight
+            content: $t:study.title
+          - type: text
+            element: p
+            props:
+              className: max-w-md text-pretty text-base text-muted-foreground
+            content: $t:study.lead
+          - type: text
+            element: p
+            props:
+              className: max-w-md text-pretty text-base text-muted-foreground
+            content: $t:study.whoReads
+      - type: container
+        element: section
+        props:
+          aria-label: $t:study.surveyRegion
+          className: rounded-lg border border-border bg-card p-5
+        children:
+          - type: form
+            formRef: research-survey
+      - type: container
+        props:
+          className: flex max-w-lg flex-col gap-1 text-sm text-muted-foreground
+        children:
+          - type: text
+            element: p
+            content: $t:study.quizHint
+          - type: link
+            props:
+              href: /forms/research-maturity
+              className: self-start font-medium text-primary underline underline-offset-4
+            content: $t:study.quizLink
+          - type: link
+            props:
+              href: /privacy
+              className: self-start font-medium text-primary underline underline-offset-4
+            content: $t:study.privacyLink

@@ -1,0 +1,339 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bf454f88-3879-4497-a5cb-17dc7c54510f",
+  "prevIds": [
+    "50558e67-4841-4afe-a436-a4e3dc42ff26"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_approval_votes"
+      ],
+      "writes": [
+        "s|tbl|system.automation_approval_votes",
+        "n|tbl|system.automation_approval_votes",
+        "e|tbl|system.automation_approval_votes",
+        "n|rel|system.automation_approval_votes",
+        "n|type|system.automation_approval_votes",
+        "n|rel|system.automation_approval_votes_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "required_approvals"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.required_approvals",
+        "n|col|system.automation_approval_requests.required_approvals",
+        "e|col|system.automation_approval_requests.required_approvals"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_approval_requests",
+        "electorate_size"
+      ],
+      "writes": [
+        "s|col|system.automation_approval_requests.electorate_size",
+        "n|col|system.automation_approval_requests.electorate_size",
+        "e|col|system.automation_approval_requests.electorate_size"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_votes",
+        "automation_approval_votes_requestId_userId_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_votes_requestId_userId_idx",
+        "n|idx|system.automation_approval_votes_requestId_userId_idx",
+        "e|idx|system.automation_approval_votes_requestId_userId_idx",
+        "n|rel|system.automation_approval_votes_requestId_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_votes",
+        "n|sch|system",
+        "n|col|system.automation_approval_votes.request_id",
+        "n|col|system.automation_approval_votes.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_approval_votes"
+      ],
+      "writes": [
+        "s|fk|system.automation_approval_votes.automation_approval_votes_JapgQmyfOXlc_fkey",
+        "n|fk|system.automation_approval_votes.automation_approval_votes_JapgQmyfOXlc_fkey",
+        "e|fk|system.automation_approval_votes.automation_approval_votes_JapgQmyfOXlc_fkey",
+        "n|con|system.automation_approval_votes.automation_approval_votes_JapgQmyfOXlc_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_votes",
+        "n|sch|system",
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|col|system.automation_approval_votes.request_id",
+        "n|col|system.automation_approval_requests.id",
+        "e|uniqueness|system.automation_approval_requests.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_approval_votes"
+      ],
+      "writes": [
+        "s|fk|system.automation_approval_votes.automation_approval_votes_user_id_user_id_fkey",
+        "n|fk|system.automation_approval_votes.automation_approval_votes_user_id_user_id_fkey",
+        "e|fk|system.automation_approval_votes.automation_approval_votes_user_id_user_id_fkey",
+        "n|con|system.automation_approval_votes.automation_approval_votes_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_votes",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.automation_approval_votes.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "automation_approval_votes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "required_approvals",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "electorate_size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "request_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "decision",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "decided_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "automation_approval_votes_requestId_userId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "request_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "automation_approval_votes_JapgQmyfOXlc_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "request_id"
+        ],
+        "schemaTo": "system",
+        "tableTo": "automation_approval_requests",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "automation_approval_votes_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_votes",
+        "name": "automation_approval_votes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

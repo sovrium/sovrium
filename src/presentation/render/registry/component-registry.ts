@@ -8,6 +8,7 @@
 import { aiChatComponent } from './ai-chat-component'
 import { aspectRatioComponents } from './aspect-ratio-component'
 import { attachmentComponents } from './attachment-component'
+import { backlinksComponent } from './backlinks-component'
 import { bottomDrawerComponents } from './bottom-drawer-component'
 import { codeBlockComponent } from './code-block-component'
 import { collapsibleComponents } from './collapsible-component'
@@ -40,6 +41,7 @@ import { skeletonComponent } from './skeleton-component'
 import { commentsComponent } from './social-components'
 import { specialComponents } from './special-components'
 import { splitPaneComponent } from './split-pane-component'
+import { spreadsheetComponent } from './spreadsheet-component'
 import { stepperComponent } from './stepper-component'
 import { structuralComponents } from './structural-components'
 import { textComponents } from './text-components'
@@ -115,6 +117,9 @@ export const COMPONENT_REGISTRY: ComponentRegistry = {
   // marker hydrates the drag-to-resize behaviour in place.
   resizable: splitPaneComponent,
   'record-field': recordFieldComponent,
+  // `spreadsheet` — a record's `sheet` field: the `spreadsheet` island over the
+  // document `spreadsheet-document-resolver.ts` read for this visitor.
+  spreadsheet: spreadsheetComponent,
   stepper: stepperComponent,
   rating: ratingComponent,
   'file-preview': filePreviewComponent,
@@ -150,4 +155,8 @@ export const COMPONENT_REGISTRY: ComponentRegistry = {
   // heading, and plumbs the collected headings onto each toc component as
   // a render-time `tocHeadings` field that this renderer consumes.
   toc: tocComponent,
+  // `backlinks` — the pages that link to this one. The `resolvePageBacklinks`
+  // pass judges each linking page for this reader and attaches the survivors as
+  // a render-time `backlinkEntries` field; none left, the component is removed.
+  backlinks: backlinksComponent,
 }

@@ -7,6 +7,7 @@
 
 import { MAX_PAGE_SIZE } from '@/domain/kernel/sql/page-window'
 import { createRecordsClient, createViewRecordsClient } from './rpc-client'
+import { takeSeededRefusal } from './seed-page-data'
 import type { TableRecord } from './types'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 
@@ -38,6 +39,9 @@ const DOMAIN_TO_API_OPERATOR: Record<string, string> = {
   contains: 'contains',
 }
 
+/** `eq` / `neq` against a list read as "any of" / "none of" it. */
+const LIST_API_OPERATOR: Record<string, string> = { eq: 'in', neq: 'notIn' }
+
 /**
  * Domain filters as records-API CONDITIONS, before they are wrapped.
  *
@@ -53,7 +57,10 @@ export function toApiConditions(
   if (!filters || filters.length === 0) return []
   return filters.map((f) => ({
     field: f.field,
-    operator: DOMAIN_TO_API_OPERATOR[f.operator] ?? f.operator,
+    operator:
+      (Array.isArray(f.value) ? LIST_API_OPERATOR[f.operator] : undefined) ??
+      DOMAIN_TO_API_OPERATOR[f.operator] ??
+      f.operator,
     value: f.value,
   }))
 }
@@ -143,21 +150,40 @@ export interface TablePage {
 }
 
 /** Fetch one page of DB-table records and flatten `record.fields` to the top level. */
-export async function fetchTableRecords({
-  table,
-  view,
+/** The query of one records page, as its GET sends it. */
+const tablePageQuery = ({
   sortParam,
   filterParam,
   extraParams,
   pageIndex,
   pageSize,
-}: TablePageRequest): Promise<TablePage> {
-  const query = {
-    ...extraParams,
-    page: String(pageIndex + 1),
-    limit: String(pageSize),
-    ...(sortParam && { sort: sortParam }),
-    ...(filterParam && { filter: filterParam }),
+}: TablePageRequest): Readonly<Record<string, string>> => ({
+  ...extraParams,
+  page: String(pageIndex + 1),
+  limit: String(pageSize),
+  ...(sortParam && { sort: sortParam }),
+  ...(filterParam && { filter: filterParam }),
+})
+
+/** The address of one records page: the table's or the view's records route, then its query. */
+export const tablePageAddress = (request: TablePageRequest): string => {
+  const { table, view } = request
+  const path =
+    view === undefined
+      ? `/api/tables/${table}/records`
+      : `/api/tables/${table}/views/${view}/records`
+  return `${path}?${new URLSearchParams(tablePageQuery(request)).toString()}`
+}
+
+export async function fetchTableRecords(request: TablePageRequest): Promise<TablePage> {
+  const { table, view } = request
+  const query = tablePageQuery(request)
+  // A refusal the page's data block carries is this read's answer: nothing is sent.
+  const refused = takeSeededRefusal(tablePageAddress(request))
+  if (refused !== undefined) {
+    throw new Error(`Failed to fetch records: ${String(refused.status)} ${refused.body}`, {
+      cause: { status: refused.status },
+    })
   }
 
   const res =
@@ -171,11 +197,16 @@ export async function fetchTableRecords({
   if (!res.ok) {
     const body = await res.text()
     throw new Error(`Failed to fetch records: ${String(res.status)} ${body}`, {
-      cause: { status: res.status },
+      cause: { status: res.status, retryAfter: res.headers.get('retry-after') },
     })
   }
 
-  const json = (await res.json()) as {
+  return tablePageOf((await res.json()) as unknown)
+}
+
+/** A records page's answer as a view keeps it: each record's fields merged to its top level. */
+export function tablePageOf(body: unknown): TablePage {
+  const json = body as {
     records?: readonly (TableRecord & { fields?: TableRecord })[]
     total?: number
     pagination?: { total?: number }

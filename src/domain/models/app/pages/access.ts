@@ -7,6 +7,10 @@
 
 import { Schema } from 'effect'
 import { PermissionValueSchema } from '@/domain/models/app/auth/permissions'
+import {
+  AccessEmailDomainsSchema,
+  SharedPasswordReferenceSchema,
+} from '@/domain/models/app/forms/access'
 
 /**
  * Access permission value
@@ -49,6 +53,17 @@ export const PageAccessExtendedSchema = Schema.Struct({
       examples: ['/login', '/signup', '/403'],
     })
   ),
+  /**
+   * A shared password typed before the page is shown. It guards the page, not
+   * the records the page draws: a page with a password that shows a table
+   * everyone may read is refused at validation.
+   */
+  password: Schema.optional(SharedPasswordReferenceSchema),
+  /**
+   * Email domains a signed-in reader's confirmed address must belong to. Like a
+   * password, it guards the page and not the records it draws.
+   */
+  emailDomains: Schema.optional(AccessEmailDomainsSchema),
 }).annotate({
   title: 'Page Access Extended',
   description: 'Extended access configuration with redirect support',

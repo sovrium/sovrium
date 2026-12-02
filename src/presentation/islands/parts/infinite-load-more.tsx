@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { type ButtonSize } from '@/presentation/design/button-default-classes'
 import { useInfiniteSentinel } from '../hooks/use-infinite-sentinel'
 import { LoadMoreButton } from './load-more-button'
 import type { ReactElement } from 'react'
@@ -19,6 +20,8 @@ interface InfiniteLoadMoreProps {
   readonly label: string
   readonly footerClassName: string
   readonly buttonClassName?: string
+  /** The size `buttonClassName` draws at; small when unset. */
+  readonly buttonSize?: ButtonSize
 }
 
 /**
@@ -40,6 +43,7 @@ export function InfiniteLoadMore({
   label,
   footerClassName,
   buttonClassName,
+  buttonSize,
 }: InfiniteLoadMoreProps): ReactElement {
   const sentinel = useInfiniteSentinel({ hasMore, isLoading, onLoadMore, loadedKey: status })
   return (
@@ -59,6 +63,7 @@ export function InfiniteLoadMore({
           label={label}
           footerClassName={footerClassName}
           {...(buttonClassName === undefined ? {} : { buttonClassName })}
+          {...(buttonSize === undefined ? {} : { buttonSize })}
         />
       )}
       <p

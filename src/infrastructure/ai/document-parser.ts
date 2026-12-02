@@ -69,6 +69,43 @@ const parsePdf = async (bytes: Uint8Array): Promise<string> => {
 }
 
 /**
+ * A PDF's page count and, when it holds at most `maxPages` pages, its text,
+ * page after page. Unlike the knowledge-document read above there is no
+ * fallback: a file PDF.js cannot open rejects, so its raw bytes are never
+ * taken for its text. Still reading at `deadline` (epoch milliseconds), it
+ * stops and answers `timedOut`.
+ */
+export const readPdfTextLayer = async (
+  bytes: Uint8Array,
+  maxPages: number,
+  deadline: number = Number.POSITIVE_INFINITY
+): Promise<{ readonly pages: number; readonly text?: string; readonly timedOut?: true }> => {
+  const pdf = await getDocumentProxy(Uint8Array.from(bytes))
+  // PDF.js reads page by page and yields between them, so a timer can end the
+  // read at the deadline; destroying the document then stops what is left.
+  const timer = { id: undefined as ReturnType<typeof setTimeout> | undefined }
+  const expired = new Promise<'expired'>((resolve) => {
+    timer.id = setTimeout(() => resolve('expired'), Math.max(0, deadline - Date.now()))
+  })
+  try {
+    if (pdf.numPages > maxPages) return { pages: pdf.numPages }
+    if (Date.now() > deadline) return { pages: pdf.numPages, timedOut: true }
+    const extraction = extractText(pdf, { mergePages: true })
+    // A read the deadline ended rejects once the document is destroyed: nobody awaits it then.
+    extraction.catch(() => undefined)
+    const read = await (Number.isFinite(deadline)
+      ? Promise.race([extraction, expired])
+      : extraction)
+    if (read === 'expired' || Date.now() > deadline) return { pages: pdf.numPages, timedOut: true }
+    const { text } = read
+    return { pages: pdf.numPages, text: Array.isArray(text) ? text.join('\n') : text }
+  } finally {
+    clearTimeout(timer.id)
+    await pdf.loadingTask.destroy()
+  }
+}
+
+/**
  * Parse a knowledge-document file into plain text.
  *
  * Dispatches on the file extension. Unsupported extensions yield an empty

@@ -165,10 +165,6 @@ const buildMount = (
     get publicPaths() {
       return publicPaths()
     },
-    mailGatedPublicPaths: new Set([
-      at(FORGOT_PASSWORD_RELATIVE_PATH),
-      at(RESET_PASSWORD_RELATIVE_PATH),
-    ]),
     signedInRedirectPaths: new Set([at(LOGIN_RELATIVE_PATH), at(FORGOT_PASSWORD_RELATIVE_PATH)]),
     indexable: false,
   }
@@ -287,8 +283,8 @@ export interface MountSurfaceInput {
  * The operator table an AUTHORED console page binds by route segment, projected
  * to the fields THIS caller may read.
  *
- * Exactly one shape today: the Records explorer at `/records/:table`, whose grid
- * declares `dataSource.table: $param.table` + `columnsFrom: table`. Both are
+ * Two shapes: the Records grid at `/records/:table` (`columnsFrom: table`) and the
+ * page per record at `/records/:table/:id`, both bound by `$param.table`. Both are
  * resolved by `resolveRouteBoundTables` against the RENDERING app's `tables`,
  * which is the console preset's — so the named table has to be merged in or the
  * page answers `'not-found'` for every table the operator actually declares.

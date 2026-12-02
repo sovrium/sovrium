@@ -25,3 +25,16 @@ export const constantTimeEqual = (a: string, b: string): boolean => {
   }
   return timingSafeEqual(bufferA, bufferB)
 }
+
+/**
+ * Whether a request presents the configured secret: `false` when either side
+ * is absent or empty, a constant-time comparison otherwise. The one check every
+ * shared-secret gate makes, so none of them can forget the empty case.
+ */
+export const presentsSecret = (
+  configured: string | undefined,
+  presented: string | undefined
+): boolean =>
+  configured === undefined || configured === '' || presented === undefined || presented === ''
+    ? false
+    : constantTimeEqual(presented, configured)

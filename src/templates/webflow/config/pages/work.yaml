@@ -1,0 +1,162 @@
+# Every case study, newest first, as cards: the client, the industry and the
+# result in one line. A card opens the case study's own page at /work/<slug>.
+name: work
+path: /work
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: '$t:work.meta.title'
+  description: '$t:work.meta.description'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: section
+        props:
+          className: mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: container
+            props:
+              className: flex max-w-2xl flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+                content: '$t:nav.work'
+              - type: text
+                element: p
+                props:
+                  className: text-lg text-pretty text-muted-foreground
+                content: '$t:work.intro'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-x-6 !gap-y-10 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  table: case_studies
+                  sort:
+                    - field: year
+                      direction: desc
+                gridColumns: { mobile: 1, md: 2, lg: 3 }
+                emptyMessage: '$t:work.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '4:3'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.workHref'
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.workMeta'
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: $record.client
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.result
+                    # On the French work page: the story itself is in English, and says so.
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.workHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.workEnglish'
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-base text-muted-foreground
+                content: '$t:fr.work.line'
+              - type: link
+                props:
+                  href: /en/work
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.work.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-x-6 !gap-y-10 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    cover: rounded-lg border border-border bg-muted
+                    body: '!gap-1 !p-0 mt-3'
+                dataSource:
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: result_fr
+                      operator: isNotEmpty
+                    - field: summary_fr
+                      operator: isNotEmpty
+                  table: case_studies
+                  sort:
+                    - field: year
+                      direction: desc
+                gridColumns: { mobile: 1, md: 2, lg: 3 }
+                emptyMessage: '$t:fr.work.empty'
+                galleryCard:
+                  coverImage: $record.cover
+                  aspectRatio: '4:3'
+                  onClick:
+                    type: navigate
+                    path: '$t:card.workHref'
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.workMeta'
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: $record.client
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: $record.result_fr
+                    # On the French work page: the story itself is in English, and says so.
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.workHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.workEnglish'
+      - $ref: ./_site-footer.yaml

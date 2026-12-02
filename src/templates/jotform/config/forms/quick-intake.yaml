@@ -1,0 +1,51 @@
+# The short way in, for someone who would rather talk than fill in the whole
+# intake: a name, a phone, a reason and when to call, one question per screen
+# at /forms/quick-intake. The request lands on the front desk's call-back
+# list (/call-backs).
+#
+# It is the one page of the app that carries a tracker: Google Analytics,
+# loaded only once the visitor accepts "Measuring visits" in the cookie notice
+# (the purpose is declared in app.yaml). The id below is an example: put your
+# own, or delete the `analytics` block here and `consent` in app.yaml
+# together. A tracker id is written in the form, not read from the
+# environment. A form with a tracker keeps no draft, which is why the full
+# intake, which does, carries none.
+id: 2
+name: quick-intake
+title: Ask us to call you back
+description: Four quick questions. Someone from the front desk calls you back within one working day.
+access:
+  require: all
+layout: one-question
+submitTo:
+  table: quick_intake_responses
+analytics:
+  trackers:
+    - { provider: google-analytics, id: G-BRWL2026CL, consent: measurement }
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+  submitLabel: Ask for a call
+fields:
+  - kind: table-field
+    column: full_name
+    label: What is your name?
+    required: true
+  - kind: table-field
+    column: phone
+    label: Which number should we call?
+    mask: '+44 ## #### ####'
+    required: true
+  - kind: table-field
+    column: reason
+    label: What is it about?
+  - kind: table-field
+    column: best_time
+    label: When is best to call?
+onSuccess:
+  type: successPage
+  title: We will call you back
+  message: Someone from the front desk calls you within one working day, at the time you chose when we can.
+  actions:
+    - { label: Ask the front desk a question, action: navigate, url: /ask }

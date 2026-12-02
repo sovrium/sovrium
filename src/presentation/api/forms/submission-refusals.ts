@@ -69,13 +69,13 @@ export const formHoneypotTripped = (c: Context): Response =>
     400
   )
 
-/** Submission before `opensAt`. */
-export const formNotYetOpen = (c: Context, opensAt: string): Response =>
+/** Submission before `opensAt`, refused in the language the form was served in. */
+export const formNotYetOpen = (c: Context, opensAt: string, message: string): Response =>
   c.json(
     {
       ...errorBody({
         error: 'form not yet open',
-        message: 'This form is not accepting submissions yet',
+        message,
         code: ApiErrorCode.FORBIDDEN,
       }),
       opensAt,

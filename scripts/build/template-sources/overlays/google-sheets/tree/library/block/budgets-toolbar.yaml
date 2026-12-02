@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=budgets-filter&exportLabel=Export%20CSV&facetField=cost_type&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=budgets-record&searchLabel=&searchPlaceholder=Search%20budget%20lines&table=budgets&toolbarLabel=Budget%20controls
+name: budgets-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Budget controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search budget lines
+    props:
+      aria-label: Search budget lines
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: budgets-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Cost type
+      aria-label: Cost type
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: budgets
+      field: cost_type
+    publishes:
+      bindTo: budgets-filter
+      field: cost_type
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: budgets-filter
+    fieldsFrom:
+      table: budgets
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: budgets-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/budgets/export?format=csv
+          filename: budgets.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: budgets-filter
+          state: failed
+        action:
+          action: openImport
+          table: budgets
+      - type: button
+        label: New budget
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: budgets-filter
+          state: failed
+        action:
+          action: openSheet
+          component: budgets-record

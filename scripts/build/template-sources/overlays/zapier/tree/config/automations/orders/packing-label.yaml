@@ -1,0 +1,25 @@
+# The packing label, written once and called by any workflow that needs one.
+#
+# Its trigger is an automation call: it declares what it takes (the order's
+# reference, its channel and its number of items), and its last step hands
+# the label back to the caller. capture-order calls it for every order and
+# writes the answer on the order, so the label reads the same however the
+# order came in.
+name: packing-label
+label: Packing label (called)
+description: Build an order's packing label for the workflow that calls it.
+enabled: true
+trigger:
+  type: automation-call
+  inputSchema:
+    ref: { type: string }
+    channel: { type: string }
+    items: { type: number }
+actions:
+  - name: answer
+    type: automation
+    operator: return
+    props:
+      data:
+        # Formatted for the parcel: the channel in capitals, the count with its noun.
+        label: '{{trigger.input.ref}} · {{uppercase trigger.input.channel}} · {{trigger.input.items}} {{pluralize trigger.input.items "item"}}'

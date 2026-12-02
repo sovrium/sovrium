@@ -7,7 +7,9 @@
 
 import { useEffect, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
+import { useViewportBelow } from '../island/use-narrow-viewport'
 import { SessionControls, type SessionControlsProps } from './session-controls'
+import { ViewSwitcher, type ViewSwitcherProps } from './view-switcher'
 
 /**
  * `viewOptions: toolbar` — the reader's view options as one `View` menu at the
@@ -35,29 +37,72 @@ function toolbarOf(channel: string | undefined): HTMLElement | null {
 const PUSHES_RIGHT = /(^|[\s:])ml-auto(\s|$)/
 
 /**
- * A slot appended to the composed toolbar for the menu, removed with the grid.
- * It takes the free space itself only when nothing in the row does already —
- * two `ml-auto` children would split the space and float the first one mid-row.
+ * A slot added to the composed toolbar, removed with the grid: appended for the
+ * View menu, at the row's end; prepended for the Views group, at its start.
+ * The end slot takes the free space itself only when nothing in the row does
+ * already — two `ml-auto` children would split the space and float the first
+ * one mid-row. `null` when there is no such toolbar, or the slot is not wanted.
  */
-function useToolbarSlot(channel: string | undefined): HTMLElement | null | undefined {
+function useToolbarSlot(
+  channel: string | undefined,
+  at: 'start' | 'end' = 'end',
+  wanted = true
+): HTMLElement | null | undefined {
   const [slot, setSlot] = useState<HTMLElement | null | undefined>(undefined)
   useEffect(() => {
-    const toolbar = toolbarOf(channel)
+    const toolbar = wanted ? toolbarOf(channel) : null
     if (toolbar === null) {
       setSlot(null)
       return undefined
     }
     const element = document.createElement('div')
-    const pushed = Array.from(toolbar.children).some((child) =>
-      PUSHES_RIGHT.test(child.getAttribute('class') ?? '')
-    )
-    element.setAttribute('data-slot', 'data-table-toolbar-view-options')
-    element.className = pushed ? 'flex items-center' : 'ml-auto flex items-center'
-    toolbar.append(element)
+    if (at === 'start') {
+      element.setAttribute('data-slot', 'data-table-toolbar-views')
+      element.className = 'flex min-w-0 items-center'
+      toolbar.prepend(element)
+    } else {
+      const pushed = Array.from(toolbar.children).some((child) =>
+        PUSHES_RIGHT.test(child.getAttribute('class') ?? '')
+      )
+      element.setAttribute('data-slot', 'data-table-toolbar-view-options')
+      element.className = pushed ? 'flex items-center' : 'ml-auto flex items-center'
+      toolbar.append(element)
+    }
     setSlot(element)
     return () => element.remove()
-  }, [channel])
+  }, [channel, at, wanted])
   return slot
+}
+
+/** Below `lg` the Views group keeps its own row above the grid's rows. */
+const BELOW_LG = '(max-width: 1023.98px)'
+
+/**
+ * The Views group of a grid drawing its view options in the toolbar: on that
+ * toolbar's row, at its start, from the `lg` breakpoint up, so the group costs
+ * the rows no line of their own; in its own row above the rows below `lg`, or
+ * when the page composes no toolbar for the grid.
+ */
+export function PlacedViewSwitcher({
+  inToolbar,
+  channel,
+  ...switcher
+}: ViewSwitcherProps & {
+  readonly inToolbar: boolean
+  readonly channel: string | undefined
+}): ReactElement | null {
+  const narrow = useViewportBelow(BELOW_LG)
+  const slot = useToolbarSlot(channel, 'start', inToolbar && !narrow)
+  if (slot === undefined) return null
+  if (slot !== null)
+    return createPortal(
+      <ViewSwitcher
+        {...switcher}
+        placement="toolbar"
+      />,
+      slot
+    )
+  return <ViewSwitcher {...switcher} />
 }
 
 /** The View menu in the toolbar above the grid, or in a row of the grid's own. */

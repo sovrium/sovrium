@@ -37,11 +37,13 @@ export class DatabaseMigrator extends Context.Service<
      * `listeners` is how many `LISTEN` connections the server will hold for the
      * app's AI listeners. They count against `DATABASE_POOL_MAX` like every
      * other connection, so the request pool, built after this, is sized to
-     * leave them room. Omitted, none are reserved.
+     * leave them room. Omitted, none are reserved. `writeListener` is set by a
+     * server, which also keeps a connection to hear other processes' writes
+     * when the budget has room for it; a command never sets it.
      */
     readonly migrate: (
       config: Readonly<DatabaseDialectConfig>,
-      options?: { readonly listeners?: number }
+      options?: { readonly listeners?: number; readonly writeListener?: boolean }
     ) => Effect.Effect<void, DatabaseMigrationError>
   }
 >()('DatabaseMigrator') {}

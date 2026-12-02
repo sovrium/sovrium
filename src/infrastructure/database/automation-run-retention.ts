@@ -7,16 +7,15 @@
 
 import { and, eq, inArray, lt, notExists, notInArray, or } from 'drizzle-orm'
 import { zonedStartOfDayDaysBefore } from '@/domain/kernel/time/zoned-calendar'
+import { unkeptRunHour } from '@/domain/models/app/automations/unkept-run-service'
 import { parseSovriumAutomationRunRetentionDays } from '@/domain/models/process-env/automations'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  automationApprovalRequests as approvalsPg,
-  automationRuns as runsPg,
-} from '@/infrastructure/database/drizzle/schema/automation'
-import {
-  automationApprovalRequests as approvalsSqlite,
-  automationRuns as runsSqlite,
-} from '@/infrastructure/database/drizzle/schema-sqlite/automation'
+import { automationRuns as runsPg } from '@/infrastructure/database/drizzle/schema/automation'
+import { automationApprovalRequests as approvalsPg } from '@/infrastructure/database/drizzle/schema/automation-approval-requests'
+import { automationUnkeptRuns as unkeptPg } from '@/infrastructure/database/drizzle/schema/automation-unkept-runs'
+import { automationRuns as runsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
+import { automationApprovalRequests as approvalsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
+import { automationUnkeptRuns as unkeptSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-unkept-runs'
 import {
   RetentionSweepFailure,
   inReadWriteTransaction,
@@ -51,12 +50,21 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 const automationRuns = resolveDialectSchema(runsPg, runsSqlite)
 const automationApprovalRequests = resolveDialectSchema(approvalsPg, approvalsSqlite)
+const automationUnkeptRuns = resolveDialectSchema(unkeptPg, unkeptSqlite)
 
 /** Runs one statement deletes. */
 const BATCH_SIZE = 500
 
 /** The statuses of a run that has not ended. */
-const UNFINISHED_STATUSES = ['pending', 'queued', 'running', 'waiting-approval', 'waiting-delay']
+// A held run is ended by the held-run sweep (`expire-held-runs.ts`), never here.
+const UNFINISHED_STATUSES = [
+  'pending',
+  'queued',
+  'running',
+  'waiting-approval',
+  'waiting-delay',
+  'held',
+]
 
 /** A run that ended: a final status, or a paused approval parent whose request was answered. */
 const hasEnded = (db: PortableDb) =>
@@ -132,6 +140,12 @@ export async function pruneExpiredAutomationRuns(
   const days = parseSovriumAutomationRunRetentionDays(env)
   const cutoff = zonedStartOfDayDaysBefore(now, resolveOperatorTimezone(env), days)
   const deleted = await deleteAll(database, cutoff, 0)
+  // The runs counted rather than kept go with the history: their hours before the window.
+  await inReadWriteTransaction(database, (tx) =>
+    tx.delete(automationUnkeptRuns).where(lt(automationUnkeptRuns.hour, unkeptRunHour(cutoff)))
+  ).catch((cause: unknown) => {
+    throw new RetentionSweepFailure({ table: 'system.automation_unkept_runs', attempted: 0, cause })
+  })
   logInfo(
     `[automation-run-retention] Deleted ${String(deleted)} run(s) that ended before ${cutoff.toISOString()}`
   )

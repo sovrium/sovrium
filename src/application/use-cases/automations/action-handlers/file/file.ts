@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { judgeUpload } from '@/domain/kernel/identity/upload-claims'
 import { decodedHandler, type DecodedAction } from '../decoded-handler'
 import { typedOwnProp } from '../document/run'
 import { uploadSourceStanding } from '../own-file-url'
@@ -76,6 +77,18 @@ const uploadOutput = (
   return path !== undefined && path.trim() !== '' ? { ...base, path } : { ...base, temporary: true }
 }
 
+/**
+ * The type a `file.upload` stores bytes as when the author names none: the
+ * path's type and the source's own (a fetched header, a data URI) are claims,
+ * checked against the bytes as on every upload road.
+ */
+const judgedSourceType = (
+  bytes: Uint8Array,
+  path: string | undefined,
+  detectedMime: string | undefined
+): string =>
+  judgeUpload(bytes, { name: path ?? '', mimeType: detectedMime ?? '' }, 'declared').stored
+
 export const handleFileUpload = decodedHandler(FileUploadSettings, (action, app, automation) =>
   Effect.gen(function* () {
     const { source, path, headers, contentType: explicitContentType } = action.props
@@ -88,8 +101,9 @@ export const handleFileUpload = decodedHandler(FileUploadSettings, (action, app,
     const resolved = yield* Effect.result(resolveSource(source, headers ?? {}))
     if (resolved._tag === 'Failure') return errorOutcome(sourceRefusalMessage(resolved.failure))
     const { bytes, detectedMime } = resolved.success
-    const mime =
-      explicitContentType || detectedMime || mimeByExt(path) || 'application/octet-stream'
+    // The author's own `contentType` stands; a type from outside the config (a
+    // fetched source's header, a data URI) is a claim, checked against the bytes.
+    const mime = explicitContentType || judgedSourceType(bytes, path, detectedMime)
     const placed = yield* uploadPlacement({ app, path, bucket, mime, automation })
     if ('refusal' in placed) return { status: 'failure', error: placed.refusal } as const
     const { key, target } = placed

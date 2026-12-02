@@ -13,7 +13,7 @@
  * records-API twin of a public form. It is therefore limited like one: the same
  * in-process sliding windows a form submission meets
  * (`infrastructure/forms/form-rate-limiter`, `checkAndRecord`), under the
- * form defaults (`DEFAULT_ANTI_SPAM.rateLimit` — 10 per visitor address and
+ * form limits (`FORM_RATE_LIMIT` — 10 per visitor address and
  * 1000 per table, per 60 seconds), keyed per table under `records:<table>` —
  * a key no form name can spell. A signed-in caller is
  * already accountable and is not limited here.
@@ -21,7 +21,7 @@
 
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
-import { DEFAULT_ANTI_SPAM } from '@/domain/models/app/forms/anti-spam-defaults'
+import { FORM_RATE_LIMIT } from '@/domain/models/app/forms/anti-spam-defaults'
 import { checkAndRecord } from '@/infrastructure/forms/form-rate-limiter'
 import { hashIp, resolveIpHashSalt } from '@/infrastructure/forms/ip-hash'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
@@ -40,7 +40,7 @@ export function limitAnonymousCreate(
     ipHash,
     // `:` never appears in a form name (`^[a-z][a-z0-9-]*$`), so no form shares this count.
     formName: `records:${tableName}`,
-    policy: DEFAULT_ANTI_SPAM.rateLimit,
+    policy: FORM_RATE_LIMIT,
   })
   if (result.ok) return undefined
   return c.json(

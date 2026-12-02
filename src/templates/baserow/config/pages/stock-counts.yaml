@@ -1,0 +1,57 @@
+# The shelf counts planned in each warehouse, earliest first. A count that
+# waits on another starts the day after it ends: move the last day of the
+# Leeds count and the Bristol count moves with it (config/tables/stock-counts.yaml).
+name: stock-counts
+path: /stock-counts
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Stock counts · Copperleaf Tea Co.
+  description: The shelf counts planned in each warehouse, and the ones each waits on.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Stock counts
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: stock_counts
+                columns:
+                  - { field: name, label: Count, frozen: true }
+                  - { field: warehouse, label: Warehouse }
+                  - { field: starts_on, label: First day }
+                  - { field: ends_on, label: Last day }
+                  - { field: after, label: After }
+                onRowClick:
+                  action: openSheet
+                  component: stock-counts-record
+                emptyMessage: No stock counts planned.
+                emptyDescription: Plan the next shelf count here; a count that waits on another moves when it moves.
+              - type: sheet
+                id: stock-counts-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: stock_counts

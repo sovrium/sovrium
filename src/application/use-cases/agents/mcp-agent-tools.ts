@@ -186,6 +186,36 @@ const runExternalTool = (
     Effect.withSpan('agents.mcp.run-external-tool', { attributes: { 'mcp.tool': call.name } })
   )
 
+/** The servers `agent` names that the environment does not declare: none of their tools is offered. */
+const undeclaredServersOf = (
+  agent: AgentMcpScope
+): Effect.Effect<ReadonlySet<string>, never, McpClient> =>
+  Effect.gen(function* () {
+    const named = agent.mcp?.servers ?? []
+    if (named.length === 0) return new Set<string>()
+    const { undeclared } = yield* McpClient
+    return new Set(named.filter((server) => undeclared.includes(server)))
+  })
+
+/**
+ * What the model reads for a call to a tool of a server its agent names but the
+ * environment does not declare: unavailable, by name. Nothing is sent anywhere,
+ * since the server has no address, and the call counts as failed.
+ */
+const undeclaredServerAnswer = (
+  call: ChatToolCall,
+  undeclared: ReadonlySet<string>
+): OtherToolResult | undefined => {
+  const parsed = parseMcpModelToolName(call.name)
+  if (parsed === undefined || !undeclared.has(parsed.server)) return undefined
+  return {
+    content: `Error: the tool "${call.name}" is unavailable: the MCP server "${parsed.server}" is not declared in this environment (MCP_CLIENT_SERVERS), so this agent runs without its tools.`,
+    denied: false,
+    failed: true,
+    undeclaredServer: parsed.server,
+  }
+}
+
 /**
  * Add `agent`'s external MCP tools to a turn: advertised as `<server>__<tool>`,
  * run through `runOther`, and — unless the server marked a tool read-only —
@@ -193,6 +223,8 @@ const runExternalTool = (
  * this turn, so a server's question during a call is relayed to her and the
  * turn pauses on it; otherwise it is answered `cancel` at once. Any other call goes to the turn's own
  * `runOther`, unchanged. An agent naming no server gets the tools as they were.
+ * A call to a server the agent names but the environment does not declare is
+ * answered as unavailable, naming the server, and reaches nothing.
  *
  * `toolDefinitions` leaves out a name the turn already advertises, so a turn
  * resumed with the definitions it paused with is not offered a tool twice.
@@ -205,7 +237,10 @@ export const withAgentMcpTools = <R>(
 ): Effect.Effect<AgentMcpTurnTools<R>, never, McpClient> =>
   Effect.gen(function* () {
     const offered = agent === undefined ? [] : yield* listAgentMcpTools(agent)
-    if (agent === undefined || offered.length === 0) return { toolDefinitions: [], tools }
+    const undeclared = agent === undefined ? new Set<string>() : yield* undeclaredServersOf(agent)
+    if (agent === undefined || (offered.length === 0 && undeclared.size === 0)) {
+      return { toolDefinitions: [], tools }
+    }
     const byName = new Map(offered.map((tool) => [tool.modelName, tool]))
     const taken = new Set(advertised.map((definition) => definition.function.name))
     const { runOther, requiresApproval } = tools
@@ -215,18 +250,22 @@ export const withAgentMcpTools = <R>(
         .map(toMcpChatToolDefinition),
       tools: {
         ...tools,
-        runOther: (call: ChatToolCall) =>
-          byName.has(call.name)
-            ? runExternalTool(agent, call, canAsk)
-            : runOther === undefined
-              ? Effect.succeed({
-                  content: `Error: unknown tool "${call.name}".`,
-                  denied: false,
-                  failed: true,
-                })
-              : runOther(call),
+        runOther: (call: ChatToolCall) => {
+          if (byName.has(call.name)) return runExternalTool(agent, call, canAsk)
+          const unavailable = undeclaredServerAnswer(call, undeclared)
+          if (unavailable !== undefined) return Effect.succeed(unavailable)
+          return runOther === undefined
+            ? Effect.succeed({
+                content: `Error: unknown tool "${call.name}".`,
+                denied: false,
+                failed: true,
+              })
+            : runOther(call)
+        },
+        // A surface that holds a call (a run received mail started) holds it whatever
+        // the server's read-only claim; otherwise the tool's own annotation decides.
         requiresApproval: (call: ChatToolCall) =>
-          byName.get(call.name)?.requiresApproval ?? requiresApproval?.(call) ?? false,
+          requiresApproval?.(call) === true || (byName.get(call.name)?.requiresApproval ?? false),
       },
     }
   }).pipe(Effect.withSpan('agents.mcp.turn-tools'))

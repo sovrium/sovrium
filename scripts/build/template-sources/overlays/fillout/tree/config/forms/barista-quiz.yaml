@@ -1,0 +1,83 @@
+# A short coffee quiz a barista applicant takes before the interview, at
+# /forms/barista-quiz, one question at a time: a choice moves on as soon as it
+# is picked. The form grades the answers itself when they are sent and keeps
+# the score with them; the team reads both on the Quiz answers page.
+#
+# The quiz is linked from the cafés' job adverts, so it tells their
+# advertising tools (Meta and Google Ads) when someone finishes it. Nothing of
+# that loads before the visitor accepts the cookie notice (see `consent` in
+# app.yaml). Replace both ids with your own accounts' ids.
+id: 5
+name: barista-quiz
+title: The barista quiz
+description: Three questions about coffee. There is no trap, and no time limit.
+access:
+  require: all
+layout: one-question
+submitTo:
+  table: barista_quiz_responses
+  # The three questions are asked as plain choices, so each names the column
+  # its answer is kept in; without this line only the name and the score
+  # would be stored.
+  mapping:
+    espresso_shots: espresso_shots
+    milk_for_flat_white: milk_for_flat_white
+    grind_for_filter: grind_for_filter
+analytics:
+  trackers:
+    - { provider: meta-pixel, id: '1234567890123456', consent: marketing }
+    - { provider: google-ads, id: AW-1234567890, conversionLabel: quizDone, consent: marketing }
+display:
+  submitLabel: Send my answers
+  logo:
+    src: /harbor-logo.svg
+    alt: Harbor & Co
+fields:
+  - kind: table-field
+    column: full_name
+    label: What is your name?
+    required: true
+  - kind: standalone
+    name: espresso_shots
+    label: How many shots go into a doppio?
+    inputType: radio
+    required: true
+    options:
+      - { value: single, label: A single shot }
+      - { value: double, label: A double shot }
+  - kind: standalone
+    name: milk_for_flat_white
+    label: Which milk does a classic flat white take?
+    inputType: radio
+    required: true
+    options:
+      - { value: whole, label: Whole milk }
+      - { value: oat, label: Oat milk }
+      - { value: skimmed, label: Skimmed milk }
+  - kind: standalone
+    name: grind_for_filter
+    label: Which grind suits a filter coffee?
+    inputType: radio
+    required: true
+    options:
+      - { value: fine, label: Fine }
+      - { value: medium, label: Medium }
+      - { value: coarse, label: Coarse }
+steps:
+  - { id: name, fields: [full_name] }
+  - { id: shots, fields: [espresso_shots] }
+  - { id: milk, fields: [milk_for_flat_white] }
+  - { id: grind, fields: [grind_for_filter] }
+quiz:
+  questions:
+    - { name: espresso_shots, correct: double }
+    - { name: milk_for_flat_white, correct: whole }
+    - { name: grind_for_filter, correct: medium }
+  scoreColumn: score
+onSuccess:
+  type: successPage
+  title: Thank you
+  # The sentence lives in config/languages.yaml, in English and in French.
+  message: $t:forms.barista_quiz.thanks
+  actions:
+    - { label: Back to the openings, action: navigate, url: /careers }

@@ -58,7 +58,7 @@ export const entry = defineLibraryEntry({
         [
           stack(
             [
-              span('404', 'font-mono text-md text-muted-foreground'),
+              span('404', 'font-mono text-sm text-muted-foreground'),
               h1(p('headline')),
               lead(p('subheadline'), 'max-w-md'),
               actions(

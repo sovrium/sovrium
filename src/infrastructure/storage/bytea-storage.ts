@@ -18,7 +18,6 @@ import { boundedDownload } from './bounded-read'
 import {
   byteaDelete,
   byteaDownloadWithin,
-  byteaGetTotalBytes,
   byteaStoredSize,
   byteaValidateAndInit,
 } from './bytea-adapter'
@@ -28,11 +27,13 @@ import { byteaUploadIn } from './bytea-upload'
 import {
   assertNoOtherSpelling,
   catalogBucketsOf,
+  catalogFactsOf,
   findOtherSpellingIn,
   getMetadataFromCatalog,
   withSpellingLock,
   type SpellingStore,
 } from './catalog-guards'
+import { catalogueStoredBytes } from './catalog-totals'
 import { createOnlyInCatalog } from './create-only-write'
 import { attemptStorage } from './storage-attempt'
 import {
@@ -41,6 +42,7 @@ import {
   storedObjectIdentity,
 } from './stored-object-identity'
 import { storedObjectSize } from './stored-object-size'
+import { contentBytes } from './upload-content'
 import type { BucketBinding } from '@/application/ports/services/storage-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
@@ -51,9 +53,10 @@ const BYTEA_STORE: SpellingStore = { caseInsensitive: false, provider: 'bytea' }
 /** The database provider's `upload`: the catalog row and its payload. */
 const byteaStorageUpload =
   (client: PortableDb): StorageService['Service']['upload'] =>
-  (key, content, mimeType, target) => {
+  (key, upload, mimeType, target) => {
     const { bucket, mode } = uploadTargetParts(target)
-    const write =
+    // The database keeps a file as one value: held here once, never copied again.
+    const write = (content: Uint8Array) =>
       mode === 'create-only'
         ? createOnlyInCatalog({
             client,
@@ -67,7 +70,10 @@ const byteaStorageUpload =
               attemptStorage(() => byteaUploadIn(client)(key, content, mimeType, target))
             )
           )
-    return write.pipe(withSpellingLock(key))
+    return attemptStorage(() => contentBytes(upload)).pipe(
+      Effect.flatMap(write),
+      withSpellingLock(key)
+    )
   }
 
 /**
@@ -119,6 +125,7 @@ export const makeByteaStorage = (
         )
       },
       catalogBuckets: catalogBucketsOf(client),
-      getTotalBytes: attemptStorage(() => byteaGetTotalBytes(client)),
+      catalogFacts: catalogFactsOf(client),
+      getTotalBytes: attemptStorage(() => catalogueStoredBytes(client)),
     })
   }).pipe(Effect.withSpan('storage.make-bytea-storage'))

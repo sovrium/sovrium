@@ -23,7 +23,6 @@ export const serializeAgent = (agent: Agent): Record<string, unknown> => ({
   systemPrompt: agent.systemPrompt,
   // `enabled` defaults to true when omitted.
   enabled: agent.enabled ?? true,
-  ...(agent.model !== undefined && { model: agent.model }),
   ...(agent.temperature !== undefined && { temperature: agent.temperature }),
   ...(agent.maxTokens !== undefined && { maxTokens: agent.maxTokens }),
   ...(agent.instructions !== undefined && { instructions: agent.instructions }),

@@ -2,25 +2,13 @@
 
 > Declared ways of looking at a table: declarative filters, sorts, grouping and column selection, or a raw SQL query.
 
-A view is a named configuration of how a table's records are filtered, sorted, grouped and projected. Views live under a table's `views` array and are part of the config: they are never created or saved by a reader. The records API and the operator console can be asked for one by name, and every data component on a page can show one.
-
-A view id may be any legal name, including a SQL keyword such as `all` or `order`. A view with a text id, or with a `query`, is stored as a database view under that id, so the id must differ from every table's name and from the views of every other table: `sovrium validate` refuses a clash and names it.
-
-A view works in one of two modes. **Config mode** declares `filters`, `sorts`, `fields` and `groupBy`. **SQL mode** supplies a raw `query` instead, and the config-mode properties are then unused.
-
-## View properties
-
-<!-- sovrium:options ViewSchema depth=1 -->
-
-## Config mode
-
-Filter, sort, group and choose columns without writing SQL.
+A view is a named filter, sort, grouping and column choice over a table. You declare it under the table's `views`; readers never create one. Pages, the records API and the console can all show it.
 
 ```yaml
 views:
   - id: active_high_priority
     name: Active, high priority
-    isDefault: true
+    isDefault: true # what a grid opens on
     filters:
       and:
         - { field: status, operator: equals, value: active }
@@ -31,19 +19,18 @@ views:
     groupBy: { field: status, direction: asc }
 ```
 
-### Filters
+A view written as a raw `query` instead is for your own SQL clients only: see [SQL mode](#sql-mode).
 
-A filter is either one condition or a boolean group combining conditions with `and` or `or`, and the groups nest.
+:::details When a view is refused at load
 
-`isEmpty` and `isNotEmpty` take no `value` and follow the one rule every surface shares: a field is empty when it is NULL, an empty text, an empty list or an empty object, so a multi-select with nothing picked and a JSON field holding `{}` are empty, on PostgreSQL and SQLite alike. Nothing else is: `0`, `false`, a blank space, `{"a": null}` and `[null]` are values. The same rule applies to the `filters` of a lookup, rollup or count field.
+- A view with a text id or a `query` is stored as a database view under its id. The id must differ from every table name and every other table's views; `sovrium validate` names a clash.
+- Two views marked `isDefault: true`, or two with the same id, stop the boot.
 
-A `value` compared with a checkbox is read as yes or no, on PostgreSQL and SQLite alike: `true`, `1`, `"true"`, `"1"` and `"t"` mean ticked, `false`, `0`, `"false"`, `"0"` and `"f"` unticked, alone or inside a group. A lookup, rollup or count reads the checkbox of its related table the same way. Prefer `true` and `false`.
+:::
 
-`notIn` takes a list and keeps the records whose value is none of the listed values. A record with no value is kept by neither `in` nor `notIn`. `notIn` over an empty list leaves out nothing that has a value. A single value counts as a list of one, and a `null` in the list matches nothing.
+## Filters
 
-`contains` on a `user` field holding several people (`allowMultiple: true`) keeps the records whose list holds that person, on PostgreSQL and SQLite alike: a list holding `usr-ada-2` does not match `usr-ada`. On a single-person field or a text field, `contains` stays a text match, without regard to case. A lookup, rollup or count reads its `filters` the same way.
-
-<!-- sovrium:options ViewFilterConditionSchema -->
+A filter is one condition, or an `and` / `or` group of conditions, and groups nest.
 
 ```yaml
 filters:
@@ -52,7 +39,7 @@ filters:
     - { field: priority, operator: equals, value: urgent }
 ```
 
-A condition's `value` may name the reader: `$currentUser.id` or `$currentUser.role`, alone or as an entry of an `in` / `notIn` list. The server writes in the reader's own value for each request, through `?view=` and the view's records route alike, so a "Mine" view serves each reader the rows they own or that are shared with them. An admin reads it the same way: the view narrows what they see, as any view does. A visitor with no account matches no condition that names the reader. The copy of the view the database itself holds is created once, with no reader, so there such a condition matches no row.
+A `value` may name the reader, `$currentUser.id` or `$currentUser.role`, alone or in an `in` / `notIn` list. Each reader then gets her own rows, so a "Mine" view works for everyone:
 
 ```yaml
 views:
@@ -64,17 +51,37 @@ views:
         - { field: collaborators, operator: contains, value: $currentUser.id }
 ```
 
-### Sorting and grouping
+An admin is narrowed too. A visitor without an account matches no such condition.
 
-<!-- sovrium:options ViewSortSchema -->
+A `value` may also be a relative date, such as `$today`, `$today+7d`, `$startOfMonth` or `$now-1h` (see **Relative Dates**). It is resolved each time the view's rows are read, wherever they are read.
 
-<!-- sovrium:options ViewGroupBySchema -->
+:::details How some operators read values
 
-`sorts` is an ordered list, so a second entry breaks the ties the first leaves. `groupBy` takes a field; its `direction` orders the groups themselves rather than the rows inside them, and `collapsed` draws them closed until a reader opens one. `thenBy` adds up to two nested levels inside the first, three in all, each with its own `field`, `direction` and `collapsed`. Naming the same field at two levels is refused: every record in a group already shares the value that group was formed on, so the repeated level would partition nothing.
+- `isEmpty` and `isNotEmpty` take no `value`. Empty means NULL, an empty text, list or object. `0`, `false`, a blank space, `{"a": null}` and `[null]` are values.
+- Against a checkbox, `true`, `1`, `"true"`, `"1"` and `"t"` mean ticked, and their opposites unticked. Prefer `true` and `false`.
+- Against a `date` field, an instant (`2026-11-11T10:00:00Z`) reads as its day. Write the day itself where you can.
+- `notIn` keeps records whose value is none of the list. A record with no value is kept by neither `in` nor `notIn`. A `null` in the list matches nothing.
+- `contains` on a multi-person `user` field matches a whole person (`usr-ada` does not match `usr-ada-2`). On text it matches part of the text, ignoring case.
+- Lookup, rollup and count `filters` read values the same way.
+- The copy of the view the database holds has no reader, so a `$currentUser` condition matches no row there. It reads a relative date against the database's own clock: in the instance's time zone on PostgreSQL, in UTC on SQLite, which has no named zones.
+- A value that starts like a relative date and is not one (`$today+1m`) matches no record, and `sovrium validate` warns about it.
+
+:::
+
+## Sorting and grouping
+
+`sorts` is ordered, so a second entry breaks the first one's ties. `groupBy` orders the groups by its `direction`. `collapsed` draws them closed, and `thenBy` nests up to two more levels.
+
+:::details Grouping limits
+
+- Naming the same field at two group levels is refused.
+- A view grouped by a field its `fields` leaves out still serves that field for its groups; the grid draws no column for it.
+
+:::
 
 ## Showing a view on a page
 
-Every data component that reads a table (`table`, `kanban`, `event-calendar`, `gallery`, `list`, `chart`, `kpi`) binds either to one of the table's views or directly to the table, through `dataSource`:
+A `table`, `kanban`, `event-calendar`, `gallery`, `carousel`, `list`, `chart`, `kpi`, `map` or `tree` binds to a view through `dataSource`, and so does a page's own `dataSource`. The view's filters, sorts, grouping and `fields` apply on the server:
 
 ```yaml
 tables:
@@ -83,9 +90,7 @@ tables:
       - id: open_by_stage
         name: Open tasks by stage
         filters: { and: [{ field: done, operator: isFalse, value: false }] }
-        sorts: [{ field: due_date, direction: asc }]
         fields: [title, stage, owner, due_date]
-        groupBy: { field: stage }
 pages:
   - name: tasks
     path: /tasks
@@ -94,21 +99,39 @@ pages:
         dataSource: { table: tasks, view: open_by_stage }
       - type: kanban
         dataSource: { table: tasks, view: open_by_stage }
-        kanbanGroupBy: { field: stage }
-      - type: event-calendar
-        dataSource: { table: tasks, view: open_by_stage }
-        dateField: due_date
+        kanbanGroupBy: { field: stage } # how it draws stays on the component
 ```
 
-Bound to a view, a component reads the records the view returns: the view's filters, sorts, grouping and `fields` apply on the server. The view owns them, so the binding may not repeat them: a `filter`, `sort` or `fields` beside `view` is refused when the config loads, with a message naming the view. The component keeps what says how it draws the records: a grid's columns, a board's `kanbanGroupBy`, a calendar's `dateField`, a gallery's card fields, a chart's axes. A board, a calendar and a grid of the same view are three components, each with its own binding.
+Bound to the table instead, a component may narrow it with its own `dataSource.filter` and `dataSource.sort`. A reader's own search, filter and sort last for her visit only.
 
-Bound directly to a table, a component may narrow it with its own `dataSource.filter` and `dataSource.sort`.
+:::details When a binding is refused
 
-A reader's search, filter and sort (from the controls composed above a grid, or a column header) narrow what she sees for that visit only. They are stored nowhere, and a reload shows the component as configured.
+- A `filter`, `sort` or `fields` beside `view` is refused: the view owns them.
+- A binding to a view written as a `query` is refused.
+- A `mode: single` binding whose `param` names a field the view leaves out can never find a record. On a page's own `dataSource` it is refused at load. On a component it loads with a warning, and is refused from 0.49.0. Add the field to the view's `fields`, or address the record by its id.
+
+:::
+
+:::details What a reader sees through a view
+
+- Every road reads through the view: a list drawn from `children`, a list or a page in `mode: single`, a filter bar's channel. A row or field it leaves out never reaches a reader, even one the table admits.
+- In `mode: single`, a record the view leaves out answers 404, as a missing record does.
+- A `param` naming a field, such as `slug`, matches through the view: a visitor opens a record by its slug when the view serves the slug, even if the table keeps it from her.
+- A reader the view does not admit gets none of its records. A page whose own `dataSource` names the view answers her 404.
+- A filter bar's conditions narrow the view's rows. A condition on a field the view leaves out is ignored.
+- A list with no `pagination` shows at most the view's first 100 rows. Add `pagination` to reach the rest.
+
+:::
+
+## Sections in the Views switcher
+
+`section` (1 to 60 characters) groups views under a heading in the grid's Views switcher. Views without one come first. A section restricts nothing, and a reader sees one only when she may open at least one of its views.
+
+A view's `fields` may list a `button` field, and a grid of the view draws the button.
 
 ## SQL mode
 
-For reporting a declarative filter cannot express, supply a raw `query`. `materialized: true` caches the result as a materialized view, and `refreshOnMigration: true` refreshes that cache whenever migrations run.
+For reporting a filter cannot express, write a raw `query`. Add `materialized: true` to store its result: see [Materialized views](/en/docs/table-materialized-views).
 
 ```yaml
 views:
@@ -118,49 +141,36 @@ views:
       SELECT date_trunc('month', created_at) AS month, SUM(amount) AS revenue
       FROM orders GROUP BY 1 ORDER BY 1
     materialized: true
-    refreshOnMigration: true
 ```
 
-A materialized view is a cache, and a cache has an age. `refreshOnMigration` ties its refresh to a moment that already exists rather than inventing a schedule, which is why there is no interval to configure.
+Nothing in the app serves a query view's rows, since its output carries no row rules or field grants. To show a figure to readers, bind a `kpi` or `chart` to the table or a declarative view.
 
-**`materialized` is a PostgreSQL feature, and on SQLite it degrades rather than failing.** SQLite has no materialized-view object at all, so the view is created as a plain one and the refresh becomes a no-op: there is nothing to refresh when the view is always live. The declaration is accepted on both engines and the reads are observationally the same; what you lose on SQLite is the caching, not the view. Note too that the example's `date_trunc` is Postgres-only SQL: a raw `query` is passed to the database as you wrote it, so a view meant to run on both engines has to be written in SQL both of them accept.
+The database runs the query with the app's own connection role, so anyone who can read the database can read its rows. Connect with a role that reaches only what the app needs.
 
-## Exactly one default
+:::details When a query is refused or behaves differently
 
-Marking a view `isDefault: true` decides what a consumer gets when it asks for the table without naming a view: a grid with a view switcher opens on it. A view that groups by a field its `fields` leaves out still serves that field, so its groups have their values; the grid draws no column for it. A view's `fields` may also list a `button` field: a grid bound to the view draws the button, and since a button stores nothing, the database view generated for it has no column for the button, on SQLite and PostgreSQL alike. The single-default rule and the uniqueness of view ids are both checked when the configuration is decoded, so two defaults stop the boot rather than making the answer depend on array order.
+- One statement only. A second statement, or a parameter such as `?` or `:name`, is refused: write the value itself.
+- `sovrium validate` reads it with the engine it will run on. With no `DATABASE_URL`, it reads with SQLite's rules and prints a `Warning:` line for anything only PostgreSQL would refuse.
+- A query is passed as written: `date_trunc` above is PostgreSQL-only SQL.
+- A query view takes no `permissions` and no `feed`. A page component, page button, graph source or link selection naming it is refused. The API answers it as a view the table does not declare.
+- On SQLite, `materialized` creates a plain view and its refresh does nothing.
+
+:::
 
 ## Who may see a view
 
-<!-- sovrium:options ViewPermissionsSchema -->
+A view inherits the table's `read` unless it declares its own grant, which can also open it to visitors. See **View Access and Feeds**, which also covers publishing a view to a spreadsheet.
 
-A view's `read` grant decides which signed-in roles may use it: `'all'`, `'authenticated'`, or a list of roles and `group:<name>` entries, a group entry admitting the members of that group on the view list, the definition, its records and `?view=` alike; it is checked instead of the table's, not after it, so a view may open a table to roles the table refuses. What it serves still passes the reader's field grants and the table's row-level rule. A view with no `permissions` block has no grant of its own: it inherits the table's `read`, answering exactly the callers the table's records answer, and anyone else gets the same `404` as for a view that does not exist. `permissions: { public: true }` is the one shape meant to open a view past the session: visitors with no account can read its definition and its records, served only the columns its `fields` names (minus any the reader's field grants withhold), filtered and sorted on the server. The list of a table's views (`GET /api/tables/:t/views`) answers exactly the callers the table's records answer (anyone else gets the same `404` as for a table that does not exist), and names only the views the caller may open. It stays private, writes stay on the table's permissions, and a public view must declare `fields`. On a table with `rowLevelPermissions`, a public view reads its rows through the rule, for a visitor as for anyone: a rule that names no `$currentUser` (`status = published`) keeps for her the rows it keeps for everyone, a rule that names `$currentUser` keeps none, and a row the rule hides is absent from the records, their count and every group a component draws.
+## Colours
 
-```yaml
-tables:
-  - id: 1
-    name: campaigns
-    fields:
-      - { id: 1, name: name, type: single-line-text }
-      - { id: 2, name: status, type: single-line-text }
-      - { id: 3, name: deadline, type: date }
-      - { id: 4, name: owner_email, type: email }
-      - { id: 5, name: disabled, type: checkbox }
-    permissions:
-      read: [admin, member]
-    views:
-      - id: open_campaigns
-        name: Open campaigns
-        fields: [name, status, deadline]
-        filters:
-          and:
-            - { field: disabled, operator: isFalse, value: false }
-        sorts:
-          - { field: deadline, direction: asc }
-        permissions: { public: true }
-```
+A view can colour its rows and cells: see [Colours](/en/docs/table-colors).
 
-A visitor reads `GET /api/tables/campaigns/views/open_campaigns/records` and gets the enabled campaigns with their name, status and deadline, never `owner_email`. A `filter` they add only narrows the view's own, and a filter or sort on a column the view does not list is refused. Only `true` opens a view to a visitor: `read: 'all'` still means every signed-in role, a view with no permissions block means whoever the table's `read` admits, and a visitor asking for either gets the same answer as for a view that does not exist.
+## Configuration
 
-A view's own conditions keep narrowing the rows it serves even when they name a field the reader may not read, on `GET /api/tables/:t/views/:v/records` and `?view=` alike: they are the author's fixed values, not the reader's query, and the field itself is still never served or named to that reader.
+<!-- sovrium:options ViewSchema depth=1 -->
 
-The definition a view serves (`GET /api/tables/:t/views/:v` and each entry of the view list) names only what its reader may read. Its `fields`, filter conditions, `sorts` and `groupBy` keep the fields the reader's field grants admit and drop the rest, so neither the name of a hidden field nor a value filtered on it reaches that reader; a view whose filter or sort rests entirely on hidden fields is still listed, without those entries. A filter on a column the reader may read is published as written even when the view's `fields` leaves that column out, as `disabled` does above: it is the author's own constant, not a record's value. This holds for a visitor reading a public view as for any signed-in role.
+<!-- sovrium:options ViewFilterConditionSchema -->
+
+<!-- sovrium:options ViewSortSchema -->
+
+<!-- sovrium:options ViewGroupBySchema -->

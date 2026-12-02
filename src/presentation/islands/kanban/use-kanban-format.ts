@@ -6,8 +6,8 @@
  */
 
 import { createContext, useContext } from 'react'
-import type { ColumnAggregate } from './column-aggregate'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
+import type { ColumnAggregate } from './column-aggregate'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { RecordTextFields } from '@/domain/models/app/tables/record-text-service'
 

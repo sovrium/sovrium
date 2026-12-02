@@ -1,0 +1,50 @@
+# What the site keeps about a visitor, in plain words. The consent banner
+# links here (`consent.policyHref` in app.yaml). Rewrite it for your own
+# company before the site goes live: it is an example, not legal advice.
+name: privacy
+path: /privacy
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  title: '$t:privacy.meta.title'
+  description: '$t:privacy.meta.description'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: article
+        props:
+          className: mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+            content: '$t:footer.privacy'
+          - type: text
+            element: p
+            props:
+              className: text-base leading-7 text-foreground
+            content: '$t:privacy.p1'
+          - type: text
+            element: p
+            props:
+              className: text-base leading-7 text-foreground
+            content: '$t:privacy.p2'
+          # The visitor's own switch for "Measuring visits", the same choice the
+          # banner asked: pressing it again withdraws it.
+          - type: consent-choice
+            purpose: analytics
+            label: '$t:privacy.measure'
+            grantedText: '$t:privacy.measured'
+            deniedText: '$t:privacy.notMeasured'
+          - type: text
+            element: p
+            props:
+              className: text-base leading-7 text-foreground
+            content: '$t:privacy.p3'
+      - $ref: ./_site-footer.yaml

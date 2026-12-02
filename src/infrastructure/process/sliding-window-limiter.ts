@@ -128,6 +128,14 @@ export interface SlidingWindowLimiter {
    * it), never for one that must hold whatever the outcome.
    */
   readonly forget: (key: string) => void
+  /**
+   * Remove at most `count` of `key`'s timestamps recorded at exactly `at`, and
+   * return the number taken out. For a budget whose holder recorded several
+   * units at one instant and hands back those it did not use: it only ever
+   * removes timestamps of that instant, and never more than are there, so a
+   * release after the window moved past them removes nothing.
+   */
+  readonly release: (key: string, at: number, count: number) => number
   /** How many keys currently hold history. */
   readonly size: () => number
   /** Drop all recorded history. For test harnesses and audit hooks. */
@@ -169,6 +177,29 @@ const createSweep = (state: Map<string, number[]>) => {
       clock.at = at
     },
   } as const
+}
+
+/**
+ * Remove at most `count` of `key`'s timestamps equal to `at` from `state`, and
+ * return the number taken out. See {@link SlidingWindowLimiter.release}.
+ */
+const releaseAt = (
+  state: Map<string, number[]>,
+  key: string,
+  at: number,
+  count: number
+): number => {
+  const history = state.get(key)
+  if (history === undefined || count <= 0) return 0
+  const kept = history.reduce<{ readonly left: number; readonly kept: readonly number[] }>(
+    (acc, timestamp) =>
+      timestamp === at && acc.left > 0
+        ? { left: acc.left - 1, kept: acc.kept }
+        : { left: acc.left, kept: [...acc.kept, timestamp] },
+    { left: count, kept: [] }
+  )
+  state.set(key, [...kept.kept])
+  return count - kept.left
 }
 
 /**
@@ -233,8 +264,7 @@ export const createSlidingWindowLimiter = (): SlidingWindowLimiter => {
   const getRecent = (key: string, windowMs: number, now?: number): readonly number[] => {
     const at = now ?? Date.now()
     sweep.observe(windowMs)
-    const history = state.get(key) ?? []
-    return history.filter((timestamp) => at - timestamp < windowMs)
+    return (state.get(key) ?? []).filter((timestamp) => at - timestamp < windowMs)
   }
 
   const record = (key: string, config: SlidingWindowConfig, now?: number): readonly number[] => {
@@ -276,6 +306,7 @@ export const createSlidingWindowLimiter = (): SlidingWindowLimiter => {
     },
     prune: (windowMs, now) => pruneStaleKeys(state, windowMs, now ?? Date.now()),
     forget: (key) => state.delete(key),
+    release: (key, at, count) => releaseAt(state, key, at, count),
     size: () => state.size,
     clear: () => state.clear(),
   })

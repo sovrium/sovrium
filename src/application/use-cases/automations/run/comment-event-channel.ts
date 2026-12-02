@@ -15,7 +15,7 @@
  * exactly what the author wants, once. So the chain is bounded the way a chain
  * of record events is, on the SAME counter — a record write and a comment each
  * count one automation write — and the step that would start a run past
- * {@link MAX_RECORD_EVENT_DEPTH} fails, naming the limit, instead of writing.
+ * `MAX_RECORD_EVENT_DEPTH` (`record-event-depth.ts`) fails, naming the limit, instead of writing.
  *
  * The dispatch runs in the background, for the reason the record channel's
  * does: a run waiting on the runs its own comments start would hold its
@@ -23,20 +23,15 @@
  */
 
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
-import { triggersOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   triggerCommentEventAutomations,
   type TriggerCommentEventInput,
 } from '../trigger-comment-event'
-import {
-  buildRecordEventChannel,
-  MAX_RECORD_EVENT_DEPTH,
-  type RecordEventChannel,
-} from './record-event-channel'
+import { buildRecordEventChannel, type RecordEventChannel } from './record-event-channel'
+import { commentLoopRefusal, hasCommentAutomations } from './record-event-depth'
 import { buildSignatureEventChannel } from './signature-event-channel'
 import type { StepContext } from './types'
-import type { App } from '@/domain/models/app'
 
 /** A comment a step wrote, as the comment triggers read it. */
 export type StepCommentEvent = Omit<TriggerCommentEventInput, 'app' | 'depth'>
@@ -49,21 +44,12 @@ export interface CommentEventChannel {
   readonly dispatch: (comment: StepCommentEvent) => void
 }
 
-/** True when some comment automation of `app` listens to `tableName`. */
-const hasCommentAutomations = (app: App, tableName: string): boolean =>
-  (app.automations ?? []).some((automation) =>
-    triggersOfType(automation, 'comment').some((trigger) => trigger.table === tableName)
-  )
-
 /** What the channel reads from the run it belongs to. */
 type ChannelContext = Pick<StepContext, 'app' | 'recordEventDepth' | 'runProgram'>
 
 /** Build the comment channel for one run. */
 export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChannel => ({
-  refusal: (tableName) =>
-    ctx.recordEventDepth >= MAX_RECORD_EVENT_DEPTH && hasCommentAutomations(ctx.app, tableName)
-      ? `Stopped a comment loop: this comment on '${tableName}' would start its comment automations ${String(ctx.recordEventDepth + 1)} automation writes deep, past the depth limit of ${String(MAX_RECORD_EVENT_DEPTH)}.`
-      : undefined,
+  refusal: (tableName) => commentLoopRefusal(ctx.app, ctx.recordEventDepth, tableName),
   dispatch: (comment) => {
     if (!hasCommentAutomations(ctx.app, comment.tableName)) return
     const program = triggerCommentEventAutomations({

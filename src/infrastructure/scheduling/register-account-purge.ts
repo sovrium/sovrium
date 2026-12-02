@@ -7,11 +7,16 @@
 
 import { Data, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
+import { heldElsewhereErasure } from '@/application/use-cases/tables/outside-personal-data-programs'
+import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
 import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
 import { purgeDueAccounts } from '@/infrastructure/database/account-purge-sweep'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { logError } from '@/infrastructure/logging/logger'
+import { retryOwedObjectDeletes } from '@/infrastructure/storage/owed-deletes-retry'
 import { armHourlySweep } from './arm-sweep-schedule'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { TableSource } from '@/application/ports/repositories/tables/table-source'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -49,6 +54,17 @@ class AccountPurgeSweepError extends Data.TaggedError('AccountPurgeSweepError')<
 /** Stable scheduler job id so re-registration (config reload) is idempotent. */
 const PURGE_JOB_ID = 'account-purge-due'
 
+/** The once-at-boot retry of the owed byte deletes. */
+const OWED_DELETES_BOOT_JOB_ID = 'owed-object-deletes-boot'
+
+/** The sweep's step erasing an account's rows in outside tables first, when the app reads any. */
+const rowsElsewhereFirst = (app: App) =>
+  Effect.map(heldElsewhereErasure(app), (erase) =>
+    erase === undefined
+      ? undefined
+      : { eraseElsewhere: (userId: string) => Effect.runPromise(erase(userId)) }
+  )
+
 /**
  * Arm the recurring account-erasure purge on the live cron scheduler.
  *
@@ -70,25 +86,50 @@ const PURGE_JOB_ID = 'account-purge-due'
  */
 export const registerAccountPurgeScheduler = (
   app: App
-): Effect.Effect<string | undefined, never, CronScheduler | Database> =>
+): Effect.Effect<
+  string | undefined,
+  never,
+  CronScheduler | Database | TableSource | AuthRepository
+> =>
   Effect.gen(function* () {
     // Authorship columns resolved from the DECLARED FIELD TYPES, matching the
     // `/api/account/purge-due` trigger. Passing bare names let the sweep assume
     // the literal `created_by`, so a config naming the field anything else had
-    // zero app-table rows deleted on this — the PRODUCTION — path.
-    const appTables = (app.tables ?? []).map((table) =>
+    // zero app-table rows deleted on this — the PRODUCTION — path. Own tables only.
+    const appTables = (withOwnTablesOnly(app).tables ?? []).map((table) =>
       resolvePurgeTableAuthorship(app.tables, table.name)
     )
+    const deps = yield* rowsElsewhereFirst(app)
 
     const database = yield* Database
     const scheduler = yield* CronScheduler
+    // Once at boot: the byte deletes a store refused before the server stopped
+    // are tried again without waiting for the first hourly sweep. The retry
+    // logs its own failures and never rejects, so it cannot fail the boot.
+    yield* scheduler.runOnce(
+      () =>
+        Effect.tryPromise({
+          try: () => retryOwedObjectDeletes(database),
+          catch: (cause) => new AccountPurgeSweepError({ cause }),
+        }).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              logError('[account-purge] the boot retry of owed object deletes failed', error.cause)
+            })
+          ),
+          // effect-swallow: logged just above; a failed boot retry is tried again by the first hourly sweep.
+          Effect.catch(() => Effect.void),
+          Effect.asVoid
+        ),
+      { jobId: OWED_DELETES_BOOT_JOB_ID }
+    )
     // `purgeDueAccounts` resolves to a count; the sweep is `void`. Any DB
     // error is caught and logged so the timer re-arms for the next hour.
     return yield* armHourlySweep(scheduler, app.name, {
       jobId: PURGE_JOB_ID,
       armFailure: '[account-purge] failed to arm erasure scheduler',
       sweep: Effect.tryPromise({
-        try: () => purgeDueAccounts(database, appTables, app),
+        try: () => purgeDueAccounts(database, appTables, app, deps),
         catch: (cause) => new AccountPurgeSweepError({ cause }),
       }).pipe(
         Effect.tapError((error) =>

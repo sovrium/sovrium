@@ -9,7 +9,7 @@
 export { handleListRecords, handleListTrash, handleGetRecord } from './record-read-handlers'
 export {
   handleCreateRecord,
-  handleUpdateRecord,
+  updateRecordAnswer,
   handleFormUpdateRecord,
 } from './record-write-handlers'
 export {

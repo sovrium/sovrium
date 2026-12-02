@@ -24,6 +24,8 @@
  * and the glyphs up to the chosen rank are drawn filled.
  */
 
+import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
+import { timeStartingValue } from '@/domain/models/app/forms/form-date-time-answer-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import {
   computeRatingGlyphClasses,
@@ -44,13 +46,16 @@ import {
 } from '@/presentation/design/forms-default-classes'
 import { RatingGlyph } from '@/presentation/design/rating-glyph'
 import { toLocalInputValue } from '@/presentation/design/zoned-datetime'
+import { FieldLabelText } from './form-answer-recall'
 import {
+  controlsOff,
   ariaRequired,
   describedByHelpOf,
   FIELD_LABEL_CLASS,
   fieldWrapperAttributes,
 } from './form-field-chrome'
 import { DescriptionText, HelpText } from './form-help-text'
+import { FormMediaItem } from './form-media'
 import type { ResolvedFormField } from './form-resolved-field'
 
 /**
@@ -103,7 +108,7 @@ export function CheckboxInput({
         required={field.required}
         {...ariaRequired(field.required)}
         {...describedByHelpOf(field)}
-        disabled={field.conditionHidden}
+        disabled={controlsOff(field)}
         defaultChecked={defaultValue === 'true'}
         className={CHECKBOX_CLASS}
       />
@@ -112,19 +117,25 @@ export function CheckboxInput({
           htmlFor={`field-${field.name}`}
           className={FIELD_LABEL_CLASS}
         >
-          {field.label}
+          <FieldLabelText field={field} />
           <RequiredMark required={field.required} />
         </label>
+        <FormMediaItem media={field.media} />
         <HelpText field={field} />
       </div>
     </div>
   )
 }
 
-/** Classes of a filled and of a hollow glyph, the pair the runtime repaints with. */
+/**
+ * Classes of a filled and of a hollow glyph, the pair the runtime repaints
+ * with. Each mark is at least 24 pixels square, the target a finger or a
+ * pointer needs, whatever size the glyph itself is drawn at.
+ */
+const RATING_TARGET = 'inline-flex min-h-6 min-w-6 items-center justify-center leading-none'
 const RATING_GLYPH_CLASS = {
-  filled: `inline-flex leading-none ${computeRatingGlyphClasses({ filled: true })}`,
-  hollow: `inline-flex leading-none ${computeRatingGlyphClasses({ filled: false })}`,
+  filled: `${RATING_TARGET} ${computeRatingGlyphClasses({ filled: true })}`,
+  hollow: `${RATING_TARGET} ${computeRatingGlyphClasses({ filled: false })}`,
 } as const
 
 /** A rank's classes: the ring its transparent radio cannot draw on keyboard focus. */
@@ -137,6 +148,8 @@ function RatingRank(props: {
   readonly ranks: number
   readonly current: number
   readonly style: string | undefined
+  /** The mark's name in the page language, `{rank}` and `{max}` filled in. */
+  readonly markOf: string
 }) {
   const { field, rank, ranks, current, style } = props
   const filled = rank <= current
@@ -146,9 +159,9 @@ function RatingRank(props: {
         type="radio"
         name={field.name}
         value={String(rank)}
-        aria-label={`${rank} of ${ranks}`}
+        aria-label={fillPlaceholders(props.markOf, { rank, max: ranks })}
         required={field.required}
-        disabled={field.conditionHidden}
+        disabled={controlsOff(field)}
         defaultChecked={rank === current}
         className="absolute inset-0 m-0 cursor-pointer opacity-0"
       />
@@ -168,6 +181,8 @@ function RatingRank(props: {
  * A `rating` column as a radio group of one choice per rank up to its `max`.
  * An unanswered group sends nothing — a browser posts no unchecked radio — so
  * the column stores NULL, never 0, which its `CHECK (col >= 1)` would refuse.
+ *
+ * @cssPart form:rating
  */
 export function RatingInput({
   field,
@@ -176,7 +191,12 @@ export function RatingInput({
   readonly field: ResolvedFormField
   readonly defaultValue: string | undefined
 }) {
-  const ranks = field.column?.max ?? DEFAULT_RATING_MAX
+  const marks = field.ratingMarks ?? {
+    max: field.column?.max ?? DEFAULT_RATING_MAX,
+    style: field.column?.ratingStyle,
+    markOf: '{rank} of {max}',
+  }
+  const ranks = marks.max
   const score = Number(defaultValue)
   const current = Number.isFinite(score) ? score : 0
   const legendId = `field-${field.name}-legend`
@@ -189,9 +209,10 @@ export function RatingInput({
         id={legendId}
         className={`form-field-legend ${FIELD_LABEL_CLASS}`}
       >
-        {field.label}
+        <FieldLabelText field={field} />
         <RequiredMark required={field.required} />
       </div>
+      <FormMediaItem media={field.media} />
       <span
         role="radiogroup"
         aria-labelledby={legendId}
@@ -209,7 +230,8 @@ export function RatingInput({
             rank={index + 1}
             ranks={ranks}
             current={current}
-            style={field.column?.ratingStyle}
+            style={marks.style}
+            markOf={marks.markOf}
           />
         ))}
       </span>
@@ -229,17 +251,20 @@ export function SectionHeading({ field }: { readonly field: ResolvedFormField })
   return (
     <div
       className="form-section"
+      data-form-section={field.name}
       {...fieldWrapperAttributes(field)}
     >
       {field.label !== '' && (
         <Heading className={`form-section-heading ${computeFormGroupLabelClasses()}`}>
-          {field.label}
+          <FieldLabelText field={field} />
         </Heading>
       )}
       <DescriptionText
         html={field.helpTextHtml ?? ''}
+        recall={field.recall}
         className={`form-section-description ${computeFormHelpTextClasses()}`}
       />
+      <FormMediaItem media={field.media} />
     </div>
   )
 }
@@ -254,12 +279,15 @@ const WALL_CLOCK_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
  * wall-clock minute in the column's `timeZone` (the app's when it names
  * none), at the offset in force at that instant, so a November value reads
  * winter time even on a summer day. A wall-clock minute already (a resumed
- * draft) is kept as it is; every other control's value passes through.
+ * draft) is kept as it is. A time read from a `time` column (`08:15:00`)
+ * starts from `08:15`, or from `08:15:30` when it holds seconds, so a value
+ * sent back untouched is the value stored; every other value passes through.
  */
 export function zonedValue(
   field: ResolvedFormField,
   value: string | undefined
 ): string | undefined {
+  if (field.inputElement === 'time' && value !== undefined) return timeStartingValue(value)
   if (field.inputElement !== 'datetime-local' || value === undefined) return value
   if (WALL_CLOCK_MINUTE.test(value)) return value
   return toLocalInputValue(

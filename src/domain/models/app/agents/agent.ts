@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { codeOnAddressableAgentMessage } from './agent-reach-validation'
 import { AgentApprovalSchema } from './approval'
 import { AgentDefinitionSchema } from './definition'
+import { AgentEmbedSchema } from './embed'
 import { AgentKnowledgeSchema } from './knowledge'
 import { AgentLimitsSchema } from './limits'
 import { AgentMcpSchema } from './mcp'
@@ -60,6 +61,9 @@ export const AgentSchema = Schema.Struct({
 
   /** Skill directories the agent may load on demand (Agent Skills format) */
   skills: Schema.optional(AgentSkillsSchema),
+
+  /** A chat widget on another website, for visitors who are not signed in */
+  embed: Schema.optional(AgentEmbedSchema),
 }).pipe(
   Schema.annotate({
     identifier: 'Agent',

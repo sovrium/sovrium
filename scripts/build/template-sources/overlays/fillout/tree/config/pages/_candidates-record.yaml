@@ -1,0 +1,11 @@
+# One candidate opened in place: the stage, the application they came from,
+# the referee, the interview slot and the team's notes. Change the stage here
+# or drag the card on the board; reaching Reference check emails the referee.
+# `?record=new` (or the toolbar's New button) opens it empty to add someone
+# who applied another way.
+type: sheet
+id: candidates-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: candidates

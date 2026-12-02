@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { CHOICE_FIELD_TYPES } from '@/domain/models/app/pages/components/component-types/form-controls/select-options-from-validation'
 import {
@@ -84,7 +85,11 @@ const fieldOpenToEveryone = (table: TableLike, field: string, app: App): boolean
  * the reader must hold that grant, as the records API decides.
  */
 function mayRead(table: TableLike, field: string, ctx: SelectOptionsFromContext): boolean {
-  if (!ctx.app.auth) return true
+  // No `auth`: the mounted console sees every field's options; a visitor with
+  // no session, those of a field open to everyone.
+  if (!ctx.app.auth) {
+    return servesMountedOperator(ctx.app) || fieldOpenToEveryone(table, field, ctx.app)
+  }
   const plan = buildReadAccessPlan({
     app: ctx.app,
     table,

@@ -34,6 +34,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { DayPicker, getDefaultClassNames } from 'react-day-picker'
+import { calendarLocaleText } from './calendar-locale-text'
 import type { ComponentProps, ReactElement, Ref } from 'react'
 import type { DayButtonProps } from 'react-day-picker'
 
@@ -219,6 +220,11 @@ const ROOT_CLASSES = [
  * The calendar: react-day-picker with shadcn's classes and parts. Every
  * react-day-picker prop passes through; a `classNames` or `components` entry
  * overrides the default for its slot.
+ *
+ * `lang` is the page language (English when absent). The caption, the weekday
+ * names and each day's accessible name are read from `Intl` in it, so a day is
+ * named with the number it shows (`calendar-locale-text`); a consumer's own
+ * `formatters` or `labels` replace them.
  */
 const DEFAULT_COMPONENTS: CalendarProps['components'] = {
   Root: CalendarRoot,
@@ -231,10 +237,14 @@ export function Calendar({
   classNames,
   showOutsideDays = true,
   components,
+  lang,
   ...props
 }: CalendarProps): ReactElement {
+  const words = useMemo(() => calendarLocaleText(lang ?? 'en-US'), [lang])
   return (
     <DayPicker
+      {...words}
+      lang={lang}
       showOutsideDays={showOutsideDays}
       className={join(ROOT_CLASSES, className)}
       classNames={useMemo(

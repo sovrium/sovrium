@@ -149,6 +149,7 @@ const handleClaim = (c: Context, app: App) =>
           email: body.email,
           password: body.password,
           name: body.name,
+          authConfig: app.auth,
         }).pipe(Effect.result)
 
         if (result._tag === 'Failure') {
@@ -164,6 +165,15 @@ const handleClaim = (c: Context, app: App) =>
                 }),
                 401
               )
+            case 'BootstrapAddressRefusedError':
+              // Said why, the token unspent.
+              return c.json(
+                { success: false, code: 'EMAIL_UNREACHABLE', message: err.message },
+                400
+              )
+            case 'BootstrapPasswordRefusedError':
+              // The engine's own code and sentence; the token stays valid.
+              return c.json({ success: false, code: err.code, message: err.message }, 400)
             case 'BootstrapAdminCreationError':
               logError('[bootstrap] admin creation failed', err.cause as Error)
               return internalError(c, 'Failed to create admin user')

@@ -8,12 +8,12 @@
 /**
  * The record drawer's footer actions (CAP-1): a row of buttons below the record
  * body, each firing against the loaded record — a `fetch`, a `crud` delete or
- * update (`record-drawer-crud.ts`), a `navigate` to an address filled from the
+ * update (`record-drawer-crud.ts`), an `automation` run on the record
+ * (`record-drawer-automation.ts`), a `navigate` to an address filled from the
  * record, or an `openSheet` that hands the same
  * record to the drawer it names — behind an optional confirm gate. Split out of `record-drawer-content.tsx`, which composes it.
  */
 
-import { useQueryClient } from '@tanstack/react-query'
 import {
   useCallback,
   useEffect,
@@ -30,11 +30,12 @@ import {
 import {
   computeButtonDefaultClasses,
   type ButtonVariant,
+  buttonSlotAttributes,
 } from '@/presentation/design/button-default-classes'
 import { executeFetchAction } from '../runtime/action-executor'
 import { dispatch } from '../runtime/event-bus'
-import { followAddress } from '../runtime/follow-address'
 import { InlineConfirmDialog, ObjectConfirmDialog } from '../runtime/inline-confirm-dialog'
+import { followRecordAddress } from '../runtime/request-address'
 import { renderToast } from '../runtime/toast'
 import {
   holdActionFocus,
@@ -42,6 +43,7 @@ import {
   type ActionFocusHold,
 } from './record-drawer-action-focus'
 import { runDrawerCrud } from './record-drawer-crud'
+import type { DrawerAutomationAction } from './record-drawer-automation'
 import type { DrawerBuiltInLabels } from './record-drawer-labels'
 import type { Action, FetchAction } from '@/domain/models/app/pages/components/action'
 import type { CrudAction } from '@/domain/models/app/pages/components/action-operations'
@@ -66,6 +68,10 @@ export interface DrawerAction {
   readonly confirm?: string | ConfirmObject
   /** Drawn only on a record meeting it (`record-drawer-visibility.ts`). */
   readonly visibleWhen?: FieldCondition
+  /** The control id the server judges an automation press of this action by, on the sheet's record. */
+  readonly _controlId?: string
+  /** The table of the record that control is drawn on. */
+  readonly _controlTable?: string
 }
 
 /** What a footer action does to the sheet it belongs to once it has run. */
@@ -98,10 +104,10 @@ async function runDrawerFetch(
  * Dispatch a drawer footer action against the loaded record. Reuses the shared
  * `executeFetchAction` runtime — `$record.<field>` in the action's `url` / `body`
  * resolves against `record` at CLICK time (the drawer loads its record lazily).
- * A `navigate` action follows its `$record.*`-filled path through `followAddress`;
+ * A `navigate` action follows its `$record.*`-filled path under the navigation rule;
  * an `openSheet` action closes this drawer and opens the one it names.
  */
-function dispatchDrawerAction(
+function dispatchOtherAction(
   action: Action,
   record: RawRecord,
   settle: DrawerSettle,
@@ -117,11 +123,9 @@ function dispatchDrawerAction(
     return
   }
   // `navigate` leaves for an address read off the record the sheet shows,
-  // through the same safe-address check a grid row click takes.
+  // under the same rule a grid row click follows.
   if ('type' in action && action.type === 'navigate') {
-    followAddress(substituteRecordVars(action.path, record), {
-      openInNewTab: action.openInNewTab,
-    })
+    void followRecordAddress(action.path, record, action.openInNewTab)
     return
   }
   // `openSheet` hands the SAME record to the drawer it names — a detail drawer
@@ -131,6 +135,55 @@ function dispatchDrawerAction(
     onLeave()
     dispatch('sovrium:open-drawer', { id: action.component, record })
   }
+}
+
+/**
+ * Dispatch a footer action: an `automation` runs as a page button runs it, on
+ * this record, and the promise it answers holds the button pending; a success
+ * reads the record again. Every other action is {@link dispatchOtherAction}'s.
+ */
+function dispatchDrawerAction(
+  item: DrawerAction,
+  record: RawRecord,
+  settle: DrawerSettle,
+  words: DrawerActionWords
+): Promise<void> | void {
+  const { action } = item
+  if (!('type' in action) || action.type !== 'automation') {
+    return dispatchOtherAction(action, record, settle, words)
+  }
+  // The press names the sheet's record and the control, which the server judges.
+  const press = { table: item._controlTable, recordId: record['id'], control: item._controlId }
+  // Loaded on the press: a sheet that runs no automation never fetches the press code.
+  return import('./record-drawer-automation')
+    .then(({ runDrawerAutomation }) =>
+      runDrawerAutomation(action as DrawerAutomationAction, record, renderToast, press)
+    )
+    .then((accepted) => (accepted ? settle.onWritten() : undefined))
+}
+
+/**
+ * Fire a footer action, holding the button pending while a run it started goes
+ * on: the button is disabled and shows the action's `pendingLabel`, if any.
+ */
+function usePendingFire(
+  item: DrawerAction,
+  on: {
+    readonly record: RawRecord
+    readonly settle: DrawerSettle
+    readonly words: DrawerActionWords
+  }
+) {
+  const [pending, setPending] = useState(false)
+  const { pendingLabel } = item.action as { readonly pendingLabel?: string }
+  const { record, settle, words } = on
+  const fire = useCallback(() => {
+    const running = dispatchDrawerAction(item, record, settle, words)
+    if (running === undefined) return
+    setPending(true)
+    void running.finally(() => setPending(false))
+  }, [item, record, settle, words])
+  return { pending, fire, label: pending && pendingLabel !== undefined ? pendingLabel : item.label }
 }
 
 const NO_WORDS: DrawerActionWords = {}
@@ -159,10 +212,7 @@ function DrawerActionButton({
   readonly words: DrawerActionWords
 }): ReactElement {
   const [confirming, setConfirming] = useState(false)
-  const fire = useCallback(
-    () => dispatchDrawerAction(item.action, record, settle, words),
-    [item.action, record, settle, words]
-  )
+  const { pending, fire, label } = usePendingFire(item, { record, settle, words })
 
   if (item.confirm && confirming) {
     // The OBJECT form renders the shared `ObjectConfirmDialog` (separate title /
@@ -193,13 +243,14 @@ function DrawerActionButton({
 
   return (
     <button
+      {...buttonSlotAttributes()}
       type="button"
       data-component-type="button"
       className={actionButtonClass(item.variant)}
-      disabled={disabled}
+      disabled={disabled || pending}
       onClick={() => (item.confirm ? setConfirming(true) : fire())}
     >
-      {item.label}
+      {label}
     </button>
   )
 }
@@ -218,15 +269,9 @@ export function DrawerActions({
   readonly onLeave: () => void
   readonly words?: DrawerActionWords | undefined
 }): ReactElement | null {
-  const queryClient = useQueryClient()
-  const settle = useMemo<DrawerSettle>(
-    () => ({
-      onLeave,
-      onWritten: () =>
-        void queryClient.invalidateQueries({ queryKey: ['record-drawer', 'table-record'] }),
-    }),
-    [onLeave, queryClient]
-  )
+  // A write the footer made reaches the sheet's record through the page's write
+  // entry point, which reads it again: nothing more to do here.
+  const settle = useMemo<DrawerSettle>(() => ({ onLeave, onWritten: () => undefined }), [onLeave])
   // The control that fired, held until the re-read its write started is done:
   // only a loading → loaded transition settles it (`record-drawer-action-focus.ts`).
   const held = useRef<ActionFocusHold | undefined>(undefined)

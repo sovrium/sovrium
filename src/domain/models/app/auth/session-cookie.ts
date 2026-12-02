@@ -42,3 +42,25 @@ export const hasSessionCookie = (cookieHeader: string | undefined): boolean =>
     const separator = pair.indexOf('=')
     return separator !== -1 && SESSION_COOKIE_NAMES.has(pair.slice(0, separator).trim())
   })
+
+/** Whether a cookie name is one of the auth instance's own, under any security prefix. */
+const isAuthCookieName = (name: string): boolean =>
+  SECURITY_PREFIXES.some((prefix) => name.startsWith(`${prefix}${AUTH_COOKIE_PREFIX}.`))
+
+/**
+ * A `Cookie` header without the auth instance's cookies (the session token,
+ * its cached data and chunks, the pending second step), every other cookie
+ * kept as sent; `undefined` when none is left. What a request carrying no
+ * credential would have sent.
+ */
+export const withoutAuthCookies = (cookieHeader: string | undefined): string | undefined => {
+  const kept = (cookieHeader ?? '')
+    .split(';')
+    .map((pair) => pair.trim())
+    .filter((pair) => {
+      if (pair === '') return false
+      const separator = pair.indexOf('=')
+      return !isAuthCookieName((separator === -1 ? pair : pair.slice(0, separator)).trim())
+    })
+  return kept.length === 0 ? undefined : kept.join('; ')
+}

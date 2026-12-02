@@ -45,15 +45,20 @@ export function parseSystemDetailEnvelope(
 }
 
 /**
- * Fetch ONE record from a system detail endpoint (the bound id injected into the
- * `:param` slot) and normalize it to a single record. Sends the session cookie
- * so admin detail endpoints authorize the request.
+ * Fetch ONE record from a system detail endpoint (the bound id filled into the
+ * `:param` slot as one value) and normalize it to a single record. Sends the
+ * session cookie so admin detail endpoints authorize the request.
  */
 export async function fetchSystemDetailEndpoint(
   system: SystemDetailSource,
   id: string
 ): Promise<TableRecord> {
   const url = buildDetailEndpointUrl(system, id)
+  // An address that is not one of this app's read endpoints is never requested:
+  // it names no record, answered as a refused read is.
+  if (url === undefined) {
+    throw new Error('Failed to fetch system record: 404', { cause: { status: 404 } })
+  }
   const res = await fetch(url, { credentials: 'include' })
 
   if (!res.ok) {

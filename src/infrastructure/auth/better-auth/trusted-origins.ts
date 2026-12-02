@@ -16,6 +16,7 @@
  * refuses.
  */
 
+import { getStrategy } from '@/domain/models/app/auth'
 import { preBindOrigin } from '@/domain/models/process-env/server'
 import { resolveCorsOrigins } from '@/infrastructure/process/security-posture'
 import { buildSsoContext, ssoTrustedOrigins } from './sso-origins'
@@ -33,6 +34,43 @@ export const trustedOriginsOf = (
   authConfig: Auth | undefined,
   envLookup: Parameters<typeof ssoTrustedOrigins>[1]
 ): string[] => [baseURL, ...ssoTrustedOrigins(authConfig, envLookup), ...resolveCorsOrigins()]
+
+/** Apple's own origin, the one its sign-in page posts its answer from. */
+export const APPLE_ORIGIN = 'https://appleid.apple.com'
+
+/** Where Apple posts its answer back: the auth library's callback for Apple. */
+export const APPLE_CALLBACK_PATH = '/api/auth/callback/apple'
+
+/**
+ * The provider callbacks an identity provider answers by a cross-site form
+ * post (`response_mode=form_post`), each with the one origin it is posted
+ * from: Apple's callback from Apple's own site, when the app offers Sign in
+ * with Apple; nothing otherwise. The exception is exactly that origin on
+ * exactly that path for a `POST`: no other route trusts Apple, and no other
+ * site may post to that callback. The callback still judges the answer by its
+ * state, as every callback does, and only redirects to its own `GET`.
+ */
+export const formPostCallbackOrigins = (
+  authConfig: Auth | undefined
+): ReadonlyMap<string, string> =>
+  getStrategy(authConfig, 'oauth')?.providers.includes('apple') === true
+    ? new Map([[APPLE_CALLBACK_PATH, APPLE_ORIGIN]])
+    : new Map()
+
+/**
+ * The auth library's trusted origins, read per request: the app's list, plus
+ * a form-post callback's one origin for a `POST` to that very callback
+ * ({@link formPostCallbackOrigins}).
+ */
+export const trustedOriginsForRequest =
+  (origins: readonly string[], callbacks: ReadonlyMap<string, string>) =>
+  (request?: Request): string[] => {
+    if (request === undefined || request.method !== 'POST' || !URL.canParse(request.url)) {
+      return [...origins]
+    }
+    const extra = callbacks.get(new URL(request.url).pathname)
+    return extra === undefined ? [...origins] : [...origins, extra]
+  }
 
 /** An origin as a browser writes it in `Origin`, or `undefined` for a value that is not a URL. */
 const originOf = (value: string): string | undefined =>
@@ -52,3 +90,17 @@ export const appTrustedOrigins = (
     .map(originOf)
     .filter((origin): origin is string => origin !== undefined)
 }
+
+/**
+ * The auth instance's `trustedOrigins`: the app's own list, and Apple's origin
+ * only for Apple's form post to Apple's callback.
+ */
+export const authTrustedOrigins = (
+  baseURL: string,
+  authConfig: Auth | undefined,
+  envLookup: Parameters<typeof ssoTrustedOrigins>[1]
+): ((request?: Request) => string[]) =>
+  trustedOriginsForRequest(
+    trustedOriginsOf(baseURL, authConfig, envLookup),
+    formPostCallbackOrigins(authConfig)
+  )

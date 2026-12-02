@@ -24,6 +24,7 @@ import {
 } from '@/domain/models/api/tables/tables'
 import { effectJsonBody, effectJsonResponse } from '@/presentation/api/openapi/route-fragments'
 import { type ResourceGroupSpec, type RouteSpec } from '../openapi/route-spec'
+import { loopRefusal, writeConflict } from './openapi-record'
 
 /**
  * Batch record-operation routes — resource-scoped to `app.tables`. Each
@@ -48,6 +49,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: writeConflict,
     },
   },
   {
@@ -63,6 +65,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: writeConflict,
     },
   },
   {
@@ -78,6 +81,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: loopRefusal,
     },
   },
   {
@@ -93,6 +97,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: writeConflict,
     },
   },
   {
@@ -109,6 +114,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: writeConflict,
     },
   },
   {
@@ -125,6 +131,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: loopRefusal,
     },
   },
 ]

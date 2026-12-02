@@ -1,0 +1,154 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Four linked tables for a production company's camera and sound kit, a page
+# for each way of looking at them, a drawer that opens one record in place,
+# a loan flow whose dates stamp themselves, a "My loans" page per borrower,
+# and an assistant that reads and edits the records. It runs on your own
+# server, with the records in your own database.
+name: fieldnote
+displayName: Fieldnote Studios
+version: 1.0.0
+description: >-
+  The camera, lens, audio and lighting kit of a small production company:
+  equipment, loans, crew and locations, with a loan board, a catalogue,
+  each borrower's own loans, and an assistant that answers questions about
+  the kit and requests it.
+
+# The settings this app reads from the environment. Each one is optional: the
+# app starts without it, and the part that needs it says what to set. The
+# scaffold's `.env.example` lists them with placeholders.
+env:
+  - key: CAGE_SCANNER_TOKEN
+    description: Bearer token the cage scanner sends to the kit-scanned webhook.
+    required: false
+  - key: STUDIO_CHAT_WEBHOOK_URL
+    description: Incoming-webhook address of the studio's chat channel, sent every loan change.
+    required: false
+  - key: STRIPE_SECRET_KEY
+    description: Secret key of the payment provider, for hire payment links.
+    required: false
+  - key: STRIPE_API_URL
+    description: Address of the payment provider's API.
+    required: false
+    default: https://api.stripe.com
+  - key: SSO_SAML_CERT
+    description: Signing certificate of the studio's identity provider.
+    required: false
+  - key: PARTNER_SAML_CERT
+    description: Signing certificate of a production company's identity provider.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Where uploaded files are kept: the photos of the kit, and the loan slips
+# the studio prints. An admin sees both, file by file, in the console's Files
+# page; a file is served only to someone who may read the record it hangs
+# from.
+buckets:
+  - name: item-photos
+    maxFileSize: 5242880
+    allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg]
+    permissions:
+      upload: [admin, 'group:camera-team']
+      download: [admin, member, client]
+  - name: loan-slips
+    maxFileSize: 2097152
+    allowedMimeTypes: [application/pdf]
+    permissions:
+      upload: [admin, member]
+      download: [admin, member, client]
+
+tables:
+  - $ref: ./config/tables/locations.yaml
+  - $ref: ./config/tables/crew.yaml
+  - $ref: ./config/tables/equipment.yaml
+  - $ref: ./config/tables/loans.yaml
+
+# The assistant on /assistant. It needs an AI provider at runtime
+# (AI_PROVIDER, for example ollama for a local model); validating the config
+# does not.
+agents:
+  - $ref: ./config/agents/kit-assistant.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/stamp-check-out.yaml
+  - $ref: ./config/automations/stamp-return.yaml
+  - $ref: ./config/automations/loan-approved-email.yaml
+  - $ref: ./config/automations/kit-scanned.yaml
+  - $ref: ./config/automations/loan-to-chat.yaml
+  - $ref: ./config/automations/remind-late.yaml
+  - $ref: ./config/automations/loan-slip.yaml
+  - $ref: ./config/automations/hire-checkout.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+
+# The payment provider the "Send payment link" action calls, its secret key
+# kept in the environment, never in this file.
+connections:
+  - $ref: ./config/connections/stripe.yaml
+
+# What the app tells a person about, in the bell at the top of her pages and,
+# unless she turns it off in her preferences, by email (once SMTP_* is set):
+# her own request approved, or her production's hire confirmed.
+notifications:
+  kinds:
+    - name: approval
+      label: Approvals
+      channels: { inApp: true, email: true }
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/request-gear.yaml
+  - $ref: ./config/forms/request-hire.yaml
+
+# Listed in the order of the sidebar. The bare address is a routing page that
+# sends each person to her role's page (`landingPath` in config/auth.yaml).
+pages:
+  - $ref: ./config/pages/start.yaml
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/my-loans.yaml
+  - $ref: ./config/pages/equipment.yaml
+  - $ref: ./config/pages/equipment-catalogue.yaml
+  - $ref: ./config/pages/loans.yaml
+  - $ref: ./config/pages/loans-board.yaml
+  - $ref: ./config/pages/loans-late.yaml
+  - $ref: ./config/pages/loans-request.yaml
+  - $ref: ./config/pages/crew.yaml
+  - $ref: ./config/pages/locations.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  # The pages outside productions read: the public hire catalogue, the page
+  # where one opens an account, and her own hires.
+  - $ref: ./config/pages/hire.yaml
+  - $ref: ./config/pages/sign-up.yaml
+  - $ref: ./config/pages/hire-mine.yaml
+
+# Counts the visits of each page, on this server, with no cookie and no
+# outside service: an admin reads them in the console's Analytics page.
+analytics:
+  excludedPaths:
+    - /api/*
+
+# The crew can add the app to a phone's home screen and open it like an app.
+install:
+  shortName: Fieldnote
+  display: standalone
+
+# No vendor badge: the crew and the renters see the studio's own app, with
+# nothing in a corner over the grids.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's grid, catalogue and board listen to.
+components:
+  - $ref: ./library/block/equipment-toolbar.yaml
+  - $ref: ./library/block/loans-toolbar.yaml
+  - $ref: ./library/block/crew-toolbar.yaml
+  - $ref: ./library/block/locations-toolbar.yaml

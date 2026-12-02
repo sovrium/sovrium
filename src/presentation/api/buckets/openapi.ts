@@ -6,7 +6,11 @@
  */
 
 import { Schema } from 'effect'
-import { bucketUploadResponseSchema } from '@/domain/models/api/buckets'
+import {
+  bucketFileListQuerySchema,
+  bucketFileListResponseSchema,
+  bucketUploadResponseSchema,
+} from '@/domain/models/api/buckets'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import {
   effectJsonResponse,
@@ -27,6 +31,21 @@ const filenameParam = Schema.Struct({
 })
 
 const routes: readonly RouteSpec[] = [
+  {
+    method: 'get',
+    pathTemplate: '/api/buckets/{bucketName}/files',
+    summary: 'List the files you may download',
+    description:
+      'Lists, newest first and one page at a time, the files of a bucket that declares a download condition which that condition lets the caller download. A bucket without a download condition, the built-in system bucket and the avatar bucket are not listed, and answer 404 as an unknown bucket does. `public: true` does not open the listing.',
+    operationIdBase: 'listBucketFiles',
+    parameters: effectParameters(bucketFileListQuerySchema, 'query'),
+    responses: {
+      200: effectJsonResponse(bucketFileListResponseSchema, 'One page of files'),
+      400: errorResponse('Invalid listing query'),
+      404: errorResponse('Bucket not found, not listed, or not listed for this caller'),
+      500: errorResponse('Listing failed'),
+    },
+  },
   {
     method: 'get',
     pathTemplate: '/api/buckets/{bucketName}/files/{filename}',

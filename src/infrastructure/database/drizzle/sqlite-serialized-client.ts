@@ -16,7 +16,6 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import type { Changes, Database as BunSqlite, Statement } from 'bun:sqlite'
 import type { Logger, Query } from 'drizzle-orm'
-import type { QueryMetadata, WithCacheConfig } from 'drizzle-orm/cache/core/types'
 import type {
   SQLiteAsyncPreparedQueryConfig,
   SQLiteExecuteMethod,
@@ -203,9 +202,7 @@ class GatedSqliteSession extends SQLiteAsyncSession<'async', Changes> {
     mode: 'arrays' | 'objects' | 'raw',
     _prepare: boolean,
     executeMethod?: SQLiteExecuteMethod,
-    mapper?: (rows: unknown[]) => unknown,
-    queryMetadata?: QueryMetadata,
-    cacheConfig?: WithCacheConfig
+    mapper?: (rows: unknown[]) => unknown
   ): SQLiteAsyncPreparedQuery<PreparedConfig> {
     const { client, admit, logger } = this.options
     const statement: Statement = client.query(query.sql)
@@ -229,9 +226,6 @@ class GatedSqliteSession extends SQLiteAsyncSession<'async', Changes> {
       mapper,
       mode,
       logger,
-      undefined,
-      queryMetadata,
-      cacheConfig,
       // `paramsInErrors` stays off: bound values never ride on a `DrizzleQueryError`.
       undefined
     )
@@ -300,6 +294,22 @@ class GatedSqliteTransaction extends SQLiteAsyncTransaction<'async', Changes> {
 /** The drizzle client {@link makeSerializedSqliteClient} returns. */
 export type SerializedSqliteClient = SQLiteAsyncDatabase<'async', Changes> & {
   readonly $client: BunSqlite
+  /**
+   * `PRAGMA data_version` on this connection, read through the gate (so never
+   * inside another request's open transaction, where it would answer the
+   * value from that transaction's start) and NOT through the logger: it reads
+   * no row of any table, so no request's statement count includes it. The
+   * value changes when ANOTHER connection has committed since this one last
+   * asked; this connection's own writes and checkpoints never move it.
+   */
+  readonly $dataVersion: () => Promise<number>
+}
+
+/** The number `PRAGMA data_version` answered, read off its one row. */
+const dataVersionOf = (row: unknown): number => {
+  const value = (row as { readonly data_version?: unknown } | null)?.data_version
+  if (typeof value !== 'number') throw new TypeError('PRAGMA data_version answered no number')
+  return value
 }
 
 /**
@@ -320,5 +330,9 @@ export const makeSerializedSqliteClient = (
   const dialect = new SQLiteDialect({ codecs: bunSQLiteCodecs })
   const gate = makeSqliteConnectionGate()
   const session = new GatedSqliteSession({ client, dialect, logger, admit: gate.admit, gate })
-  return Object.assign(new SQLiteAsyncDatabase('async', dialect, session, {}), { $client: client })
+  const dataVersion = client.prepare('PRAGMA data_version')
+  return Object.assign(new SQLiteAsyncDatabase('async', dialect, session, {}), {
+    $client: client,
+    $dataVersion: () => gate.admit(() => dataVersionOf(dataVersion.get())),
+  })
 }

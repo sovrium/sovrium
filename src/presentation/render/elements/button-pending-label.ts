@@ -14,6 +14,9 @@ import type { Languages } from '@/domain/models/app/languages'
 /** The attribute the client runtime reads a pending button's word from. */
 export const PENDING_LABEL_ATTR = 'data-action-pending-label'
 
+/** The attribute an awaited automation button reads when its run outlasts the request. */
+const STARTED_LABEL_ATTR = 'data-on-started-message'
+
 /** The attribute a `crud` delete button reads its word from when it declares no `content`. */
 export const DELETE_LABEL_ATTR = 'data-action-delete-label'
 
@@ -48,13 +51,28 @@ function builtInPendingKey(action: Readonly<Record<string, unknown>>): string | 
 }
 
 /**
+ * An awaited automation button's words for a run answered `202`, still going
+ * past the request: the page says so in its language.
+ */
+function startedLabelAttribute(
+  action: Readonly<Record<string, unknown>>,
+  key: string,
+  resolve: (key: string) => string
+): Record<string, string> {
+  if (key !== 'action.running' || action['await'] !== true) return {}
+  return { [STARTED_LABEL_ATTR]: resolve('action.startedInBackground') }
+}
+
+/**
  * The in-flight word an action button reads while its request is open, resolved
  * on the server in the page language and stamped on the button: the action's
  * own `pendingLabel` (a `$t:` key resolved), else the built-in word for its
  * type. Empty for an action with no in-flight state. A `crud` delete button
  * also gets its resting word (`form.delete`), read when it declares no `content`,
  * the words of a refusal because the writes were too many (`rateLimit.retryIn`),
- * and those of any other failure (`form.operationFailed`).
+ * and those of any other failure (`form.operationFailed`). An awaited
+ * `automation` button also gets the words it shows when its run outlasts the
+ * request (`action.startedInBackground`).
  */
 export function buildPendingLabelAttribute(
   action: unknown,
@@ -74,6 +92,7 @@ export function buildPendingLabelAttribute(
         )
       : resolveInterpreterString(key, lang.currentLang, lang.languages)
   const resolve = (k: string) => resolveInterpreterString(k, lang.currentLang, lang.languages)
+  const started = startedLabelAttribute(record, key, resolve)
   const resting: Record<string, string> =
     key === 'form.deleting'
       ? {
@@ -85,5 +104,5 @@ export function buildPendingLabelAttribute(
           ),
         }
       : {}
-  return { [PENDING_LABEL_ATTR]: word, ...resting }
+  return { [PENDING_LABEL_ATTR]: word, ...started, ...resting }
 }

@@ -1,0 +1,122 @@
+# The meetings the team keeps. Each ritual is a section with what it is for,
+# and a toggle with how it runs, so the page reads in a minute and the detail
+# is one click away.
+name: wiki-rituals
+path: /wiki/rituals
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Team rituals · Larkspur Labs
+  description: The meetings we keep, and how each one runs.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Wiki }
+                  - { label: Team rituals }
+          # The page itself: the article at a reading measure, and from a wide
+          # screen up its outline beside it, built from the headings.
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] gap-12 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                element: article
+                props:
+                  className: flex min-w-0 max-w-[680px] flex-1 flex-col gap-4 text-[15px] leading-[1.7] text-foreground
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Team rituals
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: The meetings we keep, why we keep them, and how each one runs. The notes of every meeting are in Meeting notes.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Weekly sync
+                  - type: text
+                    element: p
+                    content: Monday, 30 minutes, the whole team. What shipped, what is stuck, what is next.
+                  - type: collapsible
+                    triggerLabel: How it runs
+                    children:
+                      - type: text
+                        element: p
+                        content: Each lead reads their project from the board in two minutes. Anything that needs more than that becomes a task with an owner.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Planning
+                  - type: text
+                    element: p
+                    content: Every other Wednesday, an hour. We pick the next projects and set their dates on the timeline.
+                  - type: collapsible
+                    triggerLabel: How it runs
+                    children:
+                      - type: text
+                        element: p
+                        content: Proposals are written in a project's brief beforehand. No brief, no slot.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Review
+                  - type: text
+                    element: p
+                    content: Fridays, as needed. Work in progress is shown, not described.
+                  # The meetings above as they fall this month, drawn by the
+                  # app's own calendar page, framed here.
+                  - type: iframe
+                    visibility: { roles: [admin, member] }
+                    props:
+                      src: /embeds/rituals-calendar
+                      title: Rituals calendar, the team's meetings this month
+                      aspectRatio: '4:3'
+                  - type: separator
+                  - type: text
+                    element: p
+                    content: No meeting without notes. Whoever runs it writes them, the same day, as a new meeting note.
+                  - type: link
+                    visibility: { roles: [admin, member] }
+                    props:
+                      href: /meetings
+                      className: font-medium text-primary underline-offset-2 hover:underline
+                    content: Open the meeting notes
+                  # The pages that link to this one, read from the config.
+                  - type: backlinks
+              - type: container
+                element: aside
+                props:
+                  aria-label: On this page
+                  className: hidden w-[200px] flex-none xl:block
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: mb-2 text-xs font-medium text-muted-foreground
+                    content: On this page
+                  - type: toc
+                    props:
+                      sticky: true

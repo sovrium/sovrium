@@ -18,8 +18,8 @@
 import { Effect } from 'effect'
 import { languageUniqueIndexStatement } from '../sql/sql-language-unique-indexes'
 import { planUniqueChanges, uniquePlanLines } from '../table-operations/unique-constraint-drift'
-import type { TableChange } from './schema-dry-run'
 import type { TransactionLike } from '../sql/sql-execution'
+import type { TableChange } from './schema-dry-run'
 import type { Table } from '@/domain/models/app/tables'
 
 /**

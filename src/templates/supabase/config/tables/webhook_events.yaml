@@ -1,0 +1,29 @@
+# What other systems tell the backend: a payment provider, the app store, a
+# monitoring check. The `record-event` automation writes one row per signed
+# call; only an admin reads them, in the operator console.
+id: 4
+name: webhook_events
+permissions:
+  read: [admin]
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+fields:
+  - id: 1
+    name: source
+    label: Source
+    type: single-line-text
+    required: true
+  - id: 2
+    name: event
+    label: Event
+    type: single-line-text
+    required: true
+  - id: 3
+    name: payload
+    label: Payload
+    type: long-text
+  - id: 4
+    name: received_at
+    label: Received
+    type: created-at

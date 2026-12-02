@@ -10,6 +10,7 @@ import { Effect } from 'effect'
 import {
   CrossDialectCopyFailure,
   SchemaBuildFailure,
+  type ArchivedUploadsInput,
   type SchemaBuildRequest,
 } from '@/application/ports/services/backup-workspace'
 import { copySqliteIntoPostgres } from '@/infrastructure/database/sqlite-to-postgres-copy'
@@ -83,15 +84,12 @@ const asCopyFailure = (cause: unknown): CrossDialectCopyFailure =>
       })
 
 /**
- * Copy the rows, naming the table, column and row a failure stopped at.
+ * Copy the rows, naming the table, column and row a failure stopped at, and
+ * answer the archived uploads the copy left in the backup.
  * Interrupting the copy aborts it between batches and waits until its
  * transaction has rolled back, so nothing it holds outlives it.
  */
-export const copyRows = (
-  sqlitePath: string,
-  databaseUrl: string,
-  uploads: ReadonlyMap<string, Uint8Array> | undefined
-) =>
+export const copyRows = (sqlitePath: string, databaseUrl: string, uploads: ArchivedUploadsInput) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
       const controller = new AbortController()
@@ -102,7 +100,12 @@ export const copyRows = (
     }),
     ({ copy }) =>
       Effect.tryPromise({ try: () => copy, catch: asCopyFailure }).pipe(
-        Effect.map((tables) => tables.reduce((total, table) => total + table.rows, 0))
+        Effect.map(({ tables, leftBehind, undescribed, folderStore }) => ({
+          rows: tables.reduce((total, table) => total + table.rows, 0),
+          leftBehind,
+          undescribed,
+          folderStore,
+        }))
       ),
     ({ controller, copy }) =>
       // effect-promise: total -- both branches of the settled copy resolve to undefined

@@ -1,0 +1,48 @@
+# Email and password sign-in, closed to strangers.
+#
+# A workflow writes into the studio's tables and calls the studio's services,
+# so nobody signs themselves up: the first administrator comes from
+# `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the first start (see
+# `.env.example`), and everyone else is added by an admin with
+# `sovrium admin create <email>`.
+#
+# Two roles: `member` works the leads, their tasks and the failures, and may
+# start the workflows the team shares (Score again, Book a discovery call);
+# `admin` may also delete records, reads the workflows and their run history,
+# and decides the approvals. Each table's `permissions` block says which is
+# which, so a new table states its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# (from the sign-in code page opened with no sign-in pending, for one) lands
+# here rather than on a page this app does not serve.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# API keys, so a tool (an AI client over MCP, a reporting script) acts as the
+# person whose key it holds, with her role and nothing more. Each person
+# creates and revokes her own on the Account page (/account, at the foot of
+# the sidebar).
+apiKeys: true
+
+# A second step at sign-in, with a code from an authenticator app and backup
+# codes for a lost phone. Each person turns it on or off for her own account
+# on the same Account page.
+twoFactor:
+  issuer: Bramblewood
+  backupCodes: true
+
+# Signing in with the studio's identity provider, as well as with a password.
+# The certificate comes from SSO_SAML_CERT; until it is set, the company
+# account button is not drawn. Replace the two addresses with your provider's.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.bramblewood.example/metadata
+      entryPoint: https://idp.bramblewood.example/sso/saml
+      cert: $env.SSO_SAML_CERT

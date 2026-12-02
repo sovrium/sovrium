@@ -1,0 +1,76 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Type stays on the faces the platform already self-hosts: no family is
+# pulled from a font CDN, which would leak every visitor's address to a third
+# party.
+#
+# A stock app is read many rows at a time, so it runs at the compact density
+# and leaves colour to the data: a category, a stock state. The one accent is
+# a tea green, used for the primary action, the current page and the focus
+# ring, and nowhere else.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+colors:
+  primary: oklch(0.47 0.09 160)
+  primary-foreground: oklch(0.985 0.004 160)
+  ring: oklch(0.6 0.09 160)
+
+darkColors:
+  primary: oklch(0.78 0.1 160)
+  primary-foreground: oklch(0.17 0.01 160)
+  ring: oklch(0.7 0.09 160)
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of options stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# The three steps are the platform's own values, written out so one number can
+# be tuned without restating the rest.
+density:
+  default: compact
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The sign-in page and the public catalogue are
+# read by people outside the team; everything else, the delivery form
+# included, is the team's working space. A page added later, by hand or by `sovrium import --pages`,
+# falls under "everything else" and needs no new line here.
+zones:
+  - pattern: /sign-in
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a visitor reads once.
+  - pattern: /catalogue
+    zone: public
+    voice:
+      avoid:
+        - No table, field or view vocabulary on a page a customer reads.
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a label, an empty state or an error message follows.
+voice:
+  personality:
+    - plain
+    - exact
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: Record delivery, Open, Export CSV.'
+    - 'Say record, never row: one word for one thing across the app.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+  avoid:
+    - No exclamation marks.
+    - No jargon the reader did not choose.
+  tone:
+    empty: Say what this view will hold, then the one action that fills it.
+    error: State what did not save and the one thing that fixes it.
+    destructive: Name the record and say that it does not come back.

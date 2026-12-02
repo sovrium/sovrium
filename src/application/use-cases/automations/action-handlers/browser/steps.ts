@@ -10,6 +10,7 @@ import { isAllowedHost } from '@/domain/models/app/automations/actions/browser/b
 import { pageShot } from './run-support'
 import { runVerbHealing } from './self-heal'
 import { stepTitle } from './step-values'
+import type { StepRequirements } from '../../run/types'
 import type {
   BrowserProgress,
   BrowserRunScope,
@@ -19,7 +20,6 @@ import type {
 } from './run-scope'
 import type { BrowserStep } from './settings'
 import type { VerbResult } from './step-actions'
-import type { StepRequirements } from '../../run/types'
 
 /**
  * Playing a `browser/run`'s steps, in order, one at a time.

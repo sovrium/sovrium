@@ -1,0 +1,119 @@
+# Every morning at 08:00, Paris time, one email with the last day's orders.
+#
+# A schedule, then six steps: work out when the last day started, ask the
+# database for the count and the sum of the orders since then, read what is
+# new in the paper mill's feed, have the AI model write one line about the
+# day, email the figures to the team, and keep a row in Digests so they
+# outlive the email.
+#
+# The summary is written only when an AI provider is set (AI_PROVIDER):
+# without one, the branch around it takes its empty side and the digest is
+# sent and kept with its figures alone.
+#
+# Cron expressions are five numeric fields; the time zone keeps 08:00 at
+# 08:00 through both clock changes. Change `to` to your team's inbox.
+name: morning-digest
+label: Every morning → digest
+description: Every day at 08:00, email the team the last day's orders and keep a copy in Digests.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 8 * * *'
+  timezone: Europe/Paris
+actions:
+  - name: since
+    type: date
+    operator: subtract
+    props:
+      input: '{{now}}'
+      days: 1
+  - name: totals
+    type: record
+    operator: aggregate
+    props:
+      table: orders
+      filter:
+        conditions:
+          - field: received_at
+            operator: greaterThanOrEqual
+            value: '{{since.instant}}'
+      aggregations:
+        - { field: total, op: count }
+        - { field: total, op: sum }
+  # What is new at the paper mill: its RSS feed, read every morning, kept to
+  # the items this workflow has not seen before. Until SUPPLIER_FEED_URL is
+  # set, the branch takes its empty side and the digest goes out without it.
+  - name: withSupplierFeed
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: feed-configured
+          condition:
+            conditions:
+              - field: $env.SUPPLIER_FEED_URL
+                operator: isNotEmpty
+          actions:
+            - name: readSupplierFeed
+              type: http
+              operator: readFeed
+              props:
+                url: $env.SUPPLIER_FEED_URL
+            - name: supplierNews
+              type: state
+              operator: filterNew
+              props:
+                input: '{{readSupplierFeed.items}}'
+                key: id
+                namespace: supplier-feed
+                initial: emit
+        - name: no-feed
+          actions: []
+  - name: withAi
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: ai-configured
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+          actions:
+            - name: summarise
+              type: ai
+              operator: generate
+              props:
+                prompt: 'In one short sentence for a shop team, sum up a day of {{totals.rows.0.total_count}} orders for {{totals.rows.0.total_sum}} euros.'
+                maxTokens: 80
+        # Without an AI provider the digest goes out with its figures alone.
+        - name: no-ai
+          actions: []
+  - name: emailTeam
+    type: email
+    operator: send
+    props:
+      to: team@birchandco.example
+      subject: 'Orders of the last day: {{totals.rows.0.total_count}} {{pluralize totals.rows.0.total_count "order"}} for {{formatCurrency (default totals.rows.0.total_sum 0) "EUR" "en-GB"}}'
+      body: |
+        <p>{{totals.rows.0.total_count}} {{pluralize totals.rows.0.total_count "order"}} came in
+        over the last day, for {{formatCurrency (default totals.rows.0.total_sum 0) "EUR" "en-GB"}}.
+        {{summarise.text}}</p>
+        {{#if supplierNews.items}}<p>New from the paper mill: {{#each supplierNews.items}}{{this.title}}. {{/each}}</p>{{/if}}
+        <p>Sign in and open Orders to pack them.</p>
+  - name: keepDigest
+    type: record
+    operator: create
+    props:
+      table: digests
+      data:
+        day: '{{today}}'
+        orders: '{{totals.rows.0.total_count}}'
+        revenue: '{{totals.rows.0.total_sum}}'
+        sent_to: team@birchandco.example
+        summary: '{{summarise.text}}'
+        # The day in one line, formatted for people: "12 orders for €1,323.50".
+        headline: '{{totals.rows.0.total_count}} {{pluralize totals.rows.0.total_count "order"}} for {{formatCurrency (default totals.rows.0.total_sum 0) "EUR" "en-GB"}}'
+        supplier_news: '{{#each supplierNews.items}}{{this.title}}. {{/each}}'

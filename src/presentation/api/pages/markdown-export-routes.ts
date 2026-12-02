@@ -43,6 +43,7 @@ import { matchContentDirIndexBasePath } from '@/domain/models/app/pages/content-
 import { deriveContentDirSlugFromRouteParams } from '@/domain/models/app/pages/content-dir-slug'
 import { isPublicPage } from '@/domain/models/app/pages/is-public'
 import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
+import { isPagePublishedIn } from '@/domain/models/app/pages/page-languages-service'
 import { isNoindexPage } from '@/domain/models/app/pages/sitemap-builder'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { varyOnAccept } from '@/presentation/api/runtime/vary'
@@ -196,6 +197,20 @@ const readReadableArticle = async (
 }
 
 /**
+ * Whether the page behind a twin answers this caller at this address: a
+ * language the page is not published in has no twin, as it has no page, and
+ * the page's own access applies (S1).
+ */
+const isTwinAnswered = (
+  app: App,
+  page: Page,
+  session: SessionInfo | undefined,
+  articlePath: string
+): boolean =>
+  isPagePublishedIn(page, app.languages, validateLanguageSubdirectory(app, articlePath)) &&
+  checkPageAccess(page.access, app, session, articlePath).allowed
+
+/**
  * Setup the per-page Markdown export route.
  *
  * Mounts a single fall-through handler that serves raw Markdown for
@@ -227,7 +242,7 @@ export function setupMarkdownExportRoutes(
     // S1: the `.md` twin inherits the article's page-level access. A denied
     // page 404s (anti-enumeration) instead of leaking the raw markdown.
     const session = config.getSession ? await config.getSession(c.req.raw.headers) : undefined
-    if (!checkPageAccess(match.page.access, app, session, articlePath).allowed) {
+    if (!isTwinAnswered(app, match.page, session, articlePath)) {
       return c.html(await config.renderNotFoundPage(app), 404)
     }
 

@@ -7,11 +7,13 @@
 
 import { Effect } from 'effect'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
-import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { withKeptCellColorsColumn } from '@/domain/models/app/tables/cell-colors-service'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
+import { runTableDdl } from '../schema/config-sql-statements'
 import { executeSQL, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { sqliteTranslatableCopyExpressions } from '../sql/sql-translatable-columns'
-import { generateCreateTableSQL, type TableDdlOptions } from './create-table-sql'
+import { type TableDdlOptions } from './create-table-sql'
+import { buildTempTableDDL, type ScopedConstraint } from './scratch-table-ddl'
 import {
   planHandMadeReplay,
   readHandMadeObjects,
@@ -162,13 +164,6 @@ const fetchColumnInfo = (
   })
 
 /**
- * One inline constraint the scratch table carries under a borrowed name: the
- * name the generator emitted (`canonical`) and the one the scratch table used
- * instead (`scoped`), so the swap can put back exactly the former.
- */
-type ScopedConstraint = { readonly canonical: string; readonly scoped: string }
-
-/**
  * Finalize table recreation by dropping the old table and renaming the temp
  * table.
  *
@@ -230,72 +225,6 @@ BEGIN
 END $$`
     )
   })
-
-/**
- * The table-prefixed constraint names in `ddl`, each with the scratch-table
- * name it is built under.
- *
- * A name is table-prefixed when it starts with the physical relation's name
- * or with the table's derived name — they differ for a view-backed table,
- * whose rows live in `<name>_base` while its constraints are named after
- * `<name>` (`orders_code_key`). Both kinds name catalog objects the live table
- * still holds while the scratch table is built (Postgres:
- * `relation "orders_code_key" already exists`), so both are re-scoped. The
- * longer prefix is tried first, so `orders_base_x` stays `…_temp_x`. Names
- * that are not table-prefixed (`check_<column>_<suffix>`) are per-table on
- * both dialects and stay as they are.
- */
-const scopeConstraintNames = (
-  ddl: string,
-  prefixes: readonly string[],
-  tempTableName: string
-): readonly ScopedConstraint[] => {
-  const byLength = [...new Set(prefixes)].toSorted((a, b) => b.length - a.length)
-  const names = new Set(Array.from(ddl.matchAll(/CONSTRAINT (\w+)/g), (match) => match[1] ?? ''))
-  return [...names].flatMap((canonical) => {
-    const prefix = byLength.find((candidate) => canonical.startsWith(`${candidate}_`))
-    return prefix === undefined
-      ? []
-      : [{ canonical, scoped: `${tempTableName}_${canonical.slice(prefix.length + 1)}` }]
-  })
-}
-
-/**
- * The `CREATE TABLE` DDL for the scratch table a recreate copies into, and the
- * constraint names it borrowed.
- *
- * Identical to the DDL the create path would emit for this table, with two
- * textual re-scopings applied: the table name, and every table-prefixed inline
- * constraint name (see {@link scopeConstraintNames}). Driven by the SAME
- * {@link TableDdlOptions} the fresh-create path takes — a recreate that fed the
- * generator anything less would not reproduce the table the create path would
- * have built — written for the engine of the migration connection `inputs.tx`.
- */
-const buildTempTableDDL = (
-  table: Table,
-  physicalTableName: string,
-  tempTableName: string,
-  inputs: TableDdlOptions & { readonly tx: TransactionLike }
-): { readonly ddl: string; readonly scopedConstraints: readonly ScopedConstraint[] } => {
-  const generated = generateCreateTableSQL(table, {
-    ...inputs,
-    dialect: inputs.tx.dialect,
-  }).replace(`CREATE TABLE IF NOT EXISTS ${physicalTableName}`, `CREATE TABLE ${tempTableName}`)
-  // Defense-in-depth (the idempotent schema re-initialisation rule fix #2): building the temp table under the live
-  // constraint names collides with the still-present live table's same-named
-  // backing index; `finalizeTableRecreation` restores the names after the swap.
-  const scopedConstraints = scopeConstraintNames(
-    generated,
-    [physicalTableName, sanitizeTableName(table.name)],
-    tempTableName
-  )
-  const scopedBy = new Map(scopedConstraints.map(({ canonical, scoped }) => [canonical, scoped]))
-  const ddl = generated.replace(/CONSTRAINT (\w+)/g, (clause, name: string) => {
-    const scoped = scopedBy.get(name)
-    return scoped === undefined ? clause : `CONSTRAINT ${scoped}`
-  })
-  return { ddl, scopedConstraints }
-}
 
 /**
  * Why a rebuild that would carry NO column of a populated table must stop.
@@ -362,16 +291,17 @@ export const recreateTableWithDataEffect = (
         ? yield* sqliteTranslatableCopyExpressions(tx, table, physicalTableName)
         : undefined
 
-    // Create temporary table with new schema
+    // The temp table; one that stopped keeping hand colours keeps their column, unread.
+    const kept = withKeptCellColorsColumn(table, existingColumns)
     const { ddl: createTableSQL, scopedConstraints } = yield* Effect.try({
-      try: () => buildTempTableDDL(table, physicalTableName, tempTableName, options),
+      try: () => buildTempTableDDL(kept, physicalTableName, tempTableName, options),
       catch: (error) =>
         new SQLExecutionError({
           message: `Failed to generate CREATE TABLE DDL for migration: ${String(error)}`,
           cause: error,
         }),
     })
-    yield* executeSQL(tx, createTableSQL)
+    yield* runTableDdl(tx, table, [createTableSQL])
 
     // Get new table column info and copy compatible data
     const newColumnInfo = yield* fetchColumnInfo(tx, tempTableName)

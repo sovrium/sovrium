@@ -1,0 +1,17 @@
+# The open tasks before this week's first visits, as approving those intakes
+# would have added them.
+records:
+  - key: k01
+    fields:
+      title: 'Prepare the first visit of Hana Kobayashi'
+      intake: '@patient_intake_responses.i05'
+      assignee: '@user:tomas.berg@brightwell.example'
+      due: '{{today}}'
+      done: false
+  - key: k02
+    fields:
+      title: 'Prepare the first visit of Owen Gallagher'
+      intake: '@patient_intake_responses.i08'
+      assignee: '@user:amara.osei@brightwell.example'
+      due: '{{today+2d}}'
+      done: false

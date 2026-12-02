@@ -35,7 +35,7 @@ export const ComparisonOperatorSchema = Schema.Literals([
     identifier: 'ComparisonOperator',
     title: 'Comparison Operator',
     description:
-      'Operator for comparing values in filter conditions. `in` keeps a value that is one of a list and `notIn` one that is none of it; a missing value is in no list and outside none. `matches` tests a regular expression and is refused in the filter of a record step, which runs in the database.',
+      'Operator for comparing values in filter conditions. `in` keeps a value that is one of a list and `notIn` one that is none of it; a missing value is in no list and outside none. `matches` tests a regular expression, case as written, on a linear-time pattern matcher within a fixed time budget, over at most 32,768 characters of text: literals, classes, \\d \\w \\s, ., anchors, groups, alternation and quantifiers, in at most 256 characters. A pattern written in the config that uses a back-reference, look-around or a Unicode property is refused when the config loads, with a way to rewrite it; a condition that cannot be judged at run time fails its step, naming the condition and the reason. `matches` is refused in the filter of a record step, which runs in the database.',
   })
 )
 

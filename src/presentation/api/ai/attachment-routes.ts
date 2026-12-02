@@ -13,7 +13,7 @@ import {
 } from '@/application/use-cases/ai/chat-attachments'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
-import { isInlineSafeImageMime } from '@/domain/kernel/identity/mime-types'
+import { servedDisposition } from '@/domain/kernel/identity/mime-types'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
 import {
   chatAttachmentUploadQuerySchema,
@@ -28,6 +28,7 @@ import {
 } from '@/domain/models/app/pages/components/component-types/ai/ai-chat-attachments-validation'
 import { checkPersonAiRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { logError } from '@/infrastructure/logging/logger'
+import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -204,19 +205,16 @@ const handleRead = (c: Context) =>
           )
         }
         const { record, bytes } = result.success
-        // Only a PDF and a raster image are previewed inline: an SVG carries script,
-        // so it is downloaded, and every answer keeps the stored-file CSP.
-        const inline =
-          record.mimeType === 'application/pdf' || isInlineSafeImageMime(record.mimeType)
+        // A PDF and a raster image are previewed inline only when the stored type
+        // and the name agree; anything else, an SVG included, is downloaded, and
+        // every answer keeps the stored-file CSP.
+        const disposition = servedDisposition(record.name, record.mimeType, { pdf: true })
         return new Response(Uint8Array.from(bytes), {
           status: 200,
           headers: {
             'Content-Type': record.mimeType,
             'Content-Length': String(bytes.length),
-            'Content-Disposition': buildContentDisposition(
-              record.name,
-              inline ? 'inline' : 'attachment'
-            ),
+            'Content-Disposition': buildContentDisposition(record.name, disposition),
             'Content-Security-Policy': UNTRUSTED_FILE_CSP,
             'X-Content-Type-Options': 'nosniff',
             'Cache-Control': 'private, no-store',
@@ -231,7 +229,8 @@ export function chainAiChatAttachmentRoutes(honoApp: Hono, app: App): Hono {
   return honoApp
     .post(
       '/api/ai/chat/attachments',
-      acceptsUploadBody((c: Context) => handleUpload(c, app))
+      // A file, as multipart form data: the one body this AI route takes that is not JSON.
+      acceptsFormBody(acceptsUploadBody((c: Context) => handleUpload(c, app)))
     )
     .get('/api/ai/chat/attachments/:attachmentId', (c) => handleRead(c))
 }

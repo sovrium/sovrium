@@ -8,3 +8,4 @@
 export * from './notification-action'
 
 export * from './create'
+export * from './sms'

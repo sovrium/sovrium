@@ -12,7 +12,7 @@ import { coreFields } from '../modules/core'
 import { responsiveFields } from '../modules/responsive'
 import { visibilityFields } from '../modules/visibility'
 import { SidebarBadgeSourceSchema } from './sidebar-badge-source'
-import { SidebarActionSchema, sidebarShellFields } from './sidebar-shell'
+import { SidebarActionSchema, SidebarDrawerSchema, sidebarShellFields } from './sidebar-shell'
 import { SidebarGroupSourceSchema, SidebarItemSourceSchema } from './sidebar-source'
 
 export const SidebarTypeLiteral = Schema.Literal('sidebar')
@@ -162,8 +162,7 @@ const sidebarEntryFields = {
    *
    * The match runs server-side; the marked entry carries `aria-current="page"`,
    * which is what makes "where am I" answerable by a screen reader rather than
-   * by a colour alone. It is re-run on the client only when the sidebar opts in
-   * with `trackNavigation`.
+   * by a colour alone. It is re-run on the client on every move inside the app.
    *
    * It needs a destination to match, so declaring it on a top-level entry that
    * omits `href` is refused at boot rather than ignored: that row is a toggle
@@ -677,66 +676,8 @@ export const SidebarRailSchema = Schema.Struct({
 /** @public */
 export type SidebarRail = Schema.Schema.Type<typeof SidebarRailSchema>
 
-/**
- * The sidebar folds into a DRAWER behind a menu button below a breakpoint.
- *
- * On a phone a sidebar of any width costs the reader the page it sits beside,
- * and a rail still spends a column the screen does not have. The drawer takes
- * the navigation out of the layout entirely and puts one button in its place:
- * pressing it opens the same groups as a modal panel over the page, and
- * closing it — Escape, the backdrop, or following a link — hands focus back to
- * the button. At the breakpoint and above, nothing changes: the sidebar renders
- * inline exactly as it does without the key.
- *
- * ─── IT COMPOSES WITH `rail`, AND THE ORDER IS CHECKED ─────────────────────
- *
- * A console may want the full sidebar on a desktop, a rail on a laptop and a
- * drawer on a phone. That reads as `rail: { below: xl }` with
- * `drawer: { below: md }`: the drawer owns the narrowest range, the rail the one
- * above it. A drawer whose breakpoint is at or above the rail's would own every
- * width the rail was declared for, so the rail could never render — a key that
- * decodes and does nothing. That pairing is refused at boot rather than
- * accepted and ignored.
- *
- * ─── THE BUTTON NEEDS A NAME ───────────────────────────────────────────────
- *
- * The one control the reader sees below the breakpoint is the menu button, and
- * an icon-only button is announced by its accessible name alone. `label` is that
- * name, translatable like every other sidebar label; omitted, it reads "Menu".
- */
-export const SidebarDrawerSchema = Schema.Struct({
-  /**
-   * The breakpoint at which the inline sidebar returns.
-   *
-   * A strict lower bound, read the way `rail.below` is: the drawer applies at
-   * every width BELOW it. `mobile` is refused for the same reason it is refused
-   * there — "below the base" is the empty range, and a drawer that can never
-   * apply is not a narrower drawer.
-   */
-  below: Schema.Literals(['sm', 'md', 'lg', 'xl', '2xl']).annotate({
-    description:
-      'Breakpoint at and above which the sidebar renders inline; below it the sidebar folds into a sheet behind a menu button',
-    examples: ['md', 'lg'],
-  }),
-  /** Accessible name of the menu button, or a `$t:` translation key */
-  label: Schema.optional(
-    Schema.String.pipe(
-      Schema.annotate({
-        description:
-          'Accessible name of the button that opens the sheet; accepts a $t: translation key (default: "Menu")',
-        examples: ['Menu', '$t:nav.menu'],
-      }),
-      Schema.check(Schema.isMinLength(1))
-    )
-  ),
-}).annotate({
-  identifier: 'SidebarDrawer',
-  title: 'Sidebar Drawer',
-  description: 'Folds the sidebar into a sheet opened by a menu button below the named breakpoint',
-})
-
-/** @public */
-export type SidebarDrawer = Schema.Schema.Type<typeof SidebarDrawerSchema>
+/** The drawer is the shell's, beside the trigger: see `sidebar-shell.ts`. */
+export { SidebarDrawerSchema, type SidebarDrawer } from './sidebar-shell'
 
 export const sidebarFields = {
   ...coreFields,
@@ -824,54 +765,6 @@ export const sidebarFields = {
     SidebarDrawerSchema.annotate({
       description:
         'Fold the sidebar into a sheet opened by a menu button below the named breakpoint; omitted, it stays in the layout at every width',
-    })
-  ),
-  /**
-   * Re-derive the current-entry mark on the CLIENT after a same-document
-   * navigation.
-   *
-   * `aria-current="page"` is resolved server-side, which is correct and
-   * sufficient for an app whose every navigation is a page load. An app that
-   * swaps its content region in place leaves the sidebar mounted and the
-   * server's mark frozen on the page the reader has already left — so the one
-   * element that answers "where am I" becomes the one element that is wrong.
-   *
-   * Opt-in rather than always-on: it costs a client island, and an app doing
-   * only full page loads gains nothing from it.
-   *
-   * The mark moves on `popstate` (browser back / forward) and on the documented
-   * `sovrium:navigated` event an in-app swapper dispatches on `document` once
-   * `window.location` already reflects the new path. A disclosure whose section
-   * becomes current opens with it, and never closes on its own.
-   */
-  trackNavigation: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        'Re-derive the current-entry mark on the client after a same-document navigation (default: false)',
-    })
-  ),
-  /**
-   * Turn a click on an in-app link into a content swap instead of a page load.
-   *
-   * On by default; `false` opts this sidebar out. A plain left click on a same-
-   * origin link fetches only the destination's `<main id="main-content">` and
-   * replaces the current one in place: the document, the client runtime and the
-   * data cache survive, so a table or board already seen renders its rows at
-   * once on return and refreshes in the background; the region's inline scripts
-   * run once. The sidebar sits inside that region, so it comes back from the
-   * server with the right entry marked — `trackNavigation` is not needed.
-   *
-   * A link still loads the whole document when the destination declares
-   * `scripts`, sets `presence: true`, or uses a record-bound `layout.sidebar`.
-   * A link carrying `data-no-spa`, opening a new tab, downloading, or modified
-   * by a key is never intercepted; `sovrium:navigated` follows every swap. A
-   * static build (`sovrium build`) reads the option left unset as off, since a
-   * static host answers no partial request; an explicit `true` keeps the swap.
-   */
-  clientSideNavigation: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        "Swap only the page's main content region on an in-app link click instead of reloading the document, keeping loaded data on screen across navigations (default: true; false opts this sidebar out; a static build treats it unset as false). Pages declaring scripts, presence, or a layout sidebar still load in full",
     })
   ),
 } as const

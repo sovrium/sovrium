@@ -18,8 +18,8 @@
  * The per-row expansion lives in `data-source-rows.ts`, which calls in per row.
  */
 
-import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { mapStringsFillingEndpoints } from '@/domain/kernel/url/endpoint-value'
 import { substituteRecordInFilter } from '@/domain/models/app/pages/record-filter-substitution-service'
 import {
   substituteRecordVars,
@@ -37,6 +37,12 @@ import {
 } from './component-rewrite'
 import { walkComponentSlots, type ComponentListEntry } from './component-slot-walk'
 import { drawsOwnRows } from './nested-row-lists'
+import {
+  readerZoneSegmentsOf,
+  withReaderZoneChildren,
+  withReaderZoneContent,
+  type SubstitutedContent,
+} from './reader-zone-substitution'
 import { fillAuthorTag } from './record-address-attributes'
 import { withControlRecord } from './record-control-binding'
 import { recordDisplayOf } from './record-display-labels'
@@ -127,7 +133,7 @@ const escapeRecordValueForHtml = escapeHtmlAttribute
 export function substituteRecordInContent(
   content: Content,
   record: Record<string, unknown>
-): { readonly content: Content; readonly forcePlainText: boolean } {
+): SubstitutedContent {
   return substituteScopesInContent(content, { record })
 }
 
@@ -140,29 +146,26 @@ export function substituteRecordInContent(
 export function substituteScopesInContent(
   content: Content,
   scopes: Readonly<Record<string, Readonly<Record<string, unknown>>>>
-): { readonly content: Content; readonly forcePlainText: boolean } {
+): SubstitutedContent {
   if (typeof content !== 'string') return { content, forcePlainText: false }
   const text = withScopesText(scopes)
   if (templateIsAuthorHtml(content)) {
     // A tag keeps the stored value (an attribute is an address or a value);
-    // only the text between tags is prose.
-    // An address the record would open is held to a web address or a site path.
-    const fill = (part: string) =>
-      part.startsWith('<')
-        ? fillAuthorTag(part, scopes, escapeRecordValueForHtml)
-        : substituteScopedVars(part, text, escapeRecordValueForHtml)
+    // only the text between tags is prose. An address the record would open is
+    // held to a web address or a site path, wherever the browser reads one.
     return {
-      content: content
-        .split(/(<[^>]*>)/)
-        .map(fill)
-        .join(''),
+      content: fillAuthorTag(content, scopes, escapeRecordValueForHtml, text),
       forcePlainText: false,
     }
   }
   const substituted = substituteScopedVars(content, text)
   // Only flag the case that would actually flip the sink — an author TEXT
   // template whose substituted result now begins with `<`.
-  return { content: substituted, forcePlainText: templateIsAuthorHtml(substituted) }
+  return {
+    content: substituted,
+    forcePlainText: templateIsAuthorHtml(substituted),
+    readerZone: readerZoneSegmentsOf(content, text),
+  }
 }
 
 /** Adds the plain-text pin to a component's props when the sink would flip. */
@@ -171,6 +174,13 @@ export const withPlainTextPin = (
   forcePlainText: boolean
 ): RenderProps | undefined =>
   forcePlainText ? { ...(props ?? {}), [CONTENT_PLAIN_TEXT_ATTR]: true } : props
+
+/** {@link withPlainTextPin} and the content's local-moment segments, from one substitution. */
+export const withContentPins = (
+  props: RenderProps | undefined,
+  resolved: SubstitutedContent
+): RenderProps | undefined =>
+  withReaderZoneContent(withPlainTextPin(props, resolved.forcePlainText), resolved.readerZone)
 
 /** Has an earlier pass already pinned this component's content to the text branch? */
 export const hasPlainTextPin = (props: unknown): boolean =>
@@ -204,13 +214,14 @@ export const hasPlainTextPin = (props: unknown): boolean =>
  * nothing, and the card renders empty with no error anywhere — which is exactly
  * how this was found.
  *
- * Additive by construction: a `system` binding written before nesting existed
- * carries no `$record.` at all, so the walk is a no-op on every shipped page.
+ * Each record value fills the endpoint as ONE value (`mapStringsFillingEndpoints`),
+ * and a binding with no `$record.` at all is left as written.
  */
 const substituteRecordInSystemBinding = <T extends object>(
   system: T,
   record: Record<string, unknown>
-): T => mapStringsDeep(system, (value) => substituteRecordVars(value, record)) as T
+): T =>
+  mapStringsFillingEndpoints(system, (text, fill) => substituteRecordVars(text, record, fill)) as T
 
 export function substituteRecordInDataSource(
   binding: ComponentBinding,
@@ -280,12 +291,16 @@ export function substituteRecordInComponent(
   const children = component.children ?? []
   return rewriteComponent(component, {
     ...typedFields,
-    props: withControlRecord(
-      component,
-      withPlainTextPin(
-        component.props ? substituteRecordInProps(component.props, record) : component.props,
-        resolvedContent.forcePlainText
+    props: withReaderZoneChildren(
+      withControlRecord(
+        component,
+        withContentPins(
+          component.props ? substituteRecordInProps(component.props, record) : component.props,
+          resolvedContent
+        ),
+        record
       ),
+      withheld ? [] : children,
       record
     ),
     content: resolvedContent.content,

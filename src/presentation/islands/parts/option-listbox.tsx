@@ -53,6 +53,12 @@ interface OptionListboxProps {
   readonly activeIndex?: number
   /** Prefix of each option's id, so the combobox can point at the highlighted one. */
   readonly optionIdPrefix?: string
+  /**
+   * The word said while a new search is out (« Searching… »): the list is busy
+   * and the word sits under the candidates it keeps meanwhile. An empty list
+   * says it in its `emptyLabel` instead.
+   */
+  readonly searching?: string | undefined
 }
 
 // The row's WELL marks the selection and the weight distinguishes it from a row
@@ -122,13 +128,44 @@ export function OptionListbox({
   multiple,
   activeIndex = -1,
   optionIdPrefix,
+  searching,
 }: OptionListboxProps): ReactElement {
   const highlighting = !multiple && activeIndex >= 0
+  return (
+    <>
+      <OptionList
+        {...{ candidates, selected, onToggle, emptyLabel, ariaLabel, multiple, optionIdPrefix }}
+        highlightedIndex={highlighting ? activeIndex : undefined}
+        busy={searching !== undefined}
+      />
+      {searching !== undefined && candidates.length > 0 && (
+        <p className={`${computeTableEditorLabelClasses()} px-2 py-1`}>{searching}</p>
+      )}
+    </>
+  )
+}
+
+/** The listbox itself: its candidates, or the word for an empty list. */
+function OptionList({
+  candidates,
+  selected,
+  onToggle,
+  emptyLabel,
+  ariaLabel,
+  multiple,
+  optionIdPrefix,
+  highlightedIndex,
+  busy,
+}: Omit<OptionListboxProps, 'activeIndex' | 'searching'> & {
+  readonly highlightedIndex: number | undefined
+  readonly busy: boolean
+}): ReactElement {
   return (
     <ul
       role="listbox"
       aria-label={ariaLabel}
       {...(multiple && { 'aria-multiselectable': true })}
+      {...(busy && { 'aria-busy': true })}
       // LAYOUT only: the surface, the border and the elevation belong to the
       // editor popover this list is rendered into, so a picker that hangs a
       // link-count strip below the list draws one box rather than two.
@@ -143,7 +180,7 @@ export function OptionListbox({
             candidate={candidate}
             id={optionIdPrefix === undefined ? undefined : `${optionIdPrefix}-${index}`}
             chosen={selected.includes(candidate.value)}
-            highlighted={highlighting ? index === activeIndex : undefined}
+            highlighted={highlightedIndex === undefined ? undefined : index === highlightedIndex}
             onToggle={onToggle}
           />
         ))

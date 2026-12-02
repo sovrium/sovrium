@@ -16,7 +16,7 @@
  *   - a loop the config SHOWS — an automation whose write re-fires its own
  *     trigger — is refused at validation (`record-loop-validation.ts`);
  *   - a cycle it cannot show — two automations re-writing each other's
- *     tables — stops here, at {@link MAX_RECORD_EVENT_DEPTH}: the step that
+ *     tables — stops here, at `MAX_RECORD_EVENT_DEPTH` (`record-event-depth.ts`): the step that
  *     would start a run one level deeper fails, naming the limit, instead of
  *     writing. Its run is failed and says why in run history.
  *
@@ -30,16 +30,17 @@
  * Built by the orchestrator (`run-automation.ts`) and handed to every step.
  */
 
+import { Effect } from 'effect'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
-import { triggersOfType } from '@/domain/models/app/automations/trigger-entries-service'
-import { isReadonlyComputedFieldType } from '@/domain/models/app/tables/fields/field'
+import { mailOriginForChild } from '@/domain/models/app/automations/mail-origin-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { triggerRecordEventAutomations } from '../trigger-record-event'
+import { keepEventChainWrite } from './chain-writes-record'
+import { isRecordEventWatched as isWatched, recordEventLoopRefusal } from './record-event-depth'
 import type { CommentEventChannel } from './comment-event-channel'
 import type { SignatureEventChannel } from './signature-event-channel'
 import type { StepContext } from './types'
-import type { App } from '@/domain/models/app'
 
 /** One write an automation step made, as the record triggers read it. */
 export interface RecordWriteEvent {
@@ -76,94 +77,44 @@ export interface RecordEventChannel {
   readonly signatures?: SignatureEventChannel // the same depth, for the signing requests a step moves
 }
 
-/**
- * How many automation writes a chain of record events may cross. A run started
- * by a person's write is at depth 0; a step of a run at this depth may not
- * write into a table whose record automations it would start.
- */
-export const MAX_RECORD_EVENT_DEPTH = 4
-
-/** Fields the engine stamps on a write, whatever the step names. */
-const SYSTEM_STAMPED_TYPES: ReadonlySet<string> = new Set([
-  'updated-at',
-  'updated-by',
-  'created-at',
-  'created-by',
-  'deleted-at',
-  'deleted-by',
-])
-
-/**
- * Whether an update naming `fields` may change `watched` in `tableName`: it
- * names it, or the field is not one a step writes directly — a formula, a
- * lookup, a rollup, a count or an autonumber derives from other fields, an
- * authorship or timestamp field is stamped by the engine, and an undeclared
- * name cannot be judged. Erring towards "may change" keeps the depth limit a
- * limit: a watched field a write changes without naming it still stops the loop.
- */
-const mayChange = (
-  app: App,
-  tableName: string,
-  fields: readonly string[],
-  watched: string
-): boolean => {
-  if (fields.includes(watched)) return true
-  const declared = app.tables
-    ?.find((table) => table.name === tableName)
-    ?.fields.find((field) => field.name === watched)
-  if (declared === undefined) return true
-  return isReadonlyComputedFieldType(declared.type) || SYSTEM_STAMPED_TYPES.has(declared.type)
-}
-
-/**
- * True when some record automation of `app` fires on `event` in `tableName`.
- *
- * `fields` narrows an update to the fields it writes: an update trigger
- * declaring `watchFields` fires only when one of them may change (see
- * {@link mayChange}), and one with no `watchFields` watches every field.
- * Omitted, any update is watched.
- */
-const isWatched = (
-  app: App,
-  tableName: string,
-  event: RecordWriteEvent['event'],
-  fields?: readonly string[]
-): boolean =>
-  (app.automations ?? []).some((automation) =>
-    triggersOfType(automation, 'record').some((trigger) => {
-      if (trigger.table !== tableName) return false
-      if (!trigger.events.includes(event)) return false
-      const { watchFields } = trigger
-      if (event !== 'update' || fields === undefined || watchFields === undefined) return true
-      return watchFields.some((field) => mayChange(app, tableName, fields, field))
-    })
-  )
-
 /** What the channel reads from the run it belongs to. */
 type ChannelContext = Pick<StepContext, 'app' | 'automation' | 'recordEventDepth' | 'runProgram'>
+
+/** The mail mark the runs a marked run's write starts carry; none for an unmarked run. */
+const mailOriginOfEvent = (ctx: ChannelContext) => {
+  const mailOrigin = mailOriginForChild(ctx.automation.mailOrigin, ctx.automation.runId)
+  return mailOrigin === undefined ? {} : { mailOrigin }
+}
 
 /** Build the record-event channel for one run. */
 export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel => ({
   watches: (tableName, event) => isWatched(ctx.app, tableName, event),
   refusal: (tableName, event, fields) =>
-    ctx.recordEventDepth >= MAX_RECORD_EVENT_DEPTH && isWatched(ctx.app, tableName, event, fields)
-      ? `Stopped a record-event loop: this ${event} in '${tableName}' would start its record automations ${String(ctx.recordEventDepth + 1)} automation writes deep, past the depth limit of ${String(MAX_RECORD_EVENT_DEPTH)}.`
-      : undefined,
+    recordEventLoopRefusal(ctx.app, ctx.recordEventDepth, tableName, {
+      event,
+      ...(fields === undefined ? {} : { fields }),
+    }),
   dispatch: (write) => {
     if (!isWatched(ctx.app, write.tableName, write.event)) return
-    const program = triggerRecordEventAutomations({
-      app: ctx.app,
-      tableName: write.tableName,
-      event: write.event,
-      record: { ...write.record },
-      ...(write.previousRecord === undefined
-        ? {}
-        : { previousRecord: { ...write.previousRecord } }),
-      // No person made this write: the run it starts names the system as its user.
-      requester: { id: SYSTEM_USER_ID, role: SYSTEM_USER_ID },
-      ...(ctx.automation.userId === undefined ? {} : { userId: ctx.automation.userId }),
-      depth: ctx.recordEventDepth + 1,
-    })
+    const program = Effect.andThen(
+      // The written record joins a mail chain's set before the automations it fires read it.
+      keepEventChainWrite(ctx.automation, write.tableName, write.record),
+      triggerRecordEventAutomations({
+        app: ctx.app,
+        tableName: write.tableName,
+        event: write.event,
+        record: { ...write.record },
+        ...(write.previousRecord === undefined
+          ? {}
+          : { previousRecord: { ...write.previousRecord } }),
+        // No person made this write: the run it starts names the system as its user.
+        requester: { id: SYSTEM_USER_ID, role: SYSTEM_USER_ID },
+        ...(ctx.automation.userId === undefined ? {} : { userId: ctx.automation.userId }),
+        depth: ctx.recordEventDepth + 1,
+        // The mark travels with the event, never with the record.
+        ...mailOriginOfEvent(ctx),
+      })
+    )
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
     ctx.runProgram(AutomationFiberBridge.use((bridge) => bridge.trackBackground(program))).then(
       () => undefined,

@@ -13,6 +13,7 @@
 
 import { Chunk } from 'effect'
 import { shiftDay, type IcsTime } from './icalendar'
+import { isKnownZone, wallClockToEpoch, zoneReading, type ZoneReading } from './icalendar-zones'
 
 // ---------------------------------------------------------------------------
 // Reader
@@ -44,7 +45,7 @@ export type IcsReadResult =
   | { readonly ok: false; readonly reason: 'not-a-calendar' }
 
 /** One parsed content line. */
-interface ContentLine {
+export interface ContentLine {
   readonly name: string
   readonly params: Readonly<Record<string, string>>
   readonly value: string
@@ -55,7 +56,7 @@ interface ContentLine {
  * previous line. One pass over the body, whatever its size — a feed is text a
  * stranger wrote, so nothing here may grow faster than its length.
  */
-const unfoldLines = (body: string): readonly string[] =>
+export const unfoldLines = (body: string): readonly string[] =>
   body
     .replace(/^\uFEFF/, '')
     .replace(/(?:\r\n|\n|\r)[ \t]/g, '')
@@ -72,7 +73,7 @@ const CONTENT_LINE_HEAD = /^(?:[^":]|"[^"]*")*:/
 const HEAD_SEGMENT = /(?:[^";]|"[^"]*")+/g
 
 /** Split `name *(";" param) ":" value`, parameter values unquoted, names upper-cased. */
-const parseContentLine = (line: string): ContentLine | undefined => {
+export const parseContentLine = (line: string): ContentLine | undefined => {
   const head = CONTENT_LINE_HEAD.exec(line)?.[0]
   if (head === undefined || head.startsWith(';')) return undefined
   const [name, ...rawParams] = head.slice(0, -1).match(HEAD_SEGMENT) ?? []
@@ -95,58 +96,17 @@ export const unescapeIcsText = (value: string): string =>
     escaped === 'n' || escaped === 'N' ? '\n' : escaped
   )
 
-/** Whether `Intl` knows `zone` as a time zone. */
-const isKnownZone = (zone: string): boolean => {
-  try {
-    return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone !== ''
-  } catch {
-    return false
-  }
-}
-
-/** The offset of `zone` from UTC at `epochMs`, in milliseconds. */
-const zoneOffsetMs = (epochMs: number, zone: string): number => {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(epochMs)
-  const read = (type: string): number => Number(parts.find((part) => part.type === type)?.value)
-  const asUtc = Date.UTC(
-    read('year'),
-    read('month') - 1,
-    read('day'),
-    read('hour'),
-    read('minute'),
-    read('second')
-  )
-  return asUtc - Math.floor(epochMs / 1000) * 1000
-}
-
-/** The instant a wall-clock time names in `zone`. */
-export const wallClockToEpoch = (wallUtcMs: number, zone: string): number => {
-  const first = wallUtcMs - zoneOffsetMs(wallUtcMs, zone)
-  return wallUtcMs - zoneOffsetMs(first, zone)
-}
-
-/** The day (`YYYY-MM-DD`) an instant falls on at the wall clock of `zone`. */
-export const dayInZone = (epochMs: number, zone: string): string =>
-  new Date(epochMs + zoneOffsetMs(epochMs, isKnownZone(zone) ? zone : 'UTC'))
-    .toISOString()
-    .slice(0, 10)
-
 const DATE_PATTERN = /^(\d{4})(\d{2})(\d{2})$/
 const DATE_TIME_PATTERN = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/
 
 /** The zone a non-UTC date-time is read in: its known `TZID`, else the default, else UTC. */
-const zoneFor = (tzid: string | undefined, defaultTimeZone: string | undefined): string => {
-  if (tzid !== undefined && isKnownZone(tzid)) return tzid
-  if (defaultTimeZone !== undefined && isKnownZone(defaultTimeZone)) return defaultTimeZone
+const zoneFor = (
+  tzid: string | undefined,
+  defaultTimeZone: string | undefined,
+  reading: ZoneReading
+): string => {
+  if (tzid !== undefined && isKnownZone(tzid, reading)) return tzid
+  if (defaultTimeZone !== undefined && isKnownZone(defaultTimeZone, reading)) return defaultTimeZone
   return 'UTC'
 }
 
@@ -155,7 +115,7 @@ const zoneFor = (tzid: string | undefined, defaultTimeZone: string | undefined):
  * day. `Date.UTC` would roll February 30 over to March and read a year below
  * 100 as 19xx, so the day is set on its own and must come back unchanged.
  */
-const midnightUtcOf = (year: number, month: number, day: number): number | undefined => {
+export const midnightUtcOf = (year: number, month: number, day: number): number | undefined => {
   const at = new Date(0)
   const ms = at.setUTCFullYear(year, month - 1, day)
   return !Number.isNaN(ms) &&
@@ -182,7 +142,11 @@ const wallClockOf = (match: Readonly<RegExpExecArray>): number | undefined => {
 }
 
 /** A `DATE` or `DATE-TIME` value, or `undefined` when it is not one. */
-const parseTime = (line: ContentLine, defaultTimeZone: string | undefined): IcsTime | undefined => {
+export const parseTime = (
+  line: ContentLine,
+  defaultTimeZone: string | undefined,
+  reading: ZoneReading = zoneReading()
+): IcsTime | undefined => {
   const value = line.value.trim()
   const day = DATE_PATTERN.exec(value)
   if (day !== null) {
@@ -194,8 +158,8 @@ const parseTime = (line: ContentLine, defaultTimeZone: string | undefined): IcsT
   const wall = match === null ? undefined : wallClockOf(match)
   if (match === null || wall === undefined) return undefined
   if (match[7] === 'Z') return { kind: 'date-time', epochMs: wall, timeZone: 'UTC' }
-  const zone = zoneFor(line.params['TZID'], defaultTimeZone)
-  return { kind: 'date-time', epochMs: wallClockToEpoch(wall, zone), timeZone: zone }
+  const zone = zoneFor(line.params['TZID'], defaultTimeZone, reading)
+  return { kind: 'date-time', epochMs: wallClockToEpoch(wall, zone, reading), timeZone: zone }
 }
 
 const DURATION_PATTERN = /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/
@@ -250,11 +214,12 @@ const textOf = (props: ReadonlyMap<string, ContentLine>, name: string): string |
  */
 const timesOf = (
   props: ReadonlyMap<string, ContentLine>,
-  defaultTimeZone: string | undefined
+  defaultTimeZone: string | undefined,
+  reading: ZoneReading
 ): { readonly start: IcsTime; readonly end: IcsTime | undefined } | undefined => {
   const read = (name: string): IcsTime | 'absent' | undefined => {
     const line = props.get(name)
-    return line === undefined ? 'absent' : parseTime(line, defaultTimeZone)
+    return line === undefined ? 'absent' : parseTime(line, defaultTimeZone, reading)
   }
   const start = read('DTSTART')
   const end = read('DTEND')
@@ -269,10 +234,11 @@ const timesOf = (
 /** One event, or `undefined` when its start, end or duration cannot be read. */
 const readEvent = (
   lines: readonly ContentLine[],
-  defaultTimeZone: string | undefined
+  defaultTimeZone: string | undefined,
+  reading: ZoneReading
 ): IcsReadEvent | undefined => {
   const props = byName(lines)
-  const times = timesOf(props, defaultTimeZone)
+  const times = timesOf(props, defaultTimeZone, reading)
   if (times === undefined) return undefined
   return {
     uid: textOf(props, 'UID'),
@@ -340,12 +306,18 @@ const stepWalk = (walk: Walk, line: ContentLine): Walk => {
 
 /**
  * Read the events of the first `VCALENDAR` of `body`. `defaultTimeZone` is the
- * zone a floating time, or one whose `TZID` `Intl` does not know, is read in.
+ * zone a floating time, or one whose `TZID` is not a zone, is read in.
+ * `onFormatterBuilt` is told of each zone formatter the read builds: a test's
+ * counter, never set in production.
  */
 export const readICalendar = (
   body: string,
-  options: { readonly defaultTimeZone?: string | undefined } = {}
+  options: {
+    readonly defaultTimeZone?: string | undefined
+    readonly onFormatterBuilt?: ((zone: string) => void) | undefined
+  } = {}
 ): IcsReadResult => {
+  const reading = zoneReading(options.onFormatterBuilt)
   const lines = unfoldLines(body).flatMap((raw) => {
     const parsed = raw === '' ? undefined : parseContentLine(raw)
     return parsed === undefined ? [] : [parsed]
@@ -358,7 +330,7 @@ export const readICalendar = (
   } satisfies Walk as Walk)
   if (walk.phase === 'before') return { ok: false, reason: 'not-a-calendar' }
   const read = Chunk.toReadonlyArray(walk.events).map((event) =>
-    readEvent(event, options.defaultTimeZone)
+    readEvent(event, options.defaultTimeZone, reading)
   )
   const events = read.flatMap((event) => (event === undefined ? [] : [event]))
   return { ok: true, events, malformed: read.length - events.length }

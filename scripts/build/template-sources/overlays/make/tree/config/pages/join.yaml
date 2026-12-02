@@ -1,0 +1,63 @@
+# A colleague joins with her work address. The domain is claimed in
+# config/auth.yaml, so this form accepts a ferrybox.example address only,
+# asks no password and emails a link to choose one; any other address is
+# refused, as a closed sign-up is.
+name: join
+path: /join
+meta:
+  title: Join · Ferrybox
+  description: Join Ferrybox with your work address.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: workflow
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Ferrybox
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Join the team
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Type your ferrybox.example address. The password box goes away, and we email you a link to set one.
+          - type: form
+            props:
+              id: join-form
+            action:
+              type: auth
+              method: signup
+              strategy: email
+              submitLabel: Join
+          - type: container
+            element: div
+            props:
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: text
+                element: span
+                content: Already have an account?
+              - type: link
+                props:
+                  href: /sign-in
+                  className: font-medium text-foreground underline underline-offset-4
+                content: Sign in

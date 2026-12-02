@@ -1,0 +1,14 @@
+# One time-off request opened in place: who asked, the dates, the type and
+# the answers that followed from it, then the decision. A manager writes the
+# reason for a decline here and saves; a member reads their own request.
+# `?record=<id>` opens it directly.
+type: sheet
+id: time_off_responses-record
+drawerSide: right
+drawerSize: md
+# Named by who asked, never by the first text of the record (the cover's
+# name, on a time-off request).
+props:
+  title: Time off asked by $record.requester
+dataSource:
+  table: time_off_responses

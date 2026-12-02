@@ -5,8 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useAnnouncedValue, useFieldTurnedOff } from '../hooks/use-announced-value'
 import { RichTextFieldBoundary } from '../parts/crud-form/rich-text-field-boundary'
+import type { RichTextFormControl } from '../parts/rich-text-editor-field/props'
 import type { ReactElement } from 'react'
 
 /**
@@ -33,7 +35,8 @@ import type { ReactElement } from 'react'
  * The value goes into a hidden input under the declared `name` — the one
  * `RichTextEditorField` already renders — and whatever form encloses the
  * component submits it, exactly as an `input` does. The component posts nothing
- * itself and wraps itself in no `<form>`.
+ * itself and wraps itself in no `<form>`. As a hosted form's question, it tells
+ * the form each time its text changes, as a text area would.
  *
  * That is what lets this type be CATALOGUED. Four `schema-*-editor` types were
  * deleted in wave C1 for mounting the same library behind a Save button that
@@ -92,19 +95,69 @@ interface RichTextEditorIslandProps {
   readonly placeholder?: string
   readonly maxLength?: number
   readonly imageBucket?: string
+  /** The editor's words in the page language, where they differ from English. */
+  readonly words?: Readonly<Record<string, string>>
+  /** A hosted form's question: the page draws the label; the text box takes its id. */
+  readonly form?: boolean
+  readonly id?: string
+  readonly describedBy?: string
+  readonly required?: boolean
+  /** What was typed in the form's text area before the island mounted, by name. */
+  readonly initialValues?: Readonly<Record<string, string>>
 }
 
-export default function RichTextEditorIsland({
-  className,
-  label,
-  name,
-  value,
-  toolbar,
-  placeholder,
-  maxLength,
-  imageBucket,
-}: RichTextEditorIslandProps): ReactElement {
-  const [html, setHtml] = useState(value ?? '')
+/**
+ * Where the editor starts: the value it was served, or what the reader typed
+ * in the form's text area before it mounted, read as the server reads it.
+ */
+const startingValue = (props: RichTextEditorIslandProps): string => {
+  const served = props.value ?? ''
+  const typed = props.initialValues?.[props.name ?? '']
+  if (typed === undefined || typed === served) return served
+  // A tag is `<` and a letter, `/` or `!`, as the server's `holdsHtmlTag` reads one.
+  return /<[a-z/!]/i.test(typed) ? typed : typedAsHtml(typed)
+}
+
+/**
+ * Plain text typed in the form's text area before the editor mounted, as the
+ * editor's HTML: a paragraph for each run between blank lines, a `<br>` for each
+ * line break, escaped by the browser itself (`append` writes text). The server
+ * reads the answer again whatever the editor posts.
+ */
+const typedAsHtml = (typed: string): string =>
+  typed
+    .split(/\r?\n[ \t]*\r?\n\s*/)
+    .filter((run) => run.trim() !== '')
+    .map((run) => {
+      const paragraph = document.createElement('p')
+      run
+        .trim()
+        .split(/\r?\n/)
+        .forEach((line, index) => {
+          if (index > 0) paragraph.append(document.createElement('br'))
+          paragraph.append(line)
+        })
+      return paragraph.outerHTML
+    })
+    .join('')
+
+/** A hosted form's text box: its id, its help text, whether it is required. */
+const formControlOf = (props: RichTextEditorIslandProps): RichTextFormControl | undefined =>
+  props.form === true && props.id !== undefined
+    ? {
+        id: props.id,
+        ...(props.describedBy === undefined ? {} : { describedBy: props.describedBy }),
+        ...(props.required === true ? { required: true } : {}),
+      }
+    : undefined
+
+export default function RichTextEditorIsland(props: RichTextEditorIslandProps): ReactElement {
+  const { className, label, name, toolbar, placeholder, maxLength, imageBucket, words } = props
+  const [html, setHtml] = useState(() => startingValue(props))
+  const [formControl] = useState(() => formControlOf(props))
+  const root = useRef<HTMLDivElement>(null)
+  useAnnouncedValue(root, html, formControl === undefined ? undefined : name)
+  const off = useFieldTurnedOff(root, false)
 
   // The editor reports `(name, value)`; this component is the only consumer, so
   // the name is discarded rather than re-checked against the prop.
@@ -119,7 +172,10 @@ export default function RichTextEditorIsland({
   }, [toolbar])
 
   return (
-    <div className={className}>
+    <div
+      ref={root}
+      className={className}
+    >
       <RichTextFieldBoundary
         name={name ?? ''}
         value={html}
@@ -129,6 +185,9 @@ export default function RichTextEditorIsland({
         maxLength={maxLength}
         displayLabel={label ?? name}
         imageBucket={imageBucket}
+        words={words}
+        formControl={formControl}
+        disabled={off}
       />
     </div>
   )

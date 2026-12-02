@@ -1,8 +1,8 @@
 # Strategies Overview
 
-> The required `strategies` array: the three ways in, how to choose between them, and the two rules the decoder enforces.
+> The auth.strategies array: the sign-in types, how to pick between them, guest sign-in, and the rules validation enforces.
 
-`strategies` declares how users authenticate. Each entry is discriminated by `type`, and **no two entries may share a type**: a strategy is configured once or not at all.
+`strategies` lists how users sign in. Every declared strategy is offered, and one user may hold several. All of them land in the same accounts, roles and sessions.
 
 ```yaml
 auth:
@@ -12,36 +12,82 @@ auth:
       providers: [google, github]
 ```
 
-That block accepts credential sign-in **and** federated sign-in. Users arriving by either route land in the same account store, with the same roles and the same sessions.
+| `type`             | Sign-in feels like                                  |
+| ------------------ | --------------------------------------------------- |
+| `emailAndPassword` | A password form                                     |
+| `magicLink`        | A one-time link in the inbox                        |
+| `oauth`            | A "continue with…" button                           |
+| `anonymous`        | Starting at once as a guest                         |
+| `phone`            | A code texted to a phone number                     |
+| `wallet`           | Signing a message with an Ethereum or Solana wallet |
 
-<!-- sovrium:options AuthStrategySchema -->
-
-| `type`             | Sign-in feels like           |
-| ------------------ | ---------------------------- |
-| `emailAndPassword` | A password form              |
-| `magicLink`        | A one-time link in the inbox |
-| `oauth`            | A "continue with…" button    |
+The last two are on **Phone & Wallet Sign-in**.
 
 ## Choosing
 
-The array is additive: every declared strategy is offered, and one user may hold credentials for several. Pick by what your users already have.
+Pick by what your users already have.
 
-| Situation                                               | Declare                                                    |
-| ------------------------------------------------------- | ---------------------------------------------------------- |
-| An internal tool whose staff already have work accounts | `oauth` alone: no password to leak, no reset flow to build |
-| A customer portal with occasional logins                | `magicLink` alone: nothing for a customer to forget        |
-| You need two-factor authentication                      | `emailAndPassword`: TOTP enrols against a password         |
-| A mixed audience, some federated and some not           | `emailAndPassword` **and** `oauth`                         |
+| Situation                                               | Declare                                       |
+| ------------------------------------------------------- | --------------------------------------------- |
+| An internal tool whose staff already have work accounts | `oauth` alone: no password to leak or reset   |
+| A customer portal with occasional logins                | `magicLink` alone: nothing to forget          |
+| You need two-factor authentication                      | `emailAndPassword`: TOTP enrols on a password |
+| A mixed audience, some federated and some not           | `emailAndPassword` and `oauth`                |
 
-Both passwordless flows send mail. With SMTP unset the app still boots, with email disabled and a logged warning, and those strategies then fail to deliver silently, which looks from the outside like a broken sign-in rather than a missing environment variable.
+:::details When `strategies` is refused or a sign-in never arrives
 
-## What the decoder enforces
+- An empty array is refused. Omit `auth` entirely for an app with no sign-in.
+- Two entries with the same `type` are refused. Declare each strategy once.
+- `twoFactor` without an `emailAndPassword` strategy is refused.
+- Magic links and codes need SMTP. Without it the app boots, logs a warning, and the mail never leaves.
 
-Two rules are checked when the configuration is decoded, so validation catches a malformed block offline:
+:::
 
-- **At least one strategy.** An empty array is refused. Omitting `auth` entirely is how an app runs with no authentication at all.
-- **No duplicate type.** Two email-and-password entries would make the effective password policy ambiguous, and there is no defensible way to pick one.
+## Guest sign-in
 
-Within a `magicLink` entry, `expirationMinutes` is above `0` and at most `60`: a link waiting in an inbox is a live credential, and an hour covers a reader who opens her mail a little later.
+The `anonymous` strategy lets a visitor start at once as a guest and keep her work when she signs up. A guest account has no address, the name "Guest" and the strategy's `role`.
 
-A third rule reaches across the block: configuring two-factor authentication without an email-and-password strategy is refused, because TOTP enrols on top of a password credential and there would be nothing to enrol against.
+```yaml
+auth:
+  allowSignUp: true # an upgrade is a sign-up
+  strategies:
+    - type: emailAndPassword
+    - type: anonymous
+      role: guest
+      deleteAfter: 30d
+  roles:
+    - name: guest
+      level: 5
+```
+
+The client signs in with `POST /api/auth/sign-in/anonymous` and no body. Signing up from a guest session keeps the same account and what it made, now with `defaultRole`. Every sign-up rule applies first; the account stays a guest when one refuses.
+
+A guest account unused for `deleteAfter` is deleted with everything an account deletion erases. A guest who signs out or clears her browser cannot come back to it.
+
+:::details When the guest role or guest strategy is refused
+
+- `role` must be a role the app declares. It cannot be an administrator role, `defaultRole`, a role an access request or invite link may grant, or a role a compulsory second factor covers.
+- Nothing else may grant that role. An administrator, an invitation, an invite link, an access request, SCIM, an automation and `sovrium seed` get `400`. An `auth.sso` `roleMapping` or an agent naming it stops the server at start.
+- `anonymous` as the only way in (no other strategy, no `auth.sso` provider) stops the server at start, since a guest could never sign up.
+- A guest sign-in sent with a session already open answers `400`.
+
+:::
+
+:::details What a guest cannot do
+
+- Sign in by phone, add a phone number, create an API key, turn on two-step verification, register a passkey, make an access request or create an invite link. She signs up first.
+- Reach any `/api/auth` endpoint other than the session read, sign-out, her own sessions, her name and image, and sign-up or sign-in. The rest answer `404`, as do all administrator routes.
+- Upload a picture. She can export and delete her data (`/api/account/export`, `/api/account/delete`).
+- Be impersonated: `POST /api/auth/admin/impersonate-user` answers `400 CANNOT_IMPERSONATE_GUEST`.
+- Join the app's organization before she signs up.
+- A guest account's address reads as empty everywhere: `null` in answers, nothing in `$user.email` or `{{trigger.data.user.email}}`. A user search finds it by name only.
+- Signing in to an existing account, or accepting an invitation, from a guest session moves nothing into that account.
+- At most 30 guest sign-ins an hour come from one client address. A public app open to guests should put its own challenge in front of the page.
+
+:::
+
+## Configuration
+
+<!-- sovrium:options AuthStrategySchema -->
+
+<!-- sovrium:options AnonymousStrategySchema -->

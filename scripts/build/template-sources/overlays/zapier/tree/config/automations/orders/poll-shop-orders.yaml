@@ -1,0 +1,75 @@
+# Some shops cannot call a webhook. For those, a schedule asks the shop's
+# order feed every 15 minutes and keeps only the orders it has not seen
+# before, the way a polling trigger does in a hosted automation tool.
+#
+# 1. A schedule, every 15 minutes.
+# 2. Until SHOP_FEED_URL is set, each run stops here, as a success, and reads
+#    nothing, so an unconfigured copy never fills the Failures page.
+# 3. A GET of the feed over the birch-shop connection, which signs it with
+#    SHOP_API_KEY. Set SHOP_URL to the shop's address and SHOP_FEED_URL to
+#    its feed's. Until the key is set, each run is recorded as skipped,
+#    naming it.
+# 4. `filterNew` keeps the orders whose `ref` it has not returned before, and
+#    remembers them for the next run. The first run returns nothing, so
+#    switching this on does not bring every past order in again.
+# 5. One order per new item.
+#
+# The shop in this demo calls capture-order instead, so this workflow ships
+# switched on but has nothing to read until you point it at a feed.
+name: poll-shop-orders
+label: Every 15 minutes → new shop orders
+description: Read the shop's order feed every 15 minutes and add the orders not seen before.
+enabled: true
+trigger:
+  type: cron
+  expression: '*/15 * * * *'
+  timezone: Europe/Paris
+actions:
+  - name: onlyWithAFeed
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SHOP_FEED_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: readFeed
+    type: http
+    operator: get
+    props:
+      url: $env.SHOP_FEED_URL
+      connection: birch-shop
+  - name: newOrders
+    type: state
+    operator: filterNew
+    props:
+      input: '{{readFeed.body.orders}}'
+      key: ref
+      namespace: shop-feed
+  - name: eachNewOrder
+    type: loop
+    operator: each
+    props:
+      items: '{{newOrders.items}}'
+      actions:
+        # One order a second: a long list is written as a steady trickle,
+        # so the workflows each new order starts (and the warehouse, once
+        # notify-warehouse is switched on) are not hit all at once.
+        - name: oneASecond
+          type: delay
+          operator: queue
+          props:
+            interval: 1s
+        - name: addOrder
+          type: record
+          operator: create
+          props:
+            table: orders
+            data:
+              order_ref: '{{loop.item.ref}}'
+              customer_email: '{{loop.item.email}}'
+              total: '{{loop.item.total}}'
+              items: '{{loop.item.items}}'
+              channel: Web shop
+              received_at: '{{now}}'

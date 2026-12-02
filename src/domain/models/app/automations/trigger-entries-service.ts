@@ -14,8 +14,22 @@
  * several entries of the same automation, the FIRST of them starts the one run.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { triggerEntryName } from './trigger-list-validation'
 import type { Trigger } from './trigger'
+
+/**
+ * The triggers of an automation as the config is written, before decoding:
+ * the one under `trigger` and every entry of `triggers`, objects only. A rule
+ * judging the raw config reads both keys through this.
+ */
+export const rawTriggersOf = (
+  automation: Readonly<Record<string, unknown>>
+): readonly Readonly<Record<string, unknown>>[] =>
+  [
+    automation['trigger'],
+    ...(Array.isArray(automation['triggers']) ? automation['triggers'] : []),
+  ].filter(isRecord)
 
 /** The trigger entry of one type. */
 export type TriggerOfType<T extends Trigger['type']> = Extract<Trigger, { readonly type: T }>

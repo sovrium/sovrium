@@ -8,12 +8,18 @@
 import { Schema } from 'effect'
 import {
   connectionCallbackResponseSchema,
+  connectionCredentialRequestBodySchema,
+  connectionCredentialRequestResponseSchema,
   connectionDisconnectResponseSchema,
   connectionStatusResponseSchema,
   connectionUsersResponseSchema,
 } from '@/domain/models/api/connections'
 import { errorResponseSchema } from '@/domain/models/api/error'
-import { effectJsonResponse, effectParameters } from '@/presentation/api/openapi/route-fragments'
+import {
+  effectJsonBody,
+  effectJsonResponse,
+  effectParameters,
+} from '@/presentation/api/openapi/route-fragments'
 import { type ResourceGroupSpec, type RouteSpec } from '../openapi/route-spec'
 
 /**
@@ -37,6 +43,34 @@ const routes: readonly RouteSpec[] = [
       401: errorResponse('Not authenticated'),
       404: errorResponse('Connection not found'),
       500: errorResponse('Failed to save OAuth state'),
+    },
+  },
+  {
+    method: 'post',
+    pathTemplate: '/api/connections/{connectionSlug}/authorize',
+    summary: "Press a credential request link's button",
+    description:
+      "The button of the page a credential request link opens: a form post (`application/x-www-form-urlencoded`) carrying the link's secret in the `request` field. Checks the link and the connection's configuration, uses nothing up, leaves a cookie binding the consent to this browser, and answers an HTML page that moves the browser on to the provider's consent screen at once and links to it. Every other answer is an HTML page too.",
+    operationIdBase: 'pressConnectionCredentialRequest',
+    responses: {
+      200: { description: "A page moving on to the provider's consent screen (HTML)" },
+      404: { description: 'The link no longer works (an HTML page)' },
+      429: { description: 'Too many attempts from this address (an HTML page)' },
+      503: { description: 'The connection cannot be authorised now (an HTML page)' },
+    },
+  },
+  {
+    method: 'post',
+    pathTemplate: '/api/connections/{connectionSlug}/credential-requests',
+    summary: 'Ask for a credential request link',
+    description:
+      "Answers, once, a link that lets someone outside the team authorise this app-scoped OAuth2 connection before it expires (one hour to seven days, 72 hours by default), and revokes the connection's earlier unused links. Completing it replaces the token the connection held. Admins who may edit operations only, with a passkey session when the app requires one for admins; anyone else, a connection with another scope or type, and an unknown connection are answered 404. Opening the link (`authorize?request=…`) needs no session and shows a page that uses nothing up; a used, expired, revoked or unknown link shows a page answered 404.",
+    operationIdBase: 'createConnectionCredentialRequest',
+    request: { body: effectJsonBody(connectionCredentialRequestBodySchema) },
+    responses: {
+      201: effectJsonResponse(connectionCredentialRequestResponseSchema, 'The link, shown once'),
+      400: errorResponse('expiresIn is not one hour to seven days'),
+      404: errorResponse('Connection not found'),
     },
   },
   {

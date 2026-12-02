@@ -38,11 +38,27 @@
  * funnel and is stamped as the anonymous visitor.
  */
 
+import { isReviewedAiField } from '@/domain/models/app/tables/ai-review-service'
 import { narrowToBoundView, resolveBoundView } from './view-binding-inputs'
 import type { TypeSpecificResolvedInputs } from './resolve-type-specific-inputs'
 import type { CallerTableView } from '@/application/ports/services/page-renderer'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
+
+/**
+ * The grouping of the view a grid reads through, as the view's route answers
+ * its reader: none when that definition leaves `groupBy` out (a field she may
+ * not read), so she is served the view ungrouped; the view's own without a
+ * stamp (no `auth`, or a render outside the page route funnel).
+ */
+export function boundViewGroupByForReader(
+  component: Component,
+  table: Tables[number]
+): NonNullable<Tables[number]['views']>[number]['groupBy'] {
+  const boundView = callerTableOf(component)?.boundView
+  if (boundView !== undefined && boundView.groupBy === undefined) return undefined
+  return resolveBoundView(component, table)?.groupBy
+}
 
 /** The table as this grid's reader may see it, when the data-source pass stamped it. */
 export function callerTableOf(component: {
@@ -102,6 +118,23 @@ export function writableFieldsOf(callerTable: CallerTableView): readonly string[
 }
 
 /**
+ * The reviewed AI fields (`review: true`) the reader may change on a stored
+ * record ({@link updatableFieldsOf}): where a grid cell offers Accept and
+ * Dismiss beside a waiting proposal. None without an `update` grant.
+ */
+function reviewableFieldsOf(
+  table: Tables[number],
+  callerTable: CallerTableView
+): ReadonlySet<string> {
+  const updatable = new Set(updatableFieldsOf(callerTable))
+  return new Set(
+    table.fields
+      .filter((field) => isReviewedAiField(field) && updatable.has(field.name))
+      .map((field) => field.name)
+  )
+}
+
+/**
  * The grid's resolved inputs, narrowed to what `callerTable` lets its reader
  * see. Returns the inputs unchanged when there is no stamp.
  */
@@ -113,6 +146,7 @@ export function narrowToCaller(
   if (callerTable === undefined) return inputs
   const readable = new Set(readableFieldsOf(table, callerTable))
   const writable = new Set(writableFieldsOf(callerTable))
+  const reviewable = reviewableFieldsOf(table, callerTable)
   return {
     ...inputs,
     dataTableTableFields: inputs.dataTableTableFields?.filter((name) => readable.has(name)),
@@ -124,7 +158,11 @@ export function narrowToCaller(
               .filter(([name]) => readable.has(name))
               .map(([name, meta]) => [
                 name,
-                writable.has(name) ? meta : { ...(meta as object), readOnly: true },
+                writable.has(name)
+                  ? reviewable.has(name)
+                    ? { ...(meta as object), reviewable: true }
+                    : meta
+                  : { ...(meta as object), readOnly: true },
               ])
           ),
     dataTablePermissions: callerTable.permissionMap,
@@ -201,8 +239,38 @@ export function forReader(
 ): TypeSpecificResolvedInputs {
   const callerTable = callerTableOf(component)
   const view = resolveBoundView(component, table)
-  if (view === undefined) return narrowToCaller(inputs, table, callerTable)
-  return narrowToBoundView(inputs, view, boundViewFieldsOf(table, callerTable))
+  const narrowed =
+    view === undefined
+      ? narrowToCaller(inputs, table, callerTable)
+      : narrowToBoundView(inputs, view, boundViewFieldsOf(table, callerTable))
+  return offersNoReview(component) ? withoutReviewable(narrowed) : narrowed
+}
+
+/**
+ * A grid that offers no Accept or Dismiss on a proposal, whatever its reader
+ * may write: one declared `readOnly`, and one bound to a system source.
+ */
+function offersNoReview(component: Component): boolean {
+  const { readOnly, dataSource } = component as {
+    readonly readOnly?: unknown
+    readonly dataSource?: { readonly system?: unknown }
+  }
+  return readOnly === true || dataSource?.system !== undefined
+}
+
+/** The inputs with no field marked `reviewable`. */
+function withoutReviewable(inputs: TypeSpecificResolvedInputs): TypeSpecificResolvedInputs {
+  const meta = inputs.dataTableFieldMeta
+  if (meta === undefined) return inputs
+  return {
+    ...inputs,
+    dataTableFieldMeta: Object.fromEntries(
+      Object.entries(meta).map(([name, entry]) => {
+        const { reviewable: _reviewable, ...rest } = entry as { readonly reviewable?: unknown }
+        return [name, rest]
+      })
+    ) as typeof meta,
+  }
 }
 
 /**

@@ -1,0 +1,50 @@
+# Four projects, one per stage of work, with dates relative to the day you
+# seed: one running now, one being planned, one paused, one done. Their
+# progress comes from their tasks. The onboarding emails wait on the new
+# website: they start the day after it ends.
+records:
+  - key: website
+    fields:
+      name: 'Website refresh'
+      status: 'In progress'
+      owner: '@user:ama.owusu@larkspur.example'
+      priority: 'High'
+      start_date: '{{today-14d}}'
+      end_date: '{{today+21d}}'
+      design_file: 'https://design.larkspur.example/website-refresh'
+      stakeholder_email: 'marketing@larkspur.example'
+      budget: 18000
+      brief: '<p>Rewrite the homepage and the pricing page so a visitor understands what we make in one screen.</p><p>Done when the new pages are live and the old ones redirect.</p>'
+  - key: onboarding
+    fields:
+      name: 'Customer onboarding emails'
+      status: 'Planning'
+      owner: '@user:leo.marchetti@larkspur.example'
+      priority: 'Medium'
+      start_date: '{{today+22d}}'
+      end_date: '{{today+56d}}'
+      budget: 4000
+      waits_on: '@projects.website'
+      brief: "<p>Five emails over a new customer's first two weeks, each pointing at one thing to try.</p>"
+  - key: mobile
+    fields:
+      name: 'Mobile app beta'
+      status: 'Paused'
+      owner: '@user:ama.owusu@larkspur.example'
+      priority: 'Low'
+      start_date: '{{today-30d}}'
+      end_date: '{{today+60d}}'
+      design_file: 'https://design.larkspur.example/mobile-beta'
+      budget: 25000
+      brief: '<p>Paused until the website refresh ships. The design files stay as they are.</p>'
+  - key: research
+    fields:
+      name: 'User research round'
+      status: 'Done'
+      owner: '@user:leo.marchetti@larkspur.example'
+      priority: 'Medium'
+      start_date: '{{today-45d}}'
+      end_date: '{{today-10d}}'
+      stakeholder_email: 'support@larkspur.example'
+      budget: 3000
+      brief: '<p>Eight interviews with customers of under a year. Findings are in the meeting note of the review.</p>'

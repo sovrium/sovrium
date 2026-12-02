@@ -51,12 +51,16 @@ export const PROTECTED_SYSTEM_TABLES = new Set([
   'system.automation_definitions',
   'system.automation_runs',
   'system.automation_run_steps',
+  'system.automation_unkept_runs',
   'system.automation_scheduled_jobs',
   'system.automation_delayed_steps',
   'system.automation_approval_requests',
+  'system.automation_approval_votes',
+  'system.automation_approval_tables',
   // Connection tables (in system schema)
   'system.connections',
   'system.connection_tokens',
+  'system.connection_credential_requests',
   // Webhook tables (in system schema)
   'system.webhook_configs',
   'system.webhook_deliveries',
@@ -73,6 +77,12 @@ export const PROTECTED_SYSTEM_TABLES = new Set([
   'system.ai_knowledge_sources',
   'system.ai_field_cache',
   'system.ai_tool_calls',
+  'system.ai_member_usage',
+  'system.ai_agent_daily_usage',
+  // The email trigger's ledger of received messages (no body)
+  'system.inbound_emails',
+  // The AI translation step's memory: hashes per record, field and language.
+  'system.record_translations',
   // Search tables (in system schema)
   'system.search_indexes',
   // Audit-log table — Phase 8 Cycle 1a/1b canonical event store.

@@ -15,7 +15,7 @@ Run the core loop from `sovrium-app` underneath this skill. Manual: `sovrium doc
 
 ## Scope
 
-**What the config expresses**: whether a page can be cached (derived from what it reads, never declared), data bindings (`dataSource` with `limit`, `pagination`, `filter`, `sort`, `refreshMode`, `searchEngine`), table `indexes`, `unique` and `views` (including materialized SQL views), image `props` (`loading`, `width`, `height`, `srcset`, `sizes`, `variant: hero`), and which interactive components a page places.
+**What the config expresses**: whether a page can be cached (derived from what it reads, never declared), data bindings (`dataSource` with `limit`, `pagination`, `filter`, `sort`, `searchFields`), table `unique` and `views` (including materialized SQL views; the engine indexes the reads views and bindings declare), image `props` (`loading`, `width`, `height`, `srcset`, `sizes`, `variant: hero`), and which interactive components a page places.
 
 **What the binary does on its own**: server rendering with interactive islands mounted afterwards; one compiled stylesheet per app holding only the component types it uses; an in-memory cache of anonymous page HTML; WebP negotiated from the `Accept` header on stored images; transformed images cached and served immutable; content-hashed assets cached for a long time.
 
@@ -33,7 +33,7 @@ Measure before advising, and say which evidence a finding rests on. Field data s
 | Transfer size    | `curl -s -o /dev/null -w '%{size_download} %{time_starttransfer} %{time_total}\n' <url>`, and the browser's network panel | Bytes and time to first byte for this request                                                                     |
 | Lab trace        | Chrome DevTools performance panel, or a Lighthouse run                                                                    | Why a page is slow on this device: the LCP element, long tasks, layout shift                                      |
 | Field data       | Chrome UX Report or PageSpeed Insights on a public origin                                                                 | Whether real visitors are affected; it lags behind a fix                                                          |
-| Database         | the slow request's `?filter`/`?sort` and the table's `indexes`                                                            | Whether a lookup can use an index                                                                                 |
+| Database         | the slow request's `?filter`/`?sort`, and whether a view or binding declares that read                                    | Whether a lookup can use an index                                                                                 |
 | Config           | the page's bindings, images and components                                                                                | A likely cause, to be confirmed by one of the rows above                                                          |
 
 With no running app, label every finding a hypothesis and give the command that would confirm it. Recipes and a per-page report template: `references/measure.md`.
@@ -64,8 +64,8 @@ Rule ids go in findings. Tags in brackets point to `references/sources.md`.
 - `cache-know-why-bypass` — A page whose `X-Render-Cache` is `bypass` or whose `Cache-Control` is `no-cache` is rendered per request by design. Find the signal that keeps it out (a `dataSource` anywhere it renders, non-public `access`, a `:param` path with no `contentDir`, `presence`, a data-bound sidebar, `$app.origin`, a form prefilled from `$query` or `$now`, a session-dependent visibility rule) before touching anything. The list: `references/page-cache-and-rendering.md`. [S7][S22]
 - `cache-split-static-from-data` — A marketing or landing page that is cacheable except for one small live widget is usually better split: keep the page request-invariant and move the live part to a page or component that reads data, or accept the revalidated render. Never fake freshness with a template that hides a binding — the cache follows templates and breakpoint children too.
 - `data-paginate-large-sets` — A binding without `pagination` puts every record on one page. Give large tables a `pagination.pageSize` (or a `limit`), and let the records API page in the database. [S13]
-- `data-index-the-filter` — Every field a page or an API caller filters or sorts on in a growing table has an index in the table's `indexes`; a composite index speeds lookups on its first field alone, not on its second. A `unique` lookup is an index already. [S14][S15]
-- `data-no-client-search-on-big-tables` — `searchEngine: client` (the default) sends the bound rows to the browser and searches there. On a large table bind with a `limit` and search through the records endpoint instead; read `sovrium docs pages/pages-data-binding` for what each engine does today.
+- `data-index-the-filter` — The engine indexes every read a view, a data binding, a row rule or retention declares; a table declares no index. A read only an API caller makes is slow until it is described as a view. A composite index speeds lookups on its first field alone, not on its second, and a `unique` lookup is an index already. [S14][S15]
+- `data-word-index-for-big-text-search` — a search list past one records page (100 rows) searches in the database, by substring unless the table marks a long text field `fullTextSearch: true`, which makes it a ranked word search from an index. On a large text table declare the word index; read `sovrium docs search/search-overview` for where each query runs.
 
 **HIGH — bytes and work every visit pays**
 
@@ -73,7 +73,7 @@ Rule ids go in findings. Tags in brackets point to `references/sources.md`.
 - `img-size-at-the-source` — Request the size the layout draws (`?width=…`, or an operator preset `?preset=…`) and a low quality for small images; never ship the original to a thumbnail.
 - `img-hero-eager-rest-lazy` — Only the largest image of the first screen loads eagerly (`variant: hero` does this by default); every other image stays lazy, and every image has `width` and `height`. [S6][S8]
 - `island-only-what-the-page-needs` — Every interactive component (grid, calendar, chart, editor, chat) ships its own client code and requests. Place one only where the page's job needs it; a server-drawn list or cards render with no client fetch.
-- `data-refresh-on-purpose` — `refreshMode: poll` re-reads on an interval and `realtime` holds a subscription; use them only where staleness hurts the visitor.
+- `data-refresh-is-automatic` — A signed-in reader's page follows its tables over one connection, and a write refreshes only what it changed; add no refresh setting. A `system` read re-reads its endpoint only with `pollIntervalMs`: give one only where a stale figure hurts the reader.
 - `data-group-reads-all` — `groupBy` on a records request reads every matching row before grouping; on a large table, group in a view.
 
 **MEDIUM — operator levers and infrastructure**
@@ -82,7 +82,7 @@ Rule ids go in findings. Tags in brackets point to `references/sources.md`.
 - `eco-cache-budget-fits-container` — The page cache counts inside the process's memory limit; on a small container, size `ECO_PAGE_CACHE_MAX_MB` against it (`sovrium docs configuration/env-vars-hosting`).
 - `eco-low-data-opt-in` — Low-data mode lowers fidelity and never blocks a feature; `respect-client` follows the visitor's `Save-Data` hint. It is the operator's choice, not the author's. [S10]
 - `db-choose-by-load` — SQLite is the zero-config default and serves the core surface; set `DATABASE_URL` to PostgreSQL for concurrent writers and the features that need it (they answer `501` with `requires-postgres` on SQLite). Read `sovrium docs operations/database-infrastructure` before recommending a move.
-- `view-materialize-heavy-reads` — A heavy SQL view read often can be `materialized`, with `refreshOnMigration`; it is stale until refreshed, so say so.
+- `view-materialize-heavy-reads` — A heavy SQL view read often can be `materialized`, with a `refresh.key` so its recomputes never block readers; it is stale between recomputes, so say so.
 - `ai-local-first` — AI calls route through the provider precedence; prefer a reachable local model, and never hard-code a cloud provider. The health endpoint reports the precedence in force (`sovrium docs ai/ai-eco-routing`).
 
 **LOW — micro-tuning, after the above**
@@ -140,7 +140,7 @@ End the report with one `Decisions to record: <title — touches>` line per nomi
 
 - [references/page-cache-and-rendering.md](references/page-cache-and-rendering.md) — read when a page is slow for anonymous visitors or a header surprises you: the three cache verdicts, every signal that keeps a page out, the headers per case, islands and the stylesheet.
 - [references/images.md](references/images.md) — read before touching an image: negotiation, formats and the AVIF refusal, width and quality, presets, the transform cache, loading and dimensions.
-- [references/data-and-queries.md](references/data-and-queries.md) — read when a list, table, board or API call is slow: pagination, limits, search engines, refresh modes, indexes, views, the database choice.
+- [references/data-and-queries.md](references/data-and-queries.md) — read when a list, table, board or API call is slow: pagination, limits, where a search runs, what refresh costs, derived indexes, views, the database choice.
 - [references/eco-levers.md](references/eco-levers.md) — read before proposing any environment change: each `ECO_*` lever, the command that prints its values, and its class.
 - [references/measure.md](references/measure.md) — read before the survey and before reporting: curl recipes, DevTools and Lighthouse, field data, the per-page template.
 - [references/sources.md](references/sources.md) — the public sources behind the tags above, and the Sovrium decisions this skill states.

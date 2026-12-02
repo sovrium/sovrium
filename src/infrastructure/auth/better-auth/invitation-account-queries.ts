@@ -12,7 +12,12 @@
  */
 
 import { and, eq } from 'drizzle-orm'
-import { authAccountsTable, authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
+import { hasAnyWayToSignIn as anyWayIn } from '@/domain/models/app/auth/invitee-standing-service'
+import {
+  authAccountsTable,
+  authPasskeysTable,
+  authUsersTable,
+} from '@/infrastructure/database/drizzle/dialect-schema'
 import type { InvitationUser } from '@/application/ports/contracts/invitation-services'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -58,6 +63,38 @@ export async function userHasCredentialPassword(db: PortableDb, userId: string):
     .limit(1)
   const row = rows[0]
   return Boolean(row?.password)
+}
+
+/**
+ * Whether the account can already be signed in to, by any way: a password, a
+ * linked provider or single sign-on identity, a passkey, a phone number
+ * confirmed by a code, or an address it confirmed. An account with none of
+ * them is a pending invitee; every other one is onboarded.
+ */
+export async function hasAnyWayToSignIn(db: PortableDb, userId: string): Promise<boolean> {
+  const users = authUsersTable()
+  const accounts = authAccountsTable()
+  const passkeys = authPasskeysTable()
+  const [userRows, accountRows, passkeyRows] = await Promise.all([
+    db
+      .select({ emailVerified: users.emailVerified, phoneVerified: users.phoneNumberVerified })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+    db
+      .select({ providerId: accounts.providerId, password: accounts.password })
+      .from(accounts)
+      .where(eq(accounts.userId, userId)),
+    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, userId)).limit(1),
+  ])
+  const user = userRows[0]
+  return anyWayIn({
+    password: accountRows.some((row) => row.providerId === 'credential' && Boolean(row.password)),
+    linkedIdentity: accountRows.some((row) => row.providerId !== 'credential'),
+    passkey: passkeyRows.length > 0,
+    confirmedPhone: user?.phoneVerified === true,
+    confirmedAddress: user?.emailVerified === true,
+  })
 }
 
 /**

@@ -33,7 +33,7 @@ const phrase = (action: string, content: string): Node => ({
  */
 const sentence = (): Node => ({
   type: 'flex',
-  props: { className: 'min-w-0 text-md text-foreground' },
+  props: { className: 'min-w-0 text-sm text-foreground' },
   children: [
     {
       type: 'flex',

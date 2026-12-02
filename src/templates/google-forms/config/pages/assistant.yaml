@@ -1,0 +1,56 @@
+# An assistant that reads the registrations and the workshops: "summarise the
+# accessibility notes for the first session", "who is on the waitlist?", "what do the
+# electronics newcomers already own?". It reads as a member does, through
+# config/agents/registrations-assistant.yaml and each table's `aiAccess`, and
+# changes nothing.
+#
+# It needs an AI provider at runtime: set AI_PROVIDER (`ollama` for a model
+# running on your own machine) and, if the provider needs one, AI_MODEL.
+# Without it the rest of the app runs, and this page says what to set.
+name: assistant
+path: /assistant
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Riverside Makers
+  description: Ask for a summary of the registrations, the notes or the waitlist.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Answers from the registrations and the workshops
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: registrations-assistant
+                    placeholder: Ask for a summary of the notes, the waitlist or a session
+                    showHistory: true
+                    chatHeight: 520

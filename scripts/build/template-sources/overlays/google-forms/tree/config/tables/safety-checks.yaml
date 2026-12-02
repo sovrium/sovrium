@@ -1,0 +1,86 @@
+# The safety check a newcomer takes before a woodworking session, filled in
+# through the public form at /forms/safety-check
+# (config/forms/safety-check.yaml), which grades it as a quiz.
+#
+# The person answers the two questions; the server writes the score. An
+# organiser reads the check on the Safety checks page, ticks Reviewed, and
+# goes over any wrong answer with the newcomer at the bench.
+id: 3
+name: safety_checks
+label: Safety check
+labelPlural: Safety checks
+fields:
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 2
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 3
+    name: safety_goggles
+    label: Safety goggles
+    type: single-select
+    options:
+      - Always
+      - Only with power tools
+      - Never
+  - id: 4
+    name: safety_unplug
+    label: Unplug the saw
+    type: single-select
+    options:
+      - Before changing a blade
+      - After changing a blade
+      - Only when it jams
+  # Written by the server from the answer key, never by the form.
+  - id: 5
+    name: score
+    label: Score
+    type: integer
+    min: 0
+  # Ticked by an organiser once she has read the check.
+  - id: 6
+    name: reviewed
+    label: Reviewed
+    type: checkbox
+    default: false
+  - id: 7
+    name: reviewer_note
+    label: Note
+    type: long-text
+  # How many times the person left the full screen while answering, as her
+  # browser counted it. A flag for a conversation, never a verdict.
+  - id: 8
+    name: times_left
+    label: Times left the quiz
+    type: integer
+    min: 0
+  - id: 9
+    name: submitted
+    label: Submitted
+    type: created-at
+
+views:
+  - id: all_checks
+    name: All checks
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: to_review
+    name: To review
+    filters:
+      and:
+        - { field: reviewed, operator: equals, value: false }
+    sorts:
+      - { field: submitted, direction: asc }
+
+# The checks are the team's: a newcomer sends one and never reads the table.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

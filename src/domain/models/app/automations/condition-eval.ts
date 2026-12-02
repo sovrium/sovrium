@@ -5,7 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { COMPARATORS } from './comparison-operators'
+import {
+  COMPARATORS,
+  judgeMatches,
+  type PatternJudgement,
+  type PatternNotJudged,
+} from './comparison-operators'
 
 /**
  * `ConditionGroup` evaluation, shared by every action that branches on one.
@@ -29,26 +34,84 @@ import { COMPARATORS } from './comparison-operators'
  * That split is the reason this module could move down a layer at all.
  */
 
-export const evaluateCondition = (cond: Readonly<Record<string, unknown>>): boolean => {
-  const operator = String(cond['operator'] ?? '')
-  const compare = COMPARATORS[operator]
-  if (compare === undefined) return false
-  return compare(cond['field'], cond['value'])
+/** One condition of a group that was not judged: its index, why, and the construct named. */
+export interface UnjudgedCondition {
+  readonly condition: number
+  readonly reason: PatternNotJudged
+  readonly construct?: string
 }
 
 /**
- * Evaluate a condition group. An EMPTY group passes — `path/branch` relies on
- * that for its condition-less fallback branch.
+ * The failure a step reports for a condition it could not judge: the path it
+ * guards (on a branch), its index and the reason, with the construct for an
+ * unreadable pattern. Neither the pattern nor the text it was tested on.
+ */
+export const describeUnjudged = (
+  unjudged: UnjudgedCondition & { readonly path?: string }
+): string => {
+  const where = unjudged.path === undefined ? '' : ` of path '${unjudged.path}'`
+  const construct = unjudged.construct === undefined ? '' : `: ${unjudged.construct}`
+  return `condition ${String(unjudged.condition)}${where} could not be judged (${unjudged.reason}${construct})`
+}
+
+/** A condition's answer, or why it was not judged (which counts as false). */
+const judgeCondition = (cond: Readonly<Record<string, unknown>>): PatternJudgement => {
+  const operator = String(cond['operator'] ?? '')
+  if (operator === 'matches') return judgeMatches(cond['field'], cond['value'])
+  const compare = COMPARATORS[operator]
+  return { matched: compare !== undefined && compare(cond['field'], cond['value']) }
+}
+
+export const evaluateCondition = (cond: Readonly<Record<string, unknown>>): boolean => {
+  const judgement = judgeCondition(cond)
+  return 'matched' in judgement && judgement.matched
+}
+
+/** A group's answer, and each condition it read that was not judged. */
+export interface GroupJudgement {
+  readonly passed: boolean
+  readonly unjudged: readonly UnjudgedCondition[]
+}
+
+/**
+ * Judge a condition group. An EMPTY group passes — `path/branch` relies on
+ * that for its condition-less fallback branch. Conditions are read in order
+ * and the reading stops as soon as the answer is known (`and` at the first
+ * false, `or` at the first true); a condition not judged counts as false and
+ * is listed.
  *
  * The AND/OR combinator lives under the `logic` key, NOT `operator`
  * (`operator` is the per-CONDITION comparator: eq/in/…). Reading `operator`
  * here silently ignored declared `logic: 'or'` groups and evaluated them as
  * AND. Defaults to 'and' when absent.
  */
-export const evaluateGroup = (group: Readonly<Record<string, unknown>>): boolean => {
+export const judgeGroup = (group: Readonly<Record<string, unknown>>): GroupJudgement => {
   const conditions = (group['conditions'] as readonly Readonly<Record<string, unknown>>[]) ?? []
-  if (conditions.length === 0) return true
-  const groupLogic = String(group['logic'] ?? 'and').toLowerCase()
-  if (groupLogic === 'or') return conditions.some(evaluateCondition)
-  return conditions.every(evaluateCondition)
+  if (conditions.length === 0) return { passed: true, unjudged: [] }
+  const any = String(group['logic'] ?? 'and').toLowerCase() === 'or'
+  const read = conditions.reduce<GroupJudgement & { readonly settled: boolean }>(
+    (state, cond, index) => {
+      if (state.settled) return state
+      const judgement = judgeCondition(cond)
+      const held = 'matched' in judgement && judgement.matched
+      const unjudged =
+        'notJudged' in judgement
+          ? [
+              ...state.unjudged,
+              {
+                condition: index,
+                reason: judgement.notJudged,
+                ...(judgement.construct === undefined ? {} : { construct: judgement.construct }),
+              },
+            ]
+          : state.unjudged
+      return { passed: held, unjudged, settled: held === any }
+    },
+    { passed: !any, unjudged: [], settled: false }
+  )
+  return { passed: read.passed, unjudged: read.unjudged }
 }
+
+/** A condition group's answer alone: see {@link judgeGroup}. */
+export const evaluateGroup = (group: Readonly<Record<string, unknown>>): boolean =>
+  judgeGroup(group).passed

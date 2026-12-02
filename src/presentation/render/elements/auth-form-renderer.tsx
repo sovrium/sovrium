@@ -12,33 +12,30 @@ import {
 } from '@/domain/models/app/languages/translation-resolver'
 import { DEFAULT_PASSWORD_RESET_LANDING_PATH } from '@/domain/models/app/pages/page-requires'
 import {
-  authFieldErrorId,
   authPendingLabel,
   authPendingLabelKey,
   authSubmitLabel,
   authSubmitLabelKey,
-  keyRefusalsByCode,
   withAuthFieldHints,
   type AuthFormField,
 } from '@/presentation/design/auth-form-types'
 import { computeSubmitButtonClasses } from '@/presentation/design/button-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { computeFormLayoutClasses } from '../../design/forms-default-classes'
-import { computeInputDefaultClasses } from '../../design/input-default-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
-import { AuthFieldLabel } from './auth-field-label'
 import {
   resolveOnSuccessRedirect,
-  successPageOf,
   type AuthFieldOverride,
   type AuthFormAction,
   type AuthFormRenderContext,
 } from './auth-form-action'
 import { localizeCredentialError } from './auth-form-credential-error'
-import { authFormExtras, authFormUiStrings } from './auth-form-extras'
+import { authFormExtras, authFormWords } from './auth-form-extras'
+import { renderAuthFormField } from './auth-form-field-skeleton'
 import { boundTableOf, resolveAuthFormFields } from './auth-form-fields'
-import { authFieldControlId, withRecoveryLink } from './auth-form-recovery-link'
-import { passwordRuleText, renderAuthFieldRule, withPasswordRule } from './password-rule'
+import { withRecoveryLink } from './auth-form-recovery-link'
+import { withEnrolmentNotice } from './enrolment-notice'
+import { passwordRuleText, withPasswordRule } from './password-rule'
 import { renderTwoFactorNotice, twoFactorNoticeOf, type TwoFactorNotice } from './two-factor-notice'
 import type { ElementProps } from './html-element-renderer'
 import type { Languages } from '@/domain/models/app/languages'
@@ -94,7 +91,9 @@ function applyFieldOverrides(
     const rawPlaceholder = override?.placeholder ?? field.placeholder
     const placeholder =
       rawPlaceholder !== undefined ? localize(rawPlaceholder, lang, languages) : undefined
-    return { ...field, label, ...(placeholder !== undefined && { placeholder }) }
+    const description = field.description && localize(field.description, lang, languages)
+    const words = { label, ...(placeholder !== undefined && { placeholder }) }
+    return { ...field, ...words, ...(description !== undefined && { description }) }
   })
 }
 
@@ -135,7 +134,7 @@ function buildIslandPropsJson(config: {
   readonly pendingLabel: string
   readonly props: ElementProps
   readonly redirectUrl: string | undefined
-  readonly uiStrings?: Readonly<Record<string, string>>
+  readonly words: ReturnType<typeof authFormWords>
   readonly twoFactorNotice?: TwoFactorNotice
   readonly context: AuthFormRenderContext
 }): string {
@@ -148,7 +147,7 @@ function buildIslandPropsJson(config: {
     factor: config.action.factor,
     trustDevice: config.action.trustDevice,
     tokenParam: config.action._invitationParam,
-    uiStrings: keyRefusalsByCode(config.uiStrings),
+    uiStrings: config.words.uiStrings,
     fields: config.fields,
     submitLabel: config.submitLabel,
     pendingLabel: config.pendingLabel,
@@ -158,7 +157,8 @@ function buildIslandPropsJson(config: {
     twoFactorPath: config.action.onTwoFactor?.navigate,
     twoFactorNotice: config.twoFactorNotice,
     successToast: config.action.onSuccess?.toast,
-    successPage: successPageOf(config.action),
+    successPage: config.words.successPage,
+    claimed: config.words.claimed,
     errorToast: config.action.onError?.toast,
     credentialError: localizeCredentialError(config.action._credentialError, config.context),
     ...authFormExtras(config.method, config.props, config.context),
@@ -216,51 +216,6 @@ function buildFormDataAttrs(
 }
 
 /**
- * Renders a single auth-form field (SSR skeleton): a `<div data-field>` wrapper
- * containing a `<label>`-associated input and an empty inline-error slot.
- *
- * The wrapper carries `data-field="<name>"` so specs can scope a field's error
- * region; the inline-error `<div id={field.errorId}>` (unique per form) is hidden until the island
- * populates it with a validation message.
- *
- * Inline errors deliberately do NOT carry `role="alert"` — only the form-level
- * summary banner does. This keeps a `[role="alert"]` selector resolving to
- * exactly one element (the summary) under Playwright strict mode.
- */
-function renderAuthFormField(field: AuthFormField): ReactElement {
-  const errorId = authFieldErrorId(field)
-  return (
-    <div
-      data-field={field.name}
-      key={field.name}
-    >
-      <AuthFieldLabel field={field}>
-        <input
-          id={authFieldControlId(field)}
-          type={field.inputType}
-          data-component-type="input"
-          name={field.name}
-          autoComplete={field.autoComplete}
-          inputMode={field.inputMode}
-          aria-invalid="false"
-          aria-required={field.required || undefined}
-          aria-describedby={field.rule ? `${errorId}-rule ${errorId}` : errorId}
-          // The 'default' state; the island re-applies the recipe with 'error' on a
-          // failed field, so the SSR paint and the hydrated control stay identical.
-          className={computeInputDefaultClasses({ state: 'default' })}
-          {...(field.placeholder && { placeholder: field.placeholder })}
-        />
-      </AuthFieldLabel>
-      {renderAuthFieldRule(field)}
-      <div
-        id={errorId}
-        hidden
-      />
-    </div>
-  )
-}
-
-/**
  * The author props a sign-in form's SSR skeleton `<form>` carries: the internal
  * markers dropped, and the component's type too — the island host names the
  * `form`, and a skeleton naming it as well would name one form twice.
@@ -312,6 +267,7 @@ function renderAuthFormSkeleton(config: {
       <button
         type="submit"
         disabled
+        data-slot="button"
         data-component-type="button"
         className={`${computeSubmitButtonClasses(submit.submitVariant)} w-full`}
       >
@@ -369,20 +325,19 @@ export function renderAuthForm(
     pendingLabel,
     props,
     redirectUrl,
-    uiStrings: authFormUiStrings(method, lang, languages),
+    words: authFormWords(method, action, redirectUrl, context),
     twoFactorNotice,
     context,
   })
   const formDataAttrs = buildFormDataAttrs(method, action, redirectUrl)
-  const wrapperStyle = buildAuthWrapperStyle(props.style)
 
-  return (
+  const island = (
     <div
       data-island="auth-form"
       data-island-props={islandProps}
       data-component-type="form"
       data-testid={props['data-testid'] as string | undefined}
-      style={wrapperStyle}
+      style={buildAuthWrapperStyle(props.style)}
     >
       {/* SSR skeleton — used as Suspense fallback and progressive enhancement */}
       {twoFactorNotice?.shown === true
@@ -395,4 +350,5 @@ export function renderAuthForm(
           })}
     </div>
   )
+  return withEnrolmentNotice(island, action._enrolmentRequiredBy, { lang, languages })
 }

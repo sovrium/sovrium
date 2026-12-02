@@ -1,0 +1,24 @@
+# The visitor is told she is on the list. The message goes to the address
+# typed on the waitlist, so it repeats nothing she typed, not even her name:
+# a stranger's address typed by someone else receives no text chosen by them.
+name: confirm-signup
+label: 'New signup: confirm to the visitor'
+description: Email the visitor that she is on the waitlist.
+enabled: true
+trigger:
+  type: record
+  table: waitlist_responses
+  events:
+    - create
+actions:
+  - name: mailVisitor
+    type: email
+    operator: send
+    props:
+      from: 'Lumen Labs <hello@lumenlabs.example>'
+      to: '{{trigger.data.record.work_email}}'
+      subject: You are on the Lumen Labs waitlist
+      body: |
+        <p>Thank you for joining the Lumen Labs waitlist.</p>
+        <p>We open seats in waves and invite the teams that fit each one first. Your invite will come from this address.</p>
+        <p>If you did not sign up, ignore this message: nothing more will be sent.</p>

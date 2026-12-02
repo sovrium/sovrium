@@ -52,3 +52,15 @@ export const failedChipStrings = (
   retry: strings['fileUpload.retry'] ?? 'Retry',
   remove: strings['fileUpload.remove'] ?? 'Remove',
 })
+
+/** The id of the status line beside a plain button. */
+export const pickedStatusIdOf = (inputId: string): string => `${inputId}-status`
+
+/** What the input names as its description: a compact upload's hint, else a plain button's status line. */
+export const uploadDescribedBy = (
+  props: { readonly dropZone?: boolean; readonly compact?: boolean; readonly id?: string },
+  inputId: string
+): string | undefined =>
+  props.dropZone === true || props.compact === true
+    ? compactHintIdOf(props)
+    : pickedStatusIdOf(inputId)

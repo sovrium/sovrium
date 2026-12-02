@@ -1,0 +1,53 @@
+# The open tasks on a time axis, a lane per deal they move forward. A task
+# that waits on another is joined to it by a connector, and the chain that
+# decides when the last task can finish is marked as the critical path. A task
+# with a due date and no start is a milestone, drawn as a diamond on its day.
+name: tasks-plan
+path: /tasks/plan
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Task plan · Fernhill & Co
+  description: The open tasks on a time axis, a lane per deal, with what each one waits on.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Task plan
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: timeline
+                dataSource:
+                  table: tasks
+                  filter:
+                    - { field: status, operator: neq, value: Done }
+                props:
+                  startField: start_date
+                  endField: due_date
+                  labelField: title
+                  groupBy: deal
+                  defaultZoom: week
+                  resizable: true
+                  showDependencies: true
+                  milestones: true
+                  criticalPath: true
+              - $ref: ./_tasks-record.yaml

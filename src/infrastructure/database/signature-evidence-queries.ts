@@ -308,7 +308,8 @@ export const readSignersOn = (
 /**
  * Rewrite one signature cell as `redact` leaves it, directly: the write-once
  * rule binds the writes people make, and an erasure is not one. A table or a
- * column that no longer exists is left alone.
+ * column that no longer exists is left alone. Resolves to whether the cell
+ * was rewritten.
  */
 export const redactSignatureCellOn = async (
   runner: Readonly<RawSqlRunner>,
@@ -319,11 +320,11 @@ export const redactSignatureCellOn = async (
     readonly field: string
     readonly redact: (cell: unknown) => Readonly<Record<string, unknown>> | undefined
   }
-): Promise<void> => {
+): Promise<boolean> => {
   const table = sanitizeTableName(cell.tableName)
-  if (table.length === 0) return
+  if (table.length === 0) return false
   const existing = await getExistingColumnNames(dialect.kind, runner, table, [cell.field])
-  if (!existing.has(cell.field)) return
+  if (!existing.has(cell.field)) return false
   const rows = await executeRawTypedOn<{ readonly cell: unknown }>(
     dialect.kind,
     runner,
@@ -331,13 +332,14 @@ export const redactSignatureCellOn = async (
         WHERE id = ${cell.recordId}`
   )
   const redacted = rows[0] === undefined ? undefined : cell.redact(rows[0].cell)
-  if (redacted === undefined) return
+  if (redacted === undefined) return false
   await executeRawOn(
     dialect.kind,
     runner,
     sql`UPDATE ${sql.identifier(table)} SET ${sql.identifier(cell.field)} = ${dialect.sql.bindJsonb(redacted)}
         WHERE id = ${cell.recordId}`
   )
+  return true
 }
 
 /**

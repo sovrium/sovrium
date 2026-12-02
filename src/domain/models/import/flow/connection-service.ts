@@ -43,9 +43,9 @@ import {
   skeletonConnection,
   skeletonEnvOf,
 } from './app-catalogue-service'
-import type { ConnectionCall, ConnectionOrigin, LibraryConnection } from './app-call-service'
 import type { ImportReport } from '../import-report'
 import type { ConfigEntry } from '../table-mapper-service'
+import type { ConnectionCall, ConnectionOrigin, LibraryConnection } from './app-call-service'
 
 /** A connection the config already holds. */
 export interface ExistingConnection {

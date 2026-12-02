@@ -19,6 +19,7 @@
 
 import { primaryPagePath } from '@/domain/kernel/matching/localized-path'
 import { queriedSeededRows } from '@/domain/models/app/pages/seeded-rows-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { readableRowsOf } from './page-account-seed'
 import { cappedSeedRows } from './page-seed'
 import type { PageDrawOptions } from './page-boards'
@@ -44,9 +45,10 @@ const recordSourceOf = (
 
 /**
  * How a routed page names the record it draws: the route parameter, the table
- * and the field the parameter is matched against — the id for a single-record
- * data source, the slug field for a `collection` page (whose parameter is
- * named after that field), and the rows its `collection.filter` keeps.
+ * and the field the parameter is matched against — for a single-record data
+ * source, the field its parameter names when its table declares one, else the
+ * id, as the router reads it; the slug field for a `collection` page (whose
+ * parameter is named after that field), and the rows its `collection.filter` keeps.
  */
 interface RecordRoute {
   readonly table: string
@@ -55,9 +57,14 @@ interface RecordRoute {
   readonly filter?: readonly Readonly<Record<string, unknown>>[] | undefined
 }
 
-export const recordRouteOf = (page: Page): RecordRoute | undefined => {
+export const recordRouteOf = (app: App, page: Page): RecordRoute | undefined => {
   const source = recordSourceOf(page)
-  if (source !== undefined) return { ...source, key: 'id' }
+  if (source !== undefined) {
+    const named = findTableByName(app.tables, source.table)?.fields.some(
+      (field) => field.name === source.param
+    )
+    return { ...source, key: named === true ? source.param : 'id' }
+  }
   const collection = (page as { readonly collection?: unknown }).collection as
     | { readonly table?: unknown; readonly slugField?: unknown; readonly filter?: unknown }
     | undefined
@@ -70,6 +77,9 @@ export const recordRouteOf = (page: Page): RecordRoute | undefined => {
       }
     : undefined
 }
+
+/** The value a seeded row is addressed by on a routed page: `''` when it has none. */
+const keyOf = (route: RecordRoute, row: PageSeedRow): string => String(row[route.key] ?? '')
 
 /** One address a routed page is drawn at: its route value, and the seeded row it draws. */
 interface RecordAddress {
@@ -111,7 +121,7 @@ export const leftOutRecordsNoticeOf = (
   page: Page,
   options: PageDrawOptions
 ): string | undefined => {
-  const route = recordRouteOf(page)
+  const route = recordRouteOf(app, page)
   if (route === undefined || options.as === undefined) return undefined
   const rows = seededRecordsOf(route, options.seed)
   const seeded = rows.length
@@ -148,15 +158,54 @@ export const recordAddressesOf = (
       records: contentSlugs.slice(0, 1).map((value) => ({ value, row: undefined })),
     }
   }
-  const route = recordRouteOf(page)
+  const route = recordRouteOf(app, page)
   if (route === undefined) return { param: '', table: '', records: [] }
   return {
     param: route.param,
     table: route.table,
     records: readableRecordsOf(app, route, options)
+      .filter((row) => keyOf(route, row) !== '')
       .slice(0, limit)
-      .map((row) => ({ value: String(row[route.key] ?? ''), row })),
+      .map((row) => ({ value: keyOf(route, row), row })),
   }
+}
+
+/**
+ * The note of a routed page some of whose seeded records have no value in the
+ * field its route names them by, so the router serves them at no address and
+ * they get no board; `undefined` when every record has one, or none has (the
+ * page is then skipped, {@link unaddressedPageNoticeOf}).
+ */
+export const unkeyedRecordsNoticeOf = (
+  app: App,
+  page: Page,
+  options: PageDrawOptions
+): string | undefined => {
+  const route = recordRouteOf(app, page)
+  if (route === undefined || route.key === 'id') return undefined
+  const rows = readableRecordsOf(app, route, options)
+  const unkeyed = rows.filter((row) => keyOf(route, row) === '').length
+  if (unkeyed === 0 || unkeyed === rows.length) return undefined
+  const [verb, them] = unkeyed === 1 ? ['has', 'it gets'] : ['have', 'they get']
+  return (
+    `Note: page ${page.name} is routed by the ${route.key} of ${route.table}, and ${unkeyed} of ` +
+    `its ${rows.length} seeded records ${verb} none: ${them} no board.`
+  )
+}
+
+/** The note of a routed page none of whose seeded records has a value its route names them by. */
+const allUnkeyedNoticeOf = (
+  app: App,
+  route: RecordRoute,
+  page: Page,
+  options: PageDrawOptions
+): string | undefined => {
+  if (route.key === 'id' || options.seed === undefined) return undefined
+  const rows = readableRecordsOf(app, route, options)
+  return rows.length > 0 && rows.every((row) => keyOf(route, row) === '')
+    ? `Note: page ${page.name} is routed by the ${route.key} of ${route.table}, and none of its ` +
+        `${rows.length} seeded records has one, so it has nothing to be drawn at and is skipped.`
+    : undefined
 }
 
 /** The note of a routed page whose every seeded record the account it is drawn as may not read. */
@@ -169,6 +218,10 @@ const allHiddenNoticeOf = (
   readableRecordsOf(app, route, options).length === 0
     ? leftOutRecordsNoticeOf(app, page, options)
     : undefined
+
+/** Why no seeded record of a routed page can be drawn: each one hidden, or none with a key. */
+const unreadNoticeOf = (app: App, page: Page, route: RecordRoute, options: PageDrawOptions) =>
+  allHiddenNoticeOf(app, page, route, options) ?? allUnkeyedNoticeOf(app, route, page, options)
 
 /**
  * Why a routed page has nothing to be drawn at, or `undefined` when it has an
@@ -189,8 +242,8 @@ export const unaddressedPageNoticeOf = (
       : `Note: page ${page.name} is drawn from the content folder ${String(directory)}, which ` +
           'holds no file it includes, so it has nothing to be drawn at and is skipped.'
   }
-  const route = recordRouteOf(page)
-  const hidden = route === undefined ? undefined : allHiddenNoticeOf(app, page, route, options)
+  const route = recordRouteOf(app, page)
+  const hidden = route === undefined ? undefined : unreadNoticeOf(app, page, route, options)
   if (hidden !== undefined) return hidden
   if (route?.filter === undefined || options.seed === undefined) return undefined
   return seededRecordsOf(route, options.seed).length > 0

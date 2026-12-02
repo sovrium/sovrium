@@ -1,0 +1,41 @@
+# Each new registration is announced to the lead maker of its session, so
+# whoever runs the bench knows who is coming without opening the sheet.
+#
+# It reads the session the registration picked and writes to that session's
+# lead maker, an account of the team, never to an address a visitor typed.
+# Sending needs the server's mail settings (SMTP_* in `.env`); without them
+# the message is logged rather than sent.
+name: notify-lead
+label: 'New registration: tell the lead maker'
+description: When the registration form is answered, email the session's lead maker.
+enabled: true
+trigger:
+  type: form
+  form: workshop-registration
+actions:
+  - name: findSession
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.data.session}}'
+  - name: onlyWithALead
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{findSession.result.record.lead_maker.email}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: tellTheLead
+    type: email
+    operator: send
+    props:
+      to: '{{findSession.result.record.lead_maker.email}}'
+      subject: 'New registration: {{findSession.result.record.session_name}}'
+      body: |
+        <p><strong>{{trigger.data.full_name}}</strong> registered for
+        {{findSession.result.record.session_name}} ({{trigger.data.track}}).</p>
+        {{#if trigger.data.accessibility_needs}}<p>Their note: {{trigger.data.accessibility_needs}}</p>{{/if}}
+        <p>{{findSession.result.record.seats_summary}}. The registration is in the app.</p>

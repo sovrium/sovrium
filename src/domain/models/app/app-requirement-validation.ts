@@ -5,12 +5,29 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { validateAccessRequests, type AccessRequestsApp } from './auth/access-requests-service'
+import {
+  validateAllowedDomainsVerification,
+  validateClaimsAreAllowed,
+  validateSsoProvidersAreAllowed,
+} from './auth/allowed-email-domains-service'
+import { validateAnonymousStrategy, type AnonymousApp } from './auth/anonymous-sign-in-service'
+import { validateInviteLinks, type InviteLinksApp } from './auth/invite-links-service'
+import { validatePhoneStrategy, type PhoneApp } from './auth/phone-sign-in-service'
 import { validateAllRoleReferences, validateTableRoleReferences } from './auth/role-validation'
+import { validateSocialProvidersProve } from './auth/strategies/oauth/provider-address-service'
 import { flattenActions } from './automations/step-read-service'
 import { validateWebhookTriggersAgainstApp } from './automations/trigger/webhook-app-validation'
 import { hasTriggerOfType } from './automations/trigger-entries-service'
+import { validateBucketFileRuleReferences } from './buckets/bucket-file-rule-validation'
+import { validateRunAsConnections } from './connections/connection-run-as-validation'
+import { validateAttributeReferences } from './tables/attribute-reference-validation'
 import { validateBusinessRuleAppReferences } from './tables/business-rule-validation'
+import { validateCommentReaders } from './tables/comment-readers-validation'
+import { validateDataProtection } from './tables/data-protection-validation'
 import { tablesHoldingPersonField } from './tables/fields/field-types/user/user-directory-need-service'
+import { validateRecordSharing } from './tables/record-share-validation'
+import { validateRowRuleExemptRoles } from './tables/row-rule-exempt-roles-validation'
 import { validateRowRuleGrantRoles } from './tables/row-rule-grant-role-validation'
 import type { ActionTemplates } from './actions'
 import type { Action, Automations } from './automations'
@@ -52,22 +69,69 @@ export const validateUserFieldsRequireAuth = (app: {
  */
 export const validateAppRoleReferences = (
   app: Parameters<typeof validateBusinessRuleAppReferences>[0] &
+    Parameters<typeof validateDataProtection>[0] &
+    Parameters<typeof validateRecordSharing>[0] &
+    Parameters<typeof validateCommentReaders>[0] &
+    Parameters<typeof validateAttributeReferences>[0] &
     Parameters<typeof validateTableRoleReferences>[0] &
     Parameters<typeof validateRowRuleGrantRoles>[0] &
+    Parameters<typeof validateRowRuleExemptRoles>[0] &
+    Parameters<typeof validateBucketFileRuleReferences>[0] &
     Parameters<typeof validateAllRoleReferences>[0]
 ): true | string => {
-  if (!app.auth) return validateBusinessRuleAppReferences(app) ?? true // roles: once auth exists
+  if (!app.auth) {
+    // roles: once auth exists; record sharing and a bucket's file conditions are checked either way.
+    return (
+      validateBusinessRuleAppReferences(app) ??
+      validateDataProtection(app) ??
+      validateRecordSharing(app) ??
+      validateCommentReaders(app) ??
+      validateBucketFileRuleReferences(app) ??
+      true
+    )
+  }
   // Table permissions: built-in + custom roles as soon as auth exists; bucket/trigger
   // permissions stay format-only until `auth.roles` (validateAllRoleReferences).
   const tableError = validateTableRoleReferences(app)
   if (tableError !== true) return tableError
-  const ruleError = validateRowRuleGrantRoles(app) ?? validateBusinessRuleAppReferences(app)
-  return ruleError ?? validateAllRoleReferences(app)
+  return firstRuleRefusal(app) ?? validateAllRoleReferences(app)
 }
+
+/** The first refusal of the checks an app with `auth` runs over its rules and claims. */
+const firstRuleRefusal = (
+  app: Parameters<typeof validateAppRoleReferences>[0]
+): string | undefined =>
+  [
+    // First: an open phone sign-up conflicts with `allowedEmailDomains` as a whole.
+    () => validatePhoneStrategy({ auth: app.auth } as PhoneApp),
+    () => validateClaimsAreAllowed(app.auth as Parameters<typeof validateClaimsAreAllowed>[0]),
+    () =>
+      validateSsoProvidersAreAllowed(
+        app.auth as Parameters<typeof validateSsoProvidersAreAllowed>[0]
+      ),
+    () =>
+      validateSocialProvidersProve(app.auth as Parameters<typeof validateSocialProvidersProve>[0]),
+    () =>
+      validateAllowedDomainsVerification(
+        app.auth as Parameters<typeof validateAllowedDomainsVerification>[0]
+      ),
+    () => validateAccessRequests({ auth: app.auth } as AccessRequestsApp),
+    () => validateInviteLinks({ auth: app.auth } as InviteLinksApp),
+    () => validateAnonymousStrategy({ auth: app.auth, agents: app.agents } as AnonymousApp),
+    () => validateRowRuleGrantRoles(app),
+    () => validateRowRuleExemptRoles(app),
+    () => validateAttributeReferences(app),
+    () => validateBucketFileRuleReferences(app),
+    () => validateBusinessRuleAppReferences(app),
+    () => validateDataProtection(app),
+    () => validateRecordSharing(app),
+    () => validateCommentReaders(app),
+  ].reduce<string | undefined>((found, check) => found ?? check(), undefined)
 
 /**
  * Auth triggers and auth actions need `auth`; session webhooks are checked against
- * the app by `validateWebhookTriggersAgainstApp`.
+ * the app by `validateWebhookTriggersAgainstApp`, and a `runAs` automation may not
+ * use a per-user connection (`validateRunAsConnections`).
  *
  * Pure; `AppSchema` runs it as one of its `Schema.check` filters, so its
  * message is the decode error a refused config prints.
@@ -76,7 +140,8 @@ export const validateAutomationAuthRequirements = (
   app: {
     readonly automations?: Automations | undefined
     readonly auth?: unknown
-  } & Parameters<typeof validateWebhookTriggersAgainstApp>[0]
+  } & Parameters<typeof validateWebhookTriggersAgainstApp>[0] &
+    Parameters<typeof validateRunAsConnections>[0]
 ): true | string => {
   if (!app.automations) return true
   const hasAuthTrigger = app.automations.some((a) => hasTriggerOfType(a, 'auth'))
@@ -90,7 +155,8 @@ export const validateAutomationAuthRequirements = (
   if (hasAuthAction && !app.auth) {
     return 'Auth actions require auth configuration to be enabled'
   }
-  return validateWebhookTriggersAgainstApp(app)
+  const webhookVerdict = validateWebhookTriggersAgainstApp(app)
+  return webhookVerdict === true ? validateRunAsConnections(app) : webhookVerdict
 }
 
 /**

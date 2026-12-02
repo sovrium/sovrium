@@ -22,7 +22,6 @@ export interface SidebarShellKeys {
   readonly side?: 'left' | 'right'
   readonly variant?: 'sidebar' | 'floating' | 'inset'
   readonly railHandle?: boolean
-  readonly persist?: 'cookie' | 'none'
   /** Stamped by the server from the state cookie: the sidebar is served folded. */
   readonly _collapsed?: boolean
 }
@@ -40,14 +39,15 @@ export const isShell = (keys: SidebarShellKeys): boolean =>
   keys.side === 'right' ||
   (keys.variant !== undefined && keys.variant !== 'sidebar')
 
-/** The runtime's switches: what the box folds to, whether the shortcut and the cookie apply. */
+/** The runtime's switches: what the box folds to, whether the shortcut applies, and the cookie. */
 function foldSwitches(keys: SidebarShellKeys): Record<string, string> {
   const folds = foldsOf(keys)
   if (folds === undefined) return {}
   return {
     'data-sidebar-folds': folds,
     ...(keys.trigger?.shortcut === false ? {} : { 'data-sidebar-shortcut': '' }),
-    ...(keys.persist === 'none' ? {} : { 'data-sidebar-persist': '' }),
+    // The fold is always remembered, in the cookie the server reads back.
+    'data-sidebar-persist': '',
   }
 }
 

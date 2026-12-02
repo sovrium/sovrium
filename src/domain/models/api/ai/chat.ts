@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { transformed } from '@/domain/kernel/config-parsing/transform'
+import { withDefault } from '../schema-defaults'
 
 // ---------------------------------------------------------------------------
 // Message parts
@@ -295,6 +296,42 @@ export const chatCitationsSchema = Schema.Array(chatCitationSchema).annotate({
 })
 
 // ---------------------------------------------------------------------------
+// Pending approvals
+// ---------------------------------------------------------------------------
+
+/**
+ * One record write the agent proposed in this turn and holds for approval.
+ *
+ * The write has not happened. It runs once someone allowed to decide approves
+ * it on the agent approvals API
+ * (`POST /api/agents/{agent}/approvals/{id}/approve`, or `/reject`), before
+ * `expiresAt`; past that instant it expires and never runs.
+ */
+export const chatPendingApprovalSchema = Schema.Struct({
+  id: Schema.String.annotate({
+    description: 'The approval id, to approve or reject on the agent approvals API',
+  }),
+  tool: Schema.String.annotate({
+    description: 'The tool the agent called, for example `record.create`',
+  }),
+  table: Schema.String.annotate({ description: 'The table the held write would change' }),
+  operation: Schema.Literals(['create', 'update', 'delete']).annotate({
+    description: 'What the held write would do to the table',
+  }),
+  expiresAt: Schema.String.annotate({
+    description: 'ISO 8601 instant after which the approval expires and the write never runs',
+  }),
+})
+
+/** The record writes one turn holds for approval, in the order the agent proposed them. */
+export const chatPendingApprovalsSchema = Schema.Array(chatPendingApprovalSchema)
+  .annotate({
+    description:
+      'The record writes this turn holds for approval, in the order the agent proposed them; empty when it holds none',
+  })
+  .pipe(withDefault([]))
+
+// ---------------------------------------------------------------------------
 // Chat response schema
 // ---------------------------------------------------------------------------
 
@@ -320,6 +357,7 @@ export const chatResponseSchema = Schema.Struct({
     })
   ),
   citations: optionalField(chatCitationsSchema),
+  pendingApprovals: chatPendingApprovalsSchema,
 })
 
 /** `POST /api/ai/chat/stop`: the turn is stopping. */

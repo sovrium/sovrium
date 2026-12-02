@@ -19,7 +19,7 @@ interface FileUploadStateInput {
   readonly maxFileSize?: number | undefined
   /** When set, a picked file is POSTed (multipart) to this URL. */
   readonly uploadAction?: string | undefined
-  /** Success effects (status badge + sibling refetch) run on a 2xx upload. */
+  /** Success effects (the status badge) run on a 2xx upload. */
   readonly onSuccess?: FetchSuccessResponse | undefined
   /** Failure toast dispatched when the upload resolves non-2xx. */
   readonly onError?: FetchToastResponse | undefined

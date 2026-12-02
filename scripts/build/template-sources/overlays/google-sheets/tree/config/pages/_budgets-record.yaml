@@ -1,0 +1,8 @@
+# One budget line opened in place, with the expenses that point at it. Save
+# writes it back; only an admin may change a budget.
+type: sheet
+id: budgets-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: budgets

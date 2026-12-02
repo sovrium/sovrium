@@ -82,6 +82,16 @@ export const notModifiedHeaders = (
   )
 
 /**
+ * The `Content-Type` the `200` carries: the one the answer declares, else
+ * JSON's, as {@link webhookJson} sends it. The `304` carries it too, so the
+ * compression step names `Accept-Encoding` in the 304's `Vary` exactly when it
+ * does in the 200's; that step drops it before the 304 leaves.
+ */
+const answerContentType = (headers: Readonly<Record<string, string>>): string =>
+  Object.entries(headers).find(([name]) => name.toLowerCase() === 'content-type')?.[1] ??
+  'application/json'
+
+/**
  * Answer the webhook's caller: the rendered answer as JSON, tagged when it is
  * a declared `2xx` answer to a pull, and an empty `304` carrying the tag and
  * the cache header when the caller already holds it.
@@ -97,7 +107,11 @@ export const answerWebhook = (c: Context, answer: WebhookAnswer): Response => {
     ETag: tag,
   }
   if (ifNoneMatchHolds(c.req.header('If-None-Match'), tag)) {
-    return c.body(null, 304, { ...notModifiedHeaders(headers), ETag: tag })
+    return c.body(null, 304, {
+      'Content-Type': answerContentType(headers),
+      ...notModifiedHeaders(headers),
+      ETag: tag,
+    })
   }
   return webhookJson(c, answer.body, answer.status, headers)
 }

@@ -11,6 +11,7 @@ import {
   type PasswordReset,
 } from '@/application/ports/services/account-provisioner'
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
+import type { PasswordPolicy } from '@/domain/models/app/auth/password-policy'
 
 /** What one reset did: done, or refused with a message; `unknownAccount` when no account has the address. */
 export type PasswordResetOutcome =
@@ -28,30 +29,41 @@ const refusal = (email: string, message: string): PasswordResetOutcome => ({
   message,
 })
 
-const resetOne = (
-  reset: Readonly<PasswordReset>
-): Effect.Effect<PasswordResetOutcome, never, AccountProvisioner> =>
-  Effect.gen(function* () {
-    if (!isValidEmail(reset.email)) {
-      return refusal(reset.email, `Invalid email address: ${reset.email}`)
-    }
-    if (reset.password.length < 8) {
-      return refusal(reset.email, 'Password must be at least 8 characters')
-    }
-    const done = yield* (yield* AccountProvisioner).resetPassword(reset).pipe(Effect.result)
-    if (Result.isFailure(done)) {
-      const { cause } = done.failure
-      return refusal(reset.email, cause instanceof Error ? cause.message : String(cause))
-    }
-    return done.success.found
-      ? { ok: true, email: reset.email }
-      : {
-          ok: false,
-          email: reset.email,
-          message: `No account has the address ${reset.email}.`,
-          unknownAccount: true,
-        }
-  })
+/** Why a password falls outside the app's bounds, or `undefined` when it fits them. */
+const passwordOutsidePolicy = (
+  password: string,
+  { minLength, maxLength }: Readonly<PasswordPolicy>
+): string | undefined => {
+  if (password.length < minLength) return `Password must be at least ${minLength} characters`
+  if (password.length > maxLength) return `Password must not exceed ${maxLength} characters`
+  return undefined
+}
+
+const resetOne =
+  (policy: Readonly<PasswordPolicy>) =>
+  (
+    reset: Readonly<PasswordReset>
+  ): Effect.Effect<PasswordResetOutcome, never, AccountProvisioner> =>
+    Effect.gen(function* () {
+      if (!isValidEmail(reset.email)) {
+        return refusal(reset.email, `Invalid email address: ${reset.email}`)
+      }
+      const outside = passwordOutsidePolicy(reset.password, policy)
+      if (outside !== undefined) return refusal(reset.email, outside)
+      const done = yield* (yield* AccountProvisioner).resetPassword(reset).pipe(Effect.result)
+      if (Result.isFailure(done)) {
+        const { cause } = done.failure
+        return refusal(reset.email, cause instanceof Error ? cause.message : String(cause))
+      }
+      return done.success.found
+        ? { ok: true, email: reset.email }
+        : {
+            ok: false,
+            email: reset.email,
+            message: `No account has the address ${reset.email}.`,
+            unknownAccount: true,
+          }
+    })
 
 /**
  * `sovrium admin reset-password <email>`: give each existing account a new
@@ -59,10 +71,14 @@ const resetOne = (
  *
  * The recovery for a lost password, which `admin create` cannot be — it is
  * idempotent, and changes nothing for an address that already has an account.
- * An address with no account is refused: a reset never creates one. Every
- * failure is an outcome, never the error channel, as the seed account runs are.
+ * An address with no account is refused: a reset never creates one. A password
+ * outside the app's bounds (`policy`, from `resolvePasswordPolicy`: the app's
+ * minimum, never below 8, and at most 128) is refused before anything is
+ * hashed, as every other road that sets a password refuses it. Every failure
+ * is an outcome, never the error channel, as the seed account runs are.
  */
 export const resetAccountPasswords = (
-  resets: readonly PasswordReset[]
+  resets: readonly PasswordReset[],
+  policy: Readonly<PasswordPolicy>
 ): Effect.Effect<readonly PasswordResetOutcome[], never, AccountProvisioner> =>
-  Effect.forEach(resets, resetOne).pipe(Effect.withSpan('auth.reset-account-passwords'))
+  Effect.forEach(resets, resetOne(policy)).pipe(Effect.withSpan('auth.reset-account-passwords'))

@@ -1,0 +1,26 @@
+# Which café each member of the team works at. The staff referral reads the
+# signed-in person's row by her email, so her café is filled in for her.
+id: 7
+name: team_members
+label: Team member
+labelPlural: Team members
+fields:
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+    unique: true
+  - id: 2
+    name: full_name
+    label: Name
+    type: single-line-text
+  - id: 3
+    name: cafe
+    label: Café
+    type: single-line-text
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

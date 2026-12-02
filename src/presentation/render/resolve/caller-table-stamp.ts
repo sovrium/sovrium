@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { callerReaderFromSession } from '@/domain/models/app/tables/caller-record-gate-service'
+import { writableWriteOnlyFields } from '@/domain/models/app/tables/field-write-permission-service'
 import {
   alternateViewsForReader,
   readableColumnsOf,
@@ -17,7 +19,8 @@ import { isViewBoundSource } from '@/presentation/render/props/view-binding-inpu
 import { componentFields, keyOf, rewriteComponent, tableBindingOf } from './component-rewrite'
 import {
   emptyDataBoundComponent,
-  isWithheldOverUnreadableTable,
+  isRecordEditForm,
+  readsRowsThroughIsland,
   withheldComponent,
 } from './withheld-component'
 import type { DataSourceDb } from './data-source-contracts'
@@ -37,6 +40,10 @@ interface StampContext {
 
 const isDeclared = (app: App, tableName: unknown): tableName is string =>
   typeof tableName === 'string' && (app.tables ?? []).some((t) => t.name === tableName)
+
+/** Whether this answer refuses her the table, or the view she reads it through. */
+const refusesReader = (callerTable: CallerTableView, view: string | undefined): boolean =>
+  callerTable.refused === true || (view !== undefined && callerTable.boundView === undefined)
 
 const withProps = (component: Component, props: Record<string, unknown>): Component =>
   rewriteComponent(component, { props: { ...(component.props ?? {}), ...props } })
@@ -88,12 +95,27 @@ async function stampRecordView(component: Component, ctx: StampContext): Promise
   const callerTable = await ctx.read(ctx.app, table.name, ctx.session, view)
   // A table whose list admits her no row is withheld, through a view or not;
   // else, through a view, the view's route decides.
-  if (callerTable.refused === true || (view !== undefined && callerTable.boundView === undefined)) {
-    return withheldComponent(component)
-  }
+  if (refusesReader(callerTable, view)) return withheldComponent(component)
   const forReader = recordViewForReader(component, table, callerTable)
   if (forReader === 'withheld') return withheldComponent(component)
   return withProps(forReader, { _callerTable: callerTable })
+}
+
+/**
+ * A list: the table it reads, as its reader may see it, through its view when
+ * it reads one. Its island is handed the option labels of the table's select
+ * fields (`recordText`) only for the fields this answer lets her read
+ * (`withRecordTextProp`). A list the answer refuses her is withheld, with its
+ * item template, whose `$record.` references name the table's fields.
+ */
+async function stampListTable(component: Component, ctx: StampContext): Promise<Component> {
+  const binding = tableBindingOf(component)
+  const table = binding?.table
+  if (!isDeclared(ctx.app, table)) return component
+  const view = typeof binding?.view === 'string' ? binding.view : undefined
+  const callerTable = await ctx.read(ctx.app, table, ctx.session, view)
+  if (refusesReader(callerTable, view)) return withheldComponent(component)
+  return withProps(component, { _callerTable: callerTable })
 }
 
 /** A record drawer: the table it edits, as its reader may see it. */
@@ -122,13 +144,26 @@ function recordFormTable(component: Component): unknown {
 
 /**
  * An edit form: the table it writes into, as its reader may see it. Its
- * controls are drawn from that answer (`updateFieldDefsForReader`).
+ * controls are drawn from that answer (`updateFieldDefsForReader`). An edit
+ * form over a table that refuses her is withheld, whatever her update grant:
+ * the records API answers her update as one of a record that does not exist.
  */
 async function stampRecordForm(component: Component, ctx: StampContext): Promise<Component> {
   const table = recordFormTable(component)
   if (!isDeclared(ctx.app, table)) return component
   const callerTable = await ctx.read(ctx.app, table, ctx.session)
-  return withProps(component, { _callerTable: callerTable })
+  // Refused: no row her list admits (`refused`), or a read rule that answers
+  // her no permission map at all, as the table's routes do (404).
+  const refused = callerTable.refused === true || callerTable.permissionMap === undefined
+  if (refused && isRecordEditForm(component)) return withheldComponent(component)
+  // A write-only field is in no permission map (nobody reads it), yet its write
+  // rule may let her set it: the save's own write predicate decides.
+  const writeOnly = writableWriteOnlyFields(
+    ctx.app,
+    table,
+    callerReaderFromSession(ctx.session, ctx.app)
+  )
+  return withProps(component, { _callerTable: callerTable, _writableWriteOnly: writeOnly })
 }
 
 /** A drawer's related sections: each related table, as the drawer's reader may see it. */
@@ -160,15 +195,22 @@ async function stampRelatedSections(component: Component, ctx: StampContext): Pr
  * of a table, or offers an input for one, is narrowed to it by the same two
  * questions (`caller-table-inputs.ts`: `readableFieldsOf`, `writableFieldsOf`):
  * a grid's views, permissions, field list and columns, an edit form's
- * controls, a drawer's related columns, and the dimensions of a board,
+ * controls, a drawer's related columns, a list's option labels, and the dimensions of a board,
  * a calendar, a timeline or a chart.
  *
- * Applied AFTER the read gate, to a component it left bound. A no-op without
- * auth (the full-access model) and where no reader was injected — a render
- * outside the page route funnel (`renderWithCache`): the operator console's
- * mounted surfaces and unit tests. A static build is NOT one of them: it
- * renders every page through that funnel, so it is stamped exactly as a live
- * anonymous request is.
+ * Applied AFTER the read gate, to a component it left bound. A no-op where no
+ * reader was injected — a render outside the page route funnel
+ * (`renderWithCache`): the operator console's mounted surfaces and unit tests.
+ * A static build is NOT one of them: it renders every page through that
+ * funnel, so it is stamped exactly as a live anonymous request is.
+ *
+ * Also a no-op in an app without `auth`, and not because its visitor reads
+ * everything: the read gate already answered her as the records API does
+ * (`noAuthReadPlan`, `read-plan-gates.ts`), so the rows a component is drawn
+ * from hold only the rows her table's read rule admits and only the fields
+ * her grants let her read, and an island that reads for itself reads through
+ * the records API. What is left unstamped there is configuration: the columns
+ * and dimensions its author named, and no permission map.
  */
 export async function withCallerTableView(
   component: Component,
@@ -183,11 +225,12 @@ export async function withCallerTableView(
   const stampCtx = { app: ctx.app, session: ctx.session, read }
   if (component.type === 'table') return stampGrid(component, stampCtx)
   if (component.type === 'form') return stampRecordForm(component, stampCtx)
+  if (component.type === 'list') return stampListTable(component, stampCtx)
   if (component.type === 'sheet') {
     return stampRelatedSections(await stampOwnTable(component, stampCtx), stampCtx)
   }
   const throughView =
-    isWithheldOverUnreadableTable(component) && isViewBoundSource(tableBindingOf(component))
+    readsRowsThroughIsland(component) && isViewBoundSource(tableBindingOf(component))
   if (isRecordViewForReader(component) || throughView) {
     return stampRecordView(component, stampCtx)
   }

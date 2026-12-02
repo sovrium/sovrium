@@ -89,9 +89,14 @@ export function toWireFields(
   strings: Readonly<Record<string, string>> = {}
 ): Readonly<Record<string, CoercedFieldValue | null>> {
   const words = coercionWordsFrom(strings)
+  // A write-only field left empty, holding only spaces, or marked cleared keeps
+  // its stored value: never sent, as the native post's `form-update-fields.ts` reads it.
+  const keeps = (name: string, value: string): boolean =>
+    fields.find((f) => f.name === name)?.writeOnly === true &&
+    (value.trim() === '' || isMarkedCleared(values, name))
   return Object.fromEntries(
     Object.entries(values)
-      .filter(([name]) => !name.startsWith('_clear:'))
+      .filter(([name, value]) => !name.startsWith('_clear:') && !keeps(name, value))
       .map(([name, value]) => [
         name,
         isMarkedCleared(values, name)
@@ -103,40 +108,4 @@ export function toWireFields(
             ),
       ])
   )
-}
-
-/**
- * The widgets whose visible controls do not post the value the form holds:
- * a picker posts its search box (the linked record's or account's DISPLAY
- * text), a rating its radio inputs, a multi-select one checkbox entry per
- * ticked option — which a form-encoded body reads back as a single string —
- * and a date picker its box, which shows the day in the PAGE's format while
- * the form holds it as `YYYY-MM-DD`.
- */
-const POSTS_HELD_VALUE: ReadonlySet<string> = new Set([
-  'date',
-  'record-picker',
-  'user-picker',
-  'rating',
-  'multi-select',
-])
-
-/**
- * Put the value the form HOLDS for each such field into a natively posted
- * form's data, in place of what its controls posted: a picker's key, a rating's
- * rank, a multi-select's options as the JSON list it holds. An empty field
- * posts nothing, so an untouched value is left as it is.
- */
-export function postHeldValues(
-  formData: FormData,
-  fields: readonly FieldDef[],
-  values: Readonly<Record<string, string>>
-): void {
-  fields
-    .filter((field) => POSTS_HELD_VALUE.has(fieldWidgetOf(field.type)))
-    .forEach((field) => {
-      formData.delete(field.name)
-      const held = (values[field.name] ?? '').trim()
-      if (held !== '') formData.set(field.name, held)
-    })
 }

@@ -171,7 +171,7 @@ export const section = defineSection({
       slug: 'sidebar-client-navigation',
       title: 'Client-side Navigation',
       description:
-        'Move between pages without a reload: a sidebar swaps the content region on in-app links by default and keeps loaded data; trackNavigation keeps the mark true.',
+        'Move between pages without a reload: a sidebar swaps the content region on in-app links, keeps loaded data and keeps the current entry marked.',
       keywords: ['sovrium', 'sidebar', 'navigation', 'client-side navigation', 'spa', 'no reload'],
       order: 3214,
       sidebarLabel: 'Client-side Navigation',

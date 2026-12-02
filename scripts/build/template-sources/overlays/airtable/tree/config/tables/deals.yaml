@@ -1,0 +1,266 @@
+# What each account may buy: a wholesale contract, a seasonal order, a trial.
+# The board groups deals by stage and the calendar places them on their close
+# date; both are pages over this one table.
+id: 3
+name: deals
+label: Deal
+labelPlural: Deals
+fields:
+  - id: 1
+    name: name
+    label: Deal
+    type: single-line-text
+    required: true
+  - id: 2
+    name: stage
+    label: Stage
+    type: single-select
+    # Each stage carries a soft colour, painted on its chip in the grid, the
+    # board and the chart. A grid can also fill whole rows with it
+    # (`rowColorField: stage`); this app leaves rows plain so a row's buttons
+    # keep their contrast in a dark theme, and keeps the colour on the chip.
+    options:
+      - { value: Lead, color: '#e2e8f0' }
+      - { value: Qualified, color: '#e0e7ff' }
+      - { value: Proposal, color: '#dbeafe' }
+      - { value: Negotiation, color: '#fef3c7' }
+      - { value: Won, color: '#dcfce7' }
+      - { value: Lost, color: '#fee2e2' }
+    default: Lead
+  - id: 3
+    name: amount
+    label: Amount
+    type: currency
+    currency: EUR
+    precision: 0
+    thousandsSeparator: space
+  - id: 4
+    name: probability
+    label: Probability
+    type: percentage
+    precision: 0
+    min: 0
+    max: 100
+  # The amount the pipeline can count on: the amount times its chance of
+  # closing. The Overview page adds these up as the weighted forecast.
+  - id: 5
+    name: weighted
+    label: Weighted
+    type: formula
+    formula: amount * probability / 100
+    resultType: number
+    format: currency
+    currency: EUR
+    precision: 0
+    thousandsSeparator: space
+  - id: 6
+    name: close_date
+    label: Close date
+    type: date
+  - id: 7
+    name: company
+    label: Company
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+    required: true
+    # A deal often arrives before its company is on file: the picker offers
+    # to create the company from what was typed and links it in one step.
+    allowCreate: true
+  - id: 8
+    name: contact
+    label: Contact
+    type: relationship
+    relatedTable: contacts
+    relationType: many-to-one
+    displayField: name
+    # The picker offers only the people of the deal's own company, and a save
+    # naming anyone else is refused.
+    selection:
+      filter: { field: company, operator: equals, value: $record.company }
+  - id: 9
+    name: owner
+    label: Owner
+    type: user
+    allowMultiple: false
+  # Proposals, price lists, signed order forms.
+  - id: 10
+    name: files
+    label: Files
+    type: multiple-attachments
+    maxFiles: 10
+  # A short number to say on the phone: "deal 14".
+  - id: 11
+    name: code
+    label: Deal number
+    type: autonumber
+  - id: 12
+    name: created_at
+    label: Created
+    type: created-at
+  # A button in the deal's drawer: a press runs the ask-reference automation
+  # for this deal (config/automations/ask-reference.yaml).
+  - id: 13
+    name: ask_reference
+    type: button
+    label: Ask for a reference
+    action: automation
+    automation: ask-reference
+  # A button on the grid's Win column and in the deal's drawer: one press
+  # wins the deal (config/automations/mark-won.yaml). It shows only on the
+  # deals still in play, so a won or lost deal offers nothing to press.
+  - id: 14
+    name: mark_won
+    type: button
+    label: Mark won
+    action: automation
+    automation: mark-won
+    visibleWhen: { field: stage, in: [Lead, Qualified, Proposal, Negotiation] }
+  # How many cases of bread the account takes each week: a plain whole
+  # number, beside the amount in euros and the chance in percent.
+  - id: 15
+    name: cases_per_week
+    label: Cases a week
+    type: integer
+    min: 0
+  # The next call booked with the buyer, to the minute.
+  - id: 16
+    name: next_call
+    label: Next call
+    type: datetime
+  # Who added the deal, and who touched it last and when: kept by the app on
+  # every write, never typed.
+  - id: 17
+    name: created_by
+    label: Created by
+    type: created-by
+  - id: 18
+    name: updated_at
+    label: Last modified
+    type: updated-at
+  - id: 19
+    name: updated_by
+    label: Last modified by
+    type: updated-by
+  # How many cases a week the owner's van round can carry. The deals timeline
+  # sets each owner's booked cases against it (config/pages/deals-timeline.yaml).
+  - id: 20
+    name: round_capacity
+    label: Round capacity
+    type: integer
+    min: 0
+
+views:
+  # The Views switcher lists the views under two sections: the pipeline at
+  # work, and the ways of reviewing it.
+  - id: all_deals
+    name: All deals
+    section: Pipeline
+    isDefault: true
+    # The probability cell of a deal still open at 20% or less is painted a
+    # mid amber, deep enough to sit in a dark theme without glaring, with its
+    # figure drawn in black or white, whichever reads better: a deal to call
+    # about.
+    colors:
+      - when:
+          and:
+            - { field: stage, operator: in, value: [Lead, Qualified, Proposal, Negotiation] }
+            - { field: probability, operator: lessThanOrEqual, value: 20 }
+        color: '#d97706'
+        target: probability
+    sorts:
+      - { field: close_date, direction: asc }
+  # The deals still in play.
+  - id: open_deals
+    name: Open deals
+    section: Pipeline
+    filters:
+      and:
+        - { field: stage, operator: in, value: [Lead, Qualified, Proposal, Negotiation] }
+    sorts:
+      - { field: close_date, direction: asc }
+  # Entering this view starts the prepare-contract automation.
+  - id: in_negotiation
+    name: In negotiation
+    section: Pipeline
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Negotiation }
+    sorts:
+      - { field: close_date, direction: asc }
+  - id: by_stage
+    name: By stage
+    section: Review
+    sorts:
+      - { field: close_date, direction: asc }
+    groupBy:
+      field: stage
+
+# A deal starts from a template when the request names one: the wholesale
+# template opens the deal at Lead and creates its first two tasks with it, in
+# the same write. Ask for it with `{ "template": "wholesale_deal", "fields":
+# {...} }` on the records API; without one, a deal starts empty.
+templates:
+  - name: wholesale_deal
+    label: Wholesale deal
+    values: { stage: Lead, owner: $currentUser }
+    children:
+      - table: tasks
+        field: deal
+        records:
+          - { title: Call the buyer, status: To do }
+          - { title: Send the price list, status: To do }
+
+# Each person can follow the close dates from the calendar app she already
+# uses: a private feed address, minted for her, lists every deal she may read
+# on the day it should close. Revoking the address stops the feed.
+calendarFeed:
+  start: close_date
+  title: name
+
+# The team talks about a deal on the deal itself: the drawer's Comments tab
+# holds the thread, and typing @ mentions a colleague, who is notified
+# (config/automations/notify-mention.yaml).
+comments:
+  threading: true
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+# Every member reads and moves deals; an admin, or a member of the Sales group
+# (config/auth.yaml), deletes one. Anyone else who tries is answered 404, the
+# same answer as for a deal that does not exist.
+#
+# A stockist (config/auth.yaml) reads deals too, but only the ones she is the
+# contact of: the row rule below compares the deal's contact's email with the
+# address she signed in with. The team roles are exempt from the rule and read every
+# deal; an admin always does. She never writes one.
+#
+# The editor works the deals like a member; the commenter and the viewer
+# read them, and the commenter joins the discussion in the Comments tab.
+#
+# Two field rules narrow it further: everyone reads the amount, but only an
+# admin or an editor changes it, and the weighted value stays inside the team
+# (a stockist never reads it).
+permissions:
+  read: [admin, member, editor, commenter, viewer, stockist]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin, 'group:sales']
+  comment: [admin, member, editor, commenter]
+  # The team's notes on a deal are the team's: everyone in the team reads the
+  # Comments tab, the viewer included, but a stockist reads her deal, not the
+  # thread about it. Every comment route answers her 404, as for a deal that
+  # does not exist, she is never offered as a person to mention, and a
+  # mention of her name reaches her nothing.
+  readComments: [admin, member, editor, commenter, viewer]
+  fields:
+    - { field: amount, write: [admin, editor] }
+    - { field: weighted, read: [admin, member, editor, commenter, viewer] }
+
+rowLevelPermissions:
+  read:
+    when: { field: contact.email, operator: eq, value: $currentUser.email }
+    exemptRoles: [member, editor, commenter, viewer]

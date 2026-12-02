@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { createRecordsClient } from '@/presentation/islands/runtime/rpc-client'
 import { saveRetryDelayMs, shouldRetrySave } from './save-retry-policy'
 import type { UpdateRecordRequest } from '@/domain/models/api/tables/records'
@@ -16,14 +16,8 @@ import type { UpdateRecordRequest } from '@/domain/models/api/tables/records'
 
 const apiClient = createRecordsClient(typeof window !== 'undefined' ? window.location.origin : '')
 
-// ---------------------------------------------------------------------------
-// Shared invalidation helper
-// ---------------------------------------------------------------------------
-
-function useInvalidateTableRecords(tableId: string) {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: ['table-records', tableId] })
-}
+/** The receipt header a write answer carries (`apply-write.ts` reads it). */
+const RECEIPT_HEADER = 'X-Sovrium-Wrote'
 
 // ---------------------------------------------------------------------------
 // Update record mutation
@@ -43,9 +37,13 @@ export interface UpdateRecordOptions {
   readonly retryTransientFailures?: boolean
 }
 
+/**
+ * Save fields of one record. What the save changes on the page — the record in
+ * every list holding it, and every element reading it — is the caller's write
+ * (`apply-write.ts`): it sends the write's `headers` and hands `onReceipt` the
+ * answer's receipt.
+ */
 export function useUpdateRecord(tableId: string, options?: UpdateRecordOptions) {
-  const invalidate = useInvalidateTableRecords(tableId)
-
   return useMutation({
     mutationFn: async (params: {
       readonly recordId: string
@@ -63,15 +61,22 @@ export function useUpdateRecord(tableId: string, options?: UpdateRecordOptions) 
        * list adds its links and removes none.
        */
       readonly linkLists?: 'replace'
+      /** The write's own headers: its mutation id. */
+      readonly headers?: Readonly<Record<string, string>>
+      /** Handed the receipt of a successful answer. */
+      readonly onReceipt?: (receipt: string | null) => void
     }) => {
-      const res = await apiClient.api.tables[':tableId'].records[':recordId'].$patch({
-        param: { tableId, recordId: params.recordId },
-        json: {
-          fields: params.fields,
-          ...(params.updatedAt !== undefined && { updatedAt: params.updatedAt }),
-          ...(params.linkLists !== undefined && { linkLists: params.linkLists }),
+      const res = await apiClient.api.tables[':tableId'].records[':recordId'].$patch(
+        {
+          param: { tableId, recordId: params.recordId },
+          json: {
+            fields: params.fields,
+            ...(params.updatedAt !== undefined && { updatedAt: params.updatedAt }),
+            ...(params.linkLists !== undefined && { linkLists: params.linkLists }),
+          },
         },
-      })
+        params.headers === undefined ? undefined : { headers: { ...params.headers } }
+      )
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({ message: 'Failed to update record' }))
@@ -85,13 +90,13 @@ export function useUpdateRecord(tableId: string, options?: UpdateRecordOptions) 
         })
       }
 
+      params.onReceipt?.(res.headers.get(RECEIPT_HEADER))
       return res.json()
     },
     ...(options?.retryTransientFailures === true && {
       retry: shouldRetrySave,
       retryDelay: saveRetryDelayMs,
     }),
-    onSuccess: invalidate,
   })
 }
 
@@ -100,8 +105,6 @@ export function useUpdateRecord(tableId: string, options?: UpdateRecordOptions) 
 // ---------------------------------------------------------------------------
 
 export function useDeleteRecord(tableId: string) {
-  const invalidate = useInvalidateTableRecords(tableId)
-
   return useMutation({
     mutationFn: async (recordId: string) => {
       const res = await apiClient.api.tables[':tableId'].records[':recordId'].$delete({
@@ -117,6 +120,5 @@ export function useDeleteRecord(tableId: string) {
       // DELETE returns 204 No Content — don't parse body
       return { success: true }
     },
-    onSuccess: invalidate,
   })
 }

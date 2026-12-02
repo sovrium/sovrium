@@ -17,8 +17,8 @@
  * also what lets a subscriber mounting after the reader typed read the held
  * value back (`shared-filter-channel.ts`).
  *
- * `data-search-debounce` delays the send until the reader pauses — by
- * {@link DEFAULT_SEARCH_DEBOUNCE_MS} when the box declares none, so a typed word
+ * The send waits until the reader pauses, by {@link DEFAULT_SEARCH_DEBOUNCE_MS},
+ * so a typed word
  * costs its subscribers one read rather than one per keystroke. A paste, a drop
  * and `Enter` are finished terms and send at once, cancelling the pause, so no
  * second send follows for the same term. While a pause runs the box carries
@@ -49,12 +49,6 @@ const readCount = (input: HTMLInputElement, name: string): number => {
   const parsed = Number(input.getAttribute(name))
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0
 }
-
-/** The box's pause: its declared `debounceMs`, else the default. */
-const readDelay = (input: HTMLInputElement): number =>
-  input.hasAttribute('data-search-debounce')
-    ? readCount(input, 'data-search-debounce')
-    : DEFAULT_SEARCH_DEBOUNCE_MS
 
 /** The attribute a box carries while its term waits out the pause. */
 const PENDING = 'data-search-pending'
@@ -111,10 +105,8 @@ export function setupSearchInputPublishers(): void {
       if (event.key === 'Enter' && pending.has(target)) send(target)
       return
     }
-    const delay = readDelay(target)
     // A paste, a drop or an emptied box is a finished term: nothing to wait for.
     if (
-      delay === 0 ||
       target.value === '' ||
       (event instanceof InputEvent && event.inputType.startsWith('insertFrom'))
     ) {
@@ -125,7 +117,7 @@ export function setupSearchInputPublishers(): void {
     target.setAttribute(PENDING, '')
     pending.set(
       target,
-      setTimeout(() => send(target), delay)
+      setTimeout(() => send(target), DEFAULT_SEARCH_DEBOUNCE_MS)
     )
   }
   document.addEventListener('input', onEvent)

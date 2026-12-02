@@ -9,14 +9,17 @@ import { Effect } from 'effect'
 import { type Hono } from 'hono'
 import { OAuthServerRepository } from '@/application/ports/repositories/auth/oauth-server-repository'
 import { tokenIntrospectionResponseSchema } from '@/domain/models/api/auth/auth'
+import { claimFor, claimsDomains } from '@/domain/models/app/auth/domains-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import {
   answerFailures,
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { chainAccessRequestRoutes } from './access-request-routes'
 import { chainAccountListRoutes } from './account-lists-routes'
 import { chainAdminInvitationRoutes } from './admin-invitation-routes'
+import { chainAdminUserAttributesRoutes } from './admin-user-attributes-routes'
 import { applyAuthAddressBudgetMiddleware } from './auth-address-budgets'
 import {
   setupAgentUserListFilter,
@@ -32,6 +35,8 @@ import {
   applyRateLimitMiddleware,
 } from './auth-middleware'
 import { readErrorCode, rewritesForbiddenToNotFound } from './forbidden-to-not-found'
+import { chainInviteLinkRoutes } from './invite-link-routes'
+import { setupOauthUserinfoStanding } from './oauth-userinfo-standing'
 import { chainOrganizationTeamRoutes } from './organization-team-routes'
 import { applyReplacedSessionGuard } from './replaced-session-guard'
 import type { InvitationServices } from '@/application/ports/contracts/invitation-services'
@@ -198,6 +203,13 @@ export interface AuthRouteDeps {
    */
   readonly emailHandlers: Readonly<ReturnType<typeof createEmailHandlers>>
   readonly invitations: InvitationServices | undefined // the invitation store + engine
+  /** The runtime's security-event stream: an approved access request is published to it. */
+  readonly publishSecurityEvent?: (event: {
+    readonly name: string
+    readonly outcome: 'success' | 'failure'
+    readonly userId?: string
+    readonly surface?: string
+  }) => void
 }
 
 export function setupAuthRoutes(
@@ -205,7 +217,7 @@ export function setupAuthRoutes(
   app: App | undefined,
   deps: AuthRouteDeps
 ): Readonly<Hono> {
-  const { authInstance, runtime, emailHandlers, invitations } = deps
+  const { authInstance, runtime, emailHandlers, invitations, publishSecurityEvent } = deps
   // If no auth config is provided, don't register any auth routes
   // This causes all /api/auth/* requests to return 404 (not found)
   //
@@ -248,7 +260,8 @@ export function setupAuthRoutes(
   // Then the budgets kept per email address: one send budget across every
   // route that mails a code or link, and the lock on code guesses.
   const appWithAuthRateLimit = applyAuthAddressBudgetMiddleware(
-    applyAuthRateLimitMiddleware(appWithAdminRateLimit)
+    applyAuthRateLimitMiddleware(appWithAdminRateLimit),
+    claimsDomains(app?.auth) ? (address) => claimFor(app?.auth, address) !== undefined : undefined
   )
 
   // Register Sovrium-engine admin invitation routes BEFORE the Better Auth
@@ -256,11 +269,17 @@ export function setupAuthRoutes(
   // Better Auth plugin endpoints — they live in the Sovrium engine because
   // Better Auth has no first-class concept of admin-driven invitation that
   // matches Sovrium's "1 app = 1 organization, decoupled user_access" model.
-  const appWithInvitationRoutes = chainAdminInvitationRoutes(
-    appWithAuthRateLimit,
-    authInstance,
-    { emailHandlers, invitations },
-    app
+  const appWithInvitationRoutes = chainInviteLinkRoutes(
+    chainAccessRequestRoutes(
+      chainAdminInvitationRoutes(
+        chainAdminUserAttributesRoutes(appWithAuthRateLimit, authInstance, app),
+        authInstance,
+        { emailHandlers, invitations },
+        app
+      ),
+      { authInstance, app, emailHandlers, invitations, publishSecurityEvent }
+    ),
+    { authInstance, app, emailHandlers, invitations }
   )
 
   // Expose the plugin's RFC 9728 resource-server metadata document at the root
@@ -302,7 +321,11 @@ export function setupAuthRoutes(
   // route wins; the handler delegates listing to Better Auth then filters.
   const appWithAgentUserFilter = setupSavedLanguageCookie(
     setupSessionRoleLabel(
-      setupAgentUserListFilter(appWithOauthPkceValidation, authInstance, app),
+      setupAgentUserListFilter(
+        setupOauthUserinfoStanding(appWithOauthPkceValidation, authInstance, app),
+        authInstance,
+        app
+      ),
       authInstance,
       app
     ),

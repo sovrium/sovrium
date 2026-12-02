@@ -2,7 +2,7 @@
 
 > The `name`, `displayName`, `version`, `description` and `badge` root properties: naming rules, the name people read, Semantic Versioning, and a pointer to the badge's own article.
 
-Five scalar root properties shape your application's identity. Only `name` is required. `name`, `version` and `description` anchor the append-only version history; `displayName` is the name people read; `badge` controls the attribution pill.
+Five root properties give your app its identity. Only `name` is required.
 
 ```yaml
 name: '@acme/crm'
@@ -12,57 +12,51 @@ description: 'A CRM workspace for managing contacts, deals, and tasks.'
 badge: false # optional: removes the "Built with Sovrium" badge
 ```
 
+Changes to `name`, `version` and `description` are kept in an append-only history that survives a redeploy.
+
 ## `name`
 
-The app name follows npm package naming conventions: lowercase, URL-safe, and the only required property in the entire schema.
-
-Scoped names are allowed (`@acme/dashboard`), and the whole string, scope included, is bounded at 214 characters. It may not begin with a dot or an underscore.
-
-```yaml
-name: '@acme/dashboard'
-```
+The identifier, following npm package naming: lowercase and URL-safe, at most 214 characters, scope included (`@acme/dashboard`). It may not start with a dot or an underscore.
 
 ## `displayName`
 
-The name people read, where `name` stays the identifier: `Acme CRM` for an app named `acme-crm`, `Café Dupont` for `cafe-dupont`. Capitals, spaces, accents and apostrophes are all accepted: everything `name` refuses because it also has to work in an address.
+The name people read, with capitals, spaces, accents and apostrophes: `Café Dupont` for `cafe-dupont`.
 
 ```yaml
 name: acme-crm
 displayName: Acme CRM
 ```
 
-It is what the app's chrome prints: the operator console's sidebar and breadcrumb, the sign-in card, the default home page's heading and title, and `$app.label` in a page's text. `$app.name` still prints `name`.
+It is printed in the operator console, the sign-in card, the default home page and `$app.label`. Account emails, e-signature emails, approval requests and notifications are sent under it. An automation's own `email` step and the operator emails use `name`, and `$app.name` prints `name`.
 
-One line, at most 100 characters, neither blank nor starting or ending with a space. Optional: without it, each of those surfaces prints what it printed before the key existed: `name` exactly as declared, or for `$app.label` the name in title case (`acme-crm` → `Acme Crm`).
+One line of at most 100 characters, with no leading or trailing space. Without it, those places print `name`, and `$app.label` prints it in title case (`acme-crm` reads `Acme Crm`).
 
 ## `version`
 
-A Semantic Versioning 2.0.0 string. Optional, but recommended: when present it labels the version history below.
+A Semantic Versioning 2.0.0 string, such as `1.0.0`, `2.0.0-beta.1` or `1.0.0+build.42`. It labels the version history.
 
-```yaml
-version: 1.0.0 # stable release
-version: 2.0.0-beta.1 # pre-release
-version: 1.0.0+build.42 # build metadata
-```
+When it is left out, the startup banner shows `v1.0.0`, for display only: the config API and the JSON Schema leave it absent.
 
-A component with a leading zero, such as `01.0.0`, is rejected rather than normalised, because two spellings of one version would both appear in the history.
+:::details When `version` is refused
 
-When `version` is omitted the startup banner displays `v1.0.0` in its place. That is **display only**: the property stays absent from the config API and from the published JSON Schema, so nothing downstream mistakes the placeholder for a declared version.
+A component with a leading zero, such as `01.0.0`, is refused rather than normalised. Write `1.0.0`.
+
+:::
 
 ## `description`
 
-A single-line description shown in the operator console and in metadata. It is also printed on its own row of the startup banner, directly under the line naming the app and its version.
-
-Line breaks are rejected rather than stripped. The value is rendered on a single banner row and in single-line metadata slots, so accepting a newline would produce a broken layout somewhere the author never looked.
+One line, shown in the operator console, in metadata and on the startup banner under the app's name.
 
 ```yaml
 description: 'Full-featured e-commerce platform with cart, checkout and payment processing'
 ```
 
+:::details When `description` is refused
+
+A line break is refused, not stripped. Keep it on one line.
+
+:::
+
 ## `badge`
 
-`badge` controls the "Built with Sovrium" link pill every page carries: shown by default, moved into a footer line with `badge: { placement: footer }`, removed with `badge: false`. It has its own article, [Built with Sovrium Badge](/en/docs/badge), with the placement rules and where the badge does and does not appear.
-
-## Version history
-
-Changes to these three identity properties are recorded append-only, so the history of what an app called itself, and at which version it said it, survives a redeploy rather than being overwritten by the current state.
+`badge` controls the "Built with Sovrium" link on every page: `badge: false` removes it, and `badge: { placement: footer }` moves it into a footer line. See **Built with Sovrium Badge**.

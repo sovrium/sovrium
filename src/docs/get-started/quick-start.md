@@ -1,111 +1,132 @@
 # Quick Start
 
-> From an empty file to a running app, in YAML driven by the CLI, or in TypeScript with type checking and autocompletion.
+> Scaffold a project with one command, run it on your machine, and watch the page reload when you edit its config.
 
-This guide takes you from an empty file to a running Sovrium app. Pick the approach that fits your workflow: a YAML file driven by the CLI, or a TypeScript file with type checking and autocompletion.
+Build a first app on your machine. You install the binary, scaffold a project with `sovrium init`, run it with `sovrium dev`, then change its config and watch the page reload.
 
-## Option A: YAML and the CLI
+## 1. Install Sovrium
 
-The shortest path: install the binary, write a YAML config, and start the server.
-
-**1. Install the CLI.** Homebrew, Docker and Scoop are also available; see **Installation**.
+On macOS or Linux, one command installs the binary. Windows, Homebrew and Docker are in **Installation**.
 
 ```bash
 curl -fsSL https://sovrium.com/install | sh
 ```
 
-**2. Create a config file.** The smallest valid configuration is a name.
+## 2. Create a project
+
+`sovrium init` makes the folder and writes a starter project into it.
+
+```bash
+sovrium init my-app
+cd my-app
+```
+
+```text
+my-app/
+├── app.yaml        # the whole app: start here
+├── CLAUDE.md       # how an AI agent should work on this app
+├── .claude/        # agent skills for editing the config
+├── PRODUCT.md      # what the app is for, read by design agents
+├── DESIGN.md       # its design system, read by design agents
+├── .impeccable/
+├── public/         # static files, served at /
+├── .env.example    # every optional environment variable
+└── .gitignore
+```
+
+`app.yaml` starts with two lines:
 
 ```yaml
 name: my-app
+description: A Sovrium application
 ```
 
-**3. Add data tables.** Define your data models with typed fields, options and validation.
+## 3. Run it
+
+`sovrium dev` starts the app for local work. It finds `app.yaml` in the folder, reloads when you save, and opens the app in your browser.
+
+```bash
+sovrium dev
+```
+
+```console
+  ✓ Mode: development
+  ✓ Database: SQLite (./.sovrium/dev/database.db)
+  ✓ Server ready in 754ms
+
+  → App: http://localhost:3000
+```
+
+You see a welcome page with your app's name. Once the app declares `auth`, a `Sign in` row also prints an account to use.
+
+Each `sovrium dev` run starts from fresh seed data, so records you add during a session are not kept. Real data lives under `sovrium start`.
+
+## 4. Edit the home page
+
+Add a page at `/` to `app.yaml`, then save.
 
 ```yaml
 name: my-app
+description: A Sovrium application
 
-tables:
-  - id: 1
-    name: tasks
-    fields:
-      - id: 1
-        name: title
-        type: single-line-text
-        required: true
-      - id: 2
-        name: status
-        type: single-select
-        options: [To Do, In Progress, Done]
+pages:
+  - name: Home
+    path: /
+    components:
+      - type: text
+        element: h1
+        content: Hello from my app
 ```
 
-**4. Start the server.** Run it and visit `http://localhost:3000`.
+The terminal prints `Server reloaded`, and the open page reloads with your heading. Stop the session with Ctrl+C.
+
+:::details When `init` or `dev` stops
+
+- **`app.yaml already exists`.** `init` never writes over a config. Pick another folder, or add `--force` to overwrite it.
+- **Port 3000 is busy.** Sovrium starts on a free port and prints that address instead. Set `PORT` to choose one: a port you set that is busy stops the start.
+- **No browser opened.** Over SSH, in a container or with `--no-open`, nothing opens. Open the `App` address yourself.
+- **`Sovrium refused this configuration`.** The next lines name the problem and where it is, such as `at pages[0].components[0]`. The last good version keeps running. Fix the file and save again.
+
+:::
+
+## Run it in production
+
+`sovrium start` runs the app on its real data, kept in `.sovrium/` between runs. Use it on a server, behind a supervisor or in a container. **Installation** covers managed hosts and Docker, and **The Dev Session** covers everything `sovrium dev` does.
+
+## Write the config in TypeScript
+
+`--typescript` writes `app.ts` instead of `app.yaml`, with `sovrium.d.ts` and `tsconfig.json` beside it. Your editor then completes every property and flags a wrong value.
 
 ```bash
-sovrium start app.yaml
+sovrium init my-app --typescript
 ```
-
-From here, add design, auth, pages and analytics as the app needs them.
-
-## Option B: TypeScript
-
-To have the config type-checked as you write, author it in TypeScript, then run it with the same CLI.
-
-**1. Write the type definitions.** Run this in your project directory. It writes `sovrium.d.ts` and a `tsconfig.json` from the types embedded in the binary. There is no `package.json`, no `node_modules` and nothing to install.
-
-```bash
-sovrium types
-```
-
-**2. Create `app.ts`.** Export the config as the default export, checked with `satisfies`, starting with a name. The import carries only the type, so nothing has to resolve at run time.
 
 ```typescript
 import type { AppConfig } from 'sovrium'
 
 export default {
   name: 'my-app',
+  description: 'A Sovrium application',
 } satisfies AppConfig
 ```
 
-**3. Add data tables.** Extend the configuration with typed fields, options and validation, and autocompletion as you type.
+`sovrium dev` runs it the same way. See **TypeScript Configs**.
 
-```typescript
-import type { AppConfig } from 'sovrium'
+## Start from a template
 
-export default {
-  name: 'my-app',
-  tables: [
-    {
-      id: 1,
-      name: 'tasks',
-      fields: [
-        { id: 1, name: 'title', type: 'single-line-text', required: true },
-        {
-          id: 2,
-          name: 'status',
-          type: 'single-select',
-          options: ['To Do', 'In Progress', 'Done'],
-        },
-      ],
-    },
-  ],
-} satisfies AppConfig
-```
-
-**4. Start the server.** Run the same CLI against your `app.ts` and visit `http://localhost:3000`.
+`sovrium templates` lists the bundled templates. Each one is a complete app to adapt, such as a database, a survey or a website.
 
 ```bash
-sovrium start app.ts
+sovrium templates
+sovrium init my-tables --template airtable
 ```
 
-You get autocompletion for every property and type errors on field types as you write, without adding any dependency to the project. `sovrium init --typescript` scaffolds all three files at once. See **TypeScript Configs**.
+Every option of `init`, including GitHub templates and imports from a tool you use today, is in **Project Commands**.
 
 ## What next?
 
-Now that your app is running, explore the reference to add more capabilities:
-
+- **Installation**: other systems, Docker, managed hosts and the database.
 - **Core Concepts**: the anatomy of a Sovrium app.
-- **Schema Overview**: every root property explained.
+- **Pages Overview**: the component types pages are built from.
 - **Tables Overview**: field types, permissions and indexes.
-- **Theme**: colours, fonts, spacing and design tokens.
-- **Pages Overview**: the component types server-rendered pages are built from.
+- **Theme Overview & Colors**: colours, fonts, spacing and design tokens.

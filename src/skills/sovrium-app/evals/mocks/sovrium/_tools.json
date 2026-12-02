@@ -1,0 +1,190 @@
+{
+  "tools": [
+    {
+      "name": "bookshop_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "bookshop_config_list_files",
+      "description": "List every file the config graph is made of — the root plus each `$ref` partial — with each path relative to the project directory. Returns { files: [{ path, sha256, bytes }] }. Read this first: the digests are the `expectedSha` values a write must carry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "bookshop_config_read_file",
+      "description": "Read one config file of the graph, verbatim. Returns { path, content, sha256 }. The bytes are the whole file, comments and key order included; edit them and send the whole file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to read, relative to the project directory — exactly as `_config_list_files` reported it."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "bookshop_config_write_file",
+      "description": "Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint, notices }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to replace, relative to the project directory — exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new contents of the file. Not a patch and not a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "sha256 of the bytes this edit was based on, as `_config_read_file` returned it. A mismatch is refused so a concurrent human edit is never silently overwritten."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Required when the candidate introduces `allowDestructive: true` on a table. Set it ONLY on the operator’s explicit instruction: it is their consent to lose the data in the dropped columns, never the assistant’s."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      }
+    },
+    {
+      "name": "workshop_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "workshop_config_list_files",
+      "description": "List every file the config graph is made of — the root plus each `$ref` partial — with each path relative to the project directory. Returns { files: [{ path, sha256, bytes }] }. Read this first: the digests are the `expectedSha` values a write must carry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "workshop_config_read_file",
+      "description": "Read one config file of the graph, verbatim. Returns { path, content, sha256 }. The bytes are the whole file, comments and key order included; edit them and send the whole file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to read, relative to the project directory — exactly as `_config_list_files` reported it."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "workshop_config_write_file",
+      "description": "Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint, notices }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to replace, relative to the project directory — exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new contents of the file. Not a patch and not a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "sha256 of the bytes this edit was based on, as `_config_read_file` returned it. A mismatch is refused so a concurrent human edit is never silently overwritten."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Required when the candidate introduces `allowDestructive: true` on a table. Set it ONLY on the operator’s explicit instruction: it is their consent to lose the data in the dropped columns, never the assistant’s."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      }
+    },
+    {
+      "name": "crm_config_validate",
+      "description": "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "crm_config_list_files",
+      "description": "List every file the config graph is made of — the root plus each `$ref` partial — with each path relative to the project directory. Returns { files: [{ path, sha256, bytes }] }. Read this first: the digests are the `expectedSha` values a write must carry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "crm_config_read_file",
+      "description": "Read one config file of the graph, verbatim. Returns { path, content, sha256 }. The bytes are the whole file, comments and key order included; edit them and send the whole file back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to read, relative to the project directory — exactly as `_config_list_files` reported it."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "crm_config_write_file",
+      "description": "Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint, notices }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the file to replace, relative to the project directory — exactly as `_config_list_files` reported it."
+          },
+          "content": {
+            "type": "string",
+            "description": "The complete new contents of the file. Not a patch and not a fragment."
+          },
+          "expectedSha": {
+            "type": "string",
+            "description": "sha256 of the bytes this edit was based on, as `_config_read_file` returned it. A mismatch is refused so a concurrent human edit is never silently overwritten."
+          },
+          "acknowledgeDataLoss": {
+            "type": "boolean",
+            "description": "Required when the candidate introduces `allowDestructive: true` on a table. Set it ONLY on the operator’s explicit instruction: it is their consent to lose the data in the dropped columns, never the assistant’s."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expectedSha"
+        ]
+      }
+    }
+  ]
+}

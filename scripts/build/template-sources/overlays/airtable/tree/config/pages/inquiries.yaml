@@ -1,0 +1,75 @@
+# What the public "Stock our bread" form has received, newest first. The
+# default view keeps the New ones; open one to call back, then set it to
+# Contacted, or link it to the company once it is an account.
+name: inquiries
+path: /inquiries
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Inquiries · Fernhill & Co
+  description: Businesses that asked to stock the bread, through the public form.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Inquiries
+              # The public list of the shops that sell the bread, as a visitor reads it.
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Inquiry pages
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: link
+                    props:
+                      href: /stockists
+                      className: inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted
+                    content: Public stockist list
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: inquiries-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: inquiries
+                  bindTo: inquiries-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: business, label: Business, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: name, label: Name }
+                  - { field: email, label: Email }
+                  - { field: city, label: City }
+                  - { field: received, label: Received }
+                  - { field: company, label: Company }
+                summary:
+                  - { field: business, function: count, label: Inquiries }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: inquiries-record
+                emptyMessage: No inquiries yet.
+                emptyDescription: Share the form at /forms/stockist; every answer lands here as a New inquiry.
+                noMatchMessage: No inquiries match these filters.
+              - $ref: ./_inquiries-record.yaml

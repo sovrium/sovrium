@@ -24,7 +24,7 @@ import {
   decodeCsvBytes,
   parseCsvDocument,
 } from '@/application/use-cases/automations/action-handlers/file/csv'
-import { readXlsx } from '@/application/use-cases/automations/action-handlers/file/xlsx-parse'
+import { readXlsxForImport } from '@/application/use-cases/automations/action-handlers/file/xlsx-cell-formats'
 import { readZipDirectory } from '@/application/use-cases/automations/action-handlers/file/zip-read'
 import { refuse } from '@/cli/commands/app-prelude'
 import {
@@ -38,6 +38,7 @@ import { adaptFilloutSnapshot } from '@/domain/models/import/vendors/fillout-ada
 import { adaptGoogleFormsSnapshot } from '@/domain/models/import/vendors/google-forms-adapter-service'
 import { adaptJotformSnapshot } from '@/domain/models/import/vendors/jotform-adapter-service'
 import { adaptMakeExport } from '@/domain/models/import/vendors/make-adapter-service'
+import { makeDataStoreNotes } from '@/domain/models/import/vendors/make-data-store-service'
 import { adaptMicrosoftFormsGrid } from '@/domain/models/import/vendors/microsoft-forms-adapter-service'
 import {
   adaptN8nSnapshot,
@@ -157,19 +158,19 @@ const csvRows = (input: ImportInput): ReadonlyArray<ReadonlyArray<string>> => {
   )
 }
 
-/** The rows of an xlsx export file's first sheet. */
+/** The rows of an xlsx export file's first sheet, read through their number formats, and what those declare. */
 const xlsxRows = (input: ImportInput) => {
   const raw = firstRaw(input)
   if (raw === undefined) return refuse(`Error: "${input.display}" holds no file to read.`)
-  const read = readXlsx(raw.bytes, undefined)
+  const read = readXlsxForImport(raw.bytes)
   if (!read.ok) return refuse(`Error: "${input.display}" cannot be read as xlsx: ${read.message}.`)
-  return read.parsed.rows
+  return [read.grid, read.layout] as const
 }
 
 const readGrid = (input: ImportInput, tool: 'csv' | 'xlsx'): TableAdapterResult =>
   tool === 'csv'
     ? adaptTabularGrid('csv', input.stem, csvRows(input))
-    : adaptTabularGrid('xlsx', input.stem, xlsxRows(input))
+    : adaptTabularGrid('xlsx', input.stem, ...xlsxRows(input))
 
 /**
  * A Microsoft Forms responses workbook (or its CSV): the only thing Microsoft
@@ -180,7 +181,7 @@ const readMicrosoftForms = (input: ImportInput): SourceRead => {
     return { forms: [adaptMicrosoftFormsGrid(input.stem, csvRows(input))] }
   }
   if (input.kind === 'file' && input.exportKind === 'xlsx') {
-    return { forms: [adaptMicrosoftFormsGrid(input.stem, xlsxRows(input))] }
+    return { forms: [adaptMicrosoftFormsGrid(input.stem, xlsxRows(input)[0])] }
   }
   return refuse(
     `Error: "${input.display}" is not a Microsoft Forms responses workbook.\n\n` +
@@ -206,8 +207,8 @@ const readN8nFiles = (input: ImportInput): SourceRead => {
   return { flows: read.flows, flowNotes: read.notes }
 }
 
-/** A blueprint file, or a snapshot's blueprints and scenario list pages. */
-const readMake = (input: ImportInput): readonly CanonicalFlow[] => {
+/** A blueprint file, or a snapshot's blueprints and list pages; each data store is a note. */
+const readMake = (input: ImportInput): SourceRead => {
   const documents = [...input.raw.entries()].map(([path, bytes]) => ({
     path,
     json: parseJson(bytes),
@@ -217,7 +218,7 @@ const readMake = (input: ImportInput): readonly CanonicalFlow[] => {
   }
   const flows = adaptMakeExport(documents)
   return flows.length > 0
-    ? flows
+    ? { flows, flowNotes: makeDataStoreNotes(documents) }
     : refuse(`Error: "${input.display}" holds no Make scenario blueprint.`)
 }
 
@@ -365,7 +366,7 @@ const READERS: Readonly<
   csv: (input) => ({ tables: readGrid(input, 'csv') }),
   xlsx: (input) => ({ tables: readGrid(input, 'xlsx') }),
   n8n: readN8n,
-  make: (input) => ({ flows: readMake(input) }),
+  make: readMake,
   zapier: readZapier,
   'retool-workflows': readRetoolWorkflow,
   airtable: readAirtable,

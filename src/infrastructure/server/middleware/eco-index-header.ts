@@ -129,6 +129,20 @@ const isBufferableContentType = (contentType: string): boolean => {
 const isAttachmentDownload = (c: Readonly<Context>): boolean =>
   c.res.headers.get('content-disposition') != undefined
 
+/** Each chunk as it is; the answer's bytes graded and recorded once the last has passed. */
+const gradedOnceSent = (): TransformStream<Uint8Array, Uint8Array> => {
+  const sent = { bytes: 0 }
+  return new TransformStream({
+    transform(chunk, controller) {
+      sent.bytes += chunk.byteLength
+      controller.enqueue(chunk)
+    },
+    flush() {
+      recordGradedResponse(gradeBytes(sent.bytes), sent.bytes)
+    },
+  })
+}
+
 /**
  * Resolve the toggle + grade for a finished response and attach the
  * `X-Eco-Index` header. Hoisted out of the middleware factory so the
@@ -139,6 +153,13 @@ async function handleEcoIndexResponse(c: Context, next: Next): Promise<void> {
 
   const mode = parseEcoIndexHeader(process.env as Readonly<Record<string, string | undefined>>)
   if (mode === 'off') return
+  // A page sent in parts has no size when its headers leave, and reading it to
+  // its end here would hold its first part back: it carries no grade, and is
+  // counted once its last part has passed.
+  if (c.res.headers.get('x-accel-buffering') === 'no' && c.res.body !== null) {
+    c.res = new Response(c.res.body.pipeThrough(gradedOnceSent()), c.res)
+    return
+  }
 
   // Measure transferred bytes. Prefer the explicit `Content-Length` header:
   // when present it is authoritative and costs nothing. It is usually ABSENT

@@ -94,7 +94,7 @@ function buildSingleSelectCaseExpression(
 }
 
 /** Where one sort segment is resolved: the app's option orders, and the case-folded fields. */
-interface SortContext {
+export interface SortContext {
   readonly dialect: Dialect
   readonly app?: OrderByAppView
   readonly tableName?: string
@@ -237,6 +237,24 @@ export const defaultOrderKeys = (primaryKey?: OrderByPrimaryKey): readonly strin
 }
 
 /**
+ * The ORDER BY terms of `sort`, without the keyword, each one as the records
+ * list orders it: a single-select by its declared option order when `app` and
+ * `tableName` name it, a case-folded or translatable text field by its folded
+ * value, and an empty value LAST in both directions, on both engines.
+ *
+ * The one rule every read of a table sorts by: {@link buildOrderByClause}
+ * builds the records list's clause from it, and a page's own read of a table
+ * (`repositories/tables/data-source-repository-live.ts`) builds its clause
+ * from it too, so a page and the records API cannot order empties apart.
+ */
+export function buildSortTerms(
+  sort: readonly { readonly field: string; readonly direction?: string | undefined }[],
+  context: SortContext
+): Readonly<SQL>[] {
+  return sort.map(({ field, direction }) => buildSortClause(field, direction, context))
+}
+
+/**
  * Build ORDER BY clause from sort parameter.
  *
  * Falls back to {@link defaultOrderByClause} both when no `sort` is given and
@@ -268,11 +286,13 @@ export function buildOrderByClause(
   // sql-literal: identifier -- primary-key field names from the table's own schema
   if (!sort) return sql.raw(defaultOrderByClause(primaryKey))
 
-  const sortParts = sort.split(',').map((part) => part.trim())
-  const orderClauses = sortParts.flatMap((part) => {
-    const [field, direction] = part.split(':')
-    return field ? [buildSortClause(field, direction, { dialect, app, tableName, caseFolded })] : []
-  })
+  const orderClauses = buildSortTerms(
+    sort.split(',').flatMap((part) => {
+      const [field, direction] = part.trim().split(':')
+      return field ? [{ field, direction }] : []
+    }),
+    { dialect, app, tableName, caseFolded }
+  )
 
   return orderClauses.length > 0
     ? sql`${sql.raw(' ORDER BY ')}${sql.join(orderClauses, sql.raw(', '))}`

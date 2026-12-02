@@ -9,10 +9,10 @@ import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 
 // ---------------------------------------------------------------------------
-// Search engine enum (mirrors Effect Schema SearchEngineSchema)
+// Search engine enum (the two engines the search list chooses between)
 // ---------------------------------------------------------------------------
 
-export const searchEngineEnum = Schema.Literals(['client', 'fts', 'trigram', 'hybrid']).annotate({
+export const searchEngineEnum = Schema.Literals(['client', 'fts']).annotate({
   description: 'Search backend engine used for the query',
 })
 
@@ -68,7 +68,7 @@ export const searchRequestSchema = Schema.Struct({
 export const searchResultItemSchema = Schema.Struct({
   id: Schema.String.annotate({ description: 'Record primary key' }),
   score: optionalField(
-    Schema.Finite.annotate({ description: 'Relevance score (FTS/hybrid engine only)' })
+    Schema.Finite.annotate({ description: 'Relevance score (FTS engine only)' })
   ),
   highlights: optionalField(
     Schema.Record(Schema.String, Schema.String).annotate({

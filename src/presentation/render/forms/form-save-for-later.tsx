@@ -7,7 +7,10 @@
 
 import { serializeJsonForScript } from '@/domain/kernel/sanitize/json-script-serialization'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import type { SaveForLaterLabels } from './form-save-for-later-labels'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -16,6 +19,9 @@ import type { Languages } from '@/domain/models/app/languages'
  * — the form's own values, read as the submit reads them — with the address to
  * `POST /api/forms/{name}/drafts`, and says whether the link went out. The
  * address input carries no `name`, so it never rides along with a submission.
+ * The toggle says whether its panel is open (`aria-expanded`); an empty
+ * address is refused in the browser and a failed save is an alert, both tied
+ * to the field; once the link is sent the focus moves to the message.
  */
 const SAVE_FOR_LATER_SCRIPT = `(function () {
   var root = document.currentScript && document.currentScript.parentNode
@@ -25,7 +31,9 @@ const SAVE_FOR_LATER_SCRIPT = `(function () {
   var cfg = JSON.parse(root.querySelector('script[data-save-later-config]').textContent || '{}')
   var panel = root.querySelector('[data-save-later-panel]')
   var email = root.querySelector('[data-save-later-email]')
+  var error = root.querySelector('[data-save-later-error]')
   var status = root.querySelector('[data-save-later-status]')
+  var toggle = root.querySelector('[data-save-later-open]')
   function answers() {
     var out = {}
     new FormData(form).forEach(function (value, key) {
@@ -35,27 +43,52 @@ const SAVE_FOR_LATER_SCRIPT = `(function () {
     })
     return out
   }
-  function say(text) {
-    status.textContent = text
-    status.removeAttribute('hidden')
+  // Where the respondent stands: the question on screen, or the active step.
+  function step() {
+    var question = form.querySelector('.form-question[data-question-active="true"]')
+    if (question) return question.getAttribute('data-question-index') || undefined
+    return form.getAttribute('data-active-step') || undefined
   }
-  root.querySelector('[data-save-later-open]').addEventListener('click', function () {
-    panel.removeAttribute('hidden')
+  // A refusal is an alert on the address field, which it describes.
+  function refuse(text) {
+    error.textContent = text
+    error.removeAttribute('hidden')
+    email.setAttribute('aria-invalid', 'true')
+    email.setAttribute('aria-describedby', error.id)
     email.focus()
+  }
+  function clearRefusal() {
+    error.textContent = ''
+    error.setAttribute('hidden', '')
+    email.removeAttribute('aria-invalid')
+    email.removeAttribute('aria-describedby')
+  }
+  toggle.addEventListener('click', function () {
+    var opening = panel.hasAttribute('hidden')
+    if (opening) panel.removeAttribute('hidden')
+    else panel.setAttribute('hidden', '')
+    toggle.setAttribute('aria-expanded', opening ? 'true' : 'false')
+    if (opening) email.focus()
   })
   root.querySelector('[data-save-later-send]').addEventListener('click', function () {
+    if (!email.value.trim()) return refuse(cfg.emailRequired)
     fetch('/api/forms/' + encodeURIComponent(cfg.formName) + '/drafts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email: email.value, data: answers() }),
+      body: JSON.stringify({ email: email.value, data: answers(), step: step() }),
     })
       .then(function (response) {
-        if (!response.ok) return say(cfg.failed)
+        if (!response.ok) return refuse(cfg.failed)
+        clearRefusal()
         panel.setAttribute('hidden', '')
-        say(cfg.sent)
+        toggle.setAttribute('aria-expanded', 'false')
+        status.textContent = cfg.sent
+        status.removeAttribute('hidden')
+        // The focus follows the panel that closed, onto the words saying the link went out.
+        status.focus()
       })
       .catch(function () {
-        say(cfg.failed)
+        refuse(cfg.failed)
       })
   })
 })()`
@@ -70,6 +103,7 @@ function SaveForLaterPanel({
 }) {
   return (
     <div
+      id={`${inputId}-panel`}
       className="flex flex-col gap-2 sm:flex-row sm:items-end"
       data-save-later-panel=""
       hidden
@@ -87,6 +121,7 @@ function SaveForLaterPanel({
         />
       </label>
       <button
+        {...buttonSlotAttributes()}
         type="button"
         data-component-type="button"
         data-save-later-send=""
@@ -124,6 +159,8 @@ export function ResumeUnavailableNotice({
  * "Save and continue later", beside a single-page form's submit
  * (`saveAndResume.enabled`). It sits inside the `<form>` but submits nothing:
  * both its buttons are `type="button"` and its address input has no name.
+ *
+ * @cssPart form:save-for-later
  */
 export function SaveForLater({
   formName,
@@ -132,7 +169,12 @@ export function SaveForLater({
   readonly formName: string
   readonly labels: SaveForLaterLabels
 }) {
-  const config = serializeJsonForScript({ formName, sent: labels.sent, failed: labels.failed })
+  const config = serializeJsonForScript({
+    formName,
+    sent: labels.sent,
+    failed: labels.failed,
+    emailRequired: labels.emailRequired,
+  })
   const inputId = `save-later-email-${formName}`
   return (
     <div
@@ -140,9 +182,12 @@ export function SaveForLater({
       data-form-save-later={formName}
     >
       <button
+        {...buttonSlotAttributes()}
         type="button"
         data-component-type="button"
         data-save-later-open=""
+        aria-expanded="false"
+        aria-controls={`${inputId}-panel`}
         className={`${computeButtonDefaultClasses({ variant: 'secondary' })} w-full sm:w-auto sm:self-start`}
       >
         {labels.action}
@@ -152,8 +197,16 @@ export function SaveForLater({
         labels={labels}
       />
       <p
+        id={`${inputId}-error`}
+        role="alert"
+        className="text-destructive text-sm"
+        data-save-later-error=""
+        hidden
+      />
+      <p
         className="text-sm"
         role="status"
+        tabIndex={-1}
         data-save-later-status=""
         hidden
       />

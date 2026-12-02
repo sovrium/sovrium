@@ -2,15 +2,13 @@
 
 > Onboarding somebody without inventing their password: a single-use link, a role carried explicitly, and a delegated grant with three limits.
 
-Creating a user directly makes an admin choose the new password and sends the person nothing: workable for a script, unusable for onboarding a customer. An invitation closes that gap. The admin supplies an address, a name and a role with **no password**, Sovrium emails a single-use link, and the invitee sets their own password and lands authenticated.
-
-The link opens the app's own invitation page (the first page declaring `invitation`, at its path, with the token under the key its `param` names). When the app declares none, it opens the operator console's invitation page under its mount (`/_admin/accept-invitation`) if the console is served and declares one, and the built-in `/accept-invitation` otherwise. It names this instance: `BASE_URL` when it is set, otherwise the address the request reached, the forwarded one only behind a declared proxy (`TRUSTED_PROXY_HOPS`). The `Origin` or `Referer` the inviting browser sent is never used, so nobody issuing an invitation can point it at another domain.
+An invitation onboards someone without an admin choosing their password. The admin gives an address, a name and a role; Sovrium emails a single-use link, and the invitee sets their own password.
 
 ```yaml
 auth:
   strategies:
     - type: emailAndPassword
-  invitationTokenExpiry: '72h'
+  invitationTokenExpiry: '72h' # the default
   emailTemplates:
     invitation:
       subject: 'You are invited to join, $name'
@@ -21,33 +19,49 @@ auth:
         This invitation expires in 72 hours.
 ```
 
-## The three endpoints
+Invitations work even when public sign-up is closed.
 
-| Endpoint                                 | Behaviour                                                                         |
-| ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `POST /api/auth/admin/invite-user`       | Takes an address, a name and a role, and no password                              |
-| `POST /api/auth/admin/accept-invitation` | Backs the public accept page; the invitee sets a password and lands authenticated |
-| `POST /api/auth/decline-invitation`      | Backs the decline form; takes the token alone and withdraws the invitation        |
+## The endpoints
 
-Issuing answers `401` when unauthenticated and **`404`** when the caller may not invite that role. It never answers `403`, so the endpoint leaks nothing about which roles exist. It answers `400` for invalid input, and `422` when the address already maps to a fully onboarded user.
+| Endpoint                                 | Behaviour                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `POST /api/auth/admin/invite-user`       | Takes an address, a name and a role, and no password                                       |
+| `POST /api/auth/admin/accept-invitation` | Backs the accept page; the invitee sets a password and is signed in                        |
+| `POST /api/auth/decline-invitation`      | Backs the decline form; takes the token alone and withdraws the invitation                 |
+| `GET /api/admin/invitations`             | Lists every outstanding invitation, expired ones included, each with its `id` and `status` |
+| `POST /api/admin/invitations/:id/resend` | Sends the invitation again and restarts its expiry; the `id` comes from the list           |
+| `DELETE /api/admin/invitations/:id`      | Revokes the invitation; the `id` comes from the list                                       |
 
-Accepting answers `400` for an invalid token and `410` for an expired one.
+The link opens the first page declaring `invitation`. Without one, it opens the console's invitation page, or the built-in `/accept-invitation`. Accepting verifies the address and runs the `auth` automations for `emailVerified`, `invitationAccepted` and `signIn`.
 
-Where the invitee goes next follows the role the invitation granted. The console's invitation page sends an administrator, and any role that can open the console, to the console Overview. Every other role cannot open a console page, so it is sent into your app instead: to `auth.landingPath` when the app declares one, where each role is routed on by its `defaultLanding`, else to the app's root. The accept response carries that address as `landingPath` exactly when the role cannot open the console. An invitation page of your own keeps sending everyone to its own `onSuccess.navigate`.
+The invitee lands on the console Overview if their role opens the console. Any other role lands on `auth.landingPath`, or the app's root. An invitation page of your own sends everyone to its `onSuccess.navigate`.
 
-Declining needs no session: the token from the email is the credential. Once declined, the link stops working. An unknown, already-used or withdrawn token answers `404`.
+:::details When issuing, accepting or declining is refused
 
-The accept page sends nothing until its script has run: its Accept button waits for it, so the token and the chosen password never travel in the page address.
+- Issuing answers `401` without a session, and `404` when the caller may not invite that role. It never answers `403`.
+- Issuing answers `400` for invalid input, and `422` when the address already belongs to an account that can sign in. An account still waiting on its invitation can be invited again.
+- Accepting answers `400` for an invalid token and `410` for an expired one. A token works once.
+- Declining needs no session. An unknown, used or withdrawn token answers `404`.
+- With no role in the invitation, the invitee gets `defaultRole`.
+- The link uses `BASE_URL`, or the address the request reached (a forwarded one only behind `TRUSTED_PROXY_HOPS`). The inviting browser's `Origin` or `Referer` is never used, so an invitation cannot point to another domain.
+- An invitation nobody accepts stays listed as expired until it is resent, revoked or declined. Its link answers `410`.
 
-Tokens expire after `invitationTokenExpiry` (72 hours by default) and are **single-use**, consumed on the first successful accept. A replay is refused rather than silently re-onboarding somebody.
+:::
 
-Accepting verifies the invitee's address, since following the link proves they read that mailbox, and starts the app's `auth` automations listening to `emailVerified` (when the address was not verified yet) and `invitationAccepted`, before the `signIn` of the session it opens. See [Auth & Form Triggers](/en/docs/trigger-auth-form).
+:::details What an invitation does to its account
 
-Closing public self-registration does **not** block invitations. That is precisely when you need this flow: admin-driven user creation stays available whenever authentication is configured.
+- Until the invitation is accepted, its account opens only through it. A sign-in link, mailed code, password reset or provider sign-in for that address is answered as for an unknown address, and nothing is mailed.
+- Declining or revoking removes the account only when the invitation created it and it has no other way in. An account that existed before, or can already be signed in to, keeps everything but the invitation.
+- Revoking an invitation whose account was already signed in to another way bans it and ends its sessions and API keys. An administrator can lift the ban.
+- An invitation sent by an earlier version, or resent in place of one, does not record whether it created its account. Revoking it bans an account with no way in instead of removing it.
+- A revoke that would leave no administrator able to sign in answers `409`.
+- With sign-up open, the address can then sign up like anyone else, with none of the invitation's role or access.
 
-## Delegating the grant
+:::
 
-By default only the admin-equivalent role may invite. A role declaring `canInvite: true` may invite as well, without becoming admin-equivalent in any other respect.
+## Letting a role invite
+
+By default only admins invite. `canInvite: true` lets another role invite too.
 
 ```yaml
 auth:
@@ -63,27 +77,15 @@ auth:
     - clients
 ```
 
-Three limits come with the grant, and none is configurable:
+An invitee of a delegated inviter receives the inviter's own grants, under the invited role: one grant per scope table, naming every record the inviter reaches. An admin's invitee receives no grants; assign them separately.
 
-| Limit                    | Effect                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| The level ceiling holds  | The invited role's level must be at or below the inviter's                         |
-| Admin-tier roles are out | A role reaching the operator console can never be invited, whatever the levels say |
-| Tenants do not widen     | The invitee inherits the inviter's scope rows and nothing else                     |
+:::details What a delegated inviter cannot do
 
-A refused invitation answers `404` rather than `403`, for the same reason the endpoint does elsewhere.
+- Invite a role above their own level. The answer is `404`.
+- Invite a role that opens the operator console, whatever the levels.
+- List, resend or revoke invitations. Those stay with admins and answer `404`, since they range over every invitation in the app.
 
-### The grant covers issuing, not the list
-
-`canInvite` opens the invite endpoint and nothing else. Listing, resending and revoking stay admin-equivalent and answer `404` to a delegated caller.
-
-Those endpoints range over **every** invitation in the app, so a tenant-scoped caller reading them would see other tenants' invitees. `200` on invite and `404` on list, for the same person, is the intended shape rather than an inconsistency.
-
-## Which role the invitee gets
-
-An invitation carries a role explicitly. Where none is supplied, a new user receives the app's default role, which itself falls back to `member`.
-
-The default is validated against the built-ins plus your declared roles, so a typo fails validation rather than quietly assigning nothing. The first bootstrap admin is always created with the admin role and a verified address, whatever the default says.
+:::
 
 ## Invitation or create-user
 
@@ -93,8 +95,8 @@ The default is validated against the built-ins plus your declared roles, so a ty
 | A service or seed account, no mailbox involved | Create-user: you set the password and nothing is sent     |
 | To onboard while SMTP is not configured        | Create-user: an invitation email would never be delivered |
 
-## Onboarding and access assignment are separate
+## Related reading
 
-An admin-equivalent inviter creates the account and grants no tenant scope: wiring the user to the data they may reach is a separate step, so you can invite first and assign later, or the reverse.
-
-A delegated inviter is the exception. The invitee inherits that inviter's own reach: one grant per scope table, under the invited role, naming every record the inviter reaches there. Otherwise a tenant-scoped person could onboard a colleague into a tenant they do not themselves share, which would be the surprising outcome.
+- **Access Requests & Invite Links**: letting people ask for access, or join through a shared link.
+- **User Management**: `create-user` and the admin API.
+- **Auth & Form Triggers**: automations that run on `invitationAccepted`.

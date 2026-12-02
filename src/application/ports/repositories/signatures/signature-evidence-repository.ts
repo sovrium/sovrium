@@ -83,8 +83,15 @@ export interface AccountSignatureRow {
 /** An event to append: everything but its place in the chain. */
 export type SignatureEventToAppend = Omit<SignatureEventBody, 'seq'>
 
-/** The record cell an erasure redacts, and how. */
+/**
+ * The record cell an erasure redacts, and how. Once the erasure committed with
+ * the cell rewritten, the table's write generation moves and every page open
+ * on it is told to read it again, by a notice naming the table and nothing
+ * else (no record, no signer).
+ */
 export interface ErasedSignatureCell {
+  /** The app whose table holds the cell: the one whose pages are told. */
+  readonly appId: string
   readonly tableName: string
   readonly recordId: string
   readonly field: string

@@ -16,6 +16,8 @@ export interface SaveForLaterLabels {
   readonly send: string
   readonly sent: string
   readonly failed: string
+  /** The refusal of an empty address, said on the field. */
+  readonly emailRequired: string
 }
 
 /** Resolve the control's words for the document language. */
@@ -28,6 +30,7 @@ export const saveForLaterLabels = (
   send: resolveInterpreterString('form.saveForLaterSend', lang, languages),
   sent: resolveInterpreterString('form.saveForLaterSent', lang, languages),
   failed: resolveInterpreterString('form.saveForLaterFailed', lang, languages),
+  emailRequired: resolveInterpreterString('form.saveForLaterEmailRequired', lang, languages),
 })
 
 /**

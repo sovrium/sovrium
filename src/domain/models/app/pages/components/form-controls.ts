@@ -97,7 +97,8 @@ export const DrawerSideSchema = Schema.Literals(['left', 'right', 'top', 'bottom
  */
 export const DrawerSizeSchema = Schema.Literals(['sm', 'md', 'lg', 'full']).annotate({
   title: 'Drawer Size',
-  description: 'Width/height preset for the sheet panel',
+  description:
+    'Width/height preset for the sheet panel. It also sizes a sheet bound to a record (`dataSource`); without it, a record sheet keeps 32rem.',
 })
 
 // ---------------------------------------------------------------------------

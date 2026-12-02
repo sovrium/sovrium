@@ -132,7 +132,7 @@ export const respondNotFound = (c: ContextLike) => c.json(notFoundBody(), 404)
  * Returns a Response when the caller is refused, or `undefined` to proceed.
  */
 const authorizeUserAccessAdmin = (c: Context, app: App, userId: string) =>
-  Effect.map(getUserRole(userId), (callerRole) =>
+  Effect.map(getUserRole(userId, app), (callerRole) =>
     // Admin-equivalent: the built-in `admin` and the app's top role.
     isAdminEquivalent(callerRole, app) ? undefined : respondNotFound(c)
   )

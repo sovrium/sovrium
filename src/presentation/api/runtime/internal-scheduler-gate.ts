@@ -21,7 +21,7 @@
  */
 
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
-import { constantTimeEqual } from './constant-time-equal'
+import { presentsSecret } from './constant-time-equal'
 import type { Context } from 'hono'
 
 /** Env var holding the internal shared secret. Set only by the E2E harness. */
@@ -32,10 +32,7 @@ const SCHEDULER_TOKEN_HEADER = 'X-Internal-Scheduler-Token'
 
 /** Whether this request carries the configured internal scheduler token. */
 export function isInternalSchedulerRequest(c: Context): boolean {
-  const expected = process.env[SCHEDULER_TOKEN_ENV]
-  if (expected === undefined || expected.length === 0) return false
-  const provided = c.req.header(SCHEDULER_TOKEN_HEADER)
-  return provided !== undefined && constantTimeEqual(provided, expected)
+  return presentsSecret(process.env[SCHEDULER_TOKEN_ENV], c.req.header(SCHEDULER_TOKEN_HEADER))
 }
 
 /** The answer a trigger route gives a caller without the token. */

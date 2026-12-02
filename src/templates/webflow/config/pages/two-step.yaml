@@ -1,0 +1,18 @@
+# The second step for an account with two-step sign-in on: the six-digit code
+# from an authenticator app, asked after the password, or one of the recovery
+# codes shown when it was turned on. The sign-in form sends such an account
+# here.
+name: two-step
+path: /two-step
+# English only: the code page is drawn by a library block whose words are its
+# own, so it has no French twin. The sign-in form sends a French reader here,
+# to /two-step, which answers in English with its language marked.
+languages: [en]
+meta:
+  title: Enter your code · Kestrel & Finch
+  description: The second sign-in step for the studio team.
+  # A utility page, not content: kept out of search results and the sitemap.
+  noindex: true
+  favicon: ./favicon.svg
+components:
+  - component: auth-two-factor

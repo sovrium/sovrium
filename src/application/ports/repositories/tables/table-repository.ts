@@ -7,9 +7,11 @@
 
 import { Context, type Effect } from 'effect'
 import type { InTransactionRuleJudge } from './in-transaction-rule-judge'
+import type { QueryFilter, QueryFilterNode } from './query-filter'
 import type { DeleteRecord, PermanentlyDeleteRecord } from './record-delete-port'
 import type { ManyToManyFieldRead, RecordLinkWrite } from './record-links'
 import type { RecordWriteExtras, UpdateRecordFailure } from './record-write-accounts'
+import type { StoredWriteOnlyValues } from './stored-write-only-values'
 import type { TableFileReferences } from './table-file-references'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type {
@@ -24,33 +26,14 @@ import type {
   PercentileFields,
   PercentileFigures,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
+import type {
+  ValueCountFields,
+  ValueCountFigures,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
 import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-service'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 
-/** A single filter leaf clause (`field <operator> value`). */
-export interface QueryFilterLeaf {
-  readonly field: string
-  readonly operator: string
-  readonly value: unknown
-}
-
-/**
- * Nestable filter node ([internal ref] composite row-level predicates): a leaf, an
- * `and` group, or an `or` group. The SQL WHERE builder walks this tree,
- * emitting `( … AND … )` / `( … OR … )` groups. Single-clause filters use a
- * bare leaf — fully backward compatible with the pre-[internal ref] flat shape.
- */
-export type QueryFilterNode =
-  | QueryFilterLeaf
-  | { readonly and: readonly QueryFilterNode[] }
-  | { readonly or: readonly QueryFilterNode[] }
-
-/**
- * Query filter for record listing. Each top-level `and` entry may be a flat
- * leaf clause OR a nested AND/OR group (composite row-level predicates).
- */
-export interface QueryFilter {
-  readonly and?: readonly QueryFilterNode[]
-}
+export type { QueryFilter, QueryFilterNode } from './query-filter'
 
 /**
  * A lookup a list must evaluate as EMPTY for every row whose linked record the
@@ -125,7 +108,7 @@ export interface LookupReadHop {
 export type { ManyToManyFieldRead, RecordLinkWrite } from './record-links'
 
 /** Aggregation query configuration */
-export interface AggregateQuery extends PercentileFields {
+export interface AggregateQuery extends PercentileFields, ValueCountFields {
   readonly count?: boolean
   readonly sum?: readonly string[]
   readonly avg?: readonly string[]
@@ -134,7 +117,7 @@ export interface AggregateQuery extends PercentileFields {
 }
 
 /** Aggregation result from database */
-export interface AggregationResult extends PercentileFigures {
+export interface AggregationResult extends PercentileFigures, ValueCountFigures {
   readonly count?: string
   /** A number, or `null` over no values. */
   readonly sum?: Record<string, number | null>
@@ -149,10 +132,12 @@ export interface AggregationResult extends PercentileFigures {
 /** A UTC bucket a date field (day and up) or a datetime field (any) can be grouped by. */
 export type GroupInterval = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
 
-/** One grouping level: a field, optionally bucketed by calendar interval. */
+/** One grouping level: a field, optionally bucketed by calendar interval or cut into ranges. */
 export interface GroupLevel {
   readonly field: string
   readonly interval?: GroupInterval
+  /** Range index `floor(round((value - origin) ÷ divisor, 9))`, clamped to `lastIndex`. */
+  readonly bin?: { readonly origin: number; readonly divisor: number; readonly lastIndex?: number }
 }
 
 /** One group as the database answered it (see `computeGroupedAggregations`). */
@@ -242,6 +227,11 @@ export class TableRepository extends Context.Service<
        * quietly dropped instead of becoming a hard error.
        */
       readonly columns?: readonly string[]
+      /**
+       * Columns the read never carries, whatever the projection: a list leaves
+       * out each sheet's document and reads the summary recorded beside it.
+       */
+      readonly omitColumns?: readonly string[]
       readonly app?: SortAppView
       /**
        * The declared primary key of `tableName`, used ONLY to pick the default
@@ -270,6 +260,8 @@ export class TableRepository extends Context.Service<
       /** Lookups to evaluate as empty for this reader, as `listRecords` takes them. */
       readonly lookupMasks?: readonly LookupReadMask[]
       readonly sort?: string
+      /** Columns the read never carries, as `listRecords` takes them (a sheet's document). */
+      readonly omitColumns?: readonly string[]
     }) => Effect.Effect<readonly Record<string, unknown>[], TableReadError>
 
     readonly getRecord: (
@@ -284,7 +276,7 @@ export class TableRepository extends Context.Service<
       session: Readonly<UserSession>,
       tableName: string,
       fields: Readonly<Record<string, unknown>>,
-      written?: RecordWriteExtras<RecordLinkWrite>
+      written: RecordWriteExtras<RecordLinkWrite>
     ) => Effect.Effect<
       Record<string, unknown>,
       DatabaseError | UniqueConstraintViolationError | ForeignKeyViolationError
@@ -313,9 +305,13 @@ export class TableRepository extends Context.Service<
         readonly unlinks?: readonly RecordLinkWrite[]
         readonly expectedUpdatedAt?: string
         readonly auditContext?: Readonly<Record<string, string>>
+        /** The reviewed AI fields whose waiting proposal the write accepts, recorded in its history entry. */
+        readonly acceptedProposals?: readonly string[]
         readonly writeOnce?: readonly string[] // written only while empty, else ValidationError
         readonly accounts?: RecordWriteExtras<RecordLinkWrite>['accounts']
         readonly judge?: InTransactionRuleJudge
+        /** The write-only columns stored encrypted, as on `createRecord`. */
+        readonly encrypted: EncryptedColumns
       }
     ) => Effect.Effect<Record<string, unknown>, UpdateRecordFailure>
 
@@ -369,10 +365,12 @@ export class TableRepository extends Context.Service<
     /**
      * Resolve `many-to-many` field values from junction tables for a
      * set of source records. Returns `recordId -> fieldName -> relatedIds`.
+     * `'every'` reads the links of every record of the table, with no id list
+     * in the query.
      */
     readonly readManyToMany: (input: {
       readonly sourceTable: string
-      readonly sourceIds: readonly (string | number)[]
+      readonly sourceIds: readonly (string | number)[] | 'every'
       readonly fields: readonly ManyToManyFieldRead[]
     }) => Effect.Effect<Record<string, Record<string, readonly (string | number)[]>>, DatabaseError>
 
@@ -396,5 +394,6 @@ export class TableRepository extends Context.Service<
         readonly localize?: (label: unknown) => string | undefined
       }[]
     ) => Effect.Effect<Record<string, Record<string, string>>, DatabaseError>
-  } & TableFileReferences
+  } & TableFileReferences &
+    StoredWriteOnlyValues
 >()('TableRepository') {}

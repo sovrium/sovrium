@@ -9,9 +9,9 @@ import { useCallback, useState } from 'react'
 import { dispatch } from '../../runtime/event-bus'
 import { ImportWordsContext } from './import-words'
 import { ImportCsvDialog } from '.'
+import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type { FieldLabelCandidates } from './parser'
 import type { ImportResult } from './types'
-import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 
 interface OpenImportIslandProps {
   /** The table the imported rows are written to. */

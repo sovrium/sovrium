@@ -20,7 +20,6 @@
 
 import { renderToString } from 'react-dom/server'
 import { isOperatorConsoleApp } from '@/domain/models/app/admin/admin-data-nav'
-import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
 import { getVersionedCssPath } from '@/infrastructure/css/versioned-css-path'
 import { logError } from '@/infrastructure/logging/logger'
 import {
@@ -36,17 +35,19 @@ import {
   type HeadReferences,
 } from '@/presentation/render/page/head-references'
 import {
-  PageLanguageAlternatesContext,
-  pageLanguageAlternatesFor,
+  withIslandPreloadLinks,
+  type IslandPreloadRequest,
+} from '@/presentation/render/page/island-preload-head'
+import {
+  languagesOnPage,
+  PageLanguagesProvider,
+  pageLanguagesOf,
   resolveFeedAnnouncement,
   type PageAlternatesRequest,
 } from '@/presentation/render/page/page-alternates'
-import {
-  CORE_RUNTIME_FEATURES,
-  hasInteractiveFeatures,
-} from '@/presentation/render/page/page-interactivity'
+import { resolveClientRuntimePreloadHrefs } from '@/presentation/render/page/page-client-runtime-assets'
+import { PageDrawingContexts } from '@/presentation/render/page/page-drawing-contexts'
 import { bindsToIsland } from '@/presentation/render/page/page-island-detection'
-import { ConsentPurposesContext } from '@/presentation/render/registry/consent-purposes-context'
 import { pageFoldsDocsNav } from '@/presentation/render/registry/docs-nav-drawer-mode'
 import {
   ISLAND_COMPONENT_TYPES,
@@ -55,6 +56,7 @@ import {
 import { stampAuthFormFacts } from '@/presentation/render/resolve/auth-form-facts-stamp'
 import { componentField, keyOf } from '@/presentation/render/resolve/component-rewrite'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
+import { resolveRuntimeCapabilities } from '@/presentation/render/resolve/runtime-capability-resolver'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -69,7 +71,8 @@ import type { ResolvedSidebarSection } from '@/presentation/render/resolve/sideb
 export interface IslandBuilder {
   readonly buildIslands: () => Promise<{
     readonly entryFile: string
-    readonly preloads: Readonly<Record<string, readonly string[]>>
+    /** Island types -> the chunk paths declared as `modulepreload` (`island-preload-links.tsx`). */
+    readonly preloadsFor?: IslandPreloadRequest['resolve']
   }>
   /**
    * Stable client-script path → the content-hashed path the document should
@@ -82,50 +85,6 @@ export interface IslandBuilder {
    * that feature declares as `modulepreload`.
    */
   readonly clientRuntimePreloads?: () => Promise<Readonly<Record<string, readonly string[]>>>
-}
-
-/** No hashed names known: every client script keeps its stable path. */
-const NO_HASHED_SCRIPT_PATHS: Readonly<Record<string, string>> = {}
-
-/**
- * The hashed client-script paths for this document. Never rejects: a failure
- * degrades to the stable names, which the server still answers.
- */
-export async function resolveClientScriptPaths(
-  islandBuilder?: IslandBuilder
-): Promise<Readonly<Record<string, string>>> {
-  if (islandBuilder?.clientScriptPaths === undefined) return NO_HASHED_SCRIPT_PATHS
-  try {
-    return await islandBuilder.clientScriptPaths()
-  } catch (error) {
-    logError('[RENDER] Failed to resolve hashed client script paths', error)
-    return NO_HASHED_SCRIPT_PATHS
-  }
-}
-
-/**
- * The `modulepreload` hrefs for the client runtime features this page loads.
- *
- * The loader imports each feature's chunk only once it runs, which is after
- * parsing; a link in `<head>` starts that fetch at parse time instead, so the
- * feature initializes before `load`, as a static import would. Empty for a
- * page that loads no client runtime. Never rejects: a failure degrades to no
- * links, and the loader still imports the chunk on its own.
- */
-async function resolveClientRuntimePreloadHrefs(
-  page: Page,
-  components: App['components'],
-  islandBuilder?: IslandBuilder
-): Promise<readonly string[]> {
-  if (islandBuilder?.clientRuntimePreloads === undefined) return []
-  if (!hasInteractiveFeatures(page, components)) return []
-  try {
-    const preloads = await islandBuilder.clientRuntimePreloads()
-    return [...new Set(CORE_RUNTIME_FEATURES.flatMap((feature) => preloads[feature] ?? []))]
-  } catch (error) {
-    logError('[RENDER] Failed to resolve client runtime preloads', error)
-    return []
-  }
 }
 
 /**
@@ -169,8 +128,8 @@ function actionTypeOf(s: Component): unknown {
 
 /** The binding shapes that mount an island: one list, shared with the script injection (`page-island-detection.ts`). */
 function selfNeedsIslands(s: Component): boolean {
-  // Checked BEFORE the type set: `dialog` is a member of it, but a
-  // `hydrate: false` dialog renders enhancer-driven markup and mounts nothing.
+  // Checked BEFORE the type set: `collapsible` is a member of it, but one
+  // without `hydrate: true` is a native `<details>` and mounts nothing.
   if (zeroJsDialogNeedsNoRuntime(s)) return false
   if (ISLAND_COMPONENT_TYPES.has(s.type)) return true
   if (hasDataIslandProp(s)) return true
@@ -220,13 +179,8 @@ function selfMountsAuthForm(s: Component): boolean {
 }
 
 /**
- * Which preloadable island types this page declares.
- *
- * Two single-purpose walks rather than one collecting walk, because
- * `someComponentInTree` short-circuits on the first match — which is the right
- * behaviour for a yes/no question and the reason it is cheap. Both questions
- * asked separately stay cheap; a collecting variant would visit every node of
- * every page for the sake of two answers.
+ * The form islands this page's config mounts, preloaded even where an island draws them later.
+ * Two short-circuiting walks: each yes/no question stays cheap.
  */
 function pagePreloadIslandTypes(page: Page, components: App['components']): readonly string[] {
   const crud = someComponentInTree(page.components, components, selfMountsCrudForm)
@@ -234,58 +188,64 @@ function pagePreloadIslandTypes(page: Page, components: App['components']): read
   return [...(auth ? ['auth-form'] : []), ...(crud ? ['crud-form'] : [])]
 }
 
+/** A page's island entry, its pre-render preloads, and the step declaring its island modules. */
+interface PageIslandAssets {
+  readonly entryFile: string | undefined
+  readonly preloadHrefs: readonly string[]
+  readonly withIslandPreloads: (html: string) => Promise<string>
+}
+
 /**
- * Island assets this page needs: the entry filename, plus the chunk URLs the
- * document should declare as `modulepreload`.
+ * Island assets this page needs: the entry filename, the client runtime's
+ * feature chunks as `modulepreload` hrefs ({@link resolveClientRuntimePreloadHrefs}),
+ * and the step that declares the island modules once the page is rendered.
  *
- * The preload hrefs are scoped to the island types the page actually declares.
- * That scoping is the whole point — the unscoped shape would put every
- * preloadable island's sub-graph into the `<head>` of every island-bearing
- * page, which is the defect this whole line of work removed from the runtime
- * path. See `@/infrastructure/assets/island-preload-manifest` for why only
- * these two types are preloaded at all.
- *
- * The hrefs also carry the client runtime's feature chunks when the page loads
- * that runtime ({@link resolveClientRuntimePreloadHrefs}), first, so one list
- * of `modulepreload` links covers every module the page imports lazily.
+ * The island preloads are scoped to the island types the page renders, read off
+ * the rendered document plus the form islands the config is known to mount.
+ * That scoping is the point: the unscoped shape would put every island's
+ * sub-graph into the `<head>` of every island-bearing page.
  */
 export async function resolveIslandAssets(
   page: Page,
   components: App['components'],
-  islandBuilder?: IslandBuilder
-): Promise<{ readonly entryFile: string | undefined; readonly preloadHrefs: readonly string[] }> {
-  const [islands, clientHrefs] = await Promise.all([
-    resolveIslandBundle(page, components, islandBuilder),
-    resolveClientRuntimePreloadHrefs(page, components, islandBuilder),
+  islandBuilder?: IslandBuilder,
+  appNavigates = false
+): Promise<PageIslandAssets> {
+  // Every page of the app takes part in in-page navigation (never the console's).
+  const navigation = appNavigates
+  const [islands, preloadHrefs] = await Promise.all([
+    resolveIslandBundle(page, components, navigation, islandBuilder),
+    resolveClientRuntimePreloadHrefs(page, components, navigation, islandBuilder),
   ])
-  return { entryFile: islands.entryFile, preloadHrefs: [...clientHrefs, ...islands.preloadHrefs] }
+  return {
+    entryFile: islands.entryFile,
+    preloadHrefs,
+    withIslandPreloads: (html) => withIslandPreloadLinks(html, islands.preloads),
+  }
 }
 
-/** The island entry and its preload hrefs, when the page mounts islands. */
+/** The island entry and its preload request, when the page mounts islands. */
 async function resolveIslandBundle(
   page: Page,
   components: App['components'],
+  navigation: boolean,
   islandBuilder?: IslandBuilder
-): Promise<{ readonly entryFile: string | undefined; readonly preloadHrefs: readonly string[] }> {
+): Promise<{ readonly entryFile?: string; readonly preloads?: IslandPreloadRequest }> {
   const needs = pageNeedsIslands(page, components)
   // A page whose only island is the built-in ⌘K palette still needs the entry's
-  // NAME, so the capture script can load it on the first open; it preloads
-  // nothing, since nothing is mounted until then.
-  const deferred = !needs && hasCommandPaletteHost(page.components)
-  if ((!needs && !deferred) || !islandBuilder) return { entryFile: undefined, preloadHrefs: [] }
-
+  // NAME, so the capture script can load it on the first open, and so does a
+  // page taking part in in-page navigation, whose swap may bring an island in;
+  // it preloads nothing, since nothing is mounted until then.
+  const deferred = !needs && (navigation || hasCommandPaletteHost(page.components))
+  if ((!needs && !deferred) || !islandBuilder) return {}
   try {
-    const result = await islandBuilder.buildIslands()
-    if (deferred) return { entryFile: result.entryFile, preloadHrefs: [] }
+    const { entryFile, preloadsFor: resolve } = await islandBuilder.buildIslands()
+    if (deferred || resolve === undefined) return { entryFile }
     const types = pagePreloadIslandTypes(page, components)
-    const chunks = types.flatMap((type) => result.preloads[type] ?? [])
-    return {
-      entryFile: result.entryFile,
-      preloadHrefs: [...new Set(chunks)].map((chunk) => `/assets/islands/${chunk}`),
-    }
+    return { entryFile, preloads: { types, resolve } }
   } catch (error) {
     logError('[RENDER] Failed to build island bundle', error)
-    return { entryFile: undefined, preloadHrefs: [] }
+    return {}
   }
 }
 
@@ -333,6 +293,8 @@ interface RenderPageHtmlInput extends PageAlternatesRequest {
    * pins over it would hide the very component a reader came to review.
    */
   readonly devNotice?: false | undefined
+  /** Whether the app's pages take part in in-page navigation (never the console's). */
+  readonly navigation?: boolean
 }
 
 export function renderPageHtml(input: RenderPageHtmlInput): string {
@@ -352,15 +314,14 @@ export function renderPageHtml(input: RenderPageHtmlInput): string {
   } = input
   const policyApp = input.hostApp ?? app
   const injectAnalytics = shouldInjectAnalyticsOnPage(app, page.path, urlLanguage, routeParams)
-  const beaconSettings = extractBeaconSettings(app.analytics, app.consent, app.languages)
+  const beaconSettings = extractBeaconSettings(app.consent, app.languages)
   const head = input.headReferences ?? ((text: string) => text)
-  const alternates = pageLanguageAlternatesFor(app, page, input)
-  const canSendMail = isOutgoingEmailConfigured(process.env)
+  const canSendMail = resolveRuntimeCapabilities(policyApp, process.env).includes('email')
   const html = renderToString(
     <ClientScriptPathsContext.Provider value={clientScriptPaths}>
       <HeadReferencesContext.Provider value={head}>
-        <PageLanguageAlternatesContext.Provider value={alternates}>
-          <ConsentPurposesContext.Provider value={app.consent?.purposes}>
+        <PageLanguagesProvider value={pageLanguagesOf(app, page, input)}>
+          <PageDrawingContexts input={input}>
             <DynamicPage
               page={stampAuthFormFacts(page, policyApp, app, canSendMail)}
               badgePlacement={resolveBadge(app.badge)}
@@ -371,7 +332,7 @@ export function renderPageHtml(input: RenderPageHtmlInput): string {
               // the dark cascade — a class on `<html>`, not a media query — would be
               // unreachable.
               design={app.design}
-              languages={app.languages}
+              languages={languagesOnPage(app, page, input)}
               tables={app.tables}
               // The buckets of the app whose files the page shows: on a mounted
               // console, the operator's, so an upload states what its bucket takes.
@@ -389,9 +350,10 @@ export function renderPageHtml(input: RenderPageHtmlInput): string {
               session={session}
               cssHref={getVersionedCssPath(app)}
               feed={resolveFeedAnnouncement(app, page)}
+              navigation={input.navigation === true ? app.name : undefined}
             />
-          </ConsentPurposesContext.Provider>
-        </PageLanguageAlternatesContext.Provider>
+          </PageDrawingContexts>
+        </PageLanguagesProvider>
       </HeadReferencesContext.Provider>
     </ClientScriptPathsContext.Provider>
   )

@@ -56,7 +56,7 @@ export const resolveDeclaredAgentTurnScope = (c: Context, app: App, agentName: s
     const agent = findDeclaredAgent(app, agentName)
     // Its trigger grant, as on every road into an agent; refused as undeclared.
     if (agent === undefined || !(yield* mayTriggerAgentNamed(c, app, agentName))) return undefined
-    const reader = agentReader(agent.role, yield* agentCaller(c))
+    const reader = agentReader(agent.role, yield* agentCaller(c, app))
     const tables = yield* toToolCallTables(app, reader)
     const binding = resolveAgentTurnBinding(app, agent, tables)
     const scope: AgentTurnScope = {

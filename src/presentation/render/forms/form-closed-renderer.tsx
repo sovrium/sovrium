@@ -12,12 +12,16 @@
 
 import { renderToString } from 'react-dom/server'
 import { findDeclaredDirection } from '@/domain/models/app/languages/language-detection'
+import { getVersionedCssPath } from '@/infrastructure/css/versioned-css-path'
 import { resolveBadge, type BadgePlacement } from '@/presentation/render/page/badge-placement'
 import { DevNotice } from '@/presentation/render/page/dev-notice'
 import { SovriumBadge } from '@/presentation/render/page/sovrium-badge'
+import { FormAccountBar, type FormAccountReader } from './form-account-bar'
 import { getFormClosedLabels } from './form-closed-labels'
 import { resolveDocumentLang } from './form-document-lang'
 import { resolveFormDensityStep, resolveText } from './form-field-resolver'
+import { FormHead } from './form-head'
+import { FormRobotsTag } from './form-sharing-card'
 import type { App } from '@/domain/models/app'
 import type { DensityStepName } from '@/domain/models/app/design'
 import type { Form } from '@/domain/models/app/forms'
@@ -25,9 +29,11 @@ import type { Languages } from '@/domain/models/app/languages'
 
 /**
  * Reason a form is closed, surfaced to the closed-page renderer so the
- * default copy can distinguish "not yet open" from "closed/expired".
+ * default copy can distinguish "not yet open" from "closed/expired" — and,
+ * for a form taking one answer per respondent, "already answered" (closed to
+ * this respondent only, so an authored `closedPage` does not speak for it).
  */
-export type ClosedReason = 'not-yet-open' | 'closed'
+export type ClosedReason = 'not-yet-open' | 'closed' | 'answered'
 
 /**
  * Custom closed-page configuration (`availability.closedPage`). Optional —
@@ -50,6 +56,7 @@ const defaultCopy = (
   documentLang: string
 ): string => {
   const labels = getFormClosedLabels(documentLang)
+  if (reason === 'answered') return labels.answered
   if (reason === 'not-yet-open') {
     return opensAt ? labels.notYetOpenAt(opensAt) : labels.notYetOpen
   }
@@ -61,7 +68,7 @@ const defaultCopy = (
  * exactly as the open form honours it) and, for a form not yet open, the
  * instant it opens.
  */
-export interface ClosedFormRequest {
+export interface ClosedFormRequest extends FormAccountReader {
   readonly activeLang?: string
   readonly opensAt?: string
 }
@@ -127,7 +134,7 @@ const resolveClosedNotice = (
   languages: Languages | undefined,
   request: ClosedFormRequest
 ): ClosedNotice => {
-  const closedPage = closedPageOf(form)
+  const closedPage = reason === 'answered' ? undefined : closedPageOf(form)
   const documentLang = resolveDocumentLang(languages, request.activeLang)
   return {
     ...resolveClosedCopy(form, reason, closedPage, { languages, request, documentLang }),
@@ -151,10 +158,11 @@ function ClosedFormNotice(props: {
   const { notice, reason, element: Element, headingAs: Heading } = props
   return (
     <Element
-      className="form-closed"
+      // The form's own page shell on its own page, so it reads as the form does.
+      className={Element === 'main' ? 'form-page form-closed' : 'form-closed'}
       data-form-closed={reason}
     >
-      <Heading>{notice.title}</Heading>
+      <Heading className={Element === 'main' ? 'form-title' : undefined}>{notice.title}</Heading>
       <p>{notice.message}</p>
       {notice.ctaLabel && notice.ctaHref && <a href={notice.ctaHref}>{notice.ctaLabel}</a>}
     </Element>
@@ -162,6 +170,8 @@ function ClosedFormNotice(props: {
 }
 
 function ClosedFormPage(props: {
+  readonly app: Readonly<App>
+  readonly form: Readonly<Form>
   readonly notice: ClosedNotice
   readonly reason: ClosedReason
   /** Where the badge sits; undefined when `badge: false` removes it. */
@@ -169,6 +179,10 @@ function ClosedFormPage(props: {
   readonly languages: Languages | undefined
   /** The density step the document runs at — see `resolveFormDensityStep`. */
   readonly densityStep: DensityStepName
+  /** `meta.noindex`: the closed page stays out of search results like the open one. */
+  readonly noindex: boolean
+  /** Who reads it: a signed-in reader outside a frame gets her way back and Sign out. */
+  readonly reader: FormAccountReader
 }): React.JSX.Element {
   const { notice, reason, badgePlacement, languages } = props
   const { documentLang } = notice
@@ -178,11 +192,24 @@ function ClosedFormPage(props: {
       dir={findDeclaredDirection(languages, documentLang)}
       data-density={props.densityStep}
     >
-      <head>
-        <meta charSet="UTF-8" />
-        <title>{notice.title}</title>
-      </head>
+      {/* The hosted form's own document: its viewport, stylesheet, icon and typeface. */}
+      <FormHead
+        title={notice.title}
+        description={notice.message}
+        cssHref={getVersionedCssPath(props.app)}
+        app={props.app}
+        {...(props.form.display?.favicon === undefined
+          ? {}
+          : { favicon: props.form.display.favicon })}
+        robots={<FormRobotsTag noindex={props.noindex} />}
+      />
       <body>
+        <FormAccountBar
+          app={props.app as App}
+          form={props.form as Form}
+          lang={documentLang}
+          reader={props.reader}
+        />
         <ClosedFormNotice
           notice={notice}
           reason={reason}
@@ -209,6 +236,8 @@ function ClosedFormPage(props: {
  * "closed" copy. Backs the GET `/forms/:name` response when the form's
  * availability window has not yet opened or has already closed, in the
  * language of the request.
+ *
+ * @cssPart form:closed
  */
 export function renderClosedFormPage(
   app: Readonly<App>,
@@ -218,11 +247,15 @@ export function renderClosedFormPage(
 ): string {
   const html = renderToString(
     <ClosedFormPage
+      app={app}
+      form={form}
       notice={resolveClosedNotice(form, reason, app.languages, request)}
       reason={reason}
       badgePlacement={resolveBadge(app.badge)}
       languages={app.languages}
       densityStep={resolveFormDensityStep(app, form)}
+      noindex={form.meta?.noindex === true}
+      reader={request}
     />
   )
   return `<!DOCTYPE html>\n${html}`
@@ -233,6 +266,8 @@ export function renderClosedFormPage(
  * with `formRef` while its availability window is not open: the same heading,
  * sentence and link the form's own page shows, in the host page's language,
  * standing in place of the form — no `<form>`, no field, nothing to submit.
+ *
+ * @cssPart form:closed
  */
 export function renderClosedFormNotice(
   app: Readonly<App>,

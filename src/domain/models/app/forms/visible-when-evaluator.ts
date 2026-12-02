@@ -15,22 +15,19 @@
  *   - `application/use-cases/forms/submit-form.ts` to skip required-field
  *     enforcement on conditionally-hidden fields.
  *
- * Two browser-side mirrors exist, and a change here must reach both:
- *
- *   - `presentation/render/forms/form-runtime-conditions.ts` — a hand-written
- *     ES5 port inside the hosted form's inline runtime, covering the full
- *     catalog below. Its parity with this module is pinned operator by
- *     operator in `form-runtime-conditions.test.ts`.
- *   - `presentation/islands/parts/crud-form/conditions.ts` — the crud-form
- *     island's `evaluateCondition`, which still handles only the smaller
- *     `eq | neq | contains | empty | notEmpty` set because it was authored
- *     before the operator catalog grew.
+ * One browser-side mirror exists, and a change here must reach it:
+ * `presentation/render/forms/form-runtime-conditions.ts`, a hand-written ES5
+ * port inside the hosted form's inline runtime, covering the full catalog
+ * below; its parity with this module is pinned operator by operator in
+ * `form-runtime-conditions.test.ts`. The crud-form island evaluates no
+ * condition itself: it draws the verdict the server resolved for each field.
  *
  * Operator catalog:
  *   - `eq` / `neq`           — strict equality
  *   - `contains`             — substring (string) or membership (array)
  *   - `empty` / `notEmpty`   — absent (`null`/`undefined`/`""`/`[]`)
- *   - `gt` / `gte` / `lt` / `lte` — numeric or date comparison
+ *   - `gt` / `gte` / `lt` / `lte` — numeric or date comparison; a time
+ *     question (named under {@link CLOCK_FIELDS_KEY}) as a time of day
  *   - `in` / `notIn`         — value matches one of an array
  */
 
@@ -52,14 +49,47 @@ const isAbsent = (value: FieldValue): boolean => {
 }
 
 /**
+ * The key under which a condition value map lists the form's time questions
+ * (standalone, or bound to a `time` column): a `$` name no field can take.
+ */
+export const CLOCK_FIELDS_KEY = '$clocks'
+
+/**
+ * The values a condition reads: the answers by identifier, and the form's time
+ * questions under {@link CLOCK_FIELDS_KEY}. The list is required, so a value
+ * map built without asking which questions are time questions does not compile
+ * (an ordered condition on a time question would otherwise read false).
+ */
+export type ConditionValues = Readonly<Record<string, FieldValue>> & {
+  readonly [CLOCK_FIELDS_KEY]: ReadonlyArray<string>
+}
+
+/** The answers as a condition reads them, with the form's time questions (`clocks`). */
+export const conditionValuesOf = (
+  answers: Readonly<Record<string, FieldValue>>,
+  clocks: ReadonlyArray<string>
+): ConditionValues => ({ ...answers, [CLOCK_FIELDS_KEY]: clocks })
+
+/** Whether the rule's field is a time question, as the value map lists them. */
+const isClockField = (values: ConditionValues, field: string): boolean => {
+  const clocks = values[CLOCK_FIELDS_KEY]
+  return Array.isArray(clocks) && clocks.includes(field)
+}
+
+/**
  * Coerce a value into a number for ordered comparison. Returns `undefined`
  * when the coercion fails so the caller can short-circuit to `false`. Date
  * strings (ISO-8601) parse via `Date.parse`; raw numbers pass through; raw
- * numeric strings (e.g. `"42"`) parse via `Number`.
+ * numeric strings (e.g. `"42"`) parse via `Number`; a time question's time of
+ * day (`14:30`, `clock`) reads as the minutes since midnight, and a duration
+ * is already its seconds. A text answer shaped `14:30` is no clock.
  */
-const toComparableNumber = (value: FieldValue): number | undefined => {
+const toComparableNumber = (value: FieldValue, clock = false): number | undefined => {
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (typeof value === 'string' && value !== '') {
+    // A time question's time of day (`14:30`) compares as the minutes since midnight.
+    const reading = clock ? /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value) : undefined
+    if (reading) return Number(reading[1]) * 60 + Number(reading[2])
     const numeric = Number(value)
     if (Number.isFinite(numeric)) return numeric
     const dateNum = Date.parse(value)
@@ -99,14 +129,15 @@ const evaluateMembership = (
 const evaluateOrdered = (
   fieldValue: FieldValue,
   expected: VisibleWhen['value'],
-  compare: (a: number, b: number) => boolean
+  compare: (a: number, b: number) => boolean,
+  clock: boolean
 ): boolean => {
-  const left = toComparableNumber(fieldValue)
+  const left = toComparableNumber(fieldValue, clock)
   if (left === undefined) return false
   const right =
     Array.isArray(expected) || expected === undefined
       ? undefined
-      : toComparableNumber(expected as FieldValue)
+      : toComparableNumber(expected as FieldValue, clock)
   if (right === undefined) return false
   return compare(left, right)
 }
@@ -119,7 +150,11 @@ const evaluateOrdered = (
  * complexity limit) without sacrificing the per-operator clarity of a
  * switch statement.
  */
-type OperatorEvaluator = (fieldValue: FieldValue, expected: VisibleWhen['value']) => boolean
+type OperatorEvaluator = (
+  fieldValue: FieldValue,
+  expected: VisibleWhen['value'],
+  clock: boolean
+) => boolean
 
 const SIMPLE_OPERATORS: Readonly<Record<string, OperatorEvaluator>> = {
   eq: (fieldValue, expected) =>
@@ -129,21 +164,22 @@ const SIMPLE_OPERATORS: Readonly<Record<string, OperatorEvaluator>> = {
   contains: (fieldValue, expected) => evaluateContains(fieldValue, expected),
   empty: (fieldValue) => isAbsent(fieldValue),
   notEmpty: (fieldValue) => !isAbsent(fieldValue),
-  gt: (fieldValue, expected) => evaluateOrdered(fieldValue, expected, (a, b) => a > b),
-  gte: (fieldValue, expected) => evaluateOrdered(fieldValue, expected, (a, b) => a >= b),
-  lt: (fieldValue, expected) => evaluateOrdered(fieldValue, expected, (a, b) => a < b),
-  lte: (fieldValue, expected) => evaluateOrdered(fieldValue, expected, (a, b) => a <= b),
+  gt: (fieldValue, expected, clock) =>
+    evaluateOrdered(fieldValue, expected, (a, b) => a > b, clock),
+  gte: (fieldValue, expected, clock) =>
+    evaluateOrdered(fieldValue, expected, (a, b) => a >= b, clock),
+  lt: (fieldValue, expected, clock) =>
+    evaluateOrdered(fieldValue, expected, (a, b) => a < b, clock),
+  lte: (fieldValue, expected, clock) =>
+    evaluateOrdered(fieldValue, expected, (a, b) => a <= b, clock),
   in: (fieldValue, expected) => evaluateMembership(fieldValue, expected, true),
   notIn: (fieldValue, expected) => evaluateMembership(fieldValue, expected, false),
 }
 
-const evaluateSimple = (
-  rule: VisibleWhen,
-  values: Readonly<Record<string, FieldValue>>
-): boolean => {
+const evaluateSimple = (rule: VisibleWhen, values: ConditionValues): boolean => {
   const evaluator = SIMPLE_OPERATORS[rule.operator]
   if (evaluator === undefined) return false
-  return evaluator(values[rule.field], rule.value)
+  return evaluator(values[rule.field], rule.value, isClockField(values, rule.field))
 }
 
 /**
@@ -159,7 +195,7 @@ const evaluateSimple = (
  */
 export const evaluateVisibleWhen = (
   condition: Readonly<VisibleWhenCondition>,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): boolean => {
   if ('or' in condition) return condition.or.some((c) => evaluateVisibleWhen(c, values))
   if ('and' in condition) return condition.and.every((c) => evaluateVisibleWhen(c, values))

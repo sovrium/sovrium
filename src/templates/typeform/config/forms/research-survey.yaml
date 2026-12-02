@@ -1,0 +1,275 @@
+# The public research survey, the app's front door. It answers at
+# /forms/research-survey (and at its short address, /survey) with no account
+# and asks one question per step, with Previous and Next, a progress line and
+# a bar, so a long survey never reads as a wall. Most questions can be left
+# blank: only the role, the team size, the frequency, the satisfaction and the
+# recommendation are required.
+#
+# What makes it a survey rather than a form:
+# - rules: the name, the email and the company address are asked only of
+#   someone who agrees to an interview, on the same step as the question
+#   (`visibleWhen`), so the last step is the same for everyone; the consent
+#   signature below them is always drawn (a signing pad laid out while hidden
+#   cannot be drawn on) and says it is only for volunteers;
+# - recall: the satisfaction question names the role given on the first step
+#   (`{{role}}`, in the question's words in app.yaml's `languages`);
+# - a hidden field: `utm_source` is filled from the link the respondent opened
+#   (`?utm_source=newsletter`), so the summary says where answers came from
+#   without asking;
+# - two numbers worked out from the answers, never typed: the score (a formula
+#   on the responses table) and the interview priority (a calculation below,
+#   checked again by the server);
+# - three endings: back to the community for someone who came from it, a
+#   short thank-you for someone who declined the interview, and the booking
+#   page for a volunteer.
+#
+# Around it: French words (in `languages`, app.yaml; open the survey with
+# `?lang=fr`), a share card, an opt-in to be framed by Northlight's own website,
+# one answer per browser and a cap on the number of answers.
+id: 1
+name: research-survey
+title: $t:survey.title
+description: $t:survey.description
+path: /survey
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: research_survey_responses
+  # A question asked on its own (not bound to a column) names the column its
+  # answer is kept in; the interview priority is worked out by the form.
+  mapping:
+    may_contact: may_contact
+    interview_priority: interview_priority
+prefill:
+  utm_source: $query.utm_source
+# Northlight's mark above the title, on every step. "Takes about 2 minutes"
+# under the title is the author's estimate, nothing the app measures. A bar
+# under the progress line, and a number before each question.
+display:
+  logo:
+    src: /northlight-mark.svg
+    alt: Northlight
+  submitLabel: $t:survey.submit
+  timeToComplete: '2m'
+  progress:
+    bar: true
+  questionNumbers: true
+# A respondent may save her answers and finish later from a link sent to her
+# email address. The draft is kept for two weeks and is not a response until
+# she sends it.
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+# One answer per browser (a browser that has answered sees a short notice in
+# place of the questions), and no more than 2,000 answers in all.
+availability:
+  oneResponsePer: browser
+  maxSubmissions: 2000
+# The card shown when the link is shared in a message or a post.
+meta:
+  description: A two-minute survey from Northlight about how your product team learns from its users.
+  image: /share/research-survey.png
+  imageAlt: The words How does your team run research? beside the Northlight mark
+# Northlight's own website may open this survey in a frame or a popup. The
+# operator names the site in SOVRIUM_FORM_EMBED_ORIGINS; until then no site
+# may, and no other form of the app can be framed.
+embed:
+  enabled: true
+fields:
+  - kind: table-field
+    column: role
+    label: $t:survey.role
+    required: true
+    placeholder: $t:survey.rolePlaceholder
+  - kind: table-field
+    column: team_size
+    label: $t:survey.teamSize
+    required: true
+    placeholder: $t:survey.teamSizePlaceholder
+  # A scale from 1 to 7, its two ends named, like the recommendation below.
+  - kind: table-field
+    column: research_frequency
+    label: $t:survey.frequency
+    scale: { min: 1, max: 7, minLabel: $t:survey.frequencyMin, maxLabel: $t:survey.frequencyMax }
+    required: true
+  - kind: table-field
+    column: last_study
+    label: $t:survey.lastStudy
+  - kind: table-field
+    column: methods
+    label: $t:survey.methods
+    helpText: $t:survey.pickAny
+    placeholder: $t:survey.methodsPlaceholder
+  # A choice of four pictures. The pictures are files of the app's public
+  # folder, so answering never asks another site for anything.
+  - kind: table-field
+    column: interview_setting
+    label: $t:survey.setting
+    options:
+      - { value: Lab, label: Lab, image: /settings/lab.avif }
+      - { value: Office, label: Office, image: /settings/office.avif }
+      - { value: Remote, label: Remote, image: /settings/remote.avif }
+      - { value: Field, label: Field, image: /settings/field.avif }
+  - kind: table-field
+    column: task_ranking
+    label: $t:survey.ranking
+    ranking: true
+  - kind: table-field
+    column: tools_rating
+    label: $t:survey.tools
+    matrix:
+      rows:
+        - { value: recruiting_panel, label: Recruiting panel }
+        - { value: video_calls, label: Video calls }
+        - { value: note_taking, label: Note taking }
+      columns:
+        - { value: poor, label: Poor }
+        - { value: fair, label: Fair }
+        - { value: good, label: Good }
+  - kind: table-field
+    column: biggest_pain
+    label: $t:survey.pain
+    placeholder: $t:survey.painPlaceholder
+    media:
+      type: image
+      src: /survey/synthesis-wall.avif
+      alt: A wall of sticky notes left after a research synthesis
+  - kind: table-field
+    column: research_plan
+    label: $t:survey.researchPlan
+    helpText: $t:survey.researchPlanHelp
+    accept: 'application/pdf'
+    maxFileSize: 10485760
+  - kind: table-field
+    column: video_answer
+    label: $t:survey.video
+    helpText: $t:survey.videoHelp
+    accept: 'video/mp4,video/webm,video/quicktime'
+    maxFileSize: 52428800
+  - kind: table-field
+    column: satisfaction
+    label: $t:survey.satisfaction
+    required: true
+  - kind: table-field
+    column: likely_to_recommend
+    label: $t:survey.recommend
+    scale: { preset: nps }
+    required: true
+  # Written once here and placed in the maturity quiz by reference
+  # (`kind: question-ref` in config/forms/research-maturity.yaml): change the
+  # words here and both forms ask the new ones.
+  - kind: standalone
+    name: may_contact
+    label: $t:survey.mayContact
+    inputType: checkbox
+  - kind: table-field
+    column: join_panel
+    label: $t:survey.joinPanel
+  - kind: table-field
+    column: volunteer_name
+    label: $t:survey.name
+    visibleWhen: { field: join_panel, operator: eq, value: true }
+    requiredWhen: { field: join_panel, operator: eq, value: true }
+  - kind: table-field
+    column: email
+    label: $t:survey.email
+    helpText: $t:survey.emailHelp
+    visibleWhen: { field: join_panel, operator: eq, value: true }
+    requiredWhen: { field: join_panel, operator: eq, value: true }
+  - kind: table-field
+    column: company_street
+    label: $t:survey.street
+    visibleWhen: { field: join_panel, operator: eq, value: true }
+  - kind: table-field
+    column: company_city
+    label: $t:survey.city
+    width: half
+    visibleWhen: { field: join_panel, operator: eq, value: true }
+  - kind: table-field
+    column: company_country
+    label: $t:survey.country
+    width: half
+    visibleWhen: { field: join_panel, operator: eq, value: true }
+  - kind: table-field
+    column: utm_source
+    hidden: true
+  # Who to interview first, worked out from two answers and checked again by
+  # the server, which refuses a value that does not follow from them: 2 for a
+  # volunteer whose team talks to users often (6 or 7 on the scale), 1 for any
+  # other volunteer, 0 for someone who declined. The first case that holds
+  # gives the value.
+  - kind: calculation
+    name: interview_priority
+    label: Interview priority
+    hidden: true
+    formula: '{{0}}'
+    cases:
+      - when:
+          and:
+            - { field: join_panel, operator: eq, value: true }
+            - { field: research_frequency, operator: gte, value: 6 }
+        formula: '{{2}}'
+      - when: { field: join_panel, operator: eq, value: true }
+        formula: '{{1}}'
+  # Optional, and drawn for everyone on the last step (a pad hidden until the
+  # interview is ticked would be laid out at no size and keep no mark); its
+  # help text says it is only for volunteers. Sending the survey is the
+  # consent, with the statement on screen. The statement is written out (not
+  # a `$t:` key) because it is stored, word for word, with the signature as
+  # the record of what she agreed to.
+  - kind: signature
+    name: interview_consent
+    label: $t:survey.consentLabel
+    helpText: $t:survey.consentHelp
+    statement: I agree that Northlight records my interview and deletes the recording after a year.
+    bind: { column: interview_consent }
+# One question per step, so the survey reads as one question per screen.
+steps:
+  - { id: role, fields: [role] }
+  - { id: team-size, fields: [team_size] }
+  - { id: frequency, fields: [research_frequency] }
+  - { id: last-study, fields: [last_study] }
+  - { id: methods, fields: [methods] }
+  - { id: setting, fields: [interview_setting] }
+  - { id: priorities, fields: [task_ranking] }
+  - { id: tools, fields: [tools_rating] }
+  - { id: pain, fields: [biggest_pain, research_plan, video_answer] }
+  - { id: satisfaction, fields: [satisfaction] }
+  - { id: recommend, fields: [likely_to_recommend] }
+  - id: panel
+    fields:
+      - may_contact
+      - join_panel
+      - volunteer_name
+      - email
+      - company_street
+      - company_city
+      - company_country
+      - interview_consent
+      - utm_source
+      - interview_priority
+# The first ending whose condition holds is shown. Someone who came from the
+# community post goes back to it; the condition reads the hidden source, so
+# nothing is asked.
+endings:
+  - when: { field: utm_source, operator: eq, value: community }
+    onSuccess:
+      type: redirect
+      url: https://community.northlight.example/research
+  - when: { field: join_panel, operator: neq, value: true }
+    onSuccess:
+      type: successPage
+      title: $t:survey.declinedTitle
+      message: $t:survey.declinedMessage
+      actions:
+        - { label: $t:survey.backToStudy, action: navigate, url: /study }
+# A volunteer books her interview at once: the booking form offers the team's
+# free half hours, so nothing waits on an email.
+onSuccess:
+  type: successPage
+  title: $t:survey.doneTitle
+  message: $t:survey.doneMessage
+  actions:
+    - { label: $t:survey.bookNow, action: navigate, url: /forms/book-an-interview }
+    - { label: $t:survey.backToStudy, action: navigate, url: /study }

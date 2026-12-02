@@ -1,0 +1,20 @@
+# The two people of the demo team, and the account the spreadsheet feed reads as,, created as sign-in accounts before any
+# table is filled, so the records below can name them.
+#
+# No password is written here: both accounts take `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: sam.achebe@riverside-makers.example
+    name: Sam Achebe
+    role: admin
+  - email: priya.nair@riverside-makers.example
+    name: Priya Nair
+    role: member
+  # Not a person: the account the "For a spreadsheet" view's feed reads as
+  # (config/tables/workshop-registration-responses.yaml). In this demo it
+  # takes the seed password like the others, so it can sign in as a member;
+  # on a real instance give it a long random password nobody keeps, so it
+  # serves the feed and nothing else.
+  - email: sheet-feed@riverside-makers.example
+    name: Spreadsheet feed
+    role: member

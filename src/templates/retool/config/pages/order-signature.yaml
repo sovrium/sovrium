@@ -1,0 +1,52 @@
+# The delivery signature of one order, on a phone held out at the door: the
+# person receiving the delivery signs with a finger, or types her name. It is
+# written once on the order's Delivery signature field and never cleared.
+name: order-signature
+path: /orders/:id/signature
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+meta:
+  title: Delivery signature · Alder & Pine Supply
+  description: Sign for a delivery.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.delivery-signature'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: flex w-full max-w-xl flex-col gap-3
+                dataSource:
+                  table: orders
+                  mode: single
+                  param: id
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: Order $record.reference, $record.pieces pieces. Sign below to confirm the delivery arrived complete.
+                  - type: signature-pad
+                    field: delivery_signature
+                    statement: I received this delivery complete and in good condition.

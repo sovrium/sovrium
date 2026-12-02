@@ -1,9 +1,0 @@
-# The "Record a movement" dialog. The quantity is signed: type 90 for a
-# delivery received, -58 for a pick. A transfer is two movements, one out of
-# each warehouse and one into the other, under the same reference.
-type: dialog
-props:
-  id: record-movement-dialog
-  title: Record a movement
-  description: A receipt is positive, a pick is negative. The product's stock follows on its own.
-formRef: record-movement

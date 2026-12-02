@@ -33,7 +33,8 @@
 
 import { eq, and, asc, desc, gte, inArray, lt, notLike, sql, type Column } from 'drizzle-orm'
 import { parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
-import { auditLog } from '@/infrastructure/database/drizzle/schema/audit-log'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
@@ -81,7 +82,8 @@ function rowFromEntry(dialect: Dialect, entry: Readonly<AuditLogEntry>): Readonl
     actorId: entry.actor.id,
     actorType: entry.actor.type,
     actorRole: entry.actor.role,
-    actorEmail: entry.actor.email ?? null,
+    // An account without an address (a guest's, one made by phone) is recorded with none.
+    actorEmail: readableAddress(entry.actor.email),
     resourceType: entry.resource.type,
     resourceId: entry.resource.id,
     resourceName: entry.resource.name ?? null,
@@ -154,29 +156,29 @@ export function rowToEntry(row: Readonly<AuditLogRow>): Readonly<AuditLogEntry> 
 }
 
 /**
- * Append one entry to the DB-backed `audit_log` table.
- *
- * Best-effort: catches the "table does not exist" failure mode (boot paths
- * that emit before migrations apply) and logs+skips so the host request
- * never fails on an audit-log side effect.
+ * Append one entry to the DB-backed `audit_log` table, resolving whether it was stored.
+ * Best-effort: catches the "table does not exist" failure mode (boot paths that emit
+ * before migrations apply) and logs+skips, so the host request never fails on it.
  */
 export async function appendAuditEntryToDb(
   { client: db, dialect }: DatabaseService,
   entry: Readonly<AuditLogEntry>
-): Promise<void> {
+): Promise<boolean> {
   try {
     await db.insert(auditLog).values(rowFromEntry(dialect, entry))
+    return true
   } catch (error) {
     // Best-effort emit; do not crash the host request.
     logError('[audit-log] failed to persist entry', error, {
       id: entry.id,
       action: entry.action,
     })
+    return false
   }
 }
 
 /**
- * Append one entry inside an existing transaction handle.
+ * Append one entry in a transaction (or on the client), REJECTING when not stored.
  *
  * Used by `purgeAccount` to interleave the `account.deletion.purged` audit
  * write with the parent-row DELETE inside the same transaction — the audit
@@ -184,8 +186,8 @@ export async function appendAuditEntryToDb(
  * is still valid at insert time; the `ON DELETE SET NULL` FK behavior
  * null-ifies it when the user row is deleted on commit.
  */
-export async function appendAuditEntryToDbTx(
-  { tx, dialect }: TransactionOn,
+export async function appendAuditEntryOrFail(
+  { tx, dialect }: Omit<TransactionOn, 'tx'> & { readonly tx: PortableTx | PortableDb },
   entry: Readonly<AuditLogEntry>
 ): Promise<void> {
   await tx.insert(auditLog).values(rowFromEntry(dialect, entry))
@@ -224,12 +226,7 @@ function eqWhenSet(column: Readonly<Column>, value: string | undefined) {
   return value === undefined ? undefined : eq(column, value)
 }
 
-/**
- * A membership predicate for one optional list filter, or `undefined` when the
- * caller did not supply it. An EMPTY list is a predicate that matches nothing
- * (`1 = 0`) rather than an absent filter: a caller asking for "entries whose
- * severity is one of none" means none, and `IN ()` is not valid SQL.
- */
+/** The inclusive start of a period, or `undefined` when the caller set none. */
 function sinceWhenSet(since: Readonly<Date> | undefined) {
   return since === undefined ? undefined : gte(auditLog.createdAt, since as Date)
 }
@@ -240,7 +237,10 @@ function untilWhenSet(until: Readonly<Date> | undefined) {
 }
 
 /**
- * A membership predicate for one optional list filter — see {@link inWhenSet}.
+ * A membership predicate for one optional list filter, or `undefined` when the
+ * caller did not supply it. An EMPTY list is a predicate that matches nothing
+ * (`1 = 0`) rather than an absent filter: a caller asking for "entries whose
+ * severity is one of none" means none, and `IN ()` is not valid SQL.
  */
 function inWhenSet(column: Readonly<Column>, values: readonly string[] | undefined) {
   if (values === undefined) return undefined

@@ -22,7 +22,8 @@ export interface ActivityLog {
   readonly createdAt: Date
   readonly userId: string | null
   readonly sessionId: string | null
-  readonly action: 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
+  readonly action:
+    'create' | 'update' | 'delete' | 'restore' | 'permanent_delete' | 'share' | 'unshare'
   readonly tableName: string
   readonly tableId: string | null
   readonly recordId: string

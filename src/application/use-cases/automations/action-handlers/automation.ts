@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { chainWritesForCall } from './mail-chain-writes'
 import type { ActionHandler, ActionOutcome } from './shared'
 
 /**
@@ -27,9 +28,19 @@ import type { ActionHandler, ActionOutcome } from './shared'
 const fail = (error: string): Effect.Effect<ActionOutcome> =>
   Effect.succeed({ status: 'failure', error } as const satisfies ActionOutcome)
 
-/** Resolve `maxDepth` from props with a default of 10. */
+/**
+ * The call depth a chain of automations stops at when the call names none:
+ * the `automation:call` action's `maxDepth` default, and the limit a chain of
+ * requests to the app's own origin shares, each one level of call depth, so a
+ * self-call loop stops where a call loop would.
+ */
+export const DEFAULT_MAX_CALL_DEPTH = 10
+
+/** Resolve `maxDepth` from props with a default of {@link DEFAULT_MAX_CALL_DEPTH}. */
 const resolveMaxDepth = (raw: unknown): number =>
-  typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 10
+  typeof raw === 'number' && Number.isFinite(raw) && raw >= 1
+    ? Math.floor(raw)
+    : DEFAULT_MAX_CALL_DEPTH
 
 /**
  * The failure of a call: the callee's error, and — when the callee's run
@@ -44,7 +55,7 @@ const callFailureOf = (cause: unknown): ActionOutcome => {
     : { status: 'failure', error }
 }
 
-export const handleAutomationCall: ActionHandler = (action, _app, _automation, runContext) => {
+export const handleAutomationCall: ActionHandler = (action, app, automation, runContext) => {
   const props = (action['props'] ?? {}) as Readonly<Record<string, unknown>>
   const name = String(props['name'] ?? '')
   if (name === '') {
@@ -57,7 +68,11 @@ export const handleAutomationCall: ActionHandler = (action, _app, _automation, r
   const inputData = (props['inputData'] ?? {}) as Readonly<Record<string, unknown>>
   const mode = props['mode'] === 'async' ? 'async' : 'sync'
   return Effect.tryPromise({
-    try: () => invoke({ name, inputData, mode, maxDepth: resolveMaxDepth(props['maxDepth']) }),
+    try: () =>
+      invoke({
+        ...{ name, inputData, mode, maxDepth: resolveMaxDepth(props['maxDepth']) },
+        ...chainWritesForCall(app, automation, runContext),
+      }),
     catch: callFailureOf,
   }).pipe(
     Effect.map(

@@ -1,0 +1,36 @@
+# A stockist emails a reorder to orders@birchandco.example. The shop's own
+# mail server keeps receiving the mail; it also posts each message here, and
+# every accepted message starts one run.
+#
+# 1. The trigger is an email relay. Point your mail server at
+#      POST /api/automations/email-to-order/email
+#    with `Content-Type: message/rfc822` and `Authorization: Bearer
+#    <INBOUND_MAIL_TOKEN>` (Postfix: a pipe to `curl --data-binary @-`).
+#    Until INBOUND_MAIL_TOKEN is set, every message is refused.
+#    Auto-replies, bounces and mailing lists never start a run.
+# 2. It becomes a New wholesale order with no total, the mail's text in its
+#    notes. A mail is something a stranger wrote, so the order goes no
+#    further on its say alone: complete-order holds every unpriced wholesale
+#    order for an admin on the Approvals page (or from the email it sends),
+#    and an order turned down goes to Deleted orders.
+name: email-to-order
+label: Reorder email → order
+description: Turn a reorder a stockist emails into a wholesale order, which waits for an admin's approval.
+enabled: true
+trigger:
+  type: email
+  source: { type: relay, token: $env.INBOUND_MAIL_TOKEN }
+  to: [orders@birchandco.example]
+  retentionDays: 30
+actions:
+  - name: createOrder
+    type: record
+    operator: create
+    props:
+      table: orders
+      data:
+        order_ref: 'MAIL-{{trigger.data.subject}}'
+        customer_email: '{{trigger.data.from.address}}'
+        channel: Wholesale
+        notes: '{{trigger.data.text}}'
+        received_at: '{{now}}'

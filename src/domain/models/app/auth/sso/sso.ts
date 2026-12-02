@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { sessionDuration } from '../sessions'
 import { SsoOidcConfigSchema } from './oidc'
 import { SsoSamlConfigSchema } from './saml'
 import { EmailDomainSchema, SsoProviderIdSchema, claimName } from './sso-fields'
@@ -86,6 +87,14 @@ export const SsoProviderSchema = Schema.Struct({
           'Whether a first sign-in creates an account. false admits only accounts that already exist: invited, created by an admin, or provisioned through SCIM.',
         defaultNote: 'auth.allowSignUp, itself false by default',
       })
+    )
+  ),
+  sessionLength: Schema.optional(
+    sessionDuration(
+      'auth.sso[].sessionLength',
+      '15m',
+      'End a session opened through this provider this long after sign-in, however much it is used, such as "8h": the person then signs in through the provider again. With auth.sessions.absoluteTimeout too, the shorter of the two ends it. At least 15 minutes.',
+      '8h'
     )
   ),
 }).pipe(

@@ -15,7 +15,6 @@ import type { SidebarRailBreakpoint } from '@/presentation/design/sidebar-defaul
 interface SourcedEntriesContext {
   readonly rail: SidebarRailBreakpoint | undefined
   readonly i18n: SidebarI18n
-  readonly trackNavigation: boolean
 }
 
 /**
@@ -60,7 +59,7 @@ const childrenSourcePayload = (
 export function renderSourcedEntries(
   source: NonNullable<SidebarGroup['source']>,
   label: string | undefined,
-  { rail, i18n, trackNavigation }: SourcedEntriesContext
+  { rail, i18n }: SourcedEntriesContext
 ): ReactElement {
   return (
     <div
@@ -81,7 +80,7 @@ export function renderSourcedEntries(
         ...(source.childrenSource === undefined
           ? {}
           : { childrenSource: childrenSourcePayload(source.childrenSource, i18n) }),
-        ...(trackNavigation ? { track: true } : {}),
+        track: true,
       })}
       // A label-less group names nothing, so this is the empty string rather
       // than `undefined`: React omits an undefined attribute entirely, which

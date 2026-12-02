@@ -24,6 +24,7 @@ import {
   turnReaderColumns,
   type ReaderColumns,
 } from '@/presentation/api/agents/chat-tool-preview'
+import { agentCallRefusalCode } from '@/presentation/api/runtime/agent-call-refusal'
 import { renderChatAnswerHtml } from '@/presentation/render/markdown/chat-answer-markdown'
 import type { AiMessagePart } from '@/application/ports/repositories/ai/ai-memory-repository'
 import type { PendingElicitation } from '@/application/ports/services/agent-approval-store'
@@ -195,6 +196,11 @@ const doneChunk = (input: {
     ...(input.html.length > 0 && { html: input.html }),
     ...withCitations(turnCitations(input.answer, input.meta.passages)),
     ...(input.event.usage !== undefined && { usage: input.event.usage }),
+    // A later call the agent's day refused: the turn ends here, with why.
+    ...(input.event.refused !== undefined && {
+      error: input.event.refused.message,
+      code: agentCallRefusalCode(input.event.refused),
+    }),
   },
 })
 

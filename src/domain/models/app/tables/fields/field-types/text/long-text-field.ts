@@ -21,7 +21,7 @@ import {
  * formatting (no bold, italics, etc.). Required flag makes the field mandatory.
  * Indexing improves search performance but may be slower for very long content.
  * `fullTextSearch` makes the field searchable by word from a full-text index:
- * on a table declaring one, `?q=` and a `searchEngine: 'fts'` search box search
+ * on a table declaring one, `?q=` and a search list past one page of rows search
  * the declared fields only, ranked.
  *
  * Business Rules:
@@ -38,7 +38,6 @@ import {
  *   name: 'description',
  *   type: 'long-text',
  *   required: true,
- *   indexed: false,
  *   default: 'Enter description here...'
  * }
  * ```
@@ -55,7 +54,7 @@ const EncryptedOptionSchema = Schema.optional(
   Schema.Union([Schema.Literal('migrating'), Schema.Literal(true)]).pipe(
     Schema.annotate({
       description:
-        "Store this write-only value encrypted at rest (AES-256-GCM, under a key derived from SOVRIUM_ENCRYPTION_KEY), so a database dump, snapshot or leaked database credential does not reveal it. 'migrating' encrypts every new write while values stored earlier in plaintext still read, until the `sovrium migrate` command has encrypted them; true then refuses any plaintext value. Requires writeOnly: true and explicit ids on the table and the field, and cannot be combined with default, unique, indexed, or a filter, sort, aggregate, trigger condition or row rule on the field. It does not protect against someone holding the host or the running process, and a key kept in a file under the data directory is archived with the data by `sovrium backup`: set SOVRIUM_ENCRYPTION_KEY in the environment. A lost key cannot be recovered.",
+        "Store this write-only value encrypted at rest (AES-256-GCM, under a key derived from SOVRIUM_ENCRYPTION_KEY), so a database dump, snapshot or leaked database credential does not reveal it. 'migrating' encrypts every new write while values stored earlier in plaintext still read, until the `sovrium migrate` command has encrypted them; true then refuses any plaintext value. Requires writeOnly: true and explicit ids on the table and the field, and cannot be combined with default, unique, or a filter, sort, aggregate, trigger condition or row rule on the field. It does not protect against someone holding the host or the running process, and a key kept in a file under the data directory is archived with the data by `sovrium backup`: set SOVRIUM_ENCRYPTION_KEY in the environment. A lost key cannot be recovered.",
       defaultNote: 'absent: the write-only value is stored as plain text',
     })
   )
@@ -73,7 +72,7 @@ export const LongTextFieldSchema = BaseFieldSchema.pipe(
       Schema.Boolean.pipe(
         Schema.annotate({
           description:
-            "Make this field searchable by word from a full-text index kept on both SQLite and PostgreSQL. On a table declaring at least one such field, the records endpoint's `q` parameter and a `searchEngine: 'fts'` search box search the declared fields only: every word must appear in the field, each matching the start of a word, a double-quoted span is a phrase, case is ignored, and matches come most relevant first unless a sort is given. A table declaring none keeps the substring search over all its text fields.",
+            "Make this field searchable by word from a full-text index kept on both SQLite and PostgreSQL. On a table declaring at least one such field, the records endpoint's `q` parameter and a search list holding more rows than one page search the declared fields only: every word must appear in the field, each matching the start of a word, a double-quoted span is a phrase, case is ignored, and matches come most relevant first unless a sort is given. A table declaring none keeps the substring search over all its text fields.",
           defaultNote: 'false: matched by `q` as a substring, like the other text fields',
         })
       )
@@ -92,7 +91,6 @@ export const LongTextFieldSchema = BaseFieldSchema.pipe(
         name: 'description',
         type: 'long-text',
         required: true,
-        indexed: false,
         default: 'Enter description here...',
       },
       {

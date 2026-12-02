@@ -1,0 +1,92 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e545728d-b4c7-48c3-8521-6c04a4920c5d",
+  "prevIds": [
+    "2f5afe1e-749c-43f9-8426-3d1ce1c3e055",
+    "2b23d508-55da-4a06-bb2d-b6ff21512357",
+    "0307feed-41f4-45e8-a5af-31fdf4fca538"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "form_submissions",
+        "result_token_hash"
+      ],
+      "writes": [
+        "s|col|system.form_submissions.result_token_hash",
+        "n|col|system.form_submissions.result_token_hash",
+        "e|col|system.form_submissions.result_token_hash"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "form_submissions",
+        "form_submissions_resultTokenHash_idx"
+      ],
+      "writes": [
+        "s|idx|system.form_submissions_resultTokenHash_idx",
+        "n|idx|system.form_submissions_resultTokenHash_idx",
+        "e|idx|system.form_submissions_resultTokenHash_idx",
+        "n|rel|system.form_submissions_resultTokenHash_idx"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system",
+        "n|col|system.form_submissions.result_token_hash"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "result_token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "form_submissions_resultTokenHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "result_token_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

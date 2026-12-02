@@ -19,6 +19,8 @@ import { ProtocolError } from '@modelcontextprotocol/server'
 import { Effect } from 'effect'
 import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
 import { sanitizeError, type SanitizedError } from '@/presentation/api/runtime/error-sanitizer'
+import { RECORD_EVENT_DEPTH_LIMIT_CODE } from './loop-refusal-status'
+import type { AiService } from '@/application/ports/services/ai-service'
 import type { Table } from '@/domain/models/app'
 import type { TableServices } from '@/infrastructure/layers/table-layer'
 
@@ -37,12 +39,13 @@ export interface McpToolResult {
 export interface RunProgramInput<A> {
   /**
    * The program to run. Its requirement channel is DECLARED as the set
-   * `TableLive` builds, rather than left `unknown` and asserted to
-   * `never` at the call below: a tool program reaching for a service outside
-   * that set now fails to compile here instead of dying as a missing-service
-   * defect inside a `tools/call`.
+   * `TableLive` builds plus the `AiService` a record read's AI-field statuses
+   * consult, rather than left `unknown` and asserted to `never` at the call
+   * below: a tool program reaching for a service outside that set now fails to
+   * compile here instead of dying as a missing-service defect inside a
+   * `tools/call`. The server runtime's services hold both.
    */
-  readonly program: Effect.Effect<A, unknown, TableServices>
+  readonly program: Effect.Effect<A, unknown, TableServices | AiService>
   /** The server runtime's services, built once at boot, that discharge `program`. */
   readonly domainContext: DomainContext
   readonly formatSuccess?: (value: A) => unknown
@@ -103,6 +106,12 @@ export function answeredToolFailure(sanitized: SanitizedError, requestId: string
       ...(sanitized.field === undefined ? {} : { field: sanitized.field }),
       errors: sanitized.errors ?? [],
     })
+  }
+  // A write past the record-event depth limit: the sentence names the limit,
+  // and the code lets the in-process caller's answer carry HTTP 409
+  // (`loop-refusal-status.ts`).
+  if (sanitized.code === RECORD_EVENT_DEPTH_LIMIT_CODE) {
+    return toolFailure(-32_603, message, { code: RECORD_EVENT_DEPTH_LIMIT_CODE })
   }
   return toolFailure(
     -32_603,

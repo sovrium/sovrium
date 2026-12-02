@@ -24,16 +24,17 @@
  */
 
 import { Effect } from 'effect'
-import { StorageService } from '@/application/ports/services/storage-service'
 import { BUCKETS_READ_OPERATIONS } from '@/application/use-cases/admin/admin-read-registry'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
-import { checkUploadFile } from '@/application/use-cases/buckets/upload-policy'
+import { judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
+import { isAnsweredRollback } from '@/domain/errors/answered-before-commit-error'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { bucketFileUploadResponseSchema } from '@/domain/models/api/admin/buckets/upload'
 import { bucketIdForName, declaredBucketNames } from '@/domain/models/app/buckets/bucket-identity'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildUploadStorageKey } from '@/infrastructure/storage/upload-key'
 import { emitAuditEventAs } from '@/presentation/api/admin/audit-events'
+import { storeConsoleUpload } from '@/presentation/api/admin/console-upload-store'
 import { chainAdminReadRoutes } from '@/presentation/api/admin/read-operation-routes'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { notFound, payloadTooLarge } from '@/presentation/api/runtime/auth-helpers'
@@ -43,6 +44,7 @@ import {
   answerFailures,
   respondWith,
   runHandlerEffect,
+  toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { rejectUpload } from '@/presentation/api/runtime/upload-rejection'
 import type { App } from '@/domain/models/app'
@@ -57,7 +59,7 @@ const isExposedBucket = (app: App, name: string | undefined): name is string =>
  * The console's frugal size cap (10 MB) for a bucket that declares no
  * `maxFileSize`, mirroring the signed-URL default. A declared cap and
  * `allowedMimeTypes` are the bucket's own rules, applied as the public upload
- * applies them (`checkUploadFile`, 413 / 400).
+ * applies them (`judgeBucketUpload`, 413 / 400).
  */
 const ADMIN_UPLOAD_MAX_SIZE = 10 * 1024 * 1024
 
@@ -89,18 +91,23 @@ async function handleUploadBucketFile(c: Context, app: App): Promise<Response> {
   const bucket = c.req.param('bucketName')
   if (!isExposedBucket(app, bucket)) return notFound(c, 'Not found')
   // The multipart body's `file` part, a binary File or nothing.
-  const file = await readMultipartFile(c, 'file')
-  if (file === undefined) {
+  const posted = await readMultipartFile(c, 'file')
+  if (posted === undefined) {
     return c.json({ success: false, message: 'No file provided', code: 'BAD_REQUEST' }, 400)
   }
 
-  // The bucket's own rules first (filename, declared size cap, MIME types),
-  // answered with the public upload's statuses; then the console default cap.
-  if (file.name.length === 0) return c.json(adminErrorBody('Invalid filename', 'BAD_REQUEST'), 400)
-  const rules = resolveUploadBucket(app, bucket)
-  const rejection = rules && checkUploadFile(rules, file)
-  if (rejection) return rejectUpload(c, rejection, adminErrorBody)
-  if (rules?.maxFileSize === undefined && file.size > ADMIN_UPLOAD_MAX_SIZE) {
+  // The bucket's own rules first (filename, declared size cap, the type its
+  // content shows), answered with the public upload's statuses; then the
+  // console default cap.
+  if (posted.name.length === 0) {
+    return c.json(adminErrorBody('Invalid filename', 'BAD_REQUEST'), 400)
+  }
+  const rules = resolveUploadBucket(app, bucket) ?? { name: bucket }
+  const bytes = new Uint8Array(await posted.arrayBuffer())
+  const judged = judgeBucketUpload(rules, { name: posted.name, bytes, declaredType: posted.type })
+  if ('reason' in judged) return rejectUpload(c, judged, adminErrorBody)
+  const file = new File([bytes], posted.name, { type: judged.type })
+  if (rules.maxFileSize === undefined && file.size > ADMIN_UPLOAD_MAX_SIZE) {
     return payloadTooLarge(
       c,
       `File size ${file.size} bytes exceeds the ${ADMIN_UPLOAD_MAX_SIZE}-byte limit`
@@ -128,10 +135,13 @@ async function persistAdminUpload(c: Context, file: File, bucket: string): Promi
   // Upload, then read back the catalog metadata so the response carries the
   // canonical size/createdAt from `system.file_storage_metadata` (the same
   // source the list endpoint reads) rather than echoing request-side values.
-  const program = Effect.gen(function* () {
-    const storage = yield* StorageService
-    yield* storage.upload(key, content, mimeType, { bucket, uploadedById: session.userId })
-    return yield* storage.getMetadata(key, bucket)
+  // A request answered in its handler's place keeps no file (`console-upload-store.ts`).
+  const program = storeConsoleUpload({
+    key,
+    content,
+    mimeType,
+    bucket,
+    uploadedById: session.userId,
   })
 
   return runHandlerEffect(c, answerFailures(c, answerAdminUpload(c, program, { file, bucket })))
@@ -159,14 +169,14 @@ const answerAdminUpload = <E extends object, R>(
   Effect.gen(function* () {
     const session = (c as ContextWithSession).var.session!
     const result = yield* Effect.result(program)
+    // Stopped because the request was answered: logged once where it stopped, never sent.
+    if (result._tag === 'Failure' && isAnsweredRollback(result.failure)) {
+      return toErrorResponse(c, result.failure)
+    }
     if (result._tag === 'Failure') {
-      const { cause } = result.failure as { readonly cause?: unknown }
-      const message = cause instanceof Error ? cause.message : String(cause)
+      // Logged with its cause; answered with a fixed message, never the store's text.
       logError('[admin] bucket upload failed', result.failure, requestLogAttributes(c))
-      return c.json(
-        { success: false, message: `Upload failed: ${message}`, code: 'STORAGE_ERROR' },
-        500
-      )
+      return c.json({ success: false, message: 'Upload failed', code: 'STORAGE_ERROR' }, 500)
     }
 
     const meta = result.success

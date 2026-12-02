@@ -1,0 +1,53 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=failures-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=&newLabel=&newSheet=&searchLabel=&searchPlaceholder=Search%20failures&table=failures&toolbarLabel=Failure%20controls
+name: failures-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Failure controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search failures
+    props:
+      aria-label: Search failures
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: failures-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: failures
+      field: status
+    publishes:
+      bindTo: failures-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: failures-filter
+    fieldsFrom:
+      table: failures
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: failures-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/failures/export?format=csv
+          filename: failures.csv

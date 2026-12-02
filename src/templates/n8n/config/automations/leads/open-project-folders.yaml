@@ -1,0 +1,66 @@
+# Every night at 02:00, each lead won since the last night gets its project
+# folder on the studio's file server, where the team keeps the client's
+# files.
+#
+# The command is fixed here and runs on the file server, through its own
+# SSH server (the studio-files connection); the client's name reaches it as
+# one quoted argument, after `--`, so whatever the name holds, the shell
+# never reads it. Only a schedule starts this workflow: a command that reads
+# what someone typed must never be started by a stranger.
+#
+# 1. Until STUDIO_FILES_HOST is set, each run stops here, as a success.
+# 2. The leads Won that have no project folder yet.
+# 3. For each, the script makes the folder, and the lead is stamped.
+#
+# The script itself is yours to write on the server, for instance:
+#   #!/bin/sh
+#   mkdir -p "/srv/studio/clients/$2"
+name: open-project-folders
+label: Every night → project folders for won leads
+description: Every night, open a project folder on the studio's file server for each lead won since.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 2 * * *'
+  timezone: Europe/London
+actions:
+  - name: onlyWithAServer
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.STUDIO_FILES_HOST
+            operator: isNotEmpty
+      onFalse: stop
+  - name: wonLeads
+    type: record
+    operator: list
+    props:
+      table: leads
+      filter:
+        conditions:
+          - { field: status, operator: equals, value: Won }
+          - { field: folder_opened_at, operator: isEmpty }
+      limit: 50
+  - name: eachWonLead
+    type: loop
+    operator: each
+    props:
+      items: '{{wonLeads.records}}'
+      actions:
+        - name: openFolder
+          type: ssh
+          operator: command
+          props:
+            connection: studio-files
+            command: /srv/studio/bin/open-project-folder
+            args: ['--', '{{loop.item.company}}']
+        - name: stampLead
+          type: record
+          operator: update
+          props:
+            table: leads
+            id: '{{loop.item.id}}'
+            data:
+              folder_opened_at: '{{now}}'

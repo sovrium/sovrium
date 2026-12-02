@@ -127,6 +127,43 @@ export const proseAnnotationOf = (
   )
 }
 
+/** The structural reading of a property's KEY annotations: Effect keeps them on its type's `context`. */
+interface KeyedNode {
+  readonly context?: { readonly annotations?: Readonly<Record<string, unknown>> }
+}
+
+/**
+ * The prose a property carries at its KEY, set with `annotateKey`, for each of
+ * `keys` that holds a non-empty string.
+ *
+ * A key description is the only way to describe ONE use of a shared schema
+ * that carries an identifier: an `annotate` on it would be a second schema, and
+ * the JSON Schema emitter keeps the shared definition's words instead. So where
+ * a property carries one, it is that property's description, and it outranks
+ * the words of the shared node it points at.
+ */
+export const keyProseOf = (
+  node: SchemaNode | undefined,
+  keys: readonly string[]
+): Readonly<Record<string, string>> => {
+  const annotations = (node as KeyedNode | undefined)?.context?.annotations ?? {}
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = annotations[key]
+      return typeof value === 'string' && value.trim() !== '' ? [[key, value]] : []
+    })
+  )
+}
+
+/**
+ * Whether a property is described at its KEY. Such a property stands for its
+ * whole: its words are about this use of the shared schema, the shared schema's
+ * own parts beneath it are not (a bucket's file condition is not a table's row
+ * rule, though it reuses that schema), so the option walk prints its one row.
+ */
+export const describedAtKey = (node: SchemaNode | undefined): boolean =>
+  keyProseOf(node, ['description'])['description'] !== undefined
+
 /**
  * The SEVEN shared module keys, read from the modules themselves.
  *

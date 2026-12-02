@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=candidates-filter&exportLabel=Export%20CSV&facetField=stage&facetLabel=Stage&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20candidate&newSheet=candidates-record&searchLabel=&searchPlaceholder=Search%20candidates&table=candidates&toolbarLabel=Candidate%20controls
+name: candidates-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Candidate controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search candidates
+    props:
+      aria-label: Search candidates
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: candidates-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Stage
+      aria-label: Stage
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: candidates
+      field: stage
+    publishes:
+      bindTo: candidates-filter
+      field: stage
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: candidates-filter
+    fieldsFrom:
+      table: candidates
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: candidates-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/candidates/export?format=csv
+          filename: candidates.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: candidates-filter
+          state: failed
+        action:
+          action: openImport
+          table: candidates
+      - type: button
+        label: New candidate
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: candidates-filter
+          state: failed
+        action:
+          action: openSheet
+          component: candidates-record

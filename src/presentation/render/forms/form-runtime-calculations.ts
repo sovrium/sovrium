@@ -8,11 +8,17 @@
 import { orderedFormCalculations } from '@/domain/models/app/forms/form-calculation-service'
 import type { Form } from '@/domain/models/app/forms'
 import type { CalculationExpression } from '@/domain/models/app/forms/form-calculation-service'
+import type { VisibleWhenCondition } from '@/domain/models/app/forms/visible-when'
 
 /** One calculation as the runtime receives it: its name and parsed expression. */
 export interface RuntimeCalculation {
   readonly name: string
   readonly expr: CalculationExpression
+  /** Its cases, in order: the first whose condition holds gives the expression. */
+  readonly cases?: ReadonlyArray<{
+    readonly when: VisibleWhenCondition
+    readonly expr: CalculationExpression
+  }>
   /** `currency` shows two decimals; every other format shows the number as computed. */
   readonly currency?: true
 }
@@ -40,6 +46,9 @@ export const runtimeCalculationsConfig = (
     calculations: ordered.map((calc) => ({
       name: calc.name,
       expr: calc.expression,
+      ...(calc.cases === undefined
+        ? {}
+        : { cases: calc.cases.map((entry) => ({ when: entry.when, expr: entry.expression })) }),
       ...(currencyNames.has(calc.name) ? { currency: true as const } : {}),
     })),
   }
@@ -109,16 +118,19 @@ export const FORM_RUNTIME_CALCULATION_EVALUATOR_SCRIPT = `
 /**
  * The evaluator plus the DOM half: recompute every calculation, in the order
  * the server listed them, whenever an input changes, and write each result
- * into its read-only input. Assumes the surrounding IIFE provides `form`,
- * `config` and `snapshotValues()` (from the conditions fragment).
+ * into its read-only input, the first case whose condition holds giving the
+ * expression. Assumes the surrounding IIFE provides `form`, `config`,
+ * `conditionValues()` and `evaluateCondition()` (from the conditions fragment).
  */
 export const FORM_RUNTIME_CALCULATIONS_SCRIPT = `${FORM_RUNTIME_CALCULATION_EVALUATOR_SCRIPT}
   var calculations = Array.isArray(config.calculations) ? config.calculations : []
   function applyCalculations() {
     if (calculations.length === 0) return
-    var values = snapshotValues()
+    // Earlier steps' answers too: a case may read one.
+    var values = conditionValues()
     calculations.forEach(function (calc) {
-      var result = evaluateCalc(calc.expr, values)
+      var held = (calc.cases || []).filter(function (entry) { return evaluateCondition(entry.when, values) })[0]
+      var result = evaluateCalc(held ? held.expr : calc.expr, values)
       values[calc.name] = result
       var target = form.querySelector('[name="' + calc.name + '"]')
       if (!target) return

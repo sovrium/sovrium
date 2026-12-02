@@ -5,79 +5,22 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { Form } from '@/domain/models/app/forms'
-
 /**
- * Effective anti-spam policy resolved against a form's optional `antiSpam`
- * block.
+ * The submission limits every hosted form carries, the engine's figures rather
+ * than the config's, over a rolling window:
  *
- * a forms spec locks the default-on policy: when a form omits the `antiSpam`
- * block entirely (or omits an individual sub-key), the renderer and submission
- * pipeline apply these defaults instead of treating "absent" as "disabled".
+ * - **`perIp: 10`** submissions per visitor address — matches the share-link
+ *   limit, so the two form shapes behave alike.
+ * - **`perForm: 1000`** submissions per form — high enough that a legitimate
+ *   campaign is not throttled, low enough that a flood on one form is bounded.
+ * - **`windowSeconds: 60`**.
  *
- * The defaults are deliberately conservative:
- * - **`honeypot: true`** — every form opts in to the hidden `_hp` trap unless
- *   the author explicitly sets `antiSpam.honeypot: false`. A well-behaved
- *   visitor never sees it; a naïve bot fills every input and trips it.
- * - **`perIp: 10`** submissions per **`windowSeconds: 60`** — matches the
- *   share-link historical rate-limit (`10 per minute per IP`) so anti-spam
- *   behaviour is uniform across both form shapes.
- * - **`perForm: 1000`** submissions per **`windowSeconds: 60`** — high enough
- *   that legitimate marketing campaigns are not throttled, low enough that a
- *   single-form DDoS is bounded.
- *
- * Schema authors override any default by supplying the corresponding key in
- * `forms[].antiSpam`. Explicit `false` on `honeypot` wins over the default
- * `true` (this is why the predicate is `!== false`, not just `?? true`).
+ * Every form also renders and enforces the hidden `_hp` honeypot; it has no
+ * switch, so it has no constant. The anonymous records-API create limiter
+ * reuses these limits, a public table being the records-API twin of a form.
  */
-export interface EffectiveAntiSpam {
-  /** Whether the hidden honeypot field should render and be enforced. */
-  readonly honeypot: boolean
-  /** Resolved sliding-window rate-limit parameters. */
-  readonly rateLimit: {
-    readonly perIp: number
-    readonly perForm: number
-    readonly windowSeconds: number
-  }
-}
-
-/**
- * Default-on anti-spam values. Exposed as a named constant
- * so tests can assert against the locked defaults without re-typing them.
- */
-export const DEFAULT_ANTI_SPAM: EffectiveAntiSpam = {
-  honeypot: true,
-  rateLimit: {
-    perIp: 10,
-    perForm: 1000,
-    windowSeconds: 60,
-  },
-}
-
-/**
- * Resolve a form's effective anti-spam policy. Merges the form's optional
- * `antiSpam` overrides over {@link DEFAULT_ANTI_SPAM}.
- *
- * Pure function — never reads env vars or runtime state. Safe to call from
- * both the SSR renderer (to decide whether to emit the honeypot input) and
- * the submission pipeline (to decide whether to enforce the honeypot trap
- * and which rate-limit knobs to apply).
- */
-export const effectiveAntiSpam = (form: Readonly<Form>): EffectiveAntiSpam => {
-  const block = form.antiSpam
-  if (block === undefined) return DEFAULT_ANTI_SPAM
-
-  // Explicit `false` wins over default `true` — schema authors can disable
-  // the honeypot on a per-form basis.
-  const honeypot = block.honeypot === undefined ? DEFAULT_ANTI_SPAM.honeypot : block.honeypot
-
-  const rl = block.rateLimit
-  return {
-    honeypot,
-    rateLimit: {
-      perIp: rl?.perIp ?? DEFAULT_ANTI_SPAM.rateLimit.perIp,
-      perForm: rl?.perForm ?? DEFAULT_ANTI_SPAM.rateLimit.perForm,
-      windowSeconds: rl?.windowSeconds ?? DEFAULT_ANTI_SPAM.rateLimit.windowSeconds,
-    },
-  }
-}
+export const FORM_RATE_LIMIT = {
+  perIp: 10,
+  perForm: 1000,
+  windowSeconds: 60,
+} as const

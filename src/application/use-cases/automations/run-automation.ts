@@ -23,9 +23,8 @@ import {
 } from '@/application/ports/repositories/automations/automation-repository'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
-import { ProcessEnv } from '@/application/ports/services/process-env'
-import { TemplateEngine } from '@/application/ports/services/template-engine'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
+import { reportedRunError } from '@/domain/models/app/automations/confidential-run-service'
 import { webhookStartsByHand } from '@/domain/models/app/automations/run-starter-service'
 import {
   firstTrigger,
@@ -34,19 +33,21 @@ import {
 import { traceAutomationRun } from '@/infrastructure/telemetry/automation-run-trace'
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { autoPauseOnFailures } from './auto-pause-on-failures'
-import { expandRefActions, type ActionTemplateLike } from './expand-action-refs'
+import { expandAutomationRun } from './expand-action-refs'
 import { notifyPlatformFailure, noteRunSuccess } from './notify-platform-failure'
 import { loadPausedAutomationNames } from './paused-automation-names'
 import { resolveRunTimeoutMs, runActionsWithTimeout } from './run/action-loop'
-import { enqueueAndAdmit, type Admission } from './run/admission'
+import { enqueueAndAdmit, heldRunResult, type Admission } from './run/admission'
 import { buildAutomationInvoker } from './run/automation-call-invoker'
 import { finaliseOnAbandon } from './run/defect-finaliser'
 import { dispatchFailureHandlers } from './run/failure-dispatch'
-import { finalisePausableRun } from './run/run-persistence'
+import { auditedReveal } from './run/manual-reveal'
+import { readsOfRun } from './run/run-refs-hand-over'
 import { buildRunResult } from './run/run-result'
 import { withPriorTolerated } from './run/run-status'
 import { unlessStarterGone } from './run/starter-standing'
-import { buildStepContext, withRunLedgers } from './run/step-context'
+import { executedSteps } from './run/step-budget'
+import { actingStepContext, withRunLedgers, type SelfCallInheritance } from './run/step-context'
 import {
   toResolvedRetry,
   type ExecuteAutomationRunInput,
@@ -54,9 +55,11 @@ import {
   type RunAutomationResult,
   type RunRequirements,
 } from './run/types'
+import { answersItsCaller, finaliseOrCount } from './run/unkept-runs'
 import type { TriggerData } from './resolve-trigger-data'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 type Automation = NonNullable<App['automations']>[number]
@@ -103,30 +106,21 @@ export interface RunWebhookAutomationOptions {
    * undefined for missing keys.
    */
   readonly triggerData?: TriggerData
-  /**
-   * Action-handler registry. Defaults to `defaultActionHandlers`; passing a
-   * custom registry is how migration specs in waves 2–4 will add new action
-   * types without touching this file.
-   */
+  /** Action-handler registry; defaults to `defaultActionHandlers`. */
   readonly handlers?: ReadonlyMap<ActionKey, ActionHandler>
   /**
-   * The user id of the caller who triggered this automation (e.g. the
-   * webhook session's user). Threaded into the per-step
-   * `AutomationContext` so handlers that resolve per-user state (OAuth2
-   * token injection in `http/request`) can find the right row.
-   * Undefined when no caller user exists (a schedule, a record event); an
-   * automation called from a hand-started run carries that run's starter.
+   * The user id of the caller (the webhook session's user), threaded into each
+   * step's `AutomationContext`; undefined when no caller user exists.
    */
   readonly userId?: string
   /** The run acts as the system for a machine caller: never started by hand. */
   readonly actsAsSystem?: boolean
-  /**
-   * Optional callback invoked the moment the scheduler persists the
-   * `'queued'` run row. The async webhook dispatcher uses this to surface
-   * the DB-generated runId in its 202 response BEFORE the run loop has
-   * finished.
-   */
+  /** Told the run id once its `'queued'` row lands (the async dispatcher's 202). */
   readonly onPersisted?: (runId: string) => void
+  /** A request the app made to its own origin, in process (`SelfCallInheritance`). */
+  readonly selfCall?: SelfCallInheritance
+  /** The operational pauses the same request's door already read; read here when absent. */
+  readonly pausedNames?: ReadonlySet<string>
 }
 
 /**
@@ -155,21 +149,6 @@ const resolveWebhookAutomation = (
     return Effect.fail({ _tag: 'AutomationNotWebhookTriggered' as const, name })
   return Effect.succeed({ automation, trigger })
 }
-
-/**
- * Expand `$ref` actions against `app.actions[]` BEFORE the run loop —
- * the dispatch registry never sees the synthetic ref shape, only the
- * template's underlying record/http/email action with `$varName`
- * placeholders already substituted from `$vars`.
- */
-const expandAutomationActions = (
-  app: App,
-  automation: NonNullable<App['automations']>[number]
-): readonly Record<string, unknown>[] =>
-  expandRefActions(
-    automation.actions as readonly unknown[] as readonly Record<string, unknown>[],
-    (app.actions ?? []) as readonly unknown[] as ReadonlyArray<ActionTemplateLike>
-  ) as readonly Record<string, unknown>[]
 
 /**
  * Resolve the automation's `system.automation_definitions.id` lazily — if
@@ -213,11 +192,16 @@ export const resolveAutomationId = (
     return created['id']
   }).pipe(Effect.withSpan('automations.resolve-automation-id'))
 
+/** A run cancelled mid-flight: `cancelled`, its own error kept when it had one. */
+const asCancelled = (state: RunAccumulator): RunAccumulator => ({
+  ...state,
+  runStatus: 'cancelled',
+  runError: state.runError ?? 'Run cancelled',
+})
+
 /**
- * Phase 4+5: finalise the run row + step rows, append to the in-memory
- * history store, then release the scheduler slot + clear cancellation
- * state. If the run was cancelled mid-flight, override the terminal
- * status so a slow finaliser can't clobber the `'cancelled'` row.
+ * Phase 4+5: finalise the run row + step rows, then release the scheduler slot + clear
+ * cancellation state. A run cancelled mid-flight keeps its `'cancelled'` status.
  */
 const finaliseAndRelease = (input: {
   readonly name: string
@@ -229,24 +213,26 @@ const finaliseAndRelease = (input: {
   readonly finishedAt: Date
   readonly userId: string | undefined
   readonly run: ExecuteAutomationRunInput
+  readonly stepExecutions: number // what the run executed, stored for a resume to count from
+  readonly calls: readonly string[] // what its scripts dispatched: whether it is counted, not kept
   /** Set once the row is finalised, so the abandon guard does not finalise it again. */
   readonly finalised: Ref.Ref<boolean>
   readonly admission: Admission
 }): Effect.Effect<
-  { readonly observedRunId: string; readonly effectiveState: RunAccumulator },
+  {
+    readonly runId: string
+    readonly finalState: RunAccumulator
+    /** Everything the run read, handed to its failure handlers' index. */
+    readonly reads: RunReads | undefined
+  },
   never,
   RunRequirements
 > =>
   Effect.gen(function* () {
     const cancelled = yield* (yield* AutomationScheduler).isCancelled(input.runId)
-    const effectiveState: RunAccumulator = cancelled
-      ? {
-          ...input.finalState,
-          runStatus: 'cancelled',
-          runError: input.finalState.runError ?? 'Run cancelled',
-        }
-      : input.finalState
-    const finalisedId = yield* finalisePausableRun({
+    const effectiveState = cancelled ? asCancelled(input.finalState) : input.finalState
+    const ended = { ...input, state: effectiveState }
+    const finalisedId = yield* finaliseOrCount(ended, {
       runId: input.runId,
       automationId: input.automationId,
       engineStatus: effectiveState.runStatus,
@@ -256,17 +242,19 @@ const finaliseAndRelease = (input: {
       finishedAt: input.finishedAt,
       steps: effectiveState.steps,
       userId: input.userId,
+      stepExecutions: input.stepExecutions,
       ...(input.run.startedByHand === true ? { startedByHand: true } : {}),
       ...(input.run.startedAsGuest === true ? { startedAsGuest: true } : {}),
       source: input.run,
-      ...(effectiveState.runStatus === 'waiting-delay' ? { park: effectiveState.park } : {}),
+      ...(effectiveState.runStatus.startsWith('waiting-') ? { park: effectiveState.park } : {}),
     })
     yield* Ref.set(input.finalised, true)
     const observedRunId = finalisedId ?? input.runId
     // Given back before the failure fan-out: a failure handler may run this same automation.
     yield* input.admission.releaseSlot
     yield* input.admission.unregisterCancellation
-    return { observedRunId, effectiveState }
+    const reads = readsOfRun({ ...input, source: input.run, steps: effectiveState.steps })
+    return { runId: observedRunId, finalState: effectiveState, reads }
   })
 
 /**
@@ -280,18 +268,16 @@ const finaliseAndRelease = (input: {
 export const executeAutomationRun = (
   input: ExecuteAutomationRunInput
 ): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
-  // Instrument the shared run-loop seam: `automation.run` child span (name +
-  // terminal status) + duration/count metrics. Every trigger type funnels
-  // through here, so one wrapper covers manual/webhook/cron/record-event/form.
+  // Instrument the shared run-loop seam (`automation.run` span + metrics): every trigger
+  // type funnels through here, so one wrapper covers manual/webhook/cron/record-event/form.
   traceAutomationRun(
     input.name,
     Effect.gen(function* () {
       const admission = yield* enqueueAndAdmit(input)
+      if ('held' in admission) return heldRunResult(admission.runId) // runs once released
       const { runId, admittedAt } = admission
       const finalised = yield* Ref.make(false)
-      // From admission on, the run holds a slot, a canceller and a `running` row. Its scope
-      // gives the first two back however it exits; the guard closes the row if it exits any
-      // way but through `finaliseAndRelease` (a defect, an interruption).
+      // Admitted, it holds a slot, a canceller, a `running` row: scope frees two, the guard the row.
       return yield* finaliseOnAbandon(runAdmitted(input, { admission, finalised }), {
         name: input.name,
         automationId: input.automationId,
@@ -321,24 +307,21 @@ const runAdmitted = (
     const { name, automation, automationId, app, triggerData } = input
     const { admission, finalised } = admitted
     const { runId, admittedAt } = admission
-    const rawActions = expandAutomationActions(app, automation)
-    const skipActionNames = input.skipActionNames ?? new Set<string>()
-    // Built after the queued row lands (`runId`); services captured from THIS fiber.
-    const services = yield* Effect.context<RunRequirements>()
+    const { actions: rawActions, refused: oversized } = expandAutomationRun(app, automation)
+    const services = yield* Effect.context<RunRequirements>() // after the queued row, from THIS fiber
     const runProgram = (yield* AutomationFiberBridge).promiseRunner(services)
-    const processEnv = yield* ProcessEnv
-    const templates = yield* TemplateEngine
-    const ctx = buildStepContext({ ...input, runId, runProgram, templates, processEnv })
+    const revealed = yield* auditedReveal(input, runId) // recorded before any step reads
+    const acting = { ...revealed, runId, runProgram, steps: rawActions } // steps read for store variables
+    const { ctx, refused } = yield* actingStepContext(acting)
     const steps = runActionsWithTimeout(rawActions, ctx, {
-      timeoutMs: resolveRunTimeoutMs(automation, processEnv),
-      skipActionNames,
+      timeoutMs: resolveRunTimeoutMs(automation, ctx.processEnv),
+      skipActionNames: input.skipActionNames ?? new Set<string>(),
       ...(input.seedOutputs === undefined ? {} : { seedOutputs: input.seedOutputs }),
       automationInvoker: boundAutomationInvoker,
     })
-    // A resumed run whose starter was banned meanwhile runs no step at all.
-    const ran = yield* unlessStarterGone(input, steps)
+    const ran = refused ?? oversized ?? (yield* unlessStarterGone(input, steps)) // no step
     const finishedAtDate = new Date()
-    const { observedRunId, effectiveState } = yield* finaliseAndRelease({
+    const ended = yield* finaliseAndRelease({
       name,
       automationId,
       runId,
@@ -349,20 +332,21 @@ const runAdmitted = (
       finishedAt: finishedAtDate,
       userId: input.userId,
       run: input,
+      stepExecutions: yield* executedSteps(ctx.stepBudget),
+      calls: ctx.calledActions?.kinds() ?? [],
       finalised,
       admission,
     })
     yield* dispatchPostRunFailureEffects({
       app,
-      automation,
+      automation: { ...automation, confidential: ctx.automation.confidential === true }, // its mark
       trigger: input.trigger,
       name,
-      runId: observedRunId,
-      finalState: effectiveState,
+      ...ended, // its id, its final state and what it read
       startedAtDate: admittedAt,
       finishedAtDate,
     })
-    return buildRunResult(observedRunId, effectiveState, ctx)
+    return buildRunResult(ended.runId, ended.finalState, ctx)
   })
 
 /**
@@ -399,6 +383,8 @@ export const dispatchPostRunFailureEffects = (input: {
   readonly finalState: RunAccumulator
   readonly startedAtDate: Date
   readonly finishedAtDate: Date
+  /** Everything the run read, handed to its failure handlers' index. */
+  readonly reads?: RunReads | undefined
 }): Effect.Effect<void, never, RunRequirements> =>
   Effect.gen(function* () {
     const { app, name, runId, finalState } = input
@@ -416,7 +402,7 @@ export const dispatchPostRunFailureEffects = (input: {
       app,
       automationName: name,
       runId,
-      error: finalState.runError ?? 'Automation failed',
+      error: reportedRunError(input.automation, finalState.runError),
       failedAt: input.finishedAtDate.toISOString(),
       kind: timedOut ? 'timed-out' : finalState.runStatus === 'exhausted' ? 'exhausted' : 'failed',
     })
@@ -435,6 +421,7 @@ const cascadeToFailureHandlers = (input: {
   readonly finalState: RunAccumulator
   readonly startedAtDate: Date
   readonly finishedAtDate: Date
+  readonly reads?: RunReads | undefined
 }): Effect.Effect<void, never, RunRequirements> =>
   Effect.gen(function* () {
     const { app, automation, name, runId, finalState } = input
@@ -444,11 +431,12 @@ const cascadeToFailureHandlers = (input: {
         failedAutomationName: name,
         failedTriggerType: input.trigger.type,
         runId,
-        error: finalState.runError ?? 'Automation failed',
+        error: reportedRunError(automation, finalState.runError),
         steps: finalState.steps,
         retryConfig: toResolvedRetry(automation.retry),
         startedAt: input.startedAtDate.toISOString(),
         failedAt: input.finishedAtDate.toISOString(),
+        reads: input.reads,
       },
       { resolveAutomationId, executeAutomationRun }
     )
@@ -463,9 +451,8 @@ const cascadeToFailureHandlers = (input: {
  *   3. Redact env values from props AND error messages BEFORE persisting.
  *   4. Append the resulting record to in-memory run-history.
  *
- * Returns an Effect requiring `TableRepository` (for record-creating actions);
- * the route handler provides this via the established `provideAutomationLive`
- * adapter so this use case stays free of infrastructure imports.
+ * Returns an Effect requiring `TableRepository` (for record-creating actions); the route
+ * handler provides it via `provideAutomationLive`, so this use case imports no infrastructure.
  */
 export const runWebhookAutomation = ({
   name,
@@ -475,6 +462,8 @@ export const runWebhookAutomation = ({
   userId,
   actsAsSystem,
   onPersisted,
+  selfCall,
+  pausedNames: pausedAtTheDoor,
 }: RunWebhookAutomationOptions): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
@@ -484,7 +473,7 @@ export const runWebhookAutomation = ({
     // Entry point: read the operational pauses ONCE, then hand the set to the
     // pure gate. See `domain/utils/automation-operational-state.ts` for why the
     // predicate is synchronous and the load lives here.
-    const pausedNames = yield* loadPausedAutomationNames
+    const pausedNames = pausedAtTheDoor ?? (yield* loadPausedAutomationNames)
     const { automation, trigger } = yield* resolveWebhookAutomation(app, name, pausedNames)
     const automationId = yield* resolveAutomationId(name, automation)
     return yield* executeAutomationRun({
@@ -497,10 +486,10 @@ export const runWebhookAutomation = ({
       handlers,
       userId,
       ...(webhookStartsByHand(trigger, userId, actsAsSystem) ? { startedByHand: true } : {}),
+      ...(answersItsCaller(trigger, selfCall) ? { answersWebhookCaller: true as const } : {}),
       ...(onPersisted !== undefined ? { onPersisted } : {}),
+      ...selfCall,
     })
   }).pipe(Effect.withSpan('automations.run-webhook-automation'))
 
-// Manual trigger entry point lives in `./run-manual-automation.ts` so the
-// per-trigger logic (role gating, custom error tags) does not bloat this
-// module. Both entry points compose `executeAutomationRun` identically.
+// The manual entry point (role gating, its own error tags) is `./run-manual-automation.ts`.

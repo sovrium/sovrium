@@ -18,8 +18,8 @@
 
 import { ChartTooltip, ChartTooltipContent } from '../parts/chart-primitives'
 import { formatTooltipText } from './chart-format'
-import type { ChartTooltipConfig } from './chart-canvas-types'
 import type { ChartTooltipLine } from '../parts/chart-primitives'
+import type { ChartTooltipConfig } from './chart-canvas-types'
 import type { ReactElement } from 'react'
 
 /** A category as every one-mark-per-category chart hands it to recharts. */

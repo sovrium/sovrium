@@ -1,0 +1,327 @@
+title: 'Alder & Pine Supply'
+tagline: |
+  The back office of a small business: customers, orders and deliveries, refund approvals, a support assistant and a customer portal, in your own app.
+intro: |
+  Alder & Pine Supply: the operations desk of a furniture supplier that sells to studios,
+  offices and hotels. Its customers sit in a list, on cards or on a map; its orders are edited
+  in place like a spreadsheet, and each one opens with its delivery photo, the customer's
+  signature, its invoice and its comments; deliveries show on a calendar and a timeline; the
+  warehouse's own stock is read in place; refund requests are decided by the right person, each
+  within her own limit; trade customers follow their orders on a portal and ask for returns;
+  and a support assistant answers from the orders and the return policy. Every workflow behind
+  it is a file, and every run of it is kept.
+audience: >-
+  A small operations team that works its customers, orders and deliveries every day: ops who
+  file and decide the small refunds, a finance lead who decides any refund and owns the
+  threshold, an admin who runs the team and the workflows, people who only need to read, and
+  the customers' own contacts on their portal.
+glance:
+  - '**Tables** (6): customers, orders (cost and margin for the team only), refunds, settings, statements, and the warehouse stock read in place from its own database'
+  - |-
+    **Pages** (24): the overview (`/`, with a 7, 30 or 90-day period), customers as a table,
+    cards and a map, a customer's own page, a guided New customer, orders, an order's delivery
+    signature, an order's actions page (Ask the carrier among them), deliveries, stock, refund requests, approvals, the
+    assistant, the customer portal, team, settings, workflows, run history, Your account, and the
+    sign-in pages
+  - '**Forms** (3): return request (a customer contact, on her own orders), new customer, invite a customer contact'
+  - '**Automations** (18): the refund approval and its reminder, failure notice and order step; the return request receipt; order intake by webhook and the placed-date stamp; the stale orders check and monthly statements on a schedule; invoice, tracking, asking the carrier, stock check and labels from an order; welcome, invite, archive and restore'
+  - '**Roles**: admin, finance, ops, viewer, and customer for the portal'
+  - '**Singletons**: auth (sign-up closed; password, magic link, passkeys, two-step, single sign-on with role mapping, SCIM), design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config,
+  `sovrium-pages` for a page, and `sovrium-automations` for a workflow. A new panel is a file
+  under `config/pages/` plus one line in `config/pages/_shell.yaml`; who may see a column is the
+  table's `permissions.fields`, never a hidden column on a page.
+whatsInside: |
+  An open alternative to Retool for the back office of a small business: your customers, orders
+  and refunds live in your own database, and every page, table and workflow is a file you can
+  read.
+
+  - **Customers** as a table with the chosen one beside it, as cards, or as pins on a map, and a
+    guided New customer in three steps.
+  - **Orders** edited in place like a spreadsheet. An order opens in a drawer with its delivery
+    photo, its comments and its refund requests; from there you make its invoice (a PDF filed on
+    the order), take the customer's signature, track the shipment, check the stock and print
+    the labels.
+  - **Deliveries** on a calendar and a timeline, beside the carrier's own status board.
+  - **Stock** read in place from the warehouse's own PostgreSQL database: nothing is copied.
+  - **Approvals**: each refund request waits for the person its amount calls for, and each
+    person sees what her own limit covers. Rounded to whole euros, sorted (damaged, late,
+    other) and summarised before anyone decides; the customer is emailed once it is approved.
+  - **A customer portal**: a trade customer's contact signs in and reads her company's orders,
+    and no one else's, and asks for a return.
+  - **A support assistant** that answers about orders and customers from the records and the
+    return policy.
+  - **Workflows** behind all of it: order intake from the storefront, a stale orders check every
+    morning, statements on the first of the month, each one a file with every run kept.
+  - **Every way to sign in**: a password, a passkey, a link by email, two-step verification, and
+    single sign-on whose groups decide the role. Sign-up is closed: an admin adds each account.
+    Each person turns two-step sign-in on or off from **Your account**, at the foot of the sidebar
+    (in the portal's header for a customer contact).
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree: no
+  application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates seven accounts, twelve customers, thirty orders, six
+  refund requests and three statements, dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The accounts, all with the password you chose:
+
+  - **rosa.lindqvist@alderpine.example**, admin: everything, Team and Workflows included.
+  - **mia.kovac@alderpine.example**, finance: decides any refund and changes the settings.
+  - **theo.marchand@alderpine.example**, ops: works customers, orders and refunds.
+  - **nina.okafor@alderpine.example**, viewer: reads, without cost and margin.
+  - **jo.whitfield@fjordhotels.example**, customer: Fjord Hotel Group's contact, on the portal.
+  - **sam.reyes@alderpine.example**, viewer: a teammate who left, the one to archive on Team.
+  - **automation@alderpine.example**, admin: not a person; the scheduled and webhook workflows run
+    as it.
+
+  Then:
+
+  1. As Theo, open **Orders**, click a Delivery cell, change the day and press Enter: it is
+     saved. Open AP-1042 and choose **Make invoice**: the PDF is filed on the order.
+  2. In AP-1042's drawer, under Refund requests, choose New: 290 for a table that arrived
+     damaged. Open **Approvals**: it is not yours to decide, since 290 is above the threshold
+     in Settings (200), and above it finance decides.
+  3. Sign in as Mia (finance): the request is waiting for her. Approve it; the order reads
+     Refunded, and Theo is emailed the outcome. Nobody decides her own request: what ops file
+     goes to finance, and one finance or an admin approves herself is asked again of finance. An admin can also give each person a
+     personal approval limit, which lists under **Within your limit** the requests she can
+     clear first, without changing who may decide. As Rosa:
+
+     ```bash
+     curl -X POST "$BASE_URL/api/auth/admin/set-user-attributes" --cookie "$ADMIN_SESSION" \
+       -H 'content-type: application/json' \
+       -d '{"userId":"<Mia id>","attributes":{"approval_limit":5000}}'
+     ```
+
+  4. Open **Deliveries** for the week's calendar and timeline, and **Customers > Map** for the
+     pins.
+  5. Sign in as Jo: you land on **Your orders**, with her company's orders only (Fjord Hotel
+     Group's, in the demo data). Her portal reads her orders and nothing else of the back office.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Bring a Google Sheet in**: in Google Sheets choose File > Download > Comma-separated values,
+        then **Import CSV** on Customers. Or read the sheet directly, with `GOOGLE_TOKEN` set:
+        `sovrium import fetch sheets:<spreadsheetId> --out .sovrium-imports/sheet` keeps a copy,
+        then `sovrium import .sovrium-imports/sheet --config app.yaml --prefix sheets_ --write --apply`
+        adds it as tables of their own, with its rows.
+      - **Test the refund approval without the app**:
+        `sovrium automations test refund-approval app.yaml --input tests/refund-small.json` runs it on
+        the request in that file and prints each step, then `Test run <id>: <status>`.
+      - **The automation account**: the scheduled and webhook workflows run as
+        automation@alderpine.example. Without the demo data, create it first with
+        `sovrium admin create automation@alderpine.example --role admin`; until then those runs are
+        refused, saying so.
+      - **A first approval and a first run**: Approvals and Run history start empty, because demo
+        data cannot start a workflow. Sign in as theo.marchand@alderpine.example, open Refund
+        requests and file one above 200 EUR on an order: it waits on Approvals for
+        mia.kovac@alderpine.example (finance) or an admin, and its run shows in Run history.
+      - **Ask the carrier**: once the carrier's MCP server is declared (`MCP_CLIENT_SERVERS` and its
+        two `MCP_AUTH_*` variables, below), an order's menu on Orders offers Ask the carrier: the
+        assistant calls the carrier's tracking tool and the order's page shows its answer. Without
+        it, the page says the carrier is not declared yet.
+      - **Customer contacts**: an admin invites one from Team > Invite a customer contact; she
+        chooses her password from the email and reads her company's orders on the portal.
+  - heading: Running it beside your other tools
+    body: |
+      - **Secrets from a secrets manager**: every key below is read from the environment when the
+        app starts. Let your secrets manager put them there, for instance by wrapping the start
+        command with its own run command, so no secret sits in a file on the server. A key used
+        only inside a workflow, such as `CARRIER_API_KEY`, can also be read from HashiCorp Vault or
+        AWS Secrets Manager each time a run needs it: give its `env` entry
+        `fromStore: '<path>#<key>'`.
+      - **Analytics**: add `analytics: true` to `app.yaml` and the app counts the pages your team
+        opens, with no cookies and nothing sent out. To feed the team's analytics tool, a scheduled
+        script reads `GET /api/analytics/overview` and `GET /api/analytics/pages` with an admin's
+        API key (`apiKeys: true` under `auth`) and sends the figures on.
+      - **Releases**: the whole app is these files, so a release is a commit in git. The server
+        also keeps every version it started on or applied: `sovrium history` lists them, and
+        `sovrium history restore <version> app.yaml` writes an earlier version back, checked first.
+        Copy the data directory before a release that removes a field or a table: going back
+        restores the files, not the data.
+      - **People through the API**: `GET /api/admin/users` lists the accounts, with their role and
+        whether they are archived. Signed in as an admin (a session, not an API key),
+        `POST /api/auth/admin/create-user` adds someone and `POST /api/auth/admin/set-role` changes a
+        role; to remove someone, archive them on Team, which keeps everything they wrote.
+      - **Editing from VS Code**: install the YAML extension and put
+        `# yaml-language-server: $schema=https://sovrium.com/schema/app.json` at the top of a
+        config file: each file is checked against the schema as you type. Run
+        `sovrium validate app.yaml` before you restart.
+      - **A staging copy**: run a second copy from the same files with its own port and its own
+        data, for instance `PORT=3001 SOVRIUM_DATA_DIR=./staging-data sovrium start app.yaml`, and
+        give it its own environment so it never reaches the real carrier or warehouse.
+env:
+  - name: 'SSO_CLIENT_ID'
+    section: 'Single sign-on (optional)'
+    description: |-
+      The client id your identity provider gave this app. Set it with SSO_CLIENT_SECRET, and put
+      your issuer and email domain in config/auth.yaml. Unset, the sign-in page offers no single
+      sign-on.
+  - name: 'SSO_CLIENT_SECRET'
+    section: 'Single sign-on (optional)'
+    description: |-
+      The client secret your identity provider gave this app.
+  - name: 'SCIM_TOKEN'
+    section: 'Single sign-on (optional)'
+    description: |-
+      A token of at least 32 characters your identity provider sends to create, update and
+      deactivate accounts and the Ops and Finance groups at /api/scim/v2. Unset, SCIM is off.
+    example: 'a-long-random-string-of-at-least-32-characters'
+  - name: 'ORDER_INTAKE_TOKEN'
+    section: 'Storefront'
+    description: |-
+      A random value of your choosing, set in the storefront too. The storefront sends it with each
+      order to /api/automations/order-intake/webhook; a call without it is refused with a 401.
+      Unset, every call is refused.
+    example: 'a-long-random-string-you-choose'
+  - name: 'CARRIER_API_URL'
+    section: 'Carrier'
+    description: |-
+      Your delivery carrier's API address, for Track shipment.
+    example: 'https://api.carrier.example'
+  - name: 'CARRIER_API_KEY'
+    section: 'Carrier'
+    description: |-
+      Your delivery carrier's API key. Unset, Track shipment says the carrier is not set up.
+    example: 'your-carrier-api-key'
+  - name: 'STOCK_SERVICE_URL'
+    section: 'Warehouse'
+    description: |-
+      Your stock service's address. Check stock posts the order's lines there and reads back
+      { in_stock, missing }.
+    example: 'https://stock.alderpine.example/check'
+  - name: 'WAREHOUSE_DB_HOST'
+    section: 'Warehouse'
+    description: |-
+      Host of the warehouse's PostgreSQL database, read in place by the Stock page. With the three
+      below; until all four are set, Stock says its source is unavailable.
+    example: 'warehouse-db.alderpine.example'
+  - name: 'WAREHOUSE_DB_NAME'
+    section: 'Warehouse'
+    description: |-
+      Name of the warehouse database.
+    example: 'warehouse'
+  - name: 'WAREHOUSE_DB_USER'
+    section: 'Warehouse'
+    description: |-
+      A read-only user of the warehouse database.
+    example: 'sovrium_reader'
+  - name: 'WAREHOUSE_DB_PASSWORD'
+    section: 'Warehouse'
+    description: |-
+      That user's password.
+    example: 'your-warehouse-db-password'
+  - name: 'WAREHOUSE_SSH_HOST'
+    section: 'Warehouse'
+    description: |-
+      Host of the label server Print labels reaches over SSH, with the three below.
+    example: 'labels.alderpine.example'
+  - name: 'WAREHOUSE_SSH_USER'
+    section: 'Warehouse'
+    description: |-
+      The account Print labels signs in as.
+    example: 'labels'
+  - name: 'WAREHOUSE_SSH_KEY'
+    section: 'Warehouse'
+    description: |-
+      That account's private key (PEM).
+    example: '-----BEGIN OPENSSH PRIVATE KEY-----…'
+  - name: 'WAREHOUSE_SSH_HOST_KEY'
+    section: 'Warehouse'
+    description: |-
+      The label server's host key fingerprint, so the app talks to that machine only.
+    example: 'SHA256:…'
+  - name: 'MAP_TILES_URL'
+    section: 'Customer map'
+    description: |-
+      Your tile server's address, to draw streets under the pins on Customers > Map. Unset, the
+      pins sit on a plain grid and no tile is fetched.
+    example: 'https://tiles.example.com/{z}/{x}/{y}.png'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the support assistant and the refund summaries use: ollama for a model on your
+      own machine, or a hosted one with AI_API_KEY. Unset, the app runs without AI and the Assistant
+      page says what to set.
+    example: 'ollama'
+  - name: 'AI_API_KEY'
+    section: 'AI'
+    description: |-
+      The hosted provider's key; not needed for ollama.
+    example: 'your-ai-provider-key'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model to use. Unset, the provider's default.
+    example: 'llama3.1'
+  - name: 'MCP_CLIENT_SERVERS'
+    section: 'AI'
+    description: |-
+      The carrier's MCP server, which gives the support assistant and Ask the carrier the carrier's
+      tracking tool. Unset, Ask the carrier says the carrier is not declared, the assistant answers
+      from the records only, and Workflows > Connections lists the carrier as undeclared.
+    example: 'carrier=https://mcp.carrier.example/mcp'
+  - name: 'MCP_AUTH_TYPE_CARRIER'
+    section: 'AI'
+    description: |-
+      How the app authenticates to the carrier's MCP server: bearer, header or none.
+    example: 'bearer'
+  - name: 'MCP_AUTH_TOKEN_CARRIER'
+    section: 'AI'
+    description: |-
+      The token the carrier gave you for its MCP server.
+    example: 'your-carrier-mcp-token'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let your own AI client read the orders and customers at /mcp, as the person
+      whose API key it sends.
+    example: 'true'
+  - name: 'SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS'
+    section: 'Run history'
+    description: |-
+      How many days an ended run is kept, 90 when unset. 36500 keeps every run for as long as the
+      server lives.
+    example: '36500'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: |-
+      Without SMTP_HOST, sign-in links, invitations, approval requests and the customer's refund
+      email are logged instead of sent.
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, seven accounts, twelve customers, thirty orders, six refund requests, three statements and the settings row, dated relative to the day you seed'
+migrate:
+  tool: Retool
+  fetch: 'retool-db:$env.RETOOL_DB_URL'
+  tokenEnv: RETOOL_DB_URL
+  steps:
+    - "Copy your Retool Database's connection URL (Retool shows it to an organization's admins), then `export RETOOL_DB_URL=postgresql://…`"
+    - '`sovrium import fetch retool-db:$env.RETOOL_DB_URL` reads its tables, keys and rows into `.sovrium-imports/`, in one read-only transaction'
+    - "`sovrium import .sovrium-imports/retool-database-… --config app.yaml --prefix retool_` shows what would change (the prefix keeps a table named customers or orders apart from this app's own); add `--write --apply --pages` to add the tables, load the rows and write a page per table"
+    - 'Workflows: open each one, choose Export to JSON, then `sovrium import ./workflow.json --config app.yaml --write --apply`; it lands switched off, with what it still needs on the Workflows page'
+    - 'Apps: export a classic app as a ToolScript ZIP, then `sovrium import ./app.zip --from retool-classic --config app.yaml --write` writes each screen as a page'
+    - "Or start from nothing: `sovrium init <dir> --from retool-db:$env.RETOOL_DB_URL` scaffolds this app without its demo and runs the database steps above, when no table of yours shares a name with this app's"
+  notes: |
+    Data, workflows and apps come in separately. The database is read as PostgreSQL: each type,
+    primary key, foreign key and unique constraint is carried, a type the import does not list
+    is kept as text, and a table with no primary key is keyed by row position. A workflow keeps
+    its webhook or schedule start, its branches, REST requests and loops; a code block becomes
+    a stub that keeps its code as comments, and a resource query is reported, since the export
+    leaves out its resource. A classic app is read only from its ToolScript ZIP: each screen
+    becomes a page, a table arrives with no data source and a form arrives unbound, so bind them
+    to your tables as this app does. A JSON app export, or one from before ToolScript, is
+    refused before anything is written. A table named like one of this app's (customers, orders,
+    refunds, settings) is imported under a prefix, so `sovrium init --from` refuses it for now:
+    use the steps above with `--prefix`.

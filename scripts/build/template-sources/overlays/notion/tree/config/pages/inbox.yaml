@@ -1,0 +1,51 @@
+# Your notifications, newest first: a colleague who mentions you in a
+# project's comments, a task assigned to you, a reminder you set. The same
+# list the bell at the top of the sidebar opens; each line opens what it is
+# about.
+name: inbox
+path: /inbox
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Inbox · Larkspur Labs
+  description: 'Your notifications: mentions, tasks assigned to you and your reminders.'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Inbox
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: list
+                props:
+                  aria-label: Your notifications
+                dataSource:
+                  system:
+                    endpoint: /api/notifications
+                    rowsKey: notifications
+                listDisplay:
+                  itemLayout: stacked
+                  emptyMessage: Nothing new. A mention, a task assigned to you or a reminder you set shows up here.
+                  itemTemplate:
+                    title: $record.title
+                    metadata:
+                      - { field: createdAt, format: relative-time }

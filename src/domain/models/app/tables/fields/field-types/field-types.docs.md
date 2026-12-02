@@ -2,19 +2,19 @@
 
 > Every field type a table column can declare, grouped into nine categories, and the base properties all of them share.
 
-A table's `fields` array declares its columns. Every field carries the same base properties and adds type-specific ones on top, so learning one category teaches the shape of the rest.
+A table's `fields` array declares its columns. Every field shares the same base properties, and its `type` adds the rest.
 
-## Base field properties
-
-Shared by every field type, whatever its category.
-
-<!-- sovrium:options BaseFieldSchema -->
-
-`type` is the discriminant: it decides which additional properties the field accepts, and a property belonging to another type is refused when the config is decoded rather than ignored at runtime.
+```yaml
+tables:
+  - name: clients
+    fields:
+      - { id: 1, name: company, type: single-line-text, required: true }
+      - { id: 2, name: revenue, type: currency, currency: EUR }
+```
 
 ## The categories
 
-Sovrium has more than fifty field types, and the table below lists every one of them. It is the one place the set is counted: `sovrium schema` prints the exact list a binary accepts, and every other page that mentions how many there are points here.
+`sovrium schema` prints the exact list a binary accepts. This table groups every type:
 
 | Category      | Field types                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
@@ -25,20 +25,21 @@ Sovrium has more than fifty field types, and the table below lists every one of 
 | Relational    | `relationship`, `lookup`, `rollup`                                                                   |
 | Media         | `single-attachment`, `multiple-attachments`, `signature`, `barcode`                                  |
 | User          | `user`, `created-by`, `updated-by`, `deleted-by`                                                     |
-| Advanced      | `formula`, `count`, `autonumber`, `button`, `json`, `array`, `geolocation`, `color`, `code`          |
+| Advanced      | `formula`, `count`, `autonumber`, `button`, `json`, `array`, `sheet`, `geolocation`, `color`, `code` |
 | AI            | `ai-generate`, `ai-summary`, `ai-categorize`, `ai-extract`, `ai-sentiment`, `ai-tag`, `ai-translate` |
 
-Each category is documented beside the schemas that declare it, so the list of options you read is the list the binary accepts.
+A type decides the database column, its constraint and what filters and aggregations can do. A phone number is text, and a duration is stored in seconds.
 
-## Choosing a type is choosing a column
+:::details Changing a field's type
 
-A field type is not a display hint. It decides the database column, the constraint on it, and what a filter or an aggregation can do with the values. That is why a phone number is text rather than a number, and why a duration is stored in seconds rather than as `2h 30m`.
+- A property of another type is refused when the config is decoded. Remove it, or change `type`.
+- Changing `type` on a table that holds data is a migration. Changing `label`, the order or most type options is not.
 
-The consequence worth planning for: changing a field's `type` on a table that already holds data is a migration, not an edit. Changing its `label`, its ordering or most of its type-specific options is not.
+:::
 
 ## A translated field label
 
-In a multi-language app a field's `label` may be a `$t:` key instead of text. It resolves against the page's language on each of the three surfaces that show the field (the grid's column header, the form control's label, and the record drawer's field label) whenever that surface declares no label of its own.
+In a multi-language app, a field's `label` may be a `$t:` key. The grid's column header, the form label and the record drawer's label show it in the page's language, unless they declare their own.
 
 ```yaml
 languages:
@@ -55,4 +56,8 @@ tables:
       - { name: company, type: single-line-text, label: '$t:clients.company' }
 ```
 
-At `/fr/clients` the column reads « Société »; at `/clients`, "Company". The key never reaches the page.
+At `/fr/clients` the column reads « Société ». At `/clients` it reads "Company".
+
+## Base field properties
+
+<!-- sovrium:options BaseFieldSchema -->

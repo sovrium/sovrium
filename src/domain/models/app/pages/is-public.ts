@@ -16,8 +16,9 @@ import type { Page } from './page'
  * - `access === 'all'`, OR
  * - `access` is the extended object form with `require: 'all'`.
  *
- * All other shapes (`'authenticated'`, role arrays `['admin']`, or
- * `{ require: 'authenticated', redirectTo }`) are NOT public.
+ * All other shapes (`'authenticated'`, role arrays `['admin']`,
+ * `{ require: 'authenticated', redirectTo }`, or any extended form naming a
+ * shared `password`) are NOT public.
  *
  * Used by:
  * - `static-language-generators.ts` to skip auth pages in static HTML emission.
@@ -28,6 +29,9 @@ export const isPublicPage = (page: Page): boolean => {
   const { access } = page
   if (access === undefined) return true
   if (typeof access === 'object' && !Array.isArray(access) && 'require' in access) {
+    // A shared password keeps the page out of every anonymous surface: the
+    // static build, the sitemap, feeds, search and the markdown twins.
+    if ('password' in access && access.password !== undefined) return false
     return isOpenToEveryone(access.require)
   }
   return isOpenToEveryone(toPermissionValue(access))

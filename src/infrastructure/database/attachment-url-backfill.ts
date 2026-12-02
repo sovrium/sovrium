@@ -57,6 +57,7 @@ import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
+import { bumpWriteGenerations } from '@/infrastructure/server/cache/write-generations'
 import { getBaseTableName, shouldUseView } from './lookup/lookup-view-generators'
 import { shouldCreateDatabaseColumn } from './sql/sql-field-predicates'
 import type { App, Table } from '@/domain/models/app'
@@ -229,26 +230,39 @@ const repairTarget = async (
  *
  * Best-effort per target AND overall — one unreachable relation must not skip
  * the rest, and no failure may block startup. Reads and writes through `db`.
+ *
+ * It runs once the listener is bound, so a reader may already be answered
+ * while it rewrites: each table whose URLs it rebound moves its write
+ * generation once its rows are rewritten, and no answer cached before the
+ * repair is served after it. Nothing is announced: the repair moves where a
+ * file is read from, not what a record says.
  */
 export const runAttachmentUrlBackfill = async (
   { client: db, dialect }: DatabaseService,
   app: Readonly<App>
 ): Promise<void> => {
-  const targets = collectRepairTargets(app)
-  if (targets.length === 0) return
+  const tables = (app.tables ?? [])
+    .map((table) => ({ name: table.name, targets: collectTableTargets(app, table) }))
+    .filter((table) => table.targets.length > 0)
+  if (tables.length === 0) return
 
   // Sequential, not `Promise.all`: SQLite serializes writers anyway, and a
   // fan-out over an unbounded number of declared columns would contend for the
   // Postgres pool during boot.
   let repaired = 0
-  for (const target of targets) {
-    repaired += await repairTarget({ client: db, dialect }, target).catch((error: unknown) => {
-      logError(
-        `[attachment-url-backfill] repair of ${target.relation}.${target.column} failed (non-fatal)`,
-        error
-      )
-      return 0
-    })
+  for (const table of tables) {
+    let rebound = 0
+    for (const target of table.targets) {
+      rebound += await repairTarget({ client: db, dialect }, target).catch((error: unknown) => {
+        logError(
+          `[attachment-url-backfill] repair of ${target.relation}.${target.column} failed (non-fatal)`,
+          error
+        )
+        return 0
+      })
+    }
+    if (rebound > 0) bumpWriteGenerations(app.name, [table.name])
+    repaired += rebound
   }
 
   if (repaired > 0) {

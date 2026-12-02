@@ -1,0 +1,193 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A small online shop wired together by its workflows: each sale the shop
+# POSTs becomes an order with its buyer and its lines, a big wholesale sale
+# waits for an admin's approval, a morning digest sums up the last day, the
+# warehouse hears about every web-shop order, a shipped order asks for a
+# review two days later, and a run that fails is written down where the team
+# reads it. Every run is kept in the app's own database.
+name: birch-and-co
+displayName: Birch & Co
+version: 1.0.0
+description: >-
+  The workflows of a small stationery shop: orders captured from a webhook,
+  a form and a CSV, approvals for big wholesale orders, a morning digest,
+  calls to the warehouse and a log of what failed, with every run kept in
+  your own database.
+
+# The variables the workflows read. Values never sit in this file: each one
+# is set in the environment, and .env.example lists them with a placeholder.
+env:
+  # The token the order webhook and the CSV import require. The app refuses
+  # to start without it, so neither webhook is ever open by accident.
+  - key: ORDERS_WEBHOOK_TOKEN
+    description: Bearer token the shop must send to the capture-order and import-orders webhooks.
+    required: true
+  # The warehouse: its order endpoint and the key it gave you. Both are read
+  # by the warehouse connection; until the key is set, the runs that call it
+  # are recorded as skipped.
+  - key: WAREHOUSE_WEBHOOK_URL
+    description: The address notify-warehouse and resend-to-warehouse send orders to.
+    required: false
+  - key: WAREHOUSE_API_KEY
+    description: The key the warehouse gave you, sent as a bearer token.
+    required: false
+  # The shop: its address (the birch-shop connection signs only requests to
+  # it), its order feed, polled every 15 minutes, its home page, checked
+  # every hour, and its API key.
+  - key: SHOP_URL
+    description: The shop's own address, such as https://shop.example.com.
+    required: false
+  - key: SHOP_PAGE_URL
+    description: The shop's home page, read by check-shop-page.
+    required: false
+  - key: SHOP_FEED_URL
+    description: The address of the shop's order feed, read by poll-shop-orders.
+    required: false
+  - key: SHOP_API_KEY
+    description: The shop's API key, sent with each read of the feed.
+    required: false
+  # The paper mill's RSS or Atom feed, read by the morning digest.
+  - key: SUPPLIER_FEED_URL
+    description: The address of your supplier's RSS or Atom feed, read every morning.
+    required: false
+  # Text messages to the owner, through a Twilio account.
+  - key: TWILIO_ACCOUNT_SID
+    description: Your Twilio account id.
+    required: false
+  - key: TWILIO_AUTH_TOKEN
+    description: Your Twilio auth token.
+    required: false
+  - key: TWILIO_FROM
+    description: The Twilio number the texts are sent from, in international form.
+    required: false
+  - key: OWNER_PHONE
+    description: The owner's phone number, in international form (+33...).
+    required: false
+  # The token your mail server sends with each message it relays to
+  # email-to-order. Unset, every message is refused.
+  - key: INBOUND_MAIL_TOKEN
+    description: Bearer token the mail server sends with each reorder email it relays.
+    required: false
+  # The password the stockists type to open the wholesale reorder form. It has
+  # no default: unset, the form stays shut.
+  - key: WHOLESALE_FORM_PASSWORD
+    description: The password shared with the shops that reorder through /forms/wholesale.
+    required: false
+  # The company identity provider's signing certificate (PEM), and the token
+  # its directory sends to create and deactivate accounts.
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the company account button.
+    required: false
+  - key: SCIM_TOKEN
+    description: The bearer token your identity provider's directory sends to /api/scim/v2.
+    required: false
+  # Read by the AI fields, the digest's summary and the assistant. Unset, the
+  # app runs without AI: the digest is kept without a summary and the
+  # assistant says what to set.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the provider has no default one.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/orders.yaml
+  - $ref: ./config/tables/digests.yaml
+  - $ref: ./config/tables/failures.yaml
+  - $ref: ./config/tables/buyers.yaml
+  - $ref: ./config/tables/order-lines.yaml
+  - $ref: ./config/tables/follow-up-rules.yaml
+
+# Where a buyer's purchase order is kept: PDFs and photos up to 5 MB.
+buckets:
+  - name: purchase-orders
+    maxFileSize: 5242880
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+
+# The outside services the workflows call, one file each, declared once and
+# shared by every workflow that names it. The secret of each is an
+# environment variable, never a value in a file. Until its variable is set, a
+# connection does not fail the workflows that use it: their runs are recorded
+# as skipped, naming the variable to set. Every address is a placeholder:
+# point it at your own service.
+connections:
+  - $ref: ./config/connections/warehouse.yaml
+  - $ref: ./config/connections/birch-shop.yaml
+  - $ref: ./config/connections/twilio.yaml
+
+# The assistant on the Assistant page, which reads the orders and changes
+# nothing, and the chat button the shop's own website shows its visitors.
+agents:
+  - $ref: ./config/agents/orders-assistant.yaml
+  - $ref: ./config/agents/shop-help.yaml
+
+# The order form, for buyers who order without the web shop, and the reorder
+# form the stockists open with a shared password.
+forms:
+  - $ref: ./config/forms/order.yaml
+  - $ref: ./config/forms/wholesale.yaml
+
+# Each workflow is a trigger and the steps after it, run on the server. They
+# are filed in two folders, as you would file them in any automation tool:
+# orders/ for the ones that move an order along, housekeeping/ for the ones
+# that keep the shop's books and logs. A folder is only a place to find a
+# file: the app reads every workflow listed here, wherever it sits.
+automations:
+  - $ref: ./config/automations/orders/capture-order.yaml
+  - $ref: ./config/automations/orders/complete-order.yaml
+  - $ref: ./config/automations/orders/packing-label.yaml
+  - $ref: ./config/automations/orders/import-orders.yaml
+  - $ref: ./config/automations/orders/poll-shop-orders.yaml
+  - $ref: ./config/automations/orders/confirm-order-form.yaml
+  - $ref: ./config/automations/orders/confirm-reorder-form.yaml
+  - $ref: ./config/automations/orders/email-to-order.yaml
+  - $ref: ./config/automations/orders/notify-warehouse.yaml
+  - $ref: ./config/automations/orders/resend-to-warehouse.yaml
+  - $ref: ./config/automations/orders/text-owner.yaml
+  - $ref: ./config/automations/orders/ask-for-review.yaml
+  - $ref: ./config/automations/housekeeping/morning-digest.yaml
+  - $ref: ./config/automations/housekeeping/check-shop-page.yaml
+  - $ref: ./config/automations/housekeeping/log-failure.yaml
+
+# Listed in the order of the sidebar: the overview is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/orders.yaml
+  - $ref: ./config/pages/orders-mine.yaml
+  - $ref: ./config/pages/orders-board.yaml
+  - $ref: ./config/pages/orders-trash.yaml
+  - $ref: ./config/pages/buyers.yaml
+  - $ref: ./config/pages/digests.yaml
+  - $ref: ./config/pages/failures.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/join.yaml
+  - $ref: ./config/pages/choose-password.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: these are the shop's own pages, and its
+# buyers read the order forms. Set `badge: true` to show it.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/orders-toolbar.yaml
+  - $ref: ./library/block/failures-toolbar.yaml
+  # The second sign-in step, for an account with two-step sign-in on.
+  - $ref: ./library/block/auth-two-factor.yaml

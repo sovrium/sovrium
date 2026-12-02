@@ -181,14 +181,21 @@ export class CommentRepository extends Context.Service<
      * `getUserEmailById`, projecting the display `name` alongside the email so
      * a record-event envelope can hydrate `user`-typed fields —
      * `{{trigger.data.record.<userField>.email}}` / `.name` / `.id` resolve
-     * against the returned object instead of the bare id string. Returns
-     * `undefined` when the user row is missing or has no email.
+     * against the returned object instead of the bare id string. `language`
+     * is the language the account saved, as stored, and absent when it saved
+     * none. Returns `undefined` when the user row is missing or has no email.
      */
     readonly getUserMetadataById: (config: {
       readonly session: Readonly<UserSession>
       readonly userId: string
     }) => Effect.Effect<
-      { readonly id: string; readonly email: string; readonly name: string } | undefined,
+      | {
+          readonly id: string
+          readonly email: string
+          readonly name: string
+          readonly language?: string
+        }
+      | undefined,
       DatabaseError
     >
 

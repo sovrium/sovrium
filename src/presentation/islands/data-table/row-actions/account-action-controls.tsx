@@ -17,14 +17,15 @@
  */
 
 import { useState, type ReactElement } from 'react'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import {
   computeTableActionButtonClasses,
   computeTableInlineConfirmClasses,
   computeTablePanelControlClasses,
 } from '@/presentation/design/table-default-classes'
 import { useGridString } from '../island/grid-strings'
-import type { ActionClickHandler } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionClickHandler } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 const NAMED_BUTTON = { type: 'button', 'data-component-type': 'button' } as const
@@ -53,6 +54,7 @@ export function InlineAccountAction({
         className={computeTablePanelControlClasses()}
       />
       <button
+        {...buttonSlotAttributes('sm')}
         {...NAMED_BUTTON}
         data-action-type="auth"
         disabled={!onActionClick}

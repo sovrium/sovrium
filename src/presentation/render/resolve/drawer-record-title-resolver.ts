@@ -9,7 +9,8 @@
  * The name a record sheet's address opens it on, read before the page is drawn.
  *
  * A table-bound sheet that declares no `title` is named by its record — the
- * first text field holding a value, else its id (`recordTitleOf`). The
+ * first text field holding a value, else its table's noun and its id
+ * (`recordSheetTitleOf`, « Quote 3 »). The
  * browser learns that name once the record loads; for a sheet its address
  * opens (`?record=<id>`), the page the server sends already carries it, so the
  * skeleton a reader or a crawler meets is named by the record too.
@@ -23,7 +24,8 @@
  * the island applies (`record-drawer-address.ts`).
  */
 
-import { recordTitleOf } from '@/domain/models/app/tables/record-title-service'
+import { recordSheetTitleOf } from '@/domain/models/app/tables/record-title-service'
+import { recordNounOf } from '@/presentation/render/props/resolve-record-drawer-generic'
 import { readRowsForCaller } from './record-read-gate'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
@@ -91,6 +93,8 @@ export async function resolveAddressedDrawerTitle(
     readonly session: SessionInfo | undefined
     readonly db: DataSourceDb
     readonly requestQuery: Readonly<Record<string, string>> | undefined
+    /** The page's served language, which the table's noun speaks. */
+    readonly lang?: string | undefined
   }
 ): Promise<Page> {
   const recordId = addressedRecord(ctx.requestQuery)
@@ -109,6 +113,7 @@ export async function resolveAddressedDrawerTitle(
   })
   const row = rows[0]
   if (row === undefined) return page
-  const title = recordTitleOf(table.fields, row)
+  const noun = recordNounOf(table, { currentLang: ctx.lang, languages: ctx.app.languages })
+  const title = recordSheetTitleOf(table.fields, row, noun)
   return { ...page, components: stampTitle(components, sheet, title) as Page['components'] }
 }

@@ -1,0 +1,17 @@
+# The open alternative to a self-hosted workflow builder: one webhook, a
+# two-way condition and a three-way switch, a code step rewritten by hand, a
+# loop, a sub-workflow that waits before it checks, and an error workflow that
+# catches every failed run. A small design studio's inbound leads are scored,
+# qualified or nurtured, handed to a team, and turned into scoping tasks, and
+# every run is kept in the app's own database, on the one server you run.
+# Built on the shared automations archetype.
+archetype: automations
+name: 'n8n alternative'
+description: 'Bramblewood: leads scored, split by IF and Switch, failures caught.'
+category: automations
+topics:
+  ['sovrium', 'template', 'self-hosted', 'automations', 'workflows', 'webhooks', 'error-workflow']
+importFrom: [n8n]
+substitutions:
+  'Automations App': 'Bramblewood'
+  'automations-app': 'bramblewood'

@@ -2,11 +2,11 @@
 
 > Move a Supabase project to a self-hosted Sovrium app with `sovrium import`: its tables and rows, its row-level security, its users and its storage buckets, then point your own front-end at the new app with a generated typed client.
 
-Your app keeps its data in a Supabase project: tables in the `public` schema protected by row-level security, users signed in through Supabase Auth, files in storage buckets, and a front-end that calls all of it from the browser. `sovrium import` reads the project once, read-only, and turns those four parts into a Sovrium config and seed files. `sovrium client` then writes the file your front-end calls the new app with.
+`sovrium import` reads a Supabase project once, read-only: its `public` tables, row-level security, users and storage buckets. `sovrium client` then writes the typed file your front-end calls the new app with.
 
 ## Before you start
 
-You need an app to import into. An empty one with email and password sign-in is enough, so your users can become accounts:
+You need an app to import into. Add email and password sign-in, so your users can become accounts:
 
 ```yaml
 name: notes
@@ -16,13 +16,13 @@ auth:
     - type: emailAndPassword
 ```
 
-From the Supabase dashboard, copy three values into your shell. A Supabase project's `.env` usually holds the last two already, under the same names:
+From the Supabase dashboard, copy three values. A Supabase project's `.env` often holds the last two:
 
-- `SUPABASE_DB_URL`: the database connection string from the project's **Connect** panel, password included.
+- `SUPABASE_DB_URL`: the connection string from the project's **Connect** panel, password included.
 - `SUPABASE_URL`: the project URL, `https://<ref>.supabase.co`.
-- `SUPABASE_SERVICE_ROLE_KEY`: the service-role key from the project's API settings. The import uses it only to download your files.
+- `SUPABASE_SERVICE_ROLE_KEY`: from the project's API settings. Used only to download files.
 
-All three stay in your environment. None of them is written to the snapshot, the config, a seed file, the report or the terminal.
+None of them is ever written to the snapshot, the config, the report or the terminal.
 
 ## 1. Fetch a snapshot
 
@@ -33,18 +33,17 @@ export SUPABASE_SERVICE_ROLE_KEY=…
 sovrium import fetch 'supabase:$env.SUPABASE_DB_URL'
 ```
 
-Keep the single quotes: the URI names the variable, and the snapshot records that name, never the URL. A URI holding the URL itself is refused.
+Keep the single quotes: the source names the variable, never the URL. The fetch runs in one read-only transaction and downloads files with `GET` requests. The snapshot lands in a `.sovrium-imports/supabase-…` folder.
 
-The fetch opens one connection inside one read-only transaction, which is rolled back at the end, so nothing it sends can write. It reads:
+It reads the `public` tables and rows, each table's row-level security and policies, the users (never their password hashes), and the buckets with their objects.
 
-- the tables, columns and keys of the `public` schema, and every row;
-- whether each table has row-level security switched on, and its policies;
-- the users from `auth.users`, but never their password hashes;
-- the buckets and the list of objects they hold, and the names of the storage policies.
+:::details When the fetch refuses, or to skip the files
 
-The files themselves are then downloaded through the Storage API, with `GET` requests only. `SUPABASE_URL` must be `https` (plain `http` is accepted for a local project on the loopback host), and a URL holding a user name, a password, a path or a query is refused.
+- **A source holding the URL itself** is refused. Name the variable, as above.
+- **`SUPABASE_URL` must be `https`**, except for a local project on the loopback host. A URL with a user name, password, path or query is refused.
+- **`--skip-attachments`** reads the buckets without their files. The two storage variables are then not needed.
 
-The snapshot lands in a `.sovrium-imports/supabase-…` folder you keep. To bring the buckets without their files, add `--skip-attachments`: the bucket definitions are still read, each file is counted as skipped, and the two storage variables are not needed.
+:::
 
 ## 2. Preview the migration
 
@@ -52,11 +51,11 @@ The snapshot lands in a `.sovrium-imports/supabase-…` folder you keep. To brin
 sovrium import .sovrium-imports/supabase-… --config app.yaml
 ```
 
-A dry run is the default: it prints the report and writes nothing. The conversion reads the snapshot offline, and the same snapshot always gives the same result, so preview as often as you like.
+A dry run is the default: it prints the report and writes nothing.
 
 ## 3. Read the report
 
-An abridged report for a project with two tables, a few dozen users and one bucket:
+An abridged report for two tables, a few dozen users and one bucket:
 
 ```text
 Tables (2):
@@ -81,22 +80,20 @@ Buckets (1):
   storage policy not translated: Avatar images are publicly accessible
 ```
 
-The sections below explain each part.
-
 ### Tables and rows
 
-Each table of the `public` schema becomes a Sovrium table, with its rows as seed records. Supabase's own schemas (`auth`, `storage`, `realtime` and the others) are never imported as tables.
+Each `public` table becomes a Sovrium table, with its rows as seed records.
 
-- A column is typed from its PostgreSQL type; a type with no match is kept as text, and the report says so.
-- An enum column becomes a single select whose options are the enum's labels.
-- A column that references `auth.users` becomes a `user` field. Each row names its account by email, so it keeps the same owner even though the account id changes.
-- Any other one-column foreign key becomes a relationship to the table it references.
+- A column takes the matching type; one with no match is kept as text.
+- An enum column becomes a single select with the enum's labels.
+- A column that references `auth.users` becomes a `user` field, matched by email.
+- Any other one-column foreign key becomes a relationship.
 
 The full type mapping is in [Migrating From Baserow, Retool Database, Supabase, Webflow CMS and Zite](/en/docs/cli-import-databases).
 
 ### Row-level security
 
-Each policy is translated into the table's `permissions` and `rowLevelPermissions` through a closed table. `SELECT`, `INSERT`, `UPDATE` and `DELETE` become `read`, `create`, `update` and `delete`.
+Each policy becomes the table's `permissions` and `rowLevelPermissions`. `SELECT`, `INSERT`, `UPDATE` and `DELETE` become `read`, `create`, `update` and `delete`.
 
 | Policy in Supabase                                                                   | In Sovrium                                                             |
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -106,30 +103,31 @@ Each policy is translated into the table's `permissions` and `rowLevelPermission
 | several such policies on one operation, under the same role                          | their row rules joined with `or`                                       |
 | anything else                                                                        | not translated: the operation is closed to `admin`                     |
 
-"Anything else" covers another function, a sub-select or a join, a comparison with a literal, a restrictive policy, an owner column that does not reference `auth.users`, a custom role, and policies under different roles on the same operation. Each one is quoted in the report with its table, its name, its command and its expression as Supabase stores it.
+Nothing is opened by omission. To open an operation, edit its `permissions`. For owner-only access, use the recipe in [Table Permissions](/en/docs/table-permissions).
 
-Two cases are closed on purpose:
+:::details What closes an operation to `admin`
 
-- **An operation no policy covers** is closed to `admin`, as it was in Supabase.
-- **A table with row-level security switched off** is imported with every operation closed to `admin`, and the report says so.
+- **"Anything else"**: another function, a sub-select or join, a literal comparison, a restrictive policy, an owner column that does not reference `auth.users`, a custom role, or policies under different roles on one operation. Each is quoted in the report.
+- **An operation no policy covers.**
+- **A table with row-level security off**: every operation.
 
-Nothing is opened by omission. To open an operation, edit its `permissions` in the config. To let people reach only the rows they own, use the owner-only recipe in [Table Permissions](/en/docs/table-permissions).
+:::
 
 ### Users
 
-Each user with an email becomes an account with the `member` role, named from the user's metadata or, failing that, the part of the email before the `@`.
+Each user with an email becomes a `member` account, named from their metadata or the start of their email.
 
-- A user who confirmed their email becomes an account with no password and no invitation. Nothing is sent to them.
-- A user you invited who never accepted becomes a pending invitation. `sovrium seed` prints its link.
-- Anonymous users, users with no email (phone sign-in only) and deleted users are left out, and counted by reason.
+- A confirmed user gets an account with no password and no invitation. Nothing is sent.
+- An invited user who never accepted becomes a pending invitation. `sovrium seed` prints its link.
+- Anonymous, phone-only and deleted users are left out and counted.
 
-**No password comes across.** Supabase's password hashes cannot be verified by Sovrium, so each person sets a new password by resetting it, or by accepting their invitation. Plan to tell your users before the switch.
+**No password comes across.** Each person sets a new one by resetting it or accepting their invitation. Tell your users before the switch.
 
 ### Buckets and files
 
-Each bucket becomes a `buckets:` entry. Its name is made a Sovrium bucket name (lower case, letters, digits and hyphens), and it keeps its visibility, its size limit as `maxFileSize` and its accepted types as `allowedMimeTypes`. Each file is written under `seed/import/buckets/<bucket>/`, at the same path it had in Supabase.
+Each bucket becomes a `buckets:` entry with its visibility, `maxFileSize` and `allowedMimeTypes`. Its name is lowered to letters, digits and hyphens. Files go under `seed/import/buckets/<bucket>/`, at their Supabase path.
 
-Storage policies are listed by name in the report, not translated: each bucket arrives with Sovrium's defaults for its visibility. See [Bucket Permissions](/en/docs/buckets-permissions) to set who may upload and read.
+Storage policies are listed, not translated. Each bucket gets Sovrium's defaults for its visibility; see [Bucket Permissions](/en/docs/buckets-permissions).
 
 ## 4. Write and seed
 
@@ -138,28 +136,24 @@ sovrium import .sovrium-imports/supabase-… --config app.yaml --write --apply
 sovrium start app.yaml
 ```
 
-`--write` adds the tables, their access rules and the buckets to `app.yaml` and writes the rows, the accounts and the files to `seed/import/`, which holds your real data and is added to `.gitignore`. `--apply` then seeds them and stores each file in the app's own bucket store. Running the same command again changes nothing.
+`--write` adds the tables, access rules and buckets to `app.yaml`, and the rows, accounts and files to the gitignored `seed/import/`. `--apply` seeds them. Running it again changes nothing. Check `/_admin/records`, then sign in as a test account.
 
-To import one part on its own, use `--only`:
+To import one part on its own, use `--only`. Access rules always come with their tables.
 
 ```bash
 sovrium import .sovrium-imports/supabase-… --config app.yaml --only auth --write
 sovrium import .sovrium-imports/supabase-… --config app.yaml --only buckets --write
 ```
 
-Access rules have no part of their own: they always come with their tables, so a table is never written without them.
-
-Open `/_admin/records` to check the tables and their records, and sign in as a test account to check what a member reaches.
-
 ## 5. Point your front-end at the app
 
-Generate a typed client for the app's records API in your front-end project:
+Generate a typed client in your front-end project:
 
 ```bash
 sovrium client app.yaml --output src/lib/sovrium-client.ts
 ```
 
-The file needs no package and is typed from your own tables, fields and views. Replace the calls your front-end made to Supabase with calls to it:
+It needs no package. Replace your Supabase calls with it:
 
 ```ts
 import { createClient } from './lib/sovrium-client'
@@ -171,36 +165,47 @@ await sovrium.auth.signIn({ email, password })
 const { data, error } = await sovrium.from('notes').list({ sort: 'created_at:desc', limit: 20 })
 ```
 
-Every call answers `{ data, error }` and never throws on a refused request. A record the signed-in person may not read answers `404`, exactly like one that does not exist. Run `sovrium client --check` in CI to catch a client that fell behind the config. The calls, the types and what the client does not cover yet are in [Call the API from Your Own Front-End](/en/docs/cli-client).
+Every call answers `{ data, error }` and never throws on a refused request. Run `sovrium client --check` in CI to catch a client behind the config. See [Call the API from Your Own Front-End](/en/docs/cli-client).
 
-**In the browser, the client signs in with a session cookie.** There is no public project key to ship: `createClient` refuses an API key wherever `window` exists, before any request is sent. Keep API keys for scripts and server code.
+:::details What the client refuses, and what a refusal looks like
+
+- **An API key in the browser.** `createClient` refuses one wherever `window` exists; the browser signs in with a session cookie. Keep API keys for scripts and server code.
+- **A record the person may not read** answers `404`, like one that does not exist.
+
+:::
 
 ## 6. Allow your front-end's origin
 
-When your front-end is served from another origin than the app (a site on its own domain, a dev server on `http://localhost:5173`), name that origin on the Sovrium server:
+When the front-end runs on another origin, name it on the Sovrium server:
 
 ```bash
 SOVRIUM_CORS_ORIGINS=https://notes.example.com,http://localhost:5173
 ```
 
-The browser then lets your front-end sign people in and read and write records as them. Origins are exact: a wildcard, `*` or a path stops the start with a line naming the entry. The variable is read once at start. See [Environment Variables: Hosting Under a Supervisor](/en/docs/env-vars-hosting) for its full rules and [Security Hardening](/en/docs/security-hardening) for the checks it changes.
+The variable is read at start. See [Environment Variables: Hosting Under a Supervisor](/en/docs/env-vars-hosting) and [Security Hardening](/en/docs/security-hardening).
+
+:::details When the start stops on `SOVRIUM_CORS_ORIGINS`
+
+Origins are exact. A wildcard, `*` or a path stops the start, naming the entry.
+
+:::
 
 ## 7. Switch over
 
-1. Tell your users that they will set a new password, and when.
+1. Tell your users they will set a new password, and when.
 2. Stop writes to the Supabase project.
-3. Fetch a fresh snapshot (each fetch writes a new folder) and import it with `--write --apply`: rows merge on their source id, so new rows are added and changed ones updated.
-4. Deploy the app, set `SOVRIUM_CORS_ORIGINS` if your front-end needs it, and deploy the front-end with its new client.
+3. Fetch a fresh snapshot and import it with `--write --apply`. Rows merge on their source id.
+4. Deploy the app with `SOVRIUM_CORS_ORIGINS` if needed, then the front-end with its new client.
 
-Every person, script and AI that reaches your data now goes through the same engine checks. [Security Model](/en/docs/security-model) states who can reach what, and why a refused read answers `404`.
+[Security Model](/en/docs/security-model) states who can reach what, and why a refused read answers `404`.
 
 ## What does not come across
 
-- **Storage policies**: listed by name, not translated. Set each bucket's access in the config.
-- **Policies outside the translation table**: quoted in the report and closed to `admin`. Rewrite each as `permissions` and a row rule.
-- **Password hashes**: never read. Each person sets a new password.
-- **Social sign-ins**: not carried. A person who signed in with a provider signs in once with the same provider configured in Sovrium, or resets a password.
+- **Storage policies**: set each bucket's access in the config.
+- **Policies outside the translation table**: rewrite each as `permissions` and a row rule.
+- **Password hashes**: each person sets a new password.
+- **Social sign-ins**: configure the same provider in Sovrium, or have the person reset a password.
 - **Anonymous, phone-only and deleted users**: left out and counted.
-- **Database functions, triggers and views**: not read. Rebuild the logic as formula fields, rollups or automations on the imported tables.
-- **Edge functions**: code outside the database, not read. Rebuild each as an automation, often with a webhook trigger.
-- **Realtime channels and Supabase's other schemas**: not imported as tables.
+- **Database functions, triggers and views**: rebuild them as formula fields, rollups or automations.
+- **Edge functions**: rebuild each as an automation, often with a webhook trigger.
+- **Realtime channels and Supabase's other schemas** (`auth`, `storage`, `realtime`): not imported as tables.

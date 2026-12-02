@@ -1,0 +1,19 @@
+# One project opened in place, beside the list: every field of the table in
+# its order, the brief as rich text under them, its activity, its comments,
+# and the tasks that link to it, each a row that opens the task. History, at
+# its foot, opens every change and restores an earlier version. Save writes it back; an
+# admin also finds Delete under More actions. `?record=<id>` opens it directly,
+# and `?record=new` (or the toolbar's New button) opens it empty to add one.
+type: sheet
+id: projects-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: projects
+# Every change to the project, and the way back to an earlier version.
+actions:
+  - label: History
+    variant: outline
+    action:
+      type: navigate
+      path: /projects/$record.id/history

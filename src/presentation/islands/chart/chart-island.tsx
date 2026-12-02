@@ -19,6 +19,7 @@ import { chartAggregateOverGroups, useChartAggregate } from './use-chart-aggrega
 import { useChartReadState } from './use-chart-read-state'
 import { useChartRecords } from './use-chart-records'
 import { useChartSystemRecords } from './use-chart-system-records'
+import type { TableRecord } from '../runtime/types'
 import type { ChartAggregateConfig, ChartCategoryOption } from './chart-aggregate'
 import type {
   ChartAxisConfig,
@@ -27,7 +28,6 @@ import type {
   ChartType,
 } from './chart-canvas-types'
 import type { ChartSeriesConfig } from './chart-series-shared'
-import type { TableRecord } from '../runtime/types'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { ChartSystemSource } from '@/domain/models/app/pages/components/component-types/data/chart'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
@@ -139,6 +139,7 @@ function evaluateChartGuards(args: {
   readonly strings: ChartIslandProps['uiStrings']
   readonly isError: boolean
   readonly error: unknown
+  readonly onRetry: () => void
   readonly records: readonly unknown[]
 }): ChartGuardResult {
   // A system source has no declared table — the `app.tables` cross-validation /
@@ -164,6 +165,7 @@ interface ChartData {
   readonly isLoading: boolean
   readonly isError: boolean
   readonly error: unknown
+  readonly onRetry: () => void
 }
 
 /**
@@ -184,8 +186,8 @@ function useChartData(
   const groupQuery = useChartAggregate(aggregate === undefined ? undefined : tableSource, aggregate)
   const tableQuery = useChartRecords(aggregate === undefined ? tableSource : undefined)
   const active = usesSystemSource ? systemQuery : aggregate === undefined ? tableQuery : groupQuery
-  const { data, isLoading, isError, error } = active
-  return { records: data?.records ?? [], isLoading, isError, error }
+  const { data, isLoading, isError, error, refetch } = active
+  return { records: data?.records ?? [], isLoading, isError, error, onRetry: () => void refetch() }
 }
 
 export default function ChartIsland(props: ChartIslandProps): ReactElement {
@@ -207,16 +209,18 @@ export default function ChartIsland(props: ChartIslandProps): ReactElement {
     dataLabels,
     uiStrings,
   } = props
-  // The database groups when the server says it can; a view-bound chart reads its view.
-  const viewBound = typeof (dataSource as ChartTableSource | undefined)?.view === 'string'
-  const readAggregate = aggregateRead === true && !viewBound ? chartAggregate : undefined
-  const { records, isLoading, isError, error } = useChartData(dataSource, readAggregate)
+  // The database groups when the server says it can: over the table, or over the
+  // view a chart is bound to (`?view=`), with the view's own read grant.
+  const readAggregate = aggregateRead === true ? chartAggregate : undefined
+  const data = useChartData(dataSource, readAggregate)
+  const { records, isLoading, isError } = data
   useChartReadState(dataSource, { records, isLoading, isError })
   const fields = useMemo(
     () => ({ categoryOptions, valueCurrency, dataLabels }),
     [categoryOptions, valueCurrency, dataLabels]
   )
   const guard = evaluateChartGuards({
+    ...data,
     dataSource,
     xAxis,
     yAxis,
@@ -224,11 +228,7 @@ export default function ChartIsland(props: ChartIslandProps): ReactElement {
     series,
     emptyMessage,
     emptyState,
-    isLoading,
     strings: uiStrings,
-    isError,
-    error,
-    records,
   })
   if (guard.element) return guard.element
 

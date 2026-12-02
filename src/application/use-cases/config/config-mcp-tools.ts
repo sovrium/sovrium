@@ -162,7 +162,7 @@ const WRITE_TOOL_DESCRIPTIONS: Readonly<Record<ConfigWriteToolSuffix, string>> =
   read_file:
     'Read one config file of the graph, verbatim. Returns { path, content, sha256 }. The bytes are the whole file, comments and key order included; edit them and send the whole file back.',
   write_file:
-    'Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint }.',
+    'Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint, notices }.',
   undo: 'Restore the most recent config snapshot that differs from what is on disk now — the way back from an edit the operator did not want. Returns { snapshot, files }, naming what it changed.',
 }
 

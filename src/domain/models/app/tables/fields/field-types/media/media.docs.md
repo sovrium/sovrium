@@ -2,7 +2,7 @@
 
 > File uploads with bucket, MIME, size and thumbnail controls, plus the barcode field that shares their directory.
 
-Four field types live in the media category. Two upload files into a storage bucket; `signature` stores one signature with its image in a bucket; `barcode` stores a scannable value. All of them also accept the base field properties every field type shares.
+Four media field types store files, signatures and scannable codes. Each also takes the base field properties every type shares.
 
 | Type                   | Stores                       |
 | ---------------------- | ---------------------------- |
@@ -15,8 +15,6 @@ Four field types live in the media category. Two upload files into a storage buc
 
 One uploaded file: an avatar, a document, an image.
 
-<!-- sovrium:options SingleAttachmentFieldSchema -->
-
 ```yaml
 - id: 1
   name: avatar
@@ -26,13 +24,13 @@ One uploaded file: an avatar, a document, an image.
   maxFileSize: 2097152
 ```
 
-Omitting `bucket` stores the file in the built-in `system` bucket. That bucket exists without being declared, which is convenient and worth knowing about: it carries no permissions of its own, so a field that needs access rules should name a bucket declared in `app.buckets`.
+Without `bucket`, the file goes to the built-in `system` bucket, which has no permissions of its own. Name a bucket declared in `app.buckets` when access rules matter.
+
+<!-- sovrium:options SingleAttachmentFieldSchema -->
 
 ## `multiple-attachments`
 
 Several files on one record.
-
-<!-- sovrium:options MultipleAttachmentsFieldSchema -->
 
 ```yaml
 - id: 2
@@ -42,37 +40,46 @@ Several files on one record.
   maxFiles: 10
 ```
 
-`maxSize` is per file, not per record. A field with `maxFiles: 10` and `maxSize: 5242880` accepts fifty megabytes in total.
+`maxSize` is per file: `maxFiles: 10` with `maxSize: 5242880` accepts 50 MB in total.
+
+<!-- sovrium:options MultipleAttachmentsFieldSchema -->
 
 ## `barcode`
 
-A scannable value together with the symbology it is encoded in. The value is stored as text rather than as a number, because a leading zero is meaningful in most symbologies and a numeric type would silently drop it.
-
-<!-- sovrium:options BarcodeFieldSchema -->
+A scannable value and its symbology, set once per field. The value is text, so leading zeros survive.
 
 ```yaml
 - { id: 3, name: sku, type: barcode, format: ean13 }
 ```
 
-The symbology is a property of the field rather than of each value: a column holding a mixture of EAN-13 and Code 128 cannot be validated, and a scanner configured for one is reading the wrong thing when it meets the other.
+<!-- sovrium:options BarcodeFieldSchema -->
 
 ## `signature`
 
-One signature: the drawn or typed mark as an image in a bucket, the signer's name, the instant of signing, whether it was drawn or typed, the exact statement agreed to, and how the signer was identified. The server writes every part of it: a person signs through a `signature-pad`, and nothing else writes the field.
-
-<!-- sovrium:options SignatureFieldSchema -->
+One signature: the mark as an image in a bucket, the signer's name, the instant, drawn or typed, the statement agreed to, and how the signer was identified. A person signs through a `signature-pad`, and the server writes every part.
 
 ```yaml
 - { id: 4, name: client_signature, type: signature, bucket: signatures }
 ```
 
-A signature is given only through the field's signing route, `POST /api/tables/{table}/records/{id}/signatures/{field}`, which a `signature-pad` calls. The request is multipart: the signer's consent, the drawing as PNG bytes (at most 512 KB and 2000 × 800 pixels) or a typed name, the page the pad was shown on and the SHA-256 of the statement it showed. The caller must be signed in and allowed to write the field; any other caller gets the `404` a missing record gets. The server checks the image and stores it under its own key in the field's bucket, resolves the statement from that page's pad against the record as it stands (`409` with code `STATEMENT_CHANGED` when it no longer matches what was read), stamps the instant and writes the value. A request without consent is refused with `400` and code `CONSENT_REQUIRED`; an image that is not such a PNG with `400` and code `IMAGE_INVALID`. A field that a signing flow signs (a `signers[].field` under `signatures`) is signed through that flow's links only, and its route answers `404`.
+The pad calls `POST /api/tables/{table}/records/{id}/signatures/{field}`. The multipart request carries the consent, a PNG drawing or a typed name, the page and the SHA-256 of the statement shown.
 
-Every other way of writing a record refuses a value for the field with a `400` naming it: a single or batch create or update, a bulk edit from the grid, an upsert, a CSV import, a form mapping, an automation step or an agent tool. A write that sends the stored value back unchanged, or nothing over an empty field, changes nothing and is accepted.
+A signature is written once. It cannot be replaced or cleared afterwards.
 
-It is written once. A signature already stored cannot be replaced or cleared, by the signing route or any other write. Of several first signatures of one field arriving at once, one is stored and the others are refused with `400` and the message `<field> is already signed and cannot be changed`. `bucket` must name a bucket the app declares, or `system`; omitting it stores the image in the built-in `system` bucket.
+:::details When signing is refused
 
-The value is stored as one JSON object (a `jsonb` column on PostgreSQL, JSON text on SQLite), and the records API answers it as that object on both engines:
+- A caller who is not signed in, or may not write the field, gets `404`.
+- No consent: `400`, code `CONSENT_REQUIRED`. Ask the signer to tick the consent.
+- An image that is not a PNG of at most 512 KB and 2000 × 800 pixels: `400`, code `IMAGE_INVALID`.
+- The statement no longer matches the record: `409`, code `STATEMENT_CHANGED`. Reload the page and sign again.
+- A field already signed: `400`, `<field> is already signed and cannot be changed`. Of simultaneous first signatures, one wins.
+- A field a signing flow signs (`signers[].field` under `signatures`) is signed through that flow's links only. Its route answers `404`.
+- Every other write that sets the field (create, update, batch, grid bulk edit, upsert, CSV import, form mapping, automation, agent tool) is refused `400`. Sending the stored value back unchanged is accepted.
+- `bucket` must name a declared bucket, or `system`.
+
+:::
+
+The records API answers the value as one JSON object on both engines:
 
 ```json
 {
@@ -87,6 +94,16 @@ The value is stored as one JSON object (a `jsonb` column on PostgreSQL, JSON tex
 }
 ```
 
-`identity.kind` says how the engine knows who signed: `account` for a signed-in person, `imported` for a value written by `sovrium seed` (which also carries no `evidenceId`). The value holds no email address, phone number or network address. A value stored by an earlier version has no `version`; it is never rewritten, and a read answers it with `"provenance": "client-asserted"`, because the browser composed it.
+`identity.kind` is `account` for a signed-in signer, `imported` for a value from `sovrium seed`. The value holds no email, phone or network address.
 
-`sovrium seed` writes a signature from a seed file in either shape (`{ image, signerName, statement, method }` with an optional `signedAt`, or a version 2 value) and stores it as `imported`. A CSV export writes the value as its JSON. Purging the record deletes the image from the field's bucket, unless another record's signature still names it. Erasing the signer's account replaces `signerName` with `[erased]` and the image key with `null`, and drops the account id from `identity`, in every signature whose image she uploaded or whose `identity` names her account, typed ones included; it keeps `signedAt`, `method` and `statement`, and deletes the image. That is the one change the write-once rule does not refuse.
+:::details Seeds, exports, purges and erasure
+
+- `sovrium seed` takes `{ image, signerName, statement, method }` (plus optional `signedAt`) or a version 2 value, and stores it as `imported`, without `evidenceId`.
+- A value stored by an earlier version has no `version`, and reads with `"provenance": "client-asserted"`.
+- A CSV export writes the value as JSON.
+- Purging the record deletes the image, unless another signature still names it.
+- Erasing the signer's account sets `signerName` to `[erased]` and the image key to `null`, drops the account id, and deletes the image. `signedAt`, `method` and `statement` stay.
+
+:::
+
+<!-- sovrium:options SignatureFieldSchema -->

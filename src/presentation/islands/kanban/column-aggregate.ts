@@ -7,8 +7,8 @@
 
 import { formatCellValue } from '@/domain/models/app/tables/cell-value-format'
 import { finiteValuesAt, reduceNumericValues } from '../runtime/numeric-aggregate'
-import type { KanbanFormat } from './use-kanban-format'
 import type { TableRecord } from '../runtime/types'
+import type { KanbanFormat } from './use-kanban-format'
 import type { KanbanGroupBy } from '@/domain/models/app/pages/components/component-types/data/kanban/schema'
 
 /** A board's `kanbanGroupBy.aggregate`: one figure per column. */

@@ -1,0 +1,54 @@
+# The week's visits on a calendar, each on its slot and coloured by its status.
+# A click opens the appointment in the drawer.
+name: appointments-calendar
+path: /appointments/calendar
+access:
+  require: [admin, member, receptionist]
+  redirectTo: /sign-in
+meta:
+  title: Calendar · Brightwell Clinic
+  description: The clinic's visits, week by week.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Calendar
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                visibility: { roles: [admin, member] }
+                children:
+                  - component: appointments-toolbar
+              - type: event-calendar
+                dataSource:
+                  table: appointments
+                  bindTo: appointments-filter
+                  sharedFilter: {}
+                dateField: starts_at
+                labelField: patient_name
+                colorField: status
+                defaultView: week
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /appointments/calendar?record=$record.id
+              - $ref: ./_appointments-record.yaml
+              - $ref: ./_appointments-frontdesk.yaml

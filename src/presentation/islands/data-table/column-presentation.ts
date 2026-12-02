@@ -5,10 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { fieldTypeCompares } from '@/domain/models/app/pages/components/component-types/data/table/column-compare-service'
 import { matchesConditionOperators } from '@/domain/models/app/tables/condition-match-service'
 import { cn } from '@/presentation/design/class-merge'
-import type { CellMeta } from './data-row-types'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
+import type { CellMeta } from './data-row-types'
 import type {
   CellStyleCondition,
   FieldColumn,
@@ -183,16 +184,45 @@ export const optionChipCellClassOf = (
 ): string => (col.cellStyle ? evaluateCellStyle(value, col.cellStyle) : '')
 
 /**
- * Whether a field column offers to sort. A `button` field is an action, not a
- * value: it stores nothing, so there is nothing to order rows by, and its
- * header stays a plain label rather than a sort control that does nothing.
+ * Whether a field column compares, and so sorts and filters: the field it reads
+ * holds a value with an order (`fieldTypeCompares` — a `button`, an attachment,
+ * rich text, JSON… do not), and the column is not one the server derived over a
+ * value no one may order rows by (`_unordered`: a write-only field's presence, a
+ * form's answer, which the list never sorts or searches). No config key decides.
  *
- * @param column - The column as authored; `sortable: false` opts out.
+ * @param column - The column, as authored or as the server derived it.
  * @param fieldMeta - The table's field metadata, carrying each field's type.
  */
-export function columnSortable(
-  column: Pick<FieldColumn, 'field' | 'sortable'>,
+export function columnCompares(
+  column: Pick<FieldColumn, 'field'>,
   fieldMeta: FieldMetaMap | undefined
 ): boolean {
-  return column.sortable !== false && fieldMeta?.[column.field]?.type !== 'button'
+  return (
+    (column as { readonly _unordered?: unknown })._unordered !== true &&
+    fieldTypeCompares(fieldMeta?.[column.field]?.type)
+  )
+}
+
+/**
+ * Whether a field column offers to sort: it compares ({@link columnCompares}),
+ * its header has text to name a sort button by, and — on a grid whose endpoint
+ * names the keys it orders by (`sortKeys`) — its field is one of them, so no
+ * header offers an order the server would refuse.
+ *
+ * @param column - The column, as authored or as the server derived it.
+ * @param fieldMeta - The table's field metadata, carrying each field's type.
+ * @param header - The column's resolved header text.
+ * @param sortKeys - The keys the endpoint orders by, when it names them.
+ */
+export function columnSortable(
+  column: Pick<FieldColumn, 'field'>,
+  fieldMeta: FieldMetaMap | undefined,
+  header: string,
+  sortKeys?: readonly string[]
+): boolean {
+  return (
+    header !== '' &&
+    columnCompares(column, fieldMeta) &&
+    (sortKeys === undefined || sortKeys.includes(column.field))
+  )
 }

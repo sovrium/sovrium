@@ -7,14 +7,19 @@
 
 import { Schema } from 'effect'
 import { DataAggregateActionSchema } from './aggregate'
+import { DataBuildXmlActionSchema } from './build-xml'
 import { DataCompareActionSchema } from './compare'
 import { DataDeduplicateActionSchema } from './deduplicate'
 import { DataLimitActionSchema } from './limit'
+import { DataLineItemsActionSchema } from './line-items'
 import { DataLookupActionSchema } from './lookup'
 import { DataMergeActionSchema } from './merge'
+import { DataParseCsvActionSchema } from './parse-csv'
+import { DataParseXmlActionSchema } from './parse-xml'
 import { DataSetActionSchema } from './set'
 import { DataSortActionSchema } from './sort'
 import { DataSplitActionSchema } from './split'
+import { DataSplitOutActionSchema } from './split-out'
 
 /**
  * Data Action — union of all data transformation operators
@@ -29,12 +34,17 @@ export const DataActionSchema = Schema.Union([
   DataSplitActionSchema,
   DataCompareActionSchema,
   DataLookupActionSchema,
+  DataParseXmlActionSchema,
+  DataBuildXmlActionSchema,
+  DataParseCsvActionSchema,
+  DataSplitOutActionSchema,
+  DataLineItemsActionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'DataAction',
     title: 'Data Action',
     description:
-      'Data transformation operations: set fields, aggregate, sort, limit, deduplicate, merge, split, compare, lookup',
+      'Data transformation operations: set fields, aggregate, sort, limit, deduplicate, merge, split, compare, lookup, parse and build XML, parse CSV, split out and zip line items',
   })
 )
 

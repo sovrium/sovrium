@@ -1,0 +1,49 @@
+# When a volunteer books her own interview on the booking form, her panel
+# record follows: Scheduled, with the interview's start, so the Interviews
+# calendar and the Panelists grid show what the bookings show. The panelist is
+# found by the email she booked with, and only while she is still Invited: a
+# booking from an address that is not on the panel, or from one whose
+# interview the team has already set, changes nothing on the panel.
+#
+# The booking form has already mailed her a confirmation with a calendar file,
+# so the panel record is marked "Booked through the form" and the "interview
+# booked" email (config/automations/interview-booked.yaml) is not sent twice.
+name: book-from-the-form
+label: New booking — schedule the panelist
+description: Move the panelist who booked through the form to Scheduled, with her interview's start.
+enabled: true
+trigger:
+  type: record
+  table: interviews
+  events:
+    - create
+actions:
+  - name: panelist
+    type: record
+    operator: list
+    props:
+      table: panel
+      filter:
+        conditions:
+          - { field: email, operator: equals, value: '{{trigger.data.record.email}}' }
+          - { field: status, operator: equals, value: Invited }
+      limit: 1
+  - name: onlyAPanelist
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{panelist.records.0.id}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: schedule
+    type: record
+    operator: update
+    props:
+      table: panel
+      id: '{{panelist.records.0.id}}'
+      data:
+        status: Scheduled
+        interview_slot: '{{trigger.data.record.starts_at}}'
+        self_booked: true

@@ -1,0 +1,95 @@
+# The onboarding check a newcomer takes in their first week. It answers at
+# /forms/onboarding-check once signed in, and in the desk at
+# /ask/onboarding-check.
+#
+# - First, a few questions on how the first week went: a ranking of its four
+#   sessions, a grid of three statements, a rating and a 0 to 10 question.
+#   None is required: they inform the manager, they score nothing.
+# - Then four questions on how the desk works, each with one right answer,
+#   scored by the table (a formula on `score`). They come in a new order at
+#   each visit, so two newcomers side by side do not compare answers by
+#   position.
+# - The questions are numbered, so a newcomer going over the check with their
+#   manager can say "question 6".
+# - The check carries the company's label for what it holds, shown beside
+#   the questions.
+id: 3
+name: onboarding-check
+title: Onboarding check
+description: A few questions on your first week, then four quick ones on how requests work here. Your manager goes over any you miss.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+layout: multi-step
+submitTo:
+  table: onboarding_check_responses
+prefill:
+  requester: $user.id
+classification:
+  label: Internal
+  description: For Meridian staff only. Your answers are read by your manager and by HR, and kept with your onboarding record.
+display:
+  submitLabel: Send my answers
+  questionNumbers: true
+  # Only the four questions with a right answer move; the first week's
+  # questions keep their order.
+  shuffle:
+    questions: true
+    keepInPlace: [team, first_week_sessions, first_week, readiness, recommend]
+fields:
+  - kind: table-field
+    column: team
+    label: Your team
+    required: true
+  - kind: table-field
+    column: first_week_sessions
+    label: Rank your first-week sessions, the most useful on top
+    ranking: true
+  - kind: table-field
+    column: first_week
+    label: How was your first week?
+    matrix:
+      rows:
+        - { value: My laptop was ready on my first day, label: My laptop was ready on my first day }
+        - { value: I know who to ask for help, label: I know who to ask for help }
+        - { value: I know where client files go, label: I know where client files go }
+      columns:
+        - { value: Disagree, label: Disagree }
+        - { value: Neutral, label: Neutral }
+        - { value: Agree, label: Agree }
+  - kind: table-field
+    column: readiness
+    label: How ready do you feel for your first week?
+    helpText: 1 not at all, 5 completely.
+  - kind: table-field
+    column: recommend
+    label: How likely are you to recommend Meridian as a place to work?
+    scale: { preset: nps }
+  - kind: table-field
+    column: who_approves
+    label: Who approves your time off?
+    required: true
+  - kind: table-field
+    column: new_laptop
+    label: Where do you ask for a new laptop?
+    required: true
+  - kind: table-field
+    column: old_laptop
+    label: What do you do with a laptop you no longer use?
+    required: true
+  - kind: table-field
+    column: client_files
+    label: Where may client files be stored?
+    required: true
+  - kind: table-field
+    column: requester
+    hidden: true
+steps:
+  - { id: you, fields: [team, first_week_sessions, first_week, readiness, recommend, requester] }
+  - { id: questions, fields: [who_approves, new_laptop, old_laptop, client_files] }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your manager sees your answers and goes over any you missed with you.
+  actions:
+    - { label: Go to My requests, action: navigate, url: /my-requests }

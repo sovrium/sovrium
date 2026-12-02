@@ -14,7 +14,8 @@
 import { Effect } from 'effect'
 import { buildSyntheticSession } from '../../build-guest-session'
 import { actionAttributes, numberProp, stringProp } from '../shared'
-import { asRecord, resolvedProps, type BatchProps, type GateRequirements } from './batch'
+import { resolvedProps, type GateRequirements } from './batch'
+import { asRecord, type BatchProps } from './batch-items'
 import {
   CALLER_REFUSAL,
   callerMayWrite,
@@ -26,8 +27,8 @@ import { deleteAndAnnounce, recordEventLoopRefusal } from './events'
 import { declaredFilterFields, extractIdFromFilter } from './filter-shape'
 import { errorMessageOf, resolveIdsByFilter } from './filters'
 import { starterTargetIds, type StarterTargets } from './starter-targets'
-import type { FilterRefusal } from './filters'
 import type { ActionHandler, ActionRunContext, AutomationContext } from '../shared'
+import type { FilterRefusal } from './filters'
 import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 

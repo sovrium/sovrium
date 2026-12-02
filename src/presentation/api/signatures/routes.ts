@@ -28,7 +28,9 @@
  * answers her copy of the signed document or of the proof file. Any token
  * that is not hers, live, on a completed request, gets the same 404.
  *
- * The evidence routes, all for administrators:
+ * The evidence routes, all for administrators; the evidence and the export
+ * answer an administrator who is not admin-equivalent exactly when the
+ * request's own page opens for her:
  *
  * - `GET /api/signatures/requests/:requestId/evidence` — the evidence file
  *   (`evidence.json`): the chain of events, the signers by identity kind and
@@ -51,7 +53,10 @@ import {
 } from '@/application/use-cases/signatures/build-signature-export'
 import { readDeliveredDocument } from '@/application/use-cases/signatures/deliver-signed-documents'
 import { eraseSignatureSigner } from '@/application/use-cases/signatures/erase-signature-signer'
-import { readSignatureRequestStatus } from '@/application/use-cases/signatures/read-signature-request'
+import {
+  readSignatureRequestStatus,
+  signatureEvidenceTheReaderOpens,
+} from '@/application/use-cases/signatures/read-signature-request'
 import { DELIVERY_ROUTE_PATH } from '@/domain/models/api/signatures/deliveries'
 import {
   erasureRequestSchema,
@@ -103,21 +108,28 @@ function handleRequestStatus(c: Context, app: App): Promise<Response> {
   return runHandlerEffect(c, respondWith(c, read, signatureRequestResponseSchema))
 }
 
+/** Opens the request's evidence as its own page opens for the caller, else the uniform not-found. */
+const openedRequest = (c: Context, app: App) =>
+  signatureEvidenceTheReaderOpens({ app, requestId: requestIdOf(c), session: getSessionContext(c) })
+
 function handleEvidence(c: Context, app: App): Promise<Response> {
-  return runHandlerEffect(
-    c,
-    respondWith(c, readSignatureEvidence(app, requestIdOf(c)), evidenceFileSchema)
+  const read = openedRequest(c, app).pipe(
+    Effect.andThen(readSignatureEvidence(app, requestIdOf(c)))
   )
+  return runHandlerEffect(c, respondWith(c, read, evidenceFileSchema))
 }
 
 function handleExport(c: Context, app: App): Promise<Response> {
-  return runHandlerEffect(
-    c,
-    respondWith(c, buildSignatureExport(app, requestIdOf(c)), exportManifestSchema)
-  )
+  const read = openedRequest(c, app).pipe(Effect.andThen(buildSignatureExport(app, requestIdOf(c))))
+  return runHandlerEffect(c, respondWith(c, read, exportManifestSchema))
 }
 
-async function handleErasure(c: Context): Promise<Response> {
+/**
+ * Erases one signer. An admin-equivalent caller erases on any request, its
+ * record kept or not; anyone else only on a request whose page opens for her,
+ * else the uniform not-found and nothing is erased.
+ */
+async function handleErasure(c: Context, app: App): Promise<Response> {
   const { decoded } = await decodeJsonBody(c, erasureRequestSchema)
   if (!decoded.success) {
     return validationError(c, [{ field: 'signer', message: 'Name the signer to erase' }])
@@ -127,7 +139,10 @@ async function handleErasure(c: Context): Promise<Response> {
     c,
     respondWith(
       c,
-      eraseSignatureSigner({ requestId: requestIdOf(c), signer }).pipe(
+      openedRequest(c, app).pipe(
+        Effect.andThen(
+          eraseSignatureSigner({ appId: app.name, requestId: requestIdOf(c), signer })
+        ),
         Effect.as({ erased: true as const, signer })
       ),
       erasureResponseSchema
@@ -183,5 +198,5 @@ export function chainSignatureRoutes(honoApp: Hono, app: App): void {
     .use(ERASURES_PATH, requireAdminEditor(app))
     .get(EVIDENCE_PATH, (c) => handleEvidence(c, app))
     .get(EXPORT_PATH, (c) => handleExport(c, app))
-    .post(ERASURES_PATH, (c) => handleErasure(c))
+    .post(ERASURES_PATH, (c) => handleErasure(c, app))
 }

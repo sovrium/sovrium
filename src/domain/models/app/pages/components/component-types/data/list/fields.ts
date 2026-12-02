@@ -10,6 +10,7 @@ import { ListRowClickActionSchema } from '../../../action'
 import { AuthSourceSchema } from '../../../auth-source'
 import { DataSourceSchema } from '../../../data-source'
 import { SharedFilterPublisherSchema } from '../../../data-source-publishers'
+import { ReadModelSourceSchema } from '../../../read-model-source'
 import { SystemSourceSchema } from '../../../system-source'
 import { coreFields } from '../../modules/core'
 import { dataBoundFields } from '../../modules/data-bound'
@@ -38,11 +39,12 @@ export const ListDataSourceSchema = Schema.Union([
     description: 'System read-endpoint binding for a list',
   }),
   AuthSourceSchema,
+  ReadModelSourceSchema,
 ]).annotate({
   identifier: 'ListComponentDataSource',
   title: 'List Data Source',
   description:
-    'DB-table binding (DataSource), a system read-endpoint binding, OR an account list the server scopes to the reader (auth)',
+    'DB-table binding (DataSource), a system read-endpoint binding, an account list the server scopes to the reader (auth), OR a read model by name',
 })
 
 export const listFields = {

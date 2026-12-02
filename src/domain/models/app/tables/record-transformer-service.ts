@@ -5,16 +5,18 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sanitizeRecordRichText } from '@/domain/kernel/sanitize/html-sanitization'
 import {
   ALL_LANGUAGES,
   localizeStoredValue,
 } from '@/domain/models/app/languages/localized-value-service'
 import { serializeDriverValue } from '@/domain/models/app/tables/driver-value-service'
 import { isSingleAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
+import { servedSheetDocument } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
 import { signatureForRead } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
 import { toStringRelationshipValue } from '@/domain/models/app/tables/record-id-service'
 import { TEXT_STORED_JSON_FIELD_TYPES } from '@/domain/models/app/tables/stored-json-service'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { fieldTypeOf, findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { translatableReadFieldsOf } from '@/domain/models/app/tables/translatable-read-service'
 import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
 import { formatFieldForDisplay, type FormatResult } from './display-formatter-service'
@@ -202,8 +204,10 @@ const getFieldType = (
   tableName: string,
   fieldName: string
 ): string | undefined => {
-  const table = findTableByName(app.tables, tableName)
-  return table?.fields.find((f) => f.name === fieldName)?.type
+  const type = fieldTypeOf(app.tables, tableName, fieldName)
+  // A decimal field stored in a declared PostgreSQL domain reads as the number it holds.
+  const inDomain = app.postgres?.columns?.[`${tableName}.${fieldName}`] !== undefined
+  return type === 'decimal' && inDomain ? 'number' : type
 }
 
 /**
@@ -510,16 +514,75 @@ const translatableFieldsOf = (options: TransformOptions | undefined): ReadonlySe
     ? translatableReadFieldsOf(options.app, options.tableName)
     : new Set<string>()
 
+/** A `sheet` field's value as a reader receives it: the document, an empty column as the empty one. */
+const sheetValueOf = (
+  key: string,
+  value: unknown,
+  options: TransformOptions | undefined
+): RecordFieldValue | undefined =>
+  options?.app !== undefined &&
+  options.tableName !== undefined &&
+  getFieldType(options.app, options.tableName, key) === 'sheet'
+    ? servedSheetDocument(value)
+    : undefined
+
 /** One field of a record as its reader receives it: localized, or processed as before. */
 const transformFieldValue = (
   key: string,
   value: unknown,
   options: TransformOptions | undefined,
   translatable: ReadonlySet<string>
-): RecordFieldValue | FormattedFieldValue =>
-  translatable.has(key) && options?.app
-    ? localizeCell(value, options.app, options.language)
-    : (processFieldValue(key, value, options) as RecordFieldValue | FormattedFieldValue)
+): RecordFieldValue | FormattedFieldValue => {
+  const sheet = sheetValueOf(key, value, options)
+  if (sheet !== undefined) return sheet
+  const served =
+    translatable.has(key) && options?.app
+      ? localizeCell(value, options.app, options.language)
+      : (processFieldValue(key, value, options) as RecordFieldValue | FormattedFieldValue)
+  const isRichText =
+    options?.app !== undefined &&
+    options.tableName !== undefined &&
+    getFieldType(options.app, options.tableName, key) === 'rich-text'
+  return isRichText ? (cleanRichTextCell(served) as RecordFieldValue | FormattedFieldValue) : served
+}
+
+/**
+ * A `rich-text` cell as every read serves it: HTML only after the one
+ * sanitiser's record profile, whatever wrote it. A write through Sovrium already stores it
+ * clean, and cleaning clean HTML gives it back unchanged; a value that reached
+ * the database another way (SQL, an import) loses its scripts, event
+ * attributes and script links here, so a page drawing it as formatting never
+ * has to sanitise in the browser. A translated cell is cleaned per language.
+ *
+ * A value with no `<` holds no tag, so nothing to remove: it is served as
+ * stored, without the sanitiser's cost (about 0.1 ms for 5 KB of HTML).
+ */
+export const cleanRichTextCell = (value: unknown): unknown => {
+  if (typeof value === 'string') return value.includes('<') ? sanitizeRecordRichText(value) : value
+  if (Array.isArray(value)) return value.map(cleanRichTextCell)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([language, text]) => [language, cleanRichTextCell(text)])
+  )
+}
+
+/**
+ * A stored row with every `rich-text` cell of its table cleaned as a read
+ * serves it, every other column untouched: the row a record automation or a
+ * webhook receives, as it stands now or as it stood before a change.
+ */
+export const cleanStoredRichTextRow = (
+  row: Readonly<Record<string, unknown>>,
+  options: { readonly app: App; readonly tableName: string }
+): Readonly<Record<string, unknown>> => {
+  const fields = findTableByName(options.app.tables, options.tableName)?.fields ?? []
+  const richText = fields.filter((f) => f.type === 'rich-text' && row[f.name] !== undefined)
+  if (richText.length === 0) return row
+  return {
+    ...row,
+    ...Object.fromEntries(richText.map((f) => [f.name, cleanRichTextCell(row[f.name])])),
+  }
+}
 
 /**
  * Transform a raw database record into the API response format (Airtable-style)
@@ -549,6 +612,10 @@ export const transformRecord = (
     updated_by: updatedBy,
     deleted_by: deletedBy,
     deleted_at: deletedAt,
+    // The hand colours are served as `_cellColors`, by the reads that judge the reader.
+    _cell_colors: _cellColors,
+    // The sheet summaries are no field: a list serves each in place of its document.
+    _sheet_summaries: _sheetSummaries,
     ...liveFields
   } = record
 

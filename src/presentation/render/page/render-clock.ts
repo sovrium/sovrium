@@ -6,7 +6,12 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
+import {
+  relativeDateClockAt,
+  type RelativeDateClock,
+} from '@/domain/models/app/pages/components/relative-date-filter'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 
 /**
  * The clock one render answers "now" at.
@@ -34,6 +39,14 @@ export const renderInstant = (): Readonly<Date> | undefined => scope.getStore()
 
 /** "Now" for the render in progress: its fixed instant, else the server's clock. */
 export const renderNow = (): Readonly<Date> => renderInstant() ?? serverNow(process.env)
+
+/**
+ * The clock the render in progress reads relative dates against: {@link
+ * renderNow}, its day counted in the instance zone (`SOVRIUM_TIMEZONE`, else
+ * UTC), as the records API counts it.
+ */
+export const renderDateClock = (): RelativeDateClock =>
+  relativeDateClockAt(renderNow(), instanceZoneId(process.env))
 
 /**
  * Run one render at a fixed instant.

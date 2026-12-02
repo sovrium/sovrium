@@ -36,8 +36,8 @@ const GIF_SIGNATURE = [0x47, 0x49, 0x46, 0x38] as const // "GIF8"
 const RIFF_SIGNATURE = [0x52, 0x49, 0x46, 0x46] as const // "RIFF"
 const WEBP_SIGNATURE = [0x57, 0x45, 0x42, 0x50] as const // "WEBP", at offset 8
 
-/** The raster image type the magic number names, or `undefined`. */
-const sniffImage = (bytes: Uint8Array): string | undefined => {
+/** The raster image type the magic number names (PNG, JPEG, GIF, WebP), or `undefined`. */
+export const sniffImage = (bytes: Uint8Array): string | undefined => {
   if (startsWith(bytes, PNG_SIGNATURE)) return 'image/png'
   if (startsWith(bytes, JPEG_SIGNATURE)) return 'image/jpeg'
   if (startsWith(bytes, GIF_SIGNATURE)) return 'image/gif'

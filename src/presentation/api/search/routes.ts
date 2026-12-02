@@ -6,16 +6,14 @@
  */
 
 import { Effect } from 'effect'
-import {
-  searchCommandPalette,
-  type RecordSearchScope,
-} from '@/application/use-cases/search/command-search'
+import { searchCommandPalette } from '@/application/use-cases/search/command-search'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { decodeOrThrow } from '@/domain/kernel/config-parsing/decode'
 import { commandSearchResponseSchema } from '@/domain/models/api/search'
 import { tableLabelsFor } from '@/domain/models/app/auth/readable-name-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import { unlockedReadPasswordsOf } from '@/presentation/api/middleware/read-password-unlocks'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
@@ -23,6 +21,7 @@ import {
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
 import { resolvePageReader, type PageReaderResolver } from '@/presentation/api/search/page-reader'
+import type { RecordSearchScope } from '@/application/use-cases/search/record-search-scope'
 import type { App } from '@/domain/models/app'
 import type { DomainServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Hono } from 'hono'
@@ -91,8 +90,9 @@ const CACHE_HEADERS = { 'Cache-Control': CACHE_CONTROL, Vary: 'Cookie' } as cons
  * Three answers, because the palette returns two kinds of result with different
  * risk (see {@link RecordSearchScope}):
  *
- *  - no `auth` block            → the tables that open `read` to everyone,
- *    as every other read surface;
+ *  - no `auth` block            → every reader is a visitor with no session:
+ *    the tables that open `read` to everyone, narrowed by each one's row-level
+ *    read rule and field read grants for her, as on the records API;
  *  - auth, but no session       → PAGES ONLY, and only the pages anyone may
  *    open. Not a 401: a public documentation search is served through this
  *    endpoint to anonymous readers. Records are simply out of scope;
@@ -109,14 +109,16 @@ const resolveRecordScope = (c: Context, app: App) =>
     Effect.Error<ReturnType<typeof getUserRole>>,
     DomainServices
   > {
-    if (!app.auth) return { kind: 'unrestricted' }
+    // A table password she typed on a page opens that table's records to her search.
+    if (!app.auth)
+      return { kind: 'visitor', unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }
     const session = getSessionContext(c)
     if (session?.userId === undefined) return { kind: 'pages-only' }
     // The records route's own lookups: the account role, the groups she belongs
     // to, and the roles her assignments give her (counted only on a table with
     // row-level rules — see `tableEffectiveRoles`).
     const [role, groups, accessRoles] = yield* Effect.all([
-      getUserRole(session.userId),
+      getUserRole(session.userId, app),
       getUserGroups(session.userId),
       getUserAccessRoles(session.userId),
     ])

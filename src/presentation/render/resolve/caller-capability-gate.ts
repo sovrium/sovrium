@@ -14,13 +14,22 @@
 
 import { sessionHoldsCapability } from '@/domain/models/app/pages/component-session-visibility-service'
 import { matchesConditionOperators } from '@/domain/models/app/tables/condition-operators'
+import { isCalendarFeedButtonAdmitted } from '@/presentation/render/resolve/calendar-feed-button-gate'
 import { gateCommandRows } from '@/presentation/render/resolve/command-row-gate'
 import {
   gateDeclaredActions,
   hostDeclarationMet,
 } from '@/presentation/render/resolve/declared-actions'
 import { gateMountedWrites } from '@/presentation/render/resolve/mounted-write-gate'
-import { isOpenImportAdmitted, stampOpenImportFields } from './open-import-gate'
+import { isOpenAiActionAdmitted } from './open-ai-action-gate'
+import { createSheetTables, isOpenCreateSheetAdmitted } from './open-create-sheet-gate'
+import { isOpenEmailExportAdmitted } from './open-email-export-gate'
+import {
+  gateMenuImportItems,
+  isOpenImportAdmitted,
+  stampOpenImportFields,
+} from './open-import-gate'
+import { gatePrintActions, isOpenPrintAdmitted } from './open-print-gate'
 import { extractVisibility, pruneNodes } from './visibility-filter'
 import type { VisibilityConfig } from './visibility-filter'
 import type { App } from '@/domain/models/app'
@@ -112,7 +121,7 @@ export function applyCallerCapabilityGate(
   input: CallerCapabilityGateInput
 ): Page['components'] {
   if (!components) return components
-  const { session, app, hostApp = app, grantedCapabilities, queryValues } = input
+  const { session, app, hostApp = app, grantedCapabilities, queryValues, lang } = input
   const granted = grantedCapabilities === undefined ? undefined : new Set(grantedCapabilities)
   const runnable =
     input.runtimeCapabilities === undefined ? undefined : new Set(input.runtimeCapabilities)
@@ -123,14 +132,29 @@ export function applyCallerCapabilityGate(
     ...(granted !== undefined ? { granted } : {}),
     ...(runnable !== undefined ? { runnable } : {}),
     ...(queryValues !== undefined ? { queryValues } : {}),
+    ...(lang !== undefined ? { lang } : {}),
   }
+  const sheets = createSheetTables(components)
   return pruneNodes(components, {
-    keep: (node) => isCallerGateMet(node, ctx) && isOpenImportAdmitted(node, ctx),
+    keep: (node) =>
+      isCallerGateMet(node, ctx) &&
+      isOpenImportAdmitted(node, ctx) &&
+      isOpenEmailExportAdmitted(node, ctx) &&
+      isOpenPrintAdmitted(node, ctx) &&
+      isOpenAiActionAdmitted(node, ctx) &&
+      isCalendarFeedButtonAdmitted(node, ctx) &&
+      isOpenCreateSheetAdmitted(node, sheets, ctx),
     reshape: (node) =>
       gateMountedWrites(
         gateDeclaredActions(
           stampOpenImportFields(
-            gateCommandRows(gateColumns(node, ctx), (row) => isCallerGateMet(row, ctx)),
+            gateMenuImportItems(
+              gatePrintActions(
+                gateCommandRows(gateColumns(node, ctx), (row) => isCallerGateMet(row, ctx)),
+                ctx
+              ),
+              ctx
+            ),
             ctx
           ),
           ctx.hostApp
@@ -177,6 +201,8 @@ export interface CallerCapabilityGateInput {
    * gate never sees a raw URL value.
    */
   readonly queryValues?: Readonly<Record<string, string>>
+  /** The page's language, which a menu's print row carries to its document. */
+  readonly lang?: string
 }
 
 /**
@@ -207,6 +233,8 @@ interface GateContext {
    * `holdsCapability` makes when the powers do not travel.
    */
   readonly queryValues?: Readonly<Record<string, string>>
+  /** The page's language (see {@link CallerCapabilityGateInput.lang}). */
+  readonly lang?: string
 }
 
 /** True when a node's capability, URL-state, runtime and declaration gates all pass. */

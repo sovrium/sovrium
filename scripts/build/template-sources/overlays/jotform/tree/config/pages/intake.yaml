@@ -1,0 +1,184 @@
+# One intake on a page of its own, at /intakes/<id>, opened from the drawer's
+# "Open full page": every answer the patient gave, laid out to print. "Print
+# this intake" prints the page through the browser (its Save as PDF is the
+# PDF), with the sidebar and the buttons left off the paper, for the
+# patient's paper file. For the admin and the practitioners. An optional
+# question the patient left empty prints no line, so the page never shows a
+# label with nothing after it.
+name: intake
+path: /intakes/:id
+dataSource:
+  table: patient_intake_responses
+  mode: single
+  param: id
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: $record.full_name · Brightwell Clinic
+  description: One patient intake, to read and print.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: $record.full_name
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Intake actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: link
+                    props:
+                      href: /patient_intake_responses?record=$record.id
+                      className: text-sm font-medium text-primary underline underline-offset-4
+                    content: Back to All intakes
+                  - type: button
+                    content: Print this intake
+                    variant: outline
+                    size: sm
+                    action: { type: print, orientation: portrait }
+          - type: container
+            props:
+              className: flex max-w-2xl flex-col gap-4 px-5 pb-5 pt-4 text-sm
+            children:
+              - type: text
+                element: p
+                visibility: { media: print }
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Brightwell Clinic · Patient intake
+              - type: container
+                element: section
+                props:
+                  aria-label: About the patient
+                  className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - {
+                      type: text,
+                      element: h2,
+                      props: { className: text-sm font-semibold text-foreground },
+                      content: About the patient,
+                    }
+                  - {
+                      type: text,
+                      element: p,
+                      content: 'Born $record.date_of_birth, aged $record.age',
+                    }
+                  - { type: text, element: p, content: '$record.email · $record.phone' }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: address, isNotEmpty: true } }
+                    content: 'Address: $record.address'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: referral, isNotEmpty: true } }
+                    content: 'Referral: $record.referral'
+              - type: container
+                element: section
+                props:
+                  aria-label: The visit
+                  className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - {
+                      type: text,
+                      element: h2,
+                      props: { className: text-sm font-semibold text-foreground },
+                      content: The visit,
+                    }
+                  - { type: text, element: p, content: 'Reason for visit: $record.reason' }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: affected_area, isNotEmpty: true } }
+                    content: 'Affected area: $record.affected_area'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: symptoms, isNotEmpty: true } }
+                    content: 'Symptoms: $record.symptoms'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: pain_level, isNotEmpty: true } }
+                    content: 'Pain level: $record.pain_level ($record.pain_band)'
+                  - {
+                      type: text,
+                      element: p,
+                      content: 'Returning patient: $record.returning_patient',
+                    }
+              - type: container
+                element: section
+                props:
+                  aria-label: Health
+                  className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - {
+                      type: text,
+                      element: h2,
+                      props: { className: text-sm font-semibold text-foreground },
+                      content: Health,
+                    }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: medications, isNotEmpty: true } }
+                    content: 'Current medication: $record.medications'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: medications, isEmpty: true } }
+                    content: 'Current medication: none given'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: allergies, isNotEmpty: true } }
+                    content: 'Allergies: $record.allergies'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: allergies, isEmpty: true } }
+                    content: 'Allergies: none given'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: goals, isNotEmpty: true } }
+                    content: 'Goals: $record.goals'
+              - type: container
+                element: section
+                props:
+                  aria-label: The review
+                  className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - {
+                      type: text,
+                      element: h2,
+                      props: { className: text-sm font-semibold text-foreground },
+                      content: The review,
+                    }
+                  - {
+                      type: text,
+                      element: p,
+                      content: 'Status: $record.status, priority $record.priority',
+                    }
+                  - type: text
+                    element: p
+                    visibility: { record: { field: assignee, isNotEmpty: true } }
+                    content: 'Practitioner: $record.assignee'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: assignee, isEmpty: true } }
+                    content: 'Practitioner: not assigned yet'
+                  - type: text
+                    element: p
+                    visibility: { record: { field: review_note, isNotEmpty: true } }
+                    content: 'Review note: $record.review_note'

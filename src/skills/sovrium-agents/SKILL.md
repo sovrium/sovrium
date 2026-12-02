@@ -15,7 +15,7 @@ Run the core loop from `sovrium-app` underneath this skill. Manual: `sovrium doc
 
 ## Scope
 
-**Config keys**: `agents[]` (`name`, `role`, `systemPrompt`, `instructions`, `model`, `temperature`, `maxTokens`, `enabled`, `tools`, `approval`, `permissions`, `limits`, `schedule`, `knowledge`, `memory`, `mcp`, `skills`, `description`); the `ai-chat` component and its conversation parts; the seven `ai-*` field types; `type: ai` automation actions (`generate`, `classify`, `extract`, `transcribe`, `agent`); `aiAccess` on tables, automations and action templates; `visibility: { runtime: ai }`. Every option: `references/agent-options.generated.md`, or `sovrium docs config agents[].<key>`.
+**Config keys**: `agents[]` (`name`, `role`, `systemPrompt`, `instructions`, `temperature`, `maxTokens`, `enabled`, `tools`, `approval`, `permissions`, `limits`, `schedule`, `knowledge`, `memory`, `mcp`, `skills`, `description`); the `ai-chat` component and its conversation parts; the seven `ai-*` field types; `type: ai` automation actions (`generate`, `classify`, `extract`, `transcribe`, `agent`); `aiAccess` on tables, automations and action templates; `visibility: { runtime: ai }`. Every option: `references/agent-options.generated.md`, or `sovrium docs config agents[].<key>`.
 
 **Environment the operator sets**: the provider and model (`AI_PROVIDER`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`), where a call may go (`ECO_AI_PROVIDER_PRECEDENCE`), chat limits (`AI_CHAT_*`), retention (`AI_MEMORY_*`), retrieval tuning (`AI_RAG_*`), speech (`STT_*`), the app's MCP server (`MCP_ENABLED`) and the external servers agents may call (`MCP_CLIENT_SERVERS`). Never in the config, and there is no top-level `ai` key.
 

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { goesWhereWritten } from '@/domain/kernel/url/action-address-pin'
 import {
   appendToastDismissControl,
   appendToastMessage,
@@ -76,6 +77,20 @@ function createActionButton(toast: Element, label: string, url: string): HTMLBut
   return actionBtn
 }
 
+/**
+ * The toast's own control: the action button that posts to `actionUrl` — none
+ * for an address nothing may be posted to — or, with no `actionUrl`, a Retry.
+ */
+function appendToastControl(toast: Element, options: ToastOptions): void {
+  const { actionLabel, actionUrl, retry } = options
+  if (!actionLabel) return
+  if (actionUrl) {
+    if (goesWhereWritten(actionUrl)) {
+      toast.appendChild(createActionButton(toast, actionLabel, actionUrl))
+    }
+  } else if (retry) appendToastRetry(toast, { label: actionLabel, run: retry })
+}
+
 export function showToast(message: string, options: ToastOptions = {}): Element {
   const container = ensureToastContainer()
   const toast = document.createElement('div')
@@ -93,11 +108,7 @@ export function showToast(message: string, options: ToastOptions = {}): Element 
   // element's `textContent` and merges with a bare text node.
   appendToastMessage(toast, message)
 
-  if (options.actionLabel && options.actionUrl) {
-    toast.appendChild(createActionButton(toast, options.actionLabel, options.actionUrl))
-  } else if (options.actionLabel && options.retry) {
-    appendToastRetry(toast, { label: options.actionLabel, run: options.retry })
-  }
+  appendToastControl(toast, options)
 
   // Dismissal is the shared policy, never a local rule: an explicit `duration`
   // wins, an error/destructive toast persists, a toast that really rendered an

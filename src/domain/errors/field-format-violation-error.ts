@@ -13,8 +13,10 @@
  * (`record-write-values-validation.ts`), so the refusal is the same whatever
  * the road.
  *
- * The records API answers it `422 VALIDATION_ERROR`, the first violation's
- * field and sentence at the top and every violation in `errors`; the MCP tools
+ * The records API answers it `VALIDATION_ERROR`, the first violation's field
+ * and sentence at the top and every violation in `errors`, with its `status`:
+ * 422 for a malformed format, 400 when every value is a number its column
+ * cannot hold (a fraction for a whole-number column); the MCP tools
  * answer it as invalid params; an automation step fails its run with its
  * message. Its messages name a column of the app's own config and never echo
  * the value (S4). It carries no `cause`: nothing failed underneath it.
@@ -32,8 +34,10 @@ export class FieldFormatViolationError extends Error {
   readonly _tag = 'FieldFormatViolationError'
   readonly field: string
   readonly violations: readonly FieldFormatViolationEntry[]
+  /** The status the records API answers it with. */
+  readonly status: 400 | 422
 
-  constructor(violations: readonly FieldFormatViolationEntry[]) {
+  constructor(violations: readonly FieldFormatViolationEntry[], status: 400 | 422 = 422) {
     super(violations[0]?.message ?? 'A value does not match its field format')
     // eslint-disable-next-line functional/no-expression-statements -- Required for Error subclass
     this.name = 'FieldFormatViolationError'
@@ -41,6 +45,8 @@ export class FieldFormatViolationError extends Error {
     this.field = violations[0]?.field ?? ''
     // eslint-disable-next-line functional/no-expression-statements -- Required for Error subclass
     this.violations = violations
+    // eslint-disable-next-line functional/no-expression-statements -- Required for Error subclass
+    this.status = status
   }
 }
 

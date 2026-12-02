@@ -7,10 +7,12 @@
 
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
-import { ssoProviderForEmail } from '@/domain/models/app/auth/sso/sso-service'
+import { ssoProviderForEmail, ssoProvidersOn } from '@/domain/models/app/auth/sso/sso-service'
 import { resolveEnvInString } from '@/domain/models/app/env-reference-service'
+import { notFoundError } from '../auth-not-found'
 import { loopbackRequestOrigin } from './loopback-origin'
 import { provisionRole } from './sso-account-hooks'
+import { holdSamlErrorAddress, isSignOnEnd, normaliseRefusedSignOn } from './sso-refused-answer'
 import type { SsoPluginContext } from '../sso-origins'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
@@ -29,14 +31,28 @@ import type { BetterAuthPlugin } from 'better-auth'
  *
  * `domainVerification` is switched on only for its effect on configured
  * providers: the plugin then treats a provider as authoritative for its
- * `domains`, which is what lets it link an existing account whose address is on
- * one of them, and refuse to link any other (account-takeover guard).
+ * `domains`, so an existing account whose address is on one of them may be
+ * linked, and no other.
+ *
+ * `trustEmailVerified` stays off: it would let a provider's `email_verified`
+ * flag alone link any existing account it names, on any domain. A provider
+ * attaches only to accounts on its own `domains`, and under
+ * `allowedEmailDomains` its proof (a verified claim read from its validated
+ * token, or a SAML provider's signed assertion, for its own `domains` only) is
+ * judged in `provider-proof-gate.ts`, on every road, by where the address came
+ * from.
  */
 
 export { guardSsoAccountLink, refuseClosedSsoSignUp } from './sso-account-hooks'
 
-/** The endpoints that would let HTTP mutate or enumerate the providers. */
+/**
+ * The endpoints removed from the plugin: those that would let HTTP mutate or
+ * enumerate the providers, and the callback without a provider id
+ * (`/sso/callback`), so every sign-on through a provider ends at its own
+ * callback or assertion consumer and the session it opens names its provider.
+ */
 const MANAGEMENT_ENDPOINTS = new Set([
+  'callbackSSOShared',
   'registerSSOProvider',
   'listSSOProviders',
   'getSSOProvider',
@@ -152,6 +168,31 @@ const guardSignInTarget = (providers: readonly SsoProvider[]) =>
     }
   })
 
+/**
+ * Whether a path is one of a provider's own addresses that a sign-on reaches:
+ * its OIDC callback, its SAML metadata or its SAML assertion consumer.
+ */
+const isProviderAddress = (path: string | undefined): boolean =>
+  path === '/sso/saml2/sp/metadata' ||
+  (path ?? '').startsWith('/sso/saml2/sp/acs/') ||
+  (path ?? '').startsWith('/sso/callback/')
+
+/**
+ * Before a provider's address runs: its provider (the `providerId` of the
+ * query or of the path) must be one that is declared and on, else 404 with the
+ * body of an address that does not exist, rather than the plugin's database
+ * lookup for providers registered at runtime, which Sovrium never stores. A
+ * callback reached so started no sign-on here, so there is no error address
+ * to send it back to.
+ */
+const guardProviderAddress = (providers: readonly SsoProvider[]) =>
+  createAuthMiddleware(async (ctx) => {
+    const fromQuery = (ctx.query as { readonly providerId?: unknown } | undefined)?.providerId
+    const fromPath = (ctx.params as { readonly providerId?: unknown } | undefined)?.providerId
+    const providerId = typeof fromPath === 'string' ? fromPath : fromQuery
+    if (!providers.some((provider) => provider.id === providerId)) throw notFoundError()
+  })
+
 const RETURN_FIELDS = ['callbackURL', 'errorCallbackURL', 'newUserCallbackURL'] as const
 
 /**
@@ -194,14 +235,37 @@ const loadSsoPackage = (): typeof SsoPackage =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred load, see above
   require('@better-auth/sso') as typeof SsoPackage
 
-/** Build the SSO plugin for the declared providers; `[]` when there are none. */
+/**
+ * One answer for a sign-on refused for its account, whichever check refused it
+ * (`sso-refused-answer.ts`): the error address held before the sign-on ends,
+ * the refusal rewritten after.
+ */
+const REFUSED_ANSWER_HOOKS = {
+  before: {
+    matcher: (ctx: { readonly path?: string }) => isSignOnEnd(ctx.path),
+    handler: createAuthMiddleware(holdSamlErrorAddress),
+  },
+  after: {
+    matcher: (ctx: { readonly path?: string }) => isSignOnEnd(ctx.path),
+    handler: createAuthMiddleware(normaliseRefusedSignOn),
+  },
+} as const
+
+/**
+ * Build the SSO plugin for the declared providers that are on; `[]` when none
+ * is declared. A provider whose `$env.` values are not all set is off
+ * (`isSsoProviderOn`): it is left out of `defaultSSO` and of the sign-in guard,
+ * so its sign-in, its callbacks, its assertion consumer and its metadata answer
+ * as for a provider never declared, and it reaches nothing.
+ */
 export const buildSsoPlugin = (
   authConfig: Auth | undefined,
   context: SsoPluginContext,
   writeUserRole?: AuthHookPolicies['writeUserRole']
 ) => {
-  const providers = authConfig?.sso ?? []
-  if (authConfig === undefined || providers.length === 0) return []
+  const declared = authConfig?.sso ?? []
+  if (authConfig === undefined || declared.length === 0) return []
+  const providers = ssoProvidersOn(declared, context.envLookup)
   const { sso } = loadSsoPackage()
   const plugin = sso({
     defaultSSO: providers.map((provider) => toDefaultSso(provider, context)),
@@ -210,6 +274,7 @@ export const buildSsoPlugin = (
     provisionUserOnEveryLogin: true,
     organizationProvisioning: { disabled: true },
     providersLimit: 0,
+    trustEmailVerified: false,
   })
   // The overloads type the plugin without its `init` and `hooks`, which it
   // does carry at runtime; read them through Better Auth's own plugin shape.
@@ -224,6 +289,10 @@ export const buildSsoPlugin = (
       hooks: {
         ...hooks,
         before: [
+          {
+            matcher: (ctx: { readonly path?: string }) => isProviderAddress(ctx.path),
+            handler: guardProviderAddress(providers),
+          },
           ...(hooks?.before ?? []),
           {
             matcher: (ctx: { readonly path?: string }) => ctx.path === '/sign-in/sso',
@@ -234,7 +303,9 @@ export const buildSsoPlugin = (
               ctx.path === '/sign-in/sso' || (ctx.path ?? '').startsWith('/sso/'),
             handler: baseUrlFromLoopbackHost,
           },
+          REFUSED_ANSWER_HOOKS.before,
         ],
+        after: [...(hooks?.after ?? []), REFUSED_ANSWER_HOOKS.after],
       },
     },
   ]

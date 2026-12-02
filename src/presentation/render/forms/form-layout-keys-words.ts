@@ -10,7 +10,7 @@ import type { FormLayoutKeys } from './form-layout-keys'
 import type { Form } from '@/domain/models/app/forms'
 import type { Languages } from '@/domain/models/app/languages'
 
-/** A form's layout keys, with its save bar worded in `lang` when it asks for one. */
+/** A form's layout keys, with its save bar and its copy box worded in `lang` when it asks for them. */
 export const formLayoutKeys = (
   form: Form,
   lang: string,
@@ -24,4 +24,18 @@ export const formLayoutKeys = (
       discard: resolveInterpreterString('form.discard', lang, languages),
     },
   }),
+  ...answerCopyLabelOf(form, lang, languages),
 })
+
+/**
+ * The words of the box asking for a copy of the answers, on a form offering
+ * `answerCopy` to this respondent (taken out for anyone it is not offered to).
+ */
+export const answerCopyLabelOf = (
+  form: Pick<Form, 'answerCopy'>,
+  lang: string | undefined,
+  languages: Languages | undefined
+): { readonly answerCopyLabel?: string } =>
+  form.answerCopy !== true
+    ? {}
+    : { answerCopyLabel: resolveInterpreterString('form.answerCopyOffer', lang, languages) }

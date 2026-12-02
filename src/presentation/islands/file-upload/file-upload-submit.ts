@@ -22,11 +22,21 @@
  * oversized file, a storage failure) it dispatches the configured `onError`
  * toast through the same toast path the action-executor injects.
  *
+ * The upload is a write of the page like any other: it is sent with a mutation
+ * id and its answer is handed to the page's write entry point, so an element
+ * reading the files stored shows the new one with no `refetch` line.
+ *
  * No new effects/toast mechanism is introduced — `applyFetchSuccessEffects`
  * (action-executor) and `renderToast` (the shipped island toast) are reused.
  */
 
+import { goesWhereWritten } from '@/domain/kernel/url/action-address-pin'
 import { runSuccessOutcome } from '../runtime/action-outcome'
+import {
+  MUTATION_ID_HEADER,
+  announceWrite,
+  sendMutationId,
+} from '../runtime/automation-press-headers'
 import { warnInBrowser } from '../runtime/client-log'
 import {
   applyFetchSuccessEffects,
@@ -39,6 +49,20 @@ import type {
   FetchSuccessResponse,
   FetchToastResponse,
 } from '@/domain/models/app/pages/components/action'
+
+/**
+ * The page's announced writes, heard here as well: a page whose only island
+ * is an upload loads no write runtime, so an upload or a removal of her own
+ * picture, answered with no table, would leave what the server drew and what
+ * the page fills from her session (her avatar) as it stood. What it changed is
+ * drawn again (`runtime/apply-write-answer-drawn.ts`, loaded on the first
+ * write), once per write, whoever else on the page heard it.
+ */
+globalThis.document?.addEventListener('sovrium:crud-success', (event) => {
+  void import('../runtime/apply-write-answer-drawn')
+    .then((drawn) => drawn.redrawAnnounced((event as CustomEvent<undefined>).detail))
+    .catch(() => undefined)
+})
 
 export interface UploadSubmitConfig {
   /** The resolved upload destination URL (the bucket files endpoint). */
@@ -84,10 +108,24 @@ export async function submitUpload(
   const body = new FormData()
   files.forEach((file) => body.append('file', file))
   try {
-    const res = await fetch(config.url, { method: 'POST', body, credentials: 'include' })
+    // An address nothing may be sent to fails as an unreachable server does.
+    if (!goesWhereWritten(config.url)) throw new TypeError()
+    // A write of this site is named, as a page action's is; another site would have to allow the header.
+    const sent: Record<string, string> =
+      new URL(config.url, location.href).origin === location.origin
+        ? { [MUTATION_ID_HEADER]: sendMutationId() }
+        : {}
+    const res = await fetch(config.url, {
+      method: 'POST',
+      body,
+      credentials: 'include',
+      headers: sent,
+    })
     if (res.ok) {
       const answer: unknown = await res.json().catch(() => undefined)
       const { onSuccess } = config
+      // The page hears of the write: what reads the files stored reads again.
+      announceWrite(sent, onSuccess?.reload !== true && res)
       runSuccessOutcome(config.origin, {
         toast: () => renderActionToast(onSuccess, { renderToast }),
         effects: () => applyFetchSuccessEffects(onSuccess, answer),

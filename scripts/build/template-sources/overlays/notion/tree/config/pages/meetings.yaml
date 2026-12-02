@@ -1,0 +1,62 @@
+# Every meeting note, the most recent first: its date, its type, who came and
+# the project it was about. A row opens the note in the drawer, where the notes
+# themselves are written.
+name: meetings
+path: /meetings
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Meeting notes · Larkspur Labs
+  description: Every meeting note, the most recent first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Meeting notes
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: meeting-notes-toolbar
+              - type: table
+                rowHeight: short
+                dataSource:
+                  table: meeting_notes
+                  bindTo: meeting-notes-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Title, frozen: true }
+                  - { field: meeting_at, label: Date, format: datetime }
+                  - { field: kind, label: Type }
+                  - { field: attendees, label: Attendees }
+                  - { field: project, label: Project }
+                  - { field: dial_in, label: Dial-in }
+                  - { field: created_by, label: Written by, visible: hidden }
+                summary:
+                  - { field: title, function: count, label: Notes }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: meeting_notes-record
+                emptyMessage: No meeting notes yet.
+                emptyDescription: Write the first one with New note after your next meeting.
+                noMatchMessage: No notes match these filters.
+              - $ref: ./_meeting_notes-record.yaml

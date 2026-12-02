@@ -20,8 +20,17 @@ import {
   resolveInterpreterStringOverrides,
   resolveTranslationPattern,
 } from '@/domain/models/app/languages/translation-resolver'
-import { authFormStringPrefixes } from '@/presentation/design/auth-form-types'
-import type { AuthFormRenderContext } from './auth-form-action'
+import {
+  authFormStringPrefixes,
+  keyRefusalsByCode,
+  type ClaimedDomains,
+} from '@/presentation/design/auth-form-types'
+import {
+  successPageOf,
+  type AuthFormAction,
+  type AuthFormRenderContext,
+  type AuthSuccessPageView,
+} from './auth-form-action'
 import type { ElementProps } from './html-element-renderer'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -85,13 +94,27 @@ export function authFormExtras(
 }
 
 /**
- * The engine words an enrolment screen draws whatever the language: its one
- * sentence of guidance. Sent always, rather than only where they differ from
+ * The engine words a form draws whatever the language: an enrolment screen's
+ * one sentence of guidance, a sign-up's « check your email » and its refusals
+ * (a sign-up never shows the server's own sentence). Sent always, rather than only where they differ from
  * English, so the lazy form carries no English copy of them.
  */
 const ALWAYS_SENT: Readonly<Record<string, readonly string[]>> = {
-  enableTwoFactor: ['twoFactor.scanHint', 'twoFactor.codesHint'],
-  regenerateBackupCodes: ['twoFactor.codesHint'],
+  enableTwoFactor: [
+    'twoFactor.scanHint',
+    'twoFactor.codesHint',
+    'twoFactor.recoveryCodes',
+    'twoFactor.codesSaved',
+  ],
+  regenerateBackupCodes: ['twoFactor.codesHint', 'twoFactor.recoveryCodes', 'twoFactor.codesSaved'],
+  signup: [
+    'auth.checkEmail',
+    'auth.userExists',
+    'auth.signUpClosed',
+    'auth.signUpFailed',
+    'auth.passwordBreached',
+    'auth.passwordCheckUnavailable',
+  ],
 }
 
 /** The island's words in the page language: those differing from English, and the always-sent ones. */
@@ -109,4 +132,50 @@ export function authFormUiStrings(
     (key) => [key, resolveInterpreterString(key, lang ?? languages?.default, languages)] as const
   )
   return always.length === 0 ? overrides : { ...overrides, ...Object.fromEntries(always) }
+}
+
+/**
+ * The island's words, and the page its form gives way to once sent: the one the
+ * form declares (`onSuccess.type: 'successPage'`), else, for a `setNewPassword`
+ * form that moves no one on, one status message saying the password is set,
+ * with a link to the app's sign-in page when it declares one. The spent form is
+ * not drawn again: its token cannot be used twice. A sign-up form of an app
+ * claiming domains carries them (`claimed`), with the sentence said under the
+ * address of one of them, whose sign-up asks no password.
+ */
+export function authFormWords(
+  method: string,
+  action: AuthFormAction,
+  redirectUrl: string | undefined,
+  context: AuthFormRenderContext
+): {
+  readonly uiStrings?: Readonly<Record<string, string>>
+  readonly successPage?: AuthSuccessPageView
+  readonly claimed?: ClaimedDomains
+} {
+  const { lang, languages } = context
+  const word = (key: string) => resolveInterpreterString(key, lang ?? languages?.default, languages)
+  const uiStrings = keyRefusalsByCode(authFormUiStrings(method, lang, languages))
+  const declared = successPageOf(action)
+  const domains = method === 'signup' ? action._claimedDomains : undefined
+  if (domains !== undefined) {
+    return {
+      uiStrings,
+      successPage: declared,
+      claimed: Object.fromEntries(
+        domains.map((domain) => [
+          domain,
+          word('auth.claimedDomainHint').replaceAll('{domain}', () => domain),
+        ])
+      ),
+    }
+  }
+  if (method !== 'setNewPassword' || redirectUrl !== undefined)
+    return { uiStrings, successPage: declared }
+  const message = word('auth.passwordSet')
+  const link =
+    action._loginPage === undefined
+      ? undefined
+      : { href: action._loginPage, label: word('auth.signInLink') }
+  return { uiStrings, successPage: declared ?? { message, ...(link !== undefined && { link }) } }
 }

@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { BaseFieldSchema } from '../base-field'
+import { AiReviewSchema } from './ai-review'
 
 /**
  * AI Translate Field
@@ -86,39 +87,12 @@ export const AiTranslateFieldSchema = BaseFieldSchema.pipe(
         })
       )
     ),
-    model: Schema.optional(
-      Schema.String.pipe(
-        Schema.annotate({
-          description: 'AI model override (e.g., gpt-4o, claude-sonnet)',
-        }),
-        Schema.check(
-          Schema.isMinLength(1, {
-            message: 'AI field model override must be a non-empty string',
-          })
-        )
-      )
-    ),
-    temperature: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Temperature override (0 to 1) for controlling translation creativity',
-        }),
-        Schema.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(1))
-      )
-    ),
-    maxTokens: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Maximum tokens for AI response',
-        }),
-        Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
-      )
-    ),
     computeOn: Schema.Literals(['create', 'update', 'both']).pipe(
       Schema.annotate({
         description: 'When to compute the AI field: on record creation, update, or both',
       })
     ),
+    review: Schema.optional(AiReviewSchema),
   }),
   Schema.annotate({
     identifier: 'AiTranslateField',
@@ -142,7 +116,6 @@ export const AiTranslateFieldSchema = BaseFieldSchema.pipe(
         targetLanguage: 'de',
         prompt:
           'Translate the following product description to German. Use formal tone (Sie) and metric units.',
-        temperature: 0.3,
         computeOn: 'both',
       },
     ],

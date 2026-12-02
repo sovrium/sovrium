@@ -1,0 +1,109 @@
+# The workflows of this app: each one's trigger, whether it is on, and what
+# it still needs before it can run.
+#
+# The list reads the platform's own record of the workflows declared in
+# config/automations/, so it is never out of date and never written by hand.
+# A workflow `sovrium import` brings in arrives switched off, with a To set
+# column naming what to fill in (a connection variable, a value the export
+# did not carry). Fill those in, set `enabled: true` in its file, restart, and
+# it reads On here. Admins only: the list names every workflow's internals.
+name: workflows
+path: /workflows
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Workflows · Birch & Co
+  description: Each workflow of this app, its trigger, its state and what it still needs.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Workflows
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Each workflow is a trigger and the steps after it, declared in config/automations/. A workflow that is Off runs nothing. To switch one on, set what its description names, change enabled to true in its file, and restart. The To set column lists what a workflow you imported still needs.
+              - type: table
+                props:
+                  aria-label: Workflows
+                dataSource:
+                  system:
+                    endpoint: /api/admin/automations
+                    rowsKey: items
+                    idKey: name
+                columns:
+                  - { field: label, label: Workflow, frozen: true }
+                  - { field: name, label: File }
+                  - { field: triggers, label: Trigger }
+                  - field: state
+                    label: State
+                    # Off is quieter than On: a switched-off workflow runs nothing.
+                    cellStyle:
+                      - { when: { eq: active }, className: font-medium text-foreground }
+                      - { when: { eq: paused }, className: text-muted-foreground }
+                      - { when: { eq: disabled }, className: text-muted-foreground }
+                    valueLabels:
+                      active: 'On'
+                      paused: Paused
+                      disabled: 'Off'
+                  - { field: placeholders, label: To set }
+                emptyMessage: No workflow yet.
+                emptyDescription: Declare one in config/automations/, or bring yours with sovrium import ./Zapfile.json.
+              # The outside MCP servers the assistant names, and whether each is
+              # connected: read from the platform's own status, so it is never
+              # out of date. A server the operator has not declared yet is listed
+              # as Not declared, with what to set.
+              - type: text
+                element: h2
+                props:
+                  className: pt-2 text-sm font-semibold text-foreground
+                content: Outside tools
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: The assistant can use the shop platform's tools, to check a payment, a refund or a product's stock. It starts without them until the shop is declared in MCP_CLIENT_SERVERS, with its key in MCP_AUTH_TOKEN_SHOP.
+              - type: table
+                props:
+                  aria-label: Outside tools
+                dataSource:
+                  system:
+                    endpoint: /api/ai/mcp/client/status
+                    rowsKey: servers
+                    idKey: name
+                columns:
+                  - { field: name, label: Server, frozen: true }
+                  - field: status
+                    label: State
+                    valueLabels:
+                      connected: Connected
+                      undeclared: Not declared yet
+                      unavailable: Unreachable
+                      refused: Address refused
+                      error: Not answering as an MCP server
+                  - { field: toolCount, label: Tools }
+                  - { field: reason, label: Why }
+                emptyMessage: No outside server.
+                emptyDescription: Name one in an agent's mcp.servers, and declare it in MCP_CLIENT_SERVERS.

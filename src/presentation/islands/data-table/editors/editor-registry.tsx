@@ -88,6 +88,8 @@ const WIDGET_EDITORS: Record<FieldWidget, EditorComponent | null> = {
   rating: RENDERED_AS_A_LIVE_CONTROL,
 
   button: HOLDS_NO_VALUE_TO_EDIT,
+  // A sheet is edited on a page by a spreadsheet component, never in a cell.
+  none: HOLDS_NO_VALUE_TO_EDIT,
 
   text: HANDLED_BY_LEGACY_EDITOR,
   textarea: HANDLED_BY_LEGACY_EDITOR,

@@ -1,0 +1,41 @@
+# sovrium-library: block/not-found-centered@0.47.1
+# sovrium-library-params: ctaHref=%24t%3AnotFound.ctaHref&ctaLabel=%24t%3AnotFound.cta&headline=%24t%3AnotFound.headline&secondaryHref=%24t%3AnotFound.secondaryHref&secondaryLabel=%24t%3AnotFound.secondary&subheadline=%24t%3AnotFound.subheadline
+name: not-found-centered
+type: container
+element: div
+props:
+  className: 'px-5 py-14 sm:px-8 sm:py-20 lg:px-16 lg:py-24 flex min-h-[70vh] items-center justify-center'
+children:
+  - type: flex
+    props:
+      className: flex flex-col mx-auto max-w-2xl items-center gap-4 text-center
+    children:
+      - type: text
+        element: span
+        props:
+          className: font-mono text-sm text-muted-foreground
+        content: '404'
+      - type: text
+        element: h1
+        props:
+          className: 'text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]'
+        content: $t:notFound.headline
+      - type: text
+        element: p
+        props:
+          className: text-lg text-pretty text-muted-foreground sm:text-xl max-w-md
+        content: $t:notFound.subheadline
+      - type: flex
+        props:
+          className: flex flex-col gap-3 sm:flex-row sm:items-center mt-4 w-full sm:w-auto sm:justify-center
+        children:
+          - type: link
+            props:
+              href: $t:notFound.ctaHref
+              className: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] no-underline hover:no-underline focus-visible:no-underline border-primary bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground h-10 px-4 text-sm'
+            content: $t:notFound.cta
+          - type: link
+            props:
+              href: $t:notFound.secondaryHref
+              className: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] no-underline hover:no-underline focus-visible:no-underline border-border-strong bg-card text-foreground hover:bg-muted hover:text-foreground h-10 px-4 text-sm'
+            content: $t:notFound.secondary

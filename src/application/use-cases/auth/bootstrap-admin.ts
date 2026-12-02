@@ -11,9 +11,13 @@ import {
   type AuthDatabaseError,
 } from '@/application/ports/repositories/auth/auth-repository'
 import { AccountProvisioner } from '@/application/ports/services/account-provisioner'
+import { BreachedPasswordList } from '@/application/ports/services/breached-password-list'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { getStrategy } from '@/domain/models/app/auth'
+import { restrictsEmailDomains } from '@/domain/models/app/auth/allowed-email-domains-service'
+import { rejectsBreachedPasswords } from '@/domain/models/app/auth/breached-password-service'
+import { isUnreachableAddress } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { PLATFORM_SSO_PROVIDER_ID } from '@/domain/models/process-env/platform-sso'
 import { Logger } from '@/infrastructure/logging/logger'
 import {
@@ -143,6 +147,15 @@ const createAdminUser = (
   })
 
 /**
+ * Whether the bootstrap account waits for its owner to verify the address: only
+ * when the strategy WRITES it. Under `allowedEmailDomains` it never waits, since
+ * the operator wrote the address in the environment, so it counts as proved.
+ */
+const bootstrapAwaitsVerification = (app: App): boolean =>
+  !restrictsEmailDomains(app.auth) &&
+  (getStrategy(app.auth, 'emailAndPassword')?.requireEmailVerification ?? false)
+
+/**
  * Validate admin bootstrap configuration
  * Returns Effect that succeeds if valid, fails with validation error otherwise
  */
@@ -151,7 +164,8 @@ const validateBootstrapConfig = (
 ): Effect.Effect<void, InvalidEmailError | WeakPasswordError, Logger> =>
   Effect.gen(function* () {
     const logger = yield* Logger
-    if (!isValidEmail(config.email)) {
+    // A configured account at an address nobody can reach is no account at all.
+    if (!isValidEmail(config.email) || isUnreachableAddress(config.email)) {
       yield* logger.debug('[bootstrap-admin] invalid email format', { email: config.email })
       return yield* new InvalidEmailError({ email: config.email })
     }
@@ -219,16 +233,25 @@ export const createAdminAccount = (
   app: App,
   config: AdminBootstrapConfig
 ): Effect.Effect<
-  { readonly alreadyExists: boolean; readonly userId?: string },
+  {
+    readonly alreadyExists: boolean
+    readonly userId?: string
+    /** Under `rejectBreachedPasswords`, the new account's password is in the breach list. */
+    readonly passwordBreached?: boolean
+  },
   InvalidEmailError | WeakPasswordError | BootstrapDatabaseError | AuthDatabaseError,
-  AccountProvisioner | AuthRepository | Logger
+  AccountProvisioner | AuthRepository | BreachedPasswordList | Logger
 > =>
   Effect.gen(function* () {
     yield* validateBootstrapConfig(config)
     const accounts = yield* AccountProvisioner
-    const emailAndPasswordStrategy = getStrategy(app.auth, 'emailAndPassword')
-    const requireEmailVerification = emailAndPasswordStrategy?.requireEmailVerification ?? false
-    return yield* createAdminUser(accounts, config, requireEmailVerification)
+    const requireEmailVerification = bootstrapAwaitsVerification(app)
+    const created = yield* createAdminUser(accounts, config, requireEmailVerification)
+    // The operator's own act on the machine, as `AUTH_ADMIN_PASSWORD` is: a
+    // breached password is never refused here, only reported for a warning.
+    if (created.alreadyExists || !rejectsBreachedPasswords(app.auth)) return created
+    const verdict = yield* (yield* BreachedPasswordList).check(yield* ProcessEnv, config.password)
+    return verdict === 'breached' ? { ...created, passwordBreached: true } : created
   }).pipe(Effect.withSpan('auth.create-admin-account'))
 
 /**
@@ -242,7 +265,9 @@ const seedPlatformAdmin = (
 ): Effect.Effect<void, InvalidEmailError | BootstrapDatabaseError, AccountProvisioner | Logger> =>
   Effect.gen(function* () {
     const logger = yield* Logger
-    if (!isValidEmail(seed.email)) return yield* new InvalidEmailError({ email: seed.email })
+    if (!isValidEmail(seed.email) || isUnreachableAddress(seed.email)) {
+      return yield* new InvalidEmailError({ email: seed.email })
+    }
     const accounts = yield* AccountProvisioner
     yield* accounts
       .createBoundUser({
@@ -271,8 +296,7 @@ const seedPasswordAdmin = (
     const logger = yield* Logger
     yield* validateBootstrapConfig(config)
     const accounts = yield* AccountProvisioner
-    const emailAndPasswordStrategy = getStrategy(app.auth, 'emailAndPassword')
-    const requireEmailVerification = emailAndPasswordStrategy?.requireEmailVerification ?? false
+    const requireEmailVerification = bootstrapAwaitsVerification(app)
     const { alreadyExists, userId } = yield* createAdminUser(
       accounts,
       config,

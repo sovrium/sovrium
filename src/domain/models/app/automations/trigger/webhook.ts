@@ -65,10 +65,18 @@ const WebhookAuthSchema = Schema.Struct({
    * through `auth.apiKeys`, and the run knows who called (`trigger.user`).
    * A caller without one is answered 404, as if the webhook did not exist.
    */
-  type: Schema.Literals(['bearer', 'apiKey', 'hmac', 'basic', 'session', 'projectKey']).pipe(
+  type: Schema.Literals([
+    'bearer',
+    'apiKey',
+    'hmac',
+    'basic',
+    'session',
+    'projectKey',
+    'public',
+  ]).pipe(
     Schema.annotate({
       description:
-        "Authentication mechanism for incoming webhooks. 'bearer', 'apiKey', 'hmac' and 'basic' check a shared secret. 'session': the caller must present a Sovrium session cookie or a user's API key in the x-api-key header (auth.apiKeys); the run sees the caller as trigger.user ({ id, role, email, name }), and an anonymous caller is answered 404 with no run. 'projectKey': only with a `protocol`; each sender presents its own key, looked up in `keyField` of `table`, and the run sees the matching row as trigger.project. A missing or unknown key is answered 401 with no run.",
+        "Authentication mechanism for incoming webhooks. 'bearer', 'apiKey', 'hmac' and 'basic' check a shared secret. 'session': the caller must present a Sovrium session cookie or a user's API key in the x-api-key header (auth.apiKeys); the run sees the caller as trigger.user ({ id, role, email, name }), and an anonymous caller is answered 404 with no run. 'projectKey': only with a `protocol`; each sender presents its own key, looked up in `keyField` of `table`, and the run sees the matching row as trigger.project. A missing or unknown key is answered 401 with no run. 'public': only beside a `path`; any caller may reach the function endpoint, within the rate limit (120 calls a minute per address unless `rateLimit` says otherwise). A function endpoint must say so explicitly: one without `auth` is refused.",
     })
   ),
 
@@ -389,6 +397,42 @@ const WebhookRateLimitSchema = Schema.Struct({
 )
 
 /**
+ * The browser origins a function endpoint (a webhook with a `path`) answers
+ * cross-origin requests from. None declared, no `Access-Control-Allow-Origin`
+ * is ever sent.
+ */
+const WebhookCorsSchema = Schema.Struct({
+  origins: Schema.Array(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "A browser origin allowed to call the function endpoint: an https origin ('https://shop.example.com', a port allowed), 'http://localhost' or 'http://127.0.0.1' with an optional port, or '*' (only beside auth type 'public', since no credential then travels).",
+        examples: ['https://shop.example.com'],
+      }),
+      Schema.check(
+        Schema.isPattern(
+          /^(\*|https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?|http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?)$/
+        )
+      )
+    )
+  ).pipe(
+    Schema.annotate({
+      description:
+        'The origins a browser may call this function endpoint from. A request from any other origin is answered without Access-Control-Allow-Origin, so the browser refuses to hand the answer to the page.',
+      examples: [['https://shop.example.com', 'http://localhost:5173']],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  ),
+}).pipe(
+  Schema.annotate({
+    identifier: 'WebhookCors',
+    title: 'Function Endpoint CORS',
+    description:
+      'Cross-origin access to a function endpoint (a webhook with a `path`). Without it, browsers on other origins cannot read its answers.',
+  })
+)
+
+/**
  * Subscription handshake a provider performs before it delivers events.
  *
  * Meta (Facebook Pages, Lead Ads, Instagram, WhatsApp Cloud) verifies a
@@ -468,6 +512,25 @@ export const WebhookTriggerSchema = Schema.Struct({
       Schema.check(Schema.isMinLength(1))
     )
   ),
+
+  /**
+   * A function endpoint: the webhook is served at `/fn/<path>` and nowhere
+   * else. Cross-field rules (a written `auth`, uniqueness, the headers the
+   * engine owns, the refused companions) are the app validation's.
+   */
+  path: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "Serve this webhook as a function endpoint at /fn/<path> instead of /api/automations/<name>/webhook: one to eight lowercase segments of letters, digits and '-', separated by '/', unique across the app. `auth` must be written (type 'public' for an endpoint any caller may reach). Not with respondImmediately, protocol or verification: the caller waits for the answer. A body over 1 MB is answered 413 with no run, and a run still going after 30 seconds is cancelled and answered 504. The answer may not set Set-Cookie, Access-Control-*, Strict-Transport-Security, Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Cross-Origin-Resource-Policy, Cross-Origin-Opener-Policy or Cross-Origin-Embedder-Policy, which the engine owns.",
+        examples: ['quotes/price'],
+      }),
+      Schema.check(Schema.isPattern(/^[a-z0-9-]+(\/[a-z0-9-]+){0,7}$/))
+    )
+  ),
+
+  /** Browser origins a function endpoint answers cross-origin requests from */
+  cors: Schema.optional(WebhookCorsSchema),
 
   method: Schema.Union([
     Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),

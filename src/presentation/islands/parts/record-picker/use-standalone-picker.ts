@@ -8,7 +8,7 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 import { isAtLinkCap } from '../../runtime/picker-contract'
 import { createRelatedRecord, fetchCandidatePage } from '../record-candidates'
-import { useCandidateSearch } from '../use-candidate-search'
+import { candidateReads, useCandidateSearch } from '../use-candidate-search'
 import { CREATE_KEY, usePickerCreate } from '../use-picker-create'
 import type { ListboxCandidate } from '../option-listbox'
 import type { CandidateScope } from '../record-candidates'
@@ -78,7 +78,11 @@ function useScopedSearch(
       }),
     [table, displayField, scopeKey]
   )
-  return useCandidateSearch(fetchCandidates, `${table}:${displayField ?? ''}:${scopeKey}`)
+  return useCandidateSearch(
+    fetchCandidates,
+    `${table}:${displayField ?? ''}:${scopeKey}`,
+    candidateReads(table, displayField)
+  )
 }
 
 /**

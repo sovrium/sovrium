@@ -257,7 +257,7 @@ jobs:
           # Opt into the deterministic dev key so boot reaches the CSS route.
           SOVRIUM_ALLOW_DEV_KEY: '1'
         run: |
-          PORT=3210 ./sovrium-darwin-arm64 start src/templates/landing-page/app.yaml &
+          PORT=3210 ./sovrium-darwin-arm64 start src/templates/hello-world/app.yaml &
           SERVER_PID=$!
           CSS=""
           for _ in $(seq 1 30); do
@@ -398,7 +398,7 @@ jobs:
           # Opt into the deterministic dev key so boot reaches the CSS route.
           SOVRIUM_ALLOW_DEV_KEY: '1'
         run: |
-          PORT=3210 ./sovrium-linux-x64 start src/templates/landing-page/app.yaml &
+          PORT=3210 ./sovrium-linux-x64 start src/templates/hello-world/app.yaml &
           SERVER_PID=$!
           CSS=""
           for _ in $(seq 1 30); do
@@ -571,9 +571,13 @@ jobs:
       # rather than asserted: 7z stores each operand's path AS GIVEN, and the
       # operand here is a bare filename with no directory component, so the
       # `.exe` can only land at the archive root. That is what Scoop's
-      # `"bin": "sovrium-windows-x64.exe"` (scripts/build/scoop/sovrium.json.template)
-      # resolves against, and a wrapper folder would break `scoop install` while
-      # leaving every other job in this workflow green.
+      # `"bin": [["sovrium-windows-x64.exe", "sovrium"]]`
+      # (scripts/build/scoop/sovrium.json.template) resolves against: the first
+      # element is the file at the archive root, the second the name of the
+      # shim Scoop puts on PATH. A wrapper folder would break `scoop install`
+      # while leaving every other job in this workflow green, and a bare file
+      # name with no alias installs a `sovrium-windows-x64` command and no
+      # `sovrium` (#1003). `smoke-windows-install` installs it as a user does.
       #
       # `rm -f` first because `a` ADDS to an existing archive instead of
       # replacing it. The workspace is fresh today, so this only makes the
@@ -1477,6 +1481,7 @@ jobs:
             /scripts/build/sign-tauri-updater.ts
             /desktop/src-tauri/tauri.conf.json
             /install.sh
+            /install.ps1
           sparse-checkout-cone-mode: false
 
       - name: Setup Bun
@@ -1509,7 +1514,7 @@ jobs:
       # embeds the public key (ADR-041 D6). FAIL CLOSED: no key, no release — the
       # key's custody is ADR-036 D8 (a `release` environment secret plus the
       # founder's offline copy); recipe in docs/infrastructure/release/verifying-downloads.md.
-      - name: Sign the CLI archives, the combined checksums and install.sh
+      - name: Sign the CLI archives, the combined checksums and the install scripts
         env:
           SOVRIUM_RELEASE_SIGNING_KEY: ${{ secrets.SOVRIUM_RELEASE_SIGNING_KEY }}
         run: |
@@ -1534,7 +1539,24 @@ jobs:
           # prefers this asset), and `verify-mirrors` compares the two.
           cp install.sh assets/install.sh
           ASSETS+=("assets/install.sh")
+          # Its Windows twin, run as `irm <release>/install.ps1 | iex`.
+          cp install.ps1 assets/install.ps1
+          ASSETS+=("assets/install.ps1")
           bun run scripts/build/sign-asset.ts "${ASSETS[@]}"
+
+      # What `smoke-windows-install` installs from: the signature of the
+      # Windows archive and the signed install.ps1, as they will be published.
+      # The draft release is not readable with that job's read-only token.
+      - name: Hand the Windows install files to the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-install-signed
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            assets/sovrium-${{ steps.version.outputs.version }}-windows-x64.zip.sig
+            assets/install.ps1
+            assets/install.ps1.sig
 
       - name: Download the desktop installers
         if: needs.build-desktop.result == 'success'
@@ -1617,12 +1639,12 @@ jobs:
       # inside `latest.json` (assemble-updater-manifest), and under the same
       # `<payload>.sig` names they would collide with the installers' release
       # signatures above.
-      - name: Upload the signatures and install.sh to the draft release
+      - name: Upload the signatures and the install scripts to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          FILES=(assets/*.sig installers/*.sig assets/install.sh)
+          FILES=(assets/*.sig installers/*.sig assets/install.sh assets/install.ps1)
           gh release upload "${{ github.ref_name }}" "${FILES[@]}" \
             --repo "${{ github.repository }}" --clobber
 
@@ -1634,6 +1656,195 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           path: updater/*.sig
+
+  # ── Smoke-test the Windows installs ─────────────────────────
+  #
+  # Installs this release on a clean Windows machine the two ways a person
+  # does, BEFORE anything is published: through Scoop, from a local bucket
+  # holding the manifest `update-scoop` will push, and through install.ps1.
+  # Each install is then checked from a fresh PATH, read from the registry the
+  # way a new terminal reads it, by running `sovrium --version`,
+  # `sovrium init smoke` and `sovrium validate smoke/app.yaml`. Until this job
+  # existed the first test of a Windows install was a user's own, and it failed:
+  # the Scoop shim was named `sovrium-windows-x64`, not `sovrium` (#1003).
+  #
+  # `publish-release` needs this job, so a red here keeps the release a
+  # recoverable draft and nothing (bucket, tap, `sovrium update`) serves it.
+  #
+  # Everything comes from artifacts: the draft release is not readable with
+  # this job's read-only token. The archive is the one `build-binary-windows`
+  # built; its signature and the signed install.ps1 come from `sign-release`.
+  # No secret enters this job, which is why it may run get.scoop.sh.
+  smoke-windows-install:
+    name: Smoke-test the Windows installs
+    permissions:
+      contents: read
+    needs: [build-binary-windows, sign-release]
+    if: >-
+      ${{ !cancelled()
+      && needs.build-binary-windows.result == 'success'
+      && needs.sign-release.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        # Windows PowerShell 5.1, the shell a person on a stock Windows has.
+        # Its steps set $ErrorActionPreference back to 'Continue' where they
+        # run native commands, so a progress line on stderr is not read as a
+        # failure; every command's exit code is checked instead.
+        shell: powershell
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Read version
+        id: version
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          # .NET's UTF-8 carries no BOM; Windows PowerShell's Out-File would.
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`n")
+
+      - name: Download the Windows archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-archive-windows-x64
+          path: smoke-assets
+
+      - name: Download the signed install files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-install-signed
+          path: smoke-assets
+
+      # The `.sha256` beside the archive, in the release's own format, so
+      # install.ps1 -FromDirectory reads exactly what it would download.
+      - name: Write the archive's checksum
+        run: |
+          $zip = "sovrium-${{ steps.version.outputs.version }}-windows-x64.zip"
+          $hash = (Get-FileHash -LiteralPath "smoke-assets\$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$PWD\smoke-assets\sovrium-${{ steps.version.outputs.version }}-windows-x64.sha256", "$hash  $zip`n")
+          Get-ChildItem smoke-assets | Format-Table Name, Length
+
+      # install.ps1's Ed25519 verifier, run in Windows PowerShell 5.1 itself:
+      # the unit test skips it on a machine without PowerShell.
+      - name: Test install.ps1's signature verifier under Windows PowerShell 5.1
+        run: |
+          $ErrorActionPreference = 'Continue'
+          bun test scripts/build/install-ps1.test.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Python's http.server stands in for the release download, in the SAME
+      # step as the install because the step's processes end with it. A local
+      # bucket must be a git repository: `scoop bucket add` clones it.
+      - name: Install through Scoop from a local bucket
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "sovrium-$version-windows-x64.zip"
+          $bucket = Join-Path $env:RUNNER_TEMP 'sovrium-bucket'
+          New-Item -ItemType Directory -Path "$bucket\bucket" -Force | Out-Null
+          bun run scripts/build/update-scoop-manifest.ts --version $version `
+            --archive "smoke-assets\$zip" `
+            --url "http://127.0.0.1:8765/$zip" `
+            --output "$bucket\bucket\sovrium.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content "$bucket\bucket\sovrium.json"
+          git -C $bucket init -q
+          git -C $bucket -c user.name=smoke -c user.email=smoke@localhost add bucket/sovrium.json
+          git -C $bucket -c user.name=smoke -c user.email=smoke@localhost commit -q -m smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $server = Start-Process -FilePath python -PassThru -WindowStyle Hidden `
+            -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', "$PWD\smoke-assets"
+          $ready = $false
+          for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -Method Head "http://127.0.0.1:8765/$zip" | Out-Null; $ready = $true } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ready) { throw 'The local archive server did not start.' }
+
+          try {
+            # The runner is an administrator, which Scoop's installer refuses
+            # without this switch.
+            Invoke-Expression "& {$(Invoke-RestMethod -UseBasicParsing https://get.scoop.sh)} -RunAsAdmin"
+            $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+            scoop bucket add local $bucket
+            scoop install local/sovrium
+            if ($LASTEXITCODE -ne 0) { throw "scoop install exited $LASTEXITCODE" }
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Run sovrium from a new terminal (Scoop)
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # A new terminal's PATH, from the registry: nothing this job exported.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          $command = Get-Command sovrium -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $command) { throw "No 'sovrium' command on a new terminal's PATH after scoop install." }
+          if ($command.Source -notlike '*\scoop\shims\*') { throw "'sovrium' resolves to $($command.Source), not Scoop's shim." }
+          $version = & sovrium --version
+          if ($LASTEXITCODE -ne 0) { throw "sovrium --version exited $LASTEXITCODE" }
+          if ("$version" -notmatch [regex]::Escape("${{ steps.version.outputs.version }}")) { throw "sovrium --version printed '$version'" }
+          Set-Location $env:RUNNER_TEMP
+          sovrium init scoop-smoke
+          if ($LASTEXITCODE -ne 0) { throw "sovrium init exited $LASTEXITCODE" }
+          sovrium validate scoop-smoke/app.yaml
+          if ($LASTEXITCODE -ne 0) { throw "sovrium validate exited $LASTEXITCODE" }
+          scoop uninstall sovrium
+          if ($LASTEXITCODE -ne 0) { throw "scoop uninstall exited $LASTEXITCODE" }
+
+      # The signature path, not only the checksum: the archive is changed AND
+      # its checksum rewritten to match, so only the signature can catch it.
+      - name: install.ps1 refuses an archive the release did not sign
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "sovrium-$version-windows-x64.zip"
+          $tampered = Join-Path $env:RUNNER_TEMP 'tampered'
+          $target = Join-Path $env:RUNNER_TEMP 'tampered-install'
+          New-Item -ItemType Directory -Path $tampered -Force | Out-Null
+          Copy-Item "smoke-assets\$zip", "smoke-assets\$zip.sig" -Destination $tampered
+          [System.IO.File]::AppendAllText("$tampered\$zip", 'x')
+          $hash = (Get-FileHash -LiteralPath "$tampered\$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$tampered\sovrium-$version-windows-x64.sha256", "$hash  $zip`n")
+          $env:SOVRIUM_INSTALL_DIR = $target
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File smoke-assets\install.ps1 -Version $version -FromDirectory $tampered -NoModifyPath
+          $code = $LASTEXITCODE
+          if ($code -eq 0) { throw 'install.ps1 installed an archive whose signature does not verify.' }
+          if (Test-Path "$target\sovrium.exe") { throw 'install.ps1 failed but left sovrium.exe behind.' }
+          Write-Host "Refused as expected (exit $code)."
+          exit 0
+
+      - name: Install through install.ps1
+        run: |
+          $ErrorActionPreference = 'Continue'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File smoke-assets\install.ps1 -Version "${{ steps.version.outputs.version }}" -FromDirectory smoke-assets
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited $LASTEXITCODE" }
+
+      - name: Run sovrium from a new terminal (install.ps1)
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          $expected = Join-Path $env:LOCALAPPDATA 'Programs\sovrium\sovrium.exe'
+          $command = Get-Command sovrium -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $command) { throw "No 'sovrium' command on a new terminal's PATH after install.ps1." }
+          if ($command.Source -ne $expected) { throw "'sovrium' resolves to $($command.Source), not $expected." }
+          $version = & sovrium --version
+          if ($LASTEXITCODE -ne 0) { throw "sovrium --version exited $LASTEXITCODE" }
+          if ("$version" -notmatch [regex]::Escape("${{ steps.version.outputs.version }}")) { throw "sovrium --version printed '$version'" }
+          Set-Location $env:RUNNER_TEMP
+          sovrium init script-smoke
+          if ($LASTEXITCODE -ne 0) { throw "sovrium init exited $LASTEXITCODE" }
+          sovrium validate script-smoke/app.yaml
+          if ($LASTEXITCODE -ne 0) { throw "sovrium validate exited $LASTEXITCODE" }
 
   # ── Update Homebrew tap formula ─────────────────────────────
   # Depends on publish-release: update-homebrew-formula.ts fetches each
@@ -1817,7 +2028,12 @@ jobs:
           git commit -m "sovrium ${VERSION}"
           git push
 
-  # ── Publish src/templates/ to standalone sovrium/<slug>-template repos ──
+  # ── Publish src/templates/ to standalone template repos ─────
+  # Each tool alternative lands in sovrium/<slug>-alternative and the starter in
+  # sovrium/hello-world-template (`repoName` in publish-template-repos.ts, the
+  # one place the rule is written). `--create` bootstraps a repository the
+  # catalog names that GitHub does not hold yet, so a new template publishes
+  # on the release that ships it; an existing repository is only reconciled.
   # Mirrors only ever reflect a PUBLISHED release: this job runs after
   # publish-release, from the tag's own tree (CI validated these configs
   # against this exact binary), and stamps .sovrium-version to match — a
@@ -1833,8 +2049,9 @@ jobs:
     needs: [publish-release]
     # See update-homebrew for why this is not the implicit `success()`.
     if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
-    # TEMPLATES_PUBLISH_TOKEN writes to every sovrium/<slug>-template
-    # repository, so it is a release secret like the tap token: an environment
+    # TEMPLATES_PUBLISH_TOKEN writes to every template repository, and with
+    # `--create` it creates a missing one, which needs its Administration
+    # permission. It is a release secret like the tap token: an environment
     # secret of `release`, read only here. It reaches the environment in the
     # same wave as update-homebrew and update-scoop, so it shares their approval.
     environment: release
@@ -1872,10 +2089,12 @@ jobs:
           GH_TOKEN: ${{ secrets.TEMPLATES_PUBLISH_TOKEN }}
         run: |
           bun run scripts/build/publish-template-repos.ts \
-            --version "${{ steps.version.outputs.version }}"
+            --version "${{ steps.version.outputs.version }}" \
+            --create
 
   # ── Verify every template mirror landed at this release ─────
-  # The last job of the chain: asserts each sovrium/<slug>-template repo carries the
+  # The last job of the chain: asserts each template repo (sovrium/<slug>-alternative,
+  # and sovrium/hello-world-template for the starter) carries the
   # v<version> tag AND a .sovrium-version matching this release. Fails red on any
   # lagging mirror (no continue-on-error). It also compares the installer script
   # sovrium.com serves with this release's (a warning naming the release while
@@ -1910,51 +2129,69 @@ jobs:
       # it; the pin may lag several releases). A script no published release
       # shipped is an error. Runs before the mirror assertion, which runs
       # whatever this step concludes (`!cancelled()` there).
-      - name: Compare sovrium.com/install with the released install.sh
+      #
+      # `sovrium.com/install.ps1` gets the same comparison against the
+      # `install.ps1` asset, with one difference: until the website serves it
+      # at all, a failed fetch is a notice and the comparison is skipped. The
+      # documented Windows one-liner reads the GitHub release asset meanwhile,
+      # so a site that does not serve it yet is expected, not a fault.
+      - name: Compare sovrium.com's install scripts with the released ones
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           TAG="v${VERSION}"
           REPO="${{ github.repository }}"
-          gh release download "${TAG}" --repo "${REPO}" --pattern install.sh --output released-install.sh
-          if ! curl --proto '=https' --tlsv1.2 -fsSL https://sovrium.com/install -o served-install.sh; then
-            echo "::warning::https://sovrium.com/install could not be fetched, so it was not compared with ${TAG}'s install.sh."
-            exit 0
-          fi
-          if cmp -s released-install.sh served-install.sh; then
-            echo "OK: sovrium.com/install serves ${TAG}'s install.sh"
-            exit 0
-          fi
-          SERVED_SHA=$(sha256sum served-install.sh | cut -d' ' -f1)
-          # Newest first, so the warning names the NEWEST release whose script
-          # it equals (install.sh is often unchanged across several releases).
-          # 50 published releases is far beyond any pin lag worth a warning.
-          MATCH=""
-          for CANDIDATE in $(gh release list --repo "${REPO}" --exclude-drafts --exclude-pre-releases \
-              --limit 50 --json tagName --jq '.[].tagName' | grep -vxF "${TAG}" || true); do
-            rm -f candidate-install.sh
-            # Releases before the install.sh asset existed carry none; the
-            # website then read the tagged file, and so does this comparison.
-            gh release download "${CANDIDATE}" --repo "${REPO}" --pattern install.sh \
-              --output candidate-install.sh 2>/dev/null \
-              || curl --proto '=https' --tlsv1.2 -fsSL \
-                "https://raw.githubusercontent.com/${REPO}/${CANDIDATE}/install.sh" -o candidate-install.sh 2>/dev/null \
-              || true
-            if [ -s candidate-install.sh ] && cmp -s candidate-install.sh served-install.sh; then
-              MATCH="${CANDIDATE}"
-              break
-            fi
-          done
-          if [ -n "${MATCH}" ]; then
-            echo "::warning::sovrium.com/install serves ${MATCH}'s install.sh (sha256 ${SERVED_SHA}), not ${TAG}'s. Expected until the website repository bumps its pinned version to ${VERSION}."
-            exit 0
-          fi
-          echo "::error::sovrium.com/install serves a script (sha256 ${SERVED_SHA}) that matches the install.sh of no published release, ${TAG} included. Compare it with the release asset before anyone else runs it:"
-          diff -u released-install.sh served-install.sh | head -n 60 || true
-          exit 1
+          FAILED=0
 
-      # Runs even when the install.sh comparison above failed: a suspect
+          # compare <asset> <served-url> <warning|notice> : the outcome of one script.
+          compare() {
+            ASSET="$1"
+            URL="$2"
+            UNREACHABLE="$3"
+            gh release download "${TAG}" --repo "${REPO}" --pattern "${ASSET}" --output "released-${ASSET}" --clobber
+            if ! curl --proto '=https' --tlsv1.2 -fsSL "${URL}" -o "served-${ASSET}"; then
+              echo "::${UNREACHABLE}::${URL} could not be fetched, so it was not compared with ${TAG}'s ${ASSET}."
+              return 0
+            fi
+            if cmp -s "released-${ASSET}" "served-${ASSET}"; then
+              echo "OK: ${URL} serves ${TAG}'s ${ASSET}"
+              return 0
+            fi
+            SERVED_SHA=$(sha256sum "served-${ASSET}" | cut -d' ' -f1)
+            # Newest first, so the warning names the NEWEST release whose script
+            # it equals (a script is often unchanged across several releases).
+            # 50 published releases is far beyond any pin lag worth a warning.
+            MATCH=""
+            for CANDIDATE in $(gh release list --repo "${REPO}" --exclude-drafts --exclude-pre-releases \
+                --limit 50 --json tagName --jq '.[].tagName' | grep -vxF "${TAG}" || true); do
+              rm -f "candidate-${ASSET}"
+              # Releases before the asset existed carry none; the website then
+              # read the tagged file, and so does this comparison.
+              gh release download "${CANDIDATE}" --repo "${REPO}" --pattern "${ASSET}" \
+                --output "candidate-${ASSET}" 2>/dev/null \
+                || curl --proto '=https' --tlsv1.2 -fsSL \
+                  "https://raw.githubusercontent.com/${REPO}/${CANDIDATE}/${ASSET}" -o "candidate-${ASSET}" 2>/dev/null \
+                || true
+              if [ -s "candidate-${ASSET}" ] && cmp -s "candidate-${ASSET}" "served-${ASSET}"; then
+                MATCH="${CANDIDATE}"
+                break
+              fi
+            done
+            if [ -n "${MATCH}" ]; then
+              echo "::warning::${URL} serves ${MATCH}'s ${ASSET} (sha256 ${SERVED_SHA}), not ${TAG}'s. Expected until the website repository bumps its pinned version to ${VERSION}."
+              return 0
+            fi
+            echo "::error::${URL} serves a script (sha256 ${SERVED_SHA}) that matches the ${ASSET} of no published release, ${TAG} included. Compare it with the release asset before anyone else runs it:"
+            diff -u "released-${ASSET}" "served-${ASSET}" | head -n 60 || true
+            return 1
+          }
+
+          compare install.sh https://sovrium.com/install warning || FAILED=1
+          compare install.ps1 https://sovrium.com/install.ps1 notice || FAILED=1
+          exit "${FAILED}"
+
+      # Runs even when the install-script comparison above failed: a suspect
       # installer must not hide a lagging mirror, nor the reverse. Spelled
       # `!cancelled()`, this file's always() that still stops on a cancel.
       - name: Assert each mirror is at this release
@@ -1966,7 +2203,12 @@ jobs:
           TAG="v${VERSION}"
           MISLAG=0
           for slug in $(jq -r 'keys[]' src/templates/catalog.json); do
-            repo="sovrium/${slug}-template"
+            # Same rule as `repoName` in scripts/build/publish-template-repos.ts.
+            if [ "$slug" = "hello-world" ]; then
+              repo="sovrium/${slug}-template"
+            else
+              repo="sovrium/${slug}-alternative"
+            fi
             stamped=$(gh api "repos/${repo}/contents/.sovrium-version" \
               -H "Accept: application/vnd.github.raw" 2>/dev/null | tr -d '[:space:]' || true)
             tagged=$(gh api "repos/${repo}/git/refs/tags/${TAG}" --jq '.ref' 2>/dev/null || true)
@@ -2122,12 +2364,14 @@ jobs:
       - build-desktop
       - sign-release
       - assemble-updater-manifest
+      - smoke-windows-install
     if: >-
       ${{ !cancelled()
       && needs.build-binary-macos.result == 'success'
       && needs.build-binary-linux.result == 'success'
       && needs.build-binary-windows.result == 'success'
-      && needs.sign-release.result == 'success' }}
+      && needs.sign-release.result == 'success'
+      && needs.smoke-windows-install.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Verify all binary assets present
@@ -2167,6 +2411,9 @@ jobs:
             # The installer script `sovrium.com/install` serves, and its signature.
             "install.sh"
             "install.sh.sig"
+            # Its Windows twin (`irm .../releases/latest/download/install.ps1 | iex`).
+            "install.ps1"
+            "install.ps1.sig"
           )
           if [ "${DESKTOP_RESULT}" = "success" ]; then
             INSTALLERS=(

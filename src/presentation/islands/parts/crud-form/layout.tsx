@@ -139,7 +139,7 @@ function renderVisibleField(field: FieldDef, props: RenderProps, invalidSet: Set
     >
       {renderField({
         field,
-        value,
+        ...{ value, values: props.values },
         onChange: props.onChange,
         invalid,
         uiStrings: props.uiStrings,

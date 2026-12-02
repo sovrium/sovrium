@@ -18,6 +18,7 @@
  * config rule measures when it refuses an illegible role.
  */
 
+import { contrastLevelOf } from '@/domain/kernel/color/wcag-levels'
 import {
   readCodeBlockContrast,
   type CodeBlockReading,
@@ -60,15 +61,11 @@ const paintedOnly = (colour: PaintedColour | undefined): PaintedColour =>
 /** The alias a code role's `$value` carries: `{color.<name>}`. */
 const COLOR_ALIAS = /^\{color\.([^{}]+)\}$/
 
-/** The WCAG grade of a ratio at normal text size, on `measureContrast`'s thresholds. */
-const levelOf = (ratio: number): 'AAA' | 'AA' | 'fail' =>
-  ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'fail'
-
 /** One scheme's contrast fields, or none when the reading did not resolve. */
 const graded = (reading: CodeBlockReading) =>
   reading.ratio === undefined
     ? undefined
-    : { against: reading.ground, ratio: reading.ratio, level: levelOf(reading.ratio) }
+    : { against: reading.ground, ratio: reading.ratio, level: contrastLevelOf(reading.ratio) }
 
 /**
  * @param row - the token row; anything but a `code.*` row aliasing a colour answers `undefined`.

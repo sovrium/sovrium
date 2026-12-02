@@ -20,7 +20,6 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[].name` | string | Unique kebab-case identifier for this agent |
 | `sovrium docs config agents[].description` | string | What this agent is for, in one line (up to 2,000 characters, no line break). The operator console draws it under the agent name, and the admin agents list carries it on the agent item. Display text only: the agent never reads it, so it is not a prompt; write instructions in `systemPrompt`. |
 | `sovrium docs config agents[].role` | string | Auth role this agent operates as (must exist in auth.roles) |
-| `sovrium docs config agents[].model` | string | LLM model override for this agent (defaults to AI_MODEL env var) |
 | `sovrium docs config agents[].temperature` | number | Temperature override for LLM responses (0-1 inclusive) |
 | `sovrium docs config agents[].maxTokens` | number | Maximum output tokens override (positive integer) |
 | `sovrium docs config agents[].systemPrompt` | string | System prompt defining agent personality and behavioral rules |
@@ -49,13 +48,15 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[].limits.maxActionsPerMinute` | number | Maximum DB/email actions per minute |
 | `sovrium docs config agents[].limits.maxTokensPerDay` | number | Maximum LLM tokens consumed per 24h period, reset at midnight UTC |
 | `sovrium docs config agents[].limits.maxConcurrentTasks` | number | Maximum simultaneous task executions |
+| `sovrium docs config agents[].limits.perMember` | object | A token allowance for each signed-in member, per period, with an allowance per role. A member past it is answered 429 until the period resets; turns no member started do not count. Needs `auth`. |
+| `sovrium docs config agents[].limits.perMember.tokens` | number | Tokens each signed-in member may spend with this agent in one period, counted from what the provider reports |
+| `sovrium docs config agents[].limits.perMember.period` | enum | The period the allowance covers: 'day' (resets at midnight UTC) or 'month' (resets on the first day of the month, UTC) |
+| `sovrium docs config agents[].limits.perMember.roles` | object | An allowance per role, replacing `tokens` for the members holding it; a member holding several roles gets the largest |
 | `sovrium docs config agents[].memory` | object | Memory configuration for an AI agent: knowledge retrieval and learned facts |
 | `sovrium docs config agents[].memory.knowledge` | object | RAG-based semantic retrieval from the configured knowledge sources. Vectors are stored by the active database: a pgvector column on PostgreSQL, a packed float blob on SQLite. |
 | `sovrium docs config agents[].memory.knowledge.enabled` | boolean | Whether knowledge memory is enabled |
 | `sovrium docs config agents[].memory.knowledge.sources` | array | Knowledge source names to search (must reference configured knowledge bases) |
 | `sovrium docs config agents[].memory.knowledge.sources[]` | string | Knowledge source name |
-| `sovrium docs config agents[].memory.knowledge.retrievalLimit` | number | Maximum number of documents to retrieve per query |
-| `sovrium docs config agents[].memory.knowledge.similarityThreshold` | number | Minimum similarity score (0-1) a retrieved document must reach |
 | `sovrium docs config agents[].memory.facts` | object | Persistent AI-managed key-value facts learned across sessions, retrieved by semantic relevance |
 | `sovrium docs config agents[].memory.facts.enabled` | boolean | Whether facts memory is enabled |
 | `sovrium docs config agents[].memory.facts.maxFacts` | number | Maximum number of facts the agent can store |
@@ -80,12 +81,16 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[].knowledge.documents[].path` | string | Path to the document file for knowledge embedding |
 | `sovrium docs config agents[].knowledge.documents[].label` | string | Human-readable label for the knowledge document |
 | `sovrium docs config agents[].mcp` | object | Which external MCP servers the agent may reach, and which of their tools it is offered |
-| `sovrium docs config agents[].mcp.servers` | array | The external MCP servers this agent may reach, by the names the operator declared in MCP_CLIENT_SERVERS. An agent that names none is offered no external tool. A name the environment does not declare stops the boot. |
+| `sovrium docs config agents[].mcp.servers` | array | The external MCP servers this agent may reach, by the names the operator declared in MCP_CLIENT_SERVERS. An agent that names none is offered no external tool. An agent naming a server the environment does not declare starts without that server's tools, with a warning. |
 | `sovrium docs config agents[].mcp.servers[]` | string | The name of an external MCP server declared by the operator in MCP_CLIENT_SERVERS (lowercase kebab-case). |
 | `sovrium docs config agents[].mcp.allowedTools` | array | Narrows the tools of the servers in mcp.servers to these names: a tool's own name (lookup_company) or its qualified <server>__<tool> form. Every tool of those servers when omitted. |
 | `sovrium docs config agents[].mcp.allowedTools[]` | string | One tool to keep: the tool's own name (lookup_company) or its qualified <server>__<tool> form. |
 | `sovrium docs config agents[].skills` | array | The skill directories this agent may use. Each holds a SKILL.md whose frontmatter declares a name and a description. A listed directory whose SKILL.md is missing, or whose frontmatter lacks a name or a description, stops the boot with a message naming the file, and makes `sovrium validate` exit 1 with the same message. |
 | `sovrium docs config agents[].skills[]` | string | A skill directory holding a SKILL.md, written relative to the directory that holds the config with '/' (e.g. 'skills/quote-review'). It must stay inside the project: no leading '/', no '..' segment, no backslash. |
+| `sovrium docs config agents[].embed` | object | Lets the agent be opened as a chat widget on another website, for visitors who are not signed in. |
+| `sovrium docs config agents[].embed.enabled` | boolean | Lets the agent be opened as a chat widget on another website by the launcher script `/agents/embed.js`. The sites allowed to show it are named by the operator in `SOVRIUM_AGENT_EMBED_ORIGINS`; until one is named, no other site may frame it. An embedded agent answers visitors who are not signed in. |
+| `sovrium docs config agents[].embed.title` | string | The title shown at the top of the widget. |
+| `sovrium docs config agents[].embed.greeting` | string | The first message the widget shows, before the visitor writes. |
 
 ## `tables[].aiAccess`
 

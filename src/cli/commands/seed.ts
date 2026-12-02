@@ -60,6 +60,7 @@ import {
   writeReportFile,
 } from '@/cli/commands/seed/report'
 import { silenced } from '@/cli/commands/seed/silent'
+import { asWritingCommand } from '@/cli/commands/seed/writing-command'
 import { fromAsync, rethrowCliStop, withFlags } from '@/cli/runtime/run-command'
 import { parseSovriumDevClock } from '@/domain/models/process-env/dev-clock'
 import {
@@ -183,18 +184,6 @@ export const requireAccountPlan = async (
     : accountPlan
 }
 
-/** The run's database and its accounts: read under `--dry-run`, else created first. */
-const runAccounts = async (app: Readonly<App>, accountPlan: AccountPlan, dryRun: boolean) => {
-  const { createPlannedAccounts } = await import('@/cli/commands/seed/accounts')
-  const { readAccountIndex } = await import('@/cli/commands/seed/account-reads')
-  const { seedDatabase } = await import('@/cli/commands/seed/database')
-  const database = seedDatabase()
-  const settled = dryRun
-    ? { accounts: await readAccountIndex(database), invitations: [] }
-    : await createPlannedAccounts(database, app, accountPlan)
-  return { database, ...settled }
-}
-
 /**
  * Create the accounts, then write the rows as the system or the `--as` account,
  * silently (see {@link silenced}).
@@ -215,6 +204,8 @@ export const writeRun = async (input: {
   readonly seedDir: string
   readonly options: SeedCommandOptions
   readonly print: (lines: readonly string[]) => void
+  /** Checked between tables: a writing command stopped by a signal ends there. */
+  readonly stop?: AbortSignal | undefined
 }): Promise<readonly string[]> => {
   const { accountPlan, options } = input
   const app = silenced(input.app)
@@ -222,30 +213,18 @@ export const writeRun = async (input: {
   const { buildSyntheticSession, buildSystemSession } =
     await import('@/application/use-cases/automations/build-guest-session')
   const { accountReportLines, invitationReportLines } = await import('@/cli/commands/seed/accounts')
-  const { executeSeedPlan } = await import('@/cli/commands/seed/write')
+  const { executeSeedPlan, runAccounts } = await import('@/cli/commands/seed/write')
   const { writeSeedGrants } = await import('@/cli/commands/seed/grants')
 
-  const { database, accounts, invitations } = await runAccounts(app, accountPlan, options.dryRun)
+  const { database, accounts, invitations } = await runAccounts(app, input)
   const actingId = options.as === undefined ? undefined : accounts.get(options.as.toLowerCase())
   const session = actingId === undefined ? buildSystemSession() : buildSyntheticSession(actingId)
-  const context = {
-    ...database,
-    plan: input.plan,
-    tables: seedTablesOf(app),
-    seedDir: input.seedDir,
-    accounts,
-  }
+  const { plan, seedDir, stop } = input
+  const context = { ...database, plan, tables: seedTablesOf(app), seedDir, accounts }
   const grantsInput = { ...input, accountIds: accounts, context, createdBy: session.userId }
   const rows = await executeSeedPlan({
-    database,
-    app,
-    plan: input.plan,
-    tables: context.tables,
-    mode: input.mode,
-    seedDir: input.seedDir,
-    dryRun: options.dryRun,
-    session,
-    accounts,
+    ...{ database, app, plan, tables: context.tables, mode: input.mode, seedDir },
+    ...{ dryRun: options.dryRun, session, accounts, stop },
   })
     // Grants name rows by their keys, so they are written once every key has an id.
     .then(async (written) => [
@@ -347,26 +326,25 @@ const seedHere = async (
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
 
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, options.as)
-  const lines = await writeRun({
-    app,
-    plan: planned.plan,
-    accountPlan,
-    accounts: loaded.accounts,
-    mode,
-    seedDir,
-    options,
-    print,
-  }).catch(async (error: unknown) => {
+  const run = { app, plan: planned.plan, accountPlan, accounts: loaded.accounts, mode, seedDir }
+  // A dry run writes nothing; any other tells a server running on the database what it wrote.
+  const lines = await (
+    options.dryRun
+      ? writeRun({ ...run, options, print })
+      : asWritingCommand((stop) => writeRun({ ...run, options, print, stop }))
+  ).catch(async (error: unknown) => {
     rethrowCliStop(error)
     return refuse(await describeRunFailure(error, print))
   })
 
-  print(lines)
+  // The author values the plan skipped are said first, in the output and the report alike.
+  const shown = [...planned.warnings, ...lines]
+  print(shown)
   if (reportPath !== undefined) {
     const { order } = planned.plan
     writeReportFile(
       reportPath,
-      seedReportOf({ mode, dryRun: options.dryRun, order, lines: kept(lines) })
+      seedReportOf({ mode, dryRun: options.dryRun, order, lines: kept(shown) })
     )
   }
 }

@@ -21,6 +21,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { BUNDLE_EXCLUDED_PACKAGES } from './binary-excluded-packages'
 import { toLf } from './line-endings'
 import { LICENSE_SUPPLEMENTS, type LicenseSupplement } from './third-party-license-supplements'
 
@@ -331,10 +332,34 @@ const resolvePackageDir = (name: string, from: string, root: string): string | u
 }
 
 /**
- * Walk the production dependency closure from the root manifest. An
- * `optionalDependencies` entry that is not installed (another platform's
- * native package) is skipped; a missing REQUIRED dependency is too, because
- * `bun install` is what reports that.
+ * A manifest's REQUIRED peer dependencies: `peerDependencies` minus those
+ * `peerDependenciesMeta` marks optional. A required peer is code the package
+ * imports at runtime, installed beside it rather than under it, so it ships
+ * wherever the package does: `@peculiar/asn1-schema` 3 imports `asn1js` 4 as
+ * a peer, and without this the bundled `asn1js` had no notice. An optional
+ * peer is skipped: when installed it is usually there for another reason (a
+ * dev tool), and a production package that needs it names it itself. A peer
+ * under `@types/` is type declarations, which never reach the bundle.
+ */
+const requiredPeers = (manifest: Record<string, unknown>): Record<string, string> => {
+  const peers = (manifest['peerDependencies'] as Record<string, string> | undefined) ?? {}
+  const meta =
+    (manifest['peerDependenciesMeta'] as Record<string, { optional?: boolean }> | undefined) ?? {}
+  return Object.fromEntries(
+    Object.entries(peers).filter(
+      ([name]) => meta[name]?.optional !== true && !name.startsWith('@types/')
+    )
+  )
+}
+
+/**
+ * Walk the production dependency closure from the root manifest, following
+ * `dependencies`, `optionalDependencies` and REQUIRED `peerDependencies`. An
+ * entry that is not installed (another platform's native package, a peer the
+ * host never installed) is skipped; a missing REQUIRED dependency is too,
+ * because `bun install` is what reports that. A {@link BUNDLE_EXCLUDED_PACKAGES}
+ * entry is skipped with its subtree: the binary never carries it, so the
+ * licence payload it ships does not attribute it.
  */
 export const walkProductionClosure = (
   root: string,
@@ -348,6 +373,7 @@ export const walkProductionClosure = (
     rootManifest.dependencies ?? {}
   ).map((name) => ({ name, from: root }))
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    if (BUNDLE_EXCLUDED_PACKAGES.includes(next.name)) continue
     const dir = resolvePackageDir(next.name, next.from, root)
     if (dir === undefined || seen.has(dir)) continue
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Record<
@@ -365,6 +391,7 @@ export const walkProductionClosure = (
     const deps = {
       ...((manifest['dependencies'] as Record<string, string> | undefined) ?? {}),
       ...((manifest['optionalDependencies'] as Record<string, string> | undefined) ?? {}),
+      ...requiredPeers(manifest),
     }
     for (const dep of Object.keys(deps)) queue.push({ name: dep, from: dir })
   }

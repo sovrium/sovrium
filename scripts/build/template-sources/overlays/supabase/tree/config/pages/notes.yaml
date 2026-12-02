@@ -1,0 +1,66 @@
+# The web version of the phone app: the notes the person signed in may read,
+# hers, her teams', and for the reviewer every note of the season.
+#
+# Search finds a note by the words of its body; Filter narrows by any field.
+# A click opens the note in a sheet, where its owner edits or deletes it; a
+# note someone else wrote opens read only. The avatars in the header show who
+# else has the page open, and the grid takes changes as they are made, from
+# the phone app or another browser.
+name: notes
+path: /notes
+presence: true
+access:
+  require: [admin, member, reviewer, guest]
+  redirectTo: /login
+meta:
+  title: Notes · Fieldbook
+  description: Your field notes and your teams', searchable and editable in the browser.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Notes
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: notes-toolbar
+              - type: table
+                rowHeight: short
+                dataSource:
+                  table: notes
+                  bindTo: notes-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Title, frozen: true }
+                  - { field: tags, label: Tags }
+                  - { field: team, label: Team }
+                  - { field: owner, label: Owner }
+                  - { field: word_count, label: Words, align: right }
+                  - { field: attachment, label: Attachment }
+                  - { field: updated_at, label: Updated }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: notes-record
+                emptyMessage: No notes yet.
+                emptyDescription: Write the first one with New note, or load a CSV file with Import a file.
+                noMatchMessage: No notes match this search.
+              - $ref: ./_notes-record.yaml

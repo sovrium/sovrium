@@ -5,23 +5,21 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import {
-  findMultiSelectSelectionOverflows,
-  findUndeclaredMultiSelectValues,
-} from '@/domain/models/app/tables/multi-select-values-validation'
-import { findUndeclaredSingleSelectValues } from '@/domain/models/app/tables/single-select-values-validation'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import type { LoopScope } from './loop-scope'
-import type { ParkedStepCell } from './parked-step-files'
-import type { ContainerResume, RunPark } from './run-park'
-import type { RunWrittenFiles } from './run-written-files'
-import type { StepSkip, UnconfiguredConnection } from './step-outcome-flags'
 import type { RecordEventChannel } from '../run/record-event-channel'
+import type { RunWriteJournal } from '../run/run-write-journal'
 import type { ExecutedStep, NestedStepRuns, StepRequirements } from '../run/types'
 import type { WriteOnlyInheritance } from '../run/write-only-values'
+import type { LoopScope } from './loop-scope'
+import type { ParkedStepCell } from './parked-step-files'
+import type { RunCallerFacts } from './record/run-caller-facts'
+import type { ContainerResume, RunPark } from './run-park'
+import type { RunWrittenFiles } from './run-written-files'
+import type { OutcomeFlags, StepCallSite, UnconfiguredConnection } from './step-outcome-flags'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { App } from '@/domain/models/app'
 import type { ActionFailureFacts } from '@/domain/models/app/agents/agent-action-failure-service'
+import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { StepRead } from '@/domain/models/app/automations/step-read-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 import type { Effect } from 'effect'
@@ -41,7 +39,7 @@ export interface StepLogEntry {
  */
 export type { UnconfiguredConnection } from './step-outcome-flags'
 
-export interface ActionOutcome extends ActionFailureFacts, StepSkip {
+export interface ActionOutcome extends ActionFailureFacts, OutcomeFlags {
   readonly status: 'success' | 'failure' | 'filtered'
   readonly error?: string
   /**
@@ -107,12 +105,12 @@ export interface ActionOutcome extends ActionFailureFacts, StepSkip {
  * `userId` is the `auth.users.id` of the user who triggered the automation
  * (via webhook session, manual trigger, etc.). Required by handlers that
  * resolve per-user state (e.g. OAuth2 token lookup in `http/request`).
- * Undefined when no caller user exists (a webhook without a session, a
- * schedule, a record event). An automation called from a hand-started run is
- * attributed to the person who started that run.
+ * Undefined when no caller user exists (a webhook without a session, a schedule, a record
+ * event). An automation called from a hand-started run is attributed to its starter.
  *
  * `runId` is the in-flight run's id (the `approval/request` handler links its
- * pending row to it); undefined when no run row was persisted.
+ * pending row to it); undefined when no run row was persisted. `confidential`: the run keeps
+ * none of its values once it ends. `runAs`: the account it acts as (`run/run-as-account.ts`).
  */
 export interface AutomationContext {
   readonly name: string
@@ -122,25 +120,38 @@ export interface AutomationContext {
   /** A person started the run by hand: `userId`, or a visitor (`ExecuteAutomationRunInput`). */
   readonly startedByHand?: true
   readonly startedAsGuest?: true
-  /** What it inherits about write-only values down `automation/call` (`run/write-only-values`). */
-  readonly writeOnly?: WriteOnlyInheritance
-  /** Files this run stored, and read from its starter's records (`run-written-files.ts`). */
-  readonly writtenFiles?: RunWrittenFiles
-  readonly readFiles?: RunWrittenFiles
+  readonly writeOnly?: WriteOnlyInheritance // inherited down `automation/call` (`run/write-only-values`)
+  readonly writtenFiles?: RunWrittenFiles // files this run stored (`run-written-files.ts`)
+  readonly readFiles?: RunWrittenFiles // and read from its starter's records
   readonly parkedStep?: ParkedStepCell // a browser step's reading across its pause
   readonly trigger?: Trigger // what a parked step's timer closes the run by
+  readonly confidential?: true
+  readonly runAs?: { readonly address: string; readonly userId: string }
+  readonly mailOrigin?: MailOrigin // received mail started this run's chain (`mail-origin-service.ts`)
+  readonly callerFacts?: RunCallerFacts // its caller as the run read them (`record/run-caller-facts.ts`)
+  readonly readsMasked?: true // a read model's run: a `mask` value is read as its reader reads it
+  readonly fedReads?: RunReads // what the run that fed it had read (`run/run-refs-hand-over.ts`)
 }
 
 /**
- * Mid-run context surfaced to handlers that need to read prior step outputs
- * or the raw trigger payload (currently only `code/runTypescript` — its sandbox
- * exposes `context.steps.<name>` and a flattened `context.trigger.data`).
- *
- * Optional on the handler signature so existing handlers don't need to
- * opt in; only the code handler reads it. The runtime always passes a
- * value.
+ * Mid-run context surfaced to handlers that read prior step outputs or the raw
+ * trigger payload. Optional on the handler signature; the runtime always passes it.
  */
-export interface ActionRunContext {
+export interface ActionRunContext extends StepCallSite {
+  /** Mask a value as the run's step records are masked (`maskRunSecrets`), before it is stored. */
+  readonly maskForReaders?: <T>(value: T) => T
+  /** The values {@link maskForReaders} paints over: what a run this step starts in process is handed. */
+  readonly readerMaskValues?: () => readonly string[]
+  /** What the run has read so far, as refs: a run this step starts in process is indexed against it. */
+  readonly readsSoFar?: () => Promise<RunReads>
+  /**
+   * The step's props as its record keeps them, when they differ from the props
+   * it runs with: rendered from listed values already `***`. What a handler
+   * stores for readers (an approval's message) is taken from here.
+   */
+  readonly recordedProps?: Readonly<Record<string, unknown>>
+  /** The context a nested action's record is rendered from (`run/recorded-view.ts`). */
+  readonly recordedView?: RecordedView
   /** Outputs of all previously-executed steps, keyed by step name. */
   readonly previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /**
@@ -262,9 +273,22 @@ export interface ActionRunContext {
    */
   readonly recordEvents?: RecordEventChannel
 
+  /** The run's write journal, with `onFailure: rollback` only (`run/run-write-journal.ts`). */
+  readonly writeJournal?: RunWriteJournal
+
   /** Run one action of a `path`/`loop` as a step reading `previousSteps`: whole outcome + step record. */
   readonly runNestedStep?: NestedStepInvoker
 }
+
+/**
+ * A render context as a step's record reads it: every value the run masks for
+ * a reader already `***`, the outputs of the path or loop item so far
+ * (`previousSteps`) included. `undefined` when the run masks no value.
+ */
+export type RecordedView = (
+  context: Readonly<Record<string, unknown>>,
+  previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+) => Readonly<Record<string, unknown>> | undefined
 
 /** See {@link ActionRunContext.runNestedStep}; the `props` are final unless `authored`. */
 export type NestedStepInvoker = (input: {
@@ -272,6 +296,7 @@ export type NestedStepInvoker = (input: {
   readonly props: Readonly<Record<string, unknown>>
   readonly previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   readonly refusal?: string // why the props cannot be filled in safely: the step fails unrun
+  readonly recordedProps?: Readonly<Record<string, unknown>> // the props as the record keeps them
   readonly templateVars?: Readonly<Record<string, unknown>> // a named template's `$vars`, filled in
   readonly authored?: true // the props are as written, not final: the handler fills them in
   readonly handlerFills?: true // the props are final but those the handler fills itself, kept as written
@@ -304,106 +329,6 @@ export type ActionHandler = (
   automation: AutomationContext,
   runContext?: ActionRunContext
 ) => Effect.Effect<ActionOutcome, never, StepRequirements>
-
-/**
- * The first select-option contract violation (`single-select` / `status`
- * membership, then `multi-select` membership and cardinality) in an automation's record
- * payload, phrased for an {@link ActionOutcome} `error` — or `undefined` when
- * the payload is clean.
- *
- * Why this lives here rather than in `domain/validators/multi-select-values.ts`:
- * that module deliberately reports WHICH columns were violated and never how to
- * phrase it, because each write path owns its own error envelope. This is the
- * automation envelope.
- *
- * Why automations need their own check at all: `createRecordProgram` /
- * `updateRecordProgram` take `app` as OPTIONAL and the automation handlers call
- * them without it, so any validation placed inside those programs would be a
- * silent no-op on exactly this path. `ActionHandler` already receives `app` as
- * its second parameter, so the table declarations are in hand here.
- *
- * The membership rule is checked before the cardinality rule so an automation
- * gets the same message, for the same payload, that the records API returns
- * (`validateSingleSelectOptions`, `validateMultiSelectOptions` then
- * `validateMultiSelectSelectionLimits` in `presentation/api/tables/`). One contract
- * across every write path was the entire point of extracting the rules.
- *
- * An unknown `tableName` returns `undefined` — resolving the table is not this
- * helper's job, and the downstream write reports it far more precisely.
- */
-export const findOptionViolationMessage = (
-  app: App,
-  tableName: string,
-  fields: Readonly<Record<string, unknown>>
-): string | undefined => {
-  const table = findTableByName(app.tables, tableName)
-  if (!table) return undefined
-  const undeclaredOne = findUndeclaredSingleSelectValues(table.fields, fields)[0]
-  if (undeclaredOne) {
-    return `Invalid option for field '${undeclaredOne.field}'. Allowed options: ${undeclaredOne.allowed.join(', ')}`
-  }
-
-  const undeclared = findUndeclaredMultiSelectValues(table.fields, fields)[0]
-  if (undeclared) {
-    return `Invalid option for field '${undeclared.field}'. Allowed options: ${undeclared.allowed.join(', ')}`
-  }
-
-  const overflow = findMultiSelectSelectionOverflows(table.fields, fields)[0]
-  if (overflow) {
-    return `Too many selections for field '${overflow.field}'. max selections allowed: ${overflow.maxSelections}`
-  }
-
-  return undefined
-}
-
-/**
- * Registry key shape for action dispatch.
- *
- * Actions are keyed by `${type}/${operator}` (e.g. `record/create`,
- * `http/request`). Some action types do not have an operator; for those we
- * key on `${type}` alone (handled by the lookup function below).
- */
-export type ActionKey = string
-
-/**
- * Compute the dispatch key for an action.
- *
- * Exposed so tests / logs can use the same canonicalisation the registry uses.
- */
-export const actionKey = (type: string | undefined, operator: string | undefined): ActionKey =>
-  operator ? `${type ?? ''}/${operator}` : (type ?? '')
-
-/** The environment an operator switch is read from: the run's, or the host's outside a run. */
-export const runEnvOf = (
-  runContext: ActionRunContext | undefined
-): Readonly<Record<string, string | undefined>> => runContext?.env ?? process.env
-
-// ---------------------------------------------------------------------------
-// Internal prop-extraction helpers shared across handlers
-// ---------------------------------------------------------------------------
-
-export const stringProp = (props: Readonly<Record<string, unknown>>, key: string): string =>
-  String(props[key] ?? '')
-
-export const recordProp = (
-  props: Readonly<Record<string, unknown>>,
-  key: string
-): Readonly<Record<string, unknown>> | undefined =>
-  props[key] as Record<string, unknown> | undefined
-
-export const numberProp = (
-  props: Readonly<Record<string, unknown>>,
-  key: string,
-  fallback: number
-): number => {
-  const raw = props[key]
-  if (typeof raw === 'number' && Number.isFinite(raw)) return raw
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    const parsed = Number(raw)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return fallback
-}
 
 /**
  * Turn a finished item-loop tally into the step's `ActionOutcome`.
@@ -443,3 +368,12 @@ export const itemLoopOutcome = (input: {
 }
 
 export { BodySerializationError, serializeActionBody } from './action-body-serialization'
+export {
+  actionKey,
+  findOptionViolationMessage,
+  numberProp,
+  recordProp,
+  runEnvOf,
+  stringProp,
+  type ActionKey,
+} from './action-props'

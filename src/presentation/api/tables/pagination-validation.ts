@@ -5,7 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { MAX_EXPAND_NAMES } from '@/application/use-cases/tables/expand-related-records'
 import { MAX_PAGE_SIZE } from '@/domain/models/api/common'
+import { readExpandParam } from './param-parsers'
 import type { Context } from 'hono'
 
 /**
@@ -100,4 +102,15 @@ export function validatePaginationParams(c: Context) {
     return invalidParam(c, `Invalid offset: ${offset}. Must be an integer of 0 or greater.`)
 
   return undefined
+}
+
+/**
+ * Return a `400` response when `?expand=` names more than
+ * {@link MAX_EXPAND_NAMES} distinct fields, counted before any of them is
+ * resolved, or `undefined` otherwise. Like the guards above it runs after the
+ * read gate, so a caller who may not read the table still gets its `404`.
+ */
+export function validateExpandParam(c: Context) {
+  if (readExpandParam(c).length <= MAX_EXPAND_NAMES) return undefined
+  return invalidParam(c, `Invalid expand: must name at most ${MAX_EXPAND_NAMES} fields.`)
 }

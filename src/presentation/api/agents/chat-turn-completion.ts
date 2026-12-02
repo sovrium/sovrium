@@ -243,6 +243,7 @@ const finishMutationTurn = (
       actions: [...actions],
       sessionId: input.sessionId,
       ...(mutation.kind === 'pending' && { pendingConfirmation: mutation.pendingConfirmation }),
+      pendingApprovals: [],
     }
     // Surface the remaining chat quota so clients can self-throttle; the header
     // is present only when rate limiting is set.

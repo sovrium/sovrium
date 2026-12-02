@@ -16,6 +16,8 @@ export type { DrawerNavigationProps }
 /** What the sheet header draws beside its title: the navigation, and the record's place. */
 export interface SheetHeaderParts {
   readonly navigation?: ReactElement
+  /** The Share button of a sheet declaring `share: true`. */
+  readonly share?: ReactElement
   /** `2 of 3`: where the record stands in the list that opened the sheet. */
   readonly position?: string
 }
@@ -30,7 +32,12 @@ export function drawerHeaderParts(
     readonly id?: string
     readonly builtInLabels?: DrawerBuiltInLabels
   },
-  current: { readonly record: RawRecord; readonly recordId: string | undefined }
+  current: {
+    readonly record: RawRecord
+    readonly recordId: string | undefined
+    /** Holds a step until the reader answers « Discard changes? » for an edited record. */
+    readonly guard?: (leave: () => void) => void
+  }
 ): SheetHeaderParts {
   if (props.navigation === undefined) return {}
   const navigation = createElement(DrawerNavigation, {
@@ -39,6 +46,7 @@ export function drawerHeaderParts(
     record: current.record,
     recordId: current.recordId,
     labels: props.builtInLabels,
+    guard: current.guard,
   })
   const position =
     props.navigation.siblings === true

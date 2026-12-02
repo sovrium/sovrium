@@ -6,6 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { driverErrorCodeOf, findViolatedIndexName } from '@/domain/errors/driver-failure'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import {
   appendAuditEntryToDb,
@@ -14,15 +15,22 @@ import {
 import { nowEpochMsSqlLiteralOn } from '@/infrastructure/database/sql/dialect-ddl'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logWarning } from '@/infrastructure/logging/logger'
+import { retryOwedObjectDeletes } from '@/infrastructure/storage/owed-deletes-retry'
 import { purgeAccount } from './account-purge'
 import { buildDeferredErasureEntry } from './account-purge-audit'
+import {
+  recordElsewhereDeferral,
+  recordElsewhereSkipped,
+  type ElsewhereDeferralDeps,
+} from './account-purge-elsewhere'
 import { liveErasureSeams } from './account-purge-objects'
 import type { PurgeTableAuthorship } from './account-purge-authorship'
-import type { PurgeOutcome } from './account-purge-rail'
+import type { ErasedApp, PurgeOutcome } from './account-purge-rail'
+import type { ElsewhereErasureOutcome } from '@/application/ports/services/retention-sweeps'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
-import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { PortableDb } from '@/infrastructure/database'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { LogAttributes } from '@/infrastructure/telemetry/telemetry-sink'
 
 /**
  * The erasure scheduler: which accounts are due, and what happens to one the
@@ -36,8 +44,17 @@ export interface PurgeSweepDeps {
   /** `true` when this scheduled erasure's deferral is already on the audit trail. */
   readonly deferralRecorded?: (userId: string) => Promise<boolean>
   readonly recordDeferral?: (entry: Readonly<AuditLogEntry>) => Promise<void>
-  /** The operator warning each deferring sweep logs. */
-  readonly warn?: (message: string) => void
+  /** The operator warning each deferring or failing sweep logs. */
+  readonly warn?: (message: string, attributes?: LogAttributes) => void
+  /** Retry the owed byte deletes; never rejects (a failed pass is logged by it). */
+  readonly retryOwedDeletes?: () => Promise<unknown>
+  /**
+   * Erase the account's rows in the app's outside tables, before the account:
+   * a deferral keeps her account for a later sweep. Never rejects.
+   */
+  readonly eraseElsewhere?: (userId: string) => Promise<ElsewhereErasureOutcome>
+  /** What a deferral reads and writes; the live database and log when absent. */
+  readonly elsewhereDeferral?: ElsewhereDeferralDeps
 }
 
 async function findDueAccountIds({
@@ -89,8 +106,60 @@ async function deferErasure(
 }
 
 /**
- * Run the erasure scheduler: hard-delete every account whose
- * `scheduledErasureAt` is in the past.
+ * What the log line of a failed step says of its cause: the account it was for,
+ * and the cause's error class, database code and constraint name. Never the
+ * cause's message, nor the cause turned into text: the query wrapper's message
+ * quotes the failed statement and every value bound to it (an address, a field
+ * value), and the database's detail quotes the key values.
+ */
+const failureAttributesOf = (userId: string, cause: unknown): LogAttributes => ({
+  'account.id': userId,
+  'error.class': cause instanceof Error ? cause.name : typeof cause,
+  'db.error_code': driverErrorCodeOf(cause) ?? 'none',
+  // The name the engine gave the constraint (PostgreSQL hands over any one's), never a value.
+  'db.constraint': findViolatedIndexName(cause) ?? 'none',
+})
+
+/**
+ * `purge`, preceded by the erasure of the account's rows in outside tables
+ * while her address still names them; `'deferred'` when that could not be done,
+ * so she is tried again by a later sweep. An account that never verified its
+ * address is purged without them, and the rows left are recorded.
+ */
+const withRowsElsewhereFirst =
+  (
+    database: DatabaseService,
+    purge: (userId: string) => Promise<PurgeOutcome>,
+    deps: PurgeSweepDeps | undefined
+  ) =>
+  async (userId: string): Promise<PurgeOutcome | 'deferred'> => {
+    const eraseElsewhere = deps?.eraseElsewhere
+    if (eraseElsewhere === undefined) return purge(userId)
+    const outcome = await eraseElsewhere(userId)
+    if (outcome.status === 'erased') return purge(userId)
+    if (outcome.status === 'skipped') {
+      // Her account is erased all the same; the entry is written once it is.
+      const erased = await purge(userId)
+      if (erased._tag === 'Erased') {
+        // Swallowed on purpose, after logging: her erasure is committed and counts
+        // as done, and failing it here would report as failed an account now gone.
+        await recordElsewhereSkipped(database, userId, outcome, deps?.elsewhereDeferral).catch(
+          (cause: unknown) =>
+            (deps?.warn ?? logWarning)(
+              '[account-purge] an account was erased, but the record of the outside rows left with it could not be written',
+              failureAttributesOf(userId, cause)
+            )
+        )
+      }
+      return erased
+    }
+    await recordElsewhereDeferral(database, userId, outcome, deps?.elsewhereDeferral)
+    return 'deferred'
+  }
+
+/**
+ * Run the erasure scheduler: retry the owed byte deletes, then hard-delete
+ * every account whose `scheduledErasureAt` is in the past.
  *
  * An account the rail refuses is deferred, not cancelled: it is left in place
  * with its schedule as it is, it is not counted, and the sweep goes on with the
@@ -99,26 +168,65 @@ async function deferErasure(
  *
  * @param database - The database the accounts are found and erased in.
  * @param appTables - App tables with their CONFIG-RESOLVED authorship columns.
- * @param app - The app's roles, for who can administer it.
+ * @param app - The app's roles, for who can administer it, and its name.
  * @returns The number of accounts erased.
  */
 export async function purgeDueAccounts(
   database: DatabaseService,
   appTables: readonly PurgeTableAuthorship[],
-  app: AdminRoleResolvable,
+  app: ErasedApp,
   deps?: PurgeSweepDeps
 ): Promise<number> {
+  // First, before anyone is erased and whether or not anyone is due: the bytes
+  // an earlier erasure or delete could not remove are tried again.
+  await (deps?.retryOwedDeletes ?? (() => retryOwedObjectDeletes(database)))()
   const dueIds = await (deps?.findDueAccountIds ?? (() => findDueAccountIds(database)))()
-  const purge =
+  const purgeHere =
     deps?.purge ??
     ((userId: string) => purgeAccount(userId, appTables, app, liveErasureSeams(database)))
+  return eraseInTurn(database, dueIds, withRowsElsewhereFirst(database, purgeHere, deps), deps)
+}
 
-  // Sequential on purpose: one erasure at a time, each in its own transaction.
+/** Erase one due account, or defer it; `true` when it was erased. */
+async function eraseOne(
+  database: DatabaseService,
+  userId: string,
+  purge: (userId: string) => Promise<PurgeOutcome | 'deferred'>,
+  deps: PurgeSweepDeps | undefined
+): Promise<boolean> {
+  const outcome = await purge(userId)
+  if (outcome === 'deferred') return false
+  if (outcome._tag === 'Erased') return true
+  await deferErasure(database, userId, deps)
+  return false
+}
+
+/**
+ * Erase each due account, one at a time, each in its own transaction. One that
+ * fails, its erasure or the record of its deferral, holds back no other due
+ * account: each failure is logged, and the first is raised once every account
+ * was tried.
+ */
+async function eraseInTurn(
+  database: DatabaseService,
+  dueIds: readonly string[],
+  purge: (userId: string) => Promise<PurgeOutcome | 'deferred'>,
+  deps: PurgeSweepDeps | undefined
+): Promise<number> {
+  const warn = deps?.warn ?? logWarning
   let erased = 0
+  let failure: { readonly cause: unknown } | undefined
   for (const userId of dueIds) {
-    const outcome = await purge(userId)
-    if (outcome._tag === 'Erased') erased += 1
-    else await deferErasure(database, userId, deps)
+    const done = await eraseOne(database, userId, purge, deps).catch((cause: unknown) => {
+      warn(
+        '[account-purge] an erasure failed and changed nothing; it is tried again at the next sweep',
+        failureAttributesOf(userId, cause)
+      )
+      failure ??= { cause }
+      return false
+    })
+    if (done) erased += 1
   }
+  if (failure !== undefined) throw failure.cause
   return erased
 }

@@ -6,14 +6,17 @@
  */
 
 import { Data, Effect } from 'effect'
+import { resolveAutomationMaxStepOutputBytes } from '@/domain/models/process-env/automation-run-ceilings'
 import { pushLoopScope } from './loop-scope'
 import {
   changedItemRefusal,
   EMPTY_TALLY,
   failedItemResult,
   loopOutcome,
+  recordedIteration,
   resumedLoopState,
   type LoopTally,
+  withinLoopOutputBound,
 } from './loop-tally'
 import { runNestedSequence, type SequenceResume, type SequenceRun } from './nested-sequence'
 import { laterResponse } from './response-precedence'
@@ -26,9 +29,9 @@ import {
   resolveOwnProp,
 } from './run-context-resolution'
 import { actionAttributes } from './shared'
-import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 import type { RenderedActionProps } from '../run/render-action-props'
 import type { ExecutedStep } from '../run/types'
+import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 
 /**
  * `loop/each` handler — for-each over an array.
@@ -130,11 +133,17 @@ type IterationOutcome = (
 const foldIteration = (
   tally: LoopTally,
   outcome: IterationOutcome,
-  rule: { readonly continueOnItemError: boolean; readonly startedByHand: boolean }
+  rule: {
+    readonly continueOnItemError: boolean
+    readonly startedByHand: boolean
+    readonly index: number
+    /** The step output bound the kept detail is measured against. */
+    readonly bound: number
+  }
 ): LoopTally => {
-  const iteration = { index: tally.iterations.length, steps: outcome.steps }
   const tolerated = tally.tolerated + outcome.tolerated
-  const ran = { ...tally, iterations: [...tally.iterations, iteration], tolerated }
+  const iteration = { index: rule.index, steps: outcome.steps, halted: outcome.kind === 'halted' }
+  const ran = { ...tally, ...recordedIteration(tally, iteration, rule.bound), tolerated }
   if (outcome.kind === 'ok') return { ...ran, results: [...tally.results, outcome.output ?? {}] }
   if (outcome.kind === 'halted') {
     // An item parked on a long wait has no result yet: it is added at resume.
@@ -199,7 +208,8 @@ const runIteration = async (input: IterationInput): Promise<IterationOutcome> =>
   })
   const { steps, tolerated } = run
   if (run.halt === undefined) return { kind: 'ok', output: run.last, steps, tolerated }
-  if (run.halt.status === 'failure' && run.halt.cancelRun === undefined) {
+  const { cancelRun, runCeiling } = run.halt
+  if (run.halt.status === 'failure' && cancelRun === undefined && runCeiling === undefined) {
     const error = run.halt.error ?? 'loop.each: an item failed'
     const { refusedWrite } = run.halt
     return { kind: 'failed', error, steps, tolerated, ...(refusedWrite ? { refusedWrite } : {}) }
@@ -260,12 +270,12 @@ const withItemFrame = (outcome: IterationOutcome, index: number, items: readonly
       }
     : outcome
 
-/** Run all iterations sequentially (one Promise chain) so step order and a
- *  failing item surface deterministically. */
+/** Run every iteration in order (one Promise chain), its output measured as it grows. */
 const runAllIterations = (input: IterationsInput): Promise<LoopTally> => {
   const { items, limit, actions, runContext, runNested, fill, continueOnItemError, name } = input
   const { startedByHand } = input
   const first = input.from?.item ?? 0
+  const bound = resolveAutomationMaxStepOutputBytes(runContext.env ?? {})
   const indices = Array.from({ length: Math.max(0, limit - first) }, (_v, i) => first + i)
   return indices.reduce<Promise<LoopTally>>(
     async (prev, i) => {
@@ -278,7 +288,9 @@ const runAllIterations = (input: IterationsInput): Promise<LoopTally> => {
         resume === undefined ? iteration : { ...iteration, resume }
       )
       const outcome = withItemFrame(ran, i, items)
-      const next = foldIteration(tally, outcome, { continueOnItemError, startedByHand })
+      const rule = { continueOnItemError, startedByHand, index: i, bound }
+      const folded = foldIteration(tally, outcome, rule)
+      const next = withinLoopOutputBound(tally, folded, { name, env: runContext.env })
       return outcome.kind === 'halted'
         ? {
             ...next,
@@ -310,9 +322,28 @@ export const handleLoopEach: ActionHandler = (action, _app, automation, runConte
     if (runContext === undefined || runContext.runNestedStep === undefined) {
       return ok({ results: [], iterations: 0 })
     }
-    const runNested = runContext.runNestedStep
     const props = authoredActionProps(runContext)
     const items = asArray(resolveOwnProp(runContext, props['items']))
+    return yield* loopOverItems({ action, automation, runContext, items })
+  }).pipe(Effect.withSpan('automations.handle-loop-each', { attributes: actionAttributes(action) }))
+
+/**
+ * Run a loop's body once per item of `items`, in order: what `loop/each` does
+ * over the list it reads, and `loop/repeat` over the repetition numbers.
+ */
+export const loopOverItems = (input: {
+  readonly action: Readonly<Record<string, unknown>>
+  readonly automation: Parameters<ActionHandler>[2]
+  readonly runContext: ActionRunContext
+  readonly items: readonly unknown[]
+  /** Run every item, past `maxIterations`: a repeat's count is its own bound. */
+  readonly everyItem?: boolean
+}): Effect.Effect<ActionOutcome> =>
+  Effect.gen(function* () {
+    const { action, automation, runContext, items } = input
+    if (runContext.runNestedStep === undefined) return ok({ results: [], iterations: 0 })
+    const runNested = runContext.runNestedStep
+    const props = authoredActionProps(runContext)
     // The loop body is the configuration as written, filled in once per item —
     // except a loop or a path in it, which fills in its own body as it runs.
     // A loop whose props a step handed over (final) runs them as given.
@@ -321,12 +352,12 @@ export const handleLoopEach: ActionHandler = (action, _app, automation, runConte
         ? finalNestedActionProps
         : (nested, item) => fillNestedActionProps(nested, item, buildRunContextView(item))
     const actions = asActionList(props['actions'])
-    const limit = Math.min(items.length, maxIterationsOf(props))
+    const limit =
+      input.everyItem === true ? items.length : Math.min(items.length, maxIterationsOf(props))
     const continueOnItemError = props['continueOnItemError'] === true
     const from = resumeFrom(action, runContext, items)
     if (typeof from === 'string')
       return { status: 'failure' as const, error: from, cancelRun: from }
-
     return yield* Effect.tryPromise({
       // A per-item rejection is now caught inside the sequence, so this catch
       // only fires for a defect in the iteration machinery itself.
@@ -354,4 +385,4 @@ export const handleLoopEach: ActionHandler = (action, _app, automation, runConte
         onFailure: (error) => fail(error.message),
       })
     )
-  }).pipe(Effect.withSpan('automations.handle-loop-each', { attributes: actionAttributes(action) }))
+  }).pipe(Effect.withSpan('automations.loop-over-items'))

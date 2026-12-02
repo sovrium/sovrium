@@ -6,11 +6,15 @@
  */
 
 import { Context, Data } from 'effect'
+import type { RunOriginColumns, StoredRunOrigin } from './automation-run-origin'
+import type { RunRefsHandOver, RunRefsToIndex } from './automation-run-refs'
+import type { HeldRunMethods } from './held-run-methods'
+import type { RunWriteJournalMethods } from './run-write-journal-methods'
 import type { Effect } from 'effect'
 
-/**
- * Database error for automation run operations
- */
+export type { HeldRunRow } from './held-run-methods'
+
+/** Database error for automation run operations */
 export class AutomationRunDatabaseError extends Data.TaggedError('AutomationRunDatabaseError')<{
   readonly cause: unknown
 }> {}
@@ -22,7 +26,7 @@ export class AutomationRunDatabaseError extends Data.TaggedError('AutomationRunD
  * to the public API enum (`completed`, `failed`, `pending`, etc.) before
  * persistence.
  */
-export interface PersistedRun {
+export interface PersistedRun extends StoredRunOrigin {
   readonly id: string
   readonly automationId: string
   readonly automationName: string
@@ -31,6 +35,10 @@ export interface PersistedRun {
   readonly startedAt: string | null
   readonly completedAt: string | null
   readonly durationMs: number | null
+  /** The step executions the run performed so far, counted against its step ceiling. */
+  readonly stepExecutions?: number
+  /** Marked confidential when it started: it keeps no value once it ends, whatever the config says. */
+  readonly confidential?: boolean
   readonly error: string | null
   /** The account whose action caused the run, or `null` (the system, or an erased account). */
   readonly triggeredByUserId: string | null
@@ -46,8 +54,13 @@ export interface PersistedRun {
   readonly valuesErasedAt: string | null
   /** While the run waits on a long delay (`waiting-delay`): when it resumes (ISO 8601), else `null`. */
   readonly resumeAt: string | null
+  /** While the run is paused on a wait or an approval: where it resumes from (raw), else absent. */
+  readonly resumeCursor?: unknown
   /** While the run is paused: the files it stored and read (`StoredRunLedgers`, raw), else `null`. */
   readonly filesLedger: unknown
+  /** While it may go on: the values an in-process start handed it, masked by every read. */
+  readonly handedValues?: readonly string[]
+  readonly occurrences?: number // a read model's kept failure: how often in its hour
   /** For a run abandoned on an internal error: what titles its bug report. Absent otherwise. */
   readonly defect?: RunDefect
 }
@@ -93,7 +106,7 @@ export interface PersistedStep {
  * Run insert payload — used by the engine after a run completes to
  * atomically persist the run plus its step rows.
  */
-export interface CreateRunInput {
+export interface CreateRunInput extends RunOriginColumns {
   readonly automationId: string
   readonly status: string
   readonly triggerData?: unknown
@@ -114,10 +127,13 @@ export interface CreateRunInput {
   readonly startedByHand?: boolean
   /** The hand-starter was a visitor who was not signed in (`PersistedRun.startedAsGuest`). */
   readonly startedAsGuest?: boolean
+  /** The run is confidential (`PersistedRun.confidential`): its mark, written when it starts. */
+  readonly confidential?: boolean
   /** The name of the trigger entry that started the run (`PersistedRun.triggerName`). */
   readonly triggerName?: string
   /** The run that handed this one its trigger data (`RunRelay`). Omitted for any other run. */
   readonly relay?: unknown
+  readonly handedValues?: readonly string[] // `PersistedRun.handedValues`
   /** When the run was queued; absent, the column's default stamps it. */
   readonly createdAt?: Date
   readonly startedAt?: Date
@@ -130,6 +146,8 @@ export interface CreateRunInput {
   /** The runs whose refs this run inherits — the runs its synchronous calls started. */
   readonly refsFromRuns?: readonly string[]
 }
+
+type RunWrite = Effect.Effect<void, AutomationRunDatabaseError>
 
 /** One record a run read: its table and its id, or `'*'` for the whole table. */
 export interface RunRecordRef {
@@ -185,6 +203,8 @@ export interface ListRunsOptions {
   readonly pageSize?: number
   /** Restrict to the runs one caller may read; omitted for a caller who reads every run. */
   readonly readableBy?: RunReaderScope
+  /** Restrict to the runs whose relay names this run: those it handed its data to. */
+  readonly relayedFrom?: string
 }
 
 /**
@@ -210,147 +230,169 @@ export interface ListRunsResult {
 
 export class AutomationRunRepository extends Context.Service<
   AutomationRunRepository,
-  {
-    readonly findById: (
-      id: string
-    ) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
-    readonly listByAutomationName: (
-      automationName: string,
-      readableBy?: RunReaderScope
-    ) => Effect.Effect<readonly PersistedRun[], AutomationRunDatabaseError>
-    readonly listAll: (
-      options: ListRunsOptions
-    ) => Effect.Effect<ListRunsResult, AutomationRunDatabaseError>
-    readonly findStepsByRunId: (
-      runId: string
-    ) => Effect.Effect<readonly PersistedStep[], AutomationRunDatabaseError>
-    readonly create: (
-      input: CreateRunInput
-    ) => Effect.Effect<PersistedRun, AutomationRunDatabaseError>
-    /**
-     * Update the `status` column of a persisted run. Used by the cancel
-     * endpoint to mark in-flight runs as
-     * `'cancelled'`, and by the scheduler to promote an admitted run to
-     * `'running'` — which is when `startedAt` is written: a run starts when it
-     * is admitted, not when it is queued (`createdAt` keeps the enqueue
-     * instant). Returns `undefined` when no row matches the id.
-     */
-    readonly updateStatus: (input: {
-      readonly id: string
-      readonly status: string
-      readonly startedAt?: Date
-    }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
-    /**
-     * Replace the recorded `output` of one step of a run, addressed by its
-     * 0-indexed position. Used when an approval the run paused on is resolved,
-     * so the paused run's log reads the decision and who made it. Returns
-     * whether a step row matched.
-     */
-    readonly recordStepOutput: (input: {
-      readonly runId: string
-      readonly stepIndex: number
-      readonly output: unknown
-    }) => Effect.Effect<boolean, AutomationRunDatabaseError>
-    /**
-     * Finalise a run that was previously inserted as `'queued'` / `'running'`:
-     * update the terminal status + timings, optionally append step rows.
-     * Used by the scheduler at the end of a run so the row id stays stable
-     * across the queued → running → terminal lifecycle (the cancel endpoint
-     * keeps finding the same id throughout).
-     *
-     * Returns the updated row (with definition name joined) or `undefined`
-     * when no row matches the id.
-     */
-    readonly finaliseRun: (input: {
-      readonly id: string
-      readonly status: string
-      readonly completedAt?: Date
-      readonly durationMs?: number
-      readonly error?: string
-      readonly steps?: readonly CreateStepInput[]
-      readonly refs?: readonly RunRecordRef[]
-      readonly refsFromRuns?: readonly string[]
-      /** A run parking on a long wait: when it resumes and where. Absent, both are cleared. */
-      readonly park?: { readonly resumeAt: Date; readonly cursor: unknown }
-      /** A run pausing: the files it stored and read so far. Absent, the column is cleared. */
-      readonly filesLedger?: unknown
-      /** A run pausing: the trigger data its resume reads. Absent, the column is left as it is. */
-      readonly triggerData?: unknown
-    }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
-    /**
-     * Record on a finalised run the internal error it was abandoned on — its
-     * class and signature, what titles the bug report the run's page offers.
-     */
-    readonly recordDefect: (
-      id: string,
-      defect: RunDefect
-    ) => Effect.Effect<void, AutomationRunDatabaseError>
-    /**
-     * Drop what a run of a `history: 'minimal'` trigger keeps no longer once it
-     * ended: its trigger data (set to NULL) and every step row. The run row —
-     * status, trigger name, timings, error — stays.
-     */
-    readonly clearRunHistory: (runId: string) => Effect.Effect<void, AutomationRunDatabaseError>
-    /**
-     * Replace the trigger data a run's row keeps: what a resumed run of a
-     * `history: 'minimal'` or `'none'` trigger writes, without its request body,
-     * once it is under way again.
-     */
-    readonly replaceTriggerData: (
-      runId: string,
-      triggerData: unknown
-    ) => Effect.Effect<void, AutomationRunDatabaseError>
-    /**
-     * Delete a run and, by cascade, everything kept under it: what a run of a
-     * `history: 'none'` trigger leaves once it succeeded.
-     */
-    readonly deleteRun: (runId: string) => Effect.Effect<void, AutomationRunDatabaseError>
-    /**
-     * Whether any run is `waiting-delay`, due or not — a probe that stops at the
-     * first row, asked once per boot to decide whether the resume sweep is needed.
-     */
-    readonly hasWaitingDelayRuns: Effect.Effect<boolean, AutomationRunDatabaseError>
-    /**
-     * The `waiting-delay` runs due at `now`, oldest resume time first, at most
-     * `limit` — leaving out the automations named in `exceptAutomations`, whose
-     * runs stay parked without taking a place in the batch.
-     */
-    readonly listDueDelayedRuns: (input: {
-      readonly now: Date
-      readonly limit: number
-      readonly exceptAutomations: readonly string[]
-    }) => Effect.Effect<
-      readonly { readonly id: string; readonly automationName: string }[],
-      AutomationRunDatabaseError
-    >
-    /**
-     * Claim a due `waiting-delay` run for its resume: a compare-and-set to
-     * `running` that only one caller wins. Answers the run and its resume cursor,
-     * or `undefined` when the run is not (or no longer) waiting and due.
-     */
-    readonly claimDelayedRun: (input: {
-      readonly id: string
-      readonly now: Date
-    }) => Effect.Effect<
-      { readonly run: PersistedRun; readonly cursor: unknown } | undefined,
-      AutomationRunDatabaseError
-    >
-    /**
-     * Cancel a run while it is still `waiting-delay`, with `error`: conditional,
-     * so a cancel racing a resume ends in exactly one of the two. Answers
-     * whether this call cancelled it.
-     */
-    readonly cancelWaitingRun: (input: {
-      readonly id: string
-      readonly error: string
-    }) => Effect.Effect<boolean, AutomationRunDatabaseError>
-    /**
-     * Rewrite one step row of a run, addressed by its position — the loop or
-     * path a resumed run completes, the wait step that gains `resumedAt`.
-     */
-    readonly updateStep: (input: {
-      readonly runId: string
-      readonly step: CreateStepInput
-    }) => Effect.Effect<boolean, AutomationRunDatabaseError>
-  }
+  HeldRunMethods &
+    RunWriteJournalMethods & {
+      readonly findById: (
+        id: string
+      ) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
+      readonly listByAutomationName: (
+        automationName: string,
+        readableBy?: RunReaderScope
+      ) => Effect.Effect<readonly PersistedRun[], AutomationRunDatabaseError>
+      readonly listAll: (
+        options: ListRunsOptions
+      ) => Effect.Effect<ListRunsResult, AutomationRunDatabaseError>
+      readonly findStepsByRunId: (
+        runId: string
+      ) => Effect.Effect<readonly PersistedStep[], AutomationRunDatabaseError>
+      readonly create: (
+        input: CreateRunInput
+      ) => Effect.Effect<PersistedRun, AutomationRunDatabaseError>
+      /**
+       * Update the `status` column of a persisted run. Used by the cancel
+       * endpoint to mark in-flight runs as
+       * `'cancelled'`, and by the scheduler to promote an admitted run to
+       * `'running'` — which is when `startedAt` is written: a run starts when it
+       * is admitted, not when it is queued (`createdAt` keeps the enqueue
+       * instant). Returns `undefined` when no row matches the id.
+       */
+      readonly updateStatus: (input: {
+        readonly id: string
+        readonly status: string
+        readonly startedAt?: Date
+      }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
+      /**
+       * Replace the recorded `output` of one step of a run, addressed by its
+       * 0-indexed position. Used when an approval the run paused on is resolved,
+       * so the paused run's log reads the decision and who made it. Returns
+       * whether a step row matched.
+       */
+      readonly recordStepOutput: (input: {
+        readonly runId: string
+        readonly stepIndex: number
+        readonly output: unknown
+      }) => Effect.Effect<boolean, AutomationRunDatabaseError>
+      /**
+       * Finalise a run that was previously inserted as `'queued'` / `'running'`:
+       * update the terminal status + timings, optionally append step rows.
+       * Used by the scheduler at the end of a run so the row id stays stable
+       * across the queued → running → terminal lifecycle (the cancel endpoint
+       * keeps finding the same id throughout).
+       *
+       * Returns the updated row (definition name joined), or `undefined` when no row matches.
+       */
+      readonly finaliseRun: (input: {
+        readonly id: string
+        readonly status: string
+        readonly completedAt?: Date
+        readonly durationMs?: number
+        /** The step executions the run performed so far, its segments before a pause included. */
+        readonly stepExecutions?: number
+        readonly error?: string
+        readonly steps?: readonly CreateStepInput[]
+        readonly refs?: readonly RunRecordRef[]
+        readonly refsFromRuns?: readonly string[]
+        /** A run parking on a long wait: when it resumes and where. Absent, both are cleared. */
+        readonly park?: { readonly resumeAt: Date | null; readonly cursor: unknown }
+        /** A run pausing: the files it stored and read so far. Absent, the column is cleared. */
+        readonly filesLedger?: unknown
+        /** A run pausing: the trigger data its resume reads. Absent, the column is left as it is. */
+        readonly triggerData?: unknown
+      }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
+      /** Record on a finalised run the internal error it was abandoned on (titles its bug report). */
+      readonly recordDefect: (
+        id: string,
+        defect: RunDefect
+      ) => Effect.Effect<void, AutomationRunDatabaseError>
+      /** Drop an ended minimal run's data, steps and refs in one transaction (see `RunRefsHandOver`). */
+      readonly clearRunHistory: (runId: string, options?: RunRefsHandOver) => RunWrite
+      /** Index refs against `toRunId` when its row is still there (a called run keeping none). */
+      readonly handRunRefs: (toRunId: string, refs: RunRefsToIndex) => RunWrite
+      /** The records the runs `runIds` indexed, each once: what a run hands on, as refs. */
+      readonly readRunRefs: (
+        runIds: readonly string[]
+      ) => Effect.Effect<readonly RunRecordRef[], AutomationRunDatabaseError>
+      /**
+       * Keep the outline of an ended run of a `confidential` automation and none
+       * of its values: its trigger data, resume cursor and file ledgers, every
+       * step's input, output, logs, reads and nested record emptied, every error
+       * text (the run's and each step's) replaced by `note`, and the message of
+       * every approval request it raised emptied, in ONE transaction. Statuses and
+       * timings stay. With `onlyIfMarked`, a run not marked confidential is left alone.
+       */
+      readonly withholdRunValues: (
+        runId: string,
+        note: string,
+        options?: { readonly onlyIfMarked?: boolean }
+      ) => Effect.Effect<void, AutomationRunDatabaseError>
+      /** The ended runs marked confidential that still hold a value, oldest first, at most `limit`. */
+      readonly listRunsHoldingWithheldValues: (input: {
+        readonly note: string
+        readonly limit: number
+      }) => Effect.Effect<readonly string[], AutomationRunDatabaseError>
+      /**
+       * Replace the trigger data a run's row keeps: a resumed `minimal` or `none` run's,
+       * without its request body; with `endHandOff`, an ended run's, its handed values
+       * masked, and their list dropped (only on a row that still keeps one).
+       */
+      readonly replaceTriggerData: (
+        runId: string,
+        triggerData: unknown,
+        options?: { readonly endHandOff?: boolean }
+      ) => Effect.Effect<void, AutomationRunDatabaseError>
+      /** Record the account a run's steps act as (`acted_as`): its `runAs` account or its starter. */
+      readonly recordActedAs: (
+        runId: string,
+        userId: string
+      ) => Effect.Effect<void, AutomationRunDatabaseError>
+      /** Delete a run and all it keeps (a `none` run that succeeded); see `RunRefsHandOver`. */
+      readonly deleteRun: (runId: string, options?: RunRefsHandOver) => RunWrite
+      /**
+       * Whether any run is `waiting-delay`, due or not — a probe that stops at the
+       * first row, asked once per boot to decide whether the resume sweep is needed.
+       */
+      readonly hasWaitingDelayRuns: Effect.Effect<boolean, AutomationRunDatabaseError>
+      /**
+       * The `waiting-delay` runs due at `now`, oldest resume time first, at most
+       * `limit` — leaving out the automations named in `exceptAutomations`, whose
+       * runs stay parked without taking a place in the batch.
+       */
+      readonly listDueDelayedRuns: (input: {
+        readonly now: Date
+        readonly limit: number
+        readonly exceptAutomations: readonly string[]
+      }) => Effect.Effect<
+        readonly { readonly id: string; readonly automationName: string }[],
+        AutomationRunDatabaseError
+      >
+      /**
+       * Claim a due `waiting-delay` run for its resume: a compare-and-set to
+       * `running` that only one caller wins. Answers the run and its resume cursor,
+       * or `undefined` when the run is not (or no longer) waiting and due.
+       */
+      readonly claimDelayedRun: (input: {
+        readonly id: string
+        readonly now: Date
+      }) => Effect.Effect<
+        { readonly run: PersistedRun; readonly cursor: unknown } | undefined,
+        AutomationRunDatabaseError
+      >
+      /**
+       * Cancel a run while it is still `waiting-delay`, with `error`: conditional,
+       * so a cancel racing a resume ends in exactly one of the two. Answers
+       * whether this call cancelled it.
+       */
+      readonly cancelWaitingRun: (input: {
+        readonly id: string
+        readonly error: string
+      }) => Effect.Effect<boolean, AutomationRunDatabaseError>
+      /**
+       * Rewrite one step row of a run, addressed by its position — the loop or
+       * path a resumed run completes, the wait step that gains `resumedAt`.
+       */
+      readonly updateStep: (input: {
+        readonly runId: string
+        readonly step: CreateStepInput
+      }) => Effect.Effect<boolean, AutomationRunDatabaseError>
+    }
 >()('AutomationRunRepository') {}

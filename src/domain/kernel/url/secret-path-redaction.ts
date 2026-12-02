@@ -25,6 +25,13 @@ const CALENDAR_FEED_SEGMENT =
  */
 const DELIVERY_SEGMENT = /(\/api\/signatures\/deliveries\/)([^\s/?#]+)/gi
 
+/**
+ * A view feed's address carries its key in the query (a spreadsheet cannot
+ * send a header): `…/feed.csv?key=…`. The value is written `[redacted]`
+ * wherever a whole URL is recorded; a bare path holds no query to redact.
+ */
+const FEED_KEY_PARAMETER = /(\/feed(?:\.|%2e)(?:csv|xlsx)\?(?:[^#\s]*?&)?key=)[^&#\s]*/gi
+
 /** A segment ending in `.ics`, its dot written or percent-encoded. */
 const ICS_EXTENSION = /(?:\.|%2e)ics$/i
 
@@ -37,3 +44,4 @@ export const redactSecretPath = (path: string): string =>
         `${prefix}${ICS_EXTENSION.test(segment) ? ':token.ics' : ':token'}`
     )
     .replace(DELIVERY_SEGMENT, (_match, prefix: string) => `${prefix}:token`)
+    .replace(FEED_KEY_PARAMETER, (_match, prefix: string) => `${prefix}[redacted]`)

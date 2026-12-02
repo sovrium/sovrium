@@ -74,8 +74,36 @@ export const filterSeededRows = <R extends Row>(
 ): readonly R[] => rows.filter((row) => (filter ?? []).every((condition) => passes(row, condition)))
 
 /**
- * The rows a query answers: filtered, sorted by each key in turn (a stable
- * sort, so equal rows keep their order), then the requested page of them.
+ * A table's row-level read rule as a read asks it of the database
+ * (`rowReadClauseOf`): a condition, or an `and` / `or` group of them.
+ */
+export type SeededRowRule =
+  | SeededRowFilter
+  | { readonly and: readonly SeededRowRule[] }
+  | { readonly or: readonly SeededRowRule[] }
+
+/** The rule's three operators, as this reading spells them. */
+const RULE_OPERATORS: Readonly<Record<string, string>> = {
+  equals: 'eq',
+  notEquals: 'neq',
+  in: 'in',
+}
+
+/**
+ * Whether one row passes a row rule. Unlike a filter, a rule fails closed: an
+ * operator this reading does not know admits no row, as the database admits none.
+ */
+export const passesSeededRowRule = (row: Row, rule: SeededRowRule): boolean => {
+  if ('and' in rule) return rule.and.every((child) => passesSeededRowRule(row, child))
+  if ('or' in rule) return rule.or.some((child) => passesSeededRowRule(row, child))
+  const test = OPERATORS[RULE_OPERATORS[rule.operator] ?? '']
+  return test === undefined ? false : test(row[rule.field], rule.value)
+}
+
+/**
+ * The rows a query answers: filtered (and kept to the rows its row rule
+ * admits), sorted by each key in turn (a stable sort, so equal rows keep their
+ * order), then the requested page of them.
  */
 export const queriedSeededRows = <R extends Row>(
   rows: readonly R[],
@@ -84,10 +112,14 @@ export const queriedSeededRows = <R extends Row>(
     readonly sort?: readonly SeededRowSort[] | undefined
     readonly pageSize?: number | undefined
     readonly page?: number | undefined
+    readonly rowRule?: SeededRowRule | undefined
   } = {}
 ): readonly R[] => {
   const sorts = query.sort ?? []
-  const sorted = filterSeededRows(rows, query.filter).toSorted((left, right) =>
+  const { rowRule } = query
+  const admitted =
+    rowRule === undefined ? rows : rows.filter((row) => passesSeededRowRule(row, rowRule))
+  const sorted = filterSeededRows(admitted, query.filter).toSorted((left, right) =>
     sorts.reduce(
       (order, sort) =>
         order !== 0

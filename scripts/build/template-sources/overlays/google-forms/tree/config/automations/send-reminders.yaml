@@ -1,0 +1,79 @@
+# The "Send reminders" button on a workshop. A press runs this as the person
+# who pressed it, with the workshop's id: it lists the session's confirmed
+# registrants, a short script writes the reminder (the day and time in words,
+# how many are coming, in the hour the app shows), and one email goes to each
+# registrant.
+#
+# Sending needs the server's mail settings (SMTP_* in `.env`); without them
+# each message is logged rather than sent.
+name: send-reminders
+label: Send reminders
+description: From a workshop's button, email every confirmed registrant a reminder of the session.
+enabled: true
+trigger:
+  type: manual
+  label: Send reminders
+  requiredRole: member
+actions:
+  - name: session
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.input.recordId}}'
+  - name: registrants
+    type: record
+    operator: list
+    props:
+      table: workshop_registration_responses
+      filter:
+        logic: and
+        conditions:
+          - { field: session, operator: equals, value: '{{trigger.input.recordId}}' }
+          - { field: status, operator: equals, value: Confirmed }
+      fields: [email, full_name]
+      limit: 500
+  - name: reminder
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        startsAt: '{{session.result.record.starts_at}}'
+        title: '{{session.result.record.title}}'
+        registrants: '{{registrants.records}}'
+      code: |
+        async function execute(context) {
+          const { startsAt, title, registrants } = context.inputData
+          // Read in UTC, the reading the app's pages make when SOVRIUM_TIMEZONE
+          // is unset, so the mail gives the hour the calendar shows. If you set
+          // SOVRIUM_TIMEZONE, write the same zone here.
+          const when = new Date(startsAt).toLocaleString('en-GB', {
+            timeZone: 'UTC',
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+          const count = Array.isArray(registrants) ? registrants.length : 0
+          return {
+            subject: `Reminder: ${title}, ${when}`,
+            line: `${title} starts on ${when}. ${count} of you are coming.`,
+          }
+        }
+  - name: eachRegistrant
+    type: loop
+    operator: each
+    props:
+      items: '{{registrants.records}}'
+      actions:
+        - name: remind
+          type: email
+          operator: send
+          props:
+            to: '{{loop.item.email}}'
+            subject: '{{reminder.subject}}'
+            body: |
+              <p>Hello {{loop.item.full_name}},</p>
+              <p>{{reminder.line}} Doors open half an hour before the start.</p>
+              <p>Riverside Makers</p>

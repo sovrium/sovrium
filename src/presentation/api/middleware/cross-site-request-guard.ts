@@ -24,13 +24,20 @@
  * `GET` is otherwise safe to let through, since it reads and changes
  * nothing; a webhook breaks that assumption, because a `GET` to one starts a
  * run, and a link on another site that a signed-in visitor follows is a
- * cross-site `GET` carrying her cookie. Refused when its `Origin` is neither trusted
+ * cross-site `GET` carrying her cookie. A function endpoint (`/fn/<path>`) is
+ * judged the same way, its declared `cors` origins trusted beside the app's;
+ * only a path the app declares as one is, so a page an app keeps under `/fn`
+ * is judged as every other page is.
+ * Refused when its `Origin` is neither trusted
  * (the app's own, an SSO provider's, one `SOVRIUM_CORS_ORIGINS` lists) nor the
  * origin the request itself was addressed to — a page on another site cannot
  * make its `Origin` name the host it is attacking — or, with no `Origin`, when
  * the browser marks it `Sec-Fetch-Site: cross-site`. A request with neither
  * header comes from a server or a script, not a browser acting for a visitor,
- * and is served. The sign-in routes are judged too: Better Auth's own check,
+ * and is served — except a `GET` or `HEAD` to a webhook or a declared function
+ * endpoint that carries the session cookie: every supported browser names one
+ * of the two on a link it follows, so a cookie with no sign of its origin is
+ * refused there (a call without the cookie is unaffected). The sign-in routes are judged too: Better Auth's own check,
  * which is stricter, still runs after this one, and the routes Sovrium
  * registers under `/api/auth/*` itself have no other.
  *
@@ -55,16 +62,38 @@ const SUBSCRIPTION_PATH =
 /** An automation's webhook, whatever its method: every call to one starts a run. */
 const WEBHOOK_PATH = /^\/api\/automations\/[^/]+\/webhook$/
 
+/** The reading methods, which a link a visitor follows sends. */
+const READING_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
+
 const isWebSocketUpgrade = (c: Context): boolean =>
   (c.req.header('upgrade') ?? '').toLowerCase() === 'websocket'
 
-/** Does this request act for the signed-in visitor in a way another site must not trigger? */
-const isJudged = (c: Context): boolean => {
+/**
+ * Does this request act for the signed-in visitor in a way another site must
+ * not trigger? A declared function endpoint (a webhook served at `/fn/<path>`,
+ * a key of `functionOrigins`) is judged whatever its method, as a webhook is.
+ */
+const isJudged = (c: Context, functionOrigins: ReadonlyMap<string, readonly string[]>): boolean => {
   if (!hasSessionCookie(c.req.header('cookie'))) return false
   if (STATE_CHANGING_METHODS.has(c.req.method) || isWebSocketUpgrade(c)) return true
-  if (WEBHOOK_PATH.test(c.req.path)) return true
+  if (WEBHOOK_PATH.test(c.req.path) || functionOrigins.has(c.req.path)) return true
   return c.req.method === 'GET' && SUBSCRIPTION_PATH.test(c.req.path)
 }
+
+/**
+ * A cookie-carrying `GET` or `HEAD` to a webhook or a declared function
+ * endpoint that names neither an `Origin` nor a `Sec-Fetch-Site`: a run would
+ * start for the visitor with no sign of where the request came from. Called
+ * only on a judged request, so the session cookie is already known present.
+ */
+const isUnmarkedRunningRead = (
+  c: Context,
+  functionOrigins: ReadonlyMap<string, readonly string[]>
+): boolean =>
+  READING_METHODS.has(c.req.method) &&
+  (WEBHOOK_PATH.test(c.req.path) || functionOrigins.has(c.req.path)) &&
+  c.req.header('origin') === undefined &&
+  c.req.header('sec-fetch-site') === undefined
 
 /** The host (`name[:port]`) the request was addressed to, as a declared proxy forwarded it. */
 const addressedHost = (c: Context): string | undefined => {
@@ -76,7 +105,7 @@ const addressedHost = (c: Context): string | undefined => {
 }
 
 /** Is `origin` an `http(s)` origin naming the very host the request was addressed to? */
-const isOwnOrigin = (c: Context, origin: string): boolean => {
+export const isOwnOrigin = (c: Context, origin: string): boolean => {
   if (!URL.canParse(origin)) return false
   const parsed = new URL(origin)
   const host = addressedHost(c)
@@ -99,13 +128,51 @@ export const isCrossSite = (c: Context, trustedOrigins: readonly string[]): bool
 }
 
 /**
- * The guard, or a pass-through when the posture is relaxed. `trustedOrigins`
- * is the app's list (`appTrustedOrigins`), normalised as `Origin` writes them.
+ * Whether the request is an identity provider's form post to its own
+ * callback, from the one origin that callback accepts (Apple's answer to Sign
+ * in with Apple): only that origin, only that path, only a `POST`.
  */
-export const crossSiteRequestGuard = (trustedOrigins: readonly string[]): MiddlewareHandler => {
+const isProviderFormPost = (c: Context, callbacks: ReadonlyMap<string, string>): boolean =>
+  c.req.method === 'POST' &&
+  callbacks.get(c.req.path) !== undefined &&
+  callbacks.get(c.req.path) === c.req.header('origin')
+
+/**
+ * The origins trusted for this request: the app's, plus those the function
+ * endpoint at its path declares (`*`, accepted only on a public endpoint whose
+ * handler never reads a cookie, trusts every origin).
+ */
+const trustedFor = (
+  c: Context,
+  trustedOrigins: readonly string[],
+  functionOrigins: ReadonlyMap<string, readonly string[]>
+): readonly string[] | 'any' => {
+  const declared = functionOrigins.get(c.req.path) ?? []
+  if (declared.includes('*')) return 'any'
+  return declared.length === 0 ? trustedOrigins : [...trustedOrigins, ...declared]
+}
+
+/**
+ * The guard, or a pass-through when the posture is relaxed. `trustedOrigins`
+ * is the app's list (`appTrustedOrigins`), normalised as `Origin` writes them;
+ * `formPostCallbacks` maps a provider callback to the one origin that posts
+ * to it (`formPostCallbackOrigins`); `functionOrigins` maps each function
+ * endpoint's path to the origins its `cors` declares (`functionEndpointOrigins`).
+ */
+export const crossSiteRequestGuard = (
+  trustedOrigins: readonly string[],
+  formPostCallbacks: ReadonlyMap<string, string> = new Map(),
+  functionOrigins: ReadonlyMap<string, readonly string[]> = new Map()
+): MiddlewareHandler => {
   if (isTransportRelaxed()) return async (_c, next) => next()
-  return async (c, next) =>
-    isJudged(c) && isCrossSite(c, trustedOrigins)
+  return async (c, next) => {
+    if (!isJudged(c, functionOrigins) || isProviderFormPost(c, formPostCallbacks)) return next()
+    if (isUnmarkedRunningRead(c, functionOrigins)) {
+      return forbidden(c, 'Cross-site request refused')
+    }
+    const trusted = trustedFor(c, trustedOrigins, functionOrigins)
+    return trusted !== 'any' && isCrossSite(c, trusted)
       ? forbidden(c, 'Cross-site request refused')
       : next()
+  }
 }

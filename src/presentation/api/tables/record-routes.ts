@@ -16,8 +16,9 @@ import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
 import { conditionalRead } from '@/presentation/api/runtime/conditional-read'
 import { effectValidator } from '@/presentation/api/runtime/effect-validator'
 import { handleGetRecordHistory } from './activity-handlers'
-import { handleAggregateRecords } from './aggregate-handlers'
+import { handleAggregateRead, refuseUnreadableTableOrView } from './aggregate-view-read'
 import { handleFormBulkDelete, handleFormBulkUpdate } from './bulk-form-handlers'
+import { withColourUpdate } from './cell-colors-write-handlers'
 import {
   handleCreateComment,
   handleDeleteComment,
@@ -27,16 +28,21 @@ import {
   handleUpdateComment,
 } from './comment-handlers'
 import { handleListMentionable } from './comment-mention-handler'
+import { servesLeanEnvelope } from './envelope-param'
 import { handleLinkPreviewPicture, handleListLinkPreviews } from './link-preview-handlers'
-import { handleMarkRecordRead } from './read-state-handlers'
+import { servesListBody } from './list-body-param'
+import { handleMarkRecordRead, handleMarkRecordUnread } from './read-state-handlers'
 import { refuseUnreadableTable } from './readable-table-gate'
+import { handleListRecordApprovals } from './record-approvals-handler'
 import { handleInvokeRecordButton } from './record-button-handlers'
+import { handleRecordCall } from './record-call-handler'
+import { handleDuplicateRecord } from './record-duplicate-handler'
 import {
   handleListRecords,
   handleListTrash,
   handleCreateRecord,
   handleGetRecord,
-  handleUpdateRecord,
+  updateRecordAnswer,
   handleFormUpdateRecord,
   handleDeleteRecord,
   handleFormDeleteRecord,
@@ -44,7 +50,10 @@ import {
 } from './record-handlers'
 import { servesRecordLanguage } from './record-read-language'
 import { handleSignRecordField, signRequestBodyLimit } from './record-signature-handler'
+import { handleLabelRecordVersion, handleRestoreRecordVersion } from './record-version-handlers'
+import { handleSheetOperations } from './sheet-operations-handler'
 import { handleSubscribe } from './subscribe-handlers'
+import { handleListTableApprovals } from './table-approvals-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -62,16 +71,24 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
         effectValidator('query', listRecordsQuerySchema),
         conditionalRead(),
         servesRecordLanguage(app),
+        servesListBody(app),
+        // `envelope=lean`: each row with its id and the envelope keys `fields` names.
+        servesLeanEnvelope(),
         (c) => handleListRecords(c, app)
       )
       .get(
         '/api/tables/:tableId/aggregate',
-        refuseUnreadableTable(app),
+        // Over a view, the view's grant decides, as on its records route.
+        refuseUnreadableTableOrView(app),
         effectValidator('query', aggregateRecordsQuerySchema),
         conditionalRead(),
-        (c) => handleAggregateRecords(c, app)
+        (c) => handleAggregateRead(c, app)
       )
       .get('/api/tables/:tableId/trash', refuseUnreadableTable(app), (c) => handleListTrash(c, app))
+      // The approval requests raised on the whole table, through its own read gate.
+      .get('/api/tables/:tableId/approvals', refuseUnreadableTable(app), (c) =>
+        handleListTableApprovals(c, app)
+      )
       // The four HTML-form verbs: the only routes here that take a form post
       // (every other body must be JSON — `refuseNonJsonBody`).
       .post(
@@ -99,7 +116,7 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
       .patch(
         '/api/tables/:tableId/records/:recordId',
         effectValidator('json', updateRecordRequestSchema),
-        (c) => handleUpdateRecord(c, app)
+        (c) => withColourUpdate(c, app, updateRecordAnswer)
       )
       .post(
         '/api/tables/:tableId/records/:recordId/update',
@@ -111,15 +128,27 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
         acceptsFormBody((c: Context) => handleFormDeleteRecord(c, app))
       )
       .post('/api/tables/:tableId/records/:recordId/read', (c) => handleMarkRecordRead(c, app))
+      .delete('/api/tables/:tableId/records/:recordId/read', (c) => handleMarkRecordUnread(c, app))
       .post('/api/tables/:tableId/records/:recordId/restore', (c) => handleRestoreRecord(c, app))
+      .post('/api/tables/:tableId/records/:recordId/duplicate', (c) =>
+        handleDuplicateRecord(c, app)
+      )
       .post('/api/tables/:tableId/records/:recordId/buttons/:fieldName', (c) =>
         handleInvokeRecordButton(c, app)
+      )
+      // A `call` button's room on the operator's video service: a redirect, writing nothing.
+      .get('/api/tables/:tableId/records/:recordId/buttons/:fieldName/call', (c) =>
+        handleRecordCall(c, app)
       )
       // A signature is posted as multipart: the drawing's PNG bytes beside the consent.
       .post(
         '/api/tables/:tableId/records/:recordId/signatures/:field',
         signRequestBodyLimit,
         acceptsFormBody((c: Context) => handleSignRecordField(c, app))
+      )
+      // A batch of operations on a `sheet` field: the one road its document is written by.
+      .post('/api/tables/:tableId/records/:recordId/sheets/:field/operations', (c) =>
+        handleSheetOperations(c, app)
       )
       // The link previews of a stored message: reads of the server's cache,
       // through the record's own read gate; neither takes an address.
@@ -130,6 +159,17 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
         handleLinkPreviewPicture(c, app)
       )
       .get('/api/tables/:tableId/records/:recordId/history', (c) => handleGetRecordHistory(c, app))
+      // A version the history keeps: restored as one update, or named.
+      .post('/api/tables/:tableId/records/:recordId/history/:entryId/restore', (c) =>
+        handleRestoreRecordVersion(c, app)
+      )
+      .put('/api/tables/:tableId/records/:recordId/history/:entryId/label', (c) =>
+        handleLabelRecordVersion(c, app)
+      )
+      // The approval requests raised on the record, through its own read gate.
+      .get('/api/tables/:tableId/records/:recordId/approvals', (c) =>
+        handleListRecordApprovals(c, app)
+      )
       .get('/api/tables/:tableId/records/:recordId/comments', (c) => handleListComments(c, app))
       // No route validator: the thread's sign-in, record and spam-trap gates
       // answer before the body is judged (`checkCreateCommentGate`), so a

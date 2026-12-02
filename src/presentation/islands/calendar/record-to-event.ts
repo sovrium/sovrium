@@ -113,6 +113,16 @@ function dayAfter(day: string): string {
   return next.toISOString().slice(0, 10)
 }
 
+/**
+ * The label the records API resolved for a relationship field (`_display`), as
+ * one line. Read here rather than through the shared display reader so the
+ * calendar's closure gains no chunk for two lines.
+ */
+const linkLabel = (record: TableRecord, field: string): string | undefined => {
+  const label = (record['_display'] as Readonly<Record<string, unknown>> | undefined)?.[field]
+  return typeof label === 'string' && label !== '' ? label : undefined
+}
+
 /** A day-valued field's value as the `YYYY-MM-DD` FullCalendar reads as all-day. */
 const asDay = (value: string): string => value.slice(0, 10)
 
@@ -127,6 +137,45 @@ const eventEnd = (
 ): string | undefined => {
   if (!stored) return undefined
   return isDay ? dayAfter(asDay(stored)) : placeInZone(stored, zone())
+}
+
+/**
+ * A date-time event ticked all-day, as the days FullCalendar draws in its
+ * all-day row: from its start's day to its end's day, exclusive — an end at
+ * midnight adds no day, any later time includes its day.
+ */
+const allDaySpan = (
+  start: string,
+  end: string | undefined
+): Pick<CalendarEvent, 'start' | 'end' | 'allDay'> => {
+  const first = asDay(start)
+  if (end === undefined) return { start: first, allDay: true }
+  const last = asDay(end)
+  const exclusive =
+    end.length <= 10 || /T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?$/.test(end)
+      ? last
+      : dayAfter(last)
+  return { start: first, end: exclusive > first ? exclusive : dayAfter(first), allDay: true }
+}
+
+/** A ticked checkbox, as the records API hands it (a boolean, or SQLite's 1). */
+const isTicked = (value: unknown): boolean => value === true || value === 1
+
+/** An event's id and title: the record's id (else one built from its start and title), its label. */
+function eventIdentity(
+  record: TableRecord,
+  start: string,
+  labelField: string | undefined
+): { readonly id: string; readonly title: string } {
+  const titleField = labelField ?? 'title'
+  // A relationship reads as the linked record's label, never its stored id.
+  const title = linkLabel(record, titleField) ?? readString(record, titleField) ?? ''
+  const idValue = record['id']
+  const id =
+    idValue !== null && idValue !== undefined
+      ? String(idValue)
+      : `${start}-${title}`.replace(/\s+/g, '-')
+  return { id, title }
 }
 
 /**
@@ -147,6 +196,8 @@ export function recordsToCalendarEvents(
     readonly endDateField?: string | undefined
     readonly labelField?: string | undefined
     readonly colorField?: string | undefined
+    /** A checkbox that, ticked, draws a date-time event in the all-day row. */
+    readonly allDayField?: string | undefined
     /** `optionValue → #RRGGBB` declared on `colorField`; absent when it declares none. */
     readonly colorFieldColors?: Readonly<Record<string, string>> | undefined
     /** The fields holding a calendar day rather than an instant (server-resolved). */
@@ -158,7 +209,7 @@ export function recordsToCalendarEvents(
     readonly zoneOf?: ((field: string) => string | undefined) | undefined
   }
 ): readonly CalendarEvent[] {
-  const { dateField, endDateField, labelField, colorField, colorFieldColors } = options
+  const { dateField, endDateField, labelField, colorField, colorFieldColors, allDayField } = options
   const isDay = (field: string | undefined) =>
     field !== undefined && (options.dateOnlyFields?.includes(field) ?? false)
   if (!dateField) return []
@@ -175,18 +226,11 @@ export function recordsToCalendarEvents(
       const end = eventEnd(readString(record, endDateField), isDay(endDateField), () =>
         zoneOf(endDateField)
       )
-      const titleField = labelField ?? 'title'
-      const title = readString(record, titleField) ?? ''
-
-      const idValue = record['id']
-      const id =
-        idValue !== null && idValue !== undefined
-          ? String(idValue)
-          : `${start}-${title}`.replace(/\s+/g, '-')
-
+      const { id, title } = eventIdentity(record, start, labelField)
       const colorOverride = colorOverlayFor(readString(record, colorField), colorFieldColors)
-
-      const base = end ? { id, title, start, end } : { id, title, start }
+      const timed = end ? { id, title, start, end } : { id, title, start }
+      const allDay = allDayField !== undefined && !isDay(dateField) && isTicked(record[allDayField])
+      const base = allDay ? { ...timed, ...allDaySpan(start, end) } : timed
       // A lock rule holding a date the event is placed by keeps it on its day.
       const locked = [dateField, endDateField].some(
         (field) => field !== undefined && lockedOnRecord(record, field) !== undefined

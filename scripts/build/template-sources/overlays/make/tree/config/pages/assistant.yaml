@@ -1,0 +1,100 @@
+# Ask the support-assistant agent about the requests, in plain words: which
+# urgent requests are still open, what a customer wrote before, which
+# follow-ups are due. It reads the tables as a member does and changes
+# nothing. Without an AI provider (AI_PROVIDER), the chat says what to set
+# instead of answering.
+name: assistant
+path: /assistant
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Ferrybox
+  description: Ask questions about the requests, their parcels and the customers.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Answers from the requests, parcels and customers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: support-assistant
+                    placeholder: Ask about a request, a parcel or a customer
+                    showHistory: true
+                    chatHeight: 520
+                    props:
+                      suggestions:
+                        - Which urgent requests are still open?
+                        - What has Harbour Tea written to us this week?
+                        - Which follow-ups are due today?
+              # For an admin: whether the assistant's outside tool, the
+              # carrier's MCP server, is reachable. It reads the platform's own status
+              # of every MCP server an agent names, so it is never out of date.
+              - type: container
+                element: section
+                visibility:
+                  roles: [admin]
+                props:
+                  aria-label: Outside tools
+                  className: mx-auto flex w-full max-w-[760px] flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Outside tools
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: The assistant can also ask the carrier where a parcel is right now, through the carrier's MCP server. Until the server is declared, it answers from the records alone. To declare it, set MCP_CLIENT_SERVERS to carrier=<the carrier's MCP address>, with MCP_AUTH_TYPE_CARRIER and MCP_AUTH_TOKEN_CARRIER, and restart.
+                  - type: table
+                    props:
+                      aria-label: Outside tools
+                    dataSource:
+                      system:
+                        endpoint: /api/ai/mcp/client/status
+                        rowsKey: servers
+                        idKey: name
+                    columns:
+                      - { field: name, label: Server, frozen: true }
+                      - field: status
+                        label: State
+                        valueLabels:
+                          connected: Connected
+                          undeclared: Not declared yet
+                          unavailable: Cannot be reached
+                          refused: Refused by the outbound guard
+                          error: Not answering as an MCP server
+                      - { field: toolCount, label: Tools }
+                      - { field: reason, label: Why }
+                    emptyMessage: No outside tool.
+                    emptyDescription: No agent names an MCP server.

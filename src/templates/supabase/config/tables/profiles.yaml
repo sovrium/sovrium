@@ -1,0 +1,52 @@
+# One public profile per account: the name and the short bio other people of
+# the app see next to a shared note.
+#
+# Anyone reads a profile, signed in or not (`read: all`); a signed-in person
+# writes only their own. `account` is filled with whoever creates the row, and
+# the row rules check it on every write, so nobody edits a profile that is not
+# theirs: the call answers 404, as for a profile that does not exist.
+id: 1
+name: profiles
+permissions:
+  read: all
+  create: authenticated
+  update: authenticated
+  delete: [admin]
+  fields:
+    # A visitor reads the name and the bio, not which account a profile
+    # belongs to.
+    - { field: account, read: authenticated }
+fields:
+  - id: 1
+    name: account
+    label: Account
+    type: user
+    default: $currentUser
+    required: true
+  - id: 2
+    name: display_name
+    label: Display name
+    type: single-line-text
+    required: true
+  - id: 3
+    name: bio
+    label: Bio
+    type: long-text
+  - id: 4
+    name: created_at
+    label: Created
+    type: created-at
+  # The token a member keeps for an outside service her notes are sent to,
+  # such as a gauge logger. Write-only: anyone allowed to write the profile
+  # sets or replaces it, and no answer ever carries it back, the admin's
+  # included (a record only says whether one is stored). `encrypted` keeps it
+  # sealed on disk too, under the key in `SOVRIUM_ENCRYPTION_KEY`.
+  - id: 5
+    name: api_token
+    label: Outside service token
+    type: long-text
+    writeOnly: true
+    encrypted: true
+rowLevelPermissions:
+  create: { when: { field: account, operator: eq, value: $currentUser.id } }
+  write: { when: { field: account, operator: eq, value: $currentUser.id } }

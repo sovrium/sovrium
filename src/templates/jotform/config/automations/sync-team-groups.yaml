@@ -1,0 +1,60 @@
+# Group membership follows the staff directory: a team member whose team is
+# Physiotherapy is in the `physiotherapy` group (which opens /physiotherapy),
+# and leaves it when her team changes. It runs on every change to a row, and
+# once when the app first starts on a database, for the rows the demo seeds
+# (a seed starts no automation).
+name: sync-team-groups
+label: 'Team changed: keep the physiotherapy group in step'
+description: Put each Physiotherapy team member in the physiotherapy group, and take the others out.
+enabled: true
+triggers:
+  - name: first-start
+    type: config-applied
+  - name: team-changed
+    type: record
+    table: team_members
+    events:
+      - create
+      - update
+actions:
+  - name: team
+    type: record
+    operator: list
+    props:
+      table: team_members
+      limit: 500
+  - name: eachMember
+    type: loop
+    operator: each
+    props:
+      items: '{{steps.team.records}}'
+      actions:
+        - name: byTeam
+          type: path
+          operator: branch
+          props:
+            mode: first-match
+            paths:
+              - name: noAccount
+                condition:
+                  conditions:
+                    - field: '{{loop.item.account}}'
+                      operator: isEmpty
+                actions: []
+              - name: physiotherapy
+                condition:
+                  conditions:
+                    - field: '{{loop.item.team}}'
+                      operator: equals
+                      value: Physiotherapy
+                actions:
+                  - name: join
+                    type: auth
+                    operator: addToGroup
+                    props: { userId: '{{loop.item.account}}', group: physiotherapy }
+              - name: otherTeam
+                actions:
+                  - name: leave
+                    type: auth
+                    operator: removeFromGroup
+                    props: { userId: '{{loop.item.account}}', group: physiotherapy }

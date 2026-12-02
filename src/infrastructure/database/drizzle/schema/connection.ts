@@ -138,6 +138,35 @@ export const connectionAppTokens = systemSchema.table(
   ]
 )
 
+/**
+ * A credential request: a link an admin sends so that someone outside the team
+ * authorises an app-scoped OAuth2 connection, once, before `expires_at`. Only
+ * the SHA256 of the link's secret is kept (`secret_hash`, unique); the secret
+ * itself is shown once and stored nowhere. `used_at` is set by compare-and-set
+ * when the link is first opened; expired rows are deleted in bounded batches
+ * (`expires_at` indexed). Erasing the admin who asked clears `created_by`.
+ */
+export const connectionCredentialRequests = systemSchema.table(
+  'connection_credential_requests',
+  {
+    id: text('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    secretHash: text('secret_hash').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('connection_credential_requests_secretHash_unique').on(table.secretHash),
+    index('connection_credential_requests_expiresAt_idx').on(table.expiresAt),
+  ]
+)
+
 // Type inference
 export type Connection = typeof connections.$inferSelect
 export type NewConnection = typeof connections.$inferInsert

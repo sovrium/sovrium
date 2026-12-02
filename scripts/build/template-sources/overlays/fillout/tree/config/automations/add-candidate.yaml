@@ -1,0 +1,67 @@
+# Every application becomes a candidate in the pipeline, as New, linked to the
+# application and carrying the referee it named, so nobody who applied waits
+# unseen in the applications table.
+#
+# The AI then writes a three-line summary of the application into the
+# candidate's notes, for the person screening. It needs an AI provider
+# (`AI_PROVIDER`; a model on your own machine counts: AI_PROVIDER=ollama).
+# Until one is set the run stops after adding the candidate, as a success.
+name: add-candidate
+label: New application — add the candidate
+description: Add each new application to the pipeline as a New candidate, with a short summary.
+enabled: true
+trigger:
+  type: record
+  table: application_responses
+  events:
+    - create
+actions:
+  - name: addCandidate
+    type: record
+    operator: create
+    props:
+      table: candidates
+      data:
+        full_name: '{{trigger.data.record.full_name}}'
+        email: '{{trigger.data.record.email}}'
+        role: '{{trigger.data.record.role}}'
+        source: '{{trigger.data.record.source}}'
+        referee_name: '{{trigger.data.record.referee_name}}'
+        referee_email: '{{trigger.data.record.referee_email}}'
+        application: '{{trigger.data.record.id}}'
+        stage: New
+        # The key the candidate's reference and offer links carry: unguessable
+        # from outside (the application, the instant, and the operator's
+        # HARBOR_LINK_SECRET when set).
+        link_token: '{{sha256 (concat trigger.data.record.id "-" (timestamp (now)) "-" $env.HARBOR_LINK_SECRET)}}'
+  - name: onlyWithAProvider
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.AI_PROVIDER
+            operator: isNotEmpty
+      onFalse: stop
+  - name: summarise
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You help a café hiring team screen applications. Write plainly, in three short lines, with no heading.
+      prompt: |
+        Summarise this application for the person screening it: the role, the experience, when they can work, and anything worth asking at the interview.
+        Name: {{trigger.data.record.full_name}}
+        Role: {{trigger.data.record.role}}
+        Worked in a café: {{trigger.data.record.worked_in_cafe}}
+        Years of experience: {{trigger.data.record.years_experience}}
+        Availability: {{trigger.data.record.availability}}
+        Why us: {{trigger.data.record.why_us}}
+      responseFormat: text
+  - name: keepSummary
+    type: record
+    operator: update
+    props:
+      table: candidates
+      id: '{{addCandidate.result.id}}'
+      data:
+        notes: '{{summarise.text}}'

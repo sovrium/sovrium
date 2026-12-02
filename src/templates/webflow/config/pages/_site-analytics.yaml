@@ -1,0 +1,10 @@
+# Google Tag Manager on the public pages. It is held back until the visitor
+# accepts "Measuring visits" in the consent banner (the `analytics` purpose in
+# app.yaml): before that, nothing is fetched from Google. Replace GTM-XXXXXXX
+# with your own container id (see GTM_CONTAINER_ID in .env.example), or delete
+# this file and its `analytics:` lines if you do not use Tag Manager; the
+# site's own visit counts work without it.
+providers:
+  - name: google
+    scripts:
+      - { src: 'https://www.googletagmanager.com/gtm.js?id=GTM-XXXXXXX', async: true }

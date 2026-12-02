@@ -118,6 +118,8 @@ const DATE_TIME_TEXT =
   /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?(Z|[+-]\d{2}(?::?\d{2})?)?$/
 const TIME_TEXT = /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?([+-]\d{2}(:?\d{2})?|Z)?$/
 const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** A UUID as engines before this one wrote it on SQLite: 32 hex digits, no hyphens. */
+const HEX_UUID_TEXT = /^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i
 const POINT_TEXT = /^\(?\s*[-+]?[\d.eE+-]+\s*,\s*[-+]?[\d.eE+-]+\s*\)?$/
 
 /**
@@ -234,8 +236,17 @@ const convertPoint = (value: unknown): ConvertedCell => {
   return ok(`(${inner})`)
 }
 
-const convertUuid = (value: unknown): ConvertedCell =>
-  typeof value === 'string' && UUID_TEXT.test(value) ? ok(value) : problem('is not a UUID')
+/**
+ * A UUID, in the 8-4-4-4-12 form: the same value spelled as 32 hex digits, as
+ * a SQLite default once wrote it, is written with its hyphens, so a key and
+ * every link to it read alike.
+ */
+const convertUuid = (value: unknown): ConvertedCell => {
+  if (typeof value !== 'string') return problem('is not a UUID')
+  if (UUID_TEXT.test(value)) return ok(value)
+  const hex = HEX_UUID_TEXT.exec(value)
+  return hex === null ? problem('is not a UUID') : ok(hex.slice(1).join('-').toLowerCase())
+}
 
 const convertText = (value: unknown): ConvertedCell => {
   if (typeof value === 'string') return ok(value)

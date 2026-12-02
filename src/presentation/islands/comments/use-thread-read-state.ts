@@ -26,7 +26,7 @@ export function useMarkThreadRead(input: {
   const { tableName, recordId, unreadCount } = input
   const { mutate } = useMutation({
     mutationFn: () =>
-      fetch(`/api/tables/${tableName}/records/${recordId}/comments/read`, {
+      fetch(`/api/tables/${tableName}/records/${encodeURIComponent(recordId)}/comments/read`, {
         method: 'POST',
         credentials: 'include',
       }),

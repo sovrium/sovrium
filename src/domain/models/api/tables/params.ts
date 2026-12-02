@@ -88,6 +88,10 @@ export const queryString = (description: string) =>
 const LANG_PARAM_DESCRIPTION =
   'Language of the values of translatable fields: a declared language code such as `fr`, or `*` for every language. With a code, each translatable field is returned as one string in that language, falling back to `languages.fallback` then `languages.default` when it has no value there; without the parameter, the `Accept-Language` header picks the language, then `languages.default`. With `*`, each translatable field is returned as its whole map from language code to text. A code the app does not declare is ignored'
 
+/** The `expand` parameter of a records read: the one description the list and the record share. */
+const EXPAND_PARAM_DESCRIPTION =
+  "Comma-separated relationship fields to embed under `_expanded`, each read under its related table's own read rules: a record, `null` or a list of at most 100 records per field, one level deep. At most 10 distinct names; more is refused with `400`. One read embeds at most 1,000 records of one related table through links to many: past that, the later lists into that table are cut, in the order of the page, while `fields` still lists every id. A name that is not a relationship the caller may read, or that reaches a table she may not read, is ignored"
+
 /**
  * List records query parameters
  *
@@ -106,6 +110,12 @@ export const listRecordsQuerySchema = Schema.Struct({
   order: optionalField(Schema.Literals(['asc', 'desc']).annotate({ description: 'Sort order' })),
   q: queryString('Search query'),
   fields: queryString('Comma-separated field names to include'),
+  envelope: optionalField(
+    Schema.Literals(['full', 'lean']).annotate({
+      description:
+        "How much of each record's envelope to answer. `full` (the default) answers `id`, `createdAt`, `updatedAt` and the authorship keys whatever `fields` names; `lean` answers `id`, the user fields `fields` names, and of `createdAt`, `updatedAt`, `createdBy` and `updatedBy` only those `fields` names.",
+    })
+  ),
   format: optionalField(
     Schema.Literals(['raw', 'display']).annotate({ description: 'Field value format' })
   ),
@@ -120,28 +130,53 @@ export const listRecordsQuerySchema = Schema.Struct({
     'Field name to group records by, or a comma-separated list of fields for nested levels (outermost first). Each named field is permission-checked'
   ),
   lang: queryString(LANG_PARAM_DESCRIPTION),
+  listBody: queryString(
+    'A field to prepare as a list row draws it, on each record under `_listBody`. Read only when the field is the body of a list over the table in the config and the caller reads it whole; otherwise ignored'
+  ),
+  expand: queryString(EXPAND_PARAM_DESCRIPTION),
   labels: queryString(
     'Comma-separated `field:relatedField` pairs. Adds, under `_display`, the label of a relationship field read from a field of the related table; the stored key is unchanged. A pair naming no relationship, or a field the related table lacks, is ignored, and a label is returned only if the caller may read that field'
+  ),
+  offeredFor: queryString(
+    "`<table>.<field>`, a link to this table that declares a `selection`: lists only the records that link offers the caller, ordered by the selection's view unless `sort` is sent, `filter` and `q` narrowing within them. Answers 404, the same body whatever the reason, for a table that does not exist or that the caller may not read, a field that is not such a link, a link with no selection, a link the caller may not write, and a `recordId` the caller may not read"
+  ),
+  recordId: queryString(
+    'With `offeredFor`: the record being edited, whose values the selection reads as `$record.<field>` (as the caller reads them) where `values` does not give them'
+  ),
+  values: queryString(
+    "With `offeredFor`: a JSON object of the record's values typed so far, read as `$record.<field>` before the record `recordId` names. Anything but a JSON object answers 400"
   ),
 })
 
 /**
  * Get one record query parameters: its value format, wall clock, trash
- * visibility, and the language of its translatable fields.
+ * visibility, the language of its translatable fields, and the related records
+ * it embeds.
  */
 export const getRecordQuerySchema = Schema.Struct({
   format: queryString('Field value format: `display` adds formatted values'),
   timezone: queryString('IANA timezone for date formatting'),
   includeDeleted: queryString('Set to "true" to read a soft-deleted record'),
   lang: queryString(LANG_PARAM_DESCRIPTION),
+  expand: queryString(EXPAND_PARAM_DESCRIPTION),
 })
+
+/** The list's parameters a view's read takes: all but a link's offered records and `expand`. */
+const {
+  expand: _expand,
+  offeredFor: _offeredFor,
+  recordId: _recordId,
+  values: _values,
+  ...viewListFields
+} = listRecordsQuerySchema.fields
 
 /**
  * Query parameters of a view's records read: the list's, and a ratio's two
  * sides counted over every row the view returns.
  */
 export const viewRecordsQuerySchema = Schema.Struct({
-  ...listRecordsQuerySchema.fields,
+  // A view's read lists the view: the offered records of a link are the records list's.
+  ...viewListFields,
   numerator: queryString(
     'With denominator, asks for a ratio: a filter expression, in the grammar `filter` takes, that a row the view returns must also meet to be counted above the line. Sent without denominator, the read answers 400'
   ),

@@ -1,0 +1,32 @@
+# Each new task is posted to another tool of the team's, such as its issue
+# tracker or a reporting sheet, at TASKS_WEBHOOK_URL. Until that is set it
+# stops quietly at its first step.
+name: task-to-webhook
+label: New task — post it to another tool
+description: Post each new task to TASKS_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: tasks
+  events: [create]
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: $env.TASKS_WEBHOOK_URL, operator: isNotEmpty }
+      onFalse: stop
+  - name: post
+    type: http
+    operator: request
+    retry: { maxAttempts: 3 }
+    props:
+      method: POST
+      url: $env.TASKS_WEBHOOK_URL
+      body:
+        id: '{{trigger.data.record.id}}'
+        title: '{{trigger.data.record.title}}'
+        status: '{{trigger.data.record.status}}'
+        due_date: '{{trigger.data.record.due_date}}'

@@ -209,16 +209,6 @@ export const resolveSpeechTierModel = (
   config.model ??
   DEFAULT_MODELS[config.provider]
 
-/** The model one request uses: an exact override wins over the tier. */
-export const resolveSpeechModel = (
-  config: SpeechConfig,
-  tier: SpeechTier,
-  override?: string
-): string | undefined => {
-  const exact = blankToUndefined(override)
-  return exact ?? resolveSpeechTierModel(config, tier)
-}
-
 /**
  * Why a configured speech provider may not be used under the active
  * `ECO_AI_PROVIDER_PRECEDENCE`, or `undefined` when it may. Only `local-only`

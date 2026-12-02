@@ -1,0 +1,72 @@
+# Writes the parcels of one request, one row each, and answers how many it
+# wrote. Nothing starts it but another workflow: route-request calls it with
+# the request's reference and its list of parcels, waits, and keeps the count
+# it answers. A workflow that only answers a call reads its input at
+# `{{trigger.input.*}}` and hands its answer back with `automation/return`.
+#
+# 1. The list arrives as URL-encoded JSON text (a call hands its input over
+#    as text), and a code step reads it back into a list: an empty or missing list is no
+#    parcel at all.
+# 2. The iterator walks the list one parcel at a time and writes each one to
+#    Parcels, with the request it came from.
+# 3. The aggregator after it counts the parcels the loop wrote.
+# 4. The count goes back to the caller as `written`.
+#
+# A parcel that cannot be written (a status that is not one of the four)
+# fails this run, and the caller's run with it. `onFailure: rollback` then
+# undoes the parcels this run had already written, newest first: a caller
+# never undoes what a workflow it called wrote, so the called workflow undoes
+# its own. log-failure leaves this workflow's own failure out, since the
+# caller's failure already names the request.
+name: write-parcels
+label: Write a request's parcels (called)
+description: Write each parcel of one request to Parcels, and answer how many it wrote. Called by route-request.
+enabled: true
+onFailure: rollback
+trigger:
+  type: automation-call
+  inputSchema:
+    ref: { type: string }
+    parcels: { type: string }
+actions:
+  - name: readParcels
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        parcels: '{{trigger.input.parcels}}'
+      code: |
+        async function execute(context) {
+          const text = decodeURIComponent(String(context.inputData.parcels ?? '')).trim()
+          const list = text === '' ? [] : JSON.parse(text)
+          return { parcels: Array.isArray(list) ? list : [] }
+        }
+  - name: eachParcel
+    type: loop
+    operator: each
+    props:
+      items: '{{readParcels.result.parcels}}'
+      maxIterations: 50
+      actions:
+        - name: writeParcel
+          type: record
+          operator: create
+          props:
+            table: parcels
+            data:
+              tracking: '{{loop.item.tracking}}'
+              status: '{{loop.item.status}}'
+              request_ref: '{{trigger.input.ref}}'
+              reported_at: '{{now}}'
+  - name: countParcels
+    type: data
+    operator: aggregate
+    props:
+      input: '{{eachParcel.results}}'
+      function: count
+  - name: answer
+    type: automation
+    operator: return
+    props:
+      data:
+        written: '{{countParcels.result}}'

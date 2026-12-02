@@ -1,0 +1,19 @@
+# Two agencies that asked to resell Lumen Labs to their clients, sent through
+# the partner waitlist.
+records:
+  - key: p01
+    fields:
+      agency: 'Fieldnote Studio'
+      contact_name: 'Ruth Adeyemi'
+      email: ruth@fieldnote.example
+      partner_type: Resell and set up
+      clients: 12
+      regions: [United Kingdom, Europe]
+      notes: 'We set up reporting for small charities. Most of them already live in spreadsheets.'
+  - key: p02
+    fields:
+      agency: 'Northline Partners'
+      contact_name: 'Mateo Rossi'
+      email: mateo@northline.example
+      partner_type: Refer clients only
+      notes: 'We advise product teams on tooling and would point them to you.'

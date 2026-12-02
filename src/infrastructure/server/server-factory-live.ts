@@ -75,6 +75,8 @@ export const ServerFactoryLive = Layer.effect(
         publicDir: config.publicDir,
         silent: config.silent,
         reload: config.reload,
+        deferBanner: config.deferBanner,
+        ...(config.carriedState === undefined ? {} : { carriedState: config.carriedState }),
         databaseStartup: config.databaseStartup,
         configHash: config.configHash,
         configPath: config.configPath,

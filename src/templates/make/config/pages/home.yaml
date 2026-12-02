@@ -1,0 +1,267 @@
+# The overview, where everyone lands. The support team reads what the
+# router did this week: four figures, the requests per route, the urgent
+# requests still open and the ones the fallback route left to sort by hand.
+# The depot dispatcher, who reads no request, reads the parcels instead: the
+# missing ones and those out for delivery, and the latest crossing checks.
+# Each part reads its table on every visit; a row opens its record in the
+# same drawer as on the table's own page.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Overview · Ferrybox
+  description: What the router did this week, the urgent requests and the ones to sort by hand; for the depot, the parcels to find.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Overview
+          - type: container
+            visibility:
+              roles: [admin, member]
+            props:
+              className: flex flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Requests, last 7 days
+                    dataSource:
+                      table: requests
+                      filter:
+                        - { field: received_at, operator: gte, value: $now-7d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Urgent, open
+                    dataSource:
+                      table: requests
+                      filter:
+                        - { field: route, operator: eq, value: Urgent }
+                        - { field: status, operator: eq, value: Open }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: To sort by hand
+                    dataSource:
+                      table: requests
+                      filter:
+                        - { field: route, operator: eq, value: Fallback }
+                        - { field: status, operator: eq, value: Open }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Open failures
+                    dataSource:
+                      table: failures
+                      filter:
+                        - { field: status, operator: eq, value: Open }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: container
+                element: section
+                props:
+                  aria-label: Requests per route, last 7 days
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Requests per route, last 7 days
+                  # One bar per route of the router, in the order the routes
+                  # are tried: the fallback bar is what no filter caught. A fixed
+                  # height keeps the requests that need a person in the first
+                  # screen below it.
+                  - type: chart
+                    chartType: bar
+                    height: 180
+                    dataSource:
+                      table: requests
+                      filter:
+                        - { field: received_at, operator: gte, value: $now-7d }
+                    chartAggregate:
+                      function: count
+                      groupBy: route
+                      order: option
+                    emptyMessage: Each request the webhook routes adds to its route's bar.
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Urgent requests
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Urgent requests
+                      - type: list
+                        dataSource:
+                          table: requests
+                          filter:
+                            - { field: route, operator: eq, value: Urgent }
+                            - { field: status, operator: eq, value: Open }
+                          sort:
+                            - { field: received_at, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: requests-record
+                        listDisplay:
+                          emptyMessage: No urgent request open. A request of priority 4 or 5, or from a Business customer, appears here.
+                          itemTemplate:
+                            title: $record.subject
+                            subtitle: $record.customer_email
+                            metadata:
+                              - { field: request_ref }
+                              - { field: received_at, format: relative-date }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: To sort by hand
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: To sort by hand
+                      - type: list
+                        dataSource:
+                          table: requests
+                          filter:
+                            - { field: route, operator: eq, value: Fallback }
+                            - { field: status, operator: eq, value: Open }
+                          sort:
+                            - { field: received_at, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: requests-record
+                        listDisplay:
+                          emptyMessage: Nothing to sort. A request no route's filter caught appears here.
+                          itemTemplate:
+                            title: $record.subject
+                            subtitle: $record.customer_email
+                            metadata:
+                              - { field: category }
+                              - { field: received_at, format: relative-date }
+              - $ref: ./_requests-record.yaml
+          # The depot dispatcher's overview: the parcels and the crossings.
+          - type: container
+            visibility:
+              roles: [dispatcher]
+            props:
+              className: flex flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-3
+                children:
+                  - type: kpi
+                    label: Missing parcels
+                    dataSource:
+                      table: parcels
+                      filter:
+                        - { field: status, operator: eq, value: Missing }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Out for delivery
+                    dataSource:
+                      table: parcels
+                      filter:
+                        - { field: status, operator: eq, value: Out for delivery }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Crossings checked, last 7 days
+                    dataSource:
+                      table: disruptions
+                      filter:
+                        - { field: checked_at, operator: gte, value: $now-7d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Missing parcels
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Missing parcels
+                      - type: list
+                        dataSource:
+                          table: parcels
+                          filter:
+                            - { field: status, operator: eq, value: Missing }
+                          sort:
+                            - { field: reported_at, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: parcels-depot-record
+                        listDisplay:
+                          emptyMessage: No parcel is missing. A parcel a customer reports lost, or the carrier's feed marks missing, appears here.
+                          itemTemplate:
+                            title: $record.tracking
+                            subtitle: $record.request_ref
+                            metadata:
+                              - { field: reported_at, format: relative-date }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Latest crossing checks
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Latest crossing checks
+                      - type: list
+                        dataSource:
+                          table: disruptions
+                          sort:
+                            - { field: checked_at, direction: desc }
+                          limit: 4
+                        listDisplay:
+                          emptyMessage: No crossing checked yet. Check one from Disruptions before the vans leave.
+                          itemTemplate:
+                            title: $record.place
+                            subtitle: $record.summary
+                            metadata:
+                              - { field: checked_at, format: relative-date }
+              - $ref: ./_parcels-depot-record.yaml

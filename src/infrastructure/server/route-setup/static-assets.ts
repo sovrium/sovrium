@@ -6,7 +6,6 @@
  */
 
 import { type Context, type Hono } from 'hono'
-import { resolvePrivacySignals } from '@/domain/models/app/analytics/privacy-signals-service'
 import { analyticsConsentHold } from '@/domain/models/app/consent/consent-version-service'
 import { hasPageSearchComponent } from '@/domain/models/app/pages/has-page-search'
 import { searchIndexDir } from '@/domain/models/process-env/data-dir'
@@ -197,7 +196,6 @@ export function setupAnalyticsScriptRoute(honoApp: Readonly<Hono>, app: App): Re
   const scriptContent = generateTrackingScript(
     '/api/analytics/collect',
     app.name,
-    resolvePrivacySignals(app.analytics),
     analyticsConsentHold(app.consent)
   )
 

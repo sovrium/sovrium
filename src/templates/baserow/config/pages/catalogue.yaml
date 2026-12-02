@@ -1,0 +1,81 @@
+# The catalogue the company shares with its café and shop customers: anyone
+# with the link reads it, with no account. It lists what is sold, never a
+# price or a stock figure: the page reads the products through the public
+# `catalogue` view (config/tables/products.yaml), which serves only the
+# fields it names.
+name: catalogue
+path: /catalogue
+meta:
+  title: Our teas · Copperleaf Tea Co.
+  description: The loose-leaf teas and accessories Copperleaf Tea Co. sells to cafés and shops.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:px-6
+        children:
+          # The header row: the company's name and, for someone of the team
+          # who is signed in, a way back to the app and a way to sign out.
+          - type: container
+            props:
+              className: flex items-center gap-2
+            children:
+              - type: text
+                element: p
+                props:
+                  className: flex-1 text-sm font-medium text-muted-foreground
+                content: Copperleaf Tea Co.
+              - type: link
+                visibility: { when: authenticated }
+                props:
+                  href: /
+                  className: inline-flex h-8 items-center px-2 text-sm text-foreground underline-offset-4 hover:underline
+                content: Open the app
+              - type: button
+                variant: outline
+                visibility: { when: authenticated }
+                props:
+                  className: h-8 px-3 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /catalogue
+          - type: container
+            props:
+              className: flex flex-col gap-1
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold
+                content: Our teas
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: The loose-leaf teas and accessories we sell to cafés and shops. Ask us for the trade price list.
+          - type: container
+            element: section
+            props:
+              aria-label: The catalogue
+              className: flex flex-col
+            children:
+              - type: list
+                dataSource:
+                  table: products
+                  view: catalogue
+                listDisplay:
+                  maxItems: 100
+                  emptyMessage: Nothing in the catalogue yet. Our teas appear here once we list them.
+                  itemTemplate:
+                    title: $record.name
+                    metadata:
+                      - { field: category }
+                      - { field: sku }

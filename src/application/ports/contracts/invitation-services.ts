@@ -21,6 +21,7 @@
  */
 
 import type { Invitations } from '@/application/ports/services/invitations'
+import type { BreachVerdict } from '@/domain/models/app/auth/breached-password-service'
 import type { InvitationLinkPage } from '@/domain/models/app/pages/invitation-link-service'
 import type { Effect } from 'effect'
 
@@ -43,6 +44,11 @@ export interface InvitationTokenRow {
   readonly invitedBy?: string | undefined
   /** When the invitation was sent, where the read selects it (`findInvitationToken`). */
   readonly createdAt?: Date | undefined
+  /**
+   * Whether the invitation created the account (`true`) or found it already
+   * there (`false`); `undefined` on a row written before the fact was recorded.
+   */
+  readonly provisioned?: boolean | undefined
 }
 
 /**
@@ -70,17 +76,27 @@ export interface InvitationStore {
     readonly userId: string
     readonly expiresAt: Date
     readonly invitedBy?: string | undefined
+    readonly provisioned?: boolean | undefined
   }) => Promise<void>
   readonly findInvitationToken: (token: string) => Promise<InvitationTokenRow | undefined>
   readonly findInvitationById: (id: string) => Promise<InvitationTokenRow | undefined>
   readonly refreshInvitationExpiry: (id: string, expiresAt: Readonly<Date>) => Promise<void>
   /** Consume a token row; answers whether this call removed it (false: already gone). */
   readonly deleteInvitationToken: (id: string) => Promise<boolean>
-  readonly deletePendingInvitationsForUser: (userId: string) => Promise<void>
+  /**
+   * Answers the fact the cleared rows record about the account: `true` when one
+   * says its invitation created it, `undefined` when one does not say, else `false`.
+   */
+  readonly deletePendingInvitationsForUser: (userId: string) => Promise<boolean | undefined>
   readonly listPendingInvitations: () => Promise<readonly PendingInvitationRow[]>
   readonly findUserByEmail: (email: string) => Promise<InvitationUser | undefined>
   readonly findUserById: (userId: string) => Promise<InvitationUser | undefined>
   readonly userHasCredentialPassword: (userId: string) => Promise<boolean>
+  /**
+   * Whether the account can already be signed in to, by any way (a password, a
+   * linked identity, a passkey, a confirmed number or a confirmed address).
+   */
+  readonly hasAnyWayToSignIn: (userId: string) => Promise<boolean>
   readonly insertCredentialAccount: (params: {
     readonly id: string
     readonly userId: string
@@ -89,11 +105,25 @@ export interface InvitationStore {
   /** Mark the address verified; answers whether it was not verified before. */
   readonly markUserEmailVerified: (userId: string) => Promise<boolean>
   readonly deleteCredentialAccountForUser: (userId: string) => Promise<void>
-  /** Copy a scoped inviter's table grants onto the invitee; answers how many. */
+  /**
+   * Hard-delete an account an invitation provisioned, with its grants, through
+   * the account erasure. Answers `false` when the last-admin rail refused it.
+   */
+  readonly eraseProvisionedAccount: (userId: string) => Promise<boolean>
+  /**
+   * Ban an account and end every session it holds (its API keys stop with the
+   * ban). For an invitation taken back from an account that got in another way.
+   */
+  readonly banAccount: (userId: string) => Promise<void>
+  /**
+   * Copy a scoped inviter's table grants onto the invitee; answers how many.
+   * A failure is logged and answered as none, unless `strict`, when it rejects.
+   */
   readonly inheritScopeAssignments: (params: {
     readonly inviterId: string
     readonly inviteeId: string
     readonly role: string
+    readonly strict?: boolean
   }) => Promise<number>
 }
 
@@ -111,6 +141,17 @@ export interface InvitationAuthEngine {
   }) => Promise<string | undefined>
   /** Hash with the engine's configured hasher, so its own sign-in verifies the result. */
   readonly hashPassword: (password: string) => Promise<string>
+  /**
+   * Look a chosen password up in the operator's breach list
+   * (`rejectBreachedPasswords`). A failed lookup is `unavailable`, never `clear`.
+   */
+  readonly checkPassword: (password: string) => Promise<BreachVerdict>
+  /**
+   * Raise `auth.password.breached` on the running server's security event
+   * stream for a password refused because the breach list holds it; never the
+   * password or anything of it.
+   */
+  readonly reportBreachedPassword: () => void
 }
 
 export interface InvitationMailer {
@@ -119,6 +160,14 @@ export interface InvitationMailer {
     readonly name: string
     readonly url: string
     readonly inviterName: string
+  }) => Promise<void>
+  /**
+   * The reminder an address with an account receives when it is asked
+   * through an invite link: no invitation, a link to sign in. Never rejects.
+   */
+  readonly inviteLinkReminder?: (params: {
+    readonly email: string
+    readonly signInUrl: string
   }) => Promise<void>
 }
 

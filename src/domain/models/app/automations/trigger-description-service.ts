@@ -28,7 +28,15 @@ export interface DescriptionNames {
   readonly tableLabel: (table: string) => string
   /** A form, as a person reads it: its declared title, else its name made readable. */
   readonly formLabel: (form: string) => string
+  /**
+   * A field of a table, as a person reads it: its declared label, else its name
+   * as written. Absent, every field reads as its name.
+   */
+  readonly fieldLabel?: (table: string, field: string) => string
 }
+
+/** How many watched fields a reading names before it counts the rest. */
+const NAMED_FIELDS = 3
 
 const WORDS = {
   en: {
@@ -41,8 +49,10 @@ const WORDS = {
       manual: 'Manual',
       'automation-call': 'Automation call',
       'automation-failure': 'Automation failure',
+      'config-applied': 'Configuration applied',
       auth: 'Account',
       signature: 'Signature request',
+      email: 'Email received',
     },
     comment: 'comment',
     everyMinutes: 'every {n} min',
@@ -52,8 +62,15 @@ const WORDS = {
     daily: 'daily {time}',
     weekdays: 'weekdays {time}',
     monthly: 'monthly, day {day} {time}',
-    events: { create: 'created', update: 'updated', delete: 'deleted', restore: 'restored' },
+    events: {
+      create: 'created',
+      update: 'updated',
+      delete: 'deleted',
+      restore: 'restored',
+      enter: 'entered the view',
+    },
     changed: '{fields} changed',
+    andMore: '{fields} and {n} more',
   },
   fr: {
     schedule: 'Planification',
@@ -65,8 +82,10 @@ const WORDS = {
       manual: 'Manuel',
       'automation-call': 'Appel d’automatisation',
       'automation-failure': 'Échec d’automatisation',
+      'config-applied': 'Configuration appliquée',
       auth: 'Compte',
       signature: 'Demande de signature',
+      email: 'E-mail reçu',
     },
     comment: 'commentaire',
     everyMinutes: 'toutes les {n} min',
@@ -76,8 +95,15 @@ const WORDS = {
     daily: 'chaque jour {time}',
     weekdays: 'en semaine {time}',
     monthly: 'chaque mois, le {day} {time}',
-    events: { create: 'créé', update: 'modifié', delete: 'supprimé', restore: 'restauré' },
+    events: {
+      create: 'créé',
+      update: 'modifié',
+      delete: 'supprimé',
+      restore: 'restauré',
+      enter: 'entré dans la vue',
+    },
     changed: '{fields} modifié',
+    andMore: '{fields} et {n} autres',
   },
 } as const
 
@@ -206,21 +232,43 @@ const conditionField = (field: string): string =>
     .at(-1) ?? field
 
 /** `status → Signed` for a condition that one field equals one value, else `undefined`. */
-const describeCondition = (condition: RecordTrigger['condition']): string | undefined => {
+const describeCondition = (
+  condition: RecordTrigger['condition'],
+  field: (name: string) => string
+): string | undefined => {
   const only = condition?.conditions.length === 1 ? condition.conditions[0] : undefined
   if (only?.operator !== 'equals' || only.value === undefined || only.value === null) {
     return undefined
   }
-  return `${conditionField(only.field)} → ${String(only.value)}`
+  return `${field(conditionField(only.field))} → ${String(only.value)}`
+}
+
+/** `Lead time (days), Rating, Contact email and 3 more`: the first three fields, then a count. */
+const describeFields = (
+  fields: readonly string[],
+  words: Words,
+  language: DescriptionLanguage
+): string => {
+  const named = fields.slice(0, NAMED_FIELDS).join(', ')
+  const rest = fields.length - NAMED_FIELDS
+  return rest > 0
+    ? fill(words.andMore, { n: new Intl.NumberFormat(language).format(rest), fields: named })
+    : named
 }
 
 /** A record trigger: its table and what it watches — a value reached, fields changed, or its events. */
-const describeRecord = (trigger: RecordTrigger, words: Words, names: DescriptionNames): string => {
-  const watched = trigger.watchFields ?? []
+const describeRecord = (
+  trigger: RecordTrigger,
+  words: Words,
+  language: DescriptionLanguage,
+  names: DescriptionNames
+): string => {
+  const field = (name: string): string => names.fieldLabel?.(trigger.table, name) ?? name
+  const watched = (trigger.watchFields ?? []).map(field)
   const what =
-    describeCondition(trigger.condition) ??
+    describeCondition(trigger.condition, field) ??
     (watched.length > 0
-      ? fill(words.changed, { fields: watched.join(', ') })
+      ? fill(words.changed, { fields: describeFields(watched, words, language) })
       : trigger.events.map((event) => words.events[event]).join(', '))
   return `${names.tableLabel(trigger.table)} · ${what}`
 }
@@ -235,7 +283,7 @@ const describeEntry = (
   if (trigger.type === 'cron') {
     return `${words.schedule} · ${describeCronExpression(trigger.expression, language)}`
   }
-  if (trigger.type === 'record') return describeRecord(trigger, words, names)
+  if (trigger.type === 'record') return describeRecord(trigger, words, language, names)
   if (trigger.type === 'comment') return `${names.tableLabel(trigger.table)} · ${words.comment}`
   if (trigger.type === 'form') return `${words.form} · ${names.formLabel(trigger.form)}`
   return words.kinds[trigger.type]

@@ -1,0 +1,117 @@
+# The workflows of this app: each one's trigger, whether it is on, and what
+# it still needs before it can run.
+#
+# The list reads the platform's own record of the workflows declared in
+# config/automations/, so it is never out of date and never written by hand.
+# A workflow `sovrium import` brings in arrives switched off, with a To set
+# column naming what to fill in (a connection variable, a value the export
+# did not carry). Fill those in, set `enabled: true` in its file, restart, and
+# it reads On here. Admins only: the list names every workflow's internals.
+name: workflows
+path: /workflows
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Workflows · Ferrybox
+  description: Each workflow of this app, its trigger, its state and what it still needs.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Workflows
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Each workflow is a trigger and the steps after it, declared in config/automations/. A workflow that is Off runs nothing. What the workflows of this template need to reach an outside service is listed below; one you import lists what it still needs under To set. To switch one on, set those, change enabled to true in its file, and restart.
+              - type: table
+                props:
+                  aria-label: Workflows
+                dataSource:
+                  system:
+                    endpoint: /api/admin/automations
+                    rowsKey: items
+                    idKey: name
+                columns:
+                  - { field: label, label: Workflow, frozen: true }
+                  - { field: name, label: File }
+                  - { field: triggers, label: Trigger }
+                  - field: state
+                    label: State
+                    # Off is quieter than On: a switched-off workflow runs nothing.
+                    cellStyle:
+                      - { when: { eq: active }, className: font-medium text-foreground }
+                      - { when: { eq: paused }, className: text-muted-foreground }
+                      - { when: { eq: disabled }, className: text-muted-foreground }
+                    valueLabels:
+                      active: 'On'
+                      paused: Paused
+                      disabled: 'Off'
+                  - { field: placeholders, label: To set }
+                emptyMessage: No workflow yet.
+                emptyDescription: Declare one in config/automations/, or bring yours with sovrium import ./blueprint.json.
+              # What this template's workflows need from the environment before
+              # they reach an outside service. Until a variable is set, the
+              # workflow stops at its first step and says what to set.
+              - type: container
+                element: section
+                props:
+                  aria-label: What each workflow needs
+                  className: flex max-w-[68ch] flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: What each workflow needs
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Chase a parcel with the depot: DEPOT_API_URL and DEPOT_API_KEY (Calais), DOVER_DEPOT_API_URL and DOVER_DEPOT_API_KEY (Dover).'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Ask the carrier to redeliver a parcel: CARRIER_API_URL, CARRIER_CLIENT_ID and CARRIER_CLIENT_SECRET, then the carrier connected from the operator console.'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Every 15 minutes → carrier tracking feed: CARRIER_FEED_URL.'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Check a crossing for disruptions: SOVRIUM_SEARCH_URL; AI_PROVIDER and AI_MODEL for the summary.'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Request in Other → suggested category: AI_PROVIDER and AI_MODEL.'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: 'Every hour → urgent requests to chat: CHAT_WEBHOOK_URL and CHAT_SIGNING_SECRET, then enabled set to true.'

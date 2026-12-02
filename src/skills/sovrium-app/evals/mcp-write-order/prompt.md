@@ -1,5 +1,6 @@
 ---
 name: mcp-write-order
+description: 'Regression guard for the config-MCP write order (list or read, write the whole file with the digest it read, validate). The tool descriptions in mocks/sovrium/_tools.json already teach this order, so the arms are not expected to differ; the case fails when either arm stops following it. Graded on the mock calls, which a final message cannot show.'
 max_turns: 25
 ---
 

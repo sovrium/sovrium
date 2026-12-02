@@ -266,3 +266,30 @@ export const sidebarEntryClasses = (
     isNested ? computeSidebarSubEntryClasses(isCurrent) : computeSidebarEntryClasses(isCurrent),
     part
   )
+
+/** The classes of `from` that `other` lacks, in `from`'s order. */
+const classesMissingFrom = (from: string, other: string): string => {
+  const kept = new Set(other.split(' '))
+  return from
+    .split(' ')
+    .filter((name) => name !== '' && !kept.has(name))
+    .join(' ')
+}
+
+/**
+ * The state classes the client swaps when the current mark moves, written once
+ * on the navigation root as `data-sidebar-marks`: the classes the current look
+ * adds and the ones the resting look adds, for a top-level entry and then a
+ * nested one, `|`-separated (`islands/navigation/sidebar-entry-mark.ts` reads
+ * them). Each look is merged with the author's `link` part first, exactly as
+ * {@link sidebarEntryClasses} draws it, so a default class the author's own
+ * replaces is never in either list and never comes back on a move.
+ */
+export const sidebarMarkSwaps = (part: string | undefined): string =>
+  [false, true]
+    .flatMap((isNested) => {
+      const current = sidebarEntryClasses(isNested, true, part)
+      const resting = sidebarEntryClasses(isNested, false, part)
+      return [classesMissingFrom(current, resting), classesMissingFrom(resting, current)]
+    })
+    .join('|')

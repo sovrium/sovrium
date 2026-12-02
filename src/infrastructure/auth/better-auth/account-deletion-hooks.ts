@@ -17,6 +17,7 @@ import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-p
 import type { App } from '@/domain/models/app'
 import type { Auth } from '@/domain/models/app/auth'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
+import type { ErasedApp } from '@/infrastructure/database/account-purge-rail'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**
@@ -69,6 +70,14 @@ type AccountDeletionMailer = (
   input: Readonly<{ email: string; name?: string; url: string }>
 ) => Promise<void>
 
+/** The app's tables and forms, as the erasure an immediate account deletion runs reads them. */
+export const erasureScopeOf = (
+  app: Readonly<{ tables?: App['tables']; forms?: App['forms'] }> | undefined
+): Readonly<{ tables: App['tables']; forms: App['forms'] }> => ({
+  tables: app?.tables,
+  forms: app?.forms,
+})
+
 /**
  * Better Auth's `user.deleteUser` block, or `undefined` when the door is
  * closed — which leaves `/delete-user` and its callback answering 404.
@@ -79,13 +88,22 @@ export const buildDeleteUserConfig = (
     emailConfigured: boolean
     sendConfirmation: AccountDeletionMailer
     tables: App['tables']
+    /** The app's forms: a booking form's submissions name the bookings the erasure takes. */
+    forms?: App['forms']
     database: DatabaseService
+    /**
+     * The app's name, which keys the delete of the erased records' AI-field
+     * statuses. An instance built with no app (one that serves no request)
+     * has no erasure to run, so its door is closed.
+     */
+    appName: string | undefined
   }>,
   // The erasure itself, injectable so a unit test needs no database.
   purge: typeof purgeAccount = purgeAccount
 ) => {
+  if (input.appName === undefined) return undefined
   if (!isImmediateAccountDeletionOpen(input.authConfig, input.emailConfigured)) return undefined
-  const app: AdminRoleResolvable = { auth: input.authConfig }
+  const app: ErasedApp = { auth: input.authConfig, name: input.appName, forms: input.forms }
   return {
     enabled: true,
     sendDeleteAccountVerification: async (

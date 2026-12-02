@@ -18,6 +18,8 @@
  */
 
 import { Schema } from 'effect'
+import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { cursorPaginationQuerySchema, cursorPaginationResponseSchema } from '../cursor-pagination'
 
 /**
  * Response schema for `POST /api/buckets/:bucketName/files` (HTTP 201).
@@ -101,3 +103,50 @@ export const signedUrlBatchResponseSchema = Schema.Struct({
 
 /** @public */
 export type SignedUrlBatchResponse = typeof signedUrlBatchResponseSchema.Type
+
+/**
+ * `GET /api/buckets/:bucketName/files`: query. The cursor pagination of the
+ * high-volume lists, plus a key prefix.
+ */
+export const bucketFileListQuerySchema = Schema.Struct({
+  ...cursorPaginationQuerySchema.fields,
+  prefix: optionalField(
+    Schema.String.annotate({
+      description:
+        'Keep only the files whose key starts with this text, for instance `invoices/` for the files of one folder.',
+    })
+  ),
+}).annotate({ identifier: 'BucketFileListQuery' })
+
+/** @public */
+export type BucketFileListQuery = typeof bucketFileListQuerySchema.Type
+
+/**
+ * One listed file. The uploader's account id is deliberately absent: a listing
+ * is read by other members, who are not shown account ids.
+ */
+export const bucketFileListItemSchema = Schema.Struct({
+  key: Schema.String.annotate({
+    description: 'The stored key, which a download, a delete or a signed link names the file by.',
+  }),
+  filename: Schema.String.annotate({ description: 'The filename the file was uploaded with.' }),
+  mimeType: Schema.String.annotate({ description: 'The type the file was stored with.' }),
+  size: Schema.Number.annotate({ description: 'The number of bytes stored.' }).check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(0)
+  ),
+  createdAt: Schema.String.annotate({ description: 'When the file was stored (ISO 8601).' }),
+}).annotate({ identifier: 'BucketFileListItem' })
+
+/**
+ * `GET /api/buckets/:bucketName/files` (HTTP 200): the files of the bucket the
+ * caller may download, newest first, one page at a time. A file the bucket's
+ * download condition hides from the caller is never listed, and the page size
+ * and the cursor count only the files that are.
+ */
+export const bucketFileListResponseSchema = cursorPaginationResponseSchema(
+  bucketFileListItemSchema
+).annotate({ identifier: 'BucketFileListResponse' })
+
+/** @public */
+export type BucketFileListResponse = typeof bucketFileListResponseSchema.Type

@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Fragment, type ReactElement } from 'react'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import {
   BREADCRUMB_ELLIPSIS_CLASSES,
@@ -17,6 +17,7 @@ import {
   BREADCRUMB_SEPARATOR_CLASSES,
 } from '../../design/breadcrumb-default-classes'
 import { renderIcon } from '../elements/icon-renderer'
+import { readerZoneSegmentsText } from '../elements/reader-zone-time'
 import { resolveChildTranslation } from '../i18n/translation-handler'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { buildDropdownMenuProps } from './island-overlay-props-builders'
@@ -151,9 +152,14 @@ interface BreadcrumbItem {
 function renderBreadcrumbLabel(
   item: BreadcrumbItem,
   currentLang: string | undefined,
-  languages: Languages | undefined
-): ReactElement | string {
-  const label = resolveChildTranslation(item.label, currentLang, languages)
+  languages: Languages | undefined,
+  readerZone?: unknown
+): ReactNode {
+  // A current label writing a local moment draws it in the reader-zone element.
+  const label = readerZoneSegmentsText(
+    resolveChildTranslation(item.label, currentLang, languages),
+    readerZone
+  )
   if (!item.icon) return label
   const iconEl = renderIcon({ name: item.icon, size: 16, 'aria-hidden': 'true' }, [])
   return (
@@ -171,11 +177,17 @@ function renderBreadcrumbLabel(
  */
 function renderBreadcrumbEntry(
   item: BreadcrumbItem,
-  isCurrent: boolean,
+  current: { readonly isCurrent: boolean; readonly readerZone?: unknown },
   currentLang: string | undefined,
   languages: Languages | undefined
 ): ReactElement {
-  const labelContent = renderBreadcrumbLabel(item, currentLang, languages)
+  const { isCurrent } = current
+  const labelContent = renderBreadcrumbLabel(
+    item,
+    currentLang,
+    languages,
+    isCurrent ? current.readerZone : undefined
+  )
   if (isCurrent) {
     return (
       <span
@@ -216,10 +228,14 @@ const crumbRenderer =
   (
     lastIndex: number,
     separator: string,
-    currentLang: string | undefined,
-    languages: Languages | undefined
+    context: {
+      readonly currentLang: string | undefined
+      readonly languages: Languages | undefined
+      readonly readerZone?: unknown
+    }
   ) =>
   (item: BreadcrumbItem, index: number): ReactElement => {
+    const { currentLang, languages, readerZone } = context
     const isCurrent = index === lastIndex
     return (
       <Fragment key={`${index}-${item.label}`}>
@@ -227,7 +243,7 @@ const crumbRenderer =
           data-slot="breadcrumb-item"
           className={BREADCRUMB_ITEM_CLASSES}
         >
-          {renderBreadcrumbEntry(item, isCurrent, currentLang, languages)}
+          {renderBreadcrumbEntry(item, { isCurrent, readerZone }, currentLang, languages)}
         </li>
         {!isCurrent && breadcrumbSeparator(separator)}
       </Fragment>
@@ -260,6 +276,10 @@ const withCurrentCrumb = (
   currentLabel === undefined || currentLabel.trim() === '' || currentLabel.includes('$record.')
     ? items
     : [...items, { label: currentLabel }]
+
+/** The segments a `currentLabel` writing a local moment carries (`reader-zone-substitution.ts`). */
+const currentLabelReaderZoneOf = (component: Component | undefined): unknown =>
+  (component as { readonly _readerZoneCurrentLabel?: unknown } | undefined)?._readerZoneCurrentLabel
 
 /**
  * Renders the breadcrumb trail described by the page schema.
@@ -312,7 +332,8 @@ export function renderBreadcrumb({
     resolveInterpreterString('breadcrumb.label', currentLang, languages)
   const trail = collapseTrail(items, comp?.maxItems)
   const drawn = [...trail.head, ...trail.tail]
-  const crumb = crumbRenderer(drawn.length - 1, separator, currentLang, languages)
+  const context = { currentLang, languages, readerZone: currentLabelReaderZoneOf(component) }
+  const crumb = crumbRenderer(drawn.length - 1, separator, context)
   return (
     <nav
       {...rest}

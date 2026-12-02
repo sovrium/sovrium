@@ -1,0 +1,76 @@
+# The follow-up checks of the four urgent requests, three each, a day apart,
+# as route-request's urgent route writes them. The handled requests' checks
+# are done; the two open ones have a check due today or overdue.
+records:
+  - key: fb2033-1
+    fields:
+      request_ref: FB-2033
+      check_number: 1
+      due_on: '{{today-3d}}'
+      status: Done
+  - key: fb2033-2
+    fields:
+      request_ref: FB-2033
+      check_number: 2
+      due_on: '{{today-2d}}'
+      status: Done
+  - key: fb2033-3
+    fields:
+      request_ref: FB-2033
+      check_number: 3
+      due_on: '{{today-1d}}'
+      status: Done
+  - key: fb2035-1
+    fields:
+      request_ref: FB-2035
+      check_number: 1
+      due_on: '{{today-3d}}'
+      status: Done
+  - key: fb2035-2
+    fields:
+      request_ref: FB-2035
+      check_number: 2
+      due_on: '{{today-2d}}'
+      status: Done
+  - key: fb2035-3
+    fields:
+      request_ref: FB-2035
+      check_number: 3
+      due_on: '{{today-1d}}'
+      status: Done
+  - key: fb2039-1
+    fields:
+      request_ref: FB-2039
+      check_number: 1
+      due_on: '{{today-2d}}'
+      status: Done
+  - key: fb2039-2
+    fields:
+      request_ref: FB-2039
+      check_number: 2
+      due_on: '{{today-1d}}'
+      status: Done
+  - key: fb2039-3
+    fields:
+      request_ref: FB-2039
+      check_number: 3
+      due_on: '{{today}}'
+      status: To do
+  - key: fb2043-1
+    fields:
+      request_ref: FB-2043
+      check_number: 1
+      due_on: '{{today-1d}}'
+      status: Done
+  - key: fb2043-2
+    fields:
+      request_ref: FB-2043
+      check_number: 2
+      due_on: '{{today}}'
+      status: To do
+  - key: fb2043-3
+    fields:
+      request_ref: FB-2043
+      check_number: 3
+      due_on: '{{today+1d}}'
+      status: To do

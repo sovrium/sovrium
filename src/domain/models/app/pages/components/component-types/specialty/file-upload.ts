@@ -39,7 +39,7 @@ export const FileUploadActionSchema = Schema.Union([
 ]).annotate({
   title: 'Upload Action',
   description:
-    'Upload destination: either a URL string (e.g. "/api/buckets/default/files") or an Action object',
+    'Upload destination: either a URL string (e.g. "/api/buckets/default/files") or an Action object. A value filled into the URL ($param.<name>, $query.<name>) is always treated as a single value; one that cannot be is refused and nothing is sent.',
 })
 
 export const fileUploadFields = {
@@ -54,7 +54,9 @@ export const fileUploadFields = {
   ),
   dropZone: Schema.optional(
     Schema.Boolean.annotate({
-      description: 'Enable drag-and-drop dropzone area for uploads',
+      description:
+        'Draw the upload as a drag-and-drop area, its own file list saying what is picked. Without it the upload is an outline button followed by a status line naming the picked file ("No file chosen" until one is, "3 files" when several are). Either way the browser\'s own file control is hidden.',
+      defaultNote: 'false',
     })
   ),
   /**
@@ -95,11 +97,12 @@ export const fileUploadFields = {
    *  - `toast`: a transient success notification;
    *  - `status`: a PERSISTENT inline `role="status"` region (the lasting
    *    "Fichier ajouté" badge);
-   *  - `refetch`: re-query sibling data-bound component(s) by `props.id` — so
-   *    a sibling list (a DB-table `dataSource` OR a `dataSource.system` read
-   *    endpoint) reflects the just-uploaded file WITHOUT a full reload. This is
-   *    what lets a config page compose `file-upload` + a sibling file
-   *    `table` into a self-refreshing browse-and-upload surface.
+   *
+   * The upload is a write like any other: a sibling list over the bucket (a
+   * DB-table `dataSource` OR a `dataSource.system` read endpoint) reflects the
+   * just-uploaded file WITHOUT a full reload, which is what lets a config page
+   * compose `file-upload` + a sibling file `table` into a self-refreshing
+   * browse-and-upload surface.
    *
    * @example
    * ```yaml
@@ -109,7 +112,6 @@ export const fileUploadFields = {
    *     type: toast
    *     variant: success
    *     message: Fichier ajouté
-   *     refetch: files-grid          # re-query the sibling file data-table
    * ```
    */
   onSuccess: Schema.optional(FetchSuccessResponseSchema),

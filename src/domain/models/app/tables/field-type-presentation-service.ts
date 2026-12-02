@@ -34,6 +34,8 @@ const TEXT_FORMAT_BY_FIELD_TYPE: Readonly<Record<string, RecordTextField['format
   status: 'option',
   'multi-select': 'options',
   duration: 'duration-clock',
+  // A sheet reads as its sheets' names, decided by the field's type, never the value's shape.
+  sheet: 'sheet',
 }
 
 /** The format a field type reads in by default, or `undefined` when it prints as stored. */

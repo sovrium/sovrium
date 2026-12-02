@@ -5,8 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import {
+  selectionMetaOf,
+  type LinkSelectionMeta,
+} from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import { declaredFieldDescription, declaredFieldLabel } from '@/presentation/design/field-display'
 import { readColumnOptions } from '@/presentation/render/forms/form-table-field'
+import { resolveButtonFieldMeta } from './data-table-field-inputs'
 import { resolveOptionBadgePaints, type OptionBadgePaints } from './option-badge-paints'
 import { resolveValueCurrency } from './resolve-chart-field-context'
 import {
@@ -29,6 +34,11 @@ export type DerivedRecordField = DrawerControlOverlay & {
   readonly label?: string
   /** Resolved guidance rendered beside the entry's value; absent means none. */
   readonly description?: string
+  /**
+   * A `button` field's client config, the one the grid draws: the entry is an
+   * action on the open record, never an input, and the create sheet leaves it out.
+   */
+  readonly button?: Readonly<Record<string, unknown>>
   /** The bound column's declared currency display; absent when it declares none. */
   readonly currency?: CurrencyDisplayOptions
   /** A date / datetime column's `weekday`, printed before the date it reads. */
@@ -57,6 +67,8 @@ export type DerivedRecordField = DrawerControlOverlay & {
   readonly relatedTable?: string
   /** The related table's field the picker names each linked record by. */
   readonly displayField?: string
+  /** That the link has a selection, as its meta: the picker asks the server for its records. */
+  readonly selection?: LinkSelectionMeta
   /**
    * Whether the column must hold a value: the editable drawer refuses it blank,
    * and an optional link offers a Clear control.
@@ -74,14 +86,17 @@ export type DerivedRecordField = DrawerControlOverlay & {
  * nor for a multi-valued link, which keeps its plain control.
  */
 const relationshipOverlay = (
-  column: Readonly<Record<string, unknown>> | undefined
-): Pick<DerivedRecordField, 'relatedTable' | 'displayField' | 'required'> => {
+  column: Readonly<Record<string, unknown>> | undefined,
+  tableName: string | undefined
+): Pick<DerivedRecordField, 'relatedTable' | 'displayField' | 'required' | 'selection'> => {
   if (column?.['type'] !== 'relationship' || column['allowMultiple'] === true) return {}
   const { relatedTable, displayField } = column
   if (typeof relatedTable !== 'string') return {}
+  const selection = tableName === undefined ? undefined : selectionMetaOf(tableName, column)
   return {
     relatedTable,
     ...(typeof displayField === 'string' ? { displayField } : {}),
+    ...(selection === undefined ? {} : { selection }),
     ...(column['required'] === true ? { required: true } : {}),
   }
 }
@@ -250,8 +265,8 @@ function enrichDeclaredFields(
   return declared.map((entry) => {
     if (typeof entry !== 'object' || entry === null) return entry
     const record = entry as Readonly<Record<string, unknown>>
-    const boundField = tableFields?.find((field) => field.name === record['name']) as
-      Readonly<Record<string, unknown>> | undefined
+    const column = tableFields?.find((field) => field.name === record['name'])
+    const boundField = column as Readonly<Record<string, unknown>> | undefined
     const options = optionsOverlay(boundField, locale)
     return {
       ...withResolvedFieldDisplay(record, boundField),
@@ -260,12 +275,27 @@ function enrichDeclaredFields(
       ...valueLabelsOverlay(record['valueLabels'], options.options),
       ...paintsOverlay(table, record['name'], locale),
       ...weekdayOverlay(boundField),
-      ...relationshipOverlay(boundField),
+      ...relationshipOverlay(boundField, table?.name),
       ...requiredOverlay(boundField),
       ...attachmentOverlay(boundField),
-      ...controlOverlay(boundField, locale),
+      ...controlOverlay(boundField, locale, table?.name),
+      ...buttonOverlay(column),
     }
   })
+}
+
+/**
+ * The `button` overlay of one entry: a `button` column's config, read by the
+ * same function the grid's field meta reads, so the sheet draws the button the
+ * grid draws (its `label`, its automation or `url`, its `visibleWhen`, its
+ * `disabledReason`). Nothing for any other column.
+ */
+const buttonOverlay = (
+  column: Tables[number]['fields'][number] | undefined
+): Pick<DerivedRecordField, 'button'> => {
+  if (column?.type !== 'button') return {}
+  const { button } = resolveButtonFieldMeta(column)
+  return button === undefined ? {} : { button: button as Readonly<Record<string, unknown>> }
 }
 
 /**
@@ -317,11 +347,12 @@ export function deriveTableEntries(
       ...valueLabelsOverlay(undefined, options.options),
       ...paintsOverlay(table, field.name, locale),
       ...weekdayOverlay(declared),
-      ...relationshipOverlay(declared),
+      ...relationshipOverlay(declared, table.name),
       ...requiredOverlay(declared),
       ...attachmentOverlay(declared),
-      ...controlOverlay(declared, locale),
+      ...controlOverlay(declared, locale, table.name),
       ...readOnlyTypeOverlay(declared),
+      ...buttonOverlay(field),
     }
   })
 }

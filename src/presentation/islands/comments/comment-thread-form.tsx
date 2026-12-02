@@ -76,6 +76,7 @@ function CommentFormActions({
       <button
         type="submit"
         data-slot="button"
+        data-size="sm"
         {...pendingControlProps(isSubmitting)}
         className={SUBMIT_BUTTON}
       >
@@ -85,6 +86,7 @@ function CommentFormActions({
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           onClick={onCancel}
           className={CANCEL_BUTTON}
         >

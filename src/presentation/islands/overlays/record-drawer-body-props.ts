@@ -10,7 +10,7 @@ import {
   withDisplayLabels,
 } from '@/domain/models/app/pages/substitute-record-vars'
 import {
-  recordTitleOf,
+  recordSheetTitleOf,
   type TitleCandidateField,
 } from '@/domain/models/app/tables/record-title-service'
 import type { DrawerContentProps } from './record-drawer-content'
@@ -60,20 +60,22 @@ export interface SheetTitleInputs {
   readonly creating: boolean
   /** "New quote", for a sheet opened to create a record. */
   readonly newLabel: string | undefined
+  /** « Quote »: with the id, heads a record holding no text value (« Quote 3 »). */
+  readonly noun: string | undefined
   readonly fields: ReadonlyArray<TitleCandidateField>
 }
 
 /**
  * The sheet's name for what it holds. A new record goes by "New <label>"; an
  * untitled table sheet by its record's first text field holding a value, else
- * its id (`recordTitleOf`) — and, until the record lands, by the name the
+ * its table's noun and its id (`recordSheetTitleOf`, « Quote 3 ») — and, until the record lands, by the name the
  * server read for an address that opened it; a declared title is resolved
  * against the record as it always was.
  */
 export function sheetTitle(inputs: SheetTitleInputs, record: RawRecord): string {
   if (inputs.creating && inputs.newLabel !== undefined) return inputs.newLabel
   if (!inputs.fromRecord) return recordTitle(inputs.title, record)
-  const named = recordTitleOf(inputs.fields, record)
+  const named = recordSheetTitleOf(inputs.fields, record, inputs.noun)
   return named === '' ? inputs.title : named
 }
 

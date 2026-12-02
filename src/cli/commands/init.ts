@@ -7,7 +7,6 @@
 
 import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { ENV_EXAMPLE_CONTENT } from '@/cli/commands/env-example-template'
 import { printCodeNotice } from '@/cli/commands/init/code-notice'
 import { generateClaudeMd, scaffoldDefault } from '@/cli/commands/init/default-scaffold'
 import {
@@ -16,7 +15,11 @@ import {
   type DesignRecordsRoad,
 } from '@/cli/commands/init/design-records'
 import { assertNotABundleUrl } from '@/cli/commands/init/from-bundle-source'
-import { isWebFacingTemplate, scaffoldFromTemplate } from '@/cli/commands/init/from-template'
+import {
+  isWebFacingTemplate,
+  scaffoldFromTemplate,
+  scaffoldedTemplateName,
+} from '@/cli/commands/init/from-template'
 import { assertForkableUrl, type ForkedConfig } from '@/cli/commands/init/from-url'
 import {
   assertFromUrlAlone,
@@ -25,100 +28,23 @@ import {
 } from '@/cli/commands/init/from-url-inspect'
 import { writeForkedConfig } from '@/cli/commands/init/from-url-provenance'
 import { initGitRepository } from '@/cli/commands/init/git'
+import { resolveInitFolder } from '@/cli/commands/init/home-guard'
+import { printInitSummary } from '@/cli/commands/init/init-summary'
 import {
   isRemoteTemplateRef,
   scaffoldFromRemoteTemplate,
 } from '@/cli/commands/init/remote-template'
-import { PUBLIC_README_BODY } from '@/cli/commands/init/scaffold-content'
+import {
+  writeEnvExampleIfMissing,
+  writeGitignoreIfMissing,
+  writePublicDirIfMissing,
+} from '@/cli/commands/init/support-files'
+import { demoNotice } from '@/cli/commands/init/template-demo'
 import { writeSkillsForScaffold } from '@/cli/commands/skills-files'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
-import { printDocument } from '@/infrastructure/logging/cli-output'
+import { printDocument, printStderr } from '@/infrastructure/logging/cli-output'
 import type { ForkTarget } from '@/cli/commands/init/from-url-format'
-
-/**
- * Generate default `.gitignore` content for a sovrium project.
- *
- * `.sovrium/` is the consolidated runtime data dir — the zero-config SQLite
- * database, the server lock file, and local file-storage uploads all nest under
- * it (relocatable via the `SOVRIUM_DATA_DIR` env var), so a single entry keeps a
- * fresh project's working tree clean. `.env*` is ignored because it may hold
- * secrets (`DATABASE_URL`, `AUTH_SECRET`, S3 keys).
- */
-const generateGitignore = (): string =>
-  [
-    '# Sovrium runtime data (SQLite database, server lock file, file uploads).',
-    '# Relocatable via the SOVRIUM_DATA_DIR env var.',
-    '.sovrium/',
-    '',
-    '# Environment variables (may contain secrets)',
-    '.env',
-    '.env.local',
-    '',
-  ].join('\n')
-
-/**
- * Write a `.gitignore` to the target directory unless one already exists.
- *
- * Never clobbers a project's existing `.gitignore` (even under `--force`, which
- * only governs `app.yaml`) — `init` is additive for files it does not own.
- * Returns whether a new file was written, so the caller can report it.
- */
-const writeGitignoreIfMissing = async (targetDir: string): Promise<boolean> => {
-  const gitignorePath = join(targetDir, '.gitignore')
-  if (await Bun.file(gitignorePath).exists()) return false
-  await writeFile(gitignorePath, generateGitignore())
-  return true
-}
-
-/**
- * Scaffold `public/.gitkeep` and `public/README.md` next to `app.yaml`,
- * additive — never clobbers an existing file (mirrors `.gitignore` /
- * `.env.example` rules). Returns the relative paths created so the caller can
- * report them.
- */
-const writePublicDirIfMissing = async (targetDir: string): Promise<readonly string[]> => {
-  const publicDir = join(targetDir, 'public')
-  await mkdir(publicDir, { recursive: true })
-
-  // Resolve each file's existence + plant, then compose the report list
-  // immutably (no array.push — functional/immutable-data). Both writes are
-  // independent so they run in parallel.
-  const gitkeepPath = join(publicDir, '.gitkeep')
-  const readmePath = join(publicDir, 'README.md')
-  const [wroteGitkeep, wroteReadme] = await Promise.all([
-    Bun.file(gitkeepPath)
-      .exists()
-      .then(async (exists) => {
-        if (exists) return false
-        await writeFile(gitkeepPath, '')
-        return true
-      }),
-    Bun.file(readmePath)
-      .exists()
-      .then(async (exists) => {
-        if (exists) return false
-        await writeFile(readmePath, PUBLIC_README_BODY)
-        return true
-      }),
-  ])
-  return [...(wroteGitkeep ? [gitkeepPath] : []), ...(wroteReadme ? [readmePath] : [])]
-}
-
-/**
- * Write a `.env.example` to the target directory unless one already exists.
- *
- * Additive like `.gitignore` — `init` never clobbers a file it does not own
- * (even under `--force`, which only governs `app.yaml`). The content is the
- * canonical, eco-defaulted reference shared with the repo-root `.env.example`
- * (see `@/cli/commands/env-example-template`). Returns whether a new file was written.
- */
-const writeEnvExampleIfMissing = async (targetDir: string): Promise<boolean> => {
-  const envExamplePath = join(targetDir, '.env.example')
-  if (await Bun.file(envExamplePath).exists()) return false
-  await writeFile(envExamplePath, ENV_EXAMPLE_CONTENT)
-  return true
-}
 
 /** What `index.ts` hands `handleInitCommand` from the parsed command line. */
 export interface InitCommandOptions {
@@ -146,6 +72,8 @@ export interface InitCommandOptions {
   readonly expectSha256?: string
   /** `--allow-code` — create a remote template that contains code. See `init/code-notice.ts`. */
   readonly allowCode?: boolean
+  /** `--no-demo` — with `--template`, leave out the demo the template declares. See `init/template-demo.ts`. */
+  readonly noDemo?: boolean
 }
 
 const assertNoConflict = async (targetPath: string, forceFlag: boolean): Promise<void> => {
@@ -191,16 +119,20 @@ const scaffoldTree = async (params: {
   readonly typescript: boolean
   readonly forked: ForkedConfig | undefined
   readonly allowCode: boolean
+  readonly demo: boolean
 }): Promise<readonly string[]> => {
-  const { templateName, targetDir, forceFlag, appName, typescript, forked, allowCode } = params
+  const { templateName, targetDir, forceFlag, appName, typescript, forked, allowCode, demo } =
+    params
   if (forked) return scaffoldFromUrl(forked, targetDir)
   if (templateName && isRemoteTemplateRef(templateName)) {
     // Remote-shaped refs (`owner/repo`, `gh:…`, GitHub URLs, optional #ref)
     // fetch from GitHub; bare names stay embedded-only (offline).
+    // A published repository carries no template.yaml, so it declares no demo.
+    if (!demo) printStderr(demoNotice(templateName))
     await scaffoldFromRemoteTemplate(templateName, targetDir, { forceFlag, allowCode })
     return []
   }
-  if (templateName) return scaffoldFromTemplate(templateName, targetDir, forceFlag)
+  if (templateName) return scaffoldFromTemplate(templateName, targetDir, { forceFlag, demo })
   return scaffoldDefault(targetDir, appName, typescript)
 }
 
@@ -213,7 +145,21 @@ const scaffoldTree = async (params: {
  * success for a flag that did nothing. Refusing is the only answer that does
  * not silently discard part of the request.
  */
-const assertFlagsCompatible = (templateName: string | undefined, typescript: boolean): void => {
+const assertFlagsCompatible = (
+  templateName: string | undefined,
+  typescript: boolean,
+  noDemo: boolean
+): void => {
+  if (noDemo && templateName === undefined) {
+    return refuseCommand({
+      headline: 'Cannot use --no-demo without --template.',
+      detail: [
+        'A demo is declared by a template, so a scaffold without one has no demo to leave out.',
+      ],
+      guidance:
+        'Name the template whose demo to leave out:\n  sovrium init --template <name> --no-demo',
+    })
+  }
   if (!typescript || templateName === undefined) return
   return refuseCommand({
     headline: 'Cannot combine --typescript with --template.',
@@ -250,7 +196,7 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
   const typescript = options.typescript === true
   const targetDir = positionalDir || outputDir || process.cwd()
 
-  assertFlagsCompatible(templateName, typescript)
+  assertFlagsCompatible(templateName, typescript, options.noDemo === true)
   assertFromUrlAlone(options.fromUrl, templateName, typescript)
 
   // Pure refusals (scheme, a remote `.ts`, a bundle's address) before any request or write.
@@ -284,6 +230,7 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
     typescript,
     forked,
     allowCode: options.allowCode === true,
+    demo: options.noDemo !== true,
   })
 
   // Scaffold the additive support files (`.gitignore`, `.env.example`,
@@ -299,35 +246,8 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
   // of it.
   if (options.gitInit === true) await initGitRepository(targetDir)
 
-  printInitSummary([...scaffolded, ...supportFiles], targetDir, templateName)
-}
-
-/**
- * One document instead of a per-file narration.
- *
- * A data block is capped at ten rows; beyond that the count carries the
- * information and the list is noise.
- */
-const printInitSummary = (
-  created: readonly string[],
-  targetDir: string,
-  templateName: string | undefined
-): void => {
-  const listed = created.length <= 10 ? created : []
-  const from = templateName ? ` from template ${templateName}` : ''
-
-  printDocument([
-    [
-      {
-        text:
-          created.length === 0
-            ? `Nothing to create in ${targetDir} — every file already exists.`
-            : `Created ${created.length} file${created.length === 1 ? '' : 's'} in ${targetDir}${from}`,
-        ...(listed.length > 0 ? { detail: listed } : {}),
-      },
-    ],
-    [{ text: `Run 'sovrium start' in ${targetDir} to see it running.` }],
-  ])
+  const shown = templateName === undefined ? undefined : scaffoldedTemplateName(templateName)
+  printInitSummary([...scaffolded, ...supportFiles], targetDir, shown)
 }
 
 /**
@@ -337,7 +257,7 @@ const printInitSummary = (
  * keep it within statement/complexity limits.
  *
  * `scaffoldPublicDir` only fires for web-facing templates (`isWebFacing`) so
- * headless templates (`api-only`, `mcp-server`) don't grow an inert public/.
+ * a headless template (`supabase`) doesn't grow an inert public/.
  * All three writers are additive — a pre-existing file is preserved verbatim.
  */
 export const scaffoldSupportFiles = async (
@@ -374,21 +294,82 @@ export const initFlags = defineFlags({
   inspect: flag.switch('--inspect'),
   withDemoData: flag.switch('--with-demo-data'),
   allowCode: flag.switch('--allow-code'),
+  noDemo: flag.switch('--no-demo'),
+  from: flag.value('--from'),
+  tokenEnv: flag.value('--token-env'),
+  ciWorkflow: flag.named('--ci-workflow'),
 })
 
-/** `sovrium init`, as the dispatcher runs it: `--from-bundle` opens a bundle, anything else scaffolds. */
-export const initCommand = withFlagsAsync(initFlags, async ({ flags, ...args }) =>
-  flags.fromBundle !== undefined
+/** The config files a project may already hold, in the order `sovrium start` discovers them. */
+const PROJECT_CONFIG_FILES = ['app.yaml', 'app.yml', 'app.json', 'app.ts'] as const
+
+/**
+ * `--ci-workflow <forge>`: in a project that already holds a config, write the
+ * workflow and nothing else; in a new directory, scaffold the project, then
+ * write it beside. The forge is checked before anything is written.
+ */
+const initWithCiWorkflow = async (
+  forgeName: string | undefined,
+  options: InitCommandOptions & { readonly targetDir: string }
+): Promise<void> => {
+  const { ciForgeOf, writeCiWorkflow } = await import('@/cli/commands/init/ci-workflow')
+  const forge = ciForgeOf(forgeName)
+  const { targetDir } = options
+  const held = await Promise.all(
+    PROJECT_CONFIG_FILES.map(async (name) =>
+      (await Bun.file(join(targetDir, name)).exists()) ? name : undefined
+    )
+  )
+  const existing = held.find((name) => name !== undefined)
+  if (existing === undefined) await handleInitCommand(options)
+  const { getCurrentVersion } = await import('@/cli/commands/update')
+  const path = await writeCiWorkflow(targetDir, forge, {
+    configFile: existing ?? configFilenameFor(options.typescript === true),
+    version: await getCurrentVersion(),
+    force: options.forceFlag === true,
+  })
+  printDocument([[{ text: `Wrote the ${forge} workflow to ${path}.` }]])
+}
+
+/**
+ * `sovrium init`, as the dispatcher runs it: `--from` starts from a tool's data,
+ * `--from-bundle` opens a bundle, anything else scaffolds.
+ */
+export const initCommand = withFlagsAsync(initFlags, async ({ flags, ...args }) => {
+  const givenDir = args.configFile ?? args.outputPath
+  // `--inspect` writes nothing, so it needs no folder to be safe in.
+  const targetDir = flags.inspect ? givenDir : await resolveInitFolder(givenDir)
+  if (flags.ciWorkflow.given) {
+    return initWithCiWorkflow(flags.ciWorkflow.value, {
+      ...args,
+      ...flags,
+      outputDir: args.outputPath,
+      positionalDir: targetDir,
+      targetDir: targetDir ?? process.cwd(),
+    })
+  }
+  if (flags.from !== undefined) {
+    const { handleInitFromSource } = await import('@/cli/commands/init/from-source')
+    return handleInitFromSource({
+      ...flags,
+      uri: flags.from,
+      templateName: args.templateName,
+      targetDir: targetDir ?? process.cwd(),
+      forceFlag: args.forceFlag === true,
+      gitInit: flags.gitInit,
+    })
+  }
+  return flags.fromBundle !== undefined
     ? (await import('@/cli/commands/init/from-bundle')).handleInitFromBundle({
         ...args,
         ...flags,
         source: flags.fromBundle,
-        targetDir: args.configFile ?? args.outputPath,
+        targetDir,
       })
     : handleInitCommand({
         ...args,
         ...flags,
         outputDir: args.outputPath,
-        positionalDir: args.configFile,
+        positionalDir: targetDir,
       })
-)
+})

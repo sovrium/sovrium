@@ -5,11 +5,19 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { resolveRefetchInterval, useLiveRefresh } from '../hooks/use-realtime-subscription'
 import {
+  liveRefreshOf,
+  resolveRefetchInterval,
+  useLiveRefresh,
+} from '../hooks/use-realtime-subscription'
+import { systemReadDoor } from '../runtime/batched-read'
+import { usePlannedQuery } from '../runtime/planned-query'
+import {
+  SYSTEM_ENVELOPE_READS,
   fetchSystemEnvelope,
+  seededSystemEnvelope,
   systemEnvelopeQueryKey,
   type SystemEnvelopeResult,
 } from '../runtime/system-envelope-query'
@@ -119,9 +127,8 @@ function resolveSystemValue(system: KpiSystemSource, envelope: unknown): KpiSyst
  * undefined) as neutral too, so the card always degrades calmly rather than
  * surfacing a raw error region.
  *
- * A sibling's `onSuccess.refetch` naming this tile's host re-reads the
- * envelope. With `refreshMode: poll` the tile re-reads it every
- * `pollIntervalMs` while the tab is visible (an endpoint has no change feed, so
+ * A write naming this tile's host re-reads the envelope. With a `pollIntervalMs` the tile re-reads it on that
+ * interval while the tab is visible (an endpoint has no change feed, so
  * it never subscribes). Every tile on the endpoint runs its own interval, but
  * only the first tile's ticks read, and none while a read is out: the group
  * costs one request per interval, not one per tile. A failed poll leaves the
@@ -130,10 +137,13 @@ function resolveSystemValue(system: KpiSystemSource, envelope: unknown): KpiSyst
 export function useKpiSystemValue(system: KpiSystemSource | undefined) {
   const client = useQueryClient()
   const queryKey = systemEnvelopeQueryKey(system)
-  const query = useQuery({
+  const query = usePlannedQuery({
     queryKey,
+    meta: SYSTEM_ENVELOPE_READS,
     enabled: Boolean(system?.endpoint),
-    queryFn: () => fetchSystemEnvelope(system),
+    // The page's data block answers the first read when the plan did.
+    ...seededSystemEnvelope(system),
+    queryFn: () => fetchSystemEnvelope(system, systemReadDoor(system?.endpoint)),
     // Per-tile derivation off the SHARED cached envelope — no extra fetch. The
     // resolve logic (valueTemplate interpolation, valuePath scalar coercion,
     // missing/denied → neutral) is byte-identical to the pre-dedup behavior.
@@ -142,7 +152,7 @@ export function useKpiSystemValue(system: KpiSystemSource | undefined) {
         ? { kind: 'neutral' }
         : resolveSystemValue(system, result.envelope),
   })
-  const every = resolveRefetchInterval(system?.refreshMode, system?.pollIntervalMs)
+  const every = resolveRefetchInterval(liveRefreshOf({ system: system ?? {} }))
   const token = useRef({}).current
   const entry = JSON.stringify([...queryKey, every])
   useEffect(

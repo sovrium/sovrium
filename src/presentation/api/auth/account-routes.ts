@@ -11,13 +11,10 @@ import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { resolveActor } from '@/application/use-cases/admin/resolve-actor'
 import {
   cancelAccountDeletion,
-  exportAccount,
   GRACE_PERIOD_DAYS,
   loadPendingErasure,
   scheduleAccountDeletion,
 } from '@/application/use-cases/auth/account'
-import { loadSignatureExport } from '@/application/use-cases/auth/account-export-signatures'
-import { loadSocialExport } from '@/application/use-cases/auth/account-export-social'
 import { accountRemovalRefusal } from '@/application/use-cases/auth/last-admin-rail'
 import { purgeDueAccounts } from '@/application/use-cases/auth/purge-due-accounts'
 import { getUserGroups } from '@/application/use-cases/tables/user-groups'
@@ -34,10 +31,9 @@ import {
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { relatedValuesRefusedTo } from '@/domain/models/app/tables/lookup-link-service'
 import { toManyLinksRefusedTo } from '@/domain/models/app/tables/related-field-read-service'
-import { translatableFieldNamesOf } from '@/domain/models/app/tables/translatable-query-service'
-import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
-import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
 import { chainAccountAvatarRoutes } from '@/presentation/api/auth/account-avatar-routes'
+import { chainAdminUserExportRoutes } from '@/presentation/api/auth/admin-user-export-routes'
+import { exportPersonData } from '@/presentation/api/auth/person-data-export'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   internalSchedulerNotFound,
@@ -144,33 +140,8 @@ function handleExport(c: Context, app: App): Promise<Response> | Response {
       c,
       Effect.gen(function* () {
         const [role, groups] = yield* Effect.all([getUserRole(userId, app), getUserGroups(userId)])
-        // The read positions, last-seen time and notifications first: the export carries them.
-        const social = yield* loadSocialExport(userId)
-        // Every signature she gave from her account, with what the evidence keeps of her.
-        const { signatures } = yield* loadSignatureExport(userId)
-        const outcome = yield* exportAccount(
-          userId,
-          // Candidate authorship columns resolved from the DECLARED FIELD TYPES,
-          // matching the erasure sweep. Probing the literal `created_by` alone made
-          // the export blind to a config that names the field anything else.
-          (app.tables ?? []).map((t) => {
-            const resolved = resolvePurgeTableAuthorship(app.tables, t.name)
-            return {
-              tableName: resolved.name,
-              columns: resolved.createdByColumns,
-              writeOnly: writeOnlyFieldNames(app, t.name),
-              withheld: withheldFieldNames(app, t.name, { role, groups }),
-              ...(app.languages === undefined
-                ? {}
-                : {
-                    translatable: {
-                      fields: [...translatableFieldNamesOf(app, t.name)],
-                      languages: app.languages,
-                    },
-                  }),
-            }
-          }),
-          { ...social, signatures }
+        const outcome = yield* exportPersonData(app, userId, (tableName) =>
+          withheldFieldNames(app, tableName, { role, groups })
         )
         if (outcome._tag === 'Unauthorized') return unauthorized(c)
         return yield* respondWith(c, Effect.succeed(outcome.body), accountExportResponseSchema)
@@ -188,7 +159,7 @@ function handleExport(c: Context, app: App): Promise<Response> | Response {
  *
  * Surfaces the caller's OWN pending erasure as a `{ items }` rows envelope so the
  * GDPR pending-erasure data-table can bind to it (`dataSource.system`) and
- * re-query it on `onSuccess.refetch` after the erase/cancel POSTs. The user id
+ * read it again after the erase/cancel POSTs. The user id
  * comes only from the session — there is no `:userId` param, so the read is
  * session-scoped with no enumeration surface. Exactly one item while an erasure
  * is scheduled; an empty `items` array once it is cancelled (or never requested).
@@ -380,7 +351,7 @@ export function chainAccountRoutes<T extends Hono>(
   app: App,
   avatarStore: AvatarProfileStore
 ): T {
-  return chainAccountAvatarRoutes(honoApp, app, avatarStore)
+  return chainAdminUserExportRoutes(chainAccountAvatarRoutes(honoApp, app, avatarStore), app)
     .get('/api/account/export', async (c) => handleExport(c, app))
     .get('/api/account/pending-erasure', async (c) => handlePendingErasure(c))
     .post('/api/account/delete', async (c) => handleDelete(c, app))

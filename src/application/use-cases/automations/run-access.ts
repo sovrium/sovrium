@@ -86,7 +86,7 @@ export const loadRunAccess = (input: {
   readonly app: App
 }): Effect.Effect<RunAccess, RunAccessError, AuthRepository | AutomationApprovalRepository> =>
   Effect.gen(function* () {
-    const role = yield* getUserRole(input.userId)
+    const role = yield* getUserRole(input.userId, input.app)
     if (isAdminEquivalent(role, input.app)) return { kind: 'every-run' as const }
     const approvals = yield* AutomationApprovalRepository
     const rows = yield* approvals.listRunApprovers(
@@ -146,7 +146,7 @@ export const findReadableRun = (input: {
     const [run, role, rows] = yield* Effect.all(
       [
         runs.findById(input.runId),
-        getUserRole(input.userId),
+        getUserRole(input.userId, input.app),
         approvals.listRunApprovers({ runId: input.runId }),
       ],
       { concurrency: 3 }

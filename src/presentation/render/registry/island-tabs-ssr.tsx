@@ -192,7 +192,7 @@ export interface TabsSsrItem {
  * container starts before hydration as well as after it — and the reader never
  * sees the first caption slide when the island mounts.
  */
-const TABS_SSR_TRIGGER_FLUSH = 'text-md px-4 py-2 font-medium first:pl-0'
+const TABS_SSR_TRIGGER_FLUSH = 'text-sm px-4 py-2 font-medium first:pl-0'
 
 /**
  * The split layout for the tabs SSR wrapper — the pre-hydration twin of
@@ -304,7 +304,7 @@ export function renderTabsSsrTriggerStrip(
   exported?: ExportedTabs
 ): ReactElement {
   const triggerClass =
-    orientation === 'vertical' ? 'text-md px-1 py-2 font-medium' : TABS_SSR_TRIGGER_FLUSH
+    orientation === 'vertical' ? 'text-sm px-1 py-2 font-medium' : TABS_SSR_TRIGGER_FLUSH
   const triggers =
     items.length > 0 ? (
       items.map((item) => renderSsrTrigger(item, triggerClass, lazyParam, exported))

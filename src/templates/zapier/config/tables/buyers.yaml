@@ -1,0 +1,67 @@
+# One record per buyer, keyed by email address. capture-order looks the
+# buyer up by the email of each sale and adds the buyer the first time it
+# sees the address, so the orders of one person sit together however they
+# came in: the web shop, the market stall or a wholesale purchase order.
+id: 4
+name: buyers
+label: Buyer
+labelPlural: Buyers
+fields:
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+    unique: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+  # Filled for the shops and offices that buy wholesale.
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text
+  # How many orders link to this buyer, counted, never typed.
+  - id: 4
+    name: order_count
+    label: Orders
+    type: count
+    relationshipField: orders
+  - id: 5
+    name: orders
+    label: Order list
+    type: relationship
+    relatedTable: orders
+    relationType: one-to-many
+    foreignKey: buyer
+
+views:
+  - id: all_buyers
+    name: All buyers
+    isDefault: true
+    sorts:
+      - { field: email, direction: asc }
+
+# The assistant may read this table (config/agents/orders-assistant.yaml).
+aiAccess: true
+
+# The workflows add buyers; the team reads and corrects them; an admin
+# deletes one.
+# A viewer reads a buyer's email only, which is what names the buyer in the
+# order she opens; the name, the company and the orders stay with the team.
+# (Any `fields` entry also turns off the built-in viewer's name-only default.)
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - field: name
+      read: [admin, member]
+    - field: company
+      read: [admin, member]
+    - field: order_count
+      read: [admin, member]
+    - field: orders
+      read: [admin, member]

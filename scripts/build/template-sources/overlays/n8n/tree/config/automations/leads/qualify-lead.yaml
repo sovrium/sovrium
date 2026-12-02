@@ -1,0 +1,123 @@
+# The scoring and routing every road into Leads shares, as one sub-workflow:
+# complete-lead calls it for a lead typed in or imported, and for one someone
+# asked to score again (Score again, rescore-lead). capture-lead does the same steps
+# inline, as the run it records step by step for each lead the forms send.
+#
+# 1. The trigger is `automation-call`: it is handed the lead's id, as
+#    `leadId`, and reads it at `{{trigger.input.leadId}}`.
+# 2. The lead is read again, now.
+# 3. A code step scores it from 0 to 100, with capture-lead's rule. A budget
+#    left empty (a lead taken by phone before the budget is known) counts as
+#    nothing; a budget that is not a number fails the run, and log-failure
+#    writes it down.
+# 4. The same switch and condition as capture-lead: the team by plan, then
+#    Qualified for 50 or more, Nurture otherwise.
+# 5. A qualified lead is also written as the XML document the CRM imports,
+#    which push-to-crm sends on.
+# 6. Score, team, verdict and routing note are written back, and the caller
+#    is answered with one sentence a person can read.
+name: qualify-lead
+label: Score and route a lead (called)
+description: Score one lead, hand it to its team and qualify it; called by complete-lead.
+enabled: true
+trigger:
+  type: automation-call
+actions:
+  - name: readLead
+    type: record
+    operator: read
+    props:
+      table: leads
+      id: '{{trigger.input.leadId}}'
+  - name: scoreLead
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        budget: '{{readLead.record.budget}}'
+        plan: '{{readLead.record.plan}}'
+        email: '{{readLead.record.email}}'
+      code: |
+        // capture-lead's rule: 10 to 50 points for the budget, 5 to 30 for the
+        // plan, and 20 for a work address. Change both together.
+        async function execute(context) {
+          const { plan, email } = context.inputData
+          const budget = context.inputData.budget ?? 0
+          if (typeof budget !== 'number') {
+            throw new Error(`budget must be a number of euros, got ${JSON.stringify(budget)}`)
+          }
+          const planPoints = { Studio: 30, Team: 20 }[plan] ?? 5
+          const workEmail = /@(gmail|yahoo|outlook|hotmail)\./.test(String(email)) ? 0 : 20
+          const base = budget >= 10000 ? 50 : budget >= 3000 ? 30 : 10
+          return { score: Math.min(base + planPoints + workEmail, 100) }
+        }
+  - name: routeByPlan
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Sales
+          condition:
+            conditions:
+              - { field: '{{readLead.record.plan}}', operator: equals, value: Team }
+          actions: []
+        - name: Partnerships
+          condition:
+            conditions:
+              - { field: '{{readLead.record.plan}}', operator: equals, value: Studio }
+          actions: []
+        - name: Self-serve
+          actions: []
+  - name: qualify
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Qualified
+          condition:
+            conditions:
+              - { field: '{{scoreLead.result.score}}', operator: greaterThanOrEqual, value: 50 }
+          actions:
+            - name: toCrmXml
+              type: data
+              operator: buildXml
+              props:
+                root: lead
+                value:
+                  email: '{{readLead.record.email}}'
+                  name: '{{readLead.record.name}}'
+                  company: '{{readLead.record.company}}'
+                  plan: '{{readLead.record.plan}}'
+                  budget: '{{readLead.record.budget}}'
+                  score: '{{scoreLead.result.score}}'
+                  team: '{{at routeByPlan.matched 0}}'
+            - name: keepCrmXml
+              type: record
+              operator: update
+              props:
+                table: leads
+                id: '{{readLead.record.id}}'
+                data:
+                  crm_xml: '{{toCrmXml.result}}'
+        - name: Nurture
+          actions: []
+  - name: saveScore
+    type: record
+    operator: update
+    props:
+      table: leads
+      id: '{{readLead.record.id}}'
+      data:
+        score: '{{scoreLead.result.score}}'
+        team: '{{at routeByPlan.matched 0}}'
+        verdict: '{{at qualify.matched 0}}'
+        routing_note: '{{at routeByPlan.matched 0}} · {{at qualify.matched 0}}'
+  - name: answer
+    type: automation
+    operator: return
+    props:
+      data:
+        verdict: '{{at qualify.matched 0}}'
+        message: '{{readLead.record.company}} scores {{scoreLead.result.score}}: {{at routeByPlan.matched 0}}, {{at qualify.matched 0}}.'

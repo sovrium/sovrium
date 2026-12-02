@@ -30,6 +30,7 @@
 
 import { Context, Data, Duration, Effect, Layer, Schedule } from 'effect'
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
+import { realtimeRecheckIntervalMs } from '@/domain/models/process-env/realtime-recheck'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { logError } from '@/infrastructure/logging/logger'
 import { makeAppConnectionCounts } from './app-connections'
@@ -37,7 +38,9 @@ import { makeChannelRegistry } from './channel-manager'
 import { makeConnectionRegistry, type LiveSessionReader } from './connection-counter'
 import { installRealtimeHub, type RealtimeHubState } from './current-realtime-hub'
 import { makePresenceRegistry } from './presence-manager'
+import { makeRecentTableChanges } from './recent-table-changes'
 import { readLiveSessionIdsIn } from './session-liveness-queries'
+import type { SessionLimits } from '@/domain/models/app/auth/session-limits-service'
 
 /** The running server's realtime transport state. One per server runtime. */
 export class RealtimeHub extends Context.Service<RealtimeHub, RealtimeHubState>()('RealtimeHub') {}
@@ -57,14 +60,27 @@ export interface RealtimeHubTiming {
   readonly recheckEveryMs: number
   /** Which sessions are still alive. */
   readonly readLiveSessions: LiveSessionReader
+  /**
+   * Whether the re-check judges the session of every open connection, not
+   * only of the record subscriptions: set when the app sets session limits.
+   */
+  readonly judgeEveryConnection?: boolean
 }
 
-/** The transport's configured timing, reading liveness through `readLiveSessions`. */
-const productionTiming = (readLiveSessions: LiveSessionReader): RealtimeHubTiming => ({
+/**
+ * The transport's configured timing, reading liveness through
+ * `readLiveSessions`. The re-check interval is the operator's
+ * `SOVRIUM_REALTIME_RECHECK_SECONDS` when set, read when the hub is built.
+ */
+const productionTiming = (
+  readLiveSessions: LiveSessionReader,
+  judgeEveryConnection: boolean
+): RealtimeHubTiming => ({
   reapEveryMs: REALTIME_TRANSPORT_CONFIG.presenceStaleTimeoutMs,
   presenceStaleAfterMs: REALTIME_TRANSPORT_CONFIG.presenceStaleTimeoutMs,
-  recheckEveryMs: REALTIME_TRANSPORT_CONFIG.grantRecheckIntervalMs,
+  recheckEveryMs: realtimeRecheckIntervalMs() ?? REALTIME_TRANSPORT_CONFIG.grantRecheckIntervalMs,
   readLiveSessions,
+  judgeEveryConnection,
 })
 
 /** A fresh hub: every registry empty, wired to one channel fan-out. */
@@ -75,14 +91,18 @@ export const makeRealtimeHubState = (): RealtimeHubState => {
     presence: makePresenceRegistry(channels, REALTIME_TRANSPORT_CONFIG.maxPresenceEntriesPerPage),
     connections: makeConnectionRegistry(),
     people: makeAppConnectionCounts(),
+    recent: makeRecentTableChanges(),
   }
 }
 
-/** Run `sweep` every `everyMs`, after a first wait of the same length, until interrupted. */
+/**
+ * Run `sweep` every `everyMs`, after a first wait of the same length, until
+ * interrupted. Only the sweep is repeated: repeating the first wait with it
+ * would space two sweeps by twice the interval.
+ */
 const every = (everyMs: number, sweep: Effect.Effect<unknown>): Effect.Effect<void> =>
   Effect.sleep(Duration.millis(everyMs)).pipe(
-    Effect.andThen(sweep),
-    Effect.repeat(Schedule.spaced(Duration.millis(everyMs))),
+    Effect.andThen(Effect.repeat(sweep, Schedule.spaced(Duration.millis(everyMs)))),
     Effect.asVoid
   )
 
@@ -98,7 +118,10 @@ const reapOnce = (hub: RealtimeHubState, timing: RealtimeHubTiming): Effect.Effe
  */
 const recheckOnce = (hub: RealtimeHubState, timing: RealtimeHubTiming): Effect.Effect<void> =>
   Effect.tryPromise({
-    try: () => hub.connections.recheck(timing.readLiveSessions),
+    try: () =>
+      hub.connections.recheck(timing.readLiveSessions, {
+        everyConnection: timing.judgeEveryConnection === true,
+      }),
     catch: (cause) => new RealtimeRecheckError({ cause }),
   }).pipe(
     Effect.tapCause((cause) =>
@@ -128,6 +151,7 @@ export const makeRealtimeHubLayer = (timing: RealtimeHubTiming) =>
             state.presence.clear()
             state.connections.clear()
             state.people.clear()
+            state.recent.clear()
           })
       )
       // Forked into the layer's scope, AFTER the hub's own finalizer was added,
@@ -140,10 +164,14 @@ export const makeRealtimeHubLayer = (timing: RealtimeHubTiming) =>
 
 /**
  * The live hub, one per server runtime (`server/domain-runtime.ts`): its
- * grant re-check reads session liveness through the runtime's `Database`.
+ * re-check reads session liveness through the runtime's `Database`, judging
+ * the app's session limits (`auth.sessions`) as the session read does.
  */
-export const RealtimeHubLive = Layer.unwrap(
-  Effect.map(Database, ({ client }) =>
-    makeRealtimeHubLayer(productionTiming(readLiveSessionIdsIn(client)))
+export const realtimeHubLiveFor = (limits: SessionLimits | undefined) =>
+  Layer.unwrap(
+    Effect.map(Database, ({ client }) =>
+      makeRealtimeHubLayer(
+        productionTiming(readLiveSessionIdsIn(client, limits), limits !== undefined)
+      )
+    )
   )
-)

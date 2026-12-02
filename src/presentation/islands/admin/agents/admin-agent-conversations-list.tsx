@@ -77,7 +77,7 @@ function ConversationCard({
       ].join(' ')}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-foreground text-md truncate font-medium">{conversation.title}</span>
+        <span className="text-foreground truncate text-sm font-medium">{conversation.title}</span>
         {/* The person, then the length: the plural is the page language's
             (`Intl.PluralRules`), zero plural in English and singular in French.
             The agent is the URL's, so no row repeats it. */}

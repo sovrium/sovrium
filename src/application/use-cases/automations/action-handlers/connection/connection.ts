@@ -16,6 +16,11 @@ import { ConnectionCallActionSchema } from '@/domain/models/app/automations/acti
 import { resolveBaseUrl } from '@/domain/models/app/connections/connection-base-url-service'
 import { connectionHeaderRefusal, resolveConnectionHeaders, withAuthQuery } from '../auth-headers'
 import { decodedHandler } from '../decoded-handler'
+import {
+  logOutboundRefusal,
+  outboundRequestSite,
+  type OutboundRequestSite,
+} from '../outbound-refusal-log'
 import { actionAttributes } from '../shared'
 import { starterFileGate } from '../starter-file-gate'
 import { withWholeFileParams } from './file-read'
@@ -97,7 +102,8 @@ const readAnswer = (response: OutboundResponse): PageAnswer => ({
 /** Send one request, once. The outbound guard runs on the URL and every redirect hop. */
 const sendOnce = (
   request: OperationRequest,
-  timeoutMs: number
+  timeoutMs: number,
+  site: OutboundRequestSite
 ): Effect.Effect<PageAnswer, ConnectionCallError, OutboundHttp> =>
   OutboundHttp.use(({ guardedFetch }) =>
     guardedFetch(
@@ -123,7 +129,9 @@ const sendOnce = (
     Effect.flatMap((sent) =>
       sent.ok
         ? Effect.succeed(readAnswer(sent.response))
-        : Effect.fail(new ConnectionCallError({ message: sent.message }))
+        : logOutboundRefusal(sent, site).pipe(
+            Effect.andThen(Effect.fail(new ConnectionCallError({ message: sent.message })))
+          )
     ),
     Effect.filterOrFail(
       (answer) => !answer.oversize,
@@ -138,9 +146,10 @@ const sendOnce = (
 const sendWithRateLimitRetry = (
   request: OperationRequest,
   timeoutMs: number,
+  site: OutboundRequestSite,
   retriesLeft: number = MAX_RATE_LIMIT_RETRIES
 ): Effect.Effect<PageAnswer, ConnectionCallError, OutboundHttp> =>
-  sendOnce(request, timeoutMs).pipe(
+  sendOnce(request, timeoutMs, site).pipe(
     Effect.flatMap((answer) => {
       const limited = answer.status === 429 || answer.status === 503
       const delay = limited ? retryAfterMs(answer.retryAfter, Date.now()) : undefined
@@ -148,7 +157,7 @@ const sendWithRateLimitRetry = (
         return Effect.succeed(answer)
       }
       return Effect.sleep(Duration.millis(delay)).pipe(
-        Effect.flatMap(() => sendWithRateLimitRetry(request, timeoutMs, retriesLeft - 1))
+        Effect.flatMap(() => sendWithRateLimitRetry(request, timeoutMs, site, retriesLeft - 1))
       )
     })
   )
@@ -180,14 +189,15 @@ const readPages = (input: {
   readonly pagination: OperationPagination
   readonly maxPages: number
   readonly timeoutMs: number
+  readonly site: OutboundRequestSite
 }): Effect.Effect<CallResult, ConnectionCallError, OutboundHttp> => {
-  const { request, pagination, maxPages, timeoutMs } = input
+  const { request, pagination, maxPages, timeoutMs, site } = input
   const step = (
     position: PagePosition,
     read: number,
     items: readonly unknown[]
   ): Effect.Effect<CallResult, ConnectionCallError, OutboundHttp> =>
-    sendWithRateLimitRetry({ ...request, url: position.url }, timeoutMs).pipe(
+    sendWithRateLimitRetry({ ...request, url: position.url }, timeoutMs, site).pipe(
       Effect.flatMap((answer) => {
         if (!isSuccessStatus(answer.status)) return Effect.succeed({ answer, items })
         const all = [...items, ...itemsOf(pagination, answer.body)]
@@ -258,14 +268,15 @@ const performCall = (input: {
   readonly operation: ConnectionOperation
   readonly bound: number | undefined
   readonly timeoutMs: number
+  readonly site: OutboundRequestSite
 }): Effect.Effect<ActionOutcome, never, OutboundHttp> =>
   Effect.gen(function* () {
-    const { label, request, operation, bound, timeoutMs } = input
+    const { label, request, operation, bound, timeoutMs, site } = input
     const paginated = bound !== undefined && operation.pagination !== undefined
     const outcome = yield* Effect.result(
       paginated && operation.pagination !== undefined
-        ? readPages({ request, pagination: operation.pagination, maxPages: bound, timeoutMs })
-        : sendWithRateLimitRetry(request, timeoutMs).pipe(
+        ? readPages({ request, pagination: operation.pagination, maxPages: bound, timeoutMs, site })
+        : sendWithRateLimitRetry(request, timeoutMs, site).pipe(
             Effect.map((answer): CallResult => ({ answer, items: [] }))
           )
     )
@@ -331,6 +342,7 @@ export const handleConnectionCall = decodedHandler(
         operation,
         bound: paginateBound(props.paginate),
         timeoutMs: timeoutMsOf(props),
+        site: outboundRequestSite(action, automation, runContext),
       })
     }).pipe(
       Effect.withSpan('automations.handle-connection-call', {

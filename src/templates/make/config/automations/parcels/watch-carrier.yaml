@@ -1,0 +1,99 @@
+# The carrier that takes the parcels across the Channel publishes a tracking
+# feed: an XML document listing each event (a parcel delivered, out for
+# delivery, missing) with an id of its own. It has no webhook, so this
+# workflow reads the feed every fifteen minutes and acts only on the events it
+# has not seen before: the way to watch any service that only lets you poll.
+#
+# 1. Until CARRIER_FEED_URL is set, the run stops at its first step, as a
+#    success, and nothing is read.
+# 2. The feed is fetched, and its XML read into data: an element becomes a
+#    key, an attribute a key starting with `@` (`@id`, `@carrier`), and
+#    `arrayPaths` keeps `feed.event` a list even when it holds one event.
+# 3. A code step gives each event the parcels table's names, then
+#    `filterNew` keeps the events whose id it has not returned before, and
+#    remembers them. On its very first run it returns nothing and remembers
+#    everything already in the feed, so switching the workflow on does not
+#    replay the carrier's history.
+# 4. Each new event moves its parcel's status, matched by tracking number.
+#
+# `concurrency: { limit: 1 }` runs one check at a time: a slow feed never has
+# two runs applying the same events out of order.
+name: watch-carrier
+label: Every 15 minutes → carrier tracking feed
+description: Read the carrier's XML tracking feed every fifteen minutes and move each parcel a new event names. Needs CARRIER_FEED_URL.
+enabled: true
+concurrency:
+  limit: 1
+trigger:
+  type: cron
+  expression: '*/15 * * * *'
+  timezone: Europe/Paris
+actions:
+  - name: feedSetUp
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.CARRIER_FEED_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: fetchFeed
+    type: http
+    operator: get
+    props:
+      url: $env.CARRIER_FEED_URL
+  - name: readFeed
+    type: data
+    operator: parseXml
+    props:
+      xml: '{{fetchFeed.response.body}}'
+      arrayPaths: [feed.event]
+  # The carrier's own names (`@id`, `tracking`, `status`, `at`) are turned
+  # into the parcels table's, in a code step: a few lines of TypeScript are
+  # the shortest way to reshape a list.
+  - name: carrierEvents
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        events: '{{readFeed.result.feed.event}}'
+      code: |
+        async function execute(context) {
+          const events = Array.isArray(context.inputData.events) ? context.inputData.events : []
+          return {
+            events: events.map((event) => ({
+              eventId: String(event['@id'] ?? ''),
+              tracking: String(event.tracking ?? ''),
+              status: String(event.status ?? ''),
+              at: String(event.at ?? ''),
+            })),
+          }
+        }
+  - name: newEvents
+    type: state
+    operator: filterNew
+    props:
+      input: '{{carrierEvents.result.events}}'
+      key: eventId
+      namespace: carrier
+  - name: eachEvent
+    type: loop
+    operator: each
+    props:
+      items: '{{newEvents.items}}'
+      maxIterations: 500
+      actions:
+        - name: moveParcel
+          type: record
+          operator: update
+          props:
+            table: parcels
+            filter:
+              conditions:
+                - field: tracking
+                  operator: equals
+                  value: '{{loop.item.tracking}}'
+            data:
+              status: '{{loop.item.status}}'
+              carrier_event_at: '{{loop.item.at}}'

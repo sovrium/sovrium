@@ -7,7 +7,12 @@
 
 import { Menu } from '@base-ui/react/menu'
 import { type ReactElement } from 'react'
-import { computeMenuItemClasses } from '../../overlays/menu-default-classes'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
+import { computeTablePagerButtonClasses } from '@/presentation/design/table-default-classes'
+import {
+  computeMenuItemClasses,
+  computeMenuSeparatorClasses,
+} from '../../overlays/menu-default-classes'
 import { useGridString } from '../island/grid-strings'
 import { BarMenu, SubMenu, ViewMenu, type MenuShell } from './view-menu-shells'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
@@ -16,12 +21,13 @@ import type { SessionGrouping } from '../island/use-ui-state'
 import type { GridRowHeight } from '@/presentation/design/table-body-default-classes'
 
 /**
- * The reader's session controls — Group by, Hide fields and Row height — in the
+ * The reader's session controls — Group by (and Sort by, for rows read as
+ * items), Hide fields and Row height — in the
  * right half of the grid's bottom bar, or gathered into one `View` menu (in the
- * toolbar, `viewOptions: toolbar`, and in a phone's bottom bar). Each changes the grid for the visit and
- * nothing else — no request writes it, a reload forgets it. A lasting grouping
- * is a table view's `groupBy`, a lasting set of columns the grid's `columns`, a
- * lasting row height its `rowHeight`.
+ * toolbar, `viewOptions: toolbar`, and in a phone's bottom bar). A signed-in
+ * reader's choices are kept for her next visit (`use-kept-view-state.ts`), and
+ * Reset view, last, returns the grid to its author's arrangement while hers
+ * differs from it; a visitor's last for the visit.
  */
 
 /** The field types a reader may group a grid by: one value per row, few distinct ones. */
@@ -53,6 +59,7 @@ const CHECK = (
 )
 
 const OPTION_ITEM = `${computeMenuItemClasses()} pr-8`
+const RESET_BUTTON = computeTablePagerButtonClasses({ variant: 'ghost' })
 const INDICATOR = 'pointer-events-none absolute right-2 flex size-4 items-center justify-center'
 
 /** One field column the controls can name: its field, its heading, its column. */
@@ -118,6 +125,66 @@ function GroupByMenu(props: {
             label={entry.label}
           />
         ))}
+      </Menu.RadioGroup>
+    </Shell>
+  )
+}
+
+/**
+ * Sort by, for rows read as items, which draw no header to press: one radio row
+ * per column the grid lets the reader sort, then the direction. Choosing a
+ * column keeps the direction in force; choosing a direction with no column
+ * sorted yet sorts by the first one.
+ */
+function SortByMenu({
+  columns,
+  Shell,
+}: {
+  readonly columns: readonly FieldColumnEntry[]
+  readonly Shell: MenuShell
+}) {
+  const label = useGridString('datatable.sortBy', 'Sort by')
+  const ascending = useGridString('datatable.sort.ascending', 'Ascending')
+  const descending = useGridString('datatable.sort.descending', 'Descending')
+  const sortable = columns.filter((entry) => entry.column.getCanSort())
+  const [first] = sortable
+  if (first === undefined) return undefined
+  const sorted = sortable.find((entry) => entry.column.getIsSorted() !== false)
+  const descends = sorted?.column.getIsSorted() === 'desc'
+  return (
+    <Shell label={label}>
+      <Menu.RadioGroup
+        value={sorted?.field ?? ''}
+        onValueChange={(next: string) =>
+          sortable.find((entry) => entry.field === next)?.column.toggleSorting(descends, false)
+        }
+      >
+        {sortable.map((entry) => (
+          <RadioRow
+            key={entry.field}
+            value={entry.field}
+            label={entry.label}
+          />
+        ))}
+      </Menu.RadioGroup>
+      <Menu.Separator
+        data-slot="dropdown-menu-separator"
+        className={computeMenuSeparatorClasses()}
+      />
+      <Menu.RadioGroup
+        value={sorted === undefined ? '' : descends ? 'desc' : 'asc'}
+        onValueChange={(next: string) =>
+          (sorted ?? first).column.toggleSorting(next === 'desc', false)
+        }
+      >
+        <RadioRow
+          value="asc"
+          label={ascending}
+        />
+        <RadioRow
+          value="desc"
+          label={descending}
+        />
       </Menu.RadioGroup>
     </Shell>
   )
@@ -197,6 +264,38 @@ export interface SessionControlsProps {
   readonly rowHeight: string
   /** Absent on a grid that declares its `rowHeight`: no Row height control then. */
   readonly onRowHeight?: (height: GridRowHeight) => void
+  /** The rows read as items, which carry no headers: Sort by is offered beside Group by. */
+  readonly offersSort?: boolean
+  /** A signed-in reader's arrangement differs from the author's: Reset view returns it. */
+  readonly onResetView?: () => void
+}
+
+/** Reset view: a button at the end of the bar, or the last item of the View menu. */
+function ResetView({
+  frame,
+  onReset,
+}: {
+  readonly frame: 'bar' | 'view'
+  readonly onReset: () => void
+}): ReactElement {
+  const label = useGridString('datatable.resetView', 'Reset view')
+  return frame === 'view' ? (
+    <Menu.Item
+      onClick={onReset}
+      className={computeMenuItemClasses()}
+    >
+      {label}
+    </Menu.Item>
+  ) : (
+    <button
+      {...buttonSlotAttributes('sm')}
+      type="button"
+      onClick={onReset}
+      className={RESET_BUTTON}
+    >
+      {label}
+    </button>
+  )
 }
 
 /** The three option menus, in the bottom bar's order, each drawn in `Shell`. */
@@ -217,6 +316,12 @@ function OptionMenus({
         onGroup={props.onGroup}
         Shell={Shell}
       />
+      {props.offersSort === true && (
+        <SortByMenu
+          columns={columns}
+          Shell={Shell}
+        />
+      )}
       {columns.length > 0 && (
         <HideFieldsMenu
           columns={columns}
@@ -260,12 +365,26 @@ export function SessionControls(
             props={props}
             Shell={SubMenu}
           />
+          {props.onResetView !== undefined && (
+            <ResetView
+              frame="view"
+              onReset={props.onResetView}
+            />
+          )}
         </ViewMenu>
       ) : (
-        <OptionMenus
-          props={props}
-          Shell={BarMenu}
-        />
+        <>
+          <OptionMenus
+            props={props}
+            Shell={BarMenu}
+          />
+          {props.onResetView !== undefined && (
+            <ResetView
+              frame="bar"
+              onReset={props.onResetView}
+            />
+          )}
+        </>
       )}
     </div>
   )

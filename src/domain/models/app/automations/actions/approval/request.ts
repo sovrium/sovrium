@@ -9,6 +9,9 @@ import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
 
+/** A reminder interval: a whole number of hours or days, or of minutes from 60. */
+const REMINDER_INTERVAL = /^(?:[1-9]\d*\s*[hd]|(?:[6-9]\d|[1-9]\d{2,})\s*m)$/
+
 /**
  * Approval Action (type: approval, operator: request)
  *
@@ -44,6 +47,96 @@ export const ApprovalRequestActionSchema = Schema.Struct({
         Schema.annotate({
           description:
             'Who may resolve the request: "all-admins" (any admin: the built-in admin role or the top role the app declares; a read-only operator role is not one) or an array of email addresses and role names. Anyone else is answered as if the request did not exist. Omitted means all-admins.',
+        })
+      )
+    ),
+
+    /**
+     * How many of the approvers must agree. `any` (the default) lets the first
+     * answer decide, as before. `all`, `majority` or a number count each
+     * approver's answer once, among the accounts the request resolved when it
+     * was raised, and decide the request once the count is reached or can no
+     * longer be.
+     */
+    require: Schema.optional(
+      Schema.Union([
+        Schema.Literals(['any', 'all', 'majority']),
+        Schema.Finite.pipe(
+          Schema.annotate({ description: 'How many approvals decide it, 1 to 50' }),
+          Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 }))
+        ),
+      ]).pipe(
+        Schema.annotate({
+          defaultNote: 'any',
+          description:
+            "How many approvers must approve: 'any' (the first answer decides), 'all', 'majority' (more than half) or a number from 1 to 50. The approvers counted are the accounts the request resolved when it was raised, at most 50; each answers once. The request is approved once enough approve, and rejected once too few are left to approve. Only with the default approve and reject options.",
+        })
+      )
+    ),
+
+    /**
+     * The record the request is about. The request is listed on that record
+     * (`GET /api/tables/{table}/records/{id}/approvals`) to whoever may read
+     * it, and with `lock: true` the record refuses every change and deletion
+     * until the request is decided, expires or its run is cancelled.
+     */
+    record: Schema.optional(
+      Schema.Struct({
+        table: Schema.String.pipe(Schema.annotate({ description: 'The table holding the record' })),
+        id: TemplateStringSchema.pipe(
+          Schema.annotate({
+            description:
+              'The record id, usually a template such as {{trigger.data.input.recordId}}; rendered once, when the request is raised',
+          })
+        ),
+        lock: Schema.optional(
+          Schema.Boolean.pipe(
+            Schema.annotate({
+              defaultNote: 'false',
+              description:
+                'Refuse every change to the record and its deletion, by anyone and on every road, while the request waits (default: false)',
+            })
+          )
+        ),
+      }).pipe(
+        Schema.annotate({
+          description:
+            'Attach the request to one record: it is listed on that record for whoever may read it, and `lock: true` freezes the record until the request is decided. A record that does not exist, or that the run may not read, fails the step before anything is sent.',
+        })
+      )
+    ),
+
+    /**
+     * Whole tables the request is about. The request is listed on each
+     * (`GET /api/tables/{table}/approvals`) to whoever may read it, and with
+     * `lock: true` every record of them refuses creation, change and deletion
+     * until the request is decided, expires or its run is cancelled. Each name
+     * is written literally; `record` and `tables` are exclusive (validate).
+     */
+    tables: Schema.optional(
+      Schema.Struct({
+        names: Schema.Array(
+          Schema.String.pipe(
+            Schema.annotate({ description: 'A table of the app, by its name' }),
+            Schema.check(Schema.isMinLength(1))
+          )
+        ).pipe(
+          Schema.annotate({ description: 'The tables the request is about, each named once' }),
+          Schema.check(Schema.isMinLength(1), Schema.isMaxLength(20))
+        ),
+        lock: Schema.optional(
+          Schema.Boolean.pipe(
+            Schema.annotate({
+              defaultNote: 'false',
+              description:
+                'Refuse every new record, change and deletion in these tables, by anyone and on every road, while the request waits (default: false)',
+            })
+          )
+        ),
+      }).pipe(
+        Schema.annotate({
+          description:
+            'Attach the request to whole tables, at most 20: it is listed on each table for whoever may read it, and `lock: true` freezes every record of them until the request is decided. A table the run may not read fails the step before anything is sent.',
         })
       )
     ),
@@ -122,10 +215,62 @@ export const ApprovalRequestActionSchema = Schema.Struct({
         })
       )
     ),
-  }).annotate({
-    description:
-      'Who has to approve, what they are shown, and what happens if nobody answers in time.',
-  }),
+
+    /**
+     * Whether the approval email carries an Approve and a Reject link. Each
+     * link is signed for one recipient, one decision and one request, and
+     * expires with the request's timeout (72 hours without one). Opening a
+     * link decides nothing; the confirmation it shows does. Refused with
+     * `notifyVia: webhook`, which sends no email to carry the links.
+     */
+    decideByEmail: Schema.optional(
+      Schema.Boolean.pipe(
+        Schema.annotate({
+          defaultNote: 'false',
+          description:
+            "Add an Approve and a Reject link to the approval email (default: false). Each link works for the approver it was sent to, for one decision, until the request's timeout (72 hours without one); opening it shows a confirmation, and only confirming decides.",
+        })
+      )
+    ),
+    reminders: Schema.optional(
+      Schema.Struct({
+        every: Schema.String.pipe(
+          Schema.annotate({
+            description:
+              'How long after the request, and after each reminder, the approvers are reminded: at least an hour ("90m", "24h", "2d")',
+          }),
+          Schema.check(Schema.isPattern(REMINDER_INTERVAL))
+        ),
+        max: Schema.optional(
+          Schema.Finite.pipe(
+            Schema.annotate({
+              defaultNote: '3',
+              description: 'The most reminders one request sends, 1 to 10',
+            }),
+            Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 10 }))
+          )
+        ),
+      }).pipe(
+        Schema.annotate({
+          description:
+            'Remind the approvers by email while the request waits: after `every`, then each `every` after the last reminder, at most `max` times. Reminders stop once the request is decided and at its deadline, and count against the hourly approval-email ceiling.',
+        })
+      )
+    ),
+  })
+    .annotate({
+      description:
+        'Who has to approve, what they are shown, and what happens if nobody answers in time.',
+    })
+    .pipe(
+      Schema.check(
+        Schema.makeFilter((props) =>
+          props.require !== undefined && props.require !== 'any' && props.options !== undefined
+            ? '"require" counts approvals and rejections, so it takes the default approve and reject options: remove "options" or "require"'
+            : true
+        )
+      )
+    ),
 }).pipe(
   Schema.annotate({
     identifier: 'ApprovalRequestAction',

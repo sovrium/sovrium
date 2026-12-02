@@ -32,26 +32,23 @@
  *     `nextStepId` is `null` when the supplied step is already the last
  *     visible step (the runtime then shows the Submit button).
  *
- * The draft store lives in `./step-draft-store.ts` and is keyed by a
- * `sovrium_form_draft` cookie set on first advance. The session id is
- * generated per-form-flow; the cookie is HttpOnly + SameSite=Lax + a
- * 30-minute max-age so a user does not strand someone else's draft on
- * a shared workstation.
+ * The draft store lives in `./step-draft-store.ts`; which draft a request
+ * continues is `./step-draft-session.ts`'s: the token the form's script sends
+ * in a request header, else the `sovrium_form_draft` cookie.
  */
 
 import { Effect } from 'effect'
-import { getCookie, setCookie } from 'hono/cookie'
 import { resolveFormOptionSources } from '@/application/use-cases/forms/resolve-form-option-sources'
-import { findFormByName } from '@/application/use-cases/forms/submit-form'
 import { withoutWithheldAnswers } from '@/application/use-cases/forms/submit-form-field-shaping'
+import { withServedOptionStock } from '@/application/use-cases/forms/submit-form-ledger'
 import { formStepAdvanceResponseSchema } from '@/domain/models/api/forms'
 import {
   buildConditionValueMap,
-  fieldSubmitIdentifier,
-  isAbsentValue,
-  isFieldRequired,
-  isFieldVisible,
+  formTimeQuestions,
 } from '@/domain/models/app/forms/form-field-helpers'
+import { otherAnswersAsDrawn } from '@/domain/models/app/forms/form-other-choice-service'
+import { withoutPasswordAnswers } from '@/domain/models/app/forms/form-password-answer-service'
+import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import {
   findStep,
   resolveNextStepId,
@@ -63,17 +60,19 @@ import {
   evaluateFormAccessForRequest,
   resolveFormOptionVisitor,
 } from './access-gate'
-import { formForCaller } from './form-page-context'
+import { servedFormOf } from './draft-form-gate'
+import { buildPrefillContext, formForCaller } from './form-page-context'
+import { prefetchedPageLink } from './form-prefetched-answers'
 import { awaitForm, runFormProgram } from './form-program'
-import { generateDraftSessionId, mergeDraft, readDraft, replaceDraft } from './step-draft-store'
+import { isTimeUp, judgeFormClock, timeIsUp } from './form-time-limit-gate'
+import { draftSessionOf, ensureDraftSession } from './step-draft-session'
+import { mergeDraft, readDraft, replaceDraft } from './step-draft-store'
+import { stepRefusalOf } from './step-refusal'
 import type { ReadTableAsCaller } from '@/application/ports/services/page-renderer'
 import type { App } from '@/domain/models/app'
-import type { Form, FormField } from '@/domain/models/app/forms'
+import type { Form } from '@/domain/models/app/forms'
 import type { FormOptionSets } from '@/domain/models/app/forms/form-option-source-service'
 import type { Context } from 'hono'
-
-const DRAFT_COOKIE_NAME = 'sovrium_form_draft'
-const DRAFT_COOKIE_MAX_AGE_SECONDS = 30 * 60 // 30 minutes
 
 /**
  * Renderer callback injected by the server-startup wiring. The route
@@ -90,56 +89,11 @@ export interface StepFragmentRenderer {
       readonly draftValues: Readonly<Record<string, unknown>>
       readonly optionSets?: FormOptionSets
       readonly query?: Readonly<Record<string, string>>
+      readonly user?: Readonly<Record<string, unknown>>
     }
   ) => string
   /** The table API's answer to what this request's caller may see of a form's table. */
   readonly readTableAsCaller?: (c: Context) => ReadTableAsCaller
-}
-
-/**
- * Read or create the per-submitter draft session id. The cookie is set
- * lazily so a GET that lands on the form before any advance does not
- * create an empty draft.
- */
-function ensureDraftSession(c: Context): string {
-  const existing = getCookie(c, DRAFT_COOKIE_NAME)
-  if (typeof existing === 'string' && existing.length > 0) return existing
-  const fresh = generateDraftSessionId()
-  setCookie(c, DRAFT_COOKIE_NAME, fresh, {
-    httpOnly: true,
-    sameSite: 'Lax',
-    path: '/',
-    maxAge: DRAFT_COOKIE_MAX_AGE_SECONDS,
-  })
-  return fresh
-}
-
-/**
- * Validate required + visible fields belonging to the supplied step.
- * Returns the first offending field's identifier, or undefined when all
- * fields pass. Mirrors `checkFormRequiredFields` in `submit-form.ts` but
- * scoped to a single step's `step.fields[]` registry.
- */
-function findFirstStepValidationError(
-  form: Readonly<Form>,
-  stepFields: ReadonlyArray<string>,
-  body: Readonly<Record<string, unknown>>
-): string | undefined {
-  const values = buildConditionValueMap(form, body)
-  const declared = new Map(
-    form.fields
-      .map((f) => [fieldSubmitIdentifier(f), f] as const)
-      .filter(([id]) => id !== undefined) as ReadonlyArray<readonly [string, FormField]>
-  )
-  return stepFields.reduce<string | undefined>((acc, fieldName) => {
-    if (acc !== undefined) return acc
-    const field = declared.get(fieldName)
-    if (field === undefined) return undefined
-    if (!isFieldVisible(field, values)) return undefined
-    if (!isFieldRequired(field, values)) return undefined
-    if (!(fieldName in body) || isAbsentValue(body[fieldName])) return fieldName
-    return undefined
-  }, undefined)
 }
 
 /**
@@ -150,6 +104,20 @@ async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
   const json = await c.req.json().catch(() => undefined)
   return ((json as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>
 }
+
+/** A step's draft over what `prefetch` fetched for her: the draft is her latest word. */
+const withPrefetched = (
+  c: Context,
+  app: App,
+  shown: Readonly<Form>,
+  who: Parameters<typeof prefetchedPageLink>[3] & {
+    readonly draft: Readonly<Record<string, unknown>>
+  }
+) =>
+  Effect.map(prefetchedPageLink(c, app, shown, who), (link) => ({
+    ...link?.answers,
+    ...who.draft,
+  }))
 
 /**
  * `GET /api/forms/:name/steps/:stepId` — render the step's HTML
@@ -172,31 +140,40 @@ export const handleGetStepFragment = (
       const name = c.req.param('name')
       const stepId = c.req.param('stepId')
       if (!name || !stepId) return yield* answerNotFound(c)
-      const form = findFormByName(app, name)
+      const form = yield* servedFormOf(c, app, name)
       if (!form) return yield* answerNotFound(c)
       const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
-      const denied = denyFormAccess(c, form.name, decision, 'html')
+      // A timed form's step requests carry its start, judged as the submission's is.
+      const denied =
+        denyFormAccess(c, form.name, decision, 'html') ??
+        (isTimeUp(yield* judgeFormClock(c, form, session)) ? timeIsUp(c) : undefined)
       if (denied !== undefined) return yield* awaitForm(() => denied)
       const step = findStep(form, stepId)
       if (!step) return yield* answerNotFound(c)
       // The step offers what the whole form page offers this caller, and no other field.
-      const shown = yield* formForCaller(c, app, form, {
-        session,
-        read: renderer.readTableAsCaller,
-      })
-      const sessionId = ensureDraftSession(c)
+      const shown = yield* withServedOptionStock(
+        yield* formForCaller(c, app, form, {
+          session,
+          read: renderer.readTableAsCaller,
+        })
+      )
+      const sessionId = ensureDraftSession(c, name)
       const draft = readDraft(sessionId, name)
       // A step asking a table-backed question carries the same choices as the
       // full page does (`respondWithForm`), read on this request.
       const visitor = yield* resolveFormOptionVisitor(session)
       const optionSets = yield* resolveFormOptionSources({ app, form: shown, visitor })
+      // What a prefetch fetched for her fills the step as it fills the page; her draft wins.
+      const answers = yield* withPrefetched(c, app, shown, { session, visitor, draft })
       // The step speaks the language its page was served in (the runtime forwards it).
       const activeLang = c.req.query('lang')
-      // The page's own query string, forwarded too: a `$query` prefill fills every step.
+      // The page's query string and its reader, as the page has them: a `$query`
+      // or `$user` prefill fills every step.
       const html = renderer.renderStepFragment(app, shown, stepId, {
-        draftValues: draft,
+        // An Other choice's typed text is drawn back in its box.
+        draftValues: otherAnswersAsDrawn(form.fields, answers),
         optionSets,
-        query: c.req.query(),
+        ...(yield* buildPrefillContext(c)),
         ...(activeLang !== undefined && activeLang !== '' ? { activeLang } : {}),
       })
       return c.html(html)
@@ -228,10 +205,13 @@ export const handlePostStepAdvance = (
       const name = c.req.param('name')
       const stepId = c.req.param('stepId')
       if (!name || !stepId) return yield* answerNotFound(c)
-      const form = findFormByName(app, name)
+      const form = yield* servedFormOf(c, app, name)
       if (!form) return yield* answerNotFound(c)
       const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
-      const denied = denyFormAccess(c, form.name, decision, 'json')
+      // A timed form's step requests carry its start, judged as the submission's is.
+      const denied =
+        denyFormAccess(c, form.name, decision, 'json') ??
+        (isTimeUp(yield* judgeFormClock(c, form, session)) ? timeIsUp(c) : undefined)
       if (denied !== undefined) return yield* awaitForm(() => denied)
       const step = findStep(form, stepId)
       if (!step) return yield* answerNotFound(c)
@@ -239,28 +219,32 @@ export const handlePostStepAdvance = (
       // The step is checked over the fields the form offers this caller, and a
       // value for one it does not offer her is kept nowhere.
       const shown = yield* formForCaller(c, app, form, { session, read })
-      const body = withoutWithheldAnswers(yield* awaitForm(() => readJsonBody(c)), form, shown)
-      const sessionId = ensureDraftSession(c)
+      const posted = foldRepeatRows(form, yield* awaitForm(() => readJsonBody(c)))
+      const body = withoutWithheldAnswers(posted, form, shown)
+      const sessionId = ensureDraftSession(c, name)
       const merged = { ...readDraft(sessionId, name), ...body }
 
-      const offending = findFirstStepValidationError(shown, step.fields, merged)
-      if (offending !== undefined) {
-        const message = `${offending} is required`
+      const refused = yield* stepRefusalOf(c, { app, session }, shown, {
+        fields: step.fields,
+        merged,
+      })
+      if (refused !== undefined) {
         return c.json(
           {
             error: 'validation_failed',
-            message,
-            fieldErrors: [{ name: offending, message }],
+            message: refused.message,
+            fieldErrors: [refused],
           },
           400
         )
       }
 
-      mergeDraft(sessionId, name, body)
+      // The draft keeps no password: the form's script carries it to the final submission.
+      mergeDraft(sessionId, name, withoutPasswordAnswers(form, body))
 
       return shapedJson(
         c,
-        { nextStepId: resolveVisibleNextStepId(form, stepId, merged) ?? null },
+        { nextStepId: resolveVisibleNextStepId(app, form, stepId, merged) ?? null },
         formStepAdvanceResponseSchema
       )
     })
@@ -284,15 +268,18 @@ export const keepStep =
         const name = c.req.param('name')
         const stepId = c.req.param('stepId')
         if (!name || !stepId) return yield* answerNotFound(c)
-        const form = findFormByName(app, name)
+        const form = yield* servedFormOf(c, app, name)
         if (!form) return yield* answerNotFound(c)
         const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
-        const denied = denyFormAccess(c, form.name, decision, 'json')
+        // A timed form's step requests carry its start, judged as the submission's is.
+        const denied =
+          denyFormAccess(c, form.name, decision, 'json') ??
+          (isTimeUp(yield* judgeFormClock(c, form, session)) ? timeIsUp(c) : undefined)
         if (denied !== undefined) return yield* awaitForm(() => denied)
         if (!findStep(form, stepId)) return yield* answerNotFound(c)
         const shown = yield* formForCaller(c, app, form, { session, read })
         const body = withoutWithheldAnswers(yield* awaitForm(() => readJsonBody(c)), form, shown)
-        mergeDraft(ensureDraftSession(c), name, body)
+        mergeDraft(ensureDraftSession(c, name), name, withoutPasswordAnswers(form, body))
         return c.body(null, 204)
       })
     )
@@ -306,11 +293,13 @@ export const keepStep =
  * fall-through, so this is a defensive check on top of that.
  */
 function resolveVisibleNextStepId(
+  app: App,
   form: Readonly<Form>,
   stepId: string,
   merged: Readonly<Record<string, unknown>>
 ): string | undefined {
-  const valueMap = buildConditionValueMap(form, merged)
+  // A `goToWhen` on a time question compares a time of day, a bound one included.
+  const valueMap = buildConditionValueMap(form, merged, formTimeQuestions(form, app.tables))
   const nextStepId = resolveNextStepId(form, stepId, valueMap)
   if (nextStepId === undefined) return undefined
   const target = findStep(form, nextStepId)
@@ -339,14 +328,14 @@ export const handlePostDraftReset = (c: Context, app: App): Promise<Response> =>
     Effect.gen(function* () {
       const name = c.req.param('name')
       if (!name) return yield* answerNotFound(c)
-      const form = findFormByName(app, name)
+      const form = yield* servedFormOf(c, app, name)
       if (!form) return yield* answerNotFound(c)
       const { decision } = yield* evaluateFormAccessForRequest(c, form, app)
       const denied = denyFormAccess(c, form.name, decision, 'json')
       if (denied !== undefined) return yield* awaitForm(() => denied)
 
       const body = yield* awaitForm(() => readJsonBody(c))
-      replaceDraft(ensureDraftSession(c), name, body)
+      replaceDraft(ensureDraftSession(c, name), name, withoutPasswordAnswers(form, body))
       return c.body(null, 204)
     })
   )
@@ -369,11 +358,11 @@ export const handlePostDraftReset = (c: Context, app: App): Promise<Response> =>
  * submitter's most recent word, and a value they just changed must not be
  * overwritten by the copy the draft recorded on the way through.
  *
- * Scoped to stepped forms and further limited by the cookie: only the step
- * endpoints ever write a draft, and a caller that posts a complete payload
- * without walking the flow has no draft cookie, so this is a no-op for them.
- * The cookie is READ, never created — a submission is not a reason to open a
- * draft session.
+ * Scoped to stepped forms and further limited by the draft's carrier (the
+ * script's header token, else the cookie): only the step endpoints ever write
+ * a draft, and a caller that posts a complete payload without walking the
+ * flow carries neither, so this is a no-op for them. The carrier is READ,
+ * never created — a submission is not a reason to open a draft session.
  */
 export function mergeStepDraftIntoBody(
   c: Context,
@@ -382,7 +371,7 @@ export function mergeStepDraftIntoBody(
   body: Record<string, unknown>
 ): Record<string, unknown> {
   if (form.steps === undefined || form.steps.length === 0) return body
-  const sessionId = getCookie(c, DRAFT_COOKIE_NAME)
-  if (typeof sessionId !== 'string' || sessionId.length === 0) return body
+  const sessionId = draftSessionOf(c, formName)
+  if (sessionId === undefined) return body
   return { ...readDraft(sessionId, formName), ...body }
 }

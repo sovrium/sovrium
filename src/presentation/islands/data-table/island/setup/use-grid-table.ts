@@ -6,7 +6,6 @@
  */
 
 import { useCallback, useMemo } from 'react'
-import { useRealtimeReconciliation } from '../../../hooks/use-realtime-reconciliation'
 import { useCursorFeedView } from '../../../hooks/use-system-cursor-pages'
 import { hasPendingSearch } from '../../../runtime/search-input-publisher'
 import { narrowByPublishedConditions } from '../../filtering/published-conditions'
@@ -16,13 +15,13 @@ import { buildColumns } from '../columns'
 import { resolveClientSorted } from '../island-setup-helpers'
 import { useDataTableInstance } from '../use-table'
 import { cappedRows, cappedTotal } from './row-cap'
+import type { useInlineEditing } from '../../../hooks/use-inline-editing'
+import type { DataTableColumnDef } from '../table-features'
 import type { SetupContext } from './setup-params'
 import type { EffectiveLayout } from './use-effective-layout'
 import type { EffectiveQuery } from './use-effective-query'
 import type { RecordsQuery } from './use-records-query'
 import type { RefreshWiring } from './use-refresh-wiring'
-import type { useInlineEditing } from '../../../hooks/use-inline-editing'
-import type { DataTableColumnDef } from '../table-features'
 import type { DataTableSelection } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 export type GridRecords = ReturnType<typeof useGridRecords>
@@ -81,7 +80,12 @@ export function useGridRecords(
   const onLoadMore = useCallback(() => {
     if (bindTo === undefined || !hasPendingSearch(bindTo)) continueFeed()
   }, [bindTo, continueFeed])
-  return { cursorFeed: { ...cursorFeed, onLoadMore }, rows, totalRecords }
+  return {
+    cursorFeed: { ...cursorFeed, onLoadMore },
+    rows,
+    totalRecords,
+    sortKeys: records.query.data?.sortKeys,
+  }
 }
 
 /**
@@ -97,10 +101,8 @@ export function buildGridColumns(
   grid: GridRecords,
   refresh: RefreshWiring
 ): readonly DataTableColumnDef[] {
-  const { params, queryClient, tableKey } = ctx
+  const { params, tableKey } = ctx
   const executeRowAction = createRowActionHandler({
-    queryClient,
-    queryKey: refresh.queryKey,
     tableName: tableKey,
     strings: params.uiStrings,
   })
@@ -110,6 +112,7 @@ export function buildGridColumns(
     records: grid.rows,
     selectionConfig: params.selectionConfig,
     tableFields: params.tableFields,
+    tracksReading: params.tracksReading === true,
     saveLabel: params.saveLabel,
     cancelLabel: params.cancelLabel,
     rowActionsDisplay: params.rowActionsDisplay,
@@ -122,9 +125,6 @@ export function buildGridColumns(
     // exists to prevent. The grid pages server-side, so the page's own row
     // index has to be offset by the rows that came before it.
     rowNumberOffset: layout.tableState.pagination.pageIndex * layout.tableState.pagination.pageSize,
-    // Realtime data tables are inline-editable by default so an optimistic
-    // edit can be made and then reconciled against incoming server state.
-    autoColumnsEditable: params.dataSource.refreshMode === 'realtime',
     // Empty for a system-backed source, which has no record route to invoke —
     // a button cell there stays inert rather than addressing a bad URL.
     tableName: tableKey,
@@ -132,6 +132,8 @@ export function buildGridColumns(
     // on. The grid is the only surface a button field renders on that holds a
     // query cache, so it is the one that supplies the re-read.
     onButtonInvoked: refresh.handleRefresh,
+    // A paging endpoint names the keys it orders by: only those columns sort.
+    sortKeys: grid.sortKeys,
   })
 }
 
@@ -145,10 +147,7 @@ interface GridInstanceInput {
   readonly publishedQuery?: string
 }
 
-/**
- * The TanStack Table instance, the realtime reconciliation that guards it, and
- * the column-width persistence that outlives it.
- */
+/** The TanStack Table instance, and the column-width persistence that outlives it. */
 export function useGridInstance(
   ctx: SetupContext,
   layout: EffectiveLayout,
@@ -156,17 +155,6 @@ export function useGridInstance(
   input: GridInstanceInput
 ) {
   const { tableState } = layout
-
-  // Realtime mode: detect when an incoming server snapshot overwrites a field
-  // the user could already see, and surface a conflict toast (server-wins).
-  // A detected conflict also closes any open inline editor — its optimistic
-  // value is stale, so the cell must render the authoritative server state.
-  const { conflict, dismissConflict } = useRealtimeReconciliation({
-    enabled: ctx.params.dataSource.refreshMode === 'realtime',
-    records: grid.rows,
-    pending: input.inlineEditing.editingCell,
-    onConflict: input.inlineEditing.cancelEditing,
-  })
 
   const table = useDataTableInstance({
     records: grid.rows,
@@ -213,5 +201,5 @@ export function useGridInstance(
     ),
   })
 
-  return { table, conflict, dismissConflict }
+  return { table }
 }

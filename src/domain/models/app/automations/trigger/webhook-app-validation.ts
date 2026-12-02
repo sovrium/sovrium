@@ -6,22 +6,28 @@
  */
 
 import { validateEmailSuppressTriggers } from './email-suppress-trigger-validation'
-import { validateRevealWriteOnly, validateWebhookRunAs } from './webhook-reveal-validation'
+import { validateEmailTriggers } from './email-trigger-validation'
+import { validateRevealWriteOnly, validateWebhookRunAs } from './trigger-reveal-validation'
+import { validateFunctionEndpoints } from './webhook-function-validation'
 import { validateSessionWebhookAuth } from './webhook-session-validation'
 import { validateTelemetryProjectReferences } from './webhook-telemetry-validation'
 
 type WebhookAppLike = Parameters<typeof validateSessionWebhookAuth>[0] &
   Parameters<typeof validateRevealWriteOnly>[0] &
   Parameters<typeof validateTelemetryProjectReferences>[0] &
-  Parameters<typeof validateEmailSuppressTriggers>[0]
+  Parameters<typeof validateEmailSuppressTriggers>[0] &
+  Parameters<typeof validateFunctionEndpoints>[0] &
+  Parameters<typeof validateEmailTriggers>[0]
 
 /**
  * The webhook-trigger rules that need the whole app — its `auth` block, its
  * tables and their fields — in the order they are reported: a session webhook
  * needs auth, `revealWriteOnly` and `runAs: 'system'` need a machine caller (the
  * former write-only fields too), a `projectKey` needs its table, and an
- * `email/suppress` step needs a signed or admin-only caller. Returns the
- * first message, or `true`.
+ * `email/suppress` step needs a signed or admin-only caller, and a function
+ * endpoint (a webhook with a `path`) follows its own rules; then the email
+ * trigger's rules that read the app (`email-trigger-validation.ts`), whose
+ * relay is the other inbound HTTP door. Returns the first message, or `true`.
  */
 export const validateWebhookTriggersAgainstApp = (app: WebhookAppLike): true | string => {
   const sessionVerdict = validateSessionWebhookAuth(app)
@@ -31,5 +37,9 @@ export const validateWebhookTriggersAgainstApp = (app: WebhookAppLike): true | s
   const runAsVerdict = validateWebhookRunAs(app)
   if (runAsVerdict !== true) return runAsVerdict
   const telemetryVerdict = validateTelemetryProjectReferences(app)
-  return telemetryVerdict === true ? validateEmailSuppressTriggers(app) : telemetryVerdict
+  if (telemetryVerdict !== true) return telemetryVerdict
+  const suppressVerdict = validateEmailSuppressTriggers(app)
+  if (suppressVerdict !== true) return suppressVerdict
+  const functionVerdict = validateFunctionEndpoints(app)
+  return functionVerdict === true ? validateEmailTriggers(app) : functionVerdict
 }

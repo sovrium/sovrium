@@ -13,10 +13,10 @@ import {
 } from '@/domain/models/app/tables/select-option'
 import { resolveCellEditor, usesSelectEditor } from './editors/editor-registry'
 import { TextEditor } from './text-cell-editor'
+import type { FieldMeta, FieldWriteValue } from '../hooks/use-inline-editing'
 import type { EditableCellProps } from './editing/editable-cell-types'
 import type { CellEditorProps } from './editors/editor-contract'
 import type { TabDirection } from './island/tab-target'
-import type { FieldMeta, FieldWriteValue } from '../hooks/use-inline-editing'
 import type { ReactElement } from 'react'
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ function SelectEditor({
       defaultValue={String(value ?? '')}
       onChange={(e) => onSave(e.target.value)}
       onKeyDown={handleKeyDown}
-      className="select-compact border-primary focus:ring-ring text-md w-full rounded border px-1 py-0.5 focus:ring-1 focus:outline-none"
+      className="select-compact border-primary focus:ring-ring w-full rounded border px-1 py-0.5 text-sm focus:ring-1 focus:outline-none"
     >
       {options.map((opt) => (
         <option

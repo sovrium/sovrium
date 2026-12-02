@@ -166,7 +166,7 @@ export function ReadOnlyLinks({
       className={className}
     >
       {label !== undefined && <span className="text-foreground text-sm font-medium">{label}</span>}
-      <span className="text-foreground text-md">
+      <span className="text-foreground text-sm">
         {links.length === 0 ? (placeholder ?? '') : links.map((link) => link.label).join(', ')}
       </span>
     </div>

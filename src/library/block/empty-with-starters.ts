@@ -32,7 +32,7 @@ const starter = (
   },
   children: [
     { type: 'icon', props: { name: iconName, size: 20 } },
-    span(title, 'mt-2 text-md font-semibold text-foreground'),
+    span(title, 'mt-2 text-sm font-semibold text-foreground'),
     span(description, 'text-sm text-muted-foreground'),
   ],
 })
@@ -73,7 +73,7 @@ export const entry = defineLibraryEntry({
       name,
       appRegion([
         stack(
-          [appHeading(p('title')), para(p('description'), 'text-md text-muted-foreground')],
+          [appHeading(p('title')), para(p('description'), 'text-sm text-muted-foreground')],
           'max-w-2xl gap-2'
         ),
         grid(

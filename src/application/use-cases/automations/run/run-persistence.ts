@@ -5,40 +5,44 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-/**
- * Run-persistence glue for the automation run loop.
- *
- * Extracted from `run-automation.ts` (P1.2 decomposition). Owns the
- * `system.automation_runs` writes (via the repository port) and the
- */
+/** The run loop's `system.automation_runs` writes, through the repository port. */
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { currentWriteMark } from '@/application/ports/services/write-context'
 import { resolveActorUserId } from '@/domain/models/app/auth/guest-session'
+import { isConfidentialRun } from '@/domain/models/app/automations/confidential-run-service'
 import {
-  runRecordRefs,
-  type RunReads,
-} from '@/domain/models/app/automations/run-record-refs-service'
+  mailOriginColumns,
+  mailOriginOf,
+  type MailOrigin,
+} from '@/domain/models/app/automations/mail-origin-service'
 import { boundStoredTriggerBody } from '@/domain/models/app/automations/stored-trigger-body-service'
 import {
   dropsRunHistory,
   dropsRunRow,
+  hasRunEnded,
+  hasRunSucceeded,
   storesBodyOnPause,
   triggerDataUnderWay,
 } from '@/domain/models/app/automations/trigger/trigger-history-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
-import { storedNestedOf } from './nested-step-record'
-import { dropEndedRunHistory } from './run-history-drop'
+import * as confidential from './confidential-run-storage'
+import { endHandOff } from './handed-values'
 import { pausedLedgerOverlay } from './run-ledger-persistence'
-import { toApiStatus, toApiStepStatus, type EngineRunStatus } from './run-status'
-import { stepWindowColumns } from './step-window'
+import { handRefsToCaller, readsOfRun, refsOverlay } from './run-refs-hand-over'
+import { toApiStatus, type EngineRunStatus } from './run-status'
+import { buildStepsInput } from './run-step-rows'
+import { withHandedMasked, type WriteOnlyInheritance } from './write-only-values'
+import type { TriggerData } from '../resolve-trigger-data'
 import type { RunLedgers } from './run-ledger-persistence'
 import type { ExecutedStep, RunAccumulator } from './types'
-import type { TriggerData } from '../resolve-trigger-data'
+import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
@@ -84,16 +88,12 @@ const runActorOverlay = (
  * finalisation time so the loop output (input/output, status, durationMs)
  * is captured atomically.
  *
- * Returns `undefined` if the insert failed; callers fall back to a
- * synthetic id (the in-memory store still records the run history).
+ * Returns `undefined` if the insert failed; callers fall back to a synthetic id.
  *
- * `userId` is the raw session id of whoever drove the trigger. It is narrowed
- * through {@link runActorOverlay} before it reaches the row, so the guest and
- * system sentinels land as SQL NULL rather than tripping the actor column's
- * foreign key.
- *
- * `startedByHand` is recorded beside the actor, so a run that pauses on an
- * approval resumes writing as the person who started it.
+ * `userId` is the raw session id of whoever drove the trigger, narrowed through
+ * {@link runActorOverlay} so the guest and system sentinels land as SQL NULL.
+ * `startedByHand` is recorded beside it, so a paused run resumes as its starter,
+ * and the confidential mark, so the run keeps no value once it ends.
  */
 export const persistQueuedRun = (input: {
   readonly automationId: string
@@ -105,20 +105,34 @@ export const persistQueuedRun = (input: {
   readonly startedAsGuest?: boolean
   /** The run that handed this one its trigger data, recorded by id. */
   readonly relay?: RunRelay | undefined
+  /** Its automation and its inherited mark: a confidential run is marked so on its row. */
+  readonly automation?: { readonly confidential?: boolean | undefined }
+  readonly confidential?: boolean
+  /** The mail mark it was handed; an email trigger's own run marks itself (`mail-origin-service.ts`). */
+  readonly mailOrigin?: MailOrigin
+  /** What an in-process start handed the run: listed on its row while it may go on (`handed-values.ts`). */
+  readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed'> | undefined
 }): Effect.Effect<string | undefined, never, AutomationRunRepository> =>
   Effect.gen(function* () {
     const repo = yield* AutomationRunRepository
+    // The mutation id of the request that started it: kept while the run may go on.
+    const writeMark = yield* currentWriteMark
     const result = yield* Effect.result(
       repo.create({
         automationId: input.automationId,
         status: 'queued',
+        ...(writeMark === undefined ? {} : { writeMark }),
         triggerName: triggerEntryName(input.trigger),
         // A minimal or none run keeps no body while under way: it runs on the one in memory.
         triggerData: boundStoredTriggerBody(
           triggerDataUnderWay(input.trigger, input.triggerData)
         ) as unknown,
+        // Kept whole while the run may go on: the values it was handed are listed, masked at read.
+        ...(input.writeOnly?.handed === undefined ? {} : { handedValues: input.writeOnly.handed }),
         ...runActorOverlay(input.userId, input.startedByHand, input.startedAsGuest),
         ...(input.relay === undefined ? {} : { relay: input.relay }),
+        ...(isConfidentialRun(input) ? { confidential: true } : {}),
+        ...mailOriginColumns(mailOriginOf(input), () => crypto.randomUUID()),
         // A pinned development host stamps the run on its timeline.
         ...devTimelineCreatedAt(),
       })
@@ -150,59 +164,7 @@ export const markRunRunning = (
     }
   }).pipe(Effect.withSpan('automations.mark-run-running'))
 
-/** The steps a path or a loop ran, kept on its own row (`nested-step-record.ts`). */
-const nestedColumn = (step: ExecutedStep): { readonly nested?: unknown } =>
-  step.paths === undefined && step.iterations === undefined ? {} : { nested: storedNestedOf(step) }
-
-/**
- * Finalise an in-flight run: write the terminal status, the
- * timings, the error string, and the per-step rows. Uses
- * `updateStatus` (in-place row update) when `existingRunId` is provided —
- * keeping the row's id stable across the queued → running → terminal
- * lifecycle so the cancel endpoint and external API consumers see the
- * same id throughout. Step rows are inserted via a separate query path
- * (no `replaceSteps` API yet); on a fresh DB this is "insert N steps for
- * `runId`" which the engine does atomically inside
- * `repo.create`. Here we update status on the existing row and then
- * INSERT step rows directly using a tiny SQL helper to keep the path
- * compatible with both Postgres and SQLite.
- *
- * Returns `undefined` if the finalisation failed (matching `persistRun`'s
- * contract); callers fall back to the in-memory id.
- */
-/**
- * Build the CreateStepInput[] array shared by `finaliseRun`'s primary
- * path and its fallback-insert path. Extracted so the two call sites
- * don't duplicate the mapping logic.
- */
-const buildStepsInput = (
-  steps: ReadonlyArray<ExecutedStep>,
-  startedAt: Readonly<Date>,
-  finishedAt: Readonly<Date>,
-  base = 0
-) =>
-  steps.map((step, index) => ({
-    actionName: step.name,
-    stepIndex: base + index,
-    status: toApiStepStatus(step.status),
-    ...(step.props !== undefined ? { input: step.props as unknown } : {}),
-    ...(step.output !== undefined ? { output: step.output as unknown } : {}),
-    ...(step.logs !== undefined ? { logs: step.logs } : {}),
-    ...(step.reads !== undefined ? { reads: step.reads } : {}),
-    ...nestedColumn(step),
-    ...stepWindowColumns(step, startedAt, finishedAt, onDevTimeline),
-    ...(step.durationMs !== undefined ? { durationMs: step.durationMs } : {}),
-    ...(step.error !== undefined ? { error: step.error } : {}),
-    ...(step.clientError !== undefined ? { clientError: step.clientError } : {}),
-  }))
-
-/** The row a step record is stored as, at position `stepIndex` of its run. */
-export const stepRowOf = (step: ExecutedStep, stepIndex: number, at: Readonly<Date>) =>
-  buildStepsInput([step], onDevTimeline(at), onDevTimeline(at), stepIndex)[0] as NonNullable<
-    ReturnType<typeof buildStepsInput>[number]
-  >
-
-type FinaliseRunInput = {
+export type FinaliseRunInput = {
   readonly runId: string
   readonly automationId: string
   readonly engineStatus: EngineRunStatus
@@ -213,6 +175,8 @@ type FinaliseRunInput = {
   readonly filesLedger?: unknown
   /** A resumed segment: the position its first new step row takes, and the active time before it. */
   readonly segment?: { readonly stepIndexBase: number; readonly priorActiveMs: number }
+  /** The step executions the run performed, its segments before a pause included (`step-budget.ts`). */
+  readonly stepExecutions?: number
   readonly triggerData: TriggerData
   readonly startedAt: Date
   readonly finishedAt: Date
@@ -229,45 +193,31 @@ type FinaliseRunInput = {
   /** That person was a visitor who was not signed in. */
   readonly startedAsGuest?: boolean
   /**
-   * The run as it was started: its app and automation, from which the records
-   * it read are indexed (`run-record-refs-service.ts`), and its relay, carried
-   * for the fallback insert's row.
+   * The run as it was started: its app and automation (the records it read are indexed
+   * from them), its relay for the fallback insert's row, and its confidential mark.
    */
   readonly source?: {
     readonly app: App
     readonly name: string
+    readonly confidential?: boolean
     readonly relay?: RunRelay | undefined
+    /** The caller that waited for the run: an ended run keeping no refs hands them to it. */
+    readonly handRefsTo?: string | undefined
+    /** The caller kept the run's answer: the run hands it its refs whatever history it keeps. */
+    readonly handsRefsBack?: true | undefined
+    /** What the run that fed this one had read when it handed the value over. */
+    readonly fedReads?: RunReads | undefined
     readonly trigger?: Trigger
     /** The run's file ledgers, stored with it when it pauses (`run-ledger-persistence.ts`). */
     readonly ledgers?: RunLedgers
+    /** What an in-process start handed the run, masked wherever its row stores the data. */
+    readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed'> | undefined
   }
 }
 
-/**
- * The records the run read, for the erasure index — or none when the caller
- * did not say which automation it ran.
- */
-const readsOfRun = (input: FinaliseRunInput): RunReads | undefined =>
-  input.source === undefined
-    ? undefined
-    : runRecordRefs({
-        app: input.source.app,
-        automationName: input.source.name,
-        ...(input.source.trigger === undefined
-          ? {}
-          : { triggerName: triggerEntryName(input.source.trigger) }),
-        triggerData: input.triggerData,
-        steps: input.steps.map((step) => ({
-          name: step.name,
-          status: toApiStepStatus(step.status),
-          output: step.output,
-          reads: step.reads,
-        })),
-      })
-
-/** The run row's refs overlay: the records it read, and the runs its calls started. */
-const refsOverlay = (reads: RunReads | undefined) =>
-  reads === undefined ? {} : { refs: reads.refs, refsFromRuns: reads.calledRuns }
+/** The trigger data as the fallback insert stores it: bounded, the handed values masked. */
+const storedBodyOf = (input: FinaliseRunInput): unknown =>
+  boundStoredTriggerBody(withHandedMasked(input.triggerData, input.source?.writeOnly))
 
 /**
  * Whether this finalisation ends a run of a `history: 'minimal'` trigger: its
@@ -281,8 +231,35 @@ const minimalEnd = (input: FinaliseRunInput): boolean =>
 const triggerOf = (input: FinaliseRunInput): Trigger | undefined => input.source?.trigger
 
 /** The step rows a finalisation appends from position `base`: none when a minimal or none run ends. */
-const storedSteps = (input: FinaliseRunInput, base: number) =>
-  minimalEnd(input) ? [] : buildStepsInput(input.steps, input.startedAt, input.finishedAt, base)
+const storedSteps = (input: FinaliseRunInput, base: number) => {
+  if (minimalEnd(input)) return []
+  const rows = buildStepsInput(input.steps, input.startedAt, input.finishedAt, base)
+  return confidential.confidentialEnd(input) ? rows.map(confidential.withheldStepRow) : rows
+}
+
+/** Whether the ended run drops its refs: a minimal or none run that succeeded (a failed one keeps them). */
+const dropsRefs = (input: FinaliseRunInput): boolean =>
+  minimalEnd(input) && hasRunSucceeded(input.engineStatus)
+
+/** A run keeping no refs (minimal, or none that succeeded) hands them to the caller that waited. */
+const handOverDroppedRefs = (input: FinaliseRunInput, reads: RunReads | undefined) =>
+  dropsRefs(input) || input.source?.handsRefsBack === true
+    ? handRefsToCaller(input, reads)
+    : Effect.succeed(true)
+
+/**
+ * A run whose caller kept its answer (the app's own webhook, asked by a run)
+ * hands that caller its refs even when it keeps them: the caller holds what
+ * it answered. A run dropping its refs hands them on with the drop.
+ */
+const handKeptRefsBack = (input: FinaliseRunInput, reads: RunReads | undefined) =>
+  input.source?.handsRefsBack === true && !dropsRefs(input)
+    ? Effect.asVoid(handRefsToCaller(input, reads))
+    : Effect.void
+
+/** The refs a fallback row keeps: none when a minimal run succeeds and its caller took them. */
+const keptRefsOverlay = (input: FinaliseRunInput, reads: RunReads | undefined, handed: boolean) =>
+  dropsRefs(input) && handed ? {} : refsOverlay(reads)
 
 /**
  * Fallback path: the queued/running row vanished (race with manual delete,
@@ -292,6 +269,8 @@ const storedSteps = (input: FinaliseRunInput, base: number) =>
  */
 const finaliseRunFallback = (input: FinaliseRunInput) =>
   Effect.gen(function* () {
+    const reads = readsOfRun(input)
+    const handed = yield* handOverDroppedRefs(input, reads)
     // A `none` run that succeeded keeps no row: there is nothing to re-insert.
     if (dropsRunRow(triggerOf(input), input.engineStatus)) return input.runId
     const repo = yield* AutomationRunRepository
@@ -299,9 +278,8 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
       repo.create({
         automationId: input.automationId,
         status: toApiStatus(input.engineStatus),
-        triggerData: (minimalEnd(input)
-          ? null
-          : boundStoredTriggerBody(input.triggerData)) as unknown,
+        triggerData:
+          minimalEnd(input) || confidential.confidentialEnd(input) ? null : storedBodyOf(input),
         startedAt: input.startedAt,
         completedAt: input.finishedAt,
         durationMs: input.finishedAt.getTime() - input.startedAt.getTime(),
@@ -310,8 +288,9 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
           ? {}
           : { triggerName: triggerEntryName(input.source.trigger) }),
         ...(input.source?.relay === undefined ? {} : { relay: input.source.relay }),
-        ...(input.engineError !== undefined ? { error: input.engineError } : {}),
-        ...refsOverlay(readsOfRun(input)),
+        ...(confidential.confidentialOf(input) ? { confidential: true } : {}),
+        ...confidential.errorOverlay(input),
+        ...keptRefsOverlay(input, reads, handed),
         steps: storedSteps(input, 0),
       })
     )
@@ -329,8 +308,9 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
 const parkOverlay = (input: FinaliseRunInput) => ({
   ...(input.filesLedger === undefined ? {} : { filesLedger: input.filesLedger }),
   // A minimal or none run pausing stores the body its resume reads (`run-body-storage.ts`).
+  // Whole: the row still lists the values it was handed (`handed-values.ts`).
   ...(storesBodyOnPause(triggerOf(input), input.engineStatus)
-    ? { triggerData: boundStoredTriggerBody(input.triggerData) as unknown }
+    ? { triggerData: boundStoredTriggerBody(input.triggerData) }
     : {}),
   ...parkedOrCompleted(input),
 })
@@ -340,10 +320,31 @@ const parkedOrCompleted = (input: FinaliseRunInput) =>
     ? { completedAt: input.finishedAt }
     : {
         park: {
-          resumeAt: new Date(input.park.resumeAt),
+          // An approval's park has no resume time: only its resolution resumes it.
+          resumeAt: input.park.awaits === 'approval' ? null : new Date(input.park.resumeAt),
           cursor: { v: 1, frames: input.park.frames },
         },
       }
+
+/**
+ * Finalise an in-flight run: write the terminal status, the
+ * timings, the error string, and the per-step rows. Uses
+ * `updateStatus` (in-place row update) when `existingRunId` is provided —
+ * keeping the row's id stable across the queued → running → terminal
+ * lifecycle so the cancel endpoint and external API consumers see the
+ * same id throughout. Step rows are inserted via a separate query path
+ * (no `replaceSteps` API yet); on a fresh DB this is "insert N steps for
+ * `runId`" which the engine does atomically inside
+ * `repo.create`. Here we update status on the existing row and then
+ * INSERT step rows directly using a tiny SQL helper to keep the path
+ * compatible with both Postgres and SQLite.
+ *
+ * Returns `undefined` if the finalisation failed (matching `persistRun`'s
+ * contract); callers fall back to the in-memory id.
+ */
+/** An ended run keeps none of the values it was handed in plaintext (`handed-values.ts`). */
+const endedHandOff = (input: FinaliseRunInput, row: PersistedRun) =>
+  hasRunEnded(input.engineStatus) ? endHandOff(row) : Effect.void
 
 export const finaliseRun = (
   raw: FinaliseRunInput
@@ -359,15 +360,17 @@ export const finaliseRun = (
     }
     const activeMs = input.finishedAt.getTime() - input.startedAt.getTime()
     const base = input.segment?.stepIndexBase ?? 0
+    const reads = readsOfRun(input)
     const finalised = yield* Effect.result(
       repo.finaliseRun({
         id: input.runId,
         status: toApiStatus(input.engineStatus),
         durationMs: activeMs + (input.segment?.priorActiveMs ?? 0),
+        ...(input.stepExecutions === undefined ? {} : { stepExecutions: input.stepExecutions }),
         ...parkOverlay(input),
-        ...(input.engineError !== undefined ? { error: input.engineError } : {}),
+        ...confidential.withheldOverlay(input),
         steps: storedSteps(input, base),
-        ...refsOverlay(readsOfRun(input)),
+        ...refsOverlay(reads),
       })
     )
     if (finalised._tag === 'Failure' || finalised.success === undefined) {
@@ -378,7 +381,9 @@ export const finaliseRun = (
       // A resumed run's row was there when it was claimed: a second row would split its log.
       return input.segment === undefined ? yield* finaliseRunFallback(input) : undefined
     }
-    yield* dropEndedRunHistory(triggerOf(input), input.engineStatus, input.runId)
+    yield* endedHandOff(input, finalised.success)
+    yield* handKeptRefsBack(input, reads)
+    yield* confidential.dropEndedHistoryOf(input)
     return input.runId
   }).pipe(Effect.withSpan('automations.finalise-run'))
 

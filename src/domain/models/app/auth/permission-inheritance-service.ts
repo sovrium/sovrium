@@ -121,6 +121,26 @@ function mergePermissions(
     update: mergePermission(override?.update, update, parentPermissions.update),
     delete: mergePermission(override?.delete, deletePerms, parentPermissions.delete),
     fields: fields ?? parentPermissions.fields,
+    ...narrowingRules(permissions, parentPermissions),
+  }
+}
+
+/**
+ * The rules that narrow a grant rather than give one: who may download and who
+ * reads the comments (the table's own rule, else its parent's, through the
+ * chain), and the table's own read password (a parent's never opens a child's
+ * records).
+ */
+function narrowingRules(
+  permissions: TablePermissions,
+  parentPermissions: TablePermissions
+): Partial<TablePermissions> {
+  const exportRule = permissions.export ?? parentPermissions.export
+  const commentReaders = permissions.readComments ?? parentPermissions.readComments
+  return {
+    ...(exportRule === undefined ? {} : { export: exportRule }),
+    ...(commentReaders === undefined ? {} : { readComments: commentReaders }),
+    ...(permissions.readPassword === undefined ? {} : { readPassword: permissions.readPassword }),
   }
 }
 

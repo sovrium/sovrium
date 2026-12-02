@@ -1,0 +1,183 @@
+# Fifteen expenses from the last four weeks, across the five budget lines and
+# the three people of the studio, in every status. Dates are relative to the
+# day the seed runs, so the sheet always reads as this month.
+#
+# The amounts make Travel go over its budget once the Lisbon trip is counted,
+# and leave five rows waiting for approval.
+records:
+  - key: rail
+    fields:
+      date: '{{today-26d}}'
+      merchant: Ligne Ouest rail
+      reference: EXP0001
+      category: '@budgets.travel'
+      amount: 84.50
+      vat_rate: 10
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Approved
+      billable: false
+      notes: Train to the Nantes client workshop
+  - key: hotel
+    fields:
+      date: '{{today-25d}}'
+      merchant: Hôtel des Quais
+      reference: EXP0002
+      category: '@budgets.travel'
+      amount: 238.00
+      vat_rate: 10
+      paid_by: '@user:nadia.okafor@harbourline.example'
+      status: Reimbursed
+      billable: true
+      notes: Two nights for the Nantes workshop
+  - key: flight
+    fields:
+      date: '{{today-9d}}'
+      merchant: Skylane Air
+      reference: EXP0003
+      category: '@budgets.travel'
+      amount: 312.40
+      vat_rate: 0
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Submitted
+      billable: true
+      notes: Return flight to the Lisbon shoot
+  - key: taxi
+    fields:
+      date: '{{today-8d}}'
+      merchant: Taxi Tejo
+      reference: EXP0004
+      category: '@budgets.travel'
+      amount: 46.00
+      vat_rate: 10
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Submitted
+      billable: true
+  - key: client-lunch
+    fields:
+      date: '{{today-21d}}'
+      merchant: Bistro Marin
+      reference: EXP0005
+      category: '@budgets.meals'
+      amount: 96.80
+      vat_rate: 10
+      paid_by: '@user:nadia.okafor@harbourline.example'
+      status: Approved
+      billable: true
+      notes: Lunch with the Corvel team
+  - key: breakfast
+    fields:
+      date: '{{today-14d}}'
+      merchant: Café Lune
+      reference: EXP0006
+      category: '@budgets.meals'
+      amount: 42.30
+      vat_rate: 10
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Reimbursed
+      billable: false
+      notes: Team breakfast, sprint kick-off
+  - key: dinner
+    fields:
+      date: '{{today-8d}}'
+      merchant: Casa do Rio
+      reference: EXP0007
+      category: '@budgets.meals'
+      amount: 58.00
+      vat_rate: 10
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Rejected
+      billable: false
+      notes: Personal dinner, not a studio expense
+  - key: paper
+    fields:
+      date: '{{today-18d}}'
+      merchant: Bureau Plus
+      reference: EXP0008
+      category: '@budgets.office'
+      amount: 23.90
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Submitted
+      billable: false
+  - key: plants
+    fields:
+      date: '{{today-17d}}'
+      merchant: Verdure
+      reference: EXP0009
+      category: '@budgets.office'
+      amount: 64.00
+      vat_rate: 20
+      paid_by: '@user:nadia.okafor@harbourline.example'
+      status: Approved
+      billable: false
+      notes: Plants for the meeting room
+  - key: font
+    fields:
+      date: '{{today-12d}}'
+      merchant: Typeforge
+      reference: EXP0010
+      category: '@budgets.software'
+      amount: 149.00
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Approved
+      billable: true
+      notes: Font licence for the Corvel identity
+  - key: proto
+    fields:
+      date: '{{today-24d}}'
+      merchant: Framewise
+      reference: EXP0011
+      category: '@budgets.software'
+      amount: 180.00
+      vat_rate: 20
+      paid_by: '@user:nadia.okafor@harbourline.example'
+      status: Reimbursed
+      billable: false
+      notes: Prototyping tool, yearly plan
+  - key: photos
+    fields:
+      date: '{{today-4d}}'
+      merchant: Stockroom Images
+      reference: EXP0012
+      category: '@budgets.software'
+      amount: 29.00
+      vat_rate: 20
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Submitted
+      billable: true
+  - key: monitor
+    fields:
+      date: '{{today-15d}}'
+      merchant: Pixelhaus
+      reference: EXP0013
+      category: '@budgets.equipment'
+      amount: 329.00
+      vat_rate: 20
+      paid_by: '@user:ines.marchal@harbourline.example'
+      status: Approved
+      billable: false
+      notes: Second screen for colour work
+  - key: hub
+    fields:
+      date: '{{today-3d}}'
+      merchant: Pixelhaus
+      reference: EXP0014
+      category: '@budgets.equipment'
+      amount: 54.90
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Submitted
+      billable: false
+  - key: tablet
+    fields:
+      date: '{{today-6d}}'
+      merchant: Pixelhaus
+      reference: EXP0015
+      category: '@budgets.equipment'
+      amount: 389.00
+      vat_rate: 20
+      paid_by: '@user:tom.berger@harbourline.example'
+      status: Rejected
+      billable: false
+      notes: 'Over the single-purchase limit: ask Nadia first'

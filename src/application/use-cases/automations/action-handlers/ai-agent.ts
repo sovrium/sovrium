@@ -31,15 +31,23 @@ import {
   buildAgentActionTools,
   buildAgentSystemPrompt,
 } from '@/domain/models/app/agents/agent-turn-service'
+import {
+  agentHeldOnMailRun,
+  isHeldOnMailRun,
+} from '@/domain/models/app/agents/mail-run-hold-service'
+import { resolveRagConfig } from '@/domain/models/app/agents/rag-config'
+import { agentStepToolRecord } from '@/domain/models/app/automations/agent-step-tool-record-service'
 import { readsOfToolCalls } from '@/domain/models/app/automations/step-read-service'
 import { logError } from '@/infrastructure/logging/logger'
-import { aiErrorOutcome, classifyAiError } from './ai'
+import { approvalOriginOf } from './ai-agent-approval-origin'
 import { chunksWithinStarterReach } from './ai-agent-starter-reach'
+import { aiErrorOutcome, classifyAiError } from './ai-error-envelope'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { AiError, ChatToolCall } from '@/application/ports/services/ai-service'
 import type {
   AgentActionResult,
   AgentActionRunner,
@@ -50,12 +58,6 @@ import type { Agent } from '@/domain/models/app/agents/agent'
 
 /** Default per-action step cap when `props.maxSteps` is omitted. */
 const DEFAULT_MAX_STEPS = 10
-
-/** Default retrieval limit when `agent.memory.knowledge.retrievalLimit` is omitted. */
-const DEFAULT_KNOWLEDGE_RETRIEVAL_LIMIT = 5
-
-/** Default similarity threshold when `agent.memory.knowledge.similarityThreshold` is omitted. */
-const DEFAULT_KNOWLEDGE_SIMILARITY_THRESHOLD = 0.7
 
 /**
  * Log a task that could not be embedded, with its cause, before the agent
@@ -108,8 +110,9 @@ const retrieveKnowledgeChunks = (input: {
   Effect.gen(function* () {
     const memory = input.agent.memory?.knowledge
     if (memory === undefined || memory.enabled !== true) return []
-    const limit = memory.retrievalLimit ?? DEFAULT_KNOWLEDGE_RETRIEVAL_LIMIT
-    const threshold = memory.similarityThreshold ?? DEFAULT_KNOWLEDGE_SIMILARITY_THRESHOLD
+    // The operator's retrieval tuning (`AI_RAG_MAX_RESULTS`, `AI_RAG_SIMILARITY`)
+    // applies to every agent: no agent declares its own.
+    const { maxResults: limit, similarity: threshold } = resolveRagConfig(process.env, '')
     const sources = memory.sources ?? []
 
     const ai = yield* AiService
@@ -267,6 +270,21 @@ const runActionInRun =
     )
   }
 
+/**
+ * The step failure of a turn that could not run: a call the agent's day
+ * refused fails with its own code and sentence, a provider failure as the
+ * agent's provider error.
+ */
+// eslint-disable-next-line functional/prefer-immutable-types -- AiError tagged classes are mutable by Data.TaggedError design
+const turnFailure = (failure: AiError): ActionOutcome => {
+  const classified = classifyAiError(failure)
+  return aiErrorOutcome(
+    failure._tag === 'AgentCallRefused'
+      ? classified
+      : { ...classified, code: 'agent_provider_error', message: failure.message }
+  )
+}
+
 /** The step output of a turn that ran to its end. */
 const turnOutput = (
   turn: AgentTurnResult,
@@ -277,9 +295,7 @@ const turnOutput = (
   )
   return {
     result: turn.reply,
-    toolsUsed: turn.toolResults
-      .filter((result) => result.outcome === 'ok' || result.outcome === 'failed')
-      .map((result) => result.name),
+    ...agentStepToolRecord(turn.toolResults),
     stepsExecuted: turn.steps,
     // Knowledge retrieval count — non-zero only when the agent declares
     // `memory.knowledge.enabled` AND a knowledge source returned at least
@@ -290,9 +306,35 @@ const turnOutput = (
 }
 
 /**
+ * The agent and its tools as this run drives them. In a run received mail
+ * started (or one such a run started: a call, a record event), every write and every outbound call waits for a person whatever the
+ * agent's approval mode says, but the two writes the trigger's `agentAllow`
+ * lets run (`mail-run-hold-service.ts`); any other tool is held too.
+ */
+const actingOnRun = (
+  agent: Agent,
+  automation: AutomationContext,
+  runContext: ActionRunContext | undefined
+) => {
+  const runAction = runActionInRun(runContext)
+  if (automation.mailOrigin === undefined) return { agent, tools: { runAction } }
+  // Only the email trigger's own run may let its two writes run at once.
+  const allow = automation.trigger?.type === 'email' ? (automation.trigger.agentAllow ?? []) : []
+  return {
+    agent: agentHeldOnMailRun(agent, allow),
+    holdsEachCall: true as const,
+    tools: {
+      runAction,
+      requiresApproval: (call: ChatToolCall) => isHeldOnMailRun(call.name, allow),
+    },
+  }
+}
+
+/**
  * `ai/agent` handler — dispatches the resolved `task` to the named agent in
  * `app.agents[]`, runs its turn on the agent runtime, and surfaces the result
- * as `output: { result, toolsUsed, stepsExecuted, knowledgeUsed }`.
+ * as `output: { result, toolsUsed, stepsExecuted, knowledgeUsed }`, plus
+ * `failedTools` for a call to an MCP server the environment does not declare.
  *
  * `props.task` and `props.agent` are already template-resolved by the run
  * loop. The referenced agent is guaranteed to exist (the AppSchema
@@ -316,10 +358,10 @@ export const handleAiAgent: ActionHandler = (action, app: App, automation, runCo
     const turn = yield* Effect.result(
       runAgentTurnToEnd({
         surface: 'automation',
-        agent,
         app,
         requestedById: automation.userId,
-        tools: { runAction: runActionInRun(runContext) },
+        origin: yield* approvalOriginOf(automation, runContext),
+        ...actingOnRun(agent, automation, runContext),
         messages: [
           { role: 'system', content: composeSystemPrompt(agent, knowledgeChunks) },
           { role: 'user', content: task },
@@ -327,19 +369,14 @@ export const handleAiAgent: ActionHandler = (action, app: App, automation, runCo
         toolDefinitions,
         maxSteps: resolveMaxSteps(props),
         model: {
-          model: agent.model,
           temperature: agent.temperature,
           maxTokens: agent.maxTokens,
         },
       })
     )
-    if (turn._tag === 'Failure') {
-      return aiErrorOutcome({
-        code: 'agent_provider_error',
-        message: turn.failure.message,
-        retryable: classifyAiError(turn.failure).retryable,
-      })
-    }
+    if (turn._tag === 'Failure') return turnFailure(turn.failure)
+    // A later call the agent's day refused fails the step as a first one would.
+    if (turn.success.refused !== undefined) return turnFailure(turn.success.refused)
     const refusal = refusalOutcome(turn.success.toolResults)
     if (refusal !== undefined) return refusal
     const calls = turn.success.events.flatMap((event) =>

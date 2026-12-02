@@ -29,6 +29,7 @@ import {
   buildTableToolName,
   isAiAccessEnabled,
 } from '@/domain/models/app/auth/ai-access'
+import { instanceReachIndex } from '@/domain/models/app/automations/ai-instance-reach-service'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
 import type { App } from '@/domain/models/app'
@@ -86,14 +87,10 @@ export interface McpCompileOptions {
  *  - One tool per `(table, operation)` pair when the table has `aiAccess`.
  *    Tool name = `{appName}_{tableName}_{operation}`. Operation defaults
  *    follow `aiAccess.operations` (all 5 CRUD verbs when unset).
- *  - One tool per action template that has `aiAccess`. Tool name =
- *    `{appName}_action_{templateName}`. The variable schema for the action
- *    template becomes the input schema (M-7+ will refine this).
- *  - One tool per manual-trigger automation that has `aiAccess` (M-8). Tool
- *    name = `{appName}_automation_{automationName}`. The cross-validator
- *    `validateAllAiAccessRules` rejects aiAccess on non-manual triggers
- *    (record / cron / webhook) at decode time, so this stage only ever
- *    sees manual triggers.
+ *  - One tool per action template, and per manual-trigger automation, that
+ *    has `aiAccess`: `{appName}_action_{name}` / `{appName}_automation_{name}`.
+ *    Neither is a tool when its steps reach an `instance` action: no AI road
+ *    reaches one (the decode refuses it too, `validateNoAiRoadToInstance`).
  */
 export const compileMcpTools = (
   app: App,
@@ -103,12 +100,13 @@ export const compileMcpTools = (
   const tableTools = (app.tables ?? []).flatMap((table) =>
     compileTableTools(app.name, table, confirmDestructive)
   )
-  const actionTools = (app.actions ?? []).flatMap((template) =>
-    compileActionTemplateTools(app.name, template, confirmDestructive)
-  )
-  const automationTools = (app.automations ?? []).flatMap((automation) =>
-    compileAutomationTools(app.name, automation, confirmDestructive)
-  )
+  const reachOf = instanceReachIndex(app)
+  const actionTools = (app.actions ?? [])
+    .filter((t) => reachOf({ kind: 'template', name: t.name }) === undefined)
+    .flatMap((template) => compileActionTemplateTools(app.name, template, confirmDestructive))
+  const automationTools = (app.automations ?? [])
+    .filter((a) => reachOf({ kind: 'automation', name: a.name }) === undefined)
+    .flatMap((automation) => compileAutomationTools(app.name, automation, confirmDestructive))
   return [...tableTools, ...actionTools, ...automationTools]
 }
 
@@ -165,12 +163,12 @@ const compileActionTemplateTools = (
  *     (no inputs) can be invoked without a payload.
  *
  * The mapping is intentionally coarse — every property is `{ type: 'string' }`
- * because the template's underlying action body resolves `{{var}}`
- * placeholders via Handlebars, which stringifies values it inlines.
- * Number / boolean inputs still work end-to-end (Handlebars formats them);
- * the JSON Schema hint just promises strings to MCP clients that surface
- * the form. Future migration specs can refine this if the
- * `template.variables` declaration grows a richer per-variable type.
+ * — and it is a hint, not a check: `tools/call` does not hold an argument to
+ * it. Most props render `{{var}}` as text, so a number or a boolean still
+ * works there; but a value that is exactly one `{{var}}` in the object `body`
+ * of an `http` or `webhook/send` template keeps the argument's JSON type (a
+ * number, a boolean, a list, an object), as run data does there. Future specs
+ * can refine this if `template.variables` grows a richer per-variable type.
  */
 const buildActionTemplateInputSchema = (
   template: ActionTemplate
@@ -443,7 +441,7 @@ const buildToolInputSchema = (
  * catalog into a column-enumeration side channel and merely deferring the
  * inevitable rejection to `tools/call`. The opaque envelope states the honest
  * thing: the writable set depends on the caller, and `tools/call` is where it
- * is decided (`findFirstFieldWriteViolation` -> -32602). Clients cache the
+ * is decided (`findFirstFieldWriteViolation` -> -32603, `Resource not found`). Clients cache the
  * catalog and our capabilities advertise `listChanged: false`, so a
  * role-varying schema could not be kept correct mid-session in any case.
  *

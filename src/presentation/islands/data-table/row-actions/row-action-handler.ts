@@ -5,19 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { executeFetchAction } from '../../runtime/action-executor'
 import { runSuccessOutcome } from '../../runtime/action-outcome'
+import { answerOf } from '../../runtime/apply-write-words'
 import { dispatch as dispatchIslandEvent } from '../../runtime/event-bus'
 import { substituteRecord } from '../../runtime/fetch-action-substitution'
-import { followAddress } from '../../runtime/follow-address'
+import { followRecordAddress } from '../../runtime/request-address'
 import { renderToast } from '../../runtime/toast'
 import { consoleRequestNote } from '../../runtime/toast-request-id'
-import { toastWriteRefusal } from '../../runtime/write-refusal'
 import { runAccountRowAction, type AccountRowAction } from './account-row-actions'
 import { runAutomationRowAction, type AutomationRowAction } from './automation-row-action'
 import { runClipboardRowAction } from './clipboard-row-action'
-import { removeRowThenRefreshOnce } from './deleted-row-refresh'
 import { rowPressReference } from './row-action-control'
 import type { RowActionHandler } from './row-action-types'
 import type { FetchAction } from '@/domain/models/app/pages/components/action'
@@ -25,11 +23,8 @@ import type {
   ClipboardAction,
   NavigateAction,
 } from '@/domain/models/app/pages/components/action-client'
-import type { QueryClient } from '@tanstack/react-query'
 
 interface CreateRowActionHandlerParams {
-  readonly queryClient: QueryClient
-  readonly queryKey: readonly unknown[]
   /**
    * The grid's table, `''` for a system-backed source. An `openSheet` action
    * names it so the drawer binds the row only to that table's update forms.
@@ -53,13 +48,12 @@ type CrudAction = {
 }
 
 /**
- * What one press re-reads and where it came from: the grid's query, and the
+ * What one press re-reads and where it came from: the grid's table, and the
  * pressed button — the overlay holding the table is the one `close` closes,
  * asked BEFORE the re-read replaces the button.
  */
 interface RowPress {
-  readonly queryClient: QueryClient
-  readonly queryKey: readonly unknown[]
+  readonly tableName: string | undefined
   readonly origin: Element | undefined
   readonly strings?: Readonly<Record<string, string>> | undefined
 }
@@ -72,16 +66,17 @@ interface RowPress {
  */
 async function performCrudRequest(
   crudAction: CrudAction,
-  recordId: string
+  recordId: string,
+  headers: Readonly<Record<string, string>>
 ): Promise<Response | undefined> {
-  const url = `/api/tables/${crudAction.table}/records/${recordId}`
+  const url = `/api/tables/${crudAction.table}/records/${encodeURIComponent(recordId)}`
   if (crudAction.operation === 'delete') {
-    return fetch(url, { method: 'DELETE' })
+    return fetch(url, { method: 'DELETE', headers })
   }
   if (crudAction.operation === 'update') {
     return fetch(url, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(crudAction.data ?? {}),
     })
   }
@@ -97,6 +92,30 @@ function renderCrudToast(crudAction: CrudAction, outcome: 'success' | 'error'): 
   if (message) {
     renderToast(message, slot?.toast?.variant)
   }
+}
+
+/**
+ * A press the server accepted, whose answer names no receipt: the page's write
+ * entry point refreshes what it concerns, the grid's own table (its lists and
+ * the figures over it), or, for a grid over a system source, every element
+ * whose reads only its answer can name, the grid among them.
+ */
+async function refreshAfterPress(tableName: string | undefined): Promise<void> {
+  // The write runtime loads on the first write, never at mount.
+  const { applyWrite } = await import('../../runtime/apply-write-refresh')
+  await applyWrite({ receipt: { tables: tableName ? [{ table: tableName }] : [] } })
+}
+
+/**
+ * A self-reporting row action answered: an accepted account method re-reads the
+ * grid. An automation's answer named what its run wrote, which is refreshed already.
+ */
+async function settleSelfReported(
+  reported: Promise<boolean>,
+  type: string,
+  tableName: string | undefined
+): Promise<void> {
+  if ((await reported) && type !== 'automation') await refreshAfterPress(tableName)
 }
 
 /**
@@ -120,36 +139,14 @@ async function runFetchRowAction(
     failureNote: consoleRequestNote(press.strings),
     ...(origin === undefined ? {} : { origin }),
   })
-  if (result?.ok) await press.queryClient.invalidateQueries({ queryKey: press.queryKey })
-}
-
-/** A refused write: rate limit says how long to wait; anything else shows `onError`. */
-const reportCrudFailure = (
-  crudAction: CrudAction,
-  response: Response | undefined,
-  press: RowPress
-): void => {
-  if (response !== undefined && toastWriteRefusal(response, press.strings)) return
-  renderCrudToast(crudAction, 'error')
+  if (result?.ok) await refreshAfterPress(press.tableName)
 }
 
 /**
- * What the grid re-reads after an accepted write: a delete takes the row out at
- * once and re-reads once the deletes pause (`deleted-row-refresh.ts`), so a
- * reader clearing rows one by one does not re-read the page per delete; an
- * update re-reads now.
- */
-const refreshAfter = (crudAction: CrudAction, recordId: string, press: RowPress) => {
-  if (crudAction.operation !== 'delete') {
-    return press.queryClient.invalidateQueries({ queryKey: press.queryKey })
-  }
-  removeRowThenRefreshOnce(press.queryClient, press.queryKey, recordId)
-  return Promise.resolve()
-}
-
-/**
- * Issue the configured CRUD operation against the records API, render the
- * success/error toast, and invalidate the table query on success. An accepted
+ * Issue the configured CRUD operation against the records API through the
+ * page's write (`runtime/apply-write.ts`), which changes every list at once,
+ * refreshes what the write concerns and says why a refusal was refused (the
+ * author's `onError` toast in its place, when there is one). An accepted
  * write then follows `onSuccess.navigate`, its `$record.<field>` filled from the
  * row pressed — as an automation or `fetch` row action does.
  */
@@ -159,23 +156,37 @@ async function runCrudRowAction(
   press: RowPress
 ): Promise<void> {
   const recordId = String(record['id'] ?? '')
-  if (!recordId) return
-  try {
-    const response = await performCrudRequest(crudAction, recordId)
-    if (response && response.ok) {
-      const navigate = crudAction.onSuccess?.navigate
-      runSuccessOutcome(press.origin, {
-        toast: () => renderCrudToast(crudAction, 'success'),
-        close: crudAction.onSuccess?.close,
-        navigate: navigate === undefined ? undefined : substituteRecord(navigate, record),
-      })
-      await refreshAfter(crudAction, recordId, press)
-    } else {
-      reportCrudFailure(crudAction, response, press)
-    }
-  } catch {
-    renderCrudToast(crudAction, 'error')
-  }
+  const kind = crudAction.operation
+  if (!recordId || (kind !== 'delete' && kind !== 'update')) return
+  // The write entry point loads on the first write, never at mount.
+  const { authorWords, beginWrite } = await import('../../runtime/apply-write')
+  // The page's write: a deleted row leaves every list at once and comes back
+  // if the server refuses; what it changed is refreshed on the answer.
+  const write = beginWrite({
+    table: crudAction.table,
+    kind,
+    ids: [recordId],
+    // An author's own toast replaces the engine's words.
+    ...authorWords(crudAction),
+    strings: press.strings,
+  })
+  const response = await performCrudRequest(crudAction, recordId, write.headers).catch(
+    () => undefined
+  )
+  const saved = await write.settle(await answerOf(response))
+  if (saved) runCrudSuccess(crudAction, record, press)
+  // Too many writes was already said, with how long to wait.
+  else if (response?.status !== 429) renderCrudToast(crudAction, 'error')
+}
+
+/** An accepted crud row action: its toast, and where it moves on. */
+function runCrudSuccess(crudAction: CrudAction, record: Record<string, unknown>, press: RowPress) {
+  const navigate = crudAction.onSuccess?.navigate
+  runSuccessOutcome(press.origin, {
+    toast: () => renderCrudToast(crudAction, 'success'),
+    close: crudAction.onSuccess?.close,
+    navigate: navigate === undefined ? undefined : substituteRecord(navigate, record),
+  })
 }
 
 /**
@@ -203,31 +214,28 @@ function runSelfReportingRowAction(
     return runClipboardRowAction(action as ClipboardAction, record, origin).then(() => false)
   }
   // A navigate follows its path, `$record.<field>` filled from the row, exactly
-  // as a row click does; `followAddress` refuses an address that is not safe.
+  // as a row click does: a path that leads nowhere is not followed.
   if (action.type === 'navigate') {
     const { path, openInNewTab } = action as NavigateAction
-    followAddress(substituteRecordVars(path, record), { openInNewTab })
+    void followRecordAddress(path, record, openInNewTab)
     return Promise.resolve(false)
   }
   return undefined
 }
 
 /**
- * Create a row-action handler closed over the current query client and
- * query key.
+ * Create a row-action handler closed over the grid's table.
  *
- * Performs the CRUD operation against the records API, then renders the
- * configured success/error toast. The query cache is invalidated on success
- * so the table reflects the updated row without a full page navigation.
+ * Performs the action, then renders the configured success/error toast. An
+ * accepted write ends in the page's write entry point, which refreshes every
+ * element it concerns without a full page navigation.
  */
 export function createRowActionHandler({
-  queryClient,
-  queryKey,
   tableName,
   strings,
 }: CreateRowActionHandlerParams): RowActionHandler {
   return async (action, record, origin) => {
-    const press: RowPress = { queryClient, queryKey, origin, strings }
+    const press: RowPress = { tableName, origin, strings }
     // OpenDrawer action (discriminated by `action: 'openSheet'`, not `type`):
     // fire the shared `sovrium:open-drawer` event so a sibling drawer / detail
     // island opens populated by the clicked row. Used by the automation-runs
@@ -256,7 +264,7 @@ export function createRowActionHandler({
     }
 
     // An item-level account method or an automation press: one request, then
-    // the grid re-reads what the server now holds.
+    // the grid shows what the server now holds.
     // A conditioned row action names its row, so the server judges the press on it.
     const reference = rowPressReference(action, record, tableName)
     const reported = runSelfReportingRowAction(
@@ -264,10 +272,7 @@ export function createRowActionHandler({
       record as Record<string, unknown>,
       origin
     )
-    if (reported) {
-      if (await reported) await queryClient.invalidateQueries({ queryKey })
-      return
-    }
+    if (reported) return settleSelfReported(reported, action.action.type, tableName)
 
     // Only the `crud` variant is otherwise honored by row-actions.
     if (action.action.type !== 'crud') return

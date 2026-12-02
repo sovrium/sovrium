@@ -10,6 +10,8 @@ import { appLabelOf } from '@/domain/models/app/pages/app-vars'
 import { buildTwoFactorDestinationPlugin } from '../two-factor-destination'
 import { buildTwoFactorLockoutPlugin, TWO_FACTOR_ACCOUNT_LOCKOUT } from '../two-factor-lockout'
 import { buildPasswordlessTwoFactorPlugin } from '../two-factor-passwordless'
+import { buildTextedSecondFactorPlugin, textedSecondFactorOptions } from '../two-factor-texted'
+import type { AuthHookContext } from '../auth-database-hooks'
 import type { TwoFactorLockoutNotifier } from '../two-factor-lockout-email-handler'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -35,25 +37,31 @@ const issuerOf = (
  * NOTE: modelName option removed - drizzleSchema in auth.ts uses standard model names
  * and Drizzle pgTable() definitions specify actual database table names
  */
+/** The authenticator's code format, when the app sets one. */
+const totpOptionsOf = (config: { readonly digits?: 6 | 8; readonly period?: number }) =>
+  config.digits !== undefined || config.period !== undefined
+    ? {
+        ...(config.digits !== undefined ? { digits: config.digits } : {}),
+        ...(config.period !== undefined ? { period: config.period } : {}),
+      }
+    : undefined
+
 export const buildTwoFactorPlugin = (
   authConfig: Auth | undefined,
-  appName: string | undefined,
-  appDisplayName: string | undefined,
-  notify: TwoFactorLockoutNotifier
+  app: { readonly name: string | undefined; readonly displayName: string | undefined },
+  notify: TwoFactorLockoutNotifier,
+  hookContext?: AuthHookContext
 ) => {
   if (!authConfig?.twoFactor) return []
   const config = typeof authConfig.twoFactor === 'boolean' ? {} : authConfig.twoFactor
-  const issuer = issuerOf(config.issuer, appName, appDisplayName)
+  const issuer = issuerOf(config.issuer, app.name, app.displayName)
+  const texted = config.phone === true
   const plugin = twoFactor({
     ...(issuer === undefined ? {} : { issuer }),
-    totpOptions:
-      config.digits !== undefined || config.period !== undefined
-        ? {
-            ...(config.digits !== undefined ? { digits: config.digits } : {}),
-            ...(config.period !== undefined ? { period: config.period } : {}),
-          }
-        : undefined,
+    totpOptions: totpOptionsOf(config),
     backupCodeOptions: config.backupCodes ? {} : undefined,
+    // A texted code (`auth.twoFactor.phone`), to the account's confirmed number.
+    ...(texted ? { otpOptions: textedSecondFactorOptions(hookContext) } : {}),
     accountLockout: TWO_FACTOR_ACCOUNT_LOCKOUT,
   })
   return [
@@ -63,5 +71,7 @@ export const buildTwoFactorPlugin = (
     // After the plugins above, so its hooks see the attempt and the lock it stored.
     buildTwoFactorDestinationPlugin(),
     buildTwoFactorLockoutPlugin({ auth: authConfig }, notify),
+    // After the plugins above, so it marks the attempt a texted sign-in started.
+    ...(texted ? [buildTextedSecondFactorPlugin(hookContext)] : []),
   ]
 }

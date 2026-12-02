@@ -1,0 +1,21 @@
+# The "Mark won" button on a deal's row. A press runs this automation as the
+# person who pressed it, with the deal's id, and moves the deal to Won. The
+# write goes through the same rules as an edit by hand, so the deal-won
+# automation then adds the invoice task as it would after a drag on the board.
+name: mark-won
+label: Mark a deal won
+description: From a deal's row, move the deal to Won.
+enabled: true
+trigger:
+  type: manual
+  label: Mark won
+  requiredRole: member
+actions:
+  - name: win
+    type: record
+    operator: update
+    props:
+      table: deals
+      id: '{{trigger.input.recordId}}'
+      data:
+        stage: Won

@@ -273,7 +273,7 @@ const handleDeclineInvitation = (deps: AccountListDeps) => async (c: Context) =>
   if (!parsed.success) return parsed.response
   const decline = Effect.gen(function* () {
     const result = yield* Effect.provideService(
-      declineInvitation(parsed.data.token),
+      declineInvitation(parsed.data.token, deps.app),
       Invitations,
       deps.invitations
     )

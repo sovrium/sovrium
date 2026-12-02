@@ -6,12 +6,16 @@
  */
 
 import { Schema } from 'effect'
+import { ViewColorsSchema } from './colors'
+import { ViewFeedSchema } from './feed'
 import { ViewFieldsSchema } from './fields'
 import { ViewFiltersSchema } from './filters'
 import { ViewGroupBySchema } from './group-by'
 import { ViewIdSchema } from './id'
 import { ViewNameSchema } from './name'
 import { ViewPermissionsSchema } from './permissions'
+import { ViewRefreshSchema } from './refresh'
+import { ViewSectionSchema } from './section'
 import { ViewSortSchema } from './sorts'
 
 /**
@@ -23,7 +27,7 @@ import { ViewSortSchema } from './sorts'
  * 1. **SQL Query Mode**: Define a raw SQL query that creates a PostgreSQL VIEW
  * 2. **JSON Config Mode**: Define filters, sorts, fields, and groupBy declaratively
  *
- * Views support materialized views for caching aggregations with optional refresh on migration.
+ * Views support materialized views for caching aggregations, recomputed by every migration that changes them.
  *
  * @example SQL Query Mode (PostgreSQL VIEW)
  * ```typescript
@@ -41,7 +45,6 @@ import { ViewSortSchema } from './sorts'
  *   name: 'Order Statistics',
  *   query: 'SELECT customer_id, COUNT(*) as order_count FROM orders GROUP BY customer_id',
  *   materialized: true,
- *   refreshOnMigration: true,
  * }
  * ```
  *
@@ -70,7 +73,7 @@ export const ViewSchema = Schema.Struct({
   query: Schema.optional(
     Schema.String.annotate({
       description:
-        'SQL SELECT the view is built from. Leave it out to describe the view with filters, sorts, fields and grouping instead.',
+        'SQL SELECT the view is built from. Leave it out to describe the view with filters, sorts, fields and grouping instead. The database holds a view written as a query for your own SQL clients, and nothing in the app serves it as records, so it takes no permissions and no feed, and no page binding may name it.',
     })
   ),
 
@@ -87,15 +90,10 @@ export const ViewSchema = Schema.Struct({
   ),
 
   /**
-   * Whether to refresh the materialized view during migrations.
-   * Only applicable when `materialized` is true.
+   * When a materialized view is recomputed besides migrations: a schedule, and
+   * a concurrent recompute keyed by the columns that identify one row.
    */
-  refreshOnMigration: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        'Recomputes a stored view whenever a migration runs, so it does not stay stale after a schema change.',
-    })
-  ),
+  refresh: Schema.optional(ViewRefreshSchema),
 
   /**
    * Whether this view is the default view for the table.
@@ -106,6 +104,11 @@ export const ViewSchema = Schema.Struct({
       description: 'Uses this view whenever the table is read without naming one.',
     })
   ),
+
+  /**
+   * The heading the view is listed under in the Views switcher.
+   */
+  section: Schema.optional(ViewSectionSchema),
 
   /**
    * Filter conditions for the view (JSON config mode).
@@ -140,6 +143,17 @@ export const ViewSchema = Schema.Struct({
    * Role-based access permissions for the view.
    */
   permissions: Schema.optional(ViewPermissionsSchema),
+
+  /**
+   * Publish the view as a live CSV or Excel file a spreadsheet links to.
+   */
+  feed: Schema.optional(ViewFeedSchema),
+
+  /**
+   * Colours drawn on the view's records: rules filling a row or a cell when a
+   * condition holds, and scales filling a number column.
+   */
+  colors: Schema.optional(ViewColorsSchema),
 }).pipe(
   Schema.annotate({
     title: 'View',
@@ -159,7 +173,6 @@ export const ViewSchema = Schema.Struct({
         query:
           'SELECT customer_id, COUNT(*) as order_count, SUM(amount) as total FROM orders GROUP BY customer_id',
         materialized: true,
-        refreshOnMigration: true,
       },
       // JSON config mode
       {

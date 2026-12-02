@@ -2,13 +2,19 @@
 
 > Commands you run against a deployment rather than against a config: create the account that can sign in and reset its password, produce and settle the secrets the environment needs, and upgrade the binary in place.
 
+These commands act on a deployment directly, with no running server: create an admin, reset a password, generate secrets, update the binary.
+
+```bash
+sovrium admin create me@example.com
+sovrium secret generate auth >> .env
+sovrium update
+```
+
 ## `sovrium admin create`
 
 ```text
 Usage: sovrium admin create <email> [config] [options]
 ```
-
-Provision an admin user directly in the database. This is the bootstrap path: it needs no running server and no full config.
 
 ```bash
 sovrium admin create me@example.com                             # prompt for the password
@@ -18,21 +24,28 @@ sovrium admin create me@example.com app.yaml                    # resolve auth f
 sovrium admin create me@example.com --name 'Ines Moreau'        # set the display name
 ```
 
-The password is prompted for with echo disabled unless `--password` or `--password-stdin` is supplied. `--password-stdin` reads it from standard input, one trailing newline dropped: prefer it in scripts, since a value given to `--password` sits on the command line, where any user of the machine can read it in the process list. An empty input, or `--password` given too, is refused with exit `1` before anything is created. The auth configuration is resolved in order: the config path given as the **fourth positional argument**, after the verb and the email, then `APP_SCHEMA`, then a minimal built-in default, so the bare form works with no config file at all. There is no `--config` flag, and passing one is refused before the command runs. Migrations run first, so this also works against an empty database.
+The password is prompted for, hidden, unless you pass an option. In scripts prefer `--password-stdin`: a `--password` value shows in the process list. Auth comes from the config path after the email, else `APP_SCHEMA`, else a built-in default, so no config file is needed. Migrations run first.
 
-The account's display name, the one the console's users page shows, comes from `--name`, else from `AUTH_ADMIN_NAME` when it is set and not blank (the same variable the first-start bootstrap reads), else `Administrator`. The value is trimmed. A `--name` that is empty or only spaces is refused with exit `1` before anything is created: an empty flag is usually an unset shell variable, not a request for the default.
+The display name is `--name`, else `AUTH_ADMIN_NAME`, else `Administrator`. An existing account is left unchanged, name included.
 
-Before scripting it, know that a shell with no TTY and no password option is an error: pass `--password-stdin` or `--password`, or the command exits `1` rather than hanging on a prompt. The command is also idempotent. If the email already has an account, nothing is changed, its name included.
+:::details When `admin create` refuses or warns
 
-If the resolved config has no `auth` block, the command refuses and tells you to add one.
+Each refusal exits 1 before anything is created.
+
+- **No TTY and no password option.** Pass `--password-stdin` or `--password`.
+- **An empty input, or both password options.**
+- **A `--name` that is empty or only spaces**, usually an unset shell variable.
+- **A `--config` flag.** Pass the config path as a positional argument.
+- **A config with no `auth` block.** Add one.
+- **A breached password** with `rejectBreachedPasswords` on is accepted, with a warning on stderr: "This password has appeared in a data breach. Choose another one and run `sovrium admin reset-password`."
+
+:::
 
 ## `sovrium admin reset-password`
 
 ```text
 Usage: sovrium admin reset-password <email> [config]
 ```
-
-Give an existing account a new password when the old one is lost. It runs against the same database as `admin create`, resolves the config the same way, and needs no running server.
 
 ```bash
 sovrium admin reset-password admin@localhost.sovrium app.yaml
@@ -42,9 +55,7 @@ sovrium admin reset-password admin@localhost.sovrium app.yaml
 { "email": "admin@localhost.sovrium", "password": "q3V…" }
 ```
 
-The new password is random, at least 24 characters (longer when the app's password policy asks for more), and printed **once**, as one line of JSON on stdout, so a script or the desktop app can read it. Only its hash is stored: keep the printed value, because nothing can show it again. Every session of that account is signed out, so a browser still signed in with the lost password has to sign in again. An account with no password, one that signs in through another provider only, gets one.
-
-An address with no account exits `1`, names the address, prints no password and creates nothing: a reset never makes an account. Use `admin create` for that.
+The new password is random, at least 24 characters, and printed once as one JSON line. Only its hash is stored, so keep it. Every session of that account is signed out. An account with no password, such as one using another provider, gets one. An address with no account exits 1 and creates nothing.
 
 ## `sovrium secret generate`
 
@@ -52,23 +63,18 @@ An address with no account exits `1`, names the address, prints no password and 
 Usage: sovrium secret generate [scope]
 ```
 
-Print freshly generated, cryptographically random secrets as paste-ready `.env` lines. Each is 256 bits, rendered as 64 hexadecimal characters. The `scope` positional is `auth`, `encryption` or `all`, and defaults to `all`.
-
 ```bash
-sovrium secret generate                  # AUTH_SECRET + SOVRIUM_ENCRYPTION_KEY
-sovrium secret generate auth >> .env     # append just AUTH_SECRET
-sovrium secret generate encryption       # the encryption key only
+sovrium secret generate  # AUTH_SECRET, SOVRIUM_ENCRYPTION_KEY, SIGNATURE_OTP_SECRET
+sovrium secret generate auth >> .env         # append just AUTH_SECRET
+sovrium secret generate encryption           # the encryption key only
+sovrium secret generate signatures >> .env   # the signing-code secret only
 ```
 
-**Nothing is written to disk.** The `.env` lines go to stdout (so redirection works cleanly), and the explanatory notes go to stderr. Sovrium never silently persists a credential somewhere it might get committed.
+Each secret is 256 bits as 64 hex characters, printed as a `.env` line on stdout; notes go to stderr. Nothing is written to disk. `scope` is `auth`, `encryption`, `signatures` or `all` (the default).
 
-Neither secret has to be set. An unset `SOVRIUM_ENCRYPTION_KEY` is generated and kept in the data directory on first start, and `AUTH_SECRET` is derived from it. Generate them when you want to manage them yourself.
+You need not set the first two: the encryption key is generated in the data directory on first start, and `AUTH_SECRET` is derived from it. `SIGNATURE_OTP_SECRET` is needed once a signing flow declares `verify`; without it the server refuses to start and names this command.
 
 ## `sovrium secret adopt`
-
-Write the encryption key this process already has into `<data dir>/encryption-key`, where the server looks for it.
-
-This is the one command that deliberately does persist a secret, and it exists for a single migration. A deployment that has always supplied `SOVRIUM_ENCRYPTION_KEY` cannot stop supplying it straight away: the next start would find no key file, generate a fresh key, and quietly orphan every stored credential the old one protected. Adopting first makes removing the variable a no-op.
 
 ```bash
 export SOVRIUM_ENCRYPTION_KEY=<the key currently in use>
@@ -79,15 +85,16 @@ sovrium secret adopt
 Encryption key adopted — written to /srv/app/.sovrium/encryption-key (mode 0600)
 ```
 
-It ends in one of three ways:
+This writes the key from `SOVRIUM_ENCRYPTION_KEY` into `<data dir>/encryption-key`. Run it before you stop supplying the variable, or the next start generates a new key and orphans every stored credential. Running it again with the same key exits 0, so a deploy script can run it on every release.
 
-- **Nothing in the environment**: refuses, naming the variable it expected. Nothing is written.
-- **The same key is already persisted**: says so and exits `0`, so a deploy script can run it on every release.
-- **A different key is already stored**: refuses and leaves the file untouched.
+Back up the file: it is then the only copy of the key. Losing it makes stored connection tokens unreadable, and users must reconnect.
 
-Overwriting a different key would make everything encrypted under the stored one unreadable, and only you know which of the two is authoritative. Keep the persisted key by unsetting the variable, or delete the file first if the environment holds the key your data was actually encrypted with.
+:::details When `secret adopt` refuses
 
-**Back up the file.** After adopting, `<data dir>/encryption-key` is the only copy of the key. Losing it makes every stored connection token unreadable, and the affected users have to reconnect.
+- **No key in the environment.** It names the variable. Nothing is written.
+- **A different key is already stored.** The file is untouched. To keep the stored key, unset the variable. If the environment holds the key your data was encrypted with, delete the file first.
+
+:::
 
 ## `sovrium update`
 
@@ -95,38 +102,42 @@ Overwriting a different key would make everything encrypted under the stored one
 Usage: sovrium update [--insecure-skip-checksum]
 ```
 
-Update Sovrium to the latest release. What happens depends on how it was installed, which the command detects for you:
+It detects how Sovrium was installed:
 
-- **binary**: self-replaces from GitHub Releases, on Unix.
+- **binary**: self-replaces from GitHub Releases.
 - **homebrew**: delegates to `brew upgrade sovrium/tap/sovrium`.
 - **scoop**: delegates to `scoop update sovrium`.
 - **docker**: prints the `docker pull` instruction.
 - **desktop**: declines, and points at the app that owns it.
 
-A self-replace downloads the release archive over HTTPS and checks it against the release's published sha256 before anything is replaced. If that checksum cannot be fetched or read, or does not match, the command exits `1` and the installed binary stays as it was. Run it again, and if it keeps failing, report it to security@sovrium.com rather than installing by hand.
+A self-replace checks the release's sha256 and its Ed25519 signature against the release keys in the binary you run. The new binary is swapped in with one rename, so an update completes or changes nothing.
 
-The checksum proves the download is intact, not who built it, because it comes from the same release page. So the command also checks the archive's Ed25519 signature, `<archive>.sig`, against the release keys built into the binary you are running. A signature that is missing, unreadable, made over other bytes, or made by a key the binary does not trust is refused the same way: exit `1`, nothing replaced. A release key is trusted from the date the binary records for it, and a new key ships in one release before releases are signed with it, so the binary you have already trusts the key that signs your next update. `--insecure-skip-checksum` installs without either check; it is announced before the download and the result says neither the checksum nor the signature was verified, so use it only when you have verified the archive some other way. The download gives up when it makes no progress for 30 seconds, and a failed or stalled download leaves the installed binary as it was. The new binary is written beside the old one and then swapped in with a single rename, so the update either completes or changes nothing. If the binary lives in a directory you cannot write to (typically one it was installed into with `sudo`), the command says so and exits `1` without touching it; run it as that directory's owner, or reinstall with the install script into a directory you own.
+Homebrew and Scoop are recognised by the binary's path (`Cellar/sovrium/`, `apps/sovrium/`). The official image sets `SOVRIUM_INSTALL_METHOD=docker`; set it too if you copy the binary into your own image. `SOVRIUM_INSTALL_METHOD` overrides detection with one of the five names.
 
-To find the newest release, the command asks GitHub's releases API, which allows an address 60 anonymous requests an hour, and a shared office or CI address can spend them. Set `GH_TOKEN` or `GITHUB_TOKEN` (read in that order, as the `gh` CLI does) to a GitHub token and the request carries it, under the far larger authenticated quota. The token is read from the environment only, and is sent to the releases API alone, never to the host the release files come from. When the anonymous quota is spent, the command does not give up: it reads the newest version from the redirect of `github.com/sovrium/sovrium/releases/latest/download/…`, which the API quota does not count, says it did so, and verifies that release like any other. If that fails too, it stops with `GitHub API rate limit reached, resets at HH:MM`, in your local time, and replaces nothing.
-
-A reply that arrives but is not a release (a captive portal's or a proxy's HTML page answered with `200`, or JSON with no release in it) is not a network failure, and the command does not call it one. It stops with `The GitHub releases API answered HTTP 200 with an unreadable reply (content type text/html; charset=utf-8). Nothing was replaced.`, naming the status and the content type it actually got, so you know to look at the proxy or sign in to the network rather than at your connection. `Could not reach the GitHub releases API` is kept for a request that got no answer at all.
+A raw Windows binary, from `install.ps1` or the release zip, updates in place. The running `sovrium.exe` becomes `sovrium.exe.old`, the new one takes its path, and a later run deletes the `.old` file.
 
 | Variable       | Default | Description                                                                                        |
 | -------------- | ------- | -------------------------------------------------------------------------------------------------- |
 | `GH_TOKEN`     | unset   | A GitHub token sent to the releases API by `sovrium update`, so the anonymous rate limit is lifted |
 | `GITHUB_TOKEN` | unset   | The same, read when `GH_TOKEN` is unset                                                            |
 
-Delegating to Homebrew and Scoop rather than self-replacing is deliberate: it keeps the package manager's own version ledger correct. Docker containers cannot self-update, so that path prints the pull command instead.
+GitHub allows 60 anonymous API requests an hour per address. A token lifts that and goes to the releases API only.
 
-Homebrew and Scoop installs are recognised by where the binary itself lives (under Homebrew's `Cellar/sovrium/` or Scoop's `apps/sovrium/`), not by the package manager's environment variables. A binary installed with the install script therefore updates itself in place, even on a machine that also has Homebrew or Scoop.
+:::details When `update` stops without replacing anything
 
-A container is not detected either: the official `ghcr.io/sovrium/sovrium` image declares itself by setting `SOVRIUM_INSTALL_METHOD=docker`, which is what makes it print the pull command under Docker, Podman or Kubernetes alike. A binary installed with the install script inside a container, such as a devcontainer or a CI job, updates itself like any other. If you build your own image by copying the binary in, set `SOVRIUM_INSTALL_METHOD=docker` there too, so `sovrium update` does not try to replace a file your image owns.
+Each case exits 1 and leaves the installed binary as it was.
 
-Detection is overridable with `SOVRIUM_INSTALL_METHOD`, which honours those five names and ignores anything else. A raw Windows binary that Scoop does not manage is pointed at Scoop or Docker instead of attempting to overwrite a running `.exe`.
+- **The checksum cannot be fetched, read, or does not match**, or **the signature is missing, unreadable, over other bytes, or by an untrusted key.** Run it again; if it keeps failing, report it to security@sovrium.com rather than installing by hand. `--insecure-skip-checksum` skips both checks, announced; use it only when you verified the archive another way.
+- **The download stalls** for 30 seconds.
+- **The binary's directory is not writable**, typically after a `sudo` install. Run it as the owner, or reinstall into a directory you own.
+- **The anonymous API quota is spent.** It first falls back to the `releases/latest/download/…` redirect. If that fails: `GitHub API rate limit reached, resets at HH:MM`. Set `GH_TOKEN`.
+- **A proxy or captive portal answers.** `The GitHub releases API answered HTTP 200 with an unreadable reply (content type text/html; charset=utf-8). Nothing was replaced.` Check the proxy or sign in to the network. `Could not reach the GitHub releases API` means no answer at all.
+
+:::
 
 ### Inside the Sovrium app
 
-The desktop app supervises this binary as a sidecar and carries its own updater, so it sets `SOVRIUM_INSTALL_METHOD=desktop` and `sovrium update` steps aside:
+The desktop app updates its engine itself, so `sovrium update` steps aside and exits 0:
 
 ```console
 $ sovrium update
@@ -137,8 +148,4 @@ update check — it replaces the app and this engine together, so the two
 never end up on different versions.
 ```
 
-It replaces nothing: it downloads nothing, renames nothing, and reaches neither the network nor a package manager. Two updaters racing leaves a shell and a sidecar on different versions, each expecting a command surface the other does not have.
-
-It exits **`0`**, exactly as the `docker` branch does. Both are the same shape of answer (_this install is managed elsewhere, and here is where_), and both leave the system in the state you asked for. A non-zero exit would make a wrapper script treat a correct refusal as a failure, and would tell a desktop user their app is broken when it is not.
-
-The same marker silences the background "a newer version is available" notice: a prompt to run a command that will decline is worse than silence, and the app surfaces available updates in its own interface.
+It downloads and changes nothing, and the background "a newer version is available" notice stays silent.

@@ -20,6 +20,7 @@
  */
 
 import { CLAUDE_MD_BODY } from './scaffold-content'
+import { migrateSection } from './template-migrate-section'
 import type { TemplateFacts } from './template-facts'
 import type { TemplateManifest, TemplateSection } from './template-manifest'
 
@@ -37,18 +38,37 @@ export const renderGlanceBullet = (bullet: string): string =>
     .map((line, index) => (index === 0 ? `- ${line}` : `  ${line}`))
     .join('\n')}\n`
 
+/**
+ * Whether the project keeps the template's demo. `false` under
+ * `init --no-demo`, which drops the manifest's `demo.glance` bullet; the mirror
+ * publisher and a plain `init` keep it.
+ */
+export interface ClaudeMdOptions {
+  readonly demo: boolean
+}
+
+/** The glance bullets: the template's own, then its demo line when the demo is kept. */
+const glanceBullets = (manifest: TemplateManifest, options: ClaudeMdOptions): readonly string[] => {
+  const demoGlance = options.demo ? manifest.demo?.glance : undefined
+  return demoGlance === undefined ? manifest.glance : [...manifest.glance, demoGlance]
+}
+
 /** The template's own head, down to and including the `---` line and the blank line after it. */
 export const renderTemplateClaudeMdHead = (
   manifest: TemplateManifest,
-  facts: Pick<TemplateFacts, 'appName'>
+  facts: Pick<TemplateFacts, 'appName'>,
+  options: ClaudeMdOptions = { demo: true }
 ): string =>
   [
     `# ${facts.appName}\n\n`,
     `${manifest.intro}\n`,
     `${CLAUDE_GLANCE_HEADING}\n\n`,
-    manifest.glance.map(renderGlanceBullet).join(''),
+    glanceBullets(manifest, options).map(renderGlanceBullet).join(''),
     `\n${manifest.glanceClose}\n`,
     (manifest.sections ?? []).map(renderTemplateSection).join(''),
+    [migrateSection(manifest)]
+      .flatMap((kept) => (kept === undefined ? [] : [renderTemplateSection(kept)]))
+      .join(''),
     `${CLAUDE_ASSISTANT_HEADING}\n\n`,
     `${manifest.assistant}\n`,
     '---\n\n',
@@ -57,5 +77,6 @@ export const renderTemplateClaudeMdHead = (
 /** The whole `CLAUDE.md` of a project scaffolded from a template. */
 export const renderTemplateClaudeMd = (
   manifest: TemplateManifest,
-  facts: Pick<TemplateFacts, 'appName'>
-): string => `${renderTemplateClaudeMdHead(manifest, facts)}${CLAUDE_MD_BODY}`
+  facts: Pick<TemplateFacts, 'appName'>,
+  options: ClaudeMdOptions = { demo: true }
+): string => `${renderTemplateClaudeMdHead(manifest, facts, options)}${CLAUDE_MD_BODY}`

@@ -7,67 +7,26 @@
 
 /** Shared types and small pure helpers for the automation run loop: its one type contract. */
 
-import type { ResolvedRetryConfig } from './retry-schedule'
 import type { ActionHandler, ActionKey, AutomationContext } from '../action-handlers'
-import type { ClientErrorField, RunClientErrorField } from './client-error'
-import type { RecordEventChannel } from './record-event-channel'
-import type { RunLedgers } from './run-ledger-persistence'
-import type { StepWindowField } from './step-window'
-import type { WriteOnlyInheritance } from './write-only-values'
-import type { AuthStepRequirements } from '../action-handlers/auth-grants'
-import type { BrowserStepRequirements } from '../action-handlers/browser/run-scope'
-import type { EmailStepRequirements } from '../action-handlers/email'
-import type { ContainerResume } from '../action-handlers/run-park'
+import type { ContainerResume, RunPark } from '../action-handlers/run-park'
 import type { StepLogEntry } from '../action-handlers/shared'
 import type { TriggerData } from '../resolve-trigger-data'
+import type { ClientErrorField, RunClientErrorField } from './client-error'
+import type { RecordEventChannel } from './record-event-channel'
+import type { ResolvedRetryConfig } from './retry-schedule'
+import type { RunLedgers } from './run-ledger-persistence'
+import type { RunWriteJournal } from './run-write-journal'
+import type { StepBudget } from './step-budget'
 import type { StepMetadataMap } from './step-metadata'
-import type { MediaStepRequirements } from '../action-handlers/file/extract-audio'
-import type { SignatureStepRequirements } from '../action-handlers/signature'
-import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
-import type { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
-import type { AiEmbeddingRepository } from '@/application/ports/repositories/ai/ai-embedding-repository'
-import type { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { UserDirectoryRepository } from '@/application/ports/repositories/auth/user-directory-repository'
-import type { AutomationApprovalRepository } from '@/application/ports/repositories/automations/automation-approval-repository'
-import type { AutomationDigestRepository } from '@/application/ports/repositories/automations/automation-digest-repository'
-import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
-import type { AutomationRepository } from '@/application/ports/repositories/automations/automation-repository'
-import type { AutomationRunOutcomeRepository } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
-import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
-import type { AutomationStateRepository } from '@/application/ports/repositories/automations/automation-state-repository'
-import type { NotificationRepository } from '@/application/ports/repositories/automations/notification-repository'
-import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
-import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
-import type { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
-import type { LinkRepository } from '@/application/ports/repositories/links/link-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import type { ConfigAccountProvisioner } from '@/application/ports/services/account-provisioner'
-import type { AiService } from '@/application/ports/services/ai-service'
-import type { AppSelfSeeder } from '@/application/ports/services/app-self-seeder'
-import type { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
-import type { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
-import type { DocumentRenderer } from '@/application/ports/services/document-renderer'
-import type { FailureAlertHoldBack } from '@/application/ports/services/failure-alert-hold-back'
-import type { InstanceSupervisor } from '@/application/ports/services/instance-supervisor'
-import type { OAuthClientRegistrar } from '@/application/ports/services/oauth-client-registrar'
-import type { OAuthTokenClient } from '@/application/ports/services/oauth-token-client'
-import type { OfficeConverter } from '@/application/ports/services/office-converter'
-import type { OutboundHttp } from '@/application/ports/services/outbound-http'
-import type { PdfEditor } from '@/application/ports/services/pdf-editor'
-import type { PdfToolkit } from '@/application/ports/services/pdf-toolkit'
-import type { RecordWebhookDispatcher } from '@/application/ports/services/record-webhook-dispatcher'
-import type { SentinelTokens } from '@/application/ports/services/sentinel-tokens'
-import type { ServerOrigin } from '@/application/ports/services/server-origin'
-import type { SpeechService } from '@/application/ports/services/speech-service'
-import type { SvgRasterizer } from '@/application/ports/services/svg-rasterizer'
-import type { TemplateEngine, TemplateRenderer } from '@/application/ports/services/template-engine'
-import type { AgentToolRequirements } from '@/application/use-cases/agents/agent-tool-call'
-import type { RecordEvidenceRequirements } from '@/application/use-cases/signatures/forget-record-signatures'
+import type { RunRequirements } from './step-requirements'
+import type { StepWindowField } from './step-window'
+import type { RunCalledActions } from './unkept-runs'
+import type { WriteOnlyInheritance } from './write-only-values'
+import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { App } from '@/domain/models/app'
+import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { RunRelay } from '@/domain/models/app/automations/run-relay-service'
-import type { ResumeFrame } from '@/domain/models/app/automations/run-resume-cursor-service'
 import type { StepRead } from '@/domain/models/app/automations/step-read-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 import type { Effect } from 'effect'
@@ -125,6 +84,7 @@ export interface RunAccumulator extends RunClientErrorField {
     | 'waiting-delay'
     | 'queued'
     | 'running'
+    | 'held'
   readonly runError: string | undefined
   /** Per-action `output` collected from each step's `ActionOutcome`. */
   readonly actions: Readonly<Record<string, Record<string, unknown>>>
@@ -154,7 +114,7 @@ export interface RunAccumulator extends RunClientErrorField {
    */
   readonly returnData: Readonly<Record<string, unknown>> | undefined
   /** Set when a wait parked the run: when it resumes, and where (its resume cursor). */
-  readonly park?: { readonly resumeAt: number; readonly frames: readonly ResumeFrame[] }
+  readonly park?: Pick<RunPark, 'resumeAt' | 'frames' | 'awaits'> // its approval's, or a clock's
   /** Set when a `flow/stop` with `status: error` ended the run (`runStatus` is then `'failure'`). */
   readonly stopped?: boolean
 }
@@ -162,11 +122,17 @@ export interface RunAccumulator extends RunClientErrorField {
 /** Per-step context passed to the run loop: the inputs constant across steps, bundled. */
 export interface StepContext {
   readonly app: App
+  readonly stepPosition?: number // the action's index, once a `flow/goto` made it differ from steps run
+  readonly stepBudget: StepBudget // the run's step ceiling and its count so far (`step-budget.ts`)
+  /**
+   * When the run's timeout falls, in epoch milliseconds: set by the action loop
+   * from the time left to the run. A step's retry never waits a `Retry-After`
+   * that would end past it.
+   */
+  readonly runDeadlineAt?: number
   /**
    * Run a sub-program on the services THIS run is already using, returning a
-   * Promise.
-   *
-   * The code-action sandbox and the `automation:call` invoker both have to hand
+   * Promise. The code-action sandbox and the `automation:call` invoker both have to hand
    * user code a Promise, so one of the two sides of that boundary has to make
    * the crossing. Carrying the runner on the context means the run loop makes
    * it once, from the fiber that holds the services — instead of each invoker
@@ -189,10 +155,8 @@ export interface StepContext {
   /** Raw trigger payload — code action sandbox flattens this for `context.trigger.data`. */
   readonly triggerData: Readonly<Record<string, unknown>>
   /**
-   * Automation-level retry config (from `automation.retry`), used as the
-   * fallback when an action does not declare its own `retry`. A per-action
-   * `retry` REPLACES this entirely (it does not merge field-by-field).
-   * Undefined when neither the automation nor the action sets retry.
+   * Automation-level retry config (`automation.retry`), the fallback when an action declares no
+   * `retry`; a per-action `retry` REPLACES it whole. Undefined when neither sets one.
    */
   readonly automationRetry: ResolvedRetryConfig | undefined
   /**
@@ -217,65 +181,17 @@ export interface StepContext {
   readonly recordEventDepth: number
   /** The record-event channel handed to every step (`action-handlers/shared.ts`). */
   readonly recordEvents: RecordEventChannel
+  /** The run's write journal, with `onFailure: rollback` only (`./run-write-journal.ts`). */
+  readonly writeJournal?: RunWriteJournal
+  /** The actions its scripts dispatched (`./unkept-runs.ts`). */
+  readonly calledActions?: RunCalledActions
   /** See `ExecuteAutomationRunInput.propsFinal`. */
   readonly propsFinal?: true
+  /** On a mail-started run, the steps whose output derives from the message (`message-taint-service.ts`). */
+  readonly messageDerived?: ReadonlySet<string>
   /** A resumed segment: its first action's index in the run, and the container it re-enters. */
   readonly resume?: { readonly base: number; readonly container?: ContainerResume }
 }
-
-/** Service requirement set shared by the step executor and the retry loop. */
-export type StepRequirements =
-  | TableRepository
-  | RecordWebhookDispatcher
-  | AutomationPauseRepository
-  | DataSourceRepository // the caller gate a hand-started run's record actions run before writing
-  | AutomationStateRepository
-  | AutomationDigestRepository
-  | AutomationApprovalRepository
-  | AuthRepository
-  | AuthStepRequirements // the `auth` group, access-grant and invitation operators' services
-  | CommentRepository // `comment` steps; record automations a write starts hydrate users too
-  | UserDirectoryRepository // the people a comment step's mentions resolve to
-  | NotificationRepository // the store a `notification` step writes
-  | ConnectionRepository
-  | ConnectionTokenRepository
-  | SentinelTokens
-  | OutboundHttp // the guarded egress of the `http`, `webhook`, `connection` and file steps
-  | TemplateEngine
-  | AnalyticsRepository
-  | AiService
-  | AiEmbeddingRepository
-  | RecordEvidenceRequirements // the storage, and the evidence a record deleted for good takes
-  | MediaStepRequirements // the image transform and the audio remux the `file` steps run
-  | DocumentRenderer
-  | SvgRasterizer
-  | PdfToolkit
-  | PdfEditor
-  | OfficeConverter
-  | SpeechService
-  | LinkRepository
-  | ServerOrigin
-  | AuditLogRepository
-  | EmailStepRequirements // the sender, and the CSS inliner a templated body runs
-  | AiComputeStatusRepository
-  | AutomationFiberBridge // the sandbox's Promise boundary; the tracked background (AI compute, events)
-  | OAuthTokenClient
-  | ConfigAccountProvisioner
-  | OAuthClientRegistrar
-  | InstanceSupervisor
-  | AppSelfSeeder // `app/seed`: the seeder `sovrium start` installs
-  | BrowserStepRequirements
-  | AgentToolRequirements // an `ai:agent` step's tool calls go through the agent's gates
-  | SignatureStepRequirements // `signature/send` and `signature/cancel`: requests, intake
-
-/** Combined service requirement for the run-loop entry points. */
-export type RunRequirements =
-  | StepRequirements
-  | AutomationRepository
-  | AutomationRunRepository
-  | AutomationRunOutcomeRepository // the failure history the post-run alert and auto-pause read
-  | FailureAlertHoldBack // the alert's hold-back for a failure the history did not record
-  | AutomationScheduler // the per-automation admission cap; the registry a cancel reaches
 
 /**
  * Locally re-typed `app.actions[]` template entry. The runtime invoker only
@@ -328,6 +244,7 @@ export interface RunAutomationResult extends ClientErrorField {
     | 'cancelled'
     | 'waiting-approval'
     | 'waiting-delay'
+    | 'held'
   readonly actions: Readonly<Record<string, Record<string, unknown>>>
   readonly lastOutput?: Record<string, unknown>
   readonly error?: string
@@ -371,36 +288,43 @@ export interface ExecuteAutomationRunInput {
    * them as given. Omitted for a run of authored actions.
    */
   readonly propsFinal?: boolean
-  /**
-   * Call-stack depth for this run. Top-level triggers omit it (treated as
-   * 0); nested `automation:call` hops pass `callerDepth + 1`.
-   */
+  /** Call-stack depth: omitted (0) for a top-level trigger, `callerDepth + 1` for a call. */
   readonly callDepth?: number
   /** See `StepContext.recordEventDepth`; omitted means 0. */
   readonly recordEventDepth?: number
-  /**
-   * Names of every automation already on the call stack — used by the
-   * `automation:call` invoker's cycle guard. Omitted for top-level runs.
-   */
+  /** Every automation already on the call stack, for the call invoker's cycle guard; top level: omitted. */
   readonly visitedAutomations?: ReadonlySet<string>
   /**
-   * Action names the run loop records as `'skipped'` WITHOUT executing (an
-   * approval resume, a replay): their side effects already happened once.
-   * Undefined / empty: every action runs.
+   * Action names the run loop records as `'skipped'` WITHOUT executing (an approval resume, a
+   * replay): their side effects already happened once. Undefined / empty: every action runs.
    */
   readonly skipActionNames?: ReadonlySet<string>
   /** Failures `continueOnError` let the skipped steps go past: still `completed-with-errors`. */
   readonly priorTolerated?: number
+  readonly priorStepExecutions?: number // executed before its pause: its step count starts there
+  /** Confidential whatever its automation says: a confidential caller's call, a marked run's resume. */
+  readonly confidential?: boolean
+  /** The mail mark a marked run handed it, or its resume read back (`mail-origin-service.ts`). */
+  readonly mailOrigin?: MailOrigin
   /** Step outputs a resumed run starts with, by name: what a skipped step decided (`decision`). */
   readonly seedOutputs?: Readonly<Record<string, Record<string, unknown>>>
   /** The file ledgers a resumed run starts with, restored from its pause; omitted, empty ones. */
   readonly ledgers?: RunLedgers
   /**
-   * Set by a resume (the approval resolution): a hand-started run first checks
-   * that its starter still stands — not banned, not deleted — and fails before
-   * any step otherwise. Omitted: no check (a fresh run's caller holds a session).
+   * Set by a resume (the approval resolution): a hand-started run first checks that its starter
+   * still stands — not banned, not deleted — and fails before any step otherwise. Omitted: no
+   * check. `inheritedRunAs`: a caller's `runAs` account, set by the call invoker only.
    */
   readonly checkStarterStanding?: boolean
+  readonly inheritedRunAs?: { readonly address: string; readonly userId: string }
+  /** The row exists already (a held run released, `held` → `running`): admission runs under this id. */
+  readonly persistedRunId?: string
+  /**
+   * The persisted run is one a form's opening queued, started by a sweep: a
+   * start flood protection judges like any run nobody started by hand,
+   * holding the row it already has. `queuedAt` is when the opening wrote it.
+   */
+  readonly queuedOpening?: { readonly queuedAt: Date }
   /** Told the run id when its `'queued'` row lands, so a caller can answer 202 before the run ends. */
   readonly onPersisted?: (runId: string) => void
   /** Told the run id once it holds one of its automation's slots and its row turns `'running'`. */
@@ -408,13 +332,18 @@ export interface ExecuteAutomationRunInput {
   /** A called run's inheritance about write-only values (`automation-call-invoker.ts`). */
   readonly writeOnly?: WriteOnlyInheritance
   /**
-   * The run that handed this one its trigger data — a call's caller, a failure
-   * handler's failed run — or `outside` for a replay an admin supplied new
-   * trigger data for. Recorded on the run, so a reader is shown what it was
-   * handed only as far as she may read what the feeding run had read. Omitted
-   * for every other run.
+   * The run that handed this one its trigger data — a call's caller, a failure handler's
+   * failed run — or `outside` for a replay an admin supplied new trigger data for. Recorded
+   * on the run, so a reader is shown what it was handed only as far as she may read what
+   * the feeding run had read. Omitted for every other run.
    */
   readonly relay?: RunRelay
+  /** A synchronous call's caller: a run ending without its refs hands them to it (in memory only). */
+  readonly handRefsTo?: string
+  readonly handsRefsBack?: true // its caller keeps its answer: handed its refs whatever its history
+  readonly fedReads?: RunReads // what the run that fed it had read by then (in memory only)
+  /** A top-level webhook run whose answer goes back to its caller: it may be counted, not kept (`unkept-runs.ts`). */
+  readonly answersWebhookCaller?: true
 }
 
 /**
@@ -430,6 +359,9 @@ export type AutomationInvoker = (input: {
   readonly maxDepth: number
   /** Told the id of the run the call started, once it has one. */
   readonly onRun?: (runId: string) => void
+  /** On a mail-started run, the records its chain wrote so far, handed to the called run's mark. */
+  readonly chainWrites?: { readonly keys: readonly string[]; readonly unknown: boolean }
+  readonly fedReads?: RunReads // what the calling run had read so far: the called run holds it
 }) => Promise<{ readonly result: Readonly<Record<string, unknown>> }>
 
 /** Empty starting accumulator for the action-reduce loop. */
@@ -461,9 +393,6 @@ export const isTerminalFailureStatus = (status: RunAccumulator['runStatus']): bo
   status === 'failure' || status === 'exhausted' || status === 'cancelled' || status === 'timed-out'
 
 export { MAX_ERROR_LENGTH, truncateError } from './error-truncation'
-export {
-  resolveRetryForAction,
-  retrySchedule,
-  toResolvedRetry,
-  type ResolvedRetryConfig,
-} from './retry-schedule'
+export { toResolvedRetry, type ResolvedRetryConfig } from './retry-schedule'
+
+export type { RunRequirements, StepRequirements } from './step-requirements'

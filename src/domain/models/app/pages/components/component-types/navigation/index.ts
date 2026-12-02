@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+export { BacklinksTypeLiteral, backlinksFields } from './backlinks'
 export { BreadcrumbTypeLiteral, breadcrumbFields } from './breadcrumb'
 export {
   CommandPaletteTypeLiteral,

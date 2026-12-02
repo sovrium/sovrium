@@ -1,0 +1,219 @@
+# The tasks: one record per thing to do, in one project, for one person, by a
+# date. The board, the calendar and My tasks are three more pages over this
+# one table.
+id: 2
+name: tasks
+label: Task
+labelPlural: Tasks
+fields:
+  - id: 1
+    name: title
+    label: Task
+    type: single-line-text
+    required: true
+  # A status, not a plain choice: its options are the stages work moves
+  # through, in order, and the order of the board's columns.
+  - id: 2
+    name: status
+    label: Status
+    type: status
+    required: true
+    options:
+      - { value: To do, color: '#7A7F8C' }
+      - { value: In progress, color: '#5B3FA8' }
+      - { value: Done, color: '#2F7D4F' }
+    default: To do
+  - id: 3
+    name: assignee
+    label: Assignee
+    type: user
+    allowMultiple: false
+  - id: 4
+    name: due_date
+    label: Due
+    type: date
+  - id: 5
+    name: priority
+    label: Priority
+    type: single-select
+    options:
+      - { value: Low, color: '#7A7F8C' }
+      - { value: Medium, color: '#A15C07' }
+      - { value: High, color: '#B42318' }
+    default: Medium
+  - id: 6
+    name: project
+    label: Project
+    type: relationship
+    relatedTable: projects
+    relationType: many-to-one
+    # What a person sees instead of the key, and what the picker searches on.
+    displayField: name
+  # A short number to say out loud: "task 42".
+  - id: 7
+    name: ref
+    label: ID
+    type: autonumber
+  - id: 8
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 9
+    name: created_at
+    label: Created
+    type: created-at
+  # The kind of work, several at once: a task can be both copy and website.
+  - id: 10
+    name: tags
+    label: Tags
+    type: multi-select
+    options:
+      - Copy
+      - Website
+      - Design
+      - Research
+      - Engineering
+      - Email
+  # Ticked while the task waits on something outside the team.
+  - id: 11
+    name: blocked
+    label: Blocked
+    type: checkbox
+    default: false
+  # A rough size, in hours, so a sprint is not overfilled.
+  - id: 12
+    name: estimate_hours
+    label: Estimate (hours)
+    type: number
+    min: 0
+  # Kept by the app on every change: when, and by whom.
+  - id: 13
+    name: last_edited
+    label: Last edited
+    type: updated-at
+  - id: 14
+    name: last_edited_by
+    label: Last edited by
+    type: updated-by
+  - id: 15
+    name: created_by
+    label: Created by
+    type: created-by
+  # The number above, as the team says it out loud: LRK-007. The autonumber
+  # keeps the sequence, the formula only shows it, so the prefix can change
+  # without renumbering anything.
+  - id: 16
+    name: task_id
+    label: Task ID
+    type: formula
+    formula: "'LRK-' || LPAD(CAST(ref AS TEXT), 3, '0')"
+    resultType: string
+  # A task broken into smaller ones: each sub-task names its parent, and the
+  # parent's drawer lists them.
+  - id: 17
+    name: parent_task
+    label: Part of
+    type: relationship
+    relatedTable: tasks
+    relationType: many-to-one
+    displayField: title
+  # The task that has to be done before this one can move.
+  - id: 18
+    name: blocked_by
+    label: Waits on
+    type: relationship
+    relatedTable: tasks
+    relationType: many-to-one
+    displayField: title
+  # The two-week sprint the task is planned in. A nightly automation moves
+  # what an ended sprint left unfinished into the next one.
+  - id: 19
+    name: sprint
+    label: Sprint
+    type: relationship
+    relatedTable: sprints
+    relationType: many-to-one
+    displayField: name
+  # One press on a task's row marks it Done (config/automations/mark-done.yaml).
+  # It shows only on a task still open.
+  - id: 20
+    name: mark_done
+    label: Mark done
+    type: button
+    action: automation
+    automation: mark-done
+    visibleWhen: { field: status, in: [To do, In progress] }
+  # When the task reached Done, stamped by the app the moment it does
+  # (config/automations/stamp-completion.yaml), and cleared if it is reopened.
+  # Only an admin may correct it by hand.
+  - id: 21
+    name: completed_at
+    label: Completed
+    type: datetime
+  # Ticked when whoever asked for the task needs it fast: a request sent
+  # from the request form, or a task the team flags.
+  - id: 22
+    name: urgent
+    label: Urgent
+    type: checkbox
+    default: false
+  # Who asked for the task from the request form, to answer her: her address,
+  # typed by a visitor or filled in from a signed-in person's account.
+  - id: 23
+    name: requested_by
+    label: Requested by
+    type: email
+
+views:
+  - id: tasks_open
+    name: Open tasks
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: tasks_all
+    name: All tasks
+    sorts:
+      - { field: ref, direction: desc }
+  - id: tasks_by_project
+    name: By project
+    sorts:
+      - { field: due_date, direction: asc }
+    groupBy:
+      field: project
+  # The reader's own open tasks: the same view serves every person their own.
+  - id: tasks_mine
+    name: My tasks
+    filters:
+      and:
+        - { field: assignee, operator: equals, value: $currentUser.id }
+        - { field: status, operator: notEquals, value: Done }
+    sorts:
+      - { field: due_date, direction: asc }
+
+# The team reads and edits tasks; only an admin deletes one. A guest reads
+# them and writes nothing. The completion time is the app's to write
+# (config/automations/stamp-completion.yaml); only an admin corrects it.
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: last_edited_by, read: [admin, member] }
+    - { field: mark_done, read: [admin, member] }
+    - { field: completed_at, write: [admin] }
+
+aiAccess:
+  description: >-
+    The team's tasks: each has a title, a status (To do, In progress, Done),
+    an assignee, a due date, a priority and the project it belongs to. Use this
+    when the user asks what is due, what someone is working on, or what is
+    left in a project.
+  operations:
+    - list
+    - read
+    - create
+    - update

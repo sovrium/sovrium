@@ -41,6 +41,7 @@ import { Effect } from 'effect'
 import { StorageService } from '@/application/ports/services'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
+import { cleanRichTextValues } from '@/domain/models/app/tables/record-write-values-validation'
 import { assetFileName } from '@/domain/models/seed'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { mergeKeyEqualsSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
@@ -69,6 +70,20 @@ export const withKey = (
   key: string,
   id: string | number
 ): SeedKeyIndex => new Map([...index, [indexKey(table, key), id] as const])
+
+/**
+ * A copy of `index` that also knows every `table.key` of `entries`, copied once
+ * however many there are: a table's rows each adding their own key to a fresh
+ * copy made a seed of a few thousand rows quadratic. Never mutates its input.
+ */
+export const withKeys = (
+  index: SeedKeyIndex,
+  table: string,
+  entries: ReadonlyArray<readonly [key: string, id: string | number]>
+): SeedKeyIndex =>
+  entries.length === 0
+    ? index
+    : new Map([...index, ...entries.map(([key, id]) => [indexKey(table, key), id] as const)])
 
 /** The id this run recorded for `table.key`, or `undefined`. */
 export const idOfKey = (
@@ -344,7 +359,11 @@ export interface SeedRowTarget {
   readonly key?: string
 }
 
-/** Resolve every field of one row, threading the key index through. */
+/**
+ * Resolve every field of one row, threading the key index through. A
+ * `rich-text` value comes out cleaned by the one sanitiser, as the records API
+ * stores it, so every seed mode writes and compares the cleaned value.
+ */
 export const resolveSeedFields = (
   context: SeedResolveContext,
   index: SeedKeyIndex,
@@ -361,6 +380,11 @@ export const resolveSeedFields = (
     const resolved = await resolveSeedValue(context, carried, value, target)
     return { value: [name, resolved.value] as const, index: resolved.index }
   }).then((resolved) => ({
-    value: Object.fromEntries(resolved.value),
+    value: {
+      ...cleanRichTextValues(
+        findConfig(context.tables, row.table)?.fields ?? [],
+        Object.fromEntries(resolved.value)
+      ),
+    },
     index: resolved.index,
   }))

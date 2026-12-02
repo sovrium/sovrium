@@ -56,6 +56,21 @@ const firstLineOf = (value: unknown): string | undefined => {
   return line === undefined || line === '' ? undefined : line
 }
 
+/** The first title field holding a value, or `undefined` for a record holding none. */
+const namedByFields = (
+  fields: readonly TitleCandidateField[] | undefined,
+  record: Readonly<Record<string, unknown>>
+): string | undefined =>
+  recordTitleFields(fields)
+    .map((name) => firstLineOf(record[name]))
+    .find((line) => line !== undefined)
+
+/** A record's id as text, or the empty string for a record that carries none. */
+const idOf = (record: Readonly<Record<string, unknown>>): string => {
+  const { id } = record
+  return id === undefined || id === null ? '' : String(id)
+}
+
 /**
  * What a record is called: the first title field holding a value, else its
  * `id`, else the empty string for a record that has neither (one the sheet has
@@ -64,11 +79,23 @@ const firstLineOf = (value: unknown): string | undefined => {
 export const recordTitleOf = (
   fields: readonly TitleCandidateField[] | undefined,
   record: Readonly<Record<string, unknown>>
+): string => namedByFields(fields, record) ?? idOf(record)
+
+/**
+ * What a record SHEET is headed by: the first title field holding a value, as
+ * {@link recordTitleOf}; a record holding no text value is named by what it is
+ * and which one, its table's singular `noun` and its id (« Quote 3 »), since a
+ * bare number says nothing about what is open. A link's title would name
+ * another record and a choice a category, so neither heads it. With no noun,
+ * or no id yet, the rule is {@link recordTitleOf}'s.
+ */
+export const recordSheetTitleOf = (
+  fields: readonly TitleCandidateField[] | undefined,
+  record: Readonly<Record<string, unknown>>,
+  noun: string | undefined
 ): string => {
-  const named = recordTitleFields(fields)
-    .map((name) => firstLineOf(record[name]))
-    .find((line) => line !== undefined)
+  const named = namedByFields(fields, record)
   if (named !== undefined) return named
-  const { id } = record
-  return id === undefined || id === null ? '' : String(id)
+  const id = idOf(record)
+  return noun === undefined || noun === '' || id === '' ? id : `${noun} ${id}`
 }

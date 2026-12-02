@@ -25,9 +25,9 @@ import { CHART_AXIS_TICK_FILL } from '@/presentation/design/chart-default-classe
 import { categoryTooltip } from './category-tooltip'
 import { categoryConfig, categoryKey, chartColorVar, paletteColor, seriesKey } from './chart-config'
 import { ChartFrame } from './chart-frame'
+import type { ChartConfig } from '../parts/chart-primitives'
 import type { ChartTooltipConfig } from './chart-canvas-types'
 import type { CategoryDatum } from './chart-series-shared'
-import type { ChartConfig } from '../parts/chart-primitives'
 import type { ReactElement } from 'react'
 
 export interface PolarChartProps {

@@ -73,6 +73,7 @@ import {
 import {
   joinPresence,
   presenceChannel,
+  watchPresence,
   type PresenceMembership,
 } from '@/infrastructure/realtime/presence-manager'
 import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
@@ -225,8 +226,17 @@ export async function handlePresence(
   // timeout, client navigation/abort, revocation). The channel is namespaced
   // by `app.name` so two apps holding presence on the same page path never
   // observe each other's join/leave traffic.
+  //
+  // A read-only key watches without joining: it reads the snapshot and the
+  // page's later `join` / `leave` events, but its owner is never registered,
+  // listed or announced because of it. Presence is something other people
+  // read, so an unattended client holding a read key never shows her on a
+  // page she is not looking at.
   const appId = app.name
-  const membership = joinPresence({ appId, connectionId, pagePath, entry })
+  const membership =
+    session.apiKeyScope?.access === 'read'
+      ? watchPresence({ appId, pagePath })
+      : joinPresence({ appId, connectionId, pagePath, entry })
 
   return openPresenceStream({
     c,

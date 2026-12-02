@@ -37,13 +37,16 @@
  */
 
 import { Effect } from 'effect'
+import { afterCommit } from '@/application/ports/contracts/after-commit'
+import { refinementRequesterOf } from '@/application/ports/contracts/refinement-requester'
 import { signalAiComputeWritePhase } from '@/application/use-cases/ai/enqueue-refinement'
+import { acceptedProposalsOf } from '@/application/use-cases/ai/proposal-acceptance'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
-import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
-import { triggersOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { applyAiComputeBaseline } from '@/domain/models/app/tables/ai-compute-apply-baseline'
+import { cleanStoredRichTextRow } from '@/domain/models/app/tables/record-transformer-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { hasArmedUpdateTrigger } from './armed-update-trigger'
 import { judgedRowsOf, prepareRuleJudge, refuseUnderRules } from './permissions/business-rule-gate'
 import { storedRowOf } from './record-stored-row'
 import {
@@ -53,8 +56,8 @@ import {
   readReplacedRow,
   type ReplacedAttachment,
 } from './record-update-replaced'
-import { deliverRecordWebhooks, withRecordWebhooks } from './record-webhook-outbox'
-import { checkedWriteValues } from './record-write-values'
+import { asRecordWrite, deliverRecordWebhooks } from './record-webhook-outbox'
+import { checkedWriteValues, writerMaskedChange } from './record-write-values'
 import { updateRecordProgram } from './write-record-programs'
 import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -68,6 +71,7 @@ import type {
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { TriggerRequester } from '@/application/use-cases/automations/resolve-trigger-data'
 import type { TriggerRecordEventInput } from '@/application/use-cases/automations/trigger-record-event'
+import type { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 import type { App } from '@/domain/models/app'
 
 /** A row as the driver returns it: column name → stored value. */
@@ -116,6 +120,8 @@ export interface RecordUpdateInput {
   readonly forgetDerivedVariants: (key: string) => void
   /** The request origin, for the attachment URLs of the echo. */
   readonly origin?: string
+  /** Whether writing a reviewed AI field's waiting proposal accepts it (a person's update door only). */
+  readonly acceptsProposals?: boolean
 }
 
 /**
@@ -203,20 +209,6 @@ export function mergeAiBaseline(
   }
 }
 
-/** Whether a live (not paused) record-update automation targets this table. */
-export function hasArmedUpdateTrigger(
-  { app, tableName }: UpdateScope,
-  pausedNames: ReadonlySet<string>
-): boolean {
-  return (app.automations ?? []).some(
-    (automation) =>
-      isAutomationOperationallyEnabled(automation, pausedNames) &&
-      triggersOfType(automation, 'record').some(
-        (trigger) => trigger.table === tableName && trigger.events.includes('update')
-      )
-  )
-}
-
 /**
  * A write that touched a row: the record as its writer may read it — system
  * fields at the root, the user fields under `fields` (and flat at the root).
@@ -242,46 +234,58 @@ export function flattenUpdatedRecord(updated: WrittenRecord): StoredRow {
  * Resolves to the written record, or `undefined` when the write touched no row.
  */
 export function orchestrateRecordUpdate<E, R, RD = never, RA = never>(
-  input: Pick<RecordUpdateInput, 'app' | 'tableName' | 'fields' | 'isSqlite' | 'requester'> & {
+  input: Pick<
+    RecordUpdateInput,
+    'app' | 'tableName' | 'fields' | 'isSqlite' | 'requester' | 'userRole' | 'userGroups'
+  > & {
     readonly userId: string
-    /** When the update happens, as an ISO 8601 instant. */
-    readonly nowIso: string
+    readonly nowIso: string // when the update happens, as an ISO 8601 instant
   },
   steps: RecordUpdateSteps<E, R, RD, RA>
-): Effect.Effect<WrittenRecord | undefined, E, R | RD | RA> {
+): Effect.Effect<WrittenRecord | undefined, E | DataProtectionBlockedError, R | RD | RA> {
   const { app, tableName } = input
   return Effect.gen(function* () {
     const armed = hasArmedUpdateTrigger(input, yield* steps.loadPausedNames)
     const previous = yield* steps.readRow
-    const judge = yield* steps.authorizeRules(previous, input.fields)
-    const published = applyPublishedAtConvention(input, previous, input.fields, input.nowIso)
+    const sent = yield* writerMaskedChange(input, previous) // a masked text: kept as sent back, refused edited
+    const judge = yield* steps.authorizeRules(previous, sent)
+    const published = applyPublishedAtConvention(input, previous, sent, input.nowIso)
     const fields = mergeAiBaseline(input, published, previous, input.isSqlite)
     // A run reads the links as they stood, so they are read before the write.
     const before =
       armed && previous !== undefined ? yield* steps.readPreviousLinks(previous) : previous
     const written = yield* steps.write(fields, judge)
     const updated = written.value
-    if (armed) {
-      yield* steps.dispatchAutomations({
-        app,
-        tableName,
-        event: 'update',
-        record: isWritten(updated) ? storedRowOf(updated) : {},
-        ...(before === undefined ? {} : { previousRecord: { ...before } }),
-        userId: input.userId,
-        ...(input.requester === undefined ? {} : { requester: input.requester }),
+    // Started once the write committed: at once, or after the enclosing unit's commit.
+    yield* afterCommit(
+      Effect.gen(function* () {
+        if (armed) {
+          yield* steps.dispatchAutomations({
+            app,
+            tableName,
+            event: 'update',
+            record: isWritten(updated) ? storedRowOf(updated) : {},
+            ...(before === undefined
+              ? {}
+              : { previousRecord: { ...cleanStoredRichTextRow(before, { app, tableName }) } }),
+            userId: input.userId,
+            ...(input.requester === undefined ? {} : { requester: input.requester }),
+          })
+        }
+        if (!isWritten(updated)) return
+        yield* steps.deliverWebhooks(written.deliveryIds)
+        // The incoming map for override detection is the caller's own, pre-baseline.
+        yield* steps.signalAiCompute(flattenUpdatedRecord(updated), previous)
+        if (previous !== undefined) {
+          yield* steps.deleteAttachments(collectReplacedAttachments(input, previous, fields))
+        }
       })
-    }
-    if (!isWritten(updated)) return undefined
-    yield* steps.deliverWebhooks(written.deliveryIds)
-    // The incoming map for override detection is the caller's own, pre-baseline.
-    yield* steps.signalAiCompute(flattenUpdatedRecord(updated), previous)
-    if (previous !== undefined) {
-      yield* steps.deleteAttachments(collectReplacedAttachments(input, previous, fields))
-    }
-    return updated
+    )
+    return isWritten(updated) ? updated : undefined
   }).pipe(Effect.withSpan('tables.orchestrate-record-update', { attributes: { tableName } }))
 }
+
+type AutomationDispatch<RA> = (input: TriggerRecordEventInput) => Effect.Effect<void, never, RA>
 
 /** What an update fails with: the read's and the write's own errors, and a business rule's refusal. */
 type UpdateError =
@@ -331,22 +335,29 @@ const updateRulesStep =
  * malformed `email` or `url` refuses the update before the row is read. Fails
  * with that refusal or the write's own errors.
  */
-export function updateRecordVia<RA>(
-  input: RecordUpdateInput,
-  dispatchAutomations: (input: TriggerRecordEventInput) => Effect.Effect<void, never, RA>
-) {
+export function updateRecordVia<RA>(input: RecordUpdateInput, dispatch: AutomationDispatch<RA>) {
   return checkedWriteValues(input.app, input.tableName, input.fields).pipe(
-    Effect.flatMap((fields) => updateCheckedRecord({ ...input, fields }, dispatchAutomations)),
+    Effect.flatMap((fields) => updateCheckedRecord({ ...input, fields }, dispatch)),
     Effect.withSpan('tables.update-record-via', { attributes: { tableName: input.tableName } })
   )
 }
 
-/** {@link updateRecordVia} once its values passed the write value rules. */
-function updateCheckedRecord<RA>(
+/** {@link updateRecordVia} once its values passed the rules, the proposals it accepts read first. */
+function updateCheckedRecord<RA>(input: RecordUpdateInput, dispatch: AutomationDispatch<RA>) {
+  const accepting = input.acceptsProposals === true ? input.userRole : undefined
+  return Effect.flatMap(acceptedProposalsOf({ ...input, userRole: accepting }), (fields) =>
+    updateAcceptingRecord(input, dispatch, fields)
+  )
+}
+
+/** {@link updateCheckedRecord} with the proposals it accepts (`accepted`) decided. */
+function updateAcceptingRecord<RA>(
   input: RecordUpdateInput,
-  dispatchAutomations: (input: TriggerRecordEventInput) => Effect.Effect<void, never, RA>
+  dispatchAutomations: AutomationDispatch<RA>,
+  accepted: ReadonlySet<string>
 ) {
   const { session, app, tableName, recordId } = input
+  const requesterId = refinementRequesterOf(session.userId, input.requester?.id)
   return orchestrateRecordUpdate<UpdateError, UpdateRequirements, RecordWebhookDispatcher, RA>(
     { ...input, userId: session.userId, nowIso: new Date().toISOString() },
     {
@@ -364,9 +375,10 @@ function updateCheckedRecord<RA>(
             ? {}
             : { expectedUpdatedAt: input.expectedUpdatedAt }),
           ...(input.auditContext === undefined ? {} : { auditContext: input.auditContext }),
+          ...(accepted.size === 0 ? {} : { acceptedProposals: [...accepted] }),
           ...(input.linkLists === undefined ? {} : { linkLists: input.linkLists }),
           ...(input.origin === undefined ? {} : { origin: input.origin }),
-        }).pipe(withRecordWebhooks(app, tableName)),
+        }).pipe(asRecordWrite(app, tableName, requesterId, { incoming: input.fields, accepted })),
       dispatchAutomations,
       deliverWebhooks: (deliveryIds) => deliverRecordWebhooks(app, deliveryIds, input.deliveryMode),
       // In the tracked background: the enqueue and its status writes outlive
@@ -375,13 +387,8 @@ function updateCheckedRecord<RA>(
       signalAiCompute: (record, old) =>
         startInTrackedBackground(
           signalAiComputeWritePhase({
-            app,
-            tableName,
-            op: 'update',
-            recordId,
-            incoming: input.fields,
-            old,
-            record,
+            ...{ app, tableName, op: 'update', recordId, incoming: input.fields },
+            ...{ old, record, requesterId, accepted },
           })
         ),
       deleteAttachments: (refs) =>

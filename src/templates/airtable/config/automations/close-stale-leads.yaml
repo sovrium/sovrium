@@ -1,0 +1,35 @@
+# The "Close stale leads" button above the deals grid. A press runs this
+# script as the person who pressed it: every deal still at Lead whose close
+# date has passed moves to Lost, and the run log says how many moved. The
+# write goes through that person's own rules, so nothing she may not edit
+# changes. Edit the code to change what counts as stale.
+name: close-stale-leads
+label: Close stale leads
+description: Move every lead whose close date has passed to Lost.
+enabled: true
+trigger:
+  type: manual
+  label: Close stale leads
+  requiredRole: member
+actions:
+  - name: closeStale
+    type: code
+    operator: runTypescript
+    props:
+      code: |
+        async function execute(context) {
+          const today = new Date().toISOString().slice(0, 10)
+          const done = await context.actions.record.update({
+            table: 'deals',
+            filter: {
+              logic: 'and',
+              conditions: [
+                { field: 'stage', operator: 'equals', value: 'Lead' },
+                { field: 'close_date', operator: 'lessThan', value: today },
+              ],
+            },
+            data: { stage: 'Lost' },
+          })
+          context.log.info(`Moved ${done.updated} stale leads to Lost`)
+          return { moved: done.updated }
+        }

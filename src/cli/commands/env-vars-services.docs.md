@@ -2,33 +2,42 @@
 
 > Every service here is off, local or frugal by default. You opt _out_ of the default posture by setting a variable; you never have to opt in to get a working app.
 
+Every service works with nothing set: files on local disk, email logged, extras off. Set a variable to change one.
+
+```bash
+STORAGE_PROVIDER=s3
+STORAGE_S3_ENDPOINT=https://s3.eu-west-3.amazonaws.com
+SMTP_HOST=smtp.example.com
+```
+
 ## Storage
 
-The backend is operator-controlled, so the same config runs against a local disk in development and object storage in production.
+The same config runs on local disk in development and object storage in production.
 
-| Variable                       | Default              | Description                                                                                                     |
-| ------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `STORAGE_PROVIDER`             | auto                 | `s3`, `local` or `bytea` (PostgreSQL only). Unset selects PostgreSQL bytes on PostgreSQL, local files otherwise |
-| `STORAGE_LOCAL_DIRECTORY`      | `<data dir>/storage` | Upload directory; required for `local`                                                                          |
-| `STORAGE_S3_ENDPOINT`          | —                    | S3-compatible endpoint URL; required for `s3`                                                                   |
-| `STORAGE_S3_BUCKET`            | —                    | Bucket name; required for `s3`                                                                                  |
-| `STORAGE_S3_REGION`            | `us-east-1`          | Region                                                                                                          |
-| `STORAGE_S3_ACCESS_KEY_ID`     | —                    | Access key; required for `s3`                                                                                   |
-| `STORAGE_S3_SECRET_ACCESS_KEY` | —                    | Secret key; required for `s3`                                                                                   |
-| `STORAGE_S3_FORCE_PATH_STYLE`  | `false`              | `true` for MinIO and other path-style endpoints                                                                 |
-| `STORAGE_DEFAULT_ACCESS`       | `private`            | `public` serves every stored file without authentication                                                        |
-| `STORAGE_PUBLIC_PATHS`         | —                    | Comma-separated key prefixes served without authentication; literal prefixes only, wildcards refused at startup |
-| `STORAGE_MAX_FILE_SIZE`        | —                    | Per-file upload cap, in bytes                                                                                   |
-| `STORAGE_MAX_TOTAL_SIZE`       | —                    | Total stored-bytes cap, in bytes                                                                                |
-| `STORAGE_TEMP_CLEANUP_AFTER`   | `86400000`           | Age in milliseconds at which automation temp files become sweepable; `0` disables sweeping                      |
+| Variable                       | Default                         | Description                                                                                                                           |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_PROVIDER`             | auto                            | `s3`, `local` or `bytea` (PostgreSQL only). Unset selects PostgreSQL bytes on PostgreSQL, local files otherwise                       |
+| `STORAGE_LOCAL_DIRECTORY`      | `<data dir>/storage`            | Upload directory; required for `local`                                                                                                |
+| `STORAGE_S3_ENDPOINT`          | —                               | S3-compatible endpoint URL; required for `s3`                                                                                         |
+| `STORAGE_S3_BUCKET`            | —                               | Bucket name; required for `s3`                                                                                                        |
+| `STORAGE_S3_REGION`            | `us-east-1`                     | Region                                                                                                                                |
+| `STORAGE_S3_ACCESS_KEY_ID`     | —                               | Access key; required for `s3`                                                                                                         |
+| `STORAGE_S3_SECRET_ACCESS_KEY` | —                               | Secret key; required for `s3`                                                                                                         |
+| `STORAGE_S3_FORCE_PATH_STYLE`  | `false`                         | `true` for MinIO and other path-style endpoints                                                                                       |
+| `STORAGE_DEFAULT_ACCESS`       | `private`                       | `public` serves every stored file without authentication                                                                              |
+| `STORAGE_PUBLIC_PATHS`         | —                               | Comma-separated key prefixes served without authentication; literal prefixes only, wildcards refused at startup                       |
+| `STORAGE_MAX_FILE_SIZE`        | —                               | Per-file upload cap, in bytes                                                                                                         |
+| `STORAGE_MAX_TOTAL_SIZE`       | —                               | Total stored-bytes cap, in bytes                                                                                                      |
+| `BUCKET_UPLOAD_TIMEOUT_MS`     | `600000`                        | Longest an upload may take to arrive in full, in milliseconds; an upload still arriving after it answers `504`                        |
+| `UPLOAD_SPOOL_MAX_BYTES`       | `536870912`                     | Most bytes uploads still arriving may hold on disk at once; a new upload past it answers `503` with `Retry-After`                     |
+| `UPLOAD_SPOOL_DIR`             | a private directory in `TMPDIR` | Directory uploads wait in while they arrive; created private if missing, and the server refuses to start if another user can reach it |
+| `STORAGE_TEMP_CLEANUP_AFTER`   | `86400000`                      | Age in milliseconds at which automation temp files become sweepable; `0` disables sweeping                                            |
 
-## AI and speech
-
-The AI provider, the chat's limits, conversation retention, document retrieval and speech-to-text have their own page: **Env Vars: AI**. The one AI variable kept here is the routing lever, `ECO_AI_PROVIDER_PRECEDENCE`, under **Ecoconception**.
+AI and speech variables are in **Env Vars: AI**; the routing lever `ECO_AI_PROVIDER_PRECEDENCE` is under Ecoconception below.
 
 ## Email
 
-Email leaves over SMTP by default; `EMAIL_PROVIDER` moves it to the HTTP API of Brevo, Resend or Amazon SES instead. With the default transport and no SMTP host set, email is disabled and sends are logged rather than delivered. There is never a silent fallback to a local mail catcher. The whole message, links included, reaches the terminal only on a server that is strictly local: a loopback origin (`BASE_URL` unset or loopback, on a loopback bind), no reverse proxy declared with `TRUSTED_PROXY_HOPS`, and `NODE_ENV` other than `production`. Anywhere else a sign-in or reset link is a credential written into a log other people read, so one line is logged instead, naming the recipient, the subject and the variable that would deliver it. `SOVRIUM_ALLOW_INSECURE` does not change this. The startup banner warns only when the config makes email load-bearing (a magic link, email codes, required verification, an `email` automation action, or an agent granted `email.send`), so a bare email-and-password app boots quietly on a developer machine. On a public origin it warns as well, since that app's password resets would be dropped.
+Email goes over SMTP; `EMAIL_PROVIDER` switches to the HTTP API of Brevo, Resend or Amazon SES. With no SMTP host, sends are logged, never delivered.
 
 | Variable                      | Default                    | Description                                                                                                                                         |
 | ----------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +48,7 @@ Email leaves over SMTP by default; `EMAIL_PROVIDER` moves it to the HTTP API of 
 | `SMTP_USER`                   | —                          | Authentication username                                                                                                                             |
 | `SMTP_PASS`                   | —                          | Authentication password                                                                                                                             |
 | `SMTP_FROM`                   | `noreply@sovrium.com`      | Sender address                                                                                                                                      |
-| `SMTP_FROM_NAME`              | the app's `name`           | Sender display name                                                                                                                                 |
+| `SMTP_FROM_NAME`              | `displayName`, else `name` | Sender display name                                                                                                                                 |
 | `EMAIL_PROVIDER`              | `smtp`                     | `smtp`, `brevo`, `resend` or `ses`; any other value refuses to start                                                                                |
 | `BREVO_API_KEY`               | —                          | Brevo API key; required for `brevo`                                                                                                                 |
 | `RESEND_API_KEY`              | —                          | Resend API key; required for `resend`                                                                                                               |
@@ -48,15 +57,21 @@ Email leaves over SMTP by default; `EMAIL_PROVIDER` moves it to the HTTP API of 
 | `EMAIL_SES_SECRET_ACCESS_KEY` | —                          | Secret access key that signs SES requests; required for `ses`                                                                                       |
 | `EMAIL_API_URL`               | the provider's own address | Base address of the HTTP transport, for a regional endpoint or a relay; ignored for `smtp`                                                          |
 
-`SMTP_FROM` and `SMTP_FROM_NAME` name the sender on every transport. A provider key alone never switches the transport: only `EMAIL_PROVIDER` does, and a selected transport whose credentials are missing refuses to start, naming the variable. When the provider refuses a message, the email step fails with the provider's name and the HTTP status it answered.
+`SMTP_FROM` and `SMTP_FROM_NAME` apply to every transport. A provider key alone never switches transport: only `EMAIL_PROVIDER` does. The app's emails go out under its `displayName`, else `name`, with no vendor branding; set `SMTP_FROM_NAME` for a different sender name. Operator email recipients are under **Operator emails** in the application and server reference.
 
-A connection that is not TLS from the first byte must upgrade with STARTTLS before the account or the message is sent, unless the SMTP server is on the same machine (`localhost` or a loopback address). A server that does not offer the upgrade (or a network that strips it from the greeting) fails the send instead of receiving the password in clear text. `SMTP_ALLOW_PLAINTEXT=1` lifts the requirement for a relay on a network you control; like the posture flags it is read by value, so remove it to switch it off.
+:::details When email is not delivered, or refuses to start
 
-Every email the instance sends is headed with the app's `name` and carries no vendor branding or copyright line. The sender's display name follows the same rule: `SMTP_FROM_NAME` when it is set, otherwise the app's `name`, and `Sovrium` only when neither is available. Set `SMTP_FROM_NAME` only when the sender should read differently from the app (a team name, say). The same settings carry the operator emails, such as the automation-failure alert. Who receives them, and the two variables that shape that audience (`SOVRIUM_NOTIFY_TO`, `SOVRIUM_NOTIFY_AUTOMATIONS`), are described under **Operator emails** in the application and server reference.
+- **No `SMTP_HOST`.** Sends are logged. The whole message reaches the terminal only on a strictly local server (loopback origin and bind, no `TRUSTED_PROXY_HOPS`, `NODE_ENV` not `production`); elsewhere one line names the recipient, subject and the variable to set. `SOVRIUM_ALLOW_INSECURE` does not change this.
+- **The banner warns** when the app relies on email (magic link, email codes, required verification, an `email` action, an agent with `email.send`), and on a public origin.
+- **A selected transport with missing credentials** refuses to start, naming the variable. A provider refusal fails the email step with its name and HTTP status.
+- **No STARTTLS** on a remote SMTP server fails the send rather than sending the password in clear. `SMTP_ALLOW_PLAINTEXT=1` allows it, for a relay on a network you control. A server on `localhost` needs no upgrade.
+- **Sender names** lose quotes, backslashes, angle brackets and control characters. An automation's `email` step and operator emails use the app's `name`.
+
+:::
 
 ## MCP server
 
-Off by default. The operator mounts the route; the config decides what the tools may touch. There is no credential variable: the endpoint authenticates on the header a request carries, so enabling it requires an auth block and refuses the boot without one. The retired strategy and static-token variables also refuse the boot. The first eight reach the HTTP route only. `sovrium mcp`, the local stdio path, serves a client on your own machine with no route and no credential, and reads exactly one variable of its own, in the last row.
+Off by default. Enabling it requires an `auth` block: the endpoint authenticates on the request's own header. The first eight rows apply to the HTTP route; `MCP_CONFIG_WRITE` applies to the local `sovrium mcp` only.
 
 | Variable                    | Default           | Description                                                                                                                          |
 | --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -70,11 +85,27 @@ Off by default. The operator mounts the route; the config decides what the tools
 | `MCP_CONFIRM_DESTRUCTIVE`   | `true`            | Mark delete tools destructive so clients confirm first                                                                               |
 | `MCP_CONFIG_WRITE`          | `false`           | `sovrium mcp` only: offer the config write tools, when the project is named explicitly. Inert on the HTTP route, which warns at boot |
 
-The reverse direction (your own agents calling tools on someone else's server) is declared with a different family (`MCP_CLIENT_SERVERS`, `MCP_CLIENT_TIMEOUT`, and the per-server `MCP_AUTH_TYPE_{NAME}` / `MCP_AUTH_TOKEN_{NAME}` / `MCP_AUTH_HEADER_{NAME}`, keyed by the server's name), none of which is read here. **Client Mode** covers them.
+The retired strategy and static-token variables refuse the boot. Your own agents calling other servers use `MCP_CLIENT_SERVERS`, `MCP_CLIENT_TIMEOUT` and the per-server `MCP_AUTH_TYPE_{NAME}`, `MCP_AUTH_TOKEN_{NAME}`, `MCP_AUTH_HEADER_{NAME}`: see **Client Mode**.
+
+## SMS gateway, search and video
+
+Each is the operator's own service, reached only once set. A gateway or search service on this machine needs its host in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`.
+
+| Variable                    | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SMS_GATEWAY_URL`           | unset   | The gateway's endpoint, `http` or `https`. Unset, a text message step fails naming it. An `http` gateway carrying a token or a user, or a user and password written in the URL, refuses to start unless it is on this host                                                                                                                                                                                                   |
+| `SMS_GATEWAY_FORMAT`        | `json`  | `json`: a POST of `{ to, from, body }`, with `Authorization: Bearer <token>` when a token is set. `twilio`: a form POST of `To`, `From`, `Body` with HTTP Basic `<user>:<token>`, which Twilio and compatible APIs accept                                                                                                                                                                                                    |
+| `SMS_GATEWAY_TOKEN`         | unset   | The gateway's token; never logged and never kept in a run                                                                                                                                                                                                                                                                                                                                                                    |
+| `SMS_GATEWAY_USER`          | unset   | The account the `twilio` format authenticates as                                                                                                                                                                                                                                                                                                                                                                             |
+| `SMS_FROM`                  | unset   | The sender the messages come from. `twilio` needs it, with the user and the token                                                                                                                                                                                                                                                                                                                                            |
+| `SMS_ALLOWED_COUNTRY_CODES` | unset   | The calling codes a text message step may text, one to four digits each and never beginning with 0, comma separated (`33,32`), or `*` for every destination. A code allows every number that begins with it, so `1` allows the whole North American numbering plan and a short entry allows a whole zone. Unset, a text message step sends nothing and fails naming it; a malformed value refuses to start, naming the entry |
+| `SOVRIUM_AUTH_SMS_PER_HOUR` | `200`   | The most sign-in texts the instance sends in one clock hour (the phone sign-in): a whole number from 1 to 100000, or `unlimited` to remove the cap. When it is reached, sign-in by phone pauses for everyone until the hour turns, second-step codes still go out, the other ways in are unaffected, and the console's security events and the server's log show it. Any other value refuses to start, naming the variable   |
+| `SOVRIUM_SEARCH_URL`        | unset   | Base URL of a SearXNG-compatible service, queried as `<url>/search?q=…&format=json`. Unset, a search step fails naming it; a value that is not an `http` or `https` URL without a query refuses to start. A service on the same machine is reached only once its host is listed in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`                                                                                                    |
+| `VIDEO_ROOM_URL`            | unset   | The video service's address (a Jitsi Meet server, for instance); a room is this address, a slash and the room's name. Unset, no call link is drawn. An address that is not `https`, an `http` address off this host, or a user, password, query or fragment in it refuses to start                                                                                                                                           |
 
 ## Ecoconception
 
-Experience-first defaults you override to opt _in_ to frugality. Eco posture is operator configuration and never appears in the app config.
+Frugality is opt-in, set by the operator, never in the app config.
 
 | Variable                     | Default       | Description                                                   |
 | ---------------------------- | ------------- | ------------------------------------------------------------- |
@@ -87,45 +118,15 @@ Experience-first defaults you override to opt _in_ to frugality. Eco posture is 
 | `ECO_DESIGN_LAYER`           | `on`          | Emit the design-token override layer                          |
 | `ECO_FORM_ANALYTICS`         | `on`          | `off` stops recording form analytics events                   |
 
-Every row above **except the AI precedence one** refuses the boot on a value it does not recognise, naming the variable and listing what it accepts. Leaving a variable unset is untouched by this: it keeps its default. The precedence lever is the one that still resolves an unrecognised value to its default, and `local-only` against an unreachable local model refuses the boot, but only for an app that uses AI.
+An unrecognised value refuses the boot and lists the accepted ones, except for `ECO_AI_PROVIDER_PRECEDENCE`, which falls back to its default. `local-only` with an unreachable local model refuses the boot of an app that uses AI.
 
-## Observability export
+## Observability
 
-Every signal is off unless its own gate is set, and a set-but-malformed value aborts the boot rather than starting a broken exporter. That check is on the **value**, not on the destination: the grammar of what you set is validated, then emitted. What your backend does with what arrives is the backend's business. Two wire protocols carry everything: `SENTRY_DSN` sends errors, and sampled performance transactions, as Sentry envelopes to the DSN's envelope endpoint (`/api/<project_id>/envelope/`); the `OTEL_EXPORTER_OTLP_*` variables send logs, and optionally traces and metrics, as OTLP over HTTP with JSON bodies. Any Sentry-compatible error backend and any OTLP/HTTP JSON log backend can receive them: a receiver needs the envelope endpoint for errors and `POST /v1/logs` for logs, and nothing specific to Sovrium.
-
-**A backend that does not implement an OTLP signal answers its route with a `404`, and the exporter drops the batch silently**: no banner line, no warning, nothing at the default log level. The Sentry protocol and OTLP are families of routes rather than a single switch, so a backend can accept errors and logs while mounting no traces or metrics route at all. Probe the route before trusting the signal:
-
-```bash
-curl -i -X POST <endpoint>/v1/traces -H 'Content-Type: application/json' -d '{}'
-```
-
-A `404` means the route is not mounted and every span you export is discarded. Any other `4xx` means the route exists and is rejecting an empty or unauthenticated body, which is what you want to see.
-
-This is why traces and metrics each have their own gate. The base endpoint arms log export and nothing else; spans and metric datapoints need their own variables. One variable per signal is what lets you run logs against a backend that mounts a logs route without pushing metrics at one that answers `404`, and lets you turn either off without losing the other. **The per-signal variables are used verbatim**: include the path yourself, since nothing is appended for you. A Sovrium app can itself be the receiver: a webhook trigger that declares a telemetry `protocol` serves the envelope and `/v1/logs` routes and turns each report into an automation run, which can store it as an ordinary record (see [Telemetry Ingest](/en/docs/trigger-webhook-telemetry)). Such a receiver mounts no traces or metrics route, so leave those two gates unset when you point an instance at one.
-
-| Variable                              | Default                        | Description                                                                                           |
-| ------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `SENTRY_DSN`                          | unset (off)                    | Gates error reporting                                                                                 |
-| `SENTRY_ENVIRONMENT`                  | `NODE_ENV`, else `development` | Environment label attached to events                                                                  |
-| `SENTRY_TRACES_SAMPLE_RATE`           | unset (off)                    | Performance sampling rate in (0,1]; needs a DSN                                                       |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`         | unset (off)                    | Base OTLP URL. Arms **log export only**                                                               |
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`    | derived from base              | Full logs URL, used verbatim                                                                          |
-| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | unset (off)                    | Arms metric export; the base endpoint alone does not                                                  |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`  | unset (off)                    | Arms trace export; the backend must mount the traces route                                            |
-| `OTEL_EXPORTER_OTLP_HEADERS`          | —                              | Export headers as `k=v,k2=v2`                                                                         |
-| `OTEL_SERVICE_NAME`                   | the app name                   | The service-name resource attribute                                                                   |
-| `OTEL_METRIC_EXPORT_INTERVAL`         | `10000`                        | Metrics poll interval, in milliseconds                                                                |
-| `OTEL_TRACES_SAMPLER`                 | `parentbased_traceidratio`     | Sampler name; an unknown one aborts the boot                                                          |
-| `OTEL_TRACES_SAMPLER_ARG`             | `0.1`                          | Sampling ratio in [0,1] for ratio-based samplers                                                      |
-| `LOG_LEVEL`                           | `info`                         | `debug`, `info`, `warn` or `error`; `SOVRIUM_LOG_FORMAT` in **Env Vars: Hosting** sets the line shape |
-
-**What performance sampling leaves out.** Static-asset requests (`/assets/*` and files such as `.css`, `.js` or images) and the health route (`GET` and `HEAD /api/health`, the readiness probe `?probe=db` included) never produce a performance transaction, whatever `SENTRY_TRACES_SAMPLE_RATE` says, so a load balancer probing the instance every few seconds does not crowd real requests out of your trace quota. Errors on those routes are still reported.
-
-**What an automation run costs the database.** With metric export armed, every automation run, whether started by hand, by a webhook, by a record event or on a schedule, records three histograms labelled with the automation's name: `automation.run.db.statements` (the SQL statements the run issued), `automation.run.db.transactions` (the transactions it opened) and `automation.run.db.catalog_probes` (its lookups in the database's schema catalog). With trace export armed, the run's `automation.run` span carries the same three numbers as `db.query.count`, `db.transaction.count` and `db.catalog_probe.count`. They count the run alone, never the request that started it, so a schedule that fires every second shows what each fire really costs.
+Error reporting, log, trace and metric export, the Prometheus endpoint and `Server-Timing` are in **Env Vars: Observability**.
 
 ## Static builds
 
-Read when generating a static site.
+Read by `sovrium build`.
 
 | Variable                      | Default                          | Description                                                                                             |
 | ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -142,9 +143,7 @@ Read when generating a static site.
 
 ## Development mode
 
-Shows a small panel at the bottom-left of every page: the instance is in development mode, its data is disposable, and here is the account to sign in with, with a button that fills the sign-in form. Off unless explicitly turned on, so a production deployment can never present itself as disposable by accident.
-
-`sovrium dev` sets them for you on every run (the email and the password only when the app declares `auth`, see **The Dev Session**); a hosted demo sets them per app. A value already set wins.
+A panel on every page says the instance is in development mode, its data is disposable, and which account to use. Off unless turned on. `sovrium dev` sets these (see **The Dev Session**); a value already set wins.
 
 | Variable               | Description                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------- |
@@ -154,26 +153,35 @@ Shows a small panel at the bottom-left of every page: the instance is in develop
 | `SOVRIUM_DEV_EMAIL`    | Display-only sign-in email, never sourced from the admin seed                      |
 | `SOVRIUM_DEV_PASSWORD` | Display-only sign-in password, never sourced from the admin seed                   |
 
-Those last two are display-only on purpose: a panel that read the real seeded credentials would publish them the moment someone turned dev mode on for a real instance. With dev mode on behind a public origin, the startup banner prints a warning naming the email every visitor can read. The `SOVRIUM_DEMO_*` names of earlier versions are no longer read.
+Behind a public origin, the banner warns that every visitor sees the email. The old `SOVRIUM_DEMO_*` names are no longer read. Dev mode lets wallet sign-in work locally without `BASE_URL`.
 
-## Map tiles
+## Map tiles and address suggestions
 
-Read by every `map` component. With nothing set, a map draws a neutral grid under its pins and makes no request to any tile server: which provider sees your readers' map views is your decision, never a default.
+With nothing set, a `map` draws a neutral grid and requests no tiles, and address questions with `address.autocomplete` ask no geocoder.
 
 | Variable                | Description                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------- |
 | `MAP_TILES_URL`         | Tile address template over `https://`, containing `{z}`, `{x}` and `{y}`          |
 | `MAP_TILES_ATTRIBUTION` | Attribution line drawn in the corner of every map, as the provider's licence asks |
+| `GEOCODER_URL`          | A Nominatim-compatible search endpoint the server asks for address suggestions    |
 
-A `MAP_TILES_URL` that is not an `https://` address, or that lacks any of the three placeholders, refuses `sovrium start` and `sovrium build` before anything is served, naming the variable. An empty value is the same as unset.
+The server asks the geocoder with the typed text, the form's language and countries, nothing identifying the respondent. Lookups are limited to 30 a minute per form and client address, per server process, and wait 3 seconds at most.
+
+The public OpenStreetMap Nominatim service does not allow suggestions as a person types: use your own or one whose terms allow it.
+
+:::details When map or geocoder settings refuse to start
+
+- **`MAP_TILES_URL`** that is not `https://` or lacks `{z}`, `{x}` or `{y}` refuses `sovrium start` and `sovrium build`. An empty value means unset.
+- **`GEOCODER_URL`** that is not `https://` (or `http://` on `localhost`, `127.0.0.1` or `[::1]`), or carries a query, fragment, user name or password, refuses both, never printing a password. A private address needs its host and port in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`.
+- **A failing geocoder** is answered with fixed words, never its own.
+
+:::
 
 ## Seeding
 
-Read by `sovrium seed` only. A running server never looks at them.
+Read by `sovrium seed` only. `SOVRIUM_SEED_PASSWORD` lets a template ship its accounts without their passwords.
 
 | Variable                | Description                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------------- |
 | `SOVRIUM_SEED_PASSWORD` | Password for every `seed/users.yaml` account that does not give its own                 |
 | `SOVRIUM_SEED_TODAY`    | The day `{{today…}}` resolves against, as `YYYY-MM-DD`; the `--today` flag wins over it |
-
-`SOVRIUM_SEED_PASSWORD` exists so a template can ship its accounts without shipping their passwords: the file names who signs in, and the operator decides the secret at seed time.

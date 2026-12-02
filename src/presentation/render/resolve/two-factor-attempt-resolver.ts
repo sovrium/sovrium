@@ -30,8 +30,10 @@
 import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
 import { servingMountHref } from './auth-form-facts-stamp'
 import { collapseExpiredCodePage } from './two-factor-expired-page'
+import { stampEnrolmentRequirement } from './two-factor-requirement-stamp'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
 
 /** What a code form is told about the sign-in waiting for it (`action._twoFactor`). */
@@ -83,8 +85,19 @@ const withStamp = (tree: unknown, stamp: TwoFactorAttemptStamp): unknown => {
 
 const isCodeForm = (node: unknown): boolean => runs(node, 'verifyTwoFactor')
 
+/**
+ * Resolve one page's two-step forms: its enrolment forms, stamped when the
+ * reader must still enrol (`two-factor-requirement-stamp.ts`), then its code
+ * forms; a page with neither is returned as it was.
+ */
+export const resolvePageTwoFactorAttempt = (
+  page: Page,
+  input: Parameters<typeof resolveCodeForms>[1] & { readonly session?: SessionInfo | undefined }
+): Promise<Page> =>
+  resolveCodeForms(stampEnrolmentRequirement(page, input.app, input.session), input)
+
 /** Resolve one page's code forms; a page without one is returned as it was. */
-export async function resolvePageTwoFactorAttempt(
+async function resolveCodeForms(
   page: Page,
   input: {
     readonly app: App

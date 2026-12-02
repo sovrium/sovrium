@@ -6,7 +6,9 @@
  */
 
 import { Data, Effect } from 'effect'
-import { contrastRatio } from '@/domain/kernel/color/option-chip-color'
+import { contrastRatio } from '@/domain/kernel/color/color-contrast'
+import { isHexColor } from '@/domain/kernel/color/option-chip-color'
+import { WCAG_AA_TEXT_RATIO } from '@/domain/kernel/color/wcag-levels'
 import { DEFAULT_CODE_BLOCK_DARK_THEME } from '@/domain/models/app/design/code-block-service'
 import { logWarning } from '@/infrastructure/logging/logger'
 
@@ -74,9 +76,6 @@ export const loadCodeBlockDarkPalette: Effect.Effect<readonly string[]> = Effect
   Effect.orElseSucceed(() => [])
 )
 
-/** The WCAG floor a token colour is held to against the chrome it is painted on. */
-const CONTRAST_FLOOR = 4.5
-
 /** One channel of a `#RRGGBB` colour, read at offset `at`. */
 const hexChannel = (hex: string, at: number): number => Number.parseInt(hex.slice(at, at + 2), 16)
 
@@ -99,9 +98,9 @@ const blendHex = (from: string, to: string, weight: number): string => {
  * (an alpha hex) is painted as the theme wrote it.
  */
 export const raisedToFloor = (color: string, ground: string, ink: string): string => {
-  if (contrastRatio(color, ground) === undefined) return color
+  if (!isHexColor(color) || !isHexColor(ground)) return color
   const steps = Array.from({ length: 21 }, (_, step) => blendHex(color, ink, step / 20))
-  return steps.find((tone) => (contrastRatio(tone, ground) ?? 0) >= CONTRAST_FLOOR) ?? ink
+  return steps.find((tone) => (contrastRatio(tone, ground) ?? 0) >= WCAG_AA_TEXT_RATIO) ?? ink
 }
 
 /**

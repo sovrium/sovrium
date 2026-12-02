@@ -36,6 +36,8 @@ export interface ShellOptions {
   readonly extra?: string
   /** The phone menu button's name; two sidebars on one page need two names. */
   readonly drawerLabel?: string
+  /** Draw the phone menu button's word beside its icon (`drawer.showLabel`); unset, the icon alone. */
+  readonly drawerShowLabel?: boolean
 }
 
 /** What every folding sidebar block says about how it behaves. */
@@ -56,7 +58,11 @@ const folds = (options: ShellOptions): boolean =>
 /** The `sidebar` component with its shell keys, folding into a drawer on a phone. */
 export const shellSidebar = (options: ShellOptions): BlockNode => ({
   type: 'sidebar',
-  drawer: { below: 'md', label: options.drawerLabel ?? 'Menu' },
+  drawer: {
+    below: 'md',
+    label: options.drawerLabel ?? 'Menu',
+    ...(options.drawerShowLabel === true ? { showLabel: true } : {}),
+  },
   ...Object.fromEntries(
     PASSED.filter((key) => options[key] !== undefined).map((key) => [key, options[key]])
   ),

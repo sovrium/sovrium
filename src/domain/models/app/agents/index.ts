@@ -7,6 +7,7 @@
 
 export { AgentSchema, type Agent, AgentsSchema, type Agents } from './agent'
 export { AgentDefinitionSchema, type AgentDefinition } from './definition'
+export { AgentEmbedSchema, type AgentEmbed } from './embed'
 export { AgentApprovalSchema, type AgentApproval } from './approval'
 export { AgentApprovalEscalationSchema, type AgentApprovalEscalation } from './approval'
 export { AgentCapabilitiesSchema, type AgentCapabilities } from './tools'

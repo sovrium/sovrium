@@ -12,7 +12,6 @@ import {
   ItemListSourceSchema,
   MetaSchema,
   OpenGraphSchema,
-  PreloadItemSchema,
   StructuredDataSchema,
   TwitterCardSchema,
 } from '@/domain/models/app/pages/meta'
@@ -69,7 +68,7 @@ export const section = defineSection({
       slug: 'seo-structured-data',
       title: 'Structured Data & Favicons',
       description:
-        'Emit Schema.org JSON-LD by hand or synthesise it per article, declare favicons for every device, and add preload and DNS-prefetch resource hints.',
+        'Emit Schema.org JSON-LD by hand or synthesise it per article, declare favicons for every device, and see which resource hints the engine writes for a page.',
       keywords: [
         'sovrium',
         'structured data',
@@ -79,8 +78,8 @@ export const section = defineSection({
         'breadcrumbs',
         'favicons',
         'apple touch icon',
-        'preload',
-        'dns-prefetch',
+        'resource hints',
+        'preconnect',
         'customElements',
       ],
       order: 3024,
@@ -91,7 +90,6 @@ export const section = defineSection({
         ItemListSourceSchema,
         FaviconsConfigSchema,
         FaviconItemSchema,
-        PreloadItemSchema,
         CustomElementSchema,
       ],
       stories: [

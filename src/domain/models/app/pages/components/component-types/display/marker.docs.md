@@ -2,25 +2,25 @@
 
 > The `marker` component is a marker line inside a thread or a list: a status, a system note, a labelled break.
 
-A conversation is not only turns. It has dates that break it up, people who join, a reply being written, a ticket it came from. A `marker` is that line: quieter than a message, inline with the thread, and read for what it is. Reference: shadcn/ui Marker.
+A `marker` is a quiet line inside a thread: a date break, someone joining, a reply being written. `content` is required. Reference: shadcn/ui Marker.
+
+Use it between `message` turns in a `message-scroller`, where it reads as part of the conversation without being a turn of its own.
 
 ```yaml
 components:
   - type: marker
     content: Yesterday
-    variant: separator
+    variant: separator # centred between two rules
   - type: marker
     content: Léa Moreau joined the thread
-    icon: user-plus
+    icon: user-plus # a decorative Lucide icon
   - type: marker
     content: Generating a reply
-    live: true
+    live: true # announced when it changes
   - type: marker
     content: Opened from ticket 4821
-    href: /tickets/4821
-    variant: border
+    href: /tickets/4821 # the whole line is a link
+    variant: border # a rule under the words
 ```
 
 <!-- sovrium:options type:marker -->
-
-`content` is required. `icon` names a Lucide icon drawn before the words; it is decorative and hidden from assistive technology. `variant: separator` centres the words between two rules that span the column (the dated break of a thread), and `variant: border` draws a rule under them. `live: true` makes the marker a status region, so a line that changes while the reader watches is announced. `href` turns the whole marker into a link named by its words.

@@ -1,10 +1,14 @@
 # Template Helpers
 
-> Every helper you can call inside `{{ }}`, with its arguments and an example, and how a value is escaped for the place it lands: an HTML body, an SVG or Word file, a URL, a JSON body or plain text.
+> Every helper you can call inside `{{ }}`, with its arguments and an example: text, numbers, dates, lists, logic, encoding and types.
 
-Helpers transform a value where it is written. They work in every template Sovrium renders: an action prop (`subject: 'Order {{uppercase trigger.data.ref}}'`), an email body, and the templates of document and email actions (HTML, SVG, Word, plain text). The same names behave the same way everywhere; only the escaping around them changes with the output.
+Helpers transform a value where you write it: in an action prop, an email body, or a document template. The same names work everywhere.
 
-The helpers that exist only in a document or email template (`pageBreak`, `image`, `qrcode` and `t`), together with partials, layouts, Word templates and templates stored in a bucket, are described in Document Template Helpers.
+```yaml
+subject: 'Order {{uppercase trigger.data.ref}} due {{formatDate trigger.data.due "dd MMMM yyyy"}}'
+```
+
+Helpers that exist only in a document or email template (`pageBreak`, `image`, `qrcode`, `t`) are in **Document Template Helpers**. How a value is encoded for an HTML body, a URL or a JSON body is in **Template Escaping**.
 
 ## Calling a helper
 
@@ -17,36 +21,16 @@ The helpers that exist only in a document or email template (`pageBreak`, `image
 | A helper in a block | `{{#each (chunk labels 3)}}…{{/each}}`                       |
 | A helper as a test  | `{{#if (gt order.total 100)}}Premium{{else}}Standard{{/if}}` |
 
-- An argument is a path (`trigger.data.name`, `this.city`, `@index` inside `{{#each}}`), a quoted string, a number, `true`/`false`, or a call in parentheses.
-- A path that resolves to nothing renders as an empty string, never as `undefined`.
-- `{{now}}` and `{{today}}` take no value. Passed to another helper they must be wrapped in parentheses (`{{formatDate (now) "yyyy-MM-dd"}}`), or they are read as a variable that does not exist, and the expression renders empty.
-- The template language's own block helpers are always there: `{{#each}}` (with `@index`, `@first`, `@last` and `this`), `{{#if}}`/`{{else}}`, `{{#unless}}`, `{{#with}}` and `{{lookup}}`. `if` also works inline: `{{if cond "yes" "no"}}`.
-- A misspelled helper is the usual silent failure. In an action prop, a call to a name that is no helper leaves the whole prop as written, braces included; in a document or email template it fails the step, naming the helper. A bare name with no arguments (`{{totl}}`) is read as a missing value everywhere and renders empty. Several helpers have aliases for exactly this reason; they are listed in the tables below.
+- An argument is a path (`trigger.data.name`, `this.city`, `@index`), a quoted string, a number, `true`/`false`, or a call in parentheses.
+- The block helpers `{{#each}}`, `{{#if}}`/`{{else}}`, `{{#unless}}`, `{{#with}}` and `{{lookup}}` are always there. `if` also works inline: `{{if cond "yes" "no"}}`.
 
-## Escaping: the output decides, not the author
+:::details When a helper renders nothing
 
-A template's own text is never touched. What an expression inserts is encoded for the place it lands, so a value can never change the structure around it: a name like `Dupont & Fils <SARL>` prints as written and never breaks the file. The mode is chosen by where the template is used; you never set it.
+- A path that resolves to nothing renders empty.
+- `{{now}}` and `{{today}}` passed to another helper need parentheses: `{{formatDate (now) "yyyy-MM-dd"}}`. Bare, they render empty.
+- A misspelt helper in an action prop leaves the whole prop as written, braces included. In a document or email template it fails the step, naming the helper. A bare `{{totl}}` renders empty everywhere.
 
-| Where the template is used                                                               | Mode   | A value from an expression is…                                                               | Helpers whose output is kept as is                        |
-| ---------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| An HTML template (PDF, HTML image), an email `template`, the `body` of `email/send`      | `html` | HTML-escaped: `&`, `<`, `>`, `"` and `'`                                                     | `escapeHtml`, `safeHtml`, `pageBreak`, `image`, `qrcode`  |
-| An SVG template, a Word (`.docx`) template                                               | `xml`  | XML-escaped, and characters XML cannot hold (control characters) are removed                 | none                                                      |
-| The plain-text part of an email (`text`), a plain-text template, every other action prop | `text` | inserted unchanged                                                                           | —                                                         |
-| The `url` of an `http` or `webhook/send` step                                            | `url`  | percent-encoded as one path segment or one query value; a `.` or `..` segment fails the step | `urlEncode`, `encodeUri`, `encodeUriComponent`, `urlPath` |
-| A string `body` sent as JSON by an `http` or `webhook/send` step                         | `json` | escaped as the content of a JSON string, only when the expression sits inside quotes         | none                                                      |
-
-Three rules hold in every mode:
-
-- **`{{{triple braces}}}` change nothing on their own.** A value is escaped with `{{value}}` and `{{{value}}}` alike.
-- **`safeHtml` is the only way to keep markup.** `{{{safeHtml note}}}` keeps the formatting of rich text (bold, lists, links) and removes anything unsafe, such as a script, with the same sanitizer the rest of Sovrium uses. It does this in `html` only; in an SVG or Word template its output is escaped as text like any other value, so markup from data never enters those files.
-- **A bare `$env.NAME` is inserted as written.** It is the operator's own configuration, not run data.
-
-Caveats worth knowing before they surprise you:
-
-- **Do not escape a value yourself in an SVG or Word template.** `{{escapeHtml name}}` there is escaped a second time: `Dupont & Fils` prints as `Dupont &amp; Fils`. Drop the helper; the value is escaped already. In HTML it is harmless but redundant.
-- **`escapeHtml` in a plain-text output escapes for real.** In a `text` template or an ordinary prop, nothing else escapes, so `{{escapeHtml value}}` is how you hand HTML-safe text to a system that will place it in a page.
-- **In a URL**, a `url` that is exactly one expression (`'{{steps.list.response.body.next}}'`) is the whole address and is sent as given. For a path of several segments (`owner/repo`, `exports/2026/report.pdf`), use `{{urlPath value}}`: it keeps the slashes, encodes each segment, and fails the step on a `..` segment.
-- **In a JSON body**, an expression outside quotes is inserted unencoded. That is what lets `"items": {{json steps.fetch.result}}` place a whole structure, and it is also why a value from data belongs inside quotes: `"name": "{{trigger.data.name}}"`. An object `body` avoids the question altogether: it is serialised for you. Leave a space between an expression and a closing brace of the JSON (`{{json list}} }`): `}}}` reads as the end of a triple-brace expression, the template no longer compiles, and the body is sent as written.
+:::
 
 ## Text
 
@@ -98,7 +82,7 @@ A value that is not a number makes arithmetic print `NaN` rather than a plausibl
 
 ## Dates
 
-Dates are ISO 8601 instants (`2026-10-08T14:30:00.000Z`). The format tokens (`yyyy`, `MM`, `dd`, `MMMM`, …) and the timezone defaults are listed under Dates in the Automations Overview.
+Dates are ISO 8601 instants (`2026-10-08T14:30:00.000Z`). `timezone` is an IANA name, defaulting to `SOVRIUM_TIMEZONE` (UTC when unset). `locale` is a BCP-47 tag for the name tokens.
 
 | Helper                                                  | Does                                                                                                 | Example                                                    |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -115,6 +99,27 @@ Dates are ISO 8601 instants (`2026-10-08T14:30:00.000Z`). The format tokens (`yy
 | `timestamp v`                                           | The instant as milliseconds since 1970                                                               | `{{timestamp createdAt}}`                                  |
 | `fromTimestamp ms`                                      | Milliseconds since 1970 back to an instant                                                           | `{{fromTimestamp 1767225600000}}`                          |
 
+`formatDate` and `parseDate` accept these tokens. Quote a literal letter: `{{formatDate value "dd MMMM 'at' HH:mm"}}`.
+
+| Token          | Meaning                                                | Example  |
+| -------------- | ------------------------------------------------------ | -------- |
+| `yyyy`         | Year, four digits (alias `YYYY`)                       | `2026`   |
+| `MM`           | Month, two digits                                      | `03`     |
+| `dd`           | Day of month, two digits (alias `DD`)                  | `15`     |
+| `d`            | Day of month, no leading zero (alias `D`), format only | `5`      |
+| `HH`           | Hour, two digits, 24-hour                              | `14`     |
+| `mm`           | Minute, two digits                                     | `05`     |
+| `ss`           | Second, two digits                                     | `09`     |
+| `MMMM` / `MMM` | Month name, full or short, localised, format only      | `March`  |
+| `EEEE` / `EEE` | Weekday name, full or short, format only               | `Sunday` |
+
+:::details When a date renders empty
+
+- Any other token, including the twelve-hour `h` and the AM/PM `A`, renders an empty string.
+- `parseDate` cannot read month or weekday names back.
+
+:::
+
 ## Extraction
 
 | Helper                                 | Does                                                                                  | Example                                          |
@@ -126,7 +131,14 @@ Dates are ISO 8601 instants (`2026-10-08T14:30:00.000Z`). The format tokens (`yy
 | `regex v "pattern" ["flags"]`          | The first capture group of the first match, or the whole match when there is no group | `{{regex subject "INV-(\d+)"}}`                  |
 | `matchAll v "pattern" ["flags"]`       | Every match as a list (the first capture group of each, when there is one)            | `{{join (matchAll body "#(\w+)") ", "}}`         |
 
-The pattern of `regex` and `matchAll` must be a quoted string written in the template; one taken from data is refused. The limits on backtracking patterns are described in the Automations Overview.
+:::details Patterns `regex` and `matchAll` accept
+
+- The pattern must be a quoted string written in the template. One taken from data is refused, and the expression is left as written.
+- At most 256 characters: literals, classes, `\d \w \s`, `.`, anchors, groups, alternation and quantifiers. The flag `i` folds case; `u` and `g` change nothing.
+- A back-reference, look-around, Unicode property or other flag, a text over 32,768 characters, or a spent time budget renders empty (an empty list for `matchAll`).
+- The same rules hold for a `matches` condition and a browser step's `extract.pattern`, where an unreadable pattern stops the config from loading.
+
+:::
 
 ## Lists and objects
 
@@ -173,7 +185,7 @@ A condition holds unless it is `false`, `0`, an empty text, or missing.
 | `urlPath v`                         | A multi-segment path: slashes kept, each segment encoded, a `..` segment refused           | `repos/{{urlPath trigger.data.repo}}` |
 | `base64Encode v` / `base64Decode v` | Base64 of the UTF-8 text, and back                                                         | `Basic {{base64Encode credentials}}`  |
 | `md5 v` / `sha256 v`                | The hexadecimal digest (nothing when the value is missing, never the digest of "")         | `{{sha256 payload}}`                  |
-| `safeHtml v`                        | Sanitised rich text kept as markup in an HTML output (see Escaping)                        | `{{{safeHtml record.note}}}`          |
+| `safeHtml v`                        | Sanitised rich text kept as markup in an HTML output (see Template Escaping)               | `{{{safeHtml record.note}}}`          |
 | `totp v`                            | The current six-digit one-time code (RFC 6238) for the base32 secret it is given           | `{{totp $env.PORTAL_TOTP_SECRET}}`    |
 
 ## Types

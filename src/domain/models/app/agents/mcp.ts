@@ -47,7 +47,7 @@ export const AgentMcpSchema = Schema.Struct({
     Schema.Array(McpServerNameSchema).pipe(
       Schema.annotate({
         description:
-          'The external MCP servers this agent may reach, by the names the operator declared in MCP_CLIENT_SERVERS. An agent that names none is offered no external tool. A name the environment does not declare stops the boot.',
+          "The external MCP servers this agent may reach, by the names the operator declared in MCP_CLIENT_SERVERS. An agent that names none is offered no external tool. An agent naming a server the environment does not declare starts without that server's tools, with a warning.",
         defaultNote: 'none: the agent reaches no external MCP server',
       }),
       Schema.check(Schema.isUnique({ message: 'mcp.servers must not name the same server twice' }))

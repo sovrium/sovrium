@@ -1,0 +1,199 @@
+# The leads the studio receives. Each one arrives by capture-lead (the
+# website's contact form, the enquiry form, or a run by hand), or is typed in
+# or imported, in which case complete-lead scores and routes it as soon as it
+# is saved. The workflows write what a person never types: the score, the
+# verdict, the team, the routing note, the CRM export, the sector and the
+# stamps; the field rules at the foot of this file keep them out of every
+# hand edit, the New lead sheet and the records API included.
+id: 1
+name: leads
+label: Lead
+labelPlural: Leads
+fields:
+  # The company comes first: it names the lead everywhere, the drawer's title
+  # included.
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+  # The plan the visitor picked on the form. The switch reads it.
+  - id: 4
+    name: plan
+    label: Plan
+    type: single-select
+    required: true
+    options:
+      - Solo
+      - Team
+      - Studio
+    default: Solo
+  # The budget in euros the visitor gave. The code step reads it.
+  - id: 5
+    name: budget
+    label: Budget
+    type: currency
+    currency: EUR
+    precision: 0
+  - id: 6
+    name: message
+    label: Message
+    type: long-text
+  # 0 to 100, computed by the code step: written by the workflow, never by hand.
+  - id: 7
+    name: score
+    label: Score
+    type: integer
+  # Which side of the two-way condition the lead took: Qualified for a score of
+  # 50 or more, Nurture otherwise.
+  - id: 8
+    name: verdict
+    label: Verdict
+    type: single-select
+    options:
+      - Qualified
+      - Nurture
+  # Which case of the switch handled the lead, one per plan.
+  - id: 9
+    name: team
+    label: Team
+    type: single-select
+    options:
+      - Sales
+      - Partnerships
+      - Self-serve
+  # New until someone works the lead. Not required, so a CSV with no Status
+  # column imports, every row New.
+  - id: 10
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - New
+      - Contacted
+      - Won
+      - Lost
+    default: New
+  # Who took the lead on. Empty means nobody has claimed it yet: the
+  # claim-reminder workflow checks this fifteen minutes after a qualified lead
+  # arrives.
+  - id: 11
+    name: owner
+    label: Owner
+    type: user
+  - id: 12
+    name: received_at
+    label: Received
+    type: datetime
+  - id: 13
+    name: reminded_at
+    label: Reminded
+    type: datetime
+  # The team and the verdict in one line, "Partnerships · Qualified": a merge
+  # step of capture-lead joins what its switch and its condition decided.
+  - id: 14
+    name: routing_note
+    label: Routing
+    type: single-line-text
+  # What the lead wants, in one line, written by the AI model from the
+  # message once the lead exists. Without an AI provider (AI_PROVIDER) nothing
+  # fails: the field holds a plain first draft and says so, which is why only
+  # an admin reads it (see the field rules below).
+  - id: 15
+    name: summary
+    label: Summary
+    type: ai-generate
+    sourceFields: [message]
+    prompt: 'In one short sentence for a design studio, say what this enquiry asks for and why: {{message}}'
+    temperature: 0
+  # The company's sector, as the enrichment API answers it (ENRICHMENT_API_URL).
+  - id: 16
+    name: sector
+    label: Sector
+    type: single-line-text
+  # The lead as the XML document the studio's CRM imports, written by
+  # capture-lead once the lead is qualified.
+  - id: 17
+    name: crm_xml
+    label: CRM export (XML)
+    type: long-text
+  # When the discovery call is: booked from the studio's booking page (the
+  # poll-bookings workflow) or from this lead (Book a discovery call).
+  - id: 18
+    name: call_booked_at
+    label: Discovery call
+    type: datetime
+  # When the client's project folder was opened on the studio's file server,
+  # by the open-project-folders workflow, the night after the lead is Won.
+  - id: 19
+    name: folder_opened_at
+    label: Project folder
+    type: datetime
+  # When someone last pressed Score again. Writing it is what starts the
+  # scoring (complete-lead watches it), because the score itself is written
+  # by the workflows alone.
+  - id: 22
+    name: rescore_requested_at
+    label: Score asked
+    type: datetime
+
+views:
+  - id: leads_all
+    name: All leads
+    isDefault: true
+    sorts:
+      - { field: received_at, direction: desc }
+  - id: leads_qualified
+    name: Qualified
+    filters:
+      and:
+        - { field: verdict, operator: equals, value: Qualified }
+    sorts:
+      - { field: score, direction: desc }
+  - id: leads_nurture
+    name: Nurture
+    filters:
+      and:
+        - { field: verdict, operator: equals, value: Nurture }
+    sorts:
+      - { field: received_at, direction: desc }
+  - id: leads_by_team
+    name: By team
+    sorts:
+      - { field: received_at, direction: desc }
+    groupBy:
+      field: team
+
+# The assistant reads the leads to answer the team (see config/agents/), and
+# an AI client the team connects over MCP lists them.
+aiAccess: true
+
+# The team works the leads; only an admin deletes one. The fields the
+# workflows write are written by the workflows alone: a person, admin or
+# member, edits the lead's own facts, its status, its owner and its call. The
+# AI summary is read by an admin only, since without a provider it holds the
+# engine's note on what to set rather than a summary.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: score, read: authenticated, write: [admin] }
+    - { field: verdict, read: authenticated, write: [admin] }
+    - { field: team, read: authenticated, write: [admin] }
+    - { field: routing_note, read: authenticated, write: [admin] }
+    - { field: crm_xml, read: authenticated, write: [admin] }
+    - { field: sector, read: authenticated, write: [admin] }
+    - { field: reminded_at, read: authenticated, write: [admin] }
+    - { field: folder_opened_at, read: authenticated, write: [admin] }
+    - { field: summary, read: [admin], write: [admin] }
+    - { field: rescore_requested_at, read: [admin], write: [admin, member] }

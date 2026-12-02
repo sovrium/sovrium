@@ -1,0 +1,133 @@
+# The handheld scanner at the warehouse door posts each count it disagrees
+# with to /api/automations/stock-count/webhook, as JSON:
+#   { "sku": "ACC-TIN-500", "warehouse": "Leeds", "quantity": -1, "note": "…" }
+# The product and the warehouse are found by their SKU and their name, and
+# the difference is recorded as an Adjustment on the ledger. A body missing
+# one of the three, a quantity that is not a whole number, or a SKU or a
+# warehouse the app does not know, is refused with 422 and the reason.
+#
+# A count moves the stock figures every page reads, so the hook answers only
+# a caller holding the scanner's token: set STOCK_SCANNER_TOKEN to a long
+# random string on the server, and configure the scanner to send it as
+# `Authorization: Bearer <token>`. Until the variable is set, every call is
+# refused.
+name: stock-count
+label: Scanner count — record the adjustment
+description: Turn a count posted by the warehouse scanner into an Adjustment on the ledger.
+enabled: true
+trigger:
+  type: webhook
+  method: [POST]
+  auth: { type: bearer, token: $env.STOCK_SCANNER_TOKEN }
+  rateLimit: { maxRequests: 60, windowSeconds: 60 }
+actions:
+  - name: product
+    type: record
+    operator: list
+    props:
+      table: products
+      filter:
+        logic: and
+        conditions:
+          - { field: sku, operator: equals, value: '{{trigger.data.body.sku}}' }
+      limit: 1
+  - name: warehouse
+    type: record
+    operator: list
+    props:
+      table: warehouses
+      filter:
+        logic: and
+        conditions:
+          - { field: name, operator: equals, value: '{{trigger.data.body.warehouse}}' }
+      limit: 1
+  # A count naming a SKU or a warehouse the app does not know is answered
+  # 422 with the reason, so the scanner can show it; nothing is recorded.
+  - name: known
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        # A body that is not JSON, or that lacks a part, reaches the steps
+        # above with empty values: say what is missing before anything else.
+        - name: Missing part
+          condition:
+            logic: or
+            conditions:
+              - field: '{{trigger.data.body.sku}}'
+                operator: isEmpty
+              - field: '{{trigger.data.body.warehouse}}'
+                operator: isEmpty
+              - field: '{{trigger.data.body.quantity}}'
+                operator: isEmpty
+          actions:
+            - name: refuseIncomplete
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: incomplete_count
+                  message: 'The body must be JSON with sku, warehouse and quantity. Nothing was recorded.'
+        # The quantity must be a whole number of units, with a minus for a
+        # shortfall: -1, 0, 12. A quantity that is not a whole number
+        # ("twelve", 1.5, true, a stray minus or a space) takes this path and
+        # is refused, so nothing but a count of units reaches the ledger.
+        - name: Quantity not a whole number
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.quantity}}'
+                operator: matches
+                value: '[^0-9-]|.-|^-?$'
+          actions:
+            - name: refuseQuantity
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: invalid_quantity
+                  message: 'The quantity must be a whole number, such as -1 or 12; {{trigger.data.body.quantity}} is not. Nothing was recorded.'
+        - name: Unknown SKU
+          condition:
+            conditions:
+              - field: '{{steps.product.records}}'
+                operator: isEmpty
+          actions:
+            - name: refuseSku
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: unknown_sku
+                  message: 'No product has the SKU {{trigger.data.body.sku}}. Nothing was recorded.'
+        - name: Unknown warehouse
+          condition:
+            conditions:
+              - field: '{{steps.warehouse.records}}'
+                operator: isEmpty
+          actions:
+            - name: refuseWarehouse
+              type: webhook
+              operator: response
+              props:
+                status: 422
+                body:
+                  error: unknown_warehouse
+                  message: 'No warehouse is called {{trigger.data.body.warehouse}}. Nothing was recorded.'
+        - name: Known product and warehouse
+          actions:
+            - name: recordAdjustment
+              type: record
+              operator: create
+              props:
+                table: movements
+                data:
+                  product: '{{steps.product.record.id}}'
+                  warehouse: '{{steps.warehouse.record.id}}'
+                  kind: Adjustment
+                  quantity: '{{trigger.data.body.quantity}}'
+                  moved_at: '{{today}}'
+                  note: '{{trigger.data.body.note}}'

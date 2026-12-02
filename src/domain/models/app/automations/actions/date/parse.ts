@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { isValidTimezone, PatternProp, TimezoneProp } from './props'
 
 /**
@@ -41,7 +41,7 @@ import { isValidTimezone, PatternProp, TimezoneProp } from './props'
  * in `domain/kernel/format/date-tokens.ts`.
  */
 export const DateParseActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

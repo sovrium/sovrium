@@ -31,12 +31,23 @@ export const RecordTriggerSchema = Schema.Struct({
     Schema.annotate({ description: 'Name of the table to watch for record events' }),
     Schema.check(Schema.isMinLength(1))
   ),
-  events: Schema.Array(Schema.Literals(['create', 'update', 'delete', 'restore'])).pipe(
+  events: Schema.Array(Schema.Literals(['create', 'update', 'delete', 'restore', 'enter'])).pipe(
     Schema.annotate({
       description:
-        'Record events that trigger this automation. `restore` fires when a deleted record is brought back from the trash, once per record restored; it is not a `create`, so an automation that greets new records does not run again for one that already existed.',
+        "Record events that trigger this automation. `restore` fires when a deleted record is brought back from the trash, once per record restored; it is not a `create`, so an automation that greets new records does not run again for one that already existed. `enter` fires when a write brings a record into the `view` the trigger names: created, updated or restored so that it matches the view's filter when it did not before. It needs `view`.",
     }),
     Schema.check(Schema.isMinLength(1))
+  ),
+  view: Schema.optional(
+    Schema.Union([
+      Schema.Finite,
+      Schema.String.pipe(Schema.check(Schema.isPattern(/^[a-z0-9_-]+$/))),
+    ]).pipe(
+      Schema.annotate({
+        description:
+          "The view of `table` whose filter the `enter` event watches. A record enters it when a write makes it match the view's filter and it did not match before; a record staying in the view, or leaving it, starts nothing. Judged on writes only: a filter on a relative date does not fire as time passes.",
+      })
+    )
   ),
   watchFields: Schema.optional(
     Schema.Array(Schema.String).pipe(
@@ -46,6 +57,16 @@ export const RecordTriggerSchema = Schema.Struct({
   ),
   condition: Schema.optional(ConditionGroupSchema),
 }).pipe(
+  Schema.check(
+    Schema.makeFilter(({ events, view }) => {
+      const enters = events.includes('enter')
+      if (enters && view === undefined)
+        return 'the "enter" event needs "view", the view a record enters'
+      if (!enters && view !== undefined)
+        return '"view" is read by the "enter" event alone: add it to "events"'
+      return true
+    })
+  ),
   Schema.annotate({
     identifier: 'RecordTrigger',
     title: 'Record Trigger',

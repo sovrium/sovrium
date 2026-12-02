@@ -9,7 +9,9 @@ import { Effect } from 'effect'
 import {
   AiService,
   type AiError,
+  type ChatInput,
   type ChatMessage,
+  type ChatReply,
   type ChatToolCall,
 } from '@/application/ports/services/ai-service'
 import {
@@ -60,7 +62,12 @@ export interface AgentLoopInput {
   readonly maxSteps: number
   readonly submitPolicy: BrowserSendGate
   readonly stepTimeoutMs: number
-  readonly model?: string
+  /**
+   * How each request asks the model, when it is metered for a declared
+   * agent: a call refused by the agent's day ends the loop with that refusal.
+   * Unset (the automation step), the provider is asked directly.
+   */
+  readonly callModel?: ((request: ChatInput) => Effect.Effect<ChatReply, AiError>) | undefined
 }
 
 /** How the loop ended. */
@@ -136,8 +143,17 @@ const observe = (session: BrowserSession) =>
     )
   )
 
-/** A model that cannot take part: no provider, or one that cannot call tools. */
+/** A model that cannot take part: no provider, one that cannot call tools, or a refused call. */
 const aiFailure = (progress: AgentProgress, error: Readonly<AiError>): AgentEnd => {
+  if (error._tag === 'AgentCallRefused') {
+    const code =
+      error.reason === 'budget-exhausted'
+        ? 'agent_daily_budget_exhausted'
+        : error.reason === 'budget-unreadable'
+          ? 'agent_daily_budget_unavailable'
+          : 'agent_disabled'
+    return failed(progress, code, `${code}: ${error.message}`)
+  }
   const toolless =
     error._tag === 'AiConfigError' ||
     (error._tag === 'AiProviderError' &&
@@ -270,8 +286,7 @@ const askModel = (
   lastTurn: readonly ChatMessage[]
 ) =>
   Effect.gen(function* () {
-    const ai = yield* AiService
-    return yield* ai.chat({
+    const request: ChatInput = {
       messages: [
         { role: 'system', content: systemPrompt(input) },
         { role: 'user', content: goalMessage(input, progress) },
@@ -282,8 +297,10 @@ const askModel = (
         output: input.output,
       }),
       temperature: 0,
-      ...(input.model === undefined ? {} : { model: input.model }),
-    })
+    }
+    if (input.callModel !== undefined) return yield* input.callModel(request)
+    const ai = yield* AiService
+    return yield* ai.chat(request)
   })
 
 /** The turn the next request carries: the calls, their results, the page after the last. */

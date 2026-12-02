@@ -221,7 +221,7 @@ export const prototypeStoreOf = (
         return account === undefined ? [] : [[role, { ...account }] as const]
       })
     ),
-    views: pages.map(prototypeViewOf),
+    views: pages.map((page) => prototypeViewOf(app, page)),
     language: languageOf(app),
     landings: landingsOf(app),
   }

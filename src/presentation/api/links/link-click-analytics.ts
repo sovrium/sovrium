@@ -31,11 +31,7 @@ import {
   profiledProperties,
   resolveAnalyticsProfile,
 } from '@/domain/models/app/analytics/analytics-profile-service'
-import {
-  requestDeclinesTracking,
-  resolvePrivacySignals,
-} from '@/domain/models/app/analytics/privacy-signals-service'
-import { resolveSessionTimeout } from '@/domain/models/app/analytics/session-timeout-service'
+import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-signals-service'
 import { PROXY_COUNTRY_HEADERS, parseAcceptLanguage } from '@/domain/models/app/links/link-resolver'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
@@ -163,8 +159,7 @@ export const recordClick = (
 ): void => {
   if (!analyticsEnabled(app)) return
   // `DNT: 1` or `Sec-GPC: 1`: a click or a QR scan alike stores nothing
-  if (requestDeclinesTracking(resolvePrivacySignals(app.analytics), (name) => c.req.header(name)))
-    return
+  if (requestDeclinesTracking((name) => c.req.header(name))) return
 
   const userAgent = c.req.header('user-agent') ?? ''
   const timeZone = resolveOperatorTimezone(process.env)
@@ -181,7 +176,6 @@ export const recordClick = (
             address: getRequestClientIp(c),
             userAgent,
             timeZone,
-            sessionTimeoutMinutes: resolveSessionTimeout(app.analytics),
             profile: 'full',
           })
         : SHARED_IDENTIFIERS

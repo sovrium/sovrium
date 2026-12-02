@@ -18,6 +18,10 @@
  * ruled row by its relationship alone — in the list's SQL and against a
  * fetched row alike — so every door gives the same answer.
  *
+ * Every lookup decides access from another table, so each is read on the
+ * primary beside a read replica: a person removed from a crew stops seeing
+ * its rows at once, however far behind a replica is.
+ *
  * Every failure fails CLOSED: a leaf whose chain cannot be followed, whose
  * value does not resolve for this reader, or whose lookup faults gets no entry,
  * and a leaf with no entry admits no row. A fault is logged; it is never a 500.
@@ -134,7 +138,11 @@ const columnIds = (
       value: leaf.operator === 'in' && !Array.isArray(value) ? [value] : value,
     } as DataFilter
     const repo = yield* DataSourceRepository
-    const rows = yield* repo.fetchRecords(holder.table, { fields: ['id'], filter: [filter] })
+    const rows = yield* repo.fetchRecords(holder.table, {
+      fields: ['id'],
+      filter: [filter],
+      decidesAccess: true,
+    })
     return rows.map((row) => row['id'])
   })
 

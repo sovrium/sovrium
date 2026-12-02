@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeTableEditorFooterClasses } from '@/presentation/design/table-default-classes'
 
 interface PasteDialogFooterProps {
@@ -22,6 +25,7 @@ export function PasteDialogFooter({ isPasting, onPaste, onCancel }: PasteDialogF
   return (
     <div className={computeTableEditorFooterClasses()}>
       <button
+        {...buttonSlotAttributes('sm')}
         type="button"
         onClick={onCancel}
         className={computeButtonDefaultClasses({ variant: 'secondary', size: 'sm' })}
@@ -29,6 +33,7 @@ export function PasteDialogFooter({ isPasting, onPaste, onCancel }: PasteDialogF
         Cancel
       </button>
       <button
+        {...buttonSlotAttributes('sm')}
         type="button"
         onClick={onPaste}
         disabled={isPasting}

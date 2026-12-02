@@ -1,0 +1,46 @@
+# The page a signed-in person lands on. Until the app has tables it says so,
+# and names the two ways to get some: declare them in config/tables/, or bring
+# them from another tool with `sovrium import`.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Home · Tables Base App
+  description: The tables of this app and the pages that show them.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center border-b border-border px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Home
+          - type: container
+            props:
+              className: flex flex-col gap-1 px-5 py-8
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm font-medium text-foreground
+                content: This app has no tables yet.
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Declare one in config/tables/, or bring yours with sovrium import --pages.

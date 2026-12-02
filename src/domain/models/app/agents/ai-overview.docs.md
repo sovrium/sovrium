@@ -2,11 +2,25 @@
 
 > The whole AI layer is off until one environment variable is set, and the line between what an operator controls and what a schema author declares.
 
-Every AI capability is opt-in and governed by the platform's existing roles and field-level permissions. AI never bypasses the security model, and nothing AI-related runs until `AI_PROVIDER` is set.
+Every AI capability is off until you set `AI_PROVIDER`. Once on, AI goes through the same roles and field permissions as everyone else.
 
-## Operators control infrastructure, schema authors declare intent
+```bash
+AI_PROVIDER=ollama
+AI_BASE_URL=http://localhost:11434
+AI_MODEL=llama3.1
+```
 
-That division mirrors the rest of the platform: which provider answers a call, where embeddings live, and whether the MCP server mounts are operator concerns; which tables an agent may touch and which entities are AI-eligible are schema concerns.
+A cloud provider takes a key instead of a local address:
+
+```bash
+AI_PROVIDER=anthropic
+AI_API_KEY=sk-ant-...
+AI_MODEL=claude-sonnet-4-5
+```
+
+## Who decides what
+
+The operator picks the infrastructure with environment variables. The schema declares what AI may touch.
 
 | Concern                               | Decided by   | Expressed as                                    |
 | ------------------------------------- | ------------ | ----------------------------------------------- |
@@ -30,35 +44,23 @@ That division mirrors the rest of the platform: which provider answers a call, w
 | Agent memory    | Conversation history, knowledge, and persistent learned facts            |
 | MCP integration | Exposes Sovrium as an MCP server, and lets agents consume external tools |
 
-The seven computed field types live on table records and are documented with the other field types, not here.
+The `ai-*` field types are documented with the other field types.
 
-## The master switch
+## When `AI_PROVIDER` is not set
 
-With `AI_PROVIDER` unset or blank, the entire layer is dormant: AI fields skip computation, the chat endpoint answers with a disabled state, agents do not run, and no embedding infrastructure is provisioned. Nothing fails at boot.
+AI fields skip computation, the chat answers with a disabled state, agents do not run and no embeddings are built. The app still starts.
 
-It is **not silent when the app was built to use it**. If the configuration declares an AI surface (an `ai-*` field, an agent, an AI automation action, or an AI component on a page), the startup banner says so:
+If your config declares an AI surface (an `ai-*` field, an agent, an AI automation action or an AI component), the startup banner warns:
 
 ```text
 ⚠ AI disabled — AI_PROVIDER not set (agents are inert, ai-* fields fall back to their baseline)
 ```
 
-An app with no AI surface starts without that line, because nothing about it is degraded. That asymmetry is the point: a warning every app prints is a warning nobody reads.
+A blank value counts as unset.
 
-```bash
-AI_PROVIDER=ollama
-AI_BASE_URL=http://localhost:11434
-AI_MODEL=llama3.1
-```
+## Permissions
 
-```bash
-AI_PROVIDER=anthropic
-AI_API_KEY=sk-ant-...
-AI_MODEL=claude-sonnet-4-5
-```
-
-## There is no privileged AI path
-
-Fields, chat, agents and MCP all funnel through the same authorization layer. An agent inherits its role's permissions; a chat user sees only what their session permits; an MCP client is bounded by its token's role.
+Fields, chat, agents and MCP all pass through the same authorization layer. An agent has its role's permissions. A chat user sees what their session may read. An MCP client is bounded by its token's role.
 
 ## What each capability needs
 

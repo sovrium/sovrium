@@ -8,6 +8,7 @@
 import { useContext, type ReactElement } from 'react'
 import { ClientEntryScript } from '@/presentation/render/page/client-script-paths'
 import { isSchemaAuthoredComponent } from '@/presentation/render/registry/synthesized-component-types'
+import { CLICK_DESTINATION_SOURCE } from '@/presentation/render/scripts/click-destination-script'
 import {
   renderInlineScriptTag,
   renderScriptTag,
@@ -104,9 +105,6 @@ function LanguageSwitcherScripts({
     default: languages.default,
     fallback: languages.fallback ?? languages.default,
     ...(languages.detectBrowser !== undefined ? { detectBrowser: languages.detectBrowser } : {}),
-    ...(languages.persistSelection !== undefined
-      ? { persistSelection: languages.persistSelection }
-      : {}),
   }
 
   return (
@@ -231,16 +229,13 @@ const autoResizeScript = `!function(){function grow(el){el.style.height='auto';e
 /**
  * Click interaction handler (SECURITY: Safe - static code, no user input)
  *
- * `openModal` clears `hidden` / `aria-hidden` off the `[role="dialog"]` panel
- * before focusing it, because a SECOND modal lifecycle exists in the client
- * bundle: `setupModalHandlers` in `src/presentation/client.ts` stamps both
- * attributes on `[role="dialog"]:not([hidden])` when Escape is pressed, and on
- * a `[data-backdrop]` click, and never removes them again. That handler keys on
- * the ARIA role rather than on this enhancer's `[data-modal-container]`
- * contract, so it reaches an enhancer-driven overlay it knows nothing about:
- * the container reopens (its inline `display` is restored here) while the panel
- * inside it stays `hidden` forever, leaving a visible backdrop over an empty
- * screen from the first Escape onward.
+ * A `navigate` or `openUrl` address is followed only when the address rule
+ * admits it (`CLICK_DESTINATION_SOURCE`); anything else is not followed.
+ *
+ * A `[data-click-modal]` press before the overlay islands hydrate is recorded
+ * in `window.__sovriumOpenModals`, which the dialog and drawer islands read on
+ * mount, so a press that lands before the island is drawn still opens it.
+ * Closing belongs to the island; this enhancer never closes an overlay.
  *
  * `submitForm` does not submit a form whose submit button is disabled.
  * `requestSubmit()` ignores a disabled default button, but the engine draws a
@@ -250,12 +245,8 @@ const autoResizeScript = `!function(){function grow(el){el.style.height='auto';e
  * included, to the page's own address and land on an error page. Pressing
  * the disabled button does nothing, and a button elsewhere that submits the
  * form by selector does nothing either.
- *
- * Clearing on open rather than deleting that handler is deliberate — it also
- * serves the older `[data-modal-trigger]` contract, and making open idempotent
- * costs one statement.
  */
-const clickScript = `!function(){var FOCUSABLE='a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';function disclosures(){return document.querySelectorAll("[data-click-toggle-element][aria-controls]")}function syncDisclosures(){var ts=disclosures();for(var q=0;q<ts.length;q++){var g=document.getElementById(ts[q].getAttribute("aria-controls"));if(g)ts[q].setAttribute("aria-expanded",window.getComputedStyle(g).display==="none"||g.hidden?"false":"true")}}function closeDisclosure(){var a=document.activeElement,ts=disclosures();for(var q=0;q<ts.length;q++){var b=ts[q],g=document.getElementById(b.getAttribute("aria-controls"));if(g&&window.getComputedStyle(g).display!=="none"&&(a===b||g.contains(a))){g.style.display="none";b.setAttribute("aria-expanded","false");b.focus();return!0}}return!1}syncDisclosures();function openModal(id){window.__sovriumOpenModals=window.__sovriumOpenModals||{};window.__sovriumOpenModals[id]=true;var c=document.getElementById(id);if(!c)return;c.style.display="";var d=c.querySelector('[role="dialog"]');if(d){d.removeAttribute("hidden");d.setAttribute("aria-hidden","false");d.focus()}}function closeModal(c){if(c.querySelector('[data-pending="true"]'))return;c.style.display="none"}document.addEventListener("click",function(t){var e=t.target.closest("[data-click-animation], [data-click-navigate], [data-click-open-url], [data-click-scroll-to], [data-click-toggle-element], [data-click-submit-form], [data-click-modal], [data-modal-close], [data-backdrop]");if(!e)return;if(e.hasAttribute("data-modal-close")){var mc=e.closest("[data-modal-container]");if(mc)closeModal(mc);return}if(e.hasAttribute("data-backdrop")&&t.target===e){var mc2=e.closest("[data-modal-container]");if(mc2)closeModal(mc2);return}var n=e.getAttribute("data-click-animation"),a=e.getAttribute("data-click-navigate"),c=e.getAttribute("data-click-open-url"),i=e.getAttribute("data-click-open-in-new-tab")==="true",o=e.getAttribute("data-click-scroll-to"),l=e.getAttribute("data-click-toggle-element"),r=e.getAttribute("data-click-submit-form"),m=e.getAttribute("data-click-modal"),s=c||a,d=!!c;if(m){openModal(m)}else if(r){var f=document.querySelector(r),b=f&&f.querySelector("[type=submit]");f&&"FORM"===f.tagName&&!(b&&b.disabled)&&f.requestSubmit()}else if(l){var g=document.querySelector(l);if(g){var h="none"===window.getComputedStyle(g).display;if(h&&g.getAttribute("role")==="dialog"){g.removeAttribute("hidden");g.removeAttribute("aria-hidden")}g.style.display=h?"":"none";if(e.hasAttribute("aria-controls")){e.setAttribute("aria-expanded",h?"true":"false");if(h&&g.getAttribute("role")==="dialog"){var ff=g.querySelector(FOCUSABLE);ff&&ff.focus()}}}}else if(o){var j=document.querySelector(o);j&&j.scrollIntoView({behavior:"smooth",block:"start"})}else if(n&&"none"!==n){var k="animate-click-"+n;if(e.classList.add(k),s){var done=!1;var cb=function(){done||(done=!0,e.classList.remove(k),d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)};e.addEventListener("animationend",cb,{once:!0});setTimeout(cb,300)}else{var cb2=function(){e.classList.remove(k)};e.addEventListener("animationend",cb2,{once:!0});setTimeout(cb2,300)}}else s&&(d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&closeDisclosure())return;if(e.key==="Escape"){var open=document.querySelector('[data-modal-container]:not([style*="display: none"])');if(!open){var all=document.querySelectorAll("[data-modal-container]");for(var i=0;i<all.length;i++){if(all[i].style.display!=="none"){open=all[i];break}}}if(open)closeModal(open)}})}();`
+const clickScript = `!function(){var F=${CLICK_DESTINATION_SOURCE},FOCUSABLE='a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';function disclosures(){return document.querySelectorAll("[data-click-toggle-element][aria-controls]")}function syncDisclosures(){var ts=disclosures();for(var q=0;q<ts.length;q++){var g=document.getElementById(ts[q].getAttribute("aria-controls"));if(g)ts[q].setAttribute("aria-expanded",window.getComputedStyle(g).display==="none"||g.hidden?"false":"true")}}function closeDisclosure(){var a=document.activeElement,ts=disclosures();for(var q=0;q<ts.length;q++){var b=ts[q],g=document.getElementById(b.getAttribute("aria-controls"));if(g&&window.getComputedStyle(g).display!=="none"&&(a===b||g.contains(a))){g.style.display="none";b.setAttribute("aria-expanded","false");b.focus();return!0}}return!1}syncDisclosures();function openModal(id){window.__sovriumOpenModals=window.__sovriumOpenModals||{};window.__sovriumOpenModals[id]=true;var c=document.getElementById(id);if(!c)return;c.style.display="";var d=c.querySelector('[role="dialog"]');if(d){d.removeAttribute("hidden");d.setAttribute("aria-hidden","false");d.focus()}}document.addEventListener("click",function(t){var e=t.target.closest("[data-click-animation], [data-click-navigate], [data-click-open-url], [data-click-scroll-to], [data-click-toggle-element], [data-click-submit-form], [data-click-modal]");if(!e)return;var n=e.getAttribute("data-click-animation"),a=e.getAttribute("data-click-navigate"),c=e.getAttribute("data-click-open-url"),i=e.getAttribute("data-click-open-in-new-tab")==="true",o=e.getAttribute("data-click-scroll-to"),l=e.getAttribute("data-click-toggle-element"),r=e.getAttribute("data-click-submit-form"),m=e.getAttribute("data-click-modal"),s=F(c||a,location.href),d=!!c;if(m){openModal(m)}else if(r){var f=document.querySelector(r),b=f&&f.querySelector("[type=submit]");f&&"FORM"===f.tagName&&!(b&&b.disabled)&&f.requestSubmit()}else if(l){var g=document.querySelector(l);if(g){var h="none"===window.getComputedStyle(g).display;if(h&&g.getAttribute("role")==="dialog"){g.removeAttribute("hidden");g.removeAttribute("aria-hidden")}g.style.display=h?"":"none";if(e.hasAttribute("aria-controls")){e.setAttribute("aria-expanded",h?"true":"false");if(h&&g.getAttribute("role")==="dialog"){var ff=g.querySelector(FOCUSABLE);ff&&ff.focus()}}}}else if(o){var j=document.querySelector(o);j&&j.scrollIntoView({behavior:"smooth",block:"start"})}else if(n&&"none"!==n){var k="animate-click-"+n;if(e.classList.add(k),s){var done=!1;var cb=function(){done||(done=!0,e.classList.remove(k),d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)};e.addEventListener("animationend",cb,{once:!0});setTimeout(cb,300)}else{var cb2=function(){e.classList.remove(k)};e.addEventListener("animationend",cb2,{once:!0});setTimeout(cb2,300)}}else s&&(d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)});document.addEventListener("keydown",function(e){e.key==="Escape"&&closeDisclosure()})}();`
 
 /**
  * Design-toggle runtime (SECURITY: Safe - static code, no user input).

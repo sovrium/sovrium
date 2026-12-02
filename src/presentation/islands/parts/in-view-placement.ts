@@ -48,10 +48,19 @@ export function useInViewPlacement(
     const box = element?.offsetParent
     if (element === null || element === undefined || !(box instanceof HTMLElement)) return
     const anchor = box.getBoundingClientRect()
-    const { width, height } = element.getBoundingClientRect()
+    // The layout size, not the drawn one: a popup still growing into its opening
+    // animation is drawn smaller when this runs, and its full width would overflow.
+    const { offsetWidth: width, offsetHeight: height } = element
     const top = topInView(anchor, height, window.innerHeight)
     const left = clamp(anchor.left, EDGE, Math.max(EDGE, window.innerWidth - EDGE - width))
-    setPlacement({ top: top - anchor.top, left: left - anchor.left, marginTop: 0 })
+    // No transition onto the placement: a popup's duration class, with the CSS
+    // default of transitioning every property, would slide it in from off the screen.
+    setPlacement({
+      top: top - anchor.top,
+      left: left - anchor.left,
+      marginTop: 0,
+      transitionProperty: 'none',
+    })
   }, [panel, remeasure])
   return placement
 }

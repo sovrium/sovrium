@@ -1,0 +1,10 @@
+# One follow-up check opened in place: the request it belongs to, which of
+# its three checks it is and the day it is due. Mark it Done once the
+# customer has been called back.
+type: sheet
+id: follow-ups-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: follow_ups
+title: $record.request_ref

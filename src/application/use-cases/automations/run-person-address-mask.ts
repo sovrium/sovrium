@@ -30,7 +30,7 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { singleUserFieldNames } from './hydrated-field-reference'
-import { maskValues, writeOnlyValuesOfRun } from './run/write-only-values'
+import { maskValues, runValuesToMask } from './run/write-only-values'
 import { lastOutputWithoutAdminOnlyLines } from './run-admin-only-output'
 import type { App } from '@/domain/models/app'
 
@@ -244,11 +244,16 @@ export const lastOutputAsSeenBy = (
 ): unknown => {
   const { automationName, readsWhole, result } = input
   // A write-only value a record step read — or a run it called — is masked for
-  // every reader, the admin included.
-  const lastOutput = maskValues(result.lastOutput, [
-    ...writeOnlyValuesOfRun(app, automationName, result.actions),
-    ...(result.calledWriteOnly ?? []),
-  ])
+  // every reader, the admin included. What the run produced for its caller (a
+  // minted secret, an `$env` value) is the answer, and stays.
+  const lastOutput = maskValues(
+    result.lastOutput,
+    runValuesToMask(
+      app,
+      { automationName, actions: result.actions, called: result.calledWriteOnly ?? [] },
+      { forCaller: true }
+    )
+  )
   if (readsWhole || lastOutput === undefined) return lastOutput
   return lastOutputWithMaskedAddresses(app, automationName, {
     stepNames: Object.keys(result.actions),

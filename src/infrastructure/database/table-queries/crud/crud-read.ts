@@ -8,7 +8,6 @@
 import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { retryOnceOnStaleColumns } from '@/infrastructure/database/sql/catalog-request-cache'
-import { passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { traceDbQuery } from '@/infrastructure/telemetry/db-query-trace'
 import {
@@ -17,7 +16,6 @@ import {
   buildPageClause,
   buildSelectListClause,
   checkDeletedAtColumn as checkDeletedAtColumnHelper,
-  checkAuthorshipColumns,
   type FilterNode,
 } from '../query-helpers/aggregation-helpers'
 import { whereClauseOf } from '../query-helpers/filter-clause-effect'
@@ -33,20 +31,20 @@ import {
   parsePercentileResult,
   rankForPercentiles,
 } from '../query-helpers/percentile-selects'
-import { buildTrashFilters, addTrashSorting } from '../query-helpers/trash-helpers'
+import { projectionWithout } from '../query-helpers/select-list-omission'
+import { buildValueCountSelects, parseValueCountResult } from '../query-helpers/value-count-selects'
 import { wordSearchRelevance } from '../query-helpers/word-search-fragments'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { tableIdentifier } from '../statement/validation'
-import {
-  buildAuthorshipJoins,
-  buildAuthorshipSelectFields,
-  transformRowWithAuthorship,
-} from './crud-authorship'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type {
   PercentileFields,
   PercentileFigures,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
+import type {
+  ValueCountFields,
+  ValueCountFigures,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
 import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { DatabaseError } from '@/infrastructure/database'
@@ -58,8 +56,10 @@ import type { SQL } from 'drizzle-orm'
  * A one-statement read, traced as a `select`, retried once when the database
  * refuses a column a cached catalog answer named ({@link retryOnceOnStaleColumns}).
  */
-const tracedRead = <A, E>(tableName: string, read: Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  traceDbQuery('select', tableName, retryOnceOnStaleColumns(read))
+export const tracedRead = <A, E>(
+  tableName: string,
+  read: Effect.Effect<A, E>
+): Effect.Effect<A, E> => traceDbQuery('select', tableName, retryOnceOnStaleColumns(read))
 
 /**
  * List all records from a table
@@ -124,6 +124,8 @@ export function listRecords(
     readonly limit?: number
     readonly offset?: number
     readonly columns?: readonly string[]
+    /** Columns the read never carries, whatever the projection (a sheet's document). */
+    readonly omitColumns?: readonly string[]
     /** Lookups evaluated as empty where the reader may not read the linked row. */
     readonly lookupMasks?: readonly LookupReadMaskSpec[]
     readonly app?: OrderByAppView
@@ -137,8 +139,8 @@ export function listRecords(
     readonly caseFoldedSortFields?: readonly CaseFoldedSortField[]
   }
 ): Effect.Effect<readonly Record<string, unknown>[], TableReadError> {
-  const { tableName, filter, includeDeleted, limit, offset, columns } = config
-  const { lookupMasks } = config
+  const { tableName, filter, includeDeleted, limit, offset, columns, lookupMasks } = config
+  const runner = { runner: db, dialect }
   const onFailure = wrapDatabaseError(`Failed to list records from ${tableName}`)
   return tracedRead(
     tableName,
@@ -147,12 +149,9 @@ export function listRecords(
       // SELECT, so it opens no transaction: no connection waits on the event
       // loop between BEGIN and COMMIT. The catalog answers below come from
       // the per-process column cache after the first read of the table.
-      const hasDeletedAt = yield* checkDeletedAtColumnHelper({ runner: db, dialect }, tableName)
-      const whereClause = yield* whereClauseOf(dialect.kind, tableName, {
-        hasDeletedAt,
-        includeDeleted,
-        filter,
-      })
+      const hasDeletedAt = yield* checkDeletedAtColumnHelper(runner, tableName)
+      const where = { hasDeletedAt, includeDeleted, filter }
+      const whereClause = yield* whereClauseOf(dialect.kind, tableName, where)
       const ordering = listOrdering(dialect, config)
       // Empty when the caller passes neither `limit` nor `offset`, which is
       // every pre-pagination call site — the statement below is unchanged
@@ -162,8 +161,9 @@ export function listRecords(
       // against the FULL relation rather than the projected list: a plain
       // non-DISTINCT select may order by a column it does not return, on
       // both dialects, so a sort key never has to be force-projected.
-      const selectList = yield* buildSelectListClause({ runner: db, dialect }, tableName, columns)
-      const relation = yield* maskedRelation({ runner: db, dialect }, tableName, lookupMasks)
+      const named = yield* projectionWithout(runner, tableName, columns, config.omitColumns)
+      const selectList = yield* buildSelectListClause(runner, tableName, named)
+      const relation = yield* maskedRelation(runner, tableName, lookupMasks)
 
       return yield* Effect.tryPromise({
         try: () =>
@@ -179,22 +179,24 @@ export function listRecords(
 }
 
 /** The aggregate spec a caller asks for, named once so the query below can be extracted. */
-type AggregationSpec = PercentileFields & {
-  readonly count?: boolean
-  readonly sum?: readonly string[]
-  readonly avg?: readonly string[]
-  readonly min?: readonly string[]
-  readonly max?: readonly string[]
-}
+type AggregationSpec = PercentileFields &
+  ValueCountFields & {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+  }
 
 /** What {@link computeAggregations} resolves to; `null` is an aggregate over no values. */
-type AggregationResult = PercentileFigures & {
-  readonly count?: string
-  readonly sum?: Record<string, number | null>
-  readonly avg?: Record<string, number | null>
-  readonly min?: Record<string, number | string | null>
-  readonly max?: Record<string, number | string | null>
-}
+type AggregationResult = PercentileFigures &
+  ValueCountFigures & {
+    readonly count?: string
+    readonly sum?: Record<string, number | null>
+    readonly avg?: Record<string, number | null>
+    readonly min?: Record<string, number | string | null>
+    readonly max?: Record<string, number | string | null>
+  }
 
 /**
  * The aggregation SELECT: one statement, run without a transaction once every
@@ -223,7 +225,10 @@ const runAggregations = (
       filter,
     })
     const aggregationSelects = buildAggregationSelects(dialect, aggregate)
-    const percentileSelects = buildPercentileSelects(aggregate, dialect.kind)
+    const percentileSelects = [
+      ...buildPercentileSelects(aggregate, dialect.kind),
+      ...buildValueCountSelects(aggregate),
+    ]
     if (aggregationSelects.length + percentileSelects.length === 0) return {}
 
     const selectClause = sql.join(
@@ -246,6 +251,7 @@ const runAggregations = (
     return {
       ...parseAggregationResult(rows[0]!, aggregate),
       ...parsePercentileResult(rows[0]!, aggregate),
+      ...parseValueCountResult(rows[0]!, aggregate),
     }
   })
 
@@ -284,68 +290,6 @@ export function computeAggregations(
       { tableName, filter, includeDeleted, aggregate, lookupMasks },
       onFailure
     )
-  )
-}
-
-/**
- * List soft-deleted records from a table
- *
- * Returns all accessible soft-deleted records (Permissions applied via application layer).
- *
- * @param config - Configuration object
- * @param config.session - Better Auth session
- * @param config.tableName - Name of the table to query
- * @returns Effect resolving to array of soft-deleted records
- */
-export function listTrash(
-  db: PortableDb,
-  dialect: Dialect,
-  config: {
-    readonly session: Readonly<Session>
-    readonly tableName: string
-    readonly filter?: {
-      readonly and?: readonly FilterNode[]
-    }
-    readonly lookupMasks?: readonly LookupReadMaskSpec[]
-    readonly sort?: string
-  }
-): Effect.Effect<readonly Record<string, unknown>[], TableReadError> {
-  const { tableName, filter, sort, lookupMasks } = config
-  const onFailure = wrapDatabaseError(`Failed to list trash from ${tableName}`)
-  return tracedRead(
-    tableName,
-    Effect.gen(function* () {
-      const hasDeletedAt = yield* checkDeletedAtColumnHelper({ runner: db, dialect }, tableName)
-
-      if (!hasDeletedAt) {
-        return [] as readonly Record<string, unknown>[]
-      }
-
-      const authorshipColumns = yield* checkAuthorshipColumns({ runner: db, dialect }, tableName)
-
-      const selectFields = buildAuthorshipSelectFields(authorshipColumns)
-      // sql-literal: identifier -- fixed authorship column list
-      const selectClause = sql.raw(selectFields.join(', '))
-      // A lookup the reader may not read is evaluated as empty wherever the
-      // filter or the sort names it, as the live list does.
-      const relation = yield* maskedRelation({ runner: db, dialect }, tableName, lookupMasks, 't')
-      const initialQuery = sql`SELECT ${selectClause} FROM ${relation}`
-
-      const queryWithJoins = buildAuthorshipJoins(dialect, initialQuery, authorshipColumns)
-      const queryWithWhere = sql`${queryWithJoins} WHERE t.deleted_at IS NOT NULL`
-      const queryWithFilters = yield* Effect.try({
-        try: () => buildTrashFilters(dialect.kind, queryWithWhere, filter?.and),
-        catch: passingFilterRefusal(onFailure),
-      })
-      const query = addTrashSorting(queryWithFilters, sort)
-
-      const rows = yield* Effect.tryPromise({
-        try: () => executeRawTypedOn(dialect.kind, db, query),
-        catch: onFailure,
-      })
-
-      return rows.map(transformRowWithAuthorship)
-    })
   )
 }
 

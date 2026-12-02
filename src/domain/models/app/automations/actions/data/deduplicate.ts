@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Data Deduplicate Action (type: data, operator: deduplicate)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * first occurrence of each key is kept.
  */
 export const DataDeduplicateActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('data').pipe(
     Schema.annotate({
       description: "Constant value 'data' for type discrimination in discriminated unions",

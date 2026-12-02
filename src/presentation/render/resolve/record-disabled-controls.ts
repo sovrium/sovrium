@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { defaultLanguageTranslator } from '@/domain/models/app/languages/translation-resolver'
 import {
   disabledControlIds,
@@ -18,6 +19,7 @@ import {
   tableDeclaresRules,
   translatedLocks,
 } from '@/domain/models/app/tables/business-rule-service'
+import { writeOnlyBlock } from '@/domain/models/app/tables/field-read-filter-service'
 import type { App } from '@/domain/models/app'
 
 type RecordRow = Readonly<Record<string, unknown>>
@@ -52,6 +54,37 @@ const withLocksOf = (
   return locks === undefined
     ? projected
     : { ...projected, _locks: translatedLocks(locks, defaultLanguageTranslator(app.languages)) }
+}
+
+/**
+ * `projected` carrying the `_writeOnly` block the records API answers `reader`
+ * for `stored`: whether each write-only field she may read under the field
+ * rules holds a value — judged on the stored row, never its value. Only the
+ * fields the read fetched are judged (a binding listing other columns leaves
+ * them unread), and a page with no signed-in reader gets none, as the API.
+ *
+ * The mounted operator console renders session-less for an admin its host's
+ * sign-in admitted, on a table the mount already narrowed to what she may read
+ * (a write-only field she is told the presence of included), so it judges
+ * presence as the admin tier the console is.
+ */
+const withPresenceOf = (
+  scope: { readonly app: App; readonly tableName: string },
+  stored: RecordRow,
+  projected: RecordRow,
+  reader: LocksReader | undefined
+): RecordRow => {
+  const role = reader?.role ?? (servesMountedOperator(scope.app) ? 'admin' : undefined)
+  const { _writeOnly: presence } = writeOnlyBlock({
+    ...scope,
+    userRole: role,
+    userGroups: reader?.groups,
+    record: stored,
+  })
+  const fetched = Object.entries(presence ?? {}).filter(([name]) => name in stored)
+  return fetched.length === 0
+    ? projected
+    : { ...projected, _writeOnly: Object.fromEntries(fetched) }
 }
 
 /**
@@ -91,10 +124,15 @@ export const judgedOn =
     reader?: LocksReader
   ) =>
   async (record: RecordRow): Promise<RecordRow> =>
-    withLocksOf(
+    withPresenceOf(
       { app, tableName },
       record,
-      withDisabledControls(app, tableName, record, await project(record)),
+      withLocksOf(
+        { app, tableName },
+        record,
+        withDisabledControls(app, tableName, record, await project(record)),
+        reader
+      ),
       reader
     )
 
@@ -114,17 +152,35 @@ export const judgedRows =
     const controls = tableControls(app, tableName)
     return (await project(rows)).map((row, index) => {
       const stored = rows[index] ?? row
-      return withLocksOf({ app, tableName }, stored, withVerdictOf(controls, stored, row), reader)
+      const judged = withLocksOf(
+        { app, tableName },
+        stored,
+        withVerdictOf(controls, stored, row),
+        reader
+      )
+      return withPresenceOf({ app, tableName }, stored, judged, reader)
     })
   }
 
-/** Narrow a row to the columns a binding lists, and its controls' verdict; all when it lists none. */
+/**
+ * The verdicts the server judged on the WHOLE row for this reader, kept
+ * whatever a binding or a form lists: `_disabled` (its controls), `_locks` (its
+ * business rules) and `_writeOnly` (whether each write-only field holds a
+ * value). They are not columns, so a listed narrowing must not drop them.
+ */
+export const RECORD_JUDGED_BLOCKS: ReadonlySet<string> = new Set([
+  '_disabled',
+  '_locks',
+  '_writeOnly',
+])
+
+/** Narrow a row to the columns a binding lists, and its judged blocks; all when it lists none. */
 export const narrowTo = (record: RecordRow, fields: readonly string[] | undefined): RecordRow =>
   fields === undefined
     ? record
     : Object.fromEntries(
         Object.entries(record).filter(
-          ([key]) => fields.includes(key) || key === '_disabled' || key === '_locks'
+          ([key]) => fields.includes(key) || RECORD_JUDGED_BLOCKS.has(key)
         )
       )
 

@@ -47,12 +47,14 @@
  *
  * ─── WHAT IS DESCENDED ─────────────────────────────────────────────────────
  *
- * Only `children` — a node's own, and each `responsive`
- * breakpoint's — is descended: a field that happens to hold a `{ component }`
- * shape elsewhere (a specimen's `subject`) is not a child. The breakpoint
- * children are rendered server-side like any other, so a reference left
- * unexpanded there would reach the renderer AFTER the visibility passes and
- * draw its template's gated blocks for every reader.
+ * Every component list the renderer draws: a node's own `children`, each slot
+ * its type declares (a card's `footer` and `action`, an item's `header` …, read
+ * from the slot table through `walkComponentSlots`, never restated here) and
+ * each `responsive` breakpoint's `children`. A field that happens to hold a
+ * `{ component }` shape elsewhere (a specimen's `subject`) is not a child. Every
+ * one of those lists is rendered server-side, so a reference left unexpanded in
+ * any of them would reach the renderer AFTER the page passes (the visibility
+ * gates, the record substitution) and be drawn as none of them saw it.
  */
 
 import { EXPORT_NODE_ID_KEY, exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
@@ -64,11 +66,11 @@ import {
   isComponentReferenceNode,
 } from '@/presentation/render/resolve/component-reference'
 import {
-  componentField,
   entryAsComponent,
   rewriteComponent,
   type ComponentEntry,
 } from '@/presentation/render/resolve/component-rewrite'
+import { rewriteComponentSlots } from '@/presentation/render/resolve/component-slot-walk'
 import {
   fillTemplateSlot,
   placementChildrenOf,
@@ -128,13 +130,18 @@ function expandNode(item: Item, templates: Components, path: ReadonlySet<string>
   return expandComponent(entryAsComponent(item), templates, path)
 }
 
-/** Expand every reference among a component's own and its breakpoints' `children`. */
+/**
+ * Expand every reference among a component's own `children`, each of its
+ * declared slots and each breakpoint's `children` (`walkComponentSlots`).
+ */
 function expandComponent(
   component: Component,
   templates: Components,
   path: ReadonlySet<string>
 ): Component {
-  return expandResponsiveChildren(expandOwnChildren(component, templates, path), templates, path)
+  return rewriteComponentSlots(expandOwnChildren(component, templates, path), (entries) =>
+    expandItems(entries, templates, path)
+  )
 }
 
 /** Expand the references among a node's own `children`. */
@@ -149,28 +156,6 @@ function expandOwnChildren(
   return expandedChildren === children
     ? component
     : rewriteComponent(component, { children: expandedChildren })
-}
-
-/** Expand the references among every `responsive.<bp>.children`. */
-function expandResponsiveChildren(
-  component: Component,
-  templates: Components,
-  path: ReadonlySet<string>
-): Component {
-  const responsive = componentField(component, 'responsive')
-  if (typeof responsive !== 'object' || responsive === null) return component
-  const entries: readonly (readonly [string, unknown])[] = Object.entries(responsive)
-  const expanded = entries.map(([, variant]) => {
-    const { children } = (variant ?? {}) as { readonly children?: unknown }
-    if (!Array.isArray(children) || children.length === 0) return variant
-    const expandedChildren = expandItems(children as readonly Item[], templates, path)
-    return expandedChildren === children
-      ? variant
-      : { ...(variant as Record<string, unknown>), children: expandedChildren }
-  })
-  if (expanded.every((variant, i) => variant === entries[i]?.[1])) return component
-  const next = Object.fromEntries(entries.map(([breakpoint], i) => [breakpoint, expanded[i]]))
-  return rewriteComponent(component, { responsive: next })
 }
 
 /** Identity-preserving map: an unchanged list comes back by reference. */

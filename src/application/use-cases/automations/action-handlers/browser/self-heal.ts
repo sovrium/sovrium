@@ -14,12 +14,11 @@ import {
   type ModelLocator,
 } from '@/domain/models/app/automations/actions/browser/browser-locator-service'
 import { runVerb, type VerbResult } from './step-actions'
+import type { StepRequirements } from '../../run/types'
 import type { BrowserRunScope } from './run-scope'
 import type { BrowserRunAction, BrowserStep, StepOf } from './settings'
 import type { StepValueScope } from './step-values'
-import type { StepRequirements } from '../../run/types'
 import type { BrowserElementKind } from '@/application/ports/services/browser-driver'
-import type { App } from '@/domain/models/app'
 
 /**
  * Self-healing that only suggests.
@@ -39,10 +38,9 @@ import type { App } from '@/domain/models/app'
  * step's own failure in place, followed by the reason.
  */
 
-/** How a run heals: the run-wide switch, and the model a named agent brings. */
+/** How a run heals: the run-wide switch. The model is the instance's (`AI_MODEL`). */
 export interface HealPolicy {
   readonly runWide: boolean
-  readonly model?: string
 }
 
 /** One guess the run used: the step (from 1), the locator that missed, the one suggested. */
@@ -97,13 +95,9 @@ const HEAL_INSTRUCTIONS = [
 ].join('\n')
 
 /** The policy a `browser/run` action's `selfHeal` sets. */
-export const healPolicyOf = (action: BrowserRunAction, app: App): HealPolicy => {
-  const { selfHeal } = action.props
-  if (selfHeal === undefined) return { runWide: false }
-  const agentName = selfHeal === true ? undefined : selfHeal.agent
-  const model = (app.agents ?? []).find((agent) => agent.name === agentName)?.model
-  return model === undefined ? { runWide: true } : { runWide: true, model }
-}
+export const healPolicyOf = (action: BrowserRunAction): HealPolicy => ({
+  runWide: action.props.selfHeal !== undefined,
+})
 
 /** Whether `step` may be healed under `policy`. */
 export const healsStep = (policy: HealPolicy | undefined, step: HealableStep): boolean => {
@@ -121,11 +115,7 @@ const unhealed = (failure: Pick<BrowserFailure, 'code' | 'message'>, reason: str
   new BrowserFailure({ code: failure.code, message: `${failure.message}; ${reason}` })
 
 /** Ask the model for one locator. */
-const askForLocator = (
-  scope: BrowserRunScope,
-  step: HealableStep,
-  policy: HealPolicy | undefined
-) =>
+const askForLocator = (scope: BrowserRunScope, step: HealableStep) =>
   Effect.gen(function* () {
     const ai = yield* AiService
     if (!ai.isConfigured()) {
@@ -149,7 +139,6 @@ const askForLocator = (
           { role: 'user', content: `The page, as it is now:\n${outline.success}` },
         ],
         temperature: 0,
-        ...(policy?.model === undefined ? {} : { model: policy.model }),
       })
     )
     if (reply._tag === 'Failure') {
@@ -214,7 +203,7 @@ export const runVerbHealing = (input: {
       !isMiss(failure) || !isHealable(step) || !healsStep(scope.healPolicy, step)
         ? Effect.fail(failure)
         : Effect.gen(function* () {
-            const asked = yield* askForLocator(scope, step, scope.healPolicy)
+            const asked = yield* askForLocator(scope, step)
             if (asked.refused !== undefined) return yield* unhealed(failure, asked.refused)
             const suggested = asked.locator
             const tried = yield* playSuggestion({ ...input, step }, suggested)

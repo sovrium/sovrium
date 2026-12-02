@@ -18,7 +18,7 @@ export default {
   // dropped here too rather than kept "in case": a French key with no English
   // sibling is a string nothing can ever resolve, and it is exactly what makes
   // a parity check report a difference that is not one.
-  'admin.shell.openMenu': 'Ouvrir le menu',
+  'admin.shell.openMenu': 'Menu',
   'admin.shell.toggleSidebar': 'Replier la barre latérale',
   'admin.shell.home': 'Accueil de la console',
   'admin.shell.search': 'Rechercher',
@@ -107,6 +107,7 @@ export default {
   'admin.meta.mcp': '$app.label — MCP',
   'admin.meta.changelog': '$app.label — Journal des versions',
   'admin.meta.release': '$app.label — Journal des versions · Version',
+  'admin.meta.record': '$app.label — Enregistrement',
   'admin.meta.tables': '$app.label — Enregistrements',
   'admin.meta.buckets': '$app.label — Fichiers',
   'admin.meta.agents': '$app.label — Conversations',

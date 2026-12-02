@@ -1,0 +1,58 @@
+# A member of the team recommends someone she knows, at
+# /forms/staff-referral. Only a signed-in member opens it (a visitor with no
+# session is sent to the sign-in page, where a mailed link works as well as a
+# password), so every referral comes from a known address. Her email comes
+# from her account, her name and her café from the team list.
+#
+# `admin` is listed beside `member`: a role higher than the one named is not
+# admitted on its own.
+id: 6
+name: staff-referral
+title: Refer someone you know
+description: Know someone who would fit one of our cafés? Tell us who, and we invite them to apply.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: staff_referrals
+prefill:
+  referrer_email: $user.email
+prefetch:
+  record:
+    table: team_members
+    match: { email: $user.email }
+    fields: { referrer_cafe: cafe, referrer_name: full_name }
+display:
+  submitLabel: Send the referral
+fields:
+  - kind: table-field
+    column: referrer_name
+    label: Your name
+    required: true
+  - kind: table-field
+    column: referrer_email
+    label: Your email address
+    required: true
+  - kind: table-field
+    column: referrer_cafe
+    label: Your café
+  - kind: table-field
+    column: friend_name
+    label: Their name
+    required: true
+  - kind: table-field
+    column: friend_email
+    label: Their email address
+    required: true
+  - kind: table-field
+    column: role
+    label: Which role would suit them?
+  - kind: table-field
+    column: candidate
+    label: Have they already applied? Pick them from the pipeline (optional)
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: We will invite them to apply and tell you when they do.
+  actions:
+    - { label: Back to the summary, action: navigate, url: / }

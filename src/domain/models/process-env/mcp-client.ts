@@ -226,26 +226,63 @@ export const parseMcpClientEnv = (
     : { ok: false, error: authError }
 }
 
+/** The agents of an app, as far as the MCP servers they name. */
+type AgentsNamingMcpServers = readonly {
+  readonly name: string
+  readonly mcp?: { readonly servers?: readonly string[] }
+}[]
+
 /**
- * Why the app's agents cannot boot against the declared servers, or
- * `undefined`. An agent naming a server the environment does not declare stops
- * the boot, naming both — a silently missing server would read as an agent
- * that chose not to use its tools.
+ * A server an agent names that the environment does not declare: its name and
+ * the agents naming it. It carries no address because it has none, so nothing
+ * can be sent to it.
  */
-export const undeclaredAgentMcpServers = (
-  agents: readonly {
-    readonly name: string
-    readonly mcp?: { readonly servers?: readonly string[] }
-  }[],
+export interface UndeclaredMcpServer {
+  readonly name: string
+  readonly agents: readonly string[]
+}
+
+const undeclaredNamesOf = (
+  agent: AgentsNamingMcpServers[number],
+  declared: ReadonlySet<string>
+): readonly string[] => (agent.mcp?.servers ?? []).filter((name) => !declared.has(name))
+
+const declaredNames = (servers: readonly Pick<McpClientServerConfig, 'name'>[]) =>
+  new Set(servers.map((server) => server.name))
+
+/**
+ * The servers the app's agents name that the environment does not declare,
+ * in the order the agents first name them. An agent naming one starts without
+ * that server's tools; the server is never reached.
+ */
+export const undeclaredMcpServers = (
+  agents: AgentsNamingMcpServers,
   servers: readonly Pick<McpClientServerConfig, 'name'>[]
-): string | undefined => {
-  const declared = new Set(servers.map((server) => server.name))
-  const missing = agents.flatMap((agent) =>
-    (agent.mcp?.servers ?? [])
-      .filter((name) => !declared.has(name))
-      .map((name) => `agent "${agent.name}" names the MCP server "${name}"`)
+): readonly UndeclaredMcpServer[] => {
+  const declared = declaredNames(servers)
+  const names = [...new Set(agents.flatMap((agent) => undeclaredNamesOf(agent, declared)))]
+  return names.map((name) => ({
+    name,
+    agents: agents
+      .filter((agent) => (agent.mcp?.servers ?? []).includes(name))
+      .map((agent) => agent.name),
+  }))
+}
+
+/**
+ * One warning per agent and server the environment does not declare, for the
+ * start and `sovrium validate`. Each names the agent, the server and the
+ * variable, and never a value.
+ */
+export const undeclaredAgentMcpServerWarnings = (
+  agents: AgentsNamingMcpServers,
+  servers: readonly Pick<McpClientServerConfig, 'name'>[]
+): readonly string[] => {
+  const declared = declaredNames(servers)
+  return agents.flatMap((agent) =>
+    undeclaredNamesOf(agent, declared).map(
+      (name) =>
+        `agent "${agent.name}" names the MCP server "${name}", which MCP_CLIENT_SERVERS does not declare: it starts without that server's tools. Declare it as "name=url" in MCP_CLIENT_SERVERS, or remove it from mcp.servers.`
+    )
   )
-  if (missing.length === 0) return undefined
-  const known = servers.length === 0 ? 'none' : servers.map((server) => server.name).join(', ')
-  return `${missing.join('; ')}, which MCP_CLIENT_SERVERS does not declare (declared: ${known}). Declare it as "name=url" in MCP_CLIENT_SERVERS, or remove it from mcp.servers.`
 }

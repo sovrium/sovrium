@@ -142,9 +142,8 @@ export const FormPresentationSchema = Schema.Literals(['form', 'composer']).anno
  * search sent by the SERVER through a connection holding the operator's key,
  * so the key never reaches the browser. Thumbnails and posted GIFs are served
  * by the app too (fetched once by the server, cached), so no reader's browser
- * contacts the provider. The connection is provider-agnostic (search, then
- * pick); `provider` names the adapter that reads the provider's answer, GIPHY
- * first.
+ * contacts the provider. The adapter that reads the provider's answer follows
+ * from the connection (GIPHY today), so the picker names no provider.
  */
 export const ComposerGifSchema = Schema.Struct({
   connection: Schema.String.annotate({
@@ -157,13 +156,6 @@ export const ComposerGifSchema = Schema.Struct({
       "The field of the form's table the picked GIF's address is stored in: a `url` field, drawn by the turn template with an `image` reading `$record.<field>`. The address stored is the app's own address of the GIF, never the provider's. Picking a GIF posts the message at once with that field filled.",
     examples: ['gif'],
   }).pipe(Schema.check(Schema.isMinLength(1))),
-  provider: Schema.optional(
-    Schema.Literals(['giphy']).annotate({
-      defaultNote: 'giphy',
-      description:
-        "Which provider's answer the connection returns, so its results can be read: 'giphy'.",
-    })
-  ),
 }).annotate({
   identifier: 'ComposerGif',
   title: 'Composer GIF Picker',
@@ -188,7 +180,7 @@ export const ComposerGifSchema = Schema.Struct({
  *
  * `reload` replaces the document, so the fields `reset` would clear are gone
  * before it could run: declaring it beside `reload` is refused, exactly as
- * `status`, `refetch`, `close` and `navigate` are by the shared slot.
+ * `status`, `close` and `navigate` are by the shared slot.
  *
  * The check is piped after the annotation, for the reason given on
  * `FetchSuccessResponseSchema`.
@@ -207,7 +199,7 @@ export const FormEndpointSuccessResponseSchema = Schema.Struct({
   Schema.annotate({
     title: 'Form Endpoint Success Response',
     description:
-      'Success handler for an endpoint form: the fetch success slot (toast, status, refetch, reload, close, navigate) plus reset, which clears the fields. reload is mutually exclusive with status, refetch, close, navigate and reset; navigate is mutually exclusive with status and refetch.',
+      'Success handler for an endpoint form: the fetch success slot (toast, status, reload, close, navigate) plus reset, which clears the fields. reload is mutually exclusive with status, close, navigate and reset; navigate is mutually exclusive with status.',
   }),
   Schema.check(
     Schema.makeFilter((response) => {
@@ -293,9 +285,9 @@ function submitOnChangeConflict(endpoint: {
  * When `endpoint` is set, the form is NOT table-bound: omit `dataSource`/`formRef`,
  * and each field MUST name its own `control` (no table column type to derive from).
  * On a 2xx response (under `responseEnvelope`) the form fires `onSuccess` — reusing
- * the SHIPPED `FetchSuccessResponseSchema`, so `onSuccess.refetch` re-queries a
- * sibling data-bound component (a `dataSource.system` directory grid, for example)
- * and the new row appears without a reload. `onError` surfaces a toast on failure.
+ * the SHIPPED `FetchSuccessResponseSchema`, and the write refreshes the elements
+ * of the page that read what it changed (a `dataSource.system` directory grid,
+ * for example), so the new row appears without a reload. `onError` surfaces a toast on failure.
  *
  * This is the generic, reusable config equivalent of the bespoke admin
  * "Ajouter un utilisateur → email/rôle → Créer le compte → POST
@@ -310,7 +302,7 @@ function submitOnChangeConflict(endpoint: {
  *   method: POST
  *   responseEnvelope: better-auth
  *   submitLabel: Créer le compte
- *   onSuccess: { type: toast, message: Compte créé, refetch: users-grid }
+ *   onSuccess: { type: toast, message: Compte créé }
  *   onError: { type: toast, variant: destructive, message: Échec de la création }
  * fields:
  *   - { field: email, control: email, label: Adresse e-mail }
@@ -324,7 +316,7 @@ export const FormEndpointSchema = Schema.Struct({
    */
   url: Schema.String.annotate({
     description:
-      'Custom submit URL (any path; not the records API). e.g. /api/auth/admin/create-user',
+      'Custom submit URL (any path; not the records API). e.g. /api/auth/admin/create-user. A value filled into this address ($record.<field>, $param.<name>, $query.<name>) is always treated as a single value; one that cannot be is refused and nothing is sent.',
   }),
   /** HTTP method for the submit (defaults to POST). */
   method: Schema.optional(
@@ -400,8 +392,7 @@ export const FormEndpointSchema = Schema.Struct({
   ),
   /**
    * Success handler on a 2xx submit. The toast slot PLUS the shipped client-state
-   * effects — a persistent inline `status` region and a sibling `refetch` (so a
-   * sibling directory grid refreshes after the create), `close` the dialog it sits
+   * effects — a persistent inline `status` region, `close` the dialog it sits
    * in, `navigate` elsewhere — and the one only a form honours: `reset` its
    * fields. See
    * {@link FormEndpointSuccessResponseSchema}.
@@ -413,7 +404,7 @@ export const FormEndpointSchema = Schema.Struct({
   Schema.annotate({
     title: 'Form Endpoint',
     description:
-      "Custom-endpoint submit target for a form: POST collected field values as JSON to an arbitrary url, with response-envelope tolerance and the shipped onSuccess effects (status + sibling refetch). With submitOn: 'change' the form sends as the reader changes a control and draws no submit button, so submitLabel, submitVariant and onSuccess.reset are refused beside it.",
+      "Custom-endpoint submit target for a form: POST collected field values as JSON to an arbitrary url, with response-envelope tolerance and the shipped onSuccess effects (a toast, an inline status, closing the overlay, leaving the page). With submitOn: 'change' the form sends as the reader changes a control and draws no submit button, so submitLabel, submitVariant and onSuccess.reset are refused beside it.",
   }),
   Schema.check(Schema.makeFilter(submitOnChangeConflict))
 )
@@ -486,7 +477,7 @@ export const formFields = {
   /**
    * Custom-endpoint submit target. When set, the form POSTs its collected field
    * values as JSON to an arbitrary `url` (NOT the records API), then fires
-   * `onSuccess` (toast + the shipped `status`/`refetch` effects). Mutually
+   * `onSuccess` (toast + the shipped `status` effect). Mutually
    * exclusive with the table-bound `dataSource`/`formRef` write surfaces; each
    * field then needs an explicit `control`. See {@link FormEndpointSchema}.
    */

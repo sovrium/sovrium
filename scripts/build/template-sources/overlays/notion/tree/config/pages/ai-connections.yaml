@@ -1,0 +1,64 @@
+# The outside servers the Monday digest agent reads over MCP, for the admin:
+# each with its state, read live from the server. A server an agent names but
+# the operator has not declared is listed as not declared yet, with what to
+# set. A member is answered 404.
+name: ai-connections
+path: /ai-connections
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: AI connections · Larkspur Labs
+  description: The outside servers the digest agent reads, and their state.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: AI connections
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: The Monday digest reads the customer interviews from the research team's MCP server. Until that server is declared, the digest is written from the workspace alone. To declare it, set MCP_CLIENT_SERVERS to research=<the server's MCP address>, with MCP_AUTH_TYPE_RESEARCH and MCP_AUTH_TOKEN_RESEARCH if it asks for a key, and restart.
+              - type: table
+                props:
+                  aria-label: Outside servers
+                dataSource:
+                  system:
+                    endpoint: /api/ai/mcp/client/status
+                    rowsKey: servers
+                    idKey: name
+                columns:
+                  - { field: name, label: Server, frozen: true }
+                  - field: status
+                    label: State
+                    valueLabels:
+                      connected: Connected
+                      undeclared: Not declared yet
+                      unavailable: Cannot be reached
+                      refused: Refused by the outbound guard
+                      error: Not answering as an MCP server
+                  - { field: toolCount, label: Tools }
+                  - { field: reason, label: Why }
+                emptyMessage: No outside server.
+                emptyDescription: No agent names an MCP server.

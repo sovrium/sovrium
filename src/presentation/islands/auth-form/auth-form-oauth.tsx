@@ -7,7 +7,10 @@
 
 import { useCallback, useState, type FormEvent } from 'react'
 import { oauthSubmitLabel } from '@/presentation/design/auth-form-types'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
 import { startSocialSignIn } from './auth-form-submit'
@@ -71,6 +74,7 @@ export function OAuthSignInForm(props: OAuthSignInFormProps): React.ReactElement
       data-testid={props['data-testid']}
     >
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         data-component-type="button"
         {...pendingControlProps(isPending)}

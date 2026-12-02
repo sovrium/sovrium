@@ -35,8 +35,8 @@ import {
 import { type RelationPlan } from './schema-dry-run-relations'
 import { withSqliteDropRebuild } from './schema-dry-run-sqlite-drops'
 import { withUniquePlan } from './schema-dry-run-unique'
-import type { TableChange } from './schema-dry-run'
 import type { TransactionLike } from '../sql/sql-execution'
+import type { TableChange } from './schema-dry-run'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 

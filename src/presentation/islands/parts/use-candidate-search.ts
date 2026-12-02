@@ -5,9 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useDebouncedValue } from '../hooks/use-debounced-value'
+import { usePlannedInfiniteQuery, type PlannedReads } from '../runtime/planned-query'
 import type { ListboxCandidate } from './option-listbox'
 
 /**
@@ -33,6 +34,16 @@ const SEARCH_DEBOUNCE_MS = 200
 
 /** The first page a search asks for. */
 const FIRST_PAGE = 1
+
+/** The account directory is no table of the app: a write of the page never concerns it. */
+const DIRECTORY_READS: PlannedReads = { reads: [], class: 'rows' }
+
+/** A picker's choices are a table's records, labelled by `label`: a write patches them by id. */
+export const candidateReads = (table: string, label: string | undefined): PlannedReads => ({
+  reads: [table],
+  class: 'rows',
+  rows: { table, shape: 'candidates', label },
+})
 
 /** One page of candidates, plus whether another page exists beyond it. */
 export interface CandidatePage {
@@ -66,7 +77,9 @@ export interface CandidateSearch {
 export function useCandidateSearch(
   fetchCandidates: (term: string, page: number, signal: AbortSignal) => Promise<CandidatePage>,
   /** Re-runs the search when this changes — the endpoint or table it targets. */
-  sourceKey: string
+  sourceKey: string,
+  /** What the choices are read from: a table's records, or the account directory (no table). */
+  reads: PlannedReads = DIRECTORY_READS
 ): CandidateSearch {
   const [term, setTerm] = useState('')
   // The first fetch is immediate: the picker opens on a double-click, and waiting
@@ -74,8 +87,9 @@ export function useCandidateSearch(
   // empty at the moment it appears.
   const debouncedTerm = useDebouncedValue(term, SEARCH_DEBOUNCE_MS, (value) => value === '')
 
-  const query = useInfiniteQuery({
+  const query = usePlannedInfiniteQuery({
     queryKey: ['picker-candidates', sourceKey, debouncedTerm],
+    meta: reads,
     // The abort signal is TanStack's, and it fires for the same reason the
     // hand-rolled `AbortController` did — a newer key superseded this request.
     // The difference is that a superseded answer no longer has to be RECOGNISED

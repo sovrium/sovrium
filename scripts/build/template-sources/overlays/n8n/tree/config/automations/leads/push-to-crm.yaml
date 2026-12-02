@@ -1,0 +1,40 @@
+# Each qualified lead is sent to the studio's CRM, as the XML document
+# capture-lead kept on it.
+#
+# 1. The trigger is a change in a table: a lead whose CRM export was just
+#    written. A record trigger runs on what changed, whoever changed it.
+# 2. Until STUDIO_CRM_URL is set, the run stops here, as a success: an
+#    unconfigured copy sends nothing and logs no failure.
+# 3. The studio-crm connection's import-lead operation sends the document.
+#    Until STUDIO_CRM_TOKEN is set, the run is recorded as skipped, naming it.
+name: push-to-crm
+label: Qualified lead → studio CRM
+description: Send each qualified lead to the studio's CRM, as the XML document kept on the lead.
+enabled: true
+trigger:
+  type: record
+  table: leads
+  events: [update]
+  watchFields: [crm_xml]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.crm_xml}}'
+        operator: isNotEmpty
+actions:
+  - name: onlyWithACrm
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.STUDIO_CRM_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: sendToCrm
+    type: connection
+    operator: call
+    props:
+      connection: studio-crm
+      operation: import-lead
+      params:
+        xml: '{{trigger.data.record.crm_xml}}'

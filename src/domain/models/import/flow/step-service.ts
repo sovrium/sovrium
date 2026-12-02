@@ -40,9 +40,9 @@ import { fieldsMapOf, sourceFieldsOf } from './set-fields-service'
 import { lookupStep, type AutomationSourceTool, type StepMapping } from './step-mappings'
 import { targetWords } from './step-targets'
 import type { CanonicalStep } from '../canonical-flow'
+import type { ConfigEntry } from '../table-mapper-service'
 import type { ConnectionCall, LibraryConnection } from './app-call-service'
 import type { FieldsSource } from './set-fields-mappings'
-import type { ConfigEntry } from '../table-mapper-service'
 
 export type { ConnectionCall, LibraryConnection } from './app-call-service'
 

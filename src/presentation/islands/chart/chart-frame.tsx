@@ -26,8 +26,8 @@ import {
   computeChartShellClasses,
 } from '@/presentation/design/chart-default-classes'
 import { ChartContainer, ChartLegendContent } from '../parts/chart-primitives'
-import type { LegendPosition } from './chart-series-shared'
 import type { ChartConfig, ChartLegendEntry } from '../parts/chart-primitives'
+import type { LegendPosition } from './chart-series-shared'
 import type { ReactElement, ReactNode } from 'react'
 
 const SHELL_CLASSES = computeChartShellClasses()

@@ -1,0 +1,199 @@
+# Fieldbook on PostgreSQL: the same app as `app.yaml`, the same files under
+# `config/` and the same `seed/`, plus what only PostgreSQL does. Start it
+# with `DATABASE_URL` naming a PostgreSQL database:
+#
+#   DATABASE_URL=postgres://fieldbook:your-password@localhost:5432/fieldbook \
+#     sovrium start app.postgres.yaml
+#
+# The role in `DATABASE_URL` needs `CREATEROLE`: each database function and
+# trigger runs as a role the server creates, which reads only what the
+# calling app role may read. On PostgreSQL the Field assistant also embeds
+# the notes, so it finds them by meaning.
+#
+# Keep the two files in step: a key added to one belongs in the other.
+name: fieldbook
+displayName: Fieldbook
+version: 1.0.0
+description: >-
+  The backend of a note-taking app: profiles, notes and teams behind a REST
+  API, accounts anyone can open, owner-only rows, a private bucket for files
+  and signed webhooks, with a developer page and a small web app in front.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Every variable below is optional: unset, the feature that reads it stays
+# off and the app runs the same. `.env.example` lists them with examples.
+env:
+  - key: FIELDBOOK_WEBHOOK_SECRET
+    description: Shared secret that signs the events webhook.
+    required: false
+  - key: NOTES_WEBHOOK_URL
+    description: Endpoint told of each new note.
+    required: false
+  - key: NOTES_WAREHOUSE_URL
+    description: Warehouse ingestion endpoint that receives every change to the notes.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_ID
+    description: Client id of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_SECRET
+    description: Client secret of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: AUTH0_CLIENT_ID
+    description: Client id of Fieldbook at Auth0.
+    required: false
+  - key: AUTH0_CLIENT_SECRET
+    description: Client secret of Fieldbook at Auth0.
+    required: false
+  - key: CLIENT_SAML_ENTITY_ID
+    description: Entity id of the client company's SAML identity provider.
+    required: false
+  - key: AI_PROVIDER
+    description: The AI provider that writes note summaries; unset, notes get none.
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the AI provider has no default one.
+    required: false
+  - key: CLIENT_SAML_CERT
+    description: Signing certificate the client company's identity provider publishes.
+    required: false
+
+  - key: FIELD_ARCHIVE_DB_HOST
+    description: Host of the archive database.
+    required: false
+  - key: FIELD_ARCHIVE_DB_NAME
+    description: Name of the archive database.
+    required: false
+  - key: FIELD_ARCHIVE_DB_USER
+    description: User the app reads the archive database as.
+    required: false
+  - key: FIELD_ARCHIVE_DB_PASSWORD
+    description: Password of that user.
+    required: false
+
+tables:
+  - $ref: ./config/tables/profiles.yaml
+  - $ref: ./config/tables/teams.yaml
+  - $ref: ./config/tables/notes.yaml
+  - $ref: ./config/tables/webhook_events.yaml
+  # Read in place from the archive database; every signed-in person reads it.
+  - id: 5
+    name: archive_sites
+    source:
+      connection: field-archive
+      table: survey_sites
+      primaryKey: site_code
+    fields:
+      - { id: 1, name: site_code, label: Site code, type: single-line-text }
+      - { id: 2, name: name, label: Name, type: single-line-text }
+      - { id: 3, name: surveyed_in, label: Surveyed in, type: integer }
+    permissions:
+      read: authenticated
+
+# What only PostgreSQL does, declared beside the tables it touches.
+postgres:
+  # `citext` compares text without regard to case: two display names that
+  # differ only by capitals are the same name.
+  extensions:
+    - name: citext
+  columns:
+    notes.client_ref: uuid
+    profiles.display_name: citext
+  functions:
+    # A count of a team's notes, called over HTTP:
+    #   POST /api/database-functions/count_team_notes  {"team": 1}  ->  {"result": 3}
+    # A function runs with the reach of the caller's role, and reads only the
+    # tables that role reads with no row rule binding it. Only the admin reads
+    # the notes that way, so only the admin may call it; anyone else gets the
+    # 404 of a function that does not exist.
+    - name: count_team_notes
+      arguments:
+        - { name: team, type: integer }
+      returns: integer
+      language: sql
+      body: SELECT count(*)::integer FROM notes WHERE notes.team = count_team_notes.team
+      call: [admin]
+    # Run by the trigger below, never called over HTTP.
+    - name: tidy_note_title
+      returns: trigger
+      language: plpgsql
+      body: BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END
+  # A note's title is stored without the spaces a phone keyboard leaves around
+  # it, whoever writes it: the API, an import, the seed or SQL.
+  triggers:
+    - name: notes_tidy_title
+      table: notes
+      timing: before
+      events: [insert, update]
+      function: tidy_note_title
+
+# The survey sites of past seasons live in another team's PostgreSQL
+# database. The table below reads them there, in place, through this
+# connection: nothing is copied. Unset, the connection stays off.
+connections:
+  - name: field-archive
+    type: postgres
+    props:
+      host: $env.FIELD_ARCHIVE_DB_HOST
+      port: 5432
+      database: $env.FIELD_ARCHIVE_DB_NAME
+      username: $env.FIELD_ARCHIVE_DB_USER
+      password: $env.FIELD_ARCHIVE_DB_PASSWORD
+      # Always encrypted, and the server's certificate checked.
+      tls: { mode: verify-full }
+
+# The files attached to notes. Private: a download needs a session or a
+# signed link, and a guessed key answers 404. Each file is downloaded only by
+# the person who uploaded it, and by the reviewer; anyone else gets 404.
+# Resized copies are asked for by name, `?preset=thumb`, from the sizes listed
+# in `STORAGE_TRANSFORM_PRESETS`.
+buckets:
+  - name: attachments
+    public: false
+    maxFileSize: 5242880
+    allowedMimeTypes: [image/*, application/pdf]
+    permissions:
+      upload: authenticated
+      download: authenticated
+      fileRules:
+        download:
+          when: { field: uploadedBy, operator: eq, value: $currentUser.id }
+          exemptRoles: [reviewer]
+
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/login.yaml
+  - $ref: ./config/pages/sign-up.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/reset-password.yaml
+  - $ref: ./config/pages/reset-password-new.yaml
+  - $ref: ./config/pages/notes.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+
+agents:
+  - $ref: ./config/agents/field-assistant.yaml
+
+# The landing's footer carries its own "Built with Sovrium" line, so the
+# engine's floating badge is switched off: on a phone it would sit over the
+# code.
+badge: false
+
+automations:
+  - $ref: ./config/automations/record-event.yaml
+  - $ref: ./config/automations/note-created.yaml
+  - $ref: ./config/automations/copy-notes-to-warehouse.yaml
+  - $ref: ./config/automations/prune-webhook-events.yaml
+  - $ref: ./config/automations/welcome-profile.yaml
+  - $ref: ./config/automations/summarise-note.yaml
+
+# Two library blocks, installed with `sovrium library add`: the toolbar above
+# the notes grid (search, a tag facet, filters, export, import and New note)
+# and the second sign-in step.
+components:
+  - $ref: ./library/block/notes-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml

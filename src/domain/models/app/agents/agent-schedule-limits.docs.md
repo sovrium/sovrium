@@ -2,68 +2,95 @@
 
 > When an agent wakes on its own, and how much it may consume once nobody is watching.
 
-An agent that only answers when spoken to needs neither block. One that wakes on its own needs both.
-
-## The schedule
+`schedule` wakes an agent on a cron. `limits` caps what it may spend.
 
 ```yaml
 schedule:
   cron: '0 9 * * MON'
-  timezone: Europe/Paris
+  timezone: Europe/Paris # default: SOVRIUM_TIMEZONE, else UTC
   taskPrompt: Summarize last week's new tickets and post the digest.
 ```
 
+## The schedule
+
 <!-- sovrium:options AgentScheduleSchema -->
 
-`cron` is a standard five-field expression and `timezone` an IANA identifier defaulting to the operator timezone (`SOVRIUM_TIMEZONE`, UTC when unset). Both are validated when the configuration is decoded, by the same parser automation cron triggers use, so a malformed expression or an unknown zone fails validation offline. You find out at your desk rather than from a job that never fired.
+`taskPrompt` says what this run is for. Give it a clear end state ("post the digest"), not an open remit like "check the tickets".
 
-`taskPrompt` is the difference between a schedule and an alarm clock. The system prompt says who the agent is; the task prompt says what **this run** is for. Write it as an instruction with a definite end state rather than an open remit like "check the tickets", which gives the model nothing to stop at.
+Set `timezone` whenever the time means something to a person. A named zone follows daylight saving; 9:00 UTC lands at 10:00 or 11:00 in Paris depending on the season.
 
-**Set `timezone` whenever the schedule means something to a person.** Nine o'clock in UTC fires at ten in Paris for half the year and eleven for the other half, and a digest landing before the working day starts is not a digest anyone reads. A named zone handles daylight saving; an offset baked into the expression does not.
+:::details What a scheduled run skips or counts
 
-Schedules are armed once the server is accepting requests and torn down on shutdown, so a restart leaves no timer firing an agent the new configuration no longer schedules.
+- A malformed `cron` or unknown `timezone` fails `sovrium validate`.
+- The trigger grant does not apply: a timer is not a caller.
+- The run is skipped when the agent is `enabled: false`, when no provider is configured, when `maxConcurrentTasks` has no free slot, or when the day's token budget cannot hold the next call.
+- `maxActionsPerMinute` and approval apply to each action the run takes.
 
-### Which gates a cron run passes
+:::
 
-A cron run happens **inside** the server, on the timer you wrote, rather than arriving as a request from outside. That placement decides which gates apply.
+## Running the task by hand
 
-| Gate                   | On a cron run                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| The trigger grant      | **Not applied**: a timer is not an external caller                             |
-| `enabled: false`       | **Skipped**: a disabled agent is never armed                                   |
-| No provider configured | **Skipped**: a run that reached no provider is not work the app has done       |
-| `maxConcurrentTasks`   | **Skipped** when no slot is free, which stops a fast cron piling up runs       |
-| `maxActionsPerMinute`  | **Applied per action**: each action the run takes counts, the run does not     |
-| `maxTokensPerDay`      | **Charged**: the run's tokens count against the daily budget                   |
-| Approval               | **Applied per action**: a covered action waits for a person and pauses the run |
+`POST /api/agents/{name}/schedule/trigger` runs the task prompt now. It is a caller, so it passes the same checks as the execute route.
 
-### Triggering the task by hand
+:::details What the manual trigger answers
 
-`POST /api/agents/{name}/schedule/trigger` runs the same task prompt on demand. That one **is** an external caller and passes every gate the execute endpoint passes: the trigger grant, where a refusal answers `404`; `503` where the deployment has no provider; `202` with a queued status when a rate or concurrency cap is exhausted; and `429` with a retry header when the action rate limit trips. Its tokens are charged like any other run's. The rate limit and `maxActionsPerMinute` count each action the run takes, as it takes it; a run that takes no action counts once.
+- `404`: the caller is outside the trigger grant.
+- `503`: no AI provider is configured.
+- `202` with a queued status: a rate or concurrency cap is full.
+- `429` with a retry header: the action rate limit tripped, or the day's tokens cannot hold the next call.
+
+:::
 
 ## Limits
 
+```yaml
+limits:
+  maxActionsPerMinute: 20 # default 30; stops a runaway loop
+  maxTokensPerDay: 150000 # default 200000; bounds the bill
+  maxConcurrentTasks: 3 # default 5; matters when many people call it
+```
+
 <!-- sovrium:options AgentLimitsSchema -->
 
-Every field is optional and falls back to a system default: 30 actions a minute, 200,000 tokens a day, and 5 concurrent tasks.
+The token day resets at midnight UTC, whatever the agent's timezone. Every way of running the agent counts against it, and a restart or a second server on the same database keeps the count.
 
-Each addresses a different failure, and the distinction matters when choosing values:
+:::details When a call is refused for the day's budget
 
-- **Actions per minute** bounds a loop. An agent that misreads its own output and retries can hammer a table hundreds of times a minute; this is the ceiling that turns that into a slow anomaly instead of an outage.
-- **Tokens per day** bounds the bill. It is the only limit here with a direct cost in currency, and the only one you can reason about in advance: estimate a run's tokens, multiply by runs per day, add headroom.
-- **Concurrent tasks** bounds contention. It matters most for an agent triggered by users rather than by a clock, where ten people can invoke the same one at once.
+- A call starts only if today's spend plus its estimate fits. The estimate is one token per four characters sent, 1,600 per image, plus the longest answer allowed (the agent's `maxTokens`, else `AI_MAX_TOKENS`, else 4,096).
+- Refused: `429`, `Daily token budget exhausted for agent '<name>'.`, code `AGENT_DAILY_BUDGET`, and `Retry-After` in seconds to midnight UTC.
+- If the day's count cannot be read: `503`.
+- A reply with no reported usage, or one stopped or cut off, counts one token per four characters sent and received.
+- Embedding a knowledge search is not counted.
+- `GET /api/agents/{name}/usage` includes calls still running.
+
+:::
+
+## An allowance for each member
+
+`perMember` caps what each signed-in person spends, so one member cannot use the budget everyone shares.
 
 ```yaml
 limits:
-  maxActionsPerMinute: 20
-  maxTokensPerDay: 150000
-  maxConcurrentTasks: 3
+  perMember:
+    tokens: 20000
+    period: month # or day; both in UTC
+    roles:
+      admin: 60000 # the largest applies to a member with several roles
 ```
 
-The token budget resets at midnight **UTC**, whatever the agent's own timezone. An agent scheduled for the late evening in a far-eastern zone is spending against a window that turns over mid-afternoon locally. That is worth knowing before a run mysteriously stops halfway through.
+Every turn a member starts counts, from the chat, the execute route or the schedule trigger. Automation steps and scheduled runs count toward the agent alone. `GET /api/agents/{name}/usage/me` shows a member her own spend and when it resets.
+
+:::details When a member is refused, or `perMember` is
+
+- Over her allowance: `429` before the provider is called, with `code: "MEMBER_AI_LIMIT"`, a sentence naming the agent, and `resetsAt`. Other members are unaffected.
+- The turn that crosses the line finishes, and simultaneous turns may each overshoot by their own cost.
+- A stopped or dropped turn counts one token per four characters of her message and the streamed text.
+- `usage/me` answers `404` without a session, for an agent she may not chat with, or without `perMember`.
+- `perMember` needs `auth`, and every role it lists must exist. `sovrium validate` and `sovrium start` refuse it otherwise.
+- The figures belong to the member: her export lists them and erasing her account deletes them. Periods older than 400 days are deleted.
+
+:::
 
 ## Sizing a scheduled agent
 
-Work backwards from the cron. A daily agent reading a hundred records and writing one summary might use twenty thousand tokens and thirty actions, so a hundred-thousand-token budget leaves room for a bad day without leaving room for a runaway one.
-
-An agent running every fifteen minutes runs ninety-six times daily, so the same per-run cost needs a budget two orders of magnitude larger. That is usually a sign that the schedule, rather than the budget, is the thing to reconsider.
+Work back from the cron. A daily run reading a hundred records might use 20,000 tokens and thirty actions, so a 100,000-token budget covers a bad day but not a runaway. Every fifteen minutes is 96 runs a day: reconsider the schedule before the budget.

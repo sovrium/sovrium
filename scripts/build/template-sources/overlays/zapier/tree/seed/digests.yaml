@@ -1,0 +1,48 @@
+# A digest for each of the last six mornings, as the morning-digest workflow
+# writes them: the orders of the day before, what they came to, its
+# headline and, on the last two mornings, what was new at the paper mill.
+records:
+  - key: d01
+    fields:
+      day: '{{today-5d}}'
+      orders: 2
+      revenue: 61.30
+      headline: '2 orders for €61.30'
+      sent_to: team@birchandco.example
+  - key: d02
+    fields:
+      day: '{{today-4d}}'
+      orders: 2
+      revenue: 436.00
+      headline: '2 orders for €436.00'
+      sent_to: team@birchandco.example
+  - key: d03
+    fields:
+      day: '{{today-3d}}'
+      orders: 2
+      revenue: 34.40
+      headline: '2 orders for €34.40'
+      sent_to: team@birchandco.example
+  - key: d04
+    fields:
+      day: '{{today-2d}}'
+      orders: 2
+      revenue: 282.60
+      headline: '2 orders for €282.60'
+      sent_to: team@birchandco.example
+  - key: d05
+    fields:
+      day: '{{today-1d}}'
+      orders: 2
+      revenue: 117.40
+      headline: '2 orders for €117.40'
+      sent_to: team@birchandco.example
+      supplier_news: Recycled kraft notebooks, A5. Fountain-pen paper, 120 g.
+  - key: d06
+    fields:
+      day: '{{today}}'
+      orders: 5
+      revenue: 391.80
+      headline: '5 orders for €391.80'
+      sent_to: team@birchandco.example
+      supplier_news: Linen-bound sketchbooks.

@@ -6,11 +6,16 @@
  */
 
 import { useCallback } from 'react'
-import { createRelatedRecord, fetchCandidatePage } from '../../parts/record-candidates'
+import {
+  createRelatedRecord,
+  fetchCandidatePage,
+  selectionScope,
+} from '../../parts/record-candidates'
 import { PICKER_WORDS } from '../../runtime/picker-contract'
 import { useGridString } from '../island/grid-strings'
 import { editMetaOf, type CellEditorProps } from './editor-contract'
 import { FetchingPicker } from './fetching-picker'
+import type { CandidateScope } from '../../parts/record-candidates'
 import type { CandidatePage } from '../../parts/use-candidate-search'
 import type { ReactElement } from 'react'
 
@@ -34,9 +39,9 @@ import type { ReactElement } from 'react'
  * picker for the same column and the two had drifted to the point where only
  * one of them was a picker at all.
  *
- * `limitToView` does not participate. It is also dead, and waking it means
- * resolving a named view with its filters and sort at query time — a larger
- * feature with its own permission surface. It stays tracked.
+ * A link with a `selection` reads its candidates as the form's picker does
+ * (`selectionScope`): the records the server says it offers, its `$record`
+ * fields read on the row being edited. The write judges the pick again.
  *
  * `many-to-many` is out of scope by construction: it creates a junction table
  * rather than a column, so there is nothing on this record to write.
@@ -55,6 +60,7 @@ function usePickerLabels(args: {
   readonly relatedTable: string | undefined
   readonly displayField: string | undefined
   readonly fieldName: string | undefined
+  readonly scopeKey: string
 }) {
   const { relatedTable, displayField, fieldName } = args
   const searchLabel = useGridString('datatable.picker.search', 'Search {table}', {
@@ -65,24 +71,37 @@ function usePickerLabels(args: {
   })
   const linkedRecords = useGridString('datatable.picker.linkedRecords', 'Linked records')
   return {
-    sourceKey: `${relatedTable ?? ''}:${displayField ?? ''}`,
+    sourceKey: `${relatedTable ?? ''}:${displayField ?? ''}:${args.scopeKey}`,
     searchLabel,
     searchPlaceholder,
     listLabel: fieldName ?? linkedRecords,
   }
 }
 
+/**
+ * The cell's candidate read: the related table, or the records the link's
+ * `selection` offers, read on the row being edited. The scope travels by
+ * value: a fresh object each render.
+ */
+function useSelectionCandidates(props: CellEditorProps) {
+  const { relatedTable, displayField, selection } = editMetaOf(props.fieldMeta)
+  const scopeKey = JSON.stringify(selectionScope(selection, {}, props.recordId))
+  const fetchCandidates = useCallback(
+    async (term: string, page: number, signal: AbortSignal): Promise<CandidatePage> => {
+      const scope = JSON.parse(scopeKey) as CandidateScope
+      return relatedTable
+        ? fetchCandidatePage({ relatedTable, displayField, term, page, signal, scope })
+        : { candidates: [], hasMore: false }
+    },
+    [relatedTable, displayField, scopeKey]
+  )
+  return { fetchCandidates, scopeKey }
+}
+
 export function RecordPickerEditor(props: CellEditorProps): ReactElement {
   const { relatedTable, displayField, allowMultiple, allowCreate, maxLinked, canCreateRelated } =
     editMetaOf(props.fieldMeta)
-
-  const fetchCandidates = useCallback(
-    async (term: string, page: number, signal: AbortSignal): Promise<CandidatePage> =>
-      relatedTable
-        ? fetchCandidatePage({ relatedTable, displayField, term, page, signal })
-        : { candidates: [], hasMore: false },
-    [relatedTable, displayField]
-  )
+  const { fetchCandidates, scopeKey } = useSelectionCandidates(props)
 
   const createFromTerm = useCallback(
     async (term: string) =>
@@ -101,7 +120,12 @@ export function RecordPickerEditor(props: CellEditorProps): ReactElement {
     allowCreate === true && canCreateRelated !== false && relatedTable !== undefined
 
   const unconfigured = useGridString('picker.unconfigured', PICKER_WORDS['picker.unconfigured'])
-  const labels = usePickerLabels({ relatedTable, displayField, fieldName: props.fieldName })
+  const labels = usePickerLabels({
+    relatedTable,
+    displayField,
+    fieldName: props.fieldName,
+    scopeKey,
+  })
   const optional = {
     ...(offersCreate && { createFromTerm }),
     ...(maxLinked !== undefined && { maxLinked }),

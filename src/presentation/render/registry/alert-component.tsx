@@ -37,6 +37,7 @@ import {
   computeAlertTitleClasses,
   type AlertVariant,
 } from '@/presentation/design/alert-default-classes'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { buildAlertVariantStyles } from '../elements/html-element-helpers'
 import { omitInternalMarkers } from '../props/internal-marker-props'
@@ -79,6 +80,7 @@ function dismissAction(alertId: string): ReactElement {
       className={computeAlertActionClasses()}
     >
       <button
+        {...buttonSlotAttributes('icon-xs')}
         type="button"
         aria-label="Dismiss"
         data-click-toggle-element={`[data-alert-id="${alertId}"]`}

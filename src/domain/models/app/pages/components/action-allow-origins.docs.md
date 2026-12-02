@@ -2,7 +2,7 @@
 
 > `onSuccess.allowOrigins`: the sites one action may send the reader to, when the address is one its run returned.
 
-An answered action moves the reader within your app: a `navigate` written as another site's address is refused when the config is read. A payment checkout is the case that rule cannot serve. The provider answers with the address of its own page, and the member must go there. So one action may list the exact sites it trusts, and send the member to the address its run returned when that address is on one of them.
+A payment checkout answers with the address of its own page. List the sites the action trusts in `allowOrigins`, and the member is sent to the returned address when it is on one of them.
 
 ```yaml
 - type: button
@@ -12,14 +12,22 @@ An answered action moves the reader within your app: a `navigate` written as ano
     name: create-checkout-session
     await: true
     onSuccess:
-      navigate: $response.output.url
-      allowOrigins: ['https://checkout.stripe.com']
+      navigate: $response.output.url # a lone $response.<path>
+      allowOrigins: ['https://checkout.stripe.com'] # exact origin, no path, no wildcard
     onError:
       toast:
         message: The payment page could not be opened. Please try again.
         variant: error
 ```
 
-`allowOrigins` is read only when `navigate` is a lone `$response.<path>`, the address the run answered. Each entry is an exact origin (`https://` and a host, with an optional port, no path and no wildcard), and the returned address must match one of them exactly, so `https://checkout.stripe.com.example.net` never passes for `https://checkout.stripe.com`. Anything else (another site, a `javascript:` address, a value that is not an address) is refused: the member stays on the page and `onError` is shown. Without the list, a returned address is followed only when it is on your own site.
+The returned address must match an entry exactly. Anything else keeps the member on the page and shows `onError`. Without the list, only an address on your own site is followed. An endpoint form's `onSuccess` follows the same rule.
 
-`http://localhost`, on any port, is accepted for testing a checkout on your own machine, and refused in production like any other `http://` origin. A `navigate` written out as another site's address stays refused whatever the list says, and the list beside any `navigate` other than a lone `$response.<path>` is refused at startup. An endpoint form's `onSuccess` follows the same rule.
+:::details When an address or the list is refused
+
+- A `navigate` written out as another site's address is refused when the config is read, whatever the list says.
+- `allowOrigins` beside any `navigate` other than a lone `$response.<path>` is refused at startup.
+- An entry with a path or a wildcard is refused. `https://checkout.stripe.com.example.net` never passes for `https://checkout.stripe.com`.
+- A returned `javascript:` address, another site, or a value that is not an address shows `onError`.
+- `http://localhost`, on any port, is accepted for testing on your machine and refused in production, like any `http://` origin.
+
+:::

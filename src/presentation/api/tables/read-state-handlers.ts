@@ -6,8 +6,9 @@
  */
 
 /**
- * Read state on a relationship — the parent's per-reader unread counts and
- * `POST /api/tables/:table/records/:id/read`.
+ * Read state — the parent's per-reader unread counts of a relationship, the
+ * record's own read or unread state on a table declaring `readTracking`, and
+ * `POST` / `DELETE /api/tables/:table/records/:id/read`.
  *
  * A relationship declaring `readState` (a message's `channel`) makes its
  * parent's rows carry, for a signed-in reader, the number of children created
@@ -16,6 +17,11 @@
  * rule — so a child she may not read is never counted (S1), and her own
  * children are left out. One grouped count per relationship answers a whole
  * page of parents. A reader without an account carries no count.
+ *
+ * On a table declaring `readTracking`, each row also carries `unread` for a
+ * signed-in reader: true while she holds no position on the record. Her
+ * positions are read ONCE for the whole page, for the counts and the record's
+ * own state alike, and only her own: no answer names another reader.
  */
 
 import { Effect } from 'effect'
@@ -23,17 +29,22 @@ import { createListRecordsProgram } from '@/application/use-cases/tables/list-re
 import { rawGetRecordProgram } from '@/application/use-cases/tables/read-record-programs'
 import {
   markParentReadProgram,
-  readPositionsProgram,
+  markRecordUnreadProgram,
+  readerRecordStateProgram,
 } from '@/application/use-cases/tables/read-state-programs'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { markRecordReadResponseSchema } from '@/domain/models/api/tables/records'
-import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { createdByFieldNames } from '@/domain/models/app/tables/authorship-fields'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import {
+  admitsReadMark,
   groupedUnreadFilterOf,
-  readStateCountsOf,
+  readMarkAnswerOf,
+  readerStateServedBy,
+  signedInReaderOf,
+  type ReadMark,
+  type ReaderStateRead,
   type ReadStateCount,
   type UnreadParent,
 } from '@/domain/models/app/tables/read-state-service'
@@ -42,6 +53,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { checkRecordReadGate } from './record-read-gate'
+import { shareGrants } from './record-share-grant'
 import { guardForTable } from './row-level-guard'
 import { buildListFilter, NOT_FOUND_RESPONSE, type FilterNode } from './row-level-read-helpers'
 import type { App, Table } from '@/domain/models/app'
@@ -116,50 +128,41 @@ const countUnreadByParent = (
   )
 
 /**
- * The unread counts of the given parent rows for the caller, by record id —
- * empty for a table no `readState` relationship points at, and for a reader
- * without an account.
+ * The caller's state of the given rows, by record id: each `readState` count
+ * pointing at the table and, on a table declaring `readTracking`, `unread`.
+ * Empty for a table with neither, and for a reader without an account.
  */
-export const unreadCountsOf = (reader: Reader, tableName: string, recordIds: readonly string[]) =>
+const readerStateOf = (
+  reader: Reader & { readonly read?: ReaderStateRead },
+  tableName: string,
+  recordIds: readonly string[]
+) =>
   Effect.gen(function* () {
-    const counts = readStateCountsOf(reader.app, tableName)
+    const served = readerStateServedBy(reader.app, tableName, reader.read ?? 'records')
+    const { counts, tracksReading } = served
     const { session } = getTableContext(reader.c)
-    if (counts.length === 0 || isGuestSession(session?.userId) || recordIds.length === 0) {
-      return new Map<string, Readonly<Record<string, number>>>()
+    const userId = signedInReaderOf(session?.userId)
+    if ((counts.length === 0 && !tracksReading) || userId === undefined || recordIds.length === 0) {
+      return new Map<string, Readonly<Record<string, number | boolean>>>()
     }
-    const positions = yield* readPositionsProgram({
-      userId: session.userId,
-      tableName,
-      recordIds,
-    }).pipe(
-      Effect.tapCause((cause) =>
-        Effect.sync(() => logError('[read-state] positions unreadable; counting from none', cause))
-      ),
-      // effect-swallow: without her positions every readable child counts as unread, never a hidden one.
-      Effect.orElseSucceed(() => new Map<string, Date>())
-    )
-    const parents = recordIds.map((id) => ({ id, since: positions.get(id) }))
-    const byCount = yield* Effect.forEach(counts, (count) =>
-      countUnreadByParent(reader, count, parents).pipe(Effect.map((n) => [count.name, n] as const))
-    )
-    return new Map(
-      recordIds.map(
-        (recordId) =>
-          [
-            recordId,
-            Object.fromEntries(byCount.map(([name, n]) => [name, n.get(recordId) ?? 0])),
-          ] as const
-      )
-    )
+    return yield* readerRecordStateProgram({
+      ...{ userId, tableName, recordIds, tracksReading },
+      countChildren: (parents) =>
+        Effect.forEach(counts, (count) =>
+          countUnreadByParent(reader, count, parents).pipe(
+            Effect.map((n) => [count.name, n] as const)
+          )
+        ).pipe(Effect.map((entries) => new Map(entries))),
+    })
   })
 
 /** A record answer with the caller's unread counts merged into its `fields`. */
 const withUnreadCounts = <R extends { readonly id: unknown; readonly fields: object }>(
-  reader: Reader,
+  reader: Reader & { readonly read?: ReaderStateRead },
   tableName: string,
   records: readonly R[]
 ) =>
-  unreadCountsOf(
+  readerStateOf(
     reader,
     tableName,
     records.map((record) => String(record.id))
@@ -173,7 +176,7 @@ const withUnreadCounts = <R extends { readonly id: unknown; readonly fields: obj
   )
 
 /** The reader of one table's rows. */
-type TableReader = Reader & { readonly tableName: string }
+type TableReader = Reader & { readonly tableName: string; readonly read?: ReaderStateRead }
 
 /** Merge the caller's unread counts into a list answer's records. */
 export const countsOnList =
@@ -191,6 +194,12 @@ export const countsOnList =
       )
     )
 
+/**
+ * Merge the caller's own `unread` into a view's records, on a table tracking
+ * reading: one lookup per page, no relationship count, nothing for a visitor.
+ */
+export const unreadOnViewList = (reader: TableReader) => countsOnList({ ...reader, read: 'view' })
+
 /** Merge the caller's unread counts into one record's answer. */
 export const countsOnRecord =
   ({ tableName, ...reader }: TableReader) =>
@@ -207,45 +216,62 @@ export const countsOnRecord =
 const tableOf = (app: App, key: string): Table | undefined => findTableByIdOrName(app.tables, key)
 
 /**
- * Handle `POST /api/tables/:tableId/records/:recordId/read`.
+ * Move the caller's state on one record (`mark`), then answer the record's
+ * state after the move. A record she may not read, a record that does not
+ * exist and a table the mark does not apply to all answer the same 404, and
+ * write nothing (S1); the table is judged before the record is looked up.
  *
- * Moves the caller's position on the record to now, then answers its counts
- * after the move. A record she may not read, a record that does not exist and
- * a table no `readState` relationship points at all answer the same 404 (S1).
+ * A visitor without an account never reaches this handler where the app
+ * declares sign-in: the session gate answers her its 401 first. The account
+ * check below is kept as a defence for the app that declares no sign-in (the
+ * session gate is not mounted there) and for any carve-out that ever admits
+ * the guest principal here: such a caller answers the 404, writing nothing.
  */
-export async function handleMarkRecordRead(c: Context, app: App): Promise<Response> {
+const handleReadMark = (c: Context, app: App, mark: ReadMark): Promise<Response> => {
   const { session } = getTableContext(c)
+  const userId = signedInReaderOf(session?.userId)
   const recordId = c.req.param('recordId')!
-  const table = tableOf(app, c.req.param('tableId')!)
-  if (
-    table === undefined ||
-    readStateCountsOf(app, table.name).length === 0 ||
-    isGuestSession(session?.userId)
-  ) {
-    return NOT_FOUND_RESPONSE(c)
+  const table = userId === undefined ? undefined : tableOf(app, c.req.param('tableId')!)
+  if (userId === undefined || table === undefined || !admitsReadMark(app, table.name, mark)) {
+    return Promise.resolve(NOT_FOUND_RESPONSE(c))
   }
   return runHandlerEffect(
     c,
     Effect.gen(function* () {
-      const gateError = yield* checkRecordReadGate(c, app, table, recordId)
+      // A live share's read grant on this very record opens it (the share gate judged it).
+      const shared = shareGrants(c, { tableName: table.name, recordId }, 'read')
+      const gateError = shared ? undefined : yield* checkRecordReadGate(c, app, table, recordId)
       if (gateError) return gateError
       const record = yield* rawGetRecordProgram(session, table.name, recordId, app).pipe(
         Effect.tapCause((cause) =>
-          Effect.sync(() => logError('[read-state] parent unreadable; answering 404', cause))
+          Effect.sync(() => logError('[read-state] record unreadable; answering 404', cause))
         ),
-        // effect-swallow: a parent that cannot be read is answered as one that does not exist.
+        // effect-swallow: a record that cannot be read is answered as one that does not exist.
         Effect.orElseSucceed(() => null)
       )
       if (record === null) return NOT_FOUND_RESPONSE(c)
-      const program = markParentReadProgram({
-        userId: session.userId,
-        tableName: table.name,
-        recordId,
-      }).pipe(
-        Effect.andThen(unreadCountsOf({ c, app }, table.name, [recordId])),
-        Effect.map((counts) => ({ recordId, counts: counts.get(recordId) ?? {} }))
+      const target = { userId, tableName: table.name, recordId }
+      const move = mark === 'read' ? markParentReadProgram(target) : markRecordUnreadProgram(target)
+      const program = move.pipe(
+        Effect.andThen(readerStateOf({ c, app }, table.name, [recordId])),
+        Effect.map((state) => readMarkAnswerOf(recordId, state.get(recordId)))
       )
       return yield* respondWith(c, program, markRecordReadResponseSchema)
     })
   )
 }
+
+/**
+ * Handle `POST /api/tables/:tableId/records/:recordId/read`: mark the record
+ * read for the caller, on a table declaring `readTracking` or one a
+ * `readState` relationship points at.
+ */
+export const handleMarkRecordRead = (c: Context, app: App): Promise<Response> =>
+  handleReadMark(c, app, 'read')
+
+/**
+ * Handle `DELETE /api/tables/:tableId/records/:recordId/read`: mark the record
+ * unread for the caller, on a table declaring `readTracking` only.
+ */
+export const handleMarkRecordUnread = (c: Context, app: App): Promise<Response> =>
+  handleReadMark(c, app, 'unread')

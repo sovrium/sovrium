@@ -22,7 +22,10 @@
  * "Triggered before this server" is exact rather than a timeout guess: no run of
  * this server can predate it. A run waiting for a human approval survives a
  * restart by design and is left alone: it is resumed from the database, not
- * from memory. The repository also spares a run with a delayed step still
+ * from memory. So is a run a form's opening queued that no sweep has claimed
+ * yet: the next sweep starts it (`sweep-form-openings.ts`). An opening run a
+ * stop caught between its claim and its start is closed here like any other.
+ * The repository also spares a run with a delayed step still
  * `waiting` in `automation_delayed_steps` — a guard that is INERT today, since
  * nothing writes that table and a delay runs inside the run's own fiber (a
  * restart loses it like any other in-flight run). It is kept for the day
@@ -45,6 +48,7 @@ import {
 import { onDevTimeline, readServerBootInstant } from '@/infrastructure/process/server-boot-instant'
 import { deliverAutomationNotice, type AutomationNoticeContent } from './automation-notice'
 import { dropClosedRunHistory } from './run/run-history-drop'
+import { rollBackClosedRuns } from './run/settle-write-journal'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { AutomationRunOutcomeDatabaseError } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
@@ -100,6 +104,9 @@ export const reapInterruptedRuns = (
       startedBefore: onDevTimeline(startedBefore),
       error: INTERRUPTED_RUN_ERROR,
     })
+    // Each interrupted run has its journal settled: undone while its automation
+    // still says `onFailure: rollback`, deleted without undoing otherwise.
+    yield* rollBackClosedRuns(app, closed)
     yield* Effect.forEach(
       closed,
       (run) =>

@@ -1,0 +1,118 @@
+# One row per parcel a request names. A request carries its parcels as a list
+# (`parcels: [{ tracking, status }]`); route-request hands that list to the
+# write-parcels workflow, which walks it one item at a time and writes each
+# parcel here with the request it came from. The carrier's tracking feed then
+# moves a parcel's status along (watch-carrier), and the depot dispatcher
+# updates it from the depot.
+id: 3
+name: parcels
+label: Parcel
+labelPlural: Parcels
+fields:
+  - id: 1
+    name: tracking
+    label: Tracking number
+    type: single-line-text
+    required: true
+  - id: 2
+    name: request_ref
+    label: Request
+    type: single-line-text
+  - id: 3
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - In transit
+      - Out for delivery
+      - Delivered
+      - Missing
+    default: In transit
+  - id: 4
+    name: reported_at
+    label: Reported
+    type: datetime
+  # When the carrier's tracking feed last moved this parcel's status.
+  - id: 5
+    name: carrier_event_at
+    label: Carrier update
+    type: datetime
+  # The last time the Chase with the depot action ran on this parcel, and
+  # what came of it: the depot's answer, or why nothing was asked. The run
+  # writes both before it asks, so a run that fails still leaves its line.
+  - id: 6
+    name: chased_at
+    label: Last chase
+    type: datetime
+  - id: 7
+    name: depot_answer
+    label: Chase result
+    type: single-line-text
+
+  # The depot holding the parcel, which decides which depot system Chase
+  # with the depot asks.
+  - id: 8
+    name: depot
+    label: Depot
+    type: single-select
+    options:
+      - Calais
+      - Dover
+    default: Calais
+  # The last time a redelivery was handled for this parcel, and what came of
+  # it: the carrier's answer, or why nothing was asked. Only the
+  # redeliver-parcel workflow writes them (and an admin correcting one), so
+  # nobody can type a redelivery that never went out.
+  - id: 9
+    name: redelivery_asked_at
+    label: Last redelivery request
+    type: datetime
+  - id: 10
+    name: redelivery_result
+    label: Redelivery result
+    type: single-line-text
+  # Ask the carrier to redeliver ticks this; the redeliver-parcel workflow
+  # sees it, handles the request and unticks it.
+  - id: 11
+    name: redelivery_wanted
+    label: Redelivery wanted
+    type: checkbox
+
+views:
+  - id: parcels_all
+    name: All parcels
+    isDefault: true
+    sorts:
+      - { field: reported_at, direction: desc }
+  - id: parcels_missing
+    name: Missing
+    filters:
+      and:
+        - { field: status, operator: equals, value: Missing }
+    sorts:
+      - { field: reported_at, direction: asc }
+
+# The support assistant may read this table (config/agents/support-assistant.yaml).
+aiAccess: true
+
+# The team and the depot dispatcher read every parcel. Agents correct a
+# parcel; the dispatcher changes its status only, from the depot; only an
+# admin deletes one. The carrier's feed is the only writer of Carrier
+# update, and the redeliver-parcel workflow of the redelivery fields.
+permissions:
+  read: [admin, member, dispatcher]
+  create: [admin, member]
+  update: [admin, member, dispatcher]
+  delete: [admin]
+  fields:
+    - { field: tracking, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: request_ref, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: reported_at, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: carrier_event_at, read: [admin, member, dispatcher], write: [admin] }
+    - { field: chased_at, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: depot_answer, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: depot, read: [admin, member, dispatcher], write: [admin, member] }
+    - { field: redelivery_asked_at, read: [admin, member, dispatcher], write: [admin] }
+    - { field: redelivery_result, read: [admin, member, dispatcher], write: [admin] }
+    - { field: redelivery_wanted, read: [admin, member], write: [admin, member] }

@@ -7,7 +7,9 @@
 
 import { Effect } from 'effect'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { runTableDdl } from '../schema/config-sql-statements'
 import {
+  executeSQL,
   executeSQLStatements,
   type TransactionLike,
   type SQLExecutionError,
@@ -282,6 +284,9 @@ export const syncCheckConstraints = (
       ]
     })
 
-    // Execute all statements sequentially (drop then add for each constraint)
-    yield* executeSQLStatements(tx, statements)
+    // Drop then add for each constraint, in order; a check is configuration SQL,
+    // so each add runs as one statement, which the database decides.
+    for (const [index, statement] of statements.entries()) {
+      yield* index % 2 === 0 ? executeSQL(tx, statement) : runTableDdl(tx, table, [statement])
+    }
   })

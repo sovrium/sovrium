@@ -26,11 +26,16 @@ export interface ActivityLogOutput {
   readonly id: string
   readonly createdAt: string
   readonly userId: string | undefined
-  readonly action: 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
+  readonly action: ActivityLog['action']
   readonly tableName: string
   readonly recordId: string
   readonly user: UserMetadata | null
+  /** A `share` or `unshare` entry's change set, whole: only an admin reads these entries. */
+  readonly changes?: ActivityLog['changes']
 }
+
+/** The actions whose entries describe a share, read whole by the admins who alone read them. */
+const SHARE_ACTIONS: ReadonlySet<ActivityLog['action']> = new Set(['share', 'unshare'])
 
 /**
  * Map infrastructure ActivityLog to application output
@@ -45,6 +50,7 @@ function mapActivityLog(log: Readonly<ActivityLog>): ActivityLogOutput {
     tableName: log.tableName,
     recordId: log.recordId,
     user,
+    ...(SHARE_ACTIONS.has(log.action) ? { changes: log.changes } : {}),
   }
 }
 

@@ -5,36 +5,27 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { KeyboardCode } from '@dnd-kit/core'
-import type {
-  Activators,
-  KeyboardCoordinateGetter,
-  SensorInstance,
-  SensorProps,
-} from '@dnd-kit/core'
+import { KeyboardSensor } from '@dnd-kit/core'
+import type { KeyboardSensorProps } from '@dnd-kit/core'
 
-/** `@dnd-kit/core` does not re-export its `Coordinates` type from the barrel. */
-interface Coordinates {
-  readonly x: number
-  readonly y: number
+/**
+ * The members of dnd-kit's `KeyboardSensor` (6.3.1) that the `attach()` override below
+ * reads. Its typings declare them `private`, so they are reached through this type — see the
+ * class docstring for why, and for what an upgrade that renames them would do.
+ */
+interface KeyboardSensorInternals {
+  readonly props: KeyboardSensorProps
+  readonly listeners: { add: (name: string, handler: (event: Event) => void) => void }
+  readonly windowListeners: { add: (name: string, handler: () => void) => void }
+  readonly handleStart: () => void
+  readonly handleKeyDown: (event: Event) => void
+  readonly handleCancel: () => void
 }
-
-export interface KanbanKeyboardSensorOptions {
-  readonly coordinateGetter?: KeyboardCoordinateGetter
-}
-
-const START_CODES: ReadonlySet<string> = new Set([KeyboardCode.Space, KeyboardCode.Enter])
-const END_CODES: ReadonlySet<string> = new Set([
-  KeyboardCode.Space,
-  KeyboardCode.Enter,
-  KeyboardCode.Tab,
-])
-const CANCEL_CODES: ReadonlySet<string> = new Set([KeyboardCode.Esc])
-const ORIGIN: Coordinates = { x: 0, y: 0 }
 
 /**
  * The board's keyboard drag sensor — dnd-kit's `KeyboardSensor`, minus the
- * deferred listener attachment that loses the FIRST arrow key.
+ * deferred listener attachment that loses the FIRST arrow key, and minus its
+ * scroll-instead-of-move branch.
  *
  * ─── WHY THIS EXISTS AT ALL ────────────────────────────────────────────────
  *
@@ -52,126 +43,68 @@ const ORIGIN: Coordinates = { x: 0, y: 0 }
  *
  * MEASURED, 10 identical runs of the SC 2.5.7 sequence (focus, `Space`,
  * `ArrowDown`, `Space`) against a two-axis board: **4 of 10** wrote the lane
- * field. Every run started a drag and ended one — the instrumentation shows a
- * `dragStart` and a `dragEnd` each time — but in 6 of them `over` at drag end
- * was still the cell the card started in, because the `ArrowDown` between them
- * had been swallowed. That is not a slow machine or a flaky assertion; it is a
- * keyboard alternative that works about half the time, which for the reader who
- * depends on it is worse than one that never works, because they cannot tell
- * the difference between "the board refused" and "the board did not hear me".
+ * field. Every run started a drag and ended one, but in 6 of them `over` at
+ * drag end was still the cell the card started in, because the `ArrowDown`
+ * between them had been swallowed. A keyboard alternative that works about
+ * half the time is worse than one that never works: its reader cannot tell
+ * "the board refused" from "the board did not hear me".
  *
  * ─── HOW THIS ONE AVOIDS THE SAME TRAP WITHOUT THE DEFER ──────────────────
  *
- * By identity. The activating event object is captured at construction and the
- * handler ignores exactly that object, so the listener can go on the document
- * synchronously and the bubbling `Space` passes through harmlessly. Every
- * SUBSEQUENT key — including one dispatched in the same millisecond — is heard.
+ * By identity. `attach()` is overridden to add the key listener synchronously,
+ * wrapped so it ignores exactly the activating event object: the bubbling
+ * `Space` passes through harmlessly and every SUBSEQUENT key — including one
+ * dispatched in the same millisecond — is heard. Everything else (start, end,
+ * cancel, coordinates, the resize and visibility cancels) is upstream's code.
+ *
+ * `attach` is `private` in dnd-kit's typings, so the override is installed on
+ * the prototype with `Object.defineProperty` rather than declared as a method,
+ * and reads upstream's private members through a typed `this`. It holds for
+ * `@dnd-kit/core` 6.3.1. If an upgrade renames `attach` or one of the members
+ * in {@link KeyboardSensorInternals}, re-read upstream's sensor: a renamed
+ * `attach` is silently never called, and the sensor falls back to upstream's
+ * deferred attach — the drag still works, and the first-arrow-key race returns.
  *
  * The OTHER half of the keyboard race — a drop that outruns dnd-kit's own
- * resolution of where it landed — is not fixed here. It is not specific to the
- * keyboard (a pointer `dragTo` hits it too), so it is fixed once, on the drop
- * path, in `settled-drop-target.tsx`.
+ * resolution of where it landed — is fixed once, on the drop path, in
+ * `settled-drop-target.tsx`, since a pointer `dragTo` hits it too.
  *
  * ─── AND WHAT IT DELIBERATELY DROPS ───────────────────────────────────────
  *
- * Upstream's scroll handling, which is the other half of `handleKeyDown`: when
- * a scrollable ancestor can move in the key's direction it scrolls *instead* of
- * moving the card, and does so with `behavior: 'smooth'`, betting that the
- * scroll's own drift will re-resolve the drop target hundreds of milliseconds
- * later. A kanban board's cells are its drop targets and they do not move when
+ * Upstream's scroll handling: when a scrollable ancestor can move in the key's
+ * direction it scrolls *instead* of moving the card, with `behavior: 'smooth'`,
+ * betting that the scroll's drift will re-resolve the drop target hundreds of
+ * milliseconds later. A board's cells are its drop targets and do not move when
  * the page scrolls, so that branch buys nothing here and costs the same race
- * again. An arrow key on this board always moves the card.
+ * again. The sensor is handed a context whose `scrollableAncestors` is empty,
+ * which skips the branch: an arrow key on this board always moves the card.
  */
-export class KanbanKeyboardSensor implements SensorInstance {
-  /** dnd-kit's own auto-scroller is pointer-driven; a keyboard drag opts out. */
-  public autoScrollEnabled = false
-
-  private readonly props: SensorProps<KanbanKeyboardSensorOptions>
-  private readonly documentRef: Document
-  /** The keystroke that STARTED the drag — the one event the handler ignores. */
-  private readonly activatingEvent: Event
-  private referenceCoordinates: Coordinates | undefined = undefined
-
-  public constructor(props: SensorProps<KanbanKeyboardSensorOptions>) {
-    this.props = props
-    this.activatingEvent = props.event
-    const { target } = props.event
-    this.documentRef =
-      target instanceof Node ? (target.ownerDocument ?? globalThis.document) : globalThis.document
-
-    this.handleKeyDown = this.handleKeyDown.bind(this)
-    this.handleCancel = this.handleCancel.bind(this)
-
-    this.documentRef.addEventListener('keydown', this.handleKeyDown)
-    this.documentRef.defaultView?.addEventListener('resize', this.handleCancel)
-    this.documentRef.defaultView?.addEventListener('visibilitychange', this.handleCancel)
-
-    props.onStart(ORIGIN)
-  }
-
-  private detach(): void {
-    this.documentRef.removeEventListener('keydown', this.handleKeyDown)
-    this.documentRef.defaultView?.removeEventListener('resize', this.handleCancel)
-    this.documentRef.defaultView?.removeEventListener('visibilitychange', this.handleCancel)
-  }
-
-  private handleCancel(): void {
-    this.detach()
-    this.props.onCancel()
-  }
-
-  private handleKeyDown(event: Event): void {
-    // The activating keystroke, still on its way up to the document. Ignoring it
-    // by IDENTITY is what lets the listener be attached synchronously — see the
-    // class docstring for the half-working keyboard alternative that buys.
-    if (event === this.activatingEvent || !(event instanceof KeyboardEvent)) return
-
-    if (END_CODES.has(event.code)) {
-      event.preventDefault()
-      this.detach()
-      this.props.onEnd()
-      return
-    }
-    if (CANCEL_CODES.has(event.code)) {
-      event.preventDefault()
-      this.handleCancel()
-      return
-    }
-
-    const { collisionRect } = this.props.context.current
-    const currentCoordinates = collisionRect
-      ? { x: collisionRect.left, y: collisionRect.top }
-      : ORIGIN
-    this.referenceCoordinates = this.referenceCoordinates ?? currentCoordinates
-
-    const { coordinateGetter } = this.props.options
-    const next = coordinateGetter?.(event, {
-      active: this.props.active,
-      context: this.props.context.current,
-      currentCoordinates,
-    })
-    if (!next) return
-
-    event.preventDefault()
-    const reference = this.referenceCoordinates
-    this.props.onMove({ x: next.x - reference.x, y: next.y - reference.y })
-  }
-
-  /**
-   * `Space` / `Enter` on the card itself starts the drag — the same activation
-   * contract dnd-kit's own keyboard sensor publishes, so a card is picked up
-   * with the key a reader would already try.
-   */
-  public static activators: Activators<KanbanKeyboardSensorOptions> = [
-    {
-      eventName: 'onKeyDown',
-      handler: (event: React.KeyboardEvent, _options, { active }): boolean => {
-        if (!START_CODES.has(event.nativeEvent.code)) return false
-        const activator = active.activatorNode.current
-        if (activator && event.target !== activator) return false
-        event.preventDefault()
-        return true
+export class KanbanKeyboardSensor extends KeyboardSensor {
+  public constructor(props: KeyboardSensorProps) {
+    const { context } = props
+    super({
+      ...props,
+      context: {
+        get current() {
+          return { ...context.current, scrollableAncestors: [] }
+        },
       },
-    },
-  ]
+    })
+  }
 }
+
+// Upstream's `attach()`, with the key listener added synchronously and the activating
+// keystroke ignored by identity (see the class docstring). Defined on the prototype rather
+// than declared as a method, because the typings make `attach` private.
+Object.defineProperty(KanbanKeyboardSensor.prototype, 'attach', {
+  writable: true,
+  value: function attach(this: KeyboardSensorInternals): void {
+    const activatingEvent = this.props.event
+    this.handleStart()
+    this.windowListeners.add('resize', this.handleCancel)
+    this.windowListeners.add('visibilitychange', this.handleCancel)
+    this.listeners.add('keydown', (event) => {
+      if (event !== activatingEvent) this.handleKeyDown(event)
+    })
+  },
+})

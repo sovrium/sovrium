@@ -85,3 +85,35 @@ export const redactIssueReportText = (text: string): string =>
         : match
     )
     .replace(EMAIL_IN_TEXT, (email) => redactEmail(email))
+
+/**
+ * A secret removed only where it stands as a word of its own (not preceded or
+ * followed by a letter, a digit or `_`): a database password found alone.
+ */
+export interface SecretWord {
+  readonly word: string
+}
+
+/** A value never to print: removed wherever it appears, or, for a {@link SecretWord}, wherever it stands alone. */
+export type SecretValue = string | SecretWord
+
+/** The text a secret value stands for. */
+export const textOf = (secret: SecretValue): string =>
+  typeof secret === 'string' ? secret : secret.word
+
+/** `text` with `secret` replaced by the redaction marker: everywhere, or where it stands alone for a {@link SecretWord}. */
+const redactOne = (text: string, secret: SecretValue): string => {
+  if (typeof secret === 'string') {
+    return secret === '' ? text : text.split(secret).join(REDACTED_REPORT_VALUE)
+  }
+  if (secret.word === '') return text
+  const escaped = secret.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return text.replace(
+    new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'gu'),
+    REDACTED_REPORT_VALUE
+  )
+}
+
+/** `text` with each of `values` replaced by the redaction marker. */
+export const redactValues = (text: string, values: readonly SecretValue[]): string =>
+  values.reduce(redactOne, text)

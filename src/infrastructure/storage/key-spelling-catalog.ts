@@ -27,14 +27,16 @@ import type { StoredSpelling } from '@/application/ports/services/storage-servic
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
- * Characters kept verbatim in the narrowing pattern: ASCII letters and digits
- * and the separators `-`, `.`, `/` and space. No other character normalises or
- * lower-cases onto one of them, so a second spelling holds each of them, in
- * order. `i` and `k` are left out because `İ` lower-cases to `i` + U+0307 and
- * the Kelvin sign to `k`, and NFC rewrites that sign to `K`. Everything else
+ * Characters kept verbatim in the narrowing pattern: the ASCII letters no other
+ * character folds onto, digits, and the separators `-`, `.`, `/` and space, so
+ * a second spelling holds each of them, in order. The case fold
+ * (`storage-key.ts`) brings these other characters onto ASCII letters, which
+ * are therefore left out: `İ`, `ı`, `ﬁ` and `ﬃ` onto `i`; the Kelvin sign onto
+ * `k`; `ß`, `ẞ`, `ſ`, `ﬅ` and `ﬆ` onto `s`; `ŉ` onto `n`; `ẚ` onto `a`; the
+ * `ﬀ` to `ﬄ` ligatures onto `f` and `l`; `ﬅ` and `ﬆ` onto `t`. Everything else
  * (including the LIKE metacharacters `%`, `_` and `\`) becomes a wildcard.
  */
-const VERBATIM = /^[a-hjl-z0-9 ./-]$/i
+const VERBATIM = /^[bcdeghjmopqruvwxyz0-9 ./-]$/i
 
 /**
  * The `LIKE` pattern, lower-cased, that the lower-cased text of every second

@@ -24,7 +24,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -96,7 +96,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground text-md font-medium md:w-36 md:shrink-0"
+                            "className": "text-foreground text-sm font-medium md:w-36 md:shrink-0"
                           },
                           "content": "$t:admin.common.foundations"
                         },
@@ -104,7 +104,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground-subtle min-w-0 text-md md:w-80 md:shrink"
+                            "className": "text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink"
                           },
                           "content": "$t:admin.ds.overview.foundations"
                         },
@@ -211,7 +211,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-muted-foreground hidden shrink-0 text-md md:inline"
+                            "className": "text-muted-foreground hidden shrink-0 text-sm md:inline"
                           },
                           "content": "›"
                         }
@@ -240,7 +240,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground text-md font-medium md:w-36 md:shrink-0"
+                            "className": "text-foreground text-sm font-medium md:w-36 md:shrink-0"
                           },
                           "content": "$t:admin.common.components"
                         },
@@ -248,7 +248,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground-subtle min-w-0 text-md md:w-80 md:shrink"
+                            "className": "text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink"
                           },
                           "content": "$t:admin.ds.overview.components"
                         },
@@ -295,7 +295,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-muted-foreground hidden shrink-0 text-md md:inline"
+                            "className": "text-muted-foreground hidden shrink-0 text-sm md:inline"
                           },
                           "content": "›"
                         }
@@ -327,7 +327,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground text-md font-medium md:w-36 md:shrink-0"
+                            "className": "text-foreground text-sm font-medium md:w-36 md:shrink-0"
                           },
                           "content": "$t:admin.common.brand"
                         },
@@ -335,7 +335,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground-subtle min-w-0 text-md md:w-80 md:shrink"
+                            "className": "text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink"
                           },
                           "content": "$t:admin.ds.overview.brand"
                         },
@@ -367,7 +367,7 @@
                                   "type": "text",
                                   "element": "span",
                                   "props": {
-                                    "className": "text-foreground text-md font-semibold tracking-tight"
+                                    "className": "text-foreground text-sm font-semibold tracking-tight"
                                   },
                                   "content": "$app.label"
                                 }
@@ -379,7 +379,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-muted-foreground hidden shrink-0 text-md md:inline"
+                            "className": "text-muted-foreground hidden shrink-0 text-sm md:inline"
                           },
                           "content": "›"
                         }
@@ -411,7 +411,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground text-md font-medium md:w-36 md:shrink-0"
+                            "className": "text-foreground text-sm font-medium md:w-36 md:shrink-0"
                           },
                           "content": "$t:admin.common.voice"
                         },
@@ -419,7 +419,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground-subtle min-w-0 text-md md:w-80 md:shrink"
+                            "className": "text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink"
                           },
                           "content": "$t:admin.ds.overview.voice"
                         },
@@ -459,7 +459,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-foreground-subtle text-md italic"
+                                        "className": "text-foreground-subtle text-sm italic"
                                       },
                                       "visibility": {
                                         "record": {
@@ -493,7 +493,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-muted-foreground hidden shrink-0 text-md md:inline"
+                            "className": "text-muted-foreground hidden shrink-0 text-sm md:inline"
                           },
                           "content": "›"
                         }
@@ -588,7 +588,7 @@
                           "type": "text",
                           "element": "span",
                           "props": {
-                            "className": "text-foreground text-md"
+                            "className": "text-foreground text-sm"
                           },
                           "content": "$record.label"
                         },
@@ -785,7 +785,7 @@
                 "capability": "edit-operations"
               },
               "props": {
-                "className": "text-foreground-subtle max-w-lg text-md leading-relaxed",
+                "className": "text-foreground-subtle max-w-lg text-sm leading-relaxed",
                 "data-testid": "design-system-share-blurb"
               },
               "content": "$t:admin.ds.share.blurb"
@@ -797,7 +797,7 @@
                 "unlessCapability": "edit-operations"
               },
               "props": {
-                "className": "text-foreground-subtle max-w-lg text-md leading-relaxed",
+                "className": "text-foreground-subtle max-w-lg text-sm leading-relaxed",
                 "data-testid": "design-system-share-blurb"
               },
               "content": "$t:admin.ds.share.blurbReadOnly"
@@ -838,7 +838,7 @@
                               "type": "link",
                               "props": {
                                 "href": "/api/admin/design-system.zip",
-                                "className": "text-foreground self-start text-md font-medium",
+                                "className": "text-foreground self-start text-sm font-medium",
                                 "data-testid": "design-system-export-bundle"
                               },
                               "content": "$t:admin.ds.share.bundle"
@@ -899,7 +899,7 @@
                               "type": "link",
                               "props": {
                                 "href": "/api/admin/design-system.md",
-                                "className": "text-foreground self-start text-md font-medium",
+                                "className": "text-foreground self-start text-sm font-medium",
                                 "data-testid": "design-system-export-markdown"
                               },
                               "content": "$t:admin.ds.share.brief"
@@ -960,7 +960,7 @@
                               "type": "link",
                               "props": {
                                 "href": "/api/admin/design-system.json",
-                                "className": "text-foreground self-start text-md font-medium",
+                                "className": "text-foreground self-start text-sm font-medium",
                                 "data-testid": "design-system-export-json"
                               },
                               "content": "$t:admin.ds.share.tokens"
@@ -1021,7 +1021,7 @@
                               "type": "link",
                               "props": {
                                 "href": "/api/admin/design-system.css",
-                                "className": "text-foreground self-start text-md font-medium",
+                                "className": "text-foreground self-start text-sm font-medium",
                                 "data-testid": "design-system-export-css"
                               },
                               "content": "$t:admin.ds.share.stylesheet"
@@ -1207,7 +1207,7 @@
                               "type": "text",
                               "element": "h3",
                               "props": {
-                                "className": "text-foreground text-md font-medium"
+                                "className": "text-foreground text-sm font-medium"
                               },
                               "content": "$t:admin.ds.share.active"
                             },
@@ -1238,8 +1238,7 @@
                                   "status": {
                                     "target": "design-system-share-url",
                                     "message": "$response.url"
-                                  },
-                                  "refetch": "design-system-share-list"
+                                  }
                                 }
                               },
                               "children": [
@@ -1354,8 +1353,7 @@
                                         "url": "/api/admin/design-system/shares/$record.id",
                                         "onSuccess": {
                                           "type": "toast",
-                                          "message": "$t:admin.ds.share.revoked",
-                                          "refetch": "design-system-share-list"
+                                          "message": "$t:admin.ds.share.revoked"
                                         },
                                         "onError": {
                                           "type": "toast",

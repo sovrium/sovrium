@@ -1,0 +1,59 @@
+# Sign-in exists for the people who write: a visitor never needs an account.
+#
+# Nobody can open one from the site. On a start with no account yet, the
+# first administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD`
+# (see `.env.example`); once the demo data is seeded, its two accounts exist
+# and those variables are ignored. Anyone else is added with
+# `sovrium admin create <email> --role editor`. The demo accounts come from
+# `seed/users.yaml`.
+#
+# Two roles. An `admin` publishes the posts, decides what goes live and may
+# delete anything. An `editor` drafts posts, keeps the case studies, the
+# services and the team current, answers the messages, and deletes nothing.
+# Each table's `permissions` block says which is which. SCIM and the company
+# sign-in give a new account `defaultRole`, so a newcomer drafts and never
+# publishes until an admin changes her role.
+allowSignUp: false
+# The team's sign-in page. The engine's own links back to sign-in (an
+# expired two-step code, a session that ended) lead here.
+loginPage: /sign-in
+defaultRole: editor
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+roles:
+  - name: editor
+    description: Drafts posts, edits the case studies, the services and the team, answers the messages. Cannot publish or delete.
+    level: 40
+
+# API keys, so a tool of the studio's (a newsletter export, an AI client over
+# MCP) reads the site as the person whose key it holds, with her role and
+# nothing more. Each person creates and revokes her own on Your account
+# (/admin/account, at the foot of the sidebar).
+apiKeys: true
+
+# A second step at sign-in: a code from an authenticator app, and recovery
+# codes for a lost phone. Each person turns it on for her own account on the
+# same page; the sign-in form then sends her to /two-step.
+twoFactor:
+  issuer: Kestrel & Finch
+  backupCodes: true
+
+# Signing in with the studio's identity provider as well as with a password.
+# The certificate comes from SSO_SAML_CERT: until it is set, the button is not
+# drawn. Replace the two addresses with your provider's.
+sso:
+  - id: studio
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.kestrel-finch.example/metadata
+      entryPoint: https://idp.kestrel-finch.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+
+# Your identity provider adds and removes the team's accounts over SCIM
+# (<BASE_URL>/api/scim/v2), authenticated by the token in SCIM_TOKEN. It
+# never sets a role: a new account is an editor until an admin says otherwise.
+scim:
+  token: $env.SCIM_TOKEN

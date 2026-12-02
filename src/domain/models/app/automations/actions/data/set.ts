@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /** A `fields` name: what a later step writes after `.result.` to read it back. */
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
@@ -63,7 +63,7 @@ const dataSetPropsProblem = (props: {
  *   (Set)" and Make "Set variable(s)" equivalent.
  */
 export const DataSetActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('data').pipe(
     Schema.annotate({
       description: "Constant value 'data' for type discrimination in discriminated unions",

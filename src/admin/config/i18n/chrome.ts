@@ -35,7 +35,7 @@ export default {
   // ── Persistent shell ────────────────────────────────────────────────────
   // The phone menu button's accessible name: below the medium breakpoint the
   // sidebar folds into a sheet this button opens.
-  'admin.shell.openMenu': 'Open menu',
+  'admin.shell.openMenu': 'Menu',
   // The fold control at the top of the content column. It folds the sidebar
   // to its icon strip, and Control or Command with B does the same.
   'admin.shell.toggleSidebar': 'Toggle sidebar',
@@ -162,6 +162,7 @@ export default {
   'admin.meta.mcp': '$app.label — MCP',
   'admin.meta.changelog': '$app.label — Changelog',
   'admin.meta.release': '$app.label — Changelog · Release',
+  'admin.meta.record': '$app.label — Record',
   'admin.meta.tables': '$app.label — Records',
   'admin.meta.buckets': '$app.label — Files',
   'admin.meta.agents': '$app.label — Conversations',

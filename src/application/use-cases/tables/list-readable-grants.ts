@@ -14,6 +14,7 @@ import {
   type UserAccessFilter,
   type UserAccessRow,
 } from '@/application/ports/repositories/auth/user-access-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { declaresWriteOnly } from '@/domain/models/app/tables/write-only-field-service'
 import type { App } from '@/domain/models/app'
@@ -79,7 +80,13 @@ export const listReadableGrants = (
     const repo = yield* UserAccessRepository
     const grants = yield* repo.list(filter)
     const accounts = yield* repo.findAccounts(grants.map((grant) => grant.userId))
-    const accountById = new Map(accounts.map((account) => [account.id, account]))
+    // An account without an address (a guest's, one made by phone) is listed with none.
+    const accountById = new Map(
+      accounts.map((account) => [
+        account.id,
+        { ...account, email: readableAddress(account.email) ?? '' },
+      ])
+    )
     const tableSlugs = [...new Set(grants.map((grant) => grant.tableSlug))]
     const labelMaps = yield* Effect.forEach(tableSlugs, (slug) =>
       labelsOfTable(

@@ -16,9 +16,9 @@
  * Lifecycle (writes to `system.ai_compute_status`):
  *   1. Idempotency guard — skip if a fresh `pending` is already in flight;
  *      otherwise UPSERT `pending` (attempt+1).
- *   2. Build the per-kind chat request (shared `buildAiComputeChatRequest`),
- *      call `AiService.chat` under `AiLive`, within the app's refinement pace
- *      (`refinement-pacing.ts`: bounded in flight and per window, queued).
+ *   2. Build the per-kind chat request and call `AiService.chat`, within the
+ *      app's refinement pace (`refinement-pacing.ts`: bounded in flight and per
+ *      window, queued) — the turn itself is `refinement-turn.ts`.
  *   3. Override re-check — re-read the stored value; if the user set/edited it
  *      since enqueue (differs from baseline, not worker-written), mark `skipped`
  *      and DO NOT clobber.
@@ -31,107 +31,36 @@
 import { Effect } from 'effect'
 import {
   AiComputeStatusRepository,
-  AiComputeStoreError,
+  type AiComputeStoreError,
+  type RefinementSnapshot,
 } from '@/application/ports/repositories/ai/ai-compute-status-repository'
-import { AiService } from '@/application/ports/services/ai-service'
 import { ProcessEnv } from '@/application/ports/services/process-env'
-import { buildAiComputeChatRequest } from '@/domain/models/app/tables/ai-compute-build-request'
-import { logDebug } from '@/infrastructure/logging/logger'
-import { withRefinementPace } from './refinement-pacing'
+import { RefinementPacing } from '@/application/ports/services/refinement-pacing'
+import { isDatabaseRefusal } from '@/domain/errors/driver-failure'
+import { areSourcesEmpty } from '@/domain/models/app/tables/ai-compute-baseline'
+import {
+  fitRefinedValue,
+  refinementRequestOf,
+} from '@/domain/models/app/tables/ai-compute-build-request'
+import {
+  normalizeForCompare,
+  parseRefinedValue,
+} from '@/domain/models/app/tables/ai-compute-refined-reply'
+import {
+  reviewedProposalOf,
+  UNSHAPED_REPLY_ERROR,
+} from '@/domain/models/app/tables/ai-review-service'
+import { logDebug, logError } from '@/infrastructure/logging/logger'
+import { failedAtProposalCeiling } from './proposal-ceiling'
+import { describeRefinementFailure, REFUSED_WRITE_BACK_ERROR } from './refinement-failure-log'
+import { callInTurn, type RefinementTurn } from './refinement-turn'
 import type {
   RefineAiComputeFieldInput,
   RefineOutcome,
 } from '@/application/ports/contracts/ai-compute-refine'
-import type { AiComputeKind } from '@/domain/models/app/tables/ai-compute-baseline'
+import type { AiService } from '@/application/ports/services/ai-service'
 
-export type { RefineAiComputeFieldInput, RefineOutcome }
-
-/** Object-shaped kinds whose refined value is parsed from a JSON reply. */
-const JSON_KINDS: ReadonlySet<AiComputeKind> = new Set(['ai-extract', 'ai-sentiment'])
-/** Array-shaped kinds whose refined value is a list of strings. */
-const ARRAY_KINDS: ReadonlySet<AiComputeKind> = new Set(['ai-tag'])
-
-/**
- * Normalize a value for the override re-check comparison. The enqueue-time
- * baseline and the read-back stored value can carry the SAME logical value in
- * different shapes across dialects: an object-kind baseline is a `::text` JSON
- * string in the PG NOTIFY payload but a parsed object when read back (and a JSON
- * string on SQLite). Canonicalize JSON on both sides so the re-check only fires
- * on a genuine user edit — not on a serialization-form difference.
- */
-const normalizeForCompare = (value: unknown): string => {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try {
-        // @effect-diagnostics effect/preferSchemaOverJson:off
-        return JSON.stringify(JSON.parse(trimmed))
-      } catch {
-        return value
-      }
-    }
-    return value
-  }
-  // @effect-diagnostics effect/preferSchemaOverJson:off
-  return JSON.stringify(value)
-}
-
-/**
- * Parse a provider reply into the stored value shape for `kind`. Returns
- * `undefined` when the reply is NOT shape-valid for a structured kind
- * (sentiment/extract) — i.e. it does not parse to a non-array object. The
- * worker treats `undefined` as a refinement failure: the deterministic baseline
- * is the guaranteed floor and must never be clobbered by a malformed reply (a
- * provider that returns prose instead of the requested JSON keeps the baseline).
- */
-const parseRefinedValue = (kind: AiComputeKind, content: string): unknown => {
-  const trimmed = content.trim()
-  if (JSON_KINDS.has(kind)) {
-    try {
-      // @effect-diagnostics effect/preferSchemaOverJson:off
-      const parsed = JSON.parse(trimmed)
-      const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      return isObject ? parsed : undefined
-    } catch {
-      return undefined
-    }
-  }
-  if (ARRAY_KINDS.has(kind)) {
-    try {
-      // @effect-diagnostics effect/preferSchemaOverJson:off
-      const parsed = JSON.parse(trimmed)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      // fall through to comma-split
-    }
-    return trimmed
-      .split(',')
-      .map((t) => t.trim())
-      .filter((t) => t.length > 0)
-  }
-  return trimmed
-}
-
-/**
- * Whether the worker should skip because another enqueue is already in flight.
- * A fresh `pending` with `attempt >= 1` means a previous invocation is mid-call;
- * a second enqueue for the same key short-circuits (in-process idempotency).
- */
-const isAlreadyInFlight = (status: {
-  readonly status: string
-  readonly attempt: number
-}): boolean => status.status === 'pending' && status.attempt >= 1
-
-/**
- * A database operation backing a refinement failed — declared with its port.
- *
- * The refinement is best-effort with respect to the provider, never with
- * respect to the status store: a status write that fails must not become a
- * defect in a detached fiber, leaving the row `pending` forever, so it is a
- * typed failure the callers log. Re-exported for this module's importers.
- */
-export { AiComputeStoreError }
+export type { RefineAiComputeFieldInput }
 
 /** The status-table key for a refinement target. */
 interface RefineKey {
@@ -141,94 +70,287 @@ interface RefineKey {
   readonly fieldName: string
 }
 
+/** One step of a refinement, on the store, the provider and the app's pace. */
+type RefineStep = Readonly<
+  Effect.Effect<
+    RefineOutcome,
+    AiComputeStoreError,
+    AiService | AiComputeStatusRepository | RefinementPacing
+  >
+>
+
+/** How many times one refinement starts again after its source changed under it. */
+const MAX_RESTARTS = 2
+
+/** Whether the record's sources are still the ones a refinement read. */
+const sameSources = (a: RefinementSnapshot, b: RefinementSnapshot): boolean =>
+  Object.entries(a.sources).every(([field, text]) => b.sources[field] === text)
+
 /**
- * Apply a successful provider reply: re-check for a user override (a user edit
- * since enqueue wins → `skipped`, no clobber), else write the refined value back
- * origin-marked and mark `refined`. Extracted to keep the worker under the
- * per-generator statement cap.
+ * A refinement whose write-back found the record changed. Its sources the
+ * same: a person edited the field itself, which is never overwritten
+ * (`skipped`). Its sources changed: the refinement is superseded and writes
+ * nothing. A newer refinement waiting for its turn refines the new source; with
+ * none (a write that refines nothing, or one whose request is still on its way
+ * with the field's value untouched), this one starts again from the record as
+ * it now stands, at most {@link MAX_RESTARTS} times.
  */
-const applyRefinement = (
-  input: RefineAiComputeFieldInput,
-  key: RefineKey,
-  attempt: number,
-  content: string
-): Effect.Effect<RefineOutcome, AiComputeStoreError, AiComputeStatusRepository> =>
+const whenOvertaken = (run: RefinementRun, read: RefinementSnapshot): RefineStep =>
   Effect.gen(function* () {
+    const { input, key, attempt } = run
     const store = yield* AiComputeStatusRepository
-    const { tableName, recordId, fieldName, kind, baselineValue, appId } = input
-    const current = yield* store.readFieldValue(tableName, recordId, fieldName)
-    if (normalizeForCompare(current) !== normalizeForCompare(baselineValue)) {
+    const now = yield* store.readSnapshot(
+      input.tableName,
+      input.recordId,
+      input.fieldName,
+      input.field.sourceFields
+    )
+    if (now === undefined) return yield* forgetGone(key)
+    if (sameSources(read, now)) {
       yield* store.upsertStatus(key, 'skipped', { attempt })
       return 'skipped'
     }
-    const refined = parseRefinedValue(kind, content)
-    if (refined === undefined) {
-      // Malformed reply for a structured kind — keep the baseline as the floor.
-      yield* store.upsertStatus(key, 'failed', {
-        attempt,
-        error: 'Provider reply was not shape-valid for the field type',
-      })
-      return 'failed'
+    const untouched = normalizeForCompare(now.value) === normalizeForCompare(read.value)
+    if (!untouched || run.restarts >= MAX_RESTARTS || (yield* store.hasSuccessor(key))) {
+      return 'noop'
     }
-    yield* store.writeBack({ appId, tableName, recordId, fieldName, value: refined })
-    yield* store.upsertStatus(key, 'refined', { attempt })
-    return 'refined'
+    return yield* refineOnce({ ...input, baselineValue: now.value }, run.restarts + 1)
   })
 
 /**
- * Run the refinement for a single AI-compute field.
- *
- * Best-effort with respect to the PROVIDER: a chat call that fails is recorded
- * as `failed` in the status row and never reaches the original write, which has
- * long since answered. It is NOT best-effort with respect to the status store —
- * a failure there is exactly the case the status row cannot record, so it is
- * declared in the error channel as {@link AiComputeStoreError} and handled by
- * the caller. Both callers already log it.
- *
- * The returned Effect requires `AiService` and `AiComputeStatusRepository`.
+ * A record gone for good while its refinement was under way leaves no status:
+ * the `pending` mark written before its turn goes too. The delete paths remove
+ * it with the record; one removed another way (a foreign-key cascade, plain
+ * SQL) would otherwise keep it forever. A record whose sources were emptied
+ * meanwhile leaves none either: an empty field has no status.
  */
-export const refineAiComputeField = (
-  input: RefineAiComputeFieldInput
-): Effect.Effect<RefineOutcome, AiComputeStoreError, AiService | AiComputeStatusRepository> =>
+const forgetGone = (
+  key: RefineKey
+): Effect.Effect<RefineOutcome, AiComputeStoreError, AiComputeStatusRepository> =>
+  Effect.flatMap(AiComputeStatusRepository, (store) => store.deleteStatus(key)).pipe(
+    Effect.as('noop' as const)
+  )
+
+/** One refinement in progress: what it is for, its attempt number, how often it restarted. */
+interface RefinementRun {
+  readonly input: RefineAiComputeFieldInput
+  readonly key: RefineKey
+  readonly attempt: number
+  readonly restarts: number
+}
+
+/**
+ * Store the provider's reply, in ONE conditional statement that holds only
+ * while the record's sources and the field's value are still what the
+ * refinement read; then mark `refined`. A malformed reply for a structured
+ * kind is `failed` and keeps the baseline.
+ */
+const applyRefinement = (
+  run: RefinementRun,
+  read: RefinementSnapshot,
+  content: string
+): RefineStep =>
   Effect.gen(function* () {
     const store = yield* AiComputeStatusRepository
-    const { tableName, recordId, fieldName, kind, source, baselineValue, config, appId } = input
-    const key: RefineKey = { appId, tableName, recordId, fieldName }
-
-    // 1. Idempotency / concurrency guard.
-    const existing = yield* store.readStatus(key)
-    if (existing && isAlreadyInFlight(existing)) return 'noop'
-    const attempt = (existing?.attempt ?? 0) + 1
-    yield* store.upsertStatus(key, 'pending', { attempt })
-
-    // 2. Build the request + call the provider.
-    const request = buildAiComputeChatRequest({
-      kind,
-      source,
-      baselineValue: stringOrUndefined(baselineValue),
-      config,
-    })
-    if (!request) {
-      yield* store.upsertStatus(key, 'skipped', { attempt })
-      return 'skipped'
-    }
-
-    const ai = yield* AiService
-    // Queued behind the app's pace (in-flight and per-window bounds), never dropped.
-    const replyResult = yield* withRefinementPace(appId, yield* ProcessEnv, ai.chat(request)).pipe(
-      Effect.result
-    )
-    if (replyResult._tag === 'Failure') {
-      const { message } = replyResult.failure
-      logDebug(`[ai-compute] refinement failed for ${tableName}.${fieldName}: ${message}`)
-      yield* store.upsertStatus(key, 'failed', { attempt, error: message })
+    const { input, key, attempt } = run
+    const { tableName, recordId, fieldName, kind, appId } = input
+    const refined = parseRefinedValue(kind, content)
+    if (refined === undefined) {
+      yield* store.upsertStatus(key, 'failed', { attempt, error: UNSHAPED_REPLY_ERROR })
       return 'failed'
     }
+    const { config } = refinementRequestOf(input.field, input.showSources(read.sourceValues))
+    const value = fitRefinedValue(kind, refined, config)
+    if (input.refusesOutput(fieldName, value)) {
+      yield* store.upsertStatus(key, 'failed', {
+        attempt,
+        error: "The output holds a value the table's data-protection rules block",
+      })
+      return 'failed'
+    }
+    if (input.field.review === true) return yield* holdProposal(run, read, value)
+    // `refined` commits in the value's own transaction, never apart from it.
+    const written = yield* store
+      .writeBack({
+        ...{ appId, tableName, recordId, fieldName, value },
+        ...{ expected: read, attempt },
+      })
+      .pipe(Effect.result)
+    // Only a refusal is final; a transient failure leaves `pending` for the boot's resume.
+    if (written._tag === 'Failure' && !isDatabaseRefusal(written.failure)) {
+      return yield* written.failure
+    }
+    if (written._tag === 'Failure') return yield* refusedWriteBack(run, written.failure)
+    return written.success ? 'refined' : yield* whenOvertaken(run, read)
+  })
 
-    // 3–4. Override re-check + origin-marked write-back.
-    return yield* applyRefinement(input, key, attempt, replyResult.success.content)
+/**
+ * A reviewed field's answer: held as a proposal beside the record, the record
+ * itself never written. Held only while the record's sources are still the
+ * ones the answer was computed from; a source changed meanwhile is a newer
+ * proposal's to make.
+ */
+const holdProposal = (run: RefinementRun, read: RefinementSnapshot, value: unknown): RefineStep =>
+  Effect.gen(function* () {
+    const { input, key, attempt } = run
+    const store = yield* AiComputeStatusRepository
+    // An answer the field's type refuses, or over the size limit, is no proposal.
+    const held = reviewedProposalOf(input.field, input.kind, value)
+    if ('error' in held) {
+      yield* store.upsertStatus(key, 'failed', { attempt, error: held.error })
+      return 'failed' as const
+    }
+    const now = yield* store.readSnapshot(
+      input.tableName,
+      input.recordId,
+      input.fieldName,
+      input.field.sourceFields
+    )
+    if (now === undefined) return yield* forgetGone(key)
+    if (
+      !sameSources(read, now) ||
+      normalizeForCompare(now.value) !== normalizeForCompare(read.value)
+    ) {
+      return yield* whenOvertaken(run, read)
+    }
+    yield* store.upsertProposal(key, held.proposal, attempt)
+    return 'proposed' as const
+  })
+
+/**
+ * The database refused the refined value (a constraint or a trigger of the
+ * operator's own, say): the field reads `failed` and keeps its first draft, and
+ * the log names the table, the field, the record and the database's code,
+ * never the record's content or the refined text.
+ */
+const refusedWriteBack = (
+  run: RefinementRun,
+  error: Readonly<AiComputeStoreError>
+): Effect.Effect<RefineOutcome, AiComputeStoreError, AiComputeStatusRepository> =>
+  Effect.gen(function* () {
+    const { input, key, attempt } = run
+    yield* Effect.sync(() =>
+      logError(
+        `[ai-compute] refined value refused for ${input.tableName}.${input.fieldName}, record ${input.recordId}: ${describeRefinementFailure(error)}`
+      )
+    )
+    const store = yield* AiComputeStatusRepository
+    yield* store.upsertStatus(key, 'failed', { attempt, error: REFUSED_WRITE_BACK_ERROR })
+    return 'failed' as const
+  })
+
+/**
+ * A provider refusal: `failed`, unless the source changed meanwhile, in which
+ * case the refusal is about text the record no longer holds.
+ */
+const applyFailure = (run: RefinementRun, read: RefinementSnapshot, message: string): RefineStep =>
+  Effect.gen(function* () {
+    const { input, key, attempt } = run
+    logDebug(`[ai-compute] refinement failed for ${input.tableName}.${input.fieldName}: ${message}`)
+    const store = yield* AiComputeStatusRepository
+    const now = yield* store.readSnapshot(
+      input.tableName,
+      input.recordId,
+      input.fieldName,
+      input.field.sourceFields
+    )
+    // A record deleted for good meanwhile gets no status.
+    if (now === undefined) return yield* forgetGone(key)
+    if (!sameSources(read, now)) return yield* whenOvertaken(run, read)
+    yield* store.upsertStatus(key, 'failed', { attempt, error: message })
+    return 'failed'
+  })
+
+/**
+ * The record a refinement starts from: as the request's own reader saw it,
+ * else as it stands now. A stale one is safe: the write-back holds only on the
+ * record it was read from, and a refinement overtaken reads again.
+ */
+const startingRead = (
+  input: RefineAiComputeFieldInput,
+  restarts: number
+): Effect.Effect<RefinementSnapshot | undefined, AiComputeStoreError, AiComputeStatusRepository> =>
+  restarts === 0 && input.readAtStart !== undefined
+    ? Effect.succeed(input.readAtStart)
+    : Effect.flatMap(AiComputeStatusRepository, (store) =>
+        store.readSnapshot(
+          input.tableName,
+          input.recordId,
+          input.fieldName,
+          input.field.sourceFields
+        )
+      )
+
+/**
+ * One refinement, from the record as it stands when it starts: the stored
+ * value is still the write's baseline (else a person edited it: `skipped`,
+ * unless a refinement already refined these very sources), then `pending`,
+ * the provider call within the app's pace, and the conditional write-back.
+ */
+const refineOnce = (input: RefineAiComputeFieldInput, restarts: number): RefineStep =>
+  Effect.gen(function* () {
+    const store = yield* AiComputeStatusRepository
+    const { tableName, recordId, fieldName, baselineValue, appId } = input
+    const key: RefineKey = { appId, tableName, recordId, fieldName }
+    const existing = yield* store.readStatus(key)
+    const read = yield* startingRead(input, restarts)
+    if (read === undefined) return 'noop'
+    // A source emptied since the write has no draft and so no status: an empty field has none.
+    if (areSourcesEmpty(input.field.sourceFields, read.sources)) return yield* forgetGone(key)
+    if (normalizeForCompare(read.value) !== normalizeForCompare(baselineValue)) {
+      if (existing?.status === 'refined') return 'noop'
+      yield* store.upsertStatus(key, 'skipped', existing ? { attempt: existing.attempt } : {})
+      return 'skipped'
+    }
+    const attempt = (existing?.attempt ?? 0) + 1
+    // Checked before any provider call: at the ceiling, nothing is sent.
+    if (yield* failedAtProposalCeiling(input.field.review === true, key, attempt)) return 'failed'
+    yield* store.upsertStatus(key, 'pending', { attempt })
+    const run: RefinementRun = { input, key, attempt, restarts }
+    // Queued behind its writer's share and the app's pace (in-flight and
+    // per-window bounds), never dropped. The record is read again once its
+    // turn comes, right before the provider call: one deleted for good while it
+    // waited is never sent, and its statuses went with it.
+    const pacing = yield* RefinementPacing
+    const turn = yield* pacing.pace(appId, yield* ProcessEnv, callInTurn(input), {
+      requesterId: input.requesterId,
+    })
+    return yield* settleTurn(run, turn)
+  })
+
+/** A turn's end: no status if gone or emptied, the mark kept if trashed, `skipped` if nothing to ask. */
+const settleTurn = (run: RefinementRun, turn: RefinementTurn): RefineStep => {
+  if (turn._tag === 'gone' || turn._tag === 'emptied') return forgetGone(run.key)
+  if (turn._tag === 'trashed') return Effect.succeed('noop' as const) // owed: resumed once restored
+  if (turn._tag === 'no-request') {
+    return Effect.flatMap(AiComputeStatusRepository, (store) =>
+      store.upsertStatus(run.key, 'skipped', { attempt: run.attempt })
+    ).pipe(Effect.as('skipped' as const))
+  }
+  return turn.reply._tag === 'Failure'
+    ? applyFailure(run, turn.read, turn.reply.failure.message)
+    : applyRefinement(run, turn.read, turn.reply.success.content)
+}
+
+/**
+ * Run the refinement for a single AI-compute field, in its turn: at most one
+ * refinement of a field runs at a time in this process, a request arriving
+ * meanwhile waits for it, and a newer one replaces a waiting one (`noop`). A
+ * request is therefore never lost to an earlier refinement still running, and
+ * whichever refinement reads the latest sources is the one that writes.
+ *
+ * Best-effort with respect to the PROVIDER: a chat call that fails is recorded
+ * as `failed`. It is NOT best-effort with respect to the status store: a
+ * failure there is declared as {@link AiComputeStoreError} and logged by the
+ * callers.
+ */
+export const refineAiComputeField = (input: RefineAiComputeFieldInput): RefineStep =>
+  Effect.gen(function* () {
+    const store = yield* AiComputeStatusRepository
+    const { appId, tableName, recordId, fieldName } = input
+    const outcome = yield* store.inTurn(
+      { appId, tableName, recordId, fieldName },
+      refineOnce(input, 0)
+    )
+    return outcome ?? 'noop'
   }).pipe(Effect.withSpan('ai-compute.refine-ai-compute-field'))
-
-/** Carry the baseline value through as the categorize prompt's chosen hint. */
-const stringOrUndefined = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined

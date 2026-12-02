@@ -285,7 +285,7 @@ export const computeTabIndicatorClasses = (): string =>
 // strip's bottom border is a new defect, not the absence of an old one. In a
 // vertical tab set the rail is separated from the panel by the root grid's
 // `gap-6` instead, so the panel needs no left padding there either.
-const TAB_PANEL_LAYOUT = 'py-4 text-md'
+const TAB_PANEL_LAYOUT = 'py-4 text-sm'
 
 // The panel's width is the SECOND grid track on the root, so it needs no
 // `flex-1` of its own. `min-w-0` stays and is not optional: a grid item

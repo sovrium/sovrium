@@ -6,7 +6,9 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { hydratedFieldIdOf } from './hydrated-field-reference'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
+import type { RunChainRoot } from '@/domain/models/app/automations/run-chain-root-service'
 
 /**
  * Trigger data accessible to a running automation through `{{trigger.data.X}}`
@@ -32,9 +34,9 @@ export interface TriggerData {
    */
   readonly path?: string
   /**
-   * Client IP address (best-effort: parsed from `x-forwarded-for` or falls
-   * back to localhost). Useful for audit-log fields and per-IP routing
-   * decisions inside the automation.
+   * The client address of the request, read as every limit reads it: the
+   * address a declared proxy vouched for, else the connection's own. Useful
+   * for audit-log fields and per-address routing inside the automation.
    */
   readonly ip?: string
   /** Optional input payload (used by manual / automation-call triggers). */
@@ -49,6 +51,12 @@ export interface TriggerData {
    * Surfaces at `{{trigger.depth}}`. Undefined for non-called runs.
    */
   readonly depth?: number
+  /**
+   * The run at the root of a called run's chain (`run-chain-root-service.ts`):
+   * recorded with the data so a resume keeps it, read by the steps judged on
+   * who started the work, never by a template.
+   */
+  readonly chainRoot?: RunChainRoot
   /**
    * Trigger kind discriminator used by system-triggered runs (cron) so handler
    * templates can distinguish a scheduled fire from an HTTP-driven one via
@@ -176,6 +184,8 @@ export interface TriggerRequester {
   readonly role: string
   readonly email?: string
   readonly name?: string
+  /** The language the person saved, as its declared locale; absent when she saved none. */
+  readonly language?: string
 }
 
 /**
@@ -184,8 +194,8 @@ export interface TriggerRequester {
  * encountered before the path is exhausted).
  *
  * Shared single source of truth for dotted-path lookup across the automation
- * template resolvers: used by `resolveTriggerInString` here and by
- * `resolveRunContextValue` in `action-handlers/run-context-resolution`.
+ * template resolvers: used by `resolveTriggerInString` and
+ * `resolveRunContextValue` here.
  */
 export const lookupPath = (context: Readonly<Record<string, unknown>>, path: string): unknown =>
   path.split('.').reduce<unknown>((acc, segment) => {
@@ -236,8 +246,60 @@ export const resolveTriggerInValue = (
   templates: TemplateRenderer
 ): unknown => mapStringsDeep(value, (s) => resolveTriggerInString(s, context, templates))
 
+/** Matches a string that is *exactly* one `{{ path.to.value }}` template
+ *  (no surrounding text) — those unwrap to the raw value at that path,
+ *  preserving arrays/objects. */
+const SIMPLE_PATH = /^\{\{\s*([\w.]+)\s*\}\}$/
+
+/**
+ * Resolve a prop value against the run context, recursively, keeping the type
+ * of what a whole template names (a step inside a loop or a path, and an
+ * object request body anywhere):
+ *  - whole-string `{{path}}` → raw value at that path (arrays/objects survive),
+ *    except a hydrated relationship or user field, which is its id
+ *  - interpolated string (`"order-{{trigger.data.id}}"`) → string substitution
+ *  - array / object → recurse into each element / value
+ *  - scalar non-string (numbers like `count: 2`) → returned verbatim
+ */
+export const resolveRunContextValue = (
+  value: unknown,
+  context: Readonly<Record<string, unknown>>,
+  templates: TemplateRenderer
+): unknown => {
+  if (typeof value === 'string') {
+    const whole = SIMPLE_PATH.exec(value.trim())
+    if (whole === null) return resolveTriggerInString(value, context, templates)
+    const name = whole[1] as string
+    const found = lookupPath(context, name)
+    // A trigger's relationship or user field, referenced whole, is its id, as
+    // it is at the top level of a run (see `./hydrated-field-reference`).
+    const hydratedId = hydratedFieldIdOf(found)
+    if (hydratedId !== undefined) return hydratedId
+    // A helper (`{{now}}`) is rendered, as it is at the top level of a run. Only
+    // a helper: an unknown path stays `undefined` rather than rendering to ''.
+    return found === undefined && isTemplateHelperName(name, templates)
+      ? resolveTriggerInString(value, context, templates)
+      : found
+  }
+  if (Array.isArray(value)) return value.map((v) => resolveRunContextValue(v, context, templates))
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([k, v]) => [
+        k,
+        resolveRunContextValue(v, context, templates),
+      ])
+    )
+  }
+  return value
+}
+
 /** Keys read only at `trigger.<key>`, never under `trigger.data`. */
-const LIFTED_ONLY_KEYS: ReadonlySet<string> = new Set(['requester', 'startedBy', 'project'])
+const LIFTED_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'requester',
+  'startedBy',
+  'project',
+  'chainRoot',
+])
 
 /**
  * Build the substitution context an action sees during a run.

@@ -1,0 +1,10 @@
+# One incident reported last week.
+records:
+  - key: ir01
+    fields:
+      reporter_name: 'Amara Osei'
+      reporter_email: 'amara.osei@brightwell.example'
+      happened_on: '{{today-5d}}'
+      room: 'Gym'
+      what_happened: 'A patient slipped on a wet mat by the treadmill. No injury. The mat is replaced and a sign put up.'
+      someone_hurt: false

@@ -6,12 +6,15 @@
  */
 
 import { flexRender } from '@tanstack/react-table'
-import { Fragment, useId } from 'react'
+import { Fragment, useContext, useId } from 'react'
+import { isUnreadRow, ReadTrackingContext, useUnreadRow } from '../../account-sessions'
 import { AddRow } from '../../add-row'
+import { ChipsWrapContext } from '../../chip-wrap-context'
 import { useInlineExpand } from '../../inline-expand/inline-expand-context'
 import { InlineExpandToggle, InlineRecordBody } from '../../inline-expand/inline-expand-row'
 import { performRowAction, type RowActionContext } from '../../row-action'
 import { rowIdOf } from '../../row-identity'
+import { useGridString } from '../grid-strings'
 import { columnLabelResolver, resolveAddRow } from '../table-add-row-columns'
 import type { TableContentProps } from '../table-content-types'
 import type { DataTableInstance, DataTableRow } from '../table-features'
@@ -20,9 +23,13 @@ import type { ReactNode } from 'react'
 /**
  * The grid read as a list of two-line items on a phone (`phoneLayout: rows`):
  * the first field column is each item's title, the next two its second line,
- * in the cells' own formatting. Selection, row-number and action columns carry
- * no field and are left out, which is why the row stays one reading line
- * instead of a squeezed grid that scrolls sideways.
+ * in the cells' own formatting. Row-number and action columns carry no field
+ * and are left out, which is why the row stays one reading line instead of a
+ * squeezed grid that scrolls sideways; a selectable grid's checkbox leads the
+ * item, drawn above the opener so ticking it never opens the row. Row
+ * actions gathered in a menu (`rowActions.display: menu`) end the item as the
+ * row's one Actions button, above the opener too, so pressing it never opens
+ * the row.
  *
  * A grid that OPENS a row (`onRowClick`) lays a button over each item that
  * opens it — the same action a click on the grid's row runs, reachable by a tap
@@ -40,14 +47,13 @@ export function PhoneRows({
   readonly table: DataTableInstance
   readonly ariaLabel?: string
 } & RowActionContext) {
-  const fieldColumns = table
-    .getVisibleLeafColumns()
-    .filter((column) => column.columnDef.meta?.field !== undefined)
-    .slice(0, 3)
+  const { fieldColumns, selectColumn, actionsColumn } = itemColumns(table)
+  const inRow = selectColumn !== undefined || actionsColumn !== undefined
   const rowAction: RowActionContext | undefined =
     onRowClickAction === undefined ? undefined : { onRowClickAction, tableName }
   // Rows that open their record under themselves carry its toggle.
   const expands = useInlineExpand() !== undefined
+  const tracksReading = useContext(ReadTrackingContext)
   return (
     <ul
       aria-label={ariaLabel}
@@ -57,17 +63,29 @@ export function PhoneRows({
         <Fragment key={row.id}>
           <li
             data-table-phone-row=""
-            className={`${ITEM_CLASSES} relative`}
+            {...phoneRowMarks(tracksReading, row)}
+            className={inRow ? SELECTABLE_ITEM : `${ITEM_CLASSES} relative`}
           >
-            <PhoneRowOpener
-              row={row}
-              rowAction={rowAction}
-            >
-              <PhoneRowContent
+            {selectColumn !== undefined && (
+              <span className="relative z-10 flex shrink-0">
+                {renderColumnCell(row.getVisibleCells(), selectColumn)}
+              </span>
+            )}
+            <PhoneRowLines selectable={inRow}>
+              <PhoneRowOpener
                 row={row}
-                fieldColumns={fieldColumns}
-              />
-            </PhoneRowOpener>
+                rowAction={rowAction}
+              >
+                <PhoneRowContent
+                  row={row}
+                  fieldColumns={fieldColumns}
+                />
+              </PhoneRowOpener>
+            </PhoneRowLines>
+            <ItemActions
+              row={row}
+              column={actionsColumn}
+            />
             {expands && (
               <span className="absolute top-2 right-2">
                 <InlineExpandToggle row={row} />
@@ -81,7 +99,48 @@ export function PhoneRows({
   )
 }
 
+/** An item's own marks: its record's id and, on a table tracking reading, `data-unread`. */
+const phoneRowMarks = (tracksReading: boolean, row: DataTableRow) => ({
+  'data-row-id': rowIdOf(row),
+  ...(isUnreadRow(tracksReading, row) && { 'data-unread': 'true' }),
+})
+
 type FieldColumn = ReturnType<DataTableInstance['getVisibleLeafColumns']>[number]
+
+/**
+ * The columns an item is drawn from: its first three field columns, the
+ * selection column whose checkbox leads it, and the action column whose menu
+ * ends it (`rowActions.display: menu`), also where a phone's grid hides that
+ * column, since an item draws no columns.
+ */
+function itemColumns(table: DataTableInstance) {
+  const visibleColumns = table.getVisibleLeafColumns()
+  return {
+    fieldColumns: visibleColumns
+      .filter((column) => column.columnDef.meta?.field !== undefined)
+      .slice(0, 3),
+    selectColumn: visibleColumns.find((column) => column.columnDef.meta?.selection === true),
+    actionsColumn: table
+      .getAllLeafColumns()
+      .find((column) => column.columnDef.meta?.rowActions?.display === 'menu'),
+  }
+}
+
+/** The row's actions menu at the item's end, above the opener so a press never opens the row. */
+function ItemActions({
+  row,
+  column,
+}: {
+  readonly row: DataTableRow
+  readonly column: FieldColumn | undefined
+}): ReactNode {
+  if (column === undefined) return undefined
+  return (
+    <span className="relative z-10 flex shrink-0">
+      {renderColumnCell(row.getAllCells(), column)}
+    </span>
+  )
+}
 
 /** One item's two lines: the title column's value, then the next two cells. */
 function PhoneRowContent({
@@ -93,27 +152,35 @@ function PhoneRowContent({
 }) {
   const [titleColumn, ...detailColumns] = fieldColumns
   const cells = row.getVisibleCells()
+  // A record its reader has not read: a heavier title, and an "Unread" a screen reader announces.
+  const unreadLabel = useGridString('datatable.unread', 'Unread')
+  const unread = useUnreadRow(row)
   // The title is drawn by its column's cell, as the details are: a file reads
-  // as its link and an option as its label, never as the stored value.
+  // as its link and an option as its label, never as the stored value. Each
+  // carries its field's name, as the grid's cell does. An item grows with what
+  // it holds, so its chips wrap, every one drawn.
   return (
-    <>
+    <ChipsWrapContext.Provider value>
       <span
         data-table-phone-row-title=""
-        className="text-foreground truncate font-medium"
+        data-field={titleColumn?.columnDef.meta?.field}
+        className={`text-foreground truncate ${unread ? 'font-semibold' : 'font-medium'}`}
       >
+        {unread && <span className="sr-only">{unreadLabel}</span>}
         {titleColumn === undefined ? undefined : renderColumnCell(cells, titleColumn)}
       </span>
-      <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 text-sm">
+      <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 text-sm [&_*]:align-top">
         {detailColumns.map((column) => (
           <span
             key={column.id}
+            data-field={column.columnDef.meta?.field}
             className="min-w-0 truncate"
           >
             {renderColumnCell(cells, column)}
           </span>
         ))}
       </span>
-    </>
+    </ChipsWrapContext.Provider>
   )
 }
 
@@ -128,6 +195,22 @@ function renderColumnCell(
 
 const CONTENT_CLASSES = 'flex min-w-0 flex-col gap-0.5'
 const ITEM_CLASSES = `${CONTENT_CLASSES} px-3 py-2`
+/** An item led by its checkbox: the box, then the two lines beside it. */
+const SELECTABLE_ITEM = 'relative flex items-center gap-3 px-3 py-2'
+
+/**
+ * Beside a checkbox, the item's two lines stack in a column of their own; the
+ * column is not positioned, so the opener still covers the whole item.
+ */
+function PhoneRowLines({
+  selectable,
+  children,
+}: {
+  readonly selectable: boolean
+  readonly children: ReactNode
+}): ReactNode {
+  return selectable ? <span className={`${CONTENT_CLASSES} flex-1`}>{children}</span> : children
+}
 
 /** A row's open record, as the next item of the list: under its row, before the next one. */
 function PhoneRowRecord({ row }: { readonly row: DataTableRow }) {

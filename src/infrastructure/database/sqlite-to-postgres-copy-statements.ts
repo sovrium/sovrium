@@ -106,17 +106,24 @@ export const planColumns = (
   })
 }
 
+/**
+ * The read of one SQLite table, in the order its rows were written (`rowid`),
+ * so a table numbered on PostgreSQL as it is filled (the record history's
+ * `seq`) is numbered in the order the source wrote it.
+ */
 export const selectStatement = (
   table: string,
   columns: readonly ColumnPlan[],
-  idColumn: string
+  idColumn: string,
+  where?: string
 ) => {
   const expressions = columns.map((column) =>
     readsThroughTextCast(column.kind)
       ? `CAST(${quote(column.name)} AS TEXT) AS ${quote(column.name)}`
       : quote(column.name)
   )
-  return `SELECT ${[...expressions, `CAST(${idColumn} AS TEXT) AS "__row_id"`].join(', ')} FROM ${quote(table)}`
+  const filter = where === undefined ? '' : ` WHERE ${where}`
+  return `SELECT ${[...expressions, `CAST(${idColumn} AS TEXT) AS "__row_id"`].join(', ')} FROM ${quote(table)}${filter} ORDER BY rowid`
 }
 
 const derivedColumnsOf = (copy: TableCopy): Readonly<Record<string, string>> =>

@@ -55,13 +55,17 @@ export function ClientEntryScript({
 
 /**
  * The client runtime's loader tag (`/assets/client.js`), asking for the
- * features an interactive page loads. See `islands/client.ts`.
+ * features the page loads (`core` by default). See `islands/client.ts`.
  */
-export function ClientRuntimeScript(): ReactElement {
+export function ClientRuntimeScript({
+  features = CORE_RUNTIME_FEATURES,
+}: {
+  readonly features?: readonly string[]
+}): ReactElement {
   return (
     <ClientEntryScript
       path="/assets/client.js"
-      runtimeFeatures={CORE_RUNTIME_FEATURES}
+      runtimeFeatures={features}
     />
   )
 }

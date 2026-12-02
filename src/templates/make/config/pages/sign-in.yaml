@@ -1,0 +1,75 @@
+# The way in for the team. Sign-up is closed to strangers (config/auth.yaml):
+# an admin adds new accounts with `sovrium admin create`, and a colleague with
+# a ferrybox.example address joins on her own. A workflow never needs it: a
+# webhook or a schedule starts it without a session. Someone with two-step
+# sign-in on types her code on the next page, /two-step.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Ferrybox
+  description: Sign in to the Ferrybox support desk.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: workflow
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Ferrybox
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              submitLabel: Sign in
+              onSuccess:
+                navigate: /
+              # An account with two-step sign-in on is sent to the code page.
+              onTwoFactor:
+                navigate: /two-step
+          # A second way in: one button per identity provider declared under
+          # `sso` in config/auth.yaml, each drawn once its variables are set.
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /
+          - type: container
+            element: div
+            props:
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: text
+                element: span
+                content: New to the team?
+              - type: link
+                props:
+                  href: /join
+                  className: font-medium text-foreground underline underline-offset-4
+                content: Join with your work address

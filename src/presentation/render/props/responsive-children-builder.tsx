@@ -6,6 +6,7 @@
  */
 
 import { type ReactElement, Fragment } from 'react'
+import { responsiveVariantVisibilityClass } from '@/domain/models/app/pages/responsive-service'
 import { BREAKPOINT_ORDER } from './responsive-resolver'
 import type { Responsive } from '@/domain/models/app/pages/components/responsive'
 import type { ComponentEntry } from '@/presentation/render/resolve/component-rewrite'
@@ -73,15 +74,10 @@ export function buildResponsiveChildrenVariants({
   // Build responsive children variants by cloning elements with visibility classes
   const childrenVariants = breakpointsWithChildren.map(({ breakpoint, children }, index) => {
     // Determine visibility class based on next breakpoint override
-    // Use max-* utilities for upper bounds (mobile-first approach)
+    // Use max-* utilities for upper bounds (mobile-first approach). The
+    // stylesheet harvests these classes through the same function.
     const nextBreakpoint = breakpointsWithChildren[index + 1]?.breakpoint
-    const visibilityClass = nextBreakpoint
-      ? breakpoint === 'mobile'
-        ? `max-${nextBreakpoint}:block ${nextBreakpoint}:hidden` // Mobile: show below next BP, hide at/above
-        : `max-${breakpoint}:hidden ${breakpoint}:block max-${nextBreakpoint}:block ${nextBreakpoint}:hidden` // Mid: hide below, show in range, hide above
-      : breakpoint === 'mobile'
-        ? 'block' // Mobile with no next: always visible
-        : `max-${breakpoint}:hidden ${breakpoint}:block` // Last breakpoint: hide below, show at/above
+    const visibilityClass = responsiveVariantVisibilityClass(breakpoint, nextBreakpoint, 'block')
 
     // Render children for this breakpoint with visibility class passed to renderChild
     // The renderChild callback will inject the className into the component's props

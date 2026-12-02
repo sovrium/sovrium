@@ -1,0 +1,37 @@
+# A staff incident report, at /forms/incident-report: a fall in the gym, a
+# faulty couch, a patient taken unwell. It asks for a sign-in, and fills the
+# reporter's name and email from her own account: the email from the session,
+# the name from her row of the staff directory (config/tables/team-members.yaml).
+# The admin reads the reports on /follow-ups.
+#
+# The form stays at its own address because it reads the reporter's own row,
+# which a form placed inside a page cannot do; it leads back to the Summary.
+id: 8
+name: incident-report
+title: Report an incident
+description: Say what happened while it is fresh. The practice manager reads every report the same day.
+access:
+  require: [admin, member, receptionist]
+  redirectTo: /sign-in
+submitTo:
+  table: incident_reports
+prefill:
+  reporter_email: $user.email
+prefetch:
+  record:
+    table: team_members
+    match: { email: $user.email }
+    fields: { reporter_name: name }
+fields:
+  - { kind: table-field, column: reporter_name, label: Your name, required: true }
+  - { kind: table-field, column: reporter_email, label: Your email, required: true }
+  - { kind: table-field, column: happened_on, label: When did it happen?, required: true }
+  - { kind: table-field, column: room, label: Where? }
+  - { kind: table-field, column: what_happened, label: What happened?, required: true }
+  - { kind: table-field, column: someone_hurt, label: Someone was hurt }
+onSuccess:
+  type: successPage
+  title: Thank you, the report is in
+  message: The practice manager reads it today and comes back to you if anything is needed.
+  actions:
+    - { label: Back to the Summary, action: navigate, url: / }

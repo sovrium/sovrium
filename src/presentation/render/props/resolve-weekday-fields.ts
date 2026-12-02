@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isMomentFieldType } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import type { CalendarWeekday } from '@/domain/kernel/format/calendar-date'
 import type { App } from '@/domain/models/app'
 
@@ -23,7 +24,7 @@ export function resolveWeekdayFields(
 ): Readonly<Record<string, CalendarWeekday>> | undefined {
   const entries = (table?.fields ?? []).flatMap((field) => {
     const { weekday } = field as { readonly weekday?: unknown }
-    return (field.type === 'date' || field.type === 'datetime') &&
+    return (field.type === 'date' || isMomentFieldType(field.type)) &&
       (weekday === 'short' || weekday === 'long')
       ? [[field.name, weekday] as const]
       : []

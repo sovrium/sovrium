@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { FtpPropsSchema, SftpPropsSchema } from './file-transfer'
 import { providerIssue } from './oauth2-provider-validation'
 import { ConnectionOperationsSchema, operationsIssue } from './operations'
 import {
@@ -15,6 +16,8 @@ import {
   BearerPropsSchema,
   TokenExchangePropsSchema,
 } from './props'
+import { MysqlPropsSchema, PostgresPropsSchema } from './sql-source'
+import { SshPropsSchema } from './ssh'
 
 // ─── Connection Base Fields ──────────────────────────────────────────────────
 
@@ -181,6 +184,116 @@ export const TokenExchangeConnectionSchema = Schema.Struct({
   })
 )
 
+// ─── File-server Connections (SFTP, FTP over TLS) ───────────────────────────
+
+/** The keys of the shared base that only an HTTP API connection reads. */
+const HTTP_ONLY_KEYS = ['baseUrl', 'allowedOrigins', 'operations', 'provider'] as const
+
+const httpOnlyKeyIssue = (connection: {
+  readonly name: string
+  readonly type: string
+  readonly [key: string]: unknown
+}): string | true => {
+  const present = HTTP_ONLY_KEYS.find((key) => connection[key] !== undefined)
+  return present === undefined
+    ? true
+    : `Connection '${connection.name}' is an ${connection.type} connection: '${present}' belongs to HTTP API connections and is not read for this kind of connection. Remove it.`
+}
+
+export const SftpConnectionSchema = Schema.Struct({
+  ...ConnectionBaseFields,
+  type: Schema.Literal('sftp').pipe(
+    Schema.annotate({
+      description: "Constant value 'sftp' for type discrimination in discriminated unions",
+    })
+  ),
+  props: SftpPropsSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'SftpConnection',
+    title: 'SFTP Connection',
+    description:
+      'An SSH File Transfer server the transfer steps upload to, download from, list, rename and delete on. Its host key fingerprint is required.',
+  }),
+  Schema.check(Schema.makeFilter(httpOnlyKeyIssue))
+)
+
+export const FtpConnectionSchema = Schema.Struct({
+  ...ConnectionBaseFields,
+  type: Schema.Literal('ftp').pipe(
+    Schema.annotate({
+      description: "Constant value 'ftp' for type discrimination in discriminated unions",
+    })
+  ),
+  props: FtpPropsSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'FtpConnection',
+    title: 'FTP Connection',
+    description:
+      'An FTP server reached over explicit TLS, which the transfer steps upload to, download from, list, rename and delete on',
+  }),
+  Schema.check(Schema.makeFilter(httpOnlyKeyIssue))
+)
+
+// ─── SSH Connection ──────────────────────────────────────────────────────────
+
+export const SshConnectionSchema = Schema.Struct({
+  ...ConnectionBaseFields,
+  type: Schema.Literal('ssh').pipe(
+    Schema.annotate({
+      description: "Constant value 'ssh' for type discrimination in discriminated unions",
+    })
+  ),
+  props: SshPropsSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'SshConnection',
+    title: 'SSH Connection',
+    description:
+      'An SSH server the ssh/command step runs a command on, declared in the config. Its host key fingerprint is required.',
+  }),
+  Schema.check(Schema.makeFilter(httpOnlyKeyIssue))
+)
+
+// ─── Outside SQL Database Connections ────────────────────────────────────────
+
+export const PostgresConnectionSchema = Schema.Struct({
+  ...ConnectionBaseFields,
+  type: Schema.Literal('postgres').pipe(
+    Schema.annotate({
+      description: "Constant value 'postgres' for type discrimination in discriminated unions",
+    })
+  ),
+  props: PostgresPropsSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'PostgresConnection',
+    title: 'PostgreSQL Connection',
+    description:
+      'An outside PostgreSQL database whose tables or views a table of the app reads, and may write, in place (the table names it as its source). Nothing is copied and nothing is migrated.',
+  }),
+  Schema.check(Schema.makeFilter(httpOnlyKeyIssue))
+)
+
+export const MysqlConnectionSchema = Schema.Struct({
+  ...ConnectionBaseFields,
+  type: Schema.Literal('mysql').pipe(
+    Schema.annotate({
+      description: "Constant value 'mysql' for type discrimination in discriminated unions",
+    })
+  ),
+  props: MysqlPropsSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'MysqlConnection',
+    title: 'MySQL Connection',
+    description:
+      'An outside MySQL or MariaDB database whose tables or views a table of the app reads, and may write, in place (the table names it as its source). Nothing is copied and nothing is migrated.',
+  }),
+  Schema.check(Schema.makeFilter(httpOnlyKeyIssue))
+)
+
 // ─── Connection Union ────────────────────────────────────────────────────────
 
 export const ConnectionSchema = Schema.Union([
@@ -189,6 +302,11 @@ export const ConnectionSchema = Schema.Union([
   BasicConnectionSchema,
   BearerConnectionSchema,
   TokenExchangeConnectionSchema,
+  SftpConnectionSchema,
+  FtpConnectionSchema,
+  SshConnectionSchema,
+  PostgresConnectionSchema,
+  MysqlConnectionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'Connection',

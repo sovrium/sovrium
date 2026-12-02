@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { fillEndpoint } from '@/domain/kernel/url/endpoint-value'
 import type { SystemDetailSource } from '@/domain/models/app/pages/components/system-detail-source'
 
 /**
@@ -24,12 +25,17 @@ import type { SystemDetailSource } from '@/domain/models/app/pages/components/sy
  *
  * Pure string work over a domain type, so it belongs here rather than in either
  * consumer.
+ *
+ * The id is filled as ONE value (`fillEndpoint`). `undefined` when it cannot
+ * stay one — an empty id, or one that is `.` or `..` — and both readers answer
+ * that as no record.
  */
-export function buildDetailEndpointUrl(system: SystemDetailSource, id: string): string {
+export function buildDetailEndpointUrl(system: SystemDetailSource, id: string): string | undefined {
   const placeholder = `:${system.param ?? 'id'}`
   const path = system.endpoint.includes(placeholder)
-    ? system.endpoint.replace(placeholder, encodeURIComponent(id))
+    ? fillEndpoint(system.endpoint, (part, encode) => part.replace(placeholder, () => encode(id)))
     : system.endpoint
+  if (path === undefined) return undefined
   const params = new URLSearchParams()
   Object.entries(system.query ?? {}).forEach(([key, value]) => {
     params.set(key, String(value))

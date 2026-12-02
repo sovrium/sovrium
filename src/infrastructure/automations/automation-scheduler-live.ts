@@ -21,7 +21,7 @@
  * once, so the scope's own release then does nothing.
  */
 
-import { Effect, HashMap, Layer, Option, Ref, Semaphore } from 'effect'
+import { Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore } from 'effect'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 
 /** An automation's semaphore and the limit it was last sized to. */
@@ -30,10 +30,14 @@ interface AdmissionGate {
   readonly limit: number
 }
 
-/** One registration of a run: its identity, and whether a cancel flagged it. */
+/**
+ * One registration of a run: its identity, whether a cancel flagged it, and
+ * the signal a step in flight waits on to be stopped.
+ */
 interface Registration {
   readonly token: symbol
   readonly cancelled: boolean
+  readonly stopped: Deferred.Deferred<void>
 }
 
 /** An effect that runs `effect` the first time it is run, and does nothing after. */
@@ -101,6 +105,38 @@ const admissionOver = (
     )
 }
 
+/** Flag `runId` as cancelled and tell its step in flight to stop; `false` when no run holds it. */
+const signalCancellationOver =
+  (registrations: Ref.Ref<HashMap.HashMap<string, Registration>>) => (runId: string) =>
+    Ref.modify(registrations, (current) => {
+      const registration = Option.getOrUndefined(HashMap.get(current, runId))
+      return registration === undefined
+        ? ([undefined, current] as const)
+        : ([
+            registration,
+            HashMap.set(current, runId, { ...registration, cancelled: true }),
+          ] as const)
+    }).pipe(
+      Effect.flatMap((registration) =>
+        registration === undefined
+          ? Effect.succeed(false)
+          : Effect.as(Deferred.succeed(registration.stopped, undefined), true)
+      ),
+      Effect.withSpan('automations.scheduler.signal-cancellation', {
+        attributes: { 'automation.run_id': runId },
+      })
+    )
+
+/** Completes once `runId` is cancelled; never, for a run no registration holds. */
+const awaitCancellationOver =
+  (registrations: Ref.Ref<HashMap.HashMap<string, Registration>>) => (runId: string) =>
+    Ref.get(registrations).pipe(
+      Effect.flatMap((current) => {
+        const registration = Option.getOrUndefined(HashMap.get(current, runId))
+        return registration === undefined ? Effect.never : Deferred.await(registration.stopped)
+      })
+    )
+
 /** Cancellation: the registry of the runs a cancel can still reach. */
 const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Registration>>) => {
   /** Drop the run's registration if it is still `token`'s. */
@@ -114,11 +150,13 @@ const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Regist
   /** Register `runId` for the caller's scope; `ifAbsent` refuses a run already held. */
   const register = (runId: string, ifAbsent: boolean) =>
     Effect.acquireRelease(
-      Ref.modify(registrations, (current) => {
-        if (ifAbsent && HashMap.has(current, runId)) return [undefined, current] as const
-        const token = Symbol(runId)
-        return [token, HashMap.set(current, runId, { token, cancelled: false })] as const
-      }),
+      Effect.flatMap(Deferred.make<void>(), (stopped) =>
+        Ref.modify(registrations, (current) => {
+          if (ifAbsent && HashMap.has(current, runId)) return [undefined, current] as const
+          const token = Symbol(runId)
+          return [token, HashMap.set(current, runId, { token, cancelled: false, stopped })] as const
+        })
+      ),
       (token) => (token === undefined ? Effect.void : dropRegistration(runId, token))
     ).pipe(
       Effect.map((token) => (token === undefined ? undefined : dropRegistration(runId, token))),
@@ -132,17 +170,7 @@ const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Regist
 
   const registerCancellationIfAbsent = (runId: string) => register(runId, true)
 
-  const signalCancellation = (runId: string) =>
-    Ref.modify(registrations, (current) => {
-      const registration = Option.getOrUndefined(HashMap.get(current, runId))
-      return registration === undefined
-        ? ([false, current] as const)
-        : ([true, HashMap.set(current, runId, { ...registration, cancelled: true })] as const)
-    }).pipe(
-      Effect.withSpan('automations.scheduler.signal-cancellation', {
-        attributes: { 'automation.run_id': runId },
-      })
-    )
+  const signalCancellation = signalCancellationOver(registrations)
 
   const isCancelled = (runId: string) =>
     Ref.get(registrations).pipe(
@@ -154,7 +182,13 @@ const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Regist
       })
     )
 
-  return { registerCancellation, registerCancellationIfAbsent, signalCancellation, isCancelled }
+  return {
+    registerCancellation,
+    registerCancellationIfAbsent,
+    signalCancellation,
+    isCancelled,
+    awaitCancellation: awaitCancellationOver(registrations),
+  }
 }
 
 const makeAutomationScheduler = Effect.gen(function* () {

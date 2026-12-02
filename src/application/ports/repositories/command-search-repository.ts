@@ -39,6 +39,8 @@ export interface TableSearchInput {
    * language they hold, and labelled in the default one. Absent: none.
    */
   readonly languageColumns?: Readonly<Record<string, string>>
+  /** The columns a `postgres.columns` entry types (uuid, citext): searched as their text form. Absent: none. */
+  readonly castColumns?: readonly string[]
   readonly query: string
   /**
    * Exclude soft-deleted rows (`deleted_at IS NULL`).

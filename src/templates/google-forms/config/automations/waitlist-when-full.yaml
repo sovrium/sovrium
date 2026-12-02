@@ -1,0 +1,46 @@
+# A registration that takes one seat too many goes on the waitlist.
+#
+# The form never refuses anyone: every registration is written as Confirmed,
+# then this reads its workshop. The workshop counts its confirmed
+# registrations itself (a rollup), the new one included, so when that count
+# is above the seats, this registration is the one too many and is set to
+# Waitlisted. An organiser who frees a seat moves the first person on the
+# Waitlist view back to Confirmed.
+name: waitlist-when-full
+label: 'New registration: waitlist it when the workshop is full'
+description: Set a new registration to Waitlisted when its workshop has no seat left.
+enabled: true
+trigger:
+  type: record
+  table: workshop_registration_responses
+  events:
+    - create
+actions:
+  - name: findSession
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.data.record.session}}'
+  - name: onlyWhenOverbooked
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: and
+        conditions:
+          - field: '{{trigger.data.record.status}}'
+            operator: equals
+            value: Confirmed
+          - field: '{{findSession.result.record.seats_taken}}'
+            operator: greaterThan
+            value: '{{findSession.result.record.seats}}'
+      onFalse: stop
+  - name: moveToWaitlist
+    type: record
+    operator: update
+    props:
+      table: workshop_registration_responses
+      id: '{{trigger.data.record.id}}'
+      data:
+        status: Waitlisted

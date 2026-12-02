@@ -25,7 +25,8 @@ import { fetchRemoteImage } from './remote-media'
 export const OutboundHttpLive = Layer.succeed(OutboundHttp, {
   guardedFetch: (url, init, options) =>
     Effect.tryPromise({
-      try: () => guardedFetch(url, init, options),
+      // Interrupting the step that sent it (a cancelled run) aborts the request.
+      try: (signal) => guardedFetch(url, init, { ...options, abortSignal: signal }),
       catch: (cause) => new OutboundTransportError({ cause }),
     }),
   fetchRemoteImage: (address, options) =>

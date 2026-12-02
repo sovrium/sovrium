@@ -30,6 +30,7 @@ export function PageSidebar({ sections }: PageSidebarProps): Readonly<ReactEleme
               key={entry.recordId}
               href={entry.href}
               data-record-id={entry.recordId}
+              {...(entry.apart && { target: '_blank', rel: 'noopener noreferrer' })}
               {...(entry.active ? { 'data-active': 'true' } : {})}
             >
               {entry.label}

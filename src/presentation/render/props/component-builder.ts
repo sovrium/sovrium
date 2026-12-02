@@ -126,6 +126,20 @@ function applyTokenSubstitutions(
 }
 
 /**
+ * A node may carry its interactions inside `props` (`component-renderer.tsx`
+ * reads them from there too). They are the node's behaviour, never an
+ * attribute: left in the props they reached the element as
+ * `interactions="[object Object]"`.
+ */
+function withoutInteractions(
+  props: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  if (props === undefined || !('interactions' in props)) return props
+  const { interactions: _interactions, ...attributes } = props
+  return attributes
+}
+
+/**
  * Prepares processed component values (tokens, translations, styles, className)
  *
  * @param config - Component props configuration
@@ -146,7 +160,9 @@ function prepareProcessedValues(config: ComponentPropsConfig) {
     badgeVariant,
   } = config
 
-  const substitutedProps = applyTokenSubstitutions(props, currentLang, languages, design)
+  const substitutedProps = withoutInteractions(
+    applyTokenSubstitutions(props, currentLang, languages, design)
+  )
   // Check both children and content for translation keys
   const firstTranslationKey =
     findFirstTranslationKey(children) || extractTranslationKeyFromContent(content)

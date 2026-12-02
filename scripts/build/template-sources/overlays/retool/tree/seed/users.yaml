@@ -1,0 +1,33 @@
+# The people of the demo, one per role, created as sign-in accounts
+# before any table is filled, so the refund requests can name them.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: rosa.lindqvist@alderpine.example
+    name: Rosa Lindqvist
+    role: admin
+  - email: theo.marchand@alderpine.example
+    name: Theo Marchand
+    role: ops
+  - email: nina.okafor@alderpine.example
+    name: Nina Okafor
+    role: viewer
+  - email: mia.kovac@alderpine.example
+    name: Mia Kovac
+    role: finance
+  # A teammate who left last month: the one to archive on Settings > Team.
+  - email: sam.reyes@alderpine.example
+    name: Sam Reyes
+    role: viewer
+  # Not a person: the account the scheduled and webhook workflows run as, so
+  # every record they write names who wrote it. It holds the admin role, like
+  # a service account: a scheduled run has to read every customer and order,
+  # which the row rules keep from anyone narrower.
+  - email: automation@alderpine.example
+    name: Automation
+    role: admin
+  # A trade customer's contact, who signs in to the portal.
+  - email: jo.whitfield@fjordhotels.example
+    name: Jo Whitfield
+    role: customer

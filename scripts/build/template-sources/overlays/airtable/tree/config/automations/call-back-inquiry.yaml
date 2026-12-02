@@ -1,0 +1,53 @@
+# Every new inquiry gets a follow-up on the task list, so a new stockist is
+# never left waiting in a table nobody opened that day. Whether it arrives
+# through the public form or is typed in by the team, the follow-up depends on
+# where the business is: the bakery is in Lyon, so a shop there gets a visit,
+# and anywhere else gets a phone call. The task is due the day the inquiry
+# arrives, so it shows up among the tasks due straight away.
+#
+# The `path` step tries its routes in order and takes the first that holds
+# (`mode: first-match`). The last route has no condition: it is the fallback,
+# for every city the route above does not name, an empty one included.
+name: call-back-inquiry
+label: New inquiry — add a call-back task
+description: Add a "Drop by" task for an inquiry from Lyon, a "Call back" task for any other.
+enabled: true
+trigger:
+  type: record
+  table: inquiries
+  events:
+    - create
+actions:
+  - name: followUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Nearby
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.city}}'
+                operator: equals
+                value: Lyon
+          actions:
+            - name: addDropBy
+              type: record
+              operator: create
+              props:
+                table: tasks
+                data:
+                  title: 'Drop by {{trigger.data.record.business}}'
+                  status: To do
+                  due_date: '{{today}}'
+        - name: Elsewhere
+          actions:
+            - name: addCallBack
+              type: record
+              operator: create
+              props:
+                table: tasks
+                data:
+                  title: 'Call back {{trigger.data.record.business}}'
+                  status: To do
+                  due_date: '{{today}}'

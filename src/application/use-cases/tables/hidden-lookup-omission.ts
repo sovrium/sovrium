@@ -28,10 +28,10 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
-  chainedLookupLinksOf,
   lookupKeyColumnsFor,
   lookupLinksOf,
   namesLookup,
+  MAX_LOOKUP_CHAIN_DEPTH,
   relatedValuesRefusedTo,
   rowRuledLookupLinksOf,
   withFormulasOver,
@@ -49,6 +49,7 @@ import {
   type RowVerdict,
 } from '@/domain/models/app/tables/lookup-row-judgement-service'
 import { countsNarrowedFor } from '@/domain/models/app/tables/row-read-admission-service'
+import { chainedListJudgeOf, readerChainedLinksOf } from './chained-lookup-judge'
 import { recountLinks } from './link-count-narrowing'
 import { readableKeys, relatedReaderOf, type LinkReader } from './linked-row-visibility'
 import {
@@ -112,18 +113,14 @@ export const withLookupKeyColumns = (
   return keys.length === 0 ? fields : [fields, ...keys].join(',')
 }
 
-/** How many tables away a lookup chain is followed before it is left out unjudged. */
-const MAX_CHAIN_DEPTH = 8
-
 /**
- * Who may read what a lookup of a lookup copies ({@link chainedLookupLinksOf}):
- * the linked records are read, narrowed to the field the lookup copies, and
- * judged as a read of them by the same reader would be — through every link
- * they read in turn — so a record two tables away hides the value as the
- * record in between would. A chain that copies many linked rows (many-to-many,
- * or the link a related table holds) has no single record to judge by, and a
- * chain deeper than {@link MAX_CHAIN_DEPTH} is not followed: both are left out
- * whole for a reader a rule governs.
+ * Who may read what a lookup of a lookup copies (`readerChainedLinksOf`): the
+ * linked records are read, narrowed to the field the lookup copies, and judged
+ * as a read of them by the same reader would be — through every link they read
+ * in turn — so a record two tables away hides the value as the record in
+ * between would. A chain that copies many linked rows (many-to-many, or the
+ * link a related table holds) is narrowed key by key by {@link narrowEntries};
+ * a chain deeper than {@link MAX_LOOKUP_CHAIN_DEPTH} is left out whole.
  */
 const chainedVerdicts = <Row extends Readonly<Record<string, unknown>>>(
   input: { readonly app: App; readonly tableName: string; readonly reader: LinkReader },
@@ -136,16 +133,14 @@ const chainedVerdicts = <Row extends Readonly<Record<string, unknown>>>(
 > => {
   const { app, tableName, reader } = input
   if (isAdminEquivalent(reader.role, app)) return Effect.succeed([])
-  const links = chainedLookupLinksOf(app, tableName).filter((link) =>
+  const links = readerChainedLinksOf(app, tableName, reader).filter((link) =>
     rows.some((row) => namesLookup(app, tableName, new Set(Object.keys(row)), link.lookup))
   )
   return Effect.forEach(links, (link) => {
-    if (link.road !== 'column' || scope.depth >= MAX_CHAIN_DEPTH) {
-      const judgedHere =
-        link.road === 'column' ? scope.road !== 'junction' : scope.road !== 'column'
-      return Effect.succeed(judgedHere ? [[link, hiddenOnEveryRow] as const] : [])
+    if (link.road !== 'column') return Effect.succeed([]) // narrowed by narrowEntries
+    if (scope.depth >= MAX_LOOKUP_CHAIN_DEPTH || scope.road === 'junction') {
+      return Effect.succeed(scope.road === 'junction' ? [] : [[link, hiddenOnEveryRow] as const])
     }
-    if (scope.road === 'junction') return Effect.succeed([])
     return clearedKeys(input, link, rows, scope.depth).pipe(
       Effect.map((cleared) => [[link, judgedByLinked<Row>(link, cleared)] as const])
     )
@@ -313,12 +308,13 @@ const narrowEntries = (
   app: App | undefined,
   tableName: string,
   entries: readonly KeyedFields[],
-  reader: LinkReader | undefined
+  reader: { readonly reader: LinkReader | undefined; readonly depth?: number }
 ) =>
   narrowManyToManyLookups({
-    ...{ app, tableName, entries, reader },
+    ...{ app, tableName, entries, reader: reader.reader },
     lookups: manyToManyLookupsOf(app, tableName),
-  }).pipe(Effect.flatMap(recountLinks({ app, tableName, entries, reader })))
+    judge: chainedListJudgeOf({ app, tableName, ...reader }, (scope) => omitAndNarrow(scope)),
+  }).pipe(Effect.flatMap(recountLinks({ app, tableName, entries, reader: reader.reader })))
 
 /**
  * {@link omitLookups} over every link, whatever road its keys take, then the
@@ -343,7 +339,7 @@ const omitAndNarrow = <Row extends Readonly<Record<string, unknown>>>(input: {
         input.app,
         input.tableName,
         judged.map((row) => ({ id: row['id'], fields: row })),
-        input.reader
+        { reader: input.reader, depth: input.depth ?? 0 }
       ).pipe(
         Effect.map((narrowed) =>
           judged.map((row, index) => (narrowed[index] === row ? row : (narrowed[index] as Row)))
@@ -414,7 +410,7 @@ export const omitHiddenRecordLookups = <
         app,
         tableName,
         records.map((record, index) => ({ id: record.id, fields: judged[index] ?? record.fields })),
-        reader
+        { reader }
       )
     ),
     Effect.map((fields) =>

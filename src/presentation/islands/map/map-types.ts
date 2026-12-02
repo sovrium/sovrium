@@ -7,8 +7,8 @@
 
 /** The shapes the map island's modules share. */
 
-import type { LatLng } from './map-projection'
 import type { TableRecord } from '../runtime/types'
+import type { LatLng } from './map-projection'
 
 /** One record as the map holds it: its name, its place (if any) and its pin colour. */
 export interface MapItem {

@@ -25,7 +25,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -55,7 +55,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$t:admin.changelog.one.heading"
             },
@@ -117,7 +117,7 @@
                   "type": "text",
                   "element": "span",
                   "props": {
-                    "className": "text-muted-foreground text-md"
+                    "className": "text-muted-foreground text-sm"
                   },
                   "content": "$record.summary"
                 }
@@ -190,7 +190,7 @@
                           "type": "text",
                           "element": "p",
                           "props": {
-                            "className": "text-foreground font-mono text-md",
+                            "className": "text-foreground font-mono text-sm",
                             "data-testid": "changelog-diff-counts"
                           },
                           "content": "+$record.added −$record.removed",
@@ -205,7 +205,7 @@
                           "type": "text",
                           "element": "p",
                           "props": {
-                            "className": "text-muted-foreground max-w-2xl text-md leading-relaxed",
+                            "className": "text-muted-foreground max-w-2xl text-sm leading-relaxed",
                             "data-testid": "changelog-diff-baseline"
                           },
                           "content": "$t:admin.changelog.diff.baseline",
@@ -220,7 +220,7 @@
                           "type": "text",
                           "element": "p",
                           "props": {
-                            "className": "text-muted-foreground max-w-2xl text-md leading-relaxed"
+                            "className": "text-muted-foreground max-w-2xl text-sm leading-relaxed"
                           },
                           "content": "$t:admin.changelog.diff.pruned",
                           "visibility": {
@@ -315,7 +315,7 @@
                           "type": "text",
                           "element": "p",
                           "props": {
-                            "className": "text-muted-foreground max-w-2xl text-md leading-relaxed",
+                            "className": "text-muted-foreground max-w-2xl text-sm leading-relaxed",
                             "data-testid": "changelog-schema-changes-empty"
                           },
                           "content": "$t:admin.changelog.ddl.empty",
@@ -398,7 +398,7 @@
                           "type": "text",
                           "element": "p",
                           "props": {
-                            "className": "text-muted-foreground max-w-2xl text-md leading-relaxed",
+                            "className": "text-muted-foreground max-w-2xl text-sm leading-relaxed",
                             "data-testid": "changelog-engine-migrations-empty"
                           },
                           "content": "$t:admin.changelog.migrations.empty",

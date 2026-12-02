@@ -5,10 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useFieldTurnedOff } from '../hooks/use-announced-value'
 import { ChoiceSelect, type ChoiceSelectOption } from '../parts/choice-select'
 import { DateTextBox } from '../parts/date-text-box'
 import { latestSessionUser, resolveSessionTemplate } from '../runtime/session-resolver'
+import { AddressSearchHost, type AddressSearchHostProps } from './address-search-host'
 
 /**
  * One control of a server-rendered form (a hosted `/forms/…` page, or a form
@@ -28,6 +30,10 @@ import { latestSessionUser, resolveSessionTemplate } from '../runtime/session-re
  *   runtime applies its rules to the input that replaced the skeleton's — a
  *   field a rule hides is disabled by the runtime, never by the island, so
  *   the rule can give it back;
+ * - the island draws itself disabled while the runtime marks its field off
+ *   (a field `enabledWhen` turns off), and open again once it does not: it
+ *   reads the field's wrapper, as every island-drawn control does
+ *   (`useFieldTurnedOff`);
  * - a reset by the runtime (`sovrium:values-reset`, after it rewrote the
  *   inputs) or by the browser (`reset`) is read back into the control.
  *
@@ -129,7 +135,45 @@ function useRuntimeValue(props: FormFieldIslandProps) {
     setValue(filled)
   }, [])
   useSessionFill(props, fill)
-  return { value, change, inputRef }
+  return { value, change, inputRef, own }
+}
+
+/**
+ * The options a choice offers now (`useOfferedOptions`), its held value let
+ * go, as the reader's change, once an answer elsewhere withdraws it.
+ */
+function useOfferedChoice(
+  props: FormFieldIslandProps,
+  held: { readonly value: string; readonly own: HTMLInputElement | null },
+  change: (next: string, picked?: boolean) => void
+): readonly ChoiceSelectOption[] {
+  // The field's wrapper lists the values withdrawn now, and the form's runtime
+  // says when that list changes (read here rather than in a shared hook, which
+  // would split the island's chunk).
+  const [withdrawn, setWithdrawn] = useState('[]')
+  useEffect(() => {
+    const wrapper = held.own?.closest('[data-options-withdrawn]')
+    if (wrapper === null || wrapper === undefined) return undefined
+    const read = (): void => setWithdrawn(wrapper.getAttribute('data-options-withdrawn') ?? '[]')
+    read()
+    wrapper.addEventListener('sovrium:options-offered', read)
+    return () => wrapper.removeEventListener('sovrium:options-offered', read)
+  }, [held.own])
+  const offered = useMemo(() => {
+    const gone: unknown = JSON.parse(withdrawn)
+    const options = props.options ?? NO_OPTIONS
+    return Array.isArray(gone) && gone.length > 0
+      ? options.filter((option) => !gone.includes(option.value))
+      : options
+  }, [withdrawn, props.options])
+  const withdrawnNow =
+    held.value !== '' &&
+    offered.length < (props.options?.length ?? 0) &&
+    !offered.some((option) => option.value === held.value)
+  useEffect(() => {
+    if (withdrawnNow) change('', false)
+  }, [withdrawnNow, change])
+  return offered
 }
 
 /** Open on the caller's own value when it names an option; never announced — see the module note. */
@@ -148,8 +192,10 @@ function useSessionFill(props: FormFieldIslandProps, fill: (value: string) => vo
   }, [sessionValue, options, fill])
 }
 
-export default function FormFieldIsland(props: FormFieldIslandProps): ReactElement {
-  const { value, change, inputRef } = useRuntimeValue(props)
+function FormFieldControl(props: FormFieldIslandProps): ReactElement {
+  const { value, change, inputRef, own } = useRuntimeValue(props)
+  const offered = useOfferedChoice(props, { value, own }, change)
+  const off = useFieldTurnedOff(own, false)
   if (props.kind === 'date') {
     return (
       <DateTextBox
@@ -160,6 +206,7 @@ export default function FormFieldIsland(props: FormFieldIslandProps): ReactEleme
         onChange={change}
         uiStrings={props.uiStrings}
         {...(props.required === true && { required: true })}
+        {...(off && { disabled: true })}
         {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
       />
     )
@@ -171,14 +218,21 @@ export default function FormFieldIsland(props: FormFieldIslandProps): ReactEleme
       inputRef={inputRef}
       value={value}
       onValueChange={change}
-      options={props.options ?? NO_OPTIONS}
+      options={offered}
       emptyLabel={props.emptyLabel}
       required={props.required === true}
       readOnly={props.readOnly === true}
-      disabled={props.readOnly === true}
+      disabled={props.readOnly === true || off}
       describedBy={props.describedBy}
       triggerClassName={props.triggerClassName}
       unsized={props.triggerClassName !== undefined}
     />
   )
+}
+
+export default function FormFieldIsland(
+  props: FormFieldIslandProps | AddressSearchHostProps
+): ReactElement {
+  if (props.kind === 'address-search') return <AddressSearchHost {...props} />
+  return <FormFieldControl {...props} />
 }

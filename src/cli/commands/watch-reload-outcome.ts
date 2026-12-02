@@ -13,7 +13,7 @@ import {
 } from '@/infrastructure/logging/cli-output'
 import { formatRuntimeError } from '@/infrastructure/logging/format-runtime-error'
 import { publishRejectedSave, publishServerStatus } from '@/infrastructure/server/status-file'
-import { snapshotConfigGraph } from './config-snapshot-history'
+import { snapshotConfigGraphIfChanged } from './config-snapshot-history'
 import type { createConfigGraphWatcher } from './config-graph-watcher'
 import type { ReloadFailure, ReloadServerParams, ReloadSuccess } from './reload-server'
 import type { StartOptions } from '@/application/use-cases/server/start-server-options'
@@ -145,8 +145,6 @@ export interface WatchContext {
   readonly graphWatcher: ReturnType<typeof createConfigGraphWatcher>
   /** The journal tag: `watch` under `--watch`, `reload` for a start that only takes `sovrium reload`. */
   readonly tag: 'watch' | 'reload'
-  /** Whether an accepted config is snapshotted for undo — only a watched session keeps a history. */
-  readonly history: boolean
   /**
    * Name the file that changed the way the operator sees it: relative to the
    * config directory (`config/pages.ts`), never as a `../../..` walk from an
@@ -171,6 +169,8 @@ export const commitReload = async (
     readonly kind: ReloadKind | undefined
     /** The key that forced a restart, for a restart. */
     readonly reason?: string | undefined
+    /** The note `sovrium reload --message` gave, recorded on the version this reload keeps. */
+    readonly message?: string | null
   }
 ): Promise<void> => {
   const { state } = ctx
@@ -185,13 +185,16 @@ export const commitReload = async (
 
   // Only on this path: a refused save leaves the history untouched, because
   // an entry that never booted would be an undo target that breaks the app.
+  // Every server records, with or without `--watch`, and a reload that
+  // applied the bytes the newest version already holds adds nothing.
   //
   // The snapshot NAME it answers is discarded here and nowhere else: it
   // exists for `_config_write_file`, which reports it back to the AI that
   // asked for the edit. The watcher has nobody to report it to.
-  if (ctx.history) {
-    await snapshotConfigGraph(ctx.configFile, outcome.files, outcome.anchor.configHash)
-  }
+  await snapshotConfigGraphIfChanged(ctx.configFile, outcome.files, {
+    source: 'reload',
+    message: save.message ?? null,
+  })
 
   // BEFORE the line below, deliberately. `[watch] Server reloaded` is what a
   // person waits for and what a test harness greps for, so anything that

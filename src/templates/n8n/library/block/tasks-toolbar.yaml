@@ -1,0 +1,63 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=tasks-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=&newLabel=New%20task&newSheet=tasks-record&searchLabel=&searchPlaceholder=Search%20tasks&table=tasks&toolbarLabel=Task%20controls
+name: tasks-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Task controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search tasks
+    props:
+      aria-label: Search tasks
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: tasks-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: tasks
+      field: status
+    publishes:
+      bindTo: tasks-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: tasks-filter
+    fieldsFrom:
+      table: tasks
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: tasks-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/tasks/export?format=csv
+          filename: tasks.csv
+      - type: button
+        label: New task
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: tasks-filter
+          state: failed
+        action:
+          action: openSheet
+          component: tasks-record

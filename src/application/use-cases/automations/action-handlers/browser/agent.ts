@@ -27,7 +27,7 @@
  *    (unless off), nothing saved. The browser is closed either way, unless held.
  */
 
-import { Effect, Exit, Ref } from 'effect'
+import { Effect, Ref } from 'effect'
 import { AiService } from '@/application/ports/services/ai-service'
 import {
   BrowserDriver,
@@ -45,12 +45,18 @@ import { resumeAgentLoop, runAgentLoop, type AgentEnd } from './agent-loop'
 import { parkedAgentOf, parkSubmission, outputTypesOf, type ParkedAgent } from './agent-park'
 import { saveJar, storedJar } from './browser'
 import { keepStepReading, startStepReading } from './own-app'
-import { browserRunOptionsOf, pageShot, shotStore, type BrowserRunOptions } from './run-support'
+import {
+  browserRunOptionsOf,
+  pageShot,
+  shotStore,
+  withMaskedAddresses,
+  type BrowserRunOptions,
+} from './run-support'
 import { BrowserAgentSettings, type BrowserAgentAction } from './settings'
 import { fillValue } from './step-values'
-import type { ScreenshotRef } from './run-scope'
 import type { StepRequirements } from '../../run/types'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
+import type { ScreenshotRef } from './run-scope'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
 
 type Props = Readonly<Record<string, unknown>>
@@ -168,6 +174,7 @@ const finish = (
       runId,
       runContext: run.runContext,
       trigger: run.automation.trigger,
+      confidential: run.automation.confidential === true,
       session: run.session,
       goal: run.options.goal,
       held: end.held,
@@ -251,7 +258,7 @@ const openOnStart = (base: BrowserRunOptions, options: AgentOptions, stepTimeout
 
 /** Close the browser when the run ends any way other than a settled outcome. */
 const closingOnDefect = <A, E, R>(session: BrowserSession, program: Effect.Effect<A, E, R>) =>
-  program.pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : session.close)))
+  program.pipe(Effect.onError(() => session.close))
 
 /**
  * Release what the browser holds, then let the agent carry on — or park
@@ -329,7 +336,7 @@ const startFresh = (run: Omit<AgentRun, 'session'>) =>
 /** `browser/agent` — let a model drive a browser towards a goal. */
 export const handleBrowserAgent = decodedHandler(
   BrowserAgentSettings,
-  (action, _app, automation, runContext) =>
+  (action, app, automation, runContext) =>
     Effect.gen(function* () {
       const base = browserRunOptionsOf(action)
       const driver = yield* BrowserDriver
@@ -355,6 +362,7 @@ export const handleBrowserAgent = decodedHandler(
       }
       return yield* parked === undefined ? startFresh(run) : resumeParked(run, parked)
     }).pipe(
+      Effect.map((outcome) => withMaskedAddresses(outcome, app, runContext)),
       Effect.withSpan('automations.handle-browser-agent', { attributes: actionAttributes(action) })
     )
 )

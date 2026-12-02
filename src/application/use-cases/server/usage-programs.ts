@@ -58,7 +58,9 @@ const measured = (figure: Figure, read: Effect.Effect<number, UsageReadError>) =
  * SQLite is the database file and its write-ahead log on disk; PostgreSQL is
  * `pg_database_size`. Local files are the bytes under the storage directory,
  * no link followed. Files in S3 or in the database are the sizes the storage
- * catalogue recorded for that store: one query, no request to the bucket. A
+ * catalogue recorded for every stored file, whatever store its record names
+ * (a file kept in the database before a move to S3 is still the app's): one
+ * query, no request to the bucket, an upload still in flight left out. A
  * figure that cannot be measured is `null` and listed in `unmeasured`; the
  * measure itself never fails.
  */
@@ -77,7 +79,7 @@ export const measureInstallUsage = Effect.fn('server.measure-install-usage')(fun
     'filesBytes',
     storage.provider === 'local'
       ? reader.treeBytes(storage.directory)
-      : reader.catalogueBytes(database, storage.provider)
+      : reader.catalogueBytes(database)
   )
   const report: UsageReport = {
     database: database.dialect === 'sqlite' ? 'sqlite' : 'postgresql',

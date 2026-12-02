@@ -12,9 +12,9 @@
  * forming an import cycle.
  */
 
+import type { TableRecord } from '../runtime/types'
 import type { ChartAxisFormat } from './chart-format'
 import type { ValueAxisScale } from './value-axis'
-import type { TableRecord } from '../runtime/types'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 
 /**

@@ -93,7 +93,10 @@ export const substituteRouteParams = (
  * A segment is whatever the visitor typed, decoded. Inside an author HTML
  * template it is HTML-escaped, and a text template it would flip onto the
  * raw-HTML branch is pinned to text — `substituteTemplatesDeep`, the rule the
- * `$app` and `$query` passes share.
+ * `$app` and `$query` passes share. A segment that BEGINS an address (a tag's
+ * `href`, `src`, `srcset` or `action`, a component's `href` or `src`) would
+ * choose its scheme, so it is held to the address check a record value is held
+ * to: written only when it is a web address or a path on this site.
  *
  * Pure, and a page carrying no reference is returned by reference.
  */
@@ -103,14 +106,14 @@ export function resolvePageRouteParams(
 ): Page {
   const fill = (str: string, encode: ValueEncoder | undefined): string =>
     substituteRouteParams(str, routeParams, encode)
+  const fillTree = (tree: unknown): unknown =>
+    substituteTemplatesDeep(tree, fill, undefined, { held: 'param' })
 
   return {
     ...page,
     ...(page.components !== undefined
-      ? { components: substituteTemplatesDeep(page.components, fill) as Page['components'] }
+      ? { components: fillTree(page.components) as Page['components'] }
       : {}),
-    ...(page.layout !== undefined
-      ? { layout: substituteTemplatesDeep(page.layout, fill) as Page['layout'] }
-      : {}),
+    ...(page.layout !== undefined ? { layout: fillTree(page.layout) as Page['layout'] } : {}),
   }
 }

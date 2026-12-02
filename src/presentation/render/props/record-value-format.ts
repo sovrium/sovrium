@@ -32,6 +32,7 @@ import {
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { renderNow } from '@/presentation/render/page/render-clock'
 import { optionLabelsOf } from '@/presentation/render/props/option-labels'
+import { READER_ZONE_KEY, readerZoneMomentsOf } from './reader-zone-moments'
 import { resolveValueCurrency } from './resolve-chart-field-context'
 import type { DateRecipe } from '@/domain/kernel/format/date-recipe'
 import type { Languages } from '@/domain/models/app/languages'
@@ -333,7 +334,17 @@ export const pageRecordOf = (
     return [[fieldName, formatRecordText(value, field, context.locale, now)] as const]
   })
   const text = [...recordTextEntriesOf(stored), ...formatted, ...labelTextOf(stored)]
-  return text.length === 0 ? stored : { ...stored, [RECORD_TEXT_KEY]: Object.fromEntries(text) }
+  const moments =
+    table === undefined
+      ? undefined
+      : readerZoneMomentsOf(stored, table.fields, context.locale, (value, fieldName) =>
+          readerZoneReadingOf(value, { table, fieldName, ...context })
+        )
+  return {
+    ...stored,
+    ...(text.length > 0 && { [RECORD_TEXT_KEY]: Object.fromEntries(text) }),
+    ...(moments !== undefined && { [READER_ZONE_KEY]: moments }),
+  }
 }
 
 /**
@@ -356,29 +367,4 @@ export const recordTextFieldsOf = (
     return text === undefined ? [] : [[field.name, text] as const]
   })
   return fields.length === 0 ? undefined : Object.fromEntries(fields)
-}
-
-/**
- * An island's props carrying {@link recordTextFieldsOf} for the table its
- * `dataSource` names, under `recordText` — unchanged when that table formats
- * nothing, so a board over plain text fields ships exactly what it shipped.
- */
-export const withRecordTextProp = (
-  props: Readonly<Record<string, unknown>>,
-  context: {
-    readonly tables: Tables | undefined
-    readonly languages: Languages | undefined
-    readonly locale: string | undefined
-  }
-): Readonly<Record<string, unknown>> => {
-  const table = (props['dataSource'] as { readonly table?: unknown } | undefined)?.table
-  const recordText = recordTextFieldsOf(
-    context.tables,
-    typeof table === 'string' ? table : undefined,
-    {
-      locale: context.locale ?? 'en-US',
-      languages: context.languages,
-    }
-  )
-  return recordText === undefined ? props : { ...props, recordText }
 }

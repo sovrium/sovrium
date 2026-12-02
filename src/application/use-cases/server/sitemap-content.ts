@@ -14,6 +14,7 @@ import {
 import { pageRoutePatterns, primaryPagePath } from '@/domain/kernel/matching/localized-path'
 import { isPublicArticle } from '@/domain/models/app/pages/content-dir-access'
 import { deriveContentDirIndexBasePath } from '@/domain/models/app/pages/content-dir-index-base-path'
+import { opensOnePage } from '@/domain/models/app/pages/page-access-check'
 import {
   SITEMAP_MAX_URLS,
   buildSitemapIndexXml,
@@ -52,7 +53,8 @@ import type { App, Page } from '@/domain/models/app'
  *    so the sitemap lists `/docs/getting-started` rather than `/docs/:slug`.
  *  - Any remaining page whose path still carries a non-`:lang` dynamic segment
  *    is a record-detail template with no enumerable instances here and is
- *    dropped (it would otherwise leak a `:param` into a `<loc>`).
+ *    dropped (it would otherwise leak a `:param` into a `<loc>`), and so is a
+ *    `*` pattern: no single page opens at either.
  *  - A static (or `:lang`-only) page passes through unchanged.
  */
 const expandPagePaths = async (
@@ -74,7 +76,7 @@ const expandPagePaths = async (
   // One path per address: a path per language lists each translated slug.
   return pageRoutePatterns(page.path).flatMap((path) => {
     const withoutLang = path.replace(/(^|\/):lang(\/|$)/, '$1$2')
-    return /:[a-zA-Z0-9_]+/.test(withoutLang) ? [] : [{ path, lastmod: undefined }]
+    return opensOnePage(withoutLang) ? [{ path, lastmod: undefined }] : []
   })
 }
 

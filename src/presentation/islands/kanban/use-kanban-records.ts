@@ -23,9 +23,9 @@ import {
  * records query requests a large single page rather than paginating client-side.
  * With a `dataSource.system` binding the rows come from a named read endpoint
  * instead of the DB-table records API. The board's row→card grouping stays in
- * the kanban components — this hook only owns the fetch. A
- * `dataSource.refreshMode` reads the board again on its interval or on a change
- * to the table (`useLiveRefresh`).
+ * the kanban components — this hook only owns the fetch. A `system` read's
+ * `pollIntervalMs` reads the board again on its interval (`useLiveRefresh`); a
+ * board over a table follows it over the page's connection.
  */
 export function useKanbanRecords(dataSource: RecordsDataSource | undefined) {
   const shared = useLazySharedFilter(

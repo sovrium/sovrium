@@ -8,6 +8,7 @@
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { runErrorOutcome, runSuccessOutcome } from '../../runtime/action-outcome'
 import { writeClipboard } from '../../runtime/clipboard-runtime'
+import { copyRefusedAt } from '../../runtime/copy-courtesy'
 import { renderToast } from '../../runtime/toast'
 import type { ClipboardAction } from '@/domain/models/app/pages/components/action-client'
 
@@ -33,6 +34,7 @@ export async function runClipboardRowAction(
   record: Readonly<Record<string, unknown>>,
   origin: Element | undefined
 ): Promise<void> {
+  if (copyRefusedAt(origin)) return
   const copied = await writeClipboard(substituteRecordVars(action.value, record))
   if (copied) return runSuccessOutcome(origin, { toast: toastOf(action.onSuccess) })
   runErrorOutcome(origin instanceof HTMLElement ? origin : null, toastOf(action.onError))

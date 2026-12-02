@@ -15,7 +15,8 @@
  * <writeOrDeleteClause>`) rather than the historical per-id reduce.
  *
  * The optional `includeDeleted` flag is passed through so delete/restore
- * gates can include soft-deleted rows when needed.
+ * gates can include soft-deleted rows when needed. `omitColumns` names the
+ * columns the read leaves out: each sheet's document, which no gate reads.
  *
  * Lives in its own file to keep `programs.ts` under the 400-line ESLint
  * size budget — adding the helper inline pushed `programs.ts` to 411
@@ -31,10 +32,13 @@ export function rawListRecordsProgram(
   session: Readonly<UserSession>,
   tableName: string,
   filter: Parameters<TableRepository['Service']['listRecords']>[0]['filter'],
-  includeDeleted?: boolean
+  options: {
+    readonly includeDeleted?: boolean | undefined
+    readonly omitColumns?: readonly string[]
+  } = {}
 ): Effect.Effect<readonly Record<string, unknown>[], TableReadError, TableRepository> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
-    return yield* repo.listRecords({ session, tableName, filter, includeDeleted })
+    return yield* repo.listRecords({ session, tableName, filter, ...options })
   }).pipe(Effect.withSpan('tables.raw-list-records-program'))
 }

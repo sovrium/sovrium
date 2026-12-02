@@ -6,7 +6,7 @@
  */
 
 import { Effect } from 'effect'
-import { evaluateGroup } from '@/domain/models/app/automations/condition-eval'
+import { describeUnjudged, judgeGroup } from '@/domain/models/app/automations/condition-eval'
 import { authoredActionProps, resolveOwnProp } from './run-context-resolution'
 import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 
@@ -56,13 +56,19 @@ export const handleFilterContinue: ActionHandler = (action, _app, _automation, r
   const condition = resolvedCondition(props, runContext)
   const onFalse = String(props['onFalse'] ?? 'stop')
 
-  const passed = evaluateGroup(condition)
+  const { passed, unjudged } = judgeGroup(condition)
 
   // A false condition halts only when `onFalse` says `stop`; `continue` reports
   // the same success a passing condition does, so the two share one outcome.
   const status = passed || onFalse !== 'stop' ? 'success' : 'filtered'
+  // A `matches` condition that could not be judged fails the step: the filter does not decide.
+  const outcome: ActionOutcome =
+    unjudged.length > 0
+      ? {
+          status: 'failure',
+          error: `filter.continue failed: ${unjudged.map(describeUnjudged).join('; ')}`,
+        }
+      : { status }
 
-  return Effect.succeed({ status } as const satisfies ActionOutcome).pipe(
-    Effect.withSpan('automations.handle-filter-continue')
-  )
+  return Effect.succeed(outcome).pipe(Effect.withSpan('automations.handle-filter-continue'))
 }

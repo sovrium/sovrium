@@ -59,6 +59,35 @@ const buildResponseWithForwardedCookies = (
   return new Response(JSON.stringify(responseBody), { status: 200, headers })
 }
 
+/** The part of the auth instance that ends a guest session. */
+interface GuestSessionEnder {
+  readonly api: {
+    readonly getSession: (options: { readonly headers: Headers }) => Promise<unknown>
+    readonly signOut: (options: { readonly headers: Headers }) => Promise<unknown>
+  }
+}
+
+/**
+ * End the guest session the accepting request carried, if it carried one:
+ * nothing of the guest account moves into the invited one, and the guest
+ * session stops being valid. A request with no session, or with another
+ * account's, is left as it is. A failure is logged: the acceptance stands.
+ */
+export const endCarriedGuestSession = async (
+  authInstance: GuestSessionEnder,
+  headers: Headers
+): Promise<void> => {
+  try {
+    const carried = (await authInstance.api.getSession({ headers })) as {
+      readonly user?: { readonly isAnonymous?: boolean | null }
+    } | null
+    if (carried?.user?.isAnonymous !== true) return
+    await authInstance.api.signOut({ headers })
+  } catch (error) {
+    logError('[admin-invitation] ending the guest session after an acceptance failed', error)
+  }
+}
+
 /**
  * Sign the freshly-onboarded customer in by delegating to Better Auth.
  *

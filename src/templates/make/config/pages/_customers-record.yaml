@@ -1,0 +1,9 @@
+# One customer opened in place: the plan the router reads, and the counts the
+# workflow keeps. Change a plan to Business and that customer's next request
+# takes the urgent route.
+type: sheet
+id: customers-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: customers

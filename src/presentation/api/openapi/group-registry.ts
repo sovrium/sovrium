@@ -26,8 +26,12 @@ import { healthGroup } from '../server/openapi'
 import { tableCollectionGroup, tableGroupSpec } from '../tables/openapi'
 import { activityGroup } from '../tables/openapi-activity'
 import { batchGroupSpec } from '../tables/openapi-batch'
+import { batchReadsGroup } from '../tables/openapi-batch-reads'
+import { databaseFunctionGroup } from '../tables/openapi-database-functions'
+import { readModelsGroup } from '../tables/openapi-read-models'
 import { recordsGroupSpec } from '../tables/openapi-record'
 import { viewGroupSpec } from '../tables/openapi-view'
+import { viewStateGroup } from '../tables/openapi-view-state'
 import type { ResourceGroupSpec, StaticGroupSpec } from './route-spec'
 import type { App } from '@/domain/models/app'
 
@@ -61,7 +65,11 @@ export const RESOURCE_GROUPS: readonly ResourceGroupSpec[] = [
 export const STATIC_GROUPS: readonly StaticGroupSpec[] = [
   healthGroup,
   tableCollectionGroup,
+  viewStateGroup,
+  batchReadsGroup,
+  readModelsGroup,
   activityGroup,
+  databaseFunctionGroup,
   analyticsGroup,
   authGroup,
   accountGroup,

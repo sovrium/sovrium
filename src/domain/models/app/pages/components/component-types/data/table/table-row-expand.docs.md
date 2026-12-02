@@ -2,23 +2,24 @@
 
 > `rowExpand.placement: inline`: the row's record drawn as one full-width row directly under it, so the rest of the list stays in sight.
 
-By default `rowExpand` opens the record in a panel beside the grid. A list read as a timeline (what happened to an app, a support thread, a run history) loses its point when the panel covers it. `placement: inline` draws the same record under the row instead, inside the table:
+`placement: inline` draws a row's record under the row instead of in a panel beside the grid. Use it for a timeline, a support thread or a run history, where the panel would cover the list.
 
 ```yaml
 - type: table
-  dataSource: { table: events, refreshMode: poll }
+  dataSource: { table: events }
   columns: [{ field: happened_at }, { field: title }, { field: status }]
   rowExpand:
     placement: inline
     fields: [report]
+    single: false # several rows may stay open
 ```
 
-The inline row is the same record the panel would show: every declared field of the bound table, or the `fields` you list, with the same `canEdit` and `title`, under the same field permissions: a field the reader may not read is not drawn, and one she may read but not write shows its value without a control. It is drawn from the record the grid already holds, so expanding a row sends no request. Saving an edit made in it writes the record exactly as the panel does.
+The inline row shows what the panel would: the `fields` you list, with the same `canEdit` and `title`. With `single: true`, the default, opening a row closes the one already open.
 
-Each row gets a toggle button carrying `aria-expanded`; `Enter` and `Space` open and close it. The expanded row is a `row` with one cell spanning every column, so a screen reader keeps the table's structure.
+:::details How inline rows behave on refresh and on a phone
 
-`single` decides how many rows may be open at once. With `single: true`, the default, expanding a row closes the one already open; `single: false` lets several stay open. The drawer placement ignores it, since a panel shows one record at a time anyway.
+- When the grid reads again, an open row still on the page stays open with fresh values. A row that left the page closes.
+- On a phone read as rows (`phoneLayout: rows`), the record is drawn under its row's item.
+- `single` has no effect on the panel placement, which shows one record at a time.
 
-Expanded rows survive a refresh. When a `poll` or `realtime` grid reads again, a row that is still on the page stays open with its fresh values; a row that left the page is no longer drawn. On a phone read as rows (`phoneLayout: rows`), the expanded record is drawn under its row's item.
-
-Omitting `placement` changes nothing: `rowExpand` keeps opening the panel beside the grid.
+:::

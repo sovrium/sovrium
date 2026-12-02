@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { type UseQueryResult } from '@tanstack/react-query'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { retryUnlessAnswered } from '../runtime/records-api'
 import { useLazySharedFilter } from './use-lazy-shared-filter'
 import { fetchSystemDetailEndpoint } from './use-system-detail-fetch'
@@ -57,10 +58,12 @@ export function useRecordQuery(
   const system = dataSource?.system
   const shared = useLazySharedFilter(system ?? {}, undefined)
   const channel = shared.extraParams
-  return useQuery({
+  return usePlannedQuery({
     // The whole binding: `recordKey` and the `:param` slot shape the answer —
     // and what the channel publishes, so a change reads the record again.
     queryKey: [`${keyPrefix}-system-detail`, system, id, channel],
+    // A system endpoint names nothing it reads: it is read again after a write of the page.
+    meta: { reads: 'answer', class: 'derived' },
     enabled: Boolean(system) && Boolean(id) && shared.ready,
     queryFn: (): Promise<TableRecord | undefined> =>
       system && id

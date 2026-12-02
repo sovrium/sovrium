@@ -30,8 +30,8 @@ import { POLL_SCHEDULE } from '../app-trigger-mappings'
 import { quoteOriginal } from '../credential-redaction-service'
 import { isAutomationSourceTool, lookupTrigger } from './step-mappings'
 import type { CanonicalFlow } from '../canonical-flow'
-import type { PollSource } from './step-targets'
 import type { ConfigEntry } from '../table-mapper-service'
+import type { PollSource } from './step-targets'
 
 /** The connection operation that registers a webhook with the vendor. */
 export interface TriggerRegistration {

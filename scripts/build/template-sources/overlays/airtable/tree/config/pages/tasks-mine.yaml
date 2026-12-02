@@ -1,0 +1,55 @@
+# The tasks of the person signed in, and nobody else's: the same page shows
+# Camille her follow-ups and Noah his. The view reads who is signed in, so
+# there is nothing to set up per person.
+name: tasks-mine
+path: /tasks/mine
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: My tasks · Fernhill & Co
+  description: The follow-ups you own, by due date.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: My tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                # The Mine view of the tasks (config/tables/tasks.yaml): the
+                # reader's own, done ones included.
+                dataSource:
+                  table: tasks
+                  view: my_tasks
+                columns:
+                  - { field: title, label: Task, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: due_date, label: Due }
+                  - { field: deal, label: Deal }
+                  - { field: urgent, label: Urgent }
+                  - { field: estimate, label: Estimate }
+                onRowClick:
+                  action: openSheet
+                  component: tasks-record
+                emptyMessage: Nothing on your list.
+                emptyDescription: A task you own shows here. Give yourself one from a deal's drawer or the Tasks page.
+              - $ref: ./_tasks-record.yaml

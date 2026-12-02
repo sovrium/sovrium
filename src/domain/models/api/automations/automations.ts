@@ -32,6 +32,7 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
  */
 export const runStatusSchema = Schema.Literals([
   'pending',
+  'held',
   'queued',
   'running',
   'waiting-approval',
@@ -47,7 +48,7 @@ export const runStatusSchema = Schema.Literals([
   'completed-with-errors',
 ]).annotate({
   description:
-    "Automation run status. 'queued' waits for a concurrency slot, 'waiting-approval' waits on an approval step and 'waiting-delay' waits on a delay longer than one minute until its resumeAt. 'rejected' is written when an approval step's request is rejected and the run stops there. 'pending' and 'retrying' are never written by the engine and are kept for API compatibility.",
+    "Automation run status. 'held' was started during a burst over the automation's flood protection and waits for an operator to release or discard it. 'queued' waits for a concurrency slot, 'waiting-approval' waits on an approval step and 'waiting-delay' waits on a delay longer than one minute until its resumeAt. 'rejected' is written when an approval step's request is rejected and the run stops there. 'pending' and 'retrying' are never written by the engine and are kept for API compatibility.",
 })
 
 export type RunStatus = typeof runStatusSchema.Type
@@ -211,35 +212,6 @@ export const runSchema = Schema.Struct({
 })
 
 export type Run = typeof runSchema.Type
-
-// ─── Run Detail Schema ───────────────────────────────────────────────────────
-
-const runAttemptSchema = Schema.Struct({
-  attemptNumber: Schema.Int.annotate({ description: 'Attempt number, 1 for the first try' }),
-  timestamp: looseIsoDateTime({ description: 'When the attempt settled' }),
-  error: optionalField(
-    Schema.String.annotate({ description: 'Why the attempt failed, with secrets masked' })
-  ),
-}).annotate({ description: 'One attempt of a step retried under a retry policy' })
-
-export const runDetailSchema = Schema.Struct({
-  ...runSchema.fields,
-  attempts: Schema.Array(runAttemptSchema).annotate({
-    description:
-      'Attempt history of the last step that ran under a retry policy, oldest first. Empty when no step was retried.',
-  }),
-  steps: Schema.Array(stepResultSchema).annotate({ description: 'Step-by-step execution results' }),
-  approvalId: optionalField(
-    Schema.NullOr(
-      uuid({
-        description:
-          'Id of the approval request this run is waiting on, to post to its approve or reject endpoint. Null when the run has no approval step.',
-      })
-    )
-  ),
-})
-
-export type RunDetail = typeof runDetailSchema.Type
 
 // ─── Automation Approvals ────────────────────────────────────────────────────
 

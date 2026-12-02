@@ -6,7 +6,14 @@
  */
 
 import { Effect } from 'effect'
+import {
+  collectValues,
+  mergeLists,
+  type MergeOptions,
+} from '@/domain/models/app/automations/actions/data/list-service'
+import { resolveAutomationMaxStepOutputBytes } from '@/domain/models/process-env/automation-run-ceilings'
 import { asArray, authoredActionProps, resolveOwnProp } from './run-context-resolution'
+import { runEnvOf } from './shared'
 import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 
 /**
@@ -47,6 +54,9 @@ const toArray = asArray
 const ok = (output: Readonly<Record<string, unknown>>): ActionOutcome =>
   ({ status: 'success', output }) as const satisfies ActionOutcome
 
+const fail = (error: string): ActionOutcome =>
+  ({ status: 'failure', error }) as const satisfies ActionOutcome
+
 const fieldOf = (item: unknown, field: string): unknown =>
   item !== null && typeof item === 'object' ? (item as Record<string, unknown>)[field] : undefined
 
@@ -80,20 +90,29 @@ const groupItems = (
   items: readonly unknown[],
   groupBy: string
 ): Readonly<Record<string, readonly unknown[]>> =>
-  items.reduce<Record<string, readonly unknown[]>>((groups, item) => {
-    const key = String(fieldOf(item, groupBy))
-    return { ...groups, [key]: [...(groups[key] ?? []), item] }
-  }, {})
+  // One pass: copying the group map per item made a large input quadratic.
+  Object.groupBy(items, (item) => String(fieldOf(item, groupBy))) as Readonly<
+    Record<string, readonly unknown[]>
+  >
 
-const aggregateOne = (fn: string, items: readonly unknown[], field: string | undefined): number =>
-  fn === 'count' ? items.length : aggregateNumbers(fn, numericFieldValues(items, field ?? ''))
+/** One aggregate over `items`: a number, or the list of `field`'s values for `collect`. */
+const aggregateOne = (
+  fn: string,
+  items: readonly unknown[],
+  field: string | undefined
+): unknown => {
+  if (fn === 'collect') return collectValues(items, field ?? '')
+  return fn === 'count'
+    ? items.length
+    : aggregateNumbers(fn, numericFieldValues(items, field ?? ''))
+}
 
 const aggregateGrouped = (
   fn: string,
   items: readonly unknown[],
   field: string | undefined,
   groupBy: string
-): Readonly<Record<string, number>> =>
+): Readonly<Record<string, unknown>> =>
   Object.fromEntries(
     Object.entries(groupItems(items, groupBy)).map(
       ([key, bucket]) => [key, aggregateOne(fn, bucket, field)] as const
@@ -193,21 +212,75 @@ export const handleDataDeduplicate: ActionHandler = (_action, _app, _automation,
     })
   ).pipe(Effect.withSpan('automations.handle-data-deduplicate'))
 
-export const handleDataMerge: ActionHandler = (_action, _app, _automation, runContext) =>
+/** A merge option as the step gives it, when it is one of `allowed`; else `undefined`. */
+const literalProp = <T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T
+): T | undefined => {
+  if (value === undefined) return fallback
+  return allowed.find((option) => option === value)
+}
+
+/** The first of `keys` the step sets, when it sets one without `joinKey`. */
+const keylessOption = (
+  props: Readonly<Record<string, unknown>>,
+  keys: readonly string[]
+): string | undefined => keys.find((key) => props[key] !== undefined)
+
+/** Why the merge's chosen options do not go together, or `undefined`. */
+const mergeOptionsProblem = (options: Partial<MergeOptions>): string | undefined => {
+  if (options.by === undefined) return 'by is key or position'
+  if (options.keep === undefined) return 'keep is left, matches or all'
+  if (options.multiple === undefined) return 'multiple is first or all'
+  if (options.by === 'position' && options.joinKey !== undefined) {
+    return 'by: position takes no joinKey'
+  }
+  return undefined
+}
+
+/**
+ * The merge's options from its props, checked here as well as by the schema,
+ * since a script's `context.actions` call reaches the step undecoded: the
+ * options, `'concatenate'` when there is nothing to join on, or why they are refused.
+ */
+const mergeOptionsOf = (
+  props: Readonly<Record<string, unknown>>,
+  resolve: Resolve
+): MergeOptions | 'concatenate' | { readonly refused: string } => {
+  const joinKey = optStrProp(props, resolve, 'joinKey')
+  const rightKey = optStrProp(props, resolve, 'rightKey')
+  const options: Partial<MergeOptions> = {
+    by: literalProp(resolve(props['by']), ['key', 'position'], 'key'),
+    keep: literalProp(resolve(props['keep']), ['left', 'matches', 'all'], 'left'),
+    multiple: literalProp(resolve(props['multiple']), ['first', 'all'], 'first'),
+    ...(joinKey === undefined ? {} : { joinKey }),
+    ...(rightKey === undefined ? {} : { rightKey }),
+  }
+  const problem = mergeOptionsProblem(options)
+  if (problem !== undefined) return { refused: problem }
+  if (options.by === 'key' && joinKey === undefined) {
+    const keyless = keylessOption(props, ['keep', 'rightKey', 'multiple', 'by'])
+    return keyless === undefined ? 'concatenate' : { refused: `${keyless} needs joinKey` }
+  }
+  return options as MergeOptions
+}
+
+export const handleDataMerge: ActionHandler = (action, _app, _automation, runContext) =>
   Effect.succeed(
     withRunContext(runContext, (props, resolve) => {
       const left = toArray(resolve(props['left']))
       const right = toArray(resolve(props['right']))
-      const joinKey = optStrProp(props, resolve, 'joinKey')
-      if (joinKey === undefined) return ok({ result: [...left, ...right] })
-      return ok({
-        result: left.map((leftItem) => {
-          const match = right.find((r) => fieldOf(r, joinKey) === fieldOf(leftItem, joinKey))
-          return match !== undefined && match !== null && typeof match === 'object'
-            ? { ...(leftItem as Record<string, unknown>), ...(match as Record<string, unknown>) }
-            : leftItem
-        }),
-      })
+      const options = mergeOptionsOf(props, resolve)
+      if (options === 'concatenate') return ok({ result: [...left, ...right] })
+      const maxOutputBytes = resolveAutomationMaxStepOutputBytes(runEnvOf(runContext))
+      const merged =
+        'refused' in options
+          ? { ok: false as const, reason: options.refused }
+          : mergeLists(left, right, { ...options, maxOutputBytes })
+      return merged.ok
+        ? ok({ result: merged.value })
+        : fail(`data/merge '${String(action['name'] ?? '')}': ${merged.reason}`)
     })
   ).pipe(Effect.withSpan('automations.handle-data-merge'))
 

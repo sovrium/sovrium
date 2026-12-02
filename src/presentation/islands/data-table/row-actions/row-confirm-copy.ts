@@ -8,8 +8,8 @@
 import { useState } from 'react'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { gateTexts, useResolvedMatchValue } from '../../runtime/confirm-gate-texts'
-import type { ActionControlLabels } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionControlLabels } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 /** The words the dialog shows, for either form of `confirm`. */

@@ -16,6 +16,7 @@
  */
 
 import { Effect } from 'effect'
+import { ConfigRejectedError } from '@/domain/errors/config-rejected'
 import { ServerCreationError } from '@/domain/errors/server-creation-error'
 import { loadAgentSkills } from '@/infrastructure/ai/skills/agent-skills-live'
 import {
@@ -24,9 +25,12 @@ import {
   loadPrivateAssets,
 } from '@/infrastructure/assets/private-assets'
 import { readPublicFileText } from '@/infrastructure/assets/public-file'
+import { TableSourceStartRefusal } from '@/infrastructure/connections/sql-source/table-source-live'
 import { formatRuntimeError } from '@/infrastructure/logging/format-runtime-error'
+import { logError } from '@/infrastructure/logging/logger'
 import { createHonoApp } from '@/infrastructure/server/compose-hono-app'
-import { createDomainRuntime } from '@/infrastructure/server/domain-runtime'
+import { createDomainRuntime, disposeDomainRuntime } from '@/infrastructure/server/domain-runtime'
+import { stateCarriedBy, type ServerStateShape } from '@/infrastructure/server/server-state'
 import type { DomainContext, DomainRuntime } from '@/infrastructure/server/domain-runtime'
 import type { ServerConfig } from '@/infrastructure/server/server-config'
 import type { Hono } from 'hono'
@@ -46,6 +50,7 @@ export const buildHonoAppFromConfig = (
     configHash: config.configHash ?? '',
     domainContext,
     ...(config.staticRender === true ? { staticRender: true } : {}),
+    ...(config.listener === undefined ? {} : { listener: config.listener }),
     renderPage: (app, path, requestContext) =>
       config.renderPage(app, path, {
         ...requestContext,
@@ -113,6 +118,12 @@ const loadAgentSkillsOrRefuse = (config: ServerConfig) =>
  * stringify to nothing useful, so the operator would have been handed a sentence
  * with `[object Object]` where the diagnosis should be.
  */
+/** The state of the server a `--watch` restart replaces, when this boot is one. */
+const carriedStateOf = (config: ServerConfig): { readonly carriedState?: ServerStateShape } => {
+  const carriedState = stateCarriedBy(config.carriedState)
+  return carriedState === undefined ? {} : { carriedState }
+}
+
 export const buildDomainRuntimeAndApp = (
   config: ServerConfig
 ): Effect.Effect<
@@ -144,15 +155,65 @@ export const buildDomainRuntimeAndApp = (
       )
     }
     const skills = yield* loadAgentSkillsOrRefuse(config)
-    const runtime = createDomainRuntime(config.app, assets.store, skills, config.publicDir)
+    // A server's boot sweeps what its config no longer times; a static render does not.
+    const runtime = createDomainRuntime(config.app, assets.store, skills, {
+      ...(config.publicDir === undefined ? {} : { publicDir: config.publicDir }),
+      ...carriedStateOf(config),
+      atServerBoot: config.staticRender !== true,
+    })
+    return yield* servicesAndApp(config, runtime).pipe(releasedOnFailure(runtime))
+  })
+
+/** The runtime's services, built once, and the Hono app built from them. */
+const servicesAndApp = (config: ServerConfig, runtime: DomainRuntime) =>
+  Effect.gen(function* () {
+    // An outside source refusing the config is the author's to fix, printed as a refusal, not a crash.
     const context = yield* Effect.tryPromise({
       try: () => runtime.context(),
       catch: (cause: unknown) =>
-        new ServerCreationError(
-          `Sovrium could not build its application services: ${formatRuntimeError(cause)}`
-        ),
+        cause instanceof TableSourceStartRefusal
+          ? new ServerCreationError(new ConfigRejectedError(cause.message))
+          : new ServerCreationError(
+              `Sovrium could not build its application services: ${formatRuntimeError(cause)}`
+            ),
     })
     // effect-promise: total -- `createHonoApp` is route registration plus one `realpath()`; it was awaited exactly this way before the runtime existed, and a throw from it is a programming error rather than an outcome.
     const honoApp = yield* Effect.promise(() => buildHonoAppFromConfig(config, context))
     return { runtime, context, honoApp }
   })
+
+/**
+ * `boot`, with `runtime` released when it fails, and the listener it bound,
+ * if any, closed first.
+ *
+ * A runtime's layers are acquired in a scope only `dispose` closes, and a
+ * build that fails part-way keeps what it had acquired: the realtime hub
+ * (installed for the process), its sweeps, the database pool, the `LISTEN`
+ * connections, the server's presence among the servers of its database. A
+ * boot that stopped there left all of it running beside the next server of
+ * the same process (a `--watch` restart, an in-process harness): the leftover
+ * hub, the oldest installed, took that server's live connections, and judged
+ * them by the refused configuration's rules, not its own. Released here, a
+ * refused boot leaves nothing behind.
+ */
+export const releasedOnFailure =
+  (
+    runtime: Pick<DomainRuntime, 'dispose'>,
+    listener?: { readonly stop: (force?: boolean) => Promise<void> }
+  ) =>
+  <A, E, R>(boot: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    boot.pipe(
+      Effect.onError(() =>
+        Effect.andThen(
+          listener === undefined
+            ? Effect.void
+            : // effect-promise: total -- the rejection is caught: a listener that will not close must not hide why the boot failed.
+              Effect.promise(() =>
+                listener.stop(true).catch((cause: unknown) => {
+                  logError('[server] a refused boot could not close its listener', cause)
+                })
+              ),
+          disposeDomainRuntime(runtime)
+        )
+      )
+    )

@@ -42,9 +42,9 @@ const notFoundResponse = (c: GuardContext) => notFound(c, 'Not Found')
  */
 const readUserRoleInRequest =
   (c: GuardContext): ReadUserRole =>
-  async (userId) => {
+  async (userId, app) => {
     const { getUserRole } = await import('@/application/use-cases/tables/user-role')
-    return runDomainPromise(c, getUserRole(userId))
+    return runDomainPromise(c, getUserRole(userId, app))
   }
 
 /**

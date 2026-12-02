@@ -8,11 +8,9 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { type FieldDef } from '../parts/crud-form/fields'
 import { clearMarkOf, isMarkedCleared, toWireFields } from '../parts/crud-form/wire-values'
+import { AUTO_SAVE_DEBOUNCE_MS } from '../runtime/auto-save-debounce'
 import { withoutUntouchedLinkLists } from './dropped-links'
 import { type CrudFormIslandProps, type FormState, type SubmitContext } from './types'
-
-/** Default debounce delay (ms) for `saveMode: 'auto'` when not configured. */
-const DEFAULT_AUTO_SAVE_DEBOUNCE_MS = 500
 
 /**
  * Computes the subset of `values` that differs from the initially loaded
@@ -91,7 +89,7 @@ interface UseAutoSaveResult {
  * `recordId` and an `autoSave.saveMode` of `auto` or `onBlur`:
  *
  * - `auto`   — debounced save after each keystroke (Airtable-like). The
- *   debounce window is `autoSaveDebounceMs` (default 500ms).
+ *   debounce window is {@link AUTO_SAVE_DEBOUNCE_MS}.
  * - `onBlur` — save when an edited field loses focus (Notion-like).
  *
  * Create-mode forms never auto-save: an explicit submit is
@@ -129,10 +127,9 @@ export function useAutoSave(params: UseAutoSaveParams): UseAutoSaveResult {
   // `auto` mode: debounce a save after each value change.
   useEffect(() => {
     if (!enabled || saveMode !== 'auto') return
-    const delay = island.autoSave?.autoSaveDebounceMs ?? DEFAULT_AUTO_SAVE_DEBOUNCE_MS
-    const handle = setTimeout(runSave, delay)
+    const handle = setTimeout(runSave, AUTO_SAVE_DEBOUNCE_MS)
     return () => clearTimeout(handle)
-  }, [enabled, saveMode, island.autoSave?.autoSaveDebounceMs, runSave, values])
+  }, [enabled, saveMode, runSave, values])
 
   // `onBlur` mode: persist when an edited field loses focus.
   useEffect(() => {

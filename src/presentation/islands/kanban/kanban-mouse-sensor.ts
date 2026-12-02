@@ -6,42 +6,25 @@
  */
 
 import { MouseSensor } from '@dnd-kit/core'
-import { getEventCoordinates, getOwnerDocument } from '@dnd-kit/utilities'
-
-/** `@dnd-kit/core` does not re-export its `Coordinates` type from the barrel. */
-interface Coordinates {
-  readonly x: number
-  readonly y: number
-}
+import { getEventCoordinates } from '@dnd-kit/utilities'
 
 /** The props dnd-kit constructs a mouse sensor with (`MouseSensorProps`, not re-exported). */
 type MouseSensorProps = ConstructorParameters<typeof MouseSensor>[0]
 
-/** The pointer's latest position while one press is in flight. */
-interface PointerTracker {
-  readonly latest: () => Coordinates | undefined
-  readonly stop: () => void
+/**
+ * The members of dnd-kit's pointer sensor (6.3.1) that the `handleMove()` override below
+ * reads. Its typings declare them `private`, so they are reached through this type — see
+ * the class docstring.
+ */
+interface PointerSensorInternals {
+  readonly props: MouseSensorProps
+  readonly activated: boolean
 }
 
-/**
- * Follow the pointer on the document for one press.
- *
- * Listens in the CAPTURE phase, so it has recorded a move before the sensor's
- * own (bubbling) listener on the same document handles it — including the move
- * that activates the drag.
- */
-function trackPointer(target: EventTarget | null): PointerTracker {
-  const doc = getOwnerDocument(target)
-  const state: { coordinates: Coordinates | undefined } = { coordinates: undefined }
-  const onMove = (event: Event): void => {
-    state.coordinates = getEventCoordinates(event) ?? undefined
-  }
-  doc.addEventListener('mousemove', onMove, { capture: true, passive: true })
-  return {
-    latest: () => state.coordinates,
-    stop: () => doc.removeEventListener('mousemove', onMove, { capture: true }),
-  }
-}
+type HandleMove = (this: PointerSensorInternals, event: Event) => void
+
+/** Upstream's own `handleMove`, which the override below runs first. */
+const upstreamHandleMove: HandleMove = Reflect.get(MouseSensor.prototype, 'handleMove')
 
 /**
  * The board's mouse drag sensor — dnd-kit's `MouseSensor`, whose activating
@@ -60,33 +43,29 @@ function trackPointer(target: EventTarget | null): PointerTracker {
  * destination in ONE move (a quick flick, or an automated drag) starts a drag
  * at the card and drops it there, so the card never leaves its column.
  *
- * ─── HOW, ON PUBLIC API ONLY ──────────────────────────────────────────────
+ * ─── HOW ──────────────────────────────────────────────────────────────────
  *
- * A sensor is constructed with `onStart` / `onMove` / `onEnd` / `onCancel`
- * callbacks — the documented custom-sensor contract. This one wraps `onStart`:
- * once the drag has started, it reports the pointer's current position as the
- * drag's first move. The position comes from its own capture-phase listener,
- * never from the sensor's internals, so a dnd-kit upgrade that reshapes its
- * private members cannot break it; at worst the replayed move is a no-op.
+ * `handleMove` is overridden to run upstream's, then — when that very move is
+ * the one that activated the drag — report the move's position as the drag's
+ * first move. `handleMove` is `private` in dnd-kit's typings, so the override is
+ * installed on the prototype with `Object.defineProperty` (upstream binds it
+ * from the prototype in its constructor, so the override is the one listening).
+ * It holds for `@dnd-kit/core` 6.3.1; if an upgrade renames `handleMove`,
+ * `activated` or `props`, re-read upstream's pointer sensor. A renamed
+ * `handleMove` makes `upstreamHandleMove` undefined and fails on the first
+ * move, which the board's mouse-drag specs catch.
  */
-export class KanbanMouseSensor extends MouseSensor {
-  constructor(props: MouseSensorProps) {
-    const tracker = trackPointer(props.event.target)
-    super({
-      ...props,
-      onStart: (coordinates) => {
-        props.onStart(coordinates)
-        const current = tracker.latest()
-        if (current !== undefined) props.onMove(current)
-      },
-      onEnd: () => {
-        tracker.stop()
-        props.onEnd()
-      },
-      onCancel: () => {
-        tracker.stop()
-        props.onCancel()
-      },
-    })
-  }
-}
+export class KanbanMouseSensor extends MouseSensor {}
+
+// `writable`, because upstream's constructor assigns the bound copy onto the instance
+// (`this.handleMove = this.handleMove.bind(this)`), which a read-only prototype property refuses.
+Object.defineProperty(KanbanMouseSensor.prototype, 'handleMove', {
+  writable: true,
+  value: function handleMove(this: PointerSensorInternals, event: Event): void {
+    const wasActive = this.activated
+    upstreamHandleMove.call(this, event)
+    if (wasActive || !this.activated) return
+    const coordinates = getEventCoordinates(event)
+    if (coordinates) this.props.onMove(coordinates)
+  },
+})

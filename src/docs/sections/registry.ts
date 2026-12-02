@@ -43,6 +43,7 @@ import { section as search } from './search'
 import { signatures } from './signatures'
 import { buckets, fileAccess, files, images } from './storage'
 import { tables } from './tables'
+import { tablesPostgres } from './tables-postgres'
 import { section as theming } from './theming'
 import type { DocSection } from './define'
 
@@ -75,6 +76,7 @@ export const SECTIONS: readonly DocSection[] = [
   pagesSeo,
   theming,
   tables,
+  tablesPostgres,
   forms,
   formFields,
   formLogic,

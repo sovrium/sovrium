@@ -58,7 +58,14 @@ export interface QuestionMapping {
 /** The tools whose forms become Sovrium forms. */
 export type FormSourceTool = Extract<
   ImportSourceTool,
-  'typeform' | 'jotform' | 'google-forms' | 'tally' | 'fillout' | 'microsoft-forms' | 'webflow'
+  | 'typeform'
+  | 'jotform'
+  | 'google-forms'
+  | 'tally'
+  | 'fillout'
+  | 'microsoft-forms'
+  | 'webflow'
+  | 'document'
 >
 
 /** The suffix of the table a migrated form writes to. */
@@ -255,6 +262,29 @@ const WEBFLOW: readonly QuestionMapping[] = [
   { source: 'Number', sovrium: 'number' },
 ]
 
+/**
+ * A document read into a form: the question types an AI provider is asked to
+ * answer with, which the Markdown grammar's bracketed types and a fillable
+ * PDF's fields are read into too, plus a PDF signature field and a paragraph
+ * of text (`section`).
+ */
+const DOCUMENT: readonly QuestionMapping[] = [
+  { source: 'short-text', sovrium: 'single-line-text' },
+  { source: 'long-text', sovrium: 'long-text' },
+  { source: 'email', sovrium: 'email' },
+  { source: 'phone', sovrium: 'phone-number' },
+  { source: 'number', sovrium: 'number' },
+  { source: 'date', sovrium: 'date' },
+  { source: 'url', sovrium: 'url' },
+  { source: 'single-choice', sovrium: 'single-select' },
+  { source: 'multiple-choice', sovrium: 'multi-select' },
+  { source: 'checkbox', sovrium: 'checkbox' },
+  { source: 'rating', sovrium: 'rating' },
+  { source: 'file', sovrium: 'single-attachment' },
+  { source: 'signature', sovrium: 'single-attachment', loss: SIGNATURE_LOSS },
+  { source: 'section', sovrium: 'structural' },
+]
+
 /** Every form source's question table. */
 export const QUESTION_MAPPINGS: Readonly<Record<FormSourceTool, readonly QuestionMapping[]>> = {
   typeform: TYPEFORM,
@@ -264,6 +294,7 @@ export const QUESTION_MAPPINGS: Readonly<Record<FormSourceTool, readonly Questio
   fillout: FILLOUT,
   'microsoft-forms': MICROSOFT_FORMS,
   webflow: WEBFLOW,
+  document: DOCUMENT,
 }
 
 /** The outcome of looking one question type up. */

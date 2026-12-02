@@ -1,0 +1,47 @@
+# What the web says about a crossing the parcels take: check-disruptions
+# searches the web for the place, reads the first page it finds, and keeps
+# its title, its address and a two-line summary here. With an AI provider the
+# summary is the model's; without one it is the search result's own snippet.
+id: 7
+name: disruptions
+label: Disruption
+labelPlural: Disruptions
+fields:
+  - id: 1
+    name: place
+    label: Crossing
+    type: single-line-text
+    required: true
+  - id: 2
+    name: summary
+    label: Summary
+    type: long-text
+  - id: 3
+    name: source_title
+    label: Source
+    type: single-line-text
+  - id: 4
+    name: source_url
+    label: Address
+    type: url
+  - id: 5
+    name: checked_at
+    label: Checked
+    type: datetime
+
+views:
+  - id: disruptions_all
+    name: All checks
+    isDefault: true
+    sorts:
+      - { field: checked_at, direction: desc }
+
+# The team and the depot dispatcher read the checks; the dispatcher runs them.
+# A check the dispatcher starts writes as her, so she keeps `create`; the
+# member, who does not run checks, has none. Nobody edits a check; an admin
+# deletes one.
+permissions:
+  read: [admin, member, dispatcher]
+  create: [admin, dispatcher]
+  update: [admin]
+  delete: [admin]

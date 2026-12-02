@@ -149,7 +149,7 @@ export const COMPONENT_FIELD_REFERENCE_PATHS: Readonly<Record<string, readonly s
     'card.colorField',
     'card.footer[].field',
   ],
-  'event-calendar': ['dateField', 'endDateField', 'labelField', 'colorField'],
+  'event-calendar': ['dateField', 'endDateField', 'allDayField', 'labelField', 'colorField'],
   timeline: [
     'props.startField',
     'props.endField',

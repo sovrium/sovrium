@@ -7,7 +7,11 @@
 
 import { Menu } from '@base-ui/react/menu'
 import { type ReactElement, type ReactNode } from 'react'
-import { computeTablePagerButtonClasses } from '@/presentation/design/table-default-classes'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
+import {
+  computeTablePagerButtonClasses,
+  computeTableToolbarButtonClasses,
+} from '@/presentation/design/table-default-classes'
 import {
   computeMenuItemClasses,
   computeMenuPopupClasses,
@@ -28,6 +32,41 @@ export type MenuShell = (props: {
 }) => ReactElement
 
 const TRIGGER = computeTablePagerButtonClasses({ variant: 'ghost' })
+/**
+ * shadcn's data-table View button: an outline button, its Settings2 glyph
+ * before the word. In the toolbar it is the toolbar's `sm` button, 32px, the
+ * height of every other control on that row (shadcn's DataTableViewOptions is
+ * `size="sm"`); in the bottom bar it keeps the pager's button, so a phone's bar
+ * is not raised by it.
+ */
+const VIEW_TRIGGER_IN_TOOLBAR = computeTableToolbarButtonClasses()
+const VIEW_TRIGGER_IN_BAR = computeTablePagerButtonClasses({ variant: 'outline' })
+
+/** lucide's `settings-2`, the glyph shadcn's data-table puts before « View ». */
+const SETTINGS_2 = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M14 17H5" />
+    <path d="M19 7h-9" />
+    <circle
+      cx="17"
+      cy="17"
+      r="3"
+    />
+    <circle
+      cx="7"
+      cy="7"
+      r="3"
+    />
+  </svg>
+)
 const POSITIONER = 'isolate z-50 outline-none'
 
 /** A popup's frame, opening on `side` of its trigger. */
@@ -65,6 +104,7 @@ function MenuPopup({
 export const BarMenu: MenuShell = ({ label, children }) => (
   <Menu.Root>
     <Menu.Trigger
+      {...buttonSlotAttributes('sm')}
       type="button"
       className={TRIGGER}
     >
@@ -112,8 +152,9 @@ export function ViewMenu({
       <Menu.Trigger
         type="button"
         data-slot="data-table-view-options"
-        className={TRIGGER}
+        className={side === 'bottom' ? VIEW_TRIGGER_IN_TOOLBAR : VIEW_TRIGGER_IN_BAR}
       >
+        {SETTINGS_2}
         {label}
       </Menu.Trigger>
       <MenuPopup

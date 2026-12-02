@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
 import { triggerSignatureEventAutomations } from '@/application/use-cases/automations/trigger-signature-event'
 import type { SignatureMove } from './sign-signature-request'
@@ -19,14 +20,19 @@ import type { App } from '@/domain/models/app'
 export const announceSignatureMoves = (app: App, moves: readonly SignatureMove[]) =>
   moves.length === 0
     ? Effect.void
-    : startInTrackedBackground(
-        Effect.forEach(
-          moves,
-          (move) =>
-            triggerSignatureEventAutomations({
-              ...{ app, flow: move.flow, recordId: move.recordId },
-              signature: move.trigger,
-            }),
-          { discard: true }
+    : Effect.flatMap(InProcessDepths, (depths) =>
+        // Read here, while the request is handled: a move a request the app sent to
+        // itself made starts its runs one automation write deeper than the run that asked.
+        startInTrackedBackground(
+          Effect.forEach(
+            moves,
+            (move) =>
+              triggerSignatureEventAutomations({
+                ...{ app, flow: move.flow, recordId: move.recordId },
+                signature: move.trigger,
+                ...(depths === undefined ? {} : { depth: depths.recordEventDepth + 1 }),
+              }),
+            { discard: true }
+          )
         )
-      )
+      ).pipe(Effect.withSpan('signatures.announce-signature-moves'))

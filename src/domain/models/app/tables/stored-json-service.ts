@@ -34,6 +34,7 @@ export const TEXT_STORED_JSON_FIELD_TYPES: ReadonlySet<string> = new Set([
   'array',
   'multiple-attachments',
   'signature',
+  'sheet',
 ])
 
 /** The part of a table this reads: each field's name and type. */

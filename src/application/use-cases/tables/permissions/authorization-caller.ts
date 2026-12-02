@@ -58,6 +58,12 @@ export interface AuthorizationCaller {
    */
   readonly signedOut: boolean
   /**
+   * The table passwords (`readPassword`) a visitor who is not signed in has
+   * unlocked on a page, as the HTTP edge read them; absent, none. The read
+   * verdict alone reads it, for her alone.
+   */
+  readonly unlockedReadPasswords?: ReadonlySet<string>
+  /**
    * Who the field-level rules judge, for a door that wants the field sets of
    * an `Allowed` verdict: the app, the account role and the group names. Absent,
    * the verdict carries no field set.

@@ -14,6 +14,7 @@
  */
 
 import { Effect } from 'effect'
+import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
 import { runSyncAgentUsers } from '@/infrastructure/auth/agent-user-sync'
 import { seedMcpResourceServerClient } from '@/infrastructure/auth/better-auth/mcp-resource-server'
 import { runOrgTeamSeeding } from '@/infrastructure/auth/better-auth/org-team-seeder'
@@ -25,16 +26,18 @@ import {
   runRagKnowledgeStartup,
 } from '@/infrastructure/database/ai-knowledge-listener'
 import { runAttachmentUrlBackfill } from '@/infrastructure/database/attachment-url-backfill'
+import { prepareReadReplicas } from '@/infrastructure/database/drizzle/db-bun'
 import { Database, DatabaseUnownedLive } from '@/infrastructure/database/drizzle/layer'
 import { runMigrations } from '@/infrastructure/database/drizzle/migrate'
 import { runLegacyRunScrub } from '@/infrastructure/database/legacy-run-scrub'
 import { runLinkShadowSweep } from '@/infrastructure/database/link-shadow-sweep'
 import { BootLedgerRepositoryLive } from '@/infrastructure/database/repositories/admin/boot-ledger-repository-live'
-import { initializeSchema } from '@/infrastructure/database/schema/schema-initializer'
+import { initializeOwnSchema } from '@/infrastructure/database/schema/own-schema-initializer'
 import { reconcileUserForeignKeys } from '@/infrastructure/database/schema/user-foreign-key-reconciler'
 import { reconcileUserListColumns } from '@/infrastructure/database/schema/user-list-column-reconciler'
 import { runStorageBucketBackfill } from '@/infrastructure/database/storage-bucket-backfill'
 import { reconcileTimestamptzColumns } from '@/infrastructure/database/timestamptz-column-reconciler'
+import { refuseBusyTimesAddressesAtBoot } from '@/infrastructure/forms/busy-times-address-check'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { captureBootLedgerEntry } from '@/infrastructure/server/boot-ledger-capture'
 import { purgeStaleCalendarFeedAddresses } from '@/infrastructure/server/calendar-feed-purge'
@@ -138,8 +141,18 @@ export const runDatabaseStartup = (
   | DatabaseConnectionError
   | MigrationError
 > => {
-  return runMigrations(dialectConfig).pipe(
-    Effect.flatMap(() => initializeSchema(app, { authoredTableIds: options.authoredTableIds })),
+  // The engine's own database never holds a table whose rows live in an
+  // outside database: every step below that creates, alters, seeds or sweeps
+  // tables reads the app without them. The boot ledger hashes the whole config.
+  const own = withOwnTablesOnly(app)
+  const gate = refuseBusyTimesAddressesAtBoot(app, options)
+  return Effect.andThen(gate, runMigrations(dialectConfig)).pipe(
+    // Every read replica is probed once before the server listens, each within
+    // 3 seconds; one that does not answer is left out until it does.
+    // effect-promise: total -- `prepareReadReplicas` is @total: every probe catches its own failure.
+    Effect.tap(() => Effect.promise(() => prepareReadReplicas())),
+    // `ephemeral` (render and exit) builds the derived indexes here; a server, once it listens.
+    Effect.flatMap(() => initializeOwnSchema(app, options)),
     // Unify declared `created-at` / `updated-at` / `deleted-at` columns on
     // TIMESTAMPTZ, behind an operator opt-in. NOT best-effort: when the operator
     // has opted in and the `TimeZone` preflight refuses, that abort IS the
@@ -150,7 +163,7 @@ export const runDatabaseStartup = (
     // from `app.tables` alone, so an operator upgrading the binary without
     // editing their config never reaches it — exactly the install whose columns
     // drifted.
-    Effect.flatMap(() => reconcileTimestamptzColumns(app)),
+    Effect.flatMap(() => reconcileTimestamptzColumns(own)),
     // Put `ON DELETE SET NULL` on every `type: 'user'` foreign key that predates
     // it, so an account assigned on somebody else's record can be erased at all.
     // Unlike the timestamptz step above this one is NOT gated: on Postgres the
@@ -161,10 +174,10 @@ export const runDatabaseStartup = (
     // guarding `executeMigrationSteps` is computed from `app.tables` alone, so an
     // operator upgrading the binary without editing their config never reaches
     // it — exactly the install still carrying the unerasable key.
-    Effect.flatMap(() => reconcileUserForeignKeys(app)),
+    Effect.flatMap(() => reconcileUserForeignKeys(own)),
     // Turn a `user` field with `allowMultiple` an older binary stored as one
     // account into the list column it is now — same placement, same reason.
-    Effect.flatMap(() => reconcileUserListColumns(app)),
+    Effect.flatMap(() => reconcileUserListColumns(own)),
     // Record this boot in `system.boot_ledger` ([internal ref] amendment A6) — one row
     // per start whose app version or config hash differs from the row before
     // it, and NO row when neither did.
@@ -222,7 +235,7 @@ export const runDatabaseStartup = (
     Effect.flatMap((database) =>
       Effect.andThen(
         // effect-promise: total -- `runLegacyRunScrub` wraps its whole body in a try/catch that logs; a failure leaves the markers for the next start.
-        Effect.promise(() => runLegacyRunScrub(app, database)),
+        Effect.promise(() => runLegacyRunScrub(own, database)),
         // effect-promise: total -- `runAdminSearchIndexPurge` wraps its whole body in a try/catch that logs; that is what "never blocks startup" above means, and it is the callee's own guarantee rather than this call site's.
         Effect.promise(() => runAdminSearchIndexPurge(database))
       )
@@ -238,12 +251,12 @@ export const runDatabaseStartup = (
     ),
     Effect.flatMap(() => Database),
     // effect-promise: total -- `runOrgTeamSeeding` wraps its whole body in a try/catch that logs.
-    Effect.flatMap(({ client }) => Effect.promise(() => runOrgTeamSeeding(client, app))), // org + team seeding
+    Effect.flatMap(({ client }) => Effect.promise(() => runOrgTeamSeeding(client, own))), // org + team seeding
     // Delete the calendar feed addresses of tables this config no longer
     // publishes. Best-effort (it logs and never fails the boot), and skipped by
     // a render-and-exit command, which applies no config to a running instance.
     Effect.flatMap(() =>
-      options.ephemeral === true ? Effect.void : purgeStaleCalendarFeedAddresses(app)
+      options.ephemeral === true ? Effect.void : purgeStaleCalendarFeedAddresses(own)
     ),
     // Seed the MCP resource server's own confidential OAuth client and link it
     // to the MCP protected resource. It only ever authenticates the server to
@@ -342,6 +355,10 @@ export const runDatabaseStartup = (
  * own runtime for a server, the unowned database for a build that starts none.
  */
 export const runDeferredStartupMaintenance = (app: App): Effect.Effect<void, never, Database> =>
+  runOwnTableMaintenance(withOwnTablesOnly(app))
+
+/** {@link runDeferredStartupMaintenance} over the tables the engine's own database holds. */
+const runOwnTableMaintenance = (app: App): Effect.Effect<void, never, Database> =>
   // Each step is `tryPromise` rather than `promise`: the trailing `catchCause`
   // absorbs the outcome either way, but a DEFECT skips the remaining steps of
   // this chain while a typed failure is what the chain is written to expect.

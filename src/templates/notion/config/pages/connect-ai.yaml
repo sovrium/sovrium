@@ -1,0 +1,107 @@
+# Connect your AI: the assistant you already use reads the projects, the
+# tasks and the meeting notes over MCP, with a key that acts as its owner. The
+# tools it gets come from each table's `aiAccess` block (list, read, create and
+# update here, each within the key owner's own permissions). The server is switched
+# on by whoever runs the app, through the environment, never by this file.
+name: connect-ai
+path: /connect-ai
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Connect your AI · Larkspur Labs
+  description: Let the assistant you already use read this workspace over MCP.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Connect your AI
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: flex max-w-[720px] flex-col gap-6
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: Ask your assistant what is due this week, what a project is about, or what was decided at the last sync. It reads what you may read, and nothing more.
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: 1. Turn it on
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Whoever runs the app starts it with the MCP server on.
+                      - type: code
+                        props:
+                          language: bash
+                        filename: terminal
+                        content: |-
+                          MCP_ENABLED=true MCP_TRANSPORT=streamable-http \
+                            sovrium start app.yaml
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: 2. Create a key
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Create your own key on your Account page, at the foot of the sidebar, and name it after the assistant. It is shown once, so copy it then. A key acts as you, with your role, and you revoke it there.
+                  - type: container
+                    props:
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: 3. Connect your client
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Paste this into your assistant's MCP settings, with your key in place of the placeholder.
+                      - type: code
+                        props:
+                          language: json
+                        filename: client configuration
+                        content: |-
+                          { "mcpServers": { "larkspur": { "type": "http",
+                            "url": "$app.origin/mcp",
+                            "headers": { "x-api-key": "<your key>" } } } }
+                  - type: alert
+                    title: What the assistant can do
+                    content: List, read, add and update projects, tasks and meeting notes, as far as you may yourself. The wiki pages are part of the app's config, so an assistant working on the config reads them as files.

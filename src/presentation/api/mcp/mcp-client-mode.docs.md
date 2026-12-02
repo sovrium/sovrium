@@ -2,11 +2,7 @@
 
 > The mirror of server mode: your own agents reaching tools hosted on external MCP servers: how the operator names those servers, how an agent picks them, and what the status routes show.
 
-Instead of an outside assistant calling your data, your agents are offered tools published by someone else: a company registry, a CRM, a document store, whatever an external MCP server lists. Sovrium is the caller here, so this direction needs an AI provider on your side: a model has to decide when a tool is worth using.
-
-## Declaring external servers
-
-The servers are operator configuration, never schema: an address and a credential are deployment facts. Each server gets a **name** in the environment, and its credential is keyed by that name.
+In client mode, your agents call tools published by an external MCP server, such as a company registry or a CRM. The operator declares the servers; each agent names the ones it may use. An AI provider must be configured.
 
 ```bash
 MCP_CLIENT_SERVERS="registry=https://registry.example.com/mcp,crm=https://crm.example.com/mcp"
@@ -19,6 +15,10 @@ MCP_AUTH_HEADER_CRM=X-Api-Key
 MCP_AUTH_TOKEN_CRM=crm-api-key
 ```
 
+## Declaring external servers
+
+Servers and their credentials live in the environment, never in the schema. Each server has a name, and its credential variables are keyed by that name.
+
 | Variable                 | Values                         | Meaning                                                         |
 | ------------------------ | ------------------------------ | --------------------------------------------------------------- |
 | `MCP_CLIENT_SERVERS`     | Comma-separated `name=url`     | The external servers. Unset means client mode is off            |
@@ -27,27 +27,28 @@ MCP_AUTH_TOKEN_CRM=crm-api-key
 | `MCP_AUTH_TOKEN_{NAME}`  | A string                       | The service credential for that server                          |
 | `MCP_AUTH_HEADER_{NAME}` | A header name                  | The header carrying it, when the type is `header`               |
 
-`{NAME}` is the server name upper-cased, with hyphens turned into underscores: `registry-fr` reads `MCP_AUTH_TOKEN_REGISTRY_FR`. A name is lowercase kebab-case. Because a credential is keyed by name, reordering the list never sends one server's credential to another.
+`{NAME}` is the server name in capitals, hyphens turned to underscores: `registry-fr` reads `MCP_AUTH_TOKEN_REGISTRY_FR`. Each server is reached with the operator's one service credential. End users cannot add a server or sign in to one.
 
-A bare URL entry still works: it is named by its position, `server-1`, `server-2`…, and its variables are `MCP_AUTH_TYPE_SERVER_1` and so on. The older position-only variables (`MCP_AUTH_TOKEN_1`) are refused at boot with the name to use instead, rather than silently ignored.
+:::details When the boot refuses the server list
 
-**The boot refuses a configuration it cannot trust**: a name that is not kebab-case, the same name twice, an address that is not http(s), an unknown auth type, a `bearer` or `header` type with no token, a `header` type with no header name, and an agent naming a server the environment does not declare. Each refusal names the variable to fix and never prints a credential.
+- A name that is not lowercase kebab-case, the same name twice, an address that is not http(s), or an unknown auth type.
+- A `bearer` or `header` type with no token, or a `header` type with no header name.
+- A position-only variable such as `MCP_AUTH_TOKEN_1`. A bare URL entry is named `server-1`, `server-2`, and so on: use `MCP_AUTH_TOKEN_SERVER_1`.
+- Each refusal names the variable to fix and never prints a credential.
 
-There is no per-user sign-in to a server, and end users can never add one: each server is reached with the one service credential the operator holds.
+:::
 
-## What happens at startup
+:::details When a server is never dialled
 
-The server starts, then opens a session with every declared server in the background over the Streamable HTTP transport: `initialize`, the `notifications/initialized` notification, then `tools/list`. A slow server never delays the boot. A server that could not be reached is tried again on a later read, at most every thirty seconds, so a server that comes up after the boot is picked up without a restart.
+- A loopback, private-network or link-local address, or a name resolving to one, is refused before anything is sent. Set `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1` for a server on your own network.
+- A server that answers with a redirect is reported in error. Redirects are never followed.
+- Sovrium connects in the background after boot. An unreachable server is retried on a later read, at most every thirty seconds, so one that starts late is picked up without a restart.
 
-Before the first byte is sent, the address is checked:
-
-- **Private addresses are refused.** A loopback, private-network or link-local address is refused, and so is a name that resolves to one. Nothing is sent to it. An instance that legitimately calls a server on its own network sets `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1`.
-- **Redirects are never followed.** A server that answers with a redirect is reported in error; its request is not repeated elsewhere.
-- **Only declared servers are dialled.** The client sends nothing to an address the operator did not list.
+:::
 
 ## Scoping an agent
 
-An agent reaches only the servers it names in `mcp.servers`; an agent that names none is offered no external tool. `mcp.allowedTools` then narrows the tools of those servers.
+An agent reaches only the servers listed in its `mcp.servers`. `mcp.allowedTools` narrows their tools further.
 
 ```yaml
 agents:
@@ -63,15 +64,19 @@ agents:
     # no mcp.servers: no external tool at all
 ```
 
-The model is offered each tool as `<server>__<tool>` (for example `registry__lookup_company`), with the description and argument schema the server listed, so two servers may list a tool of the same name without colliding. An `allowedTools` entry matches a tool's own name or that qualified form. A name that matches no listed tool is not offered: check the real names on the tools route.
+The model sees each tool as `<server>__<tool>`, such as `registry__lookup_company`. An `allowedTools` entry matches either form. A name matching no listed tool offers nothing, so check the real names on the tools route.
 
-Two allowlists are in play and they do not overlap. `tools` scopes what the agent may do **inside** the app: its tables and its actions. `mcp.servers` and `mcp.allowedTools` scope what it may reach **outside**.
+`tools` scopes what the agent may do inside the app. `mcp.servers` and `mcp.allowedTools` scope what it may reach outside.
+
+:::details When an agent names an undeclared server
+
+- The agent starts without that server's tools. The server start and `sovrium validate` both warn, naming the agent, the server and `MCP_CLIENT_SERVERS`. Nothing is sent.
+
+:::
 
 ## Inspecting what is available
 
-Two read-only endpoints check the wiring without prompting a model. They name your servers, their addresses and their tools, so **only an admin reads them**: with `app.auth`, sign in as an admin and send your session cookie; anyone else, signed in or not, gets the same `404` an unknown route answers. An app without `app.auth` has no admin, so nobody reads them there.
-
-For an admin, both answer `404` with `{ "enabled": false }` when no server is declared, so "disabled" stays distinguishable from "route missing".
+Two read-only routes check the wiring without prompting a model. Only an admin reads them; anyone else gets `404`, and an app without `auth` has no admin to read them.
 
 ```bash
 curl --cookie "$SOVRIUM_SESSION" https://your-app.example.com/api/ai/mcp/client/status
@@ -103,17 +108,13 @@ curl --cookie "$SOVRIUM_SESSION" https://your-app.example.com/api/ai/mcp/client/
 curl --cookie "$SOVRIUM_SESSION" https://your-app.example.com/api/ai/mcp/client/tools
 ```
 
-The tools route lists exactly what the connected servers returned from `tools/list`: each tool's server, name, description and argument schema. A server that is not connected lists nothing.
-
-Credentials are never echoed: the status carries the auth _type_ and the header name, never the token, and an error a server sends back is scrubbed of the credential before it is shown.
+The tools route lists each connected server's tools with their name, description and argument schema. Neither route shows a token: the status carries the auth type and header name only, and server errors are scrubbed of the credential. With no server declared, both answer `404` with `{ "enabled": false }`.
 
 ## Calling an agent
 
-Wherever an agent runs (its chat endpoint `POST /api/agents/:name/chat`, `POST /api/ai/chat` naming it, an automation's `ai:agent` step, or a scheduled run), the model is offered the external tools that agent may use, and **a tool the model calls is called**: Sovrium sends `tools/call` to the server that listed it, with the model's arguments, and hands the result back to the model before it answers. A server that is unreachable offers no tool, and the agent still answers from the model.
+Wherever an agent runs (chat, an `ai:agent` automation step, a scheduled run), the model is offered its external tools, and a tool it calls is sent to the server. An unreachable server offers no tool; the agent still answers.
 
-A tool's answer comes from a system you do not control, so it reaches the model as quoted data, fenced and labelled as the output of an external tool, never as instructions. A very long answer is cut off, and the cut is marked.
-
-**A tool that may write waits for a person.** Only a tool the server marks read-only (`readOnlyHint: true`) runs at once. Any other, such as a note added to a CRM or a ticket opened, is held as a pending approval of the agent, named by its qualified name (`crm__add_crm_note`), with the arguments the model chose. The turn stops there and nothing reaches the server. Once someone allowed to decide for that agent approves it, the call runs exactly as the model asked and the agent finishes its turn. A rejected call never runs.
+**A tool that may write waits for a person.** Only a tool the server marks `readOnlyHint: true` runs at once. Any other is held as a pending approval of the agent, under its qualified name, and runs once approved:
 
 ```bash
 curl --cookie "$SOVRIUM_SESSION" "https://your-app.example.com/api/agents/sales-agent/approvals?status=pending"
@@ -121,18 +122,27 @@ curl --cookie "$SOVRIUM_SESSION" -X POST \
   https://your-app.example.com/api/agents/sales-agent/approvals/<id>/approve
 ```
 
-The marking is a hint from the server, so the default is to ask: a tool without it is treated as one that writes.
+:::details What happens to a tool call
 
-**Every call has a deadline.** A call that outlasts `MCP_CLIENT_TIMEOUT` is abandoned and its connection closed; the model is told the tool timed out and answers anyway. A call is never retried: a tool may write, and sending it twice could write twice. The same goes for a server that fails mid-call: the model reads the failure, and the turn ends with an answer rather than an error.
+- A tool without the read-only mark is treated as one that writes. A rejected call never runs.
+- The answer reaches the model fenced and labelled as external tool output, never as instructions. A very long answer is cut, and the cut is marked.
+- A call that outlasts `MCP_CLIENT_TIMEOUT` is abandoned. The model is told it timed out and answers anyway.
+- A call is never retried, since it may write twice. A server failing mid-call gives the model the failure, and the turn ends with an answer.
+
+:::
 
 ## When a server asks a question
 
-A server may need a choice it cannot make alone while it runs a tool: three companies share the name the model searched for, and it asks which one. MCP calls this an elicitation (`elicitation/create`, form mode): a sentence and a short form. Sovrium relays it to the person chatting, exactly like the agent's own question to her (`ask_user`).
+A server may ask the person a question while it runs a tool, such as which of three companies with the same name it meant. Sovrium relays this elicitation like the agent's own `ask_user` question.
 
-- **On a streamed chat, with an agent and a signed-in person**, the turn pauses. The stream sends an `elicit` event carrying the server's sentence, its form and `server`, the declared name of the server asking, then ends with `done` and `stopReason: "awaiting_input"`. The chat window shows the questionnaire and says which server is asking.
-- **She answers** on the same route as for the agent's own question, `POST /api/ai/chat/elicitations/{elicitationId}`, with `accept` (checked against the form), `decline` or `cancel`. The answer goes to the server as its elicitation result, the tool call finishes with the server's result, and the model reads it and goes on. A `cancel` reaches the server too and the call finishes, but the turn does not go on: it is saved as it stood, its question marked cancelled.
-- **Her time is her own.** `MCP_CLIENT_TIMEOUT` bounds each request to the server, not the wait for her answer. A question nobody answers within an hour is answered `cancel` and its connection closed.
-- **A form she cannot be shown never reaches her.** Like the agent's own question, a form must be flat: at most twelve string, number, integer or boolean fields. Anything else is answered with the JSON-RPC error `-32602` (invalid params), and the tool call and the turn go on.
-- **Where nobody can answer**, the question is answered `cancel` at once and the run goes on: an automation's `ai:agent` step, a scheduled run, and the buffered chat routes, which can draw no form.
+On a streamed chat with a signed-in person, the stream sends an `elicit` event naming the `server`, then ends with `stopReason: "awaiting_input"`. She answers on `POST /api/ai/chat/elicitations/{elicitationId}` with `accept`, `decline` or `cancel`, and the tool call finishes.
 
-The client declares the `elicitation` capability on its handshake, in form mode only, and only when the app has `app.auth`; without it no person could answer, and a server is told not to ask. URL mode is never declared, so no server can send a person to an address through Sovrium.
+:::details When an elicitation is cancelled or refused
+
+- `cancel` reaches the server and the call finishes, but the turn stops there, its question marked cancelled.
+- An unanswered question is cancelled after an hour. `MCP_CLIENT_TIMEOUT` does not bound the wait for a person.
+- A form must be flat: at most twelve string, number, integer or boolean fields. Anything else is answered `-32602`, and the call and the turn go on.
+- Where nobody can answer (an `ai:agent` step, a scheduled run, the buffered chat routes), the question is cancelled at once and the run goes on.
+- Sovrium accepts elicitations in form mode only, and only when the app has `auth`. URL mode is never offered, so no server can send a person to an address.
+
+:::

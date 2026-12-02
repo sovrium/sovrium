@@ -8,87 +8,42 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-/** How often a `poll` thread re-reads itself. */
-const POLL_INTERVAL_MS = 30_000
-
-/** How long a dropped `realtime` connection first waits before it opens again; each retry waits longer. */
-const RECONNECT_DELAY_MS = 3000
-
-/** Reconnections in a row before the thread stops following; an open connection resets the count. */
-const MAX_RECONNECTS = 5
-
-/** The app connection following one record's comment thread. */
-const connectionUrl = (tableName: string, recordId: string): string => {
-  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  const query = new URLSearchParams({
-    table: tableName,
-    record: recordId,
-    page: window.location.pathname,
-  })
-  return `${scheme}://${window.location.host}/api/realtime/connection?${query.toString()}`
-}
-
-/** Whether a frame names a change to the thread. */
-const isCommentChange = (data: unknown): boolean => {
-  if (typeof data !== 'string') return false
-  try {
-    return (JSON.parse(data) as { readonly type?: unknown }).type === 'comment'
-  } catch {
-    return false
+/**
+ * Follow a thread on the page's own app connection, which a signed-in
+ * reader's page holds and which follows every thread drawn on it
+ * (`render/scripts/app-connection-script.ts`): a comment change naming THIS
+ * thread's record, and the connection's reopening after a drop, read it again;
+ * a change to another thread on the page reads only that one. Answers how to
+ * stop.
+ */
+function followOnPageConnection(reread: () => void, table: string, record: string): () => void {
+  const onFrame = (event: Event): void => {
+    const frame = (event as CustomEvent<Readonly<Record<string, unknown>> | undefined>).detail
+    if (
+      frame?.type === 'reconnect' ||
+      (frame?.type === 'comment' && frame.table === table && String(frame.recordId) === record)
+    )
+      reread()
   }
+  document.addEventListener('sovrium:row-event', onFrame)
+  return () => document.removeEventListener('sovrium:row-event', onFrame)
 }
 
 /**
- * Keep an open thread following its record (`refreshMode`): `poll` re-reads it
- * every 30 seconds, `realtime` re-reads it on each comment change the app
- * connection announces. Either way the thread RE-READS its list, so it draws
- * only what the list answers this reader.
+ * Keep an open thread following its record, on the page's app connection (a
+ * signed-in reader's change reaches it there). The thread RE-READS its list, so
+ * it draws only what the list answers this reader.
  */
 export function useThreadFollow(input: {
   readonly tableName: string
   readonly recordId: string
-  readonly refreshMode: 'poll' | 'realtime' | undefined
 }): void {
-  const { tableName, recordId, refreshMode } = input
+  const { tableName, recordId } = input
   const queryClient = useQueryClient()
   useEffect(() => {
-    if (refreshMode === undefined) return undefined
     const reread = (): void => {
       void queryClient.invalidateQueries({ queryKey: ['comments', tableName, recordId] })
     }
-    if (refreshMode === 'poll') {
-      const timer = setInterval(reread, POLL_INTERVAL_MS)
-      return () => clearInterval(timer)
-    }
-    const state: {
-      socket?: WebSocket
-      retry?: ReturnType<typeof setTimeout>
-      ended: boolean
-      attempts: number
-    } = { ended: false, attempts: 0 }
-    const open = (): void => {
-      const socket = new WebSocket(connectionUrl(tableName, recordId))
-      socket.onopen = () => {
-        state.attempts = 0
-      }
-      socket.onmessage = (event) => {
-        if (isCommentChange(event.data)) reread()
-      }
-      socket.onclose = (event) => {
-        // 1008 is a refusal (the session ended): opening again would be refused too. A
-        // handshake refused outright (a 401 or 429) closes as 1006 instead, so the
-        // attempts are counted and spaced, never retried forever.
-        if (state.ended || event.code === 1008 || state.attempts >= MAX_RECONNECTS) return
-        state.attempts += 1
-        state.retry = setTimeout(open, RECONNECT_DELAY_MS * state.attempts)
-      }
-      state.socket = socket
-    }
-    open()
-    return () => {
-      state.ended = true
-      if (state.retry !== undefined) clearTimeout(state.retry)
-      state.socket?.close()
-    }
-  }, [queryClient, tableName, recordId, refreshMode])
+    return followOnPageConnection(reread, tableName, recordId)
+  }, [queryClient, tableName, recordId])
 }

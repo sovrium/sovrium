@@ -18,8 +18,6 @@
  * clock. This service names the first kind, so `sovrium validate` can say so.
  */
 
-import { extractFieldReferences } from './table-formula-validation'
-
 /** The field kinds whose value is computed when the row is read. */
 const READ_TIME_FIELD_TYPES: ReadonlySet<string> = new Set(['lookup', 'rollup', 'count'])
 
@@ -50,37 +48,50 @@ export const clockReadOf = (formula: string): string | undefined => {
   return (match?.[1] ?? match?.[2])?.toUpperCase()
 }
 
+/** Whether `formula` names `fieldName` as a whole word, in any case, anywhere in its text. */
+const namesField = (formula: string, fieldName: string): boolean =>
+  new RegExp(`\\b${fieldName}\\b`, 'i').test(formula)
+
+/** Whether `formula` names one of `names`. */
+const namesOneOf = (formula: string, names: readonly string[]): boolean =>
+  names.some((name) => namesField(formula, name))
+
 /**
- * The formulas of `fields` computed when the row is read: those that reference
- * a `lookup`, `rollup` or `count` field, directly or through another such
- * formula (a fixed point over the formula-to-formula references).
+ * The formulas of `fields` computed when the row is read, by name as declared:
+ * those whose text names a `lookup`, `rollup` or `count` field, directly or
+ * through another such formula (a fixed point over the formula-to-formula
+ * references). A name counts wherever it stands in the text, inside quotes
+ * included.
+ *
+ * This is THE definition of a read-time formula: the database's column
+ * generators decide with it where a formula is computed, and every reader of
+ * the schema asks it, so the two never disagree.
  */
-export const readTimeFormulas = (fields: readonly ClockFieldShape[]): ReadonlySet<string> => {
-  const referencesOf = new Map(
-    fields.flatMap((field) => {
-      const formula = formulaOf(field)
-      return formula === undefined
-        ? []
-        : [[field.name.toLowerCase(), new Set(extractFieldReferences(formula))] as const]
-    })
-  )
-  const seeds = new Set(
-    fields
-      .filter((field) => READ_TIME_FIELD_TYPES.has(field.type))
-      .map((field) => field.name.toLowerCase())
-  )
+export const formulasComputedAtRead = (fields: readonly ClockFieldShape[]): ReadonlySet<string> => {
+  const formulas = fields.flatMap((field) => {
+    const formula = formulaOf(field)
+    return formula === undefined ? [] : [{ name: field.name, formula }]
+  })
+  const linked = fields
+    .filter((field) => READ_TIME_FIELD_TYPES.has(field.type))
+    .map((field) => field.name)
   const expand = (current: ReadonlySet<string>): ReadonlySet<string> => {
     const next = new Set([
       ...current,
-      ...[...referencesOf]
-        .filter(([, references]) => [...references].some((name) => current.has(name)))
-        .map(([name]) => name),
+      ...formulas
+        .filter(({ formula }) => namesOneOf(formula, [...current]))
+        .map(({ name }) => name),
     ])
     return next.size === current.size ? next : expand(next)
   }
-  const reached = expand(seeds)
-  return new Set([...referencesOf.keys()].filter((name) => reached.has(name)))
+  return expand(
+    new Set(formulas.filter(({ formula }) => namesOneOf(formula, linked)).map(({ name }) => name))
+  )
 }
+
+/** {@link formulasComputedAtRead}, each name in lower case. */
+export const readTimeFormulas = (fields: readonly ClockFieldShape[]): ReadonlySet<string> =>
+  new Set([...formulasComputedAtRead(fields)].map((name) => name.toLowerCase()))
 
 /**
  * One notice per `formula` field that reads the clock and is computed when

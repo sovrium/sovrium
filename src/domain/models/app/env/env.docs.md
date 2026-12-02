@@ -2,7 +2,7 @@
 
 > Declare the variables and secrets an app needs under `env`, then reference them with `$env.NAME`, resolved at runtime and redacted from every log.
 
-The top-level `env` array documents each environment variable the app depends on, whether it must be set, and what to fall back to. At runtime, `$env.VAR_NAME` resolves a value anywhere a template or a connection property is accepted.
+`env` lists the environment variables your app needs. Reference one anywhere a template or a connection property is accepted with `$env.NAME`.
 
 ```yaml
 env:
@@ -11,15 +11,15 @@ env:
   - { key: REGION, description: Default region, required: false, default: eu-west, secret: false }
 ```
 
-## Properties
-
 <!-- sovrium:options EnvVarSchema -->
 
-`key` is uppercase snake case and must be unique across the app. `required` defaults to `true`, and boot enforces that default: a required variable with no value and no `default` stops the server at startup with an error naming the key, rather than failing at the first template that reads it. Declare an optional variable with `required: false`. Where both `required` and `default` are present, the default is the fallback and the boot succeeds.
+`key` is uppercase snake case, unique across the app. `required` defaults to `true`, so a missing value with no `default` stops the server at startup, naming the key. `secret` defaults to `true`, which hides the `default` in the operator console; set `secret: false` only for a harmless value such as a region.
 
-> **Upgrading from 0.28 or earlier:** a variable declared without `required` used to be treated as optional at startup. It is now required, so an app that relied on that leniency stops at boot when the variable has no value and no `default`. Mark each genuinely optional variable `required: false`.
+:::details Upgrading from 0.28 or earlier
 
-`secret` defaults to **`true`**, and that default is the safe direction. Leave it alone and the `default` value is redacted wherever the configuration is reflected back to an operator. Set `secret: false` only for a default that is genuinely harmless (a port, a region, a base URL), so it renders verbatim in the operator console's view of the configuration as booted, instead of as asterisks.
+A variable declared without `required` used to be optional. It is now required, so the app stops at boot when it has no value and no `default`. Mark each optional variable `required: false`.
+
+:::
 
 ## Referencing a value
 
@@ -27,6 +27,12 @@ env:
 env:
   - { key: OPENAI_API_KEY, description: OpenAI API key }
   - { key: SLACK_WEBHOOK_URL, description: Slack incoming webhook URL, required: false }
+
+tables:
+  - id: 1
+    name: orders
+    fields:
+      - { id: 1, name: reference, type: single-line-text }
 
 connections:
   - name: openai-key
@@ -45,28 +51,80 @@ automations:
           body: { text: 'New order {{trigger.data.id}}' }
 ```
 
-Every `$env.NAME` must be declared in `app.env`, as the `env` block above declares `OPENAI_API_KEY` and `SLACK_WEBHOOK_URL`, or the app does not boot, and `sovrium validate` names the variable to declare. A `default` is used as written: a `$env.NAME` inside it is not resolved, so one variable cannot default to another.
+`$env.NAME` and `{{…}}` mix in one value: `$env.BASE_URL/rate?ticket={{trigger.data.record.id}}`. A `code` action reads `context.env` instead.
 
-## Only what you wrote is resolved
+Only text you wrote is resolved. A webhook body, form answer, record field or step output containing `$env.STRIPE_SECRET` stays as those characters, never the secret. An env value is used as stored, so a password holding `{{` is never read as a template.
 
-`$env.NAME` is a reference in the configuration you author, never in data. It is resolved in the text you wrote, before any `{{...}}` template is filled in, so a value a template brings in from outside stays exactly as it arrived: a webhook body, a form submission, a record field or a step's output that contains `$env.STRIPE_SECRET` is stored, sent or echoed as those characters, never as the secret, and text naming a variable nobody declared is kept as written. Mixing both in one value works as you would expect: `$env.BASE_URL/rate?ticket={{trigger.data.record.id}}` resolves the base URL and fills in the id.
+:::details When a reference is refused or left as written
 
-Code that needs a variable at runtime reads it from `context.env` in a `code` action rather than building a `$env.` string from data.
+- A `$env.NAME` that `env` does not declare stops the boot. `sovrium validate` names the variable to declare.
+- A `default` is used as written, so one variable cannot default to another.
+- `sovrium` `validateConfig` checks its `config` without resolving references. A property that needs the literal text `$env.NAME` takes it from data, which is never scanned.
+- Inside `{{…}}`, `$env.NAME` is a value (`{{uppercase $env.REGION}}`), never part of the expression. `{{trigger.data.$env.FIELD}}` reads a key named `$env`; use `{{lookup trigger.data $env.FIELD}}`.
 
-Every action resolves the `$env.NAME` references written in its properties, including the actions that read their own properties: `data`, `filter`, `flow`, `digest`, `state` `filterNew`, the file actions, `record` batch writes and `ai` transcription. The one exception is `sovrium` `validateConfig`, which checks its `config` exactly as written. There is no escape: a property that must carry the literal text `$env.NAME` takes it from data, such as a trigger field or a step's output, which is never scanned.
+:::
 
-An env value is used as it is stored. A token or a password that contains `{{` or `}}` reaches the action unchanged: it is never read as a template.
+`GET /api/admin/env`, behind the console's environment page, lists in `usedBy` every place that references each variable, such as `Connection 'crm' props.clientSecret`. An empty `usedBy` means the variable is unused and safe to remove.
 
-The operator console's environment page, read from `GET /api/admin/env`, lists for each variable where the configuration references it, in `usedBy`: one entry per place, in the order the configuration declares them, worded as `sovrium validate` words a reference, for example `Connection 'crm' props.clientSecret` or `Table 'orders' webhook 'billing' auth.token`. A variable nothing references has an empty `usedBy`: it is declared but unused, and safe to remove. The list names places only, never a value.
-
-Inside a `{{…}}` expression, `$env.NAME` is read as a value, quoted or not: `{{uppercase $env.REGION}}` passes the value to the helper as a string, `{{lookup trigger.data $env.FIELD}}` reads the trigger field the value names, and `{{$env.NAME}}` alone renders it. The value never becomes part of the expression, so an expression kept as written (an unknown helper, a syntax error, or a `regex` whose pattern is not a quoted string) shows `$env.NAME`, never the value. A reference cannot be spliced into a path: `{{trigger.data.$env.FIELD}}` reads a key named `$env`, not the field; use `lookup`.
+`usedByPlaces` names them in words: `CRM → Client secret`.
 
 ## Secrets never reach a log
 
-A value resolved from `$env` is redacted from run logs, from the step outputs the operator console shows, and from the runs API. Two exceptions keep run history readable: the value of a variable declared `secret: false` is shown as it is, whether it comes from its `default` or from the environment (unless a secret variable holds the same value), and a secret shorter than six characters is not masked inside other text, so a variable holding `3` does not turn `step 3` into `step ***`. A value that is exactly a short secret is still masked, and a secret is always masked whole, even when another secret's value is part of it. Keep real credentials six characters or longer. That is why a credential belongs in `env` or in a connection rather than inline in an action's properties: an inlined secret is an ordinary string, and every one of those surfaces prints it.
+A value resolved from `$env` is masked in run logs, step outputs and the runs API. Put credentials in `env` or a connection: a secret written inline in an action is an ordinary string and prints everywhere.
 
-## This block is the app's, not the operator's
+:::details What masking does not cover
 
-`env` is what the configuration **declares it needs**. It is a different thing from the variables that govern the running instance's own footprint (the `ECO_*` family, the database URL, the storage provider), which are set by whoever operates the deployment and are not part of the app schema at all. An automation's AI actions honour the operator's routing precedence automatically; nothing in `env` overrides it.
+- A `secret: false` variable is shown as is.
+- A secret shorter than six characters is not masked inside other text, so `step 3` stays readable. Keep credentials six characters or longer.
+- A helper's result on a secret (`{{uppercase $env.X}}`) is recorded on `***`; the step still sends the real value.
+- A service's answer, a `code` step's return and error text are masked only where the value appears as written, JSON-escaped or URL-encoded. A transformed echo is recorded as it came back.
 
-A key starting with `SOVRIUM_PLATFORM_SSO_` is refused: those variables carry the client secret of **Sign in with Sovrium Cloud**, which the Cloud sets for an app it hosts, and a declared key would make that secret readable as `$env` by every automation.
+:::
+
+## Reading a value from a secret store
+
+`fromStore` reads a variable from HashiCorp Vault or AWS Secrets Manager, as `path#key`. References to it stay `$env.NAME`.
+
+```yaml
+env:
+  - { key: CRM_TOKEN, description: CRM API token, fromStore: 'sales/crm#token' }
+```
+
+Without a store on the instance, the variable comes from the environment and its `default`, so a developer needs none. A run reads its store variables once, before its first step, and keeps them in memory for `SECRETS_CACHE_SECONDS`. A rotated secret shows once that time has passed.
+
+| Variable                | Default                                         | Description                                                                                                                                            |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SECRETS_PROVIDER`      | unset                                           | `vault` or `aws`. Unset, there is no store. Any other value refuses to start                                                                           |
+| `VAULT_ADDR`            | unset                                           | Vault's address, read through the KV version 2 engine. An `http` address off this host, or a user, password, query or fragment in it, refuses to start |
+| `VAULT_TOKEN`           | unset                                           | The token the server reads Vault with: a secret of its own, never logged. Required with `vault`                                                        |
+| `VAULT_KV_MOUNT`        | `secret`                                        | The mount of the KV version 2 engine                                                                                                                   |
+| `VAULT_NAMESPACE`       | unset                                           | Sent as `X-Vault-Namespace` when set                                                                                                                   |
+| `AWS_REGION`            | unset                                           | The region of the secrets. Required with `aws`                                                                                                         |
+| `AWS_ACCESS_KEY_ID`     | unset                                           | The access key that signs the reads. Required with `aws`                                                                                               |
+| `AWS_SECRET_ACCESS_KEY` | unset                                           | The key that signs the reads: a secret of its own, never sent and never logged. Required with `aws`                                                    |
+| `AWS_SESSION_TOKEN`     | unset                                           | A temporary session's token, signed with each read; never logged                                                                                       |
+| `SECRETS_AWS_ENDPOINT`  | `https://secretsmanager.<region>.amazonaws.com` | Another address answering as Secrets Manager does, under the same address rules as `VAULT_ADDR`                                                        |
+| `SECRETS_CACHE_SECONDS` | `300`                                           | How long a secret read is kept in memory, 0 to 86400; 0 reads the store for every run. Never written to disk                                           |
+| `SECRETS_TIMEOUT_MS`    | `5000`                                          | One deadline for a whole read, 500 to 30000                                                                                                            |
+
+With `aws`, the key is read from the JSON object in the secret's `SecretString`. Give the store credential only the paths the app needs: it reads them whoever a run acts as.
+
+:::details Where a store variable is refused, and when a run fails
+
+- Only steps, code steps and `apiKey`, `bearer` and `basic` connections read a store variable, plus `postgres.secrets` when a database function runs. `sovrium validate` refuses one read by a page, a form, a table, an outgoing webhook, an `oauth2` connection or a trigger's key, naming the place.
+- A path or key the store does not hold skips the run, naming the variable and `path#key`.
+- A store that times out, refuses or errors fails the run before its first step, so nothing was sent and `retry` may try again.
+- The startup check for required variables does not read the store.
+- A store on a private network needs its host in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`. A read follows no redirect and reads at most 64 KiB.
+
+:::
+
+## The app's variables, not the operator's
+
+`env` declares what your app needs. Instance settings (`ECO_*`, the database URL, the storage provider) are set by whoever runs the deployment, outside the app schema.
+
+:::details When a key is refused
+
+A key starting with `SOVRIUM_PLATFORM_SSO_` is refused. Sovrium Cloud sets those for an app it hosts, and declaring one would expose its client secret to every automation.
+
+:::

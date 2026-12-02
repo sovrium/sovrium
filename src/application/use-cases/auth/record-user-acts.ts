@@ -7,8 +7,9 @@
 
 /**
  * The admin audit-trail entries for privileged acts on an account: a change of
- * role or of groups, the start and stop of an impersonation, a ban and a lifted ban, and a
- * password set by an admin — and a person's own request to delete their account.
+ * role or of groups, the start and stop of an impersonation, a ban and a lifted ban, a
+ * password set by an admin and an export of the account's data — and a person's own
+ * request to delete their account.
  *
  * Every door that performs one of these acts calls in here once the act has
  * STOOD — a refused, unchanged or undone write records nothing — so the trail
@@ -23,11 +24,14 @@
  */
 
 import { Effect } from 'effect'
-import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
+import { emitAuditEvent, emitAuditEventOrFail } from '@/application/use-cases/admin/audit-log-emit'
 import { resolveActor } from '@/application/use-cases/admin/resolve-actor'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { logError } from '@/infrastructure/logging/logger'
-import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
+import type {
+  AuditLogRepository,
+  AuditLogWriteError,
+} from '@/application/ports/repositories/admin/audit-log-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { EmitAuditInput } from '@/application/use-cases/admin/audit-log-emit'
 import type { Actor } from '@/domain/models/api/admin/envelope/actor'
@@ -199,6 +203,31 @@ export const recordGroupsChange = (input: {
   }).pipe(Effect.withSpan('auth.record-groups-change'))
 
 /**
+ * Record an administrator's change of an account's attributes:
+ * `user.attributes.changed`, with the NAMES of the attributes it set or
+ * cleared, sorted — never their values, which are the account's personal data.
+ */
+export const recordAttributesChange = (input: {
+  readonly adminId: string
+  readonly userId: string
+  readonly changed: readonly string[]
+}): Effect.Effect<void, AuditLogWriteError, AuthRepository | AuditLogRepository> =>
+  Effect.gen(function* () {
+    const actor = yield* personActor(input.adminId)
+    // Recorded BEFORE the change, failing when the entry is not stored: the
+    // caller changes nothing then.
+    yield* emitAuditEventOrFail({
+      action: AUDIT_ACTIONS.USER_ATTRIBUTES_CHANGED,
+      actor,
+      resourceId: input.userId,
+      severity: 'warning',
+      result: 'success',
+      transport: 'api',
+      metadata: { changed: input.changed.toSorted() },
+    })
+  }).pipe(Effect.withSpan('auth.record-attributes-change'))
+
+/**
  * Record a password an admin set on an account: `user.password.set`. Nothing
  * derived from the password is written — not its length, not a hash.
  */
@@ -210,6 +239,42 @@ export const recordPasswordSet = (input: {
     const actor = yield* personActor(input.adminId)
     yield* emitUserAct(AUDIT_ACTIONS.USER_PASSWORD_SET, actor, input.userId)
   }).pipe(Effect.withSpan('auth.record-password-set'))
+
+/**
+ * Record that a sign-in ended the account's other sessions, under one session
+ * per account: `user.sessions.replaced`, the account as actor and resource,
+ * with how many it ended. Nothing of the sessions themselves is written.
+ */
+export const recordSessionsReplaced = (input: {
+  readonly userId: string
+  readonly ended: number
+}): Effect.Effect<void, never, AuthRepository | AuditLogRepository> =>
+  Effect.gen(function* () {
+    const actor = yield* personActor(input.userId)
+    yield* emit({
+      action: AUDIT_ACTIONS.USER_SESSIONS_REPLACED,
+      actor,
+      resourceId: input.userId,
+      severity: 'info',
+      result: 'success',
+      transport: 'api',
+      metadata: { ended: input.ended },
+    })
+  }).pipe(Effect.withSpan('auth.record-sessions-replaced'))
+
+/**
+ * Record an administrator's export of a person's data: `user.data.exported`,
+ * the administrator as actor and the person by her id. Only an export that was
+ * answered is recorded. Nothing of the export itself is written.
+ */
+export const recordUserDataExport = (input: {
+  readonly adminId: string
+  readonly userId: string
+}): Effect.Effect<void, never, AuthRepository | AuditLogRepository> =>
+  Effect.gen(function* () {
+    const actor = yield* personActor(input.adminId)
+    yield* emitUserAct(AUDIT_ACTIONS.USER_DATA_EXPORTED, actor, input.userId)
+  }).pipe(Effect.withSpan('auth.record-user-data-export'))
 
 /**
  * Record a person's own request to delete their account at once:
@@ -232,3 +297,44 @@ export const recordAccountDeletionRequest = (
       transport: 'api',
     })
   }).pipe(Effect.withSpan('auth.record-account-deletion-request'))
+
+/**
+ * Record a guest account kept by a sign-up from its guest session:
+ * `user.anonymous.upgraded`, the account as its own actor and as the resource.
+ */
+export const recordGuestAccountUpgrade = (
+  userId: string
+): Effect.Effect<void, never, AuthRepository | AuditLogRepository> =>
+  Effect.gen(function* () {
+    const actor = yield* personActor(userId)
+    yield* emit({
+      action: AUDIT_ACTIONS.USER_ANONYMOUS_UPGRADED,
+      actor,
+      resourceId: userId,
+      severity: 'info',
+      result: 'success',
+      transport: 'api',
+    })
+  }).pipe(Effect.withSpan('auth.record-guest-account-upgrade'))
+
+/**
+ * Record a number confirmed on an account by its signed-in owner:
+ * `user.phone.confirmed`, the account as its own actor and as the resource,
+ * `replaced` when it took the place of a confirmed number, and never a number.
+ */
+export const recordPhoneNumberConfirmed = (
+  userId: string,
+  replaced: boolean
+): Effect.Effect<void, never, AuthRepository | AuditLogRepository> =>
+  Effect.gen(function* () {
+    const actor = yield* personActor(userId)
+    yield* emit({
+      action: AUDIT_ACTIONS.USER_PHONE_CONFIRMED,
+      actor,
+      resourceId: userId,
+      severity: 'info',
+      result: 'success',
+      transport: 'api',
+      metadata: { replaced },
+    })
+  }).pipe(Effect.withSpan('auth.record-phone-number-confirmed'))

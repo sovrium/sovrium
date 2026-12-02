@@ -25,10 +25,14 @@
  * operator about link splitting would send them to fix the wrong thing.
  */
 
+import { blockedValuesOf } from '@/domain/models/app/tables/data-protection-service'
+import { normaliseDurationValues } from '@/domain/models/app/tables/record-write-values-validation'
 import { recordLanguageOrder } from '@/domain/models/app/tables/translatable-field-service'
 import { collectSeedTableEdges, resolveSeedTableOrder, type SeedMode } from '@/domain/models/seed'
+import { withoutSkippedAuthorValues } from './seed-authors'
 import {
   checkDuplicateKeys,
+  checkNumberValues,
   checkReferenceTargets,
   checkRequestedTables,
   checkUndeclaredFields,
@@ -54,7 +58,8 @@ export interface SeedPlan {
 }
 
 export type SeedPlanResult =
-  | { readonly ok: true; readonly plan: SeedPlan }
+  /** `warnings`: the author values the plan skips, one line each (`seed-authors.ts`). */
+  | { readonly ok: true; readonly plan: SeedPlan; readonly warnings: readonly string[] }
   | { readonly ok: false; readonly errors: readonly string[] }
 
 export interface BuildSeedPlanInput {
@@ -93,14 +98,19 @@ const planRecordFields = (
   }
 }
 
-/** Plan one file's rows, prefixing every refusal with the file and row key. */
+/**
+ * Plan one file's rows, prefixing every refusal with the file and row key. A
+ * duration written as clock text is planned as its seconds, as every write
+ * road stores it.
+ */
 const planRecords = (
   file: LoadedSeedFile,
-  runAt: Readonly<Date>
+  runAt: Readonly<Date>,
+  table: SeedTableConfig | undefined
 ): { readonly records: readonly PlannedSeedRecord[]; readonly errors: readonly string[] } => {
   const planned = file.records.map((record) => ({
     key: record.key,
-    ...planRecordFields(record.fields, runAt),
+    ...planRecordFields(normaliseDurationValues(table?.fields ?? [], record.fields), runAt),
   }))
   return {
     records: planned.map((entry) => ({ key: entry.key, fields: entry.planned })),
@@ -121,6 +131,26 @@ const writtenManyToMany = (
 }
 
 /**
+ * A seed record holding a value a `block` data-protection rule of its table
+ * refuses: the operator's own writes are held to the rules too. Named by file,
+ * record, field and detector, never by the value, and refused before anything
+ * of the run is written.
+ */
+const checkBlockedSeedValues = (
+  app: Readonly<App>,
+  files: readonly LoadedSeedFile[]
+): readonly string[] =>
+  files.flatMap((file) => {
+    const table = app.tables?.find((candidate) => candidate.name === file.table)
+    return file.records.flatMap((record) =>
+      blockedValuesOf(table, record.fields).map(
+        (blocked) =>
+          `${file.fileName} (key "${record.key}"): field "${blocked.field}" holds a value the "${blocked.detector}" data-protection rule of table "${file.table}" blocks`
+      )
+    )
+  })
+
+/**
  * Structural refusals — everything that makes the rest of planning moot. A
  * translatable value is checked in the files the run writes only: a file
  * outside `--table` is read for its keys, and its values never reach a row.
@@ -138,6 +168,14 @@ const structuralErrors = (
     input.files.filter((file) => scope.has(file.table)),
     tables,
     recordLanguageOrder(input.app.languages)
+  ),
+  ...checkBlockedSeedValues(
+    input.app,
+    input.files.filter((file) => scope.has(file.table))
+  ),
+  ...checkNumberValues(
+    input.files.filter((file) => scope.has(file.table)),
+    tables
   ),
 ]
 
@@ -299,11 +337,14 @@ export const buildSeedPlan = (input: BuildSeedPlanInput): SeedPlanResult => {
   // database lookup matches a reference on, never written: a value of it that
   // does not plan is left out of its row rather than refusing a run that
   // writes none of its rows.
-  const planned = input.files.map((file) => ({ file, ...planRecords(file, input.runAt) }))
+  const planned = input.files.map((file) => ({
+    file,
+    ...planRecords(file, input.runAt, findSeedTable(tables, file.table)),
+  }))
   const valueErrors = planned.flatMap((entry) => (scope.has(entry.file.table) ? entry.errors : []))
   if (valueErrors.length > 0) return { ok: false, errors: valueErrors }
 
-  const base = planned.map((entry) =>
+  const authored = planned.map((entry) =>
     toPlannedTable(
       {
         ...entry,
@@ -323,6 +364,7 @@ export const buildSeedPlan = (input: BuildSeedPlanInput): SeedPlanResult => {
       scope
     )
   )
+  const { tables: base, warnings } = withoutSkippedAuthorValues(authored, tables)
   const mergeKeys =
     input.mode === 'upsert'
       ? resolveUpsertMergeKeys(input.files, base, tables)
@@ -338,6 +380,6 @@ export const buildSeedPlan = (input: BuildSeedPlanInput): SeedPlanResult => {
 
   const ordered = orderScope(scope, withWrittenLinksOnly(tables, plannedTables))
   return ordered.ok
-    ? { ok: true, plan: { tables: plannedTables, order: ordered.order } }
+    ? { ok: true, plan: { tables: plannedTables, order: ordered.order }, warnings }
     : { ok: false, errors: ordered.errors }
 }

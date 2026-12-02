@@ -14,7 +14,10 @@ import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { adminInviteUserResponseSchema } from '@/domain/models/api/auth/auth'
 import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { logError } from '@/infrastructure/logging/logger'
-import { buildPostAcceptResponse } from '@/presentation/api/auth/admin-invitation-accept-response'
+import {
+  buildPostAcceptResponse,
+  endCarriedGuestSession,
+} from '@/presentation/api/auth/admin-invitation-accept-response'
 import { requireInviteCaller, resolveBaseURL } from '@/presentation/api/auth/admin-invitation-guard'
 import {
   answerCrash,
@@ -143,10 +146,12 @@ const createAcceptInvitationHandler =
       if (result.status !== 'accepted') return respondToAcceptFailure(c, result)
 
       const password = (body as { readonly password?: string }).password as string
-      // effect-promise: total -- buildPostAcceptResponse catches a failed sign-in and answers 200 with `sessionEstablished: false`
-      return yield* Effect.promise(() =>
-        buildPostAcceptResponse(authInstance, result, password, authConfig)
-      )
+      // effect-promise: total -- both catch their own failure: the guest session's end is logged, a failed sign-in answers 200 with `sessionEstablished: false`
+      return yield* Effect.promise(async () => {
+        // A guest session that carried the acceptance ends; nothing of it moves.
+        await endCarriedGuestSession(authInstance, c.req.raw.headers)
+        return buildPostAcceptResponse(authInstance, result, password, authConfig)
+      })
     })
     return runHandlerEffect(
       c,

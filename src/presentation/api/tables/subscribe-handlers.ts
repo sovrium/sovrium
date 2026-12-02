@@ -62,11 +62,18 @@ import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { tooManyRequestsResponse } from '@/presentation/api/runtime/rate-limit-response'
 import { SSE_RESPONSE_HEADERS, enqueueSseMessage } from '@/presentation/api/runtime/sse-stream'
+import { orderedDelivery } from './ordered-delivery'
 import { parseSubscriptionFilter, changeEventMatchesFilter } from './subscription-filter'
-import { readRuleOf, resolveHandshakeGrant, recheckGrant } from './subscription-grant'
+import {
+  accountStandingOf,
+  readRuleOf,
+  resolveHandshakeGrant,
+  recheckGrant,
+} from './subscription-grant'
 import {
   applyFieldSelection,
   parseFieldSelection,
+  withOwnMutationId,
   readableChange,
   withStringRelationshipLinks,
   type RowStreamColumns,
@@ -100,6 +107,8 @@ interface SubscriptionScope {
   readonly reads: RowReadRule | undefined
   /** The table's relationship fields, whose values are sent as strings. */
   readonly links: readonly string[]
+  /** The session the stream was opened with: its own writes' events carry their mutation id. */
+  readonly sessionId: string
 }
 
 const enqueue = enqueueSseMessage
@@ -142,6 +151,8 @@ const buildLiveResponse = (params: {
   readonly release: () => void
   /** Hands the registry how this stream is ended when the subscriber's grant changes. */
   readonly bind: (hooks: ConnectionHooks) => void
+  /** Whether the account still stands, judged at each change; absent when nothing is judged. */
+  readonly standing?: (() => Promise<boolean>) | undefined
 }): Response => {
   const { c, appId, tableName, scope, release, bind } = params
 
@@ -159,6 +170,19 @@ const buildLiveResponse = (params: {
   // unbounded queue is both the holding buffer and the replay, and
   // `Stream.fromQueue` later drains whatever accumulated.
   const queue = Effect.runSync(Queue.unbounded<Record<string, unknown>, Cause.Done>())
+  // Judged at each change when a standing is given (`ordered-delivery.ts`): an
+  // account that no longer stands, a failed read or too many changes waiting
+  // ends this stream alone.
+  const deliver = orderedDelivery<Record<string, unknown>>({
+    send: (message) => {
+      Queue.offerUnsafe(queue, message)
+    },
+    close: () => {
+      unsubscribe()
+      Queue.endUnsafe(queue)
+    },
+    standing: params.standing,
+  })
 
   const unsubscribe = addChannelListener(tableChannel(appId, tableName), (event) => {
     // Row scope first, on the unfiltered row: the rule may read a column the
@@ -172,10 +196,11 @@ const buildLiveResponse = (params: {
     // did not select still works.
     const readable = readableChange(scope.columns, scoped)
     if (!changeEventMatchesFilter(readable, scope.filter)) return
-    Queue.offerUnsafe(
-      queue,
-      withStringRelationshipLinks(applyFieldSelection(readable, scope.fields), scope.links)
+    const message = withStringRelationshipLinks(
+      applyFieldSelection(readable, scope.fields),
+      scope.links
     )
+    return deliver(withOwnMutationId(message, event, scope.sessionId))
   })
 
   const source = Stream.fromQueue(queue)
@@ -304,9 +329,11 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
       fields: requested,
       reads,
       links,
+      sessionId: session.id,
       release: registration.release,
       bind: registration.bind,
       recheck: recheckGrant({ c, session, table, app, fingerprint: grant.fingerprint }),
+      standing: accountStandingOf(c, session, app),
     })
   }
   const filterExpr = c.req.query('filter')
@@ -321,9 +348,10 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
       c,
       appId: app.name,
       tableName,
-      scope: { columns, fields: requested, filter, reads, links },
+      scope: { columns, fields: requested, filter, reads, links, sessionId: session.id },
       release: registration.release,
       bind: registration.bind,
+      standing: accountStandingOf(c, session, app),
     })
   )
 }

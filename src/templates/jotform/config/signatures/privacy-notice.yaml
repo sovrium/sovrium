@@ -1,0 +1,35 @@
+# The second document the clinic asks to be signed: its privacy notice on
+# patient data, signed by each new member of staff before her first day. An
+# admin attaches the notice PDF to the person's row of the staff directory
+# (config/tables/team-members.yaml); the link to sign is emailed to her
+# (config/automations/send-privacy-notice.yaml), and the signed PDF and its
+# proof land back on the row.
+name: privacy_notice
+table: team_members
+document:
+  field: privacy_notice
+statement: I, $record.name, have read Brightwell Clinic's privacy notice and will keep every patient's information confidential.
+order: sequential
+expires: 14d
+reminders:
+  every: 2d
+  max: 3
+surface:
+  page: privacy-signing
+  fields:
+    - name
+signers:
+  - name: staff
+    email: $record.email
+    displayName: $record.name
+    field: privacy_signature
+    placement:
+      page: last
+      at: { x: 72, y: 520 }
+output:
+  signedFile: signed_privacy_notice
+  proofFile: privacy_proof
+  status: privacy_status
+evidence:
+  keep: 10y
+  basis: legal-obligation

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { REM_BASE_PX } from '../../adapter-units'
 import { MIGRATED_GRID_MAX_COLUMNS, type MigratedLayoutProperty } from './migrated-page-mapping'
 import { WEBFLOW_PAGE_MAPPINGS } from './webflow-page-mappings'
 
@@ -62,7 +63,7 @@ export const pixelsOf = (length: string): number | undefined => {
   const match = /^([+-]?\d*\.?\d+)(px|rem)$/i.exec(trimmed)
   if (match === null) return undefined
   const amount = Number(match[1])
-  return match[2]?.toLowerCase() === 'rem' ? amount * 16 : amount
+  return match[2]?.toLowerCase() === 'rem' ? amount * REM_BASE_PX : amount
 }
 
 /** The steps of the scale whose length resolves, in the scale's own order. */

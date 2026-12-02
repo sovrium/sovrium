@@ -35,6 +35,8 @@
 
 export {
   provideDomain,
+  publishCallerFacts,
+  publishedDomainContext,
   runDomainPromise,
   // The no-request spelling. Re-exported alongside its siblings in W5b: the MCP
   // handlers hold a resolved `DomainContext` threaded down from route setup
@@ -44,5 +46,7 @@ export {
   runOnDomain,
 } from '@/infrastructure/server/domain-runtime'
 export type { DomainContext, DomainServices } from '@/infrastructure/server/domain-runtime'
+// The scope a page's draw runs in, so its reads of a table reach the request's kept answers.
+export { withKeptPageRows } from '@/infrastructure/server/cache/kept-reads-scope'
 export { isApiPath } from '@/infrastructure/server/api-error-envelope'
 export { runRequestEffect } from '@/infrastructure/server/run-request-effect'

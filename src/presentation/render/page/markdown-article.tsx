@@ -27,7 +27,7 @@ import {
   TOC_SCROLLSPY_SCRIPT,
 } from '@/presentation/render/markdown/markdown-article-enhancements'
 import { wrapMarkdownTables } from '@/presentation/render/markdown/markdown-table-scroll'
-import { renderToc } from '@/presentation/render/markdown/markdown-toc-nav'
+import { renderPhoneToc, renderToc } from '@/presentation/render/markdown/markdown-toc-nav'
 import { applyProsePartClasses } from '@/presentation/render/markdown/prose-part-classes'
 import type { Languages } from '@/domain/models/app/languages'
 import type { ResolvedMarkdownPage } from '@/presentation/render/markdown/markdown-page-resolver'
@@ -112,6 +112,20 @@ function renderRawMarkdown(markdown: ResolvedMarkdownPage): Readonly<ReactElemen
 }
 
 /**
+ * What opens a docs article above its text: the breadcrumb header, then the
+ * phone's collapsed outline (drawn below `xl`, where the side rail is hidden).
+ */
+const renderDocsLead = (
+  markdown: ResolvedMarkdownPage,
+  labels: DocsChromeLabels
+): Readonly<ReactElement> => (
+  <>
+    {renderDocsArticleHeader(markdown, labels)}
+    {renderPhoneToc(markdown, labels)}
+  </>
+)
+
+/**
  * Render the markdown article body (used by every layout other than
  * `'none'`). The container is always `<article data-component="markdown">`
  * so the spec selector stays stable.
@@ -125,7 +139,7 @@ function renderArticle(
   const wrapperClass = ARTICLE_LAYOUT_CLASSES[layout]
   // Breadcrumb + "View as Markdown" header only in the docs three-column layout
   // (it reads from collectionNav, which only the docs layout provides).
-  const docsHeader = layout === 'docs' ? renderDocsArticleHeader(markdown, labels) : undefined
+  const docsLead = layout === 'docs' ? renderDocsLead(markdown, labels) : undefined
   return (
     <article
       data-component="markdown"
@@ -133,7 +147,7 @@ function renderArticle(
       className={cn(wrapperClass, markdown.parts?.['article'])}
     >
       {inlineToc}
-      {docsHeader}
+      {docsLead}
       {/*
         SSR-only: markdown HTML is sanitised by `renderMarkdownToHtml`
         (HTML-escapes author content before injecting our own emphasis tags).

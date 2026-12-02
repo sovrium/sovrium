@@ -15,12 +15,14 @@ export default {
   'admin.tables.heading': 'Enregistrements',
   'admin.tables.blurb':
     'Parcours et modifie les enregistrements de tes tables. Choisis une table pour ouvrir sa grille — cherche, trie, filtre, puis ouvre un enregistrement pour le modifier.',
-  'admin.tables.blurbTable':
-    'Cherche, trie et filtre les enregistrements de cette table. Ouvre une ligne pour la modifier.',
+  'admin.tables.blurbTable': 'Trouve un enregistrement, puis ouvre-le pour le lire ou le modifier.',
   'admin.tables.toolbar': 'Contrôles des enregistrements',
-  'admin.tables.search': 'Chercher dans les lignes',
-  'admin.tables.export': 'Exporter en CSV',
-  'admin.tables.import': 'Importer un CSV',
+  'admin.records.backTo': 'Retour à',
+  'admin.records.pageBlurb': 'Tout ce que cet enregistrement contient et que tu peux lire.',
+  'admin.records.openInSheet': 'Ouvrir dans le panneau',
+  'admin.tables.search': 'Trouver un enregistrement',
+  'admin.tables.export': 'Télécharger une copie',
+  'admin.tables.import': 'Importer un fichier',
 
   'admin.buckets.heading': 'Fichiers',
   'admin.buckets.blurb':
@@ -89,17 +91,29 @@ export default {
   'admin.connections.empty': 'Aucune connexion',
   'admin.organisation.heading': 'Accès',
   'admin.organisation.blurb':
-    'Qui peut atteindre quoi dans cette app, et où l’accès est plus large qu’il ne devrait. Chaque constat nomme la règle à changer dans ta config.',
+    'Qui peut ouvrir quoi dans ton app, et où c’est plus ouvert que prévu. Chaque problème dit quoi changer dans le fichier de réglages de ton app.',
   'admin.organisation.tabs.region': 'Vues des accès',
   'admin.organisation.findings.region': 'Constats structurels',
+  'admin.organisation.findings.people': 'personnes',
   'admin.organisation.findings.blurb':
-    'Trois vérifications structurelles sur la configuration avec laquelle ce serveur tourne, refaites à chaque ouverture de la page. Rien n’est stocké et rien ne s’acquitte — un constat disparaît quand la configuration qui l’a causé change.',
+    'Vérifié à chaque ouverture de cette page. Un problème disparaît dès que le réglage qui le cause est changé.',
+  'admin.organisation.accepted.region': 'Constats acceptés',
+  'admin.organisation.accepted.badge': 'Accepté',
+  'admin.organisation.accepted.decision': 'Décision',
+  'admin.organisation.accepted.nothingLeft':
+    'Plus rien à examiner. Les constats acceptés sont listés plus bas.',
   'admin.organisation.matrix.region': 'Matrice des droits',
   'admin.organisation.matrix.blurb':
     'Chaque ligne est un élément de ton app ; chaque colonne, qui peut l’atteindre : un rôle ou tout le monde. Une case dit ce qu’ils peuvent faire, un tiret veut dire aucun accès.',
+  'admin.organisation.matrix.legend': 'Lire une case',
+  'admin.organisation.matrix.legend.read': 'Voir',
+  'admin.organisation.matrix.legend.create': 'Ajouter',
+  'admin.organisation.matrix.legend.update': 'Modifier',
+  'admin.organisation.matrix.legend.delete': 'Supprimer',
+  'admin.organisation.matrix.legend.none': 'Aucun accès',
   'admin.organisation.map.region': 'Carte des accès',
   'admin.organisation.map.blurb':
-    'La chaîne que la matrice replie : les personnes et les agents qui agissent, les rôles, les équipes et le barreau ouvert qui les autorisent, et les ressources qu’ils atteignent — dessinés de gauche à droite, une ligne par droit. Sélectionner un élément suit sa chaîne et estompe ce qu’il ne touche pas. Le tableau en dessous porte les mêmes nœuds et les mêmes droits en texte.',
+    'La chaîne que la matrice replie : les personnes et les agents qui agissent, les rôles et les équipes qui les autorisent, et Tout le monde, et les ressources qu’ils atteignent — dessinés de gauche à droite, une ligne par droit. Sélectionner un élément suit sa chaîne et estompe ce qu’il ne touche pas. Le tableau en dessous porte les mêmes nœuds et les mêmes droits en texte.',
   'admin.organisation.processes.region': 'Couloirs d’automatisation',
   'admin.organisation.processes.blurb':
     'Ce qui tourne sans personne devant : chaque automatisation en couloir, et les étapes qu’elle parcourt, dans l’ordre où elle les parcourt. Un couloir en pointillés est en pause ; un couloir gris est désactivé dans la configuration. Le tableau en dessous porte les mêmes couloirs et les mêmes étapes en texte.',
@@ -118,7 +132,7 @@ export default {
     'Les ressources par source de droits. Le tableau en dessous porte les mêmes droits en texte.',
   'admin.organisation.matrix.empty':
     'Rien à croiser. Cette app ne déclare aucune ressource, ou aucun rôle, aucune équipe et aucun droit ouvert qui pourrait les atteindre.',
-  'admin.organisation.matrix.flag': 'Par le barreau ouvert',
+  'admin.organisation.matrix.flag': 'Ouvert à tout le monde',
   'admin.organisation.graph.flag': 'Nommé par un constat',
 
   'admin.organisation.map.label':
@@ -138,7 +152,7 @@ export default {
 
   'admin.organisation.reach.region': 'Le graphe d’accès en texte',
   'admin.organisation.reach.blurb':
-    'Chaque relation du graphe, une par ligne — les mêmes faits que dessinent la carte et la grille, triables et copiables. Trie par Voie pour voir ce que le barreau ouvert atteint.',
+    'Chaque relation, une par ligne : les mêmes faits que la matrice et la carte, en texte à trier et copier. Trie par Voie pour voir ce qui est ouvert à tout le monde.',
   'admin.organisation.reach.things': 'Éléments',
   'admin.organisation.reach.relationships': 'Relations',
   'admin.organisation.reach.from': 'Source',
@@ -146,7 +160,7 @@ export default {
   'admin.organisation.reach.to': 'Cible',
   'admin.organisation.reach.ops': 'Permet',
   'admin.organisation.reach.route': 'Voie',
-  'admin.organisation.reach.openRung': 'Barreau ouvert',
+  'admin.organisation.reach.openRung': 'Tout le monde',
   'admin.organisation.reach.kind.member': 'tient le rôle',
   'admin.organisation.reach.kind.grant': 'reçoit',
   'admin.organisation.reach.kind.trigger': 'peut déclencher',
@@ -155,16 +169,16 @@ export default {
   'admin.organisation.reach.empty':
     'Aucune relation. Rien dans cette app n’accorde quoi que ce soit à qui que ce soit.',
 
-  // Position structurelle. Les quatre libellés sont des VERBES conjugués à la
+  // Ce que chaque personne et agent peut atteindre. Les quatre libellés sont des VERBES conjugués à la
   // troisième personne, parce qu’ils se lisent avec le nom de la personne à
   // gauche : « Léa Fontaine · Détient 2 · Atteint 14 ». Un substantif
   // (« Détentions ») casserait cette lecture, qui est toute la raison d’être
   // de la grille.
-  'admin.organisation.reach.position.heading': 'Position structurelle',
-  'admin.organisation.reach.position.holds': 'Détient',
-  'admin.organisation.reach.position.reaches': 'Atteint',
-  'admin.organisation.reach.position.writes': 'Modifie',
-  'admin.organisation.reach.position.duplicateRoutes': 'Voies en double',
+  'admin.organisation.reach.position.heading': 'Ce que chaque personne et agent peut atteindre',
+  'admin.organisation.reach.position.holds': 'Rôles et équipes',
+  'admin.organisation.reach.position.reaches': 'Peut atteindre',
+  'admin.organisation.reach.position.writes': 'Peut modifier',
+  'admin.organisation.reach.position.duplicateRoutes': 'Atteint plusieurs fois',
 
   // Restrictions déclarées, sous la grille de la Matrice.
   //
@@ -188,7 +202,7 @@ export default {
 
   'admin.users.heading': 'Utilisateurs',
   'admin.users.blurb':
-    'Les comptes et les invitations de ton app : le rôle, les groupes et le statut de chaque compte.',
+    'Toutes les personnes qui peuvent se connecter à ton app. Ouvre une personne pour voir ce qu’elle peut faire.',
   'admin.users.tabs.region': 'Sous-vues Utilisateurs',
   'admin.users.account.heading': 'Compte',
   'admin.users.account.blurb':
@@ -202,8 +216,6 @@ export default {
   'admin.users.filter.access.everyone': 'Tout le monde',
   'admin.users.filter.access.yes': 'Peut ouvrir la console',
   'admin.users.filter.access.no': 'Ne peut pas ouvrir la console',
-  'admin.users.filter.access.hintYes': 'Peuvent l’ouvrir :',
-  'admin.users.filter.access.hintNo': 'Ne peuvent pas :',
   'admin.users.filter.status': 'Filtrer par statut',
   'admin.users.filter.allStatuses': 'Tous les statuts',
   'admin.users.account.created': 'Créé le',
@@ -248,7 +260,7 @@ export default {
 
   'admin.automations.heading': 'Exécutions',
   'admin.automations.blurb':
-    'Toutes les exécutions de cette app, et les automatisations dont elles viennent. Mets-en une en pause pour arrêter son exécution sans changer ta config ; une automatisation désactivée dans ta config d’app ne peut être réactivée que là. Les exécutions et les compteurs se mettent à jour toutes les 15 secondes.',
+    'Chaque exécution de tes automatisations, la plus récente en premier, et les automatisations elles-mêmes. Ouvre une exécution pour voir ce qu’elle a fait.',
   'admin.automations.tabs.region': 'Sous-vues Exécutions',
   'admin.automations.metrics.region': 'Indicateurs des exécutions',
   'admin.automations.tabs.history': 'Historique',
@@ -256,7 +268,7 @@ export default {
   'admin.automations.metrics.automations': 'Automatisations',
   'admin.automations.metrics.runs24h': 'Exécutions (24\u00a0h)',
   'admin.automations.metrics.failures24h': 'Échecs (24\u00a0h)',
-  'admin.automations.metrics.showFailed': 'Voir les exécutions en échec',
+  'admin.automations.metrics.showFailed': 'Voir les échecs seulement',
   'admin.automations.metrics.successRate': 'Taux de réussite',
   'admin.automations.cancel': 'Annuler',
 
@@ -375,7 +387,9 @@ export default {
   'admin.automations.runs.col.error': 'Erreur',
   'admin.automations.runs.action.record': 'Ouvrir l’enregistrement',
   'admin.automations.runs.action.view': 'Voir l’exécution',
-  'admin.automations.runs.search': 'Rechercher des exécutions',
+  'admin.automations.runs.search': 'Trouver une exécution',
+  'admin.automations.runs.emptyGuide':
+    'Une exécution apparaît ici chaque fois qu’une de tes automatisations démarre.',
   'admin.automations.runs.empty': 'Aucune exécution',
   'admin.automations.runs.noMatch': 'Aucune exécution ne correspond à «\u00a0{query}\u00a0»',
   'admin.automations.runs.detail.configuredInCode':
@@ -448,9 +462,8 @@ export default {
   'admin.forms.status.processed': 'Traitée',
   'admin.forms.status.failed': 'En échec',
   'admin.forms.status.spam': 'Indésirable',
-  'admin.forms.export.region': 'Exporter en CSV',
-  'admin.forms.scope':
-    'Affiche les 25 réponses les plus récentes. La recherche interroge toutes les réponses et renvoie les 25 correspondances les plus récentes.',
+  'admin.forms.export.region': 'Télécharger une copie',
+  'admin.forms.scope': 'Les 25 réponses les plus récentes. La recherche les parcourt toutes.',
 
   'admin.pages.metrics.region': 'Indicateurs d’audience',
   'admin.pages.trend.region': 'Tendance de l’audience',
@@ -544,7 +557,7 @@ export default {
   'admin.locked.audit.footprint.measuredProvenance':
     'Mesuré par ce processus depuis son démarrage ; les compteurs sont remis à zéro quand il redémarre. Les notes lisent le Content-Length de chaque réponse via l’en-tête X-Eco-Index — ce n’est pas un score Lighthouse ou EcoIndex.fr, qui inspectent la page rendue. Les notes ne sont enregistrées que tant que ECO_INDEX_HEADER est activé. Le taux de succès ne compte que les rendus proposés au cache : les requêtes authentifiées et dynamiques le contournent, donc une instance sans trafic anonyme affiche — plutôt qu’un taux.',
   'admin.locked.audit.footprint.storageProvenance':
-    'Les trois plus gros consommateurs, mesurés à la demande. Chaque ligne nomme l’instrument derrière son chiffre, parce qu’une taille sans origine déclarée ne se distingue pas d’une taille que personne n’a prise. Une taille vide signifie que la sonde était indisponible — un zéro signifie que la ressource a été mesurée et qu’elle est vide.',
+    'Les trois plus gros consommateurs, mesurés à la demande. Chaque ligne nomme l’instrument derrière son chiffre, parce qu’une taille sans origine déclarée ne se distingue pas d’une taille que personne n’a prise. Un tiret (—) à la place d’une taille signifie que la sonde était indisponible — un zéro signifie que la ressource a été mesurée et qu’elle est vide.',
   'admin.locked.audit.footprint.configurationProvenance':
     'Lu depuis l’environnement à chaque requête, donc un changement prend effet au rafraîchissement suivant. La configuration est déclarée, pas mesurée : elle décrit comment cette instance est réglée, pas ce qu’elle a émis.',
 

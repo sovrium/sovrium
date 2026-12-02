@@ -1,0 +1,182 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "93e43fa4-1d67-4ecf-8f97-fe5f590a4805",
+  "prevIds": [
+    "6f6b3183-34e3-4d00-a90e-6d02a960e044"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "form_clocks"
+      ],
+      "writes": [
+        "s|tbl|system.form_clocks",
+        "n|tbl|system.form_clocks",
+        "e|tbl|system.form_clocks",
+        "n|rel|system.form_clocks",
+        "n|type|system.form_clocks"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "form_clocks",
+        "form_clocks_user_form_unique"
+      ],
+      "writes": [
+        "s|idx|system.form_clocks_user_form_unique",
+        "n|idx|system.form_clocks_user_form_unique",
+        "e|idx|system.form_clocks_user_form_unique",
+        "n|rel|system.form_clocks_user_form_unique"
+      ],
+      "reads": [
+        "n|tbl|system.form_clocks",
+        "n|sch|system",
+        "n|col|system.form_clocks.user_id",
+        "n|col|system.form_clocks.form_name"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "form_clocks"
+      ],
+      "writes": [
+        "s|fk|system.form_clocks.form_clocks_user_id_user_id_fkey",
+        "n|fk|system.form_clocks.form_clocks_user_id_user_id_fkey",
+        "e|fk|system.form_clocks.form_clocks_user_id_user_id_fkey",
+        "n|con|system.form_clocks.form_clocks_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.form_clocks",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.form_clocks.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "form_clocks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "form_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "form_clocks_user_form_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "form_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_clocks",
+        "name": "form_clocks_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

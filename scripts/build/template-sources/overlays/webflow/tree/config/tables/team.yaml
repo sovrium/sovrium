@@ -1,0 +1,99 @@
+# The people of the studio, in the order the team page lists them. A post is
+# signed by one of them. The team page is public, so anyone may read this
+# table; an editor keeps it current and only an admin removes someone.
+id: 1
+name: team
+label: Team member
+labelPlural: Team
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: role
+    label: Role
+    type: single-line-text
+    required: true
+  # A square portrait, shown on the team page and beside a post's byline.
+  - id: 3
+    name: photo
+    label: Photo
+    type: single-attachment
+    bucket: images
+    allowedFileTypes: [image/png, image/jpeg, image/webp, image/avif]
+  - id: 4
+    name: bio
+    label: Bio
+    type: long-text
+  # Lower numbers come first on the team page.
+  - id: 5
+    name: sort_order
+    label: Order
+    type: integer
+    default: 10
+  # Which of the two studios the person works from.
+  - id: 7
+    name: office
+    label: Office
+    type: single-select
+    required: true
+    options:
+      - Lyon
+      - Leeds
+  # The portrait's address in the public `images` bucket, for a byline.
+  - id: 6
+    name: photo_url
+    label: Photo address
+    type: formula
+    formula: "CASE WHEN photo IS NULL THEN '' ELSE '/api/buckets/images/files/' || photo END"
+    resultType: string
+
+  - id: 9
+    name: role_fr
+    label: French role
+    description: Shown on the French pages.
+    type: single-line-text
+  - id: 10
+    name: bio_fr
+    label: French bio
+    description: Shown on the French pages.
+    type: long-text
+  # Whether the French pages list this item. Off until its French version is
+  # written, so a French page never shows English in its place.
+  - id: 8
+    name: in_french
+    label: Shown in French
+    description: 'Tick once the French fields are filled: until then this stays off the French pages.'
+    type: checkbox
+    default: false
+views:
+  - id: team_all
+    name: Whole team
+    isDefault: true
+    sorts:
+      - { field: sort_order, direction: asc }
+  - id: team_by_office
+    name: By office
+    sorts:
+      - { field: sort_order, direction: asc }
+    groupBy:
+      field: office
+
+permissions:
+  read: all
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]
+
+# What an AI client reaches over MCP (the operator turns the server on with
+# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
+# with her role, so a visitor's rules still hold.
+aiAccess:
+  description: >-
+    The people of the studio, their role, office and bio. Use this when
+    the user asks who does what.
+  operations:
+    - read
+    - list

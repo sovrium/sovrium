@@ -14,8 +14,8 @@
  *    statement that the form tells anyone the value exists;
  * 2. the field-level "already in use" message, when the submitter could read
  *    the value on every record holding it — judged by the records API's own
- *    rule (`unique-conflict-answer-program.ts`), an app with no sign-in
- *    keeping every table open;
+ *    rule (`unique-conflict-answer-program.ts`), the visitor of an app with no
+ *    sign-in judged as a reader with no session;
  * 3. otherwise the failure itself, which the route answers with the form's
  *    generic refusal, naming no field.
  *
@@ -35,7 +35,7 @@ import {
   getUserGroups,
 } from '@/application/use-cases/tables/user-groups'
 import {
-  anonymousGrant,
+  servesMountedOperator,
   servesNoAuthVisitor,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
@@ -124,18 +124,22 @@ const readerOf = (input: {
   })
 
 /**
- * An app with no `auth`: the value is named only to a visitor the table opens
- * `read` to (`anonymousGrant`); anyone else gets the refusal that names nothing.
+ * Who the submitter is to the read rule: with no `auth` block, a visitor with
+ * no session, judged as the records API judges her (the guest placeholder,
+ * whose table, row and field reads are those a table opens to everyone); else
+ * her account and role, as the form route hands them.
  */
-const noAuthTakenAnswer = <Answer>(
+const submitterOf = (
   app: Readonly<App>,
-  table: Parameters<typeof anonymousGrant>[0],
-  answers: { readonly named: Answer; readonly unique: Answer }
-): Answer =>
-  !servesNoAuthVisitor(app) ||
-  anonymousGrant(table, 'read', app as Parameters<typeof anonymousGrant>[2])
-    ? answers.named
-    : answers.unique
+  input: {
+    readonly submitterUserId: string | undefined
+    readonly visitor: Readonly<Record<string, unknown>> | undefined
+  }
+): { readonly submitterUserId: string | undefined; readonly role: string } => {
+  if (servesNoAuthVisitor(app)) return { submitterUserId: undefined, role: GUEST_USER_ID }
+  const role = input.visitor?.['role']
+  return { submitterUserId: input.submitterUserId, role: typeof role === 'string' ? role : '' }
+}
 
 /** The refusal a submission gets for a value its bound table already holds. */
 export const takenValueRefusal = Effect.fn('forms.taken-value-refusal')(function* (input: {
@@ -162,12 +166,13 @@ export const takenValueRefusal = Effect.fn('forms.taken-value-refusal')(function
       )
     ) ?? unique
   const table = findTableByName(app.tables, form.submitTo?.table)
-  if (app.auth === undefined) return noAuthTakenAnswer(app, table, { named, unique })
+  // The operator console mounted into an app: its host's sign-in admitted her.
+  if (servesMountedOperator(app)) return named
   if (table === undefined) return unique
-  const role = typeof input.visitor?.['role'] === 'string' ? input.visitor['role'] : ''
-  const reader = yield* readerOf({ app, table, submitterUserId: input.submitterUserId, role })
+  const { submitterUserId, role } = submitterOf(app, input)
+  const reader = yield* readerOf({ app, table, submitterUserId, role })
   const answer = yield* uniqueConflictAnswerProgram({
-    session: buildSyntheticSession(input.submitterUserId ?? GUEST_USER_ID),
+    session: buildSyntheticSession(submitterUserId ?? GUEST_USER_ID),
     app: app as App,
     table,
     write: { written: [input.mapped] },

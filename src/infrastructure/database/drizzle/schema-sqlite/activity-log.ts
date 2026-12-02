@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { text, integer, index } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -19,6 +20,17 @@ import { systemTable } from './table-helpers'
  * - restore: A soft-deleted record was restored
  */
 export type ActivityAction = 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
+
+/**
+ * The actions of a record's sharing (`permissions.share`): a share made or
+ * changed, and a share removed. They are written beside the record's changes
+ * but are no change of it, so the record history and the activity feed never
+ * read them: the shares of a record are listed only to who may share it.
+ */
+export type ShareAction = 'share' | 'unshare'
+
+/** The share actions, as the record history and the activity feed leave them out. */
+export const SHARE_ACTIONS: readonly ShareAction[] = ['share', 'unshare']
 
 /**
  * Activity Log Changes Type
@@ -87,6 +99,16 @@ export const activityLogs = systemTable(
     // Request context for security auditing
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+
+    // The name given to the version this entry left, or null (plain text)
+    label: text('label'),
+
+    // The order entries were written in, breaking a tie after `created_at`,
+    // read from the row's own `rowid`, which SQLite gives every row of this
+    // table as it is written: no column is stored, and no write names it (its
+    // migration adds nothing). Declared nullable like its PostgreSQL mirror,
+    // whose entries written before that column existed hold no number.
+    seq: integer('rowid', { mode: 'number' }).generatedAlwaysAs(sql`rowid`, { mode: 'virtual' }),
   },
   (table) => [
     // Index for recent activity queries (most common)

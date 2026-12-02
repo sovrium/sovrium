@@ -41,15 +41,21 @@ const ISLAND_ENTRY_RECOVERY_SCRIPT = `(function(){var n=0,k="sovrium:entry-reloa
  * entry instead, and the head capture script loads it on the first open
  * (`COMMAND_PALETTE_CAPTURE_SCRIPT`). A template fetches nothing and renders
  * nothing.
+ *
+ * A page taking part in in-page navigation (`navigation`) carries the same
+ * template: its navigation imports the entry by that name when a swap brings an
+ * island in, and never before.
  */
 export function IslandEntryScript({
   page,
   components,
   islandEntryFile,
+  navigation = false,
 }: {
   readonly page: Page
   readonly components?: Components
   readonly islandEntryFile?: string
+  readonly navigation?: boolean
 }): ReactElement | undefined {
   if (islandEntryFile === undefined) return undefined
   const src = `/assets/islands/${islandEntryFile}`
@@ -65,7 +71,7 @@ export function IslandEntryScript({
       </>
     )
   }
-  if (!hasCommandPaletteHost(page.components)) return undefined
+  if (!navigation && !hasCommandPaletteHost(page.components)) return undefined
   return <template data-island-entry={src} />
 }
 

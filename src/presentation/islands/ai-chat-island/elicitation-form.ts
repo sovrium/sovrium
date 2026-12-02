@@ -5,13 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { Answer, Item } from '../parts/questionnaire-parts'
 import type {
   ChatElicitation,
   ChatElicitationAnswer,
   ChatElicitationField,
   QuestionLabels,
 } from './types'
-import type { Answer, Item } from '../parts/questionnaire-parts'
 
 /**
  * A question the agent asked (`elicit`) as the questionnaire's screens, and

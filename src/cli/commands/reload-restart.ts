@@ -104,13 +104,26 @@ export const restartServer = async (
   // `X-Sovrium-Config` would never be mounted on a reloaded app and the header
   // would vanish after the first save — the response that identifies which
   // config a server is running going silent exactly when it has something new to say.
-  const booted = await bootOrFail(start, rawApp, { ...options, ...rebind, reload: true, ...anchor })
+  // The old server's in-memory state (pacing windows, retention clock, webhook
+  // queue marks, permits, turns) carries across, as it does across a hot swap.
+  const carried = carriedStateOf(currentServer)
+  const booted = await bootOrFail(start, rawApp, {
+    ...options,
+    ...rebind,
+    reload: true,
+    ...anchor,
+    ...carried,
+  })
   if ('server' in booted) return { booted: true, server: booted.server }
 
   return rollBackToLastGood(params, { boundPort, hostname, rebind, error: booted.error })
 }
 
 /** Boot `rawApp`, reporting a rejection as a value rather than a rejection. */
+/** The state the restarted server takes over, when the running one has any to hand on. */
+const carriedStateOf = (server: SimpleServer): Pick<StartOptions, 'carriedState'> =>
+  server.carriedState === undefined ? {} : { carriedState: server.carriedState }
+
 const bootOrFail = async (
   start: (app: AppEncoded, options: StartOptions) => Promise<SimpleServer>,
   rawApp: AppEncoded,
@@ -150,6 +163,7 @@ const rollBackToLastGood = async (
     ...rebind,
     reload: true,
     ...currentAnchor,
+    ...carriedStateOf(currentServer),
   })
 
   return 'server' in recovered

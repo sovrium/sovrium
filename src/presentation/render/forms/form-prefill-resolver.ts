@@ -65,6 +65,23 @@ export interface FormPrefillContext {
    * either, but a fact of this serve the render cannot reach on its own.
    */
   readonly islandEntryFile?: string
+  /** The origin the request arrived on, so a sharing image is a full address on it. */
+  readonly origin?: string
+  /** A timed form's signed start and time left, for this serve. */
+  readonly clock?: {
+    readonly started: string
+    readonly remainingMs: number
+  } /** The answer an email's link gave the first question (`?first-answer=`), already checked. */
+  readonly firstAnswer?: {
+    readonly field: string
+    readonly value: string
+    readonly label: string
+  } /** Served for a frame (`?embed=true`): no consent banner, no tracker. */
+  readonly framed?: boolean
+  /** Served with a link's state or a key to someone's answers: no tracker. */
+  readonly carriesToken?: boolean
+  /** Served to a reader with a session: the page carries her way back and Sign out. */
+  readonly signedIn?: boolean
 }
 
 /**
@@ -77,6 +94,14 @@ export interface FormLinkState {
   readonly unavailable?: boolean
   readonly action?: string
   readonly editing?: boolean
+  /** The step (or question) a resumed draft reopens at. */
+  readonly step?: string
+  /** An autosaved draft brought back: the page says its answers were restored. */
+  readonly restored?: boolean
+  /** The page drawn again for a refused post: it opens on the questions. */
+  readonly redrawn?: boolean
+  /** The earlier submission the page starts from (`?from=`), posted back with the answers. */
+  readonly from?: string
 }
 
 /** `$query.<name>`: the named query-string parameter, when present and non-empty. */

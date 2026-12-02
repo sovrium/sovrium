@@ -1,0 +1,87 @@
+# Each person's own account: here she turns two-step sign-in on herself, so
+# that her password alone no longer opens it. "Your account" sits beside Sign
+# out in every sidebar, and in the portal's header for a customer contact.
+# Once it is on, the sign-in page sends her to /two-step for her code.
+name: account
+path: /account
+access:
+  require: [admin, finance, ops, viewer, customer]
+  redirectTo: /sign-in
+meta:
+  title: Your account · Alder & Pine Supply
+  description: Turn two-step sign-in on for your own account.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: '$t:ui.your-account'
+              # A customer contact has no sidebar: her way back is here.
+              - type: link
+                visibility:
+                  roles: [customer]
+                props:
+                  href: /portal
+                  className: text-sm text-primary underline-offset-4 hover:underline
+                content: '$t:ui.your-orders'
+          - type: container
+            element: section
+            props:
+              aria-label: '$t:ui.two-step-sign-in'
+              className: flex w-full max-w-xl flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: '$t:ui.two-step-sign-in'
+              # Which half shows is decided by whether she has turned it on.
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: '$t:ui.two-step-is-on'
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                action:
+                  type: auth
+                  method: disableTwoFactor
+                  submitLabel: '$t:ui.turn-two-step-off'
+                  onSuccess: { navigate: /account }
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: '$t:ui.two-step-is-off'
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                action:
+                  type: auth
+                  method: enableTwoFactor
+                  submitLabel: '$t:ui.turn-two-step-on'
+                  onSuccess: { navigate: /account }

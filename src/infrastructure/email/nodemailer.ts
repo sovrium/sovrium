@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { withoutDisplayControls } from '@/domain/models/app/display-name-service'
 import { getEmailConfigFromEffect } from './email-config'
 import type Nodemailer from 'nodemailer'
 import type { Transporter } from 'nodemailer'
@@ -165,14 +166,28 @@ export function getTransporter(): Transporter<SMTPTransport.SentMessageInfo> | u
  */
 export function getDefaultFrom(fallbackName?: string): string {
   const email = process.env.SMTP_FROM ?? 'noreply@sovrium.com'
+  const appName = senderNameOf(fallbackName ?? '')
   const name =
-    process.env.SMTP_FROM_NAME ??
-    (fallbackName !== undefined && fallbackName.trim() !== '' ? fallbackName : 'Sovrium')
-  // A quote, backslash or line break in a name would end the quoted display
-  // name early or start a new header line; the app's name is config, not
-  // guaranteed to be header-safe.
-  return `"${name.replace(/["\\\r\n]/g, '')}" <${email}>`
+    process.env.SMTP_FROM_NAME === undefined
+      ? appName.trim() !== ''
+        ? appName
+        : 'Sovrium'
+      : senderNameOf(process.env.SMTP_FROM_NAME)
+  return `"${name}" <${email}>`
 }
+
+/**
+ * A sender name safe in a `From:` header and for every HTTP transport.
+ *
+ * A quote or backslash would end the quoted display name early; an angle
+ * bracket makes the HTTP transports read the whole string as the address, so
+ * the provider refuses the mail; a line break would start a new header line;
+ * any other control, and a bidirectional control, would make the name display
+ * as something else. The app's name is config, not guaranteed to be any of
+ * those, so they are all removed.
+ */
+export const senderNameOf = (name: string): string =>
+  withoutDisplayControls(name).replace(/["\\<>]/g, '')
 
 /**
  * Send email options type (re-exported for convenience)

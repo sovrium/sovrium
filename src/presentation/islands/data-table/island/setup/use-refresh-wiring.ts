@@ -5,12 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback } from 'react'
 import { settledReadState } from '@/domain/models/app/pages/read-state-gate-service'
 import { useReadState } from '../../../hooks/use-read-state'
-import { useRealtimeSubscription } from '../../../hooks/use-realtime-subscription'
+import { usePageConnectionStatus } from '../../../hooks/use-realtime-subscription'
 import { useGridRefresh, useSortRefusal } from '../../../hooks/use-sort-refusal'
-import { removeRowThenRefreshOnce } from '../../row-actions/deleted-row-refresh'
 import { useGridRefreshChannels } from '../use-refresh-channels'
 import type { SetupContext } from './setup-params'
 import type { EffectiveLayout } from './use-effective-layout'
@@ -37,21 +35,14 @@ export function useRefreshWiring(
   const sortRefusal = useSortRefusal(records.query.isError, records.query.error, layout.tableState)
 
   const handleRefresh = useGridRefresh(ctx.queryClient, queryKey, sortRefusal.clearReadError)
-  const handleRowDeleted = useCallback(
-    (recordId: string) => removeRowThenRefreshOnce(ctx.queryClient, queryKey, recordId),
-    [ctx.queryClient, queryKey]
-  )
 
-  // The two out-of-band "re-read now" channels — a sibling crud-form's
-  // `sovrium:crud-success` (matched by table name) and a sibling fetch action's
-  // `sovrium:refetch` (matched by component id). See `useGridRefreshChannels`
-  // for why the two key on different things.
+  // An engine write naming the grid (`sovrium:refetch`, by component id or
+  // endpoint). Any other write of the page, and another person's change to the
+  // table, reach the grid through `runtime/apply-write.ts`.
   useGridRefreshChannels({
-    table: ctx.params.dataSource.table,
     sourceId: ctx.params.searchSourceId,
     endpoint: ctx.params.dataSource.system?.endpoint,
     onRefresh: handleRefresh,
-    onRowDeleted: handleRowDeleted,
   })
 
   // What the latest read answered, for the buttons that follow this grid by
@@ -63,18 +54,11 @@ export function useRefreshWiring(
     ctx.params.searchSourceId
   )
 
-  // Realtime mode: subscribe to live change events for the bound table. Each
-  // `change` event invalidates the query, triggering a re-fetch that re-applies
-  // the server-side `dataSource.filter`/`sort` — no client-side predicate.
-  const connectionStatus = useRealtimeSubscription({
-    // Realtime is a DB-table-only feature; a system source never enables it,
-    // and neither does a view-bound grid — the subscription follows the
-    // TABLE's grants, which a visitor on a public view does not hold.
-    enabled:
-      !ctx.isSystemSource && !ctx.isViewBound && ctx.params.dataSource.refreshMode === 'realtime',
-    table: ctx.tableKey,
-    onChange: handleRefresh,
-  })
+  // The page's app connection carries other people's changes to the table:
+  // its state is the grid's, so a reader sees when the grid stopped following.
+  // A system source follows no table.
+  const pageConnection = usePageConnectionStatus()
+  const connectionStatus = ctx.isSystemSource ? undefined : pageConnection
 
   return { sortRefusal, handleRefresh, connectionStatus, queryKey }
 }

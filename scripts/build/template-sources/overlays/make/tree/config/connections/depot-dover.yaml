@@ -1,0 +1,21 @@
+# The Dover depot's own system, the twin of the Calais one (depot-api): same
+# API, its own address and key. chase-parcel picks this connection for a
+# parcel held at Dover. Both values are placeholders: set DOVER_DEPOT_API_URL
+# to that depot system's API root and DOVER_DEPOT_API_KEY to its key, and list
+# its host and port in SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS when it sits on a
+# private address.
+name: depot-dover
+label: Dover depot system
+description: The Dover depot's own system, which says where a parcel is. chase-parcel asks it for a parcel held at Dover.
+type: apiKey
+baseUrl: $env.DOVER_DEPOT_API_URL
+props:
+  key: $env.DOVER_DEPOT_API_KEY
+  header: x-api-key
+operations:
+  - name: get-parcel
+    method: GET
+    path: /parcels/{tracking}
+    summary: Where a parcel is, by its tracking number
+    params:
+      tracking: { in: path, type: string, required: true }

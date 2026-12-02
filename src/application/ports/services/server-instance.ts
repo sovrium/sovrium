@@ -6,6 +6,7 @@
  */
 
 import type { HttpApp } from '@/application/ports/contracts/http-app'
+import type { StartupPhaseRow } from '@/application/ports/services/server-factory'
 import type { ServerReloadError } from '@/domain/errors/server-reload-error'
 import type { ServerStopError } from '@/domain/errors/server-stop-error'
 import type { App } from '@/domain/models/app'
@@ -22,6 +23,27 @@ import type { Effect } from 'effect'
  *
  * The built app is exposed for static site generation (SSG) purposes.
  */
+/**
+ * The in-memory state of a running server (its pacing windows, retention clock,
+ * webhook queue marks, permits and turns), handed to the server a `--watch`
+ * restart boots in its place so those carry across the restart. Opaque here:
+ * only the server reads inside it.
+ */
+export interface CarriedServerState {
+  readonly _tag: 'CarriedServerState'
+}
+
+/**
+ * The startup banner's facts, handed back instead of printed when the caller
+ * prints one document of its own (`StartOptions.deferBanner`, `sovrium dev`).
+ */
+export interface StartupReport {
+  readonly phases: readonly StartupPhaseRow[]
+  readonly durationMs: number
+  /** The one-time first-admin token, when this boot minted one. */
+  readonly bootstrapToken?: string | undefined
+}
+
 export interface ServerInstance {
   /**
    * The listener, narrowed to what its readers use: the port it bound, or
@@ -59,4 +81,8 @@ export interface ServerInstance {
    * once the server has stopped.
    */
   readonly countRunningAutomations: () => Promise<number>
+  /** This server's state, for the server a `--watch` restart boots in its place. */
+  readonly carriedState?: CarriedServerState
+  /** The banner this boot did not print, under `deferBanner`; absent otherwise. */
+  readonly startupReport?: StartupReport
 }

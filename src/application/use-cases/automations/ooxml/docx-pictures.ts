@@ -14,9 +14,9 @@ import {
   type XmlChild,
   type XmlElement,
 } from './ooxml-tree'
-import type { DocxPartStage } from './docx-template'
 import type { ZipEntry } from '../action-handlers/file/zip'
 import type { ZipReadEntry } from '../action-handlers/file/zip-read'
+import type { DocxPartStage } from './docx-template'
 
 /**
  * `{{pageBreak}}` and `{{image}}` in a Word template.

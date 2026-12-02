@@ -17,6 +17,7 @@
  * Everything here is pure: it reads `app.tables[]` and nothing else.
  */
 
+import { parseJsonArrayCell, parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
 import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
@@ -145,3 +146,30 @@ const referencedKeys = (item: unknown): readonly string[] => {
 export const extractAttachmentReferences = (value: unknown): readonly string[] => [
   ...new Set((Array.isArray(value) ? value : [value]).flatMap(referencedKeys)),
 ]
+
+/** A stored attachment cell as its readers see it: SQLite hands a JSON-valued column back as text. */
+const decodedCell = (value: unknown): unknown =>
+  parseJsonArrayCell(value) ?? parseJsonObjectCell(value) ?? value
+
+/**
+ * The keys `supplied[fieldName]` names that are NEW references: every one but
+ * those each row in `held` already holds in that SAME field. `held` is the rows
+ * as the writer's own read serves them, so a field she may not read is absent
+ * and a masked one carries its masked value: a key there is never held. Sending back what
+ * the field holds grants nothing new, so it is no reference to judge. A key
+ * held in another field, by another record, or by only some of the rows a write
+ * lands on stays new; an empty `held` (a create, a row that could not be read)
+ * exempts nothing, and neither does an empty stored value.
+ */
+export const newAttachmentReferences = (
+  fieldName: string,
+  supplied: Readonly<Record<string, unknown>>,
+  held: readonly Readonly<Record<string, unknown>>[]
+): readonly string[] => {
+  const keys = extractAttachmentReferences(supplied[fieldName])
+  if (held.length === 0) return keys
+  const heldSets = held.map(
+    (row) => new Set(extractAttachmentReferences(decodedCell(row[fieldName])))
+  )
+  return keys.filter((key) => !heldSets.every((set) => set.has(key)))
+}

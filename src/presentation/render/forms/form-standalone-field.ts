@@ -11,8 +11,16 @@
  */
 
 import { autofillHintOverlay } from '@/domain/models/app/forms/form-autofill-hint-service'
+import { DEFAULT_OTHER_MAX_LENGTH } from '@/domain/models/app/forms/form-other-choice-service'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { colourOverlay } from './form-colour-field'
+import { dateTimeOverlay } from './form-date-time-field'
+import { resolveDocumentLang } from './form-document-lang'
 import { resolveText } from './form-field-text'
-import { recordAudioOverlay } from './form-table-field'
+import { placeOverlay } from './form-place-field'
+import { questionShapeOverlay } from './form-question-shapes'
+import { richTextOverlay } from './form-rich-text-field'
+import { pickerOverlay, ratingMarkOf, recordAudioOverlay } from './form-table-field'
 import type { ResolvedFormField } from './form-resolved-field'
 import type { SignatureField } from '@/domain/models/app/forms'
 import type { StandaloneField } from '@/domain/models/app/forms/fields/standalone'
@@ -32,7 +40,7 @@ const STANDALONE_INPUT_ELEMENT: Readonly<Record<string, string>> = {
   'short-text': 'text',
   select: 'select',
   'multi-select': 'select',
-  rating: 'number',
+  rating: 'rating',
   checkbox: 'checkbox',
   radio: 'radio',
   phone: 'tel',
@@ -44,20 +52,33 @@ const STANDALONE_INPUT_ELEMENT: Readonly<Record<string, string>> = {
 const inputTypeForStandalone = (inputType: string): string =>
   STANDALONE_INPUT_ELEMENT[inputType] ?? inputType
 
+/** The words the signature well draws, in the page language. */
+const SIGNATURE_WORDS = ['well', 'fullName', 'clear', 'typeInstead', 'drawInstead'].map(
+  (key) => `signaturePad.${key}`
+)
+
 export const resolveSignatureField = (
   field: Readonly<SignatureField>,
   languages: Languages | undefined,
   activeLang?: string
-): ResolvedFormField => ({
-  name: field.name,
-  inputElement: 'signature',
-  htmlInputType: 'signature',
-  label: resolveText(field.label, languages, field.name, activeLang),
-  placeholder: resolveText(field.placeholder, languages, '', activeLang),
-  helpText: resolveText(field.helpText, languages, '', activeLang),
-  required: field.required ?? false,
-  hidden: field.hidden ?? false,
-})
+): ResolvedFormField => {
+  const label = resolveText(field.label, languages, field.name, activeLang)
+  return {
+    name: field.name,
+    inputElement: 'signature',
+    htmlInputType: 'signature',
+    label,
+    placeholder: resolveText(field.placeholder, languages, '', activeLang),
+    helpText: resolveText(field.helpText, languages, '', activeLang),
+    required: field.required ?? false,
+    hidden: field.hidden ?? false,
+    // The statement the server stores with the signature: the field's, else its label.
+    statement: resolveText(field.statement, languages, label, activeLang),
+    signatureWords: Object.fromEntries(
+      SIGNATURE_WORDS.map((key) => [key, resolveInterpreterString(key, activeLang, languages)])
+    ),
+  }
+}
 
 /**
  * A standalone field's choices: read from a table when it names an
@@ -80,19 +101,82 @@ function standaloneOptions(
   }))
 }
 
+/**
+ * A radio or multi-select question's Other choice, in the page language; a
+ * multi-select with one is drawn as a group of checkboxes.
+ */
+const otherOverlay = (
+  field: Readonly<StandaloneField>,
+  languages: Languages | undefined,
+  activeLang: string | undefined
+): Partial<Pick<ResolvedFormField, 'other' | 'inputElement' | 'htmlInputType'>> => {
+  const { other } = field
+  if (other === undefined || (field.inputType !== 'radio' && field.inputType !== 'multi-select')) {
+    return {}
+  }
+  const lang = resolveDocumentLang(languages, activeLang)
+  const label =
+    other.label === undefined
+      ? resolveInterpreterString('form.otherChoice', lang, languages)
+      : resolveText(other.label, languages, other.label, activeLang)
+  const boxName = resolveInterpreterString('form.otherBox', lang, languages)
+  return {
+    other: {
+      label,
+      boxName: boxName.split('{label}').join(label),
+      maxLength: other.maxLength ?? DEFAULT_OTHER_MAX_LENGTH,
+    },
+    ...(field.inputType === 'multi-select'
+      ? { inputElement: 'checkboxes', htmlInputType: 'checkboxes' }
+      : {}),
+  }
+}
+
+/** A rating question's marks: how many (5 unless set), their icon and each one's name. */
+const ratingOverlay = (
+  field: Readonly<StandaloneField>,
+  languages: Languages | undefined,
+  activeLang: string | undefined
+): Partial<Pick<ResolvedFormField, 'ratingMarks'>> =>
+  field.inputType === 'rating'
+    ? {
+        ratingMarks: {
+          max: field.rating?.max ?? 5,
+          style: field.rating?.style,
+          markOf: ratingMarkOf(languages, activeLang),
+        },
+      }
+    : {}
+
+/** A rich-text column's bound, the only part of the column a standalone question takes. */
+const boundOf = (
+  column: { readonly type?: string; readonly maxLength?: number | undefined } | undefined
+) =>
+  column?.type === 'rich-text' && column.maxLength !== undefined
+    ? { maxLength: column.maxLength }
+    : undefined
+
 export const resolveStandaloneField = (
   field: Readonly<StandaloneField>,
   languages: Languages | undefined,
   activeLang: string | undefined,
-  optionSets: FormOptionSets
+  {
+    optionSets,
+    column,
+  }: {
+    readonly optionSets: FormOptionSets
+    /** The column of its name in the form's table, whose `maxLength` bounds a rich-text answer. */
+    readonly column?: { readonly type?: string; readonly maxLength?: number | undefined }
+  }
 ): ResolvedFormField => {
   const inputType = inputTypeForStandalone(field.inputType)
   const options = standaloneOptions(field, optionSets, languages, activeLang)
+  const label = resolveText(field.label, languages, field.name, activeLang)
   return {
     name: field.name,
     inputElement: inputType,
     htmlInputType: inputType,
-    label: resolveText(field.label, languages, field.name, activeLang),
+    label,
     placeholder: resolveText(field.placeholder, languages, '', activeLang),
     helpText: resolveText(field.helpText, languages, '', activeLang),
     required: field.required ?? false,
@@ -103,7 +187,19 @@ export const resolveStandaloneField = (
     ...(field.maxFileSize !== undefined ? { maxFileSize: field.maxFileSize } : {}),
     ...(field.maxFiles !== undefined ? { maxFiles: field.maxFiles } : {}),
     ...(field.dropZone !== undefined ? { dropZone: field.dropZone } : {}),
+    ...pickerOverlay(field, languages, activeLang),
     ...recordAudioOverlay(field.recordAudio),
     ...autofillHintOverlay(field.inputType, field.autocomplete),
+    // A password question asks a secret the respondent sets: the browser offers a new one.
+    ...(field.inputType === 'password' ? { autocomplete: 'new-password' } : {}),
+    ...questionShapeOverlay(field, languages, activeLang),
+    ...otherOverlay(field, languages, activeLang),
+    ...ratingOverlay(field, languages, activeLang),
+    ...dateTimeOverlay(field, undefined, { languages, activeLang }),
+    ...placeOverlay(field, undefined, { languages, activeLang }),
+    // A colour is a box holding `#rrggbb` with a colour picker beside it.
+    ...colourOverlay(field.inputType === 'color', label, { languages, activeLang }),
+    // Rich text is a text area the editor replaces once the page's script runs.
+    ...richTextOverlay(field.inputType === 'rich-text', boundOf(column), { languages, activeLang }),
   }
 }

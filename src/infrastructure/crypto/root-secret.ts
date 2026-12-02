@@ -208,6 +208,24 @@ const resolve = (): RootSecretResolution => {
   return resolution
 }
 
+/**
+ * Whether `env` already names a root secret, in the variable or in a key file a
+ * previous run kept, without provisioning one.
+ *
+ * A command that ENCRYPTS data at rest asks this before it derives a key: on a
+ * host or a one-off container where neither is in reach, provisioning would
+ * mint a fresh key in a file the server never reads (or that vanishes with the
+ * container), and every value written under it would be lost with it. A key
+ * file that exists but cannot be read throws, as the boot does.
+ */
+export const isRootSecretConfigured = (
+  env: Readonly<Record<string, string | undefined>> = process.env
+): boolean => {
+  const fromEnv = env[ROOT_SECRET_ENV_VAR]
+  if (typeof fromEnv === 'string' && fromEnv.length > 0) return true
+  return readPersistedSecret(defaultEncryptionKeyPath(env)) !== undefined
+}
+
 let cached: RootSecretResolution | undefined
 
 /**

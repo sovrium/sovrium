@@ -161,7 +161,10 @@ const checkNoReservedTablePrefixes = (app: LooseApp): true | string => {
 
 /**
  * Bundled AI/MCP validator. Runs all 3 rules in order; returns the first
- * error message encountered, or `true` if all pass.
+ * error message encountered, or `true` if all pass. The rules keeping AI
+ * clients from `instance` actions read the automations' step walk, so they
+ * live beside it (`automations/ai-instance-road-validation.ts`) and AppSchema
+ * runs them in the same filter, right after these.
  *
  * Called from a single `Schema.filter` in AppSchema to avoid blowing
  * TypeScript's deep-instantiation depth limit.
@@ -173,8 +176,5 @@ export const validateAllAiAccessRules = (app: LooseApp): true | string => {
   const r2 = checkWhitelistConsistency(app)
   if (r2 !== true) return r2
 
-  const r3 = checkNoReservedTablePrefixes(app)
-  if (r3 !== true) return r3
-
-  return true
+  return checkNoReservedTablePrefixes(app)
 }

@@ -37,13 +37,11 @@ import {
   listDynamicRecords,
 } from '@/application/use-cases/ai/dynamic-record-query'
 import {
-  chatTableRoles,
-  passesChatTableGate,
+  narrowToIds,
   readScopeOf,
-  resolveChatRowScope,
-  type ChatReader,
-  type ChatRowScope,
-} from './chat-read-scope'
+} from '@/application/use-cases/tables/permissions/reader-row-scope'
+import { chatTableRoles, passesChatTableGate, type ChatReader } from './chat-read-scope'
+import { resolveChatRowScope, type ChatRowScope } from './chat-row-scope'
 import { readableColumnsForTable } from './chat-table-projection'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
 import type { App } from '@/domain/models/app'
@@ -81,16 +79,6 @@ export interface RunQueryInput {
    * records list shows the field on them and on no other.
    */
   readonly fieldRows?: readonly string[] | undefined
-}
-
-/** `scope` narrowed to the rows `ids` names; no narrowing without a list. */
-const narrowToRows = (scope: ChatRowScope, ids: readonly string[] | undefined): ChatRowScope => {
-  if (ids === undefined || scope.kind === 'refused' || scope.kind === 'nothing') return scope
-  if (ids.length === 0) return { kind: 'nothing' }
-  const clause = { field: 'id', operator: 'in', value: ids } as const
-  return scope.kind === 'all'
-    ? { kind: 'scoped', clause }
-    : { kind: 'scoped', clause: { and: [scope.clause, clause] } }
 }
 
 /**
@@ -267,7 +255,7 @@ export const runQuery = (input: RunQueryInput) =>
       ? yield* resolveChatRowScope(input.app, table.name, input.reader)
       : ({ kind: 'refused' } as const)
     if (gated.kind === 'refused') return outOfReach(table.name)
-    const scope = narrowToRows(gated, input.fieldRows)
+    const scope = narrowToIds(gated, input.fieldRows)
 
     const { intent } = input
     const rowCap = resolveMaxQueryRows()

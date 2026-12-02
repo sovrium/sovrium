@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { controlName } from './fetch-channel-validation'
 
 /**
  * Load-time WARNINGS about shared-filter channels, printed by `validate`,
@@ -20,6 +21,10 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
  * and still accepted. The refusals that ARE survivable-never — two publishers
  * contributing one param, a subscriber consuming a key its channel never
  * publishes — stay in `shared-filter-validation.ts`.
+ *
+ * A `fetch` action's `bindTo` reads a channel too: it counts as a listener, so
+ * a channel only an export button reads is never reported as unheard, and a
+ * button reading a channel nothing publishes is warned about by its own name.
  *
  * The scan is per page. A component placed through `{ component: name }` is
  * read from the app's `components`, so a library block's controls count for
@@ -36,8 +41,16 @@ export interface SharedChannelWarning {
 interface ChannelSides {
   readonly published: ReadonlySet<string>
   readonly listened: ReadonlySet<string>
+  /** The controls whose `fetch` action reads a channel with `bindTo`. */
+  readonly readers: readonly FetchReader[]
   /** Component ids, which a legacy id-based subscription names as its channel. */
   readonly ids: ReadonlySet<string>
+}
+
+/** A control whose `fetch` action reads `channel`, named as the reader sees it. */
+interface FetchReader {
+  readonly channel: string
+  readonly name: string
 }
 
 const stringAt = (record: Readonly<Record<string, unknown>>, key: string): string | undefined => {
@@ -59,6 +72,14 @@ const subscribedChannel = (source: unknown): readonly string[] => {
   if (isRecord(system)) return subscribedChannel(system)
   const channel = stringAt(source, 'bindTo')
   return channel !== undefined && source['sharedFilter'] !== undefined ? [channel] : []
+}
+
+/** The channel a node's `fetch` action reads with `bindTo`, if it reads one. */
+const fetchReader = (node: Readonly<Record<string, unknown>>): readonly FetchReader[] => {
+  const { action } = node
+  if (!isRecord(action) || action['type'] !== 'fetch') return []
+  const channel = stringAt(action, 'bindTo')
+  return channel === undefined ? [] : [{ channel, name: controlName(node) }]
 }
 
 /** The component an `{ component: name }` reference places, from the app's templates. */
@@ -83,17 +104,25 @@ const nodesUnder = (
   return [value, ...own, ...(placed === undefined ? [] : nodesUnder(placed, []))]
 }
 
-const sidesOf = (nodes: readonly Readonly<Record<string, unknown>>[]): ChannelSides => ({
-  published: new Set(nodes.flatMap(publishedChannel)),
-  listened: new Set(nodes.flatMap((node) => subscribedChannel(node['dataSource']))),
-  ids: new Set(
+const sidesOf = (nodes: readonly Readonly<Record<string, unknown>>[]): ChannelSides => {
+  const readers = nodes.flatMap(fetchReader)
+  return {
+    published: new Set(nodes.flatMap(publishedChannel)),
+    listened: new Set(nodes.flatMap((node) => subscribedChannel(node['dataSource']))),
+    readers,
+    ids: idsOf(nodes),
+  }
+}
+
+/** Component ids, which a legacy id-based subscription names as its channel. */
+const idsOf = (nodes: readonly Readonly<Record<string, unknown>>[]): ReadonlySet<string> =>
+  new Set(
     nodes.flatMap((node) => {
       const { props } = node
       const id = isRecord(props) ? stringAt(props, 'id') : undefined
       return id === undefined ? [] : [id]
     })
-  ),
-})
+  )
 
 const channelWarningsOn = (page: unknown, path: string, templates: readonly unknown[]) => {
   if (!isRecord(page)) return []
@@ -104,13 +133,20 @@ const channelWarningsOn = (page: unknown, path: string, templates: readonly unkn
       path,
       message: `${path}: data components listen on channel "${channel}" and no control publishes on it on this page — give a control \`publishes: { bindTo: ${channel} }\`, or check the spelling`,
     }))
+  const unread = sides.readers
+    .filter(({ channel }) => !sides.published.has(channel) && !sides.ids.has(channel))
+    .map(({ channel, name }) => ({
+      path,
+      message: `${path}: ${name} reads channel "${channel}" with the bindTo of its fetch action and no control publishes on it on this page — give a control \`publishes: { bindTo: ${channel} }\`, or check the spelling`,
+    }))
+  const readChannels = new Set(sides.readers.map(({ channel }) => channel))
   const unheard = [...sides.published]
-    .filter((channel) => !sides.listened.has(channel))
+    .filter((channel) => !sides.listened.has(channel) && !readChannels.has(channel))
     .map((channel) => ({
       path,
       message: `${path}: a control publishes on channel "${channel}" and nothing listens to it — subscribe a data component with \`dataSource.bindTo: ${channel}\` and \`sharedFilter: {}\`, or check the spelling`,
     }))
-  return [...unfed, ...unheard]
+  return [...unfed, ...unread, ...unheard]
 }
 
 /** One warning per one-sided channel of each page. */

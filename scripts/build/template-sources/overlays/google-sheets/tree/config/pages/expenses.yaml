@@ -1,0 +1,228 @@
+# The expense sheet. It reads like a spreadsheet and is typed into like one:
+# double-click a cell to change it, arrow keys move between cells, the blank
+# row at the bottom adds an expense, and the fill handle copies a value down.
+# The totals under the columns add up whatever is on screen, view or filter
+# included.
+#
+# A row's number opens the whole row in a drawer, with every field and its
+# history. The saved views (To approve, To repay, By category, By person) are in the
+# Views switcher above the rows. A member sees only the rows they paid for;
+# the Status column only changes for an admin.
+name: expenses
+path: /expenses
+access:
+  require: authenticated
+  redirectTo: /sign-in
+# Who else has the sheet open shows in its header, and a change anyone makes
+# appears in everyone's grid as it is saved.
+presence: true
+meta:
+  title: Expenses · Harbourline Studio
+  description: Every expense the team paid for, with its category, VAT and status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex min-h-12 flex-none flex-wrap items-center gap-3 border-b border-border bg-background px-5 py-2
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Expenses
+              # What one does with the whole sheet, beside its title: send in a
+              # receipt, print the rows in view, email the sheet to the
+              # accountant. Print and Email are drawn only for whoever may take
+              # the sheet out (the admin, see `permissions.export`).
+              - type: container
+                props:
+                  role: group
+                  aria-label: Sheet actions
+                  className: flex flex-wrap items-center gap-2
+                children:
+                  - type: link
+                    props:
+                      href: /submit-expense
+                      className: inline-flex h-8 items-center rounded-md border border-border px-3 text-sm hover:bg-accent hover:text-accent-foreground
+                    content: Submit an expense
+                  - type: button
+                    variant: outline
+                    size: sm
+                    content: Print
+                    action: { action: openPrint, table: expenses, view: all_expenses }
+                  - type: button
+                    variant: outline
+                    size: sm
+                    content: Email to accountant
+                    action: { action: openEmailExport, table: expenses, view: all_expenses }
+                  # The admin closes the month: both sheets freeze until the
+                  # review she raises is decided.
+                  - type: button
+                    size: sm
+                    content: Close the month
+                    visibility: { roles: [admin] }
+                    confirm: Freeze the expense and budget sheets for the month-end review? Nobody can change them until it is decided.
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/automations/close-the-month/trigger
+                      onSuccess:
+                        type: toast
+                        variant: success
+                        message: The month is under review. The sheets open again once it is decided.
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: expenses-toolbar
+              # The month-end review waiting for a decision, shown to the admin
+              # who decides it. While it waits nothing in the expense or budget
+              # sheets can be added or changed; Approve or Reject opens them
+              # again. The review email carries the same two links when the app
+              # can send mail, and this panel works without it.
+              - type: container
+                element: section
+                visibility: { roles: [admin] }
+                props:
+                  aria-label: Month-end review
+                  className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Month-end review
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: month-end-review
+                    dataSource:
+                      system:
+                        endpoint: /api/automations/approvals
+                        rowsKey: approvals
+                    columns:
+                      - { field: message, label: Review }
+                      - { field: requestedAt, label: Raised, format: relative-time }
+                      - type: actions
+                        label: Decision
+                        actions:
+                          - label: Approve
+                            icon: check
+                            confirm: Approve the month-end review? The expense and budget sheets open again.
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                              onSuccess:
+                                type: toast
+                                variant: success
+                                message: Review approved. The sheets are open again.
+                          - label: Reject
+                            icon: x
+                            variant: ghost
+                            confirm: Reject the month-end review? The expense and budget sheets open again for corrections.
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                              onSuccess:
+                                type: toast
+                                variant: success
+                                message: Review rejected. The sheets are open again for corrections.
+                    emptyMessage: No review waiting. Close the month when the expenses are in.
+              # The sheet itself, and the same rows laid on a timeline: one lane
+              # per person, each expense on its date. Both read the same rows,
+              # filtered by the toolbar above.
+              - type: tabs
+                panels:
+                  - { id: sheet, label: Sheet }
+                  - { id: timeline, label: Timeline }
+                children:
+                  - type: table
+                    showRowNumbers: true
+                    striped: true
+                    bordered: true
+                    dataSource:
+                      table: expenses
+                      bindTo: expenses-filter
+                      sharedFilter: {}
+                    columns:
+                      - { field: date, label: Date, frozen: true, editable: true }
+                      - { field: merchant, label: Merchant, editable: true }
+                      - { field: category, label: Category, editable: true }
+                      # The amount's text takes the ink the colour scale picks for
+                      # its fill, so it stays readable on the light fills in dark mode.
+                      - field: amount
+                        label: Amount
+                        editable: true
+                        format: currency
+                        align: right
+                        cellStyle:
+                          - when: { isNotEmpty: true }
+                            className: text-current
+                      - { field: vat_rate, label: VAT rate, editable: true }
+                      - { field: vat, label: VAT, format: currency, align: right }
+                      - { field: paid_by, label: Paid by, editable: true }
+                      - { field: status, label: Status, editable: true, width: 140 }
+                      - { field: to_repay, label: To repay, format: currency, align: right }
+                      - { field: billable, label: Rebill, editable: true }
+                      - { field: receipt, label: Receipt }
+                      # Read the supplier's PDF invoice of a row that has one: the
+                      # AI fills in its supplier, amount and date. The button waits
+                      # for the run (`await: true`), so its message says how it went.
+                      - type: actions
+                        label: Invoice
+                        actions:
+                          - label: Read the invoice
+                            variant: secondary
+                            visibleWhen: { field: receipt, isNotEmpty: true }
+                            action:
+                              type: automation
+                              name: read-an-invoice
+                              inputData: { recordId: $record.id }
+                              await: true
+                              onSuccess:
+                                toast:
+                                  message: The invoice is read. Its supplier, amount and date are now on the expense.
+                              onError:
+                                toast:
+                                  variant: error
+                                  message: The invoice could not be read. It needs a PDF with text in it, and an AI provider set up for the app (AI_PROVIDER).
+                      - { field: notes, label: Notes, visible: hidden }
+                    summary:
+                      - { field: date, function: count, label: Rows }
+                      - { field: amount, function: sum, label: Total }
+                      - { field: vat, function: sum, label: VAT }
+                      - { field: to_repay, function: sum, label: To repay }
+                    pagination:
+                      pageSize: 100
+                    onRowClick:
+                      action: openSheet
+                      component: expenses-record
+                    emptyMessage: No expenses yet.
+                    emptyDescription: Add the budget lines first, then type an expense into the blank row; or bring your spreadsheet in with sovrium import.
+                    noMatchMessage: No expenses match these filters.
+                  - type: timeline
+                    dataSource:
+                      table: expenses
+                    props:
+                      startField: date
+                      endField: date
+                      labelField: merchant
+                      groupBy: paid_by
+                      # An expense happens on one day: each is a marker on its
+                      # date with its merchant written beside it, laid out a day
+                      # per column.
+                      defaultZoom: day
+                      milestones: true
+              - $ref: ./_expenses-record.yaml

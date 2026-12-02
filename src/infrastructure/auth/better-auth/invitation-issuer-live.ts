@@ -23,9 +23,9 @@ export const InvitationIssuerLive: Layer.Layer<InvitationIssuer, never, Auth | D
     InvitationIssuer,
     Effect.gen(function* () {
       const auth = yield* Auth
-      const { client, dialect } = yield* Database
+      const database = yield* Database
       return InvitationIssuer.of({
-        store: invitationStoreOver(client, dialect.kind),
+        store: invitationStoreOver(database),
         engine: { createUser: (input) => createUserThrough(auth.api)(input) },
       })
     })

@@ -1,0 +1,70 @@
+# The orders by status, from Awaiting approval to Shipped. A wholesale order
+# waiting for an admin's decision sits in Awaiting approval, apart from the
+# New orders to pack. Drag a card to the next column once it is packed or
+# shipped; a card opens the order in the same drawer as the grid.
+name: orders-board
+path: /orders/board
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Orders board · Birch & Co
+  description: The orders by status, from new to shipped.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Orders board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: orders-toolbar
+              - type: kanban
+                dataSource:
+                  table: orders
+                  bindTo: orders-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: received_at, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No orders here.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.order_ref
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.customer_email
+                  footer:
+                    - { field: total, format: currency }
+                    - { field: channel, format: badge }
+                  onClick:
+                    action: openSheet
+                    component: orders-record
+              - $ref: ./_orders-record.yaml

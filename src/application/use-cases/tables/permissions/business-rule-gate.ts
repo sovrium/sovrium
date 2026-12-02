@@ -35,6 +35,7 @@ import { BusinessRuleViolationError, type BusinessRuleViolation } from '@/domain
 import { defaultLanguageTranslator } from '@/domain/models/app/languages/translation-resolver'
 import {
   bareRuleContext,
+  lockedFieldWriteViolations,
   ruleViolations,
   ruleWhensOf,
   rulesNeedLookups,
@@ -118,19 +119,25 @@ export type RuleJudgeScope = Omit<BusinessRuleGateInput, 'writes'>
 const refusalOf = (
   input: RuleJudgeScope,
   ctx: Parameters<typeof ruleViolations>[3]['ctx'],
-  writes: readonly RuleWrite[]
+  writes: readonly RuleWrite[],
+  judge: (write: RuleWrite) => ReturnType<typeof ruleViolations> = (write) =>
+    ruleViolations(
+      input.app,
+      input.tableName,
+      { role: input.userRole },
+      {
+        op: write.op,
+        existing: write.existing ?? {},
+        change: write.change,
+        ctx,
+      }
+    )
 ): Readonly<BusinessRuleViolationError> | undefined => {
   const { app, tableName } = input
-  const writer = { role: input.userRole }
   const told = toldTo(input)
   const violations: readonly BusinessRuleViolation[] = writes.flatMap((write) => {
     if (write.op !== 'create' && write.existing === undefined) return []
-    const judged = ruleViolations(app, tableName, writer, {
-      op: write.op,
-      existing: write.existing ?? {},
-      change: write.change,
-      ctx,
-    })
+    const judged = judge(write)
     return judged.map(told).map((violation) => ({
       ...violation,
       message: ruleMessageText(app, violation.message),
@@ -140,6 +147,16 @@ const refusalOf = (
   })
   return violations.length > 0 ? new BusinessRuleViolationError(tableName, violations) : undefined
 }
+
+/** The rule context a judgement of `tableName` reads: the lookups its rules name, read once. */
+const ruleContextOf = (input: RuleJudgeScope) =>
+  Effect.gen(function* () {
+    const table = findTableByName(input.app.tables, input.tableName)
+    const bare = bareRuleContext(input.userId, input.userRole)
+    return rulesNeedLookups(table)
+      ? yield* withWhenMatches(bare, ruleWhensOf(table), rowRuleScopeOf(table, input.app.tables))
+      : bare
+  })
 
 /**
  * The table's rules, ready to judge a write on the rows it changes — the
@@ -154,15 +171,38 @@ export const prepareRuleJudge = (
   writesOf: (rows: JudgedRows) => readonly RuleWrite[]
 ): Effect.Effect<InTransactionRuleJudge | undefined, never, DataSourceRepository> => {
   const { app, tableName } = input
-  const table = findTableByName(app.tables, tableName)
-  if (rulesOf(table).length === 0) return Effect.undefined
+  if (rulesOf(findTableByName(app.tables, tableName)).length === 0) return Effect.undefined
   return Effect.gen(function* () {
-    const bare = bareRuleContext(input.userId, input.userRole)
-    const ctx = rulesNeedLookups(table)
-      ? yield* withWhenMatches(bare, ruleWhensOf(table), rowRuleScopeOf(table, app.tables))
-      : bare
+    const ctx = yield* ruleContextOf(input)
     return (rows: JudgedRows) => refusalOf(input, ctx, writesOf(rows))
   }).pipe(Effect.withSpan('tables.prepare-rule-judge', { attributes: { tableName } }))
+}
+
+/**
+ * The refusal colours set by hand meet from the locks of the records they
+ * colour, each colour judged as a write of its field (`change` names the
+ * coloured fields): the refusal that write would get, or `undefined`.
+ */
+export const colourLockRefusal = (
+  input: RuleJudgeScope,
+  writes: readonly RuleWrite[]
+): Effect.Effect<BusinessRuleViolationError | undefined, never, DataSourceRepository> => {
+  const { app, tableName } = input
+  if (rulesOf(findTableByName(app.tables, tableName)).length === 0) return Effect.undefined
+  return Effect.map(ruleContextOf(input), (ctx) =>
+    refusalOf(input, ctx, writes, (write) =>
+      lockedFieldWriteViolations(
+        app,
+        tableName,
+        { role: input.userRole },
+        {
+          existing: write.existing ?? {},
+          fields: Object.keys(write.change),
+          ctx,
+        }
+      )
+    )
+  ).pipe(Effect.withSpan('tables.colour-lock-refusal', { attributes: { tableName } }))
 }
 
 /** Fail with the judge's refusal of `rows`, if it refuses them. */

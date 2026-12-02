@@ -2,11 +2,9 @@
 
 > The two triggers a person starts by using your app: authenticating, or submitting a form.
 
-Both are the usual entry point for onboarding, notification and CRM-sync workflows.
-
 ## Auth trigger
 
-Fires on an authentication lifecycle event.
+An auth trigger fires on a sign-up, a sign-in, an invitation accepted and the other events below.
 
 ```yaml
 automations:
@@ -35,29 +33,28 @@ automations:
 | `emailVerified`      | The address becomes verified                                                                                           | The account is updated later                                                                   |
 | `invitationAccepted` | An invited person sets their password through their invitation link                                                    | The link is invalid, expired, revoked or already used; the invitation is only sent             |
 
-A first sign-in that also creates the account (a first magic link, a first single sign-on) fires both `signUp` and `signIn`.
+Every event hands its actions `{{trigger.data.event}}` and `{{trigger.data.user.*}}` (`id`, `email`, `name`, `role`). It never hands a session, a link token or a password.
 
-Every event hands its actions `{{trigger.data.event}}` and `{{trigger.data.user.*}}` (`id`, `email`, `name`, `role`, …). It never hands them a session, a link token or a password: the run history keeps the trigger data, and reading a run must not let anyone sign in as the person it names.
+:::details When an auth trigger fires twice, or cannot be narrowed
 
-`events` is the trigger's **only** narrowing property. There is no way to restrict an auth trigger to a role, a domain or an OAuth provider in the trigger itself. Do that in the first action, with a filter gate.
+- A first sign-in that creates the account (a first magic link or single sign-on) fires both `signUp` and `signIn`.
+- `events` is the only narrowing property. To keep one role, domain or provider, start with a `filter` step.
+
+:::
 
 ### Accepting an invitation
 
-Sending an invitation creates the account, so `signUp` fires then, not when the person accepts. Accepting fires up to three events, always in this order:
+Sending an invitation creates the account and fires `signUp`. Accepting it fires `emailVerified` (for an unverified address), then `invitationAccepted`, then `signIn`. Onboard on `invitationAccepted`: `signIn` fires again at every sign-in.
 
-1. `emailVerified`, when the acceptance verifies an address that was not verified yet, since following the link proves the person reads that mailbox;
-2. `invitationAccepted`, once per invitation;
-3. `signIn`, when the acceptance opens their session.
-
-To onboard invited people, listen to `invitationAccepted` alone: `signIn` fires again at every later sign-in. Besides `{{trigger.data.user.*}}`, it hands its actions `{{trigger.data.role}}` (the role the account holds), `{{trigger.data.invitedBy.*}}` (`id`, `email`, `name` of whoever sent the invitation, empty when no sender was recorded) and `{{trigger.data.invitationCreatedAt}}` (when the invitation was sent).
+It adds `{{trigger.data.role}}`, `{{trigger.data.invitedBy.*}}` (`id`, `email`, `name`, empty when unknown) and `{{trigger.data.invitationCreatedAt}}`.
 
 ### `signUp` and `emailVerified` are not interchangeable
 
-Under `requireEmailVerification: true`, `signUp` fires for an account that cannot yet sign in. If a welcome message should only reach a real, reachable mailbox, trigger on `emailVerified` instead. Otherwise the first thing a mistyped address produces is a bounce.
+Under `requireEmailVerification: true`, `signUp` fires for an account that cannot sign in yet. Send a welcome on `emailVerified` so a mistyped address does not bounce it.
 
 ## Form trigger
 
-Fires when a top-level form is submitted.
+A form trigger fires when a top-level form is submitted. **Triggers Overview** covers `event: opened`.
 
 ```yaml
 forms:
@@ -79,13 +76,15 @@ automations:
 
 <!-- sovrium:options FormTriggerSchema -->
 
-`form` references a declared form's `name`, and the reference is cross-validated when the configuration is decoded: renaming a form breaks `sovrium validate` rather than leaving an automation that never fires again.
+`form` names a declared form, not a page path, so a form on several pages has one trigger. Values arrive at `{{trigger.data.<field>}}`. A signed-in submitter is at `{{trigger.user.*}}`, and the submission's language at `{{trigger.data.meta.language}}`.
 
-It is a form **name**, not a page path. A form reachable from several pages therefore has one trigger rather than one per route.
+:::details When a form trigger is refused or empty
 
-Submitted values arrive at `{{trigger.data.<field>}}`, keyed by form field name.
+- A `form` naming no declared form fails `sovrium validate`, so a rename cannot silently stop it.
+- An anonymous submitter has no `trigger.user`. A field named `user` lands under `{{trigger.data.*}}`.
+- `meta.language` is empty in an app that declares no languages.
 
-When the person who submits is signed in, the run knows who asked: `{{trigger.user.id}}`, `{{trigger.user.role}}`, `{{trigger.user.email}}` and `{{trigger.user.name}}`, the same shape a record trigger and a session webhook hand their runs, whether the form writes a table or only stores its submissions (`submitTo: { storeSubmission: true }`). A visitor who has not signed in has no `trigger.user`: each of the four reads empty. The submitted values cannot set it: a field named `user` lands under `{{trigger.data.*}}`.
+:::
 
 ```yaml
 automations:
@@ -96,11 +95,11 @@ automations:
         type: email
         operator: send
         props:
-          to: ops@atelier-marceau.fr
+          to: ops@example.com
           subject: 'Access request from {{trigger.user.name}}'
           body: '{{trigger.user.name}} ({{trigger.user.email}}) asks for access: {{trigger.data.reason}}'
 ```
 
 ### Which half of the submission to use
 
-A form trigger runs the automation **independently** of the submission's reply. Work that must finish before the submitter sees a response belongs in the form's own success handling instead; work whose latency the submitter should not pay for belongs here.
+The submitter does not wait for the automation. Work that must finish before they see the reply belongs in the form's own `onSuccess`.

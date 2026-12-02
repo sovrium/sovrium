@@ -36,12 +36,14 @@ export function gridWriteGates(
   readonly canCreate: boolean | undefined
   readonly canUpdate: boolean | undefined
   readonly canDelete: boolean | undefined
+  readonly canExport: boolean | undefined
 } {
   const stamps = componentProps as
     | {
         readonly _canCreate?: boolean
         readonly _canUpdate?: boolean
         readonly _canDelete?: boolean
+        readonly _canExport?: boolean
       }
     | undefined
   const closed = component.readOnly === true
@@ -49,6 +51,8 @@ export function gridWriteGates(
     canCreate: closed || everyColumnLocked(component.columns) ? false : stamps?._canCreate,
     canUpdate: closed ? false : stamps?._canUpdate,
     canDelete: closed ? false : stamps?._canDelete,
+    // Export selected, a copy and a print: the CSV export's audience (`permissions.export`).
+    canExport: stamps?._canExport,
   }
 }
 

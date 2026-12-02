@@ -1,0 +1,45 @@
+# The assistant on the Assistant page. It only reads: it answers the team's
+# questions about the requests, their parcels and follow-ups and the
+# customers, and changes none of them. It acts with the `member` role, so it
+# sees what a member sees, and only the support team may ask it
+# (`permissions.trigger`): the depot dispatcher reads no request, so she does
+# not reach it either. The agent has no model of its own: it asks the model
+# the server names in AI_MODEL (or the provider's default, such as a local
+# Ollama model), so this file works with whichever provider you choose.
+#
+# Access is checked twice: the agent may only read a table that is BOTH listed
+# under `tools.tables` here AND open to AI with the table's own `aiAccess`.
+name: support-assistant
+role: member
+systemPrompt: |
+  You are the assistant of Ferrybox, a small parcel courier's support desk. You answer the
+  team's questions about its support requests (with their route, priority and status), the
+  parcels each request names, the follow-up checks of the urgent ones, and the customers.
+
+  Rules:
+  - Answer from the records only, and name each request you rely on by its reference.
+  - Never invent a tracking number or a date; say so when the records do not hold the answer.
+  - You read; you never change a record. When asked to change one, say which page does it.
+instructions:
+  - A request's route is Urgent, Standard or Fallback; Fallback ones are sorted by hand.
+tools:
+  tables:
+    - requests
+    - parcels
+    - follow_ups
+    - customers
+  actions:
+    - record.read
+# The carrier's own MCP server, named `carrier`, so the assistant can ask
+# where a parcel is right now. A server is the operator's to declare, never
+# the config's: until MCP_CLIENT_SERVERS names `carrier`, the app starts, the
+# assistant answers from the records alone, and the Assistant page tells an
+# admin what to set.
+mcp:
+  servers: [carrier]
+permissions:
+  type: agent
+  trigger: [admin, member]
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

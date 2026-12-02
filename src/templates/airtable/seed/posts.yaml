@@ -1,0 +1,87 @@
+# Nine posts over the next six weeks: two out, three scheduled, two drafts and
+# two ideas without a date, which keeps them off the calendar. Each carries a
+# picture from seed/assets/, the cover of its card in the post gallery.
+records:
+  - key: post-1
+    fields:
+      title: 'Winter menu launch'
+      images: ['@asset:winter-loaves.avif']
+      status: Scheduled
+      channels: [Newsletter, Instagram]
+      publish_on: '{{today+4d}}'
+      author: '@user:noah.lindqvist@fernhill.example'
+      brief: '<p>The three winter loaves, photographed at Larch Street.</p>'
+      related_deal: '@deals.larch-winter'
+  - key: post-2
+    fields:
+      title: 'A morning at the oven'
+      images: ['@asset:morning-oven.avif']
+      status: Published
+      channels: [Instagram]
+      publish_on: '{{today-9d}}'
+      author: '@user:noah.lindqvist@fernhill.example'
+      brief: '<p>Short video: the 4 a.m. bake, start to finish.</p>'
+  - key: post-3
+    fields:
+      title: 'Stockist spotlight: Copper Kettle'
+      images: ['@asset:copper-kettle.avif']
+      status: Published
+      channels: [Newsletter, LinkedIn]
+      publish_on: '{{today-3d}}'
+      author: '@user:camille.renaud@fernhill.example'
+      brief: '<p>Why Elsa and Rémi renewed, in their words.</p>'
+      related_deal: '@deals.copper-renewal'
+  - key: post-4
+    fields:
+      title: 'New: rye and walnut'
+      images: ['@asset:rye-walnut.avif']
+      status: Draft
+      channels: [Instagram, Website]
+      publish_on: '{{today+11d}}'
+      author: '@user:noah.lindqvist@fernhill.example'
+      brief: '<p>Launch post for the new loaf. Needs the price list.</p>'
+  - key: post-5
+    fields:
+      title: 'Holiday order deadlines'
+      images: ['@asset:holiday-calendar.avif']
+      status: Scheduled
+      channels: [Newsletter, Website]
+      publish_on: '{{today+8d}}'
+      author: '@user:camille.renaud@fernhill.example'
+      brief: '<p>Last order dates for the holiday weeks, by delivery zone.</p>'
+  - key: post-6
+    fields:
+      title: 'Behind the croissant'
+      images: ['@asset:croissant.avif']
+      status: Draft
+      channels: [Instagram]
+      publish_on: '{{today+16d}}'
+      author: '@user:noah.lindqvist@fernhill.example'
+      brief: '<p>Lamination in three photos.</p>'
+      related_deal: '@deals.larch-croissant'
+  - key: post-7
+    fields:
+      title: 'Hotel breakfast, done right'
+      images: ['@asset:hotel-breakfast.avif']
+      status: Idea
+      channels: [LinkedIn]
+      author: '@user:camille.renaud@fernhill.example'
+      brief: '<p>A case for fresh bread at the buffet; pitch to hotel buyers.</p>'
+      related_deal: '@deals.quai-buffet'
+  - key: post-8
+    fields:
+      title: 'Meet the team'
+      images: ['@asset:team.avif']
+      status: Idea
+      channels: [Instagram, LinkedIn]
+      author: '@user:noah.lindqvist@fernhill.example'
+      brief: '<p>One baker a week, for a month.</p>'
+  - key: post-9
+    fields:
+      title: 'January price list'
+      images: ['@asset:price-list.avif']
+      status: Scheduled
+      channels: [Newsletter]
+      publish_on: '{{today+22d}}'
+      author: '@user:camille.renaud@fernhill.example'
+      brief: '<p>The new price list, with the two loaves that change.</p>'

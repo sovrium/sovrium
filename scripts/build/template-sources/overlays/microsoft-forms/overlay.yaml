@@ -1,0 +1,14 @@
+# The open alternative to the forms tool of an office suite, used as an
+# internal requests desk: staff sign in and ask for time off or equipment,
+# a short onboarding check is scored from the right answers, and a manager
+# approves or declines each request from one list. Built on the shared forms
+# archetype.
+archetype: forms
+name: 'Microsoft Forms alternative'
+description: 'Meridian: staff requests, a manager approval list and a scored check.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'approvals']
+importFrom: [microsoft-forms]
+substitutions:
+  'Forms App': 'Meridian Desk'
+  'forms-app': 'meridian-desk'

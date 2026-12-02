@@ -5,86 +5,22 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { APPROVAL_LOCK_SQLSTATE, triggerAbortClassOf } from './approval-lock-error'
+import { declaredTriggerOriginOf } from './declared-trigger-error'
+import { LINK_CAPACITY_SQLSTATE, namesLinkCapacityColumn } from './link-capacity-error'
+import type {
+  CallerInputRejectionClass,
+  ConstraintViolationClass,
+  DriverFailure,
+} from './constraint-violation-error'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
-/**
- * Constraint classes that Sovrium maps to a DISTINCT HTTP status.
- *
- * Closed on purpose: `sanitizeError` maps this union with
- * `satisfies Record<ConstraintViolationClass, ErrorCode>`, so adding a member
- * here fails to compile until the new class is given a status. That is the
- * whole point — the previous heuristic silently answered "unique constraint"
- * for anything carrying a constraint name, and silently answered nothing at
- * all on SQLite.
- */
-export type ConstraintViolationClass =
-  'unique' | 'check' | 'foreign-key' | 'still-referenced' | 'not-null'
-
-/**
- * THE client-safe wording for each constraint class. One table, no second copy.
- *
- * Never derived from the driver's own message: SQLite echoes the CHECK
- * expression and the `<table>.<column>` a NOT NULL rejection names, Postgres
- * echoes the constraint name, and drizzle wraps both in `Failed query: <SQL>
- * params: <bound values>` — all of which disclose schema, and the last of which
- * also replays the caller's own submitted values (standing rule S4).
- *
- * It lives in the DOMAIN rather than beside the HTTP sanitizer because "what may
- * we tell a client about a constraint failure" is a policy about the failure,
- * not about the transport. Two layers need it: the API boundary answers with it
- * when a driver failure reaches `sanitizeError`, and the batch write path — which
- * catches the driver error deep inside a transaction, where it must convert to a
- * typed failure immediately — answers with it there. Only the HTTP STATUS for
- * each class stays in the presentation layer.
- *
- * `satisfies Record<ConstraintViolationClass, string>` is load-bearing: adding a
- * constraint class fails to compile until it has been given wording, so a new
- * class can never fall through to echoing the driver.
- */
-export const CONSTRAINT_MESSAGES = {
-  unique: 'Resource already exists',
-  check: 'A submitted value is not allowed by this resource',
-  'foreign-key': 'A submitted value references a resource that does not exist',
-  'still-referenced': 'This record is still linked from other records',
-  'not-null': 'A required value is missing',
-} satisfies Record<ConstraintViolationClass, string>
-
-/**
- * Ways the database rejects the CALLER'S OWN INPUT — a field that does not
- * exist, or a literal it cannot parse into the column's type.
- *
- * Split out of the driver bucket because collapsing them into "infrastructure"
- * pages the operator for ordinary bad input: scanners and bots posting garbage
- * into record-id path segments produce `22P02` indefinitely, and every one of
- * those was an alertable 500. These are client errors and map to 400.
- *
- * They are NOT 404. Answering "not found" for an unparseable id would restore
- * exactly the disguise this module exists to remove — the fault stops being
- * reported as OUR failure without pretending the resource is absent.
- */
-export type CallerInputRejectionClass = 'undefined-column' | 'data-exception'
-
-/**
- * Where a thrown value came from, relative to the database driver.
- *
- * - `constraint` — the driver rejected the statement against a declared rule,
- *   and we recognise WHICH rule. Caller error.
- * - `caller-input` — the driver rejected the caller's own field name or value.
- *   Caller error (400), not an operator fault.
- * - `operator` — the driver raised, and it is not the caller's fault (dropped
- *   table, connection loss, resources exhausted) OR we do not recognise the
- *   code at all. This MUST surface as 500 so monitoring alerts, and must never
- *   be disguised as a 404. The unmatched-code DEFAULT lands here deliberately:
- *   an unknown failure belongs on the safe, alertable side.
- * - `application` — the value never came from the driver at all. It is one of
- *   Sovrium's own semantic failures (absent record, permission denial, empty
- *   payload) and the caller decides what it means.
- */
-export type DriverFailure =
-  | { readonly origin: 'constraint'; readonly violation: ConstraintViolationClass }
-  | { readonly origin: 'caller-input'; readonly rejection: CallerInputRejectionClass }
-  | { readonly origin: 'operator' }
-  | { readonly origin: 'application' }
+export {
+  CONSTRAINT_MESSAGES,
+  type CallerInputRejectionClass,
+  type ConstraintViolationClass,
+  type DriverFailure,
+} from './constraint-violation-error'
 
 /** Structural view of any error-like node in a `cause` chain. */
 interface DriverErrorLike {
@@ -116,6 +52,8 @@ const POSTGRES_SQLSTATE_CONSTRAINTS = {
   '23503': 'foreign-key',
   '23505': 'unique',
   '23514': 'check',
+  [LINK_CAPACITY_SQLSTATE]: 'link-capacity', // a relationship's `maxPerTarget` trigger
+  [APPROVAL_LOCK_SQLSTATE]: 'approval-lock', // a record frozen by a waiting approval
 } satisfies Record<string, ConstraintViolationClass>
 
 /**
@@ -134,6 +72,8 @@ const SQLITE_RESULT_CODE_CONSTRAINTS = {
   SQLITE_CONSTRAINT_NOTNULL: 'not-null',
   SQLITE_CONSTRAINT_PRIMARYKEY: 'unique',
   SQLITE_CONSTRAINT_UNIQUE: 'unique',
+  // Every trigger abort carries this code; only a `maxPerTarget` message is a link-capacity one.
+  SQLITE_CONSTRAINT_TRIGGER: 'link-capacity',
 } satisfies Record<string, ConstraintViolationClass>
 
 /**
@@ -197,6 +137,29 @@ export const readSqlState = (node: DriverErrorLike): string | undefined =>
     (candidate): candidate is string =>
       typeof candidate === 'string' && SQLSTATE_PATTERN.test(candidate)
   )
+
+/**
+ * The database's code for a failure, for a log line naming nothing the statement carried:
+ * the SQLSTATE on PostgreSQL, the result code name on SQLite (`SQLITE_CONSTRAINT_CHECK`).
+ */
+export const driverErrorCodeOf = (error: unknown): string | undefined => {
+  const chain = collectCauseChain(error)
+  const sqlState = chain.map(readSqlState).find((code) => code !== undefined)
+  return sqlState ?? chain.map(sqliteResultCode).find((code) => code !== undefined)
+}
+const sqliteResultCode = (node: DriverErrorLike): string | undefined =>
+  typeof node.code === 'string' && node.code.startsWith('SQLITE_') ? node.code : undefined
+
+/**
+ * `true` when the database REFUSED a write, which retrying would not change: a
+ * constraint (SQLSTATE class `23`), an operator's own `RAISE` (`P0001`), or a SQLite
+ * constraint or trigger abort (`SQLITE_CONSTRAINT*`). A lost connection, a deadlock,
+ * a serialization failure or `SQLITE_BUSY` is transient, and is not one.
+ */
+export const isDatabaseRefusal = (error: unknown): boolean => {
+  const code = driverErrorCodeOf(error) ?? ''
+  return code.startsWith('23') || code === 'P0001' || code.startsWith('SQLITE_CONSTRAINT')
+}
 
 /**
  * PostgreSQL SQLSTATEs that mean "the CALLER sent this".
@@ -289,11 +252,14 @@ const DIALECT_DRIVER_MARKERS = {
       node.name === 'SQLiteError' || (asCode(node)?.startsWith('SQLITE_') ?? false),
     constraintOf: (node) => {
       const code = asCode(node)
-      return code === undefined
-        ? undefined
-        : (SQLITE_RESULT_CODE_CONSTRAINTS as Record<string, ConstraintViolationClass | undefined>)[
-            code
-          ]
+      const violation =
+        code === undefined
+          ? undefined
+          : (
+              SQLITE_RESULT_CODE_CONSTRAINTS as Record<string, ConstraintViolationClass | undefined>
+            )[code]
+      // A trigger abort is ours only when its message is one of ours.
+      return violation === 'link-capacity' ? triggerAbortClassOf(node.message) : violation
     },
     callerInputOf: (node) => {
       const code = asCode(node)
@@ -355,16 +321,15 @@ function firstMarkerHit<T>(
  *
  * TOTAL by construction: every input lands in exactly one `DriverFailure` arm.
  *
- * Order is the contract. A recognised constraint wins over a caller-input
- * rejection (a CHECK failure is a declared-rule violation, not a parse error),
- * and both win over the bare "came from a driver" test. Unrecognised driver
- * codes fall to `operator` — an alertable 500 — rather than to a guessed
- * caller-input or constraint class: misreporting an operator fault as a client
- * error is the failure mode this module exists to prevent, in both directions.
+ * Order is the contract: a declared trigger's failure first (`declared-trigger-error.ts`), then
+ * a recognised constraint over a caller-input rejection (a CHECK failure breaks a declared rule),
+ * both over the bare "came from a driver" test. Unrecognised driver codes fall to `operator`, an
+ * alertable 500, never a guessed class: misreporting a fault either way is what this prevents.
  */
 export function classifyDriverFailure(error: unknown): DriverFailure {
   const chain = collectCauseChain(error)
-
+  const inTrigger = declaredTriggerOriginOf(error, readSqlState)
+  if (inTrigger !== undefined) return inTrigger
   const violation = firstMarkerHit(chain, (markers, node) => markers.constraintOf(node))
   if (violation === 'foreign-key' && isStillReferenced(chain)) {
     return { origin: 'constraint', violation: 'still-referenced' }
@@ -425,6 +390,7 @@ function sourceNamesColumn(source: string, column: string): boolean {
     CHECK_CONSTRAINT_SUFFIXES.some((suffix) => source.includes(`check_${column}_${suffix}`)) ||
     source.includes(`_${column}_fkey`) ||
     source.endsWith(`_${column}_fk`) ||
+    namesLinkCapacityColumn(source, column) ||
     NULL_COLUMN_PATTERNS.some((pattern) => pattern.exec(source)?.[1] === column)
   )
 }

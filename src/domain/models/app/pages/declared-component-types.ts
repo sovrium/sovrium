@@ -26,6 +26,15 @@ import type { ComponentTreeSource, Templates } from './component-tree-has-type'
  * a node the renderer may draw whose type is unknown here, and the caller then
  * compiles the whole built-in corpus rather than guess.
  *
+ * Not every `component` string names a template. An overlay opener —
+ * `{ action: 'openSheet', component }` on a row, a card or a button,
+ * `{ action: 'openDialog', component }` on a menu item — names the `id` (or
+ * `props.id`) of a sheet or dialog declared in the config, which the renderer
+ * mounts closed and opens on the event. Opening it draws that node and nothing
+ * else, and that node is already swept wherever it is declared, so a reference
+ * that resolves to a declared node adds no type. One that names nothing the
+ * app declares — neither a node id nor a template — stays `'all'`: fail safe.
+ *
  * The walk is a sweep of every property at any depth, not a typed traversal:
  * a component type can sit under a key this module has never heard of
  * (`card.children`, a column's render), and a sweep that reads `type` wherever
@@ -43,17 +52,30 @@ import type { ComponentTreeSource, Templates } from './component-tree-has-type'
  * one non-string property the walk has to see, since it is a node whose type
  * cannot be read.
  */
-type Found = { readonly key: string; readonly value: unknown }
+type Found = {
+  readonly key: string
+  readonly value: unknown
+  /** The object the property sits on: an opener's action, a node, a template. */
+  readonly holder: Readonly<Record<string, unknown>>
+}
 
 /** Every property of interest at any depth of `node` — see {@link Found}. */
 const propertiesIn = (node: unknown): readonly Found[] => {
   if (Array.isArray(node)) return node.flatMap(propertiesIn)
   if (node === null || typeof node !== 'object') return []
-  return Object.entries(node).flatMap(([key, value]) => [
-    ...(key === 'type' || typeof value === 'string' ? [{ key, value }] : []),
+  const holder = node as Readonly<Record<string, unknown>>
+  return Object.entries(holder).flatMap(([key, value]) => [
+    ...(key === 'type' || typeof value === 'string' ? [{ key, value, holder }] : []),
     ...(typeof value === 'object' ? propertiesIn(value) : []),
   ])
 }
+
+/** The actions whose `component` names an overlay's id, not a template. */
+const OVERLAY_OPENERS: ReadonlySet<unknown> = new Set(['openSheet', 'openDialog'])
+
+/** Whether `found` is the `component` of an overlay opener — see {@link OVERLAY_OPENERS}. */
+const isOverlayReference = ({ key, value, holder }: Found): boolean =>
+  key === 'component' && typeof value === 'string' && OVERLAY_OPENERS.has(holder['action'])
 
 /**
  * The `type` literals among `found` — or `undefined` when one cannot be read:
@@ -69,10 +91,42 @@ const typesIn = (found: readonly Found[]): ReadonlySet<string> | undefined => {
   return literals.length === types.length ? new Set(literals) : undefined
 }
 
-/** The template names `found` references — every `$ref` and string `component`. */
+/**
+ * The template names `found` references — every `$ref` and string `component`,
+ * except an overlay opener's, which names a node id ({@link overlayIdsIn}).
+ */
 const referencesIn = (found: readonly Found[]): readonly string[] =>
-  found.flatMap(({ key, value }) =>
-    (key === '$ref' || key === 'component') && typeof value === 'string' ? [value] : []
+  found.flatMap((entry) =>
+    (entry.key === '$ref' || entry.key === 'component') &&
+    typeof entry.value === 'string' &&
+    !isOverlayReference(entry)
+      ? [entry.value]
+      : []
+  )
+
+/** The ids `found`'s overlay openers name. */
+const overlayReferencesIn = (found: readonly Found[]): readonly string[] =>
+  found.flatMap((entry) =>
+    isOverlayReference(entry) && typeof entry.value === 'string' ? [entry.value] : []
+  )
+
+/**
+ * The id of every typed node in `found` — `props.id`, else `id`, the order the
+ * renderer reads an overlay's id in. A node's `type` property is what marks its
+ * holder as a node rather than a field or an option.
+ */
+const overlayIdsIn = (found: readonly Found[]): ReadonlySet<string> =>
+  new Set(
+    found.flatMap(({ key, holder }) => {
+      if (key !== 'type') return []
+      const { props } = holder
+      const ownId =
+        props !== null && typeof props === 'object'
+          ? (props as { readonly id?: unknown }).id
+          : undefined
+      const id = ownId ?? holder['id']
+      return typeof id === 'string' && id !== '' ? [id] : []
+    })
   )
 
 /** The names of every template in `templates`. */
@@ -84,18 +138,29 @@ const templateNamesOf = (templates: Templates): ReadonlySet<string> =>
     })
   )
 
+/** What a reference may resolve to: a template's name, or a declared node's id. */
+type Resolvable = {
+  readonly names: ReadonlySet<string>
+  readonly ids: ReadonlySet<string>
+}
+
 /**
  * The component types one component list declares — the list's own nodes plus
  * the bodies of every template it places — or `'all'` when a reference does
  * not resolve or a type cannot be read.
+ *
+ * An overlay opener resolves against the ids declared ANYWHERE in the app, not
+ * only in this list: an opener inside a template body names a sheet the page
+ * placing it declares, and whichever list holds that sheet sweeps its types.
  */
 const declaredIn = (
   items: readonly unknown[],
   templates: Templates,
-  names: ReadonlySet<string>
+  { names, ids }: Resolvable
 ): ReadonlySet<string> | 'all' => {
   const found = propertiesIn([...items, ...placedTemplatesOf(items, templates)])
   if (referencesIn(found).some((name) => !names.has(name))) return 'all'
+  if (overlayReferencesIn(found).some((id) => !ids.has(id) && !names.has(id))) return 'all'
   return typesIn(found) ?? 'all'
 }
 
@@ -114,11 +179,14 @@ export const collectDeclaredComponentTypes = (
   app: ComponentTreeSource
 ): ReadonlySet<string> | 'all' => {
   const templates: Templates = app.components ?? []
-  const names = templateNamesOf(templates)
   const lists = [...(app.pages ?? []).map((page) => page.components ?? []), templates]
+  const resolvable: Resolvable = {
+    names: templateNamesOf(templates),
+    ids: overlayIdsIn(propertiesIn(lists)),
+  }
   return lists.reduce<ReadonlySet<string> | 'all'>((acc, items) => {
     if (acc === 'all') return acc
-    const declared = declaredIn(items, templates, names)
+    const declared = declaredIn(items, templates, resolvable)
     return declared === 'all' ? 'all' : new Set([...acc, ...declared])
   }, new Set<string>())
 }

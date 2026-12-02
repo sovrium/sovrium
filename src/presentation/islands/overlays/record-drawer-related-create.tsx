@@ -73,6 +73,7 @@ export function RelatedCreateForm({
           disabled={false}
           onChange={onChange}
           error={fieldErrors[entry.name]}
+          values={values}
         />
       ))}
       {refusal.kind === 'failed' && (

@@ -28,7 +28,7 @@
  * speaks the same operator catalog as field visibility.
  */
 
-import { evaluateVisibleWhen, type FieldValue } from './visible-when-evaluator'
+import { evaluateVisibleWhen, type ConditionValues } from './visible-when-evaluator'
 import type { VisibleWhenCondition } from './visible-when'
 
 /**
@@ -64,10 +64,7 @@ export const getDeclaredSteps = (form: Readonly<FormShape>): ReadonlyArray<FormS
  * step with no `visibleWhen` is always visible. Mirrors the per-field
  * `isFieldVisible` helper inside `submit-form.ts`.
  */
-export const isStepVisible = (
-  step: Readonly<FormStepShape>,
-  values: Readonly<Record<string, FieldValue>>
-): boolean => {
+export const isStepVisible = (step: Readonly<FormStepShape>, values: ConditionValues): boolean => {
   if (step.visibleWhen === undefined) return true
   return evaluateVisibleWhen(step.visibleWhen, values)
 }
@@ -80,7 +77,7 @@ export const isStepVisible = (
  */
 export const getVisibleSteps = (
   form: Readonly<FormShape>,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): ReadonlyArray<FormStepShape> =>
   getDeclaredSteps(form).filter((step) => isStepVisible(step, values))
 
@@ -107,7 +104,7 @@ export const findStep = (form: Readonly<FormShape>, stepId: string): FormStepSha
 export const resolveNextStepId = (
   form: Readonly<FormShape>,
   fromStepId: string,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): string | undefined => {
   const fromStep = findStep(form, fromStepId)
   if (fromStep === undefined) return undefined
@@ -134,8 +131,27 @@ export const resolveNextStepId = (
  */
 export const collectFieldsInSkippedSteps = (
   form: Readonly<FormShape>,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): ReadonlySet<string> => {
   const skipped = getDeclaredSteps(form).filter((step) => !isStepVisible(step, values))
   return new Set<string>(skipped.flatMap((step) => Array.from(step.fields)))
+}
+
+/**
+ * The steps a respondent walks with these answers, first to last: from the
+ * first visible step, each step's `goToWhen`, else the next visible step, as
+ * the advance endpoint resolves it. A jump into a hidden step, or back onto a
+ * step already walked, ends the path. Feeds the progress line ("Step 2 of 2"
+ * when a jump passes a step over).
+ */
+export const stepPathOf = (
+  form: Readonly<FormShape>,
+  values: ConditionValues
+): readonly string[] => {
+  const walk = (stepId: string | undefined, path: readonly string[]): readonly string[] => {
+    const step = stepId === undefined ? undefined : findStep(form, stepId)
+    if (step === undefined || path.includes(step.id) || !isStepVisible(step, values)) return path
+    return walk(resolveNextStepId(form, step.id, values), [...path, step.id])
+  }
+  return walk(getVisibleSteps(form, values)[0]?.id, [])
 }

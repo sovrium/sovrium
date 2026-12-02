@@ -1,0 +1,92 @@
+# Who signs in, and how.
+#
+# Answering a form needs no account, except the staff referral. Reading the
+# answers does: they belong to the team that asked. So nobody signs themselves
+# up: the first administrator comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and everyone
+# else is added by an admin with `sovrium admin create <email>`.
+#
+# Roles, from the most to the least trusted:
+# - `admin` runs hiring: she also deletes records and approves a hire;
+# - `member` is a café lead: reads every answer, moves candidates on,
+#   interviews;
+# - `accountant` (custom) prepares the payroll: he reads the accepted offers
+#   only, on his own page /new-hires, and must use a second factor before he
+#   opens anything;
+# - `viewer` (built in) is a café owner: she reads the applications and the
+#   pipeline in full, the team's comments on candidates included; references,
+#   offer answers, interviews and tasks stay with the hiring team. She edits
+#   nothing and writes no comment.
+#
+# Each table's `permissions.read` lists who reads it, so a reference stays
+# between the referee and the hiring team, as the reference form promises.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# (from the sign-in code page opened with no sign-in pending, for one) lands
+# here rather than on a page this app does not serve.
+loginPage: /sign-in
+# After signing in, a person goes to the Summary at /, which sends each role
+# on to its own page: the hiring team and the café owners stay on the
+# Summary, the accountant goes to /new-hires. The same happens whenever he
+# opens / later, from a bookmark or an old link. Roles are matched in the
+# order below, so the built-in ones come first.
+landingPath: /
+
+roles:
+  - name: admin
+    defaultLanding: /
+  - name: member
+    defaultLanding: /
+  - name: viewer
+    defaultLanding: /
+  - name: accountant
+    label: Accountant
+    description: Prepares the payroll of new hires. Must sign in with a second factor.
+    level: 20
+    defaultLanding: /new-hires
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    requireEmailVerification: false
+  # A link mailed to the address signs a person in without a password: the
+  # staff referral uses it, so a referral always comes from a proved address.
+  - type: magicLink
+
+# Single sign-on through the cafés' own identity provider. Replace the two
+# addresses with your provider's. Its signing certificate is read from the
+# environment (HARBOR_SSO_CERT, see `.env.example`); while it is empty the
+# provider is off and the sign-in page offers email only.
+sso:
+  - id: harbor
+    type: saml
+    label: Sign in with SSO
+    allowSignUp: false
+    saml:
+      entityId: https://jobs.harborandco.example/saml
+      entryPoint: https://idp.harborandco.example/saml/sso
+      cert: $env.HARBOR_SSO_CERT
+
+# A member may mint her own API key on /security for a script that reads the
+# records API (`x-api-key` header). The key carries her role, so it reads
+# exactly what she reads, and stops working the moment she revokes it.
+apiKeys: true
+
+# An authenticator app as a second factor, for every account that wants one.
+# The accountant role must enrol before it reads anything: payroll details
+# are the most sensitive data the app holds.
+twoFactor:
+  issuer: Harbor & Co
+  backupCodes: true
+  required:
+    enrolPage: /security
+    roles: [accountant]
+
+# Groups cut across roles. The Interviewers read the interview notes kept on
+# each candidate (see config/tables/candidates.yaml); who belongs to the
+# group is decided at runtime, by an admin in the console's Users page.
+groups:
+  - name: interviewers
+    label: Interviewers
+    description: The people who interview candidates and read the interview notes.

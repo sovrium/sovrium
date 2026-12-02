@@ -1,0 +1,10 @@
+# One application opened in place: every answer in the form's order, the CV,
+# the source the link carried and the fit score. Save writes a correction
+# back; an admin also finds Delete under More actions. `?record=<id>` opens
+# it directly.
+type: sheet
+id: application_responses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: application_responses

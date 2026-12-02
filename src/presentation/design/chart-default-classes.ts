@@ -63,8 +63,9 @@
  *                   Beyond the seven-part vocabulary, but the CHART target
  *                   table has a row for each and they are paint like the rest;
  *                   leaving them inline would defeat the whole exercise.
- *   - LEGEND      — the `<ul>` strip, on either of its two axes
- *   - LEGENDCHIP  — one clickable series entry, plus its colour swatch
+ *
+ * The LEGEND strip and its chips live in the sibling
+ * `chart-legend-default-classes.ts`.
  *
  * The tick labels, the grid rules and the hover callout are painted by shadcn's
  * chart container and its tooltip (`islands/parts/chart-primitives.tsx`), not
@@ -74,8 +75,7 @@
  *
  * The canvas draws its axis titles at **9px**, which has no rung on
  * `PLATFORM_TYPE_LADDER`, so they are taken to the nearest rung, `text-2xs`
- * (10/14) — a deliberate, named +1px divergence. The legend chip's 11px is an
- * exact rung (`text-xs`).
+ * (10/14) — a deliberate, named +1px divergence.
  *
  * ## Colour mapping (wave-level, see the R-D target table §0)
  *
@@ -321,79 +321,3 @@ export const CHART_TONE_STYLE: Readonly<
  * keeps only its width and gives up the 2:1 ratio and the 10rem floor.
  */
 export const CHART_FIXED_BODY = 'relative h-full w-full'
-
-// ──────────────────────────────────────────────────────────────────────────────
-// LEGEND (the `<ul>` strip beside the chart body)
-// ──────────────────────────────────────────────────────────────────────────────
-
-// Two axes, because the strip runs along whichever edge of the plot it occupies.
-// The canvas draws a 14px gap between chips laid in a ROW (`top` / `bottom`,
-// centred over the plot) and a 6px gap between chips STACKED in a column
-// (`left` / `right`), where the chips read as a list rather than as a strip.
-//
-// The column axis was left unmodelled while the shell stacked every legend above
-// the body regardless of what was declared — a parameter no caller could reach
-// would have read as capability that existed. `legend.position` is a real
-// placement now, so both axes are reachable and both are declared here.
-//
-// No padding of its own: the shell's `px-3 py-2.5` is the card's inset, and the
-// legend's old `px-2 py-1` doubled it on the top edge.
-const CHART_LEGEND_ROW = 'flex flex-wrap justify-center gap-3.5'
-
-// `shrink-0` so a side legend keeps its content width and the plot absorbs the
-// squeeze instead — the body is the element with a `min-w-0` escape hatch.
-const CHART_LEGEND_COLUMN = 'flex flex-col shrink-0 gap-1.5'
-
-/**
- * Compute the default className for the legend `<ul>`. `column` is the stacked
- * form used when the legend sits to the left or the right of the plot; the
- * default is the horizontal strip used above and below it.
- *
- * The `chart-legend` locator hook stays in the JSX — it is identity, not paint,
- * and specs select on it (`[class*="legend"]`).
- */
-export const computeChartLegendClasses = ({
-  column = false,
-}: {
-  column?: boolean
-} = {}): string => (column ? CHART_LEGEND_COLUMN : CHART_LEGEND_ROW)
-
-// ──────────────────────────────────────────────────────────────────────────────
-// LEGENDCHIP (one series entry + its swatch)
-// ──────────────────────────────────────────────────────────────────────────────
-
-const CHART_LEGEND_CHIP = [
-  // canvas: inline-flex, align-items:center, gap:6px
-  'inline-flex items-center gap-1.5',
-  // canvas 11px → the `text-xs` rung (11/16), exact. Was `text-md` (14).
-  'text-xs',
-  // canvas `#565656` (`prose`) → `muted-foreground` per the R-D colour mapping
-  'text-muted-foreground',
-].join(' ')
-
-const CHART_LEGEND_CHIP_HIDDEN = 'opacity-40'
-
-/**
- * Compute the default className for a legend entry's `<button>`. The `hidden`
- * axis is real: clicking a chip toggles its series off the canvas, and the chip
- * dims to show which series are currently suppressed.
- */
-export const computeChartLegendChipClasses = ({
-  hidden = false,
-}: {
-  hidden?: boolean
-} = {}): string => (hidden ? `${CHART_LEGEND_CHIP} ${CHART_LEGEND_CHIP_HIDDEN}` : CHART_LEGEND_CHIP)
-
-const CHART_LEGEND_CHIP_SWATCH = [
-  // canvas: 10px box, `flex:none`. Was `size-3` (12px).
-  'inline-block size-2.5 shrink-0',
-  // canvas `border-radius:2px` → the `radius-sm` rung, exact. Was `rounded-sm`.
-  `rounded-[${v('radius-sm', T.radiusSm)}]`,
-].join(' ')
-
-/**
- * Compute the default className for the colour swatch inside a legend chip.
- * Carries no colour: the series paint is a per-series runtime value and arrives
- * as an inline `backgroundColor`.
- */
-export const computeChartLegendChipSwatchClasses = (): string => CHART_LEGEND_CHIP_SWATCH

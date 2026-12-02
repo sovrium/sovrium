@@ -11,6 +11,7 @@ import { AiClassifyActionSchema } from './classify'
 import { AiExtractActionSchema } from './extract'
 import { AiGenerateActionSchema } from './generate'
 import { AiTranscribeActionSchema } from './transcribe'
+import { AiTranslateActionSchema } from './translate'
 
 /**
  * AI Action — union of all AI/LLM operators
@@ -21,12 +22,13 @@ export const AiActionSchema = Schema.Union([
   AiExtractActionSchema,
   AiTranscribeActionSchema,
   AiAgentActionSchema,
+  AiTranslateActionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'AiAction',
     title: 'AI Action',
     description:
-      'AI operations: text generation, classification, structured extraction, audio transcription, and agent task delegation',
+      'AI operations: text generation, classification, structured extraction, audio transcription, agent task delegation, and record translation',
   })
 )
 

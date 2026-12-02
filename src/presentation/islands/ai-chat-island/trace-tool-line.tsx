@@ -82,6 +82,8 @@ const HeldDecision = ({
 }: DecisionProps & { readonly approvalId: string }): ReactElement => (
   <span className="flex gap-1.5">
     <button
+      data-slot="button"
+      data-size="sm"
       type="button"
       data-testid="chat-approve"
       disabled={busy}
@@ -91,6 +93,8 @@ const HeldDecision = ({
       {labels.approve}
     </button>
     <button
+      data-slot="button"
+      data-size="sm"
       type="button"
       data-testid="chat-deny"
       disabled={busy}

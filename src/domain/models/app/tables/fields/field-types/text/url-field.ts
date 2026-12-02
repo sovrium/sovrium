@@ -13,7 +13,7 @@ import { BaseFieldSchema } from '../base-field'
  *
  * Text field with URL format validation. Stores web addresses (URLs) and validates
  * them against standard URL format rules. Supports http://, https://, and other
- * protocols. Can be marked as required, unique, or indexed. URL validation ensures
+ * protocols. Can be marked as required or unique. URL validation ensures
  * data integrity and prevents malformed URLs from being stored. URLs are stored
  * as plain text strings and can be used for links, API endpoints, and web resources.
  *
@@ -32,7 +32,6 @@ import { BaseFieldSchema } from '../base-field'
  *   type: 'url',
  *   required: true,
  *   unique: false,
- *   indexed: true,
  *   default: 'https://example.com'
  * }
  * ```
@@ -63,7 +62,6 @@ export const UrlFieldSchema = BaseFieldSchema.pipe(
         type: 'url',
         required: true,
         unique: false,
-        indexed: true,
       },
       {
         id: 2,

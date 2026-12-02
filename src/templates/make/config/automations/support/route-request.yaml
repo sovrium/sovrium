@@ -1,0 +1,302 @@
+# A support request takes exactly one route. The help form POSTs each request
+# here; the workflow looks the customer up, writes the request, sends it down
+# one route, hands its parcels to write-parcels, and keeps the customer's
+# entry up to date.
+#
+# Read it top to bottom, one step after another:
+#
+# 1. Two triggers. The webhook: POST a JSON body (`ref`, `email`, `name`,
+#    `subject`, `category`, `priority`, and `parcels`, a list of
+#    `{ tracking, status }`) to
+#      /api/automations/route-request/webhook
+#    with the header `Authorization: Bearer <REQUESTS_WEBHOOK_TOKEN>`. A
+#    request without the token is refused with a 401 and runs nothing. The
+#    body must be JSON: a body that is not answers 500, and its run stops at
+#    the second condition below, writing nothing.
+#    And `by-hand`, so an admin can try a change on a request of his own
+#    without the help form: `POST /api/automations/route-request/trigger`
+#    with the same body, read at the same place. Mark it `"test": true` and it
+#    stops at the first step, writing nothing.
+# 2. Two conditions: the help form's test requests (`"test": true`) stop
+#    there, as a success, and so does a body with no reference, email or
+#    subject, a body that was not JSON included.
+# 3. The customer is read from Customers, by email, before anything is
+#    decided: their plan is one of the things the router looks at.
+# 4. The request is written to Requests, and a code step works out its check
+#    digit from the digits of its reference.
+# 5. The router. Each route has a filter, and the last one has none: it is
+#    the fallback, for a request no filter caught.
+#
+#    `mode: first-match` runs the routes in the order they are written and
+#    stops at the first whose filter holds, so a request takes exactly one
+#    route, and the fallback runs only when no other route did. That is what
+#    you expect if you think of a router as a row of doors tried in turn.
+#    `mode: all-matching` runs every route whose filter holds, one after the
+#    other; with it, an urgent billing request would run both the urgent and
+#    the standard route. A workflow `sovrium import` brings in from a router
+#    arrives all-matching: switch it to first-match where the order matters.
+#
+#    The urgent route writes three follow-up checks a day apart (a repeat),
+#    waits five seconds, so a request whose customer writes again at once is
+#    read whole, then emails the support lead.
+# 6. A commit. From here on, a step that fails undoes what the run wrote
+#    after this point (`onFailure: rollback`), newest first, and keeps what it
+#    wrote before: the request, its route and its follow-ups stay, for the
+#    team to answer, whatever happens to its parcels.
+# 7. The parcels are handed to write-parcels, a workflow of its own that this
+#    one calls and waits for. It writes each parcel and answers how many it
+#    wrote; that count is kept on the request. A parcel it cannot write fails
+#    the call, and this run fails with it: log-failure writes it to Failures,
+#    once, under this workflow.
+# 8. The customer's entry is written: created the first time an address
+#    writes in, updated after that, with their number of requests, the last
+#    one and its route.
+#
+# A request typed in by an agent, or imported from a CSV, never passes here:
+# complete-request routes it with the same filters.
+name: route-request
+label: New request → route
+description: Route each support request the help form POSTs, hand its parcels to write-parcels, and keep the customer's entry.
+enabled: true
+onFailure: rollback
+triggers:
+  - name: help-form
+    type: webhook
+    method: POST
+    auth:
+      type: bearer
+      token: $env.REQUESTS_WEBHOOK_TOKEN
+  - name: by-hand
+    type: manual
+actions:
+  - name: skipTestRequests
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{default trigger.data.body.test false}}'
+            operator: notEquals
+            value: true
+      onFalse: stop
+  # A body with no reference, email or subject (one that was not JSON
+  # included, which arrives empty) is not a request: the run stops here, as
+  # skipped, and nothing is written.
+  - name: skipIncomplete
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{default trigger.data.body.ref ""}}'
+            operator: isNotEmpty
+          - field: '{{default trigger.data.body.email ""}}'
+            operator: isNotEmpty
+          - field: '{{default trigger.data.body.subject ""}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: findCustomer
+    type: record
+    operator: list
+    props:
+      table: customers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.body.email}}'
+      limit: 1
+  - name: createRequest
+    type: record
+    operator: create
+    props:
+      table: requests
+      data:
+        request_ref: '{{trigger.data.body.ref}}'
+        customer_email: '{{trigger.data.body.email}}'
+        subject: '{{trigger.data.body.subject}}'
+        category: '{{trigger.data.body.category}}'
+        priority: '{{trigger.data.body.priority}}'
+        source: Help form
+        received_at: '{{now}}'
+  # The digits of the reference added up, modulo 10: FB-2046 gives 2. A code
+  # step returns an object; its keys are read as {{checkDigit.result.<key>}}.
+  # (A key named `result` would hide the whole answer from later steps.)
+  - name: checkDigit
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        ref: '{{trigger.data.body.ref}}'
+      code: |
+        async function execute(context) {
+          const digits = String(context.inputData.ref).replace(/[^0-9]/g, '')
+          const sum = digits.split('').reduce((total, digit) => total + Number(digit), 0)
+          return { digit: sum % 10 }
+        }
+  - name: saveCheckDigit
+    type: record
+    operator: update
+    props:
+      table: requests
+      id: '{{createRequest.result.id}}'
+      data:
+        check_digit: '{{checkDigit.result.digit}}'
+  - name: route
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        # Priority 4 or 5, or any request from a Business customer.
+        - name: Urgent
+          condition:
+            logic: or
+            conditions:
+              - field: '{{default trigger.data.body.priority 0}}'
+                operator: greaterThanOrEqual
+                value: 4
+              - field: '{{default findCustomer.records.0.plan "Standard"}}'
+                operator: equals
+                value: Business
+          actions:
+            - name: markUrgent
+              type: record
+              operator: update
+              props:
+                table: requests
+                id: '{{createRequest.result.id}}'
+                data:
+                  route: Urgent
+            # Three checks, a day apart: {{loop.item}} counts the repetitions
+            # from 1, so check 1 is due today, check 3 the day after tomorrow.
+            - name: planFollowUps
+              type: loop
+              operator: repeat
+              props:
+                times: 3
+                actions:
+                  - name: writeFollowUp
+                    type: record
+                    operator: create
+                    props:
+                      table: follow_ups
+                      data:
+                        request_ref: '{{trigger.data.body.ref}}'
+                        check_number: '{{loop.item}}'
+                        due_on: '{{formatDate (addDays (now) loop.index) "yyyy-MM-dd"}}'
+            - name: pauseBeforeTelling
+              type: delay
+              operator: wait
+              props:
+                duration: 5s
+            - name: tellSupportLead
+              type: email
+              operator: send
+              props:
+                to: yan.moreau@ferrybox.example
+                subject: 'Urgent request: {{trigger.data.body.ref}}'
+                body: |
+                  <p>{{trigger.data.body.ref}} from {{trigger.data.body.email}}:
+                  {{trigger.data.body.subject}}. It is in Requests, on the Urgent view, with three
+                  follow-ups planned.</p>
+        # The two categories the agents answer from the usual replies.
+        - name: Standard
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.category}}'
+                operator: in
+                value: [Delivery, Billing]
+          actions:
+            - name: markStandard
+              type: record
+              operator: update
+              props:
+                table: requests
+                id: '{{createRequest.result.id}}'
+                data:
+                  route: Standard
+        # No condition: the fallback, for whatever the routes above let pass.
+        - name: Fallback
+          actions:
+            - name: markFallback
+              type: record
+              operator: update
+              props:
+                table: requests
+                id: '{{createRequest.result.id}}'
+                data:
+                  route: Fallback
+            - name: askSomeoneToSort
+              type: email
+              operator: send
+              props:
+                to: yan.moreau@ferrybox.example
+                subject: 'To sort by hand: {{trigger.data.body.ref}}'
+                body: |
+                  <p>{{trigger.data.body.ref}} matched no route ("{{trigger.data.body.category}}",
+                  priority {{trigger.data.body.priority}}). It is in Requests, on the Fallback view.</p>
+  - name: keepRequest
+    type: flow
+    operator: commit
+    props: {}
+  # A call hands its input over as text, so the list of parcels goes as JSON
+  # text, URL-encoded so it stays text on the way, which write-parcels reads
+  # back into a list. A code step receives a lone `{{…}}` reference as the
+  # value itself, the list here.
+  - name: packParcels
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        parcels: '{{trigger.data.body.parcels}}'
+      code: |
+        async function execute(context) {
+          const parcels = Array.isArray(context.inputData.parcels) ? context.inputData.parcels : []
+          return { json: encodeURIComponent(JSON.stringify(parcels)) }
+        }
+  - name: writeParcels
+    type: automation
+    operator: call
+    props:
+      name: write-parcels
+      mode: sync
+      inputData:
+        ref: '{{trigger.data.body.ref}}'
+        parcels: '{{packParcels.result.json}}'
+  - name: saveParcelCount
+    type: record
+    operator: update
+    props:
+      table: requests
+      id: '{{createRequest.result.id}}'
+      data:
+        parcels: '{{writeParcels.result.written}}'
+  - name: countRequests
+    type: record
+    operator: aggregate
+    props:
+      table: requests
+      filter:
+        conditions:
+          - field: customer_email
+            operator: equals
+            value: '{{trigger.data.body.email}}'
+      aggregations:
+        - { field: request_ref, op: count }
+  - name: rememberCustomer
+    type: record
+    operator: upsert
+    props:
+      table: customers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.body.email}}'
+      data:
+        email: '{{trigger.data.body.email}}'
+        name: '{{trigger.data.body.name}}'
+        requests: '{{countRequests.rows.0.request_ref_count}}'
+        last_request_at: '{{now}}'
+        last_route: '{{at route.matched 0}}'

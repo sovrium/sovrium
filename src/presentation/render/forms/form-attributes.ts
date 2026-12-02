@@ -6,7 +6,16 @@
  */
 
 import { SUBMISSION_SURFACE_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
+import type { ResolvedFormField } from './form-resolved-field'
 import type { Form } from '@/domain/models/app/forms'
+
+/**
+ * A field the browser posts as a file. A form offering one is drawn
+ * `multipart/form-data`, so a post made without script carries the bytes
+ * picked, not the file's name alone; any other form keeps its URL-encoded post.
+ */
+const offersFile = (field: Pick<ResolvedFormField, 'inputElement'>): boolean =>
+  field.inputElement === 'file' || field.inputElement === 'file-multi'
 
 /**
  * Build the `<form>` element attribute set.
@@ -38,19 +47,24 @@ export function buildFormAttributes(
     readonly action?: string | undefined
     /** The page's language, in an app that declares languages: a translatable answer is filed under it. */
     readonly lang?: string | undefined
-  }
+    /** The earlier submission the page starts from (`?from=`): the server reads it again. */
+    readonly from?: string | undefined
+  },
+  fields: ReadonlyArray<Pick<ResolvedFormField, 'inputElement'>> = []
 ): Readonly<Record<string, string>> {
   const { embed, embedded, lockPrefill } = flags
   // An embed names its surface: it decides the ledger write (`storesSubmission`).
   const params = new URLSearchParams([
     ...(embedded ? [[SUBMISSION_SURFACE_PARAM, 'embed']] : []),
     ...(flags.lang === undefined ? [] : [['lang', flags.lang]]),
+    ...(flags.from === undefined ? [] : [['from', flags.from]]),
   ])
   const query = params.size === 0 ? '' : `?${params.toString()}`
   return {
     method: 'POST',
     action: flags.action ?? `/api/forms/${form.name}/submissions${query}`,
     'data-form-name': form.name,
+    ...(fields.some(offersFile) ? { encType: 'multipart/form-data' } : {}),
     ...(embed ? { 'data-embed': 'true' } : {}),
     ...(lockPrefill ? { 'data-inline-prefill': 'locked' } : {}),
   } as Readonly<Record<string, string>>

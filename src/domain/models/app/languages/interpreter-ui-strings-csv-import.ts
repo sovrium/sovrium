@@ -96,5 +96,10 @@ export const CSV_IMPORT_UI_STRINGS: Readonly<Record<string, Readonly<Record<stri
     fr: '{count} enregistrements ignorés (doublons)',
   },
   'csvImport.failed': { en: '{count} records failed', fr: '{count} enregistrements en échec' },
+  /** The error report's reason for a row never sent because the server stopped the import. */
+  'csvImport.busyRow': {
+    en: 'Not imported: the server was busy. Import this row again later.',
+    fr: 'Non importée : le serveur était occupé. Importez cette ligne plus tard.',
+  },
   'csvImport.errorReport': { en: 'Download error report', fr: 'Télécharger le rapport d’erreurs' },
 }

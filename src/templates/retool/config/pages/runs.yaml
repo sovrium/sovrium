@@ -1,0 +1,87 @@
+# Every run of every workflow, newest first: how it ended, when, how long it
+# took and the error of a run that failed. A row opens the run step by step,
+# each step's input and output, in the admin console.
+#
+# The platform keeps these runs in the app's own database, for 90 days unless
+# the server sets SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS; 36500 keeps them for
+# as long as the server lives. Admins only, since a run carries the data its
+# steps read.
+name: runs
+path: /runs
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Run history · Alder & Pine Supply
+  description: Every run of every workflow, with how it ended and why.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.run-history'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  aria-label: '$t:ui.runs'
+                dataSource:
+                  system:
+                    endpoint: /api/admin/automations/runs
+                    rowsKey: items
+                    idKey: id
+                    totalKey: total
+                    pollIntervalMs: 15000
+                columns:
+                  - { field: automationLabel, label: '$t:ui.workflow', frozen: true }
+                  - { field: triggerLabel, label: '$t:ui.trigger' }
+                  # The status the run stored, in the words of this app.
+                  - field: status
+                    label: '$t:ui.status'
+                    # A run that did not finish reads in the destructive colour,
+                    # so a failure stands out of a column of successes.
+                    cellStyle:
+                      - {
+                          when: { in: [failed, exhausted, timed-out, completed-with-errors] },
+                          className: font-medium text-destructive,
+                        }
+                    valueLabels:
+                      completed: Succeeded
+                      completed-with-errors: Partly failed
+                      failed: Failed
+                      exhausted: Failed after retries
+                      timed-out: Timed out
+                      skipped: Stopped by a condition
+                      cancelled: Cancelled
+                      rejected: Rejected
+                      queued: Queued
+                      running: Running
+                      waiting-approval: Waiting for approval
+                      waiting-delay: Waiting
+                  - { field: startedAt, label: '$t:ui.started', format: day-relative-time }
+                  - { field: durationMs, label: '$t:ui.duration', format: duration, align: right }
+                  - { field: error, label: '$t:ui.error', truncate: true }
+                pagination:
+                  pageSize: 25
+                onRowClick:
+                  type: navigate
+                  path: /_admin/runs/$record.id
+                emptyMessage: '$t:ui.no-run-yet'
+                emptyDescription: '$t:ui.a-run-appears-here-each-time-a-workflow-starts-f'

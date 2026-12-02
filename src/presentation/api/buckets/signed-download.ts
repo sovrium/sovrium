@@ -11,7 +11,7 @@
  */
 
 import { Effect } from 'effect'
-import { type BucketBinding } from '@/application/ports/services/storage-service'
+import { StorageService, type BucketBinding } from '@/application/ports/services/storage-service'
 import {
   probeStoredFile,
   readRecordedFile,
@@ -24,10 +24,11 @@ import { resolveSignBucket } from '@/application/use-cases/buckets/signed-url-mi
 import {
   inferMimeFromKey,
   isFramablePreviewKey,
-  isInlineSafeImageKey,
+  servedDisposition,
 } from '@/domain/kernel/identity/mime-types'
 import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
+import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
@@ -60,14 +61,13 @@ function stripUuidPrefix(key: string): string {
  * Build the Content-Disposition header value, through the one builder that
  * escapes an uploaded name for a header (`buildContentDisposition`).
  *
- * SECURITY (Finding #2): only RASTER images (png/jpeg/gif/webp) are served
- * `inline` — they carry no active content. SVG (and any non-raster / active
- * type) is forced to `attachment` so a browser never renders it in a document
- * context where embedded `<script>` could run. Mirrors the main download path.
+ * SECURITY (Finding #2): a file is `inline` only when its STORED type and its
+ * name both say a raster image (`servedDisposition`), so markup named `.png`,
+ * an SVG or any other type is an `attachment` and never renders in a document
+ * context where it could act.
  */
-function buildSignedContentDisposition(path: string): string {
-  const disposition = isInlineSafeImageKey(path) ? 'inline' : 'attachment'
-  return buildContentDisposition(fileNameOf(path), disposition)
+function buildSignedContentDisposition(path: string, storedType: string): string {
+  return buildContentDisposition(fileNameOf(path), servedDisposition(path, storedType))
 }
 
 /** The name a served object is saved or shown under: its key's last segment, unprefixed. */
@@ -86,9 +86,14 @@ function fileNameOf(path: string): string {
  * origin's own pages, under the same `default-src 'none'`. A link signed for
  * download, or an inline link to any other type, is never framable.
  */
-function servedHeaders(path: string, display: SignedUrlDisplay | undefined): HeadersInit {
-  const base = { 'Content-Type': inferMimeFromKey(path), 'X-Content-Type-Options': 'nosniff' }
-  if (display === 'inline' && isFramablePreviewKey(path)) {
+function servedHeaders(
+  path: string,
+  display: SignedUrlDisplay | undefined,
+  storedType: string
+): Readonly<Record<string, string>> {
+  const base = { 'Content-Type': storedType, 'X-Content-Type-Options': 'nosniff' }
+  // Framed only when the name AND the stored (judged) type say PDF.
+  if (display === 'inline' && isFramablePreviewKey(path) && storedType === 'application/pdf') {
     return {
       ...base,
       'Content-Disposition': buildContentDisposition(fileNameOf(path), 'inline'),
@@ -98,10 +103,19 @@ function servedHeaders(path: string, display: SignedUrlDisplay | undefined): Hea
   }
   return {
     ...base,
-    'Content-Disposition': buildSignedContentDisposition(path),
+    'Content-Disposition': buildSignedContentDisposition(path, storedType),
     'Content-Security-Policy': UNTRUSTED_FILE_CSP,
   }
 }
+
+/** The type the catalogue recorded for `path` when it was stored; the key's suffix only for a file with no row. */
+const storedTypeOf = (path: string, bucket: BucketBinding) =>
+  typeof bucket === 'string'
+    ? Effect.map(
+        Effect.flatMap(StorageService, (storage) => storage.catalogFacts([path], bucket)),
+        (facts) => facts.get(path)?.contentType ?? inferMimeFromKey(path)
+      )
+    : Effect.succeed(inferMimeFromKey(path))
 
 /** Download `path` via the StorageService and stream it back to the client. */
 function streamSignedDownload(
@@ -114,18 +128,15 @@ function streamSignedDownload(
   if (isChatAttachmentKey(path)) return notFound(c, 'File not found')
   return runHandlerEffect(
     c,
-    Effect.match(readRecordedFile(path, bucket), {
+    Effect.match(Effect.all([readRecordedFile(path, bucket), storedTypeOf(path, bucket)]), {
       onFailure: (failure) => {
         const { cause } = failure as { readonly cause?: unknown }
         return isNotFoundError(cause)
           ? notFound(c, 'File not found')
           : c.json(storageErrorBody('Download failed', 'STORAGE_ERROR'), 500)
       },
-      onSuccess: (bytes) =>
-        new Response(Uint8Array.from(bytes), {
-          status: 200,
-          headers: servedHeaders(path, display),
-        }),
+      onSuccess: ([bytes, storedType]) =>
+        rangedFileResponse(c.req.header('Range'), bytes, servedHeaders(path, display, storedType)),
     })
   )
 }

@@ -11,6 +11,7 @@ import { DataSourceRepository } from '@/application/ports/repositories/tables/da
 import { getManyToManyFieldSpecs } from '@/application/use-cases/tables/many-to-many-fields'
 import { storedRowOf } from '@/application/use-cases/tables/record-stored-row'
 import { readManyToManyLinks } from '@/application/use-cases/tables/to-many-link-reads'
+import { withSavedLanguage } from '@/domain/models/app/languages/saved-language-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildSyntheticSession } from './build-guest-session'
@@ -129,12 +130,10 @@ const hydrateUserFields = (input: {
     const { app, tableName, record, userId } = input
     const fieldNames = singleUserFieldNames(app, tableName)
     if (fieldNames.length === 0) return record
-
     const comments = yield* CommentRepository
     const session = buildSyntheticSession(userId ?? '')
 
-    // Resolve each single-user field id → user object, then fold the resolved
-    // entries into a fresh record immutably (no in-place mutation).
+    // Each single-user field id resolved to the person, folded into a fresh record.
     const overlay = yield* hydrateFields(fieldNames, (fieldName) =>
       Effect.gen(function* () {
         const value = record[fieldName]
@@ -146,7 +145,8 @@ const hydrateUserFields = (input: {
             .pipe(logHydrationFailure('user field', { 'sovrium.field.name': fieldName }))
         )
         if (metaResult._tag === 'Failure' || !metaResult.success) return undefined
-        return [fieldName, withHydratedId({ ...metaResult.success }, value)] as const
+        const person = withSavedLanguage(app.languages, metaResult.success)
+        return [fieldName, withHydratedId(person, value)] as const
       })
     )
     return overlay === undefined ? record : { ...record, ...overlay }

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Flow Stop Action (type: flow, operator: stop)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * and optionally produce output data for the caller.
  */
 export const FlowStopActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('flow').pipe(
     Schema.annotate({
       description: "Constant value 'flow' for type discrimination in discriminated unions",

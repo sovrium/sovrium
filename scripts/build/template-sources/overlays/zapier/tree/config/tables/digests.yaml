@@ -1,0 +1,59 @@
+# One row per morning digest the morning-digest workflow sends: the day it
+# covers, how many orders and how much they came to, and who it went to. The
+# email leaves; this row stays, so last month's figures are one page away.
+id: 2
+name: digests
+label: Digest
+labelPlural: Digests
+fields:
+  - id: 1
+    name: day
+    label: Day
+    type: date
+    required: true
+  # The day in one line, as the email's subject reads it. Declared first of
+  # the text fields, it is also the title of the digest's drawer.
+  - id: 7
+    name: headline
+    label: Headline
+    type: single-line-text
+  - id: 2
+    name: orders
+    label: Orders
+    type: integer
+  - id: 3
+    name: revenue
+    label: Revenue
+    type: currency
+    currency: EUR
+    precision: 2
+  - id: 4
+    name: sent_to
+    label: Sent to
+    type: email
+  # One line about the day, written by the AI model in morning-digest.
+  - id: 5
+    name: summary
+    label: Summary
+    type: single-line-text
+  # The paper mill's new items since the last digest, from its RSS feed.
+  - id: 6
+    name: supplier_news
+    label: New from the mill
+    type: long-text
+
+views:
+  - id: all_digests
+    name: All digests
+    isDefault: true
+    sorts:
+      - { field: day, direction: desc }
+
+# The workflow writes the digests; members read them; an admin adds or
+# deletes one by hand.
+# A viewer, who only reads the orders, does not see them.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

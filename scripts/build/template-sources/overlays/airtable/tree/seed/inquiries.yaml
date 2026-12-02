@@ -1,0 +1,29 @@
+# What the public form has received: two new, one already called back.
+records:
+  - key: inquiry-1
+    fields:
+      received: '{{today-4d 16:20}}'
+      business: 'Maison Brioche'
+      name: Sophie Lambert
+      email: sophie@maison-brioche.example
+      city: Lyon
+      message: 'Two dozen baguettes a day, and pastries on weekends.'
+      status: New
+  - key: inquiry-2
+    fields:
+      received: '{{today-1d 09:05}}'
+      business: 'Le Petit Comptoir'
+      name: Karim Mansour
+      email: karim@petit-comptoir.example
+      city: Grenoble
+      message: 'A sandwich bread for our lunch counter.'
+      status: New
+  - key: inquiry-3
+    fields:
+      received: '{{today-6d 11:40}}'
+      business: 'Alpage Lodge'
+      name: Anna Keller
+      email: anna@alpage-lodge.example
+      city: Chamonix
+      message: 'Breakfast breads for a 30-room lodge, December to April.'
+      status: Contacted

@@ -6,15 +6,8 @@
  */
 
 import { useState } from 'react'
-import {
-  FILTER_BAR_ADD_CLASSES,
-  FILTER_BAR_ANCHOR_CLASSES,
-  FILTER_BAR_POPOVER_PLACEMENT_CLASSES,
-  FILTER_BAR_ROW_CLASSES,
-} from '@/presentation/design/filter-bar-default-classes'
-import { computePopoverContentClasses } from '../overlays/popover-default-classes'
-import { AddGlyph } from './add-glyph'
-import { ConditionBuilder } from './condition-builder'
+import { FILTER_BAR_ROW_CLASSES } from '@/presentation/design/filter-bar-default-classes'
+import { AddFilter } from './add-filter'
 import { FilterChip } from './filter-chip'
 import { OnlineChoice, type OnlineChoiceLabels, type OnlineChoiceValue } from './online-choice'
 import { useFilterBarState } from './use-filter-bar-state'
@@ -72,66 +65,6 @@ interface FilterBarIslandProps {
 }
 
 const NO_FIELDS: readonly FilterBarField[] = [] // a bar of only the Online / Offline choice
-
-const POPOVER_CLASSES = `${computePopoverContentClasses()} ${FILTER_BAR_POPOVER_PLACEMENT_CLASSES}`
-
-/**
- * The add control and the condition builder it opens, on the popover surface
- * under it. The popover is drawn in the bar rather than portalled, so the
- * builder stays inside the bar's own markup.
- */
-function AddFilter({
-  label,
-  strings,
-  fields,
-  open,
-  addRef,
-  onToggle,
-  onApply,
-}: {
-  readonly label: string
-  readonly strings: Strings
-  readonly fields: readonly FilterBarField[]
-  readonly open: boolean
-  readonly addRef: RefObject<HTMLButtonElement | null>
-  readonly onToggle: () => void
-  readonly onApply: (condition: FilterBarCondition) => void
-}): ReactElement {
-  return (
-    <span className={FILTER_BAR_ANCHOR_CLASSES}>
-      <button
-        ref={addRef}
-        type="button"
-        onClick={onToggle}
-        aria-haspopup="dialog"
-        aria-expanded={open ? 'true' : 'false'}
-        data-slot="button"
-        data-variant="outline"
-        data-size="sm"
-        data-icon="inline-start"
-        className={FILTER_BAR_ADD_CLASSES}
-      >
-        <AddGlyph />
-        {label}
-      </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-label={label}
-          data-slot="popover-content"
-          data-open=""
-          className={POPOVER_CLASSES}
-        >
-          <ConditionBuilder
-            fields={fields}
-            strings={strings}
-            onApply={onApply}
-          />
-        </div>
-      )}
-    </span>
-  )
-}
 
 /**
  * The applied conditions, then the add control.

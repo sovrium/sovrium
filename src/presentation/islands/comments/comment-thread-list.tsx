@@ -17,6 +17,8 @@ import type { CommentsListResponse } from './comment-thread-types'
 export interface CommentListProps {
   readonly comments: CommentsListResponse['comments']
   readonly currentUserId?: string
+  /** Whether the reader may write in the thread: Reply is offered only then. */
+  readonly mayWrite?: boolean
   readonly currentUserIsAdmin?: boolean
   readonly threading: boolean
   readonly isSaving: boolean
@@ -44,7 +46,7 @@ function renderItem(
   } = props
   const isAuthor = Boolean(currentUserId && comment.userId === currentUserId)
   const isTopLevel = comment.parentCommentId === null
-  const canReply = threading && isTopLevel && Boolean(currentUserId)
+  const canReply = threading && isTopLevel && Boolean(currentUserId) && props.mayWrite !== false
   const replyCount = isTopLevel
     ? props.comments.filter((c) => c.parentCommentId === comment.id).length
     : undefined

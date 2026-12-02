@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=patient-intake-responses-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20intake&newSheet=patient_intake_responses-edit&searchLabel=&searchPlaceholder=Search%20intakes&table=patient_intake_responses&toolbarLabel=Intake%20controls
+name: patient-intake-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Intake controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search intakes
+    props:
+      aria-label: Search intakes
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: patient-intake-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: patient_intake_responses
+      field: status
+    publishes:
+      bindTo: patient-intake-responses-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: patient-intake-responses-filter
+    fieldsFrom:
+      table: patient_intake_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: patient-intake-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/patient_intake_responses/export?format=csv
+          filename: patient_intake_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: patient-intake-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: patient_intake_responses
+      - type: button
+        label: New intake
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: patient-intake-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: patient_intake_responses-edit

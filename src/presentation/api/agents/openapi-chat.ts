@@ -55,7 +55,9 @@ export const aiChatGroup: StaticGroupSpec = {
         422: errorResponse(
           'A part names a picture, and the model is not declared able to read images'
         ),
-        429: errorResponse('Chat rate limit exceeded'),
+        429: errorResponse(
+          'Chat rate limit exceeded, or the member has spent her allowance with the agent for the period (code MEMBER_AI_LIMIT, with resetsAt)'
+        ),
         500: errorResponse('AI provider error'),
         503: errorResponse('AI provider unavailable'),
       },
@@ -78,6 +80,9 @@ export const aiChatGroup: StaticGroupSpec = {
         404: errorResponse('AI is not enabled, or a part names an upload that is not the caller’s'),
         422: errorResponse(
           'A part names a picture, and the model is not declared able to read images'
+        ),
+        429: errorResponse(
+          'Chat rate limit exceeded, or the member has spent her allowance with the agent for the period (code MEMBER_AI_LIMIT, with resetsAt)'
         ),
       },
     },

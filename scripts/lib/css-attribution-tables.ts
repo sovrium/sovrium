@@ -44,6 +44,7 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   'signature-pad': ['signature-pad', 'signature-pad-flow'],
   tree: ['tree'],
   map: ['map'],
+  spreadsheet: ['spreadsheet'],
   kanban: ['kanban'],
   'event-calendar': ['event-calendar'],
   gallery: ['gallery'],
@@ -57,7 +58,6 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
     'sidebar-groups',
     'sidebar-badge',
     'sidebar-disclosure',
-    'sidebar-current',
     'sidebar-drawer',
     'collapsible',
   ],
@@ -66,7 +66,7 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   'code-editor': ['code-editor'],
   'date-range-picker': ['date-range-picker'],
   'filter-bar': ['filter-bar'],
-  form: ['crud-form', 'auth-form', 'form-field'],
+  form: ['crud-form', 'auth-form', 'form-field', 'signature-pad-form', 'booking-picker'],
   tabs: ['tabs', 'crud-form'],
   'ai-chat': ['ai-chat'],
   dialog: ['dialog'],
@@ -76,6 +76,8 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   accordion: ['accordion'],
   collapsible: ['collapsible'],
   'message-scroller': ['message-scroller', 'reply-thread'],
+  // A `message` with replies draws its summary as a `reply-thread` host (`reply-summary.tsx`).
+  message: ['reply-thread'],
   questionnaire: ['questionnaire'],
   calendar: ['calendar'],
   checkbox: ['checkbox'],
@@ -104,22 +106,109 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   'date-picker': ['date-picker'],
   'search-input': ['search-input'],
   comments: ['comments', 'comment-count'],
-  button: ['open-import'],
+  // A `crud` delete button is a `crud-form` host (`crud-delete-button-renderer`),
+  // an `openEmailExport` button an `open-email-export` host, and a page AI button
+  // (`openAiSummary`, `openAiDrafts`) an `ai-chat` host, whose island draws its panel.
+  button: ['open-import', 'open-email-export', 'crud-form', 'ai-chat'],
 }
 
 /**
  * Islands every page may mount regardless of its components → CORE.
- * `form-field` is not one: it is mounted only by a server-rendered form — a
- * hosted form's own page, or a form a page or a dialog embeds — so it rides the
- * `form` type, which the compiler counts as declared whenever the app declares
- * `forms` (`resolveNativeFreeCandidates`).
+ * `form-field` is not one, nor is a form's `signature-pad-form`: each is mounted
+ * only by a server-rendered form — a page `form` component (the `form` type),
+ * or a hosted form, whose islands are read off its own markup and walked with
+ * `page:forms` and its parts ([internal ref] Amendment 3).
  */
-export const PAGE_LEVEL_ISLANDS: readonly string[] = [
-  'command',
-  'presence-indicator',
-  'page-record-system',
-  'spa-nav',
-]
+export const PAGE_LEVEL_ISLANDS: readonly string[] = ['command', 'page-record-system']
+
+/** Where the runtime declares the feature pseudo-types {@link FEATURE_TYPES} attributes. */
+export const FEATURE_CSS_TYPES_FILE = 'src/infrastructure/css/feature-css-types.ts'
+
+/**
+ * Page FEATURES the config switches on outside any component list, each
+ * attributed to a pseudo-type the runtime declares when the config asks for
+ * the feature ({@link FEATURE_CSS_TYPES_FILE}, held equal to this table): the
+ * markdown article a `markdown`, `contentDir` or `source` page renders in place
+ * of its components, the consent banner an app with a `consent` block shows,
+ * the presence indicator a `presence: true` page mounts, and the neutral page
+ * an invalid signing link answers, which exists only for an app declaring a
+ * signing flow (`signatures`), and the hosted form (`page:forms`) an app with
+ * a `forms` block serves on its own page or embeds in a page or a dialog. Each
+ * `module` is also a CORE walk boundary, so the page shell reaching it does not
+ * drag the feature's subtree into every page; each `island` is claimed here
+ * instead of in {@link PAGE_LEVEL_ISLANDS}. A feature's modules are this table's
+ * plus the doors {@link FEATURE_DOORS} reads off the tree.
+ */
+export const FEATURE_TYPES: Readonly<
+  Record<string, { readonly modules: readonly string[]; readonly islands: readonly string[] }>
+> = {
+  'page:consent': { modules: ['src/presentation/render/page/consent-banner.tsx'], islands: [] },
+  // The page shell's door into a hosted form: a page or dialog embedding one by
+  // reference. The hosted page's own doors are read off the tree
+  // ({@link FEATURE_DOORS}).
+  'page:forms': { modules: ['src/presentation/render/forms/form-ref-resolver.ts'], islands: [] },
+  'page:markdown': { modules: ['src/presentation/render/page/markdown-article.tsx'], islands: [] },
+  'page:signing': {
+    modules: ['src/presentation/render/page/signing-link-invalid-page.tsx'],
+    islands: [],
+  },
+  'page:presence': {
+    modules: ['src/presentation/render/page/presence-indicator-mount.tsx'],
+    islands: ['presence-indicator'],
+  },
+}
+
+/**
+ * Feature doors READ OFF THE TREE ([internal ref] Amendment 2): a module under
+ * `within` that a module under one of `importers` imports at runtime is one of
+ * the feature's {@link FEATURE_TYPES} modules, a root of its walk and a CORE
+ * boundary.
+ *
+ * `page:forms`: the hosted form page is not drawn through the page shell. The
+ * form renderer layer (`src/infrastructure/layers/`) and the form routes
+ * (`src/presentation/api/forms/`) call into `src/presentation/render/forms/`
+ * directly, and before this row every declaration they called was reached by
+ * no component type, so it and everything it drew was CORE: every app paid for
+ * every question control. Derived rather than listed, because each new
+ * question type, screen or route adds a door, and a door nobody listed would
+ * send its subtree back to CORE silently. A module the shell or another
+ * renderer imports is NOT a door unless one of these importers also imports it:
+ * a shared helper (`form-table-field.ts`, `form-part-classes.ts`) stays where
+ * the walk puts it.
+ */
+export const FEATURE_DOORS: Readonly<
+  Record<string, { readonly importers: readonly string[]; readonly within: string }>
+> = {
+  'page:forms': {
+    importers: ['src/infrastructure/', 'src/presentation/api/forms/'],
+    within: 'src/presentation/render/forms/',
+  },
+}
+
+/**
+ * Feature PARTS read off the tree ([internal ref] Amendment 3): a feature whose
+ * renderer draws optional pieces (a question kind, a layout, a screen) is split
+ * into the base feature and one pseudo-type per piece, so an app pays only for
+ * the pieces its config declares.
+ *
+ * A part's DOOR is a top-level declaration under `within` whose JSDoc carries
+ * `@cssPart <type>`, `<type>` starting with `prefix`: the declaration the
+ * feature's renderer calls to draw that piece and nothing else (`ScaleInput`,
+ * `FormBodyOneQuestion`). The parent feature's walk does not enter a door; the
+ * part's walk starts there. What the door reaches is the part's, what the base
+ * walk also reaches stays the base's, so a helper two parts share is served to
+ * either and a helper the base draws is served to every app with the feature.
+ *
+ * The runtime declares each part from the config
+ * (`declaredFeatureCssTypes`, held equal to the tags), and declares EVERY part
+ * when it cannot read what a form uses: an untagged piece stays in the base
+ * group (more CSS, never less), a tagged one is served only when declared.
+ */
+export const FEATURE_PARTS: Readonly<
+  Record<string, { readonly within: string; readonly prefix: string }>
+> = {
+  'page:forms': { within: 'src/presentation/render/forms/', prefix: 'form:' },
+}
 
 /** Islands only the operator console mounts → the console set. */
 export const CONSOLE_ISLANDS: readonly string[] = [

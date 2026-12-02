@@ -22,7 +22,7 @@ import { validateMinMaxRange } from '../validation-utils'
  * Specialized numeric field for storing monetary values with currency information.
  * Automatically formats values with currency symbols and stores precise decimal amounts.
  * Supports configurable currency codes (USD, EUR, GBP, etc.) and precision (typically 2
- * decimal places). Can be marked as required, unique, or indexed. Stored using DECIMAL
+ * decimal places). Can be marked as required or unique. Stored using DECIMAL
  * database type to prevent rounding errors in financial calculations.
  *
  * Business Rules:

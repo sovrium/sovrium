@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=warehouses-filter&exportLabel=Export%20CSV&facetField=region&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20warehouse&newSheet=warehouses-record&searchLabel=&searchPlaceholder=Search%20warehouses&table=warehouses&toolbarLabel=Warehouse%20controls
+name: warehouses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Warehouse controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search warehouses
+    props:
+      aria-label: Search warehouses
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: warehouses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Region
+      aria-label: Region
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: warehouses
+      field: region
+    publishes:
+      bindTo: warehouses-filter
+      field: region
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: warehouses-filter
+    fieldsFrom:
+      table: warehouses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: warehouses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/warehouses/export?format=csv
+          filename: warehouses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: warehouses-filter
+          state: failed
+        action:
+          action: openImport
+          table: warehouses
+      - type: button
+        label: New warehouse
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: warehouses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: warehouses-record

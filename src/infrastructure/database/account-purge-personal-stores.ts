@@ -9,7 +9,7 @@
  * The per-person stores erasure DELETES from: each row is about one person
  * only — what she bookmarked, the feed addresses she minted, what she browsed,
  * how far she read, when she was last seen, the notifications she received,
- * the channels she chose for them, and the baseline a seed reset restores her
+ * the channels she chose for them, when she opened a timed form, and the baseline a seed reset restores her
  * account to. Every one cascades off `auth.user`, and is
  * named anyway, so the enumeration answers "what does erasure delete?".
  *
@@ -46,8 +46,18 @@ export const PERSONAL_STORE_TABLES = [
       'The copy of the profile, sign-in rows, OAuth clients and connected accounts a seed reset returns a kept account to. Cascades; named.',
   },
   {
+    table: 'form_clocks',
+    column: 'user_id',
+    reason: 'When the person first opened each timed form she has not sent yet. Cascades; named.',
+  },
+  {
     table: 'user_recent_items',
     column: 'user_id',
     reason: 'Per-user browsing history — a behavioural trail. Cascades; named.',
+  },
+  {
+    table: 'user_view_state',
+    column: 'user_id',
+    reason: 'How the person arranged each grid she keeps an arrangement of. Cascades; named.',
   },
 ] as const

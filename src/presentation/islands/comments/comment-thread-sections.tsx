@@ -48,6 +48,7 @@ export function CommentThreadBody({
     <CommentList
       comments={thread.visible}
       currentUserId={props.currentUserId}
+      mayWrite={props.canComment !== false}
       currentUserIsAdmin={props.currentUserIsAdmin}
       threading={props.threading === true}
       isSaving={editMutation.isPending}
@@ -104,16 +105,21 @@ export function CommentThreadPager({
   )
 }
 
-/** The composer for a signed-in reader; a sign-in link for anyone else. */
+/**
+ * The composer for a signed-in reader who may write; nothing for one who may
+ * not; a sign-in link for anyone signed out.
+ */
 export function CommentThreadComposer({
   thread,
   props,
 }: {
   readonly thread: CommentThreadState
   readonly props: CommentThreadIslandProps
-}): ReactElement {
+}): ReactElement | undefined {
   const { createMutation } = thread.mutations
-  if (props.currentUserId || props.signedIn === true) {
+  const signedIn = Boolean(props.currentUserId) || props.signedIn === true
+  if (signedIn && props.canComment === false) return undefined
+  if (signedIn) {
     return (
       <CommentThreadForm
         placeholder={props.placeholder}

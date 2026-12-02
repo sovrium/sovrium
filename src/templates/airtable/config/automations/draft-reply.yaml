@@ -1,0 +1,46 @@
+# When a call-back task is created for a new inquiry, an AI model drafts the
+# first lines of the reply, in the task's Draft reply field, ready to read on
+# the phone or paste into an email.
+#
+# The draft needs an AI provider. Until AI_PROVIDER is set the run stops at
+# its first step, as a success, so a fresh copy of the app shows no failed
+# runs. A model on your own machine counts too: set AI_PROVIDER=ollama.
+name: draft-reply
+label: Call-back task — draft a reply with AI
+description: Draft a short reply in each new call-back task, once an AI provider is set.
+enabled: true
+trigger:
+  type: record
+  table: tasks
+  events: [create]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.title}}', operator: startsWith, value: 'Call back ' }
+actions:
+  - name: onlyWithAProvider
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.AI_PROVIDER
+            operator: isNotEmpty
+      onFalse: stop
+  - name: draft
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You write short, warm replies for Fernhill & Co, a wholesale bakery in Lyon.
+      prompt: |
+        A shop asked to stock our bread. The task on our list reads "{{trigger.data.record.title}}".
+        Write three sentences to open the reply: thank them for their interest, offer a tasting,
+        and ask which days suit a delivery.
+      maxTokens: 300
+  - name: saveDraft
+    type: record
+    operator: update
+    props:
+      table: tasks
+      id: '{{trigger.data.record.id}}'
+      data:
+        draft_reply: '{{draft.text}}'

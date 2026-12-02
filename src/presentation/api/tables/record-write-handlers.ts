@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
+import { removingFilesOfStoppedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { createRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
 import {
@@ -19,24 +20,29 @@ import {
 } from '@/domain/models/api/tables/tables'
 import { isGuestSession, SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { buildCreateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
+import { templateChoiceOf } from '@/domain/models/app/tables/templates/record-template-service'
 import { inWriteLanguage } from '@/domain/models/app/tables/translatable-write-service'
 import { validateRequest } from '@/presentation/api/runtime'
+import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { flashDeclaredToast } from '@/presentation/api/runtime/form-flash'
 import { pageWriteLanguage } from '@/presentation/api/runtime/page-write-language'
+import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import { validatedBody } from '@/presentation/api/runtime/validate-request'
 import {
   validateRecordCreation,
   provideValidationContext,
   formatValidationError,
 } from '@/presentation/api/tables/validation'
 import { limitAnonymousCreate } from './anonymous-create-rate-limit'
+import { refuseEngineKeptColumns } from './engine-column-guard'
 import { collapseRepeatedKeys, normalizeFormUpdateFields } from './form-update-fields'
+import { templatedCreateResponse } from './record-template-create'
 import {
   checkedUpdateValues,
   validateUpdateComputedFields,
   validateUpdateForbiddenFields,
-  validateUpdateReadonlyFields,
 } from './record-update-guards'
 import { updateResponse } from './record-update-handler'
 import { filterAllowedFieldsWithRole, noAllowedFieldsResponse } from './record-update-permissions'
@@ -61,9 +67,9 @@ type TableSession = ReturnType<typeof getTableContext>['session']
  *
  * A visitor who is not signed in has no account to name, so a record they
  * create on a `create: all` table is authored by the system — the same actor a
- * public form submission or an automation writes as — and any authorship value
- * they send is dropped rather than kept. A signed-in caller, and an app with no
- * sign-in at all, are written as themselves.
+ * public form submission or an automation writes as — and a value they send for
+ * an authorship field the table declares is dropped rather than kept. A
+ * signed-in caller, and an app with no sign-in at all, are written as themselves.
  */
 function authorOfCreate(
   app: App,
@@ -74,11 +80,11 @@ function authorOfCreate(
   if (app.auth === undefined || !isGuestSession(session.userId)) {
     return { writer: session, fields: { ...fields } }
   }
-  const authorship = new Set([
-    ...Object.keys(buildCreateAuthorshipOverrides(app.tables, tableName, SYSTEM_USER_ID)),
-    'created_by',
-    'updated_by',
-  ])
+  // Only the authorship fields the table declares, which the engine stamps; an
+  // authorship column it does not declare is refused as from any other caller.
+  const authorship = new Set(
+    Object.keys(buildCreateAuthorshipOverrides(app.tables, tableName, SYSTEM_USER_ID))
+  )
   return {
     writer: buildSystemSession(),
     fields: Object.fromEntries(Object.entries(fields).filter(([name]) => !authorship.has(name))),
@@ -95,6 +101,8 @@ interface CreateRequest {
   readonly userRole: string
   readonly userGroups: readonly string[]
   readonly authored: ReturnType<typeof authorOfCreate>
+  /** The `template` the body named: `null` for none, absent for the table's default. */
+  readonly template: string | null | undefined
 }
 
 /** Gate, validate, write and answer a create, as one program. */
@@ -104,6 +112,15 @@ const createResponse = (request: CreateRequest) =>
     const guard = yield* guardForTable(session, { userRole, userGroups }, table, app)
     const gateError = checkCreateGate({ c, app, table, userRole, userGroups, guard })
     if (gateError) return gateError
+    // A template the table does not declare is answered as a missing record is.
+    const choice = templateChoiceOf(table, request.template)
+    if (choice.kind === 'unknown') return notFound(c)
+    if (choice.kind === 'template') {
+      return yield* templatedCreateResponse({
+        ...{ c, app, tableName, table, session, userRole, userGroups, guard },
+        ...{ writer: authored.writer, fields: authored.fields, template: choice.template },
+      })
+    }
 
     const writer = { role: userRole, groups: userGroups, signedOut: isGuestSession(session.userId) }
     const validated = yield* Effect.result(
@@ -119,13 +136,15 @@ const createResponse = (request: CreateRequest) =>
       ...{ session, writer: authored.writer, tableName, app, userRole, userGroups },
       fields: validated.success,
       linkReader: getLinkReader(c),
-      origin: new URL(c.req.url).origin,
+      origin: resolveRequestBaseUrl(c),
     }).pipe(withWebhookReceipt(c))
     // A caller who may not read the table files the record and is handed back
     // none of it — no value, and no id to address a record she cannot read.
-    return yield* checkGetReadGate({ c, app, table, userRole, userGroups, guard }) === undefined
+    const response = yield* checkGetReadGate({ c, app, table, userRole, userGroups, guard }) ===
+    undefined
       ? respondWith(c, create, createRecordResponseSchema, 201)
       : respondWith(c, Effect.as(create, { created: 1 }), batchCreateRecordsResponseSchema, 201)
+    return yield* maskUnreadableUniqueConflict(c, app, { written: [authored.fields] }, response)
   })
 
 export async function handleCreateRecord(c: Context, app: App) {
@@ -137,11 +156,15 @@ export async function handleCreateRecord(c: Context, app: App) {
   if (!result.success) return result.response
   const table = app.tables?.find((t) => t.name === tableName)
   const authored = authorOfCreate(app, tableName, session, result.data.fields)
+  // A template's create masks its own unique conflicts, a child's on the child's table.
   return runHandlerEffect(
     c,
-    Effect.flatMap(
-      createResponse({ ...{ c, app, tableName, table, session, userRole, userGroups }, authored }),
-      (response) => maskUnreadableUniqueConflict(c, app, { written: [authored.fields] }, response)
+    // An inline attachment stored for a create stopped before its commit is removed.
+    removingFilesOfStoppedWrite(
+      createResponse({
+        ...{ c, app, tableName, table, session, userRole, userGroups, authored },
+        template: result.data.template,
+      })
     )
   )
 }
@@ -183,11 +206,9 @@ const formUpdateResponse = (request: {
     // the same per-value rules — formats, `multi-select` options, a relationship's
     // `maxLinked`, attachment confinement — or it is the one door left open.
     const checked = yield* checkedUpdateValues({
-      c,
-      app,
-      tableName,
-      userRole,
+      ...{ c, app, tableName, userRole },
       fields: allowedData,
+      recordIds: [recordId],
     })
     if (checked._tag === 'Failure') return formatValidationError(checked.failure, c)
 
@@ -197,6 +218,8 @@ const formUpdateResponse = (request: {
       ...{ session, tableName, recordId, app, userRole, c },
       allowedData: checked.success,
       linkLists: 'replace',
+      // A person's edit form: writing a reviewed field's waiting proposal accepts it.
+      acceptsProposals: true,
     })
     return redirectAfterFormUpdate({ c, app, tableName }, response, redirectPath)
   })
@@ -236,15 +259,17 @@ export async function handleFormUpdateRecord(c: Context, app: App) {
   const normalized = normalizeFormUpdateFields(table, posted)
   const fields = inWriteLanguage(app, tableName, normalized, pageWriteLanguage(c, app))
 
-  const readonlyValidation = validateUpdateReadonlyFields(fields, c)
+  const readonlyValidation = refuseEngineKeptColumns(c, app, [fields], 'update')
   if (readonlyValidation) return readonlyValidation
 
   const redirectPath = typeof redirect === 'string' ? redirect : undefined
   const write = { written: [fields], excludeIds: [c.req.param('recordId')!] }
   return runHandlerEffect(
     c,
-    Effect.flatMap(formUpdateResponse({ c, app, fields, redirectPath }), (response) =>
-      maskUnreadableUniqueConflict(c, app, write, response)
+    removingFilesOfStoppedWrite(
+      Effect.flatMap(formUpdateResponse({ c, app, fields, redirectPath }), (response) =>
+        maskUnreadableUniqueConflict(c, app, write, response)
+      )
     )
   )
 }
@@ -294,7 +319,10 @@ const jsonUpdateResponse = (request: {
     // with the same shared rules the create path runs, so both verbs on this
     // resource enforce one contract. Inspects only the columns the payload supplies,
     // and stores an inline attachment value, so its answer is what is written.
-    const checked = yield* checkedUpdateValues({ c, app, tableName, userRole, fields })
+    const checked = yield* checkedUpdateValues({
+      ...{ c, app, tableName, userRole, fields },
+      recordIds: [recordId],
+    })
     if (checked._tag === 'Failure') return formatValidationError(checked.failure, c)
 
     // A `rich-text` value is cleaned by the update itself, on every road a
@@ -302,31 +330,34 @@ const jsonUpdateResponse = (request: {
     return yield* updateResponse({
       ...{ session, tableName, recordId, app, userRole, c },
       allowedData: checked.success,
+      // A person's update of one record: writing a reviewed field's waiting proposal accepts it.
+      acceptsProposals: true,
       ...(clientUpdatedAt === undefined ? {} : { clientUpdatedAt }),
       ...(linkLists === undefined ? {} : { linkLists }),
     })
   })
 
-export async function handleUpdateRecord(c: Context, app: App) {
-  const result = await validateRequest(c, updateRecordRequestSchema)
-  if (!result.success) return result.response
+/** `PATCH /records/{id}`, as the program answering it (the colour wrapper runs it in its transaction). */
+export const updateRecordAnswer = (c: Context, app: App) =>
+  removingFilesOfStoppedWrite(updateRecordProgram(c, app))
 
-  // Check for readonly fields BEFORE permission checks
-  const readonlyValidation = validateUpdateReadonlyFields(result.data.fields, c)
-  if (readonlyValidation) return readonlyValidation
+/** {@link updateRecordAnswer}'s program, before an inline attachment of a stopped write is removed. */
+const updateRecordProgram = (c: Context, app: App) =>
+  Effect.gen(function* () {
+    const result = yield* validatedBody(c, updateRecordRequestSchema)
+    if (!result.success) return result.response
 
-  const write = { written: [result.data.fields], excludeIds: [c.req.param('recordId')!] }
-  return runHandlerEffect(
-    c,
-    Effect.flatMap(
-      jsonUpdateResponse({
-        c,
-        app,
-        requested: result.data.fields,
-        clientUpdatedAt: result.data.updatedAt,
-        linkLists: result.data.linkLists,
-      }),
-      (response) => maskUnreadableUniqueConflict(c, app, write, response)
-    )
-  )
-}
+    // A column the engine keeps is refused BEFORE any permission check
+    const readonlyValidation = refuseEngineKeptColumns(c, app, [result.data.fields], 'update')
+    if (readonlyValidation) return readonlyValidation
+
+    const write = { written: [result.data.fields], excludeIds: [c.req.param('recordId')!] }
+    const response = yield* jsonUpdateResponse({
+      c,
+      app,
+      requested: result.data.fields,
+      clientUpdatedAt: result.data.updatedAt,
+      linkLists: result.data.linkLists,
+    })
+    return yield* maskUnreadableUniqueConflict(c, app, write, response)
+  })

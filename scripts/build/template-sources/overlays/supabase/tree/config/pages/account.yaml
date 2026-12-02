@@ -1,0 +1,118 @@
+# Each person's own settings, reached from the sidebar: the API keys her
+# scripts use, two-step sign-in, and her public profile through the API.
+# Nothing here is an admin's: everyone manages only her own account.
+name: account
+path: /account
+access:
+  require: [admin, member, reviewer]
+  redirectTo: /login
+meta:
+  title: Your account · Fieldbook
+  description: Your API keys and two-step sign-in.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Your account
+          # API keys: a key acts as you, rules included. Its value is shown
+          # once, when it is created.
+          - type: container
+            element: section
+            props:
+              aria-label: API keys
+              className: flex w-full max-w-2xl flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: API keys
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: A key lets a script or the phone app call the API as you, with the same rules. Its value is shown once; keep it somewhere safe.
+              - type: form
+                action:
+                  type: auth
+                  method: createApiKey
+                  submitLabel: Create an API key
+              - type: table
+                props:
+                  aria-label: Your API keys
+                dataSource: { auth: apiKeys }
+                columns:
+                  - { field: name, label: Name }
+                  - type: actions
+                    label: Actions
+                    actions:
+                      - label: Revoke
+                        action: { type: auth, method: revokeApiKey, target: $record.id }
+                        confirm:
+                          title: Revoke this key?
+                          message: Anything still using this key stops working at once.
+                          confirmLabel: Revoke
+                emptyMessage: No key yet.
+                emptyDescription: Create one for a script or the phone app.
+          # Two-step sign-in with an authenticator app.
+          - type: container
+            element: section
+            props:
+              aria-label: Two-step sign-in
+              className: flex w-full max-w-2xl flex-col gap-3 border-t border-border px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: Two-step sign-in
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Two-step sign-in is on. Each sign-in asks for the code your authenticator app shows.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                action:
+                  type: auth
+                  method: disableTwoFactor
+                  submitLabel: Turn two-step sign-in off
+                  onSuccess: { navigate: /account }
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Add a code from an authenticator app to each sign-in, so a stolen password is not enough.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                action:
+                  type: auth
+                  method: enableTwoFactor
+                  submitLabel: Turn on two-step sign-in
+                  onSuccess: { navigate: /account }

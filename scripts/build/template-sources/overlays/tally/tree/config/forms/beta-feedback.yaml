@@ -1,0 +1,50 @@
+# Feedback from the beta testers, one question at a time. Only a signed-in
+# account may answer (`access.require`): a tester signs in with a link mailed
+# to her address, so the answer carries an account whose address is proved,
+# never one typed into the form. A visitor who is not signed in is sent to
+# /sign-in/link to ask for that link, and comes back here. A signed-in
+# tester also finds the form on the home page (`/`), placed there with
+# `formRef` beside a way to sign out.
+#
+# The one-question layout moves on as soon as a choice is picked; the other
+# questions move on with OK or Enter. Only the first is required.
+id: 3
+name: beta-feedback
+title: Beta feedback
+description: Four quick questions about the weekly report. It takes a minute.
+access:
+  require: [tester, member, admin]
+  redirectTo: /sign-in/link
+# One answer per account: a tester who has answered is told so, not asked
+# again. Answers loaded by `sovrium seed` are not counted as anyone's.
+availability:
+  oneResponsePer: account
+layout: one-question
+submitTo:
+  table: beta_feedback_responses
+fields:
+  - kind: table-field
+    column: used_report
+    label: How often did your team read the weekly report?
+    required: true
+  - kind: table-field
+    column: most_useful
+    label: Which part did you use most?
+  - kind: table-field
+    column: report_rating
+    label: How useful is the report so far?
+  - kind: table-field
+    column: anything_else
+    label: Anything else we should hear?
+steps:
+  - { id: used-report, fields: [used_report] }
+  - { id: most-useful, fields: [most_useful] }
+  - { id: report-rating, fields: [report_rating] }
+  - { id: anything-else, fields: [anything_else] }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: The team reads every answer before the next beta release.
+  # A way on from the thank-you, back to the tester's home page.
+  actions:
+    - { label: Back to the start, action: navigate, url: / }

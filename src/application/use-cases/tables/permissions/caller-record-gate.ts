@@ -29,17 +29,16 @@ import {
   buildGuestSession,
   buildSyntheticSession,
 } from '@/application/use-cases/automations/build-guest-session'
-import {
-  anonymousGrant,
-  servesNoAuthVisitor,
-} from '@/domain/models/app/auth/anonymous-grant-service'
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import {
   callerTableGate,
   gateAdmitsRecord,
   type CallerReader,
+  type CallerTableGate,
 } from '@/domain/models/app/tables/caller-record-gate-service'
+import { stripRestrictedColumns } from '@/domain/models/app/tables/read-access-plan-service'
 import { columnReadableBy } from '@/domain/models/app/tables/route-param-lookup-service'
 import { admitsRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -86,6 +85,19 @@ export const loadCallerReader = (
     }
   }).pipe(Effect.withSpan('tables.load-caller-reader'))
 
+/**
+ * The context `table`'s row-level rule judges a visitor with no session by:
+ * no `$currentUser` value resolves, but a rule naming no one is answered by
+ * its lookups, as the records API answers it.
+ */
+const visitorRuleContext = (
+  app: App,
+  table: Table
+): Effect.Effect<CurrentUserContext, never, DataSourceRepository | AuthRepository> => {
+  const guest = { userId: GUEST_USER_ID, role: GUEST_USER_ID, isUnrestricted: false }
+  return loadCurrentUserContext(guest, table.rowLevelPermissions, rowRuleScopeOf(table, app.tables))
+}
+
 /** A visitor who is not signed in, as the records API's list reads her. */
 const guestLinkReader = (): LinkReader => ({
   session: buildGuestSession(),
@@ -113,8 +125,9 @@ const listAdmits = (
  * Whether the caller `userId` names — `undefined` for someone not signed in —
  * may read `record` of `tableName`: the table's read grant over the roles that
  * count on it, then its row-level read rule. On an app with no `auth` block
- * every caller is the visitor, who reads only a table opening `read` to
- * everyone (`anonymousGrant`), and every row of it. A table that is not declared, and every lookup fault,
+ * every caller is a visitor with no session, who reads only a table opening
+ * `read` to everyone (`anonymousGrant`), and in it the rows its row-level rule
+ * admits her. A table that is not declared, and every lookup fault,
  * answer `false`, and so does a record her list of the table does not admit —
  * one no grant of hers names, on a table where she reads only granted rows.
  */
@@ -127,15 +140,16 @@ export const callerReadsRecord = (input: {
   Effect.gen(function* () {
     const { app, tableName, userId, record } = input
     const table = findTableByName(app.tables, tableName)
-    // No `auth`: every caller is the visitor, who reads a table opening `read` to everyone.
-    if (!app.auth) return !servesNoAuthVisitor(app) || anonymousGrant(table, 'read', app)
+    const noAuth = !app.auth
+    // The operator console mounted into an app: its host's sign-in admitted her.
+    if (servesMountedOperator(app)) return true
     if (table === undefined) return false
-    if (userId === undefined) {
-      // Signed out: nothing about her resolves, but a rule naming no one is
-      // still answered by its lookups, as the records API answers it.
-      const guest = { userId: GUEST_USER_ID, role: GUEST_USER_ID, isUnrestricted: false }
-      const scope = rowRuleScopeOf(table, app.tables)
-      const context = yield* loadCurrentUserContext(guest, table.rowLevelPermissions, scope)
+    // Signed out, or any caller of an app with no `auth` block, who is a
+    // visitor with no session there: nothing about her resolves, but a rule
+    // naming no one is still answered by its lookups, as the records API
+    // answers it.
+    if (userId === undefined || noAuth) {
+      const context = yield* visitorRuleContext(app, table)
       return (
         gateAdmitsRecord(callerTableGate(app, tableName, undefined), record, context) &&
         (yield* listAdmits(app, tableName, guestLinkReader(), record))
@@ -158,9 +172,33 @@ export const callerReadsRecord = (input: {
 export interface CallerRecordJudge {
   readonly admits: (record: Readonly<Record<string, unknown>>) => boolean
   readonly listsAnyRow: boolean
+  /** The record as her read serves it — her field rules and masks applied — when she may read it. */
+  readonly serve: (
+    record: Readonly<Record<string, unknown>>
+  ) => Readonly<Record<string, unknown>> | undefined
 }
 
-const ADMITS_NOTHING: CallerRecordJudge = { admits: () => false, listsAnyRow: false }
+const ADMITS_NOTHING: CallerRecordJudge = {
+  admits: () => false,
+  listsAnyRow: false,
+  serve: () => undefined,
+}
+
+/** The judge of an open gate: `admits` decides the row, the gate's read plan what is served of it. */
+const judgeOf = (
+  gate: Extract<CallerTableGate, { kind: 'open' }>,
+  admits: CallerRecordJudge['admits'],
+  listsAnyRow: boolean
+): CallerRecordJudge => ({
+  admits,
+  listsAnyRow,
+  serve: (record) =>
+    !admits(record)
+      ? undefined
+      : gate.plan === undefined
+        ? record
+        : stripRestrictedColumns(gate.plan, record),
+})
 
 export const callerRecordJudge = (
   app: App,
@@ -169,10 +207,15 @@ export const callerRecordJudge = (
 ): Effect.Effect<CallerRecordJudge, never, Requirements> =>
   Effect.gen(function* () {
     if (!app.auth) {
-      // No `auth`: every caller is the visitor, who reads a table opening `read` to everyone.
-      return !servesNoAuthVisitor(app) || anonymousGrant(table, 'read', app)
-        ? { admits: () => true, listsAnyRow: true }
-        : ADMITS_NOTHING
+      // The mounted console reads every row; any other caller is the visitor
+      // with no session, judged on the table's grant and row-level rule.
+      if (servesMountedOperator(app)) {
+        return { admits: () => true, listsAnyRow: true, serve: (record) => record }
+      }
+      const gate = callerTableGate(app, table.name, undefined)
+      if (gate.kind === 'refused') return ADMITS_NOTHING
+      const context = yield* visitorRuleContext(app, table)
+      return judgeOf(gate, (record) => gateAdmitsRecord(gate, record, context), true)
     }
     const loaded = yield* loadCallerReader(app, userId, table)
     if (loaded === undefined) return ADMITS_NOTHING
@@ -188,11 +231,12 @@ export const callerRecordJudge = (
     const { admission } = readerListsEveryRow(app, table.name, linkReader)
       ? { admission: { kind: 'every-row' } as const }
       : yield* readerRowsOf(app, table.name, linkReader)
-    return {
-      admits: (record) =>
+    return judgeOf(
+      gate,
+      (record) =>
         gateAdmitsRecord(gate, record, context) && admitsRow(admission, String(record['id'])),
-      listsAnyRow: admission.kind !== 'no-row',
-    }
+      admission.kind !== 'no-row'
+    )
   }).pipe(
     Effect.withSpan('tables.caller-record-judge', { attributes: { 'table.name': table.name } })
   )
@@ -241,4 +285,44 @@ export const callerReadsColumn = (input: {
     return loaded !== undefined && columnReadableBy(app, tableName, loaded.reader)(field)
   }).pipe(
     Effect.withSpan('tables.caller-reads-column', { attributes: { 'table.name': input.tableName } })
+  )
+
+/**
+ * The records `records` of `table` as the caller `userId` names is served them
+ * by her read — `undefined` for someone not signed in — or `undefined` for each
+ * one she may not read: the row admitted by {@link callerRecordJudge} (or, for
+ * a visitor, by the gate and her list, as {@link callerReadsRecord} judges
+ * her), then the columns her field rules withhold dropped, write-only ones
+ * included, and the ones she reads masked masked. Every fault serves nothing.
+ */
+export const callerServedRecords = (input: {
+  readonly app: App
+  readonly table: Table
+  readonly userId: string | undefined
+  readonly records: readonly Readonly<Record<string, unknown>>[]
+}): Effect.Effect<
+  readonly (Readonly<Record<string, unknown>> | undefined)[],
+  never,
+  Requirements
+> =>
+  Effect.gen(function* () {
+    const { app, table, userId, records } = input
+    if (userId !== undefined || !app.auth || servesMountedOperator(app)) {
+      const judge = yield* callerRecordJudge(app, table, userId ?? GUEST_USER_ID)
+      return records.map((record) => judge.serve(record))
+    }
+    const gate = callerTableGate(app, table.name, undefined)
+    if (gate.kind === 'refused') return records.map(() => undefined)
+    const context = yield* visitorRuleContext(app, table)
+    const listed = yield* Effect.forEach(records, (record) =>
+      listAdmits(app, table.name, guestLinkReader(), record)
+    )
+    const judge = judgeOf(gate, (record) => gateAdmitsRecord(gate, record, context), true)
+    return records.map((record, index) =>
+      listed[index] === true ? judge.serve(record) : undefined
+    )
+  }).pipe(
+    Effect.withSpan('tables.caller-served-records', {
+      attributes: { 'table.name': input.table.name },
+    })
   )

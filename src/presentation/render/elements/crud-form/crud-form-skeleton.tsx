@@ -70,7 +70,7 @@ function renderCodeSkeleton(field: SkeletonFieldDef): ReactElement {
         <code>
           <textarea
             name={field.name}
-            className="text-md w-full font-mono"
+            className="w-full font-mono text-sm"
             {...fieldDescribedBy(field)}
           />
         </code>
@@ -219,6 +219,8 @@ const SKELETON_RENDERERS: Record<
   (field: SkeletonFieldDef, words?: Readonly<Record<string, string>>) => ReactElement
 > = {
   button: renderButtonSkeleton,
+  // A sheet field is left out of every form before this table is read.
+  none: () => <span hidden />,
   code: renderCodeSkeleton,
   'rich-text': renderRichTextSkeleton,
   select: renderSelectSkeleton,
@@ -272,7 +274,7 @@ function renderUpdateRichTextSkeleton(field: SkeletonFieldDef, currentValue: str
   // cleaned at write time by every record write (`record-write-values.ts`),
   // but we also scrub at read time so legacy rows persisted before that
   // shipped can't smuggle XSS payloads through this SSR sink.
-  const sanitized = sanitizeRichTextHTML(currentValue)
+  const sanitized = sanitizeRichTextHTML(currentValue, { profile: 'record' })
   return (
     <CrudFieldShell
       key={field.name}

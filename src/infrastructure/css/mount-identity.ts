@@ -45,7 +45,7 @@ import type { App } from '@/domain/models/app'
 export type MountedApp = App & { readonly mountBasePath?: string }
 
 /** The base path this app is being served at, if it is a mounted one. */
-export const getMountBasePath = (app?: App): string | undefined =>
+export const getMountBasePath = (app?: object): string | undefined =>
   (app as MountedApp | undefined)?.mountBasePath
 
 /** Record the base path a mounted app is served at. */

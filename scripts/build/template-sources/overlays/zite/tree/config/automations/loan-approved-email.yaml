@@ -1,0 +1,69 @@
+# When an admin approves a loan (its status moves to Out), two people hear of
+# it. The crew member who carries the item gets an email, with the date it is
+# due back. The account that asked for it, a crew member or an outside
+# production, gets a notification: in the bell at the top of her pages, and
+# by email too unless she turned that off (the `approval` kind in app.yaml).
+#
+# Mail leaves only once an SMTP server is set (SMTP_* in `.env`). A hire has
+# no crew member, so the crew email is skipped for it and only the
+# notification goes to the production that asked.
+name: loan-approved-email
+label: Loan approved — tell the crew member
+description: Email the crew member when their loan is approved.
+enabled: true
+trigger:
+  type: record
+  table: loans
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Out
+      - field: '{{trigger.data.previousRecord.status}}'
+        operator: notEquals
+        value: Out
+actions:
+  - name: loan
+    type: record
+    operator: read
+    props: { table: loans, id: '{{trigger.data.record.id}}' }
+  - name: notifyRequester
+    type: notification
+    operator: create
+    props:
+      kind: approval
+      recipients: ['{{trigger.data.record.requested_by}}']
+      source: { table: loans, recordId: '{{trigger.data.record.id}}' }
+      title: 'Approved: {{loan.record.item_name}}, due back {{formatDate loan.record.due_back "MMM d"}}'
+  # A crew loan also emails the crew member who carries the item; a hire has
+  # no crew member, so its run ends with the notification above.
+  - name: crewEmail
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Crew loan
+          condition:
+            conditions:
+              - field: '{{loan.record.crew_email}}'
+                operator: isNotEmpty
+          actions:
+            - name: tell
+              type: email
+              operator: send
+              props:
+                to: '{{loan.record.crew_email}}'
+                subject: 'Loan approved: {{loan.record.item_name}}'
+                body: |
+                  <p>Hello,</p>
+                  <p>Your loan of the {{loan.record.item_name}} is approved. Collect it
+                  from the cage; it is due back on {{formatDate loan.record.due_back "MMM d"}}.</p>
+        - name: Hire
+          actions:
+            - name: hireNoted
+              type: date
+              operator: now
+              props: {}

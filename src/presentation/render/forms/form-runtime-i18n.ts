@@ -22,10 +22,14 @@ import { resolveText } from './form-field-resolver'
 import type { FormOnError, FormOnSuccess } from '@/domain/models/app/forms'
 import type { Languages } from '@/domain/models/app/languages'
 
+/** The texts of a success resolved for the page language, beside its actions and its toast. */
+const ON_SUCCESS_TEXT_KEYS = ['title', 'message', 'url', 'buttonLabel', 'buttonHref'] as const
+
 /**
  * Resolve any `$t:` tokens inside an `onSuccess` payload against the active
  * locale. The user-facing string surfaces are resolved (`title` / `message`,
- * the redirect / navigate `url`, and each `actions[].label` / `actions[].url`);
+ * the redirect / navigate `url`, a success page's `buttonLabel` / `buttonHref`,
+ * and each `actions[].label` / `actions[].url`);
  * every other field is copied through verbatim. Returns the payload unchanged
  * when the app has no `languages` block so a monolingual form pays no cost.
  *
@@ -42,7 +46,7 @@ export function resolveOnSuccessText(
 ): FormOnSuccess {
   if (languages === undefined) return onSuccess
   const record = onSuccess as Record<string, unknown>
-  const { title, message, url, actions, toast } = record
+  const { actions, toast } = record
   const toastMessage = (toast as { readonly message?: unknown } | undefined)?.message
   return {
     ...record,
@@ -54,11 +58,12 @@ export function resolveOnSuccessText(
           },
         }
       : {}),
-    ...(typeof title === 'string' ? { title: resolveText(title, languages, '', activeLang) } : {}),
-    ...(typeof message === 'string'
-      ? { message: resolveText(message, languages, '', activeLang) }
-      : {}),
-    ...(typeof url === 'string' ? { url: resolveText(url, languages, '', activeLang) } : {}),
+    ...Object.fromEntries(
+      ON_SUCCESS_TEXT_KEYS.flatMap((key) => {
+        const text = record[key]
+        return typeof text === 'string' ? [[key, resolveText(text, languages, '', activeLang)]] : []
+      })
+    ),
     ...(Array.isArray(actions)
       ? {
           actions: actions.map((action) => {
@@ -124,16 +129,32 @@ export function resolvePendingLabel(
  */
 const RUNTIME_STRING_PREFIXES = [
   'form.required',
+  'form.rankingUnset',
+  'form.matrixUnanswered',
   'form.invalidEmailNamed',
   'form.invalidUrlNamed',
   'form.submissionFailed',
   'form.editAnswers',
+  'form.seeResults',
   'form.sending',
   'form.stopRecording',
   'form.file',
   'form.unsavedChange',
   'form.noUnsavedChanges',
   'form.submitted',
+  'form.optionsChanged',
+  'form.maskRefused',
+  'form.aboveMaxNamed',
+  'form.belowMinNamed',
+  'form.invalidNumberNamed',
+  'form.notYetOpen',
+  'form.otherEmpty',
+  'form.answerCopyNote',
+  // A quiz's score and the link to her result page, on the confirmation.
+  'form.quizScore',
+  'form.quizSeeAnswers',
+  // A success page's link declaring an address and no words.
+  'form.successContinue',
   'forms.',
   // The dismiss name of the toasts it raises: a page that declares no
   // `page.toasts` has no server-drawn container to carry that name.

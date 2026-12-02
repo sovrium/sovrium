@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildEnvLookup, resolveEnvInValue } from '../resolve-env-vars'
 import { unsetClientCredentialsVariable } from './client-credentials-token'
@@ -79,12 +80,12 @@ const lookupConnectionRow = (name: string) =>
  * environment makes the next call ask for a new token, as rotating it in the
  * config does. Nothing here is logged.
  */
-const withResolvedEnv = (app: App, conn: ConnectionDef): ConnectionDef => ({
+const withResolvedEnv = (
+  conn: ConnectionDef,
+  envLookup: Readonly<Record<string, string>>
+): ConnectionDef => ({
   ...conn,
-  props: resolveEnvInValue(conn.props, buildEnvLookup(app.env, process.env)) as Record<
-    string,
-    unknown
-  >,
+  props: resolveEnvInValue(conn.props, envLookup) as Record<string, unknown>,
 })
 
 const resolveOAuth2AccessToken = (
@@ -97,8 +98,13 @@ const resolveOAuth2AccessToken = (
     // per-user credential genuinely cannot be chosen when there is no user,
     // and picking someone's token arbitrarily is the privilege confusion this
     // whole feature exists to avoid. The guard stays FIRST on this branch so
-    // the message is reached before any lookup can change it.
-    if (scope.kind === 'user' && automation.userId === undefined) {
+    // the message is reached before any lookup can change it. A run acting as
+    // a `runAs` account has an author, not a person present: her personal
+    // token is no more its to use than a schedule's.
+    if (
+      scope.kind === 'user' &&
+      (automation.userId === undefined || automation.runAs !== undefined)
+    ) {
       return {
         ok: false,
         reason: `connection ${conn.name}: no user context (cron/system trigger)`,
@@ -246,12 +252,14 @@ export const resolveConnectionHeaders = (
         error: `connection ${connectionName}: not found in app config`,
       }
     }
-    const unset = unsetTokenGrantVariable(conn, buildEnvLookup(app.env, process.env))
+    // The run's environment: a variable read from the secret store is in it (`store-variables.ts`).
+    const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
+    const unset = unsetTokenGrantVariable(conn, envLookup)
     if (unset !== undefined) {
       return { headers: baseHeaders, unconfigured: { connection: conn.name, variable: unset } }
     }
     if (conn.type === 'oauth2') {
-      const result = yield* resolveOAuth2AccessToken(withResolvedEnv(app, conn), automation)
+      const result = yield* resolveOAuth2AccessToken(withResolvedEnv(conn, envLookup), automation)
       if (!result.ok) return { headers: baseHeaders, error: result.reason }
       const headers = { ...baseHeaders, Authorization: `Bearer ${result.token}` }
       const credentialHeaders = ['Authorization']
@@ -260,7 +268,7 @@ export const resolveConnectionHeaders = (
         : { headers, credentialHeaders, tokenFields: result.fields }
     }
     if (conn.type === 'tokenExchange') {
-      const result = yield* resolveTokenExchangeHeader(conn, buildEnvLookup(app.env, process.env))
+      const result = yield* resolveTokenExchangeHeader(conn, envLookup)
       if (!result.ok) return { headers: baseHeaders, error: result.reason }
       return {
         headers: { ...baseHeaders, [result.header]: result.value },
@@ -278,7 +286,6 @@ export const resolveConnectionHeaders = (
     // straight off `app.connections[]` (never through the upstream action-prop
     // env substitution), so a `key: '$env.MY_TOKEN'` ref would otherwise reach
     // the wire verbatim.
-    const envLookup = buildEnvLookup(app.env, process.env)
     return injectedFrom(buildStaticAuthHeader(conn, envLookup), baseHeaders)
   }).pipe(Effect.withSpan('automations.resolve-connection-headers'))
 

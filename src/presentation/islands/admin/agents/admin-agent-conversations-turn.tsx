@@ -80,7 +80,7 @@ export function MessageTurn({
           </span>
         ) : undefined}
       </div>
-      <div className={`text-md leading-relaxed ${bodyClasses(message.role)}`}>
+      <div className={`text-sm leading-relaxed ${bodyClasses(message.role)}`}>
         {isTool ? (
           <pre className="overflow-x-auto text-sm whitespace-pre-wrap">{message.content}</pre>
         ) : (

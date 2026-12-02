@@ -6,7 +6,10 @@
  */
 
 import { Schema } from 'effect'
+import { AppointmentFieldSchema } from './appointment'
 import { CalculationFieldSchema } from './calculation'
+import { QuestionRefFieldSchema } from './question-ref'
+import { RepeatFieldSchema } from './repeat'
 import { SectionFieldSchema } from './section'
 import { SignatureFieldSchema } from './signature'
 import { StandaloneFieldSchema } from './standalone'
@@ -21,6 +24,10 @@ import { TableBoundFieldSchema } from './table-bound'
  * - `kind: 'calculation'`   → `./calculation.ts`
  * - `kind: 'section'`       → `./section.ts`
  * - `kind: 'signature'`     → `./signature.ts`
+ * - `kind: 'repeat'`        → `./repeat.ts`
+ * - `kind: 'appointment'`   → `./appointment.ts`
+ * - `kind: 'question-ref'`  → `./question-ref.ts` (authored only: expanded into
+ *   its home question before the decode, so a decoded form never holds one)
  */
 export const FormFieldSchema = Schema.Union([
   TableBoundFieldSchema,
@@ -28,11 +35,14 @@ export const FormFieldSchema = Schema.Union([
   CalculationFieldSchema,
   SectionFieldSchema,
   SignatureFieldSchema,
+  RepeatFieldSchema,
+  AppointmentFieldSchema,
+  QuestionRefFieldSchema,
 ]).annotate({
   identifier: 'FormField',
   title: 'Form Field',
   description:
-    'A single form field. Discriminated by `kind`: table-field, standalone, calculation, section, or signature.',
+    'A single form field. Discriminated by `kind`: table-field, standalone, calculation, section, signature, repeat, appointment, or question-ref.',
 })
 
 export type FormField = Schema.Schema.Type<typeof FormFieldSchema>

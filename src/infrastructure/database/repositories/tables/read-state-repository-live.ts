@@ -49,6 +49,19 @@ export const ReadStateRepositoryLive = Layer.effect(
             })
         ).pipe(Effect.asVoid),
 
+      markUnread: ({ userId, tableName, recordId }) =>
+        wrap(() =>
+          db
+            .delete(readState)
+            .where(
+              and(
+                eq(readState.userId, userId),
+                eq(readState.tableName, tableName),
+                eq(readState.recordId, recordId)
+              )
+            )
+        ).pipe(Effect.asVoid),
+
       positionsOf: ({ userId, tableName, recordIds }) =>
         recordIds.length === 0
           ? Effect.succeed([])

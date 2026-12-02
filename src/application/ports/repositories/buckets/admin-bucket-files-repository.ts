@@ -7,6 +7,7 @@
 
 import { Context, Data } from 'effect'
 import type { App } from '@/domain/models/app'
+import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { Effect } from 'effect'
 
 /**
@@ -112,6 +113,15 @@ export interface AdminBucketFilesListFilters {
   readonly typePrefix?: string | undefined
   readonly typeExact?: string | undefined
   readonly q?: string | undefined
+  /** When set, only the keys that start with this text, compared case for case. */
+  readonly keyPrefix?: string | undefined
+  /**
+   * When set, only the files a bucket's download condition admits: the
+   * condition projected for the reader (`rowReadClauseOf`), its leaves naming
+   * `uploadedBy`, `folder`, `key` and `mimeType`. Compiled by the records
+   * query's own filter compiler, every value bound.
+   */
+  readonly fileRule?: RowLevelFilterNode | undefined
   readonly cursor?: { readonly value: string; readonly id: string } | undefined
   readonly limit: number
 }

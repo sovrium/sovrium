@@ -107,8 +107,8 @@ export const fileFieldNames = (
   )
 }
 
-/** A value a draft can hold: a scalar, or a list of scalars. */
-const isKeepableValue = (value: unknown): boolean => {
+/** A scalar, or a list of scalars. */
+const isScalarOrList = (value: unknown): boolean => {
   if (value === null) return true
   if (['string', 'number', 'boolean'].includes(typeof value)) return true
   return (
@@ -116,6 +116,32 @@ const isKeepableValue = (value: unknown): boolean => {
     value.every((entry) => ['string', 'number', 'boolean'].includes(typeof entry))
   )
 }
+
+/**
+ * A value a draft can hold: a scalar, a list of scalars, or a matrix's answer
+ * (each statement's column, or list of columns).
+ */
+const isKeepableValue = (value: unknown): boolean =>
+  isScalarOrList(value) ||
+  (typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (entry) =>
+        typeof entry === 'string' ||
+        (Array.isArray(entry) && entry.every((column) => typeof column === 'string'))
+    ))
+
+/** A repeating group's rows a draft keeps: each row an object of text, numbers or lists. */
+const isKeepableRows = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every(
+    (row) =>
+      typeof row === 'object' &&
+      row !== null &&
+      !Array.isArray(row) &&
+      Object.values(row).every(isScalarOrList)
+  )
 
 /**
  * The answers a draft keeps, keyed by the form's own field names: only fields
@@ -137,8 +163,17 @@ export const draftableAnswers = (
       return []
     })
   )
+  // A repeating group keeps its rows: each row's answers that are text, numbers or lists.
+  const groups = new Set(
+    form.fields.flatMap((field) =>
+      field.kind === 'repeat' && field.name !== undefined ? [field.name] : []
+    )
+  )
   return Object.fromEntries(
-    Object.entries(answers).filter(([key, value]) => keepable.has(key) && isKeepableValue(value))
+    Object.entries(answers).filter(
+      ([key, value]) =>
+        (keepable.has(key) && isKeepableValue(value)) || (groups.has(key) && isKeepableRows(value))
+    )
   )
 }
 

@@ -5,8 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import adminConsolePagesBody from '@/admin/config/pages/admin-console-pages.docs.md' with { type: 'file' }
 import adminDashboardBody from '@/admin/config/pages/admin-dashboard.docs.md' with { type: 'file' }
 import adminReadApiBody from '@/admin/config/pages/admin-read-api.docs.md' with { type: 'file' }
+import designSystemBundleBody from '@/admin/config/pages/design-system/design-system-bundle.docs.md' with { type: 'file' }
 import designSystemConsoleBody from '@/admin/config/pages/design-system/design-system-console.docs.md' with { type: 'file' }
 import adminCustomizationBody from '@/domain/models/app/admin/admin-customization.docs.md' with { type: 'file' }
 import { BuiltInAnalyticsSchema } from '@/domain/models/app/analytics'
@@ -106,6 +108,28 @@ export const section = defineSection({
         'US-ADMIN-LINKS-VARIANTS',
         'US-ADMIN-RELEASES-LEDGER',
       ],
+    }),
+    defineArticle({
+      slug: 'admin-console-pages',
+      title: 'Console Pages',
+      description:
+        'Every page the operator console serves at `/_admin`, in sidebar order, what each one shows, and the declaration that makes it appear.',
+      keywords: [
+        'sovrium',
+        'admin dashboard',
+        '_admin',
+        'console pages',
+        'sidebar',
+        'records',
+        'runs',
+        'submissions',
+        'redirects',
+      ],
+      order: 9401,
+      sidebarLabel: 'Console Pages',
+      body: adminConsolePagesBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'admin-read-api',
@@ -259,6 +283,27 @@ export const section = defineSection({
         'US-ADMIN-DESIGN-SYSTEM-DESIGN-FACETS',
         'US-ADMIN-DESIGN-SYSTEM-SHARE',
       ],
+    }),
+    defineArticle({
+      slug: 'design-system-bundle',
+      title: 'The Portable Bundle',
+      description:
+        "The design-system bundle a designer or an assistant takes away: its files, the endpoints serving it, each design tool's folder, and the facet reads.",
+      keywords: [
+        'sovrium',
+        'design system bundle',
+        'DTCG',
+        'design tokens',
+        'Figma',
+        'Tokens Studio',
+        'Style Dictionary',
+        'Claude Design',
+      ],
+      order: 9431,
+      sidebarLabel: 'The Portable Bundle',
+      body: designSystemBundleBody,
+      documents: [],
+      stories: [],
     }),
   ],
 })

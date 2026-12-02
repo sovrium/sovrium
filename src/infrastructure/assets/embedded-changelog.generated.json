@@ -3,6 +3,3429 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.48.0",
+      "date": "2026-12-02",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.47.1...v0.48.0",
+      "sections": [
+        {
+          "kind": "breaking",
+          "heading": "BREAKING CHANGES",
+          "entries": [
+            {
+              "scope": "automations",
+              "text": "refuse list changes started by an open sign-up or a received email"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse list changes started by members' manual runs or visitor-created records"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse email/suppress reached through a call from a form or an unsigned webhook"
+            },
+            {
+              "scope": "pages",
+              "text": "remove the navigation and refresh keys the engine now owns"
+            },
+            {
+              "scope": "tables",
+              "text": "derive every table index from how the app reads it; remove indexed and indexes"
+            },
+            {
+              "scope": "tables",
+              "text": "remove tables[].activityLog, every table keeps its activity trail"
+            },
+            {
+              "scope": "connections",
+              "text": "refuse statementTimeoutMs on an outside database connection"
+            },
+            {
+              "scope": "database",
+              "text": "refuse postgres.accessMethods"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse refreshOnMigration and refresh.concurrently on a view"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse `timeoutMs` on an instance health probe; the operator sets the wait"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse an email trigger's size and rate limits; the operator and the engine bound inbound mail"
+            },
+            {
+              "scope": "pages",
+              "text": "dictate on the fast tier for at most five minutes and refuse the chat's dictation tuning"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse `temperature` and `maxTokens` on classifications, extractions and the structured AI fields"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse the hand-written resource hints `meta.preload` and `meta.dnsPrefetch`"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse `retry` and `timeout` on steps that run in memory"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse the retry delay and strategy keys; every retry backs off with jitter"
+            },
+            {
+              "scope": "pages",
+              "text": "the engine decides where a search runs, how long it waits, and which grid and select controls appear"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a field name a database keeps for its own rows"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse persist on sidebar: a folded sidebar is always remembered"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse drag.persistAction on kanban: a drop always saves to the board's table"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse hydrate on dialog: every dialog keeps and returns the focus"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse sortable and filterable on table columns: the field type decides"
+            },
+            {
+              "scope": "forms",
+              "text": "send a redirect at once after a form is accepted and refuse `delaySeconds`"
+            },
+            {
+              "scope": "ai",
+              "text": "take the AI model and provider out of the app config"
+            },
+            {
+              "scope": "forms",
+              "text": "protect every form without configuration and refuse `antiSpam`"
+            },
+            {
+              "scope": "tables",
+              "text": "always protect guest comments and refuse their spam switches"
+            },
+            {
+              "scope": "pages",
+              "text": "save auto-saved edits after a fixed 500 ms and always show their status"
+            },
+            {
+              "scope": "analytics",
+              "text": "always honour Do Not Track and Global Privacy Control"
+            },
+            {
+              "scope": "auth",
+              "text": "fix the password, magic-link and phone-code bounds on every app"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse the inert `provider` on a composer's GIF picker"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse `refreshMode` and `pollIntervalMs` on a sidebar source"
+            },
+            {
+              "scope": "languages",
+              "text": "always remember the reader's language and refuse `persistSelection`"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse unread step props on `delay/queue` and `automation/call`"
+            },
+            {
+              "scope": "forms",
+              "text": "refuse `busyTimes.refresh` on an appointment question"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse the unapplied `viewTransition` page key"
+            },
+            {
+              "scope": "connections",
+              "text": "size the outside-database pool in the engine, refuse `pool`"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse the unread `allowForceDelete` table key"
+            },
+            {
+              "scope": "connections",
+              "text": "refuse the test-only `_test` key on connection props"
+            },
+            {
+              "scope": "automations",
+              "text": "automation patterns (the matches condition, the browser step's extract.pattern, the regex and matchAll template helpers) now run within a fixed time budget; a matches or extract.pattern written in the config is refused when the config loads, with a way to rewrite it, if it uses back-references, look-around, Unicode properties, inline flags, a control escape, an escaped letter that names nothing, a class range ending in a class, or is too long or too large to run, and a condition or extraction that cannot be judged fails its step, while a template helper renders nothing"
+            },
+            {
+              "scope": "tables",
+              "text": "read a check constraint as a formula over its table's fields, and warn about an index condition that is not one"
+            },
+            {
+              "scope": "tables",
+              "text": "read configuration SQL as its database reads it, run it through the database's own statement parser, and read a check as a formula"
+            },
+            {
+              "scope": "tables",
+              "text": "run each piece of configuration SQL as one statement"
+            },
+            {
+              "scope": "tables",
+              "text": "serve no records through a view written as a query, and refuse a grant, a feed or a page binding on one"
+            },
+            {
+              "scope": "design",
+              "text": "refuse a class that holds a character no class name uses, or that loads or draws another resource, on every class list of a config"
+            },
+            {
+              "scope": "tables",
+              "text": "a formula holding a character outside the formula language now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "tables",
+              "text": "two formulas reading each other through double-quoted names now stop sovrium start, as validate refuses them"
+            },
+            {
+              "scope": "tables",
+              "text": "a formula calling a function outside the formula language under a field's name now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "tables",
+              "text": "a formula over a write-only field, in any spelling, now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "tables",
+              "text": "a formula holding SELECT, or naming in double quotes what is not a field of its table, now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "forms",
+              "text": "a public form's choice filter naming $currentUser in another spelling or in a list now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "tables",
+              "text": "a count, rollup or lookup filter naming $currentUser in another letter case now stops sovrium start, as validate refuses it"
+            },
+            {
+              "scope": "tables",
+              "text": "resolve a $currentUser reference inside a list in page and form filters, and state that a business rule naming it stops the server"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a $currentUser value the engine cannot resolve when validating the config"
+            },
+            {
+              "scope": "templates",
+              "text": "replace the job templates with seventeen tool alternatives"
+            }
+          ]
+        },
+        {
+          "kind": "features",
+          "heading": "Features",
+          "entries": [
+            {
+              "scope": "pages",
+              "text": "a crud toggle may show a different success message for each direction"
+            },
+            {
+              "scope": "automations",
+              "text": "calendar invites can cancel, repeat and remind"
+            },
+            {
+              "scope": "pages",
+              "text": "a button subscribes the reader to a table's calendar feed"
+            },
+            {
+              "scope": "tables",
+              "text": "a calendar feed reads an event's date and title from a related row"
+            },
+            {
+              "scope": "automations",
+              "text": "put an address back on a mailing list with email/unsuppress or an admin route"
+            },
+            {
+              "scope": "update",
+              "text": "replace a Windows binary in place"
+            },
+            {
+              "scope": "install",
+              "text": "install Sovrium on Windows with one PowerShell line"
+            },
+            {
+              "scope": "buckets",
+              "text": "bound the uploads in progress, and count them against the quota"
+            },
+            {
+              "scope": "tables",
+              "text": "created, updated and deleted stamps take datetime's display options"
+            },
+            {
+              "scope": "cli",
+              "text": "the stdio config tools return the warnings sovrium validate prints"
+            },
+            {
+              "scope": "pages",
+              "text": "show a component only while another table holds a matching record"
+            },
+            {
+              "scope": "pages",
+              "text": "draw date-time calendar events in the all-day row from a checkbox"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a 30-day trace of every API key that stopped working"
+            },
+            {
+              "scope": "auth",
+              "text": "narrow an API key to reading, or to the API or MCP only"
+            },
+            {
+              "scope": "cli",
+              "text": "add sovrium storage transfer to move database files to S3 or a folder"
+            },
+            {
+              "scope": "records-api",
+              "text": "the engine's own write routes say what they wrote"
+            },
+            {
+              "scope": "pages",
+              "text": "refresh what a page shows after any accepted write, with no extra setting"
+            },
+            {
+              "scope": "pages",
+              "text": "a counted tab and a conversation frame follow their table without a refresh setting"
+            },
+            {
+              "scope": "pages",
+              "text": "a system source refreshes on its interval and the sidebar follows the page without extra settings"
+            },
+            {
+              "scope": "read-models",
+              "text": "bind a page component to a read model"
+            },
+            {
+              "scope": "pages",
+              "text": "fold markdown sections into collapsible details blocks"
+            },
+            {
+              "scope": "tables",
+              "text": "read models written as code that can only read"
+            },
+            {
+              "scope": "tables",
+              "text": "read a declared query read model as its reader"
+            },
+            {
+              "scope": "realtime",
+              "text": "show other people's changes live on every signed-in page"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a delete's Undo notice until it is dismissed, and reach it with Alt+T"
+            },
+            {
+              "scope": "forms",
+              "text": "save and delete record forms in place, with Undo on delete"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the page again in place for reload, and refresh after any action write"
+            },
+            {
+              "scope": "pages",
+              "text": "show a write in every element of the page at once, and put it back if refused"
+            },
+            {
+              "scope": "records-api",
+              "text": "answer every write with what it changed, and echo its mutation id"
+            },
+            {
+              "scope": "automations",
+              "text": "add instance hostResources, how much room the machine has left"
+            },
+            {
+              "scope": "tables",
+              "text": "let a user field name the roles whose accounts it may hold"
+            },
+            {
+              "scope": "cli",
+              "text": "show the seed's record count and duration when dev starts"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a signed-in reader's grid arrangement across visits"
+            },
+            {
+              "scope": "cli",
+              "text": "advise lists the reads a table's indexes leave over and the old indexes they cover"
+            },
+            {
+              "scope": "tables",
+              "text": "let a unique rule hold among the records meeting a condition, under a chosen name"
+            },
+            {
+              "scope": "tables",
+              "text": "derive each table's indexes from how the app reads it"
+            },
+            {
+              "scope": "tables",
+              "text": "store only the changed fields in a record's activity entry and rebuild versions backwards"
+            },
+            {
+              "scope": "connections",
+              "text": "bound outside-database statements with an operator setting"
+            },
+            {
+              "scope": "database",
+              "text": "place new tables in the table access method the operator names"
+            },
+            {
+              "scope": "automations",
+              "text": "read the inbound-mail size bounds and the health-probe wait from the operator's environment"
+            },
+            {
+              "scope": "pages",
+              "text": "fill template variables in every option of a template"
+            },
+            {
+              "scope": "tables",
+              "text": "recompute a keyed materialized view without blocking its readers"
+            },
+            {
+              "scope": "automations",
+              "text": "ask every classification, extraction, sentiment, tag and translation with temperature 0 and an answer budget sized from its shape"
+            },
+            {
+              "scope": "pages",
+              "text": "a search list searches where its rows are, and grids and selects offer their controls without config"
+            },
+            {
+              "scope": "pages",
+              "text": "write a page's preconnect and image-priority hints from what it loads"
+            },
+            {
+              "scope": "automations",
+              "text": "retry every failed step and webhook delivery with jittered exponential backoff, and honour Retry-After"
+            },
+            {
+              "scope": "admin",
+              "text": "accept a permission finding through a decision, and stop flagging own-rows reads"
+            },
+            {
+              "scope": "api",
+              "text": "name the keys a paged admin read can sort by, so a grid offers only those"
+            },
+            {
+              "scope": "records-api",
+              "text": "compute a table's figures over one of its views"
+            },
+            {
+              "scope": "records-api",
+              "text": "read several answers in one request"
+            },
+            {
+              "scope": "observability",
+              "text": "show where a page spends its time in a Server-Timing header"
+            },
+            {
+              "scope": "mcp",
+              "text": "an agent naming an MCP server the environment does not declare now starts without that server's tools, and the start and sovrium validate name the server to declare"
+            },
+            {
+              "scope": "tables",
+              "text": "AI fields that propose values a person accepts"
+            },
+            {
+              "scope": "tables",
+              "text": "let database functions and triggers read a secret the app declares, for the roles it lists, without storing it in the database"
+            },
+            {
+              "scope": "pages",
+              "text": "a page can list the pages that link to it, showing each reader only the pages she may open"
+            },
+            {
+              "scope": "observability",
+              "text": "serve the server metrics to a Prometheus scraper at /api/metrics, behind a bearer token set in SOVRIUM_METRICS_TOKEN"
+            },
+            {
+              "scope": "pages",
+              "text": "a button can print the page as the reader sees it, charts included"
+            },
+            {
+              "scope": "tables",
+              "text": "merge, freeze, group, hide and resize a spreadsheet's rows and columns, select ranges, and find and replace"
+            },
+            {
+              "scope": "buckets",
+              "text": "let a bucket state a condition on each file for upload, download and delete, written like a table row rule, and list a bucket's files filtered by it"
+            },
+            {
+              "scope": "tables",
+              "text": "run database triggers declared in the postgres block on every insert and update, under a database role that reads and writes no table"
+            },
+            {
+              "scope": "tables",
+              "text": "track, per signed-in reader, which records of a table she has read"
+            },
+            {
+              "scope": "tables",
+              "text": "goal seek in a sheet document"
+            },
+            {
+              "scope": "tables",
+              "text": "cut a number field into ranges and count distinct and empty values"
+            },
+            {
+              "scope": "records",
+              "text": "embed related records in a records read with `expand`, each under its own table's read rules"
+            },
+            {
+              "scope": "tables",
+              "text": "name ranges and functions in a sheet and call them from its formulas"
+            },
+            {
+              "scope": "tables",
+              "text": "call database functions declared in the postgres block over HTTP, each under the reach of the caller's role"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a rich-text answer with a formatting editor on a hosted form, and keep its paragraphs without JavaScript"
+            },
+            {
+              "scope": "tables",
+              "text": "share a record with a person or a group"
+            },
+            {
+              "scope": "forms",
+              "text": "hide the times the host is busy in her own calendars"
+            },
+            {
+              "scope": "pages",
+              "text": "print a view from a document laid out for paper"
+            },
+            {
+              "scope": "automations",
+              "text": "export and erase received email by its sender's address"
+            },
+            {
+              "scope": "automations",
+              "text": "start an automation from email your mail server relays"
+            },
+            {
+              "scope": "pages",
+              "text": "clean a spreadsheet's data from its Data menu, with spelling suggestions"
+            },
+            {
+              "scope": "tables",
+              "text": "split, deduplicate, trim and shuffle the cells of a sheet in a batch"
+            },
+            {
+              "scope": "forms",
+              "text": "cancel or move a booking from its private link"
+            },
+            {
+              "scope": "forms",
+              "text": "book an appointment question's slot when the form is submitted"
+            },
+            {
+              "scope": "cli",
+              "text": "keep, compare and restore every config a server applied"
+            },
+            {
+              "scope": "auth",
+              "text": "end a session opened through an identity provider after its own length"
+            },
+            {
+              "scope": "auth",
+              "text": "sign in with an Ethereum or Solana wallet"
+            },
+            {
+              "scope": "tables",
+              "text": "compute a sheet's cell formulas on the server"
+            },
+            {
+              "scope": "tables",
+              "text": "refresh a materialized view on a schedule, on demand or without blocking readers"
+            },
+            {
+              "scope": "tables",
+              "text": "declare PostgreSQL extensions, types, column types and table access methods in a postgres block"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a colour with the browser's colour picker, and a password the form never reads back"
+            },
+            {
+              "scope": "forms",
+              "text": "show a form's classification label to its respondents and keep it with each answer"
+            },
+            {
+              "scope": "forms",
+              "text": "show a quiz's answer explanations a reviewer keeps, read from a table of the app"
+            },
+            {
+              "scope": "pages",
+              "text": "edit a record's sheet field in a spreadsheet on a page"
+            },
+            {
+              "scope": "forms",
+              "text": "draw the app's form design once, on a form's own page and on the box a page places it in"
+            },
+            {
+              "scope": "forms",
+              "text": "ask for an address or a location, with suggestions from the operator's own geocoder"
+            },
+            {
+              "scope": "tables",
+              "text": "hold a spreadsheet in a record's sheet field, written through batched operations"
+            },
+            {
+              "scope": "forms",
+              "text": "style every part of a form with its own classes and design"
+            },
+            {
+              "scope": "cli",
+              "text": "report and lock an app's translations with sovrium translations"
+            },
+            {
+              "scope": "automations",
+              "text": "translate a record's fields into other languages with an AI step"
+            },
+            {
+              "scope": "tables",
+              "text": "read and write a table's rows in an outside PostgreSQL database"
+            },
+            {
+              "scope": "pages",
+              "text": "publish a page in the languages it lists, and preview its drafts"
+            },
+            {
+              "scope": "pages",
+              "text": "vary a component's props and visibility by language"
+            },
+            {
+              "scope": "automations",
+              "text": "run a command on a declared host over SSH"
+            },
+            {
+              "scope": "database",
+              "text": "read from PostgreSQL replicas and size the connection pools"
+            },
+            {
+              "scope": "automations",
+              "text": "serve a webhook as a function endpoint at /fn/<path>"
+            },
+            {
+              "scope": "cli",
+              "text": "deploy from a CI pipeline with --ci"
+            },
+            {
+              "scope": "cli",
+              "text": "deploy a preview per branch with sovrium preview --branch"
+            },
+            {
+              "scope": "cli",
+              "text": "review a config for common problems with sovrium advise"
+            },
+            {
+              "scope": "automations",
+              "text": "run an automation when a new configuration is applied"
+            },
+            {
+              "scope": "ai",
+              "text": "let an agent search and read the manual"
+            },
+            {
+              "scope": "tables",
+              "text": "let a page password open a table for reading"
+            },
+            {
+              "scope": "ai",
+              "text": "draft records with an agent"
+            },
+            {
+              "scope": "ai",
+              "text": "summarise a view with an agent"
+            },
+            {
+              "scope": "ai",
+              "text": "embed an agent as a chat widget on another website"
+            },
+            {
+              "scope": "tables",
+              "text": "restore a record to an earlier version and name versions"
+            },
+            {
+              "scope": "tables",
+              "text": "limit the records a link can pick to a view or a filter"
+            },
+            {
+              "scope": "forms",
+              "text": "show a form's built-in words in 42 languages"
+            },
+            {
+              "scope": "pages",
+              "text": "draw dependencies, milestones, the critical path and period summaries on a timeline"
+            },
+            {
+              "scope": "pages",
+              "text": "show a record's long text as the body of a list row"
+            },
+            {
+              "scope": "tables",
+              "text": "set a cell's text colour by hand"
+            },
+            {
+              "scope": "tables",
+              "text": "group a table's views into sections"
+            },
+            {
+              "scope": "forms",
+              "text": "ask for a time, a duration or a date range"
+            },
+            {
+              "scope": "forms",
+              "text": "format a form's text with lists and underline"
+            },
+            {
+              "scope": "forms",
+              "text": "place questions side by side"
+            },
+            {
+              "scope": "tables",
+              "text": "colour cells by scale or by hand"
+            },
+            {
+              "scope": "tables",
+              "text": "move dependent records when a date changes"
+            },
+            {
+              "scope": "tables",
+              "text": "colour a view's rows and cells by condition"
+            },
+            {
+              "scope": "tables",
+              "text": "create records from templates, on demand or on a schedule"
+            },
+            {
+              "scope": "tables",
+              "text": "duplicate a record with its child records"
+            },
+            {
+              "scope": "automations",
+              "text": "ask for an approval on whole tables and hold their records while it waits"
+            },
+            {
+              "scope": "admin",
+              "text": "say on the recovery pages when email recovery is not set up"
+            },
+            {
+              "scope": "import",
+              "text": "import a form from a fillable PDF, a Word file, Markdown or a picture"
+            },
+            {
+              "scope": "agents",
+              "text": "give each member a token allowance per agent, by day or month"
+            },
+            {
+              "scope": "pages",
+              "text": "label the codes an endpoint-backed option source returns"
+            },
+            {
+              "scope": "pages",
+              "text": "gate a component on whether outgoing mail is configured"
+            },
+            {
+              "scope": "auth",
+              "text": "sign in with a code texted to a phone, and use a texted code as a second factor"
+            },
+            {
+              "scope": "forms",
+              "text": "fill a signed-in respondent's form from her own record or an earlier submission"
+            },
+            {
+              "scope": "forms",
+              "text": "ask the same questions several times in a repeating group, and limit how often an option can be chosen"
+            },
+            {
+              "scope": "auth",
+              "text": "sign in as a guest and keep the account on sign-up"
+            },
+            {
+              "scope": "automations",
+              "text": "start an automation when a form opens"
+            },
+            {
+              "scope": "import",
+              "text": "read XML, OpenDocument and Excel 97 files"
+            },
+            {
+              "scope": "tables",
+              "text": "email a view as a file from a page button"
+            },
+            {
+              "scope": "forms",
+              "text": "ask for the full screen during a quiz and offer a Take a Test link"
+            },
+            {
+              "scope": "forms",
+              "text": "show a respondent her quiz result, at once or after review, and let a practice quiz check each answer"
+            },
+            {
+              "scope": "automations",
+              "text": "move files to and from an SFTP or FTPS server"
+            },
+            {
+              "scope": "tables",
+              "text": "publish a view as a live CSV or Excel feed"
+            },
+            {
+              "scope": "auth",
+              "text": "share an invite link with a role, an expiry and a number of uses"
+            },
+            {
+              "scope": "forms",
+              "text": "grade a form as a quiz with an answer key, points and outcomes"
+            },
+            {
+              "scope": "automations",
+              "text": "undo a failed run's record writes"
+            },
+            {
+              "scope": "automations",
+              "text": "read a variable from Vault or AWS Secrets Manager at run time"
+            },
+            {
+              "scope": "automations",
+              "text": "hold a burst of runs past an automation's flood protection"
+            },
+            {
+              "scope": "forms",
+              "text": "offer an Other choice with a typed answer, and rating marks of 3 to 10 stars, hearts or thumbs-up"
+            },
+            {
+              "scope": "automations",
+              "text": "raise an approval on a record, list it there, and freeze the record"
+            },
+            {
+              "scope": "forms",
+              "text": "publish a summary of chosen questions to a form's respondents"
+            },
+            {
+              "scope": "tables",
+              "text": "open a record's call on the operator's video service from a button"
+            },
+            {
+              "scope": "forms",
+              "text": "admit or refuse a form's visitors by country, and end a role's access on a date"
+            },
+            {
+              "scope": "forms",
+              "text": "refuse a misspelt or misused form message override when the config is read"
+            },
+            {
+              "scope": "auth",
+              "text": "let someone ask for access, and an approver accept or decline"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a password found in a list of breached passwords"
+            },
+            {
+              "scope": "auth",
+              "text": "end sessions after an idle or an absolute time, and keep one session per account"
+            },
+            {
+              "scope": "auth",
+              "text": "sign in with fourteen more providers"
+            },
+            {
+              "scope": "account",
+              "text": "list your approval answers in the account export"
+            },
+            {
+              "scope": "connections",
+              "text": "send a one-use link that lets someone outside the team authorise a connection"
+            },
+            {
+              "scope": "forms",
+              "text": "end a form on the ending its answers choose, and mail a copy of them"
+            },
+            {
+              "scope": "automations",
+              "text": "read an RSS or Atom feed into one shape of items"
+            },
+            {
+              "scope": "automations",
+              "text": "schedule a cron automation in plain English"
+            },
+            {
+              "scope": "forms",
+              "text": "place one question in several forms with a question reference"
+            },
+            {
+              "scope": "automations",
+              "text": "start a record automation when a record enters a view"
+            },
+            {
+              "scope": "automations",
+              "text": "an approval can require all, a majority or a number of its approvers"
+            },
+            {
+              "scope": "forms",
+              "text": "number a form's questions"
+            },
+            {
+              "scope": "forms",
+              "text": "show a form's progress in percent with a bar, and how long it takes"
+            },
+            {
+              "scope": "automations",
+              "text": "join lists on keys named differently, keep the pairs or everything, and pair by position"
+            },
+            {
+              "scope": "forms",
+              "text": "an operator can require a sign-in on every form of an instance"
+            },
+            {
+              "scope": "forms",
+              "text": "every form serves a QR code of its own address, for printing"
+            },
+            {
+              "scope": "cli",
+              "text": "re-point the files and deletes recorded under a renamed or copied store with sovrium storage moved"
+            },
+            {
+              "scope": "cli",
+              "text": "list the file deletes still owed per store, and forget those of a store you emptied yourself, with sovrium storage"
+            },
+            {
+              "scope": "buckets",
+              "text": "a stored file remembers the store it was written to, so deleting it after a storage change still deletes its bytes there"
+            },
+            {
+              "scope": "tables",
+              "text": "deprecate a control condition on a write-only field's own value"
+            },
+            {
+              "scope": "tables",
+              "text": "notice a rollup or count that reads past a row-level read rule"
+            },
+            {
+              "scope": "design",
+              "text": "warn in validate when muted text reads under 4.5:1 on the page background"
+            },
+            {
+              "scope": "cli",
+              "text": "test an automation as a chosen account with automations test --as"
+            },
+            {
+              "scope": "automations",
+              "text": "run an automation as a named account with runAs"
+            },
+            {
+              "scope": "forms",
+              "text": "end a multi-step form on a review page where every answer can be changed before sending"
+            },
+            {
+              "scope": "automations",
+              "text": "remind approvers of a pending approval on a set interval, and state its deadline"
+            },
+            {
+              "scope": "forms",
+              "text": "put tracking pixels on a form, each loaded only once its consent purpose is accepted"
+            },
+            {
+              "scope": "forms",
+              "text": "draw a form's first question inside an email, one link per answer"
+            },
+            {
+              "scope": "automations",
+              "text": "send text messages through the operator's SMS gateway, under an hourly ceiling per automation"
+            },
+            {
+              "scope": "forms",
+              "text": "limit a form or a page to the confirmed addresses of chosen email domains"
+            },
+            {
+              "scope": "automations",
+              "text": "search the web through the operator's search service and read a page as text"
+            },
+            {
+              "scope": "forms",
+              "text": "give a form a time limit the server keeps and that sends the answers when it runs out"
+            },
+            {
+              "scope": "automations",
+              "text": "read CSV text into rows, split a list out into items, zip lists into line items, and collect a field's values"
+            },
+            {
+              "scope": "forms",
+              "text": "keep a form offline as a draft that only an admin can preview"
+            },
+            {
+              "scope": "observability",
+              "text": "stream security events to the operator's SIEM over syslog or OTLP"
+            },
+            {
+              "scope": "automations",
+              "text": "let the operator turn off action kinds and API keys for an instance"
+            },
+            {
+              "scope": "auth",
+              "text": "keep every account to a list of allowed email domains"
+            },
+            {
+              "scope": "auth",
+              "text": "let an administrator set declared values on an account for row rules and page filters"
+            },
+            {
+              "scope": "tables",
+              "text": "let a row-level rule name the roles it does not narrow"
+            },
+            {
+              "scope": "security",
+              "text": "let a table narrow who exports it and refuse or mask card numbers, IBANs and national ids"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a radio or multi-select question as a choice of pictures"
+            },
+            {
+              "scope": "forms",
+              "text": "offer a choice's options only while a condition on another answer holds"
+            },
+            {
+              "scope": "forms",
+              "text": "open a field on a condition with enabledWhen, and give a text answer a mask"
+            },
+            {
+              "scope": "forms",
+              "text": "choose a calculation's formula by conditions on the answers"
+            },
+            {
+              "scope": "forms",
+              "text": "show pictures, videos, sounds, PDFs and YouTube or Vimeo videos on a hosted form"
+            },
+            {
+              "scope": "forms",
+              "text": "open a hosted form on a welcome screen with its own start button"
+            },
+            {
+              "scope": "automations",
+              "text": "email approval requests and let approvers decide from the email"
+            },
+            {
+              "scope": "cli",
+              "text": "test an automation or one of its steps from the shell"
+            },
+            {
+              "scope": "automations",
+              "text": "resume an approved run in place, wherever its approval sits"
+            },
+            {
+              "scope": "forms",
+              "text": "a form can be opened over another website as a popup, slider, popover, side tab or full page"
+            },
+            {
+              "scope": "forms",
+              "text": "save and resume works on every form layout, and a signed-in respondent's answers can be autosaved"
+            },
+            {
+              "scope": "forms",
+              "text": "a form or a page can stand behind a shared password read from the environment"
+            },
+            {
+              "scope": "automations",
+              "text": "read and write XML in a workflow"
+            },
+            {
+              "scope": "cli",
+              "text": "a seed record names its author with @user, and sovrium dev takes --as"
+            },
+            {
+              "scope": "automations",
+              "text": "jump back to an earlier step and repeat steps a set number of times"
+            },
+            {
+              "scope": "automations",
+              "text": "runs read a person's saved language on trigger.user, user fields and a form submission's meta"
+            },
+            {
+              "scope": "forms",
+              "text": "draw one file picker per attachment field, worded in the page language, with an optional camera hint"
+            },
+            {
+              "scope": "automations",
+              "text": "keep only the outline of a confidential automation's runs"
+            },
+            {
+              "scope": "tables",
+              "text": "a link to many records can show a viewer the linked records she may read"
+            },
+            {
+              "scope": "forms",
+              "text": "a form can accept one answer per signed-in account, or per browser"
+            },
+            {
+              "scope": "forms",
+              "text": "quote an earlier answer in a later label, help text or step"
+            },
+            {
+              "scope": "security",
+              "text": "limit where each role may sign in and work from by network"
+            },
+            {
+              "scope": "auth",
+              "text": "let the people of a claimed email domain join with its role"
+            },
+            {
+              "scope": "security",
+              "text": "limit outbound requests to declared hosts and send them through a declared proxy"
+            },
+            {
+              "scope": "forms",
+              "text": "a shared form link previews with its own card, and a form can stay out of search results"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a ranking that puts a list of options in order"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a matrix of statements answered on one shared scale"
+            },
+            {
+              "scope": "forms",
+              "text": "ask a numbered scale with worded ends, and the NPS question"
+            },
+            {
+              "scope": "auth",
+              "text": "make two-step verification compulsory for every account or chosen roles"
+            },
+            {
+              "scope": "forms",
+              "text": "shuffle a form's questions and choice options at each visit"
+            },
+            {
+              "scope": "forms",
+              "text": "give a hosted form a cover image, a logo and its own tab icon"
+            },
+            {
+              "scope": "library",
+              "text": "gather the data table toolbar's export and import under one menu, and show the console shell's menu word"
+            },
+            {
+              "scope": "pages",
+              "text": "let a sidebar's phone menu button show its word beside its icon"
+            },
+            {
+              "scope": "pages",
+              "text": "let a description list draw a record's fields without naming them"
+            },
+            {
+              "scope": "pages",
+              "text": "let a grid read as items at every width with phoneLayout rows-always"
+            },
+            {
+              "scope": "ai",
+              "text": "list the record writes a buffered chat reply holds for approval"
+            },
+            {
+              "scope": "design",
+              "text": "density.controls: scaled lets the density ladder size buttons, fields, menus, tabs and sidebar entries, with their text from the type scale"
+            },
+            {
+              "scope": "design",
+              "text": "a type-scale step can shrink below the sm breakpoint"
+            },
+            {
+              "scope": "pages",
+              "text": "an \"On this page\" button carries a docs article's outline on phones"
+            },
+            {
+              "scope": "automations",
+              "text": "link a called run to the run that called it"
+            },
+            {
+              "scope": "forms",
+              "text": "set or replace a write-only field from an edit form"
+            },
+            {
+              "scope": "security",
+              "text": "let named hosts reach a private address with SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS"
+            },
+            {
+              "scope": "automations",
+              "text": "let a manual run read the write-only fields its trigger names"
+            },
+            {
+              "scope": "automations",
+              "text": "say why a request from code failed, and log every refused outbound request"
+            },
+            {
+              "scope": "pages",
+              "text": "read whether a write-only field is set on a bound page"
+            },
+            {
+              "scope": "tables",
+              "text": "a grid may hide its views switcher"
+            },
+            {
+              "scope": "forms",
+              "text": "a visitor signs a hosted form in a signature well"
+            },
+            {
+              "scope": "import",
+              "text": "a starter page joins the app's shell"
+            },
+            {
+              "scope": "pages",
+              "text": "a sidebar group can list the tables a reader may read"
+            },
+            {
+              "scope": "import",
+              "text": "a Make scenario's data stores are reported"
+            },
+            {
+              "scope": "cli",
+              "text": "templates named after a tool carry their migration steps"
+            },
+            {
+              "scope": "cli",
+              "text": "start a project from a tool you use today"
+            },
+            {
+              "scope": "cli",
+              "text": "scaffold a template without its demo data"
+            },
+            {
+              "scope": "import",
+              "text": "write a starter page for every imported table"
+            },
+            {
+              "scope": "cli",
+              "text": "old template names resolve to their successor"
+            },
+            {
+              "scope": "cli",
+              "text": "sovrium templates --json reports each template's archetype, import tools and replaced names"
+            },
+            {
+              "scope": "pages",
+              "text": "preload each island's own module and the page's shared imports from the head"
+            },
+            {
+              "scope": "tables",
+              "text": "a write-only long-text field can be encrypted at rest, with the key outside the database"
+            },
+            {
+              "scope": "admin",
+              "text": "an administrator can export a person's data with the fields they withhold"
+            },
+            {
+              "scope": "admin",
+              "text": "explain who may read, change or delete a record, per role and grant"
+            },
+            {
+              "scope": "tables",
+              "text": "a relationship field can cap how many records link to one target"
+            }
+          ]
+        },
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "database",
+              "text": "stop refusing writes once the pool a server announced itself through is replaced"
+            },
+            {
+              "scope": "server",
+              "text": "release everything a refused start had built"
+            },
+            {
+              "scope": "database",
+              "text": "keep startup writes from being refused when a server replaces another in the same process"
+            },
+            {
+              "scope": "pages",
+              "text": "stop a neighbouring record's value from being read again as a row template"
+            },
+            {
+              "scope": "pages",
+              "text": "hold neighbouring-record and repeated-row values that begin a link or image address"
+            },
+            {
+              "scope": "automations",
+              "text": "account erasure reaches runs started through a page button or an MCP tool of the app itself"
+            },
+            {
+              "scope": "pages",
+              "text": "write neighbouring-record, signing and invitation values for their place in HTML content"
+            },
+            {
+              "scope": "realtime",
+              "text": "re-check open connections every 30 seconds, not every 60"
+            },
+            {
+              "scope": "server",
+              "text": "answer the health check within two seconds when the session store stops answering"
+            },
+            {
+              "scope": "pages",
+              "text": "open the record drawer on its record when a previous open closed before the read answered"
+            },
+            {
+              "scope": "automations",
+              "text": "keep the record references of a minimal run that fails"
+            },
+            {
+              "scope": "automations",
+              "text": "scrub runs fed through a called run, a resumed run or the manual-trigger endpoint"
+            },
+            {
+              "scope": "buckets",
+              "text": "log a refused upload as a warning, not an error"
+            },
+            {
+              "scope": "pages",
+              "text": "bound the rows a list or container draws on the server"
+            },
+            {
+              "scope": "buckets",
+              "text": "a refused image transform answers fixed text instead of the image decoder's own error"
+            },
+            {
+              "scope": "automations",
+              "text": "scrub runs handed a value by a run that read an erased person's records"
+            },
+            {
+              "scope": "select",
+              "text": "keep the clear control off a select's value and centre"
+            },
+            {
+              "scope": "signatures",
+              "text": "a signing request keeps working after its table is renamed"
+            },
+            {
+              "scope": "design",
+              "text": "a link's focus underline gives way when its author or app removes it"
+            },
+            {
+              "scope": "pages",
+              "text": "an avatar group bound to records draws each row's people inside a list"
+            },
+            {
+              "scope": "pages",
+              "text": "a list binding may name the record id among its fields"
+            },
+            {
+              "scope": "pages",
+              "text": "an alert dialog's automation now honours await, onSuccess and onError"
+            },
+            {
+              "scope": "automations",
+              "text": "a calendar invite uploads into a calendar-only bucket, and a code step mails the invite it built"
+            },
+            {
+              "scope": "pages",
+              "text": "the record sheet's CSV export escapes cells the way every other export does"
+            },
+            {
+              "scope": "account",
+              "text": "erasure scrubs the runs of a table whose name has capitals or spaces"
+            },
+            {
+              "scope": "automations",
+              "text": "an email attaches a calendar invite a previous step built, by step or by template"
+            },
+            {
+              "scope": "automations",
+              "text": "a minimal-history run keeps no record references once it ends, and a called run hands its references to its caller first"
+            },
+            {
+              "scope": "cli",
+              "text": "stream the PostgreSQL dump to disk and the archive through gzip"
+            },
+            {
+              "scope": "cli",
+              "text": "ask for a project name instead of scaffolding into the home directory"
+            },
+            {
+              "scope": "tables",
+              "text": "a renamed table keeps its shares, grants and links, and a dropped one takes them with it"
+            },
+            {
+              "scope": "install",
+              "text": "name the Scoop command sovrium on Windows"
+            },
+            {
+              "scope": "cli",
+              "text": "print the next steps after init as commands to copy"
+            },
+            {
+              "scope": "mcp",
+              "text": "withhold the stored file bytes from the raw bytea list and read"
+            },
+            {
+              "scope": "storage",
+              "text": "keep nothing of a write whose request was answered by a deadline"
+            },
+            {
+              "scope": "pages",
+              "text": "count relative days in the instance time zone"
+            },
+            {
+              "scope": "cli",
+              "text": "keep comments and read marks posted through a table's numeric id when restoring SQLite into PostgreSQL"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a renamed table's history, and drop the values of a dropped table's history"
+            },
+            {
+              "scope": "tables",
+              "text": "a grid view that names no columns keeps the columns the author started hidden"
+            },
+            {
+              "scope": "tables",
+              "text": "give the grid's checkboxes and sort headers a 24px press target"
+            },
+            {
+              "scope": "pages",
+              "text": "a sheet's repeated items fill a button's action and other structured settings as values"
+            },
+            {
+              "scope": "pages",
+              "text": "a sheet's repeated items fill addresses and island settings only with values the page can safely follow"
+            },
+            {
+              "scope": "pages",
+              "text": "a calendar reads every event of the period it shows"
+            },
+            {
+              "scope": "pages",
+              "text": "fill the links of a record sheet from the record it opened on"
+            },
+            {
+              "scope": "pages",
+              "text": "every control on a channel narrows a list the server draws"
+            },
+            {
+              "scope": "pages",
+              "text": "an edit form in a list row shows and saves its own row"
+            },
+            {
+              "scope": "pages",
+              "text": "a calendar event class replaces only the properties it names"
+            },
+            {
+              "scope": "buckets",
+              "text": "bound an S3 write by its progress and abort a stalled one"
+            },
+            {
+              "scope": "forms",
+              "text": "stream form uploads and refuse an oversized file as it arrives"
+            },
+            {
+              "scope": "buckets",
+              "text": "count every stored file in usage and the storage quota"
+            },
+            {
+              "scope": "auth",
+              "text": "draw the fields a sign-in form declares when it is bound to no table"
+            },
+            {
+              "scope": "auth",
+              "text": "bring a refused magic link back to its sign-in page and say it expired"
+            },
+            {
+              "scope": "auth",
+              "text": "land a magic link on the app's landing page when the form names no destination"
+            },
+            {
+              "scope": "auth",
+              "text": "continue an application's authorization request after signing in"
+            },
+            {
+              "scope": "pages",
+              "text": "a table view bounds every road a page reads it by"
+            },
+            {
+              "scope": "buckets",
+              "text": "answer a byte range on downloads so players can seek"
+            },
+            {
+              "scope": "tables",
+              "text": "records deleted with a record for good lose their history values too"
+            },
+            {
+              "scope": "pages",
+              "text": "keep an author's tags, comments and attributes whole around a filled value"
+            },
+            {
+              "scope": "pages",
+              "text": "write a filled value only in text, attribute values and checked addresses of author HTML"
+            },
+            {
+              "scope": "tables",
+              "text": "a record removed for good no longer leaves its values in its activity history"
+            },
+            {
+              "scope": "pages",
+              "text": "write a bound value for the place it lands in an author's HTML"
+            },
+            {
+              "scope": "pages",
+              "text": "an edit form saved by script writes to the record's own address again"
+            },
+            {
+              "scope": "pages",
+              "text": "check a route or query value that begins a link or image address, as a record value already is"
+            },
+            {
+              "scope": "pages",
+              "text": "check an address a template opens on a path into a passed value"
+            },
+            {
+              "scope": "pages",
+              "text": "check a sharing image a placed template fills, and leave out an unfilled record value"
+            },
+            {
+              "scope": "pages",
+              "text": "hold an address a template opens on a placement value to the address check when it is drawn from a card or specimen"
+            },
+            {
+              "scope": "automations",
+              "text": "a secret value is masked in a browser step's page address and trace, in every encoding"
+            },
+            {
+              "scope": "automations",
+              "text": "a browser run in an action template is checked at start-up like one in an automation"
+            },
+            {
+              "scope": "pages",
+              "text": "narrow a component drawn in the rows of a section to the fields its reader may read"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a list placed in a slot or a breakpoint of a row as among its children"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse an instance action started by a record event an AI client can cause"
+            },
+            {
+              "scope": "automations",
+              "text": "withhold an automation reaching a self-seed through a template or a call"
+            },
+            {
+              "scope": "automations",
+              "text": "run a template whose action runs another template"
+            },
+            {
+              "scope": "pages",
+              "text": "sort empty values last on every page, as the records API does"
+            },
+            {
+              "scope": "admin",
+              "text": "keep the audit trail when an app declares a table named audit_log"
+            },
+            {
+              "scope": "tables",
+              "text": "a batch update may change a record's links"
+            },
+            {
+              "scope": "tables",
+              "text": "an update naming a field and a list of links answers the counts as they stand after"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse record writes to declared created-at, updated-at and deleted-at fields"
+            },
+            {
+              "scope": "tables",
+              "text": "an update that changes only a record's links is announced like any other update"
+            },
+            {
+              "scope": "pages",
+              "text": "a mail or phone link written in an action is followed"
+            },
+            {
+              "scope": "pages",
+              "text": "a link button on an edit form leads where its author wrote"
+            },
+            {
+              "scope": "pages",
+              "text": "a link built from a record value leads where its author wrote"
+            },
+            {
+              "scope": "design",
+              "text": "name the setting to use in the colour-value error"
+            },
+            {
+              "scope": "pages",
+              "text": "a value filled into an action's address is always a single value"
+            },
+            {
+              "scope": "pages",
+              "text": "fill route, query and record values into an endpoint as one value"
+            },
+            {
+              "scope": "pages",
+              "text": "a page drawn for a visitor reads its data as a visitor"
+            },
+            {
+              "scope": "signatures",
+              "text": "pages open on a record whose signer is erased read it again"
+            },
+            {
+              "scope": "automations",
+              "text": "a seed step tells open pages once per table, not row by row"
+            },
+            {
+              "scope": "account",
+              "text": "pages open on a table an erasure changed read it again"
+            },
+            {
+              "scope": "signatures",
+              "text": "the signing status written on a record reaches open live views"
+            },
+            {
+              "scope": "tables",
+              "text": "rows removed by a retention window now leave open live views"
+            },
+            {
+              "scope": "auth",
+              "text": "grant nothing on a stored role the app no longer declares in chat, forms and automations"
+            },
+            {
+              "scope": "auth",
+              "text": "judge a stored role against the app's declared roles on every request"
+            },
+            {
+              "scope": "realtime",
+              "text": "close a live subscription whose stored role the app no longer declares"
+            },
+            {
+              "scope": "automations",
+              "text": "an action offered to AI clients cannot include an instance step"
+            },
+            {
+              "scope": "pages",
+              "text": "hold every address a record value begins to the address check, and keep each image candidate's descriptor"
+            },
+            {
+              "scope": "pages",
+              "text": "leave out a component over a table its reader may not read in a row, a specimen or a card template too"
+            },
+            {
+              "scope": "pages",
+              "text": "leave out a list, map, tree or edit form whose reader may not read its table"
+            },
+            {
+              "scope": "automations",
+              "text": "a request body value that is one whole template keeps the type of what it names outside a loop"
+            },
+            {
+              "scope": "pages",
+              "text": "judge every reader gate in card templates and specimens, and hold record-led addresses in component properties to the address check"
+            },
+            {
+              "scope": "pages",
+              "text": "read the data of components placed in named slots as among children"
+            },
+            {
+              "scope": "pages",
+              "text": "apply every page pass to components placed in named slots"
+            },
+            {
+              "scope": "tables",
+              "text": "replay an earlier index the engine did not name on a SQLite rebuild, and quote advise's drop statement"
+            },
+            {
+              "scope": "cli",
+              "text": "print one startup block in dev mode"
+            },
+            {
+              "scope": "admin",
+              "text": "date a submission the same way in the inbox and in its drawer"
+            },
+            {
+              "scope": "design-system",
+              "text": "draw record pages at their routed address and skip pages that answer no page"
+            },
+            {
+              "scope": "pages",
+              "text": "a sidebar marks only the most specific matching entry as the current page, so a prefix section entry no longer stays marked beside the entry for the page below it"
+            },
+            {
+              "scope": "seo",
+              "text": "an app with one language lists each page in its sitemap at its unprefixed address, the one its canonical names, instead of its language-prefixed duplicate"
+            },
+            {
+              "scope": "forms",
+              "text": "a form whose table refuses the row for a reason naming no field now shows its own onError message instead of the generic refusal"
+            },
+            {
+              "scope": "server",
+              "text": "answer 503 when a request body does not arrive within API_TIMEOUT_MS, and name that limit in the log"
+            },
+            {
+              "scope": "admin",
+              "text": "title console search records by a translatable field's default-language text"
+            },
+            {
+              "scope": "server",
+              "text": "one deadline rule for every route"
+            },
+            {
+              "scope": "records",
+              "text": "refuse a comment or history page size that is not a whole number from 1 to 100"
+            },
+            {
+              "scope": "auth",
+              "text": "hold an administrator creating an account to the app's minimum password length"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a table stored under a name the engine keeps its own data under"
+            },
+            {
+              "scope": "database",
+              "text": "give the engine back its audit log when an app table had replaced it"
+            },
+            {
+              "scope": "email",
+              "text": "stop a timed-out email send instead of letting it deliver late"
+            },
+            {
+              "scope": "auth",
+              "text": "revoking an invitation reports a failure when the account could not be banned"
+            },
+            {
+              "scope": "redirects",
+              "text": "end the carried query string at its first fragment mark"
+            },
+            {
+              "scope": "auth",
+              "text": "declining or revoking an invitation removes only an account that invitation created"
+            },
+            {
+              "scope": "tables",
+              "text": "validate warns, for one release, about a misspelled current-user reference in a link selection or a collection filter"
+            },
+            {
+              "scope": "links",
+              "text": "never follow a destination that leaves the site by its shape"
+            },
+            {
+              "scope": "admin",
+              "text": "answer 503 when a console page's data cannot be read"
+            },
+            {
+              "scope": "server",
+              "text": "a request body that arrives too slowly no longer keeps the server waiting"
+            },
+            {
+              "scope": "tables",
+              "text": "resolve relative dates in count, rollup and lookup filters"
+            },
+            {
+              "scope": "pages",
+              "text": "answer 503 with a retry when a page's data cannot be read, never 404"
+            },
+            {
+              "scope": "pages",
+              "text": "a figure bound to a view counts the whole view"
+            },
+            {
+              "scope": "redirects",
+              "text": "accept a fragment in redirect targets and short link destinations"
+            },
+            {
+              "scope": "server",
+              "text": "the idle guard measures silence, so a slow request body is never cut while it keeps arriving"
+            },
+            {
+              "scope": "tables",
+              "text": "resolve relative dates in view filters"
+            },
+            {
+              "scope": "cli",
+              "text": "keep comments, approvals, access lists and notifications attached to their records after a restore from SQLite into PostgreSQL"
+            },
+            {
+              "scope": "tables",
+              "text": "validate warns about a value that only looks like a current-user reference"
+            },
+            {
+              "scope": "auth",
+              "text": "the Sovrium Cloud user-info request never follows a redirect"
+            },
+            {
+              "scope": "auth",
+              "text": "a declined invitation never closes a working account, and early sign-in links open nothing"
+            },
+            {
+              "scope": "buckets",
+              "text": "stream uploads to storage with bounded memory"
+            },
+            {
+              "scope": "cli",
+              "text": "restore SQLite records keyed by UUIDs written without hyphens into PostgreSQL"
+            },
+            {
+              "scope": "migrations",
+              "text": "keep the links of a PostgreSQL table that links to itself when it is rebuilt"
+            },
+            {
+              "scope": "tables",
+              "text": "read a lookup through a one-to-many link declared on its own table"
+            },
+            {
+              "scope": "automations",
+              "text": "read RSS dates written with a US time zone name"
+            },
+            {
+              "scope": "auth",
+              "text": "Sign in with Sovrium Cloud completes when the ID token carries no address"
+            },
+            {
+              "scope": "automations",
+              "text": "a ban made by an automation signs the account out everywhere"
+            },
+            {
+              "scope": "auth",
+              "text": "an invitation is the only way into the account it creates until accepted"
+            },
+            {
+              "scope": "forms",
+              "text": "a file sent through a form reads back with a signed link"
+            },
+            {
+              "scope": "buckets",
+              "text": "signed URLs name the public address behind a proxy"
+            },
+            {
+              "scope": "buckets",
+              "text": "stop cutting slow uploads at the API deadline"
+            },
+            {
+              "scope": "forms",
+              "text": "warn when a standalone question shares an unmapped column's name"
+            },
+            {
+              "scope": "server",
+              "text": "answer 503 when a request outlives the idle guard"
+            },
+            {
+              "scope": "rendering",
+              "text": "render documents again on Chrome 159 and later on macOS"
+            },
+            {
+              "scope": "auth",
+              "text": "passkeys work again on a server started without BASE_URL, checked against the address the server listens on"
+            },
+            {
+              "scope": "desktop",
+              "text": "take security fixes in the bundled URL and cookie handling libraries"
+            },
+            {
+              "scope": "auth",
+              "text": "the engine now takes the upstream security fixes for email verification through OAuth providers, attempt limits on emailed one-time codes, email-change links and organisation owner invitations"
+            },
+            {
+              "scope": "design",
+              "text": "a page export ties a popover's trigger and panel back to their nodes"
+            },
+            {
+              "scope": "auth",
+              "text": "a design export draws every sign-in its config names, whatever the exporting shell holds"
+            },
+            {
+              "scope": "cli",
+              "text": "import --pages nests a starter page in the app's shell when public pages show tables bare"
+            },
+            {
+              "scope": "automations",
+              "text": "confirming a decision from an approval email works again"
+            },
+            {
+              "scope": "forms",
+              "text": "the audio recorder, file picker, location button, repeating groups and timer of a form shown in a tab panel now respond"
+            },
+            {
+              "scope": "pages",
+              "text": "a code field in a form or a record sheet is now named by its field label"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet shows a stored file by its name as a link, offers a drop zone only to someone who may change it, and shows a read-only JSON value as JSON instead of [object Object]"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet shows the new values after a button runs, and shows a list and a location as text"
+            },
+            {
+              "scope": "pages",
+              "text": "the code editor in a record sheet, a page or a grid cell is now named by its field label for screen readers"
+            },
+            {
+              "scope": "pages",
+              "text": "a page's list or record view no longer shows a looked-up value from a record you cannot read when a grant gives you the field"
+            },
+            {
+              "scope": "pages",
+              "text": "a disabled action's reason no longer quotes a looked-up value from a record you cannot read"
+            },
+            {
+              "scope": "buckets",
+              "text": "a file whose name and declared type say PDF, image, Office document or archive is now checked against its content, so a file renamed to look like one is refused where only some types are accepted"
+            },
+            {
+              "scope": "pages",
+              "text": "an action whose condition reads a field you cannot see is no longer offered to you in a record sheet or a table row, and that field is never sent to you"
+            },
+            {
+              "scope": "pages",
+              "text": "a page answered in the visitor's browser language now tells caches it depends on that language, so a shared cache never serves one visitor's language to another"
+            },
+            {
+              "scope": "pages",
+              "text": "a comment thread no longer offers a comment box or Reply to someone who may read the comments but not write them, and is not shown at all to someone who may not read them"
+            },
+            {
+              "scope": "forms",
+              "text": "a form's success redirect and its success-page buttons now always send the visitor to the site their author wrote, even when an answer is quoted in the address, and warn when an answer is placed in the host name"
+            },
+            {
+              "scope": "forms",
+              "text": "on a multi-step form, the thank-you message, toast and redirect address now quote an answer given on an earlier step"
+            },
+            {
+              "scope": "pages",
+              "text": "in a record sheet you can only read, a field whose value is never shown is now listed with the others, so a screen reader reads its name and whether it is set as part of the record's details"
+            },
+            {
+              "scope": "forms",
+              "text": "a multiple-choice question drawn as removable chips now appears, opens and becomes required when the condition that governs it holds"
+            },
+            {
+              "scope": "tables",
+              "text": "a date or datetime default of now or today is filled by the server on every write, and a date default written the way the field is formatted gives a new record that date"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet shows a field holding several people by name and edits it with the people picker, and saving sends only the fields you changed"
+            },
+            {
+              "scope": "forms",
+              "text": "a question whose choices are read from a table now refuses a value it did not offer, as a question with listed options does"
+            },
+            {
+              "scope": "tables",
+              "text": "a CSV import fills a required field that has a default when the file has no column for it"
+            },
+            {
+              "scope": "forms",
+              "text": "a form refuses an answer of the wrong type, such as text in a number question, naming the question"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet's action can run an automation, and its message reads the run's answer"
+            },
+            {
+              "scope": "tables",
+              "text": "a table can say who reads the comments on its records, so a team's notes stay hidden from an outside reader of the record"
+            },
+            {
+              "scope": "forms",
+              "text": "a one-question form's last screen sends with the label the form declares instead of Submit"
+            },
+            {
+              "scope": "forms",
+              "text": "a one-question form now sends its file answers and shows a refused answer under its question, as every other form layout does"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet now shows a reader under field rules the values she may read, not a dash in every field"
+            },
+            {
+              "scope": "forms",
+              "text": "a form's own page follows the app's dark or light scheme, and a step after which no step follows offers the send button instead of Next"
+            },
+            {
+              "scope": "pages",
+              "text": "a calendar names each day with the number it shows, in the page language, and a filter's Add filter popover stays on a phone's screen"
+            },
+            {
+              "scope": "analytics",
+              "text": "an excluded-paths pattern is now matched in time proportional to the path"
+            },
+            {
+              "scope": "forms",
+              "text": "a success page's buttonLabel and buttonHref now draw their link after sending, with or without scripts"
+            },
+            {
+              "scope": "pages",
+              "text": "a record sheet opens for a reader under field rules, and its \"Linked from\" sections list only the tables and fields she may read"
+            },
+            {
+              "scope": "forms",
+              "text": "a calculation or a condition on a hosted form now follows a multi-select, a rich-text, a single-choice or an appointment answer as it changes"
+            },
+            {
+              "scope": "pages",
+              "text": "the notification bell's panel now opens inside the screen wherever the bell is placed, a sidebar header included, and fits a phone's width"
+            },
+            {
+              "scope": "forms",
+              "text": "the location button, the audio recorder and the Other answer now work on every step of a multi-step form, not only the first"
+            },
+            {
+              "scope": "analytics",
+              "text": "an analytics range whose end is a date now includes that whole day, so a range that already ended on the following day to reach today now also counts that following day"
+            },
+            {
+              "scope": "forms",
+              "text": "saving through a form's edit link now checks the files it names, as the first submission does"
+            },
+            {
+              "scope": "pages",
+              "text": "a rich-text field's editor is now named by its field's label for screen readers, in a record's sheet, the grid, forms and pages"
+            },
+            {
+              "scope": "storage",
+              "text": "an update that sends back a file a record already holds, in a field the person can read, is no longer refused when that person may not download the file"
+            },
+            {
+              "scope": "forms",
+              "text": "a repeated submission of a form that takes one answer now shows the already-answered notice, and a form's results page shows a signed-in person the way back and Sign out"
+            },
+            {
+              "scope": "forms",
+              "text": "a form served at its own address now shows a signed-in person a link back to the app and Sign out, on the form, its success screen and its closed and already-answered notices"
+            },
+            {
+              "scope": "pages",
+              "text": "the record sheet now offers delete and editing to a person whose group the table allows, as the records API already does"
+            },
+            {
+              "scope": "auth",
+              "text": "the sign-in with the hosting platform is drawn whenever the platform sign-in is configured, on the console and on an app's own page"
+            },
+            {
+              "scope": "pages",
+              "text": "the command palette and page search now list only the pages a reader is served, at addresses that open one page: a page behind a shared password and a wildcard address are no longer named"
+            },
+            {
+              "scope": "auth",
+              "text": "an account's id is now always chosen by the server: an id supplied when an administrator creates an account is refused, and the start log names any stored account holding an id the server reserves"
+            },
+            {
+              "scope": "auth",
+              "text": "a social sign-in provider whose client id or secret is not set is now off: its button is not drawn, its sign-in answers 404, and the start log names it with the variables to set"
+            },
+            {
+              "scope": "tables",
+              "text": "a button field now shows as a button labelled by its label in a record's sheet and acts on that record, and the sheet that creates a record leaves it out"
+            },
+            {
+              "scope": "forms",
+              "text": "a form restricted to a group now opens for the group's members, on its page, its submission, its steps and its booking times"
+            },
+            {
+              "scope": "pages",
+              "text": "write every row the server accepts when an import chunk is refused, and count each refused or unsent row as failed with its reason, instead of dropping the whole chunk from the summary"
+            },
+            {
+              "scope": "observability",
+              "text": "record an AI request to any model other than the configured one as model \"\\_OTHER\" in the AI metrics and the request span, so the model label stays bounded"
+            },
+            {
+              "scope": "observability",
+              "text": "record a non-standard HTTP method as \\_OTHER in the request metrics, so the method label stays bounded"
+            },
+            {
+              "scope": "account",
+              "text": "erase accounts in an app whose table is keyed by several fields and carries a person or authorship field, where erasure used to fail"
+            },
+            {
+              "scope": "account",
+              "text": "list in the account export every record any created-by field names the person in, and give a record keyed by several fields an id made of its key values"
+            },
+            {
+              "scope": "forms",
+              "text": "keep a conditional field group's questions hidden until its condition holds, instead of always showing them"
+            },
+            {
+              "scope": "tables",
+              "text": "read a duration written as 1:30 or 0:45:30 as its number of seconds, refuse other text and fractions of a second, and convert clock text an earlier version stored on SQLite"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a fraction for an integer, rating or progress field on every write, instead of storing it on SQLite or rounding it on PostgreSQL"
+            },
+            {
+              "scope": "account",
+              "text": "erase an account named in a required person field, deleting the records it names"
+            },
+            {
+              "scope": "tables",
+              "text": "an automation no longer sets who made or changed a record"
+            },
+            {
+              "scope": "forms",
+              "text": "count a rich-text answer's length in the editor and the record form's submit check as the server counts it"
+            },
+            {
+              "scope": "forms",
+              "text": "draw a plain rich-text answer back as typed when a form is refused without JavaScript"
+            },
+            {
+              "scope": "forms",
+              "text": "drop images from a hosted form's rich-text answers, so an answer loads nothing from another host"
+            },
+            {
+              "scope": "tables",
+              "text": "a change can no longer rewrite who made, changed or deleted a record"
+            },
+            {
+              "scope": "ai",
+              "text": "report the approval of a turned-off agent's request as not run"
+            },
+            {
+              "scope": "ai",
+              "text": "report an approved call's real outcome, and run approvals that no longer hold a turn"
+            },
+            {
+              "scope": "ai",
+              "text": "show an approval's arguments and origin, and keep pending approvals across a restart"
+            },
+            {
+              "scope": "ai",
+              "text": "delete the record an agent names by its id"
+            },
+            {
+              "scope": "cli",
+              "text": "the config write tool creates a new partial's folders inside the project"
+            },
+            {
+              "scope": "cli",
+              "text": "treat a server another account runs as running"
+            },
+            {
+              "scope": "cli",
+              "text": "the config tools write a file mounted on its own in place and clear an interrupted write's leftovers"
+            },
+            {
+              "scope": "cli",
+              "text": "the config tools keep a replaced file's permissions and refuse another account's file"
+            },
+            {
+              "scope": "cli",
+              "text": "the config tools' undo copies plain files only and never deletes a project file"
+            },
+            {
+              "scope": "auth",
+              "text": "answer 404 for the sign-on callback of a provider that is not declared or is off"
+            },
+            {
+              "scope": "auth",
+              "text": "answer 404 for the SAML addresses of a provider that is not declared or is off"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a single sign-on provider off while its secret holds only spaces"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a single sign-on provider off until its environment is set"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a parameter in a view query, a check or an index condition on SQLite with a sentence naming it"
+            },
+            {
+              "scope": "pages",
+              "text": "keep every cell of a coloured row readable in light and dark mode"
+            },
+            {
+              "scope": "admin",
+              "text": "name a postponed account deletion as postponed in the audit log"
+            },
+            {
+              "scope": "cli",
+              "text": "print the usage of sovrium reindex for --help, without running it"
+            },
+            {
+              "scope": "forms",
+              "text": "clean a rich-text answer on a submission held as spam and on a form drawn again after a refused post"
+            },
+            {
+              "scope": "forms",
+              "text": "forget a multi-step form's earlier answers once it is submitted"
+            },
+            {
+              "scope": "forms",
+              "text": "store a rich-text answer cleaned on the submission ledger, and clean it again each time a form draws it"
+            },
+            {
+              "scope": "server",
+              "text": "count requests without credentials to a short link or a shared design system against the per-address limit"
+            },
+            {
+              "scope": "tables",
+              "text": "a formula holding a SQL word outside the formula language is refused at load"
+            },
+            {
+              "scope": "tables",
+              "text": "withhold a view's groups from a reader who may not read the field it groups by"
+            },
+            {
+              "scope": "tables",
+              "text": "hide a formula built on a lookup, rollup or count its reader may not see, however the formula names it"
+            },
+            {
+              "scope": "ai",
+              "text": "send no trace headers with a request to an AI provider"
+            },
+            {
+              "scope": "cli",
+              "text": "delete the AI-field statuses of the rows sovrium seed replaces"
+            },
+            {
+              "scope": "tables",
+              "text": "hide a formula from a reader who may not read every field it reads"
+            },
+            {
+              "scope": "server",
+              "text": "refuse a config naming an unknown field type when it is read, with the sentence validate prints"
+            },
+            {
+              "scope": "cli",
+              "text": "refuse --only on sovrium deploy, which cannot deploy one file alone yet"
+            },
+            {
+              "scope": "cli",
+              "text": "scrub a database address's password alone and its encoded form from a problem report"
+            },
+            {
+              "scope": "automations",
+              "text": "leave out a webhook answer header that a header line cannot carry"
+            },
+            {
+              "scope": "ai",
+              "text": "state the defaults AI_TEMPERATURE and AI_MAX_TOKENS fall back to"
+            },
+            {
+              "scope": "cli",
+              "text": "keep database addresses with a password out of a problem report"
+            },
+            {
+              "scope": "automations",
+              "text": "leave out a webhook answer header whose value would hold a line break"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse a signed-in browser's webhook GET that carries neither Origin nor Sec-Fetch-Site"
+            },
+            {
+              "scope": "agents",
+              "text": "count a browsing tool's model calls toward the agent's daily budget"
+            },
+            {
+              "scope": "ai",
+              "text": "bound Ollama answers by AI_MAX_TOKENS and an agent's maxTokens"
+            },
+            {
+              "scope": "tables",
+              "text": "answer HEAD on a records read as GET does, without the body"
+            },
+            {
+              "scope": "buckets",
+              "text": "mark a file downloaded from an access-checked bucket as private to its reader"
+            },
+            {
+              "scope": "forms",
+              "text": "check an answer mapped into a link like a question bound to it"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a table's own export rule when it inherits its permissions"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse an AI request whose body is not JSON"
+            },
+            {
+              "scope": "agents",
+              "text": "say when an agent's daily token budget starts again"
+            },
+            {
+              "scope": "agents",
+              "text": "stop a disabled agent from answering in the chat"
+            },
+            {
+              "scope": "agents",
+              "text": "count a reply whose provider reports no usage toward an agent's daily budget"
+            },
+            {
+              "scope": "agents",
+              "text": "reserve an agent's daily token budget before every model call"
+            },
+            {
+              "scope": "tables",
+              "text": "say how long record history is kept"
+            },
+            {
+              "scope": "agents",
+              "text": "keep an agent's daily token budget across restarts"
+            },
+            {
+              "scope": "templates",
+              "text": "keep page layout classes and ids out of a value a template inserts with safeHtml"
+            },
+            {
+              "scope": "tables",
+              "text": "keep page layout classes and ids out of a record's rich text"
+            },
+            {
+              "scope": "tables",
+              "text": "open links in a record's rich text without access to the opening page"
+            },
+            {
+              "scope": "cli",
+              "text": "store rich text from seed files cleaned, as the records API does"
+            },
+            {
+              "scope": "tables",
+              "text": "serve a record's rich text cleaned on every read"
+            },
+            {
+              "scope": "automations",
+              "text": "keep an admin-only engine-named field out of a record trigger's run data"
+            },
+            {
+              "scope": "signatures",
+              "text": "let an editor erase a signer only on a request her page opens"
+            },
+            {
+              "scope": "agents",
+              "text": "count a stopped reply toward an agent's daily token budget"
+            },
+            {
+              "scope": "cli",
+              "text": "refuse two bundle files a disk ignoring case or accent encoding opens as one"
+            },
+            {
+              "scope": "admin",
+              "text": "label the audit log's action filter with the column's words"
+            },
+            {
+              "scope": "pages",
+              "text": "leave out records holding no value from a not-equal page filter"
+            },
+            {
+              "scope": "pages",
+              "text": "mark a table drawn as items busy and draw placeholders while it loads"
+            },
+            {
+              "scope": "pages",
+              "text": "an awaited automation row action reads a run that outlasts the request as still going"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a column at least as wide as its declared minimum"
+            },
+            {
+              "scope": "tables",
+              "text": "send nothing for an AI field whose source was emptied while its refinement waited"
+            },
+            {
+              "scope": "buckets",
+              "text": "fold a key's spelling the way a case-insensitive disk does"
+            },
+            {
+              "scope": "automations",
+              "text": "render every recorded value from the run's masked values"
+            },
+            {
+              "scope": "tables",
+              "text": "remove the status rows of records deleted outside the engine"
+            },
+            {
+              "scope": "tables",
+              "text": "judge a sort on an engine-named field by the field's own read rule"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a write's author and editor as the writer's read of the record does"
+            },
+            {
+              "scope": "search",
+              "text": "match only the records a reader's list returns in the command palette"
+            },
+            {
+              "scope": "automations",
+              "text": "record a transformed listed value as masked in run history"
+            },
+            {
+              "scope": "tables",
+              "text": "leave a trashed record out of refinement until it is restored"
+            },
+            {
+              "scope": "tables",
+              "text": "clear an AI field's status with its source"
+            },
+            {
+              "scope": "tables",
+              "text": "redraft an AI field when an upsert or import changes its source"
+            },
+            {
+              "scope": "tables",
+              "text": "judge a lookup chain through a table a grant narrows"
+            },
+            {
+              "scope": "api",
+              "text": "list only the answers the trigger route sends"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a run that outlasts the request with its id on every road"
+            },
+            {
+              "scope": "pages",
+              "text": "hide the browser's file control behind the file-upload button and announce the picked file"
+            },
+            {
+              "scope": "tables",
+              "text": "apply a declared read rule to an engine-named field on every read"
+            },
+            {
+              "scope": "account",
+              "text": "erase an account whose linked records hold a required link back"
+            },
+            {
+              "scope": "forms",
+              "text": "give each form on a page its own control ids"
+            },
+            {
+              "scope": "signatures",
+              "text": "answer the evidence and the export as the request's page does"
+            },
+            {
+              "scope": "tables",
+              "text": "list only the assigned records for a reader admitted through an assignment"
+            },
+            {
+              "scope": "forms",
+              "text": "post attachment fields as multipart so a browser post carries the file"
+            },
+            {
+              "scope": "forms",
+              "text": "answer a refused step in the form's language, naming the field by its label"
+            },
+            {
+              "scope": "forms",
+              "text": "show a form's success message after a send without JavaScript"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse changing an account's address to one that cannot be reached, saying why"
+            },
+            {
+              "scope": "account",
+              "text": "erase a person's linked records in link order"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse an invitation to an address whose account can already sign in"
+            },
+            {
+              "scope": "forms",
+              "text": "give back the place a refused submission reserved under a submission cap"
+            },
+            {
+              "scope": "forms",
+              "text": "update the record when an edit is made on a form with a submission cap"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse a document converted to PDF past 100 MiB instead of reading it whole"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a session bound to its address when an IPv6 address is written in another form"
+            },
+            {
+              "scope": "security",
+              "text": "read the client's address only from X-Forwarded-For behind a declared proxy, or from the one header TRUSTED_CLIENT_IP_HEADER names"
+            },
+            {
+              "scope": "realtime",
+              "text": "keep a record subscription opened with an API key open while the key is valid"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse an account whose address cannot be reached, on every road, saying why"
+            },
+            {
+              "scope": "forms",
+              "text": "give each mark of a rating question a target of at least 24 pixels"
+            },
+            {
+              "scope": "forms",
+              "text": "draw a standalone rating question as marks rather than a number box"
+            },
+            {
+              "scope": "forms",
+              "text": "word every refusal of an answer in the language the form was served in"
+            },
+            {
+              "scope": "security",
+              "text": "judge an outbound address by the network it reaches, whatever its spelling"
+            },
+            {
+              "scope": "auth",
+              "text": "write a sign-in provider's name as the provider writes it"
+            },
+            {
+              "scope": "admin",
+              "text": "label the user attributes change in the audit log"
+            },
+            {
+              "scope": "connections",
+              "text": "check again that an admin may still edit operations when her consent returns"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a date field with an instant by its day in a view filter on SQLite, as on PostgreSQL"
+            },
+            {
+              "scope": "tables",
+              "text": "a page shows a lookup only when its reader's records list returns the related record"
+            },
+            {
+              "scope": "signatures",
+              "text": "list and open a signing request exactly when its reader's records list returns its record"
+            },
+            {
+              "scope": "connections",
+              "text": "an app-scoped connection is connected, replaced and disconnected by an admin who may edit operations, and its status reads the shared token"
+            },
+            {
+              "scope": "links",
+              "text": "encode a short link's QR code from the configured address, and keep it out of caches"
+            },
+            {
+              "scope": "forms",
+              "text": "resolve $currentUser.isUnrestricted in a form's choice filter on the form's own page"
+            },
+            {
+              "scope": "auth",
+              "text": "answer every refused single sign-on the same way, and log which check refused it"
+            },
+            {
+              "scope": "forms",
+              "text": "a hosted form posted without JavaScript shows its success page"
+            },
+            {
+              "scope": "admin",
+              "text": "label the command-line transport and the storage actions in the audit log"
+            },
+            {
+              "scope": "automations",
+              "text": "a data merge join no longer pairs records that both lack the key, and reads the right list once"
+            },
+            {
+              "scope": "automations",
+              "text": "hold a loop's recorded detail to the step output bound"
+            },
+            {
+              "scope": "server",
+              "text": "refuse a watched save that a start-up check refuses, keeping the server and printing the check's message"
+            },
+            {
+              "scope": "automations",
+              "text": "mask an approval request's message as the run history masks the step that raised it"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a record holding the empty text under a neq list on every road, as the records API does"
+            },
+            {
+              "scope": "cli",
+              "text": "a backup restored into the same kind of database no longer writes files still owed a delete or still being uploaded into the new storage folder"
+            },
+            {
+              "scope": "pages",
+              "text": "name to a page's grids only the columns its reader may read"
+            },
+            {
+              "scope": "ai",
+              "text": "answer a signed-out visitor from the rows a row-level read rule admits her"
+            },
+            {
+              "scope": "pages",
+              "text": "read a list under eq or neq in a page filter as \"any of\" or \"none of\" it"
+            },
+            {
+              "scope": "desktop",
+              "text": "name the starter app or the configuration while checking or refusing it"
+            },
+            {
+              "scope": "admin",
+              "text": "read an audit entry's details under labels in the console language"
+            },
+            {
+              "scope": "pages",
+              "text": "read a key-value entry's keys as words and a list of plain values as a list"
+            },
+            {
+              "scope": "admin",
+              "text": "show a type step's narrow-screen size in the design-system preview on a narrow screen"
+            },
+            {
+              "scope": "server",
+              "text": "refuse the development clock on an instance behind a trusted proxy"
+            },
+            {
+              "scope": "tables",
+              "text": "a record deleted while its AI refinement waits is never sent to the provider"
+            },
+            {
+              "scope": "forms",
+              "text": "send the resume email under the app's display name"
+            },
+            {
+              "scope": "api",
+              "text": "the API catalogue lists the 409 every record write route can answer"
+            },
+            {
+              "scope": "automations",
+              "text": "a record tool called over MCP, or a telemetry receiver, reached through the app's own address counts toward the record-event depth limit"
+            },
+            {
+              "scope": "tables",
+              "text": "a refused AI refinement reads failed and is logged without the record's content"
+            },
+            {
+              "scope": "tables",
+              "text": "an AI field's first draft is trimmed the same way on PostgreSQL and SQLite"
+            },
+            {
+              "scope": "tables",
+              "text": "an AI field's refinement status goes with a record deleted for good"
+            },
+            {
+              "scope": "automations",
+              "text": "a record write an automation makes through the app's own address counts toward the record-event depth limit, and a loop stops with 409 before writing"
+            },
+            {
+              "scope": "buckets",
+              "text": "a replace onto a stored file holds its key until it answers, so a file created there meanwhile is never overwritten"
+            },
+            {
+              "scope": "tables",
+              "text": "an AI field's database trigger goes when the field stops computing"
+            },
+            {
+              "scope": "automations",
+              "text": "send approval requests and notifications under the app's display name"
+            },
+            {
+              "scope": "auth",
+              "text": "send account emails under the app's display name"
+            },
+            {
+              "scope": "auth",
+              "text": "confirm a new password once it is set, with a link to the sign-in page"
+            },
+            {
+              "scope": "auth",
+              "text": "word a refused sign-up in the app's own sentences, in the page language"
+            },
+            {
+              "scope": "forms",
+              "text": "draw Previous disabled on the first question of a one-question form"
+            },
+            {
+              "scope": "pages",
+              "text": "a switch inside a panel restores its value from the page address"
+            },
+            {
+              "scope": "forms",
+              "text": "refuse an answer to a standalone choice question that is not one of its options"
+            },
+            {
+              "scope": "ai",
+              "text": "answer a chat turn with no session as an anonymous visitor in an app without sign-in"
+            },
+            {
+              "scope": "pages",
+              "text": "let a record sheet opened from a list item step through the list"
+            },
+            {
+              "scope": "tables",
+              "text": "offer in the console's filter bar only the linked records its operator may read"
+            },
+            {
+              "scope": "forms",
+              "text": "draw a form's own page again with its refused fields when it is posted without JavaScript"
+            },
+            {
+              "scope": "cli",
+              "text": "a static export under a base path prefixes the assets a dialog's form loads"
+            },
+            {
+              "scope": "security",
+              "text": "refuse a redirect target that would resolve to another site after normalisation"
+            },
+            {
+              "scope": "tables",
+              "text": "a filter on a link field compares only the linked records the caller may read"
+            },
+            {
+              "scope": "pages",
+              "text": "page text that substitutes a local-zone datetime reads in the reader's zone"
+            },
+            {
+              "scope": "api",
+              "text": "the OpenAPI document lists the button press operation and the 202 answer of a run that outlasts the request"
+            },
+            {
+              "scope": "automations",
+              "text": "the manual trigger endpoint answers 202 with the run id when its run outlasts the request"
+            },
+            {
+              "scope": "forms",
+              "text": "an empty required field is refused in the form's language, naming the field by its label"
+            },
+            {
+              "scope": "pages",
+              "text": "llms.txt lists only the config pages the sitemap lists"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a signed-out visitor's create that names an undeclared authorship column"
+            },
+            {
+              "scope": "automations",
+              "text": "a record step never writes a column the engine keeps, in every run"
+            },
+            {
+              "scope": "ai",
+              "text": "a chat command is read only against the fields the person may use"
+            },
+            {
+              "scope": "tables",
+              "text": "a record write never sets a column the engine keeps"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the record of a page bound to the table its address names"
+            },
+            {
+              "scope": "pages",
+              "text": "a page requested with an API key draws its view-bound lists for the key's owner"
+            },
+            {
+              "scope": "tables",
+              "text": "a write naming a field the table does not declare is answered without telling which fields exist"
+            },
+            {
+              "scope": "pages",
+              "text": "a page drawn over a table with a read rule asks the database for the rows the reader may read"
+            },
+            {
+              "scope": "pages",
+              "text": "a filter placed inside a popover follows the page address"
+            },
+            {
+              "scope": "theming",
+              "text": "a select showing its empty choice is readable in dark mode"
+            },
+            {
+              "scope": "ai",
+              "text": "every write that changes an AI field's source marks it pending, an upsert or an import included"
+            },
+            {
+              "scope": "ai",
+              "text": "on PostgreSQL an AI field's refinement status shows on every table, whatever its name"
+            },
+            {
+              "scope": "admin",
+              "text": "name the audit-log action recorded when a manual run reveals protected fields"
+            },
+            {
+              "scope": "ai",
+              "text": "a write that changes an AI field's source marks it pending at once"
+            },
+            {
+              "scope": "automations",
+              "text": "a step that reads a record reports an AI field as refined only with its refined value"
+            },
+            {
+              "scope": "server",
+              "text": "keep developer test routes closed behind a reverse proxy, and let an app's own page at their path answer"
+            },
+            {
+              "scope": "pages",
+              "text": "a page filter on the active scope matches no row when the reader has none"
+            },
+            {
+              "scope": "ai",
+              "text": "an AI field is refined from the latest source when the source changes mid-refinement"
+            },
+            {
+              "scope": "cli",
+              "text": "the config tools refuse an unresolvable $currentUser value as validate does"
+            },
+            {
+              "scope": "tables",
+              "text": "a record read that reports an AI field as refined carries the refined value"
+            },
+            {
+              "scope": "forms",
+              "text": "a form choice filter whose list holds an unrecognised $currentUser value offers nothing"
+            },
+            {
+              "scope": "pages",
+              "text": "a page filter whose list holds an unrecognised $currentUser value admits no row"
+            },
+            {
+              "scope": "pages",
+              "text": "an island far down a panel that scrolls on its own mounts as the panel reaches it"
+            },
+            {
+              "scope": "ai",
+              "text": "an AI summary cut at its length never splits an emoji in half"
+            },
+            {
+              "scope": "ai",
+              "text": "an AI tag field on PostgreSQL is refined into a list of tags rather than a single category"
+            },
+            {
+              "scope": "ai",
+              "text": "an AI-generated field on SQLite sends the provider its prompt filled in from the record"
+            },
+            {
+              "scope": "ai",
+              "text": "an AI summary field stores the model's summary cut to its maxLength"
+            },
+            {
+              "scope": "tables",
+              "text": "a visitor of an app without auth cannot write a field she may not read"
+            },
+            {
+              "scope": "tables",
+              "text": "a row rule naming an unrecognised $currentUser reference admits no row"
+            },
+            {
+              "scope": "ai",
+              "text": "a record with a long source text can be written when a table has an AI field on PostgreSQL"
+            },
+            {
+              "scope": "cli",
+              "text": "leave an uploaded file nothing in the backup describes in the backup when restoring into PostgreSQL"
+            },
+            {
+              "scope": "buckets",
+              "text": "a failed upload, download, delete or image transform no longer sends the database's or the disk's error text to the client"
+            },
+            {
+              "scope": "forms",
+              "text": "in an app without auth, a hosted form offers a visitor only the choices a table's read rule admits"
+            },
+            {
+              "scope": "pages",
+              "text": "in an app without auth, a page leaves out the values a record copies from a related record the visitor may not read"
+            },
+            {
+              "scope": "cli",
+              "text": "a SQLite backup restored into PostgreSQL no longer turns uploads that were still in progress into stored files, and leaves them in the backup"
+            },
+            {
+              "scope": "buckets",
+              "text": "replacing a file while it is being deleted answers 409 Conflict and no longer recreates the file or leaves its bytes on disk"
+            },
+            {
+              "scope": "ai",
+              "text": "stop a chat decision that lost to a decision on the approvals API"
+            },
+            {
+              "scope": "tables",
+              "text": "in an app without auth, pages, feeds, search and the records API show a visitor the same records and fields"
+            },
+            {
+              "scope": "ai",
+              "text": "keep one person's writes from using up the app's AI refinement budget"
+            },
+            {
+              "scope": "tables",
+              "text": "bound how many webhook deliveries wait in the server"
+            },
+            {
+              "scope": "ai",
+              "text": "let admins decide the held calls of an agent no person can address"
+            },
+            {
+              "scope": "pages",
+              "text": "give a view-bound list its total from the first paint"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a list inside a container on the server like a top-level one"
+            },
+            {
+              "scope": "theming",
+              "text": "derive the subtle text colour from an app's own palette"
+            },
+            {
+              "scope": "security",
+              "text": "read every spelling of a resolved address the same way"
+            },
+            {
+              "scope": "automations",
+              "text": "mask a write-only value in run history in its JSON- and URL-escaped spellings too"
+            },
+            {
+              "scope": "pages",
+              "text": "set a docs article in the app's type scale"
+            },
+            {
+              "scope": "automations",
+              "text": "handle a request to the app's own address inside the app"
+            },
+            {
+              "scope": "buckets",
+              "text": "a stored file's bytes are deleted until they are gone, even when the store refuses at first"
+            },
+            {
+              "scope": "migrations",
+              "text": "`migrate --check` lists pending config-table changes and stops calling such a database current"
+            },
+            {
+              "scope": "signatures",
+              "text": "`sovrium secret generate` prints the signing-code secret the server asks for"
+            },
+            {
+              "scope": "tables",
+              "text": "two tables reading each other's stored columns are no longer refused as a cycle"
+            },
+            {
+              "scope": "import",
+              "text": "an Excel column of dates or euro amounts keeps its type"
+            },
+            {
+              "scope": "pages",
+              "text": "an average KPI over no record shows no figure"
+            },
+            {
+              "scope": "pages",
+              "text": "a cell tone colours a number its column formats"
+            },
+            {
+              "scope": "pages",
+              "text": "a calendar labelled by a relationship names the linked record"
+            },
+            {
+              "scope": "pages",
+              "text": "a New button is withheld from a reader who may not create"
+            },
+            {
+              "scope": "forms",
+              "text": "every one-question form question can be answered with the pointer"
+            },
+            {
+              "scope": "automations",
+              "text": "a switched-off failure handler no longer runs when an automation fails"
+            },
+            {
+              "scope": "forms",
+              "text": "a hosted form page shows the app's icon"
+            },
+            {
+              "scope": "forms",
+              "text": "a form's redirectTo sends a signed-out visitor to sign in"
+            },
+            {
+              "scope": "forms",
+              "text": "a prefilled hidden field on a later step is filled and sent"
+            },
+            {
+              "scope": "forms",
+              "text": "a multi-step form follows the path its answers take"
+            },
+            {
+              "scope": "api",
+              "text": "describe the list of tables as the array it returns"
+            },
+            {
+              "scope": "admin",
+              "text": "the record Permissions tab says which fields a role reads"
+            },
+            {
+              "scope": "admin",
+              "text": "the users directory's Export CSV downloads the filtered accounts"
+            },
+            {
+              "scope": "admin",
+              "text": "the console 404's Search button is named by the word it shows"
+            },
+            {
+              "scope": "ai",
+              "text": "a provider's own API key variable reaches the running AI service, not only the boot check"
+            }
+          ]
+        },
+        {
+          "kind": "performance",
+          "heading": "Performance Improvements",
+          "entries": [
+            {
+              "scope": "pages",
+              "text": "keep the sidebar's current entry marked without loading the island runtime"
+            },
+            {
+              "scope": "pages",
+              "text": "refresh only the parts of a page that read what was written"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the first page visited on screen when the reader returns to it"
+            },
+            {
+              "scope": "cli",
+              "text": "show at once what an automation run from the shell wrote"
+            },
+            {
+              "scope": "tables",
+              "text": "keep answers in memory only on the one server of a PostgreSQL database"
+            },
+            {
+              "scope": "tables",
+              "text": "read a kept answer again when a row its foreign key names changes"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a page's answers and a table's figures in memory until a write touches what they read"
+            },
+            {
+              "scope": "pages",
+              "text": "send a signed-in reader's page in parts so a slow section no longer holds back the rest"
+            },
+            {
+              "scope": "tables",
+              "text": "name the tables a lookup, a rollup or a label reads in a read set"
+            },
+            {
+              "scope": "pages",
+              "text": "patch a list in place when it reads only the fields it draws"
+            },
+            {
+              "scope": "pages",
+              "text": "show a refused batch of reads on each widget at once and ask again once after the wait"
+            },
+            {
+              "scope": "pages",
+              "text": "look up the page's data block from the change feed without loading its reader"
+            },
+            {
+              "scope": "pages",
+              "text": "read the grouping field of a list bound to a grouped view"
+            },
+            {
+              "scope": "pages",
+              "text": "read once more when a live page's change feed opens after its answers were drawn"
+            },
+            {
+              "scope": "tables",
+              "text": "count the same rows once for a grid and a figure of one page"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a page once, its read bound reserved before and refunded after"
+            },
+            {
+              "scope": "tables",
+              "text": "let a records-budget admission hand back its unused units"
+            },
+            {
+              "scope": "pages",
+              "text": "compile each page's read bound from its config"
+            },
+            {
+              "scope": "pages",
+              "text": "admit a page's planned reads by how many it makes, kept per server"
+            },
+            {
+              "scope": "pages",
+              "text": "read the same rows once for elements that differ only in fields"
+            },
+            {
+              "scope": "pages",
+              "text": "read no row to draw a gallery, a calendar, a timeline, a map or a tree"
+            },
+            {
+              "scope": "pages",
+              "text": "count no page the static build writes against an address or a read budget"
+            },
+            {
+              "scope": "pages",
+              "text": "carry each row of a page's lists, grids and boards as a compact record"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a compact row when a records list read asks envelope=lean"
+            },
+            {
+              "scope": "pages",
+              "text": "admit a page's planned reads before any of them is made"
+            },
+            {
+              "scope": "pages",
+              "text": "name in a page only the fields its reader may read through the views she may open"
+            },
+            {
+              "scope": "tables",
+              "text": "read the whole row when a list asks some fields of a table whose answers judge it"
+            },
+            {
+              "scope": "pages",
+              "text": "ask a grid's views' columns with its own, and never name a field a visitor may not read"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a read model's repeated failure once per kind and hour, and name each limit"
+            },
+            {
+              "scope": "tables",
+              "text": "hold code read-model runs to a ceiling of runs at once"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a config whose endpoint lets a filled-in value choose the route"
+            },
+            {
+              "scope": "pages",
+              "text": "count a request for a page that reads data once at the address ceiling"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a widget's first page and a figure from the read its island starts from"
+            },
+            {
+              "scope": "realtime",
+              "text": "load the code that applies other people's changes on the first one"
+            },
+            {
+              "scope": "realtime",
+              "text": "judge a live connection's reader again only when something about her changed"
+            },
+            {
+              "scope": "pages",
+              "text": "share a page reader's facts between its render reads and its planned reads"
+            },
+            {
+              "scope": "pages",
+              "text": "read a page reader's role and groups once for all the reads the page makes"
+            },
+            {
+              "scope": "realtime",
+              "text": "refuse a cell save made over someone else's change, keeping the value typed"
+            },
+            {
+              "scope": "realtime",
+              "text": "follow the page a reader is on, every thread on it, from when its reads began"
+            },
+            {
+              "scope": "pages",
+              "text": "carry a list's first page in the page's data block instead of its island props"
+            },
+            {
+              "scope": "pages",
+              "text": "plan a board's cards into the page's data block"
+            },
+            {
+              "scope": "pages",
+              "text": "plan view-bound grids and charts, a switcher's list of views and a sparkline into the data block"
+            },
+            {
+              "scope": "pages",
+              "text": "plan the figures and charts read from a system endpoint into the page's data block"
+            },
+            {
+              "scope": "pages",
+              "text": "count a page's planned reads against its reader's budget, carry refusals and bound the plan by one deadline"
+            },
+            {
+              "scope": "tables",
+              "text": "hear on PostgreSQL what seed and import write beside a running server"
+            },
+            {
+              "scope": "tables",
+              "text": "move the write generations first after a commit"
+            },
+            {
+              "scope": "realtime",
+              "text": "keep the page connection script small"
+            },
+            {
+              "scope": "pages",
+              "text": "resolve the reader once for all of a page's planned reads"
+            },
+            {
+              "scope": "pages",
+              "text": "answer a page's planned reads once, in the page, and start its islands from them"
+            },
+            {
+              "scope": "pages",
+              "text": "compile the first read of each grid, figure and chart from its config"
+            },
+            {
+              "scope": "tables",
+              "text": "tell a running server what seed and import wrote"
+            },
+            {
+              "scope": "tables",
+              "text": "count write generations on one process clock"
+            },
+            {
+              "scope": "pages",
+              "text": "stop a dialog or drawer reopening when its page is drawn again in place"
+            },
+            {
+              "scope": "forms",
+              "text": "keep a write-only value when its scripted control holds only spaces"
+            },
+            {
+              "scope": "pages",
+              "text": "mark a grid's read-ahead of its next page as a prefetch"
+            },
+            {
+              "scope": "pages",
+              "text": "look up a mounting figure with one selector"
+            },
+            {
+              "scope": "pages",
+              "text": "send the reads of widgets mounting together in one request"
+            },
+            {
+              "scope": "pages",
+              "text": "read a table again after one of its AI proposals is dismissed"
+            },
+            {
+              "scope": "pages",
+              "text": "keep what a person typed in an open record sheet when its record is read again"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a write's follow-up within the reader's feeds, and never draw a stale or foreign value"
+            },
+            {
+              "scope": "pages",
+              "text": "load fewer files for an automation press and an AI proposal's review"
+            },
+            {
+              "scope": "pages",
+              "text": "a record its writer can no longer read leaves every list at once"
+            },
+            {
+              "scope": "pages",
+              "text": "follow every write of a run that outlasts its answer as it is made"
+            },
+            {
+              "scope": "pages",
+              "text": "show what the server computed after an edit, and read a list again only when the edit moves it"
+            },
+            {
+              "scope": "pages",
+              "text": "every automation press names its write and refreshes what its run wrote"
+            },
+            {
+              "scope": "pages",
+              "text": "name an action's or automation button's write when it is sent, and refresh what its run wrote"
+            },
+            {
+              "scope": "pages",
+              "text": "redraw a record page in place after a save when its app shell names its own main region"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a list's items and a timeline's bars on screen with a busy cue while they read again"
+            },
+            {
+              "scope": "pages",
+              "text": "share one navigation request between a move and a reload"
+            },
+            {
+              "scope": "pages",
+              "text": "keep rows on screen with a busy cue while an element reads again, and read a grid's next page ahead"
+            },
+            {
+              "scope": "tables",
+              "text": "resolve a signed-in reader's first request in no more statements than before"
+            },
+            {
+              "scope": "pages",
+              "text": "carry fewer bytes for the in-place refresh on every page, and hear a run's later writes"
+            },
+            {
+              "scope": "pages",
+              "text": "move on after a write at once, drawing a page of the app in place"
+            },
+            {
+              "scope": "pages",
+              "text": "show a page kept in the tab only while the browser still holds its session"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the query cache out of the sidebar badge"
+            },
+            {
+              "scope": "pages",
+              "text": "name the reader of a kept page by an opaque key over her whole access"
+            },
+            {
+              "scope": "pages",
+              "text": "show a page already seen in the tab at once, and forget it whenever the reader may have changed"
+            },
+            {
+              "scope": "tables",
+              "text": "resolve a signed-in reader in one statement on repeat requests"
+            },
+            {
+              "scope": "cli",
+              "text": "the seed no longer builds a record echo it throws away"
+            },
+            {
+              "scope": "tables",
+              "text": "stop re-deriving the same table facts on every record write"
+            },
+            {
+              "scope": "pages",
+              "text": "read a reader's kept grid arrangements with her roles, in one query"
+            },
+            {
+              "scope": "cli",
+              "text": "write each seeded table in one transaction"
+            },
+            {
+              "scope": "server",
+              "text": "name the same Vary on a 304 as on the answer it confirms"
+            },
+            {
+              "scope": "pages",
+              "text": "load each client runtime feature as a single script"
+            },
+            {
+              "scope": "server",
+              "text": "compress only answers to same-origin requests and navigations"
+            },
+            {
+              "scope": "records-api",
+              "text": "judge a view's grant once per aggregate read"
+            },
+            {
+              "scope": "automations",
+              "text": "read a webhook's paused automations once per request"
+            },
+            {
+              "scope": "records-api",
+              "text": "resolve a batch of reads' caller once, not once per read"
+            },
+            {
+              "scope": "pages",
+              "text": "shrink the in-page navigation click interceptor"
+            },
+            {
+              "scope": "pages",
+              "text": "read a source shared by several sections once per page view"
+            },
+            {
+              "scope": "pages",
+              "text": "show a figure the server drew without reading it again"
+            },
+            {
+              "scope": "pages",
+              "text": "send a page's widget reads in one request"
+            },
+            {
+              "scope": "pages",
+              "text": "navigate in place on every page of an app, fetching a page before the click"
+            },
+            {
+              "scope": "automations",
+              "text": "count read-only webhook runs instead of storing each one"
+            },
+            {
+              "scope": "automations",
+              "text": "read who a run acts for once per run, not once per record call"
+            },
+            {
+              "scope": "server",
+              "text": "compress pages, data answers and assets it sends"
+            },
+            {
+              "scope": "automations",
+              "text": "read a calendar feed's local times without rebuilding a time zone formatter for each one"
+            },
+            {
+              "scope": "tables",
+              "text": "a list read on a table with an AI field no longer repeats its filter"
+            },
+            {
+              "scope": "automations",
+              "text": "group the items of an aggregate step in one pass"
+            },
+            {
+              "scope": "forms",
+              "text": "serve a hosted form only the styles of the parts it uses"
+            },
+            {
+              "scope": "pages",
+              "text": "stop serving the whole stylesheet to apps whose rows open a record sheet"
+            },
+            {
+              "scope": "pages",
+              "text": "serve a hosted form's styles only to apps that have forms"
+            },
+            {
+              "scope": "cli",
+              "text": "a static export writes the form runtime only when a page draws a form"
+            },
+            {
+              "scope": "pages",
+              "text": "load the form runtime once per page however many forms it draws"
+            },
+            {
+              "scope": "pages",
+              "text": "read a list nested in each row of another list once per page"
+            },
+            {
+              "scope": "pages",
+              "text": "serve each page only the styles of the components it renders"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.47.1",
       "date": "2026-11-04",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.47.0...v0.47.1",
@@ -18751,7 +22174,7 @@
             },
             {
               "scope": "database",
-              "text": "align SQLite dynamic-table default id to INTEGER (ADR-016)"
+              "text": "align SQLite dynamic-table default id to INTEGER"
             },
             {
               "scope": "pages-social",

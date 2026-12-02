@@ -2,34 +2,43 @@
 
 > Every path the REST API serves, grouped by what it operates on. The authentication model, the error envelope and the cross-cutting behaviour that govern all of them are one article away.
 
+Every path below sits under your instance's base URL. **REST API Overview** covers the credentials, the error envelope and the codes.
+
+```bash
+curl http://localhost:3000/api/health?probe=db   # readiness: 200, or 503 when the database is down
+```
+
 ## Health
 
-| Method | Path                   | Description                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/health`          | Server status. No credential required; an app with authentication answers `{ status, version }` unless the caller is an admin                                                                                                                                                                                                                                                                                        |
-| `GET`  | `/api/health?probe=db` | Readiness. Runs one database query with a 2-second budget: `200` `{ status: 'ok', checks: { db: 'ok' } }`, or `503` with `status: 'degraded'` and `db` reading `timeout` or `error`. Same short body for every caller; any other `probe` value answers `400`. While a server waits for a database it could not reach at boot, both health routes answer `503` `degraded` with `db: 'error'` (**Lifecycle Commands**) |
+| Method | Path                   | Description                                                                                                                                                                                                           |
+| ------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/health`          | Server status. No credential required; an app with authentication answers `{ status, version }` unless the caller is an admin                                                                                         |
+| `GET`  | `/api/health?probe=db` | Readiness. One database query with a 2-second budget: `200` `{ status: 'ok', checks: { db: 'ok' } }`, or `503` with `status: 'degraded'` and `db` reading `timeout` or `error`. Any other `probe` value answers `400` |
 
 ## Tables
 
 Read table definitions, and manage outgoing table webhooks.
 
-| Method | Path                                                      | Description           |
-| ------ | --------------------------------------------------------- | --------------------- |
-| `GET`  | `/api/tables`                                             | List all tables       |
-| `GET`  | `/api/tables/{tableId}`                                   | Get one table         |
-| `GET`  | `/api/tables/{tableId}/permissions`                       | Get table permissions |
-| `GET`  | `/api/tables/{tableId}/export`                            | Export records as CSV |
-| `GET`  | `/api/tables/{tableId}/webhooks`                          | List table webhooks   |
-| `POST` | `/api/tables/{tableId}/webhooks/{webhookName}/test`       | Send a test delivery  |
-| `GET`  | `/api/tables/{tableId}/webhooks/{webhookName}/deliveries` | List deliveries       |
-| `GET`  | `.../deliveries/{deliveryId}`                             | Get one delivery      |
-| `POST` | `.../deliveries/{deliveryId}/retry`                       | Retry a delivery      |
+| Method | Path                                                      | Description                                   |
+| ------ | --------------------------------------------------------- | --------------------------------------------- |
+| `GET`  | `/api/tables`                                             | List all tables                               |
+| `GET`  | `/api/tables/{tableId}`                                   | Get one table                                 |
+| `GET`  | `/api/tables/{tableId}/permissions`                       | Get table permissions                         |
+| `GET`  | `/api/tables/{tableId}/export`                            | Export records as CSV                         |
+| `GET`  | `/api/tables/{tableId}/print`                             | Print a view as a document laid out for paper |
+| `GET`  | `/api/tables/{tableId}/webhooks`                          | List table webhooks                           |
+| `POST` | `/api/tables/{tableId}/webhooks/{webhookName}/test`       | Send a test delivery                          |
+| `GET`  | `/api/tables/{tableId}/webhooks/{webhookName}/deliveries` | List deliveries                               |
+| `GET`  | `.../deliveries/{deliveryId}`                             | Get one delivery                              |
+| `POST` | `.../deliveries/{deliveryId}/retry`                       | Retry a delivery                              |
 
-In an app with no `auth`, `GET /api/tables` lists the tables every visitor may read.
+`GET /api/tables` lists exactly the tables whose records you may read, and `200` with an empty list when there are none. `GET /api/tables/{tableId}` answers the same callers; anyone else gets `404`. The webhook routes are for admins only.
 
-With `auth`, `GET /api/tables` names a table exactly when its records answer the caller, with group grants, `inherit` and `override` resolved as the records route resolves them. A table that declares no `read` is listed to every caller its records serve, and to no one else. No role is refused the list itself: a viewer is named the tables her records serve, and a caller whose records serve no table gets `200` with an empty list. `GET /api/tables/{tableId}` answers exactly the callers the table's records answer, an admin always; anyone else gets the same `404` as for a table that does not exist.
+:::details When the health routes answer `503`
 
-The five webhook routes are for admins. Any other signed-in caller gets the same `404` as for a table that does not exist, and a retry or a test from such a caller sends nothing.
+While a server waits for a database it could not reach at boot, both health routes answer `503` `degraded` with `db: 'error'`. See **Lifecycle Commands**.
+
+:::
 
 ## Records
 
@@ -43,13 +52,16 @@ The five webhook routes are for admins. Any other signed-in caller gets the same
 | `PATCH`  | `/api/tables/{tableId}/records/{recordId}` | Update a record |
 | `DELETE` | `/api/tables/{tableId}/records/{recordId}` | Delete a record |
 
-`DELETE` soft-deletes by default; `?permanent=true` and `?purge=true` hard-delete on the same route, and both are reserved for an admin-equivalent role. Two form-post equivalents exist for HTML forms: `POST .../records/{recordId}/update` and `POST .../records/{recordId}/delete`.
+`DELETE` moves a record to the trash. `?permanent=true` or `?purge=true` deletes it for good, for an admin-equivalent role only. HTML forms post to `POST .../records/{recordId}/update` and `.../delete`.
 
 ### Buttons
 
-| Method | Path                                                           | Description                  |
-| ------ | -------------------------------------------------------------- | ---------------------------- |
-| `POST` | `/api/tables/{tableId}/records/{recordId}/buttons/{fieldName}` | Invoke a record button field |
+| Method | Path                                                                | Description                                    |
+| ------ | ------------------------------------------------------------------- | ---------------------------------------------- |
+| `POST` | `/api/tables/{tableId}/records/{recordId}/buttons/{fieldName}`      | Invoke a record button field                   |
+| `GET`  | `/api/tables/{tableId}/records/{recordId}/buttons/{fieldName}/call` | Open a call button's room on the video service |
+| `GET`  | `/api/tables/{tableId}/records/{recordId}/approvals`                | List the approval requests raised on a record  |
+| `GET`  | `/api/tables/{tableId}/approvals`                                   | List the approval requests raised on a table   |
 
 ### Batch
 
@@ -62,9 +74,15 @@ The five webhook routes are for admins. Any other signed-in caller gets the same
 | `POST`   | `/api/tables/{tableId}/records/batch/restore` | Restore many records, 1 to 100     |
 | `POST`   | `/api/tables/{tableId}/records/upsert`        | Create or update records, 1 to 100 |
 
-`POST .../records/bulk-delete` and `bulk-update` back HTML form submissions. Batch delete reads `permanent` from the JSON body only; the query-string form belongs to single-record delete and does nothing here.
+HTML forms post to `POST .../records/bulk-delete` and `bulk-update`. `bulk-update` applies one change to every listed record, as a PATCH of each would, and clears a field with JSON `null`.
 
-`bulk-update` applies one change to every listed record under the same rules as a PATCH of each (the row as written included), refuses a key that names no field with `400`, and clears a field with JSON `null`. A change the write refuses answers what the batch update answers for it (a `unique` value held by a record the caller may not read is the `404` of a record out of reach, one held by a record she reads is the `409`), and never the route's success or its `_redirect`; nothing is changed. A `bulk-delete` the write refuses likewise answers what the batch delete answers.
+:::details When a batch write is refused
+
+- Batch delete reads `permanent` from the JSON body only. `?permanent=true` does nothing here.
+- `bulk-update` refuses a key that names no field with `400`.
+- A refused `bulk-update` or `bulk-delete` changes nothing and answers what the batch route answers: a `unique` value held by a record you cannot read is a `404`, one you can read a `409`. It never follows its `_redirect`.
+
+:::
 
 ### Trash and history
 
@@ -101,7 +119,15 @@ The five webhook routes are for admins. Any other signed-in caller gets the same
 | `GET`  | `/api/tables/{tableId}/views/{viewId}`         | Get one view               |
 | `GET`  | `/api/tables/{tableId}/views/{viewId}/records` | Get records through a view |
 
-Unlike the `view` parameter on the records list, this endpoint applies the view's **full** configuration, including its field selection and grouping.
+This endpoint applies the view's whole configuration, field selection and grouping included. The `view` parameter on the records list does not.
+
+## Database functions
+
+| Method | Path                             | Description                                        |
+| ------ | -------------------------------- | -------------------------------------------------- |
+| `POST` | `/api/database-functions/{name}` | Call a database function `call` opens to your role |
+
+On PostgreSQL, a function declared in `postgres.functions` runs with the reach of the caller's role, for at most 5 seconds, and only reads: see [PostgreSQL objects](/en/docs/postgres-objects).
 
 ## Activity
 
@@ -128,9 +154,9 @@ Unlike the `view` parameter on the records list, this endpoint applies the view'
 
 Authentication is mounted at `/api/auth/*`: email and password, social sign-in, sessions, password reset, email verification, two-factor, magic links, email one-time codes, organizations and admin user management.
 
-A signed-in user updates their own profile with `POST /api/auth/update-user`: their display name, or `image: null` to clear their avatar. A body carrying `role` is refused with `400` and changes nothing: roles change only through the admin routes below.
+A signed-in user updates their own name with `POST /api/auth/update-user`, or clears their avatar with `image: null`. A body carrying `role` is refused with `400`; roles change only through the admin route below.
 
-A few routes are served directly rather than by the auth library:
+Sovrium serves these routes itself:
 
 | Method  | Path                                     | Description                                           |
 | ------- | ---------------------------------------- | ----------------------------------------------------- |
@@ -140,9 +166,9 @@ A few routes are served directly rather than by the auth library:
 | `GET`   | `/api/auth/organization/list-teams`      | List teams in an organization                         |
 | `POST`  | `/api/auth/organization/add-team-member` | Add a member to a team                                |
 
-A role change made through `PATCH /api/auth/admin/users/{id}` is handed to set-role (same callers, same rules, `404` for an unknown id) and applies on that user's next request; no one is signed out, and the response sets no cookie.
+A role change applies on that user's next request; nobody is signed out. An unknown id answers `404`.
 
-When API keys are enabled, four further routes let a signed-in user manage their own long-lived credentials. **Without the opt-in these four answer `404`** rather than `501` or `403`, so a client cannot tell a disabled feature from an absent route.
+With `auth.apiKeys` on, a signed-in user manages their own keys with these routes. Without it they answer `404`.
 
 | Method | Path                       | Description                            |
 | ------ | -------------------------- | -------------------------------------- |

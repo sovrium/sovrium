@@ -5,6 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { CELL_COLORS_COLUMN, keepsCellColors } from '@/domain/models/app/tables/cell-colors-service'
+import {
+  keepsSheetSummaries,
+  SHEET_SUMMARIES_COLUMN,
+} from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import {
   INTRINSIC_CREATED_AT_COLUMN,
   INTRINSIC_DELETED_AT_COLUMN,
@@ -12,6 +17,7 @@ import {
   INTRINSIC_UPDATED_AT_COLUMN,
 } from '@/domain/models/app/tables/system-fields'
 import { SQLITE_ISO_NOW } from '@/infrastructure/database/sql/dialect-ddl'
+import { SQLITE_UUID_V4 } from '@/infrastructure/database/sql/sqlite-uuid'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
@@ -31,14 +37,14 @@ const timestampDefaultClause = (dialect: DatabaseDialect): string =>
 /**
  * SQLite UUID DB-side default.
  *
- * SQLite has no `gen_random_uuid()`. `lower(hex(randomblob(16)))` produces a
- * 32-hex-char random string (a UUID's worth of entropy, without the hyphens),
- * so an `INSERT` that omits `id` still gets a unique value — the dynamic CRUD
- * path relies on a DB-side `id` default. The same approach the SQLite schema
- * mirror takes via `crypto.randomUUID()`, expressed as DDL for runtime-created
- * user tables.
+ * SQLite has no `gen_random_uuid()`. {@link SQLITE_UUID_V4} draws a version 4
+ * UUID in the 8-4-4-4-12 form PostgreSQL gives, so an `INSERT` that omits `id`
+ * still gets a unique value — the dynamic CRUD path relies on a DB-side `id`
+ * default — and a SQLite install restores into PostgreSQL's `uuid` column as
+ * it is. Engines before this one wrote 32 hex digits without hyphens; those
+ * ids stay as they are on SQLite, and a restore into PostgreSQL hyphenates them.
  */
-const SQLITE_UUID_DEFAULT = 'lower(hex(randomblob(16)))'
+const SQLITE_UUID_DEFAULT = SQLITE_UUID_V4
 
 /**
  * Generate automatic id column definition based on primary key type.
@@ -61,7 +67,7 @@ const SQLITE_UUID_DEFAULT = 'lower(hex(randomblob(16)))'
  *
  * Dialect notes for `'uuid'` / `'text'`:
  *   - Postgres uses `gen_random_uuid()`; SQLite has no such function, so the
- *     DB-side default is `lower(hex(randomblob(16)))` and the column type is
+ *     DB-side default is a v4 UUID drawn from `randomblob` and the column type is
  *     `TEXT` (SQLite has no `UUID` type).
  *
  * Dialect notes for `'bigserial'` / default `'serial'`:
@@ -242,3 +248,28 @@ export const generateDeletedAtColumn = (
     ? [`${INTRINSIC_DELETED_AT_COLUMN} ${timestampColumnType(dialect)}`]
     : []
 }
+
+/**
+ * The column holding a record's hand colours, on a table that keeps them
+ * (`cellColors: true`): a JSON document, TEXT on SQLite and JSONB on PostgreSQL.
+ * A table that keeps none gets no column, so its schema is unchanged.
+ */
+export const generateCellColorsColumn = (
+  table: Table,
+  dialect: DatabaseDialect
+): readonly string[] =>
+  keepsCellColors(table) ? [`${CELL_COLORS_COLUMN} ${dialect === 'sqlite' ? 'TEXT' : 'JSONB'}`] : []
+
+/**
+ * The column holding the summary recorded at each `sheet` field's last batch,
+ * keyed by field name, on a table that declares a sheet field: a JSON
+ * document, TEXT on SQLite and JSONB on PostgreSQL. A table without one gets
+ * no column, so its schema is unchanged.
+ */
+export const generateSheetSummariesColumn = (
+  table: Table,
+  dialect: DatabaseDialect
+): readonly string[] =>
+  keepsSheetSummaries(table)
+    ? [`${SHEET_SUMMARIES_COLUMN} ${dialect === 'sqlite' ? 'TEXT' : 'JSONB'}`]
+    : []

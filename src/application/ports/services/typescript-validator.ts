@@ -31,6 +31,8 @@ export class TSValidationError extends Data.TaggedError('TSValidationError')<{
   readonly line: number
   readonly column: number
   readonly message: string
+  /** The code is a read model's (`automationId` is then its name), not an automation step's. */
+  readonly readModel?: true
 }> {}
 
 export class TypeScriptValidator extends Context.Service<

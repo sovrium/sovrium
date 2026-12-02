@@ -17,8 +17,10 @@ import {
   computeMenuLabelTriggerClasses,
 } from '@/presentation/design/navigation-default-classes'
 import { StaticMarkup } from '@/presentation/design/static-markup'
-import { isZeroJsDialog } from '@/presentation/render/registry/island-component-types'
-import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
+import {
+  dropdownMenuHost,
+  hostComponentType,
+} from '@/presentation/render/registry/island-host-attributes'
 import {
   isOpenSpecimen,
   openMenuPopupElement,
@@ -26,7 +28,6 @@ import {
 import { computeLinkClasses } from '../../design/interactive-content-default-classes'
 import { splitSlots } from '../elements/slot-children'
 import { substitutePropsTranslationTokens } from '../i18n/translation-handler'
-import { renderEnhancerDrivenDialog } from './enhancer-driven-dialog'
 import { isExportedNode, renderExportOnlyMarkup } from './export-only-markup'
 import {
   buildAlertDialogProps,
@@ -40,7 +41,7 @@ import {
 } from './island-overlay-props-builders'
 import { withOpenSpecimen } from './open-overlay-components'
 import { overlayLoadingLabel } from './overlay-loading-label'
-import { buildPopoverProps } from './popover-props-builder'
+import { buildPopoverProps, popoverTriggerAttributes } from './popover-props-builder'
 import { renderRecordBoundDrawer } from './record-bound-drawer'
 import type {
   ComponentDispatchConfig,
@@ -121,16 +122,8 @@ export const islandOverlayComponents: Partial<
     // in practice (the schema doc-comment forbids mixing them).
     const formRefHtml = (component as { readonly _formRefHtml?: unknown } | undefined)?._formRefHtml
 
-    // `hydrate: false` — the zero-JS overlay this type absorbed from `modal`.
-    // An EXPLICIT opt-in, never inferred: what it gives up (focus containment,
-    // focus restoration) is governed by no other field, so any inference would
-    // strip it from a future dialog with no config diff to show for it.
-    if (
-      isZeroJsDialog((component ?? {}) as { readonly hydrate?: unknown; readonly type?: string })
-    ) {
-      return renderEnhancerDrivenDialog(translated, formRefHtml)
-    }
-
+    // Every dialog mounts its island: the focus trap, the focus return to its
+    // trigger and `aria-modal` are what a dialog is (WCAG 2.4.3).
     const slots = splitSlots('dialog', component, renderedChildren)
     const childrenHtml = typeof formRefHtml === 'string' ? formRefHtml : toHtml(slots['$children'])
     const footerHtml = toHtml(slots['footer'])
@@ -206,19 +199,19 @@ export const islandOverlayComponents: Partial<
     )
   },
 
-  popover: ({ rawProps, elementProps, component, renderedChildren }) => {
-    const props = buildPopoverProps(rawProps, elementProps, component, renderedChildren)
+  popover: (context) => {
+    const props = buildPopoverProps(context)
     return (
       <div
         data-island="popover"
-        data-component-type={hostComponentType(elementProps)}
+        data-component-type={hostComponentType(context.elementProps)}
         data-island-props={JSON.stringify(props)}
-        data-testid={elementProps['data-testid'] as string | undefined}
+        data-testid={context.elementProps['data-testid'] as string | undefined}
       >
         {/* Inert until the island mounts, and drawn as the button it will be. */}
         <button
           type="button"
-          id={props.triggerId}
+          {...popoverTriggerAttributes(props)}
           disabled
           className={props.className}
         >
@@ -313,13 +306,7 @@ export const islandOverlayComponents: Partial<
     const openMenu = drawnOpenMenu(rawProps, props)
     const depicted = openMenu !== undefined
     return (
-      <div
-        data-island={depicted ? undefined : 'dropdown-menu'}
-        data-component-type={hostComponentType(elementProps)}
-        data-island-props={depicted ? undefined : JSON.stringify(props)}
-        data-specimen-open={depicted ? 'true' : undefined}
-        data-testid={elementProps['data-testid'] as string | undefined}
-      >
+      <div {...dropdownMenuHost(elementProps, props, depicted)}>
         {/* The label trigger carries a chevron in
             the SSR placeholder too (identical to the hydrated menu-island) so
             the affordance is stable across hydration — no new indicator flashes
@@ -327,6 +314,7 @@ export const islandOverlayComponents: Partial<
         <button
           type="button"
           disabled
+          data-slot="dropdown-menu-trigger"
           id={elementProps.id as string | undefined}
           // Leading `group` mirrors the hydrated menu-island trigger so the shared
           // chevron's `group-data-[popup-open]:rotate-180` is wired identically
@@ -340,7 +328,7 @@ export const islandOverlayComponents: Partial<
           className={
             props.triggerChildrenHtml === undefined
               ? computeMenuLabelTriggerClasses(authoredClassName)
-              : `group ${MENU_TRIGGER_LAYOUT_CLASSES} ${authoredClassName ?? 'text-md rounded-md border px-3 py-2'}`
+              : `group ${MENU_TRIGGER_LAYOUT_CLASSES} ${authoredClassName ?? 'rounded-md border px-3 py-2 text-sm'}`
           }
         >
           {props.triggerChildrenHtml === undefined ? (

@@ -1,0 +1,24 @@
+# The steps of a newcomer's first week, in order. The steps are rows, so the
+# team keeps the list in the table rather than in the page; each reader ticks
+# her own, in step_ticks.
+id: 5
+name: onboarding_steps
+label: Onboarding step
+labelPlural: Onboarding steps
+fields:
+  - id: 1
+    name: title
+    label: Step
+    type: single-line-text
+    required: true
+  - id: 2
+    name: position
+    label: Order
+    type: integer
+    min: 1
+
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

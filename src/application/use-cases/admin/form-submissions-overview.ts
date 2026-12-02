@@ -73,6 +73,8 @@ function buildSubmissionAdminItem(
     formName: row.formName ?? formName,
     submittedAt,
     status: coerceStatus(row.status),
+    // Not an answer: shown whether or not the body is revealed.
+    ...(row.classification ? { classification: row.classification } : {}),
     _admin: {
       lastModifiedBy: null,
       deletedAt,

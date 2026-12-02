@@ -1,0 +1,126 @@
+# What the web says about the crossings the parcels take. Each button, for
+# the depot dispatcher, runs the check-disruptions workflow for one crossing: it searches the web for the
+# place's traffic news, reads the first page found and keeps a short summary
+# with its source. Replace the three crossings with your own.
+name: disruptions
+path: /disruptions
+access:
+  require: [admin, member, dispatcher]
+  redirectTo: /sign-in
+meta:
+  title: Disruptions · Ferrybox
+  description: Crossing checks for the parcels that go by ferry, with their source.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Disruptions
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Before the vans leave, the depot checks the crossings the day's parcels take. Each check reads the latest traffic news for the place and keeps it here with its source.
+              # The depot dispatcher checks the crossings (an admin may too);
+              # the support team reads what she found. Each button waits for
+              # the run (`await`), so a check that fails shows the error toast.
+              - type: container
+                visibility:
+                  roles: [admin, dispatcher]
+                props:
+                  role: group
+                  aria-label: Check a crossing
+                  className: flex flex-wrap items-center gap-2
+                children:
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Check Calais
+                    action:
+                      type: automation
+                      name: check-disruptions
+                      inputData: { place: Calais }
+                      await: true
+                      pendingLabel: Checking…
+                      onSuccess:
+                        toast:
+                          message: "Check requested. A new Calais line appears below with today's time, unless the web search is not set up yet (an admin sets SOVRIUM_SEARCH_URL)."
+                      onError:
+                        toast:
+                          variant: error
+                          message: The Calais check did not finish and nothing was kept. An admin finds why in Run history.
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Check Dunkirk
+                    action:
+                      type: automation
+                      name: check-disruptions
+                      inputData: { place: Dunkirk }
+                      await: true
+                      pendingLabel: Checking…
+                      onSuccess:
+                        toast:
+                          message: "Check requested. A new Dunkirk line appears below with today's time, unless the web search is not set up yet (an admin sets SOVRIUM_SEARCH_URL)."
+                      onError:
+                        toast:
+                          variant: error
+                          message: The Dunkirk check did not finish and nothing was kept. An admin finds why in Run history.
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8 px-3 text-sm
+                    content: Check Dover
+                    action:
+                      type: automation
+                      name: check-disruptions
+                      inputData: { place: Dover }
+                      await: true
+                      pendingLabel: Checking…
+                      onSuccess:
+                        toast:
+                          message: "Check requested. A new Dover line appears below with today's time, unless the web search is not set up yet (an admin sets SOVRIUM_SEARCH_URL)."
+                      onError:
+                        toast:
+                          variant: error
+                          message: The Dover check did not finish and nothing was kept. An admin finds why in Run history.
+              - type: table
+                props:
+                  id: disruptions-list
+                  aria-label: Disruptions
+                dataSource:
+                  table: disruptions
+                columns:
+                  - { field: place, label: Crossing, frozen: true }
+                  - { field: summary, label: Summary, truncate: true }
+                  - { field: source_title, label: Source }
+                  - { field: checked_at, label: Checked }
+                pagination:
+                  pageSize: 25
+                onRowClick:
+                  action: openSheet
+                  component: disruptions-record
+                emptyMessage: No crossing checked yet.
+                emptyDescription: Press a crossing above to read its latest traffic news.
+              - $ref: ./_disruptions-record.yaml

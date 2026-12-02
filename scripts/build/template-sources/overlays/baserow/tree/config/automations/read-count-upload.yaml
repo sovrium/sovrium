@@ -1,0 +1,109 @@
+# Each uploaded count sheet is read on the server, and the upload says what
+# came of it, in words the person who sent it can read on the upload page:
+#
+# 1. a code step finds the stored file's key in its address;
+# 2. the CSV is parsed into its lines (a file that cannot be read does not
+#    stop the run: the next step says so);
+# 3. a second code step checks each line against the catalogue: a line whose
+#    SKU names a product and whose quantity is a number is kept, any other is
+#    set aside with its reason;
+# 4. a loop records each kept line as an Adjustment on the ledger, in the
+#    warehouse the sheet was counted in;
+# 5. the upload is stamped with the lines and units recorded, the lines set
+#    aside and why, and a one-line result.
+name: read-count-upload
+label: Count sheet uploaded — record its lines
+description: Record each line of an uploaded count sheet as an adjustment, and say on the upload what was recorded and what was not.
+enabled: true
+trigger:
+  type: record
+  table: count_uploads
+  events: [create]
+actions:
+  - name: stored
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { url: '{{trigger.data.record.file.url}}' }
+      code: |
+        async function execute(context) {
+          const url = String(context.inputData.url)
+          return { key: decodeURIComponent(url.split('/files/')[1] ?? '') }
+        }
+  - name: lines
+    type: file
+    operator: parseCsv
+    continueOnError: true
+    props:
+      key: '{{stored.result.key}}'
+  - name: catalogue
+    type: record
+    operator: list
+    props:
+      table: products
+      fields: [sku]
+      limit: 1000
+  - name: check
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        rows: '{{lines.data}}'
+        products: '{{steps.catalogue.records}}'
+      code: |
+        async function execute(context) {
+          const rows = Array.isArray(context.inputData.rows) ? context.inputData.rows : []
+          const products = Array.isArray(context.inputData.products) ? context.inputData.products : []
+          const ids = new Map(products.map((p) => [String(p.sku), String(p.id)]))
+          const kept = []
+          const reasons = []
+          for (const row of rows) {
+            const sku = String(row.sku ?? '').trim()
+            const quantity = Number(String(row.quantity ?? '').trim())
+            if (sku === '') reasons.push('a line with no sku')
+            else if (!ids.has(sku)) reasons.push(`${sku}: no product has this SKU`)
+            else if (!Number.isFinite(quantity) || String(row.quantity ?? '').trim() === '') reasons.push(`${sku}: the quantity is not a number`)
+            else kept.push({ product: ids.get(sku), quantity })
+          }
+          const units = kept.reduce((sum, line) => sum + line.quantity, 0)
+          // The one-line outcome is returned as `outcome`: a key named `result`
+          // would hide the step's whole output behind `{{check.result}}`
+          const outcome =
+            rows.length === 0
+              ? 'Nothing recorded: the file could not be read. It needs a header line sku,quantity, then one line per product.'
+              : reasons.length === 0
+                ? (kept.length === 1 ? 'Recorded the one line.' : `Recorded all ${kept.length} lines.`)
+                : `Recorded ${kept.length} of ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}; ${reasons.length} set aside.`
+          return { kept, recorded: kept.length, units, setAside: reasons.join('\n'), outcome }
+        }
+  - name: eachLine
+    type: loop
+    operator: each
+    props:
+      items: '{{check.result.kept}}'
+      maxIterations: 500
+      continueOnItemError: true
+      actions:
+        - name: recordAdjustment
+          type: record
+          operator: create
+          props:
+            table: movements
+            data:
+              product: '{{loop.item.product}}'
+              warehouse: '{{trigger.data.record.warehouse}}'
+              kind: Adjustment
+              quantity: '{{loop.item.quantity}}'
+              moved_at: '{{today}}'
+              note: 'Count sheet: {{trigger.data.record.title}}'
+  - name: stamp
+    type: record
+    operator: update
+    props:
+      table: count_uploads
+      id: '{{trigger.data.record.id}}'
+      data:
+        lines_read: '{{check.result.recorded}}'
+        units_counted: '{{check.result.units}}'
+        set_aside: '{{check.result.setAside}}'
+        result: '{{check.result.outcome}}'

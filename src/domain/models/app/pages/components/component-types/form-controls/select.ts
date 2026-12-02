@@ -140,13 +140,6 @@ export const selectFields = {
       description: 'Allow multiple option selections (select)',
     })
   ),
-  /** Draw a clear control once a value is chosen */
-  clearable: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        'Draw a clear control beside the chosen value, which returns the select to its placeholder (default: false)',
-    })
-  ),
   // REMOVED (deliberate): the top-level `valueField` / `displayField` pair.
   //
   // They were declared here, documented as "which keys of each option supply

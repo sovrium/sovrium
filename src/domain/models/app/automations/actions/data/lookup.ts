@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Data Lookup Action (type: data, operator: lookup)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * Returns `null` when no record matches.
  */
 export const DataLookupActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('data').pipe(
     Schema.annotate({
       description: "Constant value 'data' for type discrimination in discriminated unions",

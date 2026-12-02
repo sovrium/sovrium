@@ -50,6 +50,20 @@ const TABLE_SORT_GLYPH_AT_REST =
  * The sort control of a sortable header: a button wrapping the column's label
  * and its glyph, as shadcn/ui's data table draws it. It takes the header's own
  * type and ink, so the header reads as before; it adds only the focus ring.
+ * Its 16px line is too short a target, so its own box is padded 4px above and
+ * below it: 24px, WCAG 2.2's minimum. The row it sits in takes that padding
+ * back ({@link computeTableSortRowClasses}), so the header keeps its height.
+ *
+ * The reach is the button's own box rather than an absolute layer past it: a
+ * layer reaching past its box is overflow, and every box around it would then
+ * measure taller than it is drawn, a scroll area a flowing grid must not have.
  */
 export const computeTableSortButtonClasses = (): string =>
-  'inline-flex cursor-pointer items-center gap-1 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+  'relative inline-flex cursor-pointer items-center gap-1 rounded-sm py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+
+/**
+ * The row around a sort button, which takes the button's 4px padding back
+ * above and below, so a sortable header stands exactly as tall as a plain one.
+ * The 24px box then sits in the header cell's own padding, inside its box.
+ */
+export const computeTableSortRowClasses = (): string => '-my-1'

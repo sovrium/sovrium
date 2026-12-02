@@ -1,0 +1,299 @@
+# The stock ledger: an opening delivery for each product six weeks ago, then
+# the dispatches since. Quantities are signed, so each product's movements
+# add up to its "On hand" figure. Each delivery also keeps the day it was
+# ordered and its delivery note number. Dates are relative to the day the seed
+# runs, so the calendar always shows the last few weeks and this week has
+# movements on it.
+records:
+  - key: m01
+    fields:
+      product: '@products.assam'
+      kind: Received
+      quantity: 33
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-42d}}'
+      ordered_at: '{{today-70d}}'
+      delivery_note_number: DN-4401
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m02
+    fields:
+      product: '@products.earl-grey'
+      kind: Received
+      quantity: 176
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-41d}}'
+      ordered_at: '{{today-48d}}'
+      delivery_note_number: DN-4402
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m03
+    fields:
+      product: '@products.darjeeling'
+      kind: Received
+      quantity: 62
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-40d}}'
+      ordered_at: '{{today-75d}}'
+      delivery_note_number: DN-4403
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m04
+    fields:
+      product: '@products.lapsang'
+      kind: Received
+      quantity: 61
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-39d}}'
+      ordered_at: '{{today-46d}}'
+      delivery_note_number: DN-4404
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m05
+    fields:
+      product: '@products.sencha'
+      kind: Received
+      quantity: 28
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-38d}}'
+      ordered_at: '{{today-73d}}'
+      delivery_note_number: DN-4405
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m06
+    fields:
+      product: '@products.jasmine'
+      kind: Received
+      quantity: 51
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-37d}}'
+      ordered_at: '{{today-44d}}'
+      delivery_note_number: DN-4406
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m07
+    fields:
+      product: '@products.genmaicha'
+      kind: Received
+      quantity: 82
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-36d}}'
+      ordered_at: '{{today-43d}}'
+      delivery_note_number: DN-4407
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m08
+    fields:
+      product: '@products.rooibos'
+      kind: Received
+      quantity: 115
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-35d}}'
+      ordered_at: '{{today-45d}}'
+      delivery_note_number: DN-4408
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m09
+    fields:
+      product: '@products.peppermint'
+      kind: Received
+      quantity: 25
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-34d}}'
+      ordered_at: '{{today-44d}}'
+      delivery_note_number: DN-4409
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m10
+    fields:
+      product: '@products.chamomile'
+      kind: Received
+      quantity: 70
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-33d}}'
+      ordered_at: '{{today-43d}}'
+      delivery_note_number: DN-4410
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m11
+    fields:
+      product: '@products.caddy'
+      kind: Received
+      quantity: 128
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-32d}}'
+      ordered_at: '{{today-46d}}'
+      delivery_note_number: DN-4411
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+      note: Opening delivery
+  - key: m12
+    fields:
+      product: '@products.infuser'
+      kind: Received
+      quantity: 69
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-31d}}'
+      ordered_at: '{{today-45d}}'
+      delivery_note_number: DN-4412
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+      note: Opening delivery
+  - key: m13
+    fields:
+      product: '@products.assam'
+      kind: Dispatched
+      quantity: -11
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-30d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m14
+    fields:
+      product: '@products.earl-grey'
+      kind: Dispatched
+      quantity: -48
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-28d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m15
+    fields:
+      product: '@products.darjeeling'
+      kind: Dispatched
+      quantity: -17
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-26d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m16
+    fields:
+      product: '@products.lapsang'
+      kind: Dispatched
+      quantity: -20
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-24d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m17
+    fields:
+      product: '@products.earl-grey'
+      kind: Dispatched
+      quantity: -32
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-23d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m18
+    fields:
+      product: '@products.sencha'
+      kind: Dispatched
+      quantity: -10
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-22d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m19
+    fields:
+      product: '@products.darjeeling'
+      kind: Dispatched
+      quantity: -11
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-21d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m20
+    fields:
+      product: '@products.jasmine'
+      kind: Dispatched
+      quantity: -14
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-20d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m21
+    fields:
+      product: '@products.genmaicha'
+      kind: Dispatched
+      quantity: -27
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-18d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m22
+    fields:
+      product: '@products.sencha'
+      kind: Dispatched
+      quantity: -6
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-17d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m23
+    fields:
+      product: '@products.rooibos'
+      kind: Dispatched
+      quantity: -31
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-16d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m24
+    fields:
+      product: '@products.jasmine'
+      kind: Dispatched
+      quantity: -9
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-15d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m25
+    fields:
+      product: '@products.peppermint'
+      kind: Dispatched
+      quantity: -10
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-14d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m26
+    fields:
+      product: '@products.chamomile'
+      kind: Dispatched
+      quantity: -23
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-12d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m27
+    fields:
+      product: '@products.rooibos'
+      kind: Dispatched
+      quantity: -21
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-11d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m28
+    fields:
+      product: '@products.caddy'
+      kind: Dispatched
+      quantity: -35
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-10d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m29
+    fields:
+      product: '@products.peppermint'
+      kind: Dispatched
+      quantity: -6
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-9d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m30
+    fields:
+      product: '@products.infuser'
+      kind: Dispatched
+      quantity: -19
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-8d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'
+  - key: m31
+    fields:
+      product: '@products.caddy'
+      kind: Dispatched
+      quantity: -23
+      warehouse: '@warehouses.leeds'
+      moved_at: '{{today-5d}}'
+      recorded_by: '@user:sam.whitlow@copperleaf.example'
+  - key: m32
+    fields:
+      product: '@products.infuser'
+      kind: Dispatched
+      quantity: -12
+      warehouse: '@warehouses.bristol'
+      moved_at: '{{today-3d}}'
+      recorded_by: '@user:lena.marsh@copperleaf.example'

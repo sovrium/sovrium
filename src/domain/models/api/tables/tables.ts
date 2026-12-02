@@ -11,13 +11,24 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { FILTER_OPERATOR_VOCABULARY } from '@/domain/models/app/tables/closed-vocabulary'
 import { paginationSchema, timestampSchema } from '../common'
 import { appliedQuerySchema } from '../search-term'
+import { cellColorsSchema, cellTextColorsSchema, recordColorsSchema } from './colors'
 import {
   aiComputeProjectionSchema,
   disabledControlsSchema,
   displayLabelsSchema,
+  hiddenControlsSchema,
   recordLocksSchema,
   writeOnlyPresenceSchema,
 } from './record-blocks'
+import {
+  embeddedRecordSchema,
+  expandedRecordsSchema,
+  fieldValueSchema,
+  formattedFieldValueSchema,
+} from './record-values'
+import { valueCountAggregationFields } from './value-count-aggregations'
+
+export { embeddedRecordSchema, expandedRecordsSchema, fieldValueSchema, formattedFieldValueSchema }
 
 /**
  * One condition of a view filter, as this API SERIALISES it.
@@ -101,41 +112,8 @@ export const baseFieldSchema = Schema.Struct({
   type: Schema.String.annotate({ description: 'Field type' }),
   required: optionalField(Schema.Boolean.annotate({ description: 'Whether field is required' })),
   unique: optionalField(Schema.Boolean.annotate({ description: 'Whether field must be unique' })),
-  indexed: optionalField(Schema.Boolean.annotate({ description: 'Whether field is indexed' })),
   description: optionalField(Schema.String.annotate({ description: 'Field description' })),
 }).annotate({ identifier: 'Field' })
-
-/**
- * Field value schema (for record data)
- *
- * Represents a value in a record field.
- */
-/** The member list, shared so a nesting union can SPREAD it. */
-const fieldValueMembers = [
-  Schema.String,
-  Schema.Finite,
-  Schema.Boolean,
-  Schema.Null,
-  Schema.Array(Schema.Unknown),
-  Schema.Record(Schema.String, Schema.Unknown),
-] as const
-
-export const fieldValueSchema = Schema.Union([...fieldValueMembers]).annotate({
-  identifier: 'FieldValue',
-})
-
-/**
- * Formatted field value schema (for display formatting)
- *
- * When format=display is requested, fields may include both value and displayValue.
- */
-export const formattedFieldValueSchema = Schema.Union([
-  ...fieldValueMembers,
-  Schema.Struct({
-    value: fieldValueSchema,
-    displayValue: optionalField(Schema.String),
-  }),
-]).annotate({ identifier: 'FormattedFieldValue' })
 
 // ============================================================================
 // Table Schemas
@@ -198,7 +176,7 @@ export const tableSummarySchema = Schema.Struct({
     id: Schema.String.annotate({ description: 'Table identifier' }),
     name: Schema.String.annotate({ description: 'Table name' }),
     description: optionalField(Schema.String.annotate({ description: 'Table description' })),
-    fieldCount: Schema.Finite.annotate({ description: 'Number of fields' }),
+    fieldCount: optionalField(Schema.Finite.annotate({ description: 'Number of fields' })),
     recordCount: optionalField(Schema.Finite.annotate({ description: 'Number of records' })),
   }).fields,
   ...timestampSchema.fields,
@@ -241,9 +219,20 @@ export const recordSchema = Schema.Struct({
     ),
     _aiCompute: optionalField(aiComputeProjectionSchema),
     _display: optionalField(displayLabelsSchema),
+    _expanded: optionalField(expandedRecordsSchema),
     _writeOnly: optionalField(writeOnlyPresenceSchema),
     _disabled: optionalField(disabledControlsSchema),
+    _hidden: optionalField(hiddenControlsSchema),
     _locks: optionalField(recordLocksSchema),
+    _colors: optionalField(recordColorsSchema),
+    _cellColors: optionalField(cellColorsSchema),
+    _cellTextColors: optionalField(cellTextColorsSchema),
+    _listBody: optionalField(
+      Schema.String.annotate({
+        description:
+          'The field a read names in `listBody`, prepared as a list row draws it: the body element, its rich text cleaned, bounded and its headings lowered, or its text escaped. Present only when the read asks for it, the field is the body of a list over the table, and the caller reads the field whole',
+      })
+    ),
   }).fields,
   ...timestampSchema.fields,
 }).annotate({ identifier: 'Record' })
@@ -253,11 +242,12 @@ export const recordSchema = Schema.Struct({
 // ============================================================================
 
 /**
- * List tables response schema
+ * List tables response schema: the bare array `GET /api/tables` answers, one
+ * entry per table the caller may read. No envelope and no pagination: the list
+ * is as long as the app's declared tables, and a client reads the array itself.
  */
-export const listTablesResponseSchema = Schema.Struct({
-  tables: Schema.Array(tableSummarySchema).annotate({ description: 'List of tables' }),
-  pagination: optionalField(paginationSchema.annotate({ description: 'Pagination metadata' })),
+export const listTablesResponseSchema = Schema.Array(tableSummarySchema).annotate({
+  description: 'The tables the caller may read, as a bare array',
 })
 
 /**
@@ -347,6 +337,7 @@ export const aggregationsSchema = Schema.Struct({
         '99th percentile, interpolated between the two nearest values; null over no values',
     })
   ),
+  ...valueCountAggregationFields,
 }).annotate({ description: 'Aggregation results' })
 
 /**
@@ -467,6 +458,7 @@ export const getRecordResponseSchema = Schema.StructWithRest(
       deletedBy: optionalField(
         Schema.String.annotate({ description: 'User who deleted the record' })
       ),
+      _expanded: optionalField(expandedRecordsSchema),
     }).fields,
     ...timestampSchema.fields,
   }),
@@ -646,6 +638,11 @@ export const getViewResponseSchema = Schema.Struct({
   ),
   isDefault: optionalField(
     Schema.Boolean.annotate({ description: 'Whether this is the default view' })
+  ),
+  section: optionalField(
+    Schema.String.annotate({
+      description: 'The section the view is listed under in the Views switcher, when it names one',
+    })
   ),
 })
 

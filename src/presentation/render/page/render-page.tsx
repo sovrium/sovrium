@@ -21,75 +21,39 @@
  */
 
 import { renderToString } from 'react-dom/server'
-import { frontmatterAccess, isArticleReadable } from '@/domain/models/app/pages/content-dir-access'
 import * as literalTokens from '@/domain/models/app/pages/literal-token-service'
 import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
 import { findDeclaredPage } from '@/domain/models/app/pages/page-path-resolvability'
-import { findStampedDeclaredPage } from '@/domain/models/app/pages/record-control-service'
 import { evaluateEmbeddedFormRefsAccess } from '@/presentation/render/forms/form-ref-access-check'
-import {
-  isContentDirSlugNotFound,
-  resolveMarkdownPage,
-} from '@/presentation/render/markdown/markdown-page-resolver'
 import {
   extractBeaconSettings,
   shouldInjectAnalytics,
 } from '@/presentation/render/page/analytics-helpers'
 import { DefaultHomePage } from '@/presentation/render/page/default-home-page'
-import {
-  codeContentLanguageOf,
-  resolveComponentsCodeHighlights,
-  resolvePageCodeHighlights,
-} from '@/presentation/render/resolve/code-highlight-resolver'
-import { highlightComponentCodeBlocks } from '@/presentation/render/resolve/component-code-highlighter'
-import { expandMatchedPageReferences } from '@/presentation/render/resolve/component-reference-expansion'
-import { stampTemplateIslands } from '@/presentation/render/resolve/data-source-rows'
-import { resolveDerivedBreadcrumbs } from '@/presentation/render/resolve/derived-breadcrumb-resolver'
-import { gatePresenceChoices } from '@/presentation/render/resolve/presence-choice-resolver'
+import { retryAddressOf } from '@/presentation/render/resolve/read-failure-alert'
 import { routeParamsAreServed } from '@/presentation/render/resolve/route-param-allow-list-resolver'
-import { stampChannelControls } from '@/presentation/render/resolve/shared-channel-controls'
-import { resolveSidebarCurrentEntries } from '@/presentation/render/resolve/sidebar-current-resolver'
-import { resolvePageSidebar } from '@/presentation/render/resolve/sidebar-resolver'
 import { signingPageAdmitted } from '@/presentation/render/resolve/signing-context-resolver'
-import { withAppConnectionScript } from '@/presentation/render/scripts/app-connection-script'
-import { withInstallTags } from '@/presentation/render/scripts/install-tags'
-import { resolveSidebarScopedEntries } from '../resolve/sidebar-scope-resolver'
-import { rootRelativeFavicons, servedBelowRoot } from './favicon-address'
-import { documentRequestFacts, requestPathOf } from './head-references'
-import {
-  noopDb,
-  resolveOverlayedSession,
-  resolvePreRenderRedirect,
-  toAccessDeniedResult,
-} from './page-access-gating'
+import { requestPathOf } from './head-references'
+import { noopDb, resolvePreRenderRedirect, toAccessDeniedResult } from './page-access-gating'
 import { resolveCollectionAndFilter } from './page-collection-resolver'
-import {
-  renderPageHtml,
-  resolveClientScriptPaths,
-  resolveIslandAssets,
-  type IslandBuilder,
-} from './page-document-assembly'
-import { resolvePageLanguage } from './page-lang-resolver'
-import { pagePayloadForReader } from './page-payload-for-reader'
+import { type IslandBuilder } from './page-document-assembly'
+import { finishPageDocument } from './page-document-finish'
+import { matchedPageInLanguage } from './page-draft-language'
+import { readerOfPage } from './page-reader-facts'
 import { definedOnly } from './page-row-scope-resolver'
-import { absolutizeSharingImage } from './sharing-image-address'
+import { finishInSections } from './page-sections'
+import { pageWithRegions } from './region-render'
+import type {
+  ReadEndpointRows,
+  ReadEndpointRecord,
+} from '@/application/ports/services/page-endpoint-reads'
+import type { PageRegions } from '@/application/ports/services/page-regions'
 import type { PageRenderResult } from '@/application/ports/services/page-renderer'
+import type { PageSections } from '@/application/ports/services/page-sections'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
-import type { Page } from '@/domain/models/app/pages'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
-import type { SystemRecordFetcher } from '@/presentation/render/resolve/page-system-record-binding'
-
-/** Whether an article gated by its front matter admits the reader (after the page access). */
-const articleAdmits = (
-  markdownPayload: { readonly frontmatter: Readonly<Record<string, string>> } | undefined,
-  app: App,
-  session: SessionInfo | undefined
-): boolean =>
-  markdownPayload === undefined ||
-  isArticleReadable(undefined, frontmatterAccess(markdownPayload.frontmatter), app, session)
 
 /**
  * Renders a page by path to HTML for server-side rendering: static and `:param`
@@ -147,18 +111,15 @@ async function renderDeclaredPage(
      */
     readonly engineVersion?: string
     /**
-     * P3: server-side reader for a rows ENDPOINT, used only by
-     * `page.redirectToFirst`. Supplied by the route layer, which is where the
-     * request origin and the caller's cookies are known; absent, the redirect
-     * does not fire and the page renders.
+     * P3: the reader of a rows ENDPOINT, as the page's reader, for
+     * `page.redirectToFirst`; absent, the redirect does not fire.
      */
-    readonly fetchSystemRows?: SystemRowsFetcher
+    readonly fetchSystemRows?: ReadEndpointRows
     /**
-     * server-side record reader for a page-level `{ system }` binding,
-     * borrowing the caller's credentials. Absent, the binding falls back to the
-     * client-side enhancer marker.
+     * The record reader of a page-level `{ system }` binding, as the page's
+     * reader; absent, the binding falls back to the client-side marker.
      */
-    readonly fetchSystemRecord?: SystemRecordFetcher
+    readonly fetchSystemRecord?: ReadEndpointRecord
     /**
      * The `/:lang/` URL-prefix locale, when the request
      * carried one. Distinct from `detectedLanguage` (which also carries the
@@ -183,14 +144,17 @@ async function renderDeclaredPage(
      * a design-system frame pictures the operator's template, not the instance.
      */
     readonly devNotice?: false
+    readonly servesDraftLanguages?: boolean
+    readonly readsBegan?: number // when the page's reads began: its connection replays from there
+    readonly sections?: PageSections // a request that may be answered in parts
+    readonly regions?: PageRegions // a request answered with some of the page's regions alone
   }
 ): Promise<PageRenderResult> {
   const {
     detectedLanguage,
     session: rawSession,
     cookies,
-    db,
-    islandBuilder,
+    db: requestDb,
     previewMode,
     sampleAddress,
     requestQuery,
@@ -202,27 +166,32 @@ async function renderDeclaredPage(
     fetchSystemRecord,
     urlLanguage,
     callerCapabilities,
+    readsBegan = Date.now(),
   } = options ?? {}
-  // Every pass below reads the tree with its `{ component }` references inlined.
-  const found = expandMatchedPageReferences(findStampedDeclaredPage(app, path), app.components)
+  // Every pass reads the tree, `{ component }` references inlined, in a language it may be drawn in.
+  const found = matchedPageInLanguage(app, path, options)
   if (!found) return undefined
-  const { page: matchedPage, params: routeParams, indexBasePathPattern } = found
+  const { params: routeParams, indexBasePathPattern } = found
+  // Each region is named before any pass reads the page: its id is the config's, for every reader.
+  const regions = pageWithRegions(found.page, app, {
+    mounted: hostApp !== undefined,
+    regions: options?.regions,
+  })
+  const matchedPage = regions.page
 
-  const session = await resolveOverlayedSession(rawSession, db)
+  const { session, db } = await readerOfPage(rawSession, matchedPage, requestDb, { app, hostApp })
 
   // Page access first, then a forms spec formRef gates (404 — S1).
   const denied = toAccessDeniedResult(checkPageAccess(matchedPage.access, app, session, path))
   if (denied !== false) return denied
   //
-  // The pages route params specs shares this refusal, because it is the same
-  // sentence: this address does not name a page for this caller. `page.params`
-  // is the page's own statement of which URLs it serves, so it is answered
-  // before anything is resolved, fetched or drawn — a segment outside the
-  // declared set is not a page that renders empty, it is a page that was never
-  // served, and 404 is what keeps the two from looking the same (S1). The set is
-  // read AS THE CALLER, so a segment vouched for only by rows this visitor
-  // cannot see is not vouched for at all; and `||` short-circuits, so a page
-  // already refused above never spends the read.
+  // The pages route params specs shares this refusal, because it is the same sentence: this
+  // address does not name a page for this caller. `page.params` is the page's own statement of
+  // which URLs it serves, so it is answered before anything is resolved, fetched or drawn — a
+  // segment outside the declared set is not a page that renders empty, it is a page that was
+  // never served, and 404 is what keeps the two from looking the same (S1). The set is read AS
+  // THE CALLER, so a segment vouched for only by rows this visitor cannot see is not vouched
+  // for at all; and `||` short-circuits, so a page already refused above never spends the read.
   if (
     !signingPageAdmitted(matchedPage, { app, db }) ||
     evaluateEmbeddedFormRefsAccess(app, matchedPage, session) === 'denied' ||
@@ -242,12 +211,12 @@ async function renderDeclaredPage(
     session,
     db,
     ...(fetchSystemRows !== undefined ? { fetchSystemRows } : {}),
+    ...(requestQuery !== undefined ? { requestQuery } : {}),
   })
   if (preRenderRedirect !== undefined) return preRenderRedirect
 
-  // Collection-page resolution is fused with the standard component-filter
-  // pipeline so this entry function stays under its complexity cap.
-  const resolved = await resolveCollectionAndFilter({
+  // Collection resolution is fused with the component-filter pipeline (complexity cap).
+  const request = {
     matchedPage,
     app,
     routeParams,
@@ -264,14 +233,8 @@ async function renderDeclaredPage(
     // app, and a 404 — which is why `resolveAppVarValues` leaves an absent base
     // verbatim rather than blank.
     basePath: basePath ?? '',
-    // The optional members in one bag — `exactOptionalPropertyTypes` makes each
-    // an `...(x !== undefined ? { x } : {})` spread, and that many of them
-    // inline is most of this function's cognitive-complexity budget spent on
-    // the same mechanical shape repeated.
-    //
-    // `engineVersion` belongs in the bag rather than beside `basePath` above:
-    // it has no `?? ''` to apply, because an absent engine version is a wiring
-    // fault and the surviving literal is how it gets noticed.
+    // The optional members in one bag (`exactOptionalPropertyTypes` would make each a
+    // conditional spread). `engineVersion` has no `?? ''`: an absent one is a wiring fault.
     ...definedOnly({
       hostApp,
       requestOrigin,
@@ -285,96 +248,27 @@ async function renderDeclaredPage(
       sampleAddress,
       requestPath: requestPathOf(path, options),
     }),
-  })
-  if (resolved === undefined) return undefined
-  if ('unauthorized' in resolved) return { unauthorized: true }
-  // P5, G2 then G3 all need the REQUEST path, which the component dispatcher never
-  // sees: a `derive: 'path'` breadcrumb becomes a trail, and the renderer stays free
-  // of a prop that would be inert for every other component.
-  //
-  // G2b runs BEFORE G3: it can DELETE its input, and a mark resolved onto a row it then
-  // removes would be an `aria-current` nobody can reach. Both island call-sites are handed
-  // this same `page`, so they cannot disagree about whether a bundle is needed.
-  //
-  // G3 takes the RAW request query: an entry whose href declares `?category=…` is current
-  // only when the reader carries it, so a page's `query` DEFAULTS must not reach it.
-  // A filter bar's Online / Offline choice is kept only for a reader shown presence.
-  const page: Page = rootRelativeFavicons(
-    resolveSidebarCurrentEntries(
-      resolveSidebarScopedEntries(
-        resolveDerivedBreadcrumbs(gatePresenceChoices(resolved.page, app, session), path, basePath),
-        path,
-        basePath,
-        { session, app, granted: callerCapabilities }
-      ),
-      path,
-      basePath,
-      { requestQuery, languages: app.languages, detectedLanguage, urlLanguage }
-    ),
-    basePath ?? '',
-    servedBelowRoot({ path, urlLanguage, basePath })
-  )
-
-  // Highlight `code` blocks before `renderToString` (a `tabs` panel serialises early), in-language.
-  const codeLanguage = codeContentLanguageOf(
-    app,
-    resolvePageLanguage(page, app.languages, detectedLanguage, urlLanguage).lang
-  )
-  const [
-    resolvedSidebar,
-    islandAssets,
-    clientScriptPaths,
-    markdownPayload,
-    highlightedComponents,
-    highlightedTemplates,
-  ] = await Promise.all([
-    resolvePageSidebar(page.layout?.sidebar, app, { session, cookies, db: db ?? noopDb }),
-    resolveIslandAssets(page, app.components, islandBuilder),
-    resolveClientScriptPaths(islandBuilder),
-    resolveMarkdownPage(page, routeParams, app, detectedLanguage, indexBasePathPattern, (fm) =>
-      isArticleReadable(undefined, frontmatterAccess(fm), app, session)
-    ),
-    resolvePageCodeHighlights(page.components, codeLanguage),
-    // A `{ component: name }` list is stamped in its TEMPLATE, which the renderer expands.
-    resolveComponentsCodeHighlights(
-      stampTemplateIslands(app.components, { app, routeParams }),
-      codeLanguage
-    ),
-  ])
-
-  // A contentDir slug with no backing markdown file is a genuine 404, not an empty
-  // article shell; checked after the parallel resolve so the hot path reads it once.
-  if (
-    (markdownPayload === undefined && (await isContentDirSlugNotFound(page, routeParams))) ||
-    !articleAdmits(markdownPayload, app, session)
-  )
-    return undefined
-  const pageHtml = renderPageHtml({
-    app,
-    page: stampChannelControls({ ...page, components: highlightedComponents }),
-    appComponents: highlightedTemplates,
-    routeParams,
-    detectedLanguage,
-    urlLanguage,
-    islandEntryFile: islandAssets.entryFile,
-    clientScriptPaths,
-    islandPreloadHrefs: islandAssets.preloadHrefs,
-    resolvedSidebar,
-    markdownPayload,
-    session,
-    devNotice: options?.devNotice,
-    languageAddresses: resolved.languageAddresses,
-    ...documentRequestFacts(app, routeParams, path, options),
-  })
-  // Shiki splices its markup into each standalone `code` placeholder (a no-op without one), after
-  // the one filter over every island payload: nothing names a field the reader may not read.
-  const readerHtml = await pagePayloadForReader(pageHtml, { app, session, db })
-  return withInstallTags(
-    withAppConnectionScript(
-      await highlightComponentCodeBlocks(absolutizeSharingImage(readerHtml, requestOrigin)),
-      { app, session }
-    ),
-    { app, engine: engineVersion ?? '' }
+  }
+  const context = { app, path, session, routeParams, indexBasePathPattern, readsBegan, options }
+  // From the head phase on, the page is finished whole, or around the sections sent after it.
+  return resolveCollectionAndFilter(request, (bound, finish) =>
+    finishInSections(
+      regions.kept(bound),
+      {
+        resolve: finish,
+        draw: (resolved, held) => finishPageDocument(resolved, context, held),
+        isPage: (resolved) => resolved !== undefined && !('unauthorized' in resolved),
+      },
+      {
+        sections: options?.sections,
+        templates: app.components,
+        sealed: literalTokens.releaseLiteralTokens,
+        failure: {
+          retryAddress: retryAddressOf(path, requestQuery),
+          words: { locale: urlLanguage ?? detectedLanguage, languages: app.languages },
+        },
+      }
+    )
   )
 }
 
@@ -408,7 +302,7 @@ export async function renderPage(
 
   if (shouldServeDefaultHomePage(app, path, options)) {
     const injectAnalytics = shouldInjectAnalytics(app.analytics, '/')
-    const beaconSettings = extractBeaconSettings(app.analytics, app.consent, app.languages)
+    const beaconSettings = extractBeaconSettings(app.consent, app.languages)
     const html = renderToString(
       <DefaultHomePage
         app={app}

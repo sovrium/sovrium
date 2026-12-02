@@ -22,7 +22,11 @@
  * by the time this runs, so a subtree hidden from the session cannot trip it.
  */
 
-import { resolveRelativeDatesIn } from '@/domain/models/app/pages/components/relative-date-filter'
+import {
+  resolveFilterRelativeDates,
+  type RelativeDateClock,
+} from '@/domain/models/app/pages/components/relative-date-filter'
+import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import { isComponentReferenceNode } from '@/presentation/render/resolve/component-reference'
 import {
   componentField,
@@ -33,6 +37,7 @@ import {
   tableBindingOf,
   type ComponentNode,
 } from './component-rewrite'
+import { rewriteSlotListsAsync, type ComponentListEntry } from './component-slot-walk'
 import { hasCurrentUserRef, resolveFilters } from './current-user-resolver'
 import { UNAUTHORIZED, type DataSourceDb } from './data-source-contracts'
 import { bindRouteParams } from './route-param-binding'
@@ -42,11 +47,19 @@ import type { Component } from '@/domain/models/app/pages/components'
 /** What resolving a `$currentUser` reference needs about the request. */
 export interface CurrentUserFilterContext {
   /**
-   * The request's instant on a whole UTC minute — what a relative date token
-   * resolves against: `$now-1h` this instant, `$today`, `$today+14d` and
-   * `$startOfMonth` its UTC calendar day. Omitted: the tokens are left as written.
+   * The request's clock — what a relative date token resolves against: `$now-1h`
+   * its minute, `$today`, `$today+14d` and `$startOfMonth` its day in the
+   * instance zone. Omitted: the tokens are left as written.
    */
-  readonly now?: string
+  readonly clock?: RelativeDateClock
+  /**
+   * The app's tables, so a day token compared with a moment field reads as the
+   * instant its day begins in the clock's zone. Omitted: every token is a day.
+   */
+  readonly tables?: readonly {
+    readonly name: string
+    readonly fields: readonly { readonly name: string; readonly type?: string }[]
+  }[]
   readonly session: SessionInfo | undefined
   readonly cookies: Readonly<Record<string, string>> | undefined
   readonly db: DataSourceDb
@@ -74,7 +87,7 @@ export async function resolveCurrentUserFilters(
   component: Component,
   ctx: CurrentUserFilterContext
 ): Promise<Component | typeof UNAUTHORIZED> {
-  const dated = withRelativeDates(component, ctx.now)
+  const dated = withRelativeDates(component, ctx)
   const binding = tableBindingOf(dated)
   const filters = binding?.filter
   if (!hasCurrentUserRef(filters)) return dated
@@ -97,16 +110,21 @@ export async function resolveCurrentUserFilters(
 
 /**
  * The component with every relative date token in its filter resolved to the
- * request's day (a `$now` token to its instant) — here, beside `$currentUser`, because both are
+ * request's day in the instance zone (a `$now` token to its instant, a day
+ * token on a moment field to the instant its day begins) — here, beside `$currentUser`, because both are
  * facts about the REQUEST that must be concrete before an island serialises
  * the binding for the browser. Returned by reference when there is nothing to
  * resolve.
  */
-function withRelativeDates(component: Component, now: string | undefined): Component {
+function withRelativeDates(
+  component: Component,
+  { clock, tables }: Pick<CurrentUserFilterContext, 'clock' | 'tables'>
+): Component {
   const binding = tableBindingOf(component)
   const filter = binding?.filter
-  if (now === undefined || filter === undefined) return component
-  const resolved = resolveRelativeDatesIn(filter, now.slice(0, 10), now)
+  if (clock === undefined || filter === undefined) return component
+  const fields = tables?.find((table) => table.name === binding?.table)?.fields
+  const resolved = resolveFilterRelativeDates(filter, clock, momentFieldReader(fields))
   return resolved === filter
     ? component
     : rewriteComponent(component, { dataSource: { ...binding, filter: resolved } })
@@ -210,10 +228,13 @@ async function resolveDescendants(
   }
 }
 
+const isUnauthorized = (value: unknown): value is typeof UNAUTHORIZED => value === UNAUTHORIZED
+
 /**
- * One node: its own filter, then its `children`, its breakpoint children, and
- * the node a `specimen` draws in `component`. A reference names a template and
- * is left alone. Identity-preserving when nothing below it changed.
+ * One node: its own filter, then its `children`, each slot its type declares
+ * (a card's `footer`), its breakpoint children, and the node a `specimen` draws
+ * in `component`. A reference names a template and is left alone.
+ * Identity-preserving when nothing below it changed.
  */
 async function resolveNode(node: TreeNode, ctx: CurrentUserFilterContext): Promise<Resolved> {
   if (typeof node !== 'object' || node === null || isComponentReferenceNode(node)) return node
@@ -222,8 +243,13 @@ async function resolveNode(node: TreeNode, ctx: CurrentUserFilterContext): Promi
   const own = await resolvePanelCounts(filtered, ctx)
   const patch = await resolveDescendants(own, ctx)
   if (patch === UNAUTHORIZED) return UNAUTHORIZED
-  if (own === node && Object.keys(patch).length === 0) return node
-  return rewriteComponent(own, patch)
+  const next = own === node && Object.keys(patch).length === 0 ? node : rewriteComponent(own, patch)
+  return rewriteSlotListsAsync(
+    next as Component,
+    (entries) =>
+      resolveList(entries, ctx) as Promise<readonly ComponentListEntry[] | typeof UNAUTHORIZED>,
+    isUnauthorized
+  )
 }
 
 /**

@@ -108,20 +108,26 @@ const activityByIdResponse = (c: Context, app: App) =>
 /**
  * Valid activity action types
  */
-const VALID_ACTIONS = ['create', 'update', 'delete', 'restore', 'permanent_delete'] as const
+const VALID_ACTIONS = [
+  'create',
+  'update',
+  'delete',
+  'restore',
+  'permanent_delete',
+  'share',
+  'unshare',
+] as const
 
 /**
  * Parse and validate action filter parameter
  *
  * Returns undefined if no filter, null if invalid value.
  */
-function parseActionFilter(
-  action: string | undefined
-): 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete' | undefined | null {
+type ActivityAction = (typeof VALID_ACTIONS)[number]
+
+function parseActionFilter(action: string | undefined): ActivityAction | undefined | null {
   if (action === undefined) return undefined
-  if (VALID_ACTIONS.includes(action as (typeof VALID_ACTIONS)[number])) {
-    return action as 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
-  }
+  if (VALID_ACTIONS.includes(action as ActivityAction)) return action as ActivityAction
   return null
 }
 
@@ -139,7 +145,7 @@ const isAuthorizedForUserIdFilter = (
 ) => {
   if (userIdFilter === undefined) return Effect.succeed(true)
   if (userIdFilter === sessionUserId) return Effect.succeed(true)
-  return Effect.map(getUserRole(sessionUserId), (role) => isAdminEquivalent(role, app))
+  return Effect.map(getUserRole(sessionUserId, app), (role) => isAdminEquivalent(role, app))
 }
 
 /**
@@ -150,7 +156,7 @@ const isAuthorizedForUserIdFilter = (
  */
 function parseQueryFilters(c: Context): {
   tableName: string | undefined
-  action: 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete' | undefined | null
+  action: ActivityAction | undefined | null
   userId: string | undefined
   startDate: Date | undefined
 } {

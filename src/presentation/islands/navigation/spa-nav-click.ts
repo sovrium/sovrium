@@ -12,8 +12,8 @@
  *
  * The filters every scope shares live in {@link resolveNavigableAnchor}; what
  * differs between scopes is only the set of destinations a swap may serve,
- * passed in as a predicate — {@link withinMount} for the operator console,
- * {@link withinApp} for an app's own pages.
+ * passed in as a predicate — {@link withinMount} for the operator console; an
+ * app's navigation interceptor (`spa-nav-interceptor.ts`) passes its own.
  */
 
 import { isWithinMount } from '@/presentation/islands/runtime/mount-base-path'
@@ -21,17 +21,30 @@ import { isWithinMount } from '@/presentation/islands/runtime/mount-base-path'
 /** Decides whether a same-origin anchor's destination is one this swap serves. */
 export type AcceptsDestination = (url: URL, anchor: HTMLAnchorElement) => boolean
 
+/**
+ * Addresses an app's navigation never serves: the console, data, files, and
+ * the short links (`/l/…`, a namespace no page may claim), whose every request
+ * counts a click and leaves the app.
+ */
+const FULL_LOAD_PATH = /^\/(?:_admin|api|assets|l)(?:\/|$)/
+
+/** A same-origin address an app's navigation serves: a page, not the console, data, files or a short link. */
+export const isAppPath = (url: URL): boolean => !FULL_LOAD_PATH.test(url.pathname)
+
 /** Whether a click is a plain left-click (no modifier / new-tab intent). */
 export function isPlainLeftClick(event: MouseEvent): boolean {
   return (
     event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.defaultPrevented
+    !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented)
   )
 }
+
+/** The parts of an address (an anchor, a URL) that say which document it is. */
+type Address = Pick<URL, 'pathname' | 'search' | 'hash'>
+
+/** Whether an anchor addresses the path and query of the page it sits on, whatever its fragment. */
+const isSamePage = (anchor: Address): boolean =>
+  anchor.pathname === location.pathname && anchor.search === location.search
 
 /**
  * Whether an anchor addresses a fragment of the page it already sits on.
@@ -55,11 +68,7 @@ export function isPlainLeftClick(event: MouseEvent): boolean {
  * and handing it to the browser would drop the SPA swap.
  */
 export function isSamePageFragment(anchor: HTMLAnchorElement): boolean {
-  return (
-    anchor.hash !== '' &&
-    anchor.pathname === window.location.pathname &&
-    anchor.search === window.location.search
-  )
+  return anchor.hash !== '' && isSamePage(anchor)
 }
 
 /**
@@ -95,12 +104,8 @@ export function isSamePageFragment(anchor: HTMLAnchorElement): boolean {
  * separate case {@link isSamePageFragment} handles, and it must keep reaching
  * the browser so the browser can scroll to it.
  */
-export function isCurrentDocument(anchor: HTMLAnchorElement): boolean {
-  return (
-    anchor.hash === '' &&
-    anchor.pathname === window.location.pathname &&
-    anchor.search === window.location.search
-  )
+export function isCurrentDocument(anchor: Address): boolean {
+  return anchor.hash === '' && isSamePage(anchor)
 }
 
 /**
@@ -114,13 +119,16 @@ export function resolveNavigableAnchor(
   target: EventTarget | null,
   accepts: AcceptsDestination
 ): HTMLAnchorElement | undefined {
-  if (!(target instanceof Element)) return undefined
-  const anchor = target.closest('a')
-  if (!anchor) return undefined
-  if (anchor.target === '_blank' || anchor.hasAttribute('download')) return undefined
-  if (anchor.origin !== window.location.origin) return undefined
-  if (isSamePageFragment(anchor)) return undefined
-  return accepts(new URL(anchor.href), anchor) ? anchor : undefined
+  // A target that is no element (the document, a text node) has no `closest`.
+  const anchor = (target as Partial<Pick<Element, 'closest'>> | null)?.closest?.('a')
+  return anchor &&
+    anchor.target !== '_blank' &&
+    !anchor.hasAttribute('download') &&
+    anchor.origin === location.origin &&
+    !isSamePageFragment(anchor) &&
+    accepts(new URL(anchor.href), anchor)
+    ? anchor
+    : undefined
 }
 
 /**
@@ -131,28 +139,17 @@ export function resolveNavigableAnchor(
  * asking the document is the only spelling that cannot disagree with the
  * server.
  */
-export const withinMount: AcceptsDestination = (url) => isWithinMount(url.pathname)
-
-/** Path prefixes an app's page swap never serves: they answer data or files, not pages. */
-const NON_PAGE_PREFIXES: readonly string[] = ['/api/', '/assets/']
+export const withinMount = (url: URL): boolean => isWithinMount(url.pathname)
 
 /**
- * An app's scope: any same-origin page of the app that is NOT the operator
- * console (which runs its own swap over its own shell), NOT an API or asset
- * path, and not an anchor its author opted out with `data-no-spa`.
- */
-export const withinApp: AcceptsDestination = (url, anchor) =>
-  !isWithinMount(url.pathname) &&
-  !NON_PAGE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) &&
-  !anchor.hasAttribute('data-no-spa')
-
-/**
- * Page chrome a content swap cannot carry: the record-bound layout sidebar, the
- * presence indicator, a leading header banner and a closing footer, all
- * rendered by the page OUTSIDE its main region.
+ * Page chrome a content swap cannot carry: the record-bound layout sidebar and
+ * the presence indicator, rendered by the page OUTSIDE its main region (the
+ * engine's own `main-content`, the region every app page swaps). A page's own
+ * banner and footer are carried: they arrive with its region and are put
+ * around it (`spa-nav-shells.ts`).
  */
 const OUTSIDE_REGION_CHROME =
-  '[data-testid="page-sidebar"], [data-island="presence-indicator"], [data-page-banner], [data-page-footer]'
+  ':is([data-testid="page-sidebar"],[data-island="presence-indicator"]):not(#main-content *)'
 
 /**
  * Whether the document on screen holds page chrome outside the swapped region.
@@ -163,8 +160,31 @@ const OUTSIDE_REGION_CHROME =
  * in full and renders its own chrome — the client half of the rule whose server
  * half declines a partial for a destination that carries such chrome.
  */
-export function holdsChromeOutsideRegion(regionId: string): boolean {
-  return Array.from(document.querySelectorAll(OUTSIDE_REGION_CHROME)).some(
-    (element) => element.closest(`[id="${CSS.escape(regionId)}"]`) === null
-  )
+export const holdsChromeOutsideRegion = (): boolean =>
+  document.querySelector(OUTSIDE_REGION_CHROME) !== null
+
+/** What a navigation is asked for: a move to `url`, or (no `url`) this page drawn again in place. */
+export interface NavigationRequest {
+  readonly url?: string | undefined
+  readonly quiet?: boolean | undefined
+}
+
+/**
+ * What a navigation serves of a request on the `sovrium:admin-navigate` event,
+ * or `undefined` when it is not one of its pages, so the asker loads it itself.
+ * A move is served only to an address of this origin that `serves` admits; a
+ * `#fragment` of this very document is the browser's to scroll; the same path
+ * and query is this page drawn again in place, a request naming no address,
+ * which a request naming none already is.
+ */
+export function servedRequest<R extends NavigationRequest>(
+  request: R,
+  serves: (url: URL) => boolean
+): R | NavigationRequest | undefined {
+  if (request.url === undefined) return request
+  // An address that does not parse throws here: the event goes unclaimed.
+  const target = new URL(request.url, location.href)
+  if (target.origin !== location.origin || !serves(target)) return undefined
+  if (!isSamePage(target)) return { url: target.href }
+  return target.hash ? undefined : {}
 }

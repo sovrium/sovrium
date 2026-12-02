@@ -62,12 +62,10 @@
  * timeout — bounded, and the reason the cap is small.
  */
 
+import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
 import { stripSigningFromUrl } from '@/domain/kernel/url/signed-url-stripping'
 import { judgeRequestHost, pinnedRequest } from '@/infrastructure/egress/host-resolution'
-import {
-  isPrivateOutboundHost,
-  validateOutboundUrl,
-} from '@/infrastructure/egress/validate-outbound-url'
+import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 import { isPrivateOutboundOptIn } from '@/infrastructure/process/security-posture'
 

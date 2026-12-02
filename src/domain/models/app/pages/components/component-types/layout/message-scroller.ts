@@ -22,8 +22,8 @@
  * resolving `$record.*` per record, as a data-bound `container` does. There is
  * no second, poorer item vocabulary beside the `message` the frame already
  * holds. The copies are drawn by the server, under the records list's read
- * gate, and drawn again from it when the table changes, so
- * `dataSource.refreshMode: realtime` is honoured.
+ * gate, and drawn again from it when the table changes, for every signed-in
+ * reader.
  *
  * `authorField` names the `user` field holding who wrote a record: the
  * reader's own turns sit at the end side, and consecutive turns by one author
@@ -84,7 +84,7 @@ export const messageScrollerFields = {
   ),
   /**
    * The table the conversation is read from — the shared binding, so `filter`,
-   * `sort`, `limit` and `refreshMode` read as on every data component. The
+   * `sort` and `limit` read as on every data component. The
    * shared schema carries its own identifier and description; annotating it
    * here would fork that definition, so the field-level prose lives in the
    * component's manual fragment.

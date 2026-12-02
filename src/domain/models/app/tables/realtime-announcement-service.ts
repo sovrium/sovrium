@@ -24,6 +24,13 @@
  * rows is ten events on the parent table and one notice on the child table.
  */
 
+import { CELL_COLORS_COLUMN } from './cell-colors-service'
+import { withSheetsAsSummaries } from './fields/field-types/advanced/sheet-document-read-service'
+import { sheetFieldSetOf } from './fields/field-types/advanced/sheet-document-service'
+import { readStoredValues } from './stored-value-service'
+import { findTableByName } from './table-lookup-service'
+import type { App } from '@/domain/models/app'
+
 type Row = Readonly<Record<string, unknown>>
 
 /** One committed row change, as a stream announces it. Rows are flattened `{ id, ...fields }`. */
@@ -78,3 +85,18 @@ export const planAnnouncements = (
       ? { kind: 'resync', tableName, rows: tableChanges.flatMap(rowsOf) }
       : { kind: 'rows', tableName, changes: tableChanges }
   )
+
+/**
+ * A stored row as it stood before a write, shaped for a subscriber's read rule
+ * to be judged on: its values read as the records API reads them (a SQLite
+ * `1`/`0` is `true`/`false`), each sheet as its summary, the hand colours
+ * dropped. One shaping for every announcer, the announcing scope and the
+ * engine's own sweeps alike, so a row is judged the same whoever removed it.
+ */
+export const rowAsItStood = (tables: App['tables'], tableName: string, stored: Row): Row => {
+  const { [CELL_COLORS_COLUMN]: _colours, ...row } = stored
+  return withSheetsAsSummaries(
+    readStoredValues(findTableByName(tables, tableName), row),
+    sheetFieldSetOf(tables, tableName)
+  )
+}

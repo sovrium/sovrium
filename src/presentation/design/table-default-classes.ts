@@ -64,6 +64,7 @@ export {
 export {
   computeTableSortGlyphClasses,
   computeTableSortButtonClasses,
+  computeTableSortRowClasses,
 } from './table-sort-default-classes'
 
 export {
@@ -77,6 +78,8 @@ export {
   computeTableTrailingPinCellClasses,
   computeTableRowNumberClasses,
   computeTableEmptyValueClasses,
+  computeTableCheckboxClasses,
+  computeTableCheckboxHeaderRowClasses,
   computeTableCheckboxControlClasses,
   computeTableCheckboxIndicatorClasses,
   computeTableCellEditorClasses,

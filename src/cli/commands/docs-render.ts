@@ -427,7 +427,7 @@ const answerAdmin = async (manual: Manual, page: string | undefined, format: Doc
       `Error: The console serves no page matching "${page}".\n\n` +
         '  A page is named as the sidebar names it or as the router matches it\n' +
         '  — `records`, `/records`, `/_admin/records`. The whole inventory is\n' +
-        '  `sovrium docs admin/admin-dashboard`.'
+        '  `sovrium docs admin/admin-console-pages`.'
     )
 
   return ok(

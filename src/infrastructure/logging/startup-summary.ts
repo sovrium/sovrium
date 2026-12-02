@@ -173,16 +173,74 @@ export const renderStartupSummary = (summary: StartupSummary): Effect.Effect<voi
   })
 
 /**
+ * The banner's parts before they are laid out: the identity header, the `⚠`
+ * rows, the `✓` rows and the one-time token's `→` row. `sovrium dev` lays them
+ * out with its own rows in one document; the start/build banner lays them out
+ * around its `→` footer.
+ */
+export interface StartupSummaryParts {
+  readonly header: CliBlock
+  readonly warnings: CliBlock
+  readonly successes: CliBlock
+  readonly token: readonly CliLine[]
+}
+
+/**
+ * The parts of the banner, without its footer. Also the single site where
+ * {@link BANNER_DEFAULT_APP_VERSION} stands in for an absent `app.version`.
+ */
+export const startupSummaryParts = (params: {
+  readonly app: BannerAppIdentity
+  readonly version: string
+  readonly phases: readonly StartupPhase[]
+  readonly bootstrapToken?: BootstrapTokenBanner | undefined
+}): StartupSummaryParts => ({
+  // Identity header: the app first, the engine as a parenthesised qualifier.
+  //
+  // The gate on `description` is TRUTHINESS, not `!== undefined`: an empty
+  // string is a valid `DescriptionSchema` value, and emitting a row for it
+  // would put a blank line immediately above the block's own closing blank —
+  // a double blank, which the banner document format forbids.
+  header: [
+    {
+      text: formatAppIdentity({
+        name: params.app.name,
+        version: params.app.version ?? BANNER_DEFAULT_APP_VERSION,
+        engineVersion: params.version,
+      }),
+    },
+    ...(params.app.description ? [{ text: params.app.description }] : []),
+  ],
+  // The ⚠-before-✓ regrouping is a STARTUP semantic, not a document one, so it
+  // lives here rather than in `formatDocument`. Asserted end-to-end by
+  // `warning-display-and-security-gating.spec.ts`.
+  warnings: params.phases
+    .filter((phase) => phase.type === 'warning')
+    .map((phase) => ({ glyph: 'warn' as const, text: phase.label })),
+  successes: params.phases
+    .filter((phase) => phase.type === 'success')
+    .map((phase) => ({ glyph: 'ok' as const, text: phase.label })),
+  // The token gets its own `detail` row so the 64-hex value clears 80 columns —
+  // the fixture's `BOOTSTRAP_TOKEN_RE` matches "first-admin token" + 64 hex
+  // across whitespace, so the split is
+  // load-bearing.
+  token: params.bootstrapToken
+    ? [
+        {
+          glyph: 'at' as const,
+          text: `First-admin token (POST ${params.bootstrapToken.claimEndpoint}):`,
+          detail: [params.bootstrapToken.plaintext],
+        },
+      ]
+    : [],
+})
+
+/**
  * Shared renderer behind both {@link renderStartupSummary} and
- * {@link renderBuildSummary}: an `<app> vX.Y.Z (Sovrium vX.Y.Z)` identity header
- * with an optional description row beneath it, grouped `⚠` warnings then `✓`
- * successes, and a trailing `→ <footer>` line.
- *
- * Centralising the format here is what guarantees `sovrium start` and
- * `sovrium build` stay visually identical — same indent, glyphs, and grouping.
- * It is also the single site where {@link BANNER_DEFAULT_APP_VERSION} stands in
- * for an absent `app.version`, which is what keeps that substitution out of the
- * schema and away from the three other consumers that read the absence.
+ * {@link renderBuildSummary}: the {@link startupSummaryParts}, then a trailing
+ * `→ <footer>` block. Centralising the format here is what guarantees
+ * `sovrium start` and `sovrium build` stay visually identical — same indent,
+ * glyphs, and grouping.
  */
 const summaryBlocks = (params: {
   readonly app: BannerAppIdentity
@@ -192,17 +250,7 @@ const summaryBlocks = (params: {
   readonly adminConsoleUrl?: string
   readonly bootstrapToken?: BootstrapTokenBanner
 }): readonly CliBlock[] => {
-  // The ⚠-before-✓ regrouping is a STARTUP semantic, not a document one, so it
-  // lives here rather than in `formatDocument`. Asserted end-to-end by
-  // `warning-display-and-security-gating.spec.ts`.
-  const warnings: CliBlock = params.phases
-    .filter((phase) => phase.type === 'warning')
-    .map((phase) => ({ glyph: 'warn' as const, text: phase.label }))
-
-  const successes: CliBlock = params.phases
-    .filter((phase) => phase.type === 'success')
-    .map((phase) => ({ glyph: 'ok' as const, text: phase.label }))
-
+  const { header, warnings, successes, token } = startupSummaryParts(params)
   // Footer: server URL (start) or output directory (build), then the console
   // locator, then the one-time bootstrap token when a fresh one was generated
   // this boot.
@@ -214,38 +262,6 @@ const summaryBlocks = (params: {
   const adminConsole: readonly CliLine[] = params.adminConsoleUrl
     ? [{ glyph: 'at' as const, text: `Admin console: ${params.adminConsoleUrl}` }]
     : []
-
-  // The token gets its own `detail` row so the 64-hex value clears 80 columns —
-  // the fixture's `BOOTSTRAP_TOKEN_RE` matches "first-admin token" + 64 hex
-  // across whitespace, so the split is
-  // load-bearing.
-  const token: readonly CliLine[] = params.bootstrapToken
-    ? [
-        {
-          glyph: 'at' as const,
-          text: `First-admin token (POST ${params.bootstrapToken.claimEndpoint}):`,
-          detail: [params.bootstrapToken.plaintext],
-        },
-      ]
-    : []
-
-  // Identity header: the app first, the engine as a parenthesised qualifier.
-  //
-  // The gate on `description` is TRUTHINESS, not `!== undefined`: an empty
-  // string is a valid `DescriptionSchema` value, and emitting a row for it
-  // would put a blank line immediately above the block's own closing blank —
-  // a double blank, which the banner document format forbids.
-  const header: CliBlock = [
-    {
-      text: formatAppIdentity({
-        name: params.app.name,
-        version: params.app.version ?? BANNER_DEFAULT_APP_VERSION,
-        engineVersion: params.version,
-      }),
-    },
-    ...(params.app.description ? [{ text: params.app.description }] : []),
-  ]
-
   return [
     header,
     warnings,

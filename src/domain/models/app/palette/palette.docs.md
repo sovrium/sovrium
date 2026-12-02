@@ -2,36 +2,34 @@
 
 > The ⌘K overlay Sovrium appends to every page: what it searches and offers, the `palette` property that switches it off, and the `command` component that places your own.
 
-Sovrium appends its own command palette to every page and binds ⌘K / Ctrl+K to it. You get it for nothing, with no configuration at all, and it searches every table you may read, plus your own pages. Reach for this article when that default is not what you want: when your app ships its own overlay on the same keystroke, or when one page's palette should search an endpoint you wrote. **Search Overview** has what the default palette returns.
-
-## What it offers
-
-Every palette shows the keys that drive it in a footer under its list (↑ ↓ to move, ↵ to open, Esc to close), in the page language (« naviguer », « ouvrir », « fermer » in French; renamed under `sovrium.commandPalette.hintNavigate`, `hintOpen` and `hintClose`).
-
-Its « create a record » dialogs offer a table's text fields, and only those its reader may read: a field the reader's role may not read is not named in the page at all.
-
-The pages it lists follow the same rule. An anonymous visitor is offered public pages only, and no title or path of a page behind `access` reaches the page; a signed-in reader is offered the gated pages their session may open, and no others. A table the reader may not read is never named, nor are its fields.
-
-## Switching it off app-wide
-
-Appending the palette everywhere becomes a problem exactly once: when your app ships its own ⌘K overlay, because both open on the same keystroke.
-
-<!-- sovrium:options PaletteSchema -->
+Every page gets a command palette on ⌘K / Ctrl+K, with no configuration. It searches every table you may read and your own pages. Switch it off when your app ships its own overlay on the same keys:
 
 ```yaml
 name: my-app
-palette: { enabled: false }
+palette: { enabled: false } # no palette, and the keystroke stays free
 ```
 
-With `enabled: false` no palette is rendered and no global keybinding is registered, leaving the keystroke free. Leave the block out entirely unless you are opting out.
+<!-- sovrium:options PaletteSchema -->
+
+**Search Overview** has what the default palette returns.
+
+## What it offers
+
+The footer shows its keys (↑ ↓ to move, ↵ to open, Esc to close) in the page language. Rename them under `sovrium.commandPalette.hintNavigate`, `hintOpen` and `hintClose`.
+
+Its pages and « create a record » dialogs follow the reader's access: only pages their session may open, and only text fields their role may read.
+
+:::details Why a page or table is not listed
+
+- A page behind `access` the reader cannot open, or a table or field they may not read.
+- A page behind a shared password, before or after the password is typed.
+- A page whose address is a pattern, such as `/files/*` or `/stories/:slug`.
+
+:::
 
 ## Placing one yourself
 
-Appending it everywhere and switching it off app-wide are two coarse states, and neither can say _the palette on this page searches my endpoint_. Declaring a `command` component is the third: a page carrying one keeps exactly that palette, and the engine appends nothing on top: two palettes on one keystroke open two overlays.
-
-It renders no visible markup. The overlay is built in the browser on the first ⌘K and cached, so the page carries only a configuration block and its runtime.
-
-<!-- sovrium:options CommandPaletteSearchSchema -->
+A `command` component on a page replaces the appended palette there. Give it a `search` to query your own endpoint:
 
 ```yaml
 name: my-app
@@ -46,11 +44,11 @@ pages:
           kindLabels: { record: Records, form: Forms }
 ```
 
-Omit `search` and you get the built-in quick actions (go to a page, create a record, toggle dark mode), placed where you put the component rather than appended. Declaring `search` **replaces** them: a mode, not an addition, for the same one-keystroke reason.
+Without `search`, it offers the built-in quick actions (go to a page, create a record, toggle dark mode). `search` replaces them.
 
-The endpoint is one you write. The value must be a path on this instance: anything not starting with `/` is refused, so `sovrium validate` catches a cross-origin value offline instead of the palette querying somewhere else at runtime. It is **not** the engine's own `/api/command-search`, whose response is a different shape.
+<!-- sovrium:options CommandPaletteSearchSchema -->
 
-The palette appends `?q=<term>` (or `&q=` when your path already carries a query string), sends the request with credentials, and expects results **already grouped**:
+The palette calls your endpoint with `?q=<term>` (or `&q=`), with credentials, and expects grouped results:
 
 ```json
 {
@@ -72,7 +70,16 @@ The palette appends `?q=<term>` (or `&q=` when your path already carries a query
 }
 ```
 
-`title` is the row's text, `href` is where selecting it navigates, and `type` plus `entityId` identify the row. `kindLabels` turns a GROUP's `type` into its heading, so the list reads as nouns rather than tokens. A `type` the map does not name prints as itself, except the kinds the operator console's own search returns (`record`, `submission`, `run`, `user`, `file`, `conversation`, `connection`), which are headed in the page language, as is the kind word beside each of their rows. A `record` row whose `href` points into one of your tables (`…/tables/<name>?record=…`) prints that table's plural label before its title (`Client companies · Heartgold Industries`), so two records of two tables never read alike; every other row carries its kind beside it. Two rows may share an `entityId`: each is told apart by its `href`. On a page with no SPA navigation, selecting a row loads its `href` as a link would. Anything that is not a `200` carrying this shape renders the no-results state. The palette never reports a fetch error to the visitor.
+Selecting a row opens its `href`. `kindLabels` turns a group's `type` into its heading; an unnamed `type` prints as itself. The console's own kinds (`record`, `submission`, `run`, `user`, `file`, `conversation`, `connection`) are headed in the page language.
+
+:::details When your endpoint is refused or shows nothing
+
+- `endpoint` must be a path on this instance, starting with `/`. `sovrium validate` refuses any other.
+- It is not the engine's `/api/command-search`, which answers a different shape. Write your own route.
+- Any answer that is not a `200` in this shape shows the no-results state. The palette never shows a fetch error.
+- A `record` row whose `href` points into one of your tables (`…/tables/<name>?record=…`) is prefixed with the table's plural label, such as `Client companies · Heartgold Industries`.
+
+:::
 
 ## Related reading
 

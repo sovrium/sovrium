@@ -1,0 +1,14 @@
+# The open alternative to a form builder that writes like a document: a
+# public waitlist that keeps where each visitor came from, works out a
+# priority score from the answers and asks one more question only of the
+# teams it concerns, and the pages where the team picks who gets invited.
+# Built on the shared forms archetype.
+archetype: forms
+name: 'Tally alternative'
+description: 'Lumen Labs: a product waitlist with link sources, a score and invites.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'waitlist']
+importFrom: [tally]
+substitutions:
+  'Forms App': 'Lumen Labs'
+  'forms-app': 'lumen-labs'

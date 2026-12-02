@@ -110,18 +110,18 @@ export const h3 = (content: string, extra = ''): BlockNode =>
   text('h3', content, `text-xl font-semibold text-foreground ${extra}`.trim())
 
 export const h4 = (content: string, extra = ''): BlockNode =>
-  text('h4', content, `text-md font-semibold text-foreground ${extra}`.trim())
+  text('h4', content, `text-sm font-semibold text-foreground ${extra}`.trim())
 
 /** An item's title under a section `h2`: an `h4`'s size, one level down (RGAA 9.1). */
 export const itemTitle = (content: string, extra = ''): BlockNode =>
-  text('h3', content, `text-md font-semibold text-foreground ${extra}`.trim())
+  text('h3', content, `text-sm font-semibold text-foreground ${extra}`.trim())
 
 /** The sentence under a headline. */
 export const lead = (content: string, extra = ''): BlockNode =>
   text('p', content, `text-lg text-pretty text-muted-foreground sm:text-xl ${extra}`.trim())
 
 export const body = (content: string, extra = ''): BlockNode =>
-  text('p', content, `text-md leading-relaxed text-pretty text-muted-foreground ${extra}`.trim())
+  text('p', content, `text-sm leading-relaxed text-pretty text-muted-foreground ${extra}`.trim())
 
 export const small = (content: string, extra = ''): BlockNode =>
   text('p', content, `text-sm text-muted-foreground ${extra}`.trim())
@@ -151,8 +151,8 @@ const BUTTON_TONE = {
 /** `sm` is the application button's height, for a link beside the app's own buttons and menus. */
 const BUTTON_SIZE = {
   sm: 'h-8 px-3 text-base',
-  md: 'h-10 px-4 text-md',
-  lg: 'h-12 px-5 text-md',
+  md: 'h-10 px-4 text-sm',
+  lg: 'h-12 px-5 text-sm',
 } as const
 
 export type ButtonTone = keyof typeof BUTTON_TONE
@@ -175,7 +175,7 @@ export const arrowLink = (label: string, href: string): BlockNode => ({
   props: {
     href,
     className:
-      'inline-flex items-center gap-1.5 text-md font-medium text-foreground underline-offset-4 hover:underline',
+      'inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline',
   },
   children: [
     { type: 'text', element: 'span', content: label },
@@ -186,7 +186,7 @@ export const arrowLink = (label: string, href: string): BlockNode => ({
 /** A plain navigation link. */
 export const navLink = (label: string, href: string): BlockNode => ({
   type: 'link',
-  props: { href, className: 'text-md text-muted-foreground hover:text-foreground' },
+  props: { href, className: 'text-sm text-muted-foreground hover:text-foreground' },
   content: label,
 })
 
@@ -308,7 +308,7 @@ export const checkList = (items: readonly string[]): BlockNode =>
           {
             type: 'text',
             element: 'span',
-            props: { className: 'text-md text-muted-foreground' },
+            props: { className: 'text-sm text-muted-foreground' },
             content: item,
           },
         ],
@@ -340,7 +340,7 @@ export const person = (
           {
             type: 'text',
             element: 'span',
-            props: { className: 'text-md font-semibold text-foreground' },
+            props: { className: 'text-sm font-semibold text-foreground' },
             content: name,
           },
           {
@@ -376,7 +376,7 @@ export const panelHead = (title: string, description = '', element = 'h3'): Bloc
       ...when(description, {
         type: 'text',
         element: 'p',
-        props: { className: 'text-md text-muted-foreground' },
+        props: { className: 'text-sm text-muted-foreground' },
         content: description,
       }),
     ],
@@ -421,7 +421,7 @@ export const pricingCard = ({
       ],
       'items-center justify-between gap-2'
     ),
-    body(tier.audience, 'text-sm sm:text-md'),
+    body(tier.audience, 'text-xs sm:text-sm'),
     flex([figure(price, 'text-4xl'), small(`/ ${period}`)], 'items-baseline gap-2'),
     linkButton(
       `[Choose ${tier.name.slice(1, -1)}]`,

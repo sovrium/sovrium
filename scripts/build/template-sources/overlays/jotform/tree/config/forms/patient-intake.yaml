@@ -1,0 +1,210 @@
+# The public patient intake, the clinic's front door. It answers at
+# /forms/patient-intake with no account, in four steps with Previous and Next, so
+# a long medical form never reads as one wall of questions.
+#
+# What a paper intake cannot do, written as plain rules on the questions:
+# - shown when: the pain scale appears only for a physiotherapy or sports
+#   visit, inside the step that asks the reason, and is required there; picking
+#   another reason clears what was typed into it;
+# - open when: the part of the body affected stays closed until a reason is
+#   picked, and for a general check-up;
+# - options by condition: Swelling is offered only after an injury or surgery;
+# - skip to: a returning patient jumps over the medical history, which the
+#   clinic already holds (`goToWhen` on the visit step);
+# - from the link: `?referral=GP-REF` fills a hidden field, so a referring
+#   doctor is credited without a question, and `?reason=Physiotherapy` picks the
+#   reason, which the patient may still change;
+# - a format: the phone is asked as +44 ## #### ####;
+# - a file: the insurance card is uploaded into the app's own bucket;
+# - a list as long as needed: the emergency contacts, one row each, kept as
+#   records of their own (config/tables/emergency-contacts.yaml);
+# - a signature: optional, on the last step, kept with the statement signed.
+#
+# A patient may save her answers and finish from a link mailed to her; a
+# browser that sent the intake is told so if it opens it again. The answers
+# are health data: the intake loads no tracker and the clinic's own analytics
+# count only that the page was opened and the form sent.
+id: 1
+name: patient-intake
+title: $t:intake.title
+description: $t:intake.description
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: patient_intake_responses
+prefill:
+  referral: $query.referral
+  reason: $query.reason
+availability:
+  oneResponsePer: browser
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+# The clinic's website may show the intake in a frame or a popup: list the
+# sites allowed in SOVRIUM_FORM_EMBED_ORIGINS. A form without this is never
+# framed.
+embed:
+  enabled: true
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+  progress:
+    bar: true
+  submitLabel: $t:intake.submit
+# The intake's own look, on top of the app's: its title set in capitals and
+# its step buttons as pills.
+classes:
+  parts:
+    title: uppercase tracking-wide
+    navigation: '*:rounded-full'
+fields:
+  - kind: table-field
+    column: full_name
+    label: $t:intake.fullName
+    required: true
+  - kind: table-field
+    column: date_of_birth
+    label: $t:intake.dateOfBirth
+    required: true
+  - kind: table-field
+    column: email
+    label: $t:intake.email
+    helpText: $t:intake.emailHelp
+    required: true
+  - kind: table-field
+    column: phone
+    label: $t:intake.phone
+    mask: '+44 ## #### ####'
+    required: true
+  - kind: table-field
+    column: address
+    label: $t:intake.address
+  - kind: table-field
+    column: reason
+    label: $t:intake.reason
+    required: true
+  - kind: table-field
+    column: symptoms
+    label: $t:intake.symptoms
+    helpText: $t:intake.symptomsHelp
+    options:
+      - { value: Pain, label: Pain }
+      - { value: Stiffness, label: Stiffness }
+      - value: Swelling
+        label: Swelling
+        visibleWhen:
+          or:
+            - { field: reason, operator: eq, value: Sports injury }
+            - { field: reason, operator: eq, value: Post-surgery rehab }
+      - { value: Numbness, label: Numbness }
+      - { value: Reduced movement, label: Reduced movement }
+  # Open once a reason is picked, and closed for a general check-up, which has
+  # no affected part to name; while it is closed nothing typed in it is sent.
+  - kind: table-field
+    column: affected_area
+    label: $t:intake.area
+    helpText: $t:intake.areaHelp
+    enabledWhen:
+      field: reason
+      operator: in
+      value: [Physiotherapy, Sports injury, Back and neck pain, Post-surgery rehab]
+  - kind: table-field
+    column: pain_level
+    label: $t:intake.pain
+    helpText: $t:intake.painHelp
+    visibleWhen:
+      or:
+        - { field: reason, operator: eq, value: Physiotherapy }
+        - { field: reason, operator: eq, value: Sports injury }
+    requiredWhen:
+      or:
+        - { field: reason, operator: eq, value: Physiotherapy }
+        - { field: reason, operator: eq, value: Sports injury }
+  - kind: table-field
+    column: returning_patient
+    label: $t:intake.returning
+  - kind: table-field
+    column: medications
+    label: $t:intake.medications
+    placeholder: $t:intake.medicationsPlaceholder
+  - kind: table-field
+    column: allergies
+    label: $t:intake.allergies
+    placeholder: $t:intake.allergiesPlaceholder
+  - kind: table-field
+    column: insurance_card
+    label: $t:intake.card
+    helpText: $t:intake.cardHelp
+    accept: 'image/jpeg,image/png,image/webp,application/pdf'
+    maxFileSize: 10485760
+    dropZone: true
+  - kind: table-field
+    column: insurance_policy_number
+    label: $t:intake.policy
+    helpText: $t:intake.policyHelp
+  - kind: table-field
+    column: goals
+    label: $t:intake.goals
+    placeholder: $t:intake.goalsPlaceholder
+  # A row per contact, written to the emergency_contacts table and linked to
+  # this intake. A row's labels take no translation key: they are written here.
+  - kind: repeat
+    name: emergency_contacts
+    label: $t:intake.contacts
+    helpText: $t:intake.contactsHelp
+    table: emergency_contacts
+    link: intake
+    rowLabel: Contact
+    addLabel: Add a contact
+    maxRows: 4
+    fields:
+      - { kind: table-field, column: name, label: Name }
+      - { kind: table-field, column: phone, label: Phone }
+  # The statement is kept with the signature exactly as it reads here, so it is
+  # written as plain text, not as a translation key.
+  - kind: signature
+    name: patient_signature
+    label: $t:intake.signature
+    helpText: $t:intake.signatureHelp
+    statement: I confirm these answers are true to the best of my knowledge.
+    bind:
+      column: patient_signature
+  - kind: table-field
+    column: referral
+    hidden: true
+steps:
+  - id: about-you
+    title: About you
+    fields:
+      [full_name, date_of_birth, email, phone, address, insurance_card, insurance_policy_number]
+  - id: visit
+    title: Your visit
+    fields: [reason, affected_area, symptoms, pain_level, returning_patient]
+    goToWhen:
+      - when: { field: returning_patient, operator: eq, value: true }
+        goTo: before-visit
+  - id: history
+    title: Your health
+    fields: [medications, allergies]
+  # The last step is shown to everyone, so its button always sends the intake.
+  - id: before-visit
+    title: Before your visit
+    fields: [goals, emergency_contacts, patient_signature, referral]
+# A returning patient is welcomed back and offered the booking form; a new one
+# waits for the team's review. Both screens say what happens next.
+endings:
+  - when: { field: returning_patient, operator: eq, value: true }
+    onSuccess:
+      type: successPage
+      title: Welcome back. Thank you, your intake is in
+      message: Thank you, $record.full_name. We review every intake within one working day. You can choose the time of your next visit now.
+      actions:
+        - { label: Book your visit, action: navigate, url: /forms/book-a-visit }
+onSuccess:
+  type: successPage
+  title: Thank you, your intake is in
+  message: Thank you, $record.full_name. We review every intake within one working day and email you to book your first visit.
+  actions:
+    - { label: Ask the front desk a question, action: navigate, url: /ask }

@@ -6,11 +6,16 @@
  */
 
 import { Schema } from 'effect'
+import { AuthAccessRequestsSchema } from './access-requests'
 import { validateAccountDeletionTemplateLink } from './account-deletion-template-validation'
 import { AuthApiKeysConfigSchema } from './api-keys'
+import { AuthAttributesSchema } from './attributes'
 import { AuthDeviceAuthorizationConfigSchema } from './device-authorization'
+import { AuthAllowedEmailDomainsSchema, AuthDomainsSchema } from './domains'
 import { AuthEmailTemplatesSchema } from './email-templates'
 import { GroupSchema } from './groups'
+import { AuthInviteLinksSchema } from './invite-links'
+import { AuthNetworkAccessSchema } from './network-access'
 import { PasskeysConfigSchema } from './passkeys'
 import { AuthPresenceSchema } from './presence'
 import {
@@ -20,6 +25,7 @@ import {
   RolesConfigSchema,
 } from './roles'
 import { ScimConfigSchema } from './scim'
+import { AuthSessionsSchema } from './sessions'
 import { AuthSsoConfigSchema } from './sso'
 import { validateEnterpriseAuth } from './sso/sso-validation'
 import { AuthStrategiesSchema, type AuthStrategy } from './strategies'
@@ -30,7 +36,7 @@ import { TwoFactorConfigSchema } from './two-factor'
 /**
  * Strategy type names
  */
-type StrategyType = 'emailAndPassword' | 'magicLink' | 'oauth'
+type StrategyType = AuthStrategy['type']
 
 /**
  * Check if a specific strategy type is present in the strategies array
@@ -387,6 +393,32 @@ export const AuthSchema = Schema.Struct({
    */
   defaultRole: Schema.optional(DefaultRoleSchema),
 
+  /**
+   * Claimed email domains (optional). A person with an address in a claimed
+   * domain may sign up even while sign-up is closed, and joins with the
+   * claim's role once her address is confirmed. See {@link AuthDomainsSchema}.
+   */
+  domains: Schema.optional(AuthDomainsSchema),
+
+  /**
+   * The only email domains whose people may sign up and sign in (optional).
+   * See {@link AuthAllowedEmailDomainsSchema}.
+   */
+  allowedEmailDomains: Schema.optional(AuthAllowedEmailDomainsSchema),
+
+  /**
+   * Values declared on each account, written by an administrator and read by
+   * row rules and page filters (optional). See {@link AuthAttributesSchema}.
+   */
+  attributes: Schema.optional(AuthAttributesSchema),
+
+  /**
+   * Network access rules (optional): the networks from which the accounts of
+   * some roles may use the app's pages, its API or the operator console. See
+   * {@link AuthNetworkAccessSchema}.
+   */
+  networkAccess: Schema.optional(AuthNetworkAccessSchema),
+
   // ============================================================================
   // Feature Extensions (optional)
   // ============================================================================
@@ -440,6 +472,25 @@ export const AuthSchema = Schema.Struct({
    * their email immediately.
    */
   invitationTokenExpiry: Schema.optional(InvitationTokenExpirySchema),
+
+  /**
+   * Requests for access an administrator decides (optional): a signed-in
+   * person asks to have someone invited, or to hold a role herself. See
+   * {@link AuthAccessRequestsSchema}.
+   */
+  accessRequests: Schema.optional(AuthAccessRequestsSchema),
+
+  /**
+   * Open invite links (optional): a link that lets whoever holds it ask for an
+   * invitation to her own address with one role. See {@link AuthInviteLinksSchema}.
+   */
+  inviteLinks: Schema.optional(AuthInviteLinksSchema),
+
+  /**
+   * Session limits (optional): an idle timeout, an absolute timeout, and one
+   * session per account. See {@link AuthSessionsSchema}.
+   */
+  sessions: Schema.optional(AuthSessionsSchema),
 
   // ============================================================================
   // Enterprise sign-in (optional)

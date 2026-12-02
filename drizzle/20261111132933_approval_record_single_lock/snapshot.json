@@ -1,0 +1,64 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2f5afe1e-749c-43f9-8426-3d1ce1c3e055",
+  "prevIds": [
+    "59b4cfa6-c546-4a66-a8dd-82b9ab714548"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_approval_requests",
+        "automation_approval_requests_record_lock_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_approval_requests_record_lock_idx",
+        "n|idx|system.automation_approval_requests_record_lock_idx",
+        "e|idx|system.automation_approval_requests_record_lock_idx",
+        "n|rel|system.automation_approval_requests_record_lock_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_approval_requests",
+        "n|sch|system",
+        "n|col|system.automation_approval_requests.record_table",
+        "n|col|system.automation_approval_requests.record_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_approval_requests",
+        "name": "automation_approval_requests_record_lock_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "record_table",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "record_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "status = 'pending' AND record_lock = true",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

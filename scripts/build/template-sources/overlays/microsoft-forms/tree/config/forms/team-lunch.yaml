@@ -1,0 +1,53 @@
+# The team lunch poll: one question, answered from the email that announces
+# the lunch (config/automations/send-lunch-poll.yaml). Each day in the email
+# is a button whose link opens this form with that day chosen; one press on
+# Send my answer sends it. Opening a link stores nothing, so a mail scanner
+# following every link votes for nobody.
+#
+# One answer per person: a second one is refused, and the form then says it
+# has your answer. The vote itself names nobody (config/tables/).
+id: 7
+name: team-lunch
+title: Team lunch
+description: Pick the day that suits you for this month's team lunch.
+access:
+  # Staff only: the workbook feed's account answers no form.
+  require: [admin, member, reviewer]
+  redirectTo: /sign-in
+submitTo:
+  table: team_lunch_responses
+  # The day is a standalone radio question, every day in view; `mapping`
+  # writes the answer into the `day` column.
+  mapping:
+    day: day
+emailQuestion:
+  enabled: true
+availability:
+  oneResponsePer: account
+display:
+  submitLabel: Send my answer
+fields:
+  - kind: standalone
+    name: day
+    label: Which day suits you for the team lunch?
+    inputType: radio
+    required: true
+    options:
+      - { value: Monday, label: Monday }
+      - { value: Tuesday, label: Tuesday }
+      - { value: Wednesday, label: Wednesday }
+      - { value: Thursday, label: Thursday }
+      - { value: Friday, label: Friday }
+# The count by day, for everyone signed in, at /forms/team-lunch/results;
+# the confirmation links to it. Nothing shows before three votes are in.
+results:
+  audience: [admin, member, reviewer]
+  minAnswers: 3
+  questions:
+    - { name: day }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your day is counted. The lunch is booked on the day most people pick.
+  actions:
+    - { label: Back to the desk, action: navigate, url: / }

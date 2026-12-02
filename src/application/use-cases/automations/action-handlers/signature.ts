@@ -14,6 +14,7 @@ import {
 import { buildSystemSession } from '../build-guest-session'
 import { updateEngineValuesAndAnnounce } from './record/events'
 import { actionAttributes } from './shared'
+import { mailSignerRefusal } from './signature-mail-gate'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from './shared'
 import type { SignatureRequestRepository } from '@/application/ports/repositories/signatures/signature-request-repository'
 import type { SignatureDocumentIntake } from '@/application/ports/services/signature-document-intake'
@@ -79,7 +80,7 @@ const refusedStep = (code: string, message: string): ActionOutcome => ({
 export const handleSignatureSend = (
   action: Readonly<Record<string, unknown>>,
   app: App,
-  _automation: AutomationContext,
+  automation: AutomationContext,
   runContext?: ActionRunContext
 ) =>
   Effect.gen(function* () {
@@ -89,6 +90,16 @@ export const handleSignatureSend = (
       return refusedStep('record-missing', 'signature/send names no record to send for')
     }
     const flowName = textProp(props, 'flow') ?? ''
+    const stepName = String(action['name'] ?? '')
+    const fromMail = yield* mailSignerRefusal({
+      app,
+      automation,
+      runContext,
+      stepName,
+      flowName,
+      recordId,
+    })
+    if (fromMail !== undefined) return refusedStep('MESSAGE_DERIVED_DESTINATION', fromMail)
     const sent = yield* Effect.result(
       sendSignatureRequest({ app, flowName, recordId, writer: stepWriter(runContext) })
     )

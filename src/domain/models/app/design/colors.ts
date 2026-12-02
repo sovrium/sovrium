@@ -131,7 +131,7 @@ export const ColorValueSchema = Schema.String.pipe(
   Schema.check(
     Schema.isPattern(new RegExp(`${HEX_COLOR.source}|${COLOR_FUNCTION.source}`), {
       message:
-        'Color value must be exactly ONE colour: a hex literal (#RRGGBB or #RRGGBBAA), or one complete rgb(a), hsl(a) or oklch() call with nothing after its closing parenthesis. Its arguments are numbers, units and separators only — no `url(…)`, no nested function, no `;`. `var(…)` and `color-mix(…)` are references, not values: nothing reading this config can resolve one, so a token that follows another is written as a reference the schema understands (`design.colorRoles[role].value`) rather than as CSS. See ADR-032.',
+        'Color value must be exactly one colour: a hex literal (#RRGGBB or #RRGGBBAA), or one complete rgb(a), hsl(a) or oklch() call with nothing after its closing parenthesis. Its arguments are numbers, units and separators only: no `url(…)`, no nested function, no `;`. `var(…)` and `color-mix(…)` are refused: to follow another colour, set `design.colorRoles[role].value` to a ramp step instead.',
     })
   ),
   Schema.annotate({

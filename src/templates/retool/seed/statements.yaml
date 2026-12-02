@@ -1,0 +1,28 @@
+# Last month's statements for three customers, as the monthly-statements
+# workflow writes them on the first of each month. The rest appear the next
+# time it runs.
+records:
+  - key: s_fjord
+    fields:
+      title: 'Fjord Hotel Group, last month'
+      customer: '@customers.fjord'
+      month: '{{today-30d}}'
+      order_count: 1
+      total: 2980.00
+      order_references: [AP-1040]
+  - key: s_dune
+    fields:
+      title: 'Dune Architects, last month'
+      customer: '@customers.dune'
+      month: '{{today-30d}}'
+      order_count: 1
+      total: 1560.00
+      order_references: [AP-1033]
+  - key: s_alder
+    fields:
+      title: 'Alder & Pine Studio, last month'
+      customer: '@customers.alder'
+      month: '{{today-30d}}'
+      order_count: 1
+      total: 980.00
+      order_references: [AP-1032]

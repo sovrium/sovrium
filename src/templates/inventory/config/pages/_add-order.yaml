@@ -1,8 +1,0 @@
-# The "Add order" dialog. A new order starts in Draft (the status default) and
-# moves across the board as it is confirmed, picked and shipped.
-type: dialog
-props:
-  id: add-order-dialog
-  title: Add order
-  description: Name the customer and what the order is worth; it starts in Draft.
-formRef: add-order

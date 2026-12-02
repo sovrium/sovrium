@@ -1,0 +1,40 @@
+# The moment an admin approves a loan (its status moves to Out), the loan is
+# stamped with the time it left the shelf. The item's availability follows by
+# itself: it reads its loans on every visit.
+#
+# `watchFields` asks what changed and `condition` what the loan looks like
+# now, so editing the note of a loan already out starts nothing.
+name: stamp-check-out
+label: Loan approved — stamp when it went out
+description: When a loan's status moves to Out, write the time into Out on.
+enabled: true
+trigger:
+  type: record
+  table: loans
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Out
+      - field: '{{trigger.data.previousRecord.status}}'
+        operator: notEquals
+        value: Out
+actions:
+  - name: now
+    type: date
+    operator: now
+    props: {}
+  - name: stamp
+    type: record
+    operator: update
+    props:
+      table: loans
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'
+      data:
+        out_on: '{{now.instant}}'

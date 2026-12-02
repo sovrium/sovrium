@@ -7,7 +7,10 @@
 
 import { useContext, type CSSProperties, type MouseEvent, type ReactElement } from 'react'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   GALLERY_CARD_AVATAR_CLASSES,
   GALLERY_CARD_BODY_CLASSES,
@@ -228,6 +231,7 @@ function HoverOverlayButton({
 
   return (
     <button
+      {...buttonSlotAttributes('sm')}
       type="button"
       onClick={handleClick}
       // The overlay's action is an ordinary secondary button and now looks like

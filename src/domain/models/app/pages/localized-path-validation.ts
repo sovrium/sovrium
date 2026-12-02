@@ -44,6 +44,7 @@ import {
   validateCollectionSlugFields,
   type AppForSlugFieldValidation,
 } from './collection-slug-field-validation'
+import { validatePageLanguages } from './page-languages-validation'
 
 /** Minimal app shape this validation reads. */
 interface AppForLocalizedPathValidation {
@@ -172,11 +173,13 @@ type AppForPageAddressValidation = AppForLocalizedPathValidation &
 
 /**
  * Page-address cross-validation, grouped for the complexity budget of the
- * final `AppSchema` filter: per-language page paths first, then a collection's
- * slug field per language, which reads those paths, then the redirects that
- * would shadow a page.
+ * final `AppSchema` filter: the languages each page is published in, then
+ * per-language page paths, then a collection's slug field per language, which
+ * reads those paths, then the redirects that would shadow a page.
  */
 export const validatePageAddresses = (app: AppForPageAddressValidation): true | string => {
+  const pageLanguagesError = validatePageLanguages(app)
+  if (pageLanguagesError !== true) return pageLanguagesError
   const localizedPathError = validateLocalizedPagePaths(app)
   if (localizedPathError !== true) return localizedPathError
   const slugFieldError = validateCollectionSlugFields(app)

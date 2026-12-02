@@ -1,0 +1,101 @@
+# Ask the carrier to try a parcel's delivery again. A member of the support
+# team presses Ask the carrier to redeliver on a parcel, which ticks its
+# Redelivery wanted box; this workflow sees the tick and does the rest.
+#
+# Why a tick and not a button that runs the workflow: a run someone starts by
+# hand writes as that person, so she would have to be allowed to write Last
+# redelivery request and Redelivery result herself, and could type a
+# redelivery that never went out. A run started by a change to a record acts
+# as the app, so these two fields can be the workflow's alone (an admin may
+# still correct them).
+#
+# The carrier's API takes an OAuth 2.0 token: the carrier connection, which
+# runs on an OAuth client of your own (CARRIER_CLIENT_ID and
+# CARRIER_CLIENT_SECRET) and holds one token for the whole team. An admin
+# connects it once, from the operator console's Connections page, or sends
+# the carrier's account manager a one-use link to do it (see "Connecting the
+# carrier" in the scaffold's notes).
+#
+# Every request leaves a dated line on the parcel, Last redelivery request and
+# Redelivery result, whatever happens:
+#
+# 1. Only a tick starts it; unticking (which this workflow does) does not.
+# 2. Until the carrier's OAuth client is set, nothing is asked: the parcel
+#    reads "Not asked" and why, and nothing goes to Failures.
+# 3. Before it asks, the run writes "Not answered". If the carrier was never
+#    connected, or does not answer, the run fails (log-failure files it) and
+#    that line stays.
+# 4. The carrier is asked to redeliver the parcel, by its tracking number,
+#    and its answer replaces "Not answered".
+name: redeliver-parcel
+label: Ask the carrier to redeliver a parcel
+description: Ask the carrier to try a parcel's delivery again, when Redelivery wanted is ticked. Needs CARRIER_API_URL, CARRIER_CLIENT_ID, CARRIER_CLIENT_SECRET, then the carrier connected.
+enabled: true
+trigger:
+  type: record
+  table: parcels
+  events:
+    - update
+  watchFields:
+    - redelivery_wanted
+actions:
+  - name: onlyWhenTicked
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.redelivery_wanted}}'
+            operator: equals
+            value: true
+      onFalse: stop
+  - name: carrierSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.CARRIER_CLIENT_ID
+                operator: isEmpty
+          actions:
+            - name: noteNotSetUp
+              type: record
+              operator: update
+              props:
+                table: parcels
+                id: '{{trigger.data.record.id}}'
+                data:
+                  redelivery_wanted: false
+                  redelivery_asked_at: '{{now}}'
+                  redelivery_result: 'Not asked: the carrier is not set up yet.'
+        - name: Set up
+          actions:
+            - name: noteAsking
+              type: record
+              operator: update
+              props:
+                table: parcels
+                id: '{{trigger.data.record.id}}'
+                data:
+                  redelivery_wanted: false
+                  redelivery_asked_at: '{{now}}'
+                  redelivery_result: 'Not answered: the carrier did not answer, or is not connected yet.'
+            - name: askCarrier
+              type: connection
+              operator: call
+              props:
+                connection: carrier
+                operation: request-redelivery
+                params:
+                  tracking: '{{trigger.data.record.tracking}}'
+            - name: keepAnswer
+              type: record
+              operator: update
+              props:
+                table: parcels
+                id: '{{trigger.data.record.id}}'
+                data:
+                  redelivery_result: 'The carrier will try again: {{default askCarrier.data.date "on its next round"}}.'

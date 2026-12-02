@@ -46,7 +46,7 @@ export const commonFieldProps = {
   label: Schema.optional(
     Schema.String.annotate({
       description:
-        'Label shown above the field to the person filling in the form. Accepts a `$t:` key to use a translated label.',
+        'Label shown above the field to the person filling in the form. Accepts a `$t:` key to use a translated label. Writes `{{field_name}}` to print the answer given to another field of the form.',
     })
   ),
   /** Placeholder text shown when the field is empty. */
@@ -60,7 +60,7 @@ export const commonFieldProps = {
   helpText: Schema.optional(
     Schema.String.annotate({
       description:
-        'Guidance shown below the field, which stays visible while the person is typing. Accepts inline markdown: links (always opened in a new tab), bold, italic, code and line breaks.',
+        'Guidance shown below the field, which stays visible while the person is typing. Accepts inline markdown: links (always opened in a new tab), bold, italic, code and line breaks. Writes `{{field_name}}` to print the answer given to another field of the form.',
     })
   ),
   /** Whether the field is required (always true / always false). */
@@ -285,3 +285,32 @@ export const FormFieldAutocompleteSchema = Schema.String.pipe(
 
 /** @public */
 export type FormFieldAutocomplete = Schema.Schema.Type<typeof FormFieldAutocompleteSchema>
+
+/**
+ * How much of a row a question takes on a hosted form: the whole row, or a
+ * half, a third or two thirds of it, so that questions sit side by side.
+ *
+ * Consecutive questions share a row, in the order they are declared, while
+ * their widths add up to one at most; a question that does not fit starts the
+ * next row. Where the form's questions have less than 480 pixels of width
+ * every question takes the whole row again. Spread into the question kinds a row can hold —
+ * a table field, a standalone question, a signature and a calculation — and
+ * never into a section, a repeating group or media, which always take a row
+ * of their own. Which forms may set it is checked at the app level
+ * (`form-question-width-validation.ts`).
+ */
+export const FormQuestionWidthSchema = Schema.Literals([
+  'full',
+  'half',
+  'third',
+  'two-thirds',
+]).annotate({
+  identifier: 'FormQuestionWidth',
+  title: 'Form Question Width',
+  description:
+    "How much of a row this question takes on the form: `full` (the default), `half`, `third` or `two-thirds`. Consecutive questions share a row, in the order they are declared, while their widths add up to one at most; a question that does not fit starts the next row. Where the form's questions have less than 480 pixels of width, on a phone for instance, every question takes the whole row. Refused on a one-question form, beside `labelPlacement: side`, and on the questions of a repeating group.",
+  defaultNote: 'full',
+})
+
+/** @public */
+export type FormQuestionWidth = Schema.Schema.Type<typeof FormQuestionWidthSchema>

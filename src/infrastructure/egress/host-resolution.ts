@@ -22,10 +22,13 @@
  * never asked for.
  *
  * A name the resolver cannot answer is refused — the guard sends nowhere it
- * did not vet — unless the request leaves through an outbound proxy
- * (`http_proxy` / `https_proxy` / `all_proxy`, not exempted by `no_proxy`),
- * which resolves for us and only ever reaches what its own resolver says. A
- * proxied request is not pinned either: the proxy chooses the address.
+ * did not vet — unless the request leaves through an outbound proxy (the
+ * operator's declared `SOVRIUM_EGRESS_PROXY`, else `http_proxy` /
+ * `https_proxy` / `all_proxy` not exempted by `no_proxy`), which resolves for
+ * us and only ever reaches what its own resolver says. A proxied request is not
+ * pinned either: the proxy chooses the address. It IS resolved first, though:
+ * a name that answers a private address here is refused before anything is
+ * handed to the proxy.
  *
  * The guard's opt-out (`SOVRIUM_ALLOW_PRIVATE_OUTBOUND`) switches this off with
  * the rest of the guard.
@@ -34,17 +37,22 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import {
+  isPrivateOutboundHost,
+  isReachableByListedHost,
+} from '@/domain/kernel/url/outbound-host-class'
+import {
   hintedAddresses,
   parseTestResolveHints,
   SOVRIUM_TEST_RESOLVE_HOST_VAR,
   type TestResolveHints,
 } from '@/domain/models/process-env/test-resolve-host'
+import { declaredEgressProxy } from '@/infrastructure/process/egress-posture'
 import {
+  isListedPrivateOutboundHost,
   isLoopbackHost,
   isSsrfRelaxed,
   resolveBindHostname,
 } from '@/infrastructure/process/security-posture'
-import { isPrivateOutboundHost } from './validate-outbound-url'
 
 /** The addresses a host name resolves to. @public */
 export type ResolveHost = (hostname: string) => Promise<readonly string[]>
@@ -123,12 +131,59 @@ const isExempted = (env: ProxyEnv, host: string): boolean =>
       return host === domain || host.endsWith(`.${domain}`)
     })
 
+/**
+ * How the operator's declared egress proxy (`SOVRIUM_EGRESS_PROXY`) routes a
+ * request to `url`, or `undefined` when none is declared (the `*_proxy`
+ * variables then decide, as before):
+ *
+ *   - `declared` — through that proxy, whatever `HTTP_PROXY`, `HTTPS_PROXY` or
+ *                  `NO_PROXY` say, and never around it;
+ *   - `direct`   — straight to the host: one `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`
+ *                  lists, the operator's own network.
+ *
+ * @public
+ */
+export const declaredProxyRoute = (
+  url: URL,
+  env: ProxyEnv
+): { readonly kind: 'declared'; readonly proxy: URL } | { readonly kind: 'direct' } | undefined => {
+  const proxy = declaredEgressProxy(env)
+  if (proxy === undefined) return undefined
+  return isListedPrivateOutboundHost(url) ? { kind: 'direct' } : { kind: 'declared', proxy }
+}
+
+/**
+ * The proxy option a hop is sent with: the operator's declared egress proxy,
+ * which `NO_PROXY` cannot exempt anything from (`respectNoProxy: false`) and
+ * which a failure never routes around; no proxy at all for a host
+ * `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists; and, with no proxy declared,
+ * nothing, so the `*_proxy` variables apply as before.
+ *
+ * @public
+ */
+export const egressProxyOption = (
+  url: URL,
+  env: ProxyEnv = process.env
+): { readonly proxy?: Bun.FetchProxyOption } => {
+  const route = declaredProxyRoute(url, env)
+  if (route === undefined) return {}
+  return route.kind === 'direct'
+    ? { proxy: false }
+    : { proxy: { url: route.proxy.href, respectNoProxy: false } }
+}
+
 /** Whether a request to `url` leaves through an outbound proxy rather than directly. @public */
 export const isProxied = (url: URL, env: ProxyEnv): boolean => {
+  const declared = declaredProxyRoute(url, env)
+  if (declared !== undefined) return declared.kind === 'declared'
   const scheme = url.protocol === 'http:' ? 'http_proxy' : 'https_proxy'
   const proxy = proxyVar(env, scheme) ?? proxyVar(env, 'all_proxy')
   return proxy !== undefined && !isExempted(env, bareHost(url.hostname).toLowerCase())
 }
+
+/** Whether the global private-outbound lift applies: never to a caller asking for listed hosts only. */
+const isLifted = (rule: { readonly listedPrivateHostsOnly?: boolean }): boolean =>
+  isSsrfRelaxed() && rule.listedPrivateHostsOnly !== true
 
 /**
  * How the guard sends to `url`'s host: as written, pinned to a checked
@@ -139,13 +194,19 @@ export const isProxied = (url: URL, env: ProxyEnv): boolean => {
 export const judgeHost = async (
   url: URL,
   resolve: ResolveHost,
-  env: ProxyEnv = process.env
+  env: ProxyEnv = process.env,
+  rule: { readonly listedPrivateHostsOnly?: boolean } = {}
 ): Promise<HostVerdict> => {
   const host = bareHost(url.hostname)
-  if (isSsrfRelaxed() || host === '' || isIP(host) !== 0) return { kind: 'as-is' }
+  if (isLifted(rule) || host === '' || isIP(host) !== 0) return { kind: 'as-is' }
   const proxied = isProxied(url, env)
   const addresses = await resolve(host).catch((): readonly string[] => [])
-  if (addresses.some((address) => isPrivateOutboundHost(address))) {
+  // A host `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists may resolve to a
+  // private or loopback address; to a link-local or metadata one it may not.
+  const refuses = isListedPrivateOutboundHost(url)
+    ? (address: string) => !isReachableByListedHost(address)
+    : isPrivateOutboundHost
+  if (addresses.some((address) => refuses(address))) {
     return { kind: 'refused', detail: 'resolved' }
   }
   if (proxied) return { kind: 'as-is' }
@@ -190,4 +251,31 @@ export const judgeRequestHost = async (url: URL): Promise<HostVerdict> => {
     throw new Error(`${url.hostname} could not be resolved`)
   }
   return verdict
+}
+
+/**
+ * `judged`, unless it takes longer than `ms`: then a rejection shaped as the
+ * resolver's own temporary failure (`EAI_AGAIN`), so a caller reads it as a
+ * name that could not be resolved. A request with one whole deadline uses it,
+ * since the machine's resolver waits on a slow answer for as long as it likes.
+ *
+ * @public
+ */
+export const verdictWithin = async (
+  judged: Promise<HostVerdict>,
+  hostname: string,
+  ms: number
+): Promise<HostVerdict> => {
+  const timer: { id?: ReturnType<typeof setTimeout> } = {}
+  const late = new Promise<never>((_, reject) => {
+    timer.id = setTimeout(() => {
+      const error = new TypeError(`${hostname} did not resolve within the deadline`)
+      reject(Object.assign(error, { code: 'EAI_AGAIN' }))
+    }, ms)
+  })
+  try {
+    return await Promise.race([judged, late])
+  } finally {
+    clearTimeout(timer.id)
+  }
 }

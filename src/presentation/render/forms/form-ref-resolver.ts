@@ -32,12 +32,15 @@
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { readEmbeddedFormRef } from '@/domain/models/app/pages/embedded-form-ref'
 import {
-  componentField,
   componentFields,
   entryAsComponent,
   rewriteComponent,
   synthesizedComponent,
 } from '@/presentation/render/resolve/component-rewrite'
+import {
+  rewriteComponentSlots,
+  type ComponentListEntry,
+} from '@/presentation/render/resolve/component-slot-walk'
 import { isComponentHiddenForSession } from '@/presentation/render/resolve/visibility-filter'
 import { resolveDocumentLang, resolveText } from './form-field-resolver'
 import {
@@ -49,6 +52,7 @@ import {
   readHeadingLevel,
   optionSetsFor,
 } from './form-ref-embedding'
+import { placesUnservedForm } from './form-ref-served'
 import { buildWrapperProps } from './form-ref-wrapper'
 import { renderEmbeddedFormBody } from './form-renderer'
 import { isInlinePrefill, type InlinePrefillShape } from './record-prefill-resolver'
@@ -144,8 +148,12 @@ export interface FormRefExpansionContext {
    * page, so a label names its own embed's control and not the first one's.
    */
   readonly repeatedForms?: ReadonlySet<string> | undefined
+  /** The page draws two or more forms: each scopes its control ids by its name. */
+  readonly severalForms?: boolean | undefined
   /** This node's place in the page, the scope its repeated embeds' ids take. */
   readonly scopePath?: string | undefined
+  /** The forms this browser has answered (`oneResponsePer: browser`): each draws its notice. */
+  readonly answeredForms?: ReadonlySet<string> | undefined
 }
 
 /**
@@ -175,6 +183,8 @@ function expandFormRefComponent(
   const form = findFormForReader(formRefInfo.formRef, app, ctx)
   if (form === undefined) return component
   const titleAs = readHeadingLevel(formRefInfo.originalProps)
+  // A placed form draws none of its tracking pixels: they run on the form's own
+  // page only, so the placing page keeps its address and measures itself.
   const trustedContent =
     closedNoticeFor(app, form, ctx, titleAs) ??
     drawEmbeddedForm(component, app, { form, ...formRefInfo, titleAs }, ctx)
@@ -199,7 +209,7 @@ function expandFormRefComponent(
 /**
  * Walk a component tree, expanding any `{ type: 'form', formRef: <name> }`
  * nodes into their pre-rendered `customHTML` equivalents at any depth
- * (`children` and `responsive.<breakpoint>.children`). Component
+ * (`children`, the declared slots and `responsive.<breakpoint>.children`). Component
  * references (`{ component: ... }` / `{ $ref: ... }`) are passed through
  * unchanged — they are resolved later by the section renderer.
  *
@@ -232,64 +242,44 @@ export function expandFormRefs(
     if (isFormRefEmbedding(component) && isComponentHiddenForSession(component, ctx.session, app)) {
       return []
     }
+    // A draft form is no form to a page that places it, nor a form limited to
+    // email domains to an account outside them: the page draws itself and
+    // nothing of the form, its title, fields or closed notice included.
+    if (placesUnservedForm(component, app, ctx.session)) return []
     const expanded = expandDialogFormRef(expandFormRefComponent(component, app, here), app, here)
     return [expandNestedFormRefs(expanded, app, here)]
   })
 }
 
 /**
- * Descend into a component's `children` and every `responsive.<breakpoint>.children`
- * so a `formRef` expands wherever it sits — a dialog in a page header, a form in a
+ * Descend into a component's `children`, every slot its type declares (a
+ * dialog's `footer`, a card's) and every `responsive.<breakpoint>.children`, so
+ * a `formRef` expands wherever it sits — a dialog in a page header, a form in a
  * dialog's body. Each level applies the same session-visibility skip as the top
  * level, and the tree walked is the one `evaluateEmbeddedFormRefsAccess` walks, so
- * no form the access gate did not see is ever expanded.
+ * no form the access gate did not see is ever expanded. A slot's forms are
+ * scoped under the slot's name, so they never share an id with the children's.
  */
 function expandNestedFormRefs(
   component: Component,
   app: App,
   ctx: FormRefExpansionContext
 ): Component {
-  const node = componentFields(component)
-  const children = Array.isArray(node['children'])
-    ? { children: expandFormRefs(node['children'] as Page['components'], app, ctx) }
-    : {}
-  const responsive = expandResponsiveChildren(componentField(component, 'responsive'), app, ctx)
-  if (Object.keys(children).length === 0 && responsive === undefined) return component
-  return rewriteComponent(component, {
-    ...children,
-    ...(responsive === undefined ? {} : { responsive }),
-  })
-}
-
-/** `responsive` with each breakpoint's `children` expanded, or `undefined` when none carry any. */
-function expandResponsiveChildren(
-  responsive: unknown,
-  app: App,
-  ctx: FormRefExpansionContext
-): Record<string, unknown> | undefined {
-  if (typeof responsive !== 'object' || responsive === null) return undefined
-  const entries = Object.entries(responsive as Record<string, unknown>)
-  const hasChildren = entries.some(
-    ([, value]) =>
-      typeof value === 'object' &&
-      value !== null &&
-      Array.isArray((value as { readonly children?: unknown }).children)
-  )
-  if (!hasChildren) return undefined
-  return Object.fromEntries(
-    entries.map(([breakpoint, value]) => {
-      const override = value as { readonly children?: unknown } | null
-      if (typeof override !== 'object' || override === null || !Array.isArray(override.children)) {
-        return [breakpoint, value]
-      }
-      return [
-        breakpoint,
-        {
-          ...override,
-          children: expandFormRefs(override.children as Page['components'], app, ctx),
-        },
-      ]
-    })
+  const { children } = componentFields(component)
+  const own = Array.isArray(children)
+    ? rewriteComponent(component, {
+        children: expandFormRefs(children as Page['components'], app, ctx),
+      })
+    : component
+  return rewriteComponentSlots(
+    own,
+    (entries, position) =>
+      expandFormRefs(entries as Page['components'], app, {
+        ...ctx,
+        ...(position.startsWith('responsive.')
+          ? {}
+          : { scopePath: `${ctx.scopePath ?? ''}-${position}` }),
+      }) as readonly ComponentListEntry[]
   )
 }
 

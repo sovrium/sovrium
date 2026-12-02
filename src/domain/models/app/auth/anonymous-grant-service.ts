@@ -25,8 +25,8 @@ import {
 } from '@/domain/models/app/auth/permission-inheritance-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
 
-/** The five table operations a grant can open. */
-export type TableOperation = 'read' | 'create' | 'update' | 'delete' | 'comment'
+/** The table operations a grant can open (`export` is bounded by `read`, see the evaluator). */
+export type TableOperation = 'read' | 'create' | 'update' | 'delete' | 'comment' | 'export'
 
 /**
  * Does the scope say the app has sign-in?
@@ -56,6 +56,16 @@ export function isNoAuthVisitor(userRole: string, scope: TableGateScope | undefi
 }
 
 /**
+ * Is `app` the operator console mounted into another app? It carries the base
+ * path the mount stamped on it (`mountBasePath`, `MountedApp` in the CSS mount
+ * identity), which no config can set: the one app that renders a caller its
+ * host's sign-in already admitted, on tables the mount narrowed to the fields
+ * she may read.
+ */
+const isMountedConsoleApp = (app: object): boolean =>
+  (app as Readonly<{ mountBasePath?: string }>).mountBasePath !== undefined
+
+/**
  * Does `app` judge its visitors by the no-auth rule ({@link anonymousGrant})?
  *
  * True for an app that declares no `auth` block — EXCEPT the operator console
@@ -67,8 +77,20 @@ export function isNoAuthVisitor(userRole: string, scope: TableGateScope | undefi
  * identity), which no config can set, so the property is read here by name.
  */
 export const servesNoAuthVisitor = (app: Readonly<{ auth?: unknown }>): boolean =>
-  app.auth === undefined &&
-  (app as Readonly<{ mountBasePath?: string }>).mountBasePath === undefined
+  app.auth === undefined && !isMountedConsoleApp(app)
+
+/**
+ * Does `app` serve the operator the host app's sign-in already admitted? True
+ * for the operator console mounted into another app, which declares no `auth`
+ * block: its caller reads every row the mount merged in (less the write-only
+ * columns), so a door gives her the full-access answer.
+ *
+ * The third audience, beside a reader of an app with `auth` and the visitor of
+ * an app without it ({@link servesNoAuthVisitor}): on an app with no `auth`
+ * block exactly one of the two predicates holds.
+ */
+export const servesMountedOperator = (app: Readonly<{ auth?: unknown }>): boolean =>
+  app.auth === undefined && isMountedConsoleApp(app)
 
 /**
  * THE rule of an app with no `auth` block: may a visitor perform `operation`

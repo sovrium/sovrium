@@ -1,0 +1,99 @@
+# The answer to an offer. The hiring team sends its link to the candidate,
+# carrying them: /forms/offer-acceptance?candidate=12. An automation reads the
+# decision and moves the candidate to Hired or Declined
+# (config/automations/record-offer-answer.yaml).
+#
+# Two rules, both in the step of the decision they depend on: the start date
+# and the uniform size are asked of someone who accepts, the reason of someone
+# who declines.
+id: 3
+name: offer-acceptance
+title: Your offer from Harbor & Co
+description: Tell us whether you accept the role. If you do, we need a start date and a uniform size.
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: offer_acceptance_responses
+prefill:
+  candidate: $query.candidate
+  link_token: $query.token
+# A candidate who changes her mind about the start date or the size may
+# change her answer for a week, from the link on the thank-you page.
+editAfterSubmit:
+  window: 7d
+display:
+  submitLabel: Send my answer
+  logo:
+    src: /harbor-logo.svg
+    alt: Harbor & Co
+fields:
+  - kind: table-field
+    column: candidate
+    hidden: true
+  - kind: table-field
+    column: link_token
+    hidden: true
+  - kind: table-field
+    column: decision
+    label: Do you accept the offer?
+    required: true
+  - kind: table-field
+    column: start_date
+    label: When can you start?
+    visibleWhen: { field: decision, operator: eq, value: Accept }
+    requiredWhen: { field: decision, operator: eq, value: Accept }
+  - kind: table-field
+    column: uniform_size
+    label: Which uniform size do you take?
+    visibleWhen: { field: decision, operator: eq, value: Accept }
+  - kind: table-field
+    column: decline_reason
+    label: Could you tell us why? (optional)
+    visibleWhen: { field: decision, operator: eq, value: Decline }
+  # Asked as a question of its own: the column is write-only (encrypted, never
+  # read back), and a question bound to such a column directly is not drawn.
+  # A question of the same name writes it.
+  - kind: standalone
+    name: social_security_number
+    inputType: short-text
+    label: Your social security number, for your contract
+    helpText: It is stored encrypted and is never shown in the app.
+    visibleWhen: { field: decision, operator: eq, value: Accept }
+  - kind: table-field
+    column: signed_name
+    label: Type your full name to confirm
+    required: true
+  # Drawn with a finger or a mouse, or typed. Sending the form with the
+  # statement on screen is the consent; the server keeps the name, the
+  # moment and the statement shown with the signature.
+  - kind: signature
+    name: offer_signature
+    label: Your signature
+    statement: I accept the terms of this offer
+    bind: { column: offer_signature }
+steps:
+  - {
+      id: decision,
+      title: Your decision,
+      fields:
+        [
+          candidate,
+          link_token,
+          decision,
+          start_date,
+          uniform_size,
+          social_security_number,
+          decline_reason,
+        ],
+    }
+  - { id: confirm, title: Confirm, fields: [signed_name, offer_signature] }
+onSuccess:
+  type: successPage
+  title: Thank you
+  # The screen claims no receipt: an answer sent from a link whose key matches
+  # no candidate is removed by the automations after this page is shown, and an
+  # honest candidate whose mail client broke her link still needs a way back.
+  message: 'Thank you, $form.signed_name. The hiring team will be in touch about the next step. If you hear nothing within two working days, reply to the email your link came in.'
+  actions:
+    - { label: Back to Harbor & Co, action: navigate, url: /careers }

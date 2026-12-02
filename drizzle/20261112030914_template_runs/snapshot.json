@@ -1,0 +1,166 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7b81dcef-1609-45be-96bd-cc2430a39eb9",
+  "prevIds": [
+    "07f49107-9bb7-42b7-956c-c144684dc8f1",
+    "658a9362-4eca-410b-8e51-fea7a3f415a2",
+    "4071df8e-12a4-411f-9e74-fc66b5ee76c9",
+    "e545728d-b4c7-48c3-8521-6c04a4920c5d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "template_runs"
+      ],
+      "writes": [
+        "s|tbl|system.template_runs",
+        "n|tbl|system.template_runs",
+        "e|tbl|system.template_runs",
+        "n|rel|system.template_runs",
+        "n|type|system.template_runs"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "template_runs",
+        "template_runs_slot_unique"
+      ],
+      "writes": [
+        "s|idx|system.template_runs_slot_unique",
+        "n|idx|system.template_runs_slot_unique",
+        "e|idx|system.template_runs_slot_unique",
+        "n|rel|system.template_runs_slot_unique"
+      ],
+      "reads": [
+        "n|tbl|system.template_runs",
+        "n|sch|system",
+        "n|col|system.template_runs.table_name",
+        "n|col|system.template_runs.template_name",
+        "n|col|system.template_runs.scheduled_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "template_runs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "table_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "template_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "scheduled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "template_runs",
+        "name": "template_runs_slot_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "template_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "scheduled_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

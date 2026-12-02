@@ -8,11 +8,16 @@
 /**
  * A run row as the raw `system.automation_runs` tools answer it: its trigger
  * data masked as the admin run read masks it (`run-list-body.ts`), a credential
- * header and every value held under a write-only name. The stored copy is left
- * whole, because a run that resumes reads it back.
+ * header, every value held under a write-only name, and every value an
+ * in-process start handed the run, whose list is never answered. The stored
+ * copy is left whole, because a run that resumes reads it back.
  */
 
 import { Effect } from 'effect'
+import {
+  handedListOf,
+  withHandedValuesMasked,
+} from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
 import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/webhook-credential-headers-service'
 import { InternalTableRegistry } from '@/domain/models/app/tables/internal-tables'
@@ -62,13 +67,21 @@ const parsedOrNull = (text: string): unknown => {
  * Trigger data with the masks applied, in the shape it came in: SQLite stores it
  * as JSON text, PostgreSQL's driver hands back the value.
  */
-const maskedTriggerData = (app: App, automationName: unknown, stored: unknown): unknown => {
+const maskedTriggerData = (
+  app: App,
+  automationName: unknown,
+  stored: unknown,
+  handed: readonly string[]
+): unknown => {
   const mask = (data: unknown): unknown =>
-    withWriteOnlyValuesMasked(
-      app,
-      redactRunTriggerData(
-        data,
-        app.automations?.find((automation) => automation.name === automationName)
+    withHandedValuesMasked(
+      { handedValues: handed },
+      withWriteOnlyValuesMasked(
+        app,
+        redactRunTriggerData(
+          data,
+          app.automations?.find((automation) => automation.name === automationName)
+        )
       )
     )
   if (typeof stored !== 'string') return mask(stored)
@@ -83,12 +96,14 @@ export const answeredRunRows = Effect.fn('mcp.answered-run-rows')(function* (
   rows: ReadonlyArray<RunRow>
 ) {
   const names = yield* definitionNamesOf(repository, rows)
-  return rows.map((row) => ({
+  // The handed values are masked in the trigger data and never answered themselves.
+  return rows.map(({ handed_values: handed, ...row }) => ({
     ...row,
     trigger_data: maskedTriggerData(
       app,
       names.get(String(row['automation_id'])),
-      row['trigger_data']
+      row['trigger_data'],
+      handedListOf(handed)
     ),
   }))
 })

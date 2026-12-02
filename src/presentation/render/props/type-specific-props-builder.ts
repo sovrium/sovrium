@@ -25,6 +25,7 @@ import { gridWriteGates } from './grid-write-gates'
 import { layoutIntentProps } from './layout-intent-props'
 import { optionLabelMap, withResolvedOptionLabels } from './option-labels'
 import { withRelatedCreateGates } from './related-create-gates'
+import { liftTimelineGanttProps } from './timeline-gantt-props'
 import { timelineResizeFields } from './timeline-resize-fields'
 import { isViewBoundSource } from './view-binding-inputs'
 import type { TypeSpecificResolvedInputs } from './resolve-type-specific-inputs'
@@ -52,26 +53,6 @@ type BuilderArgs<C extends Component = Component> = {
   readonly currentLang?: string
   /** App languages configuration — author overrides for interpreter strings. */
   readonly languages?: Languages
-}
-
-/**
- * Lift a timeline's Gantt affordances out of its freeform `props` object.
- *
- * Its own function so the `timeline` builder below stays inside the complexity
- * cap, and because these three travel together: they are the keys the island
- * needs to draw the today rule and the dependency connectors.
- *
- * `showToday` is forwarded exactly as declared — `undefined` when absent — so
- * the island can tell "said nothing", which draws the marker, from "said
- * false", which does not. Collapsing it to a boolean here would lose that
- * distinction before its only reader ever sees it.
- */
-function liftTimelineGanttProps(componentProps: Component['props']): Record<string, unknown> {
-  return {
-    showToday: componentProps?.showToday,
-    showDependencies: componentProps?.showDependencies,
-    dependencyField: componentProps?.dependencyField,
-  }
 }
 
 /**
@@ -187,6 +168,7 @@ const TYPE_BUILDERS: {
       onRowClick: component.onRowClick,
       autoSave: component.autoSave,
       tableFields: resolved.dataTableTableFields,
+      ...(resolved.dataTableTracksReading === true && { tracksReading: true }),
       // Option chips read their label in the page language (`option-labels.ts`).
       fieldMeta: withRelatedCreateGates(
         withResolvedOptionLabels(resolved.dataTableFieldMeta, languages, currentLang),
@@ -196,8 +178,8 @@ const TYPE_BUILDERS: {
       tablePermissions: resolved.dataTablePermissions,
       // The create / update / delete gates the resolver stamped (`grid-write-gates.ts`).
       ...gridWriteGates(component, componentProps),
-      // The view switcher, on a table that declares views (`viewSwitcher.allLabel`).
-      ...viewSwitcherProps(resolved, currentLang, languages, callerTableOf(component)?.views),
+      // The view switcher, on a table that declares views, unless `viewSwitcher: false`.
+      ...viewSwitcherProps(resolved, currentLang, languages, component),
       // The grid's interpreter-provided strings in the page language.
       ...dataTableInterpreterStrings(currentLang, languages, component),
     }
@@ -224,9 +206,10 @@ const TYPE_BUILDERS: {
 
   'event-calendar': ({ baseElementPropsWithType, component, resolved }) => ({
     ...baseElementPropsWithType,
-    dataSource: component.dataSource,
+    dataSource: resolved.recordViewDataSource ?? component.dataSource,
     dateField: component.dateField,
     endDateField: component.endDateField,
+    allDayField: component.allDayField,
     defaultView: component.defaultView,
     labelField: component.labelField,
     colorField: component.colorField,
@@ -271,6 +254,7 @@ const TYPE_BUILDERS: {
     kpiFormat: component.kpiFormat,
     valueCurrency: resolved.valueCurrency,
     aggregateRead: resolved.aggregateRead,
+    sparklineRead: resolved.sparklineRead,
     icon: component.icon,
     trend: component.trend,
     thresholds: component.thresholds,
@@ -302,7 +286,7 @@ const TYPE_BUILDERS: {
     colorField: componentProps?.colorField,
     colorFieldColors: resolved.colorFieldColors,
     defaultZoom: componentProps?.defaultZoom,
-    ...liftTimelineGanttProps(componentProps),
+    ...liftTimelineGanttProps(componentProps, resolved),
     resizeFields: timelineResizeFields(component),
     // `props.emptyMessage` only. The former `component.emptyMessage ?? …` read a
     // top-level key `timelineFields` does not declare, so its left operand

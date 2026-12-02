@@ -23,6 +23,11 @@
  * automation run someone started by hand, the record drawer's editable fields,
  * the AI chat's mutations and the permission map's `write` flags.
  *
+ * "May read" is judged for the reader the field read grant sees: the visitor
+ * of an app with no `auth` block is a reader with no session, so a field kept
+ * to `authenticated` or to a list of roles is not hers to write unless its
+ * `write` rule names her, on every road that asks this question.
+ *
  * The `write` audience is matched against the caller's ROLE only: a `group:`
  * entry in a field's `write` rule is not honoured yet. Only the read half takes
  * the caller's groups.
@@ -30,7 +35,8 @@
 
 import { hasPermission } from '@/domain/models/app/auth/permissions'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { isFieldReadableUnderFieldRules } from './field-read-filter-service'
+import { asFieldReader, isFieldReadableUnderFieldRules } from './field-read-filter-service'
+import { writeOnlyFieldNames } from './write-only-field-service'
 import type { App } from '@/domain/models/app'
 
 /** Who is writing: the global role, and the groups the read half matches. */
@@ -51,7 +57,7 @@ export const forbiddenWriteFields = (
   return Object.keys(fields).filter((fieldName) => {
     const audience = table.permissions?.fields?.find((fp) => fp.field === fieldName)?.write
     if (audience !== undefined) return !hasPermission(audience, writer.role)
-    return !isFieldReadableUnderFieldRules(app, tableName, writer, fieldName)
+    return !isFieldReadableUnderFieldRules(app, tableName, asFieldReader(app, writer), fieldName)
   })
 }
 
@@ -75,4 +81,22 @@ export const fieldsReadOrWritable = (
         isFieldReadableUnderFieldRules(app, tableName, caller, name) ||
         forbiddenWriteFields(app, tableName, caller, { [name]: true }).length === 0
     )
+}
+
+/**
+ * The write-only fields of `tableName` the reader may write: the records
+ * write's own predicate ({@link forbiddenWriteFields}, the gate every write
+ * door asks), so an edit form offers a set-or-replace control exactly where the
+ * save would take its value. None for a reader the page names nobody for.
+ */
+export const writableWriteOnlyFields = (
+  app: App,
+  tableName: string,
+  reader: FieldWriter | undefined
+): readonly string[] => {
+  if (reader === undefined) return []
+  const writer = { role: reader.role, groups: reader.groups }
+  return writeOnlyFieldNames(app, tableName).filter(
+    (name) => forbiddenWriteFields(app, tableName, writer, { [name]: true }).length === 0
+  )
 }

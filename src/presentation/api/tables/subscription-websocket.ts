@@ -18,9 +18,11 @@ import {
 } from '@/domain/models/app/tables/realtime-row-scope-service'
 import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
 import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
+import { orderedDelivery } from './ordered-delivery'
 import {
   readableChange,
   toWebSocketWireMessage,
+  withOwnMutationId,
   withStringRelationshipLinks,
   type RowStreamColumns,
 } from './subscription-payload'
@@ -63,15 +65,30 @@ const sendWebSocketMessage = (ws: SendableWebSocket, msg: Record<string, unknown
 }
 
 /**
- * Build the per-connection event callbacks for one upgraded WebSocket.
- *
- * The socket is registered as a channel-manager listener (the SAME fan-out
- * the SSE transport uses) so it receives live `insert`/`update`/`delete`
- * change events. A `subscribed` confirmation is sent on open, a 30s heartbeat
- * ping keeps the connection alive, a client `ping` is answered with a `pong`,
- * and the channel listener + heartbeat timer are torn down on close.
+ * How one change is sent (`ordered-delivery.ts`): at once, or after the
+ * account's standing in the order the changes came. A send that throws, a
+ * standing that cannot be read, an account that no longer stands, or too
+ * many changes waiting closes this socket with the grant-changed code, and
+ * nothing more is sent to it; no other socket is held back.
  */
-const buildWebSocketEvents = (params: {
+const deliveryOf = (
+  ws: SendableWebSocket,
+  unsubscribe: () => void,
+  standing: (() => Promise<boolean>) | undefined
+) =>
+  orderedDelivery<Record<string, unknown>>({
+    send: (message) => {
+      ws.send(JSON.stringify(message))
+    },
+    close: () => {
+      unsubscribe()
+      ws.close(REALTIME_TRANSPORT_CONFIG.grantChangedCloseCode, 'grant-changed')
+    },
+    standing,
+  })
+
+/** What one WebSocket's events are built from. */
+interface WebSocketEventsParams {
   readonly appId: string
   readonly tableName: string
   readonly columns: RowStreamColumns
@@ -82,21 +99,38 @@ const buildWebSocketEvents = (params: {
   readonly release: () => void
   /** Hands the registry how this socket is closed and re-checked. */
   readonly bind: (hooks: ConnectionHooks) => void
+  /** The session the socket was opened with: its own writes' events carry their mutation id. */
+  readonly sessionId: string
   /** Resolves the grant again and answers whether it still matches. */
   readonly recheck: NonNullable<ConnectionHooks['recheck']>
-}) => {
+  /** Whether the account still stands, judged at each change; absent when nothing is judged. */
+  readonly standing?: (() => Promise<boolean>) | undefined
+}
+
+/**
+ * Build the per-connection event callbacks for one upgraded WebSocket.
+ *
+ * The socket is registered as a channel-manager listener (the SAME fan-out
+ * the SSE transport uses) so it receives live `insert`/`update`/`delete`
+ * change events. A `subscribed` confirmation is sent on open, a 30s heartbeat
+ * ping keeps the connection alive, a client `ping` is answered with a `pong`,
+ * and the channel listener + heartbeat timer are torn down on close.
+ */
+const buildWebSocketEvents = (params: WebSocketEventsParams) => {
   const { appId, tableName, columns, fields, reads, links, release, bind, recheck } = params
   const state: WebSocketConnectionState = {}
-
   return {
     onOpen(_event: Event, ws: SendableWebSocket): void {
       sendWebSocketMessage(ws, { type: 'subscribed', table: tableName })
+      const deliver = deliveryOf(ws, () => state.unsubscribe?.(), params.standing)
 
       state.unsubscribe = addChannelListener(tableChannel(appId, tableName), (event) => {
         const scoped = scopeChangeToReader(event, reads)
         if (scoped === undefined) return
         const wire = toWebSocketWireMessage(readableChange(columns, scoped), fields)
-        sendWebSocketMessage(ws, withStringRelationshipLinks(wire, links))
+        deliver(
+          withOwnMutationId(withStringRelationshipLinks(wire, links), event, params.sessionId)
+        )
       })
 
       state.heartbeat = setInterval(() => {
@@ -147,9 +181,12 @@ export const handleWebSocketUpgrade = (params: {
   readonly fields: readonly string[] | undefined
   readonly reads: RowReadRule | undefined
   readonly links: readonly string[]
+  /** The session the socket was opened with: its own writes' events carry their mutation id. */
+  readonly sessionId: string
   readonly release: () => void
   readonly bind: (hooks: ConnectionHooks) => void
   readonly recheck: NonNullable<ConnectionHooks['recheck']>
+  readonly standing?: (() => Promise<boolean>) | undefined
 }): Promise<Response> => {
   const { c, ...events } = params
   const middleware = upgradeWebSocket(() => buildWebSocketEvents(events))

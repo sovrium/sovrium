@@ -7,6 +7,7 @@
 
 import { Context, Effect } from 'effect'
 import type { AnnouncedRowChange } from '@/domain/models/app/tables/realtime-announcement-service'
+import type { MutationEcho } from '@/domain/models/app/tables/realtime-mutation-echo-service'
 
 /**
  * The two halves of the live record-change stream's publish side.
@@ -32,10 +33,11 @@ import type { AnnouncedRowChange } from '@/domain/models/app/tables/realtime-ann
  */
 
 /**
- * The tables whose record writes stay out of the activity log — those declaring
- * `activityLog: false`. The announcing scope installs it from the app, the
- * activity-log writer drops the entries of these tables before its INSERT.
- * Outside any announcing scope it is empty: every write is recorded.
+ * The tables whose record writes stay out of the activity log: every table of
+ * an app the seeder writes, and no other (no config turns a trail off). The
+ * announcing scope installs it from the app, the activity-log writer drops the
+ * entries of these tables before its INSERT. Outside any announcing scope it
+ * is empty: every write is recorded.
  */
 export const UnauditedTables = Context.Reference<ReadonlySet<string>>('sovrium/UnauditedTables', {
   defaultValue: () => new Set<string>(),
@@ -50,6 +52,30 @@ export const UnauditedTables = Context.Reference<ReadonlySet<string>>('sovrium/U
 export const WriteOnlyColumns = Context.Reference<ReadonlyMap<string, ReadonlySet<string>>>(
   'sovrium/WriteOnlyColumns',
   { defaultValue: () => new Map<string, ReadonlySet<string>>() }
+)
+
+/**
+ * The columns of the app's tables an activity entry never compares nor keeps
+ * (the record key and the stamps the engine writes), by table name. The
+ * announcing scope installs it from the app; the activity-log writer leaves
+ * them out of an update's changed fields. Outside any announcing scope it is
+ * empty, and the writer falls back to the default stamps.
+ */
+export const UnloggedColumns = Context.Reference<ReadonlyMap<string, ReadonlySet<string>>>(
+  'sovrium/UnloggedColumns',
+  { defaultValue: () => new Map<string, ReadonlySet<string>>() }
+)
+
+/**
+ * The `sheet` fields of the app's tables, by table name, each field's name
+ * mapped to the key its summary is recorded under (its id). The announcing scope
+ * installs it from the app; the activity-log writer records such a field as
+ * its version in every entry that is not a batch's own. Outside any announcing
+ * scope it is empty.
+ */
+export const SheetColumns = Context.Reference<ReadonlyMap<string, ReadonlyMap<string, string>>>(
+  'sovrium/SheetColumns',
+  { defaultValue: () => new Map<string, ReadonlyMap<string, string>>() }
 )
 
 /** One row a repository write committed, as the database holds it. */
@@ -95,6 +121,15 @@ export interface RecordWriteAnnouncement {
   /** The app whose channels carry the change (its `name`). */
   readonly appId: string
   readonly changes: readonly AnnouncedRowChange[]
+  /** The write's mutation id and the session that made it: its events carry the id to that session only. */
+  readonly echo?: MutationEcho | undefined
+  /**
+   * Announce each table as ONE `resync` judged on its changed rows, whatever
+   * their number, and never a `change`: for a write no change may carry (a
+   * colour set by hand, which never travels in a notice). A subscriber hears it
+   * when one of the rows passes her row rule; it names the table and nothing else.
+   */
+  readonly asResync?: boolean | undefined
 }
 
 /** The publish side of the change stream, as the application sees it. */

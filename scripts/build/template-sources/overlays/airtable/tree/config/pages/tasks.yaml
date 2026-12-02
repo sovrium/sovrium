@@ -1,0 +1,73 @@
+# The follow-ups, open ones first: the default view leaves done tasks out,
+# and "By owner" splits the list per member.
+name: tasks
+path: /tasks
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Tasks · Fernhill & Co
+  description: The follow-ups still open, by due date.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Tasks
+              # The call log, a short form that files a call as a done task.
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Task pages
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: link
+                    visibility: { roles: [admin, member, editor] }
+                    props:
+                      href: /forms/call-log
+                      className: inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted
+                    content: Log a call
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: tasks-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: tasks
+                  bindTo: tasks-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Task, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: due_date, label: Due }
+                  - { field: deal, label: Deal }
+                  - { field: owner, label: Owner }
+                summary:
+                  - { field: title, function: count, label: Tasks }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: tasks-record
+                emptyMessage: No tasks yet.
+                emptyDescription: Add a task with New task, or open a deal and plan its next step.
+                noMatchMessage: No tasks match these filters.
+              - $ref: ./_tasks-record.yaml

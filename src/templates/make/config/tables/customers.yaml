@@ -1,0 +1,76 @@
+# The customers the support desk knows, one row per email address. This is
+# the table the route-request workflow reads before it routes a request (a
+# Business customer's request is always urgent) and writes after it (the
+# number of requests, the last one and the route it took). It plays the part
+# a small keyed data store plays in a hosted automation tool, here as an
+# ordinary table: one more page, a CSV export, a filter.
+id: 2
+name: customers
+label: Customer
+labelPlural: Customers
+fields:
+  # The key the workflow looks a customer up by.
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+    unique: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+  - id: 3
+    name: plan
+    label: Plan
+    type: single-select
+    options:
+      - Standard
+      - Business
+    default: Standard
+  - id: 4
+    name: requests
+    label: Requests
+    type: integer
+  - id: 5
+    name: last_request_at
+    label: Last request
+    type: datetime
+  - id: 6
+    name: last_route
+    label: Last route
+    type: single-select
+    options:
+      - Urgent
+      - Standard
+      - Fallback
+
+views:
+  - id: customers_all
+    name: All customers
+    isDefault: true
+    sorts:
+      - { field: last_request_at, direction: desc }
+  - id: customers_business
+    name: Business
+    filters:
+      and:
+        - { field: plan, operator: equals, value: Business }
+    sorts:
+      - { field: name, direction: asc }
+
+# The support assistant may read this table (config/agents/support-assistant.yaml).
+aiAccess: true
+
+# The workflows keep the counts, the last request and its route; agents
+# correct a name or a plan; an admin deletes a customer. The depot
+# dispatcher reads no customer.
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: requests, read: [admin, member], write: [admin] }
+    - { field: last_request_at, read: [admin, member], write: [admin] }
+    - { field: last_route, read: [admin, member], write: [admin] }

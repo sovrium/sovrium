@@ -12,6 +12,7 @@ import { grantsForReadableRow } from '@/application/use-cases/tables/row-read-ad
 import { admitsRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { shareGrants } from './record-share-grant'
 import { guardForTable, type RowLevelGuardContext } from './row-level-guard'
 import { checkGetReadGate, NOT_FOUND_RESPONSE } from './row-level-read-helpers'
 import type { ReaderRows } from '@/application/use-cases/tables/row-read-admission'
@@ -29,10 +30,7 @@ const listAdmitsRow = (c: Context, app: App, table: Table, target: RecordTarget)
   if (rows !== undefined) return Effect.succeed(admitsRow(rows.admission, recordId))
   const { session, userRole, userGroups } = getTableContext(c)
   const reader = { session, role: userRole, groups: userGroups }
-  return Effect.match(grantsForReadableRow(app, table.name, reader, recordId), {
-    onFailure: () => false,
-    onSuccess: () => true,
-  })
+  return Effect.isSuccess(grantsForReadableRow(app, table.name, reader, recordId))
 }
 
 /** The record a gate judges, with the caller's rows when this request read them already. */
@@ -86,6 +84,8 @@ export const checkRecordReadGate = (c: Context, app: App, table: Table, recordId
 export const checkRecordReadGateFor = (c: Context, app: App, table: Table, target: RecordTarget) =>
   Effect.gen(function* () {
     const { recordId } = target
+    // A live share's comment grant opens this one record's thread (the share gate judged it).
+    if (shareGrants(c, { tableName: table.name, recordId }, 'comment')) return undefined
     const { session, userRole, userGroups } = getTableContext(c)
     const guard = yield* guardForTable(session, { userRole, userGroups }, table, app)
     const gateError = checkGetReadGate({ c, app, table, userRole, userGroups, guard })

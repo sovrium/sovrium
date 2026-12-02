@@ -140,6 +140,10 @@ const CONVERTED_HERE = {
   // at the boundary exactly as `unique` is.
   'still-referenced': false,
   'not-null': true,
+  // A related record that is full: a clash with existing state, answered 409 like `unique`.
+  'link-capacity': false,
+  // A record frozen by a waiting approval: a clash with existing state, answered 409.
+  'approval-lock': false,
 } satisfies Record<ConstraintViolationClass, boolean>
 
 /**
@@ -191,6 +195,7 @@ export function wrapWriteStatementError(
     if (failure.origin === 'constraint' && CONVERTED_HERE[failure.violation]) {
       return new ValidationError(CONSTRAINT_MESSAGES[failure.violation], [])
     }
+    if (failure.origin === 'trigger-refusal') return new ValidationError(failure.message, [])
     if (failure.origin === 'application') {
       return new ValidationError(error instanceof Error ? error.message : String(error), [])
     }

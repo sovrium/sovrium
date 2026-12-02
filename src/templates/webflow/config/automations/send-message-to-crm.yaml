@@ -1,0 +1,40 @@
+# Each contact message, sent on to the studio's CRM (or any service that
+# takes a webhook) the moment it arrives, so a lead is not typed in twice.
+# The address is STUDIO_CRM_WEBHOOK_URL; until it is set the run stops at its
+# first step, as a success that says why, and nothing leaves the server. The
+# message is always filed on the Messages page first, whatever happens here.
+#
+# A delivery to a private or loopback address is refused unless
+# SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS names it, so a CRM on your own network
+# must be listed there first.
+name: send-message-to-crm
+label: Send each contact message to the CRM
+description: POST each contact message to STUDIO_CRM_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: form
+  form: contact
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.STUDIO_CRM_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: post
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.STUDIO_CRM_WEBHOOK_URL
+      body:
+        name: '{{trigger.data.name}}'
+        email: '{{trigger.data.email}}'
+        company: '{{trigger.data.company}}'
+        message: '{{trigger.data.message}}'
+        source: contact form

@@ -1,0 +1,165 @@
+# The workshops people register for, one record per dated session: what it
+# is, when it starts, how many seats the bench has, and how many are taken.
+#
+# The seats taken are counted from the confirmed registrations linked here,
+# so nobody types them. When a registration would take one seat too many,
+# the automation in config/automations/waitlist-when-full.yaml puts it on the
+# waitlist instead, and the form never refuses anyone.
+id: 1
+name: workshops
+label: Workshop
+labelPlural: Workshops
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  # The branch of the registration form a workshop belongs to: someone who
+  # picks Electronics never sees the woodworking questions.
+  - id: 2
+    name: track
+    label: Track
+    type: single-select
+    required: true
+    options:
+      - Woodworking
+      - Electronics
+  - id: 3
+    name: starts_at
+    label: Starts at
+    type: datetime
+    required: true
+  - id: 4
+    name: seats
+    label: Seats
+    type: integer
+    required: true
+    min: 1
+  - id: 5
+    name: lead_maker
+    label: Lead maker
+    type: user
+  # Open workshops are offered on the registration form; a Closed one keeps
+  # its registrations but takes no new one.
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Open
+      - Closed
+    default: Open
+  - id: 7
+    name: registrations
+    label: Registrations
+    type: relationship
+    relatedTable: workshop_registration_responses
+    relationType: one-to-many
+    displayField: full_name
+  - id: 8
+    name: seats_taken
+    label: Seats taken
+    type: rollup
+    relationshipField: registrations
+    relatedField: id
+    aggregation: count
+    filters:
+      field: status
+      operator: equals
+      value: Confirmed
+  - id: 9
+    name: on_waitlist
+    label: On the waitlist
+    type: rollup
+    relationshipField: registrations
+    relatedField: id
+    aggregation: count
+    filters:
+      field: status
+      operator: equals
+      value: Waitlisted
+  - id: 10
+    name: seats_left
+    label: Seats left
+    type: formula
+    formula: 'CASE WHEN seats - seats_taken < 0 THEN 0 ELSE seats - seats_taken END'
+    resultType: number
+    precision: 0
+  # What the registration form shows for each workshop, so a respondent picks
+  # a date knowing whether a seat is still free:
+  # "Woodworking basics · 22 Nov · 1 seat left".
+  - id: 11
+    name: choice_label
+    label: As offered on the form
+    type: formula
+    formula: >-
+      title || ' · ' || CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' ||
+      CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb'
+      WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun'
+      WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct'
+      WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END || ' · ' ||
+      CASE WHEN seats - seats_taken <= 0 THEN 'full, join the waitlist'
+      WHEN seats - seats_taken = 1 THEN '1 seat left'
+      ELSE CAST(seats - seats_taken AS TEXT) || ' seats left' END
+    resultType: string
+  # The workshop's short name in the sheet and on the calendar, its date
+  # included, since a workshop runs more than once: "Woodworking basics · 22 Nov".
+  - id: 12
+    name: session_name
+    label: Session
+    type: formula
+    formula: >-
+      title || ' · ' || CAST(substr(CAST(starts_at AS TEXT), 9, 2) AS INTEGER) || ' ' ||
+      CASE substr(CAST(starts_at AS TEXT), 6, 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb'
+      WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun'
+      WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct'
+      WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END
+    resultType: string
+  # The seats in words, for the summary: "7 of 8 seats taken · 2 waiting".
+  - id: 13
+    name: seats_summary
+    label: Seats and waitlist
+    type: formula
+    formula: >-
+      CAST(seats_taken AS TEXT) || ' of ' || CAST(seats AS TEXT) || ' seats taken' ||
+      CASE WHEN on_waitlist > 0 THEN ' · ' || CAST(on_waitlist AS TEXT) || ' waiting' ELSE '' END
+    resultType: string
+
+  # Pressed on a workshop a few days before it: it runs the send-reminders
+  # automation, which writes to every confirmed registrant of that session.
+  - id: 14
+    name: send_reminders
+    type: button
+    label: Send reminders
+    action: automation
+    automation: send-reminders
+
+views:
+  - id: upcoming
+    name: Upcoming
+    isDefault: true
+    sorts:
+      - { field: starts_at, direction: asc }
+  - id: by_track
+    name: By track
+    sorts:
+      - { field: starts_at, direction: asc }
+    groupBy:
+      field: track
+
+# The assistant may read the workshops to answer questions about them.
+aiAccess: true
+
+# The organisers plan the workshops; only an admin removes one, since its
+# registrations go with it.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # The registration form lists the dates by this label to anyone who opens
+  # it, so the label is declared readable by all, and nothing else is.
+  fields:
+    - { field: choice_label, read: all }

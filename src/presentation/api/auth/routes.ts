@@ -127,7 +127,7 @@ const authorizeAdminCaller = (auth: BetterAuthAPI, c: Context, app: AdminRoleRes
     })
     if (!callerSession) return unauthorized(c)
 
-    const callerRole = yield* getUserRole(callerSession.session.userId)
+    const callerRole = yield* getUserRole(callerSession.session.userId, app)
     // S1 anti-enumeration: admin-role denial returns 404 so the existence
     // of the admin endpoint is not discoverable by non-admin callers.
     return isAdminEquivalent(callerRole, app) ? undefined : notFound(c)

@@ -1,0 +1,32 @@
+# A voice note sent with an application is written out as text beside it, so
+# the team reads it in the drawer rather than listening to every one. The
+# speech-to-text service is the one the server is set up with (`STT_*`, see
+# `sovrium docs`); with none, the step fails and the recording is kept.
+name: transcribe-the-voice-note
+label: Voice note — write it out
+description: Write each application's voice note out as text.
+enabled: true
+trigger:
+  type: record
+  table: application_responses
+  events:
+    - create
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.voice_note}}'
+        operator: isNotEmpty
+actions:
+  - name: transcribe
+    type: ai
+    operator: transcribe
+    props:
+      source: '{{trigger.data.record.voice_note}}'
+      prompt: Harbor & Co, barista, flat white, Old Port, Lighthouse, Fish Market
+  - name: keepTranscript
+    type: record
+    operator: update
+    props:
+      table: application_responses
+      id: '{{trigger.data.record.id}}'
+      data:
+        voice_transcript: '{{steps.transcribe.text}}'

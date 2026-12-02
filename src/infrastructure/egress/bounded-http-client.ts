@@ -71,6 +71,12 @@ export interface EgressRequestPolicy {
   readonly retry?: boolean
   /** The redirect policy. Unset: the layer's default (`'manual'`). */
   readonly redirect?: RequestRedirect
+  /**
+   * The proxy the request leaves through, handed to `fetch` as is (the
+   * declared egress proxy, `egressProxyOption`). Unset: the `*_proxy`
+   * variables decide, as `fetch` reads them.
+   */
+  readonly proxy?: Bun.FetchProxyOption | false
 }
 
 /**
@@ -110,13 +116,21 @@ export interface BoundedHttpClientOptions {
   readonly retry?: boolean
   /** The redirect policy. Default `'manual'`. */
   readonly redirect?: RequestRedirect
+  /**
+   * Whether a request carries the instance's trace context (`traceparent`,
+   * `b3`), which Effect's client writes by default. Default `true`. An AI
+   * provider is an outside party, and the trace ids are the instance's own
+   * correlation data, so the AI adapters set it `false`: their requests carry
+   * no trace header, while the instance's own spans are unchanged.
+   */
+  readonly traceContext?: boolean
 }
 
 /** The policy a request runs under: its own, then the layer's, then the module defaults. */
 export const resolveEgressPolicy = (
   request: EgressRequestPolicy,
   defaults: BoundedHttpClientOptions
-): Required<EgressRequestPolicy> => ({
+): Required<Omit<EgressRequestPolicy, 'proxy'>> => ({
   timeoutMs: request.timeoutMs ?? defaults.requestTimeoutMs ?? DEFAULT_CHAT_REQUEST_TIMEOUT_MS,
   retry: request.retry ?? defaults.retry ?? true,
   redirect: request.redirect ?? defaults.redirect ?? 'manual',
@@ -135,7 +149,8 @@ const timeoutFailure = (
 /**
  * One request, bounded: the deadline wraps the headers phase, the retry wraps
  * the deadline (each attempt gets the whole deadline), and the redirect policy
- * is handed to `fetch` through `FetchHttpClient.RequestInit`.
+ * is handed to `fetch` through `FetchHttpClient.RequestInit`, with the proxy
+ * the request names, if any.
  */
 const boundRequest =
   (defaults: BoundedHttpClientOptions) =>
@@ -145,8 +160,15 @@ const boundRequest =
   ): Effect.Effect<HttpClientResponse.HttpClientResponse, E | HttpClientError.HttpClientError, R> =>
     Effect.flatMap(Effect.service(EgressPolicy), (requested) => {
       const policy = resolveEgressPolicy(requested, defaults)
-      const attempt = effect.pipe(
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: policy.redirect }),
+      const traced =
+        defaults.traceContext === false
+          ? Effect.provideService(effect, HttpClient.TracerPropagationEnabled, false)
+          : effect
+      const attempt = traced.pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, {
+          redirect: policy.redirect,
+          ...(requested.proxy === undefined ? {} : { proxy: requested.proxy }),
+        } as RequestInit),
         Effect.timeoutOrElse({
           duration: Duration.millis(policy.timeoutMs),
           orElse: () => Effect.fail(timeoutFailure(request, policy.timeoutMs)),

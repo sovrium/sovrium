@@ -9,7 +9,11 @@ import { Schema, SchemaGetter } from 'effect'
 import { AiAccessSchema } from '@/domain/models/app/auth/ai-access'
 import { PermissionValueSchema } from '@/domain/models/app/auth/permissions'
 import { type Action, ActionSchema } from './actions'
-import { findRecordFilterRefusals } from './condition-validation'
+import { findApprovalEmailIssues } from './approval-email-validation'
+import { findCommitStepIssues } from './commit-step-validation'
+import { findPatternRefusals, findRecordFilterRefusals } from './condition-validation'
+import { floodProtectionConfidentialRefusal } from './flood-protection-validation'
+import { findGotoTargetIssues } from './goto-target-validation'
 import { findReservedStepNames } from './reserved-step-name-validation'
 import { RetryConfigSchema } from './retry'
 import { findTodoPlaceholders } from './todo-placeholder-validation'
@@ -18,6 +22,9 @@ import { validateWebhookSignatureScheme } from './trigger/webhook-signature-vali
 import { validateWebhookTelemetryTrigger } from './trigger/webhook-telemetry-validation'
 import { validateTriggerList } from './trigger-list-validation'
 import { TriggerListSchema } from './triggers'
+
+/** A `runAs` address: a literal email address, never a template. */
+const RUN_AS_ADDRESS = /^[^\s@{}]+@[^\s@{}]+\.[^\s@{}]+$/
 
 /**
  * Recursively collect all action names (including nested in path/loop props)
@@ -147,6 +154,42 @@ const automationTailFields = {
   notify: Schema.optional(AutomationNotifySchema),
 
   /**
+   * Whether the runs of this automation keep their outline and none of their
+   * values. Once a run ends it keeps its status, trigger name and timings and
+   * each step's name, status and timings; it keeps no trigger data, no step
+   * input, output or log, and no error text (a failed run and step carry a
+   * fixed withheld note instead). A paused run keeps what it needs to resume
+   * until it ends. With a trigger's `history: minimal` or `none` it changes
+   * nothing more.
+   */
+  confidential: Schema.optional(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        defaultNote: 'false',
+        description:
+          "Keep the runs' outline and none of their values: once a run ends it keeps its status, trigger name, timings and each step's name, status and timings, and no trigger data, step input, output, log or error text. A failed run says which step failed and carries a withheld note instead of the error. Such a run cannot be replayed without new trigger data.",
+      })
+    )
+  ),
+
+  /**
+   * The account every run nobody started by hand acts as: its record steps
+   * are judged by that account's grants, row rules and field write audiences,
+   * and what they write is attributed to it. A literal email address, never a
+   * template: who a run acts as is not chosen by its trigger data.
+   */
+  runAs: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "The email address of the account every run nobody started by hand acts as: a schedule, a webhook, a record or form event, an approval resuming. Its record steps are judged by that account's permissions and its writes attributed to it. A run started by hand still acts as the person who started it; a run whose account is missing or banned fails before its next step.",
+        examples: ['ops-bot@acme.example'],
+      }),
+      Schema.check(Schema.isPattern(RUN_AS_ADDRESS))
+    )
+  ),
+
+  /**
    * Timeout for the entire automation run in milliseconds. Counts only the
    * active execution window: the time a run waits in the concurrency queue or
    * for a human approval is excluded.
@@ -187,11 +230,71 @@ const automationTailFields = {
           Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 }))
         )
       ),
+      /**
+       * Flood protection: once `runs` runs have started within the last
+       * `withinSeconds`, a further start is recorded `held` and does nothing
+       * until an operator releases or discards it from the CLI. A run started
+       * by hand is never held.
+       */
+      floodProtection: Schema.optional(
+        Schema.Struct({
+          runs: Schema.Finite.pipe(
+            Schema.annotate({
+              description:
+                'How many runs may start within the window before the next one is held, 2 to 10000',
+            }),
+            Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 2, maximum: 10_000 }))
+          ),
+          withinSeconds: Schema.optional(
+            Schema.Finite.pipe(
+              Schema.annotate({
+                defaultNote: '60',
+                description: 'The length of the window, in seconds, 10 to 86400 (default 60)',
+              }),
+              Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 10, maximum: 86_400 }))
+            )
+          ),
+          approvers: Schema.optional(
+            Schema.Union([
+              Schema.Literal('all-admins'),
+              Schema.Array(Schema.String.pipe(Schema.check(Schema.isPattern(/^[^{}\s]+$/)))).pipe(
+                Schema.check(Schema.isMinLength(1))
+              ),
+            ]).pipe(
+              Schema.annotate({
+                description:
+                  'Who is asked, by an approval request opened when a burst starts, to release its held runs (approve) or discard them (reject): "all-admins" or a list of email addresses and role names, written literally. Omitted, no request is opened and the held runs wait for the CLI.',
+              })
+            )
+          ),
+        }).pipe(
+          Schema.annotate({
+            identifier: 'AutomationFloodProtection',
+            description:
+              'Hold a burst of runs for review: once `runs` runs have started within the last `withinSeconds`, each further start is recorded as held and does nothing until an operator releases or discards it with `sovrium automations held`. A run started by hand is never held and still counts.',
+          })
+        )
+      ),
     }).pipe(
       Schema.annotate({
         identifier: 'AutomationConcurrency',
         description:
           'Per-automation concurrency limits. Without this block, the global default applies.',
+      })
+    )
+  ),
+
+  /**
+   * What a failed run does to the record writes it made: `keep` (the default)
+   * leaves them, `rollback` undoes every record step's write since the start
+   * or the last `flow/commit` step, newest first.
+   */
+  onFailure: Schema.optional(
+    Schema.Literals(['keep', 'rollback']).pipe(
+      Schema.annotate({
+        defaultNote: 'keep',
+        description:
+          "What a run that ends failed, timed out or exhausted does to the records its record steps wrote: 'keep' leaves them (default); 'rollback' undoes them, newest first, back to the start of the run or its last `flow/commit` step. Before a retry attempt, the failed attempt's writes are undone too. Emails, requests and other effects outside the app's tables are never undone.",
       })
     )
   ),
@@ -326,7 +429,17 @@ export const AutomationInputSchema = Schema.Struct({
   // import left: one issue per name per step, at its own path.
   Schema.check(Schema.makeFilter((automation) => findTodoPlaceholders(automation))),
   // `matches` cannot run in a record step's filter: one issue per condition.
-  Schema.check(Schema.makeFilter((automation) => findRecordFilterRefusals(automation.actions)))
+  Schema.check(Schema.makeFilter((automation) => findRecordFilterRefusals(automation.actions))),
+  // A `matches` pattern written in the config must be one the pattern matcher reads.
+  Schema.check(Schema.makeFilter((automation) => findPatternRefusals(automation))),
+  // A `flow/goto` jumps back to an earlier step of its own sequence only.
+  Schema.check(Schema.makeFilter((automation) => findGotoTargetIssues(automation.actions))),
+  // An approval's email links need an email to travel in.
+  Schema.check(Schema.makeFilter((automation) => findApprovalEmailIssues(automation.actions))),
+  // A held run keeps its trigger data, which a confidential automation never does.
+  Schema.check(Schema.makeFilter((automation) => floodProtectionConfidentialRefusal(automation))),
+  // A `flow/commit` step means something only with `onFailure: rollback`.
+  Schema.check(Schema.makeFilter((automation) => findCommitStepIssues(automation)))
 )
 
 /**

@@ -15,10 +15,13 @@ import { type Context, type Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { roleLabelFor } from '@/domain/models/app/auth/readable-name-service'
 import {
-  findDeclaredLanguage,
   findDeclaredLanguageCode,
   LANGUAGE_PREFERENCE_COOKIE,
 } from '@/domain/models/app/languages/language-detection'
+import {
+  BUILT_IN_WORD_LANGUAGES,
+  readSavedLanguage,
+} from '@/domain/models/app/languages/saved-language-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import type { App } from '@/domain/models/app'
 import type { Languages } from '@/domain/models/app/languages/language'
@@ -116,15 +119,6 @@ export const setupAgentUserListFilter = (
   })
 }
 
-/** The languages the built-in role words exist in, for an app that declares none. */
-const BUILT_IN_WORD_LANGUAGES: Languages = {
-  default: 'en',
-  supported: [
-    { code: 'en', locale: 'en-US', label: 'English' },
-    { code: 'fr', locale: 'fr-FR', label: 'Français' },
-  ],
-}
-
 /**
  * The language a caller reads in, from the first of their preferences that
  * names one: their saved account language, then the `sovrium_language` cookie
@@ -151,18 +145,6 @@ const sessionRoleLabel = (app: App, role: string, language: string): string =>
   roleLabelFor(app.auth, role, language, (text) =>
     resolveTranslationPattern(text, language, app.languages)
   )
-
-/**
- * The saved language as `$session.language` reads it: the declared locale of
- * the language it names, whichever spelling was saved — a bare `fr` reads as
- * `fr-FR` — so a control offering locales lands on the option of that
- * language. A value naming no language the app (or the built-in words) knows
- * is read back as it was saved. What is stored is unchanged.
- */
-const sessionLanguage = (app: App, saved: string): string =>
-  findDeclaredLanguage(app.languages, saved) ??
-  findDeclaredLanguage(BUILT_IN_WORD_LANGUAGES, saved) ??
-  saved
 
 /**
  * Intercept `GET /api/auth/get-session` to lay the caller's `roleLabel` on the
@@ -201,7 +183,7 @@ export const setupSessionRoleLabel = (
         ...body,
         user: {
           ...user,
-          ...(saved === undefined ? {} : { language: sessionLanguage(app, saved) }),
+          ...(saved === undefined ? {} : { language: readSavedLanguage(app.languages, saved) }),
           roleLabel: sessionRoleLabel(app, user.role, language),
         },
       }),

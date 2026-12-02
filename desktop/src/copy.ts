@@ -127,8 +127,11 @@ export const fromUrl = {
 export const bundle = {
   /**
    * The fetching and refused screens serve both roads (a bundle link and a
-   * configuration's address) and are not told which, so they say only what is
-   * true of both: something was downloaded and checked, and nothing was added.
+   * configuration's address). The engine now says which road it took, and
+   * `byRoad` names the thing for each: a starter app is checked file by file, a
+   * configuration by what it declares. These neutral strings stay for a view
+   * that carries no road, and say only what is true of both: something was
+   * downloaded and checked, and nothing was added.
    */
   fetchingTitle: 'Checking it before you decide…',
   fetchingLead: (host: string): string =>
@@ -169,6 +172,28 @@ export const bundle = {
     `What came from ${host} failed a check, so nothing was added and nothing from it ran. ` +
     'If you expected it to work, send this reason to whoever gave you the address:',
   close: 'Close',
+  byRoad: {
+    bundle: {
+      fetchingTitle: 'Checking this starter app before you decide…',
+      fetchingLead: (host: string): string =>
+        `Downloading the starter app from ${host} and checking every file it holds. Nothing ` +
+        'becomes a project, and nothing from it runs, until you agree.',
+      refusedTitle: 'Sovrium refused to open this starter app',
+      refusedLead: (host: string): string =>
+        `The starter app from ${host} failed a check, so nothing was added and nothing from it ` +
+        'ran. If you expected it to work, send this reason to whoever gave you the link:',
+    },
+    document: {
+      fetchingTitle: 'Checking this configuration before you decide…',
+      fetchingLead: (host: string): string =>
+        `Downloading the configuration from ${host} and checking what it declares. Nothing ` +
+        'becomes a project, and nothing from it runs, until you agree.',
+      refusedTitle: 'Sovrium refused to open this configuration',
+      refusedLead: (host: string): string =>
+        `The configuration from ${host} failed a check, so nothing was added and nothing from ` +
+        'it ran. If you expected it to work, send this reason to whoever gave you the address:',
+    },
+  },
   credentialsTitle: 'Your project is ready',
   credentialsLead:
     'Sign in to your app with this account. This is the only time the password is shown, ' +

@@ -1,0 +1,34 @@
+# An order saved without a Placed date (from the sheet, a new row of the grid
+# or the storefront's webhook) is stamped with the moment it was saved, so the
+# overview, the statements and the stale orders check always read a real date.
+name: stamp-placed
+label: Stamp the placed date
+description: Give an order saved without a placed date the moment it was saved.
+enabled: true
+runAs: automation@alderpine.example
+trigger:
+  type: record
+  table: orders
+  events:
+    - create
+actions:
+  - name: withoutDate
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.placed_at}}'
+            operator: isEmpty
+  - name: now
+    type: date
+    operator: now
+    props: {}
+  - name: stamp
+    type: record
+    operator: update
+    props:
+      table: orders
+      id: '{{trigger.data.record.id}}'
+      data:
+        placed_at: '{{now.instant}}'

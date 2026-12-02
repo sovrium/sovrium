@@ -1,0 +1,85 @@
+# Each new intake, kept as a PDF on the intake itself (its Intake PDF, read
+# by the practitioners), and a copy for the patient. The patient's copy is
+# mailed to the address typed in a public form, so it holds only the choices
+# she made and the clinic's own words: nothing she typed, not even her name,
+# so the form cannot be used to send someone else's words to a stranger.
+name: save-the-intake
+label: 'New intake: save it as a PDF, and send the patient a copy'
+description: File the intake as a PDF on the record, and email the patient a PDF copy of her choices.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - create
+actions:
+  - name: intake
+    type: record
+    operator: read
+    props:
+      table: patient_intake_responses
+      id: '{{trigger.data.record.id}}'
+  - name: intakePdf
+    type: document
+    operator: generatePdf
+    props:
+      template:
+        inline: |
+          <html><body style="font-family: sans-serif; margin: 40px; line-height: 1.5; font-size: 13px">
+          <h1 style="font-size: 18px">Brightwell Clinic · Patient intake</h1>
+          <p><strong>{{intake.full_name}}</strong>, born {{intake.date_of_birth}}</p>
+          <p>{{intake.email}} · {{intake.phone}}</p>
+          <p>Address: {{intake.address}}</p>
+          <h2 style="font-size: 15px">The visit</h2>
+          <p>Reason for visit: {{intake.reason}}</p>
+          <p>Affected area: {{intake.affected_area}}</p>
+          <p>Symptoms: {{intake.symptoms}}</p>
+          <p>Pain level: {{intake.pain_level}}</p>
+          <p>Returning patient: {{intake.returning_patient}}</p>
+          <h2 style="font-size: 15px">Health</h2>
+          <p>Current medication: {{intake.medications}}</p>
+          <p>Allergies: {{intake.allergies}}</p>
+          <p>Goals: {{intake.goals}}</p>
+          <p>Referral: {{intake.referral}}</p>
+          </body></html>
+      data:
+        intake: '{{steps.intake.record}}'
+      pageSize: A4
+      output:
+        filename: 'intake-{{trigger.data.record.id}}.pdf'
+        attachTo:
+          table: patient_intake_responses
+          record: '{{trigger.data.record.id}}'
+          field: intake_pdf
+  - name: patientCopy
+    type: document
+    operator: generatePdf
+    props:
+      template:
+        inline: |
+          <html><body style="font-family: sans-serif; margin: 40px; line-height: 1.5; font-size: 13px">
+          <h1 style="font-size: 18px">Brightwell Clinic · A copy of your intake</h1>
+          <p>Intake number {{copy.id}}, received {{copy.submitted}}.</p>
+          <p>Reason for visit: {{copy.reason}}</p>
+          <p>Symptoms you ticked: {{copy.symptoms}}</p>
+          <p>Pain level: {{copy.pain_level}}</p>
+          <p>Your written answers stay with the clinic. Bring your insurance card to your first visit.</p>
+          </body></html>
+      data:
+        copy: '{{steps.intake.record}}'
+      pageSize: A4
+      output:
+        filename: 'brightwell-intake-{{trigger.data.record.id}}.pdf'
+  - name: sendTheCopy
+    type: email
+    operator: send
+    props:
+      from: 'Brightwell Clinic <intake@brightwell.example>'
+      to: '{{trigger.data.record.email}}'
+      subject: A copy of your intake at Brightwell Clinic
+      body: |
+        <p>A copy of your intake is attached (brightwell-intake-{{trigger.data.record.id}}.pdf). The team reviews every intake within one working day
+        and writes to you to book your first visit.</p>
+        <p>If you did not ask to be seen at Brightwell Clinic, you can ignore this email.</p>
+      attachments:
+        - { step: patientCopy }

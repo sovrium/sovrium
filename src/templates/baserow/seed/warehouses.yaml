@@ -1,0 +1,19 @@
+# The two warehouses every movement names, each with the manager who checks
+# the dispatches that leave it.
+records:
+  - key: leeds
+    fields:
+      name: Leeds
+      manager: '@user:sam.whitlow@copperleaf.example'
+      region: North
+      address: |
+        Unit 4, Canal Wharf
+        Leeds LS11 5PZ
+  - key: bristol
+    fields:
+      name: Bristol
+      manager: '@user:lena.marsh@copperleaf.example'
+      region: South West
+      address: |
+        Bay 2, Avonmeads Trade Park
+        Bristol BS2 0SP

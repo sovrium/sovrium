@@ -6,9 +6,10 @@
  */
 
 import { SELECT_OPTION_SOURCE_DEFAULT_LIMIT } from '@/domain/models/app/pages/components/component-types/form-controls/select-option-source'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
+import type { RunStatusTranslator } from '@/domain/models/app/pages/automation-run-status-language'
 import type { SelectSystemOptionSource } from '@/domain/models/app/pages/components/component-types/form-controls/select-option-source'
 import type { OptionItem } from '@/domain/models/app/pages/components/shared-schemas'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /**
  * Resolve a choice control's options from a SYSTEM read endpoint.
@@ -23,7 +24,7 @@ import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-obje
  *
  * ─── WHY THE ROWS ARE READ SERVER-SIDE ─────────────────────────────────────
  *
- * The caller's own credentials are borrowed for the read (`SystemRowsFetcher`),
+ * The caller's own credentials are borrowed for the read (`ReadEndpointRows`),
  * so a control never offers rows its reader could not see, and the endpoint
  * itself never reaches the client bundle — an admin endpoint in a serialised
  * island prop is exactly what rule S4 forbids, and would let a reader enumerate
@@ -36,6 +37,19 @@ import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-obje
  * falls back to `idKey` because a system row's identity is what an option
  * submits — a role picker declares `name` precisely because its identity is not.
  */
+
+/** What a system source is read and named through, for this request. */
+export interface SystemOptionReaders {
+  /**
+   * Server-side reader for a SYSTEM-backed option source, borrowing the
+   * caller's own credentials. Supplied by the route layer, which is where the
+   * request origin and cookies are known; absent (a unit test, a static build)
+   * a system source resolves to no options and the control still renders.
+   */
+  readonly fetchSystemRows?: ReadEndpointRows | undefined
+  /** The page language's reader of a `$t:` key a source's `valueLabels` names. */
+  readonly translate?: RunStatusTranslator | undefined
+}
 
 /** Envelope defaults, shared with every other rows consumer. */
 const DEFAULT_ROWS_KEY = 'items'
@@ -60,7 +74,7 @@ const MAX_RESOLVED_OPTIONS = 1000
  */
 export async function resolveSystemOptions(
   binding: SelectSystemOptionSource,
-  fetchSystemRows: SystemRowsFetcher | undefined
+  { fetchSystemRows, translate }: SystemOptionReaders
 ): Promise<readonly OptionItem[]> {
   if (fetchSystemRows === undefined) return []
 
@@ -73,10 +87,31 @@ export async function resolveSystemOptions(
   ).catch(() => [])
 
   const limit = Math.min(binding.limit ?? SELECT_OPTION_SOURCE_DEFAULT_LIMIT, MAX_RESOLVED_OPTIONS)
+  const nameOf = codeNamer(binding.valueLabels, translate)
   return rows
     .slice(0, limit)
     .map((row) => toOption(row, labelKey, valueKey))
     .filter((option): option is OptionItem => option !== undefined)
+    .map((option) => ({ ...option, label: nameOf(option.label) }))
+}
+
+/**
+ * The words an option shows for the code `labelKey` read, through the source's
+ * `valueLabels`: a `$t:` entry in the page's language, a literal entry as
+ * written. A code with no entry, or whose key the app does not translate, shows
+ * as itself. Render-only: the option's submitted value is never touched.
+ */
+function codeNamer(
+  valueLabels: Readonly<Record<string, string>> | undefined,
+  translate: RunStatusTranslator | undefined
+): (code: string) => string {
+  if (valueLabels === undefined) return (code) => code
+  return (code) => {
+    const entry = Object.hasOwn(valueLabels, code) ? valueLabels[code] : undefined
+    if (entry === undefined) return code
+    if (!entry.startsWith('$t:')) return entry
+    return translate?.(entry.slice('$t:'.length)) ?? code
+  }
 }
 
 /**

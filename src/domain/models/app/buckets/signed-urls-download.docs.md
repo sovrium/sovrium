@@ -2,6 +2,8 @@
 
 > Read access to exactly one stored path until a moment you choose: minted with a session, used without one.
 
+Mint a download URL with a session. It then works alone, anywhere, until it expires.
+
 ```http
 POST /api/buckets/documents/sign
 Content-Type: application/json
@@ -13,58 +15,32 @@ Cookie: <session>
 }
 ```
 
-The response carries the signed URL, its expiry and the operation. Hand the URL to a browser, an email template or a document renderer; it needs nothing else.
+`path` is the upload's key. `expiresIn` runs from 60 seconds to seven days, an hour by default.
 
-## The request
+```json
+{
+  "success": true,
+  "signedUrl": "https://app.example.com/api/buckets/documents/signed?path=…&op=download&expires=…&token=…",
+  "expiresAt": "2026-04-05T11:00:00Z",
+  "operation": "download"
+}
+```
 
-| Field       | Required | Default    | Notes                                               |
-| ----------- | -------- | ---------- | --------------------------------------------------- |
-| `path`      | yes      | —          | The storage key, exactly as the upload returned it  |
-| `expiresIn` | no       | `3600`     | Lifetime in seconds, from 60 to 604800 (seven days) |
-| `operation` | no       | `download` | `download` or `upload`                              |
+It cannot be revoked, so keep it short: a minute for a redirect, an hour for an email.
 
-## Outcomes
+:::details When signing or the URL fails
 
-| Situation                                | Result                                                                                                               |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A valid request                          | `200` with the URL and its expiry                                                                                    |
-| An out-of-range `expiresIn`              | `400`                                                                                                                |
-| A missing or empty path                  | `400`                                                                                                                |
-| No file at that path                     | `404`: a download token must reference real bytes                                                                    |
-| No session                               | `401`                                                                                                                |
-| A session lacking the signing permission | `404`. The batch form applies the same check to every download entry, so a caller refused here is refused there too. |
-| An unknown bucket                        | `404`                                                                                                                |
+- Signing answers `400` for an empty `path` or an `expiresIn` out of range, `401` with no session, and `404` with no signing permission, an unknown bucket or no file at that path.
+- Using the URL answers `403` once it expired, when any query parameter was edited, or when it is an upload URL. It answers `404` when the file was deleted meanwhile.
+- Changing the signing secret revokes every outstanding URL at once.
+- A raster image shows inline. An SVG, or a file whose content is not the image its name says, downloads. Adding a `file-preview` display to a download link by hand answers `403`.
 
-Note the existence check. Unlike upload signing, download signing refuses to mint a token for a path holding nothing, so a signed URL you are holding is a URL that resolved at least once.
+:::
 
-## Using it, and losing it
+## Images on a signed URL
 
-The URL resolves against the signed route, and three things can go wrong there.
-
-| At use time                                    | Result                       |
-| ---------------------------------------------- | ---------------------------- |
-| Within the window, signature intact            | `200` with the bytes         |
-| Past the expiry                                | `403`                        |
-| Any query parameter altered                    | `403`, a signature mismatch  |
-| An upload token used for a read                | `403`, an operation mismatch |
-| A valid token whose file was deleted meanwhile | `404`                        |
-
-Tokens are compared in constant time, so a near-miss leaks nothing through response timing. The `403` for expiry and the `403` for tampering are deliberately the same answer.
-
-### Choose the shortest window that works
-
-A signed URL **cannot be revoked individually**. Once minted it is valid until it expires, whatever happens to the user's session, role or account in the meantime.
-
-Sixty seconds for a redirect, an hour for an email link, and seven days only for something genuinely long-lived. The one global revocation is changing the signing secret, which invalidates every outstanding URL at once.
-
-## Transforms on a signed URL
-
-An image signed URL accepts transform parameters appended to it. The token covers the path, the operation and the expiry, **not** the transform query, so one signed URL serves any size.
+Transform parameters keep the URL valid.
 
 ```text
 <signedUrl>&width=200
 ```
-
-A raster image arrives with an inline disposition on this route, so it renders directly in an image tag. An SVG does not: it is forced to a download, because an inline SVG on your own origin can execute script.
-
-A PDF that a `file-preview` shows is framed through an address of its own, signed for that use only. It is served inline and may be framed by your app's own pages, still under a policy that runs nothing from the file. The Download and Open links of the same file keep the ordinary download: a forced download that no page may frame. The display is part of the signature, so adding it to a download link by hand gets a 403.

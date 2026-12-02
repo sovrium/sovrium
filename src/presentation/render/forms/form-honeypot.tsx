@@ -6,7 +6,7 @@
  */
 
 /**
- * When `antiSpam.honeypot: true`, render a conventionally-
+ * Every form renders a conventionally-
  * named hidden input (`_hp`) with all four invisibility markers — humans
  * cannot tab into it, see it, or have their password manager auto-fill it,
  * but a naive bot that fills every input will trigger the server-side

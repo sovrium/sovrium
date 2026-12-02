@@ -10,11 +10,11 @@
  * PostgreSQL.
  *
  * SQLite keeps the system and auth tables flat (`auth_user`,
- * `system_activity_logs`, and one unprefixed `audit_log`) where PostgreSQL
- * uses the `auth` and `system` schemas. A prefix rule would almost work and
- * that is the problem: `audit_log` already breaks it, and the next exception
- * would drop a table out of every restore without a sound. So every engine
- * table is named here, either mapped to its PostgreSQL table or skipped with
+ * `system_activity_logs`) where PostgreSQL uses the `auth` and `system`
+ * schemas. A prefix rule would almost work and that is the problem: a doubled
+ * underscore already breaks it (`system__admin_search_index`), and the next
+ * exception would drop a table out of every restore without a sound. So every
+ * engine table is named here, either mapped to its PostgreSQL table or skipped with
  * its reason, and `sqlite-to-postgres-table-map.test.ts` fails the build when
  * a table appears in either Drizzle schema without a verdict.
  *
@@ -25,10 +25,16 @@
 
 /** The PostgreSQL table, `schema.name`, for every SQLite engine table whose rows are copied. */
 export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
-  audit_log: 'public.audit_log',
   auth_account: 'auth.account',
+  auth_access_request: 'auth.access_request',
+  auth_invite_link: 'auth.invite_link',
+  auth_invite_link_invitation: 'auth.invite_link_invitation',
   auth_api_key: 'auth.api_key',
+  auth_api_key_tombstone: 'auth.api_key_tombstone',
   auth_device_code: 'auth.device_code',
+  auth_phone_code: 'auth.phone_code',
+  auth_phone_code_send: 'auth.phone_code_send',
+  auth_wallet_address: 'auth.wallet_address',
   auth_invitation: 'auth.invitation',
   auth_jwks: 'auth.jwks',
   auth_member: 'auth.member',
@@ -52,6 +58,7 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_activity_logs: 'system.activity_logs',
   system_admin_digest_snapshots: 'system.admin_digest_snapshots',
   system_ai_activity_logs: 'system.ai_activity_logs',
+  system_ai_agent_daily_usage: 'system.ai_agent_daily_usage',
   system_ai_chat_attachments: 'system.ai_chat_attachments',
   system_ai_compute_status: 'system.ai_compute_status',
   system_ai_conversations: 'system.ai_conversations',
@@ -59,10 +66,14 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_ai_facts: 'system.ai_facts',
   system_ai_field_cache: 'system.ai_field_cache',
   system_ai_knowledge_sources: 'system.ai_knowledge_sources',
+  system_ai_member_usage: 'system.ai_member_usage',
   system_ai_messages: 'system.ai_messages',
   system_ai_tool_calls: 'system.ai_tool_calls',
   system_analytics_events: 'system.analytics_events',
+  system_audit_log: 'system.audit_log',
   system_automation_approval_requests: 'system.automation_approval_requests',
+  system_automation_approval_tables: 'system.automation_approval_tables',
+  system_automation_approval_votes: 'system.automation_approval_votes',
   system_automation_definitions: 'system.automation_definitions',
   system_automation_delayed_steps: 'system.automation_delayed_steps',
   system_automation_digest_buckets: 'system.automation_digest_buckets',
@@ -70,14 +81,21 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_automation_pauses: 'system.automation_pauses',
   system_automation_run_refs: 'system.automation_run_refs',
   system_automation_run_steps: 'system.automation_run_steps',
+  system_automation_run_writes: 'system.automation_run_writes',
   system_automation_runs: 'system.automation_runs',
   system_automation_scheduled_jobs: 'system.automation_scheduled_jobs',
   system_automation_state: 'system.automation_state',
+  system_automation_unkept_runs: 'system.automation_unkept_runs',
+  system_booking_links: 'system.booking_links',
+  system_record_shares: 'system.record_shares',
   system_boot_ledger: 'system.boot_ledger',
   system_browser_sessions: 'system.browser_sessions',
   system_calendar_feed_tokens: 'system.calendar_feed_tokens',
   system_comment_read_state: 'system.comment_read_state',
+  system_config_applies: 'system.config_applies',
+  system_config_apply_runs: 'system.config_apply_runs',
   system_connection_app_tokens: 'system.connection_app_tokens',
+  system_connection_credential_requests: 'system.connection_credential_requests',
   system_connection_tokens: 'system.connection_tokens',
   system_connections: 'system.connections',
   system_design_system_shares: 'system.design_system_shares',
@@ -85,13 +103,19 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_email_suppressions: 'system.email_suppressions',
   system_file_storage_bytea: 'system.file_storage_bytea',
   system_file_storage_metadata: 'system.file_storage_metadata',
+  system_form_clocks: 'system.form_clocks',
+  system_form_openings: 'system.form_openings',
   system_form_submissions: 'system.form_submissions',
+  system_inbound_emails: 'system.inbound_emails',
   system_links: 'system.links',
   system_migration_log: 'system.migration_log',
   system_notification_preferences: 'system.notification_preferences',
   system_notifications: 'system.notifications',
+  system_owed_object_deletes: 'system.owed_object_deletes',
   system_read_state: 'system.read_state',
   system_record_comments: 'system.record_comments',
+  system_record_translations: 'system.record_translations',
+  system_replace_holds: 'system.replace_holds',
   system_search_index: 'system.search_index',
   system_search_indexes: 'system.search_indexes',
   system_signature_challenges: 'system.signature_challenges',
@@ -100,10 +124,12 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_signature_signers: 'system.signature_signers',
   system_signature_subjects: 'system.signature_subjects',
   system_sovrium_bootstrap_tokens: 'system.sovrium_bootstrap_tokens',
+  system_template_runs: 'system.template_runs',
   system_user_access: 'system.user_access',
   system_user_favorites: 'system.user_favorites',
   system_user_presence: 'system.user_presence',
   system_user_recent_items: 'system.user_recent_items',
+  system_user_view_state: 'system.user_view_state',
   system_webhook_configs: 'system.webhook_configs',
   system_webhook_deliveries: 'system.webhook_deliveries',
   system_webhook_outbox: 'system.webhook_outbox',
@@ -111,10 +137,12 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
 }
 
 /**
- * Engine tables whose rows are NOT copied, and why. Each reason is one of two:
- * the schema build already wrote the table's rows for the database it built
- * (copying them would collide on their ids or describe the wrong database), or
- * the table is a SQLite-only search structure PostgreSQL derives by itself.
+ * Engine tables whose rows are NOT copied, and why. Each reason is one of
+ * three: the schema build already wrote the table's rows for the database it
+ * built (copying them would collide on their ids or describe the wrong
+ * database), the table is a SQLite-only search structure PostgreSQL derives by
+ * itself, or its rows are writes in flight in the process that took the backup,
+ * which a restored install does not inherit.
  */
 export const SKIPPED_SQLITE_TABLES: Readonly<Record<string, string>> = {
   __drizzle_migrations: 'the migration journal: the schema build writes its own',
@@ -122,8 +150,31 @@ export const SKIPPED_SQLITE_TABLES: Readonly<Record<string, string>> = {
     'SQLite id counters: read to continue numbering, then represented by PostgreSQL sequences',
   system_schema_checksum: 'the config checksum: the schema build writes its own',
   system_migration_history: 'the config migration ledger: the schema build writes its own',
+  system_identity_stamp:
+    'the identity stamp: the schema build seeds its own row; the copy runs with triggers off and moves nothing, into a database built for it a moment before',
   system__admin_search_fts:
     'the SQLite full-text index of the admin search: PostgreSQL derives it from the copied rows',
+}
+
+/** The SQLite source's file catalog, whose claims a restore leaves behind. */
+export const FILE_CATALOG_SOURCE = 'system_file_storage_metadata'
+
+/** The rows of the file catalog a restore copies: every row but a claim. */
+const RESTORABLE_FILE_ROWS = "storage_provider NOT LIKE 'claim:%'"
+
+/**
+ * The rows a restore copies of the tables it copies only in part, keyed by
+ * SQLite table, each a condition over the SQLite row. A replace hold is copied
+ * only when it recorded its send: an unsent hold is a write in flight, which a
+ * restored install does not inherit, while a sent one is a debt, the only
+ * record that bytes sit at its key, and the restored install's first sweep
+ * owes that key unless a settled row holds it (`replace-hold.ts`). The file
+ * catalog's claims are left out the same way: an upload still in progress is
+ * not a file (`sqlite-to-postgres-uploads.ts`).
+ */
+export const COPIED_ROW_FILTERS: Readonly<Record<string, string>> = {
+  system_replace_holds: 'sent = 1',
+  [FILE_CATALOG_SOURCE]: RESTORABLE_FILE_ROWS,
 }
 
 /** PostgreSQL tables no SQLite table feeds, and why. */
@@ -165,6 +216,12 @@ export const isSqliteSearchStructure = (table: string): boolean => {
   )
 }
 
+/**
+ * Where the audit trail's rows go when a backup still holds the trail under
+ * its old, unprefixed name (`drizzle/audit-trail-relocation.ts`).
+ */
+export const LEGACY_AUDIT_TRAIL_TARGET = 'system.audit_log'
+
 /** One table's copy: its SQLite name and its PostgreSQL schema and name. */
 export interface TableCopy {
   readonly source: string
@@ -191,15 +248,25 @@ const splitQualified = (qualified: string): { readonly schema: string; readonly 
  * table or a search structure goes nowhere; any other table is one the config
  * declares and goes to `public` under its own name. A table with no target is
  * `unmapped`, which aborts the restore: its rows would otherwise be lost.
+ *
+ * `legacy` names where an engine table goes when the backup still holds it
+ * under a name it no longer has: a backup taken before the audit trail moved
+ * keeps it in `audit_log`, which only the table's shape tells from an app's
+ * table of that name ({@link LEGACY_AUDIT_TRAIL_TARGET}; the caller reads the
+ * shape).
  */
 export const planTableCopies = (
   sqliteTables: readonly string[],
-  targets: ReadonlySet<string>
+  targets: ReadonlySet<string>,
+  legacy: Readonly<Record<string, string>> = {}
 ): TableCopyPlan => {
   const candidates = sqliteTables
     .filter((table) => SKIPPED_SQLITE_TABLES[table] === undefined)
     .filter((table) => !isSqliteSearchStructure(table))
-    .map((source) => ({ source, qualified: ENGINE_TABLE_MAP[source] ?? `public.${source}` }))
+    .map((source) => ({
+      source,
+      qualified: legacy[source] ?? ENGINE_TABLE_MAP[source] ?? `public.${source}`,
+    }))
   return {
     copies: candidates
       .filter((candidate) => targets.has(candidate.qualified))

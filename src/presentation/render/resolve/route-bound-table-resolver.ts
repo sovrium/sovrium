@@ -9,6 +9,7 @@ import { resolveTranslationPattern } from '@/domain/models/app/languages/transla
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
 import {
   callerReaderFromSession,
+  noAuthReadPlan,
   tableReadPrincipal,
 } from '@/domain/models/app/tables/caller-record-gate-service'
 import {
@@ -18,7 +19,6 @@ import {
 } from '@/domain/models/app/tables/read-access-plan-service'
 import { recordTitleFields } from '@/domain/models/app/tables/record-title-service'
 import { tableLabelPlural } from '@/domain/models/app/tables/table-display-name-service'
-import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
 import { WRITE_ONLY_PRESENCE_LABELS } from '@/presentation/render/props/write-only-presence-labels'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -87,14 +87,16 @@ interface ResolutionContext {
  * by a half-rendered page whose earlier grids resolved fine.
  */
 export function resolveRouteBoundTables(
-  page: Page,
+  routedPage: Page,
   app: App,
   request: Omit<ResolutionContext, 'app'>
 ): RouteBoundTableResolution {
+  const declared = new Set((app.tables ?? []).map((table) => table.name))
+  const page = withRouteBoundPageTable(routedPage, declared, request)
+  if (page === 'not-found') return page
   const { components } = page
   if (!components || components.length === 0) return page
 
-  const declared = new Set((app.tables ?? []).map((table) => table.name))
   const params = collectRouteBoundParams(components)
   const bound = params.map((param) => request.routeParams[param] ?? '')
   if (request.admitUndeclared !== true && bound.some((name) => !declared.has(name)))
@@ -103,6 +105,25 @@ export function resolveRouteBoundTables(
 
   const resolved = mapNodes(components, { ...request, app, tableParams: new Set(params) })
   return { ...page, components: resolved as Page['components'] }
+}
+
+/**
+ * The page's own record binding made concrete: `dataSource.table: $param.table`
+ * becomes the table the address names, so the page reads that table's record
+ * as it reads a named table's. A segment naming no declared table is the
+ * page's 404, the same answer an unknown grid table and a missing record give.
+ */
+function withRouteBoundPageTable(
+  page: Page,
+  declared: ReadonlySet<string>,
+  request: Omit<ResolutionContext, 'app'>
+): Page | 'not-found' {
+  const { dataSource } = page as { readonly dataSource?: Readonly<Record<string, unknown>> }
+  const ref = normalizeRouteParamRef(dataSource?.['table'])
+  if (dataSource === undefined || ref === undefined) return page
+  const table = request.routeParams[ref.name] ?? ''
+  if (request.admitUndeclared !== true && !declared.has(table)) return 'not-found'
+  return { ...page, dataSource: { ...dataSource, table } } as Page
 }
 
 /** Every route param a table binding names (`table` for `$param.table`), anywhere in the tree. */
@@ -303,13 +324,14 @@ function linkLabelOf(
 /**
  * A write-only field's column: it shows whether a value is set — the cell the
  * grid fills from the record's `_writeOnly` block — and offers no edit, sort
- * or filter, since the value is no one's to read.
+ * or filter, since the value is no one's to read. `_unordered` is the
+ * server-derived mark the grid reads for that (`columnCompares`), never an
+ * authorable key.
  */
 const presenceColumn = (field: string): Readonly<Record<string, unknown>> => ({
   field,
   editable: false,
-  sortable: false,
-  filterable: false,
+  _unordered: true,
   valueLabels: { true: WRITE_ONLY_PRESENCE_LABELS.set, false: WRITE_ONLY_PRESENCE_LABELS.unset },
 })
 
@@ -323,18 +345,17 @@ function columnFields(
   ctx: ResolutionContext
 ): { readonly names: readonly string[]; readonly presence: ReadonlySet<string> } | undefined {
   const names = table.fields.map((field) => field.name)
-  // No auth configured → the full-access model, matching every other read gate.
-  if (!ctx.app.auth) {
-    return { names, presence: new Set(writeOnlyFieldNames(ctx.app, table.name)) }
-  }
-
-  const plan = buildReadAccessPlan({
-    app: ctx.app,
-    table: table as TableLike,
-    principal: tableReadPrincipal(table, callerReaderFromSession(ctx.session, ctx.app)),
-    policy: CANONICAL_READ_POLICY,
-  })
-  if (!plan.allowed) return undefined
+  // No auth configured → the plan of a visitor with no session, matching every
+  // other read gate (the mounted console's full access).
+  const plan = ctx.app.auth
+    ? buildReadAccessPlan({
+        app: ctx.app,
+        table: table as TableLike,
+        principal: tableReadPrincipal(table, callerReaderFromSession(ctx.session, ctx.app)),
+        policy: CANONICAL_READ_POLICY,
+      })
+    : noAuthReadPlan(ctx.app, table as TableLike)
+  if (plan === undefined || !plan.allowed) return undefined
   const shown = (name: string) =>
     !plan.restrictedColumns.has(name) || plan.presenceColumns.has(name)
   return { names: names.filter(shown), presence: plan.presenceColumns }

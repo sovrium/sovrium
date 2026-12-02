@@ -18,11 +18,20 @@ import {
   oauthClients as authOauthClientsPg,
   oauthAccessTokens as authOauthAccessTokensPg,
   oauthClientResources as authOauthClientResourcesPg,
+  apiKeys as authApiKeysPg,
+  passkeys as authPasskeysPg,
 } from '@/infrastructure/auth/better-auth/schema'
 import { activeDialectKind } from './active-dialect'
 import { formSubmissions as formSubmissionsPg } from './schema/form-submissions'
-import { fileStorageMetadata as fileStorageMetadataPg } from './schema/storage'
+import { identityStamp as identityStampPg } from './schema/identity-stamp'
+import {
+  fileStorageMetadata as fileStorageMetadataPg,
+  owedObjectDeletes as owedObjectDeletesPg,
+  replaceHolds as replaceHoldsPg,
+} from './schema/storage'
+import { apiKeys as authApiKeysSqlite } from './schema-sqlite/auth-api-key-tables'
 import { oauthClientResources as authOauthClientResourcesSqlite } from './schema-sqlite/auth-oauth-resource-tables'
+import { passkeys as authPasskeysSqlite } from './schema-sqlite/auth-passkey-tables'
 import {
   users as authUsersSqlite,
   sessions as authSessionsSqlite,
@@ -36,7 +45,12 @@ import {
   oauthAccessTokens as authOauthAccessTokensSqlite,
 } from './schema-sqlite/auth-tables'
 import { formSubmissions as formSubmissionsSqlite } from './schema-sqlite/form-submissions'
-import { fileStorageMetadata as fileStorageMetadataSqlite } from './schema-sqlite/storage'
+import { identityStamp as identityStampSqlite } from './schema-sqlite/identity-stamp'
+import {
+  fileStorageMetadata as fileStorageMetadataSqlite,
+  owedObjectDeletes as owedObjectDeletesSqlite,
+  replaceHolds as replaceHoldsSqlite,
+} from './schema-sqlite/storage'
 
 /** The dialect the per-call selectors resolve against, read once from the environment. */
 const dialectMemo = new Map<'dialect', 'postgres' | 'sqlite'>()
@@ -165,6 +179,20 @@ export const fileStorageMetadataTable = (): typeof fileStorageMetadataPg =>
   resolveDialectSchema(fileStorageMetadataPg, fileStorageMetadataSqlite)
 
 /**
+ * The `system.owed_object_deletes` (PostgreSQL) / `system_owed_object_deletes`
+ * (SQLite) table for the active dialect: the keys whose bytes are owed a delete.
+ */
+export const owedObjectDeletesTable = (): typeof owedObjectDeletesPg =>
+  resolveDialectSchema(owedObjectDeletesPg, owedObjectDeletesSqlite)
+
+/**
+ * The `system.replace_holds` (PostgreSQL) / `system_replace_holds` (SQLite)
+ * table for the active dialect: the keys a replacing write in flight holds.
+ */
+export const replaceHoldsTable = (): typeof replaceHoldsPg =>
+  resolveDialectSchema(replaceHoldsPg, replaceHoldsSqlite)
+
+/**
  * The Better Auth `user` (`auth.user` / `auth_user`) Drizzle table object for
  * the active dialect.
  *
@@ -173,6 +201,10 @@ export const fileStorageMetadataTable = (): typeof fileStorageMetadataPg =>
  * (e.g. the admin-bootstrap email-verification update) need the dialect-correct
  * object too — otherwise they emit `auth.user`, which does not exist on SQLite.
  */
+/** The one-row identity stamp (`system.identity_stamp`, `system_identity_stamp` on SQLite). */
+export const identityStampTable = (): typeof identityStampPg =>
+  resolveDialectSchema(identityStampPg, identityStampSqlite)
+
 export const authUsersTable = (): typeof authUsersPg =>
   resolveDialectSchema(authUsersPg, authUsersSqlite)
 
@@ -267,3 +299,17 @@ export const authOauthAccessTokensTable = (): typeof authOauthAccessTokensPg =>
  */
 export const authOauthClientResourcesTable = (): typeof authOauthClientResourcesPg =>
   resolveDialectSchema(authOauthClientResourcesPg, authOauthClientResourcesSqlite)
+
+/**
+ * The API-key plugin's `api_key` (`auth.api_key` / `auth_api_key`) Drizzle
+ * table object for the active dialect. Same rationale as {@link authUsersTable}.
+ */
+export const authApiKeysTable = (): typeof authApiKeysPg =>
+  resolveDialectSchema(authApiKeysPg, authApiKeysSqlite)
+
+/**
+ * The passkey plugin's `passkey` (`auth.passkey` / `auth_passkey`) Drizzle
+ * table object for the active dialect. Same rationale as {@link authUsersTable}.
+ */
+export const authPasskeysTable = (): typeof authPasskeysPg =>
+  resolveDialectSchema(authPasskeysPg, authPasskeysSqlite)

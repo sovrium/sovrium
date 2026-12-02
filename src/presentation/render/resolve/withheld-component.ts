@@ -14,6 +14,9 @@
  * options, every field of a drawer with its type. Those props are written into
  * the page, so over a table the records API refuses the visitor the component
  * is WITHHELD: it leaves the page entirely, island and configuration alike.
+ * A map, a tree, a list (with its item template), a record picker, a message
+ * stream and a form editing one record are withheld for the same reason: each
+ * names the table, its fields or the labels of their options.
  *
  * A KPI keeps its card. Its label is the author's words, not the table's, and
  * a public KPI whose visitor cannot read the records still shows its label and
@@ -33,8 +36,12 @@ import type { Component } from '@/domain/models/app/pages/components'
 /** The marker a withheld component carries from the resolver to the renderer. */
 export const READ_WITHHELD_MARKER = '_readWithheld'
 
-/** The record components whose island would carry the table's shape. */
-const WITHHELD_TYPES: ReadonlySet<string> = new Set([
+/**
+ * The record components whose island reads its own rows and is built from the
+ * table's declaration: through one of the table's views, the view's route
+ * decides what they serve (`readsThroughDeclaredView`).
+ */
+const ISLAND_READ_TYPES: ReadonlySet<string> = new Set([
   'kanban',
   'event-calendar',
   'gallery',
@@ -45,9 +52,43 @@ const WITHHELD_TYPES: ReadonlySet<string> = new Set([
   'kpi',
 ])
 
-/** True for a type that is withheld, rather than emptied, over an unreadable table. */
+/** The other bound components whose drawing names the table it is bound to. */
+const TABLE_NAMING_TYPES: ReadonlySet<string> = new Set([
+  'map',
+  'tree',
+  'list',
+  'record-picker',
+  'message-scroller',
+])
+
+/** True for a record component whose island reads its own rows ({@link ISLAND_READ_TYPES}). */
+export function readsRowsThroughIsland(component: Component): boolean {
+  return ISLAND_READ_TYPES.has(component.type)
+}
+
+/**
+ * True for a form editing one record: bound to one record with no action of
+ * its own (the renderer turns it into an update form), or whose `crud` action
+ * updates. A sign-in or sign-up form, and a form that creates, are not.
+ */
+export function isRecordEditForm(component: Component): boolean {
+  if (component.type !== 'form') return false
+  const { action, dataSource } = componentFields(component)
+  if (action === undefined) return keyOf(dataSource, 'mode') === 'single'
+  return keyOf(action, 'type') === 'crud' && keyOf(action, 'operation') === 'update'
+}
+
+/**
+ * True for a component that is withheld, rather than emptied, over an
+ * unreadable table: every bound component but a grid, which keeps its empty
+ * frame, and the components naming nothing of the table they read.
+ */
 export function isWithheldOverUnreadableTable(component: Component): boolean {
-  return WITHHELD_TYPES.has(component.type)
+  return (
+    readsRowsThroughIsland(component) ||
+    TABLE_NAMING_TYPES.has(component.type) ||
+    isRecordEditForm(component)
+  )
 }
 
 /** The author's `data-testid`, the one prop a withheld KPI card keeps. */
@@ -98,9 +139,10 @@ export function isReadWithheld(node: unknown): boolean {
  * records API refuses them, and offered its toolbar. Without a `dataSource` the
  * renderer takes the static branch, which emits none of that.
  *
- * A board, a calendar, a gallery, a chart, a timeline, a drawer and a KPI are
- * withheld instead ({@link withheldComponent}): their islands are built from the
- * table's declaration, so they leave the page — a KPI keeping its label.
+ * A board, a calendar, a gallery, a chart, a timeline, a drawer, a map, a tree,
+ * a list, a record picker, a message stream, an edit form and a KPI are
+ * withheld instead ({@link withheldComponent}): their drawing names the table,
+ * so they leave the page — a KPI keeping its label.
  */
 export function emptyDataBoundComponent(component: Component): Component {
   if (isWithheldOverUnreadableTable(component)) return withheldComponent(component)

@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import {
   mayRunManualAutomation,
@@ -16,6 +17,7 @@ import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-s
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { judgePress } from './judge-press'
 import { loadPausedAutomationNames } from './paused-automation-names'
+import { manualRevealOf, withCallerLedger } from './run/manual-reveal'
 import {
   executeAutomationRun,
   resolveAutomationId,
@@ -24,6 +26,7 @@ import {
   type RunAutomationResult,
 } from './run-automation'
 import type { TriggerData } from './resolve-trigger-data'
+import type { SelfCallInheritance } from './run/step-context'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { PressReference } from '@/domain/models/api/automations/automations'
 import type { App } from '@/domain/models/app'
@@ -76,6 +79,39 @@ const withInputFromBody = (triggerData: TriggerData): TriggerData => {
 }
 
 /**
+ * What a hand start inherits past its role check: its starter reads the fields
+ * the trigger names as stored, and a start a request the app sent to itself
+ * asked for records the asking run as its relay and shares its chain's ledger.
+ */
+const handStartInheritance = (
+  trigger: Trigger,
+  start: {
+    readonly userId: string | undefined
+    readonly overMcp: boolean
+    readonly selfCall: SelfCallInheritance | undefined
+  }
+) => ({
+  ...selfCallHandOver(start.selfCall),
+  ...withCallerLedger(
+    manualRevealOf(trigger, start.userId, start.overMcp ? 'mcp' : undefined),
+    start.selfCall?.writeOnly
+  ),
+})
+
+/**
+ * What a hand start a run asked for owes the asking run and the erasure index,
+ * as a webhook started so owes it: the asking run as its relay, what it had
+ * read when it asked, and its refs handed back when it waits for the answer.
+ * Read by every hand start: the trigger route, the MCP tool and a page press.
+ */
+export const selfCallHandOver = (selfCall: SelfCallInheritance | undefined) => ({
+  ...(selfCall?.relay === undefined ? {} : { relay: selfCall.relay }),
+  ...(selfCall?.fedReads === undefined ? {} : { fedReads: selfCall.fedReads }),
+  ...(selfCall?.handRefsTo === undefined ? {} : { handRefsTo: selfCall.handRefsTo }),
+  ...(selfCall?.handsRefsBack === undefined ? {} : { handsRefsBack: selfCall.handsRefsBack }),
+})
+
+/**
  * Options bag for {@link runManualAutomation}. Mirrors the webhook entry
  * point but adds `userRole` for permission gating against the trigger's
  * `requiredRole` (default `'admin'`).
@@ -108,10 +144,18 @@ export interface RunManualAutomationOptions {
    * agent chat — is not judged by them.
    */
   readonly press?: PressReference
+  /** The start came from an MCP tool: a reveal's audit entry says `mcp` (else `api`). */
+  readonly overMcp?: boolean
   /** Told the run's id once its `'queued'` row lands (`ExecuteAutomationRunInput.onPersisted`). */
   readonly onPersisted?: (runId: string) => void
   /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
   readonly onAdmitted?: (runId: string) => void
+  /**
+   * A start a request the app sent to itself asked for: the asking run's
+   * depths, the asking run as its relay, and the asking chain's write-only
+   * ledger, as a webhook started that way inherits them.
+   */
+  readonly selfCall?: SelfCallInheritance
 }
 
 /**
@@ -134,8 +178,10 @@ export const runManualAutomation = ({
   userId,
   byName = false,
   press,
+  overMcp = false,
   onPersisted,
   onAdmitted,
+  selfCall,
 }: RunManualAutomationOptions): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
@@ -164,6 +210,9 @@ export const runManualAutomation = ({
 
     const automationId = yield* resolveAutomationId(name, automation)
     return yield* executeAutomationRun({
+      // A start a request the app sent to itself asked for is one call level deeper
+      // than the asking run and keeps its place in the chain of record events.
+      ...(yield* InProcessDepths),
       name,
       automation,
       trigger,
@@ -174,6 +223,7 @@ export const runManualAutomation = ({
       userId,
       // A manual trigger is always a person's gesture: its record actions write as them.
       startedByHand: true,
+      ...handStartInheritance(trigger, { userId, overMcp, selfCall }),
       ...(onPersisted === undefined ? {} : { onPersisted }),
       ...(onAdmitted === undefined ? {} : { onAdmitted }),
     })

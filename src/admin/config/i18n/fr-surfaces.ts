@@ -128,7 +128,7 @@ export default {
   'admin.footprint.graded': 'Réponses notées',
   'admin.footprint.uptime': 'Temps de fonctionnement',
   'admin.forms.completion': 'Taux de complétion',
-  'admin.forms.exportCsv': 'Exporter en CSV',
+  'admin.forms.exportCsv': 'Télécharger une copie',
   'admin.forms.inbox': 'Boîte de réception',
   'admin.forms.insights': 'Analyses',
   'admin.forms.none': 'Aucun formulaire',
@@ -137,7 +137,7 @@ export default {
   'admin.forms.noneYet':
     'Aucune réponse pour l’instant. Seules les réponses envoyées par le formulaire apparaissent ici.',
   'admin.forms.received': 'Reçue',
-  'admin.forms.search': 'Chercher des réponses',
+  'admin.forms.search': 'Trouver une réponse',
   'admin.forms.submissions': 'Réponses',
   'admin.organisation.narrowings.region': 'Restrictions déclarées d’une autorisation',
   'admin.organisation.narrowings.whole':
@@ -151,7 +151,7 @@ export default {
   'admin.organisation.reach.none': 'Aucune relation.',
   'admin.organisation.reach.noneBody':
     'Rien dans cette app n’accorde quoi que ce soit à qui que ce soit : aucun rôle ni équipe n’atteint une table, une page, un formulaire ou un bucket, personne n’a de rôle, et aucune automatisation n’a d’étape.',
-  'admin.organisation.onePrincipal': '1 principal',
+  'admin.organisation.onePrincipal': '1 personne',
   'admin.organisation.critical': 'Critique',
   'admin.organisation.warning': 'Avertissement',
   'admin.organisation.notice': 'Information',
@@ -189,6 +189,7 @@ export default {
   'admin.users.changeGroups': 'Changer les groupes',
   'admin.users.changeRole': 'Changer le rôle',
   'admin.users.groupsUpdated': 'Groupes mis à jour',
+  'admin.users.exportData': 'Exporter les données',
   'admin.users.roleUpdated': 'Rôle mis à jour',
   'admin.users.banMessage':
     'La personne est déconnectée dès maintenant et ne peut plus se connecter tant que tu ne lèves pas le bannissement.',
@@ -216,7 +217,7 @@ export default {
   'admin.users.invite.resend': 'Renvoyer',
   'admin.users.invite.revokeConfirm': 'Révoquer cette invitation ?',
   'admin.users.invite.revokeAffirm': 'Révoquer l’invitation',
-  'admin.users.search': 'Chercher des utilisateurs',
+  'admin.users.search': 'Trouver une personne',
   'admin.users.invite.revokeMessage':
     'Le lien déjà envoyé cesse de fonctionner immédiatement. Tu pourras réinviter cette personne ensuite.',
   'admin.decisions.noMatch': 'Aucune décision ne correspond à « {query} »',
@@ -266,27 +267,27 @@ export default {
   'admin.footprint.by.unavailable': 'Indisponible',
   'admin.footprint.source.explicit': 'Défini par toi',
   'admin.footprint.source.default': 'Défaut de la plateforme',
-  'admin.organisation.legend.holds': 'Détient',
-  'admin.organisation.legend.reaches': 'Atteint',
-  'admin.organisation.legend.writes': 'Écrit',
-  'admin.organisation.legend.duplicates': 'Chemins en double',
+  'admin.organisation.legend.holds': 'Rôles et équipes',
+  'admin.organisation.legend.reaches': 'Peut atteindre',
+  'admin.organisation.legend.writes': 'Peut modifier',
+  'admin.organisation.legend.duplicates': 'Atteint plusieurs fois',
   'admin.organisation.legend.sourceTarget': 'Source et cible',
   'admin.organisation.legend.permits': 'Permet',
-  'admin.organisation.legend.route': 'Chemin',
+  'admin.organisation.legend.route': 'Voie',
   'admin.organisation.legend.holdsDetail':
-    'Le nombre de rôles et d’équipes de ce principal. Le palier ouvert n’est pas compté — personne ne détient *, c’est ce qui le rend ouvert.',
+    'Le nombre de rôles et d’équipes dont il fait partie. Tout le monde n’est pas compté : il couvre n’importe qui, donc personne ne le détient.',
   'admin.organisation.legend.reachesDetail':
-    'Le nombre de ressources distinctes atteintes par ces rôles et équipes. Chaque ressource compte une fois, quel que soit le nombre de chemins qui y mènent.',
+    'Le nombre de tables, pages, formulaires et autres ressources qu’il atteint par ces rôles et équipes. Chacune compte une fois, quel que soit le nombre de voies qui y mènent.',
   'admin.organisation.legend.writesDetail':
-    'Combien d’entre elles il peut modifier — créer, mettre à jour, supprimer ou écrire. Une lecture n’est pas une écriture, l’accès au modèle non plus.',
+    'Combien d’entre elles il peut modifier : créer, mettre à jour, supprimer ou écrire. Lire n’est pas modifier, l’accès au modèle non plus.',
   'admin.organisation.legend.duplicatesDetail':
-    'Combien il en atteint par plus d’un rôle ou d’une équipe. Ce n’est pas une faute : c’est pourquoi révoquer une autorisation peut laisser l’accès en place.',
+    'Combien il en atteint par plus d’un rôle ou d’une équipe. Ce n’est pas une faute : c’est pourquoi retirer une autorisation peut laisser l’accès en place.',
   'admin.organisation.legend.sourceTargetDetail':
-    'Noms affichés — une personne, un rôle, une équipe, une table, une page, un formulaire, ou Tout le monde pour le palier *. Le nom ne dit pas de quel type il s’agit ; la Matrice regroupe ses lignes par famille et le dit.',
+    'Qui et quoi chaque relation relie : une personne, un rôle, une équipe, une table, une page, un formulaire, ou Tout le monde. Le nom ne dit pas de quel type il s’agit ; la Matrice regroupe ses lignes par type.',
   'admin.organisation.legend.permitsDetail':
-    'R lecture · C création · U mise à jour · D suppression · W écriture · AI accès au modèle. Vide quand la relation n’est pas une autorisation — une appartenance confère un rôle, elle ne permet rien par elle-même.',
+    'R lecture · C création · U mise à jour · D suppression · W écriture · AI accès au modèle. Un tiret (—) signifie que la relation n’est pas une autorisation : une appartenance donne un rôle, elle ne permet rien par elle-même.',
   'admin.organisation.legend.routeDetail':
-    'Palier ouvert signifie que l’autorisation est atteinte via * — n’importe qui, connecté ou non. Vide signifie qu’elle est atteinte via un rôle ou une équipe nommés, ou que la relation n’est pas une autorisation.',
+    'Tout le monde signifie que l’accès est ouvert à n’importe qui, connecté ou non. Un tiret (—) signifie qu’il passe par un rôle ou une équipe nommés, ou que la relation n’est pas une autorisation.',
   'admin.welcome.suggest.failed': 'Qu’est-ce qui a échoué depuis le démarrage de cette instance ?',
   'admin.welcome.suggest.unset': 'Quelles variables obligatoires ne sont pas définies ?',
   'admin.welcome.suggest.declares': 'Que déclare cette app ?',

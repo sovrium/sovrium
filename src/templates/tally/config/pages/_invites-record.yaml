@@ -1,0 +1,10 @@
+# One invite opened in place: the signup it is for, its wave, its status and
+# the day it went out. `?record=new` (or the toolbar's New button) opens it
+# empty, to invite a signup from the To invite list.
+type: sheet
+id: invites-record
+title: Invite in $record.wave
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: invites

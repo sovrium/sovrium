@@ -24,6 +24,7 @@
  */
 
 import { Effect, Layer } from 'effect'
+import { depthsOf } from '@/application/ports/services/app-self-dispatch'
 import { countActiveAdmins } from '@/application/use-cases/auth/count-admins'
 import { readUserRoleById } from '@/application/use-cases/auth/get-user-role'
 import { accountRemovalRefusal } from '@/application/use-cases/auth/last-admin-rail'
@@ -31,9 +32,12 @@ import { readUserBannedById } from '@/application/use-cases/auth/read-user-ban-s
 import {
   recordAccountDeletionRequest,
   recordBan,
+  recordGuestAccountUpgrade,
+  recordPhoneNumberConfirmed,
   recordImpersonation,
   recordPasswordSet,
   recordRoleChange,
+  recordSessionsReplaced,
   recordUnban,
 } from '@/application/use-cases/auth/record-user-acts'
 import { triggerAuthEventAutomations } from '@/application/use-cases/automations/trigger-auth-event'
@@ -43,6 +47,7 @@ import { AuditLogRepositoryLive } from '@/infrastructure/database/repositories/a
 import { AuthRepositoryLive } from '@/infrastructure/database/repositories/auth/auth-repository-live'
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnDomain, type DomainContext } from './domain-runtime'
+import { selfRequestMarkInScope } from './self-request-handler'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -104,12 +109,22 @@ export const makeAuthHookPolicies = (
     recordUnban: (input) =>
       run(recordUnban({ author: { kind: 'user', userId: input.adminId }, userId: input.userId })),
     recordPasswordSet: (input) => run(recordPasswordSet(input)),
+    recordSessionsReplaced: (input) => run(recordSessionsReplaced(input)),
     refuseAccountRemoval: (userId, app) => run(accountRemovalRefusal(userId, app)),
     recordAccountDeletionRequest: (userId) => run(recordAccountDeletionRequest(userId)),
+    recordGuestAccountUpgrade: (userId) => run(recordGuestAccountUpgrade(userId)),
+    recordPhoneNumberConfirmed: (userId, replaced) =>
+      run(recordPhoneNumberConfirmed(userId, replaced)),
     dispatchAuthEvent: (input) =>
       domainContext === undefined
         ? Promise.resolve()
-        : runOnDomain(domainContext, triggerAuthEventAutomations(input)).catch((err: unknown) => {
+        : runOnDomain(
+            domainContext,
+            // Read while the hook runs inside the in-process call that fired it:
+            // the run starts at that request's depths, as a webhook's run does.
+            // Nothing on the user row or the request sets them.
+            triggerAuthEventAutomations({ ...input, ...depthsOf(selfRequestMarkInScope()) })
+          ).catch((err: unknown) => {
             // Swallowed on purpose: an automation must never fail the sign-in,
             // sign-out or reset it reacts to. The cause is logged for the operator.
             logError('[automation:auth-event] auth-event dispatch failed', err)

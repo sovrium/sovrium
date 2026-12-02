@@ -21,8 +21,8 @@ import {
   buildCommentThreadIslandProps,
   resolveTableCommentsConfig,
 } from './social-components-helpers'
-import type { ComponentDispatchConfig } from './component-dispatch-config'
 import type { ReplySummaryView } from '../resolve/conversation-extras'
+import type { ComponentDispatchConfig } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
 /** How the last reply's time reads, in the page locale, in UTC as a turn's time does. */
@@ -50,11 +50,11 @@ const threadProps = (summary: ReplySummaryView, config: ComponentDispatchConfig)
       placeholder: resolveInterpreterString('comments.placeholder', currentLang, languages),
       table: summary.tableName,
       recordId: summary.recordId,
-      refreshMode: 'none',
     },
     elementProps: {},
     session,
     threading: resolveTableCommentsConfig(summary.tableName, tables).threading,
+    ...(summary.canComment === undefined ? {} : { canComment: summary.canComment }),
     uiStrings: resolveInterpreterStringOverrides(
       ['comments.', 'form.saving', 'form.deleting'],
       currentLang,

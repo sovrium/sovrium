@@ -12,12 +12,13 @@ import {
   type StoredNestedStep,
 } from '../run/nested-step-record'
 import { withMetadataOf, withStepMetadata, type StepMetadataMap } from '../run/step-metadata'
+import { jumpTargetOf } from './flow'
 import { laterResponse } from './response-precedence'
 import { parkedAt, resumedWaitOutput } from './run-park'
-import type { LoopScope } from './loop-scope'
-import type { ActionOutcome, NestedStepInvoker } from './shared'
 import type { RenderedActionProps } from '../run/render-action-props'
 import type { ExecutedStep } from '../run/types'
+import type { LoopScope } from './loop-scope'
+import type { ActionOutcome, NestedStepInvoker } from './shared'
 import type { ResumeFrame } from '@/domain/models/app/automations/run-resume-cursor-service'
 
 /**
@@ -68,7 +69,8 @@ export const EMPTY_SEQUENCE: SequenceRun = {
 const isTolerated = (action: Readonly<Record<string, unknown>>, outcome: ActionOutcome) =>
   outcome.status === 'failure' &&
   action['continueOnError'] === true &&
-  outcome.cancelRun === undefined
+  outcome.cancelRun === undefined &&
+  outcome.runCeiling === undefined
 
 /** True when this outcome ends the sequence it ran in. */
 const endsSequence = (action: Readonly<Record<string, unknown>>, outcome: ActionOutcome) =>
@@ -110,6 +112,8 @@ export interface SequenceResume {
   readonly prior: readonly StoredNestedStep[]
   /** When the run resumed (ISO 8601). */
   readonly resumedAt: string
+  /** What a resolved approval answers, read by its step in place of the wait's output. */
+  readonly answer?: Readonly<Record<string, unknown>>
 }
 
 type SequenceInput = {
@@ -135,8 +139,14 @@ const runOne = async (
   extra: { readonly index: number; readonly resume?: Parameters<NestedStepInvoker>[0]['resume'] }
 ): Promise<SequenceRun> => {
   const reads = { ...input.previousSteps, ...withStepMetadata(run.outputs, run.metadata) }
-  const { props, refusal, authored, templateVars, handlerFills } = input.fillProps(action, reads)
-  const refused = refusal === undefined ? {} : { refusal }
+  const { props, refusal, authored, templateVars, handlerFills, recordedProps } = input.fillProps(
+    action,
+    reads
+  )
+  const refused = {
+    ...(refusal === undefined ? {} : { refusal }),
+    ...(recordedProps === undefined ? {} : { recordedProps }),
+  }
   const asWritten = {
     ...(authored === true ? { authored } : {}),
     ...(handlerFills === true ? { handlerFills } : {}),
@@ -149,13 +159,41 @@ const runOne = async (
   return settle(run, action, outcome, extra.index)
 }
 
-/** Run `actions` from position `from` on, each once, stopping at the first that ends the sequence. */
-const runFrom = (input: SequenceInput, start: Promise<SequenceRun>, from: number) =>
-  input.actions.slice(from).reduce<Promise<SequenceRun>>(async (prev, action, offset) => {
-    const run = await prev
-    if (run.halt !== undefined) return run
-    return runOne(input, run, action, { index: from + offset })
-  }, start)
+/**
+ * The position a step just run sends the sequence back to: the earlier step of
+ * THIS sequence a `flow/goto` it recorded jumped to, or `undefined` to go on.
+ */
+const jumpedTo = (
+  input: SequenceInput,
+  action: Readonly<Record<string, unknown>>,
+  index: number,
+  run: SequenceRun
+): number | undefined => {
+  const recorded = run.steps.at(-1)
+  if (run.halt !== undefined || recorded?.status !== 'success') return undefined
+  const target = jumpTargetOf(action, recorded.output)
+  if (target === undefined) return undefined
+  const position = input.actions.findIndex((candidate) => candidate['name'] === target)
+  return position >= 0 && position < index ? position : undefined
+}
+
+/**
+ * Run `actions` from position `from` on, stopping at the first that ends the
+ * sequence. A `flow/goto` that jumped sends the cursor back to the earlier step
+ * it names; the run's timeout and the jump's own bound keep it finite.
+ */
+const runFrom = async (
+  input: SequenceInput,
+  start: Promise<SequenceRun>,
+  from: number
+): Promise<SequenceRun> => {
+  const run = await start
+  const action = input.actions[from]
+  if (run.halt !== undefined || action === undefined) return run
+  const next = await runOne(input, run, action, { index: from })
+  const back = jumpedTo(input, action, from, next)
+  return runFrom(input, Promise.resolve(next), back ?? from + 1)
+}
 
 /**
  * Run `actions` in order through `runNested`. Each action's props are filled
@@ -199,7 +237,7 @@ const resumeSequence = async (input: SequenceInput, resume: SequenceResume) => {
   }
   const before = priorRun(resume.prior.slice(0, anchor))
   if (inner.length === 0) {
-    const output = resumedWaitOutput(action, paused.output, resume.resumedAt)
+    const output = resume.answer ?? resumedWaitOutput(action, paused.output, resume.resumedAt)
     const step = { ...executedFromStored(paused), output }
     const resumed = settle(
       before,
@@ -214,6 +252,7 @@ const resumeSequence = async (input: SequenceInput, resume: SequenceResume) => {
     inner,
     prior: { output: paused.output, nested: paused },
     resumedAt: resume.resumedAt,
+    ...(resume.answer === undefined ? {} : { answer: resume.answer }),
   }
   const reentered = runOne(input, before, action, { index: position, resume: container })
   return runFrom(input, reentered, position + 1)
@@ -234,6 +273,10 @@ export const haltedOutcome = (
   // A resumed container whose configuration changed cancels the whole run.
   if (halt.cancelRun !== undefined) {
     return { ...carried, status: 'failure', error: halt.cancelRun, cancelRun: halt.cancelRun }
+  }
+  // The run reached its step ceiling: it fails with that, whatever the container tolerates.
+  if (halt.runCeiling !== undefined) {
+    return { ...carried, status: 'failure', error: halt.runCeiling, runCeiling: halt.runCeiling }
   }
   if (halt.status === 'failure') return undefined
   if (halt.status === 'filtered') return { ...carried, status: 'filtered' }

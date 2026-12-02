@@ -162,12 +162,12 @@ detect_platform() {
     Linux) OS="linux" ;;
     MINGW*|MSYS*|CYGWIN*)
       die "This script does not support Windows." \
-"Install with Scoop:
-  scoop bucket add sovrium https://github.com/sovrium/scoop-bucket
-  scoop install sovrium
+"In PowerShell, run the Windows install script:
+  irm https://github.com/$GITHUB_REPO/releases/latest/download/install.ps1 | iex
 
-Or download the Windows binary from
-  https://github.com/$GITHUB_REPO/releases/latest"
+Or install with Scoop:
+  scoop bucket add sovrium https://github.com/sovrium/scoop-bucket
+  scoop install sovrium"
       ;;
     *)
       die "Unsupported operating system: $OS" \

@@ -13,18 +13,25 @@
  *
  * - `action-response.ts`   — the shared post-action vocabulary (toast, onSuccess/onError)
  * - `action-operations.ts` — auth, crud, automation (engine operations)
- * - `action-client.ts`     — navigate, toast, openSheet, openImport, fill, seek, clipboard (resolved in the page)
+ * - `action-client.ts`     — navigate, toast, openSheet, openImport, openEmailExport, openPrint, fill, seek, clipboard, print (resolved in the page)
  * - `action-fetch.ts`      — fetch and its response envelope family
+ * - `action-ai.ts`         — openAiSummary, openAiDrafts (one of the app's agents at work on a table)
+ * - `action-calendar-feed.ts` — calendarFeed (the reader's own feed address of a table, from a button)
  */
 
 import { Schema } from 'effect'
+import { OpenAiDraftsActionSchema, OpenAiSummaryActionSchema } from './action-ai'
+import { CalendarFeedActionSchema } from './action-calendar-feed'
 import {
   ClipboardActionSchema,
   FillActionSchema,
   NavigateActionSchema,
   OpenDialogActionSchema,
   OpenDrawerActionSchema,
+  OpenEmailExportActionSchema,
   OpenImportActionSchema,
+  OpenPrintActionSchema,
+  PrintActionSchema,
   SeekActionSchema,
   ToastActionSchema,
 } from './action-client'
@@ -32,7 +39,6 @@ import { FetchActionSchema } from './action-fetch'
 import { AuthActionSchema, AutomationActionSchema, CrudActionSchema } from './action-operations'
 
 export { ActionResponseSchema } from './action-response'
-export { CrudActionSchema } from './action-operations'
 export {
   FillActionSchema,
   NavigateActionSchema,
@@ -54,12 +60,13 @@ export type {
 } from './action-fetch'
 
 /**
- * Every action variant except `fill` and `seek`, in the order
- * {@link ActionSchema} lists them. Both act on another component of the page —
- * `fill` writes into a form control, `seek` moves a media player — and run only
- * where the page's client runtime dispatches them (a button, a list item click,
- * a row or card click, and for `fill` a board drop hook), so a slot whose
- * handler never reads them takes this list instead.
+ * Every action variant except `fill`, `seek` and `print`, in the order
+ * {@link ActionSchema} lists them. `fill` and `seek` act on another component
+ * of the page — `fill` writes into a form control, `seek` moves a media player
+ * — and `print` prints the whole page; all three run only where the page's
+ * client runtime dispatches them (a button, and for `fill` and `seek` a list
+ * item click, a row or card click, a board drop hook; for `print` a menu
+ * item), so a slot whose handler never reads them takes this list instead.
  */
 const NON_FILL_ACTION_MEMBERS = [
   AuthActionSchema,
@@ -71,6 +78,10 @@ const NON_FILL_ACTION_MEMBERS = [
   OpenDrawerActionSchema,
   OpenDialogActionSchema,
   OpenImportActionSchema,
+  OpenEmailExportActionSchema,
+  OpenPrintActionSchema,
+  OpenAiSummaryActionSchema,
+  OpenAiDraftsActionSchema,
   ClipboardActionSchema,
 ] as const
 
@@ -92,7 +103,7 @@ export const actionWithoutFill = (
     identifier,
     title,
     description,
-    message: `${slot} accepts an auth, crud, automation, navigate, toast, fetch, clipboard, openSheet, openDialog or openImport action. A fill action runs only from a button, a list item click (onRowClick) or a board drop hook (drag.onDrop); a seek action only from a button, or a list item, table row or card click.`,
+    message: `${slot} accepts an auth, crud, automation, navigate, toast, fetch, clipboard, openSheet, openDialog, openImport, openEmailExport, openPrint, openAiSummary or openAiDrafts action. A fill action runs only from a button, a list item click (onRowClick) or a board drop hook (drag.onDrop); a seek action only from a button, or a list item, table row or card click; a print action only from a button or a menu item; a calendarFeed action only from a button.`,
   })
 
 /**
@@ -114,7 +125,12 @@ export const actionWithoutFill = (
  *   `type`, which is why it is easy to miss when counting this union.
  * - **openDialog**: Open a dialog declared on the page — also on `action`.
  * - **openImport**: Open the CSV import dialog for one table — also on `action`.
- *   The union has TWELVE members; a list of seven here has already been read as
+ * - **openEmailExport**: Open the dialog that emails a view as a file — also on `action`.
+ * - **openPrint**: Open the print document of a view in a new tab — also on `action`.
+ * - **openAiSummary**: Open a panel with an agent's summary of a view — also on `action`.
+ * - **openAiDrafts**: Open a dialog where an agent drafts records — also on `action`.
+ * - **print**: Open the browser's print dialog for the page as the reader sees it.
+ *   The union has SEVENTEEN members; a list of seven here has already been read as
  *   authoritative by downstream comments that then undercounted it.
  *
  * @example
@@ -168,12 +184,14 @@ export const ActionSchema = Schema.Union([
   ...NON_FILL_ACTION_MEMBERS,
   FillActionSchema,
   SeekActionSchema,
+  PrintActionSchema,
+  CalendarFeedActionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'Action',
     title: 'Action',
     description:
-      'Component action. Discriminated by type: auth (authentication), crud (data operations), automation (invoke workflow), navigate (pure URL navigation), toast (transient notification), fetch (client-side HTTP with toast response), fill (write a value into a form control on the same page), seek (move a video or audio player on the same page to a moment), clipboard (copy a value to the reader’s clipboard). Open-drawer is discriminated by `action: openSheet` instead of `type` (PG-04 quick-edit drawer pattern), open-dialog (a dialog declared on the page) by `action: openDialog`, and open-import (the CSV import dialog for one table) by `action: openImport`. A control narrows a data component through its `publishes` on a shared-filter channel, not through an action.',
+      'Component action. Discriminated by type: auth (authentication), crud (data operations), automation (invoke workflow), navigate (pure URL navigation), toast (transient notification), fetch (client-side HTTP with toast response), fill (write a value into a form control on the same page), seek (move a video or audio player on the same page to a moment), clipboard (copy a value to the reader’s clipboard), print (open the browser’s print dialog for the page as the reader sees it, from a button or a menu item), calendarFeed (copy the reader’s own calendar feed address of a table, from a button). Open-drawer is discriminated by `action: openSheet` instead of `type` (PG-04 quick-edit drawer pattern), open-dialog (a dialog declared on the page) by `action: openDialog`, open-import (the CSV import dialog for one table) by `action: openImport`, open-print (the print document of a view, in a new tab) by `action: openPrint`, open-ai-summary (a summary of a view written by an agent) by `action: openAiSummary`, and open-ai-drafts (records an agent drafts for review) by `action: openAiDrafts`. A control narrows a data component through its `publishes` on a shared-filter channel, not through an action.',
   })
 )
 

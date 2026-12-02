@@ -12,8 +12,8 @@ import {
 } from '../../runtime/field-value-coercion'
 import { matchHeaderToField } from '../import-csv-dialog/parser'
 import { SKIP_VALUE } from './skip-value'
-import type { ParsedTsv } from './parse-tsv'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ParsedTsv } from './parse-tsv'
 
 /** Auto-resolve each pasted header to a field (or {@link SKIP_VALUE}). */
 export function buildInitialMappings(

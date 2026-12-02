@@ -32,7 +32,7 @@ import { appendConversationTurn, getConversationHistory } from './chat-conversat
 import { keepReadableHits } from './chat-knowledge-citations'
 import { keepListedExchanges } from './chat-replay-scope'
 import { respondWithTurnStream } from './chat-stream'
-import { respondWithActions, toolTurnActions } from './chat-tool-reply'
+import { heldRecordWrites, respondWithActions, toolTurnActions } from './chat-tool-reply'
 import { finishChatTurn, type ChatTurnInput } from './chat-turn-completion'
 import { questionContent, readCarriedFiles, readStoredHistory } from './chat-turn-parts'
 import type { AdmittedTurnParts } from './chat-turn-parts'
@@ -109,13 +109,14 @@ const respondToOutcome = (
   if (outcome.kind === 'streamed')
     return Effect.die(new Error('A buffered chat turn cannot stream.'))
   appendConversationTurn(c, asked, asked.message, outcome.reply)
-  return Effect.succeed(
+  return Effect.map(heldRecordWrites(outcome.toolResults), (pendingApprovals) =>
     respondWithActions(c, {
       reply: outcome.reply,
       actions: toolTurnActions(outcome.toolResults),
       sessionId: asked.sessionId,
       rateLimitRemaining: asked.rateLimitRemaining,
       citations: outcome.citations,
+      pendingApprovals,
     })
   )
 }

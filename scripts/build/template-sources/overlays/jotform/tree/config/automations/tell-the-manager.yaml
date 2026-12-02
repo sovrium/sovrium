@@ -1,0 +1,43 @@
+# The practice manager hears of every decision on an intake, and where the
+# queue stands, so she sees the week at a glance without opening the app.
+name: tell-the-manager
+label: 'Decided intake: tell the practice manager'
+description: Email the practice manager each decision, with how many intakes still wait.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - update
+  watchFields:
+    - status
+  condition:
+    logic: or
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Approved
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Declined
+actions:
+  - name: waiting
+    type: record
+    operator: list
+    props:
+      table: patient_intake_responses
+      limit: 1000
+      filter:
+        conditions:
+          - { field: status, operator: equals, value: Waiting for review }
+  - name: tellTheManager
+    type: email
+    operator: send
+    props:
+      from: 'Brightwell Clinic <intake@brightwell.example>'
+      to: manager@brightwell.example
+      subject: 'Intake decided: {{trigger.data.record.full_name}}'
+      body: |
+        <p>{{trigger.data.record.full_name}}: {{trigger.data.record.status}}.</p>
+        <p>{{count steps.waiting.records}} intakes still waiting for review.</p>
+        <p><a href="$env.BASE_URL/review">Open the review queue</a></p>

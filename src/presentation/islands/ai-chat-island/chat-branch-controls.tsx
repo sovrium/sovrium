@@ -34,6 +34,9 @@ import type { ReactElement, RefObject } from 'react'
 const QUIET = computePartButtonClasses({ variant: 'ghost', size: 'sm' })
 const ARROW = computePartButtonClasses({ variant: 'ghost', size: 'icon-xs' })
 const PRIMARY = computePartButtonClasses({ variant: 'default', size: 'sm' })
+/** The button anatomy of the buttons above, by size. */
+const SMALL = { 'data-slot': 'button', 'data-size': 'sm' } as const
+const ICON = { 'data-slot': 'button', 'data-size': 'icon-xs' } as const
 
 /**
  * Lucide `pencil`, `refresh-cw`, `chevron-left` and `chevron-right`, inline:
@@ -144,6 +147,7 @@ function Pager({
       className="inline-flex items-center gap-0.5 tabular-nums"
     >
       <button
+        {...ICON}
         ref={refs.previous}
         type="button"
         aria-label={previous}
@@ -155,6 +159,7 @@ function Pager({
       </button>
       {`${String(at + 1)} / ${String(siblings.length)}`}
       <button
+        {...ICON}
         ref={refs.next}
         type="button"
         aria-label={next}
@@ -211,6 +216,7 @@ function EditBox({
       />
       <span className="flex justify-end gap-1.5">
         <button
+          {...SMALL}
           type="button"
           onClick={onClose}
           className={QUIET}
@@ -218,6 +224,7 @@ function EditBox({
           {labels.cancel}
         </button>
         <button
+          {...SMALL}
           type="button"
           disabled={context.busy}
           onClick={save}
@@ -276,6 +283,7 @@ export function TurnFooter({
             refs={refs}
           />
           <button
+            {...ICON}
             ref={refs.action}
             type="button"
             data-testid={question ? 'chat-edit' : 'chat-regenerate'}

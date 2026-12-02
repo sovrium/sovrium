@@ -23,6 +23,7 @@ import {
 } from '../../design/feedback-default-classes'
 import * as Renderers from '../elements'
 import { overlayButtonSchemaFallbacks } from '../elements/button-action-builders'
+import { pageLocaleOf } from '../i18n/page-locale'
 import { alertComponent } from './alert-component'
 import { defaultBadge } from './badge-default-component'
 import { withSizeAndIcon } from './button-icon-parts'
@@ -229,11 +230,9 @@ export const interactiveComponents: Partial<Record<DispatchableComponentType, Co
     },
 
     'date-picker': ({ elementProps, component, rawProps, currentLang, languages }) => {
-      // `dateFormat`, `minDate`, `maxDate`, `datePickerMode` are top-level
-      // schema fields per `date-picker.ts` (siblings of `props`). The popover
-      // trigger + calendar grid are entirely client-side (react-day-picker),
-      // so the SSR placeholder is a non-interactive button shaped like the
-      // hydrated trigger; the eager `DatePickerIsland` takes over on mount.
+      // `dateFormat`, `minDate`, `maxDate`, `datePickerMode` are top-level schema fields
+      // (siblings of `props`). The trigger and calendar are client-side (react-day-picker),
+      // so the SSR placeholder is a button shaped like the hydrated trigger.
       const c = (component ?? {}) as Record<string, unknown>
       const dateFormat = c['dateFormat'] as string | undefined
       const minDate = c['minDate'] as string | undefined
@@ -253,6 +252,7 @@ export const interactiveComponents: Partial<Record<DispatchableComponentType, Co
         datePickerMode,
         disabled,
         name,
+        locale: pageLocaleOf(currentLang, languages),
         uiStrings: resolveInterpreterStringOverrides(['datePicker.'], currentLang, languages),
       }
       const pick = resolveInterpreterString('datePicker.pick', currentLang, languages)

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import {
   computeTableActionButtonClasses,
   computeTableToastClasses,
@@ -41,6 +42,7 @@ export function PasteToast({ created, isUndoing, onUndo }: PasteToastProps) {
     >
       <span>{created} records created</span>
       <button
+        {...buttonSlotAttributes('sm')}
         type="button"
         onClick={onUndo}
         disabled={isUndoing}

@@ -9,6 +9,7 @@ import { aggregateRecords, decorateCategories, paintEvery } from './chart-aggreg
 import { PIE_DEFAULT_ORDER, isArcChart, renderCategoryChart } from './chart-category-canvas'
 import { hasSeries, renderSeriesChart } from './chart-series-canvas'
 import { aggregateStylingSeries } from './chart-series-shared'
+import type { TableRecord } from '../runtime/types'
 import type { ChartAggregateConfig } from './chart-aggregate'
 import type {
   ChartAxisConfig,
@@ -18,7 +19,6 @@ import type {
   ChartType,
 } from './chart-canvas-types'
 import type { ChartSeriesConfig } from './chart-series-shared'
-import type { TableRecord } from '../runtime/types'
 import type { ReactElement } from 'react'
 
 interface AggregatedChartArgs {

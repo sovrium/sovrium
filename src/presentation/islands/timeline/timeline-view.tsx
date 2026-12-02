@@ -6,10 +6,9 @@
  */
 
 import { resolveRecordColor } from '@/domain/kernel/color/record-color'
-import { usableLocale } from '@/domain/kernel/format/usable-locale'
 import {
-  TIMELINE_AXIS_CLASSES,
   TIMELINE_BAR_CLASSES,
+  TIMELINE_BAR_CRITICAL_CLASSES,
   TIMELINE_BAR_LABEL_CLASSES,
   TIMELINE_LANE_TITLE_CLASSES,
   TIMELINE_POINT_CLASSES,
@@ -17,28 +16,26 @@ import {
   TIMELINE_POINT_MARKER_CLASSES,
   TIMELINE_ROW_CLASSES,
 } from '@/presentation/design/timeline-anatomy-classes'
-import { resolvePageLocale } from '../runtime/page-locale'
+import { TimeAxis } from './timeline-axis'
 import {
-  DEFAULT_TIMELINE_ZOOM,
-  buildDependencyLinks,
-  buildTimelineLanes,
-  computeTimelineBounds,
-  computeTimelineTicks,
   toPercent,
   type TimelineBounds,
   type TimelineItem,
   type TimelineLane,
   type TimelineLink,
-  type TimelineZoom,
 } from './timeline-compute'
 import { TimelineDependencyLinks, TimelineTodayMarker } from './timeline-overlays'
+import {
+  planTimeline,
+  type DrawnSummary,
+  type GanttExtras,
+  type TimelineViewProps,
+} from './timeline-plan'
 import { TimelineResizeHandles } from './timeline-resize'
 import { useTodayAxisClearance } from './use-today-axis-clearance'
+import type { CriticalPath } from './timeline-critical-path'
 import type { OptionChipColors } from '@/domain/kernel/color/option-chip-color'
 import type { ReactElement } from 'react'
-
-/** Nothing to look up when the view draws no connectors at all. */
-const NO_DEPENDENCY_LINKS: ReadonlyMap<string, readonly TimelineLink[]> = new Map()
 
 /**
  * Fallback palette for a `colorField` whose options declare no colour of their
@@ -84,10 +81,13 @@ function TimelineBar({
   item,
   bounds,
   colors,
+  critical,
 }: {
   readonly item: TimelineItem
   readonly bounds: TimelineBounds
   readonly colors: OptionChipColors | undefined
+  /** On the critical path: an outline, and these words for a screen reader. */
+  readonly critical: string | undefined
 }): ReactElement {
   const left = toPercent(item.start, bounds)
   const right = toPercent(item.end ?? item.start, bounds)
@@ -98,8 +98,13 @@ function TimelineBar({
       data-slot="timeline-bar"
       data-testid="timeline-bar"
       data-timeline-item={item.id}
+      {...(critical === undefined ? {} : { 'data-timeline-critical': 'true' })}
       {...(item.colorValue !== undefined ? { 'data-color-status': item.colorValue } : {})}
-      className={TIMELINE_BAR_CLASSES}
+      className={
+        critical === undefined
+          ? TIMELINE_BAR_CLASSES
+          : `${TIMELINE_BAR_CLASSES} ${TIMELINE_BAR_CRITICAL_CLASSES}`
+      }
       // A coloured bar overrides the primary fill and its foreground inline, with
       // the label colour derived to read against the record colour.
       // eslint-disable-next-line react-perf/jsx-no-new-object-as-prop -- per-bar time-axis position + color are genuinely dynamic; React Compiler not yet enabled in Bun
@@ -111,6 +116,7 @@ function TimelineBar({
       title={item.label}
     >
       <span className={TIMELINE_BAR_LABEL_CLASSES}>{item.label}</span>
+      {critical === undefined ? undefined : <span className="sr-only">{` ${critical}`}</span>}
       <TimelineResizeHandles
         item={item}
         bounds={bounds}
@@ -124,10 +130,12 @@ function TimelinePoint({
   item,
   bounds,
   colors,
+  critical,
 }: {
   readonly item: TimelineItem
   readonly bounds: TimelineBounds
   readonly colors: OptionChipColors | undefined
+  readonly critical: string | undefined
 }): ReactElement {
   const left = toPercent(item.start, bounds)
 
@@ -135,6 +143,7 @@ function TimelinePoint({
     <div
       data-testid="timeline-point"
       data-timeline-item={item.id}
+      {...(critical === undefined ? {} : { 'data-timeline-critical': 'true' })}
       {...(item.colorValue !== undefined ? { 'data-color-status': item.colorValue } : {})}
       className={TIMELINE_POINT_CLASSES}
       // eslint-disable-next-line react-perf/jsx-no-new-object-as-prop -- per-point time-axis position is genuinely dynamic; React Compiler not yet enabled in Bun
@@ -147,8 +156,51 @@ function TimelinePoint({
         style={colors ? { backgroundColor: colors.fill } : undefined}
         aria-hidden="true"
       />
-      <span className={TIMELINE_POINT_LABEL_CLASSES}>{item.label}</span>
+      <span className={TIMELINE_POINT_LABEL_CLASSES}>
+        {item.label}
+        {critical === undefined ? undefined : <span className="sr-only">{` ${critical}`}</span>}
+      </span>
     </div>
+  )
+}
+
+/**
+ * One record's mark in its row: a milestone, a point or a bar. A milestone is
+ * placed only by a timeline declaring `milestones`, which loads the extras.
+ */
+function TimelineRecordMark({
+  gantt,
+  onPath,
+  ...props
+}: {
+  readonly item: TimelineItem
+  readonly bounds: TimelineBounds
+  readonly colors: OptionChipColors | undefined
+  readonly onPath: boolean
+  readonly gantt: GanttExtras | undefined
+}): ReactElement {
+  const critical = onPath ? gantt?.words.criticalPath : undefined
+  if (props.item.kind === 'milestone' && gantt) {
+    return (
+      <gantt.Milestone
+        {...props}
+        left={toPercent(props.item.start, props.bounds)}
+        labelClassName={TIMELINE_POINT_LABEL_CLASSES}
+        critical={onPath}
+        words={gantt.words}
+      />
+    )
+  }
+  return props.item.kind === 'bar' ? (
+    <TimelineBar
+      {...props}
+      critical={critical}
+    />
+  ) : (
+    <TimelinePoint
+      {...props}
+      critical={critical}
+    />
   )
 }
 
@@ -165,12 +217,16 @@ function TimelineRows({
   bounds,
   colorMap,
   dependencyLinks,
+  critical,
+  gantt,
 }: {
   readonly items: readonly TimelineItem[]
   readonly bounds: TimelineBounds
   readonly colorMap: ReadonlyMap<string, OptionChipColors>
   /** Connectors to draw, keyed by the id of the record they point AT. */
   readonly dependencyLinks: ReadonlyMap<string, readonly TimelineLink[]>
+  readonly critical: CriticalPath | undefined
+  readonly gantt: GanttExtras | undefined
 }): ReactElement {
   // No `space-y-*`: the rows are contiguous and separated by the hairline each
   // one draws under itself (`TIMELINE_ROW_CLASSES`). Air between floating
@@ -186,89 +242,22 @@ function TimelineRows({
             data-slot="timeline-row"
             className={TIMELINE_ROW_CLASSES}
           >
-            {links ? <TimelineDependencyLinks links={links} /> : undefined}
-            {item.kind === 'point' ? (
-              <TimelinePoint
-                item={item}
-                bounds={bounds}
-                colors={colors}
+            {links ? (
+              <TimelineDependencyLinks
+                links={links}
+                critical={critical?.links}
               />
-            ) : (
-              <TimelineBar
-                item={item}
-                bounds={bounds}
-                colors={colors}
-              />
-            )}
+            ) : undefined}
+            <TimelineRecordMark
+              item={item}
+              bounds={bounds}
+              colors={colors}
+              onPath={critical?.items.has(item.id) === true}
+              gantt={gantt}
+            />
           </div>
         )
       })}
-    </div>
-  )
-}
-
-// Spelled locally, not imported from `kernel/time/durations`: this module ships in
-// the island bundle, where a shared constants module becomes a chunk of its own
-// and adds a request and graph bytes to every island that mounts it.
-const ONE_DAY_MS = 86_400_000
-const ONE_YEAR_MS = 365 * ONE_DAY_MS
-
-/**
- * Formats an axis tick at the precision its own STEP earns.
- *
- * The label follows the gap between ticks rather than the zoom that produced
- * it, because those two come apart: a fine zoom over a three-year span still
- * steps in months, and printing a clock time on it would claim a precision the
- * axis does not have. Ticks closer together than a day are timed, ticks inside
- * a year are dated, and anything coarser carries the year — otherwise a
- * multi-year axis reads as the same few months repeating.
- */
-function formatAxisTick(ms: number, stepMs: number): string {
-  const date = new Date(ms)
-  // The page's language, like every other date the page prints.
-  const locale = usableLocale(resolvePageLocale())
-  if (stepMs < ONE_DAY_MS) {
-    return date.toLocaleTimeString(locale, { hour: 'numeric' })
-  }
-  if (stepMs < ONE_YEAR_MS) {
-    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-  }
-  return date.toLocaleDateString(locale, { month: 'short', year: 'numeric' })
-}
-
-/**
- * The ruler under the plot, divided at the resolution the declared zoom asks
- * for.
- *
- * Each tick carries `data-timeline-tick` holding its own instant. The axis is
- * the part of the view whose shape IS the zoom, so that attribute is what
- * makes a declared zoom observable rather than merely accepted.
- */
-function TimeAxis({
-  bounds,
-  zoom,
-}: {
-  readonly bounds: TimelineBounds
-  readonly zoom: TimelineZoom | undefined
-}): ReactElement {
-  const ticks = computeTimelineTicks(bounds, zoom ?? DEFAULT_TIMELINE_ZOOM)
-  const step = ticks.length > 1 ? (bounds.max - bounds.min) / (ticks.length - 1) : 0
-
-  return (
-    <div
-      data-slot="timeline-axis"
-      data-testid="time-axis"
-      data-timeline-zoom={zoom ?? DEFAULT_TIMELINE_ZOOM}
-      className={TIMELINE_AXIS_CLASSES}
-    >
-      {ticks.map((tick) => (
-        <span
-          key={tick}
-          data-timeline-tick={String(tick)}
-        >
-          {formatAxisTick(tick, step)}
-        </span>
-      ))}
     </div>
   )
 }
@@ -285,12 +274,18 @@ function TimelineLanes({
   colorMap,
   dependencyLinks,
   showLaneHeaders,
+  critical,
+  summary,
+  gantt,
 }: {
   readonly lanes: readonly TimelineLane[]
   readonly bounds: TimelineBounds
   readonly colorMap: ReadonlyMap<string, OptionChipColors>
   readonly dependencyLinks: ReadonlyMap<string, readonly TimelineLink[]>
   readonly showLaneHeaders: boolean
+  readonly critical: CriticalPath | undefined
+  readonly summary: DrawnSummary | undefined
+  readonly gantt: GanttExtras | undefined
 }): ReactElement {
   return (
     <div className="space-y-3">
@@ -301,6 +296,8 @@ function TimelineLanes({
             bounds={bounds}
             colorMap={colorMap}
             dependencyLinks={dependencyLinks}
+            critical={critical}
+            gantt={gantt}
           />
         )
         return showLaneHeaders ? (
@@ -311,6 +308,16 @@ function TimelineLanes({
           >
             <div className={TIMELINE_LANE_TITLE_CLASSES}>{lane.label}</div>
             {rows}
+            {summary && gantt ? (
+              <gantt.SummaryRow
+                scope="lane"
+                items={lane.items}
+                window={summary.window}
+                fn={summary.fn}
+                bounds={bounds}
+                label={gantt.words.summaryOf.replace('{lane}', lane.label)}
+              />
+            ) : undefined}
           </div>
         ) : (
           <div key={`lane-${lane.key}`}>{rows}</div>
@@ -324,32 +331,10 @@ function TimelineLanes({
  * Renders the populated data-timeline: a time axis plus one or more
  * swimlanes of horizontal bars / point markers.
  */
-export function TimelineView({
-  items,
-  groupBy,
-  colorFieldColors,
-  zoom,
-  showToday = true,
-  showDependencies = false,
-}: {
-  readonly items: readonly TimelineItem[]
-  readonly groupBy: string | undefined
-  /** `optionValue → #RRGGBB` declared on the `colorField`; absent when it declares none. */
-  readonly colorFieldColors?: Readonly<Record<string, string>>
-  /** How finely the time axis is ruled. Absent takes the schema's default. */
-  readonly zoom?: TimelineZoom
-  /** Draw the rule at the current date. Defaults ON, matching the schema. */
-  readonly showToday?: boolean
-  /** Draw the connectors declared through `dependencyField`. Defaults OFF. */
-  readonly showDependencies?: boolean
-}): ReactElement {
-  const bounds = computeTimelineBounds(items)
-  const lanes = buildTimelineLanes(items, groupBy)
-  const colorMap = buildColorMap(items, colorFieldColors)
-  const showLaneHeaders = Boolean(groupBy)
-  const dependencyLinks = showDependencies
-    ? buildDependencyLinks(items, bounds)
-    : NO_DEPENDENCY_LINKS
+export function TimelineView(props: TimelineViewProps): ReactElement {
+  const { items, zoom, showToday = true, gantt } = props
+  const { bounds, lanes, showLaneHeaders, dependencyLinks, critical, summary } = planTimeline(props)
+  const colorMap = buildColorMap(items, props.colorFieldColors)
 
   const plot = useTodayAxisClearance()
 
@@ -369,10 +354,24 @@ export function TimelineView({
           colorMap={colorMap}
           dependencyLinks={dependencyLinks}
           showLaneHeaders={showLaneHeaders}
+          critical={critical}
+          summary={showLaneHeaders ? summary : undefined}
+          gantt={gantt}
         />
+        {summary && gantt && summary.fn !== 'utilization' ? (
+          <gantt.SummaryRow
+            scope="timeline"
+            items={items}
+            window={summary.window}
+            fn={summary.fn}
+            bounds={bounds}
+            label={gantt.words.summary}
+          />
+        ) : undefined}
         <TimeAxis
           bounds={bounds}
           zoom={zoom}
+          timeZone={props.timeZone}
         />
         {showToday ? (
           <TimelineTodayMarker

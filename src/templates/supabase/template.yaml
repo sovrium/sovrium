@@ -1,0 +1,302 @@
+title: 'Fieldbook'
+tagline: |
+  The backend of a note-taking app: a REST API with owner-only rows, accounts anyone can open,
+  a private bucket, API keys and webhooks, with a developer page and a small web app in front.
+intro: |
+  Fieldbook: the backend of a fictional field-survey team's note-taking app. Profiles, notes and
+  teams behind the REST API the engine generates, accounts anyone can open (email, a link or
+  code by email, GitHub, single sign-on, a wallet, or as a guest), a rule that keeps each note with
+  the person who wrote it, a private bucket for attachments, webhooks in and out, and a landing
+  page at `/` with the calls to paste. The people of the team also read and write their notes at
+  `/notes`; the data is operated in the console at `/_admin`.
+audience: >-
+  A developer who needs a backend for a mobile app, a front-end or a script. Its callers are the
+  members who sign up and reach only their own rows and their teams', a reviewer who reads every
+  note, visitors who read public profiles, and the admin who reaches every row from the console.
+glance:
+  - |-
+    **Tables** (4): profiles (anyone reads, each person writes their own), teams (formed by the admin,
+    read by their members and the reviewer, names unique), notes (owner-only rows, also read by the note's team and the reviewer, searched
+    by their words, with a word count, a team name and a `todo_notes` view), webhook_events (admin
+    only, pruned nightly)
+  - |-
+    **Pages** (9): home (`/`, the developer landing), login, sign-up, two-step, reset-password
+    and reset-password-new (a forgotten password, once SMTP is set), notes (`/notes`), assistant
+    (`/assistant`), account (`/account`, API keys and two-step sign-in)
+  - "**Buckets** (1): attachments (private, images and PDFs up to 5 MB, each file its uploader's)"
+  - |-
+    **Automations** (6): record-event (a webhook signed in `X-Signature` that writes a row to
+    webhook_events), note-created and copy-notes-to-warehouse (out to your endpoints, off until
+    set), prune-webhook-events (nightly), welcome-profile (a profile per new account),
+    summarise-note (an AI summary per note)
+  - '**Agents** (1): field-assistant (answers from the notes the person asking may read)'
+  - |-
+    **Roles** (4): admin, member, reviewer (reads every note and the console, writes nothing),
+    guest (tries the app with no address)
+  - '**Singletons**: auth (sign-up open, nine ways in, API keys, two-step sign-in), design'
+  - |-
+    **PostgreSQL** (`app.postgres.yaml`): the same app plus a database function called over HTTP,
+    a trigger, column types, an extension and a table read from another database
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+  `app.postgres.yaml` is the same app on PostgreSQL.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. Give every
+  new table its `permissions` block and, when its rows belong to someone, a `user` field with
+  `default: $currentUser` and the `rowLevelPermissions` the notes table uses. Keep the calls on
+  the landing page working when pasted: change a table or a field there in the same commit. Keep
+  `app.yaml` and `app.postgres.yaml` in step: a key added to one belongs in the other.
+whatsInside: |
+  An open alternative to Supabase for the backend of an app: your database, your accounts and
+  your files on your own server, and every table and rule a file you can read.
+
+  - **A REST API** generated from four tables: list, filter, sort, page and search, nest each
+    note's team with `expand=team`, read a saved view with `view=todo_notes`, create, update,
+    soft delete and restore. Call it with an API key on `x-api-key`, or with the session of a
+    signed-in person.
+  - **Accounts anyone can open**, and every way in a backend is asked for: email and password,
+    an emailed link or code, GitHub, your own OpenID Connect provider, Auth0, a
+    client company's SAML, an Ethereum or Solana wallet, or a guest account kept on sign-up.
+    Each one that needs a variable stays off until it is set.
+  - **Owner-only rows**: a member reads, edits and deletes only their own notes, plus the notes
+    filed under a team they belong to. Asking for anyone else's answers 404. Profiles are public.
+    The reviewer reads every note and changes none.
+  - **A private bucket** for the files attached to notes, each downloaded only by its uploader
+    and the reviewer, with resized copies by name.
+  - **Webhooks both ways**: a signed endpoint other systems call, and each new note posted to
+    yours; every change to the notes copied to an analytics warehouse.
+  - **A small web app** at `/notes`: search, filter, edit your own notes, import a CSV file,
+    see who else has the page open; an assistant at `/assistant`; your API keys and two-step
+    sign-in at `/account`.
+  - **A typed client**: `sovrium client app.yaml --audience member` writes one TypeScript file
+    your front-end imports, with nothing to install.
+  - **MCP**: with `MCP_ENABLED=true`, an assistant given a key lists and reads that person's
+    notes.
+  - **PostgreSQL**: `app.postgres.yaml` adds a database function (`count_team_notes`) called
+    over HTTP, a trigger that tidies titles, a `uuid` and a `citext` column, and survey sites
+    read in place from another database.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree: no
+  application code.
+whatToTry: |
+  Load the demo data first. It creates four accounts, three profiles, a team and twelve notes:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then, from the terminal:
+
+  1. Sign in as **sam.okafor@fieldbook.example** and create a key (the calls are on `/`).
+  2. `GET /api/tables/notes/records` with Sam's key: six notes, his five and the one Priya
+     filed under the river survey team, and none of Ines's. Add `?q=silt` to search their bodies.
+  3. Ask for note `10` (one of Ines's): `404`. Without a key: `401`.
+  4. Upload a picture to `/api/buckets/attachments/files` and put its key on a new note.
+  5. `curl localhost:3000/api/tables/profiles/records` with no key: the three public profiles.
+  6. Open `/notes` in a browser as Sam: his notes and the team's, in a grid he can search.
+  7. Sign in to `/_admin` as **ines.moreau@fieldbook.example** (admin): every note, the
+     accounts, the bucket, and the webhook events. **marta.lind@fieldbook.example**, the
+     reviewer, opens it read only.
+sections:
+  - heading: Running it for real
+    body: |
+      - **PostgreSQL**: `DATABASE_URL=postgres://… sovrium start app.postgres.yaml` runs the same
+        app on PostgreSQL, with the database function, the trigger and the column types. The
+        role in `DATABASE_URL` needs `CREATEROLE`. Seed it the same way:
+        `sovrium seed app.postgres.yaml`.
+      - **Call the database function**: signed in as the admin,
+        `POST /api/database-functions/count_team_notes` with `{"team": 1}` answers
+        `{"result": 3}`. Anyone else gets `404`: a function reads with the caller's reach, and
+        only the admin reads every note with no row rule.
+      - **Load a CSV file into the notes**: on `/notes`, **Import a file** and choose
+        `import/field-notes.csv`, then match its columns. Each row becomes a note of the person
+        who loads it. A script sends the rows as JSON instead, at most 100 a call, to
+        `POST /api/tables/notes/records/import` with
+        `{"records": [{"fields": {"title": "..."}}], "strategy": "create"}`.
+      - **Check the config before each deploy**: `sovrium advise --strict`, in this directory,
+        lists open tables, a secret written in a file or a missing index, and fails on a high
+        finding: run it as a step of your CI.
+      - **Refuse breached passwords**: set `SOVRIUM_BREACHED_PASSWORDS_FILE` (a breach list on
+        this machine, in the Pwned Passwords format) or `SOVRIUM_BREACHED_PASSWORDS_RANGE_URL` (a
+        range service), and add `rejectBreachedPasswords: true` to the email strategy in
+        `config/auth.yaml`.
+      - **OrioleDB**: on a PostgreSQL server built with it, set this before the first start and
+        every table the app creates is placed in it. Tables created earlier stay where they are.
+        A server without OrioleDB refuses to start and names the variable:
+
+        ```dotenv
+        DATABASE_TABLE_ACCESS_METHOD=orioledb
+        ```
+      - **Sign in by text**: set `SMS_GATEWAY_URL` and `SMS_ALLOWED_COUNTRY_CODES`, then uncomment
+        the `phone` strategy in `config/auth.yaml`. The server refuses to start with the strategy
+        and no gateway, so it ships commented out.
+      - **Prune now**: the nightly clean-up of old webhook events can run at once, from the
+        console's automations page or with `POST /api/automations/prune-webhook-events/trigger`.
+env:
+  - name: 'SOVRIUM_SEED_PASSWORD'
+    section: 'Demo data'
+    description: |-
+      `sovrium seed` creates the four accounts of seed/users.yaml (an admin, two members and a
+      reviewer) with this password. Seeding refuses to run without it.
+  - name: 'FIELDBOOK_WEBHOOK_SECRET'
+    section: 'Webhooks'
+    description: |-
+      The shared secret of the events webhook (POST /api/automations/record-event/webhook, signed
+      in X-Signature). Without it the webhook refuses every call. Generate one with:
+      openssl rand -hex 32
+    example: 'a-long-random-string-you-choose'
+  - name: 'NOTES_WEBHOOK_URL'
+    section: 'Webhooks'
+    description: |-
+      Where each new note is posted, as JSON. Unset, nothing is sent.
+    example: 'https://hooks.example.com/fieldbook/notes'
+  - name: 'NOTES_WAREHOUSE_URL'
+    section: 'Webhooks'
+    description: |-
+      Your warehouse's ingestion endpoint: every create, update and delete of a note is posted
+      there, in order. Unset, nothing is sent.
+    example: 'https://ingest.example.com/fieldbook/notes'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: |-
+      Your SMTP server: the sign-in links and codes and the password resets go out through it,
+      in Fieldbook's words. With SMTP_PORT, SMTP_FROM and SMTP_FROM_NAME.
+    example: 'smtp.example.com'
+  - name: 'SMTP_PORT'
+    section: 'Email'
+    description: 'The port of your SMTP server.'
+    example: '587'
+  - name: 'SMTP_FROM'
+    section: 'Email'
+    description: 'The address the emails come from.'
+    example: 'accounts@fieldbook.example'
+  - name: 'SMTP_FROM_NAME'
+    section: 'Email'
+    description: 'The name the emails come from.'
+    example: 'Fieldbook'
+  - name: 'SMS_GATEWAY_URL'
+    section: 'Sign-in by text'
+    description: |-
+      The SMS gateway that texts sign-in codes. Set it, then uncomment the phone strategy in
+      config/auth.yaml: the server refuses to start with that strategy and no gateway.
+    example: 'https://sms.example.com/send'
+  - name: 'SMS_GATEWAY_TOKEN'
+    section: 'Sign-in by text'
+    description: 'The token your SMS gateway expects.'
+    example: 'your-gateway-token'
+  - name: 'SMS_ALLOWED_COUNTRY_CODES'
+    section: 'Sign-in by text'
+    description: |-
+      The calling codes the server may text, separated by commas. Any other number is refused
+      before it costs you a text.
+    example: '44,33'
+  - name: 'GITHUB_CLIENT_ID'
+    section: 'GitHub sign-in'
+    description: |-
+      Fieldbook's OAuth app at GitHub. With GITHUB_CLIENT_SECRET; unset, the button does not show.
+    example: 'your-client-id'
+  - name: 'GITHUB_CLIENT_SECRET'
+    section: 'GitHub sign-in'
+    description: 'The secret of that OAuth app.'
+    example: 'your-client-secret'
+  - name: 'FIELDBOOK_OIDC_CLIENT_ID'
+    section: 'Single sign-on'
+    description: |-
+      Fieldbook's client at your own OpenID Connect provider, whose address is the issuer in
+      config/auth.yaml. With FIELDBOOK_OIDC_CLIENT_SECRET; unset, its button does not show.
+    example: 'your-client-id'
+  - name: 'FIELDBOOK_OIDC_CLIENT_SECRET'
+    section: 'Single sign-on'
+    description: 'The secret of that client.'
+    example: 'your-client-secret'
+  - name: 'AUTH0_CLIENT_ID'
+    section: 'Single sign-on'
+    description: |-
+      Fieldbook's application at Auth0 (or Clerk, or Firebase: any OpenID Connect provider), whose
+      tenant address is the issuer in config/auth.yaml. With AUTH0_CLIENT_SECRET.
+    example: 'your-client-id'
+  - name: 'AUTH0_CLIENT_SECRET'
+    section: 'Single sign-on'
+    description: 'The secret of that application.'
+    example: 'your-client-secret'
+  - name: 'CLIENT_SAML_ENTITY_ID'
+    section: 'Single sign-on'
+    description: |-
+      The entity id of a client company's SAML identity provider. With CLIENT_SAML_CERT; give the
+      company /api/auth/sso/saml2/sp/metadata?providerId=client-company.
+    example: 'https://idp.client-company.example/metadata'
+  - name: 'CLIENT_SAML_CERT'
+    section: 'Single sign-on'
+    description: 'The signing certificate that identity provider publishes, in PEM.'
+    example: '<the PEM your identity provider publishes>'
+  - name: 'BASE_URL'
+    section: 'Wallet sign-in'
+    description: |-
+      The address the app is served at. Wallet sign-in checks it in the message a person signs,
+      so it answers only in a dev session until this is set.
+    example: 'https://fieldbook.example.com'
+  - name: 'STORAGE_TRANSFORM_PRESETS'
+    section: 'Files'
+    description: |-
+      The named sizes an image may be asked for, as `?preset=<name>`. The notes page asks for
+      `thumb`.
+    example: '{"thumb":{"width":160,"height":160,"fit":"inside"}}'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The AI provider the note summaries and the Field assistant ask (ollama for a model on
+      your own machine, or openai, anthropic, mistral...). Unset, notes get no summary.
+    example: 'ollama'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model to ask, when the AI provider has no default one.
+    example: 'llama3.2'
+  - name: 'DATABASE_URL'
+    section: 'PostgreSQL'
+    description: |-
+      A PostgreSQL database, for `sovrium start app.postgres.yaml`. Its role needs CREATEROLE.
+      Unset, `app.yaml` runs on SQLite.
+    example: 'postgres://fieldbook:your-password@db.example.com:5432/fieldbook'
+  - name: 'FIELD_ARCHIVE_DB_HOST'
+    section: 'PostgreSQL'
+    description: |-
+      The archive database the archive_sites table reads in place (app.postgres.yaml), on port
+      5432 over TLS. With FIELD_ARCHIVE_DB_NAME, _USER and _PASSWORD.
+    example: 'archive.example.com'
+  - name: 'FIELD_ARCHIVE_DB_NAME'
+    section: 'PostgreSQL'
+    description: 'The name of the archive database.'
+    example: 'field_archive'
+  - name: 'FIELD_ARCHIVE_DB_USER'
+    section: 'PostgreSQL'
+    description: 'The user the app reads the archive as.'
+    example: 'your-user'
+  - name: 'FIELD_ARCHIVE_DB_PASSWORD'
+    section: 'PostgreSQL'
+    description: 'The password of that user.'
+    example: 'your-password'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, four accounts, three profiles, a team, twelve notes and two webhook events'
+migrate:
+  tool: Supabase
+  fetch: 'supabase:$env.SUPABASE_DB_URL'
+  tokenEnv: SUPABASE_DB_URL
+  steps:
+    - '`export SUPABASE_DB_URL=postgres://… SUPABASE_URL=https://<project>.supabase.co SUPABASE_SERVICE_ROLE_KEY=…` (the connection string from the project settings, and the service key to download the files)'
+    - '`sovrium import fetch supabase:$env.SUPABASE_DB_URL` reads the tables, their rows, the row-level policies, the users and the buckets with their files'
+    - '`sovrium import .sovrium-imports/supabase-… --config app.yaml` shows what would change; add `--write --apply` to add the tables, load the rows, create the accounts and store the files'
+    - 'Users arrive without passwords: each resets theirs on first sign-in'
+    - 'Or start from nothing: `sovrium init <dir> --from supabase:$env.SUPABASE_DB_URL` scaffolds this app without its demo and runs the steps above'
+  notes: |
+    The tables of the `public` schema come across with their rows, enums, foreign keys and
+    references to users. An owner policy (`auth.uid() = owner_id`) becomes the same row rule the
+    notes table uses; any other policy leaves its operation closed to admins until you write the
+    rule. Users become members with no password, because the hashes cannot be verified here.
+    Buckets keep their visibility, size limit and accepted types, and their files are stored in
+    the app's own buckets; storage policies are listed in the report, not translated. Functions
+    that run on the hosted side are not imported: rebuild each as an automation with a webhook
+    trigger, as `record-event` does.

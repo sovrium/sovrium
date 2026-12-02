@@ -1,0 +1,31 @@
+# Called by the refund approval once a refund is approved: the order it was
+# filed on reads Refunded. Kept as its own workflow so a refund made another
+# way (a correction, an import) can call the same step.
+name: mark-order-refunded
+label: Mark order refunded
+description: Mark an order Refunded once its refund is approved.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: admin
+actions:
+  - name: order
+    type: record
+    operator: read
+    props: { table: orders, id: '{{trigger.input.orderId}}' }
+  - name: markRefunded
+    type: record
+    operator: update
+    props:
+      table: orders
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.input.orderId}}' }
+      data:
+        status: Refunded
+  - name: done
+    type: automation
+    operator: return
+    props:
+      data:
+        reference: '{{order.record.reference}}'

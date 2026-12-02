@@ -7,6 +7,8 @@
 
 import FullCalendar from '@fullcalendar/react'
 import { useInsertionEffect, useMemo } from 'react'
+import { writeWord } from '../runtime/apply-write-words'
+import { PENDING_ID_PREFIX } from '../runtime/planned-query'
 import { CalendarAgenda } from './calendar-agenda'
 import { CalendarCreateModal } from './calendar-create-modal'
 import { calendarPartOptions } from './calendar-dom-classes'
@@ -22,6 +24,7 @@ import {
   nowProp,
   slotDurationProp,
 } from './calendar-options'
+import { drawnWindow, type ReadWindow } from './calendar-read-window'
 import { ensureCalendarStylesheet } from './calendar-stylesheet'
 import { CalendarToolbar } from './calendar-toolbar'
 import {
@@ -77,6 +80,14 @@ function chipContent(arg: EventDisplayInfo): ReactElement | true {
  */
 function nameChip({ el, event }: MountInfo<EventDisplayInfo>): void {
   if (event.title !== '') el.setAttribute('title', event.title)
+  // An event whose save is unanswered: busy for assistive technology, and saying so.
+  if (!event.id.startsWith(PENDING_ID_PREFIX)) return
+  el.setAttribute('aria-busy', 'true')
+  el.setAttribute('data-pending', 'true')
+  const word = document.createElement('span')
+  word.className = 'ms-1 text-xs opacity-75'
+  word.textContent = writeWord('write.saving')
+  el.append(word)
 }
 
 interface CalendarViewProps {
@@ -104,6 +115,10 @@ interface CalendarViewProps {
   readonly zoneOf?: ZoneOf
   /** The author's classes for the calendar's pieces (`calendarPartOptions`). */
   readonly calendarClasses?: CalendarPartClasses
+  /** The calendar's own query: where an event created by a day click shows while unanswered. */
+  readonly openerKey?: readonly unknown[]
+  /** Told the days FullCalendar draws, on mount and on every move: what the calendar reads. */
+  readonly onDrawn?: (drawn: ReadWindow) => void
 }
 
 /**
@@ -128,6 +143,10 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
   const { calendarRef, handleDatesSet, toolbar, pageLocale, period } =
     useCalendarToolbar(defaultView)
   const { agenda, phoneToolbar } = usePhoneAgenda(toolbar)
+  const onDatesSet = (arg: DatesSetInfo): void => {
+    handleDatesSet(arg)
+    props.onDrawn?.(drawnWindow(arg.view.activeStart, arg.view.activeEnd))
+  }
   useInsertionEffect(ensureCalendarStylesheet, [])
 
   return (
@@ -149,7 +168,7 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
         calendarRef={calendarRef}
         agenda={agenda}
         pageLocale={pageLocale}
-        onDatesSet={handleDatesSet}
+        onDatesSet={onDatesSet}
         onEventClick={onEventClick}
         onDateClick={handleDateClick}
       />
@@ -159,6 +178,7 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
         clickedDate={clickedDate}
         dateField={props.dateField}
         onClose={closeModal}
+        openerKey={props.openerKey}
       />
     </div>
   )

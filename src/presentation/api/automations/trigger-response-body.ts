@@ -70,7 +70,7 @@ const triggerResultBody = (
 const callerIsAdmin = (c: Context, app: App) => {
   const userId = getSessionContext(c)?.userId
   if (userId === undefined) return Effect.succeed(false)
-  return getUserRole(userId).pipe(
+  return getUserRole(userId, app).pipe(
     Effect.map((role) => role !== undefined && isAdminEquivalent(role, app)),
     Effect.catchCause((cause) =>
       Effect.sync(() => {

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { CalendarUnitProp, isValidTimezone, TimezoneProp } from './props'
 
 /**
@@ -35,7 +35,7 @@ import { CalendarUnitProp, isValidTimezone, TimezoneProp } from './props'
  * report wants.
  */
 export const DateStartOfActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

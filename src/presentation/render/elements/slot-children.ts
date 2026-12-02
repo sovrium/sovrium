@@ -69,7 +69,8 @@ const isFieldInvalid = (source: Readonly<Record<string, unknown>>): boolean =>
  * invalid ring; a field with a `fieldTitle` names its control by the title
  * (`aria-labelledby`), which reaches a control a `<label for>` cannot, such
  * as a switch, and a field with a `fieldLabel` names it by the label the same
- * way — a select's trigger is not the element its island host's id is on. The
+ * way — a select's trigger is not the element its island host's id is on. A
+ * field marked `required` tells its control so (`_fieldRequired`). The
  * control is the field's first child; it is given the id the label points at
  * when the author gave it none (`extractFirstChildId`).
  */
@@ -81,9 +82,24 @@ function withInvalidControl(
   const invalid = isFieldInvalid(source)
   const namedBy = namingPartOf(source)
   const [first, ...rest] = children ?? []
-  if ((!invalid && namedBy === undefined) || typeof first !== 'object') return children
-  const controlId = extractFirstChildId(component)
   const marks = {
+    ...(invalid || namedBy !== undefined ? namingMarks(component, invalid, namedBy) : {}),
+    // An internal marker, never an attribute: a select reads it to draw no
+    // clear control, since a required field cannot be emptied.
+    ...(source['required'] === true ? { _fieldRequired: true } : {}),
+  }
+  if (Object.keys(marks).length === 0 || typeof first !== 'object') return children
+  return [markControl(entryAsComponent(first), marks), ...rest]
+}
+
+/** The invalid mark, and the id the field's label or title names the control by. */
+function namingMarks(
+  component: Component,
+  invalid: boolean,
+  namedBy: 'title' | 'label' | undefined
+): Readonly<Record<string, unknown>> {
+  const controlId = extractFirstChildId(component)
+  return {
     ...(invalid ? { 'aria-invalid': 'true' } : {}),
     ...(controlId === undefined
       ? {}
@@ -92,7 +108,6 @@ function withInvalidControl(
           ...(namedBy === undefined ? {} : { 'aria-labelledby': `${controlId}-${namedBy}` }),
         }),
   }
-  return [markControl(entryAsComponent(first), marks), ...rest]
 }
 
 /** Put the marks on the control, through any layout wrapper around it. */

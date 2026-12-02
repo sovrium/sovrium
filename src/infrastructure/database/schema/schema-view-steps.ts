@@ -58,9 +58,13 @@ export const createAllViews = (
       { concurrency: 1 }
     )
     // One after the other: every statement runs on the one transaction connection.
-    yield* Effect.forEach(sortedTables, (table) => createTableViewsEffect(tx, table), {
-      discard: true,
-    })
+    yield* Effect.forEach(
+      sortedTables,
+      (table) => createTableViewsEffect(tx, table, sortedTables),
+      {
+        discard: true,
+      }
+    )
   })
 
 /** The error a failed obsolete-view cleanup stops schema init with. */

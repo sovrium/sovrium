@@ -19,7 +19,6 @@
  */
 
 import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-match-service'
-import { resolveButtonUrl } from '@/domain/models/app/tables/fields/field-types/advanced/button-url-service'
 import { disabledOnRecord } from '@/presentation/design/disabled-verdict'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
@@ -28,6 +27,7 @@ import {
   RecordButtonCore,
   type RecordButtonConfig,
 } from './record-button-core'
+import { followRecordAddress } from './request-address'
 
 export type { RecordButtonConfig } from './record-button-core'
 
@@ -78,25 +78,20 @@ function passesVisibilityGate(props: RecordButtonProps): boolean {
 
 export function RecordButton(props: RecordButtonProps): React.ReactNode {
   if (!passesVisibilityGate(props)) return undefined
-  const { className, record: _record, ...core } = props
+  const { className, ...core } = props
   // Disabled on this record by the server's verdict, its id in the record's `_disabled`.
   const verdict = disabledOnRecord(
     props.record,
     `field:${props.fieldName}`,
     props.config.disabledReason
   )
-  // A `url` naming `$record.*` opens the address of THIS record. Any field the
-  // reader may not read was taken out of the template on the server, and is
-  // absent from the record she holds.
-  const { url } = props.config
-  const config =
-    url === undefined
-      ? props.config
-      : { ...props.config, url: resolveButtonUrl(url, props.record ?? {}) }
+  // A `url` naming `$record.*` opens the address of THIS record, filled at the
+  // press. Any field the reader may not read was taken out of the template on
+  // the server, and is absent from the record she holds.
   return (
     <RecordButtonCore
       {...core}
-      config={config}
+      follow={followRecordAddress}
       {...(verdict === undefined ? {} : { disabledOnRecord: verdict })}
       classFor={(pending) =>
         resolveClasses(pending ? RECORD_BUTTON_PENDING_CLASS : RECORD_BUTTON_CLASS, className)

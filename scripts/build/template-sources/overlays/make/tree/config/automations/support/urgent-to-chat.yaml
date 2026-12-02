@@ -1,0 +1,87 @@
+# Every working hour, post the urgent requests still open to the team's
+# chat: one call to the chat's incoming-message address, signed, and retried
+# if it does not answer. Nothing is posted in an hour with no open urgent
+# request.
+#
+# The message is signed: an HMAC-SHA256 of its text, under a secret only
+# Ferrybox and the chat know (CHAT_SIGNING_SECRET), sent in the
+# `X-Ferrybox-Signature` header, so the chat can drop a message that did not
+# come from Ferrybox.
+#
+# This workflow ships switched off (`enabled: false`), the state every
+# workflow `sovrium import` brings in arrives in. To switch it on:
+#
+# 1. Set CHAT_WEBHOOK_URL in your environment to your chat's
+#    incoming-message address, and CHAT_SIGNING_SECRET to the secret your
+#    chat checks the signature with (`sovrium secret generate` makes one).
+# 2. Change `enabled: false` to `enabled: true` below, and restart.
+#
+# Until both are set, each run stops at its first step, as a success, and
+# nothing is posted. The schedule runs on the hour from 09:00 to 18:00, Monday
+# to Friday, Paris time. A call that still fails after its third try is a
+# failure, and log-failure writes it to the Failures page.
+name: urgent-to-chat
+label: Every hour → urgent requests to chat
+description: "Each working hour, post the open urgent requests to the team's chat, signed. Needs CHAT_WEBHOOK_URL and CHAT_SIGNING_SECRET, then enabled set to true."
+enabled: false
+trigger:
+  type: cron
+  expression: '0 9-18 * * 1-5'
+  timezone: Europe/Paris
+actions:
+  - name: chatSetUp
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.CHAT_WEBHOOK_URL
+            operator: isNotEmpty
+          - field: $env.CHAT_SIGNING_SECRET
+            operator: isNotEmpty
+      onFalse: stop
+  - name: openUrgent
+    type: record
+    operator: list
+    props:
+      table: requests
+      filter:
+        logic: and
+        conditions:
+          - field: route
+            operator: equals
+            value: Urgent
+          - field: status
+            operator: equals
+            value: Open
+      limit: 20
+  - name: onlyWhenSomeAreOpen
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{openUrgent.records}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: signMessage
+    type: crypto
+    operator: hmac
+    props:
+      input: Urgent requests still open in Ferrybox
+      secret: $env.CHAT_SIGNING_SECRET
+      algorithm: sha256
+      encoding: hex
+  - name: postToChat
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.CHAT_WEBHOOK_URL
+      headers:
+        X-Ferrybox-Signature: '{{signMessage.signature}}'
+      body:
+        text: Urgent requests still open in Ferrybox
+        requests: '{{openUrgent.records}}'

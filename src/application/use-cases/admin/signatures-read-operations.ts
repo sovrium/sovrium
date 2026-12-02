@@ -18,13 +18,12 @@
  * them, and the wire schema could not carry them.
  *
  * The list holds what the request page opens for its reader, and nothing
- * else: a request is listed only when its table is still declared, the table's
- * read admits the caller's role and groups (`tableReadAdmits`, the predicate
- * `read-signature-request.ts` applies), and its record is still there and
- * readable for her: a soft-deleted record is gone, and a table's row-level
- * `read.when` rule is applied to her as the records route applies it
- * (`readableRows`). The record check is one read per table over the listed
- * ids, never one per row, and it runs BEFORE the search, so a term never
+ * else: a request is listed only when its table is still declared and her
+ * records list of that table returns its record
+ * (`signatureRecordsTheReaderReaches`, the check `read-signature-request.ts`
+ * applies): the table's read grant, its row-level read rule and the list's own
+ * admission, live rows only. The record check is one read per table over the
+ * listed ids, never one per row, and it runs BEFORE the search, so a term never
  * matches a request she could not open.
  *
  * Audit: none, like the other catalog lists of the console.
@@ -32,15 +31,15 @@
 
 import { Effect } from 'effect'
 import { SignatureRequestRepository } from '@/application/ports/repositories/signatures/signature-request-repository'
-import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import {
   answerWithSchema,
   decodeAdminReadQuery,
   defineAdminRead,
 } from '@/application/use-cases/admin/admin-read-operation'
-import { readableRows } from '@/application/use-cases/tables/linked-row-visibility'
-import { synthesizeCallerSession } from '@/application/use-cases/tables/list-records-as-caller'
-import { tableReadAdmits } from '@/application/use-cases/tables/table-operations'
+import {
+  signatureRecordsTheReaderReaches,
+  type SignatureRecordReader,
+} from '@/application/use-cases/signatures/signature-record-reach'
 import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
@@ -62,9 +61,10 @@ import type {
 } from '@/application/ports/repositories/auth/auth-repository'
 import type { SignatureRequestWithSigners } from '@/application/ports/repositories/signatures/signature-request-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
-import type { App, Table } from '@/domain/models/app'
+import type { App } from '@/domain/models/app'
 
 /**
  * How many requests the list reads, newest first. The console pages the list
@@ -89,50 +89,9 @@ const rowOf = (request: SignatureRequestWithSigners): AdminSignatureRequestRow =
   }
 }
 
-/** The session the record reads run under: the caller's own id. */
-const readerSession = (userId: string) =>
-  synthesizeCallerSession(userId, { id: 'admin-signatures-list', token: 'admin-signatures-list' })
-
-/** Who reads the records: the caller, by her id, role and groups. */
-interface ListReader {
-  readonly userId: string
-  readonly role: string
-  readonly groups: readonly string[]
-}
-
-/**
- * The ids among `recordIds` the caller may open in `table`: one read over all
- * of them, soft-deleted rows excluded, as `getRecord` reads one, and the
- * table's row-level `read.when` rule applied to her (`readableRows`, which an
- * admin-equivalent role and a table with no rule pass through).
- */
-const readableRecordIds = (
-  app: App,
-  table: Table,
-  recordIds: readonly string[],
-  reader: ListReader
-): Effect.Effect<
-  ReadonlySet<string>,
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
-  Effect.gen(function* () {
-    const session = readerSession(reader.userId)
-    const byRule = yield* readableRows(app, table, recordIds, { ...reader, session })
-    if (byRule !== undefined) return new Set(byRule.keys())
-    const rows = yield* (yield* TableRepository).listRecords({
-      session,
-      tableName: table.name,
-      filter: { and: [{ field: 'id', operator: 'in', value: recordIds }] },
-      columns: ['id'],
-    })
-    return new Set(rows.map((row) => String(row['id'])))
-  })
-
 /**
  * The requests among `requests` whose page `actorUserId` may open: a declared
- * table her role and groups may read, and a record still there that the
- * table's row-level read rule admits for her. Order kept.
+ * table, and a record her records list of it returns. Order kept.
  */
 export const requestsTheReaderMayOpen = (
   app: App,
@@ -140,21 +99,18 @@ export const requestsTheReaderMayOpen = (
   actorUserId: string
 ): Effect.Effect<
   readonly SignatureRequestWithSigners[],
-  AuthDatabaseError | TableReadError,
-  AuthRepository | TableRepository | DataSourceRepository
+  AuthDatabaseError,
+  AuthRepository | TableRepository | DataSourceRepository | DynamicRecordRepository
 > =>
   Effect.gen(function* () {
     const role = yield* getUserRole(actorUserId, app)
     const groups = yield* getUserGroups(actorUserId)
-    const reader: ListReader = { userId: actorUserId, role, groups }
-    const admittedTables = (app.tables ?? []).filter((table) =>
-      tableReadAdmits(app, table, { role, groups })
-    )
-    const listed = admittedTables.filter((table) =>
+    const reader: SignatureRecordReader = { userId: actorUserId, role, groups }
+    const listed = (app.tables ?? []).filter((table) =>
       requests.some((request) => request.tableName === table.name)
     )
     const readable = yield* Effect.forEach(listed, (table) =>
-      readableRecordIds(
+      signatureRecordsTheReaderReaches(
         app,
         table,
         [
@@ -189,7 +145,7 @@ const signatureRequestsList = defineAdminRead<AdminSignatureRequestsQuery>({
   tool: {
     suffix: 'signature_requests_list',
     description:
-      "List the signing requests the caller may open, newest first (those whose table her role may read and whose record is still there and readable for her), each with its flow, record, status and each signer's name and status, as GET /api/admin/signatures answers them (admin-only, read-only; never an address, a token or a code).",
+      "List the signing requests the caller may open, newest first (those whose record her records list of its table returns), each with its flow, record, status and each signer's name and status, as GET /api/admin/signatures answers them (admin-only, read-only; never an address, a token or a code).",
     inputSchema: {
       type: 'object',
       properties: {
@@ -203,10 +159,8 @@ const signatureRequestsList = defineAdminRead<AdminSignatureRequestsQuery>({
   openapi: {
     summary: 'List signing requests',
     description:
-      'The signing requests the caller may open, newest first: those whose table her role and ' +
-      'groups may read and whose record is still there and readable for her (row-level rules ' +
-      'included), as the request page judges them. One ' +
-      'row per request: its flow, the ' +
+      'The signing requests the caller may open, newest first: those whose record her records ' +
+      'list of its table returns, as the request page judges them. One row per request: its flow, the ' +
       "record it is for, its status, each signer's display name and status, when it was sent, " +
       'when it ended and until when its evidence is kept. `q` narrows over the flow, the record ' +
       "and the signers' names. Never carries an address, a link token, a code or a salt. Admin only.",

@@ -1,0 +1,22 @@
+# One item opened in place: every field in its order, label above value, then
+# its loans and its activity. Save writes it back; an admin also finds Delete
+# under More actions. `?record=<id>` opens it directly, and `?record=new` (or
+# the toolbar's New button) opens it empty to add one.
+type: sheet
+id: equipment-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: equipment
+# Headed by the item's name, with Previous and Next through the list it was
+# opened from.
+title: $record.name
+navigation:
+  siblings: true
+# Under the fields, a QR code of the item's own link, to print on the sticker
+# of its case: scanning it opens this record.
+children:
+  - type: qr-code
+    value: /equipment?record=$record.id
+    props:
+      aria-label: 'QR code for $record.asset_tag'

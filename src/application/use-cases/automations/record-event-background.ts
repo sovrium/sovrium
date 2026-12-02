@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { identifyRequester } from './requester-identity'
 import { startInTrackedBackground } from './tracked-background'
 import { triggerRecordEventAutomations, type TriggerRecordEventInput } from './trigger-record-event'
@@ -23,13 +24,15 @@ export const shareRequesterLookups = Effect.fn('automations.share-requester-look
 ) {
   const firstByPerson = new Map(
     inputs.flatMap((input) =>
-      input.requester === undefined ? [] : [[input.requester.id, input.requester] as const]
+      input.requester === undefined
+        ? []
+        : [[input.requester.id, [input.requester, input.app.languages] as const] as const]
     )
   )
   const lookups = new Map(
-    yield* Effect.forEach([...firstByPerson.values()], (requester) =>
+    yield* Effect.forEach([...firstByPerson.values()], ([requester, languages]) =>
       Effect.map(
-        Effect.cached(identifyRequester(requester)),
+        Effect.cached(identifyRequester(requester, languages)),
         (lookup) => [requester.id, lookup] as const
       )
     )
@@ -44,10 +47,27 @@ export const shareRequesterLookups = Effect.fn('automations.share-requester-look
         ...requester,
         email: person.email ?? '',
         name: person.name ?? '',
+        ...(person.language === undefined ? {} : { language: person.language }),
       })),
     }
   })
 })
+
+/**
+ * Each event at the depth of the chain its writer stands in. A write a request
+ * the app sent to its own address made is a write of the run that asked: its
+ * automations start one level deeper than that run (`InProcessDepths`, read
+ * here, while the request is handled, and passed in each event — never read
+ * inside the background fiber). Any other write keeps its events as they are:
+ * a person's write starts its runs at depth 0. No depth is ever lowered.
+ */
+const atWritersDepth = (inputs: readonly TriggerRecordEventInput[]) =>
+  Effect.gen(function* () {
+    const depths = yield* InProcessDepths
+    if (depths === undefined) return inputs
+    const depth = depths.recordEventDepth + 1
+    return inputs.map((input) => ({ ...input, depth: Math.max(input.depth ?? 0, depth) }))
+  })
 
 /**
  * Start the record automations of these events in ONE tracked background fiber,
@@ -60,9 +80,11 @@ export const shareRequesterLookups = Effect.fn('automations.share-requester-look
 export const startRecordEventAutomationsInBackground = (
   inputs: readonly TriggerRecordEventInput[]
 ) =>
-  startInTrackedBackground(
-    Effect.flatMap(shareRequesterLookups(inputs), (shared) =>
-      Effect.forEach(shared, triggerRecordEventAutomations, { discard: true })
+  Effect.flatMap(atWritersDepth(inputs), (deep) =>
+    startInTrackedBackground(
+      Effect.flatMap(shareRequesterLookups(deep), (shared) =>
+        Effect.forEach(shared, triggerRecordEventAutomations, { discard: true })
+      )
     )
   ).pipe(
     Effect.withSpan('automations.start-record-event-automations-in-background', {

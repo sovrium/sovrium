@@ -22,8 +22,11 @@ import type { ReactElement } from 'react'
 
 const VOICE_BUTTON = computeAiChatComposerButtonClasses('ghost')
 
-/** Default and ceiling of `voiceInput.maxDurationSeconds`. */
-const DEFAULT_MAX_SECONDS = 300
+/** The longest dictation, in seconds: a recording stops by itself after it. */
+const DICTATION_MAX_SECONDS = 300
+
+/** Dictation always asks the fast tier: the person waits for the transcript. */
+const DICTATION_QUALITY = 'fast'
 
 const formatElapsed = (ms: number): string => {
   const total = Math.floor(ms / 1000)
@@ -36,7 +39,7 @@ async function transcribe(file: File, voiceInput: ChatVoiceInput): Promise<strin
   const body = new FormData()
   body.append('file', file, file.name)
   if (voiceInput.language !== undefined) body.append('language', voiceInput.language)
-  body.append('quality', voiceInput.quality ?? 'fast')
+  body.append('quality', DICTATION_QUALITY)
   const response = await fetch('/api/ai/transcriptions', { method: 'POST', body }).catch(
     () => undefined
   )
@@ -116,7 +119,7 @@ export function ChatVoiceButton({
     onTranscript,
     labels.voiceError
   )
-  const maxMs = (voiceInput.maxDurationSeconds ?? DEFAULT_MAX_SECONDS) * 1000
+  const maxMs = DICTATION_MAX_SECONDS * 1000
   const recorder = useVoiceRecorder(maxMs, handleRecorded, labels)
   const handlers = usePushToTalk(recorder)
   const recording = recorder.phase !== 'idle'

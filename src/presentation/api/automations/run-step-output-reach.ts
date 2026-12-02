@@ -84,7 +84,7 @@ const callerOfRun = (c: Context, app: App, access: RunAccess) =>
     const userId = getSessionContext(c)?.userId
     if (userId === undefined) return 'nobody'
     const [role, groups, accessRoles] = yield* Effect.all([
-      getUserRole(userId),
+      getUserRole(userId, app),
       getUserGroups(userId),
       getUserAccessRoles(userId),
     ])

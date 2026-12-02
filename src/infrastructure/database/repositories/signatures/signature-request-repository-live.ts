@@ -67,14 +67,37 @@ import {
   signerOf,
 } from '@/infrastructure/database/signature-request-rows'
 import { signWithOn } from '@/infrastructure/database/signature-request-sign-with'
+import {
+  storedRequestTable,
+  withCurrentTable,
+} from '@/infrastructure/database/signature-request-table-names'
+import { tableNameHistoryOn } from '@/infrastructure/database/table-name-history-queries'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { hashAccessToken, issueAccessToken } from '@/infrastructure/forms/access-token'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { StoredRequestTable } from '@/infrastructure/database/signature-request-table-names'
 import type { RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 
 const runner = (db: PortableDb | unknown): Readonly<RawSqlRunner> => db as Readonly<RawSqlRunner>
 
 const databaseError = (message: string) => (cause: unknown) => new DatabaseError(message, cause)
+
+/**
+ * The table-name history of the database, read with the client (never a
+ * transaction, so the reading is kept): a request keeps the table name it was
+ * sent under, and is read as the table that name denotes today.
+ */
+const historyOf = (db: PortableDb, dialect: Dialect) => tableNameHistoryOn(runner(db), dialect.kind)
+
+/** `session` with its request naming the table its stored name denotes today. */
+const currentSession = async (
+  db: PortableDb,
+  dialect: Dialect,
+  session: SigningSession | undefined
+): Promise<SigningSession | undefined> =>
+  session === undefined
+    ? undefined
+    : { ...session, request: withCurrentTable(await historyOf(db, dialect))(session.request) }
 
 /** A transaction failure: a refusal it threw on purpose, or a database error. */
 const failureOf =
@@ -142,9 +165,10 @@ const insertOneSigner = async (
 const openRequest = async (
   tx: Readonly<RawSqlRunner>,
   dialect: Dialect,
-  input: OpenSignatureRequestInput
+  input: OpenSignatureRequestInput,
+  table: StoredRequestTable
 ): Promise<readonly InvitedSigner[]> => {
-  const existing = await unendedRequestOn(tx, dialect, input)
+  const existing = await unendedRequestOn(tx, dialect, input, table)
   if (existing !== undefined) {
     throw new SignatureRequestAlreadyOpen({ requestId: String(existing['id']) })
   }
@@ -172,11 +196,18 @@ const openRequest = async (
 
 export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequestRepository, {
   open: (db, dialect) => (input) =>
-    withPromiseTransaction(
-      db,
-      (tx) => openRequest(runner(tx), dialect, input),
-      failureOf('Failed to open a signature request')
-    ).pipe(
+    Effect.tryPromise({
+      try: () => historyOf(db, dialect),
+      catch: databaseError('Failed to read the table-name history'),
+    }).pipe(
+      Effect.flatMap((history) =>
+        withPromiseTransaction(
+          db,
+          (tx) =>
+            openRequest(runner(tx), dialect, input, storedRequestTable(history, input.tableName)),
+          failureOf('Failed to open a signature request')
+        )
+      ),
       Effect.catchTag('SigningSessionClosed', (closed) =>
         Effect.fail(new DatabaseError('Unexpected signing refusal while opening', closed))
       ),
@@ -185,12 +216,14 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
 
   read: (db, dialect) => (requestId) =>
     Effect.tryPromise({
-      try: () => requestRowOn(runner(db), dialect, requestId),
+      try: async () => {
+        const row = await requestRowOn(runner(db), dialect, requestId)
+        return row === undefined
+          ? undefined
+          : withCurrentTable(await historyOf(db, dialect))(requestOf(row))
+      },
       catch: databaseError('Failed to read a signature request'),
-    }).pipe(
-      Effect.map((row) => (row === undefined ? undefined : requestOf(row))),
-      Effect.withSpan('signatures.read-request-row')
-    ),
+    }).pipe(Effect.withSpan('signatures.read-request-row')),
 
   signers: (db, dialect) => (requestId) =>
     Effect.tryPromise({
@@ -205,12 +238,13 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
     Effect.tryPromise({
       try: async () => {
         const requests = await recentRequestRowsOn(runner(db), dialect, limit)
+        const current = withCurrentTable(await historyOf(db, dialect))
         const ids = requests.map((row) => String(row['id']))
         const signers = Map.groupBy(await signersOfRequestsOn(runner(db), dialect, ids), (signer) =>
           String(signer['request_id'])
         )
         return requests.map((row) => ({
-          ...requestOf(row),
+          ...current(requestOf(row)),
           signers: (signers.get(String(row['id'])) ?? []).map(signerOf),
         }))
       },
@@ -220,40 +254,47 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
   unended: (db, dialect) => (input) =>
     Effect.tryPromise({
       try: async () => {
-        const found = await unendedRequestOn(runner(db), dialect, input)
-        return found === undefined
-          ? undefined
-          : requestRowOn(runner(db), dialect, String(found['id']))
+        const history = await historyOf(db, dialect)
+        const table = storedRequestTable(history, input.tableName)
+        const found = await unendedRequestOn(runner(db), dialect, input, table)
+        const row =
+          found === undefined
+            ? undefined
+            : await requestRowOn(runner(db), dialect, String(found['id']))
+        return row === undefined ? undefined : withCurrentTable(history)(requestOf(row))
       },
       catch: databaseError('Failed to read the open request of a record'),
-    }).pipe(
-      Effect.map((row) => (row === undefined ? undefined : requestOf(row))),
-      Effect.withSpan('signatures.read-unended-request')
-    ),
+    }).pipe(Effect.withSpan('signatures.read-unended-request')),
 
   hasUnended: (db, dialect) => (input) =>
     Effect.tryPromise({
-      try: () => hasUnendedRequestOn(runner(db), dialect, input),
+      try: async () =>
+        hasUnendedRequestOn(
+          runner(db),
+          dialect,
+          input,
+          storedRequestTable(await historyOf(db, dialect), input.tableName)
+        ),
       catch: databaseError('Failed to tell whether a record has an open request'),
     }).pipe(Effect.withSpan('signatures.has-unended-request')),
 
   session: (db, dialect) => (token) =>
     Effect.tryPromise({
-      try: () => signingSessionOn(runner(db), dialect, hashAccessToken(token)),
+      try: async () => {
+        const row = await signingSessionOn(runner(db), dialect, hashAccessToken(token))
+        return currentSession(db, dialect, row === undefined ? undefined : sessionOf(row))
+      },
       catch: databaseError('Failed to read a signing session'),
-    }).pipe(
-      Effect.map((row) => (row === undefined ? undefined : sessionOf(row))),
-      Effect.withSpan('signatures.read-signing-session')
-    ),
+    }).pipe(Effect.withSpan('signatures.read-signing-session')),
 
   sessionOfSigner: (db, dialect) => (signerId) =>
     Effect.tryPromise({
-      try: () => signingSessionBySignerOn(runner(db), dialect, signerId),
+      try: async () => {
+        const row = await signingSessionBySignerOn(runner(db), dialect, signerId)
+        return currentSession(db, dialect, row === undefined ? undefined : sessionOf(row))
+      },
       catch: databaseError('Failed to read a signing session'),
-    }).pipe(
-      Effect.map((row) => (row === undefined ? undefined : sessionOf(row))),
-      Effect.withSpan('signatures.read-signing-session-of-signer')
-    ),
+    }).pipe(Effect.withSpan('signatures.read-signing-session-of-signer')),
 
   signWith: signWithOn,
 

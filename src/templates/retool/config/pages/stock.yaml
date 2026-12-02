@@ -1,0 +1,53 @@
+# What the warehouse holds, read straight from the warehouse's own PostgreSQL
+# database (config/connections/warehouse.yaml): nothing is copied here, so the
+# numbers are the warehouse's own. Until the WAREHOUSE_DB_* variables are set,
+# the page says the source is unavailable.
+name: stock
+path: /stock
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+meta:
+  title: Stock · Alder & Pine Supply
+  description: What the warehouse holds, read from its own database.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.stock'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: '$t:ui.read-from-the-warehouse-s-own-database-as-it-is'
+              - type: table
+                rowHeight: short
+                dataSource:
+                  table: stock
+                columns:
+                  - { field: sku, label: '$t:ui.sku', frozen: true }
+                  - { field: product, label: '$t:ui.product' }
+                  - { field: on_hand, label: '$t:ui.on-hand', align: right }
+                  - { field: bin, label: '$t:ui.bin' }
+                emptyMessage: '$t:ui.no-stock-lines-read'
+                emptyDescription: '$t:ui.set-the-warehouse-db-variables-to-read-the-wareh'

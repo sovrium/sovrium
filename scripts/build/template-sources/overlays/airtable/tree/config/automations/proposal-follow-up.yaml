@@ -1,0 +1,30 @@
+# Three days after a deal reaches Proposal, a follow-up task appears: long
+# enough for the buyer to read it, short enough that it is still on the desk.
+# The run waits in the run history, as `waiting-delay`, until the day comes;
+# a server restart does not lose it.
+name: proposal-follow-up
+label: Proposal sent — follow up three days later
+description: Three days after a deal reaches Proposal, add a task to follow up on it.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.stage}}', operator: equals, value: Proposal }
+actions:
+  - name: waitThreeDays
+    type: delay
+    operator: wait
+    props: { duration: 3d }
+  - name: addFollowUp
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Follow up on the proposal for {{trigger.data.record.name}}'
+        deal: '{{trigger.data.record.id}}'
+        status: To do

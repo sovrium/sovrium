@@ -39,13 +39,19 @@
  *   - `in`  → `in`
  */
 
-import { normalizeCurrentUserRef } from '@/domain/models/app/pages/current-user-ref'
+import { valueNamesCurrentUser } from '@/domain/models/app/current-user-mention'
+import {
+  classifyCurrentUserValue,
+  resolveCurrentUserList,
+  type CurrentUserValueKind,
+} from '@/domain/models/app/pages/current-user-ref'
 import {
   chainLeafKey,
   isLookupLeaf,
   isRowRuleChain,
   parseRowRuleChain,
 } from './row-rule-chain-service'
+import { exemptsFromRowRule } from './row-rule-exemption-service'
 import type {
   RowLevelPermissions,
   RowLevelPredicate,
@@ -73,15 +79,19 @@ export const isPredicateGroup = (when: RowLevelWhen): when is RowLevelPredicateG
  * session. A rule that names nobody (`status eq published`) applies to them as
  * to anyone; a rule that names the signed-in person must refuse them outright,
  * because evaluating it against an empty identity would compare the row with
- * blanks. The walk reads the parsed rule, never its text, so the answer is
- * exactly the set of values {@link resolvePredicateValue} would substitute: a
- * leaf's `value` is the only place a reference is resolved, and a `$currentUser`
- * string inside a literal ARRAY is compared as that literal, never resolved.
+ * blanks. The walk reads the parsed rule, never its text, and counts every
+ * value {@link resolvePredicateValue} would not take as written: a reference,
+ * an entry of a list that is one, and a value naming `$currentUser` in a
+ * spelling the engine does not know (which admits no row to anyone).
  */
 export const rowRuleNamesCurrentUser = (when: RowLevelWhen): boolean =>
   isPredicateGroup(when)
     ? when.conditions.some(rowRuleNamesCurrentUser)
-    : normalizeCurrentUserRef(when.value) !== undefined
+    : valueNamesCurrentUser(when.value)
+
+/** The references a leaf's value holds: itself, or each entry of its list. */
+const referencesOf = (value: unknown): readonly CurrentUserValueKind[] =>
+  (Array.isArray(value) ? value : [value]).map((entry: unknown) => classifyCurrentUserValue(entry))
 
 /** A scalar `$currentUser.<name>` a rule can read about the signed-in person. */
 export type CurrentUserScalar = 'id' | 'email' | 'role' | 'isUnrestricted'
@@ -98,8 +108,10 @@ export const ruleNamesCurrentUser = (when: RowLevelWhen, name: CurrentUserScalar
   if (isPredicateGroup(when)) {
     return when.conditions.some((child) => ruleNamesCurrentUser(child, name))
   }
-  const ref = normalizeCurrentUserRef(when.value)
-  return ref?.path.kind === 'scalar' && ref.path.name === name
+  return referencesOf(when.value).some(
+    (entry) =>
+      entry.kind === 'reference' && entry.ref.path.kind === 'scalar' && entry.ref.path.name === name
+  )
 }
 
 /**
@@ -112,6 +124,21 @@ export const rulesNameCurrentUser = (
 ): boolean =>
   [rlp?.read?.when, rlp?.write?.when, rlp?.create?.when, rlp?.delete?.when].some(
     (when) => when !== undefined && ruleNamesCurrentUser(when, name)
+  )
+
+/** The `auth.attributes` names a rule reads as `$currentUser.attributes.<name>`, each once. */
+export const attributeNamesOfRule = (when: RowLevelWhen | undefined): readonly string[] => {
+  if (when === undefined) return []
+  if (isPredicateGroup(when)) return [...new Set(when.conditions.flatMap(attributeNamesOfRule))]
+  return referencesOf(when.value).flatMap((entry) =>
+    entry.kind === 'reference' && entry.ref.path.kind === 'attribute' ? [entry.ref.path.name] : []
+  )
+}
+
+/** Whether any of a table's row rules reads an account attribute. */
+export const rulesNameAttributes = (rlp: RowLevelPermissions | undefined): boolean =>
+  [rlp?.read?.when, rlp?.write?.when, rlp?.create?.when, rlp?.delete?.when].some(
+    (when) => attributeNamesOfRule(when).length > 0
   )
 
 /** One `$currentUser.assignments` reference: a scope table, and the grant role it keeps, if any. */
@@ -146,8 +173,15 @@ export const assignmentScopeKeysOfRule = (when: RowLevelWhen | undefined): reado
   if (isPredicateGroup(when)) {
     return [...new Set(when.conditions.flatMap(assignmentScopeKeysOfRule))]
   }
-  const path = normalizeCurrentUserRef(when.value)?.path
-  return path?.kind === 'assignment' ? [assignmentScopeKey(path)] : []
+  return [
+    ...new Set(
+      referencesOf(when.value).flatMap((entry) =>
+        entry.kind === 'reference' && entry.ref.path.kind === 'assignment'
+          ? [assignmentScopeKey(entry.ref.path)]
+          : []
+      )
+    ),
+  ]
 }
 
 export interface CurrentUserContext {
@@ -176,6 +210,12 @@ export interface CurrentUserContext {
    * `row-rule-chain-service.ts`.
    */
   readonly chainMatches?: ReadonlyMap<string, readonly unknown[]>
+  /**
+   * The values an administrator set on the account (`auth.attributes`), read
+   * by `$currentUser.attributes.<name>`. Absent, or a name it does not hold:
+   * the reader has no such value, and a rule comparing with it admits no row.
+   */
+  readonly attributes?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -189,7 +229,7 @@ export interface CurrentUserContext {
  * and a rule that names the signed-in person ANYWHERE — even in one branch of
  * an `or` — admits no row for her, in memory and in SQL alike: exactly the
  * record gate's answer for a reader who is not signed in
- * (`visitorRowRule` → `none`). A rule naming no one (`status eq published`)
+ * (`readerRowRule` → `none`). A rule naming no one (`status eq published`)
  * still applies to her as written.
  */
 export const signedOutContext = (userId: string, role: string): CurrentUserContext => ({
@@ -226,34 +266,33 @@ export type ResolvedPredicateValue =
  *    under that role only
  *  - `activeAssignment`                       → string (from session/cookie)
  *
- * Unrecognized references collapse to `undefined`, and so does a reference
- * to a value the reader does not have (no email, no active assignment): a
- * rule naming it matches no row.
+ * A list is resolved entry by entry, an assignment entry contributing its ids.
+ *
+ * A value naming `$currentUser` in a spelling the engine does not know
+ * collapses to `undefined`, and so does a reference to a value the reader does
+ * not have (no email, no active assignment): a rule naming it matches no row.
+ * A list holding one such entry is `undefined` as a whole, never applied in
+ * part: dropping the entry would widen a `neq`-like reading of the rest.
  */
 export const resolvePredicateValue = (
   value: RowLevelPredicate['value'],
   ctx: CurrentUserContext
 ): ResolvedPredicateValue => {
-  // Literal pass-through (string, number, boolean, array)
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    Array.isArray(value)
-  ) {
-    const ref = normalizeCurrentUserRef(value)
-    if (!ref) return value as ResolvedPredicateValue
-    return resolveRefScalar(ref, ctx)
-  }
-
-  // Typed currentUser ref (object form)
-  if (typeof value === 'object' && value !== null && 'kind' in value) {
-    const ref = normalizeCurrentUserRef(value)
-    if (ref) return resolveRefScalar(ref, ctx)
-  }
-
-  return undefined
+  if (Array.isArray(value)) return resolveListValue(value as readonly unknown[], ctx)
+  const classified = classifyCurrentUserValue(value)
+  if (classified.kind === 'reference') return resolveRefScalar(classified.ref, ctx)
+  if (classified.kind === 'unresolvable') return undefined
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? value
+    : undefined
 }
+
+/** A list resolved entry by entry ({@link resolveCurrentUserList}), or `undefined` when any entry does not resolve. */
+const resolveListValue = (
+  list: readonly unknown[],
+  ctx: CurrentUserContext
+): ResolvedPredicateValue =>
+  resolveCurrentUserList(list, (ref) => resolveRefScalar(ref, ctx)) as ResolvedPredicateValue
 
 /**
  * A value the reader does not have — no email on record, no active
@@ -269,8 +308,14 @@ export const resolvePredicateValue = (
 const knownValue = (value: string | undefined): string | undefined =>
   value === undefined || value === '' ? undefined : value
 
+/** An attribute's value as a rule compares it: a set scalar, or `undefined` (admits no row). */
+const attributeValue = (value: unknown): string | number | boolean | undefined => {
+  if (typeof value === 'number' || typeof value === 'boolean') return value
+  return typeof value === 'string' && value !== '' ? value : undefined
+}
+
 const resolveRefScalar = (
-  ref: ReturnType<typeof normalizeCurrentUserRef> & { kind: 'currentUser' },
+  ref: Extract<CurrentUserValueKind, { kind: 'reference' }>['ref'],
   ctx: CurrentUserContext
 ): ResolvedPredicateValue => {
   const { path } = ref
@@ -285,6 +330,8 @@ const resolveRefScalar = (
   if (path.kind === 'assignment') {
     return ctx.assignments.get(assignmentScopeKey(path)) ?? []
   }
+
+  if (path.kind === 'attribute') return attributeValue(ctx.attributes?.[path.name])
 
   // activeAssignment
   return knownValue(ctx.activeAssignment)
@@ -378,6 +425,9 @@ const MATCH_NOTHING_LEAF: RowLevelLeafClause = {
   value: [] as readonly string[],
 }
 
+/** The filter every row matches: what a rule answers a role it exempts (`exemptRoles`). */
+const MATCH_EVERYTHING: RowLevelFilterNode = { and: [] }
+
 /**
  * Project a row-level `when` predicate (single triple OR composite group)
  * into a nestable filter tree the SQL WHERE builder can render.
@@ -396,6 +446,8 @@ export const projectWhenToFilter = (
   when: RowLevelWhen,
   ctx: CurrentUserContext
 ): RowLevelFilterNode | undefined => {
+  // A role the rule exempts reads every row its table permissions let her reach.
+  if (exemptsFromRowRule(when, ctx)) return MATCH_EVERYTHING
   if (refusesSignedOut(when, ctx)) return MATCH_NOTHING_LEAF
   if (!isPredicateGroup(when)) {
     return projectPredicateToFilter(when, ctx)
@@ -474,6 +526,7 @@ export const evaluateRecordAgainstPredicate = (
   predicate: RowLevelWhen,
   ctx: CurrentUserContext
 ): boolean => {
+  if (exemptsFromRowRule(predicate, ctx)) return true
   if (refusesSignedOut(predicate, ctx)) return false
   if (isPredicateGroup(predicate)) {
     const evaluateChild = (child: RowLevelWhen): boolean =>

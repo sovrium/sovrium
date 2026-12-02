@@ -7,6 +7,7 @@
 
 /**
  * `sovrium migrate [config] [--dry-run | --check] [--allow-destructive]`
+ * `sovrium migrate [config] --encrypt-fields | --decrypt-fields` (`migrate-field-pass.ts`)
  *
  * Brings a database's schema forward WITHOUT booting the application, so a
  * deploy whose boot cannot complete still has a route to its own database — and
@@ -53,6 +54,7 @@ import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, rethrowCliStop, withFlagsAsync } from '@/cli/runtime/run-command'
 import { printDocument, printProgress } from '@/infrastructure/logging/cli-output'
 import { applyDatabaseMigrations, discoverConfigFile, refuse, requireApp } from './app-prelude'
+import { runFieldPass } from './migrate-field-pass'
 import {
   appliedBlock,
   checkBlocks,
@@ -87,6 +89,12 @@ export interface MigrateCommandOptions {
    * boot has no equivalent, and nothing about it is remembered.
    */
   readonly allowDestructive: boolean
+  /**
+   * `--encrypt-fields` / `--decrypt-fields`: rewrite the stored values of the
+   * write-only fields declaring `encrypted` to their envelopes, or of those no
+   * longer declaring it back to plain text, instead of migrating the schema.
+   */
+  readonly fieldPass?: 'encrypt' | 'decrypt' | undefined
 }
 
 /** Resolve the dialect through the lazy boundary every database import crosses. */
@@ -243,6 +251,13 @@ export const handleMigrateCommand = async (options: MigrateCommandOptions): Prom
     )
   }
 
+  if (options.fieldPass !== undefined && (options.dryRun || options.check)) {
+    return refuse(
+      'Error: --encrypt-fields and --decrypt-fields cannot be combined with --dry-run or --check.\n' +
+        '  The field pass rewrites stored values and reports each field it rewrote.'
+    )
+  }
+
   const configFile = options.configFile ?? (await discoverConfigFile())
   const { app, authoredTableIds } = await requireApp(configFile)
 
@@ -253,11 +268,14 @@ export const handleMigrateCommand = async (options: MigrateCommandOptions): Prom
     allowDestructive: options.allowDestructive,
     authoredTableIds,
   }
-  const run = options.check
-    ? () => runCheck(app, runOptions)
-    : options.dryRun
-      ? () => runDryRun(app, runOptions)
-      : () => runApply(app, runOptions)
+  const { fieldPass } = options
+  const run = fieldPass
+    ? () => runFieldPass(app, fieldPass)
+    : options.check
+      ? () => runCheck(app, runOptions)
+      : options.dryRun
+        ? () => runDryRun(app, runOptions)
+        : () => runApply(app, runOptions)
 
   return run().catch((error: unknown) => {
     // A refusal the run already made stands; only a failure to reach the database is reworded.
@@ -270,8 +288,24 @@ export const handleMigrateCommand = async (options: MigrateCommandOptions): Prom
   })
 }
 
+/** Which field pass the flags ask for; both at once is refused. */
+const fieldPassOf = (flags: {
+  readonly encryptFields: boolean
+  readonly decryptFields: boolean
+}): 'encrypt' | 'decrypt' | undefined => {
+  if (flags.encryptFields && flags.decryptFields) {
+    return refuse('Error: --encrypt-fields and --decrypt-fields cannot be combined.')
+  }
+  if (flags.encryptFields) return 'encrypt'
+  return flags.decryptFields ? 'decrypt' : undefined
+}
+
 /** The flags `sovrium migrate` reads beyond the shared ones. */
-export const migrateFlags = defineFlags({ allowDestructive: flag.switch('--allow-destructive') })
+export const migrateFlags = defineFlags({
+  allowDestructive: flag.switch('--allow-destructive'),
+  encryptFields: flag.switch('--encrypt-fields'),
+  decryptFields: flag.switch('--decrypt-fields'),
+})
 
 /** `sovrium migrate`, as the dispatcher runs it. */
 export const migrateCommand = withFlagsAsync(migrateFlags, ({ flags, ...args }) =>
@@ -280,5 +314,6 @@ export const migrateCommand = withFlagsAsync(migrateFlags, ({ flags, ...args }) 
     dryRun: args.dryRun ?? false,
     check: args.check ?? false,
     allowDestructive: flags.allowDestructive,
+    fieldPass: fieldPassOf(flags),
   })
 )

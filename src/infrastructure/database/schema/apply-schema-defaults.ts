@@ -5,14 +5,18 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { withEffectivePrimaryKey } from '@/domain/models/app/tables/record-id-service'
 import { recordLanguageOrder } from '@/domain/models/app/tables/translatable-field-service'
+import { stampAiStatusKeys } from '../generators/ai-field-triggers'
 import {
   LIVE_ROWS_PREDICATE,
   REFERENCED_KEY_COLUMNS,
   type TableWithReferencedKeys,
 } from '../sql/sql-key-constraints'
+import { stampPostgresColumnTypes } from '../sql/sql-postgres-column-types'
 import { stampRecordLanguages } from '../sql/sql-translatable-columns'
+import { UNIQUE_INDEXES, type TableWithUniqueIndexes } from '../sql/sql-unique-indexes'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
 
@@ -106,19 +110,44 @@ const markReferencedKeyColumns = (
     return marked
   })
 
+/** One top-level `unique` entry as the normalization reads it. */
+interface UniqueEntry {
+  readonly fields: ReadonlyArray<string>
+  readonly where?: string | undefined
+  readonly name?: string | undefined
+}
+
+/**
+ * The condition of the unique index an entry becomes: live records only
+ * (`WHERE deleted_at IS NULL`) unless a `foreignKeys` entry references those
+ * columns, joined with the entry's own `where`.
+ */
+const uniqueIndexCondition = (
+  entry: UniqueEntry,
+  referenced: boolean
+): { readonly where?: string } => {
+  const own = entry.where === undefined ? undefined : `(${entry.where})`
+  const live = referenced ? undefined : LIVE_ROWS_PREDICATE
+  const where = [live, own].filter((part): part is string => part !== undefined).join(' AND ')
+  return where === '' ? {} : { where }
+}
+
 /**
  * the pages access publishing requirement (slug-management): Normalize the table-
- * level `unique: [{ fields: [...] }]` sugar into the existing primitives
- * so constraint-sync and index-sync handle persistence without a new
- * code path:
+ * level `unique: [{ fields: [...] }]` rules into what constraint-sync and
+ * index-sync build:
  *
- *   - single-field entry → set `field.unique = true` on the matching
- *     field (idempotent — leaves an already-unique field alone).
- *   - multi-field entry → append a unique btree index to `table.indexes`
- *     under a deterministic name (`uq_<table>_<f1>_<f2>__<i>`), over live
- *     records only (`WHERE deleted_at IS NULL`), like a single-field `unique` —
- *     unless a `foreignKeys` entry references those columns: a reference needs a
- *     key unique over every row, so that index keeps no `WHERE`.
+ *   - single-field entry with neither `where` nor `name` → set
+ *     `field.unique = true` on the matching field (idempotent — leaves an
+ *     already-unique field alone).
+ *   - any other entry → a unique btree index, listed on the table under
+ *     {@link UNIQUE_INDEXES} (an engine-internal key, no option of the app
+ *     schema), under its `name`, else a deterministic one (`uq_<table>_<f1>_<f2>__<i>`, the
+ *     table sanitized), over live records only (`WHERE deleted_at IS NULL`),
+ *     like a single-field `unique` — unless a `foreignKeys` entry references
+ *     those columns: a reference needs a key unique over every row, so that
+ *     index keeps no live-rows condition. An entry's `where` joins the
+ *     condition, so the rule holds among the live records meeting it.
  *
  * Unknown field names are silently dropped — they would have failed
  * upstream Effect Schema validation if the author meant a real column.
@@ -128,39 +157,34 @@ const normalizeTopLevelUnique = (
   references: ReferencedKeys
 ): readonly Table[] =>
   tables.map((t) => {
-    const uniqueGroups = (
-      t as Table & { readonly unique?: ReadonlyArray<{ readonly fields: ReadonlyArray<string> }> }
-    ).unique
+    const uniqueGroups = (t as Table & { readonly unique?: ReadonlyArray<UniqueEntry> }).unique
     if (!uniqueGroups || uniqueGroups.length === 0) return t
 
     const knownFieldNames = new Set(t.fields.map((f) => f.name))
     const groups = uniqueGroups.filter((g) => g.fields.every((name) => knownFieldNames.has(name)))
     if (groups.length === 0) return t
 
-    const singleFieldNames = new Set(
-      groups.filter((g) => g.fields.length === 1).map((g) => g.fields[0]!)
-    )
+    const isFieldUnique = (g: UniqueEntry): boolean =>
+      g.fields.length === 1 && g.where === undefined && g.name === undefined
+    const singleFieldNames = new Set(groups.filter(isFieldUnique).map((g) => g.fields[0]!))
     const newFields = t.fields.map((f) =>
       singleFieldNames.has(f.name) && !('unique' in f && f.unique)
         ? ({ ...f, unique: true } as typeof f)
         : f
     )
 
-    const compositeGroups = groups.filter((g) => g.fields.length > 1)
-    const compositeIndexes = compositeGroups.map((g, idx) => ({
-      name: `uq_${t.name}_${g.fields.join('_')}__${idx}`.slice(0, 60),
+    const indexGroups = groups.filter((g) => !isFieldUnique(g))
+    const compositeIndexes = indexGroups.map((g, idx) => ({
+      name: g.name ?? `uq_${sanitizeTableName(t.name)}_${g.fields.join('_')}__${idx}`.slice(0, 60),
       fields: g.fields,
-      unique: true,
-      ...(isReferencedKey(references, t.name, g.fields) ? {} : { where: LIVE_ROWS_PREDICATE }),
+      ...uniqueIndexCondition(g, isReferencedKey(references, t.name, g.fields)),
     }))
-    const mergedIndexes =
-      compositeIndexes.length === 0 ? t.indexes : [...(t.indexes ?? []), ...compositeIndexes]
-
-    return {
+    const normalized: TableWithUniqueIndexes = {
       ...t,
       fields: newFields,
-      ...(mergedIndexes ? { indexes: mergedIndexes } : {}),
-    } as Table
+      ...(compositeIndexes.length === 0 ? {} : { [UNIQUE_INDEXES]: compositeIndexes }),
+    }
+    return normalized
   })
 
 /**
@@ -214,5 +238,8 @@ export const applySchemaDefaults = (
     withFormAttachments,
     recordLanguageOrder(app.languages)
   )
-  return applyUniqueDefaults(withLanguages)
+  // The column types the app's `postgres` block declares, on the fields they name.
+  const withColumnTypes = stampPostgresColumnTypes(withLanguages, app.postgres)
+  // The key the AI-field triggers record a field's `pending` mark under.
+  return stampAiStatusKeys(applyUniqueDefaults(withColumnTypes), app.name)
 }

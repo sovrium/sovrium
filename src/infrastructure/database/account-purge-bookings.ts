@@ -1,0 +1,95 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+import { sql } from 'drizzle-orm'
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
+import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
+import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
+import {
+  forgetCascadedActivityValues,
+  forgetRecordActivityValues,
+} from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { recordIdValue } from '@/infrastructure/database/repositories/forms/booking-repository-live'
+import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import type { PurgeTableAuthorship } from './account-purge-authorship'
+import type { TransactionOn } from './drizzle/layer'
+
+/** The app's forms, as far as an erasure reads them: which ones book into which table. */
+export type ErasedForms = Parameters<typeof formsBookingInto>[0]
+
+/** The account an erasure runs for, as its steps read it. */
+export interface ErasedAccount {
+  readonly email: string | undefined
+  /** The app's name, keying the delete of the erased records' AI-field statuses. */
+  readonly appId: string
+  /** The app's forms: a booking form's submissions name the bookings to erase. */
+  readonly forms?: ErasedForms
+}
+
+/** The app the erased bookings belong to: its declared tables, its name and its forms. */
+export interface ErasedBookingScope {
+  readonly appTables: readonly PurgeTableAuthorship[]
+  readonly appId: string
+  readonly forms?: ErasedForms
+}
+
+/**
+ * Delete for good the bookings an account's own submissions wrote, with their
+ * private links, BEFORE the ledger rows naming them go.
+ *
+ * The road is the ledger, never the link: her submissions (`submitter_user_id`)
+ * of a form with an appointment question name the record each wrote in that
+ * form's own table. A cancelled booking, whose link was spent, and a started
+ * one, whose link the daily sweep removed, are found the same way as a live
+ * one. Each delete is scoped by the form's table, so a record of the same id
+ * in another table is never touched; only tables the app declares are read;
+ * a form booking into no table deletes no record; and a booking made signed
+ * out with her address belongs to no account and stays. The id is bound in
+ * its column's own type, so the delete uses the primary key's index. The
+ * AI-field statuses and translations of the deleted records go with them, as
+ * for any record deleted for good.
+ */
+export async function deleteBookingsOf(
+  { tx, dialect }: TransactionOn,
+  userId: string,
+  { appTables, appId, forms }: ErasedBookingScope
+): Promise<void> {
+  const ledger = dialect.sql.systemTableRef('form_submissions')
+  for (const { name: tableName } of appTables) {
+    const formNames = formsBookingInto(forms, tableName)
+    if (formNames.length === 0) continue
+    const rows = await executeRawOn(
+      dialect.kind,
+      tx,
+      sql`SELECT DISTINCT linked_record_id AS id FROM ${ledger}
+          WHERE submitter_user_id = ${userId} AND linked_record_id IS NOT NULL
+            AND form_name IN (${sql.join(
+              formNames.map((form) => sql`${form}`),
+              sql`, `
+            )})`
+    )
+    const ids = rows.map((row) => String(row['id']))
+    if (ids.length === 0) continue
+    // The records the database deletes with them are read while they still exist.
+    await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
+    await executeRawOn(
+      dialect.kind,
+      tx,
+      sql`DELETE FROM ${sql.identifier(sanitizeTableName(tableName))}
+          WHERE id IN (${sql.join(
+            ids.map((id) => sql`${recordIdValue(id)}`),
+            sql`, `
+          )})`
+    )
+    await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, ids)
+    await forgetRecordTranslations(tx, dialect, { tableName }, ids)
+    await forgetRecordActivityValues(tx, dialect, { tableName }, ids)
+    await forgetBookingLinks(tx, dialect, { tableName }, ids)
+  }
+}

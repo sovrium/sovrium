@@ -10,6 +10,7 @@ import {
   buildCreateAuthorshipOverrides,
   buildCurrentUserDefaults,
   createdByFieldNames,
+  withoutAuthorshipPersonWrites,
 } from '@/domain/models/app/tables/authorship-fields'
 import { insertOnlyColumnsOf } from '@/domain/models/app/tables/insert-only-field-service'
 import { languageMergesIn } from '@/domain/models/app/tables/translatable-write-service'
@@ -52,6 +53,10 @@ const upsertCurrentUserDefaults = (
  * other create. The created-by names, the intrinsic `created_at`/`created_by`,
  * and every `created-at` and `autonumber` field are insert-only: a matched row
  * keeps its original author, creation date and number.
+ *
+ * A row's own `created-by`, `updated-by` and `deleted-by` values are left out
+ * first, on both halves, whoever writes: no request, automation or import
+ * writes who made, changed or deleted a record; the engine stamps them.
  */
 export const stampUpsertRows = (
   userId: string,
@@ -67,7 +72,11 @@ export const stampUpsertRows = (
     ? {}
     : buildCreateAuthorshipOverrides(tables, tableName, userId)
   const rows = recordsData.map((fields) =>
-    languageMergesIn(app, tableName, storedValuesIn(tables, tableName, fields))
+    languageMergesIn(
+      app,
+      tableName,
+      storedValuesIn(tables, tableName, withoutAuthorshipPersonWrites(tables, tableName, fields))
+    )
   )
   const defaults = upsertCurrentUserDefaults(userId, tables, tableName, rows)
   return {

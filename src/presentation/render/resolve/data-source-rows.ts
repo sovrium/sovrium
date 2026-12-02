@@ -36,6 +36,7 @@ import {
   synthesizedComponent,
   type ComponentEntry,
 } from './component-rewrite'
+import { rewriteSlotLists } from './component-slot-walk'
 import { desugarSystemSourceRef } from './data-source-contracts'
 import { emptyListMarkers } from './empty-list-markers'
 import { resolveListIslandInputs } from './list-island-inputs'
@@ -298,7 +299,10 @@ export function stampNestedIslands(
   component: Component,
   ctx: { readonly app: App; readonly routeParams: Readonly<Record<string, string>> }
 ): Component {
-  const host = stampSpecimenSubject(component, ctx)
+  // A slot (a card's `footer`) holds components as `children` does.
+  const host = rewriteSlotLists(stampSpecimenSubject(component, ctx), (entries) =>
+    entries.map((child) => stampNestedChild(child, ctx))
+  )
   const { children } = host
   if (!Array.isArray(children) || children.length === 0) return host
   const stamped = children.map((child) => stampNestedChild(child, ctx))

@@ -6,6 +6,7 @@
  */
 
 import { emailOTP } from 'better-auth/plugins'
+import { emailDomainAllowed } from '@/domain/models/app/auth/allowed-email-domains-service'
 import { isSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -28,8 +29,11 @@ export const buildEmailOtpPlugin = (
   return authConfig?.emailTemplates?.emailOtp
     ? [
         emailOTP({
+          // An address outside `allowedEmailDomains` is sent no code, of any kind.
           sendVerificationOTP: async ({ email, otp, type }) =>
-            sendVerificationOTP({ email, otp, type }),
+            emailDomainAllowed(authConfig, email)
+              ? sendVerificationOTP({ email, otp, type })
+              : undefined,
           // Sign-up closed (the default, or `false`): a sign-in code is never
           // sent to, and never creates, an address with no account.
           disableSignUp: !isSignUpOpen(authConfig),

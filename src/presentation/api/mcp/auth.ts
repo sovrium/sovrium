@@ -8,15 +8,20 @@
 import { Effect } from 'effect'
 import { type Context } from 'hono'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { scopeAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
+import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import {
-  mcpResourceIdentifier,
-  mcpResourceServerCredentials,
-  mcpTokenIssuer,
-} from '@/infrastructure/auth/better-auth/mcp-resource-identity'
+import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { isHeldForPasskey } from '@/presentation/api/mcp/admin-passkey-proof'
+import { buildResourceServerOptions } from '@/presentation/api/mcp/resource-server-options'
+import {
+  refusedOAuthCallerAnswer,
+  withoutCredential,
+  type OAuthSubjectRow,
+} from '@/presentation/api/runtime/oauth-caller-standing'
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { JWTPayload } from 'jose'
@@ -94,6 +99,12 @@ export interface McpCaller {
    * `accountRole` are untouched, so the table tools keep every grant.
    */
   readonly heldForPasskey?: boolean
+  /**
+   * `true` when the caller is an API key minted to read only
+   * (`scope.access: 'read'`): it is offered, and may call, the tools that
+   * change nothing; every other tool answers as one the server does not have.
+   */
+  readonly readOnly?: boolean
 }
 
 /**
@@ -182,9 +193,15 @@ export const authenticateMcpRequest = async (
     return { ok: false, response: guardResponse }
   }
 
-  const caller = await bridgeClaimsToCaller(c, verifiedClaims, app)
-  if (caller === undefined) return { ok: false, response: buildUnauthenticatedResponse() }
-  return { ok: true, caller }
+  const bridged = await bridgeClaimsToCaller(c, verifiedClaims, app)
+  if (bridged === undefined) return { ok: false, response: buildUnauthenticatedResponse() }
+  // The account gate cannot see a token's account: its rules apply here instead.
+  const refused = await refusedOAuthCallerAnswer(c, app, bridged.row, () =>
+    guard(withoutCredential(c.req.raw))
+  )
+  return refused === undefined
+    ? { ok: true, caller: bridged.caller }
+    : { ok: false, response: refused }
 }
 
 /**
@@ -225,45 +242,24 @@ const authenticateWithApiKey = async (
   try {
     const session = await authInstance.api.getSession({ headers: c.req.raw.headers })
     if (!session) return { ok: false, response: buildUnauthenticatedResponse() }
+    // A key minted for other surfaces answers here as an unknown key does.
+    const scope = (session.session as { readonly apiKeyScope?: ApiKeyScopeAnswer }).apiKeyScope
+    if (scope !== undefined && !scopeAdmitsSurface(scope, 'mcp')) {
+      return { ok: false, response: buildUnauthenticatedResponse() }
+    }
     const user = session.user as { readonly id: string; readonly role?: string }
     const role = mapUserRoleToMcpRole(user.role, app)
+    if (role === undefined) return { ok: false, response: buildUnauthenticatedResponse() }
     // A key never proves a passkey: it records no sign-in session of its own.
     const heldForPasskey = role === MCP_ADMIN_TIER && (await isHeldForPasskey(c, app, undefined))
-    return { ok: true, caller: { role, userId: user.id, accountRole: user.role, heldForPasskey } }
+    const readOnly = scope?.access === 'read'
+    return {
+      ok: true,
+      caller: { role, userId: user.id, accountRole: user.role, heldForPasskey, readOnly },
+    }
   } catch {
     return { ok: false, response: buildUnauthenticatedResponse() }
   }
-}
-
-/**
- * Verification options for the OAuth provider's resource-server handler.
- *
- * `issuer` and `audience` are the values the provider minted into the token at
- * boot and must NOT be request-derived — a token signed for
- * `http://localhost:0/api/auth` does not verify against an issuer read off the
- * request. The two URLs are the opposite: they are fetched over HTTP by this
- * process, and the boot-time base URL is not reachable when the server was
- * started on port 0 and assigned a real port afterwards, so they are derived
- * from the request the client actually reached us on.
- *
- * `jwksUrl` is currently inert: upstream skips local JWKS verification whenever
- * `remoteVerify.force` is set. It is supplied anyway so that turning `force`
- * off is a one-line change rather than a debugging session.
- */
-const buildResourceServerOptions = (c: Context) => {
-  const origin = resolveRequestOrigin(c)
-  const { clientId, clientSecret } = mcpResourceServerCredentials()
-  return {
-    issuer: mcpTokenIssuer(),
-    audience: mcpResourceIdentifier(),
-    jwksUrl: `${origin}/api/auth/jwks`,
-    remoteVerify: {
-      introspectUrl: `${origin}/api/auth/oauth2/introspect`,
-      clientId,
-      clientSecret,
-      force: true,
-    },
-  } as const
 }
 
 /**
@@ -274,19 +270,15 @@ const buildResourceServerOptions = (c: Context) => {
  * **This fails closed, and that is the whole point of it.** Upstream returns
  * claims, not a user record, so the subject has to be resolved here. If the
  * `sub` claim is missing, does not name a user row, or the lookup throws, the
- * caller is REJECTED. Falling through to `mapUserRoleToMcpRole`'s `member`
- * default in those branches would promote an unidentifiable caller to a writing
- * role and widen the tool surface, with nothing in the response revealing it.
- *
- * The `member` default survives only where it is safe: a row that exists and
- * carries a role string Sovrium does not recognise. That is Better Auth's own
- * default role for a freshly-registered user and matches `buildGetSession`.
+ * caller is REJECTED. So is a subject whose row holds no role the app may judge
+ * it on (absent, empty, or undeclared): `mapUserRoleToMcpRole` maps it to no
+ * tier, as `buildGetSession` maps it to no grant, rather than to `member`.
  */
 const bridgeClaimsToCaller = async (
   c: Context,
   claims: Readonly<JWTPayload>,
   app: AdminRoleResolvable
-): Promise<McpCaller | undefined> => {
+): Promise<{ readonly caller: McpCaller; readonly row: OAuthSubjectRow } | undefined> => {
   const subject = typeof claims.sub === 'string' && claims.sub.length > 0 ? claims.sub : undefined
   if (subject === undefined) return undefined
 
@@ -306,16 +298,20 @@ const bridgeClaimsToCaller = async (
     // the same position as an unknown subject. Surfaced as 401 rather than 500
     // so a database blip does not leak infrastructure detail to MCP clients.
     // The cause is logged above, so the blip is not invisible to an operator.
-    Effect.orElseSucceed((): { readonly role: string | null } | undefined => undefined)
+    Effect.orElseSucceed((): OAuthSubjectRow | undefined => undefined)
   )
 
   const row = await runDomainPromise(c as Context, lookup)
   // No user row for this subject: reject. Do NOT fall back to a role.
   if (row === undefined) return undefined
   const role = mapUserRoleToMcpRole(row.role ?? undefined, app)
+  if (role === undefined) return undefined // a role that grants nothing: refused
   const sid = typeof claims['sid'] === 'string' ? claims['sid'] : undefined
   const heldForPasskey = role === MCP_ADMIN_TIER && (await isHeldForPasskey(c, app, sid))
-  return { role, userId: subject, accountRole: row.role ?? undefined, heldForPasskey }
+  return {
+    caller: { role, userId: subject, accountRole: row.role ?? undefined, heldForPasskey },
+    row,
+  }
 }
 
 /**
@@ -347,39 +343,23 @@ export const readBearerToken = (c: Context): string | undefined => {
 }
 
 /**
- * Collapse an account role onto the three MCP tiers.
+ * Collapse an account role onto the three MCP tiers, or `undefined` when the
+ * stored role grants nothing.
  *
  * The `admin` tier is every ADMIN-EQUIVALENT role — the built-in `admin` and
  * the app's top role (`isAdminEquivalent`) — so the app's highest operator is
  * offered the admin-only internals, audit and config tools exactly as the
- * built-in `admin` is. Every other custom role still reads as `member`; a
- * table's own grants are judged on `accountRole`, never on this tier.
+ * built-in `admin` is. Every other declared role reads as `member`; a table's
+ * own grants are judged on `accountRole`, never on this tier. A role absent,
+ * empty or outside the app's vocabulary (`toGrantingRole`) maps to NO tier and
+ * the caller is refused, never read as `member`.
  */
-const mapUserRoleToMcpRole = (
-  role: string | undefined,
+export const mapUserRoleToMcpRole = (
+  role: string | null | undefined,
   app: AdminRoleResolvable
-): McpCallerRole => {
-  if (role !== undefined && isAdminEquivalent(role, app)) return MCP_ADMIN_TIER
-  if (role === 'viewer') return 'viewer'
-  // 'member' is the default Better Auth role; any unknown role on an EXISTING
-  // user row falls back to member rather than 401-ing the request, matching
-  // `buildGetSession`. An ABSENT row never reaches here — see
-  // `bridgeClaimsToCaller`.
-  return 'member'
-}
-
-/**
- * Derive the origin the MCP client used to reach this server. `BASE_URL` is not
- * usable for the self-directed HTTP calls above: a server started with `PORT=0`
- * is assigned its real port after the base URL is computed, so the configured
- * value points at port 0. The request URL is what the client actually
- * addressed.
- */
-const resolveRequestOrigin = (c: Context): string => {
-  try {
-    const url = new URL(c.req.url)
-    return `${url.protocol}//${url.host}`
-  } catch {
-    return `http://localhost:${process.env['PORT'] ?? '3000'}`
-  }
+): McpCallerRole | undefined => {
+  const granting = toGrantingRole(role, app)
+  if (granting === NO_GRANT_ROLE) return undefined
+  if (isAdminEquivalent(granting, app)) return MCP_ADMIN_TIER
+  return granting === 'viewer' ? 'viewer' : 'member'
 }

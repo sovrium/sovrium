@@ -40,9 +40,11 @@ import { viewReadAdmits } from '@/application/use-cases/tables/table-operations'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { findViewByKey } from '@/domain/models/app/tables/views/view-read-service'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { readPasswordsForViewRead } from '@/presentation/api/middleware/read-password-unlocks'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { layerResponse } from '@/presentation/api/runtime/replace-response'
+import { holdsShareGrantOn } from './record-share-grant'
 import { guardForTable, resolveAccessRolesFor } from './row-level-guard'
 import { checkGetReadGate } from './row-level-read-helpers'
 import type { App, Table } from '@/domain/models/app'
@@ -103,8 +105,12 @@ const gateKindForRecords = (method: string, segments: readonly string[]): GateKi
     : 'none'
 }
 
-/** The gate a request beneath `/api/tables/:tableId` must pass first. */
-const gateKindFor = (method: string, segments: readonly string[]): GateKind => {
+/**
+ * The gate a request beneath `/api/tables/:tableId` must pass first. A `HEAD`
+ * is routed as the `GET` it shadows, so it passes the same gate.
+ */
+const gateKindFor = (requestMethod: string, segments: readonly string[]): GateKind => {
+  const method = requestMethod === 'HEAD' ? 'GET' : requestMethod
   const [head] = segments
   if (head === 'records') return gateKindForRecords(method, segments)
   if (head === 'views' && method === 'GET' && segments.length === 3 && segments[2] === 'records') {
@@ -145,6 +151,7 @@ const callerReadsView = async (
     groups: userGroups,
     accessRoles,
     anonymous: isGuestSession(session?.userId),
+    unlockedReadPasswords: readPasswordsForViewRead(c, app),
   })
 }
 
@@ -152,11 +159,15 @@ const callerReadsView = async (
  * Middleware mounted on `/api/tables/:tableId/*` after the table and caller are
  * resolved, ahead of every route and its validators.
  */
+/** A live share's grant opens its one record's door, and nothing else (`record-share-grant.ts`). */
+const shareGrantOpens = (c: Context, kind: GateKind): boolean =>
+  kind !== 'create' && kind !== 'view' && holdsShareGrantOn(c, getTableContext(c).tableName)
+
 export function gateUnreadableTable(app: App) {
   return async (c: Context, next: Next) => {
     const segments = segmentsBelowTable(c.req.path)
     const kind = gateKindFor(c.req.method, segments)
-    if (kind === 'none') return next()
+    if (kind === 'none' || shareGrantOpens(c, kind)) return next()
     const table = app.tables?.find((t) => t.name === getTableContext(c).tableName)
     if (table === undefined) return next()
     if (kind === 'view') {

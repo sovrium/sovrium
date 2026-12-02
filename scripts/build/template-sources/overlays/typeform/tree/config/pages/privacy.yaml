@@ -1,0 +1,60 @@
+# What Northlight does with a respondent's answers and with cookies, linked
+# from the cookie notice and the study page. Rewrite it with your own terms
+# before you go live: this text describes the demo app and nothing else.
+name: privacy
+path: /privacy
+meta:
+  title: Privacy · Northlight
+  description: What Northlight does with your survey answers, your interview and cookies.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-3 px-5 py-12 text-foreground
+    children:
+      - type: image
+        props:
+          src: /northlight-mark.svg
+          alt: Northlight
+          className: h-8 w-auto self-start
+      - type: text
+        element: h1
+        props:
+          className: mt-4 text-3xl font-semibold tracking-tight
+        content: How we use your answers
+      - type: text
+        element: p
+        props:
+          className: text-base text-muted-foreground
+        content: Your survey answers are read by Northlight's research team; people outside it who follow the study see the answers, never who gave them. If you agree to an interview, your name, email and company address are used to book it and for nothing else, and the recording is deleted a year after the interview.
+      - type: text
+        element: h2
+        props:
+          className: mt-6 text-lg font-semibold
+        content: Cookies
+      - type: text
+        element: p
+        props:
+          className: text-base text-muted-foreground
+        content: The survey, the quiz and the booking set no cookie and load nothing from another site. Only the interview check-in can load Google Analytics (to count visits and check-ins sent) and the Meta Pixel (to tell our newsletter campaign which post brought a check-in), and only if you choose Accept all on the cookie notice. Refuse all keeps both off; neither ever receives your answers.
+      - type: text
+        element: p
+        props:
+          className: text-base text-muted-foreground
+        content: To change your choice, clear this site's cookies in your browser and the notice asks again.
+      - type: text
+        element: h2
+        props:
+          className: mt-6 text-lg font-semibold
+        content: Your data
+      - type: text
+        element: p
+        props:
+          className: text-base text-muted-foreground
+        content: To read or delete what we hold about you, write to research@northlight.example.
+      - type: link
+        props:
+          href: /study
+          className: self-start text-sm font-medium text-primary underline underline-offset-4
+        content: Back to the study

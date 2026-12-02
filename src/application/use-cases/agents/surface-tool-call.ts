@@ -104,6 +104,7 @@ export const runOtherTool = <R>(
       outcome: otherToolOutcome(result),
       content: result.content,
       table: result.table,
+      ...(result.undeclaredServer !== undefined && { undeclaredServer: result.undeclaredServer }),
       ...askedQuestion(result.elicitation, continuation && { ...continuation, call }, context),
     } satisfies AgentToolResult
   }).pipe(Effect.withSpan('agents.run-surface-tool', { attributes: { 'agent.tool': call.name } }))

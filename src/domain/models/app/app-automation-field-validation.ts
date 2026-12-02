@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { viewEntryRefusal } from './automations/record-view-entry-service'
 import { flattenActions } from './automations/step-read-service'
 import { entriesOfType } from './automations/trigger-entries-service'
 import { isResolvableColumnName } from './tables/system-fields'
@@ -148,6 +149,35 @@ export const validateRecordTriggerWatchFields = (app: {
     return `Automation '${watchFieldError.automation}' watchField '${watchFieldError.field}' does not exist in table '${watchFieldError.table}'`
   }
   return true
+}
+
+/**
+ * A record trigger's `enter` event watches a view of its table that can be
+ * judged on a write: declared by the table, built from filters rather than
+ * SQL, and naming no `$currentUser` (a trigger has no reader). The refusal
+ * names the automation and the view.
+ *
+ * Pure; `AppSchema` runs it as one of its `Schema.check` filters.
+ */
+export const validateRecordTriggerEnterViews = (app: {
+  readonly automations?: Automations | undefined
+  readonly tables?: Tables | undefined
+}): true | string => {
+  if (!app.automations) return true
+  const refusal = entriesOfType(app.automations, 'record')
+    .flatMap(({ automation, trigger }) => {
+      if (trigger.view === undefined || !trigger.events.includes('enter')) return []
+      const table = app.tables?.find((t) => t.name === trigger.table)
+      // An unknown table is refused by the table-reference check.
+      if (table === undefined) return []
+      const view = table.views?.find((v) => String(v.id) === String(trigger.view))
+      const viewId = trigger.view
+      const { fields } = table
+      const reason = viewEntryRefusal({ automation, table: table.name, viewId, view, fields })
+      return reason === undefined ? [] : [reason]
+    })
+    .at(0)
+  return refusal ?? true
 }
 
 /**

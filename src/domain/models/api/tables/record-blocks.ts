@@ -25,8 +25,17 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
  * extra: `status` is the lifecycle state, `error` the recorded provider reason.
  */
 const aiComputeFieldStatusSchema = Schema.Struct({
-  status: Schema.String.annotate({ description: 'pending | refined | failed | skipped' }),
+  status: Schema.String.annotate({
+    description:
+      'pending | refined | failed | skipped | proposed (a reviewed field whose proposal waits for a person)',
+  }),
   error: optionalField(Schema.String.annotate({ description: 'Recorded provider failure reason' })),
+  proposal: optionalField(
+    Schema.String.annotate({
+      description:
+        "The waiting proposal of a field declared `review: true`, as text in the form the field stores values. Present only while the status is `proposed`, for a reader who may read the field and every one of its source fields. It is not the record's value until a person writes it",
+    })
+  ),
 })
 
 /**
@@ -88,7 +97,23 @@ export const disabledControlsSchema = Schema.Array(
   Schema.String.annotate({ description: 'The id of one control disabled on this record' })
 ).annotate({
   description:
-    'The controls drawn on this record that are disabled for it, by id: `field:<name>` for a button field, the id the page gives a row action or a record-bound button otherwise. Decided by the server; the values it was decided on are not included.',
+    'The controls drawn on this record that are disabled for it, by id: `field:<name>` for a button field, the id the page gives a row action or a record-bound button otherwise. Decided by the server; the values it was decided on are not included. Left out when no control is disabled.',
+})
+
+/**
+ * The `_hidden` block: the controls (a row action, a record sheet's footer
+ * action) not offered on this record, decided by the server on the record AS
+ * ITS READER READS IT: a `visibleWhen` that does not hold on it, or that names
+ * a field she may not read, whatever the operator. Always sent for a table with
+ * judged controls, empty when none is hidden, so a page can tell "nothing
+ * hidden" from "not computed". `_disabled` keeps its released form and is left
+ * out when nothing is disabled.
+ */
+export const hiddenControlsSchema = Schema.Array(
+  Schema.String.annotate({ description: 'The id of one action not offered on this record' })
+).annotate({
+  description:
+    'The actions not offered on this record, by the id the page gives them: their condition does not hold on the record as the caller reads it, or names a field the caller may not read. Always sent for a table with judged actions, empty when none is hidden.',
 })
 
 /**

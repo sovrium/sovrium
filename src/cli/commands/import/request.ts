@@ -28,8 +28,16 @@ export const IMPORT_USAGE = [
   'Usage:',
   '  sovrium import fetch <source-uri> [--out <dir>] [--token-env <VAR>] [--only <parts>] [--skip-attachments]',
   '  sovrium import <snapshot|file> [--config <file>] [--from <tool>] [--only <parts>]',
-  '                 [--dry-run | --write] [--apply] [--prefix <p>] [--json] [--report <file>]',
+  '                 [--dry-run | --write] [--apply] [--pages] [--prefix <p>] [--json] [--report <file>]',
 ].join('\n')
+
+/**
+ * The one folder inside the data directory a snapshot may go: where
+ * `sovrium init <dir> --from <source>` keeps the snapshot it imported, one
+ * folder per scheme. It is gitignored with the rest of `.sovrium/`, and the
+ * command that resumes that init's fetch by hand names it with `--out`.
+ */
+export const INIT_SNAPSHOT_ROOT = '.sovrium/import'
 
 /** The accepted `--from` values, for refusals. */
 export const TOOL_LIST = IMPORT_SOURCE_TOOLS.join(', ')
@@ -50,6 +58,8 @@ export interface ConvertRequest {
   readonly json: boolean
   readonly report: string | undefined
   readonly prefix: string | undefined
+  /** Whether to write a starter page per imported table. */
+  readonly pages: boolean
 }
 
 /** What a fetch run was asked for. */
@@ -77,6 +87,7 @@ export const importFlags = defineFlags({
   tokenEnv: flag.value('--token-env'),
   out: flag.value('--out'),
   skipAttachments: flag.switch('--skip-attachments'),
+  pages: flag.switch('--pages'),
 })
 
 /** {@link importFlags}, read. */
@@ -144,16 +155,24 @@ export const readConvertRequest = (
         '  --dry-run (the default) prints the report and writes nothing; --write writes it; --apply writes, then seeds.'
     )
   }
+  const only = readOnly(flags)
+  if (flags.pages && only !== undefined && !only.includes('tables')) {
+    return refuse(
+      `Error: --pages writes a page per imported table, and --only ${only.join(',')} imports no table.\n\n` +
+        '  Add tables to --only (e.g. --only tables,data), or drop --pages.'
+    )
+  }
   return {
     input,
     config: flags.config,
     from: readFrom(flags),
-    only: readOnly(flags),
+    only,
     write: write || apply,
     apply,
     json: flags.json,
     report: flags.report,
     prefix: flags.prefix,
+    pages: flags.pages,
   }
 }
 
@@ -201,6 +220,38 @@ const connectionVariableOf = (uri: string, source: ImportFetchSource): string | 
   )
 }
 
+/**
+ * The fetch request a source URI makes, every refusal included: an unknown
+ * scheme, a connection URL typed in place of its variable, a variable name
+ * that is not one. Shared by `import fetch` and `init --from`.
+ */
+export const fetchRequestOf = (
+  given: string,
+  options: {
+    readonly tokenEnv?: string | undefined
+    readonly out?: string | undefined
+    readonly only?: readonly ImportDomain[] | undefined
+    readonly skipAttachments?: boolean
+  }
+): FetchRequest => {
+  const source = fetchSourceOf(given)
+  const byUrl = CONNECTION_URL_TOOLS.has(source.tool)
+  const connection = byUrl ? connectionVariableOf(given, source) : undefined
+  const tokenEnv = connection ?? options.tokenEnv ?? source.tokenEnv
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) {
+    return refuse(`Error: --token-env "${tokenEnv}" is not an environment variable name.`)
+  }
+  const uri = byUrl ? `${source.scheme}:$env.${tokenEnv}` : given
+  return {
+    uri,
+    source,
+    out: options.out,
+    tokenEnv,
+    only: options.only,
+    skipAttachments: options.skipAttachments === true,
+  }
+}
+
 /** Read a fetch request off the flags (`import fetch <uri> …`). */
 export const readFetchRequest = (
   flags: ImportFlags,
@@ -209,20 +260,10 @@ export const readFetchRequest = (
   const given = positional[1]
   if (given === undefined)
     return refuse(`Error: No source URI given.\n\n${IMPORT_USAGE}\n\n  Sources:\n${SCHEME_LIST}`)
-  const source = fetchSourceOf(given)
-  const byUrl = CONNECTION_URL_TOOLS.has(source.tool)
-  const connection = byUrl ? connectionVariableOf(given, source) : undefined
-  const tokenEnv = connection ?? flags.tokenEnv ?? source.tokenEnv
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) {
-    return refuse(`Error: --token-env "${tokenEnv}" is not an environment variable name.`)
-  }
-  const uri = byUrl ? `${source.scheme}:$env.${tokenEnv}` : given
-  return {
-    uri,
-    source,
+  return fetchRequestOf(given, {
+    tokenEnv: flags.tokenEnv,
     out: flags.out,
-    tokenEnv,
     only: readOnly(flags),
     skipAttachments: flags.skipAttachments,
-  }
+  })
 }

@@ -1,0 +1,89 @@
+# The people at those accounts: who orders, who pays, who decides.
+id: 2
+name: contacts
+label: Contact
+labelPlural: Contacts
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+    # One person, one record: a second contact with an address already on
+    # file is refused, so the same buyer never splits across two records.
+    unique: true
+  - id: 3
+    name: phone
+    label: Phone
+    type: phone-number
+  - id: 4
+    name: role
+    label: Role
+    type: single-select
+    options:
+      - Owner
+      - Manager
+      - Chef
+      - Buyer
+      - Accounts
+      - Staff
+  - id: 5
+    name: company
+    label: Company
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+  # The company's city, read through the link. Change the company's city and
+  # every contact there follows.
+  - id: 6
+    name: company_city
+    label: City
+    type: lookup
+    relationshipField: company
+    relatedField: city
+  # The member who looks after this person. A user field offers the team, not
+  # free text.
+  - id: 7
+    name: owner
+    label: Owner
+    type: user
+    allowMultiple: false
+  # How warm the relationship is, one to five.
+  - id: 8
+    name: rating
+    label: Relationship
+    type: rating
+    max: 5
+  - id: 9
+    name: last_contacted
+    label: Last contacted
+    type: date
+
+views:
+  - id: all_contacts
+    name: All contacts
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  - id: by_company
+    name: By company
+    sorts:
+      - { field: name, direction: asc }
+    groupBy:
+      field: company
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+permissions:
+  read: [admin, member, editor, commenter, viewer]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin]

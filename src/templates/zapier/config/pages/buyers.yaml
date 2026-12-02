@@ -1,0 +1,78 @@
+# Every buyer, one per email address, and the follow-up rules: which person
+# of the team follows up each channel's orders. capture-order adds a
+# buyer the first time it sees an address and reads the rules to give
+# each order its owner.
+name: buyers
+path: /buyers
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Buyers · Birch & Co
+  description: Every buyer, with how many orders they placed.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Buyers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  aria-label: Buyers
+                dataSource:
+                  table: buyers
+                columns:
+                  - { field: email, label: Email, frozen: true }
+                  - { field: name, label: Name }
+                  - { field: company, label: Company }
+                  - { field: order_count, label: Orders }
+                pagination:
+                  pageSize: 50
+                emptyMessage: No buyers yet.
+                emptyDescription: A buyer is added here the first time an email address orders.
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: follow-up-heading
+                  className: flex flex-col gap-2.5 pt-4
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: follow-up-heading
+                      className: text-sm font-semibold text-foreground
+                    content: Who follows up
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: Each new order of a channel goes to the person on its row. A channel with no row needs no follow-up.
+                  - type: table
+                    props:
+                      aria-label: Follow-up rules
+                    dataSource:
+                      table: follow_up_rules
+                    columns:
+                      - { field: channel, label: Channel }
+                      - { field: person, label: Follows up }
+                    emptyMessage: No follow-up rule.
+                    emptyDescription: Add a channel and the person who follows its orders up.

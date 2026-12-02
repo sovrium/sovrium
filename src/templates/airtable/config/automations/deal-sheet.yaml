@@ -1,0 +1,59 @@
+# The "Print deal sheet" action at the foot of a deal's drawer. A press draws
+# a one-page sheet of the deal (an SVG filled from the record), turns it into
+# a PDF and files it with the deal's files as deal-<number>.pdf. Everything runs inside
+# the app: no outside service sees the deal. Edit the SVG to change the sheet.
+name: deal-sheet
+label: Print deal sheet
+description: Draw a one-page PDF of a deal and file it with the deal.
+enabled: true
+trigger:
+  type: manual
+  label: Print deal sheet
+  requiredRole: member
+actions:
+  - name: deal
+    type: record
+    operator: read
+    props: { table: deals, id: '{{trigger.input.recordId}}' }
+  - name: sheet
+    type: document
+    operator: generateImage
+    props:
+      template:
+        inline: |
+          <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754" viewBox="0 0 1240 1754">
+            <rect width="1240" height="1754" fill="#ffffff"/>
+            <text x="96" y="150" font-family="sans-serif" font-size="30" fill="#71717a">Fernhill &amp; Co · Deal {{deal.code}}</text>
+            <text x="96" y="230" font-family="sans-serif" font-size="56" font-weight="600" fill="#09090b">{{deal.name}}</text>
+            <line x1="96" y1="290" x2="1144" y2="290" stroke="#e4e4e7" stroke-width="2"/>
+            <text x="96" y="380" font-family="sans-serif" font-size="30" fill="#71717a">Stage</text>
+            <text x="480" y="380" font-family="sans-serif" font-size="30" fill="#09090b">{{deal.stage}}</text>
+            <text x="96" y="450" font-family="sans-serif" font-size="30" fill="#71717a">Amount</text>
+            <text x="480" y="450" font-family="sans-serif" font-size="30" fill="#09090b">{{deal.amount}} EUR</text>
+            <text x="96" y="520" font-family="sans-serif" font-size="30" fill="#71717a">Probability</text>
+            <text x="480" y="520" font-family="sans-serif" font-size="30" fill="#09090b">{{deal.probability}}%</text>
+            <text x="96" y="590" font-family="sans-serif" font-size="30" fill="#71717a">Close date</text>
+            <text x="480" y="590" font-family="sans-serif" font-size="30" fill="#09090b">{{deal.close_date}}</text>
+            <text x="96" y="660" font-family="sans-serif" font-size="30" fill="#71717a">Cases a week</text>
+            <text x="480" y="660" font-family="sans-serif" font-size="30" fill="#09090b">{{deal.cases_per_week}}</text>
+          </svg>
+      # The template reads the deal through `data`, filled from the step above.
+      data:
+        deal:
+          code: '{{steps.deal.record.code}}'
+          name: '{{steps.deal.record.name}}'
+          stage: '{{steps.deal.record.stage}}'
+          amount: '{{steps.deal.record.amount}}'
+          probability: '{{steps.deal.record.probability}}'
+          close_date: '{{steps.deal.record.close_date}}'
+          cases_per_week: '{{steps.deal.record.cases_per_week}}'
+      output: { filename: 'deal-{{steps.deal.record.code}}.png' }
+  - name: pdf
+    type: pdf
+    operator: fromImages
+    props:
+      images: [{ step: sheet }]
+      pageSize: A4
+      output:
+        filename: 'deal-{{steps.deal.record.code}}.pdf'
+        attachTo: { table: deals, record: '{{trigger.input.recordId}}', field: files }

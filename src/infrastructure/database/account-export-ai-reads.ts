@@ -14,6 +14,7 @@ import {
   aiMessages as messagesPg,
   aiToolCalls as toolCallsPg,
 } from '@/infrastructure/database/drizzle/schema/ai'
+import { aiMemberUsage as usagePg } from '@/infrastructure/database/drizzle/schema/ai-member-usage'
 import {
   aiActivityLogs as activitySqlite,
   aiConversations as conversationsSqlite,
@@ -21,11 +22,12 @@ import {
   aiMessages as messagesSqlite,
   aiToolCalls as toolCallsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
+import { aiMemberUsage as usageSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai-member-usage'
 import type { AccountAiFootprint } from '@/application/ports/repositories/auth/account-repository'
 import type { PortableDb } from '@/infrastructure/database'
 
 /**
- * The AI half of the GDPR export: the caller's rows in the four AI tables that
+ * The AI half of the GDPR export: the caller's rows in the five AI tables that
  * erasure hard-deletes, each read with the predicate erasure uses on the same
  * table (`account-purge-steps.ts`, `account-purge-coverage.ts`), so the export
  * lists what erasure removes and nothing more.
@@ -88,6 +90,16 @@ const factsOf = (db: PortableDb, userId: string) => {
     .from(facts)
     .where(eq(facts.userId, userId))
     .orderBy(desc(facts.createdAt), desc(facts.id))
+}
+
+/** What the caller spent with each agent, per allowance period, newest period first. */
+const memberUsageOf = (db: PortableDb, userId: string) => {
+  const usage = resolveDialectSchema(usagePg, usageSqlite)
+  return db
+    .select({ agentName: usage.agent, periodStart: usage.periodStart, tokens: usage.tokens })
+    .from(usage)
+    .where(eq(usage.userId, userId))
+    .orderBy(desc(usage.periodStart), asc(usage.agent))
 }
 
 /**
@@ -158,6 +170,7 @@ export const readAiFootprint = async (
   conversations: await conversationsOf(db, userId),
   messages: await messagesOf(db, userId),
   facts: await factsOf(db, userId),
+  memberUsage: await memberUsageOf(db, userId),
   activity: await activityOf(db, userId, email),
   toolCalls: await toolCallsOf(db, userId),
 })

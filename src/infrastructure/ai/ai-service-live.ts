@@ -8,6 +8,7 @@
 import { Effect, Layer, Option, Scope, Stream } from 'effect'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import {
+  AI_PROVIDER_NOT_CONFIGURED_MESSAGE,
   AiService,
   AiConfigError,
   type ChatInput,
@@ -16,6 +17,7 @@ import {
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { readRecordedIn } from '@/application/ports/services/stored-file-read'
+import { resolveAnswerCap } from '@/domain/models/app/agents/answer-cap-service'
 import {
   resolveAiEcoRouting,
   resolveOllamaBaseUrl,
@@ -74,8 +76,7 @@ import { aiEnvRefusal, parseAiEnvConfig } from './parse-ai-env-config'
 
 const notConfiguredError = (): AiConfigError =>
   new AiConfigError({
-    message:
-      'AI provider not configured. Set AI_PROVIDER (and AI_BASE_URL / AI_API_KEY) to enable AI chat.',
+    message: AI_PROVIDER_NOT_CONFIGURED_MESSAGE,
   })
 
 const missingCredentialsError = (): AiConfigError =>
@@ -95,20 +96,17 @@ const missingModelError = (provider: SupportedAiProvider): AiConfigError =>
  */
 const DEFAULT_TEMPERATURE = 0.7
 
-/**
- * Default maximum output tokens applied when neither the per-request input
- * nor the `AI_MAX_TOKENS` env var specifies one. Keeps every provider
- * request explicit about its output budget.
- */
-const DEFAULT_MAX_TOKENS = 4096
-
 /** The scope a call's settings ride in to the native Ollama model. */
 const ollamaCall =
-  (defaultTemperature: number | undefined) =>
+  (defaults: {
+    readonly temperature: number | undefined
+    readonly maxTokens: number | undefined
+  }) =>
   (input: ChatInput, model: string): ProviderCall => {
     const settings = {
       model,
-      temperature: input.temperature ?? defaultTemperature ?? DEFAULT_TEMPERATURE,
+      temperature: input.temperature ?? defaults.temperature ?? DEFAULT_TEMPERATURE,
+      maxTokens: resolveAnswerCap(input.maxTokens, defaults.maxTokens),
     }
     return {
       effect: (self) => Effect.provideService(self, OllamaCallConfig, settings),
@@ -147,24 +145,28 @@ const makeOllamaAdapter = (
     apiKey: config.apiKey,
     defaultModel,
     defaultTemperature: config.temperature ?? DEFAULT_TEMPERATURE,
+    defaultMaxTokens: resolveAnswerCap(undefined, config.maxTokens),
   }
   // Built once per connection for the AI layer's lifetime, not per call.
   const model = models(`ollama:${JSON.stringify(connection)}`, () =>
+    // A provider is an outside party: no trace header leaves with its requests.
     Layer.effect(LanguageModel.LanguageModel, makeOllamaLanguageModel(connection)).pipe(
-      Layer.provide(boundedHttpClientLayer())
+      Layer.provide(boundedHttpClientLayer({ traceContext: false }))
     )
   )
-  const scopeCall = ollamaCall(config.temperature)
+  const scopeCall = ollamaCall({ temperature: config.temperature, maxTokens: config.maxTokens })
   const embeddingModel = config.embeddingModel ?? DEFAULT_OLLAMA_EMBEDDING_MODEL
   return AiService.of({
     // Instrument the shared chat seam: `ai.request` child span + duration/count
-    // metrics, labeled by the resolved provider (`ollama`), the request's model,
-    // and the operation (`chat`) — never prompt text / user ids.
+    // metrics, labeled by the resolved provider (`ollama`), the configured model,
+    // or `_OTHER` for any other model (a step's model may be filled from a
+    // request, so it is never a label), and the operation (`chat`) — never
+    // prompt text / user ids.
     chat: (input: ChatInput) => {
       const name = input.model ?? defaultModel
       return traceAiRequest(
         'ollama',
-        name,
+        name === defaultModel ? defaultModel : '_OTHER',
         'chat',
         onModel(model, languageModelChat(input, name, scopeCall(input, name)))
       )
@@ -205,7 +207,7 @@ const makeCloudAdapter = (
   const defaultModel = config.model ?? defaultModelForProvider(provider)
   const scopeCall = openAiCompatCall({
     temperature: config.temperature ?? DEFAULT_TEMPERATURE,
-    maxTokens: config.maxTokens ?? DEFAULT_MAX_TOKENS,
+    maxTokens: config.maxTokens,
   })
   // Every call below names its model explicitly, so the layer's own default is
   // never what reaches the wire. Built once per connection, not per call.
@@ -221,13 +223,15 @@ const makeCloudAdapter = (
   const embeddingModel = config.embeddingModel ?? DEFAULT_CLOUD_EMBEDDING_MODEL
   return AiService.of({
     // Instrument the shared chat seam: `ai.request` child span + duration/count
-    // metrics, labeled by the resolved cloud provider, the request's model, and
-    // the operation (`chat`) — never prompt text / user ids / keys.
+    // metrics, labeled by the resolved cloud provider, the configured model, or
+    // `_OTHER` for any other model (a step's model may be filled from a request,
+    // so it is never a label), and the operation (`chat`) — never prompt text /
+    // user ids / keys.
     chat: (input: ChatInput) => {
       const model = input.model ?? defaultModel
       return traceAiRequest(
         provider,
-        model ?? '',
+        model === defaultModel ? (defaultModel ?? '') : '_OTHER',
         'chat',
         modelLayer === undefined || model === undefined
           ? Effect.fail(refusalFor())
@@ -369,6 +373,7 @@ export const AiServiceLive = Layer.effect(
       embed: (input: EmbedInput) => Effect.flatMap(routed, ({ adapter }) => adapter.embed(input)),
       embeddingModel: () => configuredAdapter.embeddingModel(),
       isConfigured: () => configuredAdapter.isConfigured(),
+      callBounds: () => ({ maxTokens: config.maxTokens, files: resolveAttachmentTextLimits(env) }),
     })
   })
 )

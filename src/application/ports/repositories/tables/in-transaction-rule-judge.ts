@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { BusinessRuleViolationError } from '@/domain/errors'
+import type { BusinessRuleViolationError, DatabaseError } from '@/domain/errors'
 
 /**
  * The rows a write will change, as its own transaction reads them, keyed by
@@ -42,3 +42,16 @@ export const upsertCreateKey = (index: number): string => `create:${index}`
 export type InTransactionRuleJudge = (
   rows: JudgedRows
 ) => Readonly<BusinessRuleViolationError> | undefined
+
+/**
+ * An upsert's judge: the table's rules ({@link InTransactionRuleJudge}), and
+ * the judgement its read made of each row against the records it matched,
+ * made again on a record that read did not see. A row that matched no record
+ * when its masked fields were judged, and matches one inside the transaction
+ * (another write created it meanwhile), would be written unjudged: that answers
+ * a conflict (a `DatabaseError` carrying SQLSTATE `40001`, answered `409`), and
+ * the upsert sent again judges the row against that record.
+ */
+export type UpsertRuleJudge = (
+  rows: JudgedRows
+) => Readonly<BusinessRuleViolationError | DatabaseError> | undefined

@@ -12,6 +12,7 @@ import {
 } from '@/application/use-cases/tables/permissions/authorize-record-verbs'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { refuseUnlistedRow } from './readable-table-gate'
+import { shareGrants } from './record-share-grant'
 import { checkTableUpdatePermissionWithRole } from './record-update-permissions'
 import {
   createVerdictResponse,
@@ -66,6 +67,9 @@ export function checkCreatePredicate(
   if (!guard || !table?.rowLevelPermissions) return undefined
   return createVerdictResponse(c, Effect.runSync(authorizeCreate(table, guard, [fields])))
 }
+
+/** A gate that lets the request through answers no refusal. */
+const NO_REFUSAL: Response | undefined = undefined
 
 interface UpdateGateInput {
   readonly c: Context
@@ -131,6 +135,11 @@ export const updateGates = (
   input: UpdateGateInput
 ): Effect.Effect<Response | undefined, never, TableRepository | DataSourceRepository> => {
   const { c, app, recordId } = input
+  // A live share's update grant was judged by the share gate, against every
+  // sharer's rule before and after the change.
+  if (shareGrants(c, { tableName: input.tableName, recordId }, 'update')) {
+    return Effect.succeed(NO_REFUSAL)
+  }
   return Effect.filterOrElse(
     updateGateAndPredicate(input),
     (refusal) => refusal !== undefined,
@@ -168,6 +177,7 @@ export const formUpdateAuth = (input: {
   readonly change: Readonly<Record<string, unknown>>
 }) => {
   const { c, app, tableName, userRole, userGroups, session, recordId, change } = input
+  if (shareGrants(c, { tableName, recordId }, 'update')) return Effect.succeed(NO_REFUSAL)
   const table = app.tables?.find((t) => t.name === tableName)
   const gate = Effect.flatMap(
     guardForTable(session, { userRole, userGroups }, table, app),

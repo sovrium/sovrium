@@ -9,24 +9,21 @@
  * The one agent runtime ([internal ref] D2).
  *
  * Every agent turn runs here — a chat turn and its stream, an automation's
- * `ai:agent` step, a scheduled run, an approved action resumed. Given the
- * conversation so far, the tools on offer and who the turn runs as, the
- * runtime asks the model, resolves each tool call it makes through the agent's
- * gates (`agent-tool-call.ts`), one at a time, hands every result back, and
- * stops on a final answer, on its step cap, or on a pause.
- *
- * The loop is Sovrium's, not `effect/ai`'s, which has none: each step is one
- * `AiService` call. A surface only decides how the turn is delivered — it
- * drains the event stream into a JSON reply or a step output, or forwards it.
+ * `ai:agent` step, a scheduled run, an approved action resumed. The runtime
+ * asks the model, resolves each tool call through the agent's gates
+ * (`agent-tool-call.ts`), one at a time, hands every result back, and stops on
+ * a final answer, on its step cap, or on a pause. The loop is Sovrium's: each
+ * step is one `AiService` call, admitted by the agent's daily budget first
+ * (`meterModelStep`). A surface only decides how the turn is delivered.
  *
  * Events, in order: the model's `content` / `reasoning` deltas, then for each
  * call it made a `tool_call` and its `tool_result`, then the next step's, and
  * a last `done`. A turn the provider cut short mid-stream ends WITHOUT `done`.
  *
- * Failures: a provider failure on the FIRST step fails the stream — nothing
- * happened yet, and a route maps it to a status. On a later step it ends the
- * turn with `done { finishReason: 'error' }`: work already done is not thrown
- * away because the summary of it failed.
+ * Failures: a failure on the FIRST step — the provider's, or the call refused
+ * by the agent's day — fails the stream, nothing having happened yet. On a
+ * later step it ends the turn with `done { finishReason: 'error' }`, carrying
+ * the refusal when the agent's day refused it: work already done stands.
  *
  * Cancellation is interruption. A tool call is uninterruptible once started,
  * so interrupting the consumer stops the turn at the next step boundary and
@@ -34,22 +31,22 @@
  */
 
 import { Effect, Ref, Stream } from 'effect'
-import { AgentGuard } from '@/application/ports/services/agent-guard'
 import { logError } from '@/infrastructure/logging/logger'
 import { bufferedStep, streamedStep, type StepItem } from './agent-model-step'
 import { withAgentSkills } from './agent-skill-tools'
-import { executeAgentToolCall } from './agent-tool-call'
+import { callEvents, pauses, toolMessage, type StepCalls } from './agent-turn-calls'
+import { meterModelStep, type MeteredStep } from './agent-turn-charges'
 import { canShowAForm, withAskUser } from './ask-user-tool'
 import { withAgentMcpTools } from './mcp-agent-tools'
 import type { AgentToolContext, AgentToolRequirements, AgentToolResult } from './agent-tool-call'
 import type {
+  AgentCallRefused,
   AiService,
   AiError,
   ChatFinishReason,
   ChatInput,
   ChatMessage,
   ChatReply,
-  ChatToolCall,
   ChatToolDefinition,
   ChatUsage,
 } from '@/application/ports/services/ai-service'
@@ -75,6 +72,8 @@ export type AgentTurnEvent =
       readonly reply: string
       /** Model calls the turn made. */
       readonly steps: number
+      /** The later call the agent's daily budget refused, ending the turn. */
+      readonly refused?: AgentCallRefused | undefined
     }
 
 /** The model settings a turn calls with. */
@@ -102,6 +101,19 @@ export interface AgentTurnSpec<R> extends AgentToolContext<R> {
    */
   readonly callModel?:
     ((input: ChatInput) => Effect.Effect<ChatReply, AiError, AiService>) | undefined
+  /**
+   * Charge each model call's tokens to the member who started the turn, when
+   * the agent counts them (`limits.perMember`). Set by the chat surfaces only:
+   * a turn no member started counts toward no member.
+   */
+  readonly chargeMember?: ((tokens: number) => Effect.Effect<void>) | undefined
+  /**
+   * Each held call is held alone: the step's other calls are still judged and
+   * run, and an approved call runs only itself, never the rest of the turn.
+   * Set for an agent acting on received email (`ai-agent.ts`), whose every
+   * write and outbound call waits for a person.
+   */
+  readonly holdsEachCall?: true | undefined
 }
 
 /** The requirements of a whole turn. */
@@ -150,96 +162,33 @@ const done = (
   steps: state.step,
 })
 
+/** The end of a turn whose later call the agent's day refused. */
+const refusedDone = (refused: Readonly<AgentCallRefused>, state: TurnState): DoneEvent => ({
+  type: 'done',
+  model: '',
+  finishReason: 'error',
+  usage: state.usage,
+  reply: '',
+  steps: state.step,
+  refused,
+})
+
 /** A reply's own finish, as a turn's: a turn never ends on `tool-calls`. */
 const turnFinish = (reply: ChatReply): ChatFinishReason =>
   reply.finishReason === undefined || reply.finishReason === 'tool-calls'
     ? 'stop'
     : reply.finishReason
 
-/** What the model reads for a call its turn did not get to, an earlier one having paused it. */
-export const NOT_RUN_CONTENT =
-  'Not run: the turn paused, for an approval or a question, before this call.'
-
-/** A call the turn did not get to, because an earlier one paused it. */
-const notRun = (call: ChatToolCall): AgentToolResult => ({
-  id: call.id,
-  name: call.name,
-  outcome: 'failed',
-  content: NOT_RUN_CONTENT,
-})
-
-/** A call that pauses the turn: held for an approval, or asking the person a question. */
-const pauses = (result: AgentToolResult): boolean =>
-  result.outcome === 'pending-approval' || result.outcome === 'pending-input'
-
-/** The step a call belongs to: the conversation up to its calls, and the model calls left. */
-interface StepCalls {
-  readonly messages: ReadonlyArray<ChatMessage>
-  readonly remainingSteps: number
-}
-
-/**
- * A step's calls as events, one at a time, in the order the model made them:
- * each `tool_call` streams BEFORE its call runs, so a reader sees it running,
- * then its `tool_result`. Once a call is held for approval, or asks the person
- * a question, the rest of the step does not run. Each result joins `resolved`.
- */
-const callEvents = <R>(
-  spec: AgentTurnSpec<R>,
-  calls: ReadonlyArray<ChatToolCall>,
-  step: StepCalls,
-  resolved: Ref.Ref<ReadonlyArray<AgentToolResult>>
-): Stream.Stream<AgentTurnEvent, never, R | AgentToolRequirements> =>
-  Stream.fromIterable(calls).pipe(
-    Stream.flatMap((call) =>
-      Stream.concat(
-        Stream.succeed<AgentTurnEvent>({ type: 'tool_call', ...call }),
-        Stream.fromEffect(
-          Ref.get(resolved).pipe(
-            Effect.flatMap((earlier) =>
-              earlier.some(pauses)
-                ? Effect.succeed(notRun(call))
-                : // A held call resumes with the conversation plus the step's earlier results.
-                  executeAgentToolCall(call, spec, {
-                    messages: [...step.messages, ...earlier.map(toolMessage)],
-                    tools: spec.toolDefinitions,
-                    remainingSteps: step.remainingSteps,
-                  })
-            ),
-            Effect.tap((result) => Ref.update(resolved, (earlier) => [...earlier, result])),
-            Effect.map((result): AgentTurnEvent => ({ type: 'tool_result', ...result }))
-          )
-        )
-      )
-    )
-  )
-
-const toolMessage = (result: AgentToolResult): ChatMessage => ({
-  role: 'tool',
-  content: result.content,
-  toolCallId: result.id,
-})
-
-/** Charge a reply's tokens to the agent's daily budget. */
-const chargeTokens = <R>(
-  spec: AgentTurnSpec<R>,
-  reply: ChatReply
-): Effect.Effect<void, never, AgentGuard> =>
-  spec.agent === undefined || reply.usage === undefined
-    ? Effect.void
-    : Effect.flatMap(Effect.service(AgentGuard), (guard) =>
-        guard.recordTokens(spec.agent?.name ?? '', reply.usage?.totalTokens ?? 0)
-      )
-
 /** After a reply: finish, or resolve its calls and go on. */
 const afterReply = <R>(
   spec: AgentTurnSpec<R>,
   state: TurnState,
-  reply: ChatReply
+  reply: ChatReply,
+  meter: MeteredStep
 ): Stream.Stream<AgentTurnEvent, AiError, R | AgentTurnRequirements> =>
   Stream.unwrap(
     Effect.gen(function* () {
-      yield* chargeTokens(spec, reply)
+      yield* meter.settle(reply)
       const usage = addUsage(state.usage, reply.usage)
       const calls = reply.toolCalls ?? []
       if (calls.length === 0)
@@ -269,14 +218,32 @@ const afterReply = <R>(
     })
   )
 
-/** One model call, then whatever its reply calls for. */
+/** One model call, admitted by the agent's day, then whatever its reply calls for. */
 const runStep = <R>(
   spec: AgentTurnSpec<R>,
   state: TurnState
+): Stream.Stream<AgentTurnEvent, AiError, R | AgentTurnRequirements> =>
+  Stream.unwrap(
+    meterModelStep(spec, state.messages, spec.toolDefinitions).pipe(
+      Effect.map((meter) => meteredStep(spec, state, meter)),
+      Effect.catchTag('AgentCallRefused', (refused) =>
+        state.step === 0
+          ? Effect.fail(refused)
+          : Effect.succeed(Stream.succeed<AgentTurnEvent>(refusedDone(refused, state)))
+      )
+    )
+  )
+
+/** One model call, metered: a call stopped or cut off before its reply is still charged once. */
+const meteredStep = <R>(
+  spec: AgentTurnSpec<R>,
+  state: TurnState,
+  meter: MeteredStep
 ): Stream.Stream<AgentTurnEvent, AiError, R | AgentTurnRequirements> => {
   const next: TurnState = { ...state, step: state.step + 1 }
   const input = chatInput(spec, state.messages)
-  const call = spec.stream === true ? streamedStep(input) : bufferedStep(spec.callModel, input)
+  const model = spec.stream === true ? streamedStep(input) : bufferedStep(spec.callModel, input)
+  const call = meter.track(model)
   const items =
     state.step === 0
       ? call
@@ -297,7 +264,7 @@ const runStep = <R>(
         ? Stream.succeed(item.event)
         : item.reply.finishReason === 'error' && item.reply.model === ''
           ? Stream.succeed(done(item.reply, 'error', state))
-          : afterReply(spec, next, item.reply)
+          : afterReply(spec, next, item.reply, meter)
     )
   )
 }
@@ -365,6 +332,8 @@ export interface AgentTurnResult {
   readonly steps: number
   /** Every resolved tool call, in order. */
   readonly toolResults: ReadonlyArray<AgentToolResult>
+  /** The later call the agent's daily budget refused, ending the turn. */
+  readonly refused?: AgentCallRefused | undefined
 }
 
 type DoneEvent = Extract<AgentTurnEvent, { readonly type: 'done' }>
@@ -380,6 +349,7 @@ const summarise = (events: ReadonlyArray<AgentTurnEvent>): AgentTurnResult => {
     usage: last?.usage,
     steps: last?.steps ?? 0,
     toolResults: events.flatMap((event) => (event.type === 'tool_result' ? [event] : [])),
+    refused: last?.refused,
   }
 }
 

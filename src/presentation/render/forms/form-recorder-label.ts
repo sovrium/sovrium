@@ -23,9 +23,15 @@ const withRecorderLabel = (
     ? field
     : { ...field, recordAudioLabel: resolveInterpreterString('form.recordAudio', lang, languages) }
 
+/** An attachment field drawn with the picker button, rather than as a drop zone. */
+const isFilePicker = (field: ResolvedFormField): boolean =>
+  (field.inputElement === 'file' || field.inputElement === 'file-multi') && field.dropZone !== true
+
 /**
  * A field with the words the page draws around its control in the page
  * language: the Record button (above), a drop zone's prompt (`form.dropFiles`),
+ * an attachment picker's button (`form.chooseFile` / `form.chooseFiles`, unless
+ * the field names its own `pickerLabel`) and status line (`form.noFile`),
  * a user picker's empty choice when the field declares no placeholder
  * (`form.selectUser`), and a date picker's calendar button and calendar
  * (`datePicker.pick`, `datePicker.choose`). Any other field comes back unchanged.
@@ -40,6 +46,12 @@ export const withFieldEngineWords = (
   return {
     ...recorded,
     ...(field.dropZone === true && { dropZoneLabel: word('form.dropFiles') }),
+    ...(isFilePicker(field) && {
+      pickerLabel:
+        field.pickerLabel ??
+        word(field.inputElement === 'file-multi' ? 'form.chooseFiles' : 'form.chooseFile'),
+      noFileLabel: word('form.noFile'),
+    }),
     ...(field.inputElement === 'user' &&
       field.placeholder === '' && { placeholder: word('form.selectUser') }),
     ...(field.inputElement === 'date' && {

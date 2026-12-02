@@ -28,9 +28,11 @@ export function ReadFailed(props: {
 }): ReactElement {
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="text-muted-foreground text-md">{props.label ?? DEFAULT_READ_FAILED_LABEL}</p>
+      <p className="text-muted-foreground text-sm">{props.label ?? DEFAULT_READ_FAILED_LABEL}</p>
       {props.onRetry !== undefined && (
         <button
+          data-slot="button"
+          data-size="sm"
           type="button"
           onClick={props.onRetry}
           className={computePartButtonClasses({ variant: 'outline', size: 'sm' })}

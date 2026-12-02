@@ -167,3 +167,16 @@ export const updateRunStep = async (
     .returning({ id: automationRunSteps.id })
   return updated.length > 0
 }
+
+/**
+ * What a finalisation writes of a run's pause. Parking sets when and where the
+ * run resumes, and keeps the mutation id its later change events carry; any
+ * other finalisation clears all three, so an ended run keeps no mutation id.
+ */
+export const parkedColumns = (
+  parked: { readonly resumeAt: Date | null; readonly cursor: unknown } | undefined
+) => ({
+  resumeAt: parked?.resumeAt ?? null,
+  resumeCursor: parked?.cursor ?? null,
+  ...(parked === undefined ? { writeMark: null } : {}),
+})

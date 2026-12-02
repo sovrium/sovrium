@@ -1,0 +1,86 @@
+# The stockists' own page: a shop the bakery supplies signs in and lands here
+# (`defaultLanding` in config/auth.yaml), to read the orders it has placed
+# and the offers it has been sent, with their amount and date. It shows no
+# team page and no sidebar, because a stockist may open none of them.
+#
+# The list keeps the stages a shop has seen (an offer sent, under
+# discussion, or won); leads and lost deals stay inside the team. Nothing
+# here filters by shop: the deals table's row rule does it on the server
+# (config/tables/deals.yaml), so each stockist reads only the deals she is
+# the contact of.
+name: portal
+path: /portal
+access:
+  require: [stockist]
+  redirectTo: /sign-in
+meta:
+  title: Your orders and offers · Fernhill & Co
+  description: The orders and offers a shop has with Fernhill & Co, and where each one stands.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 md:px-6
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-1
+            children:
+              # The bakery's name, and the way out for a shop on a shared
+              # computer.
+              - type: container
+                props:
+                  className: flex items-center justify-between gap-3
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm font-medium text-muted-foreground
+                    content: Fernhill & Co
+                  - type: button
+                    variant: ghost
+                    props:
+                      className: h-7 px-2 text-xs
+                    content: Sign out
+                    action:
+                      type: auth
+                      method: logout
+                      onSuccess:
+                        navigate: /sign-in
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold
+                content: Your orders and offers
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Each order and offer from the bakery, and where it stands. For a change, call or write to your contact at Fernhill & Co.
+          - type: container
+            element: section
+            props:
+              aria-label: Your orders and offers
+              className: flex flex-col
+            children:
+              - type: list
+                dataSource:
+                  table: deals
+                  filter:
+                    - { field: stage, operator: in, value: [Proposal, Negotiation, Won] }
+                  sort:
+                    - { field: close_date, direction: asc }
+                listDisplay:
+                  maxItems: 100
+                  emptyMessage: Nothing yet. An offer the bakery sends you, and every order you place, appears here.
+                  itemTemplate:
+                    title: $record.name
+                    metadata:
+                      - { field: stage, format: badge }
+                      - { field: amount, format: currency }
+                      - { field: close_date, format: short-date }

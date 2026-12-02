@@ -1,0 +1,72 @@
+# A two-question quiz at /forms/research-maturity: how mature is a team's
+# research? The top answer to each question is worth two points in the answer
+# key below; the server adds them up (the browser never sees the key and cannot
+# send a score), keeps the score with the answers for the team, and picks the
+# ending by the score. Both endings invite the respondent to the survey; their
+# words are in config/languages.yaml.
+#
+# Its last question is the survey's own contact question, placed here by
+# reference (`kind: question-ref`): it is written once, in
+# config/forms/research-survey.yaml, and both forms ask it in the same words.
+id: 3
+name: research-maturity
+title: How mature is your research?
+description: Two questions, and a short read on where your team stands.
+access:
+  require: all
+submitTo:
+  table: research_maturity_responses
+  # The questions are asked on their own, so each names its column.
+  mapping:
+    talks_to_users: talks_to_users
+    shares_findings: shares_findings
+    may_contact: may_contact
+# Northlight's mark above the title, on every step.
+display:
+  logo:
+    src: /northlight-mark.svg
+    alt: Northlight
+  submitLabel: See my result
+fields:
+  - kind: standalone
+    name: talks_to_users
+    label: How often do you talk to users?
+    inputType: radio
+    required: true
+    options:
+      - { value: Every week, label: Every week }
+      - { value: Every month, label: Every month }
+      - { value: Rarely, label: Rarely }
+  - kind: standalone
+    name: shares_findings
+    label: Do you share findings with the whole team?
+    inputType: radio
+    required: true
+    options:
+      - { value: Always, label: Always }
+      - { value: Sometimes, label: Sometimes }
+      - { value: Never, label: Never }
+  - kind: question-ref
+    form: research-survey
+    field: may_contact
+quiz:
+  questions:
+    - { name: talks_to_users, correct: Every week, points: 2 }
+    - { name: shares_findings, correct: Always, points: 2 }
+  scoreColumn: score
+endings:
+  - when: { field: $score, operator: gte, value: 4 }
+    onSuccess:
+      type: successPage
+      title: You run research like a leader
+      message: $t:maturity.leaderMessage
+      actions:
+        - { label: Answer the survey, action: navigate, url: /survey }
+        - { label: Back to the study, action: navigate, url: /study }
+onSuccess:
+  type: successPage
+  title: A good start
+  message: $t:maturity.startMessage
+  actions:
+    - { label: Answer the survey, action: navigate, url: /survey }
+    - { label: Back to the study, action: navigate, url: /study }

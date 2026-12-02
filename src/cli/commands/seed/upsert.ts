@@ -30,7 +30,7 @@ import type { PlannedSeedTable } from '@/application/use-cases/seed/seed-plan'
 import type { App } from '@/domain/models/app'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
-/** The rows a replay of `table` would change, and how many it leaves as they are. */
+/** The rows a replay of `table` would change, those it would insert, and how many it leaves. */
 export const partitionReplay = async (
   { client, dialect }: DatabaseService,
   table: Pick<PlannedSeedTable, 'name' | 'mergeOn'>,
@@ -39,6 +39,8 @@ export const partitionReplay = async (
 ): Promise<{
   readonly changed: readonly Record<string, unknown>[]
   readonly unchanged: number
+  /** The changed rows matching no row the table holds: the ones the upsert inserts. */
+  readonly fresh: ReadonlySet<Readonly<Record<string, unknown>>>
 }> => {
   const held = await executeRawOn(
     dialect.kind,
@@ -50,7 +52,10 @@ export const partitionReplay = async (
     const stored = storedValuesIn(app.tables, table.name, fields)
     return !isUnchangedSeedRow(held, table.mergeOn, stored, insertOnly)
   })
-  return { changed, unchanged: rows.length - changed.length }
+  const fresh = new Set(
+    changed.filter((fields) => !held.some((row) => matchesMergeKey(row, table.mergeOn, fields)))
+  )
+  return { changed, fresh, unchanged: rows.length - changed.length }
 }
 
 /**

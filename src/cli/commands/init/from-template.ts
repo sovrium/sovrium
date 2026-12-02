@@ -15,21 +15,26 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Effect } from 'effect'
+import { renderAliasNotice, resolveTemplateSlug } from '@/cli/commands/init/template-aliases'
+import { declaresDemo, demoNotice, isDemoFile } from '@/cli/commands/init/template-demo'
 import {
   isScaffoldedTemplateFile,
+  readTemplateManifest,
   writeRenderedTemplateWrappers,
 } from '@/cli/commands/init/template-scaffold'
 import { isHeadlessEntry, readEmbeddedTemplateCatalog } from '@/cli/commands/templates-catalog'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { embeddedTemplateDir } from '@/infrastructure/assets/embedded-static-assets'
+import { printStderr } from '@/infrastructure/logging/cli-output'
+import type { TemplateManifest } from '@/cli/commands/init/template-manifest'
 import type { TemplateCatalog } from '@/cli/commands/templates-catalog'
 
 /**
  * The bundled templates, read from the catalogue the binary embeds.
  *
  * Each template is a directory under `src/templates/<template>/`, named after its
- * slug one-to-one (business jobs such as `crm`, `intranet`, with no aliases
- * for older names — the templates are pre-1.0 content, not API). Init copies
+ * slug one-to-one. A retired name still opens the template whose `replaces`
+ * lists it, for one minor version, with a notice (`template-aliases.ts`). Init copies
  * the template's config, `seed/` and `public/` into the target and renders its
  * `CLAUDE.md` and `.env.example` from its `template.yaml`
  * (`template-scaffold.ts`). The agent skills are not part of any
@@ -48,7 +53,7 @@ const loadedCatalog: { value?: TemplateCatalog } = {}
  * several validation helpers, and the embedded file never changes under a
  * running command.
  */
-const templateCatalog = (): TemplateCatalog => {
+export const templateCatalog = (): TemplateCatalog => {
   if (loadedCatalog.value !== undefined) return loadedCatalog.value
   // A synchronous read of the embedded catalogue, inside a synchronous helper.
   const outcome = Effect.runSync(Effect.result(readEmbeddedTemplateCatalog))
@@ -59,9 +64,19 @@ const templateCatalog = (): TemplateCatalog => {
   return outcome.success
 }
 
-/** The template directory a bundled name resolves to, or `undefined` for an unknown name. */
+/**
+ * The template directory a bundled name resolves to, a retired name included,
+ * or `undefined` for an unknown name.
+ */
 const templateDirOf = (templateName: string): string | undefined =>
-  Object.hasOwn(templateCatalog(), templateName) ? templateName : undefined
+  resolveTemplateSlug(templateCatalog(), templateName)?.slug
+
+/**
+ * The slug a `--template` name scaffolds, a retired name resolved to its
+ * successor; any other name (a GitHub reference) unchanged.
+ */
+export const scaffoldedTemplateName = (templateName: string): string =>
+  templateDirOf(templateName) ?? templateName
 
 /**
  * Templates that ship with a user-facing front-end and benefit from a
@@ -79,19 +94,24 @@ const isWebFacingCatalogTemplate = (template: string): boolean => {
 /**
  * Resolve and validate a template name, returning its directory under `src/templates/`.
  *
- * Exits with code 1 (and a list of available templates) on an unknown name,
+ * A retired name prints the rename notice on stderr and resolves to its
+ * successor. Exits with code 1 (and a list of available templates) on an unknown name,
  * and on a known name whose embedded template directory turns out to be empty
  * — the latter is an asset-pipeline bug (the manifest claims this template
  * exists but no files were embedded), not a user error, but still fatal.
  */
 const resolveTemplate = (templateName: string): string => {
-  const entry = templateDirOf(templateName)
-  if (entry === undefined) {
+  const resolved = resolveTemplateSlug(templateCatalog(), templateName)
+  if (resolved === undefined) {
     return stopCommand(
       1,
       `Error: Unknown template "${templateName}" — does not exist\n\nAvailable templates: ` +
         Object.keys(templateCatalog()).join(', ')
     )
+  }
+  const entry = resolved.slug
+  if (resolved.replaced !== undefined) {
+    printStderr(renderAliasNotice(resolved.replaced, entry, templateCatalog()[entry]))
   }
 
   const tree = embeddedTemplateDir(entry)
@@ -129,28 +149,57 @@ const writeOneTreeFile = async (
   return true
 }
 
+/** How a bundled template is scaffolded: `--force`, and whether its declared demo is kept. */
+export interface TemplateScaffoldOptions {
+  readonly forceFlag: boolean
+  readonly demo: boolean
+}
+
+/**
+ * The template's tree as this scaffold writes it: the whole tree, or, when the
+ * demo is left out, the tree without the files its manifest declares as demo
+ * (`template-demo.ts`). A template that declares no demo is written whole, with
+ * a notice saying so.
+ */
+const scaffoldedTree = (
+  templateName: string,
+  tree: Readonly<Record<string, string>>,
+  manifest: TemplateManifest | undefined,
+  demo: boolean
+): Readonly<Record<string, string>> => {
+  if (demo) return tree
+  if (!declaresDemo(manifest)) {
+    printStderr(demoNotice(templateName))
+    return tree
+  }
+  return Object.fromEntries(
+    Object.entries(tree).filter(([relPath]) => !isDemoFile(manifest, relPath))
+  )
+}
+
 const copyTemplateTree = async (
   templateName: string,
   targetDir: string,
-  forceFlag: boolean
+  options: TemplateScaffoldOptions
 ): Promise<readonly string[]> => {
-  const tree = embeddedTemplateDir(templateName)
+  const fullTree = embeddedTemplateDir(templateName)
+  const manifest = await readTemplateManifest(templateName, fullTree)
+  const tree = scaffoldedTree(templateName, fullTree, manifest, options.demo)
   const relPaths = Object.keys(tree).filter(isScaffoldedTemplateFile).toSorted()
   // `app.yaml` is the only file `init` owns — `--force` clobbers just it; every
   // other tree file (including `public/README.md`) is additive.
   const written = await Promise.all(
     relPaths.map((relPath) => {
-      const clobber = forceFlag && relPath === 'app.yaml'
+      const clobber = options.forceFlag && relPath === 'app.yaml'
       return writeOneTreeFile(tree[relPath]!, join(targetDir, relPath), clobber)
     })
   )
   const copied = relPaths.filter((_, i) => written[i] === true)
-  const rendered = await writeRenderedTemplateWrappers(
-    templateName,
-    tree,
-    targetDir,
-    templateCatalog()[templateName]
-  )
+  const rendered = await writeRenderedTemplateWrappers(templateName, tree, targetDir, {
+    manifest,
+    catalogEntry: templateCatalog()[templateName],
+    demo: options.demo,
+  })
   return [...copied, ...rendered]
 }
 
@@ -159,22 +208,24 @@ const copyTemplateTree = async (
  * `public/`, plus the `CLAUDE.md` and `.env.example` rendered from its
  * `template.yaml` (see `template-scaffold.ts`). Never the manifest, the
  * published repository's README and licence, or a host's deploy manifest.
+ * With `demo: false` (`--no-demo`), the files the manifest declares as demo
+ * are left out and the wrappers are rendered from what remains.
  */
 export const scaffoldFromTemplate = async (
   templateName: string,
   targetDir: string,
-  forceFlag: boolean
+  options: TemplateScaffoldOptions
 ): Promise<readonly string[]> => {
   const template = resolveTemplate(templateName)
-  const relPaths = await copyTemplateTree(template, targetDir, forceFlag)
+  const relPaths = await copyTemplateTree(template, targetDir, options)
   return relPaths.map((relPath) => join(targetDir, relPath))
 }
 
 /**
  * Whether this scaffold should grow a `public/`.
  *
- * Resolves the alias to its template name first, so legacy aliases (`landing`)
- * still qualify. Unknown names already exit upstream in `resolveTemplate`, so
+ * Resolves a retired name to its successor first, so it qualifies as the
+ * template it opens. Unknown names already exit upstream in `resolveTemplate`, so
  * the lookup here is safe. A bare `init` is always web-facing.
  */
 export const isWebFacingTemplate = (templateName: string | undefined): boolean => {

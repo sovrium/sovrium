@@ -21,6 +21,8 @@ interface DatePickerPopupProps {
   readonly singleValue: Date | undefined
   readonly rangeValue: DateRange | undefined
   readonly onDayClick: (day: Date) => void
+  /** The page language's BCP 47 locale: the caption, the weekday names and each day's name. */
+  readonly locale?: string
   /**
    * Draw the panel as a still DEPICTION of the open state rather than as the
    * live popup.
@@ -56,6 +58,7 @@ export function DatePickerPopup({
   singleValue,
   rangeValue,
   onDayClick,
+  locale,
   depicted = false,
 }: DatePickerPopupProps): ReactElement {
   const bounds = useMemo(() => calendarBounds(minDateObj, maxDateObj), [minDateObj, maxDateObj])
@@ -74,6 +77,7 @@ export function DatePickerPopup({
   // a month with one more week is measured again.
   const panel = useRef<HTMLDivElement>(null)
   const placement = useInViewPlacement(panel, viewMonth.getTime())
+  const shared = { lang: locale, month: viewMonth, onMonthChange, disabled: bounds }
   return (
     <div
       ref={panel}
@@ -86,19 +90,15 @@ export function DatePickerPopup({
     >
       {datePickerMode === 'range' ? (
         <Calendar
+          {...shared}
           mode="range"
-          month={viewMonth}
-          onMonthChange={onMonthChange}
-          disabled={bounds}
           selected={selectedRange}
           onSelect={handleSelect}
         />
       ) : (
         <Calendar
+          {...shared}
           mode="single"
-          month={viewMonth}
-          onMonthChange={onMonthChange}
-          disabled={bounds}
           selected={singleValue}
           onSelect={handleSelect}
         />

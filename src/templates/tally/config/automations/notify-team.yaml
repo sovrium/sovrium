@@ -1,0 +1,24 @@
+# Each new signup is mailed to the team's shared inbox, with the company and
+# the seats, so nobody has to watch the grid. It leaves from the team's own
+# address (`from`), whatever sender the server's mail settings name.
+name: notify-team
+label: 'New signup: tell the team'
+description: Email the team's inbox when someone joins the waitlist.
+enabled: true
+trigger:
+  type: record
+  table: waitlist_responses
+  events:
+    - create
+actions:
+  - name: mailTeam
+    type: email
+    operator: send
+    props:
+      from: 'Lumen Labs <hello@lumenlabs.example>'
+      to: hello@lumenlabs.example
+      subject: 'New signup{{#if trigger.data.record.company}}: {{trigger.data.record.company}}{{else}}: {{trigger.data.record.full_name}}{{/if}}'
+      body: |
+        <p><strong>{{trigger.data.record.full_name}}</strong> from {{trigger.data.record.company}} joined the waitlist.</p>
+        <p>Seats wanted: {{trigger.data.record.seats}}. Team size: {{trigger.data.record.team_size}}.{{#if trigger.data.record.utm_source}} Source: {{trigger.data.record.utm_source}}.{{/if}}</p>
+        <p>Open Signups in Lumen Labs to read the whole answer.</p>

@@ -25,20 +25,41 @@
  * The one `$` value read from the address is a relative date (`$today`,
  * `$today-15d`, `$now-1h`), resolved here against the request's {@link
  * ChannelClock}, as the records API resolves it in its `filter` parameter: a
- * token left in place would reach the database as text. Any other `$` value
+ * token left in place would reach the database as text. Compared with a
+ * MOMENT field (a `datetime` or a stamp), a day token is the instant its day
+ * begins in the clock's zone, as on every other door. Any other `$` value
  * (`$currentUser.name`) is still refused.
  */
 
-import { resolveRelativeDate } from './components/relative-date-filter'
+import { resolveFilterRelativeDates, resolveRelativeDate } from './components/relative-date-filter'
 import { fromRecordsApiOperator } from './data-filter-api-service'
 import { pageConditionsInBag } from './shared-filter-condition-service'
 import type { DataFilter } from './components/data-source'
 
-/** The request's UTC day (`YYYY-MM-DD`) and minute instant, which relative dates resolve against. */
+/** The request's day (`YYYY-MM-DD`) in the instance zone and its minute instant, which relative dates resolve against. */
 export interface ChannelClock {
   readonly today: string
   readonly now: string
+  /** The zone `today` is a day of; without it a day token stays a day on every field. */
+  readonly zone?: string
 }
+
+/** Whether the field a condition names holds a moment (a `datetime` or a stamp). */
+export type ReadsMoment = (field: string) => boolean
+
+/**
+ * `value`, a filter or one condition, with each day token on a moment field
+ * read as the instant its day begins in the clock's zone; as it is without a
+ * zone or a reader of moments, its tokens then resolved leaf by leaf below.
+ */
+const atMoments = <T>(
+  value: T,
+  clock: ChannelClock | undefined,
+  readsMoment: ReadsMoment | undefined
+): T =>
+  clock?.zone === undefined || readsMoment === undefined
+    ? value
+    : resolveFilterRelativeDates(value, { ...clock, zone: clock.zone }, readsMoment)
 
 const isPlainText = (value: unknown): value is string =>
   typeof value === 'string' && !value.startsWith('$')
@@ -109,11 +130,13 @@ const groupOf = (
  * page conditions, the inverse of {@link toRecordsApiFilterParam}: `[]` for an
  * empty parameter, `undefined` for one that conditions which must all hold
  * cannot say (a union across fields) or that is not an expression at all.
- * Relative dates resolve against `clock`; without one they are refused.
+ * Relative dates resolve against `clock`; without one they are refused. On a
+ * field `readsMoment` names, a day token is its zone midnight.
  */
 export const fromRecordsApiFilterParam = (
   param: string,
-  clock?: ChannelClock
+  clock?: ChannelClock,
+  readsMoment?: ReadsMoment
 ): readonly DataFilter[] | undefined => {
   if (param === '') return []
   const root = ((): unknown => {
@@ -123,7 +146,7 @@ export const fromRecordsApiFilterParam = (
       return undefined
     }
   })()
-  const nodes = (root as { readonly and?: unknown } | undefined)?.and
+  const nodes = (atMoments(root, clock, readsMoment) as { readonly and?: unknown } | undefined)?.and
   if (!Array.isArray(nodes)) return undefined
   const conditions = nodes.map((node: unknown) => {
     const group = (node as { readonly or?: unknown } | null)?.or
@@ -138,17 +161,19 @@ export const fromRecordsApiFilterParam = (
  * A channel bag as page conditions: the `filter` expression's, then each
  * contributed `@<operator>:<field>` condition. `undefined` when the expression
  * cannot be said as conditions that all hold. Relative dates in either resolve
- * against `clock`, the request's day and minute.
+ * against `clock`, the request's day and minute, a day on a field
+ * `readsMoment` names as the instant it begins in the clock's zone.
  */
 export const channelDataFilters = (
   bag: Readonly<Record<string, string>>,
-  clock?: ChannelClock
+  clock?: ChannelClock,
+  readsMoment?: ReadsMoment
 ): readonly DataFilter[] | undefined => {
-  const expressed = fromRecordsApiFilterParam(bag['filter'] ?? '', clock)
+  const expressed = fromRecordsApiFilterParam(bag['filter'] ?? '', clock, readsMoment)
   if (expressed === undefined) return undefined
   const contributed = pageConditionsInBag(bag).flatMap((condition) => {
     const operator = condition.operator as DataFilter['operator']
-    const value = literalOf(condition.value, clock)
+    const value = literalOf(atMoments(condition, clock, readsMoment).value, clock)
     return value === undefined ? [] : [{ field: condition.field, operator, value }]
   })
   return [...expressed, ...contributed]

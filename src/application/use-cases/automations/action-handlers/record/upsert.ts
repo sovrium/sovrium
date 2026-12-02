@@ -171,7 +171,7 @@ export const handleRecordUpsert: ActionHandler = (action, app, automation, runCo
           updateOverrides: buildUpdateAuthorshipOverrides(app.tables, tableName, actorId),
           runContext,
           app,
-          linkReader: yield* runLinkReader(automation),
+          linkReader: yield* runLinkReader(app, automation),
         })
   }).pipe(
     Effect.withSpan('automations.handle-record-upsert', { attributes: actionAttributes(action) })

@@ -39,7 +39,7 @@ export function DocsPrevNext({
     <div
       data-component="docs-prev-next"
       data-component-type="pagination"
-      className={`border-border text-md mt-12 grid grid-cols-1 gap-4 border-t pt-8 sm:grid-cols-2 ${DOCS_CONTENT_MEASURE_CLASSES}`}
+      className={`border-border mt-12 grid grid-cols-1 gap-4 border-t pt-8 text-sm sm:grid-cols-2 ${DOCS_CONTENT_MEASURE_CLASSES}`}
     >
       {previous ? (
         <a

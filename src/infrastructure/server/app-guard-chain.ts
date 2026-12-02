@@ -23,12 +23,17 @@
 
 import { Context } from 'effect'
 import { requestId } from 'hono/request-id'
+import { ForeignWrites } from '@/application/ports/services/foreign-writes'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
+import { functionEndpointOrigins } from '@/domain/models/app/automations/trigger/webhook-function-validation'
 import { selfFramedPaths } from '@/domain/models/app/pages/self-framed-paths-service'
 import { isDevPublicEnabled, parseDevNoticeEnvConfig } from '@/domain/models/process-env/dev-notice'
 import { parseFrameAncestors } from '@/domain/models/process-env/preview'
-import { appTrustedOrigins } from '@/infrastructure/auth/better-auth/trusted-origins'
+import {
+  appTrustedOrigins,
+  formPostCallbackOrigins,
+} from '@/infrastructure/auth/better-auth/trusted-origins'
 import { isApiPath } from '@/infrastructure/server/api-error-envelope'
 import { domainContextMiddleware } from '@/infrastructure/server/domain-runtime'
 import { catalogRequestCacheMiddleware } from '@/infrastructure/server/middleware/catalog-request-cache'
@@ -36,10 +41,13 @@ import { dbQueryCountMiddleware } from '@/infrastructure/server/middleware/db-qu
 import { localHostNames } from '@/infrastructure/server/middleware/local-host-names'
 import { noindexPosture } from '@/infrastructure/server/middleware/noindex-posture'
 import { previewGate } from '@/infrastructure/server/middleware/preview-gate'
+import { replicaReadRoutingMiddleware } from '@/infrastructure/server/middleware/replica-read-routing'
 import {
   sameOriginFraming,
   securityHeadersFor,
 } from '@/infrastructure/server/middleware/security-headers'
+import { serverTimingMiddleware } from '@/infrastructure/server/middleware/server-timing-header'
+import { writeAdmissionMiddleware } from '@/infrastructure/server/middleware/write-admission'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/server/domain-runtime'
@@ -55,7 +63,11 @@ export interface GuardChainInputs {
   readonly renderNotFoundPage: HonoAppConfig['renderNotFoundPage']
   readonly notFoundBody: ApiNotFoundBody
   /** `crossSiteRequestGuard`, a presentation middleware factory. */
-  readonly crossSiteGuardFor: (trustedOrigins: readonly string[]) => MiddlewareHandler
+  readonly crossSiteGuardFor: (
+    trustedOrigins: readonly string[],
+    formPostCallbacks: ReadonlyMap<string, string>,
+    functionOrigins: ReadonlyMap<string, readonly string[]>
+  ) => MiddlewareHandler
 }
 
 /** The origins `SOVRIUM_FRAME_ANCESTORS` names; the boot check already refused a bad value. */
@@ -162,8 +174,26 @@ export const mountGuardChain = (
       // refused here, ahead of every session lookup and every route — the
       // non-API form posts included. See
       // `presentation/api/middleware/cross-site-request-guard.ts`.
-      .use('*', crossSiteGuardFor(appTrustedOrigins(app.auth, app.env)))
+      .use(
+        '*',
+        crossSiteGuardFor(
+          appTrustedOrigins(app.auth, app.env),
+          formPostCallbackOrigins(app.auth),
+          functionEndpointOrigins(app)
+        )
+      )
+      // A starting server's first writes wait until its peers have heard it;
+      // reads pass. See ./middleware/write-admission.
+      .use('*', writeAdmissionMiddleware(Context.get(domainContext, ForeignWrites)))
       .use('*', dbQueryCountMiddleware())
+      // The page timing box, beside the query-count box and for the same
+      // reason: it must wrap the session lookup and the whole route so `total`
+      // is the request's. Only a page answer to a signed-in caller is given the
+      // header. See ./middleware/server-timing-header.
+      .use('*', serverTimingMiddleware(Context.get(domainContext, ServerEnv).serverTiming))
       .use('*', catalogRequestCacheMiddleware())
+      // Read replicas: which requests may read one, and the read-your-writes
+      // marker a successful write is answered with. See ./middleware/replica-read-routing.
+      .use('*', replicaReadRoutingMiddleware(env))
   )
 }

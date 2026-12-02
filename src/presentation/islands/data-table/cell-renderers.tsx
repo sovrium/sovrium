@@ -41,11 +41,9 @@ import {
 } from '@/domain/models/app/tables/select-option'
 import {
   computeArrayChipClasses,
-  computeArrayChipsWrapClasses,
   computeCodeInlineClasses,
   computeJsonPreviewClasses,
   computeLinkedRecordPillClasses,
-  computeLinkedRecordWrapClasses,
   computeStatusPillClasses,
   computeUserAvatarClasses,
   computeUserNameClasses,
@@ -57,8 +55,9 @@ import {
   type BadgeForm,
   type OptionChipPaint,
 } from '../../design/option-chip-paint'
-import { readsAsList } from '../runtime/cell-value-semantics'
+import { readsAsList, sheetNamesOf } from '../runtime/cell-value-semantics'
 import { EMPTY_VALUE, isMissing } from './cell-empty'
+import { LinkedRecordChips, ValueChipLine } from './chip-line'
 import type { FieldDisplayMeta } from '../hooks/use-inline-editing'
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -185,8 +184,9 @@ export function UserPillCell({ value }: { value: unknown }): React.ReactNode {
 
 /**
  * Render a linked-record value (relationship / lookup). If the cell value is
- * an array (a lookup that resolved to many records), wrap a
- * row of pills; if scalar, render a single pill.
+ * an array (a lookup that resolved to many records), draw one line of pills
+ * with a « +N » pill for those past the column's edge (`LinkedRecordChips`);
+ * if scalar, render a single pill.
  *
  * Each pill carries `data-linked-record` so one link and several can be told
  * apart without parsing the cell's text: a renderer that joined every related
@@ -197,19 +197,7 @@ export function LinkedRecordPillCell({ value }: { value: unknown }): React.React
 
   if (Array.isArray(value)) {
     if (value.length === 0) return EMPTY_VALUE
-    return (
-      <span className={computeLinkedRecordWrapClasses()}>
-        {value.map((entry, i) => (
-          <span
-            key={`linked-${String(i)}`}
-            className={computeLinkedRecordPillClasses()}
-            data-linked-record=""
-          >
-            {String(entry)}
-          </span>
-        ))}
-      </span>
-    )
+    return <LinkedRecordChips entries={value.map((entry) => String(entry))} />
   }
 
   return (
@@ -302,10 +290,11 @@ export function JsonPreviewCell({ value }: { value: unknown }): React.ReactNode 
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Render an array-valued cell as a wrap of small chips — the `array` field-type,
+ * Render an array-valued cell as one line of small chips — the `array` field-type,
  * and `multi-select`, which is an array of declared options. Accepts a real
  * array, a JSON-encoded array string, or a comma-separated string; falls through
- * to the em-dash when nothing readable survives.
+ * to the em-dash when nothing readable survives. The chips past the column's
+ * edge leave it for a « +N » chip naming them (`ChipLine`).
  *
  * The shape decoding is {@link readsAsList}, shared with the multi-select
  * editor that opens over this very cell. It used to be a private copy here, and
@@ -327,18 +316,45 @@ export function ArrayChipsCell({
   if (isMissing(value)) return EMPTY_VALUE
   const items = readsAsList(value)
   if (items.length === 0) return EMPTY_VALUE
+  const names = items.map((item) => optionText(item, fieldOptions?.selectOptions))
   return (
-    <span className={computeArrayChipsWrapClasses()}>
-      {items.map((item, i) => (
+    <ValueChipLine
+      names={names}
+      chips={items.map((item, i) => (
         <span
           key={`chip-${String(i)}`}
           className={computeArrayChipClasses()}
           style={resolveChipPaint(item, fieldOptions?.selectOptions)?.style}
         >
-          {optionText(item, fieldOptions?.selectOptions)}
+          {names[i]}
         </span>
       ))}
-    </span>
+    />
+  )
+}
+
+/**
+ * A `sheet` field: its sheets' names, one badge each, in tab order. Never a
+ * cell value and never an input: a sheet is edited on a page by a spreadsheet
+ * component.
+ */
+export function SheetNamesCell({ value }: { value: unknown }): React.ReactNode {
+  const names = sheetNamesOf(value)
+  if (names.length === 0) return EMPTY_VALUE
+  return (
+    <ValueChipLine
+      names={names}
+      chips={names.map((name, i) => (
+        <span
+          key={`sheet-${String(i)}`}
+          data-slot="badge"
+          data-variant="secondary"
+          className={computeArrayChipClasses()}
+        >
+          {name}
+        </span>
+      ))}
+    />
   )
 }
 

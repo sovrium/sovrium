@@ -7,10 +7,12 @@
 
 // Password-recovery request.
 //
-// Public like `/login` — an operator who cannot sign in must be able to reach
-// it — but SMTP-gated: without outgoing mail the platform drops this path from
-// the carve-out entirely, so a hand-typed URL 404s rather than
-// opening a form that can never send anything.
+// Public like `/login`, on every instance: an operator who cannot sign in must
+// be able to reach it. What it draws depends on outgoing mail. Where mail can
+// leave, the request form (`visibility.runtime: email`); where it cannot, a
+// card saying recovery by email is not set up and who can reset the password,
+// with the way back to sign in and no form (`visibility.unlessRuntime: email`).
+// A bookmarked address is told why, in words, rather than answered 404.
 //
 // PATHS ARE MOUNT-RELATIVE (`/login`). The mount primitive prefixes them.
 //

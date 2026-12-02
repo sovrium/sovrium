@@ -154,6 +154,20 @@ const decideQuestion = (
   return type === 'rating' ? { ...base, settings: ratingSettings(question) } : { ...base, type }
 }
 
+/**
+ * A required question of a document is a required column too. A document's
+ * form has no past responses, so no seeded record can lack the answer; another
+ * source's past responses may, and its columns stay optional.
+ */
+const requiredSetting = (tool: FormSourceTool, question: Question): ConfigEntry =>
+  tool === 'document' && question.required ? { required: true } : {}
+
+/** The decision for one question, with the column settings its source fixes. */
+const decideColumn = (tool: FormSourceTool, form: CanonicalForm, question: Question): Decision => {
+  const decision = decideQuestion(tool, form, question)
+  return { ...decision, settings: { ...requiredSetting(tool, question), ...decision.settings } }
+}
+
 /** Whether a question is an answer rather than layout. */
 export const isAnswerable = (tool: FormSourceTool, question: Question): boolean =>
   lookupQuestion(tool, question.sourceType).outcome !== 'structural'
@@ -172,7 +186,7 @@ export const planFormColumns = (form: CanonicalForm): readonly FormColumn[] => {
       role: (question.retired === true ? 'retired' : 'question') as FormColumnRole,
       label: question.title.trim() === '' ? question.sourceType : question.title.trim(),
       sourceType: question.sourceType,
-      decision: decideQuestion(tool, form, question),
+      decision: decideColumn(tool, form, question),
       question,
     })),
     ...form.hiddenFields.map((name) => ({

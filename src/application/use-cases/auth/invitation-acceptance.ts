@@ -119,8 +119,9 @@ const claimInvitation = (
 
 /**
  * Put a claimed token back when setting the password failed after the claim,
- * so the invitee can follow the same link again. Best-effort: when it fails
- * too, the invitation has to be resent, and the cause is logged.
+ * so the invitee can follow the same link again, as it was: same inviter, same
+ * record of whether it created the account. Best-effort: when it fails too,
+ * the invitation has to be resent, and the cause is logged.
  */
 const restoreInvitation = (store: InvitationStore, row: InvitationTokenRow): Effect.Effect<void> =>
   invitationCall('restore the invitation token', () =>
@@ -130,6 +131,7 @@ const restoreInvitation = (store: InvitationStore, row: InvitationTokenRow): Eff
       userId: row.userId,
       expiresAt: row.expiresAt,
       invitedBy: row.invitedBy,
+      provisioned: row.provisioned,
     })
   ).pipe(
     Effect.tapCause(logStep('Failed to restore the invitation token')),

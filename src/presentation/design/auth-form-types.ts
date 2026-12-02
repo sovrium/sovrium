@@ -45,6 +45,8 @@ export interface AuthFormField {
   readonly labelKey?: string
   /** The rule under a new-password field, already in the page language. */
   readonly rule?: string
+  /** The author's help under the field (a form-level `fields` entry), its accessible description. */
+  readonly description?: string
   /**
    * A sign-in password field's way back in: the link drawn at the end of its
    * label row, to the app's password-reset request page, worded in the page
@@ -52,6 +54,13 @@ export interface AuthFormField {
    */
   readonly recovery?: { readonly href: string; readonly text: string }
 }
+
+/**
+ * A sign-up form of an app claiming domains (`auth.domains`): each claimed
+ * domain, in lower case, with the sentence said under an address of it, since
+ * such a sign-up asks no password.
+ */
+export type ClaimedDomains = Readonly<Record<string, string>>
 
 /** What an auth form's browser hints depend on. */
 export interface AuthFieldHintContext {
@@ -182,6 +191,9 @@ export const authFormStringPrefixes = (method: string): readonly string[] => [
 const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INVALID_EMAIL_OR_PASSWORD: 'auth.invalidCredentials',
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'auth.userExists',
+  EMAIL_PASSWORD_SIGN_UP_DISABLED: 'auth.signUpClosed',
+  PASSWORD_BREACHED: 'auth.passwordBreached',
+  PASSWORD_CHECK_UNAVAILABLE: 'auth.passwordCheckUnavailable',
 }
 
 /**

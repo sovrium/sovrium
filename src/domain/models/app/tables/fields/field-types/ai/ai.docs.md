@@ -2,7 +2,11 @@
 
 > The seven AI field types (ai-generate, ai-summary, ai-categorize, ai-extract, ai-sentiment, ai-tag and ai-translate) that compute a value from other fields with a language model.
 
-Seven field types compute their value with a language model from one or more `sourceFields`. All of them also accept the base field properties every field type shares.
+An AI field computes its value with a language model from one or more `sourceFields`. It uses the model the operator sets in `AI_MODEL`, on the provider `AI_PROVIDER` selects.
+
+```yaml
+- { id: 2, name: summary, type: ai-summary, sourceFields: [transcript] }
+```
 
 | Type            | Produces                                                  |
 | --------------- | --------------------------------------------------------- |
@@ -14,19 +18,40 @@ Seven field types compute their value with a language model from one or more `so
 | `ai-tag`        | Multiple tags chosen from an allow-list.                  |
 | `ai-translate`  | A translation of one source field into a target language. |
 
-Every one of them needs an AI provider configured. With none, the fields decode and the app boots. They never refine, which is the state the status below calls out.
+To have a person approve each value before it is stored, see **Reviewed AI Values**.
 
-## How a value resolves, and how to tell
+## How a value arrives
 
-An AI field resolves in two tiers. A deterministic value is computed locally and stored straight away, so the record is never left blank; a background refinement then replaces it with the model's answer. Refinements are paced per app: at most 4 reach the provider at once, and on a hosted provider at most 600 start per minute (`AI_CHAT_RATE_WINDOW`). A bulk write of a thousand rows therefore refines over a few minutes rather than all at once; each row waits its turn with its local value in place, and none is dropped.
+A write stores a value computed locally at once, so the record is never blank. A background refinement then replaces it with the model's answer. Each field's `_aiCompute` entry reads `pending`, `refined`, `failed` or `skipped`, and a grid marks the unsettled ones.
 
-**When the refinement never lands, the locally computed value stays.** It is plausible, well-formed content that reads exactly like a model result, so on its own, a value gives no clue which tier produced it. That is why every AI value carries a refinement status, and why a grid and a record drawer mark the two states that are not settled.
+**A value is not proof that a model produced it.** When the refinement never lands, the local value stays, and it reads like a model result. Check the status before an AI field decides anything.
 
-This is the property to hold on to before wiring an AI field into anything that decides something: the presence of a value is not evidence that a model produced it.
+A value you write into an AI field is kept as written and reads `skipped`. Sending the current value back unchanged, as an edit form does, is not writing it.
+
+:::details Why a field is failed, skipped or slow
+
+- **No provider configured**: the app boots, nothing refines, and each AI field reads `failed`, naming the missing provider.
+- **A form default** is a written value: it reads `skipped`. Give an AI field no default if you want it refined. An upsert or overwriting import that types a value into the field does the same.
+- **Pacing**: at most 4 refinements reach the provider at once, and on a hosted provider at most 600 start per minute (`AI_CHAT_RATE_WINDOW`). One signed-in person's writes start at most 500 per window; visitors count as one person. A bulk write refines over a few minutes, and no row is dropped.
+- **The database refuses the refined value** (a constraint of your own on the column): the field reads `failed` and keeps its local value. The server log names the table, field, record and error code.
+- **The source changes mid-refinement**: that refinement is discarded and the field is refined again.
+- **A write clears every source**: the field empties and loses its status; nothing is sent.
+- **A record in the trash** is not sent; it refines at the next start after it is restored.
+- **After a restart**, owed refinements resume, except for a field since switched to `computeOn: manual` (marked skipped) or a deleted record.
+- Removing, renaming, retyping a field or switching it to `computeOn: manual` takes effect at the next start. A manual field keeps exactly what was written.
+
+:::
+
+:::details When an AI field is refused
+
+- A field that carries `model` is refused at load. The model is the operator's `AI_MODEL`.
+- An `ai-translate` with more than one source field. Translate each field into its own AI field.
+
+:::
 
 ## `ai-generate`
 
-Free-form text from a prompt template, where `{{fieldName}}` interpolates a source field.
+Free-form text from a prompt template. `{{fieldName}}` inserts a source field as the record shows it (a checkbox as `true` or `false`).
 
 <!-- sovrium:options AiGenerateFieldSchema -->
 
@@ -41,17 +66,19 @@ Free-form text from a prompt template, where `{{fieldName}}` interpolates a sour
 
 ## `ai-summary`
 
-A summary of the source fields.
+A summary of the source fields. Until the model answers, it holds the source trimmed and cut to `maxLength`.
 
 <!-- sovrium:options AiSummaryFieldSchema -->
 
-```yaml
-- { id: 2, name: summary, type: ai-summary, sourceFields: [transcript] }
-```
+:::details Why some AI fields take no temperature
+
+- `ai-categorize`, `ai-extract`, `ai-sentiment`, `ai-tag` and `ai-translate` are always asked with temperature 0, so the same source gets the same answer. `temperature` and `maxTokens` there are refused; only `ai-generate` and `ai-summary` take them.
+
+:::
 
 ## `ai-categorize`
 
-One category from a predefined list. The list is enforced, so the field cannot invent a category outside it.
+One category from a predefined list. A category outside the list is never stored.
 
 <!-- sovrium:options AiCategorizeFieldSchema -->
 
@@ -65,7 +92,7 @@ One category from a predefined list. The list is enforced, so the field cannot i
 
 ## `ai-extract`
 
-Structured data matching a JSON Schema, for pulling fields out of unstructured text.
+Structured data matching a JSON Schema, pulled out of unstructured text.
 
 <!-- sovrium:options AiExtractFieldSchema -->
 
@@ -79,7 +106,7 @@ Structured data matching a JSON Schema, for pulling fields out of unstructured t
 
 ## `ai-sentiment`
 
-Sentiment of the source text.
+The sentiment of the source text.
 
 <!-- sovrium:options AiSentimentFieldSchema -->
 
@@ -89,7 +116,7 @@ Sentiment of the source text.
 
 ## `ai-tag`
 
-Several tags from an allow-list: the multi-valued counterpart of `ai-categorize`.
+Several tags from an allow-list.
 
 <!-- sovrium:options AiTagFieldSchema -->
 
@@ -103,7 +130,7 @@ Several tags from an allow-list: the multi-valued counterpart of `ai-categorize`
 
 ## `ai-translate`
 
-A translation of **exactly one** source field into a target language. The single-source rule is a property of the type rather than a limitation: concatenating two fields before translating produces a sentence that existed in no language.
+A translation of exactly one source field into a target language.
 
 <!-- sovrium:options AiTranslateFieldSchema -->
 

@@ -6,18 +6,20 @@
  */
 
 import { Dialog } from '@base-ui/react/dialog'
-import { useCallback } from 'react'
 import {
-  computeAlertDialogMediaClasses,
   computeDialogContentClasses,
   computeDialogFooterClasses,
   computeDialogOverlayClasses,
   type DialogKind,
 } from '@/presentation/design/dialog-default-classes'
-import { LucideGlyph } from '@/presentation/design/lucide-glyph'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { DialogActions, type TypedConfirmPrompt } from './dialog-actions'
-import { dispatchConfirmAction, type DialogConfirmAction } from './dialog-confirm-action'
+import {
+  useConfirmPress,
+  type ConfirmPress,
+  type DialogConfirmAction,
+} from './dialog-confirm-action'
+import { DialogMedia } from './dialog-media'
 import { useDialogOpenState, useDismissalGuard, useHostControls } from './dialog-open-state'
 import { DialogChildren, DialogHeading } from './dialog-parts'
 import { wrapTabWithin } from './focus-wrap'
@@ -63,21 +65,6 @@ interface DialogIslandProps {
    */
   readonly hasOpener?: boolean
 }
-
-/** An alert dialog's icon tile, decorative; `undefined` when it names no icon. */
-const mediaOf = (iconNode: unknown, iconName: string | undefined): ReactElement | undefined =>
-  iconNode === undefined ? undefined : (
-    <div
-      data-slot="alert-dialog-media"
-      aria-hidden="true"
-      className={computeAlertDialogMediaClasses()}
-    >
-      <LucideGlyph
-        iconNode={iconNode}
-        name={iconName}
-      />
-    </div>
-  )
 
 /** The body: the authored children, then the `footer` slot in the band at the popup's foot. */
 function BodySlots({
@@ -132,7 +119,7 @@ interface DialogPopupBodyProps {
   readonly showCloseButton?: boolean
   readonly size?: 'default' | 'sm'
   readonly media?: ReactElement
-  readonly onConfirm?: () => void
+  readonly confirm?: ConfirmPress
   readonly onCancel: (event: MouseEvent<HTMLDivElement>) => void
   readonly panelRef: (node: HTMLElement | null) => void
 }
@@ -155,7 +142,7 @@ function DialogPopupBody({
   showCloseButton,
   size,
   media,
-  onConfirm,
+  confirm,
   onCancel,
   panelRef,
 }: DialogPopupBodyProps): ReactElement {
@@ -192,7 +179,7 @@ function DialogPopupBody({
         confirmText={confirmText}
         confirmPrompt={confirmPrompt}
         variant={variant}
-        onConfirm={onConfirm}
+        confirm={confirm}
       />
     </Dialog.Popup>
   )
@@ -212,7 +199,7 @@ export default function DialogIsland(props: DialogIslandProps): ReactElement {
   const { action, hasOpener, iconNode, iconName, 'data-testid': testId, ...body } = props
   const isAlertDialog = variant === 'destructive' || props.confirmLabel !== undefined
   const { open, setOpen, onOpenChangeComplete, onCancel } = useDialogOpenState(hasOpener, id)
-  const handleConfirm = useCallback((): void => dispatchConfirmAction(action), [action])
+  const confirm = useConfirmPress(action, setOpen)
   const { panelRef, onOpenChange } = useOverlayPending(useDismissalGuard(isAlertDialog, setOpen))
   const { id: panelId, anchor } = useHostControls(open, id)
 
@@ -238,8 +225,13 @@ export default function DialogIsland(props: DialogIslandProps): ReactElement {
           variant={variant}
           id={panelId}
           testId={testId}
-          media={mediaOf(iconNode, iconName)}
-          onConfirm={handleConfirm}
+          media={
+            <DialogMedia
+              iconNode={iconNode}
+              iconName={iconName}
+            />
+          }
+          confirm={confirm}
           onCancel={onCancel}
           panelRef={panelRef}
         />

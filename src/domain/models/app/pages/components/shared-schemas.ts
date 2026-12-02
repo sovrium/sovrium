@@ -268,7 +268,8 @@ export const MenuItemSchema = Schema.Struct({
   children: Schema.optional(
     Schema.Array(Schema.Record(Schema.String, Schema.Unknown)).pipe(
       Schema.annotate({
-        description: 'Nested sub-menu items',
+        description:
+          'Nested sub-menu items. In a dropdown menu they take no `hiddenWhenRead`, `disabledWhenRead` or `openImport` action; startup refuses those there.',
       }),
       Schema.check(Schema.isMinLength(1))
     )
@@ -582,6 +583,33 @@ export const AggregatePercentileFunctionSchema = Schema.Literals([
 /** @public */
 export type AggregatePercentileFunction = Schema.Schema.Type<
   typeof AggregatePercentileFunctionSchema
+>
+
+/**
+ * The two value counts a chart or a KPI reads from the aggregate read.
+ *
+ * Kept OUT of the shared {@link AggregateFunctionSchema} for the reason the
+ * percentiles are: a table footer reduces the rows on screen, and the number
+ * of different values on one page is a wrong figure as soon as a second page
+ * exists. A chart and a KPI read every matching record.
+ *
+ * Both take a field. `countDistinct` counts the different non-empty values the
+ * field holds, compared as stored; `countEmpty` counts the records where the
+ * field is empty, by the same rule as the `isEmpty` filter operator. Both are
+ * whole numbers, 0 over no records.
+ */
+export const AggregateDistinctEmptyFunctionSchema = Schema.Literals([
+  'countDistinct',
+  'countEmpty',
+]).annotate({
+  title: 'Aggregate Value Count Function',
+  description:
+    'A count about the values of a field (a field is required): countDistinct counts its different non-empty values, countEmpty the records where it is empty',
+})
+
+/** @public */
+export type AggregateDistinctEmptyFunction = Schema.Schema.Type<
+  typeof AggregateDistinctEmptyFunctionSchema
 >
 
 // ---------------------------------------------------------------------------

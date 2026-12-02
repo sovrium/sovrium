@@ -42,6 +42,7 @@ import {
   type AccountSessionRow,
   type AccountUserRow,
 } from '@/application/ports/repositories/auth/account-repository'
+import { withAuthoredProposals } from '@/application/use-cases/auth/account-export-proposals'
 import {
   shapeAiSections,
   shapeAuditEntry,
@@ -59,11 +60,13 @@ import {
   accountExportResponseSchema,
   accountPendingErasureResponseSchema,
 } from '@/domain/models/api/auth/account/account'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { storedAttributesOf } from '@/domain/models/app/auth/attributes-validation'
 import { isAdminRole } from '@/domain/models/app/auth/permission-evaluation'
+import { withSheetsServed } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import type { EmailSuppressionEntry } from '@/application/ports/repositories/automations/email-deliverability-repository'
-import type { SignatureExport } from '@/application/use-cases/auth/account-export-signatures'
-import type { SocialExport } from '@/application/use-cases/auth/account-export-social'
+import type { AccountExportSocial } from '@/application/use-cases/auth/account-export-approvals'
 
 /** Grace period (days) before a scheduled erasure is hard-purged. */
 export const GRACE_PERIOD_DAYS = 7
@@ -121,9 +124,15 @@ interface ExportSources {
   readonly uploads: readonly AccountChatAttachmentRow[]
   readonly ai: AccountAiFootprint
   readonly entityLists: AccountEntityLists
-  readonly social: SocialExport & SignatureExport
+  readonly social: AccountExportSocial
   readonly emailSuppressions: readonly EmailSuppressionEntry[]
 }
+
+/** The number confirmed on the row by a texted code, when it holds one: personal data on it. */
+const confirmedPhoneOf = (user: AccountUserRow): { readonly phoneNumber?: string } =>
+  Boolean(user.phoneNumberVerified) && typeof user.phoneNumber === 'string'
+    ? { phoneNumber: user.phoneNumber }
+    : {}
 
 /** Assemble the export payload from the caller's rows. Pure shaping logic. */
 function buildExportPayload(sources: Readonly<ExportSources>) {
@@ -134,23 +143,21 @@ function buildExportPayload(sources: Readonly<ExportSources>) {
     schemaVersion: '1.0' as const,
     profile: {
       id: user.id,
-      email: user.email,
+      email: readableAddress(user.email), // null for an account without one (a guest's, a phone one)
       name: user.name,
       image: user.image,
-      // The account's own interface-language preference. It belongs on the
-      // export because this section IS the caller's `auth.user` row, and the
-      // access right covers the row rather than a chosen subset of it.
+      // The account's own language: this section IS her `auth.user` row, all of it.
       language: user.language,
-      // Coerce to a real boolean: the SQLite runtime stores booleans as INTEGER
-      // 0/1, and the hand-written raw SELECT in the repository bypasses Drizzle's
-      // `{ mode: 'boolean' }` column decoding, so `emailVerified` arrives as a
-      // number on SQLite. `Boolean(...)` is idempotent for the Postgres boolean,
-      // so this is safe on both dialects (without it the response schema contract rejects the
-      // numeric value and the export 500s on the zero-config SQLite default).
+      // A real boolean: SQLite stores INTEGER 0/1 and the raw SELECT bypasses Drizzle's
+      // boolean decoding, so without `Boolean(...)` the export contract refuses it and 500s.
       emailVerified: Boolean(user.emailVerified),
       // The two operator-email preferences, coerced for the same SQLite reason.
       notifyAutomationAlerts: Boolean(user.notifyAutomationAlerts),
       notifyWeeklyDigest: Boolean(user.notifyWeeklyDigest),
+      attributes: storedAttributesOf(user.attributes),
+      ...confirmedPhoneOf(user),
+      // The wallet addresses the account signs in with: personal data on it.
+      ...(user.walletAddresses?.length ? { walletAddresses: user.walletAddresses } : {}),
       role: normalizeRole(user.role),
       createdAt: new Date(user.createdAt).toISOString(),
       updatedAt: new Date(user.updatedAt).toISOString(),
@@ -175,9 +182,8 @@ function buildExportPayload(sources: Readonly<ExportSources>) {
     })),
     authoredRecords,
     formSubmissions,
-    // The caller's own acts on the admin audit trail (Art. 15 reaches data
-    // about a person's own acts, and a non-admin has no other way to read it).
-    // The act only — never the metadata, which can describe somebody else.
+    // The caller's own acts on the admin audit trail (Art. 15 reaches data about a person's own
+    // acts, which a non-admin cannot read otherwise): the act only, never the metadata.
     auditTrail: auditRows.map(shapeAuditEntry),
     aiChatAttachments: sources.uploads.map(shapeChatAttachment),
     // The AI sections, each scoped as erasure scopes it, without tool payloads or store metadata.
@@ -190,20 +196,18 @@ function buildExportPayload(sources: Readonly<ExportSources>) {
 
 // ─── Export use case ─────────────────────────────────────────────────────────
 
-/**
- * Narrows an authored row to what its author may read back: a write-only value
- * is read back by no one, its author included, and a field her read rules
- * withhold is left out of her export as it is out of every other read.
- */
+/** An authored row as its export entry: no write-only or withheld field, each sheet served. */
 const readableFieldsOf = (tables: readonly AuthoredTableCandidate[]) => {
   const left = new Map(
     tables.map((t) => [t.tableName, new Set([...(t.writeOnly ?? []), ...(t.withheld ?? [])])])
   )
-  return (tableName: string, row: Readonly<Record<string, unknown>>) =>
-    withLanguageMaps(
-      Object.fromEntries(Object.entries(row).filter(([key]) => !left.get(tableName)?.has(key))),
-      tables.find((t) => t.tableName === tableName)?.translatable
-    )
+  return (tableName: string, row: Readonly<Record<string, unknown>>) => {
+    const table = tables.find((t) => t.tableName === tableName)
+    const kept = Object.entries(row).filter(([key]) => !left.get(tableName)?.has(key))
+    const served = withSheetsServed(Object.fromEntries(kept), new Set(table?.sheets ?? []))
+    const localized = withLanguageMaps(served, table?.translatable)
+    return shapeAuthoredRecord(tableName, localized, table?.keys, row)
+  }
 }
 
 /** Outcome of {@link exportAccount}. */
@@ -235,7 +239,7 @@ export type ExportAccountOutcome =
 export const exportAccount = (
   userId: string,
   tables: readonly AuthoredTableCandidate[],
-  social: SocialExport & SignatureExport
+  social: AccountExportSocial
 ): Effect.Effect<ExportAccountOutcome, AccountDatabaseError, AccountRepository> =>
   Effect.gen(function* () {
     const repo = yield* AccountRepository
@@ -261,14 +265,10 @@ export const exportAccount = (
     const readable = readableFieldsOf(tables)
     const perTable = yield* Effect.forEach(
       recordTables,
-      ({ tableName, column }) =>
+      ({ tableName, columns }) =>
         repo
-          .readAuthoredRecords(tableName, column, userId)
-          .pipe(
-            Effect.map((rows) =>
-              rows.map((row) => shapeAuthoredRecord(tableName, readable(tableName, row)))
-            )
-          ),
+          .readAuthoredRecords(tableName, columns, userId)
+          .pipe(Effect.map((rows) => rows.map((row) => readable(tableName, row)))),
       { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
     )
 
@@ -278,7 +278,7 @@ export const exportAccount = (
         user,
         sessionRows,
         accountRows,
-        authoredRecords: perTable.flat(),
+        authoredRecords: yield* withAuthoredProposals(tables, perTable.flat()),
         formSubmissions: submissionRows.map(shapeFormSubmission),
         auditRows,
         uploads,

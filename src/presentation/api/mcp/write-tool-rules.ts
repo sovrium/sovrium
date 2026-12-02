@@ -19,7 +19,7 @@
  *  - create: `validateRecordCreation` — readonly and computed columns,
  *    field-write permission, slug, required fields, formats, `multi-select`,
  *    `maxLinked`, attachment references and constraints, inline uploads.
- *  - update: the engine-managed and computed columns, then
+ *  - update: the columns the engine keeps and the computed ones, then
  *    `checkRecordUpdateValues` — what `PATCH /api/tables/:t/records/:id` runs
  *    after its gates.
  *
@@ -31,10 +31,16 @@
  */
 
 import { Effect } from 'effect'
+import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
 import {
   findComputedFieldWrites,
   readonlyFieldWriteMessage,
 } from '@/domain/models/app/tables/computed-field-write-validation'
+import {
+  engineKeptWriteName,
+  type EngineNameScope,
+  type EngineWrite,
+} from '@/domain/models/app/tables/field-name-write-validation'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import {
   provideValidationContext,
@@ -45,11 +51,12 @@ import {
 } from '@/presentation/api/middleware/validation'
 import {
   checkRecordUpdateValues,
-  findReadonlyUpdateField,
   validateRecordCreation,
 } from '@/presentation/api/tables/record-rules'
 import { toolFailure } from './tool-call-helpers'
+import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App, Table } from '@/domain/models/app'
+import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 
 type WriteRuleError =
@@ -96,6 +103,37 @@ const runRules = async (
   return outcome._tag === 'Failure' ? failWith(outcome.failure) : outcome.success
 }
 
+/**
+ * Refuse a create or update naming a column the engine keeps, which the table
+ * does not declare as a field the caller may read or write
+ * (`engineKeptWriteName`), as invalid params with the records API's sentence.
+ * Asked first, before the field-exposure and field-permission checks.
+ */
+export const refuseEngineKeptNames = (
+  {
+    app,
+    table,
+    authority,
+  }: Pick<WriteRuleInput, 'app' | 'table'> & { readonly authority: FieldWriter },
+  fields: Readonly<Record<string, unknown>>,
+  write: EngineWrite
+): Readonly<Record<string, unknown>> => {
+  const scope = { app, tableName: table.name, writer: authority }
+  const attempted = engineKeptWriteName(scope, [fields], write)
+  return attempted === undefined
+    ? fields
+    : toolFailure(-32_602, readonlyFieldWriteMessage(attempted))
+}
+
+/** The table a tool writes to, and its caller as the engine-name rule judges her. */
+const engineNameScopeOf = (
+  input: Pick<WriteRuleInput, 'app' | 'table' | 'userRole' | 'userGroups'>
+): EngineNameScope => ({
+  app: input.app,
+  tableName: input.table.name,
+  writer: { role: input.userRole, groups: input.userGroups },
+})
+
 /** The values a create writes, after the records API's whole create chain. */
 export const applyCreateRules = (
   input: WriteRuleInput,
@@ -113,27 +151,57 @@ export const applyCreateRules = (
     )
   )
 
-/** The values an update writes, after the records API's per-value update rules. */
+/**
+ * The values an update writes, after the records API's per-value update rules.
+ * `target` names the record it lands on: a file a field already holds is no
+ * new reference.
+ */
 export const applyUpdateRules = (
   input: WriteRuleInput,
-  fields: Readonly<Record<string, unknown>>
+  fields: Readonly<Record<string, unknown>>,
+  target: { readonly session: Readonly<UserSession>; readonly recordId: string }
 ): Promise<Record<string, unknown>> => {
-  // The engine-managed columns, then a computed field (a value or a `null`
+  // The columns the engine keeps, then a computed field (a value or a `null`
   // clear alike), the first in the table's field order — refused, never dropped.
   const readonlyField =
-    findReadonlyUpdateField(fields) ?? findComputedFieldWrites(input.table.fields, [fields])[0]
+    engineKeptWriteName(engineNameScopeOf(input), [fields], 'update') ??
+    findComputedFieldWrites(input.table.fields, [fields])[0]
   if (readonlyField !== undefined) {
     return toolFailure(-32_602, readonlyFieldWriteMessage(readonlyField))
   }
   const values = { ...fields }
+  const held = readHeldAttachmentRows({
+    ...{ session: target.session, app: input.app, tableName: input.table.name },
+    ...{ recordIds: [target.recordId], fields: values },
+    servedTo: { userId: target.session.userId },
+  })
   return runRules(
     input,
-    checkRecordUpdateValues(values).pipe(
+    Effect.flatMap(held, (rows) => checkRecordUpdateValues(values, rows)).pipe(
       provideValidationContext(input.app, input.table.name, {
         role: input.userRole,
         groups: input.userGroups,
         signedOut: input.signedOut,
+        // The writer herself, as the create judges her (a file condition reads her).
+        id: input.writerId,
       })
     )
   )
+}
+
+/**
+ * When `aiAccess.fieldExposure: 'whitelist'` is set, reject any payload that
+ * references a field outside `aiAccess.whitelistFields`. Returns the first
+ * non-whitelisted field name, or `undefined` when the table has no whitelist
+ * declared (other exposure modes pass through unchanged).
+ */
+export function findFirstWhitelistViolation(
+  table: Table,
+  fields: Readonly<Record<string, unknown>>
+): string | undefined {
+  const access = table.aiAccess
+  if (typeof access !== 'object') return undefined
+  if (access.fieldExposure !== 'whitelist') return undefined
+  const allowed = new Set(access.whitelistFields ?? [])
+  return Object.keys(fields).find((fieldName) => !allowed.has(fieldName))
 }

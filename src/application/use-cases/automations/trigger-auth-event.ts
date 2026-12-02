@@ -51,6 +51,14 @@ export interface TriggerAuthEventInput {
    * `invitationCreatedAt`. It never overrides `user` or `event`.
    */
   readonly data?: Readonly<Record<string, unknown>>
+  /**
+   * The depths of the in-process request that fired the event, when an
+   * automation's request to the app's own address caused it: the call depth
+   * of the run it starts (already one deeper than the asking run) and the
+   * asking run's record-event depth. Omitted for an outside event: both 0.
+   */
+  readonly callDepth?: number
+  readonly recordEventDepth?: number
 }
 
 /**
@@ -58,7 +66,7 @@ export interface TriggerAuthEventInput {
  * config subscribes to the given lifecycle event. Disabled automations are
  * excluded so an admin can pause a misbehaving workflow without uninstall.
  *
- * Mirrors `findMatchingRecordAutomations` in `trigger-record-event.ts`. The
+ * Mirrors `judgeRecordAutomations` in `record-trigger-filters.ts`. The
  * predicate is intentionally narrow — there is no `watchFields` /
  * `condition` analogue on the auth-trigger schema yet, so this filter only
  * needs the `(type, event)` tuple match.
@@ -113,6 +121,10 @@ export const triggerAuthEventAutomations = (
           app,
           triggerData: { ...input.data, user, event } as TriggerData,
           userId,
+          ...(input.callDepth === undefined ? {} : { callDepth: input.callDepth }),
+          ...(input.recordEventDepth === undefined
+            ? {}
+            : { recordEventDepth: input.recordEventDepth }),
         }),
       { concurrency: 1, discard: true }
     )

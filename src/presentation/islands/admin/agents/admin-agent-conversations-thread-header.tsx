@@ -75,7 +75,7 @@ export function ThreadHeader({
   return (
     <header className="border-border flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b pb-3">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="text-foreground text-md font-semibold">{header.title}</h2>
+        <h2 className="text-foreground text-sm font-semibold">{header.title}</h2>
         <p
           data-testid="conversation-subtitle"
           className="text-muted-foreground text-sm"

@@ -19,9 +19,11 @@
  */
 
 import { computeFormFieldClasses } from '@/presentation/design/form-layout-classes'
-import { FIELD_LABEL_CLASS, fieldWrapperAttributes } from './form-field-chrome'
+import { FieldLabelText } from './form-answer-recall'
+import { controlsOff, FIELD_LABEL_CLASS, fieldWrapperAttributes } from './form-field-chrome'
 import { RequiredMark } from './form-field-elements-typed'
 import { HelpText } from './form-help-text'
+import { FormMediaItem } from './form-media'
 import type { ResolvedFormField } from './form-resolved-field'
 import type { ReactElement } from 'react'
 
@@ -48,7 +50,7 @@ function NativeRadios({
               name={field.name}
               value={option.value}
               required={field.required}
-              disabled={field.conditionHidden}
+              disabled={controlsOff(field)}
               defaultChecked={defaultValue === option.value}
             />
             <label htmlFor={optionId}>{option.label}</label>
@@ -69,10 +71,11 @@ export function DesignedRadioQuestion({
   const props = {
     options: field.options ?? [],
     name: field.name,
-    ariaLabel: field.label,
+    // Named by the legend: a recall the runtime refills there names the group too.
+    labelledBy: `field-${field.name}-legend`,
     nativeButtons: true,
     ...(defaultValue === undefined ? {} : { defaultValue }),
-    ...(field.conditionHidden === true ? { disabled: true } : {}),
+    ...(controlsOff(field) ? { disabled: true } : {}),
   }
   return (
     <div
@@ -83,9 +86,10 @@ export function DesignedRadioQuestion({
         id={`field-${field.name}-legend`}
         className={`form-field-legend ${FIELD_LABEL_CLASS}`}
       >
-        {field.label}
+        <FieldLabelText field={field} />
         <RequiredMark required={field.required} />
       </div>
+      <FormMediaItem media={field.media} />
       <div
         id={`field-${field.name}-choices`}
         data-island="radio-group"

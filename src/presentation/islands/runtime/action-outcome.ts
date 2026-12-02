@@ -13,18 +13,18 @@
  * A success runs in one order:
  *
  *  1. the toast — carried to the next page when the success leaves this one;
- *  2. the surface's own effects (a status region, a refetch, a form reset);
+ *  2. the surface's own effects (a status region, a form reset);
  *  3. `close` — the overlay the control sits in is asked to close, by a
  *     bubbling `sovrium:close-dialog` event each overlay matches against its own
  *     panel, so in two nested overlays only the innermost closes;
- *  4. `navigate` — after a short wait, so the toast can be read and a write the
- *     next page reads has landed; to a path on this site, through the
- *     canonical redirect check — or, for an address the run returned, to an
- *     origin the action's `allowOrigins` lists (`leave`, `success-exit.ts`).
+ *  4. `navigate` — on the answer, to a path on this site through the canonical
+ *     redirect check, in place when it is a page of the app (`follow-address.ts`,
+ *     with no document load) — or, for an address the run returned, to an origin the
+ *     action's `allowOrigins` lists (`leave`, `success-exit.ts`).
  *
  * The keep-pending decision is the caller's and comes first: a success that
  * leaves the page ({@link leavesPage}) keeps the control pending until it
- * goes, so the wait before it leaves cannot send the request again.
+ * goes, so the move cannot send the request again.
  *
  * A failure (R10) gives the control back with the focus on it, then shows
  * `onError`. It never closes and never navigates.
@@ -35,9 +35,7 @@
 import { isAnotherDocument, resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { carryToast, type CarriedToast } from '@/presentation/design/carried-toast'
-
-/** How long a success waits before it navigates: the toast is read, the write has landed. */
-const NAVIGATE_DELAY_MS = 500
+import { followAddress } from './follow-address'
 
 /** The parts of a success a caller hands over, each optional. */
 export interface SuccessOutcome {
@@ -152,7 +150,7 @@ export function runSuccessOutcome(control: Element | undefined, outcome: Success
   if (outcome.close === true && control !== undefined) requestOverlayClose(control)
   if (outcome.leave !== undefined) return outcome.leave()
   const target = toSafeRedirectPath(onThisSite(outcome.navigate))
-  if (target !== undefined) setTimeout(() => window.location.assign(target), NAVIGATE_DELAY_MS)
+  if (target !== undefined) followAddress(target)
 }
 
 /** Run a failure: the focus back on the control, then the toast. */

@@ -16,15 +16,16 @@
  */
 
 import { Effect } from 'effect'
+import { updateRecordWithDependencies } from '@/application/use-cases/tables/date-dependency-moves'
 import {
   createRecordVia,
   type RecordAutomationDispatch,
 } from '@/application/use-cases/tables/record-create-orchestration'
 import { deleteRecordVia } from '@/application/use-cases/tables/record-delete-orchestration'
-import { updateRecordVia } from '@/application/use-cases/tables/record-update-orchestration'
 import { normalizeTemplatedWriteValuesIn } from '@/domain/models/app/tables/templated-write-value-service'
 import type { buildSyntheticSession, buildSystemSession } from '../../build-guest-session'
 import type { RecordWriteEvent } from '../../run/record-event-channel'
+import type { RunWriteJournalRefusal, RunWriteTarget } from '../../run/run-write-journal'
 import type { ActionOutcome, ActionRunContext } from '../shared'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App } from '@/domain/models/app'
@@ -82,6 +83,26 @@ const STEP_WRITE = {
 } as const
 
 /**
+ * A step's write through the run's write journal, when the run has one
+ * (`onFailure: rollback`): entered before it is made, completed after
+ * (`run/run-write-journal.ts`). Without one, the write as it is.
+ */
+const journalled = <A, E, R>(
+  runContext: ActionRunContext | undefined,
+  target: RunWriteTarget,
+  write: Effect.Effect<A, E, R>
+): Effect.Effect<A, E | RunWriteJournalRefusal, R> =>
+  runContext?.writeJournal === undefined
+    ? write
+    : runContext.writeJournal.around(target, write, writtenRecordId)
+
+/** The id a write road answered with, as text. */
+const writtenRecordId = (written: unknown): string | undefined => {
+  const id = (written as { readonly id?: unknown } | null | undefined)?.id
+  return typeof id === 'string' || typeof id === 'number' ? String(id) : undefined
+}
+
+/**
  * Create one record through the create road, its automations started through
  * the channel. Every write a step makes passes here or through
  * {@link updateAndAnnounce}, so a templated value is read as its column expects
@@ -94,17 +115,17 @@ export const createAndAnnounce = (input: {
   readonly tableName: string
   readonly fields: Readonly<Record<string, unknown>>
   readonly runContext: ActionRunContext | undefined
-}) =>
-  createRecordVia(
-    {
-      ...STEP_WRITE,
-      session: input.session,
-      app: input.app,
-      tableName: input.tableName,
-      fields: normalizeTemplatedWriteValuesIn(input.app.tables, input.tableName, input.fields),
-    },
-    throughChannel(input.runContext)
+}) => {
+  const fields = normalizeTemplatedWriteValuesIn(input.app.tables, input.tableName, input.fields)
+  return journalled(
+    input.runContext,
+    { tableName: input.tableName, kind: 'create', fields },
+    createRecordVia(
+      { ...STEP_WRITE, session: input.session, app: input.app, tableName: input.tableName, fields },
+      throughChannel(input.runContext)
+    )
   ).pipe(Effect.withSpan('automations.create-and-announce'))
+}
 
 /**
  * The values a record step hands an update, with every absent one filled in as
@@ -142,23 +163,28 @@ export const updateAndAnnounce = (input: {
   readonly app: App
   /** Who a cleared many-to-many field is cleared for; absent, every link goes. */
   readonly linkReader?: LinkReader
-}) =>
-  Effect.asVoid(
-    updateRecordVia(
-      {
-        ...STEP_WRITE,
-        ...{ session: input.session, app: input.app, tableName: input.tableName },
-        recordId: input.recordId,
-        fields: normalizeTemplatedWriteValuesIn(
-          input.app.tables,
-          input.tableName,
-          withAbsentValuesEmpty(input.fields)
-        ),
-        ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
-      },
-      throughChannel(input.runContext)
+}) => {
+  const fields = normalizeTemplatedWriteValuesIn(
+    input.app.tables,
+    input.tableName,
+    withAbsentValuesEmpty(input.fields)
+  )
+  return journalled(
+    input.runContext,
+    { tableName: input.tableName, recordId: input.recordId, kind: 'update', fields },
+    Effect.asVoid(
+      updateRecordWithDependencies(
+        {
+          ...STEP_WRITE,
+          ...{ session: input.session, app: input.app, tableName: input.tableName },
+          ...{ recordId: input.recordId, fields },
+          ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
+        },
+        throughChannel(input.runContext)
+      )
     )
   ).pipe(Effect.withSpan('automations.update-and-announce'))
+}
 
 /**
  * Update one record with values the engine authored (a signing flow's status),
@@ -174,7 +200,7 @@ export const updateEngineValuesAndAnnounce = (input: {
   readonly runContext: ActionRunContext | undefined
 }) =>
   Effect.asVoid(
-    updateRecordVia(
+    updateRecordWithDependencies(
       {
         ...STEP_WRITE,
         ...{ session: input.session, app: input.app, tableName: input.tableName },
@@ -192,12 +218,16 @@ export const deleteAndAnnounce = (input: {
   readonly recordId: string
   readonly runContext: ActionRunContext | undefined
 }) =>
-  deleteRecordVia(
-    {
-      ...STEP_WRITE,
-      ...{ session: input.session, app: input.app, tableName: input.tableName },
-      recordId: input.recordId,
-      mode: 'soft',
-    },
-    throughChannel(input.runContext)
+  journalled(
+    input.runContext,
+    { tableName: input.tableName, recordId: input.recordId, kind: 'delete' },
+    deleteRecordVia(
+      {
+        ...STEP_WRITE,
+        ...{ session: input.session, app: input.app, tableName: input.tableName },
+        recordId: input.recordId,
+        mode: 'soft',
+      },
+      throughChannel(input.runContext)
+    )
   ).pipe(Effect.withSpan('automations.delete-and-announce'))

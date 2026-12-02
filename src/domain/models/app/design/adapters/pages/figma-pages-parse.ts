@@ -62,7 +62,7 @@ import {
   type PageDesignTree,
   type PageDesignTreeNode,
 } from '@/domain/models/api/admin/design-system/page-design-tree'
-import { printNumber, roundTo } from '../adapter-units'
+import { printNumber, pxToRem } from '../adapter-units'
 import { parseJson } from '../import/canonical-tokens-service'
 import {
   COUNTER_AXIS_OF_ALIGN,
@@ -154,7 +154,7 @@ const lengthRead = (px: number, bound: string | undefined, scale: FigmaPageScale
   if (onStep !== undefined) {
     return { value: { value: onStep.css, token: `spacing.${onStep.step}` } }
   }
-  if (Number.isInteger(px) && px % 4 === 0) return { value: { value: `${roundTo(px / 16)}rem` } }
+  if (Number.isInteger(px) && px % 4 === 0) return { value: { value: `${pxToRem(px)}rem` } }
   const nearest = steps.reduce<(typeof steps)[number] | undefined>(
     (best, step) =>
       best === undefined || Math.abs(step.px - px) < Math.abs(best.px - px) ? step : best,

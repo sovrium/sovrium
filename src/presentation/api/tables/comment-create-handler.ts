@@ -7,12 +7,14 @@
 
 import { Effect } from 'effect'
 import { CommentRepository } from '@/application/ports/repositories/comment-repository'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { triggerCommentEventAutomations } from '@/application/use-cases/automations/trigger-comment-event'
 import {
   NestedCommentReplyError,
   postCommentProgram,
 } from '@/application/use-cases/tables/comment-post-programs'
 import { authorizeComment } from '@/application/use-cases/tables/permissions/authorize-record-verbs'
+import { refuseCommentLoop } from '@/application/use-cases/tables/record-event-loop-gate'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
   createCommentResponseSchema,
@@ -28,7 +30,12 @@ import {
 } from '@/domain/models/app/tables/comment-moderation-policy'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
-import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import {
+  answerFailures,
+  runHandlerEffect,
+  shapedJson,
+  toErrorResponse,
+} from '@/presentation/api/runtime/run-effect'
 import {
   combineModerationVerdicts,
   isHoneypotEnabled,
@@ -37,11 +44,15 @@ import {
   type CreateCommentBody,
   type CombinedModerationStatus,
 } from './comment-create-body'
-import { callerRolesOnTable, notFoundResponse } from './comment-handler-shared'
+import {
+  callerRolesOnTable,
+  checkCommentReadGate,
+  notFoundResponse,
+} from './comment-handler-shared'
 import { applyRateLimit, classifySpam } from './comment-spam-guards'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
-import { checkRecordReadGate } from './record-read-gate'
+import { shareGrants } from './record-share-grant'
 import type { App } from '@/domain/models/app'
 import type { CommentSpamStatus } from '@/domain/models/app/tables/comment-spam-classification'
 import type { Context } from 'hono'
@@ -138,6 +149,8 @@ function readModerationConfig(table: NonNullable<App['tables']>[number]): Commen
 const resolveCommentableTable = (c: Context, app: App, tableName: string) => {
   const table = app.tables?.find((t) => t.name === tableName)
   if (!table) return Effect.succeed(notFoundResponse(c))
+  const recordId = c.req.param('recordId') ?? ''
+  if (shareGrants(c, { tableName, recordId }, 'comment')) return Effect.succeed(table)
   return Effect.map(callerRolesOnTable(c, table), (effectiveRoles) => {
     const verdict = authorizeComment(table, { effectiveRoles, allTables: app })
     return verdict._tag === 'Allowed' ? table : notFoundResponse(c)
@@ -240,7 +253,7 @@ const checkCreateCommentGate = (c: Context, app: App) =>
     // exactly as a missing one — before anything is parsed, classified or stored.
     const refusal =
       requireCommentAuthentication({ c, moderationConfig, isAuthenticated }) ??
-      (yield* checkRecordReadGate(c, app, table, c.req.param('recordId')!))
+      (yield* checkCommentReadGate(c, app, table, c.req.param('recordId')!))
     if (refusal !== undefined) return refusedGate(refusal)
 
     // effect-promise: total -- a body that is not JSON is caught here and read as none.
@@ -331,6 +344,10 @@ const createCommentResponse = (c: Context, app: App) =>
     if (!gate.ok) return gate.response
     const { session, tableId, userRole } = getTableContext(c)
     const { table, validated, combinedStatus } = gate
+    // A comment an automation's request posts past the depth limit: refused before it is stored.
+    const loop = yield* Effect.result(refuseCommentLoop(app, table.name))
+    if (loop._tag === 'Failure') return toErrorResponse(c, loop.failure)
+    const depths = yield* InProcessDepths
 
     // Every verdict — `'approved'`, `'pending'`, `'rejected'` — takes this one
     // path and is stored, so a moderated comment is a durable row the moderation
@@ -351,7 +368,12 @@ const createCommentResponse = (c: Context, app: App) =>
         author: { kind: 'session', session, userRole },
         status: combinedStatus,
         // The comment automations run before the post answers, as they always have.
-        announce: (event) => triggerCommentEventAutomations({ ...event, app }),
+        // A request the app sent to itself: its comment automations run one level deeper.
+        announce: (event) =>
+          triggerCommentEventAutomations({
+            ...{ ...event, app },
+            ...(depths === undefined ? {} : { depth: depths.recordEventDepth + 1 }),
+          }),
       })
     )
     if (result._tag === 'Failure') return handleCommentError(c, result.failure)

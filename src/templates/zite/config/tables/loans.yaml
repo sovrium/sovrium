@@ -1,0 +1,197 @@
+# The loans: one record per time an item leaves the shelf. A loan starts as
+# a request, goes Out when an admin approves it, and ends Returned (or
+# Declined). The two automations stamp "Out on" and "Returned on" when the
+# status moves, so the dates are never typed.
+id: 4
+name: loans
+label: Loan
+labelPlural: Loans
+fields:
+  # A short number to say across the cage: "loan 231".
+  - id: 1
+    name: ref
+    label: Ref
+    type: autonumber
+  - id: 2
+    name: equipment
+    label: Equipment
+    type: relationship
+    relatedTable: equipment
+    relationType: many-to-one
+    displayField: name
+    required: true
+  # Who carries the item. A hire to an outside production has none: the
+  # production is the client account in "Requested by".
+  - id: 3
+    name: crew_member
+    label: Crew member
+    type: relationship
+    relatedTable: crew
+    relationType: many-to-one
+    displayField: name
+  # The account that asked for the loan. It defaults to whoever adds the
+  # record, and it is what the "My loans" page filters on.
+  - id: 4
+    name: requested_by
+    label: Requested by
+    type: user
+    allowMultiple: false
+    default: $currentUser
+  - id: 5
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    # The colour tells a request from a loan out at a glance on the board.
+    options:
+      - { value: Requested, color: '#8A5700' }
+      - { value: Out, color: '#2F5F8A' }
+      - { value: Returned, color: '#6D7571' }
+      - { value: Declined, color: '#BA3535' }
+    default: Requested
+  - id: 6
+    name: due_back
+    label: Due back
+    type: date
+    required: true
+  - id: 7
+    name: out_on
+    label: Out on
+    type: datetime
+  - id: 8
+    name: returned_on
+    label: Returned on
+    type: datetime
+  - id: 9
+    name: note
+    label: Note
+    type: single-line-text
+  - id: 10
+    name: created_at
+    label: Requested on
+    type: created-at
+  # Ticked when the shoot's own insurance covers the item off the premises,
+  # which a loan for a location shoot needs before it is approved.
+  - id: 11
+    name: insured
+    label: Insured off-site
+    type: checkbox
+  # Given when the item comes back: five is as it left, one is a repair.
+  - id: 12
+    name: return_rating
+    label: Condition on return
+    type: rating
+    max: 5
+  # Set by "Remind late returns" (config/automations/remind-late.yaml) on
+  # every late loan it chased, so a second run the same day tells them apart.
+  - id: 13
+    name: reminded
+    label: Reminded
+    type: checkbox
+  # The loan slip, a one-page PDF filed here by "Print loan slip".
+  - id: 14
+    name: slip
+    label: Loan slip
+    type: multiple-attachments
+    bucket: loan-slips
+  # What an outside production pays for a hire. "Send payment link" asks the
+  # payment provider for a checkout page of this amount.
+  - id: 15
+    name: hire_fee
+    label: Hire fee
+    type: currency
+    currency: EUR
+    precision: 0
+  # The item's name, read through the link, for the emails, the loan slip and
+  # the payment page, which print words rather than a link.
+  - id: 16
+    name: item_name
+    label: Item name
+    type: lookup
+    relationshipField: equipment
+    relatedField: name
+  # The email of the crew member who carries the item, for the approval email.
+  - id: 17
+    name: crew_email
+    label: Crew email
+    type: lookup
+    relationshipField: crew_member
+    relatedField: email
+
+views:
+  - id: open
+    name: Open loans
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: in, value: [Requested, Out] }
+    sorts:
+      - { field: due_back, direction: asc }
+  - id: requests
+    name: Requests to approve
+    filters:
+      and:
+        - { field: status, operator: equals, value: Requested }
+    sorts:
+      - { field: created_at, direction: asc }
+  - id: returned
+    name: Returned
+    filters:
+      and:
+        - { field: status, operator: equals, value: Returned }
+    sorts:
+      - { field: returned_on, direction: desc }
+  - id: all_loans
+    name: All loans
+    sorts:
+      - { field: ref, direction: desc }
+  # The reader's own loans: the server writes in the signed-in account for
+  # each request, so the same view serves every borrower their own.
+  - id: mine
+    name: My loans
+    filters:
+      and:
+        - { field: requested_by, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: due_back, direction: asc }
+
+# The team asks for loans and a client for hires; only an admin approves one
+# (the status column), sets a hire's fee or deletes a loan. A client creates a
+# hire naming the item, the day it comes back, the production and whether it
+# is insured; everything else on it is the studio's to fill. She reads her own
+# hires (the row rule below) with their item, status, dates, fee and slip,
+# never the crew, the reminders or the condition notes kept on return.
+permissions:
+  read: [admin, member, client]
+  create: [admin, member, client]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: status, write: [admin] }
+    - { field: requested_by, write: [admin] }
+    - { field: hire_fee, write: [admin] }
+    - { field: crew_member, read: [admin, member], write: [admin, member] }
+    - { field: crew_email, read: [admin, member] }
+    - { field: out_on, write: [admin, member] }
+    - { field: returned_on, write: [admin, member] }
+    - { field: return_rating, read: [admin, member], write: [admin, member] }
+    - { field: reminded, read: [admin, member], write: [admin, member] }
+    - { field: slip, write: [admin, member] }
+
+# A client reads only the loans she asked for herself; the team reads them
+# all.
+rowLevelPermissions:
+  read:
+    when: { field: requested_by, operator: eq, value: $currentUser.id }
+    exemptRoles: [admin, member]
+
+aiAccess:
+  description: >-
+    The loans of the kit: requests, items out and returns. Use this when the
+    user asks what is out, what is late, who has an item, or wants to request,
+    approve or close a loan.
+  operations:
+    - read
+    - list
+    - create
+    - update

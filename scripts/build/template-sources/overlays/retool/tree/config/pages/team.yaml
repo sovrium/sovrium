@@ -1,0 +1,90 @@
+# Everyone with a sign-in, their role and their approval limit. Archive stops
+# a person signing in, keeping everything she wrote; Restore lets her back in.
+# Both ask to confirm first. Only an admin reads this page.
+name: team
+path: /team
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Team · Alder & Pine Supply
+  description: Everyone with a sign-in, their role and approval limit.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.team'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  id: team-table
+                  aria-label: Everyone with a sign-in
+                rowHeight: short
+                dataSource:
+                  system:
+                    endpoint: /api/admin/users
+                    rowsKey: users
+                columns:
+                  - { field: name, label: '$t:ui.name', frozen: true }
+                  - { field: email, label: '$t:ui.email' }
+                  - { field: role, label: '$t:ui.role' }
+                  - { field: banned, label: '$t:ui.archived', format: yes-no }
+                  - type: actions
+                    actions:
+                      - label: '$t:ui.archive'
+                        visibleWhen: { field: banned, neq: true }
+                        confirm:
+                          title: Archive $record.name?
+                          message: She can no longer sign in. Everything she wrote stays, under her name. You can restore her later.
+                          confirmLabel: '$t:ui.archive'
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/archive-person/trigger
+                          body: { userId: $record.id }
+                          onSuccess:
+                            type: toast
+                            message: '$t:ui.archived-she-can-no-longer-sign-in'
+                      - label: '$t:ui.restore'
+                        visibleWhen: { field: banned, eq: true }
+                        confirm:
+                          title: Restore $record.name?
+                          message: She signs in again with her own password.
+                          confirmLabel: '$t:ui.restore'
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/restore-person/trigger
+                          body: { userId: $record.id }
+                          onSuccess:
+                            type: toast
+                            message: '$t:ui.restored-she-can-sign-in-again'
+                emptyMessage: '$t:ui.nobody-has-a-sign-in-yet'
+              - type: container
+                element: section
+                props:
+                  aria-label: '$t:ui.invite-a-customer-contact'
+                  className: flex w-full max-w-xl flex-col gap-2.5 pt-2
+                children:
+                  # The form draws its own title, "Invite a customer contact".
+                  - type: form
+                    formRef: invite-contact

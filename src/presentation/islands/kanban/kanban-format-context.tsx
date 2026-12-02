@@ -9,8 +9,8 @@ import { useMemo, type ReactElement, type ReactNode } from 'react'
 import { resolveCurrencyOptions } from '@/domain/kernel/format/currency-format'
 import { resolvePageLocale } from '../runtime/page-locale'
 import { KanbanFormatContext, type KanbanFormat } from './use-kanban-format'
-import type { ColumnAggregate } from './column-aggregate'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
+import type { ColumnAggregate } from './column-aggregate'
 import type { RecordTextFields } from '@/domain/models/app/tables/record-text-service'
 
 /**

@@ -1,0 +1,233 @@
+# Every order that does not come through the order webhook is completed
+# here: an answer to the order form or the wholesale reorder form, a line of
+# a CSV, a new item of the shop's feed, a reorder taken from an email, an
+# order typed in by hand. capture-order completes its own as it writes them,
+# because it holds a big wholesale sale for approval BEFORE writing it.
+#
+# The trigger is the new order itself, when it has no buyer yet (which is
+# how every road but the webhook writes it). Then, in order:
+#
+# 1. A wholesale order of 1,000 euros or more, or one with no total yet,
+#    is marked Awaiting approval, which keeps it out of To pack, and waits
+#    for an admin on the Approvals page, as a webhook sale does. Taken, it
+#    is New again; turned down, it goes to the trash, where an admin can
+#    restore it.
+# 2. The buyer is found by email, or added the first time. An order that
+#    came without a received date (a form answer, one typed by hand) is
+#    stamped with the time this run completes it.
+# 3. A running number, kept between runs, gives the order the next one: the
+#    same counter capture-order uses.
+# 4. The follow-up rules give the order its owner.
+# 5. A code step writes the packing note, and packing-label answers with the
+#    label, as for a webhook sale.
+name: complete-order
+label: New order from a form, a file or an email → completed
+description: Give every order that did not come by the webhook its buyer, number, owner and label, and hold a big wholesale one for approval.
+enabled: true
+trigger:
+  type: record
+  table: orders
+  events: [create]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.buyer}}'
+        operator: isEmpty
+actions:
+  - name: holdWholesale
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: large-wholesale
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.channel}}'
+                operator: equals
+                value: Wholesale
+              - field: '{{trigger.data.record.total}}'
+                operator: greaterThanOrEqual
+                value: 1000
+          actions:
+            - name: holdLarge
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{trigger.data.record.id}}'
+                data:
+                  status: Awaiting approval
+            - name: approveLarge
+              type: approval
+              operator: request
+              props:
+                approvers: all-admins
+                message: 'Wholesale order {{trigger.data.record.order_ref}} of {{formatCurrency trigger.data.record.total "EUR" "en-GB"}} from {{trigger.data.record.customer_email}}: take it?'
+                options:
+                  - { value: approve, label: Take the order }
+                  - { value: reject, label: Turn it down }
+                timeout: 7d
+                onTimeout: reject
+                onReject: continue
+            - name: releaseLarge
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{trigger.data.record.id}}'
+                data:
+                  status: New
+        - name: unpriced-wholesale
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.channel}}'
+                operator: equals
+                value: Wholesale
+              - field: '{{trigger.data.record.total}}'
+                operator: isEmpty
+          actions:
+            - name: holdUnpriced
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{trigger.data.record.id}}'
+                data:
+                  status: Awaiting approval
+            - name: approveUnpriced
+              type: approval
+              operator: request
+              props:
+                approvers: all-admins
+                message: 'Wholesale reorder {{trigger.data.record.order_ref}} for {{trigger.data.record.items}} items from {{trigger.data.record.customer_email}}, not priced yet: take it?'
+                options:
+                  - { value: approve, label: Take the order }
+                  - { value: reject, label: Turn it down }
+                timeout: 7d
+                onTimeout: reject
+                onReject: continue
+            - name: releaseUnpriced
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{trigger.data.record.id}}'
+                data:
+                  status: New
+        - name: no-approval-needed
+          actions: []
+  - name: ifTurnedDown
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: turned-down
+          condition:
+            conditions:
+              - field: '{{coalesce approveLarge.result.decision approveUnpriced.result.decision}}'
+                operator: equals
+                value: rejected
+          actions:
+            - name: toTheTrash
+              type: record
+              operator: delete
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{trigger.data.record.id}}'
+            - name: stopHere
+              type: flow
+              operator: stop
+              props:
+                status: success
+        - name: taken
+          actions: []
+  - name: findBuyer
+    type: record
+    operator: upsert
+    props:
+      table: buyers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.record.customer_email}}'
+      data:
+        email: '{{trigger.data.record.customer_email}}'
+  - name: nextNumber
+    type: state
+    operator: increment
+    props:
+      key: order-number
+      namespace: orders
+  - name: findFollowUp
+    type: record
+    operator: list
+    props:
+      table: follow_up_rules
+      filter:
+        conditions:
+          - field: channel
+            operator: equals
+            value: '{{trigger.data.record.channel}}'
+      limit: 1
+  - name: packingNote
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        items: '{{trigger.data.record.items}}'
+      code: |
+        async function execute(context) {
+          const items = Number(context.inputData.items ?? 0)
+          const box = items > 20 ? 'a carton' : items > 5 ? 'a box' : 'an envelope'
+          return { note: `Pack ${items} items in ${box}` }
+        }
+  - name: packingLabel
+    type: automation
+    operator: call
+    props:
+      name: packing-label
+      mode: sync
+      inputData:
+        ref: '{{trigger.data.record.order_ref}}'
+        channel: '{{trigger.data.record.channel}}'
+        items: '{{trigger.data.record.items}}'
+  - name: stampReceived
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: no-received-date
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.received_at}}'
+                operator: isEmpty
+          actions:
+            - name: setReceived
+              type: record
+              operator: update
+              props:
+                table: orders
+                id: '{{trigger.data.record.id}}'
+                data:
+                  received_at: '{{now}}'
+        - name: already-dated
+          actions: []
+  - name: completeOrder
+    type: record
+    operator: update
+    props:
+      table: orders
+      id: '{{trigger.data.record.id}}'
+      data:
+        buyer: '{{findBuyer.id}}'
+        sequence: '{{nextNumber.value}}'
+        owner: '{{findFollowUp.records.0.person}}'
+        packing_note: '{{packingNote.result.note}}'
+        packing_label: '{{packingLabel.result.label}}'

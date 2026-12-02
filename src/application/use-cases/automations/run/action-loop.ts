@@ -12,8 +12,11 @@
  * (admission, finalisation, failure fan-out).
  */
 
-import { Duration, Effect, Ref } from 'effect'
+import { Clock, Duration, Effect, Ref } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { resolveAutomationDefaultTimeoutMs } from '@/domain/models/process-env/automations'
+import { jumpTargetOf } from '../action-handlers/flow'
+import { settleWriteJournal } from './settle-write-journal'
 import { appendSkippedStep, executeStep } from './step-executor'
 import {
   EMPTY_RUN_ACCUMULATOR,
@@ -39,6 +42,40 @@ export const resolveRunTimeoutMs = (
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0
     ? raw
     : resolveAutomationDefaultTimeoutMs(processEnv)
+}
+
+/**
+ * The position a step just run sends the loop back to: the earlier step a
+ * `flow/goto` it recorded jumped to, or `undefined` to go on. Only the step
+ * this dispatch recorded counts, never an output left from an earlier pass.
+ */
+const jumpedTo = (
+  rawActions: readonly Record<string, unknown>[],
+  position: number,
+  before: RunAccumulator,
+  after: RunAccumulator
+): number | undefined => {
+  const recorded = after.steps.length > before.steps.length ? after.steps.at(-1) : undefined
+  const rawAction = rawActions[position]
+  if (rawAction === undefined || recorded?.status !== 'success') return undefined
+  const target = jumpTargetOf(rawAction, recorded.output)
+  if (target === undefined) return undefined
+  const index = rawActions.findIndex((action) => action['name'] === target)
+  return index >= 0 && index < position ? index : undefined
+}
+
+/**
+ * A `flow/goto` that failed because its jumps are spent ends the run there:
+ * the steps after it never ran, in no pass, so none is recorded `skipped`.
+ */
+const spentJumpHalts = (
+  rawAction: Readonly<Record<string, unknown>>,
+  before: RunAccumulator,
+  after: RunAccumulator
+): RunAccumulator => {
+  const recorded = after.steps.length > before.steps.length ? after.steps.at(-1) : undefined
+  const isGoto = rawAction['type'] === 'flow' && rawAction['operator'] === 'goto'
+  return isGoto && recorded?.status === 'failure' ? { ...after, halted: true } : after
 }
 
 /** How far the action loop got: the accumulator and how many actions it has settled. */
@@ -67,6 +104,59 @@ const timedOutAccumulator = (
   return rawActions.slice(progress.settled).reduce(appendSkippedStep, base)
 }
 
+/** What the cursor loop of one run reads at every step. */
+interface CursorLoop {
+  readonly rawActions: readonly Record<string, unknown>[]
+  readonly ctx: StepContext
+  readonly skipActionNames: ReadonlySet<string>
+  readonly automationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
+  readonly progress: Ref.Ref<LoopProgress>
+}
+
+/** Where the cursor stands: the accumulator, the action about to run, and whether a jump happened. */
+interface Cursor {
+  readonly acc: RunAccumulator
+  readonly position: number
+  readonly jumped: boolean
+}
+
+/** Run, skip or pass over the action at the cursor (see `runActionsWithTimeout`). */
+const stepAt = (loop: CursorLoop, cursor: Cursor, rawAction: Readonly<Record<string, unknown>>) => {
+  const { acc } = cursor
+  if (acc.halted) return Effect.succeed(acc)
+  if (isTerminalFailureStatus(acc.runStatus))
+    return Effect.succeed(appendSkippedStep(acc, rawAction))
+  if (!cursor.jumped && loop.skipActionNames.has(String(rawAction['name'] ?? ''))) {
+    return Effect.succeed(appendSkippedStep(acc, rawAction))
+  }
+  const ctx = { ...loop.ctx, stepPosition: cursor.position }
+  return executeStep(acc, rawAction, ctx, loop.automationInvoker)
+}
+
+/** Run the actions from the cursor on, following every jump back a `flow/goto` makes. */
+const runFrom = (
+  loop: CursorLoop,
+  cursor: Cursor
+): Effect.Effect<RunAccumulator, never, StepRequirements> =>
+  Effect.suspend(() => {
+    const { acc, position } = cursor
+    const rawAction = loop.rawActions[position]
+    if (rawAction === undefined) return Effect.succeed(acc)
+    return stepAt(loop, cursor, rawAction).pipe(
+      Effect.tap((next) => Ref.set(loop.progress, { acc: next, settled: position + 1 })),
+      Effect.flatMap((next) => {
+        const back = jumpedTo(loop.rawActions, position, acc, next)
+        return back === undefined
+          ? runFrom(loop, {
+              acc: spentJumpHalts(rawAction, acc, next),
+              position: position + 1,
+              jumped: cursor.jumped,
+            })
+          : runFrom(loop, { acc: next, position: back, jumped: true })
+      })
+    )
+  })
+
 /**
  * Run the action-reduce loop under the run timeout (see
  * {@link resolveRunTimeoutMs}; every run has one). When the loop exceeds it,
@@ -88,6 +178,12 @@ export const runActionsWithTimeout = (
     readonly skipActionNames: ReadonlySet<string>
     /** Outputs a resumed run starts with — see `ExecuteAutomationRunInput.seedOutputs`. */
     readonly seedOutputs?: Readonly<Record<string, Record<string, unknown>>>
+    /**
+     * The position the loop starts at: a resumed segment passes the whole
+     * sequence and starts past its pause, so a `flow/goto` after the pause can
+     * still jump back to a step before it.
+     */
+    readonly startAt?: number
     /** The `automation:call` invoker; passed in because it closes over the run loop itself. */
     readonly automationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
   }
@@ -98,7 +194,10 @@ export const runActionsWithTimeout = (
       options.seedOutputs === undefined
         ? EMPTY_RUN_ACCUMULATOR
         : { ...EMPTY_RUN_ACCUMULATOR, actions: options.seedOutputs }
-    const progress = yield* Ref.make<LoopProgress>({ acc: initial, settled: 0 })
+    const startAt = options.startAt ?? 0
+    const progress = yield* Ref.make<LoopProgress>({ acc: initial, settled: startAt })
+    // The instant this segment's timeout falls: a step never waits past it.
+    const runDeadlineAt = (yield* Clock.currentTimeMillis) + timeoutMs
     // The reduce produces a final accumulator. Three short-circuit cases append
     // a `'skipped'` step record for the action WITHOUT executing it:
     //
@@ -117,32 +216,31 @@ export const runActionsWithTimeout = (
     //     up to the approval) so a resumed run does not re-execute steps that
     //     already fired. Preserves the side-effects-once-only guarantee; what
     //     those steps produced reaches later steps through `seedOutputs`.
-    const step = (acc: RunAccumulator, rawAction: Readonly<Record<string, unknown>>) => {
-      if (acc.halted) return Effect.succeed(acc)
-      if (isTerminalFailureStatus(acc.runStatus))
-        return Effect.succeed(appendSkippedStep(acc, rawAction))
-      if (skipActionNames.has(String(rawAction['name'] ?? ''))) {
-        return Effect.succeed(appendSkippedStep(acc, rawAction))
+    //
+    //  A `flow/goto` that jumped sends the cursor back to the step it names
+    //  (`jumpedTo`); from then on `skipActionNames` no longer applies, since
+    //  the steps it skipped are run again on purpose.
+    const loop = runFrom(
+      { rawActions, ctx: { ...ctx, runDeadlineAt }, skipActionNames, automationInvoker, progress },
+      {
+        acc: initial,
+        position: startAt,
+        jumped: false,
       }
-      return executeStep(acc, rawAction, ctx, automationInvoker)
-    }
-    const loop = Effect.reduce(
-      rawActions,
-      () => initial,
-      (acc, rawAction) =>
-        step(acc, rawAction).pipe(
-          Effect.tap((next) =>
-            Ref.update(progress, (current) => ({ acc: next, settled: current.settled + 1 }))
-          )
-        )
     )
     // EFFECT 4: see `overview-block-timeout.ts` — `timeoutTo` -> `timeoutOrElse`
     // with an Effect fallback; `onSuccess` was the identity.
-    return yield* Effect.timeoutOrElse(loop, {
+    const ended = yield* Effect.timeoutOrElse(loop, {
       duration: Duration.millis(timeoutMs),
       orElse: () =>
         Ref.get(progress).pipe(
           Effect.map((current) => timedOutAccumulator(current, rawActions, timeoutMs))
         ),
     })
-  }).pipe(Effect.withSpan('automations.run-actions-with-timeout'))
+    // With `onFailure: rollback`: a failed, timed-out or exhausted run's writes are undone.
+    return yield* settleWriteJournal(ctx, ended)
+  }).pipe(
+    // The run's environment, the secret store's values included, is what every step reads.
+    Effect.provideService(ProcessEnv, ctx.processEnv),
+    Effect.withSpan('automations.run-actions-with-timeout')
+  )

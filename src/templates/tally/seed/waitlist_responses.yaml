@@ -1,0 +1,261 @@
+# Fourteen signups from teams of every size, from three link sources (the
+# `utm_source` of the link each one opened: newsletter, launch-post and
+# referral), four of them referred by someone (`ref`). Six already have an
+# invite and say so; the score is worked out by the table. The first-wave
+# seats are written out here as the form would have worked them out, and the
+# grid answers (`tools_today`) are kept as the words the visitor picked.
+records:
+  - key: s01
+    fields:
+      full_name: 'Maya Okafor'
+      work_email: maya@orbitlane.example
+      company: 'Orbitlane'
+      team_size: '11–50'
+      use_cases: [Reporting, Alerts]
+      seats: 12
+      first_wave_seats: 12
+      tools_today:
+        {
+          Planning releases: A spreadsheet,
+          Tracking bugs: Another tool,
+          Sharing the roadmap: A spreadsheet,
+        }
+      feature_ranking: [Roadmaps, Release notes, Bug triage, Integrations]
+      website: https://orbitlane.example
+      nps: 9
+      start_date: '{{today+14d}}'
+      heard_from: 'A friend'
+      consent: true
+      utm_source: newsletter
+      status: Invited
+  - key: s02
+    fields:
+      full_name: 'Tomás Ferreira'
+      work_email: tomas@quaystone.example
+      company: 'Quaystone'
+      team_size: '51–200'
+      rollout: 'This quarter'
+      use_cases: [Reporting, Dashboards]
+      seats: 80
+      first_wave_seats: 50
+      tools_today:
+        {
+          Planning releases: Another tool,
+          Tracking bugs: Another tool,
+          Sharing the roadmap: Nothing yet,
+        }
+      feature_ranking: [Integrations, Roadmaps, Release notes, Bug triage]
+      website: https://quaystone.example
+      nps: 8
+      phone: '+351 21 000 0420'
+      notes: 'We report to three regional managers every Monday.'
+      heard_from: 'Newsletter'
+      consent: true
+      utm_source: newsletter
+      status: Invited
+  - key: s03
+    fields:
+      full_name: 'Aiko Tanaka'
+      work_email: aiko@brightfern.example
+      company: 'Brightfern'
+      team_size: '1–10'
+      use_cases: [Client updates]
+      seats: 4
+      first_wave_seats: 4
+      heard_from: 'Search'
+      consent: true
+      utm_source: launch-post
+      status: Waiting
+  - key: s04
+    fields:
+      full_name: 'Kwame Asante'
+      work_email: kwame@meridiandata.example
+      company: 'Meridian Data'
+      team_size: 'More than 200'
+      rollout: 'This month'
+      use_cases: [Reporting, Alerts, Dashboards]
+      seats: 250
+      first_wave_seats: 50
+      tools_today:
+        {
+          Planning releases: Another tool,
+          Tracking bugs: Another tool,
+          Sharing the roadmap: Another tool,
+        }
+      feature_ranking: [Integrations, Bug triage, Roadmaps, Release notes]
+      phone: '+44 20 7946 0958'
+      website: https://meridian-data.example
+      nps: 7
+      start_date: '{{today+30d}}'
+      notes: 'Single sign-on is a must for our security team.'
+      heard_from: 'A podcast'
+      consent: true
+      utm_source: launch-post
+      status: Invited
+  - key: s05
+    fields:
+      full_name: 'Lena Vogel'
+      work_email: lena@tinmill.example
+      company: 'Tinmill'
+      team_size: '11–50'
+      use_cases: [Dashboards]
+      seats: 20
+      first_wave_seats: 20
+      nps: 10
+      heard_from: 'A friend'
+      consent: true
+      utm_source: referral
+      ref: maya-okafor
+      status: Invited
+  - key: s06
+    fields:
+      full_name: 'Rafael Ortiz'
+      work_email: rafael@saltmarsh.example
+      company: 'Saltmarsh Studio'
+      team_size: '1–10'
+      use_cases: [Client updates, Reporting]
+      seats: 6
+      first_wave_seats: 6
+      heard_from: 'Social media'
+      consent: true
+      utm_source: launch-post
+      status: Waiting
+  - key: s07
+    fields:
+      full_name: 'Hana Sato'
+      work_email: hana@northquay.example
+      company: 'Northquay'
+      team_size: '51–200'
+      rollout: 'Later this year'
+      use_cases: [Alerts]
+      seats: 60
+      first_wave_seats: 50
+      tools_today:
+        {
+          Planning releases: A spreadsheet,
+          Tracking bugs: A spreadsheet,
+          Sharing the roadmap: Nothing yet,
+        }
+      website: https://northquay.example
+      nps: 6
+      phone: '+44 20 7946 0123'
+      heard_from: 'Newsletter'
+      consent: true
+      utm_source: newsletter
+      status: Waiting
+  - key: s08
+    fields:
+      full_name: 'Ines Duarte'
+      work_email: ines@copperleaf.example
+      company: 'Copperleaf'
+      team_size: '11–50'
+      use_cases: [Reporting]
+      seats: 15
+      first_wave_seats: 15
+      nps: 9
+      heard_from: 'A friend'
+      consent: true
+      utm_source: referral
+      ref: lena-vogel
+      status: Invited
+  - key: s09
+    fields:
+      full_name: 'Oskar Lind'
+      work_email: oskar@fjordline.example
+      company: 'Fjordline'
+      team_size: '1–10'
+      use_cases: [Alerts]
+      seats: 3
+      first_wave_seats: 3
+      heard_from: 'Search'
+      consent: true
+      utm_source: launch-post
+      status: Waiting
+  - key: s10
+    fields:
+      full_name: 'Amara Nwosu'
+      work_email: amara@kitebridge.example
+      company: 'Kitebridge'
+      team_size: 'More than 200'
+      rollout: 'This quarter'
+      use_cases: [Dashboards, Reporting]
+      seats: 400
+      first_wave_seats: 50
+      tools_today:
+        {
+          Planning releases: Another tool,
+          Tracking bugs: A spreadsheet,
+          Sharing the roadmap: A spreadsheet,
+        }
+      feature_ranking: [Release notes, Roadmaps, Integrations, Bug triage]
+      website: https://kitebridge.example
+      nps: 8
+      start_date: '{{today+45d}}'
+      heard_from: 'Newsletter'
+      consent: true
+      utm_source: newsletter
+      status: Invited
+  - key: s11
+    fields:
+      full_name: 'Chen Wei'
+      work_email: chen@lanternworks.example
+      company: 'Lanternworks'
+      team_size: '11–50'
+      use_cases: [Client updates]
+      seats: 25
+      first_wave_seats: 25
+      nps: 5
+      notes: 'Mostly interested in the alerts.'
+      heard_from: 'Social media'
+      consent: true
+      utm_source: referral
+      ref: tomas-ferreira
+      status: Waiting
+  - key: s12
+    fields:
+      full_name: 'Sofia Marino'
+      work_email: sofia@pinegrove.example
+      team_size: '1–10'
+      use_cases: [Reporting]
+      seats: 2
+      first_wave_seats: 2
+      heard_from: 'A podcast'
+      consent: true
+      utm_source: launch-post
+      status: Waiting
+  - key: s13
+    fields:
+      full_name: 'David Cohen'
+      work_email: david@harborview.example
+      company: 'Harborview'
+      team_size: '51–200'
+      rollout: 'This month'
+      use_cases: [Reporting, Alerts]
+      seats: 120
+      first_wave_seats: 50
+      tools_today:
+        {
+          Planning releases: Nothing yet,
+          Tracking bugs: A spreadsheet,
+          Sharing the roadmap: Nothing yet,
+        }
+      website: https://harborview.example
+      nps: 9
+      heard_from: 'A friend'
+      consent: true
+      utm_source: referral
+      ref: kwame-asante
+      status: Waiting
+  - key: s14
+    fields:
+      full_name: 'Freya Lindqvist'
+      work_email: freya@ashcombe.example
+      company: 'Ashcombe'
+      team_size: '11–50'
+      use_cases: [Dashboards, Client updates]
+      seats: 30
+      first_wave_seats: 30
+      heard_from: 'Newsletter'
+      consent: true
+      utm_source: newsletter
+      status: Waiting

@@ -1,0 +1,47 @@
+# The four offers on the services page, in the order a project usually takes
+# them. Prices are a floor before tax, in euros.
+records:
+  - key: research-week
+    fields:
+      in_french: true
+      phase: Discover
+      name: 'Research week'
+      name_fr: 'Semaine de recherche'
+      summary: 'Five days with the people who use your product, and a short report of what stops them, ranked by how often.'
+      summary_fr: 'Cinq jours avec les personnes qui utilisent votre produit, et un court rapport de ce qui les arrête, classé par fréquence.'
+      weeks: 1
+      price_from: 6500
+      sort_order: 1
+  - key: design-sprint
+    fields:
+      in_french: true
+      phase: Design
+      name: 'Design sprint'
+      name_fr: 'Sprint de design'
+      summary: 'The screens that fix the worst of it, tested with five people before anyone writes code.'
+      summary_fr: 'Les écrans qui corrigent le pire, testés avec cinq personnes avant que quiconque écrive du code.'
+      weeks: 3
+      price_from: 18000
+      sort_order: 2
+  - key: design-review
+    fields:
+      in_french: true
+      phase: Design
+      name: 'Design review'
+      name_fr: 'Revue de design'
+      summary: 'A senior designer walks through your product with your team and leaves a written list of changes, most important first.'
+      summary_fr: 'Un designer expérimenté parcourt votre produit avec votre équipe et laisse une liste écrite de changements, du plus important au moins important.'
+      weeks: 1
+      price_from: 4000
+      sort_order: 3
+  - key: handover
+    fields:
+      in_french: true
+      phase: Deliver
+      name: 'Handover to your developers'
+      name_fr: 'Passation à vos développeurs'
+      summary: 'Components, states and copy written down so your developers build what was designed, with a week of answers after.'
+      summary_fr: 'Les composants, les états et les textes écrits noir sur blanc pour que vos développeurs construisent ce qui a été dessiné, avec une semaine de réponses ensuite.'
+      weeks: 2
+      price_from: 9000
+      sort_order: 4

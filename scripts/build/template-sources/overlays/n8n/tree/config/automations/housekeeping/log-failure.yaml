@@ -1,0 +1,56 @@
+# The error workflow: a run that failed after its last retry, whichever
+# workflow it belonged to, is written to Failures, with the workflow by the
+# label the team reads everywhere else (Run history, Workflows), the error
+# its failing step returned, the number of attempts and the run's id.
+#
+# The failure hands over the workflow's file name only, so a lookup list
+# turns it into its label. Add a line here when you add a workflow; one that
+# is missing is written by its file name.
+#
+# Sovrium already emails the people who operate the app when a run fails:
+# every admin, plus the addresses in SOVRIUM_NOTIFY_TO. So this workflow does
+# not send a second email; it puts the failure where the whole team reads it.
+# A failure handler never fires for another failure handler, so this cannot
+# loop.
+name: log-failure
+label: Failed run → Failures
+description: Write every run that failed after its last attempt to the Failures table, by the workflow's label.
+enabled: true
+trigger:
+  type: automation-failure
+actions:
+  - name: workflowNames
+    type: data
+    operator: set
+    props:
+      fields:
+        workflows:
+          - { name: capture-lead, label: 'New lead → score, route, qualify' }
+          - { name: claim-reminder, label: 'Qualified lead → wait 15 min → chase if unclaimed' }
+          - { name: rescore-lead, label: 'Score a lead again' }
+          - { name: qualify-lead, label: 'Score and route a lead (called)' }
+          - { name: complete-lead, label: 'Lead typed in or imported → scored and routed' }
+          - { name: push-to-crm, label: 'Qualified lead → studio CRM' }
+          - { name: book-discovery-call, label: 'Book a discovery call' }
+          - { name: poll-bookings, label: 'Every 15 minutes → booked calls' }
+          - { name: open-project-folders, label: 'Every night → project folders for won leads' }
+          - { name: weekly-digest, label: 'Every Monday → week of leads' }
+          - { name: failure-to-chat, label: 'Failed run → chat alert' }
+  - name: workflowLabel
+    type: data
+    operator: lookup
+    props:
+      input: '{{workflowNames.result.workflows}}'
+      key: name
+      value: '{{trigger.data.body.automationName}}'
+  - name: logFailure
+    type: record
+    operator: create
+    props:
+      table: failures
+      data:
+        workflow: '{{default workflowLabel.result.label trigger.data.body.automationName}}'
+        error: '{{trigger.data.body.error}}'
+        attempts: '{{trigger.data.body.attempt}}'
+        run_id: '{{trigger.data.body.runId}}'
+        failed_at: '{{now}}'

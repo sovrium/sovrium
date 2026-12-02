@@ -92,10 +92,7 @@ export const entry = defineLibraryEntry({
                     [
                       icon(name, 'flex-none text-foreground', 22),
                       stack(
-                        [
-                          h4('[Supporting proof]'),
-                          body('One sentence, specific to the reader.', 'text-sm sm:text-md'),
-                        ],
+                        [h4('[Supporting proof]'), body('One sentence, specific to the reader.')],
                         'gap-1'
                       ),
                     ],

@@ -35,7 +35,7 @@ export function DateTextField(props: TypedFieldProps): ReactElement {
   const state = useControlStateAttributes(props)
   const describedBy = state['aria-describedby']
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">
         {label}
         <RequiredMark marked={field.requiredMark} />

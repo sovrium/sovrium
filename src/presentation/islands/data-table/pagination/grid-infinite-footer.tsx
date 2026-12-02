@@ -46,6 +46,8 @@ export function GridInfiniteFooter({
       label={label}
       footerClassName={footerClassName}
       buttonClassName={buttonClassName}
+      // The grid's toolbar button is a small recipe raised to the default height
+      buttonSize="default"
     />
   )
 }

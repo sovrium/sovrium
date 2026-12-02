@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { randomUUID } from 'node:crypto'
 import { Result } from 'effect'
 import {
   documentMediaMarker,
@@ -29,6 +30,13 @@ import { TemplateRefusal } from './helper-encoding'
 
 /** The key of the render state in the Handlebars `data` frame. */
 export const RENDER_STATE_KEY = 'sovriumRender'
+
+/**
+ * The key an email step's own body render sets in the Handlebars `data` frame
+ * (`renderTemplateFor` with the `html` encoding, which only that body takes):
+ * the one render without a document state where `formQuestion` may draw.
+ */
+export const EMAIL_BODY_KEY = 'sovriumEmailBody'
 
 /** What one document render tells its helpers. */
 export interface DocumentRenderState {
@@ -198,4 +206,43 @@ export const qrcodeHelper = (...args: readonly unknown[]): string => {
 export const translateHelper = (...args: readonly unknown[]): string => {
   const key = toStr(dropOptions(args)[0])
   return renderStateOf(args)?.translate?.(key) ?? key
+}
+
+/**
+ * `{{{formQuestion "<form>"}}}` — where an email draws a form's first question.
+ *
+ * The helper prints a marker the `email/send` step replaces with the question
+ * and one link per answer, once it has checked the form (declared, opted in,
+ * not a draft) and read the origin links are built on. The marker carries a
+ * token drawn at random when the server starts, so a value from the run's data
+ * cannot pass for one: only the helper prints it. The form's name must be
+ * written in the template; a name the data supplies prints the refused marker
+ * (`!`), which fails the step. Every other render refuses the helper outright,
+ * naming it: a document (PDF, Word, SVG, text), and a render that names no
+ * target at all (a subject, another step's prop), where nothing would ever
+ * replace the marker. It draws in an email step's body or email template only.
+ */
+export const FORM_QUESTION_TOKEN = `sovrium-form-question-${randomUUID()}`
+
+/** The marker of the form named `name`, or of a refused call. */
+export const formQuestionMarker = (name: string | undefined): string =>
+  `[[${FORM_QUESTION_TOKEN}:${name ?? '!'}]]`
+
+interface TrackedOptions {
+  /** `null` for an argument written in the template itself (`trackIds`). */
+  readonly ids?: ReadonlyArray<unknown>
+}
+
+export const formQuestionHelper = (...args: readonly unknown[]): string => {
+  const inEmail =
+    renderStateOf(args)?.target === 'email' || optionsOf(args).data?.[EMAIL_BODY_KEY] === true
+  if (!inEmail) {
+    throw new TemplateRefusal(
+      'formQuestion draws a form question in an email step only; this render is not one'
+    )
+  }
+  const [name] = dropOptions(args)
+  const options = (args[args.length - 1] as TrackedOptions | undefined) ?? {}
+  const written = options.ids?.[0] === null && typeof name === 'string' && name !== ''
+  return formQuestionMarker(written ? name : undefined)
 }

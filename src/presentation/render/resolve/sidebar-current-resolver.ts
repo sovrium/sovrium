@@ -10,6 +10,7 @@ import { resolveTranslationPattern } from '@/domain/models/app/languages/transla
 import {
   normalizeSidebarPath,
   sidebarEntryMatches,
+  sidebarEntrySpecificity,
   sidebarRequestAddress,
 } from '@/domain/models/app/pages/sidebar-active-match'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
@@ -55,6 +56,12 @@ export interface SidebarRequestContext {
 interface EntryMatcher {
   readonly addresses: readonly string[]
   readonly resolveHref: (href: string) => string
+  /**
+   * The longest href, as {@link sidebarEntrySpecificity} measures it, among the
+   * entries of the sidebar being walked that match the address: only the
+   * entries at that length are marked. Zero outside a sidebar's walk.
+   */
+  readonly best: number
 }
 
 function entryMatcher(page: Page, fullPath: string, request: SidebarRequestContext): EntryMatcher {
@@ -64,12 +71,51 @@ function entryMatcher(page: Page, fullPath: string, request: SidebarRequestConte
   return {
     addresses: prefixed === undefined || fullPath === '/' ? [fullPath] : [fullPath, prefixed],
     resolveHref: (href) => resolveTranslationPattern(href, lang, languages),
+    best: 0,
   }
 }
 
 function entryMatches(href: string, activeMatch: unknown, matcher: EntryMatcher): boolean {
   const resolved = matcher.resolveHref(href)
   return matcher.addresses.some((address) => sidebarEntryMatches(resolved, activeMatch, address))
+}
+
+/** Whether an entry matches AND is among the most specific matches of its sidebar. */
+function entryIsCurrent(href: unknown, activeMatch: unknown, matcher: EntryMatcher): boolean {
+  return (
+    typeof href === 'string' &&
+    entryMatches(href, activeMatch, matcher) &&
+    sidebarEntrySpecificity(matcher.resolveHref(href)) === matcher.best
+  )
+}
+
+/**
+ * The longest matching href among `entries` and every sub-entry beneath them,
+ * at every depth: the one length {@link entryIsCurrent} marks. An entry with no
+ * `href` (a toggle) matches nothing, but its sub-entries still count.
+ */
+function longestMatch(entries: unknown, matcher: EntryMatcher): number {
+  if (!Array.isArray(entries)) return 0
+  return entries.reduce<number>((best, entry) => {
+    if (!isRecord(entry)) return best
+    const { href } = entry
+    const own =
+      typeof href === 'string' && entryMatches(href, entry['activeMatch'], matcher)
+        ? sidebarEntrySpecificity(matcher.resolveHref(href))
+        : 0
+    return Math.max(best, own, longestMatch(entry['children'], matcher))
+  }, 0)
+}
+
+/** Whether this entry, or any sub-entry beneath it, matches the address. */
+function matchesAtOrBelow(entry: unknown, matcher: EntryMatcher): boolean {
+  if (!isRecord(entry)) return false
+  const { href } = entry
+  if (typeof href === 'string' && entryMatches(href, entry['activeMatch'], matcher)) return true
+  return (
+    Array.isArray(entry['children']) &&
+    entry['children'].some((child) => matchesAtOrBelow(child, matcher))
+  )
 }
 
 /**
@@ -139,12 +185,24 @@ function transform(value: unknown, matcher: EntryMatcher): unknown {
   const mapped = Object.fromEntries(
     Object.entries(value).map(([key, child]) => [key, transform(child, matcher)])
   )
-  if (isBottomBar(value)) return { ...mapped, navItems: markItems(value['navItems'], matcher) }
+  if (isBottomBar(value)) {
+    const best = longestMatch(value['navItems'], matcher)
+    return { ...mapped, navItems: markItems(value['navItems'], { ...matcher, best }) }
+  }
   if (value['type'] !== 'sidebar') return mapped
 
+  // One sidebar is one answer to "where am I": its entries at every level
+  // compete, and only the longest matching href carries the mark.
+  const groups = Array.isArray(value['groups']) ? value['groups'] : undefined
+  const best = longestMatch(
+    groups?.flatMap((group) =>
+      isRecord(group) && Array.isArray(group['items']) ? group['items'] : []
+    ),
+    matcher
+  )
   return {
     ...mapped,
-    ...(Array.isArray(value['groups']) ? { groups: markGroups(value['groups'], matcher) } : {}),
+    ...(groups === undefined ? {} : { groups: markGroups(groups, { ...matcher, best }) }),
     ...(Array.isArray(mapped['footer'])
       ? { footer: markFooterLinks(mapped['footer'], matcher) }
       : {}),
@@ -221,17 +279,15 @@ function markGroups(groups: readonly unknown[], matcher: EntryMatcher): readonly
 function markItems(items: readonly unknown[], matcher: EntryMatcher): readonly unknown[] {
   return items.map((item) => {
     if (!isRecord(item)) return item
-    const isCurrent =
-      typeof item['href'] === 'string' && entryMatches(item['href'], item['activeMatch'], matcher)
+    const isCurrent = entryIsCurrent(item['href'], item['activeMatch'], matcher)
     const children = Array.isArray(item['children'])
       ? markChildren(item['children'], matcher)
       : undefined
-    const childCurrent = children?.some(marksCurrent) ?? false
     return {
       ...item,
       ...(children === undefined ? {} : { children }),
       ...(isCurrent ? { [CURRENT_ENTRY_KEY]: true } : {}),
-      ...(isCurrent || childCurrent ? { [CURRENT_SECTION_KEY]: true } : {}),
+      ...(matchesAtOrBelow(item, matcher) ? { [CURRENT_SECTION_KEY]: true } : {}),
     }
   })
 }
@@ -260,23 +316,9 @@ function markChildren(children: readonly unknown[], matcher: EntryMatcher): read
     return {
       ...child,
       ...(nested === undefined ? {} : { children: nested }),
-      ...(entryMatches(child['href'], child['activeMatch'], matcher)
+      ...(entryIsCurrent(child['href'], child['activeMatch'], matcher)
         ? { [CURRENT_ENTRY_KEY]: true }
         : {}),
     }
   })
-}
-
-/**
- * Whether this node, or anything under it, came out of the walk marked.
- *
- * What a DISCLOSURE asks, and it has to see all the way down: a reader on a
- * third-level leaf is inside the section its grandparent opens, so a check that
- * stopped at the sub-entries would leave the list shut on exactly the page the
- * reader arrived at through it.
- */
-function marksCurrent(node: unknown): boolean {
-  if (!isRecord(node)) return false
-  if (node[CURRENT_ENTRY_KEY] === true) return true
-  return Array.isArray(node['children']) && node['children'].some(marksCurrent)
 }

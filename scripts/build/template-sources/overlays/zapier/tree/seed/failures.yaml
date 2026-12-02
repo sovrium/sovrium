@@ -1,0 +1,21 @@
+# Two runs that failed after their last attempt, as log-failure writes them,
+# each by its workflow's label: the warehouse refused a resend on Tuesday
+# (dealt with), and yesterday a web-shop sale could not be written (still
+# open).
+records:
+  - key: f01
+    fields:
+      workflow: Resend an order to the warehouse
+      error: 'HTTP 503 from the warehouse: Service Unavailable'
+      attempts: 1
+      run_id: 3f2c9a6e-1b4d-4e8a-9c71-5d0e2f8b6a14
+      failed_at: '{{today-4d 14:23}}'
+      status: Resolved
+  - key: f02
+    fields:
+      workflow: 'New sale → order'
+      error: "Invalid option for field 'channel'. Allowed options: Web shop, Market stall, Wholesale"
+      attempts: 1
+      run_id: 8a1e4d27-6c3b-4f95-b0e2-7d9c1a5f3e68
+      failed_at: '{{today-1d 09:46}}'
+      status: Open

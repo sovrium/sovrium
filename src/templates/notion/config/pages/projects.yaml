@@ -1,0 +1,70 @@
+# Every project as a table. The Views switcher answers one question at a
+# time: what is active, what is grouped by status, what is mine. The timeline,
+# the board and the gallery are three more pages over the same table, and a
+# row opens the project in the drawer, its tasks listed under its fields.
+name: projects
+path: /projects
+access:
+  require: authenticated
+  redirectTo: /sign-in
+# The page shows who else has it open, beside the title, so two people
+# working on the projects at once know it.
+presence: true
+meta:
+  title: Projects · Larkspur Labs
+  description: Every project with its owner, status, dates and progress.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Projects
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: projects-toolbar
+              - type: table
+                rowHeight: short
+                dataSource:
+                  table: projects
+                  bindTo: projects-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: status, label: Status }
+                  - { field: owner, label: Owner }
+                  - { field: priority, label: Priority }
+                  - { field: start_date, label: Start, format: short-date }
+                  - { field: end_date, label: End, format: short-date }
+                  - { field: progress, label: Progress, format: percentage }
+                  - { field: budget, label: Budget }
+                  - { field: design_file, label: Design file }
+                  - { field: stakeholder_email, label: Stakeholder }
+                  - { field: task_count, label: Tasks }
+                summary:
+                  - { field: name, function: count, label: Projects }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: projects-record
+                emptyMessage: No projects yet.
+                emptyDescription: Add the first one with New project, or bring your databases with sovrium import.
+                noMatchMessage: No projects match these filters.
+              - $ref: ./_projects-record.yaml

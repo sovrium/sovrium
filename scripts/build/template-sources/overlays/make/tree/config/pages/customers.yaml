@@ -1,0 +1,59 @@
+# The customers, one row per email address: the table the route-request
+# workflow reads before it routes (the plan) and writes after (the counts,
+# the last request and its route). The toolbar's facet is the plan; a row
+# opens the customer in a drawer, where a plan can be changed by hand.
+name: customers
+path: /customers
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Customers · Ferrybox
+  description: The customers the workflow reads and keeps up to date, with their plan.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Customers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: customers-toolbar
+              - type: table
+                dataSource:
+                  table: customers
+                  bindTo: customers-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: email, label: Email, frozen: true }
+                  - { field: name, label: Name }
+                  - { field: plan, label: Plan }
+                  - { field: requests, label: Requests }
+                  - { field: last_route, label: Last route }
+                  - { field: last_request_at, label: Last request }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: customers-record
+                emptyMessage: No customers yet.
+                emptyDescription: A customer is added the first time an address writes in.
+                noMatchMessage: No customers match these filters.
+              - $ref: ./_customers-record.yaml

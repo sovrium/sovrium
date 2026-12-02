@@ -41,6 +41,8 @@ import type { SystemSource } from '@/domain/models/app/pages/components/system-s
 export interface FetchResult {
   readonly records: readonly TableRecord[]
   readonly total: number
+  /** When the server read a first page it drew, on one its island may take as its first read. */
+  readonly at?: number
   /**
    * The search term the endpoint reports it ACTUALLY applied — the signal that
    * decides which layer filters (`appliedQuerySchema`, `src/domain/models/api/search-term.ts`).
@@ -92,6 +94,13 @@ export interface FetchResult {
    * `appliedQuery`: the endpoint knows what its rows are called, the grid does not.
    */
   readonly resultSummary?: string
+  /**
+   * The row keys the endpoint orders by, read from the response's `sortKeys`
+   * (`sortKeysSchema`, `src/domain/models/api/sort-keys.ts`). By presence like
+   * `appliedQuery`: a grid offers a sort on exactly these columns, and an
+   * endpoint that names none leaves every comparable column sortable.
+   */
+  readonly sortKeys?: readonly string[]
 }
 
 /**
@@ -279,19 +288,30 @@ export function parseSystemEnvelope(
     total,
     ...readAppliedQuery(json),
     ...readNextCursor(json),
+    // The keys the endpoint orders by, by presence (`sortKeysSchema`).
+    ...(Array.isArray(json['sortKeys']) && { sortKeys: json['sortKeys'] as readonly string[] }),
     ...(typeof summary === 'string' && summary !== '' && { resultSummary: summary }),
   }
 }
 
-/** A failed read's `cause` on both read paths: its status, and a 5xx envelope's request id. */
+/**
+ * A failed read's `cause` on both read paths: its status, the wait a refusal
+ * names (`Retry-After`), and a 5xx envelope's request id.
+ */
 export const failedReadCause = async (response: {
   readonly status: number
+  readonly headers: Headers
   readonly json: () => Promise<unknown>
-}): Promise<{ readonly status: number; readonly requestId?: string }> => {
+}): Promise<{
+  readonly status: number
+  readonly retryAfter: string | null
+  readonly requestId?: string
+}> => {
   const body = response.status >= 500 ? await response.json().catch(() => 0) : 0
   const id = (body as { readonly requestId?: unknown } | null)?.requestId
   return {
     status: response.status,
+    retryAfter: response.headers.get('retry-after'),
     ...(typeof id === 'string' && /^[\w=-]{1,255}$/.test(id) && { requestId: id }),
   }
 }

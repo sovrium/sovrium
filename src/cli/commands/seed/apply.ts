@@ -18,7 +18,9 @@
 import { buildSeedPlan } from '@/application/use-cases/seed/seed-plan'
 import { applyDatabaseMigrations, refuse, requireApp } from '@/cli/commands/app-prelude'
 import { requireAccountPlan, writeRun } from '@/cli/commands/seed'
+import { rethrowCliStop } from '@/cli/runtime/run-command'
 import { loadSeedFiles } from './load'
+import { asWritingCommand } from './writing-command'
 
 /** What `--apply` did to one table. */
 export interface AppliedTable {
@@ -63,17 +65,24 @@ export const applyImportedSeed = async (
   })
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, undefined)
-  const lines = await writeRun({
-    app,
-    plan: planned.plan,
-    accountPlan,
-    accounts: loaded.accounts,
-    mode: 'upsert',
-    seedDir,
-    options: { configFile, seedDir, mode: 'upsert', tables: [], dryRun: false },
-    print: () => undefined,
-  }).catch((error: unknown) =>
-    refuse(`Error: seeding failed: ${error instanceof Error ? error.message : String(error)}`)
-  )
+  // Tells a server running on the database what it wrote (`writing-command.ts`).
+  const lines = await asWritingCommand((stop) =>
+    writeRun({
+      app,
+      plan: planned.plan,
+      accountPlan,
+      accounts: loaded.accounts,
+      mode: 'upsert',
+      seedDir,
+      options: { configFile, seedDir, mode: 'upsert', tables: [], dryRun: false },
+      print: () => undefined,
+      stop,
+    })
+  ).catch((error: unknown) => {
+    rethrowCliStop(error)
+    return refuse(
+      `Error: seeding failed: ${error instanceof Error ? error.message : String(error)}`
+    )
+  })
   return planned.plan.order.map((table) => appliedOf(table, lines))
 }

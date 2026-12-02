@@ -10,13 +10,16 @@ import { isPhysicalColumnField } from '../sql/sql-field-predicates'
 import type { Table } from '@/domain/models/app/tables'
 
 /**
- * SQLite datetimes and times written before the write path normalised them.
+ * SQLite datetimes, times and durations written before the write path
+ * normalised them.
  *
  * SQLite stores the text a value was written as. Until this version a datetime
  * kept its offset or its missing zone (`2026-09-30T16:00:00+02:00`,
  * `2026-09-30 14:00:00`) and a time its spelling (`8:05`); the write path now
  * stores a datetime as its UTC instant and a time as `HH:MM:SS`
- * (`normalizeDateValues`). The rows already in a table would otherwise keep
+ * (`normalizeDateValues`), and a duration written as clock text (`1:30`) as
+ * its number of seconds (`record-write-values-validation.ts`). The rows
+ * already in a table would otherwise keep
  * their old text until someone rewrote them — read back in a form the docs no
  * longer describe, and sorted and filtered by how they were spelled.
  *
@@ -26,6 +29,13 @@ import type { Table } from '@/domain/models/app/tables'
  * left as it is, as the write path leaves it for the write to refuse. A table
  * whose values are all in the stored form matches no row, so the statement is
  * a scan and writes nothing.
+ *
+ * Each statement is one `UPDATE … WHERE` per column: SQLite reads the table
+ * once, row by row, and rewrites only the rows the condition matches, inside
+ * the migration's transaction; no row is loaded into the process. A rewritten
+ * value no longer matches (a duration becomes an integer, a datetime takes
+ * its stored form), so a second boot finds nothing to rewrite and the probe
+ * below answers 0, which keeps that boot off the migration path.
  */
 
 /** A datetime as the write path stores it: `2026-09-30T14:00:00.000Z`. */
@@ -51,23 +61,59 @@ const clockTime = (column: string): string => {
 const legacyTime = (column: string): string =>
   `((${column} GLOB '[0-9]:[0-9][0-9]' OR ${column} GLOB '[0-9]:[0-9][0-9]:[0-9][0-9]*' OR ${column} GLOB '[0-9][0-9]:[0-9][0-9]') AND time(${clockTime(column)}) IS NOT NULL)`
 
-/** Each physical `datetime` and `time` column of the table, quoted, with the rule that finds its legacy values. */
+/** The hours of clock text whose minutes (and seconds) take its last `tail` characters. */
+const clockHours = (column: string, tail: number): string =>
+  `substr(${column}, 1, length(${column}) - ${tail})`
+
+/** Hours that are one digit or more, and nothing else. */
+const allDigits = (text: string): string => `(${text} <> '' AND ${text} NOT GLOB '*[^0-9]*')`
+
+/**
+ * A duration an earlier version stored as clock text — `h:mm` or `h:mm:ss`,
+ * any number of hours, minutes and seconds from 00 to 59 — as the write path
+ * now reads it (`secondsOfClockText`). Any other text is left as stored, as the
+ * write path refuses it rather than guess.
+ */
+const legacyDuration = (column: string): string =>
+  `(typeof(${column}) = 'text' AND ((${column} GLOB '*:[0-5][0-9]' AND ${allDigits(clockHours(column, 3))}) OR (${column} GLOB '*:[0-5][0-9]:[0-5][0-9]' AND ${allDigits(clockHours(column, 6))})))`
+
+/** `1:30` → 5400, `0:45:30` → 2730: clock text as its number of seconds. */
+const durationSeconds = (column: string): string =>
+  `(CASE WHEN ${allDigits(clockHours(column, 3))} ` +
+  `THEN CAST(${clockHours(column, 3)} AS INTEGER) * 3600 + CAST(substr(${column}, -2) AS INTEGER) * 60 ` +
+  `ELSE CAST(${clockHours(column, 6)} AS INTEGER) * 3600 + CAST(substr(${column}, -5, 2) AS INTEGER) * 60 + CAST(substr(${column}, -2) AS INTEGER) END)`
+
+type NormalisedType = 'datetime' | 'time' | 'duration'
+
+/** Each physical `datetime`, `time` and `duration` column of the table, quoted, with its type. */
 const dateColumns = (
   table: Table
-): readonly { readonly column: string; readonly type: 'datetime' | 'time' }[] =>
+): readonly { readonly column: string; readonly type: NormalisedType }[] =>
   table.fields.flatMap((field) =>
-    (field.type === 'datetime' || field.type === 'time') &&
+    (field.type === 'datetime' || field.type === 'time' || field.type === 'duration') &&
     isPhysicalColumnField(field, table.fields)
       ? [{ column: quoteSqlIdentifier(field.name), type: field.type }]
       : []
   )
 
 /** The condition a row holding a legacy value in `column` meets. */
-const legacyValue = (entry: { readonly column: string; readonly type: 'datetime' | 'time' }) =>
-  entry.type === 'datetime' ? legacyDatetime(entry.column) : legacyTime(entry.column)
+const legacyValue = (entry: { readonly column: string; readonly type: NormalisedType }) =>
+  entry.type === 'datetime'
+    ? legacyDatetime(entry.column)
+    : entry.type === 'time'
+      ? legacyTime(entry.column)
+      : legacyDuration(entry.column)
+
+/** The stored form of a legacy value in `column`. */
+const storedForm = (entry: { readonly column: string; readonly type: NormalisedType }) =>
+  entry.type === 'datetime'
+    ? utcInstant(entry.column)
+    : entry.type === 'time'
+      ? clockTime(entry.column)
+      : durationSeconds(entry.column)
 
 /**
- * The statements that rewrite every legacy datetime and time of a SQLite table
+ * The statements that rewrite every legacy datetime, time and duration of a SQLite table
  * into its stored form, one per column.
  *
  * The table's `updated_at` trigger is dropped around them and recreated from
@@ -84,16 +130,16 @@ export const generateSqliteDateNormalisation = (
   const columns = dateColumns(table)
   if (columns.length === 0) return []
   const relation = quoteSqlIdentifier(physicalTableName)
-  const updates = columns.map((entry) => {
-    const rewritten = entry.type === 'datetime' ? utcInstant(entry.column) : clockTime(entry.column)
-    return `UPDATE ${relation} SET ${entry.column} = ${rewritten} WHERE ${legacyValue(entry)}`
-  })
+  const updates = columns.map(
+    (entry) =>
+      `UPDATE ${relation} SET ${entry.column} = ${storedForm(entry)} WHERE ${legacyValue(entry)}`
+  )
   return [...updatedAtTriggers.slice(0, 1), ...updates, ...updatedAtTriggers]
 }
 
 /**
  * A query answering `exists = 1` when a SQLite table still holds a legacy
- * datetime or time — the check that sends a boot whose config did not change
+ * datetime, time or duration — the check that sends a boot whose config did not change
  * down the full migration once, so the rewrite reaches a deployment that
  * upgrades without editing its config. `undefined` for a table with neither.
  */

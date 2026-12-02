@@ -17,6 +17,11 @@ import {
   Invitations,
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
+import {
+  breachRefusalOf,
+  rejectsBreachedPasswords,
+  type BreachVerdict,
+} from '@/domain/models/app/auth/breached-password-service'
 import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { logError } from '@/infrastructure/logging/logger'
 import {
@@ -24,6 +29,14 @@ import {
   markAcceptedAddressVerified,
   USED_TOKEN_MESSAGE,
 } from './invitation-acceptance'
+import {
+  claimInviteLinkUse,
+  forgetInviteLinkOf,
+  inheritInviteLinkScope,
+  recordInviteLinkUse,
+  releaseInviteLinkUseQuietly,
+  type InviteLinkUse,
+} from './invite-link-acceptance'
 import type {
   InvitationServices,
   InvitationStore,
@@ -46,8 +59,11 @@ export interface AcceptInvitationSuccess {
  * Result of a failed acceptInvitation call (caller maps to HTTP status).
  */
 export interface AcceptInvitationFailure {
-  readonly status: 'invalid-token' | 'expired-token' | 'invalid-input' | 'internal-error'
+  readonly status:
+    'invalid-token' | 'expired-token' | 'invalid-input' | 'internal-error' | 'password-refused'
   readonly message: string
+  /** The engine's code for a refused password (`PASSWORD_BREACHED`, `PASSWORD_CHECK_UNAVAILABLE`). */
+  readonly code?: string
 }
 
 export type AcceptInvitationResult = AcceptInvitationSuccess | AcceptInvitationFailure
@@ -164,9 +180,9 @@ const announceAcceptance = (
   })
 
 /**
- * Remove a token that can no longer be accepted (gone user, expired, already
- * answered). Best-effort: the refusal stands either way, and a row left behind
- * is unusable — it names no account, or it is past its expiry.
+ * Remove a token that can no longer be accepted (gone user, already answered).
+ * Best-effort: the refusal stands either way, and a row left behind is
+ * unusable: it names no account, or its account already holds a password.
  */
 const discardToken = (store: InvitationStore, rowId: string): Effect.Effect<void> =>
   invitationCall('discard the invitation token', () => store.deleteInvitationToken(rowId)).pipe(
@@ -211,8 +227,9 @@ const resolvePendingInvitation = (
     )
     if (!row) return { status: 'invalid-token', message: USED_TOKEN_MESSAGE } as const
 
+    // An expired invitation is kept: it stays listed as expired, its link keeps
+    // answering that it expired, and a resend makes it acceptable again.
     if (row.expiresAt.getTime() <= Date.now()) {
-      yield* discardToken(store, row.id)
       return { status: 'expired-token', message: 'Invitation token has expired' } as const
     }
 
@@ -232,6 +249,46 @@ const resolvePendingInvitation = (
   })
 
 /**
+ * Under `rejectBreachedPasswords`, the refusal of a password the operator's
+ * breach list holds, or that could not be checked; `undefined` otherwise.
+ */
+const breachRefusalFor = (
+  services: {
+    readonly engine: {
+      readonly checkPassword: (p: string) => Promise<BreachVerdict>
+      readonly reportBreachedPassword: () => void
+    }
+  },
+  authConfig: Auth | undefined,
+  password: string
+): Effect.Effect<AcceptInvitationFailure | undefined> =>
+  Effect.gen(function* () {
+    if (!rejectsBreachedPasswords(authConfig)) return undefined
+    // effect-promise: total -- checkPassword answers every lookup failure as `unavailable`
+    const verdict = yield* Effect.promise(() => services.engine.checkPassword(password))
+    // A breached one reaches the security event stream, as on every road that refuses one.
+    if (verdict === 'breached') yield* Effect.sync(() => services.engine.reportBreachedPassword())
+    const refusal = breachRefusalOf(verdict)
+    return refusal === undefined
+      ? undefined
+      : ({ status: 'password-refused', message: refusal.message, code: refusal.code } as const)
+  })
+
+/**
+ * After the password is set the account is made: its link row is forgotten,
+ * its address marked verified and its link use recorded, in that order. Each
+ * step logs its own failure and none undoes the acceptance, so the use stays
+ * counted. Answers whether the address was newly verified.
+ */
+const settleMadeAccount = (userId: string, linkUse: InviteLinkUse) =>
+  Effect.gen(function* () {
+    yield* forgetInviteLinkOf(userId, linkUse)
+    const newlyVerified = yield* markAcceptedAddressVerified(userId)
+    yield* recordInviteLinkUse(userId, linkUse)
+    return newlyVerified
+  })
+
+/**
  * Accept an admin invitation: validate the token, set the customer's
  * password (linking a credential account row), mark their email verified,
  * consume the token, and fire the auth events the acceptance caused.
@@ -243,25 +300,38 @@ const resolvePendingInvitation = (
 export const acceptInvitation = Effect.fn('auth.accept-invitation')(function* (params: {
   readonly authConfig: Auth | undefined
   readonly body: { readonly token?: unknown; readonly password?: unknown }
-}): Effect.fn.Return<AcceptInvitationResult, InvitationServiceError, Invitations> {
+}) {
   const validated = validateAcceptInput(params.body, params.authConfig)
   if ('status' in validated) {
     return validated
   }
 
   const services = yield* Invitations
+  // A breached or unchecked password is refused before the token is read or spent.
+  const refused = yield* breachRefusalFor(services, params.authConfig, validated.password)
+  if (refused !== undefined) return refused
   const pending = yield* resolvePendingInvitation(services.store, validated.token)
   if ('status' in pending) return pending
   const { row, user } = pending
 
-  const setupFailure = yield* claimAndSetPassword(row, user.id, validated.password)
-  if (setupFailure) return setupFailure
+  // An invitation an invite link sent: the link judged again, and one use counted.
+  const linkUse = yield* claimInviteLinkUse(params.authConfig, user.id)
+  if (linkUse.status === 'refused') {
+    return { status: 'invalid-token', message: USED_TOKEN_MESSAGE } satisfies AcceptInvitationResult
+  }
+  // The creator's grants first, then the password: no account ends with a
+  // password and without them. Any failure up to the password gives the use back.
+  const setupFailure = yield* Effect.gen(function* () {
+    yield* inheritInviteLinkScope(services.store, params.authConfig, user.id, linkUse)
+    return yield* claimAndSetPassword(row, user.id, validated.password)
+  }).pipe(Effect.onError(() => releaseInviteLinkUseQuietly(linkUse)))
+  if (setupFailure) {
+    yield* releaseInviteLinkUseQuietly(linkUse)
+    return setupFailure
+  }
+  const newlyVerified = yield* settleMadeAccount(user.id, linkUse)
 
-  yield* announceAcceptance(services, {
-    user,
-    row,
-    newlyVerified: yield* markAcceptedAddressVerified(user.id),
-  })
+  yield* announceAcceptance(services, { user, row, newlyVerified })
   return {
     status: 'accepted',
     user: { id: user.id, email: user.email, name: user.name },

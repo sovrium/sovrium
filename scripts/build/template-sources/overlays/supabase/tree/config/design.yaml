@@ -1,0 +1,45 @@
+# The design system of Fieldbook's backend, which has one page in front of it.
+#
+# `baseline: extend` keeps Sovrium's built-in design system (shadcn's neutral
+# palette, Geist and Geist Mono) and changes only what is declared here. A
+# backend is read through its responses, so the page is a reference a
+# developer copies from: no accent colour is declared, the code blocks carry
+# the page.
+baseline: extend
+
+# Light by day, dark by night, as the visitor's system says.
+colorScheme: system
+
+badgeForm: outline-dot
+
+# Compact: a reference is scanned, not read.
+density:
+  default: compact
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# The one page is public: a developer reads it before they hold an account.
+zones:
+  - pattern: everything else
+    zone: public
+
+voice:
+  personality:
+    - exact
+    - plain
+    - unhurried
+  pronoun: you
+  prefer:
+    - Show the request, then say in one sentence what it answers.
+    - Name the endpoint and the status code.
+    - Every rule is one sentence a member of the app would understand.
+  avoid:
+    - No exclamation marks, no "simply" or "just".
+    - Never a command that fails when pasted as written.
+    - No secret on a page, ever.
+  tone:
+    empty: Say which table is empty and give the call that adds its first row.
+    error: Give the status, the reason, and what would change it.
+    destructive: Name the row and say it goes to the trash and can be restored.

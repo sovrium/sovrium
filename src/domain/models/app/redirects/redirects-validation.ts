@@ -174,7 +174,9 @@ const validateTargetParameters = (
     .filter((rule) => !isAbsoluteRedirectTarget(rule.to))
     .map((rule) => {
       const captured = new Set(parameterNamesIn(rule.from, /(?:^|\/):([A-Za-z_][A-Za-z0-9_]*)/g))
-      const unknown = parameterNamesIn(rule.to, /:([A-Za-z_][A-Za-z0-9_]*)/g).find(
+      // A fragment is written as authored, never filled: only the path and the query are read.
+      const filled = rule.to.split('#')[0] ?? ''
+      const unknown = parameterNamesIn(filled, /:([A-Za-z_][A-Za-z0-9_]*)/g).find(
         (name) => !captured.has(name)
       )
       return unknown === undefined ? undefined : { rule, unknown }

@@ -6,7 +6,9 @@
  */
 
 import { SQL } from 'bun'
+import { parseDatabaseReplicaSettings } from '@/domain/models/process-env/database/database-replica-settings'
 import { logWarning } from '@/infrastructure/logging/logger'
+import { READER_SETTINGS } from './replica-health'
 
 /**
  * The options every PostgreSQL client the engine opens is built with.
@@ -54,7 +56,58 @@ export interface PostgresClientOptions {
   readonly url: string
   readonly max?: number
   readonly idleTimeout?: number
-  readonly connection?: typeof POSTGRES_RUNTIME_SETTINGS
+  readonly connection?: Readonly<Record<string, string>>
+}
+
+/**
+ * The settings of the pools that serve requests (the primary's request pool
+ * and every read replica's), read from the environment: the idle time after
+ * which a connection is closed (`DATABASE_POOL_IDLE_TIMEOUT_SECONDS`, else
+ * {@link POSTGRES_POOL_IDLE_TIMEOUT_SECONDS}) and the statement timeout
+ * (`DATABASE_STATEMENT_TIMEOUT_MS`, else none). Migrations and backups run on
+ * the maintenance slot, which never carries the statement timeout.
+ */
+export const requestPoolSettings = (
+  env: Readonly<Record<string, string | undefined>> = process.env
+): { readonly idleTimeoutSeconds: number; readonly statementTimeoutMs?: number } => {
+  const parsed = parseDatabaseReplicaSettings(env)
+  const settings = parsed.ok ? parsed.settings : undefined
+  return {
+    idleTimeoutSeconds: settings?.poolIdleTimeoutSeconds ?? POSTGRES_POOL_IDLE_TIMEOUT_SECONDS,
+    ...(settings?.statementTimeoutMs === undefined
+      ? {}
+      : { statementTimeoutMs: settings.statementTimeoutMs }),
+  }
+}
+
+/** A pool's size and, for a pool that serves requests, its {@link requestPoolSettings}. */
+interface PoolOptions {
+  readonly max?: number
+  readonly idleTimeoutSeconds?: number
+  readonly statementTimeoutMs?: number
+  /** A read replica's pool: every transaction read-only, under the replica rule's settings. */
+  readonly readOnly?: boolean
+}
+
+/**
+ * The startup parameters a connection opens with, sent only to a database
+ * seen to accept them (a pooler may refuse the connection over one it does not
+ * know): the runtime settings, the statement timeout of a request pool, and
+ * on a replica read-only transactions and the settings the replica rule reads
+ * statements under (the primary keeps the server's own).
+ */
+export const startupParameters = (
+  accepted: boolean,
+  pool: PoolOptions | undefined
+): Readonly<Record<string, string>> | undefined => {
+  if (!accepted) return undefined
+  const timeout: Readonly<Record<string, string>> =
+    pool?.statementTimeoutMs === undefined
+      ? {}
+      : { statement_timeout: String(pool.statementTimeoutMs) }
+  const readOnly: Readonly<Record<string, string>> =
+    pool?.readOnly === true ? { default_transaction_read_only: 'on', ...READER_SETTINGS } : {}
+  return { ...POSTGRES_RUNTIME_SETTINGS, ...timeout, ...readOnly }
 }
 
 /**
@@ -69,21 +122,46 @@ const refusingUrls = new Set<string>()
 /** Whether a probe has seen `url` accept the runtime settings. */
 export const acceptsRuntimeSettings = (url: string): boolean => acceptingUrls.has(url)
 
+/** Whether a probe has seen `url` answer and refuse them (a pooler such as PgBouncer). */
+export const refusesRuntimeSettings = (url: string): boolean => refusingUrls.has(url)
+
+/** Whether the statement-timeout warning was printed: once per process. */
+const warned = { statementTimeout: false }
+
+/**
+ * A database that refuses startup parameters cannot be sent the statement
+ * timeout either: said once, naming the variable and where to set it instead.
+ */
+const warnStatementTimeoutNotSent = (): void => {
+  if (warned.statementTimeout || requestPoolSettings().statementTimeoutMs === undefined) return
+  warned.statementTimeout = true
+  logWarning(
+    '[database] DATABASE_STATEMENT_TIMEOUT_MS is not sent: the connection refuses startup parameters (a pooler?). Set statement_timeout on the pooler or on the database role instead.'
+  )
+}
+
 /**
  * The options for a PostgreSQL client on `url`: for a pool (a size is given),
- * that size and the idle retirement above; and the runtime settings above once
- * `url` has been seen to accept them.
+ * that size and its idle retirement (the one given, else the default above);
+ * the runtime settings above once `url` has been seen to accept them; and a
+ * statement timeout when one is given (request pools only).
  */
 export const postgresClientOptions = (
   url: string,
-  pool?: Readonly<{ readonly max?: number }>
-): PostgresClientOptions => ({
-  url,
-  ...(pool?.max === undefined
-    ? {}
-    : { max: pool.max, idleTimeout: POSTGRES_POOL_IDLE_TIMEOUT_SECONDS }),
-  ...(acceptsRuntimeSettings(url) ? { connection: POSTGRES_RUNTIME_SETTINGS } : {}),
-})
+  pool?: Readonly<PoolOptions>
+): PostgresClientOptions => {
+  const connection = startupParameters(acceptsRuntimeSettings(url), pool)
+  return {
+    url,
+    ...(pool?.max === undefined
+      ? {}
+      : {
+          max: pool.max,
+          idleTimeout: pool.idleTimeoutSeconds ?? POSTGRES_POOL_IDLE_TIMEOUT_SECONDS,
+        }),
+    ...(connection === undefined ? {} : { connection }),
+  }
+}
 
 /** A refusal of the startup parameter itself, as opposed to a database that is down. */
 export const isStartupParameterRefusal = (error: unknown): boolean =>
@@ -97,10 +175,21 @@ export const isStartupParameterRefusal = (error: unknown): boolean =>
  *
  * @total
  */
-export const probePostgresRuntimeSettings = async (url: string): Promise<boolean> => {
+export const probePostgresRuntimeSettings = async (
+  url: string,
+  /** How long the connection may take to open, in seconds; the driver's default when absent. */
+  connectionTimeoutSeconds?: number
+): Promise<boolean> => {
   if (acceptingUrls.has(url)) return true
   if (refusingUrls.has(url)) return false
-  const client = new SQL({ url, max: 1, connection: POSTGRES_RUNTIME_SETTINGS })
+  const client = new SQL({
+    url,
+    max: 1,
+    connection: POSTGRES_RUNTIME_SETTINGS,
+    ...(connectionTimeoutSeconds === undefined
+      ? {}
+      : { connectionTimeout: connectionTimeoutSeconds }),
+  })
   const accepted = await client.unsafe('SELECT 1').then(
     () => true,
     (error: unknown) => {
@@ -110,6 +199,7 @@ export const probePostgresRuntimeSettings = async (url: string): Promise<boolean
           '[database] the connection refuses runtime settings (a pooler such as PgBouncer?) — JIT compilation is left to the server',
           { reason: String(error) }
         )
+        warnStatementTimeoutNotSent()
       }
       return false
     }

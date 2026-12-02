@@ -10,7 +10,6 @@ import {
   UNATTRIBUTED_BUCKET,
   storageObjectNotFound,
 } from '@/application/ports/services/storage-service'
-import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { hasBuiltDbClient } from '@/infrastructure/database/drizzle/db-bun'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { pingThroughMaintenanceSlot } from '@/infrastructure/database/sql/postgres-connection-budget'
@@ -193,21 +192,6 @@ export const byteaDelete = async (
   }
 }
 
-/**
- * Sum the `size` column across all bytea-provider rows in
- * `system.file_storage_metadata`. Used for total-storage quota enforcement
- * (`STORAGE_MAX_TOTAL_SIZE`). Returns 0 when the table is empty.
- */
-export const byteaGetTotalBytes = async (client: PgDb): Promise<number> => {
-  const result = (await client.execute(sql`
-    SELECT COALESCE(SUM(size), 0) AS total
-    FROM system.file_storage_metadata
-    WHERE storage_provider = 'bytea'
-  `)) as readonly Record<string, unknown>[]
-  const row = result[0] as { total: string | number } | undefined
-  return toFiniteCount(row?.total)
-}
-
 /** What a catalog write records for one object. */
 export interface CatalogWrite {
   readonly key: string
@@ -219,6 +203,11 @@ export interface CatalogWrite {
   readonly uploadedById?: string
   /** The automation behind the write, recorded only when the key is new. */
   readonly generatedBy?: string
+  /**
+   * The store the bytes are written to (`store-identity.ts`), never a
+   * credential: what a delete after a change of store is owed on.
+   */
+  readonly store?: string
 }
 
 /** The catalog row `file` inserts: its basename, its MIME type without parameters. */
@@ -232,6 +221,7 @@ export const catalogRowValues = (file: CatalogWrite) => ({
   bucket: bucketColumnValue(file.bucket),
   uploadedById: file.uploadedById ?? null,
   generatedBy: file.generatedBy ?? null,
+  store: file.store ?? null,
   // On a host pinned with `SOVRIUM_DEV_CLOCK`, dated on its development timeline.
   ...devTimelineCreatedAt(),
 })
@@ -249,109 +239,71 @@ export const pinnedCreatedAtSql = () => {
 }
 
 /**
- * Upsert a metadata row in the file_storage_metadata catalog for non-bytea
- * providers (e.g. S3, local) that store binary content outside the database.
- * This lets every storage backend maintain a consistent, queryable metadata
- * catalog without duplicating the upsert logic across adapters.
- *
- * Uses the Drizzle query builder via the dialect-aware
- * {@link fileStorageMetadataTable} selector (rather than raw `db.execute` SQL)
- * so the upsert is portable across both dialects: PostgreSQL
- * (`system.file_storage_metadata`) AND SQLite (`system_file_storage_metadata`).
- * The local provider — the zero-config SQLite default — relies on this path, and
- * the bun:sqlite runtime has no `db.execute()`.
+ * Update the SETTLED row `id` at `file.key` whose bucket is unchanged, answering
+ * how many rows it updated: never an insert, never a claim (a writer's, or a
+ * guarded delete's hold), and never another row at the key. The row step of a
+ * replacing write, pinned to the id its check read: 0 means the row went while
+ * the bytes were on their way, and a row at the key with another id is
+ * somebody else's file.
  */
-export const writeFileMetadata = async (client: PortableDb, file: CatalogWrite): Promise<void> => {
-  const values = catalogRowValues(file)
-  const { filename, mimeType: baseMimeType, size, storageProvider, bucket: bucketValue } = values
-  const files = fileStorageMetadataTable()
-  // Only update a row whose recorded owner already equals the one this write
-  // asserts. Composed from `isNull` / `eq` rather than PostgreSQL's
-  // `IS NOT DISTINCT FROM` because this path must also run on SQLite, where that
-  // operator does not exist — the two-branch form says the same thing on both.
-  const ownerUnchanged = bucketValue === null ? isNull(files.bucket) : eq(files.bucket, bucketValue)
-  const written = await client
-    .insert(files)
-    .values(values)
-    .onConflictDoUpdate({
-      target: files.key,
-      // `bucket` is absent from the SET list on purpose: a write REPLACES bytes,
-      // it never MOVES an object between buckets. `uploadedById` and
-      // `generatedBy` are absent too: an overwrite never changes who the
-      // catalog records behind the object (see `byteaUploadIn`).
-      set: { filename, mimeType: baseMimeType, size, storageProvider },
-      setWhere: ownerUnchanged,
-    })
-    .returning({ key: files.key })
-  if (written.length === 0) {
-    // The conflicting row belongs to a different bucket, so the guarded update
-    // matched nothing. Not-found shaped for the same anti-enumeration reason as
-    // `byteaUploadIn` (`./bytea-upload`).
-    throw storageObjectNotFound(file.key)
-  }
-}
-
-/**
- * Delete the metadata row for any storage provider by key.
- * Returns `true` when the row was found and deleted, `false` when the key
- * does not exist in the file_storage_metadata catalog.
- *
- * Used by non-bytea providers (e.g. S3, local) to detect "file not found"
- * before issuing their own idempotent delete calls. Uses the dialect-aware
- * Drizzle query builder so it works on both PostgreSQL and SQLite (same
- * rationale as {@link writeFileMetadata}).
- */
-export const deleteFileMetadata = async (
+export const updateSettledFileMetadata = async (
   client: PortableDb,
-  key: string,
-  bucket: BucketBinding
-): Promise<boolean> => {
+  file: CatalogWrite,
+  id: string
+): Promise<number> => {
+  const { filename, mimeType, size, storageProvider, bucket, store } = catalogRowValues(file)
   const files = fileStorageMetadataTable()
-  // `eq(files.bucket, bucket)` is never true for a NULL binding, so an object
-  // with no recorded owner is refused rather than deleted (fail closed).
-  const predicate =
-    bucket === UNATTRIBUTED_BUCKET
-      ? eq(files.key, key)
-      : and(eq(files.key, key), eq(files.bucket, bucket))
-  const deleted = await client.delete(files).where(predicate).returning({ key: files.key })
-  return deleted.length > 0
+  const ownerUnchanged = bucket === null ? isNull(files.bucket) : eq(files.bucket, bucket)
+  const updated = await client
+    .update(files)
+    // The new bytes are on the store this write sent them to.
+    .set({ filename, mimeType, size, storageProvider, ...(store === null ? {} : { store }) })
+    .where(and(eq(files.id, id), eq(files.key, file.key), ownerUnchanged, notClaimed()))
+    .returning({ key: files.key })
+  return updated.length
 }
 
 /**
  * Read the catalog row for `key` from the file_storage_metadata catalog. Every
- * provider (S3, local, bytea) keeps this table in sync via {@link writeFileMetadata}
- * / `byteaUploadIn` (`./bytea-upload`), so this is the provider-agnostic source for a file's
- * content type / size / last-modified timestamp. Returns `undefined` when no
- * file is stored under `key`.
+ * provider (S3, local, bytea) keeps this table in sync (through a claim,
+ * {@link updateSettledFileMetadata}, or `byteaUploadIn` in `./bytea-upload`),
+ * so this is the provider-agnostic source for a file's content type / size /
+ * last-modified timestamp, and its row `id`, which a replacing write pins its
+ * row step to. Returns `undefined` when no file is stored under `key`.
  *
  * Uses the dialect-aware Drizzle query builder so the read is portable across
  * PostgreSQL and SQLite (the local provider — the zero-config SQLite default —
  * resolves `StorageService.getMetadata` through this path, and bun:sqlite has no
- * `db.execute()`). Same rationale as {@link writeFileMetadata}.
+ * `db.execute()`), as every catalog write here does.
  */
 export const readFileMetadata = async (
   client: PortableDb,
   key: string
 ): Promise<
   | {
+      readonly id: string
       readonly contentType: string
       readonly size: number
       readonly lastModified: string
       readonly bucket: string | null
       readonly uploadedBy: string | null
       readonly generatedBy: string | null
+      /** The store the bytes were written to; never part of an answer. */
+      readonly store: string | null
     }
   | undefined
 > => {
   const files = fileStorageMetadataTable()
   const rows = await client
     .select({
+      id: files.id,
       mimeType: files.mimeType,
       size: files.size,
       modified: files.createdAt,
       bucket: files.bucket,
       uploadedBy: files.uploadedById,
       generatedBy: files.generatedBy,
+      store: files.store,
     })
     .from(files)
     // A claim — a replacing write's row whose bytes are not stored yet — reads as absent.
@@ -366,11 +318,13 @@ export const readFileMetadata = async (
       ? row.modified.toISOString()
       : new Date(row.modified as string).toISOString()
   return {
+    id: row.id,
     contentType: row.mimeType,
     size: Number(row.size),
     lastModified: modified,
     bucket: row.bucket,
     uploadedBy: row.uploadedBy,
     generatedBy: row.generatedBy,
+    store: row.store,
   }
 }

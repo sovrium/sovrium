@@ -70,6 +70,7 @@ interface ColumnShape {
   readonly type?: string
   readonly relatedTable?: string
   readonly displayField?: string
+  readonly candidates?: unknown
 }
 
 interface TableShape {
@@ -222,15 +223,96 @@ export const collectFormUserColumns = (
   })
 }
 
+/** The roles a `user` column's `candidates` names, read structurally; none when it names none. */
+const candidateRolesOfColumn = (column: ColumnShape | undefined): readonly string[] => {
+  const { candidates } = column ?? {}
+  if (typeof candidates !== 'object' || candidates === null) return []
+  const { roles } = candidates as { readonly roles?: unknown }
+  return Array.isArray(roles)
+    ? roles.filter((role): role is string => typeof role === 'string')
+    : []
+}
+
 /**
- * The choice sets of `columns`, each offered the same `accounts` — the one
- * read of the account directory a render makes, whatever the number of user
- * fields.
+ * The candidate roles of each visible `user` field of `form` whose column
+ * names them (`candidates`), keyed by the field's submit identifier: the
+ * fields whose picker offers only the accounts holding one of those roles.
+ */
+export const collectFormUserColumnRoles = (
+  form: Readonly<FormShape>,
+  tables: ReadonlyArray<TableShape>
+): ReadonlyMap<string, readonly string[]> => {
+  const target = tables.find((table) => table.name === form.submitTo.table)
+  return new Map(
+    collectFormUserColumns(form, tables).flatMap((column) => {
+      const roles = candidateRolesOfColumn(
+        target?.fields?.find((candidate) => candidate.name === column)
+      )
+      return roles.length === 0 ? [] : [[column, roles] as const]
+    })
+  )
+}
+
+/** One account a `user` picker may offer, with the stored role its candidates are judged by. */
+export interface AccountChoice extends FormOptionItem {
+  readonly role?: string | undefined
+}
+
+/** One account as the directory read answers it: its id, its label and its stored role. */
+export interface AccountChoiceRow {
+  readonly id: string
+  readonly label: string
+  readonly role?: string
+}
+
+/** One candidate role list as a key, its order and repeats aside; `''` for the whole directory. */
+const roleListKey = (list: readonly string[] | undefined): string =>
+  list === undefined ? '' : `=${[...new Set(list)].toSorted().join('\u0000')}`
+
+/**
+ * The account reads the `user` fields of a form need, each a candidate role
+ * list or `undefined` (the whole directory): one per distinct list, so a
+ * field's candidates are read narrowed in the query and never cut off by the
+ * cap the other accounts fill.
+ */
+export const accountChoiceReads = (
+  columns: readonly string[],
+  roles: ReadonlyMap<string, readonly string[]>
+): readonly (readonly string[] | undefined)[] => {
+  const lists = columns.map((column) => roles.get(column))
+  const keys = lists.map(roleListKey)
+  return lists.filter((_, index) => keys.indexOf(keys[index] ?? '') === index)
+}
+
+/** The accounts of several reads, each once, ordered by label as one read orders them. */
+export const mergeAccountChoices = (
+  reads: readonly (readonly AccountChoiceRow[])[]
+): readonly AccountChoiceRow[] =>
+  [...new Map(reads.flat().map((row) => [row.id, row] as const)).values()].toSorted((a, b) =>
+    a.label.localeCompare(b.label)
+  )
+
+/**
+ * The choice sets of `columns`, from the account reads a render makes
+ * ({@link accountChoiceReads}): every column offered the same `accounts`,
+ * except a column with candidate `roles`, offered only the accounts holding
+ * one of them. No role leaves in a choice.
  */
 export const accountChoiceSets = (
   columns: readonly string[],
-  accounts: readonly FormOptionItem[]
-): FormOptionSets => Object.fromEntries(columns.map((column) => [column, accounts]))
+  accounts: readonly AccountChoice[],
+  roles: ReadonlyMap<string, readonly string[]> = new Map()
+): FormOptionSets =>
+  Object.fromEntries(
+    columns.map((column) => {
+      const allowed = roles.get(column)
+      const offered = accounts.filter(
+        (account) =>
+          allowed === undefined || (account.role !== undefined && allowed.includes(account.role))
+      )
+      return [column, offered.map(({ value, label }) => ({ value, label }))]
+    })
+  )
 
 /** The `valueField` a source stores — its own, or the row id. */
 export const sourceValueField = (source: Readonly<SelectOptionSource>): string =>

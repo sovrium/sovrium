@@ -60,6 +60,50 @@ export const TimelineDependencySchema = Schema.Struct({
  *       showToday: true
  * ```
  */
+/** The functions a timeline summary computes per period. */
+export const TIMELINE_SUMMARY_FUNCTIONS = [
+  'count',
+  'sum',
+  'average',
+  'min',
+  'max',
+  'range',
+  'median',
+  'utilization',
+] as const
+
+/**
+ * A timeline's summary bar: one value per period of the zoom (a day, an ISO
+ * week, a calendar month, quarter or year), over the records the reader sees
+ * whose span overlaps that period. Drawn for the whole timeline and, when the
+ * timeline is grouped, for each lane. `utilization` is the share of a lane's
+ * capacity its records take, and is drawn per lane only.
+ */
+export const TimelineSummarySchema = Schema.Struct({
+  function: Schema.Literals(TIMELINE_SUMMARY_FUNCTIONS).annotate({
+    description:
+      'count, sum, average, min, max, range or median of field over the records overlapping each period, or utilization: the share of a lane capacity they take.',
+  }),
+  field: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'The number field summed, averaged or compared. For utilization, the units a record takes on each day it runs. Needed by every function but count.',
+    })
+  ),
+  capacityField: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'For utilization: the number field holding the units a lane has on each day, often a lookup from the person the lane is grouped by.',
+    })
+  ),
+}).annotate({
+  identifier: 'TimelineSummary',
+  title: 'Timeline Summary',
+  description: 'One value per period of the zoom, for each lane and for the whole timeline',
+})
+
+export type TimelineSummary = Schema.Schema.Type<typeof TimelineSummarySchema>
+
 export const DataTimelineSchema = Schema.Struct({
   /** Field name containing the record's start date (required) */
   startField: Schema.String.pipe(
@@ -123,6 +167,30 @@ export const DataTimelineSchema = Schema.Struct({
   showDependencies: Schema.Boolean.annotate({
     description: 'Render dependency arrows between linked tasks (default false)',
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+
+  /**
+   * Draw a record whose start and end fall on the same day, or that has an end
+   * and no start, as a milestone: a diamond on its end date.
+   */
+  milestones: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        'Draws a record whose start and end fall on the same day, or that has an end and no start, as a milestone: a diamond on its end date instead of a bar.',
+      defaultNote: 'false',
+    })
+  ),
+
+  /** Mark the chain of dependencies that ends at the latest end. Needs showDependencies. */
+  criticalPath: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        'Marks the critical path among the records drawn: from the record ending last, back through each predecessor ending latest, to a record with none. Needs showDependencies.',
+      defaultNote: 'false',
+    })
+  ),
+
+  /** One summary row per lane and one for the whole timeline, a cell per period of the zoom. */
+  summary: Schema.optional(TimelineSummarySchema),
 
   /** Field name containing the dependency references (array of record IDs) */
   dependencyField: Schema.optional(

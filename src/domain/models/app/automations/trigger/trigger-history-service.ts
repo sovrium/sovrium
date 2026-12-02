@@ -21,7 +21,7 @@
 import type { TriggerHistory } from './trigger-history'
 
 /** The run statuses after which a run still goes on. */
-const UNFINISHED_RUN_STATUSES: ReadonlySet<string> = new Set([
+export const UNFINISHED_RUN_STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'queued',
   'running',
@@ -38,6 +38,9 @@ const SUCCEEDED_RUN_STATUSES: ReadonlySet<string> = new Set([
   'completed',
   'completed-with-errors',
 ])
+
+/** Whether a run in this status succeeded, in the engine's spelling or the public one. */
+export const hasRunSucceeded = (status: string): boolean => SUCCEEDED_RUN_STATUSES.has(status)
 
 /**
  * Whether a trigger keeps at most the run row of the runs it starts: a

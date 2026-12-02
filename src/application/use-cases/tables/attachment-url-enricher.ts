@@ -7,11 +7,13 @@
 
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
 import { parseJsonArrayCell, parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
+import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
+import { isPublicAttachmentBucket } from '@/domain/models/app/buckets/bucket-file-access-validation'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { signSignedUrl } from '@/domain/models/app/buckets/signed-url-service'
 import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { fieldTypeOf } from '@/domain/models/app/tables/table-lookup-service'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
 import type { App } from '@/domain/models/app'
 import type {
@@ -28,7 +30,8 @@ import type {
  *   `/api/buckets/<bucket>/signed`) and `signedUrlExpiresAt` (ISO 8601, 1 hour
  *   from now).
  * - Public buckets — either the operator-global `STORAGE_DEFAULT_ACCESS=public`
- *   or the per-bucket `public: true` flag: add a direct `url`
+ *   (except for a bucket that states a download condition, which stays
+ *   private) or the per-bucket `public: true` flag: add a direct `url`
  *   (`/api/buckets/<bucket>/files/<key>`) — no token, no expiry. `signedUrl` is
  *   intentionally NOT emitted in this mode so the spec contract (`url` must not
  *   contain `token=`) round-trips, and so the platform never mints a
@@ -47,10 +50,13 @@ import type {
  * enriched objects. Bounded by:
  *
  *   1. Only a bare STRING is promoted.
- *   2. An object with no string `key` is left untouched — enrichment is always
- *      a spread-merge, never a replace. This is what keeps a
- *      `storeMetadata: true` value (`{ filename, mimeType, size, url }`, no
- *      `key`) intact for a tables attachment upload spec.
+ *   2. Enrichment is always a spread-merge, never a replace. An object with no
+ *      string `key` gains one only from a RELATIVE `url` naming the column's
+ *      own bucket (`/api/buckets/<bucket>/files/<key>`), the link a form or a
+ *      `storeMetadata: true` column wrote; it is then signed like any key, in
+ *      a private bucket only. A link naming another bucket, an absolute URL,
+ *      or no link leaves the object untouched: a stored link never reaches
+ *      past the bucket its column declares, which is all a bare key may name.
  */
 
 /** Default signed-URL lifetime in seconds (mirrors signed-urls.ts). */
@@ -90,13 +96,6 @@ const isAttachmentObject = (
   value !== null &&
   !Array.isArray(value) &&
   typeof (value as { key?: unknown }).key === 'string'
-
-const fieldTypeOf = (
-  app: Readonly<App>,
-  tableName: string,
-  fieldName: string
-): string | undefined =>
-  findTableByName(app.tables, tableName)?.fields.find((f) => f.name === fieldName)?.type
 
 /** Per-column enrichment context, resolved once per field rather than per value. */
 interface ColumnContext {
@@ -140,6 +139,20 @@ const buildSignedDownloadUrl = (
   }
 }
 
+/**
+ * The key a link-only value names, when its `url` is the relative
+ * `/api/buckets/<bucket>/files/<key>` of the column's OWN bucket. Read by the
+ * parser the write-path reference rule reads it with, so the key signed here is
+ * the key that rule judged.
+ */
+const keyOfOwnBucketLink = (value: unknown, bucket: string): string | undefined => {
+  const url = (value as { readonly url?: unknown } | null)?.url
+  if (typeof value !== 'object' || Array.isArray(value) || typeof url !== 'string') return undefined
+  if (!url.startsWith(`/api/buckets/${bucket}/files/`)) return undefined
+  const location = parseBucketFileUrl(url)
+  return location?.bucket === bucket && location.key.length > 0 ? location.key : undefined
+}
+
 /** The URL properties merged onto an attachment value for a given storage key. */
 const urlPropsForKey = (key: string, ctx: ColumnContext): Readonly<Record<string, unknown>> =>
   ctx.isPublic ? { url: buildPublicUrl(key, ctx) } : buildSignedDownloadUrl(key, ctx)
@@ -150,6 +163,7 @@ const urlPropsForKey = (key: string, ctx: ColumnContext): Readonly<Record<string
  * - a bare storage-key string  → promoted to `{ key, ...urlProps }`
  * - an array                   → each element enriched independently
  * - an object carrying `key`   → spread-merged with the url props
+ * - a link-only object         → keyed from its own-bucket link (rule 2)
  * - anything else              → returned untouched (rule 2: never replace)
  */
 const enrichAttachmentValue = (value: unknown, ctx: ColumnContext): unknown => {
@@ -158,7 +172,8 @@ const enrichAttachmentValue = (value: unknown, ctx: ColumnContext): unknown => {
   }
   if (Array.isArray(value)) return value.map((entry) => enrichAttachmentValue(entry, ctx))
   if (isAttachmentObject(value)) return { ...value, ...urlPropsForKey(value.key, ctx) }
-  return value
+  const key = ctx.isPublic ? undefined : keyOfOwnBucketLink(value, ctx.bucket)
+  return key === undefined ? value : { ...(value as object), key, ...urlPropsForKey(key, ctx) }
 }
 
 /**
@@ -213,13 +228,17 @@ const enrichRecordAttachments = (
   const { defaultPublic } = resolveStoragePublicAccess(options.env)
   const enrichedFields = Object.fromEntries(
     Object.entries(record.fields).map(([name, value]) => {
-      const fieldType = fieldTypeOf(app, tableName, name)
+      const fieldType = fieldTypeOf(app.tables, tableName, name)
       if (fieldType === undefined || !isAttachmentFieldType(fieldType)) return [name, value]
       const bucket = resolveFieldBucket(app, tableName, name) ?? SYSTEM_BUCKET_NAME
-      // Monotone: the operator-global toggle keeps winning, and the per-bucket
-      // `public: true` flag only ever turns MORE things public — so no
-      // private-path assertion can regress.
-      const isPublic = defaultPublic || app.buckets?.find((b) => b.name === bucket)?.public === true
+      // The per-bucket `public: true` flag turns a bucket public, and the
+      // operator-global toggle turns every bucket public EXCEPT one that states
+      // a download condition: that bucket's condition overrides the toggle, so
+      // its attachments are always signed and judged for their reader.
+      const isPublic = isPublicAttachmentBucket(
+        app.buckets?.find((b) => b.name === bucket),
+        defaultPublic
+      )
       return [
         name,
         enrichField(value, fieldType, {

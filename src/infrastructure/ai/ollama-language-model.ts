@@ -17,10 +17,10 @@
  * line, the last one carrying `done: true` and the token counts. A buffered
  * call sends `stream: false` and reads the one object back.
  *
- * The body is `model`, `messages`, `stream`, `options.temperature`, and `tools`
- * when the call advertises any. Requests go through the bounded `HttpClient` of
- * [internal ref] D5: a header deadline, the egress retry schedule for a buffered call,
- * never a retry for a streamed one.
+ * The body is `model`, `messages`, `stream`, `options` (temperature, and the
+ * answer cap as `num_predict`), and `tools` when the call advertises any.
+ * Requests go through the bounded `HttpClient` of [internal ref] D5: a header
+ * deadline, the egress retry schedule for a buffered call, never for a stream.
  */
 
 import { Context, Effect, Stream } from 'effect'
@@ -37,6 +37,7 @@ import type { HttpClientError, HttpClientResponse } from 'effect/http'
 export interface OllamaCallSettings {
   readonly model: string
   readonly temperature: number
+  readonly maxTokens: number // the answer cap, sent as `options.num_predict`
 }
 
 /**
@@ -55,6 +56,7 @@ export interface OllamaConnection {
   readonly apiKey: string | undefined
   readonly defaultModel: string
   readonly defaultTemperature: number
+  readonly defaultMaxTokens: number // the answer cap of a call with no settings in scope
 }
 
 interface OllamaToolCall {
@@ -309,7 +311,7 @@ const requestBody = (
     model: settings.model,
     messages: toOllamaMessages(options.prompt),
     stream,
-    options: { temperature: settings.temperature },
+    options: { temperature: settings.temperature, num_predict: settings.maxTokens },
     ...(tools !== undefined && { tools }),
   }
 }
@@ -328,6 +330,7 @@ const sendChat = (
     const settings = (yield* Effect.service(OllamaCallConfig)) ?? {
       model: conn.defaultModel,
       temperature: conn.defaultTemperature,
+      maxTokens: conn.defaultMaxTokens,
     }
     const request = HttpClientRequest.post(`${conn.baseUrl.replace(/\/+$/, '')}/api/chat`).pipe(
       HttpClientRequest.bodyJsonUnsafe(requestBody(call.options, settings, call.stream)),

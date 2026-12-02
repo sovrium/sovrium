@@ -13,9 +13,10 @@
  * `rawProps._recordValue` and the bound table name as `rawProps._recordTable`.
  * This renderer looks up the field's DECLARED type from `config.tables` and
  * dispatches:
- *   - `rich-text` → stored HTML sanitized via the canonical `sanitizeRichTextHTML`
- *     (security rule S2 — the SINGLE sanitiser, never add a second) and rendered
- *     as real elements via `dangerouslySetInnerHTML` (mirrors the `text`
+ *   - `rich-text` → stored HTML sanitized by the canonical sanitizer's record
+ *     profile (`sanitizeRichTextHTML` with `profile: 'record'`, security rule
+ *     S2 — the SINGLE sanitiser, never add a second), rendered as real
+ *     elements via `dangerouslySetInnerHTML` (mirrors the `text`
  *     `format: 'markdown'` sanitise→inject branch in `text-components.tsx`).
  *   - attachment family (`attachment` / `single-attachment` / `multiple-attachments`)
  *     → a read-only list of `<a>` download links (file name + url).
@@ -137,7 +138,9 @@ function renderRichText(
   parts: PartClassMap | undefined
 ): ReactElement {
   const safeHtml =
-    typeof value === 'string' ? applyProsePartClasses(sanitizeRichTextHTML(value), parts) : ''
+    typeof value === 'string'
+      ? applyProsePartClasses(sanitizeRichTextHTML(value, { profile: 'record' }), parts)
+      : ''
   return (
     <div
       id={chrome.id}
@@ -145,7 +148,7 @@ function renderRichText(
       data-testid={chrome.testId}
       data-component="record-field"
       data-component-type="record-field"
-      // eslint-disable-next-line sovrium/require-sanitized-html -- sanitizeRichTextHTML output; applyProsePartClasses only adds escaped class and data-part attributes
+      // eslint-disable-next-line sovrium/require-sanitized-html -- sanitizeRichTextHTML output (its record profile); applyProsePartClasses only adds escaped class and data-part attributes
       dangerouslySetInnerHTML={{ __html: safeHtml }}
     />
   )

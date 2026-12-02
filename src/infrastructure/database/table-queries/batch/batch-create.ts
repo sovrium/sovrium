@@ -22,10 +22,18 @@ import {
 } from './batch-helpers'
 import type { BatchCreateLink } from '@/application/ports/repositories/tables/batch-repository'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { ValidationError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
+
+/** What a batch create writes beside its rows: links, accounts, the columns it seals. */
+interface BatchCreateWritten {
+  readonly links?: readonly (readonly BatchCreateLink[])[] | undefined
+  readonly accounts?: readonly AccountReference[]
+  readonly encrypted: EncryptedColumns
+}
 
 /** Message used for BOTH the per-record and the whole-transaction failure wrap. */
 const batchCreateFailure = (tableName: string): string =>
@@ -77,6 +85,8 @@ function settleCreatedRecords(
   createdRecords: readonly Record<string, unknown>[]
 ): Effect.Effect<void> {
   return Effect.gen(function* () {
+    // Reported first: its table moves before anything else runs after the commit.
+    yield* reportCommittedRows(insertedRowChanges(tableName)(createdRecords))
     yield* Effect.forEach(createdRecords, (record) =>
       logActivity(db, {
         session,
@@ -86,7 +96,6 @@ function settleCreatedRecords(
         changes: { after: record },
       })
     ).pipe(Effect.asVoid)
-    yield* reportCommittedRows(insertedRowChanges(tableName)(createdRecords))
   })
 }
 
@@ -136,10 +145,7 @@ export const batchCreateRecords =
     session: Readonly<Session>,
     tableName: string,
     recordsData: readonly Record<string, unknown>[],
-    written: {
-      readonly links?: readonly (readonly BatchCreateLink[])[] | undefined
-      readonly accounts?: readonly AccountReference[]
-    } = {}
+    written: BatchCreateWritten
   ): Effect.Effect<readonly Record<string, unknown>[], DatabaseError | ValidationError> =>
     Effect.gen(function* () {
       const onFailure = wrapDatabaseErrorWithValidation(batchCreateFailure(tableName))
@@ -174,8 +180,9 @@ export const batchCreateRecords =
 
             // Sequential (Effect.forEach's default): one record at a time inside
             // the transaction, collected in order.
+            const encoding = { arrayColumnTypes, encrypted: written.encrypted }
             const created = yield* Effect.forEach(rows, (fields, index) =>
-              createSingleRecordInBatch(on, tableName, fields, arrayColumnTypes).pipe(
+              createSingleRecordInBatch(on, tableName, fields, encoding).pipe(
                 Effect.tap((record) =>
                   record === undefined
                     ? Effect.void

@@ -1,0 +1,54 @@
+# The team's to-do list. An automation adds "Prepare the interview with …"
+# for the interviewer when a candidate reaches Interview
+# (config/automations/prepare-the-interview.yaml); anyone may add their own.
+id: 10
+name: tasks
+label: Task
+labelPlural: Tasks
+fields:
+  - id: 1
+    name: title
+    label: Task
+    type: single-line-text
+    required: true
+  - id: 2
+    name: assignee
+    label: Assigned to
+    type: user
+  - id: 3
+    name: candidate
+    label: Candidate
+    type: relationship
+    relatedTable: candidates
+    relationType: many-to-one
+    displayField: full_name
+  - id: 4
+    name: due
+    label: Due
+    type: date
+  - id: 5
+    name: done
+    label: Done
+    type: checkbox
+  - id: 6
+    name: added
+    label: Added
+    type: created-at
+views:
+  - id: open_tasks
+    name: To do
+    isDefault: true
+    filters:
+      and:
+        - { field: done, operator: equals, value: false }
+    sorts:
+      - { field: due, direction: asc }
+  - id: all_tasks
+    name: All tasks
+    sorts:
+      - { field: added, direction: desc }
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

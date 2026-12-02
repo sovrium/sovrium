@@ -73,10 +73,7 @@ export const entry = defineLibraryEntry({
           grid(
             [1, 2, 3, 4, 5, 6].map((index) =>
               stack(
-                [
-                  itemTitle(`[Question ${index}]`),
-                  body('[Answer in two sentences at most.]', 'text-sm sm:text-md'),
-                ],
+                [itemTitle(`[Question ${index}]`), body('[Answer in two sentences at most.]')],
                 'gap-2'
               )
             ),

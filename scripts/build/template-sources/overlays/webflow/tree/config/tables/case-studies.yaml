@@ -1,0 +1,123 @@
+# The studio's work, one record per client. The work page lists them and each
+# one has its own page at /work/<slug>. A case study is public as soon as it
+# is in the table; untick Featured to keep it off the home page only.
+id: 4
+name: case_studies
+label: Case study
+labelPlural: Case studies
+fields:
+  - id: 1
+    name: client
+    label: Client
+    type: single-line-text
+    required: true
+  # The case study's address: /work/<slug>.
+  - id: 2
+    name: slug
+    label: Slug
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 3
+    name: industry
+    label: Industry
+    type: single-select
+    required: true
+    options:
+      - Transport
+      - Health
+      - Retail
+  # The outcome in one line, with its number when there is one.
+  - id: 4
+    name: result
+    label: Result
+    type: single-line-text
+    required: true
+  - id: 5
+    name: summary
+    label: Summary
+    type: long-text
+    required: true
+  - id: 6
+    name: body
+    label: Story
+    type: rich-text
+    required: true
+    toolbar: [bold, italic, link, heading, list, blockquote, image]
+  - id: 7
+    name: cover
+    label: Cover
+    type: single-attachment
+    bucket: images
+    allowedFileTypes: [image/png, image/jpeg, image/webp, image/avif]
+  # The client's own colour, written `#rrggbb`. Shown as text on the page: the
+  # site keeps its one accent.
+  - id: 8
+    name: brand_colour
+    label: Client colour
+    type: single-line-text
+  # A featured case study is one of the three on the home page.
+  - id: 9
+    name: featured
+    label: Featured
+    type: checkbox
+    default: false
+  - id: 10
+    name: year
+    label: Year
+    type: integer
+  - id: 11
+    name: cover_url
+    label: Cover address
+    type: formula
+    formula: "CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END"
+    resultType: string
+
+  - id: 13
+    name: result_fr
+    label: French result
+    description: Shown on the French pages.
+    type: single-line-text
+  - id: 14
+    name: summary_fr
+    label: French summary
+    description: Shown on the French pages.
+    type: long-text
+  # Whether the French pages list this item. Off until its French version is
+  # written, so a French page never shows English in its place.
+  - id: 12
+    name: in_french
+    label: Shown in French
+    description: 'Tick once the French fields are filled: until then this stays off the French pages.'
+    type: checkbox
+    default: false
+views:
+  - id: case_studies_all
+    name: All case studies
+    isDefault: true
+    sorts:
+      - { field: year, direction: desc }
+  - id: case_studies_by_industry
+    name: By industry
+    sorts:
+      - { field: year, direction: desc }
+    groupBy:
+      field: industry
+
+permissions:
+  read: all
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]
+
+# What an AI client reaches over MCP (the operator turns the server on with
+# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
+# with her role, so a visitor's rules still hold.
+aiAccess:
+  description: >-
+    The studio's case studies, one per client, with the result and the
+    story. Use this when the user asks what the studio did for a client or
+    in an industry.
+  operations:
+    - read
+    - list

@@ -35,6 +35,7 @@ import {
   streamGenericChatTurn,
 } from '@/presentation/api/agents/chat-turn-run'
 import { chainAiConversationRoutes } from '@/presentation/api/agents/conversations-routes'
+import { memberAllowanceRefusal } from '@/presentation/api/agents/member-allowance-gate'
 import {
   createAiAnonRateLimit,
   type AiAnonRateLimit,
@@ -153,7 +154,7 @@ const agentTurnInput = (base: TurnBase, scope: AgentTurnScope): ChatTurnInput =>
 const resolveAgentTurnScope = (c: Context, app: App, agentName: string) =>
   isSystemAgentName(agentName)
     ? Effect.gen(function* () {
-        const principal = yield* resolveUserPrincipal(c)
+        const principal = yield* resolveUserPrincipal(c, app)
         const readable = yield* toToolCallTables(app, principal.reader)
         const scope: AgentTurnScope = {
           ...principal,
@@ -182,6 +183,8 @@ export const agentBoundChatTurn = (c: Context, app: App, req: AgentBoundRequest)
   Effect.gen(function* () {
     const scope = yield* resolveAgentTurnScope(c, app, req.agentName)
     if (scope === undefined) return agentNotDeclared(c, req.agentName)
+    const overAllowance = yield* memberAllowanceRefusal(c, app, req.agentName)
+    if (overAllowance !== undefined) return overAllowance
     const actorName = getSessionContext(c)?.userId ?? 'anonymous'
     return yield* answerChatTurn(c, agentTurnInput({ ...req, actorName, app }, scope))
   })
@@ -196,7 +199,7 @@ const genericChatTurn = (
     const { parsed, rateLimit } = turn
     // The acting user's role drives table RBAC and the per-request context,
     // rebuilt every turn from her current reach.
-    const principal = yield* resolveUserPrincipal(c)
+    const principal = yield* resolveUserPrincipal(c, base.app)
     const systemPrompt = yield* buildChatContextPrompt(base.app, principal, parsed.pageContext)
     return yield* answerChatTurn(
       c,
@@ -292,6 +295,9 @@ const streamTurn = (
     }
     const scope = yield* resolveAgentTurnScope(c, app, parsed.agent)
     if (scope === undefined) return agentNotDeclared(c, parsed.agent)
+    // Past her allowance on the agent, the member is answered before the provider is called.
+    const overAllowance = yield* memberAllowanceRefusal(c, app, parsed.agent)
+    if (overAllowance !== undefined) return overAllowance
     return yield* streamAgentChatTurn(c, handle, agentTurnInput(base, scope), parsed.parentId)
   })
 

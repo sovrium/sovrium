@@ -132,6 +132,7 @@ export const validateExecuteSignature = (entry: CodeActionEntry): TSValidationEr
   const baseError = {
     automationId: entry.automationId,
     actionIndex: entry.actionIndex,
+    ...(entry.readModel === true ? { readModel: true as const } : {}),
     file: '<code-action-body>',
     line: lineAndChar.line + 1,
     column: lineAndChar.character + 1,

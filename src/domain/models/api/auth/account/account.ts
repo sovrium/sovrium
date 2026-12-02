@@ -10,12 +10,21 @@ import { email, looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { transformed } from '@/domain/kernel/config-parsing/transform'
 import { isIssuedAvatarUrl } from '@/domain/models/app/auth/avatar-url'
+import { accountExportInboundEmailsField } from '../../automations/ingest/inbound-email'
 import { timestampSchema } from '../../common'
 import { signatureIdentitySchema } from '../../signatures/common'
+import { viewStateSchema } from '../../tables/view-state'
 import {
+  accountExportAccessRequestsField,
+  accountExportAiFactSchema,
+  accountExportAiMemberUsageSchema,
+  accountExportApprovalAnswersField,
+  accountExportFormClockSchema,
+  accountExportHeldElsewhereField,
   accountExportNotificationPreferenceSchema,
   accountExportNotificationSchema,
   accountExportReadStateSchema,
+  accountExportRecordSharesField,
 } from './export'
 
 /**
@@ -42,7 +51,7 @@ import {
 export const accountExportProfileSchema = Schema.Struct({
   ...Schema.Struct({
     id: Schema.String.annotate({ description: 'Unique user identifier' }),
-    email: email({ description: 'User email address' }),
+    email: Schema.NullOr(email({ description: 'Email address, or null when there is none' })),
     name: Schema.NullOr(Schema.String.annotate({ description: 'User display name' })),
     image: transformed(Schema.NullOr(Schema.String), Schema.NullOr(Schema.String), (value) =>
       // `null` is this field's wire contract (`Schema.NullOr` above);
@@ -65,11 +74,7 @@ export const accountExportProfileSchema = Schema.Struct({
     // already reads `auth.user` as exported, so a new column cannot grow that
     // map — the reason to declare the field here is completeness, not the gate.
     //
-    // REQUIRED and nullable, like `name` and `image` beside it. It was declared
-    // optional while the column did not yet exist, so the published OpenAPI
-    // document would not advertise a field the binary did not return; the column,
-    // the `buildExportPayload` line and this tightening landed together, which is
-    // what the three being one contract meant.
+    // REQUIRED and nullable, like `name` and `image` beside it.
     language: Schema.NullOr(
       Schema.String.annotate({
         description:
@@ -86,6 +91,28 @@ export const accountExportProfileSchema = Schema.Struct({
     notifyWeeklyDigest: Schema.Boolean.annotate({
       description: 'Whether this account receives the weekly summary email',
     }),
+    // The values an administrator set on the account (`auth.attributes`):
+    // personal data on the caller's row, so the access right covers them.
+    attributes: Schema.optional(
+      Schema.Record(
+        Schema.String,
+        Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])
+      ).annotate({
+        description: 'The values an administrator set on this account, by attribute name',
+      })
+    ),
+    // A number confirmed by a texted code: personal data on the caller's row.
+    phoneNumber: Schema.optional(
+      Schema.String.annotate({ description: 'The phone number confirmed on this account' })
+    ),
+    walletAddresses: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          chain: Schema.Literals(['ethereum', 'solana']).annotate({ description: 'The chain' }),
+          address: Schema.String.annotate({ description: 'Lower-case hex, or base58 for Solana' }),
+        })
+      ).annotate({ description: 'The wallet addresses this account signs in with' })
+    ),
   }).fields,
   ...timestampSchema.fields,
 }).annotate({ identifier: 'AccountExportProfile' })
@@ -148,6 +175,12 @@ export const accountExportRecordSchema = Schema.Struct({
     fields: Schema.Record(Schema.String, Schema.Unknown).annotate({
       description: 'Record field values keyed by field name',
     }),
+    proposals: optionalField(
+      Schema.Record(Schema.String, Schema.String).annotate({
+        description:
+          'The waiting proposals of the record’s reviewed AI fields, as text keyed by field name, for the fields the caller may read with every one of their source fields. Omitted when there is none',
+      })
+    ),
   }).fields,
   ...timestampSchema.fields,
 }).annotate({ identifier: 'AccountExportRecord' })
@@ -314,23 +347,6 @@ export const accountExportAiConversationSchema = Schema.Struct({
 }).annotate({ identifier: 'AccountExportAiConversation' })
 
 /**
- * Account export — one fact an agent remembers about the caller
- *
- * A `system.ai_facts` row whose `user_id` is the caller: the long-term memory
- * an agent inferred about them, which is personal data by construction. The
- * row's `metadata` is the store's own bookkeeping and is left out.
- */
-export const accountExportAiFactSchema = Schema.Struct({
-  id: Schema.String.annotate({ description: 'Fact identifier' }),
-  namespace: Schema.String.annotate({
-    description: 'The memory namespace the agent keeps the fact in',
-  }),
-  agentName: Schema.String.annotate({ description: 'The agent that remembers the fact' }),
-  fact: Schema.String.annotate({ description: 'The fact, as the agent stored it' }),
-  learnedAt: looseIsoDateTime({ description: 'ISO 8601 timestamp the fact was stored' }),
-}).annotate({ identifier: 'AccountExportAiFact' })
-
-/**
  * Account export — one entry of the AI activity feed that names the caller
  *
  * A `system.ai_activity_logs` row that names the caller — as its actor, by user
@@ -443,6 +459,17 @@ export const accountExportRecentItemSchema = Schema.Struct({
   }),
 }).annotate({ identifier: 'AccountExportRecentItem' })
 
+/** Account export — one grid arrangement the caller keeps (a `system.user_view_state` row). */
+export const accountExportViewStateSchema = Schema.Struct({
+  key: Schema.String.annotate({
+    description: 'The grid: its page path and id, `<page path>#<grid id>`',
+  }),
+  state: viewStateSchema,
+  updatedAt: looseIsoDateTime({
+    description: 'ISO 8601 timestamp the arrangement was last stored',
+  }),
+}).annotate({ identifier: 'AccountExportViewState' })
+
 /**
  * Account export — one mailing list the caller's address is suppressed from
  *
@@ -537,7 +564,8 @@ export const accountExportResponseSchema = Schema.Struct({
     description: "The caller's linked accounts, with all secret material omitted",
   }),
   authoredRecords: Schema.Array(accountExportRecordSchema).annotate({
-    description: 'Every table record the caller authored (created_by = caller)',
+    description:
+      "Every table record that is the caller's: one she created, or one a person field she cannot be removed from names her in",
   }),
   formSubmissions: Schema.Array(accountExportFormSubmissionSchema).annotate({
     description: 'Every form submission the caller made (submitter_user_id = caller)',
@@ -549,11 +577,15 @@ export const accountExportResponseSchema = Schema.Struct({
   aiChatAttachments: Schema.Array(accountExportChatAttachmentSchema).annotate({
     description: 'Every file the caller attached to a chat, oldest first',
   }),
+  inboundEmails: accountExportInboundEmailsField,
   aiConversations: Schema.Array(accountExportAiConversationSchema).annotate({
     description: 'Every AI conversation the caller held, with its messages, newest first',
   }),
   aiFacts: Schema.Array(accountExportAiFactSchema).annotate({
     description: 'Every fact an agent remembers about the caller, newest first',
+  }),
+  aiMemberUsage: Schema.Array(accountExportAiMemberUsageSchema).annotate({
+    description: 'What the caller spent with each agent in each allowance period, newest first',
   }),
   aiActivity: Schema.Array(accountExportAiActivityEntrySchema).annotate({
     description:
@@ -572,8 +604,14 @@ export const accountExportResponseSchema = Schema.Struct({
   recentItems: Schema.Array(accountExportRecentItemSchema).annotate({
     description: 'Every record or page the caller opened recently, most recent first',
   }),
+  viewStates: Schema.Array(accountExportViewStateSchema).annotate({
+    description: 'Every grid arrangement the caller keeps, one per grid',
+  }),
   readState: Schema.Array(accountExportReadStateSchema).annotate({
     description: 'How far the caller has read each parent record that keeps read state',
+  }),
+  formClocks: Schema.Array(accountExportFormClockSchema).annotate({
+    description: 'When the caller first opened each timed form she has not sent yet',
   }),
   presence: Schema.Struct({
     lastSeen: Schema.NullOr(
@@ -593,148 +631,11 @@ export const accountExportResponseSchema = Schema.Struct({
   signatures: Schema.Array(accountExportSignatureSchema).annotate({
     description: 'Every signature the caller gave from her account, oldest first',
   }),
+  accessRequests: accountExportAccessRequestsField,
+  approvalAnswers: accountExportApprovalAnswersField,
+  heldElsewhere: accountExportHeldElsewhereField,
+  recordShares: accountExportRecordSharesField,
 }).annotate({ identifier: 'AccountExportResponse' })
-
-// ============================================================================
-// Account Deletion Schemas
-// ============================================================================
-
-/**
- * Account delete — confirm request shape
- *
- * `{ confirm: true }` schedules the account for erasure. The literal-`true`
- * requirement is an explicit anti-fat-finger confirmation.
- */
-export const accountDeleteConfirmRequestSchema = Schema.Struct({
-  confirm: Schema.Literal(true).annotate({
-    description: 'Explicit confirmation that the account should be scheduled for erasure',
-  }),
-}).annotate({ identifier: 'AccountDeleteConfirmRequest' })
-
-/**
- * Account delete — cancel request shape
- *
- * `{ cancel: true }` cancels a pending erasure during the grace window.
- */
-export const accountDeleteCancelRequestSchema = Schema.Struct({
-  cancel: Schema.Literal(true).annotate({
-    description: 'Explicit request to cancel a pending account erasure',
-  }),
-}).annotate({ identifier: 'AccountDeleteCancelRequest' })
-
-/**
- * Account delete request schema
- *
- * Body of `POST /api/account/delete`. A discriminated union — exactly one of a
- * confirm-shape or a cancel-shape. A body matching neither is rejected `400`.
- */
-export const accountDeleteRequestSchema = Schema.Union([
-  accountDeleteConfirmRequestSchema,
-  accountDeleteCancelRequestSchema,
-]).annotate({ identifier: 'AccountDeleteRequest' })
-
-/**
- * Account delete — scheduled response shape
- *
- * Returned `202 Accepted` when `{ confirm: true }` schedules an erasure.
- */
-export const accountDeleteScheduledResponseSchema = Schema.Struct({
-  status: Schema.Literal('scheduled').annotate({ description: 'Erasure has been scheduled' }),
-  scheduledErasureAt: looseIsoDateTime({
-    description: 'ISO 8601 timestamp the account will be hard-deleted (now + grace period)',
-  }),
-  gracePeriodDays: Schema.Literal(7).annotate({
-    description: 'Number of days the erasure can still be cancelled',
-  }),
-  cancellable: Schema.Literal(true).annotate({
-    description: 'Whether the scheduled erasure can still be cancelled',
-  }),
-}).annotate({ identifier: 'AccountDeleteScheduledResponse' })
-
-/**
- * Account delete — cancelled response shape
- *
- * Returned `200 OK` when `{ cancel: true }` clears a pending erasure.
- */
-export const accountDeleteCancelledResponseSchema = Schema.Struct({
-  status: Schema.Literal('cancelled').annotate({
-    description: 'A pending erasure has been cancelled',
-  }),
-}).annotate({ identifier: 'AccountDeleteCancelledResponse' })
-
-/**
- * Account delete response schema
- *
- * Response of `POST /api/account/delete` — a union of the scheduled (`202`) and
- * cancelled (`200`) response shapes.
- */
-export const accountDeleteResponseSchema = Schema.Union([
-  accountDeleteScheduledResponseSchema,
-  accountDeleteCancelledResponseSchema,
-]).annotate({ identifier: 'AccountDeleteResponse' })
-
-// ============================================================================
-// Pending-Erasure Read Schemas
-// ============================================================================
-
-/**
- * Pending-erasure — one item
- *
- * The caller's OWN scheduled erasure, surfaced by `GET
- * /api/account/pending-erasure`. There is exactly one item while an erasure is
- * scheduled (`scheduledErasureAt` is set on the `auth.user` row), and the
- * collection is empty otherwise. The shape is a rows envelope so a `table`
- * can bind to it via `dataSource.system` and re-query it on `onSuccess.refetch`
- * (the GDPR pending-erasure list the consoles-as-config conversion needs).
- *
- * `requestedAt` is DERIVED, not stored: scheduling always sets
- * `scheduledErasureAt = requestedAt + gracePeriodDays`, so the request moment is
- * recovered as `scheduledErasureAt − gracePeriodDays` (the `auth.user` table
- * carries no separate request-timestamp column).
- *
- * `email` is the caller's OWN address. The pending erasure is always the
- * requester's own account (the read is session-bound — there is no client-supplied
- * id), so surfacing it is not a PII leak; it lets the GDPR pending-erasure
- * data-table bind a `{ field: 'email' }` column that names whose account is on its
- * way out.
- */
-export const accountPendingErasureItemSchema = Schema.Struct({
-  id: Schema.String.annotate({
-    description:
-      "The caller's user id: a stable row id so a table system binding (idKey) and refetch can key off it",
-  }),
-  email: email({
-    description:
-      "The caller's OWN email address. It is session-bound (not a PII leak), so the pending-erasure table can render whose account is scheduled for erasure",
-  }),
-  scheduledErasureAt: looseIsoDateTime({
-    description:
-      'ISO 8601: when the account will be hard-deleted (end of the grace window); the date a relative-time column renders as "dans N j"',
-  }),
-  requestedAt: looseIsoDateTime({
-    description: 'ISO 8601: when the erasure was requested (scheduledErasureAt − gracePeriodDays)',
-  }),
-  gracePeriodDays: Schema.Literal(7).annotate({
-    description: 'Number of days the erasure can still be cancelled before it is purged',
-  }),
-}).annotate({ identifier: 'AccountPendingErasureItem' })
-
-/**
- * Pending-erasure response schema
- *
- * Body of `GET /api/account/pending-erasure` — the caller's OWN pending erasure
- * as a `{ items }` rows envelope. Exactly one item while an erasure is scheduled;
- * an empty `items` array once it is cancelled (or was never scheduled). The
- * endpoint is session-bound (no client-supplied id → no enumeration surface);
- * an unauthenticated request is rejected `401` (the same `unauthorized` envelope
- * as the sibling export/delete handlers), never leaking another caller's state.
- */
-export const accountPendingErasureResponseSchema = Schema.Struct({
-  items: Schema.Array(accountPendingErasureItemSchema).annotate({
-    description:
-      "The caller's OWN pending erasure: exactly one item while scheduled, empty once cancelled or never requested",
-  }),
-}).annotate({ identifier: 'AccountPendingErasureResponse' })
 
 // ============================================================================
 // TypeScript Types
@@ -746,9 +647,6 @@ export type AccountExportLinkedAccount = typeof accountExportLinkedAccountSchema
 export type AccountExportRecord = typeof accountExportRecordSchema.Type
 export type AccountExportFormSubmission = typeof accountExportFormSubmissionSchema.Type
 export type AccountExportResponse = typeof accountExportResponseSchema.Type
-export type AccountDeleteConfirmRequest = typeof accountDeleteConfirmRequestSchema.Type
-export type AccountDeleteCancelRequest = typeof accountDeleteCancelRequestSchema.Type
-export type AccountDeleteRequest = typeof accountDeleteRequestSchema.Type
 /**
  * `POST /api/account/avatar` (HTTP 201): the caller's profile image, set.
  */
@@ -770,12 +668,7 @@ export const activityRetentionResponseSchema = Schema.Struct({
   ),
 })
 
-export type AccountDeleteScheduledResponse = typeof accountDeleteScheduledResponseSchema.Type
-export type AccountDeleteCancelledResponse = typeof accountDeleteCancelledResponseSchema.Type
-export type AccountDeleteResponse = typeof accountDeleteResponseSchema.Type
-export type AccountPendingErasureItem = typeof accountPendingErasureItemSchema.Type
-export type AccountPendingErasureResponse = typeof accountPendingErasureResponseSchema.Type
-
+export * from './deletion'
 export * from './lists'
 
 export type AccountExportSignature = typeof accountExportSignatureSchema.Type

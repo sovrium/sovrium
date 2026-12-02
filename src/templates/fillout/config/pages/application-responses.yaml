@@ -1,0 +1,89 @@
+# Every application, newest first, as a grid with a column per question. The
+# views put the best fit first, or group the applications by role or by the
+# source their link carried; a row opens the whole application in its drawer.
+#
+# The page sits at /<table>, the path `sovrium import --pages` gives a table's
+# page, so the responses of a form brought in later get a page of the same
+# shape at their own /<form>_responses.
+name: application-responses
+path: /application_responses
+access:
+  require: [admin, member, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Applications · Harbor & Co
+  description: Every application sent through the public form, a column per question.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Applications
+              # Prints every application, one to a page, with every answer: the
+              # browser prints it or saves it as a PDF for an interview folder.
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Application actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: button
+                    content: Print applications
+                    variant: outline
+                    size: sm
+                    action:
+                      {
+                        action: openPrint,
+                        table: application_responses,
+                        layout: records,
+                        onePerPage: true,
+                      }
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: application-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: application_responses
+                  bindTo: application-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: role, label: Role }
+                  - { field: availability, label: Availability }
+                  - { field: years_experience, label: Years }
+                  - { field: fit_score, label: Fit score }
+                  - { field: cv, label: CV }
+                  - { field: source, label: Source }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: full_name, function: count, label: Applications }
+                  - { field: years_experience, function: avg, label: Average }
+                  - { field: fit_score, function: avg, label: Average }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: application_responses-record
+                emptyMessage: No applications yet.
+                emptyDescription: Share an opening's link, such as /forms/application?role=Barista; every application lands here.
+                noMatchMessage: No applications match these filters.
+              - $ref: ./_application_responses-record.yaml

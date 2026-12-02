@@ -31,6 +31,8 @@
  */
 
 import { Effect } from 'effect'
+import { afterCommit } from '@/application/ports/contracts/after-commit'
+import { refinementRequesterOf } from '@/application/ports/contracts/refinement-requester'
 import { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import { signalAiComputeWritePhase } from '@/application/use-cases/ai/enqueue-refinement'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
@@ -39,7 +41,7 @@ import { applyAiComputeBaseline } from '@/domain/models/app/tables/ai-compute-ap
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { authorizeBusinessRules } from './permissions/business-rule-gate'
 import { storedRowOf } from './record-stored-row'
-import { deliverRecordWebhooks, withRecordWebhooks } from './record-webhook-outbox'
+import { asRecordWrite, deliverRecordWebhooks } from './record-webhook-outbox'
 import { checkedWriteValues } from './record-write-values'
 import { createRecordProgram } from './write-record-programs'
 import type { LinkReader } from './linked-row-visibility'
@@ -164,16 +166,21 @@ export function orchestrateRecordCreate<E, R, RD = never, RA = never>(
     yield* steps.authorizeRules(input.fields)
     const written = yield* steps.write(mergeCreateAiBaseline(input, input.fields, input.isSqlite))
     const record = written.value
-    yield* steps.dispatchAutomations({
-      app,
-      tableName,
-      event: 'create',
-      record: { ...input.triggerValues, ...storedRowOf(record) },
-      userId: input.userId,
-      ...(input.requester === undefined ? {} : { requester: input.requester }),
-    })
-    yield* steps.deliverWebhooks(written.deliveryIds)
-    yield* steps.signalAiCompute(record)
+    // Started once the write committed: at once, or after the enclosing unit's commit.
+    yield* afterCommit(
+      Effect.gen(function* () {
+        yield* steps.dispatchAutomations({
+          app,
+          tableName,
+          event: 'create',
+          record: { ...input.triggerValues, ...storedRowOf(record) },
+          userId: input.userId,
+          ...(input.requester === undefined ? {} : { requester: input.requester }),
+        })
+        yield* steps.deliverWebhooks(written.deliveryIds)
+        yield* steps.signalAiCompute(record)
+      })
+    )
     return record
   }).pipe(Effect.withSpan('tables.orchestrate-record-create', { attributes: { tableName } }))
 }
@@ -218,6 +225,8 @@ function createCheckedRecord<RA>(
   const { session, app, tableName } = input
   // A signed-out visitor's row is written as the system: no person made it.
   const requester = recordWriteRequester((input.writer ?? session).userId, input.userRole)
+  // A signed-out visitor is written as the system, yet her refinements count as the visitors' share.
+  const refinementRequester = refinementRequesterOf(session.userId, requester?.id)
   return orchestrateRecordCreate<
     | Effect.Error<ReturnType<typeof createRecordProgram>>
     | Effect.Error<ReturnType<typeof authorizeBusinessRules>>,
@@ -241,7 +250,7 @@ function createCheckedRecord<RA>(
           ...(input.userGroups === undefined ? {} : { userGroups: input.userGroups }),
           ...(input.origin === undefined ? {} : { origin: input.origin }),
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
-        }).pipe(withRecordWebhooks(app, tableName)),
+        }).pipe(asRecordWrite(app, tableName, refinementRequester, { incoming: input.fields })),
       dispatchAutomations,
       deliverWebhooks: (deliveryIds) => deliverRecordWebhooks(app, deliveryIds, input.deliveryMode),
       // In the tracked background: the enqueue and its status writes outlive
@@ -259,6 +268,7 @@ function createCheckedRecord<RA>(
             // The incoming map for override detection is the caller's own, pre-baseline.
             incoming: input.fields,
             record: record.fields,
+            requesterId: refinementRequester,
           })
         ),
     }

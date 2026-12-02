@@ -48,10 +48,32 @@ const liftOne = <T>(item: T, fallback: string): T => {
   return { ...item, confirm: message }
 }
 
-/** Each item of an action list, with its action's own confirmation lifted onto it. */
+/**
+ * An awaited `automation` action's words for a press answered `202`, its run
+ * still going past the request (`action.startedInBackground`), stamped on the
+ * action in the page language as a page button carries them in its
+ * `data-on-started-message`: the grid reads them rather than holding a copy.
+ */
+const withStartedWords = <T>(item: T, page: PageLanguage): T => {
+  const { action } = item as ConfirmBearer
+  if (typeof action !== 'object' || action === null) return item
+  const own = action as { readonly type?: unknown; readonly await?: unknown }
+  if (own.type !== 'automation' || own.await !== true) return item
+  const startedMessage = resolveInterpreterString(
+    'action.startedInBackground',
+    page.currentLang,
+    page.languages
+  )
+  return { ...item, action: { ...own, startedMessage } }
+}
+
+/**
+ * Each item of an action list, with its action's own confirmation lifted onto
+ * it, and an awaited automation's words for a run that goes on in the background.
+ */
 export const liftActionConfirms = <T>(items: T, page: PageLanguage): T =>
   (Array.isArray(items)
-    ? items.map((item: unknown) => liftOne(item, defaultPrompt(page)))
+    ? items.map((item: unknown) => withStartedWords(liftOne(item, defaultPrompt(page)), page))
     : items) as T
 
 /** A grid's columns, each `actions` column's items lifted as {@link liftActionConfirms} does. */

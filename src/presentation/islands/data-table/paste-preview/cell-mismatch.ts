@@ -7,8 +7,8 @@
 
 import { coerceFieldValue } from '../../runtime/field-value-coercion'
 import { SKIP_VALUE } from './skip-value'
-import type { ParsedTsv } from './parse-tsv'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ParsedTsv } from './parse-tsv'
 
 /**
  * Detect whether a pasted cell value is incompatible with the target field's

@@ -1,0 +1,54 @@
+# One record per line of a sale: which article and how many. capture-order
+# writes them with a loop, once per line the shop sends, so the warehouse can
+# pick an order article by article.
+id: 5
+name: order_lines
+label: Order line
+labelPlural: Order lines
+fields:
+  # The article first: a linked line is named by its first text field that
+  # holds a value, so an order's lines read by their SKU, not by the order.
+  - id: 3
+    name: sku
+    label: Article
+    type: single-line-text
+    required: true
+  - id: 1
+    name: of_order
+    label: Order
+    type: relationship
+    relatedTable: orders
+    relationType: many-to-one
+    displayField: order_ref
+  # The order's reference, copied so a line reads on its own.
+  - id: 2
+    name: order_ref
+    label: Order ref
+    type: single-line-text
+    required: true
+  - id: 4
+    name: qty
+    label: Quantity
+    type: integer
+    min: 1
+
+views:
+  - id: all_lines
+    name: All lines
+    isDefault: true
+    sorts:
+      - { field: order_ref, direction: desc }
+
+# The assistant may read this table (config/agents/orders-assistant.yaml).
+aiAccess: true
+
+# One `fields` entry turns off the built-in viewer's name-only default, so
+# a viewer reads every field here, as she does on an order.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - field: qty
+      read: authenticated

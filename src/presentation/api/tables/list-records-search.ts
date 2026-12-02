@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
+import {
+  filterReadableFields,
+  maskedFieldNamesFor,
+} from '@/domain/models/app/tables/field-read-filter-service'
+import { searchTermColumnsOf } from '@/domain/models/app/tables/page-search-service'
 import {
   EVERY_LANGUAGE,
   translatableFieldNamesOf,
@@ -34,48 +38,9 @@ import type { Context } from 'hono'
  * Field types are restricted to the text-shaped ones. A substring match against
  * a number, date or boolean column is not meaningful, and on PostgreSQL `LIKE`
  * against a non-text column is an outright error — one such column in the table
- * would turn every search into a 500.
+ * would turn every search into a 500. The types are the ones a page search
+ * targets too (`SEARCH_TERM_FIELD_TYPES`), so both answer the same rows.
  */
-
-/**
- * Field types a substring search can meaningfully target.
- *
- * Computed types (`formula`, `lookup`, `rollup`, `count`) are excluded even when
- * they render as text: they are view expressions rather than stored columns, and
- * their result type is not knowable from the field type alone.
- */
-const SEARCHABLE_FIELD_TYPES: ReadonlySet<string> = new Set([
-  'single-line-text',
-  'long-text',
-  'rich-text',
-  'email',
-  'url',
-  'phone-number',
-  'single-select',
-  'status',
-  'code',
-  'barcode',
-])
-
-/**
- * The searchable columns this caller is allowed to read, groups included.
- *
- * Readability is decided by the same function that shapes the response, applied
- * to a probe record, so search can never match on a value the caller would not
- * have been shown — otherwise the mere presence of a row in the results would
- * disclose the content of a field hidden from them.
- */
-const resolveSearchableColumns = (
-  app: App,
-  tableName: string,
-  caller: PermissionCaller,
-  table: Table | undefined
-): readonly string[] => {
-  const searchable = (table?.fields ?? [])
-    .filter((field) => SEARCHABLE_FIELD_TYPES.has(field.type))
-    .map((field) => field.name)
-  return readableColumns(app, tableName, caller, searchable)
-}
 
 /** The `columns` this caller may read, in their given order. */
 const readableColumns = (
@@ -87,7 +52,9 @@ const readableColumns = (
   if (columns.length === 0) return []
   const probe = Object.fromEntries(columns.map((name) => [name, '']))
   const readable = filterReadableFields({ app, tableName, caller, record: probe })
-  return columns.filter((name) => name in readable)
+  // A field she reads masked is never searched by its stored text for her.
+  const masked = maskedFieldNamesFor(app, tableName, [caller])
+  return columns.filter((name) => name in readable && !masked.has(name))
 }
 
 export interface SearchFilterInput {
@@ -122,30 +89,48 @@ export const readSearchTerm = (c: Context): string | undefined => {
  * Build the `?q=` search filter, or `undefined` when the request carries no
  * search term.
  *
+ * The columns searched are those the caller may read. Readability is decided
+ * by the same function that shapes the response, applied to a probe record, so
+ * search can never match on a value the caller would not have been shown —
+ * otherwise the mere presence of a row in the results would disclose the
+ * content of a field hidden from them. `shown`, when given, replaces that test
+ * with a set of its own: a shared record is searched through the fields its
+ * share shows unmasked, and through no other.
+ *
  * With a term but no searchable column the result is an empty `or` group, which
  * the WHERE builder renders as "match nothing". That is the honest answer: there
  * is nowhere for the term to match, so returning the unfiltered table would
  * claim every row matched.
  */
-export const buildSearchFilter = (input: SearchFilterInput): FilterStructure => {
+export const buildSearchFilter = (
+  input: SearchFilterInput,
+  shown?: ReadonlySet<string>
+): FilterStructure => {
   const { c, app, tableName, userRole, table } = input
 
   const term = readSearchTerm(c)
   if (!term) return undefined
 
   const caller = { role: userRole, groups: input.userGroups }
+  const visible = (columns: readonly string[]): readonly string[] =>
+    shown === undefined
+      ? readableColumns(app, tableName, caller, columns)
+      : columns.filter((name) => shown.has(name))
   const declared = wordSearchFields(table)
   if (table !== undefined && declared.length > 0) {
     // A table declaring `fullTextSearch` fields is searched by word on those
     // fields only: OR-ing the substring scan of the others back in
     // would turn every query into the full scan the index exists to remove.
-    const readable = readableColumns(app, tableName, caller, declared)
     const value = wordSearchValue(table, term)
     return {
-      and: [{ or: readable.map((field) => ({ field, operator: WORD_SEARCH_OPERATOR, value })) }],
+      and: [
+        {
+          or: visible(declared).map((field) => ({ field, operator: WORD_SEARCH_OPERATOR, value })),
+        },
+      ],
     }
   }
-  const columns = resolveSearchableColumns(app, tableName, caller, table)
+  const columns = visible(searchTermColumnsOf(table))
   // A translatable field is searched in every language it holds.
   const translatable = translatableFieldNamesOf(app, tableName)
   const condition = (field: string) =>

@@ -7,6 +7,7 @@
 
 import { Data, Effect } from 'effect'
 import { InstanceSupervisor } from '@/application/ports/services/instance-supervisor'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   isCreateOnlyRefusal,
   isStorageObjectTooLarge,
@@ -26,13 +27,15 @@ import {
   HOST_ACTIONS_DISABLED_MESSAGE,
   isHostActionsEnabled,
 } from '@/domain/models/process-env/host-actions'
+import { resolveInstanceHealthTimeoutMs } from '@/domain/models/process-env/instance-health'
 import { logError } from '@/infrastructure/logging/logger'
 import { CALLER_REFUSAL } from './record/caller-gate'
 import { PRE_EXISTING_BYTES } from './run-written-files'
 import { actionAttributes, runEnvOf } from './shared'
 import { starterFileGate, type StarterGateRequirements } from './starter-file-gate'
 import { starterOverwriteVerdict } from './starter-overwrite-gate'
-import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
+import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
+import type { HostResources } from '@/application/ports/services/host-resources'
 import type { InstanceSupervisorError } from '@/application/ports/services/instance-supervisor'
 import type { StorageError } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
@@ -53,11 +56,6 @@ import type { App } from '@/domain/models/app'
 class InstanceRefusal extends Data.TaggedError('InstanceRefusal')<{ readonly message: string }> {}
 
 type StepError = InstanceRefusal | InstanceSupervisorError | StorageError
-
-/** Default and bounds of `health.timeoutMs`. */
-const DEFAULT_PROBE_TIMEOUT_MS = 10_000
-const MIN_PROBE_TIMEOUT_MS = 100
-const MAX_PROBE_TIMEOUT_MS = 60_000
 
 /** Default of `logs.lines`, and its bound. */
 const DEFAULT_LOG_LINES = 100
@@ -135,6 +133,39 @@ const messageOf = (error: Readonly<StepError>): string =>
     ? `instance: storage failed: ${causeText(error.cause)}`
     : error.message
 
+/** What an operator's body may need: the supervisor, the machine's figures, the starter gate. */
+type InstanceRequirements = InstanceSupervisor | HostResources | StarterGateRequirements
+
+/**
+ * Run `body` behind the gate: the switch is read from the run's environment
+ * first, before anything else; any refusal or host failure becomes a failed
+ * step carrying its message.
+ */
+export const gatedInstanceStep = (
+  operator: string,
+  action: Readonly<Record<string, unknown>>,
+  runContext: ActionRunContext | undefined,
+  body: (
+    env: Readonly<Record<string, string | undefined>>
+  ) => Effect.Effect<Record<string, unknown>, StepError, InstanceRequirements>
+) =>
+  Effect.suspend(() => {
+    const env = runEnvOf(runContext)
+    return isHostActionsEnabled(env) ? body(env) : refuse(HOST_ACTIONS_DISABLED_MESSAGE)
+  }).pipe(
+    Effect.map((output): ActionOutcome => ({ status: 'success', output })),
+    Effect.catch((error: Readonly<StepError>) =>
+      Effect.succeed<ActionOutcome>({
+        status: 'failure',
+        error: messageOf(error),
+        retryable: false,
+      })
+    ),
+    Effect.withSpan(`automations.handle-instance-${operator}`, {
+      attributes: actionAttributes(action),
+    })
+  )
+
 /**
  * Wrap an operator: the gate first, then the body; any refusal or host failure
  * becomes a failed step carrying its message.
@@ -147,29 +178,11 @@ export const instanceHandler =
       action: Readonly<Record<string, unknown>>,
       app: App,
       automation: AutomationContext
-    ) => Effect.Effect<
-      Record<string, unknown>,
-      StepError,
-      InstanceSupervisor | StarterGateRequirements
-    >
+    ) => Effect.Effect<Record<string, unknown>, StepError, InstanceRequirements>
   ): ActionHandler =>
   (action, app, automation, runContext) =>
-    Effect.suspend(() =>
-      isHostActionsEnabled(runEnvOf(runContext))
-        ? body(propsOf(action), action, app, automation)
-        : refuse(HOST_ACTIONS_DISABLED_MESSAGE)
-    ).pipe(
-      Effect.map((output): ActionOutcome => ({ status: 'success', output })),
-      Effect.catch((error: Readonly<StepError>) =>
-        Effect.succeed<ActionOutcome>({
-          status: 'failure',
-          error: messageOf(error),
-          retryable: false,
-        })
-      ),
-      Effect.withSpan(`automations.handle-instance-${operator}`, {
-        attributes: actionAttributes(action),
-      })
+    gatedInstanceStep(operator, action, runContext, () =>
+      body(propsOf(action), action, app, automation)
     )
 
 export const handleInstanceStatus = instanceHandler('status', (props) =>
@@ -236,11 +249,8 @@ export const handleInstanceRollback = instanceHandler('rollback', (props) =>
 export const handleInstanceHealth = instanceHandler('health', (props) =>
   Effect.gen(function* () {
     const slug = yield* slugOf(props)
-    const timeoutMs = yield* boundedInteger(props['timeoutMs'], 'timeoutMs', {
-      min: MIN_PROBE_TIMEOUT_MS,
-      max: MAX_PROBE_TIMEOUT_MS,
-      fallback: DEFAULT_PROBE_TIMEOUT_MS,
-    })
+    // The wait is the operator's (`SOVRIUM_INSTANCE_HEALTH_TIMEOUT_MS`), never the step's.
+    const timeoutMs = resolveInstanceHealthTimeoutMs(yield* ProcessEnv)
     const supervisor = yield* InstanceSupervisor
     const probe = yield* supervisor.probe(slug, timeoutMs)
     if (probe.ok) return { slug, ...probe }

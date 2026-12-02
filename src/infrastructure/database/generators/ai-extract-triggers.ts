@@ -8,12 +8,14 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceChangedExpr,
   buildSourceContentExpr,
   escapeSqlString,
-  sqlNumberLiteral,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -102,7 +104,7 @@ const buildExtractPlaceholderExpr = (properties: readonly ExtractProperty[]): st
     .map((p) =>
       p.scalarKind === 'numeric'
         ? `'${escapeSqlString(p.name)}', NULL::text`
-        : `'${escapeSqlString(p.name)}', left(btrim(source_content), 500)`
+        : `'${escapeSqlString(p.name)}', left(${trimWhitespaceSql('source_content')}, 500)`
     )
     .join(', ')
   return `jsonb_build_object(${pairs})`
@@ -139,7 +141,7 @@ const buildExtractGuardSql = (fieldName: string, sourceFields: readonly string[]
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;`
@@ -147,9 +149,8 @@ const buildExtractGuardSql = (fieldName: string, sourceFields: readonly string[]
 /**
  * Placeholder + NOTIFY block for extract fields. The synchronous placeholder
  * is the schema-shaped stub object built by {@link buildExtractPlaceholderExpr};
- * the NOTIFY payload carries `kind: 'extract'`, the source text, the JSON
- * schema (serialised), and per-field overrides so the `AiComputeListener`
- * invokes the extraction prompt path against the configured AI provider.
+ * the notification ({@link buildRefinementNotifySql}) starts the extraction,
+ * which reads its source and the field's schema when it runs.
  */
 const buildExtractNotifySql = (
   field: AiExtractField,
@@ -158,34 +159,11 @@ const buildExtractNotifySql = (
   properties: readonly ExtractProperty[]
 ): string => {
   const placeholderExpr = buildExtractPlaceholderExpr(properties)
-  const schemaLiteral = `'${escapeSqlString(JSON.stringify(field.schema))}'`
-  const promptLiteral = sqlTextLiteral(field.prompt)
-  const systemPromptLiteral = sqlTextLiteral(field.systemPrompt)
-  const modelLiteral = sqlTextLiteral(field.model)
-  const temperatureLiteral = sqlNumberLiteral(field.temperature, 'real')
-  const maxTokensLiteral = sqlNumberLiteral(field.maxTokens, 'int')
 
   return `  NEW.${quoteSqlIdentifier(fieldName)} = ${placeholderExpr};
 
-  -- Emit NOTIFY so the application layer can observe + log the extract
-  -- compute event and invoke the AI provider for the canonical extraction.
-  -- Payload format: JSON with kind discriminator, table, field, source,
-  -- schema (serialised JSON Schema), and configuration overrides.
-  notify_payload := json_build_object(
-    'kind', '${EXTRACT_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', NEW.${quoteSqlIdentifier(fieldName)}::text,
-    'source', left(source_content, 4000),
-    'schema', ${schemaLiteral},
-    'prompt', ${promptLiteral},
-    'systemPrompt', ${systemPromptLiteral},
-    'model', ${modelLiteral},
-    'temperature', ${temperatureLiteral},
-    'maxTokens', ${maxTokensLiteral}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(EXTRACT_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -196,7 +174,11 @@ const buildExtractNotifySql = (
  * lives in the function body; the trigger scaffolding is shared via
  * `buildAiComputeTriggerStatements`.
  */
-const buildExtractTriggerSql = (field: AiExtractField, sanitized: string): readonly string[] => {
+const buildExtractTriggerSql = (
+  field: AiExtractField,
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
+): readonly string[] => {
   const fieldName = field.name
   const properties = resolveExtractProperties(field.schema)
   const functionBody = `${buildExtractGuardSql(fieldName, field.sourceFields)}
@@ -204,6 +186,7 @@ const buildExtractTriggerSql = (field: AiExtractField, sanitized: string): reado
 ${buildExtractNotifySql(field, sanitized, fieldName, properties)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'extract',
@@ -229,5 +212,7 @@ export const generateAiExtractTriggers = (table: Table): readonly string[] => {
   if (aiExtractFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiExtractFields.flatMap((field) => buildExtractTriggerSql(field, sanitized))
+  return aiExtractFields.flatMap((field) =>
+    buildExtractTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

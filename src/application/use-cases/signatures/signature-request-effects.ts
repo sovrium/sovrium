@@ -23,11 +23,16 @@
 import { DateTime, Effect } from 'effect'
 import { EmailSender } from '@/application/ports/services/email-sender'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import {
+  reportCommittedRows,
+  type CommittedRowChange,
+} from '@/application/ports/services/record-change-feed'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
+import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
 import { engineWrittenFlowOutput } from '@/application/use-cases/tables/signature-write-once-check'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { durationToMs } from '@/domain/kernel/time/parse-duration'
-import { displayNameOf } from '@/domain/models/app/display-name-service'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { evidenceKeepUntil } from '@/domain/models/app/signatures/signature-evidence-chain-service'
 import { signingLinkPath } from '@/domain/models/app/signatures/signature-request-service'
 import { readSovriumDevClock } from '@/domain/models/process-env/dev-clock'
@@ -143,9 +148,9 @@ export const mailSigningLinks = Effect.fn('signatures.mail-signing-links')(funct
       mailer
         .send({
           to: signer.email,
-          fromName: displayNameOf(input.app),
+          fromName: mailDisplayNameOf(input.app),
           ...invitationMail({
-            ...{ appName: displayNameOf(input.app), displayName: signer.displayName },
+            ...{ appName: mailDisplayNameOf(input.app), displayName: signer.displayName },
             link: `${origin}${signingLinkPath(path, signer.token)}`,
             expiresAt: input.expiresAt,
           }),
@@ -160,3 +165,18 @@ export const mailSigningLinks = Effect.fn('signatures.mail-signing-links')(funct
     { discard: true }
   )
 })
+
+/**
+ * Announce the status cell a signature wrote on its record, as a write of its
+ * own: the cell is written in the signature's transaction after the record
+ * write captured its row, so that write's announcement still holds the status
+ * before it. Once the signature committed, this moves the table's write
+ * generation and tells the record's change stream, with the signer's mutation
+ * id. Nothing when the flow writes no status or the record is gone.
+ */
+export const announceStatusCell = (app: App, statusCell: CommittedRowChange | undefined) =>
+  statusCell === undefined
+    ? Effect.void
+    : announceRecordWrites(app)(reportCommittedRows([statusCell])).pipe(
+        Effect.withSpan('signatures.announce-status-cell')
+      )

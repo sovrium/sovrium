@@ -1,0 +1,138 @@
+# The twelve products of Copperleaf Tea Co., in four categories.
+#
+# No stock figure is written here: each product's "On hand" is the sum of
+# its movements in `movements.yaml`. Three products sit under their reorder
+# level (the Assam breakfast tea, the sencha and the peppermint), so the
+# "Below reorder level" view and the dashboard have something to show.
+records:
+  - key: assam
+    fields:
+      sku: TEA-ASM-250
+      name: Assam breakfast tea 250 g
+      category: Black tea
+      brew_time: 240
+      occasions: [Breakfast, Afternoon]
+      organic: false
+      unit_price: 9.5
+      reorder_level: 40
+      supplier: '@suppliers.hillside'
+      notes: Malty and strong; the café trade buys it by the case.
+  - key: earl-grey
+    fields:
+      sku: TEA-ERL-250
+      name: Earl Grey with blue cornflower 250 g
+      category: Black tea
+      brew_time: 240
+      occasions: [Breakfast, Afternoon]
+      organic: false
+      unit_price: 10.75
+      reorder_level: 40
+      supplier: '@suppliers.kettlebrook'
+  - key: darjeeling
+    fields:
+      sku: TEA-DRJ-100
+      name: First flush Darjeeling 100 g
+      category: Black tea
+      brew_time: 240
+      occasions: [Breakfast, Afternoon]
+      organic: false
+      unit_price: 14.2
+      reorder_level: 20
+      supplier: '@suppliers.misty-ridge'
+      notes: Spring harvest only; the next lot lands in April.
+  - key: lapsang
+    fields:
+      sku: TEA-LPS-100
+      name: Smoked lapsang 100 g
+      category: Black tea
+      brew_time: 240
+      occasions: [Breakfast, Afternoon]
+      organic: false
+      unit_price: 8.9
+      reorder_level: 15
+      supplier: '@suppliers.kettlebrook'
+  - key: sencha
+    fields:
+      sku: TEA-SEN-100
+      name: Sencha 100 g
+      category: Green tea
+      brew_time: 120
+      occasions: [Afternoon, Iced]
+      organic: false
+      unit_price: 11.4
+      reorder_level: 25
+      supplier: '@suppliers.misty-ridge'
+  - key: jasmine
+    fields:
+      sku: TEA-JAS-100
+      name: Jasmine pearls 100 g
+      category: Green tea
+      brew_time: 120
+      occasions: [Afternoon, Iced]
+      organic: false
+      unit_price: 16
+      reorder_level: 20
+      supplier: '@suppliers.kettlebrook'
+  - key: genmaicha
+    fields:
+      sku: TEA-GEN-250
+      name: Genmaicha 250 g
+      category: Green tea
+      brew_time: 120
+      occasions: [Afternoon, Iced]
+      organic: false
+      unit_price: 9.8
+      reorder_level: 30
+      supplier: '@suppliers.kettlebrook'
+  - key: rooibos
+    fields:
+      sku: HRB-ROO-250
+      name: Rooibos and vanilla 250 g
+      category: Herbal
+      brew_time: 300
+      occasions: [Evening]
+      organic: true
+      unit_price: 8.2
+      reorder_level: 30
+      supplier: '@suppliers.meadowsweet'
+  - key: peppermint
+    fields:
+      sku: HRB-PEP-100
+      name: Peppermint leaf 100 g
+      category: Herbal
+      brew_time: 300
+      occasions: [Evening]
+      organic: true
+      unit_price: 5.6
+      reorder_level: 25
+      supplier: '@suppliers.meadowsweet'
+      notes: Sells twice as fast in winter.
+  - key: chamomile
+    fields:
+      sku: HRB-CHA-100
+      name: Whole chamomile flowers 100 g
+      category: Herbal
+      brew_time: 300
+      occasions: [Evening]
+      organic: true
+      unit_price: 6.4
+      reorder_level: 25
+      supplier: '@suppliers.meadowsweet'
+  - key: caddy
+    fields:
+      sku: ACC-TIN-500
+      name: Caddy tin 500 ml
+      category: Accessories
+      organic: false
+      unit_price: 7.5
+      reorder_level: 20
+      supplier: '@suppliers.tinworks'
+  - key: infuser
+    fields:
+      sku: ACC-INF-001
+      name: Stainless steel infuser
+      category: Accessories
+      organic: false
+      unit_price: 4.9
+      reorder_level: 30
+      supplier: '@suppliers.tinworks'

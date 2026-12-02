@@ -43,11 +43,11 @@
  * `${base}/reset-password` is deliberately EXEMPT: bouncing a signed-in admin
  * off it would discard the emailed `?token=` and strand the reset half-finished.
  *
- * The two recovery paths are additionally gated on outgoing mail being
- * configured — with no SMTP they are omitted from the public set and 404 like
- * any other unreachable path, and the recovery link is pruned from the sign-in
- * card. "Is SMTP configured" is a deployment fact identical for every caller, so
- * gating on it leaks nothing about any user and S1 is untouched.
+ * The two recovery paths are public whether or not outgoing mail is
+ * configured: the pages themselves gate their form on the `email` runtime
+ * capability and say, where no mail can leave, why there is no recovery. "Is
+ * mail configured" is a deployment fact identical for every caller, so it
+ * leaks nothing about any user and S1 is untouched.
  *
  * ─── WHY THE MOUNT NEVER REACHES THE SITEMAP OR OPENAPI ────────────────────
  *
@@ -65,23 +65,22 @@ import {
 } from '@/application/use-cases/design/component-frame'
 import { COMPONENT_FRAME_BASE, toMountPath } from '@/domain/models/app/admin/mount-hrefs'
 import { consoleAdmits } from '@/domain/models/app/auth/passkeys-service'
-import {
-  extractSurfaceContent,
-  isPartialRequest,
-  partialEchoHeaders,
-} from '@/presentation/api/runtime/content-partial'
 import { throwIfPageFaultInjected } from '@/presentation/api/runtime/page-fault-injection'
+import { markPageAnswerTiming } from '@/presentation/api/runtime/page-timing-mark'
 import { answerRenderFailure } from '@/presentation/api/runtime/render-failure-answer'
 import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import { isPublicMountPath } from './mounted-app-public-paths'
 import { resolveMountedRedirect, signedInDestination } from './mounted-app-redirect'
 import { signedOutConsoleNotFound } from './mounted-not-found'
+import { recordPageOperator, type MountCallerReaders } from './mounted-record-page'
 import {
   INTERNAL_ERROR_PATH,
   mountedPreferredLanguage,
   mountedRenderOptions,
   renderMountedErrorPage,
+  watchedMountOptions,
 } from './mounted-render-options'
+import { NOT_FOUND_PATH, respondWithSurface, statusOf } from './mounted-surface-answer'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { EmbeddedAppMount } from '@/application/ports/contracts/embedded-app-mount'
 import type { PageRenderResult } from '@/application/ports/services/page-renderer'
@@ -103,6 +102,7 @@ export interface MountedAppRoutesDeps {
   readonly mounts: readonly EmbeddedAppMount[]
   readonly resolveScopedMountApp: (mount: EmbeddedAppMount, operatorApp: App) => App
   readonly synthesiseMountSurface: (input: MountSurfaceInput) => Promise<MountSurfaceOutcome>
+  readonly callerReaders: MountCallerReaders // the records API's readers, for the record page
 }
 
 /**
@@ -133,11 +133,7 @@ interface CallerPosture {
  * caller — which the handler treats as denied (404). Config is code-only, so
  * reachability is binary: any admin gets full access.
  */
-const resolveCallerPosture = async (
-  config: HonoAppConfig,
-
-  c: Context
-): Promise<CallerPosture> => {
+const resolveCallerPosture = async (config: HonoAppConfig, c: Context): Promise<CallerPosture> => {
   const session = config.getSession ? await config.getSession(c.req.raw.headers) : undefined
   if (!session) return { hasAccess: false }
   // `consoleAdmits` requires a passkey too, under `requireForAdmin`.
@@ -164,7 +160,6 @@ interface GrantedAccess {
 const resolveAccess = async (
   mount: EmbeddedAppMount,
   config: HonoAppConfig,
-
   c: Context
 ): Promise<Response | GrantedAccess> => {
   const { hasAccess, session } = await resolveCallerPosture(config, c)
@@ -197,44 +192,6 @@ const resolveAccess = async (
   return { canEdit: true, hasAccess, ...(session ? { session } : {}) }
 }
 
-/** Kept by the reader's own browser alone, and asked for again before reuse. */
-const PER_READER = 'private, no-cache'
-
-/**
- * Answer a rendered surface: the SPA partial, or the page.
- *
- * SPA content-only partial: a partial request
- * (header `X-Sovrium-Partial: content` or `?_partial=1`) returns ONLY the inner
- * HTML of `#admin-surface-content` — the shell is stripped so the client nav
- * module swaps just that region. The partial reuses the full render verbatim;
- * if the content marker is missing it falls back to the full document (never an
- * empty partial).
- */
-const respondWithSurface = (c: Context, rendered: string, status: 200 | 404 = 200): Response => {
-  // A console page is drawn for its reader — her powers, and her identity for a
-  // `$user.*` gate — so no shared cache may keep one and hand it to another.
-  c.header('Cache-Control', PER_READER)
-  if (isPartialRequest(c)) {
-    const content = extractSurfaceContent(rendered)
-    if (content !== undefined) {
-      // The destination's title travels BESIDE the body, because it lives in
-      // the `<head>` the partial strips. Without it the tab, the bookmark and
-      // the screen reader's page-change announcement all keep naming whatever
-      // surface the operator started on.
-      //
-      // The echo says the body really IS the region: a fallback to the full
-      // document below carries no echo, so the client full-loads rather than
-      // nesting a whole page inside the region.
-      return c.html(content, status, partialEchoHeaders(rendered))
-    }
-  }
-  return c.html(rendered, status)
-}
-
-/** The console page a missing address renders, answered with a 404 even when asked for directly. */
-const NOT_FOUND_PATH = '/404'
-const statusOf = (mountPath: string): 200 | 404 => (mountPath === NOT_FOUND_PATH ? 404 : 200)
-
 /** Everything rendering one mounted request needs. */
 interface MountedRenderInput {
   readonly mount: EmbeddedAppMount
@@ -263,22 +220,28 @@ const renderMountedSurface = async (input: MountedRenderInput): Promise<Response
   // console page declares its own `page.query`, so each arrives through the
   // interpreter clamped to a declared `enum` — a second route for the same
   // parameter is a way for the two to disagree about what the URL said.
-  // `none` means the path has no synthesized surface (a static preset page such
-  // as the sign-in card) — render the mount's own config as authored.
+  // `none`: no synthesized surface (the sign-in card) — the mount's config as authored.
   const surfaceApp = surface.kind === 'app' ? surface.app : scopedApp
-  const renderOptions = mountedRenderOptions({
+  // A records page reads its table's rows as the records API reads them for her.
+  const operator = recordPageOperator(input, mountPath)
+  const options = mountedRenderOptions({
     mount,
     config,
     c,
     session: posture.session,
     preferredLanguage,
   })
+  const { pageRead, renderOptions } = watchedMountOptions(options, operator)
   const result: PageRenderResult =
     mountPath === INTERNAL_ERROR_PATH
       ? undefined
       : await config.renderPage(surfaceApp, mountPath, renderOptions)
   if (typeof result === 'string') {
-    return respondWithSurface(c, result, statusOf(mountPath))
+    markPageAnswerTiming(c, posture.session, config.app) // its `Server-Timing` header
+    return respondWithSurface(c, result, {
+      status: statusOf(mountPath),
+      readFailed: pageRead.failed(),
+    })
   }
   if (result && typeof result === 'object' && 'redirect' in result) {
     return c.redirect(result.redirect, 302)
@@ -299,7 +262,7 @@ const renderMissing = async (
   const page = posture.hasAccess
     ? await config.renderPage(scopedApp, NOT_FOUND_PATH, options)
     : undefined
-  if (typeof page === 'string') return respondWithSurface(c, page, 404)
+  if (typeof page === 'string') return respondWithSurface(c, page, { status: 404 })
   return c.html(await config.renderNotFoundPage(scopedApp, language), 404)
 }
 

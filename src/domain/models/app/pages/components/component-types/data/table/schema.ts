@@ -14,6 +14,7 @@ import { AuthSourceSchema } from '../../../auth-source'
 import { DataSourceSchema } from '../../../data-source'
 import { SharedFilterPublisherSchema } from '../../../data-source-publishers'
 import { DataTablePaginationSchema } from '../../../pagination'
+import { ReadModelSourceSchema } from '../../../read-model-source'
 import { optBool } from '../../../shared-schemas'
 import { SystemSourceSchema } from '../../../system-source'
 import { coreFields } from '../../modules/core'
@@ -50,7 +51,8 @@ export { DataTableLayoutSchema } from './layout'
 
 export const RowHeightSchema = Schema.Literals(['short', 'medium', 'tall']).annotate({
   title: 'Row Height',
-  description: 'Table row height preset (default: medium)',
+  description:
+    "Table row height preset. With none declared, the grid draws `short` rows, shadcn's data-table density; a reader may still pick another height for her visit.",
 })
 
 // ---------------------------------------------------------------------------
@@ -165,11 +167,12 @@ export const DataTableDataSourceSchema = Schema.Union([
   }),
   SystemSourceRefSchema,
   AuthSourceSchema,
+  ReadModelSourceSchema,
 ]).annotate({
   identifier: 'DataTableComponentDataSource',
   title: 'Data Table Data Source',
   description:
-    'DB-table binding (DataSource), an inline system read-endpoint binding, a named app.systemSources reference, OR an account list the server scopes to the reader (auth)',
+    'DB-table binding (DataSource), an inline system read-endpoint binding, a named app.systemSources reference, an account list the server scopes to the reader (auth), OR a read model by name',
 })
 
 // ---------------------------------------------------------------------------
@@ -345,16 +348,18 @@ export const tableFields = {
    */
   onRowClick: Schema.optional(RowClickActionSchema),
   /**
-   * How the grid reads on a phone. `scroll` (the default) keeps the grid and
-   * scrolls it sideways; `rows` turns each row into a two-line item — the
-   * first column as its title, the next two as its second line — so a phone
-   * reader scans down rather than across. Applies below the `sm` breakpoint
-   * only; wider screens always draw the grid.
+   * How the grid reads on a phone, and with `rows-always` everywhere. `scroll`
+   * (the default) keeps the grid and scrolls it sideways; `rows` turns each row
+   * into a two-line item — the first column as its title, the next two as its
+   * second line — below the `sm` breakpoint only; `rows-always` draws those
+   * items at every width. One key for one question (how a row reads), so an
+   * author cannot write a contradictory pair.
    */
   phoneLayout: Schema.optional(
-    Schema.Literals(['scroll', 'rows']).annotate({
+    Schema.Literals(['scroll', 'rows', 'rows-always']).annotate({
+      defaultNote: 'scroll',
       description:
-        'How the grid reads below the sm breakpoint: scroll (default, the grid scrolls sideways) or rows (each row becomes a two-line item, the first column as its title and the next two beneath it).',
+        'How the rows read: scroll (default, the grid scrolls sideways on a phone), rows (below the sm breakpoint each row becomes a two-line item, the first column as its title and the next two beneath it) or rows-always (those items at every width). Read as items, the grid keeps what it offers: its sortable columns are reached from a Sort by control beside Group by, a selectable grid puts a checkbox at the start of each item, and an item opens what its row opens.',
     })
   ),
   /**
@@ -370,7 +375,15 @@ export const tableFields = {
     Schema.Literals(['bottom-bar', 'toolbar']).annotate({
       defaultNote: 'bottom-bar',
       description:
-        'Where Group by, Hide fields and Row height sit: bottom-bar (default, beside the pager) or toolbar (one View menu at the right end of the toolbar above the grid, on the row of the search box publishing on the grid’s bindTo channel, else on a row of its own). Either way they change the grid for the visit only. On a phone the bottom bar always folds them into one View menu.',
+        'Where Group by, Hide fields and Row height sit: bottom-bar (default, beside the pager) or toolbar (one View menu at the right end of the toolbar above the grid, on the row of the search box publishing on the grid’s bindTo channel, else on a row of its own). With toolbar, a table’s Views switcher also sits at the start of that toolbar row on a screen 1024px wide or more. Either way they change the grid for the visit only. On a phone the bottom bar always folds them into one View menu.',
+    })
+  ),
+  /** Whether the grid draws the Views switcher over a table that declares `views[]`. */
+  viewSwitcher: Schema.optional(
+    Schema.Boolean.annotate({
+      defaultNote: 'true',
+      description:
+        'Whether the grid draws the Views switcher above its rows when its table declares views. false draws none: the grid keeps the view it is bound to with dataSource.view, and the reader keeps Group by, Hide fields and Row height where viewOptions puts them. It only hides the switcher; it does not restrict who may read the table’s views.',
     })
   ),
   /**
@@ -427,7 +440,6 @@ export const tableFields = {
  *   mode: multiple
  * pagination:
  *   pageSize: 25
- *   pageSizeOptions: [10, 25, 50]
  * bulkActions:
  *   - label: Delete Selected
  *     icon: trash
@@ -474,7 +486,7 @@ export function validateDataTableColumns(
   // config (see `validateDataTableFieldReferences`), where even a declared type
   // is a promise rather than a fact — a bare `'table' in dataSource` threw a
   // TypeError on the five data-tables then in the website app (since moved out of
-  // this repository, [internal ref]) and `src/templates/intranet` that nest their whole
+  // this repository, [internal ref]) and an intranet template that nest their whole
   // config under `props`, turning a validation miss into a
   // crashed CLI. A component with no object `dataSource` binds to nothing this
   // rule can check, so it is skipped exactly as an unresolvable table name is.

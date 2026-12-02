@@ -5,6 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { FORM_RUNTIME_ONE_QUESTION_PROGRESS_SCRIPT } from './form-runtime-one-question-progress'
+import { FORM_RUNTIME_ONE_QUESTION_SETS_SCRIPT } from './form-runtime-one-question-sets'
+
 /**
  * One-Question-At-A-Time runtime: inline JS source for the per-question
  * navigation portion of the standalone form runtime. Sliced out of
@@ -36,6 +39,8 @@
  *     advancing past the last question reveals it and populates each
  *     `<dd data-summary-for="...">` slot from the live input values.
  *
+ * The OK button and the sets of checkboxes: `form-runtime-one-question-sets.ts`.
+ *
  * Auto-advance for radio fields fires ~250ms after the user clicks an
  * option. The delay is intentional: users want to
  * see their selection highlight before being whisked to the next field.
@@ -49,13 +54,11 @@
  * after Enter.
  *
  * The script string below ships to the browser verbatim, so its inline
- * comments describe behavior only and carry no internal spec ids — those
- * belong in TypeScript comments like this one, which the build strips.
- * The mapping lives here: the synchronous submit on the summary step
- * exists for [internal ref], and the
- * question navigation plus summary foundation for the forms specs.
+ * comments describe behavior only. The summary step sends through the form's
+ * own submit, so the success a one-question form shows is the one every
+ * other layout shows.
  */
-export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
+export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `${FORM_RUNTIME_ONE_QUESTION_SETS_SCRIPT}${FORM_RUNTIME_ONE_QUESTION_PROGRESS_SCRIPT}
   // ---- One-question-at-a-time navigation ------------------------------------
   var oqState = { current: 0, total: 0 }
   function getQuestions() {
@@ -65,8 +68,7 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
     return form.querySelector('.form-question[data-question-active="true"]')
   }
   function getProgressBar() {
-    // Progress bar lives in the form's parentNode (sibling of the form)
-    // so it is not bound to a specific question's visibility.
+    // The progress bar sits beside the form, bound to no question's visibility.
     return form.parentNode && form.parentNode.querySelector('[data-form-progress-bar]')
   }
   function getSummary() {
@@ -81,18 +83,6 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
   function isRadioQuestion(questionEl) {
     if (!questionEl) return false
     return questionEl.querySelector('input[type="radio"]') !== null
-  }
-  function updateProgress() {
-    var bar = getProgressBar()
-    if (!bar) return
-    if (oqState.total === 0) {
-      bar.setAttribute('aria-valuenow', '0')
-      return
-    }
-    var pct = Math.round((oqState.current / oqState.total) * 100)
-    if (pct < 0) pct = 0
-    if (pct > 100) pct = 100
-    bar.setAttribute('aria-valuenow', String(pct))
   }
   // Stashed answers captured when entering the summary screen — used to
   // populate the summary's read-only dd slots AND to feed the form
@@ -118,33 +108,30 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
         return
       }
       if (input.type === 'checkbox') {
-        if (input.checked) {
-          stashedAnswers[input.name] = { value: input.value || 'on', label: input.value || 'on' }
-        }
+        if (input.checked) stashCheckedBox(input)
         return
       }
       if (input.type === 'hidden') return
+      // A file travels as itself (the file handlers' stash): the summary shows its name only.
+      if (input.type === 'file') {
+        var picked = fileStash[input.name] || []
+        var names = picked.map(function (file) { return file.name }).join(', ')
+        if (names) stashedAnswers[input.name] = { value: [], label: names }
+        return
+      }
       if (stashedAnswers[input.name] !== undefined) return
       var v = input.value || ''
       stashedAnswers[input.name] = { value: v, label: v }
     })
   }
   function purgeQuestionsForSummary() {
-    var qs = getQuestions()
-    qs.forEach(function (q) {
-      if (q.parentNode) q.parentNode.removeChild(q)
-    })
+    setQuestionsAside(getQuestions())
     // Inject hidden inputs carrying every stashed answer so the final
     // form-submit payload still includes every answered question.
     Object.keys(stashedAnswers).forEach(function (name) {
       var existing = form.querySelector('input[type="hidden"][data-summary-stash="' + name + '"]')
       if (existing) return
-      var h = document.createElement('input')
-      h.type = 'hidden'
-      h.name = name
-      h.value = stashedAnswers[name].value
-      h.setAttribute('data-summary-stash', name)
-      form.insertBefore(h, form.firstChild)
+      appendStashInputs(name)
     })
   }
   function showQuestion(index) {
@@ -168,15 +155,16 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
       })
     }
     var summary = getSummary()
-    if (atSummary) {
-      if (summary) {
-        summary.removeAttribute('hidden')
-        populateSummaryFromStash(summary)
-      }
+    if (summary && atSummary) {
+      summary.removeAttribute('hidden')
+      populateSummaryFromStash(summary)
     } else if (summary) {
       summary.setAttribute('hidden', '')
     }
     oqState.current = atSummary ? totalQuestions : index
+    // Previous is off on the first question shown, where it has nowhere to go.
+    var prevBtn = form.parentNode && form.parentNode.querySelector('[data-form-previous]')
+    if (prevBtn) prevBtn.disabled = !atSummary && nextShownQuestion(index, -1) === index
     updateProgress()
     if (!atSummary) focusActiveQuestion()
   }
@@ -185,12 +173,11 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
     if (!active) return
     var first = active.querySelector('input:not([type=hidden]), textarea, select')
     if (first && typeof first.focus === 'function') {
-      try {
-        first.focus()
-      } catch (_e) {}
+      try { first.focus() } catch (_e) {}
     }
   }
   function populateSummaryFromStash(summary) {
+    writeSummaryLabels(summary)
     var slots = summary.querySelectorAll('[data-summary-for]')
     slots.forEach(function (slot) {
       var name = slot.getAttribute('data-summary-for')
@@ -214,6 +201,7 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
         if (!firstError) firstError = input
       }
     }
+    firstError = firstError || requiredSetError(active)
     return { ok: firstError === null, firstError: firstError }
   }
   function clearActiveQuestionErrors() {
@@ -380,6 +368,7 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
       }
       scheduleAutoAdvance()
     })
+    bindQuestionOk()
     // Previous button.
     var prevBtn = form.parentNode && form.parentNode.querySelector('[data-form-previous]')
     if (prevBtn) {
@@ -388,49 +377,13 @@ export const FORM_RUNTIME_ONE_QUESTION_SCRIPT = `
         goPrevious()
       })
     }
-    // Summary-screen submit: a synchronous POST, so the click that sends the
-    // form does not return until the server has stored the row (the default
-    // runtime's async fetch would leave the request still in flight).
-    var summarySubmit = form.querySelector('[data-form-summary] button[type="submit"]')
-    if (summarySubmit) {
-      summarySubmit.addEventListener('click', function (event) {
-        event.preventDefault()
-        var formData = new FormData(form)
-        var payload = {}
-        formData.forEach(function (value, key) {
-          payload[key] = value
-        })
-        var xhr = new XMLHttpRequest()
-        xhr.open('POST', form.action, false) // false = synchronous
-        xhr.setRequestHeader('Content-Type', 'application/json')
-        xhr.setRequestHeader('Accept', 'application/json')
-        try {
-          xhr.send(JSON.stringify(payload))
-        } catch (_e) {
-          // Network failure — fall back to async fetch through the
-          // standard runtime path.
-          renderOnError(null)
-          return
-        }
-        var body = {}
-        try {
-          body = JSON.parse(xhr.responseText || '{}')
-        } catch (_e) {}
-        var ok = xhr.status >= 200 && xhr.status < 300
-        if (!ok) {
-          renderOnError(body && body.message)
-          return
-        }
-        applyOnSuccess({
-          submissionId: body.submissionId || '',
-          linkedRecordId: body.linkedRecordId || '',
-        })
-      }, true)
-    }
+    // The summary screen's submit sends the form as every other layout does
+    // (the form's own submit, \`form-runtime-submit.ts\`): one reader of the answer.
   }
   if (isOneQuestion) {
     oqState.total = getQuestions().length
-    showQuestion(nextShownQuestion(-1, 1))
+    var resumeAt = form.getAttribute('data-resume-question') // a resumed draft's question
+    showQuestion(resumeAt !== null ? Number(resumeAt) : nextShownQuestion(-1, 1))
     bindOneQuestionEvents()
   }
 `

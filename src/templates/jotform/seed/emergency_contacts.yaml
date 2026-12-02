@@ -1,0 +1,12 @@
+# The emergency contacts two patients gave on their intake.
+records:
+  - key: e01
+    fields:
+      intake: '@patient_intake_responses.i01'
+      name: 'Erik Lindqvist'
+      phone: '+44 20 7946 0401'
+  - key: e02
+    fields:
+      intake: '@patient_intake_responses.i09'
+      name: 'Samir Haddad'
+      phone: '+44 20 7946 0402'

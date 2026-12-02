@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { useQueryClient } from '@tanstack/react-query'
 import { withDisplayLabels } from '@/domain/models/app/pages/substitute-record-vars'
 import { useFieldLineIds } from '../parts/crud-form/field-id-scope'
 import { AiRefinementMarker } from '../runtime/ai-refinement-marker'
@@ -12,6 +13,7 @@ import { readAiRefinementStatus } from '../runtime/ai-refinement-status'
 import { RecordButton, type RecordButtonConfig } from '../runtime/record-button'
 import { ChoiceField } from './record-drawer-choice-input'
 import { isChoiceField, isLinkField } from './record-drawer-choices'
+import { entryProps } from './record-drawer-entry-field'
 import { isStructured } from './record-drawer-field'
 import { LinkField } from './record-drawer-link-input'
 import { ReadOnlyValue } from './record-drawer-read-only-value'
@@ -65,10 +67,11 @@ export function StructuredFieldDisplay({
   readonly value: unknown
 }): ReactElement {
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{entryLabel(field)}</span>
       <StructuredValue
         renderAs={field.renderAs ?? 'json'}
+        keyLabels={field.keyLabels}
         value={value}
       />
       <EntryDescription field={field} />
@@ -80,14 +83,8 @@ export function StructuredFieldDisplay({
 // Editable text field
 // ──────────────────────────────────────────────────────────────────────────────
 
-/** A single schema-derived editable form control (one per editable non-structured field). */
-export function FieldInput({
-  field,
-  value,
-  disabled,
-  onChange,
-  error,
-}: {
+/** What one editable entry is drawn from. */
+interface FieldInputProps {
   readonly field: RecordDrawerField
   readonly value: string
   /** The record has not loaded yet — the control is inert until it has. */
@@ -95,7 +92,19 @@ export function FieldInput({
   readonly onChange: (name: string, value: string) => void
   /** Why the value was refused, when it was. */
   readonly error?: string | undefined
-}): ReactElement {
+  /** Every value of the record as edited so far: what a link's `selection` reads. */
+  readonly values?: Readonly<Record<string, string>>
+}
+
+/** A single schema-derived editable form control (one per editable non-structured field). */
+export function FieldInput({
+  field,
+  value,
+  disabled,
+  onChange,
+  error,
+  values,
+}: FieldInputProps): ReactElement {
   if (isLinkField(field)) {
     return (
       <LinkField
@@ -105,6 +114,7 @@ export function FieldInput({
         disabled={disabled}
         onChange={onChange}
         error={error}
+        {...(values && { values })}
       >
         <EntryDescription field={field} />
       </LinkField>
@@ -132,6 +142,7 @@ export function FieldInput({
       disabled={disabled}
       onChange={onChange}
       error={error}
+      {...(values && { values })}
     >
       <EntryDescription field={field} />
     </TypedField>
@@ -151,7 +162,7 @@ export function ReadOnlyEntry({
   readonly children: ReactNode
 }): ReactElement {
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div {...entryProps(field.name)}>
       <dt className="text-muted-foreground">{entryLabel(field)}</dt>
       <dd className="flex flex-col gap-1">{children}</dd>
     </div>
@@ -189,7 +200,10 @@ function ReadOnlyFieldValue({
   )
 }
 
-/** The AI refinement status beside a value that has one. */
+/**
+ * The AI refinement status beside a value that has one, and a reviewed
+ * field's waiting proposal as text. The drawer offers no Accept or Dismiss.
+ */
 export function RefinementStatus({
   record,
   field,
@@ -223,11 +237,16 @@ export function FieldButton({
   /** The `action.*` words in the page language, where they differ from English. */
   readonly strings?: Readonly<Record<string, string>>
 }): ReactElement {
+  // A run that wrote the record is shown in the open sheet: its record is read again.
+  const queryClient = useQueryClient()
+  const reread = () =>
+    void queryClient.invalidateQueries({ queryKey: ['record-drawer', 'table-record'] })
   return (
     <RecordButton
       config={config}
       fieldName={field.name}
       record={record}
+      onInvoked={reread}
       {...(table === undefined ? {} : { table })}
       {...(strings === undefined ? {} : { strings })}
       {...(record['id'] === undefined ? {} : { recordId: String(record['id']) })}
@@ -238,22 +257,38 @@ export function FieldButton({
 /**
  * A write-only entry: its heading and whether a value is set, read from the
  * loaded record's `_writeOnly` block — nothing until the record has arrived.
+ * In a read-only sheet it is a term and its detail of the sheet's description
+ * list, like every other field there; the stored value is never drawn.
  */
 export function PresenceEntry({
   field,
   presence,
   record,
+  readOnly = false,
 }: {
   readonly field: RecordDrawerField
   readonly presence: NonNullable<RecordDrawerField['presence']>
   readonly record: RawRecord
+  readonly readOnly?: boolean
 }): ReactElement {
   const stored = (record['_writeOnly'] as Readonly<Record<string, unknown>> | undefined)?.[
     field.name
   ]
   const text = stored === undefined ? '' : stored === true ? presence.set : presence.unset
+  if (readOnly) {
+    return (
+      <ReadOnlyEntry field={field}>
+        <span
+          data-field={field.name}
+          className="text-foreground"
+        >
+          {text}
+        </span>
+      </ReadOnlyEntry>
+    )
+  }
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div {...entryProps(field.name)}>
       <span className="text-muted-foreground">{entryLabel(field)}</span>
       <span
         data-field={field.name}
@@ -290,6 +325,7 @@ export function ReadOnlyDetail({
       <>
         <StructuredValue
           renderAs={field.renderAs ?? 'json'}
+          keyLabels={field.keyLabels}
           value={readRecordPath(record, field.name)}
         />
         <EntryDescription field={field} />
@@ -343,7 +379,7 @@ export function ReadValueEntry({
   readonly table?: string
 }): ReactElement {
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div {...entryProps(field.name)}>
       <span className="text-muted-foreground flex items-center gap-2">
         {entryLabel(field)}
         <AiValueMark type={field.type} />

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { SaveStatus } from '../../hooks/use-inline-editing'
 import type { SelectionExportProps } from './selection-export'
 import type { TableContentProps } from './table-content'
 import type {
@@ -15,7 +16,6 @@ import type {
   TableSurfaceProps,
   ViewRegions,
 } from './view-props'
-import type { SaveStatus } from '../../hooks/use-inline-editing'
 
 /**
  * The handful of values several regions need, computed once.
@@ -37,7 +37,7 @@ function deriveViewState(props: DataTableViewProps): ViewDerived {
   // Where the save-status indicator renders, or undefined when it is off.
   // Resolving the position once is what lets each of the three sites below be
   // a single comparison rather than a repeat of the "is it on at all" test.
-  const position = props.saveIndicator?.show === true ? props.saveIndicator.position : undefined
+  const position = props.saveIndicator?.position
   const indicatorStatus: SaveStatus = props.saveStatus ?? 'idle'
 
   return {
@@ -60,8 +60,6 @@ function buildBannersProps(props: DataTableViewProps, derived: ViewDerived): Sta
     saveError: props.saveError,
     onRetrySave: props.onRetrySave,
     saveConflict: props.saveConflict,
-    conflict: props.conflict,
-    onDismissConflict: props.onDismissConflict,
     connectionStatus: props.connectionStatus,
   }
 }
@@ -125,6 +123,7 @@ function buildBodyProps(props: DataTableViewProps, derived: ViewDerived): GridBo
       rowHeight: props.currentRowHeight,
       // A declared row height is the author's: the reader is offered no control over it.
       ...(props.rowHeightDeclared !== true && { onRowHeight: props.ui.setRowHeight }),
+      ...(props.onResetView !== undefined && { onResetView: props.onResetView }),
     },
     grid: buildGridProps(props, derived),
     phoneLayout: props.phoneLayout,
@@ -138,6 +137,7 @@ function buildBodyProps(props: DataTableViewProps, derived: ViewDerived): GridBo
     hasMore: props.hasMore === true,
     isLoadingMore: props.isLoadingMore === true,
     onLoadMore: props.onLoadMore,
+    ...(props.readNextPage !== undefined && { readNextPage: props.readNextPage }),
   }
 }
 
@@ -147,7 +147,8 @@ function buildBodyProps(props: DataTableViewProps, derived: ViewDerived): GridBo
  * public view does not hold.
  */
 function buildSelectionExport(props: DataTableViewProps): SelectionExportProps | undefined {
-  if (props.selectionConfig?.mode !== 'multiple' || props.isViewBound) return undefined
+  const offered = props.canExport !== false && !props.isViewBound
+  if (props.selectionConfig?.mode !== 'multiple' || !offered) return undefined
   return {
     table: props.table,
     tableName: props.tableName,

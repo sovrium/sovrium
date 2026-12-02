@@ -1,0 +1,60 @@
+# The invites sent so far, newest first. Pick a signup from the To invite
+# list, add an invite for it in a wave, and its signup is marked as Invited.
+# The By wave view groups the invites by the wave they belong to.
+name: invites
+path: /invites
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Invites · Lumen Labs
+  description: The invites sent from the waitlist, wave by wave.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Invites
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: invites-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: invites
+                  bindTo: invites-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: signup, label: Signup, frozen: true }
+                  - { field: wave, label: Wave }
+                  - { field: status, label: Status }
+                  - { field: invited_on, label: Invited on }
+                  - { field: owner, label: Owner }
+                summary:
+                  - { field: signup, function: count, label: Invites }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: invites-record
+                emptyMessage: No invites yet.
+                emptyDescription: Open Signups, pick the To invite view, and add an invite for the first one.
+                noMatchMessage: No invites match these filters.
+              - $ref: ./_invites-record.yaml

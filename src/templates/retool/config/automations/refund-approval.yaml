@@ -1,0 +1,378 @@
+# Every new refund request asks for a decision, and who may give it depends on
+# the amount. The workflow reads the threshold from the settings row, then
+# asks:
+#
+# - up to the threshold, ops, or finance when ops asked;
+# - above it, or when no threshold is set, finance.
+#
+# An admin may decide any request from Approvals. Nobody decides her own
+# request: approving it asks someone else. Whoever asked is emailed the
+# outcome, approved or rejected.
+#
+# The run pauses on the approval step until someone decides on the Approvals
+# page, or seven days pass and the request is rejected. `onReject: continue`
+# resumes it whatever the answer: the decision, the person and the time are
+# written onto the request, and an approved refund marks its order Refunded.
+# The writes only touch a request still pending, so a decision an admin
+# already typed in by hand stands.
+name: refund-approval
+label: Refund approval
+description: Ask the right people to decide each new refund request, then write the decision on it.
+enabled: true
+# A step that fails for a passing reason (the database busy, a mail server
+# slow) is tried again, three attempts in all; a run that still fails undoes
+# the record writes it made, and refund-failed tells the admins.
+retry: { maxAttempts: 3 }
+onFailure: rollback
+trigger:
+  type: record
+  table: refunds
+  events:
+    - create
+actions:
+  # A request created already decided (an import, a correction) needs nobody.
+  - name: onlyPending
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.decision}}'
+            operator: equals
+            value: Pending
+  # A second identical request (the same order, amount and reason, still
+  # pending, filed after the first) is folded into the first: it is removed,
+  # and nothing more is asked. Only the earlier request is matched, so two
+  # sent together never remove each other.
+  - name: earlierSame
+    type: record
+    operator: list
+    props:
+      table: refunds
+      filter:
+        logic: and
+        conditions:
+          - { field: for_order, operator: equals, value: '{{trigger.data.record.for_order.id}}' }
+          - { field: amount, operator: equals, value: '{{trigger.data.record.amount}}' }
+          - { field: reason, operator: equals, value: '{{trigger.data.record.reason}}' }
+          - { field: decision, operator: equals, value: Pending }
+          - { field: id, operator: lessThan, value: '{{trigger.data.record.id}}' }
+      limit: 1
+  - name: fold
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Already asked
+          condition:
+            conditions:
+              - { field: '{{earlierSame.records}}', operator: isNotEmpty }
+          actions:
+            - name: removeDuplicate
+              type: record
+              operator: delete
+              props:
+                table: refunds
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+        - name: First of its kind
+          actions: []
+  - name: notADuplicate
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{earlierSame.records}}', operator: isEmpty }
+  # The moment the request came in, written once, so the overview counts it
+  # in the right period.
+  - name: stampRequested
+    type: record
+    operator: update
+    props:
+      table: refunds
+      filter:
+        logic: and
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: requested_at, operator: isEmpty }
+      data:
+        requested_at: '{{now}}'
+  # Refunds are paid in whole euros: 289.60 becomes 290 before anyone is
+  # asked, so the person deciding reads the amount the customer will get.
+  - name: roundAmount
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { amount: '{{trigger.data.record.amount}}' }
+      code: |
+        async function execute(context) {
+          return { rounded: Math.round(Number(context.inputData.amount)) }
+        }
+  # Sorted from the reason, so the overview tells damage from lateness.
+  - name: sortReason
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { reason: '{{trigger.data.record.reason}}' }
+      code: |
+        async function execute(context) {
+          const reason = String(context.inputData.reason ?? '').toLowerCase()
+          const damaged = /(damag|scratch|broken|dent|stain|crack|water)/
+          const late = /(late|delay|never arrived|not arrived|missed|days after|after the promised)/
+          const category = damaged.test(reason) ? 'Damaged' : late.test(reason) ? 'Late' : 'Other'
+          return { category }
+        }
+  - name: writeRoundedAndCategory
+    type: record
+    operator: update
+    props:
+      table: refunds
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+      data:
+        amount: '{{roundAmount.rounded}}'
+        category: '{{sortReason.category}}'
+  # One line saying what went wrong, by the AI provider the operator sets.
+  # Without one the step fails quietly and the summary stays empty.
+  - name: summarise
+    type: ai
+    operator: generate
+    continueOnError: true
+    props:
+      systemPrompt: You summarise refund requests for a furniture supplier's back office, in one plain sentence of at most fifteen words.
+      prompt: 'Refund request: {{trigger.data.record.reason}}'
+      maxTokens: 60
+  - name: writeSummary
+    type: record
+    operator: update
+    continueOnError: true
+    props:
+      table: refunds
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+      data:
+        summary: '{{summarise.text}}'
+  - name: readSettings
+    type: record
+    operator: list
+    props:
+      table: settings
+      limit: 1
+  - name: readOrder
+    type: record
+    operator: read
+    props:
+      table: orders
+      id: '{{trigger.data.record.for_order}}'
+  # Who decides: ops up to the threshold, finance above it (or when no
+  # threshold is set), and finance whenever ops asked, so nobody is asked to
+  # decide her own request. The approvers are those roles alone, so the
+  # request is mailed to the people who decide it; an admin is not mailed but
+  # may still decide it from Approvals.
+  - name: approverRole
+    type: data
+    operator: set
+    props:
+      value: '{{if (eq trigger.user.role "ops") "finance" (if (lte roundAmount.rounded readSettings.record.refund_threshold) "ops" "finance")}}'
+  - name: askForDecision
+    type: approval
+    operator: request
+    props:
+      approvers: ['{{approverRole.value}}', finance]
+      message: 'Refund of {{roundAmount.rounded}} EUR on {{readOrder.record.reference}}, asked by {{if trigger.user.name trigger.user.name trigger.data.record.contact_email}}: {{trigger.data.record.reason}}'
+      timeout: 7d
+      onTimeout: reject
+      onReject: continue
+  # If the person who asked approves her own request, it is not applied: it is
+  # asked again of finance (an admin may also decide it from Approvals, and no
+  # admin is mailed, so the service account never is), and a second approval
+  # by the same person rejects it. Rejecting her own request
+  # is a withdrawal, and stands. Whoever asked is told the outcome by email:
+  # the person who filed it, or the customer contact who asked on the form.
+  - name: decide
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Approved by the person who asked
+          condition:
+            conditions:
+              - field: '{{askForDecision.result.decision}}'
+                operator: equals
+                value: approved
+              - field: '{{askForDecision.result.resolverId}}'
+                operator: equals
+                value: '{{trigger.user.id}}'
+          actions:
+            - name: askAgain
+              type: approval
+              operator: request
+              props:
+                approvers: [finance]
+                message: 'Refund of {{roundAmount.rounded}} EUR on {{readOrder.record.reference}}: {{trigger.user.name}} asked for it and approved it, so someone else decides. {{trigger.data.record.reason}}'
+                timeout: 7d
+                onTimeout: reject
+                onReject: continue
+            - name: decideAgain
+              type: path
+              operator: branch
+              props:
+                mode: first-match
+                paths:
+                  - name: Approved by someone else
+                    condition:
+                      conditions:
+                        - field: '{{askAgain.result.decision}}'
+                          operator: equals
+                          value: approved
+                        - field: '{{askAgain.result.resolverId}}'
+                          operator: notEquals
+                          value: '{{trigger.user.id}}'
+                    actions:
+                      - name: writeApprovedAgain
+                        type: record
+                        operator: update
+                        props:
+                          table: refunds
+                          filter:
+                            logic: and
+                            conditions:
+                              - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                              - { field: decision, operator: equals, value: Pending }
+                          data:
+                            decision: Approved
+                            decided_by: '{{askAgain.result.resolverId}}'
+                            decided_at: '{{now}}'
+                      - name: markOrderRefundedAgain
+                        type: automation
+                        operator: call
+                        props:
+                          name: mark-order-refunded
+                          inputData: { orderId: '{{trigger.data.record.for_order.id}}' }
+                          mode: sync
+                      # The customer hears it from us before her bank tells her.
+                      - name: customerAgain
+                        type: record
+                        operator: read
+                        props: { table: customers, id: '{{readOrder.record.customer}}' }
+                      - name: tellCustomerAgain
+                        type: email
+                        operator: send
+                        continueOnError: true
+                        props:
+                          to: '{{customerAgain.record.email}}'
+                          subject: 'Your refund on {{readOrder.record.reference}} is approved'
+                          body: 'We approved a refund of {{roundAmount.rounded}} EUR on order {{readOrder.record.reference}}. It reaches your account within five working days.'
+                      - name: tellRequesterApprovedAgain
+                        type: email
+                        operator: send
+                        continueOnError: true
+                        props:
+                          to: '{{if trigger.user.email trigger.user.email trigger.data.record.contact_email}}'
+                          subject: 'Your refund request on {{readOrder.record.reference}} is approved'
+                          body: 'The refund of {{roundAmount.rounded}} EUR you asked for on order {{readOrder.record.reference}} is approved.'
+                  - name: Not approved by anyone else
+                    actions:
+                      - name: writeRejectedAgain
+                        type: record
+                        operator: update
+                        props:
+                          table: refunds
+                          filter:
+                            logic: and
+                            conditions:
+                              - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                              - { field: decision, operator: equals, value: Pending }
+                          data:
+                            decision: Rejected
+                            decided_by: '{{askAgain.result.resolverId}}'
+                            decided_at: '{{now}}'
+                      - name: tellRequesterRejectedAgain
+                        type: email
+                        operator: send
+                        continueOnError: true
+                        props:
+                          to: '{{if trigger.user.email trigger.user.email trigger.data.record.contact_email}}'
+                          subject: 'Your refund request on {{readOrder.record.reference}} is rejected'
+                          body: 'The refund of {{roundAmount.rounded}} EUR you asked for on order {{readOrder.record.reference}} is rejected: nobody other than you approved it.'
+        - name: Approved
+          condition:
+            conditions:
+              - field: '{{askForDecision.result.decision}}'
+                operator: equals
+                value: approved
+          actions:
+            - name: writeApproved
+              type: record
+              operator: update
+              props:
+                table: refunds
+                filter:
+                  logic: and
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                    - { field: decision, operator: equals, value: Pending }
+                data:
+                  decision: Approved
+                  decided_by: '{{askForDecision.result.resolverId}}'
+                  decided_at: '{{now}}'
+            # The order is marked by its own workflow, so a refund made
+            # another way can call the same step.
+            - name: markOrderRefunded
+              type: automation
+              operator: call
+              props:
+                name: mark-order-refunded
+                inputData: { orderId: '{{trigger.data.record.for_order.id}}' }
+                mode: sync
+            # The customer hears it from us before her bank tells her.
+            - name: customer
+              type: record
+              operator: read
+              props: { table: customers, id: '{{readOrder.record.customer}}' }
+            - name: tellCustomer
+              type: email
+              operator: send
+              continueOnError: true
+              props:
+                to: '{{customer.record.email}}'
+                subject: 'Your refund on {{readOrder.record.reference}} is approved'
+                body: 'We approved a refund of {{roundAmount.rounded}} EUR on order {{readOrder.record.reference}}. It reaches your account within five working days.'
+            - name: tellRequesterApproved
+              type: email
+              operator: send
+              continueOnError: true
+              props:
+                to: '{{if trigger.user.email trigger.user.email trigger.data.record.contact_email}}'
+                subject: 'Your refund request on {{readOrder.record.reference}} is approved'
+                body: 'The refund of {{roundAmount.rounded}} EUR you asked for on order {{readOrder.record.reference}} is approved.'
+        - name: Rejected
+          actions:
+            - name: writeRejected
+              type: record
+              operator: update
+              props:
+                table: refunds
+                filter:
+                  logic: and
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                    - { field: decision, operator: equals, value: Pending }
+                data:
+                  decision: Rejected
+                  decided_by: '{{askForDecision.result.resolverId}}'
+                  decided_at: '{{now}}'
+            - name: tellRequesterRejected
+              type: email
+              operator: send
+              continueOnError: true
+              props:
+                to: '{{if trigger.user.email trigger.user.email trigger.data.record.contact_email}}'
+                subject: 'Your refund request on {{readOrder.record.reference}} is rejected'
+                body: 'The refund of {{roundAmount.rounded}} EUR you asked for on order {{readOrder.record.reference}} is rejected, or was not decided within seven days.'

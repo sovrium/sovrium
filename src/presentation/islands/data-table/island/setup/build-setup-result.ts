@@ -6,6 +6,8 @@
  */
 
 import { ROW_HEIGHT_CLASSES } from '../../../hooks/use-data-table-state'
+import type { useInlineEditing } from '../../../hooks/use-inline-editing'
+import type { DataTableColumnDef } from '../table-features'
 import type { SetupContext } from './setup-params'
 import type { EffectiveLayout } from './use-effective-layout'
 import type { EffectiveQuery } from './use-effective-query'
@@ -15,8 +17,6 @@ import type { InlineSaveWiring } from './use-inline-save-wiring'
 import type { RecordsQuery } from './use-records-query'
 import type { RefreshWiring } from './use-refresh-wiring'
 import type { SystemQueryParams } from './use-system-query-params'
-import type { useInlineEditing } from '../../../hooks/use-inline-editing'
-import type { DataTableColumnDef } from '../table-features'
 
 export interface SetupResultInput {
   readonly ctx: SetupContext
@@ -31,6 +31,8 @@ export interface SetupResultInput {
   readonly inlineEditing: ReturnType<typeof useInlineEditing>
   readonly inlineSave: InlineSaveWiring
   readonly system: SystemQueryParams
+  /** A signed-in reader's Reset view, offered while her arrangement differs from the author's. */
+  readonly kept: { readonly onResetView?: () => void }
 }
 
 /**
@@ -79,6 +81,10 @@ export function buildIslandSetupResult(input: SetupResultInput) {
     // retried has no answer yet either, and the grid must not say "no rows"
     // (or "No results") about rows nobody has read.
     isLoading: query.isPending,
+    // A read an interaction started, the previous rows still drawn meanwhile.
+    reading: query.isPlaceholderData,
+    /** Read the page after the one shown, once its pager is in view. */
+    readNextPage: query.readNextPage,
     isError: query.isError,
     error: query.error,
     // The last read failure the operator has not yet acted on. Distinct from
@@ -94,9 +100,9 @@ export function buildIslandSetupResult(input: SetupResultInput) {
     inlineAutoSave: input.inlineSave.inlineAutoSave,
     saveIndicator: input.inlineSave.saveIndicator,
     handleRefresh: refresh.handleRefresh,
+    /** The grid's own query: where a record created in its new row shows while unanswered. */
+    queryKey: refresh.queryKey,
     onBulkExecute: input.actions.onBulkExecute,
-    conflict: grid.conflict,
-    dismissConflict: grid.dismissConflict,
     connectionStatus: refresh.connectionStatus,
     globalFilter: tableState.globalFilter,
     /**
@@ -107,11 +113,12 @@ export function buildIslandSetupResult(input: SetupResultInput) {
     /** A control on the page narrows this grid right now (a non-empty value on its channel). */
     narrowed: Object.values(input.system.sharedFilterParams).some((value) => value !== ''),
     rowSelection: tableState.rowSelection,
-    // The reader's row height for the visit, else the author's.
+    // The reader's row height, else the author's.
     currentRowHeight: ctx.ui.rowHeight ?? tableState.currentRowHeight,
     cellClass: ROW_HEIGHT_CLASSES[ctx.ui.rowHeight ?? tableState.currentRowHeight],
     borderClass: ctx.params.bordered ? 'border border-border' : '',
-    /** The grouping the grid draws: the bound view's, or the reader's for the visit. */
+    /** The grouping the grid draws: the bound view's, or the reader's. */
     effectiveGroupByConfig: records.effectiveGroupByConfig,
+    onResetView: input.kept.onResetView,
   }
 }

@@ -1,0 +1,40 @@
+# Each new or changed deal is sent to the bookkeeping tool, so the books follow
+# the pipeline without anyone copying figures across. The address is
+# FERNHILL_WEBHOOK_URL; until it is set the run stops at its first step, as a
+# success, and nothing leaves the server.
+#
+# The request is a JSON POST carrying the deal. A delivery to a private or
+# loopback address is refused unless SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS
+# names it, so a tool on your own network must be listed there first.
+name: deal-to-bookkeeping
+label: Deal changed — send it to the bookkeeping tool
+description: POST each new or changed deal to FERNHILL_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [create, update]
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.FERNHILL_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: sendDeal
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.FERNHILL_WEBHOOK_URL
+      body:
+        id: '{{trigger.data.record.id}}'
+        name: '{{trigger.data.record.name}}'
+        stage: '{{trigger.data.record.stage}}'
+        amount: '{{trigger.data.record.amount}}'
+        close_date: '{{trigger.data.record.close_date}}'

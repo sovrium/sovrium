@@ -80,6 +80,14 @@ export const DENSITY_HEADER = 'X-Sovrium-Density'
 export const NEEDS_CLIENT_HEADER = 'X-Sovrium-Needs-Client'
 
 /**
+ * The header an app page's partial names its reader in: an opaque key, the
+ * same for every answer drawn for one person with one role, and different for
+ * anyone else. The browser keeps each page it has seen with this key and never
+ * shows it to another reader. Never the person's id: a digest of it.
+ */
+export const READER_HEADER = 'X-Sovrium-Reader'
+
+/**
  * The console's swap-target region id.
  *
  * Emitted by the console's own shell component, `src/admin/config/components/shell.ts`.
@@ -145,31 +153,59 @@ interface RegionSpan {
   readonly end: number
 }
 
+/** Where the opening tag of a region sits in a document. */
+interface RegionOpening {
+  /** Its `<`. */
+  readonly start: number
+  /** Just past its `id="…"`. */
+  readonly idEnd: number
+  /** Just past its `>`. */
+  readonly end: number
+  readonly tag: string
+}
+
 /**
- * Locate the element carrying `id="<markerId>"` and balance it to its close.
+ * The opening tag carrying `id="<markerId>"`, on a `tag` element when one is
+ * named, else on any element.
  *
- * The tag name is READ from the document — the `<tag` immediately preceding
- * the marker — rather than assumed, so a `<main id=…>` region balances `<main>`
- * and a `<div id=…>` region balances `<div>`. The marker must be an attribute
- * of its own (`␠id="…"`), so a `data-id="…"` carrying the same text is not
- * mistaken for it.
- *
- * The opening tag ends at the first `>` after the marker: React SSR escapes
- * `<` and `>` inside attribute values, so neither can appear raw inside a tag.
+ * The marker is read inside an opening tag only, as an attribute of its own
+ * (`␠id="…"`): text spelling it is not a tag, and a `data-id="…"` carrying the
+ * same text is not the id. A tag holds no raw `<` or `>` (React SSR escapes
+ * both inside attribute values), so it ends at its first `>`. Naming the tag
+ * tells the region from any other element given the same id.
  */
-const locateRegion = (html: string, markerId: string): RegionSpan | undefined => {
-  const markerIndex = html.indexOf(` id="${markerId}"`)
-  if (markerIndex === -1) return undefined
-  const start = html.lastIndexOf('<', markerIndex)
-  if (start === -1) return undefined
-  const tag = /^<([a-zA-Z][a-zA-Z0-9-]*)\s/.exec(html.slice(start, markerIndex + 1))?.[1]
-  if (tag === undefined) return undefined
-  const openEnd = html.indexOf('>', markerIndex)
-  if (openEnd === -1) return undefined
-  const innerStart = openEnd + 1
-  const innerEnd = findMatchingClose(html, tag, innerStart, 1)
+export const findRegionOpening = (
+  html: string,
+  markerId: string,
+  tag?: string
+): RegionOpening | undefined => {
+  const name = tag ?? '[a-zA-Z][a-zA-Z0-9-]*'
+  const match = new RegExp(`(<(${name})\\b[^<>]*?\\sid="${markerId}")[^<>]*>`).exec(html)
+  const [whole, upToId, found] = match ?? []
+  if (match === null || whole === undefined || upToId === undefined || found === undefined) {
+    return undefined
+  }
+  return {
+    start: match.index,
+    idEnd: match.index + upToId.length,
+    end: match.index + whole.length,
+    tag: found,
+  }
+}
+
+/**
+ * Locate the element carrying `id="<markerId>"` ({@link findRegionOpening})
+ * and balance it to its close. The tag name is READ from the document rather
+ * than assumed, so a `<main id=…>` region balances `<main>` and a
+ * `<div id=…>` region balances `<div>`.
+ */
+const locateRegion = (html: string, markerId: string, tag?: string): RegionSpan | undefined => {
+  const opening = findRegionOpening(html, markerId, tag)
+  if (opening === undefined) return undefined
+  const innerStart = opening.end
+  const innerEnd = findMatchingClose(html, opening.tag, innerStart, 1)
   if (innerEnd === -1) return undefined
-  return { start, innerStart, innerEnd, end: innerEnd + `</${tag}>`.length }
+  return { start: opening.start, innerStart, innerEnd, end: innerEnd + `</${opening.tag}>`.length }
 }
 
 /**
@@ -180,11 +216,88 @@ const locateRegion = (html: string, markerId: string): RegionSpan | undefined =>
  *
  * @param fullHtml - the full document rendered by the page pipeline
  * @param markerId - the `id` of the region to extract
+ * @param tag - the element the region is drawn on, when only that one may be it
  */
-export function extractRegionElement(fullHtml: string, markerId: string): string | undefined {
-  const span = locateRegion(fullHtml, markerId)
+export function extractRegionElement(
+  fullHtml: string,
+  markerId: string,
+  tag?: string
+): string | undefined {
+  const span = locateRegion(fullHtml, markerId, tag)
   return span === undefined ? undefined : fullHtml.slice(span.start, span.end)
 }
+
+/**
+ * `html` with `insertion` placed as the LAST child of the element carrying
+ * `id="<markerId>"`, or `undefined` when that element is absent or never
+ * closes. The page data block goes there, so the region's partial carries it.
+ */
+export function insertAtRegionEnd(
+  html: string,
+  markerId: string,
+  insertion: string,
+  tag?: string
+): string | undefined {
+  const span = locateRegion(html, markerId, tag)
+  return span === undefined
+    ? undefined
+    : `${html.slice(0, span.innerEnd)}${insertion}${html.slice(span.innerEnd)}`
+}
+
+/** One opening tag carrying an attribute: where it starts and ends, its tag name, the value. */
+interface AttributeOpening {
+  readonly start: number
+  readonly end: number
+  readonly tag: string
+  readonly value: string
+}
+
+/**
+ * Each opening tag of `html` carrying `attribute`, in document order. The
+ * attribute is read only inside an opening tag, never in text: a tag holds no
+ * raw `<` or `>` (see {@link findRegionOpening}).
+ */
+export const openingTagsCarrying = (
+  html: string,
+  attribute: string
+): readonly AttributeOpening[] => {
+  const opening = new RegExp(
+    `<([a-zA-Z][a-zA-Z0-9-]*)\\b[^<>]*?\\s${attribute}="([^"<>]*)"[^<>]*>`,
+    'g'
+  )
+  return [...html.matchAll(opening)].map((match) => {
+    const [whole, tag = '', value = ''] = match
+    return { start: match.index, end: match.index + whole.length, tag, value }
+  })
+}
+
+/**
+ * Each element whose opening tag carries `attribute` with one of `values`, in
+ * document order, each value once (the first element carrying it): the value,
+ * and the element's OUTER HTML. `values` are matched whole. An element that
+ * never closes is left out.
+ */
+export function elementsCarrying(
+  html: string,
+  attribute: string,
+  values: ReadonlySet<string>
+): readonly { readonly value: string; readonly element: string }[] {
+  const taken = new Set<string>()
+  return openingTagsCarrying(html, attribute).flatMap(({ start, end, tag, value }) => {
+    if (!values.has(value) || taken.has(value)) return []
+    const innerEnd = findMatchingClose(html, tag, end, 1)
+    if (innerEnd === -1) return []
+    taken.add(value)
+    return [{ value, element: html.slice(start, innerEnd + `</${tag}>`.length) }]
+  })
+}
+
+/** The OUTER HTML of each element {@link elementsCarrying} finds. */
+export const extractElementsByAttribute = (
+  html: string,
+  attribute: string,
+  values: ReadonlySet<string>
+): readonly string[] => elementsCarrying(html, attribute, values).map(({ element }) => element)
 
 /**
  * Extract the INNER HTML of the console's `#admin-surface-content` region from

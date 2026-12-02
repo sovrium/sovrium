@@ -43,6 +43,7 @@ export type EngineRunStatus =
   | 'waiting-delay'
   | 'queued'
   | 'running'
+  | 'held'
 
 /** The public label of a run status: every engine label but two passes verbatim. */
 export type ApiRunStatus = Exclude<EngineRunStatus, 'success' | 'failure'> | 'completed' | 'failed'

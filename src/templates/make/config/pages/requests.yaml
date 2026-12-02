@@ -1,0 +1,72 @@
+# Every support request, newest first, with its toolbar: search, the status
+# facet, the filter bar, Export CSV, Import CSV and New. The views switch
+# between all requests, the urgent ones, the ones that took the fallback
+# route and all of them grouped by route. A row opens the request in a drawer.
+name: requests
+path: /requests
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Requests · Ferrybox
+  description: Every support request, the route it took and its status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Requests
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: requests-toolbar
+              # Import CSV fills no default for a column the file leaves out,
+              # so a file must carry each field a request cannot do without.
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: A file you import needs Request, Customer email, Subject and Status columns (Open for a new request).
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: requests
+                  bindTo: requests-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: request_ref, label: Request, frozen: true }
+                  - { field: subject, label: Subject }
+                  - { field: customer_email, label: Customer email }
+                  - { field: category, label: Category }
+                  - { field: priority, label: Priority }
+                  - { field: route, label: Route }
+                  - { field: parcels, label: Parcels }
+                  - { field: status, label: Status }
+                  - { field: received_at, label: Received }
+                summary:
+                  - { field: request_ref, function: count, label: Requests }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: requests-record
+                emptyMessage: No requests yet.
+                emptyDescription: A request arrives here from the help form, or press New for one taken by phone.
+                noMatchMessage: No requests match these filters.
+              - $ref: ./_requests-record.yaml

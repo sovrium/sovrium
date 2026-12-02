@@ -23,10 +23,9 @@
  */
 
 import { resolveAnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
-import { resolvePrivacySignals } from '@/domain/models/app/analytics/privacy-signals-service'
-import { resolveSessionTimeout } from '@/domain/models/app/analytics/session-timeout-service'
 import { getSupportedLanguageCodes } from '@/domain/models/app/languages/language-detection'
 import { linkTargets } from '@/domain/models/app/links'
+import { METRICS_ROUTE_PATH } from '@/domain/models/process-env/telemetry/metrics-endpoint'
 import { createAvatarProfileStore } from '@/infrastructure/auth/better-auth/avatar-profile-store'
 import { FormRenderers } from '@/infrastructure/layers/form-renderer-layer'
 import { resetBootState } from '@/infrastructure/server/middleware/boot-state-reset'
@@ -37,6 +36,7 @@ import { chainAgentApprovalRoutes } from '@/presentation/api/agents/approval-rou
 import { chainAiChatElicitationRoutes } from '@/presentation/api/agents/chat-elicitation-routes'
 import { chainAiChatRoutes } from '@/presentation/api/agents/chat-routes'
 import { chainAiConversationBranchRoutes } from '@/presentation/api/agents/conversation-branch-routes'
+import { chainAgentEmbedRoutes } from '@/presentation/api/agents/embed-routes'
 import { chainAiFactsRoutes } from '@/presentation/api/agents/facts-memory-routes'
 import { chainAiMcpStatusRoutes } from '@/presentation/api/agents/mcp-status-routes'
 import { chainRagRoutes } from '@/presentation/api/agents/rag-routes'
@@ -55,6 +55,7 @@ import { chainAutomationRoutes } from '@/presentation/api/automations/routes'
 import { chainRunRetentionRoutes } from '@/presentation/api/automations/run-retention-routes'
 import { chainBucketRoutes } from '@/presentation/api/buckets/routes'
 import { chainConnectionRoutes } from '@/presentation/api/connections/routes'
+import { chainPagePasswordDoors } from '@/presentation/api/forms/page-password-routes'
 import { chainFormRoutes } from '@/presentation/api/forms/routes'
 import { authMiddleware, requireAuth } from '@/presentation/api/middleware/auth'
 import { callerTableReaders } from '@/presentation/api/pages/caller-table-reader'
@@ -66,13 +67,20 @@ import { chainRecentRoutes } from '@/presentation/api/search/recent-routes'
 import { chainCommandSearchRoutes } from '@/presentation/api/search/routes'
 import { chainSignatureRoutes } from '@/presentation/api/signatures/routes'
 import { chainActivityRoutes } from '@/presentation/api/tables/activity-feed-routes'
+import { chainBatchReadRoutes } from '@/presentation/api/tables/batch-reads'
+import { chainDatabaseFunctionRoutes } from '@/presentation/api/tables/database-function-routes'
+import { chainReadModelRoutes } from '@/presentation/api/tables/read-model-handlers'
 import { chainRealtimeRoutes } from '@/presentation/api/tables/realtime-routes'
+import { chainRecordTemplateRoutes } from '@/presentation/api/tables/record-template-routes'
 import { chainTableRoutes } from '@/presentation/api/tables/routes'
 import { chainTableRetentionRoutes } from '@/presentation/api/tables/table-retention-routes'
+import { chainViewStateRoutes } from '@/presentation/api/tables/view-state-routes'
 import { chainWebhookOutboxRoutes } from '@/presentation/api/tables/webhook-outbox-routes'
 import { chainAdminApiRoutes } from './admin/routes'
 import { applyApiAuthGuards } from './middleware/api-auth-guards'
+import { refuseNonJsonAiBodies } from './middleware/json-body'
 import { handleHealthCheck } from './server/health-routes'
+import { handleMetricsScrape } from './server/metrics-routes'
 import type { App } from '@/domain/models/app'
 // Type-only: the value arrives as the `auth` parameter of `createApiRoutes`.
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
@@ -101,12 +109,8 @@ const analyticsRouteConfig = (app: App) => {
     retentionDays: settings?.retentionDays,
     excludedPaths: settings?.excludedPaths,
     languages: getSupportedLanguageCodes(app),
-    // Both default to true: an unset key honours the signal, as documented.
-    ...resolvePrivacySignals(app.analytics),
     // `audience-only` unless the operator wrote `profile: full`.
     profile: resolveAnalyticsProfile(app.analytics),
-    // The session window page views and outbound clicks count in, as short links do.
-    sessionTimeout: resolveSessionTimeout(app.analytics),
     // Lets `/api/analytics/targets` name the destination each recorded
     // `targetIndex` resolves to; an index the current list no longer covers
     // reports null rather than being dropped from the split.
@@ -158,9 +162,19 @@ const apiRouteSteps = (
     // Transport guards, rate limits, session extraction and every per-path
     // authorisation gate, as one block, ahead of every family below.
     (hono) => applyApiAuthGuards(hono, app, auth),
+    // The Prometheus scrape: behind the per-address ceiling and the request
+    // guards, and no session guard covers its path, so its token is the only key.
+    (hono) => hono.get(METRICS_ROUTE_PATH, handleMetricsScrape),
+    // Every AI and agent route takes JSON, a file route aside (`json-body.ts`).
+    refuseNonJsonAiBodies,
     // Tables first: the session is on `c.var.session`; `app` maps tableId → name.
-    (hono) => chainTableRoutes(hono, app),
+    (hono) => chainTableRoutes(hono, app, getSession),
+    // Several record reads in one request, each sent through this app as its GET.
+    chainBatchReadRoutes,
+    // A declared read across tables, as its caller (`read-model-handlers.ts`).
+    (hono) => chainReadModelRoutes(hono, app),
     (hono) => chainActivityRoutes(hono, app),
+    (hono) => chainDatabaseFunctionRoutes(hono, app),
     (hono) => (analytics === undefined ? hono : chainAnalyticsRoutes(hono, analytics)),
     // Webhook triggers + run history; an unknown automation is a handler 404.
     (hono) => chainAutomationRoutes(hono, app, getSession),
@@ -177,13 +191,17 @@ const apiRouteSteps = (
     (hono) =>
       chainFormRoutes(hono, app, {
         ...FormRenderers,
-        readTableAsCaller: (c) => callerTableReaders(c).readTableAsCaller,
+        readTableAsCaller: (c) => callerTableReaders(c, app).readTableAsCaller,
       }),
+    // A shared password typed at a page's prompt (`pages[].access.password`).
+    (hono) => chainPagePasswordDoors(hono, app),
     // Every `/api/admin/*` read. See `admin/routes.ts`.
     (hono) => chainAdminApiRoutes(hono, app),
     // AI chat (503 when no `AI_PROVIDER`), dictation, attachments, answering an
     // agent's question, then editing a question / regenerating an answer.
     (hono) => chainAiChatRoutes(hono, app),
+    // An agent embedded on another website: its launcher, widget page and turns.
+    (hono) => chainAgentEmbedRoutes(hono, app),
     (hono) => chainAiTranscriptionRoutes(hono, app),
     (hono) => chainAiChatAttachmentRoutes(hono, app),
     chainAiChatElicitationRoutes,
@@ -209,9 +227,12 @@ const apiRouteSteps = (
     (hono) => chainNotificationTriggerRoutes(hono, app),
     (hono) => chainWebhookOutboxRoutes(hono, app),
     (hono) => chainTableRetentionRoutes(hono, app),
+    (hono) => chainRecordTemplateRoutes(hono, app),
     chainRunRetentionRoutes,
     chainExpiredAuthRowsRoutes,
     (hono) => chainFavoriteRoutes(hono, app),
+    // A reader's kept grid arrangements; a store judges the page by the router's session reader.
+    (hono) => chainViewStateRoutes(hono, app, getSession),
     (hono) => chainNotificationRoutes(hono, app),
     (hono) => chainUserDirectoryRoutes(hono, app),
     (hono) => chainRecentRoutes(hono, app),

@@ -17,7 +17,8 @@
  *   1. the control must exist on that table and start this automation;
  *   2. the row must exist, and the records API admit it to the presser (her
  *      row-level read rule, and on a scope table a grant naming it);
- *   3. a `visibleWhen` that does not hold hides the control;
+ *   3. a `visibleWhen` that does not hold on the row as the presser reads it,
+ *      or that names a field she may not read, hides the control;
  *   4. a `disabledWhen` that holds disables it.
  *
  * The first three answer as an automation nobody declared does (the road may
@@ -35,8 +36,12 @@ import { TableRepository } from '@/application/ports/repositories/tables/table-r
 import { callerReadScope } from '@/application/use-cases/tables/permissions/caller-read-authority'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import {
+  rowsAsReaderReads,
+  type ReaderRow,
+} from '@/application/use-cases/tables/rows-as-reader-reads'
+import {
   anonymousGrant,
-  servesNoAuthVisitor,
+  servesMountedOperator,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import {
   defaultLanguageTranslator,
@@ -45,9 +50,11 @@ import {
 import {
   controlStateOn,
   findTableControl,
+  sheetPressInput,
   type RecordControl,
 } from '@/domain/models/app/pages/record-control-service'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
+import { offeredOn } from '@/domain/models/app/tables/condition-match-service'
 import { admitsRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { callerLinkReader } from './action-handlers/record/caller-gate'
@@ -58,6 +65,9 @@ import type { PressReference } from '@/domain/models/api/automations/automations
 import type { App } from '@/domain/models/app'
 
 type Row = Readonly<Record<string, unknown>>
+
+/** The input a judged press runs with when the server builds it, else `undefined`. */
+export type PressInput = Readonly<Record<string, unknown>> | undefined
 
 /** Why a press was refused: as an unknown automation, or disabled with its reason. */
 export type PressRefusal =
@@ -79,40 +89,62 @@ const readPressedRow = (press: PressReference) =>
   )
 
 /**
- * How the presser reads the pressed table: `'whole'` in an app without
- * sign-in (every row, every column) when the table opens `read` to everyone,
- * her read scope otherwise, or `undefined` when she may not read the table at
- * all.
+ * How the presser reads the pressed table: her read scope, or `undefined` when
+ * she may not read the table at all. In an app without sign-in every presser
+ * is a visitor with no session, who reads only a table that opens `read` to
+ * everyone, under its row-level rule and field read grants; the operator
+ * console mounted into an app reads it `'whole'` (every row, every column).
  */
-const readerScopeOf = (app: App, press: PressReference, userId: string | undefined) =>
+const readerScopeOf = (app: App, press: PressReference, presser: string | undefined) =>
   Effect.gen(function* () {
-    if (app.auth === undefined) {
-      // Every presser is the visitor: she reads a table that opens `read` to everyone, whole.
+    const noAuth = app.auth === undefined
+    if (noAuth) {
+      if (servesMountedOperator(app)) return 'whole' as const
       const table = app.tables?.find((candidate) => candidate.name === press.table)
-      return !servesNoAuthVisitor(app) || anonymousGrant(table, 'read', app)
-        ? ('whole' as const)
-        : undefined
+      if (!anonymousGrant(table, 'read', app)) return undefined
     }
+    // No `auth`: every presser is the visitor, whatever id her request carries.
+    const userId = noAuth ? undefined : presser
     const session = userId === undefined ? buildGuestSession() : buildSyntheticSession(userId)
     const scope = yield* callerReadScope(app, session, press.table)
     // The rows the records API admits her: on a scope table, only those a grant names.
-    const { admission } = yield* readerRowsOf(app, press.table, yield* callerLinkReader(userId))
-    return scope === undefined ? undefined : { scope, admission }
+    const reader = yield* callerLinkReader(app, userId)
+    const { admission, grants } = yield* readerRowsOf(app, press.table, reader)
+    return scope === undefined ? undefined : { scope, admission, grants, reader }
   })
 
 /**
- * The pressed row as the presser reads it — the projection a reason's
- * `$record.*` is filled from — or `undefined` when her row-level read rule
- * refuses the row, or she may not read the table.
+ * The pressed row as the records API serves it to the presser
+ * (`rowsAsReaderReads`: a lookup through a link to a row she may not read
+ * dropped, then her fields, widened by every role a grant gives her on it):
+ * `stored` judges a `disabledWhen`, `readable` a `visibleWhen`, a reason's
+ * `$record.*` and a sheet action's input. `undefined` when her row-level read
+ * rule refuses the row, or she may not read the table; a read that fails
+ * fails closed the same way.
  */
-const readerProjection = (
+const readerRowOf = (
+  app: App,
+  press: PressReference,
   scope: Effect.Success<ReturnType<typeof readerScopeOf>>,
   row: Row
-): Row | undefined => {
-  if (scope === 'whole') return row
-  if (scope === undefined || !admitsRow(scope.admission, String(row['id']))) return undefined
-  return scope.scope.admits(row) ? scope.scope.project(row) : undefined
-}
+) =>
+  Effect.gen(function* () {
+    if (scope === 'whole') return { stored: row, readable: row } satisfies ReaderRow
+    if (scope === undefined || !admitsRow(scope.admission, String(row['id']))) return undefined
+    if (!scope.scope.admits(row)) return undefined
+    const { reader, grants } = scope
+    const [judged] = yield* rowsAsReaderReads({ app, tableName: press.table, reader, grants }, [
+      row,
+    ])
+    return judged
+  }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() => logError('[automations] pressed record not judged', cause))
+    ),
+    // effect-swallow: a row whose lookups could not be judged fails closed — the
+    // press is refused as an unknown automation rather than run unjudged.
+    Effect.orElseSucceed(() => undefined)
+  )
 
 /** A disabled control's message: its reason, read from what the presser reads, or the generic one. */
 const disabledMessage = (app: App, control: RecordControl, readable: Row): string => {
@@ -128,14 +160,21 @@ const disabledMessage = (app: App, control: RecordControl, readable: Row): strin
 
 /**
  * Judge a press of automation `name` that names its record. Succeeds when the
- * press may run; fails with the {@link PressRefusal} it is answered with.
+ * press may run — with the input a record sheet's footer action runs with,
+ * built from the server's own read of the row ({@link sheetPressInput}), or
+ * `undefined` for any other control, which runs with what its press sent —
+ * and fails with the {@link PressRefusal} it is answered with.
  */
 export const judgePress = Effect.fn('automations.judge-press')(function* (input: {
   readonly app: App
   readonly name: string
   readonly press: PressReference
   readonly userId: string | undefined
-}): Effect.fn.Return<void, PressRefusal, TableRepository | AuthRepository | DataSourceRepository> {
+}): Effect.fn.Return<
+  PressInput,
+  PressRefusal,
+  TableRepository | AuthRepository | DataSourceRepository
+> {
   const { app, name, press, userId } = input
   const unknown = { _tag: 'AutomationNotFound' as const, name }
   const control = findTableControl(app, press.table, press.control)
@@ -145,14 +184,20 @@ export const judgePress = Effect.fn('automations.judge-press')(function* (input:
   // so their 404s cannot be told apart, and nothing runs on either.
   const scope = yield* readerScopeOf(app, press, userId)
   const row = yield* readPressedRow(press)
-  const readable = row === null ? undefined : readerProjection(scope, row)
-  if (row === null || readable === undefined) return yield* Effect.fail(unknown)
-  // A control with neither condition has nothing more to judge.
-  if (control.visibleWhen === undefined && control.disabledWhen === undefined) return
-  const state = controlStateOn(control, row)
+  const judged = row === null ? undefined : yield* readerRowOf(app, press, scope, row)
+  if (judged === undefined) return yield* Effect.fail(unknown)
+  const { stored, readable } = judged
+  // Offered as the page offers it: a visibleWhen read on the row as she reads
+  // it, never on a field she is not given (`offeredOn`).
+  if (!offeredOn(control.visibleWhen, readable)) return yield* Effect.fail(unknown)
+  const serverInput =
+    control.sheetInput === undefined ? undefined : sheetPressInput(control, readable)
+  // A disabledWhen is judged on the stored row the page's verdict is judged on.
+  const state = controlStateOn(control, stored)
   if (state === 'hidden') return yield* Effect.fail(unknown)
   if (state === 'disabled') {
     const message = disabledMessage(app, control, readable)
     return yield* Effect.fail({ _tag: 'AutomationPressDisabled' as const, name, message })
   }
+  return serverInput
 })

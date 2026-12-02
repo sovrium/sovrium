@@ -1,0 +1,68 @@
+# The failure handler: a run that failed after its last attempt, whichever
+# workflow it belonged to, is written to Failures, with the workflow by the
+# label the team reads everywhere else (Run history, Workflows), the error
+# its failing step returned, the number of attempts and the run's id.
+#
+# The failure hands over the workflow's file name only, so a lookup list
+# turns it into its label. Add a line here when you add a workflow; one that
+# is missing is written by its file name.
+#
+# write-parcels is left out: it only ever runs for route-request, which fails
+# with it, so its failure is written once, under route-request, the workflow
+# that names the request.
+#
+# Sovrium already emails the people who operate the app when a run fails:
+# every admin, plus the addresses in SOVRIUM_NOTIFY_TO. So this workflow does
+# not send a second email; it puts the failure where the whole team reads it.
+# A failure handler never fires for another failure handler, so this cannot
+# loop.
+name: log-failure
+label: Failed run → Failures
+description: Write every run that failed after its last attempt to the Failures table, by the workflow's label.
+enabled: true
+trigger:
+  type: automation-failure
+actions:
+  - name: notACalledRun
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.body.automationName}}'
+            operator: notEquals
+            value: write-parcels
+      onFalse: stop
+  - name: workflowNames
+    type: data
+    operator: set
+    props:
+      fields:
+        workflows:
+          - { name: route-request, label: 'New request → route' }
+          - { name: complete-request, label: 'Request typed in or imported → routed' }
+          - { name: suggest-category, label: 'Request in Other → suggested category' }
+          - { name: urgent-to-chat, label: 'Every hour → urgent requests to chat' }
+          - { name: watch-carrier, label: 'Every 15 minutes → carrier tracking feed' }
+          - { name: chase-parcel, label: 'Chase a parcel with the depot' }
+          - { name: redeliver-parcel, label: 'Ask the carrier to redeliver a parcel' }
+          - { name: check-disruptions, label: 'Check a crossing for disruptions' }
+          - { name: export-requests, label: 'Every Friday → open requests as CSV' }
+  - name: workflowLabel
+    type: data
+    operator: lookup
+    props:
+      input: '{{workflowNames.result.workflows}}'
+      key: name
+      value: '{{trigger.data.body.automationName}}'
+  - name: logFailure
+    type: record
+    operator: create
+    props:
+      table: failures
+      data:
+        workflow: '{{default workflowLabel.result.label trigger.data.body.automationName}}'
+        error: '{{trigger.data.body.error}}'
+        attempts: '{{trigger.data.body.attempt}}'
+        run_id: '{{trigger.data.body.runId}}'
+        failed_at: '{{now}}'

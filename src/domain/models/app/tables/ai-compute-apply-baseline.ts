@@ -178,7 +178,11 @@ export const applyAiComputeBaseline = (params: {
   readonly old?: Readonly<Record<string, unknown>>
 }): Readonly<Record<string, unknown>> => {
   const { table, op, incoming, old } = params
-  const aiFields = (table.fields ?? []).filter(isAiComputeField).filter((f) => firesFor(f, op))
+  // A reviewed field (`review: true`) gets no first draft: the engine never writes it.
+  const aiFields = (table.fields ?? [])
+    .filter(isAiComputeField)
+    .filter((f) => firesFor(f, op))
+    .filter((f) => (f as { readonly review?: boolean }).review !== true)
 
   return aiFields.reduce<Record<string, unknown>>((merge, field) => {
     const decision = applyBaselineGuard({

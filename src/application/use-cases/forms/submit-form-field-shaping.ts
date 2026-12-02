@@ -7,29 +7,43 @@
 
 import { NOW_TOKEN, resolveNowToken } from '@/domain/kernel/time/now-token'
 import { collectFieldsInHiddenGroups } from '@/domain/models/app/forms/field-groups-flow'
+import { colourColumnsOf } from '@/domain/models/app/forms/form-colour-answer-service'
+import {
+  dateTimeQuestionsOf,
+  withRangeColumns,
+} from '@/domain/models/app/forms/form-date-time-answer-service'
 import {
   buildConditionValueMap,
   fieldSubmitIdentifier,
+  isFieldOpen,
   isFieldVisible,
 } from '@/domain/models/app/forms/form-field-helpers'
+import {
+  geolocationPoint,
+  placeColumnsOf,
+} from '@/domain/models/app/forms/form-place-answer-service'
 import { collectFieldsInSkippedSteps } from '@/domain/models/app/forms/multi-step-flow'
+import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
 /**
  * Drop body entries whose owning field is
- * hidden by `visibleWhen`. Runs against the submitter-supplied body so a
- * hidden field never leaks into the bound-table write OR into the
- * submission ledger, regardless of whether the submitter intentionally
- * supplied a value or whether a `defaultValue` would otherwise overlay one.
+ * hidden by `visibleWhen`, or off by `enabledWhen`. Runs against the
+ * submitter-supplied body so such a field never leaks into the bound-table
+ * write OR into the submission ledger, regardless of whether the submitter
+ * intentionally supplied a value (the page sends none for either, so a value
+ * here was posted by hand) or whether a `defaultValue` would otherwise
+ * overlay one.
  */
 export const stripHiddenFields = (
   form: Readonly<Form>,
-  body: Readonly<Record<string, unknown>>
+  body: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
 ): Readonly<Record<string, unknown>> => {
-  const values = buildConditionValueMap(form, body)
+  const values = buildConditionValueMap(form, body, clocks)
   const hiddenIdentifiers = new Set<string>(
     form.fields
-      .filter((field) => !isFieldVisible(field, values))
+      .filter((field) => !isFieldVisible(field, values) || !isFieldOpen(field, values))
       .map((field) => fieldSubmitIdentifier(field))
       .filter((id): id is string => id !== undefined)
   )
@@ -48,10 +62,11 @@ export const stripHiddenFields = (
  */
 export const stripSkippedStepFields = (
   form: Readonly<Form>,
-  body: Readonly<Record<string, unknown>>
+  body: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
 ): Readonly<Record<string, unknown>> => {
   if (form.steps === undefined || form.steps.length === 0) return { ...body }
-  const values = buildConditionValueMap(form, body)
+  const values = buildConditionValueMap(form, body, clocks)
   const skipped = collectFieldsInSkippedSteps(form, values)
   if (skipped.size === 0) return { ...body }
   return Object.fromEntries(Object.entries(body).filter(([key]) => !skipped.has(key)))
@@ -67,10 +82,11 @@ export const stripSkippedStepFields = (
  */
 export const hiddenGroupFieldSet = (
   form: Readonly<Form>,
-  body: Readonly<Record<string, unknown>>
+  body: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
 ): ReadonlySet<string> => {
   if (form.fieldGroups === undefined || form.fieldGroups.length === 0) return new Set<string>()
-  const values = buildConditionValueMap(form, body)
+  const values = buildConditionValueMap(form, body, clocks)
   return collectFieldsInHiddenGroups(form, values)
 }
 
@@ -157,15 +173,23 @@ const keepsSubmittedValue = (
  * the incoming body, NOT against accumulated defaults) are skipped entirely
  * — the field's `defaultValue` MUST NOT leak into the persisted record when
  * the submitter's branch keeps the field hidden. `visibleWhen` wins over
- * `defaultValue`.
+ * `defaultValue`. `clocks` are the form's time questions, read as a time of
+ * day by the condition.
  */
 export const applyFieldDefaults = (
   data: Readonly<Record<string, unknown>>,
   form: Readonly<Form>,
-  query: Readonly<Record<string, string>>,
-  hiddenOverlay: HiddenDefaultOverlay = 'always'
+  {
+    query,
+    clocks,
+    hiddenOverlay = 'always',
+  }: {
+    readonly query: Readonly<Record<string, string>>
+    readonly clocks: ReadonlyArray<string>
+    readonly hiddenOverlay?: HiddenDefaultOverlay | undefined
+  }
 ): Readonly<Record<string, unknown>> => {
-  const visibilityValues = buildConditionValueMap(form, data)
+  const visibilityValues = buildConditionValueMap(form, data, clocks)
   return form.fields.reduce<Record<string, unknown>>(
     (acc, field) => {
       const identifier = fieldSubmitIdentifier(field)
@@ -230,7 +254,10 @@ export const filterDeclaredFields = (
     form.fields
       .map((field) => {
         if (field.kind === 'table-field') return field.column
-        if (field.kind === 'standalone' || field.kind === 'signature') return field.name
+        // A repeating group's rows ride under its name, as one list.
+        if (field.kind === 'standalone' || field.kind === 'signature' || field.kind === 'repeat') {
+          return field.name
+        }
         // Calculation/section have no submitter-driven name.
         return undefined
       })
@@ -239,6 +266,21 @@ export const filterDeclaredFields = (
   if (declared.size === 0) return { ...data }
   return Object.fromEntries(Object.entries(data).filter(([key]) => declared.has(key)))
 }
+
+/** The record with each location written into a `geolocation` column as its point. */
+const withPlacePoints = (
+  record: Readonly<Record<string, unknown>>,
+  columns: ReadonlyArray<{ readonly name: string; readonly type?: string }>
+): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(
+    Object.entries(record).map(([key, value]) => {
+      const point =
+        columns.find((column) => column.name === key)?.type === 'geolocation'
+          ? geolocationPoint(value)
+          : undefined
+      return [key, point ?? value]
+    })
+  )
 
 /**
  * Filter data to only include fields that target columns on
@@ -257,8 +299,10 @@ export const filterDeclaredFields = (
  */
 export const filterTableBoundFields = (
   data: Readonly<Record<string, unknown>>,
-  form: Readonly<Form>
+  form: Readonly<Form>,
+  tables: App['tables'] = []
 ): Readonly<Record<string, unknown>> => {
+  const columns = tables?.find((table) => table.name === form.submitTo.table)?.fields ?? []
   const tableColumns = new Set<string>(
     form.fields
       .filter((field) => field.kind === 'table-field')
@@ -268,6 +312,20 @@ export const filterTableBoundFields = (
   // form-field-name → table-column rename). Include them so renamed
   // standalone fields participate in the insert.
   const mappingTargets = Object.values(form.submitTo.mapping ?? {})
-  const writable = new Set<string>([...tableColumns, ...mappingTargets])
-  return Object.fromEntries(Object.entries(data).filter(([key]) => writable.has(key)))
+  const writable = new Set<string>([
+    ...tableColumns,
+    ...mappingTargets,
+    // An address or a location named after the column that holds it is written into it.
+    ...placeColumnsOf(form, columns),
+    // So is a colour named after a text or colour column.
+    ...colourColumnsOf(form, columns),
+  ])
+  // A date range is one answer written into two columns: its start and its `rangeEnd`.
+  return withPlacePoints(
+    withRangeColumns(
+      dateTimeQuestionsOf(form.fields),
+      Object.fromEntries(Object.entries(data).filter(([key]) => writable.has(key)))
+    ),
+    columns
+  )
 }

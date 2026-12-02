@@ -30,12 +30,12 @@ import {
 } from '@/presentation/api/runtime/run-effect'
 import { formatValidationError } from '@/presentation/api/tables/validation'
 import { refuseUnlistedBatchIds } from './batch-record-ids'
+import { refuseEngineKeptColumns } from './engine-column-guard'
 import { callerUnlistedRows } from './readable-table-gate'
 import {
   checkedUpdateValues,
   validateUpdateForbiddenFields,
   validateUpdateComputedFields,
-  validateUpdateReadonlyFields,
 } from './record-update-guards'
 import { filterAllowedFieldsWithRole } from './record-update-permissions'
 import { getLinkReader } from './relationship-rules'
@@ -150,7 +150,7 @@ const refusedUpdate = (refusal: Response): BulkUpdateResolution => ({ refusal })
 
 /**
  * Run every per-FIELD and per-VALUE update rule the single-record JSON verb
- * runs (`handleUpdateRecord`, record-write-handlers.ts:482-538) over the field
+ * runs (`updateRecordAnswer`, record-write-handlers.ts) over the field
  * map a bulk-update would apply, in the same order: engine-managed readonly
  * columns, then field-level write permissions, then per-value rules. A
  * `rich-text` value is cleaned by the batch update itself.
@@ -178,15 +178,18 @@ const resolveBulkUpdateFields = (input: {
   readonly tableName: string
   readonly userRole: string
   readonly data: Record<string, unknown>
+  /** The records the update lands on: a file every one of them holds is no new reference. */
+  readonly ids: readonly string[]
 }) =>
   Effect.gen(function* () {
-    const { c, app, tableName, userRole, data } = input
+    const { c, app, tableName, userRole, data, ids } = input
 
-    const readonlyError = validateUpdateReadonlyFields(data, c)
+    const readonlyError = refuseEngineKeptColumns(c, app, [data], 'update')
     if (readonlyError) return refusedUpdate(readonlyError)
 
-    const unknownError = refuseUnknownBulkKeys(app, tableName, data, c)
-    if (unknownError) return refusedUpdate(unknownError)
+    // A key the table does not declare is answered as the records API answers
+    // it: as a field she may not write (below), or — to a caller who may read or
+    // write every field — the create road's 400 naming it (`checkedUpdateValues`).
 
     const { allowedData, forbiddenFields } = filterAllowedFieldsWithRole(
       app,
@@ -201,11 +204,9 @@ const resolveBulkUpdateFields = (input: {
     if (forbiddenError) return refusedUpdate(forbiddenError)
 
     const checked = yield* checkedUpdateValues({
-      c,
-      app,
-      tableName,
-      userRole,
+      ...{ c, app, tableName, userRole },
       fields: allowedData,
+      recordIds: ids.map(String),
     })
     if (checked._tag === 'Failure') return refusedUpdate(formatValidationError(checked.failure, c))
 
@@ -214,36 +215,6 @@ const resolveBulkUpdateFields = (input: {
     const resolved: BulkUpdateResolution = { fields: checked.success }
     return resolved
   })
-
-/**
- * Refuse a bulk-update key that names no field of the table.
- *
- * `_data` is written column by column, and a key naming nothing was dropped on
- * the way while the request still answered success — so the single-record
- * form's clear mark (`_clear:<field>`, or `<field>__clear` from a page drawn
- * by an earlier version), posted here, reported a clear that never happened.
- * The records API refuses an unknown field with this same 400; a bulk clear
- * is stated as JSON `null`.
- */
-function refuseUnknownBulkKeys(
-  app: App,
-  tableName: string,
-  data: Readonly<Record<string, unknown>>,
-  c: Context
-): Response | undefined {
-  const known = new Set(
-    (app.tables?.find((t) => t.name === tableName)?.fields ?? []).map((f) => f.name)
-  )
-  if (Object.keys(data).every((key) => known.has(key))) return undefined
-  return c.json(
-    {
-      success: false,
-      message: 'A submitted field is not recognised for this resource',
-      code: 'VALIDATION_ERROR',
-    },
-    400
-  )
-}
 
 /**
  * The bulk-update REQUEST gates, in order: the table-level update permission
@@ -296,7 +267,7 @@ const resolveBulkUpdateGates = (input: {
 
     // Per-FIELD and per-VALUE rules, after the table-level gate so an
     // unauthorized caller is refused before learning anything about the payload.
-    const resolved = yield* resolveBulkUpdateFields({ c, app, tableName, userRole, data })
+    const resolved = yield* resolveBulkUpdateFields({ c, app, tableName, userRole, data, ids })
     if ('refusal' in resolved) return resolved
 
     // Z-3: row-level scoping — every id must individually satisfy the read and

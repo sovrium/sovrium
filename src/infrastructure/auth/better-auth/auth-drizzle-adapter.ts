@@ -6,10 +6,12 @@
  */
 
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { apiKeys as authApiKeysSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/auth-api-key-tables'
 import * as authDeviceSqlite from '@/infrastructure/database/drizzle/schema-sqlite/auth-device-tables'
 import * as authOauthResourceSqlite from '@/infrastructure/database/drizzle/schema-sqlite/auth-oauth-resource-tables'
 import * as authPasskeySqlite from '@/infrastructure/database/drizzle/schema-sqlite/auth-passkey-tables'
 import * as authSchemaSqlite from '@/infrastructure/database/drizzle/schema-sqlite/auth-tables'
+import { walletAddresses as walletAddressesSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/auth-wallet-tables'
 import { withDriverErrorMessages } from './adapter-errors'
 import {
   users,
@@ -33,6 +35,7 @@ import {
   oauthClientAssertions,
   passkeys,
   deviceCodes,
+  walletAddresses,
 } from './schema'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
@@ -78,6 +81,7 @@ const drizzleSchemaPg = {
   oauthClientAssertion: oauthClientAssertions,
   passkey: passkeys,
   deviceCode: deviceCodes,
+  walletAddress: walletAddresses,
 }
 
 /**
@@ -96,7 +100,7 @@ const drizzleSchemaSqlite = {
   account: authSchemaSqlite.accounts,
   verification: authSchemaSqlite.verifications,
   twoFactor: authSchemaSqlite.twoFactors,
-  apikey: authSchemaSqlite.apiKeys,
+  apikey: authApiKeysSqlite,
   organization: authSchemaSqlite.organizations,
   member: authSchemaSqlite.members,
   invitation: authSchemaSqlite.invitations,
@@ -112,6 +116,7 @@ const drizzleSchemaSqlite = {
   oauthClientAssertion: authOauthResourceSqlite.oauthClientAssertions,
   passkey: authPasskeySqlite.passkeys,
   deviceCode: authDeviceSqlite.deviceCodes,
+  walletAddress: walletAddressesSqlite,
 }
 
 /**

@@ -16,6 +16,7 @@ import { useInlineSaveWiring } from './setup/use-inline-save-wiring'
 import { useRecordsQuery } from './setup/use-records-query'
 import { useRefreshWiring } from './setup/use-refresh-wiring'
 import { useSystemQueryParams } from './setup/use-system-query-params'
+import { useKeptViewState } from './use-kept-view-state'
 import { usePinnedFirstColumn } from './use-narrow-viewport'
 import { useDataTableUiState } from './use-ui-state'
 import type { IslandSetupParams, SetupContext } from './setup/setup-params'
@@ -37,7 +38,7 @@ export type { IslandSetupParams } from './setup/setup-params'
  */
 export function useDataTableIslandSetup(params: IslandSetupParams) {
   const queryClient = useQueryClient()
-  const ui = useDataTableUiState(params.columnConfig)
+  const ui = useDataTableUiState(params.columnConfig, params.viewState?.state)
   const ctx: SetupContext = {
     params,
     ui,
@@ -53,10 +54,12 @@ export function useDataTableIslandSetup(params: IslandSetupParams) {
   const records = useRecordsQuery(ctx, layout, effective, system)
   const refresh = useRefreshWiring(ctx, layout, records)
 
+  // A save refreshes what it concerns through the page's write entry point; the
+  // grid is named as where it was made, so a row it no longer shows leaves with a notice.
   const inlineEditing = useInlineEditing({
     tableName: ctx.tableKey,
     fieldMeta: params.fieldMeta,
-    onSave: refresh.handleRefresh,
+    opener: refresh.queryKey,
     autoSave: params.autoSaveConfig,
   })
 
@@ -70,8 +73,7 @@ export function useDataTableIslandSetup(params: IslandSetupParams) {
     sortRefusal: refresh.sortRefusal,
     publishedQuery: system.sharedFilterParams['q'],
   })
-
-  const actions = useGridActions(ctx, grid, refresh)
+  const actions = useGridActions(grid, params.uiStrings)
   const inlineSave = useInlineSaveWiring(ctx, inlineEditing, gridRecords)
 
   return buildIslandSetupResult({
@@ -87,5 +89,7 @@ export function useDataTableIslandSetup(params: IslandSetupParams) {
     inlineEditing,
     inlineSave,
     system,
+    // A signed-in reader's arrangement, stored as she changes it; last, after every state it reads.
+    kept: useKeptViewState(ctx, layout, grid.table),
   })
 }

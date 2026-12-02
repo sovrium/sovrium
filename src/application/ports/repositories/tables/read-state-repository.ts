@@ -21,8 +21,10 @@ export interface ReadPosition {
 }
 
 /**
- * `system.read_state` port — per person and per parent record of a
- * `readState` relationship, the moment she last read it.
+ * `system.read_state` port — per person and per record, the moment she last
+ * read it: the parent of a `readState` relationship (its children created
+ * since are unread), or a record of a table declaring `readTracking` (read
+ * while she holds an entry).
  */
 export class ReadStateRepository extends Context.Service<
   ReadStateRepository,
@@ -33,6 +35,13 @@ export class ReadStateRepository extends Context.Service<
       readonly tableName: string
       readonly recordId: string
       readonly at: Date
+    }) => Effect.Effect<void, ReadStateDatabaseError>
+
+    /** Remove her position on the record: it reads as never read. Removing none is no error. */
+    readonly markUnread: (input: {
+      readonly userId: string
+      readonly tableName: string
+      readonly recordId: string
     }) => Effect.Effect<void, ReadStateDatabaseError>
 
     /** Her positions on the given parent records of a table; a record she never read is absent. */

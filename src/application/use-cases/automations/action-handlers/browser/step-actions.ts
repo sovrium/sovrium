@@ -7,11 +7,15 @@
 
 import { Effect } from 'effect'
 import { BrowserFailure } from '@/application/ports/services/browser-driver'
+import {
+  findPatternMatches,
+  type PatternUnjudged,
+} from '@/domain/models/app/automations/comparison-operators'
 import { resolveFileRef } from '../document/file-ref'
 import { fillFields, fillLocator, fillValue, readsEnv, type StepValueScope } from './step-values'
+import type { StepRequirements } from '../../run/types'
 import type { BrowserRunScope } from './run-scope'
 import type { BrowserStep, StepOf } from './settings'
-import type { StepRequirements } from '../../run/types'
 import type {
   BrowserExtraction,
   BrowserLocator,
@@ -83,18 +87,26 @@ const readUploads = (
     }))
   })
 
-/** A regular expression the config wrote, applied to what was read: its first group, or the match. */
-const applyPattern = (value: string, pattern: string): string | undefined => {
-  // eslint-disable-next-line sovrium/no-dynamic-regexp -- operator-authored `extract.pattern` is the documented feature; validated at decode, run on page text only
-  const match = new RegExp(pattern).exec(value)
-  if (match === null) return undefined
-  return match[1] ?? match[0]
+/**
+ * The step's `pattern`, applied to what was read on the engine's linear
+ * pattern matcher within its step budget: its first group, or the match;
+ * undefined for no match; or why it was not judged.
+ */
+const applyPattern = (value: string, pattern: string): string | undefined | PatternUnjudged => {
+  const found = findPatternMatches(value, pattern, { limit: 1 })
+  if ('notJudged' in found) return found
+  const [match] = found
+  return match === undefined ? undefined : (match.captures[1] ?? match.captures[0])
 }
+
+const isUnjudged = (kept: unknown): kept is PatternUnjudged =>
+  typeof kept === 'object' && kept !== null && 'notJudged' in kept
 
 /** The extracted value, with the step's `pattern` applied to every string in it. */
 const patterned = (
   extraction: BrowserExtraction,
-  pattern: string | undefined
+  pattern: string | undefined,
+  as: string
 ): Effect.Effect<unknown, BrowserFailure> => {
   const values = extraction.kind === 'one' ? [extraction.value] : extraction.values
   if (pattern === undefined) {
@@ -103,6 +115,16 @@ const patterned = (
   const kept = values.map((value) =>
     typeof value === 'string' ? applyPattern(value, pattern) : value
   )
+  // A pattern not judged extracts nothing and fails the step as no match does, saying why.
+  const unjudged = kept.find(isUnjudged)
+  if (unjudged !== undefined) {
+    const construct = unjudged.construct === undefined ? '' : `: ${unjudged.construct}`
+    return Effect.fail(
+      failure(
+        `the pattern of the extract step for "${as}" was not judged (${unjudged.notJudged}${construct}), so nothing was extracted`
+      )
+    )
+  }
   const missed = values.find((_, index) => kept[index] === undefined)
   if (missed !== undefined) {
     return Effect.fail(failure(`the pattern ${pattern} found nothing in "${String(missed)}"`))
@@ -144,7 +166,7 @@ const extractStep: Verb<StepOf<'extract'>> = (run, step) =>
       },
       run.timeoutMs
     )
-    const value = yield* patterned(extraction, step.pattern)
+    const value = yield* patterned(extraction, step.pattern, step.as)
     const leftOut = extraction.kind === 'all' ? extraction.total - extraction.values.length : 0
     return {
       extracted: { as: step.as, value },

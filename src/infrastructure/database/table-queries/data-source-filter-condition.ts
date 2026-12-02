@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm'
 import { likePatternOf } from '@/domain/kernel/sql/like-pattern'
 import { LIKE_ESCAPE_CHARACTER } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { emptyValueCondition, nonEmptyValueCondition } from './filter-operators'
+import { emptyValueCondition, nonEmptyValueCondition, setMembersOf } from './filter-operators'
 import { serverOperatorFragment } from './server-operator-fragment'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -121,6 +121,8 @@ function valueCondition(field: SqlIdentifier, filter: DataFilter): Readonly<SQL>
   }
   if (operator === 'between') return betweenCondition(field, value)
   if (operator === 'in') return buildInClause(field, value)
+  const listCondition = listComparison(field, operator, value)
+  if (listCondition !== undefined) return listCondition
 
   // `isEmpty` / `isNotEmpty` take no value: the records API's own rule (NULL,
   // empty text, an empty list), so a server-drawn list and a grid over the same
@@ -137,6 +139,36 @@ function valueCondition(field: SqlIdentifier, filter: DataFilter): Readonly<SQL>
     return sql`${field} ${sql.raw(sqlOp)} ${bindValue(value)}`
   }
   return NO_ROW
+}
+
+/**
+ * A list under `eq` / `neq` reads as "any of" / "none of" it, the records
+ * API's `in` / `notIn`. A missing member (`null`, `undefined`) is dropped
+ * first under both, as the records API drops it from `notIn`: `NOT IN (…, NULL)`
+ * would keep no row. `neq` also leaves out a field holding no value (NULL),
+ * while the empty text is a value and is kept unless the list names it, so an
+ * empty list under it keeps every row holding a value. `undefined` for any
+ * other operator or a scalar value.
+ */
+function listComparison(
+  field: SqlIdentifier,
+  operator: DataFilter['operator'],
+  value: unknown
+): Readonly<SQL> | undefined {
+  if (!Array.isArray(value)) return undefined
+  const members = setMembersOf('notIn', value)
+  if (operator === 'eq') return buildInClause(field, members)
+  if (operator === 'neq') return noneOfCondition(field, members)
+  return undefined
+}
+
+/** `neq` against a list: the field holds a value (not NULL), and none of the list's. */
+function noneOfCondition(field: SqlIdentifier, members: readonly unknown[]): Readonly<SQL> {
+  if (members.length === 0) return sql`${field} IS NOT NULL`
+  return sql`${field} IS NOT NULL AND ${field} NOT IN (${sql.join(
+    members.map((element) => bindValue(element)),
+    sql.raw(', ')
+  )})`
 }
 
 /**

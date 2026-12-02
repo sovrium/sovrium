@@ -51,6 +51,7 @@ import {
   csvRow,
   EXPORT_INLINE_CAP,
   formSubmissionsExportQuerySchema,
+  richTextAnswerNames,
 } from '@/application/use-cases/admin/form-submissions-csv'
 import { type SubmissionsListInput } from '@/application/use-cases/admin/form-submissions-overview'
 import { FORMS_ANALYTICS_READ_OPERATIONS } from '@/application/use-cases/admin/forms-analytics-read-operations'
@@ -341,13 +342,17 @@ const submissionsExport = defineAdminRead<Form>({
   },
   read: (app, form, caller) =>
     Effect.gen(function* () {
-      const role = yield* getUserRole(caller.actorUserId)
+      const role = yield* getUserRole(caller.actorUserId, app)
       const repository = yield* AdminFormsRepository
       const rows = yield* repository.listSubmissionsWithData(form.name, EXPORT_INLINE_CAP + 1)
       const permissionCaller = { role, adminEquivalent: isAdminEquivalent(role, app) }
       const host = yield* AdminReadHost
+      // A rich-text answer is written as its text, never its markup.
+      const richText = richTextAnswerNames(app, form)
       const csv = host.encodeCsv(
-        rows.slice(0, EXPORT_INLINE_CAP).map((row) => csvRow(row, form, permissionCaller)),
+        rows
+          .slice(0, EXPORT_INLINE_CAP)
+          .map((row) => csvRow(row, form, permissionCaller, richText)),
         csvColumns(form)
       )
       const takenAt = DateTime.toDateUtc(yield* DateTime.now)

@@ -29,6 +29,7 @@ import { fieldNamesMatch } from '@/domain/models/app/tables/field-name-matching'
 import { toManyLinksRefusedTo } from '@/domain/models/app/tables/related-field-read-service'
 import { relatedReaderFor } from '@/domain/models/app/tables/row-read-admission-service'
 import { deriveFieldLinkTableName } from '@/domain/models/app/tables/table-derived-name-validation'
+import { RECORD_JUDGED_BLOCKS } from './record-disabled-controls'
 import { readRowsForCaller } from './record-read-gate'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
@@ -42,14 +43,6 @@ import type { ReadAccessPlan } from '@/domain/models/app/tables/read-access-plan
  */
 const RECORD_IDENTITY_KEYS: ReadonlySet<string> = new Set(['id', 'updatedAt', 'updated_at'])
 
-/**
- * The verdicts the server judged on the WHOLE row for this reader, kept
- * whatever a form lists: `_locks` (its business rules) and `_disabled` (its
- * controls). They are not columns, and a listed form drawing its fields
- * without them would offer edits the save is sure to refuse.
- */
-const RECORD_VERDICT_KEYS: ReadonlySet<string> = new Set(['_locks', '_disabled'])
-
 /** The names a form lists; empty when it lists none, which means every field. */
 function listedFieldNames(component: Component): readonly string[] {
   const { fields } = component as { readonly fields?: readonly { readonly field?: string }[] }
@@ -59,7 +52,9 @@ function listedFieldNames(component: Component): readonly string[] {
 /**
  * The record a `form` serialises into the page, narrowed to the fields it
  * lists (all of them when it lists none) plus {@link RECORD_IDENTITY_KEYS} and
- * {@link RECORD_VERDICT_KEYS}.
+ * the verdicts judged on the whole row ({@link RECORD_JUDGED_BLOCKS}): a listed
+ * form drawing its fields without them would offer edits the save is sure to
+ * refuse.
  *
  * A form prefills its inputs from `_record`, and `_record` reaches the HTML
  * whole — as the island's props — whatever the inputs show. So a column the
@@ -79,7 +74,7 @@ export function narrowRecordToComponent(
     Object.entries(record).filter(
       ([key]) =>
         RECORD_IDENTITY_KEYS.has(key) ||
-        RECORD_VERDICT_KEYS.has(key) ||
+        RECORD_JUDGED_BLOCKS.has(key) ||
         listed.some((name) => fieldNamesMatch(key, name))
     )
   )

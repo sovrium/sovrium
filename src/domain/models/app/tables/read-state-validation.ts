@@ -6,7 +6,31 @@
  */
 
 import { readStateCountsOf } from './read-state-service'
+import { READ_TRACKING_VALUE_NAME } from './read-tracking'
 import type { App } from '@/domain/models/app'
+
+/**
+ * On a table declaring `readTracking`, `unread` is the reader's own state
+ * among the row's fields: a declared field of that name, or a `readState`
+ * count named so on a relationship pointing at the table, would answer two
+ * values under one key. Both are refused, naming the clash.
+ */
+export const validateReadTrackingName = (app: Pick<App, 'tables'>): true | string => {
+  const tracked = (app.tables ?? []).filter((table) => table.readTracking === true)
+  const field = tracked.find((table) =>
+    table.fields.some((candidate) => candidate.name === READ_TRACKING_VALUE_NAME)
+  )
+  if (field !== undefined) {
+    return `Table '${field.name}' declares readTracking, which gives each row a read-only '${READ_TRACKING_VALUE_NAME}' value; rename its field '${READ_TRACKING_VALUE_NAME}'`
+  }
+  const count = tracked
+    .flatMap((table) =>
+      readStateCountsOf(app, table.name).map((candidate) => ({ table, candidate }))
+    )
+    .find(({ candidate }) => candidate.name === READ_TRACKING_VALUE_NAME)
+  if (count === undefined) return true
+  return `Table '${count.table.name}' declares readTracking, which gives each row a read-only '${READ_TRACKING_VALUE_NAME}' value; give the readState of ${count.candidate.childTable}.${count.candidate.linkField} another name with readState: { as: <name> }`
+}
 
 /**
  * Two relationships with `readState` pointing at one parent name their counts

@@ -97,11 +97,10 @@ export function resolveEditableFields(
 /**
  * Resolved save-indicator settings for the data-table view.
  *
- * `show` defaults to true when `autoSave` is configured (saveMode auto/onBlur)
- * unless explicitly disabled; `position` defaults to `inline`.
+ * Always shown when `autoSave` is configured (saveMode auto/onBlur);
+ * `position` defaults to `inline`.
  */
 export interface SaveIndicatorSettings {
-  readonly show: boolean
   readonly position: 'inline' | 'toast' | 'toolbar'
 }
 
@@ -117,9 +116,7 @@ export function resolveSaveIndicator(
   if (!autoSaveConfig) return undefined
   const mode = autoSaveConfig.saveMode ?? 'manual'
   if (mode === 'manual') return undefined
-  // Default: indicator on for auto/onBlur unless explicitly disabled.
-  const show = autoSaveConfig.showSaveIndicator !== false
-  return { show, position: autoSaveConfig.saveIndicatorPosition ?? 'inline' }
+  return { position: autoSaveConfig.saveIndicatorPosition ?? 'inline' }
 }
 
 /**

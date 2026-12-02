@@ -54,6 +54,7 @@ import type {
 } from '@/domain/models/api/admin/automations'
 import type { App } from '@/domain/models/app'
 import type { TriggerChoiceEntry } from '@/domain/models/app/automations/trigger-description-service'
+import type { UnkeptRunsSummary } from '@/domain/models/app/automations/unkept-run-service'
 import type { Context } from 'effect'
 
 /**
@@ -101,6 +102,8 @@ const consoleLocaleOf = (app: App, language: ConsoleLanguage): string =>
 interface CatalogReading {
   readonly language: ConsoleLanguage
   readonly operatorTimezone: string
+  /** Each automation's runs counted rather than kept in the last 24 hours. */
+  readonly unkept?: ReadonlyMap<string, UnkeptRunsSummary>
 }
 
 /** The reading of a catalog in `language`, the operator timezone read from the environment port. */
@@ -146,6 +149,7 @@ const buildItem = (
   pauses: ReadonlyMap<string, AutomationPauseRow>,
   reading: CatalogReading
 ): Readonly<AutomationCatalogItem> => {
+  const unkeptRuns24h = reading.unkept?.get(automation.name)
   const { language } = reading
   const state = resolveAutomationOperationalState(automation, new Set(pauses.keys()))
   const pause = state === 'paused' ? pauses.get(automation.name) : undefined
@@ -173,6 +177,8 @@ const buildItem = (
         }),
     // What is left to set up: absent, never 0, on an automation holding no placeholder.
     ...automationPlaceholders(automation, app.actions),
+    // The runs counted rather than kept in the last 24 hours: absent when there was none.
+    ...(unkeptRuns24h === undefined ? {} : { unkeptRuns24h }),
   }
 }
 
@@ -207,7 +213,9 @@ const distinctTriggerNames = (
  */
 export const buildAutomationsCatalog = (
   app: App,
-  language: ConsoleLanguage
+  language: ConsoleLanguage,
+  /** Each automation's runs counted rather than kept in the last 24 hours (`automations-unkept-runs.ts`). */
+  unkept: ReadonlyMap<string, UnkeptRunsSummary> = new Map()
 ): Effect.Effect<
   AutomationsCatalogResponse,
   AutomationPauseDatabaseError,
@@ -216,7 +224,7 @@ export const buildAutomationsCatalog = (
   Effect.gen(function* () {
     const repository = yield* AutomationPauseRepository
     const pauses = indexPauses(yield* repository.listPauses)
-    const reading = yield* catalogReading(language)
+    const reading = { ...(yield* catalogReading(language)), unkept }
     const items = (app.automations ?? []).map((automation) =>
       buildItem(app, automation, pauses, reading)
     )

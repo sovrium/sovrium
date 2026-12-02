@@ -1,0 +1,166 @@
+# The manager's list: every request still waiting for a decision, time off
+# first, then equipment, each with Approve and Decline on its row. Deciding
+# writes the day next to it (config/automations/) and the request leaves the
+# list; a row opens the whole request, where the reason for a decline is
+# written. Only a manager (admin) opens this page.
+name: approvals
+path: /approvals
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Approvals · Meridian Desk
+  description: The requests waiting for a manager's decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Approvals
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: Time off to decide
+                  className: flex min-w-0 flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Time off to decide
+                  # Read-only: a decision is a button, not a cell edit.
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: time-off-queue
+                    dataSource:
+                      table: time_off_responses
+                      view: time_off_pending
+                    columns:
+                      - { field: requester, label: Requested by }
+                      - { field: team, label: Team }
+                      - { field: leave_type, label: Type }
+                      - { field: start_date, label: From }
+                      - { field: end_date, label: To }
+                      - { field: cover, label: Covered by }
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            visibleWhen: { field: status, eq: Pending }
+                            icon: check
+                            action:
+                              type: fetch
+                              url: /api/tables/time_off_responses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Approved
+                              onSuccess:
+                                type: toast
+                                message: Time off approved
+                                variant: success
+                          - label: Decline
+                            visibleWhen: { field: status, eq: Pending }
+                            icon: x
+                            variant: ghost
+                            confirm: Decline this request? Then open it and write the reason; the person is mailed once the reason is saved.
+                            action:
+                              type: fetch
+                              url: /api/tables/time_off_responses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Declined
+                              onSuccess:
+                                type: toast
+                                message: Time off declined
+                                variant: success
+                    onRowClick:
+                      action: openSheet
+                      component: time_off_responses-record
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: No time off waits for you. New requests appear here until you decide.
+              - type: container
+                element: section
+                props:
+                  aria-label: Equipment to decide
+                  className: flex min-w-0 flex-col gap-2.5 pt-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Equipment to decide
+                  - type: table
+                    readOnly: true
+                    props:
+                      id: equipment-queue
+                    dataSource:
+                      table: equipment_responses
+                      view: equipment_pending
+                    columns:
+                      - { field: requester, label: Requested by }
+                      - { field: item, label: Item }
+                      - { field: needed_by, label: Needed by }
+                      - { field: estimated_cost, label: Cost, align: right }
+                      - { field: urgency, label: Urgency }
+                      - type: actions
+                        actions:
+                          - label: Approve
+                            visibleWhen: { field: status, eq: Pending }
+                            icon: check
+                            action:
+                              type: fetch
+                              url: /api/tables/equipment_responses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Approved
+                              onSuccess:
+                                type: toast
+                                message: Equipment approved
+                                variant: success
+                          - label: Decline
+                            visibleWhen: { field: status, eq: Pending }
+                            icon: x
+                            variant: ghost
+                            confirm: Decline this request? Then open it and write the reason; the person is mailed once the reason is saved.
+                            action:
+                              type: fetch
+                              url: /api/tables/equipment_responses/records/$record.id
+                              method: PATCH
+                              body:
+                                fields:
+                                  status: Declined
+                              onSuccess:
+                                type: toast
+                                message: Equipment declined
+                                variant: success
+                    onRowClick:
+                      action: openSheet
+                      component: equipment_responses-record
+                    pagination:
+                      pageSize: 25
+                    emptyMessage: No equipment request waits for you. New requests appear here until you decide.
+              - $ref: ./_time_off_responses-record.yaml
+              - $ref: ./_equipment_responses-record.yaml

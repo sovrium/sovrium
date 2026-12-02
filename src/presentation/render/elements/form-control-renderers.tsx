@@ -257,6 +257,7 @@ export function renderDatePickerIsland(config: RenderDatePickerIslandConfig): Re
     <button
       type="button"
       id={id}
+      data-slot="date-picker-trigger"
       disabled
       aria-haspopup="dialog"
       // The trigger of an open control reports itself open. On the live

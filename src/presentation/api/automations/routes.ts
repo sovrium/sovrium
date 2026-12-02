@@ -26,8 +26,13 @@ import {
   shapedJson,
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
+import { answerRunWithinBudget } from '@/presentation/api/runtime/run-within-answer-budget'
+import { selfCallOf } from '@/presentation/api/runtime/self-call'
+import { chainApprovalEmailRoutes } from './approval-email-routes'
 import { handleListApprovals } from './approvals-handlers'
 import { automationsListedTo } from './automation-listing-reach'
+import { chainFunctionEndpointRoutes } from './function-endpoint-routes'
+import { chainInboundEmailRoutes } from './inbound-email-routes'
 import { admitPageAction, type PageSessionResolver } from './page-action-gate'
 import { startPagePress } from './page-press'
 import { handleGetRunDetail, handleListRuns, handleListRunsByName } from './run-read-handlers'
@@ -41,6 +46,7 @@ import { chainTelemetryIngestRoutes } from './telemetry-ingest-routes'
 import { selectTriggerProgram } from './trigger-program-selector'
 import { triggerResponseAsSeenByCaller } from './trigger-response-body'
 import { redactTriggerSecrets } from './trigger-secret-redaction'
+import { noteInCallerLedger } from './webhook-dispatch'
 import { handleWebhookRequest } from './webhook-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -94,7 +100,7 @@ function handleListAutomations(c: Context, app: App): Promise<Response> | Respon
     c,
     answerFailures(
       c,
-      Effect.map(getUserRole(userId), (role) => answerAutomations(c, app, role))
+      Effect.map(getUserRole(userId, app), (role) => answerAutomations(c, app, role))
     )
   )
 }
@@ -143,9 +149,12 @@ function manualTriggerErrorResponse(c: Context, error: RunAutomationError) {
  *      so attackers cannot enumerate webhook automations through this route).
  *   2. The caller's role satisfies `trigger.requiredRole` (default `'admin'`).
  *
- * Anonymous callers are treated as having no role and rejected (403) unless
- * the trigger explicitly requires that role string — the schema currently
- * doesn't allow that, but it keeps the gate consistent with future expansion.
+ * Anonymous callers are treated as having no role and answered 404, as a
+ * caller below the trigger's role is, so the route never tells them which
+ * automations exist.
+ *
+ * A run that has not ended within the request's time budget is answered `202`
+ * with its run id and status, as a button press is (`answerRunWithinBudget`).
  */
 async function handleManualTrigger(c: Context, app: App) {
   const name = c.req.param('name')
@@ -167,24 +176,38 @@ async function handleManualTrigger(c: Context, app: App) {
         // default role for unauthenticated callers is undefined; the engine
         // rejects undefined when `requiredRole` is set.
         const userRole =
-          session?.userId !== undefined ? yield* getUserRole(session.userId) : undefined
+          session?.userId !== undefined ? yield* getUserRole(session.userId, app) : undefined
 
-        const program = selectTriggerProgram({
-          name,
-          app,
-          userRole,
-          body,
-          userId: session?.userId,
-        })
-        // On the request's root span, so the shared `executeAutomationRun` seam's
-        // `automation.run` child span chains under it.
-        const result = yield* Effect.result(program)
-        if (result._tag === 'Failure') return manualTriggerErrorResponse(c, result.failure)
-        const started = { automationName: name, result: result.success }
-        return yield* respondWith(
+        // A run still queued or running when the request's budget runs out is
+        // answered `202` with its id, and goes on in the background.
+        return yield* answerRunWithinBudget(
           c,
-          triggerResponseAsSeenByCaller(c, app, started),
-          triggerResponseSchema
+          (progress) =>
+            Effect.result(
+              selectTriggerProgram({
+                name,
+                app,
+                userRole,
+                body,
+                userId: session?.userId,
+                onPersisted: progress.persisted,
+                onAdmitted: progress.admitted,
+                // A start a request the app sent to itself asked for records the asking
+                // run, and hands it the refs of the answer it keeps, as a webhook does.
+                ...selfCallOf(c, { answered: true }),
+              }).pipe(Effect.tap((run) => Effect.sync(() => noteInCallerLedger(c, app, name, run))))
+            ),
+          (result) =>
+            result._tag === 'Failure'
+              ? Effect.succeed(manualTriggerErrorResponse(c, result.failure))
+              : respondWith(
+                  c,
+                  triggerResponseAsSeenByCaller(c, app, {
+                    automationName: name,
+                    result: result.success,
+                  }),
+                  triggerResponseSchema
+                )
         )
       })
     )
@@ -293,9 +316,13 @@ const replayRunProgram = (
         runId: id,
         app,
         ...(overrideTriggerData !== undefined ? { triggerData: overrideTriggerData } : {}),
+        // A replay a request the app sent to itself asked for records the asking run,
+        // and hands it the refs of the answer it keeps.
+        ...selfCallOf(c, { answered: true }),
       })
     )
     if (result._tag === 'Failure') return replayErrorResponse(c, result.failure)
+    noteInCallerLedger(c, app, name, result.success)
     const started = { automationName: name, result: result.success }
     return yield* respondWith(
       c,
@@ -344,7 +371,13 @@ export function chainAutomationRoutes(
   app: App,
   getSession?: PageSessionResolver
 ): Hono {
-  const withCore = chainTelemetryIngestRoutes(honoApp, app)
+  // Before every `/:name` route, the email relay's included: the approval
+  // email's decision links, since `approvals/email` is not a relay's address.
+  const withApprovalLinks = chainApprovalEmailRoutes(
+    chainFunctionEndpointRoutes(chainTelemetryIngestRoutes(honoApp, app), app),
+    app
+  )
+  const withCore = chainInboundEmailRoutes(withApprovalLinks, app)
     .get('/api/automations', (c) => handleListAutomations(c, app))
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/api/automations/:name/webhook', (c) =>
       handleWebhookRequest(c, app)

@@ -67,7 +67,7 @@
 //
 //  3. THE CONFIG DIFF, INLINE. The canvas draws it as the climax of a release.
 //     `diff` is an ARRAY OF STRINGS, and a component rows binding returns `[]`
-//     for anything that is not an array of objects (`system-rows-fetcher.ts`),
+//     for anything that is not an array of objects (`page-endpoint-readers.ts`),
 //     so a diff line has no field to address. The deeper bound is that the array
 //     has no ceiling: measured on this console's own ledger, one row carried
 //     **70,255** lines. A page that renders it is a page that sometimes does not

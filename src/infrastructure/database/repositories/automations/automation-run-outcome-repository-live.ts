@@ -33,6 +33,7 @@ import {
   automationDelayedSteps as automationDelayedStepsSqlite,
   automationRuns as automationRunsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
+import { awaitsNoStart } from '@/infrastructure/database/repositories/automations/config-apply-repository-live'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -85,7 +86,10 @@ interface ClosedOrphan {
   readonly triggerName: string | null
 }
 
-/** Close the orphaned rows and return their ids with their automation id and trigger name. */
+/**
+ * Close the orphaned rows, answering their ids, automation ids and trigger names.
+ * A queued run an opening or a configuration apply still marks is spared: it is started next.
+ */
 const closeOrphans = async (db: PortableDb, startedBefore: Readonly<Date>, error: string) => {
   const resumable = resumableRunIds(db)
   return (await db
@@ -95,7 +99,8 @@ const closeOrphans = async (db: PortableDb, startedBefore: Readonly<Date>, error
       and(
         inArray(automationRuns.status, ORPHANABLE_STATUSES),
         predates(startedBefore),
-        notInArray(automationRuns.id, resumable)
+        notInArray(automationRuns.id, resumable),
+        awaitsNoStart(db)
       )
     )
     .returning({
@@ -244,7 +249,7 @@ const tallyRuns = async (db: PortableDb, from: Readonly<Date>, to: Readonly<Date
   }))
 }
 
-const members: MembersOverDatabase<typeof AutomationRunOutcomeRepository> = {
+export const runOutcomeMembers: MembersOverDatabase<typeof AutomationRunOutcomeRepository> = {
   failOrphanedRuns:
     (db) =>
     ({ startedBefore, error }) =>
@@ -374,5 +379,5 @@ const members: MembersOverDatabase<typeof AutomationRunOutcomeRepository> = {
  */
 export const AutomationRunOutcomeRepositoryLive = layerOverDatabase(
   AutomationRunOutcomeRepository,
-  members
+  runOutcomeMembers
 )

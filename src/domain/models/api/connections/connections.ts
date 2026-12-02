@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
+import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 
 // ─── Connection User Status ──────────────────────────────────────────────────
 
@@ -175,8 +176,8 @@ export type ConnectionUsersResponse = typeof connectionUsersResponseSchema.Type
  *
  * `GET /api/connections/{name}/gif-search?q=<words>` sends the search through the
  * named connection, with the operator's key, and answers the results in ONE
- * shape whatever the provider: the adapter named by the composer's
- * `gif.provider` reads the provider's answer into it. The route answers only a
+ * shape whatever the provider: the adapter that follows from the connection
+ * reads the provider's answer into it. The route answers only a
  * signed-in caller, and only for a connection a composer on a page names as its
  * `gif.connection`; any other name answers 404, so the route is not a way to
  * call an arbitrary connection. The key never appears in the answer, and the
@@ -265,3 +266,50 @@ export const gifSearchResponseSchema = Schema.Struct({
 
 /** @public */
 export type GifSearchResponse = typeof gifSearchResponseSchema.Type
+
+// ─── Credential requests ─────────────────────────────────────────────────────
+
+/**
+ * Wire contract of a connection's credential request: an admin asks for a
+ * link that lets someone outside the team authorise an app-scoped OAuth2
+ * connection, once, before it expires.
+ *
+ * `POST /api/connections/{name}/credential-requests`
+ */
+
+/** How long the link stays usable, "1h" to "7d". */
+const CREDENTIAL_REQUEST_LIFETIME = /^(?:[1-9]\d{0,2}h|[1-7]d)$/
+
+/** The body an admin sends to ask for a credential request. */
+export const connectionCredentialRequestBodySchema = Schema.Struct({
+  expiresIn: optionalField(
+    Schema.String.annotate({
+      description:
+        'How long the link stays usable: hours ("48h") or days ("3d"), from one hour to seven days. Default "72h".',
+    }).check(Schema.isPattern(CREDENTIAL_REQUEST_LIFETIME))
+  ),
+}).annotate({ description: 'How long the credential request link stays usable.' })
+
+/** @public */
+export type ConnectionCredentialRequestBody = typeof connectionCredentialRequestBodySchema.Type
+
+/** What the admin is answered: the link to send, once, and when it expires. */
+export const connectionCredentialRequestResponseSchema = Schema.Struct({
+  id: Schema.String.annotate({ description: 'The request, as the audit trail names it' }),
+  connection: Schema.String.annotate({ description: 'The connection the link authorises' }),
+  url: Schema.String.annotate({
+    description:
+      'The link to send to the person who will authorise the connection. It is shown this once, works once, and is never stored in a form that can be read back.',
+  }),
+  expiresAt: Schema.String.annotate({
+    description: 'When the link stops working, as an ISO 8601 timestamp',
+  }),
+  replacesConnected: Schema.Boolean.annotate({
+    description:
+      'Whether the connection holds a token now, which completing the request will replace',
+  }),
+}).annotate({ description: 'A credential request link, answered once to the admin who asked.' })
+
+/** @public */
+export type ConnectionCredentialRequestResponse =
+  typeof connectionCredentialRequestResponseSchema.Type

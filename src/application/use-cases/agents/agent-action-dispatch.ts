@@ -36,10 +36,11 @@ import { announceRecordWrites } from '@/application/use-cases/tables/record-chan
 import { agentActionKey, needsAutomationRun } from '@/domain/models/app/agents/agent-turn-service'
 import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import { actionKey, defaultActionHandlers } from '../automations/action-handlers'
+import { dispatchRefusal } from '../automations/disabled-action-kinds'
 import { judgedTakenValue } from './agent-taken-value'
-import type { AgentActionResult } from './agent-tool-call'
 import type { ActionRunContext, AutomationContext } from '../automations/action-handlers'
 import type { StepRequirements } from '../automations/run/types'
+import type { AgentActionResult } from './agent-tool-call'
 import type { App } from '@/domain/models/app'
 
 /** The run's starter, as a hand-started automation names one: the person the turn answers. */
@@ -49,6 +50,12 @@ const asStarter = (
   caller === undefined
     ? {}
     : { startedByHand: true, ...(caller.userId !== undefined && { userId: caller.userId }) }
+
+/** The automation an agent's action runs as: the agent, started by the person the turn answers. */
+const agentAutomation = (
+  agentName: string,
+  caller: { readonly userId: string | undefined } | undefined
+): AutomationContext => ({ name: `agent:${agentName}`, id: '', ...asStarter(caller) })
 
 /** An action declined before it ran, for a reason that names it and no value. */
 const declined = (explanation: string): AgentActionResult =>
@@ -72,8 +79,10 @@ export const dispatchAgentAction = (input: {
     const { type, operator } = agentActionKey(input.action)
     const handler = defaultActionHandlers.get(actionKey(type, operator))
     if (handler === undefined) return declined(`the action "${input.action}" is not available`)
-    const rawAction = { name: `agent:${input.action}`, type, operator, props: input.props }
     const processEnv = yield* ProcessEnv
+    const turnedOff = dispatchRefusal(processEnv, type, operator) // whatever reached it
+    if (turnedOff !== undefined) return declined(turnedOff)
+    const rawAction = { name: `agent:${input.action}`, type, operator, props: input.props }
     const runContext: ActionRunContext = {
       previousSteps: {},
       triggerData: {},
@@ -85,11 +94,7 @@ export const dispatchAgentAction = (input: {
       env: processEnv,
       templates: yield* TemplateEngine,
     }
-    const automation: AutomationContext = {
-      name: `agent:${input.agentName}`,
-      id: '',
-      ...asStarter(input.caller),
-    }
+    const automation: AutomationContext = agentAutomation(input.agentName, input.caller)
     const outcome = yield* announceRecordWrites(input.app)(
       handler(rawAction, input.app, automation, runContext)
     )

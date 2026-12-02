@@ -38,8 +38,8 @@ import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-op
 import { buttonUrlForReader } from '@/domain/models/app/tables/fields/field-types/advanced/button-url-redaction-service'
 import { resolveButtonUrl } from '@/domain/models/app/tables/fields/field-types/advanced/button-url-service'
 import { resolveButtonFieldMeta } from '@/presentation/render/props/data-table-field-inputs'
+import { readRecordForCaller } from './caller-record-read'
 import { entryAsComponent, rewriteComponent, type ComponentEntry } from './component-rewrite'
-import { readRecordForCaller } from './record-read-gate'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -83,6 +83,23 @@ function readsTheRecord(
   )
 }
 
+/** What the page reads of a button's client config. */
+interface ButtonClientConfig {
+  readonly visibleWhen?: Parameters<typeof satisfiesFieldCondition>[0]
+  readonly disabledReason?: string
+  readonly url?: string
+}
+
+/** The button's client config, when its reader may read the field and it is drawn at all. */
+function readableButtonConfig(
+  ctx: ButtonFieldContext,
+  tableName: string,
+  field: Parameters<typeof resolveButtonFieldMeta>[0]
+): ButtonClientConfig | undefined {
+  if (!fieldReadable(ctx, tableName, field.name)) return undefined
+  return resolveButtonFieldMeta(field)['button'] as ButtonClientConfig | undefined
+}
+
 async function mountOf(
   props: Readonly<Record<string, unknown>>,
   ctx: ButtonFieldContext
@@ -92,12 +109,9 @@ async function mountOf(
   const recordId = props['_recordId']
   const { table, field } = named
   if (recordId === undefined || recordId === null) return null
-  if (!fieldReadable(ctx, table.name, field.name)) return null
-  const config = resolveButtonFieldMeta(field)['button'] as {
-    readonly visibleWhen?: Parameters<typeof satisfiesFieldCondition>[0]
-    readonly disabledReason?: string
-    readonly url?: string
-  }
+  const config = readableButtonConfig(ctx, table.name, field)
+  // Unreadable, or a `call` button with no video service configured: not drawn.
+  if (config === undefined) return null
   const mount = { config, field: field.name, table: table.name, recordId: String(recordId) }
   if (!readsTheRecord(field as { readonly disabledWhen?: unknown }, config)) return mount
   const record = await readRecordForCaller({
@@ -134,7 +148,7 @@ function withFinishedUrl<C extends { readonly url?: string }>(
   const unread = (name: string): boolean => name !== 'id' && !Object.hasOwn(record, name)
   return buttonUrlForReader(url, unread) === undefined
     ? undefined
-    : { ...config, url: resolveButtonUrl(url, record) }
+    : { ...config, ...resolveButtonUrl(url, record) }
 }
 
 /**

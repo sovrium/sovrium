@@ -19,7 +19,10 @@ import {
   authUsersTable,
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import { Database } from '@/infrastructure/database/drizzle/layer'
-import { notAnAgentAccount } from '@/infrastructure/database/sql/auth-user-predicates'
+import {
+  notAnAgentAccount,
+  searchableAddress,
+} from '@/infrastructure/database/sql/auth-user-predicates'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -28,7 +31,9 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 const wrap = makeDbWrap((error) => new UsersDirectoryDatabaseError({ cause: error }))
 
 /**
- * The `?q=` predicate: the term occurs in `email` OR `name`.
+ * The `?q=` predicate: the term occurs in `email` OR `name`. The engine's
+ * placeholder in the address column of an account without one is never
+ * matched ({@link searchableAddress}): such an account is found by its name.
  *
  * `role` is deliberately NOT searched — a closed vocabulary rendered as a pill,
  * where typing `admin` would return every administrator rather than the person
@@ -47,7 +52,7 @@ const buildSearchConditions = (filters: DirectoryFilters | undefined): ReadonlyA
   // lookup, so a second call is free, and taking the table as a parameter would
   // hand this helper a mutable upstream Drizzle object.
   const usersTable = authUsersTable()
-  return searchAnyColumn(filters?.q, usersTable.email, usersTable.name)
+  return searchAnyColumn(filters?.q, searchableAddress(usersTable.email), usersTable.name)
 }
 
 /**

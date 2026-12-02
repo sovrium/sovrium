@@ -30,7 +30,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -86,7 +86,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$t:admin.organisation.heading"
             },
@@ -201,6 +201,248 @@
                                 "className": "text-foreground-subtle max-w-3xl text-sm"
                               },
                               "content": "$t:admin.organisation.matrix.blurb"
+                            },
+                            {
+                              "type": "container",
+                              "key": "organisation-matrix-legend",
+                              "element": "ul",
+                              "props": {
+                                "className": "text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs",
+                                "aria-label": "$t:admin.organisation.matrix.legend",
+                                "data-testid": "organisation-matrix-legend"
+                              },
+                              "children": [
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "flex items-center gap-1.5"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "container",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "grid grid-cols-2 gap-px",
+                                        "aria-hidden": "true"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-foreground"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "content": "$t:admin.organisation.matrix.legend.read"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "flex items-center gap-1.5"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "container",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "grid grid-cols-2 gap-px",
+                                        "aria-hidden": "true"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-foreground"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "content": "$t:admin.organisation.matrix.legend.create"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "flex items-center gap-1.5"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "container",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "grid grid-cols-2 gap-px",
+                                        "aria-hidden": "true"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-foreground"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "content": "$t:admin.organisation.matrix.legend.update"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "flex items-center gap-1.5"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "container",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "grid grid-cols-2 gap-px",
+                                        "aria-hidden": "true"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-muted-foreground/25"
+                                          }
+                                        },
+                                        {
+                                          "type": "container",
+                                          "element": "div",
+                                          "props": {
+                                            "className": "size-1.5 rounded-[1px] bg-foreground"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "content": "$t:admin.organisation.matrix.legend.delete"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "flex items-center gap-1.5"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "props": {
+                                        "aria-hidden": "true"
+                                      },
+                                      "content": "–"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "content": "$t:admin.organisation.matrix.legend.none"
+                                    }
+                                  ]
+                                }
+                              ]
                             },
                             {
                               "type": "matrix",
@@ -339,7 +581,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-foreground text-md font-medium"
+                                        "className": "text-foreground text-sm font-medium"
                                       },
                                       "content": "$t:admin.organisation.narrowings.none"
                                     },
@@ -347,7 +589,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-muted-foreground max-w-md text-md leading-relaxed"
+                                        "className": "text-muted-foreground max-w-md text-sm leading-relaxed"
                                       },
                                       "content": "$t:admin.organisation.narrowings.noneBody"
                                     },
@@ -355,7 +597,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-foreground-subtle mt-1 max-w-md text-md italic"
+                                        "className": "text-foreground-subtle mt-1 max-w-md text-sm italic"
                                       },
                                       "content": "$t:admin.organisation.narrowings.whole"
                                     }
@@ -560,18 +802,34 @@
                                           }
                                         },
                                         {
-                                          "type": "text",
-                                          "element": "span",
+                                          "type": "container",
+                                          "element": "div",
                                           "props": {
-                                            "className": "text-foreground-subtle text-sm"
+                                            "className": "text-muted-foreground text-sm"
                                           },
-                                          "content": "$record.blastRadius principals",
                                           "visibility": {
                                             "record": {
                                               "field": "blastRadius",
                                               "notIn": ["unbounded", 1]
                                             }
-                                          }
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": "$record.blastRadius"
+                                            },
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": " "
+                                            },
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": "$t:admin.organisation.findings.people"
+                                            }
+                                          ]
                                         }
                                       ]
                                     }
@@ -594,36 +852,180 @@
                           "children": [
                             {
                               "type": "container",
-                              "key": "organisation-no-findings",
-                              "element": "section",
-                              "props": {
-                                "aria-label": "$t:admin.organisation.noFindings",
-                                "className": "bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 flex min-h-64 flex-col items-center justify-center gap-2 p-10 text-center"
+                              "key": "organisation-findings-3-1",
+                              "element": "div",
+                              "visibility": {
+                                "record": {
+                                  "field": "acceptedFindings",
+                                  "isEmpty": true
+                                }
+                              },
+                              "children": [
+                                {
+                                  "type": "container",
+                                  "key": "organisation-no-findings",
+                                  "element": "section",
+                                  "props": {
+                                    "aria-label": "$t:admin.organisation.noFindings",
+                                    "className": "bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 flex min-h-64 flex-col items-center justify-center gap-2 p-10 text-center"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "p",
+                                      "props": {
+                                        "className": "text-foreground text-sm font-medium"
+                                      },
+                                      "content": "$t:admin.organisation.noFindings"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "p",
+                                      "props": {
+                                        "className": "text-muted-foreground max-w-md text-sm leading-relaxed"
+                                      },
+                                      "content": "$t:admin.organisation.noFindingsBody"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "element": "p",
+                                      "props": {
+                                        "className": "text-foreground-subtle mt-1 max-w-md text-sm italic"
+                                      },
+                                      "content": "$t:admin.organisation.scope"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "container",
+                              "key": "organisation-findings-3-2",
+                              "element": "div",
+                              "visibility": {
+                                "record": {
+                                  "field": "acceptedFindings",
+                                  "isNotEmpty": true
+                                }
                               },
                               "children": [
                                 {
                                   "type": "text",
                                   "element": "p",
                                   "props": {
-                                    "className": "text-foreground text-md font-medium"
+                                    "className": "text-foreground text-sm"
                                   },
-                                  "content": "$t:admin.organisation.noFindings"
-                                },
+                                  "content": "$t:admin.organisation.accepted.nothingLeft"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "container",
+                          "key": "organisation-accepted-findings",
+                          "element": "section",
+                          "visibility": {
+                            "record": {
+                              "field": "acceptedFindings",
+                              "isNotEmpty": true
+                            }
+                          },
+                          "props": {
+                            "aria-label": "$t:admin.organisation.accepted.region",
+                            "data-testid": "organisation-accepted-findings",
+                            "className": "flex flex-col gap-2"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-foreground text-sm font-medium"
+                              },
+                              "content": "$t:admin.organisation.accepted.region"
+                            },
+                            {
+                              "type": "list",
+                              "props": {
+                                "className": "bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 divide-border divide-y"
+                              },
+                              "dataSource": {
+                                "system": {
+                                  "endpoint": "/api/admin/organisation/graph",
+                                  "rowsKey": "acceptedFindings",
+                                  "idKey": "id"
+                                }
+                              },
+                              "children": [
                                 {
-                                  "type": "text",
-                                  "element": "p",
+                                  "type": "container",
+                                  "key": "organisation-accepted-finding",
+                                  "element": "div",
                                   "props": {
-                                    "className": "text-muted-foreground max-w-md text-md leading-relaxed"
+                                    "className": "flex items-baseline gap-3 px-4 py-3",
+                                    "data-testid": "organisation-accepted-finding",
+                                    "data-finding-kind": "$record.kind"
                                   },
-                                  "content": "$t:admin.organisation.noFindingsBody"
-                                },
-                                {
-                                  "type": "text",
-                                  "element": "p",
-                                  "props": {
-                                    "className": "text-foreground-subtle mt-1 max-w-md text-md italic"
-                                  },
-                                  "content": "$t:admin.organisation.scope"
+                                  "children": [
+                                    {
+                                      "type": "container",
+                                      "key": "organisation-accepted-finding-1",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "w-20 shrink-0"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "badge",
+                                          "badgeVariant": "secondary",
+                                          "content": "$t:admin.organisation.accepted.badge"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "container",
+                                      "key": "organisation-accepted-finding-2",
+                                      "element": "div",
+                                      "props": {
+                                        "className": "flex min-w-0 flex-col gap-0.5"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "element": "span",
+                                          "props": {
+                                            "className": "text-foreground text-sm"
+                                          },
+                                          "content": "$record.message"
+                                        },
+                                        {
+                                          "type": "link",
+                                          "props": {
+                                            "href": "/decisions/$record.acceptedBy.decision",
+                                            "className": "text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": "$t:admin.organisation.accepted.decision"
+                                            },
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": " "
+                                            },
+                                            {
+                                              "type": "text",
+                                              "element": "span",
+                                              "content": "$record.acceptedBy.decision"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -1091,7 +1493,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-foreground text-md font-medium"
+                                        "className": "text-foreground text-sm font-medium"
                                       },
                                       "content": "$t:admin.organisation.reach.none"
                                     },
@@ -1099,7 +1501,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-muted-foreground max-w-md text-md leading-relaxed"
+                                        "className": "text-muted-foreground max-w-md text-sm leading-relaxed"
                                       },
                                       "content": "$t:admin.organisation.reach.noneBody"
                                     },
@@ -1107,7 +1509,7 @@
                                       "type": "text",
                                       "element": "p",
                                       "props": {
-                                        "className": "text-foreground-subtle mt-1 max-w-md text-md italic"
+                                        "className": "text-foreground-subtle mt-1 max-w-md text-sm italic"
                                       },
                                       "content": "$t:admin.organisation.reach.readFailed"
                                     }

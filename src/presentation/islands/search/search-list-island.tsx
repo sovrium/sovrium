@@ -5,20 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import React, { useState } from 'react'
-import { withRecordText } from '@/domain/models/app/pages/substitute-record-vars'
-import { renderResultsBody, substituteRecordVars } from './search-list-renderers'
+import { useState } from 'react'
+import { renderResultsBody } from './search-list-renderers'
 import { useBoundQuery, useUnboundQuery } from './search-query-binding'
+import { rowMatchesQuery, type RowMatchInput } from './search-row-match'
 import { useServerSearch, type ServerSearch } from './search-server-query'
 import type { ChildTemplate, ItemTemplate } from './search-list-renderers'
+import type React from 'react'
 
 interface SearchListIslandProps {
   readonly id?: string
   readonly records: readonly Record<string, unknown>[]
   readonly searchFields: readonly string[]
-  readonly debounceMs?: number
   readonly limit?: number
-  /** Set on `searchEngine: 'fts'`: each query is answered by the records endpoint. */
+  /** Set when the rows outgrow one page: each query is answered by the records endpoint. */
   readonly server?: ServerSearch | null
   readonly childTemplate: ChildTemplate
   readonly itemTemplate?: ItemTemplate
@@ -30,56 +30,16 @@ interface SearchListIslandProps {
   readonly 'data-testid'?: string
 }
 
-// Search filtering — extractTemplateText verifies results display the query term
-function extractTemplateText(template: ChildTemplate, raw: Record<string, unknown>): string {
-  const record = withRecordText(raw)
-  return template
-    .map((child) => {
-      if (typeof child === 'string') return substituteRecordVars(child, record)
-      const content =
-        typeof child.content === 'string' ? substituteRecordVars(child.content, record) : ''
-      const childText = child.children ? extractTemplateText(child.children, raw) : ''
-      return content + ' ' + childText
-    })
-    .join(' ')
-}
-
-function recordMatchesQuery(
-  record: Record<string, unknown>,
-  query: string,
-  searchFields: readonly string[],
-  childTemplate: ChildTemplate
-): boolean {
-  if (!query) return true
-  const lowerQuery = query.toLowerCase()
-
-  // Must match at least one searchField
-  const fieldMatch = searchFields.some((field) => {
-    const value = record[field]
-    return value !== undefined && String(value).toLowerCase().includes(lowerQuery)
-  })
-  if (!fieldMatch) return false
-
-  // When itemTemplate drives display (declarative), the child template is
-  // empty, so skip the rendered-text guard. Otherwise verify the rendered
-  // output contains the query term.
-  if (childTemplate.length === 0) return true
-  const renderedText = extractTemplateText(childTemplate, record)
-  return renderedText.toLowerCase().includes(lowerQuery)
-}
-
-interface FilterOptions {
+interface FilterOptions extends RowMatchInput {
   readonly records: readonly Record<string, unknown>[]
   readonly query: string
-  readonly searchFields: readonly string[]
   readonly limit: number
-  readonly childTemplate: ChildTemplate
 }
 
 function filterRecords(options: FilterOptions): readonly Record<string, unknown>[] {
-  const { records, query, searchFields, limit, childTemplate } = options
+  const { records, query, limit } = options
   const matched = query
-    ? records.filter((record) => recordMatchesQuery(record, query, searchFields, childTemplate))
+    ? records.filter((record) => rowMatchesQuery(record, query, options))
     : records
   return limit > 0 ? matched.slice(0, limit) : matched
 }
@@ -88,18 +48,20 @@ interface SearchBoxProps {
   readonly value: string
   readonly placeholder: string
   readonly onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+  readonly onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
 }
 
-function SearchBox({ value, placeholder, onChange }: SearchBoxProps) {
+function SearchBox({ value, placeholder, onChange, onKeyDown }: SearchBoxProps) {
   return (
     <input
       type="search"
       value={value}
       onChange={onChange}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       aria-label={placeholder}
       data-search-input="true"
-      className="border-border bg-card text-foreground focus:border-ring focus:ring-ring text-md mb-2 w-full rounded-md border py-2 pr-3 pl-3 focus:ring-1 focus:outline-none"
+      className="border-border bg-card text-foreground focus:border-ring focus:ring-ring mb-2 w-full rounded-md border py-2 pr-3 pl-3 text-sm focus:ring-1 focus:outline-none"
     />
   )
 }
@@ -111,24 +73,21 @@ function SearchBox({ value, placeholder, onChange }: SearchBoxProps) {
  * exclusive: when `bindTo` is set the own `SearchBox` is not rendered, and when
  * it is absent nothing subscribes to an external publisher.
  *
- * Both paths debounce, but they take the delay from different places, because
- * the author declares it in different places:
+ * Both paths pause before a typed query applies:
  *
- *  - **Unbound** — the delay is the `debounceMs` prop, carrying the list's own
- *    `dataSource.debounceMs`; {@link useUnboundQuery} applies it.
- *  - **Bound** — the delay belongs to the publishing `search-input` and is read
- *    off its DOM attributes by {@link useBoundQuery}. The prop plays no part:
- *    `useUnboundQuery` still runs (hooks are unconditional) but its box is
- *    never rendered, so nothing ever dispatches through it.
+ *  - **Unbound** — the island's own box waits the default pause after the last
+ *    keystroke; Enter and a paste apply at once ({@link useUnboundQuery}).
+ *  - **Bound** — the pause belongs to the publishing `search-input` and is read
+ *    off its DOM attributes by {@link useBoundQuery}. `useUnboundQuery` still
+ *    runs (hooks are unconditional) but its box is never rendered, so nothing
+ *    ever dispatches through it.
  *
  * Either way only the APPLIED query waits — the box echoes what was typed on
- * the very next render. A delay of `0` applies with no timer at all, keeping
- * the specs that type and assert without waiting green.
+ * the very next render.
  */
 export default function SearchListIsland({
   records,
   searchFields,
-  debounceMs = 0,
   limit = 0,
   server,
   childTemplate,
@@ -141,19 +100,25 @@ export default function SearchListIsland({
 }: SearchListIslandProps) {
   const [query, setQuery] = useState('')
 
-  // Unbound: the island's own box drives the query, debounced by the list's
-  // own `dataSource.debounceMs`.
-  const searchBox = useUnboundQuery(debounceMs, setQuery)
+  // Unbound: the island's own box drives the query, after the default pause.
+  const searchBox = useUnboundQuery(setQuery)
 
   // Bound: an external `search-input` drives the query, debounced and
   // length-gated by that publisher's own declared controls.
   useBoundQuery(bindTo, setQuery)
 
-  // On `fts` the database already searched: its answer is shown as it came.
+  // When the rows outgrow the page the database searched: its answer is shown as it came.
   const answered = useServerSearch(server, query)
   const filteredRecords =
     answered ??
-    filterRecords({ records, query: server ? '' : query, searchFields, limit, childTemplate })
+    filterRecords({
+      records,
+      query: server ? '' : query,
+      searchFields,
+      limit,
+      childTemplate,
+      itemTemplate,
+    })
 
   const results = renderResultsBody({
     records: filteredRecords,
@@ -172,9 +137,8 @@ export default function SearchListIsland({
     >
       {bindTo ? undefined : (
         <SearchBox
-          value={searchBox.value}
+          {...searchBox}
           placeholder={placeholder}
-          onChange={searchBox.onChange}
         />
       )}
       {results}

@@ -5,12 +5,16 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { AuthAccessRequestsSchema } from '@/domain/models/app/auth/access-requests'
 import accountAvatarBody from '@/domain/models/app/auth/account-avatar.docs.md' with { type: 'file' }
 import apiKeysBody from '@/domain/models/app/auth/api-keys.docs.md' with { type: 'file' }
+import authAccessRequestsBody from '@/domain/models/app/auth/auth-access-requests.docs.md' with { type: 'file' }
 import authInvitationsBody from '@/domain/models/app/auth/auth-invitations.docs.md' with { type: 'file' }
 import authOauthServerBody from '@/domain/models/app/auth/auth-oauth-server.docs.md' with { type: 'file' }
 import authSessionsBody from '@/domain/models/app/auth/auth-sessions.docs.md' with { type: 'file' }
 import deviceAuthorizationBody from '@/domain/models/app/auth/device-authorization.docs.md' with { type: 'file' }
+import { AuthInviteLinksSchema } from '@/domain/models/app/auth/invite-links'
+import { AuthSessionsSchema } from '@/domain/models/app/auth/sessions'
 import userManagementBody from '@/domain/models/app/auth/user-management.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 
@@ -36,13 +40,17 @@ export const authAccounts = defineSection({
         'user_access',
         'multi-tenant',
         'currentUser assignments',
+        'idleTimeout',
+        'absoluteTimeout',
+        'single session',
       ],
       order: 7400,
       sidebarLabel: 'Sessions',
       body: authSessionsBody,
-      documents: [],
+      documents: [AuthSessionsSchema],
       stories: [
         'US-AUTH-ACTIVE-SCOPE-SESSION',
+        'US-AUTH-SESSION-MANAGEMENT-SESSION-LIMITS',
         'US-AUTH-SESSION-MANAGEMENT-ADMIN-ROLE-UPDATE',
         'US-AUTH-SESSION-MANAGEMENT-SESSION-INSPECTION-AND-SIGN-OUT',
         'US-AUTH-SESSION-MANAGEMENT-SESSION-REVOCATION',
@@ -69,7 +77,7 @@ export const authAccounts = defineSection({
       sidebarLabel: 'API Keys',
       body: apiKeysBody,
       documents: [],
-      stories: ['US-AUTH-API-KEYS'],
+      stories: ['US-AUTH-API-KEYS', 'US-AUTH-SCOPED-API-KEYS'],
     }),
     defineArticle({
       slug: 'device-authorization',
@@ -139,7 +147,7 @@ export const authAccounts = defineSection({
       slug: 'auth-invitations',
       title: 'Invitations',
       description:
-        'Onboard users passwordlessly — the admin invite endpoint, the single-use accept link, the role an invitee receives, and how invitations differ from create-user.',
+        'Onboard users without choosing their password: the admin invite endpoint, the single-use accept link, delegated inviting, and how it differs from create-user.',
       keywords: [
         'sovrium',
         'invitations',
@@ -150,6 +158,7 @@ export const authAccounts = defineSection({
         'role assignment',
         'defaultRole',
         'invitationTokenExpiry',
+        'canInvite',
       ],
       order: 7414,
       sidebarLabel: 'Invitations',
@@ -160,6 +169,27 @@ export const authAccounts = defineSection({
         'US-AUTH-SCOPED-INVITATIONS',
         'US-USER-MGMT-ADMIN-INVITATION-FLOW',
       ],
+    }),
+    defineArticle({
+      slug: 'auth-access-requests',
+      title: 'Access Requests & Invite Links',
+      description:
+        'Let people ask an administrator for an invitation or a role, and share one invite link that brings people in by the dozen.',
+      keywords: [
+        'sovrium',
+        'access requests',
+        'accessRequests',
+        'invite links',
+        'inviteLinks',
+        'request access',
+        'approve request',
+        'shared invitation link',
+      ],
+      order: 7415,
+      sidebarLabel: 'Access Requests & Links',
+      body: authAccessRequestsBody,
+      documents: [AuthAccessRequestsSchema, AuthInviteLinksSchema],
+      stories: ['US-AUTH-ACCESS-REQUESTS', 'US-AUTH-INVITE-LINKS'],
     }),
     defineArticle({
       slug: 'account-avatar',

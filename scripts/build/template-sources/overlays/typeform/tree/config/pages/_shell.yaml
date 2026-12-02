@@ -1,0 +1,121 @@
+# The persistent navigation, included at the top of every page the team uses.
+#
+# A column holding the app's name and the `sidebar`, whose footer carries the
+# sign-out button. The `sidebar` renders its entries as one navigation
+# landmark of real links and marks the current page with `aria-current`, so
+# "where am I" is answered for a screen reader too, not only by colour. The
+# survey has a group (its responses, and every form with its link), and so
+# has the panel built from it.
+#
+# A viewer gets a sidebar of her own, listing only the pages she may read.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer. Sign out lives in the sidebar's
+# own `footer`, so the drawer carries it too: a person on a phone can always
+# leave.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: container
+    props:
+      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+    children:
+      - type: icon
+        props:
+          name: clipboard-list
+          size: 14
+          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+      - type: text
+        element: span
+        content: Northlight
+  # The team's navigation.
+  - type: sidebar
+    visibility: { roles: [admin, member] }
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Forms
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+      - label: Research survey
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - label: Responses
+            href: /research_survey_responses
+            icon: table
+            badge:
+              endpoint: /api/tables/research_survey_responses/records?limit=1
+              valuePath: pagination.total
+          - { label: All forms, href: /all-forms, icon: clipboard-list }
+          - { label: Study page, href: /study, icon: globe }
+      - label: Panel
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - label: Panelists
+            href: /panel
+            icon: users
+            badge:
+              endpoint: /api/tables/panel/records?limit=1
+              valuePath: pagination.total
+          - { label: Interviews, href: /panel/calendar, icon: calendar }
+          - { label: Bookings, href: /interviews, icon: calendar-check }
+    footer:
+      - {
+          type: link,
+          props:
+            { href: /account, className: 'flex h-8 items-center px-2 text-sm text-foreground' },
+          content: Account,
+        }
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in
+  # A stakeholder's navigation (the viewer role): the pages she may read, and
+  # nothing else.
+  - type: sidebar
+    visibility: { roles: [viewer] }
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Forms
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+          - { label: Responses, href: /research_survey_responses, icon: table }
+      - label: Panel
+        landmark: Forms
+        headingLevel: 2
+        items:
+          - { label: Panelists, href: /panel, icon: users }
+    footer:
+      - {
+          type: link,
+          props:
+            { href: /account, className: 'flex h-8 items-center px-2 text-sm text-foreground' },
+          content: Account,
+        }
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in

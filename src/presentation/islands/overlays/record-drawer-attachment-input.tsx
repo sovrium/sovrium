@@ -12,10 +12,12 @@
  * own file input, which stays in the zone, hidden, for the "browse" button to
  * open. A file dropped or chosen uploads to the bucket as the form's picker
  * does (`useFileField`), and the sheet holds the stored file the records API
- * takes; the files held are listed under the zone, each with its Remove.
+ * takes; the files held are listed under the zone by name, each a link that
+ * downloads it, with its Remove.
  */
 
 import { useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import {
   computeFileUploadDropzoneClasses,
   computeFileUploadDropzoneHintClasses,
@@ -28,8 +30,8 @@ import {
 import { RequiredMark } from '../parts/crud-form/field-label'
 import { useFileField } from '../parts/crud-form/use-file-field'
 import { trackUpload } from './record-drawer-uploads'
-import type { DrawerTypedEntry, TypedFieldProps } from './record-drawer-typed-input'
 import type { FieldDef } from '../parts/crud-form/field-def'
+import type { DrawerTypedEntry, TypedFieldProps } from './record-drawer-typed-input'
 
 /** The English words, for a host that resolved none. */
 const ENGLISH = { prompt: 'Drop files or {browse}', browse: 'browse' }
@@ -102,7 +104,12 @@ function HeldFiles({
               data-file-name={file.meta.name}
               className={computeFileUploadFileRowClasses()}
             >
-              <span className={computeFileUploadFileNameClasses()}>{file.meta.name}</span>
+              <a
+                href={toSafeAssetUrl(file.meta.url)}
+                className={computeFileUploadFileNameClasses()}
+              >
+                {file.meta.name}
+              </a>
               <button
                 type="button"
                 aria-label={`Remove ${file.meta.name}`}
@@ -191,7 +198,7 @@ export function AttachmentField(props: TypedFieldProps): ReactElement {
   return (
     <div
       data-field={field.name}
-      className="text-md flex flex-col gap-1"
+      className="flex flex-col gap-1 text-sm"
     >
       <span className="text-muted-foreground">
         {label}

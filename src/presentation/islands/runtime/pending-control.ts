@@ -50,30 +50,13 @@ export async function withPending<T>(
 ): Promise<T | undefined> {
   const begun = beginPending(control, { label: options.label, spinner: SPINNER_MARK })
   if (begun === undefined) return undefined
-  const unlock = lockModalClose(control)
-  const restore = (): void => {
-    begun()
-    unlock()
-  }
+  const restore = begun
   const result = await run().catch((error: unknown) => {
     restore()
     throw error
   })
   if (options.keepPending?.(result) !== true) restore()
   return result
-}
-
-/**
- * Disable the close control of the `hydrate: false` dialog a pending control
- * sits in, for as long as it is pending, and return what gives it back. The
- * hydrated overlays do the same from their own panel (`overlays/overlay-pending.ts`).
- */
-function lockModalClose(control: HTMLElement): () => void {
-  const closers = Array.from(
-    control.closest('[data-modal-container]')?.querySelectorAll('[data-modal-close]') ?? []
-  ).filter((closer) => !closer.hasAttribute('disabled'))
-  closers.forEach((closer) => closer.setAttribute('disabled', ''))
-  return () => closers.forEach((closer) => closer.removeAttribute('disabled'))
 }
 
 /**

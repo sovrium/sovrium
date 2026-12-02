@@ -32,6 +32,7 @@ import { AiService } from '@/application/ports/services/ai-service'
 import { dispatchAgentAction } from '@/application/use-cases/agents/agent-action-dispatch'
 import { type AgentTurnSpec } from '@/application/use-cases/agents/agent-runtime'
 import { logError } from '@/infrastructure/logging/logger'
+import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { agentActionToolsFor, agentAttribution, type AgentTurnBinding } from './agent-chat'
 import { recordChatActivity } from './chat-activity-log'
@@ -54,6 +55,7 @@ import {
 } from './chat-tool-calling'
 import { type ChatTurnInput } from './chat-turn-completion'
 import { questionContent } from './chat-turn-parts'
+import { memberTurnCharge } from './member-allowance-gate'
 import type { AgentCaller } from '@/application/ports/services/agent-approval-store'
 import type {
   AiError,
@@ -200,6 +202,7 @@ const turnTools = (
     readonly agent: Agent | undefined
     readonly caller: AgentCaller | undefined
     readonly dynamicRecords: DynamicRecordRepository['Service']
+    readonly chargeMember: AgentTurnSpec<StepRequirements>['chargeMember']
   }
 ): AgentTurnSpec<StepRequirements>['tools'] => {
   const { app } = input
@@ -216,6 +219,7 @@ const turnTools = (
         app,
         reader: input.reader,
         ...(agentName !== undefined && { agentName }),
+        charged: { agent, chargeMember: turn.chargeMember },
       },
       turn.dynamicRecords
     ),
@@ -235,14 +239,17 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
     const agent = declaredAgent(input)
     const caller = turnCaller(input)
     const { app } = input
+    // The member's allowance on the agent, charged by every model call of the turn.
+    const requestedById = input.actorName === 'anonymous' ? undefined : input.actorName
+    const chargeMember = yield* memberTurnCharge(agent, requestedById)
     const spec: AgentTurnSpec<StepRequirements> = {
       surface: 'chat',
       agent,
       app,
-      requestedById: input.actorName === 'anonymous' ? undefined : input.actorName,
+      requestedById,
       chatActor: input.actorName,
       caller,
-      tools: turnTools(input, { tables, agent, caller, dynamicRecords }),
+      tools: turnTools(input, { tables, agent, caller, dynamicRecords, chargeMember }),
       messages: [
         { role: 'system', content: input.systemPrompt },
         ...options.history,
@@ -261,12 +268,14 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
       },
       stream: options.stream,
       callModel: callWithRetries(errorConfig.maxRetries),
+      chargeMember,
     }
     return spec
   })
 
 /**
- * Render a chat-turn provider failure, and record it. `code` follows the
+ * Render a chat-turn provider failure, and record it; a call the agent's
+ * day refused is answered as every road answers it. `code` follows the
  * status: 502 is BAD_GATEWAY, 504 GATEWAY_TIMEOUT, and only the 503 keeps
  * SERVICE_UNAVAILABLE.
  *
@@ -276,6 +285,9 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
  * stops travelling. The raw cause is not logged: it holds the request.
  */
 export const chatProviderFailure = (c: Context, failure: ChatProviderError, actorName: string) => {
+  if (failure._tag === 'AgentCallRefused') {
+    return Effect.succeed(agentCallRefusalResponse(c, failure))
+  }
   const status = chatErrorStatus(failure)
   return Effect.sync(() =>
     logError(

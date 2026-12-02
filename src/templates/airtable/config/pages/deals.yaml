@@ -1,0 +1,130 @@
+# Every deal as a grid, with the totals under the columns. The saved views
+# narrow it to the open deals or group it by stage; once grouped, every stage
+# carries its own count and totals. The board and the calendar are two more
+# pages over the same table, listed under Deals in the sidebar.
+name: deals
+path: /deals
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+# The page shows who else has it open, beside the title, so two people working
+# the pipeline at once know it.
+presence: true
+meta:
+  title: Deals · Fernhill & Co
+  description: Every deal, its stage, its amount and when it should close.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deals
+              # Actions on the deals as a whole sit in the page header, at its end.
+              - type: container
+                element: div
+                props:
+                  role: group
+                  aria-label: Deal actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  # Opens the deals in a printable document in a new tab, the
+                  # header row repeated on every page; the browser prints it
+                  # or saves it as a PDF.
+                  - type: button
+                    content: Print deals
+                    variant: outline
+                    size: sm
+                    action: { action: openPrint, table: deals, view: all_deals }
+                  # Kept to the roles that may change a deal and asked once
+                  # before it runs; the live grid shows the moved leads.
+                  - type: button
+                    label: Close stale leads
+                    variant: outline
+                    size: sm
+                    visibility: { roles: [admin, member, editor] }
+                    confirm: Move every lead whose close date has passed to Lost?
+                    action:
+                      type: fetch
+                      method: POST
+                      url: /api/automations/close-stale-leads/trigger
+                      onSuccess:
+                        type: toast
+                        variant: success
+                        message: Every lead past its close date is now Lost.
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: deals-toolbar
+              - type: table
+                showRowNumbers: true
+                # A row's actions sit in one … menu at its end.
+                rowActions: { display: menu }
+                # The grid follows the table live: a change a colleague makes
+                # shows in place, without a reload.
+                dataSource:
+                  table: deals
+                  # Read through the All deals view, so its colour rule
+                  # (config/tables/deals.yaml) reaches the grid.
+                  view: all_deals
+                  bindTo: deals-filter
+                  sharedFilter: {}
+                # The editable columns work like a spreadsheet: click a cell,
+                # move with the arrow keys, press Enter to edit and Escape to
+                # leave it unchanged, drag the corner square to fill a range,
+                # copy and paste. Each cell is editable only for a reader who
+                # may write its field; the name still opens the drawer.
+                columns:
+                  - { field: name, label: Deal, frozen: true }
+                  - { field: stage, label: Stage, editable: true }
+                  - { field: company, label: Company, editable: true }
+                  # Both money columns use the explicit currency format, which
+                  # draws figures in one width so the column lines up, and
+                  # gives their totals under the grid the euro sign.
+                  - { field: amount, label: Amount, format: currency, align: right, editable: true }
+                  - { field: probability, label: Probability, editable: true }
+                  - { field: weighted, label: Weighted, format: currency, align: right }
+                  - { field: close_date, label: Close date, editable: true }
+                  - { field: owner, label: Owner }
+                  - { field: mark_won, label: Win }
+                  # A copy of the deal with its tasks, for a second order
+                  # from the same account, in the row's … menu.
+                  - type: actions
+                    label: Actions
+                    actions:
+                      - label: Duplicate
+                        icon: copy
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/deals/records/$record.id/duplicate
+                          body: { children: [{ table: tasks, field: deal }] }
+                  - { field: code, label: Code, visible: hidden }
+                summary:
+                  - { field: name, function: count, label: Deals }
+                  - { field: amount, function: sum, label: Total }
+                  - { field: weighted, function: sum, label: Weighted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: deals-record
+                emptyMessage: No deals yet.
+                emptyDescription: Add the first deal with New deal, or bring your old deals in with sovrium import.
+                noMatchMessage: No deals match these filters.
+              - $ref: ./_deals-record.yaml

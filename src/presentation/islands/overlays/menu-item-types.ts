@@ -13,6 +13,13 @@
  * `dropdown-menu` became a container type and grew a composed trigger.
  */
 
+/** A row's read gate (`ReadStateGateSchema`): the data component or channel, and its states. */
+export interface MenuReadGate {
+  readonly component?: string
+  readonly channel?: string
+  readonly state: string | readonly string[]
+}
+
 /** Popup tone axis (`popupVariant` schema field) — mirrors `MenuSurface`. */
 export type MenuSurface = 'default' | 'inverted'
 
@@ -36,6 +43,8 @@ export interface MenuItemAction {
   readonly type?: string
   readonly method?: string
   readonly path?: string
+  /** `navigate`: open the path in a new tab (a print document's row). */
+  readonly openInNewTab?: boolean
   /** `toast`: the message, its variant and how long it stays. */
   readonly message?: string
   readonly variant?: string
@@ -51,6 +60,8 @@ export interface MenuItemAction {
   /** `openDialog`: the verb, and the id of the dialog the row opens. */
   readonly action?: string
   readonly component?: string
+  /** `openImport` and `print`: the id of the hidden button the page carries for the row. */
+  readonly trigger?: string
 }
 
 export interface MenuItem {
@@ -87,4 +98,8 @@ export interface MenuItem {
   readonly toggle?: 'checked' | 'unchecked'
   /** Action triggered when the item is activated. */
   readonly action?: MenuItemAction
+  /** `dropdown-menu` rows: left out while the read the gate follows is in its states. */
+  readonly hiddenWhenRead?: MenuReadGate
+  /** `dropdown-menu` rows: kept but not choosable while the gate holds. */
+  readonly disabledWhenRead?: MenuReadGate
 }

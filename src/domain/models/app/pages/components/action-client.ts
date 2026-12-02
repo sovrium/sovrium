@@ -7,7 +7,7 @@
 
 /*
  * The Action variants the browser resolves on its own — `navigate`, `toast`,
- * `openSheet`, `openImport`, `fill`, `seek` and `clipboard`. None of them invokes an engine
+ * `openSheet`, `openImport`, `openEmailExport`, `openPrint`, `fill`, `seek`, `clipboard` and `print`. None of them invokes an engine
  * operation, which is what separates them from the variants in
  * `action-operations.ts` and from the arbitrary HTTP call in `action-fetch.ts`.
  */
@@ -47,7 +47,8 @@ export const NavigateActionSchema = Schema.Struct({
   }),
   /** Destination URL path. Supports `$record.X` substitution. */
   path: Schema.String.annotate({
-    description: 'Destination URL path (supports $record.X substitution)',
+    description:
+      'Destination address. A $record.X value inside a written path is one segment of it; a path that is one $record.X reference follows the address its record holds, a page of the app in place and another site in a new tab; mailto: and tel: may be written in front of a value.',
   }),
   /**
    * Open the destination in a new tab, opened with `noopener,noreferrer` so it
@@ -250,6 +251,243 @@ export const OpenImportActionSchema = Schema.Struct({
   description:
     'Opens the CSV import dialog for one table: choose a file, map its columns to the table’s fields, and write the rows. Drawn only for a reader the table lets create records. Discriminated by the `action: openImport` literal (not `type`).',
 })
+
+/**
+ * Open Email Export action - emails a view of one table as a file.
+ *
+ * A dialog asks for the addresses (one to ten), the format and a message, and
+ * posts them to `POST /api/tables/{table}/export/email`. The attachment is the
+ * export the signed-in reader would download herself: the rows and columns she
+ * may read, filtered and sorted by `view`. The mail goes from the instance's
+ * sender address with her address as Reply-To.
+ *
+ * Drawn only for a signed-in reader of the table (and of the view), and only
+ * when the instance sends mail.
+ *
+ * @example
+ * ```yaml
+ * - type: button
+ *   content: Email this list
+ *   action: { action: openEmailExport, table: registrations, view: everyone }
+ * ```
+ */
+export const OpenEmailExportActionSchema = Schema.Struct({
+  action: Schema.Literal('openEmailExport').annotate({
+    description: 'Set to `openEmailExport` to open the dialog that emails `table` as a file.',
+  }),
+  table: Schema.String.pipe(
+    Schema.annotate({
+      description: 'The table whose rows are sent (validated against app.tables)',
+      examples: ['registrations'],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  ),
+  view: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "The view of the table to send: its filters, sorts and fields. The table's own rows and fields when left out.",
+        examples: ['everyone'],
+      }),
+      Schema.check(Schema.isMinLength(1))
+    )
+  ),
+  formats: Schema.optional(
+    Schema.Array(Schema.Literals(['csv', 'xlsx'])).pipe(
+      Schema.annotate({
+        defaultNote: '[csv, xlsx]',
+        description:
+          'The formats the dialog offers, the first one chosen by default: csv, xlsx, or both.',
+      }),
+      Schema.check(Schema.isMinLength(1), Schema.isMaxLength(2))
+    )
+  ),
+}).annotate({
+  title: 'Open Email Export Action',
+  description:
+    'Opens a dialog that emails a view of one table to up to ten addresses, as a CSV or Excel file holding what the sender may read, with a message. Drawn only for a signed-in reader of the table when the instance sends mail. Discriminated by the `action: openEmailExport` literal (not `type`).',
+})
+
+/** The paper sizes a print takes, a view's print document and a page's print alike. */
+const PRINT_PAPERS = ['a4', 'letter', 'legal', 'a3', 'a5'] as const
+/** The orientations a print takes. */
+const PRINT_ORIENTATIONS = ['portrait', 'landscape'] as const
+/** The page margins a print takes, a spreadsheet's three. */
+const PRINT_MARGINS = ['normal', 'narrow', 'wide'] as const
+
+/**
+ * Open Print action - opens the print document of a view of one table.
+ *
+ * The print document (`GET /api/tables/{table}/print`) is drawn by the server:
+ * every row of the view the reader may take out of the table (at most 2,000),
+ * as a table or one block per record, with a page set-up she changes before
+ * printing. The browser's print dialog previews, prints or saves it as a PDF.
+ * The keys below are the set-up the document opens with.
+ *
+ * Drawn as a link opening a new tab, and only for a reader the document
+ * admits: one who may read the table, its view, and take its rows out
+ * (`permissions.export`).
+ *
+ * @example
+ * ```yaml
+ * - type: button
+ *   content: Print the responses
+ *   action: { action: openPrint, table: responses, view: everyone, layout: records, onePerPage: true }
+ * ```
+ */
+export const OpenPrintActionSchema = Schema.Struct({
+  action: Schema.Literal('openPrint').annotate({
+    description: 'Set to `openPrint` to open the print document of `table`, or of its `view`.',
+  }),
+  table: Schema.String.pipe(
+    Schema.annotate({
+      description: 'The table whose rows are printed (validated against app.tables)',
+      examples: ['responses'],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  ),
+  view: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "The view of the table to print, by its id or name: its filters, sorts and fields. The table's own rows and fields when left out. A view written as a query is refused when the config loads.",
+        examples: ['everyone'],
+      }),
+      Schema.check(Schema.isMinLength(1))
+    )
+  ),
+  layout: Schema.optional(
+    Schema.Literals(['table', 'records']).annotate({
+      description:
+        '`table` prints one row per record under a header row of the fields, repeated at the top of every page. `records` prints one block per record, each field as its label and its value.',
+      defaultNote: 'table',
+    })
+  ),
+  title: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "The heading printed above the rows, a literal or a `$t:` key. The view's name, else the table's name, when left out.",
+        examples: ['Responses to the spring survey'],
+      }),
+      Schema.check(Schema.isMinLength(1))
+    )
+  ),
+  paper: Schema.optional(
+    Schema.Literals(PRINT_PAPERS).annotate({
+      description:
+        "The paper size the document opens with. A browser that ignores a page's paper size prints on the size chosen in its own print dialog.",
+      defaultNote: 'a4',
+    })
+  ),
+  orientation: Schema.optional(
+    Schema.Literals(PRINT_ORIENTATIONS).annotate({
+      description: 'The orientation the document opens with.',
+      defaultNote: 'landscape for the table layout, portrait for the records layout',
+    })
+  ),
+  margins: Schema.optional(
+    Schema.Literals(PRINT_MARGINS).annotate({
+      description: 'The page margins: normal is 0.75 inch, narrow 0.25 inch, wide 1 inch.',
+      defaultNote: 'normal',
+    })
+  ),
+  scale: Schema.optional(
+    Schema.Literals([100, 85, 70]).annotate({
+      description: 'The text size, in percent of the normal size, to fit more columns on a page.',
+      defaultNote: '100',
+    })
+  ),
+  gridlines: Schema.optional(
+    Schema.Boolean.annotate({
+      description: 'Whether every cell of the table layout is ruled.',
+      defaultNote: 'true',
+    })
+  ),
+  pageNumbers: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        'Whether Page n of N is printed in the bottom margin. Browsers that do not draw page margins print their own page numbers when their headers and footers are turned on.',
+      defaultNote: 'true',
+    })
+  ),
+  onePerPage: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        'In the records layout, whether each record starts on a new page. Refused on the table layout.',
+      defaultNote: 'false',
+    })
+  ),
+}).pipe(
+  Schema.annotate({
+    title: 'Open Print Action',
+    description:
+      'Opens, in a new tab, the print document of a view of one table: every row the reader may take out of it, at most 2,000, as a table or one block per record, with a page set-up she changes before printing. Drawn only for a reader who may read the table and the view and take its rows out. Discriminated by the `action: openPrint` literal (not `type`).',
+  }),
+  // Piped AFTER the annotation: a trailing annotate on a checked node lands on
+  // the check, and the struct's title/description would vanish from app.json.
+  Schema.check(
+    Schema.makeFilter((action) =>
+      action.onePerPage !== undefined && (action.layout ?? 'table') === 'table'
+        ? "'onePerPage' only applies to the records layout: the table layout prints rows, which follow one another. Set layout: records, or remove onePerPage."
+        : true
+    )
+  )
+)
+
+/** @public */
+export type OpenPrintAction = Schema.Schema.Type<typeof OpenPrintActionSchema>
+
+/**
+ * Print action - opens the browser's print dialog for the page as it stands.
+ *
+ * The page's own print, where `openPrint` is a view's: what the reader sees is
+ * what is printed, a results page of figures and charts included, and the
+ * dialog's "Save as PDF" is its PDF. Before the dialog opens the page waits
+ * for its charts and other data parts to finish drawing (at most ten
+ * seconds, after which nothing is printed and the reader is told). The page's
+ * navigation, sidebars and buttons are left off paper, and paper is dark on
+ * white whatever the theme. `paper`, `orientation` and `margins` take
+ * `openPrint`'s values; left out, the print dialog's own choices apply.
+ *
+ * Runs from a button or a menu item only.
+ *
+ * @example
+ * ```yaml
+ * - type: button
+ *   content: Download PDF
+ *   action: { type: print, orientation: landscape }
+ * ```
+ */
+export const PrintActionSchema = Schema.Struct({
+  type: Schema.Literal('print').annotate({
+    description: 'Which kind of action this is. It decides which of the other keys apply.',
+  }),
+  paper: Schema.optional(
+    Schema.Literals(PRINT_PAPERS).annotate({
+      description:
+        "The paper size the page is printed on. Left out, the print dialog's own size applies; a browser that ignores a page's paper size prints on the size chosen in its dialog.",
+    })
+  ),
+  orientation: Schema.optional(
+    Schema.Literals(PRINT_ORIENTATIONS).annotate({
+      description: "The page's orientation on paper. Left out, the print dialog's own applies.",
+    })
+  ),
+  margins: Schema.optional(
+    Schema.Literals(PRINT_MARGINS).annotate({
+      description:
+        "The page margins: normal is 0.75 inch, narrow 0.25 inch, wide 1 inch. Left out, the print dialog's own apply.",
+    })
+  ),
+}).annotate({
+  title: 'Print Action',
+  description:
+    'Opens the browser’s print dialog for the page as the reader sees it, once its charts and other data parts have finished drawing; its Save as PDF is the PDF. The page’s navigation, sidebars and buttons are left off paper. Runs from a button or a menu item.',
+})
+
+/** @public */
+export type PrintAction = Schema.Schema.Type<typeof PrintActionSchema>
 
 /**
  * Fill action - writes a value into a form control on the same page.
@@ -462,6 +700,8 @@ export type NavigateAction = Schema.Schema.Type<typeof NavigateActionSchema>
 export type ToastAction = Schema.Schema.Type<typeof ToastActionSchema>
 /** @public */
 export type OpenImportAction = Schema.Schema.Type<typeof OpenImportActionSchema>
+/** @public */
+export type OpenEmailExportAction = Schema.Schema.Type<typeof OpenEmailExportActionSchema>
 /** @public */
 export type OpenDrawerAction = Schema.Schema.Type<typeof OpenDrawerActionSchema>
 /** @public */

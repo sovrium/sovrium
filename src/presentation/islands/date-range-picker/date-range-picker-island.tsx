@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { computeDateTriggerClasses } from '../date-picker/date-default-classes'
 import { formatRange } from '../date-picker/date-format-helpers'
 import { useLazySharedFilterPublisher } from '../hooks/use-lazy-shared-filter-publisher'
@@ -67,6 +67,8 @@ interface DateRangePickerIslandProps {
   readonly publishes?: SharedFilterPublisherConfig
   /** The picker's words in the page language (`dateRangePicker.*`), where they differ from English. */
   readonly uiStrings?: Readonly<Record<string, string>>
+  /** The page language's BCP 47 locale, for the calendar's caption, weekdays and day names. */
+  readonly locale?: string
 }
 
 /**
@@ -91,7 +93,7 @@ function usePublishedPeriod(
 /** The visible field name, drawn only when there is one. */
 function FieldLabel({ label }: { readonly label?: string }): ReactElement | undefined {
   if (label === undefined || label === '') return undefined
-  return <span className="text-md block font-medium">{label}</span>
+  return <span className="block text-sm font-medium">{label}</span>
 }
 
 /**
@@ -134,6 +136,7 @@ function RangeTrigger({
       type="button"
       id={id}
       data-date-range-trigger
+      data-slot="date-picker-trigger"
       onClick={onClick}
       aria-haspopup="dialog"
       aria-expanded={open ? 'true' : 'false'}
@@ -148,10 +151,13 @@ function RangeTrigger({
 const pickWord = (words: DateRangePickerIslandProps['uiStrings']): string =>
   words?.['dateRangePicker.pick'] ?? 'Pick a period'
 
+/** No presets declared: one shared empty list, never a fresh `[]` per render. */
+const NO_PRESETS: readonly string[] = []
+
 /**
- * The period picker. Its preset list is memoised: a fresh `[]` per render would
- * remount the preset column on every keystroke elsewhere on the page
- * (`react-perf/jsx-no-new-array-as-prop` exists for it).
+ * The period picker. Its absent preset list is one shared constant: a fresh
+ * `[]` per render would remount the preset column on every keystroke elsewhere
+ * on the page (`react-perf/jsx-no-new-array-as-prop` exists for it).
  */
 export default function DateRangePickerIsland({
   id,
@@ -164,12 +170,12 @@ export default function DateRangePickerIsland({
   minDate,
   maxDate,
   months = 2,
-  presets,
+  presets = NO_PRESETS,
   publishes,
   uiStrings,
+  locale,
 }: DateRangePickerIslandProps): ReactElement {
   const state = useDateRangeState({ value, minDate, maxDate })
-  const presetList = useMemo(() => presets ?? [], [presets])
 
   const submitted = formatInterval(state.range)
   usePublishedPeriod(publishes, submitted)
@@ -192,10 +198,10 @@ export default function DateRangePickerIsland({
         {state.open && (
           <RangePanel
             label={label}
-            words={uiStrings}
+            {...{ locale, words: uiStrings }}
             viewMonth={state.viewMonth}
             months={months}
-            presets={presetList}
+            presets={presets}
             minDate={state.minDateObj}
             maxDate={state.maxDateObj}
             range={state.range}

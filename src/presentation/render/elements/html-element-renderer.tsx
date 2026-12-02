@@ -9,6 +9,7 @@ import { type ReactElement } from 'react'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { buildAccessibilityRole, buildScrollAttributes } from './html-element-helpers'
+import { readerZoneBody } from './reader-zone-time'
 
 /**
  * Common props for all rendered elements
@@ -121,7 +122,7 @@ export function renderHTMLElement(config: HTMLElementConfig): ReactElement {
     )
   }
 
-  return <Element {...elementProps}>{content || children}</Element>
+  return <Element {...elementProps}>{readerZoneBody(content, children, props)}</Element>
 }
 
 /**
@@ -174,7 +175,11 @@ export function renderHeading(
   children: readonly React.ReactNode[]
 ): ReactElement {
   const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
-  return <HeadingTag {...omitInternalMarkers(props)}>{content || children}</HeadingTag>
+  return (
+    <HeadingTag {...omitInternalMarkers(props)}>
+      {readerZoneBody(content, children, props)}
+    </HeadingTag>
+  )
 }
 
 /**
@@ -254,5 +259,5 @@ export function renderTextElement(
 
   // Default to span for inline text to ensure proper ARIA generic role
   // span elements with text content maintain generic role in ARIA tree
-  return <Tag {...omitInternalMarkers(props)}>{content || children}</Tag>
+  return <Tag {...omitInternalMarkers(props)}>{readerZoneBody(content, children, props)}</Tag>
 }

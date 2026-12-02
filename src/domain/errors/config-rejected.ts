@@ -40,6 +40,26 @@ export class ConfigRejectedError extends Error {
 export const isConfigRejectedError = (error: unknown): error is ConfigRejectedError =>
   error instanceof ConfigRejectedError
 
+/** How deep a caught value's `cause` chain is searched for a refusal. */
+const CAUSE_DEPTH = 5
+
+const causeOf = (error: unknown): unknown =>
+  typeof error === 'object' && error !== null ? (error as { cause?: unknown }).cause : undefined
+
+/**
+ * The config refusal a caught value is, or carries down its `cause` chain (a
+ * start error wrapping the refusal a layer or a migration step raised), or
+ * `undefined`. Pure.
+ */
+export const configRefusalCarriedBy = (
+  error: unknown,
+  depth = CAUSE_DEPTH
+): Readonly<ConfigRejectedError> | undefined => {
+  if (isConfigRejectedError(error)) return error
+  if (depth === 0 || error === undefined) return undefined
+  return configRefusalCarriedBy(causeOf(error), depth - 1)
+}
+
 /**
  * Render a refusal as the block a CLI prints.
  *

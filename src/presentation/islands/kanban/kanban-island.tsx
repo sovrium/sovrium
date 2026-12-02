@@ -7,6 +7,7 @@
 
 import { useMemo } from 'react'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
+import { ReadingCue } from '../parts/reading-cue'
 import { BoardContinuation } from './board-continuation'
 import { buildKanbanDragHandler } from './build-drag-handler'
 import { buildKanbanGrid, type KanbanGrid } from './group-lanes'
@@ -16,11 +17,11 @@ import { KanbanFormatProvider } from './kanban-format-context'
 import { KanbanFailure, KanbanLoading, MissingGroupBy } from './kanban-skeleton'
 import { useBoardRecords } from './use-board-records'
 import { useKanbanDragGate } from './use-kanban-drag-gate'
-import type { BoardPagination } from './use-board-window'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 import type { ViewStrings } from '../parts/view-states'
 import type { TableRecord } from '../runtime/types'
+import type { BoardPagination } from './use-board-window'
 import type {
   KanbanCard,
   KanbanDrag,
@@ -189,9 +190,8 @@ function boardLayoutOf(
  */
 export default function KanbanIsland(props: KanbanIslandProps): ReactElement {
   const { dataSource, kanbanGroupBy, swimlanes, card, drag, emptyColumnMessage } = props
-  const { localRecords, setLocalRecords, isLoading, isError, error, shown, continuation } =
+  const { localRecords, setLocalRecords, isLoading, reading, isError, error, shown, continuation } =
     useBoardRecords(dataSource)
-
   const groupByField = columnFieldOf(kanbanGroupBy)
   const laneField = swimlanes?.field
   const laneFields = useMemo(() => [groupByField, laneField], [groupByField, laneField])
@@ -231,6 +231,7 @@ export default function KanbanIsland(props: KanbanIslandProps): ReactElement {
 
   return (
     <KanbanFormatProvider {...format}>
+      <ReadingCue reading={reading} />
       <KanbanBoard
         columns={columns}
         grid={grid}

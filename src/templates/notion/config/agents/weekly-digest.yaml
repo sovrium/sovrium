@@ -1,0 +1,35 @@
+# The Monday digest: every Monday at nine, London time, this agent writes
+# the week in review (what moved, what is late, what was decided) from the
+# projects, the tasks and the meeting notes. It also writes the wrap-up of a
+# project the moment it is done (config/automations/project-wrap-up.yaml).
+# It reads the research server the team declares (MCP_CLIENT_SERVERS, see
+# .env.example) for the customer interviews; until that server is declared
+# it starts without those tools. Its weekly-review skill holds how the team
+# wants a review written. Only an admin may start it by hand; a member is
+# answered 404.
+name: weekly-digest
+role: member
+systemPrompt: |
+  You write short reviews of the work of Larkspur Labs, a twelve-person product team, from
+  its projects, tasks and meeting notes. You read; you never change a record.
+tools:
+  tables:
+    - projects
+    - tasks
+    - meeting_notes
+  actions:
+    - record.read
+skills:
+  - skills/weekly-review
+mcp:
+  servers: [research]
+schedule:
+  cron: '0 9 * * MON'
+  timezone: Europe/London
+  taskPrompt: Write the review of the past seven days, following your weekly-review skill, and end it with the three things to look at first this week.
+permissions:
+  type: agent
+  trigger: [admin]
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

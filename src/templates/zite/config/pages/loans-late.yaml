@@ -1,0 +1,82 @@
+# The loans that should be back: out, with a due date before today. `$today`
+# is worked out on the server for every visit, so the list is right on the
+# day it is read, with no stored flag to go stale.
+name: loans-late
+path: /loans/late
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Late returns · Fieldnote Studios
+  description: Loans out past their due date, oldest first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Late returns
+              # For the admin who chases the cage: one press marks every loan
+              # out past its due date as reminded (Remind late returns, in
+              # config/automations/remind-late.yaml). Nobody else sees it.
+              - type: button
+                visibility: { roles: [admin] }
+                variant: outline
+                props:
+                  className: ml-auto h-8 px-3 text-sm
+                content: Remind late returns
+                confirm: Mark every loan that is out past its due date as reminded?
+                action:
+                  type: fetch
+                  method: POST
+                  url: /api/automations/remind-late/trigger
+                  body: {}
+                  onSuccess:
+                    type: toast
+                    variant: success
+                    message: Every late loan is marked as reminded. Open one to see its Reminded box.
+                  onError:
+                    type: toast
+                    variant: error
+                    message: The reminder did not run. Only an admin may run it.
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                dataSource:
+                  table: loans
+                  filter:
+                    - { field: status, operator: eq, value: Out }
+                    - { field: due_back, operator: lt, value: $today }
+                  sort:
+                    - { field: due_back, direction: asc }
+                columns:
+                  - { field: ref, label: Ref }
+                  - { field: equipment, label: Item }
+                  - { field: crew_member, label: Crew member }
+                  - { field: due_back, label: Due back, format: short-date }
+                  - { field: out_on, label: Out on }
+                  - { field: note, label: Note }
+                onRowClick:
+                  action: openSheet
+                  component: loans-record
+                emptyMessage: Nothing is late.
+                emptyDescription: A loan appears here the day after its due date if it has not been marked returned.
+              - $ref: ./_loans-record.yaml

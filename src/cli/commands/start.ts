@@ -15,7 +15,10 @@ import { stopCommand } from '@/cli/runtime/run-command'
 import { formatConfigRejection, isConfigRejectedError } from '@/domain/errors/config-rejected'
 import { isEngineFailureError } from '@/domain/errors/engine-failure-error'
 import { OPERATOR_FIX_GUIDANCE, operatorFixOf } from '@/domain/errors/operator-fixable-error'
+import { authorshipWriteWarnings } from '@/domain/models/app/automations/authorship-write-validation'
+import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automations/trigger/webhook-anonymous-destination-validation'
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
+import { formUserFieldOptionWarnings } from '@/domain/models/app/pages/form-user-field-options-validation'
 import {
   isStrictPortBoot,
   resolveBindHost,
@@ -136,6 +139,18 @@ export interface StartedSession {
   readonly server: SimpleServer
   readonly configFile: string | undefined
   readonly configPath: string | undefined
+  /** What a `--watch` boot watches (`Watching … for changes`); absent otherwise. */
+  readonly watching?: string | undefined
+}
+
+/**
+ * How a caller that prints its own startup document embeds a start:
+ * `deferBanner` leaves out the banner (handed back as
+ * `server.startupReport`) and the `[watch] Watching …` line (handed back as
+ * `watching`). `sovrium dev` is that caller.
+ */
+export interface StartEmbedding {
+  readonly deferBanner?: boolean
 }
 
 /**
@@ -160,6 +175,22 @@ export const handleStartCommand = async (
     showStartHelp()
     return undefined
   }
+  return runStart(filePath, watchMode, publicDir, {})
+}
+
+/** A `--watch` start embedded in a caller's own startup document; see {@link StartEmbedding}. */
+export const startEmbedded = (
+  configFile: string,
+  publicDir: string | false | undefined
+): Promise<StartedSession> => runStart(configFile, true, publicDir, { deferBanner: true })
+
+/** One start, from the parsed command line or for an embedding caller. */
+const runStart = async (
+  filePath: string | undefined,
+  watchMode: boolean,
+  publicDir: string | false | undefined,
+  embedding: StartEmbedding
+): Promise<StartedSession> => {
   // Before anything prints: every line this server writes follows the format.
   activateLogFormat(resolveSovriumLogFormat(process.env))
 
@@ -174,11 +205,17 @@ export const handleStartCommand = async (
   // `public/`, the config hash, `SOVRIUM_CONTENT_DIR` and `--watch` unanchored,
   // so `sovrium start --watch` beside an `app.yaml` watched nothing at all.
   // Deprecated keys still decode, so only a walk of the raw config sees them.
-  const { app, configFile, bootConfigText, bootReadStartedAt } = warnDeprecatedKeys(
+  const { app, configFile, bootConfigText, bootReadStartedAt, bootGraph } = warnDeprecatedKeys(
     await resolveAppSchema('start', filePath)
   )
   // A per-caller answer a shared cache may keep: told once, at boot, never refused.
   sessionWebhookCacheWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
+  // A step that sets who made or changed a record still loads; the value is never written.
+  authorshipWriteWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
+  // A webhook anyone calls, sending where its caller says: told at boot, never refused.
+  anonymousWebhookDestinationWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
+  // A page form's choice list on a user column is read by no control.
+  formUserFieldOptionWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
   const envOptions = parseStartOptions()
   // Fallback chain: explicit --publicDir flag wins; otherwise SOVRIUM_PUBLIC_DIR
   // env var; otherwise the anchored `./public` next to the config file. The
@@ -280,17 +317,29 @@ export const handleStartCommand = async (
   installAppSelfSeedRunner(async (request) =>
     (await import('@/cli/commands/seed/self')).createAppSelfSeedRunner(configPath)(request)
   )
-  const server = await start(app, { ...options, configHash, configPath }, attribution).catch(
-    (error) => {
-      printStderr(
-        isConfigRejectedError(error)
-          ? formatConfigRejection(error, 'started')
-          : startFailureText(error)
-      )
-      // Terminate process - imperative statement required for CLI
-      return stopCommand(1)
-    }
-  )
+  // Refused when read, for every reason `sovrium validate` gives, with its
+  // sentence: before any table is migrated, and never as a defect to report.
+  const { configReadRefusals } = await import('./validate-post-decode-checks')
+  const readCheck = (decoded: Readonly<{ readonly raw: unknown; readonly app: unknown }>) =>
+    configReadRefusals(decoded, {
+      ...attribution,
+      ...(options.publicDir !== undefined && { publicDir: options.publicDir }),
+    })
+  const deferBanner = embedding.deferBanner === true
+  const server = await start(
+    app,
+    { ...options, configHash, configPath, ...(deferBanner ? { deferBanner } : {}) },
+    attribution,
+    readCheck
+  ).catch((error) => {
+    printStderr(
+      isConfigRejectedError(error)
+        ? formatConfigRejection(error, 'started')
+        : startFailureText(error)
+    )
+    // Terminate process - imperative statement required for CLI
+    return stopCommand(1)
+  })
 
   // Non-blocking background update check (binary installs only, 24h cooldown)
   const version = await getCurrentVersion()
@@ -299,18 +348,20 @@ export const handleStartCommand = async (
 
   // The reload path, on every start from a config file: `sovrium reload`
   // (SIGUSR1) runs it, and under --watch every save of the config graph does.
-  if (configFile) {
-    await holdReloadPath({
-      configFile,
-      server,
-      app,
-      configHash,
-      configPath,
-      options,
-      watch: watchMode,
-      bootConfigText,
-      bootReadStartedAt,
-    })
-  }
-  return { server, configFile, configPath }
+  const watching = configFile
+    ? await holdReloadPath({
+        configFile,
+        server,
+        app,
+        configHash,
+        configPath,
+        options,
+        watch: watchMode,
+        announceWatching: !deferBanner,
+        bootConfigText,
+        bootReadStartedAt,
+        bootGraph,
+      })
+    : undefined
+  return { server, configFile, configPath, watching }
 }

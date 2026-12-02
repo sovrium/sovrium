@@ -184,7 +184,7 @@ const decodeCell = (attrs: string, body: string, ctx: CellContext): XlsxCell => 
 }
 
 /** `"BC12"` -> 54. Falls back to `fallback` when the cell carries no `r`. */
-const columnIndexOf = (ref: string | undefined, fallback: number): number => {
+export const columnIndexOf = (ref: string | undefined, fallback: number): number => {
   const letters = /^[A-Za-z]+/.exec(ref ?? '')?.[0]
   if (letters === undefined) return fallback
   return (
@@ -305,16 +305,16 @@ const worksheetPartFor = (
   return target === undefined ? undefined : resolveRelTarget('xl/', target)
 }
 
-const decodeText = (bytes: Uint8Array | undefined): string | undefined =>
+export const decodeText = (bytes: Uint8Array | undefined): string | undefined =>
   bytes === undefined ? undefined : new TextDecoder().decode(bytes)
 
-type PartMap = ReadonlyMap<string, Uint8Array>
+export type PartMap = ReadonlyMap<string, Uint8Array>
 
 /**
  * Open the package within the Office package limits, then run the subset gate
  * BEFORE any cell is looked at, so an out-of-subset workbook can never half-parse.
  */
-const openPackage = (
+export const openPackage = (
   bytes: Uint8Array
 ):
   | { readonly ok: true; readonly parts: PartMap }
@@ -341,7 +341,7 @@ interface LocatedSheet {
 }
 
 /** Resolve the requested sheet to its worksheet XML, or name what was missing. */
-const locateSheet = (
+export const locateSheet = (
   parts: PartMap,
   sheet: string | number | undefined
 ):

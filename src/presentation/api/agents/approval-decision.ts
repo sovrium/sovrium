@@ -10,7 +10,9 @@
  * the caller through the agent's trigger grant and found the approval pending:
  * the approver needs a session (401) and a role level at least the agent's
  * (404 otherwise). An approved action executes under the AGENT's identity,
- * never the approver's, and every decision is recorded in the activity log.
+ * never the approver's, from what its request stores, and the answer reports
+ * what it did after it ran (`execution`). Every decision is recorded in the
+ * activity log.
  */
 
 import { Effect } from 'effect'
@@ -20,16 +22,26 @@ import { mirrorApprovalUpdate } from '@/application/use-cases/agents/approval'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { mayApproveOwnRequest } from '@/domain/models/app/agents/agent-gate-validation'
+import {
+  APPROVAL_CANNOT_RUN,
+  settledApproval,
+} from '@/domain/models/app/agents/approval-execution-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { errorBody, notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { resolveRoleLevel } from './agent-roles'
 import { approverIdentityOrBlank, mirrorBestEffort, toMirrorRecord } from './approval-mirror'
 import { answerApproval } from './approval-presenter'
-import { decideApproval, recordApprovalDecision } from './approval-store-access'
+import {
+  decideApproval,
+  readApproval,
+  recordApprovalDecision,
+  settleApproval,
+} from './approval-store-access'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type {
+  ApprovalExecution,
   ApprovalRecord,
   ApprovalStatus,
 } from '@/domain/models/app/agents/approval-record-service'
@@ -55,7 +67,7 @@ export const decideAsApprover = (
 ) =>
   Effect.gen(function* () {
     const session = getSessionContext(c as Context)
-    const approver = yield* resolveApprover(session?.userId)
+    const approver = yield* resolveApprover(session?.userId, app)
     if (!approver) {
       return c.json(
         errorBody({
@@ -83,6 +95,18 @@ export const decideAsApprover = (
   })
 
 /**
+ * Whether the caller may decide the agent's requests: signed in, with a role
+ * level at least the agent's. Only she reads a request's arguments and origin.
+ */
+export const readerMayDecide = (c: Readonly<Context>, app: App | undefined, agent: Agent) =>
+  Effect.gen(function* () {
+    const userId = getSessionContext(c as Context)?.userId
+    if (userId === undefined) return false
+    const role = yield* getUserRole(userId, app ?? {})
+    return resolveRoleLevel(app, role) >= resolveRoleLevel(app, agent.role)
+  })
+
+/**
  * Is this the person who asked for a held side effect, approving it herself?
  * An email, a web request or a file change asked for in a chat is approved by
  * someone else, unless she is admin-equivalent (`mayApproveOwnRequest`). She
@@ -99,6 +123,23 @@ export const refusesOwnApproval = (input: {
   const adminEquivalent = app !== undefined && isAdminEquivalent(approver.role, app)
   return !mayApproveOwnRequest(record.action, adminEquivalent)
 }
+
+/** The 409 for a decision on an approval that is no longer pending. */
+export const approvalConflict = (
+  c: Readonly<Context>,
+  approvalId: string,
+  status: ApprovalStatus
+): Response =>
+  c.json(
+    {
+      ...errorBody({
+        error: `Approval '${approvalId}' is already ${status}.`,
+        code: ApiErrorCode.CONFLICT,
+      }),
+      status,
+    },
+    409
+  )
 
 /** The 403 for {@link refusesOwnApproval}: the approval stays pending. */
 export const ownApprovalRefused = (c: Readonly<Context>): Response =>
@@ -119,10 +160,10 @@ interface Approver {
 }
 
 /** Resolve the approving user from the session, including role, name + email. */
-const resolveApprover = (userId: string | undefined) =>
+const resolveApprover = (userId: string | undefined, app: App | undefined) =>
   Effect.gen(function* () {
     if (userId === undefined) return undefined
-    const role = yield* getUserRole(userId)
+    const role = yield* getUserRole(userId, app ?? {})
     const { email, name } = yield* approverIdentityOrBlank(userId)
     return { id: userId, name, email, role } satisfies Approver
   })
@@ -131,7 +172,8 @@ const resolveApprover = (userId: string | undefined) =>
  * Record a decision where every approval decision lands: on the approval
  * itself, its database mirror and the activity feed. An approved action is
  * recorded as executed under the AGENT's identity, never the approver's.
- * Answers the approval as it now reads.
+ * Answers the approval as it now reads, or `undefined` when it was no longer
+ * pending (a concurrent decision took it first): nothing is recorded then.
  */
 export const recordApprovalOutcome = (input: {
   readonly record: ApprovalRecord
@@ -141,12 +183,13 @@ export const recordApprovalOutcome = (input: {
   Effect.gen(function* () {
     const { record, decision, approver } = input
     const nextStatus: ApprovalStatus = decision === 'approve' ? 'approved' : 'rejected'
+    // What the approved call did is written once it ran (`settleApproved`), never before.
     const decided = yield* decideApproval(record.id, {
       status: nextStatus,
       approvedByEmail: approver.email,
-      ...(decision === 'approve' && { actionExecuted: true, executedAs: record.agentName }),
     })
-    const next = decided ?? record
+    if (decided === undefined) return undefined
+    const next = decided
 
     yield* mirrorBestEffort(mirrorApprovalUpdate(toMirrorRecord(next)))
 
@@ -173,22 +216,50 @@ const applyDecision = (
   Effect.gen(function* () {
     const { record, decision, approver } = input
     const next = yield* recordApprovalOutcome({ record, decision, approver })
-    if (decision === 'approve') yield* resumeTurn(input.agent, input.app, next.id)
-    return answerApproval(c, next)
+    if (next === undefined) {
+      const current = yield* readApproval(record.id)
+      return approvalConflict(c, record.id, current?.status ?? record.status)
+    }
+    if (decision !== 'approve') return answerApproval(c, next, true)
+    const execution = yield* runApproved(input.agent, input.app, next, approver.email)
+    return answerApproval(c, yield* settleApproved(next, execution), true)
   })
 
+/** The answer of an approval whose app is gone: nothing can run its call. */
+const NO_APP: ApprovalExecution = {
+  outcome: 'not-run',
+  code: APPROVAL_CANNOT_RUN,
+  message: 'The app is not running, so the approved call did not run.',
+}
+
 /**
- * Run the approved action and finish the agent turn it paused, under the
- * agent's identity. An approval opened by `/execute` paused no turn and runs
- * nothing here.
+ * Run the approved call from what its request stores, under the agent's
+ * identity, and finish the turn it paused where the server still holds one.
  */
-const resumeTurn = (agent: Agent, app: App | undefined, approvalId: string) =>
+const runApproved = (
+  agent: Agent,
+  app: App | undefined,
+  record: ApprovalRecord,
+  decidedByEmail: string
+) =>
   app === undefined
-    ? Effect.void
+    ? Effect.succeed(NO_APP)
     : resumeApprovedTurn({
-        approvalId,
+        record,
         agent,
         app,
+        decidedByEmail,
         runActionFor: (caller) => (action, props) =>
           dispatchAgentAction({ app, agentName: agent.name, action, props, caller }),
       })
+
+/** Write what the approved call did on the request and its row, and read it back. */
+const settleApproved = (record: ApprovalRecord, execution: ApprovalExecution) =>
+  Effect.gen(function* () {
+    const settled = (yield* settleApproval(record.id, settledApproval(record, execution))) ?? {
+      ...record,
+      ...settledApproval(record, execution),
+    }
+    yield* mirrorBestEffort(mirrorApprovalUpdate(toMirrorRecord(settled)))
+    return settled
+  })

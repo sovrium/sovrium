@@ -1,0 +1,59 @@
+# The requests sent through the partner waitlist, newest first. A row opens
+# the whole request in a drawer; only an admin deletes one.
+name: partner-responses
+path: /partner_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Partners · Lumen Labs
+  description: The agencies that asked to resell Lumen Labs.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Partners
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: partner_responses
+                columns:
+                  - { field: agency, label: Agency }
+                  - { field: contact_name, label: Contact }
+                  - { field: email, label: Email }
+                  - { field: partner_type, label: Partnership }
+                  - { field: clients, label: Clients }
+                  - { field: regions, label: Regions }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: partner_responses-record
+                emptyMessage: No partner requests yet.
+                emptyDescription: Give an agency the address /forms/partners and the shared password; its request lands here.
+              - type: sheet
+                id: partner_responses-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: partner_responses

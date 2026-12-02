@@ -1,0 +1,35 @@
+# The people of the demo team, one stockist and one integrations account,
+# created as sign-in accounts before any table is filled, so the records
+# below can name them as owners.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: camille.renaud@fernhill.example
+    name: Camille Renaud
+    role: admin
+  - email: noah.lindqvist@fernhill.example
+    name: Noah Lindqvist
+    role: member
+  # The owner of Larch Street Café, one of the bakery's shops, who reads her
+  # own orders on the portal.
+  - email: ines@larch-street.example
+    name: Inès Marchand
+    role: stockist
+  # Not a person: the account your outside tools act as. Sign in as it once,
+  # mint a key for each tool (`POST /api/auth/api-key/create`), and every key
+  # carries this account's member role, nothing more. Removing the account
+  # stops every tool at once, without touching a colleague's access.
+  - email: integrations@fernhill.example
+    name: Fernhill integrations
+    role: member
+  # Three more of the team, one per collaborator role (config/auth.yaml).
+  - email: lea.moreau@fernhill.example
+    name: Léa Moreau
+    role: editor
+  - email: tomas.berg@fernhill.example
+    name: Tomas Berg
+    role: commenter
+  - email: ava.jensen@fernhill.example
+    name: Ava Jensen
+    role: viewer

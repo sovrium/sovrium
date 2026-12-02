@@ -31,7 +31,10 @@ import {
   type StepLatestRun,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
-import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
+import {
+  authUsersTable,
+  resolveDialectSchema,
+} from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
   type Dialect,
@@ -183,6 +186,29 @@ const buildListConditions = (
  * Pulled out of the `wrap()` callback so the latter stays under the complexity
  * cap. Fetches `limit + 1` joined rows so the use case can derive `hasMore`.
  */
+/**
+ * The columns of an admin run row, list and detail alike: the run, its
+ * automation's name, and the account its steps acted as (`acted_as`), read
+ * through a left join so a run acting as the system, or one whose account was
+ * erased, reads none.
+ */
+const adminRunColumns = () => ({
+  id: automationRuns.id,
+  automationName: automationDefinitions.name,
+  status: automationRuns.status,
+  triggerName: automationRuns.triggerName,
+  triggerData: automationRuns.triggerData,
+  handedValues: automationRuns.handedValues,
+  startedAt: automationRuns.startedAt,
+  completedAt: automationRuns.completedAt,
+  durationMs: automationRuns.durationMs,
+  error: automationRuns.error,
+  createdAt: automationRuns.createdAt,
+  valuesErasedAt: automationRuns.valuesErasedAt,
+  actedAsEmail: authUsersTable().email,
+  actedAsName: authUsersTable().name,
+})
+
 const listAdminRunsImpl = async (
   db: PortableDb,
   dialect: Dialect,
@@ -192,20 +218,11 @@ const listAdminRunsImpl = async (
   const whereClause = conditions.length === 0 ? undefined : and(...conditions)
   const baseQuery = db
     .select({
-      id: automationRuns.id,
-      automationName: automationDefinitions.name,
-      status: automationRuns.status,
-      triggerName: automationRuns.triggerName,
-      triggerData: automationRuns.triggerData,
-      startedAt: automationRuns.startedAt,
-      completedAt: automationRuns.completedAt,
-      durationMs: automationRuns.durationMs,
-      error: automationRuns.error,
-      createdAt: automationRuns.createdAt,
-      valuesErasedAt: automationRuns.valuesErasedAt,
+      ...adminRunColumns(),
     })
     .from(automationRuns)
     .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
+    .leftJoin(authUsersTable(), eq(authUsersTable().id, automationRuns.actedAs))
   const filtered = whereClause === undefined ? baseQuery : baseQuery.where(whereClause)
   return (await filtered
     .orderBy(desc(automationRuns.createdAt), desc(automationRuns.id))
@@ -312,20 +329,11 @@ const members: MembersOverDatabase<typeof AdminAutomationsRepository> = {
     wrap(async () => {
       const rows = (await db
         .select({
-          id: automationRuns.id,
-          automationName: automationDefinitions.name,
-          status: automationRuns.status,
-          triggerName: automationRuns.triggerName,
-          triggerData: automationRuns.triggerData,
-          startedAt: automationRuns.startedAt,
-          completedAt: automationRuns.completedAt,
-          durationMs: automationRuns.durationMs,
-          error: automationRuns.error,
-          createdAt: automationRuns.createdAt,
-          valuesErasedAt: automationRuns.valuesErasedAt,
+          ...adminRunColumns(),
         })
         .from(automationRuns)
         .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
+        .leftJoin(authUsersTable(), eq(authUsersTable().id, automationRuns.actedAs))
         .where(eq(automationRuns.id, runId))
         .limit(1)) as ReadonlyArray<AdminAutomationRunRow>
       return rows[0]

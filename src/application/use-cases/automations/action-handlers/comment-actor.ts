@@ -22,11 +22,9 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { loadCallerIdentity } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
-import {
-  hasCommentPermissionForRoles,
-  hasReadPermissionForRoles,
-} from '@/domain/models/app/auth/permission-evaluator-service'
+import { hasCommentPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { readsComments } from '@/domain/models/app/tables/comment-readers-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -107,7 +105,8 @@ type ReachRequirements = AuthRepository | DataSourceRepository | TableRepository
 
 /**
  * A person's reach on the thread of `recordId`, or `undefined` when they may
- * not read that record — no account, no read grant, a row-level read rule the
+ * not read that record or its comments — no account, no read grant, outside the
+ * table's comment readers, a row-level read rule the
  * record fails, or no such record. A lookup that fails refuses: it can only
  * narrow what the step does.
  */
@@ -120,7 +119,8 @@ export const threadReachOf = (
   Effect.gen(function* () {
     const identity = yield* loadCallerIdentity(app, userId, table)
     if (identity === undefined) return undefined
-    if (!hasReadPermissionForRoles(table, identity.effectiveRoles, app)) return undefined
+    // The thread is read only by its comment readers (`readComments`), on top of the record's read.
+    if (!readsComments(table, identity.effectiveRoles, app)) return undefined
     const row = yield* (yield* TableRepository)
       .getRecord(buildSystemSession(), table.name, recordId)
       .pipe(

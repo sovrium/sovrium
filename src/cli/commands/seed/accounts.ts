@@ -27,6 +27,7 @@
  */
 
 import { checkAccountReferences } from '@/application/use-cases/seed/seed-checks'
+import { guestRoleRefusal } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { assignableRoleNames, isAssignableRole } from '@/domain/models/app/auth/roles'
 import { declaredBaseUrl } from '@/domain/models/process-env/server'
 import { invitationLine } from '@/domain/models/seed/invitation-lines'
@@ -84,14 +85,21 @@ const checkAccountRoles = (
   app: Readonly<App>,
   accounts: readonly SeedAccount[]
 ): readonly string[] => {
+  const reserved = accounts.flatMap((account) => {
+    const refusal = guestRoleRefusal(app, account.role)
+    return refusal === undefined ? [] : [`accounts: "${account.email}": ${refusal}`]
+  })
   const invalid = accounts.filter((account) => !isAssignableRole(account.role, app))
-  if (invalid.length === 0) return []
+  if (invalid.length === 0) return reserved
   const valid = [...assignableRoleNames(app)].toSorted().join(', ')
-  return invalid.map(
-    (account) =>
-      `accounts: "${account.email}" has the role "${account.role}", which this app does not ` +
-      `define. Valid roles: ${valid}.`
-  )
+  return [
+    ...reserved,
+    ...invalid.map(
+      (account) =>
+        `accounts: "${account.email}" has the role "${account.role}", which this app does not ` +
+        `define. Valid roles: ${valid}.`
+    ),
+  ]
 }
 
 /**

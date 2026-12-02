@@ -1,0 +1,13 @@
+# The label printer's server at the warehouse, reached over SSH. Print labels
+# runs one fixed script there; the order reference is passed as an argument,
+# never pasted into the command. Set the WAREHOUSE_SSH_* variables, the host
+# key fingerprint included, so the app only ever talks to that machine.
+name: warehouse-server
+type: ssh
+label: Warehouse label server
+props:
+  host: $env.WAREHOUSE_SSH_HOST
+  port: 22
+  username: $env.WAREHOUSE_SSH_USER
+  privateKey: $env.WAREHOUSE_SSH_KEY
+  hostKeyFingerprint: $env.WAREHOUSE_SSH_HOST_KEY

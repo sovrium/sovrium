@@ -54,7 +54,16 @@ const validateTableRoles = (
   validRoles: ReadonlySet<string>,
   validLabel: string
 ): string | undefined => {
-  const keys = ['create', 'read', 'update', 'delete', 'comment'] as const
+  const keys = [
+    'create',
+    'read',
+    'update',
+    'delete',
+    'comment',
+    'readComments',
+    'export',
+    'share',
+  ] as const
   const errors = tables
     .filter((t) => t.permissions)
     .map((t) => ({

@@ -58,6 +58,42 @@ export const ManualTriggerSchema = Schema.Struct({
       })
     )
   ),
+
+  /**
+   * The write-only fields this run's record steps may read as stored, each as
+   * `table.field`, for a maintenance run that must tell a real secret from an
+   * empty one or keep one it rewrites. A hand-started run otherwise reads a
+   * stored write-only value as `***`. The app validation accepts it only
+   * beside a declared `requiredRole`, and requires every name to be a field
+   * declaring `writeOnly: true`. The starter's role is checked on every start;
+   * the revealed values are never kept in the run history, logs or answers,
+   * which carry `***` in their place, and the audit trail records who started
+   * the run and the names of the fields it revealed.
+   */
+  revealWriteOnly: Schema.optional(
+    Schema.Array(
+      Schema.String.pipe(
+        Schema.annotate({
+          description:
+            'A write-only field the run may read as stored, written `table.field` (the table name, a dot, the field name).',
+          examples: ['apps.auth_secret'],
+        }),
+        Schema.check(
+          Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_ -]*\.[a-z][a-z0-9_]*$/, {
+            message:
+              'Each revealWriteOnly entry names a field as table.field: a table of the app, a dot, then one of its field names',
+          })
+        )
+      )
+    ).pipe(
+      Schema.annotate({
+        description:
+          "Write-only fields this run's record steps read as stored, each written `table.field`. Without it, a run started by hand reads a stored write-only value as `***`. Accepted only beside requiredRole, and each name must be a field declaring writeOnly: true. The starter's role is checked on every start, and a starter without it is answered as if the automation did not exist. The values are never kept: the run history, its logs and every answer carry `***` in their place, and the audit trail records who started the run and the names of the fields it revealed.",
+        examples: [['apps.auth_secret']],
+      }),
+      Schema.check(Schema.isMinLength(1))
+    )
+  ),
 }).pipe(
   Schema.annotate({
     identifier: 'ManualTrigger',

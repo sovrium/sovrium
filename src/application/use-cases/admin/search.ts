@@ -48,6 +48,7 @@ import {
 import { DESIGN_SYSTEM_NAV_CHILDREN } from '@/domain/models/app/admin/admin-data-nav'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { isCapabilityMet } from '@/domain/models/app/pages/page-requires'
+import { defaultLanguageColumnsOf } from '@/domain/models/app/tables/translatable-query-service'
 import { declaresWriteOnly } from '@/domain/models/app/tables/write-only-field-service'
 import type { App } from '@/domain/models/app'
 import type { PageCapability } from '@/domain/models/app/pages/requires'
@@ -219,16 +220,25 @@ const designConsoleRows = (app: App): readonly AdminSearchUpsertRow[] =>
 export const designSystemRows = (app: App): readonly AdminSearchUpsertRow[] =>
   designConsoleRows(app)
 
-/** The per-table text-column descriptors the rebuild scans for record rows. */
+/**
+ * The per-table text-column descriptors the rebuild scans for record rows. A
+ * translatable column titles a record by its default-language text, never by
+ * its language map.
+ */
 const tableDescriptors = (
   app: App
-): ReadonlyArray<{ readonly displayName: string; readonly textColumns: readonly string[] }> =>
+): ReadonlyArray<{
+  readonly displayName: string
+  readonly textColumns: readonly string[]
+  readonly languageColumns: Readonly<Record<string, string>>
+}> =>
   (app.tables ?? []).map((table) => ({
     displayName: table.name,
     textColumns: (table.fields ?? [])
       // A write-only value is indexed for no one: it would title a result.
       .filter((field) => TEXT_FIELD_TYPES.has(field.type) && !declaresWriteOnly(field))
       .map((field) => field.name),
+    languageColumns: defaultLanguageColumnsOf(app, table.name),
   }))
 
 /** Whether the index needs a rebuild (empty OR past the freshness window). */

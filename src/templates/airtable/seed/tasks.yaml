@@ -1,0 +1,77 @@
+# The follow-ups: two are done, one is overdue, one is due today. Each starts
+# two days before it is due, which places it as a bar on the task plan.
+# An estimate is written in seconds (3600 is one hour); the app shows it as h:mm.
+records:
+  - key: task-1
+    fields:
+      title: 'Send the revised proposal to Inès'
+      deal: '@deals.larch-winter'
+      owner: '@user:camille.renaud@fernhill.example'
+      start_date: '{{today-2d}}'
+      due_date: '{{today+0d}}'
+      status: To do
+      estimate: 3600
+  - key: task-2
+    fields:
+      title: 'Book a tasting at Hôtel du Quai'
+      deal: '@deals.quai-buffet'
+      owner: '@user:camille.renaud@fernhill.example'
+      start_date: '{{today+1d}}'
+      due_date: '{{today+3d}}'
+      status: To do
+      estimate: 1800
+  - key: task-3
+    fields:
+      title: 'Drop samples at Le Verger'
+      urgent: true
+      deal: '@deals.verger-shelf'
+      owner: '@user:noah.lindqvist@fernhill.example'
+      start_date: '{{today-3d}}'
+      due_date: '{{today-1d}}'
+      status: To do
+      estimate: 2700
+  - key: task-4
+    fields:
+      title: 'Call Chloé about volumes'
+      deal: '@deals.tablee-events'
+      owner: '@user:noah.lindqvist@fernhill.example'
+      start_date: '{{today+0d}}'
+      due_date: '{{today+2d}}'
+      status: Doing
+      estimate: 1200
+  - key: task-5
+    fields:
+      title: 'Price the pastry line'
+      deal: '@deals.saison-pastry'
+      owner: '@user:camille.renaud@fernhill.example'
+      start_date: '{{today-1d}}'
+      due_date: '{{today+1d}}'
+      status: Doing
+      estimate: 7200
+  - key: task-6
+    fields:
+      title: 'Confirm the trial dates with Hugo'
+      deal: '@deals.marmotte-trial'
+      owner: '@user:noah.lindqvist@fernhill.example'
+      start_date: '{{today+3d}}'
+      due_date: '{{today+5d}}'
+      status: To do
+      estimate: 900
+  - key: task-7
+    fields:
+      title: 'Send the renewal invoice'
+      deal: '@deals.copper-renewal'
+      owner: '@user:noah.lindqvist@fernhill.example'
+      start_date: '{{today-8d}}'
+      due_date: '{{today-6d}}'
+      status: Done
+      estimate: 5400
+  - key: task-8
+    fields:
+      title: 'Collect the signed order form'
+      deal: '@deals.larch-croissant'
+      owner: '@user:camille.renaud@fernhill.example'
+      start_date: '{{today-14d}}'
+      due_date: '{{today-12d}}'
+      status: Done
+      estimate: 1800

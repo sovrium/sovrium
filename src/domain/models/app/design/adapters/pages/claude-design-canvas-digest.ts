@@ -54,12 +54,23 @@ const PROTOTYPE_STATE_ATTRIBUTES: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * What a record page's main region says it reads, stamped by the engine on
+ * whichever node is that region (`render/page/own-region-stamp.ts`): the page's
+ * table and the id of the record shown. They follow the page and its address,
+ * never the drawing, so a template drawing the region reads the same on every
+ * page placing it.
+ */
+const PAGE_READ_ATTRIBUTES: ReadonlySet<string> = new Set(['data-reads', 'data-record'])
+
+/**
  * Whether an attribute is one no digest compares: a stamp the export writes,
- * or the PROTOTYPE LAYER a canvas may add over the export without editing it —
- * an event handler, a state or accessibility attribute, a `data-proto-*`
- * marker, a `{{hole}}` its logic fills.
+ * what the engine stamps a page's main region with, or the PROTOTYPE LAYER a
+ * canvas may add over the export without editing it — an event handler, a
+ * state or accessibility attribute, a `data-proto-*` marker, a `{{hole}}` its
+ * logic fills.
  */
 const isUncomparedAttribute = (name: string, value: string): boolean =>
+  PAGE_READ_ATTRIBUTES.has(name) ||
   name.startsWith('data-kit') ||
   name.startsWith('data-sovrium-') ||
   name.startsWith('data-proto') ||

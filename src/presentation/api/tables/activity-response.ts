@@ -36,10 +36,11 @@ interface ActivityLogResponse {
   readonly id: string
   readonly createdAt: string
   readonly userId: string | undefined
-  readonly action: 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
+  readonly action: ActivityLogOutput['action']
   readonly tableName: string
   readonly recordId: string
   readonly user: ActivityLogResponseUser | null
+  readonly changes?: ActivityLogOutput['changes']
 }
 
 /**
@@ -72,6 +73,7 @@ function mapToApiResponse(c: Context, app: App, log: ActivityLogOutput): Activit
     tableName: log.tableName,
     recordId: log.recordId,
     user: projectActivityActor(c, app, log.user),
+    ...(log.changes === undefined ? {} : { changes: log.changes }),
   }
 }
 

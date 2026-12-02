@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=team-filter&exportLabel=Export%20CSV&facetField=office&facetLabel=Office&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20team%20member&newSheet=team-record&searchLabel=&searchPlaceholder=Search%20the%20team&table=team&toolbarLabel=Team%20controls
+name: team-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Team controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search the team
+    props:
+      aria-label: Search the team
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: team-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Office
+      aria-label: Office
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: team
+      field: office
+    publishes:
+      bindTo: team-filter
+      field: office
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: team-filter
+    fieldsFrom:
+      table: team
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: team-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/team/export?format=csv
+          filename: team.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: team-filter
+          state: failed
+        action:
+          action: openImport
+          table: team
+      - type: button
+        label: New team member
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: team-filter
+          state: failed
+        action:
+          action: openSheet
+          component: team-record

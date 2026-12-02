@@ -1,0 +1,15 @@
+# "Archive" on Settings > Team. An archived teammate can no longer sign
+# in, and her records keep her name; nothing she wrote is deleted.
+name: archive-person
+label: Archive a teammate
+description: Stop an account signing in, keeping everything it wrote.
+enabled: true
+trigger:
+  type: manual
+  label: Archive
+  requiredRole: admin
+actions:
+  - name: archive
+    type: auth
+    operator: banUser
+    props: { userId: '{{trigger.input.userId}}' }

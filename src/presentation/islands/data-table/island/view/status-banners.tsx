@@ -6,7 +6,6 @@
  */
 
 import { SaveStatusIndicator } from '../../save-status-indicator'
-import { ConflictToast } from '../conflict-toast'
 import { useGridString } from '../grid-strings'
 import { WARNING_STRIP_CLASS } from '../warning-strip'
 import type { StatusBannersProps } from '../view-props'
@@ -95,7 +94,7 @@ export function StatusBanners(props: StatusBannersProps) {
         <div
           role="alert"
           data-save-status="error"
-          className="border-error-border bg-error-bg text-error-fg text-md flex items-center gap-3 border-b px-4 py-2"
+          className="border-error-border bg-error-bg text-error-fg flex items-center gap-3 border-b px-4 py-2 text-sm"
         >
           <span>Error saving changes: {props.saveError}</span>
           {props.onRetrySave && (
@@ -125,13 +124,6 @@ export function StatusBanners(props: StatusBannersProps) {
           Save conflict: this record was changed by another user. Reload to see the latest version
           before editing again.
         </div>
-      )}
-      {props.conflict && props.onDismissConflict && (
-        <ConflictToast
-          key={props.conflict.token}
-          conflict={props.conflict}
-          onDismiss={props.onDismissConflict}
-        />
       )}
     </>
   )

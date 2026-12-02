@@ -76,6 +76,7 @@ import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { Logger } from '@/infrastructure/logging/logger'
 import type { AdminAutomationsRepository } from '@/application/ports/repositories/automations/admin-automations-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
 import type { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
 import type { UsersOverviewRepository } from '@/application/ports/repositories/tables/users-overview-repository'
@@ -114,6 +115,7 @@ export type AdminOverviewServices =
   | UsersOverviewRepository
   | AdminAutomationsRepository
   | AutomationRunRepository
+  | AutomationUnkeptRunRepository // the runs the automations overview counts without a row
   | AdminFormsRepository
   | StorageService
   | ConnectionRepository
@@ -224,19 +226,23 @@ const usersBlock = (
  * `runs.recent` / `runs.successRate` — the 24h automation-run volume +
  * success rate from automations-overview `totals.runs_24h` / `success_rate`.
  * A failure degrades to `{ recent: 0, successRate: 1 }` (the "healthy by
- * default when there are no runs" convention).
+ * default when there are no runs" convention), and so does a day holding no
+ * run, which the automations overview answers with a `null` rate.
  */
 const runsBlock = (
   app: App
 ): Effect.Effect<
   AdminOverviewRuns,
   never,
-  AdminAutomationsRepository | AutomationRunRepository | Logger
+  AdminAutomationsRepository | AutomationRunRepository | AutomationUnkeptRunRepository | Logger
 > =>
   buildAutomationsOverview(app, '24h').pipe(
     Effect.map((outcome) =>
       outcome._tag === 'Ok'
-        ? { recent: outcome.body.totals.runs_24h, successRate: outcome.body.totals.success_rate }
+        ? {
+            recent: outcome.body.totals.runs_24h,
+            successRate: outcome.body.totals.success_rate ?? 1,
+          }
         : RUNS_ZERO
     ),
     Effect.tapCause(logBlockFailure('runs')),

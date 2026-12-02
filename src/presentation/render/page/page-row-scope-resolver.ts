@@ -21,6 +21,7 @@
  */
 
 import { resolveTranslation } from '@/domain/models/app/languages/translation-resolver'
+import { resolveAnsweredAccountForms } from '@/presentation/render/forms/form-ref-answered-accounts'
 import { resolveFormRefOptionSets } from '@/presentation/render/forms/form-ref-option-sources'
 import { resolveFormRefReaders } from '@/presentation/render/forms/form-ref-readers'
 import { resolveComponentTranslationTokens } from '@/presentation/render/i18n/translation-handler'
@@ -28,17 +29,17 @@ import { narrowChannelRowLists } from '@/presentation/render/resolve/channel-row
 import { foldCodeContentFrom } from '@/presentation/render/resolve/code-content-fold-resolver'
 import { resolveCustomHtmlSources } from '@/presentation/render/resolve/custom-html-resolver'
 import { resolvePageDataSources } from '@/presentation/render/resolve/data-source-resolver'
+import { gateOnData } from '@/presentation/render/resolve/data-visibility-gate'
 import { expandFieldSpecimens } from '@/presentation/render/resolve/field-specimen-resolver'
 import { resolveFilePreviews } from '@/presentation/render/resolve/file-preview-resolver'
 import { resolveFilterBarFieldsFrom } from '@/presentation/render/resolve/filter-bar-fields-from-resolver'
 import { resolveGraphs } from '@/presentation/render/resolve/graph-resolver'
 import { tablesEnvelopeReaderFor } from '@/presentation/render/resolve/graph-tables-envelope'
+import { withKeptViewStates } from '@/presentation/render/resolve/kept-view-state-pass'
 import { resolveMatrixGraphs } from '@/presentation/render/resolve/matrix-graph-resolver'
 import { resolvePageParentRecord } from '@/presentation/render/resolve/page-parent-resolver'
-import {
-  applyPageLevelRecordBinding,
-  type SystemRecordFetcher,
-} from '@/presentation/render/resolve/page-system-record-binding'
+import { applyPageLevelRecordBinding } from '@/presentation/render/resolve/page-system-record-binding'
+import { expandBoundRowTemplates } from '@/presentation/render/resolve/read-model-binding'
 import { resolveRecordButtonFields } from '@/presentation/render/resolve/record-button-field-resolver'
 import { recordAddresser } from '@/presentation/render/resolve/row-attachment-addresses'
 import { resolveSelectOptionSources } from '@/presentation/render/resolve/select-option-source-resolver'
@@ -49,9 +50,13 @@ import {
   type SpecimenSubjectResolution,
   type SpecimenTemplates,
 } from '@/presentation/render/resolve/specimen-subject-resolver'
-import { expandSystemRowTemplates } from '@/presentation/render/resolve/system-rows-template-resolver'
+import { resolveSheets } from '@/presentation/render/resolve/spreadsheet-document-resolver'
 import { applyPageComponentFilters, gatePageComponents } from './page-component-filters'
 import { resolvePageLanguage } from './page-lang-resolver'
+import type {
+  ReadEndpointRecord,
+  ReadEndpointRows,
+} from '@/application/ports/services/page-endpoint-reads'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -59,14 +64,10 @@ import type { RunStatusTranslator } from '@/domain/models/app/pages/automation-r
 import type { Component } from '@/domain/models/app/pages/components'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /**
- * Drop every `undefined`-valued key from an options bag.
- *
- * `exactOptionalPropertyTypes` refuses an explicit `undefined` for an optional
- * property; one helper replaces a `...(x !== undefined ? { x } : {})` spread per
- * argument in a function whose complexity budget is spent on real decisions.
+ * Drop every `undefined`-valued key from an options bag: `exactOptionalPropertyTypes` refuses an
+ * explicit `undefined` for an optional property, and one helper replaces a spread per argument.
  */
 export function definedOnly<T extends Record<string, unknown>>(bag: T): Partial<T> {
   return Object.fromEntries(Object.entries(bag).filter(([, v]) => v !== undefined)) as Partial<T>
@@ -75,10 +76,8 @@ export function definedOnly<T extends Record<string, unknown>>(bag: T): Partial<
 /**
  * Everything {@link resolveAndFilterPage} needs about the request.
  *
- * A NAMED interface rather than an inline parameter type, matching
- * {@link PageComponentFilterInput} next door: the inline form counts against
- * the function's own line budget, so documenting one more optional member was
- * a lint failure in a function whose body had not changed.
+ * A NAMED interface, as {@link PageComponentFilterInput} next door: inline, it
+ * would count against the function's own line budget.
  */
 interface ResolveAndFilterInput {
   readonly rawPage: Page
@@ -113,13 +112,14 @@ interface ResolveAndFilterInput {
    * P9: server-side reader for a SYSTEM-backed select option source, borrowing
    * the caller's credentials. Absent, such a source resolves to no options.
    */
-  readonly fetchSystemRows?: SystemRowsFetcher
+  readonly fetchSystemRows?: ReadEndpointRows
   /**
    * server-side reader for a page-level `{ system }` record binding,
    * borrowing the caller's credentials. Absent, the binding falls back to the
    * client-side enhancer marker instead of 404ing a render that has no caller.
    */
-  readonly fetchSystemRecord?: SystemRecordFetcher
+  readonly fetchSystemRecord?: ReadEndpointRecord
+  readonly retryAddress?: string // the address a failed read's Retry opens: this one, again
   /**
    * R2b: the app whose declarations gate a component. A mount's OPERATOR app;
    * absent for a standalone app, where it is `app`.
@@ -295,13 +295,12 @@ async function applyRowScopedPasses(
   const tables = tablesEnvelopeReaderFor(input)
   const withMatrices = await resolveMatrixGraphs(folded, input.fetchSystemRecord, localize, tables)
   const graphed = await resolveGraphs(withMatrices, input.fetchSystemRecord, localize, tables)
-  return narrowChannelRowLists(graphed, input.requestQuery) // a row list reads its channel
+  return narrowChannelRowLists(graphed, input.requestQuery, { tables: input.app.tables })
 }
 
 /**
- * The component filters, with the table-backed choices of every embedded form
- * read first: an embedded form renders inside that synchronous pass, so the
- * rows it needs cannot be read there.
+ * The component filters, with what every embedded form reads (its choices, and whether this
+ * account answered it) read first: it renders inside that synchronous pass, which reads nothing.
  */
 async function filterComponents(
   boundPage: Page,
@@ -321,14 +320,15 @@ async function filterComponents(
     viewerIdentity: db.viewerIdentity,
     ...definedOnly({ hostApp: input.hostApp, callerCapabilities: input.callerCapabilities }),
   }
-  // The choices are read over the GATED tree: a form inside an overlay this
-  // viewer has no trigger for is not on their page, so its choices are not read.
-  const gatedComponents = gatePageComponents(request)
-  const [formOptions, formReaders] = await Promise.all([
+  // Choices are read over the GATED tree, data gates included: a form gated away is not read.
+  const gatedComponents = await gateOnData(gatePageComponents(request), input)
+  const [formOptions, formReaders, answeredAccountForms] = await Promise.all([
     resolveFormRefOptionSets(gatedComponents, { app, db, session, cookies }),
     resolveFormRefReaders(gatedComponents, { app, db, session }),
+    resolveAnsweredAccountForms(gatedComponents, { app, db, session }),
   ])
-  return applyPageComponentFilters({ ...request, formOptions, formReaders, gatedComponents })
+  const filters = { formOptions, formReaders, gatedComponents, cookies, answeredAccountForms }
+  return applyPageComponentFilters({ ...request, ...filters })
 }
 
 /**
@@ -348,61 +348,60 @@ async function resolveGatedParentRecord(
   return resolution.kind === 'not-found' ? 'not-found' : resolution.record
 }
 
-/**
- * Resolve the host record (via Y-5 page-level dataSource) and apply all
- * component filters in one pass.
- *
- * Returns `undefined` when the requested host record is missing (the
- * caller 404s the page); returns `{ unauthorized: true }` when a
- * descendant component's `$currentUser` filter trips the auth guard;
- * returns the fully-resolved `Page` otherwise.
- *
- * Extracted from `renderPageByPath` (cyclomatic-complexity cap). The two steps
- * are fused because the filter pipeline (`expandFormRefs` in particular) needs
- * the parent record to expand `inlinePrefill` tokens before the downstream
- * `resolvePageDataSources` walk runs.
- */
-export async function resolveAndFilterPage(
-  input: ResolveAndFilterInput
-): Promise<Page | { readonly unauthorized: true } | undefined> {
-  const { rawPage, app, routeParams, session, cookies, db, collectionRecord } = input
+/** A page past its head phase, resolved: the page, the 401 of a guarded filter, or its own 404. */
+type ResolvedSections = Page | { readonly unauthorized: true } | undefined
 
-  // Y-5: Resolve the page-level `dataSource: { mode: 'single' }` (if any) before
-  // component filters run so `expandFormRefs` can resolve `inlinePrefill` tokens
-  // like `$parent.id` against the host record, independently of per-component binding.
+/**
+ * The HEAD PHASE of a page's resolution, then the rest through `from`.
+ *
+ * The head phase reads the page's own record: the Y-5 page-level
+ * `dataSource: { mode: 'single' }`, gated as the records API gates it, and the
+ * `{ system }` detail binding, read through `fetchSystemRecord` as the CALLER
+ * (without a fetcher, a static build, the arm falls back to the client-side
+ * `page-record-system` marker). A record that is missing or that this caller
+ * cannot read is the page's own 404, `undefined`, decided here, before any
+ * section is resolved. `from` is then handed the page as bound and the step
+ * resolving its components (`resolveSections`): it finishes the page whole, or
+ * in sections, each from the same bound page (`page-sections.ts`).
+ */
+export async function resolveAndFilterPage<R>(
+  input: ResolveAndFilterInput,
+  from: (bound: Page, finish: (page: Page) => Promise<ResolvedSections>) => Promise<R>
+): Promise<R | undefined> {
+  const { rawPage, app, routeParams, db, collectionRecord } = input
   const parentRecord = await resolveGatedParentRecord(input)
   if (parentRecord === 'not-found') return undefined
-
   const hostRecord = parentRecord ?? collectionRecord // the single-mode record, else the collection's
-
-  // CAP-2 + the page-level system-record resolution rule: distribute the page-level single record to descendant
-  // `$record.*` — server-side for BOTH arms now. The DB `{ table, mode: single }`
-  // binding uses the record resolved above; the `{ system }` detail binding is
-  // read here through `fetchSystemRecord`, borrowing the CALLER's identity. A
-  // system record this caller cannot read is the page's own 404, exactly as an
-  // unresolvable DB row already is. Without a fetcher (a static build) the arm
-  // falls back to the client-side `page-record-system` enhancer marker.
   const binding = await applyPageLevelRecordBinding(rawPage, routeParams, hostRecord, {
     fetchSystemRecord: input.fetchSystemRecord,
+    retryAddress: input.retryAddress,
     translate: keyTranslatorFor(rawPage, input),
     recordText: db.recordText,
     addressRecord: recordAddresser(app, db.signFileUrl),
   })
   if (binding.kind === 'not-found') return undefined
-  const boundPage = binding.page
+  return from(binding.page, (page) => resolveSections(page, hostRecord, input))
+}
 
+/**
+ * Resolve the components of a page whose own record is bound: the component
+ * filters (`expandFormRefs` reads the host record for `inlinePrefill`), then
+ * every data source. `{ unauthorized: true }` when a `$currentUser` filter
+ * trips the auth guard; `undefined` for a 404 a component decides.
+ */
+async function resolveSections(
+  boundPage: Page,
+  hostRecord: Readonly<Record<string, unknown>> | undefined,
+  input: ResolveAndFilterInput
+): Promise<ResolvedSections> {
+  const { rawPage, app, routeParams, session, cookies, db } = input
   const filteredPage = await filterComponents(boundPage, hostRecord, input)
 
-  // A `specimen` that NAMES its subject gets the engine's own catalogue specimen,
-  // so a named subject and a written-out one are ONE declaration below. A `$param` naming a segment
-  // that is not a drawable type is the page's own 404 — an empty frame would
-  // leave a reader believing the type has no specimen rather than no existence.
-  // The other polarity is chosen by {@link resolveNamedSubjects}.
+  // A `specimen` NAMING its subject gets the engine's catalogue specimen; a `$param` naming no
+  // drawable type is the page's own 404 (the other polarity: {@link resolveNamedSubjects}).
   const specimens = applySpecimenSubjects(filteredPage, rawPage, routeParams, app)
   if (specimens === undefined) return undefined
-
-  // Bars' derived fields and choice controls' option sources, BEFORE the rows walk
-  // (each binding REMOVED). An address naming no table is the page's 404.
+  // Bars' fields and choice options BEFORE the rows walk (bindings REMOVED); no table is a 404.
   const fromFields = resolveSelectOptionsFrom(
     resolveFilterBarFieldsFrom(specimens.page, { app, session }),
     { app, session, routeParams }
@@ -413,20 +412,19 @@ export async function resolveAndFilterPage(
     session,
     cookies,
     db,
-    ...(input.fetchSystemRows !== undefined ? { fetchSystemRows: input.fetchSystemRows } : {}),
+    fetchSystemRows: input.fetchSystemRows,
+    translate: keyTranslatorFor(rawPage, input),
   })
 
-  // Clone an ARBITRARY child template once per row of a SYSTEM read endpoint,
-  // through the SAME `expandDataSourceChildren` the DB list path uses — one
-  // `$record.*` substitution for both row sources, BEFORE `resolvePageDataSources`,
-  // which would answer a spent `{ system }` binding with "table undefined not found".
-  const withSystemRows = await expandSystemRowTemplates(withSelectOptions, input, db)
+  // Bind each read model for this request, then clone a child template once per row of a
+  // SYSTEM read endpoint through the DB list path's own `expandDataSourceChildren`, BEFORE
+  // `resolvePageDataSources`, which would answer a spent `{ system }` binding as a missing table.
+  const withSystemRows = await expandBoundRowTemplates(withSelectOptions, input, db)
+  if ('unauthorized' in withSystemRows) return withSystemRows
 
-  const rowScoped = await applyRowScopedPasses(
-    withSystemRows,
-    routeParams,
-    input,
-    specimens.templates
+  const rowScoped = await withKeptViewStates(
+    await applyRowScopedPasses(withSystemRows, routeParams, input, specimens.templates),
+    input
   )
   const resolved = await resolvePageDataSources(rowScoped, app, routeParams, {
     session,
@@ -435,6 +433,6 @@ export async function resolveAndFilterPage(
   })
   if (resolved === undefined) return undefined
   if ('unauthorized' in resolved) return { unauthorized: true }
-  const withHtml = await resolveCustomHtmlSources(resolved)
+  const withHtml = await resolveCustomHtmlSources(await resolveSheets(resolved, input))
   return resolveFilePreviews(await resolveRecordButtonFields(withHtml, input), { app, db })
 }

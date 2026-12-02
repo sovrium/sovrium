@@ -7,7 +7,10 @@
 
 import { useCallback, useState, type FormEvent } from 'react'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   AUTH_ERROR_BANNER_STYLE,
   AUTH_SUCCESS_BANNER_STYLE,
@@ -181,6 +184,7 @@ export function PasskeyForm(props: PasskeyFormProps): React.ReactElement {
     >
       <PasskeyFeedback outcome={outcome} />
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         {...pendingControlProps(isPending)}
         className={`${computeButtonDefaultClasses({ variant })} w-full`}

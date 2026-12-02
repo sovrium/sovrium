@@ -1,0 +1,39 @@
+# The "Draft summary" button on a post. An AI model reads the post's body and
+# writes a two-sentence summary into its Summary field, which the writer then
+# reads and edits. It runs on the instance's own AI provider (AI_PROVIDER,
+# local-first by default); with none set the press says the action did not
+# complete, the summary stays as it was, and an admin reads why on the run,
+# in the console's Automations page.
+name: draft-summary
+label: Draft a post's summary with AI
+description: Write a two-sentence summary of a post from its body, for the writer to edit.
+enabled: true
+trigger:
+  type: manual
+  label: Draft summary
+  requiredRole: editor
+actions:
+  - name: post
+    type: record
+    operator: read
+    props: { table: posts, id: '{{trigger.input.recordId}}' }
+  - name: draft
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You write the summaries of a product design studio's blog posts. Plain, warm, precise; no exclamation marks; no claim the post does not make.
+      prompt: |
+        Write the summary shown under this post's title on the blog: two sentences, at most
+        200 characters, saying what the reader learns. The post is titled
+        "{{post.record.title}}". Its body:
+
+        {{post.record.body}}
+      maxTokens: 200
+  - name: saveSummary
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.input.recordId}}'
+      data:
+        summary: '{{draft.text}}'

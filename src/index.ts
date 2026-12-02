@@ -61,10 +61,16 @@ import { generateStatic as generateStaticUseCase } from '@/application/use-cases
 import { prebuildSearchIndex as prebuildSearchIndexUseCase } from '@/application/use-cases/server/prebuild-search-index'
 import { startServer } from '@/application/use-cases/server/start-server'
 import { refuseUndersizedDatabaseBudget } from '@/application/use-cases/server/validate-boot-environment'
-import { ConfigRejectedError, isConfigRejectedError } from '@/domain/errors/config-rejected'
+import {
+  ConfigRejectedError,
+  configRefusalCarriedBy,
+  isConfigRejectedError,
+} from '@/domain/errors/config-rejected'
 import { EngineFailureError } from '@/domain/errors/engine-failure-error'
 import { InjectedFaultError } from '@/domain/errors/injected-fault-error'
 import { isDatabaseUnreachable } from '@/domain/errors/unreachable-database-error'
+import { formatMessageReport } from '@/domain/models/app/app-config-report-service'
+import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { hasPageSearchComponent } from '@/domain/models/app/pages/has-page-search'
 import { getPublicPagePaths } from '@/domain/models/app/pages/public-pages'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
@@ -82,7 +88,11 @@ import { withIdleExit } from '@/infrastructure/server/idle-exit'
 import { installShutdownHandlers, requestGracefulStop } from '@/infrastructure/server/lifecycle'
 import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
 import type { PasswordReset } from '@/application/ports/services/account-provisioner'
-import type { ServerInstance } from '@/application/ports/services/server-instance'
+import type {
+  CarriedServerState,
+  ServerInstance,
+  StartupReport,
+} from '@/application/ports/services/server-instance'
 import type {
   DecodeAppConfigOptions,
   DecodeAppConfigResult,
@@ -125,6 +135,13 @@ export interface SimpleServer {
    * a swap does and does not re-run.
    */
   reload: (app: App, configHash?: string) => Promise<void>
+  /**
+   * This server's in-memory state, which a `--watch` restart hands to the
+   * server it boots in this one's place (`StartOptions.carriedState`).
+   */
+  readonly carriedState?: CarriedServerState
+  /** The banner a `deferBanner` start handed back instead of printing it. */
+  readonly startupReport?: StartupReport
 }
 
 /** Convert Effect-based ServerInstance to simple Promise-based interface. */
@@ -134,6 +151,8 @@ const toSimpleServer = (server: Readonly<ServerInstance>, config: App): SimpleSe
   config,
   stop: () => Effect.runPromise(server.stop),
   reload: (app, configHash) => Effect.runPromise(server.reload(app, configHash)),
+  ...(server.carriedState === undefined ? {} : { carriedState: server.carriedState }),
+  ...(server.startupReport === undefined ? {} : { startupReport: server.startupReport }),
 })
 
 /**
@@ -162,6 +181,24 @@ const decodeOrThrow = (
 }
 
 /**
+ * The checks a caller runs on a decoded config when it is read, before
+ * anything else (the CLI's are `sovrium validate`'s, `configReadRefusals`):
+ * each refusal is the sentence that command prints.
+ */
+export type ConfigReadCheck = (
+  decoded: Readonly<{ readonly raw: unknown; readonly app: App }>
+) => Promise<readonly string[]>
+
+/** Refuse a config `check` refuses, as the report `sovrium validate` prints. */
+const refuseOnRead = async (
+  decoded: Readonly<{ readonly raw: unknown; readonly app: App }>,
+  check: ConfigReadCheck | undefined
+): Promise<void> => {
+  const refusals = check === undefined ? [] : await check(decoded)
+  if (refusals.length > 0) throw new ConfigRejectedError(formatMessageReport(refusals).join('\n'))
+}
+
+/**
  * The non-production `SOVRIUM_FAULT_INJECTION=start` seam: fail the start here,
  * inside its startup and after the configuration validated, with an error
  * Sovrium has no handling for — the path that offers a bug report.
@@ -178,15 +215,18 @@ const failStartIfInjected = (): void => {
 }
 
 /**
- * Start a Sovrium server. Used internally by the CLI start command.
+ * Start a Sovrium server. Used internally by the CLI start command, which
+ * hands it `readCheck`: a config it refuses is refused before anything starts.
  */
 export const start = async (
   app: AppEncoded,
   options: StartOptions = {},
-  attribution: DecodeAppConfigOptions = {}
+  attribution: DecodeAppConfigOptions = {},
+  readCheck?: ConfigReadCheck
 ): Promise<SimpleServer> => {
   try {
     const { raw: rawApp, app: validatedApp } = decodeOrThrow(app, attribution)
+    await refuseOnRead({ raw: rawApp, app: validatedApp }, readCheck)
     failStartIfInjected()
 
     // Resolve the root secret before anything derives from it. Every later
@@ -246,6 +286,9 @@ export const start = async (
     // a stack and an issue link would tell the author to file a bug about their
     // own typo, so it passes through untouched — see `ConfigRejectedError`.
     if (isConfigRejectedError(error)) throw error
+    // A refusal a layer raised at build (an outside source the config cannot read) arrives wrapped.
+    const carried = configRefusalCarriedBy(error)
+    if (carried !== undefined) throw carried
     // A code action that does not type-check is the same kind of thing: an
     // author's mistake in their own config, not an engine fault. It arrives
     // here as a `TSValidationError` inside Effect's `FiberFailure` rather than
@@ -420,7 +463,13 @@ export interface CreateAdminCredentials {
 
 /** Result of `createAdmin` — never throws for expected failures (mirrors `validateConfig`). */
 export type CreateAdminResult =
-  | { readonly ok: true; readonly created: boolean; readonly email: string }
+  | {
+      readonly ok: true
+      readonly created: boolean
+      readonly email: string
+      /** The new account's password is in the breach list (`rejectBreachedPasswords`). */
+      readonly passwordBreached?: boolean
+    }
   | {
       readonly ok: false
       readonly message: string
@@ -516,7 +565,12 @@ export const createAccounts = (
           Effect.result,
           Effect.map((result): CreateAdminResult =>
             Result.isSuccess(result)
-              ? { ok: true, created: !result.success.alreadyExists, email: account.email }
+              ? {
+                  ok: true,
+                  created: !result.success.alreadyExists,
+                  email: account.email,
+                  ...(result.success.passwordBreached === true ? { passwordBreached: true } : {}),
+                }
               : {
                   ok: false,
                   message: describeAccountFailure(result.failure),
@@ -593,7 +647,12 @@ export const createUnclaimedAccounts = (
  * refused (`unknownAccount`) and nothing is created. Failures are returned.
  */
 export const resetPasswords = (app: Readonly<App>, resets: readonly PasswordReset[]) =>
-  runEachInAppLayer(app.auth, resets, resetAccountPasswords(resets), seedAccountFailure)
+  runEachInAppLayer(
+    app.auth,
+    resets,
+    resetAccountPasswords(resets, resolvePasswordPolicy(app.auth)),
+    seedAccountFailure
+  )
 
 // ============================================================================
 // Type Exports (consumed by scripts/build/build-types.ts → the shipped sovrium.d.ts)

@@ -9,6 +9,7 @@ import { Context, Data } from 'effect'
 import type { ManyToManyFieldRead } from './record-links'
 import type { LookupReadMask } from './table-repository'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
+import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { Effect } from 'effect'
 
 // ============================================================================
@@ -32,6 +33,26 @@ export interface DataSourceQueryOptions {
    * filter or the sort names it. Absent, every column reads as stored.
    */
   readonly lookupMasks?: readonly LookupReadMask[]
+  /**
+   * The table's row-level read rule, projected for the reader as the records
+   * list projects it (`projectRowRule`), ANDed onto the WHERE clause and
+   * compiled as the records list compiles it, so the page, the sort and the
+   * count are taken over the rows the rule admits her. Absent, no rule applies.
+   */
+  readonly rowRule?: RowLevelFilterNode
+  /**
+   * The read decides who may see something (the rows a row rule admits
+   * through another table): it is read on the primary, never on a read
+   * replica, whatever the request allowed.
+   */
+  readonly decidesAccess?: boolean
+  /**
+   * Read at most `size` rows for each value of `field`, in the sort, in one
+   * statement (the rows of a list nested in each row of another), each row
+   * carrying how many rows of its value the reader may read
+   * (`PER_VALUE_TOTAL_COLUMN`). Absent, the rows are windowed as a whole.
+   */
+  readonly perValue?: { readonly field: string; readonly size: number }
 }
 
 /** How `fetchSingleRecord` reads its one row. */
@@ -76,9 +97,9 @@ export class DataSourceRepository extends Context.Service<
       filter?: readonly DataFilter[],
       /**
        * `liveOnly`: a soft-deleted row is not counted (`deleted_at IS NULL`);
-       * `lookupMasks`: as on {@link DataSourceQueryOptions}.
+       * `lookupMasks`, `rowRule`: as on {@link DataSourceQueryOptions}.
        */
-      options?: Pick<DataSourceQueryOptions, 'liveOnly' | 'lookupMasks'>
+      options?: Pick<DataSourceQueryOptions, 'liveOnly' | 'lookupMasks' | 'rowRule'>
     ) => Effect.Effect<number, DataSourceDatabaseError>
 
     readonly fetchSingleRecord: (

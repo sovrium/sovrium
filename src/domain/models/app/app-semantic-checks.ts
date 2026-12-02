@@ -5,31 +5,56 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { validateEncryptedFields } from './app-encrypted-field-validation'
+import { validateFormQuizReleases } from './app-form-quiz-release-validation'
+import { validateFormQuizTokens } from './app-form-quiz-token-validation'
+import { validateFormResults } from './app-form-results-validation'
+import { validateGatedFormPlacements } from './app-gated-form-placement-validation'
+import { validateReadModelBindings } from './app-read-model-binding-validation'
+import { validateReadModels } from './app-read-model-validation'
 import { validateAssetReferences } from './asset-reference-validation'
+import { validateApprovalRecordLocks } from './automations/actions/approval/approval-record-lock-validation'
 import { validateApprovalTimeouts } from './automations/actions/approval/approval-timeout-validation'
 import { validateDelayLimits } from './automations/actions/delay/delay-limits-validation'
 import { validateRecordAggregates } from './automations/actions/record/aggregate-validation'
+import { validateSshCommandSteps } from './automations/actions/ssh/ssh-command-validation'
+import { validateTransferSteps } from './automations/actions/transfer/transfer-trigger-path-validation'
 import { validateRecordEventLoops } from './automations/record-loop-validation'
+import { entriesOfType } from './automations/trigger-entries-service'
 import { validatePreviewOptionPaths } from './design/preview-option-validation'
 import { validateDocumentOutputBuckets } from './document-output-validation'
+import { validateFormAccessGates } from './forms/form-access-gate-validation'
+import { validateFormQuizzes } from './forms/form-quiz-validation'
 import { validateGrantActions } from './grant-action-validation'
+import { validateFormMessageOverrides } from './languages/form-message-override-validation'
 import { validateComponentFieldReferences } from './pages/components/component-field-references'
 import { validateComponentSemantics } from './pages/components/component-types/component-semantic-validation'
 import { validateComponentXorRules } from './pages/components/component-types/component-xor-rules'
+import { validateCalendarAllDayFields } from './pages/components/component-types/data/calendar/calendar-all-day-field-validation'
 import { validateCalendarColorFields } from './pages/components/component-types/data/calendar/calendar-color-field-validation'
 import { validateCardSlotComponents } from './pages/components/component-types/data/card-slot-validation'
 import { validateAggregateSeries } from './pages/components/component-types/data/chart/aggregate-series-validation'
+import { validateListBodyFields } from './pages/components/component-types/data/list/list-body-validation'
+import { validateSpreadsheetBindings } from './pages/components/component-types/data/spreadsheet/spreadsheet-binding-validation'
 import {
   validateDataTableFieldReferences,
   validateRowColorFields,
 } from './pages/components/component-types/data/table/schema'
 import { validateDrawerRelatedReferences } from './pages/components/component-types/overlays/drawer-related-validation'
 import { validateRelativeDateFilters } from './pages/components/relative-date-filter'
-import { validateDataSourceRefreshModes } from './pages/data-source-refresh-validation'
+import { validateDataSourcePollIntervals } from './pages/data-source-refresh-validation'
 import { validateDataSourceViewReferences } from './pages/data-source-view-validation'
 import { validateGraphTablesSources } from './pages/graph-tables-source-validation'
+import { validatePageAiActions } from './pages/page-ai-action-validation'
+import { validatePageCalendarFeeds } from './pages/page-calendar-feed-validation'
+import { validatePageEmailExports } from './pages/page-email-export-validation'
+import { validatePagePrints } from './pages/page-print-validation'
+import { sharedComponentPrintViolations } from './pages/read-state-gate-validation'
 import { validateTableNameReferences } from './pages/table-name-references'
+import { validateDataVisibilityGates } from './pages/visibility-data-validation'
 import { validateComputedFieldForeignKeys } from './tables/computed-field-foreign-key-validation'
+import { validateOutsideTableRoads } from './tables/source-road-validation'
+import { validateOutsideTableSources } from './tables/source-validation'
 import type { App } from './app'
 
 /**
@@ -47,7 +72,7 @@ import type { App } from './app'
  *  - The `AppSchema` filters: they run INSIDE the decode, so a config they
  *    refuse never reaches this list. Their bodies are named siblings of
  *    `app.ts` (`app-*-validation.ts`).
- *  - The CLI's post-decode sweeps (`runPostDecodeChecks` in `validate.ts`): they
+ *  - The CLI's post-decode sweeps (`runPostDecodeChecks` in `validate-post-decode-checks.ts`): they
  *    read the filesystem and run the TypeScript checker, so they are not pure
  *    and cannot be domain rules. Each also documents why boot does not run it.
  *
@@ -82,14 +107,32 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   // because it is the verdict that sweep DEFERS to: a component whose table
   // does not resolve is skipped there. See `table-name-references.ts`.
   { id: 'tableNameReferences', run: (_, raw) => validateTableNameReferences(raw) },
-  // `dataSource.view` and `refreshMode` where they cannot apply; graph/matrix table sources.
+  // `dataSource.view` and a system read's `pollIntervalMs` where they cannot apply; graph/matrix table sources.
   { id: 'dataSourceViewReferences', run: (_, raw) => validateDataSourceViewReferences(raw) },
-  { id: 'dataSourceRefreshModes', run: (_, raw) => validateDataSourceRefreshModes(raw) },
+  { id: 'dataSourcePollIntervals', run: (_, raw) => validateDataSourcePollIntervals(raw) },
   { id: 'graphTablesSources', run: (_, raw) => validateGraphTablesSources(raw) },
   { id: 'componentFieldReferences', run: (_, raw) => validateComponentFieldReferences(raw) },
+  // A `visibility.data` gate's table and filter fields (`visibility-data-validation.ts`).
+  { id: 'dataVisibilityGates', run: (_, raw) => validateDataVisibilityGates(raw) },
+  // A page's AI buttons: their agent, its tools, sign-in, the view and fields (`page-ai-action-validation.ts`).
+  { id: 'pageAiActions', run: (_, raw) => validatePageAiActions(raw) },
+  // A page's email export button never names a view written as a query.
+  { id: 'pageEmailExports', run: (_, raw) => validatePageEmailExports(raw) },
+  // A page's print button never names a view written as a query either.
+  { id: 'pagePrints', run: (_, raw) => validatePagePrints(raw) },
+  // A shared component's print row nothing would draw (`read-state-gate-validation.ts`).
+  { id: 'componentPrintRows', run: (_, raw) => sharedComponentPrintViolations(raw) },
+  // A subscribe button names a table with a feed, and only a button runs one.
+  { id: 'pageCalendarFeeds', run: (_, raw) => validatePageCalendarFeeds(raw) },
   { id: 'rowColorFields', run: (_, raw) => validateRowColorFields(raw) },
+  // A list's body names a field its table declares (`list-body-validation.ts`).
+  { id: 'listBodyFields', run: (_, raw) => validateListBodyFields(raw) },
+  // A spreadsheet names a sheet field of a declared table (`spreadsheet-binding-validation.ts`).
+  { id: 'spreadsheetBindings', run: (_, raw) => validateSpreadsheetBindings(raw) },
   // A calendar's colour names one option, never a multi-select (its module).
   { id: 'calendarColorFields', run: (_, raw) => validateCalendarColorFields(raw) },
+  // A calendar's all-day flag is a checkbox (its module).
+  { id: 'calendarAllDayFields', run: (_, raw) => validateCalendarAllDayFields(raw) },
   // A drawer's `related` sections need `tables[]`, which no drawer schema node sees.
   { id: 'drawerRelatedReferences', run: (_, raw) => validateDrawerRelatedReferences(raw) },
   // Card slots hold record components; the other component-type rules gathered.
@@ -103,6 +146,12 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'recordEventLoops', run: (_, raw) => validateRecordEventLoops(raw) },
   // An approval `timeout` must decide its outcome.
   { id: 'approvalTimeouts', run: (_, raw) => validateApprovalTimeouts(raw) },
+  // A locking request's table and record (`approval-record-lock-validation.ts`).
+  { id: 'approvalRecordLocks', run: (_, raw) => validateApprovalRecordLocks(raw) },
+  // A transfer step's connection, and its paths under a public trigger (`transfer-trigger-path-validation.ts`).
+  { id: 'transferSteps', run: (_, raw) => validateTransferSteps(raw) },
+  // An ssh step's connection, and the secrets and public data it may not pass (`ssh-command-validation.ts`).
+  { id: 'sshCommandSteps', run: (_, raw) => validateSshCommandSteps(raw) },
   // Over-long delays (`delay-limits-validation.ts`).
   { id: 'delayLimits', run: (_, raw) => validateDelayLimits(raw) },
   // A figure over a missing or non-number field.
@@ -121,6 +170,45 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   // domain service that introspects the component schemas, and a schema module
   // may not import machinery built over it. See `preview-option-validation.ts`.
   { id: 'previewOptionPaths', run: (_, raw) => validatePreviewOptionPaths(raw) },
+  // `encrypted` on a write-only field: what would compare its
+  // ciphertext, and the ids its envelope is bound to, which only `raw` shows.
+  { id: 'encryptedFields', run: (decoded, raw) => validateEncryptedFields(decoded, raw) },
+  // A `sovrium.form.` override naming no engine message, or a placeholder its message does not take.
+  // A form's country gate and role expiry (`access.countries`, `access.expires`).
+  { id: 'formAccessGates', run: (decoded) => validateFormAccessGates(decoded) },
+  // A form with a country rule placed in a page, which is cached for everyone.
+  { id: 'gatedFormPlacements', run: (decoded) => validateGatedFormPlacements(decoded) },
+  // What a form's `results` summary may publish.
+  { id: 'formResults', run: (decoded) => validateFormResults(decoded) },
+  // A quiz's answer key, columns, release, practice and locked mode.
+  { id: 'formQuizzes', run: (decoded) => validateFormQuizzes(decoded) },
+  // A quiz token printed or tested before the review, or printed by a translation on a form without a quiz.
+  { id: 'formQuizTokens', run: (decoded) => validateFormQuizTokens(decoded) },
+  // A released quiz's result page shows only columns everyone the form admits may read.
+  { id: 'formQuizReleases', run: (decoded) => validateFormQuizReleases(decoded) },
+  { id: 'formMessageOverrides', run: (decoded) => validateFormMessageOverrides(decoded.languages) },
+  // A table whose rows live in an outside database: its connection, field types, links and grants.
+  {
+    id: 'outsideTableSources',
+    run: (decoded) =>
+      validateOutsideTableSources(decoded, [
+        ...entriesOfType(decoded.automations ?? [], 'record').map(({ automation, trigger }) => ({
+          automation,
+          table: trigger.table,
+        })),
+        ...entriesOfType(decoded.automations ?? [], 'comment').map(({ automation, trigger }) => ({
+          automation,
+          table: trigger.table,
+          on: 'comments' as const,
+        })),
+      ]),
+  },
+  // A road to an outside table this version does not serve: a step, a form, AI tools, a page component.
+  { id: 'outsideTableRoads', run: (decoded) => validateOutsideTableRoads(decoded) },
+  // A read model's tables, fields, links, params, figures and columns (`app-read-model-validation.ts`).
+  { id: 'readModels', run: (decoded) => validateReadModels(decoded) },
+  // A component bound to a read model: its name, params, columns, and nothing that writes.
+  { id: 'readModelBindings', run: (decoded) => validateReadModelBindings(decoded) },
 ]
 
 /** Every message the registry refuses a config with, in registry order. Pure. */

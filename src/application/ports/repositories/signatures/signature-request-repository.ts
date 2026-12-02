@@ -19,6 +19,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { DatabaseError } from '@/domain/errors'
 import type {
   ChainedSignatureEvent,
@@ -142,6 +143,12 @@ export interface FlowSignatureOutcome {
   readonly status: StoredRequestStatus
   /** The next signer of a sequential request, invited by this signature. */
   readonly invited?: InvitedSigner | undefined
+  /**
+   * The status cell the signature wrote on its record, committed with it after
+   * the record write captured its row: announced on its own, so the change
+   * stream and the record's write generation hear of it.
+   */
+  readonly statusCell?: CommittedRowChange | undefined
 }
 
 export class SignatureRequestRepository extends Context.Service<

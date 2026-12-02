@@ -12,7 +12,9 @@ import { Schema } from 'effect'
  *
  * When enabled, the runtime performs a similarity search against the listed
  * knowledge sources before each agent invocation, injecting the most relevant
- * documents into context. Reuses the existing pgvector/RAG pipeline.
+ * documents into context. Reuses the existing pgvector/RAG pipeline. How many
+ * passages it retrieves and how similar they must be are the operator's
+ * `AI_RAG_MAX_RESULTS` and `AI_RAG_SIMILARITY`, the same for every agent.
  */
 const KnowledgeMemorySchema = Schema.Struct({
   /** Whether knowledge memory is enabled (default: false) */
@@ -36,28 +38,6 @@ const KnowledgeMemorySchema = Schema.Struct({
       Schema.annotate({
         description: 'Knowledge source names to search (must reference configured knowledge bases)',
       })
-    )
-  ),
-
-  /** Maximum number of documents to retrieve per query (default: 5) */
-  retrievalLimit: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        defaultNote: '5',
-        description: 'Maximum number of documents to retrieve per query',
-      }),
-      Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
-    )
-  ),
-
-  /** Minimum similarity score (0-1) for retrieved documents (default: 0.7) */
-  similarityThreshold: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        defaultNote: '0.7',
-        description: 'Minimum similarity score (0-1) a retrieved document must reach',
-      }),
-      Schema.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(1))
     )
   ),
 }).pipe(

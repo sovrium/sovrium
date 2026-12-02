@@ -136,6 +136,14 @@ const refusesContains = (predicate: RowLevelPredicate, field: RuleField | undefi
   field?.type !== 'multi-select' &&
   !holdsSeveralValues(field)
 
+/**
+ * The part of the signed-in person a rule value reads, when it is a
+ * `$currentUser` reference the engine resolves (either spelling); otherwise
+ * `undefined`. What a validation reading rule values through the table rules
+ * asks, so the recognition is the one the runtime reads.
+ */
+export const currentUserPathOf = (value: unknown) => normalizeCurrentUserRef(value)?.path
+
 /** A refusal whatever the field stores: the active scope, or `contains` on one value. */
 const shapeRefusal = (
   predicate: RowLevelPredicate,

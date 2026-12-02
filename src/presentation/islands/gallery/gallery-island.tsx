@@ -7,6 +7,7 @@
 
 import { useState } from 'react'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
+import { ReadingCue } from '../parts/reading-cue'
 import { ViewEmpty, ViewError, ViewMissing } from '../parts/view-states'
 import { withWeekdayDates, type WeekdayFields } from '../parts/weekday-dates'
 import { hasDataBinding } from '../runtime/data-binding'
@@ -195,7 +196,7 @@ export default function GalleryIsland({
   viewerRows,
   groupBy,
 }: GalleryIslandProps): ReactElement {
-  const { data, isLoading, isError, error } = useGalleryRecords(dataSource)
+  const { data, isLoading, isError, error, isPlaceholderData } = useGalleryRecords(dataSource)
   const select = useRecordSelectionToggle(publishes)
   const own = useViewerRows(viewerRows)
 
@@ -221,6 +222,7 @@ export default function GalleryIsland({
     <GalleryClassesContext.Provider value={galleryClasses}>
       <GallerySelectionContext.Provider value={select}>
         <ViewerRowsScope control={own.control}>
+          <ReadingCue reading={isPlaceholderData} />
           <GalleryContent
             records={records}
             dataSource={dataSource}

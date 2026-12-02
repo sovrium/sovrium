@@ -18,7 +18,7 @@
  * every IPv4 client into one block.
  *
  * Only the KEY is truncated. Anything that stores or shows an address keeps
- * the full one from `resolveClientIp`.
+ * the full one from `resolveClientAddress` (`client-ip.ts`).
  *
  * A value that is not a parseable address is returned unchanged (trimmed): a
  * limiter must still land it in SOME bucket, and its own raw spelling is the
@@ -69,10 +69,11 @@ export const parseIpv6Groups = (value: string): readonly number[] | undefined =>
 }
 
 /** Whether eight groups spell `::ffff:a.b.c.d`, the IPv4-mapped block. */
-const isIpv4Mapped = (groups: readonly number[]): boolean =>
+export const isIpv4Mapped = (groups: readonly number[]): boolean =>
   groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xff_ff
 
-const mappedIpv4Of = (groups: readonly number[]): string => {
+/** The dotted IPv4 address an IPv4-mapped group list carries. */
+export const mappedIpv4Of = (groups: readonly number[]): string => {
   const high = groups[6] ?? 0
   const low = groups[7] ?? 0
   return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.')

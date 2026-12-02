@@ -33,6 +33,7 @@
  */
 
 import { hostname } from 'node:os'
+import { boundedTriggerLine } from '@/infrastructure/logging/declared-trigger-log'
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
 import { emitLog } from './observability-runtime'
 import {
@@ -123,6 +124,21 @@ export const registerProcessErrorHandlers = (): void => {
 }
 
 /**
+ * What is reported for `error`. A failure inside a trigger the app declared
+ * (its raised sentence included), or its guard's refusal, is reported as an
+ * error holding the one line that names the trigger and the code, with no
+ * cause: the database's message can quote a value of the record, and a raised
+ * sentence is the writer's alone. Every other error is reported as it is.
+ *
+ * Every report passes through {@link reportException}, so this is the one
+ * place the bound is applied, whoever asked for the report.
+ */
+export const reportedFor = (error: unknown): unknown => {
+  const bounded = boundedTriggerLine(error)
+  return bounded === undefined ? error : new Error(bounded)
+}
+
+/**
  * Report a captured error to the DSN endpoint (fire-and-forget). Returns a
  * promise that always resolves (never rejects) so callers can `void` it at a
  * request boundary or `await` it on a process-exit path without risking an
@@ -137,11 +153,12 @@ export const reportException = (error: unknown, request?: RequestContext): Promi
     const now = Date.now()
     if (isMuted(now)) return Promise.resolve()
     if (isDuplicateObject(error, now)) return Promise.resolve()
-    if (isDuplicateFingerprint(error, now)) return Promise.resolve()
+    const reported = reportedFor(error)
+    if (isDuplicateFingerprint(reported, now)) return Promise.resolve()
     if (!allowByRate(now)) return Promise.resolve()
 
     const meta = resolveMeta(errorReporting.environment)
-    const event = buildEventFromError(error, meta, request)
+    const event = buildEventFromError(reported, meta, request)
     return emitEnvelope(errorReporting.dsn, meta.release, 'event', event)
   } catch {
     return Promise.resolve()

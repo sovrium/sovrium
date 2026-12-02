@@ -22,6 +22,7 @@
  */
 
 import { useCallback, useMemo, useState } from 'react'
+import { deriveOptionChipColors, isHexColor } from '@/domain/kernel/color/option-chip-color'
 import { resolveRecordColor } from '@/domain/kernel/color/record-color'
 import type { TableRecord } from '../runtime/types'
 import type { OptionChipColors } from '@/domain/kernel/color/option-chip-color'
@@ -47,10 +48,66 @@ export function resolveRowColors(
   rowColorField: string | undefined,
   optionColors: Readonly<Record<string, string>> | undefined
 ): OptionChipColors | undefined {
+  // A view's colour rule the server resolved for this reader outranks the option fill.
+  const ruled = viewColorsOf(record)?.row
+  if (typeof ruled === 'string') return deriveOptionChipColors(ruled)
   if (rowColorField === undefined) return undefined
   const value = record[rowColorField]
   if (value === null || value === undefined || value === '') return undefined
   return resolveRecordColor(String(value), optionColors, NO_FALLBACK_PALETTE)
+}
+
+/** The `_colors` block the server resolved for this record through its view, if any. */
+const viewColorsOf = (
+  record: TableRecord
+): { readonly row?: unknown; readonly cells?: Readonly<Record<string, unknown>> } | undefined => {
+  const colors = record['_colors']
+  return typeof colors === 'object' && colors !== null ? colors : undefined
+}
+
+/**
+ * A cell's fill and its derived foreground, and whether the view supplied it:
+ * the view's resolved colour (a rule or a scale) first, else the hand fill.
+ */
+const cellFillOf = (
+  record: TableRecord,
+  field: string
+): { readonly paint: OptionChipColors | undefined; readonly byView: boolean } => {
+  const viewed = viewColorsOf(record)?.cells?.[field]
+  const hand = (record['_cellColors'] as Readonly<Record<string, unknown>> | undefined)?.[field]
+  const hex = viewed ?? hand
+  return {
+    paint: typeof hex === 'string' ? deriveOptionChipColors(hex) : undefined,
+    byView: typeof viewed === 'string',
+  }
+}
+
+/** The text colour set by hand on this field of this record, if it is a `#rrggbb` colour. */
+const handTextColorOf = (record: TableRecord, field: string): string | undefined => {
+  const texts = record['_cellTextColors'] as Readonly<Record<string, unknown>> | undefined
+  const text = texts?.[field]
+  return typeof text === 'string' && isHexColor(text) ? text : undefined
+}
+
+/**
+ * The fill and text colour of one CELL, or `undefined`: the fill the server
+ * resolved for this field of this record through its view, else the fill set
+ * on it by hand. Its text takes the colour set by hand over a hand fill or no
+ * fill; over a fill a view's rule or scale supplies, which the person choosing
+ * the colour did not see, it takes that fill's derived legible foreground.
+ * Only a `#rrggbb` value is painted (`deriveOptionChipColors` and `isHexColor`
+ * refuse anything else), so nothing but a parsed colour ever reaches the style.
+ */
+export function resolveCellFill(
+  record: TableRecord,
+  field: string | undefined
+): CSSProperties | undefined {
+  if (field === undefined) return undefined
+  const { paint, byView } = cellFillOf(record, field)
+  const hand = byView ? undefined : handTextColorOf(record, field)
+  const color = hand ?? paint?.foreground
+  if (color === undefined) return undefined
+  return paint === undefined ? { color } : { backgroundColor: paint.fill, color }
 }
 
 /**

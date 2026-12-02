@@ -7,8 +7,8 @@
 
 import { useEffect, useRef } from 'react'
 import { useLazySharedFilterPublisher } from '../../hooks/use-lazy-shared-filter-publisher'
-import type { DataTableInstance } from './table-features'
 import type { SharedFilterPublisherConfig } from '../../hooks/use-shared-filter-publisher'
+import type { DataTableInstance } from './table-features'
 
 /**
  * Publish the records a reader selects in the grid, on the channel its

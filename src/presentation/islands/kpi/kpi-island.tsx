@@ -10,17 +10,17 @@ import {
   type KpiAggregateConfig,
   type KpiFormatConfig,
 } from '@/domain/models/app/pages/components/component-types/data/kpi/kpi-figure-service'
+import { systemReadDoor } from '../runtime/batched-read'
 import { resolvePageLocale } from '../runtime/page-locale'
-import { isRateLimitedRead } from '../runtime/read-failure'
 import { KpiCard, type KpiTrendConfig } from './kpi-card'
 import {
-  computeSparklineSeries,
   resolveKpiThresholdColor,
   type KpiSparklineConfig,
   type KpiThresholdConfig,
 } from './kpi-compute'
-import { KpiFailure, KpiLoading, KpiMissing, KpiRateLimited } from './kpi-skeleton'
+import { KpiLoading, KpiMissing, KpiReadFailure } from './kpi-skeleton'
 import { useKpiTileFigure } from './use-kpi-aggregate'
+import { useTileSparkline } from './use-kpi-sparkline'
 import { KPI_NEUTRAL_VALUE, useKpiSystemValue } from './use-kpi-system-value'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { KpiSystemSource } from '@/domain/models/app/pages/components/component-types/data/kpi'
@@ -64,8 +64,12 @@ interface KpiIslandProps extends KpiPresentationProps {
   readonly valueCurrency?: CurrencyDisplayOptions
   /** The figure comes from one aggregate read (resolved server-side); else from a page of records. */
   readonly aggregateRead?: boolean
+  /** The sparkline comes from one grouped aggregate read (resolved server-side). */
+  readonly sparklineRead?: boolean
   /** The figure the server drew for this reader, shown while the tile's first read is out. */
   readonly drawn?: number | null
+  /** When the server read that figure: the tile takes it as its first read while fresh. */
+  readonly drawnAt?: number
 }
 
 /** Narrowing guard: is this data source the system read-endpoint variant? */
@@ -92,11 +96,22 @@ function KpiSystemTile({
   valueClassName,
   toneClassName,
   thresholds,
+  uiStrings,
 }: KpiPresentationProps & {
   readonly system: KpiSystemSource
   readonly thresholds?: readonly KpiThresholdConfig[]
 }): ReactElement {
-  const { data } = useKpiSystemValue(system)
+  const { data, isError, error, refetch } = useKpiSystemValue(system)
+  // A read model's failed read says so, as a figure over a table does.
+  if (isError && systemReadDoor(system.endpoint))
+    return (
+      <KpiReadFailure
+        label={label}
+        onRetry={() => void refetch()}
+        strings={uiStrings}
+        error={error}
+      />
+    )
   const value =
     data?.kind === 'value'
       ? formatKpiValue(data.value, kpiFormat, resolvePageLocale())
@@ -129,13 +144,16 @@ type KpiTableTileProps = KpiPresentationProps & {
   readonly sparkline?: KpiSparklineConfig
   readonly valueCurrency?: CurrencyDisplayOptions
   readonly aggregateRead?: boolean
+  readonly sparklineRead?: boolean
   readonly drawn?: number | null
+  readonly drawnAt?: number
 }
 
 /**
  * DB-table binding — the figure from one aggregate read (a page of records
  * reduced here when the figure is one the read cannot answer), formatted via
- * `kpiFormat`. A sparkline still reads its records.
+ * `kpiFormat`. A sparkline is one grouped aggregate read when the server says
+ * it can be, else it reads its records.
  */
 function KpiTableTile({
   source,
@@ -146,31 +164,28 @@ function KpiTableTile({
   valueCurrency,
   uiStrings,
   aggregateRead,
+  sparklineRead,
   drawn,
+  drawnAt,
   ...card
 }: KpiTableTileProps): ReactElement {
+  const tileSparkline = useTileSparkline(source, sparkline, { aggregateRead, sparklineRead })
   const { rows, metric, caption, isLoading, isError, error, retry } = useKpiTileFigure(source, {
     aggregate: kpiAggregate ?? { function: 'count' },
     aggregateRead: aggregateRead === true,
-    sparkline: sparkline !== undefined,
+    sparkline: tileSparkline.readsRecords,
     drawn,
+    drawnAt,
   })
 
   if (isLoading) return <KpiLoading label={uiStrings?.['kpi.loading']} />
-  if (isError && isRateLimitedRead(error))
+  if (isError)
     return (
-      <KpiRateLimited
+      <KpiReadFailure
         label={card.label}
         onRetry={retry}
         strings={uiStrings}
-      />
-    )
-  if (isError)
-    return (
-      <KpiFailure
         error={error}
-        label={card.label}
-        strings={uiStrings}
       />
     )
 
@@ -180,7 +195,6 @@ function KpiTableTile({
       ? KPI_NEUTRAL_VALUE
       : formatKpiValue(metric, kpiFormat, resolvePageLocale(), valueCurrency)
   const thresholdColor = metric === null ? undefined : resolveKpiThresholdColor(metric, thresholds)
-  const sparklineSeries = sparkline ? computeSparklineSeries(rows, sparkline) : undefined
 
   return (
     <KpiCard
@@ -188,7 +202,7 @@ function KpiTableTile({
       value={formatted}
       caption={caption}
       thresholdColor={thresholdColor}
-      sparklineSeries={sparklineSeries}
+      sparklineSeries={tileSparkline.seriesOf(rows)}
     />
   )
 }

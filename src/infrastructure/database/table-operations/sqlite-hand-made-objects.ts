@@ -7,8 +7,13 @@
 
 import { Effect } from 'effect'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import {
+  DERIVED_INDEX_PREFIX,
+  isStructuralIndexName,
+} from '@/domain/models/app/tables/derived-index-service'
 import { generateIndexStatements } from '../generators/index-generators'
 import { SQLITE_FTS_PREFIX } from '../schema/command-search-fts-ddl'
+import { executeSingleStatement } from '../sql/single-statement-execution'
 import { executeSQL, type SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { identifierOccurrences } from './sqlite-column-drop'
 import type { Table } from '@/domain/models/app/tables'
@@ -71,9 +76,13 @@ export const engineIndexNames = (table: Table, physicalTableName: string): Reado
  * table).
  *
  * Indexes are matched against the names the index generator emits for the
- * table, plus the two name families it has ever used (`idx_<table>_…` and the
- * `<table>_<field>_key` unique indexes), so an index a config change just
- * retired is not resurrected. Triggers are matched by the families every
+ * table today, the derived `sovrium_…` indexes, and the families of the
+ * structural indexes it makes (`<table>_<field>_key` live-rows unique indexes,
+ * `idx_<table>_<field>_fk`, `idx_<table>_<field>_unique`,
+ * `idx_<table>_<field>_fulltext`, `idx_<table>_deleted_at`, `uq_<table>_…`), so
+ * one a config change just retired is not resurrected. Any other index, an
+ * `idx_<table>_<field>` an earlier version made from `indexed` included, is
+ * not the engine's and is replayed. Triggers are matched by the families every
  * trigger generator names them in: `a_trigger_<table>_…`, `trigger_<table>_…`
  * (autonumber and AI field triggers), `trigger_compute_<table>_…` (formulas), the command-search mirror's
  * `fts__…` triggers, and `set_updated_by`. SQLite's own `sqlite_…` objects are
@@ -82,7 +91,8 @@ export const engineIndexNames = (table: Table, physicalTableName: string): Reado
 export const isEngineObject = (
   object: Pick<SqliteTableObject, 'type' | 'name'>,
   relations: readonly string[],
-  engineIndexes: ReadonlySet<string>
+  engineIndexes: ReadonlySet<string>,
+  fields: readonly unknown[]
 ): boolean => {
   const name = object.name.toLowerCase()
   if (name.startsWith('sqlite_')) return true
@@ -90,11 +100,8 @@ export const isEngineObject = (
   if (object.type === 'index') {
     return (
       engineIndexes.has(name) ||
-      prefixes.some(
-        (relation) =>
-          name.startsWith(`idx_${relation}_`) ||
-          (name.startsWith(`${relation}_`) && name.endsWith('_key'))
-      )
+      name.startsWith(DERIVED_INDEX_PREFIX) ||
+      prefixes.some((relation) => isStructuralIndexName(name, relation, fields))
     )
   }
   return (
@@ -176,7 +183,7 @@ export const readHandMadeObjects = (
             typeof row.sql === 'string'
         )
         .map(({ type, name, sql }) => ({ type, name, sql }))
-        .filter((object) => !isEngineObject(object, relations, engineIndexes))
+        .filter((object) => !isEngineObject(object, relations, engineIndexes, table.fields))
     })
   )
 
@@ -203,7 +210,8 @@ export const replayHandMadeObjects = (
     yield* Effect.forEach(
       plan.replay,
       (object) =>
-        executeSQL(tx, object.sql).pipe(
+        // Run as one prepared statement, never `exec`: the object may carry configuration SQL.
+        executeSingleStatement(tx, object.sql).pipe(
           Effect.tapCause((cause) =>
             Effect.logWarning(
               `Rebuilding table ${tableName}: the ${object.type} ${object.name} could not be recreated`,

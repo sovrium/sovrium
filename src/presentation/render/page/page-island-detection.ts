@@ -23,6 +23,8 @@ import {
   keyOf,
 } from '@/presentation/render/resolve/component-rewrite'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
+import { openAiAction } from '@/presentation/render/resolve/open-ai-action-gate'
+import { openEmailExportAction } from '@/presentation/render/resolve/open-email-export-gate'
 import { openImportTable } from '@/presentation/render/resolve/open-import-gate'
 import type { Components } from '@/domain/models/app/components'
 import type { Page } from '@/domain/models/app/pages'
@@ -79,12 +81,17 @@ function hasDataIslandProp(item: Component): boolean {
  *  - P2 a sidebar with a FETCHED group → `sidebar-groups`;
  *  - W a `command-palette` in SEARCH mode → `command-palette`;
  *  - a button whose action is `openImport` → `open-import`;
+ *  - a button whose action is `openEmailExport` → `open-email-export`;
+ *  - a button whose action is `openAiSummary` or `openAiDrafts` → `ai-chat`, in
+ *    its summary panel or its drafts panel;
  *  - a form embedded through `formRef` whose markup holds a `form-field` marker;
  *  - a form bound to a custom endpoint that draws a `select` → `form-field`.
  */
 export function bindsToIsland(item: Component): boolean {
   return (
     openImportTable(item) !== undefined ||
+    openEmailExportAction(item) !== undefined ||
+    openAiAction(item) !== undefined ||
     isListIslandMode(item) ||
     isRecordFieldSystemMode(item) ||
     isSourcedSidebar(item) ||
@@ -101,8 +108,8 @@ function isSearchBound(item: Component): boolean {
 }
 
 function itemSelfNeedsIslands(item: Component): boolean {
-  // Checked BEFORE the type set: `dialog` is a member of it, but a
-  // `hydrate: false` dialog renders enhancer-driven markup and mounts nothing.
+  // Checked BEFORE the type set: a `collapsible` without `hydrate: true` is
+  // the browser's own `<details>` and mounts nothing.
   if (zeroJsDialogNeedsNoRuntime(item)) return false
   if (ISLAND_COMPONENT_TYPES.has(item.type)) return true
   if (hasDataIslandProp(item)) return true
@@ -133,21 +140,4 @@ export function hasIslandComponents(page: Page, components?: Components): boolea
   if (page.presence === true) return true
   if (pageFoldsDocsNav(page)) return true
   return someComponentInTree(page.components, components, itemSelfNeedsIslands)
-}
-
-/**
- * Whether a page's navigation takes part in client-side navigation: a `sidebar`
- * anywhere in its tree (referenced templates included) that does not set
- * `clientSideNavigation: false` — the option is on by default. Such a page
- * mounts the `spa-nav` island beside its main region, and its island runtime is
- * already shipped through `isSourcedSidebar`. A static build hands the renderer
- * sidebars that already say `false` when they left the option out
- * (`withStaticBuildNavigation`).
- */
-export function hasClientSideNavigation(page: Page, components?: Components): boolean {
-  return someComponentInTree(
-    page.components,
-    components,
-    (item) => item.type === 'sidebar' && item.clientSideNavigation !== false
-  )
 }

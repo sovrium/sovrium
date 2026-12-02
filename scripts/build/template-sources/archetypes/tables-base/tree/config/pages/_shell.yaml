@@ -1,0 +1,51 @@
+# The persistent navigation, included at the top of every working page.
+#
+# A column holding the app's name, the `sidebar` and a sign-out button. The
+# `sidebar` renders its entries as one navigation landmark of real links and
+# marks the current page with `aria-current`, so "where am I" is answered for
+# a screen reader too, not only by colour. Give each table a group and each
+# way of looking at it an entry: a grid, a board, a calendar, a gallery.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: container
+    props:
+      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+    children:
+      - type: icon
+        props:
+          name: table-2
+          size: 14
+          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+      - type: text
+        element: span
+        content: Tables Base App
+  - type: sidebar
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Tables
+        items:
+          - { label: Home, href: /, icon: house }
+  - type: container
+    props:
+      className: mt-auto flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground max-md:hidden
+    children:
+      - type: button
+        variant: ghost
+        props:
+          className: h-7 px-2 text-xs
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in

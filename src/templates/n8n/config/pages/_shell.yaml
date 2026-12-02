@@ -1,0 +1,86 @@
+# The persistent navigation, included at the top of every page the team uses.
+#
+# A `sidebar` with the studio's name in its header and Sign out in its
+# footer. It renders its entries as one navigation landmark of real links and
+# marks the current page with `aria-current`, so "where am I" is answered for
+# a screen reader too, not only by colour.
+#
+# Two sidebars, one per role, each shown only to its role. An admin also sees
+# the Workflows, Run history and Approvals pages, which read the platform's
+# own record of every workflow, every run and every decision waiting; a
+# member works the tables the workflows fill: the leads, the tasks opened for
+# them, the failures to deal with.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer, its header and footer included,
+# so Sign out is at the foot of the drawer.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    visibility:
+      roles: [admin]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Overview, href: /, icon: house }
+          - { label: Workflows, href: /workflows, icon: workflow }
+          - { label: Run history, href: /runs, icon: history }
+          - { label: Approvals, href: /approvals, icon: check-check }
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      - label: Tables
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Leads, href: /leads, icon: inbox }
+          - { label: Leads board, href: /leads/board, icon: kanban }
+          - { label: Tasks, href: /tasks, icon: list-checks }
+          - label: Failures
+            href: /failures
+            icon: triangle-alert
+            badge:
+              endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+              valuePath: pagination.total
+  - type: sidebar
+    visibility:
+      roles: [member]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Overview, href: /, icon: house }
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      - label: Tables
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Leads, href: /leads, icon: inbox }
+          - { label: Leads board, href: /leads/board, icon: kanban }
+          - { label: Tasks, href: /tasks, icon: list-checks }
+          - label: Failures
+            href: /failures
+            icon: triangle-alert
+            badge:
+              endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+              valuePath: pagination.total

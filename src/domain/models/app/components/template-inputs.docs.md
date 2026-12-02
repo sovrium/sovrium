@@ -2,13 +2,20 @@
 
 > A template that declares `inputs` can take lists and objects as well as text, and put a value in any field: its columns, its data source, its panels, its actions.
 
-Plain variables fill text: a `$title` in `props`, `content` or `children`. That is enough for a badge or a card, and not for a template whose real variation is structural, such as a grid whose every placement reads a different table with different columns. Declaring `inputs` on the template gives each value a name and a kind, and lets the template name an input as the **whole value** of any field, at any depth. A `json` input takes any JSON value:
+Declare `inputs` on a template to pass it lists and objects as well as text. An input can then be the whole value of any field, such as a grid's table and columns.
 
 ```yaml
+tables:
+  - id: 1
+    name: invoices
+    fields:
+      - { id: 1, name: number, type: single-line-text }
+      - { id: 2, name: client, type: single-line-text }
+
 components:
   - name: app-grid
     type: table
-    rowActions: { display: menu }
+    rowActions: { display: menu } # shared by every placement
     inputs:
       label: { kind: text, required: true }
       dataSource: { kind: json, required: true }
@@ -32,27 +39,25 @@ pages:
             - { field: client, label: Client }
 ```
 
-The template keeps the one decision every grid shares, here its row menu, in one place, and each placement passes the rest.
-
 ## The rules
 
-| Rule               | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kinds              | `text`, `number`, `boolean` and `json` take a value; `slot` declares a named slot (see Reusable Components).                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Optional, left out | The field whose whole value names it is removed, so the component draws its own default. A list element that is only the input is dropped.                                                                                                                                                                                                                                                                                                                                                                            |
-| Required, left out | Refused at startup, naming the page, the placement and the input.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Wrong shape        | Each placement is checked as the page component it produces; a value of the wrong shape is refused, naming the page, the placement and the input.                                                                                                                                                                                                                                                                                                                                                                     |
-| Inside a string    | Only a `text`, `number` or `boolean` input may be written inside a longer string (`'grid-$id'`); a `json` one is refused, since a list has no text.                                                                                                                                                                                                                                                                                                                                                                   |
-| Object keys        | Never substituted: a key that reads `$name` stays as written.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Tokens in a value  | A value is inserted as written and never substituted again. Its `$t:` keys and `$record` / `$query` tokens resolve as they would written inline.                                                                                                                                                                                                                                                                                                                                                                      |
-| Reserved names     | The name of every binding root a page reads is refused as an input name, since each would hide a binding inside it: `record`, `parent`, `param`, `query`, `t`, `app`, `user`, `currentUser`, `session`, `window`, `vars`, `design`, `invitation`, `frontmatter`, `collection`, `form`, `response` and `env`; so are the relative-date tokens `today`, `now`, `startOfMonth` and `startOfNextMonth`, and the slot keywords `children` and `slots`. A placeholder word such as `label` names no binding and stays free. |
-| A literal `$`      | `$$` writes a `$`, in a template that declares inputs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+- Kinds are `text`, `number`, `boolean` and `json`. `slot` declares a named slot; see **Reusable Components**.
+- An optional input left out removes the field it fills, so the component uses its default. A list element that is only that input is dropped.
+- Object keys are never substituted.
+- `$$` writes a literal `$`.
+- A template without `inputs`, and any `$token` it does not declare, substitute as before.
 
-Only the names a template declares follow these rules. Any other `$token` in it reads as it always has, and a template without `inputs` substitutes exactly as before.
+:::details When an input is refused
+
+- A required input left out, or a value of the wrong shape. The error names the page, the placement and the input.
+- A `json` input inside a longer string (`'grid-$id'`). Only `text`, `number` and `boolean` may sit inside one.
+- An input named after a binding root (`record`, `parent`, `param`, `query`, `t`, `app`, `user`, `currentUser`, `session`, `window`, `vars`, `design`, `invitation`, `frontmatter`, `collection`, `form`, `response`, `env`), a date token (`today`, `now`, `startOfMonth`, `startOfNextMonth`) or `children` and `slots`. Rename it; `label` is free.
+
+:::
 
 ## Tokens inside a value
 
-Because a value is placed as if it were written at that spot, a translation key or a query token inside it is resolved by the page, with the page's own limits. Here `grid-header` is a template whose `header` is a `json` input it writes as `children: $header`; the `$query.period` inside the passed header still falls back to the page's declared default when the address carries a value the page does not declare:
+A value is placed as if written at that spot, so its `$t:` keys and `$query` tokens resolve with the page's own rules. Here `$query.period` still falls back to the page's default:
 
 ```yaml
 pages:
@@ -61,15 +66,17 @@ pages:
     query:
       period: { default: 7d, enum: [7d, 30d] }
     components:
-      - component: grid-header
+      - component: grid-header # writes `children: $header`
         vars:
           header:
             - { type: text, element: h1, content: '$t:invoices.title' }
             - { type: text, element: p, content: 'Period: $query.period' }
 ```
 
-Values come only from the config file. Nothing a visitor sends can become an input value, rich text still passes through the same sanitising as when it is written inline, and a data source passed as a value is read under the same permissions.
+Values come only from the config file, never from a visitor. Rich text is still sanitised, and a passed data source keeps its permissions.
 
-## In a design tool
+:::details When a design-tool edit is refused
 
-A value passed to a `text`, `number` or `boolean` input can be changed from a design tool and written back like any placement value. A value passed to a `json` input is template content: an edit to anything it draws is refused on import, naming the input, and the config keeps the value as written.
+A `text`, `number` or `boolean` value can be changed in a design tool and imported back. Anything a `json` input draws is refused on import, naming the input, and keeps its configured value.
+
+:::

@@ -1,0 +1,30 @@
+# One loan opened in place: the item, who it is for, its status and its
+# dates. An admin approves or closes it by changing its status here or by
+# dragging its card on the loan board; the dates stamp themselves.
+type: sheet
+id: loans-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: loans
+# Headed by the loan's number, the one said across the cage, rather than by
+# its note.
+title: Loan $record.ref
+# Previous and Next step through the list the sheet was opened from, in its
+# order and with its filter.
+navigation:
+  siblings: true
+# At the foot of the drawer, "Print loan slip" draws a one-page PDF of the
+# loan and files it in its Loan slip field (config/automations/loan-slip.yaml),
+# to print and tape to the case.
+actions:
+  - label: Print loan slip
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/loan-slip/trigger
+      body: { recordId: $record.id }
+      onSuccess:
+        type: toast
+        variant: success
+        message: The loan slip is filed in this loan's Loan slip field.

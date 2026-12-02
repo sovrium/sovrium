@@ -10,6 +10,7 @@
 // they cannot collide with user-defined application tables in `public`.
 // Relations live in `schema-relations.ts` (split for ESLint max-lines).
 
+import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
@@ -25,50 +26,56 @@ import {
 // Better Auth schema - isolated from main app schema
 export const authSchema = pgSchema('auth')
 
-// Better Auth Tables (using native table names in dedicated auth schema)
-// Schema isolation prevents conflicts when users create their own tables
-export const users = authSchema.table('user', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  image: text('image'),
-  // The account's own interface language, declared through Better Auth's
-  // `user.additionalFields` — engine-owned, so no app has to opt in and no
-  // `AppSchema` property is added. Nullable because "has chosen nothing" is a
-  // real and common state, and is what leaves the browser's own preference (and
-  // then the app default) deciding. The value stored is whatever the app
-  // declared — a short code or a locale — and is resolved against the RENDERED
-  // app's `languages.supported` on the way out, never echoed.
-  language: text('language'),
-  // The account's own email preferences, one switch each on the operator
-  // console's profile page. Engine-owned like `language`, but NOT NULL DEFAULT
-  // true rather than nullable: a nullable column has three states, and the two
-  // readers would disagree on the third — the profile switch would read NULL as
-  // off while the recipient query read it as opted in. `ADD COLUMN … NOT NULL
-  // DEFAULT true` back-fills every existing account as opted in, in both
-  // dialects, so nobody stops receiving alerts on upgrade.
-  notifyAutomationAlerts: boolean('notify_automation_alerts').notNull().default(true),
-  notifyWeeklyDigest: boolean('notify_weekly_digest').notNull().default(true),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-  // Admin plugin fields
-  role: text('role'),
-  banned: boolean('banned').default(false),
-  banReason: text('ban_reason'),
-  banExpires: timestamp('ban_expires', { withTimezone: true }),
-  // Two-factor plugin fields
-  twoFactorEnabled: boolean('two_factor_enabled').default(false),
-  // GDPR erasure (Art. 17): hard-deleted once `scheduledErasureAt <= NOW()`, NULL when none
-  // is pending. camelCase-quoted to match the Better Auth naming convention callers use.
-  scheduledErasureAt: timestamp('scheduledErasureAt', { withTimezone: true }),
-  // Agents mirrored from `app.agents[]` (`agent-user-sync.ts`): type 'agent', removal tombstone.
-  type: text('type'),
-  deletedAt: timestamp('deleted_at', { withTimezone: true }),
-})
+// Better Auth tables, native names, in the auth schema apart from the app's own tables
+export const users = authSchema.table(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: text('image'),
+    // The account's own interface language (`user.additionalFields`, engine-owned). NULL is
+    // "chosen nothing": the browser, then the app default, decide (`languages.supported`).
+    language: text('language'),
+    // The account's email preferences (the profile page's switches): NOT NULL DEFAULT true, so the
+    // switch and the recipient query never disagree on a NULL third state; `ADD COLUMN … NOT NULL
+    // DEFAULT true` back-fills every existing account as opted in, in both dialects.
+    notifyAutomationAlerts: boolean('notify_automation_alerts').notNull().default(true),
+    notifyWeeklyDigest: boolean('notify_weekly_digest').notNull().default(true),
+    attributes: jsonb('attributes'), // admin-set `auth.attributes`; NULL holds none (set-user-attributes)
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    // Admin plugin fields
+    role: text('role'),
+    banned: boolean('banned').default(false),
+    banReason: text('ban_reason'),
+    banExpires: timestamp('ban_expires', { withTimezone: true }),
+    // Two-factor plugin fields
+    twoFactorEnabled: boolean('two_factor_enabled').default(false),
+    // GDPR erasure (Art. 17): hard-deleted once due, NULL when none is pending (camelCase-quoted).
+    scheduledErasureAt: timestamp('scheduledErasureAt', { withTimezone: true }),
+    // Agents mirrored from `app.agents[]` (`agent-user-sync.ts`): type 'agent', removal tombstone.
+    type: text('type'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    isAnonymous: boolean('is_anonymous').notNull().default(false), // a guest account, no address
+    phoneNumber: text('phone_number'), // a number confirmed by a texted code (`phone-number.ts`)
+    phoneNumberVerified: boolean('phone_number_verified').notNull().default(false),
+  },
+  // One account per CONFIRMED number (an unconfirmed one claims nothing); the guests by id, which
+  // the retention sweep reads a page at a time.
+  (table) => [
+    uniqueIndex('user_phone_number_confirmed_uidx')
+      .on(table.phoneNumber)
+      .where(sql`${table.phoneNumberVerified}`),
+    index('user_anonymous_id_idx')
+      .on(table.id)
+      .where(sql`${table.isAnonymous}`),
+  ]
+)
 
 export const sessions = authSchema.table(
   'session',
@@ -99,12 +106,8 @@ export const accounts = authSchema.table(
     id: text('id').primaryKey(),
     accountId: text('account_id').notNull(),
     providerId: text('provider_id').notNull(),
-    // RETIRED. Better Auth 1.7.0–1.7.2 identified accounts by
-    // `(issuer, accountId)`; 1.7.3 reverted to `(providerId, accountId)` and no
-    // longer writes this column, so rows created since carry NULL while older
-    // rows keep their backfilled value. Nothing may read or match on it. It
-    // stays NULLABLE, which is what keeps sign-ups and account linking working:
-    // a NULL never collides in the unique index below, on either dialect.
+    // RETIRED (Better Auth 1.7.0–1.7.2 keyed accounts by it; 1.7.3 writes NULL). Nothing reads
+    // it; NULLABLE so a NULL never collides in the unique index below, on either dialect.
     issuer: text('issuer'),
     userId: text('user_id')
       .notNull()
@@ -158,10 +161,7 @@ export const twoFactors = authSchema.table(
     secret: text('secret').notNull(),
     backupCodes: text('backup_codes').notNull(),
     verified: boolean('verified').default(true),
-    // Better Auth 1.6.x TOTP verification-rate-limiting fields: the failed
-    // attempt counter and the lockout expiry the plugin reads/writes on
-    // /two-factor/verify-totp. Absent columns make the Drizzle adapter throw
-    // "field does not exist" and 500 the enable/verify endpoints.
+    // The TOTP attempt counter and lockout the plugin reads (absent, enable/verify answer 500).
     failedVerificationCount: integer('failed_verification_count').default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
   },
@@ -422,11 +422,10 @@ export const oauthConsents = authSchema.table(
 
 // API-key plugin table (`@better-auth/api-key`, model name `apikey`).
 //
-// Mounted only when `auth.apiKeys` is enabled, but the TABLE always exists:
-// migrations are not conditional on an app's config, and a table with no rows
-// costs nothing. The 22 columns mirror the plugin's own `apiKeySchema()`
-// field-for-field — a column the adapter expects and cannot find makes the
-// endpoint 500 rather than degrade, so this is a faithful mirror, not a subset.
+// Mounted only when `auth.apiKeys` is on, but the TABLE always exists: migrations are not
+// conditional on an app's config. The columns mirror the plugin's `apiKeySchema()` plus the
+// server-only `scope` (`plugins/api-key-scope.ts`), field-for-field: a column the adapter expects
+// and cannot find makes the endpoint 500 rather than degrade, so this mirrors it, not a subset.
 //
 // `referenceId` is the OWNER. The plugin's `references` option is left at its
 // default (`'user'`), so it is always an `auth.user.id` — hence the cascade,
@@ -469,6 +468,7 @@ export const apiKeys = authSchema.table(
       .defaultNow()
       .$onUpdate(() => new Date()),
     permissions: text('permissions'),
+    scope: text('scope'),
     metadata: text('metadata'),
   },
   (table) => [

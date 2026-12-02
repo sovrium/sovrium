@@ -1,0 +1,204 @@
+# The projects: one record per piece of work with a goal and an end date. Each
+# project has an owner, a status, a priority and its dates; its tasks link to
+# it, and its progress is the share of those tasks that are done. The brief is
+# the project's own page: free text under the fields, written in the drawer.
+id: 1
+name: projects
+label: Project
+labelPlural: Projects
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    # The option order is the order of the board's columns. Only Done and
+    # Paused carry an outcome colour; the states of work stay neutral.
+    options:
+      - { value: Not started, color: '#7A7F8C' }
+      - { value: Planning, color: '#7A7F8C' }
+      - { value: In progress, color: '#5B3FA8' }
+      - { value: Paused, color: '#A15C07' }
+      - { value: Done, color: '#2F7D4F' }
+    default: Not started
+  - id: 3
+    name: owner
+    label: Owner
+    type: user
+    allowMultiple: false
+    default: $currentUser
+  - id: 4
+    name: priority
+    label: Priority
+    type: single-select
+    options:
+      - { value: Low, color: '#7A7F8C' }
+      - { value: Medium, color: '#A15C07' }
+      - { value: High, color: '#B42318' }
+    default: Medium
+  - id: 5
+    name: start_date
+    label: Start
+    type: date
+  - id: 6
+    name: end_date
+    label: End
+    type: date
+  # The tasks that belong to the project. The drawer lists them, and the two
+  # counts below are read through this link.
+  - id: 7
+    name: tasks
+    label: Tasks
+    type: relationship
+    relatedTable: tasks
+    relationType: one-to-many
+  - id: 8
+    name: task_count
+    label: Task count
+    type: count
+    relationshipField: tasks
+  - id: 9
+    name: done_count
+    label: Done
+    type: count
+    relationshipField: tasks
+    filters: { field: status, operator: equals, value: Done }
+  # The share of the project's tasks that are done, worked out each time the
+  # project is read, so moving a task to Done moves it at once.
+  - id: 10
+    name: progress
+    label: Progress
+    type: formula
+    formula: 'CASE WHEN task_count > 0 THEN ROUND(done_count * 100.0 / task_count) ELSE 0 END'
+    resultType: number
+  # The project's page: goals, scope, links. Rich text, edited in the drawer.
+  - id: 11
+    name: brief
+    label: Brief
+    type: rich-text
+  - id: 12
+    name: created_at
+    label: Created
+    type: created-at
+  # Where the work lives outside the app: the design file, and the person on
+  # the other side to write to.
+  - id: 13
+    name: design_file
+    label: Design file
+    type: url
+  - id: 14
+    name: stakeholder_email
+    label: Stakeholder
+    type: email
+  # The money the project may spend, in euros, shown without cents.
+  - id: 15
+    name: budget
+    label: Budget
+    type: currency
+    currency: EUR
+    precision: 0
+  # Moodboards, exports and briefs from outside: added from the drawer.
+  - id: 16
+    name: attachments
+    label: Files
+    type: multiple-attachments
+    maxFiles: 20
+    allowedFileTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+      - application/pdf
+  # The project that has to finish before this one can start. When its end
+  # moves later, this project moves with it (see dateDependencies below).
+  - id: 17
+    name: waits_on
+    label: Waits on
+    type: relationship
+    relatedTable: projects
+    relationType: many-to-one
+    displayField: name
+  # A few lines on how the project went, written by the weekly-digest agent
+  # the moment the project is done (config/automations/project-wrap-up.yaml),
+  # once the operator sets AI_PROVIDER.
+  - id: 18
+    name: wrap_up
+    label: Wrap-up
+    type: long-text
+
+# A project starts once the project it waits on has ended: push its end
+# later, and every project waiting on it moves by the same number of days.
+# The timeline draws each of these links as a connector.
+dateDependencies:
+  start: start_date
+  end: end_date
+  predecessors: waits_on
+
+views:
+  - id: projects_all
+    name: All projects
+    isDefault: true
+    sorts:
+      - { field: start_date, direction: asc }
+  - id: projects_active
+    name: Active
+    filters:
+      and:
+        - { field: status, operator: in, value: [Planning, In progress] }
+    sorts:
+      - { field: end_date, direction: asc }
+  - id: projects_by_status
+    name: By status
+    sorts:
+      - { field: end_date, direction: asc }
+    groupBy:
+      field: status
+  - id: projects_mine
+    name: My projects
+    filters:
+      and:
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: end_date, direction: asc }
+
+# The team talks about a project on the project itself: the drawer's
+# Comments tab holds the thread, and typing @ mentions a colleague, who is
+# notified (config/automations/notify-mention.yaml).
+comments:
+  threading: true
+
+# The team reads and edits projects; only an admin deletes one. A member who
+# tries is answered 404, the same answer as for a project that does not
+# exist. A guest reads them, but not the money, the stakeholder's address or
+# the team's comments, and writes nothing.
+permissions:
+  read: [admin, member, viewer]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  comment: [admin, member]
+  # The team's threads are the team's: a guest reads the project, not the
+  # conversation about it (a comment can repeat what her field rules hide).
+  readComments: [admin, member]
+  fields:
+    - { field: budget, read: [admin, member] }
+    - { field: stakeholder_email, read: [admin, member] }
+    - { field: wrap_up, write: [admin] }
+
+# What an assistant connected over MCP may do here, with its owner's key.
+aiAccess:
+  description: >-
+    The team's projects: each has an owner, a status, a priority, start and
+    end dates, a progress figure worked out from its tasks, and a brief. Use
+    this when the user asks what is in progress, who owns a project, when it
+    ends, or what it is about.
+  operations:
+    - list
+    - read
+    - create
+    - update

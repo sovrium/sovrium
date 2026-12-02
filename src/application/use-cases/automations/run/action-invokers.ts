@@ -16,36 +16,45 @@
  */
 
 import { Duration, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
 import { actionKey, missingActionHandler } from '../action-handlers'
+import { callRejectionError } from '../action-handlers/call-rejection'
 import { tallyStepFileInputs } from '../action-handlers/step-file-inputs'
 import {
   authoredReferenceRoots,
   fillAuthoredReferences,
   referenceAuthoredValues,
 } from '../authored-references'
+import { dispatchRefusal } from '../disabled-action-kinds'
 import { answersNoCaller, readActionIdentity } from './action-identity'
+import { messageDestinationRefusal } from './message-destination-gate'
 import { findTemplate, renderAuthoredTemplateProps } from './prop-substitution'
+import { recordedViewOf } from './recorded-view'
+import { withinStepBudget } from './step-budget'
 import { withStepMetadata } from './step-metadata'
-import { buildStep, maskRunSecrets, withDuration } from './step-record'
+import {
+  buildStep,
+  maskRunSecrets,
+  readerMaskOf,
+  readerMaskValuesOf,
+  withDuration,
+} from './step-record'
+import type { ActionHandler, ActionRunContext, NestedStepInvoker } from '../action-handlers/shared'
 import type { ReadTracker } from './read-tracker'
 import type { AutomationInvoker, RunAccumulator, StepContext } from './types'
-import type { ActionHandler, ActionRunContext, NestedStepInvoker } from '../action-handlers/shared'
 
 /**
- * Shared "dispatch one action via the handler registry, return its
- * outcome.output as a Promise" helper. Used by BOTH the template
- * invoker (`context.actions.ref(...)`) AND the native-action invoker
- * (`context.actions.<type>.<op>(...)`). Threads the same
- * `invocationStack` through both invokers in the sub-runContext so
- * cross-cutting cycle detection works regardless of whether each level
- * is template- or native-flavoured.
+ * Shared "dispatch one action via the handler registry, return its outcome.output as a
+ * Promise" helper. Used by BOTH the template invoker (`context.actions.ref(...)`) AND the
+ * native-action invoker (`context.actions.<type>.<op>(...)`). Threads the same
+ * `invocationStack` through both invokers in the sub-runContext so cross-cutting cycle
+ * detection works regardless of whether each level is template- or native-flavoured.
  */
 interface DispatchActionInput {
   readonly action: Readonly<Record<string, unknown>>
   readonly resolvedProps: Readonly<Record<string, unknown>>
-  /** The props as authored, for a handler that renders its own; for final
-   *  props, the props themselves. */
+  /** The props as authored, for a handler that renders its own; for final props, the props. */
   readonly authoredProps: Readonly<Record<string, unknown>>
   /** A named template's variables, read by its `{{$vars.name}}` references. */
   readonly templateVars?: Readonly<Record<string, unknown>>
@@ -67,6 +76,11 @@ interface DispatchActionInput {
 export interface DispatchScope {
   readonly tracker: ReadTracker
   readonly invokeAutomation: AutomationInvoker
+  /** The step's own name: what a request refused on its behalf is logged against. */
+  readonly stepName?: string
+  /** What the earlier actions of its path or loop item answered: masked like the run's outputs. */
+  readonly priorOutputs?: RunAccumulator['actions']
+  readonly readsSoFar: NonNullable<ActionRunContext['readsSoFar']> // handed to a run it starts
 }
 
 /**
@@ -91,7 +105,18 @@ const dispatchedContext = (
   | 'runNestedStep'
   | 'invokeAutomation'
   | 'recordEvents'
+  | 'writeJournal'
+  | 'callingStep'
+  | 'callDepth'
+  | 'recordEventDepth'
+  | 'maskForReaders'
+  | 'readerMaskValues'
+  | 'readsSoFar'
+  | 'recordedView'
 > => ({
+  ...(scope.stepName === undefined ? {} : { callingStep: scope.stepName }),
+  callDepth: ctx.callDepth,
+  recordEventDepth: ctx.recordEventDepth,
   envLookup: ctx.envLookup,
   env: ctx.processEnv,
   templates: ctx.templates,
@@ -100,7 +125,16 @@ const dispatchedContext = (
   runNestedStep: buildNestedStepInvoker(ctx, acc, invocationStack, scope),
   invokeAutomation: scope.invokeAutomation,
   recordEvents: ctx.recordEvents,
+  ...(ctx.writeJournal === undefined ? {} : { writeJournal: ctx.writeJournal }),
+  maskForReaders: readerMaskOf(acc, ctx, scope.priorOutputs),
+  readerMaskValues: () => readerMaskValuesOf(acc, ctx, scope.priorOutputs),
+  readsSoFar: scope.readsSoFar,
+  recordedView: recordedViewOf(acc, ctx, scope.priorOutputs),
 })
+
+/** `program` with the run's environment, its secret store values included, as every step reads it. */
+const inRunEnvironment = <A, E, R>(ctx: StepContext, program: Effect.Effect<A, E, R>) =>
+  Effect.provideService(program, ProcessEnv, ctx.processEnv)
 
 const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> => {
   const { action, resolvedProps, ctx, acc, invocationStack, failureLabel, scope } = input
@@ -113,6 +147,14 @@ const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> =
   // fallback is what stops a template referencing a bad type/operator from
   // silently reporting success. Failure here surfaces as a rejected promise
   // (see below), which the calling handler records as its own failure.
+  // A kind the operator turned off never runs, however the script reached it.
+  const turnedOff = dispatchRefusal(
+    ctx.processEnv,
+    String(action['type'] ?? ''),
+    action['operator'] as string | undefined
+  )
+  if (turnedOff !== undefined) return Promise.reject(new Error(turnedOff))
+  ctx.calledActions?.note(handlerKey) // eslint-disable-line functional/no-expression-statements -- the run's cell of what its scripts called
   const handler = ctx.handlers.get(handlerKey) ?? missingActionHandler
   const subRunContext = {
     previousSteps: withStepMetadata(acc.actions, acc.stepMetadata),
@@ -127,16 +169,22 @@ const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> =
   // step's fiber, so the rows it writes are announced as one write of its own.
   const program = announceRecordWrites(ctx.app)(
     tallyStepFileInputs(
-      handler({ ...action, props: resolvedProps }, ctx.app, ctx.automation, subRunContext)
+      withinStepBudget(
+        ctx.stepBudget,
+        String(action['name'] ?? ''),
+        handler({ ...action, props: resolvedProps }, ctx.app, ctx.automation, subRunContext)
+      )
     )
   )
-  return ctx.runProgram(program).then((outcome) => {
+  return ctx.runProgram(inRunEnvironment(ctx, program)).then((outcome) => {
     // What it read is recorded whatever the outcome: a failed read may still
     // carry what it read in its error.
     scope.tracker.dispatched(ctx.app, { ...action, props: resolvedProps }, outcome.output)
     if (outcome.status === 'failure') {
+      // A failed request carries why in fields (`code`, `status`, `headers`)
+      // beside its unchanged message, for the script to read on the rejection.
       // eslint-disable-next-line functional/no-throw-statements -- inside .then; throw-as-rejection is the unicorn-preferred form
-      throw new Error(outcome.error ?? `${failureLabel} failed`)
+      throw callRejectionError(outcome.error ?? `${failureLabel} failed`, outcome.rejection)
     }
     return outcome.output
   })
@@ -273,6 +321,23 @@ export const buildNativeActionInvoker = (
   }
 }
 
+/** What a nested action's run context carries of how its path or loop filled it in. */
+const nestedFillOf = (input: Parameters<NestedStepInvoker>[0]): Partial<ActionRunContext> => ({
+  // The props as its record keeps them, rendered from listed values already `***`.
+  ...(input.recordedProps === undefined ? {} : { recordedProps: input.recordedProps }),
+  // A loop or a path nested in a loop or a path gets its configuration as
+  // written and fills in its own body; every other nested action's props are final.
+  ...(input.authored === true ? {} : { propsFinal: true as const }),
+  // Its `steps` / `credentials` were kept as written: the browser handler fills them when reached.
+  ...(input.handlerFills === true ? { handlerFills: true as const } : {}),
+  // A named template called from the path or the loop: its inline text reads these.
+  ...(input.templateVars === undefined ? {} : { templateVars: input.templateVars }),
+  // A loop or a path the run resumes inside re-enters where it parked.
+  ...(input.resume === undefined ? {} : { resume: input.resume }),
+  // The loops it sits in, which its templates read as `{{loop.*}}` / `{{loops.<name>.*}}`.
+  ...(input.loopScopes === undefined ? {} : { loopScopes: input.loopScopes }),
+})
+
 /**
  * Build the dispatcher a `path` or a `loop` runs each nested action through
  * (`ActionRunContext.runNestedStep`). Unlike {@link buildNativeActionInvoker},
@@ -291,28 +356,22 @@ export const buildNestedStepInvoker = (
   invocationStack: ReadonlySet<string>,
   scope: DispatchScope
 ): NestedStepInvoker => {
-  return ({
-    action,
-    props,
-    previousSteps,
-    refusal,
-    authored,
-    handlerFills,
-    templateVars,
-    resume,
-    loopScopes,
-  }) => {
+  return (input) => {
+    const { action, props, previousSteps, refusal, recordedProps } = input
     // A `webhook/response` with no webhook caller waiting is passed over, as at the top level.
     if (answersNoCaller(action, ctx.triggerType)) {
       const skipped = { ...readActionIdentity(action), status: 'skipped' as const }
       return Promise.resolve({ outcome: { status: 'success' as const }, step: skipped })
     }
-    const { type, operator } = readActionIdentity(action)
+    const { type, operator, name } = readActionIdentity(action)
     const found = ctx.handlers.get(actionKey(type, operator)) ?? missingActionHandler
-    // A prop a value from run data could not be placed in safely: the action
-    // fails without running, recorded like any other failed nested step.
+    // A prop a value from run data could not be placed in safely, or a
+    // destination the received mail wrote: the action fails without running,
+    // recorded like any other failed nested step.
+    const loops = (input.loopScopes ?? []).map((loop) => loop.name)
+    const stopped = refusal ?? messageDestinationRefusal(ctx, action, action['props'], loops)
     const handler: ActionHandler =
-      refusal === undefined ? found : () => Effect.succeed({ status: 'failure', error: refusal })
+      stopped === undefined ? found : () => Effect.succeed({ status: 'failure', error: stopped })
     // `$configuredProps`: the props as the path or loop declares them, before
     // this item filled them in — what a file reference's origin is judged by.
     const rawAction = { ...action, props, $configuredProps: action['props'] ?? {} }
@@ -321,28 +380,20 @@ export const buildNestedStepInvoker = (
       triggerData: ctx.triggerData,
       rawAction,
       authoredProps: props,
-      // A loop or a path nested in a loop or a path gets its configuration as
-      // written and fills in its own body; every other nested action's props are final.
-      ...(authored === true ? {} : { propsFinal: true as const }),
-      // Its `steps` / `credentials` were kept as written: the browser handler fills them when reached.
-      ...(handlerFills === true ? { handlerFills: true as const } : {}),
-      // A named template called from the path or the loop: its inline text reads these.
-      ...(templateVars === undefined ? {} : { templateVars }),
-      // A loop or a path the run resumes inside re-enters where it parked.
-      ...(resume === undefined ? {} : { resume }),
-      // The loops it sits in, which its templates read as `{{loop.*}}` / `{{loops.<name>.*}}`.
-      ...(loopScopes === undefined ? {} : { loopScopes }),
-      ...dispatchedContext(ctx, acc, invocationStack, scope),
+      ...nestedFillOf(input),
+      ...dispatchedContext(ctx, acc, invocationStack, { ...scope, priorOutputs: previousSteps }),
     }
+    const ran = inRunEnvironment(ctx, handler(rawAction, ctx.app, ctx.automation, subRunContext))
     const program = announceRecordWrites(ctx.app)(
-      tallyStepFileInputs(handler(rawAction, ctx.app, ctx.automation, subRunContext))
+      tallyStepFileInputs(withinStepBudget(ctx.stepBudget, name, ran))
     )
     return ctx.runProgram(Effect.timed(program)).then(([elapsed, outcome]) => {
       scope.tracker.dispatched(ctx.app, rawAction, outcome.output)
       // Recorded, and masked, exactly as a top-level step is — timed from
       // dispatch to settle, which the steps after it in its path or item read.
       const durationMs = Math.round(Duration.toMillis(elapsed))
-      const step = maskRunSecrets(buildStep(rawAction, props, outcome, ctx), acc, ctx)
+      const recorded = { resolved: props, recorded: recordedProps }
+      const step = maskRunSecrets(buildStep(rawAction, recorded, outcome, ctx), acc, ctx)
       return { outcome, step: withDuration(step, durationMs) }
     })
   }

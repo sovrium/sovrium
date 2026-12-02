@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { ADVISE_HELP_TEXT } from './advise-help'
+import { AUTOMATIONS_HELP_TEXT } from './automations-help'
 import { BACKUP_HELP_TEXT, RESTORE_HELP_TEXT } from './backup-help'
 import { CLIENT_HELP_TEXT } from './client-help'
 import { CLOUD_COMMAND_HELP } from './cloud-help'
@@ -13,9 +15,13 @@ import { DEV_HELP_TEXT } from './dev-help'
 import { IMPORT_HELP_TEXT } from './import-help'
 import { ADMIN_HELP_TEXT, INIT_HELP_TEXT, getAdminHelp } from './init-admin-help'
 import { REFERENCE_HELP } from './reference-help'
+import { REFRESH_HELP_TEXT } from './refresh-help'
+import { REINDEX_HELP_TEXT } from './reindex-help'
 import { RENDER_HELP_TEXT } from './render-help'
 import { REPORT_HELP_TEXT } from './report-help'
 import { SEED_HELP_TEXT } from './seed-help'
+import { STORAGE_HELP_TEXT } from './storage-help'
+import { TRANSLATIONS_HELP_TEXT } from './translations-help'
 import { UPDATE_HELP_TEXT } from './update-help'
 import { USAGE_HELP_TEXT } from './usage-help'
 
@@ -205,17 +211,23 @@ const MIGRATE_HELP_TEXT = [
   'Options:',
   '  --dry-run                     Name what would change, and write nothing',
   '  --check                       Report whether the upgrade is safe to attempt,',
-  '                                and write nothing',
+  '                                engine migrations and config tables, and write',
+  '                                nothing',
   '  --allow-destructive           Apply a plan that drops a table still holding',
   '                                rows (one-shot consent; boot always refuses)',
+  '  --encrypt-fields              Encrypt the plain-text values of every field',
+  '                                declaring encrypted, instead of migrating',
+  '  --decrypt-fields              Decrypt the values of every write-only field',
+  '                                no longer declaring encrypted',
   '  --help, -h                    Show this help message',
   '',
   'Environment variables:',
   '  DATABASE_URL                  Postgres connection (omit → embedded SQLite)',
   '',
   'Exit codes:',
-  '  0                             Both migration machines completed, or the',
-  '                                read-only mode finished with no blocker found',
+  '  0                             Both migration machines completed, the',
+  '                                read-only mode found no blocker, or --check found',
+  '                                pending changes that are safe to apply',
   '  1                             Refused, a migration failed, a destructive plan',
   '                                ran without --allow-destructive, or --check found',
   '                                a condition that would abort the upgrade',
@@ -228,6 +240,7 @@ const MIGRATE_HELP_TEXT = [
   '  sovrium migrate app.yaml --check              # Is it safe to upgrade?',
   '  sovrium migrate app.yaml --dry-run            # What would change?',
   '  sovrium migrate app.yaml                      # Migrate, then exit',
+  '  sovrium migrate app.yaml --encrypt-fields     # Encrypt values stored earlier',
   '  DATABASE_URL=postgres://… sovrium migrate     # Migrate a remote database',
 ].join('\n')
 
@@ -237,14 +250,15 @@ const SECRET_HELP_TEXT = [
   'Print freshly generated secrets as .env lines, ready to paste or redirect.',
   '',
   'Arguments:',
-  '  scope                         auth | encryption | all (default: all)',
+  '  scope                         auth | encryption | signatures | all (default: all)',
   '',
   'Options:',
   '  --help, -h                    Show this help message',
   '',
   'Examples:',
-  '  sovrium secret generate                       # AUTH_SECRET + encryption key',
+  '  sovrium secret generate                       # AUTH_SECRET, encryption key, signing-code secret',
   '  sovrium secret generate auth >> .env          # Append just AUTH_SECRET',
+  '  sovrium secret generate signatures >> .env    # Append just SIGNATURE_OTP_SECRET',
 ].join('\n')
 
 const SIGNATURE_HELP_TEXT = [
@@ -294,11 +308,13 @@ const RELOAD_HELP_TEXT = [
   'Apply the edited config to the running server, as --watch does, and print what it did.',
   '',
   'Options:',
-  '  --message <text>              Accepted for compatibility; recorded nowhere',
+  '  --message <text>              A one-line note on the version the reload keeps',
+  '                                (see sovrium history)',
   '  --help, -h                    Show this help message',
   '',
   'Examples:',
   '  sovrium reload',
+  '  sovrium reload --message "Add the invoices table"',
 ].join('\n')
 
 const SKILLS_HELP_TEXT = [
@@ -349,6 +365,7 @@ const COMMAND_HELP: Readonly<Record<string, string>> = {
   import: IMPORT_HELP_TEXT,
   ...REFERENCE_HELP,
   validate: VALIDATE_HELP_TEXT,
+  advise: ADVISE_HELP_TEXT,
   mcp: MCP_HELP_TEXT,
   seed: SEED_HELP_TEXT,
   migrate: MIGRATE_HELP_TEXT,
@@ -362,6 +379,11 @@ const COMMAND_HELP: Readonly<Record<string, string>> = {
   reload: RELOAD_HELP_TEXT,
   backup: BACKUP_HELP_TEXT,
   usage: USAGE_HELP_TEXT,
+  refresh: REFRESH_HELP_TEXT,
+  reindex: REINDEX_HELP_TEXT,
+  storage: STORAGE_HELP_TEXT,
+  automations: AUTOMATIONS_HELP_TEXT,
+  translations: TRANSLATIONS_HELP_TEXT,
   ...CLOUD_COMMAND_HELP,
   restore: RESTORE_HELP_TEXT,
   render: RENDER_HELP_TEXT,

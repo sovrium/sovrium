@@ -18,11 +18,23 @@ import {
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { getPgDb } from '@/infrastructure/database/drizzle/portable-db'
+import { chosenOptionsCountSql } from '@/infrastructure/database/form-option-stock-queries'
+import {
+  buildTopLevelInsertValues,
+  devTimelineSubmittedAt,
+  reserveInsertSql,
+  type ReserveInput,
+  type TopLevelInsertInput,
+} from '@/infrastructure/database/form-submission-reserve-queries'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
-import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
+import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
+import { FormQuizExplanationQueries } from './form-quiz-explanation-repository-live'
 import { FormSubmissionAccessQueries } from './form-submission-access-repository-live'
+import { FormSubmissionAutosaveQueries } from './form-submission-autosave-repository-live'
+import { FormSubmissionEarlierQueries } from './form-submission-earlier-repository-live'
+import { FormSubmissionResultTokenQueries } from './form-submission-result-token-repository-live'
 import type { TopLevelFormSubmissionRow } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { formSubmissions } from '@/infrastructure/database/drizzle/schema/form-submissions'
@@ -30,68 +42,6 @@ import type { formSubmissions } from '@/infrastructure/database/drizzle/schema/f
 /** Wrap a DB promise, adapting failures to FormSubmissionDatabaseError. */
 const toError = (cause: unknown) => new FormSubmissionDatabaseError({ cause })
 const wrap = makeDbWrap(toError)
-
-/**
- * Build the insert values for a top-level form submission. Conditional
- * spreads keep the call site narrow when optional columns are absent.
- *
- * `data` is wrapped in `bindJsonb(...)` so the bound JSON lands in the
- * `jsonb` column as structure, not as a JSON string; see the helper's
- * docstring in `sql-utils.ts` for the full explanation.
- *
- * NOTE: the `create` method below (share-link path) does NOT yet apply the
- * same workaround for `submittedData`. That code path predates the JSONB
- * fix and is out of scope for D-3; if a downstream spec exposes a JSONB
- * extraction failure on share-link submissions, switch `submittedData` to
- * `bindJsonb(submittedData)` the same way.
- */
-interface TopLevelInsertInput {
-  readonly formName: string
-  readonly formId: number
-  readonly status: string
-  readonly statusReason?: string
-  readonly data: Record<string, unknown>
-  readonly linkedRecordTable?: string
-  readonly linkedRecordId?: string
-  /**
-   * SHA-256(salt + raw IP) as 64 hex chars, over a salt derived from the
-   * install's root secret and stable across restarts. A forms spec
-   * + S5: raw IP is NEVER persisted on the top-level forms write path —
-   * the hash lands in `submitter_ip_hash` and the legacy `ip_address`
-   * column stays NULL.
-   */
-  readonly submitterIpHash?: string
-  readonly userAgent?: string
-  readonly submitterUserId?: string
-  readonly guestEmail?: string
-  readonly accessTokenHash?: string
-}
-
-/**
- * A submission's `submittedAt` on a host pinned with `SOVRIUM_DEV_CLOCK` — the
- * instant on its development timeline — and `{}` otherwise, so the column's own
- * default stamps it as it always has.
- */
-const devTimelineSubmittedAt = (): { readonly submittedAt?: Date } => {
-  const { createdAt } = devTimelineCreatedAt()
-  return createdAt === undefined ? {} : { submittedAt: createdAt }
-}
-
-const buildTopLevelInsertValues = (dialect: Dialect, input: Readonly<TopLevelInsertInput>) => ({
-  ...devTimelineSubmittedAt(),
-  formName: input.formName,
-  formId: input.formId,
-  status: input.status,
-  data: dialect.sql.bindJsonb(input.data),
-  ...(input.statusReason !== undefined ? { statusReason: input.statusReason } : {}),
-  ...(input.linkedRecordTable !== undefined ? { linkedRecordTable: input.linkedRecordTable } : {}),
-  ...(input.linkedRecordId !== undefined ? { linkedRecordId: input.linkedRecordId } : {}),
-  ...(input.submitterIpHash !== undefined ? { submitterIpHash: input.submitterIpHash } : {}),
-  ...(input.userAgent !== undefined ? { userAgent: input.userAgent } : {}),
-  ...(input.submitterUserId !== undefined ? { submitterUserId: input.submitterUserId } : {}),
-  ...(input.guestEmail !== undefined ? { guestEmail: input.guestEmail } : {}),
-  ...(input.accessTokenHash !== undefined ? { accessTokenHash: input.accessTokenHash } : {}),
-})
 
 /**
  * Project a Drizzle insert result back into the port's
@@ -125,94 +75,9 @@ const shapeTopLevelRow = (
   }
 }
 
-type ReserveInput = Readonly<
-  TopLevelInsertInput & {
-    readonly maxSubmissions: number
-    readonly countStatuses: readonly string[]
-  }
->
-
-/** Comma-separated SQL fragment of bound status literals for the `IN (...)` list. */
-const buildStatusListFragment = (statuses: readonly string[]) =>
-  statuses.length > 0
-    ? sql.join(
-        statuses.map((s) => sql`${s}`),
-        sql.raw(', ')
-      )
-    : sql.raw(`''`)
-
-/**
- * Columns this raw statement must supply itself on SQLite, and the values a
- * Drizzle-mapped insert would have generated for them.
- *
- * `id` and `submitted_at` are `NOT NULL` on both engines, but only Postgres
- * backs them with a DB-side default (`gen_random_uuid()` / `now()`). The
- * sqlite-core mirror declares them as ORM-side `$defaultFn`s, which a raw
- * `INSERT ... SELECT` bypasses entirely — so omitting them raised
- * `NOT NULL constraint failed: system_form_submissions.id`. The values
- * mirror the mirror's own `$defaultFn`s: a UUID, and `submitted_at` as epoch
- * milliseconds (the column is `integer` with `mode: 'timestamp_ms'`).
- *
- * Deliberately NOT fixed by adding defaults to the SQLite DDL: migration
- * `0000` is released and immutable (see the Drizzle infrastructure doc), and
- * the ORM-side defaults are correct for every Drizzle-mapped writer. Only
- * this hand-written statement needs to carry them.
- */
-const sqliteGeneratedColumns = () => ({
-  columns: sql.raw(', id, submitted_at'),
-  // `onDevTimeline()` is now itself unless the host is pinned (`SOVRIUM_DEV_CLOCK`).
-  values: sql`, ${crypto.randomUUID()}, ${onDevTimeline().getTime()}`,
-})
-
-/** On PostgreSQL, `submitted_at` is supplied only on a pinned host; else `now()` stamps it. */
-const postgresGeneratedColumns = () => {
-  const { submittedAt } = devTimelineSubmittedAt()
-  return submittedAt === undefined
-    ? { columns: sql.raw(''), values: sql.raw('') }
-    : {
-        columns: sql.raw(', submitted_at'),
-        values: sql`, ${submittedAt.toISOString()}::timestamptz`,
-      }
-}
-
-/**
- * The cap-guarded `INSERT ... SELECT ... WHERE (count) < cap` statement.
- *
- * The ledger is referenced through the dialect's `systemTableRef` rather than the
- * literal `system.form_submissions`: SQLite has no schemas, so the same table
- * is the flat `system_form_submissions` there. A hardcoded dotted name made
- * every capped submission fail on the zero-config default engine.
- */
-const reserveInsertSql = (dialect: Dialect, input: ReserveInput) => {
-  const ledger = dialect.sql.systemTableRef('form_submissions')
-  const generated =
-    dialect.kind === 'sqlite' ? sqliteGeneratedColumns() : postgresGeneratedColumns()
-  const statusList = buildStatusListFragment(input.countStatuses)
-  // Optional text columns bind as SQL NULL via `sql.raw('NULL')` (avoids
-  // passing a JS `null` literal, which the project's lint rules forbid).
-  const linkedTable =
-    input.linkedRecordTable === undefined ? sql.raw('NULL') : sql`${input.linkedRecordTable}`
-  const linkedId =
-    input.linkedRecordId === undefined ? sql.raw('NULL') : sql`${input.linkedRecordId}`
-  // A forms spec + S5: raw IP never lands in `ip_address` on the top-level
-  // forms path — the hash goes to `submitter_ip_hash` instead.
-  const ipHash =
-    input.submitterIpHash === undefined ? sql.raw('NULL') : sql`${input.submitterIpHash}`
-  const ua = input.userAgent === undefined ? sql.raw('NULL') : sql`${input.userAgent}`
-  const submitter =
-    input.submitterUserId === undefined ? sql.raw('NULL') : sql`${input.submitterUserId}`
-  return sql`INSERT INTO ${ledger}
-          (form_name, form_id, status, data, linked_record_table, linked_record_id, submitter_ip_hash, user_agent, submitter_user_id${generated.columns})
-        SELECT ${input.formName}, ${input.formId}, ${input.status}, ${dialect.sql.bindJsonb(input.data)},
-               ${linkedTable}, ${linkedId}, ${ipHash}, ${ua}, ${submitter}${generated.values}
-        WHERE (
-          SELECT COUNT(*) FROM ${ledger}
-          WHERE form_name = ${input.formName}
-            AND status IN (${statusList})
-            AND deleted_at IS NULL
-        ) < ${input.maxSubmissions}
-        RETURNING *`
-}
+/** The transaction-scoped PostgreSQL lock every reservation and limited edit of a form takes. */
+const formLockSql = (formName: string) =>
+  sql`SELECT pg_advisory_xact_lock(hashtextextended(${formName}, 0))`
 
 /**
  * Atomic cap-reservation insert.
@@ -259,7 +124,7 @@ const reserveSlot = (
       // Transaction-scoped advisory lock keyed on the form name. `hashtextextended`
       // maps the name to a bigint lock key; the lock blocks concurrent
       // reservations for the SAME form and is released automatically on commit.
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${input.formName}, 0))`)
+      await tx.execute(formLockSql(input.formName))
       const rows = (await tx.execute(reserveInsertSql(dialect, input))) as ReadonlyArray<
         typeof formSubmissions.$inferSelect
       >
@@ -320,7 +185,7 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
 
   countByFormNameAndStatus:
     (db) =>
-    ({ formName, statuses }) =>
+    ({ formName, statuses, submitterUserId }) =>
       wrap(async () => {
         if (statuses.length === 0) return 0
         const submissions = formSubmissionsTable()
@@ -331,7 +196,10 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
             and(
               eq(submissions.formName, formName),
               inArray(submissions.status, [...statuses]),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              submitterUserId === undefined
+                ? undefined
+                : eq(submissions.submitterUserId, submitterUserId)
             )
           )
         return Number(row?.size ?? 0)
@@ -348,6 +216,29 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
         wrap(async () => (row === undefined ? undefined : shapeTopLevelRow(row, input)))
       )
     ),
+
+  lockForm:
+    (db, dialect) =>
+    ({ formName }) =>
+      dialect.kind === 'sqlite'
+        ? Effect.void
+        : wrap(() => getPgDb({ client: db, dialect }).execute(formLockSql(formName))).pipe(
+            Effect.asVoid
+          ),
+
+  countChosenOptions: (db, dialect) => (input) =>
+    wrap(async () => {
+      if (input.options.length === 0 || input.statuses.length === 0) {
+        return input.options.map(() => 0)
+      }
+      const rows = await executeRawTypedOn<Record<string, unknown>>(
+        dialect.kind,
+        db,
+        chosenOptionsCountSql(dialect, input)
+      )
+      const [row] = rows
+      return input.options.map((_, index) => Number(row?.[`c${index}`] ?? 0))
+    }),
 
   updateStatus:
     (db) =>
@@ -366,6 +257,10 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
       }),
 
   ...FormSubmissionAccessQueries,
+  ...FormSubmissionAutosaveQueries,
+  ...FormSubmissionEarlierQueries,
+  ...FormSubmissionResultTokenQueries,
+  ...FormQuizExplanationQueries,
 }
 
 /**

@@ -123,11 +123,38 @@ const STAGING_NAME =
  */
 export const isStagingName = (segment: string): boolean => STAGING_NAME.test(segment)
 
+/**
+ * The file a local store keeps at its folder's root to name the store
+ * (`store-mark.ts`). Not a stored object: its name is reserved as a key.
+ */
+export const STORE_MARK_NAME = '.sovrium-store'
+
+/**
+ * A key folded the way a disk that ignores letter case compares names: Unicode
+ * NFC, upper-cased then lower-cased, NFC again. Upper-casing reaches the
+ * letters lower-casing leaves alone: `ſ` (long s) becomes `s`, the Kelvin sign
+ * `k`, and a final `ς` meets `σ` through `Σ`. A first lower-casing brings the
+ * capital `ẞ` to `ß`, which upper-casing alone keeps, so both meet `ss`. It
+ * folds slightly more than a disk does (`ß` meets `ss`), which only refuses a
+ * key, never lets two keys reach one file. No locale is used, so `İ` folds the
+ * same way on every server. Shared by every check that compares two names a
+ * disk may open as one file: the storage keys and the entries of a bundle.
+ */
+export const foldStorageKeyCase = (key: string): string =>
+  key.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC')
+
+/**
+ * Whether `key` is the store mark's name, in any spelling a disk that ignores
+ * letter case resolves onto the mark (`.SOVRIUM-STORE`, `.ſovrium-store`).
+ */
+export const isStoreMarkName = (key: string): boolean => foldStorageKeyCase(key) === STORE_MARK_NAME
+
 export const isCanonicalStorageKey = (
   key: string,
   platform: Readonly<StorageKeyPlatform> = {}
 ): boolean =>
   key !== '' &&
+  !isStoreMarkName(key) &&
   !key.includes('\\') &&
   !key.includes('\u0000') &&
   utf8Bytes(key) <= STORAGE_KEY_MAX_BYTES &&
@@ -158,21 +185,18 @@ export interface StorageKeyComparison {
  * `é` and `e` + U+0301 as one file and one that does not still shows the two as
  * the same name; plus letter case when the host folds it.
  *
- * Lower-casing is `toLowerCase`, never a locale's: `İ` and `ß` fold the same
- * way on every server. A final `ς` is read as `σ`, since `toLowerCase` picks
- * between the two by position and a disk does not.
+ * Letter case is folded by upper-casing, then lower-casing, then NFC again,
+ * with no locale: `ſ` meets `s`, the Kelvin sign `k` and a final `ς` meets `σ`,
+ * as on a disk that ignores case, and `İ` folds the same way on every server.
+ * `ß` and `ẞ` meet `ss`, which a disk keeps apart from `ß`: that refuses a key,
+ * never merges two. The store mark's name is read with the same fold.
  *
  * This is a COMPARISON form only. A key is stored and served as written.
  */
 export const storageKeyCollisionForm = (
   key: string,
   comparison: Readonly<StorageKeyComparison>
-): string => {
-  const composed = key.normalize('NFC')
-  return comparison.caseInsensitive
-    ? composed.toLowerCase().replaceAll('ς', 'σ').normalize('NFC')
-    : composed
-}
+): string => (comparison.caseInsensitive ? foldStorageKeyCase(key) : key.normalize('NFC'))
 
 /**
  * Whether `candidate` is a second spelling of the stored key `stored`: a

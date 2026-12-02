@@ -19,19 +19,33 @@
  */
 
 import { redactBoundQueryValues } from '@/domain/kernel/sanitize/bound-value-redaction'
+import { flattenActions } from '@/domain/models/app/automations/step-read-service'
 import { type ActionOutcome } from '../action-handlers'
 import { CALLER_REFUSAL } from '../action-handlers/record/caller-gate'
 import { redactSecretsForRunHistory } from '../redact-secrets'
 import { readActionIdentity } from './action-identity'
 import { redactedReads } from './read-tracker'
-import { maskSecretOutput, maskSecretProps, runSecretValues } from './secret-props'
+import { maskSecretOutput, maskSecretProps } from './secret-props'
 import { truncateError, type ExecutedStep, type RunAccumulator, type StepContext } from './types'
-import { maskValues, writeOnlyValuesIn, writeOnlyValuesOfStep } from './write-only-values'
+import {
+  maskValues,
+  runValuesToMask,
+  writeOnlyValuesOfStep,
+  type RecordedStep,
+} from './write-only-values'
 import type { App } from '@/domain/models/app'
 
-/** The write-only values the runs this run's chain called have read so far. */
-const calledWriteOnlyValues = (ctx: Partial<Pick<StepContext, 'automation'>>): readonly string[] =>
-  ctx.automation?.writeOnly?.called.values() ?? []
+/**
+ * The write-only values the runs this run's chain called have read so far, and
+ * those the run that asked for this one in process handed it: its records mask
+ * both, as values it read itself.
+ */
+const calledWriteOnlyValues = (
+  ctx: Partial<Pick<StepContext, 'automation'>>
+): readonly string[] => [
+  ...(ctx.automation?.writeOnly?.called.values() ?? []),
+  ...(ctx.automation?.writeOnly?.handed ?? []),
+]
 
 /**
  * The step record a run keeps of one action: what it was given and what it
@@ -113,6 +127,25 @@ const stepStatusOf = (outcome: ActionOutcome): ExecutedStep['status'] => {
 }
 
 /**
+ * A step's props: as sent (`resolved`), and as recorded when they differ
+ * (`recorded`, rendered from listed values already `***`, so a value a
+ * template helper computed from one is recorded from `***`).
+ */
+export interface StepRecordProps {
+  readonly resolved: Readonly<Record<string, unknown>>
+  readonly recorded?: Readonly<Record<string, unknown>> | undefined
+}
+
+/**
+ * A folded step's props as {@link buildStep} reads them. The fold carries
+ * `recordedProps` from the step executor to the record through every branch.
+ */
+export const recordPropsOf = (input: {
+  readonly resolvedProps: Readonly<Record<string, unknown>>
+  readonly recordedProps?: Readonly<Record<string, unknown>> | undefined
+}): StepRecordProps => ({ resolved: input.resolvedProps, recorded: input.recordedProps })
+
+/**
  * Build an `ExecutedStep` from a raw action and its dispatch outcome.
  *
  * This is the ONLY place a step becomes a durable history record, so it is
@@ -142,12 +175,17 @@ const stepStatusOf = (outcome: ActionOutcome): ExecutedStep['status'] => {
  */
 export const buildStep = (
   rawAction: Readonly<Record<string, unknown>>,
-  resolvedProps: Readonly<Record<string, unknown>>,
+  props: StepRecordProps,
   outcome: ActionOutcome,
   ctx: StepContext
 ): ExecutedStep => {
   const identity = readActionIdentity(rawAction)
-  const redactedProps = redactRecord(maskSecretProps(identity, resolvedProps), ctx)
+  const resolvedProps = props.resolved
+  // Recorded from the props rendered on masked values, then text-masked as before.
+  const redactedProps = redactRecord(
+    maskSecretProps(identity, props.recorded ?? resolvedProps),
+    ctx
+  )
   // A write-only value the step wrote or read is masked in its record, by value.
   // So is one a run it called read, which it may hand back under any name.
   const writeOnly = [
@@ -194,31 +232,87 @@ export const buildStep = (
 export const withDuration = (step: ExecutedStep, durationMs: number | undefined): ExecutedStep =>
   durationMs === undefined ? step : { ...step, durationMs }
 
+/** The values {@link maskRunSecrets} paints over, as a list. */
+const runMaskValuesOf = (
+  acc: { readonly steps: ReadonlyArray<RecordedStep>; readonly actions: RunAccumulator['actions'] },
+  ctx: Pick<StepContext, 'app' | 'triggerData'> &
+    Partial<Pick<StepContext, 'automation' | 'processEnv'>>,
+  current: readonly string[] = []
+): readonly string[] =>
+  runValuesToMask(ctx.app, {
+    automationName: ctx.automation?.name ?? '',
+    steps: acc.steps,
+    actions: acc.actions,
+    triggerData: ctx.triggerData,
+    called: calledWriteOnlyValues(ctx),
+    current,
+    processEnv: ctx.processEnv,
+  })
+
 /**
- * `value` with every secret an earlier step of the run answered (see
- * {@link runSecretValues}) replaced by `***` — for the record of a step, or the
- * run's error, written after it. {@link buildStep} masks the step's OWN
- * secret output by its place; a value a step was handed by template from an
- * earlier one matches no place, so it is found by value here. Runs on the
- * persisted copy only: the live output the next step reads is untouched.
+ * `value` with every value the run masks for a reader replaced by `***` — for
+ * the record of a step, or the run's error, written after it. The list is
+ * {@link runValuesToMask}'s: a secret an earlier step answered (a value a step
+ * was handed by template from an earlier one matches no place, so it is found
+ * by value here), every write-only value the run read, wrote or was handed, what
+ * a run it called read, the step's own write-only values (`current`), and the
+ * `$env` and connection secrets. Runs on the persisted copy only: the live
+ * output the next step reads is untouched.
  */
 export const maskRunSecrets = <T>(
   value: T,
-  acc: Pick<RunAccumulator, 'steps' | 'actions'>,
-  ctx: Pick<StepContext, 'app' | 'triggerData'> & Partial<Pick<StepContext, 'automation'>>,
+  acc: { readonly steps: ReadonlyArray<RecordedStep>; readonly actions: RunAccumulator['actions'] },
+  ctx: Pick<StepContext, 'app' | 'triggerData'> &
+    Partial<Pick<StepContext, 'automation' | 'processEnv'>>,
   /** Write-only values the step being recorded carries, not yet in `acc`. */
   current: readonly string[] = []
-): T =>
-  maskValues(value, [
-    ...runSecretValues(acc.steps, acc.actions),
-    // Every write-only value an earlier record step read or wrote...
-    ...acc.steps.flatMap((step) => writeOnlyValuesOfStep(ctx.app, step, acc.actions[step.name])),
-    // ...every one held under a write-only name in what the steps answered (a
-    // loop's items, a path's branch, a called automation's return) or in what
-    // the run was handed (a form's answers, a webhook's body)...
-    ...writeOnlyValuesIn(ctx.app, [acc.actions, ctx.triggerData]),
-    // ...every one a run it called read, whatever name it came back under...
-    ...calledWriteOnlyValues(ctx),
-    // ...and the step's own.
-    ...current,
-  ])
+): T => maskValues(value, runMaskValuesOf(acc, ctx, current))
+
+/**
+ * The earlier actions of a path or loop item, as the automation declares them:
+ * the run records them inside their container, not among its steps, so a
+ * secret one of them answered is found by its declared identity.
+ */
+const nestedStepsOf = (
+  ctx: Pick<StepContext, 'app'> & Partial<Pick<StepContext, 'automation'>>,
+  recorded: ReadonlyArray<RecordedStep>,
+  outputs: RunAccumulator['actions']
+): ReadonlyArray<RecordedStep> => {
+  const known = new Set(recorded.map((step) => step.name))
+  const automation = ctx.app.automations?.find((each) => each.name === ctx.automation?.name)
+  return flattenActions<object>(automation?.actions ?? [])
+    .map((action) => {
+      const declared = action as Readonly<Record<string, unknown>>
+      return { ...readActionIdentity(declared), props: declared['props'] as RecordedStep['props'] }
+    })
+    .filter((step) => Object.hasOwn(outputs, step.name) && !known.has(step.name))
+}
+
+/**
+ * What a step that stores a value for readers (an approval request's message)
+ * masks it with: {@link maskRunSecrets} over the run so far, plus the outputs
+ * the earlier actions of its path or loop item produced (`previousSteps`) and
+ * those actions themselves.
+ */
+export const readerMaskOf =
+  (
+    acc: Pick<RunAccumulator, 'steps' | 'actions'>,
+    ctx: StepContext,
+    previousSteps: RunAccumulator['actions'] = {}
+  ) =>
+  <T>(value: T): T =>
+    maskValues(value, readerMaskValuesOf(acc, ctx, previousSteps))
+
+/** The values {@link readerMaskOf} paints over, as a list. */
+export const readerMaskValuesOf = (
+  acc: Pick<RunAccumulator, 'steps' | 'actions'>,
+  ctx: StepContext,
+  previousSteps: RunAccumulator['actions'] = {}
+): readonly string[] =>
+  runMaskValuesOf(
+    {
+      steps: [...acc.steps, ...nestedStepsOf(ctx, acc.steps, previousSteps)],
+      actions: { ...acc.actions, ...previousSteps },
+    },
+    ctx
+  )

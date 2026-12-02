@@ -25,14 +25,15 @@ import {
   type CurrencyDisplayOptions,
 } from '@/domain/kernel/format/currency-format'
 import { formatDateTimeInstant } from '@/domain/kernel/format/date-time-instant'
-import { formatDateTimeColumn } from '@/domain/models/app/tables/cell-value-format'
+import { formatDateTimeReading } from '@/domain/models/app/tables/date-time-reading-service'
 import {
   computeArrayChipClasses,
   computeArrayChipsWrapClasses,
 } from '@/presentation/design/cell-affordances-default-classes'
 import { computeTableEmptyValueClasses } from '@/presentation/design/table-body-default-classes'
 import { AttachmentLinks } from '../parts/attachment-links'
-import { readsAsList } from '../runtime/cell-value-semantics'
+import { readsAsList, sheetNamesOf } from '../runtime/cell-value-semantics'
+import { resolvePageDateTimeGlue } from '../runtime/page-datetime-glue'
 import { resolvePageLocale } from '../runtime/page-locale'
 import { resolvePageTimezone } from '../runtime/page-timezone'
 import { OptionBadge, ReadOnlyCheck, UserChip } from './record-drawer-value-marks'
@@ -83,8 +84,25 @@ const attachmentReading = (value: unknown): ReactNode => AttachmentLinks({ value
 /** A read text, or the empty reading when there is none. */
 const orEmptyReading = (text: string): ReactNode => (text === '' ? EMPTY_READING : text)
 
-const toReadOnlyText = (value: unknown): string =>
-  value === null || value === undefined ? '' : String(value)
+/**
+ * A stored value as text: a structured one (a JSON value) as its JSON, never
+ * `[object Object]`. An empty list holds nothing, so it reads as any empty
+ * value does (an empty one-to-many relation), never as `[]`.
+ */
+const toReadOnlyText = (value: unknown): string => {
+  if (value === null || value === undefined) return ''
+  if (Array.isArray(value) && value.length === 0) return ''
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+/** A location as its latitude and longitude, whichever shape the point was read in. */
+const pointText = (value: unknown): string | undefined => {
+  const point = value as { latitude?: unknown; longitude?: unknown; x?: unknown; y?: unknown }
+  if (typeof value !== 'object' || value === null) return undefined
+  const latitude = point.latitude ?? point.x
+  const longitude = point.longitude ?? point.y
+  return latitude === undefined ? undefined : `${String(latitude)}, ${String(longitude)}`
+}
 
 /** An amount as a finite number, or `undefined` when the value holds none. */
 const toAmount = (value: unknown): number | undefined => {
@@ -116,8 +134,13 @@ const calendarDate = (
   // A date the record does not carry is the empty marker, never `undefined`.
   if (isEmptyValue(value)) return EMPTY_DATE
   if (type === 'date') return formatCalendarDate(value, resolvePageLocale(), weekday)
+  // The grid's `datetime` cell reading, with the words the server stamped
+  // between date and time, so the row and its drawer print one text.
   if (zoned.format === 'datetime') {
-    return formatDateTimeColumn(value, resolvePageLocale(), zoned.timeZone ?? resolvePageTimezone())
+    return formatDateTimeReading(value, resolvePageLocale(), {
+      glue: resolvePageDateTimeGlue(),
+      timeZone: zoned.timeZone ?? resolvePageTimezone(),
+    })
   }
   return formatDateTimeInstant(value, resolvePageLocale(), {
     timeZone: zoned.timeZone ?? resolvePageTimezone(),
@@ -191,10 +214,14 @@ function ListChips({ value }: { readonly value: unknown }): ReactNode {
   const items = readsAsList(value)
   if (items.length === 0) return EMPTY_READING
   return (
-    <span className={computeArrayChipsWrapClasses()}>
+    <span
+      role="list"
+      className={computeArrayChipsWrapClasses()}
+    >
       {items.map((item, index) => (
         <span
           key={`chip-${String(index)}`}
+          role="listitem"
           data-component-type="badge"
           className={computeArrayChipClasses()}
         >
@@ -203,6 +230,17 @@ function ListChips({ value }: { readonly value: unknown }): ReactNode {
       ))}
     </span>
   )
+}
+
+/** Attachments as links, a sheet as its sheets' names, a list as chips; else `undefined`. */
+function collectionReading(type: string, value: unknown): ReactNode {
+  if (ATTACHMENT_FIELD_TYPES.has(type)) return attachmentReading(value)
+  // A sheet reads as its sheets' names, one badge each: never a cell, never an input.
+  if (type === 'sheet') return <ListChips value={sheetNamesOf(value)} />
+  if (LIST_FIELD_TYPES.has(type) && value !== null && value !== undefined) {
+    return <ListChips value={value} />
+  }
+  return undefined
 }
 
 export function ReadOnlyValue({
@@ -242,9 +280,8 @@ export function ReadOnlyValue({
   if (marked !== undefined) return marked
   const date = calendarDate(type, value, { weekday, timeZone, format })
   if (date !== undefined) return date
-  if (ATTACHMENT_FIELD_TYPES.has(type)) return attachmentReading(value)
-  if (LIST_FIELD_TYPES.has(type) && value !== null && value !== undefined) {
-    return <ListChips value={value} />
-  }
-  return orEmptyReading(amountText(value, currency) ?? toReadOnlyText(value))
+  const collection = collectionReading(type, value)
+  if (collection !== undefined) return collection
+  const point = type === 'geolocation' ? pointText(value) : undefined
+  return orEmptyReading(point ?? amountText(value, currency) ?? toReadOnlyText(value))
 }

@@ -106,6 +106,8 @@ export const inheritScopeAssignments = async (
     readonly inviterId: string
     readonly inviteeId: string
     readonly role: string
+    /** Reject on a failure instead of answering none (an acceptance that must not go on without them). */
+    readonly strict?: boolean
   }
 ): Promise<number> => {
   try {
@@ -145,6 +147,7 @@ export const inheritScopeAssignments = async (
       inviterId: params.inviterId,
       inviteeId: params.inviteeId,
     })
+    if (params.strict === true) throw error
     return 0
   }
 }

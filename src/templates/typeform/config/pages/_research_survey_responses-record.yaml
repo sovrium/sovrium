@@ -1,0 +1,14 @@
+# One response opened in place: every answer, in the survey's order, with its
+# score, its activity and the panel record that links to it. Save writes a
+# correction back; an admin also finds Delete under More actions.
+# `?record=<id>` opens it directly.
+#
+# Every response has a role and a team size, and every role may read both, so
+# the sheet is titled by them rather than by the first text it finds.
+type: sheet
+id: research_survey_responses-record
+title: $record.role, $record.team_size
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: research_survey_responses

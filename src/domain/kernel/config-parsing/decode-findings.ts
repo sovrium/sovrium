@@ -177,6 +177,8 @@ export interface RawExcessFinding {
   readonly segments: readonly (string | number)[]
   readonly accepted: readonly string[]
   readonly discriminant: string | undefined
+  /** The `name` the rejecting node was written with, when it has one (a field's). */
+  readonly nodeName?: string | undefined
 }
 
 export interface RawMismatchFinding {

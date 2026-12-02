@@ -15,11 +15,13 @@ import {
 import { generateAiCategorizeTriggers } from '../generators/ai-categorize-triggers'
 import { generateAiExtractTriggers } from '../generators/ai-extract-triggers'
 import { generateAiGenerateTriggers } from '../generators/ai-generate-triggers'
+import { generateAiReviewTriggers, withoutReviewedFields } from '../generators/ai-review-triggers'
 import { generateAiSentimentTriggers } from '../generators/ai-sentiment-triggers'
 import { generateAiSummaryTriggers } from '../generators/ai-summary-triggers'
 import { generateAiTagTriggers } from '../generators/ai-tag-triggers'
 import { generateAiTranslateTriggers } from '../generators/ai-translate-triggers'
 import { generateIndexStatements } from '../generators/index-generators'
+import { generateMaxPerTargetTriggers } from '../generators/max-per-target-triggers'
 import {
   generateCreatedAtTriggers,
   generateAutonumberTriggers,
@@ -27,10 +29,38 @@ import {
   generateUpdatedAtTriggers,
 } from '../generators/trigger-generators'
 import { shouldUseView, getPhysicalTableName } from '../lookup/lookup-view-generators'
+import { runTableDdl } from '../schema/config-sql-statements'
 import { executeSQLStatements, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
+import { dropAiTriggerLeftovers } from './ai-trigger-leftovers'
 import { generateSqliteDateNormalisation } from './sqlite-date-normalisation'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+
+/** Each kind's generator, over the table less its reviewed fields (those have their own). */
+const KIND_TRIGGER_GENERATORS: ReadonlyArray<(table: Table) => readonly string[]> = [
+  generateAiCategorizeTriggers,
+  generateAiSummaryTriggers,
+  generateAiTagTriggers,
+  generateAiTranslateTriggers,
+  generateAiExtractTriggers,
+  generateAiSentimentTriggers,
+  generateAiGenerateTriggers,
+].map((generate) => (table: Table) => generate(withoutReviewedFields(table)))
+
+/**
+ * The PostgreSQL AI-field trigger generators, in the order a migration applies
+ * them: each kind's, then the reviewed fields' (`review: true`), which write no
+ * first draft. The schema fast path reads the same list to find a stale trigger
+ * function or a leftover one (`stored-data-probes.ts`).
+ */
+export const AI_COMPUTE_TRIGGER_GENERATORS: ReadonlyArray<(table: Table) => readonly string[]> = [
+  ...KIND_TRIGGER_GENERATORS,
+  generateAiReviewTriggers,
+]
+
+/** Every AI-field statement the generators produce for `table`. */
+export const generateAiComputeTriggers = (table: Table): readonly string[] =>
+  AI_COMPUTE_TRIGGER_GENERATORS.flatMap((generate) => generate(table))
 
 /**
  * AI-compute triggers (`ai-categorize`, `ai-summary`, `ai-tag`, `ai-translate`,
@@ -64,13 +94,12 @@ const advancedTriggerEffects = (
     ]
   }
   return [
-    executeSQLStatements(tx, generateAiCategorizeTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiSummaryTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiTagTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiTranslateTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiExtractTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiSentimentTriggers(physicalTable)),
-    executeSQLStatements(tx, generateAiGenerateTriggers(physicalTable)),
+    ...AI_COMPUTE_TRIGGER_GENERATORS.map((generate) =>
+      executeSQLStatements(tx, generate(physicalTable))
+    ),
+    // The installed AI-field triggers equal the declared ones: a field removed,
+    // renamed, made manual or retyped loses its trigger and function here.
+    dropAiTriggerLeftovers(tx, physicalTable, generateAiComputeTriggers),
     // The seven siblings above all go through `executeSQLStatements`, which
     // reports a rejected statement as `SQLExecutionError`. This one issues the
     // same kind of DDL through a helper and claimed it could not fail, so a
@@ -113,11 +142,12 @@ export const applyTableFeatures = (
     // triggers on both.
     yield* Effect.all(
       [
-        executeSQLStatements(tx, generateIndexStatements(physicalTable, tx.dialect)),
+        runTableDdl(tx, table, generateIndexStatements(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateCreatedAtTriggers(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateAutonumberTriggers(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateUpdatedByTriggers(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateUpdatedAtTriggers(physicalTable, tx.dialect)),
+        executeSQLStatements(tx, generateMaxPerTargetTriggers(physicalTable, tx.dialect)),
         ...advancedTriggerEffects(tx, physicalTable, physicalTableName),
       ],
       { discard: true }
@@ -152,6 +182,7 @@ export const applyTableFeaturesWithoutIndexes = (
         executeSQLStatements(tx, generateAutonumberTriggers(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateUpdatedByTriggers(physicalTable, tx.dialect)),
         executeSQLStatements(tx, generateUpdatedAtTriggers(physicalTable, tx.dialect)),
+        executeSQLStatements(tx, generateMaxPerTargetTriggers(physicalTable, tx.dialect)),
         ...advancedTriggerEffects(tx, physicalTable, physicalTableName),
       ],
       { discard: true }
@@ -193,8 +224,8 @@ export const backfillTriggerFormulas = (
   executeSQLStatements(tx, triggerFormulaBackfillStatements(table, tx.dialect))
 
 /**
- * SQLite: rewrite the datetimes and times written before the write path stored
- * them in one form (see `sqlite-date-normalisation.ts`). A no-op on PostgreSQL,
+ * SQLite: rewrite the datetimes, times and durations written before the write
+ * path stored them in one form (see `sqlite-date-normalisation.ts`). A no-op on PostgreSQL,
  * which has always stored both as native values, and a scan that writes
  * nothing on a table whose values are already in the stored form.
  */

@@ -37,6 +37,7 @@ import {
   rewriteComponent,
   type ComponentNode,
 } from './component-rewrite'
+import { rewriteSlotLists } from './component-slot-walk'
 import { isDroppedWithheld, withheldComponent } from './withheld-component'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -159,7 +160,7 @@ const bindChildren = (
   viewer: ViewerIdentity | undefined
 ): unknown => (Array.isArray(children) ? bindList(children, app, session, viewer) : children)
 
-/** One node and everything below it. A reference names a template and is left alone. */
+/** One node and everything below it, its slots included. A reference names a template and is left alone. */
 function bindNode(
   node: unknown,
   app: App,
@@ -172,11 +173,18 @@ function bindNode(
   const { children, responsive } = componentFields(own)
   const nextChildren = bindChildren(children, app, session, viewer)
   const nextResponsive = bindResponsive(responsive, app, session, viewer)
-  if (own === node && nextChildren === children && nextResponsive === undefined) return node
-  return rewriteComponent(own, {
-    ...(nextChildren === children ? {} : { children: nextChildren }),
-    ...(nextResponsive === undefined ? {} : { responsive: nextResponsive }),
-  })
+  const next =
+    own === node && nextChildren === children && nextResponsive === undefined
+      ? node
+      : rewriteComponent(own, {
+          ...(nextChildren === children ? {} : { children: nextChildren }),
+          ...(nextResponsive === undefined ? {} : { responsive: nextResponsive }),
+        })
+  // Each slot its type declares (a card's `footer`) holds components as `children` does.
+  return rewriteSlotLists(
+    next as object,
+    (entries) => bindList(entries, app, session, viewer) as typeof entries
+  )
 }
 
 /**

@@ -1,0 +1,62 @@
+# The studio's booking page publishes the calls people book as a feed. Every
+# 15 minutes this workflow reads it, keeps only the bookings it has not seen
+# before, and stamps the lead each one is for, so Leads shows when its
+# discovery call is.
+#
+# 1. A schedule, every 15 minutes.
+# 2. Until BOOKINGS_FEED_URL is set, each run stops here, as a success.
+# 3. A GET of the feed. It is expected to answer `{"bookings": [{"id",
+#    "email", "start"}]}`; an answer with no list reads as no booking.
+# 4. `filterNew` keeps the bookings whose `id` it has not returned before,
+#    and remembers them for the next run; its first run keeps them all.
+# 5. Each new booking stamps the lead with that email.
+name: poll-bookings
+label: Every 15 minutes → booked calls
+description: Read the booking page's feed every 15 minutes and stamp each lead with its discovery call.
+enabled: true
+trigger:
+  type: cron
+  expression: '*/15 * * * *'
+  timezone: Europe/London
+actions:
+  - name: onlyWithAFeed
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.BOOKINGS_FEED_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: readFeed
+    type: http
+    operator: get
+    props:
+      url: $env.BOOKINGS_FEED_URL
+  - name: newBookings
+    type: state
+    operator: filterNew
+    props:
+      input: '{{readFeed.body.bookings}}'
+      key: id
+      namespace: bookings
+      # The first run stamps the calls already booked, too.
+      initial: emit
+  - name: eachBooking
+    type: loop
+    operator: each
+    props:
+      items: '{{newBookings.items}}'
+      actions:
+        - name: stampLead
+          type: record
+          operator: update
+          props:
+            table: leads
+            filter:
+              conditions:
+                - field: email
+                  operator: equals
+                  value: '{{loop.item.email}}'
+            data:
+              call_booked_at: '{{loop.item.start}}'

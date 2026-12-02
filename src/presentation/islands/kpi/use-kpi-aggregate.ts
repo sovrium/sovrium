@@ -5,26 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import {
   aggregateKpi,
   type KpiAggregateConfig,
 } from '@/domain/models/app/pages/components/component-types/data/kpi/kpi-figure-service'
 import { settledReadState } from '@/domain/models/app/pages/read-state-gate-service'
-import { createRecordsClient } from '@/presentation/islands/runtime/rpc-client'
+import { aggregateReadUrl, fetchBatchedRead } from '@/presentation/islands/runtime/batched-read'
+import { seededQueryOptions } from '@/presentation/islands/runtime/seed-page-data'
 import { useLazySharedFilter } from '../hooks/use-lazy-shared-filter'
 import { useReadState } from '../hooks/use-read-state'
 import { useLiveRefresh } from '../hooks/use-realtime-subscription'
+import { figureReads, usePlannedQuery } from '../runtime/planned-query'
 import { retryFaultsOnly } from '../runtime/read-failure'
-import {
-  buildFilterParam,
-  requestRecords,
-  useKpiRecords,
-  type KpiRecordsDataSource,
-} from './use-kpi-records'
-
-const apiClient = createRecordsClient(typeof window !== 'undefined' ? window.location.origin : '')
+import { buildFilterParam, useKpiRecords, type KpiRecordsDataSource } from './use-kpi-records'
 
 /** The aggregate read's `aggregate` parameter for a KPI; none for a count, which the read always answers. */
 const aggregateParam = (aggregate: KpiAggregateConfig): string | undefined =>
@@ -59,7 +53,7 @@ const EMPTY_RATIO: NonNullable<AggregateAnswer['ratio']> = {
 
 /**
  * The figure a KPI shows, read off the aggregate read's answer: `0` over no
- * values, but no figure for a percentile over none; for a ratio, its percentage — `null` over an empty denominator —
+ * values, but no figure for an average or a percentile over none; for a ratio, its percentage — `null` over an empty denominator —
  * and its two counts as the `x / y` caption.
  */
 const figureOf = (
@@ -68,8 +62,9 @@ const figureOf = (
 ): KpiFigure => {
   if (aggregate.function === 'ratio') return ratioFigure(answer?.ratio, aggregate.caption)
   const figure = answer?.aggregations?.[aggregate.function]
-  // A percentile over no values is no figure — the neutral dash — never a 0 that reads as instant.
-  if (figure === null && aggregate.function.startsWith('p')) return { metric: null }
+  // An average or a percentile over no values is no figure — the neutral dash — never a 0.
+  if (figure === null && (aggregate.function === 'avg' || aggregate.function.startsWith('p')))
+    return { metric: null }
   const value = Number(figure)
   return { metric: Number.isFinite(value) ? value : 0 }
 }
@@ -103,35 +98,65 @@ const ratioQuery = (aggregate: KpiAggregateConfig): Readonly<Record<string, stri
 }
 
 /**
- * Ask the aggregate read — or, for a ratio bound to a view, the view's own
- * read, which counts both sides over every row the view returns; a signed-out
- * visitor's refusal reads as no figure (GAP-I1).
+ * Ask the aggregate read — of the view, for a KPI bound to one, over every row
+ * the view returns; a signed-out visitor's refusal reads as no figure (GAP-I1).
  */
+/** The address of a figure's aggregate read: its query, and its view when it reads one. */
+const figureAddress = (
+  table: string,
+  view: string | undefined,
+  query: Readonly<Record<string, string>>
+): string => aggregateReadUrl(table, view === undefined ? query : { ...query, view })
+
+/** The address of a figure's first read, once it knows its table. */
+const seedAddress = (
+  table: string | undefined,
+  view: string | undefined,
+  query: Readonly<Record<string, string>>
+): string | undefined => (table === undefined ? undefined : figureAddress(table, view, query))
+
 const fetchAggregations = async (
   table: string,
   view: string | undefined,
   query: Readonly<Record<string, string>>
 ): Promise<AggregateAnswer | undefined> => {
-  const res = await (view === undefined
-    ? apiClient.api.tables[':tableId'].aggregate.$get({ param: { tableId: table }, query })
-    : requestRecords(table, view, { ...query, limit: '1' }))
+  const res = await fetchBatchedRead(figureAddress(table, view, query))
   // A KPI on a public page read by a signed-out visitor keeps its label with a
   // neutral figure rather than an error region.
   if (res.status === 401 || res.status === 403) return undefined
   if (!res.ok) {
     const body = await res.text()
     throw new Error(`Failed to aggregate records: ${String(res.status)} ${body}`, {
-      cause: { status: res.status },
+      cause: { status: res.status, retryAfter: res.headers.get('retry-after') },
     })
   }
   return (await res.json()) as AggregateAnswer
 }
 
+/** The figure the server drew for this reader, and when it read it. */
+export interface DrawnKpiFigure {
+  readonly metric?: number | null
+  readonly at?: number | undefined
+}
+
+/**
+ * The figure the server drew, as the aggregate read's answer and the moment it
+ * was read: the query's first read, so it is not asked again while fresh. A
+ * ratio's two counts were not drawn, and a figure with no time is not seeded.
+ */
+const drawnSeed = (aggregate: KpiAggregateConfig, drawn: DrawnKpiFigure | undefined) =>
+  drawn?.at === undefined || drawn.metric === undefined || aggregate.function === 'ratio'
+    ? {}
+    : {
+        initialData: { aggregations: { [aggregate.function]: drawn.metric } } as AggregateAnswer,
+        initialDataUpdatedAt: drawn.at,
+      }
+
 /**
  * A KPI's figure from ONE aggregate read (`GET /api/tables/:t/aggregate`),
  * computed by the database over every matching record — never a page of rows
  * reduced in the browser, which was one full records read per card and wrong
- * past the hundredth record.
+ * past the hundredth record. A figure the server drew is its first read.
  *
  * The query key names the question (table, filter, figure), not the card, so
  * two cards asking the same thing share one request through the page's one
@@ -139,7 +164,8 @@ const fetchAggregations = async (
  */
 export function useKpiAggregate(
   dataSource: KpiRecordsDataSource | undefined,
-  aggregate: KpiAggregateConfig
+  aggregate: KpiAggregateConfig,
+  drawn?: DrawnKpiFigure
 ) {
   const shared = useLazySharedFilter(
     { bindTo: dataSource?.bindTo, sharedFilter: dataSource?.sharedFilter },
@@ -156,13 +182,21 @@ export function useKpiAggregate(
   const table = dataSource?.table
   const view = dataSource?.view
 
-  return useQuery({
+  return usePlannedQuery({
     queryKey: ['table-aggregate', table, view, query],
+    meta: figureReads(dataSource),
     enabled: table !== undefined && shared.ready,
     retry: retryFaultsOnly,
     queryFn: () =>
       table === undefined ? Promise.resolve(undefined) : fetchAggregations(table, view, query),
     select: (answer: AggregateAnswer | undefined) => figureOf(answer, aggregate),
+    // The page's data block first (the plan answered this figure); else the
+    // figure the server drew, when it drew one.
+    ...seededQueryOptions(
+      shared.ready ? seedAddress(table, view, query) : undefined,
+      (body: unknown) => body as AggregateAnswer
+    ),
+    ...drawnSeed(aggregate, drawn),
   })
 }
 
@@ -187,15 +221,16 @@ export function useKpiTileFigure(
     readonly aggregate: KpiAggregateConfig
     readonly aggregateRead: boolean
     readonly sparkline: boolean
-    /** The figure the server drew: the tile shows it while its first read is out. */
+    /** The figure the server drew: its first read while fresh, else shown while that is out. */
     readonly drawn?: number | null
+    readonly drawnAt?: number
   }
 ) {
-  // `aggregateRead` is the server's: never for a view-bound tile, save a ratio,
-  // whose two counts the view's own read answers (`resolveKpiAggregateRead`).
-  const { aggregate, aggregateRead } = options
+  // `aggregateRead` is the server's (`resolveKpiAggregateRead`).
+  const { aggregate, aggregateRead, drawn } = options
   const readsRecords = !aggregateRead || options.sparkline
-  const figure = useKpiAggregate(aggregateRead ? source : undefined, aggregate)
+  const seed = { metric: drawn, at: options.drawnAt }
+  const figure = useKpiAggregate(aggregateRead ? source : undefined, aggregate, seed)
   const listed = useKpiRecords(readsRecords ? source : undefined)
   const rows = listed.data?.records ?? []
   const refetchFigure = figure.refetch

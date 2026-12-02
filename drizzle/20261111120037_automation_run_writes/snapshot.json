@@ -1,0 +1,343 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "59b4cfa6-c546-4a66-a8dd-82b9ab714548",
+  "prevIds": [
+    "2af008a7-03d4-421e-845a-b613ed13aa19"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_run_writes"
+      ],
+      "writes": [
+        "s|tbl|system.automation_run_writes",
+        "n|tbl|system.automation_run_writes",
+        "e|tbl|system.automation_run_writes",
+        "n|rel|system.automation_run_writes",
+        "n|type|system.automation_run_writes",
+        "n|rel|system.automation_run_writes_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_run_writes",
+        "automation_run_writes_run_seq_unique"
+      ],
+      "writes": [
+        "s|idx|system.automation_run_writes_run_seq_unique",
+        "n|idx|system.automation_run_writes_run_seq_unique",
+        "e|idx|system.automation_run_writes_run_seq_unique",
+        "n|rel|system.automation_run_writes_run_seq_unique"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_writes",
+        "n|sch|system",
+        "n|col|system.automation_run_writes.run_id",
+        "n|col|system.automation_run_writes.seq"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_run_writes",
+        "automation_run_writes_record_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_run_writes_record_idx",
+        "n|idx|system.automation_run_writes_record_idx",
+        "e|idx|system.automation_run_writes_record_idx",
+        "n|rel|system.automation_run_writes_record_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_writes",
+        "n|sch|system",
+        "n|col|system.automation_run_writes.table_name",
+        "n|col|system.automation_run_writes.record_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "automation_run_writes"
+      ],
+      "writes": [
+        "s|fk|system.automation_run_writes.automation_run_writes_run_id_automation_runs_id_fkey",
+        "n|fk|system.automation_run_writes.automation_run_writes_run_id_automation_runs_id_fkey",
+        "e|fk|system.automation_run_writes.automation_run_writes_run_id_automation_runs_id_fkey",
+        "n|con|system.automation_run_writes.automation_run_writes_run_id_automation_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.automation_run_writes",
+        "n|sch|system",
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_run_writes.run_id",
+        "n|col|system.automation_runs.id",
+        "e|uniqueness|system.automation_runs.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "automation_run_writes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "run_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "seq",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "table_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "previous",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "bytes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "automation_run_writes_run_seq_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "seq",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "automation_run_writes_record_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "record_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "automation_run_writes_run_id_automation_runs_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "run_id"
+        ],
+        "schemaTo": "system",
+        "tableTo": "automation_runs",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_run_writes",
+        "name": "automation_run_writes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

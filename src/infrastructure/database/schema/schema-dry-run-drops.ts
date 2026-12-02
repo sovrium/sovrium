@@ -23,8 +23,8 @@ import {
   storedTableIdentityFor,
 } from '../schema-migration/table-classification'
 import { type TableRenameStep } from '../schema-migration/table-operations'
-import type { PlanOptions, TableChange } from './schema-dry-run'
 import type { TransactionLike } from '../sql/sql-execution'
+import type { PlanOptions, TableChange } from './schema-dry-run'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 

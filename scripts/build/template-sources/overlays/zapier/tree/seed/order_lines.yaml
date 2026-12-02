@@ -1,0 +1,20 @@
+# The lines of the three wholesale orders and of the last web-shop ones, as
+# capture-order writes them
+# when the shop sends its basket: one per article.
+records:
+  - key: l1034a
+    fields: { of_order: '@orders.bc1034', order_ref: BC-1034, sku: NB-A5-DOT, qty: 25 }
+  - key: l1034b
+    fields: { of_order: '@orders.bc1034', order_ref: BC-1034, sku: CARD-KRAFT-10, qty: 15 }
+  - key: l1038a
+    fields: { of_order: '@orders.bc1038', order_ref: BC-1038, sku: PEN-FINE-BLK, qty: 24 }
+  - key: l1043a
+    fields: { of_order: '@orders.bc1043', order_ref: BC-1043, sku: NB-A5-DOT, qty: 10 }
+  - key: l1043b
+    fields: { of_order: '@orders.bc1043', order_ref: BC-1043, sku: PEN-FINE-BLK, qty: 20 }
+  - key: l1044a
+    fields: { of_order: '@orders.bc1044', order_ref: BC-1044, sku: NB-A6-PLAIN, qty: 1 }
+  - key: l1044b
+    fields: { of_order: '@orders.bc1044', order_ref: BC-1044, sku: CARD-KRAFT-10, qty: 1 }
+  - key: l1045a
+    fields: { of_order: '@orders.bc1045', order_ref: BC-1045, sku: PEN-FINE-BLK, qty: 1 }

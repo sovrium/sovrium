@@ -14,18 +14,24 @@ import {
 } from '@/presentation/api/middleware/table'
 import { chainBatchRoutesMethods } from './batch-routes'
 import { chainCalendarFeedReadRoute, chainCalendarFeedTokenRoutes } from './calendar-feed-routes'
+import { serveOutsideTable } from './outside-table-routes'
 import { chainRecordRoutesMethods } from './record-routes'
+import { admitShareRecipients } from './record-share-gate'
+import { chainRecordShareRoutes } from './record-share-routes'
 import { writesRecordLanguage } from './record-write-language'
 import { handleListSpecimenTableRecords } from './specimen-handlers'
 import { gateUnreadableTable } from './table-read-gate'
 import { chainTableRoutesMethods } from './table-routes'
+import { handTriggerSecrets } from './trigger-secrets-gate'
 import { handleCreateUserAccessRecord, handleListUserAccessRecords } from './user-access-handlers'
 import {
   handleDeleteUserAccessRecord,
   handleGetUserAccessRecord,
   handleUpdateUserAccessRecord,
 } from './user-access-record-handlers'
+import { chainViewFeedRoute } from './view-feed-routes'
 import { chainViewRoutesMethods } from './view-routes'
+import type { EmailExportSessionReader } from './export-email-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono, Next } from 'hono'
 
@@ -101,9 +107,16 @@ function guardTableRoutes(honoApp: Hono, app: App): void {
     .use('/api/tables/:tableId', attachRole())
     .use('/api/tables/:tableId/*', validateTable(app))
     .use('/api/tables/:tableId/*', attachRole())
+    // A table whose rows live in an outside database is served by its own doors,
+    // judged by its permission compiler before any statement leaves the engine.
+    .use('/api/tables/:tableId/*', serveOutsideTable(app))
     // An id no key of the table could hold names no record: 404 before any query.
     .use('/api/tables/:tableId/records/:recordId', rejectNonKeyRecordId(app))
     .use('/api/tables/:tableId/records/:recordId/*', rejectNonKeyRecordId(app))
+    // A live share opens its record's read, update and comments, and the
+    // table's list, as one narrow grant: the caller keeps her own identity and
+    // role, and every other door stays by role.
+    .use('/api/tables/:tableId/*', admitShareRecipients(app))
     // A table the caller may not read answers as one that does not exist,
     // before any route or request validator looks at the request.
     .use('/api/tables/:tableId/*', gateUnreadableTable(app))
@@ -116,6 +129,37 @@ function guardTableRoutes(honoApp: Hono, app: App): void {
     // reads it, and read back in the active language (`record-write-language.ts`).
     .use('/api/tables/:tableId/records', writesRecordLanguage(app))
     .use('/api/tables/:tableId/records/*', writesRecordLanguage(app))
+  handWriteTriggerSecrets(honoApp, app)
+}
+
+/** The records API's write routes, each matched by one pattern of its verb. */
+const RECORD_WRITE_ROUTES = {
+  POST: [
+    '/api/tables/:tableId/records',
+    '/api/tables/:tableId/records/batch',
+    '/api/tables/:tableId/records/upsert',
+    '/api/tables/:tableId/records/bulk-delete',
+    '/api/tables/:tableId/records/bulk-update',
+    // `:recordId` also matches the `batch` paths: batch/delete and batch/restore.
+    '/api/tables/:tableId/records/:recordId/update',
+    '/api/tables/:tableId/records/:recordId/delete',
+    '/api/tables/:tableId/records/:recordId/restore',
+  ],
+  // `:recordId` also matches `batch`.
+  PATCH: ['/api/tables/:tableId/records/:recordId'],
+  DELETE: ['/api/tables/:tableId/records/:recordId'],
+} as const
+
+/**
+ * The records API writes a caller makes (create, update, batch, upsert,
+ * deletion to the trash, restore) hand their table's triggers the database
+ * secrets her role reads (`trigger-secrets-gate.ts`). No other route does.
+ */
+function handWriteTriggerSecrets(honoApp: Hono, app: App): void {
+  const hand = handTriggerSecrets(app)
+  Object.entries(RECORD_WRITE_ROUTES).forEach(([verb, paths]) => {
+    honoApp.on(verb, [...paths], hand)
+  })
 }
 
 /**
@@ -134,8 +178,14 @@ function guardTableRoutes(honoApp: Hono, app: App): void {
  *
  * @param honoApp - Hono instance to register the routes on
  * @param app - Application configuration containing table metadata
+ * @param getSession - The router's own session reader, so an emailed view is
+ *   admitted only through a page its sender may open
  */
-export function chainTableRoutes(honoApp: Hono, app: App): void {
+export function chainTableRoutes(
+  honoApp: Hono,
+  app: App,
+  getSession?: EmailExportSessionReader
+): void {
   // Z-2: the `user_access` junction routes go BEFORE `validateTable` (see
   // `chainUserAccessRoutes`).
   chainUserAccessRoutes(honoApp, app)
@@ -158,13 +208,18 @@ export function chainTableRoutes(honoApp: Hono, app: App): void {
   // path is its credential, checked by the route, so it is registered ahead
   // of the table middleware (see `calendar-feed-routes.ts`).
   chainCalendarFeedReadRoute(honoApp, app)
+  // A spreadsheet reads a view's feed the same way: the key in its address is
+  // its credential, checked by the route (see `view-feed-routes.ts`).
+  chainViewFeedRoute(honoApp, app)
+  // A record's shares judge their caller themselves (see `record-share-routes.ts`).
+  chainRecordShareRoutes(honoApp, app)
 
   guardTableRoutes(honoApp, app)
 
   // Route registration order matters for Hono's router: more specific routes
   // (batch/restore) are registered BEFORE parameterized ones (:recordId/restore).
   chainCalendarFeedTokenRoutes(honoApp, app)
-  chainTableRoutesMethods(honoApp, app)
+  chainTableRoutesMethods(honoApp, app, getSession)
   chainBatchRoutesMethods(honoApp, app)
   chainRecordRoutesMethods(honoApp, app)
   chainViewRoutesMethods(honoApp, app)

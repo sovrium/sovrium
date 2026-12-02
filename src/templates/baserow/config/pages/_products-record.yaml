@@ -1,0 +1,19 @@
+# One product opened in place, wide enough to read every field at once,
+# label above value, then the movements that link to it, its activity and
+# its comments. Save writes it back; an admin also finds Delete under More
+# actions. `?record=<id>` opens it directly, and `?record=new` (or the
+# toolbar's New button) opens it empty to add one.
+type: sheet
+id: products-record
+# Titled by the product's name, the word people say, rather than its SKU.
+props:
+  title: $record.name
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: products
+# Previous and Next step through the records of the grid it was opened from,
+# in the grid's order and filter, so a stocktake walks the list without
+# closing the sheet.
+navigation:
+  siblings: true

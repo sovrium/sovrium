@@ -44,18 +44,22 @@ import {
   filterFieldNames,
   findViewByKey,
   sortFieldNames,
-  viewGroupByParam,
+  viewGroupByServedTo,
 } from '@/domain/models/app/tables/views/view-read-service'
+import { readPasswordsForViewRead } from '@/presentation/api/middleware/read-password-unlocks'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { respondWith, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateAggregateParam } from './field-permission-validation'
+import { keptRead } from './kept-read'
 import { parseFilter } from './list-records-filter'
 import { buildSearchFilter } from './list-records-search'
 import { validatePaginationParams } from './pagination-validation'
 import { parseListRecordsParams } from './param-parsers'
+import { unreadOnViewList } from './read-state-handlers'
 import { guardForTable, resolveAccessRolesFor } from './row-level-guard'
 import { buildListFilter, mergeFilters } from './row-level-read-helpers'
-import { validateSortPermission } from './sort-validation'
+import { validateSortPermission, withoutMaskedSorts } from './sort-validation'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -177,7 +181,8 @@ function prepareViewQuery(
     ok: true,
     query: {
       filter: mergeFilters(filter, search),
-      sort: params.sort,
+      // A sort by a field she reads masked orders nothing for her, as on the list.
+      sort: withoutMaskedSorts(params.sort, app, tableName, { role: userRole, groups: userGroups }),
       fields: params.fields,
       limit: params.limit,
       offset: params.offset,
@@ -206,6 +211,7 @@ function prepareForAdmittedCaller(
     groups: userGroups,
     accessRoles: input.accessRoles,
     anonymous: isGuestSession(session?.userId),
+    unlockedReadPasswords: readPasswordsForViewRead(c, app),
   }
   if (table === undefined || view === undefined || !viewReadAdmits(app, table, view, caller)) {
     return undefined
@@ -244,18 +250,14 @@ const withRowLevelScope = (app: App, c: Context, query: ViewRecordsQuery) => {
  * on a grouped view, zeroed `aggregations` and a ratio of nothing — so a
  * grouped grid or a KPI reads it as it reads any empty page.
  */
-const emptyViewAnswer = (
-  c: Context,
-  query: ViewRecordsQuery,
-  view: TableView | undefined
-): Response =>
+const emptyViewAnswer = (c: Context, query: ViewRecordsQuery, grouped: boolean): Response =>
   shapedJson(
     c,
     {
       records: [],
       pagination: { total: 0, limit: query.limit ?? DEFAULT_PAGE_SIZE, offset: query.offset ?? 0 },
       ...(query.aggregate !== undefined && { aggregations: emptyAggregations(query.aggregate) }),
-      ...(viewGroupByParam(view?.groupBy) !== undefined && { groups: [] }),
+      ...(grouped && { groups: [] }),
       ...(query.ratio !== undefined && { ratio: { numerator: 0, denominator: 0, percent: null } }),
     },
     emptyViewRecordsResponseSchema
@@ -269,30 +271,40 @@ const emptyViewAnswer = (
 const scopedQueryOrEmpty = (
   c: Context,
   app: App,
-  input: { readonly prepared: PreparedViewQuery | undefined; readonly view: TableView | undefined }
+  input: { readonly prepared: PreparedViewQuery | undefined; readonly grouped: boolean }
 ) => {
-  const { prepared, view } = input
+  const { prepared, grouped } = input
   if (prepared?.ok !== true) return Effect.undefined
   return Effect.map(
     withRowLevelScope(app, c, prepared.query),
     (scoped): ViewRecordsQuery | Response =>
-      scoped === 'empty' ? emptyViewAnswer(c, prepared.query, view) : scoped
+      scoped === 'empty' ? emptyViewAnswer(c, prepared.query, grouped) : scoped
   )
 }
 
-export function handleListViewRecords(c: Context, app: App) {
+export const handleListViewRecords = (c: Context, app: App) =>
+  keptRead(c, app, 'page', () => listViewRecords(c, app))
+
+function listViewRecords(c: Context, app: App) {
   return runHandlerEffect(
     c,
     Effect.gen(function* () {
-      const { session, tableId, userRole, userGroups } = getTableContext(c)
+      const { session, tableId, tableName, userRole, userGroups } = getTableContext(c)
       const viewId = c.req.param('viewId') ?? ''
       const table = findTableByIdOrName(app.tables, tableId)
       const accessRoles = yield* resolveAccessRolesFor(session, table === undefined ? [] : [table])
       const prepared = prepareForAdmittedCaller(c, app, { viewId, accessRoles })
       if (prepared?.ok === false) return prepared.response
+      const view = findViewByKey(table?.views, viewId)
       const query = yield* scopedQueryOrEmpty(c, app, {
         prepared,
-        view: findViewByKey(table?.views, viewId),
+        // A view grouped by a field she may not read answers her empty page ungrouped too.
+        grouped:
+          table !== undefined &&
+          viewGroupByServedTo(app, table.name, view?.groupBy, {
+            role: userRole,
+            groups: userGroups,
+          }) !== undefined,
       })
       if (query instanceof Response) return query
 
@@ -305,10 +317,13 @@ export function handleListViewRecords(c: Context, app: App) {
           userRole,
           userGroups,
           accessRoles,
+          unlockedReadPasswords: readPasswordsForViewRead(c, app),
           session,
           ...(query !== undefined && { query }),
-          origin: new URL(c.req.url).origin,
-        }),
+          origin: resolveRequestBaseUrl(c),
+          // The view route is a records API read: a reviewed field's proposal text may be carried.
+          withProposals: true,
+        }).pipe(unreadOnViewList({ c, app, tableName })),
         getViewRecordsResponseSchema
       )
     })

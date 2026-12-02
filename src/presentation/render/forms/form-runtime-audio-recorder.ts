@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { FORM_AUDIO_RECORDER_MARK } from '@/presentation/design/runtime-ready-marks'
+
 /**
  * Inline JS source for the `recordAudio` recorder of the standalone form
  * runtime, concatenated into the IIFE right after the file-input fragment
@@ -102,8 +104,11 @@ export const FORM_RUNTIME_AUDIO_RECORDER_SCRIPT = `
       var stopBtn = document.createElement('button')
       stopBtn.type = 'button'
       // The Stop button wears the Record button's button recipe (rendered on
-      // the server), with its own marker class in place of the Record one.
+      // the server), with its own marker class in place of the Record one, and
+      // names the same button anatomy, so a scaled ladder sizes both alike.
       stopBtn.className = recordBtn.className.replace('form-audio-record', 'form-audio-stop')
+      stopBtn.setAttribute('data-slot', recordBtn.getAttribute('data-slot') || 'button')
+      stopBtn.setAttribute('data-size', recordBtn.getAttribute('data-size') || 'sm')
       stopBtn.setAttribute('data-testid', 'stop-recording-' + name)
       stopBtn.textContent = S['form.stopRecording'] || 'Stop recording'
       stopBtn.addEventListener('click', finish)
@@ -159,5 +164,14 @@ export const FORM_RUNTIME_AUDIO_RECORDER_SCRIPT = `
       )
     })
   }
-  form.querySelectorAll('[data-form-audio-recorder]').forEach(bindAudioRecorder)
+  // Each recorder is bound once, as it arrives: a later step of a multi-step
+  // form brings its audio question after the page has loaded.
+  function bindAudioRecorders() {
+    form.querySelectorAll('[data-form-audio-recorder]').forEach(function (host) {
+      if (host.hasAttribute('${FORM_AUDIO_RECORDER_MARK}')) return
+      host.setAttribute('${FORM_AUDIO_RECORDER_MARK}', '')
+      bindAudioRecorder(host)
+    })
+  }
+  bindAudioRecorders()
 `

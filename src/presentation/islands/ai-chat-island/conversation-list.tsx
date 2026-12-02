@@ -126,6 +126,8 @@ export function ConversationSwitcher({
       className="relative flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1"
     >
       <button
+        data-slot="button"
+        data-size="sm"
         ref={triggerRef}
         type="button"
         data-testid="chat-conversations-trigger"
@@ -180,6 +182,8 @@ function ListNote({
       >
         <span className={NOTE}>{labels.failed}</span>
         <button
+          data-slot="button"
+          data-size="sm"
           type="button"
           onClick={onRetry}
           className={`${QUIET} ms-auto`}

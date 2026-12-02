@@ -1,0 +1,91 @@
+# The languages the waitlist is offered in. English is the default; a
+# visitor whose browser asks for German, or who picks it, reads the waitlist
+# in German. The team's own pages stay in English.
+#
+# Each `$t:` key in a form or a page is looked up here. A key missing in
+# German falls back to English, and a form's own words (Next, Previous,
+# "This field is required") come in German from Sovrium itself.
+default: en
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: de, locale: de-DE, label: Deutsch }
+translations:
+  en:
+    # Sovrium's button on a form that can be saved and finished later.
+    sovrium.form.saveForLater: Save and finish later
+    waitlist.title: Join the Lumen Labs waitlist
+    waitlist.description: Lumen Labs turns your team's numbers into a weekly report. Tell us a little about your team and we will invite you as seats open up.
+    waitlist.submit: Join the waitlist
+    waitlist.name: Your name
+    waitlist.workEmail: Work email
+    waitlist.company: Company
+    waitlist.website: Company website
+    waitlist.phone: Phone (optional)
+    waitlist.phoneHelp: Country code first, as in +44 20 7946 0958.
+    waitlist.teamSize: How many people work at {{company|your company}}?
+    waitlist.rollout: When would you roll it out to the whole team?
+    waitlist.useCases: What will you use it for?
+    waitlist.pickAny: Pick as many as apply.
+    waitlist.seats: How many seats would you need?
+    waitlist.firstWave: Seats in your first wave
+    waitlist.startDate: When would you like to start?
+    waitlist.toolsToday: What does your team use today?
+    waitlist.gridPlanning: Planning releases
+    waitlist.gridBugs: Tracking bugs
+    waitlist.gridRoadmap: Sharing the roadmap
+    waitlist.gridSpreadsheet: A spreadsheet
+    waitlist.gridOtherTool: Another tool
+    waitlist.gridNothing: Nothing yet
+    waitlist.videoTitle: A short look at a Lumen Labs weekly report, its figures filling in week by week
+    waitlist.ranking: Rank the launch features, the one you want most on top
+    waitlist.rankingHelp: Move them with the arrows, or tick Keep this order.
+    waitlist.sampleReport: A sample of the report you send today (optional)
+    waitlist.sampleReportHelp: A PDF or a picture, 10 MB at most. We use it to set up your first report.
+    waitlist.heardFrom: How did you hear about us?
+    waitlist.nps: How likely are you to recommend Lumen Labs to a friend?
+    waitlist.notes: Anything we should know about your team?
+    waitlist.signLabel: Sign the beta terms (optional)
+    waitlist.signStatement: I agree to try Lumen Labs as a beta, knowing features may change and data may be reset before launch.
+    waitlist.consent: You may email me about the launch and my invite
+    waitlist.doneTitle: You are on the list
+    waitlist.doneButton: Read the launch note
+    waitlist.doneMessage: We open seats in waves and invite the teams that fit each one first. Watch your inbox for your invite.
+  de:
+    sovrium.form.saveForLater: Speichern und später fortsetzen
+    waitlist.title: Auf die Warteliste von Lumen Labs
+    waitlist.description: Lumen Labs macht aus den Zahlen deines Teams jede Woche einen Bericht. Erzähl uns kurz von deinem Team, und wir laden dich ein, sobald Plätze frei sind.
+    waitlist.submit: Auf die Warteliste
+    waitlist.name: Dein Name
+    waitlist.workEmail: Geschäftliche E-Mail
+    waitlist.company: Firma
+    waitlist.website: Website der Firma
+    waitlist.phone: Telefon (optional)
+    waitlist.phoneHelp: Mit Ländervorwahl, etwa +49 30 901820.
+    waitlist.teamSize: Wie viele Menschen arbeiten bei {{company|deiner Firma}}?
+    waitlist.rollout: Wann würdet ihr es im ganzen Team einführen?
+    waitlist.useCases: Wofür wirst du es nutzen?
+    waitlist.pickAny: Wähle alles, was passt.
+    waitlist.seats: Wie viele Plätze bräuchtest du?
+    waitlist.firstWave: Plätze in deiner ersten Welle
+    waitlist.startDate: Wann möchtest du anfangen?
+    waitlist.toolsToday: Was nutzt dein Team heute?
+    waitlist.gridPlanning: Releases planen
+    waitlist.gridBugs: Fehler verfolgen
+    waitlist.gridRoadmap: Die Roadmap teilen
+    waitlist.gridSpreadsheet: Eine Tabelle
+    waitlist.gridOtherTool: Ein anderes Tool
+    waitlist.gridNothing: Noch nichts
+    waitlist.videoTitle: Ein kurzer Blick auf einen Wochenbericht von Lumen Labs, dessen Zahlen sich Woche für Woche füllen
+    waitlist.ranking: Sortiere die Funktionen zum Start, die wichtigste oben
+    waitlist.rankingHelp: Verschiebe sie mit den Pfeilen oder behalte die Reihenfolge.
+    waitlist.sampleReport: Ein Beispiel des Berichts, den du heute verschickst (optional)
+    waitlist.sampleReportHelp: Ein PDF oder ein Bild, höchstens 10 MB. Wir richten damit deinen ersten Bericht ein.
+    waitlist.heardFrom: Wie hast du von uns erfahren?
+    waitlist.nps: Wie wahrscheinlich empfiehlst du Lumen Labs weiter?
+    waitlist.notes: Sollten wir noch etwas über dein Team wissen?
+    waitlist.signLabel: Die Beta-Bedingungen unterschreiben (optional)
+    waitlist.signStatement: Ich teste Lumen Labs als Beta und weiß, dass sich Funktionen ändern und Daten vor dem Start zurückgesetzt werden können.
+    waitlist.consent: Ihr dürft mir zum Start und zu meiner Einladung schreiben
+    waitlist.doneTitle: Du stehst auf der Liste
+    waitlist.doneButton: Zur Startnotiz
+    waitlist.doneMessage: Wir vergeben Plätze in Wellen und laden zuerst die Teams ein, die zur jeweiligen Welle passen. Achte auf dein Postfach.

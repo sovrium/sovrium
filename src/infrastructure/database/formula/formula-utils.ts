@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { SQL_RESERVED_KEYWORDS } from '@/domain/kernel/sql/sql-reserved-keywords'
+import { formulasComputedAtRead } from '@/domain/models/app/tables/formula-clock-notice-service'
 import { castDivisionOperands } from './formula-numeric-cast'
 import { translatePortableFunctions } from './formula-portable-functions'
 import { formulaIsStableOnPostgres } from './formula-postgres-stability'
@@ -205,37 +206,7 @@ export const formulaReferencesViewOnlyField = (
  */
 export const getViewComputedFormulaFields = (
   allFields: readonly { name: string; type: string }[]
-): ReadonlySet<string> => {
-  const formulaFields = allFields.filter(
-    (f): f is { name: string; type: string; formula: string } =>
-      f.type === 'formula' &&
-      'formula' in f &&
-      typeof (f as { formula?: string }).formula === 'string'
-  )
-
-  if (formulaFields.length === 0) return new Set()
-
-  // Seed: formulas that directly reference a view-only (rollup/lookup/count) field.
-  const directlyViewComputed = new Set(
-    formulaFields
-      .filter((f) => formulaReferencesViewOnlyField(f.formula, allFields))
-      .map((f) => f.name)
-  )
-
-  // Fixed-point: add any formula that references an already-view-computed formula.
-  const expand = (current: ReadonlySet<string>): ReadonlySet<string> => {
-    const next = formulaFields.reduce((acc, f) => {
-      if (acc.has(f.name)) return acc
-      const referencesViewComputed = formulaFields.some(
-        (other) => acc.has(other.name) && formulaReferencesField(f.formula, other.name)
-      )
-      return referencesViewComputed ? new Set([...acc, f.name]) : acc
-    }, current)
-    return next.size === current.size ? next : expand(next)
-  }
-
-  return expand(directlyViewComputed)
-}
+): ReadonlySet<string> => formulasComputedAtRead(allFields)
 
 /**
  * Check whether a single field is a view-computed formula (transitively

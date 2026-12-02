@@ -26,10 +26,10 @@
  *     candidate list is the union of:
  *       1. CORE_CSS_CANDIDATES — the classes every page needs, scanned from
  *          the Sovrium source tree at build time — plus the classes of each
- *          COMPONENT_CSS_GROUPS entry attributed to a component type the app
- *          declares (`resolveNativeFreeCandidates`). The whole BUILTIN set
- *          goes only to the operator console and to a config whose types
- *          cannot be read.
+ *          COMPONENT_CSS_GROUPS entry attributed to a component type or page
+ *          feature the app declares (`resolveNativeFreeCandidates`). The
+ *          whole BUILTIN set goes only to the operator console and to a
+ *          config whose types cannot be read.
  *       2. classes authored in the operator's app config (`className` props).
  *   - `Polyfills.All` reproduces lightningcss's `@property` / `color-mix()`
  *     lowering in pure JS.
@@ -45,7 +45,10 @@ import {
   componentClassesCandidates,
   designComponentClassCandidates,
 } from '@/domain/models/app/design/components'
+import { validateFormClassList } from '@/domain/models/app/forms/classes'
 import { collectDeclaredComponentTypes } from '@/domain/models/app/pages/declared-component-types'
+import { responsiveClassCandidates } from '@/domain/models/app/pages/responsive-service'
+import { declaredFeatureCssTypes } from '@/infrastructure/css/feature-css-types'
 import {
   BUILTIN_CSS_CANDIDATES,
   COMPONENT_CSS_GROUPS,
@@ -54,7 +57,7 @@ import {
   TAILWIND_INDEX_CSS,
   TW_ANIMATE_CSS,
 } from '@/infrastructure/css/generated-css-assets.generated'
-import { logDebug } from '@/infrastructure/logging/logger'
+import { logDebug, logError } from '@/infrastructure/logging/logger'
 import type { App } from '@/domain/models/app'
 import type { CompiledCSS } from '@/infrastructure/css/cache/css-cache-service'
 import type * as Tailwind from 'tailwindcss'
@@ -174,6 +177,17 @@ const collectClassStrings = (node: unknown): readonly string[] => {
 }
 
 /**
+ * Whether a harvested token may reach the engine: only when the class rule
+ * accepts it, through the form class rule, the widest any class list has
+ * (`validateFormClassList`, never a copy). The harvest reads `className` and
+ * `class` at any depth, including places no class schema governs, and an app
+ * reaching the compiler may not have been decoded; a token the rule refuses is
+ * dropped here whatever key it came from, so it can neither end the candidate
+ * list nor add a rule. Nothing is drawn in its place.
+ */
+const isOfferedToEngine = (token: string): boolean => validateFormClassList(token) === true
+
+/**
  * Every class an app contributes beyond the build-time scan: the `className` /
  * `class` props authored anywhere in the config, PLUS `design.components`.
  *
@@ -189,12 +203,17 @@ const collectClassStrings = (node: unknown): readonly string[] => {
  * vocabulary in the domain so the harvest and the renderer cannot drift. The
  * per-instance `classes` keys (a node's own, a markdown page's) have the same
  * shape and the same blind spot, so `componentClassesCandidates` walks them.
+ * The `responsive` blocks are the third: the renderer composes their
+ * visibility and breakpoint-prefixed classes at run time, so
+ * `responsiveClassCandidates` offers them.
  */
-export const collectAppCandidates = (app?: App): readonly string[] => [
-  ...collectClassStrings(app),
-  ...designComponentClassCandidates(app?.design?.components),
-  ...componentClassesCandidates(app),
-]
+export const collectAppCandidates = (app?: App): readonly string[] =>
+  [
+    ...collectClassStrings(app),
+    ...designComponentClassCandidates(app?.design?.components),
+    ...componentClassesCandidates(app),
+    ...responsiveClassCandidates(app),
+  ].filter(isOfferedToEngine)
 
 /** Sorted and deduplicated — the engine's `build()` is order-sensitive. */
 const sortedUnion = (...lists: readonly (readonly string[])[]): readonly string[] =>
@@ -216,16 +235,35 @@ const narrowedCandidates = (app: App, declared: ReadonlySet<string>): readonly s
     collectAppCandidates(app)
   )
 
-/**
- * The declared types, with `form` added when the app declares `forms`: a form
- * is drawn on its own hosted page or inside a dialog with no `form` component
- * on any page, and the form-field controls it mounts ride the `form` group.
- */
-const withHostedForms = (app: App): ReadonlySet<string> | 'all' => {
-  const declared = collectDeclaredComponentTypes(app)
-  if (declared === 'all' || (app.forms ?? []).length === 0) return declared
-  return new Set([...declared, 'form'])
+/** The two config readers the candidate resolution depends on — a seam for its test. */
+export interface DeclaredTypeReaders {
+  readonly componentTypes: (app: App) => ReadonlySet<string> | 'all'
+  readonly featureTypes: (app: App) => ReadonlySet<string>
 }
+
+const DEFAULT_READERS: DeclaredTypeReaders = {
+  componentTypes: collectDeclaredComponentTypes,
+  featureTypes: declaredFeatureCssTypes,
+}
+
+/**
+ * The declared types, widened by the feature pseudo-types
+ * ({@link declaredFeatureCssTypes}): a markdown article, a presence indicator,
+ * a consent banner and a hosted form are switched on by a config key, never by
+ * a component node, so no type walk sees them. A hosted form no longer widens
+ * to the whole `form` component type: the islands its own markup mounts
+ * (`form-field`, `select`, `radio-group`, `signature-pad-form`) are walked with
+ * `page:forms` and its parts ([internal ref] Amendment 3).
+ */
+const withPageFeatures = (app: App, readers: DeclaredTypeReaders): ReadonlySet<string> | 'all' => {
+  const declared = readers.componentTypes(app)
+  if (declared === 'all') return declared
+  return new Set([...declared, ...readers.featureTypes(app)])
+}
+
+/** The whole built-in set plus the app's own classes: more CSS, never less. */
+const builtinCandidatesFor = (app: App): readonly string[] =>
+  sortedUnion(BUILTIN_CSS_CANDIDATES, collectAppCandidates(app))
 
 /**
  * Per-`App`-instance memo of {@link resolveNativeFreeCandidates}. The resolver
@@ -234,68 +272,76 @@ const withHostedForms = (app: App): ReadonlySet<string> | 'all' => {
  */
 const candidatesByApp = new WeakMap<App, readonly string[]>()
 
+/** The generic, app-free candidate list, computed once per process. */
+let genericCandidates: readonly string[] | undefined
+
+/**
+ * The candidate list of `app`, uncached, with the config readers injectable.
+ *
+ * A failure while reading the declared types is not a reason to serve a page
+ * unstyled: it is logged with its cause and answered with the whole built-in
+ * set, the larger output.
+ *
+ * Exported for its co-located test; production code calls
+ * {@link resolveNativeFreeCandidates}.
+ */
+export const resolveCandidatesWith = (
+  app: App,
+  readers: DeclaredTypeReaders
+): readonly string[] => {
+  if (isOperatorConsoleApp(app)) return builtinCandidatesFor(app)
+  try {
+    const declared = withPageFeatures(app, readers)
+    return declared === 'all' ? builtinCandidatesFor(app) : narrowedCandidates(app, declared)
+  } catch (error) {
+    // Swallowed on purpose: the stylesheet falls back to the whole built-in
+    // set, so every page stays styled while the cause is reported.
+    logError(
+      '[CSS] Could not read the component types this app declares; ' +
+        'serving the whole built-in stylesheet instead.',
+      error
+    )
+    return builtinCandidatesFor(app)
+  }
+}
+
 /**
  * Resolve the candidate list for native-free compilation.
  *
- * No app is the generic, app-free compile — the whole built-in set, which the
- * test fleet's shared pre-compiled file is built from and must stay a superset
- * of every narrowed set. The operator console is served the whole set too,
- * before any walk: its surfaces are fresh `App`s per request, and its pages
- * are the console's own, not something a type walk should narrow. Every other
- * app gets the core set plus the groups of the types it declares (see
- * `collectDeclaredComponentTypes`), falling back to the whole set when a type
- * cannot be read from the config. The app's own authored classes are always
- * included.
+ * No app is the generic, app-free compile — the core set alone, the
+ * stylesheet of a config that declares no component type. The test fleet's
+ * shared pre-compiled file is built from it, and it is served only to an app
+ * whose own compile key equals the generic one. The operator console is served
+ * the whole built-in set, before any walk: its surfaces are fresh `App`s per
+ * request, and its pages are the console's own, not something a type walk
+ * should narrow. Every other app gets the core set plus the groups of the
+ * types and page features it declares (see `collectDeclaredComponentTypes` and
+ * `declaredFeatureCssTypes`), falling back to the whole set when a type cannot
+ * be read from the config. The app's own authored classes are always included.
  */
 export const resolveNativeFreeCandidates = (app?: App): readonly string[] => {
-  if (app === undefined) return BUILTIN_CSS_CANDIDATES
+  if (app === undefined) return (genericCandidates ??= sortedUnion(CORE_CSS_CANDIDATES))
   const cached = candidatesByApp.get(app)
   if (cached !== undefined) return cached
-  const declared = isOperatorConsoleApp(app) ? 'all' : withHostedForms(app)
-  const resolved =
-    declared === 'all'
-      ? sortedUnion(BUILTIN_CSS_CANDIDATES, collectAppCandidates(app))
-      : narrowedCandidates(app, declared)
+  const resolved = resolveCandidatesWith(app, DEFAULT_READERS)
   candidatesByApp.set(app, resolved)
   return resolved
 }
 
 /**
- * Whether the app authors any utility class NOT already covered by the
- * build-time `BUILTIN_CSS_CANDIDATES` scan.
- *
- * The default-theme pre-compiled CSS (`compileCSSRaw()` with no app) is built
- * from the builtin candidate set ONLY. Serving that file for a themeless app is
- * sound *only* when the app contributes no extra candidates — otherwise classes
- * the app uses but the builtin scan never saw (e.g. `max-w-6xl` or an arbitrary
- * `grid-cols-[…]` authored in a test/operator fixture, which the scan excludes
- * because it only covers `src`, the templates and the console included) are silently dropped from the served
- * CSS, breaking layout. When this returns `true`, callers MUST compile per-app
- * instead of reusing the pre-compiled file.
+ * Compile `sourceCSS` with Tailwind v4's pure-JS engine over `candidates`,
+ * resolved inside the effect so a resolver failure is a compile failure.
  */
-export const appAddsCandidatesBeyondBuiltin = (app?: App): boolean => {
-  const builtin = new Set<string>(BUILTIN_CSS_CANDIDATES)
-  return collectAppCandidates(app).some((token) => !builtin.has(token))
-}
-
-/**
- * Compile theme-aware source CSS using Tailwind v4's pure-JS engine, with no
- * native addons. Intended for use inside the compiled standalone binary.
- *
- * @param sourceCSS - The theme-aware source CSS from `buildSourceCSS(theme)`.
- * @param app - The app config; its `className` props widen the candidate set.
- * @returns An Effect yielding the compiled CSS, or a `CSSCompilationError`.
- */
-export const compileCSSNativeFree = (
+const compileWithCandidates = (
   sourceCSS: string,
-  app?: App
+  resolveCandidates: () => readonly string[]
 ): Effect.Effect<CompiledCSS, CSSCompilationError> =>
   Effect.tryPromise({
     try: async () => {
       // Loaded by the first compile, never at start: a start served from a
       // precompiled stylesheet never needs the engine. Literal for the binary.
       const { compile } = await import('tailwindcss')
-      const candidates = resolveNativeFreeCandidates(app)
+      const candidates = resolveCandidates()
       logDebug(`[CSS] Native-free compile — ${candidates.length} candidates`)
       const compiled = await compile(sourceCSS, {
         base: '/',
@@ -313,3 +359,34 @@ export const compileCSSNativeFree = (
     },
     catch: (error) => new CSSCompilationError(error),
   })
+
+/**
+ * Compile theme-aware source CSS using Tailwind v4's pure-JS engine, with no
+ * native addons. Intended for use inside the compiled standalone binary.
+ *
+ * @param sourceCSS - The theme-aware source CSS from `buildSourceCSS(theme)`.
+ * @param app - The app config; its `className` props widen the candidate set.
+ * @returns An Effect yielding the compiled CSS, or a `CSSCompilationError`.
+ */
+export const compileCSSNativeFree = (
+  sourceCSS: string,
+  app?: App
+): Effect.Effect<CompiledCSS, CSSCompilationError> =>
+  compileWithCandidates(sourceCSS, () => resolveNativeFreeCandidates(app))
+
+/**
+ * Compile `sourceCSS` over the WHOLE built-in candidate set — every class the
+ * engine's own components can render, whatever an app declares.
+ *
+ * No page is served this stylesheet: an app gets the narrowed list of
+ * {@link resolveNativeFreeCandidates}, and "no app" means the core set alone.
+ * It exists for callers that need the full corpus as a reference, such as a
+ * coverage check asking whether a rendered class has any rule at all.
+ *
+ * @param sourceCSS - The theme-aware source CSS from `buildSourceCSS(theme)`.
+ * @returns An Effect yielding the compiled CSS, or a `CSSCompilationError`.
+ */
+export const compileBuiltinCSSNativeFree = (
+  sourceCSS: string
+): Effect.Effect<CompiledCSS, CSSCompilationError> =>
+  compileWithCandidates(sourceCSS, () => BUILTIN_CSS_CANDIDATES)

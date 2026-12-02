@@ -252,7 +252,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               content: '$title',
               element: 'p',
               props: {
-                className: 'text-foreground text-md font-semibold',
+                className: 'text-foreground text-sm font-semibold',
               },
               type: 'text',
             },
@@ -383,11 +383,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         {
           children: [
             {
-              clientSideNavigation: false,
               collapsible: 'icon',
               drawer: {
                 below: 'md',
                 label: '$t:admin.shell.openMenu',
+                showLabel: true,
               },
               footer: [
                 {
@@ -568,7 +568,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   ],
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       activeMatch: 'prefix',
@@ -631,7 +631,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       activeMatch: 'prefix',
@@ -703,7 +703,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       activeMatch: 'prefix',
@@ -738,7 +738,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       activeMatch: 'prefix',
@@ -763,7 +763,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       badge: {
@@ -817,7 +817,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       href: '/api',
@@ -849,7 +849,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   landmark: '$t:admin.nav.landmark.console',
                 },
                 {
-                  headingLevel: 2,
+                  collapsible: true,
                   items: [
                     {
                       href: '/design-system',
@@ -976,18 +976,18 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   ],
                   props: {
                     className:
-                      'flex h-12 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0',
+                      'flex h-8 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0',
                     href: '/',
                   },
                   type: 'link',
                 },
               ],
               props: {
-                className: '[--sidebar-trigger-top:0.625rem]',
+                className:
+                  '[--sidebar-trigger-top:0.625rem] [&_[data-slot=sidebar-group-label]>[data-slot=collapsible-trigger]]:self-stretch',
                 'data-testid': 'admin-sidebar',
               },
               railHandle: true,
-              trackNavigation: true,
               trigger: {
                 label: '$t:admin.shell.toggleSidebar',
               },
@@ -1000,7 +1000,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   element: 'header',
                   props: {
                     className:
-                      '@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background pr-4 pl-11',
+                      '@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background [&_[data-slot=breadcrumb-link]]:leading-6 pr-4 pl-11 max-md:pl-24',
                     'data-testid': 'design-system-topbar',
                   },
                   type: 'container',
@@ -1358,7 +1358,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               content: '$t:admin.shell.search',
               element: 'span',
               props: {
-                className: 'sr-only @2xl:hidden',
+                className: '@2xl:hidden',
               },
               type: 'text',
             },
@@ -1382,7 +1382,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           props: {
             'aria-keyshortcuts': 'Meta+K',
             className:
-              'relative size-8 shrink-0 justify-center gap-2 rounded-md px-0 text-sm font-normal text-muted-foreground shadow-none @2xl:w-56 @2xl:justify-start @2xl:px-2',
+              'relative h-8 shrink-0 justify-center gap-2 rounded-md px-3 text-sm font-normal text-muted-foreground shadow-none @2xl:w-56 @2xl:justify-start @2xl:px-2',
             'data-command-palette-trigger': 'true',
             type: 'button',
           },
@@ -1504,7 +1504,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           content: '$content',
           element: 'h1',
           props: {
-            className: 'text-2xl font-semibold tracking-tight',
+            className: 'text-xl font-semibold tracking-tight md:text-2xl',
             'data-design-kit-type': 'text',
           },
           type: 'text',
@@ -1650,6 +1650,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
       phoneLayout: '$phoneLayout',
       props: {
         'aria-label': '$ariaLabel',
+        className: '[&_[data-slot=data-table-pagination][data-row-total="0"]]:hidden',
         id: '$id',
       },
       render: 'transparent',
@@ -1818,7 +1819,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         {
           children: [
             {
-              children: [
+              menuItems: [
                 {
                   action: {
                     filename: '$param.table.csv',
@@ -1830,35 +1831,26 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     channel: 'records-filter',
                     state: 'failed',
                   },
+                  hiddenWhenRead: {
+                    channel: 'records-filter',
+                    state: ['loading', 'empty'],
+                  },
                   label: '$t:admin.tables.export',
-                  size: 'sm',
-                  type: 'button',
-                  variant: 'outline',
+                },
+                {
+                  action: {
+                    action: 'openImport',
+                    table: '$param.table',
+                  },
+                  disabledWhenRead: {
+                    channel: 'records-filter',
+                    state: 'failed',
+                  },
+                  label: '$t:admin.tables.import',
                 },
               ],
-              dataSource: {
-                limit: 1,
-                table: '$param.table',
-              },
-              element: 'div',
-              props: {
-                className: 'contents [&>li]:list-none',
-              },
-              type: 'container',
-            },
-            {
-              action: {
-                action: 'openImport',
-                table: '$param.table',
-              },
-              disabledWhenRead: {
-                channel: 'records-filter',
-                state: 'failed',
-              },
-              label: '$t:admin.tables.import',
-              size: 'sm',
-              type: 'button',
-              variant: 'outline',
+              triggerLabel: '$t:admin.common.more',
+              type: 'dropdown-menu',
             },
             {
               action: {
@@ -1870,7 +1862,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 state: 'failed',
               },
               label: '$t:admin.common.newRecord',
-              size: 'sm',
               type: 'button',
               variant: 'default',
               visibility: {
@@ -1880,7 +1871,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           ],
           element: 'div',
           props: {
-            className: 'flex items-center gap-2 sm:ml-auto',
+            className: 'flex flex-wrap items-center gap-2 sm:ml-auto',
           },
           type: 'container',
         },
@@ -1903,7 +1894,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               content: '$t:admin.nav.overview',
               element: 'h1',
               props: {
-                className: 'text-2xl font-semibold tracking-tight',
+                className: 'text-xl md:text-2xl font-semibold tracking-tight',
                 'data-testid': 'welcome-greeting',
               },
               type: 'text',
@@ -2034,7 +2025,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.failedRuns.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/runs',
                               },
                               type: 'link',
@@ -2113,7 +2104,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.variablesUnset.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/env',
                               },
                               type: 'link',
@@ -2191,7 +2182,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.tokensExpired.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/connections',
                               },
                               type: 'link',
@@ -2270,7 +2261,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.invitationsPending.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/users',
                               },
                               type: 'link',
@@ -2348,7 +2339,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.recentSubmissions.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/submissions',
                               },
                               type: 'link',
@@ -2427,7 +2418,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.welcome.pulse.findingsCount.action',
                               props: {
                                 className:
-                                  'inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
+                                  'inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted max-sm:ml-7',
                                 href: '/organisation?tab=map',
                               },
                               type: 'link',
@@ -2558,7 +2549,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   content: 'Sovrium $app.engineVersion',
                                   props: {
                                     className:
-                                      'min-w-0 truncate font-medium text-foreground underline-offset-4 hover:underline',
+                                      '-my-0.5 inline-flex min-h-6 min-w-0 items-center truncate font-medium text-foreground underline-offset-4 hover:underline',
                                     href: '/changelog',
                                     title: '$t:admin.welcome.instance.versionLink',
                                   },
@@ -3106,7 +3097,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.tables.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/records',
                           },
                           type: 'link',
@@ -3187,7 +3178,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.automations.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/runs',
                           },
                           type: 'link',
@@ -3288,7 +3279,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.forms.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/submissions',
                           },
                           type: 'link',
@@ -3344,7 +3335,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.agents.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/conversations',
                           },
                           type: 'link',
@@ -3430,7 +3421,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.buckets.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/files',
                           },
                           type: 'link',
@@ -3541,7 +3532,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.users.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/users',
                           },
                           type: 'link',
@@ -3572,11 +3563,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   'order-last basis-full truncate text-sm text-muted-foreground',
                               },
                               type: 'container',
-                            },
-                            {
-                              content: '$t:admin.common.users',
-                              element: 'span',
-                              type: 'text',
                             },
                             {
                               dataSource: {
@@ -3619,7 +3605,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.pages.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/analytics',
                           },
                           type: 'link',
@@ -3686,7 +3672,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.links.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/links',
                           },
                           type: 'link',
@@ -3787,7 +3773,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.welcome.counts.roles.where',
                           props: {
                             className:
-                              'text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
+                              'inline-flex min-h-6 items-center text-muted-foreground no-underline hover:text-foreground hover:underline underline-offset-4',
                             href: '/organisation',
                           },
                           type: 'link',
@@ -4256,19 +4242,40 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.apiKeys.heading': 'API keys',
         'admin.apiKeys.loading': 'Loading your API keys…',
         'admin.apiKeys.region': 'Your API keys',
-        'admin.auditLog.action.account.deletion.deferred': 'Cancelled an account deletion',
+        'admin.auditLog.action.access_request.approved': 'Approved an access request',
+        'admin.auditLog.action.access_request.created': 'Asked for access',
+        'admin.auditLog.action.access_request.declined': 'Declined an access request',
+        'admin.auditLog.action.access_request.expired': 'Access request expired',
+        'admin.auditLog.action.access_request.withdrawn': 'Withdrew an access request',
+        'admin.auditLog.action.account.deletion.deferred':
+          'Postponed deleting the last admin account',
         'admin.auditLog.action.account.deletion.purged': 'Deleted an account for good',
         'admin.auditLog.action.account.deletion.requested': 'Asked to delete an account',
         'admin.auditLog.action.account.deletion.scheduled': 'Scheduled an account deletion',
+        'admin.auditLog.action.account.erasure_deferred':
+          'Postponed an account deletion, waiting on an outside database',
+        'admin.auditLog.action.account.erasure_elsewhere_skipped':
+          'Left an unverified account’s rows in outside tables',
+        'admin.auditLog.action.account.erasure_overdue': 'Account deletion 30 days overdue',
         'admin.auditLog.action.agent.conversation.detail.queried': 'Read a conversation',
         'admin.auditLog.action.agent.conversation.list.queried': 'Read an agent’s conversations',
         'admin.auditLog.action.agent.detail.queried': 'Read an agent',
         'admin.auditLog.action.agent.list.queried': 'Read the agents',
+        'admin.auditLog.action.ai.summary.generated': 'Asked an agent to summarise a view',
         'admin.auditLog.action.audit.export.queried': 'Exported the audit log',
+        'admin.auditLog.action.auth.sms.limit_reached': 'Hourly text limit reached',
         'admin.auditLog.action.automation.auto_paused': 'Automation paused itself',
+        'admin.auditLog.action.automation.flood.discarded': 'Discarded held runs',
+        'admin.auditLog.action.automation.flood.expired': 'Held runs expired unreleased',
+        'admin.auditLog.action.automation.flood.held': 'A burst of runs was held',
+        'admin.auditLog.action.automation.flood.released': 'Released held runs',
         'admin.auditLog.action.automation.overview.queried': 'Read the automations overview',
         'admin.auditLog.action.automation.paused': 'Paused an automation',
         'admin.auditLog.action.automation.resumed': 'Resumed an automation',
+        'admin.auditLog.action.automation.run.rolled_back':
+          'A failed run’s record writes were undone',
+        'admin.auditLog.action.automation.run.write_only_revealed':
+          'Revealed protected fields to a run',
         'admin.auditLog.action.automation.runs.detail.queried': 'Read a run',
         'admin.auditLog.action.automation.runs.list.queried': 'Read the runs',
         'admin.auditLog.action.bucket.file.uploaded': 'Uploaded a file',
@@ -4279,10 +4286,19 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.config.env.queried': 'Read the environment',
         'admin.auditLog.action.config.schema.queried': 'Read the config schema',
         'admin.auditLog.action.config.version.queried': 'Read the config version',
+        'admin.auditLog.action.connection.credential_request.completed':
+          'A connection was authorised from a link',
+        'admin.auditLog.action.connection.credential_request.created':
+          'Asked for a link to authorise a connection',
+        'admin.auditLog.action.connection.credential_request.expired':
+          'A connection link expired unused',
+        'admin.auditLog.action.connection.credential_request.revoked':
+          'A connection link was replaced by a newer one',
         'admin.auditLog.action.connection.detail.queried': 'Read a connection',
         'admin.auditLog.action.connection.list.queried': 'Read the connections',
         'admin.auditLog.action.design.share.created': 'Shared the design system',
         'admin.auditLog.action.design.share.revoked': 'Revoked a design-system share',
+        'admin.auditLog.action.email.suppression.lifted': 'Put an address back on the mailing list',
         'admin.auditLog.action.form.analytics.queried': 'Read a form’s analytics',
         'admin.auditLog.action.form.detail.queried': 'Read a form',
         'admin.auditLog.action.form.export.queried': 'Exported a form’s submissions',
@@ -4293,28 +4309,41 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.form.submission.bulk.queried': 'Read several submissions',
         'admin.auditLog.action.form.submission.detail.queried': 'Read a submission',
         'admin.auditLog.action.form.submission.list.queried': 'Read a form’s submissions',
+        'admin.auditLog.action.inbound_mail.erased': 'Erased received email',
+        'admin.auditLog.action.inbound_mail.exported': 'Exported received email',
         'admin.auditLog.action.link.created': 'Created a link',
         'admin.auditLog.action.link.deleted': 'Deleted a link',
         'admin.auditLog.action.link.disabled': 'Disabled a link',
         'admin.auditLog.action.link.enabled': 'Enabled a link',
         'admin.auditLog.action.link.updated': 'Re-pointed a link',
+        'admin.auditLog.action.records.export.emailed': 'Records emailed as a file',
         'admin.auditLog.action.scim.group.members.updated': 'Updated a group’s members',
         'admin.auditLog.action.scim.user.created': 'Provisioned an account',
         'admin.auditLog.action.scim.user.deactivated': 'Deactivated a provisioned account',
         'admin.auditLog.action.scim.user.reactivated': 'Reactivated a provisioned account',
         'admin.auditLog.action.scim.user.updated': 'Updated a provisioned account',
+        'admin.auditLog.action.storage.owedDeletes.forgotten': 'Dropped pending file deletions',
+        'admin.auditLog.action.storage.store.moved': 'Moved the file store',
+        'admin.auditLog.action.storage.store.transferred': 'Transferred files from the database',
         'admin.auditLog.action.table.overview.queried': 'Read the tables overview',
         'admin.auditLog.action.table.record.button.invoked': 'Pressed a record button',
-        'admin.auditLog.action.table.record.created': 'Created a record',
-        'admin.auditLog.action.table.record.deleted': 'Deleted a record',
-        'admin.auditLog.action.table.record.updated': 'Updated a record',
+        'admin.auditLog.action.user.anonymous.expired': 'Inactive guest accounts deleted',
+        'admin.auditLog.action.user.anonymous.upgraded': 'Guest account upgraded',
+        'admin.auditLog.action.user.attributes.changed': 'Changed attributes',
         'admin.auditLog.action.user.banned': 'Banned an account',
+        'admin.auditLog.action.user.data.exported': 'Exported personal data',
         'admin.auditLog.action.user.groups.changed': 'Changed groups',
         'admin.auditLog.action.user.impersonation.started': 'Started acting as a user',
         'admin.auditLog.action.user.impersonation.stopped': 'Stopped acting as a user',
+        'admin.auditLog.action.user.invite_link.created': 'Invite link created',
+        'admin.auditLog.action.user.invite_link.revoked': 'Invite link revoked',
+        'admin.auditLog.action.user.invite_link.used': 'Joined through an invite link',
         'admin.auditLog.action.user.overview.queried': 'Read the users overview',
         'admin.auditLog.action.user.password.set': 'Set a password',
+        'admin.auditLog.action.user.phone.confirmed': 'Phone number confirmed',
         'admin.auditLog.action.user.role.changed': 'Changed a role',
+        'admin.auditLog.action.user.sessions.replaced':
+          'Signed in elsewhere, ending other sessions',
         'admin.auditLog.action.user.unbanned': 'Lifted a ban',
         'admin.auditLog.blurb':
           'Who read or changed what on this instance, when, and through which door. Read-only, newest first.',
@@ -4328,6 +4357,25 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.copyResourceId': 'Copy resource ID',
         'admin.auditLog.count.one': '{count} event',
         'admin.auditLog.count.other': '{count} events',
+        'admin.auditLog.detail.added': 'Groups joined',
+        'admin.auditLog.detail.automation': 'Automation',
+        'admin.auditLog.detail.calledBy': 'Called by',
+        'admin.auditLog.detail.erasedEmail': 'Erased email',
+        'admin.auditLog.detail.erasedUserId': 'Erased account',
+        'admin.auditLog.detail.expiresAt': 'Ban ends',
+        'admin.auditLog.detail.field': 'Field',
+        'admin.auditLog.detail.fields': 'Fields',
+        'admin.auditLog.detail.gracePeriodDays': 'Grace period in days',
+        'admin.auditLog.detail.previousRole': 'Previous role',
+        'admin.auditLog.detail.reason': 'Reason',
+        'admin.auditLog.detail.removed': 'Groups left',
+        'admin.auditLog.detail.role': 'New role',
+        'admin.auditLog.detail.runId': 'Run',
+        'admin.auditLog.detail.runStatus': 'Run status',
+        'admin.auditLog.detail.scheduledErasureAt': 'Erasure due',
+        'admin.auditLog.detail.source': 'Source',
+        'admin.auditLog.detail.table': 'Table',
+        'admin.auditLog.detail.threshold': 'Failures in a row',
         'admin.auditLog.empty':
           'No audit events yet. Every admin read and change lands here as it happens.',
         'admin.auditLog.entry.details': 'Details',
@@ -4347,17 +4395,23 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.noMatch':
           'No audit events match these filters. Clear a filter to see more.',
         'admin.auditLog.region': 'Audit log',
+        'admin.auditLog.resource.accessRequest': 'Access request',
         'admin.auditLog.resource.agent': 'Agent',
+        'admin.auditLog.resource.auditLog': 'Audit log',
         'admin.auditLog.resource.automation': 'Automation',
         'admin.auditLog.resource.automationRun': 'Run',
         'admin.auditLog.resource.bucket': 'Bucket',
         'admin.auditLog.resource.config': 'Config',
         'admin.auditLog.resource.connection': 'Connection',
         'admin.auditLog.resource.designShare': 'Design share',
+        'admin.auditLog.resource.emailSuppression': 'Email block list',
         'admin.auditLog.resource.form': 'Form',
         'admin.auditLog.resource.group': 'Group',
+        'admin.auditLog.resource.inboundMail': 'Received email',
         'admin.auditLog.resource.link': 'Link',
         'admin.auditLog.resource.record': 'Record',
+        'admin.auditLog.resource.sms': 'Text messages',
+        'admin.auditLog.resource.storageStore': 'File store',
         'admin.auditLog.resource.submission': 'Submission',
         'admin.auditLog.resource.table': 'Table',
         'admin.auditLog.resource.user': 'Account',
@@ -4365,13 +4419,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.result.success': 'Success',
         'admin.auditLog.search': 'Search the audit log',
         'admin.auditLog.transport.api': 'API',
+        'admin.auditLog.transport.automation': 'Automation',
+        'admin.auditLog.transport.cli': 'Command line',
         'admin.auditLog.transport.configfile': 'Config file',
         'admin.auditLog.transport.env': 'Environment',
         'admin.auditLog.transport.mcp': 'MCP',
         'admin.auditLog.transport.restore': 'Restore',
         'admin.auth.backToSignIn': 'Back to sign in',
         'admin.automations.blurb':
-          'Every run this app has made, and the automations they came from. Pause one to stop it running without changing your config; an automation disabled in your app config can only be re-enabled there. Runs and counts refresh every 15 seconds.',
+          'Every run of your automations, newest first, and the automations themselves. Open a run to see what it did.',
         'admin.automations.cancel': 'Cancel',
         'admin.automations.catalog.action.pause': 'Pause',
         'admin.automations.catalog.action.resume': 'Resume',
@@ -4421,7 +4477,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.automations.metrics.failures24h': 'Failures (24h)',
         'admin.automations.metrics.region': 'Run metrics',
         'admin.automations.metrics.runs24h': 'Runs (24h)',
-        'admin.automations.metrics.showFailed': 'Show failed runs',
+        'admin.automations.metrics.showFailed': 'Show failed only',
         'admin.automations.metrics.successRate': 'Success rate',
         'admin.automations.region': 'Automations',
         'admin.automations.runs.action.record': 'Open record',
@@ -4487,6 +4543,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'What started this run, exactly as the first step received it.',
         'admin.automations.runs.detail.triggerData': 'Trigger data',
         'admin.automations.runs.empty': 'No runs',
+        'admin.automations.runs.emptyGuide':
+          'A run appears here each time one of your automations starts.',
         'admin.automations.runs.filter.allAutomations': 'All automations',
         'admin.automations.runs.filter.allStatuses': 'All statuses',
         'admin.automations.runs.filter.allTriggers': 'All triggers',
@@ -4499,7 +4557,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.automations.runs.filter.trigger': 'Filter by trigger',
         'admin.automations.runs.heading': 'Run history',
         'admin.automations.runs.noMatch': 'No run matches “{query}”',
-        'admin.automations.runs.search': 'Search runs',
+        'admin.automations.runs.search': 'Find a run',
         'admin.automations.runs.status.cancelled': 'Cancelled',
         'admin.automations.runs.status.failed': 'Failed',
         'admin.automations.runs.status.partial': 'Partial',
@@ -4614,6 +4672,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.agents': 'Agents',
         'admin.common.askApp': 'Ask about this app…',
         'admin.common.automations': 'Automations',
+        'admin.common.back.runs': 'Back to Runs',
+        'admin.common.back.users': 'Back to Users',
         'admin.common.brand': 'Brand',
         'admin.common.buckets': 'Buckets',
         'admin.common.cancel': 'Cancel',
@@ -4630,6 +4690,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.expires': 'Expires',
         'admin.common.exportCsv': 'Export CSV',
         'admin.common.exportJson': 'Export JSON',
+        'admin.common.filters': 'Filters',
         'admin.common.forms': 'Forms',
         'admin.common.foundations': 'Foundations',
         'admin.common.gridControls': 'Search and filters',
@@ -4637,8 +4698,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.id': 'ID',
         'admin.common.liftBan': 'Lift ban',
         'admin.common.links': 'Links',
+        'admin.common.more': 'More',
         'admin.common.name': 'Name',
-        'admin.common.newRecord': 'New record',
+        'admin.common.newRecord': 'Add a record',
         'admin.common.noData': 'No data',
         'admin.common.open': 'Open',
         'admin.common.overview': 'Overview',
@@ -5093,6 +5155,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.forgotPassword.expiry':
           'The link expires after one hour. You can request another at any time.',
         'admin.forgotPassword.heading': 'Forgot password',
+        'admin.forgotPassword.noEmail':
+          'Recovery by email is not set up here. Ask the person who runs this app to reset your password.',
         'admin.forgotPassword.pending': 'Sending…',
         'admin.forgotPassword.sent':
           'If an account exists for that address, a reset link has been sent.',
@@ -5110,8 +5174,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'This app declares no forms yet. Add one in your app config to start receiving submissions.',
         'admin.forms.empty.heading': 'No forms',
         'admin.forms.empty.hint': 'No forms yet — the inbox follows.',
-        'admin.forms.export.region': 'Export to CSV',
-        'admin.forms.exportCsv': 'Export to CSV',
+        'admin.forms.export.region': 'Download a copy',
+        'admin.forms.exportCsv': 'Download a copy',
         'admin.forms.heading': 'Submissions',
         'admin.forms.inbox': 'Inbox',
         'admin.forms.insights': 'Insights',
@@ -5126,9 +5190,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.forms.received': 'Received',
         'admin.forms.reveal': 'Reveal answers',
         'admin.forms.runs': 'Runs it started',
-        'admin.forms.scope':
-          'Shows the 25 most recent submissions. Search queries every submission and returns the 25 most recent matches.',
-        'admin.forms.search': 'Search submissions',
+        'admin.forms.scope': 'The 25 newest answers. Search looks through all of them.',
+        'admin.forms.search': 'Find an answer',
         'admin.forms.seeRuns': 'See its runs',
         'admin.forms.status.failed': 'Failed',
         'admin.forms.status.processed': 'Processed',
@@ -5305,7 +5368,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.locked.audit.footprint.measuredProvenance':
           'Measured by this process since it started; the counters reset when it restarts. Grades read each response’s Content-Length via the X-Eco-Index header — not a Lighthouse or EcoIndex.fr score, which inspect the rendered page. Grades are recorded only while ECO_INDEX_HEADER is on. The hit rate counts only renders the cache was offered: signed-in and dynamic requests bypass it, so an instance without anonymous traffic shows — rather than a rate.',
         'admin.locked.audit.footprint.storageProvenance':
-          'The three largest consumers, measured on request. Each row names the instrument behind its number, because a size with no stated origin cannot be told apart from one nobody took. A blank size means the probe was unavailable — a zero means the resource was measured and is empty.',
+          'The three largest consumers, measured on request. Each row names the instrument behind its number, because a size with no stated origin cannot be told apart from one nobody took. A dash (—) in place of a size means the probe was unavailable — a zero means the resource was measured and is empty.',
         'admin.locked.audit.gdpr.erasureFinal':
           'After that, your account and your data are deleted for good. They can’t be restored.',
         'admin.locked.audit.gdpr.erasureNotice':
@@ -5388,6 +5451,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.organisation': '$app.label — Access',
         'admin.meta.pages': '$app.label — Analytics',
         'admin.meta.profile': '$app.label — My profile',
+        'admin.meta.record': '$app.label — Record',
         'admin.meta.recordAccess': '$app.label — Who has access',
         'admin.meta.release': '$app.label — Changelog · Release',
         'admin.meta.report': '$app.label — Report a problem',
@@ -5422,9 +5486,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.notFound.toApp': 'Go to the app',
         'admin.offline.message': 'You’re offline. Check your connection, then retry.',
         'admin.offline.retry': 'Retry',
+        'admin.organisation.accepted.badge': 'Accepted',
+        'admin.organisation.accepted.decision': 'Decision',
+        'admin.organisation.accepted.nothingLeft':
+          'Nothing left to review. Accepted findings are listed below.',
+        'admin.organisation.accepted.region': 'Accepted findings',
         'admin.organisation.anonymous': 'Reachable without signing in',
         'admin.organisation.blurb':
-          'Who can reach what in this app, and where it is open wider than it should be. Each finding names the rule to change in your config.',
+          'Who can open what in your app, and where it is more open than it should be. Each problem says what to change in your app’s settings file.',
         'admin.organisation.critical': 'Critical',
         'admin.organisation.degraded.body':
           'Findings that depend on the unread source are missing rather than absent, so this list is incomplete. Check the server log for the failure.',
@@ -5443,34 +5512,35 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.exceptions.scope.field': 'Columns',
         'admin.organisation.exceptions.scope.row': 'Rows',
         'admin.organisation.findings.blurb':
-          'Three structural checks against the configuration this server is running, re-derived every time this page is opened. Nothing is stored and nothing is acknowledged — a finding disappears when the configuration that caused it changes.',
+          'Checked again each time you open this page. A problem goes away once the setting that causes it is changed.',
+        'admin.organisation.findings.people': 'people',
         'admin.organisation.findings.region': 'Structural findings',
         'admin.organisation.findingsFact': 'findings',
         'admin.organisation.graph.flag': 'Named by a finding',
         'admin.organisation.heading': 'Access',
-        'admin.organisation.legend.duplicates': 'Duplicate routes',
+        'admin.organisation.legend.duplicates': 'Reached twice or more',
         'admin.organisation.legend.duplicatesDetail':
-          'How many it reaches through more than one role or team. Not a fault: it is why revoking one grant can leave the access in place.',
-        'admin.organisation.legend.holds': 'Holds',
+          'How many it reaches through more than one role or team. Not a fault: it is why removing one grant can leave the access in place.',
+        'admin.organisation.legend.holds': 'Roles and teams',
         'admin.organisation.legend.holdsDetail':
-          'How many roles and teams this principal stands in. The open rung is not counted — nobody holds *, which is what makes it open.',
+          'How many roles and teams it belongs to. Everyone is not counted: it covers anyone, so nobody holds it.',
         'admin.organisation.legend.permits': 'Permits',
         'admin.organisation.legend.permitsDetail':
-          'R read · C create · U update · D delete · W write · AI model access. Blank where the relationship is not a grant — a membership confers a role, it permits nothing by itself.',
-        'admin.organisation.legend.reaches': 'Reaches',
+          'R read · C create · U update · D delete · W write · AI model access. A dash (—) means the relationship is not a grant: a membership gives a role, it permits nothing by itself.',
+        'admin.organisation.legend.reaches': 'Can reach',
         'admin.organisation.legend.reachesDetail':
-          'How many distinct resources it can reach through those roles and teams. Each resource counts once, however many routes lead to it.',
+          'How many tables, pages, forms and other resources it can reach through those roles and teams. Each counts once, however many ways lead to it.',
         'admin.organisation.legend.route': 'Route',
         'admin.organisation.legend.routeDetail':
-          'Open rung means the grant is reached through * — anyone at all, signed in or not. Blank means it is reached through a named role or team, or that the relationship is not a grant.',
+          'Everyone means the access is open to anyone, signed in or not. A dash (—) means it comes through a named role or team, or that the relationship is not a grant.',
         'admin.organisation.legend.sourceTarget': 'Source and target',
         'admin.organisation.legend.sourceTargetDetail':
-          'Display names — a person, a role, a team, a table, a page, a form, or Everyone for the * rung. What the name does not say is which of those it is; the Matrix bands its rows by family and says so there.',
-        'admin.organisation.legend.writes': 'Writes',
+          'Who and what each relationship links: a person, a role, a team, a table, a page, a form, or Everyone. The name does not say which kind it is; the Matrix groups its rows by kind.',
+        'admin.organisation.legend.writes': 'Can change',
         'admin.organisation.legend.writesDetail':
-          'How many of those it can change — create, update, delete or write. A read is not a write, and neither is model access.',
+          'How many of those it can change: create, update, delete or write. Reading is not changing, and neither is model access.',
         'admin.organisation.map.blurb':
-          'The chain the matrix collapses: the people and agents that act, the roles, teams and open rung that authorise them, and the resources they reach — drawn left to right, one line per grant. Selecting anything follows its chain and dims what it does not touch. The table beneath carries the same nodes and the same grants as text.',
+          'The chain the matrix collapses: the people and agents that act, the roles and teams that authorise them, and Everyone, and the resources they reach — drawn left to right, one line per grant. Selecting anything follows its chain and dims what it does not touch. The table beneath carries the same nodes and the same grants as text.',
         'admin.organisation.map.column.grantSources': 'Grant sources',
         'admin.organisation.map.column.principals': 'Principals',
         'admin.organisation.map.column.resources': 'Resources',
@@ -5483,9 +5553,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Each row is something your app holds; each column is who can reach it, a role or everyone. A cell shows what they can do, and a dash means no access.',
         'admin.organisation.matrix.empty':
           'Nothing to cross. This app declares no resources, or no roles, teams or open grants that could reach them.',
-        'admin.organisation.matrix.flag': 'Through the open rung',
+        'admin.organisation.matrix.flag': 'Open to everyone',
         'admin.organisation.matrix.label':
           'Resources by grant source. The table below carries the same grants as text.',
+        'admin.organisation.matrix.legend': 'How to read a cell',
+        'admin.organisation.matrix.legend.create': 'Add',
+        'admin.organisation.matrix.legend.delete': 'Delete',
+        'admin.organisation.matrix.legend.none': 'No access',
+        'admin.organisation.matrix.legend.read': 'See',
+        'admin.organisation.matrix.legend.update': 'Change',
         'admin.organisation.matrix.region': 'Grant matrix',
         'admin.organisation.narrowings.none': 'No narrowings.',
         'admin.organisation.narrowings.noneBody':
@@ -5497,7 +5573,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.noFindingsBody':
           'No write path reachable without signing in, no resource readable by everyone, and no single person bridging two otherwise separate parts of the app.',
         'admin.organisation.notice': 'Notice',
-        'admin.organisation.onePrincipal': '1 principal',
+        'admin.organisation.onePrincipal': '1 person',
         'admin.organisation.processes.blurb':
           'What runs with nobody in front of it: each automation as a lane, and the steps it takes along it, in the order it takes them. A dashed lane is paused; a grey one is switched off in the configuration. The table beneath carries the same lanes and the same steps as text.',
         'admin.organisation.processes.empty':
@@ -5508,7 +5584,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.processes.region': 'Automation lanes',
         'admin.organisation.processes.stations': 'Steps, in order',
         'admin.organisation.reach.blurb':
-          'Every relationship in the graph, one per row — the same facts the map and the grid draw, sortable and copyable. Sort by Route to see what the open rung reaches.',
+          'Every relationship, one per row: the same facts as the matrix and the map, as text you can sort and copy. Sort by Route to see what is open to everyone.',
         'admin.organisation.reach.empty':
           'No relationships. Nothing in this app grants anything to anybody.',
         'admin.organisation.reach.from': 'Source',
@@ -5522,13 +5598,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.reach.none': 'No relationships.',
         'admin.organisation.reach.noneBody':
           'Nothing in this app grants anything to anybody: no role or team reaches a table, page, form or bucket, nobody stands in a role, and no automation has a step.',
-        'admin.organisation.reach.openRung': 'Open rung',
+        'admin.organisation.reach.openRung': 'Everyone',
         'admin.organisation.reach.ops': 'Permits',
-        'admin.organisation.reach.position.duplicateRoutes': 'Duplicate routes',
-        'admin.organisation.reach.position.heading': 'Structural position',
-        'admin.organisation.reach.position.holds': 'Holds',
-        'admin.organisation.reach.position.reaches': 'Reaches',
-        'admin.organisation.reach.position.writes': 'Writes',
+        'admin.organisation.reach.position.duplicateRoutes': 'Reached twice or more',
+        'admin.organisation.reach.position.heading': 'What each person and agent can reach',
+        'admin.organisation.reach.position.holds': 'Roles and teams',
+        'admin.organisation.reach.position.reaches': 'Can reach',
+        'admin.organisation.reach.position.writes': 'Can change',
         'admin.organisation.reach.readFailed':
           'An app with pages but no relationships usually means the read failed — check the Findings tab for a degraded notice.',
         'admin.organisation.reach.region': 'Access graph as text',
@@ -5648,6 +5724,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Asks for a code from an authenticator app after your password. You get recovery codes for when the app is out of reach.',
         'admin.profile.twoFactor.label': 'Two-step verification',
         'admin.profile.twoFactor.on': 'On. Signing in asks for a code from your authenticator app.',
+        'admin.records.backTo': 'Back to',
+        'admin.records.openInSheet': 'Open in the sheet',
+        'admin.records.pageBlurb': 'Everything this record holds that you may read.',
         'admin.report.description':
           'Something wrong in Sovrium? Open a prefilled issue on GitHub. Nothing is sent until you submit it there.',
         'admin.report.heading': 'Report a problem',
@@ -5691,7 +5770,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.shell.myAccount': 'My profile',
         'admin.shell.myData': 'My data',
         'admin.shell.openApp': 'Open app',
-        'admin.shell.openMenu': 'Open menu',
+        'admin.shell.openMenu': 'Menu',
         'admin.shell.readOnly': 'You can read, not change[ — your role is $session.roleLabel]',
         'admin.shell.readOnlyShort': 'Read-only',
         'admin.shell.role.admin': 'Admin',
@@ -5776,19 +5855,18 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.signatures.status.sent': 'Sent',
         'admin.tables.blurb':
           'Browse and edit the records in your tables. Choose a table to open its grid — search, sort, filter, then open a record to edit it.',
-        'admin.tables.blurbTable':
-          'Search, sort and filter the records of this table. Open a row to edit it.',
+        'admin.tables.blurbTable': 'Find a record, then open it to read or change it.',
         'admin.tables.empty.body':
           'This app declares no tables yet. Add one in your app config to start capturing records.',
         'admin.tables.empty.heading': 'No tables',
         'admin.tables.empty.hint': 'Add a table first — records follow.',
-        'admin.tables.export': 'Export CSV',
+        'admin.tables.export': 'Download a copy',
         'admin.tables.heading': 'Records',
-        'admin.tables.import': 'Import CSV',
+        'admin.tables.import': 'Import a file',
         'admin.tables.noMatch': 'No record matches “{query}”',
         'admin.tables.none': 'No tables',
         'admin.tables.rowCount': '{rowCount} records',
-        'admin.tables.search': 'Search rows',
+        'admin.tables.search': 'Find a record',
         'admin.tables.toolbar': 'Record controls',
         'admin.templates.blurb':
           'The documents and emails your automations fill in. Open one to see it filled with its sample data. A template changes in the config, never here.',
@@ -5867,7 +5945,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'They are signed out now and can’t sign in until you lift the ban.',
         'admin.users.banned': 'Account banned',
         'admin.users.blurb':
-          'Your app’s accounts and invitations: each account’s role, groups and status.',
+          'Everyone who can sign in to your app. Open a person to see what they can do.',
         'admin.users.canDo': 'What it can do',
         'admin.users.changeGroups': 'Change groups',
         'admin.users.changeRole': 'Change role',
@@ -5885,10 +5963,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.endMessage':
           'They are signed out on every device now. They can sign in again.',
         'admin.users.endSessions': 'End sessions',
+        'admin.users.exportData': 'Export data',
         'admin.users.filter.access': 'Filter by console access',
         'admin.users.filter.access.everyone': 'Everyone',
-        'admin.users.filter.access.hintNo': 'Cannot:',
-        'admin.users.filter.access.hintYes': 'Can open it:',
         'admin.users.filter.access.no': 'Cannot open the console',
         'admin.users.filter.access.yes': 'Can open the console',
         'admin.users.filter.allRoles': 'All roles',
@@ -5926,7 +6003,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.noRoles': 'This app declares no roles',
         'admin.users.region': 'Users',
         'admin.users.roleUpdated': 'Role updated',
-        'admin.users.search': 'Search users',
+        'admin.users.search': 'Find a person',
         'admin.users.sessionsEnded': 'Sessions ended',
         'admin.users.state.active': 'Active',
         'admin.users.state.banned': 'Banned',
@@ -5952,35 +6029,34 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.welcome.counts.users.where': 'Users',
         'admin.welcome.figures.region': 'Headline figures',
         'admin.welcome.figures.runs': 'Runs, last 24 h',
-        'admin.welcome.figures.runs.sub': 'failed since this instance started',
+        'admin.welcome.figures.runs.sub': 'failed since your app started',
         'admin.welcome.figures.storage': 'Files stored',
         'admin.welcome.figures.submissions': 'Submissions',
-        'admin.welcome.figures.submissions.sub': 'since this instance started',
+        'admin.welcome.figures.submissions.sub': 'since your app started',
         'admin.welcome.instance.ai': 'AI provider',
         'admin.welcome.instance.aiNone': 'Not used',
         'admin.welcome.instance.database': 'Database',
         'admin.welcome.instance.degraded': 'Degraded',
-        'admin.welcome.instance.description': 'What this instance runs on',
+        'admin.welcome.instance.description': 'What your app runs on',
         'admin.welcome.instance.heading': 'Instance',
         'admin.welcome.instance.healthy': 'Healthy',
         'admin.welcome.instance.storage': 'File storage',
         'admin.welcome.instance.uptime': 'Up for',
         'admin.welcome.instance.version': 'Version',
         'admin.welcome.instance.versionLink': 'Read the changelog for this version',
-        'admin.welcome.intro':
-          'Welcome[, $session.name]. What needs attention, and what this app declares.',
+        'admin.welcome.intro': 'Welcome[, $session.name]. Start with what needs you.',
         'admin.welcome.pulse.allClear': 'Nothing needs attention right now.',
         'admin.welcome.pulse.failedRuns': 'Failed runs',
         'admin.welcome.pulse.failedRuns.action': 'Open runs',
-        'admin.welcome.pulse.findingsCount': 'Findings',
-        'admin.welcome.pulse.findingsCount.action': 'Review findings',
-        'admin.welcome.pulse.heading': 'Needs attention',
+        'admin.welcome.pulse.findingsCount': 'Things to check',
+        'admin.welcome.pulse.findingsCount.action': 'Check them',
+        'admin.welcome.pulse.heading': 'Needs you',
         'admin.welcome.pulse.invitationsPending': 'Invitations pending',
         'admin.welcome.pulse.invitationsPending.action': 'Open users',
         'admin.welcome.pulse.recentSubmissions': 'New submissions',
         'admin.welcome.pulse.recentSubmissions.action': 'Open submissions',
-        'admin.welcome.pulse.region': 'What needs attention',
-        'admin.welcome.pulse.since': 'Since this instance started',
+        'admin.welcome.pulse.region': 'What needs you',
+        'admin.welcome.pulse.since': 'Since your app started',
         'admin.welcome.pulse.tokensExpired': 'Connections to reconnect',
         'admin.welcome.pulse.tokensExpired.action': 'Open connections',
         'admin.welcome.pulse.variablesUnset': 'Required variables unset',
@@ -6029,6 +6105,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'sovrium.apiKeys.nameHint':
           'Name it after the job that will use it — that name is how you will recognise it later.',
         'sovrium.apiKeys.newKey': 'Your new API key',
+        'sovrium.auth.invalidCode': 'That code didn’t work. Try the code your app shows now.',
         'sovrium.commandPalette.commandPlaceholder': 'Type a command or search…',
         'sovrium.commandPalette.searchAll': 'Search all your data',
         'sovrium.commandPalette.startTyping': 'Type to search {kinds}.',
@@ -6053,6 +6130,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'sovrium.recordDrawer.invalidJson': 'Enter valid JSON.',
         'sovrium.recordDrawer.saveRefused': 'You can’t change this record, or it no longer exists.',
         'sovrium.tree.loadFailed': '{label} couldn’t load. Reload the page to try again.',
+        'sovrium.twoFactor.codesHint':
+          'Keep these codes somewhere safe: each one signs you in once if you lose your authenticator app.',
+        'sovrium.twoFactor.requiredNotice':
+          '{app} requires two-step verification for your account. Turn it on to continue.',
+        'sovrium.twoFactor.scanHint':
+          'Scan this QR code with your authenticator app, then enter the code it shows.',
       },
       fr: {
         'admin.agents.blurb':
@@ -6145,21 +6228,44 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.apiKeys.heading': 'Clés API',
         'admin.apiKeys.loading': 'Chargement de tes clés API…',
         'admin.apiKeys.region': 'Tes clés API',
-        'admin.auditLog.action.account.deletion.deferred': 'A annulé la suppression d’un compte',
+        'admin.auditLog.action.access_request.approved': 'A accepté une demande d’accès',
+        'admin.auditLog.action.access_request.created': 'A demandé un accès',
+        'admin.auditLog.action.access_request.declined': 'A refusé une demande d’accès',
+        'admin.auditLog.action.access_request.expired': 'Demande d’accès expirée',
+        'admin.auditLog.action.access_request.withdrawn': 'A retiré une demande d’accès',
+        'admin.auditLog.action.account.deletion.deferred':
+          'A reporté la suppression du dernier compte admin',
         'admin.auditLog.action.account.deletion.purged': 'A supprimé un compte pour de bon',
         'admin.auditLog.action.account.deletion.requested': 'A demandé la suppression d’un compte',
         'admin.auditLog.action.account.deletion.scheduled':
           'A programmé la suppression d’un compte',
+        'admin.auditLog.action.account.erasure_deferred':
+          'A reporté la suppression d’un compte, en attente d’une base externe',
+        'admin.auditLog.action.account.erasure_elsewhere_skipped':
+          'A laissé dans des tables externes les lignes d’un compte non vérifié',
+        'admin.auditLog.action.account.erasure_overdue':
+          'Suppression d’un compte en retard de 30 jours',
         'admin.auditLog.action.agent.conversation.detail.queried': 'A lu une conversation',
         'admin.auditLog.action.agent.conversation.list.queried':
           'A lu les conversations d’un agent',
         'admin.auditLog.action.agent.detail.queried': 'A lu un agent',
         'admin.auditLog.action.agent.list.queried': 'A lu les agents',
+        'admin.auditLog.action.ai.summary.generated': 'A demandé à un agent de résumer une vue',
         'admin.auditLog.action.audit.export.queried': 'A exporté le journal d’audit',
+        'admin.auditLog.action.auth.sms.limit_reached': 'Limite horaire de SMS atteinte',
         'admin.auditLog.action.automation.auto_paused': 'Automatisation mise en pause d’elle-même',
+        'admin.auditLog.action.automation.flood.discarded': 'A écarté des exécutions retenues',
+        'admin.auditLog.action.automation.flood.expired':
+          'Des exécutions retenues ont expiré sans être libérées',
+        'admin.auditLog.action.automation.flood.held': 'Une rafale d’exécutions a été retenue',
+        'admin.auditLog.action.automation.flood.released': 'A libéré des exécutions retenues',
         'admin.auditLog.action.automation.overview.queried': 'A lu l’aperçu des automatisations',
         'admin.auditLog.action.automation.paused': 'A mis en pause une automatisation',
         'admin.auditLog.action.automation.resumed': 'A relancé une automatisation',
+        'admin.auditLog.action.automation.run.rolled_back':
+          'Les écritures d’une exécution en échec ont été annulées',
+        'admin.auditLog.action.automation.run.write_only_revealed':
+          'A révélé des champs protégés à une exécution',
         'admin.auditLog.action.automation.runs.detail.queried': 'A lu une exécution',
         'admin.auditLog.action.automation.runs.list.queried': 'A lu les exécutions',
         'admin.auditLog.action.bucket.file.uploaded': 'A envoyé un fichier',
@@ -6170,10 +6276,20 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.config.env.queried': 'A lu l’environnement',
         'admin.auditLog.action.config.schema.queried': 'A lu le schéma de la config',
         'admin.auditLog.action.config.version.queried': 'A lu la version de la config',
+        'admin.auditLog.action.connection.credential_request.completed':
+          'Une connexion a été autorisée depuis un lien',
+        'admin.auditLog.action.connection.credential_request.created':
+          'A demandé un lien pour autoriser une connexion',
+        'admin.auditLog.action.connection.credential_request.expired':
+          'Un lien de connexion a expiré sans servir',
+        'admin.auditLog.action.connection.credential_request.revoked':
+          'Un lien de connexion a été remplacé par un plus récent',
         'admin.auditLog.action.connection.detail.queried': 'A lu une connexion',
         'admin.auditLog.action.connection.list.queried': 'A lu les connexions',
         'admin.auditLog.action.design.share.created': 'A partagé le design system',
         'admin.auditLog.action.design.share.revoked': 'A révoqué un partage du design system',
+        'admin.auditLog.action.email.suppression.lifted':
+          'A remis une adresse sur la liste d’envoi',
         'admin.auditLog.action.form.analytics.queried': 'A lu l’analytique d’un formulaire',
         'admin.auditLog.action.form.detail.queried': 'A lu un formulaire',
         'admin.auditLog.action.form.export.queried': 'A exporté les réponses d’un formulaire',
@@ -6185,31 +6301,46 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.form.submission.bulk.queried': 'A lu plusieurs réponses',
         'admin.auditLog.action.form.submission.detail.queried': 'A lu une réponse',
         'admin.auditLog.action.form.submission.list.queried': 'A lu les réponses d’un formulaire',
+        'admin.auditLog.action.inbound_mail.erased': 'A effacé des e-mails reçus',
+        'admin.auditLog.action.inbound_mail.exported': 'A exporté des e-mails reçus',
         'admin.auditLog.action.link.created': 'A créé un lien',
         'admin.auditLog.action.link.deleted': 'A supprimé un lien',
         'admin.auditLog.action.link.disabled': 'A désactivé un lien',
         'admin.auditLog.action.link.enabled': 'A réactivé un lien',
         'admin.auditLog.action.link.updated': 'A redirigé un lien',
+        'admin.auditLog.action.records.export.emailed': 'Enregistrements envoyés en pièce jointe',
         'admin.auditLog.action.scim.group.members.updated': 'A modifié les membres d’un groupe',
         'admin.auditLog.action.scim.user.created': 'A provisionné un compte',
         'admin.auditLog.action.scim.user.deactivated': 'A désactivé un compte provisionné',
         'admin.auditLog.action.scim.user.reactivated': 'A réactivé un compte provisionné',
         'admin.auditLog.action.scim.user.updated': 'A modifié un compte provisionné',
+        'admin.auditLog.action.storage.owedDeletes.forgotten':
+          'A abandonné des suppressions de fichiers en attente',
+        'admin.auditLog.action.storage.store.moved': 'A déplacé le stockage de fichiers',
+        'admin.auditLog.action.storage.store.transferred':
+          'A transféré les fichiers de la base de données',
         'admin.auditLog.action.table.overview.queried': 'A lu l’aperçu des tables',
         'admin.auditLog.action.table.record.button.invoked':
           'A appuyé sur un bouton d’enregistrement',
-        'admin.auditLog.action.table.record.created': 'A créé un enregistrement',
-        'admin.auditLog.action.table.record.deleted': 'A supprimé un enregistrement',
-        'admin.auditLog.action.table.record.updated': 'A modifié un enregistrement',
+        'admin.auditLog.action.user.anonymous.expired': 'Comptes invités inactifs supprimés',
+        'admin.auditLog.action.user.anonymous.upgraded': 'Compte invité converti',
+        'admin.auditLog.action.user.attributes.changed': 'A changé des attributs',
         'admin.auditLog.action.user.banned': 'A banni un compte',
+        'admin.auditLog.action.user.data.exported': 'A exporté des données personnelles',
         'admin.auditLog.action.user.groups.changed': 'A changé des groupes',
         'admin.auditLog.action.user.impersonation.started':
           'A commencé à agir en tant qu’utilisateur',
         'admin.auditLog.action.user.impersonation.stopped':
           'A arrêté d’agir en tant qu’utilisateur',
+        'admin.auditLog.action.user.invite_link.created': 'Lien d’invitation créé',
+        'admin.auditLog.action.user.invite_link.revoked': 'Lien d’invitation révoqué',
+        'admin.auditLog.action.user.invite_link.used': 'Inscrit par un lien d’invitation',
         'admin.auditLog.action.user.overview.queried': 'A lu l’aperçu des utilisateurs',
         'admin.auditLog.action.user.password.set': 'A défini un mot de passe',
+        'admin.auditLog.action.user.phone.confirmed': 'Numéro de téléphone confirmé',
         'admin.auditLog.action.user.role.changed': 'A changé un rôle',
+        'admin.auditLog.action.user.sessions.replaced':
+          'S’est connecté ailleurs, ce qui a fermé ses autres sessions',
         'admin.auditLog.action.user.unbanned': 'A levé un bannissement',
         'admin.auditLog.blurb':
           'Qui a lu ou modifié quoi sur cette instance, quand, et par quel accès. En lecture seule, du plus récent au plus ancien.',
@@ -6223,6 +6354,25 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.copyResourceId': 'Copier l’ID de la ressource',
         'admin.auditLog.count.one': '{count} événement',
         'admin.auditLog.count.other': '{count} événements',
+        'admin.auditLog.detail.added': 'Groupes rejoints',
+        'admin.auditLog.detail.automation': 'Automatisation',
+        'admin.auditLog.detail.calledBy': 'Lancé par',
+        'admin.auditLog.detail.erasedEmail': 'E-mail effacé',
+        'admin.auditLog.detail.erasedUserId': 'Compte effacé',
+        'admin.auditLog.detail.expiresAt': 'Fin du bannissement',
+        'admin.auditLog.detail.field': 'Champ',
+        'admin.auditLog.detail.fields': 'Champs',
+        'admin.auditLog.detail.gracePeriodDays': 'Délai de grâce en jours',
+        'admin.auditLog.detail.previousRole': 'Rôle précédent',
+        'admin.auditLog.detail.reason': 'Motif',
+        'admin.auditLog.detail.removed': 'Groupes quittés',
+        'admin.auditLog.detail.role': 'Nouveau rôle',
+        'admin.auditLog.detail.runId': 'Exécution',
+        'admin.auditLog.detail.runStatus': 'Statut de l’exécution',
+        'admin.auditLog.detail.scheduledErasureAt': 'Effacement prévu le',
+        'admin.auditLog.detail.source': 'Source',
+        'admin.auditLog.detail.table': 'Table',
+        'admin.auditLog.detail.threshold': 'Échecs d’affilée',
         'admin.auditLog.empty':
           'Aucun événement pour l’instant. Chaque lecture et chaque modification d’un admin s’inscrit ici au moment où elle a lieu.',
         'admin.auditLog.entry.details': 'Détails',
@@ -6242,17 +6392,23 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.noMatch':
           'Aucun événement ne correspond à ces filtres. Retire un filtre pour en voir plus.',
         'admin.auditLog.region': 'Journal d’audit',
+        'admin.auditLog.resource.accessRequest': 'Demande d’accès',
         'admin.auditLog.resource.agent': 'Agent',
+        'admin.auditLog.resource.auditLog': 'Journal d’audit',
         'admin.auditLog.resource.automation': 'Automatisation',
         'admin.auditLog.resource.automationRun': 'Exécution',
         'admin.auditLog.resource.bucket': 'Bucket',
         'admin.auditLog.resource.config': 'Config',
         'admin.auditLog.resource.connection': 'Connexion',
         'admin.auditLog.resource.designShare': 'Partage du design',
+        'admin.auditLog.resource.emailSuppression': 'Liste de blocage des e-mails',
         'admin.auditLog.resource.form': 'Formulaire',
         'admin.auditLog.resource.group': 'Groupe',
+        'admin.auditLog.resource.inboundMail': 'E-mails reçus',
         'admin.auditLog.resource.link': 'Lien',
         'admin.auditLog.resource.record': 'Enregistrement',
+        'admin.auditLog.resource.sms': 'SMS',
+        'admin.auditLog.resource.storageStore': 'Stockage de fichiers',
         'admin.auditLog.resource.submission': 'Réponse',
         'admin.auditLog.resource.table': 'Table',
         'admin.auditLog.resource.user': 'Compte',
@@ -6260,13 +6416,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.result.success': 'Réussi',
         'admin.auditLog.search': 'Rechercher dans le journal d’audit',
         'admin.auditLog.transport.api': 'API',
+        'admin.auditLog.transport.automation': 'Automatisation',
+        'admin.auditLog.transport.cli': 'Ligne de commande',
         'admin.auditLog.transport.configfile': 'Fichier de config',
         'admin.auditLog.transport.env': 'Environnement',
         'admin.auditLog.transport.mcp': 'MCP',
         'admin.auditLog.transport.restore': 'Restauration',
         'admin.auth.backToSignIn': 'Retour à la connexion',
         'admin.automations.blurb':
-          'Toutes les exécutions de cette app, et les automatisations dont elles viennent. Mets-en une en pause pour arrêter son exécution sans changer ta config ; une automatisation désactivée dans ta config d’app ne peut être réactivée que là. Les exécutions et les compteurs se mettent à jour toutes les 15 secondes.',
+          'Chaque exécution de tes automatisations, la plus récente en premier, et les automatisations elles-mêmes. Ouvre une exécution pour voir ce qu’elle a fait.',
         'admin.automations.cancel': 'Annuler',
         'admin.automations.catalog.action.pause': 'Mettre en pause',
         'admin.automations.catalog.action.resume': 'Reprendre',
@@ -6317,7 +6475,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.automations.metrics.failures24h': 'Échecs (24 h)',
         'admin.automations.metrics.region': 'Indicateurs des exécutions',
         'admin.automations.metrics.runs24h': 'Exécutions (24 h)',
-        'admin.automations.metrics.showFailed': 'Voir les exécutions en échec',
+        'admin.automations.metrics.showFailed': 'Voir les échecs seulement',
         'admin.automations.metrics.successRate': 'Taux de réussite',
         'admin.automations.region': 'Automatisations',
         'admin.automations.runs.action.record': 'Ouvrir l’enregistrement',
@@ -6385,6 +6543,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Ce qui a lancé cette exécution, tel que la première étape l’a reçu.',
         'admin.automations.runs.detail.triggerData': 'Données du déclencheur',
         'admin.automations.runs.empty': 'Aucune exécution',
+        'admin.automations.runs.emptyGuide':
+          'Une exécution apparaît ici chaque fois qu’une de tes automatisations démarre.',
         'admin.automations.runs.filter.allAutomations': 'Toutes les automatisations',
         'admin.automations.runs.filter.allStatuses': 'Tous les statuts',
         'admin.automations.runs.filter.allTriggers': 'Tous les déclencheurs',
@@ -6397,7 +6557,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.automations.runs.filter.trigger': 'Filtrer par déclencheur',
         'admin.automations.runs.heading': 'Historique des exécutions',
         'admin.automations.runs.noMatch': 'Aucune exécution ne correspond à « {query} »',
-        'admin.automations.runs.search': 'Rechercher des exécutions',
+        'admin.automations.runs.search': 'Trouver une exécution',
         'admin.automations.runs.status.cancelled': 'Annulée',
         'admin.automations.runs.status.failed': 'Échouée',
         'admin.automations.runs.status.partial': 'Partielle',
@@ -6512,6 +6672,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.agents': 'Agents',
         'admin.common.askApp': 'Pose une question sur cette app…',
         'admin.common.automations': 'Automatisations',
+        'admin.common.back.runs': 'Retour aux exécutions',
+        'admin.common.back.users': 'Retour aux utilisateurs',
         'admin.common.brand': 'Marque',
         'admin.common.buckets': 'Buckets',
         'admin.common.cancel': 'Annuler',
@@ -6528,6 +6690,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.expires': 'Expire',
         'admin.common.exportCsv': 'Exporter en CSV',
         'admin.common.exportJson': 'Exporter en JSON',
+        'admin.common.filters': 'Filtres',
         'admin.common.forms': 'Formulaires',
         'admin.common.foundations': 'Fondations',
         'admin.common.gridControls': 'Recherche et filtres',
@@ -6535,8 +6698,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.id': 'ID',
         'admin.common.liftBan': 'Lever le bannissement',
         'admin.common.links': 'Liens',
+        'admin.common.more': 'Plus',
         'admin.common.name': 'Nom',
-        'admin.common.newRecord': 'Nouvel enregistrement',
+        'admin.common.newRecord': 'Ajouter un enregistrement',
         'admin.common.noData': 'Aucune donnée',
         'admin.common.open': 'Ouvrir',
         'admin.common.overview': 'Vue d’ensemble',
@@ -7001,6 +7165,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.forgotPassword.expiry':
           'Le lien expire au bout d’une heure. Tu peux en demander un autre à tout moment.',
         'admin.forgotPassword.heading': 'Mot de passe oublié',
+        'admin.forgotPassword.noEmail':
+          'La récupération par e-mail n’est pas configurée ici. Demande à la personne qui gère cette app de réinitialiser ton mot de passe.',
         'admin.forgotPassword.pending': 'Envoi…',
         'admin.forgotPassword.sent':
           'Si un compte existe pour cette adresse, un lien de réinitialisation a été envoyé.',
@@ -7018,8 +7184,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Cette app ne déclare encore aucun formulaire. Ajoutes-en un dans ta config d’app pour commencer à recevoir des réponses.',
         'admin.forms.empty.heading': 'Aucun formulaire',
         'admin.forms.empty.hint': 'Aucun formulaire pour l’instant — la boîte de réception suivra.',
-        'admin.forms.export.region': 'Exporter en CSV',
-        'admin.forms.exportCsv': 'Exporter en CSV',
+        'admin.forms.export.region': 'Télécharger une copie',
+        'admin.forms.exportCsv': 'Télécharger une copie',
         'admin.forms.heading': 'Réponses',
         'admin.forms.inbox': 'Boîte de réception',
         'admin.forms.insights': 'Analyses',
@@ -7034,9 +7200,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.forms.received': 'Reçue',
         'admin.forms.reveal': 'Afficher les réponses',
         'admin.forms.runs': 'Exécutions lancées',
-        'admin.forms.scope':
-          'Affiche les 25 réponses les plus récentes. La recherche interroge toutes les réponses et renvoie les 25 correspondances les plus récentes.',
-        'admin.forms.search': 'Chercher des réponses',
+        'admin.forms.scope': 'Les 25 réponses les plus récentes. La recherche les parcourt toutes.',
+        'admin.forms.search': 'Trouver une réponse',
         'admin.forms.seeRuns': 'Voir ses exécutions',
         'admin.forms.status.failed': 'En échec',
         'admin.forms.status.processed': 'Traitée',
@@ -7215,7 +7380,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.locked.audit.footprint.measuredProvenance':
           'Mesuré par ce processus depuis son démarrage ; les compteurs sont remis à zéro quand il redémarre. Les notes lisent le Content-Length de chaque réponse via l’en-tête X-Eco-Index — ce n’est pas un score Lighthouse ou EcoIndex.fr, qui inspectent la page rendue. Les notes ne sont enregistrées que tant que ECO_INDEX_HEADER est activé. Le taux de succès ne compte que les rendus proposés au cache : les requêtes authentifiées et dynamiques le contournent, donc une instance sans trafic anonyme affiche — plutôt qu’un taux.',
         'admin.locked.audit.footprint.storageProvenance':
-          'Les trois plus gros consommateurs, mesurés à la demande. Chaque ligne nomme l’instrument derrière son chiffre, parce qu’une taille sans origine déclarée ne se distingue pas d’une taille que personne n’a prise. Une taille vide signifie que la sonde était indisponible — un zéro signifie que la ressource a été mesurée et qu’elle est vide.',
+          'Les trois plus gros consommateurs, mesurés à la demande. Chaque ligne nomme l’instrument derrière son chiffre, parce qu’une taille sans origine déclarée ne se distingue pas d’une taille que personne n’a prise. Un tiret (—) à la place d’une taille signifie que la sonde était indisponible — un zéro signifie que la ressource a été mesurée et qu’elle est vide.',
         'admin.locked.audit.gdpr.erasureFinal':
           'Ensuite, ton compte et tes données sont supprimés pour de bon. Ils ne peuvent pas être restaurés.',
         'admin.locked.audit.gdpr.erasureNotice':
@@ -7299,6 +7464,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.organisation': '$app.label — Accès',
         'admin.meta.pages': '$app.label — Analytique',
         'admin.meta.profile': '$app.label — Mon profil',
+        'admin.meta.record': '$app.label — Enregistrement',
         'admin.meta.recordAccess': '$app.label — Qui a accès',
         'admin.meta.release': '$app.label — Journal des versions · Version',
         'admin.meta.report': '$app.label — Signaler un problème',
@@ -7333,9 +7499,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.notFound.toApp': 'Aller à l’app',
         'admin.offline.message': 'Tu es hors ligne. Vérifie ta connexion, puis réessaie.',
         'admin.offline.retry': 'Réessayer',
+        'admin.organisation.accepted.badge': 'Accepté',
+        'admin.organisation.accepted.decision': 'Décision',
+        'admin.organisation.accepted.nothingLeft':
+          'Plus rien à examiner. Les constats acceptés sont listés plus bas.',
+        'admin.organisation.accepted.region': 'Constats acceptés',
         'admin.organisation.anonymous': 'Accessible sans connexion',
         'admin.organisation.blurb':
-          'Qui peut atteindre quoi dans cette app, et où l’accès est plus large qu’il ne devrait. Chaque constat nomme la règle à changer dans ta config.',
+          'Qui peut ouvrir quoi dans ton app, et où c’est plus ouvert que prévu. Chaque problème dit quoi changer dans le fichier de réglages de ton app.',
         'admin.organisation.critical': 'Critique',
         'admin.organisation.degraded.body':
           'Les constats qui dépendent de la source non lue manquent, plutôt qu’ils n’existent pas : cette liste est donc incomplète. Regarde le journal du serveur pour l’erreur.',
@@ -7354,34 +7525,35 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.exceptions.scope.field': 'Colonnes',
         'admin.organisation.exceptions.scope.row': 'Lignes',
         'admin.organisation.findings.blurb':
-          'Trois vérifications structurelles sur la configuration avec laquelle ce serveur tourne, refaites à chaque ouverture de la page. Rien n’est stocké et rien ne s’acquitte — un constat disparaît quand la configuration qui l’a causé change.',
+          'Vérifié à chaque ouverture de cette page. Un problème disparaît dès que le réglage qui le cause est changé.',
+        'admin.organisation.findings.people': 'personnes',
         'admin.organisation.findings.region': 'Constats structurels',
         'admin.organisation.findingsFact': 'constats',
         'admin.organisation.graph.flag': 'Nommé par un constat',
         'admin.organisation.heading': 'Accès',
-        'admin.organisation.legend.duplicates': 'Chemins en double',
+        'admin.organisation.legend.duplicates': 'Atteint plusieurs fois',
         'admin.organisation.legend.duplicatesDetail':
-          'Combien il en atteint par plus d’un rôle ou d’une équipe. Ce n’est pas une faute : c’est pourquoi révoquer une autorisation peut laisser l’accès en place.',
-        'admin.organisation.legend.holds': 'Détient',
+          'Combien il en atteint par plus d’un rôle ou d’une équipe. Ce n’est pas une faute : c’est pourquoi retirer une autorisation peut laisser l’accès en place.',
+        'admin.organisation.legend.holds': 'Rôles et équipes',
         'admin.organisation.legend.holdsDetail':
-          'Le nombre de rôles et d’équipes de ce principal. Le palier ouvert n’est pas compté — personne ne détient *, c’est ce qui le rend ouvert.',
+          'Le nombre de rôles et d’équipes dont il fait partie. Tout le monde n’est pas compté : il couvre n’importe qui, donc personne ne le détient.',
         'admin.organisation.legend.permits': 'Permet',
         'admin.organisation.legend.permitsDetail':
-          'R lecture · C création · U mise à jour · D suppression · W écriture · AI accès au modèle. Vide quand la relation n’est pas une autorisation — une appartenance confère un rôle, elle ne permet rien par elle-même.',
-        'admin.organisation.legend.reaches': 'Atteint',
+          'R lecture · C création · U mise à jour · D suppression · W écriture · AI accès au modèle. Un tiret (—) signifie que la relation n’est pas une autorisation : une appartenance donne un rôle, elle ne permet rien par elle-même.',
+        'admin.organisation.legend.reaches': 'Peut atteindre',
         'admin.organisation.legend.reachesDetail':
-          'Le nombre de ressources distinctes atteintes par ces rôles et équipes. Chaque ressource compte une fois, quel que soit le nombre de chemins qui y mènent.',
-        'admin.organisation.legend.route': 'Chemin',
+          'Le nombre de tables, pages, formulaires et autres ressources qu’il atteint par ces rôles et équipes. Chacune compte une fois, quel que soit le nombre de voies qui y mènent.',
+        'admin.organisation.legend.route': 'Voie',
         'admin.organisation.legend.routeDetail':
-          'Palier ouvert signifie que l’autorisation est atteinte via * — n’importe qui, connecté ou non. Vide signifie qu’elle est atteinte via un rôle ou une équipe nommés, ou que la relation n’est pas une autorisation.',
+          'Tout le monde signifie que l’accès est ouvert à n’importe qui, connecté ou non. Un tiret (—) signifie qu’il passe par un rôle ou une équipe nommés, ou que la relation n’est pas une autorisation.',
         'admin.organisation.legend.sourceTarget': 'Source et cible',
         'admin.organisation.legend.sourceTargetDetail':
-          'Noms affichés — une personne, un rôle, une équipe, une table, une page, un formulaire, ou Tout le monde pour le palier *. Le nom ne dit pas de quel type il s’agit ; la Matrice regroupe ses lignes par famille et le dit.',
-        'admin.organisation.legend.writes': 'Écrit',
+          'Qui et quoi chaque relation relie : une personne, un rôle, une équipe, une table, une page, un formulaire, ou Tout le monde. Le nom ne dit pas de quel type il s’agit ; la Matrice regroupe ses lignes par type.',
+        'admin.organisation.legend.writes': 'Peut modifier',
         'admin.organisation.legend.writesDetail':
-          'Combien d’entre elles il peut modifier — créer, mettre à jour, supprimer ou écrire. Une lecture n’est pas une écriture, l’accès au modèle non plus.',
+          'Combien d’entre elles il peut modifier : créer, mettre à jour, supprimer ou écrire. Lire n’est pas modifier, l’accès au modèle non plus.',
         'admin.organisation.map.blurb':
-          'La chaîne que la matrice replie : les personnes et les agents qui agissent, les rôles, les équipes et le barreau ouvert qui les autorisent, et les ressources qu’ils atteignent — dessinés de gauche à droite, une ligne par droit. Sélectionner un élément suit sa chaîne et estompe ce qu’il ne touche pas. Le tableau en dessous porte les mêmes nœuds et les mêmes droits en texte.',
+          'La chaîne que la matrice replie : les personnes et les agents qui agissent, les rôles et les équipes qui les autorisent, et Tout le monde, et les ressources qu’ils atteignent — dessinés de gauche à droite, une ligne par droit. Sélectionner un élément suit sa chaîne et estompe ce qu’il ne touche pas. Le tableau en dessous porte les mêmes nœuds et les mêmes droits en texte.',
         'admin.organisation.map.column.grantSources': 'Sources de droits',
         'admin.organisation.map.column.principals': 'Qui agit',
         'admin.organisation.map.column.resources': 'Ressources',
@@ -7394,9 +7566,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Chaque ligne est un élément de ton app ; chaque colonne, qui peut l’atteindre : un rôle ou tout le monde. Une case dit ce qu’ils peuvent faire, un tiret veut dire aucun accès.',
         'admin.organisation.matrix.empty':
           'Rien à croiser. Cette app ne déclare aucune ressource, ou aucun rôle, aucune équipe et aucun droit ouvert qui pourrait les atteindre.',
-        'admin.organisation.matrix.flag': 'Par le barreau ouvert',
+        'admin.organisation.matrix.flag': 'Ouvert à tout le monde',
         'admin.organisation.matrix.label':
           'Les ressources par source de droits. Le tableau en dessous porte les mêmes droits en texte.',
+        'admin.organisation.matrix.legend': 'Lire une case',
+        'admin.organisation.matrix.legend.create': 'Ajouter',
+        'admin.organisation.matrix.legend.delete': 'Supprimer',
+        'admin.organisation.matrix.legend.none': 'Aucun accès',
+        'admin.organisation.matrix.legend.read': 'Voir',
+        'admin.organisation.matrix.legend.update': 'Modifier',
         'admin.organisation.matrix.region': 'Matrice des droits',
         'admin.organisation.narrowings.none': 'Aucune restriction.',
         'admin.organisation.narrowings.noneBody':
@@ -7408,7 +7586,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.noFindingsBody':
           'Aucune écriture possible sans connexion, aucune ressource lisible par tous, et personne ne relie à lui seul deux parties de l’app autrement séparées.',
         'admin.organisation.notice': 'Information',
-        'admin.organisation.onePrincipal': '1 principal',
+        'admin.organisation.onePrincipal': '1 personne',
         'admin.organisation.processes.blurb':
           'Ce qui tourne sans personne devant : chaque automatisation en couloir, et les étapes qu’elle parcourt, dans l’ordre où elle les parcourt. Un couloir en pointillés est en pause ; un couloir gris est désactivé dans la configuration. Le tableau en dessous porte les mêmes couloirs et les mêmes étapes en texte.',
         'admin.organisation.processes.empty':
@@ -7419,7 +7597,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.processes.region': 'Couloirs d’automatisation',
         'admin.organisation.processes.stations': 'Étapes, dans l’ordre',
         'admin.organisation.reach.blurb':
-          'Chaque relation du graphe, une par ligne — les mêmes faits que dessinent la carte et la grille, triables et copiables. Trie par Voie pour voir ce que le barreau ouvert atteint.',
+          'Chaque relation, une par ligne : les mêmes faits que la matrice et la carte, en texte à trier et copier. Trie par Voie pour voir ce qui est ouvert à tout le monde.',
         'admin.organisation.reach.empty':
           'Aucune relation. Rien dans cette app n’accorde quoi que ce soit à qui que ce soit.',
         'admin.organisation.reach.from': 'Source',
@@ -7433,13 +7611,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.reach.none': 'Aucune relation.',
         'admin.organisation.reach.noneBody':
           'Rien dans cette app n’accorde quoi que ce soit à qui que ce soit : aucun rôle ni équipe n’atteint une table, une page, un formulaire ou un bucket, personne n’a de rôle, et aucune automatisation n’a d’étape.',
-        'admin.organisation.reach.openRung': 'Barreau ouvert',
+        'admin.organisation.reach.openRung': 'Tout le monde',
         'admin.organisation.reach.ops': 'Permet',
-        'admin.organisation.reach.position.duplicateRoutes': 'Voies en double',
-        'admin.organisation.reach.position.heading': 'Position structurelle',
-        'admin.organisation.reach.position.holds': 'Détient',
-        'admin.organisation.reach.position.reaches': 'Atteint',
-        'admin.organisation.reach.position.writes': 'Modifie',
+        'admin.organisation.reach.position.duplicateRoutes': 'Atteint plusieurs fois',
+        'admin.organisation.reach.position.heading':
+          'Ce que chaque personne et agent peut atteindre',
+        'admin.organisation.reach.position.holds': 'Rôles et équipes',
+        'admin.organisation.reach.position.reaches': 'Peut atteindre',
+        'admin.organisation.reach.position.writes': 'Peut modifier',
         'admin.organisation.reach.readFailed':
           'Une app avec des pages mais aucune relation signale en général une lecture échouée — regarde l’onglet Constats pour un avis de dégradation.',
         'admin.organisation.reach.region': 'Le graphe d’accès en texte',
@@ -7562,6 +7741,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.profile.twoFactor.label': 'Vérification en deux étapes',
         'admin.profile.twoFactor.on':
           'Activée. La connexion te demande un code de ton application d’authentification.',
+        'admin.records.backTo': 'Retour à',
+        'admin.records.openInSheet': 'Ouvrir dans le panneau',
+        'admin.records.pageBlurb': 'Tout ce que cet enregistrement contient et que tu peux lire.',
         'admin.report.description':
           'Quelque chose ne va pas dans Sovrium ? Ouvre un ticket prérempli sur GitHub, rédigé en anglais. Rien n’est envoyé tant que tu ne l’as pas soumis.',
         'admin.report.heading': 'Signaler un problème',
@@ -7608,7 +7790,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.shell.myAccount': 'Mon profil',
         'admin.shell.myData': 'Mes données',
         'admin.shell.openApp': 'Ouvrir l’app',
-        'admin.shell.openMenu': 'Ouvrir le menu',
+        'admin.shell.openMenu': 'Menu',
         'admin.shell.readOnly': 'Tu peux lire, pas modifier[ — ton rôle est $session.roleLabel]',
         'admin.shell.readOnlyShort': 'Lecture seule',
         'admin.shell.role.admin': 'Admin',
@@ -7694,18 +7876,18 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.tables.blurb':
           'Parcours et modifie les enregistrements de tes tables. Choisis une table pour ouvrir sa grille — cherche, trie, filtre, puis ouvre un enregistrement pour le modifier.',
         'admin.tables.blurbTable':
-          'Cherche, trie et filtre les enregistrements de cette table. Ouvre une ligne pour la modifier.',
+          'Trouve un enregistrement, puis ouvre-le pour le lire ou le modifier.',
         'admin.tables.empty.body':
           'Cette app ne déclare encore aucune table. Ajoutes-en une dans ta config d’app pour commencer à capturer des enregistrements.',
         'admin.tables.empty.heading': 'Aucune table',
         'admin.tables.empty.hint': 'Ajoute une table d’abord — les enregistrements suivront.',
-        'admin.tables.export': 'Exporter en CSV',
+        'admin.tables.export': 'Télécharger une copie',
         'admin.tables.heading': 'Enregistrements',
-        'admin.tables.import': 'Importer un CSV',
+        'admin.tables.import': 'Importer un fichier',
         'admin.tables.noMatch': 'Aucun enregistrement ne correspond à « {query} »',
         'admin.tables.none': 'Aucune table',
         'admin.tables.rowCount': '{rowCount} enregistrements',
-        'admin.tables.search': 'Chercher dans les lignes',
+        'admin.tables.search': 'Trouver un enregistrement',
         'admin.tables.toolbar': 'Contrôles des enregistrements',
         'admin.templates.blurb':
           'Les documents et e-mails que tes automatisations remplissent. Ouvre-en un pour le voir rempli avec ses données d’exemple. Un modèle se modifie dans la configuration, jamais ici.',
@@ -7785,7 +7967,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'La personne est déconnectée dès maintenant et ne peut plus se connecter tant que tu ne lèves pas le bannissement.',
         'admin.users.banned': 'Compte banni',
         'admin.users.blurb':
-          'Les comptes et les invitations de ton app : le rôle, les groupes et le statut de chaque compte.',
+          'Toutes les personnes qui peuvent se connecter à ton app. Ouvre une personne pour voir ce qu’elle peut faire.',
         'admin.users.canDo': 'Ce qu’il permet',
         'admin.users.changeGroups': 'Changer les groupes',
         'admin.users.changeRole': 'Changer le rôle',
@@ -7803,10 +7985,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.endMessage':
           'La personne est déconnectée de tous ses appareils dès maintenant. Elle peut se reconnecter.',
         'admin.users.endSessions': 'Fermer les sessions',
+        'admin.users.exportData': 'Exporter les données',
         'admin.users.filter.access': 'Filtrer par accès à la console',
         'admin.users.filter.access.everyone': 'Tout le monde',
-        'admin.users.filter.access.hintNo': 'Ne peuvent pas :',
-        'admin.users.filter.access.hintYes': 'Peuvent l’ouvrir :',
         'admin.users.filter.access.no': 'Ne peut pas ouvrir la console',
         'admin.users.filter.access.yes': 'Peut ouvrir la console',
         'admin.users.filter.allRoles': 'Tous les rôles',
@@ -7845,7 +8026,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.noRoles': 'Cette app ne déclare aucun rôle',
         'admin.users.region': 'Utilisateurs',
         'admin.users.roleUpdated': 'Rôle mis à jour',
-        'admin.users.search': 'Chercher des utilisateurs',
+        'admin.users.search': 'Trouver une personne',
         'admin.users.sessionsEnded': 'Sessions fermées',
         'admin.users.state.active': 'Actif',
         'admin.users.state.banned': 'Banni',
@@ -7872,35 +8053,34 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.welcome.counts.users.where': 'Utilisateurs',
         'admin.welcome.figures.region': 'Chiffres clés',
         'admin.welcome.figures.runs': 'Exécutions, dernières 24 h',
-        'admin.welcome.figures.runs.sub': 'en échec depuis le démarrage de cette instance',
+        'admin.welcome.figures.runs.sub': 'en échec depuis le démarrage de ton app',
         'admin.welcome.figures.storage': 'Fichiers stockés',
         'admin.welcome.figures.submissions': 'Réponses',
-        'admin.welcome.figures.submissions.sub': 'depuis le démarrage de cette instance',
+        'admin.welcome.figures.submissions.sub': 'depuis le démarrage de ton app',
         'admin.welcome.instance.ai': 'Fournisseur d’IA',
         'admin.welcome.instance.aiNone': 'Non utilisé',
         'admin.welcome.instance.database': 'Base de données',
         'admin.welcome.instance.degraded': 'Dégradé',
-        'admin.welcome.instance.description': 'Ce sur quoi tourne cette instance',
+        'admin.welcome.instance.description': 'Ce sur quoi tourne ton app',
         'admin.welcome.instance.heading': 'Instance',
         'admin.welcome.instance.healthy': 'En bonne santé',
         'admin.welcome.instance.storage': 'Stockage des fichiers',
         'admin.welcome.instance.uptime': 'En ligne depuis',
         'admin.welcome.instance.version': 'Version',
         'admin.welcome.instance.versionLink': 'Lire les notes de cette version',
-        'admin.welcome.intro':
-          'Bienvenue[, $session.name]. Ce qui demande ton attention, et ce que cette app déclare.',
+        'admin.welcome.intro': 'Bienvenue[, $session.name]. Commence par ce qui t’attend.',
         'admin.welcome.pulse.allClear': 'Rien ne demande ton attention pour l’instant.',
         'admin.welcome.pulse.failedRuns': 'Exécutions en échec',
         'admin.welcome.pulse.failedRuns.action': 'Voir les exécutions',
-        'admin.welcome.pulse.findingsCount': 'Constats',
-        'admin.welcome.pulse.findingsCount.action': 'Examiner les constats',
-        'admin.welcome.pulse.heading': 'À traiter',
+        'admin.welcome.pulse.findingsCount': 'Points à vérifier',
+        'admin.welcome.pulse.findingsCount.action': 'Les vérifier',
+        'admin.welcome.pulse.heading': 'Pour toi',
         'admin.welcome.pulse.invitationsPending': 'Invitations en attente',
         'admin.welcome.pulse.invitationsPending.action': 'Voir les utilisateurs',
         'admin.welcome.pulse.recentSubmissions': 'Nouvelles réponses',
         'admin.welcome.pulse.recentSubmissions.action': 'Voir les réponses',
-        'admin.welcome.pulse.region': 'Ce qui demande ton attention',
-        'admin.welcome.pulse.since': 'Depuis le démarrage de cette instance',
+        'admin.welcome.pulse.region': 'Ce qui t’attend',
+        'admin.welcome.pulse.since': 'Depuis le démarrage de ton app',
         'admin.welcome.pulse.tokensExpired': 'Connexions à reconnecter',
         'admin.welcome.pulse.tokensExpired.action': 'Voir les connexions',
         'admin.welcome.pulse.variablesUnset': 'Variables requises non définies',
@@ -7956,6 +8136,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'sovrium.apiKeys.nameHint':
           'Nomme-la d’après la tâche qui l’utilisera : c’est à ce nom que tu la reconnaîtras.',
         'sovrium.apiKeys.newKey': 'Ta nouvelle clé d’API',
+        'sovrium.auth.invalidCode':
+          'Ce code n’a pas fonctionné. Essaie celui que ton application affiche maintenant.',
         'sovrium.commandPalette.commandPlaceholder': 'Saisis une commande ou recherche…',
         'sovrium.commandPalette.searchAll': 'Rechercher dans toutes tes données',
         'sovrium.commandPalette.startTyping': 'Tape pour rechercher dans {kinds}.',
@@ -7983,6 +8165,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Tu ne peux pas modifier cet enregistrement, ou il n’existe plus.',
         'sovrium.tree.loadFailed':
           '{label} n’a pas pu se charger. Recharge la page pour réessayer.',
+        'sovrium.twoFactor.codesHint':
+          'Garde ces codes en lieu sûr : chacun te connecte une fois si tu perds ton application d’authentification.',
+        'sovrium.twoFactor.requiredNotice':
+          '{app} exige la vérification en deux étapes pour ton compte. Active-la pour continuer.',
+        'sovrium.twoFactor.scanHint':
+          'Scanne ce QR code avec ton application d’authentification, puis saisis le code qu’elle affiche.',
       },
     },
   },
@@ -8013,7 +8201,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 ],
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -8052,7 +8240,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.crumb.profile',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -8137,7 +8325,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         {
                           element: 'p',
                           props: {
-                            className: 'text-foreground-subtle text-md',
+                            className: 'text-foreground-subtle text-sm',
                             'data-testid': 'profile-identity-email',
                           },
                           session: 'email',
@@ -8199,7 +8387,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       },
                                       onSuccess: {
                                         message: '$t:admin.profile.picture.uploaded',
-                                        refetch: 'profile-identity',
                                         status: {
                                           message: '$t:admin.profile.picture.uploaded',
                                           target: 'profile-picture-status',
@@ -8225,7 +8412,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                         },
                                         onSuccess: {
                                           message: '$t:admin.profile.picture.removed',
-                                          refetch: 'profile-identity',
                                           status: {
                                             message: '$t:admin.profile.picture.removed',
                                             target: 'profile-picture-status',
@@ -8966,7 +9152,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   content: '$t:admin.profile.gdprLink',
                                   props: {
                                     className:
-                                      'border-border bg-background text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 inline-flex h-8 w-fit shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3',
+                                      'border-border bg-background text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3',
+                                    'data-size': 'default',
+                                    'data-slot': 'button',
                                     'data-testid': 'profile-gdpr-link',
                                     href: '/gdpr',
                                   },
@@ -9031,7 +9219,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -9065,7 +9253,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.crumb.gdpr',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -9112,7 +9300,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         {
                           element: 'p',
                           props: {
-                            className: 'text-foreground-subtle text-md',
+                            className: 'text-foreground-subtle text-sm',
                             'data-testid': 'gdpr-identity-email',
                           },
                           session: 'email',
@@ -9387,7 +9575,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           method: 'POST',
                                           onSuccess: {
                                             message: '$t:admin.gdpr.pending.cancelled',
-                                            refetch: 'gdpr-pending-grid',
                                             type: 'toast',
                                           },
                                           type: 'fetch',
@@ -9527,7 +9714,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -9563,7 +9750,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.apiKeys.heading',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -9571,7 +9759,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.locked.audit.apiKeys.scopeNotice',
                       element: 'p',
                       props: {
-                        className: 'text-foreground-subtle text-md',
+                        className: 'text-foreground-subtle text-sm',
                       },
                       type: 'text',
                     },
@@ -9589,7 +9777,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.apiKeys.loading',
                       element: 'p',
                       props: {
-                        className: 'text-foreground-subtle text-md',
+                        className: 'text-foreground-subtle text-sm',
                       },
                       type: 'text',
                     },
@@ -9628,7 +9816,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -9665,7 +9853,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.env.heading',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -9801,7 +9990,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       ],
                       props: {
                         'aria-label': '$t:admin.env.filter.status',
-                        className: 'h-8',
+                        className:
+                          'h-8 [&_[data-slot=select-trigger]]:border-dashed [&_[data-slot=select-trigger]]:font-medium',
                         id: 'env-status-filter',
                       },
                       publishes: {
@@ -9828,7 +10018,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       ],
                       props: {
                         'aria-label': '$t:admin.env.filter.required',
-                        className: 'h-8',
+                        className:
+                          'h-8 [&_[data-slot=select-trigger]]:border-dashed [&_[data-slot=select-trigger]]:font-medium',
                         id: 'env-required-filter',
                       },
                       publishes: {
@@ -9873,9 +10064,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         label: '$t:admin.env.col.variable',
                       },
                       {
-                        field: 'usedBy',
+                        field: 'usedByPlaces',
                         label: '$t:admin.env.usedBy',
-                        sortable: false,
                       },
                       {
                         field: 'required',
@@ -9972,7 +10162,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -10012,7 +10202,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.auditLog.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -10080,6 +10270,135 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       rowsKey: 'actions',
                     },
                     valueKey: 'action',
+                    valueLabels: {
+                      'access_request.approved': '$t:admin.auditLog.action.access_request.approved',
+                      'access_request.created': '$t:admin.auditLog.action.access_request.created',
+                      'access_request.declined': '$t:admin.auditLog.action.access_request.declined',
+                      'access_request.expired': '$t:admin.auditLog.action.access_request.expired',
+                      'access_request.withdrawn':
+                        '$t:admin.auditLog.action.access_request.withdrawn',
+                      'account.deletion.deferred':
+                        '$t:admin.auditLog.action.account.deletion.deferred',
+                      'account.deletion.purged': '$t:admin.auditLog.action.account.deletion.purged',
+                      'account.deletion.requested':
+                        '$t:admin.auditLog.action.account.deletion.requested',
+                      'account.deletion.scheduled':
+                        '$t:admin.auditLog.action.account.deletion.scheduled',
+                      'account.erasure_deferred':
+                        '$t:admin.auditLog.action.account.erasure_deferred',
+                      'account.erasure_elsewhere_skipped':
+                        '$t:admin.auditLog.action.account.erasure_elsewhere_skipped',
+                      'account.erasure_overdue': '$t:admin.auditLog.action.account.erasure_overdue',
+                      'agent.conversation.detail.queried':
+                        '$t:admin.auditLog.action.agent.conversation.detail.queried',
+                      'agent.conversation.list.queried':
+                        '$t:admin.auditLog.action.agent.conversation.list.queried',
+                      'agent.detail.queried': '$t:admin.auditLog.action.agent.detail.queried',
+                      'agent.list.queried': '$t:admin.auditLog.action.agent.list.queried',
+                      'ai.summary.generated': '$t:admin.auditLog.action.ai.summary.generated',
+                      'audit.export.queried': '$t:admin.auditLog.action.audit.export.queried',
+                      'auth.sms.limit_reached': '$t:admin.auditLog.action.auth.sms.limit_reached',
+                      'automation.auto_paused': '$t:admin.auditLog.action.automation.auto_paused',
+                      'automation.flood.discarded':
+                        '$t:admin.auditLog.action.automation.flood.discarded',
+                      'automation.flood.expired':
+                        '$t:admin.auditLog.action.automation.flood.expired',
+                      'automation.flood.held': '$t:admin.auditLog.action.automation.flood.held',
+                      'automation.flood.released':
+                        '$t:admin.auditLog.action.automation.flood.released',
+                      'automation.overview.queried':
+                        '$t:admin.auditLog.action.automation.overview.queried',
+                      'automation.paused': '$t:admin.auditLog.action.automation.paused',
+                      'automation.resumed': '$t:admin.auditLog.action.automation.resumed',
+                      'automation.run.rolled_back':
+                        '$t:admin.auditLog.action.automation.run.rolled_back',
+                      'automation.run.write_only_revealed':
+                        '$t:admin.auditLog.action.automation.run.write_only_revealed',
+                      'automation.runs.detail.queried':
+                        '$t:admin.auditLog.action.automation.runs.detail.queried',
+                      'automation.runs.list.queried':
+                        '$t:admin.auditLog.action.automation.runs.list.queried',
+                      'bucket.file.uploaded': '$t:admin.auditLog.action.bucket.file.uploaded',
+                      'bucket.files.queried': '$t:admin.auditLog.action.bucket.files.queried',
+                      'bucket.list.queried': '$t:admin.auditLog.action.bucket.list.queried',
+                      'bucket.overview.queried': '$t:admin.auditLog.action.bucket.overview.queried',
+                      'config.design.queried': '$t:admin.auditLog.action.config.design.queried',
+                      'config.env.queried': '$t:admin.auditLog.action.config.env.queried',
+                      'config.schema.queried': '$t:admin.auditLog.action.config.schema.queried',
+                      'config.version.queried': '$t:admin.auditLog.action.config.version.queried',
+                      'connection.credential_request.completed':
+                        '$t:admin.auditLog.action.connection.credential_request.completed',
+                      'connection.credential_request.created':
+                        '$t:admin.auditLog.action.connection.credential_request.created',
+                      'connection.credential_request.expired':
+                        '$t:admin.auditLog.action.connection.credential_request.expired',
+                      'connection.credential_request.revoked':
+                        '$t:admin.auditLog.action.connection.credential_request.revoked',
+                      'connection.detail.queried':
+                        '$t:admin.auditLog.action.connection.detail.queried',
+                      'connection.list.queried': '$t:admin.auditLog.action.connection.list.queried',
+                      'design.share.created': '$t:admin.auditLog.action.design.share.created',
+                      'design.share.revoked': '$t:admin.auditLog.action.design.share.revoked',
+                      'email.suppression.lifted':
+                        '$t:admin.auditLog.action.email.suppression.lifted',
+                      'form.analytics.queried': '$t:admin.auditLog.action.form.analytics.queried',
+                      'form.detail.queried': '$t:admin.auditLog.action.form.detail.queried',
+                      'form.export.queried': '$t:admin.auditLog.action.form.export.queried',
+                      'form.list.queried': '$t:admin.auditLog.action.form.list.queried',
+                      'form.submission.bodies.revealed':
+                        '$t:admin.auditLog.action.form.submission.bodies.revealed',
+                      'form.submission.body.revealed':
+                        '$t:admin.auditLog.action.form.submission.body.revealed',
+                      'form.submission.bulk.queried':
+                        '$t:admin.auditLog.action.form.submission.bulk.queried',
+                      'form.submission.detail.queried':
+                        '$t:admin.auditLog.action.form.submission.detail.queried',
+                      'form.submission.list.queried':
+                        '$t:admin.auditLog.action.form.submission.list.queried',
+                      'inbound_mail.erased': '$t:admin.auditLog.action.inbound_mail.erased',
+                      'inbound_mail.exported': '$t:admin.auditLog.action.inbound_mail.exported',
+                      'link.created': '$t:admin.auditLog.action.link.created',
+                      'link.deleted': '$t:admin.auditLog.action.link.deleted',
+                      'link.disabled': '$t:admin.auditLog.action.link.disabled',
+                      'link.enabled': '$t:admin.auditLog.action.link.enabled',
+                      'link.updated': '$t:admin.auditLog.action.link.updated',
+                      'records.export.emailed': '$t:admin.auditLog.action.records.export.emailed',
+                      'scim.group.members.updated':
+                        '$t:admin.auditLog.action.scim.group.members.updated',
+                      'scim.user.created': '$t:admin.auditLog.action.scim.user.created',
+                      'scim.user.deactivated': '$t:admin.auditLog.action.scim.user.deactivated',
+                      'scim.user.reactivated': '$t:admin.auditLog.action.scim.user.reactivated',
+                      'scim.user.updated': '$t:admin.auditLog.action.scim.user.updated',
+                      'storage.owed-deletes.forgotten':
+                        '$t:admin.auditLog.action.storage.owedDeletes.forgotten',
+                      'storage.store.moved': '$t:admin.auditLog.action.storage.store.moved',
+                      'storage.store.transferred':
+                        '$t:admin.auditLog.action.storage.store.transferred',
+                      'table.overview.queried': '$t:admin.auditLog.action.table.overview.queried',
+                      'table.record.button.invoked':
+                        '$t:admin.auditLog.action.table.record.button.invoked',
+                      'user.anonymous.expired': '$t:admin.auditLog.action.user.anonymous.expired',
+                      'user.anonymous.upgraded': '$t:admin.auditLog.action.user.anonymous.upgraded',
+                      'user.attributes.changed': '$t:admin.auditLog.action.user.attributes.changed',
+                      'user.banned': '$t:admin.auditLog.action.user.banned',
+                      'user.data.exported': '$t:admin.auditLog.action.user.data.exported',
+                      'user.groups.changed': '$t:admin.auditLog.action.user.groups.changed',
+                      'user.impersonation.started':
+                        '$t:admin.auditLog.action.user.impersonation.started',
+                      'user.impersonation.stopped':
+                        '$t:admin.auditLog.action.user.impersonation.stopped',
+                      'user.invite_link.created':
+                        '$t:admin.auditLog.action.user.invite_link.created',
+                      'user.invite_link.revoked':
+                        '$t:admin.auditLog.action.user.invite_link.revoked',
+                      'user.invite_link.used': '$t:admin.auditLog.action.user.invite_link.used',
+                      'user.overview.queried': '$t:admin.auditLog.action.user.overview.queried',
+                      'user.password.set': '$t:admin.auditLog.action.user.password.set',
+                      'user.phone.confirmed': '$t:admin.auditLog.action.user.phone.confirmed',
+                      'user.role.changed': '$t:admin.auditLog.action.user.role.changed',
+                      'user.sessions.replaced': '$t:admin.auditLog.action.user.sessions.replaced',
+                      'user.unbanned': '$t:admin.auditLog.action.user.unbanned',
+                    },
                   },
                   emptyOption: {
                     label: '$t:admin.auditLog.filter.allActions',
@@ -10120,6 +10439,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     {
                       label: '$t:admin.auditLog.transport.restore',
                       value: 'restore',
+                    },
+                    {
+                      label: '$t:admin.auditLog.transport.automation',
+                      value: 'automation',
+                    },
+                    {
+                      label: '$t:admin.auditLog.transport.cli',
+                      value: 'cli',
                     },
                   ],
                   props: {
@@ -10194,6 +10521,30 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     {
                       label: '$t:admin.auditLog.resource.designShare',
                       value: 'design.share',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.storageStore',
+                      value: 'storage.store',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.auditLog',
+                      value: 'audit',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.sms',
+                      value: 'auth.sms',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.accessRequest',
+                      value: 'access_request',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.inboundMail',
+                      value: 'inbound_mail',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.emailSuppression',
+                      value: 'email.suppression',
                     },
                   ],
                   props: {
@@ -10272,7 +10623,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               key: 'admin-toolbar-row',
               props: {
                 'aria-label': '$t:admin.common.gridControls',
-                className: 'flex min-h-10 flex-wrap items-center gap-2',
+                className: 'flex min-h-10 shrink-0 flex-wrap items-center gap-2',
                 'data-testid': 'admin-toolbar-row',
                 role: 'toolbar',
               },
@@ -10302,6 +10653,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     minWidth: 220,
                     secondaryField: 'action',
                     valueLabels: {
+                      'access_request.approved': '$t:admin.auditLog.action.access_request.approved',
+                      'access_request.created': '$t:admin.auditLog.action.access_request.created',
+                      'access_request.declined': '$t:admin.auditLog.action.access_request.declined',
+                      'access_request.expired': '$t:admin.auditLog.action.access_request.expired',
+                      'access_request.withdrawn':
+                        '$t:admin.auditLog.action.access_request.withdrawn',
                       'account.deletion.deferred':
                         '$t:admin.auditLog.action.account.deletion.deferred',
                       'account.deletion.purged': '$t:admin.auditLog.action.account.deletion.purged',
@@ -10309,18 +10666,36 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         '$t:admin.auditLog.action.account.deletion.requested',
                       'account.deletion.scheduled':
                         '$t:admin.auditLog.action.account.deletion.scheduled',
+                      'account.erasure_deferred':
+                        '$t:admin.auditLog.action.account.erasure_deferred',
+                      'account.erasure_elsewhere_skipped':
+                        '$t:admin.auditLog.action.account.erasure_elsewhere_skipped',
+                      'account.erasure_overdue': '$t:admin.auditLog.action.account.erasure_overdue',
                       'agent.conversation.detail.queried':
                         '$t:admin.auditLog.action.agent.conversation.detail.queried',
                       'agent.conversation.list.queried':
                         '$t:admin.auditLog.action.agent.conversation.list.queried',
                       'agent.detail.queried': '$t:admin.auditLog.action.agent.detail.queried',
                       'agent.list.queried': '$t:admin.auditLog.action.agent.list.queried',
+                      'ai.summary.generated': '$t:admin.auditLog.action.ai.summary.generated',
                       'audit.export.queried': '$t:admin.auditLog.action.audit.export.queried',
+                      'auth.sms.limit_reached': '$t:admin.auditLog.action.auth.sms.limit_reached',
                       'automation.auto_paused': '$t:admin.auditLog.action.automation.auto_paused',
+                      'automation.flood.discarded':
+                        '$t:admin.auditLog.action.automation.flood.discarded',
+                      'automation.flood.expired':
+                        '$t:admin.auditLog.action.automation.flood.expired',
+                      'automation.flood.held': '$t:admin.auditLog.action.automation.flood.held',
+                      'automation.flood.released':
+                        '$t:admin.auditLog.action.automation.flood.released',
                       'automation.overview.queried':
                         '$t:admin.auditLog.action.automation.overview.queried',
                       'automation.paused': '$t:admin.auditLog.action.automation.paused',
                       'automation.resumed': '$t:admin.auditLog.action.automation.resumed',
+                      'automation.run.rolled_back':
+                        '$t:admin.auditLog.action.automation.run.rolled_back',
+                      'automation.run.write_only_revealed':
+                        '$t:admin.auditLog.action.automation.run.write_only_revealed',
                       'automation.runs.detail.queried':
                         '$t:admin.auditLog.action.automation.runs.detail.queried',
                       'automation.runs.list.queried':
@@ -10333,11 +10708,21 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       'config.env.queried': '$t:admin.auditLog.action.config.env.queried',
                       'config.schema.queried': '$t:admin.auditLog.action.config.schema.queried',
                       'config.version.queried': '$t:admin.auditLog.action.config.version.queried',
+                      'connection.credential_request.completed':
+                        '$t:admin.auditLog.action.connection.credential_request.completed',
+                      'connection.credential_request.created':
+                        '$t:admin.auditLog.action.connection.credential_request.created',
+                      'connection.credential_request.expired':
+                        '$t:admin.auditLog.action.connection.credential_request.expired',
+                      'connection.credential_request.revoked':
+                        '$t:admin.auditLog.action.connection.credential_request.revoked',
                       'connection.detail.queried':
                         '$t:admin.auditLog.action.connection.detail.queried',
                       'connection.list.queried': '$t:admin.auditLog.action.connection.list.queried',
                       'design.share.created': '$t:admin.auditLog.action.design.share.created',
                       'design.share.revoked': '$t:admin.auditLog.action.design.share.revoked',
+                      'email.suppression.lifted':
+                        '$t:admin.auditLog.action.email.suppression.lifted',
                       'form.analytics.queried': '$t:admin.auditLog.action.form.analytics.queried',
                       'form.detail.queried': '$t:admin.auditLog.action.form.detail.queried',
                       'form.export.queried': '$t:admin.auditLog.action.form.export.queried',
@@ -10352,50 +10737,73 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         '$t:admin.auditLog.action.form.submission.detail.queried',
                       'form.submission.list.queried':
                         '$t:admin.auditLog.action.form.submission.list.queried',
+                      'inbound_mail.erased': '$t:admin.auditLog.action.inbound_mail.erased',
+                      'inbound_mail.exported': '$t:admin.auditLog.action.inbound_mail.exported',
                       'link.created': '$t:admin.auditLog.action.link.created',
                       'link.deleted': '$t:admin.auditLog.action.link.deleted',
                       'link.disabled': '$t:admin.auditLog.action.link.disabled',
                       'link.enabled': '$t:admin.auditLog.action.link.enabled',
                       'link.updated': '$t:admin.auditLog.action.link.updated',
+                      'records.export.emailed': '$t:admin.auditLog.action.records.export.emailed',
                       'scim.group.members.updated':
                         '$t:admin.auditLog.action.scim.group.members.updated',
                       'scim.user.created': '$t:admin.auditLog.action.scim.user.created',
                       'scim.user.deactivated': '$t:admin.auditLog.action.scim.user.deactivated',
                       'scim.user.reactivated': '$t:admin.auditLog.action.scim.user.reactivated',
                       'scim.user.updated': '$t:admin.auditLog.action.scim.user.updated',
+                      'storage.owed-deletes.forgotten':
+                        '$t:admin.auditLog.action.storage.owedDeletes.forgotten',
+                      'storage.store.moved': '$t:admin.auditLog.action.storage.store.moved',
+                      'storage.store.transferred':
+                        '$t:admin.auditLog.action.storage.store.transferred',
                       'table.overview.queried': '$t:admin.auditLog.action.table.overview.queried',
                       'table.record.button.invoked':
                         '$t:admin.auditLog.action.table.record.button.invoked',
-                      'table.record.created': '$t:admin.auditLog.action.table.record.created',
-                      'table.record.deleted': '$t:admin.auditLog.action.table.record.deleted',
-                      'table.record.updated': '$t:admin.auditLog.action.table.record.updated',
+                      'user.anonymous.expired': '$t:admin.auditLog.action.user.anonymous.expired',
+                      'user.anonymous.upgraded': '$t:admin.auditLog.action.user.anonymous.upgraded',
+                      'user.attributes.changed': '$t:admin.auditLog.action.user.attributes.changed',
                       'user.banned': '$t:admin.auditLog.action.user.banned',
+                      'user.data.exported': '$t:admin.auditLog.action.user.data.exported',
                       'user.groups.changed': '$t:admin.auditLog.action.user.groups.changed',
                       'user.impersonation.started':
                         '$t:admin.auditLog.action.user.impersonation.started',
                       'user.impersonation.stopped':
                         '$t:admin.auditLog.action.user.impersonation.stopped',
+                      'user.invite_link.created':
+                        '$t:admin.auditLog.action.user.invite_link.created',
+                      'user.invite_link.revoked':
+                        '$t:admin.auditLog.action.user.invite_link.revoked',
+                      'user.invite_link.used': '$t:admin.auditLog.action.user.invite_link.used',
                       'user.overview.queried': '$t:admin.auditLog.action.user.overview.queried',
                       'user.password.set': '$t:admin.auditLog.action.user.password.set',
+                      'user.phone.confirmed': '$t:admin.auditLog.action.user.phone.confirmed',
                       'user.role.changed': '$t:admin.auditLog.action.user.role.changed',
+                      'user.sessions.replaced': '$t:admin.auditLog.action.user.sessions.replaced',
                       'user.unbanned': '$t:admin.auditLog.action.user.unbanned',
                     },
+                    width: 360,
                   },
                   {
                     field: 'resource.type',
                     label: '$t:admin.auditLog.col.resource',
                     valueLabels: {
+                      access_request: '$t:admin.auditLog.resource.accessRequest',
                       agent: '$t:admin.auditLog.resource.agent',
+                      audit: '$t:admin.auditLog.resource.auditLog',
+                      'auth.sms': '$t:admin.auditLog.resource.sms',
                       automation: '$t:admin.auditLog.resource.automation',
                       'automation.run': '$t:admin.auditLog.resource.automationRun',
                       bucket: '$t:admin.auditLog.resource.bucket',
                       config: '$t:admin.auditLog.resource.config',
                       connection: '$t:admin.auditLog.resource.connection',
                       'design.share': '$t:admin.auditLog.resource.designShare',
+                      'email.suppression': '$t:admin.auditLog.resource.emailSuppression',
                       form: '$t:admin.auditLog.resource.form',
                       'form.submission': '$t:admin.auditLog.resource.submission',
                       group: '$t:admin.auditLog.resource.group',
+                      inbound_mail: '$t:admin.auditLog.resource.inboundMail',
                       link: '$t:admin.auditLog.resource.link',
+                      'storage.store': '$t:admin.auditLog.resource.storageStore',
                       table: '$t:admin.auditLog.resource.table',
                       'table.record': '$t:admin.auditLog.resource.record',
                       user: '$t:admin.auditLog.resource.user',
@@ -10439,12 +10847,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     label: '$t:admin.auditLog.col.transport',
                     valueLabels: {
                       api: '$t:admin.auditLog.transport.api',
+                      automation: '$t:admin.auditLog.transport.automation',
+                      cli: '$t:admin.auditLog.transport.cli',
                       'config-file': '$t:admin.auditLog.transport.configfile',
                       env: '$t:admin.auditLog.transport.env',
                       mcp: '$t:admin.auditLog.transport.mcp',
                       restore: '$t:admin.auditLog.transport.restore',
                     },
-                    width: 140,
+                    width: 176,
                   },
                 ],
                 countLabel: {
@@ -10519,11 +10929,24 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     label: '$t:admin.auditLog.col.result',
                     name: 'result',
                     type: 'single-line-text',
+                    valueLabels: {
+                      failure: '$t:admin.auditLog.result.failure',
+                      success: '$t:admin.auditLog.result.success',
+                    },
                   },
                   {
                     label: '$t:admin.auditLog.col.transport',
                     name: 'transport',
                     type: 'single-line-text',
+                    valueLabels: {
+                      api: '$t:admin.auditLog.transport.api',
+                      automation: '$t:admin.auditLog.transport.automation',
+                      cli: '$t:admin.auditLog.transport.cli',
+                      'config-file': '$t:admin.auditLog.transport.configfile',
+                      env: '$t:admin.auditLog.transport.env',
+                      mcp: '$t:admin.auditLog.transport.mcp',
+                      restore: '$t:admin.auditLog.transport.restore',
+                    },
                   },
                   {
                     label: '$t:admin.auditLog.col.actor',
@@ -10538,6 +10961,27 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     type: 'json',
                   },
                   {
+                    keyLabels: {
+                      added: '$t:admin.auditLog.detail.added',
+                      automation: '$t:admin.auditLog.detail.automation',
+                      calledBy: '$t:admin.auditLog.detail.calledBy',
+                      erasedEmail: '$t:admin.auditLog.detail.erasedEmail',
+                      erasedUserId: '$t:admin.auditLog.detail.erasedUserId',
+                      expiresAt: '$t:admin.auditLog.detail.expiresAt',
+                      field: '$t:admin.auditLog.detail.field',
+                      fields: '$t:admin.auditLog.detail.fields',
+                      gracePeriodDays: '$t:admin.auditLog.detail.gracePeriodDays',
+                      previousRole: '$t:admin.auditLog.detail.previousRole',
+                      reason: '$t:admin.auditLog.detail.reason',
+                      removed: '$t:admin.auditLog.detail.removed',
+                      role: '$t:admin.auditLog.detail.role',
+                      runId: '$t:admin.auditLog.detail.runId',
+                      runStatus: '$t:admin.auditLog.detail.runStatus',
+                      scheduledErasureAt: '$t:admin.auditLog.detail.scheduledErasureAt',
+                      source: '$t:admin.auditLog.detail.source',
+                      table: '$t:admin.auditLog.detail.table',
+                      threshold: '$t:admin.auditLog.detail.threshold',
+                    },
                     label: '$t:admin.auditLog.entry.details',
                     name: 'metadata',
                     renderAs: 'key-value',
@@ -10561,7 +11005,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -10574,7 +11018,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -10597,7 +11041,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.report.heading',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -10605,7 +11050,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.report.description',
                       element: 'p',
                       props: {
-                        className: 'text-muted-foreground text-md',
+                        className: 'text-muted-foreground text-sm',
                       },
                       type: 'text',
                     },
@@ -10738,7 +11183,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -10772,7 +11217,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.decisions.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -10929,7 +11374,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               element: 'div',
               key: 'admin-surface-content-2-2',
               props: {
-                className: 'flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4',
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
               },
               type: 'container',
             },
@@ -10948,7 +11393,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -10961,7 +11406,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -10983,7 +11428,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.decisions.one.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -11073,7 +11518,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       element: 'p',
                                       props: {
                                         className:
-                                          'text-muted-foreground max-w-[72ch] text-md leading-relaxed',
+                                          'text-muted-foreground max-w-[72ch] text-sm leading-relaxed',
                                       },
                                       type: 'text',
                                     },
@@ -11100,7 +11545,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       element: 'p',
                                       props: {
                                         className:
-                                          'text-muted-foreground max-w-[72ch] text-md leading-relaxed',
+                                          'text-muted-foreground max-w-[72ch] text-sm leading-relaxed',
                                       },
                                       type: 'text',
                                     },
@@ -11127,7 +11572,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       element: 'p',
                                       props: {
                                         className:
-                                          'text-muted-foreground max-w-[72ch] text-md leading-relaxed',
+                                          'text-muted-foreground max-w-[72ch] text-sm leading-relaxed',
                                       },
                                       type: 'text',
                                     },
@@ -11427,7 +11872,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -11462,7 +11907,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.api.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -11519,7 +11964,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$record.origin/api',
                               element: 'span',
                               props: {
-                                className: 'text-foreground text-md',
+                                className: 'text-foreground text-sm',
                               },
                               type: 'text',
                             },
@@ -11545,7 +11990,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.api.auth.blurb',
                               element: 'span',
                               props: {
-                                className: 'text-foreground text-md',
+                                className: 'text-foreground text-sm',
                               },
                               type: 'text',
                             },
@@ -11571,7 +12016,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.api.keys.blurb',
                               element: 'span',
                               props: {
-                                className: 'text-foreground text-md',
+                                className: 'text-foreground text-sm',
                               },
                               type: 'text',
                             },
@@ -11592,7 +12037,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         {
                           content: '$t:admin.api.keys.link',
                           props: {
-                            className: 'w-fit text-md underline-offset-4 hover:underline',
+                            className: 'w-fit text-sm underline-offset-4 hover:underline',
                             href: '/api-keys',
                           },
                           type: 'link',
@@ -11896,7 +12341,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.api.reference.link',
                           props: {
                             className:
-                              'bg-primary text-primary-foreground inline-flex w-fit items-center gap-2 rounded-md px-3 py-1.5 text-md font-medium hover:opacity-90',
+                              'bg-primary text-primary-foreground inline-flex w-fit items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90',
                             'data-testid': 'api-docs-scalar-link',
                             href: '/api/scalar',
                             rel: 'noopener noreferrer',
@@ -11939,7 +12384,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -11978,7 +12423,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.mcp.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -12176,7 +12621,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.mcp.tools.data',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -12245,7 +12690,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.mcp.tools.actions',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -12314,7 +12759,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.mcp.tools.automations',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -12383,7 +12828,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.mcp.tools.empty',
                           element: 'p',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -12391,7 +12836,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.mcp.tools.emptyHint',
                           element: 'p',
                           props: {
-                            className: 'text-foreground-subtle max-w-xl text-md leading-relaxed',
+                            className: 'text-foreground-subtle max-w-xl text-sm leading-relaxed',
                           },
                           type: 'text',
                         },
@@ -12399,7 +12844,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.locked.audit.mcp.exposureNotice',
                           element: 'p',
                           props: {
-                            className: 'text-foreground-subtle max-w-xl text-md italic',
+                            className: 'text-foreground-subtle max-w-xl text-sm italic',
                           },
                           type: 'text',
                         },
@@ -12451,7 +12896,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -12490,7 +12935,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.changelog.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -12576,7 +13021,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             ],
                             field: 'current',
                             label: '',
-                            sortable: false,
                             valueLabels: {
                               false: '',
                               true: '$t:admin.changelog.current',
@@ -13068,7 +13512,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.schema.readOnly.heading',
                               element: 'p',
                               props: {
-                                className: 'text-foreground text-md font-medium',
+                                className: 'text-foreground text-sm font-medium',
                               },
                               type: 'text',
                             },
@@ -13077,7 +13521,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'p',
                               props: {
                                 className:
-                                  'text-foreground-subtle max-w-2xl text-md leading-relaxed',
+                                  'text-foreground-subtle max-w-2xl text-sm leading-relaxed',
                               },
                               type: 'text',
                             },
@@ -13095,7 +13539,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.schema.overview.body',
                           element: 'p',
                           props: {
-                            className: 'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                            className: 'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                           },
                           type: 'text',
                         },
@@ -13549,7 +13993,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -13607,7 +14051,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.changelog.one.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -13663,7 +14107,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$record.summary',
                       element: 'span',
                       props: {
-                        className: 'text-muted-foreground text-md',
+                        className: 'text-muted-foreground text-sm',
                       },
                       type: 'text',
                     },
@@ -13725,7 +14169,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '+$record.added −$record.removed',
                               element: 'p',
                               props: {
-                                className: 'text-foreground font-mono text-md',
+                                className: 'text-foreground font-mono text-sm',
                                 'data-testid': 'changelog-diff-counts',
                               },
                               type: 'text',
@@ -13741,7 +14185,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'p',
                               props: {
                                 className:
-                                  'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                                  'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                                 'data-testid': 'changelog-diff-baseline',
                               },
                               type: 'text',
@@ -13757,7 +14201,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'p',
                               props: {
                                 className:
-                                  'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                                  'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                               },
                               type: 'text',
                               visibility: {
@@ -13856,7 +14300,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'p',
                               props: {
                                 className:
-                                  'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                                  'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                                 'data-testid': 'changelog-schema-changes-empty',
                               },
                               type: 'text',
@@ -13945,7 +14389,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'p',
                               props: {
                                 className:
-                                  'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                                  'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                                 'data-testid': 'changelog-engine-migrations-empty',
                               },
                               type: 'text',
@@ -14232,7 +14676,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -14273,7 +14717,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.organisation.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -14344,6 +14788,261 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     className: 'text-foreground-subtle max-w-3xl text-sm',
                                   },
                                   type: 'text',
+                                },
+                                {
+                                  children: [
+                                    {
+                                      children: [
+                                        {
+                                          children: [
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className: 'size-1.5 rounded-[1px] bg-foreground',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          props: {
+                                            'aria-hidden': 'true',
+                                            className: 'grid grid-cols-2 gap-px',
+                                          },
+                                          type: 'container',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.matrix.legend.read',
+                                          element: 'span',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'flex items-center gap-1.5',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          children: [
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className: 'size-1.5 rounded-[1px] bg-foreground',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          props: {
+                                            'aria-hidden': 'true',
+                                            className: 'grid grid-cols-2 gap-px',
+                                          },
+                                          type: 'container',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.matrix.legend.create',
+                                          element: 'span',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'flex items-center gap-1.5',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          children: [
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className: 'size-1.5 rounded-[1px] bg-foreground',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          props: {
+                                            'aria-hidden': 'true',
+                                            className: 'grid grid-cols-2 gap-px',
+                                          },
+                                          type: 'container',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.matrix.legend.update',
+                                          element: 'span',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'flex items-center gap-1.5',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          children: [
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className:
+                                                  'size-1.5 rounded-[1px] bg-muted-foreground/25',
+                                              },
+                                              type: 'container',
+                                            },
+                                            {
+                                              element: 'div',
+                                              props: {
+                                                className: 'size-1.5 rounded-[1px] bg-foreground',
+                                              },
+                                              type: 'container',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          props: {
+                                            'aria-hidden': 'true',
+                                            className: 'grid grid-cols-2 gap-px',
+                                          },
+                                          type: 'container',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.matrix.legend.delete',
+                                          element: 'span',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'flex items-center gap-1.5',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          content: '–',
+                                          element: 'span',
+                                          props: {
+                                            'aria-hidden': 'true',
+                                          },
+                                          type: 'text',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.matrix.legend.none',
+                                          element: 'span',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'flex items-center gap-1.5',
+                                      },
+                                      type: 'container',
+                                    },
+                                  ],
+                                  element: 'ul',
+                                  key: 'organisation-matrix-legend',
+                                  props: {
+                                    'aria-label': '$t:admin.organisation.matrix.legend',
+                                    className:
+                                      'text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs',
+                                    'data-testid': 'organisation-matrix-legend',
+                                  },
+                                  type: 'container',
                                 },
                                 {
                                   cell: {
@@ -14467,7 +15166,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           content: '$t:admin.organisation.narrowings.none',
                                           element: 'p',
                                           props: {
-                                            className: 'text-foreground text-md font-medium',
+                                            className: 'text-foreground text-sm font-medium',
                                           },
                                           type: 'text',
                                         },
@@ -14476,7 +15175,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-muted-foreground max-w-md text-md leading-relaxed',
+                                              'text-muted-foreground max-w-md text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -14485,7 +15184,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground-subtle mt-1 max-w-md text-md italic',
+                                              'text-foreground-subtle mt-1 max-w-md text-sm italic',
                                           },
                                           type: 'text',
                                         },
@@ -14680,12 +15379,28 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               },
                                             },
                                             {
-                                              content: '$record.blastRadius principals',
-                                              element: 'span',
+                                              children: [
+                                                {
+                                                  content: '$record.blastRadius',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                                {
+                                                  content: ' ',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                                {
+                                                  content: '$t:admin.organisation.findings.people',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                              ],
+                                              element: 'div',
                                               props: {
-                                                className: 'text-foreground-subtle text-sm',
+                                                className: 'text-muted-foreground text-sm',
                                               },
-                                              type: 'text',
+                                              type: 'container',
                                               visibility: {
                                                 record: {
                                                   field: 'blastRadius',
@@ -14742,40 +15457,74 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 {
                                   children: [
                                     {
-                                      content: '$t:admin.organisation.noFindings',
-                                      element: 'p',
+                                      children: [
+                                        {
+                                          content: '$t:admin.organisation.noFindings',
+                                          element: 'p',
+                                          props: {
+                                            className: 'text-foreground text-sm font-medium',
+                                          },
+                                          type: 'text',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.noFindingsBody',
+                                          element: 'p',
+                                          props: {
+                                            className:
+                                              'text-muted-foreground max-w-md text-sm leading-relaxed',
+                                          },
+                                          type: 'text',
+                                        },
+                                        {
+                                          content: '$t:admin.organisation.scope',
+                                          element: 'p',
+                                          props: {
+                                            className:
+                                              'text-foreground-subtle mt-1 max-w-md text-sm italic',
+                                          },
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'section',
+                                      key: 'organisation-no-findings',
                                       props: {
-                                        className: 'text-foreground text-md font-medium',
-                                      },
-                                      type: 'text',
-                                    },
-                                    {
-                                      content: '$t:admin.organisation.noFindingsBody',
-                                      element: 'p',
-                                      props: {
+                                        'aria-label': '$t:admin.organisation.noFindings',
                                         className:
-                                          'text-muted-foreground max-w-md text-md leading-relaxed',
+                                          'bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 flex min-h-64 flex-col items-center justify-center gap-2 p-10 text-center',
                                       },
-                                      type: 'text',
+                                      type: 'container',
                                     },
+                                  ],
+                                  element: 'div',
+                                  key: 'organisation-findings-3-1',
+                                  type: 'container',
+                                  visibility: {
+                                    record: {
+                                      field: 'acceptedFindings',
+                                      isEmpty: true,
+                                    },
+                                  },
+                                },
+                                {
+                                  children: [
                                     {
-                                      content: '$t:admin.organisation.scope',
+                                      content: '$t:admin.organisation.accepted.nothingLeft',
                                       element: 'p',
                                       props: {
-                                        className:
-                                          'text-foreground-subtle mt-1 max-w-md text-md italic',
+                                        className: 'text-foreground text-sm',
                                       },
                                       type: 'text',
                                     },
                                   ],
-                                  element: 'section',
-                                  key: 'organisation-no-findings',
-                                  props: {
-                                    'aria-label': '$t:admin.organisation.noFindings',
-                                    className:
-                                      'bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 flex min-h-64 flex-col items-center justify-center gap-2 p-10 text-center',
-                                  },
+                                  element: 'div',
+                                  key: 'organisation-findings-3-2',
                                   type: 'container',
+                                  visibility: {
+                                    record: {
+                                      field: 'acceptedFindings',
+                                      isNotEmpty: true,
+                                    },
+                                  },
                                 },
                               ],
                               element: 'div',
@@ -14785,6 +15534,119 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 record: {
                                   field: 'findings',
                                   isEmpty: true,
+                                },
+                              },
+                            },
+                            {
+                              children: [
+                                {
+                                  content: '$t:admin.organisation.accepted.region',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-foreground text-sm font-medium',
+                                  },
+                                  type: 'text',
+                                },
+                                {
+                                  children: [
+                                    {
+                                      children: [
+                                        {
+                                          children: [
+                                            {
+                                              badgeVariant: 'secondary',
+                                              content: '$t:admin.organisation.accepted.badge',
+                                              type: 'badge',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          key: 'organisation-accepted-finding-1',
+                                          props: {
+                                            className: 'w-20 shrink-0',
+                                          },
+                                          type: 'container',
+                                        },
+                                        {
+                                          children: [
+                                            {
+                                              content: '$record.message',
+                                              element: 'span',
+                                              props: {
+                                                className: 'text-foreground text-sm',
+                                              },
+                                              type: 'text',
+                                            },
+                                            {
+                                              children: [
+                                                {
+                                                  content:
+                                                    '$t:admin.organisation.accepted.decision',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                                {
+                                                  content: ' ',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                                {
+                                                  content: '$record.acceptedBy.decision',
+                                                  element: 'span',
+                                                  type: 'text',
+                                                },
+                                              ],
+                                              props: {
+                                                className:
+                                                  'text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline',
+                                                href: '/decisions/$record.acceptedBy.decision',
+                                              },
+                                              type: 'link',
+                                            },
+                                          ],
+                                          element: 'div',
+                                          key: 'organisation-accepted-finding-2',
+                                          props: {
+                                            className: 'flex min-w-0 flex-col gap-0.5',
+                                          },
+                                          type: 'container',
+                                        },
+                                      ],
+                                      element: 'div',
+                                      key: 'organisation-accepted-finding',
+                                      props: {
+                                        className: 'flex items-baseline gap-3 px-4 py-3',
+                                        'data-finding-kind': '$record.kind',
+                                        'data-testid': 'organisation-accepted-finding',
+                                      },
+                                      type: 'container',
+                                    },
+                                  ],
+                                  dataSource: {
+                                    system: {
+                                      endpoint: '/api/admin/organisation/graph',
+                                      idKey: 'id',
+                                      rowsKey: 'acceptedFindings',
+                                    },
+                                  },
+                                  props: {
+                                    className:
+                                      'bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 divide-border divide-y',
+                                  },
+                                  type: 'list',
+                                },
+                              ],
+                              element: 'section',
+                              key: 'organisation-accepted-findings',
+                              props: {
+                                'aria-label': '$t:admin.organisation.accepted.region',
+                                className: 'flex flex-col gap-2',
+                                'data-testid': 'organisation-accepted-findings',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  field: 'acceptedFindings',
+                                  isNotEmpty: true,
                                 },
                               },
                             },
@@ -15244,7 +16106,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           content: '$t:admin.organisation.reach.none',
                                           element: 'p',
                                           props: {
-                                            className: 'text-foreground text-md font-medium',
+                                            className: 'text-foreground text-sm font-medium',
                                           },
                                           type: 'text',
                                         },
@@ -15253,7 +16115,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-muted-foreground max-w-md text-md leading-relaxed',
+                                              'text-muted-foreground max-w-md text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -15262,7 +16124,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground-subtle mt-1 max-w-md text-md italic',
+                                              'text-foreground-subtle mt-1 max-w-md text-sm italic',
                                           },
                                           type: 'text',
                                         },
@@ -15475,7 +16337,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -15547,7 +16409,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.users.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -15699,12 +16561,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         },
                         {
                           action: {
+                            bindTo: 'users-filter',
                             filename: 'users.csv',
                             mode: 'download',
                             type: 'fetch',
                             url: '/api/admin/users?format=csv',
                           },
-                          label: '$t:admin.common.exportCsv',
+                          label: '$t:admin.tables.export',
                           props: {
                             className: 'sm:ml-auto',
                           },
@@ -15737,91 +16600,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       type: 'container',
                     },
                     {
-                      children: [
-                        {
-                          content: '$t:admin.users.filter.access.hintYes',
-                          element: 'span',
-                          type: 'text',
-                        },
-                        {
-                          children: [
-                            {
-                              content: '$record.label',
-                              element: 'span',
-                              props: {
-                                className: 'text-foreground',
-                              },
-                              type: 'text',
-                              visibility: {
-                                record: {
-                                  eq: true,
-                                  field: 'consoleAccess',
-                                },
-                              },
-                            },
-                          ],
-                          dataSource: {
-                            system: {
-                              endpoint: '/api/admin/roles',
-                              idKey: 'name',
-                              rowsKey: 'roles',
-                            },
-                          },
-                          element: 'div',
-                          props: {
-                            className: 'contents [&>li]:list-none',
-                          },
-                          type: 'container',
-                        },
-                        {
-                          content: '$t:admin.users.filter.access.hintNo',
-                          element: 'span',
-                          props: {
-                            className: 'ml-2',
-                          },
-                          type: 'text',
-                        },
-                        {
-                          children: [
-                            {
-                              content: '$record.label',
-                              element: 'span',
-                              props: {
-                                className: 'text-foreground',
-                              },
-                              type: 'text',
-                              visibility: {
-                                record: {
-                                  eq: false,
-                                  field: 'consoleAccess',
-                                },
-                              },
-                            },
-                          ],
-                          dataSource: {
-                            system: {
-                              endpoint: '/api/admin/roles',
-                              idKey: 'name',
-                              rowsKey: 'roles',
-                            },
-                          },
-                          element: 'div',
-                          props: {
-                            className: 'contents [&>li]:list-none',
-                          },
-                          type: 'container',
-                        },
-                      ],
-                      element: 'div',
-                      key: 'users-access-hint',
-                      props: {
-                        className:
-                          '-mt-4 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground',
-                        'data-testid': 'users-console-access-hint',
-                      },
-                      type: 'container',
-                    },
-                    {
                       component: 'console-grid',
                       key: 'grid',
                       vars: {
@@ -15841,13 +16619,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           {
                             field: 'roleLabel',
                             label: '$t:admin.common.role',
-                            sortable: false,
                             width: 140,
                           },
                           {
                             field: 'groupLabels',
                             label: '$t:admin.common.groups',
-                            sortable: false,
                             truncate: true,
                             width: 180,
                           },
@@ -15883,7 +16659,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             ],
                             field: 'status',
                             label: '$t:admin.common.status',
-                            sortable: false,
                             valueLabels: {
                               active: '$t:admin.users.state.active',
                               banned: '$t:admin.users.state.banned',
@@ -15902,7 +16677,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.roleUpdated',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   responseEnvelope: 'better-auth',
@@ -15932,7 +16706,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'PUT',
                                   onSuccess: {
                                     message: '$t:admin.users.groupsUpdated',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   type: 'fetch',
@@ -15962,7 +16735,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.sessionsEnded',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   responseEnvelope: 'better-auth',
@@ -15990,7 +16762,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.banned',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   responseEnvelope: 'better-auth',
@@ -16024,7 +16795,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.unbanned',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   responseEnvelope: 'better-auth',
@@ -16045,7 +16815,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.deleted',
-                                    refetch: 'admin-users-grid',
                                     type: 'toast',
                                   },
                                   responseEnvelope: 'better-auth',
@@ -16098,6 +16867,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         pagination: {
                           pageSize: 25,
                         },
+                        phoneLayout: 'rows',
                         viewOptions: 'toolbar',
                       },
                     },
@@ -16186,7 +16956,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.users.invite.resent',
-                                    refetch: 'admin-invitations-grid',
                                     type: 'toast',
                                   },
                                   type: 'fetch',
@@ -16199,7 +16968,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'DELETE',
                                   onSuccess: {
                                     message: '$t:admin.users.invite.revoked',
-                                    refetch: 'admin-invitations-grid',
                                     type: 'toast',
                                   },
                                   type: 'fetch',
@@ -16234,6 +17002,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         emptyDescription: '$t:admin.users.invite.none.guidance',
                         emptyMessage: '$t:admin.users.invite.none',
                         id: 'admin-invitations-grid',
+                        phoneLayout: 'rows',
                         viewOptions: 'toolbar',
                       },
                     },
@@ -16277,7 +17046,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     onSuccess: {
                       close: true,
                       message: '$t:admin.invitations.sent',
-                      refetch: 'admin-invitations-grid',
                       reset: true,
                       type: 'toast',
                       variant: 'success',
@@ -16343,7 +17111,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -16356,7 +17124,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -16382,6 +17150,31 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 {
                   children: [
                     {
+                      props: {
+                        'aria-hidden': 'true',
+                        name: 'arrow-left',
+                        size: 20,
+                      },
+                      type: 'icon',
+                    },
+                    {
+                      content: '$t:admin.common.back.users',
+                      element: 'span',
+                      type: 'text',
+                    },
+                  ],
+                  key: 'user-back-link',
+                  props: {
+                    className:
+                      'inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4',
+                    'data-testid': 'user-back-link',
+                    href: '/users',
+                  },
+                  type: 'link',
+                },
+                {
+                  children: [
+                    {
                       label: '$record.name',
                       props: {
                         className: 'size-12',
@@ -16397,7 +17190,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$record.name',
                               element: 'h1',
                               props: {
-                                className: 'text-foreground text-2xl font-semibold tracking-tight',
+                                className:
+                                  'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                               },
                               type: 'text',
                             },
@@ -16412,8 +17206,19 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'badge',
                               visibility: {
                                 record: {
-                                  eq: false,
-                                  field: 'banned',
+                                  eq: 'active',
+                                  field: 'status',
+                                },
+                              },
+                            },
+                            {
+                              badgeVariant: 'outline',
+                              content: '$t:admin.users.status.unclaimed',
+                              type: 'badge',
+                              visibility: {
+                                record: {
+                                  eq: 'unclaimed',
+                                  field: 'status',
                                 },
                               },
                             },
@@ -16496,12 +17301,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             method: 'POST',
                             onSuccess: {
                               message: '$t:admin.users.roleUpdated',
-                              refetch: [
-                                'admin-user-account-header',
-                                'admin-user-account-actions',
-                                'admin-user-account-facts',
-                                'admin-user-account-danger',
-                              ],
                               type: 'toast',
                             },
                             responseEnvelope: 'better-auth',
@@ -16537,12 +17336,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             method: 'PUT',
                             onSuccess: {
                               message: '$t:admin.users.groupsUpdated',
-                              refetch: [
-                                'admin-user-account-header',
-                                'admin-user-account-actions',
-                                'admin-user-account-facts',
-                                'admin-user-account-danger',
-                              ],
                               type: 'toast',
                             },
                             type: 'fetch',
@@ -16578,12 +17371,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             method: 'POST',
                             onSuccess: {
                               message: '$t:admin.users.unbanned',
-                              refetch: [
-                                'admin-user-account-header',
-                                'admin-user-account-actions',
-                                'admin-user-account-facts',
-                                'admin-user-account-danger',
-                              ],
                               type: 'toast',
                             },
                             responseEnvelope: 'better-auth',
@@ -16603,6 +17390,21 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               field: 'banned',
                             },
                           },
+                        },
+                        {
+                          action: {
+                            filename: '$record.email.json',
+                            mode: 'download',
+                            type: 'fetch',
+                            url: '/api/admin/users/$record.id/export',
+                          },
+                          label: '$t:admin.users.exportData',
+                          props: {
+                            type: 'button',
+                          },
+                          size: 'sm',
+                          type: 'button',
+                          variant: 'outline',
                         },
                       ],
                       element: 'div',
@@ -16680,7 +17482,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             },
                           ],
                           props: {
-                            className: 'px-4',
+                            className: 'px-4 [&_dd]:break-words',
                             'data-testid': 'user-account-facts',
                           },
                           type: 'description-list',
@@ -16720,7 +17522,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.users.account.access.heading',
                       element: 'h2',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -16763,23 +17565,19 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           {
                             field: 'table_slug',
                             label: '$t:admin.common.table',
-                            sortable: false,
                           },
                           {
                             field: 'record_labels',
                             label: '$t:admin.common.records',
-                            sortable: false,
                           },
                           {
                             field: 'role',
                             label: '$t:admin.common.role',
-                            sortable: false,
                           },
                           {
                             field: 'created_at',
                             format: 'short-date',
                             label: '$t:admin.users.granted',
-                            sortable: false,
                           },
                         ],
                         dataSource: {
@@ -16814,7 +17612,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.users.account.roles.heading',
                       element: 'h2',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -16903,12 +17701,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     method: 'POST',
                                     onSuccess: {
                                       message: '$t:admin.users.sessionsEnded',
-                                      refetch: [
-                                        'admin-user-account-header',
-                                        'admin-user-account-actions',
-                                        'admin-user-account-facts',
-                                        'admin-user-account-danger',
-                                      ],
                                       type: 'toast',
                                     },
                                     responseEnvelope: 'better-auth',
@@ -16959,12 +17751,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     method: 'POST',
                                     onSuccess: {
                                       message: '$t:admin.users.banned',
-                                      refetch: [
-                                        'admin-user-account-header',
-                                        'admin-user-account-actions',
-                                        'admin-user-account-facts',
-                                        'admin-user-account-danger',
-                                      ],
                                       type: 'toast',
                                     },
                                     responseEnvelope: 'better-auth',
@@ -17161,7 +17947,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     },
                     props: {
                       className:
-                        'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                        'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                       'data-testid': 'breadcrumb',
                     },
                     separator: '›',
@@ -17216,7 +18002,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.pages.heading',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -17245,7 +18032,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.pages.heading',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -17493,7 +18281,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.pages.acquisition.heading',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -17598,7 +18386,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.pages.technology.heading',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -17737,7 +18525,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.pages.events.heading',
                           element: 'h3',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -17824,7 +18612,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -17866,7 +18654,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.crumb.footprint',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -18044,7 +18832,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.locked.audit.footprint.measuredProvenance',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-md pt-3 text-md',
+                    className: 'text-foreground-subtle max-w-md pt-3 text-sm',
                   },
                   type: 'text',
                 },
@@ -18118,7 +18906,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.locked.audit.footprint.storageProvenance',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-md pt-3 text-md',
+                    className: 'text-foreground-subtle max-w-md pt-3 text-sm',
                   },
                   type: 'text',
                 },
@@ -18203,7 +18991,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.locked.audit.footprint.configurationProvenance',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-md pt-3 text-md',
+                    className: 'text-foreground-subtle max-w-md pt-3 text-sm',
                   },
                   type: 'text',
                 },
@@ -18221,7 +19009,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.footprint.rgesn.blurb',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-md text-md',
+                    className: 'text-foreground-subtle max-w-md text-sm',
                   },
                   type: 'text',
                 },
@@ -18229,7 +19017,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.footprint.rgesn.link',
                   props: {
                     className:
-                      'text-foreground-subtle hover:text-foreground inline-flex w-fit items-center gap-2 text-md underline underline-offset-4',
+                      'text-foreground-subtle hover:text-foreground inline-flex w-fit items-center gap-2 text-sm underline underline-offset-4',
                     'data-testid': 'admin-footprint-rgesn-link',
                     href: 'https://sovrium.com/en/docs/rgesn-parity',
                     rel: 'noopener noreferrer',
@@ -18260,7 +19048,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -18294,7 +19082,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.automations.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -18328,7 +19116,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               system: {
                                 endpoint: '/api/admin/automations/overview',
                                 pollIntervalMs: 15000,
-                                refreshMode: 'poll',
                                 valuePath: 'totals.automations',
                               },
                             },
@@ -18346,7 +19133,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               system: {
                                 endpoint: '/api/admin/automations/overview',
                                 pollIntervalMs: 15000,
-                                refreshMode: 'poll',
                                 valuePath: 'totals.runs_24h',
                               },
                             },
@@ -18364,7 +19150,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               system: {
                                 endpoint: '/api/admin/automations/overview',
                                 pollIntervalMs: 15000,
-                                refreshMode: 'poll',
                                 valuePath: 'totals.failures_24h',
                               },
                             },
@@ -18373,7 +19158,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 content: '$t:admin.automations.metrics.showFailed',
                                 props: {
                                   className:
-                                    'text-sm font-medium text-foreground underline-offset-4 hover:underline',
+                                    'inline-flex min-h-6 items-center text-sm font-medium text-foreground underline underline-offset-4',
                                   'data-testid': 'runs-show-failed',
                                   href: '/runs?automation-runs-filter.status=failed',
                                 },
@@ -18394,7 +19179,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               system: {
                                 endpoint: '/api/admin/automations/overview',
                                 pollIntervalMs: 15000,
-                                refreshMode: 'poll',
                                 valuePath: 'totals.success_rate',
                               },
                             },
@@ -18458,31 +19242,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           type: 'native-select',
                         },
                         {
-                          dataSource: {
-                            labelKey: 'label',
-                            system: {
-                              endpoint: '/api/admin/automations',
-                              idKey: 'name',
-                              rowsKey: 'triggerNames',
-                            },
-                            valueKey: 'name',
-                          },
-                          emptyOption: {
-                            label: '$t:admin.automations.runs.filter.allTriggers',
-                          },
-                          props: {
-                            className:
-                              'flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium',
-                            id: 'trigger-filter',
-                            label: '$t:admin.automations.runs.filter.trigger',
-                          },
-                          publishes: {
-                            bindTo: 'automation-runs-filter',
-                            param: 'triggerName',
-                          },
-                          type: 'native-select',
-                        },
-                        {
                           emptyOption: {
                             label: '$t:admin.automations.runs.filter.allStatuses',
                           },
@@ -18530,49 +19289,101 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           type: 'native-select',
                         },
                         {
-                          label: '$t:admin.automations.runs.filter.period',
-                          placeholder: '$t:admin.automations.runs.filter.anyTime',
-                          presets: ['today', 'last-7-days', 'this-month', 'last-month'],
-                          props: {
-                            className:
-                              '[&>div>span:first-child]:sr-only [&_button]:h-8! [&_button]:py-0! [&_button]:text-sm!',
-                            id: 'runs-period-filter',
-                          },
-                          publishes: {
-                            bindTo: 'automation-runs-filter',
-                            params: {
-                              from: 'from',
-                              to: 'to',
-                            },
-                          },
-                          type: 'date-range-picker',
-                        },
-                        {
                           children: [
                             {
                               props: {
-                                'aria-label': '$t:admin.automations.runs.filter.showRoutine',
-                                id: 'routine-runs-toggle',
+                                'data-testid': 'runs-filters-trigger',
+                                label: '$t:admin.common.filters',
                               },
-                              publishes: {
-                                bindTo: 'automation-runs-filter',
-                                param: 'routine',
-                                url: true,
-                              },
-                              type: 'switch',
+                              type: 'button',
+                              variant: 'outline',
                             },
                             {
-                              for: 'routine-runs-toggle',
-                              text: '$t:admin.automations.runs.filter.showRoutine',
-                              type: 'label',
+                              children: [
+                                {
+                                  dataSource: {
+                                    labelKey: 'label',
+                                    system: {
+                                      endpoint: '/api/admin/automations',
+                                      idKey: 'name',
+                                      rowsKey: 'triggerNames',
+                                    },
+                                    valueKey: 'name',
+                                  },
+                                  emptyOption: {
+                                    label: '$t:admin.automations.runs.filter.allTriggers',
+                                  },
+                                  props: {
+                                    className:
+                                      'flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium',
+                                    id: 'trigger-filter',
+                                    label: '$t:admin.automations.runs.filter.trigger',
+                                  },
+                                  publishes: {
+                                    bindTo: 'automation-runs-filter',
+                                    param: 'triggerName',
+                                  },
+                                  type: 'native-select',
+                                },
+                                {
+                                  label: '$t:admin.automations.runs.filter.period',
+                                  placeholder: '$t:admin.automations.runs.filter.anyTime',
+                                  presets: ['today', 'last-7-days', 'this-month', 'last-month'],
+                                  props: {
+                                    className:
+                                      '[&>div>span:first-child]:sr-only [&_button]:h-8! [&_button]:py-0! [&_button]:text-sm!',
+                                    id: 'runs-period-filter',
+                                  },
+                                  publishes: {
+                                    bindTo: 'automation-runs-filter',
+                                    params: {
+                                      from: 'from',
+                                      to: 'to',
+                                    },
+                                  },
+                                  type: 'date-range-picker',
+                                },
+                                {
+                                  children: [
+                                    {
+                                      props: {
+                                        'aria-label':
+                                          '$t:admin.automations.runs.filter.showRoutine',
+                                        id: 'routine-runs-toggle',
+                                      },
+                                      publishes: {
+                                        bindTo: 'automation-runs-filter',
+                                        param: 'routine',
+                                        url: true,
+                                      },
+                                      type: 'switch',
+                                    },
+                                    {
+                                      for: 'routine-runs-toggle',
+                                      text: '$t:admin.automations.runs.filter.showRoutine',
+                                      type: 'label',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'routine-runs-toggle-row',
+                                  props: {
+                                    className: 'flex items-center gap-2',
+                                  },
+                                  type: 'container',
+                                },
+                              ],
+                              element: 'div',
+                              props: {
+                                className:
+                                  'flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 [&_[data-slot=native-select]]:w-full',
+                                'data-testid': 'runs-filters-panel',
+                              },
+                              type: 'container',
                             },
                           ],
-                          element: 'div',
-                          key: 'routine-runs-toggle-row',
-                          props: {
-                            className: 'flex items-center gap-2',
-                          },
-                          type: 'container',
+                          floatingAlign: 'start',
+                          key: 'runs-more-filters',
+                          type: 'popover',
                         },
                         {
                           children: [
@@ -18795,7 +19606,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             endpoint: '/api/admin/automations/runs',
                             idKey: 'id',
                             pollIntervalMs: 15000,
-                            refreshMode: 'poll',
                             rowsKey: 'items',
                             sharedFilter: {
                               params: [
@@ -18812,6 +19622,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                             totalKey: 'total',
                           },
                         },
+                        emptyDescription: '$t:admin.automations.runs.emptyGuide',
                         emptyMessage: '$t:admin.automations.runs.empty',
                         id: 'automation-runs-grid',
                         noMatchMessage: '$t:admin.automations.runs.noMatch',
@@ -18920,12 +19731,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               '19': '$t:admin.automations.catalog.needsSetup.19',
                               '20': '$t:admin.automations.catalog.needsSetup.20',
                             },
-                            width: 150,
                           },
                           {
                             field: 'placeholders',
                             label: '$t:admin.automations.catalog.col.placeholders',
-                            minWidth: 200,
                           },
                           {
                             actions: [
@@ -18940,7 +19749,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   },
                                   onSuccess: {
                                     message: '$t:admin.automations.catalog.pause.toast',
-                                    refetch: 'automations-catalog-grid',
                                     type: 'toast',
                                     variant: 'success',
                                   },
@@ -18964,7 +19772,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   method: 'POST',
                                   onSuccess: {
                                     message: '$t:admin.automations.catalog.resume.toast',
-                                    refetch: 'automations-catalog-grid',
                                     type: 'toast',
                                   },
                                   type: 'fetch',
@@ -19035,7 +19842,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.automations.empty.heading',
                   element: 'p',
                   props: {
-                    className: 'text-foreground text-md font-medium',
+                    className: 'text-foreground text-sm font-medium',
                   },
                   type: 'text',
                 },
@@ -19043,7 +19850,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.automations.empty.body',
                   element: 'p',
                   props: {
-                    className: 'text-muted-foreground max-w-md text-md leading-relaxed',
+                    className: 'text-muted-foreground max-w-md text-sm leading-relaxed',
                   },
                   type: 'text',
                 },
@@ -19051,7 +19858,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.automations.empty.hint',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle mt-1 max-w-md text-md italic',
+                    className: 'text-foreground-subtle mt-1 max-w-md text-sm italic',
                   },
                   type: 'text',
                 },
@@ -19083,7 +19890,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -19096,7 +19903,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -19123,6 +19930,31 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 {
                   children: [
                     {
+                      props: {
+                        'aria-hidden': 'true',
+                        name: 'arrow-left',
+                        size: 20,
+                      },
+                      type: 'icon',
+                    },
+                    {
+                      content: '$t:admin.common.back.runs',
+                      element: 'span',
+                      type: 'text',
+                    },
+                  ],
+                  key: 'run-back-link',
+                  props: {
+                    className:
+                      'inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4',
+                    'data-testid': 'run-back-link',
+                    href: '/runs',
+                  },
+                  type: 'link',
+                },
+                {
+                  children: [
+                    {
                       children: [
                         {
                           children: [
@@ -19130,7 +19962,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$record.automationLabel',
                               element: 'h1',
                               props: {
-                                className: 'text-foreground text-2xl font-semibold tracking-tight',
+                                className:
+                                  'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                               },
                               type: 'text',
                             },
@@ -20115,7 +20948,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -20156,7 +20989,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.tables.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -20182,7 +21015,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.tables.empty.heading',
                   element: 'p',
                   props: {
-                    className: 'text-foreground text-md font-medium',
+                    className: 'text-foreground text-sm font-medium',
                   },
                   type: 'text',
                 },
@@ -20190,7 +21023,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.tables.empty.body',
                   element: 'p',
                   props: {
-                    className: 'text-muted-foreground max-w-md text-md leading-relaxed',
+                    className: 'text-muted-foreground max-w-md text-sm leading-relaxed',
                   },
                   type: 'text',
                 },
@@ -20198,7 +21031,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.tables.empty.hint',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle mt-1 max-w-md text-md italic',
+                    className: 'text-foreground-subtle mt-1 max-w-md text-sm italic',
                   },
                   type: 'text',
                 },
@@ -20247,7 +21080,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -20289,7 +21122,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$record.label',
                           element: 'h1',
                           props: {
-                            className: 'text-foreground text-2xl font-semibold tracking-tight',
+                            className:
+                              'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                           },
                           type: 'text',
                         },
@@ -20386,8 +21220,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     },
                     pagination: {
                       pageSize: 25,
-                      pageSizeOptions: [25, 50, 100],
                     },
+                    phoneLayout: 'rows',
                     selection: {
                       mode: 'multiple',
                     },
@@ -20403,13 +21237,16 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       table: '$param.table',
                     },
                     id: 'record-detail-drawer',
+                    props: {
+                      className: 'w-[40rem]',
+                    },
                   },
                 },
               ],
               element: 'div',
               key: 'admin-surface-content-2-2',
               props: {
-                className: 'flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4',
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
               },
               type: 'container',
             },
@@ -20429,7 +21266,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -20442,7 +21279,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -20461,10 +21298,159 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             {
               children: [
                 {
+                  props: {
+                    'aria-hidden': 'true',
+                    name: 'arrow-left',
+                    size: 20,
+                  },
+                  type: 'icon',
+                },
+                {
+                  content: '$t:admin.records.backTo',
+                  element: 'span',
+                  type: 'text',
+                },
+                {
+                  content: ' ',
+                  element: 'span',
+                  type: 'text',
+                },
+                {
+                  content: '$param.table',
+                  element: 'span',
+                  type: 'text',
+                },
+              ],
+              key: 'record-back-link',
+              props: {
+                className:
+                  'inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4',
+                'data-testid': 'record-back-link',
+                href: '/records/$param.table',
+              },
+              type: 'link',
+            },
+            {
+              children: [
+                {
+                  children: [
+                    {
+                      content: '$record._title',
+                      element: 'h1',
+                      props: {
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight break-words',
+                      },
+                      type: 'text',
+                    },
+                    {
+                      content: '$t:admin.records.pageBlurb',
+                      element: 'p',
+                      props: {
+                        className: 'text-muted-foreground max-w-3xl text-sm',
+                      },
+                      type: 'text',
+                    },
+                  ],
+                  element: 'div',
+                  props: {
+                    className: 'flex min-w-0 flex-col gap-1',
+                  },
+                  type: 'container',
+                },
+                {
+                  menuItems: [
+                    {
+                      action: {
+                        path: '/records/$param.table?record=$record.id&drawer=record-detail-drawer',
+                        type: 'navigate',
+                      },
+                      label: '$t:admin.records.openInSheet',
+                    },
+                  ],
+                  props: {
+                    'data-testid': 'record-more',
+                  },
+                  triggerLabel: '$t:admin.common.more',
+                  type: 'dropdown-menu',
+                },
+              ],
+              element: 'header',
+              key: 'record-header',
+              props: {
+                className: 'flex flex-wrap items-start justify-between gap-3',
+              },
+              type: 'container',
+            },
+            {
+              items: [
+                {
+                  fieldsFrom: 'table',
+                },
+              ],
+              key: 'record-fields',
+              props: {
+                className: '[&_dd]:break-words',
+              },
+              type: 'description-list',
+            },
+          ],
+          component: 'console-shell',
+          key: 'container-1',
+          slots: {
+            trail: [
+              {
+                currentLabel: '$record._title',
+                derive: 'path',
+                home: {
+                  label: '$app.label',
+                },
+                labels: {
+                  records: '$t:admin.crumb.records',
+                },
+                props: {
+                  className:
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                  'data-testid': 'breadcrumb',
+                },
+                separator: '›',
+                type: 'breadcrumb',
+              },
+              {
+                component: 'console-header-end',
+                key: 'chrome-end',
+              },
+            ],
+          },
+          vars: {
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6',
+          },
+        },
+      ],
+      dataSource: {
+        mode: 'single',
+        param: 'id',
+        table: '$param.table',
+      },
+      id: 'dashboard-data-record',
+      meta: {
+        title: '$t:admin.meta.record',
+      },
+      name: 'dashboard-data-record',
+      path: '/records/:table/:id',
+      requires: ['tables'],
+    },
+    {
+      components: [
+        {
+          children: [
+            {
+              children: [
+                {
                   content: '$t:admin.forms.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -20490,7 +21476,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.forms.empty.heading',
                   element: 'p',
                   props: {
-                    className: 'text-foreground text-md font-medium',
+                    className: 'text-foreground text-sm font-medium',
                   },
                   type: 'text',
                 },
@@ -20498,7 +21484,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.forms.empty.body',
                   element: 'p',
                   props: {
-                    className: 'text-muted-foreground max-w-md text-md leading-relaxed',
+                    className: 'text-muted-foreground max-w-md text-sm leading-relaxed',
                   },
                   type: 'text',
                 },
@@ -20506,7 +21492,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.forms.empty.hint',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle mt-1 max-w-md text-md italic',
+                    className: 'text-foreground-subtle mt-1 max-w-md text-sm italic',
                   },
                   type: 'text',
                 },
@@ -20554,7 +21540,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -20592,7 +21578,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.label',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -20667,6 +21653,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 },
                                 {
                                   for: 'submissions-reveal',
+                                  props: {
+                                    className: 'flex min-h-13 cursor-pointer items-center',
+                                  },
                                   text: '$t:admin.forms.reveal',
                                   type: 'label',
                                 },
@@ -20674,7 +21663,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'div',
                               key: 'admin-toolbar-row-2',
                               props: {
-                                className: 'flex items-center gap-2',
+                                className: 'flex min-h-13 items-center gap-3',
                               },
                               type: 'container',
                               visibility: {
@@ -20686,7 +21675,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               props: {
                                 'aria-label': '$t:admin.forms.openForm',
                                 className:
-                                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted',
+                                  'inline-flex h-13 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted',
                                 href: '$app.origin/forms/$param.form',
                                 rel: 'noopener noreferrer',
                                 target: '_blank',
@@ -20705,8 +21694,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   label: '$t:admin.forms.exportCsv',
                                   props: {
                                     'aria-label': '$t:admin.forms.export.region',
-                                    className:
-                                      'border-border text-foreground-subtle hover:text-foreground inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-md',
+                                    className: 'shrink-0',
                                   },
                                   type: 'button',
                                   variant: 'outline',
@@ -20838,6 +21826,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               action: 'openSheet',
                               component: 'form-submission-detail',
                             },
+                            phoneLayout: 'rows',
                             selection: {
                               mode: 'multiple',
                             },
@@ -21050,7 +22039,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.forms.dropOff.heading',
                               element: 'h2',
                               props: {
-                                className: 'text-foreground text-md font-medium',
+                                className: 'text-foreground text-sm font-medium',
                               },
                               type: 'text',
                             },
@@ -21113,7 +22102,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               element: 'div',
               key: 'admin-surface-content-2-2',
               props: {
-                className: 'flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4',
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
               },
               type: 'container',
             },
@@ -21133,7 +22122,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -21146,7 +22135,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -21180,7 +22169,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.buckets.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -21234,7 +22223,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -21272,7 +22261,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.label',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -21363,7 +22352,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               },
                               onSuccess: {
                                 message: '$t:admin.buckets.added',
-                                refetch: 'admin-bucket-files-grid',
                                 type: 'toast',
                                 variant: 'success',
                               },
@@ -21405,22 +22393,18 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       {
                                         field: 'bucketLabel',
                                         label: '$t:admin.buckets.bucket',
-                                        sortable: false,
                                       },
                                       {
                                         field: 'tableLabel',
                                         label: '$t:admin.common.table',
-                                        sortable: false,
                                       },
                                       {
                                         field: 'recordLabel',
                                         label: '$t:admin.common.record',
-                                        sortable: false,
                                       },
                                       {
                                         field: 'fieldLabel',
                                         label: '$t:admin.buckets.field',
-                                        sortable: false,
                                       },
                                       {
                                         field: 'mimeType',
@@ -21610,7 +22594,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               element: 'div',
               key: 'admin-surface-content-2-2',
               props: {
-                className: 'flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4',
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
               },
               type: 'container',
             },
@@ -21630,7 +22614,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -21643,7 +22627,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -21670,7 +22654,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.label',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -21832,7 +22816,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               },
                               onSuccess: {
                                 message: '$t:admin.buckets.added',
-                                refetch: 'admin-bucket-files-grid',
                                 type: 'toast',
                                 variant: 'success',
                               },
@@ -22059,7 +23042,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               element: 'div',
               key: 'admin-surface-content-2-2',
               props: {
-                className: 'flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4',
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
               },
               type: 'container',
             },
@@ -22079,7 +23062,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -22092,7 +23075,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
             ],
           },
           vars: {
-            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0',
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
           },
         },
       ],
@@ -22120,7 +23103,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.signatures.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -22251,7 +23234,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     field: 'signers',
                     label: '$t:admin.signatures.col.signers',
                     minWidth: 200,
-                    sortable: false,
                   },
                   {
                     field: 'sentAt',
@@ -22314,7 +23296,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -22351,7 +23333,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$record.flow',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                     },
@@ -22585,7 +23568,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       {
                         field: 'verifiedBy',
                         label: '$t:admin.signatures.col.verifiedBy',
-                        sortable: false,
                         width: 160,
                       },
                     ],
@@ -22747,7 +23729,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -22788,7 +23770,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.templates.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -23063,7 +24045,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.templates.empty.title',
                           element: 'p',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -23071,7 +24053,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.templates.empty.body',
                           element: 'p',
                           props: {
-                            className: 'text-muted-foreground max-w-md text-md leading-relaxed',
+                            className: 'text-muted-foreground max-w-md text-sm leading-relaxed',
                           },
                           type: 'text',
                         },
@@ -23079,7 +24061,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.templates.empty.hint',
                           element: 'p',
                           props: {
-                            className: 'text-foreground-subtle mt-1 max-w-md text-md italic',
+                            className: 'text-foreground-subtle mt-1 max-w-md text-sm italic',
                           },
                           type: 'text',
                         },
@@ -23128,7 +24110,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -23170,7 +24152,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$record.label',
                       element: 'h1',
                       props: {
-                        className: 'text-foreground text-2xl font-semibold tracking-tight',
+                        className:
+                          'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                       },
                       type: 'text',
                       visibility: {
@@ -23186,7 +24169,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$record.label',
                           element: 'h1',
                           props: {
-                            className: 'text-foreground text-2xl font-semibold tracking-tight',
+                            className:
+                              'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                           },
                           type: 'text',
                           visibility: {
@@ -23605,7 +24589,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -23646,7 +24630,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.agents.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -23700,7 +24684,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -23738,7 +24722,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.label',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -23967,7 +24951,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.agents.loading',
                               element: 'p',
                               props: {
-                                className: 'text-foreground-subtle px-1 py-2 text-md',
+                                className: 'text-foreground-subtle px-1 py-2 text-sm',
                               },
                               type: 'text',
                             },
@@ -24024,7 +25008,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -24064,7 +25048,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.label',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -24313,7 +25297,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.agents.loading',
                               element: 'p',
                               props: {
-                                className: 'text-foreground-subtle px-1 py-2 text-md',
+                                className: 'text-foreground-subtle px-1 py-2 text-sm',
                               },
                               type: 'text',
                             },
@@ -24370,7 +25354,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -24411,7 +25395,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.links.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -24710,7 +25694,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.unavailable.heading',
                       element: 'p',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -24718,7 +25702,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.unavailable.body',
                       element: 'p',
                       props: {
-                        className: 'text-muted-foreground max-w-xl text-md leading-relaxed',
+                        className: 'text-muted-foreground max-w-xl text-sm leading-relaxed',
                       },
                       type: 'text',
                     },
@@ -24882,7 +25866,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               },
                               onSuccess: {
                                 message: '$t:admin.links.deleted',
-                                refetch: 'admin-links-catalog',
                                 type: 'toast',
                               },
                               type: 'fetch',
@@ -24954,7 +25937,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     onSuccess: {
                       close: true,
                       message: '$t:admin.links.create.done',
-                      refetch: 'admin-links-catalog',
                       reset: true,
                       type: 'toast',
                       variant: 'success',
@@ -25007,7 +25989,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -25058,7 +26040,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$record.title|$record.slug',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -25086,7 +26068,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.definition.heading',
                       element: 'h2',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -25290,7 +26272,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.manage.heading',
                       element: 'h2',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -25304,7 +26286,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         },
                         onSuccess: {
                           message: '$t:admin.links.repoint.done',
-                          refetch: 'admin-link-definition',
                           type: 'toast',
                           variant: 'success',
                         },
@@ -25356,7 +26337,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 },
                                 onSuccess: {
                                   message: '$t:admin.links.disabled',
-                                  refetch: 'admin-link-definition',
                                   type: 'toast',
                                 },
                                 type: 'fetch',
@@ -25409,7 +26389,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 },
                                 onSuccess: {
                                   message: '$t:admin.links.enabled',
-                                  refetch: 'admin-link-definition',
                                   type: 'toast',
                                 },
                                 type: 'fetch',
@@ -25512,7 +26491,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.manage.config.heading',
                       element: 'h2',
                       props: {
-                        className: 'text-foreground text-md font-medium',
+                        className: 'text-foreground text-sm font-medium',
                       },
                       type: 'text',
                     },
@@ -25520,7 +26499,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.links.manage.config.body',
                       element: 'p',
                       props: {
-                        className: 'text-muted-foreground max-w-2xl text-md leading-relaxed',
+                        className: 'text-muted-foreground max-w-2xl text-sm leading-relaxed',
                       },
                       type: 'text',
                     },
@@ -25777,7 +26756,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.links.audience.heading',
                           element: 'h2',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -25922,7 +26901,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$t:admin.links.clickLog.heading',
                           element: 'h2',
                           props: {
-                            className: 'text-foreground text-md font-medium',
+                            className: 'text-foreground text-sm font-medium',
                           },
                           type: 'text',
                         },
@@ -26033,7 +27012,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -26091,7 +27070,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.connections.heading',
                   element: 'h1',
                   props: {
-                    className: 'text-foreground text-2xl font-semibold tracking-tight',
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
                   },
                   type: 'text',
                 },
@@ -26220,7 +27199,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     field: 'usedBy',
                     label: '$t:admin.connections.col.usedBy',
                     minWidth: 180,
-                    sortable: false,
                   },
                   {
                     field: 'lastUsedAt',
@@ -26261,7 +27239,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     field: 'renewal',
                     label: '$t:admin.connections.col.renewal',
                     minWidth: 170,
-                    sortable: false,
                     valueLabels: {
                       automatic: '$t:admin.connections.renewal.automatic',
                       manual: '$t:admin.connections.renewal.manual',
@@ -26394,7 +27371,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -26452,7 +27429,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground text-md font-medium md:w-36 md:shrink-0',
+                                  'text-foreground text-sm font-medium md:w-36 md:shrink-0',
                               },
                               type: 'text',
                             },
@@ -26461,7 +27438,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground-subtle min-w-0 text-md md:w-80 md:shrink',
+                                  'text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink',
                               },
                               type: 'text',
                             },
@@ -26572,7 +27549,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-muted-foreground hidden shrink-0 text-md md:inline',
+                                  'text-muted-foreground hidden shrink-0 text-sm md:inline',
                               },
                               type: 'text',
                             },
@@ -26603,7 +27580,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground text-md font-medium md:w-36 md:shrink-0',
+                                  'text-foreground text-sm font-medium md:w-36 md:shrink-0',
                               },
                               type: 'text',
                             },
@@ -26612,7 +27589,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground-subtle min-w-0 text-md md:w-80 md:shrink',
+                                  'text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink',
                               },
                               type: 'text',
                             },
@@ -26662,7 +27639,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-muted-foreground hidden shrink-0 text-md md:inline',
+                                  'text-muted-foreground hidden shrink-0 text-sm md:inline',
                               },
                               type: 'text',
                             },
@@ -26696,7 +27673,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground text-md font-medium md:w-36 md:shrink-0',
+                                  'text-foreground text-sm font-medium md:w-36 md:shrink-0',
                               },
                               type: 'text',
                             },
@@ -26705,7 +27682,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground-subtle min-w-0 text-md md:w-80 md:shrink',
+                                  'text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink',
                               },
                               type: 'text',
                             },
@@ -26727,7 +27704,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       element: 'span',
                                       props: {
                                         className:
-                                          'text-foreground text-md font-semibold tracking-tight',
+                                          'text-foreground text-sm font-semibold tracking-tight',
                                       },
                                       type: 'text',
                                     },
@@ -26753,7 +27730,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-muted-foreground hidden shrink-0 text-md md:inline',
+                                  'text-muted-foreground hidden shrink-0 text-sm md:inline',
                               },
                               type: 'text',
                             },
@@ -26787,7 +27764,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground text-md font-medium md:w-36 md:shrink-0',
+                                  'text-foreground text-sm font-medium md:w-36 md:shrink-0',
                               },
                               type: 'text',
                             },
@@ -26796,7 +27773,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-foreground-subtle min-w-0 text-md md:w-80 md:shrink',
+                                  'text-foreground-subtle min-w-0 text-sm md:w-80 md:shrink',
                               },
                               type: 'text',
                             },
@@ -26810,7 +27787,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           content: '$record.line',
                                           element: 'p',
                                           props: {
-                                            className: 'text-foreground-subtle text-md italic',
+                                            className: 'text-foreground-subtle text-sm italic',
                                           },
                                           type: 'text',
                                           visibility: {
@@ -26872,7 +27849,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               element: 'span',
                               props: {
                                 className:
-                                  'text-muted-foreground hidden shrink-0 text-md md:inline',
+                                  'text-muted-foreground hidden shrink-0 text-sm md:inline',
                               },
                               type: 'text',
                             },
@@ -26958,7 +27935,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$record.label',
                               element: 'span',
                               props: {
-                                className: 'text-foreground text-md',
+                                className: 'text-foreground text-sm',
                               },
                               type: 'text',
                             },
@@ -27188,7 +28165,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.ds.share.blurb',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                    className: 'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                     'data-testid': 'design-system-share-blurb',
                   },
                   type: 'text',
@@ -27200,7 +28177,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   content: '$t:admin.ds.share.blurbReadOnly',
                   element: 'p',
                   props: {
-                    className: 'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                    className: 'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                     'data-testid': 'design-system-share-blurb',
                   },
                   type: 'text',
@@ -27219,7 +28196,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 {
                                   content: '$t:admin.ds.share.bundle',
                                   props: {
-                                    className: 'text-foreground self-start text-md font-medium',
+                                    className: 'text-foreground self-start text-sm font-medium',
                                     'data-testid': 'design-system-export-bundle',
                                     href: '/api/admin/design-system.zip',
                                   },
@@ -27286,7 +28263,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 {
                                   content: '$t:admin.ds.share.brief',
                                   props: {
-                                    className: 'text-foreground self-start text-md font-medium',
+                                    className: 'text-foreground self-start text-sm font-medium',
                                     'data-testid': 'design-system-export-markdown',
                                     href: '/api/admin/design-system.md',
                                   },
@@ -27353,7 +28330,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 {
                                   content: '$t:admin.ds.share.tokens',
                                   props: {
-                                    className: 'text-foreground self-start text-md font-medium',
+                                    className: 'text-foreground self-start text-sm font-medium',
                                     'data-testid': 'design-system-export-json',
                                     href: '/api/admin/design-system.json',
                                   },
@@ -27420,7 +28397,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                 {
                                   content: '$t:admin.ds.share.stylesheet',
                                   props: {
-                                    className: 'text-foreground self-start text-md font-medium',
+                                    className: 'text-foreground self-start text-sm font-medium',
                                     'data-testid': 'design-system-export-css',
                                     href: '/api/admin/design-system.css',
                                   },
@@ -27622,7 +28599,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   content: '$t:admin.ds.share.active',
                                   element: 'h3',
                                   props: {
-                                    className: 'text-foreground text-md font-medium',
+                                    className: 'text-foreground text-sm font-medium',
                                   },
                                   type: 'text',
                                 },
@@ -27631,7 +28608,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     method: 'POST',
                                     onSuccess: {
                                       message: '$t:admin.ds.share.created',
-                                      refetch: 'design-system-share-list',
                                       status: {
                                         message: '$response.url',
                                         target: 'design-system-share-url',
@@ -27744,7 +28720,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                             },
                                             onSuccess: {
                                               message: '$t:admin.ds.share.revoked',
-                                              refetch: 'design-system-share-list',
                                               type: 'toast',
                                             },
                                             type: 'fetch',
@@ -27872,7 +28847,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -27939,7 +28914,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       element: 'p',
                                       props: {
                                         className:
-                                          'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                          'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                       },
                                       type: 'text',
                                     },
@@ -28655,7 +29630,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '✓',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md leading-none',
+                                                className: 'text-sm leading-none',
                                               },
                                               type: 'text',
                                             },
@@ -28663,7 +29638,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: 'success',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md',
+                                                className: 'text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -28683,7 +29658,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '!',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md leading-none',
+                                                className: 'text-sm leading-none',
                                               },
                                               type: 'text',
                                             },
@@ -28691,7 +29666,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: 'warning',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md',
+                                                className: 'text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -28711,7 +29686,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: 'i',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md leading-none',
+                                                className: 'text-sm leading-none',
                                               },
                                               type: 'text',
                                             },
@@ -28719,7 +29694,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: 'info',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md',
+                                                className: 'text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -28739,7 +29714,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '×',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md leading-none',
+                                                className: 'text-sm leading-none',
                                               },
                                               type: 'text',
                                             },
@@ -28747,7 +29722,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: 'error',
                                               element: 'span',
                                               props: {
-                                                className: 'text-md',
+                                                className: 'text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -28893,8 +29868,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                     className: 'text-foreground',
                                                     'data-design-type-specimen': '$record.leaf',
                                                     style: {
-                                                      fontSize: '$record.fontSize',
-                                                      lineHeight: '$record.lineHeight',
+                                                      fontSize:
+                                                        'var(--text-$record.leaf, $record.fontSize)',
+                                                      lineHeight:
+                                                        'var(--text-$record.leaf--line-height, $record.lineHeight)',
                                                     },
                                                   },
                                                   type: 'text',
@@ -28926,6 +29903,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                             'data-design-type-step': '$record.leaf',
                                           },
                                           type: 'container',
+                                          visibility: {
+                                            record: {
+                                              field: 'fontSize',
+                                              isNotEmpty: true,
+                                            },
+                                          },
                                         },
                                       ],
                                       dataSource: {
@@ -29113,7 +30096,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground text-md font-medium leading-relaxed',
+                                              'text-foreground text-sm font-medium leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -29142,7 +30125,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-muted-foreground text-md leading-relaxed',
+                                              'text-muted-foreground text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -29171,7 +30154,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground-disabled text-md leading-relaxed',
+                                              'text-foreground-disabled text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -29364,7 +30347,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   content: '$t:admin.ds.found.fieldSample',
                                                   element: 'span',
                                                   props: {
-                                                    className: 'text-md',
+                                                    className: 'text-sm',
                                                   },
                                                   type: 'text',
                                                 },
@@ -29373,7 +30356,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               key: 'space-4-2-2-1',
                                               props: {
                                                 className:
-                                                  'border-border bg-card text-foreground-subtle flex items-center rounded-md border px-3 text-md',
+                                                  'border-border bg-card text-foreground-subtle flex items-center rounded-md border px-3 text-sm',
                                                 'data-design-density-slot': 'control-h',
                                                 style: {
                                                   height: 'var(--sv-density-control-h)',
@@ -29599,7 +30582,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$t:admin.ds.found.raised',
                                               element: 'p',
                                               props: {
-                                                className: 'text-foreground text-md font-medium',
+                                                className: 'text-foreground text-sm font-medium',
                                               },
                                               type: 'text',
                                             },
@@ -29637,7 +30620,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$t:admin.ds.found.subtle',
                                               element: 'p',
                                               props: {
-                                                className: 'text-foreground text-md font-medium',
+                                                className: 'text-foreground text-sm font-medium',
                                               },
                                               type: 'text',
                                             },
@@ -30058,7 +31041,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.ds.found.notToken',
                               element: 'h3',
                               props: {
-                                className: 'text-foreground text-md font-semibold tracking-tight',
+                                className: 'text-foreground text-sm font-semibold tracking-tight',
                               },
                               type: 'text',
                             },
@@ -30083,7 +31066,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$record.path',
                                               element: 'span',
                                               props: {
-                                                className: 'text-foreground font-mono text-md',
+                                                className: 'text-foreground font-mono text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -30092,7 +31075,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'span',
                                               props: {
                                                 className:
-                                                  'text-foreground-subtle font-mono text-md',
+                                                  'text-foreground-subtle font-mono text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -30109,7 +31092,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                              'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -30172,7 +31155,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$record.path',
                                               element: 'span',
                                               props: {
-                                                className: 'text-foreground font-mono text-md',
+                                                className: 'text-foreground font-mono text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -30181,7 +31164,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'span',
                                               props: {
                                                 className:
-                                                  'text-foreground-subtle font-mono text-md',
+                                                  'text-foreground-subtle font-mono text-sm',
                                               },
                                               type: 'text',
                                             },
@@ -30198,7 +31181,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           element: 'p',
                                           props: {
                                             className:
-                                              'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                              'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                           },
                                           type: 'text',
                                         },
@@ -30437,7 +31420,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -30763,7 +31746,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                   visibility: {
@@ -30878,7 +31861,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-error-fg max-w-lg text-md leading-relaxed',
+                                                      'text-error-fg max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -30949,7 +31932,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                                  'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -30984,7 +31967,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                       element: 'span',
                                                       props: {
                                                         className:
-                                                          'text-foreground text-md font-semibold tracking-tight',
+                                                          'text-foreground text-sm font-semibold tracking-tight',
                                                       },
                                                       type: 'text',
                                                     },
@@ -31027,7 +32010,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'span',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md font-semibold tracking-tight',
+                                                              'text-foreground text-sm font-semibold tracking-tight',
                                                           },
                                                           type: 'text',
                                                         },
@@ -31067,7 +32050,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'span',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md font-semibold tracking-tight italic',
+                                                              'text-foreground text-sm font-semibold tracking-tight italic',
                                                           },
                                                           type: 'text',
                                                         },
@@ -31191,7 +32174,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -31296,7 +32279,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                                      'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -31407,7 +32390,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                       element: 'p',
                                                       props: {
                                                         className:
-                                                          'text-foreground max-w-lg text-md leading-relaxed',
+                                                          'text-foreground max-w-lg text-sm leading-relaxed',
                                                       },
                                                       type: 'text',
                                                     },
@@ -31478,7 +32461,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                       element: 'p',
                                                       props: {
                                                         className:
-                                                          'text-error-fg max-w-lg text-md leading-relaxed',
+                                                          'text-error-fg max-w-lg text-sm leading-relaxed',
                                                       },
                                                       type: 'text',
                                                     },
@@ -31663,7 +32646,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                                      'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -31792,7 +32775,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$t:admin.ds.brand.openVoice',
                                               props: {
                                                 className:
-                                                  'text-foreground hover:text-muted-foreground text-md font-medium',
+                                                  'text-foreground hover:text-muted-foreground text-sm font-medium',
                                                 href: '/design-system/voice',
                                               },
                                               type: 'link',
@@ -32006,7 +32989,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -32089,7 +33072,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground max-w-lg text-md leading-relaxed',
+                                                  'text-foreground max-w-lg text-sm leading-relaxed',
                                                 'data-design-voice-instruction': 'true',
                                               },
                                               type: 'text',
@@ -32181,7 +33164,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground max-w-lg text-md leading-relaxed',
+                                                  'text-foreground max-w-lg text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -32230,7 +33213,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground max-w-lg text-md leading-relaxed',
+                                                  'text-foreground max-w-lg text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -32283,7 +33266,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                       element: 'p',
                                                       props: {
                                                         className:
-                                                          'text-foreground max-w-lg text-md leading-relaxed',
+                                                          'text-foreground max-w-lg text-sm leading-relaxed',
                                                         'data-design-voice-instruction': 'true',
                                                       },
                                                       type: 'text',
@@ -32355,7 +33338,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                       element: 'p',
                                                       props: {
                                                         className:
-                                                          'text-foreground max-w-lg text-md leading-relaxed',
+                                                          'text-foreground max-w-lg text-sm leading-relaxed',
                                                         'data-design-voice-instruction': 'true',
                                                       },
                                                       type: 'text',
@@ -32584,7 +33567,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                     'data-design-voice-instruction': 'true',
                                                   },
                                                   type: 'text',
@@ -32760,7 +33743,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                     'data-design-voice-instruction': 'true',
                                                   },
                                                   type: 'text',
@@ -32835,7 +33818,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground-subtle max-w-lg text-md leading-relaxed',
+                                                  'text-foreground-subtle max-w-lg text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -32951,7 +33934,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -33000,7 +33983,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -33049,7 +34032,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -33098,7 +34081,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                   element: 'p',
                                                   props: {
                                                     className:
-                                                      'text-foreground max-w-lg text-md leading-relaxed',
+                                                      'text-foreground max-w-lg text-sm leading-relaxed',
                                                   },
                                                   type: 'text',
                                                 },
@@ -33147,7 +34130,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       content: '$t:admin.ds.voice.noZone',
                                       element: 'p',
                                       props: {
-                                        className: 'text-foreground-subtle max-w-lg text-md',
+                                        className: 'text-foreground-subtle max-w-lg text-sm',
                                       },
                                       type: 'text',
                                       visibility: {
@@ -33340,7 +34323,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -33868,7 +34851,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -33925,7 +34908,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -33982,7 +34965,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-error-fg text-md leading-relaxed',
+                                                              'text-error-fg text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -34576,7 +35559,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -34633,7 +35616,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -34690,7 +35673,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-error-fg text-md leading-relaxed',
+                                                              'text-error-fg text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -35284,7 +36267,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -35341,7 +36324,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -35398,7 +36381,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-error-fg text-md leading-relaxed',
+                                                              'text-error-fg text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -35992,7 +36975,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -36049,7 +37032,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -36106,7 +37089,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-error-fg text-md leading-relaxed',
+                                                              'text-error-fg text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -36700,7 +37683,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -36757,7 +37740,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-foreground text-md leading-relaxed',
+                                                              'text-foreground text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -36814,7 +37797,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                                           element: 'p',
                                                           props: {
                                                             className:
-                                                              'text-error-fg text-md leading-relaxed',
+                                                              'text-error-fg text-sm leading-relaxed',
                                                           },
                                                           type: 'text',
                                                         },
@@ -37097,7 +38080,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               content: '$t:admin.ds.components.emptyBody',
                               element: 'p',
                               props: {
-                                className: 'text-foreground-subtle text-md leading-relaxed',
+                                className: 'text-foreground-subtle text-sm leading-relaxed',
                               },
                               type: 'text',
                             },
@@ -37148,7 +38131,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       props: {
                         'aria-current': 'page',
                         className:
-                          'flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted bg-muted font-medium',
+                          'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted bg-muted font-medium',
                         'data-testid': 'design-system-nav-column-overview',
                         href: '/design-system/components',
                       },
@@ -37160,7 +38143,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$record.name',
                           props: {
                             className:
-                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted',
+                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted',
                             'data-design-kit-type': 'link',
                             'data-testid': 'design-system-component-nav-$record.name',
                             href: '/design-system/components/$record.name',
@@ -37221,7 +38204,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -37785,17 +38768,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                           {
                                             field: 'prop',
                                             label: '$t:admin.ds.components.prop',
-                                            sortable: false,
                                           },
                                           {
                                             field: 'type',
                                             label: '$t:admin.common.type',
-                                            sortable: false,
                                           },
                                           {
                                             field: 'sample',
                                             label: '$t:admin.ds.components.sample',
-                                            sortable: false,
                                           },
                                         ],
                                         dataSource: {
@@ -37840,7 +38820,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground text-md leading-relaxed',
+                                                  'text-foreground text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -37897,7 +38877,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               element: 'p',
                                               props: {
                                                 className:
-                                                  'text-foreground text-md leading-relaxed',
+                                                  'text-foreground text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -37953,7 +38933,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                               content: '$record.instruction',
                                               element: 'p',
                                               props: {
-                                                className: 'text-error-fg text-md leading-relaxed',
+                                                className: 'text-error-fg text-sm leading-relaxed',
                                               },
                                               type: 'text',
                                             },
@@ -38065,7 +39045,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.common.overview',
                       props: {
                         className:
-                          'flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted',
+                          'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted',
                         'data-testid': 'design-system-nav-column-overview',
                         href: '/design-system/components',
                       },
@@ -38078,7 +39058,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           props: {
                             'aria-current': 'page',
                             className:
-                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted bg-muted font-medium',
+                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted bg-muted font-medium',
                             'data-design-kit-type': 'link',
                             'data-testid': 'design-system-component-nav-$record.name',
                             href: '/design-system/components/$record.name',
@@ -38095,7 +39075,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           content: '$record.name',
                           props: {
                             className:
-                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted',
+                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted',
                             'data-design-kit-type': 'link',
                             'data-testid': 'design-system-component-nav-$record.name',
                             href: '/design-system/components/$record.name',
@@ -38162,7 +39142,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -38353,54 +39333,94 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         {
           children: [
             {
-              action: {
-                fields: [
-                  {
-                    label: '$t:admin.field.email',
-                    name: 'email',
-                    placeholder: 'm@example.com',
+              children: [
+                {
+                  action: {
+                    fields: [
+                      {
+                        label: '$t:admin.field.email',
+                        name: 'email',
+                        placeholder: 'm@example.com',
+                      },
+                    ],
+                    method: 'resetPassword',
+                    onSuccess: {
+                      toast: {
+                        message: '$t:admin.forgotPassword.sent',
+                        variant: 'success',
+                      },
+                    },
+                    pendingLabel: '$t:admin.forgotPassword.pending',
+                    strategy: 'email',
+                    submitLabel: '$t:admin.forgotPassword.submit',
+                    type: 'auth',
                   },
-                ],
-                method: 'resetPassword',
-                onSuccess: {
-                  toast: {
-                    message: '$t:admin.forgotPassword.sent',
-                    variant: 'success',
+                  props: {
+                    id: 'admin-forgot-password-form',
                   },
+                  type: 'form',
                 },
-                pendingLabel: '$t:admin.forgotPassword.pending',
-                strategy: 'email',
-                submitLabel: '$t:admin.forgotPassword.submit',
-                type: 'auth',
+                {
+                  content: '$t:admin.auth.backToSignIn',
+                  props: {
+                    className: 'text-center text-sm underline-offset-4 hover:underline',
+                    href: '/login',
+                  },
+                  type: 'link',
+                },
+                {
+                  content: '$t:admin.forgotPassword.expiry',
+                  element: 'p',
+                  props: {
+                    className: 'text-center text-sm text-muted-foreground',
+                    'data-slot': 'field-description',
+                  },
+                  type: 'text',
+                },
+              ],
+              component: 'console-password-card',
+              key: 'section',
+              vars: {
+                content: '$t:admin.forgotPassword.heading',
+                content2: '$t:admin.forgotPassword.blurb',
               },
-              props: {
-                id: 'admin-forgot-password-form',
-              },
-              type: 'form',
-            },
-            {
-              content: '$t:admin.auth.backToSignIn',
-              props: {
-                className: 'text-center text-sm underline-offset-4 hover:underline',
-                href: '/login',
-              },
-              type: 'link',
-            },
-            {
-              content: '$t:admin.forgotPassword.expiry',
-              element: 'p',
-              props: {
-                className: 'text-center text-sm text-muted-foreground',
-                'data-slot': 'field-description',
-              },
-              type: 'text',
             },
           ],
-          component: 'console-password-card',
-          key: 'section',
-          vars: {
-            content: '$t:admin.forgotPassword.heading',
-            content2: '$t:admin.forgotPassword.blurb',
+          props: {
+            className: 'contents',
+          },
+          type: 'container',
+          visibility: {
+            runtime: 'email',
+          },
+        },
+        {
+          children: [
+            {
+              children: [
+                {
+                  content: '$t:admin.auth.backToSignIn',
+                  props: {
+                    className: 'text-center text-sm font-medium underline underline-offset-4',
+                    href: '/login',
+                  },
+                  type: 'link',
+                },
+              ],
+              component: 'console-password-card',
+              key: 'no-email',
+              vars: {
+                content: '$t:admin.forgotPassword.heading',
+                content2: '$t:admin.forgotPassword.noEmail',
+              },
+            },
+          ],
+          props: {
+            className: 'contents',
+          },
+          type: 'container',
+          visibility: {
+            unlessRuntime: 'email',
           },
         },
       ],
@@ -38492,6 +39512,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     href: '/forgot-password',
                   },
                   type: 'link',
+                  visibility: {
+                    runtime: 'email',
+                  },
                 },
                 {
                   content: '$t:admin.auth.backToSignIn',
@@ -38500,6 +39523,20 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     href: '/login',
                   },
                   type: 'link',
+                  visibility: {
+                    runtime: 'email',
+                  },
+                },
+                {
+                  content: '$t:admin.auth.backToSignIn',
+                  props: {
+                    className: 'text-center text-sm font-medium underline underline-offset-4',
+                    href: '/login',
+                  },
+                  type: 'link',
+                  visibility: {
+                    unlessRuntime: 'email',
+                  },
                 },
               ],
               component: 'console-password-card',
@@ -39015,7 +40052,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.notFound.back',
                       props: {
                         className:
-                          'inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/80',
+                          'bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-8 w-fit shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3',
+                        'data-size': 'default',
+                        'data-slot': 'button',
                         href: '/',
                       },
                       type: 'link',
@@ -39029,11 +40068,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         },
                         {
                           keys: ['⌘', 'K'],
+                          props: {
+                            'aria-hidden': 'true',
+                          },
                           type: 'kbd',
                         },
                       ],
                       props: {
-                        'aria-label': '$t:admin.shell.search',
+                        'aria-keyshortcuts': 'Meta+K',
                         className: 'gap-2',
                         'data-command-palette-trigger': 'true',
                         type: 'button',
@@ -39078,7 +40120,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',
@@ -39158,7 +40200,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       content: '$t:admin.notFound.back',
                       props: {
                         className:
-                          'inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/80',
+                          'bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3',
+                        'data-size': 'default',
+                        'data-slot': 'button',
                         href: '/',
                       },
                       type: 'link',
@@ -39201,7 +40245,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   key: 'empty-content',
                   props: {
                     className:
-                      'flex w-full max-w-lg min-w-0 flex-wrap items-center justify-center gap-2',
+                      'flex w-full max-w-2xl min-w-0 flex-wrap items-center justify-center gap-2 max-sm:flex-col max-sm:items-stretch',
                     'data-slot': 'empty-content',
                   },
                   type: 'container',
@@ -39232,7 +40276,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                 },
                 props: {
                   className:
-                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
                   'data-testid': 'breadcrumb',
                 },
                 separator: '›',

@@ -7,7 +7,8 @@
 
 import { componentFields } from '@/presentation/render/resolve/component-rewrite'
 import { resolveCalendarDateInputs } from './calendar-date-fields'
-import { forReader } from './caller-table-inputs'
+import { calendarLabelDataSource } from './calendar-label-link'
+import { boundViewGroupByForReader, forReader } from './caller-table-inputs'
 import {
   EMPTY_RESOLVED,
   resolveDataTableInputs,
@@ -25,7 +26,7 @@ import {
   resolveKanbanSwimlaneOptions,
   resolveKanbanAxisFields,
 } from './resolve-option-colors'
-import { resolveBoundView } from './view-binding-inputs'
+import { timelinePredecessorsField } from './timeline-gantt-props'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
@@ -47,6 +48,8 @@ export type TypeSpecificResolvedInputs = {
   readonly dataTableNames?: TableDisplayNames
   /** The bound table declares `views[]`, which a grid then offers to switch between. */
   readonly dataTableDeclaresViews?: boolean
+  /** The bound table declares `readTracking`; absent otherwise, never `false`. */
+  readonly dataTableTracksReading?: true
   readonly kanbanColumnOptions: readonly string[] | undefined
   readonly kanbanColumnColors: Readonly<Record<string, string>> | undefined
   /**
@@ -76,9 +79,14 @@ export type TypeSpecificResolvedInputs = {
   readonly valueCurrency?: CurrencyDisplayOptions
   readonly numericCategories?: true // a chart's categories are numbers, ordered counting up
   readonly aggregateRead?: boolean // figures from one aggregate read, not a page of records
+  readonly sparklineRead?: boolean // a KPI's sparkline from one grouped aggregate read
   /** A calendar's day-valued fields, and its fields declaring a `timeZone`. */
   readonly dateOnlyFields?: readonly string[]
   readonly fieldTimeZones?: Readonly<Record<string, string>>
+  /** A calendar's binding asking for the label of the relationship it is labelled by. */
+  readonly recordViewDataSource?: Readonly<Record<string, unknown>>
+  /** A timeline's predecessors link from its table's date dependencies (`timeline-gantt-props.ts`). */
+  readonly timelinePredecessors?: string
 }
 
 /**
@@ -169,7 +177,31 @@ function resolveRecordViewInputs(
     ...EMPTY_RESOLVED,
     colorFieldColors: resolveFieldOptionColors(table, resolveRecordViewColorField(type, component)),
     ...resolveCalendarDateInputs(table, component),
+    ...labelDataSourceOf(type, table, component, tables ?? []),
+    ...predecessorsOf(type, table, component),
   }
+}
+
+/** A timeline's predecessors link, when it draws its table's date dependencies. */
+function predecessorsOf(
+  type: 'event-calendar' | 'timeline',
+  table: Tables[number],
+  component: Component
+): { readonly timelinePredecessors?: string } {
+  const field = type === 'timeline' ? timelinePredecessorsField(component, table) : undefined
+  return field === undefined ? {} : { timelinePredecessors: field }
+}
+
+/** The calendar's binding with its label link, when its `labelField` names a relationship. */
+function labelDataSourceOf(
+  type: 'event-calendar' | 'timeline',
+  table: Tables[number],
+  component: Component,
+  tables: Tables
+): { readonly recordViewDataSource?: Readonly<Record<string, unknown>> } {
+  const recordViewDataSource =
+    type === 'event-calendar' ? calendarLabelDataSource(table, component, tables) : undefined
+  return recordViewDataSource === undefined ? {} : { recordViewDataSource }
 }
 
 /** A chart's or a KPI's field context (`resolve-chart-field-context.ts`). */
@@ -212,7 +244,7 @@ export function resolveTypeSpecificInputs(
         badgeForm,
         componentFields(component)
       ),
-      dataTableGroupBy: resolveBoundView(component, table)?.groupBy,
+      dataTableGroupBy: boundViewGroupByForReader(component, table),
       // The same `colorField` resolver as the three record views.
       colorFieldColors: resolveFieldOptionColors(
         table,

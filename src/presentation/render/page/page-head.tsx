@@ -18,11 +18,9 @@ import { robotsDirectiveOf } from '@/domain/models/app/pages/sitemap-builder'
 import {
   AnalyticsHead,
   CustomElementsHead,
-  DnsPrefetchLinks,
   FaviconLink,
   FaviconSetLinks,
   OpenGraphMeta,
-  PreloadLinks,
   StructuredDataScript,
   TwitterCardMeta,
 } from '@/presentation/render/page'
@@ -33,6 +31,7 @@ import {
 import { HeadReferencesContext, type HeadReferences } from './head-references'
 import { twitterFallbacks, withPageValue } from './page-head-cards'
 import { GoogleFonts, SansFontPreload, ThemeFonts } from './page-head-fonts'
+import { PreconnectLinks } from './page-head-preconnects'
 import { HeadAlternateLinks } from './page-head-seo'
 import { checkedAddress, withCheckedUrl } from './page-head-sharing-address'
 import { ThemeColorSchemeScript } from './theme-color-scheme-script'
@@ -263,13 +262,12 @@ function HeadScripts({ scripts }: { readonly scripts: GroupedScripts }): ReactEl
  * - Basic meta tags (charset, viewport, title, description)
  * - OpenGraph and Twitter Card metadata
  * - Structured data (JSON-LD)
- * - Preload hints for critical resources
- * - DNS prefetch hints
+ * - Early connections to the origins the page loads from
  * - Analytics scripts
  * - Custom elements
  * - Favicon links
  * - Custom stylesheet from meta.stylesheet
- * - Google Fonts with preconnect hints from meta.googleFonts
+ * - Google Fonts from meta.googleFonts
  * - Font stylesheets from design
  * - Global CSS with compiled design tokens
  * - Direction styles for RTL support
@@ -374,9 +372,8 @@ export function PageHead(props: PageHeadProps): Readonly<ReactElement> {
         synthesized={synthesizedJsonLd}
         resolveText={(text) => references(resolveTranslationPattern(text, lang, languages))}
       />
-      <PreloadLinks preload={page.meta?.preload} />
-      <DnsPrefetchLinks dnsPrefetch={page.meta?.dnsPrefetch} />
       <HeadAlternateLinks {...props} />
+      <PreconnectLinks {...props} />
       <AnalyticsHead {...analyticsHeadProps(page, props.scripts)} />
       <CustomElementsHead customElements={page.meta?.customElements} />
       <FaviconLink favicon={page.meta?.favicon} />

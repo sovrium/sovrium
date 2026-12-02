@@ -7,9 +7,9 @@
 
 // sovrium-library: block/command@0.37.0#11d80c9163ba
 
-// in-console navigation and `trackNavigation` re-derives the current row on
-// the client. `admin-spa-nav` and the palette sit OUTSIDE that frame, so a swap
-// never unmounts them.
+// The sidebar re-derives its current row on every in-console navigation.
+// `admin-spa-nav` and the palette sit OUTSIDE that frame, so a swap never
+// unmounts them.
 // ── The ⌘K palette ──────────────────────────────────────────────────────────────
 // INSTALLED from the library's `command` block; its bindings are `search`
 // (cross-entity search over `/api/admin/search`) and `groups` (the one

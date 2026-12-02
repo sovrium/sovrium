@@ -443,6 +443,36 @@ export const ruleViolations = (
     })
 }
 
+/**
+ * The violations a write of each of `fields` would meet from the locks
+ * holding `existing`, as if each field changed: a colour set by hand on a
+ * field is judged as a write of that field. `exemptRoles` read as on any write.
+ */
+export const lockedFieldWriteViolations = (
+  app: App,
+  tableName: string,
+  writer: Pick<RuleWriter, 'role'>,
+  j: {
+    readonly existing: Row
+    readonly fields: readonly string[]
+    readonly ctx: CurrentUserContext
+  }
+): readonly RuleViolation[] => {
+  const table = tableOf(app, tableName)
+  if (table === undefined) return []
+  return rulesOf(table)
+    .filter((rule): rule is LockRule => rule.kind === 'lock' && !exempts(rule, writer.role))
+    .filter(
+      (rule) => blocksOf(rule).includes('update') && matches(table, rule.when, j.existing, j.ctx)
+    )
+    .flatMap((rule) => {
+      const field = j.fields.find((name) => locksField(table, rule, name))
+      return field === undefined
+        ? []
+        : [{ rule: rule.name, field, message: lockMessage(table, rule, field) }]
+    })
+}
+
 /** The locked fields one matching lock contributes: a list, or `*` for every writable field. */
 const lockedFieldsOf = (table: AppTable, rule: LockRule): readonly string[] | '*' => {
   if (rule.fields !== undefined) return rule.fields

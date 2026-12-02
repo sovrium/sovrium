@@ -34,6 +34,19 @@ export interface EmailCampaignCounts {
   readonly unsubscribed: number
 }
 
+/**
+ * What lifting an address's suppression did: the entries it took off and why
+ * they were there, or the refusal that took off none (a `bounce` or
+ * `complaint` entry without `force`).
+ */
+export type EmailUnsuppressOutcome =
+  | {
+      readonly kind: 'lifted'
+      readonly lifted: number
+      readonly reasons: readonly EmailSuppressionReason[]
+    }
+  | { readonly kind: 'refused'; readonly reason: 'bounce' | 'complaint' }
+
 type Io<A> = Effect.Effect<A, EmailDeliverabilityDatabaseError>
 
 /**
@@ -55,6 +68,17 @@ export class EmailDeliverabilityRepository extends Context.Service<
       readonly reason: EmailSuppressionReason
       readonly category?: string
     }) => Io<void>
+    /**
+     * Lift an address's suppression: with `category`, that category's entry
+     * only; without it, every entry of the address, the every-category one
+     * included. A matched `bounce` or `complaint` entry without `force` refuses
+     * the whole lift, which then takes off nothing (one transaction).
+     */
+    readonly unsuppress: (input: {
+      readonly address: string
+      readonly category?: string | undefined
+      readonly force: boolean
+    }) => Io<EmailUnsuppressOutcome>
     /** Record a sent bulk or tracked message under its reference. */
     readonly recordMessage: (input: {
       readonly ref: string

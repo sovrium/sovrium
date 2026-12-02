@@ -6,6 +6,10 @@
  */
 
 import { Schema } from 'effect'
+import {
+  triggerAcceptedResponseSchema,
+  triggerResponseSchema,
+} from '@/domain/models/api/automations/automations'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import { signatureValueV2Schema } from '@/domain/models/api/signatures/common'
 import { signatureErrorResponseSchema } from '@/domain/models/api/signatures/error'
@@ -17,7 +21,6 @@ import {
   createCommentResponseSchema,
   discardedCommentResponseSchema,
   getCommentResponseSchema,
-  getRecordHistoryResponseSchema,
   listCommentsResponseSchema,
   mentionableUsersResponseSchema,
   updateCommentResponseSchema,
@@ -51,6 +54,8 @@ import {
   effectSchema,
 } from '@/presentation/api/openapi/route-fragments'
 import { type ResourceGroupSpec, type RouteSpec } from '../openapi/route-spec'
+import { recordReadExtraRoutes } from './openapi-record-extras'
+import { recordVersionRoutes } from './openapi-record-versions'
 
 /**
  * Record CRUD, trash, history, and comment routes.
@@ -67,7 +72,22 @@ const signatureFieldParamSchema = Schema.Struct({
   field: Schema.String.annotate({ description: 'Name of the signature field' }),
 })
 
+/** The record and the button field pressed on it. */
+const buttonFieldParamSchema = Schema.Struct({
+  recordId: Schema.String.annotate({ description: 'Record identifier' }),
+  fieldName: Schema.String.annotate({ description: 'Name of the button field' }),
+})
+
 const errorResponse = (description: string) => effectJsonResponse(errorResponseSchema, description)
+
+/** A write's 409: a unique collision, or an automation's own-address write refused past the loop limit. */
+export const writeConflict = errorResponse(
+  "A unique collision with a record the caller may read (`CONFLICT`), or a write an automation sent to the app's own address, refused before it loops past the record-event depth limit (`RECORD_EVENT_DEPTH_LIMIT`)"
+)
+/** A 409 a write that collides with nothing answers: the loop limit alone. */
+export const loopRefusal = errorResponse(
+  "A write an automation sent to the app's own address, refused before it loops past the record-event depth limit (`RECORD_EVENT_DEPTH_LIMIT`)"
+)
 
 const routes: readonly RouteSpec[] = [
   {
@@ -81,6 +101,9 @@ const routes: readonly RouteSpec[] = [
       200: effectJsonResponse(
         Schema.Union([listRecordsResponseSchema, emptyListRecordsResponseSchema]),
         'List of records'
+      ),
+      400: errorResponse(
+        "With `offeredFor`, a `values` that is not a JSON object: `VALIDATION_ERROR`, with the message `values must be a JSON object of the record's fields`"
       ),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
@@ -115,6 +138,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Table not found'),
+      409: writeConflict,
     },
   },
   {
@@ -150,6 +174,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found'),
+      409: writeConflict,
     },
   },
   {
@@ -163,6 +188,7 @@ const routes: readonly RouteSpec[] = [
       200: effectJsonResponse(deleteRecordResponseSchema, 'Record deleted'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found'),
+      409: loopRefusal,
     },
   },
   {
@@ -176,6 +202,29 @@ const routes: readonly RouteSpec[] = [
       200: effectJsonResponse(restoreRecordResponseSchema, 'Record restored'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found'),
+      409: writeConflict,
+    },
+  },
+  {
+    method: 'post',
+    pathTemplate: '/api/tables/{tableSlug}/records/{recordId}/buttons/{fieldName}',
+    summary: 'Press a button field',
+    description:
+      "Runs the automation a button field names (`action: 'automation'`) against the record it is pressed on, under the same write access an update needs. A field that is not an automation button, a record the caller may not write and a button whose `visibleWhen` does not hold all answer 404. A run still queued or running when the request budget runs out is answered 202 with its run id and status, and completes in the background.",
+    operationIdBase: 'pressRecordButton',
+    parameters: effectParameters(buttonFieldParamSchema, 'path'),
+    responses: {
+      200: effectJsonResponse(triggerResponseSchema, 'Run result'),
+      202: effectJsonResponse(
+        triggerAcceptedResponseSchema,
+        'Accepted: the run had not ended within the request budget; read it at GET /api/automations/runs/{runId}'
+      ),
+      401: errorResponse('Unauthorized'),
+      404: errorResponse('Record or button not found, or the caller may not press it'),
+      409: errorResponse(
+        'The button is disabled on this record (`ACTION_DISABLED`), with its reason'
+      ),
+      500: errorResponse('Internal error'),
     },
   },
   {
@@ -233,19 +282,7 @@ const routes: readonly RouteSpec[] = [
       404: errorResponse('Table not found'),
     },
   },
-  {
-    method: 'get',
-    pathTemplate: '/api/tables/{tableSlug}/records/{recordId}/history',
-    summary: 'Get record history',
-    description: 'Returns the audit trail of changes for a specific record.',
-    operationIdBase: 'getRecordHistory',
-    parameters: effectParameters(recordOnlyParamSchema, 'path'),
-    responses: {
-      200: effectJsonResponse(getRecordHistoryResponseSchema, 'Record history'),
-      401: errorResponse('Unauthorized'),
-      404: errorResponse('Record not found'),
-    },
-  },
+  ...recordVersionRoutes,
   {
     method: 'get',
     pathTemplate: '/api/tables/{tableSlug}/records/{recordId}/comments',
@@ -273,6 +310,7 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Validation error'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found'),
+      409: loopRefusal,
     },
   },
   {
@@ -332,6 +370,7 @@ const routes: readonly RouteSpec[] = [
       404: errorResponse('Comment not found'),
     },
   },
+  ...recordReadExtraRoutes,
 ]
 
 /**

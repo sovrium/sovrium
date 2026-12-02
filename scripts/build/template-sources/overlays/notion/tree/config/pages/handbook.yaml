@@ -1,0 +1,104 @@
+# The handbook, published: a short public page of how the team works, for a
+# candidate before an interview or a client before a project. It is the one
+# working page anyone may read without an account: it declares no `access`,
+# so it is listed in the sitemap and search engines may index it. The wiki
+# itself stays the team's.
+name: handbook
+path: /handbook
+meta:
+  title: How we work · Larkspur Labs
+  description: 'How Larkspur Labs works, in one page: who we are, how we plan, how we meet and how we decide.'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      # The header row: the team's name, and the way in or out, never hidden.
+      - type: container
+        element: header
+        props:
+          className: flex h-14 items-center justify-between gap-3 border-b border-border px-5
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: flower-2
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Larkspur Labs
+          - type: link
+            visibility: { when: unauthenticated }
+            props:
+              href: /sign-in
+              className: inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted
+            content: Sign in
+          - type: button
+            visibility: { when: authenticated }
+            variant: outline
+            props:
+              type: button
+              className: h-8 px-3 text-sm
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+      - type: container
+        element: article
+        props:
+          className: mx-auto flex w-full max-w-[680px] flex-col gap-4 px-6 pb-16 pt-10 text-[15px] leading-[1.7] max-md:px-4
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+            content: How we work
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: Larkspur Labs is a product team of twelve. This page is for anyone about to work with us.
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-xl font-semibold tracking-tight text-foreground
+            content: How we plan
+          - type: text
+            element: p
+            content: We work in two-week sprints. Each project has a brief that says what done looks like before any task is started.
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-xl font-semibold tracking-tight text-foreground
+            content: How we meet
+          - type: text
+            element: p
+            content: A weekly sync on Monday, a planning session every other Wednesday, and reviews when there is work to show. Every meeting has written notes, the same day.
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-xl font-semibold tracking-tight text-foreground
+            content: How we decide
+          - type: text
+            element: p
+            content: A decision made in a meeting or in chat is written down the same day, with who made it and why, so nobody has to remember it.
+          - type: text
+            element: h2
+            props:
+              className: mt-6 text-xl font-semibold tracking-tight text-foreground
+            content: Asking us for something
+          - type: text
+            element: p
+            content: Anyone at the company can send the team a request, with an address to answer. It lands in our task list, and an admin writes back within a week.
+          - type: link
+            props:
+              href: /forms/request
+              className: font-medium text-primary underline-offset-2 hover:underline
+            content: Send the team a request

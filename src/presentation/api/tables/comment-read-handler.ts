@@ -16,8 +16,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
-import { notFoundResponse } from './comment-handler-shared'
-import { checkRecordReadGate } from './record-read-gate'
+import { checkCommentReadGate, notFoundResponse } from './comment-handler-shared'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -58,7 +57,7 @@ const markCommentsReadResponse = (c: Context, app: App) =>
     // S1: the thread's read state answers to the same gates as a read of the
     // record — table read grant (group-aware), then its row-level read rule —
     // and every refusal is the missing-record 404 (anti-enumeration).
-    const gateError = yield* checkRecordReadGate(c, app, table, recordId)
+    const gateError = yield* checkCommentReadGate(c, app, table, recordId)
     if (gateError) return gateError
 
     // effect-swallow: a missing or inaccessible record collapses to the same 404 (S1).

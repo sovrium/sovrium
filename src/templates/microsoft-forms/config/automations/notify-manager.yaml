@@ -1,0 +1,45 @@
+# Each time-off request sent through the form is mailed to the manager,
+# naming who asked and for which days, so nobody has to watch the Approvals
+# list. The form trigger knows who sent it (`trigger.user`), whatever the
+# request's own columns hold. The demo sends it to Ines, the desk's manager:
+# put your managers' shared address in `to`. Sending needs the server's mail
+# settings (SMTP_* in `.env`); without them the message is logged rather
+# than sent.
+name: notify-manager
+label: Time off — tell the manager
+description: Email the manager when someone sends the time-off form.
+enabled: true
+trigger:
+  type: form
+  form: time-off
+actions:
+  # The dates the way the desk shows them (23 Nov 2026), in UTC as the app's
+  # pages read them when SOVRIUM_TIMEZONE is unset.
+  - name: dates
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        from: '{{trigger.data.start_date}}'
+        to: '{{trigger.data.end_date}}'
+      code: |
+        async function execute(context) {
+          const day = (iso) =>
+            new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+              timeZone: 'UTC',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+          return { fromDay: day(context.inputData.from), toDay: day(context.inputData.to) }
+        }
+  - name: tellTheManager
+    type: email
+    operator: send
+    props:
+      to: ines.moreau@meridian.example
+      subject: 'New time off request from {{trigger.user.name}}'
+      body: |
+        <p><strong>{{trigger.user.name}}</strong> ({{trigger.data.team}}) asks for
+        {{trigger.data.leave_type}} from {{dates.fromDay}} to {{dates.toDay}}.</p>
+        <p>Decide from the Approvals list in Meridian Desk.</p>

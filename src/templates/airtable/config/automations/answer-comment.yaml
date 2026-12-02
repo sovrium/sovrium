@@ -1,0 +1,21 @@
+# A comment on a deal is often a question for the team. Each new comment puts
+# an "Answer the comment" task on the list, linked to the deal, so nobody has
+# to watch every thread to know one is waiting.
+name: answer-comment
+label: New comment on a deal — add a task to answer it
+description: Add an "Answer the comment" task for every comment posted on a deal.
+enabled: true
+trigger:
+  type: comment
+  table: deals
+  when: created
+actions:
+  - name: addAnswerTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Answer the comment on {{trigger.record.name}}'
+        deal: '{{trigger.record.id}}'
+        status: To do

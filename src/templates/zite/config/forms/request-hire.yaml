@@ -1,0 +1,38 @@
+# What an outside production fills in to hire an item: which one, until when,
+# and for which shoot. Each answer is a loan in the Requested state, asked for
+# by the client's own account, so it shows on her hires and on the studio's
+# loan board, where an admin confirms it and sets the fee.
+id: 2
+name: request-hire
+title: Ask for a hire
+description: Pick an item and the day it comes back. We confirm before it leaves the cage.
+access:
+  require: [admin, client]
+  redirectTo: /sign-in
+submitTo:
+  table: loans
+display:
+  submitLabel: Ask for this hire
+onSuccess:
+  type: redirect
+  url: /hire/mine
+fields:
+  - kind: table-field
+    column: equipment
+    label: Item
+    required: true
+    # Only the kit the studio hires out, by name, as on the hire catalogue.
+    optionsSource:
+      table: equipment
+      displayField: name
+      filter: [{ field: for_hire, operator: eq, value: true }]
+      sort: [{ field: name, direction: asc }]
+  - kind: table-field
+    column: due_back
+    label: Back by
+    required: true
+  - kind: table-field
+    column: note
+    label: Production
+    required: true
+    helpText: The production and the shoot, as on your purchase order.

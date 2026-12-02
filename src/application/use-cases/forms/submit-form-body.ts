@@ -20,33 +20,47 @@ import {
   withheldChoiceRefusal,
   type FormFieldConstraintError,
 } from '@/application/use-cases/forms/submit-form-constraint-errors'
-import {
-  FormFieldFormatError,
-  validateFieldFormats,
-} from '@/application/use-cases/forms/submit-form-format-validation'
+import { validateFieldFormats } from '@/application/use-cases/forms/submit-form-format-validation'
 import { isFilledByTheFormOnly } from '@/application/use-cases/forms/submit-form-hidden-defaults'
+import { readOtherChoices } from '@/application/use-cases/forms/submit-form-other-answers'
 import { evaluateAvailabilityWindow } from '@/domain/models/app/forms/form-availability-flow'
-import { recomputeSubmittedCalculations } from '@/domain/models/app/forms/form-calculation-service'
 import {
   buildConditionValueMap,
+  formTimeQuestions,
   fieldSubmitIdentifier,
   isAbsentValue,
+  isFieldOpen,
   isFieldRequired,
   isFieldVisible,
 } from '@/domain/models/app/forms/form-field-helpers'
 import { findWithheldChoice } from '@/domain/models/app/forms/form-option-subset-service'
+import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
+import {
+  recomputeCalculations,
+  refuseAnswerShapes,
+  storedAnswers,
+  withRichTextAnswersRead,
+} from './submit-form-answer-checks'
 import { FormClosedError, FormFieldRequiredError, FormNotYetOpenError } from './submit-form-errors'
 import {
   applyFieldDefaults,
-  applyMapping,
-  filterDeclaredFields,
   hiddenGroupFieldSet,
   stripHiddenFields,
   stripHiddenGroupFields,
   stripSkippedStepFields,
 } from './submit-form-field-shaping'
+import { foldedAnswers } from './submit-form-kept-pins'
+import {
+  columnSentenceForReader,
+  engineSentenceForReader,
+  fieldRequiredMessageForReader,
+  requiredMessageForReader,
+} from './submit-form-messages'
+import { checkRepeatRows } from './submit-form-repeat-rows'
 import type { HiddenDefaultOverlay } from './submit-form-field-shaping'
+import type { SubmissionReader } from './submit-form-messages'
 import type { FormSubmitterMeta } from '@/application/use-cases/automations/trigger-form-submission'
+import type { FormFieldFormatError } from '@/application/use-cases/forms/submit-form-format-validation'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -70,20 +84,30 @@ import type { Form } from '@/domain/models/app/forms'
  *
  * Runs BEFORE the bound-table write so attachment-required forms surface
  * a single 400 instead of a confusing column-level error chain.
+ *
+ * The reason names the field by its label in the submission's language, with
+ * the answers it recalls put in place from this same submission.
  */
 const checkFormRequiredFields = (
+  reader: SubmissionReader,
   form: Readonly<Form>,
   body: Readonly<Record<string, unknown>>,
-  hiddenGroupFields: ReadonlySet<string>,
-  checkboxColumns: ReadonlySet<string>
+  skipped: {
+    readonly hiddenGroupFields: ReadonlySet<string>
+    readonly checkboxColumns: ReadonlySet<string>
+    /** The form's time questions (`timeQuestionsOfForm`). */
+    readonly clocks: ReadonlyArray<string>
+  }
 ): Effect.Effect<void, FormFieldRequiredError, never> => {
-  const values = buildConditionValueMap(form, body)
+  const { hiddenGroupFields, checkboxColumns, clocks } = skipped
+  const values = buildConditionValueMap(form, body, clocks)
   const offending = form.fields.find((field) => {
     const identifier = fieldSubmitIdentifier(field)
-    if (identifier === undefined) return false
+    // A repeating group's count is its own check (`checkRepeatRows`).
+    if (identifier === undefined || field.kind === 'repeat') return false
     // A required field inside a hidden fieldGroup is skipped.
     if (hiddenGroupFields.has(identifier)) return false
-    if (!isFieldVisible(field, values)) return false
+    if (!isFieldVisible(field, values) || !isFieldOpen(field, values)) return false
     if (!isFieldRequired(field, values)) return false
     if (!(identifier in body)) return true
     if (checkboxColumns.has(identifier)) return body[identifier] !== true
@@ -94,10 +118,23 @@ const checkFormRequiredFields = (
   return Effect.fail(
     new FormFieldRequiredError({
       fieldName,
-      message: `${fieldName} is required`,
+      message: requiredMessageForReader(reader, form, fieldName, body),
+      fieldMessage: fieldRequiredMessageForReader(reader, form, fieldName),
     })
   )
 }
+
+/** Each repeating group's count and rows, as every answer is judged; then the required fields. */
+const checkCountsAndRequired = (
+  reader: SubmissionReader,
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>,
+  skipped: Parameters<typeof checkFormRequiredFields>[3]
+) =>
+  Effect.andThen(
+    checkRepeatRows(reader, form, body),
+    checkFormRequiredFields(reader, form, body, skipped)
+  )
 
 export interface SubmitFormConfig {
   readonly app: Readonly<App>
@@ -148,6 +185,10 @@ export interface SubmitFormConfig {
   readonly editTokenHash?: string
   /** Digest of the resume-link token it was sent from; the draft is consumed. */
   readonly resumeTokenHash?: string
+  /** Digest of the quiz result-page token minted for this submission (`quiz.release`). */
+  readonly resultTokenHash?: string
+  /** Digest of the private link token a booking is given (an appointment question). */
+  readonly bookingTokenHash?: string
   /** The language a translatable answer is filed under; `?lang=` on the submission when absent. */
   readonly writeLanguage?: string
   /**
@@ -230,18 +271,40 @@ export const buildLinkedRecord = (
  * BEFORE any write so a rejected submission leaves the ledger untouched.
  */
 export const checkAvailabilityWindow = (
-  form: Readonly<Form>
+  form: Readonly<Form>,
+  reader: SubmissionReader
 ): Effect.Effect<void, FormNotYetOpenError | FormClosedError, never> =>
   Effect.suspend((): Effect.Effect<void, FormNotYetOpenError | FormClosedError> => {
     const windowState = evaluateAvailabilityWindow(form.availability, Date.now())
     if (windowState.kind === 'not-yet-open') {
-      return Effect.fail(new FormNotYetOpenError({ opensAt: windowState.opensAt }))
+      const message = engineSentenceForReader(reader, 'form.notYetOpen', {})
+      return Effect.fail(new FormNotYetOpenError({ opensAt: windowState.opensAt, message }))
     }
     if (windowState.kind === 'closed') {
       return Effect.fail(new FormClosedError({ closedAt: windowState.closedAt }))
     }
     return Effect.void
   }).pipe(Effect.withSpan('forms.check-availability-window', { attributes: { form: form.name } }))
+
+/**
+ * A value a field's `options` withhold is refused as one the column does not
+ * hold, unless the form filled it itself, which is refused naming the value.
+ * Both name the field by its label in the served language.
+ */
+const withheldRefusal = (
+  reader: { readonly app: Readonly<App>; readonly lang: string | undefined },
+  form: Readonly<Form>,
+  withheld: { readonly column: string; readonly value: string }
+): Readonly<FormFieldConstraintError> => {
+  const nameRefusal = (
+    key: string,
+    column: string,
+    values: Readonly<Record<string, string>> = {}
+  ): string => columnSentenceForReader(reader, form, { key, column, values })
+  return isFilledByTheFormOnly(reader.app, form, withheld.column)
+    ? formFilledChoiceRefusal(withheld.column, withheld.value, nameRefusal)
+    : withheldChoiceRefusal(withheld.column, nameRefusal)
+}
 
 /**
  * Run the body-processing pipeline: overlay defaults, drop hidden /
@@ -260,8 +323,12 @@ export const processSubmissionBody = (
   shaping: {
     /** The submission's own query string, for `$query` defaults. */
     readonly query: Readonly<Record<string, string>>
+    /** The language refusals are worded in; the query string's `lang` when absent. */
+    readonly lang?: string | undefined
     /** How a hidden field's default meets a submitted value; `always` when absent. */
     readonly hiddenOverlay?: HiddenDefaultOverlay
+    /** The starting values the server offered this respondent (see `SubmissionReader`). */
+    readonly starting?: Readonly<Record<string, unknown>>
   }
 ): Effect.Effect<
   Record<string, unknown>,
@@ -272,11 +339,25 @@ export const processSubmissionBody = (
     // Overlay defaults (literals + `$query.X` / `$now`) BEFORE the
     // declared-fields filter so hidden-only identifiers survive. Mapping is
     // applied last so form-field name → table-column rename still works.
-    const withDefaults = applyFieldDefaults(body, form, shaping.query, shaping.hiddenOverlay)
+    const lang = shaping.lang ?? shaping.query['lang']
+    const reader = { app, lang, starting: shaping.starting ?? {} }
+    // Every condition on this form reads its time questions as a time of day.
+    const clocks = formTimeQuestions(form, app.tables)
+    // A repeating group's rows posted one key each are read as one list.
+    const defaulted = withRichTextAnswersRead(
+      app,
+      form,
+      applyFieldDefaults(foldRepeatRows(form, body), form, { ...shaping, clocks })
+    )
+    // An Other choice's typed text is its question's answer from here on.
+    const withDefaults = yield* readOtherChoices(reader, form, defaulted)
+    // A shaped question's answer posted as text (a scale's number) is read as
+    // what it holds — after the defaults, so a `$query` default is read too.
+    const shaped = foldedAnswers(app, form, withDefaults, reader.starting)
     // Every bound checkbox holds `true` or `false` from here on — a box the
     // browser left out of the post is unticked, never an empty value.
     const checkboxColumns = boundCheckboxColumns(app, form)
-    const checked = coerceCheckboxAnswers(withDefaults, checkboxColumns)
+    const checked = coerceCheckboxAnswers(shaped, checkboxColumns)
     // A date-and-time control posts a wall-clock reading; it is stored as the
     // instant it names in its column's zone, the zone the page drew it in.
     const answered = coerceDatetimeAnswers(
@@ -284,35 +365,26 @@ export const processSubmissionBody = (
       boundDatetimeZones(app, form, yield* ProcessEnv)
     )
     // Drop values for fields hidden by `visibleWhen`.
-    const fieldVisibilityFiltered = stripHiddenFields(form, answered)
+    const fieldVisibilityFiltered = stripHiddenFields(form, answered, clocks)
     // Drop values for steps skipped by `visibleWhen`.
-    const stepFiltered = stripSkippedStepFields(form, fieldVisibilityFiltered)
+    const stepFiltered = stripSkippedStepFields(form, fieldVisibilityFiltered, clocks)
     // Drop values for hidden single-page fieldGroups.
-    const hiddenGroupFields = hiddenGroupFieldSet(form, stepFiltered)
+    const hiddenGroupFields = hiddenGroupFieldSet(form, stepFiltered, clocks)
     const visibilityFiltered = stripHiddenGroupFields(stepFiltered, hiddenGroupFields)
-    // Enforce form-level required fields before any write so a missing field surfaces a focused 400.
-    yield* checkFormRequiredFields(form, visibilityFiltered, hiddenGroupFields, checkboxColumns)
+    // Groups' rows, then required fields, before any write so a missing field surfaces a focused 400.
+    yield* checkCountsAndRequired(reader, form, visibilityFiltered, {
+      hiddenGroupFields,
+      checkboxColumns,
+      clocks,
+    })
+    // Times, durations and ranges (all refused at once), masks, then shaped answers.
+    yield* refuseAnswerShapes(reader, form, visibilityFiltered)
     // A value a field's `options` withhold is refused as one the column does
     // not hold — unless the form filled it itself, which is refused by name.
-    const withheld = findWithheldChoice(form.fields, visibilityFiltered)
-    if (withheld !== undefined) {
-      return yield* isFilledByTheFormOnly(app, form, withheld.column)
-        ? formFilledChoiceRefusal(withheld.column, withheld.value)
-        : withheldChoiceRefusal(withheld.column)
-    }
+    const withheld = findWithheldChoice(form.fields, visibilityFiltered, clocks)
+    if (withheld !== undefined) return yield* withheldRefusal(reader, form, withheld)
     // Server-side format validation (email, etc.) before any DB write so garbage never lands in the bound table.
-    yield* validateFieldFormats(app, form, visibilityFiltered, shaping.query['lang'])
-    // Calculations are recomputed from the inputs in dependency order: an
-    // omitted value is filled, a disagreeing one refused against its field.
-    const calculated = recomputeSubmittedCalculations(form.fields, visibilityFiltered)
-    if ('mismatch' in calculated) {
-      return yield* new FormFieldFormatError({
-        fieldName: calculated.mismatch,
-        message: `${calculated.mismatch} does not agree with the value computed from the other answers`,
-      })
-    }
-    return {
-      ...applyMapping(filterDeclaredFields(visibilityFiltered, form), form.submitTo.mapping),
-      ...calculated.values,
-    }
+    yield* validateFieldFormats(app, form, visibilityFiltered, lang)
+    const calculated = yield* recomputeCalculations(reader, form, visibilityFiltered)
+    return storedAnswers(app, form, visibilityFiltered, calculated)
   }).pipe(Effect.withSpan('forms.process-submission-body', { attributes: { form: form.name } }))

@@ -17,7 +17,7 @@ import { InstanceSlugSchema } from './instance-slug'
  * built here and is always loopback, so this never goes through the outbound
  * URL checks an `http` step does — and never reaches anything but this host.
  *
- * It asks again at a short interval until the app answers or `timeoutMs` runs
+ * It asks again at a short interval until the app answers or the operator's wait runs
  * out, so an app still booting is waited for. It never goes through the app's
  * socket, so it never wakes a suspended app.
  *
@@ -40,17 +40,9 @@ export const InstanceHealthActionSchema = Schema.Struct({
   ),
   props: Schema.Struct({
     slug: InstanceSlugSchema,
-    timeoutMs: Schema.optional(
-      Schema.Number.pipe(
-        Schema.annotate({
-          description:
-            'How long to wait for the answer, in milliseconds, from 100 to 60000. Default 10000; the probe asks again until the app answers or this runs out',
-        }),
-        Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 100, maximum: 60_000 }))
-      )
-    ),
   }).annotate({
-    description: 'The supervised app to probe, and how long to wait for it.',
+    description:
+      "The supervised app to probe. How long the probe waits is the operator's `SOVRIUM_INSTANCE_HEALTH_TIMEOUT_MS` (10 seconds by default).",
   }),
 }).pipe(
   Schema.annotate({

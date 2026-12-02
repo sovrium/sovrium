@@ -20,11 +20,11 @@
  * drawn only for a caller the SSR host found allowed to create in the table.
  */
 
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type KeyboardEvent, type ReactElement } from 'react'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { dispatch } from '../runtime/event-bus'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { nullable } from '../runtime/query-client'
 import { readDisplayText } from '../runtime/record-display-label'
 import { buildSortParam } from '../runtime/records-api'
@@ -69,7 +69,7 @@ export interface RelatedLabels {
 }
 
 const SECTION_CLASS = 'border-border flex flex-col gap-2 border-t pt-4'
-const HEADING_CLASS = 'text-foreground text-md font-semibold'
+const HEADING_CLASS = 'text-foreground text-sm font-semibold'
 const TABLE_CLASS = 'w-full text-left text-sm'
 const HEADER_CELL_CLASS = 'text-muted-foreground py-1 pr-2 font-medium'
 const CELL_CLASS = 'text-foreground py-1 pr-2'
@@ -209,18 +209,17 @@ function RelatedTable({
 
 /**
  * The create affordance of one section: the button, then the inline form it
- * opens. `onCreated` re-reads the section so the new row appears in it.
+ * opens. The create goes through the page's write entry point, which reads
+ * the section again so the new row appears in it.
  */
 function RelatedCreate({
   section,
   recordId,
   labels,
-  onCreated,
 }: {
   readonly section: RelatedSection
   readonly recordId: string
   readonly labels: RelatedLabels
-  readonly onCreated: () => void
 }): ReactElement {
   const [creating, setCreating] = useState(false)
   if (!creating) {
@@ -240,10 +239,7 @@ function RelatedCreate({
       section={section}
       linkValue={idValue(recordId)}
       labels={labels}
-      onDone={(created) => {
-        setCreating(false)
-        if (created) onCreated()
-      }}
+      onDone={() => setCreating(false)}
     />
   )
 }
@@ -251,9 +247,10 @@ function RelatedCreate({
 /** Read one section's rows while the drawer is open, keyed on the opened record. */
 function useSectionRows(section: RelatedSection, recordId: string, open: boolean) {
   const url = sectionUrl(section, recordId)
-  const queryClient = useQueryClient()
-  const query = useQuery({
+  return usePlannedQuery({
     queryKey: ['record-drawer', 'related', url],
+    // The related table's rows linking to the record: read again after its writes.
+    meta: { reads: [section.table], class: 'derived' },
     // `nullable`: TanStack rejects an `undefined` result, which would turn a
     // refused read into an error state that still draws the section.
     queryFn: nullable(() => fetchSectionRows(url)),
@@ -264,9 +261,6 @@ function useSectionRows(section: RelatedSection, recordId: string, open: boolean
     retry: false,
     refetchOnWindowFocus: false,
   })
-  const reread = () =>
-    void queryClient.invalidateQueries({ queryKey: ['record-drawer', 'related', url] })
-  return { query, reread }
 }
 
 /** One related section: its heading, its rows or empty message, its create affordance. */
@@ -283,7 +277,7 @@ function RelatedSectionView({
   readonly labels: RelatedLabels
   readonly onReplace: () => void
 }): ReactElement | undefined {
-  const { query, reread } = useSectionRows(section, recordId, open)
+  const query = useSectionRows(section, recordId, open)
   // A refused read (`null` rows after the load) draws no section at all.
   if (query.isSuccess && query.data === null) return undefined
   const rows = query.data ?? []
@@ -307,7 +301,6 @@ function RelatedSectionView({
           section={section}
           recordId={recordId}
           labels={labels}
-          onCreated={reread}
         />
       )}
     </section>

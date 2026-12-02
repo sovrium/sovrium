@@ -17,6 +17,12 @@ import { formAddressCheck } from './form-address-validation'
  * Cross-field rule: when both `opensAt` and `closesAt` are set, `opensAt`
  * must be strictly before `closesAt`.
  */
+/** A `timeLimit` value in whole minutes (`'20m'` is 20, `'2h'` is 120). */
+const timeLimitMinutes = (value: string): number => {
+  const amount = Number.parseInt(value, 10)
+  return value.trim().endsWith('h') ? amount * 60 : amount
+}
+
 export const FormAvailabilitySchema = Schema.Struct({
   /** ISO 8601 timestamp at which the form starts accepting submissions. */
   opensAt: Schema.optional(
@@ -44,6 +50,42 @@ export const FormAvailabilitySchema = Schema.Struct({
         description: 'Maximum number of submissions accepted before the form auto-closes',
       }),
       Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
+    )
+  ),
+  /**
+   * One accepted answer per signed-in account, or per browser. `account` is a
+   * rule the server keeps and needs a form that requires a sign-in; `browser`
+   * is a marker cookie a respondent can clear.
+   */
+  oneResponsePer: Schema.optional(
+    Schema.Literals(['account', 'browser']).annotate({
+      description:
+        'Accept one answer per respondent. `account`: a signed-in account that has answered is shown an "already answered" notice and its next submission is refused, on every address of the form; it needs `access.require` to ask for a sign-in. `browser`: after an answer, a cookie carrying no answer and no identifier marks that browser, which then sees the same notice; clearing the browser data removes it, so use `account` when one answer per person must hold. Only accepted submissions count.',
+    })
+  ),
+  /**
+   * Keeps a declared form offline: to a visitor it answers as no form at all,
+   * and an admin previews it without anything being kept.
+   */
+  draft: Schema.optional(
+    Schema.Boolean.annotate({
+      defaultNote: 'false',
+      description:
+        'Keep the form offline while it is being written. Every address a visitor reaches it by answers as a form that does not exist, and a page placing it draws nothing of it. A signed-in admin previews it at its address: her answers are checked and not kept. Remove the key to publish the form.',
+    })
+  ),
+  /**
+   * How long one respondent has to answer, counted by the server from her first
+   * opening; when it runs out the form sends what it holds.
+   */
+  timeLimit: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          'How long a respondent has to answer, as a number followed by m (minutes) or h (hours), from 1m to 24h. A timer counts down and the form sends the answers it holds when time runs out; a later submission is refused. A signed-in respondent keeps one clock from her first opening; a visitor who is not signed in starts again on each opening.',
+        examples: ['20m', '1h'],
+      }),
+      Schema.check(Schema.isPattern(/^\d+\s*(m|h)$/))
     )
   ),
   /**
@@ -98,6 +140,10 @@ export const FormAvailabilitySchema = Schema.Struct({
   .pipe(
     Schema.check(
       Schema.makeFilter((a) => {
+        const limit = a.timeLimit === undefined ? undefined : timeLimitMinutes(a.timeLimit)
+        if (limit !== undefined && (limit < 1 || limit > 1440)) {
+          return `timeLimit (${a.timeLimit}) must be from 1m to 24h`
+        }
         if (a.opensAt && a.closesAt) {
           const open = Date.parse(a.opensAt)
           const close = Date.parse(a.closesAt)

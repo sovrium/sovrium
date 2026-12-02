@@ -1,0 +1,94 @@
+# The scoping tasks capture-lead's loop opened, one per service each
+# qualified lead asked for, for the team the switch picked. Five are still to
+# do.
+records:
+  - key: t01
+    fields:
+      title: 'Scope Brand identity for Okapi Coffee'
+      service: Brand identity
+      company: 'Okapi Coffee'
+      lead_email: ines@okapicoffee.example
+      team: Sales
+      status: Doing
+      created_at: '{{today-5d 09:12}}'
+  - key: t02
+    fields:
+      title: 'Scope Website for Okapi Coffee'
+      service: Website
+      company: 'Okapi Coffee'
+      lead_email: ines@okapicoffee.example
+      team: Sales
+      status: To do
+      created_at: '{{today-5d 09:12}}'
+  - key: t03
+    fields:
+      title: 'Scope Product design for Nordlys Ferries'
+      service: Product design
+      company: 'Nordlys Ferries'
+      lead_email: mats.berg@nordlys.example
+      team: Partnerships
+      status: Done
+      created_at: '{{today-5d 14:30}}'
+  - key: t04
+    fields:
+      title: 'Scope Website for Harlow Books'
+      service: Website
+      company: 'Harlow Books'
+      lead_email: owen@harlowbooks.example
+      team: Sales
+      status: To do
+      created_at: '{{today-4d 16:48}}'
+  - key: t05
+    fields:
+      title: 'Scope Brand identity for Marrow & Pine'
+      service: Brand identity
+      company: 'Marrow & Pine'
+      lead_email: rosa@marrowpine.example
+      team: Partnerships
+      status: Doing
+      created_at: '{{today-3d 11:20}}'
+  - key: t06
+    fields:
+      title: 'Scope Product design for Cinder Labs'
+      service: Product design
+      company: 'Cinder Labs'
+      lead_email: wen@cinderlabs.example
+      team: Sales
+      status: Doing
+      created_at: '{{today-2d 09:40}}'
+  - key: t07
+    fields:
+      title: 'Scope Website for Fable Fitness'
+      service: Website
+      company: 'Fable Fitness'
+      lead_email: freya@fablefitness.example
+      team: Self-serve
+      status: To do
+      created_at: '{{today-2d 13:15}}'
+  - key: t08
+    fields:
+      title: 'Scope Illustration for Juniper Health'
+      service: Illustration
+      company: 'Juniper Health'
+      lead_email: amir@juniperhealth.example
+      team: Partnerships
+      status: Doing
+      created_at: '{{today-1d 10:22}}'
+  - key: t09
+    fields:
+      title: 'Scope Product design for Orbit Analytics'
+      service: Product design
+      company: 'Orbit Analytics'
+      lead_email: lena@orbitanalytics.example
+      team: Sales
+      status: To do
+      created_at: '{{now-20m}}'
+  - key: t10
+    fields:
+      title: 'Scope Brand identity for Orbit Analytics'
+      service: Brand identity
+      company: 'Orbit Analytics'
+      lead_email: lena@orbitanalytics.example
+      team: Sales
+      status: To do
+      created_at: '{{now-20m}}'

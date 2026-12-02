@@ -1,0 +1,51 @@
+# The paid pilot, open only to teams in the United Kingdom and France, where
+# Lumen Labs can support them in their own working hours. The country is read
+# from the visitor's address, against a country database the operator names
+# in GEOIP_DATABASE. A visitor from anywhere else, or one the database cannot
+# place, finds no form here, as if it did not exist. Until the database is
+# set, the form answers nobody, and the server says so when it starts.
+id: 4
+name: pilot
+title: Pilot in the UK and France
+description: A guided pilot for teams based in the United Kingdom or France, with onboarding calls in your own working hours.
+access:
+  require: all
+  countries:
+    allow: [GB, FR]
+submitTo:
+  table: waitlist_responses
+display:
+  submitLabel: Apply for the pilot
+fields:
+  - kind: table-field
+    column: full_name
+    label: Your name
+    width: half
+    required: true
+  - kind: table-field
+    column: work_email
+    label: Work email
+    width: half
+    required: true
+  - kind: table-field
+    column: company
+    label: Company
+  - kind: table-field
+    column: team_size
+    label: How many people are on your team?
+    required: true
+  - kind: table-field
+    column: seats
+    label: How many seats would the pilot need?
+    required: true
+  - kind: table-field
+    column: consent
+    label: You may email me about the pilot
+    required: true
+onSuccess:
+  type: successPage
+  title: Your application is in
+  message: We pick the pilot teams each month and write to every applicant.
+  # A way on from the thank-you: the launch note, a page of this app.
+  actions:
+    - { label: Read the launch note, action: navigate, url: /launch }

@@ -1,0 +1,38 @@
+# Four sessions over the next three weeks, two woodworking and two
+# electronics. Dates are relative to the day you seed (5, 12 and 19 days on),
+# so the calendar always shows the weeks ahead, whatever weekday they fall on.
+# The first electronics bench has six seats and is full, with one person
+# waiting.
+records:
+  - key: w1
+    fields:
+      title: 'Woodworking basics'
+      track: Woodworking
+      starts_at: '{{today+5d 10:00}}'
+      seats: 8
+      lead_maker: '@user:sam.achebe@riverside-makers.example'
+      status: Open
+  - key: w2
+    fields:
+      title: 'Intro to electronics'
+      track: Electronics
+      starts_at: '{{today+5d 14:00}}'
+      seats: 6
+      lead_maker: '@user:priya.nair@riverside-makers.example'
+      status: Open
+  - key: w3
+    fields:
+      title: 'Woodworking basics'
+      track: Woodworking
+      starts_at: '{{today+12d 10:00}}'
+      seats: 8
+      lead_maker: '@user:sam.achebe@riverside-makers.example'
+      status: Open
+  - key: w4
+    fields:
+      title: 'Soldering for beginners'
+      track: Electronics
+      starts_at: '{{today+19d 14:00}}'
+      seats: 8
+      lead_maker: '@user:priya.nair@riverside-makers.example'
+      status: Open

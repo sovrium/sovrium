@@ -1,0 +1,36 @@
+# Three safety checks from newcomers to the woodworking sessions: one reviewed
+# with a note, one with a wrong answer still waiting for review, and
+# one whose sender left the full screen twice while answering. The scores are
+# written here as the server would have graded them.
+records:
+  - key: s1
+    fields:
+      email: lena.brandt@mail.example
+      full_name: 'Lena Brandt'
+      safety_goggles: Always
+      safety_unplug: Before changing a blade
+      score: 2
+      reviewed: true
+      reviewer_note: 'Both right. Nothing to go over.'
+      times_left: 0
+      created_at: '{{today-6d 18:10}}'
+  - key: s2
+    fields:
+      email: jo.okoye@mail.example
+      full_name: 'Jo Okoye'
+      safety_goggles: Only with power tools
+      safety_unplug: Before changing a blade
+      score: 1
+      reviewed: false
+      times_left: 0
+      created_at: '{{today-4d 18:25}}'
+  - key: s3
+    fields:
+      email: marcus.hale@mail.example
+      full_name: 'Marcus Hale'
+      safety_goggles: Always
+      safety_unplug: After changing a blade
+      score: 1
+      reviewed: false
+      times_left: 2
+      created_at: '{{today-2d 18:40}}'

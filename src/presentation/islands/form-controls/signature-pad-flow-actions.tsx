@@ -57,6 +57,7 @@ function SignControls(props: ActionsProps): ReactElement {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={GHOST}
           disabled={!props.inked}
           onClick={props.onClear}
@@ -68,6 +69,7 @@ function SignControls(props: ActionsProps): ReactElement {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={OUTLINE}
           onClick={props.onToggle}
         >
@@ -77,6 +79,7 @@ function SignControls(props: ActionsProps): ReactElement {
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         className={PRIMARY}
         disabled={!props.ready}
         {...pendingControlProps(props.saving)}
@@ -98,6 +101,7 @@ export function FlowActions(props: ActionsProps): ReactElement {
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         className={GHOST}
         onClick={props.onDecline}
       >
@@ -145,6 +149,7 @@ export function DeclineForm(props: {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={DESTRUCTIVE}
           {...pendingControlProps(props.declining)}
           onClick={props.declining ? undefined : props.onConfirm}
@@ -154,6 +159,7 @@ export function DeclineForm(props: {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={GHOST}
           onClick={props.onBack}
         >

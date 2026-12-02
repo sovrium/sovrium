@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isMomentFieldType } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import { formatDateRecipe } from '../../../kernel/format/date-recipe'
 import { tokenizePattern } from '../../../kernel/format/date-tokens'
 import { MONTH_DAY, YEAR } from '../../../kernel/format/day-relative-time'
@@ -105,13 +106,14 @@ export const clockRecipeOf = (field: DisplayField): DateRecipe | undefined => {
 }
 
 /**
- * How a `datetime` field reads wherever a surface names no format of its own,
+ * How a moment field (a `datetime`, or a `created-at`, `updated-at` or
+ * `deleted-at` stamp) reads wherever a surface names no format of its own,
  * or `undefined` when it declares none of `format`, `dateFormat`, `timeFormat`
  * (and reads as it always did). A pattern that does not compile is refused when
  * the app starts, so here it simply falls back to the presets.
  */
 export const fieldDateTimeRecipeOf = (field: DisplayField): DateRecipe | undefined => {
-  if (field?.['type'] !== 'datetime') return undefined
+  if (!isMomentFieldType(stringKey(field, 'type'))) return undefined
   const pattern = stringKey(field, 'format')
   const fromPattern = pattern === undefined ? undefined : patternRecipeOf(pattern)
   if (fromPattern !== undefined) return fromPattern

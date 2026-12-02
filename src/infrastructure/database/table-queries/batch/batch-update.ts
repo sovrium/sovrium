@@ -14,13 +14,15 @@ import {
 import { BusinessRuleViolationError } from '@/domain/errors'
 import { signatureKeptRefusal } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
 import { isLanguageMerge } from '@/domain/models/app/tables/translatable-write-service'
+import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError, type ValidationError, type PortableTx } from '@/infrastructure/database'
+import { turnedAcceptances } from '@/infrastructure/database/ai-compute-status-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageMergeSql } from '@/infrastructure/database/sql/sql-translatable-writes'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
 import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectUpdateAuthorship } from '../mutation-helpers/authorship-helpers'
-import { encodeColumnValue, givenEntries } from '../mutation-helpers/column-value-encoding'
+import { encodeColumnValue } from '../mutation-helpers/column-value-encoding'
 import { fetchRecordsByIds } from '../mutation-helpers/record-fetch-helpers'
 import { judgeInTransaction } from '../mutation-helpers/rule-judgement'
 import { columnsAreEmpty } from '../mutation-helpers/update-helpers'
@@ -30,8 +32,11 @@ import {
   wrapWriteStatementError,
 } from '../statement/error-handling'
 import { databaseTableName, tableIdentifier, validateColumnName } from '../statement/validation'
+import { writtenUpdates } from './batch-helpers'
+import { announcedOf, NO_BATCH, withBatchLinks, type BatchRecordLinks } from './batch-update-links'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -128,12 +133,19 @@ const typedValue = (
   return columnType === undefined ? encoded : sql`CAST(${encoded} AS ${sql.raw(columnType)})`
 }
 
-/** `col = CASE id WHEN … THEN … ELSE col END` for every written column. */
+/**
+ * `col = CASE id WHEN … THEN … ELSE col END` for every written column. A
+ * non-empty value of an `encrypted` write-only column is sealed into its
+ * envelope here; `encrypted` is required, as on the other builders.
+ */
 const buildSetClause = (
   dialect: DatabaseDialect,
   updates: readonly MergedUpdate[],
   columns: readonly string[],
-  columnTypes: Readonly<Record<string, string>>
+  types: {
+    readonly columnTypes: Readonly<Record<string, string>>
+    readonly encrypted: EncryptedColumns
+  }
 ): Readonly<SQL> =>
   sql.join(
     columns.map((column) => {
@@ -142,7 +154,7 @@ const buildSetClause = (
         .filter((update) => Object.hasOwn(update.fields, column))
         .map(
           (update) =>
-            sql`WHEN ${update.id} THEN ${typedValue(dialect, column, update.fields[column], columnTypes[column])}`
+            sql`WHEN ${update.id} THEN ${typedValue(dialect, column, sealWrittenValue(update.fields[column], types.encrypted.get(column)), types.columnTypes[column])}`
         )
       const target = sql.identifier(column)
       return sql`${target} = CASE ${sql.identifier('id')} ${sql.join(whens, sql.raw(' '))} ELSE ${target} END`
@@ -198,13 +210,14 @@ const updateRows = async (
   { tx, dialect }: TransactionOn,
   tableName: string,
   updates: readonly MergedUpdate[],
-  guards: readonly EmptyColumnsGuard[]
+  written: { readonly guards: readonly EmptyColumnsGuard[]; readonly encrypted: EncryptedColumns }
 ): Promise<ReadonlyArray<Record<string, unknown>>> => {
+  const { guards, encrypted } = written
   const columns = [...new Set(updates.flatMap((update) => Object.keys(update.fields)))]
   if (columns.length === 0)
     throw new DatabaseError('Cannot update records with no fields', undefined)
   const columnTypes = await readColumnTypes(tx, dialect, tableName, columns)
-  const setClause = buildSetClause(dialect.kind, updates, columns, columnTypes)
+  const setClause = buildSetClause(dialect.kind, updates, columns, { columnTypes, encrypted })
   const returned = await executeRawOn(
     dialect.kind,
     tx,
@@ -242,33 +255,34 @@ const writeBatch = (
   { tx, dialect }: TransactionOn,
   tableName: string,
   session: Readonly<Session>,
-  batch: { readonly merged: readonly MergedUpdate[]; readonly writeOnce: readonly string[] }
+  batch: {
+    readonly merged: readonly MergedUpdate[]
+    readonly writeOnce: readonly string[]
+    readonly encrypted: EncryptedColumns
+  }
 ): Effect.Effect<readonly CommittedRowChange[], DatabaseError | ValidationError> =>
   Effect.gen(function* () {
+    if (batch.merged.length === 0) return []
     const onFailure = wrapWriteStatementError(`Failed to update a batch of records in ${tableName}`)
     const authorship = yield* Effect.tryPromise({
       try: () => injectUpdateAuthorship({}, session.userId, { tx, dialect }, tableName),
       catch: onFailure,
     })
-    // A key whose value is `undefined` is not given: its column keeps the
-    // stored value, as in every other write path (`givenEntries`).
-    const updates = batch.merged.map((update) => ({
-      id: update.id,
-      fields: Object.fromEntries(givenEntries({ ...update.fields, ...authorship })),
-    }))
-    const guards = emptyColumnsGuards(updates, batch.writeOnce)
     const before = yield* fetchRecordsByIds(
       { tx, dialect },
       tableName,
-      updates.map((update) => update.id)
+      batch.merged.map((update) => update.id)
     )
+    const storedById = new Map(before.map((row) => [String(row['id']), row] as const))
+    const updates = writtenUpdates(batch.merged, { storedById, authorship, ...batch })
+    const guards = emptyColumnsGuards(updates, batch.writeOnce)
     const after = yield* Effect.tryPromise({
-      try: () => updateRows({ tx, dialect }, tableName, updates, guards),
+      try: () =>
+        updateRows({ tx, dialect }, tableName, updates, { guards, encrypted: batch.encrypted }),
       catch: onFailure,
     })
     const refused = filledRefusal(guards, before, after)
     if (refused !== undefined) return yield* Effect.fail(refused)
-    const previousById = new Map(before.map((row) => [String(row['id']), row] as const))
     const rowById = new Map(after.map((row) => [String(row['id']), { ...row }] as const))
     return updates.flatMap((update): readonly CommittedRowChange[] => {
       const row = rowById.get(update.id)
@@ -280,7 +294,7 @@ const writeBatch = (
               event: 'update',
               recordId: update.id,
               row,
-              previous: previousById.get(update.id),
+              previous: storedById.get(update.id),
             },
           ]
     })
@@ -313,9 +327,20 @@ const judgedBatch = (
             : new DatabaseError(`Failed to read the records of a batch in ${tableName}`, error),
       })
 
+/** What a batch update is given beside its rows; `links` is each record's many-to-many changes. */
+interface BatchUpdateWritten {
+  readonly accounts?: readonly AccountReference[] | undefined
+  readonly judge?: InTransactionRuleJudge | undefined
+  /** Columns written only while empty: a batch finding one filled is refused whole. */
+  readonly writeOnce?: readonly string[] | undefined
+  /** The write-only columns stored encrypted, sealed by the SET builder. */
+  readonly encrypted: EncryptedColumns
+  /** Per record id, the reviewed AI fields whose proposal the batch accepts: each entry names its own. */
+  readonly acceptedProposals?: Readonly<Record<string, readonly string[]>> | undefined
+  readonly links?: Readonly<Record<string, BatchRecordLinks>> | undefined
+}
+
 /**
- * Batch update records
- *
  * Updates multiple records in one transaction and one statement. Records the
  * caller may not update never reach here (the route drops them); an id that
  * matches no row is skipped.
@@ -331,39 +356,44 @@ export const batchUpdateRecords =
     session: Readonly<Session>,
     tableName: string,
     updates: readonly BatchUpdate[],
-    written: {
-      readonly accounts?: readonly AccountReference[] | undefined
-      readonly judge?: InTransactionRuleJudge | undefined
-      /** Columns written only while empty: a batch finding one filled is refused whole. */
-      readonly writeOnce?: readonly string[] | undefined
-    } = {}
+    written: BatchUpdateWritten
   ): Effect.Effect<
     readonly Record<string, unknown>[],
     DatabaseError | ValidationError | BusinessRuleViolationError
   > => {
-    const { accounts, judge, writeOnce = [] } = written
+    const { accounts, judge, writeOnce = [], encrypted, links } = written
     const wrap = wrapDatabaseErrorWithValidation(`Failed to batch update records in ${tableName}`)
     return Effect.gen(function* () {
       const merged = mergeUpdates(updates)
-      const committed =
-        merged.length === 0
-          ? []
-          : yield* withOutboxTransaction(
-              { client: db, dialect },
-              (changes: readonly CommittedRowChange[]) => changes
-            )(
+      const linked =
+        merged.length === 0 && Object.keys(links ?? {}).length === 0
+          ? NO_BATCH
+          : yield* withOutboxTransaction({ client: db, dialect }, announcedOf)(
               (tx) =>
                 Effect.andThen(confirmBatchAccounts(tx, dialect, accounts), () =>
                   Effect.andThen(judgedBatch({ tx, dialect }, tableName, updates, judge), () =>
-                    writeBatch({ tx, dialect }, tableName, session, { merged, writeOnce })
+                    Effect.flatMap(
+                      writeBatch({ tx, dialect }, tableName, session, {
+                        merged,
+                        writeOnce,
+                        encrypted,
+                      }),
+                      (rows) => withBatchLinks({ tx, dialect }, tableName, { updates, links }, rows)
+                    )
                   )
                 ),
               (error) => (error instanceof BusinessRuleViolationError ? error : wrap(error))
             )
-      // Logged and reported once the transaction has committed — a rolled-back
-      // batch changed nothing.
-      yield* logCommittedRowChanges(db, session, committed)
-      yield* reportCommittedRows(committed)
-      return committed.flatMap((change) => (change.row === undefined ? [] : [{ ...change.row }]))
+      // Reported first, once committed: its tables move before anything else runs.
+      yield* reportCommittedRows(linked.announced)
+      // Each record names as accepted only the proposals that still waited at commit.
+      const accepted = yield* Effect.forEach(linked.written, (change) =>
+        Effect.map(
+          turnedAcceptances(change.recordId, written.acceptedProposals?.[change.recordId]),
+          (fields) => [change.recordId, fields] as const
+        )
+      )
+      yield* logCommittedRowChanges(db, session, linked.written, Object.fromEntries(accepted))
+      return linked.answered
     })
   }

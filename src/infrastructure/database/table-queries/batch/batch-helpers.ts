@@ -6,10 +6,13 @@
  */
 
 import { Effect } from 'effect'
+import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt'
 import { type DatabaseError, type ValidationError } from '@/infrastructure/database'
+import { givenEntries } from '../mutation-helpers/column-value-encoding'
 import { buildInsertClauses, insertAndResolveRow } from '../mutation-helpers/create-record-helpers'
 import { wrapWriteStatementError } from '../statement/error-handling'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 type Row = Record<string, unknown>
@@ -62,6 +65,15 @@ export const deletedRowChanges =
  * @public
  */
 export const BATCH_FANOUT_CONCURRENCY = 2
+
+/**
+ * How a batch INSERT encodes its values: the array-column types of the table,
+ * and the write-only columns it seals into envelopes, both required.
+ */
+export interface InsertEncoding {
+  readonly arrayColumnTypes: Readonly<Record<string, string>>
+  readonly encrypted: EncryptedColumns
+}
 
 /** The clause pair the shared builder produces, named once for reuse below. */
 type InsertClauses = ReturnType<typeof buildInsertClauses>
@@ -126,9 +138,9 @@ export async function createSingleRecord(
   on: TransactionOn,
   tableName: string,
   fields: Readonly<Record<string, unknown>>,
-  arrayColumnTypes: Readonly<Record<string, string>>
+  { arrayColumnTypes, encrypted }: InsertEncoding
 ): Promise<Readonly<Record<string, unknown>> | undefined> {
-  const clauses = buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes)
+  const clauses = buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes, encrypted)
 
   try {
     return await executeInsertReturning(on, tableName, clauses)
@@ -147,7 +159,7 @@ export function createSingleRecordInBatch(
   on: TransactionOn,
   tableName: string,
   fields: Readonly<Record<string, unknown>>,
-  arrayColumnTypes: Readonly<Record<string, string>>
+  { arrayColumnTypes, encrypted }: InsertEncoding
 ): Effect.Effect<Record<string, unknown> | undefined, DatabaseError | ValidationError> {
   return Effect.tryPromise({
     try: async () => {
@@ -156,9 +168,36 @@ export function createSingleRecordInBatch(
       return await executeInsertReturning(
         on,
         tableName,
-        buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes)
+        buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes, encrypted)
       )
     },
     catch: handleInsertError,
   })
 }
+
+/**
+ * What each update writes: its given values (a key whose value is `undefined`
+ * is not given, as in every other write path) and the authorship stamps, less
+ * the encrypted values it rewrites unchanged, left as stored ([internal ref] D6).
+ */
+export const writtenUpdates = (
+  merged: readonly { readonly id: string; readonly fields: Readonly<Record<string, unknown>> }[],
+  context: {
+    readonly storedById: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+    readonly authorship: Readonly<Record<string, unknown>>
+    readonly encrypted: EncryptedColumns
+  }
+): readonly { readonly id: string; readonly fields: Readonly<Record<string, unknown>> }[] =>
+  merged.map((update) => ({
+    id: update.id,
+    fields: Object.fromEntries(
+      givenEntries({
+        ...withoutUnchangedEncrypted(
+          update.fields,
+          context.storedById.get(update.id),
+          context.encrypted
+        ),
+        ...context.authorship,
+      })
+    ),
+  }))

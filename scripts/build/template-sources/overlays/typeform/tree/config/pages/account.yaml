@@ -1,0 +1,91 @@
+# The signed-in person's own account, at /account, for every role: turn on
+# two-step sign-in (a code from an authenticator app after the password), and
+# make an API key for a script or a notebook that reads the responses with her
+# own role. A key is shown once, when it is made.
+name: account
+path: /account
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Account · Northlight
+  description: Two-step sign-in and API keys for your account.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Account
+          - type: container
+            props:
+              className: flex max-w-lg flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: Two-step sign-in
+                  className: flex flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Two-step sign-in
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: After your password, you type a code from an authenticator app on your phone. Someone who learns your password still cannot open your account.
+                  - type: form
+                    visibility:
+                      when: authenticated
+                      condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                    action:
+                      type: auth
+                      method: enableTwoFactor
+                      submitLabel: Turn on two-step sign-in
+                      onSuccess: { navigate: /account }
+                  - type: text
+                    element: p
+                    visibility:
+                      when: authenticated
+                      condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: Two-step sign-in is on for your account.
+              - type: container
+                element: section
+                props:
+                  aria-label: API keys
+                  className: flex flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: API keys
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: A key lets a script read the responses with your role, in an x-api-key header. It is shown once, when you make it, so select it and copy it before you leave the page.
+                  - type: form
+                    action:
+                      type: auth
+                      method: createApiKey
+                      submitLabel: Make an API key

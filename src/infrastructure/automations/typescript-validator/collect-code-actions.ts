@@ -31,6 +31,34 @@ export interface CodeActionEntry {
   readonly automationId: string
   readonly actionIndex: number
   readonly code: string
+  /** A `code` read model's code: `automationId` is its name, and `context.params` is typed. */
+  readonly readModel?: true
+  /** A read model's declared params, each name with its type, as `context.params` types them. */
+  readonly params?: ReadonlyArray<{ readonly name: string; readonly type: string }>
+}
+
+/** A read model's declared params as written, anything malformed left out. */
+const paramsOf = (value: unknown): NonNullable<CodeActionEntry['params']> =>
+  Array.isArray(value)
+    ? value.flatMap((param) => {
+        if (typeof param !== 'object' || param === null) return []
+        const { name, type } = param as Record<string, unknown>
+        return typeof name === 'string' && typeof type === 'string' ? [{ name, type }] : []
+      })
+    : []
+
+/** The code of each `code` read model, checked against what a read model offers: its params and the record reads. */
+const collectReadModelCode = (root: unknown): ReadonlyArray<CodeActionEntry> => {
+  const readModels = (root as { readonly readModels?: unknown } | undefined)?.readModels
+  if (!Array.isArray(readModels)) return []
+  return readModels.flatMap((model): ReadonlyArray<CodeActionEntry> => {
+    if (typeof model !== 'object' || model === null) return []
+    const { kind, name, code, params } = model as Record<string, unknown>
+    if (kind !== 'code' || typeof name !== 'string' || typeof code !== 'string' || code === '') {
+      return []
+    }
+    return [{ automationId: name, actionIndex: 1, code, readModel: true, params: paramsOf(params) }]
+  })
 }
 
 /**
@@ -41,7 +69,12 @@ export interface CodeActionEntry {
  * Pure and total: any shape it does not recognise contributes nothing rather
  * than throwing, so it is safe to run against a raw, undecoded config.
  */
-export const collectCodeActions = (root: unknown): ReadonlyArray<CodeActionEntry> => {
+export const collectCodeActions = (root: unknown): ReadonlyArray<CodeActionEntry> => [
+  ...collectAutomationCode(root),
+  ...collectReadModelCode(root),
+]
+
+const collectAutomationCode = (root: unknown): ReadonlyArray<CodeActionEntry> => {
   const automations = (root as { readonly automations?: ReadonlyArray<unknown> } | undefined)
     ?.automations
   if (!Array.isArray(automations)) return []

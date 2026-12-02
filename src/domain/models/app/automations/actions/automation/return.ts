@@ -6,7 +6,7 @@
  */
 
 import { Schema } from 'effect'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Automation Return Action (type: automation, operator: return)
@@ -19,7 +19,7 @@ import { ActionBaseFields } from '../base'
  * Using it with other trigger types produces a validation warning.
  */
 export const AutomationReturnActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('automation').pipe(
     Schema.annotate({
       description: "Constant value 'automation' for type discrimination in discriminated unions",

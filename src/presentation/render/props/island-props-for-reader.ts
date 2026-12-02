@@ -31,7 +31,11 @@
  *  - a key that IS a hidden field's name, label or option value is dropped
  *    (`fieldMeta.<name>`, `rowColorFieldColors.<option>`), and so is every
  *    sibling key derived from a dropped one (`rowColorField` takes
- *    `rowColorFieldColors` with it).
+ *    `rowColorFieldColors` with it) — except the attributes (`name`, `field`,
+ *    `label`, `type`) of an entry in a list of field descriptions (`fields`,
+ *    `columns`, `inputs`) that names a field its table declares — recognised
+ *    by where it sits and what it names, its field judged by that value
+ *    instead; any other entry there is judged key by key, as a record is.
  *
  * Inside the rows a payload carries (`records`, `rows`, …) and an option list,
  * only KEYS are judged: a stored value is the reader's data, never a field
@@ -46,6 +50,14 @@
 
 import { recordFieldRefsIn } from '@/domain/models/app/pages/substitute-record-vars'
 import { buttonUrlForReader } from '@/domain/models/app/tables/fields/field-types/advanced/button-url-redaction-service'
+import {
+  DATA_KEYS,
+  DESCRIPTOR_ATTRIBUTES,
+  FIELD_DESCRIPTION_LIST_KEYS,
+  REFERENCE_KEYS,
+  STRUCTURAL_KEYS,
+  TABLE_NAMING_PATHS,
+} from './island-props-reader-keys'
 
 /** What one reader may not read of one table, or of every table at once. */
 export interface ReaderFieldScope {
@@ -53,6 +65,8 @@ export interface ReaderFieldScope {
   readonly hiddenNames: ReadonlySet<string>
   /** Their labels and option values, none of them also a readable field's. */
   readonly hiddenTerms: ReadonlySet<string>
+  /** Every field the table declares, read or not: what a field description can name. */
+  readonly fieldNames?: ReadonlySet<string>
 }
 
 /** A reader's hidden fields, per table and across every table. */
@@ -60,70 +74,13 @@ export interface ReaderFieldModel {
   readonly byTable: ReadonlyMap<string, ReaderFieldScope>
   /** The names and terms hidden on every table that declares them. */
   readonly everywhere: ReaderFieldScope
+  /** Every table's declared field names, read or not: what a description of its fields names. */
+  readonly tableFields?: ReadonlyMap<string, ReadonlySet<string>>
 }
 
 /** The marker a dropped value travels up the walk as. */
 const DROP: unique symbol = Symbol('drop')
 type Walked = unknown
-
-/** Keys whose string value is a kind, a token or an id — never a field reference. */
-const STRUCTURAL_KEYS: ReadonlySet<string> = new Set([
-  'type',
-  'element',
-  'variant',
-  'operation',
-  'function',
-  'mode',
-  'format',
-  'role',
-  'id',
-  'method',
-  'table',
-  'relatedTable',
-  'relationType',
-  'chartType',
-  'icon',
-  'size',
-  'align',
-  'justify',
-  'position',
-  'direction',
-  'layout',
-  'as',
-  'kind',
-  'action',
-  'component',
-  'target',
-])
-
-/** Keys naming what their object is about: a hidden one drops the object. */
-const REFERENCE_KEYS: ReadonlySet<string> = new Set([
-  'field',
-  'fieldName',
-  'name',
-  'path',
-  'href',
-  'url',
-  'src',
-  'content',
-  'text',
-  'value',
-  'template',
-  'label',
-])
-
-/** Keys holding stored values or option lists: only their keys are judged. */
-const DATA_KEYS: ReadonlySet<string> = new Set([
-  'records',
-  'record',
-  'rows',
-  'initialRecords',
-  'initialRows',
-  'initialValues',
-  'defaultValue',
-  'options',
-  'columnOptions',
-])
 
 const EMPTY_SCOPE: ReaderFieldScope = { hiddenNames: new Set(), hiddenTerms: new Set() }
 
@@ -139,6 +96,7 @@ export function hidesNothing(model: ReaderFieldModel): boolean {
 const union = (a: ReaderFieldScope, b: ReaderFieldScope): ReaderFieldScope => ({
   hiddenNames: new Set([...a.hiddenNames, ...b.hiddenNames]),
   hiddenTerms: new Set([...a.hiddenTerms, ...b.hiddenTerms]),
+  fieldNames: new Set([...(a.fieldNames ?? []), ...(b.fieldNames ?? [])]),
 })
 
 type Bag = Readonly<Record<string, unknown>>
@@ -146,12 +104,12 @@ type Bag = Readonly<Record<string, unknown>>
 const bagOf = (value: unknown): Bag | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Bag) : undefined
 
-/** The table an object says it is about, when it names one. */
+/** The table an object says it is about, when it names one ({@link TABLE_NAMING_PATHS}). */
 function tableNamedBy(bag: Bag): string | undefined {
-  const own = bag['table']
-  if (typeof own === 'string') return own
-  const bound = bagOf(bag['dataSource'])?.['table']
-  return typeof bound === 'string' ? bound : undefined
+  const named = TABLE_NAMING_PATHS.map((path) =>
+    path.reduce<unknown>((value, key) => bagOf(value)?.[key], bag)
+  ).find((value) => typeof value === 'string')
+  return named as string | undefined
 }
 
 interface WalkContext {
@@ -159,6 +117,14 @@ interface WalkContext {
   readonly scope: ReaderFieldScope
   /** Inside stored values or an option list: only keys are judged. */
   readonly inData: boolean
+  /** The value sits under a descriptor list's key ({@link FIELD_DESCRIPTION_LIST_KEYS}). */
+  readonly underDescriptorList?: boolean
+  /** The object is an entry of a descriptor list: it DESCRIBES a field, its keys are attributes. */
+  readonly describing?: boolean
+  /** The table the walk is inside, named by this object or the nearest one above. */
+  readonly table?: string | undefined
+  /** The scope this object's NESTED values are judged in, when its own differs. */
+  readonly childScope?: ReaderFieldScope
   /** An HTML string that itself carries island props (a server-rendered panel). */
   readonly scrubHtml: (html: string) => string
 }
@@ -178,7 +144,9 @@ function walkString(value: string, ctx: WalkContext): Walked {
 }
 
 function walkArray(values: readonly unknown[], ctx: WalkContext): Walked {
-  const walked = values.map((value) => walkValue(value, ctx))
+  // Each entry of a descriptor list describes one field; nothing deeper does.
+  const entryCtx = { ...ctx, underDescriptorList: false, describing: ctx.underDescriptorList }
+  const walked = values.map((value) => walkValue(value, entryCtx))
   const kept = walked.filter((value) => value !== DROP)
   return kept.length === values.length && walked.every((value, i) => value === values[i])
     ? values
@@ -203,10 +171,31 @@ type KeyOutcome =
   | { readonly kind: 'drop'; readonly key: string }
   | { readonly kind: 'dropObject' }
 
+/**
+ * Whether a key is itself a hidden field's name, label or option value — left
+ * out with its value. A field description's own attributes
+ * ({@link DESCRIPTOR_ATTRIBUTES}) are never fields; any other key of it still is.
+ */
+function isHiddenKey(key: string, ctx: WalkContext): boolean {
+  if (ctx.describing === true && DESCRIPTOR_ATTRIBUTES.has(key)) return false
+  return ctx.scope.hiddenNames.has(key) || ctx.scope.hiddenTerms.has(key)
+}
+
+/**
+ * The context a key's value is walked in. A description's own strings are
+ * judged against its table; anything nested in it, in the wider scope, as before.
+ */
+function childContextOf(key: string, value: unknown, ctx: WalkContext): WalkContext {
+  const inData = ctx.inData || DATA_KEYS.has(key)
+  const underDescriptorList = !inData && FIELD_DESCRIPTION_LIST_KEYS.has(key)
+  const scope = typeof value === 'string' ? ctx.scope : (ctx.childScope ?? ctx.scope)
+  return { ...ctx, scope, inData, underDescriptorList, describing: false, childScope: undefined }
+}
+
 function walkEntry(key: string, value: unknown, ctx: WalkContext): KeyOutcome {
-  if (ctx.scope.hiddenNames.has(key) || ctx.scope.hiddenTerms.has(key)) return { kind: 'omit' }
+  if (isHiddenKey(key, ctx)) return { kind: 'omit' }
   if (STRUCTURAL_KEYS.has(key) && typeof value === 'string') return { kind: 'keep', key, value }
-  const walked = walkValue(value, { ...ctx, inData: ctx.inData || DATA_KEYS.has(key) })
+  const walked = walkValue(value, childContextOf(key, value, ctx))
   if (walked !== DROP) return { kind: 'keep', key, value: walked }
   return REFERENCE_KEYS.has(key) && !ctx.inData ? { kind: 'dropObject' } : { kind: 'drop', key }
 }
@@ -225,9 +214,57 @@ function withButtonUrlForReader(bag: Bag, ctx: WalkContext): Bag {
   return kept === undefined || kept === url ? bag : { ...bag, url: kept }
 }
 
+/**
+ * Whether an entry of a description list really describes a field: its `name`
+ * or `field` is one the table in scope declares. Any other entry there (a row of
+ * values a component put under `columns`) is judged key by key, as a record is.
+ */
+function namesAField(bag: Bag, scope: ReaderFieldScope, declared?: ReadonlySet<string>): boolean {
+  return [bag['name'], bag['field']].some(
+    (named) =>
+      typeof named === 'string' &&
+      (scope.hiddenNames.has(named) ||
+        scope.fieldNames?.has(named) === true ||
+        declared?.has(named) === true)
+  )
+}
+
+/** Whether the description's `name` or `field` is a field its own table declares. */
+const declaresOwnField = (bag: Bag, declared: ReadonlySet<string> | undefined): boolean =>
+  [bag['name'], bag['field']].some(
+    (named) => typeof named === 'string' && declared?.has(named) === true
+  )
+
+/**
+ * The scope a description is judged in: its own table's, when the reader model
+ * holds it — never the names hidden on OTHER tables, which would strip a field
+ * of this table that only shares a name with one hidden elsewhere. A table the
+ * model does not hold keeps the wider scope: nothing is judged more loosely.
+ */
+function descriptionScope(ctx: WalkContext, table: string | undefined, wide: ReaderFieldScope) {
+  const own = table === undefined ? undefined : ctx.model.byTable.get(table)
+  return own === undefined ? wide : own
+}
+
+/**
+ * The context an object's keys are judged in: its table's scope, and — for an
+ * entry of a description list that names one of its table's fields — that
+ * table's own scope rather than the names hidden across tables.
+ */
+function objectContextOf(object: Bag, ctx: WalkContext): WalkContext {
+  const wide = scopeOf(object, ctx)
+  const table = tableNamedBy(object) ?? ctx.table
+  const declared = table === undefined ? undefined : ctx.model.tableFields?.get(table)
+  const describing = ctx.describing === true && !ctx.inData && namesAField(object, wide, declared)
+  // Its own table's scope only for a field that table declares; any other keeps the wider one.
+  const scope =
+    describing && declaresOwnField(object, declared) ? descriptionScope(ctx, table, wide) : wide
+  return { ...ctx, scope, describing, table, childScope: wide }
+}
+
 /** The object less its dropped keys and every sibling derived from one. */
 function walkObject(object: Bag, ctx: WalkContext, root: boolean): Walked {
-  const scoped = { ...ctx, scope: scopeOf(object, ctx) }
+  const scoped = objectContextOf(object, ctx)
   const bag = withButtonUrlForReader(object, scoped)
   const outcomes = Object.entries(bag).map(([key, value]) => walkEntry(key, value, scoped))
   if (!root && outcomes.some((outcome) => outcome.kind === 'dropObject')) return DROP

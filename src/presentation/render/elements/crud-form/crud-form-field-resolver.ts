@@ -7,6 +7,7 @@
 
 import { autofillHintOverlay } from '@/domain/models/app/forms/form-autofill-hint-service'
 import { fieldNamesMatch } from '@/domain/models/app/tables/field-name-matching'
+import { selectionEntryOf } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import { resolveTypedColumnConfig } from '@/presentation/design/field-control-attributes'
 import {
   declaredFieldDescription,
@@ -14,7 +15,7 @@ import {
   resolveDisplayDescription,
   resolveDisplayLabel,
 } from '@/presentation/design/field-display'
-import { showsDeclaredDefault } from '@/presentation/design/field-type-behavior'
+import { fieldWidgetOf, showsDeclaredDefault } from '@/presentation/design/field-type-behavior'
 import { humanizeFieldName } from '@/presentation/design/string-utils'
 import { readColumnOptions } from '@/presentation/render/forms/form-table-field'
 import {
@@ -22,6 +23,7 @@ import {
   readableFieldsOf,
   writableFieldsOf,
 } from '@/presentation/render/props/caller-table-inputs'
+import { stampedWritableWriteOnly } from '@/presentation/render/props/writable-write-only-fields'
 import type { ResolvedFieldDef } from './crud-form-types'
 import type { Buckets } from '@/domain/models/app/buckets'
 import type { Component } from '@/domain/models/app/pages/components'
@@ -183,27 +185,20 @@ function allowMultipleOf(tf: Readonly<Record<string, unknown>>): Record<string, 
 
 /**
  * Carry a `relationship` column's picker configuration onto the resolved field
- * def, so the form renders a real record picker instead of a text box.
+ * def, so the form renders a real record picker instead of a text box (it
+ * once posted the typed LABEL as the foreign key); and a `user` column with
+ * `candidates` its table, so its picker reads that field's directory only.
  *
- * This is the gap the relationship-field `allowCreate`/`maxLinked` design names: the GRID has read `relatedTable` /
- * `displayField` / `allowMultiple` off `fieldMeta.edit` since the cell editor
- * shipped, while the form's resolver composed no relationship extractor at all
- * — so none of those properties ever reached the client and the widget degraded
- * to `renderTypedInputField(args, 'text')`. A form then posted the typed LABEL
- * as the foreign key, which the column's CHECK rejected with a 500.
- *
- * Returns an empty overlay for every other type so the caller spreads it
- * unconditionally, matching {@link resolveButtonConfig} beside it.
- *
- * `canCreateRelated` is deliberately NOT read here. It is not a field property
- * — it is a per-session permission answer — and it is stamped onto the
- * component's props by the data-source resolver, where the session role is
- * known and this function's inputs are not.
+ * Empty for every other type; a `selection` travels as its meta only (`selectionEntryOf`).
+ * `canCreateRelated`, a per-session answer, is stamped by the data-source resolver.
  */
 function resolveRelationshipConfig(
   fieldType: string,
-  tf: Readonly<Record<string, unknown>>
+  tf: Readonly<Record<string, unknown>>,
+  tableName: string | undefined
 ): Record<string, unknown> {
+  const forUser = tf['candidates'] && tableName ? { directoryTable: tableName } : {}
+  if (fieldType === 'user') return forUser
   if (fieldType !== 'relationship') return {}
   const stringProp = (key: string) => (typeof tf[key] === 'string' ? { [key]: tf[key] } : {})
   return {
@@ -212,6 +207,7 @@ function resolveRelationshipConfig(
     ...stringProp('relationType'),
     ...allowMultipleOf(tf),
     ...(typeof tf['maxLinked'] === 'number' ? { maxLinked: tf['maxLinked'] } : {}),
+    ...(tableName === undefined ? {} : selectionEntryOf(tableName, tf)),
   }
 }
 
@@ -263,7 +259,8 @@ function withFieldOptions<T extends { readonly type: string }>(
 export function resolveFieldDef(
   tableField: { readonly name: string; readonly type: string; readonly required?: boolean },
   cfg: FormFieldConfig | undefined,
-  imageBucket: string | undefined
+  imageBucket: string | undefined,
+  tableName?: string
 ): ResolvedFieldDef {
   // Each option as `{ value, label }`, read as a `formRef` form reads it; the
   // renderer translates a `$t:` label in the page language.
@@ -300,7 +297,7 @@ export function resolveFieldDef(
     ...(allowedFileTypes !== undefined && { allowedFileTypes }),
     ...(attachmentBucket !== undefined && { bucket: attachmentBucket }),
     ...resolveButtonConfig(tableField.type, tf),
-    ...resolveRelationshipConfig(tableField.type, tf),
+    ...resolveRelationshipConfig(tableField.type, tf, tableName),
     ...resolveTypedColumnConfig(tableField.type, tf),
     ...(cfg ? resolveCfgOverrides(cfg) : undefined),
     ...autofillHintOverlay(tableField.type, cfg?.autocomplete),
@@ -360,15 +357,16 @@ export function buildResolvedFieldDefs(
   // server-default bucket.
   const imageBucket = buckets && buckets.length === 1 ? buckets[0]!.name : undefined
 
+  const editable = tableFields.filter((tf) => fieldWidgetOf(tf.type) !== 'none') // not a sheet
   if (fieldsConfig) {
     return fieldsConfig.flatMap((cfg) => {
-      const tf = tableFields.find((t) => fieldNamesMatch(t.name, cfg.field))
+      const tf = editable.find((t) => fieldNamesMatch(t.name, cfg.field))
       if (!tf) return []
-      return [resolveFieldDef(tf, cfg, imageBucket)]
+      return [resolveFieldDef(tf, cfg, imageBucket, tableName)]
     })
   }
 
-  return tableFields.map((tf) => resolveFieldDef(tf, undefined, imageBucket))
+  return editable.map((tf) => resolveFieldDef(tf, undefined, imageBucket, tableName))
 }
 
 /**
@@ -390,7 +388,9 @@ export function updateFieldDefsForReader(
   const callerTable = ctx.component === undefined ? undefined : callerTableOf(ctx.component)
   if (callerTable === undefined || ctx.table === undefined) return defs
   const kept = new Set(
-    ctx.readOnly ? readableFieldsOf(ctx.table, callerTable) : writableFieldsOf(callerTable)
+    ctx.readOnly
+      ? readableFieldsOf(ctx.table, callerTable)
+      : [...writableFieldsOf(callerTable), ...stampedWritableWriteOnly(ctx.component ?? {})]
   )
   return defs.filter((def) => kept.has(def.name))
 }

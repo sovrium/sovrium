@@ -79,6 +79,8 @@ export interface AdminAutomationRunRow {
   /** The name of the trigger entry that started it; `null` for a run recorded before names. */
   readonly triggerName: string | null
   readonly triggerData: unknown
+  /** The values an in-process start handed the run while it may go on (raw), masked at read. */
+  readonly handedValues?: unknown
   readonly startedAt: Date | string | null
   readonly completedAt: Date | string | null
   readonly durationMs: number | null
@@ -86,6 +88,9 @@ export interface AdminAutomationRunRow {
   readonly createdAt: Date | string
   /** When the values this run captured were erased with an account; `null` otherwise. */
   readonly valuesErasedAt: Date | string | null
+  /** The address and name of the account the run's steps acted as; `null` for none or erased. */
+  readonly actedAsEmail: string | null
+  readonly actedAsName: string | null
 }
 
 /**

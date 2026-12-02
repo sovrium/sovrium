@@ -1,0 +1,736 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "db623260-997e-47f2-ae5b-635e821c6068",
+  "prevIds": [
+    "a8dded80-301e-4a1e-a677-1563d8b709f1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "audit_log"
+      ],
+      "writes": [
+        "s|tbl|system.audit_log",
+        "n|tbl|system.audit_log",
+        "e|tbl|system.audit_log",
+        "n|rel|system.audit_log",
+        "n|type|system.audit_log",
+        "n|rel|system.audit_log_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_log"
+      ],
+      "writes": [
+        "s|tbl|public.audit_log",
+        "n|tbl|public.audit_log",
+        "e|tbl|public.audit_log",
+        "n|rel|public.audit_log",
+        "n|type|public.audit_log"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_action_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_action_idx",
+        "n|idx|system.audit_log_action_idx",
+        "e|idx|system.audit_log_action_idx",
+        "n|rel|system.audit_log_action_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.action"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_actor_id_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_actor_id_idx",
+        "n|idx|system.audit_log_actor_id_idx",
+        "e|idx|system.audit_log_actor_id_idx",
+        "n|rel|system.audit_log_actor_id_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.actor_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_created_at_idx",
+        "n|idx|system.audit_log_created_at_idx",
+        "e|idx|system.audit_log_created_at_idx",
+        "n|rel|system.audit_log_created_at_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_severity_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_severity_idx",
+        "n|idx|system.audit_log_severity_idx",
+        "e|idx|system.audit_log_severity_idx",
+        "n|rel|system.audit_log_severity_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.severity"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_result_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_result_idx",
+        "n|idx|system.audit_log_result_idx",
+        "e|idx|system.audit_log_result_idx",
+        "n|rel|system.audit_log_result_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.result"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_resource_type_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_resource_type_idx",
+        "n|idx|system.audit_log_resource_type_idx",
+        "e|idx|system.audit_log_resource_type_idx",
+        "n|rel|system.audit_log_resource_type_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.resource_type"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "audit_log",
+        "audit_log_transport_idx"
+      ],
+      "writes": [
+        "s|idx|system.audit_log_transport_idx",
+        "n|idx|system.audit_log_transport_idx",
+        "e|idx|system.audit_log_transport_idx",
+        "n|rel|system.audit_log_transport_idx"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|col|system.audit_log.transport"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "audit_log"
+      ],
+      "writes": [
+        "s|fk|system.audit_log.audit_log_actor_id_user_id_fkey",
+        "n|fk|system.audit_log.audit_log_actor_id_user_id_fkey",
+        "e|fk|system.audit_log.audit_log_actor_id_user_id_fkey",
+        "n|con|system.audit_log.audit_log_actor_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.audit_log",
+        "n|sch|system",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|system.audit_log.actor_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "audit_log",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "actor_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "actor_role",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "actor_email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "resource_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "resource_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "resource_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "severity",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "result",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "transport",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'api'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "metadata",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_action_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "action",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_actor_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "actor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_created_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_severity_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "severity",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_result_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "result",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_resource_type_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "resource_type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_transport_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "transport",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_actor_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "audit_log",
+        "name": "audit_log_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"audit_log\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"action\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"actor_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"actor_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"actor_role\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"actor_email\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"resource_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"resource_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"resource_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"severity\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"result\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"metadata\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"audit_log\",\"transport\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_action_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_actor_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_created_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_severity_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_result_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_resource_type_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"audit_log_transport_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"audit_log\",\"audit_log_actor_id_user_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"audit_log\",\"audit_log_pkey\"]"
+    }
+  ]
+}

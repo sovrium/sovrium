@@ -45,6 +45,7 @@ import {
   ReadOnlyDetail,
   ReadValueEntry,
 } from './record-drawer-entry'
+import { entryProps } from './record-drawer-entry-field'
 import { DrawerError, type DrawerFailedRequest } from './record-drawer-error'
 import { isStructured, readsAsValueOn } from './record-drawer-field'
 import { DrawerLockNotice } from './record-drawer-lock-notice'
@@ -58,7 +59,7 @@ import type { ReactElement, ReactNode } from 'react'
 const NO_ACTIONS: ReadonlyArray<DrawerAction> = []
 
 const SAVE_CLASS =
-  'bg-primary text-primary-foreground text-md mt-2 self-start rounded px-4 py-2 disabled:cursor-not-allowed'
+  'bg-primary text-primary-foreground text-sm mt-2 self-start rounded px-4 py-2 disabled:cursor-not-allowed'
 
 // ──────────────────────────────────────────────────────────────────────────────
 // CAP-1 — footer action slot
@@ -183,6 +184,7 @@ function EditableField({
           disabled={loading}
           onChange={onChange}
           error={error}
+          values={values}
         />
       ) : (
         <TranslatableFieldInput
@@ -215,13 +217,7 @@ function DrawerField({
   error,
 }: FieldEntryProps): ReactElement {
   if (field.presence !== undefined) {
-    return (
-      <PresenceEntry
-        field={field}
-        presence={field.presence}
-        record={record}
-      />
-    )
+    return <PresenceEntry {...{ field, presence: field.presence, record, readOnly: !canEdit }} />
   }
   if (canEdit && readsAsValueOn(field, record)) {
     return (
@@ -243,17 +239,20 @@ function DrawerField({
       </ReadOnlyEntry>
     )
   }
+  // A layout-neutral wrapper (`contents`): the controls stay flex children of the panel.
   return (
-    <EditableField
-      field={field}
-      values={values}
-      record={record}
-      loading={loading}
-      onChange={onChange}
-      actionStrings={actionStrings}
-      error={error}
-      {...(table === undefined ? {} : { table })}
-    />
+    <div {...entryProps(field.name, 'contents')}>
+      <EditableField
+        field={field}
+        values={values}
+        record={record}
+        loading={loading}
+        onChange={onChange}
+        actionStrings={actionStrings}
+        error={error}
+        {...(table === undefined ? {} : { table })}
+      />
+    </div>
   )
 }
 

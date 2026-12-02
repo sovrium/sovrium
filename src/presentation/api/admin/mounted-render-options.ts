@@ -16,14 +16,13 @@ import {
 } from '@/domain/models/app/pages/component-session-visibility-service'
 import { callerFieldReaderOf } from '@/domain/models/app/tables/field-read-filter-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { pageEndpointReadersOf } from '@/presentation/api/runtime/page-endpoint-readers'
+import { watchPageRead } from '@/presentation/api/runtime/page-read-failure'
 import { stampRequestId } from '@/presentation/render/page/render-error-pages'
-import {
-  systemRecordFetcher,
-  systemRowsFetcher,
-} from '../../../infrastructure/egress/system-rows-fetcher'
 import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { EmbeddedAppMount } from '@/application/ports/contracts/embedded-app-mount'
+import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
 import type { PageRenderResult } from '@/application/ports/services/page-renderer'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -106,17 +105,40 @@ export const mountedRenderOptions = ({
   // A mounted app does not pass through `renderWithCache`, which is where the
   // operator page funnel builds this. Both funnels now call the ONE
   // constructor rather than each carrying the borrowed-identity header list.
-  fetchSystemRows: systemRowsFetcher(c),
-  // The SINGLE-RECORD sibling. A page bound to a `{ system }`
-  // detail endpoint is NAMED by its record, so it must be read before the
-  // document ships — as the caller, and 404ing when there is none.
-  fetchSystemRecord: systemRecordFetcher(c),
+  // Its paged sibling (a list drawn from a view's records route carries the
+  // route's total) and its SINGLE-RECORD sibling (a page bound to a `{ system }`
+  // detail endpoint is NAMED by its record, read before the document ships, as
+  // the caller, 404ing when there is none). All three read in process, as the
+  // session the mount resolved: never again from the request's cookie. A
+  // caller the mount resolved no session for reads as a visitor.
+  ...pageEndpointReadersOf(c, config, session),
   callerCapabilities: grantedCallerCapabilities(session, config.app),
   callerFieldReader: callerFieldReaderOf(session),
   // The reader's IDENTITY — id, email and two-step state, never her role, groups or session —
   // so a `$user.email neq $param.email` gate can tell her own account page.
   viewerIdentity: viewerIdentityOf(session),
 })
+
+/**
+ * A mounted page's render options with its own record read watched: a failed
+ * one is answered 503 (`page-read-failure.ts`). The record is read by the same
+ * in-process reader the options carry, as the session the mount resolved.
+ */
+export const watchedMountOptions = (
+  options: MountedRenderOptions,
+  operator: BoundRecordOperator | undefined
+) => {
+  const watched =
+    options.fetchSystemRecord === undefined ? undefined : watchPageRead(options.fetchSystemRecord)
+  return {
+    pageRead: { failed: (): boolean => watched?.failed() === true },
+    renderOptions: {
+      ...options,
+      fetchSystemRecord: watched?.read,
+      ...(operator ? { boundRecordOperator: operator } : {}),
+    },
+  }
+}
 
 /** The console page a failed render draws, and only a failed render: its own address is missing. */
 export const INTERNAL_ERROR_PATH = '/500'

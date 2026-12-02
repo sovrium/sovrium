@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { SelectOptionSourceSchema } from '../../../../table-option-source'
+import { ValueLabelsSchema } from '../../shared-schemas'
 import { SystemSourceSchema } from '../../system-source'
 
 /**
@@ -88,6 +89,24 @@ export const SelectSystemOptionSourceSchema = Schema.Struct({
       examples: ['name', 'label', 'title'],
     }),
     Schema.check(Schema.isMinLength(1))
+  ),
+  /**
+   * Display words for the codes `labelKey` reads: code (key) -> the words the
+   * option shows (value). Same name and shape as a grid column's `valueLabels`,
+   * so a filter above a grid can name its options exactly as the column names
+   * its cells: one map, one way of saying a code. Render-only: the option still
+   * submits `valueKey`'s value, and a code with no entry reads as itself.
+   *
+   * On the system member only: an endpoint answers codes, while a table-backed
+   * source already reads a field holding the words a reader reads.
+   */
+  valueLabels: Schema.optional(
+    ValueLabelsSchema.annotate({
+      title: 'Value Labels',
+      description:
+        "Map of the code labelKey reads -> the words the option shows, in the page's language (supports $t:key). Render-only: the option still submits valueKey's value, and a code with no entry shows as itself. Same shape as a grid column's valueLabels, so a filter above a grid names its options as the column names its cells.",
+      examples: [{ 'record.created': 'Record created', 'record.deleted': 'Record deleted' }],
+    })
   ),
   /** Maximum number of options to resolve (default 100, hard max 1000). */
   limit: Schema.optional(

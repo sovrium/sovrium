@@ -1,0 +1,64 @@
+# A sub-workflow: capture-lead starts it for each qualified lead, then carries
+# on without waiting for it.
+#
+# 1. The trigger is `automation-call`: this workflow runs only when another
+#    one calls it, and reads what it was handed at `{{trigger.input.*}}`.
+# 2. It waits fifteen minutes. A wait longer than a minute is parked in the
+#    database and resumed on time, even across a restart; the run history
+#    reads it as Waiting meanwhile.
+# 3. It reads the lead again, now, and stops if someone has taken it on.
+# 4. Otherwise it emails the operations lead and stamps the lead as reminded.
+name: claim-reminder
+label: Qualified lead → wait 15 min → chase if unclaimed
+description: Fifteen minutes after a qualified lead arrives, chase it if nobody has claimed it.
+enabled: true
+trigger:
+  type: automation-call
+actions:
+  - name: giveTheTeamTime
+    type: delay
+    operator: wait
+    props:
+      duration: 15m
+  - name: findLead
+    type: record
+    operator: list
+    props:
+      table: leads
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.input.leadId}}'
+      limit: 1
+  - name: onlyWhenUnclaimed
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{findLead.records.0.owner}}'
+            operator: isEmpty
+      onFalse: stop
+  - name: chaseTheLead
+    type: email
+    operator: send
+    props:
+      to: dana.reyes@bramblewood.example
+      subject: 'Nobody has claimed {{findLead.records.0.company}} yet'
+      body: |
+        <p>{{findLead.records.0.name}} ({{findLead.records.0.email}}) scored
+        {{findLead.records.0.score}} fifteen minutes ago and has no owner. It is in Leads,
+        on the Qualified view.</p>
+  - name: stampReminded
+    type: record
+    operator: update
+    props:
+      table: leads
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.input.leadId}}'
+      data:
+        reminded_at: '{{now}}'

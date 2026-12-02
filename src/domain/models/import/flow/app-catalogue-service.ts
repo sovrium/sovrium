@@ -19,9 +19,9 @@
 import { toKebabName } from '../import-names-service'
 import { normaliseZapierApp } from '../vendors/zapier-step-mappings'
 import { FLOW_APP_CATALOGUE } from './app-catalogue-rows'
+import type { ConfigEntry } from '../table-mapper-service'
 import type { FlowAppCatalogueEntry } from './app-catalogue'
 import type { AutomationSourceTool } from './step-mappings'
-import type { ConfigEntry } from '../table-mapper-service'
 
 /** The parameter names each operation declares, and those it cannot run without. */
 export interface DeclaredParams {

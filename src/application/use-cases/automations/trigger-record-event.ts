@@ -6,7 +6,9 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
+import { relativeDateClockAt } from '@/domain/models/app/pages/components/relative-date-filter'
 import { serializeDriverRow } from '@/domain/models/app/tables/driver-value-service'
 import {
   relationshipFieldNames,
@@ -14,19 +16,28 @@ import {
   withStringRelationshipValues,
 } from '@/domain/models/app/tables/record-id-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import { logError } from '@/infrastructure/logging/logger'
+import { databaseDialectOf } from '@/domain/models/process-env/database/database-dialect'
+import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { dispatchAutomationOnce } from './dispatch-automation-trigger'
 import { loadPausedAutomationNames } from './paused-automation-names'
 import { withoutAdminOnlyTriggerFields } from './record-trigger-data-permissions'
-import { anyRecordEntryMayMatch, findMatchingRecordAutomations } from './record-trigger-filters'
+import {
+  anyRecordEntryMayMatch,
+  judgeRecordAutomations,
+  type RecordEventMatches,
+} from './record-trigger-filters'
 import { buildRecordTriggerData } from './record-trigger-hydration'
 import { identifyRequesterIfAny } from './requester-identity'
+import { withRunSheetSummaries } from './run-sheet-summaries'
 import type { TriggerData, TriggerRequester } from './resolve-trigger-data'
 import type { ExecuteAutomationRunRequirements } from './run-automation'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { App } from '@/domain/models/app'
+import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
 
 /**
  * Inputs to the record-event trigger.
@@ -60,6 +71,8 @@ export interface TriggerRecordEventInput {
    * N-deep run. Carried into the runs it starts.
    */
   readonly depth?: number
+  /** The mail mark of the run whose write emitted the event: the runs it starts carry it. */
+  readonly mailOrigin?: MailOrigin
 }
 
 /**
@@ -78,17 +91,58 @@ const readableRecords = (
 } => {
   // A relationship value is the related record's id, and reads as a string too.
   const links = relationshipFieldNames(findTableByName(input.app.tables, input.tableName))
+  // A sheet reaches a run as its summary: never a cell, never the server's log of edits.
+  const summarised = (row: Readonly<Record<string, unknown>>) =>
+    withRunSheetSummaries(input.app, input.tableName, row)
   return {
-    record: withStringRelationshipValues(withStringRecordId(input.record), links),
+    record: summarised(withStringRelationshipValues(withStringRecordId(input.record), links)),
     previousRecord:
       input.previousRecord === undefined
         ? undefined
-        : withStringRelationshipValues(
-            withStringRecordId(serializeDriverRow(input.previousRecord, input)),
-            links
+        : summarised(
+            withStringRelationshipValues(
+              withStringRecordId(serializeDriverRow(input.previousRecord, input)),
+              links
+            )
           ),
   }
 }
+
+/** The trigger data with the person whose write fired the event, when one is named. */
+const withRequester = <A extends object>(
+  input: Pick<TriggerRecordEventInput, 'identify' | 'requester' | 'app'>,
+  rows: A
+) =>
+  Effect.map(
+    input.identify ?? identifyRequesterIfAny(input.requester, input.app.languages),
+    (requester) => (requester === undefined ? rows : { ...rows, requester })
+  )
+
+/**
+ * A trigger condition whose pattern was not judged did not fire its trigger:
+ * one warning each, naming the automation, the condition and the reason, and
+ * no pattern and no record value.
+ */
+const warnUnjudged = (unjudged: RecordEventMatches['unjudged']): Effect.Effect<void> =>
+  Effect.sync(() =>
+    unjudged.forEach(({ automation, condition, reason }) => {
+      logWarning(
+        `[automation:record-event] automation '${automation}' did not start: condition ${String(condition)} of its record trigger was not judged (${reason})`
+      )
+    })
+  )
+
+/**
+ * The engine the app's views run on, and the clock of this write: a relative
+ * date (`$today`) in a watched view's filter reads as of the write.
+ */
+const writeContext = Effect.gen(function* () {
+  const env = yield* ProcessEnv
+  return {
+    dialect: databaseDialectOf(env),
+    clock: relativeDateClockAt(serverNow(env), instanceZoneId(env)),
+  }
+})
 
 /**
  * Fire every record-triggered automation matching the event: the (table, event)
@@ -114,23 +168,24 @@ export const triggerRecordEventAutomations = (
     // Entry point: one read of the operational pauses per record event.
     const pausedNames = yield* loadPausedAutomationNames
     const templates = yield* TemplateEngine
-    const matchInput = { app, tableName, event, record, previousRecord, pausedNames }
+    const context = yield* writeContext
+    const matchInput = { app, tableName, event, record, previousRecord, pausedNames, ...context }
     // Table, event and watchFields first: a table nothing watches costs no expansion.
     if (!anyRecordEntryMayMatch(matchInput)) return
 
     // The condition reads the expanded rows a step reads, before the
     // admin-only fields are removed: it is never stored.
     const hydrated = yield* buildRecordTriggerData({ ...input, record, previousRecord })
-    const matching = findMatchingRecordAutomations(matchInput, {
+    const { matches: matching, unjudged } = judgeRecordAutomations(matchInput, {
       record: hydrated.record,
       previousRecord: hydrated.previousRecord,
       templates,
     })
+    yield* warnUnjudged(unjudged)
     if (matching.length === 0) return
 
     const rows = withoutAdminOnlyTriggerFields(app, tableName, hydrated)
-    const requester = yield* input.identify ?? identifyRequesterIfAny(input.requester)
-    const triggerData = requester === undefined ? rows : { ...rows, requester }
+    const triggerData = yield* withRequester(input, rows)
 
     yield* Effect.forEach(
       matching,
@@ -142,6 +197,7 @@ export const triggerRecordEventAutomations = (
           triggerData: triggerData as TriggerData,
           userId,
           recordEventDepth: input.depth ?? 0,
+          ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
         }),
       { concurrency: 1, discard: true }
     )

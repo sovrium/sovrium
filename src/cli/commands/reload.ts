@@ -5,10 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { refuseCommand, stopCommand } from '@/cli/runtime/run-command'
+import { defineFlags, flag } from '@/cli/runtime/flag-schema'
+import { refuseCommand, stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { printLine } from '@/infrastructure/logging/cli-output'
 import { isProcessRunning, readLockFile } from '@/infrastructure/server/lock-file'
+import { writeReloadNote } from '@/infrastructure/server/reload-note'
 import { readStatusDocument } from '@/infrastructure/server/status-file'
+import { normaliseReloadMessage } from './config-history-versions'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import type { ServerStatusDocument } from '@/infrastructure/server/status-file'
 
@@ -23,9 +26,15 @@ import type { ServerStatusDocument } from '@/infrastructure/server/status-file'
  * serving. That path publishes its verdict in `status.json`, and the command
  * waits for it — so what it prints is what happened, never what it asked for.
  *
- * `--message` is accepted and does nothing: there is no version ledger for a
- * note to be recorded in.
+ * `--message` is a one-line note on the version the reload keeps in the config
+ * history (`sovrium history`). It travels beside the signal as a request file in
+ * the lock directory, and a reload the server refuses records nothing.
  */
+
+/** The flags `sovrium reload` reads. */
+export const reloadFlags = defineFlags({
+  message: flag.value('--message'),
+})
 
 /** How long the command waits for the server's verdict. */
 const VERDICT_TIMEOUT_MS = 120_000
@@ -101,7 +110,7 @@ const report = (status: ServerStatusDocument): void => {
 }
 
 /** Handle `sovrium reload`: signal the running server and print what it did. */
-export const handleReloadCommand = async (): Promise<void> => {
+export const handleReloadCommand = async (message?: string): Promise<void> => {
   const lockData = await readLockFile()
   if (!lockData) {
     return stopCommand(1, 'Error: No server is running (lock file not found)')
@@ -119,6 +128,8 @@ export const handleReloadCommand = async (): Promise<void> => {
   }
 
   const before = await readStatusDocument()
+  // BEFORE the signal, so the server finds the note when it runs the reload.
+  await writeReloadNote(normaliseReloadMessage(message), lockData.pid)
   try {
     process.kill(lockData.pid, 'SIGUSR1')
   } catch {
@@ -136,3 +147,8 @@ export const handleReloadCommand = async (): Promise<void> => {
   }
   report(verdict)
 }
+
+/** `sovrium reload [--message <text>]`, as the command table dispatches it. */
+export const reloadCommand = withFlagsAsync(reloadFlags, (args) =>
+  handleReloadCommand(args.flags.message)
+)

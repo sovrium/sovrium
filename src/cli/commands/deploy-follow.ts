@@ -12,9 +12,10 @@
  * address checked before the command says so.
  */
 
-import { Effect, Schema } from 'effect'
-import { CliRefusal } from '@/cli/runtime/run-command'
+import { Cause, Console, Effect, Schema } from 'effect'
+import { CliExit, CliRefusal, isCliStop, type CliStop } from '@/cli/runtime/run-command'
 import { deploymentRecordFieldsSchema } from '@/domain/models/api/automations/automations'
+import { printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { readCloudRecord, say } from './cloud-session'
 import {
   attemptLines,
@@ -39,6 +40,76 @@ export const adminLineOf = (answer: {
   answer.platformSso === true && answer.adminUrl !== undefined && answer.adminUrl !== ''
     ? `Admin: ${answer.adminUrl} — sign in with Sovrium Cloud`
     : undefined
+
+/**
+ * One progress event of `--ci`, printed as one JSON line on standard output:
+ * `started` (before the bundle is built), `uploaded`, a `state` per state the
+ * deployment enters, then one of `live`, `accepted`, `replaced` (a newer push is
+ * deploying), `failed` or `error`; a branch preview's removal prints `deleted`
+ * or `error`. No event carries the key.
+ */
+export type DeployEvent =
+  | { readonly event: 'started'; readonly app: string; readonly host: string }
+  | { readonly event: 'uploaded'; readonly objectKey: string }
+  | { readonly event: 'state'; readonly deploymentId: string; readonly status: string }
+  | { readonly event: 'live'; readonly deploymentId: string; readonly url: string }
+  | { readonly event: 'accepted'; readonly deploymentId: string }
+  | { readonly event: 'replaced'; readonly deploymentId: string }
+  | { readonly event: 'deleted'; readonly app: string; readonly branch: string }
+  | { readonly event: 'failed'; readonly deploymentId: string; readonly report: string }
+  | { readonly event: 'error'; readonly code: string; readonly message: string }
+
+/** Where a command's progress events go. */
+export type DeployReporter = (event: DeployEvent) => Effect.Effect<void>
+
+/** Without `--ci`: the human lines say it all. */
+export const quietReporter: DeployReporter = () => Effect.void
+
+/** Under `--ci`: one JSON object per line, on standard output. */
+export const jsonLinesReporter: DeployReporter = (event) =>
+  Effect.sync(() => printLine(JSON.stringify(event)))
+
+/** The refusal of a deployment the cloud marked failed: its `failed` event is already printed. */
+const DEPLOYMENT_FAILED = 'deployment-failed'
+
+/** The `error` event a stop ends `--ci` with, or none when its own event was printed. */
+export const errorEventOf = (stop: CliStop): DeployEvent | undefined => {
+  if (stop instanceof CliExit) {
+    const message = stop.stderr?.trim().split('\n')[0] ?? 'The command stopped.'
+    return { event: 'error', code: 'refused', message }
+  }
+  if (stop.code === DEPLOYMENT_FAILED) return undefined
+  return {
+    event: 'error',
+    code: stop.code ?? 'refused',
+    message: `${stop.headline} ${stop.guidance}`,
+  }
+}
+
+/** A console whose `log` writes to standard error, so `--ci` keeps standard output for its events. */
+const stderrConsole: Console.Console = Object.assign(Object.create(console) as Console.Console, {
+  log: (...args: readonly unknown[]) => printStderr(args.map(String).join(' ')),
+})
+
+/**
+ * Run a deploy or preview program under `--ci`: its human lines on standard
+ * error, and a stop that ends it printed as an `error` event before the runner
+ * prints its failure. Without `--ci` the program runs unchanged.
+ */
+export const withCiOutput = <A>(
+  ci: boolean,
+  program: Effect.Effect<A, CliStop>
+): Effect.Effect<A, CliStop> =>
+  ci
+    ? program.pipe(
+        Effect.provideService(Console.Console, stderrConsole),
+        Effect.tapCause((cause) => {
+          const stop = Cause.squash(cause)
+          const event = isCliStop(stop) ? errorEventOf(stop) : undefined
+          return event === undefined ? Effect.void : jsonLinesReporter(event)
+        })
+      )
+    : program
 
 /** How often the deployment is read while the command waits. */
 const POLL_INTERVAL_MS = 2000
@@ -87,6 +158,22 @@ const arrivalLines = (
     ...(deployment.adminLine === undefined ? [] : [deployment.adminLine]),
   ]
 
+/** A deployment the cloud marked failed: its `failed` event, then the refusal carrying the report. */
+const failedDeployment = (
+  cloud: SignedInCloud,
+  deployment: { readonly id: string; readonly verb?: string; readonly report: DeployReporter },
+  report: string | null | undefined
+) =>
+  Effect.gen(function* () {
+    yield* deployment.report({ event: 'failed', deploymentId: deployment.id, report: report ?? '' })
+    return yield* new CliRefusal({
+      headline: `Deployment ${deployment.id} failed on ${cloud.origin.origin}.`,
+      ...(report == null ? {} : { detail: report.split('\n') }),
+      guidance: `Fix what the report names, then run 'sovrium ${deployment.verb ?? 'deploy'}' again.`,
+      code: DEPLOYMENT_FAILED,
+    })
+  })
+
 /**
  * Read the deployment until it is `live`, `failed` or `replaced`, printing each
  * state it enters and each new attempt the cloud makes, and return which of
@@ -106,6 +193,8 @@ export const follow = (
     readonly verb?: string
     /** What is said once the address answers, in place of `Live at <address>.` */
     readonly arrived?: (address: string) => readonly string[]
+    /** Where the `--ci` events go. */
+    readonly report: DeployReporter
   },
   printed: PrintedProgress
 ): Effect.Effect<'live' | 'replaced', CliRefusal> =>
@@ -124,17 +213,22 @@ export const follow = (
       const address = fields.url == null || fields.url === '' ? deployment.url : fields.url
       yield* awaitAddress(address, deployment.id)
       yield* Effect.forEach(arrivalLines(deployment, address), say, { discard: true })
+      yield* deployment.report({ event: 'live', deploymentId: deployment.id, url: address })
       return 'live' as const
     }
     yield* Effect.forEach(progressLines(deployment.id, printed, read), say, { discard: true })
-    // A newer deployment of the app went live: this one is over, and nothing failed.
-    if (fields.status === 'replaced') return 'replaced' as const
-    if (fields.status === 'failed') {
-      return yield* new CliRefusal({
-        headline: `Deployment ${deployment.id} failed on ${cloud.origin.origin}.`,
-        ...(fields.report == null ? {} : { detail: fields.report.split('\n') }),
-        guidance: `Fix what the report names, then run 'sovrium ${deployment.verb ?? 'deploy'}' again.`,
+    if (fields.status === 'failed') return yield* failedDeployment(cloud, deployment, fields.report)
+    if (fields.status !== printed.status) {
+      yield* deployment.report({
+        event: 'state',
+        deploymentId: deployment.id,
+        status: fields.status,
       })
+    }
+    // A newer deployment of the app went live: this one is over, and nothing failed.
+    if (fields.status === 'replaced') {
+      yield* deployment.report({ event: 'replaced', deploymentId: deployment.id })
+      return 'replaced' as const
     }
     if (Date.now() > deployment.deadline) return yield* stillWaiting(deployment.id, fields.status)
     yield* Effect.sleep(POLL_INTERVAL_MS)
@@ -158,6 +252,8 @@ export interface Announcement {
   /** As {@link follow}'s `verb` and `arrived`. */
   readonly verb?: string
   readonly arrived?: (address: string) => readonly string[]
+  /** Where the `--ci` events go; quiet when absent. */
+  readonly report?: DeployReporter
 }
 
 /**
@@ -173,6 +269,8 @@ export const announceAndFollow = (
 ): Effect.Effect<'live' | 'replaced' | undefined, CliRefusal> =>
   Effect.gen(function* () {
     const id = answer.deploymentId
+    const report = announcement.report ?? quietReporter
+    yield* report({ event: 'state', deploymentId: id, status: answer.status })
     yield* say(
       answer.replayed
         ? announcement.replayed
@@ -188,6 +286,7 @@ export const announceAndFollow = (
     yield* Effect.forEach(attemptLines(id, undefined, first), say, { discard: true })
     if (announcement.noWait) {
       yield* Effect.forEach(announcement.noWaitLines ?? [], say, { discard: true })
+      yield* report({ event: 'accepted', deploymentId: id })
       return undefined
     }
     const adminLine = adminLineOf(answer)
@@ -200,6 +299,7 @@ export const announceAndFollow = (
         ...(adminLine === undefined ? {} : { adminLine }),
         ...(announcement.verb === undefined ? {} : { verb: announcement.verb }),
         ...(announcement.arrived === undefined ? {} : { arrived: announcement.arrived }),
+        report,
       },
       { status: answer.status, attempt: answer.attempt }
     )

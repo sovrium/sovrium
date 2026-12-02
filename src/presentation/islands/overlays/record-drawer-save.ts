@@ -11,8 +11,10 @@
  *
  * What is sent is what the reader may write and nothing else: a structured
  * `renderAs` block and a field stamped `readOnly` (one their role may not
- * write, or a computed, AI or stamped field) never leave the drawer, so a save
- * is never refused for a value the reader did not touch.
+ * write, or a computed, AI or stamped field) never leave the drawer. An edit
+ * sends, of those, only the fields whose value the reader changed, so a save is
+ * never refused for a value the reader did not touch; a new record sends every
+ * field that was filled.
  *
  * Two checks run before anything is sent. A JSON field whose text does not
  * parse is refused under the field. A REQUIRED field left blank is refused too:
@@ -30,7 +32,8 @@ import { consoleRequestIdOf } from '@/presentation/islands/runtime/console-reque
 import { dispatch } from '@/presentation/islands/runtime/event-bus'
 import { refusalMessageOf } from '@/presentation/islands/runtime/refusal-message'
 import { readFieldErrors } from '@/presentation/islands/runtime/write-refusal'
-import { holdsSameLinks, isLinkList } from '../parts/crud-form/record-picker-value'
+import { isLinkList } from '../parts/crud-form/record-picker-value'
+import { changedEntries } from './record-drawer-changes'
 import { isStructured, type RecordDrawerField } from './record-drawer-field'
 import { invalidJsonFields, toEntryWireValue, type Values } from './record-drawer-values'
 
@@ -40,8 +43,9 @@ export interface SaveParams {
   readonly recordFields: ReadonlyArray<RecordDrawerField>
   readonly values: Values
   /**
-   * The values the opened record loaded with: a link list still holding them
-   * is left out of the save. Absent before the record loads, or when creating.
+   * The values the opened record loaded with: an edit sends only the fields
+   * whose value differs from them (`record-drawer-changes.ts`). Absent before
+   * the record loads, or when creating.
    */
   readonly loaded?: Values | undefined
   readonly table: string | undefined
@@ -92,8 +96,11 @@ const isBlank = (values: Values, field: RecordDrawerField): boolean =>
 const requiredMessage = (field: RecordDrawerField): string =>
   field.requiredMessage ?? `${field.label ?? field.name} is required`
 
-/** What stops a save before it is sent: invalid JSON per field, then a blank required one. */
-function refusedBeforeSending(
+/**
+ * What stops a save before it is sent: invalid JSON per field, then a blank
+ * required one, unless the server fills it on create.
+ */
+export function refusedBeforeSending(
   writable: readonly RecordDrawerField[],
   values: Values,
   creating: boolean,
@@ -105,7 +112,10 @@ function refusedBeforeSending(
   )
   const blanks = writable.filter((field) => field.required === true && isBlank(values, field))
   if (creating) {
-    const required = Object.fromEntries(blanks.map((f) => [f.name, requiredMessage(f)]))
+    // A field the server fills on create (its default is resolved there) may be left blank.
+    const required = Object.fromEntries(
+      blanks.filter((f) => f.serverFills !== true).map((f) => [f.name, requiredMessage(f)])
+    )
     return { fields: { ...required, ...json } }
   }
   const first = blanks[0]
@@ -140,25 +150,6 @@ async function postNewRecord(
 const sendsLinkList = (writable: readonly RecordDrawerField[]): boolean => writable.some(isLinkList)
 
 /**
- * The fields an edit sends: the writable ones, less each link list that still
- * holds the ids the record loaded with, whatever their order. Each list a save
- * sends REPLACES the record's links, so an untouched one sent would take off a
- * link made meanwhile — from the linked record's side, say — that the drawer
- * never showed.
- */
-const changedFields = (
-  writable: readonly RecordDrawerField[],
-  values: Values,
-  loaded: Values | undefined
-): readonly RecordDrawerField[] =>
-  loaded === undefined
-    ? writable
-    : writable.filter(
-        (field) =>
-          !isLinkList(field) || !holdsSameLinks(values[field.name] ?? '', loaded[field.name] ?? '')
-      )
-
-/**
  * The PATCH of an edit: the status the records API answered. A save that sends
  * a multi-valued link list sends it as the whole set the drawer keeps
  * (`linkLists: 'replace'`), so a link taken off is removed by the same write —
@@ -169,7 +160,7 @@ async function patchRecord(
   recordId: string,
   payload: Readonly<Record<string, unknown>>
 ): Promise<{ readonly status: number; readonly message: string | undefined }> {
-  const res = await fetch(`/api/tables/${table}/records/${recordId}`, {
+  const res = await fetch(`/api/tables/${table}/records/${encodeURIComponent(recordId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -204,7 +195,7 @@ async function updateRecord(
 ): Promise<boolean> {
   const { values, recordId, words } = params
   if (!recordId) return false
-  const sent = changedFields(writable, values, params.loaded)
+  const sent = changedEntries(writable, values, params.loaded)
   const payload = Object.fromEntries(sent.map((f) => [f.name, toEntryWireValue(f, values)]))
   const replace = sendsLinkList(sent) ? { linkLists: 'replace' } : {}
   const { status, message } = await patchRecord(table, recordId, { ...payload, ...replace })

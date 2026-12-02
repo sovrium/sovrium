@@ -2,11 +2,7 @@
 
 > Notify people from a workflow: one notification per recipient, of a kind the app declares, sent where each recipient chose for that kind.
 
-| Operator | Props                                             | Does                                                            |
-| -------- | ------------------------------------------------- | --------------------------------------------------------------- |
-| `create` | `kind`, `recipients`, `source?`, `title`, `body?` | Writes one notification per recipient and sends it as she chose |
-
-<!-- sovrium:options NotificationActionSchema -->
+`notification/create` writes one notification per recipient, of a `kind` declared under the top-level `notifications`. Each recipient's preference for that kind decides whether it shows in the app or arrives by email.
 
 ```yaml
 automations:
@@ -26,6 +22,42 @@ automations:
           title: '{{trigger.comment.author.name}} mentioned you on {{trigger.record.title}}'
 ```
 
-`kind` must be declared under the top-level `notifications`. `recipients` is one template that renders a list of user ids, or a list of templates; an id that names no person is skipped. Each recipient's preference for the kind decides where the notification goes: in the app, by email to her account address, or kept for a periodic digest that this version does not yet send (neither listed nor emailed, and removed after `notifications.retention.days`). A long recipient list is written in batches.
+| Operator | Props                                             | Does                                                                          |
+| -------- | ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `create` | `kind`, `recipients`, `source?`, `title`, `body?` | Writes one notification per recipient and sends it as she chose               |
+| `sms`    | `to`, `body`                                      | Texts each number of `to` through the operator's SMS gateway, under a ceiling |
 
-`source` names the record the notification is about by table and id only. `title` and `body` are the step's own templates: no field of the record is copied into the notification.
+<!-- sovrium:options NotificationActionSchema -->
+
+`recipients` renders a list of user ids; an id naming nobody is skipped. `source` names the record by table and id only: no field of it is copied.
+
+:::details What the digest preference does today
+
+A recipient who chose a periodic digest gets nothing yet: the notification is neither listed nor emailed, and is removed after `notifications.retention.days`.
+
+:::
+
+## `sms`: a text message
+
+```yaml
+- name: textCustomer
+  type: notification
+  operator: sms
+  props:
+    to: '{{trigger.record.phone}}'
+    body: 'Your order {{trigger.record.reference}} has shipped.'
+```
+
+`to` is one number or up to 10, each `+` and 8 to 15 digits. `body` is 1 to 1,600 characters. The output is `{ sent, ids }`, never the numbers.
+
+The operator configures the gateway with `SMS_GATEWAY_URL`, `SMS_GATEWAY_FORMAT` (`json` or `twilio`), `SMS_GATEWAY_TOKEN`, `SMS_GATEWAY_USER` and `SMS_FROM`, and allows countries with `SMS_ALLOWED_COUNTRY_CODES` (`33,32` or `*`). See **Environment Variables: Storage, Email and Observability**.
+
+:::details When an SMS step fails or sends nothing
+
+- No gateway, or `SMS_ALLOWED_COUNTRY_CODES` unset, fails the step naming the variable. A recipient outside the list fails by its position.
+- A malformed recipient is named by its position, never its number. Nothing is sent until every recipient passes.
+- `SOVRIUM_AUTOMATION_SMS_PER_HOUR` (50) caps one automation's messages over 60 minutes. A step that would pass it sends none and fails.
+- `retry` re-runs only when the gateway was never reached. A 3xx, a status outside 2xx or a timeout fails, saying how many went.
+- An `http://` gateway with credentials refuses to start unless it is on this host.
+
+:::

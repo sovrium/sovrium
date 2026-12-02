@@ -12,6 +12,7 @@
 
 import { autofillHintOverlay } from '@/domain/models/app/forms/form-autofill-hint-service'
 import { offeredChoices } from '@/domain/models/app/forms/form-option-subset-service'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { optionLabel, optionValue } from '@/domain/models/app/tables/select-option'
 import {
   nativeInputTypeOf,
@@ -19,7 +20,13 @@ import {
   type ControlAttributeField,
 } from '@/presentation/design/field-control-attributes'
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
+import { colourOverlay } from './form-colour-field'
+import { dateTimeOverlay } from './form-date-time-field'
+import { resolveDocumentLang } from './form-document-lang'
 import { resolveText } from './form-field-text'
+import { placeOverlay } from './form-place-field'
+import { questionShapeOverlay } from './form-question-shapes'
+import { richTextOverlay } from './form-rich-text-field'
 import type { FieldResolutionContext } from './form-field-text'
 import type { ResolvedFormField } from './form-resolved-field'
 import type { TableBoundField } from '@/domain/models/app/forms/fields/table-bound'
@@ -93,6 +100,34 @@ function columnControlConfig(column: Readonly<Table['fields'][number]>): Control
   }
 }
 
+/** The name of one mark of a rating in the page language (`form.ratingMarkOf`). */
+export const ratingMarkOf = (
+  languages: Languages | undefined,
+  activeLang: string | undefined
+): string =>
+  resolveInterpreterString(
+    'form.ratingMarkOf',
+    resolveDocumentLang(languages, activeLang),
+    languages
+  )
+
+/** A rating column's marks: its `max` (5 unless set), its `style`, and each mark's name. */
+const columnRatingOverlay = (
+  elementType: string,
+  column: Readonly<Table['fields'][number]> | undefined,
+  page: { readonly languages: Languages | undefined; readonly activeLang: string | undefined }
+): Partial<Pick<ResolvedFormField, 'ratingMarks'>> => {
+  if (elementType !== 'rating' || column === undefined) return {}
+  const config = columnControlConfig(column)
+  return {
+    ratingMarks: {
+      max: config.max ?? 5,
+      style: config.ratingStyle,
+      markOf: ratingMarkOf(page.languages, page.activeLang),
+    },
+  }
+}
+
 /** The column types whose own `options` a form draws as its choices. */
 const SELECTION_COLUMN_TYPES = new Set(['single-select', 'multi-select', 'status'])
 
@@ -133,6 +168,21 @@ export const recordAudioOverlay = (
   recordAudio === undefined
     ? {}
     : { recordAudioMaxSeconds: recordAudio.maxDurationSeconds ?? DEFAULT_RECORD_AUDIO_SECONDS }
+
+/**
+ * An attachment field's own picker words and camera hint, on both field kinds:
+ * `pickerLabel` with its `$t:` key read in the page language, and `capture`.
+ */
+export const pickerOverlay = (
+  field: { readonly pickerLabel?: string; readonly capture?: 'user' | 'environment' },
+  languages: Languages | undefined,
+  activeLang: string | undefined
+): Partial<Pick<ResolvedFormField, 'pickerLabel' | 'capture'>> => ({
+  ...(field.pickerLabel === undefined
+    ? {}
+    : { pickerLabel: resolveText(field.pickerLabel, languages, field.pickerLabel, activeLang) }),
+  ...(field.capture === undefined ? {} : { capture: field.capture }),
+})
 
 /**
  * Pull attachment-related props off a table column. Falls back to
@@ -233,6 +283,14 @@ const tableFieldLabel = (
   return typeof label === 'string' ? label : undefined
 }
 
+/** Whether the column a field writes is a `color` column. */
+const isColourColumn = (column: Readonly<{ readonly type?: string }> | undefined): boolean =>
+  column?.type === 'color'
+
+/** Whether the column a field writes is a `rich-text` column. */
+const isRichTextColumn = (column: Readonly<{ readonly type?: string }> | undefined): boolean =>
+  column?.type === 'rich-text'
+
 export const resolveTableField = (
   field: Readonly<TableBoundField>,
   table: Readonly<Table> | undefined,
@@ -244,6 +302,7 @@ export const resolveTableField = (
   const elementType = column ? inputTypeForTableField(column) : 'text'
   const columnOptions = tableFieldOptions(field, column, optionSets, { languages, activeLang })
   const allowMultiple = readUserAllowMultiple(column)
+  const label = resolveText(tableFieldLabel(field, column), languages, field.column, activeLang)
   return {
     name: field.column,
     inputElement: elementType,
@@ -251,7 +310,7 @@ export const resolveTableField = (
     // The form's own label wins; otherwise the column's declared `label` (which
     // may be a `$t:` key) names the control — the name the reader knows the
     // field by elsewhere — and only a column declaring none falls back to its name.
-    label: resolveText(tableFieldLabel(field, column), languages, field.column, activeLang),
+    label,
     placeholder: resolveText(field.placeholder, languages, '', activeLang),
     helpText: resolveText(field.helpText, languages, '', activeLang),
     required: field.required ?? column?.required ?? false,
@@ -259,6 +318,17 @@ export const resolveTableField = (
     ...(columnOptions ? { options: columnOptions } : {}),
     ...(allowMultiple !== undefined ? { allowMultiple } : {}),
     ...(column ? { column: columnControlConfig(column) } : {}),
+    ...columnRatingOverlay(elementType, column, { languages, activeLang }),
     ...fileUploadOverlay(field, column),
+    ...pickerOverlay(field, languages, activeLang),
+    ...questionShapeOverlay(field, languages, activeLang),
+    // A time column is a time control, a duration column Hours and Minutes, a `rangeEnd` two dates.
+    ...dateTimeOverlay(field, column, { languages, activeLang }),
+    // A `geolocation` column is a location: Latitude and Longitude, read from the device.
+    ...placeOverlay(field, column, { languages, activeLang }),
+    // A `color` column is a box holding `#rrggbb` with a colour picker beside it.
+    ...colourOverlay(isColourColumn(column), label, { languages, activeLang }),
+    // A `rich-text` column is a text area the editor replaces once the page's script runs.
+    ...richTextOverlay(isRichTextColumn(column), column, { languages, activeLang }),
   }
 }

@@ -1,0 +1,236 @@
+title: 'Kestrel & Finch'
+tagline: |
+  A studio website whose blog, team and case studies are tables, with a contact form.
+intro: |
+  Kestrel & Finch: a fictional product design studio in Lyon and Leeds. Its public site has a
+  home page, a blog with one page per post, a team page, case studies with one page each, and a
+  contact form. The posts, the team and the case studies are tables, so a page lists them and a
+  record is a page. Behind a sign-in, the team writes and publishes posts, keeps the team and
+  the case studies current, and answers the contact messages.
+audience: >-
+  A small company whose website is its front door: the people who write posts and answer the
+  messages behind the sign-in, and the visitors, who never need an account.
+glance:
+  - |-
+    **Tables** (6): team, tags, posts (Draft → Scheduled → Published; a row-level rule shows
+    visitors the Published ones only, the team every one), case_studies, services, messages
+  - |-
+    **Pages** (22): home (`/`), work (`/work`, `/work/:slug`), services, blog (`/blog`, six
+    posts a page), post (`/blog/:slug`, feed at `/feed.xml`), search, team, contact, how we work
+    (`/process`, markdown in `content/process/`), privacy, a password-protected client preview,
+    not-found, sign-in, two-step, and behind the sign-in posts, case studies, services, team,
+    messages, assistant and your account (`/admin/*`)
+  - '**Forms** (1): contact (public, honeypot, an optional PDF brief), on `/contact` and at `/forms/contact`'
+  - |-
+    **Automations** (9): publish-scheduled (every hour), date-published-post (a post put live
+    by hand takes today's date), show-in-french (a post with its French title and summary
+    written is listed in French), notify-new-message and confirm-to-visitor (emails),
+    send-message-to-crm and announce-published-post (outbound webhooks, off until their address
+    is set), draft-summary (the AI button on a post), translate-on-publish (its French summary)
+  - "**Agents** (1): site-help, the team's assistant, answering from the Sovrium manual and the content"
+  - |-
+    **Library blocks**: the hero, the closing call to action, the not-found page and the
+    two-step code page, plus a table toolbar per table, all under `library/block/`
+  - |-
+    **Singletons**: auth (sign-up closed, roles admin and editor, two-step sign-in, API keys,
+    company sign-in and SCIM), design (one accent), languages (English, French), consent,
+    analytics, redirects, llms
+  - '**Static assets**: `public/` (served at the site root: the sharing card)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-pages` for a change to a page and
+  `sovrium-app` for anything else. Only a Published post is ever on the public pages: keep the
+  `status` filter on any page you add that lists posts. A new content type is a table in
+  `config/tables/`, a listing page and a `collection` page beside `config/pages/post.yaml`.
+  Covers and portraits are files in the public `images` bucket; briefs sent with the contact
+  form are in the private `briefs` bucket.
+whatsInside: |
+  An open alternative to Webflow for a studio or a small company: the site, its content and the
+  messages it receives live in your own database, and every page is a file you can read.
+
+  - **A public site**: a home page with the three featured case studies and the latest posts, a
+    work page and one page per case study, a services page, a blog six posts a page with one
+    page per post and an RSS feed, a search over every post, a team page, a contact page, and a
+    short guide to how the studio works. Every page has its own title and description, a post
+    also its sharing card and Article markup, and `/llms.txt` describes the site to an AI
+    assistant. Old `/posts/<slug>` addresses redirect to the blog.
+  - **Content in tables**: posts, case studies, services and the team are tables. A list on a
+    page reads the table, and a `collection` page draws one record per address, so a new post
+    is a record, not a new page.
+  - **Drafts and publishing**: an editor writes drafts, an admin publishes them, one at a time
+    or several at once; a scheduled post goes live on its own on its date, and another service
+    can be told when one does.
+  - **A contact form** that stores each message with an optional PDF brief, thanks the person
+    who wrote, emails the studio and can pass the message on to a CRM.
+  - **Behind the sign-in** (`/admin/posts`): a grid per table with search, a facet, views,
+    CSV export and import, and a sheet to edit a record in place; an assistant; and each
+    person's own page for two-step sign-in and API keys.
+  - **In English and in French**: the site is served under `/fr/` too, with a language switcher
+    in the header. The French words are in `config/languages.yaml`; posts, case studies, services
+    and people carry their French fields beside the English ones, and a French page lists an item
+    only once those are written and it is "Shown in French" (a post's French summary and title are
+    drafted by AI when it goes live). A post and a case study are written once, in English:
+    their pages are English only, and the French blog and work pages list them in French and link
+    to them, saying they are in English. Option values (an industry, a phase) are not translated,
+    so the French cards leave them out.
+  - **A visitor is asked first**: nothing measures a visit, neither the site's own counts nor
+    Tag Manager, until she accepts it in the consent banner.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree: no
+  application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates two accounts, five people, nine posts, six case studies,
+  four services and five messages, with the post dates counted from today. Those two accounts
+  are the ones to sign in with: once they exist, `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD`
+  create no other.
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. Open `/`, then a featured case study, then **Blog** and a post: its author card and the
+     post before it are at the bottom. Try **Search** with a word from a post.
+  2. Open **Contact** and send a message, with a PDF brief if you have one: the thank-you
+     message shows.
+  3. Sign in as **jonah.reyes@kestrel-finch.example** (editor) with the password you chose.
+     Open **Messages**: your message is waiting under **To answer**, with its brief. Then open
+     **Posts**, press **New post** and write a draft: it stays a Draft, since only an admin
+     publishes.
+  4. Sign in as **mina.sato@kestrel-finch.example** (admin). Open **Posts**, pick **Not
+     published yet**, tick Jonah's draft and the one already there, and press **Publish**, then
+     confirm: both are on `/blog` at once, dated today, the scheduled one included.
+  5. Open **Your account** at the foot of the sidebar and turn on two-step sign-in.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your address**: set `BASE_URL` to the site's https origin, so the feed, the sitemap
+        and the sharing cards name it.
+      - **A client preview**: set `CLIENT_PREVIEW_PASSWORD` and send it with the link to
+        `/preview`; until it is set, the page lets nobody in.
+      - **Your CRM and your newsletter tool**: `STUDIO_CRM_WEBHOOK_URL` receives each contact
+        message, `SITE_WEBHOOK_URL` each post that goes live. Unset, nothing is sent.
+      - **Google Tag Manager**: replace `GTM-XXXXXXX` with your container id in
+        `config/pages/_site-analytics.yaml` (your `GTM_CONTAINER_ID`). It loads only for a
+        visitor who accepted "Measuring visits"; the site's own counts are in the console's
+        Analytics page either way.
+      - **Your content elsewhere**: an app, a newsletter or another site reads the published
+        posts as JSON at `/api/tables/posts/records`, with no key; a draft never comes out.
+      - **Your company sign-in**: set `SSO_SAML_CERT` (and the two addresses in
+        `config/auth.yaml`) for "Sign in with your company account", and `SCIM_TOKEN` to let
+        your identity provider add and remove the team's accounts at `/api/scim/v2`.
+      - **Your own AI on the content**: set `MCP_ENABLED=true`, create an API key on **Your
+        account**, and an MCP client (Claude, ChatGPT…) reads the posts, case studies, services
+        and team with your rights at `/mcp`.
+      - **The blocks on another site**: the sections of these pages are library blocks under
+        `library/block/`. Copy a file into another Sovrium app's `library/block/` and add its
+        `$ref`, or install the original there with `sovrium library add block/<name>`.
+
+      > The Draft summary button and the Assistant need an AI provider (`AI_PROVIDER` +
+      > `AI_API_KEY`, or a local [Ollama](https://ollama.com) via `AI_BASE_URL`). Without one,
+      > the rest of the site works: the button says the action did not complete (an admin reads
+      > why on the run, in the console), and the Assistant page says what to set.
+env:
+  - name: 'BASE_URL'
+    section: 'Core'
+    description: |-
+      The public https address of the site: the RSS feed, the sitemap and links in emails start
+      with it. Leave it unset on your own machine; in production set your real origin.
+      A localhost BASE_URL on a server turns off the
+      cross-site request (CSRF) check and drops the Secure cookie flag.
+    example: 'https://your-domain.example'
+  - name: 'SOVRIUM_SEED_PASSWORD'
+    section: 'Demo data'
+    description: |-
+      `sovrium seed` creates the two accounts of seed/users.yaml with this password. Seeding
+      refuses to run without it.
+  - name: 'CLIENT_PREVIEW_PASSWORD'
+    section: 'Client preview'
+    description: |-
+      The password a client types to open /preview. Unset, the page lets nobody in.
+    example: 'choose-a-preview-password'
+  - name: 'STUDIO_CRM_WEBHOOK_URL'
+    section: 'Webhooks'
+    description: |-
+      Each contact message is POSTed here as JSON (name, email, company, message). Unset,
+      nothing is sent and the message is filed as usual.
+    example: 'https://crm.your-domain.example/hooks/contact'
+  - name: 'SITE_WEBHOOK_URL'
+    section: 'Webhooks'
+    description: |-
+      Each post that goes live is POSTed here (title, slug, path). Unset, nothing is sent.
+    example: 'https://newsletter.your-domain.example/hooks/published'
+  - name: 'GTM_CONTAINER_ID'
+    section: 'Tag Manager'
+    description: |-
+      Your Google Tag Manager container id. Write it in place of GTM-XXXXXXX in
+      config/pages/_site-analytics.yaml; it loads only after a visitor accepts "Measuring visits".
+    example: 'GTM-XXXXXXX'
+  - name: 'SSO_SAML_CERT'
+    section: 'Company sign-in'
+    description: |-
+      Your identity provider's signing certificate (PEM). Until it is set, the "Sign in with your
+      company account" button is not drawn.
+  - name: 'SCIM_TOKEN'
+    section: 'Company sign-in'
+    description: |-
+      The bearer token your identity provider sends to /api/scim/v2 to add and remove the team's
+      accounts. Unset, SCIM is off.
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the Draft summary button and the Assistant use: ollama for a model on your own
+      machine, or a hosted one with its key. Unset, the site runs without AI.
+    example: 'ollama'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model to ask. Unset, the provider's default.
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client read the posts, case studies, services and team at /mcp, as
+      the person whose API key it sends.
+    example: 'true'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: |-
+      Without SMTP, no email leaves the app: a contact message still lands on the Messages
+      page, and the notification and thank-you runs say why they sent nothing.
+  - name: 'SMTP_PORT'
+    section: 'Email'
+    description: ''
+    example: '587'
+  - name: 'SMTP_USER'
+    section: 'Email'
+    description: ''
+  - name: 'SMTP_PASS'
+    section: 'Email'
+    description: ''
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, two accounts, five people, nine posts, six case studies, four services and five messages, with post dates counted from the day you seed'
+migrate:
+  tool: Webflow
+  fetch: 'webflow:<siteId>'
+  tokenEnv: WEBFLOW_TOKEN
+  steps:
+    - 'Create a site token with the `cms:read` and `forms:read` scopes, then `export WEBFLOW_TOKEN=…`'
+    - '`sovrium import fetch webflow:<siteId>` downloads the CMS collections and their items, the forms, their submissions and the form webhooks into `.sovrium-imports/`'
+    - '`sovrium import .sovrium-imports/webflow-<time> --config app.yaml` shows what would change; add `--write --apply --pages` to add a table per collection with a page to browse it, the forms and their responses, and load the items'
+    - "Pages: export the site from Webflow (Export code), remove this app's `home` and `contact` pages from `app.yaml` if the export has its own, then `sovrium import <export>.zip --config app.yaml --write` turns each page into a page of this app"
+    - 'Or start from nothing: `sovrium init <dir> --from webflow:<siteId>` scaffolds this app without its demo and runs the fetch and the import'
+  notes: |
+    The collections, their items, references, options, images and files come across; a colour
+    loses its transparency. The site export brings the pages and their layout, not their look:
+    breakpoint styles, colours and fonts stay in Webflow, and this app keeps its own `design`.
+    A migrated page never replaces one of this app's: a page named like one already here stops
+    the page import until you remove or rename it.
+    A collection list or a collection page in the export arrives as plain content: point a list
+    at the imported table and give the table a `collection` page, as `config/pages/post.yaml`
+    does. Interactions and animations, Logic flows, e-commerce and the Designer itself are not
+    imported.

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import adviseBody from '@/cli/commands/advise.docs.md' with { type: 'file' }
 import cliFlagsBody from '@/cli/commands/cli-flags.docs.md' with { type: 'file' }
 import cliLifecycleBody from '@/cli/commands/cli-lifecycle.docs.md' with { type: 'file' }
 import cliMigrateBody from '@/cli/commands/cli-migrate.docs.md' with { type: 'file' }
@@ -13,6 +14,7 @@ import cliSeedBody from '@/cli/commands/cli-seed.docs.md' with { type: 'file' }
 import cliBody from '@/cli/commands/cli.docs.md' with { type: 'file' }
 import configSnapshotHistoryBody from '@/cli/commands/config-snapshot-history.docs.md' with { type: 'file' }
 import devBody from '@/cli/commands/dev.docs.md' with { type: 'file' }
+import refreshBody from '@/cli/commands/refresh.docs.md' with { type: 'file' }
 import { operateCliArticles } from './cli-api-operate'
 import { defineArticle, defineSection } from './define'
 
@@ -153,20 +155,23 @@ export const section = defineSection({
       slug: 'undo-and-reset',
       title: 'Undo and Reset',
       description:
-        'The config history watch mode keeps: what lands in it, what is discarded, how to restore an entry, and the two controls the desktop app adds on top.',
+        'The config history every server keeps: what it records, how `sovrium history` lists, compares and restores it, and the two controls the desktop app adds.',
       keywords: [
         'undo',
         'config history',
         'config snapshot',
+        'version history',
+        'sovrium history',
         'reset to template',
         'restore a config',
+        'SOVRIUM_CONFIG_HISTORY_LIMIT',
         'sovrium start --watch',
       ],
       order: 1415,
       sidebarLabel: 'Undo and Reset',
       body: configSnapshotHistoryBody,
       documents: [],
-      stories: [],
+      stories: ['US-CLI-CONFIG-HISTORY'],
     }),
     defineArticle({
       slug: 'cli-migrate',
@@ -212,6 +217,30 @@ export const section = defineSection({
         'US-CLI-SEEDING-DATA-SCOPED-AND-REPEATED-RUNS',
         'US-CLI-SEEDING-INVITATIONS',
       ],
+    }),
+    defineArticle({
+      slug: 'cli-advise',
+      title: 'Reviewing an App',
+      description:
+        'List what is risky, slow or long to answer in an app with sovrium advise: each finding with its severity, its place and the fix, and a strict mode for CI.',
+      keywords: ['sovrium advise', 'advisors', 'security review', 'missing index', '--strict'],
+      order: 1426.5,
+      sidebarLabel: 'Reviewing an App',
+      body: adviseBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-ADVISE'],
+    }),
+    defineArticle({
+      slug: 'cli-refresh',
+      title: 'Refreshing Materialized Views',
+      description:
+        'Recompute the materialized views of an app on PostgreSQL with sovrium refresh, all or the one --view names, and exit 1 naming a view that keeps its rows.',
+      keywords: ['sovrium refresh', 'materialized view', 'refresh', '--view', 'postgresql'],
+      order: 1426.6,
+      sidebarLabel: 'Refreshing Materialized Views',
+      body: refreshBody,
+      documents: [],
+      stories: [],
     }),
     ...operateCliArticles,
     defineArticle({

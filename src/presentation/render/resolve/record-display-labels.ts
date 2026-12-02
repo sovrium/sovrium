@@ -21,6 +21,16 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
 export const RECORD_DISPLAY_KEY = '_display'
 
+/**
+ * Marks a row whose labels were read already, with the rows of its read
+ * (`nested-list-batch.ts`): its `_display`, when it has any, is this reader's.
+ */
+export const LABELS_READ = Symbol('labels read')
+
+/** Whether every row of `rows` carries its labels already ({@link LABELS_READ}). */
+export const labelsRead = (rows: readonly Readonly<Record<string, unknown>>[]): boolean =>
+  rows.every((row) => (row as { readonly [LABELS_READ]?: true })[LABELS_READ] === true)
+
 /** The labels a bound record carries — the ones `withRecordLabels` gave it — or none. */
 export function recordLabelsOf(
   record: Readonly<Record<string, unknown>>
@@ -78,7 +88,7 @@ async function withRowLabels(
   reader: LabelReader
 ): Promise<readonly Readonly<Record<string, unknown>>[]> {
   const { app, session, db, tableName } = reader
-  if (rows.length === 0 || db.readRecordLabels === undefined) return rows
+  if (rows.length === 0 || db.readRecordLabels === undefined || labelsRead(rows)) return rows
   const labels = await db.readRecordLabels(app, tableName, rows, session)
   return rows.map((row, index) => {
     const labelled = labels[index]

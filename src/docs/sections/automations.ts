@@ -7,11 +7,13 @@
 
 import { AutomationInputSchema } from '@/domain/models/app/automations/automation'
 import automationRetryFailureBody from '@/domain/models/app/automations/automation-retry-failure.docs.md' with { type: 'file' }
+import automationRunHistoryBody from '@/domain/models/app/automations/automation-run-history.docs.md' with { type: 'file' }
 import automationRunsBody from '@/domain/models/app/automations/automation-runs.docs.md' with { type: 'file' }
 import automationTriggersBody from '@/domain/models/app/automations/automation-triggers.docs.md' with { type: 'file' }
 import automationsOverviewBody from '@/domain/models/app/automations/automations-overview.docs.md' with { type: 'file' }
 import documentTemplateHelpersBody from '@/domain/models/app/automations/document-template-helpers.docs.md' with { type: 'file' }
 import { RetryConfigSchema } from '@/domain/models/app/automations/retry'
+import templateEscapingBody from '@/domain/models/app/automations/template-escaping.docs.md' with { type: 'file' }
 import templateHelpersBody from '@/domain/models/app/automations/template-helpers.docs.md' with { type: 'file' }
 import {
   ApiKeyConnectionSchema,
@@ -23,6 +25,7 @@ import {
 } from '@/domain/models/app/connections'
 import automationConnectionOperationsBody from '@/domain/models/app/connections/connection-operations.docs.md' with { type: 'file' }
 import automationConnectionsBody from '@/domain/models/app/connections/connections.docs.md' with { type: 'file' }
+import automationOAuth2ConnectionsBody from '@/domain/models/app/connections/oauth2-connections.docs.md' with { type: 'file' }
 import { EnvVarSchema } from '@/domain/models/app/env'
 import automationEnvVarsBody from '@/domain/models/app/env/env.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
@@ -64,7 +67,7 @@ export const automations = defineSection({
       slug: 'template-helpers',
       title: 'Template Helpers',
       description:
-        'Every helper you can call in a template — text, numbers, dates, lists, logic, encoding, types — with how a value is escaped for HTML, SVG, Word, URLs and JSON.',
+        'Every helper you can call in a template (text, numbers, dates, lists, logic, encoding, types) with its arguments and an example.',
       keywords: [
         'sovrium',
         'template helpers',
@@ -83,6 +86,18 @@ export const automations = defineSection({
       body: templateHelpersBody,
       documents: [],
       stories: ['US-AUTOMATIONS-TEMPLATE-HELPERS'],
+    }),
+    defineArticle({
+      slug: 'template-escaping',
+      title: 'Template Escaping',
+      description:
+        'How a value a template inserts is encoded for the place it lands: an HTML body, an SVG or Word file, a URL, a JSON body or plain text.',
+      keywords: ['sovrium', 'templates', 'escaping', 'html', 'url', 'json', 'safeHtml'],
+      order: 5005.5,
+      sidebarLabel: 'Template Escaping',
+      body: templateEscapingBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'document-template-helpers',
@@ -166,11 +181,27 @@ export const automations = defineSection({
       sidebarLabel: 'Runs',
       body: automationRunsBody,
       documents: [],
-      stories: [
-        'US-AUTOMATIONS-OPERATIONAL-PAUSE',
-        'US-AUTOMATIONS-OPERATIONAL-PAUSE-AUTO',
-        'US-AUTOMATIONS-RETRY-AND-FAILURE-008',
+      stories: ['US-AUTOMATIONS-RETRY-AND-FAILURE-008'],
+    }),
+    defineArticle({
+      slug: 'automation-run-history',
+      title: 'Run History & Pausing',
+      description:
+        'How long runs are kept, how much of each run a trigger keeps, confidential automations, and pausing an automation by hand or after repeated failures.',
+      keywords: [
+        'sovrium',
+        'automation runs',
+        'retention',
+        'history',
+        'confidential',
+        'pause',
+        'autopause',
       ],
+      order: 5025,
+      sidebarLabel: 'History & Pausing',
+      body: automationRunHistoryBody,
+      documents: [],
+      stories: ['US-AUTOMATIONS-OPERATIONAL-PAUSE', 'US-AUTOMATIONS-OPERATIONAL-PAUSE-AUTO'],
     }),
     defineArticle({
       slug: 'automation-retry-failure',
@@ -210,7 +241,7 @@ export const automations = defineSection({
       slug: 'automation-connections',
       title: 'Connections',
       description:
-        'Reusable external-service credentials — OAuth2 (with token refresh, PKCE, app-wide or per-user tokens), API key, basic auth, bearer token, and token exchange.',
+        "Store an external service's credentials once and name them on a step: API key, basic auth, bearer token, token exchange, file servers and SSH hosts.",
       keywords: [
         'sovrium',
         'connections',
@@ -229,7 +260,6 @@ export const automations = defineSection({
       sidebarLabel: 'Connections',
       body: automationConnectionsBody,
       documents: [
-        OAuth2ConnectionSchema,
         ApiKeyConnectionSchema,
         BasicConnectionSchema,
         BearerConnectionSchema,
@@ -237,10 +267,36 @@ export const automations = defineSection({
       ],
       stories: [
         'US-AUTOMATIONS-CONNECTIONS-ACTION-AUTH',
-        'US-AUTOMATIONS-CONNECTIONS-APP-SCOPED-TOKENS',
         'US-AUTOMATIONS-CONNECTIONS-BASIC-EMPTY-USERNAME',
-        'US-AUTOMATIONS-CONNECTIONS-CLIENT-CREDENTIALS',
         'US-AUTOMATIONS-CONNECTIONS-CONFIGURATION',
+        'US-AUTOMATIONS-CONNECTIONS-TOKEN-EXCHANGE',
+      ],
+    }),
+    defineArticle({
+      slug: 'automation-oauth2-connections',
+      title: 'OAuth2 Connections',
+      description:
+        'OAuth2 connections: the authorization-code flow, shared or per-user tokens, client credentials, consent links for outsiders, and tokens that cannot renew.',
+      keywords: [
+        'sovrium',
+        'connections',
+        'oauth2',
+        'token refresh',
+        'pkce',
+        'client credentials',
+        'app scope',
+        'per-user tokens',
+        'credential requests',
+        'reconnect',
+      ],
+      order: 5042,
+      sidebarLabel: 'OAuth2 Connections',
+      body: automationOAuth2ConnectionsBody,
+      documents: [OAuth2ConnectionSchema],
+      stories: [
+        'US-AUTOMATIONS-CONNECTIONS-APP-SCOPED-TOKENS',
+        'US-AUTOMATIONS-CONNECTIONS-CLIENT-CREDENTIALS',
+        'US-AUTOMATIONS-CONNECTIONS-CREDENTIAL-REQUESTS',
         'US-AUTOMATIONS-CONNECTIONS-CUSTOM-PARAMS',
         'US-AUTOMATIONS-CONNECTIONS-DEFAULT-REDIRECT-URI',
         'US-AUTOMATIONS-CONNECTIONS-LONG-LIVED-TOKEN',
@@ -248,7 +304,6 @@ export const automations = defineSection({
         'US-AUTOMATIONS-CONNECTIONS-PER-USER-TOKENS',
         'US-AUTOMATIONS-CONNECTIONS-PROVIDER-SHORTHAND',
         'US-AUTOMATIONS-CONNECTIONS-RECONNECT-NEEDED',
-        'US-AUTOMATIONS-CONNECTIONS-TOKEN-EXCHANGE',
         'US-AUTOMATIONS-CONNECTIONS-TOKEN-REFRESH',
         'US-AUTOMATIONS-CONNECTIONS-TOKEN-RESPONSE-FIELDS',
       ],

@@ -77,7 +77,7 @@ export const canRevealSubmissionBodies = Effect.fn('admin.forms.can-reveal-bodie
   actorUserId: string
 ) {
   if (!(yield* bodyCaptureAllowed)) return false
-  return isAdminEquivalent(yield* getUserRole(actorUserId), app)
+  return isAdminEquivalent(yield* getUserRole(actorUserId, app), app)
 })
 
 /**
@@ -92,7 +92,7 @@ const withAnswers = <T extends { readonly body?: Readonly<Record<string, unknown
 ): T => {
   const form = app.forms?.find((candidate) => candidate.name === formName)
   if (submission.body === undefined || form === undefined) return submission
-  const answers = groupSubmissionAnswers(form, submission.body, answerWordsOf(app))
+  const answers = groupSubmissionAnswers(form, submission.body, answerWordsOf(app, form))
   return { ...submission, answers }
 }
 
@@ -104,7 +104,7 @@ export const readSubmission = (
 ) =>
   Effect.gen(function* () {
     // Judged on the ACCOUNT role, not the audit actor's coerced tier.
-    const accountRole = yield* getUserRole(caller.actorUserId)
+    const accountRole = yield* getUserRole(caller.actorUserId, app)
     const outcome = yield* buildSubmissionDetail({
       formName,
       submissionId,

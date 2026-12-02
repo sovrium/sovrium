@@ -96,6 +96,7 @@ export const migrateOrHoldListener = (
     const migrator = yield* DatabaseMigrator
     const migrate = migrator.migrate(parseDatabaseDialectConfig(yield* ProcessEnv), {
       listeners: countDatabaseListeners(validatedApp),
+      writeListener: true,
     })
     const first = yield* Effect.result(migrate)
     if (first._tag === 'Success') return {}

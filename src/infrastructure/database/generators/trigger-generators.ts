@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { CELL_COLORS_COLUMN, keepsCellColors } from '@/domain/models/app/tables/cell-colors-service'
 import { SQLITE_ISO_NOW } from '@/infrastructure/database/sql/dialect-ddl'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -240,6 +241,9 @@ export const generateUpdatedAtTriggers = (
   // validation (surfacing as HTTP 500 on the get-by-id read of an updated row).
   // This is the lightest portable way to keep the column current — pure SQL,
   // no PL/pgSQL, no records-CRUD change.
+  // A table keeping hand colours: a write of the colour column alone (it is always written
+  // alone) is formatting, and leaves the update stamp where it was.
+  const colours = keepsCellColors(table)
   if (dialect === 'sqlite') {
     const triggerName = `a_trigger_${sanitized}_updated_at`
     const setClause = fieldNames.map((name) => `${name} = ${SQLITE_ISO_NOW}`).join(', ')
@@ -247,7 +251,7 @@ export const generateUpdatedAtTriggers = (
       `DROP TRIGGER IF EXISTS ${triggerName}`,
       `CREATE TRIGGER ${triggerName}
 AFTER UPDATE ON ${sanitized}
-FOR EACH ROW
+FOR EACH ROW${colours ? `\nWHEN NEW.${CELL_COLORS_COLUMN} IS OLD.${CELL_COLORS_COLUMN}` : ''}
 BEGIN
   UPDATE ${sanitized} SET ${setClause} WHERE rowid = NEW.rowid;
 END`,
@@ -256,13 +260,15 @@ END`,
 
   const triggerFunctionName = `update_${sanitized}_updated_at`
   const triggerName = `a_trigger_${sanitized}_updated_at` // Prefix with 'a_' to ensure it runs before formula triggers
+  const stamps = fieldNames.map((name) => `NEW.${name} = CURRENT_TIMESTAMP;`).join('\n  ')
+  const colourOnly = `TG_OP = 'UPDATE' AND NEW.${CELL_COLORS_COLUMN} IS DISTINCT FROM OLD.${CELL_COLORS_COLUMN}`
 
   return [
     // Create trigger function (handles both INSERT and UPDATE)
     `CREATE OR REPLACE FUNCTION ${triggerFunctionName}()
 RETURNS TRIGGER AS $$
 BEGIN
-  ${fieldNames.map((name) => `NEW.${name} = CURRENT_TIMESTAMP;`).join('\n  ')}
+  ${colours ? `IF NOT (${colourOnly}) THEN\n  ${stamps}\n  END IF;` : stamps}
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql`,

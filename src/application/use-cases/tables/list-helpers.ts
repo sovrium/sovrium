@@ -5,13 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Effect } from 'effect'
 import { tableControls } from '@/domain/models/app/pages/record-control-service'
-import { filterFieldsReadableByAny } from '@/domain/models/app/tables/field-read-filter-service'
+import { writeOnlyBlock } from '@/domain/models/app/tables/field-read-filter-service'
+import { listedSheetSummaryOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
+import { sheetFieldNamesOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { transformRecords } from '@/domain/models/app/tables/record-transformer-service'
-import { callersOfRow, type RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { cellColorsBlock } from './cell-colors-block'
 import { disabledControlsBlock } from './disabled-controls-block'
 import { locksBlock } from './locks-block'
-import { writeOnlyBlock } from './write-only-presence'
+import type { ReaderRow } from './rows-as-reader-reads'
 import type { App } from '@/domain/models/app'
 import type {
   TransformedRecord,
@@ -163,7 +167,8 @@ export function applyPagination(
  * Process and transform records with filtering and field selection
  */
 export function processRecords(config: {
-  readonly records: readonly Record<string, unknown>[]
+  /** Each row as its reader reads it (`rowsAsReaderReads`): the stored row and her fields of it. */
+  readonly rows: readonly ReaderRow[]
   readonly app: App
   readonly tableName: string
   readonly userRole: string
@@ -174,22 +179,13 @@ export function processRecords(config: {
   /** The operator timezone a display-formatted date falls back to (see `TransformOptions`). */
   readonly operatorTimezone?: string
   readonly fields?: string
-  /** The rows a scope grant names, read under each role it gives as well. */
-  readonly grants?: RowGrants
   /** The language translatable fields are served in (see `transformRecord`). */
   readonly language?: string | undefined
 }): readonly TransformedRecord[] {
-  const { records, app, tableName, userRole, userGroups, format, timezone, fields } = config
+  const { rows, app, tableName, userRole, userGroups, format, timezone, fields } = config
   const { operatorTimezone } = config
-
-  // Apply field-level read permissions filtering
-  const caller = { role: userRole, groups: userGroups }
-  const filteredRecords = records.map((record) =>
-    filterFieldsReadableByAny({
-      ...{ app, tableName, record },
-      callers: callersOfRow(caller, config.grants, record['id']),
-    })
-  )
+  const records = rows.map(({ stored }) => stored)
+  const filteredRecords = rows.map(({ readable }) => readable)
 
   // Each record says which of its write-only fields hold a value, which of its
   // controls are disabled and what the rules lock, all judged on the stored row.
@@ -204,10 +200,70 @@ export function processRecords(config: {
   }).map((record, index) => ({
     ...record,
     ...writeOnlyBlock({ app, tableName, userRole, userGroups, record: records[index] ?? {} }),
-    ...disabledControlsBlock(controls, records[index] ?? {}),
+    ...disabledControlsBlock(controls, records[index] ?? {}, filteredRecords[index] ?? {}),
     ...locksBlock({ app, tableName, userRole, userGroups, record: records[index] ?? {} }),
+    ...cellColorsBlock({ app, tableName, userRole, userGroups, record: records[index] ?? {} }),
   })) as TransformedRecord[]
 
+  // A list shows a sheet as its summary, never a cell ({@link summarizedSheets}).
+  const summarized = summarizedSheets(app, tableName, transformedRecords, records)
+
   // Apply field selection if specified
-  return fields ? applyFieldSelection(transformedRecords, fields) : transformedRecords
+  return fields ? applyFieldSelection(summarized, fields) : summarized
 }
+
+/**
+ * Each record with its readable `sheet` fields as their summary: the version,
+ * the cell counts, the stored size and the sheet names. A field the reader may
+ * not read is already gone, and stays gone.
+ */
+const summarizedSheets = (
+  app: App,
+  tableName: string,
+  transformed: readonly TransformedRecord[],
+  stored: readonly Record<string, unknown>[]
+): readonly TransformedRecord[] => {
+  const names = sheetFieldNamesOf(findTableByName(app.tables, tableName)?.fields ?? [])
+  if (names.length === 0) return transformed
+  return transformed.map((record, index) => {
+    const shown = names.filter((name) => Object.hasOwn(record.fields, name))
+    if (shown.length === 0) return record
+    const summaries = shown.map(
+      (name) => [name, listedSheetSummaryOf(stored[index]?.[name])] as const
+    )
+    return { ...record, fields: { ...record.fields, ...Object.fromEntries(summaries) } }
+  })
+}
+
+/**
+ * Rows read into their response shape between two yields. Cleaning one 5 KB
+ * rich-text cell costs about 0.1 ms, so a chunk holds the event loop for a few
+ * tens of milliseconds at most, however many rows an export reads.
+ */
+export const PROCESS_CHUNK_ROWS = 200
+
+/** The rows cut into consecutive chunks of at most `size`. */
+const chunksOf = <A>(rows: readonly A[], size: number): readonly (readonly A[])[] =>
+  Array.from({ length: Math.ceil(rows.length / size) }, (_, index) =>
+    rows.slice(index * size, (index + 1) * size)
+  )
+
+/**
+ * {@link processRecords} over `PROCESS_CHUNK_ROWS` rows at a time, yielding to
+ * every other fiber and request between two chunks, so a read of every row of
+ * a table (an export) never blocks the server while its cells are cleaned.
+ * Each row is processed exactly as {@link processRecords} processes it.
+ */
+export const processRecordsInChunks = (
+  config: Parameters<typeof processRecords>[0]
+): Effect.Effect<readonly TransformedRecord[]> =>
+  Effect.forEach(chunksOf(config.rows, PROCESS_CHUNK_ROWS), (rows, index) =>
+    (index === 0 ? Effect.void : Effect.yieldNow).pipe(
+      Effect.andThen(Effect.sync(() => processRecords({ ...config, rows })))
+    )
+  ).pipe(
+    Effect.map((chunks) => chunks.flat()),
+    Effect.withSpan('tables.process-records-in-chunks', {
+      attributes: { tableName: config.tableName, rows: config.rows.length },
+    })
+  )

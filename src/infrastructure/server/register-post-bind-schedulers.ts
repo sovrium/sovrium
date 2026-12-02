@@ -10,13 +10,24 @@ import { logHourlyMaintenance } from '@/infrastructure/scheduling/hourly-mainten
 import { registerAccountPurgeScheduler } from '@/infrastructure/scheduling/register-account-purge'
 import { registerActivityLogRetentionScheduler } from '@/infrastructure/scheduling/register-activity-log-retention'
 import { registerApprovalExpiryScheduler } from '@/infrastructure/scheduling/register-approval-expiry'
+import { registerApprovalReminderScheduler } from '@/infrastructure/scheduling/register-approval-reminders'
 import { registerAuthExpiredRowsSweepScheduler } from '@/infrastructure/scheduling/register-auth-expired-rows-sweep'
 import { registerAutomationRunRetentionScheduler } from '@/infrastructure/scheduling/register-automation-run-retention'
+import { registerBookingLinkSweepScheduler } from '@/infrastructure/scheduling/register-booking-link-sweep'
 import { registerBrowserArtifactSweepScheduler } from '@/infrastructure/scheduling/register-browser-artifact-sweep'
+import { registerConfidentialRunSweepScheduler } from '@/infrastructure/scheduling/register-confidential-run-sweep'
+import { registerCredentialRequestSweepScheduler } from '@/infrastructure/scheduling/register-credential-request-sweep'
 import { registerCronAutomations } from '@/infrastructure/scheduling/register-cron-automations'
 import { registerDelayedRunResumeScheduler } from '@/infrastructure/scheduling/register-delayed-run-resume'
 import { registerFailureRollupScheduler } from '@/infrastructure/scheduling/register-failure-rollup'
 import { registerFormDraftExpiryScheduler } from '@/infrastructure/scheduling/register-form-draft-expiry'
+import { registerFormOpeningSweepScheduler } from '@/infrastructure/scheduling/register-form-opening-sweep'
+import { registerGuestAccountSweepScheduler } from '@/infrastructure/scheduling/register-guest-account-sweep'
+import { registerHeldRunSweepScheduler } from '@/infrastructure/scheduling/register-held-run-sweep'
+import { registerInboundEmailSweepScheduler } from '@/infrastructure/scheduling/register-inbound-email-sweep'
+import { registerMaterializedViewRefreshScheduler } from '@/infrastructure/scheduling/register-materialized-view-refresh'
+import { registerRecordTemplateScheduler } from '@/infrastructure/scheduling/register-record-templates'
+import { registerRefinementResume } from '@/infrastructure/scheduling/register-refinement-resume'
 import { registerSignatureEvidenceSweepScheduler } from '@/infrastructure/scheduling/register-signature-evidence-sweep'
 import { registerSignatureRequestSweepScheduler } from '@/infrastructure/scheduling/register-signature-request-sweep'
 import { registerStuckRunSweepScheduler } from '@/infrastructure/scheduling/register-stuck-run-sweep'
@@ -26,6 +37,7 @@ import {
   registerWeeklyDigestScheduler,
   runWeeklyDigestCatchUp,
 } from '@/infrastructure/scheduling/register-weekly-digest'
+import { warnUnqualifiedRunAsAccounts } from '@/infrastructure/scheduling/warn-run-as-accounts'
 import { fireAgentSchedule } from '@/infrastructure/server/compose-hono-app'
 import { registerAgentSchedules } from '@/infrastructure/server/register-agent-schedules'
 import type { App } from '@/domain/models/app'
@@ -48,8 +60,14 @@ export const registerPostBindSchedulers = (app: App) =>
     registerCronAutomations(app),
     registerAgentSchedules(app, fireAgentSchedule),
     registerAccountPurgeScheduler(app),
+    // Guest accounts unused for `deleteAfter`, erased: at boot (awaited), then hourly.
+    registerGuestAccountSweepScheduler(app),
     registerActivityLogRetentionScheduler,
     registerTableRetentionScheduler(app),
+    // Repeating record templates: every minute, each template at the minutes its cron names.
+    registerRecordTemplateScheduler(app),
+    // Materialized views recomputed on their `refresh.schedule` (PostgreSQL only).
+    registerMaterializedViewRefreshScheduler(app),
     registerAutomationRunRetentionScheduler,
     registerAuthExpiredRowsSweepScheduler,
     registerFailureRollupScheduler(app),
@@ -61,6 +79,10 @@ export const registerPostBindSchedulers = (app: App) =>
     // then one every minute. Post-bind, because an `onTimeout: approve`
     // resumes its run through this runtime.
     registerApprovalExpiryScheduler(app),
+    registerApprovalReminderScheduler(app), // reminders of pending approvals, every minute
+    warnUnqualifiedRunAsAccounts(app), // a warning per `runAs` address no usable account holds
+    // AI-field refinements a stopped server left owed: at boot, in the background.
+    registerRefinementResume(app),
     // Runs parked on a long wait: at boot for those due, then every minute.
     registerDelayedRunResumeScheduler(app),
     registerSignatureRequestSweepScheduler(app), // overdue or unfinished signing requests
@@ -69,7 +91,18 @@ export const registerPostBindSchedulers = (app: App) =>
     registerBrowserArtifactSweepScheduler(app),
     // Saved form drafts past their resume link's life: at boot, then hourly.
     registerFormDraftExpiryScheduler(app),
-    // One line: the minute of the hour the three hourly jobs above share.
+    // Forms an `event: opened` trigger watches, and opening runs still queued: at boot, then every 15 s.
+    registerFormOpeningSweepScheduler(app),
+    registerBookingLinkSweepScheduler(app), // links of bookings that started: at boot, then daily
+    // Ended confidential runs still holding a value (a failed withhold): at boot, then hourly.
+    registerConfidentialRunSweepScheduler(app),
+    // Runs flood protection held past SOVRIUM_AUTOMATION_HELD_RUN_DAYS: at boot, then hourly.
+    registerHeldRunSweepScheduler(app),
+    // Connection credential requests past their expiry: at boot, then hourly.
+    registerCredentialRequestSweepScheduler(app),
+    // Received email past its trigger's retention, with its files and runs: at boot, then hourly.
+    registerInboundEmailSweepScheduler(app),
+    // One line: the minute of the hour the hourly jobs above share.
     logHourlyMaintenance(app.name),
     registerWeeklyDigestScheduler(app),
     // The weekly summary's boot catch-up: one summary for a week missed

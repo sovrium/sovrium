@@ -40,15 +40,17 @@ import {
 } from './sidebar-shell-parts'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { SidebarI18n } from './sidebar-entry'
-import type { SidebarGroup } from '@/domain/models/app/pages/components/component-types/layout/sidebar'
+import type {
+  SidebarDrawer,
+  SidebarGroup,
+} from '@/domain/models/app/pages/components/component-types/layout/sidebar'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 /** The sidebar keys this renderer reads off the component, all optional. */
 interface SidebarKeys {
   readonly groups?: readonly SidebarGroup[]
-  readonly trackNavigation?: boolean
   readonly rail?: { readonly below?: SidebarRailBreakpoint }
-  readonly drawer?: { readonly below?: SidebarRailBreakpoint; readonly label?: string }
+  readonly drawer?: SidebarDrawer
   /** This menu button's place along its corner when another shell drawer holds the first. */
   readonly _drawerSlot?: number
 }
@@ -136,7 +138,7 @@ export const renderSidebarComponent: ComponentRenderer = ({
   designStyles,
 }): ReactElement | null => {
   const keys = (component ?? {}) as SidebarKeys & SidebarShellKeys
-  const { groups, trackNavigation, rail, drawer } = keys
+  const { groups, rail, drawer } = keys
   const railBelow = rail?.below
   const drawerBelow = drawer?.below
   const hasGroups = groups !== undefined && groups.length > 0
@@ -149,7 +151,6 @@ export const renderSidebarComponent: ComponentRenderer = ({
     ...(hasGroups
       ? [
           renderSidebarGroups(groups, sidebarContext(currentLang, languages, designStyles), {
-            trackNavigation: trackNavigation === true,
             rail: railBelow,
             drawer: drawerBelow,
             componentType: componentType as string | undefined,
@@ -212,7 +213,11 @@ const framed = (
       below={drawer.below}
       label={words.translate(drawer.label ?? 'Menu')}
       closeLabel={words.closeLabel}
-      triggerClassName={shell ? computeSidebarShellDrawerTriggerClasses() : undefined}
+      triggerClassName={
+        shell
+          ? computeSidebarShellDrawerTriggerClasses({ showLabel: drawer.showLabel === true })
+          : undefined
+      }
       triggerStyle={shell ? cornerOffset(shell) : undefined}
     >
       {surface}

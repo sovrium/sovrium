@@ -1,0 +1,8 @@
+# One meeting opened in place: its date, who came, the project it was about,
+# and the notes, written as rich text under the fields.
+type: sheet
+id: meeting_notes-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: meeting_notes

@@ -21,17 +21,27 @@ import { ariaSortFor } from './sort-state'
 import type { DataTableColumnMeta, DataTableHeader } from '../island/table-features'
 import type { CSSProperties } from 'react'
 
+/** A header cell's width, if any, never under the config's `minWidth` nor under that width. */
+function cellSizing(
+  width: number | undefined,
+  minWidth: number | undefined
+): CSSProperties | undefined {
+  const floor = Math.max(width ?? 0, minWidth ?? 0)
+  return floor === 0 ? undefined : { ...(width !== undefined && { width }), minWidth: floor }
+}
+
 /**
  * The inline style a header cell wears: an explicit width when the USER resized
- * it, and the sticky pin when the column is frozen. `undefined` (the common
- * case) leaves the cell on the table's own auto layout with no style attribute.
+ * it, a floor at the config's `minWidth`, and the sticky pin when the column is
+ * frozen. `undefined` (the common case) leaves the cell on the table's own auto
+ * layout with no style attribute.
  */
 function headerCellStyle(
   meta: DataTableColumnMeta | undefined,
   frozenOffsets: FrozenOffsets,
   width: number | undefined
 ): CSSProperties | undefined {
-  const sizing = width === undefined ? undefined : { width, minWidth: width }
+  const sizing = cellSizing(width, meta?.authoredMinWidth)
   if (meta?.trailing === true) return { ...sizing, ...trailingPinStyle(true) }
   if (meta?.frozen !== true) return sizing
   return { ...sizing, ...frozenHeaderStyle(frozenOffsets[meta.field ?? ''] ?? 0) }

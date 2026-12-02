@@ -20,7 +20,10 @@ import {
   visibilityPolarityViolations,
 } from './component-rule-validation'
 import { derivedColumnViolations } from './derived-columns-validation'
+import { derivedFieldViolations } from './derived-fields-validation'
+import { endpointPlaceholderViolations } from './endpoint-placeholder-validation'
 import { fetchChannelViolations } from './fetch-channel-validation'
+import { fileUploadCaptureViolations } from './file-upload-capture-validation'
 import { compactFileUploadViolations } from './file-upload-compact-validation'
 import { openDialogTargetViolations } from './open-dialog-target-validation'
 import {
@@ -109,7 +112,8 @@ import { windowViolations } from './window-preset-validation'
  *     once: a literal `options` array OR a resolved `optionsSource`.
  *
  *  9. **Derived data-table columns.** `columnsFrom` must have something to
- *     derive from (`derived-columns-validation.ts`).
+ *     derive from (`derived-columns-validation.ts`); so must a description
+ *     list's `fieldsFrom` item, once per list (`derived-fields-validation.ts`).
  *
  * 10. **The current-item marker.** `activeWhen` and `activeProps` are useless
  *     apart, and a comparison between two literals answers the same on every
@@ -147,6 +151,12 @@ import { windowViolations } from './window-preset-validation'
  *     under no URL. Nothing observable distinguishes that from a rare state, so
  *     it is refused at decode. Own module
  *     (`query-visibility-validation.ts`).
+ *
+ * 19. **A filled-in value never chooses the route.** A placeholder in a system
+ *     endpoint (`$record.*`, `$param.*`, `:name`) stands only inside a path
+ *     segment after `/api/<area>/` or inside a query value; anywhere else the
+ *     value it is filled with would pick the route or the question. Own module
+ *     (`endpoint-placeholder-validation.ts`).
  *
  * WHY 4 THROUGH 17 ARE HERE RATHER THAN ON THEIR OWN SCHEMAS. Each is a local
  * rule the schema it guards could express directly — but
@@ -188,6 +198,7 @@ export function collectPageBindingViolations(page: unknown): readonly string[] {
     ...editSelectOptionViolations(nodes, label),
     ...formFieldOptionViolations(nodes, label),
     ...derivedColumnViolations(nodes, label),
+    ...derivedFieldViolations(page, label),
     ...activeMarkerViolations(nodes, label),
     ...visibilityPolarityViolations(nodes, label),
     ...sharedFilterChannelViolations(nodes, label),
@@ -202,8 +213,10 @@ export function collectPageBindingViolations(page: unknown): readonly string[] {
     ...actionPlacementViolations(nodes, label),
     ...fetchChannelViolations(nodes, label),
     ...compactFileUploadViolations(nodes, label),
+    ...fileUploadCaptureViolations(nodes, label),
     ...openDialogTargetViolations(page, label),
     ...readStateGateViolations(nodes, label),
+    ...endpointPlaceholderViolations(page, label),
   ]
 }
 

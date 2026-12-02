@@ -138,6 +138,8 @@ const predicateError = (
   when: RowLevelWhen,
   fields: ReadonlyArray<RuleField>
 ): string | undefined => {
+  // Any spelling, a list entry included: a business rule is never judged with a
+  // `$currentUser` value, since it describes the data whoever writes it.
   if (rowRuleNamesCurrentUser(when)) {
     return `rule "${rule.name}" names $currentUser: a rule describes the data, whoever writes it — to scope a write to the person making it, use rowLevelPermissions, and to free a role from a rule, list it in exemptRoles`
   }

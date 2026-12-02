@@ -13,10 +13,7 @@ import {
   resolveAiEcoRouting,
   type AiEcoRouting,
 } from '@/domain/models/process-env/ai/ai-eco-routing'
-import {
-  computeAiModelWarnings,
-  type AgentModelOverride,
-} from '@/domain/models/process-env/ai/ai-model-warnings'
+import { computeAiModelWarnings } from '@/domain/models/process-env/ai/ai-model-warnings'
 import {
   defaultModelForProvider,
   isSupportedAiProvider,
@@ -200,6 +197,11 @@ export const healthCheckResponseSchema = Schema.Union([
  */
 export type HealthResponse = typeof healthResponseSchema.Type
 
+/** A declared agent, as the health read counts it: a provider-less app's agents are inert. */
+interface DeclaredAgent {
+  readonly name: string
+}
+
 /**
  * Build the `ai` health-status object from a snapshot of env vars.
  *
@@ -222,8 +224,7 @@ const resolveActiveModel = (
 
 const buildConfiguredAiHealthStatus = (
   rawProvider: string,
-  processEnv: Readonly<Record<string, string | undefined>>,
-  agents: ReadonlyArray<AgentModelOverride>
+  processEnv: Readonly<Record<string, string | undefined>>
 ): Readonly<AiHealthStatus> => {
   const canonicalProvider = resolveAiProvider(rawProvider)
   const explicitModel = processEnv['AI_MODEL']?.trim() || undefined
@@ -235,9 +236,7 @@ const buildConfiguredAiHealthStatus = (
     : processEnv['AI_BASE_URL']?.trim() || undefined
   // Warnings are about *explicitly* configured models — a resolved default is
   // by definition a known model, so pass `explicitModel` here.
-  const warnings = canonicalProvider
-    ? computeAiModelWarnings(canonicalProvider, explicitModel, agents)
-    : []
+  const warnings = canonicalProvider ? computeAiModelWarnings(canonicalProvider, explicitModel) : []
   return {
     status: 'configured',
     provider: rawProvider,
@@ -276,7 +275,7 @@ const inertAgentWarnings = (agentCount: number): ReadonlyArray<string> =>
 
 export const buildAiHealthStatus = (
   processEnv: Readonly<Record<string, string | undefined>>,
-  agents: ReadonlyArray<AgentModelOverride> = []
+  agents: ReadonlyArray<DeclaredAgent> = []
 ): Readonly<AiHealthStatus> => {
   const rawProvider = processEnv['AI_PROVIDER']?.trim()
   if (rawProvider === undefined || rawProvider === '' || !isSupportedAiProvider(rawProvider)) {
@@ -287,7 +286,7 @@ export const buildAiHealthStatus = (
       ...(warnings.length > 0 ? { warnings: [...warnings] } : {}),
     }
   }
-  return buildConfiguredAiHealthStatus(rawProvider, processEnv, agents)
+  return buildConfiguredAiHealthStatus(rawProvider, processEnv)
 }
 
 /**
@@ -313,7 +312,7 @@ const ecoRoutingFields = (routing: AiEcoRouting): Readonly<Partial<AiHealthStatu
 export const buildAiHealthStatusWithEcoRouting = (
   processEnv: Readonly<Record<string, string | undefined>>,
   ollamaReachable: boolean,
-  agents: ReadonlyArray<AgentModelOverride> = []
+  agents: ReadonlyArray<DeclaredAgent> = []
 ): Readonly<AiHealthStatus> => ({
   ...buildAiHealthStatus(processEnv, agents),
   ...ecoRoutingFields(resolveAiEcoRouting(processEnv, ollamaReachable)),

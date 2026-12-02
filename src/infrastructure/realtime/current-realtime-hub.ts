@@ -36,6 +36,7 @@ import type { AppConnectionCounts } from './app-connections'
 import type { ChannelRegistry } from './channel-manager'
 import type { ConnectionRegistry } from './connection-counter'
 import type { PresenceRegistry } from './presence-manager'
+import type { RecentTableChanges } from './recent-table-changes'
 
 /** Everything one server's realtime transport holds in memory. */
 export interface RealtimeHubState {
@@ -47,6 +48,8 @@ export interface RealtimeHubState {
   readonly connections: ConnectionRegistry
   /** The open app connections, counted per person. */
   readonly people: AppConnectionCounts
+  /** The table changes of the last few seconds, for a page whose connection opens late. */
+  readonly recent: RecentTableChanges
 }
 
 /** The installed hubs, oldest first. */

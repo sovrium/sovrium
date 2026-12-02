@@ -40,6 +40,10 @@ import type {
 } from '@/application/ports/repositories/auth/invitation-token-repository'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
 import type {
+  UserAccessDatabaseError,
+  UserAccessRepository,
+} from '@/application/ports/repositories/auth/user-access-repository'
+import type {
   AdminAutomationsDatabaseError,
   AdminAutomationsRepository,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
@@ -51,6 +55,7 @@ import type {
   AutomationRunDatabaseError,
   AutomationRunRepository,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import type {
   SubmissionRunsDatabaseError,
   SubmissionRunsRepository,
@@ -81,6 +86,7 @@ import type {
 } from '@/application/ports/repositories/links/link-repository'
 import type { SignatureRequestRepository } from '@/application/ports/repositories/signatures/signature-request-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type {
   TablesOverviewError,
@@ -131,6 +137,7 @@ export type AdminReadError =
   | InvitationTokenDatabaseError
   | DesignSystemShareDatabaseError
   | AccountDatabaseError
+  | UserAccessDatabaseError
   | CSSCompilationError
   | DesignKitAssetReadError
   | DatabaseError
@@ -141,6 +148,7 @@ export type AdminReadServices =
   | AdminAutomationsRepository
   | AutomationRunRepository
   | AutomationPauseRepository
+  | AutomationUnkeptRunRepository
   | SubmissionRunsRepository
   | AuthRepository
   | AuditLogRepository
@@ -169,9 +177,13 @@ export type AdminReadServices =
   | OrganizationTeamRepository
   | DesignSystemShareRepository
   | AccountRepository
+  | UserAccessRepository
+  | TableRepository
+  | DataSourceRepository
   | PageRenderer
   | CSSCompiler
   | DesignKitAssets
   | SignatureRequestRepository
   | TableRepository
   | DataSourceRepository
+  | DynamicRecordRepository

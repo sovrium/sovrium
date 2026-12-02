@@ -13,6 +13,7 @@ import {
   validateBusinessRules,
 } from '@/domain/models/app/tables/business-rule-validation'
 import { validateCalendarFeed } from '@/domain/models/app/tables/calendar-feed-validation'
+import { validateFormulaLanguage } from '@/domain/models/app/tables/formula-reach-validation'
 import { validateNoLookupCycle } from '@/domain/models/app/tables/lookup-cycle-validation'
 import { validateRetention } from '@/domain/models/app/tables/retention-validation'
 import { validateRowRuleChains } from '@/domain/models/app/tables/row-rule-chain-validation'
@@ -23,8 +24,6 @@ import {
   validateRelationshipFieldReference,
 } from '@/domain/models/app/tables/table-field-validation'
 import { validateCompositeForeignKeys } from '@/domain/models/app/tables/table-foreign-keys-validation'
-import { validateFormulaFields } from '@/domain/models/app/tables/table-formula-validation'
-import { validateIndexes } from '@/domain/models/app/tables/table-indexes-validation'
 import { validateTablePermissions } from '@/domain/models/app/tables/table-permission-fields-validation'
 import { validatePrimaryKey } from '@/domain/models/app/tables/table-primary-key-validation'
 import {
@@ -38,24 +37,32 @@ import {
   validateViews,
 } from '@/domain/models/app/tables/table-views-validation'
 import { validateWebhooks } from '@/domain/models/app/tables/table-webhooks-validation'
+import { validateQueryViews } from '@/domain/models/app/tables/views/query-view-validation'
+import { validateViewColors } from '@/domain/models/app/tables/views/view-colors-validation'
 import {
   validateWriteOnlyFields,
   validateWriteOnlyReads,
 } from '@/domain/models/app/tables/write-only-validation'
 import { TableCalendarFeedSchema } from './calendar-feed'
+import { TableCellColorsSchema } from './cell-colors'
 import { CommentsConfigSchema } from './comments'
 import { CheckConstraintsSchema } from './constraints'
+import { TableDataProtectionSchema } from './data-protection'
+import { TableDateDependenciesSchema } from './date-dependencies'
 import { FieldsSchema } from './fields'
 import { ForeignKeySchema } from './foreign-keys'
 import { TableImportSchema } from './import'
-import { IndexesSchema } from './indexes'
 import { NameSchema } from './name'
 import { TablePermissionsSchema } from './permissions'
 import { PrimaryKeySchema } from './primary-key'
+import { TableReadTrackingSchema } from './read-tracking'
 import { TableRetentionSchema } from './retention'
 import { RowLevelPermissionsSchema } from './row-level-permissions'
 import { TableRulesSchema } from './rules'
+import { TableSourceSchema } from './source'
 import { TableReaderFields } from './table-display-name'
+import { TableUniqueSchema } from './table-unique'
+import { RecordTemplatesSchema } from './templates'
 import { ViewSchema } from './views'
 import { WebhookSchema } from './webhooks'
 
@@ -64,8 +71,8 @@ import { WebhookSchema } from './webhooks'
  *
  * Defines a single database table entity with its structure, fields, and constraints.
  * Each table represents a distinct entity (e.g., users, products, orders) with fields
- * that define the data schema. Tables support primary keys, unique constraints, and
- * indexes for efficient data access and integrity.
+ * that define the data schema. Tables support primary keys and unique constraints;
+ * the engine derives their indexes from how the app reads them.
  *
  * @example
  * ```typescript
@@ -77,11 +84,9 @@ import { WebhookSchema } from './webhooks'
  *     { id: 2, name: 'name', type: 'single-line-text', required: true }
  *   ],
  *   primaryKey: { fields: ['id'] },
- *   indexes: [{ name: 'idx_email', fields: ['email'], unique: true }]
+ *   unique: [{ fields: ['email'] }]
  * }
  * ```
- *
- * @see [internal ref] for full specification
  */
 
 /**
@@ -102,12 +107,7 @@ const validateStructure = (
     if (primaryKeyError) return primaryKeyError
   }
 
-  const { indexes, unique } = table
-  if (indexes && indexes.length > 0) {
-    const indexError = validateIndexes(indexes, fieldNames)
-    if (indexError) return indexError
-  }
-
+  const { unique } = table
   if (unique && unique.length > 0) {
     const uniqueError = validateUniqueConstraints(unique, fieldNames)
     if (uniqueError) return uniqueError
@@ -129,24 +129,30 @@ const validateAccessAndViews = (
   const rowRuleError =
     validateRowRuleTypes(table.rowLevelPermissions, fields) ?? validateBusinessRules(table)
   if (rowRuleError) return rowRuleError
-
-  if (views && views.length > 0) {
-    const viewsError = validateViews(views, fields, fieldNames) ?? validatePublicViews(views)
-    if (viewsError) return viewsError
-  }
-
-  return undefined
+  return views && views.length > 0 ? validateViewDeclarations(table, views, fieldNames) : undefined
 }
+
+/** A table's views: written as a query, then their fields and filters, public shape and colours. */
+const validateViewDeclarations = (
+  table: TableShape,
+  views: NonNullable<TableShape['views']>,
+  fieldNames: ReadonlySet<string>
+): ValidationError | undefined =>
+  validateQueryViews(table.name, views) ??
+  validateViews(views, table.fields, fieldNames) ??
+  validatePublicViews(views) ??
+  validateViewColors(table.name, views, table.fields)
 
 const validateTableSchema = (table: TableShape): ValidationError | true => {
   const { fields } = table
   const fieldNames = new Set(fields.map((field) => field.name))
 
-  // Validate formula fields (always required), then what a write-only field refuses
-  const formulaError = validateFormulaFields(fields) ?? validateWriteOnlyFields(table)
+  // A formula keeps to its own record and its language, then what a write-only
+  // field refuses
+  const formulaError = validateFormulaLanguage(table) ?? validateWriteOnlyFields(table)
   if (formulaError) return formulaError
 
-  // Validate structural constraints (primaryKey, indexes)
+  // Validate structural constraints (primaryKey, unique)
   const structureError = validateStructure(table, fieldNames)
   if (structureError) return structureError
 
@@ -167,10 +173,9 @@ const TableStruct = Schema.Struct({
   ...TableReaderFields,
   fields: FieldsSchema,
   primaryKey: Schema.optional(PrimaryKeySchema),
-  indexes: Schema.optional(IndexesSchema),
 
   /**
-   * Table-level unique constraints declared as a sugar over indexes.
+   * Table-level unique constraints.
    *
    * Each entry produces a unique constraint over the listed fields. Single-
    * field entries fold into the same per-field unique constraint emitted by
@@ -189,30 +194,11 @@ const TableStruct = Schema.Struct({
    *
    * Used by the pages access publishing requirement (slug-management) — collection
    * pages rely on slug uniqueness to address records by URL segment.
-   * Internally, the schema initializer normalizes top-level `unique` into
-   * field-level `unique: true` (single-field) or `indexes` entries with
-   * `unique: true` (composite), so existing constraint-sync and
-   * index-sync handle migration without a new code path.
+   * Internally, the schema initializer normalizes a plain one-field entry into
+   * field-level `unique: true`; every other entry becomes an engine-internal
+   * unique index the index generator and index sync read.
    */
-  unique: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        fields: Schema.Array(Schema.String)
-          .annotate({
-            description:
-              'Fields whose combination must be unique. A single field here is the same as setting `unique` on that field.',
-          })
-          .pipe(Schema.check(Schema.isMinLength(1, { message: 'At least one field is required' }))),
-      })
-    ).pipe(
-      Schema.annotate({
-        title: 'Table Unique Constraints',
-        description:
-          'Top-level unique-constraint declarations. Each entry covers one or more fields.',
-        examples: [[{ fields: ['slug'] }], [{ fields: ['tenant_id', 'slug'] }]],
-      })
-    )
-  ),
+  unique: Schema.optional(TableUniqueSchema),
   views: Schema.optional(
     Schema.Array(ViewSchema).annotate({
       description:
@@ -283,6 +269,13 @@ const TableStruct = Schema.Struct({
   rowLevelPermissions: Schema.optional(RowLevelPermissionsSchema),
 
   /**
+   * Rules on sensitive values typed into the table: refuse a write holding a
+   * card number, an IBAN or a national id, or keep it masked to the roles that
+   * may not read it whole — see {@link TableDataProtectionSchema}.
+   */
+  dataProtection: Schema.optional(TableDataProtectionSchema),
+
+  /**
    * What a record write must keep, whoever makes it: locks, transitions and
    * validations, refused with 400 and the rule's message — see {@link TableRulesSchema}
    * and `table-rules.docs.md`. Permissions say WHO may write; rules say WHAT.
@@ -318,58 +311,6 @@ const TableStruct = Schema.Struct({
   ),
 
   /**
-   * Permit hard-delete (force-delete) of records via the admin dashboard, bypassing soft-delete.
-   *
-   * Sovrium tables soft-delete by default (per `@docs/architecture/patterns/soft-delete-by-default.md`):
-   * `DELETE /api/tables/:tableId/records/:recordId` sets `deleted_at` and `deleted_by`, leaving
-   * the row recoverable via `/restore`. Some compliance scenarios (GDPR right-to-erasure) require
-   * the row to physically vanish. Other tables (financial ledgers, audit-adjacent records) MUST
-   * never permit hard-delete because downstream systems assume the row is permanent.
-   *
-   * This flag is the **app-author's per-table opt-in**. It gates the admin endpoint
-   * `POST /api/admin/tables/:tableId/records/:recordId/force-delete`:
-   *
-   *   - When `allowForceDelete` is `true`, the endpoint accepts the request, hard-deletes
-   *     the row, and emits a `record.force_deleted` audit event.
-   *   - When `allowForceDelete` is `false` or undefined, the endpoint responds 404
-   *     (per anti-enumeration rule) and **no audit event is emitted**. Operators MUST
-   *     soft-delete instead.
-   *
-   * Per plan §12 Q4 (locked: per-table flag, default false): this is business intent,
-   * not infrastructure config. HR may opt in to comply with GDPR; financial-ledger MUST NOT.
-   *
-   * @default false
-   *
-   * @example HR table opts in for GDPR compliance
-   * ```typescript
-   * {
-   *   name: 'employees',
-   *   fields: [{ id: 1, name: 'email', type: 'email' }],
-   *   allowForceDelete: true,
-   * }
-   * ```
-   *
-   * @example Financial ledger forbids force-delete (default)
-   * ```typescript
-   * {
-   *   name: 'transactions',
-   *   fields: [{ id: 1, name: 'amount', type: 'currency' }],
-   *   // allowForceDelete: false (default — admin force-delete returns 404)
-   * }
-   * ```
-   *
-   * @see plan §12 Q4 (locked decision)
-   * @see action-catalog.ts (`record.force_deleted` action)
-   */
-  allowForceDelete: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        'Accepted and not read. It was meant to let the operator console delete a record outright instead of marking it deleted, but nothing in the engine reads it and no per-table force-delete endpoint exists. The hard delete that does ship is `DELETE /api/tables/{table}/records/{id}?permanent=true`, which is admin-only on every table and is not affected by this flag.',
-      defaultNote: 'false, and inert either way',
-    })
-  ),
-
-  /**
    * Outgoing webhooks fired on record CRUD events (optional).
    *
    * Syntactic sugar over automations — each webhook expands to a record trigger
@@ -391,22 +332,11 @@ const TableStruct = Schema.Struct({
   retention: Schema.optional(TableRetentionSchema),
   /** The rows of this table as a calendar people subscribe to — see {@link TableCalendarFeedSchema}. */
   calendarFeed: Schema.optional(TableCalendarFeedSchema),
-
-  /**
-   * Whether writes to this table are recorded in the activity log.
-   *
-   * Every record create, update, delete and restore writes one activity-log
-   * row carrying the before-and-after values — often larger than the record
-   * itself. A table that receives thousands of machine-written rows a day can
-   * turn that off; the record-history API then has nothing to show for it.
-   */
-  activityLog: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        "Whether record writes to this table (create, update, delete, restore) are recorded in the activity log. `false` records none, so neither the activity log nor a record's history shows them; use it for a table of machine-written rows nobody audits one by one. Other tables, and the app's sign-in and administrative events, are recorded as usual.",
-      defaultNote: 'true',
-    })
-  ),
+  cellColors: Schema.optional(TableCellColorsSchema),
+  templates: Schema.optional(RecordTemplatesSchema),
+  source: Schema.optional(TableSourceSchema),
+  dateDependencies: Schema.optional(TableDateDependenciesSchema),
+  readTracking: Schema.optional(TableReadTrackingSchema),
 
   /**
    * Comment system configuration for this table.
@@ -450,7 +380,7 @@ export const TableSchema = TableStruct.pipe(
     identifier: 'Table',
     title: 'Table',
     description:
-      'A database table that defines the structure of an entity in your application. Contains fields, constraints, and indexes to organize and validate data.',
+      'A database table that defines the structure of an entity in your application. Contains fields, constraints and unique rules to organize and validate data.',
     examples: [
       {
         id: 1,
@@ -506,11 +436,11 @@ export * from './fields/field-types'
 export * from './fields'
 export * from './foreign-keys'
 export * from './id'
-export * from './indexes'
 export * from './name'
 export * from './permissions'
 export * from './primary-key'
 export * from './row-level-permissions'
+export * from './table-unique'
 export * from './views'
 
 /**
@@ -518,7 +448,7 @@ export * from './views'
  *
  * Collection of database tables that define the data structure of your application.
  * Each table represents an entity (e.g., users, products, orders) with fields that
- * define the schema. Tables support relationships, indexes, constraints, and various
+ * define the schema. Tables support relationships, constraints, and various
  * field types. Tables are the foundation of your application's data model and
  * determine what information can be stored and how it relates.
  *
@@ -541,15 +471,13 @@ export * from './views'
  *   }
  * ]
  * ```
- *
- * @see [internal ref] for full specification
  */
 export const TablesSchema = Schema.Array(TableSchema).pipe(
   Schema.annotate({
     identifier: 'DataTables',
     title: 'Data Tables',
     description:
-      'Collection of database tables that define the data structure of your application. Each table represents an entity (e.g., users, products, orders) with fields that define the schema. Tables support relationships, indexes, constraints, and various field types. Tables are the foundation of your application data model and determine what information can be stored and how it relates.',
+      'Collection of database tables that define the data structure of your application. Each table represents an entity (e.g., users, products, orders) with fields that define the schema. Tables support relationships, constraints, and various field types. Tables are the foundation of your application data model and determine what information can be stored and how it relates.',
     examples: [
       [
         {
@@ -577,7 +505,7 @@ export const TablesSchema = Schema.Array(TableSchema).pipe(
     Schema.Array(TableSchema.pipe(Schema.annotate({ identifier: 'TableWithRequiredId' }))).pipe(
       Schema.annotate({
         description:
-          'The database tables this app defines. Each one is an entity (users, products, orders) whose fields set what can be stored, and whose relationships, indexes and permissions set how it may be read and written.',
+          'The database tables this app defines. Each one is an entity (users, products, orders) whose fields set what can be stored, and whose relationships, unique rules and permissions set how it may be read and written.',
       })
     ),
     {

@@ -26,6 +26,8 @@ import {
   formatAccountCollisionMessage,
   type AccountCollisionRow,
 } from './account-issuer-preflight'
+import { relocateSqliteAuditTrail } from './audit-trail-relocation'
+import { releaseEngineIndexNames } from './engine-index-name-release'
 import { MigrationError } from './migration-error'
 import { resolveMigrationsFolder } from './migration-folder'
 import {
@@ -192,14 +194,6 @@ const runPostgresMigrations = (
     // No `schema` map: drizzle v1 removed the option, and the migrator never
     // read it — it applies raw SQL files.
     const db = drizzlePg({ client })
-    // Undo the `bigint: true` that drizzle-orm 1.0.0-rc.4/rc.5's `construct()` forces
-    // on every client it is handed — including this one, which the preflight
-    // checks below then query RAW. Those checks read `COUNT(*)`, and they survive
-    // a BigInt only because they normalise through `Number()`; this keeps the
-    // `int8 -> string` contract true on the boot path as well, so the next
-    // pre-flight to read a count does not have to know about the override.
-    // Same reset, same reason as `buildClient()` in `db-bun.ts`.
-    client.options.bigint = false
 
     // Test database connection first to fail fast on connection errors
     yield* Effect.tryPromise({
@@ -237,6 +231,50 @@ const runPostgresMigrations = (
         }),
     })
   }).pipe(Effect.scoped)
+
+/**
+ * The audit trail's move out of the app's namespace, SQLite half: the
+ * migration set created `system_audit_log`; the entries of a trail still kept
+ * under its old name are carried across here, because only code can tell the
+ * trail from an app's table of the same name (`audit-trail-relocation.ts`).
+ */
+const moveSqliteAuditTrail = (
+  client: BunSqlite,
+  path: string
+): Effect.Effect<void, MigrationError> =>
+  Effect.try({
+    try: () => void relocateSqliteAuditTrail(client),
+    catch: (error) =>
+      new MigrationError({
+        message: `Moving the audit trail failed: ${driverMessage(error)}${sqliteLockHint(error, path)}`,
+        cause: error,
+      }),
+  })
+
+/**
+ * Free the engine index names an app index derived before this version, so
+ * the migration set can create them (`engine-index-name-release.ts`). The
+ * schema sync of the same start builds each released index again.
+ */
+const releaseAppIndexNames = (
+  client: BunSqlite,
+  path: string
+): Effect.Effect<void, MigrationError> =>
+  Effect.try({
+    try: () => {
+      const released = releaseEngineIndexNames(client)
+      if (released.length > 0) {
+        logDebug('[migrations] released app indexes under engine index names', {
+          released: released.join(', '),
+        })
+      }
+    },
+    catch: (error) =>
+      new MigrationError({
+        message: `Releasing an engine index name failed: ${driverMessage(error)}${sqliteLockHint(error, path)}`,
+        cause: error,
+      }),
+  })
 
 /**
  * Apply the SQLite migration set (`drizzle/sqlite/`).
@@ -283,6 +321,7 @@ const runSqliteMigrations = (
     const db = drizzleSqlite({ client })
 
     yield* sqlitePreflight((sql) => client.query(sql).all(), path)
+    yield* releaseAppIndexNames(client, path)
 
     const migrationsFolder = yield* resolveMigrationsFolder('sqlite')
     yield* Effect.try({
@@ -293,6 +332,8 @@ const runSqliteMigrations = (
           cause: error,
         }),
     })
+
+    yield* moveSqliteAuditTrail(client, path)
 
     // Admin global-search FTS5 boot DDL (SQLite only). The Drizzle migration
     // created the durable content table `system__admin_search_index`; the FTS5

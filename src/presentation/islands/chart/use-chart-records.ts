@@ -5,13 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import {
   createRecordsClient,
   createViewRecordsClient,
 } from '@/presentation/islands/runtime/rpc-client'
 import { useLazySharedFilter } from '../hooks/use-lazy-shared-filter'
 import { useLiveRefresh, type LiveRefreshSource } from '../hooks/use-realtime-subscription'
+import { figureReads, usePlannedQuery } from '../runtime/planned-query'
 import type { SharedFilterBindingConfig } from '../hooks/use-shared-filter'
 import type { TableRecord } from '../runtime/types'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
@@ -61,6 +61,8 @@ const requestRecords = (
 
 export interface ChartRecordsDataSource extends SharedFilterBindingConfig, LiveRefreshSource {
   readonly table: string
+  /** The other tables its figure reads values of, stamped by the server (`page-data-reads.ts`). */
+  readonly reads?: readonly string[]
   readonly view?: string
   readonly filter?: readonly DataFilter[]
   readonly sort?: readonly DataSort[]
@@ -94,8 +96,9 @@ export function useChartRecords(dataSource: ChartRecordsDataSource | undefined) 
     extraParams,
   ]
 
-  const read = useQuery({
+  const read = usePlannedQuery({
     queryKey,
+    meta: figureReads(dataSource),
     enabled: Boolean(dataSource?.table) && shared.ready,
     queryFn: async (): Promise<ChartFetchResult> => {
       if (!dataSource?.table) return { records: [] }
@@ -128,7 +131,7 @@ export function useChartRecords(dataSource: ChartRecordsDataSource | undefined) 
       return { records: flatRecords }
     },
   })
-  // A `dataSource.refreshMode` reads the page of records again (a view-bound chart stays static).
+  // A write naming the chart reads the page of records again.
   useLiveRefresh(dataSource, read.refetch)
   return read
 }

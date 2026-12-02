@@ -1,0 +1,41 @@
+# The reader's own API keys: create one (shown once), see the ones she has,
+# and revoke one she no longer uses. A key acts as her, with her role.
+type: container
+props:
+  className: flex flex-col gap-4 pt-4
+children:
+  - type: text
+    element: h2
+    props:
+      className: text-sm font-semibold text-foreground
+    content: API keys
+  - type: text
+    element: p
+    props:
+      className: text-sm text-muted-foreground
+    content: A key lets an AI client over MCP, or a script, act as you, with your role and nothing more. Name it after the tool that will hold it; it is shown once, so copy it then. Revoke one you no longer use.
+  - type: form
+    props:
+      aria-label: Create an API key
+    action:
+      type: auth
+      method: createApiKey
+      submitLabel: Create an API key
+      onSuccess: { navigate: /account }
+  - type: table
+    props:
+      aria-label: Your API keys
+    dataSource: { auth: apiKeys }
+    columns:
+      - { field: name, label: Name }
+      - type: actions
+        label: Actions
+        actions:
+          - label: Revoke
+            action: { type: auth, method: revokeApiKey, target: $record.id }
+            confirm:
+              title: Revoke this key?
+              message: Anything still using this key stops working at once.
+              confirmLabel: Revoke
+    emptyMessage: No key yet.
+    emptyDescription: Create one above for a tool that should act as you.

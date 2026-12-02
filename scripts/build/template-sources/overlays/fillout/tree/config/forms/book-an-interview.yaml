@@ -1,0 +1,54 @@
+# A shortlisted applicant books her interview here, at
+# /forms/book-an-interview: 20 minutes, in the hiring team's free hours. The
+# hours are set in Paris time and shown in the applicant's own time zone.
+# The booking is a row of config/tables/interviews.yaml; the confirmation
+# mail carries a calendar file and a private link to cancel or move it.
+#
+# The hiring manager's calendar hides the times she is already busy: put its
+# secret iCal address in HARBOR_INTERVIEW_CALENDAR. Until you do, the default
+# in app.yaml is a placeholder that cannot be read, and `whenUnavailable: open`
+# then offers every weekly hour rather than none. See "Busy times from your
+# calendars" in `sovrium docs`.
+id: 4
+name: book-an-interview
+title: Book your interview
+description: Twenty minutes with the hiring team, at the café or by video. Pick the time that suits you.
+access:
+  require: all
+submitTo:
+  table: interviews
+display:
+  submitLabel: Book this time
+  logo:
+    src: /harbor-logo.svg
+    alt: Harbor & Co
+fields:
+  - kind: table-field
+    column: full_name
+    label: Your name
+    required: true
+  - kind: table-field
+    column: email
+    label: Your email address
+    required: true
+  - kind: appointment
+    name: slot
+    label: Choose a time
+    bind: { start: starts_at, end: ends_at, seat: seat, status: status, timezone: visitor_timezone }
+    email: email
+    timezone: Europe/Paris
+    duration: 20m
+    bufferAfter: 10m
+    minimumNotice: 24h
+    horizon: 30d
+    weeklyHours:
+      monday: [{ from: '14:00', to: '17:00' }]
+      tuesday: [{ from: '14:00', to: '17:00' }]
+      wednesday: [{ from: '14:00', to: '17:00' }]
+      thursday: [{ from: '14:00', to: '17:00' }]
+      friday: [{ from: '10:00', to: '12:00' }]
+    busyTimes:
+      sources:
+        - { name: hiring-manager, url: $env.HARBOR_INTERVIEW_CALENDAR }
+      whenUnavailable: open
+    manage: { cancel: true, reschedule: true, until: 2h }

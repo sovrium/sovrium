@@ -1,0 +1,1 @@
+ALTER TABLE `system_activity_logs` ADD `label` text;

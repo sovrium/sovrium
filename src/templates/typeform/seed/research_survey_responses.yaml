@@ -1,0 +1,295 @@
+# Fifteen completed surveys from product teams: mixed roles and team sizes,
+# from three sources (the `utm_source` of the link each one opened), six of
+# them volunteering for an interview, with their company's address. Most rank
+# the four hardest research tasks and rate their tools. The score is worked
+# out by the table.
+records:
+  - key: r01
+    fields:
+      role: Product designer
+      team_size: '6–20'
+      research_frequency: 5
+      methods: [Interviews, Usability tests]
+      biggest_pain: 'Finding people to talk to who are not already customers.'
+      satisfaction: 3
+      likely_to_recommend: 8
+      join_panel: true
+      may_contact: true
+      last_study: '2026-10-28'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 1
+      email: maya.lindgren@harbourline.example
+      volunteer_name: Maya Lindgren
+      utm_source: newsletter
+      task_ranking: [Sharing findings, Synthesis, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: fair, video_calls: poor, note_taking: good }
+      company_street: 'Kanalgatan 12'
+      company_city: Gothenburg
+      company_country: Sweden
+  - key: r02
+    fields:
+      role: UX researcher
+      team_size: '21–100'
+      research_frequency: 7
+      methods: [Interviews, Surveys, Diary studies]
+      biggest_pain: 'Getting findings read by the people who build.'
+      satisfaction: 4
+      likely_to_recommend: 9
+      join_panel: true
+      may_contact: true
+      last_study: '2026-11-04'
+      interview_setting: Office
+      segment: Heavy researcher
+      interview_priority: 2
+      email: tomas.reyes@quillworks.example
+      volunteer_name: Tomas Reyes
+      utm_source: community
+      task_ranking: [Scheduling, Recruiting, Sharing findings, Synthesis]
+      tools_rating: { recruiting_panel: good, video_calls: fair, note_taking: poor }
+      company_street: 'Calle Mayor 4'
+      company_city: Madrid
+      company_country: Spain
+  - key: r03
+    fields:
+      role: Product manager
+      team_size: '6–20'
+      research_frequency: 3
+      methods: [Surveys, Analytics]
+      biggest_pain: 'No time between releases.'
+      satisfaction: 2
+      likely_to_recommend: 5
+      join_panel: false
+      may_contact: false
+      last_study: '2026-09-15'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: newsletter
+  - key: r04
+    fields:
+      role: Engineer
+      team_size: '1–5'
+      research_frequency: 2
+      methods: [Analytics]
+      satisfaction: 3
+      likely_to_recommend: 6
+      join_panel: false
+      may_contact: true
+      last_study: '2026-06-02'
+      interview_setting: Lab
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: conference
+      task_ranking: [Recruiting, Synthesis, Scheduling, Sharing findings]
+      tools_rating: { recruiting_panel: fair, video_calls: poor, note_taking: good }
+  - key: r05
+    fields:
+      role: Founder
+      team_size: '1–5'
+      research_frequency: 4
+      methods: [Interviews]
+      biggest_pain: 'Recruiting participants.'
+      satisfaction: 2
+      likely_to_recommend: 4
+      join_panel: true
+      may_contact: true
+      last_study: '2026-10-20'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 1
+      email: ade.bello@tinwhistle.example
+      volunteer_name: Ade Bello
+      utm_source: community
+      task_ranking: [Sharing findings, Synthesis, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: good, video_calls: fair, note_taking: poor }
+      company_street: 'Rue Oberkampf 41'
+      company_city: Paris
+      company_country: France
+  - key: r06
+    fields:
+      role: Product designer
+      team_size: '21–100'
+      research_frequency: 6
+      methods: [Interviews, Usability tests, Surveys]
+      biggest_pain: 'Notes end up in five different places.'
+      satisfaction: 4
+      likely_to_recommend: 8
+      join_panel: false
+      may_contact: false
+      last_study: '2026-11-02'
+      interview_setting: Field
+      segment: Heavy researcher
+      interview_priority: 0
+      utm_source: newsletter
+      task_ranking: [Scheduling, Recruiting, Sharing findings, Synthesis]
+      tools_rating: { recruiting_panel: poor, video_calls: good, note_taking: fair }
+  - key: r07
+    fields:
+      role: UX researcher
+      team_size: 'More than 100'
+      research_frequency: 7
+      methods: [Interviews, Usability tests, Diary studies, Surveys]
+      biggest_pain: 'Consent forms and scheduling eat half my week.'
+      satisfaction: 3
+      likely_to_recommend: 7
+      join_panel: true
+      may_contact: true
+      last_study: '2026-11-06'
+      interview_setting: Office
+      segment: Heavy researcher
+      interview_priority: 2
+      email: hana.sato@meridianbank.example
+      volunteer_name: Hana Sato
+      utm_source: conference
+      task_ranking: [Synthesis, Sharing findings, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: fair, video_calls: poor, note_taking: good }
+      company_street: 'Prinsengracht 220'
+      company_city: Amsterdam
+      company_country: Netherlands
+  - key: r08
+    fields:
+      role: Product manager
+      team_size: '21–100'
+      research_frequency: 4
+      methods: [Surveys, Analytics, Interviews]
+      satisfaction: 3
+      likely_to_recommend: 7
+      join_panel: false
+      may_contact: false
+      last_study: '2026-08-19'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: community
+      task_ranking: [Recruiting, Synthesis, Scheduling, Sharing findings]
+      tools_rating: { recruiting_panel: good, video_calls: fair, note_taking: poor }
+  - key: r09
+    fields:
+      role: Product designer
+      team_size: '1–5'
+      research_frequency: 3
+      methods: [Usability tests]
+      biggest_pain: 'Knowing when we have talked to enough people.'
+      satisfaction: 4
+      likely_to_recommend: 9
+      join_panel: false
+      may_contact: false
+      last_study: '2026-09-30'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: newsletter
+  - key: r10
+    fields:
+      role: Engineer
+      team_size: '6–20'
+      research_frequency: 1
+      methods: [Analytics]
+      satisfaction: 2
+      likely_to_recommend: 3
+      join_panel: false
+      may_contact: true
+      last_study: '2026-03-11'
+      interview_setting: Office
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: newsletter
+      task_ranking: [Scheduling, Recruiting, Sharing findings, Synthesis]
+      tools_rating: { recruiting_panel: fair, video_calls: poor, note_taking: good }
+  - key: r11
+    fields:
+      role: Founder
+      team_size: '6–20'
+      research_frequency: 5
+      methods: [Interviews, Surveys]
+      biggest_pain: 'Turning ten interviews into one decision.'
+      satisfaction: 5
+      likely_to_recommend: 10
+      join_panel: true
+      may_contact: true
+      last_study: '2026-10-14'
+      interview_setting: Field
+      segment: Occasional researcher
+      interview_priority: 1
+      email: luca.ferri@oakpath.example
+      volunteer_name: Luca Ferri
+      utm_source: conference
+      task_ranking: [Synthesis, Sharing findings, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: good, video_calls: fair, note_taking: poor }
+      company_street: 'Torstraße 88'
+      company_city: Berlin
+      company_country: Germany
+  - key: r12
+    fields:
+      role: Other
+      team_size: '1–5'
+      research_frequency: 2
+      methods: [Surveys]
+      satisfaction: 3
+      likely_to_recommend: 6
+      join_panel: false
+      may_contact: false
+      last_study: '2026-07-07'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: community
+      task_ranking: [Recruiting, Synthesis, Scheduling, Sharing findings]
+      tools_rating: { recruiting_panel: poor, video_calls: good, note_taking: fair }
+  - key: r13
+    fields:
+      role: UX researcher
+      team_size: '6–20'
+      research_frequency: 6
+      methods: [Interviews, Usability tests]
+      biggest_pain: 'Budget for incentives.'
+      satisfaction: 4
+      likely_to_recommend: 8
+      join_panel: true
+      may_contact: true
+      last_study: '2026-11-05'
+      interview_setting: Lab
+      segment: Heavy researcher
+      interview_priority: 2
+      email: priya.nair@fieldnote.example
+      volunteer_name: Priya Nair
+      utm_source: newsletter
+      task_ranking: [Sharing findings, Synthesis, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: fair, video_calls: poor, note_taking: good }
+      company_street: 'Via Tortona 15'
+      company_city: Milan
+      company_country: Italy
+  - key: r14
+    fields:
+      role: Product manager
+      team_size: 'More than 100'
+      research_frequency: 5
+      methods: [Analytics, Surveys]
+      biggest_pain: 'Survey answers nobody acts on.'
+      satisfaction: 3
+      likely_to_recommend: 6
+      join_panel: false
+      may_contact: false
+      last_study: '2026-10-09'
+      interview_setting: Remote
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: conference
+  - key: r15
+    fields:
+      role: Product designer
+      team_size: '21–100'
+      research_frequency: 4
+      methods: [Interviews, Surveys]
+      satisfaction: 4
+      likely_to_recommend: 9
+      join_panel: false
+      may_contact: false
+      last_study: '2026-09-22'
+      interview_setting: Office
+      segment: Occasional researcher
+      interview_priority: 0
+      utm_source: community
+      task_ranking: [Synthesis, Sharing findings, Recruiting, Scheduling]
+      tools_rating: { recruiting_panel: poor, video_calls: good, note_taking: fair }

@@ -184,7 +184,9 @@ function formattedCell(
             durationUnit,
             now: new Date(),
           })
-  const composed = [formatClassOf(format), conditionalClass].filter(Boolean).join(' ')
+  const composed = [formatClassOf(format, conditionalClass !== ''), conditionalClass]
+    .filter(Boolean)
+    .join(' ')
   // A relative reading carries its instant and its absolute moment (`time`).
   const stamp = relativeStampOf(value, format, locale, timeZone)
   return wrapWithClass(

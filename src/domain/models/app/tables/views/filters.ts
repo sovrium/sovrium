@@ -59,7 +59,7 @@ export const ViewFilterConditionSchema = Schema.Struct({
     // Schema; the `UndefinedOr` wrapper carries them instead.
     Schema.UndefinedOr(Schema.Unknown).annotate({
       description:
-        'Value compared against, when the operator needs one. `isEmpty` and `isNotEmpty` need none; `in` and `notIn` take a list.',
+        'Value compared against, when the operator needs one. `isEmpty` and `isNotEmpty` need none; `in` and `notIn` take a list. A relative date (`$today`, `$today+7d`, `$startOfMonth`, `$now-1h`) is resolved each time the view is read.',
     })
   ),
 }).pipe(

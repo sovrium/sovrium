@@ -85,7 +85,7 @@ import { judgeAgentTriggers } from '@/presentation/api/agents/agent-trigger-guar
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
-import { resolveUserPrincipal } from './chat-read-scope'
+import { resolveUserPrincipal, signedOutReader } from './chat-read-scope'
 import { withChatTurnReads } from './chat-reader-rows'
 import { filterHitsThroughReadGate, filterServableHits } from './rag-search-read-gate'
 import { providerNotConfigured, searchRateLimited } from './rag-search-refusals'
@@ -187,9 +187,11 @@ const handleStatus = (c: Context, app: App | undefined): Promise<Response> =>
  * gone is dropped.
  *
  * Tier 2 rides the same gate: a table chunk is kept only when the caller may
- * read every field it records. With no `auth` there is no caller to judge, but
- * a chunk that records no fields, or names a table or field the config no
- * longer declares, is still never served ({@link filterServableHits}).
+ * read every field it records. With no `auth` every caller is a visitor with
+ * no session, judged by the same gate ({@link signedOutReader}). With no app
+ * at all there is no caller to judge, but a chunk that records no fields, or
+ * names a table or field the config no longer declares, is still never served
+ * ({@link filterServableHits}).
  */
 const filterResultsByReadAccess = <
   T extends {
@@ -201,9 +203,12 @@ const filterResultsByReadAccess = <
   app: App | undefined,
   results: readonly T[]
 ) => {
-  if (app?.auth === undefined) return Effect.succeed(filterServableHits(app, results))
+  if (app === undefined) return Effect.succeed(filterServableHits(app, results))
+  if (app.auth === undefined) {
+    return filterHitsThroughReadGate({ app, reader: signedOutReader(), results })
+  }
   if (getSessionContext(c)?.userId === undefined) return Effect.succeed<readonly T[]>([])
-  return Effect.flatMap(resolveUserPrincipal(c), ({ reader }) =>
+  return Effect.flatMap(resolveUserPrincipal(c, app), ({ reader }) =>
     filterHitsThroughReadGate({ app, reader, results })
   )
 }
@@ -293,7 +298,7 @@ const authorizeRebuild = (c: Context, app: App | undefined) =>
         401
       )
     }
-    const role = yield* getUserRole(session.userId).pipe(
+    const role = yield* getUserRole(session.userId, app).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => logError('[ai-rag] reading the rebuild caller role failed', cause))
       ),

@@ -1,0 +1,72 @@
+# Every task as a table: open ones first, then every task, by project, or
+# your own from the Views switcher. It works like a spreadsheet: click a cell
+# to put the cursor on it, move with the arrow keys, double-click to edit.
+# Clicking a task's title opens it in the drawer, with its sub-tasks.
+name: tasks
+path: /tasks
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Tasks · Larkspur Labs
+  description: Every task, who does it and by when.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: tasks-toolbar
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                dataSource:
+                  table: tasks
+                  bindTo: tasks-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Task, frozen: true }
+                  - { field: mark_done, label: Finish }
+                  - { field: task_id, label: ID }
+                  - { field: status, label: Status, editable: true }
+                  - { field: assignee, label: Assignee, editable: true }
+                  - { field: due_date, label: Due, format: short-date, editable: true }
+                  - { field: priority, label: Priority, editable: true }
+                  - { field: tags, label: Tags, editable: true }
+                  - { field: blocked, label: Blocked, editable: true }
+                  - { field: estimate_hours, label: Hours, editable: true }
+                  - { field: project, label: Project, editable: true }
+                  - { field: sprint, label: Sprint, editable: true }
+                  - { field: last_edited, label: Last edited, format: relative-time }
+                  - { field: last_edited_by, label: Last edited by }
+                  - { field: ref, label: Number, visible: hidden }
+                summary:
+                  - { field: title, function: count, label: Tasks }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: tasks-record
+                emptyMessage: No tasks yet.
+                emptyDescription: Add one with New task, or open a project and give it its first step.
+                noMatchMessage: No tasks match these filters.
+              - $ref: ./_tasks-record.yaml

@@ -273,11 +273,12 @@ export const TYPE_HELPERS = [
  *
  * `pageBreak`, `image` and `qrcode` emit markup suited to the render target
  * (HTML, SVG, email or Word) rather than one fixed string. `t` reads
- * `languages.translations` in the step's locale. The list grouping helper
+ * `languages.translations` in the step's locale. `formQuestion` draws a form's
+ * first question, in an email only. The list grouping helper
  * these templates lean on, `chunk list n [pad=true]`, is a plain collection
  * operation and is declared in `COLLECTION_HELPERS`.
  */
-export const DOCUMENT_HELPERS = ['pageBreak', 'image', 'qrcode', 't'] as const
+export const DOCUMENT_HELPERS = ['pageBreak', 'image', 'qrcode', 't', 'formQuestion'] as const
 
 /** All available template helper names */
 export const ALL_HELPERS = [

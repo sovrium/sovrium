@@ -16,137 +16,23 @@ import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { aggregateSourceOf, type AggregateSource } from './lookup-aggregate-source'
 import {
-  generateReverseLookupExpression,
-  generateManyToManyLookupExpression,
-  generateForwardLookupExpression,
-} from './lookup-expressions'
-import {
   isCountField,
   isLookupField,
   isRollupField,
   type LookupFieldInput,
 } from './lookup-field-kinds'
-import { readThroughSelfLookup } from './lookup-self-read'
+import { generateLookupExpression, hasRelatedTable, relationFor } from './lookup-link-expression'
 import {
   compileRelationalFilter,
   relatedAliasOf,
-  relationNameOf,
   mapAggregationToSql,
   getDefaultValueForAggregation,
 } from './lookup-view-helpers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
+import type { readsOnlyStoredColumns } from '@/domain/models/app/tables/lookup-cycle-validation'
 import type { ViewFilterNode } from '@/domain/models/app/tables/views/filters'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-
-/**
- * The relation a view body reads for a related table.
- *
- * A table's VIEW carries its computed columns and has the table's own name;
- * its stored rows live in `<name>_base`. A view that read ITSELF — a lookup
- * through a relationship to its own table, an org chart's manager — is
- * circularly defined (SQLite refuses it, PostgreSQL cannot create it), so a
- * self-reference reads the base table: the related row's stored columns are
- * all a lookup through it reads. Every other related table is read through
- * its view, as before.
- */
-const relationFor = (relatedTable: string, currentTable: string): string =>
-  sanitizeTableName(relatedTable) === sanitizeTableName(currentTable)
-    ? quoteSqlIdentifier(`${sanitizeTableName(relatedTable)}_base`)
-    : relationNameOf(relatedTable)
-
-/** Check if relationship field is many-to-many with valid related table */
-const isManyToMany = (field: Fields[number]): field is Fields[number] & { relatedTable: string } =>
-  'relationType' in field &&
-  field.relationType === 'many-to-many' &&
-  'relatedTable' in field &&
-  typeof field.relatedTable === 'string'
-
-/** Check if relationship field has valid related table */
-const hasRelatedTable = (
-  field: Fields[number]
-): field is Fields[number] & { relatedTable: string } =>
-  'relatedTable' in field && typeof field.relatedTable === 'string'
-
-/** The table holding a relationship field that points back at this one (a reverse lookup's key). */
-const findReverseLookupTable = (
-  relationshipField: string,
-  currentTableName: string,
-  allTables: readonly Table[]
-): string | undefined => {
-  const match = allTables
-    .filter((table) => sanitizeTableName(table.name) !== currentTableName)
-    .find((table) =>
-      table.fields.some((f) => f.name === relationshipField && f.type === 'relationship')
-    )
-  return match ? sanitizeTableName(match.name) : undefined
-}
-
-type LookupContext = {
-  readonly dialect: DatabaseDialect
-  readonly tableAlias: string
-  readonly allFields: readonly Fields[number][]
-  readonly actualTableName: string
-  readonly allTables: readonly Table[]
-}
-
-/** Generate lookup column expression for forward, reverse, and many-to-many lookups */
-const generateLookupExpression = (
-  lookupField: LookupFieldInput,
-  context: LookupContext
-): string => {
-  const { allFields, actualTableName, allTables } = context
-  const { name: lookupName, relationshipField, relatedField, filters } = lookupField
-  const relationshipFieldDef = allFields.find((f) => f.name === relationshipField)
-
-  // Reverse lookup (relationship field not in current table)
-  if (!relationshipFieldDef || relationshipFieldDef.type !== 'relationship') {
-    const relatedTable =
-      findReverseLookupTable(relationshipField, actualTableName, allTables) ?? actualTableName
-    return generateReverseLookupExpression({
-      lookupName,
-      relationshipField,
-      relatedField,
-      relatedTable,
-      filters,
-      ...context,
-    })
-  }
-
-  // Many-to-many lookup (via junction table)
-  if (isManyToMany(relationshipFieldDef)) {
-    return generateManyToManyLookupExpression({
-      lookupName,
-      relatedTable: relationshipFieldDef.relatedTable,
-      relationshipField,
-      relatedRelation: relationFor(relationshipFieldDef.relatedTable, actualTableName),
-      relatedField,
-      filters,
-      ...context,
-    })
-  }
-
-  // Forward lookup (many-to-one)
-  if (hasRelatedTable(relationshipFieldDef)) {
-    const throughSelf = readThroughSelfLookup(lookupField, relationshipFieldDef.relatedTable, {
-      actualTableName,
-      allFields,
-    })
-    if (throughSelf !== undefined) return throughSelf
-    return generateForwardLookupExpression({
-      lookupName,
-      relationshipField,
-      relatedTable: relationshipFieldDef.relatedTable,
-      relatedRelation: relationFor(relationshipFieldDef.relatedTable, actualTableName),
-      relatedField,
-      filters,
-      ...context,
-    })
-  }
-
-  // Fallback: NULL if relationship is invalid
-  return `NULL AS ${lookupName}`
-}
 
 /**
  * Inputs a `rollup` / `count` expression needs beyond its own field definition.
@@ -173,7 +59,8 @@ interface ComputedFieldContext {
 const computedSourceOf = (
   computedFieldName: string,
   relationshipField: string,
-  context: ComputedFieldContext
+  context: ComputedFieldContext,
+  field?: Parameters<typeof readsOnlyStoredColumns>[0]
 ):
   | { readonly relatedTable: string; readonly alias: string; readonly source: AggregateSource }
   | undefined => {
@@ -186,7 +73,11 @@ const computedSourceOf = (
     relationshipFieldDef: def as Readonly<Record<string, unknown>>,
     relationshipFieldName: relationshipField,
     relatedTable,
-    relatedRelation: relationFor(relatedTable, parentTableName),
+    relatedRelation: relationFor(
+      relatedTable,
+      parentTableName,
+      field === undefined ? undefined : { field, allTables: context.allTables }
+    ),
     alias,
     computedFieldName,
     tableAlias: context.tableAlias,
@@ -211,7 +102,7 @@ const generateRollupExpression = (
 ): string => {
   const { name: rollupName, relationshipField, relatedField, aggregation, filters } = rollupField
   const defaultValue = getDefaultValueForAggregation(context.dialect, aggregation)
-  const computed = computedSourceOf(rollupName, relationshipField, context)
+  const computed = computedSourceOf(rollupName, relationshipField, context, rollupField)
   if (computed === undefined) return `${defaultValue} AS ${rollupName}`
   const { relatedTable, alias, source } = computed
 
@@ -258,7 +149,7 @@ const generateCountExpression = (
 ): string => {
   const { name: countName, relationshipField, filters } = countField
   // A count must reference a valid relationship field of the same table.
-  const computed = computedSourceOf(countName, relationshipField, context)
+  const computed = computedSourceOf(countName, relationshipField, context, countField)
   if (computed === undefined) return `0 AS ${countName}`
   const { relatedTable, alias, source } = computed
 
@@ -290,12 +181,14 @@ const generateCountExpression = (
 }
 
 /**
- * Build JOIN clauses for forward lookups (many-to-one only, not many-to-many)
+ * Build JOIN clauses for forward lookups (a link to ONE record: neither
+ * many-to-many nor one-to-many, whose keys this table does not hold)
  */
 export const buildForwardLookupJoins = (
   lookupFields: readonly LookupFieldInput[],
   allFields: readonly Fields[number][],
-  currentTable: string
+  currentTable: string,
+  allTables: readonly Table[] = []
 ): string => {
   const forwardLookups = lookupFields.filter((field) => {
     const relationshipFieldDef = allFields.find((f) => f.name === field.relationshipField)
@@ -304,7 +197,8 @@ export const buildForwardLookupJoins = (
       relationshipFieldDef.type === 'relationship' &&
       'relatedTable' in relationshipFieldDef &&
       'relationType' in relationshipFieldDef &&
-      relationshipFieldDef.relationType !== 'many-to-many'
+      relationshipFieldDef.relationType !== 'many-to-many' &&
+      relationshipFieldDef.relationType !== 'one-to-many'
     )
   })
 
@@ -318,7 +212,7 @@ export const buildForwardLookupJoins = (
       const alias = relatedAliasOf(relatedTable, field.name)
       // A linked record in the trash contributes nothing through a link to ONE
       // record either, as through a link to many (`lookup-expressions.ts`).
-      return `LEFT JOIN ${relationFor(relatedTable, currentTable)} AS ${alias} ON ${alias}.id = base.${field.relationshipField} AND ${alias}.deleted_at IS NULL`
+      return `LEFT JOIN ${relationFor(relatedTable, currentTable, { field, allTables })} AS ${alias} ON ${alias}.id = base.${field.relationshipField} AND ${alias}.deleted_at IS NULL`
     })
     .filter((join) => join !== '')
     .join('\n  ')
@@ -340,6 +234,7 @@ export const buildComputedSelectClause = (
     tableAlias: 'base',
     allFields: table.fields,
     actualTableName: sanitizeTableName(table.name),
+    parentTableName: table.name,
     allTables,
   } as const
   const computedContext = {

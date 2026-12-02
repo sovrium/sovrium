@@ -1,0 +1,14 @@
+# The studio's file server, reached over its own SSH server. The account
+# signs in with a key, and the server is recognised by its host key
+# fingerprint before anything is sent (`ssh-keyscan -t ed25519 <host> |
+# ssh-keygen -lf -` prints it). Every value is the operator's: set them in the
+# environment. Give the account only what its one command needs.
+name: studio-files
+label: Studio file server
+description: The studio's file server, where open-project-folders opens each new client's folder.
+type: ssh
+props:
+  host: $env.STUDIO_FILES_HOST
+  username: $env.STUDIO_FILES_USER
+  privateKey: $env.STUDIO_FILES_KEY
+  hostKeyFingerprint: $env.STUDIO_FILES_FINGERPRINT

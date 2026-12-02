@@ -1,0 +1,61 @@
+# What the clinic's site loads and keeps, linked from the cookie notice.
+# Written for the patient: the intake and the booking load no tracker; the
+# call-back form loads Google Analytics only once she accepts it; the app's
+# own visit counts set no cookie. Adapt it to your practice before going live.
+name: privacy
+path: /privacy
+meta:
+  title: Privacy · Brightwell Clinic
+  description: What Brightwell Clinic's forms load and keep, and how to change your choice.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 px-5 py-10 text-foreground
+    children:
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold tracking-tight
+        content: Privacy at Brightwell Clinic
+      - type: text
+        element: h2
+        props:
+          className: text-base font-semibold
+        content: Your intake
+      - type: text
+        element: p
+        props:
+          className: max-w-prose text-sm
+        content: Your answers are kept in the clinic's own database. Your clinical answers are read by your practitioner and the practice manager only; the front desk reads your name, how to reach you and your appointments. The intake, the booking form and this page load nothing from any other company.
+      - type: text
+        element: h2
+        props:
+          className: text-base font-semibold
+        content: Google Analytics, on the call-back form only
+      - type: text
+        element: p
+        props:
+          className: max-w-prose text-sm
+        content: The short form at /forms/quick-intake can load Google Analytics, which counts visits to it and the requests sent, never your answers. It loads only after you choose Accept all in the cookie notice, and never if you refuse. To change your choice, clear this site's cookies in your browser and open the form again.
+      - type: text
+        element: h2
+        props:
+          className: text-base font-semibold
+        content: The clinic's own counts
+      - type: text
+        element: p
+        props:
+          className: max-w-prose text-sm
+        content: The clinic counts how often its pages are opened and its forms sent, and on which kind of device, in its own database, with no cookie and nothing sent elsewhere.
+      - type: text
+        element: p
+        props:
+          className: max-w-prose text-sm text-muted-foreground
+        content: Questions about your data? Write to the practice manager at manager@brightwell.example.
+      - type: link
+        props:
+          href: /forms/patient-intake
+          className: self-start text-sm font-medium text-primary underline underline-offset-4
+        content: Back to the intake

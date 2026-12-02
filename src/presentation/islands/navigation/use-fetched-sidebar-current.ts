@@ -7,8 +7,8 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
-  normalizeSidebarPath,
   sidebarEntryMatches,
+  sidebarEntrySpecificity as specificity,
 } from '@/domain/models/app/pages/sidebar-active-match'
 import { setSidebarEntryMark } from './sidebar-entry-mark'
 import { currentSidebarAddress, subscribeSidebarNavigation } from './sidebar-navigation-signal'
@@ -31,9 +31,6 @@ import type { ProjectedEntry } from './sidebar-entry-projection'
  * Entries inside an authored disclosure are React-owned and left alone, as the
  * client tracker leaves them.
  */
-
-/** A path's length once normalised: how specific an entry's destination is. */
-const specificity = (href: string): number => normalizeSidebarPath(href).length
 
 /** The server-rendered entries of the sidebar around `host`, outside it. */
 function authoredEntries(host: HTMLElement): readonly HTMLAnchorElement[] {

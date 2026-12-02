@@ -10,6 +10,7 @@ import { redactEmailAddresses } from '@/domain/kernel/sanitize/email-redaction'
 import { parseEmailTransport } from '@/domain/models/process-env/email-transport'
 import { isEmailConfigured } from '@/infrastructure/process/env'
 import { sendThroughEmailApi, type EmailApiTransport } from './email-api-transport'
+import { withoutGuestRecipients } from './guest-recipient-guard'
 import { getTransporter, getDefaultFrom, type SendMailOptions } from './nodemailer'
 import { reportUndeliverableMessage } from './undeliverable-message'
 
@@ -30,6 +31,9 @@ export class EmailConnectionError extends Data.TaggedError('EmailConnectionError
  * Synthetic message id returned when email is disabled (no SMTP configured).
  */
 const EMAIL_DISABLED_MESSAGE_ID = 'noop:email-disabled'
+
+/** The id a message gets when every recipient was a guest account's placeholder. */
+const GUEST_NOT_MAILED_MESSAGE_ID = 'noop:guest-account'
 
 /**
  * Total budget for one SMTP send, across every phase (standing rule E6).
@@ -81,7 +85,17 @@ class SmtpSendTimeoutError extends Data.TaggedError('SmtpSendTimeoutError')<{
  * accepted by the relay, and the caller cannot tell a lost response from a
  * lost request — so a retry is a second email in the recipient's inbox.
  */
-const deliver = (options: Readonly<SendMailOptions>): Effect.Effect<string, unknown> =>
+const deliver = (options: Readonly<SendMailOptions>): Effect.Effect<string, unknown> => {
+  // A guest account's placeholder is never mailed; a message left with nobody
+  // to reach is not sent (`guest-recipient-guard.ts`).
+  const reachable = withoutGuestRecipients(options)
+  return reachable === undefined
+    ? Effect.succeed(GUEST_NOT_MAILED_MESSAGE_ID)
+    : deliverTo(reachable)
+}
+
+/** {@link deliver}, once the recipients are ones a message may reach. */
+const deliverTo = (options: Readonly<SendMailOptions>): Effect.Effect<string, unknown> =>
   // The road is resolved INSIDE the effect, so a throw while reading the
   // configuration fails the send (an `EmailError` at the port) instead of
   // escaping as a defect.
@@ -122,10 +136,18 @@ const resolveRoad = (options: Readonly<SendMailOptions>): DeliveryRoad => {
 /**
  * One SMTP send under the total budget. The transport's rejection stays on the
  * error channel VERBATIM; only the timeout path substitutes an error of its own.
+ *
+ * A send that runs out its budget is STOPPED, not just abandoned: the timeout
+ * interrupts the send, which aborts the signal handed to `sendMail`, and the
+ * SMTP transport (not pooled) closes its connection on that signal. Without it
+ * the caller saw a failure while the exchange carried on in the background and
+ * could still deliver the message later, after its sender had been told it
+ * failed. `timeoutMs` is a seam for the unit test; callers take the default.
  */
-const sendThroughSmtp = (
-  transporter: SmtpTransporter,
-  options: Readonly<SendMailOptions>
+export const sendThroughSmtp = (
+  transporter: Pick<SmtpTransporter, 'sendMail'>,
+  options: Readonly<SendMailOptions>,
+  timeoutMs: number = SMTP_SEND_TIMEOUT_MS
 ): Effect.Effect<string, unknown> =>
   Effect.timeoutOrElse(
     // Deliberate `unknown` on the error channel: the transport's own rejection
@@ -133,16 +155,16 @@ const sendThroughSmtp = (
     // `catch` site reads `.message` off it.
     // @effect-diagnostics-next-line unknownInEffectCatch:off -- the error channel here is the peer's value, not one of ours
     Effect.tryPromise({
-      try: () => transporter.sendMail(options),
+      try: (signal) => transporter.sendMail({ ...options, signal }),
       catch: (cause: unknown) => cause,
     }),
     {
-      duration: Duration.millis(SMTP_SEND_TIMEOUT_MS),
+      duration: Duration.millis(timeoutMs),
       orElse: () =>
         Effect.fail(
           new SmtpSendTimeoutError({
-            timeoutMs: SMTP_SEND_TIMEOUT_MS,
-            message: `SMTP send made no progress within ${String(SMTP_SEND_TIMEOUT_MS)}ms and was abandoned`,
+            timeoutMs,
+            message: `SMTP send made no progress within ${String(timeoutMs)}ms and was stopped`,
           })
         ),
     }

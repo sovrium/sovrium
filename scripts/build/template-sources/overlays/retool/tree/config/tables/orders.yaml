@@ -1,0 +1,190 @@
+# The orders: one record per sale, for one customer. Cost and margin are
+# read by ops and admins only, so a viewer opening the same order sees the
+# total and the status, and no column, filter or export shows them the rest.
+id: 2
+name: orders
+label: '$t:ui.order'
+labelPlural: '$t:ui.orders'
+fields:
+  - id: 1
+    name: reference
+    label: '$t:ui.order'
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: customer
+    label: '$t:ui.customer'
+    type: relationship
+    relatedTable: customers
+    relationType: many-to-one
+    # What a person sees instead of the key, and what the picker searches on.
+    displayField: name
+    required: true
+  - id: 3
+    name: total
+    label: '$t:ui.total'
+    type: currency
+    currency: EUR
+    precision: 2
+    required: true
+  - id: 4
+    name: cost
+    label: '$t:ui.cost'
+    type: currency
+    currency: EUR
+    precision: 2
+  - id: 5
+    name: margin
+    label: '$t:ui.margin'
+    type: formula
+    formula: 'total - cost'
+    resultType: number
+    format: currency
+    currency: EUR
+    precision: 2
+  - id: 6
+    name: status
+    label: '$t:ui.status'
+    type: single-select
+    required: true
+    options:
+      - { value: Paid, label: '$t:ui.opt-paid', color: '#2F6F57' }
+      - { value: Shipped, label: '$t:ui.opt-shipped', color: '#3F5E8C' }
+      - { value: Refunded, label: '$t:ui.opt-refunded', color: '#A15C07' }
+      - { value: Cancelled, label: '$t:ui.opt-cancelled', color: '#7A7F8C' }
+    default: Paid
+  - id: 7
+    name: placed_at
+    label: '$t:ui.placed'
+    type: datetime
+    # Left empty, the order is stamped with the moment it was saved by the
+    # stamp-placed workflow, so a new order always has a real date and time.
+  - id: 9
+    name: notes
+    label: '$t:ui.notes'
+    type: long-text
+  # How many pieces leave the warehouse: a whole number, never 2.5.
+  - id: 10
+    name: pieces
+    label: '$t:ui.pieces'
+    type: integer
+    min: 1
+  # Delivered and assembled on site by the delivery crew.
+  - id: 11
+    name: white_glove
+    label: '$t:ui.white-glove-delivery'
+    type: checkbox
+  # The lines of the order as the storefront sent them: sku, name, quantity.
+  - id: 12
+    name: line_items
+    label: '$t:ui.line-items'
+    type: json
+  # The day the van leaves, and the day the customer receives it: the two
+  # ends of the bar on the deliveries timeline.
+  - id: 14
+    name: dispatched_on
+    label: '$t:ui.dispatched'
+    type: date
+  - id: 15
+    name: delivery_date
+    label: '$t:ui.delivery'
+    type: date
+  - id: 16
+    name: tracking_number
+    label: '$t:ui.tracking-number'
+    type: single-line-text
+  # What the carrier last said about the order, written by Track shipment and
+  # Ask the carrier, so the person who asked reads it on the order itself.
+  - id: 20
+    name: carrier_status
+    label: '$t:ui.carrier-status'
+    type: long-text
+  # The photo the driver takes at the door, kept in the documents bucket.
+  - id: 17
+    name: delivery_photo
+    label: '$t:ui.delivery-photo'
+    type: single-attachment
+    bucket: documents
+    allowedFileTypes: [image/avif, image/webp, image/png, image/jpeg]
+  # Signed by the person who received the delivery, on the order's
+  # signature page (a phone held out at the door).
+  - id: 18
+    name: delivery_signature
+    label: '$t:ui.delivery-signature'
+    type: signature
+    bucket: documents
+  # The invoice, a PDF the make-invoice workflow files on the order.
+  - id: 19
+    name: invoice
+    label: '$t:ui.invoice'
+    type: single-attachment
+    bucket: documents
+    allowedFileTypes: [application/pdf]
+
+views:
+  - id: orders_all
+    name: All orders
+    isDefault: true
+    sorts:
+      - { field: placed_at, direction: desc }
+  - id: orders_refunded
+    name: Refunded
+    filters:
+      and:
+        - { field: status, operator: equals, value: Refunded }
+    sorts:
+      - { field: placed_at, direction: desc }
+  # The orders still to ship, paid and not yet on a van, declared once: the
+  # grid's To ship tab, the deliveries calendar and the API all read this one
+  # view.
+  - id: open_orders
+    name: To ship
+    filters:
+      and:
+        - { field: status, operator: equals, value: Paid }
+    sorts:
+      - { field: delivery_date, direction: asc }
+  - id: orders_by_status
+    name: By status
+    sorts:
+      - { field: placed_at, direction: desc }
+    groupBy:
+      field: status
+
+# A customer contact reads only her own company's rows; the team is exempt
+# and reads them all.
+rowLevelPermissions:
+  read:
+    when:
+      field: customer.contacts
+      operator: contains
+      value: $currentUser.id
+    exemptRoles: [admin, finance, ops, viewer]
+
+permissions:
+  read: authenticated
+  create: [admin, finance, ops]
+  update: [admin, finance, ops]
+  delete: [admin]
+  # What the shop paid and what it kept stay with the people who price.
+  fields:
+    - field: cost
+      read: [admin, finance, ops]
+      write: [admin]
+    - field: margin
+      read: [admin, finance, ops]
+    # What the team writes on an order stays with the team: the portal never
+    # shows it, so a customer contact's reads never carry it either.
+    - field: notes
+      read: [admin, finance, ops, viewer]
+    - field: carrier_status
+      read: [admin, finance, ops, viewer]
+      write: [admin, ops]
+
+# Readable by the support desk's assistant and, once MCP_ENABLED is set, by
+# the team's own AI client over MCP. Read only: nothing is written that way.
+aiAccess:
+  description: >-
+    The orders: customer, total, status, delivery day and tracking number. Use this when someone asks where an order is, what a customer ordered, or what ships this week.
+  operations: [list, read]

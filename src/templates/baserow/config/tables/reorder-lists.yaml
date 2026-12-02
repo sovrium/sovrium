@@ -1,0 +1,42 @@
+# The reorder lists the operations lead sends to the suppliers. Each one is
+# written by config/automations/reorder-list.yaml from the products under
+# their reorder level, at the moment it was asked for.
+id: 7
+name: reorder_lists
+label: Reorder list
+labelPlural: Reorder lists
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: products
+    label: Products to reorder
+    type: long-text
+  - id: 3
+    name: product_count
+    label: Products
+    type: integer
+  - id: 4
+    name: units_short
+    label: Units short
+    type: integer
+  - id: 5
+    name: written_at
+    label: Written
+    type: created-at
+
+views:
+  - id: all_lists
+    name: Latest first
+    isDefault: true
+    sorts:
+      - { field: written_at, direction: desc }
+
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]

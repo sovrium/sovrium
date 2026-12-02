@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 
 /**
@@ -22,15 +23,16 @@ export interface UserJoinRow {
 /**
  * Extract user metadata from a LEFT JOIN row
  *
- * Returns undefined when required fields (userId, userName, userEmail) are missing,
- * which happens when the LEFT JOIN finds no matching user.
+ * Returns undefined when required fields (userId, userName) are missing, which
+ * happens when the LEFT JOIN finds no matching user. An account without an
+ * address (a guest's, one made by phone) reads with an empty `email`.
  */
 export function extractUserFromRow(row: UserJoinRow): UserMetadataWithOptionalImage | undefined {
   if (row.userId && row.userName && row.userEmail) {
     return {
       id: row.userId,
       name: row.userName,
-      email: row.userEmail,
+      email: readableAddress(row.userEmail) ?? '',
       image: row.userImage ?? undefined,
     }
   }

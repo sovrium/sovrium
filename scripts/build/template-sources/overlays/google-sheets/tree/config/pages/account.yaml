@@ -1,0 +1,76 @@
+# Each person's own page, reached from Account in the sidebar: she turns
+# two-step sign-in on or off for herself, with nobody else's help.
+name: account
+path: /account
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Your account · Harbourline Studio
+  description: Turn two-step verification on or off for your own account.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Your account
+          - type: container
+            element: section
+            props:
+              aria-label: Two-step verification
+              className: flex w-full max-w-xl flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: Two-step verification
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Two-step verification is on. Each sign-in asks for a code from your authenticator app after your password.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                action:
+                  type: auth
+                  method: disableTwoFactor
+                  submitLabel: Turn off two-step verification
+                  onSuccess: { navigate: /account }
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Two-step verification is off. Turn it on to be asked for a code from an authenticator app after your password, so a stolen password alone opens nothing.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                action:
+                  type: auth
+                  method: enableTwoFactor
+                  submitLabel: Turn on two-step verification
+                  onSuccess: { navigate: /account }

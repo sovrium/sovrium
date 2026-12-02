@@ -26,9 +26,9 @@ import { useRecordsQuery, type RecordsDataSource } from '../hooks/use-records-qu
 import { TreeItem } from './tree-item'
 import { useTreeKeyboard } from './use-tree-keyboard'
 import { useTreeState } from './use-tree-state'
+import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 import type { TreeConfig } from './tree-model'
 import type { TreeSelect } from './tree-select'
-import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 
 interface TreeIslandProps extends TreeConfig {
   readonly dataSource?: RecordsDataSource

@@ -6,8 +6,18 @@
  */
 
 import { Context } from 'effect'
+import type { ReadAnsweredForms } from '@/application/ports/repositories/forms/form-submission-repository'
+import type { DataSourceQueryOptions } from '@/application/ports/repositories/tables/data-source-repository'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
+import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
+import type { ReadOutsideRows } from '@/application/ports/services/outside-rows-reader'
+import type {
+  PlannedReadMade,
+  ReadEndpointAnswer,
+  ReadEndpointPage,
+} from '@/application/ports/services/page-endpoint-reads'
+import type { PageAnswerRequests } from '@/application/ports/services/page-regions'
 import type { SpecimenSeed } from '@/application/ports/services/specimen-seed'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -16,12 +26,12 @@ import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
 import type { SigningPage } from '@/domain/models/app/signatures/signing-page-service'
 import type { CallerFieldReader } from '@/domain/models/app/tables/field-read-filter-service'
+import type { RowRuleReader } from '@/domain/models/app/tables/reader-row-rule-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type {
   RowGrants,
   RowReadAdmission,
 } from '@/domain/models/app/tables/row-read-admission-service'
-import type { RowRuleReader } from '@/domain/models/app/tables/visitor-row-rule-service'
 
 /** Result of rendering a page, including access control outcomes */
 export type PageRenderResult =
@@ -52,12 +62,10 @@ export type CallerTableView = {
         >
       }
     | undefined
-  /**
-   * When the read named one of the table's views: that view's definition as
-   * `GET /api/tables/:t/views/:v` answers her — its `fields` masked to those she
-   * may read — or `undefined` where that route refuses her.
-   */
-  readonly boundView?: { readonly fields?: readonly string[] } | undefined
+  /** The named view as `GET /api/tables/:t/views/:v` answers her (`fields` masked, `groupBy`
+   * withheld when she may not read a field it groups by), or `undefined` where it refuses her. */
+  readonly boundView?:
+    { readonly fields?: readonly string[]; readonly groupBy?: unknown } | undefined
   /**
    * `true` when the records list admits her no row (no field readable): the
    * table API answers her as a table that does not exist, and no grid is drawn.
@@ -106,20 +114,20 @@ export type LoadRowRuleContext = (
 ) => Promise<CurrentUserContext>
 
 /**
- * The rows of `tableName` the records list admits the caller holding `session`
- * (none: a visitor), and the grants that admit them — the list's own answer
- * (`readerRowsOf`), so a server-drawn list draws and counts exactly those rows.
+ * The rows of `tableName` the records list admits the caller holding `session` (none: a visitor),
+ * the grants admitting them, and `asRead`: stored rows as the records API serves them to her.
  */
 export type ReadReaderRows = (
   app: App,
   tableName: string,
   session: SessionInfo | undefined
-) => Promise<{ readonly admission: RowReadAdmission; readonly grants: RowGrants }>
+) => Promise<{ readonly admission: RowReadAdmission; readonly grants: RowGrants } & AsRead>
+type AsRead = { readonly asRead?: (rows: StoredRows) => Promise<StoredRows> }
+type StoredRows = readonly Readonly<Record<string, unknown>>[]
 
 /**
- * The lookups and counts of `tableName` a query must read as the records list
- * reads them for the caller holding `session` (none: a visitor): the list's own
- * masks (`lookupReadMasks`), so a server-drawn list keeps exactly her rows.
+ * The lookups and counts of `tableName` a query reads as the records list does for the caller
+ * holding `session` (none: a visitor): its masks, so a server-drawn list keeps exactly her rows.
  */
 export type ReadQueryMasks = (
   app: App,
@@ -144,10 +152,9 @@ export type SignFileUrl = (
 ) => Promise<string | undefined>
 
 /**
- * Read one page of rows of one table for the sitemap's record fan-out: the
- * named columns only, filtered by the collection page's own `filter`, live rows
- * only (`liveOnly`), in a stable order, at most `pageSize` rows. The caller has
- * already decided the table and its address field are anonymously readable.
+ * One page of rows of one table for the sitemap's record fan-out: the named
+ * columns, the collection's `filter`, live rows, a stable order, at most
+ * `pageSize` rows. The caller has decided the table is anonymously readable.
  */
 export type FetchSitemapRecords = (
   tableName: string,
@@ -158,16 +165,13 @@ export type FetchSitemapRecords = (
     readonly pageSize: number
     readonly page: number
     readonly liveOnly: true
-    /** The lookups and counts the filter names, read as her records list reads them. */
+    /** The filter's lookups and counts as her list reads them, and her read rule, in SQL. */
     readonly lookupMasks?: readonly LookupReadMask[]
+    readonly rowRule?: DataSourceQueryOptions['rowRule']
   }
 ) => Promise<readonly Readonly<Record<string, unknown>>[]>
 
-/**
- * Render the RSS feed at `feedPath` (default `/feed.xml`). `readQueryMasks`
- * reads the lookups and counts its collection filter names as a signed-out
- * reader's records list reads them; absent, the feed steers on stored values.
- */
+/** The RSS feed at `feedPath` (default `/feed.xml`); `readQueryMasks` steers it as a signed-out list. */
 export type RenderRssFeed = (
   app: App,
   baseUrl: string,
@@ -222,14 +226,8 @@ export class PageRenderer extends Context.Service<
         readonly session?: SessionInfo
         readonly cookies?: Readonly<Record<string, string>>
         /**
-         * Preview mode flag.
-         *
-         * When `true` AND the active session has an editorial role
-         * (`admin` or `editor`), `collection.filter` predicates are bypassed
-         * so unpublished/draft records can be previewed via their public
-         * collection-page URL. Anonymous visitors and non-editorial roles
-         * see the same 404 they would otherwise see — preview is a
-         * privileged opt-in, not a security boundary.
+         * Preview mode: with an editorial session (`admin`, `editor`), `collection.filter`
+         * is bypassed so a draft previews at its URL; anyone else sees the same 404.
          */
         readonly previewMode?: boolean
         /** A file's text under the app's public directory; absent, an `inlineSvg` falls back to `<img>`. */
@@ -264,19 +262,18 @@ export class PageRenderer extends Context.Service<
         /**
          * G3: the renderer's server-side rows reader — the only way
          * `page.redirectToFirst` can learn the first row of a list that is a
-         * READ ENDPOINT rather than a table.
-         *
-         * Optional, and its absence is INDISTINGUISHABLE from an empty
-         * collection: the resolver degrades to "no first row" and renders the
-         * page. That is correct for a caller with no request to borrow an
-         * identity from, and a silent trap for one that has a request and simply
-         * forgot to pass it — which is what happened to the mounted-app funnel
-         * for as long as this field was absent from the port.
+         * READ ENDPOINT rather than a table. Its absence is INDISTINGUISHABLE from
+         * an empty collection, so a funnel holding a request must pass it.
          */
         readonly fetchSystemRows?: (
           endpoint: string,
           rowsKey: string
         ) => Promise<readonly Record<string, unknown>[]>
+        readonly fetchSystemPage?: ReadEndpointPage // with the total: a view-bound list's first page
+        readonly fetchSystemAnswer?: ReadEndpointAnswer // a read's whole answer: a KPI's aggregate
+        readonly plannedReadMade?: PlannedReadMade // the planned reads it may draw from (`page-endpoint-reads.ts`)
+        readonly sections?: PageAnswerRequests['sections'] // sent in parts (`page-sections.ts`)
+        readonly regions?: PageAnswerRequests['regions'] // some regions alone (`page-regions.ts`)
         /**
          * The SINGLE-RECORD sibling, for a page-level `{ system }`
          * binding.
@@ -322,18 +319,21 @@ export class PageRenderer extends Context.Service<
          * every view and field the table declares and carries no permissions.
          */
         readonly readTableAsCaller?: ReadTableAsCaller
+        /** The rows of a table held in an outside database, as the records API answers this caller. */
+        readonly readOutsideRows?: ReadOutsideRows
         /** The records API's labels of a bound record: a person's name, a linked record's. */
         readonly readRecordLabels?: ReadRecordLabels
         /** The records API's row-rule context, for the rows a page judges in memory. */
         readonly loadRowRuleContext?: LoadRowRuleContext
         readonly readReadPosition?: ReadReadPosition // a conversation's New marker
+        readonly readAnsweredForms?: ReadAnsweredForms // an embed's "already answered" notice
         /** The rows the records list admits this caller, for every list a page draws. */
         readonly readReaderRows?: ReadReaderRows
-        /** The records list's masks of the lookups and counts a page's query names. */
-        readonly readQueryMasks?: ReadQueryMasks
-        /** The download-address signer a `file-preview` draws its file through. */
-        readonly signFileUrl?: SignFileUrl
+        readonly readQueryMasks?: ReadQueryMasks // the list's masks of a query's lookups and counts
+        readonly signFileUrl?: SignFileUrl // the signer a `file-preview` draws its file through
         readonly readSigningPage?: () => SigningPage | undefined // a flow's signing page, as its gate admitted it
+        readonly boundRecordOperator?: BoundRecordOperator // a mounted page's record, read for its operator
+        readonly unlockedReadPasswords?: ReadonlySet<string> // table passwords she typed on a page
         /**
          * The request's query string, by key: an invitation page reads its
          * token here, and `$query.*` tokens read the page's declared keys.

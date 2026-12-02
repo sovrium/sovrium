@@ -1,0 +1,83 @@
+# The safety check a newcomer takes before a woodworking session, graded as a
+# quiz. It answers at /forms/safety-check, with no account.
+#
+# - The answer key stays on the server: the page carries the questions only,
+#   and the server writes the score into the check (`quiz.scoreColumn`).
+# - The score is for the organisers: the newcomer is told someone will read
+#   her answers, and a wrong one is talked through at the bench. (A quiz can
+#   also show each respondent her own result page once it is reviewed,
+#   `quiz.release`; that page is read by someone with no account, so the
+#   table would have to be readable by anyone, names included. This app keeps
+#   the checks to the team instead.)
+# - The questions open behind "Start the quiz", in full screen. Each time the
+#   person leaves the full screen the page counts it and says so, and the
+#   count is kept on the check. A browser can always leave: the count is a
+#   prompt for a conversation at the bench, never a lock.
+id: 2
+name: safety-check
+title: Workshop safety check
+description: Two questions before your first woodworking session. An organiser reads every answer before the day.
+access:
+  require: all
+submitTo:
+  table: safety_checks
+  # The two graded questions are standalone radios (below); `mapping` writes
+  # each answer into the column of the same name, so an organiser sees which
+  # answer was given, not only the score.
+  mapping:
+    safety_goggles: safety_goggles
+    safety_unplug: safety_unplug
+display:
+  submitLabel: Send my answers
+fields:
+  - kind: table-field
+    column: email
+    label: Email
+    autocomplete: email
+    required: true
+  - kind: table-field
+    column: full_name
+    label: Your name
+    autocomplete: name
+    required: true
+  # The two graded questions are asked as radio buttons, every answer in
+  # view. `submitTo.mapping` (above) writes each into its column, and the
+  # values are that column's options.
+  - kind: standalone
+    name: safety_goggles
+    label: Do you wear safety goggles at the bench?
+    inputType: radio
+    required: true
+    options:
+      - { value: Always, label: Always }
+      - { value: Only with power tools, label: Only with power tools }
+      - { value: Never, label: Never }
+  - kind: standalone
+    name: safety_unplug
+    label: When do you unplug the saw?
+    inputType: radio
+    required: true
+    options:
+      - { value: Before changing a blade, label: Before changing a blade }
+      - { value: After changing a blade, label: After changing a blade }
+      - { value: Only when it jams, label: Only when it jams }
+quiz:
+  questions:
+    - name: safety_goggles
+      correct: Always
+      feedback: { incorrect: 'Goggles go on before any tool does, hand tools included.' }
+    - name: safety_unplug
+      correct: Before changing a blade
+      feedback: { incorrect: 'A saw is unplugged before the blade is touched, every time.' }
+  scoreColumn: score
+  lockdown:
+    fullscreen: true
+    leftColumn: times_left
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: An organiser reads your answers before your session and goes over anything that needs it with you at the bench.
+  # A form page draws no navigation of its own: an organiser trying the check
+  # gets a way back into the app.
+  actions:
+    - { label: 'Organisers: back to the app', action: navigate, url: /safety-checks }

@@ -1,0 +1,40 @@
+# The second sign-in step: an account with two-step sign-in on types the code
+# from its authenticator app here after its password (the sign-in form sends
+# it on with `onTwoFactor`). A backup code works too.
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Brightwell Clinic
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Enter your code
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Open your authenticator app and type the six-digit code it shows for Brightwell Clinic.
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              onSuccess: { navigate: / }
+          - type: link
+            props:
+              href: /sign-in
+              className: self-start text-sm font-medium text-primary underline underline-offset-4
+            content: Back to sign-in

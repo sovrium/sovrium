@@ -23,7 +23,10 @@
  * there is nothing here to leak.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   computeEmptyDescriptionClasses,
   computeEmptyHeaderClasses,
@@ -95,7 +98,7 @@ function ApiKeyRow({
       >
         <button
           type="button"
-          data-slot="button"
+          {...buttonSlotAttributes('sm')}
           onClick={() => (revoking ? undefined : onRequestRevoke(apiKey))}
           {...pendingControlProps(revoking)}
           className={computeButtonDefaultClasses({ variant: 'outline', size: 'sm' })}
@@ -234,7 +237,7 @@ export function RevokeGate({
       <div className="flex gap-2">
         <button
           type="button"
-          data-slot="button"
+          {...buttonSlotAttributes('sm')}
           onClick={onConfirm}
           className={computeButtonDefaultClasses({ variant: 'destructive', size: 'sm' })}
         >
@@ -242,7 +245,7 @@ export function RevokeGate({
         </button>
         <button
           type="button"
-          data-slot="button"
+          {...buttonSlotAttributes('sm')}
           onClick={onCancel}
           className={computeButtonDefaultClasses({ variant: 'outline', size: 'sm' })}
         >

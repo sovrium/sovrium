@@ -63,6 +63,8 @@ import {
   repeatElementScalars,
   substituteScopedVars,
 } from '@/domain/models/app/pages/substitute-record-vars'
+import { loadNavigationRule } from '@/presentation/islands/runtime/request-address'
+import { filledStructuredText, isStructuredText } from './record-drawer-repeat-values'
 
 type RawRecord = Record<string, unknown>
 
@@ -141,6 +143,73 @@ interface RepeatState {
 export type RepeatStates = WeakMap<HTMLElement, RepeatState>
 
 /**
+ * The `data-*` attributes holding where a click sends the reader. They are
+ * addresses, not plain values, so a copy fills them the way every other place
+ * a record value opens is filled: through the one navigation rule, and as
+ * nothing when the rule refuses the filled address.
+ */
+const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'data-click-navigate',
+  'data-click-open-url',
+])
+
+/** The attribute holding an island's props, a structured value. */
+const ISLAND_PROPS_ATTRIBUTE = 'data-island-props'
+
+/**
+ * A button's action, written as JSON: it names where a request goes, so it is
+ * filled through the navigation rule too, as the server fills an action.
+ */
+const ACTION_CONFIG_ATTRIBUTE = 'data-action-config'
+
+type RuleFill = (
+  rule: Awaited<ReturnType<typeof loadNavigationRule>>,
+  source: string,
+  scopes: Scopes
+) => string
+
+/**
+ * One attribute filled under the navigation rule. It is written empty at once,
+ * so a press before the rule is loaded does nothing, and filled when the rule
+ * arrives (it is loaded once, on the first copy that needs it). A rule that
+ * could not be loaded leaves it empty: nothing is followed or sent.
+ */
+const fillUnderRule = (
+  element: Element,
+  attribute: { readonly name: string; readonly source: string },
+  scopes: Scopes,
+  fill: RuleFill
+): void => {
+  element.setAttribute(attribute.name, '')
+  loadNavigationRule()
+    .then((rule) => element.setAttribute(attribute.name, fill(rule, attribute.source, scopes)))
+    .catch(() => undefined)
+}
+
+/** The rule fill an attribute takes, when it takes one. */
+const ruleFillOf = (name: string): RuleFill | undefined => {
+  if (ADDRESS_ATTRIBUTES.has(name)) {
+    return (rule, source, scopes) => rule.scopedDestinationHref(source, scopes)
+  }
+  if (name === ACTION_CONFIG_ATTRIBUTE) {
+    return (rule, source, scopes) => rule.scopedActionConfig(source, scopes)
+  }
+  return undefined
+}
+
+/**
+ * One `data-*` attribute of a copy that takes no rule fill, filled for what it
+ * holds: an island's props, and any other value written as JSON (a press's
+ * input, a confirm gate), are structured values filled leaf by leaf; one that
+ * reads as JSON but does not parse is kept as written rather than filled as
+ * text. Any other attribute takes a plain value.
+ */
+const filledAttribute = (name: string, source: string, scopes: Scopes): string =>
+  name === ISLAND_PROPS_ATTRIBUTE || isStructuredText(source)
+    ? (filledStructuredText(source, scopes) ?? source)
+    : substituteScopedVars(source, scopes)
+
+/**
  * Resolve the tokens a copy carries in its `data-*` attributes, against the
  * same scopes its text nodes were resolved against.
  *
@@ -150,10 +219,13 @@ export type RepeatStates = WeakMap<HTMLElement, RepeatState>
  * per-destination: an `href` decides what a click reaches, a `style` can name a
  * `url(`, a `srcdoc` is a document. The SSR substituter answers those questions
  * because it sees a typed component tree; a browser pass over a parsed copy sees
- * strings and cannot. A `data-*` attribute navigates nothing, fetches nothing and
- * styles nothing, so it is the half that needs no such answer — which is why the
- * criterion is scoped to it (`-REPEAT-007`). Widening this is a capability with
- * its own escaping contract, not a loosened `startsWith`.
+ * strings and cannot. Most `data-*` attributes navigate nothing, fetch nothing
+ * and style nothing, so they take a plain value (`-REPEAT-007`). Two kinds do
+ * not: a click destination and a button's action name where the reader or a
+ * request goes, so they are named and filled through the navigation rule; any
+ * other structured value (an island's props, a press's input) is filled leaf by
+ * leaf and never as JSON text (`record-drawer-repeat-values.ts`). Widening this is a capability with its own
+ * escaping contract, not a loosened `startsWith`.
  *
  * The value goes in through `setAttribute`, so it is a value by construction and
  * never markup — the same invariant the text-node half keeps (standing rule S2).
@@ -168,7 +240,12 @@ function resolveCopyAttributes(copy: DocumentFragment, scopes: Scopes): void {
     Array.from(element.attributes).forEach((attribute) => {
       const source = attribute.value
       if (!attribute.name.startsWith('data-') || !source.includes('$')) return
-      const next = substituteScopedVars(source, scopes)
+      const ruleFill = ruleFillOf(attribute.name)
+      if (ruleFill !== undefined) {
+        fillUnderRule(element, { name: attribute.name, source }, scopes, ruleFill)
+        return
+      }
+      const next = filledAttribute(attribute.name, source, scopes)
       if (next !== source) element.setAttribute(attribute.name, next)
     })
   })

@@ -1,0 +1,63 @@
+# The people at each account. The "By company" view groups them under their
+# company; the city is read through that link, so it is never typed twice.
+name: contacts
+path: /contacts
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Contacts · Fernhill & Co
+  description: The people at each account, who orders, who pays and who decides.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Contacts
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: contacts-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: contacts
+                  bindTo: contacts-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: role, label: Role }
+                  - { field: company, label: Company }
+                  - { field: company_city, label: City }
+                  - { field: email, label: Email }
+                  - { field: phone, label: Phone }
+                  - { field: owner, label: Owner }
+                  - { field: rating, label: Rating }
+                  - { field: last_contacted, label: Last contacted }
+                summary:
+                  - { field: name, function: count, label: Contacts }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: contacts-record
+                emptyMessage: No contacts yet.
+                emptyDescription: Add the people you deal with, then link each one to their company.
+                noMatchMessage: No contacts match these filters.
+              - $ref: ./_contacts-record.yaml

@@ -59,7 +59,7 @@ export const AutomationCallActionSchema = Schema.Struct({
       Schema.Literals(['sync', 'async']).pipe(
         Schema.annotate({
           howTo:
-            '`sync` waits for the called automation to finish before the next step runs; `async` starts it and moves on. `waitForCompletion` is accepted but never read, so use this instead.',
+            '`sync` waits for the called automation to finish before the next step runs; `async` starts it and moves on.',
           description:
             'Execution mode: sync (default, waits for result) or async (fire-and-forget)',
         })
@@ -78,32 +78,6 @@ export const AutomationCallActionSchema = Schema.Struct({
             'Maximum call depth before failing with a recursion error (1-100, default 10)',
         }),
         Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 }))
-      )
-    ),
-
-    /**
-     * ACCEPTED AND NEVER READ. The handler decides sync-vs-async from the
-     * `mode` property alone; this key reaches no read site, so a call written
-     * with `waitForCompletion: false` still waits. Kept because removing it
-     * would break configs that already carry it.
-     */
-    waitForCompletion: Schema.optional(
-      Schema.Boolean.pipe(
-        Schema.annotate({
-          description:
-            'Accepted for compatibility and NOT read at runtime. Choose sync or async with the mode property. A call setting only this key still runs synchronously.',
-        })
-      )
-    ),
-
-    /** ACCEPTED AND NEVER READ, like `waitForCompletion` above. */
-    timeout: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description:
-            'Accepted for compatibility and NOT read at runtime (1000-900000). Bound the step with the action-level timeout instead.',
-        }),
-        Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1000, maximum: 900_000 }))
       )
     ),
   }).annotate({

@@ -11,15 +11,34 @@
  * the client of the `Database` the repository reads.
  */
 
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { storedAttributesOf } from '@/domain/models/app/auth/attributes-validation'
 import { authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import type { PortableDb } from '@/infrastructure/database'
 
 /** Wrap a DB promise, adapting failures to AuthDatabaseError. */
 const wrap = makeDbWrap((error) => new AuthDatabaseError({ cause: error }))
+
+/** An account's address as stored, when it is confirmed; `undefined` otherwise. */
+export const findConfirmedEmailById = (db: PortableDb) => (userId: string) =>
+  Effect.gen(function* () {
+    const rows = yield* wrap(async () => {
+      const users = authUsersTable()
+      return await db
+        .select({ email: users.email, emailVerified: users.emailVerified })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1)
+    })
+    const row = rows[0]
+    return row !== undefined && row.emailVerified === true
+      ? (readableAddress(row.email) ?? undefined)
+      : undefined
+  })
 
 /** The email of each of `userIds`, in one query, keyed by user id. */
 export const findUserEmailsByIds = (db: PortableDb) => (userIds: readonly string[]) =>
@@ -33,8 +52,12 @@ export const findUserEmailsByIds = (db: PortableDb) => (userIds: readonly string
         .from(users)
         .where(inArray(users.id, wanted))
     })
+    // An account without an address (a guest's, one made by phone) has none to give.
     return new Map(
-      rows.filter((row) => row.email !== '').map((row) => [row.id, row.email] as const)
+      rows.flatMap((row) => {
+        const email = readableAddress(row.email)
+        return email === null || email === '' ? [] : [[row.id, email] as const]
+      })
     )
   })
 
@@ -50,7 +73,9 @@ export const findUserContactById = (db: PortableDb) => (userId: string) =>
         .limit(1)
     })
     const row = result[0]
-    return row === undefined ? undefined : { name: row.name ?? '', email: row.email }
+    return row === undefined
+      ? undefined
+      : { name: row.name ?? '', email: readableAddress(row.email) ?? '' }
   })
 
 /** An account's name and avatar, by id, as stored. */
@@ -68,22 +93,38 @@ export const findUserProfileById = (db: PortableDb) => (userId: string) =>
     return row === undefined ? undefined : { name: row.name ?? null, image: row.image ?? null }
   })
 
-/** The display name and email of each of `userIds`, in one query, keyed by user id. */
+/**
+ * The display name, email and saved language (absent when none) of each of
+ * `userIds`, in one query, keyed by user id.
+ */
 export const findUserContactsByIds = (db: PortableDb) => (userIds: readonly string[]) =>
   Effect.gen(function* () {
     const wanted = [...new Set(userIds)]
-    if (wanted.length === 0) return new Map<string, { name: string; email: string }>()
+    if (wanted.length === 0)
+      return new Map<string, { name: string; email: string; language?: string }>()
     const rows = yield* wrap(async () => {
       const users = authUsersTable()
       return await db
-        .select({ id: users.id, name: users.name, email: users.email })
+        .select({ id: users.id, name: users.name, email: users.email, language: users.language })
         .from(users)
         .where(inArray(users.id, wanted))
     })
     return new Map(
       rows
-        .filter((row) => row.email !== '')
-        .map((row) => [row.id, { name: row.name ?? '', email: row.email }] as const)
+        .filter((row) => (readableAddress(row.email) ?? '') !== '')
+        .map(
+          (row) =>
+            [
+              row.id,
+              {
+                name: row.name ?? '',
+                email: readableAddress(row.email) ?? '',
+                ...(typeof row.language === 'string' && row.language !== ''
+                  ? { language: row.language }
+                  : {}),
+              },
+            ] as const
+        )
     )
   })
 
@@ -99,7 +140,25 @@ export const findUserEmailById = (db: PortableDb) => (userId: string) =>
         .limit(1)
     })
 
-    return result[0]?.email ?? undefined
+    return readableAddress(result[0]?.email) ?? undefined
+  })
+
+/**
+ * The values an administrator set on the account (`auth.attributes`): a JSON
+ * object, stored as `jsonb` on PostgreSQL and as JSON text on SQLite. Anything
+ * that is not an object (NULL, unreadable text) reads as no attribute.
+ */
+export const findUserAttributesById = (db: PortableDb) => (userId: string) =>
+  Effect.gen(function* () {
+    const result = yield* wrap(async () => {
+      const users = authUsersTable()
+      return await db
+        .select({ attributes: users.attributes })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1)
+    })
+    return storedAttributesOf(result[0]?.attributes)
   })
 
 /**
@@ -108,8 +167,9 @@ export const findUserEmailById = (db: PortableDb) => (userId: string) =>
  */
 export const findUserIdsByEmails = (db: PortableDb) => (emails: readonly string[]) =>
   Effect.gen(function* () {
+    // The engine's placeholder names no account: a typed placeholder matches nobody.
     const wanted = [...new Set(emails.map((email) => email.trim().toLowerCase()))].filter(
-      (email) => email !== ''
+      (email) => email !== '' && readableAddress(email) !== null
     )
     if (wanted.length === 0) return new Map<string, string>()
     const rows = yield* wrap(async () => {
@@ -121,3 +181,51 @@ export const findUserIdsByEmails = (db: PortableDb) => (emails: readonly string[
     })
     return new Map(rows.map((row) => [row.email.toLowerCase(), row.id] as const))
   })
+
+/**
+ * The accounts holding any of `roles`, not banned, with an email, ordered by
+ * email and at most `limit`: who an approval request naming those roles is
+ * emailed to. An empty `roles` reads nothing.
+ */
+export const findActiveAccountsWithRoles =
+  (db: PortableDb) =>
+  ({ roles, limit }: { readonly roles: readonly string[]; readonly limit: number }) =>
+    Effect.gen(function* () {
+      if (roles.length === 0) return []
+      const rows = yield* wrap(async () => {
+        const users = authUsersTable()
+        return await db
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .where(
+            and(inArray(users.role, [...roles]), or(isNull(users.banned), eq(users.banned, false)))
+          )
+          .orderBy(asc(users.email))
+          .limit(limit)
+      })
+      return rows.flatMap((row) => {
+        const email = readableAddress(row.email)
+        return email === null || email === '' ? [] : [{ id: row.id, email }]
+      })
+    })
+
+/**
+ * The account's standing as one row: its role, its confirmed second factor,
+ * its address and whether that address was proved. `rows[0]` is `undefined`
+ * for an absent row and `{ role: null }` for a NULL role: the two answers the
+ * port keeps apart, without a second read.
+ */
+export const findUserRole = (db: PortableDb) => (userId: string) =>
+  wrap(() => {
+    const users = authUsersTable()
+    return db
+      .select({
+        role: users.role,
+        twoFactorEnabled: users.twoFactorEnabled,
+        email: users.email,
+        emailVerified: users.emailVerified,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+  }).pipe(Effect.map((rows) => rows[0]))

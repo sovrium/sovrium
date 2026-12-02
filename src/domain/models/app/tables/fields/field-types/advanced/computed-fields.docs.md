@@ -2,13 +2,11 @@
 
 > Two columns the engine fills in: a count of related records, and a sequence the database allocates.
 
-Neither of these takes a value from a user. `count` is derived from a relationship; `autonumber` is allocated by the database on insert.
+Nobody types a value into these. A `count` follows a relationship, and an `autonumber` is allocated by the database on insert.
 
 ## `count`
 
-Counts the records linked through a relationship field **in the same table**: a `rollup` narrowed to the one aggregation everybody wants.
-
-<!-- sovrium:options CountFieldSchema -->
+A `count` counts the records linked through a `relationship` field of the same table.
 
 ```yaml
 - {
@@ -20,30 +18,49 @@ Counts the records linked through a relationship field **in the same table**: a 
   }
 ```
 
-`relationshipField` must name an actual `relationship` field on the same table. That is checked when the configuration is decoded, so a typo or a reference to a field of another type stops the boot rather than counting nothing forever.
+`filters` narrows what is counted, with a view's filter grammar. Trashed records never count: trashing one lowers the count at once, and restoring it raises it again.
 
-`filters` narrows what is counted, using the same condition grammar a view's filters use. Without it, every linked record counts, except a soft-deleted one, which never counts. Trashing a linked record lowers the count immediately, and restoring it raises the count again.
+Through a `one-to-many` or `many-to-many` link it counts the linked records. Through a `many-to-one` or `one-to-one` link it reads `1` or `0`.
 
-A count is computed once and every reader reads the same value, so its `filters` may not compare to `$currentUser`: a config doing so is refused when it is read, naming the field, wherever the reference sits in an `and` or `or` group. To count a reader's own records, filter a view on `$currentUser` instead.
+:::details When a count is refused or left out
 
-The relationship may be of any kind. A count over a `one-to-many` or `many-to-many` link counts the linked records (through a `many-to-many` link, whichever table wrote the link, each linked record once); a count over a `many-to-one` or `one-to-one` link reads `1` when a record is linked and `0` when none is.
+- A `relationshipField` that names no `relationship` field of the same table stops the boot. Fix the name.
+- `filters` may not compare with `$currentUser`, since every reader reads the same value. Filter a view on `$currentUser` instead.
+- A count covers only the linked records its reader may list. If she may list none, the count is left out of the record.
+- For such a reader, filters, sorts, groups, totals and formulas read the count as empty. An export leaves out the column.
 
-A count counts only the linked records its reader may list in the related table. Where that table lets her read only the records a grant names, it counts those; where she may list none, the count is left out of the record, as any value read from a table she may not read is. For such a reader, a filter, a sort, a group or a total that names the count, or a formula over it, reads it as empty, so neither the records kept nor their order depend on records she may not list; an export leaves out the column of a count left out of every record she reads; and a page drawn on the server or a live change leaves the count out rather than recount it.
+:::
 
 ## `autonumber`
 
-A database-assigned auto-incrementing integer: the field type behind invoice and order references. The column is a sequence, so the value is allocated by the database on insert and is never supplied by the client.
-
-<!-- sovrium:options AutonumberFieldSchema -->
+An `autonumber` numbers records `1`, `2`, `3` on every insert, the type behind invoice and order references. No create, form or automation has to name it.
 
 ```yaml
 - { id: 3, name: invoice_number, type: autonumber }
 ```
 
-That produces `1`, `2`, `3`, and so on. The number is assigned on every insert, whether or not the field is marked `required`, on SQLite as on PostgreSQL: a record created through the records API, a form or an automation never has to name it. On SQLite the next number is the largest one in the column plus one, so permanently deleting the newest record lets its number be issued again; PostgreSQL draws from a sequence and never reissues one. `autonumber` takes no type-specific options at all: there is no prefix, no starting offset and no zero-padding. For a human-facing reference such as `INV-01000`, add a `formula` field that composes the number with the prefix and padding you want. That keeps presentation in one place and leaves the underlying sequence untouched, so the format can change without renumbering anything.
+It takes no prefix, offset or padding. For a reference such as `INV-01000`, add a `formula` field that formats the number.
 
-A sequence also does not promise to be gap-free. A transaction that allocates a number and then rolls back has still consumed it, which is correct. Reusing it would let two records carry the same reference at different times.
+:::details Gaps and reused numbers
 
-## Both recompute rather than store
+- A rolled-back insert still consumes its number, so the sequence can have gaps.
+- On SQLite the next number is the largest in the column plus one. Permanently deleting the newest record lets its number be issued again. PostgreSQL never reissues one.
 
-`count` recomputes when the links it counts change. `autonumber` is allocated once and then fixed. Neither is writable through the records API, the edit form or the MCP update tool. A write naming one, by a caller who may otherwise write that field, is refused with `400` and `Cannot write to readonly field '<name>'` rather than accepted and discarded. A single-record create, a single-record update and the edit form name every readonly field the request touched; the batch, bulk and upsert routes and the MCP update tool name only the first. A caller who may not write the field at all is answered as for any field they may not write.
+:::
+
+## Writing to them
+
+Neither field is writable through the records API, the edit form or the MCP update tool.
+
+:::details When a write names one
+
+- A caller who may otherwise write the field gets `400` and `Cannot write to readonly field '<name>'`. Remove the field from the request.
+- A single create, a single update and the edit form name every readonly field touched. Batch, bulk, upsert and the MCP update tool name only the first.
+
+:::
+
+## Configuration
+
+<!-- sovrium:options CountFieldSchema -->
+
+<!-- sovrium:options AutonumberFieldSchema -->

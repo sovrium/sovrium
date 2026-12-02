@@ -1,0 +1,102 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A public waitlist that needs no account, the table its signups land in, the
+# results built from those signups, and the invites the team sends in waves
+# as the product opens up. Around it, the other forms a launch needs: a
+# partner waitlist behind a password, beta feedback after a sign-in, a pilot
+# open in two countries, the closed private beta and a draft for larger teams.
+name: lumen-labs
+displayName: Lumen Labs
+version: 1.0.0
+description: >-
+  The waitlist of a team-reporting tool before its launch: who signed up,
+  where they came from, how much each one matters, and who has been invited.
+
+# Settings read from the environment. Each is optional: unset, the feature
+# it opens stays closed and the rest of the app runs.
+env:
+  - key: PARTNER_WAITLIST_PASSWORD
+    description: The password the partner waitlist asks for. Unset, the form stays locked.
+    required: false
+  - key: WAITLIST_WEBHOOK_URL
+    description: An address each new signup is posted to, for a tool of your own. Unset, nothing is sent.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The waitlist in English and German.
+languages:
+  $ref: ./config/languages.yaml
+
+# The purposes a cookie banner would ask about, for campaign trackers on the
+# waitlist (see `analytics` in config/forms/waitlist.yaml). Uncomment both
+# together: once declared, the banner shows on every page of the app, and
+# nothing it gates loads before the visitor accepts.
+# consent:
+#   purposes:
+#     - id: measurement
+#       label: Measuring visits
+#       description: Google Analytics counts visits to the waitlist and the signups sent, never the answers.
+#     - id: advertising
+#       label: Advertising
+#       description: The Meta Pixel tells the launch campaign which ads brought a signup, never the answers.
+#   policyHref: /privacy
+
+# Where uploaded files land: the sample reports the waitlist takes.
+buckets:
+  - name: sample-reports
+    maxFileSize: 10485760
+    allowedMimeTypes: ['application/pdf', 'image/*']
+
+tables:
+  - $ref: ./config/tables/waitlist-responses.yaml
+  - $ref: ./config/tables/invites.yaml
+  - $ref: ./config/tables/partner-responses.yaml
+  - $ref: ./config/tables/beta-feedback-responses.yaml
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/waitlist.yaml
+  - $ref: ./config/forms/partners.yaml
+  - $ref: ./config/forms/beta-feedback.yaml
+  - $ref: ./config/forms/pilot.yaml
+  - $ref: ./config/forms/private-beta.yaml
+  - $ref: ./config/forms/enterprise.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/mark-invited.yaml
+  - $ref: ./config/automations/notify-team.yaml
+  - $ref: ./config/automations/confirm-signup.yaml
+  - $ref: ./config/automations/post-signup.yaml
+
+# Listed in the order of the sidebar: the results are the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/waitlist-responses.yaml
+  - $ref: ./config/pages/invites.yaml
+  - $ref: ./config/pages/invites-board.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/partner-responses.yaml
+  - $ref: ./config/pages/beta-feedback-responses.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/launch.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/sign-in-link.yaml
+
+# No "Built with Sovrium" badge: the waitlist is the start-up's own front
+# door. Set `badge: true` (or `placement: floating`) to show it again.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/waitlist-responses-toolbar.yaml
+  - $ref: ./library/block/invites-toolbar.yaml

@@ -1,0 +1,26 @@
+# A post appears on the French pages once both its French title and its
+# French summary are written, by hand or by translate-on-publish: this ticks
+# Shown in French then. Untick it to keep a post off the French pages; it is
+# ticked again only when one of those two fields changes.
+name: show-in-french
+label: Show a post in French once its French title and summary are written
+description: Tick Shown in French when a post's French title and French summary are both filled.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [title_fr, summary_fr]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.title_fr}}', operator: isNotEmpty }
+      - { field: '{{trigger.data.record.summary_fr}}', operator: isNotEmpty }
+actions:
+  - name: show
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.data.record.id}}'
+      data:
+        in_french: true

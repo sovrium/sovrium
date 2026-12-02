@@ -16,9 +16,6 @@ export class UsageReadError extends Data.TaggedError('UsageReadError')<{
   readonly cause?: unknown
 }> {}
 
-/** Which store's files the storage catalogue is summed for. */
-export type CatalogueStore = 's3' | 'database'
-
 /** The database whose catalogue is read. */
 export type CatalogueDatabase =
   | { readonly dialect: 'sqlite'; readonly path: string }
@@ -40,10 +37,11 @@ export class InstallUsageReader extends Context.Service<
     readonly treeBytes: (directory: string) => Effect.Effect<number, UsageReadError>
     /** `pg_database_size` of the database the URL names. */
     readonly postgresDatabaseBytes: (url: string) => Effect.Effect<number, UsageReadError>
-    /** The sum of the sizes the storage catalogue records for one store. */
-    readonly catalogueBytes: (
-      database: CatalogueDatabase,
-      store: CatalogueStore
-    ) => Effect.Effect<number, UsageReadError>
+    /**
+     * The sum of the sizes the storage catalogue records for every stored
+     * file, whatever store its record names; an upload still in flight (a
+     * claim) is not a stored file.
+     */
+    readonly catalogueBytes: (database: CatalogueDatabase) => Effect.Effect<number, UsageReadError>
   }
 >()('InstallUsageReader') {}

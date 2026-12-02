@@ -17,8 +17,8 @@
  * declaring them shows them instead of this.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { recordTitleOf } from '@/domain/models/app/tables/record-title-service'
+import { usePlannedQuery } from '../runtime/planned-query'
 import type { RecordDrawerField } from './record-drawer-field'
 import type { ReactElement } from 'react'
 
@@ -75,8 +75,10 @@ function LinkedSection({
   readonly limit: number
   readonly onPick: (pick: LinkedPick) => void
 }): ReactElement {
-  const linked = useQuery({
+  const linked = usePlannedQuery({
     queryKey: ['record-drawer', 'linked-from', section.table, section.field, recordId],
+    // A count and a first few: read again after a write of the linking table.
+    meta: { reads: [section.table], class: 'derived' },
     queryFn: () => fetchLinked(section, recordId, limit),
     retry: false,
     refetchOnWindowFocus: false,
@@ -129,7 +131,7 @@ export function LinkedFrom({
   if (sections.length === 0 || recordId === undefined) return undefined
   return (
     <div className="border-border flex flex-col gap-3 border-t pt-4">
-      <h3 className="text-foreground text-md font-semibold">{heading}</h3>
+      <h3 className="text-foreground text-sm font-semibold">{heading}</h3>
       {sections.map((section) => (
         <LinkedSection
           key={`${section.table}.${section.field}`}

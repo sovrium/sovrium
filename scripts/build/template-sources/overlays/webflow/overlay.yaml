@@ -1,0 +1,11 @@
+# The open alternative to a hosted website builder with a content manager: a
+# studio's public site whose blog, team and case studies are tables, one page
+# per post and per case study, a contact form, and a sign-in for the people
+# who write. Its own tree, on no shared archetype.
+archetype: none
+name: 'Webflow alternative'
+description: 'Kestrel & Finch: a studio site with a blog, team, case studies, contact.'
+category: website
+topics: ['sovrium', 'template', 'self-hosted', 'website', 'cms', 'blog']
+importFrom: [webflow]
+replaces: [landing-page, marketing-site, blog]

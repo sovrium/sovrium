@@ -1,0 +1,114 @@
+# Every registration, a row per person and a column per question, read like
+# the spreadsheet a form's answers usually land in. The Status, Checked in
+# and Note read cells are typed into in place (double-click, or Enter), so
+# the door list is this page. The saved views narrow it to one session at a
+# time, the waitlist, or the people who left an accessibility note; a row's
+# number opens the whole registration in its drawer.
+# Print all, in the page header, prints the whole sheet.
+#
+# The page sits at /<table>, the path `sovrium import --pages` gives a table's
+# page, so the responses of a form brought in later get a page of the same
+# shape at their own /<form>_responses.
+name: workshop-registration-responses
+path: /workshop_registration_responses
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Registrations · Riverside Makers
+  description: Every workshop registration, a column per question, with the waitlist and the check-in.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Registrations
+              # Page-level actions. Print all opens the print document of
+              # every registration in a new tab, laid out for paper; the
+              # browser's print dialog prints it or saves it as a PDF.
+              - type: container
+                props:
+                  role: group
+                  aria-label: Registration actions
+                  className: ml-auto flex items-center gap-2
+                children:
+                  - type: button
+                    variant: outline
+                    props:
+                      className: h-8
+                    content: Print all
+                    action:
+                      action: openPrint
+                      table: workshop_registration_responses
+                      view: door_list
+                      title: Workshop registrations
+                  # The public form opens in a new tab, so the app stays open
+                  # behind it: a form page draws no navigation of its own.
+                  - type: link
+                    props:
+                      href: /forms/workshop-registration
+                      target: _blank
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                    content: Open the form
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: workshop-registration-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                # Tick rows to export them, or, for an admin, to delete them
+                # at once after a confirmation naming how many.
+                selection:
+                  mode: multiple
+                striped: true
+                bordered: true
+                dataSource:
+                  table: workshop_registration_responses
+                  bindTo: workshop-registration-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: email, label: Email }
+                  - { field: session, label: Session }
+                  - { field: status, label: Status, editable: true, width: 140 }
+                  - { field: track, label: Track }
+                  - { field: saw_experience, label: Hand saw }
+                  - { field: chisel_experience, label: Chisel }
+                  - { field: router_experience, label: Router }
+                  - { field: components_owned, label: Components owned, width: 280 }
+                  - { field: readiness, label: Readiness }
+                  - { field: last_workshop_rating, label: Last workshop }
+                  - { field: arrival_time, label: Arrives at }
+                  - { field: project_photo, label: Project photo }
+                  - { field: accessibility_needs, label: Accessibility needs, width: 280 }
+                  - { field: photo_consent, label: Photos }
+                  - { field: checked_in, label: Checked in, editable: true }
+                  - { field: note_read, label: Note read, editable: true }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: full_name, function: count, label: Registrations }
+                pagination:
+                  pageSize: 100
+                onRowClick:
+                  action: openSheet
+                  component: workshop_registration_responses-record
+                emptyMessage: No registrations yet.
+                emptyDescription: Share the form at /forms/workshop-registration; every registration lands here. To bring a form across from another tool, run sovrium import fetch gforms:<formId>.
+                noMatchMessage: No registrations match these filters.
+              - $ref: ./_workshop_registration_responses-record.yaml

@@ -18,6 +18,12 @@ export interface RecordLinkWrite {
   readonly mirrorLinkTable?: string | undefined
 }
 
+/** The links one record of a batch update adds and removes, with its row. */
+export interface BatchRecordLinkWrites {
+  readonly links: readonly RecordLinkWrite[]
+  readonly unlinks: readonly RecordLinkWrite[]
+}
+
 /** A many-to-many field whose links are read: its name, the table it links to, its link table. */
 export interface ManyToManyFieldRead {
   readonly fieldName: string

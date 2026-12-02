@@ -39,7 +39,6 @@ const pinnedList = (p: Param) => ({
     table: p('table'),
     filter: [{ field: p('pinnedField'), operator: 'eq', value: true }],
     sort: [{ field: p('dayField'), direction: 'asc' }],
-    refreshMode: 'realtime',
   },
   listDisplay: {
     itemTemplate: { title: `$record.${p('bodyField')}` },
@@ -122,7 +121,6 @@ export const entry = defineLibraryEntry({
             dataSource: {
               table: p('table'),
               sort: [{ field: p('dayField'), direction: 'asc' }],
-              refreshMode: 'realtime',
             },
             authorField: p('authorField'),
             dayField: p('dayField'),

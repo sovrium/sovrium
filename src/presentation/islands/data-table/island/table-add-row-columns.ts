@@ -5,10 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { TableContentProps } from './table-content-types'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type { AddRowConfig } from '../add-row'
 import type { AddRowColumn } from '../use-add-row-draft'
+import type { TableContentProps } from './table-content-types'
 import type { DataTableGridColumn } from './table-features'
 import type { DataTableColumn } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 

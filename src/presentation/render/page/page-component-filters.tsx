@@ -19,8 +19,10 @@
  * `page-crud-gating.tsx`); this module decides when each runs.
  */
 
+import { answeredFormNamesIn } from '@/domain/models/app/forms/form-one-response-service'
 import { resolvePageQueryValues } from '@/domain/models/app/pages/query-props'
 import {
+  drawsSeveralForms,
   repeatedFormNames,
   type FormRefOptionSets,
 } from '@/presentation/render/forms/form-ref-option-sources'
@@ -29,12 +31,15 @@ import {
   type FormRefExpansionContext,
 } from '@/presentation/render/forms/form-ref-resolver'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
+import { isSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
 import { markDrawerFieldAccess } from '@/presentation/render/props/resolve-record-drawer-access'
 import { markRelatedGuestCaller } from '@/presentation/render/props/resolve-record-drawer-related'
 import { applyCallerCapabilityGate } from '@/presentation/render/resolve/caller-capability-gate'
 import { expandFieldSpecimens } from '@/presentation/render/resolve/field-specimen-resolver'
+import { withMenuPrintButtons } from '@/presentation/render/resolve/menu-print-buttons'
 import { groupMessageAuthors } from '@/presentation/render/resolve/message-author-resolver'
 import { resolveOpenDrawerDispatches } from '@/presentation/render/resolve/open-drawer-dispatch-resolver'
+import { withMenuImportButtons } from '@/presentation/render/resolve/open-import-gate'
 import { markAddressedDialogs } from '@/presentation/render/resolve/overlay-triggers'
 import { resolveRuntimeCapabilities } from '@/presentation/render/resolve/runtime-capability-resolver'
 import { resolvePageToc } from '@/presentation/render/resolve/toc-resolver'
@@ -60,6 +65,8 @@ import {
   applyCrudUpdatePermissions,
   withholdUnofferedFormRefs,
 } from './page-crud-gating'
+import { withDataReads } from './page-data-reads'
+import { withDrawnFields } from './page-drawn-fields'
 import { withGridRecordLanguage } from './page-grid-record-language'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -110,6 +117,10 @@ interface PageComponentFilterInput {
   readonly formOptions?: FormRefOptionSets
   /** The table each embedded form writes to, as this reader may see it. */
   readonly formReaders?: FormRefReaders
+  /** The request's cookies: a form this browser has answered draws its notice in an embed. */
+  readonly cookies?: Readonly<Record<string, string>> | undefined
+  /** The embedded forms taking one answer per account that this reader has answered. */
+  readonly answeredAccountForms?: ReadonlySet<string>
   /**
    * The tree {@link gatePageComponents} already produced for this request,
    * when the caller needed it first; computed here when absent.
@@ -132,10 +143,15 @@ function formRefContext(
     session,
     activeLang,
     repeatedForms: repeatedFormNames(components, session, input.app),
+    severalForms: drawsSeveralForms(components, session, input.app),
     // [internal ref] / a forms spec: host request query for embedded `$query` prefill.
     ...(requestQuery !== undefined ? { query: requestQuery } : {}),
     ...(formOptions !== undefined ? { formOptions } : {}),
     ...(formReaders !== undefined ? { formReaders } : {}),
+    answeredForms: new Set([
+      ...answeredFormNamesIn(input.app.forms, input.cookies),
+      ...(input.answeredAccountForms ?? []),
+    ]),
   }
 }
 
@@ -152,11 +168,22 @@ function formRefContext(
  * its choices.
  */
 export function gatePageComponents(
-  input: Omit<PageComponentFilterInput, 'formOptions' | 'formReaders' | 'gatedComponents'>
+  input: Omit<
+    PageComponentFilterInput,
+    'formOptions' | 'formReaders' | 'gatedComponents' | 'answeredAccountForms'
+  >
 ): Page['components'] {
   const { rawPage, app, session, requestQuery } = input
   const authStripped = stripAuthActionsIfUnconfigured(rawPage.components, !!app.auth)
-  const oauthFiltered = markSignInForms(stripUnconfiguredOAuthForms(authStripped, app), app)
+  // Resolved ONCE for the request (see R7 below): the sign-in forms' recovery
+  // link reads its `email` member rather than the environment.
+  const hostApp = input.hostApp ?? app
+  const runtimeCapabilities = resolveRuntimeCapabilities(hostApp, process.env)
+  const oauthFiltered = markSignInForms(
+    stripUnconfiguredOAuthForms(authStripped, app, process.env, isSpecimenDrawing()),
+    app,
+    runtimeCapabilities.includes('email')
+  )
   // P10: the CALLER-power gate runs before the three session gates below and
   // EXCLUDES rather than hiding — a CSS-hidden action column would still ship
   // every row action's endpoint to a caller forbidden to call it (S1/S4).
@@ -182,18 +209,21 @@ export function gatePageComponents(
   // an argument so it stays trivially testable. The resolver is handed
   // `hostApp`, never the preset — a mounted console must answer about the
   // operator's app, not about itself.
-  const hostApp = input.hostApp ?? app
   // A session-less render (a mounted console) answers its `$user.id` /
   // `$user.email` conditions from the viewer's identity before the session gates.
   const identityGated =
     session === undefined
       ? applyViewerIdentityConditions(oauthFiltered, input.viewerIdentity)
       : oauthFiltered
-  const capabilityGated = applyCallerCapabilityGate(identityGated, {
+  // A menu's Import and print items press a hidden button, gated below as any is.
+  const withMenuButtons = withMenuPrintButtons(withMenuImportButtons(identityGated))
+  const capabilityGated = applyCallerCapabilityGate(withMenuButtons, {
     session,
     app,
     hostApp,
-    runtimeCapabilities: resolveRuntimeCapabilities(hostApp, process.env),
+    lang: resolvePageLanguage(rawPage, app.languages, input.detectedLanguage, input.urlLanguage)
+      .lang,
+    runtimeCapabilities,
     queryValues: resolvePageQueryValues(rawPage.query, requestQuery),
     ...(input.callerCapabilities !== undefined
       ? { grantedCapabilities: input.callerCapabilities }
@@ -254,7 +284,8 @@ export function applyPageComponentFilters(input: PageComponentFilterInput): Page
   // collection-resolved + formRef-expanded headings are visible, BEFORE the
   // synthesized `command-palette` is appended (the palette is a sibling
   // overlay and never contains author headings).
-  const withToc = resolvePageToc(groupMessageAuthors(specimensExpanded))
+  // What each grid, board and list draws: its reads ask those fields alone.
+  const withToc = withDrawnFields(resolvePageToc(groupMessageAuthors(specimensExpanded)), input)
   // PG-04: tag any drawer referenced by a sibling `onRowClick.action ===
   // 'openSheet'` with `_openDrawerDispatchedById` so its island starts
   // closed (defaultOpen=false). The data-table row-click handler dispatches
@@ -266,29 +297,34 @@ export function applyPageComponentFilters(input: PageComponentFilterInput): Page
   // `app`, which the drawer's renderer does not hold.
   const hostApp = input.hostApp ?? app
   const mounted = input.hostApp !== undefined && input.hostApp !== app
-  const withDrawerDispatches = withGridRecordLanguage(
-    withSearchTableLabels(
-      markDrawerFieldAccess(
-        markRelatedGuestCaller(
-          resolveOpenDrawerDispatches(withToc ?? []),
-          app.auth === undefined ? 'open' : session === undefined ? 'guest' : undefined
+  const withDrawerDispatches = withDataReads(
+    withGridRecordLanguage(
+      withSearchTableLabels(
+        markDrawerFieldAccess(
+          markRelatedGuestCaller(
+            resolveOpenDrawerDispatches(withToc ?? []),
+            app.auth === undefined ? 'open' : session === undefined ? 'guest' : undefined
+          ),
+          app,
+          session,
+          { capabilities: input.callerCapabilities, hostApp, fieldReader: input.callerFieldReader }
         ),
-        app,
-        session,
-        { capabilities: input.callerCapabilities, hostApp, fieldReader: input.callerFieldReader }
+        {
+          hostApp,
+          session,
+          mounted,
+          fieldReader: input.callerFieldReader,
+          lang: activeLang,
+          pagesApp: app,
+        }
       ),
-      {
-        hostApp,
-        session,
-        mounted,
-        fieldReader: input.callerFieldReader,
-        lang: activeLang,
-        pagesApp: app,
-      }
+      // A grid of translatable content reads it in the console's default language,
+      // or the page's own (`page-grid-record-language.ts`).
+      { hostApp, mounted, lang: activeLang }
     ),
-    // A grid of translatable content reads it in the console's default language,
-    // or the page's own (`page-grid-record-language.ts`).
-    { hostApp, mounted, lang: activeLang }
+    // What each data element reads, so a write refreshes exactly those it concerns.
+    hostApp,
+    { session, fieldReader: input.callerFieldReader }
   ) as ReturnType<typeof markDrawerFieldAccess>
   // The platform Cmd+K command palette is appended to every page by default.
   // An app may opt out via `palette: { enabled: false }` — e.g. when it

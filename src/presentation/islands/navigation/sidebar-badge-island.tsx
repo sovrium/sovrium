@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { computeSidebarEntryBadgeClasses } from '@/presentation/design/sidebar-menu-default-classes'
 import { fetchCoalesced } from '../runtime/coalesced-read'
+import { derivedReads, type DerivedRead } from '../runtime/page-write-state'
 import { applyDestructiveCount } from './sidebar-collapsible-count'
 import type { ReactElement } from 'react'
 
@@ -68,25 +69,63 @@ function readPath(body: unknown, path: string): number | undefined {
 }
 
 /**
- * GET the endpoint and read the count.
+ * GET the endpoint through `read` and take the count.
  *
  * Never throws and never surfaces an error state: a badge that cannot be read
  * renders nothing, leaving the entry exactly as the server drew it. A nav entry
  * is navigation first, and a failed count must not take it down.
  *
- * Coalesced, because a sidebar commonly carries several badges reading ONE
- * envelope at different paths — the console's attention counts are three — and
- * they all mount in the same commit. Each keeps its own path; they share the
- * one request in flight. Credentialed, so an admin read endpoint authorizes it.
+ * On mount `read` is coalesced, because a sidebar commonly carries several
+ * badges reading ONE envelope at different paths (the console's attention
+ * counts are three) and they all mount in the same commit: each keeps its own
+ * path, they share the one request in flight. Credentialed, so an admin read
+ * endpoint authorizes it. After a write, `read` is the write runtime's, which
+ * reads each address once, in the batch of the page's other figures.
  */
-async function fetchCount(endpoint: string, valuePath: string): Promise<number | undefined> {
+async function fetchCount(
+  read: (address: string) => Promise<Response>,
+  endpoint: string,
+  valuePath: string
+): Promise<number | undefined> {
   try {
-    const response = await fetchCoalesced(endpoint)
+    const response = await read(endpoint)
     if (!response.ok) return undefined
     return readPath(await response.json(), valuePath)
   } catch {
     return undefined
   }
+}
+
+/**
+ * The badge's count: read once on mount, with a plain request, and again after
+ * a write of what it counts (the table its address reads; any write, for an
+ * address naming none), the write runtime asking through `page-write-state.ts`.
+ * No query cache: a sidebar is on nearly every page, and the query observer
+ * would be paid there for one number.
+ */
+function useBadgeCount(endpoint: string | undefined, valuePath: string): number | undefined {
+  const [count, setCount] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    if (endpoint === undefined) return
+    let live = true
+    const take = (value: number | undefined): void => {
+      // A failed re-read keeps the count shown: only a fresh figure replaces it.
+      if (live && value !== undefined) setCount(value)
+    }
+    void fetchCount(fetchCoalesced, endpoint, valuePath).then(take)
+    // A records address names the table it counts; any other names none.
+    const table = /^\/api\/tables\/([^/?#]+)/.exec(endpoint)?.[1]
+    const figure: DerivedRead = {
+      reads: table === undefined ? undefined : [table],
+      refresh: async (read) => take(await fetchCount(read, endpoint, valuePath)),
+    }
+    derivedReads.add(figure)
+    return () => {
+      live = false
+      derivedReads.delete(figure)
+    }
+  }, [endpoint, valuePath])
+  return count
 }
 
 /** The destructive count: the badge itself, drawn only when there is a failure. */
@@ -129,18 +168,7 @@ export default function SidebarBadgeIsland({
   variant = 'secondary',
   part,
 }: SidebarBadgeIslandProps): ReactElement | string | undefined {
-  const [count, setCount] = useState<number | undefined>(undefined)
-
-  useEffect(() => {
-    if (endpoint === undefined) return
-    let live = true
-    void fetchCount(endpoint, valuePath).then((value) => {
-      if (live) setCount(value)
-    })
-    return () => {
-      live = false
-    }
-  }, [endpoint, valuePath])
+  const count = useBadgeCount(endpoint, valuePath)
 
   if (variant === 'destructive') {
     return (

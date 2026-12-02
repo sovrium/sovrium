@@ -31,9 +31,12 @@ export const listEventsQuerySchema = Schema.Struct({
   from: optionalField(
     Schema.String.annotate({ description: 'Start of date range (ISO 8601 datetime)' })
   ),
-  /** End of date range (ISO 8601) */
+  /** End of date range (ISO 8601): a date includes that whole day, in UTC */
   to: optionalField(
-    Schema.String.annotate({ description: 'End of date range (ISO 8601 datetime)' })
+    Schema.String.annotate({
+      description:
+        'End of the range: an ISO 8601 date-time, or a date, which includes that whole day (UTC)',
+    })
   ),
   /** Maximum number of events to return */
   limit: Schema.Int.annotate({

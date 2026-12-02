@@ -1,0 +1,74 @@
+# The people who borrow the kit: camera operators, sound recordists, editors.
+# A crew member is a record, not an account: a freelancer on a two-day shoot
+# borrows a lens without ever signing in. `Account` links the record to a
+# sign-in when the person has one.
+id: 2
+name: crew
+label: Crew member
+labelPlural: Crew
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+    unique: true
+  - id: 3
+    name: team
+    label: Team
+    type: single-select
+    options:
+      - Documentary
+      - Commercials
+      - Post-production
+      - Studio
+  - id: 4
+    name: account
+    label: Account
+    type: user
+    allowMultiple: false
+  # The reverse side of `loans.crew_member`, counted just below.
+  - id: 5
+    name: loans
+    label: Loans
+    type: relationship
+    relatedTable: loans
+    relationType: one-to-many
+  - id: 6
+    name: loan_count
+    label: Loans taken
+    type: count
+    relationshipField: loans
+
+views:
+  - id: all_crew
+    name: All crew
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  - id: by_team
+    name: Grouped by team
+    sorts:
+      - { field: name, direction: asc }
+    groupBy:
+      field: team
+
+# The team reads the crew list (a client never does); an admin keeps it.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+
+aiAccess:
+  description: >-
+    The people who borrow kit. Use this when the user names a person or a
+    team, or asks who has borrowed what.
+  operations:
+    - read
+    - list

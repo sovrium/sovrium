@@ -1,0 +1,201 @@
+# Twelve leads over the last six days, dated relative to the day you seed,
+# each with the score, verdict and team capture-lead would have written:
+# eight qualified, four nurtured. Four qualified leads are still New, two of
+# them already chased by claim-reminder. Each qualified one carries the CRM
+# export capture-lead writes.
+records:
+  - key: l01
+    fields:
+      email: ines@okapicoffee.example
+      name: 'Ines Okafor'
+      company: 'Okapi Coffee'
+      plan: Team
+      budget: 8000
+      message: 'A new identity for our three cafes, and a menu site.'
+      score: 70
+      verdict: Qualified
+      team: Sales
+      routing_note: 'Sales · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>ines@okapicoffee.example</email><name>Ines Okafor</name><company>Okapi Coffee</company><plan>Team</plan><budget>8000</budget><score>70</score><team>Sales</team></lead>'
+      call_booked_at: '{{today-3d 11:00}}'
+      sector: Hospitality
+      status: Contacted
+      owner: '@user:leo.hart@bramblewood.example'
+      received_at: '{{today-5d 09:12}}'
+  - key: l02
+    fields:
+      email: mats.berg@nordlys.example
+      name: 'Mats Berg'
+      company: 'Nordlys Ferries'
+      plan: Studio
+      budget: 25000
+      message: 'A year of design support across our booking app and print.'
+      score: 100
+      verdict: Qualified
+      team: Partnerships
+      routing_note: 'Partnerships · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>mats.berg@nordlys.example</email><name>Mats Berg</name><company>Nordlys Ferries</company><plan>Studio</plan><budget>25000</budget><score>100</score><team>Partnerships</team></lead>'
+      call_booked_at: '{{today-4d 15:00}}'
+      folder_opened_at: '{{today-3d 02:00}}'
+      sector: Transport
+      status: Won
+      owner: '@user:dana.reyes@bramblewood.example'
+      received_at: '{{today-5d 14:30}}'
+  - key: l03
+    fields:
+      email: pia.lund@gmail.example
+      name: 'Pia Lund'
+      company: 'Lund Pottery'
+      plan: Solo
+      budget: 1500
+      message: 'A logo for my pottery shop, nothing fancy.'
+      score: 15
+      verdict: Nurture
+      team: Self-serve
+      routing_note: 'Self-serve · Nurture'
+      status: New
+      received_at: '{{today-4d 10:05}}'
+  - key: l04
+    fields:
+      email: owen@harlowbooks.example
+      name: 'Owen Harlow'
+      company: 'Harlow Books'
+      plan: Team
+      budget: 4000
+      message: 'A website for our bookshop with events and a newsletter.'
+      score: 70
+      verdict: Qualified
+      team: Sales
+      routing_note: 'Sales · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>owen@harlowbooks.example</email><name>Owen Harlow</name><company>Harlow Books</company><plan>Team</plan><budget>4000</budget><score>70</score><team>Sales</team></lead>'
+      sector: Retail
+      status: New
+      received_at: '{{today-4d 16:48}}'
+      reminded_at: '{{today-4d 17:03}}'
+  - key: l05
+    fields:
+      email: rosa@marrowpine.example
+      name: 'Rosa Marrow'
+      company: 'Marrow & Pine'
+      plan: Studio
+      budget: 12000
+      message: 'Packaging for a new range of candles, twelve scents.'
+      score: 100
+      verdict: Qualified
+      team: Partnerships
+      routing_note: 'Partnerships · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>rosa@marrowpine.example</email><name>Rosa Marrow</name><company>Marrow &amp; Pine</company><plan>Studio</plan><budget>12000</budget><score>100</score><team>Partnerships</team></lead>'
+      sector: Furniture
+      status: New
+      owner: '@user:leo.hart@bramblewood.example'
+      received_at: '{{today-3d 11:20}}'
+  - key: l06
+    fields:
+      email: tomas.ruiz@outlook.example
+      name: 'Tomas Ruiz'
+      company: 'Late Shift Podcast'
+      plan: Solo
+      budget: 900
+      message: 'Can you draw a cover for my podcast?'
+      score: 15
+      verdict: Nurture
+      team: Self-serve
+      routing_note: 'Self-serve · Nurture'
+      status: Lost
+      received_at: '{{today-3d 15:02}}'
+  - key: l07
+    fields:
+      email: wen@cinderlabs.example
+      name: 'Wen Cho'
+      company: 'Cinder Labs'
+      plan: Team
+      budget: 2500
+      message: 'Product screens for a dashboard we are building.'
+      score: 50
+      verdict: Qualified
+      team: Sales
+      routing_note: 'Sales · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>wen@cinderlabs.example</email><name>Wen Cho</name><company>Cinder Labs</company><plan>Team</plan><budget>2500</budget><score>50</score><team>Sales</team></lead>'
+      call_booked_at: '{{today+1d 10:00}}'
+      sector: Software
+      status: Contacted
+      owner: '@user:leo.hart@bramblewood.example'
+      received_at: '{{today-2d 09:40}}'
+  - key: l08
+    fields:
+      email: freya@fablefitness.example
+      name: 'Freya Hale'
+      company: 'Fable Fitness'
+      plan: Solo
+      budget: 6000
+      message: 'A website where members book classes.'
+      score: 55
+      verdict: Qualified
+      team: Self-serve
+      routing_note: 'Self-serve · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>freya@fablefitness.example</email><name>Freya Hale</name><company>Fable Fitness</company><plan>Solo</plan><budget>6000</budget><score>55</score><team>Self-serve</team></lead>'
+      status: New
+      received_at: '{{today-2d 13:15}}'
+      reminded_at: '{{today-2d 13:30}}'
+  - key: l09
+    fields:
+      email: amir@juniperhealth.example
+      name: 'Amir Haddad'
+      company: 'Juniper Health'
+      plan: Studio
+      budget: 2000
+      message: 'Illustrations for a patient guide, about twenty.'
+      score: 60
+      verdict: Qualified
+      team: Partnerships
+      routing_note: 'Partnerships · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>amir@juniperhealth.example</email><name>Amir Haddad</name><company>Juniper Health</company><plan>Studio</plan><budget>2000</budget><score>60</score><team>Partnerships</team></lead>'
+      call_booked_at: '{{today+2d 14:30}}'
+      sector: Healthcare
+      status: Contacted
+      owner: '@user:dana.reyes@bramblewood.example'
+      received_at: '{{today-1d 10:22}}'
+  - key: l10
+    fields:
+      email: ada.moss@yahoo.example
+      name: 'Ada Moss'
+      company: 'Moss Yoga'
+      plan: Solo
+      budget: 3500
+      message: 'Brand colours and a logo for a yoga studio.'
+      score: 35
+      verdict: Nurture
+      team: Self-serve
+      routing_note: 'Self-serve · Nurture'
+      status: New
+      received_at: '{{today-1d 17:55}}'
+  - key: l11
+    fields:
+      email: quaystreet@hotmail.example
+      name: 'Sam Quay'
+      company: 'Quay Street Bakery'
+      plan: Team
+      budget: 1200
+      message: 'New labels for our bread bags.'
+      score: 30
+      verdict: Nurture
+      team: Sales
+      routing_note: 'Sales · Nurture'
+      status: New
+      received_at: '{{now-95m}}'
+  - key: l12
+    fields:
+      email: lena@orbitanalytics.example
+      name: 'Lena Ortiz'
+      company: 'Orbit Analytics'
+      plan: Team
+      budget: 15000
+      message: 'A product design partner for our next release.'
+      score: 90
+      verdict: Qualified
+      team: Sales
+      routing_note: 'Sales · Qualified'
+      crm_xml: '<?xml version="1.0" encoding="UTF-8"?><lead><email>lena@orbitanalytics.example</email><name>Lena Ortiz</name><company>Orbit Analytics</company><plan>Team</plan><budget>15000</budget><score>90</score><team>Sales</team></lead>'
+      sector: Software
+      status: New
+      received_at: '{{now-20m}}'

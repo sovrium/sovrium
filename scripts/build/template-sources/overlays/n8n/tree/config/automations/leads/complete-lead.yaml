@@ -1,0 +1,94 @@
+# A lead typed in by hand (New lead, or a phone call) or imported from a CSV
+# arrives with no score. As soon as it is saved, this workflow gives it what
+# a lead from the forms gets: a score, a team, a verdict and a routing note,
+# by the same sub-workflow Score again uses, and, when it is qualified, its
+# CRM export and the fifteen-minute claim reminder. It opens no task: a lead
+# typed in carries no list of services, so add its tasks by hand.
+#
+# 1. The trigger is the new lead itself, when it has no score (which is how
+#    every road but capture-lead writes it; capture-lead scores its own), or a
+#    lead someone asked to score again (rescore-lead stamps it).
+# 2. A lead typed in with no arrival time is stamped as arriving now.
+# 3. qualify-lead scores and routes it, and answers with its verdict.
+# 4. A new qualified lead starts claim-reminder, as capture-lead does.
+name: complete-lead
+label: Lead typed in, imported or rescored → scored and routed
+description: Score and route every lead that was typed in or imported, the way the forms' leads are.
+enabled: true
+triggers:
+  - name: typed-in
+    type: record
+    table: leads
+    events: [create]
+    condition:
+      conditions:
+        - field: '{{trigger.data.record.score}}'
+          operator: isEmpty
+  # Score again: rescore-lead stamps the lead, and the scoring runs here, as
+  # the app, since a member may not write the score herself.
+  - name: score-again
+    type: record
+    table: leads
+    events: [update]
+    watchFields: [rescore_requested_at]
+actions:
+  # A lead typed in has no arrival time yet: it arrives now. (An imported one
+  # keeps the date its file gives.)
+  - name: stampArrival
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: No arrival time
+          condition:
+            conditions:
+              - field: '{{trigger.name}}'
+                operator: equals
+                value: typed-in
+              - field: '{{trigger.data.record.received_at}}'
+                operator: isEmpty
+          actions:
+            - name: stampReceived
+              type: record
+              operator: update
+              props:
+                table: leads
+                id: '{{trigger.data.record.id}}'
+                data:
+                  received_at: '{{now}}'
+        - name: Has one
+          actions: []
+  - name: scoreAndRoute
+    type: automation
+    operator: call
+    props:
+      name: qualify-lead
+      inputData:
+        leadId: '{{trigger.data.record.id}}'
+  - name: chaseIfQualified
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Qualified
+          condition:
+            conditions:
+              - field: '{{trigger.name}}'
+                operator: equals
+                value: typed-in
+              - field: '{{scoreAndRoute.result.verdict}}'
+                operator: equals
+                value: Qualified
+          actions:
+            - name: startClaimReminder
+              type: automation
+              operator: call
+              props:
+                name: claim-reminder
+                mode: async
+                inputData:
+                  leadId: '{{trigger.data.record.id}}'
+        - name: Nurture
+          actions: []

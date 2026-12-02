@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { pageRoutePatterns, primaryPagePath } from '@/domain/kernel/matching/localized-path'
+import {
+  pageRoutePatterns,
+  primaryPagePath,
+  type DeclaredPagePath,
+} from '@/domain/kernel/matching/localized-path'
 import {
   analyticsIsEnabled,
   analyticsKeepsEveryEvent,
@@ -50,7 +54,10 @@ const passwordResetIsOffered = (app: App): boolean =>
  * when the app serves none. A page whose path takes a parameter or a wildcard
  * is passed over: it has no single address a link could lead to.
  */
-const firstPagePathDrawing = (app: App, trips: (node: TreeNode) => boolean): string | undefined => {
+const firstPagePathDrawing = (
+  app: PageTreeApp,
+  trips: (node: TreeNode) => boolean
+): string | undefined => {
   const templates: readonly unknown[] = app.components ?? []
   const page = (app.pages ?? []).find((candidate) => {
     const items: readonly unknown[] = candidate.components ?? []
@@ -77,13 +84,33 @@ export const passwordResetRequestPath = (app: App): string | undefined =>
 export const DEFAULT_PASSWORD_RESET_LANDING_PATH = '/reset-password/new'
 
 /**
+ * The parts of an app a page-tree question reads: its pages, its templates and
+ * its default language (which picks a localized page's primary address).
+ */
+export type PageTreeApp = {
+  readonly components?: readonly unknown[]
+  readonly pages?: ReadonlyArray<{
+    readonly path: DeclaredPagePath
+    readonly components?: readonly unknown[]
+  }>
+  readonly languages?: { readonly default?: string }
+}
+
+/**
+ * The path of the first page drawing a `setNewPassword` form, or `undefined`
+ * when no page of the app draws one.
+ */
+export const setNewPasswordPagePath = (app: PageTreeApp): string | undefined =>
+  firstPagePathDrawing(app, isAuthFormOf('setNewPassword'))
+
+/**
  * The page an emailed password-reset link opens: the first page drawing a
  * `setNewPassword` form (see {@link firstPagePathDrawing}), else
  * {@link DEFAULT_PASSWORD_RESET_LANDING_PATH}. The link appends its token to
  * this path, so it must be one the app serves.
  */
-export const passwordResetLandingPath = (app: App): string =>
-  firstPagePathDrawing(app, isAuthFormOf('setNewPassword')) ?? DEFAULT_PASSWORD_RESET_LANDING_PATH
+export const passwordResetLandingPath = (app: PageTreeApp): string =>
+  setNewPasswordPagePath(app) ?? DEFAULT_PASSWORD_RESET_LANDING_PATH
 
 /**
  * What a capability is asked ABOUT, beyond the app itself.

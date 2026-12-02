@@ -1,0 +1,38 @@
+# This month's room safety check, answered by each practitioner. The form is
+# placed in the page, inside the app; its answer marks her assignment
+# answered on the admin's Follow-ups page.
+name: room-check
+path: /room-check
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Room check · Brightwell Clinic
+  description: The monthly room safety check.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Room check
+          - type: container
+            props:
+              className: flex max-w-xl flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: form
+                formRef: room-safety-check

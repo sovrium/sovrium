@@ -6,18 +6,21 @@
  */
 
 import {
-  AntiSpamSchema,
+  AccessCountriesSchema,
   FormAccessSchema,
   FormAnalyticsSchema,
   FormAvailabilitySchema,
   FormDisplaySchema,
   FormEditAfterSubmitSchema,
+  FormEmbedSchema,
   FormOnErrorSchema,
+  FormEndingSchema,
   FormOnSuccessSchema,
+  FormQuizSchema,
+  FormResultsSchema,
   FormSaveAndResumeSchema,
   FormStepSchema,
   GoToRuleSchema,
-  RateLimitSchema,
   SuccessPageActionSchema,
 } from '@/domain/models/app/forms'
 import formAccessBody from '@/domain/models/app/forms/form-access.docs.md' with { type: 'file' }
@@ -25,9 +28,11 @@ import formAntiSpamBody from '@/domain/models/app/forms/form-anti-spam.docs.md' 
 import formAvailabilityBody from '@/domain/models/app/forms/form-availability.docs.md' with { type: 'file' }
 import formConditionalLogicBody from '@/domain/models/app/forms/form-conditional-logic.docs.md' with { type: 'file' }
 import formDraftsAndEditsBody from '@/domain/models/app/forms/form-drafts-and-edits.docs.md' with { type: 'file' }
+import formEmbedBody from '@/domain/models/app/forms/form-embed.docs.md' with { type: 'file' }
 import formFileUploadsBody from '@/domain/models/app/forms/form-file-uploads.docs.md' with { type: 'file' }
 import formMultiStepBody from '@/domain/models/app/forms/form-multi-step.docs.md' with { type: 'file' }
 import formOnSuccessErrorBody from '@/domain/models/app/forms/form-on-success-error.docs.md' with { type: 'file' }
+import formQuizzesBody from '@/domain/models/app/forms/form-quizzes.docs.md' with { type: 'file' }
 import formSubmissionsBody from '@/domain/models/app/forms/form-submissions.docs.md' with { type: 'file' }
 import { VisibleWhenConditionSchema } from '@/domain/models/app/forms/visible-when'
 import { defineArticle, defineSection } from './define'
@@ -60,6 +65,8 @@ export const formLogic = defineSection({
         'condition operator',
         'branching',
         'formRef',
+        'answer recall',
+        'answer piping',
       ],
       order: 4200,
       sidebarLabel: 'Conditional Logic',
@@ -82,12 +89,21 @@ export const formLogic = defineSection({
         'goToWhen',
         'submitLabel',
         'display overrides',
+        'cover image',
+        'logo',
+        'favicon',
+        'shuffle',
       ],
       order: 4210,
       sidebarLabel: 'Multi-Step Forms',
       body: formMultiStepBody,
       documents: [FormStepSchema, GoToRuleSchema, FormDisplaySchema],
-      stories: ['US-FORMS-DISPLAY', 'US-FORMS-MULTI-STEP', 'US-FORMS-ONE-QUESTION-AT-A-TIME'],
+      stories: [
+        'US-FORMS-DISPLAY',
+        'US-FORMS-MULTI-STEP',
+        'US-FORMS-ONE-QUESTION-AT-A-TIME',
+        'US-FORMS-PROGRESS-AND-NUMBERING',
+      ],
     }),
     defineArticle({
       slug: 'form-on-success-error',
@@ -104,12 +120,31 @@ export const formLogic = defineSection({
         'toast',
         'preserveFields',
         'submission template variables',
+        'endings',
+        'answerCopy',
       ],
       order: 4230,
       sidebarLabel: 'Success & Error',
       body: formOnSuccessErrorBody,
-      documents: [FormOnSuccessSchema, SuccessPageActionSchema, FormOnErrorSchema],
-      stories: ['US-FORMS-ONSUCCESS-AND-ONERROR'],
+      documents: [
+        FormOnSuccessSchema,
+        SuccessPageActionSchema,
+        FormEndingSchema,
+        FormOnErrorSchema,
+      ],
+      stories: ['US-FORMS-ONSUCCESS-AND-ONERROR', 'US-FORMS-REFUSED-WRITES'],
+    }),
+    defineArticle({
+      slug: 'form-quizzes',
+      title: 'Form Quizzes',
+      description:
+        'Grade a form as a quiz with an answer key, points or outcomes, a score the server computes, and endings chosen by that score.',
+      keywords: ['sovrium', 'quiz', 'answer key', 'score', 'scoreColumn', 'outcome quiz', '$score'],
+      order: 4240,
+      sidebarLabel: 'Quizzes',
+      body: formQuizzesBody,
+      documents: [FormQuizSchema],
+      stories: ['US-FORMS-QUIZZES'],
     }),
   ],
 })
@@ -138,7 +173,7 @@ export const formDelivery = defineSection({
       order: 4400,
       sidebarLabel: 'Submissions',
       body: formSubmissionsBody,
-      documents: [],
+      documents: [FormResultsSchema],
       stories: ['US-FORMS-SUBMISSION-FIRES-RECORD-AUTOMATIONS', 'US-FORMS-SUBMISSION-STORAGE'],
     }),
     defineArticle({
@@ -185,8 +220,12 @@ export const formDelivery = defineSection({
       order: 4420,
       sidebarLabel: 'Access Control',
       body: formAccessBody,
-      documents: [FormAccessSchema],
-      stories: ['US-FORMS-ACCESS-CONTROL'],
+      documents: [FormAccessSchema, AccessCountriesSchema],
+      stories: [
+        'US-FORMS-ACCESS-CONTROL',
+        'US-FORMS-ACCESS-COUNTRIES-AND-EXPIRY',
+        'US-FORMS-ASSIGNMENTS',
+      ],
     }),
     defineArticle({
       slug: 'form-availability',
@@ -214,7 +253,7 @@ export const formDelivery = defineSection({
       slug: 'form-anti-spam',
       title: 'Anti-Spam, Attribution & Analytics',
       description:
-        "A form's submission hygiene: the antiSpam honeypot and rate limits, the per-form analytics opt-out, and how a submission is attributed.",
+        "A form's submission hygiene: the honeypot and rate limits every form carries, the per-form analytics opt-out, and how a submission is attributed.",
       keywords: [
         'sovrium',
         'form anti-spam',
@@ -228,7 +267,7 @@ export const formDelivery = defineSection({
       order: 4440,
       sidebarLabel: 'Anti-Spam & Attribution',
       body: formAntiSpamBody,
-      documents: [AntiSpamSchema, RateLimitSchema, FormAnalyticsSchema],
+      documents: [FormAnalyticsSchema],
       stories: ['US-FORMS-ANALYTICS-AND-RESPONSES', 'US-FORMS-ANTI-SPAM'],
     }),
     defineArticle({
@@ -252,6 +291,30 @@ export const formDelivery = defineSection({
       body: formDraftsAndEditsBody,
       documents: [FormSaveAndResumeSchema, FormEditAfterSubmitSchema],
       stories: [],
+    }),
+    defineArticle({
+      slug: 'form-embed',
+      title: 'Embedding a Form on Another Website',
+      description:
+        'Open a form over another website as a popup, slider, popover, side tab or full page from one script, and hear when it is answered.',
+      keywords: [
+        'sovrium',
+        'embed form',
+        'embed.js',
+        'popup form',
+        'slider',
+        'popover',
+        'side tab',
+        'SOVRIUM_FORM_EMBED_ORIGINS',
+        'frame-ancestors',
+        'emailQuestion',
+        'formQuestion',
+      ],
+      order: 4460,
+      sidebarLabel: 'Embedding',
+      body: formEmbedBody,
+      documents: [FormEmbedSchema],
+      stories: ['US-FORMS-EMBED-LAUNCHER', 'US-FORMS-QUESTION-IN-EMAIL'],
     }),
   ],
 })

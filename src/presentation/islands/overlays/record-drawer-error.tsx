@@ -57,7 +57,7 @@ export function DrawerError({
     <p
       role="alert"
       aria-label={name}
-      className="text-error-fg bg-error-bg border-error-border text-md rounded border p-2"
+      className="text-error-fg bg-error-bg border-error-border rounded border p-2 text-sm"
     >
       {error}
     </p>

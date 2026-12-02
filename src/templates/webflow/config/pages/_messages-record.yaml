@@ -1,0 +1,7 @@
+# One message opened in place: who wrote, what they said, and its status.
+type: sheet
+id: messages-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: messages

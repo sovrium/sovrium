@@ -28,36 +28,47 @@
  */
 
 import { runInjectedScripts } from '@/presentation/islands/runtime/injected-scripts'
-import { hydrateSessionBindings } from '@/presentation/islands/runtime/session-resolver'
 import {
   adoptDensity,
   adoptTitle,
-  ensureClientScript,
   fetchPartial,
+  type FetchedPartial,
   type PartialAnswer,
   type PartialRefusal,
   type SpaNavScope,
 } from './spa-nav-partial'
 
 /**
- * Reach the island mounter WITHOUT a static edge back to it — the same rule
- * `tabs-island.tsx` follows, and for a sharper reason since 2026-09-01.
- *
- * `island-client.tsx` bootstraps with a TOP-LEVEL `await`: it awaits the
- * loaders for the priority island types present in the DOM, and `spa-nav`
- * (registered as `admin-spa-nav` too) is one of them. A STATIC
- * `import … from '@/presentation/islands/island-client'` here therefore closes
- * a cycle across that await — island-client awaits this island's chunk, whose
- * graph waits for island-client to finish evaluating — and an ES-module cycle
- * through a pending top-level await DEADLOCKS. It does not throw and it logs
- * nothing: the whole admin shell simply renders with no islands mounted, which
- * reads as "the sidebar is missing" rather than as an import problem
- * (measured: it failed 10 of the 10 `shell-spa` specs that way).
- *
- * Loading here instead breaks the static edge. The import resolves from the
- * module map on every call after the first, so the cost is a microtask.
+ * The part of the island runtime a swap drives: unmount the outgoing surface's
+ * islands, mount the incoming one's, and keep their shared query cache.
  */
-const islandClient = () => import('@/presentation/islands/island-client')
+export interface SwapIslands {
+  readonly unmountIslandsWithin: (root: ParentNode) => void
+  readonly staleInactivePageQueries: () => void
+  readonly preloadIslandsWithin: (root: ParentNode) => Promise<void>
+  readonly mountIslandsWithin: (root: ParentNode) => void
+}
+
+/**
+ * What a swap reaches outside this module, handed in by its caller.
+ *
+ * `islands` resolves the island runtime for a swap bringing in `incoming`, or
+ * `undefined` when neither side holds an island. It is NEVER a static import of
+ * `island-client`: that module bootstraps with a top-level `await` that awaits
+ * this very chunk on the console, and an ES-module cycle through a pending
+ * top-level await deadlocks without a word (the whole admin shell rendered with
+ * no island mounted, 10 of 10 `shell-spa` specs). The console's island hands in
+ * a dynamic import; the app's navigation, which lives outside the island bundle,
+ * imports the entry the page names.
+ *
+ * `ensureClient` loads the page client runtime when the destination needs it.
+ * `fillSession` fills the session-bound markers of `root` (`hydrateSessionBindings`).
+ */
+export interface SwapContext {
+  readonly islands: (incoming: ParentNode) => Promise<SwapIslands | undefined>
+  readonly ensureClient: () => void
+  readonly fillSession: (root: HTMLElement) => void
+}
 
 /** The region a navigation swaps, and the scope it swaps it in. */
 export interface SpaRegion {
@@ -108,15 +119,19 @@ function parseIncomingRegion(html: string, regionId: string): HTMLElement | unde
  */
 async function replaceRegion(
   region: HTMLElement,
-  html: string,
-  incoming: HTMLElement | undefined
+  { html, incoming }: { readonly html: string; readonly incoming: HTMLElement | undefined },
+  context: SwapContext,
+  reread: boolean
 ): Promise<HTMLElement> {
-  const client = await islandClient()
-  client.unmountIslandsWithin(region)
+  const client = await context.islands(incoming ?? region)
+  client?.unmountIslandsWithin(region)
   // The islands share one query cache per page. The outgoing surface's answers
   // are kept but marked stale, so a surface revisited remounts from them and
-  // refreshes in the background (see `staleInactivePageQueries`).
-  client.staleInactivePageQueries()
+  // refreshes in the background (see `staleInactivePageQueries`). Not when the
+  // incoming region is the same page read again behind the one shown from
+  // memory: its islands have just read, and reading again would be the same
+  // data asked for twice in one visit.
+  if (reread) client?.staleInactivePageQueries()
   if (incoming === undefined) {
     // SECURITY: the partial is server-rendered through the same trusted page
     // pipeline as the full document — not user input.
@@ -126,8 +141,8 @@ async function replaceRegion(
     region.replaceWith(incoming)
   }
   const current = incoming ?? region
-  await client.preloadIslandsWithin(current)
-  client.mountIslandsWithin(current)
+  await client?.preloadIslandsWithin(current)
+  client?.mountIslandsWithin(current)
   // A region parsed from markup carries its inline scripts inert — a `formRef`
   // form's submit runtime among them, without which the form falls back to a
   // native POST and never runs its `onSuccess`. Bring them to life once; each
@@ -148,15 +163,15 @@ async function replaceRegion(
   // `hydrateSessionBindings` documents itself as having "so that a surface that
   // mounts late can simply ask again". Scoped to the region, so the shell's
   // own markers are not re-read on every navigation.
-  hydrateSessionBindings(current)
+  context.fillSession(current)
   return current
 }
 
 /** Apply everything a partial carries for the document around the region. */
-function adoptDocumentState(answer: PartialAnswer): void {
+function adoptDocumentState(answer: PartialAnswer, context: SwapContext): void {
   adoptTitle(answer.title)
   adoptDensity(answer.density)
-  if (answer.needsClient) ensureClientScript()
+  if (answer.needsClient) context.ensureClient()
 }
 
 /**
@@ -167,18 +182,38 @@ function adoptDocumentState(answer: PartialAnswer): void {
  * should load when the answer was not a swappable partial.
  *
  * @param url - the URL to navigate to
- * @param region - the region to swap, and the scope it swaps in
+ * @param region - the region to swap, and the scope it swaps it in
+ * @param context - the island runtime and client runtime loaders
  * @param signal - optional AbortSignal so a rapid follow-up nav can cancel this
  */
 export async function performSpaSwap(
   url: string,
   region: SpaRegion,
+  context: SwapContext,
   signal?: AbortSignal
+): Promise<SpaSwapOutcome> {
+  if (!document.getElementById(region.regionId)) return { swapped: false, fallbackUrl: url }
+  const fetched = await fetchPartial(url, region.scope, signal)
+  return swapFetched(fetched, { url, region, context, ...(signal && { signal }) })
+}
+
+/** Where a fetched answer goes: the URL asked for, the region, the loaders, the cancel signal. */
+export interface SwapTarget {
+  readonly url: string
+  readonly region: SpaRegion
+  readonly context: SwapContext
+  readonly signal?: AbortSignal
+  /** Whether the incoming islands read again what the outgoing ones held (the default). */
+  readonly reread?: boolean
+}
+
+/** Swap an answer already fetched: a partial asked for at the click, or ahead of it. */
+export async function swapFetched(
+  fetched: FetchedPartial,
+  { url, region, context, signal, reread = true }: SwapTarget
 ): Promise<SpaSwapOutcome> {
   const outgoing = document.getElementById(region.regionId)
   if (!outgoing) return { swapped: false, fallbackUrl: url }
-
-  const fetched = await fetchPartial(url, region.scope, signal)
   if (!fetched.ok) {
     const { fallbackUrl, refusal } = fetched
     return { swapped: false, fallbackUrl, ...(refusal && { refusal }) }
@@ -192,8 +227,8 @@ export async function performSpaSwap(
     return { swapped: false, fallbackUrl: answer.url }
   }
 
-  const current = await replaceRegion(outgoing, answer.html, incoming)
-  adoptDocumentState(answer)
+  const current = await replaceRegion(outgoing, { html: answer.html, incoming }, context, reread)
+  adoptDocumentState(answer, context)
 
   // Move focus + reset scroll to the new region (SPA-003 / SPA-008).
   //

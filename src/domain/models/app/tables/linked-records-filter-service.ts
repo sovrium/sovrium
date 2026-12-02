@@ -195,6 +195,75 @@ export function withLinkedRecordsConditions<T>(
   return rewrite(filter) as T
 }
 
+/** Every node of a filter tree that carries an `operator`, through `and` / `or` groups. */
+const leavesOf = (node: unknown): readonly Readonly<Record<string, unknown>>[] => {
+  if (Array.isArray(node)) return node.flatMap(leavesOf)
+  if (typeof node !== 'object' || node === null) return []
+  const record = node as Readonly<Record<string, unknown>>
+  return 'operator' in record ? [record] : Object.values(record).flatMap(leavesOf)
+}
+
+/** The value of a rewritten id condition, or `undefined` for any other node. */
+const linkedIdsValueOf = (
+  leaf: Readonly<Record<string, unknown>>
+): Extract<LinkedRecordsValue, { readonly ids: readonly string[] }> | undefined => {
+  if (leaf['operator'] !== LINKED_RECORDS_OPERATOR) return undefined
+  const { value } = leaf
+  return isLinkedRecordsValue(value) && 'ids' in value ? value : undefined
+}
+
+/**
+ * The linked-record ids every rewritten id condition of `filter` compares,
+ * grouped by the table they link to, each id once — so a reader's verdict on
+ * them is read once per related table however many conditions name it.
+ */
+export const linkedIdsByRelatedTable = (
+  filter: unknown
+): ReadonlyMap<string, readonly string[]> => {
+  const values = leavesOf(filter).flatMap((leaf) => {
+    const value = linkedIdsValueOf(leaf)
+    return value === undefined ? [] : [value]
+  })
+  const tables = [...new Set(values.map((value) => value.relatedTable))]
+  return new Map(
+    tables.map((table) => [
+      table,
+      [...new Set(values.filter((v) => v.relatedTable === table).flatMap((v) => v.ids))],
+    ])
+  )
+}
+
+/**
+ * `filter` with each rewritten id condition comparing only the linked records
+ * its reader may read: `readable` maps a related table to the ids she may read
+ * there, or to `undefined` when that table hides none from her. An id she may
+ * not read is compared as an id no record holds, so `equals` and `in` match no
+ * row through it and `notEquals` leaves out no row for it. A related table
+ * `readable` does not name is judged as hiding every id. Every other node is
+ * returned as it came.
+ */
+export function withReadableLinkedIds<T>(
+  filter: T,
+  readable: ReadonlyMap<string, ReadonlySet<string> | undefined>
+): T {
+  const narrow = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(narrow)
+    if (typeof node !== 'object' || node === null) return node
+    const record = node as Readonly<Record<string, unknown>>
+    if (!('operator' in record)) {
+      return Object.fromEntries(Object.entries(record).map(([key, child]) => [key, narrow(child)]))
+    }
+    const value = linkedIdsValueOf(record)
+    if (value === undefined) return node
+    const verdict = readable.has(value.relatedTable)
+      ? readable.get(value.relatedTable)
+      : new Set<string>()
+    if (verdict === undefined) return node
+    return { ...record, value: { ...value, ids: value.ids.filter((id) => verdict.has(id)) } }
+  }
+  return narrow(filter) as T
+}
+
 /** A page filter's operator under the records API's name, for the operators it reads through links. */
 const PAGE_OPERATOR_NAMES: Readonly<Record<string, string>> = {
   eq: 'equals',

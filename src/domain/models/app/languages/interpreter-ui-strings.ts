@@ -8,6 +8,9 @@
 import { COMPONENT_UI_STRINGS } from './interpreter-ui-strings-components'
 import { EMAIL_UI_STRINGS } from './interpreter-ui-strings-email'
 import { FILTER_BAR_UI_STRINGS } from './interpreter-ui-strings-filter-bar'
+import { FORM_MESSAGE_UI_STRINGS } from './interpreter-ui-strings-form-messages'
+import { FORM_QUESTION_UI_STRINGS } from './interpreter-ui-strings-form-questions'
+import { FORM_RESULTS_UI_STRINGS } from './interpreter-ui-strings-form-results'
 
 /**
  * Built-in catalog of INTERPRETER-provided UI strings — chrome Sovrium renders
@@ -100,12 +103,15 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   },
   /** The reader's session controls in the bottom bar: none of them is saved. */
   'datatable.groupBy': { en: 'Group by', fr: 'Regrouper par' },
+  /** Rows read as items carry no headers: their sort is chosen here, beside Group by. */
+  'datatable.sortBy': { en: 'Sort by', fr: 'Trier par' },
   'datatable.hideFields': { en: 'Hide fields', fr: 'Masquer des champs' },
   'datatable.rowHeight': { en: 'Row height', fr: 'Hauteur des lignes' },
   'datatable.rowHeight.short': { en: 'Short', fr: 'Basse' },
   'datatable.rowHeight.medium': { en: 'Medium', fr: 'Moyenne' },
   'datatable.rowHeight.tall': { en: 'Tall', fr: 'Haute' },
   'datatable.rowHeight.extraTall': { en: 'Extra tall', fr: 'Très haute' },
+  'datatable.resetView': { en: 'Reset view', fr: 'Réinitialiser la vue' },
   /** What a data component narrowed by a control on the page announces; `{count}` is how many it shows. */
   'sharedFilter.resultCount': { en: '{count} records', fr: '{count} enregistrements' },
   /** The same count when it is one. */
@@ -327,6 +333,12 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
     en: 'Fields marked * are required',
     fr: 'Les champs marqués * sont obligatoires',
   },
+  /** The two ends of a scale question's Net Promoter Score preset. */
+  'form.npsMinLabel': { en: 'Not at all likely', fr: 'Pas du tout probable' },
+  'form.npsMaxLabel': { en: 'Extremely likely', fr: 'Très probable' },
+  ...FORM_QUESTION_UI_STRINGS,
+  ...FORM_MESSAGE_UI_STRINGS,
+  ...FORM_RESULTS_UI_STRINGS,
   /** A one-question form's last screen, where every answer is shown before sending. */
   'form.reviewAnswers': { en: 'Review your answers', fr: 'Vérifiez vos réponses' },
   /** A hosted form's default `onError` message. */
@@ -336,6 +348,9 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'form.clear': { en: 'Clear', fr: 'Effacer' },
   /** The edit form's Clear control, accessible name. */
   'form.clearNamed': { en: 'Clear {label}', fr: 'Effacer {label}' },
+  /** The helper of a write-only field's set-or-replace control in an edit form. */
+  'form.writeOnlySet': { en: 'Set', fr: 'Défini' },
+  'form.writeOnlyUnset': { en: 'Not set', fr: 'Non défini' },
   /** A hosted form's save-and-resume action, beside its submit (`saveAndResume`). */
   'form.saveForLater': { en: 'Save and continue later', fr: 'Enregistrer et continuer plus tard' },
   'form.saveForLaterEmail': { en: 'Your email address', fr: 'Votre adresse e-mail' },
@@ -347,6 +362,11 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'form.saveForLaterFailed': {
     en: 'Your answers could not be saved. Check the email address and try again.',
     fr: "Vos réponses n'ont pas pu être enregistrées. Vérifiez l'adresse e-mail et réessayez.",
+  },
+  /** A form reopened with the answers autosaved under the reader's account. */
+  'form.autosaveRestored': {
+    en: 'Your saved answers were restored.',
+    fr: 'Vos réponses enregistrées ont été restaurées.',
   },
   /** A resume link that is expired, already used or unknown — never which one. */
   'form.resumeUnavailable': {
@@ -482,6 +502,16 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   /** The footer's last change: a relative time and a person. */
   'recordDrawer.edited': { en: 'Edited {time} by {name}', fr: 'Modifié {time} par {name}' },
   'recordDrawer.cancel': { en: 'Cancel', fr: 'Annuler' },
+  /** The footer's dismiss button once a field is edited: pressing it drops the edit. */
+  'recordDrawer.discardChanges': { en: 'Discard changes', fr: 'Abandonner les modifications' },
+  /** The question a sheet holding an unsaved edit asks before a way out drops it, and its answers. */
+  'recordDrawer.discardQuestion': { en: 'Discard changes?', fr: 'Abandonner les modifications ?' },
+  'recordDrawer.discardQuestionBody': {
+    en: 'Your edits to {title} will be lost.',
+    fr: 'Vos modifications de {title} seront perdues.',
+  },
+  'recordDrawer.keepEditing': { en: 'Keep editing', fr: 'Continuer la saisie' },
+  'recordDrawer.discard': { en: 'Discard', fr: 'Abandonner' },
   /** A new record's line over its fields. */
   'recordDrawer.requiredNote': {
     en: 'Fields marked * are required',
@@ -506,19 +536,6 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   },
   /** Who made a change no account made. */
   'recordDrawer.activitySomeone': { en: 'Someone', fr: 'Quelqu’un' },
-  /** The Access tab: the read-only list of the accounts granted the record. */
-  'recordDrawer.accessRegion': { en: 'Who has access', fr: 'Qui a accès' },
-  'recordDrawer.accessBody': {
-    en: 'Read-only here. Grants change through the API, the seed and automations.',
-    fr: 'En lecture seule ici. Les accès changent par l’API, le seed et les automatisations.',
-  },
-  'recordDrawer.accessEmpty': {
-    en: 'Nobody has been granted access to this record',
-    fr: 'Personne n’a reçu d’accès à cet enregistrement',
-  },
-  'recordDrawer.accessName': { en: 'Name', fr: 'Nom' },
-  'recordDrawer.accessEmail': { en: 'Email', fr: 'E-mail' },
-  'recordDrawer.accessRole': { en: 'Role', fr: 'Rôle' },
   /** A JSON value whose text does not parse, refused before saving. */
   'recordDrawer.invalidJson': { en: 'Enter valid JSON.', fr: 'Saisissez un JSON valide.' },
 
@@ -527,7 +544,7 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'dialog.close': { en: 'Close', fr: 'Fermer' },
   /** A dialog holding a form: the Cancel beside the form's submit. */
   'dialog.cancel': { en: 'Cancel', fr: 'Annuler' },
-  /** A dialog with no `title`: its accessible name. */
+  /** Retired: a dialog's accessible name now always comes from its `title`. */
   'dialog.label': { en: 'Dialog', fr: 'Boîte de dialogue' },
   /** An alert dialog with no `confirmLabel`: its confirm button. */
   'dialog.continue': { en: 'Continue', fr: 'Continuer' },
@@ -558,7 +575,7 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   /** A two-step code the server refused, said on the code field. */
   'auth.invalidCode': {
     en: 'That code didn’t work. Try the code your app shows now.',
-    fr: 'Ce code n’a pas fonctionné. Essaie celui que ton application affiche maintenant.',
+    fr: 'Ce code n’a pas fonctionné. Essayez celui que votre application affiche maintenant.',
   },
   'auth.fixErrors': {
     en: 'Please fix the following errors:',
@@ -621,12 +638,12 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   /** The scan screen's one sentence: what to do with the QR code. */
   'twoFactor.scanHint': {
     en: 'Scan this QR code with your authenticator app, then enter the code it shows.',
-    fr: 'Scanne ce QR code avec ton application d’authentification, puis saisis le code qu’elle affiche.',
+    fr: 'Scannez ce QR code avec votre application d’authentification, puis saisissez le code qu’elle affiche.',
   },
   /** Above the recovery codes: what they are for. */
   'twoFactor.codesHint': {
     en: 'Keep these codes somewhere safe: each one signs you in once if you lose your authenticator app.',
-    fr: 'Garde ces codes en lieu sûr : chacun te connecte une fois si tu perds ton application d’authentification.',
+    fr: 'Gardez ces codes en lieu sûr : chacun vous connecte une fois si vous perdez votre application d’authentification.',
   },
   /** A password sign-in whose account still owes its second step. */
   'twoFactor.pendingSignIn': {
@@ -768,7 +785,14 @@ export const RETIRED_ENGINE_KEYS: readonly string[] = [
   'datatable.facet.empty',
   'datatable.sort.ascending',
   'datatable.sort.descending',
+  // A dialog with no `title` drew this as its name; every dialog is now named by its title.
+  'dialog.label',
 ]
+
+/** Renamed keys, new name to old: the old override is read while the new is absent, until `until`. */
+export const RENAMED_ENGINE_KEYS: Readonly<Record<string, { from: string; until: string }>> = {
+  'form.notYetOpen': { from: 'forms.notYetOpen', until: '0.50.0' },
+}
 
 /** Platform default language for interpreter strings when none is resolved. */
 export const DEFAULT_INTERPRETER_LANG = 'en'

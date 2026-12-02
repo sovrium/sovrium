@@ -6,12 +6,17 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
+import { Cause, Data, Effect } from 'effect'
+import {
+  describeSweepFailure,
+  inReadWriteTransaction,
+} from '@/infrastructure/database/read-write-sweep'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { listTableColumns } from '@/infrastructure/database/sql/dialect-introspection'
-import { logInfo } from '@/infrastructure/logging/logger'
+import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { instant, outbox, subjects } from './webhook-outbox-queries'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { RetentionClock } from '@/infrastructure/server/server-state'
 
 /**
  * Delete the deliveries settled before `cutoffMs`, in one transaction: the
@@ -79,3 +84,49 @@ const deleteSettledRows = async (
     )
     return rows.length
   })
+
+/** A settled delivery is kept this long, then deleted. */
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The retention delete runs at most this often. */
+const RETENTION_EVERY_MS = 60 * 60 * 1000
+
+/** The retention delete failed. */
+class WebhookRetentionError extends Data.TaggedError('WebhookRetentionError')<{
+  readonly cause: unknown
+}> {}
+
+/**
+ * Delete the deliveries settled more than seven days ago, with their log rows
+ * and the log rows older than that no delivery stands behind. `'hourly'` (the
+ * minute tick) deletes at most once an hour by the server's own `clock`
+ * (`ServerState`); every other caller, each time.
+ */
+export const purgeSettled = (
+  database: DatabaseService,
+  retention: 'every-call' | 'hourly',
+  clock: RetentionClock
+): Effect.Effect<void> =>
+  retention === 'hourly' && Date.now() - clock.at < RETENTION_EVERY_MS
+    ? Effect.void
+    : Effect.tryPromise({
+        try: async () => {
+          clock.at = Date.now()
+          return deleteSettledBefore(database, Date.now() - RETENTION_MS)
+        },
+        catch: (cause) => new WebhookRetentionError({ cause }),
+      }).pipe(
+        Effect.tapCause((cause) =>
+          Effect.sync(() =>
+            logError(
+              describeSweepFailure(
+                '[webhooks] could not delete settled deliveries',
+                Cause.squash(cause)
+              ),
+              cause
+            )
+          )
+        ),
+        // effect-swallow: logged above; retention is housekeeping, retried within the hour.
+        Effect.ignoreCause
+      )

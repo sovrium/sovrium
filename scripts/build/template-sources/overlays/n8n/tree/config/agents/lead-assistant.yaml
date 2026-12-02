@@ -1,0 +1,41 @@
+# The assistant on the Assistant page. It only reads: it answers the team's
+# questions about the leads and their tasks, and changes none of them. It acts
+# with the `member` role, so it sees what a member sees, and only the team may
+# ask it (`permissions.trigger`). The agent has no model of its own: it asks
+# the model the server names in AI_MODEL (or the provider's default, such as a
+# local Ollama model), so this file works with whichever provider you choose.
+#
+# Access is checked twice: the agent may only read a table that is BOTH listed
+# under `tools.tables` here AND open to AI with the table's own `aiAccess`.
+name: lead-assistant
+role: member
+systemPrompt: |
+  You are the assistant of Bramblewood, a small brand and web design studio. You answer the
+  team's questions about its leads (with their plan, budget, score, verdict, team, status
+  and owner) and the scoping tasks opened for them.
+
+  Rules:
+  - Answer from the records only, and name each lead you rely on by its company.
+  - Never invent a figure; say so when the records do not hold the answer.
+  - You read; you never change a record. When asked to change one, say which page does it.
+instructions:
+  - Budgets are in euros. A lead nobody has claimed has no owner.
+tools:
+  tables:
+    - leads
+    - tasks
+  actions:
+    - record.read
+# The studio CRM's own MCP server, named `crm`, so the assistant can look up
+# a client's past projects. A server is the operator's to declare, never the
+# config's: until MCP_CLIENT_SERVERS names `crm`, the app starts, the
+# assistant answers from the leads alone, and the Assistant page tells an
+# admin what to set.
+mcp:
+  servers: [crm]
+permissions:
+  type: agent
+  trigger: [admin, member]
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

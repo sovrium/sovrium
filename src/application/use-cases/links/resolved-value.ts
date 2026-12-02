@@ -41,7 +41,10 @@
  */
 
 import { Effect } from 'effect'
-import { LINK_DESTINATION_PATTERN } from '@/domain/models/app/links/destination'
+import {
+  isServableLinkDestination,
+  LINK_DESTINATION_PATTERN,
+} from '@/domain/models/app/links/destination'
 import { LINK_SLUG_PATTERN } from '@/domain/models/app/links/slug'
 import { LinkValueRejectedError } from './errors'
 
@@ -78,7 +81,8 @@ export const ensureSlugWellFormed = (slug: string): Effect.Effect<void, LinkValu
 
 /**
  * Refuse a destination that is not a root-relative path or an absolute
- * http(s) URL.
+ * http(s) URL, and a path a browser would send to another site (`/\host`):
+ * such a link is never followed, so it is never written either.
  *
  * `undefined` passes: an update that does not mention the destination is not
  * changing it, and a create without one is already refused upstream by the
@@ -89,13 +93,22 @@ export const ensureDestinationWellFormed = (
   destination: string | undefined
 ): Effect.Effect<void, LinkValueRejectedError> => {
   if (destination === undefined) return Effect.void
-  return LINK_DESTINATION_PATTERN.test(destination)
+  if (!LINK_DESTINATION_PATTERN.test(destination)) {
+    return Effect.fail(
+      new LinkValueRejectedError({
+        field: 'destination',
+        slug,
+        reason: `link destination '${destination}' must be a root-relative path (e.g. '/pricing') or an absolute http(s) URL — a scheme like 'javascript:' or 'data:' is refused, and a protocol-relative '//host' silently leaves the origin`,
+      })
+    ).pipe(Effect.withSpan('links.ensure-destination-well-formed'))
+  }
+  return isServableLinkDestination(destination)
     ? Effect.void
     : Effect.fail(
         new LinkValueRejectedError({
           field: 'destination',
           slug,
-          reason: `link destination '${destination}' must be a root-relative path (e.g. '/pricing') or an absolute http(s) URL — a scheme like 'javascript:' or 'data:' is refused, and a protocol-relative '//host' silently leaves the origin`,
+          reason: `link destination '${destination}' is written as a path but a browser sends it to another site — write the address as https://… if a hand-off is intended`,
         })
       ).pipe(Effect.withSpan('links.ensure-destination-well-formed'))
 }

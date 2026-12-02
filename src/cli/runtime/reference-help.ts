@@ -8,7 +8,8 @@
 /**
  * `--help` for the REFERENCE verbs — `docs`, `changelog`, `licenses`, `library` and
  * `templates` — which read the catalogues compiled into the binary (the manual,
- * the release notes, the installable library and the templates) rather than an app. Split out of
+ * the release notes, the installable library and the templates) rather than an app,
+ * and for `history`, which reads the config history of the data directory. Split out of
  * `command-help.ts`, which sits at its line ceiling; `COMMAND_HELP` there still
  * owns the lookup.
  */
@@ -160,7 +161,54 @@ export const TEMPLATES_HELP_TEXT = [
   'Examples:',
   '  sovrium templates                             # Every template, by category',
   "  sovrium templates --json | jq -r '.templates[].slug'",
-  '  sovrium init my-app --template crm            # Then scaffold one',
+  '  sovrium init my-app --template airtable       # Then scaffold one',
+].join('\n')
+
+export const HISTORY_HELP_TEXT = [
+  'Usage: sovrium history [config] [--json]',
+  '       sovrium history diff <from> [<to>] [--json]',
+  '       sovrium history restore <version> [config] [--dry-run]',
+  '',
+  'List, compare and restore the configs a server applied. Every Sovrium server',
+  'records the config it boots and every one a reload accepts, with or without',
+  '--watch, in <data dir>/history. This command reads and writes files on this',
+  'machine; it starts and contacts no server.',
+  '',
+  'Versions:',
+  '  A version is named by its number in the list (1 is the newest), by its',
+  '  config hash or a unique start of it (four characters or more), or by its',
+  '  full directory name.',
+  '',
+  'Commands:',
+  '  (none)                        One line per version, newest first; `current`',
+  '                                marks the one the project holds now',
+  '  diff <from> [<to>]            What changed, one block per top-level key,',
+  '                                secrets masked (<to> defaults to the newest)',
+  '  restore <version> [config]    Write the version back into the project, after',
+  '                                checking it validates and recording the files',
+  '                                it replaces; never deletes a file',
+  '',
+  'Options:',
+  '  --json                        Print the list, or the comparison, as one JSON document',
+  '  --dry-run                     Name the files a restore would write, write nothing',
+  '  --help, -h                    Show this help message',
+  '',
+  'Environment variables:',
+  '  SOVRIUM_DATA_DIR              Data directory to read (default: ./.sovrium)',
+  '  SOVRIUM_CONFIG_HISTORY_LIMIT  Versions kept, 0 to 500 (default: 20; 0 records nothing)',
+  '',
+  'Exit codes:',
+  '  0                             Listed, compared, restored, or nothing to restore',
+  '  1                             An unknown or ambiguous version, a version that',
+  '                                no longer validates or cannot be read; nothing',
+  '                                was written',
+  '  2                             Bad usage',
+  '',
+  'Examples:',
+  '  sovrium history',
+  '  sovrium history diff 3',
+  '  sovrium history restore 3 app.yaml --dry-run',
+  '  sovrium reload --message "Add the invoices table"',
 ].join('\n')
 
 /** The reference verbs' help, spread into `COMMAND_HELP` in `command-help.ts`. */
@@ -170,4 +218,5 @@ export const REFERENCE_HELP: Readonly<Record<string, string>> = {
   licenses: LICENSES_HELP_TEXT,
   library: LIBRARY_HELP_TEXT,
   templates: TEMPLATES_HELP_TEXT,
+  history: HISTORY_HELP_TEXT,
 }

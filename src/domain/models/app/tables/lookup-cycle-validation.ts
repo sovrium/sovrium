@@ -20,6 +20,14 @@
  *
  * A link to the table's own rows is not a cycle: such a view reads its own
  * stored rows, never itself.
+ *
+ * Nor is a computed field that reads only STORED columns of the other table: a
+ * lookup of a company's name, a rollup of its deals' amounts. The view reads
+ * such a table's stored rows (`<name>_base`), never its view, so it depends on
+ * nothing the other view computes ({@link readsOnlyStoredColumns}). Only a field
+ * reading a lookup, rollup, count or formula of the other table, or narrowing
+ * its rows with `filters`, reads the other view, and only those can close a
+ * cycle.
  */
 
 /** The slice of a field this check reads. */
@@ -28,6 +36,8 @@ interface FieldLike {
   readonly type: string
   readonly relationshipField?: string
   readonly relatedTable?: string
+  readonly relatedField?: string
+  readonly filters?: unknown
 }
 
 /** The slice of a table this check reads. */
@@ -46,6 +56,25 @@ interface ViewEdge {
 }
 
 const COMPUTED_TYPES: ReadonlySet<string> = new Set(['lookup', 'rollup', 'count'])
+
+/** The field types a table's view computes, absent from its stored rows. */
+const VIEW_COMPUTED_TYPES: ReadonlySet<string> = new Set(['lookup', 'rollup', 'count', 'formula'])
+
+/**
+ * Whether a lookup, rollup or count reads only stored columns of `related`: it
+ * names no `filters`, and the field it reads (none for a count) is stored there.
+ * A lookup or rollup naming no field is read as reading the view, to be safe.
+ */
+export const readsOnlyStoredColumns = (
+  field: Pick<FieldLike, 'type' | 'relatedField' | 'filters'>,
+  related: { readonly fields: readonly Pick<FieldLike, 'name' | 'type'>[] } | undefined
+): boolean => {
+  if (field.filters !== undefined) return false
+  if (field.type === 'count') return true
+  if (field.relatedField === undefined) return false
+  const read = related?.fields.find((candidate) => candidate.name === field.relatedField)
+  return read === undefined || !VIEW_COMPUTED_TYPES.has(read.type)
+}
 
 /** A table served through a view: it has a lookup, a rollup or a count. */
 const isViewBacked = (table: TableLike): boolean =>
@@ -100,9 +129,11 @@ const viewEdges = (tables: readonly TableLike[]): readonly ViewEdge[] => {
         .filter((field) => COMPUTED_TYPES.has(field.type))
         .flatMap((field) => {
           const edge = edgeOf(table, field, tables)
-          return edge !== undefined && edge.reads !== table.name && viewBacked.has(edge.reads)
-            ? [edge]
-            : []
+          if (edge === undefined || edge.reads === table.name || !viewBacked.has(edge.reads)) {
+            return []
+          }
+          const related = tables.find((other) => other.name === edge.reads)
+          return readsOnlyStoredColumns(field, related) ? [] : [edge]
         })
     )
 }

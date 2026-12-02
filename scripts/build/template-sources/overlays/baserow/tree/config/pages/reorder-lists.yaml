@@ -1,0 +1,55 @@
+# The reorder lists written from the products under their level, latest
+# first. The Dashboard's "Write a reorder list" button adds one.
+name: reorder-lists
+path: /reorder-lists
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Reorder lists · Copperleaf Tea Co.
+  description: The reorder lists written from the products under their reorder level.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Reorder lists
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: reorder_lists
+                columns:
+                  - { field: title, label: List, frozen: true }
+                  - { field: product_count, label: Products, align: right }
+                  - { field: units_short, label: Units short, align: right }
+                  - { field: written_at, label: Written, format: relative-time }
+                onRowClick:
+                  action: openSheet
+                  component: reorder-lists-record
+                emptyMessage: No reorder list yet.
+                emptyDescription: Write one from the Dashboard. It names every product under its reorder level.
+              - type: sheet
+                id: reorder-lists-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: reorder_lists

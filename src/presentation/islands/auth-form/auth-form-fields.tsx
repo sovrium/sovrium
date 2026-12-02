@@ -121,7 +121,7 @@ export function AuthFieldRow({
           autoFocus={autoFocus}
           aria-invalid={error ? 'true' : 'false'}
           aria-required={field.required || undefined}
-          aria-describedby={field.rule ? `${errorId}-rule ${errorId}` : errorId}
+          aria-describedby={describedBy(field, errorId)}
           // Wire the auth island into the canonical, theme-aware input recipe
           // so it renders full-width + bordered + focus ring, matching
           // the design-system auth-layout scene. `error` maps to the 'error'
@@ -132,20 +132,39 @@ export function AuthFieldRow({
           onBlur={(e) => onBlur(field.name, e.target.value)}
         />
       </FieldLabel>
-      {field.rule && (
-        <small
-          id={`${errorId}-rule`}
-          className={computeFormHelpTextClasses()}
-        >
-          {field.rule}
-        </small>
-      )}
+      <FieldHelp
+        id={`${errorId}-rule`}
+        text={field.rule}
+      />
+      <FieldHelp
+        id={`${errorId}-description`}
+        text={field.description}
+      />
       <FieldError
         id={errorId}
         error={error}
         announce={announce}
       />
     </div>
+  )
+}
+
+/** What describes a field's control: its rule, its description, then its error (as the skeleton). */
+const describedBy = (field: AuthFormField, errorId: string): string =>
+  [field.rule && `${errorId}-rule`, field.description && `${errorId}-description`, errorId]
+    .filter(Boolean)
+    .join(' ')
+
+/** A line of help under the control (the password rule, the author's description), when set. */
+function FieldHelp({ id, text }: { readonly id: string; readonly text: string | undefined }) {
+  if (!text) return undefined
+  return (
+    <small
+      id={id}
+      className={computeFormHelpTextClasses()}
+    >
+      {text}
+    </small>
   )
 }
 

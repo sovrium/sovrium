@@ -7,14 +7,13 @@
 
 import { Data, Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import { effectiveAntiSpam } from '@/domain/models/app/forms/anti-spam-defaults'
-import { withoutWriteOnlyValues } from '@/domain/models/app/tables/write-only-field-service'
+import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
 /**
- * Submission rejected by the honeypot anti-spam check (`antiSpam.honeypot:
- * true` and the hidden `_hp` field was filled). Surfaces as 400 `{ error:
+ * Submission rejected by the honeypot anti-spam check (the hidden `_hp` field
+ * every form carries was filled). Surfaces as 400 `{ error:
  * 'invalid request' }` — the generic message never leaks the spam reason to
  * the client. The submission is still recorded in the ledger with
  * `status: 'spam'`, `statusReason: 'honeypot'`, so spam never consumes a
@@ -31,12 +30,10 @@ export class FormHoneypotTrippedError extends Data.TaggedError('FormHoneypotTrip
 const HONEYPOT_FIELD = '_hp'
 
 /**
- * Honeypot anti-spam gate. When `antiSpam.honeypot` is enabled (or defaulted
- * to true via a forms spec) and the hidden `_hp` field was filled, record a
- * `spam` ledger row (so the response view shows it, but the cap counter
- * ignores it) then fail with {@link FormHoneypotTrippedError}. A no-op when
- * honeypot is explicitly disabled (`antiSpam.honeypot: false`) or the field
- * is empty/absent.
+ * Honeypot anti-spam gate, on for every form. When the hidden `_hp` field was
+ * filled, record a `spam` ledger row (so the response view shows it, but the
+ * cap counter ignores it) then fail with {@link FormHoneypotTrippedError}. A
+ * no-op when the field is empty or absent.
  *
  * Runs against the RAW submitter body (before the visibility/declared-field
  * filters strip the `_hp` field, which the form never declares).
@@ -55,8 +52,6 @@ export const checkHoneypot = (input: {
 }) =>
   Effect.gen(function* () {
     const { form, body, submitterIpHash, userAgent } = input
-    // Defaults are `honeypot: true` when antiSpam is absent.
-    if (effectiveAntiSpam(form).honeypot !== true) return
     const trap = body[HONEYPOT_FIELD]
     if (trap === undefined || trap === null || trap === '') return
     // Record the spam attempt in the ledger (status excluded from the cap),
@@ -73,7 +68,7 @@ export const checkHoneypot = (input: {
         status: 'spam',
         statusReason: 'honeypot',
         data: {
-          ...withoutWriteOnlyValues({ tables: input.tables }, form.submitTo.table, spamData),
+          ...ledgerAnswersOf({ tables: input.tables }, form, spamData),
         },
         ...(submitterIpHash !== undefined ? { submitterIpHash } : {}),
         ...(userAgent !== undefined ? { userAgent } : {}),

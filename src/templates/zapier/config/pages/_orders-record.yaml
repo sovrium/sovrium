@@ -1,0 +1,9 @@
+# One order opened in place: its reference, buyer, total, channel and
+# status. `?record=new` (or the toolbar's New button) opens it empty, for an
+# order taken by phone.
+type: sheet
+id: orders-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: orders

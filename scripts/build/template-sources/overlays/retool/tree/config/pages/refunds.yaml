@@ -1,0 +1,64 @@
+# Every refund request, with its decision. A request is decided on the
+# Approvals page, by the people the amount calls for; this page is the record
+# of what was asked and what was decided, and by whom.
+name: refunds
+path: /refunds
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Refund requests · Alder & Pine Supply
+  description: Every refund request, its amount, its reason and its decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.refund-requests'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: refunds-toolbar
+              - type: table
+                rowHeight: short
+                dataSource:
+                  table: refunds
+                  bindTo: refunds-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: ref, label: '$t:ui.request', frozen: true }
+                  - { field: for_order, label: '$t:ui.order' }
+                  - { field: amount, label: '$t:ui.amount', align: right }
+                  - { field: decision, label: '$t:ui.decision' }
+                  - { field: reason, label: '$t:ui.reason', truncate: true }
+                  - { field: requested_by, label: '$t:ui.requested-by' }
+                  - { field: requested_at, label: '$t:ui.requested', format: day-relative-time }
+                  - { field: decided_by, label: '$t:ui.decided-by' }
+                summary:
+                  - { field: ref, function: count, label: '$t:ui.requests' }
+                  - { field: amount, function: sum, label: '$t:ui.amount' }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: refunds-record
+                emptyMessage: '$t:ui.no-refund-requests-yet'
+                emptyDescription: '$t:ui.open-an-order-and-add-one-under-its-refund-reque'
+                noMatchMessage: '$t:ui.no-requests-match-these-filters'
+              - $ref: ./_refunds-record.yaml

@@ -69,6 +69,28 @@ const members: MembersOverDatabase<typeof BootstrapTokenRepository> = {
         return decodeRow((row ?? {}) as Record<string, unknown>)
       }),
 
+  findClaimable: (db) => (tokenHash: string) =>
+    Effect.gen(function* () {
+      const rows = yield* wrap(() =>
+        db
+          .select()
+          .from(sovriumBootstrapTokens)
+          .where(eq(sovriumBootstrapTokens.tokenHash, tokenHash))
+          .limit(1)
+      )
+      if (rows[0] === undefined) {
+        return yield* new BootstrapTokenNotFoundError({ tokenHash })
+      }
+      const row = decodeRow(rows[0] as Record<string, unknown>)
+      if (row.usedAt !== undefined) {
+        return yield* new BootstrapTokenAlreadyUsedError({ usedAt: row.usedAt })
+      }
+      if (row.expiresAt.getTime() <= Date.now()) {
+        return yield* new BootstrapTokenExpiredError({ expiresAt: row.expiresAt })
+      }
+      return row
+    }),
+
   claim: (db) => (tokenHash: string) =>
     Effect.gen(function* () {
       const now = new Date()

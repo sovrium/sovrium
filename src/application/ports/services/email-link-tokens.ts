@@ -16,6 +16,30 @@ export interface UnsubscribeClaims {
 }
 
 /**
+ * What an approval email's decision link names: the request, the account it
+ * was sent to, the one decision it makes, and when it stops working (epoch
+ * milliseconds: the request's deadline, else 72 hours after it was sent).
+ */
+export interface ApprovalDecisionClaims {
+  readonly request: string
+  readonly recipient: string
+  readonly decision: 'approve' | 'reject'
+  readonly expiresAt: number
+}
+
+/**
+ * What an access request's decision link names: the request, the approver it
+ * was sent to, the one decision it makes, and when it stops working (epoch
+ * milliseconds: when the request expires).
+ */
+export interface AccessRequestDecisionClaims {
+  readonly request: string
+  readonly recipient: string
+  readonly decision: 'approve' | 'decline'
+  readonly expiresAt: number
+}
+
+/**
  * The tokens a bulk message's links carry, sealed by the server with a key
  * derived from the instance's root secret. An unsubscribe token names the
  * recipient (encrypted, never in clear text), the category and the message,
@@ -29,5 +53,20 @@ export class EmailLinkTokens extends Context.Service<
     readonly openUnsubscribe: (token: string) => UnsubscribeClaims | undefined
     readonly sealOpen: (ref: string) => string
     readonly openOpen: (token: string) => string | undefined
+    /**
+     * An approval email's Approve or Reject link: sealed under its own key, so
+     * no other token opens as one. Opening answers the claims, an expired
+     * token's included — the caller decides what an expiry answers — or
+     * `undefined` for a token altered, forged or sealed with another key.
+     */
+    readonly sealApprovalDecision: (claims: ApprovalDecisionClaims) => string
+    readonly openApprovalDecision: (token: string) => ApprovalDecisionClaims | undefined
+    /**
+     * An access request's Approve or Decline link: sealed under its own key,
+     * so neither an approval link nor any other token opens as one. Opening
+     * answers the claims, an expired token's included, or `undefined`.
+     */
+    readonly sealAccessRequestDecision: (claims: AccessRequestDecisionClaims) => string
+    readonly openAccessRequestDecision: (token: string) => AccessRequestDecisionClaims | undefined
   }
 >()('EmailLinkTokens') {}

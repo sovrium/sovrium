@@ -47,6 +47,11 @@ type RawAction = Readonly<Record<string, unknown>>
 export interface ResumeSegmentPlan {
   /** The actions the segment runs, from its first. */
   readonly actions: readonly RawAction[]
+  /**
+   * The whole top-level sequence `actions` is the tail of, from `base` on: a
+   * `flow/goto` after the pause jumps back to a step before it in this list.
+   */
+  readonly sequence: readonly RawAction[]
   /** The position of the first one in the run's actions. */
   readonly base: number
   /** The row of the top-level step the run paused on. */
@@ -126,8 +131,10 @@ export const planResume = (input: {
   readonly cursor: ResumeCursor
   readonly steps: readonly PersistedStep[]
   readonly resumedAt: string
+  /** A resolved approval's answer, which its step reads in place of a wait's output. */
+  readonly answer?: Readonly<Record<string, unknown>>
 }): ResumePlan => {
-  const { actions, cursor, steps, resumedAt } = input
+  const { actions, cursor, steps, resumedAt, answer } = input
   const match = matchResumeFrames(actions, cursor.frames)
   if (!match.ok) return { kind: 'cancel', error: changedWhileWaitingError(match) }
   const [frame, ...inner] = cursor.frames
@@ -140,9 +147,10 @@ export const planResume = (input: {
   }
   const { seed, priorTolerated } = beforeThePark(steps.slice(0, pausedIndex))
   if (inner.length === 0) {
-    const output = resumedWaitOutput(action, paused.output, resumedAt)
+    const output = answer ?? resumedWaitOutput(action, paused.output, resumedAt)
     const segment: ResumeSegmentPlan = {
       actions: actions.slice(position + 1),
+      sequence: actions,
       base: position + 1,
       pausedRow: paused.stepIndex,
       seedOutputs: { ...seed, [frame.step]: output },
@@ -152,9 +160,11 @@ export const planResume = (input: {
     return { kind: 'resume', segment }
   }
   const prior = { output: paused.output, nested: readStoredNested(paused.nested) }
-  const container: ContainerResume = { frame, inner, prior, resumedAt }
+  const answered = answer === undefined ? {} : { answer }
+  const container: ContainerResume = { frame, inner, prior, resumedAt, ...answered }
   const segment: ResumeSegmentPlan = {
     actions: actions.slice(position),
+    sequence: actions,
     base: position,
     pausedRow: paused.stepIndex,
     seedOutputs: seed,
@@ -190,6 +200,7 @@ export const planConfirmationResume = (input: {
   const prior = { output: paused.output, nested: readStoredNested(paused.nested) }
   const segment: ResumeSegmentPlan = {
     actions: actions.slice(stepIndex),
+    sequence: actions,
     base: stepIndex,
     pausedRow: paused.stepIndex,
     seedOutputs: seed,

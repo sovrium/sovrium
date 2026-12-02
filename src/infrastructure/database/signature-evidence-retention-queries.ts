@@ -24,9 +24,11 @@
 
 import { sql } from 'drizzle-orm'
 import { RECORD_CAPTURE_FLOW_PREFIX } from '@/domain/models/app/signatures/signature-capture-service'
-import { evidenceInstant, evidenceTable } from './signature-evidence-queries'
+import { parseCanonicalEvent } from '@/domain/models/app/signatures/signature-evidence-chain-service'
+import { evidenceInstant, evidenceTable, readChainOn } from './signature-evidence-queries'
 import { executeRawOn, executeRawTypedOn, type RawSqlRunner } from './sql/dialect-execute'
 import type { Dialect } from './drizzle/layer'
+import type { StoredRequestTable } from './signature-request-table-names'
 
 /** The most requests one sweep pass lets go; the next pass takes the rest. */
 export const RETENTION_SWEEP_BATCH = 100
@@ -72,17 +74,44 @@ export const deleteRequestRowsOn = async (
 export const recordCaptureRequestsOn = async (
   runner: Readonly<RawSqlRunner>,
   dialect: Dialect,
-  record: { readonly tableName: string; readonly recordId: string }
+  record: { readonly tableName: string; readonly recordId: string },
+  table: StoredRequestTable
 ): Promise<readonly string[]> => {
-  const rows = await executeRawTypedOn<{ readonly id: unknown }>(
+  const rows = await executeRawTypedOn<Readonly<Record<string, unknown>>>(
     dialect.kind,
     runner,
-    sql`SELECT id FROM ${evidenceTable(dialect, 'signature_requests')}
-        WHERE table_name = ${record.tableName} AND record_id = ${record.recordId}
+    sql`SELECT id, table_name, created_at FROM ${evidenceTable(dialect, 'signature_requests')}
+        WHERE table_name IN (${sql.join(
+          table.names.map((name) => sql`${name}`),
+          sql`, `
+        )}) AND record_id = ${record.recordId}
           AND flow_name LIKE ${`${RECORD_CAPTURE_FLOW_PREFIX}%`}`
   )
-  return rows.map((row) => String(row.id))
+  return rows.filter(table.denotes).map((row) => String(row['id']))
 }
+
+/**
+ * Delete the evidence of the signatures captured on one record, in `runner`'s
+ * transaction, under every name its table's requests may hold; the marks
+ * their `signed` events name (a typed signature stored none).
+ */
+export const deleteRecordCapturesOn = async (
+  runner: Readonly<RawSqlRunner>,
+  dialect: Dialect,
+  record: { readonly tableName: string; readonly recordId: string },
+  table: StoredRequestTable
+): Promise<readonly string[]> =>
+  (await recordCaptureRequestsOn(runner, dialect, record, table)).reduce<
+    Promise<readonly string[]>
+  >(async (previous, requestId) => {
+    const marks = await previous
+    const named = (await readChainOn(runner, dialect, requestId))
+      .map((row) => parseCanonicalEvent(row.canonicalBytes)?.data['markKey'])
+      .filter((key): key is string => typeof key === 'string' && key !== '')
+    await closeRecordCaptureOn(runner, dialect, requestId)
+    await deleteRequestRowsOn(runner, dialect, requestId)
+    return [...marks, ...named]
+  }, Promise.resolve([]))
 
 /**
  * End the retention of a signature captured on a record, whose record is
@@ -127,7 +156,7 @@ export const accountSignerRowsOn = (
     dialect.kind,
     runner,
     sql`SELECT s.id AS signer_id, s.request_id, s.signer_name, s.field_name, s.signed_at,
-               s.identity_kind, r.flow_name, r.table_name, r.record_id, r.statements
+               s.identity_kind, r.flow_name, r.table_name, r.record_id, r.statements, r.created_at
         FROM ${evidenceTable(dialect, 'signature_signers')} AS s
         JOIN ${evidenceTable(dialect, 'signature_requests')} AS r ON r.id = s.request_id
         WHERE s.user_id = ${userId} AND s.status = 'signed'

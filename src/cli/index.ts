@@ -84,6 +84,7 @@ const HELP_TEXT = [
   '  sovrium stop                  Stop the running server',
   '  sovrium restart [config]      Restart the running server',
   '  sovrium reload                Apply the edited config to the running server',
+  '  sovrium history [config]      List, compare (diff) or restore the configs a server applied',
   '  sovrium build [config]        Build static site files',
   '',
   'Project:',
@@ -94,6 +95,7 @@ const HELP_TEXT = [
   '  sovrium client [config]       Write sovrium-client.ts, a typed client for the records API',
   "  sovrium skills                Write this version's agent skills into .claude/skills/",
   '  sovrium validate <config>     Validate a config file against AppSchema',
+  '  sovrium advise [config]       Review the app for risky, slow or long-to-answer parts',
   '  sovrium render <asset>        Render a template asset offline, with its sample data or yours',
   '  sovrium design-system         Export the design system as a brief, DTCG JSON, a DESIGN.md or a bundle',
   '  sovrium import <file|dir>     Migrate tables, records and automations from another tool',
@@ -104,7 +106,12 @@ const HELP_TEXT = [
   '  sovrium library <verb>        Browse and install ready-made blocks, connections, recipes',
   '  sovrium seed [config]         Load seed/<table>.yaml data into the tables',
   '  sovrium migrate [config]      Bring the database schema forward, without booting',
+  '  sovrium refresh [config]      Recompute the materialized views, or one with --view <id>',
   '  sovrium reindex [config]      Rebuild the AI knowledge index from documents and tables',
+  '  sovrium automations <verb>    Test an automation on chosen data, or release held runs (test, held)',
+  '  sovrium automations test <automation> [config] (--from-run <id> | --input <file>)',
+  '  sovrium automations held <automation> [config] [--release | --discard] [--run <id>]',
+  "  sovrium translations <verb>   Check or lock the app's translations (check, lock)",
   '  sovrium bundle [config]       Package the validated config, public/ and seed/ for deployment',
   '  sovrium mcp [--project <dir>] Serve the config read tools to an AI client over stdio',
   '',
@@ -116,6 +123,7 @@ const HELP_TEXT = [
   '  sovrium backup [config]       Write database, key, config and uploads to one archive',
   '  sovrium restore <file>        Put a backup back (never over a running server)',
   '  sovrium usage [config]        Print how many bytes the database and stored files hold',
+  '  sovrium storage <verb>        List or forget owed file deletes per store, or move a store',
   '  sovrium update                Update to the latest version',
   '  sovrium login                 Sign the CLI in to a Sovrium cloud',
   '  sovrium deploy [config]       Ship the app to your Sovrium cloud, follow it until live',
@@ -137,6 +145,7 @@ const HELP_TEXT = [
   '  --since <version>             Every release after <version>, breaking first (changelog)',
   '  --template <name>             Bundled template, or <owner>/<repo>[#ref] from GitHub (init)',
   '  --allow-code                  Create a GitHub template that contains code (init)',
+  "  --no-demo                     Leave out a template's declared demo (init)",
   '  --name <name>                 App name (init), display name (admin create)',
   '  --password-stdin | --password <value>   Admin password from stdin, or given (admin create)',
   '  --force                       Overwrite existing files (init, restore), edited skill files (skills)',
@@ -148,7 +157,10 @@ const HELP_TEXT = [
   '  --today <YYYY-MM-DD>          The day {{today}} resolves against (seed)',
   '  --dry-run                     Report the plan and write nothing (seed, migrate)',
   '  --check                       Report and write nothing (migrate, skills, client)',
+  '  --database | --strict         Read the database read-only; exit 1 on a high finding (advise)',
   '  --allow-destructive           Let migrate drop a table still holding rows',
+  '  --encrypt-fields              Encrypt stored values of encrypted fields (migrate)',
+  '  --decrypt-fields              Decrypt them back to plain text (migrate)',
   '  --project <dir>               Directory to read the config from (mcp)',
   '  --kind <kind>                 block | connection | recipe (library list)',
   '  --set <key=value>             Fill an entry parameter, repeatable (library add)',
@@ -168,12 +180,15 @@ const HELP_TEXT = [
   '  --app <slug>                  The hosted app (deploy, preview, env, seed)',
   '  --remote                      Seed the app this project is linked to (seed)',
   '  --no-wait                     Return once the deployment is recorded (deploy, preview)',
+  '  --ci                          Never ask; progress as JSON lines on stdout (deploy, preview)',
+  '  --branch <name> [--delete]    A preview per git branch, or its removal (preview)',
+  '  --ci-workflow <forge>         Write a github, forgejo or gitlab CI workflow (init)',
   '  --feature <kind>              config-option | engine-primitive | recipe (report)',
   '  --security                    The private form for a vulnerability (report)',
   '  --last-error                  Report the last failed command again (report)',
   '  --request-id <id>             Report a server error by its request id (report)',
   '  --write | --apply             Write the migration; --apply then seeds it (import)',
-  '  --from <tool> | --only <parts> | --prefix <p> | --config <file>   (import; see import --help)',
+  '  --from <tool> | --only <parts> | --prefix <p> | --config <file>   (import; init --from <tool>:<source>)',
   '',
   'Environment variables (all optional — Sovrium runs zero-config):',
   '  DATABASE_URL                  Postgres connection (omit → embedded SQLite)',
@@ -200,13 +215,13 @@ const HELP_TEXT = [
   '  sovrium types                                      # Types for a .ts config, zero npm',
   '  sovrium skills --target all                        # Skills for Claude Code and other agents',
   '  sovrium init ./my-app --typescript                 # Scaffold a typed app.ts',
-  '  sovrium init ./my-app --template blog              # Scaffold from template',
-  '  sovrium init ./my-app --template sovrium/crm-template  # Scaffold from a GitHub repo',
+  '  sovrium init ./my-app --template webflow           # Scaffold from template',
+  '  sovrium init ./my-app --template sovrium/airtable-alternative  # Scaffold from a GitHub repo',
   '  sovrium seed app.yaml --mode replace               # Deterministic full refresh',
   '  sovrium import ./contacts.csv --write              # Migrate a CSV export into app.yaml',
   '  sovrium migrate app.yaml                           # Migrate without starting the app',
   '  sovrium admin create me@example.com                # Create an admin (prompts)',
-  '  sovrium secret generate                            # Print AUTH_SECRET + key',
+  '  sovrium secret generate                            # Print fresh .env secrets',
   '',
   'For more information, see the documentation at https://sovrium.com/docs/cli',
 ].join('\n')
@@ -226,10 +241,19 @@ const showHelp = (): void => printLine(HELP_TEXT)
  */
 const exitCommands: Readonly<Record<string, CommandHandler>> = {
   stop: lazy(async () => (await import('@/cli/commands/stop')).handleStopCommand()),
+  // An EXIT command: it lists, compares or restores the configs a server
+  // applied, reading and writing files on the host; it contacts no server.
+  history: lazyProgram(
+    () => import('@/cli/commands/history'),
+    (module, args) => module.handleHistoryCommand(args)
+  ),
   restart: lazy(async (args) =>
     (await import('@/cli/commands/restart')).handleRestartCommand(args.configFile)
   ),
-  reload: lazy(async () => (await import('@/cli/commands/reload')).handleReloadCommand()),
+  reload: lazyProgram(
+    () => import('@/cli/commands/reload'),
+    (module, args) => module.reloadCommand(args)
+  ),
   init: lazyProgram(
     () => import('@/cli/commands/init'),
     (module, args) => module.initCommand(args)
@@ -252,9 +276,20 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
     (module, args) =>
       module.handleBackupCommand({ configFile: args.configFile, outputPath: args.outputPath })
   ),
+  // An EXIT command: it reads the config (and, with --database, the database
+  // read-only), prints the findings and stops.
+  advise: lazyProgram(
+    () => import('@/cli/commands/advise'),
+    (module, args) => module.handleAdviseCommand(args)
+  ),
   usage: lazyProgram(
     () => import('@/cli/commands/usage'),
     (module, args) => module.handleUsageCommand(args)
+  ),
+  // An EXIT command: it reads (or trims) the owed-deletes ledger and stops.
+  storage: lazyProgram(
+    () => import('@/cli/commands/storage'),
+    (module, args) => module.handleStorageCommand(args)
   ),
   bundle: lazy(async (args) =>
     (await import('@/cli/commands/bundle')).handleBundleCommand({
@@ -291,6 +326,22 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
   migrate: lazyProgram(
     () => import('@/cli/commands/migrate'),
     (module, args) => module.migrateCommand(args)
+  ),
+  // An EXIT command: it recomputes the materialized views and stops.
+  refresh: lazyProgram(
+    () => import('@/cli/commands/refresh'),
+    (module, args) => module.handleRefreshCommand(args)
+  ),
+  // An EXIT command: it runs one test run of an automation and stops.
+  automations: lazyProgram(
+    () => import('@/cli/commands/automations'),
+    (module, args) => module.handleAutomationsCommand(args)
+  ),
+  // An EXIT command: it reads the config's translations, reports or writes the
+  // lock beside it, and stops — no server, no database, no network.
+  translations: lazyProgram(
+    () => import('@/cli/commands/translations'),
+    (module, args) => module.handleTranslationsCommand(args)
   ),
   // An EXIT command: it rebuilds the AI knowledge index and stops.
   reindex: lazyProgram(

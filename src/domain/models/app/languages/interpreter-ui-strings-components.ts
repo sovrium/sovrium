@@ -8,9 +8,13 @@
 import { AI_CHAT_UI_STRINGS } from './interpreter-ui-strings-ai-chat'
 import { CONSOLE_UI_STRINGS } from './interpreter-ui-strings-console'
 import { CONTROL_UI_STRINGS } from './interpreter-ui-strings-controls'
+import { FORM_SETTINGS_UI_STRINGS } from './interpreter-ui-strings-form-settings'
 import { RECORD_SHEET_UI_STRINGS } from './interpreter-ui-strings-record-sheet'
+import { SHARE_UI_STRINGS } from './interpreter-ui-strings-share'
 import { SIGNING_UI_STRINGS } from './interpreter-ui-strings-signing'
+import { SPREADSHEET_UI_STRINGS } from './interpreter-ui-strings-spreadsheet'
 import { SURFACE_UI_STRINGS } from './interpreter-ui-strings-surfaces'
+import { WRITE_UI_STRINGS } from './interpreter-ui-strings-write'
 
 /**
  * The interpreter strings of the page components that draw their own states —
@@ -30,6 +34,23 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   },
   /** The button that asks that read again. */
   'recordDrawer.retry': { en: 'Retry', fr: 'Réessayer' },
+  // ---- A page answered 503: the read of the record or rows it is drawn from failed ----
+  'page.readFailed': {
+    en: 'This page’s data could not be loaded.',
+    fr: 'Les données de cette page n’ont pas pu être chargées.',
+  },
+  /** A section drawn on the server whose own read failed, while the rest of the page is drawn. */
+  'page.sectionReadFailed': {
+    en: 'This section’s data could not be loaded.',
+    fr: 'Les données de cette section n’ont pas pu être chargées.',
+  },
+  /** The link, under either alert, that opens the same address again. */
+  'page.retry': { en: 'Retry', fr: 'Réessayer' },
+  /** The line after the last part received of a page sent in parts, while the rest is on its way. */
+  'page.loadingRest': {
+    en: 'Loading the rest of this page…',
+    fr: 'Chargement de la suite de la page…',
+  },
   // ---- A data component with no record to draw and no authored `emptyMessage` ----
   'chart.empty': { en: 'No data to chart yet.', fr: 'Aucune donnée à afficher pour l’instant.' },
   'chart.emptyHint': {
@@ -49,6 +70,13 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
     en: 'Records with a value in the configured date field will appear here.',
     fr: 'Les enregistrements ayant une valeur dans le champ de date configuré s’afficheront ici.',
   },
+  // ---- A Gantt timeline's words for a screen reader: `{lane}` names a swimlane ----
+  'timeline.summary': { en: 'Summary', fr: 'Synthèse' },
+  'timeline.summaryOf': { en: 'Summary, {lane}', fr: 'Synthèse, {lane}' },
+  /** Read before a milestone's label; the space after it is the island's. */
+  'timeline.milestone': { en: 'Milestone:', fr: 'Jalon :' },
+  /** Read after the label of a record on the critical path; the space before it is the island's. */
+  'timeline.criticalPath': { en: '(critical path)', fr: '(chemin critique)' },
 
   // ---- Tree: `{label}` is the tree's accessible name (lowercased in the filter's name) ----
   'tree.label': { en: 'Tree', fr: 'Arborescence' },
@@ -98,6 +126,8 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
 
   // ---- File upload: the button with no `label`, the drop zone, its limits and refusals ----
   'fileUpload.button': { en: 'Upload file', fr: 'Envoyer un fichier' },
+  'fileUpload.noFile': { en: 'No file chosen', fr: 'Aucun fichier' },
+  'fileUpload.fileCount': { en: '{count} files', fr: '{count} fichiers' },
   'fileUpload.uploading': { en: 'Uploading…', fr: 'Envoi en cours…' },
   'fileUpload.dropPrompt': { en: 'Drop files here', fr: 'Déposez des fichiers ici' },
   'fileUpload.browse': { en: 'Browse files', fr: 'Parcourir les fichiers' },
@@ -113,6 +143,12 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
     fr: 'Le fichier « {name} » est trop volumineux — la limite est de {limit} Mo',
   },
 
+  // ---- A list drawn on the server holding more rows than the engine draws ----
+  'rows.firstOf': {
+    en: 'Showing the first {shown} of {total}',
+    fr: 'Affichage des {shown} premiers sur {total}',
+  },
+
   // ---- A password field that sets a password: its rule, and a refusal about it ----
   'password.minLength': { en: 'At least {count} characters', fr: 'Au moins {count} caractères' },
   'password.incorrect': {
@@ -124,6 +160,11 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   'action.completed': { en: 'Action completed.', fr: 'Action terminée.' },
   /** A run accepted and still going: waiting for a slot, or running past the request. */
   'action.accepted': { en: 'The action is under way.', fr: 'L’action est en cours.' },
+  /** An awaited page `automation` button whose run outlasts the request: it goes on in the background. */
+  'action.startedInBackground': {
+    en: 'Started. It finishes in the background.',
+    fr: 'Lancé. La suite se poursuit en arrière-plan.',
+  },
   /** A denial or an absent record: the same words for both, as the API answers. */
   'action.unavailable': {
     en: 'This action is not available on this record.',
@@ -213,7 +254,11 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   ...AI_CHAT_UI_STRINGS,
   ...CONTROL_UI_STRINGS,
   ...CONSOLE_UI_STRINGS,
+  ...FORM_SETTINGS_UI_STRINGS,
   ...RECORD_SHEET_UI_STRINGS,
+  ...SHARE_UI_STRINGS,
   ...SIGNING_UI_STRINGS,
+  ...SPREADSHEET_UI_STRINGS,
   ...SURFACE_UI_STRINGS,
+  ...WRITE_UI_STRINGS,
 }

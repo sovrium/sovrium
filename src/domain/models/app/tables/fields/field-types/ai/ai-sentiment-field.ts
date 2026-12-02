@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { BaseFieldSchema } from '../base-field'
+import { AiReviewSchema } from './ai-review'
 
 /**
  * AI Sentiment Field
@@ -30,7 +31,6 @@ import { BaseFieldSchema } from '../base-field'
  *   type: 'ai-sentiment',
  *   sourceFields: ['review_title', 'review_text'],
  *   computeOn: 'create',
- *   temperature: 0.1,
  * }
  * ```
  */
@@ -67,35 +67,6 @@ export const AiSentimentFieldSchema = BaseFieldSchema.pipe(
         })
       )
     ),
-    model: Schema.optional(
-      Schema.String.pipe(
-        Schema.annotate({
-          description: 'AI model override (e.g., gpt-4o, claude-sonnet)',
-        }),
-        Schema.check(
-          Schema.isMinLength(1, {
-            message: 'AI field model override must be a non-empty string',
-          })
-        )
-      )
-    ),
-    temperature: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description:
-            'Temperature override (0 to 1). Low values recommended for consistent analysis.',
-        }),
-        Schema.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(1))
-      )
-    ),
-    maxTokens: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Maximum tokens for AI response',
-        }),
-        Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
-      )
-    ),
     computeOn: Schema.optional(
       Schema.Literals(['create', 'update', 'both']).pipe(
         Schema.annotate({
@@ -104,6 +75,7 @@ export const AiSentimentFieldSchema = BaseFieldSchema.pipe(
         })
       )
     ),
+    review: Schema.optional(AiReviewSchema),
   }),
   Schema.annotate({
     identifier: 'AiSentimentField',
@@ -117,7 +89,6 @@ export const AiSentimentFieldSchema = BaseFieldSchema.pipe(
         type: 'ai-sentiment',
         sourceFields: ['review_title', 'review_text'],
         computeOn: 'create',
-        temperature: 0.1,
       },
       {
         id: 4,

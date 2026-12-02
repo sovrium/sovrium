@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useMarkRead, type MarkReadTarget } from './hooks/use-mark-read'
-import { joinFeed, useLiveRefresh, type LiveRefreshSource } from './hooks/use-realtime-subscription'
+import { useLiveRefresh, type LiveRefreshSource } from './hooks/use-realtime-subscription'
 import { useThreadReadState } from './hooks/use-thread-read-state'
 import { useTypingNames } from './hooks/use-typing-frames'
 import type { ReactElement } from 'react'
@@ -130,15 +130,21 @@ function useFrameRedraw(
   }, [anchor, opened])
 }
 
-/** Draw the frame again whenever a form on the page writes to its table. */
+/**
+ * Draw the frame again when a form on the page writes to its table, and when
+ * the page's connection reports a change to it.
+ */
 function useRedrawOnWrite(table: string | undefined, redraw: () => void): void {
   useEffect(() => {
     if (table === undefined) return undefined
     const onWrite = (event: Event): void => {
-      if ((event as CustomEvent<{ table?: string }>).detail?.table === table) redraw()
+      const { detail } = event as CustomEvent<{ table?: string; type?: string } | undefined>
+      const type = detail?.type
+      if (detail?.table === table ? type !== 'comment' : type === 'reconnect') redraw()
     }
-    document.addEventListener('sovrium:crud-success', onWrite)
-    return () => document.removeEventListener('sovrium:crud-success', onWrite)
+    const names = ['sovrium:crud-success', 'sovrium:row-event']
+    names.forEach((name) => document.addEventListener(name, onWrite))
+    return () => names.forEach((name) => document.removeEventListener(name, onWrite))
   }, [table, redraw])
 }
 
@@ -178,8 +184,9 @@ function TypingLines({
  * inert anchor inside the server-drawn frame. It opens the frame where the
  * config says — at the latest turn by default — and, with `autoScroll`, keeps
  * the reader at the end as turns are added, unless they had scrolled up. A
- * frame bound to a table draws its turns again when the table changes, as its
- * `dataSource.refreshMode` asks, and whenever a form on the page writes to it.
+ * frame bound to a table draws its turns again when the table changes (for a
+ * signed-in reader, over the page's connection), and whenever a form on the
+ * page writes to it.
  */
 export default function MessageScrollerIsland({
   position = 'end',
@@ -194,21 +201,7 @@ export default function MessageScrollerIsland({
   useMarkRead(readState, anchor)
   useThreadReadState(anchor)
   useLiveRefresh(source, redraw)
-  const table = source?.table
-  // The server buffers no change: one written between the page being drawn and
-  // the feed opening would never arrive, so the frame is drawn once more as
-  // soon as the feed is live.
-  const live = source?.refreshMode === 'realtime' ? table : undefined
-  useEffect(() => {
-    if (live === undefined) return undefined
-    const state = { caughtUp: false }
-    return joinFeed(live, (frame) => {
-      if (frame !== 'connected' || state.caughtUp) return
-      state.caughtUp = true
-      redraw()
-    })
-  }, [live, redraw])
-  useRedrawOnWrite(table, redraw)
+  useRedrawOnWrite(source?.table, redraw)
   useEffect(() => {
     const frame = anchor.current?.closest<HTMLElement>('[data-slot="message-scroller"]')
     if (!frame) return undefined

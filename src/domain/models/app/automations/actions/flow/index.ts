@@ -7,4 +7,6 @@
 
 export * from './flow-action'
 
+export * from './commit'
+export * from './goto'
 export * from './stop'

@@ -13,8 +13,11 @@
  *
  * Storing a finding would mean a write on a read-only console plus
  * per-operator dismissal state. A finding is not an alert: nothing pages,
- * nothing is acknowledged, nothing persists, and two reads a second apart may
- * legitimately differ because the population they measure changed.
+ * nothing is dismissed from the console, nothing persists, and two reads a
+ * second apart may legitimately differ because the population they measure
+ * changed. What the configuration itself has accepted, through an accepted
+ * decision's `accepts`, is set apart afterwards, by
+ * `organisation-graph-acceptance.ts`, from the findings derived here.
  *
  * ─── BLAST RADIUS IS A COUNT OR THE ABSENCE OF ONE ──────────────────────────
  *
@@ -72,6 +75,17 @@ const readsAtOpenRung = (target: ResourceTarget): boolean =>
     (grant) => grant.op === 'R' && OPEN_RUNGS.has(classifyPermissionRung(grant.permission))
   )
 
+/**
+ * Who an open read lets in, in the operator's words: anyone at all when the
+ * read is granted to everyone, anyone signed in when it asks for a session.
+ */
+const openReaders = (target: ResourceTarget): string =>
+  target.grants.some(
+    (grant) => grant.op === 'R' && classifyPermissionRung(grant.permission) === 'everyone'
+  )
+    ? 'Anyone'
+    : 'Anyone signed in'
+
 /** How the operator reads a resource kind in a sentence. */
 const RESOURCE_NOUN: Readonly<Record<ResourceTarget['kind'], string>> = {
   table: 'table',
@@ -110,6 +124,14 @@ const publicWriteFindings = (
  * public page would bury the one that matters. A resource already reported as a
  * public write is not reported twice: the write is the larger fact and the
  * operator is being asked to act once.
+ *
+ * A table whose read row rule ties every row it admits to the signed-in
+ * person is not reported either: each account reads only rows of its own,
+ * which is the ordinary shape of per-account data. When such a rule lists
+ * exempt roles that do not already read every row, every account holding one
+ * reads every row, so the read is reported after all, naming those roles.
+ * Which field the rule compares is not judged, and the rule stays on the wire
+ * as an exception the operator can read.
  */
 const openRungReadFindings = (
   targets: readonly ResourceTarget[],
@@ -117,7 +139,11 @@ const openRungReadFindings = (
 ): readonly AdminOrganisationGraphFinding[] =>
   targets
     .filter(
-      (target) => target.carriesData && readsAtOpenRung(target) && !acceptsAnonymousWrite(target)
+      (target) =>
+        target.carriesData &&
+        target.readsOwnRowsOnly !== true &&
+        readsAtOpenRung(target) &&
+        !acceptsAnonymousWrite(target)
     )
     .map((target) => ({
       id: `finding:open-rung-read:${target.nodeId}`,
@@ -126,8 +152,27 @@ const openRungReadFindings = (
       blastRadius: principalCount,
       subjects: [target.label],
       nodes: [target.nodeId],
-      message: `The ${RESOURCE_NOUN[target.kind]} "${target.label}" is readable through the open rung rather than through a named role or team.`,
+      message: openReadMessage(target),
     }))
+
+/** `"a"`, `"a" and "b"`, `"a", "b" and "c"`: each role quoted, in config order. */
+const quotedList = (names: readonly string[]): string => {
+  const quoted = names.map((name) => JSON.stringify(name))
+  return quoted.length <= 1
+    ? quoted.join('')
+    : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`
+}
+
+/** The sentence an open read is reported with, naming the exempt roles that reopen it. */
+const openReadMessage = (target: ResourceTarget): string => {
+  const exempt = target.readExemptRoles ?? []
+  if (exempt.length === 0) {
+    return `${openReaders(target)} can read the ${RESOURCE_NOUN[target.kind]} "${target.label}", not only a named role or team.`
+  }
+  const [roleNoun, pronoun] = exempt.length === 1 ? ['role', 'that role'] : ['roles', 'those roles']
+  const noun = RESOURCE_NOUN[target.kind]
+  return `Every account with the ${roleNoun} ${quotedList(exempt)} can read every row of the ${noun} "${target.label}", not only its own rows: the ${noun}'s read rule lists ${pronoun} in exemptRoles.`
+}
 
 /** Every unordered pair of the teams that have at least one member. */
 const teamPairs = (

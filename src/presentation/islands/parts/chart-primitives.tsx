@@ -40,7 +40,7 @@ import {
   computeChartLegendChipClasses,
   computeChartLegendChipSwatchClasses,
   computeChartLegendClasses,
-} from '@/presentation/design/chart-default-classes'
+} from '@/presentation/design/chart-legend-default-classes'
 import { cn } from '@/presentation/design/class-merge'
 import { LucideGlyph } from '@/presentation/design/lucide-glyph'
 import type { ComponentProps, CSSProperties, ReactElement, ReactNode } from 'react'

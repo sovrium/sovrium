@@ -8,12 +8,14 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceChangedExpr,
   buildSourceContentExpr,
   escapeSqlString,
-  sqlNumberLiteral,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -82,7 +84,7 @@ const buildGenerateGuardSql = (fieldName: string, sourceFields: readonly string[
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;`
@@ -93,13 +95,10 @@ const buildGenerateGuardSql = (fieldName: string, sourceFields: readonly string[
  * The deterministic synchronous placeholder is the interpolated prompt
  * template (`{{fieldName}}` → source column values) — PostgreSQL triggers
  * cannot make outbound HTTP calls, so the column is filled with this resolved
- * prompt text inside the INSERT transaction. The NOTIFY payload carries
- * `kind: 'generate'`, the interpolated prompt, and per-field overrides
- * (`systemPrompt`/`model`/`temperature`/`maxTokens`) so the
- * `AiComputeListener` invokes the generation prompt path against the
- * configured AI provider (observational — the trigger value is authoritative
- * for the synchronous SELECT immediately after INSERT, like the
- * summary/translate/extract patterns).
+ * prompt text inside the INSERT transaction. The notification
+ * ({@link buildRefinementNotifySql}) starts the generation, which fills the
+ * prompt from the row when it runs (the trigger value is authoritative for the
+ * synchronous SELECT immediately after INSERT).
  */
 const buildGenerateNotifySql = (
   field: AiGenerateField,
@@ -107,31 +106,11 @@ const buildGenerateNotifySql = (
   fieldName: string
 ): string => {
   const interpolatedExpr = buildInterpolatedPromptExpr(field.prompt ?? '', field.sourceFields)
-  const systemPromptLiteral = sqlTextLiteral(field.systemPrompt)
-  const modelLiteral = sqlTextLiteral(field.model)
-  const temperatureLiteral = sqlNumberLiteral(field.temperature, 'real')
-  const maxTokensLiteral = sqlNumberLiteral(field.maxTokens, 'int')
 
   return `  NEW.${quoteSqlIdentifier(fieldName)} = ${interpolatedExpr};
 
-  -- Emit NOTIFY so the application layer can observe + log the generate
-  -- compute event and invoke the AI provider for the canonical generated text.
-  -- Payload format: JSON with kind discriminator, table, field, the
-  -- interpolated prompt, source content, and configuration overrides.
-  notify_payload := json_build_object(
-    'kind', '${GENERATE_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', NEW.${quoteSqlIdentifier(fieldName)},
-    'prompt', NEW.${quoteSqlIdentifier(fieldName)},
-    'source', left(source_content, 4000),
-    'systemPrompt', ${systemPromptLiteral},
-    'model', ${modelLiteral},
-    'temperature', ${temperatureLiteral},
-    'maxTokens', ${maxTokensLiteral}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(GENERATE_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -142,7 +121,11 @@ const buildGenerateNotifySql = (
  * placeholder + NOTIFY logic lives in the function body; the trigger
  * scaffolding is shared via `buildAiComputeTriggerStatements`.
  */
-const buildGenerateTriggerSql = (field: AiGenerateField, sanitized: string): readonly string[] => {
+const buildGenerateTriggerSql = (
+  field: AiGenerateField,
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
+): readonly string[] => {
   if (field.computeOn === 'manual') return []
 
   const fieldName = field.name
@@ -151,6 +134,7 @@ const buildGenerateTriggerSql = (field: AiGenerateField, sanitized: string): rea
 ${buildGenerateNotifySql(field, sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'generate',
@@ -177,5 +161,7 @@ export const generateAiGenerateTriggers = (table: Table): readonly string[] => {
   if (aiGenerateFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiGenerateFields.flatMap((field) => buildGenerateTriggerSql(field, sanitized))
+  return aiGenerateFields.flatMap((field) =>
+    buildGenerateTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

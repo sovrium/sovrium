@@ -6,6 +6,7 @@
  */
 
 import { acceptEntryAdmits } from '@/domain/models/app/forms/form-file-upload-validation'
+import { FORM_FILE_INPUT_MARK } from '@/presentation/design/runtime-ready-marks'
 
 /**
  * [internal ref] (file-uploads): inline JS source for the file-input portion of
@@ -27,7 +28,9 @@ import { acceptEntryAdmits } from '@/domain/models/app/forms/form-file-upload-va
  *     the one-question validators use: an attachment field is judged on its
  *     stash, so a recorded, dropped or picked file satisfies `required` and
  *     removing the last one fails it again)
- *   - `fileInputs` / `hasFileInputs` (used by the submit interceptor)
+ *   - `bindFileInputs()` (binds the inputs not yet bound; the multi-step
+ *     runtime calls it as each step arrives) and `hasFileInputs()` (the
+ *     submit interceptor)
  *
  * Both branches (`bindFileInput`, `buildMultipartBody` etc.) read these
  * via closure capture once the fragment runs.
@@ -67,8 +70,22 @@ export const FORM_RUNTIME_FILE_HANDLERS_SCRIPT = `
     if (!wrapper) return
     removeIfPresent(wrapper.querySelector('[data-field-error]'))
   }
+  // The status line beside a picker button: "No file chosen", the one file's
+  // name, or the count of several (form.fileCount).
+  function renderFileStatus(name) {
+    var status = form.querySelector('[data-form-file-status="' + name + '"]')
+    if (!status) return
+    var files = fileStash[name] || []
+    status.textContent =
+      files.length === 0
+        ? status.getAttribute('data-empty-text') || ''
+        : files.length === 1
+          ? files[0].name
+          : (S['form.fileCount'] || '{count} files').split('{count}').join(String(files.length))
+  }
   function renderFileChips(input) {
     var name = input.getAttribute('data-form-file-input')
+    renderFileStatus(name)
     var host = form.querySelector('[data-form-file-chips="' + name + '"]')
     if (!host) return
     while (host.firstChild) host.removeChild(host.firstChild)
@@ -166,11 +183,15 @@ export const FORM_RUNTIME_FILE_HANDLERS_SCRIPT = `
     })
     var name = input.getAttribute('data-form-file-input')
     if (!name) return
+    renderFileStatus(name)
     var dropzone = form.querySelector('[data-form-dropzone="' + name + '"]')
     if (!dropzone) return
-    dropzone.addEventListener('click', function () {
-      input.click()
-    })
+    // A zone drawn as the input's <label> opens the chooser by itself.
+    if (dropzone.tagName !== 'LABEL') {
+      dropzone.addEventListener('click', function () {
+        input.click()
+      })
+    }
     dropzone.addEventListener('dragover', function (ev) {
       ev.preventDefault()
       dropzone.setAttribute('data-drag-over', 'true')
@@ -199,9 +220,24 @@ export const FORM_RUNTIME_FILE_HANDLERS_SCRIPT = `
     }
     return input.checkValidity() ? null : fieldErrorMessage(input)
   }
-  var fileInputs = getFileInputs()
-  fileInputs.forEach(bindFileInput)
-  var hasFileInputs = fileInputs.length > 0
+  // Each input is bound once, as it arrives: a later step of a multi-step form
+  // brings its file question after the page has loaded. The last input seen per
+  // field is kept, because a multi-step form leaves the step holding a file
+  // before it is sent, and that file still goes with the submission.
+  var fileFields = {}
+  function bindFileInputs() {
+    getFileInputs().forEach(function (input) {
+      var name = input.getAttribute('data-form-file-input')
+      if (name) fileFields[name] = input
+      if (input.hasAttribute('${FORM_FILE_INPUT_MARK}')) return
+      input.setAttribute('${FORM_FILE_INPUT_MARK}', '')
+      bindFileInput(input)
+    })
+  }
+  bindFileInputs()
+  function hasFileInputs() {
+    return Object.keys(fileFields).length > 0
+  }
 
   function buildMultipartBody() {
     var body = new FormData()
@@ -218,9 +254,9 @@ export const FORM_RUNTIME_FILE_HANDLERS_SCRIPT = `
       }
       body.append(input.name, input.value || '')
     })
-    fileInputs.forEach(function (input) {
-      var name = input.getAttribute('data-form-file-input')
-      if (!name || input.disabled) return
+    Object.keys(fileFields).forEach(function (name) {
+      var input = fileFields[name]
+      if (input.disabled) return
       var stash = fileStash[name] || []
       var multiple = input.hasAttribute('multiple')
       if (multiple) {

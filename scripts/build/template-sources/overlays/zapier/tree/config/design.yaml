@@ -1,0 +1,72 @@
+# The design system of this app.
+#
+# `baseline: extend` keeps Sovrium's built-in design system, shadcn/ui's
+# neutral palette with the Geist faces, and changes only what is declared
+# here. Type stays on the faces the platform already self-hosts: no family is
+# pulled from a font CDN, which would leak every visitor's address to a third
+# party.
+#
+# An automations app is read as lists of runs and records, many at a time, so
+# it runs at the compact density and leaves colour to the state of things: a
+# run that failed, a workflow that is paused. The accent stays the platform's
+# own until you give the app one here.
+baseline: extend
+
+# Follow the operating system's light or dark preference.
+colorScheme: system
+
+# A coloured option is an outlined chip with a dot of its colour, so a column
+# of statuses stays quiet and only the dot tells them apart.
+badgeForm: outline-dot
+
+# The three steps are the platform's own values, written out so one number can
+# be tuned without restating the rest.
+density:
+  default: compact
+  steps:
+    compact: { rowY: 5px, controlH: 36px, buttonH: 28px, gap: 7px, text: 11px }
+    cozy: { rowY: 8px, controlH: 40px, buttonH: 32px, gap: 10px, text: 13px }
+    roomy: { rowY: 14px, controlH: 44px, buttonH: 36px, gap: 16px, text: 14px }
+
+# Which pages speak to whom. The sign-in page is read by people outside the
+# team, once; everything else is the team's working space, and a page added
+# later falls under "everything else" with no new line. The two forms a
+# buyer fills in and the pages that let a colleague join are public too.
+zones:
+  - pattern: /sign-in
+    zone: public
+    voice:
+      avoid:
+        - No workflow, step or run vocabulary on a page a visitor reads once.
+  - pattern: /join
+    zone: public
+  - pattern: /choose-password
+    zone: public
+  # The order form and the stockists' reorder form, read by buyers.
+  - pattern: /forms/*
+    zone: public
+    voice:
+      avoid:
+        - No workflow, step or run vocabulary on a page a buyer reads.
+        - No internal status names a buyer would not use.
+  - pattern: everything else
+    zone: product
+
+# How the app speaks. Nothing reads these at runtime; they are the brief
+# anyone writing a label, an empty state or an error message follows.
+voice:
+  personality:
+    - plain
+    - exact
+  pronoun: you
+  prefer:
+    - 'Lead a button with its verb: Run now, Open, Export CSV.'
+    - Every empty state says what the page will hold, then the one action that fills it.
+    - Name a workflow by what it does, a run by how it ended.
+  avoid:
+    - No exclamation marks.
+    - No jargon the reader did not choose.
+  tone:
+    empty: Say what this page will hold once a workflow runs, and how to start one.
+    error: Name the step that failed, what it returned, and the one thing that fixes it.
+    destructive: Name the record and say that it does not come back.

@@ -22,7 +22,6 @@ import { BaseFieldSchema } from '../base-field'
  *   id: 1,
  *   name: 'created_by',
  *   type: 'created-by',
- *   indexed: true
  * }
  * ```
  */
@@ -43,7 +42,6 @@ export const CreatedByFieldSchema = BaseFieldSchema.pipe(
         id: 1,
         name: 'created_by',
         type: 'created-by',
-        indexed: true,
       },
     ],
   })

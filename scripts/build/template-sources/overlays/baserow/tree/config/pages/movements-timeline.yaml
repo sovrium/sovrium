@@ -1,0 +1,49 @@
+# Each delivery as a bar, from the day it was ordered to the day it arrived,
+# one lane per warehouse: the long bars are the suppliers to order from early.
+# A click opens the delivery in place.
+name: movements-timeline
+path: /movements/timeline
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Deliveries timeline · Copperleaf Tea Co.
+  description: Every delivery from the day it was ordered to the day it arrived, by warehouse.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deliveries timeline
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: timeline
+                dataSource:
+                  table: movements
+                  filter:
+                    - { field: kind, operator: eq, value: Received }
+                props:
+                  startField: ordered_at
+                  endField: moved_at
+                  labelField: product_name
+                  colorField: kind
+                  groupBy: warehouse
+                  defaultZoom: month
+              - $ref: ./_movements-record.yaml

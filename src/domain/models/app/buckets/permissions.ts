@@ -7,6 +7,128 @@
 
 import { Schema } from 'effect'
 import { PermissionValueSchema } from '@/domain/models/app/auth/permissions'
+import {
+  RowLevelExemptRolesSchema,
+  RowLevelWhenSchema,
+  type RowLevelWhen,
+} from '@/domain/models/app/tables/row-level-permissions'
+
+// ---------------------------------------------------------------------------
+// Bucket file rules: a condition on each file, in the table row-rule language
+// ---------------------------------------------------------------------------
+
+/**
+ * The fields a bucket file rule may read, each one value of the file's
+ * metadata row:
+ *
+ * - `uploadedBy` — the id of the account that stored the file
+ * - `folder` — the first segment of the file's key (`<folder>/…`); a key
+ *   holding no `/` has no folder, and a condition on it admits no file
+ * - `key` — the file's whole key, as the caller names it
+ * - `mimeType` — the type the file was stored with
+ *
+ * @public
+ */
+export const BUCKET_FILE_RULE_FIELDS = ['uploadedBy', 'folder', 'key', 'mimeType'] as const
+
+/** @public */
+export type BucketFileRuleField = (typeof BUCKET_FILE_RULE_FIELDS)[number]
+
+const isBucketFileRuleField = (field: string): field is BucketFileRuleField =>
+  (BUCKET_FILE_RULE_FIELDS as readonly string[]).includes(field)
+
+/**
+ * The first reason a bucket file condition cannot be judged, or `undefined`.
+ *
+ * Every field it names must be one of {@link BUCKET_FILE_RULE_FIELDS}, and
+ * `contains` is refused: every one of those fields holds one value, so the
+ * membership `contains` means in a table rule has nothing to look into.
+ */
+export const bucketFileRuleProblem = (when: RowLevelWhen): string | undefined => {
+  if ('conditions' in when) {
+    return when.conditions
+      .map((condition) => bucketFileRuleProblem(condition))
+      .find((problem) => problem !== undefined)
+  }
+  if (!isBucketFileRuleField(when.field)) {
+    return `A bucket file condition names the field ${JSON.stringify(when.field)}, which a stored file does not have. A condition may read uploadedBy, folder, key or mimeType.`
+  }
+  if (when.operator === 'contains') {
+    return `A bucket file condition compares ${when.field} with contains, but ${when.field} holds one value. Use eq, neq or in.`
+  }
+  return undefined
+}
+
+/**
+ * One action's file condition, and the roles it does not narrow. The same
+ * shape as one operation of a table's `rowLevelPermissions`.
+ */
+const bucketFileRule = (description: string) =>
+  Schema.Struct({
+    // Described at the key, not on the shared table schemas: those carry an
+    // identifier, so a description on them is dropped for the shared definition.
+    when: RowLevelWhenSchema.annotateKey({
+      description:
+        'The condition a stored file must meet for this action: a `field`, `operator`, `value` triple, or an `and`/`or` group of them. `field` is `uploadedBy`, `folder`, `key` or `mimeType`; `operator` is `eq`, `neq` or `in` (`contains` is refused, since each field holds one value); `value` is a literal or a `$currentUser` reference such as `$currentUser.id`. A file the condition does not admit is answered as a file that does not exist.',
+    }),
+    exemptRoles: Schema.optional(RowLevelExemptRolesSchema).annotateKey({
+      description:
+        "Roles this condition does not narrow: a caller holding one acts on every file the action's permission lets her reach. Administrators are never narrowed. Each entry must be a role the app declares.",
+    }),
+  }).pipe(
+    Schema.annotate({ description }),
+    Schema.check(Schema.makeFilter((rule) => bucketFileRuleProblem(rule.when) ?? true))
+  )
+
+/**
+ * Bucket File Rules Schema
+ *
+ * A condition per action, written in the language of a table's
+ * `rowLevelPermissions` and judged against the file's metadata row. It narrows
+ * the roles the action's permission admits; it never widens them. An
+ * administrator, and a role listed in `exemptRoles`, is not narrowed.
+ *
+ * - `download` also decides which files a listing returns and for which files a
+ *   download link is minted, a record reader's attachment link included.
+ * - `upload` is judged against the file as it would be stored (its key, the
+ *   caller as its uploader, its type), and also when an upload link is minted.
+ * - `delete` is judged against the stored file.
+ *
+ * A file a condition refuses is answered as a file that does not exist.
+ *
+ * @example Every member reads and deletes only what they uploaded
+ * ```yaml
+ * permissions:
+ *   download: authenticated
+ *   delete: authenticated
+ *   fileRules:
+ *     download:
+ *       when: { field: uploadedBy, operator: eq, value: $currentUser.id }
+ *     delete:
+ *       when: { field: uploadedBy, operator: eq, value: $currentUser.id }
+ * ```
+ */
+export const BucketFileRulesSchema = Schema.Struct({
+  upload: Schema.optional(
+    bucketFileRule(
+      'What a file has to satisfy to be stored in this bucket, judged against its key, the caller as its uploader and its type. Also judged when an upload link is minted.'
+    )
+  ),
+  download: Schema.optional(
+    bucketFileRule(
+      'Which files of this bucket the caller may download. It also decides which files a listing returns and for which files a download link is minted, including the link a record reader receives for an attachment.'
+    )
+  ),
+  delete: Schema.optional(bucketFileRule('Which files of this bucket the caller may delete.')),
+}).pipe(
+  Schema.annotate({
+    description:
+      'A condition on each file, per action, written like a table row rule (field, operator, value, with and/or groups and $currentUser values) over uploadedBy, folder, key and mimeType. It narrows the roles the action admits; administrators and the roles in exemptRoles are not narrowed. A refused file is answered as a file that does not exist.',
+  })
+)
+
+/** @public */
+export type BucketFileRules = Schema.Schema.Type<typeof BucketFileRulesSchema>
 
 // ---------------------------------------------------------------------------
 // Bucket Permissions
@@ -78,6 +200,9 @@ export const BucketPermissionsSchema = Schema.Struct({
       Schema.annotate({ description: 'Who can delete files from this bucket' })
     )
   ),
+
+  /** A condition on each file, per action, narrowing the roles above */
+  fileRules: Schema.optional(BucketFileRulesSchema),
 }).pipe(
   Schema.annotate({
     identifier: 'BucketPermissions',
@@ -92,10 +217,11 @@ export type BucketPermissions = Schema.Schema.Type<typeof BucketPermissionsSchem
 
 /**
  * Every action a bucket can gate, derived from the schema rather than restated.
+ * `fileRules` is not an action: it narrows the actions it names.
  *
  * @public
  */
-export type BucketAction = keyof BucketPermissions
+export type BucketAction = Exclude<keyof BucketPermissions, 'fileRules'>
 
 /**
  * Which request gate each bucket action belongs to.

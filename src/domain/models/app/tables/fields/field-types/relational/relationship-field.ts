@@ -8,6 +8,7 @@
 import { Effect, Schema } from 'effect'
 import { createDatabaseIdentifierSchema } from '@/domain/kernel/sql/database-identifier'
 import { BaseFieldSchema } from '../base-field'
+import { RelationshipSelectionSchema } from './relationship-selection'
 
 /**
  * `foreignKey` and `reciprocalField` both NAME A COLUMN, and both are resolved
@@ -218,7 +219,17 @@ export const RelationshipFieldSchema = BaseFieldSchema.pipe(
       )
     ),
     maxPerTarget: Schema.optional(MaxPerTargetSchema),
+    selection: Schema.optional(RelationshipSelectionSchema),
     readState: Schema.optional(RelationshipReadStateSchema),
+    narrowToReadable: Schema.optional(
+      Schema.Boolean.pipe(
+        Schema.annotate({
+          defaultNote: 'false',
+          description:
+            'Shows this link to a viewer, whom the built-in default field rules otherwise keep it from, listing only the linked records she may read in the related table: its read permission, its row-level read rule and its field rules decide, as they do for every reader of a link. A related table she may not read keeps the link out of her record. It changes nothing on a table that declares permissions.fields, where those entries decide. Only on a link to many records (many-to-many or one-to-many)',
+        })
+      )
+    ),
   }),
   Schema.annotate({
     title: 'Relationship Field',

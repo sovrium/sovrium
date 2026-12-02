@@ -61,6 +61,8 @@
 
 import { DrawerBody } from './record-drawer-body'
 import { DatePickerWordsContext } from './record-drawer-date-words'
+import { DiscardQuestion } from './record-drawer-discard-guard'
+import { withShareButton } from './record-drawer-share-header'
 import { DialogSurface, RegionSurface } from './record-drawer-surfaces'
 import { useRecordSheet } from './use-record-drawer-sheet'
 import type { DrawerAction } from './record-drawer-actions'
@@ -69,6 +71,7 @@ import type { GenericSheet } from './record-drawer-generic'
 import type { DrawerBuiltInLabels } from './record-drawer-labels'
 import type { DrawerNavigationProps } from './record-drawer-navigation-slot'
 import type { RelatedSlotProps } from './record-drawer-related-slot'
+import type { ShareWords } from './record-drawer-share'
 import type { SystemDetailSource } from '@/domain/models/app/pages/components/system-detail-source'
 import type { RecordTextFields } from '@/domain/models/app/tables/record-text-service'
 import type { ReactElement } from 'react'
@@ -79,6 +82,8 @@ export interface RecordDrawerIslandProps extends RelatedSlotProps, DrawerNavigat
   readonly title?: string
   /** The sheet declares no title: its record names it. */
   readonly titleFromRecord?: boolean
+  /** What one record of its table is (« Quote »): heads a record holding no text value. */
+  readonly recordNoun?: string
   /** A generic sheet's tabs, menu, footer and "Linked from". */
   readonly generic?: GenericSheet
   /** Accessible ROLE of the surface (CAP-2): `dialog` (default) | `region`. */
@@ -110,6 +115,8 @@ export interface RecordDrawerIslandProps extends RelatedSlotProps, DrawerNavigat
    * drawer's, so it must not self-open on it. Absent means `true`.
    */
   readonly deepLink?: boolean
+  /** `true` on a table tracking reading, for a signed-in reader: opening a record marks it read. */
+  readonly marksRead?: boolean
   readonly canEdit?: boolean
   /**
    * Interpreter-provided control labels, resolved against the app's language by
@@ -134,8 +141,12 @@ export interface RecordDrawerIslandProps extends RelatedSlotProps, DrawerNavigat
   readonly retryLabel?: string
   /** The other words the drawer draws on its own (`record-drawer-labels.ts`). */
   readonly builtInLabels?: DrawerBuiltInLabels
+  /** The share words, present only on a table that declares `permissions.share`. */
+  readonly shareWords?: ShareWords
   /** The author's `props.className`, added to the surface the reader sees. */
   readonly className?: string
+  /** The sheet's `drawerSize`; the record sheet keeps 32rem when absent. */
+  readonly drawerSize?: string
 }
 
 /** Platform-default (English) fallbacks — the SSR host normally supplies these. */
@@ -172,7 +183,10 @@ export default function RecordDrawerIsland(props: RecordDrawerIslandProps): Reac
   const surface = {
     title: sheet.stacked?.title ?? sheet.title,
     // A record stacked over the one it was reached from is not in the list.
-    header: sheet.stacked === undefined ? sheet.header : undefined,
+    header: withShareButton(sheet.stacked === undefined ? sheet.header : undefined, {
+      ...{ words: props.shareWords, table: props.table, recordId: sheet.drawer.recordId },
+      ...{ creating: sheet.drawer.creating, label: sheet.title, closeLabel: labels.close },
+    }),
     body: (
       <DatePickerWordsContext.Provider value={props.builtInLabels?.datePicker}>
         <DrawerBody
@@ -180,21 +194,29 @@ export default function RecordDrawerIsland(props: RecordDrawerIslandProps): Reac
           labels={labels}
           sheet={sheet}
         />
+        <DiscardQuestion
+          guard={sheet.leave}
+          title={sheet.title}
+          words={props.builtInLabels?.discardQuestion}
+        />
       </DatePickerWordsContext.Provider>
     ),
     closeLabel: labels.close,
     open: sheet.drawer.open,
     className: props.className,
+    size: props.drawerSize,
   }
   return props.role === 'region' ? (
     <RegionSurface
       {...surface}
-      onClose={sheet.content.onClose}
+      onClose={() => sheet.leave.guard(sheet.content.onClose)}
     />
   ) : (
     <DialogSurface
       {...surface}
-      onOpenChange={sheet.drawer.setOpen}
+      onOpenChange={(open) =>
+        open ? sheet.drawer.setOpen(true) : sheet.leave.guard(() => sheet.drawer.setOpen(false))
+      }
     />
   )
 }

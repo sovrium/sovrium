@@ -1,6 +1,11 @@
 ---
-expect:
-  path: app.yaml
+# No `expect:` guard on purpose. The app is ONE file, so every call, with or
+# without `path`, is answered as `app.yaml`: a guard here aborted valid calls
+# that omitted the argument.
 ---
 
-{"path": "app.yaml", "sha256": "9b2e4c1a7d3f5e8b0c6a2d4f1e3b5c7a9d0e2f4a6b8c1d3e5f7a9b0c2d4e6f8a", "content": "name: bookshop\ntables:\n- {id: 1, name: books, fields: [{id: 1, name: title, type: single-line-text, required: true}, {id: 2, name: author, type: single-line-text}, {id: 3, name: price, type: currency, currency: EUR}]}\npages:\n- {name: home, path: /, components: [{type: text, element: h1, content: Bookshop}]}\n"}
+{
+  "path": "app.yaml",
+  "content": "name: bookshop\ntables:\n  - id: 1\n    name: books\n    fields:\n      - { id: 1, name: title, type: single-line-text, required: true }\n      - { id: 2, name: author, type: single-line-text }\n      - { id: 3, name: price, type: currency, currency: EUR }\n      - { id: 4, name: stock, type: integer }\npages:\n  - name: home\n    path: /\n    components:\n      - { type: text, element: h1, content: Bookshop }\n",
+  "sha256": "45a2a665e711842f6544be054ee1f5642089bf87584e7485592fcdaf7c1d0f5a"
+}

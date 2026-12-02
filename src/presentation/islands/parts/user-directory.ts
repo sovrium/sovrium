@@ -33,12 +33,21 @@ interface DirectoryEntry {
   readonly image: string | null
 }
 
+/**
+ * `forField` names the `user` field a picker serves, when it has `candidates`:
+ * the directory then lists only the accounts that field may hold.
+ */
 export async function fetchUserDirectoryPage(
   term: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  forField?: { readonly table: string; readonly field: string }
 ): Promise<CandidatePage> {
   const params = new URLSearchParams({ limit: String(DIRECTORY_LIMIT) })
   if (term.trim() !== '') params.set('q', term.trim())
+  if (forField !== undefined) {
+    params.set('table', forField.table)
+    params.set('field', forField.field)
+  }
   const res = await fetch(`/api/users/directory?${params.toString()}`, {
     signal,
     credentials: 'include',

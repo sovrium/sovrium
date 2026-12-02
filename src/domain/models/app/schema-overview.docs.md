@@ -2,15 +2,7 @@
 
 > The root properties of a Sovrium app config: what each one declares, how they are validated together, and the three formats you can write them in.
 
-A Sovrium app is one declarative configuration object. Only `name` is required; everything else is optional. That lets an app grow in steps, from a single identifier to a full-stack application, without rewriting what came before.
-
-## Root properties
-
-<!-- sovrium:options AppSchema depth=1 -->
-
-Every property above is documented beside the schema that declares it, so the options you read are the options this binary accepts.
-
-## A config grows one property at a time
+A Sovrium app is one configuration object. Only `name` is required, so an app grows one property at a time, from a name to a full-stack application.
 
 ```yaml
 name: my-app # the only required property
@@ -24,17 +16,25 @@ tables: # data models
       - { id: 1, name: title, type: single-line-text }
 
 pages: # server-rendered pages
-  - { name: Home, path: /, components: [...] }
+  - name: Home
+    path: /
+    components:
+      - { type: text, element: h1, content: My tasks }
 
 auth: # accounts, roles and sessions
-  strategies: [email-password]
+  strategies:
+    - type: emailAndPassword
 ```
 
-Adding a property never invalidates what was already there. That is the point of the shape: an app that starts as a table and a page becomes an app with forms, automations and agents by adding blocks, not by migrating a structure.
+Adding a property never invalidates what was there.
+
+## Root properties
+
+<!-- sovrium:options AppSchema depth=1 -->
 
 ## Configuration formats
 
-YAML, JSON and TypeScript are all accepted. YAML reads best by hand; JSON suits programmatic generation; TypeScript adds type checking against the declaration `sovrium types` writes into your project, with no package to install, because the declaration comes out of the binary.
+Write the config in YAML, JSON or TypeScript. TypeScript is type-checked against the declaration `sovrium types` writes into your project.
 
 ```yaml
 name: my-app
@@ -60,19 +60,18 @@ tables:
 }
 ```
 
-A large config can be split across files with `$ref`, which resolves before validation, so a split config is validated as the single object it assembles into, and an error names the property rather than the file.
+Split a large config across files with `$ref`. It is validated as the single object it assembles into, and errors name the property.
 
-## Cross-section validation
+## Validated as a whole
 
-Root sections are validated **together**, not in isolation. A config is refused before the server starts when, for example:
+Root sections are checked together, so a config either boots or is refused with a path. It never boots into a surface that fails on first use.
 
-- a `user`, `created-by` or `updated-by` field exists but `auth` is not configured;
-- a table or bucket permission names a role that is not declared;
-- an attachment field references a `bucket` that `buckets` does not declare;
-- a page, form or redirect path collides with a reserved prefix.
+:::details What `sovrium validate` refuses across sections
 
-This is why a config either boots or is refused with a path, rather than booting into a surface that fails on first use. A reference that cannot resolve is a decode error, not a runtime one.
+- A `user`, `created-by` or `updated-by` field without `auth`.
+- A table or bucket permission naming a role that is not declared.
+- An attachment field naming a `bucket` that `buckets` does not declare.
+- A page, form or redirect path that collides with a reserved prefix.
+- A property no schema declares, such as `tabels:`. Fix the spelling; the error names it.
 
-## Unknown properties are refused
-
-A property no schema declares is an error, not an ignored key. A silently accepted typo is the failure mode this rule exists to remove: `tabels:` would otherwise validate, boot, and serve an app with no tables in it, and nothing anywhere would say why.
+:::

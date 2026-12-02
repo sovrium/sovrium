@@ -2,21 +2,23 @@
 
 > SQLite as the zero-config default, PostgreSQL through `DATABASE_URL`, the embedded data directory, the static page-render cache, and the standalone binary that bundles it all.
 
-Sovrium runs on an embedded SQLite database with **zero configuration** and scales up to PostgreSQL by setting a single environment variable. The entire runtime (migrations, client bundles, the CSS engine, example configs) is bundled into one standalone binary, and a static page-render cache keeps server CPU down. This article documents the persistence and distribution layer that makes "run the binary, open the URL" possible.
+Sovrium stores data in an embedded SQLite file with no setup. Set one variable to switch to PostgreSQL:
 
-## Zero-config SQLite default
+```bash
+export DATABASE_URL="postgresql://user:password@db.example.com:5432/crm"
+```
 
-When no `DATABASE_URL` is set, Sovrium resolves the SQLite dialect, creates `./.sovrium/database.db`, applies the SQLite migration set on first boot, and serves the full core surface: schema, auth, records CRUD, migrations and forms. The startup banner prints `Database: SQLite (<absolute path>)`.
+Everything else ships in one binary, and a page cache serves static pages from memory.
 
-The data directory is created readable by the service account alone (mode `0700`) and tightened to `0700` at start when it already holds the database or the key file; the database file and its `-wal` and `-shm` companions are kept at `0600`, so another account on the same machine cannot read the records. Files the local storage provider writes are kept under directories it creates with the same `0700` mode.
+## SQLite by default
 
-This is a digital-sovereignty default, the twin of `STORAGE_PROVIDER` defaulting to local disk and `AI_PROVIDER` to a local model: the operator opts **into** a managed service, never the other way around.
+With no `DATABASE_URL`, Sovrium creates `./.sovrium/database.db` on first start and runs every core feature on it: tables, sign-in, records, migrations and forms. The startup banner prints `Database: SQLite (<absolute path>)`.
+
+Only the service account can read the data directory and the database files. Like local file storage and a local AI model, SQLite is the default because you opt into a managed service, never out of one.
 
 ## PostgreSQL when configured
 
-Set `DATABASE_URL` to a `postgresql://` URL and Sovrium resolves the PostgreSQL dialect, connects, applies the PostgreSQL migration set, and prints `Database: PostgreSQL`. No SQLite file is created.
-
-One variable decides, by scheme:
+A `postgresql://` URL makes Sovrium connect to PostgreSQL and print `Database: PostgreSQL`. No SQLite file is created. The scheme decides:
 
 | `DATABASE_URL` value                      | Resolves to                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------- |
@@ -27,76 +29,94 @@ One variable decides, by scheme:
 | `:memory:`                                | Ephemeral SQLite: dialect-level only, not a full deployment target. |
 | anything else (a bare path, `mysql://` …) | Throws `Unsupported DATABASE_URL scheme: …` at boot.                |
 
-A **bare filesystem path with no scheme** is rejected at boot rather than guessed at. Prefix it with `file:`. The SQLite file location is chosen exclusively through `DATABASE_URL`.
+A bare file path is refused at boot. Prefix it with `file:`.
 
-The selected dialect drives the database client, the migration set, the authentication adapter, and the operator-facing `runtime` label the admin version endpoint reports.
+A few features need PostgreSQL, such as vector-backed semantic search. On SQLite they answer `501` with `requires-postgres`. Switch to PostgreSQL to use them, with no config change.
 
-### Graceful degradation
+:::details A managed PostgreSQL ran out of disk
 
-SQLite mode supports the core subset. Advanced PostgreSQL-only features (notably vector-backed semantic search) return a typed `501` with `requires-postgres` rather than crash. Scale up to PostgreSQL to unlock them; no config changes are required.
+The provider keeps the database reachable but makes every transaction read-only, so writes fail with `cannot execute INSERT in a read-only transaction` while reads go on. Sovrium's scheduled clean-ups (activity-log retention, table `retention`, run history, form drafts, the webhook outbox) still run and free space. Each logs what it deleted, and one the server still refuses is logged and retried at its next tick. Growing the volume is up to you.
 
-### When the disk is full
+:::
 
-A managed PostgreSQL that runs out of disk is not stopped: the provider keeps it reachable and defaults every transaction to read-only, so an ordinary write fails with `cannot execute INSERT in a read-only transaction` while reads go on. Sovrium's scheduled sweeps (activity-log retention, table `retention`, the run-history sweep, the form-draft sweep and the webhook outbox purge) open their transaction read-write, which is the one write such a server allows, so they keep freeing space in that state. Each logs what it deleted every time it runs, zero included, and a sweep the server still refuses is logged with the table, the rows that were due and the refusal, then runs again at its next tick. The sweeps only delete what their windows already allow; growing the volume stays the operator's call.
+## The data directory
 
-## Embedded data directory
-
-All local state lives under a single, relocatable data directory.
+All local state lives under one directory you can move:
 
 | Variable           | Default            | Description                                                                 |
 | ------------------ | ------------------ | --------------------------------------------------------------------------- |
 | `DATABASE_URL`     | _unset, so SQLite_ | Database engine and location selector.                                      |
 | `SOVRIUM_DATA_DIR` | `./.sovrium`       | Root for the SQLite file, lock files, the encryption key and local storage. |
 
-The default `./.sovrium/database.db` sits under that data directory; the parent directory is created automatically on first boot.
+## Static page cache
 
-## Static page-render cache
-
-Sovrium renders pages server-side on every request. For a page whose HTML does not depend on per-request state, such as a marketing, about or pricing page, that is wasted CPU. The in-memory render cache renders such a page once and serves it from memory on subsequent anonymous requests, skipping the render entirely. It is both smaller and faster, so it is on by default rather than being an eco lever you opt into.
+A page whose HTML is the same for every visitor, such as a pricing or about page, renders once and is served from memory to anonymous visitors. It is on by default.
 
 | Variable                | Default | Options      | Description                                                                       |
 | ----------------------- | ------- | ------------ | --------------------------------------------------------------------------------- |
 | `ECO_PAGE_CACHE`        | `on`    | `on`, `off`  | In-memory cache of page HTML. Operators opt out; they never opt in.               |
 | `ECO_PAGE_CACHE_MAX_MB` | `64`    | integer (MB) | Byte budget for the cached pages; past it, the least recently served are evicted. |
 
-How it works:
+You declare nothing: Sovrium decides which pages are cacheable. Signed-in and preview requests, and any request carrying a session cookie, an API key or an `Authorization` header, never use the cache. A config change empties it, and a page built from a `contentDir` refreshes when you edit, add or remove an article.
 
-- **Cacheability is derived, never authored**, as a three-way verdict. A page is `static` when its rendered HTML cannot vary by request. A page is `content` when its only out-of-schema input is a directory of markdown files: it owns a `contentDir` and trips nothing beyond `contentDir`, `markdown` and its own route parameter. Everything else is `dynamic` and never cached: a page with non-public access, a collection, a page or component data source, a file source, presence, an invitation page (`page.invitation`), a data-bound sidebar, a form that starts from `$query.<name>` or `$now` (its prefill, a field's default value, or the placing component's own prefill), a `$app.origin` reference, or a parameterised route with **no** `contentDir` behind it, since there is no corpus to measure and so nothing can prove its render invariant. The check reads the page as it renders, not only as it is written: it follows every component placed through `$ref` or `component`, at any depth, and every breakpoint's `responsive.<breakpoint>.children`. A component template whose only inputs are the vars its reference passes stays cacheable.
-- **Safety model.** The cache is consulted only for **anonymous, non-preview** requests; session-dependent filtering is deterministic when no session exists, so one user's view can never leak to another.
-- **Invalidation by checksum.** Each entry is keyed by the app's render checksum, the path and the language. The checksum covers the render-affecting slice of the config (pages, components, forms, design, languages, analytics, since a page placing a form by `formRef` draws that form's texts), so any schema edit changes every key and stale entries become unreachable. Entries carry no time-to-live, and nothing has to purge them.
-- **Content pages are keyed by their corpus too.** A `content` page extends that key with a checksum of its `contentDir`: the sorted path, modification time and size of every markdown file, re-scanned per request. Editing, adding or removing an article changes the checksum, so the next request misses and serves the new prose. Both modification time and size participate, so a same-millisecond rewrite of a different length is still caught. This needs no file watcher, no restart and no purge endpoint.
-- **Bounded by bytes, not by entry count.** `ECO_PAGE_CACHE_MAX_MB` caps the cached pages at that many megabytes of UTF-8, and the cache keeps each page as exactly those bytes, so the figure you set is the size of what it holds. Past the budget, the pages served least recently are evicted until the new one fits: a page visitors keep coming back to stays cached while a crawler walks through the rest of the site. An entry larger than the whole budget is refused. Bytes are the right unit once whole documentation zones are cacheable: two hundred marketing pages and two hundred long-form articles differ by an order of magnitude. The budget bounds the cache, not the process: the JavaScript heap, the database and the rendering of each miss come on top of it. See **Running in a small container**.
-- **Observability.** Every page response carries `X-Render-Cache: hit | miss | bypass` and a `Cache-Control` header: `public, max-age=300` for cacheable pages; `private, no-store` for an invitation page (`page.invitation`), whoever asks and whatever the cache setting, since each visit is answered from the token in its own address and no copy is kept anywhere; `public, no-cache` with a weak `ETag` for anonymous renders of pages that read table data, so a browser or CDN may keep the page but asks again on every visit, gets an empty `304 Not Modified` while nothing changed, and gets the new page on the visit after a write; `public, max-age=60, stale-while-revalidate=300` for anonymous renders of other non-cacheable paths, such as a parameterised route or a presence page that reads no table; and `private, no-cache` for authenticated or preview renders. Language variants are isolated by key.
-- **Pages that differ by reader.** A page whose output depends on who is reading is revalidated too: its anonymous render is sent `public, no-cache` with a weak `ETag`, never `public, max-age=300`. That covers a page with a component shown only to signed-in or only to signed-out readers, only to some roles, only to readers who hold a capability, or only under a `$user` condition, wherever the component sits, including among the items of a command menu or a navigation, and the page named by `auth.landingPath`. So the first visit after signing in asks the server again and gets the signed-in render, instead of replaying the signed-out copy. A component shown or hidden by the address's query values or by a repeated element's own values does not make a page differ by reader. A page that does not depend on its reader keeps `public, max-age=300`.
+:::details Which pages are cached
+
+- **Cached**: a public page whose HTML cannot vary by request, and a page whose only outside input is its `contentDir` of markdown files.
+- **Never cached**: a page with non-public access, a collection, a data source or file source, a code block built from rows (`contentFrom`), a form field whose choices come from a source (`optionsSource`), presence, an invitation page, a data-bound sidebar, a form prefilled from `$query.<name>` or `$now`, a `$app.origin` reference, or a parameterised route with no `contentDir`.
+- Components placed with `$ref` or `component`, and every breakpoint's `responsive.<breakpoint>.children`, count as part of the page.
+- A page larger than the whole `ECO_PAGE_CACHE_MAX_MB` budget is not cached.
+
+:::
+
+:::details The cache headers a CDN sees
+
+Every page carries `X-Render-Cache: hit | miss | bypass` and a `Cache-Control` header:
+
+- `public, max-age=300` with a weak `ETag`: a cached page.
+- `public, no-cache` with a weak `ETag`: an anonymous page that reads table data, or one that differs by reader (a component shown only to signed-in readers, some roles, a capability or a `$user` condition, and the `auth.landingPath` page). A browser asks again on every visit and gets `304 Not Modified` while nothing changed.
+- `public, max-age=60, stale-while-revalidate=300`: other anonymous pages that cannot be cached.
+- `private, no-store`: an invitation page, always.
+- `private, no-cache`: a signed-in or preview render, and any request that carried a credential.
+
+:::
 
 **Ecoconception** documents the full `ECO_*` contract.
 
+## Answers kept between writes
+
+A signed-in page is drawn on every request, but the answers it reads are kept in memory until a write changes what they read. That covers a signed-in reader's reads of the app's tables (a list, a record, a view's records) and a table's figures (`GET /api/tables/{table}/aggregate`). There is nothing to configure.
+
+An administrator sees which answers came from memory in the page's `Server-Timing` header (see **Metrics scraping**).
+
+:::details What is kept, for whom, and for how long
+
+- **For one reader.** An answer is kept for the person it was computed for: her account, role, groups, assignments and every attribute a rule compares. A role lowered, a group left, an assignment revoked or a ban takes effect on her next request, whoever made the change.
+- **Until a write touches it.** A write to a table, or to a table a lookup, rollup, count or linked label reads, makes every answer that read it be read again, for every reader. A config reload and a restart start from nothing.
+- **Never kept.** Visitors' reads, answers that compare with the clock or a date (`$today`, `$now`, a day in a filter), rows of an outside database, a view computed by SQL or refreshed on a schedule, an automation bound to a page as a source, a table showing people or files, and a table that tracks reading, takes comments or shares records. Page HTML is never kept here.
+- **Not with read replicas.** A server with `DATABASE_READ_REPLICA_URLS` keeps nothing.
+- **Bounded.** At most 32 MB per server process, least recently used first out, and every answer is read again five minutes after it was computed.
+- **Several servers on one database.** On PostgreSQL a server keeps answers only while it is the only server of its database. Two servers of 0.48 or later are safe together: both read every answer while both run, and each keeps answers again within a second of the other stopping. Never run a server older than 0.48 beside a newer one: kept answers could be up to five minutes old. Stop the old server first.
+- **After an idle spell.** A server nobody called for `DATABASE_POOL_IDLE_TIMEOUT_SECONDS` announces itself again before its next write; with another server running, that write waits under a second. A write is refused with `503` and `Retry-After` only when the server could not reach its database for ten seconds.
+- **Writes from Sovrium commands.** `sovrium seed`, `sovrium import --apply`, `sovrium automations test` and `sovrium automations held --release` show their writes once they finish, within a second on PostgreSQL.
+- **Writes from elsewhere.** An SQL client, a script or a load with triggers off is seen at once on SQLite and within five minutes on PostgreSQL. Restart the server to show it at once.
+- **A command killed on PostgreSQL.** If `sovrium seed` or `sovrium import --apply` was killed, ran out of memory or crashed, or an automation run from the shell was interrupted, pages may miss its last write for up to five minutes. Restart the app, or wait.
+
+:::
+
 ## Running in a small container
 
-On Linux, the runtime sizes its JavaScript heap against the memory limit of the container or service it runs in, such as Docker's `--memory` or a systemd unit's `MemoryMax=`, rather than against the memory of the host. That limit covers the whole process, though, and the heap is only part of it: the database, the native buffers of uploads and responses, the binary itself and the page cache all count against the same figure.
-
-Two settings keep a small instance inside its limit:
-
-- **Size the page cache to the container.** `ECO_PAGE_CACHE_MAX_MB` defaults to `64`, which is a large share of a 512 MiB limit; on a small container, `16` or `32` keeps the cache useful without crowding the heap. The cache never grows past its budget, but the budget is counted inside the same limit as everything else.
-- **Leave headroom for what is not heap.** `BUN_JSC_forceRAMSize`, set in the environment of the process, is the memory size in bytes the heap is sized against, in place of the limit. About three quarters of the limit (`402653184` under 512 MiB) makes the heap collect garbage earlier and leaves the rest to the database and the buffers.
+On Linux the heap is sized against the container's memory limit, but the database, upload buffers and the page cache count against that limit too. On a small container, shrink the cache and leave headroom:
 
 | Variable                | Example     | Effect                                                                        |
 | ----------------------- | ----------- | ----------------------------------------------------------------------------- |
 | `ECO_PAGE_CACHE_MAX_MB` | `16`        | Byte budget of the page cache, in megabytes.                                  |
 | `BUN_JSC_forceRAMSize`  | `402653184` | The memory size, in bytes, the heap is sized against. Set it below the limit. |
 
-## Standalone binary distribution
+Under a 512 MiB limit, a cache of `16` or `32` and a `BUN_JSC_forceRAMSize` of about three quarters of the limit (`402653184`) keep the instance inside it.
 
-Sovrium's primary distribution channel is a **standalone binary** that runs with no Bun or Node.js on the target host. The binary embeds the entire runtime into a single executable:
+## One binary
 
-- the CLI command surface;
-- the migration sets for both dialects;
-- client bundles and island chunks;
-- the init templates, each carrying its own agent bundle, and the example configs;
-- the themed CSS engine;
-- this manual.
-
-In compiled mode the binary reads its **embedded** assets, never a repository tree on disk, so it behaves identically when launched from any working directory. Embedded client bundles, island chunks and the language-switcher script are served over HTTP from the binary-launched server.
+Sovrium ships as one executable that needs no Bun or Node.js on the host. It carries the CLI, the migrations for both databases, the browser scripts, the templates and example configs, the CSS engine and this manual. It behaves the same from any working directory.
 
 ## Related reading
 

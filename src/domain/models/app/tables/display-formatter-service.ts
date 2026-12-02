@@ -10,18 +10,25 @@ import {
   type CurrencyDisplayOptions,
 } from '@/domain/kernel/format/currency-format'
 import { formatDurationValue } from '@/domain/kernel/format/duration-format'
+import { isMomentFieldType } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import { withInheritedCurrency } from '@/domain/models/app/tables/rollup-currency-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { App } from '@/domain/models/app'
 import type {
+  CreatedAtField,
   CurrencyField,
   DateField,
   DateTimeField,
+  DeletedAtField,
   DurationField,
   TimeField,
+  UpdatedAtField,
 } from '@/domain/models/app/tables/fields/field-types'
 
-type DateRelatedField = DateField | DateTimeField | TimeField
+/** A field holding a moment: a `datetime` or one of the stamps the engine writes. */
+type MomentField = DateTimeField | CreatedAtField | UpdatedAtField | DeletedAtField
+
+type DateRelatedField = DateField | MomentField | TimeField
 
 /**
  * Format a currency value with the appropriate symbol and formatting options.
@@ -134,7 +141,7 @@ function formatTimePart(hours: number, minutes: number, timeFormat: string): str
  */
 function formatDateOrDateTime(
   date: Readonly<Date>,
-  field: DateField | DateTimeField,
+  field: DateField | MomentField,
   timezone: string
 ): string {
   const parts = zonedParts(date, timezone)
@@ -143,7 +150,7 @@ function formatDateOrDateTime(
   const formattedDate = formatDatePart(parts.year, parts.month, parts.day, dateFormat)
 
   const shouldIncludeTime =
-    field.type === 'datetime' || (field.type === 'date' && field.includeTime)
+    isMomentFieldType(field.type) || (field.type === 'date' && field.includeTime)
   if (!shouldIncludeTime) return formattedDate
 
   const timeFormat = field.timeFormat ?? '24-hour'
@@ -267,7 +274,7 @@ function formatDurationFieldResult(value: unknown, field: DurationField): Format
  * Check if field type is a date-related type
  */
 function isDateRelatedType(type: string): boolean {
-  return type === 'date' || type === 'datetime' || type === 'time'
+  return type === 'date' || type === 'time' || isMomentFieldType(type)
 }
 
 /**

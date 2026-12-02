@@ -261,13 +261,13 @@ const parseOptions = (rest: string): { readonly depth?: number; readonly rowCap?
  * wrong here is a directive inside a code sample being expanded — turning an
  * example OF the directive syntax into a table.
  */
-const fenceRunOf = (line: string): string | undefined => {
+export const fenceRunOf = (line: string): string | undefined => {
   const match = /^ {0,3}(`{3,}|~{3,})/.exec(line)
   return match?.[1]
 }
 
 /** Whether `line` closes a fence opened by `open`. */
-const closesFence = (line: string, open: string): boolean => {
+export const closesFence = (line: string, open: string): boolean => {
   const run = fenceRunOf(line)
   return (
     run !== undefined &&

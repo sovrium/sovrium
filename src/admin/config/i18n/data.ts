@@ -72,14 +72,26 @@ export default {
   // one lens after another.
   'admin.organisation.heading': 'Access',
   'admin.organisation.blurb':
-    'Who can reach what in this app, and where it is open wider than it should be. Each finding names the rule to change in your config.',
+    'Who can open what in your app, and where it is more open than it should be. Each problem says what to change in your app’s settings file.',
   'admin.organisation.tabs.region': 'Access views',
   'admin.organisation.findings.region': 'Structural findings',
+  'admin.organisation.findings.people': 'people',
   'admin.organisation.findings.blurb':
-    'Three structural checks against the configuration this server is running, re-derived every time this page is opened. Nothing is stored and nothing is acknowledged — a finding disappears when the configuration that caused it changes.',
+    'Checked again each time you open this page. A problem goes away once the setting that causes it is changed.',
+  'admin.organisation.accepted.region': 'Accepted findings',
+  'admin.organisation.accepted.badge': 'Accepted',
+  'admin.organisation.accepted.decision': 'Decision',
+  'admin.organisation.accepted.nothingLeft':
+    'Nothing left to review. Accepted findings are listed below.',
   'admin.organisation.matrix.region': 'Grant matrix',
   'admin.organisation.matrix.blurb':
     'Each row is something your app holds; each column is who can reach it, a role or everyone. A cell shows what they can do, and a dash means no access.',
+  'admin.organisation.matrix.legend': 'How to read a cell',
+  'admin.organisation.matrix.legend.read': 'See',
+  'admin.organisation.matrix.legend.create': 'Add',
+  'admin.organisation.matrix.legend.update': 'Change',
+  'admin.organisation.matrix.legend.delete': 'Delete',
+  'admin.organisation.matrix.legend.none': 'No access',
   'admin.organisation.map.region': 'Access map',
   // What the map adds over the matrix, in one sentence, because two lenses over
   // one read have to justify being two.
@@ -90,7 +102,7 @@ export default {
   // a person to a role is a fact the grid has nowhere to put. The map adds that
   // column and that edge, so it draws the whole chain rather than its last link.
   'admin.organisation.map.blurb':
-    'The chain the matrix collapses: the people and agents that act, the roles, teams and open rung that authorise them, and the resources they reach — drawn left to right, one line per grant. Selecting anything follows its chain and dims what it does not touch. The table beneath carries the same nodes and the same grants as text.',
+    'The chain the matrix collapses: the people and agents that act, the roles and teams that authorise them, and Everyone, and the resources they reach — drawn left to right, one line per grant. Selecting anything follows its chain and dims what it does not touch. The table beneath carries the same nodes and the same grants as text.',
   'admin.organisation.processes.region': 'Automation lanes',
   // What Processes adds, and it is not a wider version of the map.
   //
@@ -147,7 +159,7 @@ export default {
     'Resources by grant source. The table below carries the same grants as text.',
   'admin.organisation.matrix.empty':
     'Nothing to cross. This app declares no resources, or no roles, teams or open grants that could reach them.',
-  'admin.organisation.matrix.flag': 'Through the open rung',
+  'admin.organisation.matrix.flag': 'Open to everyone',
   // The Map and Processes mark: a node a structural finding names.
   'admin.organisation.graph.flag': 'Named by a finding',
 
@@ -168,7 +180,7 @@ export default {
 
   'admin.organisation.reach.region': 'Access graph as text',
   'admin.organisation.reach.blurb':
-    'Every relationship in the graph, one per row — the same facts the map and the grid draw, sortable and copyable. Sort by Route to see what the open rung reaches.',
+    'Every relationship, one per row: the same facts as the matrix and the map, as text you can sort and copy. Sort by Route to see what is open to everyone.',
   'admin.organisation.reach.things': 'Things',
   'admin.organisation.reach.relationships': 'Relationships',
   'admin.organisation.reach.from': 'Source',
@@ -176,7 +188,7 @@ export default {
   'admin.organisation.reach.to': 'Target',
   'admin.organisation.reach.ops': 'Permits',
   'admin.organisation.reach.route': 'Route',
-  'admin.organisation.reach.openRung': 'Open rung',
+  'admin.organisation.reach.openRung': 'Everyone',
   'admin.organisation.reach.kind.member': 'stands in',
   'admin.organisation.reach.kind.grant': 'is granted',
   'admin.organisation.reach.kind.trigger': 'may trigger',
@@ -185,7 +197,7 @@ export default {
   'admin.organisation.reach.empty':
     'No relationships. Nothing in this app grants anything to anybody.',
 
-  // Structural position — the four per-principal figures the graph read
+  // What each person and agent can reach — the four per-principal figures the graph read
   // publishes on every `person` and `agent` node.
   //
   // The four terms are ALSO explained in the panel's own `<dl>`, which stays
@@ -200,11 +212,11 @@ export default {
   // not because a key is impossible. Keying both is a one-line follow-up for
   // whoever closes the French pass, and it is the right move the day the mount
   // resolves the console's locale server-side (`fr.ts` names that seam).
-  'admin.organisation.reach.position.heading': 'Structural position',
-  'admin.organisation.reach.position.holds': 'Holds',
-  'admin.organisation.reach.position.reaches': 'Reaches',
-  'admin.organisation.reach.position.writes': 'Writes',
-  'admin.organisation.reach.position.duplicateRoutes': 'Duplicate routes',
+  'admin.organisation.reach.position.heading': 'What each person and agent can reach',
+  'admin.organisation.reach.position.holds': 'Roles and teams',
+  'admin.organisation.reach.position.reaches': 'Can reach',
+  'admin.organisation.reach.position.writes': 'Can change',
+  'admin.organisation.reach.position.duplicateRoutes': 'Reached twice or more',
 
   // Exceptions — the narrowings beneath the Matrix grid. `scope` is the AXIS a
   // narrowing applies to, which is why its two values read as the nouns
@@ -262,12 +274,14 @@ export default {
   'admin.tables.heading': 'Records',
   'admin.tables.blurb':
     'Browse and edit the records in your tables. Choose a table to open its grid — search, sort, filter, then open a record to edit it.',
-  'admin.tables.blurbTable':
-    'Search, sort and filter the records of this table. Open a row to edit it.',
+  'admin.tables.blurbTable': 'Find a record, then open it to read or change it.',
+  'admin.records.backTo': 'Back to',
+  'admin.records.pageBlurb': 'Everything this record holds that you may read.',
+  'admin.records.openInSheet': 'Open in the sheet',
   'admin.tables.toolbar': 'Record controls',
-  'admin.tables.search': 'Search rows',
-  'admin.tables.export': 'Export CSV',
-  'admin.tables.import': 'Import CSV',
+  'admin.tables.search': 'Find a record',
+  'admin.tables.export': 'Download a copy',
+  'admin.tables.import': 'Import a file',
 
   // ── Files (`/files`, `/files/system`, `/files/:bucket`) ────────────
   //
@@ -351,7 +365,7 @@ export default {
   'admin.connections.empty': 'No connections',
   'admin.users.heading': 'Users',
   'admin.users.blurb':
-    'Your app’s accounts and invitations: each account’s role, groups and status.',
+    'Everyone who can sign in to your app. Open a person to see what they can do.',
   'admin.users.tabs.region': 'Users sub-views',
   'admin.users.account.heading': 'Account',
   'admin.users.account.blurb':
@@ -367,8 +381,6 @@ export default {
   'admin.users.filter.access.everyone': 'Everyone',
   'admin.users.filter.access.yes': 'Can open the console',
   'admin.users.filter.access.no': 'Cannot open the console',
-  'admin.users.filter.access.hintYes': 'Can open it:',
-  'admin.users.filter.access.hintNo': 'Cannot:',
   'admin.users.filter.status': 'Filter by status',
   'admin.users.filter.allStatuses': 'All statuses',
   'admin.users.account.created': 'Created',
@@ -425,13 +437,12 @@ export default {
 
   // ── Runs (`/runs`) ─────────────────────────────────────
   //
-  // The blurb drops the "here is what this page contains" line and keeps the two
-  // sentences an operator needs: what Pause does and what it deliberately does
-  // NOT touch, then where to go when a row reads `Disabled in config`. [internal ref]
-  // D4 cuts ornament, not the sentence that says what happens next.
+  // The blurb says what the list is and the one thing to do with it, in words
+  // someone who never read the config understands. Where a disabled automation
+  // is turned back on is said on that automation's row, where it applies.
   'admin.automations.heading': 'Runs',
   'admin.automations.blurb':
-    'Every run this app has made, and the automations they came from. Pause one to stop it running without changing your config; an automation disabled in your app config can only be re-enabled there. Runs and counts refresh every 15 seconds.',
+    'Every run of your automations, newest first, and the automations themselves. Open a run to see what it did.',
   'admin.automations.tabs.region': 'Runs sub-views',
   'admin.automations.metrics.region': 'Run metrics',
   'admin.automations.tabs.history': 'History',
@@ -439,7 +450,7 @@ export default {
   'admin.automations.metrics.automations': 'Automations',
   'admin.automations.metrics.runs24h': 'Runs (24h)',
   'admin.automations.metrics.failures24h': 'Failures (24h)',
-  'admin.automations.metrics.showFailed': 'Show failed runs',
+  'admin.automations.metrics.showFailed': 'Show failed only',
   'admin.automations.metrics.successRate': 'Success rate',
   // Both confirm gates on this surface (Pause, Retry) spell their cancel label
   // out: the gate's own default is French, whatever the console's language.
@@ -590,7 +601,9 @@ export default {
   'admin.automations.runs.col.error': 'Error',
   'admin.automations.runs.action.record': 'Open record',
   'admin.automations.runs.action.view': 'View run',
-  'admin.automations.runs.search': 'Search runs',
+  'admin.automations.runs.search': 'Find a run',
+  'admin.automations.runs.emptyGuide':
+    'A run appears here each time one of your automations starts.',
   'admin.automations.runs.empty': 'No runs',
   'admin.automations.runs.noMatch': 'No run matches “{query}”',
 
@@ -673,9 +686,8 @@ export default {
   'admin.forms.status.processed': 'Processed',
   'admin.forms.status.failed': 'Failed',
   'admin.forms.status.spam': 'Spam',
-  'admin.forms.export.region': 'Export to CSV',
-  'admin.forms.scope':
-    'Shows the 25 most recent submissions. Search queries every submission and returns the 25 most recent matches.',
+  'admin.forms.export.region': 'Download a copy',
+  'admin.forms.scope': 'The 25 newest answers. Search looks through all of them.',
 
   // ── Analytics (`/analytics`) ────────────────────────────────────────────────
   'admin.pages.metrics.region': 'Audience metrics',
@@ -750,7 +762,7 @@ export default {
   'admin.locked.audit.footprint.measuredProvenance':
     'Measured by this process since it started; the counters reset when it restarts. Grades read each response’s Content-Length via the X-Eco-Index header — not a Lighthouse or EcoIndex.fr score, which inspect the rendered page. Grades are recorded only while ECO_INDEX_HEADER is on. The hit rate counts only renders the cache was offered: signed-in and dynamic requests bypass it, so an instance without anonymous traffic shows — rather than a rate.',
   'admin.locked.audit.footprint.storageProvenance':
-    'The three largest consumers, measured on request. Each row names the instrument behind its number, because a size with no stated origin cannot be told apart from one nobody took. A blank size means the probe was unavailable — a zero means the resource was measured and is empty.',
+    'The three largest consumers, measured on request. Each row names the instrument behind its number, because a size with no stated origin cannot be told apart from one nobody took. A dash (—) in place of a size means the probe was unavailable — a zero means the resource was measured and is empty.',
   'admin.locked.audit.footprint.configurationProvenance':
     'Read from the environment on every request, so a change takes effect on the next refresh. Configuration is declared, not measured: it describes how this instance is set up, not what it emitted.',
 

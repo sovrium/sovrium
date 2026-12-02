@@ -47,6 +47,7 @@ const OfflineStorage = Layer.succeed(StorageService, {
   list: () => offline,
   listPage: () => offline,
   catalogBuckets: () => offline,
+  catalogFacts: () => offline,
   getTotalBytes: offline,
 })
 

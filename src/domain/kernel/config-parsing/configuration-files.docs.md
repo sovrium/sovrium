@@ -2,9 +2,7 @@
 
 > An app is one configuration object. This is how to write it as a YAML or JSON file, how the format is decided, and where a command looks for it.
 
-## The same object, two spellings
-
-YAML is the better default for hand-authoring: it takes comments, needs less punctuation, and diffs readably. JSON is the better target when something else generates the config.
+Write your app's config as YAML or JSON; both give the same object. YAML takes comments and suits hand-editing. JSON suits a config another program generates.
 
 ```yaml
 name: my-app
@@ -37,31 +35,33 @@ tables:
 }
 ```
 
-Either runs the same way, with `sovrium start app.yaml` or `sovrium start app.json`.
+Run either with `sovrium start app.yaml` or `sovrium start app.json`.
 
 ## The format comes from the extension
 
-Never from the content. `.yaml` and `.yml` go through the YAML parser, `.json` through the JSON parser, `.ts` and `.mts` are imported as modules. Anything else is refused up front, naming what it accepts:
+`.yaml` and `.yml` are read as YAML, `.json` as JSON, and `.ts` or `.mts` are imported as modules. The content never changes which parser reads a file.
+
+:::details When a file is refused before it is read
+
+Any other extension is refused:
 
 ```text
-Error: Unsupported file format: .toml
-
-Supported formats: .json, .yaml, .yml, .ts
+Error: Unsupported file format. Supported: .json, .yaml, .yml, .ts
 ```
 
-Because detection is by extension rather than by sniffing, every example in this manual transcribes between YAML and JSON unchanged. The resulting object is identical, and nothing about the file's contents can change which parser reads it.
+A tab in YAML indentation is a parse error, with a line pointing at it. Indent with spaces.
 
-**Tabs are the classic YAML failure.** Indentation must be spaces. A tab produces a parse error with a details line pointing at the offending position, which is the one YAML error that does not read as a schema problem.
+:::
 
 ## Which file a problem is in
 
-A file that parses but does not validate is reported problem by problem, every one in a single run, each listed under the file it lives in. For a config split with `$ref`, that heading is the partial's path from the root config's directory (`config/pages/home.yaml`), so the report tells you which file to open even when the problem's path, a position in the assembled config, names none. A config passed inline through `APP_SCHEMA` has no file, and its problems are listed without a heading.
+`sovrium validate` lists every problem in one run, each under the file it lives in. In a config split with `$ref`, the heading is the partial's path from the root config's folder (`config/pages/home.yaml`). A config passed inline through `APP_SCHEMA` has no file, so its problems have no heading.
 
-For editor completion inside such a partial, `sovrium schema --output schemas/app.json` writes one schema per top-level key beside the full one: a partial holding the `tables` array can point at `schemas/app/tables.json`.
+For editor completion in a partial, `sovrium schema --output schemas/app.json` writes one schema per top-level key; see **Multi-File Configs with `$ref`**.
 
 ## Where a command looks
 
-Configuration comes from the first source that answers.
+The first source that answers wins.
 
 | Order | Source            | Form                                          |
 | ----- | ----------------- | --------------------------------------------- |
@@ -71,10 +71,11 @@ Configuration comes from the first source that answers.
 | 4     | Auto-discovery    | `app.yaml`, then `app.yml`, then `app.ts`     |
 | 5     | Nothing           | `Error: No configuration provided`            |
 
-**A file path always wins over the environment.** That ordering is what lets a container carry a default `APP_SCHEMA` while a local run overrides it by naming a file, without having to unset a variable it did not set.
+A path argument always beats the environment, so a local run can override a container's `APP_SCHEMA` without unsetting it. Auto-discovery prints one line naming the file it found.
 
-**Auto-discovery is last, and that is deliberate.** `sovrium start` with no argument probes the project directory for `app.yaml`, `app.yml` and `app.ts`, in that order, and boots the first that exists. It prints a one-line notice naming what it found, so a discovered config is never mysterious. Placing the probe after both environment variables means no invocation that resolves today resolves differently; the step only fires where the command used to error out.
+:::details When auto-discovery does not find your file
 
-Two limits worth knowing. The probe reads **that one directory** and never walks up to a parent, because `start` anchors the public directory, the config hash and the content directory to the config's own folder and a parent walk would move all three silently. (The `project/app.json` of an unpacked bundle is the one named exception: its public directory is the bundle's own, one level up.) And naming a file through `SOVRIUM_CONFIG_FILE` **replaces** the probe rather than joining it: a supervisor that says `staging.yaml` means that file, and quietly falling back to `app.yaml` would boot something nobody asked for.
+- It reads the current folder only, never a parent. Run the command from the config's folder, or name the file. An unpacked bundle's `project/app.json` is the one exception.
+- `SOVRIUM_CONFIG_FILE` replaces the probe: the named file is used, with no fallback to `app.yaml`.
 
-`APP_SCHEMA` holds the configuration itself rather than a path, which is the useful shape for a container or a one-off run where mounting a file is more trouble than it is worth.
+:::

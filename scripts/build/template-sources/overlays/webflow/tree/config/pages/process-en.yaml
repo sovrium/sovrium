@@ -1,0 +1,27 @@
+# How the studio works, as a short guide in four parts, in English. Each part
+# is a markdown file in `content/process/en/`: write a new file there and it
+# is a new page, listed in the guide's sidebar and in `/llms.txt`, with no
+# change here. The French guide is its twin, process-fr.yaml, over
+# `content/process/fr/`; `/process` leads to the visitor's language.
+name: process-en
+path: /en/process/:slug
+contentDir:
+  directory: content/process/en
+  slugFrom: filename
+  include: '*.md'
+  index: how-we-work
+  sort: { field: order, order: asc }
+  nav: { enabled: true, labelFrom: title }
+markdown:
+  layout: docs
+  toc: { maxDepth: 2, position: sidebar }
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  title: How we work · Kestrel & Finch
+  description: How a project with Kestrel & Finch runs, from the first call to the handover.
+  favicon: ./../favicon.svg
+  analytics:
+    $ref: ./_site-analytics.yaml
+components:
+  - $ref: ./_site-header.yaml

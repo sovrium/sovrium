@@ -164,6 +164,22 @@ export const sidebarEntryMatches = (
 }
 
 /**
+ * How specific an entry's destination is: the length of its href as the match
+ * compares it, the path normalised and the query it declares included.
+ *
+ * When several entries of one sidebar match the address, only those with the
+ * longest href are current — a section entry matching by `prefix` gives the mark
+ * up to the entry for the page below it, and a `?category=` entry outranks the
+ * unfiltered page's. Entries with the same href share it. One measure for the
+ * server and the islands, so the two runtimes cannot disagree about which wins.
+ */
+export const sidebarEntrySpecificity = (href: string): number => {
+  const pairs = sidebarQueryPairs(href).map(([name, value]) => [name, value])
+  const query = pairs.length === 0 ? '' : `?${new URLSearchParams(pairs).toString()}`
+  return normalizeSidebarPath(href).length + query.length
+}
+
+/**
  * The address the server compares entries against: the request path, plus the
  * request query when there is one.
  *

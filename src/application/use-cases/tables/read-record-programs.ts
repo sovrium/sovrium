@@ -14,62 +14,54 @@
  * here rather than beside the live listing because it is a different question —
  * it joins `deleted_by_user` and pages in memory, and shares none of the
  * pushdown / aggregation / grouping machinery `list-records-program.ts` owns.
- *
- * ## This module owns the single-record ADDRESS rule
- * {@link refuseWhenNoSingleIdAddress} is exported rather than private, and it is
- * the one promotion this package makes on purpose. `/records/:recordId` spends
- * one path segment on identity, so EVERY verb below it — read, update, restore,
- * delete — has to refuse a table that has no single-value address, and refuse it
- * identically on both engines. Five programs across three modules call it. One
- * definition is what makes the two engines agree; a second copy is how they stop
- * agreeing, silently, with a 500 on one and a 400 on the other.
- *
- * It opens a span, which a guard doing no I/O otherwise would not earn:
- * `Effect Span Census` fails any Effect-returning use-case export that opens
- * none, and this one cannot stop being exported — the three modules that raise
- * the refusal are what the split created. The span is cheap and not useless:
- * a composite-keyed table's refusal shows in the trace, not as a bare 400.
  */
 
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { ProcessEnv } from '@/application/ports/services/process-env'
-import { buildAiComputeProjections } from '@/application/use-cases/ai/status-projection'
-import { NotFoundError, ValidationError } from '@/domain/errors'
-import { filterFieldsReadableByAny } from '@/domain/models/app/tables/field-read-filter-service'
+import {
+  buildAiComputeProjections,
+  projectionCallerOf,
+} from '@/application/use-cases/ai/status-projection'
+import { withRuledLinksStripped } from '@/application/use-cases/buckets/attachment-link-withholding'
+import { NotFoundError } from '@/domain/errors'
+import { sheetFieldSetOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
-import { callersOfRow, type RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
-import { singleRecordAddressRefusal } from '@/domain/models/app/tables/single-record-address'
 import { enrichRecordWithAttachmentUrls } from './attachment-url-enricher'
 import { storedRowBlocks } from './disabled-controls-block'
-import {
-  omitHiddenColumnLookups,
-  omitHiddenLookups,
-  omitHiddenRecordLookups,
-} from './hidden-lookup-omission'
+import { expandRelatedRecords, withExpandedBlocks } from './expand-related-records'
+import { omitHiddenRecordLookups } from './hidden-lookup-omission'
 import { relatedReaderOf } from './linked-row-visibility'
 import { processRecords, applyPagination } from './list-helpers'
 import { locksReaderContext } from './locks-block'
-import { lookupReadMasks } from './lookup-read-masks'
+import { lookupReadMasks, withReaderLinkConditions } from './lookup-read-masks'
 import { preserveIdType } from './preserve-id-type'
 import { displayedFieldsOf, displayZoneOf } from './record-display-fields'
 import { enrichRecordsWithRelatedLabels, mergeManyToManyFields } from './record-link-enrichment'
 import { toGetRecordResponse } from './record-read-response'
 import { filterToReaderRows, grantsForReadableRow, readerRowsOf } from './row-read-admission'
+import { rowsAsReaderReads, type ReaderRow } from './rows-as-reader-reads'
+import { sheetColumnsOf, withRecordedSheetSummaries } from './sheet-list-summaries'
+import { logUnreadableSheetsOf } from './sheet-read-log'
+import { refuseWhenNoSingleIdAddress } from './single-record-address-refusal'
 import { readManyToManyLinks } from './to-many-link-reads'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   TableReadError,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
-import type { DatabaseError } from '@/domain/errors'
+import type {
+  AiComputeProjection,
+  AiComputeProjectionServices,
+} from '@/application/use-cases/ai/status-projection'
+import type { DatabaseError, ValidationError } from '@/domain/errors'
 import type { ListRecordsResponse, GetRecordResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
 import type { TransformedRecord } from '@/domain/models/app/tables/record-transformer-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type { RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
 
 interface ListTrashConfig {
   readonly session: Readonly<UserSession>
@@ -106,24 +98,24 @@ export function createListTrashProgram(
     // Only the removed rows her list would admit; none refuses as a missing table.
     const reader = { session, role: userRole, groups: config.userGroups ?? [] }
     const { admission, grants } = yield* readerRowsOf(app, tableName, reader)
-    const filter = yield* filterToReaderRows(config.filter, admission)
-    // A lookup through a linked row the reader may not read is evaluated as
-    // empty wherever the filter or the sort names it.
+    const linked = yield* withReaderLinkConditions(config, reader)
+    const filter = yield* filterToReaderRows(linked, admission)
+    // A lookup through a row hidden from her reads as empty where the filter or sort names it.
     const lookupMasks = yield* lookupReadMasks(app, tableName, reader, { filter, sort })
-    const trashed = yield* repo.listTrash({ session, tableName, filter, sort, lookupMasks })
-    // A lookup through a link to a row the reader may not read is left out,
-    // on the raw rows as the live list does.
-    const records = yield* omitHiddenLookups(app, tableName, trashed, reader)
-
-    const userGroups = config.userGroups ?? []
-    const processedRecords = processRecords({
-      records,
+    // A sheet is listed by the summary recorded beside it, never by its document.
+    const omitColumns = sheetColumnsOf(app, tableName)
+    const trashed = withRecordedSheetSummaries(
       app,
       tableName,
-      userRole,
-      userGroups,
-      grants,
+      yield* repo.listTrash({ session, tableName, filter, sort, lookupMasks, omitColumns })
+    )
+    // As the live list reads them, every lookup road judged (no junction is read after).
+    const rows = yield* rowsAsReaderReads({ app, tableName, reader, grants }, trashed, {
+      everyRoad: true,
     })
+    const records = rows.map(({ stored }) => stored)
+    const userGroups = config.userGroups ?? []
+    const processedRecords = processRecords({ rows, app, tableName, userRole, userGroups })
 
     // Attach the deletedBy user from the joined query results. The id stays the
     // string `transformRecord` produced, as on every records-API response.
@@ -162,6 +154,8 @@ interface GetRecordConfig {
   readonly origin?: string
   /** The caller's groups, which decide which fields and relationship labels they may read. */
   readonly userGroups?: readonly string[]
+  /** `?expand=`: relationship fields whose linked records are embedded under `_expanded`. */
+  readonly expand?: readonly string[]
   /**
    * Whether the caller's row-level read rule admits the STORED row — asked
    * before any column she may not read is stripped, so a rule on such a column
@@ -169,6 +163,8 @@ interface GetRecordConfig {
    * as a missing one.
    */
   readonly admits?: (stored: Readonly<Record<string, unknown>>) => boolean
+  /** Carry a reviewed AI field's proposal text (the records API's read routes only). */
+  readonly withProposals?: boolean
 }
 
 /** What shaping a stored row needs to know about its reader — no address of its own. */
@@ -177,44 +173,14 @@ type RecordReaderConfig = Omit<GetRecordConfig, 'recordId' | 'includeDeleted' | 
   readonly rulesContext?: CurrentUserContext | undefined
   /** Keep write-only values: an automation run nobody started, and no other reader. */
   readonly readsWriteOnly?: boolean
+  readonly readsProtected?: boolean // `mask` values read whole: an automation acts for the app
   /** The rows a scope grant names, each read under the roles it gives as well. */
   readonly grants?: RowGrants
   readonly fields?: string // a field selection: the to-many lists it does not name are not read
 }
 
-/**
- * Refuse a single-record verb whose table has no single-value record address.
- *
- * `/records/:recordId` spends one path segment on identity and every verb below
- * resolves it as `WHERE id = :recordId`, but a table keyed on a composite of
- * its own columns has no `id` column at all — so the statement names a column
- * that is not there, and the two engines then fail it differently (SQLite a
- * hard `no such column` surfaced as 500; PostgreSQL SQLSTATE 42703, sanitized
- * into a 400 that blames the caller for a column the server chose).
- *
- * Raised from the declared config BEFORE any statement is built, so both
- * engines answer alike by never reaching the database.
- *
- * A caller that supplies no `app` (an automation write) gets no refusal. The
- * rule lives in the domain and delegates to `tableHasIdColumn`, the mirror of
- * the DDL layer's `needsAutomaticIdColumn`, so it is not a fresh copy.
- */
-export const refuseWhenNoSingleIdAddress = (
-  app: App | undefined,
-  tableName: string
-): Effect.Effect<void, ValidationError> => {
-  const refusal = singleRecordAddressRefusal(app, tableName)
-  return (refusal ? Effect.fail(new ValidationError(refusal)) : Effect.void).pipe(
-    Effect.withSpan('tables.refuse-when-no-single-id-address')
-  )
-}
-
-/**
- * The raw row a single read answers from, with every lookup through a key
- * column to a row the reader may not read left out — judged here, before field
- * permissions can drop the key the lookup is judged by.
- */
-const readRawRecord = (config: GetRecordConfig) =>
+/** The row a single read answers from, as its reader reads it (`rowsAsReaderReads`). */
+const readReaderRow = (config: GetRecordConfig) =>
   Effect.gen(function* () {
     const { session, tableName, recordId, app, userRole, includeDeleted } = config
     const repo = yield* TableRepository
@@ -222,25 +188,19 @@ const readRawRecord = (config: GetRecordConfig) =>
     if (!found || config.admits?.(found) === false) {
       return yield* Effect.fail(new NotFoundError('Record not found'))
     }
-    const [record = found] = yield* omitHiddenColumnLookups(app, tableName, [found], {
-      session,
-      role: userRole,
-      groups: config.userGroups ?? [],
-    })
-    return record
+    const reader = { session, role: userRole, groups: config.userGroups ?? [] }
+    const grants = yield* grantsForReadableRow(app, tableName, reader, found['id'])
+    const [row] = yield* rowsAsReaderReads({ app, tableName, reader, grants }, [found])
+    if (row === undefined) return yield* Effect.fail(new NotFoundError('Record not found'))
+    return { row, grants }
   })
 
 /** One stored row, filtered to its reader's fields and transformed — the pure half of the shape. */
 const transformForReader = (
   config: RecordReaderConfig & { readonly env: Readonly<Record<string, string | undefined>> },
-  record: Readonly<Record<string, unknown>>
+  { stored: record, readable: filteredRecord }: ReaderRow
 ) => {
-  const { tableName, app, userRole } = config
-  const caller = { role: userRole, groups: config.userGroups ?? [] }
-  const filteredRecord = filterFieldsReadableByAny({
-    ...{ app, tableName, record, includeWriteOnly: config.readsWriteOnly },
-    callers: callersOfRow(caller, config.grants, record['id']),
-  })
+  const { tableName, app } = config
   const transformedRaw = transformRecord(filteredRecord, {
     app,
     tableName,
@@ -257,12 +217,22 @@ const transformForReader = (
     env: config.env,
   })
   const fields = displayedFieldsOf(transformed.fields, config)
-  // Preserve TEXT primary keys (e.g. scope tables in `auth.scopeTables`) as
-  // strings; only coerce when the value *looks* numeric. Avoids NaN for opaque
-  // string ids.
+  // TEXT primary keys (`auth.scopeTables`) stay strings; only a numeric-looking id is coerced.
   const id = preserveIdType(record['id'] as string | number)
-  return { transformed, fields, id, writeOnly: storedRowBlocks({ ...config, record }) }
+  const writeOnly = storedRowBlocks({ ...config, record, readable: filteredRecord })
+  return { transformed, fields, id, writeOnly }
 }
+
+/** {@link transformForReader}, curried for a `map` over the rows. */
+const transformFor = (reading: Parameters<typeof transformForReader>[0]) => (row: ReaderRow) =>
+  transformForReader(reading, row)
+
+/** `answered`, each with the linked records `?expand=` names embedded as the list read embeds them. */
+const withExpansions = (config: RecordReaderConfig, answered: readonly GetRecordResponse[]) =>
+  expandRelatedRecords({
+    ...{ app: config.app, tableName: config.tableName, records: answered },
+    ...{ expand: config.expand ?? [], reader: config, fields: config.fields },
+  }).pipe(Effect.map((expanded) => withExpandedBlocks(answered, expanded)))
 
 /**
  * The records API's single-record answer for each stored row, as `config`'s
@@ -282,24 +252,23 @@ const transformForReader = (
  */
 export const shapeRecordsForReader = (
   config: RecordReaderConfig,
-  records: readonly Readonly<Record<string, unknown>>[]
+  /** Each row as the reader reads it (`rowsAsReaderReads`, or `asReaderRow` once judged). */
+  records: readonly ReaderRow[],
+  /** `_aiCompute` statuses the caller read BEFORE the rows, when it could. */
+  first?: ReadonlyMap<string, AiComputeProjection>
 ): Effect.Effect<
   readonly GetRecordResponse[],
   TableReadError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeStatusRepository
+  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
 > =>
   Effect.gen(function* () {
     if (records.length === 0) return []
-    const { app, tableName } = config
-    const reader = {
-      session: config.session,
-      role: config.userRole,
-      groups: config.userGroups ?? [],
-    }
+    const { app, tableName, session, userRole: role } = config
+    const reader = { session, role, groups: config.userGroups ?? [] }
     // The business rules are judged with their relationship hops loaded once.
     const rulesContext = yield* locksReaderContext(config)
     const reading = { ...config, rulesContext, env: yield* ProcessEnv }
-    const shaped = records.map((record) => transformForReader(reading, record))
+    const shaped = yield* withRuledLinksStripped(config, records.map(transformFor(reading)))
     const ids = shaped.map(({ id }) => id)
     const links = yield* readManyToManyLinks(app, tableName, ids, { reader, fields: config.fields })
     const linked = shaped.map(({ id, fields }) => ({
@@ -310,10 +279,8 @@ export const shapeRecordsForReader = (
     // left out; one through a key column was judged on the raw row.
     const narrowed = yield* omitHiddenRecordLookups(app, tableName, linked, reader)
     const enriched = narrowed.map(({ fields }) => fields as TransformedRecord['fields'])
-
-    // The gated top-level `_aiCompute` block — omitted for
-    // non-AI tables (no read) and for records with no status rows yet.
-    const aiCompute = yield* buildAiComputeProjections(app, tableName, ids, reader)
+    const aiCompute =
+      first ?? (yield* buildAiComputeProjections(app, tableName, ids, projectionCallerOf(config)))
     const labelled = yield* enrichRecordsWithRelatedLabels(
       app,
       tableName,
@@ -325,16 +292,19 @@ export const shapeRecordsForReader = (
       { reader: relatedReaderOf(reader), linkReader: reader, language: config.language }
     )
 
-    return shaped.map(({ transformed, id, writeOnly }, index) =>
+    const sheets = sheetFieldSetOf(app.tables, tableName)
+    const answered = shaped.map(({ transformed, id, writeOnly }, index) =>
       toGetRecordResponse({
         id,
         transformed,
         writeOnly,
+        sheets,
         fields: enriched[index] ?? {},
         aiCompute: aiCompute.get(String(id)),
         display: (labelled[index] as { readonly _display?: unknown } | undefined)?._display,
       })
     )
+    return yield* withExpansions(config, answered)
   }).pipe(Effect.withSpan('tables.shape-records-for-reader'))
 
 export function createGetRecordProgram(
@@ -342,14 +312,22 @@ export function createGetRecordProgram(
 ): Effect.Effect<
   GetRecordResponse,
   TableReadError | NotFoundError | ValidationError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeStatusRepository
+  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
 > {
   return Effect.gen(function* () {
     yield* refuseWhenNoSingleIdAddress(config.app, config.tableName)
-    const record = yield* readRawRecord(config)
-    const reader = { session: config.session, role: config.userRole, groups: config.userGroups }
-    const grants = yield* grantsForReadableRow(config.app, config.tableName, reader, record['id'])
-    const [shaped] = yield* shapeRecordsForReader({ ...config, grants }, [record])
+    // Statuses BEFORE the row: `refined` commits after its value, so it never meets an older one.
+    const { app, tableName, recordId } = config
+    const first = yield* buildAiComputeProjections(
+      app,
+      tableName,
+      [recordId],
+      projectionCallerOf(config)
+    )
+    const { row, grants } = yield* readReaderRow(config)
+    // A sheet whose stored value is not a document is served as null, and said once.
+    yield* Effect.sync(() => logUnreadableSheetsOf(app, tableName, [row.stored]))
+    const [shaped] = yield* shapeRecordsForReader({ ...config, grants }, [row], first)
     // One row in, one record out — `shapeRecordsForReader` maps row for row.
     if (shaped === undefined) return yield* Effect.fail(new NotFoundError('Record not found'))
     return shaped

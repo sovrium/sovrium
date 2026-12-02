@@ -13,16 +13,23 @@
 import { Effect, Ref } from 'effect'
 import { AutomationStateRepository } from '@/application/ports/repositories/automations/automation-state-repository'
 import { StorageService } from '@/application/ports/services/storage-service'
+import {
+  maskAddress,
+  maskBrowserAddresses,
+} from '@/domain/models/app/automations/actions/browser/browser-address-mask-service'
 import { browserArtifactKey } from '@/domain/models/app/automations/actions/browser/browser-artifact-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { logError } from '@/infrastructure/logging/logger'
+import { runHistorySecretValues } from '../../redact-secrets'
+import { runEnvOf } from '../action-props'
 import { uploadArtifactTo } from '../file/support'
 import { builtFromStepRunBytes } from '../step-file-inputs'
 import { observeOwnApp } from './own-app'
+import type { ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
 import type { BrowserProgress, ScreenshotPolicy, ScreenshotRef } from './run-scope'
 import type { BrowserAgentAction, BrowserRunAction, BrowserStep } from './settings'
-import type { ActionRunContext, AutomationContext } from '../shared'
 import type { BrowserSession } from '@/application/ports/services/browser-driver'
+import type { App } from '@/domain/models/app'
 import type { Option } from 'effect'
 
 type Props = Readonly<Record<string, unknown>>
@@ -82,6 +89,28 @@ export const browserRunOutputOf = (
   trace: progress.trace,
   ...extra,
 })
+
+/**
+ * The outcome with every secret value masked in the page addresses it reports
+ * (`url`, `trace[].url`, and the failure messages and held requests naming
+ * one): a site may carry a typed value into its address, and the outcome is
+ * stored and answered to whoever started the run.
+ */
+export const withMaskedAddresses = (
+  outcome: ActionOutcome,
+  app: App,
+  runContext: ActionRunContext | undefined
+): ActionOutcome => {
+  const secrets = runHistorySecretValues(app.env, runEnvOf(runContext), app.connections)
+  if (secrets.length === 0) return outcome
+  return {
+    ...outcome,
+    ...(outcome.error === undefined ? {} : { error: maskAddress(outcome.error, secrets) }),
+    ...(outcome.output === undefined
+      ? {}
+      : { output: maskBrowserAddresses(outcome.output, secrets) }),
+  }
+}
 
 /**
  * A picture of the page for the run's record, or `None` when the page could not

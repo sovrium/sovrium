@@ -59,13 +59,15 @@ const startedByType = (runContext: ActionRunContext | undefined): string | undef
 
 /**
  * The account of the person behind the run, or `undefined` when nobody is: a
- * webhook caller and a schedule are not senders, even with a session attached.
+ * webhook caller and a schedule are not senders, even with a session attached,
+ * and a run acting as a `runAs` account invites as the automation, naming no
+ * sender, as it would without `runAs`.
  */
 const senderOf = (
   automation: AutomationContext,
   runContext: ActionRunContext | undefined
 ): string | undefined => {
-  if (automation.userId === undefined) return undefined
+  if (automation.userId === undefined || automation.runAs !== undefined) return undefined
   if (automation.startedByHand === true) return automation.userId
   const type = startedByType(runContext)
   return type !== undefined && PERSON_TRIGGERS.has(type) ? automation.userId : undefined

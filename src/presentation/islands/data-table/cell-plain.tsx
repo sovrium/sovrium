@@ -11,8 +11,13 @@
  * says which columns hold a list even when a row does not carry one.
  */
 
+import {
+  countPlacesByKind,
+  countReferencePlaces,
+} from '@/domain/models/app/env-reference-place-service'
 import { EMPTY_VALUE, isMissing } from './cell-empty'
 import { ArrayChipsCell } from './cell-renderers'
+import { PlacesCountCell } from './cells/places-count-cell'
 import type { DataTableCellContext } from './island/table-features'
 import type { DataTableColumn } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
@@ -33,14 +38,52 @@ const entryText = (entry: unknown): string => {
  * Printed as text, a list of objects read `[object Object]` and a list of
  * strings ran together as `a,b`.
  *
+ * A list whose every entry is a place in words, `{ kind, words }` (the
+ * Environment read's `usedByPlaces`), reads as how many things it names, by
+ * kind, with the words one press away (`PlacesCountCell`); so does a list
+ * whose every entry is a configuration path (`usedBy`), its paths one press
+ * away. A chip per place is a sentence nobody reads across a row.
+ *
  * An absent value (`null`, `undefined`, `''`) is the muted dash every typed
  * cell already draws: a blank cell beside a dashed one reads as "not loaded"
  * rather than "none".
  */
 export const renderPlainCell = ({ getValue }: DataTableCellContext): React.ReactNode => {
   const value = getValue()
-  if (Array.isArray(value)) return <ArrayChipsCell value={value.map(entryText)} />
+  if (Array.isArray(value)) return renderListValue(value)
   return isMissing(value) ? EMPTY_VALUE : String(value)
+}
+
+/** An entry naming a place in words: `{ kind, words }`. */
+const isWordedPlace = (
+  entry: unknown
+): entry is { readonly kind: string; readonly words: string } =>
+  isObjectEntry(entry) && typeof entry['kind'] === 'string' && typeof entry['words'] === 'string'
+
+/** A list of places, counted by kind with what each one shows; `undefined` for any other list. */
+const placesOf = (
+  value: readonly unknown[]
+): { readonly count: string; readonly places: readonly string[] } | undefined => {
+  if (value.every(isWordedPlace)) {
+    const count = countPlacesByKind(value.map((place) => place.kind))
+    return count === undefined ? undefined : { count, places: value.map((place) => place.words) }
+  }
+  if (!value.every((entry) => typeof entry === 'string')) return undefined
+  const count = countReferencePlaces(value)
+  return count === undefined ? undefined : { count, places: value }
+}
+
+/** A plain list: counted places when every entry is one, else one chip per entry. */
+const renderListValue = (value: readonly unknown[]): React.ReactNode => {
+  const listed = placesOf(value)
+  return listed === undefined ? (
+    <ArrayChipsCell value={value.map(entryText)} />
+  ) : (
+    <PlacesCountCell
+      count={listed.count}
+      places={listed.places}
+    />
+  )
 }
 
 /**

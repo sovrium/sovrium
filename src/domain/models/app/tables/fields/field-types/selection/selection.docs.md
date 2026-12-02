@@ -2,7 +2,7 @@
 
 > The four selection field types: checkbox, single-select, multi-select and status.
 
-Four field types let records choose from predefined options. All of them also accept the base field properties every field type shares.
+Four field types let a record choose from a fixed list. Each also takes the base field properties every type shares.
 
 | Type            | Stores                                          |
 | --------------- | ----------------------------------------------- |
@@ -33,11 +33,11 @@ options:
   - { value: published, label: '$t:statusPublished', color: '#10B981' }
 ```
 
-Changing an option's `label` or `color` never rewrites stored data. Only `value` is persisted. That is what makes renaming a label safe and renaming a `value` a migration.
+Only `value` is stored. Renaming a `label` or `color` is safe, while renaming a `value` is a migration.
 
 ## `checkbox`
 
-A boolean. Stored as a real boolean column, so it filters and aggregates as one rather than as the strings `"true"` and `"false"`.
+A true or false value, stored as a real boolean.
 
 <!-- sovrium:options CheckboxFieldSchema -->
 
@@ -47,7 +47,7 @@ A boolean. Stored as a real boolean column, so it filters and aggregates as one 
 
 ## `single-select`
 
-One option from the list, enforced by a column constraint rather than only by the UI, so a value written through the API is refused just as a value chosen in a form would be.
+One option from the list. A value outside it is refused on every write, the API included.
 
 <!-- sovrium:options SingleSelectFieldSchema -->
 
@@ -75,7 +75,7 @@ Several options from the list.
 
 ## `status`
 
-One option, named as a workflow state. Structurally a `single-select`; the distinct type is what lets a board group by it and a view colour a row from it without guessing which of several selects is the workflow.
+One option, named as a workflow state. It works like a `single-select`, and boards and view colours pick it as the workflow field.
 
 <!-- sovrium:options StatusFieldSchema -->
 

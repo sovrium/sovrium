@@ -12,8 +12,8 @@ import {
 } from '@/presentation/design/dialog-default-classes'
 import { copyOf, useTypedLock } from './row-confirm-copy'
 import { GateFooter, GateHeader, TypedConfirm } from './row-confirm-parts'
-import type { ActionControlLabels } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionControlLabels } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 import type { ReactElement } from 'react'
 

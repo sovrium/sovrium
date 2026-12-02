@@ -1,0 +1,42 @@
+# The answers to the members' evening form (config/forms/members-evening.yaml):
+# a second form with a sheet of its own, beside the workshop registrations.
+# Only signed-in team members answer it, so each answer names its author.
+id: 4
+name: members_evening_responses
+label: Members' evening answer
+labelPlural: Members' evening answers
+fields:
+  - id: 1
+    name: attending
+    label: Coming
+    type: single-select
+    required: true
+    options:
+      - 'Yes'
+      - Maybe
+      - 'No'
+  - id: 2
+    name: bringing
+    label: Bringing
+    type: long-text
+  - id: 3
+    name: answered_by
+    label: Answered by
+    type: created-by
+  - id: 4
+    name: answered_at
+    label: Answered
+    type: created-at
+
+views:
+  - id: all_answers
+    name: All answers
+    isDefault: true
+    sorts:
+      - { field: answered_at, direction: desc }
+
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin]
+  delete: [admin]

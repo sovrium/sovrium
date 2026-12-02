@@ -6,6 +6,8 @@
  */
 
 import { Database } from 'bun:sqlite'
+import { copyFolderStore, rekeyPostgresRows, restoredFileStore } from './restored-uploads'
+import { planSqliteCopies } from './sqlite-to-postgres-copy-plan'
 import {
   SqliteToPostgresCopyError,
   convertRow,
@@ -19,8 +21,14 @@ import {
   type Sql,
   type TargetColumn,
 } from './sqlite-to-postgres-copy-statements'
-import { planTableCopies, type TableCopy } from './sqlite-to-postgres-table-map'
-import { loadUploadsIntoDatabase } from './sqlite-to-postgres-uploads'
+import { COPIED_ROW_FILTERS, type TableCopy } from './sqlite-to-postgres-table-map'
+import {
+  loadUploadsIntoDatabase,
+  planArchivedUploads,
+  readSourceCatalog,
+  type UploadPlan,
+} from './sqlite-to-postgres-uploads'
+import { normaliseUuidReferences } from './sqlite-to-postgres-uuid-references'
 
 /**
  * Copy every row of a SQLite database into a PostgreSQL database whose schema
@@ -41,13 +49,20 @@ import { loadUploadsIntoDatabase } from './sqlite-to-postgres-uploads'
  *    `session_replication_role`, which needs a superuser.
  * 3. Each table is copied by column NAME, each value converted by the target
  *    column's type ({@link convertSqliteCell}); generated columns (the search
- *    documents) are left for PostgreSQL to derive from the copied text.
+ *    documents) are left for PostgreSQL to derive from the copied text. The
+ *    file catalog's claims (uploads still in progress) are not copied, nor
+ *    are the replace holds that recorded no send; a sent hold is copied, so
+ *    the restored install's first sweep owes its key as after a crash.
  * 4. Every serial or identity column's sequence continues past the highest
  *    number ever issued: the column's highest value, or for a SQLite
  *    `AUTOINCREMENT` key its `sqlite_sequence` entry when that is higher, so an
  *    id that belonged to a deleted row is never issued again.
+ * 4a. Text references to a record of a UUID-keyed table are spelled as its
+ *    copied key is (`sqlite-to-postgres-uuid-references.ts`).
  * 4b. When the restored server keeps uploads in the database, the archive's
- *    files are loaded beside their file records (`sqlite-to-postgres-uploads.ts`).
+ *    stored files are loaded beside their file records; uploads in progress
+ *    and bytes still owed a delete are left in the backup, and so are they
+ *    when the files are written to a folder instead (`sqlite-to-postgres-uploads.ts`).
  * 5. The foreign keys are re-created from their recorded definitions — which
  *    validates every reference once — and the triggers re-enabled.
  *
@@ -62,17 +77,34 @@ export interface CopiedTable {
   readonly rows: number
 }
 
+/** What a copy did: the rows per table, and the archived uploads it left in the backup. */
+export interface CopiedDatabase {
+  readonly tables: readonly CopiedTable[]
+  /** Uploads still in progress or still owed a delete. */
+  readonly leftBehind: readonly string[]
+  /** Uploads nothing in the backup describes. */
+  readonly undescribed: readonly string[]
+  /** The store of the folder the files are written to (its mark is written first), if any. */
+  readonly folderStore?: string | undefined
+}
+
+/** The archive's uploads (storage key → bytes), and whether they are loaded into the database. */
+interface ArchivedUploads {
+  readonly files: ReadonlyMap<string, Uint8Array>
+  readonly intoDatabase: boolean
+  /** The folder the files are written to for a server that reads it; `undefined` otherwise. */
+  readonly folder?: string | undefined
+}
+
+/** The uploads a copy leaves in the backup: none when it was given no uploads. */
+const keptInBackup = (plan: Pick<CopiedDatabase, 'leftBehind' | 'undescribed'> | undefined) => ({
+  leftBehind: plan?.leftBehind ?? [],
+  undescribed: plan?.undescribed ?? [],
+})
+
 /** Bun.SQL refuses more than 65,535 bound parameters per statement. */
 const MAX_PARAMETERS = 60_000
 const MAX_BATCH_ROWS = 500
-
-const sqliteTableNames = (sqlite: Database): readonly string[] =>
-  sqlite
-    .query<{ readonly name: string }, []>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"
-    )
-    .all()
-    .map((row) => row.name)
 
 const sqliteColumns = (sqlite: Database, table: string): readonly SourceColumn[] =>
   sqlite.query<SourceColumn, []>(`PRAGMA table_info(${quote(table)})`).all()
@@ -149,8 +181,11 @@ const copyTable = async (
     1,
     Math.min(MAX_BATCH_ROWS, Math.floor(MAX_PARAMETERS / columns.length))
   )
+  // An upload still in progress is not a file: its claim is left at the source,
+  // and so is a replace hold that sent nothing.
+  const where = COPIED_ROW_FILTERS[copy.source]
   const statement = sqlite.query<Record<string, unknown>, []>(
-    selectStatement(copy.source, columns, idColumn)
+    selectStatement(copy.source, columns, idColumn, where)
   )
   // Filled in place: re-spreading the batch per row would copy it quadratically.
   const batch = Array.from<readonly (string | Uint8Array | null)[]>({ length: batchRows })
@@ -269,7 +304,15 @@ const copyInTransaction = async (
   tx: Sql,
   sqlite: Database,
   copies: readonly TableCopy[],
-  options: { readonly uploads?: ReadonlyMap<string, Uint8Array>; readonly signal?: AbortSignal }
+  options: {
+    readonly uploads?: {
+      readonly files: ReadonlyMap<string, Uint8Array>
+      readonly plan: UploadPlan
+    }
+    /** The restored files, and the store their rows record once copied. */
+    readonly rekey?: { readonly keys: readonly string[]; readonly store: string | null }
+    readonly signal?: AbortSignal
+  }
 ): Promise<readonly CopiedTable[]> => {
   await tx.unsafe("SET LOCAL TimeZone = 'UTC'")
   const foreignKeys = await readForeignKeys(tx, copies)
@@ -280,7 +323,12 @@ const copyInTransaction = async (
     await tx.unsafe(`ALTER TABLE ${qualified(copy)} DISABLE TRIGGER USER`)
   }
   const copied = await copyTables(tx, sqlite, copies, options.signal)
-  if (options.uploads !== undefined) await loadUploadsIntoDatabase(tx, options.uploads)
+  await normaliseUuidReferences(tx)
+  if (options.uploads !== undefined) {
+    await loadUploadsIntoDatabase(tx, options.uploads.files, options.uploads.plan)
+  } else if (options.rekey !== undefined) {
+    await rekeyPostgresRows(tx, options.rekey.keys, options.rekey.store)
+  }
   options.signal?.throwIfAborted()
   await restoreForeignKeys(tx, foreignKeys)
   for (const copy of copies) {
@@ -291,32 +339,53 @@ const copyInTransaction = async (
 
 /**
  * Copy the SQLite database at `sqlitePath` into the PostgreSQL database at
- * `databaseUrl`. Resolves with the rows copied per table; rejects with a
+ * `databaseUrl`. With `uploads`, the archive's files are planned against the
+ * backup's own catalog, read before the transaction, and loaded into the
+ * database when `intoDatabase` says so. Resolves with the rows copied per
+ * table and the archived uploads left in the backup (computed once, for the
+ * database load and for a folder write alike); rejects with a
  * {@link SqliteToPostgresCopyError}, the transaction rolled back.
  */
 export const copySqliteIntoPostgres = async (
   sqlitePath: string,
   databaseUrl: string,
-  uploads: ReadonlyMap<string, Uint8Array> | undefined = undefined,
+  uploads: ArchivedUploads | undefined = undefined,
   signal: AbortSignal | undefined = undefined
-): Promise<readonly CopiedTable[]> => {
+): Promise<CopiedDatabase> => {
   const sqlite = new Database(sqlitePath, { readonly: true, safeIntegers: true })
   const sql = new Bun.SQL(databaseUrl, { max: 1, connectionTimeout: 10 })
   try {
-    const plan = planTableCopies(sqliteTableNames(sqlite), await readTargetTables(sql))
-    const [unmapped] = plan.unmapped
+    const plan =
+      uploads === undefined
+        ? undefined
+        : planArchivedUploads([...uploads.files.keys()], readSourceCatalog(sqlite))
+    const folderStore = copyFolderStore(sqlite, uploads)
+    const copies = planSqliteCopies(sqlite, await readTargetTables(sql))
+    const [unmapped] = copies.unmapped
     if (unmapped !== undefined) {
       throw new SqliteToPostgresCopyError(
         unmapped,
         'the table has no counterpart in the PostgreSQL schema'
       )
     }
-    return await sql.begin((tx) =>
-      copyInTransaction(tx, sqlite, plan.copies, {
-        ...(uploads === undefined ? {} : { uploads }),
+    const tables = await sql.begin((tx) =>
+      copyInTransaction(tx, sqlite, copies.copies, {
+        ...(uploads?.intoDatabase === true && plan !== undefined
+          ? { uploads: { files: uploads.files, plan } }
+          : {}),
+        // Files written to a folder record its store (`restored-uploads.ts`).
+        ...(uploads !== undefined && !uploads.intoDatabase && plan !== undefined
+          ? {
+              rekey: {
+                keys: plan.restored,
+                store: restoredFileStore({ intoDatabase: false, folderStore }),
+              },
+            }
+          : {}),
         ...(signal === undefined ? {} : { signal }),
       })
     )
+    return { tables, folderStore, ...keptInBackup(plan) }
   } finally {
     sqlite.close()
     await sql.close().catch(() => undefined)

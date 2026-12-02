@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { rawTriggersOf } from '../trigger-entries-service'
 
 interface SessionWebhookAppLike {
   readonly auth?: unknown
@@ -70,13 +71,6 @@ function sharedCacheDirectives(headers: unknown): readonly string[] {
   })
 }
 
-/** The triggers of a raw automation, under `trigger` or `triggers`. */
-const triggersOf = (automation: RawRecord): readonly RawRecord[] =>
-  [
-    automation['trigger'],
-    ...(Array.isArray(automation['triggers']) ? automation['triggers'] : []),
-  ].filter(isRecord)
-
 const isSessionWebhook = (trigger: RawRecord): boolean =>
   trigger['type'] === 'webhook' &&
   isRecord(trigger['auth']) &&
@@ -94,7 +88,7 @@ const isSessionWebhook = (trigger: RawRecord): boolean =>
 export function sessionWebhookCacheWarnings(config: unknown): readonly string[] {
   if (!isRecord(config) || !Array.isArray(config['automations'])) return []
   return config['automations'].filter(isRecord).flatMap((automation) => {
-    const sessionTriggers = triggersOf(automation).filter(isSessionWebhook)
+    const sessionTriggers = rawTriggersOf(automation).filter(isSessionWebhook)
     if (sessionTriggers.length === 0) return []
     const responseHeaders = stepsOf(automation['actions'])
       .filter((step) => step['type'] === 'webhook' && step['operator'] === 'response')

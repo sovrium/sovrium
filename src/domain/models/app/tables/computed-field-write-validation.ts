@@ -19,6 +19,7 @@
  * Source of truth for the types: {@link isReadonlyComputedFieldType}.
  */
 
+import { isFieldReadableByCaller } from './field-read-filter-service'
 import { forbiddenWriteFields, type FieldWriter } from './field-write-permission-service'
 import { isReadonlyComputedFieldType } from './fields/field'
 import type { App } from '@/domain/models/app'
@@ -44,13 +45,15 @@ export const findComputedFieldWrites = (
     .map((field) => field.name)
 
 /**
- * {@link findComputedFieldWrites}, less the fields the writer may not write.
+ * {@link findComputedFieldWrites}, less the fields the writer may not write or
+ * may not read.
  *
  * A computed field she may not write — one she may not read, under the default
  * rule — is the field write rule's to answer, exactly as an ordinary field she
  * may not write is: a `404`, or a strip where the door strips. Naming it in a
  * `400` would tell her the table holds a computed field of that name, which the
- * answer for an ordinary hidden field never does.
+ * answer for an ordinary hidden field never does. One she may write but not
+ * read is answered the same way (`hiddenWriteNames`), never with this `400`.
  */
 export const findWritableComputedFieldWrites = (
   app: App,
@@ -62,7 +65,9 @@ export const findWritableComputedFieldWrites = (
     app.tables?.find((table) => table.name === tableName)?.fields,
     payloads
   ).filter(
-    (name) => forbiddenWriteFields(app, tableName, writer, { [name]: undefined }).length === 0
+    (name) =>
+      forbiddenWriteFields(app, tableName, writer, { [name]: undefined }).length === 0 &&
+      isFieldReadableByCaller(app, tableName, writer, name)
   )
 
 /** The refusal message every door gives for a write to a readonly field. */

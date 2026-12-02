@@ -1,0 +1,8 @@
+# One scoping task opened in place: the service, the company, the lead it came
+# from, the team that owns it and its status.
+type: sheet
+id: tasks-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: tasks

@@ -350,6 +350,23 @@ export type StandardRolesArray = Schema.Schema.Type<typeof StandardRolesArraySch
 // ---------------------------------------------------------------------------
 
 /**
+ * The password a table's `readPassword` names: the `$env.NAME` reference a
+ * page's `access.password` also names, never a literal (a config is committed).
+ */
+export const TableReadPasswordSchema = Schema.String.annotate({
+  description:
+    "Lets a signed-out visitor read this table once she has typed the password of a page guarded by the same variable: written `$env.NAME`, exactly as that page's `access.password`. It adds readers to `read` and nothing else: it never allows a create, an update or a delete, never shows a field a field rule keeps from signed-out readers, and a table everyone may read cannot take one. A literal password is refused.",
+  examples: ['$env.MEMBERS_PASSWORD'],
+}).pipe(
+  Schema.check(
+    Schema.isPattern(/^\$env\.[A-Z][A-Z0-9_]*$/, {
+      message:
+        'readPassword must be a reference to a declared environment variable, written $env.NAME; a literal password would be published with the config',
+    })
+  )
+)
+
+/**
  * Table Permissions Schema
  *
  * Permissions for table operations using a simplified 3-format system.
@@ -391,6 +408,49 @@ export const TablePermissionsSchema = Schema.Struct({
    * READ permission — who can view records from this table.
    */
   read: Schema.optional(TablePermissionSchema),
+
+  /**
+   * READ BY PASSWORD — a signed-out visitor who unlocked a page guarded by the
+   * same `$env.NAME` password reads this table too, on every read door. It
+   * widens `read` only: never a write, never a field a field rule keeps.
+   */
+  readPassword: Schema.optional(TableReadPasswordSchema),
+
+  /**
+   * EXPORT permission — who can take the table's records out in bulk: the CSV
+   * export, a grid's copy of a selection and the print of a page drawing the
+   * records. Omitted, it is the `read` audience; it may not be wider than it.
+   */
+  export: Schema.optional(
+    TablePermissionSchema.annotate({
+      description:
+        'Who may take the records out in bulk: the CSV export, a grid copy of a selection and the print of a page drawing them. Omitted: everyone who may read the table. It may not name anyone `read` does not admit.',
+    })
+  ),
+
+  /**
+   * SHARE permission — who may share one record of the table at run time with
+   * one account or one declared group. Omitted, no record of the table can be
+   * shared by anyone, admins included. It may not be `all`, nor name anyone
+   * `read` does not admit.
+   */
+  share: Schema.optional(
+    TablePermissionSchema.annotate({
+      description:
+        'Who may share one record of the table with one account or one declared group of the app, at `view`, `comment`, `edit` or `full`, never above their own access to that record. A share works only while its sharer still holds that access, checked again on every request. Omitted: no record of the table can be shared by anyone, admins included. It may not be `all` and may not name anyone `read` does not admit.',
+    })
+  ),
+
+  /**
+   * READ-COMMENTS permission — who may read the comments on a record they may
+   * read. Omitted: everyone who may read the record.
+   */
+  readComments: Schema.optional(
+    TablePermissionSchema.annotate({
+      description:
+        'Who may read the comments on a record: the thread, a single comment, its count and unread mark, the mention picker, and the notifications and live updates a comment sends. A reader outside it is answered the comment routes as a record that does not exist, and is never offered as a person to mention. Omitted: everyone who may read the record. It may not name anyone `read` does not admit, and `comment` may not name anyone it does not admit.',
+    })
+  ),
 
   /**
    * COMMENT permission — who can add comments to records.

@@ -1,0 +1,13 @@
+# The open alternative to a one-question-at-a-time survey tool: a public
+# survey that asks one thing per screen, branches on the answers and scores
+# them, and the pages where the team reads the results. Built on the shared
+# forms archetype.
+archetype: forms
+name: 'Typeform alternative'
+description: 'Northlight: a one-question-per-screen survey, its results and a panel.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'survey']
+importFrom: [typeform]
+substitutions:
+  'Forms App': 'Northlight'
+  'forms-app': 'northlight'

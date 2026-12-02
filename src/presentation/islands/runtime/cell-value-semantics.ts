@@ -108,3 +108,23 @@ export function readsAsList(value: unknown): readonly string[] {
   }
   return withoutEmptyEntries(trimmed.split(',').map((entry) => entry.trim()))
 }
+
+/**
+ * The names of the sheets a `sheet` field holds, in tab order: what a grid
+ * cell, a kanban card and a record detail show of it, one badge each, never a
+ * cell value. Reads a list's summary and a record's document alike; anything
+ * else holds no sheet.
+ */
+export const sheetNamesOf = (value: unknown): readonly string[] => {
+  const sheets: unknown =
+    typeof value === 'object' && value !== null ? (value as { sheets?: unknown }).sheets : undefined
+  return Array.isArray(sheets)
+    ? sheets.flatMap((sheet: unknown) => {
+        const name: unknown =
+          typeof sheet === 'object' && sheet !== null
+            ? (sheet as { name?: unknown }).name
+            : undefined
+        return typeof name === 'string' ? [name] : []
+      })
+    : []
+}

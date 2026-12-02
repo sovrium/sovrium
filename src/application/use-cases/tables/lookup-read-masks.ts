@@ -45,12 +45,16 @@ import {
   withRelatedTextRules,
 } from '@/domain/models/app/tables/related-text-filter-service'
 import { projectWhenToFilter } from '@/domain/models/app/tables/row-level-evaluator-service'
-import { countsNarrowedFor } from '@/domain/models/app/tables/row-read-admission-service'
+import {
+  countsNarrowedFor,
+  narrowsReader,
+} from '@/domain/models/app/tables/row-read-admission-service'
 import { deriveFieldLinkTableName } from '@/domain/models/app/tables/table-derived-name-validation'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { withDefaultLanguageConditions } from '@/domain/models/app/tables/translatable-query-service'
-import { relatedReaderOf, type LinkReader } from './linked-row-visibility'
+import { narrowLinkedRecordIds, relatedReaderOf, type LinkReader } from './linked-row-visibility'
 import { loadCurrentUserContext, rowRuleScopeOf } from './permissions/row-level-enforcement'
+import { linkFiltersAsOfRead as filtersNow } from './relational-filter-clock'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
@@ -58,6 +62,8 @@ import type {
   LookupReadMask,
   QueryFilter,
   QueryFilterNode,
+  TableReadError,
+  TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
 import type { App, Table } from '@/domain/models/app'
 
@@ -127,17 +133,18 @@ const refusedMask = (field: string): LookupReadMask => ({
 })
 
 /**
- * The lookups of a lookup a row rule can hide further along, less the refused
- * ones: a rule projected on their own link would not reach the record two
+ * The lookups of a lookup a row rule or the reader's list admission (a grant)
+ * can hide further along, less the refused ones: a rule projected on their own link would not reach the record two
  * tables away, so each is judged hop by hop ({@link chainMaskOf}).
  */
 const chainedLookupsOf = (
   app: App,
   tableName: string,
-  refused: ReadonlySet<string>
+  refused: ReadonlySet<string>,
+  reader: LinkReader
 ): ReadonlySet<string> =>
   new Set(
-    chainedLookupLinksOf(app, tableName)
+    chainedLookupLinksOf(app, tableName, narrowsReader(app, relatedReaderOf(reader)))
       .map((link) => link.lookup)
       .filter((field) => !refused.has(field))
   )
@@ -171,13 +178,13 @@ const ruledMaskOf = (
   link: LookupLink,
   reader: LinkReader
 ): Effect.Effect<LookupReadMask, never, DataSourceRepository | AuthRepository> =>
-  projectedRuleOf(app, link.relatedTable, reader).pipe(
-    Effect.map((readable): LookupReadMask => ({
+  Effect.all([projectedRuleOf(app, link.relatedTable, reader), filtersNow(link)]).pipe(
+    Effect.map(([readable, filters]): LookupReadMask => ({
       lookup: link.lookup,
       relatedTable: link.relatedTable.name,
       relatedField: link.relatedField,
       readable,
-      link: maskLinkOf(app, tableName, link),
+      link: maskLinkOf(app, tableName, { ...link, filters }),
     })),
     Effect.withSpan('tables.ruled-lookup-mask')
   )
@@ -192,8 +199,8 @@ const listOf = (
   sourceTable: string,
   reader: LinkReader
 ): Effect.Effect<LookupReadList, never, DataSourceRepository | AuthRepository> =>
-  projectedRuleOf(app, list.relatedTable, reader).pipe(
-    Effect.map((readable): LookupReadList => ({
+  Effect.all([projectedRuleOf(app, list.relatedTable, reader), filtersNow(list)]).pipe(
+    Effect.map(([readable, filters]): LookupReadList => ({
       sourceTable,
       relatedTable: list.relatedTable.name,
       relatedField: list.relatedField,
@@ -201,7 +208,7 @@ const listOf = (
       ...(list.road === 'reverse'
         ? { kind: 'reverse', column: list.relationship }
         : { kind: 'junction', linkTable: linkTableOf(app, sourceTable, list) }),
-      ...(list.filters === undefined ? {} : { filters: list.filters as QueryFilterNode }),
+      ...(filters === undefined ? {} : { filters }),
     }))
   )
 
@@ -291,7 +298,7 @@ export const lookupReadMasks = (
     const refused = relatedValuesRefusedTo(app, tableName, relatedReaderOf(reader))
     const refusedMasks = [...refused].filter((field) => named.has(field)).map(refusedMask)
     if (isAdminEquivalent(reader.role, app)) return refusedMasks
-    const chained = chainedLookupsOf(app, tableName, refused)
+    const chained = chainedLookupsOf(app, tableName, refused, reader)
     const ruledLinks = lookupLinksOf(app, tableName).filter(
       (link) =>
         !refused.has(link.lookup) &&
@@ -342,7 +349,7 @@ export const lookupReadMasks = (
  * projection per related table — so a name matches only the linked rows the
  * reader may read (`related-text-filter-service.ts`).
  */
-export const withRuledRelatedText = (
+const withRuledRelatedText = (
   query: { readonly app: App; readonly filter?: QueryFilter | undefined },
   reader: LinkReader
 ): Effect.Effect<QueryFilter | undefined, never, DataSourceRepository | AuthRepository> =>
@@ -356,6 +363,25 @@ export const withRuledRelatedText = (
     )
     return withRelatedTextRules(filter, new Map(rules))
   }).pipe(Effect.withSpan('tables.ruled-related-text'))
+
+/**
+ * `filter` with every condition read through a link judged for `reader` as her
+ * read of those links is: a link-name condition matches only the linked rows
+ * she may read ({@link withRuledRelatedText}), and a linked-record id
+ * condition compares only the ids of those rows ({@link narrowLinkedRecordIds}).
+ */
+export const withReaderLinkConditions = (
+  query: { readonly app: App; readonly filter?: QueryFilter | undefined },
+  reader: LinkReader
+): Effect.Effect<
+  QueryFilter | undefined,
+  TableReadError,
+  TableRepository | DataSourceRepository | AuthRepository
+> =>
+  withRuledRelatedText(query, reader).pipe(
+    Effect.flatMap((filter) => narrowLinkedRecordIds(query.app, filter, reader)),
+    Effect.withSpan('tables.reader-link-conditions')
+  )
 
 /**
  * `query` with each condition on a translatable field compared against the

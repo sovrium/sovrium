@@ -7,7 +7,11 @@
 
 import { getPageQueryClient } from '../runtime/query-client'
 import { RECORDS_PAGE_SIZE } from '../runtime/records-api'
-import { fetchSystemEnvelope, systemEnvelopeQueryKey } from '../runtime/system-envelope-query'
+import {
+  fetchSystemEnvelope,
+  seededSystemEnvelope,
+  systemEnvelopeQueryKey,
+} from '../runtime/system-envelope-query'
 import { parseSystemEnvelope } from './use-system-source-fetch'
 import type { FetchResult } from './use-system-source-fetch'
 import type { SystemSource } from '@/domain/models/app/pages/components/system-source'
@@ -48,6 +52,8 @@ export async function fetchWholeEnvelope(system: SystemSource): Promise<FetchRes
     queryKey: systemEnvelopeQueryKey(system),
     queryFn: () => fetchSystemEnvelope(system),
     staleTime: SHARED_ENVELOPE_WINDOW_MS,
+    // The page's data block answers the first read when the plan did.
+    ...seededSystemEnvelope(system),
   })
   if (result.kind === 'denied') {
     throw new Error(`The server refused this request (${result.status}).`, {

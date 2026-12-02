@@ -87,7 +87,10 @@ import _s72 from '../../../src/skills/sovrium-seo-geo/references/sources.md' wit
 import _s73 from '../../../src/skills/sovrium-seo-geo/references/structured-data.md' with { type: 'file' }
 import _s74 from '../../../src/skills/sovrium-seo-geo/references/technical.md' with { type: 'file' }
 import _s75 from '../../../src/skills/sovrium-seo-geo/SKILL.md' with { type: 'file' }
-import _s76 from '../../../src/skills/sovrium-config-editor.agent.md' with { type: 'file' }
+import _s76 from '../../../src/skills/sovrium-translate/references/loop.md' with { type: 'file' }
+import _s77 from '../../../src/skills/sovrium-translate/references/sources.md' with { type: 'file' }
+import _s78 from '../../../src/skills/sovrium-translate/SKILL.md' with { type: 'file' }
+import _s79 from '../../../src/skills/sovrium-config-editor.agent.md' with { type: 'file' }
 
 export const EMBEDDED_SKILLS = {
   "sovrium-agents": {
@@ -186,8 +189,13 @@ export const EMBEDDED_SKILLS = {
     "references/technical.md": _s74,
     "SKILL.md": _s75,
   },
+  "sovrium-translate": {
+    "references/loop.md": _s76,
+    "references/sources.md": _s77,
+    "SKILL.md": _s78,
+  },
 }
 
 export const EMBEDDED_AGENT_FILES = {
-  "sovrium-config-editor": _s76,
+  "sovrium-config-editor": _s79,
 }

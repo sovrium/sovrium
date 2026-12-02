@@ -24,7 +24,9 @@ import {
   type ReadAccessPlan,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
+import { declaresShare } from '@/domain/models/app/tables/record-share-rule-service'
 import { componentField, keyOf, rewriteComponent, type RenderProps } from './component-rewrite'
+import { withDataSourceError } from './data-source-contracts'
 import { emptyDataBoundComponent } from './withheld-component'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -65,15 +67,84 @@ export function resolveRenderPlan(ctx: {
   readonly matchedTable: TableLike | undefined
   readonly app: App
   readonly session: SessionInfo | undefined
+  /** The table passwords the visitor typed on a page (`db.unlockedReadPasswords`). */
+  readonly unlockedReadPasswords?: ReadonlySet<string> | undefined
+  /** The component reads its records through the records API, shares included. */
+  readonly readsSharedRecords?: boolean | undefined
 }): ReadAccessPlan | undefined {
-  // No `auth`: refused unless the table opens `read` to everyone, then full access.
-  if (!ctx.app.auth) return noAuthReadPlan(ctx.app, ctx.matchedTable)
+  const { unlockedReadPasswords, readsSharedRecords } = ctx
+  // No `auth`: refused unless the table opens `read` to everyone (or its
+  // `readPassword` was typed), then full access.
+  if (!ctx.app.auth) return noAuthReadPlan(ctx.app, ctx.matchedTable, unlockedReadPasswords)
   return buildReadAccessPlan({
     app: ctx.app,
     table: ctx.matchedTable,
     principal: tableReadPrincipal(ctx.matchedTable, callerReaderFromSession(ctx.session, ctx.app)),
     policy: CANONICAL_READ_POLICY,
+    unlockedReadPasswords,
+    readsSharedRecords,
   })
+}
+
+/** The component types that read a sharing table through the records API, so a share reaches them. */
+const SHARE_READING_TYPES: ReadonlySet<string> = new Set(['table', 'sheet'])
+
+/**
+ * Whether `component` reads its records through the records API over a table
+ * that declares `permissions.share`: it then shows a signed-in reader her live
+ * shared records, and mounts for her even when her role reads none of the table.
+ */
+export function readsSharedRecords(component: Component, table: TableLike | undefined): boolean {
+  return SHARE_READING_TYPES.has(component.type) && declaresShare(table)
+}
+
+/**
+ * The read plan a top-level data-bound component resolves under: the composed
+ * plan of its table, opened to the reader's live shared records when the
+ * component reads them (`readsSharedRecords`).
+ */
+export function componentRenderPlan(
+  component: Component,
+  ctx: Omit<Parameters<typeof resolveRenderPlan>[0], 'readsSharedRecords'>
+): ReadAccessPlan | undefined {
+  return resolveRenderPlan({
+    ...ctx,
+    readsSharedRecords: readsSharedRecords(component, ctx.matchedTable),
+  })
+}
+
+/** Validates prerequisites: table existence and read permissions. */
+export function validateDataSourcePrereqs(
+  component: Component,
+  ctx: {
+    readonly matchedTable: ReturnType<NonNullable<App['tables']>['find']>
+    readonly tableName: string
+    readonly plan: ReadAccessPlan | undefined
+  }
+): Component | undefined {
+  if (!ctx.matchedTable) {
+    return withDataSourceError(component, `Error: table "${ctx.tableName}" not found`)
+  }
+  return denyWhenUnreadable(component, ctx.plan)
+}
+
+/** The render-time-only key a sharing sheet's offered groups are stamped under. */
+export const SHARE_GROUPS_KEY = '_shareGroups'
+
+/**
+ * Stamp the app's declared group names on a `sheet` declaring `share: true`,
+ * for its Share dialog to offer: only the names travel. Any other component
+ * comes back unchanged.
+ */
+export function withShareGroups(component: Component, app: App): Component {
+  if (component.type !== 'sheet' || (component as { share?: unknown }).share !== true) {
+    return component
+  }
+  const groups = (app.auth?.groups ?? []).map((group) => group.name)
+  return {
+    ...component,
+    props: { ...(component.props ?? {}), [SHARE_GROUPS_KEY]: groups },
+  } as Component
 }
 
 /**

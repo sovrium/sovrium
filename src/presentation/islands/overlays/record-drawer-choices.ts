@@ -23,12 +23,23 @@ export interface DrawerChoice {
 /** Field types an editable drawer offers as a choice of options. */
 const OPTION_FIELD_TYPES: ReadonlySet<string> = new Set(['single-select', 'status'])
 
+/**
+ * Whether an editable entry holds several people: drawn with the people picker
+ * the grid's cell editor uses (`record-drawer-people-input.tsx`), never a select.
+ */
+export const isPeopleField = (field: {
+  readonly type: string
+  readonly allowMultiple?: boolean
+}): boolean => field.type === 'user' && field.allowMultiple === true
+
 /** Whether an editable entry is a choice control rather than a text box. */
 export const isChoiceField = (field: {
   readonly type: string
   readonly options?: ReadonlyArray<DrawerChoice>
+  readonly allowMultiple?: boolean
 }): boolean =>
-  field.type === 'user' || (OPTION_FIELD_TYPES.has(field.type) && field.options !== undefined)
+  (field.type === 'user' && !isPeopleField(field)) ||
+  (OPTION_FIELD_TYPES.has(field.type) && field.options !== undefined)
 
 /**
  * Whether an editable entry is a single-valued link the drawer offers as a

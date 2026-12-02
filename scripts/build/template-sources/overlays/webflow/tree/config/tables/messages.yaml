@@ -1,0 +1,69 @@
+# What visitors send from the contact page. Anyone may send one through the
+# contact form (config/forms/contact.yaml); the team reads them behind the
+# sign-in and marks each one Answered once someone has replied.
+id: 5
+name: messages
+label: Message
+labelPlural: Messages
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text
+  - id: 4
+    name: message
+    label: Message
+    type: long-text
+    required: true
+  - id: 5
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    default: New
+    options:
+      - { value: New, color: '#b45309' }
+      - { value: Answered, color: '#15803d' }
+  - id: 6
+    name: received_at
+    label: Received
+    type: created-at
+  # The brief a visitor may attach, a PDF kept in the private `briefs` bucket.
+  - id: 7
+    name: brief
+    label: Brief
+    type: single-attachment
+    bucket: briefs
+    allowedFileTypes: [application/pdf]
+
+views:
+  - id: messages_new
+    name: To answer
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: equals, value: New }
+    sorts:
+      - { field: received_at, direction: desc }
+  - id: messages_all
+    name: All messages
+    sorts:
+      - { field: received_at, direction: desc }
+
+# The form writes a message for anyone; the team reads and answers them, and
+# only an admin deletes one.
+permissions:
+  read: [admin, editor]
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]

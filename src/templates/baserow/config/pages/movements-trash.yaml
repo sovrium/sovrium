@@ -1,0 +1,59 @@
+# The movements taken off the ledger, waiting to be put back. Restore returns
+# one to the ledger with its links and its number; the corrections log keeps a
+# line for each deletion either way. Whoever may delete a movement may restore
+# one: an admin, and the members of the Loading bay group.
+name: movements-trash
+path: /movements/trash
+access:
+  require: [admin, 'group:loading-bay']
+  redirectTo: /sign-in
+meta:
+  title: Deleted movements · Copperleaf Tea Co.
+  description: The movements that were deleted from the ledger, ready to be restored.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deleted movements
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  system:
+                    endpoint: /api/tables/movements/trash
+                    rowsKey: records
+                columns:
+                  - { field: ref, label: Ref }
+                  - { field: kind, label: Kind }
+                  - { field: quantity, label: Quantity, align: right }
+                  - { field: note, label: Note }
+                  - { field: deleted_at, label: Deleted, format: relative-time }
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/movements/records/$record.id/restore
+                emptyMessage: No deleted movements.
+                emptyDescription: A movement an admin or a Loading bay member deletes waits here until one of them restores it.

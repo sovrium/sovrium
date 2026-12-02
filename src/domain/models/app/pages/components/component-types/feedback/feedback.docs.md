@@ -2,39 +2,41 @@
 
 > Status and loading feedback: a determinate progress bar, circle or step rail, an indeterminate spinner, and shaped skeleton placeholders.
 
-Three types say that something is happening. All accept the shared `props` bag plus the `visibility` and `responsive` modules.
+Three types tell the reader something is happening: `progress` shows how far along it is, `spinner` that it is busy, `skeleton` what is about to appear.
 
 ```yaml
 components:
   - type: progress
     progressValue: 60
     progressMax: 100
-    showLabel: true
-    size: sm
+    showLabel: true # prints the percentage
   - type: skeleton
     skeletonVariant: rectangular
-    animate: true
 ```
 
 ## `progress`
 
-A determinate indicator: how far along something is, as a bar, a circle or a named step rail. Reference: shadcn/ui Progress; the circle and the step rail are Sovrium's.
+A bar, a circle or a named step rail. Reference: shadcn/ui Progress; the circle and the step rail are Sovrium's. Declare its keys beside `type`, not in `props`.
 
-<!-- sovrium:options type:progress -->
+```yaml
+- type: progress
+  progressVariant: steps
+  steps: [Cart, Shipping, Payment, Review]
+  progressValue: 2 # the second step, not 2%
+```
 
-Every key below is declared beside `type`, not inside `props`. The renderer reads them off the component and a spelling like `props.showLabel` is dropped in silence.
+`circle` draws a ring with the percentage in the centre. Under `steps`, `progressValue` is the 1-based current step. `props.label` names the bar for a screen reader.
 
-`progressVariant` chooses the shape. `circle` draws a ring with the percentage in the centre. `steps` draws a named step rail (the same rail a multi-step form draws) and takes its labels from `steps`, at least two of them, because one step is not a sequence.
+:::details When a progress key has no effect
 
-**Under `progressVariant: steps`, `progressValue` changes meaning.** It is the 1-based current step rather than a percentage. A value of `2` on a four-step rail is the second step, not 2%.
+- `props.showLabel` and the other keys written inside `props` are ignored. Move them beside `type`.
+- A `steps` rail needs at least two labels.
 
-`showLabel` displays the percentage; `size` picks a preset, so `sm` gives a thinner bar. The two keys `props` still owns are `label`, which names the bar for a screen reader, and `id`.
+:::
 
-### A bar bound to records
+### A bar that counts records
 
-A bar can count records instead of showing a written `progressValue`. It takes the binding a ratio KPI takes: a `dataSource`, and a `kpiAggregate` with `function: ratio` whose `numerator` and `denominator` each count the source's records matching their own filter, after the reader's read rules. `labelTemplate` replaces the bare percentage: `{numerator}`, `{denominator}` and `{percent}` are filled in. The bar reports the numerator as its value and the denominator as its maximum. A denominator of zero draws an empty bar and `0 of 0`, never an error. `progressValue` and `progressMax` are refused beside a `dataSource`, and a `kpiAggregate` other than `ratio` is refused, since a bar plots a share.
-
-With `dataSource.mine` (see the data binding guide), a side can count only the records the reader has a row for, so each reader sees her own progress. Here, it counts the lessons of the course she has completed:
+Bind the bar to a table, and a `ratio` counts the records matching each side's filter. Here each reader sees the share of a course's lessons she has completed (`mine` is in the data binding guide):
 
 ```yaml
 - type: progress
@@ -51,18 +53,38 @@ With `dataSource.mine` (see the data binding guide), a side can count only the r
   labelTemplate: '{numerator} of {denominator} completed'
 ```
 
+`labelTemplate` fills in `{numerator}`, `{denominator}` and `{percent}`. Each side counts only the records the reader may read. With nothing to count, the bar is empty and reads `0 of 0`.
+
+:::details When a bound bar is refused
+
+- `progressValue` or `progressMax` beside a `dataSource` is refused. Remove them; the counts set the bar.
+- A `kpiAggregate` other than `ratio` is refused. A bar shows a share; use a `kpi` for a sum or an average.
+
+:::
+
+<!-- sovrium:options type:progress -->
+
 ## `spinner`
 
-An indeterminate spinner for a short wait, where there is no progress to report. Reference: shadcn/ui Spinner.
+A spinner for a short wait with no progress to report. Reference: shadcn/ui Spinner. `props.size` picks a size, and `props.className` its colour. When you know the shape of what is loading, use a `skeleton`: the page does not jump when the content lands.
 
-`spinner` declares no options of its own: it is configured entirely through the open `props` bag. `props.size` picks a size preset, and `props.className` carries colour utilities. Anything else is passed through as an HTML attribute.
-
-Reach for `skeleton` rather than `spinner` when you know the shape of what is loading: a placeholder that matches the eventual layout does not make the page jump when the content lands.
+```yaml
+- type: spinner
+  props: { size: sm }
+```
 
 ## `skeleton`
 
-A shaped placeholder shown while content is fetching. Reference: shadcn/ui Skeleton.
+A shaped placeholder shown while content loads. Reference: shadcn/ui Skeleton. `skeletonVariant` is `text`, `circular` or `rectangular`, and the width and height take CSS lengths such as `200px` or `100%`.
+
+```yaml
+- type: skeleton
+  skeletonVariant: circular
+  skeletonWidth: 48px
+  skeletonHeight: 48px
+  animate: false # stops the pulse
+```
+
+A reader whose system asks for reduced motion never sees a pulse or a spin.
 
 <!-- sovrium:options type:skeleton -->
-
-`skeletonVariant` picks the shape (`text`, `circular` or `rectangular`), and `skeletonWidth` and `skeletonHeight` take CSS lengths, so `200px` and `100%` are both valid. The pulse animation is on by default; `animate: false`, beside `type` rather than in `props`, turns it off. A reader whose system asks for reduced motion never sees it pulse, whatever `animate` says, and the same holds for every spinning, bouncing or pinging element on the page.

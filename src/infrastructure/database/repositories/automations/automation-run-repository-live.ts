@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, isNotNull, sql } from 'drizzle-orm'
 import {
   AutomationRunDatabaseError,
   AutomationRunRepository,
@@ -14,9 +14,19 @@ import {
   type ListRunsOptions,
   type PersistedRun,
   type PersistedStep,
-  type RunRecordRef,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import * as park from '@/infrastructure/database/automation-run-park'
+import {
+  clearRunHistoryOn,
+  deleteRunOn,
+  handRefsTo,
+  insertRunRefs,
+  readRunRefsOn,
+} from '@/infrastructure/database/automation-run-refs'
+import {
+  listRunsHoldingValues,
+  withholdRunInTransaction,
+} from '@/infrastructure/database/automation-run-withhold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
@@ -24,18 +34,19 @@ import {
 } from '@/infrastructure/database/drizzle/layer'
 import {
   automationDefinitions as automationDefinitionsPg,
-  automationRunRefs as automationRunRefsPg,
   automationRuns as automationRunsPg,
   automationRunSteps as automationRunStepsPg,
 } from '@/infrastructure/database/drizzle/schema/automation'
 import {
   automationDefinitions as automationDefinitionsSqlite,
-  automationRunRefs as automationRunRefsSqlite,
   automationRuns as automationRunsSqlite,
   automationRunSteps as automationRunStepsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { withPromiseTransaction } from '@/infrastructure/database/transaction'
+import { heldRunMembers } from './automation-held-run-repository-live'
 import { listAllRuns, readableByFilters, toIso, toRun } from './automation-run-list-repository-live'
+import { runWriteJournalMembers } from './automation-run-write-journal-repository-live'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 const automationDefinitions = resolveDialectSchema(
@@ -44,7 +55,6 @@ const automationDefinitions = resolveDialectSchema(
 )
 const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
 const automationRunSteps = resolveDialectSchema(automationRunStepsPg, automationRunStepsSqlite)
-const automationRunRefs = resolveDialectSchema(automationRunRefsPg, automationRunRefsSqlite)
 
 /**
  * Every run column, and the definition's name read IN THE SAME STATEMENT, so a
@@ -79,14 +89,24 @@ const toStep = (row: Readonly<typeof automationRunSteps.$inferSelect>): Persiste
   clientError: row.clientError,
 })
 
+/** The values an in-process start handed the run, kept while it may go on; none, no column. */
+const handedColumn = (handed: readonly string[] | undefined) =>
+  handed === undefined || handed.length === 0 ? {} : { handedValues: [...handed] }
+
 /** The optional-column overlay for a run insert, out of `create` for its complexity. */
 const runInsertOptionals = (input: Readonly<CreateRunInput>) => ({
   ...(input.triggerData !== undefined ? { triggerData: input.triggerData as object } : {}),
   ...(input.triggeredByUserId !== undefined ? { triggeredByUserId: input.triggeredByUserId } : {}),
   ...(input.startedByHand === true ? { startedByHand: true } : {}),
   startedAsGuest: input.startedAsGuest === true,
+  confidential: input.confidential === true,
   ...(input.triggerName !== undefined ? { triggerName: input.triggerName } : {}),
   ...(input.relay !== undefined ? { relay: input.relay as object } : {}),
+  origin: input.origin, // undefined leaves the column NULL
+  rootRunId: input.rootRunId,
+  id: input.id, // a mail chain's root, minted beforehand; undefined takes the default
+  ...handedColumn(input.handedValues),
+  writeMark: input.writeMark, // its mutation id while it may go on; undefined leaves NULL
   ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
   ...(input.completedAt !== undefined ? { completedAt: input.completedAt } : {}),
   ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
@@ -116,39 +136,28 @@ const stepValues = (runId: string, steps: readonly CreateStepInput[]) =>
     ...stepRecordColumns(step),
   }))
 
-/**
- * Index the records a run read (`system.automation_run_refs`), its own and
- * those the runs its synchronous calls started read. A ref already there is
- * kept as it is, so a run finalised twice indexes nothing twice.
- */
-const insertRunRefs = async (
-  db: PortableDb,
-  runId: string,
-  input: {
-    readonly refs?: readonly RunRecordRef[]
-    readonly refsFromRuns?: readonly string[]
-  }
-): Promise<void> => {
-  const own = (input.refs ?? []).map((ref) => ({
-    runId,
-    tableName: ref.table,
-    recordId: ref.record,
-  }))
-  const inherited =
-    input.refsFromRuns === undefined || input.refsFromRuns.length === 0
-      ? []
-      : await db
-          .select({ tableName: automationRunRefs.tableName, recordId: automationRunRefs.recordId })
-          .from(automationRunRefs)
-          .where(inArray(automationRunRefs.runId, [...input.refsFromRuns]))
-  const rows = [
-    ...own,
-    ...inherited
-      .filter((ref) => ref.tableName !== '')
-      .map((ref) => ({ runId, tableName: ref.tableName, recordId: ref.recordId })),
-  ]
-  if (rows.length === 0) return
-  await db.insert(automationRunRefs).values(rows).onConflictDoNothing()
+/** Whether a run is written with more than its own row: steps, or refs to index. */
+export const writesBesideTheRunRow = (input: CreateRunInput): boolean =>
+  (input.steps ?? []).length > 0 ||
+  (input.refs ?? []).length > 0 ||
+  (input.refsFromRuns ?? []).length > 0
+
+/** Insert a run's row, then its steps and its refs, through `db` (the client or a transaction). */
+const insertRun = async (db: PortableDb, input: CreateRunInput) => {
+  const [runRow] = await db
+    .insert(automationRuns)
+    .values({
+      automationId: input.automationId,
+      status: input.status,
+      ...runInsertOptionals(input),
+      ...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
+    })
+    .returning(runWithDefinitionName)
+  if (!runRow) throw new Error('Failed to insert automation_run row')
+  const steps = input.steps ?? []
+  if (steps.length > 0) await db.insert(automationRunSteps).values(stepValues(runRow.id, steps))
+  await insertRunRefs(db, runRow.id, input)
+  return toRun(runRow, runRow.definitionName ?? '')
 }
 
 /**
@@ -165,16 +174,22 @@ const finalisedColumns = (
   input: Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
 ): Readonly<Record<string, unknown>> => ({
   status: input.status,
-  // Parking sets when and where the run resumes; any other finalisation clears both.
-  resumeAt: input.park?.resumeAt ?? null,
-  resumeCursor: input.park?.cursor ?? null,
+  ...park.parkedColumns(input.park),
   // A pausing run stores what it wrote and read; any other finalisation clears it.
   filesLedger: input.filesLedger ?? null,
   // A pausing run stores the trigger data its resume reads; otherwise the column is untouched.
   ...(input.triggerData !== undefined ? { triggerData: input.triggerData } : {}),
+  ...finalisedTimings(input),
+  ...(input.error !== undefined ? { error: input.error } : {}),
+})
+
+/** When the run ended, how long it ran and how many steps it executed, when set. */
+const finalisedTimings = (
+  input: Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
+) => ({
   ...(input.completedAt !== undefined ? { completedAt: input.completedAt } : {}),
   ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
-  ...(input.error !== undefined ? { error: input.error } : {}),
+  ...(input.stepExecutions !== undefined ? { stepExecutions: input.stepExecutions } : {}),
 })
 
 const findRunById = async (db: PortableDb, id: string): Promise<PersistedRun | undefined> => {
@@ -189,6 +204,8 @@ const findRunById = async (db: PortableDb, id: string): Promise<PersistedRun | u
 }
 
 const members: MembersOverDatabase<typeof AutomationRunRepository> = {
+  ...heldRunMembers,
+  ...runWriteJournalMembers,
   findById: (db) => (id) => wrap(() => findRunById(db, id)),
 
   listByAutomationName: (db, dialect) => (automationName, readableBy) =>
@@ -223,28 +240,16 @@ const members: MembersOverDatabase<typeof AutomationRunRepository> = {
       return rows.map(toStep)
     }),
 
+  // With steps or refs, one transaction: all of it lands or none, never a second row for one
+  // start. A queued run is its row alone: one INSERT, atomic on its own, no transaction.
   create: (db) => (input) =>
-    wrap(async () => {
-      const [runRow] = await db
-        .insert(automationRuns)
-        .values({
-          automationId: input.automationId,
-          status: input.status,
-          ...runInsertOptionals(input),
-          ...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
-        })
-        .returning(runWithDefinitionName)
-      if (!runRow) {
-        throw new Error('Failed to insert automation_run row')
-      }
-
-      const steps = input.steps ?? []
-      if (steps.length > 0) {
-        await db.insert(automationRunSteps).values(stepValues(runRow.id, steps))
-      }
-      await insertRunRefs(db, runRow.id, input)
-      return toRun(runRow, runRow.definitionName ?? '')
-    }),
+    writesBesideTheRunRow(input)
+      ? withPromiseTransaction(
+          db,
+          (tx) => insertRun(tx, input),
+          (cause) => new AutomationRunDatabaseError({ cause })
+        )
+      : wrap(() => insertRun(db, input)),
 
   updateStatus: (db) => (input) =>
     wrap(async () => {
@@ -304,22 +309,54 @@ const members: MembersOverDatabase<typeof AutomationRunRepository> = {
       return toRun(updated, updated.definitionName ?? '')
     }),
 
-  clearRunHistory: (db) => (runId) =>
+  clearRunHistory: (db) => (runId, options) =>
+    withPromiseTransaction(
+      db,
+      (tx) => clearRunHistoryOn(tx, runId, options),
+      (cause) => new AutomationRunDatabaseError({ cause })
+    ),
+  handRunRefs: (db) => (toRunId, refs) =>
+    withPromiseTransaction(
+      db,
+      (tx) => handRefsTo(tx, toRunId, refs),
+      (cause) => new AutomationRunDatabaseError({ cause })
+    ),
+  readRunRefs: (db) => (runIds) => wrap(() => readRunRefsOn(db, runIds)),
+
+  withholdRunValues: (db) => (runId, note, options) =>
+    withPromiseTransaction(
+      db,
+      (tx) =>
+        withholdRunInTransaction(tx, { runId, note, onlyIfMarked: options?.onlyIfMarked === true }),
+      (cause) => new AutomationRunDatabaseError({ cause })
+    ),
+  listRunsHoldingWithheldValues: (db) => (input) => wrap(() => listRunsHoldingValues(db, input)),
+
+  replaceTriggerData: (db) => (runId, triggerData, options) =>
     wrap(async () => {
-      await db.delete(automationRunSteps).where(eq(automationRunSteps.runId, runId))
-      await db.update(automationRuns).set({ triggerData: null }).where(eq(automationRuns.id, runId))
+      // Ending a hand-off touches only a row that still keeps its handed values.
+      const handed = options?.endHandOff === true
+      await db
+        .update(automationRuns)
+        .set(handed ? { triggerData, handedValues: null } : { triggerData })
+        .where(
+          handed
+            ? and(eq(automationRuns.id, runId), isNotNull(automationRuns.handedValues))
+            : eq(automationRuns.id, runId)
+        )
     }),
 
-  replaceTriggerData: (db) => (runId, triggerData) =>
+  recordActedAs: (db) => (runId, userId) =>
     wrap(async () => {
-      await db.update(automationRuns).set({ triggerData }).where(eq(automationRuns.id, runId))
+      await db.update(automationRuns).set({ actedAs: userId }).where(eq(automationRuns.id, runId))
     }),
 
-  deleteRun: (db) => (runId) =>
-    wrap(async () => {
-      await db.delete(automationRunSteps).where(eq(automationRunSteps.runId, runId))
-      await db.delete(automationRuns).where(eq(automationRuns.id, runId))
-    }),
+  deleteRun: (db) => (runId, options) =>
+    withPromiseTransaction(
+      db,
+      (tx) => deleteRunOn(tx, runId, options),
+      (cause) => new AutomationRunDatabaseError({ cause })
+    ),
 
   hasWaitingDelayRuns: (db) => wrap(() => park.hasWaitingDelayRuns(db)),
   listDueDelayedRuns: (db) => (input) => wrap(() => park.listDueDelayedRuns(db, input)),

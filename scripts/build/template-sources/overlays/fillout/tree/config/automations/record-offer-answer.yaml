@@ -1,0 +1,35 @@
+# An answer to an offer moves its candidate on: Hired when they accept,
+# Declined when they do not. The candidate comes from the link the offer was
+# mailed with (/forms/offer-acceptance?candidate=12&token=…): the candidate is
+# moved only when the answer's link key matches hers, so an edited link
+# moves nobody.
+name: record-offer-answer
+label: Offer answered — move the candidate
+description: Move a candidate to Hired or Declined when they answer their offer.
+enabled: true
+trigger:
+  type: record
+  table: offer_acceptance_responses
+  events:
+    - create
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.candidate}}'
+        operator: isNotEmpty
+actions:
+  - name: moveCandidate
+    type: record
+    operator: update
+    props:
+      table: candidates
+      filter:
+        logic: and
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.candidate}}'
+          - field: link_token
+            operator: equals
+            value: '{{trigger.data.record.link_token}}'
+      data:
+        stage: '{{ifValue (eq trigger.data.record.decision "Accept") "Hired" "Declined"}}'

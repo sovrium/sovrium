@@ -29,8 +29,10 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react'
-import { authPendingLabel, authSubmitLabel } from '@/presentation/design/auth-form-types'
-import { computeSubmitButtonClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeSubmitButtonClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { useDeferredComponent } from '../parts/deferred-component'
 import { AuthFieldRow } from './auth-form-fields'
@@ -45,7 +47,10 @@ const loadAccountLinkControl = () =>
 
 const noop = (): void => undefined
 
-/** The island's props, before the defaults the server normally fills in. */
+/**
+ * The island's props. The server always sends both labels (`resolveAuthLabels`),
+ * so the island keeps no English of its own for them.
+ */
 export type AccountMethodBoundaryProps = Omit<
   AccountMethodFormProps,
   'fields' | 'submitLabel' | 'pendingLabel'
@@ -137,8 +142,8 @@ export function AccountLinkBoundary(input: AccountMethodBoundaryProps): ReactEle
     <Link
       {...input}
       provider={input.provider ?? ''}
-      submitLabel={input.submitLabel ?? authSubmitLabel(input.method)}
-      pendingLabel={input.pendingLabel ?? authPendingLabel(input.method)}
+      submitLabel={input.submitLabel ?? ''}
+      pendingLabel={input.pendingLabel ?? ''}
     />
   )
 }
@@ -154,8 +159,8 @@ export function AccountMethodBoundary(input: AccountMethodBoundaryProps): ReactE
   const props: AccountMethodFormProps = {
     ...input,
     fields: input.fields ?? NO_FIELDS,
-    submitLabel: input.submitLabel ?? authSubmitLabel(input.method),
-    pendingLabel: input.pendingLabel ?? authPendingLabel(input.method),
+    submitLabel: input.submitLabel ?? '',
+    pendingLabel: input.pendingLabel ?? '',
   }
   const initialValues = useMemo(
     () => ({ ...input.initialValues, ...typed }),
@@ -193,6 +198,7 @@ export function AccountMethodBoundary(input: AccountMethodBoundaryProps): ReactE
         />
       ))}
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         disabled
         data-component-type="button"

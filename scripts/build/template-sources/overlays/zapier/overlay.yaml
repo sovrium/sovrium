@@ -1,0 +1,16 @@
+# The open alternative to a hosted automation tool: workflows read as a
+# trigger and its steps, one after another, running inside the app whose
+# tables they fill, with every run kept in its own database. A small shop's
+# orders come in by a webhook, a morning digest sums them up, the warehouse
+# hears about each one, and a failed run is written down for the team.
+# Built on the shared automations archetype.
+archetype: automations
+name: 'Zapier alternative'
+description: 'Birch & Co: shop orders from a webhook, a digest, failures, runs kept.'
+category: automations
+topics: ['sovrium', 'template', 'self-hosted', 'automations', 'workflows', 'webhooks']
+importFrom: [zapier]
+replaces: [automation-recipes]
+substitutions:
+  'Automations App': 'Birch & Co'
+  'automations-app': 'birch-and-co'

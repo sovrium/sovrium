@@ -43,9 +43,9 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { attachmentIndexOf, IMPORT_ATTACHMENT_INDEX } from '../snapshot-manifest'
-import type { AirtableAsset } from './airtable-cells-service'
 import type { CanonicalField, CanonicalTable, CanonicalValue } from '../canonical-base'
 import type { TableAdapterResult } from '../tabular-adapter-service'
+import type { AirtableAsset } from './airtable-cells-service'
 
 /** The collection list of a Webflow snapshot. */
 export const WEBFLOW_COLLECTIONS_PATH = 'raw/collections.json'

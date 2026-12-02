@@ -22,6 +22,8 @@ import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { evidenceInstant, evidenceTable } from './signature-evidence-queries'
 import { executeRawOn, executeRawTypedOn, type RawSqlRunner } from './sql/dialect-execute'
 import type { Dialect } from './drizzle/layer'
+import type { StoredRequestTable } from './signature-request-table-names'
+import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 
 type Runner = Readonly<RawSqlRunner>
 type Row = Readonly<Record<string, unknown>>
@@ -101,22 +103,24 @@ export const insertSignerOn = (
   )
 }
 
-/** The id and status of the request of `flowName` on one record that has not ended, if any. */
+/** The id and status of the unended request of `flowName` on one record, under any name of its table. */
 export const unendedRequestOn = async (
   runner: Runner,
   dialect: Dialect,
-  input: { readonly flowName: string; readonly tableName: string; readonly recordId: string }
+  input: { readonly flowName: string; readonly tableName: string; readonly recordId: string },
+  table: StoredRequestTable
 ): Promise<Row | undefined> =>
   (
     await executeRawTypedOn<Row>(
       dialect.kind,
       runner,
-      sql`SELECT id, status FROM ${evidenceTable(dialect, 'signature_requests')}
-          WHERE flow_name = ${input.flowName} AND table_name = ${input.tableName}
+      sql`SELECT id, status, table_name, created_at
+          FROM ${evidenceTable(dialect, 'signature_requests')}
+          WHERE flow_name = ${input.flowName} AND table_name IN (${listOf(table.names)})
             AND record_id = ${input.recordId} AND status IN (${listOf(UNENDED)})
-          ORDER BY created_at DESC LIMIT 1`
+          ORDER BY created_at DESC`
     )
-  )[0]
+  ).find(table.denotes)
 
 /** Whether a record has a request of one of `flowNames` that has not ended. */
 export const hasUnendedRequestOn = async (
@@ -126,19 +130,19 @@ export const hasUnendedRequestOn = async (
     readonly tableName: string
     readonly recordId: string
     readonly flowNames: readonly string[]
-  }
+  },
+  table: StoredRequestTable
 ): Promise<boolean> =>
   input.flowNames.length > 0 &&
   (
     await executeRawTypedOn<Row>(
       dialect.kind,
       runner,
-      sql`SELECT id FROM ${evidenceTable(dialect, 'signature_requests')}
-          WHERE table_name = ${input.tableName} AND record_id = ${input.recordId}
-            AND flow_name IN (${listOf(input.flowNames)}) AND status IN (${listOf(UNENDED)})
-          LIMIT 1`
+      sql`SELECT id, table_name, created_at FROM ${evidenceTable(dialect, 'signature_requests')}
+          WHERE table_name IN (${listOf(table.names)}) AND record_id = ${input.recordId}
+            AND flow_name IN (${listOf(input.flowNames)}) AND status IN (${listOf(UNENDED)})`
     )
-  ).length > 0
+  ).some(table.denotes)
 
 /** The signer a token digest names, with her request: everything a signing session reads. */
 export const signingSessionOn = async (
@@ -153,7 +157,8 @@ export const signingSessionOn = async (
       sql`SELECT g.id AS signer_id, g.signer_name, g.position, g.status AS signer_status,
                  g.field_name, g.identity_kind, g.token_expires_at,
                  r.id AS request_id, r.flow_name, r.table_name, r.record_id, r.status,
-                 r.statements, r.document_hash, r.document_key, r.signing_order, r.expires_at
+                 r.statements, r.document_hash, r.document_key, r.signing_order, r.expires_at,
+                 r.created_at
           FROM ${evidenceTable(dialect, 'signature_signers')} AS g
           JOIN ${evidenceTable(dialect, 'signature_requests')} AS r ON r.id = g.request_id
           WHERE g.token_hash = ${tokenHash} LIMIT 1`
@@ -173,7 +178,8 @@ export const signingSessionBySignerOn = async (
       sql`SELECT g.id AS signer_id, g.signer_name, g.position, g.status AS signer_status,
                  g.field_name, g.identity_kind, g.token_expires_at,
                  r.id AS request_id, r.flow_name, r.table_name, r.record_id, r.status,
-                 r.statements, r.document_hash, r.document_key, r.signing_order, r.expires_at
+                 r.statements, r.document_hash, r.document_key, r.signing_order, r.expires_at,
+                 r.created_at
           FROM ${evidenceTable(dialect, 'signature_signers')} AS g
           JOIN ${evidenceTable(dialect, 'signature_requests')} AS r ON r.id = g.request_id
           WHERE g.id = ${signerId} LIMIT 1`
@@ -360,9 +366,12 @@ export const requestRowOn = async (
 /**
  * Write one text cell of a record directly, inside the transaction of the
  * signature that moves its request: the status a flow writes back. A table or
- * column that no longer exists is left alone.
+ * column that no longer exists is left alone. Answers the row as it stood and
+ * as written, for the caller to announce once the transaction commits (the
+ * cell is written after the record write captured its row, so that write's
+ * own announcement still holds the status before it).
  */
-export const writeStatusCellOn = (
+export const writeStatusCellOn = async (
   runner: Runner,
   dialect: Dialect,
   input: {
@@ -371,13 +380,21 @@ export const writeStatusCellOn = (
     readonly field: string
     readonly value: string
   }
-) => {
+): Promise<CommittedRowChange | undefined> => {
   const table = sanitizeTableName(input.tableName)
-  if (table.length === 0) return Promise.resolve([])
-  return executeRawOn(
+  if (table.length === 0) return undefined
+  const [previous] = await executeRawOn(
+    dialect.kind,
+    runner,
+    sql`SELECT * FROM ${sql.identifier(table)} WHERE id = ${input.recordId}`
+  )
+  const [row] = await executeRawOn(
     dialect.kind,
     runner,
     sql`UPDATE ${sql.identifier(table)} SET ${sql.identifier(input.field)} = ${input.value}
-        WHERE id = ${input.recordId}`
+        WHERE id = ${input.recordId} RETURNING *`
   )
+  return row === undefined
+    ? undefined
+    : { tableName: input.tableName, event: 'update', recordId: input.recordId, row, previous }
 }

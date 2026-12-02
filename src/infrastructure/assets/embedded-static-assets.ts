@@ -201,7 +201,7 @@ export const readEmbeddedSample = async (name: string): Promise<EmbeddedAsset | 
  * Content type comes from {@link inferMimeFromKey}, which reads the extension
  * and is indifferent to the leading directory. It resolves `.svg` to
  * `image/svg+xml` and is deliberately NOT filtered through
- * `isInlineSafeImageKey`: that guard forces `attachment` on UNTRUSTED uploads,
+ * `servedDisposition`: that rule forces `attachment` on UNTRUSTED uploads,
  * where an SVG is a stored-XSS vector. These bytes are committed repository
  * assets embedded at build time and served from a map that admits nothing else.
  */

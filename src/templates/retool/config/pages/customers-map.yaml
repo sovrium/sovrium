@@ -1,0 +1,78 @@
+# Every customer as a pin where it takes deliveries, and the same customers
+# as a list of buttons beside the map, for the keyboard. Streets under the
+# pins come from the tile server named in MAP_TILES_URL; unset, the pins sit
+# on a plain grid and no tile is fetched. A pin opens the customer's drawer.
+name: customers-map
+path: /customers/map
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Customer map · Alder & Pine Supply
+  description: Every customer placed where it takes deliveries.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.customers'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # The three ways to look at the customers, the current one marked.
+              - type: container
+                element: nav
+                props:
+                  aria-label: '$t:ui.customer-views'
+                  className: inline-flex w-fit items-center gap-0.5 rounded-md border border-border bg-muted p-0.5
+                children:
+                  - type: link
+                    content: '$t:ui.table'
+                    props:
+                      href: /customers
+                      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+                  - type: link
+                    content: '$t:ui.cards'
+                    props:
+                      href: /customers/cards
+                      className: rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground
+                  - type: link
+                    content: '$t:ui.map'
+                    props:
+                      href: /customers/map
+                      className: rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs
+                      aria-current: page
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: '$t:ui.each-pin-is-a-customer-where-it-takes-deliveries'
+              - type: map
+                locationField: location
+                labelField: name
+                cluster: false
+                height: 480
+                dataSource:
+                  table: customers
+                  sort:
+                    - { field: name, direction: asc }
+                onPinClick:
+                  action: openSheet
+                  component: customers-record
+              - $ref: ./_customers-record.yaml

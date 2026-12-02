@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "952ff9e0-05d7-4863-b073-57484b551d85",
+  "prevIds": [
+    "2a9483ae-896c-4c31-bf61-30c327197146"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "activity_logs",
+        "seq"
+      ],
+      "writes": [
+        "s|col|system.activity_logs.seq",
+        "n|col|system.activity_logs.seq",
+        "e|col|system.activity_logs.seq"
+      ],
+      "reads": [
+        "n|tbl|system.activity_logs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "activity_logs",
+        "name": "seq",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "nextval('\"system\".\"activity_logs_seq_seq\"'::regclass)",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

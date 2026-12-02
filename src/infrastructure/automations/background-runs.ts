@@ -61,3 +61,6 @@ export const drainBackgroundRuns = (graceMs: number): Effect.Effect<void> =>
     const remaining = [...inFlight]
     if (remaining.length > 0) yield* Fiber.interruptAll(remaining)
   })
+
+/** How many tracked background runs are in flight right now. */
+export const countBackgroundRuns = (): number => inFlight.size

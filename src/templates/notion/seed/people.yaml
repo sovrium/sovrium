@@ -1,0 +1,26 @@
+# The three people of the demo, as the directory lists them.
+records:
+  - key: ama
+    fields:
+      name: 'Ama Owusu'
+      works_as: 'Product and operations'
+      standing: 'Admin'
+      email: 'ama.owusu@larkspur.example'
+      account: '@user:ama.owusu@larkspur.example'
+      based_in: 'London'
+  - key: leo
+    fields:
+      name: 'Leo Marchetti'
+      works_as: 'Product designer'
+      standing: 'Member'
+      email: 'leo.marchetti@larkspur.example'
+      account: '@user:leo.marchetti@larkspur.example'
+      based_in: 'Leeds'
+  - key: noor
+    fields:
+      name: 'Noor Haddad'
+      works_as: 'Freelance illustrator, on the website refresh'
+      standing: 'Guest'
+      email: 'noor.haddad@studio-haddad.example'
+      account: '@user:noor.haddad@studio-haddad.example'
+      based_in: 'Manchester'

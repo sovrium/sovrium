@@ -29,6 +29,7 @@ import {
   synthesiseMountSurface,
 } from '@/application/use-cases/admin/embedded-app-mount'
 import { setupMountedAppRoutes } from './mounted-app-routes'
+import type { MountCallerReaders } from './mounted-record-page'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type { Hono } from 'hono'
 
@@ -37,14 +38,17 @@ import type { Hono } from 'hono'
  *
  * @param honoApp - the Hono instance to chain the mounts onto.
  * @param config - the page/render config, carrying the resolved mount list.
+ * @param callerReaders - the records API's readers for a request's caller, from the page routes.
  */
 export function setupAdminMountRoutes(
   honoApp: Readonly<Hono>,
-  config: HonoAppConfig
+  config: HonoAppConfig,
+  callerReaders: MountCallerReaders
 ): Readonly<Hono> {
   return setupMountedAppRoutes(honoApp, config, {
     mounts: config.adminMounts ?? [],
     resolveScopedMountApp,
     synthesiseMountSurface,
+    callerReaders,
   })
 }

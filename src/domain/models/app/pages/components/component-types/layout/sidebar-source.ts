@@ -49,13 +49,21 @@ const sidebarSourceIconCheck = (value: string): string | true =>
  * The fields every fetched sidebar source has: the shared rows-envelope system
  * source plus the projections that turn an arbitrary row into an entry.
  *
- * Reusing `SystemSourceSchema` rather than inventing a second endpoint shape is
+ * Reusing `SystemSourceSchema` (less its poll interval) rather than inventing a second endpoint shape is
  * what makes a data-driven sidebar speak the binding a `table` already
  * speaks — including `param` (a group listing whichever collection the route
  * names) and `query` (a statically filtered group).
  */
+/**
+ * The shared system source minus its poll interval: a sidebar's fetched
+ * entries are read when the page is drawn or a disclosure opens, and nothing
+ * in the sidebar re-reads them on a timer, so `pollIntervalMs` is not offered
+ * here.
+ */
+const { pollIntervalMs: _pollIntervalMs, ...sidebarSystemSourceFields } = SystemSourceSchema.fields
+
 const sidebarSourceFields = {
-  ...SystemSourceSchema.fields,
+  ...sidebarSystemSourceFields,
   /** Row key whose value becomes the entry label */
   labelKey: Schema.String.pipe(
     Schema.annotate({

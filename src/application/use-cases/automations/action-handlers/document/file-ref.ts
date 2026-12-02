@@ -6,7 +6,6 @@
  */
 
 import { Data, Effect } from 'effect'
-import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { AssetStore } from '@/application/ports/services/asset-store'
 import {
   StorageService,
@@ -16,25 +15,29 @@ import {
 } from '@/application/ports/services/storage-service'
 import { storageReadOrUndefined } from '@/application/use-cases/buckets/storage-failure-log'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
-import { parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
-import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { stripUuidPrefix } from '../../../buckets/attachment-fields'
-import { buildSystemSession } from '../../build-guest-session'
 import { fileRefRefusal, type FileRefItem } from '../file/ref-origin'
+import { stepReturnsFileBeside } from '../file/run-produced-files'
 import { FILE_SOURCE_MAX_BYTES, isSelfContainedSource, resolveSource } from '../file/support'
 import { fetchedUrlStanding } from '../own-file-url'
-import { CALLER_REFUSAL, runReadAccess } from '../record/caller-gate'
+import { CALLER_REFUSAL } from '../record/caller-gate'
 import { safeFilename } from '../safe-filename'
 import { starterFileGate } from '../starter-file-gate'
 import { noteStepFileInput, type RecordInputOrigin } from '../step-file-inputs'
+import {
+  attachmentCells,
+  attachmentColumnKind,
+  attachmentKey,
+  readableRow,
+} from './record-attachment'
 import { isRecord, type Raw } from './run'
 import type { RunWrittenFiles } from '../run-written-files'
 import type { ActionRunContext, AutomationContext } from '../shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 import type { App } from '@/domain/models/app'
 
@@ -126,14 +129,29 @@ const readStored = (
     return { bytes, filename: baseName(key), contentType }
   })
 
+/**
+ * The file the named previous step's output describes: the output itself (or
+ * its `result`), or — for an operator of another family that returns its file
+ * beside its own fields (`calendar/exportIcs`) — its `file`.
+ */
+const stepFileOf = (step: string, scope: FileRefScope): Raw | undefined => {
+  const output = scope.runContext?.previousSteps[step]
+  const result = isRecord(output?.['result']) ? output['result'] : output
+  const beside = result?.['file']
+  return typeof result?.['key'] !== 'string' &&
+    isRecord(beside) &&
+    stepReturnsFileBeside(scope.app, scope.automation, step)
+    ? beside
+    : result
+}
+
 /** `{ step }`: the file the named previous step produced (`key`, and `bucket` when it has one). */
 const readStepFile = (
   step: string,
   scope: FileRefScope,
   maxBytes: number
 ): Effect.Effect<ResolvedFile, FileRefError, StorageService> => {
-  const output = scope.runContext?.previousSteps[step]
-  const file = isRecord(output?.['result']) ? output['result'] : output
+  const file = stepFileOf(step, scope)
   const key = file?.['key']
   if (typeof key !== 'string' || key === '') {
     return refused(`step "${step}" produced no file (no previous step of that name has a key)`)
@@ -158,67 +176,6 @@ const readAsset = (path: string, literal: boolean): Effect.Effect<ResolvedFile, 
     if (asset === undefined) return yield* refused(`asset "${path}" is not declared in assets`)
     yield* noteStepFileInput({ label: `asset "${path}"`, carriesRunBytes: literal })
     return { bytes: asset.bytes, filename: baseName(path), contentType: asset.contentType }
-  })
-
-/** The storage key one attachment cell value names (a key, or a metadata object's URL). */
-export const attachmentKey = (value: unknown): string | undefined => {
-  const parsed = parseJsonObjectCell(value) ?? value
-  if (typeof parsed === 'string' && parsed !== '') return parsed
-  if (isRecord(parsed) && typeof parsed['url'] === 'string') {
-    return parseBucketFileUrl(parsed['url'])?.key
-  }
-  if (isRecord(parsed) && typeof parsed['key'] === 'string') return parsed['key']
-  return undefined
-}
-
-/** The cells of an attachment field: a multiple-attachments field holds a list. */
-export const attachmentCells = (value: unknown): readonly unknown[] => {
-  const parsed = typeof value === 'string' && value.startsWith('[') ? safeJson(value) : value
-  return Array.isArray(parsed) ? parsed : value === null || value === undefined ? [] : [value]
-}
-
-const safeJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return text
-  }
-}
-
-/**
- * The column a reference or an `attachTo` names: `true` for a list of files,
- * `false` for one, or why it is not an attachment field. `subject` names who
- * named it in the message.
- */
-export const attachmentColumnKind = (
-  app: App,
-  table: string,
-  field: string,
-  subject: string
-): boolean | string => {
-  const declared = findTableByName(app.tables, table)
-  if (declared === undefined) return `${subject} names table "${table}", which is not declared`
-  const column = declared.fields.find((f) => f.name === field)
-  if (column === undefined)
-    return `${subject} names field "${table}.${field}", which is not declared`
-  if (column.type === 'single-attachment') return false
-  if (column.type === 'multiple-attachments') return true
-  return `${subject} field "${table}.${field}" is not an attachment field`
-}
-
-/** The record a `{ record }` reference names, as the run's reader may read it, or `null`. */
-const readableRow = (
-  table: string,
-  id: string,
-  field: string,
-  scope: { readonly app: App; readonly automation: AutomationContext }
-) =>
-  Effect.gen(function* () {
-    const access = yield* runReadAccess(scope.app, scope.automation, table)
-    if (access.kind === 'refused') return null
-    const row = yield* (yield* TableRepository).getRecord(buildSystemSession(), table, id)
-    if (row === null || access.kind === 'system') return row
-    return access.scope.admits(row) && access.scope.readsColumn(field, row) ? row : null
   })
 
 /**

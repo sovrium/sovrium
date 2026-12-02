@@ -78,7 +78,28 @@ const structuralSecureHeaders = (frameAncestors: readonly string[] | undefined) 
  * both, or a browser honouring the legacy header refuses what the modern one
  * allows.
  */
-const ROUTE_OVERRIDABLE_HEADERS = ['Content-Security-Policy', 'X-Frame-Options'] as const
+const ROUTE_OVERRIDABLE_HEADERS = [
+  'Content-Security-Policy',
+  'X-Frame-Options',
+  // The one response loaded by other sites as a script: the form-embedding
+  // launcher (`/forms/embed.js`) answers `cross-origin`. Every other response
+  // says nothing and keeps the structural `same-origin`.
+  'Cross-Origin-Resource-Policy',
+] as const
+
+/**
+ * Whether a route's own CSP lets named sites frame it (`frame-ancestors` naming
+ * anything but `'none'`) while it set no `X-Frame-Options`: the legacy header
+ * cannot name a list, so the structural `DENY` is dropped rather than left to
+ * refuse what the route allows. A route whose CSP names no `frame-ancestors`
+ * (the stricter file download) keeps `DENY`.
+ */
+const routeRelaxesFraming = (routeHeaders: ReadonlyArray<readonly [string, string]>): boolean => {
+  const named = new Map(routeHeaders)
+  const csp = named.get('Content-Security-Policy') ?? ''
+  const ancestors = /(?:^|;)\s*frame-ancestors\s+([^;]+)/.exec(csp)?.[1]?.trim()
+  return ancestors !== undefined && ancestors !== "'none'" && !named.has('X-Frame-Options')
+}
 
 /** The one referrer policy a route may set over the structural one: sending none. */
 const STRICTEST_REFERRER_POLICY = 'no-referrer'
@@ -135,6 +156,7 @@ export const securityHeadersFor = (frameAncestors?: readonly string[]): Middlewa
     })
 
     routeHeaders.forEach(([name, value]) => c.res.headers.set(name, value))
+    if (routeRelaxesFraming(routeHeaders)) c.res.headers.delete('X-Frame-Options')
     // A route may only tighten the referrer policy: a link carrying a secret in
     // its URL (a signing or delivery token, a calendar feed) answers `no-referrer`.
     if (routeReferrer === STRICTEST_REFERRER_POLICY) {

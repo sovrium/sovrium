@@ -1,0 +1,58 @@
+# The people on the team page, in the order it lists them (lowest Order
+# first). Open someone to change their role, portrait or bio.
+name: admin-team
+path: /admin/team
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Team · Kestrel & Finch
+  description: The people on the team page and the order they appear in.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Team
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: team-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: team
+                  bindTo: team-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: role, label: Role }
+                  - { field: office, label: Office }
+                  - { field: sort_order, label: Order }
+                summary:
+                  - { field: name, function: count, label: People }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: team-record
+                emptyMessage: No one on the team yet.
+                emptyDescription: Add the first person with New team member. They appear on the team page at once.
+                noMatchMessage: No one matches these filters.
+              - $ref: ./_team-record.yaml

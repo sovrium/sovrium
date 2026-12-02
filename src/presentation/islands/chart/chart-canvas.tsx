@@ -14,6 +14,7 @@
 import { renderAggregatedChart } from './chart-aggregate-canvas'
 import { renderCategoryChart } from './chart-category-canvas'
 import { hasSeries, renderSeriesChart } from './chart-series-canvas'
+import type { TableRecord } from '../runtime/types'
 import type { ChartAggregateConfig } from './chart-aggregate'
 import type {
   ChartAxisConfig,
@@ -23,7 +24,6 @@ import type {
   ChartType,
 } from './chart-canvas-types'
 import type { ChartSeriesConfig } from './chart-series-shared'
-import type { TableRecord } from '../runtime/types'
 import type { ReactElement } from 'react'
 
 /**

@@ -41,7 +41,16 @@ export const AgentApprovalStoreLive = Layer.succeed(AgentApprovalStore, {
     }),
   list: (agentName) =>
     Effect.sync(() => listApprovalsForAgent(agentName).map((record) => refreshApproval(record))),
-  decide: (id, patch) => Effect.sync(() => Option.fromUndefinedOr(updateApproval(id, patch))),
+  // A compare-and-set, in one synchronous step: only a still-pending approval
+  // takes a decision, so two decisions at the same instant record one.
+  decide: (id, patch) =>
+    Effect.sync(() => {
+      const current = getApproval(id)
+      if (current === undefined || refreshApproval(current).status !== 'pending') {
+        return Option.none()
+      }
+      return Option.fromUndefinedOr(updateApproval(id, patch))
+    }),
   recordDecision: (entry) =>
     Effect.sync(() => {
       appendActivityEntry({
@@ -57,13 +66,7 @@ export const AgentApprovalStoreLive = Layer.succeed(AgentApprovalStore, {
       continuations.delete(id)
       return Option.fromUndefinedOr(continuation)
     }),
-  markExecuted: (id) =>
-    Effect.sync(() => {
-      const record = getApproval(id)
-      if (record !== undefined) {
-        updateApproval(id, { actionExecuted: true, executedAs: record.agentName })
-      }
-    }),
+  settle: (id, patch) => Effect.sync(() => Option.fromUndefinedOr(updateApproval(id, patch))),
   recordAction: (entry) =>
     Effect.sync(() => {
       appendAgentActivityEntry({

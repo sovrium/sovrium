@@ -48,6 +48,8 @@ interface RecordPickerFieldProps {
   readonly invalid?: boolean
   /** The pickers' words in the page language (`picker.*`). */
   readonly words?: PickerWords
+  /** The form's values as typed so far, which a link's `selection` may read. */
+  readonly values?: Readonly<Record<string, string>>
 }
 
 export function RecordPickerField({
@@ -56,9 +58,10 @@ export function RecordPickerField({
   onChange,
   invalid,
   words,
+  values,
 }: RecordPickerFieldProps): ReactElement {
   const inputId = useId()
-  const picker = useRecordPicker({ field, value, onChange })
+  const picker = useRecordPicker({ field, value, onChange, ...(values && { values }) })
   const { linkedIds, labelOfId } = picker
   const allowMultiple = field.allowMultiple === true
 

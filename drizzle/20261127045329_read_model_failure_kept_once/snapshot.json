@@ -1,0 +1,132 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a8dded80-301e-4a1e-a677-1563d8b709f1",
+  "prevIds": [
+    "919653e3-c238-4dce-9075-6a156533f0bb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "failure_key"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.failure_key",
+        "n|col|system.automation_runs.failure_key",
+        "e|col|system.automation_runs.failure_key"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "occurrences"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.occurrences",
+        "n|col|system.automation_runs.occurrences",
+        "e|col|system.automation_runs.occurrences"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_automationId_failureKey_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_automationId_failureKey_idx",
+        "n|idx|system.automation_runs_automationId_failureKey_idx",
+        "e|idx|system.automation_runs_automationId_failureKey_idx",
+        "n|rel|system.automation_runs_automationId_failureKey_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.automation_id",
+        "n|col|system.automation_runs.failure_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "failure_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "occurrences",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_automationId_failureKey_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "automation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "failure_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

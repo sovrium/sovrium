@@ -1,0 +1,23 @@
+# The four accounts of the demo, created before any table is filled, so the
+# records below can name them: the hiring lead, a café lead, a café owner and
+# the accountant.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: elise.moreau@harborandco.example
+    name: Elise Moreau
+    role: admin
+  - email: marc.duval@harborandco.example
+    name: Marc Duval
+    role: member
+  # The owner of the Old Port café: she follows the season's figures at
+  # /forms/application/results and changes nothing.
+  - email: sofia.lind@harborandco.example
+    name: Sofia Lind
+    role: viewer
+  # The group's accountant prepares the payroll of the people hired. Her role
+  # must turn on two-step sign-in before it opens anything.
+  - email: paul.girard@harborandco.example
+    name: Paul Girard
+    role: accountant

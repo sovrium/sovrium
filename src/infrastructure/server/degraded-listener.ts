@@ -35,6 +35,7 @@ import {
   resolveListenUnix,
 } from '@/domain/models/process-env/server-lifecycle'
 import { logInfo } from '@/infrastructure/logging/logger'
+import { serviceUnavailableBody } from '@/infrastructure/server/api-error-envelope'
 import { parsePort, startBunServer } from '@/infrastructure/server/bun-listener'
 import { previewGate } from '@/infrastructure/server/middleware/preview-gate'
 import { isPortFree } from '@/infrastructure/server/port-availability'
@@ -85,6 +86,7 @@ const buildHoldingApp = (app: App, token: string | undefined): Hono => {
     checks: { db: 'error' },
   })
   const headers = { 'Retry-After': RETRY_AFTER_SECONDS }
+  const degradedBody = serviceUnavailableBody(DEGRADED_MESSAGE)
   // A token-gated preview stays hidden while its database is down, too ([internal ref] D2).
   const gate: MiddlewareHandler =
     token === undefined
@@ -97,20 +99,8 @@ const buildHoldingApp = (app: App, token: string | undefined): Hono => {
   return new Hono()
     .use('*', gate)
     .get('/api/health', (c) => c.json(probeBody, 503, headers))
-    .all('/api', (c) =>
-      c.json(
-        { success: false, message: DEGRADED_MESSAGE, code: 'SERVICE_UNAVAILABLE' },
-        503,
-        headers
-      )
-    )
-    .all('/api/*', (c) =>
-      c.json(
-        { success: false, message: DEGRADED_MESSAGE, code: 'SERVICE_UNAVAILABLE' },
-        503,
-        headers
-      )
-    )
+    .all('/api', (c) => c.json(degradedBody, 503, headers))
+    .all('/api/*', (c) => c.json(degradedBody, 503, headers))
     .all('*', (c) => c.html(DEGRADED_PAGE, 503, headers))
 }
 

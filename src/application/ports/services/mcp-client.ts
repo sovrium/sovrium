@@ -28,22 +28,35 @@ import type { Effect } from 'effect'
  * - `refused`: the outbound guard refused its address; nothing was sent.
  * - `error`: it answered, but not as an MCP server (a redirect, a non-2xx, a
  *   body that is not JSON-RPC, a JSON-RPC error).
+ * - `undeclared`: an agent names it, but the environment does not declare it;
+ *   it has no address and nothing is ever sent to it.
  */
-export type McpServerState = 'connected' | 'unavailable' | 'refused' | 'error'
+export type McpServerState = 'connected' | 'unavailable' | 'refused' | 'error' | 'undeclared'
 
 /** One declared server, as the status route reports it. Never a credential. */
-export interface McpServerStatus {
+export interface DeclaredMcpServerStatus {
   readonly name: string
   /** The declared address, without any user-info part. */
   readonly url: string
   readonly authType: McpClientAuthType
   readonly headerName?: string
-  readonly status: McpServerState
+  readonly status: Exclude<McpServerState, 'undeclared'>
   /** How many tools it listed; present when `connected`. */
   readonly toolCount?: number
   /** Why it is not connected; present otherwise. */
   readonly reason?: string
 }
+
+/** A server agents name that the environment does not declare: no address, ever. */
+export interface UndeclaredMcpServerStatus {
+  readonly name: string
+  readonly status: 'undeclared'
+  /** The agents that name it, and start without its tools. */
+  readonly agents: readonly string[]
+  readonly reason: string
+}
+
+export type McpServerStatus = DeclaredMcpServerStatus | UndeclaredMcpServerStatus
 
 /** Why a `tools/call` produced no result. */
 export type McpToolCallFailure =
@@ -134,7 +147,14 @@ export class McpClient extends Context.Service<
     /** False when the operator declared no server (client mode off). */
     readonly enabled: boolean
     /**
-     * Every declared server's state, in declaration order. Waits for a
+     * The servers the app's agents name that the environment does not declare.
+     * An agent is offered none of their tools, and a call to one is answered
+     * as not declared without anything being sent.
+     */
+    readonly undeclared: readonly string[]
+    /**
+     * Every declared server's state, in declaration order, then every
+     * undeclared server agents name. Waits for a
      * connection attempt still in flight, which is itself bounded by
      * `MCP_CLIENT_TIMEOUT`.
      */

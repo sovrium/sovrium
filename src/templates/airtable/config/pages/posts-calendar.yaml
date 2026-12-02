@@ -1,0 +1,50 @@
+# The posts on a month calendar, each on the day it goes out and coloured by
+# its status. Ideas have no date yet, so they wait on the board instead.
+name: posts-calendar
+path: /posts/calendar
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Publishing calendar · Fernhill & Co
+  description: Every dated post on the day it goes out.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Publishing calendar
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: posts-toolbar
+              - type: event-calendar
+                dataSource:
+                  table: posts
+                  bindTo: posts-filter
+                  sharedFilter: {}
+                dateField: publish_on
+                labelField: title
+                colorField: status
+                defaultView: month
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /posts/calendar?record=$record.id
+              - $ref: ./_posts-record.yaml

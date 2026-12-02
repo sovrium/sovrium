@@ -41,17 +41,17 @@ const ButtonFieldBaseSchema = BaseFieldWithoutLabelSchema.pipe(
      * renders and does nothing. Leaving it open let `action: 'markComplete'`
      * validate and silently no-op.
      */
-    action: Schema.Literals(['url', 'automation']).pipe(
+    action: Schema.Literals(['url', 'automation', 'call']).pipe(
       Schema.annotate({
         description:
-          "What the button does: 'url' opens a link client-side, 'automation' runs a named automation against the record",
+          "What the button does: 'url' opens a link client-side, 'automation' runs a named automation against the record, 'call' opens the record's video room on the operator's video service (VIDEO_ROOM_URL) in a new tab. A 'call' button is not drawn while VIDEO_ROOM_URL is unset.",
       })
     ),
     url: Schema.optional(
       Schema.String.pipe(
         Schema.annotate({
           description:
-            "URL to open (when action is 'url'). May name fields of the record the button is drawn on as $record.<field>: a value inside the address is URL-encoded, a token that is the whole url is the address as stored, and a field the reader may not read resolves to nothing.",
+            "URL to open (when action is 'url'). May name fields of the record the button is drawn on as $record.<field>: a value inside the address is one URL-encoded value of it, a token that is the whole url is the address its record holds (a page of the app, or an address on another site, which opens in a new tab), and a field the reader may not read resolves to nothing. May write mailto: or tel: in front of a value (mailto:$record.email) to open the reader's mail or phone program.",
         })
       )
     ),

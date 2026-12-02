@@ -1,0 +1,12 @@
+---
+version: 1
+slug: "config-pages-home-yaml"
+primary_target: "config/pages/home.yaml"
+related_targets: ["config/pages/inbox.yaml", "config/pages/assistant.yaml", "config/pages/wiki-onboarding.yaml", "config/pages/wiki-tools.yaml", "config/pages/wiki-rituals.yaml", "config/pages/wiki-decisions.yaml", "config/pages/wiki-glossary.yaml", "config/pages/embed-rituals-calendar.yaml", "config/pages/projects.yaml", "config/pages/projects-timeline.yaml", "config/pages/projects-board.yaml", "config/pages/projects-gallery.yaml", "config/pages/projects-trash.yaml", "config/pages/project-history.yaml", "config/pages/tasks.yaml", "config/pages/tasks-mine.yaml", "config/pages/tasks-board.yaml", "config/pages/tasks-calendar.yaml", "config/pages/tasks-chart.yaml", "config/pages/sprints.yaml", "config/pages/meetings.yaml", "config/pages/meetings-calendar.yaml", "config/pages/meetings-feed.yaml", "config/pages/meetings-map.yaml", "config/pages/people.yaml", "config/pages/teamspace.yaml", "config/pages/design-crit.yaml", "config/pages/connect-ai.yaml", "config/pages/account.yaml", "config/pages/ai-connections.yaml", "config/pages/two-step.yaml", "config/pages/join.yaml", "config/pages/forgot-password.yaml", "config/pages/choose-password.yaml"]
+---
+
+## Scope and mode
+
+Mode: Operate
+
+The `product` zone, the pages no other zone claims: home (`/`), inbox (`/inbox`), assistant (`/assistant`), wiki-onboarding (`/wiki/onboarding`), wiki-tools (`/wiki/onboarding/tools`), wiki-rituals (`/wiki/rituals`), wiki-decisions (`/wiki/decisions`), wiki-glossary (`/wiki/glossary`), embed-rituals-calendar (`/embeds/rituals-calendar`), projects (`/projects`), projects-timeline (`/projects/timeline`), projects-board (`/projects/board`), projects-gallery (`/projects/gallery`), projects-trash (`/projects/trash`), project-history (`/projects/:id/history`), tasks (`/tasks`), tasks-mine (`/tasks/mine`), tasks-board (`/tasks/board`), tasks-calendar (`/tasks/calendar`), tasks-chart (`/tasks/chart`), sprints (`/sprints`), meetings (`/meetings`), meetings-calendar (`/meetings/calendar`), meetings-feed (`/meetings/feed`), meetings-map (`/meetings/map`), people (`/people`), teamspace (`/teams/:slug`), design-crit (`/design/crit`), connect-ai (`/connect-ai`), account (`/account`), ai-connections (`/ai-connections`), two-step (`/two-step`), join (`/join`), forgot-password (`/forgot-password`), choose-password (`/choose-password`).

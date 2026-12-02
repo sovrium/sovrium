@@ -6,9 +6,9 @@
  */
 
 import { flattenRecordFields } from '@/domain/models/app/pages/record-envelope'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { PageParamProp } from '@/domain/models/app/pages/params'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /** Envelope defaults, shared with every other rows consumer. */
 const DEFAULT_ROWS_KEY = 'items'
@@ -50,7 +50,7 @@ const DEFAULT_ID_KEY = 'id'
 export async function routeParamsAreServed(
   page: Page,
   routeParams: Readonly<Record<string, string>>,
-  fetchSystemRows: SystemRowsFetcher | undefined
+  fetchSystemRows: ReadEndpointRows | undefined
 ): Promise<boolean> {
   const { params } = page
   if (params === undefined) return true
@@ -92,7 +92,7 @@ const sourceReadOf = (prop: PageParamProp): SourceRead => {
  */
 async function readEachSourceOnce(
   asked: ReadonlyArray<readonly [string, PageParamProp]>,
-  fetchSystemRows: SystemRowsFetcher
+  fetchSystemRows: ReadEndpointRows
 ): Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>> {
   const requested = asked.map(([, prop]) => sourceReadOf(prop))
   const distinct = requested.filter(

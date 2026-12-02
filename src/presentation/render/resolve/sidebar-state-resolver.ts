@@ -15,11 +15,10 @@ type Node = Readonly<Record<string, unknown>>
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A sidebar whose fold survives a reload: it folds, and its `persist` is not `none`. */
+/** A sidebar whose fold survives a reload: every sidebar that folds. */
 const remembersFold = (node: Node): boolean =>
   node['type'] === 'sidebar' &&
-  (node['collapsible'] === 'icon' || node['collapsible'] === 'offcanvas') &&
-  node['persist'] !== 'none'
+  (node['collapsible'] === 'icon' || node['collapsible'] === 'offcanvas')
 
 /**
  * The side whose top corner a sidebar's phone menu button is drawn at, or

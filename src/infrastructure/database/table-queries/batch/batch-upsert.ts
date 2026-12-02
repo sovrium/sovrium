@@ -15,6 +15,7 @@ import {
 import { BusinessRuleViolationError } from '@/domain/errors'
 import { signatureKeptRefusal } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
 import { upsertUpdateChange } from '@/domain/models/app/tables/insert-only-field-service'
+import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError, ValidationError } from '@/infrastructure/database'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
@@ -37,8 +38,10 @@ import {
   validateAllRecordsHaveRequiredFields,
   validateMergeFieldsPresent,
 } from './batch-upsert-validation'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type { UpsertRowDrafter } from '@/application/ports/repositories/tables/batch-repository'
+import type { UpsertRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
@@ -69,6 +72,7 @@ async function updateSingleRecord(
     readonly fieldsToMergeOn: readonly string[]
     readonly insertOnlyFields: readonly string[]
     readonly writeOnce: readonly string[]
+    readonly encrypted: EncryptedColumns
   }
 ): Promise<Record<string, unknown> | undefined> {
   // A merge key is already equal, and an insert-only column (creation date,
@@ -84,7 +88,8 @@ async function updateSingleRecord(
   const setClause = buildUpdateSetClauseCRUD(
     on.dialect.kind,
     updateEntries,
-    await resolveArrayColumnTypes(on, tableName, [Object.fromEntries(updateEntries)])
+    await resolveArrayColumnTypes(on, tableName, [Object.fromEntries(updateEntries)]),
+    params.encrypted
   )
 
   // A write-once column (a signature) is filled only while empty: the matched row
@@ -137,6 +142,7 @@ function handleUpsertUpdate(
     readonly fieldsToMergeOn: readonly string[]
     readonly insertOnlyFields: readonly string[]
     readonly writeOnce: readonly string[]
+    readonly encrypted: EncryptedColumns
     readonly existing: Record<string, unknown>
     readonly acc: UpsertResult
   }
@@ -146,10 +152,14 @@ function handleUpsertUpdate(
     const updated = yield* Effect.tryPromise({
       try: async () =>
         updateSingleRecord(on, params.tableName, recordId, {
-          fields: params.fields,
+          // An encrypted value rewritten unchanged is left as stored ([internal ref] D6).
+          fields: {
+            ...withoutUnchangedEncrypted(params.fields, params.existing, params.encrypted),
+          },
           fieldsToMergeOn: params.fieldsToMergeOn,
           insertOnlyFields: params.insertOnlyFields,
           writeOnce: params.writeOnce,
+          encrypted: params.encrypted,
         }),
       catch: (error) =>
         error instanceof ValidationError
@@ -185,6 +195,7 @@ function handleUpsertCreate(
     readonly session: Readonly<Session>
     readonly tableName: string
     readonly fields: Record<string, unknown>
+    readonly encrypted: EncryptedColumns
     readonly acc: UpsertResult
   }
 ): Effect.Effect<UpsertResult, DatabaseError | ValidationError> {
@@ -208,7 +219,10 @@ function handleUpsertCreate(
           // to this record because upsert interleaves creates with updates, so
           // there is no batch-wide column union to hoist; the lookup skips its
           // round-trip when nothing here is array-shaped.
-          await resolveArrayColumnTypes(on, params.tableName, [fields])
+          {
+            arrayColumnTypes: await resolveArrayColumnTypes(on, params.tableName, [fields]),
+            encrypted: params.encrypted,
+          }
         )
       },
       catch: (error) => {
@@ -244,24 +258,28 @@ function processSingleUpsert(
     readonly fieldsToMergeOn: readonly string[]
     readonly insertOnlyFields: readonly string[]
     readonly writeOnce: readonly string[]
+    readonly encrypted: EncryptedColumns
     readonly hiddenIds: readonly string[]
-    readonly judge: InTransactionRuleJudge | undefined
+    readonly judge: UpsertRuleJudge | undefined
+    readonly drafted: UpsertRowDrafter | undefined
     readonly acc: UpsertResult
   }
 ): Effect.Effect<UpsertResult, DatabaseError | ValidationError | BusinessRuleViolationError> {
   return Effect.gen(function* () {
     const existing = yield* findExistingRecord(on, params.tableName, params.fields, params)
+    // The row as it writes, against the record it matched (the SQLite first drafts).
+    const fields = { ...(params.drafted?.(params.fields, existing) ?? params.fields) }
 
     if (existing) {
       yield* judgedMatch(on, params.tableName, { index: params.index, existing }, params.judge)
-      return yield* handleUpsertUpdate(on, { ...params, existing })
+      return yield* handleUpsertUpdate(on, { ...params, fields, existing })
     }
 
     // No record matches — even one this row matched before the transaction
     // opened, since deleted or moved off the merge key: the row is judged as
     // the create it has become, on exactly the row it inserts.
     yield* judgedCreate({ index: params.index, fields: params.fields }, params.judge)
-    return yield* handleUpsertCreate(on, params)
+    return yield* handleUpsertCreate(on, { ...params, fields })
   })
 }
 
@@ -293,9 +311,13 @@ interface UpsertOptions {
   readonly hiddenIds?: readonly string[]
   readonly accounts?: readonly AccountReference[]
   /** The rules, judged on every row inside the transaction (keyed by row position). */
-  readonly judge?: InTransactionRuleJudge | undefined
+  readonly judge?: UpsertRuleJudge | undefined
   /** Columns a matched row has written only while empty (signatures). */
   readonly writeOnce?: readonly string[] | undefined
+  /** The write-only columns stored encrypted, sealed by both builders. */
+  readonly encrypted: EncryptedColumns
+  /** The fields each row writes against the record it matched (the SQLite first drafts). */
+  readonly drafted?: UpsertRowDrafter | undefined
 }
 
 /**
@@ -319,7 +341,10 @@ export const upsertRecords =
       yield* validateMergeFieldsPresent(recordsData, fieldsToMergeOn)
 
       const merge = { fieldsToMergeOn, insertOnlyFields, hiddenIds }
-      const write = { session, tableName, ...merge, writeOnce, judge: options.judge }
+      const write = {
+        ...{ session, tableName, ...merge, writeOnce, judge: options.judge },
+        ...{ encrypted: options.encrypted, drafted: options.drafted },
+      }
       const result = yield* withOutboxTransaction(
         { client: db, dialect },
         (upserted: UpsertResult) => upserted.committed
@@ -352,9 +377,11 @@ export const upsertRecords =
       )
 
       const { committed, ...outcome } = result
-      // Logged once the transaction has committed — a rolled-back batch changed nothing.
-      yield* logCommittedRowChanges(db, session, committed)
+      // Reported, then logged, once the transaction has committed — a rolled-back
+      // batch changed nothing. Reported first: its tables move before anything
+      // else runs after the commit.
       yield* reportCommittedRows(committed)
+      yield* logCommittedRowChanges(db, session, committed)
       return outcome
     })
   }

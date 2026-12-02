@@ -1,0 +1,69 @@
+# Once an intake is approved, by a button in the queue or by the
+# practitioners' decision, two things start side by side: the consent goes to
+# the patient for signature (when the clinic attached its consent PDF), and a
+# first visit is booked at 09:00 two days later (never on a weekend), with the
+# intake's practitioner, for the front desk to confirm with the patient.
+# Then the practitioner is given a task to prepare that visit.
+name: welcome-approved-patient
+label: 'Approved intake: send the consent, book the first visit'
+description: Send the consent for signature and book the first visit, then give the practitioner a task.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - update
+  watchFields:
+    - status
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Approved
+actions:
+  - name: welcome
+    type: path
+    operator: branch
+    props:
+      mode: all-matching
+      paths:
+        - name: consent
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.consent_form}}'
+                operator: isNotEmpty
+              - field: '{{trigger.data.record.consent_status}}'
+                operator: isEmpty
+          actions:
+            - name: sendTheConsent
+              type: signature
+              operator: send
+              props:
+                flow: treatment_consent
+                recordId: '{{trigger.data.record.id}}'
+        - name: firstVisit
+          actions:
+            - name: bookTheFirstVisit
+              type: record
+              operator: create
+              props:
+                table: appointments
+                data:
+                  intake: '{{trigger.data.record.id}}'
+                  patient_name: '{{trigger.data.record.full_name}}'
+                  email: '{{trigger.data.record.email}}'
+                  # 09:00 clinic time, two days on, or the Monday or Tuesday after
+                  # when that falls on a weekend.
+                  starts_at: '{{addHours (startOf (addDays (now) (if (isWeekend (addDays (now) 2) "Europe/London") 4 2)) "day" "Europe/London") 9}}'
+                  practitioner: '{{trigger.data.record.assignee}}'
+                  status: Booked
+                  notes: First visit, booked when the intake was approved. Confirm the time with the patient.
+  - name: prepareTheVisit
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Prepare the first visit of {{trigger.data.record.full_name}}'
+        intake: '{{trigger.data.record.id}}'
+        due: '{{addDays (now) 1}}'

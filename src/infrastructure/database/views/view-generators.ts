@@ -6,10 +6,10 @@
  */
 
 import { Effect } from 'effect'
+import { readConfigSql } from '@/domain/kernel/sql/config-sql-reading'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { resolveCurrentUserOperand } from '@/domain/models/app/pages/current-user-ref'
-import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { shouldUseView } from '@/infrastructure/database/lookup/lookup-view-generators'
 import {
   getExistingViews,
@@ -18,10 +18,7 @@ import {
   type SQLExecutionError,
   type TransactionLike,
 } from '../sql/sql-execution'
-import { recordLanguagesOf } from '../sql/sql-translatable-columns'
-import { languageValueDdlOn } from '../sql/translatable-value-sql'
-import { generateSqlCondition } from '../table-queries/filter-ddl-text'
-import { compileFilterTree, isCompleteCondition } from '../table-queries/filter-tree'
+import { generateOrderByClause, generateWhereClause } from './view-clauses'
 import { viewProjection } from './view-projection'
 import type { Table } from '@/domain/models/app/tables'
 import type { View } from '@/domain/models/app/tables/views'
@@ -42,84 +39,6 @@ const dropViewStatement = (dialect: DatabaseDialect, viewName: string): string =
   return dialect === 'sqlite'
     ? `DROP VIEW IF EXISTS ${quoted}`
     : `DROP VIEW IF EXISTS ${quoted} CASCADE`
-}
-
-/** The engine a view's SQL is written for, and the fields of the table it reads. */
-type ViewScope = { readonly dialect: DatabaseDialect; readonly fields: Table['fields'] }
-
-/**
- * What a view's SQL reads for the field `name`: its quoted column, or, for a
- * translatable field, the default language's value out of its map ([internal ref]
- * D8) — a saved view filters, sorts and groups as a query does. The languages
- * come stamped on the field by the schema initializer, default first.
- */
-const columnExpression = ({ dialect, fields }: ViewScope, name: string): string => {
-  const quoted = quoteSqlIdentifier(name)
-  const field = fields.find((candidate) => candidate.name === name)
-  const language =
-    field !== undefined && declaresTranslatable(field) ? recordLanguagesOf(field)[0] : undefined
-  return language === undefined ? quoted : languageValueDdlOn(dialect, quoted, language)
-}
-
-/** A condition no row satisfies. */
-const NO_ROW_CONDITION = '1 = 0'
-
-/**
- * Generate SQL WHERE clause from view filters.
- *
- * Supports every arm of `ViewFilterNodeSchema` — bare condition (with or
- * without a `value`), `and`, `or`, and arbitrarily nested groups, walked by
- * {@link compileFilterTree}, which reads each literal through the type of the
- * table field it names. Values are escaped by `generateSqlCondition` (this is
- * DDL, where bound parameters are illegal).
- *
- * The database's copy of a view is created once, at boot, with no reader: a
- * condition naming one (`owner equals $currentUser.id`) compiles to a condition
- * no row satisfies — never the reference compared as text, and never dropped,
- * which would widen `open AND mine` to every open row. The records API reads
- * the same view for each reader (`viewFiltersForReader`).
- */
-const generateWhereClause = (filters: View['filters'], scope: ViewScope): string => {
-  if (!filters) return ''
-
-  // The top level stays unwrapped (`WHERE a AND b`), so a view whose SQL was
-  // already right keeps it byte for byte. A condition whose operator needs a
-  // value but carries none restricts nothing, as it always has here: compiling
-  // it would compare against `undefined` and throw while the view is created.
-  const condition = compileFilterTree(
-    filters,
-    (c) => {
-      if (!isCompleteCondition(c)) return undefined
-      if (resolveCurrentUserOperand(c.value, undefined).kind !== 'literal') return NO_ROW_CONDITION
-      return generateSqlCondition(columnExpression(scope, c.field), c.operator, c.value, scope)
-    },
-    { fields: scope.fields }
-  )
-  return condition === undefined ? '' : `WHERE ${condition}`
-}
-
-/**
- * Generate SQL ORDER BY clause from view sorts and groupBy. GroupBy takes
- * precedence: when present, it orders the view and the sorts are not applied.
- */
-const generateOrderByClause = (
-  { sorts, groupBy }: Pick<View, 'sorts' | 'groupBy'>,
-  scope: ViewScope
-): string => {
-  const groupByItems = groupBy
-    ? [`${columnExpression(scope, groupBy.field)} ${(groupBy.direction || 'asc').toUpperCase()}`]
-    : []
-
-  const sortItems =
-    sorts && sorts.length > 0 && !groupBy
-      ? sorts.map(
-          (sort) => `${columnExpression(scope, sort.field)} ${sort.direction.toUpperCase()}`
-        )
-      : []
-
-  const orderItems = [...groupByItems, ...sortItems]
-
-  return orderItems.length > 0 ? `ORDER BY ${orderItems.join(', ')}` : ''
 }
 
 /**
@@ -150,25 +69,35 @@ export const emitsMaterializedView = (
 ): boolean => view.materialized === true && dialect !== 'sqlite'
 
 /**
- * CREATE VIEW / MATERIALIZED VIEW for a table view on `dialect` (no IF NOT EXISTS: dropped first)
+ * CREATE VIEW / MATERIALIZED VIEW for a table view on `dialect` (no IF NOT EXISTS: dropped first).
+ * A relative day in its filters is read in `zone`, the instance zone by default
+ * (`SOVRIUM_TIMEZONE`, validated at boot, else UTC), on PostgreSQL; a lookup it
+ * filters on reads its related field's type from `allTables`.
  */
-export const generateViewSQL = (table: Table, view: View, dialect: DatabaseDialect): string => {
+export const generateViewSQL = (
+  table: Table,
+  view: View,
+  dialect: DatabaseDialect,
+  {
+    zone = instanceZoneId(process.env),
+    allTables,
+  }: { readonly zone?: string; readonly allTables?: readonly Table[] } = {}
+): string => {
   const viewType = emitsMaterializedView(view, dialect) ? 'MATERIALIZED VIEW' : 'VIEW'
-  // Convert view.id to string (ViewId can be number or string).
-  // Kebab-case view IDs (e.g. `active-orders`) need double-quoting — an
-  // unquoted hyphen is a SQL syntax error.
+  // A kebab-case id (`active-orders`) needs double-quoting: a bare hyphen is a syntax error.
   const viewIdStr = quoteSqlIdentifier(String(view.id))
 
-  // If view has a custom query, use it directly
+  // A custom query up to its first separator: what may follow it (semicolons, comments) is dropped.
   if (view.query) {
-    return `CREATE ${viewType} ${viewIdStr} AS ${view.query}`
+    const reading = readConfigSql(view.query, dialect, 'query')
+    return `CREATE ${viewType} ${viewIdStr} AS ${reading.ok ? reading.statement : view.query}`
   }
 
   // Otherwise, build query from filters, sorts, fields, groupBy
   // Column names are quoted the way the table's own columns were (a field may
   // be named `values` or `window`, key words a bare column cannot be).
   const fields = viewProjection(table, view)
-  const scope = { dialect, fields: table.fields }
+  const scope = { dialect, fields: table.fields, allTables, zone }
   const whereClause = generateWhereClause(view.filters, scope)
   const orderByClause = generateOrderByClause(view, scope)
 

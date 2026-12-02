@@ -13,6 +13,7 @@ import {
   resolveTranslationPattern,
 } from '@/domain/models/app/languages/translation-resolver'
 import { humanizeFieldName } from '@/presentation/design/string-utils'
+import { callerTableOf } from './caller-table-inputs'
 import type { Languages } from '@/domain/models/app/languages'
 import type { TableDisplayNames } from '@/domain/models/app/tables/table-display-name-service'
 
@@ -173,6 +174,9 @@ export function gridReadFailure(args: {
  * the right view at once, instead of waiting for the switcher to fetch the same
  * list. Absent when no list was stamped (no auth, a render outside the page
  * route), where the grid waits for the list as before.
+ *
+ * None either when the grid turns it off (`viewSwitcher: false`): the grid then
+ * keeps the view it is bound to.
  */
 export function viewSwitcherProps(
   resolved: {
@@ -181,12 +185,14 @@ export function viewSwitcherProps(
   },
   currentLang: string | undefined,
   languages: Languages | undefined,
-  listedViews?: readonly unknown[]
+  component: { readonly viewSwitcher?: boolean; readonly props?: unknown }
 ): {
   readonly viewSwitcher?: { readonly allLabel: string; readonly defaultView?: string | null }
 } {
   const names = resolved.dataTableNames
   if (names === undefined || resolved.dataTableDeclaresViews !== true) return {}
+  if (component.viewSwitcher === false) return {}
+  const listedViews = callerTableOf(component)?.views
   const allLabel = tableMessage('datatable.viewAll', names, currentLang, languages)
   if (listedViews === undefined) return { viewSwitcher: { allLabel } }
   const listedDefault = listedViews.find(

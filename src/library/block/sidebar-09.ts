@@ -244,7 +244,6 @@ const sidebar = (name: string): BlockNode => ({
       },
     ],
   }),
-  persist: 'none',
 })
 
 /** shadcn/ui's `sidebar-09`, composed in config. */
@@ -258,7 +257,7 @@ export const entry = defineLibraryEntry({
   description: 'Collapsible nested sidebars.',
   notes: [
     'Two sidebars side by side inside one: a strip of folder icons, each naming itself in a tooltip, beside the open folder with an unread filter, a search and its mails. Folded, only the strip of icons stays.',
-    'Each folder is a link: give every folder its own page and the strip marks the one you are on. A reload serves the sidebar open, as the block it mirrors does.',
+    'Each folder is a link: give every folder its own page and the strip marks the one you are on. The fold is remembered in the `sidebar_state` cookie, so a reload serves the sidebar as you left it.',
     'Place it on a page with `component: <name>`. It fills the page: the sidebar and the main region beside it.',
     'Colours come from the `sidebar` roles of your `design`, so the block follows it without edits.',
     'Below the medium breakpoint the strip of folders moves into a sheet a menu button opens. Edit the folders and the mails in the installed fragment.',

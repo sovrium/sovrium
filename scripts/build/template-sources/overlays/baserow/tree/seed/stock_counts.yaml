@@ -1,0 +1,16 @@
+# The next two shelf counts: Leeds first, then Bristol, which waits on it,
+# since the same two people count both floors.
+records:
+  - key: leeds-count
+    fields:
+      name: Quarter count, Leeds
+      warehouse: '@warehouses.leeds'
+      starts_on: '{{today+10d}}'
+      ends_on: '{{today+11d}}'
+  - key: bristol-count
+    fields:
+      name: Quarter count, Bristol
+      warehouse: '@warehouses.bristol'
+      starts_on: '{{today+12d}}'
+      ends_on: '{{today+13d}}'
+      after: ['@stock_counts.leeds-count']

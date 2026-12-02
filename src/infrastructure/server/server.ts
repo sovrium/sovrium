@@ -25,6 +25,7 @@
 import { Context, Effect } from 'effect'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
+import { printableQrOrigin } from '@/domain/models/app/links/qr-origin-service'
 import {
   deprecatedHostnameNotice,
   isStrictPortBoot,
@@ -32,30 +33,43 @@ import {
   resolveListenUnix,
 } from '@/domain/models/process-env/server-lifecycle'
 import { Database } from '@/infrastructure/database/drizzle/layer'
+import { reconcileDerivedIndexesInBackground } from '@/infrastructure/database/schema/derived-index-reconciler-live'
 import { logInfo, logWarning } from '@/infrastructure/logging/logger'
 import {
+  warnOffSocialProviders,
+  warnOffSsoProviders,
+  warnWalletWithoutBaseUrl,
+} from '@/infrastructure/server/auth-start-warnings'
+import {
   buildDomainRuntimeAndApp,
+  releasedOnFailure,
   buildHonoAppFromConfig,
 } from '@/infrastructure/server/build-domain-app'
 import {
   createStopEffect,
   parsePort,
   reloadBunServer,
+  selfRequestHandlerFor,
   startBunServer,
 } from '@/infrastructure/server/bun-listener'
+import { captureConfigApply } from '@/infrastructure/server/config-apply-capture'
 import { countRunningAutomations } from '@/infrastructure/server/idle-exit'
-import { writeLockFile as writeLockFileToDisk } from '@/infrastructure/server/lock-file'
 import { registerLockFileCleanup } from '@/infrastructure/server/lock-file-cleanup'
-import { LockFileWriteError } from '@/infrastructure/server/lock-file-write-error'
 import { registerPostBindSchedulers } from '@/infrastructure/server/register-post-bind-schedulers'
 import { resolveMaxRequestBodySize } from '@/infrastructure/server/request-body-ceiling'
+import { installSelfRequestHandler } from '@/infrastructure/server/self-request-handler'
 import { publishBoundOrigin } from '@/infrastructure/server/server-origin-live'
 import { createServerReload } from '@/infrastructure/server/server-reload'
+import { writeSidecarFiles } from '@/infrastructure/server/server-sidecar-files'
+import { ServerState, ServerStateCarrier } from '@/infrastructure/server/server-state'
 import { runDeferredStartupMaintenance } from '@/infrastructure/server/startup-database'
 import { buildStartupPhases } from '@/infrastructure/server/startup-degradation-phases'
-import { collectAllPhases, renderStartup } from '@/infrastructure/server/startup-phase-report'
-import { publishServerStatus } from '@/infrastructure/server/status-file'
+import { announceStartup, collectAllPhases } from '@/infrastructure/server/startup-phase-report'
 import { removeSocketFile, startUnixServer } from '@/infrastructure/server/unix-listener'
+import {
+  operatorRunnableApp,
+  validateAppOperatorEnv,
+} from '@/infrastructure/server/validate-app-operator-env'
 import { validateOperatorEnv } from '@/infrastructure/server/validate-operator-env'
 import type { ServerInstance } from '@/application/ports/services/server-instance'
 import type { CSSCompilationError } from '@/domain/errors/css-compilation-error'
@@ -65,6 +79,8 @@ import type {
   AuthConfigRequiredForUserFields,
   SchemaInitializationError,
 } from '@/infrastructure/database/schema/schema-initializer'
+import type { ServerListener } from '@/infrastructure/process/developer-server'
+import type { DomainContext } from '@/infrastructure/server/domain-runtime'
 import type { ServerConfig } from '@/infrastructure/server/server-config'
 import type { Hono } from 'hono'
 
@@ -72,103 +88,52 @@ import type { Hono } from 'hono'
 export type { ServerConfig } from '@/infrastructure/server/server-config'
 
 /**
- * Write lock file for server management (stop/restart/duplicate detection)
- * Must be written before startup summary so the lock file exists when
- * external tools detect the server URL in stdout.
- *
- * Includes configHash and configPath for reload/restart support.
- */
-const writeLockFile = (
-  listen: ListenAddress,
-  configHash: string,
-  configPath: string
-): Effect.Effect<void, never> =>
-  Effect.tryPromise({
-    try: () =>
-      writeLockFileToDisk({ pid: process.pid, ...listenFields(listen), configHash, configPath }),
-    catch: (cause) => new LockFileWriteError(cause),
-  }).pipe(
-    Effect.tapCause((cause) =>
-      Effect.sync(() => {
-        // Worth a WARNING rather than silence: without the lock file
-        // `sovrium stop` and `sovrium restart` cannot find this process, so the
-        // operator's next command fails for a reason that happened at boot.
-        logWarning(`[server] could not write the lock file: ${String(cause)}`)
-      })
-    ),
-    // effect-swallow: see the tap above. A server that cannot write its lock
-    // file still serves correctly, so this must not fail the boot.
-    Effect.ignore
-  )
-
-/**
- * Write BOTH sidecar files a bound listener owns: the lock file, and the status
- * file beside it.
- *
- * One call rather than two at the boot site, because the two are one fact —
- * there is an instance, here is its port and its config — split across two
- * readers. `sovrium stop` reads the first; a supervisor, a container and a CI
- * step read the second, and unlike the developer watching the banner they have
- * no terminal to fall back on. Publishing the status file only under `--watch`
- * was the obvious cheaper option and is exactly wrong: it would exist wherever
- * it is least needed.
- *
- * Best-effort on both halves. A server that cannot write a sidecar still serves
- * correctly, and a boot that failed over one would be a worse outcome than the
- * blind supervisor it was meant to prevent.
- */
-const writeSidecarFiles = (
-  listen: ListenAddress,
-  configHash: string,
-  configPath: string,
-  reload: boolean
-): Effect.Effect<void, never> =>
-  Effect.gen(function* () {
-    yield* writeLockFile(listen, configHash, configPath)
-    // A `--watch` reload boot leaves the status file to the watcher, which
-    // publishes the save's verdict (`lastReload`) once the boot is done. A
-    // `serving` document published HERE would bump `seq` while still carrying
-    // the previous save's verdict, so a poller waiting for "seq moved and
-    // serving" would read the one before.
-    if (reload) return
-    // effect-promise: total -- publishServerStatus catches its own write failures and resolves
-    yield* Effect.promise(() =>
-      publishServerStatus({ state: 'serving', ...listenFields(listen), configHash, configPath })
-    )
-  })
-
-/** Where a bound listener answers: a TCP port, or a Unix socket. */
-interface ListenAddress {
-  readonly port: number | undefined
-  readonly socketPath: string | undefined
-}
-
-/**
- * The listener as the sidecar files record it: `socketPath` for a socket-bound
- * instance and no port at all — inventing one would send a reader to a port
- * nothing listens on — otherwise the bound `port`.
- */
-const listenFields = (
-  listen: ListenAddress
-): { readonly port: number } | { readonly socketPath: string } =>
-  listen.socketPath !== undefined ? { socketPath: listen.socketPath } : { port: listen.port ?? 0 }
-
-/**
  * Bind the listener: the Unix socket `SOVRIUM_LISTEN_UNIX` names, or a TCP port
  * (`PORT`, else 3000; strict per `isStrictPortBoot`). `url` is what the banner
  * prints; `origin` is what background programs mint links from, which a
- * socket does not have — `BASE_URL` is the one to set there.
+ * socket does not have — `BASE_URL` is the one to set there. Once bound, the
+ * listener's handler is installed for the server's in-process requests.
  */
-const bindListener = (honoApp: Readonly<Hono>, config: ServerConfig, hostname: string) =>
+const bindListener = (
+  domain: { readonly honoApp: Readonly<Hono>; readonly context: DomainContext },
+  config: ServerConfig,
+  hostname: string
+) =>
   Effect.gen(function* () {
+    const { honoApp } = domain
     const env = yield* ProcessEnv
     const maxRequestBodySize = resolveMaxRequestBodySize(config.app)
     const socketPath = resolveListenUnix(env)
-    if (socketPath !== undefined) {
-      const server = yield* startUnixServer(honoApp, socketPath, maxRequestBodySize)
-      return { server, url: `unix:${socketPath}`, origin: 'http://localhost', socketPath }
-    }
-    const port = config.port ?? parsePort((yield* ServerEnv).port) ?? 3000
+    const bound =
+      socketPath !== undefined
+        ? {
+            server: yield* startUnixServer(honoApp, socketPath, maxRequestBodySize),
+            url: `unix:${socketPath}`,
+            origin: 'http://localhost',
+            socketPath,
+          }
+        : yield* bindTcp(honoApp, { port: config.port, hostname, env, maxRequestBodySize })
+    // The handler this listener serves also answers the requests the app makes
+    // to its own origin, in process: installed in THIS server's slot, emptied
+    // when its runtime is released (`server-state.ts`).
+    const { selfRequest } = Context.get(domain.context, ServerState)
+    installSelfRequestHandler(selfRequest, selfRequestHandlerFor(honoApp, maxRequestBodySize))
+    return { ...bound, selfRequest }
+  })
+
+/** Bind a TCP port (`PORT`, else 3000; strict per `isStrictPortBoot`). */
+const bindTcp = (
+  honoApp: Readonly<Hono>,
+  bind: {
+    readonly port: number | undefined
+    readonly hostname: string
+    readonly env: ProcessEnvShape
+    readonly maxRequestBodySize: number
+  }
+) =>
+  Effect.gen(function* () {
+    const { hostname, env, maxRequestBodySize } = bind
+    const port = bind.port ?? parsePort((yield* ServerEnv).port) ?? 3000
     const strict = isStrictPortBoot(env)
     const server = yield* startBunServer(honoApp, { port, hostname, strict }, maxRequestBodySize)
     const url = `http://${hostname}:${server.port}`
@@ -189,6 +154,29 @@ const warnWhenHreflangHasNoOrigin = (config: ServerConfig, baseUrl: string | und
 }
 
 /**
+ * Warn once at boot when a printed QR code would have no address: no
+ * `BASE_URL`, and a server listening on every address. Forms and short links
+ * then draw no code (`qrCodeOrigin`), since nobody reaches `0.0.0.0`.
+ */
+const warnWhenQrCodesHaveNoOrigin = (
+  config: ServerConfig,
+  baseUrl: string | undefined,
+  origin: string
+): void => {
+  if (config.silent || config.reload || baseUrl !== undefined) return
+  if (printableQrOrigin(origin) !== undefined) return
+  logWarning(
+    '[qr] BASE_URL is not set and the server listens on every address, so forms and short links draw no QR code. Set BASE_URL to the address people reach.'
+  )
+}
+
+/** Publish the origin the server bound, and say once when it leaves a QR code no address. */
+const publishOrigin = (config: ServerConfig, baseUrl: string | undefined, origin: string): void => {
+  publishBoundOrigin(origin)
+  warnWhenQrCodesHaveNoOrigin(config, baseUrl, origin)
+}
+
+/**
  * The interface this server binds: the caller's `hostname`, else
  * `SOVRIUM_BIND_HOST`, else the deprecated `HOSTNAME` — said once per boot,
  * since a `--watch` reload re-enters here with nothing new to say — else
@@ -202,6 +190,42 @@ const resolveServerHostname = (config: ServerConfig, env: ProcessEnvShape): stri
 }
 
 /**
+ * The listener this server binds, resolved once: handed to the app it builds
+ * (wallet sign-in without `BASE_URL` judges this server by it), and the start
+ * line that says what that means for wallet sign-in.
+ */
+const resolvedListener = (
+  config: ServerConfig,
+  env: ProcessEnvShape,
+  baseUrl: string | undefined
+): { readonly hostname: string; readonly listener: ServerListener } => {
+  const hostname = resolveServerHostname(config, env)
+  const listener: ServerListener = { bindHost: hostname, listenUnix: resolveListenUnix(env) }
+  warnWalletWithoutBaseUrl(config, baseUrl, listener)
+  return { hostname, listener }
+}
+
+/**
+ * The post-bind arm-ups, then the configuration this process now runs,
+ * recorded once its automations are registered: one this database had not
+ * recorded before queues its `config-applied` runs in the same transaction, a
+ * restart on a recorded one queues nothing. The record is awaited, the runs
+ * are not: they start on the server's runtime, so the banner never waits on an
+ * automation, and the apply never fails the boot. A queued run a stop left
+ * behind starts here too. A server taking over another's state is a `--watch`
+ * restart, which is a reload (`reload` alone is not: it only silences the banner).
+ */
+const armUpAndRecordApply = (config: ServerConfig, configPath: string) =>
+  registerPostBindSchedulers(config.app).pipe(
+    Effect.andThen(
+      captureConfigApply(config.app, {
+        source: config.carriedState === undefined ? 'start' : 'reload',
+        configPath,
+      })
+    )
+  )
+
+/**
  * Creates and starts a Bun server with Hono
  *
  * Collects startup phases and renders a clean summary at the end.
@@ -210,7 +234,15 @@ const resolveServerHostname = (config: ServerConfig, env: ProcessEnvShape): stri
  * @returns Effect that yields ServerInstance or ServerCreationError
  */
 // @knip-ignore - Used via dynamic import in StartServer.ts
-export const createServer = (
+export const createServer = (loaded: ServerConfig) =>
+  // The app as the server runs it: the operator's switches applied, and row
+  // rules carrying the roles they exempt.
+  startServer({
+    ...loaded,
+    app: operatorRunnableApp(loaded.app, process.env),
+  })
+
+const startServer = (
   config: ServerConfig
 ): Effect.Effect<
   ServerInstance,
@@ -229,9 +261,12 @@ export const createServer = (
     // bound: a malformed value refuses the boot. Shared with the render path so
     // the two agree on which levers are checked (`validate-operator-env.ts`).
     yield* validateOperatorEnv.pipe(
-      Effect.tap(() => Effect.sync(() => warnWhenHreflangHasNoOrigin(config, baseUrl)))
+      Effect.tap(() => Effect.sync(() => warnWhenHreflangHasNoOrigin(config, baseUrl))),
+      Effect.tap(() => Effect.sync(() => warnOffSsoProviders(config, env))),
+      Effect.tap(() => Effect.sync(() => warnOffSocialProviders(config, env))),
+      Effect.andThen(validateAppOperatorEnv(config.app))
     )
-    const hostname = resolveServerHostname(config, env)
+    const { hostname, listener } = resolvedListener(config, env, baseUrl)
     const { configHash = '', configPath = '' } = config
 
     // Initialize infrastructure and collect phases (incl. the static-asset
@@ -242,13 +277,16 @@ export const createServer = (
     // THE DOMAIN RUNTIME, owned by this server instance alone, plus the Hono app
     // built from its services. Never a module-level singleton: ./domain-runtime
     // says why `serverMode: 'inprocess'` makes that a correctness requirement.
-    const domain = yield* buildDomainRuntimeAndApp(config)
+    const domain = yield* buildDomainRuntimeAndApp({ ...config, listener })
 
-    const { server, url, origin, socketPath } = yield* bindListener(
-      domain.honoApp,
+    const { server, url, origin, socketPath, selfRequest } = yield* bindListener(
+      domain,
       config,
       hostname
-    )
+    ).pipe(releasedOnFailure(domain.runtime))
+    // From here a failed step closes the listener and releases the runtime.
+    const released = releasedOnFailure(domain.runtime, server)
+    const ctx = domain.context
 
     // Publish the origin the socket ACTUALLY bound to, before any armed-up
     // scheduler can mint a URL. `server.port` is not `port`: the bind retries
@@ -256,11 +294,16 @@ export const createServer = (
     // `PORT=0` on purpose — so `PORT` is the request and this is the result.
     // A background program has no request to read a `Host` header from, so
     // this is the only place it can learn where it lives.
-    publishBoundOrigin(origin)
+    publishOrigin(config, baseUrl, origin)
+
+    // The server answers now: on PostgreSQL the derived indexes are built from
+    // here, in the background, and stopped with the server. Never awaited.
+    yield* Effect.provide(reconcileDerivedIndexesInBackground(config.app), ctx).pipe(released)
 
     // Post-bind arm-ups (crons, agent schedules, sweeps, retention), all on the
-    // ONE scheduler the domain runtime carries — see register-post-bind-schedulers.ts.
-    yield* Effect.provide(registerPostBindSchedulers(config.app), domain.context)
+    // ONE scheduler the domain runtime carries — see register-post-bind-schedulers.ts —
+    // then the apply of the configuration this process now runs.
+    yield* Effect.provide(armUpAndRecordApply(config, configPath), ctx).pipe(released)
 
     // AWAITED, not forked. The port is already bound above, so a health check
     // sees the process live while this runs. What must NOT move ahead of it is
@@ -271,7 +314,7 @@ export const createServer = (
     // caller that boots a server and immediately asserts on backfilled URLs or
     // embedded knowledge raced a half-finished boot. Correctness outranks the
     // extra seconds.
-    yield* Effect.provide(runDeferredStartupMaintenance(config.app), domain.context)
+    yield* Effect.provide(runDeferredStartupMaintenance(config.app), ctx).pipe(released)
 
     const durationMs = Date.now() - startTime
 
@@ -285,35 +328,24 @@ export const createServer = (
       env,
     })
 
-    if (!config.silent) {
-      yield* writeSidecarFiles(
-        { port: server.port, socketPath },
-        configHash,
-        configPath,
-        config.reload === true
-      )
-      registerLockFileCleanup()
-      // A `--watch` reload skips the banner and nothing else. Reprinting the
-      // version header, the phase list and `Server ready in …` on every save
-      // buries the one fact the operator is waiting for — that the edit
-      // landed — under a dozen lines they already read at boot. The `watch`
-      // loop prints a single summary line in its place.
-      yield* config.reload
-        ? Effect.void
-        : renderStartup({
-            app: config.app,
-            phases,
-            url,
-            durationMs,
-            ...(config.bootstrapToken !== undefined
-              ? { bootstrapToken: config.bootstrapToken }
-              : {}),
-          })
-      // Structured lifecycle record (complements the human startup banner).
-      // Kept on reloads: `waitForServerPort` parses it, and a reloaded server
-      // is a bound listener like any other.
-      logInfo(`[server] listening on ${url}`)
-    }
+    const startupReport = config.silent
+      ? undefined
+      : yield* Effect.gen(function* () {
+          yield* writeSidecarFiles(
+            { port: server.port, socketPath },
+            configHash,
+            configPath,
+            config.reload === true
+          )
+          registerLockFileCleanup()
+          // Printed, skipped on a `--watch` reload, or handed back to `sovrium dev`.
+          const report = yield* announceStartup(config, { phases, url, durationMs })
+          // Structured lifecycle record (complements the human startup banner).
+          // Kept on reloads: `waitForServerPort` parses it, and a reloaded server
+          // is a bound listener like any other.
+          logInfo(`[server] listening on ${url}`)
+          return report
+        }).pipe(released)
 
     return {
       server,
@@ -338,13 +370,31 @@ export const createServer = (
         // the superseded context still holds.
         buildHonoApp: (nextApp, nextHash) =>
           buildHonoAppFromConfig({ ...config, app: nextApp, configHash: nextHash }, domain.context),
-        swapHandler: (nextHonoApp, nextApp) =>
-          reloadBunServer(server, nextHonoApp, hostname, resolveMaxRequestBodySize(nextApp)),
+        swapHandler: (nextHonoApp, nextApp) => {
+          const maxRequestBodySize = resolveMaxRequestBodySize(nextApp)
+          reloadBunServer(server, nextHonoApp, hostname, maxRequestBodySize)
+          installSelfRequestHandler(
+            selfRequest,
+            selfRequestHandlerFor(nextHonoApp, maxRequestBodySize)
+          )
+        },
         database: Context.get(domain.context, Database),
+        // A swap applies a configuration too, recorded as a reload; one that
+        // changed what the app reads starts a fresh index reconciliation.
+        onApplied: (nextApp) =>
+          Effect.provide(
+            captureConfigApply(nextApp, { source: 'reload', configPath }).pipe(
+              Effect.andThen(reconcileDerivedIndexesInBackground(nextApp))
+            ),
+            domain.context
+          ),
         configPath,
         silent: config.silent === true,
       }),
       countRunningAutomations: () =>
         countRunningAutomations(Context.get(domain.context, Database).client),
+      // Handed to the server a `--watch` restart boots in this one's place.
+      carriedState: new ServerStateCarrier(Context.get(domain.context, ServerState)),
+      ...(startupReport === undefined ? {} : { startupReport }),
     }
   })

@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { servesNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
+import {
+  servesMountedOperator,
+  servesNoAuthVisitor,
+} from '@/domain/models/app/auth/anonymous-grant-service'
 import { GUEST_USER_ID, SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -63,10 +66,10 @@ export const buildSystemSession = (): UserSession => buildSyntheticSession(SYSTE
  */
 export const buildSignedOutReader = (app: Pick<App, 'auth'>) => ({
   session: buildGuestSession(),
-  role: servesNoAuthVisitor(app)
-    ? GUEST_USER_ID
-    : app.auth === undefined
-      ? 'admin'
+  role: servesMountedOperator(app)
+    ? 'admin'
+    : servesNoAuthVisitor(app)
+      ? GUEST_USER_ID
       : SIGNED_OUT_VISITOR_ROLE,
   groups: [] as readonly string[],
 })

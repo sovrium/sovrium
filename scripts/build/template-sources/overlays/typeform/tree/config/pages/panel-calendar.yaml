@@ -1,0 +1,59 @@
+# The interviews on a calendar, each on its slot and coloured by its status. A
+# click opens the panelist in the drawer; a panelist with no slot waits in the
+# Panelists grid until one is booked.
+name: panel-calendar
+path: /panel/calendar
+# The team's page: a viewer does not read who the interviews are with.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Interviews · Northlight
+  description: The follow-up interviews booked with the panel, by day.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Interviews
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Search, filters, export, import and New are the team's: a viewer
+              # reads the rows and changes nothing.
+              - type: container
+                visibility:
+                  roles: [admin, member]
+                children:
+                  - component: panel-toolbar
+              - type: event-calendar
+                dataSource:
+                  table: panel
+                  bindTo: panel-filter
+                  sharedFilter: {}
+                dateField: interview_slot
+                labelField: name
+                colorField: status
+                # The month: a week view opens at midnight, before the working day.
+                defaultView: month
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /panel/calendar?record=$record.id
+              - $ref: ./_panel-record.yaml

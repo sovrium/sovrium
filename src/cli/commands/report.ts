@@ -13,12 +13,12 @@ import { defineFlags, flag, type FlagsOf } from '@/cli/runtime/flag-schema'
 import { lazyImportSchema } from '@/cli/runtime/lazy-modules'
 import { refuseCommand, stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { OPERATOR_FIX_GUIDANCE } from '@/domain/errors/operator-fixable-error'
+import { redactValues } from '@/domain/kernel/sanitize/issue-report-redaction'
 import { REQUEST_SURFACE, serverFailureReportUrl } from '@/domain/kernel/url/issue-report-address'
 import {
   bugReportFields,
   parseFailureTitle,
   redactEnvDefaults,
-  redactValues,
   scrubReportText,
   secretEnvDefaultsOf,
   secretEnvValues,

@@ -81,10 +81,11 @@ export const TabPanelSchema = Schema.Struct({
   ),
   /**
    * A live figure drawn after the label, as `Label · N`: how many records of a
-   * table match. The binding is the same one a `kpi` or a `table` takes — the
-   * table, its filter or view, and `refreshMode` / `pollIntervalMs` — so the
-   * figure is read as the reader, through the table's row rules, and follows
-   * the same refresh. A table the reader may not read draws the bare label.
+   * table match. The binding is the same one a `kpi` or a `table` takes (the
+   * table, its filter or view), so the figure is read as the reader, through
+   * the table's row rules. For a signed-in reader it follows the table: it is
+   * read again after a write made on the page and when another person changes
+   * the table. A table the reader may not read draws the bare label.
    */
   count: Schema.optional(DataSourceSchema),
   /**

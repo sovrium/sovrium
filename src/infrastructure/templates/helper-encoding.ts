@@ -96,13 +96,19 @@ export const encodeValue = (value: unknown, encoding: ValueEncoding): string => 
  * The two deliberate exceptions to position-aware encoding, as registered:
  * `{{urlPath value}}` keeps a multi-segment path whole (each segment encoded,
  * a `..` refused), and `{{{safeHtml value}}}` keeps rich text as markup once
- * the canonical sanitizer (S2) has run over it. A `SafeString` is what the
+ * the canonical sanitizer (S2) has run over it, with its record profile. A `SafeString` is what the
  * HTML encoder lets through unescaped.
  */
 export const urlPathHelper = (value: unknown): string => urlPath(toStr(value))
 
+/**
+ * `{{{safeHtml value}}}`: the value is data, a record's rich text, so it is
+ * cleaned with the sanitizer's record profile (no `class`, no `id`, links with
+ * a fixed `rel` and only a `_blank` target). The operator's own markup is the
+ * template around it; an email body is then cleaned with the email profile.
+ */
 export const safeHtmlHelper = (value: unknown): Handlebars.SafeString =>
-  new Handlebars.SafeString(sanitizeRichTextHTML(toStr(value)))
+  new Handlebars.SafeString(sanitizeRichTextHTML(toStr(value), { profile: 'record' }))
 
 /** `{{base64Encode value}}` — the UTF-8 bytes of the value, base64-encoded. */
 export const base64EncodeHelper = (v: unknown): string =>

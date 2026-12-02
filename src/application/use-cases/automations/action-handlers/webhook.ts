@@ -21,6 +21,11 @@ import {
 } from './auth-headers'
 import { credentialBindingRefusal } from './credential-binding'
 import { decodedHandler } from './decoded-handler'
+import {
+  logOutboundRefusal,
+  outboundRequestSite,
+  type OutboundRequestSite,
+} from './outbound-refusal-log'
 import { authoredActionProps, resolveOwnProp } from './run-context-resolution'
 import { actionAttributes, serializeActionBody } from './shared'
 import type { ActionOutcome, ActionRunContext } from './shared'
@@ -122,62 +127,65 @@ const credentialHeadersOf = (merged: InjectedHeaders, secret: string): readonly 
   ...(secret !== '' ? ['X-Webhook-Signature'] : []),
 ]
 
-export const handleWebhookSend = decodedHandler(WebhookSendSettings, (action, app, automation) =>
-  Effect.gen(function* () {
-    const { props } = action
-    const { url } = props
-    if (url === '') return { status: 'failure', error: 'webhook.send requires a url' } as const
+export const handleWebhookSend = decodedHandler(
+  WebhookSendSettings,
+  (action, app, automation, runContext) =>
+    Effect.gen(function* () {
+      const { props } = action
+      const { url } = props
+      if (url === '') return { status: 'failure', error: 'webhook.send requires a url' } as const
 
-    // Webhook send defaults to POST; Slack/Discord/PagerDuty all expect POST.
-    const method = props.method ?? 'POST'
-    const baseHeaders: Readonly<Record<string, string>> = {
-      'Content-Type': 'application/json',
-      ...headerText(props.headers),
-    }
-    const connectionName = props.connection ?? ''
+      // Webhook send defaults to POST; Slack/Discord/PagerDuty all expect POST.
+      const method = props.method ?? 'POST'
+      const baseHeaders: Readonly<Record<string, string>> = {
+        'Content-Type': 'application/json',
+        ...headerText(props.headers),
+      }
+      const connectionName = props.connection ?? ''
 
-    const merged =
-      connectionName !== ''
-        ? yield* resolveConnectionHeaders(app, automation, baseHeaders, connectionName)
-        : { headers: baseHeaders }
+      const merged =
+        connectionName !== ''
+          ? yield* resolveConnectionHeaders(app, automation, baseHeaders, connectionName)
+          : { headers: baseHeaders }
 
-    const refusal = webhookConnectionRefusal(
-      merged,
-      { app, url, connectionName },
-      yield* ProcessEnv
+      const refusal = webhookConnectionRefusal(
+        merged,
+        { app, url, connectionName },
+        yield* ProcessEnv
+      )
+      if (refusal !== undefined) return refusal
+
+      // Serialize body if present. Receivers tolerate empty bodies on POST
+      // (Slack will reject with 400 invalid_payload, but that's the
+      // remote's choice; we surface it as an action failure). Webhook
+      // semantics treat `null` like an absent body, so we normalise before
+      // delegating serialisation.
+      const rawBody = props.body === null ? undefined : props.body
+      const bodyResult = yield* Effect.result(serializeActionBody(rawBody))
+      if (bodyResult._tag === 'Failure') {
+        return { status: 'failure', error: bodyResult.failure.message } as const
+      }
+
+      // When a `secret` is configured, sign the serialized body with
+      // HMAC-SHA256 and attach it as `X-Webhook-Signature: sha256=<hex>`.
+      // Receivers (and the test fixture) recompute the digest over the raw
+      // body to prove integrity + authenticity. An empty body still signs
+      // (digest of the empty string) so the header is always present when a
+      // secret is set.
+      const secret = props.secret ?? ''
+      const signedHeaders =
+        secret !== ''
+          ? { ...merged.headers, 'X-Webhook-Signature': signBody(bodyResult.success, secret) }
+          : merged.headers
+
+      return yield* sendWebhook(url, method, bodyResult.success, {
+        headers: signedHeaders,
+        credentialHeaders: credentialHeadersOf(merged, secret),
+        site: outboundRequestSite(action, automation, runContext),
+      })
+    }).pipe(
+      Effect.withSpan('automations.handle-webhook-send', { attributes: actionAttributes(action) })
     )
-    if (refusal !== undefined) return refusal
-
-    // Serialize body if present. Receivers tolerate empty bodies on POST
-    // (Slack will reject with 400 invalid_payload, but that's the
-    // remote's choice; we surface it as an action failure). Webhook
-    // semantics treat `null` like an absent body, so we normalise before
-    // delegating serialisation.
-    const rawBody = props.body === null ? undefined : props.body
-    const bodyResult = yield* Effect.result(serializeActionBody(rawBody))
-    if (bodyResult._tag === 'Failure') {
-      return { status: 'failure', error: bodyResult.failure.message } as const
-    }
-
-    // When a `secret` is configured, sign the serialized body with
-    // HMAC-SHA256 and attach it as `X-Webhook-Signature: sha256=<hex>`.
-    // Receivers (and the test fixture) recompute the digest over the raw
-    // body to prove integrity + authenticity. An empty body still signs
-    // (digest of the empty string) so the header is always present when a
-    // secret is set.
-    const secret = props.secret ?? ''
-    const signedHeaders =
-      secret !== ''
-        ? { ...merged.headers, 'X-Webhook-Signature': signBody(bodyResult.success, secret) }
-        : merged.headers
-
-    return yield* sendWebhook(url, method, bodyResult.success, {
-      headers: signedHeaders,
-      credentialHeaders: credentialHeadersOf(merged, secret),
-    })
-  }).pipe(
-    Effect.withSpan('automations.handle-webhook-send', { attributes: actionAttributes(action) })
-  )
 )
 
 /**
@@ -266,6 +274,8 @@ const sendWebhook = (
     readonly headers: Readonly<Record<string, string>>
     /** Dropped on a redirect to another origin. */
     readonly credentialHeaders: readonly string[]
+    /** Where a refusal of the outbound guard is logged against. */
+    readonly site: OutboundRequestSite
   }
 ): Effect.Effect<ActionOutcome, never, OutboundHttp> =>
   Effect.gen(function* () {
@@ -278,6 +288,7 @@ const sendWebhook = (
       { method, headers, ...(body !== undefined ? { body } : {}) },
       { timeoutMs: HTTP_REQUEST_TIMEOUT_MS, maxBodyBytes: 0, credentialHeaders }
     ).pipe(
+      Effect.tap((sent) => (sent.ok ? Effect.void : logOutboundRefusal(sent, request.site))),
       Effect.map((sent): ActionOutcome => {
         if (!sent.ok) return { status: 'failure', error: sent.message }
         const { response } = sent

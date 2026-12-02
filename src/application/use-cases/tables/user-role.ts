@@ -21,6 +21,8 @@
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
+import { heldRolesOf } from '@/domain/models/app/agents/member-allowance-service'
 import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
@@ -33,20 +35,47 @@ import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
  * 2. Absent (no row, NULL) or empty → `NO_GRANT_ROLE`, which grants nothing.
  *    It does not fall back to `member`, whose bare-table default opens every
  *    table without a `permissions` block — the widest guess, not the safest.
- * 3. With `app`: a name the app does not declare → `NO_GRANT_ROLE` too
+ * 3. A name the app does not declare → `NO_GRANT_ROLE` too
+ *
+ * The app is required, so a raw read of the column cannot pass for a role: a
+ * role removed from the config grants nothing on any path that asks here.
  *
  * @param userId - The user ID to look up
- * @param app - The app whose role vocabulary judges the stored name, when known
+ * @param app - The app whose role vocabulary judges the stored name
  */
 export const getUserRole = (
   userId: string,
-  app?: AdminRoleResolvable
+  app: AdminRoleResolvable
 ): Effect.Effect<string, AuthDatabaseError, AuthRepository> =>
   Effect.gen(function* () {
     const repo = yield* AuthRepository
-    const role = yield* repo.getUserRole(userId)
+    const role = yield* rememberedForCaller({ kind: 'role' }, userId, repo.getUserRole(userId))
     return toGrantingRole(role, app)
   }).pipe(Effect.withSpan('tables.get-user-role'))
+
+/**
+ * The stored `role` column with every role it names judged against `app`: the
+ * column may list several roles separated by commas (a member's allowance takes
+ * the largest of them, `heldRolesOf`), so each is judged on its own — a whole
+ * column judged as one name would be no role at all. A name the app does not
+ * declare reads as `NO_GRANT_ROLE`, which no allowance lists.
+ *
+ * @param userId - The user ID to look up
+ * @param app - The app whose role vocabulary judges each stored name
+ */
+export const getUserRoleColumn = (
+  userId: string,
+  app: AdminRoleResolvable
+): Effect.Effect<string, AuthDatabaseError, AuthRepository> =>
+  Effect.gen(function* () {
+    const repo = yield* AuthRepository
+    // The same stored column `getUserRole` remembers, so the caller's memory answers it too:
+    // it keeps the RAW column, and every name in it is judged against `app` on each call.
+    const stored = yield* rememberedForCaller({ kind: 'role' }, userId, repo.getUserRole(userId))
+    return heldRolesOf(stored ?? '')
+      .map((role) => toGrantingRole(role, app))
+      .join(',')
+  }).pipe(Effect.withSpan('tables.get-user-role-column'))
 
 /**
  * Resolves the global role of MANY users in ONE query.
@@ -57,19 +86,22 @@ export const getUserRole = (
  * the whole ten-connection pool and starves every co-firing request. See
  * `[internal ref]`.
  *
- * Every requested id gets an entry: an id with no user row, or with an unset
- * `role` column, resolves to `NO_GRANT_ROLE` — the same judgement `getUserRole`
- * applies — so callers may index the returned map unconditionally.
+ * Every requested id gets an entry: an id with no user row, an unset `role`
+ * column, or a name `app` does not declare resolves to `NO_GRANT_ROLE` — the
+ * same judgement `getUserRole` applies — so callers may index the returned map
+ * unconditionally.
  *
  * @param userIds - The user IDs to look up. Duplicates are harmless.
+ * @param app - The app whose role vocabulary judges each stored name
  */
 export const getUserRoles = (
-  userIds: readonly string[]
+  userIds: readonly string[],
+  app: AdminRoleResolvable
 ): Effect.Effect<ReadonlyMap<string, string>, AuthDatabaseError, AuthRepository> =>
   Effect.gen(function* () {
     const repo = yield* AuthRepository
     const resolved = yield* repo.getUserRoles(userIds)
-    return new Map(userIds.map((userId) => [userId, toGrantingRole(resolved.get(userId))]))
+    return new Map(userIds.map((userId) => [userId, toGrantingRole(resolved.get(userId), app)]))
   }).pipe(Effect.withSpan('tables.get-user-roles'))
 
 /**

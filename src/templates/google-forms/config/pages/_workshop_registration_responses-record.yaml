@@ -1,0 +1,16 @@
+# One registration opened in place, titled by the person's name: every
+# column of the registrations table, in the table's order (the answers, then
+# the seat or waitlist, the check-in and whether the note was read).
+# Previous and Next step through the rows the sheet was opened from, one
+# registration at a time. Save writes a correction back; an admin also finds
+# Delete under More actions.
+# `?record=<id>` opens it directly.
+type: sheet
+title: $record.full_name
+navigation:
+  siblings: true
+id: workshop_registration_responses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: workshop_registration_responses

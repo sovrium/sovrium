@@ -21,6 +21,7 @@ import {
 } from '@/application/ports/repositories/automations/notification-repository'
 import { EmailSender } from '@/application/ports/services/email-sender'
 import { findUserEmailsByIds } from '@/application/use-cases/auth/find-user-email'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import {
   changeChannels,
   channelsFor,
@@ -78,7 +79,7 @@ const emailOne = (app: App, to: string, request: NotificationRequest) =>
       to,
       subject: request.title,
       text: request.body ?? request.title,
-      fromName: app.name,
+      fromName: mailDisplayNameOf(app),
     })
     return 1
   }).pipe(

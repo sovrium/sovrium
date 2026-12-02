@@ -33,6 +33,11 @@
 
 import { isGroupReference } from '../auth/groups/group-reference'
 import { classifyPermissionRung, toPermissionValue } from '../auth/permission-evaluation'
+import { valueNamesCurrentUser } from '../current-user-mention'
+import {
+  SELECT_OPTION_SOURCE_DEFAULT_VALUE_FIELD,
+  type SelectOptionSource,
+} from '../table-option-source'
 import {
   DEFAULT_RULE_ROLES,
   MAX_REACH_DEPTH,
@@ -48,7 +53,6 @@ import {
   type TableForOptionSource,
 } from '../table-option-source-validation'
 import { fieldOptionSource } from './form-option-source-service'
-import type { SelectOptionSource } from '../table-option-source'
 
 interface ColumnShape {
   readonly name: string
@@ -79,7 +83,10 @@ interface FieldShape {
 
 interface FormShape {
   readonly name: string
-  readonly submitTo: { readonly table?: string }
+  readonly submitTo: {
+    readonly table?: string
+    readonly mapping?: Readonly<Record<string, string>>
+  }
   readonly access?: { readonly require?: unknown }
   readonly fields?: ReadonlyArray<FieldShape>
 }
@@ -110,24 +117,14 @@ const SENSITIVE_COLUMN_TYPES: ReadonlySet<string> = new Set([
   'deleted-by',
 ])
 
-/** True for a `$currentUser` reference, in its string or its object spelling. */
-const isCurrentUserValue = (value: unknown): boolean => {
-  if (typeof value === 'string') return value.startsWith('$currentUser.')
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { readonly kind?: unknown }).kind === 'currentUser'
-  )
-}
-
 /** A form nobody has to sign in to: no gate, or a gate open to all. */
-const isPublicForm = (form: Readonly<FormShape>): boolean => {
+export const isPublicForm = (form: Readonly<FormShape>): boolean => {
   const rung = classifyPermissionRung(toPermissionValue(form.access?.require))
   return rung === 'undeclared' || rung === 'everyone'
 }
 
 /** A column read gated on a session or a role — withheld from some reader. */
-const isRestrictedRead = (read: unknown): boolean => {
+export const isRestrictedRead = (read: unknown): boolean => {
   const rung = classifyPermissionRung(toPermissionValue(read))
   return rung === 'any-session' || rung === 'roles'
 }
@@ -139,7 +136,7 @@ const isRestrictedRead = (read: unknown): boolean => {
  * a `member` or a `viewer` included — so a list naming any group is held to
  * both, exactly as a form open to every signed-in visitor is.
  */
-const defaultRuleRolesFor = (form: Readonly<FormShape>): ReadonlyArray<DefaultRuleRole> => {
+export const defaultRuleRolesFor = (form: Readonly<FormShape>): ReadonlyArray<DefaultRuleRole> => {
   const value = toPermissionValue(form.access?.require)
   if (classifyPermissionRung(value) !== 'roles' || !Array.isArray(value)) return DEFAULT_RULE_ROLES
   const entries: ReadonlyArray<string> = value
@@ -156,6 +153,48 @@ const ownColumnError = (reached: Readonly<ReachedColumn>): string | undefined =>
   return type !== undefined && SENSITIVE_COLUMN_TYPES.has(type)
     ? `a sensitive column of type '${type}' — a contact detail, document, person or audit stamp is never a choice`
     : undefined
+}
+
+/**
+ * Whether a column of `tableName` is withheld from some reader of `form`'s
+ * published choices: write-only, kept from a reader by the table's field read
+ * rule (an entry whose `read` is other than `all`), or hidden from a signed-in
+ * role the form admits by the built-in default read rules. The bound a link's
+ * selection is held to when the form writes the link (masking is judged apart).
+ */
+export const formWithholdsColumn = (
+  form: Readonly<FormShape>,
+  tables: ReadonlyArray<TableShape>,
+  tableName: string,
+  field: string
+): boolean => {
+  // A formula is withheld wherever a column of its table it reads is, however
+  // many formulas deep; a chain too deep to follow is withheld outright.
+  const { columns, truncated } = resolveChoiceColumnSources(tableName, field, tables)
+  return (
+    truncated ||
+    [field, ...columns.filter((reached) => reached.table === tableName).map((r) => r.field)].some(
+      (name) => formWithholdsOwnColumn(form, tables, tableName, name)
+    )
+  )
+}
+
+/** {@link formWithholdsColumn} on the column's own rule, before what a formula reads. */
+const formWithholdsOwnColumn = (
+  form: Readonly<FormShape>,
+  tables: ReadonlyArray<TableShape>,
+  tableName: string,
+  field: string
+): boolean => {
+  const table = tables.find((candidate) => candidate.name === tableName)
+  const column = table?.fields?.find((candidate) => candidate.name === field)
+  if (reachesWriteOnly({ table: tableName, field, column })) return true
+  const rule = table?.permissions?.fields?.find((entry) => entry.field === field)
+  if (rule !== undefined && isRestrictedRead(rule.read)) return true
+  return (
+    roleHiddenByDefaultReadRules({ tables }, tableName, field, defaultRuleRolesFor(form)) !==
+    undefined
+  )
 }
 
 /** Why ONE reached column may not be published, or `undefined` when it may. */
@@ -227,7 +266,7 @@ const exposureError = (
     columnExposureError('displayField', source.displayField, context) ??
     (valueField === undefined ? undefined : columnExposureError('valueField', valueField, context))
   if (columnError !== undefined) return columnError
-  if (isPublicForm(form) && (source.filter ?? []).some((f) => isCurrentUserValue(f.value))) {
+  if (isPublicForm(form) && (source.filter ?? []).some((f) => valueNamesCurrentUser(f.value))) {
     return `optionsSource filter references $currentUser, but form '${form.name}' declares no access.require — nobody is signed in to resolve it`
   }
   return undefined
@@ -305,6 +344,43 @@ const fieldError = (
   return source === undefined ? undefined : sourceError(source, form, tables, subject)
 }
 
+/** Whether `source` (or none) offers `link`'s related rows, valued by id. */
+const holdsLinkRows = (
+  source: Readonly<SelectOptionSource> | undefined,
+  link: Readonly<ColumnShape>
+): boolean =>
+  source === undefined ||
+  (source.table === link.relatedTable &&
+    (source.valueField ?? SELECT_OPTION_SOURCE_DEFAULT_VALUE_FIELD) === 'id')
+
+/**
+ * Why a question `submitTo.mapping` files into a `relationship` column reads
+ * choices that link cannot hold: its own `optionsSource` reads another table
+ * than the link's related one, or values its choices by another field than
+ * `id`. The answer is judged as a question bound to the link, so its choices
+ * must be the link's rows.
+ */
+const mappedLinkSourceError = (
+  form: Readonly<FormShape>,
+  tables: ReadonlyArray<TableShape>
+): string | undefined => {
+  const mapping = form.submitTo.mapping ?? {}
+  const target = tables.find((table) => table.name === form.submitTo.table)
+  if (target === undefined) return undefined
+  return (form.fields ?? [])
+    .flatMap((field) => {
+      const id = field.kind === 'table-field' ? field.column : field.name
+      const column = target.fields?.find((candidate) => candidate.name === mapping[id ?? ''])
+      if (id === undefined || column?.type !== 'relationship' || column.name === id) return []
+      return holdsLinkRows(field.optionsSource, column) ? [] : [{ id, column }]
+    })
+    .map(
+      ({ id, column }) =>
+        `form "${form.name}": "${id}" is mapped into the link "${target.name}.${column.name}", so its optionsSource must read "${column.relatedTable ?? ''}" and value its choices by id`
+    )
+    .at(0)
+}
+
 /**
  * Validate every form field that reads its choices from a table.
  *
@@ -317,6 +393,8 @@ export const validateFormOptionSources = (
   const tables = app.tables ?? []
   return (app.forms ?? []).reduce<string | undefined>((acc, form, formIndex) => {
     if (acc !== undefined) return acc
+    const mapped = mappedLinkSourceError(form, tables)
+    if (mapped !== undefined) return mapped
     return (form.fields ?? []).reduce<string | undefined>((fieldAcc, field) => {
       if (fieldAcc !== undefined) return fieldAcc
       const id = field.kind === 'table-field' ? field.column : field.name

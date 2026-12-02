@@ -39,10 +39,10 @@ import {
 } from './app-catalogue-service'
 import { render } from './expression-service'
 import type { CanonicalStep } from '../canonical-flow'
+import type { ConfigEntry } from '../table-mapper-service'
 import type { RenderContext } from './expression-service'
 import type { AutomationSourceTool, StepMapping } from './step-mappings'
 import type { StepOutcome } from './step-service'
-import type { ConfigEntry } from '../table-mapper-service'
 
 /** A library connection, as the CLI reads it from the catalogue for the mapper. */
 export interface LibraryConnection {

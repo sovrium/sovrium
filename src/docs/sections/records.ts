@@ -16,14 +16,22 @@ import {
   upsertRecordsRequestSchema,
 } from '@/domain/models/api/tables/records'
 import { getRecordResponseSchema, recordSchema } from '@/domain/models/api/tables/tables'
+import {
+  ReadModelCodeSchema,
+  ReadModelQuerySchema,
+} from '@/domain/models/app/read-models/read-model'
+import readModelsBody from '@/domain/models/app/read-models/read-models.docs.md' with { type: 'file' }
 import recordHistoryBody from '@/presentation/api/tables/record-history.docs.md' with { type: 'file' }
+import recordsAiActionsBody from '@/presentation/api/tables/records-ai-actions.docs.md' with { type: 'file' }
 import recordsBatchBody from '@/presentation/api/tables/records-batch.docs.md' with { type: 'file' }
 import recordsCrudBody from '@/presentation/api/tables/records-crud.docs.md' with { type: 'file' }
 import recordsFilteringSortingBody from '@/presentation/api/tables/records-filtering-sorting.docs.md' with { type: 'file' }
 import recordsGroupingViewsBody from '@/presentation/api/tables/records-grouping-views.docs.md' with { type: 'file' }
 import recordsImportExportBody from '@/presentation/api/tables/records-import-export.docs.md' with { type: 'file' }
 import recordsOverviewBody from '@/presentation/api/tables/records-overview.docs.md' with { type: 'file' }
+import recordsPrintingBody from '@/presentation/api/tables/records-printing.docs.md' with { type: 'file' }
 import recordsRealtimeBody from '@/presentation/api/tables/records-realtime.docs.md' with { type: 'file' }
+import recordsSheetOperationsBody from '@/presentation/api/tables/records-sheet-operations.docs.md' with { type: 'file' }
 import recordsSoftDeleteBody from '@/presentation/api/tables/records-soft-delete.docs.md' with { type: 'file' }
 import recordsUpsertDeleteBody from '@/presentation/api/tables/records-upsert-delete.docs.md' with { type: 'file' }
 import runtimeCustomizationBody from '@/presentation/api/tables/runtime-customization.docs.md' with { type: 'file' }
@@ -81,13 +89,35 @@ export const records = defineSection({
       body: recordsCrudBody,
       documents: [getRecordResponseSchema],
       stories: [
+        'US-PAGES-DATA-LOADING-BATCHED-READS',
         'US-RECORDS-API-CRUD-OPERATIONS-CREATE-RECORD',
         'US-RECORDS-API-CRUD-OPERATIONS-CREATE-WITH-MANY-TO-MANY',
         'US-RECORDS-API-CRUD-OPERATIONS-DEFAULT-OVERRIDABLE',
+        'US-RECORDS-API-CRUD-OPERATIONS-DUPLICATE',
         'US-RECORDS-API-CRUD-OPERATIONS-GET-SINGLE-RECORD',
         'US-RECORDS-API-CRUD-OPERATIONS-LINK-TARGET-READ',
         'US-RECORDS-API-CRUD-OPERATIONS-UPDATE-RECORD',
       ],
+    }),
+    defineArticle({
+      slug: 'records-sheet-operations',
+      title: 'Writing a Sheet Field',
+      description:
+        'How a sheet field is written: batches of operations against a version, rebasing and conflicts, formulas, and the limits a batch is held to.',
+      keywords: [
+        'sovrium',
+        'sheet field',
+        'spreadsheet',
+        'operations',
+        'formulas',
+        'goal seek',
+        'find and replace',
+      ],
+      order: 2412,
+      sidebarLabel: 'Writing a Sheet Field',
+      body: recordsSheetOperationsBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'records-upsert-delete',
@@ -163,6 +193,22 @@ export const records = defineSection({
         'US-RECORDS-API-FILTERING-SORTING-VIEWS-GROUPING',
         'US-RECORDS-API-FILTERING-SORTING-AGGREGATE-READ',
         'US-RECORDS-API-AGGREGATE-PERCENTILES',
+      ],
+    }),
+    defineArticle({
+      slug: 'read-models',
+      title: 'Read Models',
+      description:
+        'Declare a read across several tables once, under a name, and bind components to it; each reader gets the rows and columns her own permissions allow.',
+      keywords: ['sovrium', 'readModels', 'read model', 'cross-table', 'rollup'],
+      order: 2426,
+      sidebarLabel: 'Read Models',
+      body: readModelsBody,
+      documents: [ReadModelQuerySchema, ReadModelCodeSchema],
+      stories: [
+        'US-PAGES-DATA-LOADING-READ-MODELS-QUERY-READ-MODELS',
+        'US-PAGES-DATA-LOADING-READ-MODELS-CODE-READ-MODELS',
+        'US-PAGES-DATA-LOADING-READ-MODELS-READ-MODEL-BINDINGS',
       ],
     }),
     defineArticle({
@@ -243,11 +289,10 @@ export const records = defineSection({
       slug: 'records-realtime',
       title: 'Real-Time Subscriptions',
       description:
-        'How a data-bound view stays current without a reload: the three refresh strategies, the endpoints behind them, and the messages a programmatic client reads.',
+        'How a data-bound view stays current without a reload, the endpoints behind it, and the messages a programmatic client reads.',
       keywords: [
         'sovrium',
         'realtime',
-        'refreshMode',
         'pollIntervalMs',
         'WebSocket',
         'SSE',
@@ -259,7 +304,6 @@ export const records = defineSection({
       body: recordsRealtimeBody,
       documents: [],
       stories: [
-        'US-RECORDS-API-REAL-TIME-SUBSCRIPTIONS-001',
         'US-RECORDS-API-REAL-TIME-SUBSCRIPTIONS-002',
         'US-RECORDS-API-REAL-TIME-SUBSCRIPTIONS-003',
         'US-RECORDS-API-REAL-TIME-SUBSCRIPTIONS-004',
@@ -286,6 +330,33 @@ export const records = defineSection({
       order: 2470,
       sidebarLabel: 'Import & Export',
       body: recordsImportExportBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'records-printing',
+      title: 'Printing Records',
+      description:
+        'Print a table or view from a document laid out for paper, or print the page as the reader sees it, charts included.',
+      keywords: ['sovrium', 'print', 'PDF', 'openPrint', 'page set-up', 'paper'],
+      order: 2472,
+      sidebarLabel: 'Printing',
+      body: recordsPrintingBody,
+      documents: [],
+      stories: [
+        'US-PAGES-DATA-COMPONENTS-CSV-IMPORT-EXPORT-003',
+        'US-PAGES-DATA-COMPONENTS-CSV-IMPORT-EXPORT-004',
+      ],
+    }),
+    defineArticle({
+      slug: 'records-ai-actions',
+      title: 'AI Summaries and Drafts',
+      description:
+        "Let one of the app's agents summarise a view and answer questions about its rows, or draft new records for a person to review.",
+      keywords: ['sovrium', 'AI summary', 'openAiSummary', 'AI drafts', 'openAiDrafts', 'agent'],
+      order: 2474,
+      sidebarLabel: 'AI Summaries & Drafts',
+      body: recordsAiActionsBody,
       documents: [],
       stories: [],
     }),

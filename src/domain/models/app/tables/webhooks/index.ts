@@ -18,5 +18,7 @@ export {
   type ResolvedRetryPolicy,
   resolveRetryPolicy,
   computeRetryDelay,
+  WEBHOOK_RETRY_AFTER_MAX_MS,
+  WEBHOOK_RETRY_STRATEGY,
 } from './retry'
 export { WebhookSchema, type Webhook } from './webhook'

@@ -11,10 +11,10 @@
  * of the actions the client runtime runs.
  */
 
-import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
-import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
-import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
+import { mapStringsFillingAddresses } from '@/domain/kernel/url/action-url'
+import { destinationOf, type RecordDestination } from '@/domain/kernel/url/record-destination'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
+import type { EndpointFill } from '@/domain/kernel/url/endpoint-value'
 
 /** A navigation action: moves the reader to `path` (`$record.*` filled server-side). */
 export type NavigateButtonAction = {
@@ -22,11 +22,12 @@ export type NavigateButtonAction = {
   readonly path: string
   readonly openInNewTab?: boolean
   /**
-   * Resolver-to-renderer marker: `path` as the config wrote it, before a bound
-   * record's `$record.*` values were filled into `path`. Set by
-   * {@link fillNavigateActionPath}; absent when no record was filled in.
+   * Resolver-to-renderer marker: where `path`, as the config wrote it, leads
+   * once a bound record's `$record.*` values are filled in — `null` when it
+   * leads nowhere. Set by {@link fillNavigateActionPath}; absent when no record
+   * was filled in.
    */
-  readonly _configuredPath?: string
+  readonly _destination?: RecordDestination | null
 }
 
 /** Returns true if the given action is a navigate action. */
@@ -37,48 +38,42 @@ export function isNavigateAction(action: unknown): action is NavigateButtonActio
 
 /**
  * A navigate action with `$record.*` filled into its `path` by `fill`, keeping
- * the path the config wrote in `_configuredPath` (the first one, when a second
- * record pass runs), or `undefined` for any value that is not a navigate
- * action. The page resolver's record pass fills a component's typed fields
- * long before the button is drawn; without the configured path,
+ * where the path the config wrote leads in `_destination` (the first one, when
+ * a second record pass runs), or `undefined` for any value that is not a
+ * navigate action. The page resolver's record pass fills a component's typed
+ * fields long before the button is drawn; judged only then,
  * {@link buildNavigateClick} would read a record value as if the config had
- * written it, and a record holding `https://elsewhere/…` would choose the site.
+ * written it.
  */
 function fillNavigateActionPath(
   action: unknown,
-  fill: (value: string) => string
+  fill: EndpointFill
 ): NavigateButtonAction | undefined {
   if (!isNavigateAction(action)) return undefined
-  // Returned whole, never walked: a blind walk would fill `_configuredPath`.
-  if (!action.path.includes('$record.')) return action
-  return {
-    ...action,
-    path: fill(action.path),
-    _configuredPath: action._configuredPath ?? action.path,
-  }
+  // Returned whole, never walked: a blind walk would fill the marker.
+  if (action._destination !== undefined || !action.path.includes('$record.')) return action
+  const to = destinationOf(action.path, fill)
+  return { ...action, path: to?.href ?? '', _destination: to ?? null }
 }
 
 /**
  * One typed field of a component with `$record.*` filled into every string leaf
- * by `fill` — except a navigate `action`, which keeps the path its config wrote
- * beside the filled one ({@link fillNavigateActionPath}): the site it may leave
- * for is decided on that, never on a value.
+ * by `fill` — except a navigate `action`, whose path is filled under the
+ * navigation rule and keeps where it leads beside it
+ * ({@link fillNavigateActionPath}). An address a request is sent to (a fetch
+ * action's `url`, a toast's `actionUrl`) and an `endpoint` take each value as
+ * ONE value (`mapStringsFillingAddresses`).
  */
 export function fillRecordIntoTypedField(
   key: string,
   value: unknown,
-  fill: (value: string) => string
+  fill: (value: string, encode?: (text: string) => string) => string
 ): unknown {
-  return (key === 'action' && fillNavigateActionPath(value, fill)) || mapStringsDeep(value, fill)
+  return (
+    (key === 'action' && fillNavigateActionPath(value, fill)) ||
+    mapStringsFillingAddresses(value, fill)
+  )
 }
-
-/**
- * An absolute `http(s)` address whose scheme and host are written in the config
- * itself: the authority holds no `$` token (nor a `\`), and ends at a `/`, `?`,
- * `#` or the end of the text. Whatever a `$record.*` value later fills in lands
- * after that authority, so it can never choose the site the reader is sent to.
- */
-const CONFIG_OWNED_ABSOLUTE = /^https?:\/\/[^/?#\\$]+(?:[/?#]|$)/i
 
 /**
  * The click a navigate button performs, in the shape the always-shipped click
@@ -86,19 +81,16 @@ const CONFIG_OWNED_ABSOLUTE = /^https?:\/\/[^/?#\\$]+(?:[/?#]|$)/i
  * when the destination is not one a page may send its reader to.
  *
  * `$record.*` is filled from the record the button is drawn for — here, or
- * already by the page resolver, which leaves the configured path in
- * `_configuredPath`. The site is decided by the CONFIG, never by the record: an
- * absolute `http(s)` address is followed only when the configured `path` names
- * its host itself; anything else — a `$record.*` value that turns out to be
- * `https://…`, `//host` or `javascript:` included — must be a same-origin path,
- * rebuilt by the URL parser, as a card or row navigate's is.
+ * already by the page resolver, which leaves where the configured path leads in
+ * `_destination`. Either way the one navigation rule decides (`destinationOf`):
+ * a value inside a path the config writes is one value of it, on the site the
+ * config wrote; a record holding the whole address names a page of the app or
+ * an address on another site; `mailto:` and `tel:` are the config's to write.
  *
- * A NEW tab is the exception, as it is for a grid row's new-tab link: it leaves
- * the app open behind it and is opened with no handle on it
- * (`noopener,noreferrer`), so a web address the record holds is followed too —
- * through `toSafeAssetUrl`, which admits a same-origin path or an `http(s)`
- * address and nothing else, so a `javascript:` value still opens nothing. A new
- * tab is opened through `openUrl`, the only branch of the enhancer that honours
+ * A NEW tab is opened when the config asks for one, and always for an address
+ * a record holds on another site: it leaves the app open behind it and is
+ * opened with no handle on it (`noopener,noreferrer`). A new tab is opened
+ * through `openUrl`, the only branch of the enhancer that honours
  * `openInNewTab`.
  */
 export function buildNavigateClick(
@@ -107,12 +99,14 @@ export function buildNavigateClick(
 ):
   | { readonly navigate?: string; readonly openUrl?: string; readonly openInNewTab?: boolean }
   | undefined {
-  const path = record === undefined ? action.path : substituteRecordVars(action.path, record)
-  const configured = action._configuredPath ?? action.path
-  const newTab = action.openInNewTab === true
-  const target = CONFIG_OWNED_ABSOLUTE.test(configured)
-    ? path
-    : ((newTab ? toSafeAssetUrl(path) : undefined) ?? toSafeRedirectPath(path))
-  if (target === undefined) return undefined
-  return newTab ? { openUrl: target, openInNewTab: true } : { navigate: target }
+  const to =
+    action._destination === undefined
+      ? destinationOf(action.path, (part, encode) =>
+          record === undefined ? part : substituteRecordVars(part, record, encode)
+        )
+      : action._destination
+  if (to === undefined || to === null) return undefined
+  return to.apart === true || action.openInNewTab === true
+    ? { openUrl: to.href, openInNewTab: true }
+    : { navigate: to.href }
 }

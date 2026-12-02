@@ -6,8 +6,15 @@
  */
 
 import { createAuthMiddleware, isAPIError } from 'better-auth/api'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { requestKey, type AuthMiddlewareCtx } from './hook-context'
+import { eventPublisherOf } from './hook-event-publisher'
+import {
+  publishAuthEvent,
+  publishManagementEvent,
+  publishSignInEvent,
+} from './security-event-hooks'
 import type { AuthHookContext } from './auth-database-hooks'
 import type { AuthTriggerEvent } from '@/application/ports/contracts/auth-hook-policies'
 import type { App } from '@/domain/models/app'
@@ -52,7 +59,9 @@ export const dispatchAuthEvent = (
   return hookContext.policies.dispatchAuthEvent({
     app: appMeta as App,
     event,
-    user,
+    // An account without an address (a guest's, one made by phone) hands its
+    // automations none: `{{trigger.data.user.email}}` reads empty.
+    user: 'email' in user ? { ...user, email: readableAddress(user['email'] as string) } : user,
     userId: typeof user['id'] === 'string' ? (user['id'] as string) : undefined,
     ...(data === undefined ? {} : { data }),
   })
@@ -64,6 +73,8 @@ const SIGN_IN_PATHS: ReadonlySet<string> = new Set([
   '/sign-in/username',
   '/sign-in/email-otp',
   '/sign-in/phone-number',
+  '/phone-number/verify',
+  '/sign-in/wallet',
   '/sign-in/social',
   '/magic-link/verify',
   '/passkey/verify-authentication',
@@ -170,6 +181,8 @@ export const buildAuthEventPlugin = (hookContext: AuthHookContext | undefined) =
           matcher: (ctx: { readonly path?: string }) => isSignInPath(ctx.path),
           handler: createAuthMiddleware(async (ctx) => {
             const user = signedInUser(ctx)
+            // The SIEM hears of every sign-in, refused ones included (no-op without a destination).
+            publishSignInEvent(eventPublisherOf(hookContext), ctx, user)
             if (user !== undefined) await dispatchAuthEvent('signIn', user, hookContext)
           }),
         },
@@ -186,11 +199,15 @@ export const applyAuthEventAfterHooks = async (
   ctx: AuthMiddlewareCtx,
   hookContext: AuthHookContext | undefined
 ): Promise<void> => {
+  // Two-factor and API-key changes reach the operator's SIEM, when one is set.
+  const publisher = eventPublisherOf(hookContext)
+  publishManagementEvent(publisher, ctx)
   if (ctx.path !== '/sign-out') return
   const key = requestKey(ctx)
   const user = key === undefined ? undefined : signingOut.get(key)
   if (key !== undefined) signingOut.delete(key)
   if (user !== undefined && notRefused(ctx.context.returned)) {
+    publishAuthEvent(publisher, ctx, { name: 'auth.sign_out', outcome: 'success' }, user)
     await dispatchAuthEvent('signOut', user, hookContext)
   }
 }
@@ -203,6 +220,14 @@ export const applyAuthEventAfterHooks = async (
 export const passwordResetDispatcher =
   (hookContext: AuthHookContext | undefined) =>
   async ({ user }: { readonly user: Readonly<Record<string, unknown>> }): Promise<void> => {
+    eventPublisherOf(hookContext).publish({
+      name: 'auth.password.reset',
+      outcome: 'success',
+      userId: user['id'],
+      email: user['email'],
+      role: user['role'],
+      surface: 'auth',
+    })
     await dispatchAuthEvent('passwordReset', user, hookContext)
   }
 

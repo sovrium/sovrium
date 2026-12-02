@@ -16,7 +16,7 @@
       "component": "console-shell",
       "key": "container-1",
       "vars": {
-        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0"
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0"
       },
       "slots": {
         "trail": [
@@ -24,7 +24,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -54,7 +54,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$t:admin.users.heading"
             },
@@ -230,13 +230,14 @@
                     },
                     {
                       "type": "button",
-                      "label": "$t:admin.common.exportCsv",
+                      "label": "$t:admin.tables.export",
                       "variant": "outline",
                       "action": {
                         "type": "fetch",
                         "mode": "download",
                         "url": "/api/admin/users?format=csv",
-                        "filename": "users.csv"
+                        "filename": "users.csv",
+                        "bindTo": "users-filter"
                       },
                       "props": {
                         "className": "sm:ml-auto"
@@ -255,90 +256,6 @@
                           }
                         }
                       }
-                    }
-                  ]
-                },
-                {
-                  "type": "container",
-                  "key": "users-access-hint",
-                  "element": "div",
-                  "props": {
-                    "className": "-mt-4 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground",
-                    "data-testid": "users-console-access-hint"
-                  },
-                  "children": [
-                    {
-                      "type": "text",
-                      "element": "span",
-                      "content": "$t:admin.users.filter.access.hintYes"
-                    },
-                    {
-                      "type": "container",
-                      "element": "div",
-                      "props": {
-                        "className": "contents [&>li]:list-none"
-                      },
-                      "dataSource": {
-                        "system": {
-                          "endpoint": "/api/admin/roles",
-                          "rowsKey": "roles",
-                          "idKey": "name"
-                        }
-                      },
-                      "children": [
-                        {
-                          "type": "text",
-                          "element": "span",
-                          "visibility": {
-                            "record": {
-                              "field": "consoleAccess",
-                              "eq": true
-                            }
-                          },
-                          "props": {
-                            "className": "text-foreground"
-                          },
-                          "content": "$record.label"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "text",
-                      "element": "span",
-                      "props": {
-                        "className": "ml-2"
-                      },
-                      "content": "$t:admin.users.filter.access.hintNo"
-                    },
-                    {
-                      "type": "container",
-                      "element": "div",
-                      "props": {
-                        "className": "contents [&>li]:list-none"
-                      },
-                      "dataSource": {
-                        "system": {
-                          "endpoint": "/api/admin/roles",
-                          "rowsKey": "roles",
-                          "idKey": "name"
-                        }
-                      },
-                      "children": [
-                        {
-                          "type": "text",
-                          "element": "span",
-                          "visibility": {
-                            "record": {
-                              "field": "consoleAccess",
-                              "eq": false
-                            }
-                          },
-                          "props": {
-                            "className": "text-foreground"
-                          },
-                          "content": "$record.label"
-                        }
-                      ]
                     }
                   ]
                 },
@@ -373,13 +290,11 @@
                       {
                         "field": "roleLabel",
                         "label": "$t:admin.common.role",
-                        "sortable": false,
                         "width": 140
                       },
                       {
                         "field": "groupLabels",
                         "label": "$t:admin.common.groups",
-                        "sortable": false,
                         "width": 180,
                         "truncate": true
                       },
@@ -392,7 +307,6 @@
                       {
                         "field": "status",
                         "label": "$t:admin.common.status",
-                        "sortable": false,
                         "cellStyle": [
                           {
                             "when": {
@@ -438,8 +352,7 @@
                               "responseEnvelope": "better-auth",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.roleUpdated",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.roleUpdated"
                               }
                             },
                             "editSelect": {
@@ -467,8 +380,7 @@
                               },
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.groupsUpdated",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.groupsUpdated"
                               }
                             },
                             "editSelect": {
@@ -498,8 +410,7 @@
                               "responseEnvelope": "better-auth",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.sessionsEnded",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.sessionsEnded"
                               }
                             },
                             "confirm": {
@@ -526,8 +437,7 @@
                               "responseEnvelope": "better-auth",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.banned",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.banned"
                               }
                             },
                             "confirm": {
@@ -560,8 +470,7 @@
                               "responseEnvelope": "better-auth",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.unbanned",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.unbanned"
                               }
                             },
                             "visibleWhen": {
@@ -581,8 +490,7 @@
                               "responseEnvelope": "better-auth",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.deleted",
-                                "refetch": "admin-users-grid"
+                                "message": "$t:admin.users.deleted"
                               }
                             },
                             "confirm": {
@@ -616,7 +524,8 @@
                     "countLabel": {
                       "one": "$t:admin.count.users.one",
                       "other": "$t:admin.count.users.other"
-                    }
+                    },
+                    "phoneLayout": "rows"
                   }
                 }
               ]
@@ -716,8 +625,7 @@
                               "method": "POST",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.invite.resent",
-                                "refetch": "admin-invitations-grid"
+                                "message": "$t:admin.users.invite.resent"
                               }
                             }
                           },
@@ -729,8 +637,7 @@
                               "method": "DELETE",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.users.invite.revoked",
-                                "refetch": "admin-invitations-grid"
+                                "message": "$t:admin.users.invite.revoked"
                               }
                             },
                             "confirm": {
@@ -750,7 +657,8 @@
                     "countLabel": {
                       "one": "$t:admin.count.invitations.one",
                       "other": "$t:admin.count.invitations.other"
-                    }
+                    },
+                    "phoneLayout": "rows"
                   }
                 }
               ]
@@ -782,7 +690,6 @@
                   "type": "toast",
                   "variant": "success",
                   "message": "$t:admin.invitations.sent",
-                  "refetch": "admin-invitations-grid",
                   "close": true,
                   "reset": true
                 },

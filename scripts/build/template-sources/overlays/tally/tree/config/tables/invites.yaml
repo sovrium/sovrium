@@ -1,0 +1,67 @@
+# The invitations the team sends as seats open, one per signup, each in a
+# wave. Creating an invite marks its signup as Invited; moving it across the
+# board tracks it from drafted to joined.
+id: 2
+name: invites
+label: Invite
+labelPlural: Invites
+fields:
+  - id: 1
+    name: signup
+    label: Signup
+    type: relationship
+    relatedTable: waitlist_responses
+    relationType: many-to-one
+    displayField: full_name
+    required: true
+  - id: 2
+    name: wave
+    label: Wave
+    type: single-select
+    required: true
+    options:
+      - Wave 1
+      - Wave 2
+      - Wave 3
+  - id: 3
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - To send
+      - Sent
+      - Joined
+    default: To send
+  - id: 4
+    name: invited_on
+    label: Invited on
+    type: date
+  - id: 5
+    name: owner
+    label: Owner
+    type: user
+  - id: 6
+    name: notes
+    label: Notes
+    type: long-text
+
+views:
+  - id: all_invites
+    name: All invites
+    isDefault: true
+    sorts:
+      - { field: invited_on, direction: desc }
+  - id: by_wave
+    name: By wave
+    sorts:
+      - { field: invited_on, direction: desc }
+    groupBy:
+      field: wave
+
+# Every member drafts and sends invites; only an admin removes one.
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

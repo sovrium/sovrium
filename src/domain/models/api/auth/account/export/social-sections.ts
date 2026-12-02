@@ -28,6 +28,17 @@ export const accountExportReadStateSchema = Schema.Struct({
 }).annotate({ identifier: 'AccountExportReadState' })
 
 /**
+ * Account export — the clock of one timed form the caller opened
+ *
+ * The instant she first opened a form with a time limit she has not sent yet:
+ * her countdown counts from it.
+ */
+export const accountExportFormClockSchema = Schema.Struct({
+  form: Schema.String.annotate({ description: 'The timed form' }),
+  startedAt: looseIsoDateTime({ description: 'ISO 8601 timestamp she first opened it' }),
+}).annotate({ identifier: 'AccountExportFormClock' })
+
+/**
  * Account export — one notification the caller received
  *
  * The notification as she lists it: its kind, title and text, the record it is

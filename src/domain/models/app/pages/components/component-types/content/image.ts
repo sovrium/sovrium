@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { coreFields } from '../modules/core'
+import { i18nFields } from '../modules/i18n'
 import { interactionFields } from '../modules/interaction'
 import { responsiveFields } from '../modules/responsive'
 import { visibilityFields } from '../modules/visibility'
@@ -70,6 +71,7 @@ export const imageFields = {
   ...interactionFields,
   ...responsiveFields,
   ...visibilityFields,
+  ...i18nFields,
   variant: Schema.optional(ImageVariantSchema),
   inlineSvg: Schema.optional(InlineSvgPathSchema),
 } as const

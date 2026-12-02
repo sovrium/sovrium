@@ -24,9 +24,20 @@
  * different declarations and together exceeded the tree's file ceiling.
  */
 
+import { authorizeResumePath } from '@/domain/models/app/auth/authorize-resume-service'
+import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
+import {
+  isOauthSignInProviderOn,
+  isSocialProviderOn,
+  type PlatformSignIn,
+  type SocialProviderEnv,
+} from '@/domain/models/app/auth/sso/social-provider-service'
 import { resolveLandingPath } from '@/domain/models/app/pages/landing-resolver'
 import { isCapabilityMet, passwordResetRequestPath } from '@/domain/models/app/pages/page-requires'
-import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
+import {
+  parsePlatformSso,
+  PLATFORM_SSO_PROVIDER_ID,
+} from '@/domain/models/process-env/platform-sso'
 import { servingMountHref } from '@/presentation/render/resolve/auth-form-facts-stamp'
 import {
   componentField,
@@ -37,6 +48,7 @@ import {
 } from '@/presentation/render/resolve/component-rewrite'
 import { resolveFirstObjectRedirect } from '@/presentation/render/resolve/first-object-redirect-resolver'
 import { hideComponent } from './page-crud-gating'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { PageRenderResult } from '@/application/ports/services/page-renderer'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -44,7 +56,6 @@ import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { AccessDecision } from '@/domain/models/app/pages/page-access-check'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /**
  * No-op database adapter used when no db dependency is provided.
@@ -76,10 +87,14 @@ async function overlayUserAccessRoles(
 ): Promise<SessionInfo> {
   if (!db.fetchUserAccessRoles) return session
   const extras = await db.fetchUserAccessRoles(session.userId).catch(() => [] as readonly string[])
-  if (extras.length === 0) return session
-  const merged = [...new Set<string>([session.role, ...extras])]
-  return { ...session, effectiveRoles: merged }
+  return withAccessRoles(session, extras)
 }
+
+/** `session` overlaid with the assignment roles `extras` (itself when there are none). */
+export const withAccessRoles = (session: SessionInfo, extras: readonly string[]): SessionInfo =>
+  extras.length === 0
+    ? session
+    : { ...session, effectiveRoles: [...new Set<string>([session.role, ...extras])] }
 
 /**
  * [internal ref] / a pages collection spec: overlay `system.user_access` roles
@@ -137,11 +152,12 @@ const isEmailSignIn = (component: Component): boolean => {
 
 /**
  * The address of the app's password-reset request page, under the mount serving
- * it — only while this instance can send mail, the same check the sign-in
- * refusal makes: a link to a reset page whose email never leaves is a dead end.
+ * it — only while this instance can send mail (the request's resolved `email`
+ * runtime capability, the same fact the sign-in refusal reads): a link to a
+ * reset page whose email never leaves is a dead end.
  */
-function recoveryHrefOf(app: App): string | undefined {
-  if (!isOutgoingEmailConfigured(process.env)) return undefined
+function recoveryHrefOf(app: App, canSendMail: boolean): string | undefined {
+  if (!canSendMail) return undefined
   const path = passwordResetRequestPath(app)
   return path === undefined ? undefined : servingMountHref(app, path)
 }
@@ -154,9 +170,13 @@ function recoveryHrefOf(app: App): string | undefined {
  * auth-form renderer is the one reader — and an app offering neither gets its
  * tree back untouched.
  */
-export function markSignInForms(components: Page['components'], app: App): Page['components'] {
+export function markSignInForms(
+  components: Page['components'],
+  app: App,
+  canSendMail: boolean
+): Page['components'] {
   const passkeys = isCapabilityMet(app, 'auth.passkeys')
-  const recoveryHref = recoveryHrefOf(app)
+  const recoveryHref = recoveryHrefOf(app, canSendMail)
   if (!components || (!passkeys && recoveryHref === undefined)) return components
   const marks = {
     ...(passkeys && { _passkeyAutofill: true }),
@@ -180,35 +200,79 @@ export function markSignInForms(components: Page['components'], app: App): Page[
   )
 }
 
+/** What the social sign-in judgement reads: the listed providers, the variables, the platform. */
+interface OAuthJudge {
+  readonly providers: readonly string[]
+  readonly env: SocialProviderEnv
+  readonly platform: PlatformSignIn
+  readonly specimen: boolean
+}
+
 /**
- * Strips OAuth form components when the requested OAuth provider is not configured
- * in auth strategies. This prevents OAuth forms from rendering when the provider
- * is not available.
+ * Whether a component is a social sign-in, or a connect button, for a provider
+ * that draws nothing on this instance (`isOauthSignInProviderOn`): the hosting
+ * platform's sign-in while its variables are unset, a provider the `oauth`
+ * strategy does not list, or one it lists that is off (its client id or secret
+ * unset, empty or only spaces). A connect (`linkAccount`) is judged only for a
+ * provider the strategy lists, since it also names identity providers that
+ * are not social ones.
+ *
+ * A design-system specimen reads nothing of the instance, its variables
+ * included: it draws the sign-in of every provider the config names (the
+ * hosting platform's, or one the strategy lists), whatever is set where it is
+ * drawn, and leaves out only one the config could never serve.
+ */
+function isUnservedSocialProvider(component: Component, judge: OAuthJudge): boolean {
+  const { providers, env, platform, specimen } = judge
+  const action = componentField(component, 'action')
+  if (keyOf(action, 'type') !== 'auth') return false
+  const provider = keyOf(action, 'provider')
+  if (keyOf(action, 'strategy') === 'oauth') {
+    if (typeof provider !== 'string') return true
+    return specimen
+      ? provider !== platform.id && !providers.includes(provider)
+      : !isOauthSignInProviderOn(provider, providers, env, platform)
+  }
+  return (
+    !specimen &&
+    keyOf(action, 'method') === 'linkAccount' &&
+    typeof provider === 'string' &&
+    providers.includes(provider) &&
+    !isSocialProviderOn(provider, env)
+  )
+}
+
+/**
+ * Leaves out, at any depth, every social sign-in form whose provider is not
+ * served (see {@link isUnservedSocialProvider}): the page ships no button, no
+ * label and no endpoint for a sign-in that would answer 404.
  */
 export function stripUnconfiguredOAuthForms(
   components: Page['components'],
-  app: App
+  app: App,
+  env: SocialProviderEnv = process.env,
+  specimen = false
 ): Page['components'] {
   if (!components) return components
-
   const oauthStrategy = app.auth?.strategies?.find((s) => s.type === 'oauth') as
     { readonly type: 'oauth'; readonly providers: readonly string[] } | undefined
-  const configuredProviders = oauthStrategy?.providers ?? []
-
-  return components.map((item) => {
-    if ('component' in item || '$ref' in item) return item
-    const component = entryAsComponent(item)
-    const action = componentField(component, 'action')
-    if (keyOf(action, 'type') !== 'auth' || keyOf(action, 'strategy') !== 'oauth') return component
-
-    // If provider is not in configured providers, hide the component
-    const provider = keyOf(action, 'provider')
-    if (typeof provider !== 'string' || !provider || !configuredProviders.includes(provider)) {
-      return hideComponent(component)
-    }
-
-    return component
-  })
+  const providers = oauthStrategy?.providers ?? []
+  // The hosting platform's sign-in, by its own variables (a partial set never boots).
+  const platform = { id: PLATFORM_SSO_PROVIDER_ID, on: parsePlatformSso(env) !== undefined }
+  const judge: OAuthJudge = { providers, env, platform, specimen }
+  const strip = (entries: readonly ComponentEntry[]): readonly ComponentEntry[] =>
+    entries.flatMap((entry): readonly ComponentEntry[] => {
+      if (typeof entry === 'string' || 'component' in entry || '$ref' in entry) return [entry]
+      const component = entryAsComponent(entry)
+      if (isUnservedSocialProvider(component, judge)) return []
+      const { children } = component
+      return [
+        children === undefined
+          ? component
+          : rewriteComponent(component, { children: strip(children) }),
+      ]
+    })
+  return strip(components) as Page['components']
 }
 
 /**
@@ -248,8 +312,28 @@ async function resolveLandingRedirect(
 }
 
 /**
+ * A signed-in reader opening the sign-in page an application's authorize
+ * request sent her to is sent on to the authorize endpoint, which checks the
+ * request again and continues it (`authorize-resume-service.ts`). The form is
+ * shown when the request asks her to sign in again, or has expired.
+ */
+function resolveAuthorizeResume(
+  app: App,
+  path: string,
+  session: SessionInfo | undefined,
+  requestQuery: Readonly<Record<string, string>> | undefined
+): PageRenderResult | undefined {
+  // An app without auth draws every page for a visitor, so there is no session here.
+  if (session === undefined || path !== loginPageOf(app.auth)) return undefined
+  const target = authorizeResumePath(requestQuery, Date.now())
+  return target === undefined ? undefined : { redirect: target }
+}
+
+/**
  * The redirects decided before a page renders, in precedence order.
  *
+ * 0. A signed-in reader on the sign-in page an authorize request sent her to
+ *    continues that request.
  * 1. The post-login landing target — it fires only for the configured
  *    `auth.landingPath`, and only after the access guard has already bounced
  *    anonymous visitors.
@@ -267,9 +351,12 @@ export async function resolvePreRenderRedirect(input: {
   readonly page: Page
   readonly session: SessionInfo | undefined
   readonly db: DataSourceDb | undefined
-  readonly fetchSystemRows?: SystemRowsFetcher
+  readonly fetchSystemRows?: ReadEndpointRows
+  readonly requestQuery?: Readonly<Record<string, string>>
 }): Promise<PageRenderResult | undefined> {
   const { app, path, page, session, db, fetchSystemRows } = input
+  const resume = resolveAuthorizeResume(app, path, session, input.requestQuery)
+  if (resume !== undefined) return resume
   const landing = await resolveLandingRedirect(app, path, session, db)
   if (landing !== undefined) return landing
 

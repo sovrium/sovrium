@@ -168,31 +168,27 @@ const LABELLED_TYPES: ReadonlySet<string> = new Set([
   'relationship',
 ])
 
-/** A figure the aggregate read answers as the island draws it: a count, or a number. */
+/**
+ * A figure the aggregate read answers as the island draws it: a count, a value
+ * count of any field (only that read can answer one), or a number.
+ */
 const numericFigure = (
   tables: Tables,
   tableName: string,
   aggregate: { readonly function: string; readonly field?: string }
 ): boolean =>
   aggregate.function === 'count' ||
+  aggregate.function === 'countDistinct' ||
+  aggregate.function === 'countEmpty' ||
   (aggregate.field !== undefined &&
     minMaxKindOf({ tables }, tableName, aggregate.field) === 'number')
-
-/**
- * Bound to one of its table's views, a figure reads the view's records route,
- * which applies the view's filter: the aggregate read takes the table's rows,
- * so it would count records the view leaves out.
- */
-const readsThroughView = (component: { readonly dataSource?: unknown }): boolean => {
-  const source = component.dataSource as { readonly view?: unknown } | undefined
-  return typeof source?.view === 'string'
-}
 
 /**
  * Whether a chart's figures can come from ONE aggregate read
  * (`GET /api/tables/:t/aggregate`) instead of a page of records: it aggregates,
  * over a number (or counts), grouped by a field the read can name — a calendar
- * bucket only over a date. Never for a chart bound to a view (see `readsThroughView`).
+ * bucket only over a date. A chart bound to a view asks it of the view (`?view=`),
+ * over every record the view returns, with the view's own read grant.
  */
 export function resolveChartAggregateRead(
   tables: Tables,
@@ -200,7 +196,7 @@ export function resolveChartAggregateRead(
   component: ChartComponent
 ): boolean {
   const aggregate = component.chartAggregate
-  if (aggregate === undefined || readsThroughView(component)) return false
+  if (aggregate === undefined) return false
   const field = findField(table, aggregate.groupBy)
   if (field === undefined || LABELLED_TYPES.has(field.type)) return false
   if (!numericFigure(tables, table.name, aggregate)) return false
@@ -213,8 +209,8 @@ export function resolveChartAggregateRead(
 
 /**
  * Whether a KPI's figure can come from one aggregate read: a count, a ratio
- * (two counts), or a number — and, for a KPI bound to a view (see
- * `readsThroughView`), only a ratio, which the view's own read counts.
+ * (two counts), or a number. A KPI bound to a view asks it of the view
+ * (`?view=`), over every record the view returns.
  */
 export const resolveKpiAggregateRead = (
   tables: Tables,
@@ -222,11 +218,24 @@ export const resolveKpiAggregateRead = (
   component: KpiComponent
 ): boolean => {
   const aggregate = component.kpiAggregate ?? { function: 'count' }
-  // A ratio bound to a view reads its two counts through the view's own read.
-  return (
-    aggregate.function === 'ratio' ||
-    (!readsThroughView(component) && numericFigure(tables, table.name, aggregate))
-  )
+  return aggregate.function === 'ratio' || numericFigure(tables, table.name, aggregate)
+}
+
+/**
+ * Whether a KPI's sparkline can come from one grouped aggregate read (the sum
+ * of its field per bucket of its date field) instead of a page of records: its
+ * field holds numbers and its grouping field dates, over the table itself.
+ */
+export const resolveKpiSparklineRead = (
+  tables: Tables,
+  table: Tables[number],
+  component: KpiComponent
+): boolean => {
+  const { sparkline } = component
+  if (sparkline === undefined) return false
+  if (minMaxKindOf({ tables }, table.name, sparkline.field) !== 'number') return false
+  const kind = minMaxKindOf({ tables }, table.name, sparkline.groupBy)
+  return kind === 'date' || kind === 'date-time'
 }
 
 /** A KPI's aggregated field's currency display (none for a count). */
@@ -260,11 +269,13 @@ export function resolveFigureFieldContext(
   readonly valueCurrency?: CurrencyDisplayOptions
   readonly numericCategories?: true
   readonly aggregateRead?: boolean
+  readonly sparklineRead?: boolean
 } {
   if (figure.type === 'kpi') {
     return {
       valueCurrency: resolveKpiValueCurrency(table, figure.component, tables),
       aggregateRead: resolveKpiAggregateRead(tables, table, figure.component),
+      sparklineRead: resolveKpiSparklineRead(tables, table, figure.component),
     }
   }
   const { series } = figure.component

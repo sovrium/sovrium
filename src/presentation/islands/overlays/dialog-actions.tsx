@@ -22,6 +22,8 @@ import {
 } from '@/presentation/design/session-template'
 import { nullable, READ_ONCE_QUERY_OPTIONS } from '../runtime/query-client'
 import { fetchSessionUser } from '../runtime/session-resolver'
+import { ConfirmButton } from './dialog-confirm-button'
+import type { ConfirmPress } from './dialog-confirm-action'
 import type { ReactElement } from 'react'
 
 /**
@@ -105,27 +107,6 @@ function CornerClose({ closeLabel }: { readonly closeLabel: string }): ReactElem
   )
 }
 
-/** The confirm button, locked while a typed confirmation is unmet. */
-function ConfirmButton(props: {
-  readonly kind: DialogKind
-  readonly confirmLabel: string
-  readonly variant: 'default' | 'destructive'
-  readonly locked: boolean
-  readonly onConfirm?: () => void
-}): ReactElement {
-  return (
-    <Dialog.Close
-      data-component-type="button"
-      data-slot={props.kind === 'alert-dialog' ? 'alert-dialog-action' : undefined}
-      onClick={props.onConfirm}
-      disabled={props.locked}
-      className={computeButtonDefaultClasses({ variant: props.variant })}
-    >
-      {props.confirmLabel}
-    </Dialog.Close>
-  )
-}
-
 /** The `*-footer` band: Cancel (alert dialog) and confirm, or the corner close. */
 function DialogFooter(props: {
   readonly kind: DialogKind
@@ -134,7 +115,7 @@ function DialogFooter(props: {
   readonly confirmLabel?: string
   readonly variant: 'default' | 'destructive'
   readonly locked: boolean
-  readonly onConfirm?: () => void
+  readonly confirm?: ConfirmPress
 }): ReactElement {
   return (
     <div
@@ -157,7 +138,7 @@ function DialogFooter(props: {
           confirmLabel={props.confirmLabel}
           variant={props.variant}
           locked={props.locked}
-          onConfirm={props.onConfirm}
+          confirm={props.confirm}
         />
       ) : (
         <CornerClose closeLabel={props.closeLabel} />
@@ -185,7 +166,7 @@ export function DialogActions({
   confirmText,
   confirmPrompt,
   variant,
-  onConfirm,
+  confirm,
   showCloseButton,
 }: {
   /** `false` draws no corner close button. */
@@ -198,8 +179,8 @@ export function DialogActions({
   readonly confirmText?: string
   readonly confirmPrompt?: TypedConfirmPrompt
   readonly variant: 'default' | 'destructive'
-  /** Fired when the confirm button is pressed, BEFORE the dialog closes. */
-  readonly onConfirm?: () => void
+  /** The confirm button's press: run BEFORE the dialog closes, or holding it open while awaited. */
+  readonly confirm?: ConfirmPress
 }): ReactElement | null {
   const [typed, setTyped] = useState('')
   const expected = useExpectedText(confirmText?.trim())
@@ -225,7 +206,7 @@ export function DialogActions({
         confirmLabel={confirmLabel}
         variant={variant}
         locked={locked}
-        onConfirm={onConfirm}
+        confirm={confirm}
       />
     </>
   )

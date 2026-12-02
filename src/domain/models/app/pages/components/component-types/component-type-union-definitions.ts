@@ -74,6 +74,8 @@ import {
   mapFields,
   TreeTypeLiteral,
   treeFields,
+  SpreadsheetTypeLiteral,
+  spreadsheetFields,
   QuestionnaireTypeLiteral,
   questionnaireFields,
 } from './data'
@@ -202,6 +204,8 @@ import {
   messageScrollerFields,
 } from './layout'
 import {
+  BacklinksTypeLiteral,
+  backlinksFields,
   BreadcrumbTypeLiteral,
   breadcrumbFields,
   CommandPaletteTypeLiteral,
@@ -306,6 +310,7 @@ const dataAndFormComponents = [
   [FilterBarTypeLiteral, filterBarFields],
   [MapTypeLiteral, mapFields],
   [TreeTypeLiteral, treeFields],
+  [SpreadsheetTypeLiteral, spreadsheetFields],
   [QuestionnaireTypeLiteral, questionnaireFields],
   // Form Controls
   [InputTypeLiteral, inputFields],
@@ -344,6 +349,7 @@ const interactionAndDisplayComponents = [
   [ThemeToggleTypeLiteral, themeToggleFields],
   [ConsentChoiceTypeLiteral, consentChoiceFields],
   // Navigation
+  [BacklinksTypeLiteral, backlinksFields],
   [BreadcrumbTypeLiteral, breadcrumbFields],
   [CommandPaletteTypeLiteral, commandPaletteFields],
   [DropdownMenuTypeLiteral, dropdownMenuFields],
@@ -476,6 +482,7 @@ export const ComponentTypeSchema = Schema.Union(
     FilterBarTypeLiteral,
     MapTypeLiteral,
     TreeTypeLiteral,
+    SpreadsheetTypeLiteral,
     QuestionnaireTypeLiteral,
     InputTypeLiteral,
     InputOtpTypeLiteral,
@@ -507,6 +514,7 @@ export const ComponentTypeSchema = Schema.Union(
     ButtonGroupTypeLiteral,
     ThemeToggleTypeLiteral,
     ConsentChoiceTypeLiteral,
+    BacklinksTypeLiteral,
     BreadcrumbTypeLiteral,
     CommandPaletteTypeLiteral,
     DropdownMenuTypeLiteral,

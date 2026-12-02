@@ -201,17 +201,17 @@ export const computeHeadingClasses = ({ level }: { readonly level: HeadingLevel 
 
 /**
  * Paragraph variant vocabulary aligned with editorial body-copy roles:
- *   - `'default'` — workhorse body paragraph (`text-md` 14px + `text-fg`).
+ *   - `'default'` — workhorse body paragraph (`text-sm` 14px + `text-fg`).
  *     The default that 90% of paragraphs land on.
- *   - `'lead'`    — larger introductory paragraph (`text-xl` 18px + `fg-muted`)
+ *   - `'lead'`    — larger introductory paragraph (`text-xl` 20px + `fg-muted`)
  *     used as a subtitle right under a page title to set the scene.
- *   - `'muted'`   — smaller secondary paragraph (`text-sm` 12px + `fg-muted`)
- *     for captions / footnotes / chrome copy.
+ *   - `'muted'`   — secondary paragraph (`text-sm` 14px + `fg-muted`), set
+ *     apart by its tone, for captions / footnotes / chrome copy.
  */
 export type BodyVariant = 'default' | 'lead' | 'muted'
 
-// Body 14/1.57 · lead 18/1.4 · caption 12/1.5 — the canvas' `body`, `lead` and
-// `caption` steps.
+// Body 14/20 · lead 20/28 · muted 14/20 — the `text-sm`, `text-xl` and
+// `text-sm` steps of the default ladder.
 //
 // None of the three carries a `leading-*` class any more, and that is the point
 // of the ladder rather than an omission: each rung now emits its own
@@ -223,7 +223,7 @@ export type BodyVariant = 'default' | 'lead' | 'muted'
 const BODY_VARIANT = cva('', {
   variants: {
     variant: {
-      default: ['text-foreground', 'text-md'].join(' '),
+      default: ['text-foreground', 'text-sm'].join(' '),
       lead: ['text-muted-foreground', 'text-xl'].join(' '),
       muted: ['text-muted-foreground', 'text-sm'].join(' '),
     },
@@ -251,8 +251,8 @@ export const computeBodyClasses = ({
 // ──────────────────────────────────────────────────────────────────────────────
 
 const INLINE_CODE = [
-  // 12px — the canvas sets an inline `<code>` one rung under the prose it
-  // interrupts, so the mono face does not out-measure the sentence around it.
+  // `text-sm`, the default paragraph's own step: the mono face and the muted
+  // fill mark the chip, and the line it rides in keeps one size.
   'font-mono text-sm',
   'px-1 py-0.5',
   'bg-muted',
@@ -268,8 +268,10 @@ const INLINE_CODE = [
  * small radius (`radius-sm`) clips the chip tight to its glyphs so it
  * rides inside the line rather than sitting on it — the same 2px step a
  * status badge uses, because both are labels that are read rather than
- * pressed, and neither should read as a control; mono font + slightly smaller
- * size (`text-sm` inside a `text-md` paragraph) signals "this is code".
+ * pressed, and neither should read as a control; the mono face on that
+ * muted chip signals "this is code". The chip draws `text-sm`, the same step
+ * as the default paragraph around it, so it is the face and the fill that set
+ * it apart, not its size.
  *
  * Padding is intentionally TIGHT (`px-1 py-0.5`) so the inline chip
  * doesn't break the surrounding line-height — the paragraph reads as a
@@ -383,7 +385,7 @@ const LIST_CONTAINER = 'flex flex-col gap-1'
 export const computeListClasses = (): string => LIST_CONTAINER
 
 // A list item is prose, so it sits on the body step rather than a step of its own.
-const LIST_ITEM = ['text-foreground', 'text-md'].join(' ')
+const LIST_ITEM = ['text-foreground', 'text-sm'].join(' ')
 
 /**
  * Compute the default className for an individual list item. Body-text

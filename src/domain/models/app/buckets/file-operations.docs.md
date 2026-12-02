@@ -2,104 +2,85 @@
 
 > The three endpoints every bucket exposes, and the ownership record that decides which bucket may read, write or delete a given key.
 
-The bucket segment is a name from your `buckets` array, or `system` for the built-in bucket every app has.
-
-| Method   | Endpoint                            | Result                                          |
-| -------- | ----------------------------------- | ----------------------------------------------- |
-| `POST`   | `/api/buckets/{bucket}/files`       | `201` with the generated storage key            |
-| `GET`    | `/api/buckets/{bucket}/files/{key}` | `200` with the bytes and a derived content type |
-| `DELETE` | `/api/buckets/{bucket}/files/{key}` | `204`, with no body                             |
-
-An unknown bucket name answers `404` on all three, before anything else is read.
-
-## Upload
-
-Send the file as multipart form data under the field name `file`.
+Every bucket takes uploads, serves downloads and deletes files at `/api/buckets/<name>/files`. The built-in bucket is `system`.
 
 ```bash
 curl -X POST https://app.example.com/api/buckets/documents/files \
   -H "Cookie: $SESSION" \
-  -F "file=@report.pdf"
+  -F "file=@report.pdf" # answers 201 with the stored key
+curl https://app.example.com/api/buckets/documents/files/$KEY -H "Cookie: $SESSION" -o report.pdf
+curl -X DELETE https://app.example.com/api/buckets/documents/files/$KEY -H "Cookie: $SESSION" # 204
 ```
 
-| Outcome                                       | Status |
-| --------------------------------------------- | ------ |
-| Accepted                                      | `201`  |
-| No `file` field in the body                   | `400`  |
-| An unsafe filename, or a type the bucket bars | `400`  |
-| An explicit path at a key another bucket owns | `404`  |
-| Over the bucket or global size limit          | `413`  |
-| Over the total-storage quota                  | `507`  |
-| No session where the bucket requires one      | `401`  |
-| A session whose role the bucket excludes      | `404`  |
+Keep the key an upload returns: it is your only handle to the file. Two uploads of one file never collide.
 
-**The key is not the filename.** Each upload is stored at a generated identifier followed by the original name, so two uploads of the same file never collide and no key is guessable. The original name is recovered from the suffix when the file is served, which is why a download still arrives correctly named.
+:::details When an upload is refused
 
-Persist the returned key. It is the only handle to the file.
+- `400`: no `file` field, an unsafe filename, or a type the bucket does not allow.
+- `401`: no session, where the bucket needs one. `404`: a role the bucket excludes.
+- `413`: over the bucket's or the global size cap. `507`: over the total-storage quota.
+- `404` for an unknown bucket, on every route.
 
-### Storing at an explicit path
+:::
 
-An optional `path` field stores the file at that exact key instead, with no generated prefix. That is how a file lands under a prefix an operator has marked public.
+## Storing at a path you choose
+
+`path` stores the file at that exact key, for example under a public prefix.
 
 ```bash
 curl -X POST https://app.example.com/api/buckets/system/files \
   -F "file=@logo.png" -F "path=public/logo.png"
 ```
 
-The path must be relative, non-empty, and free of parent-directory segments, backslashes and null bytes; it may not end with a slash or hold an empty or `.` segment (`public//logo.png`, `public/./logo.png`), since those spell another key. A segment named `.sovrium-staging-` followed by a UUID is reserved for writes in progress on local storage and refused on every backend. It is capped at 1024 bytes, and each segment at 255. A path breaking any of these is refused with `400`. Because you chose the key, you also own collisions, but only within one bucket.
+Uploading to the same path through the same bucket replaces the file.
 
-A key you choose is compared with the keys already stored after Unicode normalisation, and also ignoring letter case when the local storage directory is on a case-insensitive disk, which Sovrium checks when it starts. An upload whose key would land on a file another key already names is refused; stored keys are never rewritten and stay readable as written. The refusal is the one the stored key itself would earn: `404` when you could not replace that file, and `409` when you could, without naming the stored key.
+:::details When a path is refused
 
-## Download
+- `400` for an absolute path, `..`, a backslash, a null byte, a trailing slash, an empty or `.` segment, a segment starting `.sovrium-staging-`, more than 1024 bytes, or a segment over 255 bytes.
+- `400` when the path's extension names a type the bucket does not allow, or no type.
+- `404` when another bucket owns the key. Upload under a new key.
+- `404` or `409` when the key matches a stored one after Unicode normalisation, or ignoring case on a case-insensitive disk: `409` when you could have replaced that file.
+- `409` when the file at that path is being deleted. Upload it again.
 
-Every response carries a disposition header, a no-sniff header and a blocking content-security policy.
+:::
 
-| Outcome                                        | Status                                       |
-| ---------------------------------------------- | -------------------------------------------- |
-| The file exists and the caller may read it     | `200` with the bytes                         |
-| An unknown key                                 | `404`                                        |
-| A key stored under a different bucket, or none | `404`                                        |
-| A private bucket, no session and no signed URL | `404`, never `403`, so keys stay unguessable |
+## Downloading part of a file
 
-An image key accepts transform parameters on this same URL; anything else answers `400` if you try.
+Downloads answer a byte range, so a `video` or `audio` player can seek and a download can resume. `Range: bytes=1000-1999` gets `206` with exactly those bytes; a range that starts past the end gets `416`. A file sent as stored says `Accept-Ranges: bytes`, on the download route and on a signed URL alike.
 
-## Delete
+:::details Ranges
 
-Success is `204`. An unknown key, a key belonging to another bucket, and a key with no recorded owner all answer `404`, and nothing is deleted.
+- One range per request: `bytes=a-b`, `bytes=a-` or `bytes=-n`. Several ranges, or a malformed header, get the whole file.
+- On the download route an image is sent whole, transformed or not, since its format can follow the browser's `Accept` header. A signed URL sends it as stored, and answers a range.
+- A ranged read is checked like any download: a caller who may not download the file learns nothing of it, its size included.
 
-Deleting also evicts every cached image transform derived from that key, so a stale thumbnail cannot outlive its original.
+:::
 
-Deleting a file directly does **not** clear a table record pointing at it. Removing a record's attachment is a separate path.
+## Listing files
 
-## Bucket binding
+```http
+GET /api/buckets/documents/files?prefix=2026/              # newest first, 50 a page
+GET /api/buckets/documents/files?limit=200&cursor=<nextCursor> # the next page, up to 200
+```
 
-Storage keys are flat. The bucket name in a URL is not a folder and not a path prefix: every bucket addresses one keyspace, and each stored object **records which bucket it was uploaded to**.
+It lists the files you may download, each with `key`, `filename`, `mimeType`, `size` and `createdAt`. `nextCursor` is `null` on the last page.
 
-That record is what download, delete and every write check. A request naming one bucket for a key uploaded to another is refused, as is a request for an object whose owning bucket is not recorded at all. Both answer `404`, the same as an unknown key, so the refusal reveals nothing about what exists.
+:::details When a bucket cannot be listed
 
-### A key belongs to the bucket that created it
+It answers `404` without a `download` permission, for `system` and the avatar bucket, and for a signed-out visitor even on a public bucket. Declare a `download` permission to list it.
 
-Writing is not exempt, and this is the half that matters most. An upload aimed at a key some other bucket already owns does not replace its bytes and does not re-file it under yours: it is refused, and nothing is written.
+:::
 
-| The key today        | Written through           | Result                                                   |
-| -------------------- | ------------------------- | -------------------------------------------------------- |
-| Nothing stored there | Any bucket                | Created, and owned by that bucket from now on            |
-| Owned by `invoices`  | `invoices`                | An ordinary re-upload; the bytes are replaced            |
-| Owned by `invoices`  | `uploads`                 | `404`, and nothing is written                            |
-| Owned by `invoices`  | An automation file action | `404`, and nothing is written                            |
-| Stored with no owner | Any named bucket          | `404`, and nothing is written                            |
-| Stored with no owner | An automation file action | Written: an unrecorded owner and an unnamed writer agree |
+## Deleting
 
-Automation file actions address storage keys directly and name no bucket, which is why they sit in their own rows: an unnamed writer cannot claim a key a bucket owns, and clearing an owner is itself a move: it would leave an object unreadable through every bucket.
+A delete does not clear an attachment field pointing at the file. Remove the attachment from the record instead.
 
-Nothing here changes an ordinary re-upload. Replacing your own file, through the bucket you uploaded it to, works exactly as before.
+## Which bucket owns a key
 
-### Upgrading an existing install
+A key belongs to the bucket that first stored it. Through any other bucket, or an automation file action, it answers `404`.
 
-Objects stored before this behaviour shipped carry no recorded bucket. On the first boot after the upgrade, Sovrium recovers the bucket for everything the configuration can still account for (the attachment fields declared on tables, and profile images) and logs how many objects it attributed. It runs once, in the background, after the server is already accepting requests, and retries on the next boot if it fails.
+:::details After upgrading an older install
 
-Whatever it cannot attribute stays unreachable and answers `404`: objects written straight into the store out of band, orphans whose record was deleted, files referenced only from rich-text content, and form uploads that never landed on a table column.
+Files stored before buckets recorded their owner are attributed on the first boot, in the background, from the attachment fields and profile images. Anything else answers `404`: files written to the store directly, orphans, files used only in rich text, and form uploads never saved to a record. Re-upload such a file under a new key.
 
-That is deliberate, since an object with no known owner must not be served through a bucket that is merely guessing. But for anyone self-hosting who has ever written objects outside the upload endpoint, it is a **change of behaviour on upgrade** rather than a no-op.
-
-Recovering such an object means **re-uploading it under a new key**. Uploading to the key it already occupies will not repair it: an unattributed object disagrees with every bucket that names itself, so that write is refused like any other cross-bucket write.
+:::

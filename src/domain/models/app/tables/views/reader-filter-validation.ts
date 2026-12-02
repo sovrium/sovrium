@@ -5,24 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { isCurrentUserRef, mentionsCurrentUser } from '@/domain/models/app/pages/current-user-ref'
-
-/** True when one condition value — or one entry of an `in` / `notIn` list — names the reader. */
-const valueNamesReader = (value: unknown): boolean => {
-  if (Array.isArray(value)) return value.some(valueNamesReader)
-  if (typeof value === 'string') return mentionsCurrentUser(value)
-  return isCurrentUserRef(value)
-}
+import { valueNamesCurrentUser } from '@/domain/models/app/current-user-mention'
 
 /**
  * True when a filter tree compares anything to `$currentUser`, at any depth of
- * its `and` / `or` groups. Anything that is not a filter tree names no reader.
+ * its `and` / `or` groups, in any spelling: the recognition every reader of a
+ * rule or a filter value shares ({@link valueNamesCurrentUser}), so a value
+ * written to name the reader in another letter case is refused as surely as
+ * one spelled right. Anything that is not a filter tree names no reader.
  */
 export const filtersNameReader = (filters: unknown): boolean => {
   if (typeof filters !== 'object' || filters === null) return false
   if ('and' in filters && Array.isArray(filters.and)) return filters.and.some(filtersNameReader)
   if ('or' in filters && Array.isArray(filters.or)) return filters.or.some(filtersNameReader)
-  return 'value' in filters && valueNamesReader(filters.value)
+  return 'value' in filters && valueNamesCurrentUser(filters.value)
 }
 
 /**

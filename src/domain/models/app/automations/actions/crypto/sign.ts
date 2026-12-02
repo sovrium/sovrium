@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * A private key is only ever read from the environment: the configuration is
@@ -24,7 +24,7 @@ export const ENV_REFERENCE_PATTERN = /^\$env\.[A-Z_][A-Z0-9_]*$/
  * Ed25519 signature, base64-encoded, so any Ed25519 implementation verifies it.
  */
 export const CryptoSignActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('crypto').pipe(
     Schema.annotate({
       description: "Constant value 'crypto' for type discrimination in discriminated unions",

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import type { Action } from '../..'
 
 /**
@@ -22,7 +22,7 @@ import type { Action } from '../..'
  */
 export const PathBranchActionSchema: Schema.Codec<Action & { readonly type: 'path' }, unknown> =
   Schema.Struct({
-    ...ActionBaseFields,
+    ...InMemoryActionBaseFields,
     type: Schema.Literal('path').pipe(
       Schema.annotate({
         description: "Constant value 'path' for type discrimination in discriminated unions",

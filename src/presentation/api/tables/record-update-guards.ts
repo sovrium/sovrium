@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   findComputedFieldWrites,
@@ -13,30 +14,10 @@ import {
 } from '@/domain/models/app/tables/computed-field-write-validation'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
-import { checkRecordUpdateValues, findReadonlyUpdateField } from './record-rules'
+import { checkRecordUpdateValues } from './record-rules'
 import { FieldValidationError, formatValidationError, provideValidationContext } from './validation'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'
-
-/**
- * Reject an update that targets an engine-managed readonly column
- * (`id`, `created_at`, `updated_at`). Returns a `400` response or `undefined`.
- */
-export function validateUpdateReadonlyFields(
-  fields: Record<string, unknown>,
-  c: Context
-): Response | undefined {
-  const attempted = findReadonlyUpdateField(fields)
-  if (attempted === undefined) return undefined
-  return c.json(
-    {
-      success: false,
-      message: `Cannot write to readonly field '${attempted}'`,
-      code: 'VALIDATION_ERROR',
-    },
-    400
-  )
-}
 
 /**
  * Refuse an update that names a computed field (`formula`, `rollup`, `count`,
@@ -69,6 +50,8 @@ export interface UpdateValueCheck {
   readonly tableName: string
   readonly userRole: string
   readonly fields: Record<string, unknown>
+  /** The stored records the update lands on: a file a field already holds is no new reference. */
+  readonly recordIds: readonly string[]
 }
 
 /**
@@ -81,13 +64,19 @@ export interface UpdateValueCheck {
  * cardinality) from drifting from the create path's.
  */
 export const checkedUpdateValues = (input: Readonly<UpdateValueCheck>) => {
-  const { c, app, tableName, userRole, fields } = input
+  const { c, app, tableName, userRole, fields, recordIds } = input
   const { userGroups, session } = getTableContext(c)
-  return checkRecordUpdateValues(fields).pipe(
+  // Held means what her own read of the record serves her.
+  const servedTo = { userId: isGuestSession(session.userId) ? undefined : session.userId }
+  const held = readHeldAttachmentRows({ session, app, tableName, recordIds, fields, servedTo })
+  return Effect.flatMap(held, (rows) => checkRecordUpdateValues(fields, rows)).pipe(
     provideValidationContext(app, tableName, {
       role: userRole,
       groups: userGroups,
       signedOut: isGuestSession(session.userId),
+      // The writer herself, as a create judges her: a bucket's download
+      // condition decides which files she may name by key.
+      id: session.userId,
     }),
     Effect.result
   )

@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { fieldDecryptionError } from '@/domain/errors/field-decryption-error'
+import { plaintextRows } from '@/infrastructure/crypto/field-encrypt'
 import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import {
   listRecords,
@@ -22,6 +25,19 @@ import {
   readRelatedLabels,
   isFileNamedByAnyRecord,
 } from '@/infrastructure/database/table-queries'
+
+/** The stored write-only values of `rows` read as their plaintext, or the field that cannot be. */
+const readWriteOnlyPlaintext: TableRepository['Service']['readWriteOnlyPlaintext'] = (
+  tableName,
+  rows,
+  columns
+) =>
+  Effect.suspend(() => {
+    const read = plaintextRows(rows, columns)
+    return read.kind === 'rows'
+      ? Effect.succeed(read.rows)
+      : Effect.fail(fieldDecryptionError(tableName, read.field, read.reason))
+  }).pipe(Effect.withSpan('tables.read-write-only-plaintext'))
 
 /**
  * Live implementation of TableRepository using table-queries infrastructure
@@ -47,4 +63,6 @@ export const TableRepositoryLive = layerOverDatabase(TableRepository, {
     readRelatedLabels({ client: db, dialect }, requests),
   isFileNamedByAnyRecord: (db, dialect) => (app, key, except) =>
     isFileNamedByAnyRecord({ client: db, dialect }, app, key, except),
+  // Decrypts, never queries: the rows were already read; the repository owns the envelope.
+  readWriteOnlyPlaintext: () => readWriteOnlyPlaintext,
 })

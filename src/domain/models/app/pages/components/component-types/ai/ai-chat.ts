@@ -6,7 +6,7 @@
  */
 
 import { Schema } from 'effect'
-import { SpeechLanguageSchema, SpeechQualitySchema } from '../../../../speech'
+import { SpeechLanguageSchema } from '../../../../speech'
 import { coreFields } from '../modules/core'
 import { i18nFields } from '../modules/i18n'
 import { responsiveFields } from '../modules/responsive'
@@ -21,8 +21,9 @@ export const AiChatTypeLiteral = Schema.Literal('ai-chat')
  * recording to `POST /api/ai/transcriptions`, and the transcript becomes the
  * message. The recording is transcribed and discarded — never stored — and the
  * speech engine is the operator's (`STT_*` environment variables), so this
- * option states only intent: what happens to the transcript, the language
- * spoken, the tier, and the longest recording accepted.
+ * option states only intent: what happens to the transcript and the language
+ * spoken. Dictation always uses the fast tier, since the person waits for the
+ * transcript, and a recording stops by itself after five minutes.
  */
 const AiChatVoiceInputSchema = Schema.Struct({
   mode: Schema.optional(
@@ -33,33 +34,10 @@ const AiChatVoiceInputSchema = Schema.Struct({
     })
   ),
   language: Schema.optional(SpeechLanguageSchema),
-  quality: Schema.optional(
-    SpeechQualitySchema.pipe(
-      Schema.annotate({
-        defaultNote: 'fast',
-        description:
-          'Speech-to-text tier for dictation. Defaults to "fast", because the person is waiting for the transcript before they can send.',
-      })
-    )
-  ),
-  maxDurationSeconds: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        defaultNote: '300',
-        description:
-          'Longest recording accepted, in seconds (1 to 300). Recording stops by itself when the limit is reached.',
-      }),
-      Schema.check(
-        Schema.isInt(),
-        Schema.isGreaterThanOrEqualTo(1),
-        Schema.isLessThanOrEqualTo(300)
-      )
-    )
-  ),
 }).annotate({
   title: 'Chat Voice Input',
   description:
-    'Adds a push-to-talk microphone button to the chat composer. The recording is transcribed by the speech-to-text endpoint the operator configures and is never stored.',
+    'Adds a push-to-talk microphone button to the chat composer. The recording is transcribed on the fast tier of the speech-to-text endpoint the operator configures, stops by itself after five minutes, and is never stored.',
 })
 
 /**

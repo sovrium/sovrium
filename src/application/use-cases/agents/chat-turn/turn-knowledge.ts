@@ -35,9 +35,6 @@ export interface TurnAgentRef {
   readonly builtIn?: boolean | undefined
 }
 
-/** The `memory.knowledge.similarityThreshold` an agent enabling knowledge memory gets by default. */
-const KNOWLEDGE_MEMORY_THRESHOLD = 0.7
-
 /** The declared agent a turn runs as — none for a generic turn or the System Agent. */
 const declaredAgentOf = (
   app: App | undefined,
@@ -48,18 +45,16 @@ const declaredAgentOf = (
     : app?.agents?.find((candidate) => candidate.name === agent.name)
 
 /**
- * How much a chat turn retrieves: the agent's `memory.knowledge.retrievalLimit`,
- * else `AI_RAG_MAX_RESULTS`. With knowledge memory enabled, only passages at
- * least `memory.knowledge.similarityThreshold` similar (0.7 by default), as on
- * its automation runs. Without it, the agent declared sources and nothing about
- * tuning: the model is handed the closest passages and cites what it uses.
+ * How much a chat turn retrieves: `AI_RAG_MAX_RESULTS` passages. With knowledge
+ * memory enabled, only passages at least `AI_RAG_SIMILARITY` similar, as on its
+ * automation runs. Without it, the agent declared sources and nothing more: the
+ * model is handed the closest passages and cites what it uses.
  */
 const retrievalLimits = (agent: Agent) => {
-  const memory = agent.memory?.knowledge
+  const rag = resolveRagConfig(process.env, '')
   return {
-    maxResults: memory?.retrievalLimit ?? resolveRagConfig(process.env, '').maxResults,
-    minSimilarity:
-      memory?.similarityThreshold ?? (memory?.enabled === true ? KNOWLEDGE_MEMORY_THRESHOLD : 0),
+    maxResults: rag.maxResults,
+    minSimilarity: agent.memory?.knowledge?.enabled === true ? rag.similarity : 0,
   }
 }
 

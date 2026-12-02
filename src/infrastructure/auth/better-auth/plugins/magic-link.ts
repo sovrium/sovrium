@@ -7,7 +7,8 @@
 
 import { magicLink } from 'better-auth/plugins'
 import { hasStrategy } from '@/domain/models/app/auth'
-import { magicLinkExpirationMinutes } from '@/domain/models/app/auth/magic-link-lifetime-service'
+import { emailDomainAllowed } from '@/domain/models/app/auth/allowed-email-domains-service'
+import { MAGIC_LINK_LIFETIME_MINUTES } from '@/domain/models/app/auth/magic-link-lifetime-service'
 import { isMagicLinkSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
 import { runAuthTaskInBackground } from '../auth-background-tasks'
 import type { Auth } from '@/domain/models/app/auth'
@@ -66,8 +67,8 @@ export const linkSender =
   }
 
 /**
- * Build magic link plugin if enabled in auth configuration. The link lives as
- * long as the strategy's `expirationMinutes` (15 by default); the plugin reads
+ * Build magic link plugin if enabled in auth configuration. The link lives 15
+ * minutes on every app ({@link MAGIC_LINK_LIFETIME_MINUTES}); the plugin reads
  * its lifetime in seconds.
  *
  * Sign-up by link follows the strategy's own `allowSignUp`, then
@@ -77,14 +78,18 @@ export const linkSender =
  */
 export const buildMagicLinkPlugin = (sendMagicLink: LinkMailer, authConfig?: Auth) => {
   const signUpOpen = isMagicLinkSignUpOpen(authConfig)
+  // An address outside `allowedEmailDomains` is sent no link: the request is
+  // answered as for an unknown address, and nothing is mailed.
+  const sendIfAllowed: LinkMailer = (data) =>
+    emailDomainAllowed(authConfig, data.user.email) ? sendMagicLink(data) : Promise.resolve()
   return hasStrategy(authConfig, 'magicLink')
     ? [
         magicLink({
-          sendMagicLink: linkSender(sendMagicLink, signUpOpen),
+          sendMagicLink: linkSender(sendIfAllowed, signUpOpen),
           disableSignUp: !signUpOpen,
           // The database keeps a hash of the link's token, never the token.
           storeToken: 'hashed',
-          expiresIn: magicLinkExpirationMinutes(authConfig) * 60,
+          expiresIn: MAGIC_LINK_LIFETIME_MINUTES * 60,
         }),
       ]
     : []

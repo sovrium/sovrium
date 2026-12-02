@@ -20,6 +20,7 @@
 
 import { objectNodes } from '@/domain/kernel/config-parsing/config-node-walk'
 import { arrayOf, isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { propsInEveryLanguage } from './component-i18n-service'
 import {
   inlineSvgPathRefusal,
   isLiteralPublicSvgPath,
@@ -39,20 +40,22 @@ import {
  * A node drawing `inlineSvg` writes one file into the page and names nothing
  * else: `props.src`, `props.srcDark` and `props.srcset` would each be a second
  * file with no element left to show it, and silently losing one is the failure.
+ * A language's own `props` are read too.
  */
 export function inlineSvgSourceViolations(
   nodes: readonly Record<string, unknown>[],
   label: string
 ): readonly string[] {
   return nodes.flatMap((node) => {
-    const { inlineSvg, props } = node
-    if (typeof inlineSvg !== 'string' || !isRecord(props)) return []
-    return ['src', 'srcDark', 'srcset']
-      .filter((key) => props[key] !== undefined)
-      .map(
-        (key) =>
-          `${label}: an image names one file: inlineSvg "${inlineSvg}" cannot sit beside props.${key}. Keep inlineSvg to draw the file in the page's colours, or props.${key} for an <img>.`
-      )
+    const { inlineSvg } = node
+    if (typeof inlineSvg !== 'string') return []
+    const keys = propsInEveryLanguage(node).flatMap((props) =>
+      ['src', 'srcDark', 'srcset'].filter((key) => props[key] !== undefined)
+    )
+    return [...new Set(keys)].map(
+      (key) =>
+        `${label}: an image names one file: inlineSvg "${inlineSvg}" cannot sit beside props.${key}. Keep inlineSvg to draw the file in the page's colours, or props.${key} for an <img>.`
+    )
   })
 }
 

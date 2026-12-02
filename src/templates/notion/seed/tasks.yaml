@@ -1,0 +1,246 @@
+# Eighteen tasks across the four projects, due relative to the day you seed.
+# The website refresh has five, two of them done, so its progress reads 40 %
+# until the next one moves to Done. The open ones are planned in the sprints:
+# Sprint 41 ended yesterday with the beta recruiting still open, Sprint 42 runs
+# now, Sprint 43 holds the onboarding emails. The welcome email is a part of
+# the email outline, and the hero illustration waits on the homepage copy.
+records:
+  - key: t01
+    fields:
+      {
+        title: 'Draft homepage copy',
+        status: 'In progress',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today+2d}}',
+        priority: 'High',
+        project: '@projects.website',
+        tags: ['Copy', 'Website'],
+        estimate_hours: 6,
+        sprint: '@sprints.s42',
+      }
+  - key: t02
+    fields:
+      {
+        title: 'Pick the hero illustration',
+        status: 'To do',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today+5d}}',
+        priority: 'Medium',
+        project: '@projects.website',
+        tags: ['Design', 'Website'],
+        estimate_hours: 3,
+        blocked_by: '@tasks.t01',
+        sprint: '@sprints.s42',
+      }
+  - key: t03
+    fields:
+      {
+        title: 'Rewrite the pricing table',
+        status: 'To do',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today+9d}}',
+        priority: 'High',
+        project: '@projects.website',
+        tags: ['Copy', 'Website'],
+        estimate_hours: 4,
+        sprint: '@sprints.s42',
+      }
+  - key: t04
+    fields:
+      {
+        title: 'List the pages to redirect',
+        status: 'Done',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today-6d}}',
+        priority: 'Medium',
+        project: '@projects.website',
+        tags: ['Website'],
+        estimate_hours: 2,
+        sprint: '@sprints.s41',
+        completed_at: '{{today-6d 17:00}}',
+      }
+  - key: t05
+    fields:
+      {
+        title: 'Audit the current homepage',
+        status: 'Done',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today-10d}}',
+        priority: 'Low',
+        project: '@projects.website',
+        tags: ['Research', 'Website'],
+        estimate_hours: 3,
+        sprint: '@sprints.s41',
+        completed_at: '{{today-10d 17:00}}',
+      }
+  - key: t06
+    fields:
+      {
+        title: 'Outline the five emails',
+        status: 'To do',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today+24d}}',
+        priority: 'Medium',
+        project: '@projects.onboarding',
+        tags: ['Email', 'Copy'],
+        estimate_hours: 4,
+        sprint: '@sprints.s43',
+      }
+  - key: t07
+    fields:
+      {
+        title: 'Choose the sending tool',
+        status: 'To do',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today+27d}}',
+        priority: 'Medium',
+        project: '@projects.onboarding',
+        tags: ['Email', 'Engineering'],
+        estimate_hours: 2,
+        sprint: '@sprints.s43',
+      }
+  - key: t08
+    fields:
+      {
+        title: 'Write the welcome email',
+        status: 'To do',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today+31d}}',
+        priority: 'High',
+        project: '@projects.onboarding',
+        tags: ['Email', 'Copy'],
+        estimate_hours: 3,
+        parent_task: '@tasks.t06',
+        sprint: '@sprints.s43',
+      }
+  - key: t09
+    fields:
+      {
+        title: 'Collect first-week questions from support',
+        status: 'In progress',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today+4d}}',
+        priority: 'Low',
+        project: '@projects.onboarding',
+        tags: ['Research'],
+        estimate_hours: 5,
+        sprint: '@sprints.s42',
+      }
+  - key: t10
+    fields:
+      {
+        title: 'Freeze the beta feature list',
+        status: 'Done',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today-20d}}',
+        priority: 'Medium',
+        project: '@projects.mobile',
+        tags: ['Engineering'],
+        estimate_hours: 2,
+        sprint: '@sprints.s41',
+        completed_at: '{{today-20d 17:00}}',
+      }
+  - key: t11
+    fields:
+      {
+        title: 'Recruit ten beta testers',
+        status: 'To do',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today+30d}}',
+        priority: 'Low',
+        project: '@projects.mobile',
+        tags: ['Research'],
+        estimate_hours: 6,
+        blocked: true,
+        sprint: '@sprints.s41',
+      }
+  - key: t12
+    fields:
+      {
+        title: 'Fix sign-in on small screens',
+        status: 'In progress',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today+25d}}',
+        priority: 'Medium',
+        project: '@projects.mobile',
+        tags: ['Engineering'],
+        estimate_hours: 8,
+      }
+  - key: t13
+    fields:
+      {
+        title: 'Write the interview guide',
+        status: 'Done',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today-40d}}',
+        priority: 'Medium',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 3,
+        completed_at: '{{today-40d 17:00}}',
+      }
+  - key: t14
+    fields:
+      {
+        title: 'Book eight interviews',
+        status: 'Done',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today-35d}}',
+        priority: 'High',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 2,
+        completed_at: '{{today-35d 17:00}}',
+      }
+  - key: t15
+    fields:
+      {
+        title: 'Run the interviews',
+        status: 'Done',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today-20d}}',
+        priority: 'High',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 12,
+        completed_at: '{{today-20d 17:00}}',
+      }
+  - key: t16
+    fields:
+      {
+        title: 'Share the findings',
+        status: 'Done',
+        assignee: '@user:leo.marchetti@larkspur.example',
+        due_date: '{{today-12d}}',
+        priority: 'Medium',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 4,
+        completed_at: '{{today-12d 17:00}}',
+      }
+  - key: t17
+    fields:
+      {
+        title: 'Tag the interview notes',
+        status: 'Done',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today-15d}}',
+        priority: 'Low',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 3,
+        completed_at: '{{today-15d 17:00}}',
+      }
+  - key: t18
+    fields:
+      {
+        title: 'Archive the recordings',
+        status: 'Done',
+        assignee: '@user:ama.owusu@larkspur.example',
+        due_date: '{{today-10d}}',
+        priority: 'Low',
+        project: '@projects.research',
+        tags: ['Research'],
+        estimate_hours: 1,
+        completed_at: '{{today-10d 17:00}}',
+      }

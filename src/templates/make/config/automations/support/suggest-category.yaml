@@ -1,0 +1,74 @@
+# A request filed under Other is the one the fallback route leaves to sort
+# by hand. This workflow asks the AI model which of the three categories it
+# belongs to, from its subject, and writes the answer beside the request as
+# its Suggested category: a first guess for whoever sorts it. It never
+# changes the category itself.
+#
+# The AI step runs only once the operator has chosen a provider
+# (`AI_PROVIDER`, with `AI_MODEL`). Until then the run takes the other path
+# and ends as a success with nothing suggested, so no request ever fails for
+# want of an AI. An answer that is not one of the three categories is left
+# out too.
+name: suggest-category
+label: Request in Other → suggested category
+description: Ask the AI model which category a request filed under Other belongs to, and keep its answer beside it. Needs AI_PROVIDER and AI_MODEL.
+enabled: true
+trigger:
+  type: record
+  table: requests
+  events: [create]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.category}}'
+        operator: equals
+        value: Other
+actions:
+  - name: withAi
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: AI provider set
+          condition:
+            conditions:
+              - field: $env.AI_PROVIDER
+                operator: isNotEmpty
+          actions:
+            - name: suggest
+              type: ai
+              operator: generate
+              props:
+                prompt: |
+                  A courier's support desk files each request under one of three categories:
+                  Delivery (where a parcel is, a missed or late delivery, a wrong address),
+                  Billing (a charge, an invoice, a refund) or Account (signing in, contact details).
+                  Answer with the one category this request belongs to, as a single word, and
+                  nothing else.
+
+                  Subject: {{trigger.data.record.subject}}
+            - name: keepSuggestion
+              type: path
+              operator: branch
+              props:
+                mode: first-match
+                paths:
+                  - name: One of the three
+                    condition:
+                      conditions:
+                        - field: '{{trim suggest.text}}'
+                          operator: in
+                          value: [Delivery, Billing, Account]
+                    actions:
+                      - name: saveSuggestion
+                        type: record
+                        operator: update
+                        props:
+                          table: requests
+                          id: '{{trigger.data.record.id}}'
+                          data:
+                            suggested_category: '{{trim suggest.text}}'
+                  - name: Anything else
+                    actions: []
+        - name: No AI provider
+          actions: []

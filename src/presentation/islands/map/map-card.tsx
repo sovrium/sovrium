@@ -19,6 +19,12 @@ import type { MapItem } from './map-types'
 
 /** The card's actions: base-nova's outline `sm` button. */
 const BUTTON = computePartButtonClasses({ variant: 'outline', size: 'sm' })
+/** Its anatomy, as shadcn's `Button` names it. */
+const BUTTON_PARTS = {
+  'data-slot': 'button',
+  'data-size': 'sm',
+  'data-variant': 'outline',
+} as const
 
 /** The pin card: the popover surface, held in the frame's corner. */
 const CARD = `absolute top-3 right-3 ${computePopoverContentClasses()}`
@@ -61,8 +67,7 @@ export function MapCard({
         {canOpen && (
           <button
             type="button"
-            data-slot="button"
-            data-variant="outline"
+            {...BUTTON_PARTS}
             className={BUTTON}
             onClick={onOpen}
           >
@@ -71,8 +76,7 @@ export function MapCard({
         )}
         <button
           type="button"
-          data-slot="button"
-          data-variant="outline"
+          {...BUTTON_PARTS}
           className={BUTTON}
           onClick={onClose}
         >

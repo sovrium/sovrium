@@ -5,14 +5,19 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Cause, Effect, Exit } from 'effect'
+import { Cause, Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
+import {
+  InProcessDepths,
+  type SelfCallDepths,
+} from '@/application/ports/services/app-self-dispatch'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import {
   INTERRUPTED_RUN_ERROR,
   RUN_DEFECT_ERROR,
 } from '@/domain/models/app/automations/automation-run-outcome-service'
+import { isFormTriggerOn } from '@/domain/models/app/automations/form-opening-service'
 import { firstMatchingTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { dispatchAutomationOnce } from './dispatch-automation-trigger'
@@ -71,6 +76,12 @@ export interface TriggerFormSubmissionInput {
   readonly linkedRecord?: { readonly table: string; readonly id: string } | null
   /** Submitter context surfaced at `{{trigger.data.meta.<member>}}`. */
   readonly meta: FormSubmitterMeta
+  /**
+   * The language the submission was made in, as its declared locale (`fr-FR`),
+   * surfaced at `{{trigger.data.meta.language}}`; `''` in an app that declares
+   * no languages.
+   */
+  readonly language: string
   /** The user who submitted the form (null for public/guest submissions). */
   readonly userId?: string
 }
@@ -98,7 +109,10 @@ const findMatchingFormAutomations = (
 }> =>
   (app.automations ?? []).flatMap((automation) => {
     if (!isAutomationOperationallyEnabled(automation, pausedNames)) return []
-    const trigger = firstMatchingTrigger(automation, 'form', (entry) => entry.form === formName)
+    // A trigger on the form's opening (`event: opened`) never runs on a submission.
+    const trigger = firstMatchingTrigger(automation, 'form', (entry) =>
+      isFormTriggerOn(entry, formName, 'submitted')
+    )
     return trigger === undefined ? [] : [{ automation, trigger }]
   })
 
@@ -117,7 +131,7 @@ const findMatchingFormAutomations = (
  * fields.
  */
 const buildFormTriggerData = (input: TriggerFormSubmissionInput): TriggerData => {
-  const { formName, submissionData, submissionId, formId, linkedRecord, meta } = input
+  const { formName, submissionData, submissionId, formId, linkedRecord, meta, language } = input
   // Envelope additions surface at `{{trigger.data.<key>}}` because
   // `buildAutomationContext` flattens every TriggerData key alongside the
   // body. Using a structural cast (TriggerData has no first-class fields
@@ -130,7 +144,7 @@ const buildFormTriggerData = (input: TriggerFormSubmissionInput): TriggerData =>
     submissionId,
     formId,
     linkedRecord: linkedRecordValue,
-    meta,
+    meta: { ...meta, language },
   }
   return envelope as TriggerData
 }
@@ -200,7 +214,8 @@ const advanceLedgerStatus = (
  */
 const runFormAutomationsThenSettle = (
   input: TriggerFormSubmissionInput,
-  matching: ReturnType<typeof findMatchingFormAutomations>
+  matching: ReturnType<typeof findMatchingFormAutomations>,
+  depths: SelfCallDepths | undefined
 ): Effect.Effect<void, never, ExecuteAutomationRunRequirements | FormSubmissionRepository> =>
   Effect.gen(function* () {
     const { app, userId, submissionId } = input
@@ -211,20 +226,18 @@ const runFormAutomationsThenSettle = (
     const results = yield* Effect.forEach(
       matching,
       ({ automation, trigger }) =>
-        dispatchAutomationOnce({ automation, trigger, app, triggerData, userId }),
+        dispatchAutomationOnce({ automation, trigger, app, triggerData, userId, ...depths }),
       { concurrency: 1 }
     )
     const outcome = collapseToLedgerOutcome(results)
     yield* advanceLedgerStatus(submissionId, outcome.status, outcome.reason)
   }).pipe(
-    Effect.onExit((exit) =>
-      Exit.isSuccess(exit)
-        ? Effect.void
-        : advanceLedgerStatus(
-            input.submissionId,
-            'failed',
-            Cause.hasInterruptsOnly(exit.cause) ? INTERRUPTED_RUN_ERROR : RUN_DEFECT_ERROR
-          )
+    Effect.onError((cause) =>
+      advanceLedgerStatus(
+        input.submissionId,
+        'failed',
+        Cause.hasInterruptsOnly(cause) ? INTERRUPTED_RUN_ERROR : RUN_DEFECT_ERROR
+      )
     ),
     Effect.catchCause((cause) =>
       Effect.sync(() => {
@@ -274,7 +287,12 @@ export const triggerFormSubmissionAutomations = (
 
     yield* advanceLedgerStatus(submissionId, 'processing')
     const bridge = yield* AutomationFiberBridge
-    yield* Effect.forkDetach(bridge.trackBackground(runFormAutomationsThenSettle(input, matching)))
+    // Read while the request is handled, passed in: a form a request the app sent
+    // to itself submitted starts its runs at the asking run's depths.
+    const depths = yield* InProcessDepths
+    yield* Effect.forkDetach(
+      bridge.trackBackground(runFormAutomationsThenSettle(input, matching, depths))
+    )
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.sync(() => {

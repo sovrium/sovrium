@@ -1,0 +1,46 @@
+# One parcel opened in place: its tracking number, the request it came from,
+# its status, and what the carrier and the depot last said of it. Two actions
+# ask outside: the depot system where it is, and the carrier to try its
+# delivery again. A toast cannot quote the run, so each says what the person
+# did and where the outcome lands: every chase writes Last chase and Chase
+# result, and every redelivery Last redelivery request and Redelivery result,
+# whether the service answered, failed or is not set up yet.
+type: sheet
+id: parcels-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: parcels
+title: $record.tracking
+actions:
+  # A toast cannot tell how the run ended (the trigger answers 200 even for a
+  # run that failed), so it says what the person did and where to read the
+  # outcome: the run writes Last chase and "Not answered" before it asks, and
+  # replaces that with the depot's answer, or writes "Not asked" and why.
+  - label: Chase with the depot
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/chase-parcel/trigger
+      body: { tracking: $record.tracking }
+      onSuccess:
+        type: toast
+        message: 'Chase requested. Last chase shows when it ran, and Chase result what the depot said, or why it was not asked or not answered.'
+      onError:
+        type: toast
+        variant: error
+        message: The chase was not started. Try again in a moment.
+  # Ticks Redelivery wanted; the redeliver-parcel workflow takes it from there.
+  - label: Ask the carrier to redeliver
+    action:
+      type: fetch
+      method: PATCH
+      url: /api/tables/parcels/records/$record.id
+      body: { fields: { redelivery_wanted: true } }
+      onSuccess:
+        type: toast
+        message: 'Redelivery requested. In a moment, reopen the parcel: Last redelivery request shows when it was handled, and Redelivery result what the carrier said, or why it was not asked or not answered.'
+      onError:
+        type: toast
+        variant: error
+        message: The redelivery was not requested. Try again in a moment.

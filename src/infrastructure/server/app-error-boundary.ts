@@ -15,6 +15,8 @@
  */
 
 import { HTTPException } from 'hono/http-exception'
+import { isAnsweredRollback } from '@/domain/errors/answered-before-commit-error'
+import { isReleasedBodyFailure } from '@/domain/errors/request-body-released-error'
 import { requestedPath } from '@/domain/kernel/url/requested-path'
 import { internalErrorLogSuffix } from '@/infrastructure/logging/internal-error-report'
 import { logError } from '@/infrastructure/logging/logger'
@@ -83,6 +85,11 @@ export const attachErrorBoundary = (
           : c.html(await renderNotFoundPage(app, undefined, requestedPath(c.req.url)), 404)
       )
       .onError(async (error, c) => {
+        // A body let go once its request was decided: the caller has its answer
+        // (the cut, logged and reported once), and this one is never sent.
+        if (isReleasedBodyFailure(error)) return c.body(null, 503)
+        // A write stopped because a deadline answered in its place: logged once where it stopped.
+        if (isAnsweredRollback(error)) return c.body(null, 504)
         reportRequestFailure(c.req.raw, error)
 
         // An `HTTPException` carries its OWN status (and, when the raiser supplied

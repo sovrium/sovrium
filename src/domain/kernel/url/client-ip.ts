@@ -6,50 +6,135 @@
  */
 
 import { blankToUndefined } from '@/domain/kernel/config-parsing/blank-text'
+import { isIpv4Mapped, mappedIpv4Of, parseIpv6Groups } from '@/domain/kernel/url/rate-limit-key'
 
 /**
- * Client-IP resolution — the single rule every rate limiter, spam guard and
- * abuse counter keys on.
+ * The client's address: the one rule every per-address limit, address rule and
+ * stored address reads, through `presentation/api/middleware/client-ip.ts`.
  *
- * The whole point of this module is that an address a caller can choose is
- * worthless as a rate-limit key. Reverse proxies **append** to
- * `X-Forwarded-For`, so a header the client sent arrives as the LEFT of the
- * chain and whatever our own proxy observed arrives at the RIGHT. Reading from
- * the left therefore hands the caller a fresh bucket per request; reading from
- * the right, counted by the number of proxies the operator declared, is the
- * only part of the chain an attacker cannot write.
+ * Bound straight to a port, the client is whoever opened the connection (the
+ * direct peer) and no forwarding header is read. Behind a reverse proxy every
+ * connection comes from the proxy, and the client's address travels in a
+ * header the proxy writes. The operator declares how many proxies stand in
+ * front (`TRUSTED_PROXY_HOPS`) and, optionally, the one header the proxy writes
+ * the client's address into (`TRUSTED_CLIENT_IP_HEADER`):
  *
- * Kept pure and dependency-free on purpose: it is reachable from the domain,
- * application, infrastructure and presentation layers alike, which is what lets
- * every call site share one rule instead of re-deriving it (six near-copies of
- * this logic existed before — auth, forms, comments, webhooks, analytics and the
- * session middleware — and every one of them read the forgeable end).
+ * | hops    | header named | the client's address                                                 |
+ * | ------- | ------------ | -------------------------------------------------------------------- |
+ * | 0       | no           | the direct peer; every forwarding header is ignored                   |
+ * | n >= 1  | no           | the `X-Forwarded-For` entry n from the right, when it is an address;  |
+ * |         |              | the direct peer when it is not, or when the chain is shorter than n   |
+ * | n >= 1  | `H`          | `H`'s single address; the direct peer when `H` holds none             |
+ *
+ * Proxies append to `X-Forwarded-For`, so the entry n from the right is the one
+ * the operator's own proxy wrote. A single-value header is believed only when
+ * the operator names it, and naming it replaces the chain. `Forwarded`
+ * (RFC 7239) is never read for the address.
+ *
+ * Two readings come out of one request: the CLIENT ADDRESS (the vouched
+ * address, else the direct peer, else {@link CLIENT_IP_FALLBACK}), which every
+ * limit and stored address uses; and the VOUCHED ADDRESS (the address a
+ * declared proxy supplied, else none), which a comparison against a stored
+ * address and the form country gate use.
+ *
+ * Kept pure: it is reachable from every layer, and the header names live here
+ * so the few modules that strip or forward forwarding headers take them from
+ * one place.
  */
 
 /**
- * Last-resort key when neither a trusted header nor a transport peer is
+ * Last-resort key when neither a vouched address nor a transport peer is
  * available. A constant is correct here: an unkeyable request must land in
  * SOME bucket, and sharing one is safer than skipping the limiter.
  */
 export const CLIENT_IP_FALLBACK = '127.0.0.1'
 
-export interface ClientIpInput {
-  /** Raw `X-Forwarded-For` header, if present. */
-  readonly forwardedFor: string | undefined
-  /** Raw `X-Real-IP` header (nginx / Caddy), if present. */
-  readonly realIp: string | undefined
-  /** Raw `CF-Connecting-IP` header (Cloudflare), if present. */
-  readonly cfConnectingIp: string | undefined
-  /** Peer address of the TCP connection, from the server adapter. */
-  readonly socketPeer: string | undefined
-  /** Number of reverse proxies the operator declared (`TRUSTED_PROXY_HOPS`). */
+/** The chain proxies append the address they saw to. */
+const FORWARDED_FOR = 'x-forwarded-for'
+/** RFC 7239's structured header: never read for the address, still a sign of a proxy. */
+const FORWARDED = 'forwarded'
+/** The single-value header nginx and Scalingo write. */
+const REAL_IP = 'x-real-ip'
+/** The single-value header Cloudflare writes. */
+const CF_CONNECTING_IP = 'cf-connecting-ip'
+
+/** The longest value an address may be, written with brackets and a port. */
+const MAX_ADDRESS_LENGTH = 64
+/** The longest named-header value judged at all. */
+const MAX_NAMED_HEADER_LENGTH = 256
+
+/** Reads one request header by name, case-insensitively; `undefined` when absent. */
+export type HeaderReader = (name: string) => string | undefined
+
+/** The operator's declarations, decoded once per process. */
+export interface ClientAddressSettings {
+  /** `TRUSTED_PROXY_HOPS`: how many proxies stand in front of the server. */
   readonly trustedProxyHops: number
+  /** `TRUSTED_CLIENT_IP_HEADER`, as the operator wrote it, or `undefined` when unset. */
+  readonly clientIpHeader: string | undefined
+}
+
+/** The two readings of one request. */
+export interface ClientAddressReading {
+  /** The vouched address, else the direct peer, else {@link CLIENT_IP_FALLBACK}. */
+  readonly clientAddress: string
+  /** The address a declared proxy supplied, or `undefined` when none did. */
+  readonly vouchedAddress: string | undefined
+}
+
+const IPV4_PART = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)'
+const IPV4_TEXT = `${IPV4_PART}(?:\\.${IPV4_PART}){3}`
+const IPV4 = new RegExp(`^${IPV4_TEXT}$`)
+const IPV4_WITH_PORT = new RegExp(`^(${IPV4_TEXT}):(\\d{1,5})$`)
+const BRACKETED = /^\[([^\]]*)\](?::(\d{1,5}))?$/
+/** The highest TCP port. */
+const MAX_PORT = 65_535
+const SURROUNDING_BLANKS = /^[ \t]+|[ \t]+$/g
+
+/** Whether a port written after an address is one (absent counts: no port was written). */
+const isPort = (digits: string | undefined): boolean =>
+  digits === undefined || Number(digits) <= MAX_PORT
+
+/**
+ * An IPv6 address written back lower-cased, an IPv4-mapped one as the IPv4
+ * address it carries, or `undefined` when the text is not one. A zone id is
+ * not an address; an embedded IPv4 tail must be strict dotted decimal.
+ */
+const ipv6Address = (text: string): string | undefined => {
+  if (!text.includes(':') || text.includes('%')) return undefined
+  const lower = text.toLowerCase()
+  if (lower.includes('.') && !IPV4.test(lower.slice(lower.lastIndexOf(':') + 1))) return undefined
+  const groups = parseIpv6Groups(lower)
+  if (groups === undefined) return undefined
+  return isIpv4Mapped(groups) ? mappedIpv4Of(groups) : lower
 }
 
 /**
- * Split an `X-Forwarded-For` value into its hops, left (furthest / least
- * trustworthy) to right (nearest / written by our own infrastructure).
- * Blank entries are dropped so `"a, , b"` cannot shift the index.
+ * The address a forwarded value carries, or `undefined` when it is not one.
+ *
+ * After trimming spaces and tabs: an IPv4 address in strict dotted decimal (no
+ * leading zero), or an IPv6 address (lower-cased; an IPv4-mapped one is the
+ * IPv4 address it carries). A port (0 to 65535) is dropped (`198.51.100.7:51234`,
+ * `[2001:db8::7]:443`); a larger number makes the value no address and brackets are removed. A zone id, a host name,
+ * `unknown`, `_hidden`, an empty value and anything over 64 characters are not
+ * addresses.
+ */
+export const toClientAddress = (value: string | undefined): string | undefined => {
+  if (value === undefined) return undefined
+  const trimmed = value.replace(SURROUNDING_BLANKS, '')
+  if (trimmed === '' || trimmed.length > MAX_ADDRESS_LENGTH) return undefined
+  if (IPV4.test(trimmed)) return trimmed
+  const withPort = IPV4_WITH_PORT.exec(trimmed)
+  if (withPort !== null) return isPort(withPort[2]) ? withPort[1] : undefined
+  const bracketed = BRACKETED.exec(trimmed)
+  if (bracketed === null) return ipv6Address(trimmed)
+  return isPort(bracketed[2]) ? ipv6Address(bracketed[1] ?? '') : undefined
+}
+
+/**
+ * Split an `X-Forwarded-For` value into its entries, left (furthest) to right
+ * (nearest, written by the operator's own proxy). Blank entries are dropped so
+ * `"a, , b"` cannot shift the index.
  */
 export const parseForwardedForChain = (header: string | undefined): readonly string[] =>
   header === undefined
@@ -59,88 +144,156 @@ export const parseForwardedForChain = (header: string | undefined): readonly str
         .map((entry) => entry.trim())
         .filter((entry) => entry !== '')
 
+/** The address the named header holds, when it holds exactly one. */
+const namedHeaderAddress = (value: string | undefined): string | undefined =>
+  value === undefined || value.length > MAX_NAMED_HEADER_LENGTH ? undefined : toClientAddress(value)
+
 /**
- * The address a forwarding header may be believed to carry, or `undefined` when
- * none may be.
- *
- * - `trustedProxyHops === 0` — no proxy is declared, so NO forwarding header is
- *   believed at all. This is the zero-config default.
- * - `trustedProxyHops >= 1` — a proxy is declared. The HOP-COUNTED
- *   `X-Forwarded-For` chain is read first, right-to-left at
- *   `chain[length - hops]`. Only when that yields nothing do the single-valued
- *   headers (`CF-Connecting-IP`, then `X-Real-IP`) apply.
- *
- * WHY THE CHAIN WINS, and why the single-value headers do not out-rank it.
- *
- * Returning `CF-Connecting-IP`, then `X-Real-IP`, unconditionally and AHEAD of
- * the chain is tempting — "a client cannot append to them the way it can to a
- * list" — but that reasoning conflates *appending* with *setting*. Both are
- * ordinary request headers: nothing strips them, and `TRUSTED_PROXY_HOPS` is
- * read as "some proxy exists", never as "this header came from it". So a
- * caller behind the documented Caddy deployment could simply SEND its own
- * `X-Real-IP` and shout over the chain — picking a fresh rate-limit bucket per
- * request on every limiter that keys on this value. It would not need to forge
- * the chain, only to out-rank it.
- *
- * `TRUSTED_PROXY_HOPS` is a depth, and depth is a property of the CHAIN alone:
- * it is the one header shape whose trustworthiness the operator has actually
- * parameterised, and `chain[length - hops]` is the entry the operator's own
- * proxy appended — the one position a caller cannot write. The single-valued
- * headers carry no depth information at all, so they can only be believed when
- * the declared signal is absent: a proxy that sets `X-Real-IP` without
- * appending to `X-Forwarded-For` (some nginx configurations) still works, but
- * it can no longer override a chain that IS present.
- *
- * A chain shorter than the declared hop count yields `undefined` rather than
- * reaching further left: the request did not arrive through the expected
- * proxies (misconfiguration, or a caller sending its own header straight to a
- * direct-bound port), so there is nothing there worth trusting.
- *
- * Exposed separately from {@link resolveClientIp} for the callers that must
- * distinguish "a proxy vouched for this address" from "this is merely who
- * connected" — see the session-binding note in the auth middleware.
+ * The address a declared proxy supplied, or `undefined` when none did: no proxy
+ * declared, a chain shorter than the hops, the selected entry or the named
+ * header not an address.
  */
-export const resolveTrustedForwardedIp = (input: {
-  readonly forwardedFor: string | undefined
-  readonly realIp: string | undefined
-  readonly cfConnectingIp: string | undefined
-  readonly trustedProxyHops: number
-}): string | undefined => {
-  if (input.trustedProxyHops <= 0) return undefined
+export const resolveVouchedAddress = (
+  header: HeaderReader,
+  settings: ClientAddressSettings
+): string | undefined => {
+  if (settings.trustedProxyHops <= 0) return undefined
+  if (settings.clientIpHeader !== undefined) {
+    return namedHeaderAddress(header(settings.clientIpHeader))
+  }
+  const chain = parseForwardedForChain(header(FORWARDED_FOR))
+  return toClientAddress(chain[chain.length - settings.trustedProxyHops])
+}
 
-  const chain = parseForwardedForChain(input.forwardedFor)
-  const hopCounted = chain[chain.length - input.trustedProxyHops]
-  if (hopCounted !== undefined) return hopCounted
+/** The direct peer as an address, kept as given when it does not parse as one. */
+const peerAddress = (socketPeer: string | undefined): string | undefined =>
+  toClientAddress(socketPeer) ?? blankToUndefined(socketPeer)
 
-  const cloudflare = blankToUndefined(input.cfConnectingIp)
-  if (cloudflare !== undefined) return cloudflare
+/** Both readings of one request: the client address and the vouched address. */
+export const resolveClientAddress = (
+  header: HeaderReader,
+  socketPeer: string | undefined,
+  settings: ClientAddressSettings
+): ClientAddressReading => {
+  const vouchedAddress = resolveVouchedAddress(header, settings)
+  return {
+    clientAddress: vouchedAddress ?? peerAddress(socketPeer) ?? CLIENT_IP_FALLBACK,
+    vouchedAddress,
+  }
+}
 
-  return blankToUndefined(input.realIp)
+/** Whether the request carries `name` with a non-blank value. */
+const carries = (header: HeaderReader, name: string): boolean =>
+  blankToUndefined(header(name)) !== undefined
+
+/**
+ * Whether the request came through a proxy the operator did not declare: no
+ * hops declared, and a forwarding header present (`X-Forwarded-For`,
+ * `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`, or the named header).
+ */
+export const carriesUndeclaredForwarding = (
+  header: HeaderReader,
+  settings: ClientAddressSettings
+): boolean =>
+  settings.trustedProxyHops <= 0 &&
+  [FORWARDED_FOR, FORWARDED, REAL_IP, CF_CONNECTING_IP, settings.clientIpHeader].some(
+    (name) => name !== undefined && carries(header, name)
+  )
+
+/**
+ * The address a form's country rule may read, or `undefined` when none may.
+ * With no proxy declared: the direct peer, unless a forwarding header says a
+ * proxy stands in front undeclared. Behind a declared proxy: only the vouched
+ * address, since the direct peer is then the proxy.
+ */
+export const resolveCountryGateAddress = (
+  header: HeaderReader,
+  socketPeer: string | undefined,
+  settings: ClientAddressSettings
+): string | undefined => {
+  if (settings.trustedProxyHops >= 1) return resolveVouchedAddress(header, settings)
+  if (carriesUndeclaredForwarding(header, settings)) return undefined
+  return resolveClientAddress(header, socketPeer, settings).clientAddress
+}
+
+/** Something the operator should hear about, once, from the request that showed it. */
+export type ClientAddressNotice =
+  | { readonly kind: 'undeclared-proxy' }
+  | {
+      readonly kind: 'short-chain'
+      readonly header: 'CF-Connecting-IP' | 'X-Real-IP'
+      readonly hops: number
+    }
+  | { readonly kind: 'no-named-address'; readonly header: string }
+
+/**
+ * The notice this request calls for, if any:
+ * - `undeclared-proxy`: no hops declared, and the request carries
+ *   `X-Forwarded-For`, `Forwarded`, `X-Real-IP` or `CF-Connecting-IP`;
+ * - `short-chain`: hops declared, no header named, a chain shorter than the
+ *   hops, and the request carries `CF-Connecting-IP` or `X-Real-IP` (the first
+ *   present, in that order);
+ * - `no-named-address`: a header named, and the request carries no single
+ *   address in it.
+ */
+export const clientAddressNoticeOf = (
+  header: HeaderReader,
+  settings: ClientAddressSettings
+): ClientAddressNotice | undefined => {
+  const { trustedProxyHops: hops, clientIpHeader } = settings
+  if (hops <= 0) {
+    return carriesUndeclaredForwarding(header, { trustedProxyHops: 0, clientIpHeader: undefined })
+      ? { kind: 'undeclared-proxy' }
+      : undefined
+  }
+  if (clientIpHeader !== undefined) {
+    return namedHeaderAddress(header(clientIpHeader)) === undefined
+      ? { kind: 'no-named-address', header: clientIpHeader }
+      : undefined
+  }
+  if (parseForwardedForChain(header(FORWARDED_FOR)).length >= hops) return undefined
+  if (carries(header, CF_CONNECTING_IP)) {
+    return { kind: 'short-chain', header: 'CF-Connecting-IP', hops }
+  }
+  if (carries(header, REAL_IP)) return { kind: 'short-chain', header: 'X-Real-IP', hops }
+  return undefined
 }
 
 /**
- * Resolve the address to key abuse controls on.
- *
- * A trusted forwarding header if one exists, otherwise the transport peer,
- * otherwise the constant fallback. Always yields a usable key so a limiter can
- * never be skipped for want of an address.
+ * Whether `name` is a header that carries a client's address or a forwarded
+ * host or scheme: the four forwarding headers, every `X-Forwarded-*`, and the
+ * named header. A request the server makes to itself carries none of them.
  */
-export const resolveClientIp = (input: ClientIpInput): string =>
-  resolveTrustedForwardedIp(input) ?? blankToUndefined(input.socketPeer) ?? CLIENT_IP_FALLBACK
+export const isForwardingHeaderName = (
+  name: string,
+  clientIpHeader: string | undefined
+): boolean => {
+  const lower = name.toLowerCase()
+  return (
+    lower === FORWARDED ||
+    lower === REAL_IP ||
+    lower === CF_CONNECTING_IP ||
+    lower.startsWith('x-forwarded-') ||
+    (clientIpHeader !== undefined && lower === clientIpHeader.toLowerCase())
+  )
+}
 
 /**
- * True when the caller presented a forwarding header that this deployment is
- * configured to ignore. Used to warn an operator once per process: silently
- * dropping the header would leave a genuinely proxied install keying every
- * client to the same proxy address with no clue why.
+ * The headers a request relayed on a visitor's behalf borrows so the session
+ * binding sees what the visitor's request carried: the chain, the two
+ * single-value headers, and the named header.
  */
-export const hasUntrustedForwardingHeader = (input: {
-  readonly forwardedFor: string | undefined
-  readonly realIp: string | undefined
-  readonly cfConnectingIp: string | undefined
-  readonly trustedProxyHops: number
-}): boolean =>
-  input.trustedProxyHops <= 0 &&
-  (blankToUndefined(input.forwardedFor) !== undefined ||
-    blankToUndefined(input.realIp) !== undefined ||
-    blankToUndefined(input.cfConnectingIp) !== undefined)
+export const addressHeaderNames = (clientIpHeader: string | undefined): readonly string[] => [
+  FORWARDED_FOR,
+  REAL_IP,
+  CF_CONNECTING_IP,
+  ...(clientIpHeader === undefined ? [] : [clientIpHeader.toLowerCase()]),
+]
+
+/**
+ * The headers whose presence says a request was relayed by a proxy: the four
+ * forwarding headers and the named header.
+ */
+export const relayedRequestHeaderNames = (
+  clientIpHeader: string | undefined
+): readonly string[] => [FORWARDED, ...addressHeaderNames(clientIpHeader)]

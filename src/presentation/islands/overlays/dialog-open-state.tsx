@@ -184,7 +184,12 @@ function useExternalOpenTrigger(id: string | undefined, setOpen: (open: boolean)
     const handler = (event: Event): void => {
       const target = event.target as HTMLElement | null
       const trigger = target?.closest(`[data-click-modal="${id}"]`)
-      if (trigger) setOpen(true)
+      if (!trigger) return
+      setOpen(true)
+      // The page's click runtime marks the same press after this listener ran;
+      // take the mark once both have, so a dialog drawn again in place (a
+      // refresh, an in-app move) never replays it.
+      setTimeout(() => consumePendingOpen(id), 0)
     }
     // Capture phase: fire before the bubble-phase clickScript and any
     // stopPropagation, so a trigger click reliably opens a hydrated dialog.

@@ -19,7 +19,7 @@ import {
   type NamedHostState,
   type ViewStrings,
 } from '../parts/view-states'
-import { RateLimitedNotice } from '../runtime/read-failure'
+import { isRateLimitedRead, RateLimitedNotice } from '../runtime/read-failure'
 import type { ReactElement } from 'react'
 
 /**
@@ -97,13 +97,16 @@ function KpiFailureLabel({
  * A KPI whose records read was refused with 429: its label, and the shared
  * rate-limited notice whose Retry asks again.
  */
-export function KpiRateLimited({
+function KpiRateLimited({
   label,
   onRetry,
   strings,
+  error,
 }: {
   readonly label?: string
   readonly onRetry: () => void
+  /** The refused read, whose `cause` names the wait. */
+  readonly error: unknown
   /** The notice's words in the page language, where they differ from English. */
   readonly strings?: Readonly<Record<string, string>> | undefined
 }): ReactElement {
@@ -128,6 +131,7 @@ export function KpiRateLimited({
         <RateLimitedNotice
           onRetry={onRetry}
           strings={strings}
+          error={error}
         />
       </div>
     </div>
@@ -135,7 +139,7 @@ export function KpiRateLimited({
 }
 
 /** The KPI's failed read, under its label. */
-export function KpiFailure({
+function KpiFailure({
   error,
   label,
   strings,
@@ -149,6 +153,32 @@ export function KpiFailure({
       {...{ ...KPI_ERROR, error, strings }}
       lead={<KpiFailureLabel label={label} />}
     />
+  )
+}
+
+/**
+ * A KPI whose read failed: the rate-limited notice and its Retry for a spent
+ * read budget (429), what it could not load for anything else.
+ */
+export function KpiReadFailure({
+  label,
+  onRetry,
+  strings,
+  error,
+}: {
+  readonly label: string | undefined
+  readonly onRetry: () => void
+  readonly error: unknown
+  readonly strings: ViewStrings
+}): ReactElement {
+  // A system read's refusal carries its status on the error itself.
+  return isRateLimitedRead(error) || (error as { readonly status?: unknown }).status === 429 ? (
+    <KpiRateLimited
+      {...{ onRetry, strings, error }}
+      {...(label !== undefined && { label })}
+    />
+  ) : (
+    <KpiFailure {...{ error, label, strings }} />
   )
 }
 

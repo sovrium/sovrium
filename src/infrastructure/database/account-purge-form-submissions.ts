@@ -7,7 +7,10 @@
 
 import { sql } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { deleteBookingsOf, type ErasedBookingScope } from './account-purge-bookings'
 import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
+
+export type { ErasedAccount } from './account-purge-bookings'
 
 /**
  * Erase an account's form-submission ledger rows.
@@ -25,7 +28,9 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
  *    is not the user's to have deleted by this match. An address that could
  *    not be read is never matched as an empty string.
  *
- * Before either, the `form_submission` analytics events that point at the
+ * Before either, the bookings her submissions wrote are deleted for good with
+ * their private links (`deleteBookingsOf`): they are found by the ledger rows,
+ * so they go while those rows still exist. Then the `form_submission` analytics events that point at the
  * user's submissions (`properties.submissionId`, written under the `full`
  * profile) are hard-deleted, with the identifier they hold: they are selected
  * by the ledger ids, so they go while those rows still exist. An event under
@@ -35,8 +40,10 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 export async function deleteFormSubmissionsOf(
   { tx, dialect }: TransactionOn,
   userId: string,
-  erasedEmail: string | undefined
+  erasedEmail: string | undefined,
+  bookings: ErasedBookingScope
 ): Promise<void> {
+  await deleteBookingsOf({ tx, dialect }, userId, bookings)
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const events = dialect.sql.systemTableRef('analytics_events')
   const submissionId = dialect.sql.jsonExtractPath(

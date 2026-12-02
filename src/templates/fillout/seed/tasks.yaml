@@ -1,0 +1,28 @@
+# The team's open tasks for the two candidates at Interview, and one done.
+records:
+  - key: k01
+    fields:
+      title: 'Prepare the interview with Noor Haddad'
+      assignee: '@user:marc.duval@harborandco.example'
+      candidate: '@candidates.c01'
+      due: '{{today+1d}}'
+      done: false
+  - key: k02
+    fields:
+      title: 'Prepare the interview with Hugo Lambert'
+      assignee: '@user:marc.duval@harborandco.example'
+      candidate: '@candidates.c12'
+      due: '{{today+3d}}'
+      done: false
+  - key: k03
+    fields:
+      title: 'Order the summer uniforms'
+      assignee: '@user:elise.moreau@harborandco.example'
+      due: '{{today+7d}}'
+      done: false
+  - key: k04
+    fields:
+      title: 'Post the openings on the job board'
+      assignee: '@user:elise.moreau@harborandco.example'
+      due: '{{today-5d}}'
+      done: true

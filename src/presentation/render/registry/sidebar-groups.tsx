@@ -30,6 +30,7 @@ import {
   renderEntry,
   type SidebarI18n,
 } from './sidebar-entry'
+import { sidebarMarkSwaps } from './sidebar-entry-parts'
 import { renderSidebarAction } from './sidebar-shell-parts'
 import { renderSourcedEntries } from './sidebar-sourced-entries'
 import type { SidebarGroup } from '@/domain/models/app/pages/components/component-types/layout/sidebar'
@@ -87,7 +88,7 @@ function toLandmarkRuns(groups: readonly SidebarGroup[]): readonly LandmarkRun[]
 
 /** A group's entries: its authored items, then any it fetches from a `source`. */
 function renderGroupEntries(group: SidebarGroup, ctx: RunContext): ReactElement {
-  const { i18n, trackNavigation, rail } = ctx
+  const { i18n, rail } = ctx
   return (
     <>
       {group.items !== undefined && group.items.length > 0 && (
@@ -105,10 +106,12 @@ function renderGroupEntries(group: SidebarGroup, ctx: RunContext): ReactElement 
               className={computeSidebarMenuItemClasses()}
             >
               {isExpandable(item)
-                ? renderDisclosureEntry(item, i18n, disclosureListId(item, index), {
-                    trackNavigation,
-                    ...(rail === undefined ? {} : { rail }),
-                  })
+                ? renderDisclosureEntry(
+                    item,
+                    i18n,
+                    disclosureListId(item, index),
+                    rail === undefined ? {} : { rail }
+                  )
                 : renderEntry(item, i18n, false, rail)}
               {sidebarActionOf(item.menuAction, 'sidebar-menu-action', i18n)}
             </li>
@@ -116,7 +119,7 @@ function renderGroupEntries(group: SidebarGroup, ctx: RunContext): ReactElement 
         </ul>
       )}
       {group.source !== undefined &&
-        renderSourcedEntries(group.source, group.label, { rail, i18n, trackNavigation })}
+        renderSourcedEntries(group.source, group.label, { rail, i18n })}
     </>
   )
 }
@@ -209,12 +212,10 @@ export function renderSidebarGroups(
   groups: readonly SidebarGroup[],
   i18n: SidebarI18n,
   {
-    trackNavigation = false,
     rail,
     drawer,
     componentType,
   }: {
-    readonly trackNavigation?: boolean
     /** The sidebar's name, written once on the navigation root (never on each `nav`). */
     readonly componentType?: string | undefined
     readonly rail?: SidebarRailBreakpoint | undefined
@@ -244,15 +245,11 @@ export function renderSidebarGroups(
       data-slot="sidebar-content"
       data-sidebar-root=""
       data-component-type={componentType}
+      // The state classes the body-end mark script swaps when the reader moves in place.
+      data-sidebar-marks={sidebarMarkSwaps(i18n.parts?.['link'])}
     >
-      {trackNavigation && (
-        <span
-          data-island="sidebar-current"
-          data-island-props="{}"
-        />
-      )}
       {toLandmarkRuns(groups).map((run, index) =>
-        renderLandmarkRun(run, index, { i18n, trackNavigation, rail, drawer })
+        renderLandmarkRun(run, index, { i18n, rail, drawer })
       )}
     </div>
   )
@@ -299,7 +296,6 @@ function renderLandmarkRun(run: LandmarkRun, index: number, ctx: RunContext): Re
 /** What every group body below this point needs, as one bag. */
 interface RunContext {
   readonly i18n: SidebarI18n
-  readonly trackNavigation: boolean
   readonly rail: SidebarRailBreakpoint | undefined
   /** The drawer declared beside a rail, which narrows the rail to the range above it. */
   readonly drawer: SidebarRailBreakpoint | undefined

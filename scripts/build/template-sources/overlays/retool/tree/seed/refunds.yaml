@@ -1,0 +1,65 @@
+# Six refund requests already decided: four approved and two rejected, by
+# the person the amount called for. A request waits for a decision only once
+# someone files it in the app, which is what starts the approval workflow:
+# loading the demo writes records and runs no workflow.
+records:
+  - key: r1
+    fields:
+      category: Damaged
+      requested_at: '{{today-62d 09:00}}'
+      for_order: '@orders.ap1024'
+      amount: 1180.00
+      reason: 'The whole order arrived with water damage; the customer sent photos.'
+      decision: Approved
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-61d 10:30}}'
+  - key: r2
+    fields:
+      category: Other
+      requested_at: '{{today-21d 09:00}}'
+      for_order: '@orders.ap1035'
+      amount: 85.00
+      reason: 'One desk lamp missing from the delivery.'
+      decision: Approved
+      decided_by: '@user:theo.marchand@alderpine.example'
+      decided_at: '{{today-21d 10:30}}'
+  - key: r3
+    fields:
+      category: Other
+      requested_at: '{{today-18d 09:00}}'
+      for_order: '@orders.ap1036'
+      amount: 640.00
+      reason: 'Ordered by mistake; the customer asked to cancel after delivery.'
+      decision: Rejected
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-17d 10:30}}'
+  - key: r4
+    fields:
+      category: Other
+      requested_at: '{{today-7d 09:00}}'
+      for_order: '@orders.ap1041'
+      amount: 120.00
+      reason: 'Two chair glides were the wrong size.'
+      decision: Approved
+      decided_by: '@user:theo.marchand@alderpine.example'
+      decided_at: '{{today-6d 10:30}}'
+  - key: r5
+    fields:
+      category: Damaged
+      requested_at: '{{today-5d 09:00}}'
+      for_order: '@orders.ap1040'
+      amount: 480.00
+      reason: 'A shelving unit was scratched; the hotel kept it at a discount.'
+      decision: Approved
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-4d 10:30}}'
+  - key: r6
+    fields:
+      category: Other
+      requested_at: '{{today-3d 09:00}}'
+      for_order: '@orders.ap1043'
+      amount: 260.00
+      reason: 'Asked for a refund on delivery costs, which were agreed upfront.'
+      decision: Rejected
+      decided_by: '@user:rosa.lindqvist@alderpine.example'
+      decided_at: '{{today-2d 10:30}}'

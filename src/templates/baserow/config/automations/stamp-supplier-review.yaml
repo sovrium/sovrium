@@ -1,0 +1,21 @@
+# Editing a supplier's terms (its lead time, its rating, how to reach it)
+# counts as reviewing them: the supplier is stamped with the day, so the
+# suppliers grid tells which terms have not been looked at for a year.
+name: stamp-supplier-review
+label: Supplier edited — stamp the review date
+description: Write today's date as "Terms reviewed on" whenever a supplier's terms change.
+enabled: true
+trigger:
+  type: record
+  table: suppliers
+  events: [update]
+  watchFields: [lead_time_days, rating, contact_email, phone, origin, website]
+actions:
+  - name: stampReview
+    type: record
+    operator: update
+    props:
+      table: suppliers
+      id: '{{trigger.data.record.id}}'
+      data:
+        reviewed_on: '{{today}}'

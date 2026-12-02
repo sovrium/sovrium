@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=meeting-notes-filter&exportLabel=Export%20CSV&facetField=kind&facetLabel=Type&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20note&newSheet=meeting_notes-record&searchLabel=&searchPlaceholder=Search%20notes&table=meeting_notes&toolbarLabel=Meeting%20note%20controls
+name: meeting-notes-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Meeting note controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search notes
+    props:
+      aria-label: Search notes
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: meeting-notes-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Type
+      aria-label: Type
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: meeting_notes
+      field: kind
+    publishes:
+      bindTo: meeting-notes-filter
+      field: kind
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: meeting-notes-filter
+    fieldsFrom:
+      table: meeting_notes
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: meeting-notes-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/meeting_notes/export?format=csv
+          filename: meeting_notes.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: meeting-notes-filter
+          state: failed
+        action:
+          action: openImport
+          table: meeting_notes
+      - type: button
+        label: New note
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: meeting-notes-filter
+          state: failed
+        action:
+          action: openSheet
+          component: meeting_notes-record

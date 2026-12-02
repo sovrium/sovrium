@@ -14,7 +14,8 @@
  * input for a colour, `h:mm` for a duration, a text area for JSON, and a text
  * box for the rest. A rating, a multi-select, a date-time, rich text, code and
  * a multi-valued link are the create form's own controls
- * (`record-drawer-form-control.tsx`).
+ * (`record-drawer-form-control.tsx`), and a field holding several people is the
+ * grid's people picker (`record-drawer-people-input.tsx`).
  *
  * The decisions are the form's own: `fieldWidgetOf` says which control a type
  * takes, `inputComponentTypeOf` what the control is named, and the drop zone
@@ -40,13 +41,15 @@ import { RequiredMark } from '../parts/crud-form/field-label'
 import { readsAsTrue } from '../runtime/cell-value-semantics'
 import { AmountField } from './record-drawer-amount-input'
 import { AttachmentField } from './record-drawer-attachment-input'
-import { isFormControlEntry } from './record-drawer-choices'
+import { isFormControlEntry, isPeopleField } from './record-drawer-choices'
 import { useControlStateAttributes } from './record-drawer-control-state'
 import { DateTextField } from './record-drawer-date-input'
 import { FormControl } from './record-drawer-form-control'
+import { PeopleField } from './record-drawer-people-input'
 import { RefusalLine } from './record-drawer-refusal-line'
 import type { DrawerDropZoneWords } from './record-drawer-field'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import type { ReactElement, ReactNode } from 'react'
 
 /** The drawer entry a typed control is drawn for — see `RecordDrawerField`. */
@@ -70,6 +73,7 @@ export interface DrawerTypedEntry {
   readonly language?: string
   readonly relatedTable?: string
   readonly displayField?: string
+  readonly selection?: LinkSelectionMeta
   readonly allowMultiple?: boolean
 }
 
@@ -82,6 +86,8 @@ export interface TypedFieldProps {
   readonly onChange: (name: string, value: string) => void
   /** Why the value was refused, drawn under the control; absent when it was not. */
   readonly error?: string | undefined
+  /** Every value of the record as edited so far: what a link's `selection` reads. */
+  readonly values?: Readonly<Record<string, string>>
   readonly children?: ReactNode
 }
 
@@ -108,7 +114,7 @@ function BoxField(props: TypedFieldProps) {
   const input = boxInputOf(field.type, value)
   const state = useControlStateAttributes(props)
   return (
-    <label className="text-md flex flex-col gap-1">
+    <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">
         {label}
         <RequiredMark marked={field.requiredMark} />
@@ -140,7 +146,7 @@ function TextAreaField(props: TypedFieldProps) {
   const json = field.type === 'json'
   const state = useControlStateAttributes(props)
   return (
-    <label className="text-md flex flex-col gap-1">
+    <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">
         {label}
         <RequiredMark marked={field.requiredMark} />
@@ -170,7 +176,7 @@ function CheckboxField(props: TypedFieldProps) {
   const { field, label, value, disabled, onChange, children } = props
   const state = useControlStateAttributes(props)
   return (
-    <div className="text-md flex flex-col gap-1">
+    <div className="flex flex-col gap-1 text-sm">
       <label className="text-foreground flex items-center gap-2">
         <input
           type="checkbox"
@@ -194,6 +200,7 @@ function CheckboxField(props: TypedFieldProps) {
 
 /** The editable drawer's control for a typed field — see the module note. */
 export function TypedField(props: TypedFieldProps): ReactElement {
+  if (isPeopleField(props.field)) return <PeopleField {...props} />
   if (isFormControlEntry(props.field)) return <FormControl {...props} />
   const widget = fieldWidgetOf(props.field.type)
   if (widget === 'textarea' || props.field.type === 'json') return <TextAreaField {...props} />

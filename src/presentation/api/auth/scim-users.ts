@@ -22,6 +22,7 @@ import {
   scimUserNameFilter,
   type ScimUserChanges,
 } from '@/domain/models/app/auth/scim-service'
+import { unreachableAddressRefusal } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { recordScimWrite } from './scim-audit'
 import {
@@ -103,6 +104,9 @@ const create = (app: App, context: ContextOf) => (c: Context) =>
         if (body instanceof Response) return body
         const ctx = yield* scimStore(() => context())
         const email = scimEmailOf(body)
+        // No account at an address nobody can reach: told why, before anything is read.
+        const unreachable = unreachableAddressRefusal(email)
+        if (unreachable !== undefined) return scimError(400, unreachable, 'invalidValue')
         if ((yield* scimStore(() => readUserByEmail(ctx, email))) !== undefined) {
           return scimError(409, 'A user with this userName already exists', 'uniqueness')
         }

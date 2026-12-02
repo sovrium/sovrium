@@ -75,7 +75,8 @@ export const SubmitToSchema = Schema.Struct({
    */
   mapping: Schema.optional(
     Schema.Record(Schema.String, Schema.String).annotate({
-      defaultNote: 'identity: each form field writes to the table column of the same name',
+      defaultNote:
+        'none: a table-field question writes its own column, and a standalone question writes no column unless it is named here',
       description: 'Map form field names to destination column names',
     })
   ),

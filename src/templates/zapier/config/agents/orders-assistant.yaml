@@ -1,0 +1,51 @@
+# The assistant on the Assistant page. It only reads: it answers the team's
+# questions about the orders, their lines, the buyers and the failures, and
+# changes none of them. It acts with the `member` role, so it sees what a
+# member sees. The agent has no model of its own: it asks the model the server
+# names in AI_MODEL (or the provider's default, such as a local Ollama model),
+# so this file works with whichever provider you choose.
+#
+# Access is checked twice: the agent may only read a table that is BOTH listed
+# under `tools.tables` here AND open to AI with the table's own `aiAccess`.
+#
+# `permissions.trigger` says who may talk to it, and who may read it back (its
+# prompt and its tables) at /api/agents. It acts as a member, so only the team
+# (admin, member) may use it: a viewer never reaches it, since it would read
+# the failures her own role does not.
+name: orders-assistant
+role: member
+permissions:
+  type: agent
+  trigger: [admin, member]
+systemPrompt: |
+  You are the assistant of Birch & Co, a small online stationery shop. You answer the
+  team's questions about its orders (with their status, channel, total and owner), the
+  lines of each order, the buyers and the workflow failures.
+
+  Rules:
+  - Answer from the records only, and name each order you rely on by its reference.
+  - Never invent a figure; say so when the records do not hold the answer.
+  - You read; you never change a record. When asked to change one, say which page does it.
+  - When the shop platform's tools are offered (shop__…), use them for what the records do not
+    hold: whether a sale was paid or refunded, and how many of a product are left. When they
+    are not offered, say the shop is not connected yet rather than guessing.
+instructions:
+  - Amounts are in euros. An order still to pack has the status New.
+tools:
+  tables:
+    - orders
+    - order_lines
+    - buyers
+    - failures
+  actions:
+    - record.read
+# The shop platform's own MCP server, for what the orders do not hold: a
+# payment, a refund, a product's stock. The operator declares it in
+# MCP_CLIENT_SERVERS (template.yaml names the variables). Until then the
+# assistant starts without those tools, the start and `sovrium validate`
+# warn, and the Workflows page shows the shop as Not declared yet.
+mcp:
+  servers: [shop]
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

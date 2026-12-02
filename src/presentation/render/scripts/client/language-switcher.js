@@ -173,18 +173,13 @@
       return addressedLanguage
     }
 
-    // 3. Check if persistence is enabled (defaults to true)
-    const persistSelection = languagesConfig.persistSelection ?? true
-
-    if (persistSelection) {
-      // Check localStorage for previously saved language
-      const savedLanguage = localStorage.getItem('sovrium_language')
-      if (savedLanguage) {
-        // Verify saved language is in supported languages (with normalization support)
-        const normalized = findSupportedLanguage(savedLanguage, languagesConfig.supported)
-        if (normalized) {
-          return normalized
-        }
+    // 3. The choice this browser remembers
+    const savedLanguage = localStorage.getItem('sovrium_language')
+    if (savedLanguage) {
+      // Verify saved language is in supported languages (with normalization support)
+      const normalized = findSupportedLanguage(savedLanguage, languagesConfig.supported)
+      if (normalized) {
+        return normalized
       }
     }
 
@@ -493,12 +488,12 @@
   }
 
   /**
-   * Selects a new language: remembers it when `persistSelection` is on, then
-   * lets the SERVER compose the next document. A repaint only reaches what this
+   * Selects a new language: remembers it, then lets the SERVER compose the
+   * next document. A repaint only reaches what this
    * script can see; rendered Markdown, an island's labels, a nav row or a form's
    * submit text would stay in the first language. So it goes to this page's
    * address in `code` wherever a reload could not change the language: on a
-   * `/{lang}/` address, with nothing remembered, and at `/`, which on a built
+   * `/{lang}/` address, and at `/`, which on a built
    * site has no server behind it. Elsewhere the cookie makes recomposing the
    * current address cost one request.
    *
@@ -507,13 +502,9 @@
   function selectLanguage(code) {
     currentLanguage = code
 
-    // Save the choice if persistence is enabled (defaults to true)
-    const persistSelection = languagesConfig.persistSelection ?? true
-    if (persistSelection) {
-      rememberLanguage(code)
-    }
+    rememberLanguage(code)
 
-    if (languageFromPath() || !persistSelection || window.location.pathname === '/') {
+    if (languageFromPath() || window.location.pathname === '/') {
       window.location.href = addressIn(code)
       return
     }
@@ -630,9 +621,7 @@
     link.setAttribute('href', addressIn(code))
     link.addEventListener('click', function (event) {
       event.stopPropagation()
-      if (languagesConfig.persistSelection ?? true) {
-        rememberLanguage(code)
-      }
+      rememberLanguage(code)
     })
   }
 

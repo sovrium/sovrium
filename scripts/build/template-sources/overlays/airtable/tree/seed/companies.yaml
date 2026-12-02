@@ -1,0 +1,102 @@
+# The accounts the Fernhill team sells to: cafés, restaurants, shops and
+# hotels around Lyon and the Alps.
+#
+# `key` names a record inside these files so contacts and deals can link to it
+# before any row has a database id. It is never written to a column.
+records:
+  - key: larch
+    fields:
+      name: Larch Street Café
+      industry: Café
+      city: Lyon
+      status: Customer
+      account_code: FH-1001
+      location: '(45.7640,4.8357)'
+      website: https://larch-street.example
+      notes: Orders sourdough six days a week; wants a seasonal loaf for the winter menu.
+  - key: ombre
+    fields:
+      name: Ombre Bistro
+      industry: Restaurant
+      city: Lyon
+      status: Prospect
+      account_code: FH-1002
+      location: '(45.7578,4.8320)'
+      website: https://ombre-bistro.example
+  - key: verger
+    fields:
+      name: Le Verger Grocers
+      industry: Grocery
+      city: Villeurbanne
+      status: Prospect
+      account_code: FH-1003
+      location: '(45.7719,4.8902)'
+      website: https://verger-grocers.example
+  - key: hotel-quai
+    fields:
+      name: Hôtel du Quai
+      industry: Hotel
+      city: Lyon
+      status: Prospect
+      account_code: FH-1004
+      location: '(45.7597,4.8270)'
+      website: https://hotel-du-quai.example
+      notes: Breakfast buffet for 80 rooms. Price-sensitive, but pays on time.
+  - key: tablee
+    fields:
+      name: La Tablée Catering
+      industry: Caterer
+      city: Grenoble
+      status: Prospect
+      account_code: FH-1005
+      location: '(45.1885,5.7245)'
+      website: https://latablee.example
+      notes: Event volumes swing a lot; agree a minimum order before quoting.
+  - key: marmotte
+    fields:
+      name: Café Marmotte
+      industry: Café
+      city: Annecy
+      status: Prospect
+      account_code: FH-1006
+      location: '(45.8992,6.1294)'
+      website: https://cafe-marmotte.example
+  - key: saison
+    fields:
+      name: Saison Kitchen
+      industry: Restaurant
+      city: Grenoble
+      part_of: '@companies.tablee'
+      status: Prospect
+      account_code: FH-1007
+      location: '(45.1880,5.7300)'
+      website: https://saison-kitchen.example
+  - key: panier
+    fields:
+      name: Panier Vert
+      industry: Grocery
+      city: Annecy
+      status: Prospect
+      account_code: FH-1008
+      location: '(45.9010,6.1200)'
+      part_of: '@companies.marmotte'
+      website: https://panier-vert.example
+  - key: belvedere
+    fields:
+      name: Belvédère Hotel
+      industry: Hotel
+      city: Chambéry
+      status: Prospect
+      account_code: FH-1009
+      location: '(45.5646,5.9178)'
+      website: https://belvedere-hotel.example
+  - key: copper
+    fields:
+      name: Copper Kettle
+      industry: Café
+      city: Villeurbanne
+      status: Customer
+      account_code: FH-1010
+      location: '(45.7700,4.8800)'
+      part_of: '@companies.verger'
+      website: https://copper-kettle.example

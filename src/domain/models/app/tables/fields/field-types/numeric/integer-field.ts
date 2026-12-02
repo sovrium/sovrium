@@ -14,7 +14,7 @@ import { validateMinMaxRange } from '../validation-utils'
  *
  * Numeric field for storing whole numbers without decimal places. Ideal for counts,
  * quantities, IDs, ages, and other discrete numeric values. Supports min/max range
- * validation to enforce business rules. Can be marked as required, unique, or indexed.
+ * validation to enforce business rules. Can be marked as required or unique.
  * Stored as database integer type for optimal performance and storage efficiency.
  *
  * Business Rules:
@@ -69,7 +69,7 @@ export const IntegerFieldSchema = BaseFieldSchema.pipe(
   Schema.annotate({
     title: 'Integer Field',
     description:
-      'Numeric field for whole numbers without decimal places. Supports min/max range validation and is optimized for performance.',
+      'Numeric field for whole numbers without decimal places. Supports min/max range validation and is optimized for performance. Whole numbers only; a fraction is refused on every write.',
     examples: [
       {
         id: 1,

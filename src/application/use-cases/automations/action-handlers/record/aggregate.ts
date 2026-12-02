@@ -128,12 +128,13 @@ const aggregateRefusal = (input: {
 }
 
 /** Who the aggregate read reads as: the system, or the starter of a hand-started run. */
-const readerOf = (automation: AutomationContext, access: RunReadAccess) =>
+const readerOf = (app: App, automation: AutomationContext, access: RunReadAccess) =>
   Effect.gen(function* () {
     if (access.kind !== 'scoped') {
       return { session: buildSystemSession(), userRole: 'admin', userGroups: [] as const }
     }
     const reader = yield* callerLinkReader(
+      app,
       automation.startedAsGuest === true ? undefined : automation.userId
     )
     return { session: reader.session, userRole: reader.role, userGroups: reader.groups }
@@ -153,7 +154,7 @@ const aggregateFailure = (error: unknown): ActionOutcome => {
 const rowsOf = (
   answer: {
     readonly aggregations: AggregationOutput
-    readonly groups?: readonly GroupPartition[]
+    readonly groups?: readonly (Omit<GroupPartition, 'name'> & { readonly name: string | null })[]
   },
   groupBy: string | undefined,
   aggregations: readonly Aggregation[]
@@ -183,7 +184,7 @@ export const handleRecordAggregate: ActionHandler = (action, app, automation) =>
     if (filter === 'nothing') {
       return { status: 'success', output: { rows: emptyRows(groupBy, aggregations) } } as const
     }
-    const reader = yield* readerOf(automation, access)
+    const reader = yield* readerOf(app, automation, access)
     const answered = yield* Effect.result(
       createAggregateRecordsProgram({
         ...reader,

@@ -51,6 +51,12 @@ export type FieldWidget =
    * renders the action itself rather than a box to type into.
    */
   | 'button'
+  /**
+   * No control at all: a `sheet` field is edited on a page by a spreadsheet
+   * component and written only by batches of operations, so no form, record
+   * editor or grid cell offers an input for it.
+   */
+  | 'none'
 
 /**
  * What an UNTOUCHED field must do with the browser's `''` sentinel.
@@ -167,6 +173,9 @@ const FIELD_TYPE_BEHAVIOR = {
   geolocation: TEXT_OMITS_EMPTY,
   array: TEXT_OMITS_EMPTY,
   json: TEXT_SENDS_EMPTY,
+  // A spreadsheet document is written only by batches of operations, through
+  // its own endpoint: no editing widget, and no form control ever sends a value for it.
+  sheet: { widget: 'none', emptyValuePolicy: 'omit' },
 
   // ── Relational (FOREIGN KEY) ────────────────────────────────────────────
   // Both store a key the operator never sees. The control offers labels —
@@ -284,6 +293,7 @@ const WIDGET_SHOWS_DECLARED_DEFAULT: Record<FieldWidget, boolean> = {
   'file-single': false,
   'file-multiple': false,
   button: false,
+  none: false,
 }
 
 /** True when the form should preselect this field type's schema-declared `default`. */

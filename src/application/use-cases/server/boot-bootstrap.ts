@@ -17,6 +17,7 @@ import {
   generateBootstrapTokenIfNeeded,
   type BootstrapTokenBootContext,
 } from '@/application/use-cases/auth/bootstrap-token'
+import { warnStoredReservedAccounts } from '@/application/use-cases/auth/reserved-account-warning'
 import type { StartServerRequirements } from './start-server-options'
 import type { BootstrapTokenRepository } from '@/application/ports/repositories/auth/bootstrap-token-repository'
 import type { App } from '@/domain/models/app'
@@ -134,6 +135,8 @@ export const bootstrapAdminAndToken = (
   logger: Context.Service.Shape<typeof Logger>
 ): Effect.Effect<string | undefined, never, StartServerRequirements> =>
   Effect.gen(function* () {
+    // A stored account under an id the server reserves, named by its id alone.
+    yield* warnStoredReservedAccounts
     yield* bootstrapAdmin(validatedApp).pipe(
       Effect.catch((error) => logger.warn(`Admin bootstrap error: ${formatBootstrapError(error)}`))
     )

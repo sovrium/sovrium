@@ -21,6 +21,7 @@
  * "About this repository".
  */
 
+import { migrateSection } from './template-migrate-section'
 import type { TemplateFacts } from './template-facts'
 import type { TemplateManifest } from './template-manifest'
 
@@ -144,6 +145,9 @@ export const renderTemplateReadme = (
     ...(manifest.whatToTry === undefined
       ? []
       : [section('What to try', manifest.whatToTry.replace(/\n$/, ''))]),
+    ...[migrateSection(manifest)].flatMap((kept) =>
+      kept === undefined ? [] : [section(kept.heading, kept.body.replace(/\n$/, ''))]
+    ),
     runLocally(facts),
     deploy(facts),
     aboutThisRepository(slug),

@@ -6,6 +6,7 @@
  */
 
 import { tokenizePattern, TOKENS } from '@/domain/kernel/format/date-tokens'
+import { isMomentFieldType } from './moment-field-types-service'
 import type { App } from '@/domain/models/app'
 
 /** The tokens an author is told about: the canonical spellings, not the legacy aliases. */
@@ -31,7 +32,8 @@ export const datetimeFormatRefusalOf = (pattern: string): string | undefined => 
 }
 
 /**
- * A `datetime` field's `format` is printed wherever the value is shown, so a
+ * A moment field's `format` (a `datetime`, or a `created-at`, `updated-at` or
+ * `deleted-at` stamp) is printed wherever the value is shown, so a
  * pattern naming a letter outside the date tokens is refused when the app
  * starts, naming the field and the letter, rather than printed as written.
  */
@@ -40,7 +42,7 @@ export const validateDateTimeFormats = (app: Pick<App, 'tables'>): true | string
     .flatMap((table) =>
       table.fields.flatMap((field) => {
         const pattern = (field as { readonly format?: unknown }).format
-        if (field.type !== 'datetime' || typeof pattern !== 'string') return []
+        if (!isMomentFieldType(field.type) || typeof pattern !== 'string') return []
         const reason = datetimeFormatRefusalOf(pattern)
         return reason === undefined
           ? []

@@ -12,6 +12,7 @@ import type { AutomationRunOutcomeRepository } from '@/application/ports/reposit
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { AccountProvisioner } from '@/application/ports/services/account-provisioner'
+import type { BreachedPasswordList } from '@/application/ports/services/breached-password-list'
 import type { ContentDirReader } from '@/application/ports/services/content-dir-reader'
 import type { CSSCompiler } from '@/application/ports/services/css-compiler'
 import type { DatabaseMigrator } from '@/application/ports/services/database-migrator'
@@ -19,6 +20,7 @@ import type { EmailSender } from '@/application/ports/services/email-sender'
 import type { LocalAiProbe } from '@/application/ports/services/local-ai-probe'
 import type { PageRenderer } from '@/application/ports/services/page-renderer'
 import type { ServerFactory } from '@/application/ports/services/server-factory'
+import type { CarriedServerState } from '@/application/ports/services/server-instance'
 import type { StaticOutputWriter } from '@/application/ports/services/static-output-writer'
 import type { StaticSiteGenerator } from '@/application/ports/services/static-site-generator'
 import type { StorageService } from '@/application/ports/services/storage-service'
@@ -86,6 +88,22 @@ export interface StartOptions {
    * decide a server is up. A reload keeps all three and drops only the banner.
    */
   readonly reload?: boolean
+  /**
+   * The caller prints ONE startup document of its own (`sovrium dev`): skip
+   * the banner and hand its facts back as `ServerInstance.startupReport`.
+   *
+   * Like `reload`, NOT `silent`: the lock file and the `[server] listening on
+   * <url>` line stay, printed above the caller's document. An explicit option,
+   * never read off `SOVRIUM_DEV_MODE`, which a hosted demo sets under `start`.
+   */
+  readonly deferBanner?: boolean
+  /**
+   * The state of the server a `--watch` restart replaces (`SimpleServer.carriedState`),
+   * so its pacing windows, retention clock and webhook queue carry across the
+   * restart as they did when they were per process. Set on the restart road
+   * only; a fresh start builds fresh state.
+   */
+  readonly carriedState?: CarriedServerState
 }
 
 /** What `startServer` reads from its context; `createAppLayer` provides all of it. */
@@ -110,6 +128,8 @@ export type StartServerRequirements =
   | TypeScriptValidator
   | DatabaseMigrator
   | LocalAiProbe
+  // The breach list `rejectBreachedPasswords` names, probed before the port binds.
+  | BreachedPasswordList
   // The page-search index step. All are members of `createAppLayer`, so no
   // caller had to widen what it provides (see `prebuild-search-index.ts`).
   | CSSCompiler

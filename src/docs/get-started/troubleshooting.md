@@ -1,10 +1,37 @@
 # Troubleshooting: Startup & Config
 
-> Why Sovrium will not start: port conflicts, a stale lock, a bad DATABASE_URL, validation failures, an unwritable data directory, and unreadable config files.
+> Why Sovrium will not start: command not found, port in use, a stale lock, a bad DATABASE_URL, a failed validation, an unwritable data directory or bad config.
 
-The errors you are most likely to meet between typing `sovrium start` and seeing a URL. Every entry quotes the **real message**, so you can match what is in your terminal.
+The errors you may meet between typing `sovrium start` and seeing a URL. Each entry quotes the real message, so you can match your terminal. For a config problem, run `sovrium validate <config>` first: it needs nothing else running.
 
-Stuck on a config? Run `sovrium validate <config>` first. It checks the file on its own and needs nothing else running.
+## Windows: "sovrium is not recognised"
+
+```text
+The term 'sovrium' is not recognized as the name of a cmdlet, function, script file, or operable program.
+    + FullyQualifiedErrorId : CommandNotFoundException
+```
+
+On a French Windows:
+
+```text
+Le terme «sovrium» n'est pas reconnu comme nom d'applet de commande, fonction, fichier de script ou programme exécutable.
+```
+
+PowerShell cannot find the command. Open a new PowerShell window first: a terminal opened before the install does not see the new `PATH`.
+
+If it persists after a Scoop install:
+
+1. Run `scoop list` and check that `sovrium` is listed.
+2. Look in `%USERPROFILE%\scoop\shims` for the command name. Sovrium 0.47.1 and earlier installed it as `sovrium-windows-x64`, not `sovrium`.
+3. Run `scoop update sovrium`, then open a new window.
+
+If it persists after `install.ps1`, check that `%LOCALAPPDATA%\Programs\sovrium` (or your `SOVRIUM_INSTALL_DIR`) is on your user `PATH`:
+
+```powershell
+[Environment]::GetEnvironmentVariable('Path', 'User')
+```
+
+If the folder is missing, run the install script again without `-NoModifyPath`, or add the folder yourself.
 
 ## The server started on a different port
 
@@ -12,13 +39,13 @@ Stuck on a config? Run `sovrium validate <config>` first. It checks the file on 
 13:19:04 Warning: [server] Port 3000 in use; using an OS-assigned port (see URL below).
 ```
 
-Another process holds the port, so Sovrium takes a free one rather than failing. Read the URL in the startup banner, or pick a port yourself:
+Another process holds the port, so Sovrium took a free one. Read the URL in the startup banner, or pick a port:
 
 ```bash
 PORT=4000 sovrium start app.yaml
 ```
 
-An out-of-range `PORT` is rejected outright:
+An out-of-range `PORT` is refused:
 
 ```text
 Error: Invalid port number "99999". Must be between 0 and 65535 (0 = auto-select).
@@ -30,9 +57,7 @@ Error: Invalid port number "99999". Must be between 0 and 65535 (0 = auto-select
 Error: Server already running (PID: 12345, port: 3000)
 ```
 
-An instance is already up, and Sovrium tracks it with a lock file. Stop it with `sovrium stop`.
-
-A lock left by a crashed process, whose PID is gone, is detected and removed automatically, so this only blocks you when an instance really is running.
+An instance is already running. Stop it with `sovrium stop`. A lock left by a crashed process is removed on its own, so this message always means a live instance.
 
 ## "Unsupported DATABASE_URL scheme"
 
@@ -42,17 +67,17 @@ file:, sqlite:, or :memory:. A bare filesystem path is not accepted — prefix i
 with file: (e.g. file:./database.db).
 ```
 
-`DATABASE_URL` is set to something unrecognised. A bare filesystem path is the usual mistake. Three good answers:
+`DATABASE_URL` holds something Sovrium does not recognise, usually a bare file path. Use one of these:
 
-- **Leave `DATABASE_URL` unset.** Sovrium then uses an embedded SQLite database and needs no database server.
+- **Leave `DATABASE_URL` unset.** Sovrium uses an embedded SQLite file and needs no database server.
 - **Point at a SQLite file** with the `file:` prefix: `file:./database.db`.
 - **Use PostgreSQL** with a full URL: `postgres://user:password@localhost:5432/app`.
 
-With no `DATABASE_URL`, tables and authentication work against a local file with no setup. Set the variable only to choose that file's location or to switch to PostgreSQL. See **Database Infrastructure**.
+See **Database Infrastructure**.
 
 ## "Sovrium refused this configuration" / "Error: Validation failed."
 
-Every boot, and every `sovrium validate` and `sovrium build`, decodes your config against the same schema. `validate` prints the report under `Error: Validation failed.`; `start` and `build` print the same report under a line naming what did not happen:
+`start`, `build` and `validate` check the config the same way. `validate` prints the report under `Error: Validation failed.`, and `start` and `build` under a line naming what did not happen:
 
 ```text
 Error: Sovrium refused this configuration — nothing was started.
@@ -69,13 +94,13 @@ pages/home.yaml
     Accepted here: type, children, props, content, ..., element, required
 ```
 
-Every mistake is listed in one run, counted, under the file it lives in, a `$ref` partial by its path from the root config's directory. Past 50, the report shows the first 50 and counts the rest.
+Every mistake is listed at once, under the file it lives in. A `$ref` partial appears by its path from the root config's folder. Past 50 problems, the report shows the first 50 and counts the rest.
 
-An `Unknown property` is a key the schema does not declare at that spot. Check it against the accepted list, or move it under `props` if it is a raw HTML or ARIA attribute: `props` is forwarded to the browser untouched.
+An `Unknown property` is a key not accepted at that spot. Check it against the accepted list. A raw HTML or ARIA attribute goes under `props`, which reaches the browser untouched.
 
-Structural problems that are not a stray key (a missing `name`, a number where a string belongs) print in the decoder's own words (`Missing key`, `Expected string, got 3`) followed by the path they sit at.
+Other problems, such as a missing `name` or a number where a string belongs, print as `Missing key` or `Expected string, got 3`, followed by their path.
 
-**Nothing partial happens on a refusal.** No port is bound, no database is touched, no files are written. Fix the problems and run again, or run `sovrium validate <config>` first, which asks the same question with no side effects at all. Full guide in **Validating a Config**.
+A refusal changes nothing: no port is bound, no database is touched, no file is written. Fix the problems and run again. See **Validating a Config**.
 
 ## "Sovrium could not write its encryption key"
 
@@ -86,16 +111,14 @@ SOVRIUM_DATA_DIR at a writable directory, or set SOVRIUM_ENCRYPTION_KEY so no
 key needs to be written.
 ```
 
-An unset `SOVRIUM_ENCRYPTION_KEY` is not an error: Sovrium generates a key on first start and keeps it in the data directory. This is the one case where it cannot: the directory is read-only, owned by another user, or blocked by a file sitting where a directory should be. The message names the exact path it tried. Either fix works:
+Sovrium generates an encryption key on first start and keeps it in the data directory. Here it could not write it: the directory is read-only, owned by another user, or a file sits where the directory should be. The message names the path. Either fix works:
 
 ```bash
 SOVRIUM_DATA_DIR=/var/lib/sovrium   # a directory the process can write, or
 SOVRIUM_ENCRYPTION_KEY=<64-hex>     # supply the key, and nothing is written
 ```
 
-Sovrium refuses to start rather than fall back to a key held only in memory. Such a key works until the next restart, then leaves behind stored credentials nothing can decrypt, a failure that surfaces days later, inside somebody's integration.
-
-The key is not a required variable. It is worth setting when the key and the data it protects do not live in the same place: an external database on a filesystem that resets, for instance. See **Environment Variables**.
+Set the key yourself when the data it protects lives elsewhere than the data directory, for example an external database with a filesystem that resets. See **Environment Variables**.
 
 ## "File not found" or "No configuration provided"
 
@@ -103,7 +126,7 @@ The key is not a required variable. It is worth setting when the key and the dat
 Error: File not found: app.yaml
 ```
 
-The path does not exist. Check the filename and directory. Two neighbours:
+The path does not exist. Check the file name and folder. Two related messages:
 
 - `Error: No configuration provided`: no config path and no `APP_SCHEMA`. Pass a file: `sovrium start app.yaml`.
 - `Error: Unsupported file format: .toml`: Sovrium reads `.json`, `.yaml`, `.yml` and `.ts`.
@@ -116,7 +139,7 @@ Error: Failed to parse YAML file: app.yaml
 Details: <the underlying parser error>
 ```
 
-A syntax error. The classic cause is **tabs in a YAML file**: indentation must use spaces. Read the `Details:` line for the position, fix it, and re-run `sovrium validate app.yaml`. TypeScript configs report `Failed to load TypeScript config <path>` instead, followed by the compiler's own messages, such as a type or import error.
+A syntax error, most often a tab in a YAML file: indent with spaces. The `Details:` line gives the position. Fix it and run `sovrium validate app.yaml` again. A TypeScript config reports `Failed to load TypeScript config <path>`, followed by the compiler's messages.
 
 ## Runtime failures
 

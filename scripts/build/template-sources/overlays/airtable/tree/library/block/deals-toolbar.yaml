@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=deals-filter&exportLabel=Export%20CSV&facetField=stage&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=deals-record&searchLabel=&searchPlaceholder=Search%20deals&table=deals&toolbarLabel=Deal%20controls
+name: deals-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Deal controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search deals
+    props:
+      aria-label: Search deals
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: deals-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Stage
+      aria-label: Stage
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: deals
+      field: stage
+    publishes:
+      bindTo: deals-filter
+      field: stage
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: deals-filter
+    fieldsFrom:
+      table: deals
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: deals-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/deals/export?format=csv
+          filename: deals.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: deals-filter
+          state: failed
+        action:
+          action: openImport
+          table: deals
+      - type: button
+        label: New deal
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: deals-filter
+          state: failed
+        action:
+          action: openSheet
+          component: deals-record

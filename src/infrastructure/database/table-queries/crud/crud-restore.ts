@@ -133,6 +133,14 @@ export const restoreRecord =
 
       // Log activity for record restoration (outside transaction)
       if (restoredRecord && !('_error' in restoredRecord)) {
+        // A restored row comes back into view: announced as an insert, the
+        // inverse of the delete that took it out. Reported first: its table
+        // moves before anything else runs after the commit.
+        if (restoredRecord['id'] !== undefined) {
+          yield* reportCommittedRows([
+            { tableName, event: 'insert', recordId, row: restoredRecord },
+          ])
+        }
         yield* logActivity(db, {
           session,
           tableName,
@@ -140,13 +148,6 @@ export const restoreRecord =
           recordId,
           changes: { after: restoredRecord },
         })
-        // A restored row comes back into view: announced as an insert, the
-        // inverse of the delete that took it out.
-        if (restoredRecord['id'] !== undefined) {
-          yield* reportCommittedRows([
-            { tableName, event: 'insert', recordId, row: restoredRecord },
-          ])
-        }
       }
 
       return restoredRecord

@@ -1,0 +1,89 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A public registration form, split into steps, that needs no account; the
+# sheet its answers land in; the workshops people sign up for, each with its
+# seats and a waitlist once they are taken; and a summary of who is coming
+# and how much they already know.
+name: riverside-makers
+displayName: Riverside Makers
+version: 1.0.0
+description: >-
+  Registration for a makerspace's weekend workshops: a public sign-up in
+  steps, the sheet of every registration, the workshops with their seats
+  and waitlist, and a summary of the answers.
+
+# Settings read from the environment. Optional: unset, the feature it opens
+# stays closed.
+env:
+  - key: REGISTRATIONS_FEED_KEY
+    description: The key of the registrations feed a spreadsheet links to (32 characters or more).
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Where uploaded files land: the project photos the registration form takes.
+# Images only, five megabytes at most.
+buckets:
+  - name: project-photos
+    maxFileSize: 5242880
+    allowedMimeTypes: ['image/*']
+
+tables:
+  - $ref: ./config/tables/workshops.yaml
+  - $ref: ./config/tables/workshop-registration-responses.yaml
+  - $ref: ./config/tables/safety-checks.yaml
+  - $ref: ./config/tables/members-evening-responses.yaml
+
+# A form answers at /forms/<name>. The registration and the safety check
+# need no account; the members' evening asks for a sign-in.
+forms:
+  - $ref: ./config/forms/workshop-registration.yaml
+  - $ref: ./config/forms/safety-check.yaml
+  - $ref: ./config/forms/members-evening.yaml
+
+# A short address for a poster or a message: /register opens the form.
+redirects:
+  - from: /register
+    to: /forms/workshop-registration
+    status: 302
+
+# The assistant on the Assistant page (needs an AI provider, see the page).
+agents:
+  - $ref: ./config/agents/registrations-assistant.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/waitlist-when-full.yaml
+  - $ref: ./config/automations/notify-lead.yaml
+  - $ref: ./config/automations/send-confirmation.yaml
+  - $ref: ./config/automations/send-reminders.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/workshop-registration-responses.yaml
+  - $ref: ./config/pages/workshops.yaml
+  - $ref: ./config/pages/workshops-calendar.yaml
+  - $ref: ./config/pages/safety-checks.yaml
+  - $ref: ./config/pages/members-evening.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The "Built with Sovrium" badge floats in the corner: the team's pages fill
+# the window beside a full-height sidebar, so a line after the content would
+# give the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/workshop-registration-responses-toolbar.yaml
+  - $ref: ./library/block/workshops-toolbar.yaml

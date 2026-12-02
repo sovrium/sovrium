@@ -1,0 +1,68 @@
+# The deals still in play on a time axis: each one a bar from the day it was
+# created to the day it should close, a lane per owner, tinted by its stage.
+# The row under each lane counts the deals open in each month, and the
+# last row does the same for the whole team. A click opens the deal in its
+# drawer; drag a bar's end to move its close date.
+name: deals-timeline
+path: /deals/timeline
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Deals timeline · Fernhill & Co
+  description: The open deals from the day they came in to the day they should close, by owner.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deals timeline
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Each bar runs from the day a deal was added to its close date. The row under each owner is the share of her van round's weekly capacity that her open deals book.
+              - type: timeline
+                dataSource:
+                  table: deals
+                  filter:
+                    - {
+                        field: stage,
+                        operator: in,
+                        value: [Lead, Qualified, Proposal, Negotiation],
+                      }
+                props:
+                  startField: created_at
+                  endField: close_date
+                  labelField: name
+                  colorField: stage
+                  groupBy: owner
+                  defaultZoom: month
+                  resizable: true
+                  # Under each owner's lane, the share of the van round her
+                  # deals book each week: Cases a week against the Round
+                  # capacity (amber from 75%, red from 100%).
+                  summary:
+                    function: utilization
+                    field: cases_per_week
+                    capacityField: round_capacity
+              - $ref: ./_deals-record.yaml

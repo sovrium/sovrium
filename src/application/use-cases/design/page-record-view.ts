@@ -129,8 +129,8 @@ export const placeholderSeedOf = (
 }
 
 /** A page as a view of the Prototype board: its address, and the record it reads. */
-export const prototypeViewOf = (page: Page): PrototypeView => {
-  const route = recordRouteOf(page)
+export const prototypeViewOf = (app: App, page: Page): PrototypeView => {
+  const route = recordRouteOf(app, page)
   const visibility = Object.fromEntries(
     placedNodesOf(page).flatMap(({ id, node }) =>
       node['visibility'] === undefined ? [] : [[id, node['visibility']] as const]

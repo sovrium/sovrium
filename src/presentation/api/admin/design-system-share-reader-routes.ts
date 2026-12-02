@@ -64,6 +64,7 @@ import { renderDesignSystemMarkdown } from '@/domain/models/app/design/design-sy
 import { buildDesignSystem } from '@/domain/models/app/design/design-system-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { zipResponseHeaders } from '@/presentation/api/admin/design-system-bundle-routes'
+import { applyTokenLookupIpCeiling } from '@/presentation/api/middleware/api-ip-ceiling'
 import { answerNotFound, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { renderDesignSystemShareDocument } from '../../render/page/design-system-share-document'
 import type { App } from '@/domain/models/app'
@@ -138,7 +139,10 @@ const shareDocumentColors = (
  * @returns The Hono app with the share reader chained.
  */
 export function setupDesignSystemShareRoutes(honoApp: Readonly<Hono>, app: App): Readonly<Hono> {
-  return honoApp.get('/s/design-system/:token', (c) =>
+  // The per-address ceiling first: every request here looks its token up, with
+  // or without a credential, so each one is counted (api-ip-ceiling.ts).
+  const counted = applyTokenLookupIpCeiling(honoApp as Hono, ['GET'], '/s/design-system/:token')
+  return counted.get('/s/design-system/:token', (c) =>
     runHandlerEffect(
       c,
       Effect.gen(function* () {

@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { patternTextRefusal } from '../../condition-validation'
 import { TemplateStringSchema } from '../../template'
 import { FileRefSchema } from '../document/shared'
 import { BrowserStepLocatorSchema } from './step-locator'
@@ -354,22 +355,16 @@ const OutputKeySchema = Schema.String.pipe(
 )
 
 /**
- * A regular expression that compiles.
- *
- * The pattern IS the feature: `extract.pattern` lets the config author keep
- * part of what a page shows, so escaping it would turn it into a literal. This
- * only compiles it, at decode time, and never matches anything here; the
- * driver applies it to page text later. Accepted for the reason the
- * `matchesRegex` condition is: config is authored by the operator, who already
- * controls the process.
+ * A pattern the engine's linear pattern matcher reads, judged at decode time
+ * by the same rule as a `matches` condition: one it cannot read, one over 256
+ * characters, or one that repeats past the matcher's ceiling is refused,
+ * naming the construct. A template is judged when the run fills it in.
  */
-const isRegex = (source: string): boolean => {
-  try {
-    // eslint-disable-next-line sovrium/no-dynamic-regexp -- operator-supplied pattern is the documented feature; compiled to validate it, never run here
-    return new RegExp(source) instanceof RegExp
-  } catch {
-    return false
-  }
+const extractPatternRefusal = (source: string): true | string => {
+  const reason = patternTextRefusal(source)
+  return reason === undefined
+    ? true
+    : `the pattern of an "extract" step cannot be used as a regular expression: ${reason}`
 }
 
 export const BrowserExtractStepSchema = Schema.Struct({
@@ -389,11 +384,9 @@ export const BrowserExtractStepSchema = Schema.Struct({
     Schema.String.pipe(
       Schema.annotate({
         description:
-          'A regular expression applied to what was read: its first group, or else the whole match, is kept (e.g. "REF-\\d+"). No match fails the step.',
+          'A regular expression applied to what was read: its first group, or else the whole match, is kept (e.g. "REF-\\d+"). It may use literals, classes, \\d \\w \\s, ., anchors, groups, alternation and quantifiers, in at most 256 characters; a back-reference, look-around or Unicode property is refused when the config loads. It is judged within a fixed time budget over at most 32,768 characters of text. No match fails the step, and so does a pattern that could not be judged, its reason named.',
       }),
-      Schema.check(
-        Schema.makeFilter(isRegex, { message: '`pattern` is not a valid regular expression' })
-      )
+      Schema.check(Schema.makeFilter(extractPatternRefusal))
     )
   ),
   all: Schema.optional(

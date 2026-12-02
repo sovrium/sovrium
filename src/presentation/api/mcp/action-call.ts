@@ -69,6 +69,7 @@ import {
 } from '@/application/use-cases/automations/run-automation'
 import { lastOutputAsSeenBy } from '@/application/use-cases/automations/run-person-address-mask'
 import { isAiAccessEnabled } from '@/domain/models/app/auth/ai-access'
+import { instanceStepReachedBy } from '@/domain/models/app/automations/ai-instance-reach-service'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import { mcpCallerReadsWhole } from './automation-call'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
@@ -108,6 +109,10 @@ export const resolveActionTemplateTool = (
   const template = (app.actions ?? []).find((t) => t.name === templateName)
   if (template === undefined) return undefined
   if (!isAiAccessEnabled(template.aiAccess)) return undefined
+  // No AI road reaches an instance step: such a template is not a tool, whatever the decode let through.
+  if (instanceStepReachedBy(app, { kind: 'template', name: templateName }) !== undefined) {
+    return undefined
+  }
   return template as ActionTemplate
 }
 

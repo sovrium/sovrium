@@ -12,7 +12,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
 import { useEditor, EditorContent, type Editor, type Extensions } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { computeFormFieldLabelClasses } from '@/presentation/design/form-layout-classes'
 import {
@@ -24,28 +24,89 @@ import {
   computeRichTextPlaceholderClasses,
 } from '@/presentation/design/rich-text-editor-default-classes'
 import { DEFAULT_TOOLBAR, slashMenuItemsFor } from './actions'
-import { useDomInputSync, usePasteImage, useSlashMenu } from './hooks'
+import { useDomInputSync, useOverLimit, usePasteImage, useSlashMenu } from './hooks'
 import { insertImageAtCursor, uploadImageToBucket } from './image-helpers'
 import { SlashMenu } from './slash-menu'
 import { Toolbar } from './toolbar'
-import type { RichTextEditorFieldProps } from './props'
+import type { RichTextEditorFieldProps, RichTextFormControl } from './props'
 
 /**
  * Length of the empty Tiptap document HTML (`<p></p>`). Subtracted from the
  * raw `editor.view.dom.innerHTML.length` so the visible character counter
- * matches what the user typed. Must stay in sync with
- * `RICH_TEXT_EMPTY_DOC_LENGTH` in `crud-form-island.tsx`.
+ * matches what the user typed, as the keystroke stop counts. The over-limit
+ * line and the record form's submit check count the whole HTML instead, as
+ * the server stores it.
  */
 const RICH_TEXT_EMPTY_DOC_LENGTH = '<p></p>'.length // 7
 
 /**
- * The contenteditable is the element that takes the text, so it carries the
- * input group's `input-group-control` slot: the frame rings while the body has
- * focus, not while a toolbar button does.
+ * The contenteditable is the element that takes the text, so it is the one
+ * text box: it carries the input group's `input-group-control` slot (the frame
+ * rings while the body has focus, not while a toolbar button does), the id the
+ * label's `for` names, and its name, read from the label drawn above it.
  */
-const BODY_EDITOR_PROPS = { attributes: { 'data-slot': 'input-group-control' } }
+function bodyEditorProps(id: string, labelId: string) {
+  return {
+    attributes: {
+      'data-slot': 'input-group-control',
+      id,
+      'aria-labelledby': labelId,
+      'aria-multiline': 'true',
+    },
+  }
+}
 
-function buildExtensions(placeholder?: string, maxLength?: number): Extensions {
+/** The ids of the field's label and of the text box it names. */
+const idsOf = (name: string) => ({
+  editorId: `rich-text-${name}-editor`,
+  labelId: `rich-text-${name}-label`,
+})
+
+/**
+ * A hosted form's text box: the contenteditable itself is the multi-line
+ * text box, carrying the field's id, its name and its help text, so the focus
+ * a reader moves into it lands on the element the label and the form's error
+ * marks name. `aria-invalid` and the error's id are the form script's to add.
+ */
+function formBodyProps(control: RichTextFormControl, label: string) {
+  return {
+    attributes: {
+      'data-slot': 'input-group-control',
+      id: control.id,
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': label,
+      ...(control.describedBy === undefined ? {} : { 'aria-describedby': control.describedBy }),
+      ...(control.required === true ? { 'aria-required': 'true' } : {}),
+    },
+  }
+}
+
+/** The label above the editor, unless a hosted form draws its own. */
+function FieldLabel({
+  id,
+  htmlFor,
+  text,
+  hidden,
+}: {
+  readonly id: string
+  readonly htmlFor: string
+  readonly text: string
+  readonly hidden: boolean
+}) {
+  if (hidden) return undefined
+  return (
+    <label
+      id={id}
+      htmlFor={htmlFor}
+      className={computeFormFieldLabelClasses()}
+    >
+      {text}
+    </label>
+  )
+}
+
+function buildExtensions(placeholder?: string, maxLength?: number, onForm = false): Extensions {
   return [
     // StarterKit ships a `link` of its own, so registering the standalone
     // extension beside it made Tiptap log `Duplicate extension names found:
@@ -57,13 +118,15 @@ function buildExtensions(placeholder?: string, maxLength?: number): Extensions {
     // guidance in `[internal ref]`.
     StarterKit.configure({ link: false }),
     Link.configure({ openOnClick: false }),
-    Image,
+    // A hosted form's answer keeps no image, so its editor has no image node to hold one.
+    ...(onForm ? [] : [Image]),
     Table.configure({ resizable: true }),
     TableRow,
     TableCell,
     TableHeader,
     ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
-    ...(maxLength ? [CharacterCount.configure({ limit: maxLength })] : []),
+    // A hosted form never stops her typing: it says when she passes the bound, as the server refuses.
+    ...(maxLength ? [CharacterCount.configure({ limit: onForm ? null : maxLength })] : []),
   ]
 }
 
@@ -71,29 +134,41 @@ export function RichTextEditorField({
   name,
   value,
   onChange,
-  toolbar,
+  toolbar: toolbarItems = DEFAULT_TOOLBAR,
   placeholder,
   maxLength,
   displayLabel,
   imageBucket,
   words,
+  formControl,
+  disabled = false,
 }: RichTextEditorFieldProps) {
-  const toolbarItems = toolbar ?? DEFAULT_TOOLBAR
   // The built-in `system` bucket stores an image whose field names no bucket.
   const bucket = imageBucket ?? 'system'
   const fileInputRef = useRef<HTMLInputElement>(null)
   const editorRef = useRef<Editor | null>(null)
 
-  const extensions = buildExtensions(placeholder, maxLength)
+  const extensions = buildExtensions(placeholder, maxLength, formControl !== undefined)
+  const accessibleLabel = displayLabel ?? name
+  const { editorId, labelId } = idsOf(name)
+  const editorProps = useMemo(
+    () =>
+      formControl
+        ? formBodyProps(formControl, accessibleLabel)
+        : bodyEditorProps(editorId, labelId),
+    [formControl, accessibleLabel, editorId, labelId]
+  )
   const editor = useEditor({
     extensions,
-    editorProps: BODY_EDITOR_PROPS,
+    editorProps,
     content: value,
     onUpdate: ({ editor: ed }) => {
       onChange(name, ed.getHTML())
     },
   })
   editorRef.current = editor
+  // A field its condition turns off is read, not typed in, until it turns on again.
+  useEffect(() => editor?.setEditable(!disabled), [editor, disabled])
 
   // Re-sync editor content when the `value` prop changes (used by the update
   // form for round-trip rehydration — [internal ref]).
@@ -122,7 +197,8 @@ export function RichTextEditorField({
   )
 
   const slashState = useSlashMenu({ editor, toolbar: toolbarItems, onImageButtonClick, words })
-  usePasteImage({ editor, bucket })
+  // A hosted form offers no image upload: a pasted image is not sent anywhere.
+  usePasteImage({ editor, bucket: formControl ? undefined : bucket })
   const domLength = useDomInputSync({ editor, name, onChange })
 
   // The character counter renders the bigger of:
@@ -150,28 +226,31 @@ export function RichTextEditorField({
     )
   })()
 
-  const overLimit = !!(maxLength && Math.max(0, domLength - RICH_TEXT_EMPTY_DOC_LENGTH) > maxLength)
+  // The bound is counted on the HTML the answer is posted and stored as, as the
+  // server and the column's database check count it: the line shows exactly
+  // when the answer would be refused.
+  const overLimit = useOverLimit({
+    editor,
+    length: domLength,
+    maxLength,
+    mark: formControl !== undefined,
+  })
 
   // The placeholder text needs to be rendered as a real text node (not just
   // a CSS pseudo-element) so that the spec's `toContainText` assertion finds
   // it. We hide it once the editor has content.
   const isEmpty = editor ? editor.isEmpty : true
-  // We use a `<label>` for the visible field name (so `getByLabel(/<name>/i)`
-  // resolves the same way as for plain-text fields — asserted by
-  // `auto-generated-form-from-table.spec.ts` for the `notes` rich-text field),
-  // and point its `htmlFor` at the contenteditable's id so a click on the
-  // label moves focus into the editor (NOT into the sibling hidden input —
-  // that delegation was the root cause of regression-step-8 failing earlier).
-  const editorId = `rich-text-${name}-editor`
-  const accessibleLabel = displayLabel ?? name
+  // The visible field name is a `<label>` whose id names the contenteditable
+  // (`aria-labelledby`), so `getByLabel(/<name>/i)` and a screen reader both
+  // reach the body that takes the text, the same way as for a plain-text field.
   return (
     <div data-rich-text-field={name}>
-      <label
+      <FieldLabel
+        id={labelId}
         htmlFor={editorId}
-        className={computeFormFieldLabelClasses()}
-      >
-        {accessibleLabel}
-      </label>
+        text={accessibleLabel}
+        hidden={formControl !== undefined}
+      />
       <div
         role="group"
         data-slot="input-group"
@@ -199,16 +278,6 @@ export function RichTextEditorField({
         <div className={computeRichTextBodyBoxClasses()}>
           <EditorContent
             editor={editor}
-            id={editorId}
-            // `aria-label` makes the contenteditable resolvable through
-            // `page.getByLabel(/<name>/i)` (asserted by the auto-generated form
-            // spec for the `notes` rich-text field). Playwright's getByLabel
-            // matches any labelable element, but `contenteditable` is not
-            // strictly labelable per HTML spec, so the explicit aria-label is
-            // what makes the locator deterministic across browsers.
-            aria-label={accessibleLabel}
-            role="textbox"
-            aria-multiline="true"
             // Over the limit, the group's own invalid rule edges the frame.
             aria-invalid={overLimit || undefined}
             data-slot="rich-text-editor-body"
@@ -274,6 +343,7 @@ export function RichTextEditorField({
         name={name}
         value={value}
         readOnly
+        disabled={disabled}
       />
     </div>
   )

@@ -51,6 +51,9 @@ export type AuditResult = typeof auditResultSchema.Type
  *  - `api`         — the REST admin API (the dashboard's web editor goes here too)
  *  - `mcp`         — an MCP schema-edit tool
  *  - `restore`     — a version restore (`…/versions/:n/restore`)
+ *  - `automation`  — an automation's request to the app's own origin, answered
+ *                    in process (`metadata.calledBy` names the automation and run)
+ *  - `cli`         — a command run on the host (`sovrium storage forget-owed`)
  *
  * Stamped uniformly by EVERY mutation path so no path silently leaves the canal
  * blank — the precondition for the feed being a trustworthy audit surface.
@@ -61,6 +64,8 @@ export const auditTransportSchema = Schema.Literals([
   'api',
   'mcp',
   'restore',
+  'automation',
+  'cli',
 ]).annotate({ description: 'How the change was made: the closed transport ("canal") enum.' })
 
 /** @public */

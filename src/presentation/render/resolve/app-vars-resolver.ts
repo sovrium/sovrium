@@ -90,19 +90,26 @@ export function resolvePageAppVars(
   }
 ): Page {
   const values = resolveAppVarValues(app, origin, serving)
+  const { path, ...served } = values
 
   // `$app.path` is whatever address a visitor typed, decoded, and `$app.origin`
   // can come from a request header: an author HTML template
   // (`<p>Nothing at $app.path</p>`) takes them escaped, and a text template is
   // pinned to text when they would flip it — see `substituteTemplatesDeep`.
-  const fill = (str: string, encode: ValueEncoder | undefined): string =>
-    substituteAppVars(str, values, encode)
   // A `visibility.condition` on `$app.*` is judged BEFORE the substitution
-  // below, while its field still names what it reads.
+  // below, while its field still names what it reads. The server's own facts
+  // (an origin, a base path) may be written as an address prefix, so an
+  // endpoint takes them as written; the address the visitor typed is one value
+  // in an endpoint like any other value a reader chooses.
   const judged = (tree: unknown): unknown =>
     substituteTemplatesDeep(
-      judgeConditionsDeep(tree, (condition) => appConditionHolds(condition, values)),
-      fill
+      substituteTemplatesDeep(
+        judgeConditionsDeep(tree, (condition) => appConditionHolds(condition, values)),
+        fillWith(served),
+        undefined,
+        { endpoints: 'as-written' }
+      ),
+      fillWith(path === undefined ? {} : { path })
     )
 
   // The app's mark is the other fact about the serving app a page can ask for
@@ -118,6 +125,12 @@ export function resolvePageAppVars(
     app
   )
 }
+
+/** A pass filling `$app.<name>` from `from`, each value through the pass's encoder. */
+const fillWith =
+  (from: Readonly<Partial<Record<AppVarName, string>>>) =>
+  (str: string, encode: ValueEncoder | undefined): string =>
+    substituteAppVars(str, from, encode)
 
 /**
  * Whether a `visibility.condition` on `$app.<name>` holds for `values`;

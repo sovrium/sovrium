@@ -1,0 +1,205 @@
+title: 'Fernhill & Co'
+tagline: |
+  Linked tables for a small team: grids, boards, calendars, galleries, a form.
+intro: |
+  Fernhill & Co: the accounts, deals and posts of a small wholesale bakery, as six linked
+  tables. Each table has a grid with saved views, totals and a drawer that opens a record in
+  place; the deals and posts also have a board, a calendar and a gallery; an overview page
+  adds up the pipeline; and a public form turns a stranger's request into a record.
+audience: >-
+  A small team that keeps its work in linked tables: the members who add and edit records,
+  and the admin who also deletes them, imports the old data and shapes the views.
+glance:
+  - '**Tables** (6): companies, contacts, deals, tasks, posts, inquiries'
+  - |-
+    **Pages** (27): the overview (`/overview`), a grid per table, company cards, delivery groups
+    and a map, the deals board, close dates, timeline and trash, a step-by-step new deal
+    (`/deals/new`), all tasks, my tasks and the task plan, the posts calendar, board and gallery,
+    an assistant, sign-in, the site's address that sends each role to its page (`/`) and the
+    terms of use (`/terms`); and three outside the team's sidebar: the public stockist list
+    (`/stockists`), the stockists' own portal (`/portal`) and the form's thank-you page
+  - |-
+    **Forms** (3): stockist (`/forms/stockist`), public, writes into inquiries; call log
+    (`/forms/call-log`) and new deal, for the team
+  - |-
+    **Automations** (19): a follow-up task for each inquiry (a visit in Lyon, a call elsewhere),
+    a notice and a Monday pipeline digest to `SALES_INBOX`, tasks for won, moved and negotiated
+    deals, a won deal making its company a customer and a lost deal clearing its open tasks,
+    comments, mentions, a website webhook, the Ask for a reference and Mark won buttons, a
+    script that closes stale leads, a deal sheet filed as a PDF, a delayed follow-up, a reply
+    drafted by AI (idle until `AI_PROVIDER` is set), each deal sent to `FERNHILL_WEBHOOK_URL`,
+    and nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://tables.example.com`, and point that domain at the server. Sign-in links,
+        invitations and the calendar feed are all minted from it.
+      - **Inside another site**: `SOVRIUM_FRAME_ANCESTORS=https://www.example.com` lets that
+        site show the app's pages in a frame, the stockist form at `/forms/stockist` included.
+      - **Outside apps signing in**: the app is also an OAuth and OpenID Connect server, so
+        another tool can ask a person here for access. Its metadata is at
+        `/.well-known/oauth-authorization-server`.
+      - **Try a change before it goes live**: `sovrium preview` runs the edited config as a
+        preview on your Sovrium cloud, beside the live app; once it looks right,
+        `sovrium deploy --from-preview <id>` ships that exact preview.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and
+        the uploads to one archive while the server runs; `sovrium restore <file>` puts it
+        back, on a stopped server.
+      - **Another starting point**: `sovrium templates` lists the other templates, and
+        `sovrium init --from airtable:<baseId>` starts a new project from another base of
+        yours, without this demo.
+      - **Other files**: Import CSV above each grid takes a CSV. For an Excel workbook, an
+        OpenDocument sheet or an XML export, use the command line:
+        `sovrium import ./price-list.xlsx --config app.yaml` shows the table it would make, and
+        `--write --apply` adds it with its records; a `.ods` or `.xml` file goes the same way.
+        Rows copied from another spreadsheet can also be pasted straight into an editable grid.
+      - **Duplicate the app**: copy this folder, give the copy its own data directory
+        (`SOVRIUM_DATA_DIR`), and run `sovrium restore <file> --data-dir <dir>` with a backup of
+        the original to start it with the same records.
+  - heading: Keys and outbound traffic
+    body: |
+      - **The encryption key**: on its first start the app generates the key that protects
+        stored credentials and sign-in secrets, into its data directory. To keep it off the
+        server's disk, store a 64-character hex key in your organisation's secret manager (Vault,
+        a cloud provider's key management service, a password vault) and hand it to the server
+        as `SOVRIUM_ENCRYPTION_KEY`. A backup then names the variable instead of carrying the
+        key, so restoring needs the same value set again.
+      - **What leaves the server**: the automations reach three addresses, each one yours to
+        set and each one idle until you do: `FERNHILL_WEBHOOK_URL` (every new or changed deal),
+        your mail server (`SMTP_*`, for the stockist notices and the Monday digest) and the AI
+        provider in `AI_PROVIDER` (the drafted replies). The outbound guard refuses a webhook
+        address that is private, loopback or link-local; to allow one service on your own
+        network, list its host and port in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`, such as
+        `books.internal:8080`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new way
+  of looking at a table is a page over it (a `table`, `kanban`, `event-calendar` or `gallery`)
+  plus one line in `config/pages/_shell.yaml`; a saved filter or grouping is a view on the
+  table itself.
+whatsInside: |
+  An open alternative to Airtable for a small team: your records live in your own database,
+  and every table, view and page is a file you can read.
+
+  - **Overview** (`/overview`): four figures over the pipeline, the open pipeline by stage, the
+    tasks due and the posts still to go out, each read from the tables on every visit.
+  - **A grid per table**: row numbers, the first column pinned, totals under the columns, a
+    Views switcher for the saved views (open deals, grouped by stage, by company…), search,
+    filters, CSV import and export, and a drawer with every field, its activity and the records
+    that link to it.
+  - **Boards, calendars, galleries**: the deals by stage and on their close date, the posts by
+    status, on their day and as cards, the companies as cards. Drag a card or an event to
+    change the record.
+  - **Linked fields**: a contact reads its company's city through the link; a company counts
+    its people and adds up its open deals; a deal's weighted amount is a formula.
+  - **A public form** at `/forms/stockist` that writes each answer into the inquiries table,
+    where an automation adds a call-back task.
+  - Sign-up closed: an admin adds each account. Members edit, only an admin deletes; an editor
+    also changes a deal's amount, a commenter only comments, a viewer only reads, and a
+    stockist reads her own orders on `/portal`.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates seven accounts and six weeks of work, dated relative to
+  today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Every account signs in with the password you chose:
+
+  - **camille.renaud@fernhill.example**, admin: everything, deletes included.
+  - **noah.lindqvist@fernhill.example**, member: adds and edits records.
+  - **lea.moreau@fernhill.example**, editor: works the deals and changes their amounts.
+  - **tomas.berg@fernhill.example**, commenter: reads the deals and comments on them.
+  - **ava.jensen@fernhill.example**, viewer: reads, and sees names and titles only outside the
+    deals, posts and tasks.
+  - **ines@larch-street.example**, stockist: lands on `/portal`, her shop's orders and offers.
+  - **integrations@fernhill.example**: not a person; mint the API keys of your outside tools from
+    it.
+
+  Then, as Camille or Noah:
+
+  1. On the **Overview**, read the open pipeline and the tasks due.
+  2. Open **Deals board** and drag "Larch Street — winter loaf" from Proposal to Negotiation,
+     then open it and attach a file.
+  3. Open **Publishing calendar** and move the winter menu post to another day.
+  4. Open **All companies**, pick the **By industry** view, and open a company to see its
+     contacts and deals.
+  5. Fill the form at `/forms/stockist` in a private window: the inquiry and its call-back
+     task appear in the app.
+env:
+  - name: 'SALES_INBOX'
+    section: 'Team email'
+    description: |-
+      The team's own inbox. It receives a notice for each answer to the stockist
+      form and the open pipeline every Monday. Unset, neither is sent. Sending
+      needs the SMTP_* settings.
+    example: 'sales@example.com'
+  - name: 'SCIM_TOKEN'
+    section: 'Identity provider'
+    description: |-
+      A bearer token of 32 characters or more. Give it, with the base URL
+      <BASE_URL>/api/scim/v2, to the identity provider that should create and
+      deactivate the accounts here. Unset, the SCIM endpoints answer 404.
+    example: 'a-long-random-string-of-at-least-32-characters'
+  - name: 'SSO_SAML_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML.
+      With it, and the entity id and sign-on URL in config/auth.yaml, the
+      sign-in page's company account button signs people in. Unset, the
+      button cannot finish a sign-in.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'FERNHILL_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      The address each new or changed deal is posted to as JSON, such as your
+      bookkeeping tool's webhook. Unset, nothing leaves the server. An address
+      on your own network must also be listed in SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'https://books.example.com/hooks/deals'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the Assistant page and the drafted replies use: ollama for a
+      model on your own machine, or a hosted one with its key. Unset, the app
+      runs without AI.
+    example: 'ollama'
+  - name: 'MAP_TILES_URL'
+    section: 'Other tools'
+    description: |-
+      The tile server the company map draws its streets from, an https address with {z}, {x}
+      and {y} in it, from a provider whose terms allow your use. Unset, the map shows the pins
+      on a plain grid and asks no outside server for anything.
+    example: 'https://tiles.example.com/{z}/{x}/{y}.png'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (Claude, ChatGPT, any MCP client) read and
+      edit the tables, as the person whose API key or sign-in it uses.
+    example: 'true'
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, seven accounts in six roles and Fernhill & Co's accounts, deals, tasks, posts and inquiries, dated relative to the day you seed"
+migrate:
+  tool: Airtable
+  fetch: 'airtable:<baseId>'
+  tokenEnv: AIRTABLE_TOKEN
+  steps:
+    - 'Create a personal access token with the `data.records:read` and `schema.bases:read` scopes and access to the base, then `export AIRTABLE_TOKEN=pat…`'
+    - "`sovrium import fetch airtable:<baseId> --out .sovrium-imports/airtable` (the id that starts with `app` in the base's link) downloads the schema, the records and the files"
+    - '`sovrium import .sovrium-imports/airtable --config app.yaml` shows what would change; add `--write --apply --pages` to add the tables, load the records and write a page per table'
+    - 'Or start from nothing: `sovrium init <dir> --from airtable:<baseId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    Grid views become views of the same name. Kanban, calendar, gallery, form, timeline and Gantt
+    views, Interfaces, automations and scripts are reported, not imported: rebuild them as pages
+    and automations, as this app does. Rollups and formulas that have no counterpart keep their
+    last values.

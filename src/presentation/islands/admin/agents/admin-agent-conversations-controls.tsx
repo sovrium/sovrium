@@ -46,13 +46,13 @@ export function AgentFilter({
   }
   if (agentNames.length < 2) return null
   return (
-    <label className="text-md flex items-center gap-2">
+    <label className="flex items-center gap-2 text-sm">
       <span className="text-foreground-subtle text-sm">{words.agent}</span>
       <select
         aria-label={words.filter}
         value={agent}
         onChange={handleChange}
-        className="border-border bg-background text-foreground text-md flex-1 rounded-md border px-2 py-1"
+        className="border-border bg-background text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
       >
         <option value="">{words.all}</option>
         {agentNames.map((name) => (

@@ -1,0 +1,119 @@
+# The parcels the requests named, one row each, as write-parcels wrote them,
+# each at the Calais depot unless it says Dover. Two are missing: the ones to
+# chase first. One of them was chased with the Dover depot yesterday.
+records:
+  - key: p01
+    fields:
+      tracking: FBX203101
+      request_ref: FB-2031
+      status: Delivered
+      reported_at: '{{today-3d 09:12}}'
+  - key: p02
+    fields:
+      tracking: FBX203201
+      request_ref: FB-2032
+      status: Delivered
+      reported_at: '{{today-3d 10:40}}'
+  - key: p03
+    fields:
+      tracking: FBX203301
+      request_ref: FB-2033
+      status: Delivered
+      reported_at: '{{today-3d 11:05}}'
+  - key: p04
+    fields:
+      tracking: FBX203302
+      request_ref: FB-2033
+      status: Delivered
+      reported_at: '{{today-3d 11:05}}'
+  - key: p05
+    fields:
+      tracking: FBX203303
+      request_ref: FB-2033
+      status: Delivered
+      reported_at: '{{today-3d 11:05}}'
+  - key: p06
+    fields:
+      tracking: FBX203501
+      request_ref: FB-2035
+      status: Missing
+      reported_at: '{{today-3d 16:48}}'
+  - key: p07
+    fields:
+      tracking: FBX203601
+      request_ref: FB-2036
+      status: Delivered
+      reported_at: '{{today-2d 08:55}}'
+  - key: p08
+    fields:
+      tracking: FBX203701
+      request_ref: FB-2037
+      status: Delivered
+      reported_at: '{{today-2d 10:31}}'
+  - key: p09
+    fields:
+      tracking: FBX203901
+      request_ref: FB-2039
+      depot: Dover
+      status: Delivered
+      reported_at: '{{today-2d 15:17}}'
+  - key: p10
+    fields:
+      tracking: FBX203902
+      request_ref: FB-2039
+      depot: Dover
+      status: In transit
+      reported_at: '{{today-2d 15:17}}'
+  - key: p11
+    fields:
+      tracking: FBX203903
+      request_ref: FB-2039
+      depot: Dover
+      status: Out for delivery
+      reported_at: '{{today-2d 15:17}}'
+  - key: p12
+    fields:
+      tracking: FBX203904
+      request_ref: FB-2039
+      depot: Dover
+      status: Delivered
+      reported_at: '{{today-2d 15:17}}'
+  - key: p13
+    fields:
+      tracking: FBX204001
+      request_ref: FB-2040
+      status: Delivered
+      reported_at: '{{today-2d 17:40}}'
+  - key: p14
+    fields:
+      tracking: FBX204101
+      request_ref: FB-2041
+      status: Out for delivery
+      reported_at: '{{today-1d 09:20}}'
+  - key: p15
+    fields:
+      tracking: FBX204102
+      request_ref: FB-2041
+      status: Delivered
+      reported_at: '{{today-1d 09:20}}'
+  - key: p16
+    fields:
+      tracking: FBX204201
+      request_ref: FB-2042
+      status: In transit
+      reported_at: '{{today-1d 11:03}}'
+  - key: p17
+    fields:
+      tracking: FBX204301
+      request_ref: FB-2043
+      depot: Dover
+      status: Missing
+      reported_at: '{{today-1d 13:46}}'
+      chased_at: '{{today-1d 15:20}}'
+      depot_answer: 'Dover depot: not scanned since it left the ferry'
+  - key: p18
+    fields:
+      tracking: FBX204501
+      request_ref: FB-2045
+      status: Delivered
+      reported_at: '{{today-1d 17:52}}'

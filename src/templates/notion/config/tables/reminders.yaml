@@ -1,0 +1,57 @@
+# A reminder a person sets for herself, on one of her tasks, from My tasks.
+# Each row belongs to the person who wrote it: `person` is stamped by the app
+# on create, and the row rules answer another member 404, so a colleague never
+# reads, changes or deletes it. An admin, as everywhere in the app, reads
+# every row. Every five minutes the
+# send-due-reminders automation notifies each one whose time has come, once.
+id: 10
+name: reminders
+label: Reminder
+labelPlural: Reminders
+fields:
+  - id: 1
+    name: task
+    label: Task
+    type: relationship
+    relatedTable: tasks
+    relationType: many-to-one
+    displayField: title
+  - id: 2
+    name: remind_at
+    label: Remind me at
+    type: datetime
+    required: true
+  - id: 3
+    name: note
+    label: Note
+    type: single-line-text
+    required: true
+  # When the reminder was delivered: written by the automation, never by hand.
+  - id: 4
+    name: sent_at
+    label: Sent
+    type: datetime
+  - id: 5
+    name: person
+    label: Set by
+    type: created-by
+
+views:
+  - id: reminders_next
+    name: Next first
+    isDefault: true
+    sorts:
+      - { field: remind_at, direction: asc }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]
+  fields:
+    - { field: sent_at, write: [admin] }
+
+rowLevelPermissions:
+  read: { when: { field: person, operator: eq, value: $currentUser.id } }
+  write: { when: { field: person, operator: eq, value: $currentUser.id } }
+  delete: { when: { field: person, operator: eq, value: $currentUser.id } }

@@ -5,9 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import automationsTestBody from '@/cli/commands/automations.docs.md' with { type: 'file' }
 import backupBody from '@/cli/commands/backup.docs.md' with { type: 'file' }
 import bundleBody from '@/cli/commands/bundle.docs.md' with { type: 'file' }
 import cliAdminBody from '@/cli/commands/cli-admin.docs.md' with { type: 'file' }
+import deployCiBody from '@/cli/commands/deploy-ci.docs.md' with { type: 'file' }
 import deployBody from '@/cli/commands/deploy.docs.md' with { type: 'file' }
 import envBody from '@/cli/commands/env.docs.md' with { type: 'file' }
 import initFromBundleBody from '@/cli/commands/init/from-bundle.docs.md' with { type: 'file' }
@@ -15,6 +17,8 @@ import initFromUrlBody from '@/cli/commands/init/from-url.docs.md' with { type: 
 import loginBody from '@/cli/commands/login.docs.md' with { type: 'file' }
 import previewBody from '@/cli/commands/preview.docs.md' with { type: 'file' }
 import reindexBody from '@/cli/commands/reindex.docs.md' with { type: 'file' }
+import storageBody from '@/cli/commands/storage.docs.md' with { type: 'file' }
+import translationsBody from '@/cli/commands/translations.docs.md' with { type: 'file' }
 import usageBody from '@/cli/commands/usage.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 import type { DocArticle } from './define'
@@ -46,6 +50,25 @@ export const operateCliArticles: readonly DocArticle[] = [
     body: reindexBody,
     documents: [],
     stories: ['US-CLI-COMMANDS-REINDEX'],
+  }),
+  defineArticle({
+    slug: 'cli-automations-test',
+    title: 'Testing an Automation From the Shell',
+    description:
+      'Run an automation, or one of its steps alone, on data pinned in a file or carried by an earlier run, with sovrium automations test.',
+    keywords: [
+      'sovrium automations test',
+      'test a step',
+      'pinned data',
+      'earlier run',
+      'from-run',
+      'debug an automation',
+    ],
+    order: 1427,
+    sidebarLabel: 'Testing an Automation',
+    body: automationsTestBody,
+    documents: [],
+    stories: ['US-CLI-COMMANDS-AUTOMATIONS'],
   }),
   defineArticle({
     slug: 'cli-admin',
@@ -88,6 +111,27 @@ export const operateCliArticles: readonly DocArticle[] = [
     body: backupBody,
     documents: [],
     stories: ['US-CLI-COMMANDS-BACKUP-RESTORE'],
+  }),
+  defineArticle({
+    slug: 'owed-file-deletes',
+    title: 'Forget Owed File Deletes',
+    description:
+      'See the file deletes still owed, per store, with sovrium storage owed, and forget those of a store you emptied yourself with sovrium storage forget-owed.',
+    keywords: [
+      'sovrium storage',
+      'sovrium storage owed',
+      'sovrium storage forget-owed',
+      'owed delete',
+      'unknown-location',
+      'storage provider change',
+      '--yes',
+      '--json',
+    ],
+    order: 1435.5,
+    sidebarLabel: 'Forget Owed Deletes',
+    body: storageBody,
+    documents: [],
+    stories: ['US-CLI-COMMANDS-STORAGE-OWED'],
   }),
   defineArticle({
     slug: 'usage',
@@ -150,6 +194,26 @@ export const operateCliArticles: readonly DocArticle[] = [
     body: initFromUrlBody,
     documents: [],
     stories: [],
+  }),
+  defineArticle({
+    slug: 'cli-translations',
+    title: 'Checking and Locking Translations',
+    description:
+      "List the keys of the app's copy missing, stale or breaking the glossary in each language, and lock what was translated, with no AI and no network.",
+    keywords: [
+      'sovrium translations check',
+      'sovrium translations lock',
+      'translations.lock.json',
+      'missing translations',
+      'stale translations',
+      'glossary',
+      '--strict',
+    ],
+    order: 1421.5,
+    sidebarLabel: 'Checking Translations',
+    body: translationsBody,
+    documents: [],
+    stories: ['US-CLI-COMMANDS-TRANSLATIONS'],
   }),
 ]
 
@@ -233,6 +297,28 @@ export const cliShip = defineSection({
       body: deployBody,
       documents: [],
       stories: ['US-CLI-COMMANDS-DEPLOY', 'US-CLI-COMMANDS-SEED-REMOTE'],
+    }),
+    defineArticle({
+      slug: 'deploy-ci',
+      title: 'Deploy from CI',
+      description:
+        'Validate every push, preview every branch and deploy the default one from your own CI, with sovrium deploy --ci and a workflow sovrium init writes for you.',
+      keywords: [
+        'sovrium deploy --ci',
+        'continuous deployment',
+        'CI',
+        'JSON lines',
+        'SOVRIUM_API_KEY',
+        'sovrium init --ci-workflow',
+        'GitHub Actions',
+        'Forgejo Actions',
+        'GitLab CI',
+      ],
+      order: 1439.5,
+      sidebarLabel: 'Deploy from CI',
+      body: deployCiBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-DEPLOY-CI'],
     }),
     defineArticle({
       slug: 'cloud-env',

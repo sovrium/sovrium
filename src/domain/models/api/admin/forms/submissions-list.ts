@@ -86,6 +86,13 @@ export const formSubmissionSchema = Schema.Struct({
       'ISO 8601 UTC timestamp recorded when the public submit endpoint accepted the form',
   }),
   status: formSubmissionStatusSchema,
+  classification: optionalField(
+    Schema.String.annotate({
+      description:
+        "The classification label the form carried when it accepted this submission, in the app's default language, as the ledger keeps it. Absent when the form carried none then. Not an answer: present whether or not the body is revealed.",
+      examples: ['Confidential'],
+    }).pipe(Schema.check(Schema.isMinLength(1)))
+  ),
   body: optionalField(
     Schema.Record(Schema.String, Schema.Unknown).annotate({
       description:

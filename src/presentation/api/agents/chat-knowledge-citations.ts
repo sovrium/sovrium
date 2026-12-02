@@ -29,6 +29,7 @@ import {
   knowledgePromptSection,
   type KnowledgePassage,
 } from '@/domain/models/app/agents/knowledge-citation-service'
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import {
   filterHitsThroughReadGate,
   filterServableHits,
@@ -68,15 +69,17 @@ export const withTurnKnowledge = (input: ChatTurnInput) =>
   )
 
 /**
- * The knowledge chunks `reader` may read: in an app with no sign-in, those
- * open to everyone; otherwise those her records read gate admits.
+ * The knowledge chunks `reader` may read: those her records read gate admits.
+ * In an app with no sign-in she is a visitor with no session, judged by the
+ * same gate; the operator console mounted into an app, which reads every row,
+ * is served the chunks of every table it declares.
  */
 export const keepReadableHits = <T extends EmbeddingSearchResult>(
   app: App,
   reader: ChatReader,
   hits: ReadonlyArray<T>
 ): Effect.Effect<ReadonlyArray<T>, never, HitReadRequirements> =>
-  app.auth === undefined
+  servesMountedOperator(app)
     ? Effect.succeed(filterServableHits(app, hits))
     : filterHitsThroughReadGate({ app, reader, results: hits })
 

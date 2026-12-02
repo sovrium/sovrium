@@ -1,0 +1,30 @@
+# The bakery's own website can send its contact form here instead of using
+# /forms/stockist: a POST of { business, name, email, city, message } to
+# /api/automations/website-inquiry/webhook becomes a New inquiry, and the
+# call-back automation picks it up like any other.
+#
+# The address needs no secret, like a public form, so it is limited to 20
+# requests a minute from one address. To accept only your website, add
+# `auth: { type: bearer, token: $env.WEBSITE_WEBHOOK_TOKEN }` and send that
+# token from the website.
+name: website-inquiry
+label: Website inquiry — add it to the inquiries
+description: Turn a request posted by the bakery website into a New inquiry.
+enabled: true
+trigger:
+  type: webhook
+  method: [POST]
+  rateLimit: { maxRequests: 20, windowSeconds: 60 }
+actions:
+  - name: addInquiry
+    type: record
+    operator: create
+    props:
+      table: inquiries
+      data:
+        business: '{{trigger.data.body.business}}'
+        name: '{{trigger.data.body.name}}'
+        email: '{{trigger.data.body.email}}'
+        city: '{{trigger.data.body.city}}'
+        message: '{{trigger.data.body.message}}'
+        status: New

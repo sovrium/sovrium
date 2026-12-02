@@ -7,12 +7,14 @@
 
 import { sql } from 'drizzle-orm'
 import { findConstraintViolation } from '@/domain/errors/driver-failure'
+import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { getBaseTableName } from '@/infrastructure/database/lookup/lookup-view-generators'
 import { INSERTED_ID_SETTING } from '@/infrastructure/database/lookup/lookup-view-triggers'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { validateColumnName, tableIdentifier } from '../statement/validation'
 import { encodeColumnValue, givenEntries } from './column-value-encoding'
 import { rowAfterTriggers } from './record-fetch-helpers'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
@@ -67,11 +69,18 @@ export function isForeignKeyViolation(error: unknown): boolean {
  * An absent ENTRY still means the JSONB-for-everything fallback, which is the
  * safe default: a JSONB literal written to a genuine array column fails loudly,
  * whereas guessing `text[]` for a JSONB column would silently corrupt data.
+ *
+ * `encrypted` names the write-only columns stored encrypted: each
+ * non-empty value of such a column is sealed into its envelope here, the one
+ * place every INSERT passes. It is REQUIRED for the reason `arrayColumnTypes`
+ * is: an optional or ambient default would silently store plaintext. A caller
+ * that writes no encrypted table passes `NO_ENCRYPTED_COLUMNS` and says so.
  */
 export function buildInsertClauses(
   dialect: DatabaseDialect,
   fields: Readonly<Record<string, unknown>>,
-  arrayColumnTypes: Readonly<Record<string, string>>
+  arrayColumnTypes: Readonly<Record<string, string>>,
+  encrypted: EncryptedColumns
 ): Readonly<{ columnsClause: unknown; valuesClause: unknown }> {
   // A value that is `undefined` — a template that rendered nothing as a whole
   // value — is not given: it would bind no parameter at all (`VALUES ($1, )`),
@@ -86,7 +95,7 @@ export function buildInsertClauses(
     return sql.identifier(key)
   })
   const valueParams = entries.map(([key, value]) =>
-    encodeColumnValue(dialect, value, arrayColumnTypes[key])
+    encodeColumnValue(dialect, sealWrittenValue(value, encrypted.get(key)), arrayColumnTypes[key])
   )
 
   // Build INSERT query using sql.join for columns and values

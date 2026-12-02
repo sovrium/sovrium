@@ -24,7 +24,14 @@
  * unit-tested without a database.
  */
 
+import { fillActionUrl } from '@/domain/kernel/url/action-url'
+import {
+  destinationOf,
+  isLoneReference,
+  type RecordDestination,
+} from '@/domain/kernel/url/record-destination'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
+import type { EndpointFill } from '@/domain/kernel/url/endpoint-value'
 
 /**
  * Re-export the shared `$record.<field>` substitution helper so the
@@ -41,6 +48,11 @@ export interface ResolvedSidebarEntry {
   readonly label: string
   readonly href: string
   readonly active: boolean
+  /**
+   * The entry's record holds an address on another site: its link opens in a
+   * new tab, with no handle on the app and no referrer.
+   */
+  readonly apart?: true
 }
 
 /**
@@ -82,12 +94,63 @@ export const isArchivedRecord = (
   return Boolean(value)
 }
 
+/** What an entry links to when its filled address is not one a page may link to. */
+const NO_ADDRESS = '#'
+
+const asWritten = (value: string): string => value
+
+/** One percent-decoding, or the text as written when it is not valid encoding. */
+const decodedOnce = (text: string): string => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/** A scheme, a site, a rooted path, or a character an address parser drops. */
+const LEAVES_THE_PAGE = /^[/\\]|^[a-z][\w+.-]*:|[\s\p{Cc}]/iu
+
+/**
+ * An address relative to the page the sidebar is drawn on, as written: one that
+ * stays under that page — no scheme, no site, no rooted path, and no segment
+ * that climbs, however it is spelled.
+ */
+const relativeAddress = (address: string | undefined): string | undefined => {
+  if (address === undefined || address === '' || LEAVES_THE_PAGE.test(address)) return undefined
+  const [path = ''] = address.split(/[?#]/, 1)
+  const once = decodedOnce(path)
+  const climbs = [path, once, decodedOnce(once)].some((spelling) =>
+    spelling.split(/[/\\]/).some((part) => part === '.' || part === '..')
+  )
+  return climbs ? undefined : address
+}
+
+/**
+ * Where an entry links to, once its record is filled in, under the one
+ * navigation rule (`destinationOf`): a value inside a path the template writes
+ * is one segment of it; a record holding the whole address names a page of this
+ * app, one of its stored files, or an address on another site, which opens
+ * apart from the app; `mailto:` and `tel:` are the template's to write. An
+ * address relative to the page is kept as written, and anything else is no
+ * address: the entry is drawn and leads nowhere.
+ */
+const entryLink = (template: string, fill: EndpointFill): RecordDestination => {
+  const to = destinationOf(template, fill)
+  if (to !== undefined) return to
+  const filled = isLoneReference(template)
+    ? fill(template.trim(), asWritten)
+    : fillActionUrl(template.trim(), fill)
+  return { href: relativeAddress(filled) ?? NO_ADDRESS }
+}
+
 /**
  * Resolve a list of records into displayable sidebar entries.
  *
  * The resolver:
  *   - drops archived records (per `template.archivedField`),
  *   - substitutes `$record.<field>` placeholders in the label/href,
+ *   - links each entry only where the navigation rule leads ({@link entryLink}),
  *   - marks the entry whose `id` matches `activeRecordId`.
  *
  * `idField` defaults to `'id'`; tables with a different primary-key field
@@ -104,12 +167,16 @@ export const resolveSidebarEntries = (
     .map((record) => {
       const rawId = record[idField]
       const recordId = rawId === undefined || rawId === null ? '' : String(rawId)
+      const link = entryLink(template.href, (part, encode) =>
+        substituteRecordVars(part, record, encode)
+      )
       return {
         recordId,
         label: substituteRecordVars(template.label, record),
-        href: substituteRecordVars(template.href, record),
+        href: link.href,
         active:
           activeRecordId !== undefined && activeRecordId !== '' && recordId === activeRecordId,
+        ...(link.apart && { apart: true as const }),
       }
     })
 }

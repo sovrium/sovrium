@@ -54,6 +54,7 @@ import {
 import { hasReadPermission } from '@/domain/models/app/auth/permission-evaluator-service'
 import { tableLabelsFor } from '@/domain/models/app/auth/readable-name-service'
 import { readerLanguageTranslator } from '@/domain/models/app/languages/translation-resolver'
+import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import { Logger } from '@/infrastructure/logging/logger'
 import type {
@@ -333,7 +334,9 @@ const tablesOverview = defineAdminRead<Period>({
       Effect.all([getUserRole(request.actorUserId, app), resolveOperatorLanguage(request)]),
       ([role, language]) =>
         buildTablesOverview({
+          // A table held in an outside database has no row the app counts.
           tables: (app.tables ?? [])
+            .filter((table) => !isOutsideTable(table))
             .filter((table) => hasReadPermission(table, role, app.tables))
             .map((table) => ({
               displayName: table.name,

@@ -1,0 +1,83 @@
+# Put a discovery call with a lead in your own calendar, from the Book a
+# discovery call action on the lead.
+#
+# The calendar is the google-calendar connection, which keeps one token per
+# person (`scope: user`): each member connects her own calendar once, from
+# Connect my calendar on the Leads page, and the call lands there. A workflow
+# whose only connection is per person may be started by any member.
+#
+# 1. Until the studio has set up the calendar (GOOGLE_CALENDAR_CLIENT_ID),
+#    the press books nothing and its answer says what an admin sets: nothing
+#    is written to Failures.
+# 2. The lead is read, and a 30-minute call is put in the calendar for the
+#    next working morning at 10:00; move it there to the time you agree.
+# 3. The lead's Discovery call is stamped with that time, and the answer
+#    names the call.
+name: book-discovery-call
+label: Book a discovery call
+description: Put a 30-minute discovery call with a lead in your own calendar, from the action on the lead.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+actions:
+  # Until the calendar is set up, the press books nothing and the run ends
+  # with a sentence saying so; nothing is written to Failures.
+  - name: calendarSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.GOOGLE_CALENDAR_CLIENT_ID
+                operator: isEmpty
+          actions: []
+        - name: Set up
+          actions:
+            - name: readLead
+              type: record
+              operator: read
+              props:
+                table: leads
+                id: '{{default trigger.input.leadId trigger.input.recordId}}'
+            - name: nextMorning
+              type: date
+              operator: add
+              props:
+                input: '{{today}}T10:00:00'
+                days: 1
+            - name: callEnds
+              type: date
+              operator: add
+              props:
+                input: '{{nextMorning.instant}}'
+                minutes: 30
+            - name: addToCalendar
+              type: connection
+              operator: call
+              props:
+                connection: google-calendar
+                operation: create-event
+                params:
+                  summary: 'Discovery call: {{readLead.record.company}}'
+                  description: '{{readLead.record.name}} ({{readLead.record.email}}), {{readLead.record.plan}} plan. {{readLead.record.message}}'
+                  start: { dateTime: '{{nextMorning.instant}}' }
+                  end: { dateTime: '{{callEnds.instant}}' }
+            - name: stampLead
+              type: record
+              operator: update
+              props:
+                table: leads
+                id: '{{readLead.record.id}}'
+                data:
+                  call_booked_at: '{{nextMorning.instant}}'
+  # What the person who pressed the button reads.
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{#if readLead.record.company}}Discovery call with {{readLead.record.company}} added to your calendar for tomorrow at 10:00.{{else}}Nothing booked: the calendar is not set up yet. An admin sets GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET.{{/if}}'

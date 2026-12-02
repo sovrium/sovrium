@@ -31,7 +31,6 @@ import { ActionBaseFields } from '../base'
  *     operator: queue
  *     props:
  *       interval: '2s'
- *       maxQueueSize: 1000
  * ```
  */
 export const DelayQueueActionSchema = Schema.Struct({
@@ -61,23 +60,8 @@ export const DelayQueueActionSchema = Schema.Struct({
       }),
       Schema.check(Schema.isPattern(/^\d+\s*(ms|s|m|h)$/))
     ),
-
-    /**
-     * Maximum number of items that can be queued. When the queue is full
-     * new items are rejected with a "queue full" error. Defaults to
-     * unlimited when omitted.
-     */
-    maxQueueSize: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Max items in queue before rejecting new entries (default: unlimited)',
-          examples: [100, 1000, 10_000],
-        }),
-        Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
-      )
-    ),
   }).annotate({
-    description: 'How often queued runs are released, and how many may wait at once.',
+    description: 'How long the run waits before its next step.',
   }),
 }).pipe(
   Schema.annotate({

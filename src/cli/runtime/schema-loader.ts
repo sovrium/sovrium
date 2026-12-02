@@ -38,6 +38,8 @@ import {
   discoverDefaultConfigFile,
 } from '@/infrastructure/config'
 import { printStderr, renderStderr } from '@/infrastructure/logging/cli-output'
+import { captureGraphBytes, type BootCapture } from './boot-graph-capture'
+import { printConfigReferenceWarnings } from './config-deprecation-warnings'
 import { stopCommand } from './run-command'
 import type { AppEncoded } from '@/domain/models/app'
 import type { ConfigGraphLoadOptions, LoadedConfigGraph } from '@/infrastructure/config'
@@ -116,7 +118,14 @@ export const loadSchemaFromFile = async (
 export const loadSchemaGraphForReload = async (
   filePath: string,
   options: ConfigGraphLoadOptions = {}
-): Promise<LoadedConfigGraph> => loadSchemaGraphFromFile(filePath, options)
+): Promise<LoadedConfigGraph> =>
+  loadSchemaGraphFromFile(filePath, options).then((loaded) => {
+    // A watch reload warns as the boot does; a candidate edit read through an
+    // overlay is a question about the file, not a reload, and warns nothing.
+    if (options.readFile === undefined)
+      printConfigReferenceWarnings(loaded.config, { withDeprecations: true })
+    return loaded
+  })
 
 /**
  * Parse schema from environment variable value
@@ -245,6 +254,13 @@ export interface ResolvedAppSchema {
    * was reading, and `sovrium start --watch` reloads it.
    */
   readonly bootReadStartedAt?: number
+  /**
+   * The bytes of every file of the graph, read just BEFORE the load, by
+   * absolute path, for a `start`. The boot records these in the config
+   * history: what it read, not what a module evaluated during the boot, or a
+   * save made meanwhile, left on disk.
+   */
+  readonly bootGraph?: BootCapture
 }
 
 /**
@@ -259,8 +275,15 @@ const loadAnchoredSchema = async (
   const bootConfigText = await Bun.file(configFile)
     .text()
     .catch(() => undefined)
+  const bootGraph = command === 'start' ? await captureGraphBytes(configFile) : undefined
   const app = await loadSchemaFromFile(configFile, command)
-  return { app, configFile, bootConfigText, bootReadStartedAt }
+  return {
+    app,
+    configFile,
+    bootConfigText,
+    bootReadStartedAt,
+    ...(bootGraph === undefined ? {} : { bootGraph }),
+  }
 }
 
 /**

@@ -51,7 +51,7 @@ import { SECTIONS } from '@/docs/sections'
 import { printFailure } from '@/infrastructure/logging/cli-output'
 import { REPO_ROOT, walkSync } from '../lib/drift/walk'
 import { generatedModuleHeader, renderFileImports } from '../lib/embedded-file-module'
-import { INTERNAL_ID } from '../lib/internal-reference'
+import { RECORD_ID } from '../lib/internal-reference'
 import { posixRelative } from '../lib/posix-path'
 import { parseUserStorySections, type AcceptanceCriterionRow } from '../lib/user-story-criteria'
 
@@ -182,8 +182,8 @@ export interface StrippedCell {
  * trees the binary does not carry, so they are removed as the cell is rendered.
  * The user-story corpus keeps them; it is where they mean something.
  *
- * The id grammar is {@link INTERNAL_ID}, the same one the release canary refuses
- * in public prose. The scaffolding around an id goes with it, in three passes,
+ * The id grammar is {@link RECORD_ID}: the one the release canary refuses in
+ * public prose, minus ADR ids until the one criterion they would empty is reworded. The scaffolding around an id goes with it, in three passes,
  * narrowest first:
  *
  *   1. Inside a parenthetical, the CLAUSE holding the id — clauses split on
@@ -200,9 +200,9 @@ export interface StrippedCell {
  * that cannot be cleaned mechanically is reworded at its source, never
  * published half-stripped.
  */
-const ID_TOKEN = String.raw`\`?(?:${INTERNAL_ID.source})(?:(?:\.\.|,\s?)[0-9]{3})*\`?`
+const ID_TOKEN = String.raw`\`?(?:${RECORD_ID.source})(?:(?:\.\.|,\s?)[0-9]{3})*\`?`
 
-const hasInternalId = (text: string): boolean => INTERNAL_ID.test(text)
+const hasInternalId = (text: string): boolean => RECORD_ID.test(text)
 
 /**
  * Split `text` at `separators` that sit outside a code span, keeping each
@@ -303,21 +303,91 @@ export const strippedCellProblem = (original: string, stripped: string): string 
  * coverage analysis errors on it — so the FIRST occurrence wins here and the
  * generator does not arbitrate.
  */
-export const readStoryIndex = (
-  root: string
-): ReadonlyMap<
-  string,
-  { readonly title: string; readonly criteria: readonly AcceptanceCriterionRow[] }
-> =>
+/** One indexed story: its heading, its rows, and the document it was read from. */
+export interface IndexedStory {
+  readonly title: string
+  readonly criteria: readonly AcceptanceCriterionRow[]
+  /** Repo-relative POSIX path of the user-story document holding the `## US-` heading. */
+  readonly file: string
+}
+
+export const readStoryIndex = (root: string): ReadonlyMap<string, IndexedStory> =>
   new Map(
     STORY_ROOTS.flatMap((storyRoot) =>
       walkSync({ root: join(root, storyRoot), extensions: ['.md'] }).flatMap((absolute) =>
         parseUserStorySections(readFileSync(absolute, 'utf8')).map(
-          (section) => [section.id, { title: section.title, criteria: section.criteria }] as const
+          (section) =>
+            [
+              section.id,
+              {
+                title: section.title,
+                criteria: section.criteria,
+                file: posixRelative(root, absolute),
+              },
+            ] as const
         )
       )
     ).toReversed()
   )
+
+/**
+ * One story exactly as the manual renders it: the title and every complete
+ * row, each passed through {@link stripInternalIds}. The single definition of
+ * "what reaches a Behaviour block", shared by {@link buildBehaviour} and
+ * {@link renderedBehaviourCells}, so the payload and anything that audits it
+ * can never select different text.
+ */
+const renderStory = (
+  story: IndexedStory
+): {
+  readonly title: string
+  readonly criteria: readonly { readonly specId: string; readonly text: string }[]
+} => ({
+  title: stripInternalIds(story.title),
+  criteria: story.criteria
+    .filter((row) => row.complete)
+    .map((row) => ({ specId: row.specId, text: stripInternalIds(row.criterion) })),
+})
+
+/** One piece of text a Behaviour block renders, with where it is authored. */
+export interface RenderedBehaviourCell {
+  readonly story: string
+  /** Repo-relative path of the user-story document. */
+  readonly file: string
+  /** `title` for the story heading, otherwise the row's spec id. */
+  readonly kind: 'title' | 'criterion'
+  readonly specId?: string
+  /** The text as the manual publishes it (internal ids already stripped). */
+  readonly text: string
+}
+
+/**
+ * Every DISTINCT piece of text the Behaviour payload renders: the title and
+ * complete criteria of each story some article cites, once per story however
+ * many articles cite it. For gates that judge the published wording at its
+ * source (the Spaced Em Dash Drift criterion corpus).
+ */
+export const renderedBehaviourCells = (root: string): readonly RenderedBehaviourCell[] => {
+  const index = readStoryIndex(root)
+  const cited = new Set(
+    SECTIONS.flatMap((section) => section.articles.flatMap((article) => [...article.stories]))
+  )
+  return [...cited].toSorted().flatMap((id): readonly RenderedBehaviourCell[] => {
+    const story = index.get(id)
+    if (story === undefined) return []
+    const rendered = renderStory(story)
+    return [
+      { story: id, file: story.file, kind: 'title', text: rendered.title },
+      ...rendered.criteria.map((row) => ({
+        story: id,
+        file: story.file,
+        kind: 'criterion' as const,
+        specId: row.specId,
+        text: row.text,
+      })),
+    ]
+  })
+}
 
 /** The Behaviour payload for every registered article, canonically sorted. */
 export const buildBehaviour = (
@@ -330,17 +400,9 @@ export const buildBehaviour = (
       slug: article.slug,
       stories: [...article.stories].toSorted().flatMap((id): readonly BehaviourStory[] => {
         const story = index.get(id)
-        return story === undefined
-          ? []
-          : [
-              {
-                id,
-                title: stripInternalIds(story.title),
-                criteria: story.criteria
-                  .filter((row) => row.complete)
-                  .map((row) => stripInternalIds(row.criterion)),
-              },
-            ]
+        if (story === undefined) return []
+        const rendered = renderStory(story)
+        return [{ id, title: rendered.title, criteria: rendered.criteria.map((row) => row.text) }]
       }),
     }))
     .toSorted((a, b) => a.slug.localeCompare(b.slug))

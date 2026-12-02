@@ -1,0 +1,70 @@
+# Design crits booked with Ama: thirty minutes to show work in progress to a
+# designer from outside the project. Anyone books one from the public
+# booking page (config/forms/book-a-design-crit.yaml); the booking is a row
+# here, and its confirmation mail carries a private link to cancel or move
+# it. The Design group reads them on /design/crit.
+id: 9
+name: crits
+label: Design crit
+labelPlural: Design crits
+fields:
+  - id: 1
+    name: visitor_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: work
+    label: What you will show
+    type: long-text
+  - id: 4
+    name: starts_at
+    label: Starts
+    type: datetime
+  - id: 5
+    name: ends_at
+    label: Ends
+    type: datetime
+  - id: 6
+    name: seat
+    label: Seat
+    type: integer
+  - id: 7
+    name: status
+    label: Status
+    type: single-select
+    options: [confirmed, cancelled]
+  - id: 8
+    name: visitor_timezone
+    label: Time zone
+    type: single-line-text
+
+# One booking per time: the second visitor to pick the same slot is refused.
+unique:
+  - fields: [starts_at, seat]
+
+views:
+  - id: crits_upcoming
+    name: Upcoming
+    isDefault: true
+    sorts:
+      - { field: starts_at, direction: asc }
+
+# A booking holds a name and an address: it is kept a year after the crit,
+# then deleted.
+retention:
+  field: starts_at
+  days: 365
+
+# Bookings come in through the form. The Design group and the admin read
+# them; only an admin changes or deletes one.
+permissions:
+  read: [admin, 'group:design']
+  create: [admin]
+  update: [admin]
+  delete: [admin]

@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { tableControls } from '@/domain/models/app/pages/record-control-service'
+import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-service'
+import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
 import { SELECTABLE_SYSTEM_FIELDS } from './list-helpers'
 import type { App } from '@/domain/models/app'
 
@@ -51,7 +55,16 @@ const ALWAYS_PROJECTED = ['id', 'created_at', 'updated_at'] as const
  * error, which is why the list is resolved against the live catalog in the
  * infrastructure layer rather than assumed here.
  */
-const OPTIONAL_SYSTEM_COLUMNS = ['created_by', 'updated_by', 'deleted_by', 'deleted_at'] as const
+const OPTIONAL_SYSTEM_COLUMNS = [
+  'created_by',
+  'updated_by',
+  'deleted_by',
+  'deleted_at',
+  // A table keeping hand colours: read back as `_cellColors`, never as a field.
+  CELL_COLORS_COLUMN,
+  // A table holding a sheet: each sheet field is listed as the summary recorded here.
+  SHEET_SUMMARIES_COLUMN,
+] as const
 
 /**
  * Whether a declared field is addressable on the relation a list reads.
@@ -84,10 +97,23 @@ const isProjectableField = (field: SchemaField): boolean => {
 }
 
 /**
+ * Whether an answer of `table` carries blocks judged on the whole stored row,
+ * whatever fields were asked: a control's verdict (`_disabled`, judged on
+ * fields the reader may not even read), what its business rules lock
+ * (`_locks`), and which write-only fields hold a value (`_writeOnly`). Such a
+ * table is read whole, and the answer still carries only the fields asked.
+ */
+const judgesWholeRow = (app: App, tableName: string): boolean =>
+  (app.tables?.find((table) => table.name === tableName)?.rules ?? []).length > 0 ||
+  writeOnlyFieldNames(app, tableName).length > 0 ||
+  tableControls(app, tableName).length > 0
+
+/**
  * The columns a projected list should name, or `undefined` for `SELECT *`.
  *
  * `undefined` is returned whenever the projection cannot be adjudicated —
- * no `fields` selection, or a table this app does not declare. Falling back to
+ * no `fields` selection, a table this app does not declare, or one whose
+ * answer judges blocks on the whole row ({@link judgesWholeRow}). Falling back to
  * the whole row is the only safe reading: `export-handlers` and the MCP tool
  * call both list with no `fields` and expect every column.
  *
@@ -108,7 +134,7 @@ export const buildProjectionColumns = (config: {
   if (!fields) return undefined
 
   const table = findTableByName(app.tables, tableName)
-  if (!table) return undefined
+  if (!table || judgesWholeRow(app, tableName)) return undefined
 
   const projectable = new Set(
     table.fields.filter((field) => isProjectableField(field)).map((field) => field.name)

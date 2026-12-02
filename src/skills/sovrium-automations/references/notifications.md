@@ -60,7 +60,13 @@ Newsletters, announcements, and anything sent to many people at once need:
 - a visible unsubscribe link in the body;
 - a low complaint rate.
 
-Sovrium's `email` action does not set custom headers today, so it cannot add the one-click unsubscribe headers. Send bulk email through a dedicated email provider's API (look for a recipe or connection with `sovrium library search <provider>`), and keep Sovrium's `email` action for transactional messages to one recipient.
+Give a bulk `email/send` a `category` (`newsletter`, `digest`). Sovrium then adds the one-click unsubscribe headers itself, sends one message per recipient, and skips anyone who left that category, bounced or complained. Set `BASE_URL` so the link carries the app's public address. Extra headers go in `headers`; `campaign` and `email/stats` count what a send achieved. Keep messages without `category` for transactional mail to one person: they are never skipped.
+
+- Record a provider's bounce and complaint reports with `email/suppress`, behind a webhook that verifies the provider's signature. Both list steps are refused wherever someone other than an operator could choose the address: a form submission, a webhook without `auth`, a `manual` trigger open to a non-admin role, new rows of a table anyone can add to without signing in, a sign-up, sign-in or sign-out while anyone may create an account, or a received email, directly or through `automation/call`.
+- A person who left a list by mistake, or asks to come back, is put back with `email/unsuppress` (or an admin's `DELETE /api/admin/email/suppressions`). A bounce or complaint entry needs `force: true`: re-mail such an address only once you know it works.
+- Sovrium adds no unsubscribe link to the body. Write one into the message yourself if your audience expects it, pointing to a page of your app.
+
+Manual: `sovrium docs automation-integrations/automation-email-actions`.
 
 ## Other channels
 
@@ -74,5 +80,5 @@ Chat messages (Slack and similar) go through an `http` step or a library connect
 - [ ] Recipients can snooze or opt out of non-immediate notifications
 - [ ] SMTP configured and one real test message received and read
 - [ ] Sending domain has SPF, DKIM, DMARC
-- [ ] Bulk email goes through a provider that sets one-click unsubscribe
+- [ ] Every bulk send has a `category`; bounces and complaints reach `email/suppress`
 ```

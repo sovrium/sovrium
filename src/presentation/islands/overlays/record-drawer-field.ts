@@ -6,10 +6,11 @@
  */
 
 import { lockedOnRecord } from '@/presentation/design/locks-verdict'
-import type { DrawerChoice } from './record-drawer-choices'
 import type { RecordButtonConfig } from '../runtime/record-button'
+import type { DrawerChoice } from './record-drawer-choices'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { FieldCondition } from '@/domain/models/app/tables/condition-operators'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import type { OptionChipPaint } from '@/presentation/design/option-chip-paint'
 
 /** What an attachment's drop zone says: `Drop files or {browse}`, and what its bucket takes. */
@@ -71,6 +72,11 @@ export interface RecordDrawerField {
    * the SSR host. An editable control keeps the stored value.
    */
   readonly valueLabels?: Readonly<Record<string, string>>
+  /**
+   * A `renderAs: key-value` entry's words for the keys of its value, resolved
+   * by the SSR host; a key left out reads in sentence case.
+   */
+  readonly keyLabels?: Readonly<Record<string, string>>
   /** An attachment column's upload bucket and constraints, for the editable file picker. */
   readonly bucket?: string
   readonly allowedFileTypes?: readonly string[]
@@ -84,6 +90,8 @@ export interface RecordDrawerField {
    */
   readonly relatedTable?: string
   readonly displayField?: string
+  /** That the link has a selection: the server lists the records it offers. */
+  readonly selection?: LinkSelectionMeta
   /**
    * The bound column must hold a value: Save refuses it blank, and an optional
    * link offers a Clear control.
@@ -93,6 +101,8 @@ export interface RecordDrawerField {
   readonly requiredMark?: boolean
   /** The words a blank required entry is refused with, in the page language. */
   readonly requiredMessage?: string
+  /** The server fills it when a create leaves it out, so a blank one is not refused on create. */
+  readonly serverFills?: true
   /**
    * The reader's role may not write this field: drawn as its value without an
    * editable control, and never sent by Save.

@@ -15,6 +15,7 @@ import {
   computeFormFieldLabelClasses,
   computeFormHelpTextClasses,
 } from '@/presentation/design/form-layout-classes'
+import { questionWidthAttribute } from './form-question-width'
 import type { ResolvedFormField } from './form-resolved-field'
 
 // Shared form-field chrome — composes the semantic class names (kept as theme /
@@ -34,9 +35,38 @@ export const HELP_TEXT_CLASS = `help-text ${computeFormHelpTextClasses()}`
 const CONDITION_HIDDEN_ATTRIBUTES = { hidden: true, 'data-condition-hidden': 'true' } as const
 const NO_WRAPPER_ATTRIBUTES = {} as const
 
-/** Attributes every field wrapper spreads: the hidden-by-condition marker, or nothing. */
+/**
+ * Attributes every field wrapper spreads: the field it draws (`data-field-for`,
+ * by which the runtime finds a field with no named input), the mark of a field
+ * its condition holds off (`data-field-off`, which every island-drawn control
+ * reads live, `useFieldTurnedOff`), the hidden-by-condition marker, the share
+ * of a row the question takes (`data-width`), and the values its option
+ * conditions withdraw (`form-option-conditions.ts`).
+ */
 export function fieldWrapperAttributes(field: ResolvedFormField) {
-  return field.conditionHidden === true ? CONDITION_HIDDEN_ATTRIBUTES : NO_WRAPPER_ATTRIBUTES
+  const conditionHidden =
+    field.conditionHidden === true ? CONDITION_HIDDEN_ATTRIBUTES : NO_WRAPPER_ATTRIBUTES
+  const state = {
+    'data-field-for': field.name,
+    ...(controlsOff(field) ? { 'data-field-off': 'true' } : {}),
+    ...conditionHidden,
+  }
+  const hidden = field.width === undefined ? state : { ...state, ...questionWidthAttribute(field) }
+  if (field.optionsWithdrawn === undefined) return hidden
+  return {
+    ...hidden,
+    'data-option-field': field.name,
+    'data-options-withdrawn': JSON.stringify(field.optionsWithdrawn),
+  }
+}
+
+/**
+ * Whether a field's controls are served disabled: hidden by its `visibleWhen`,
+ * or off by its `enabledWhen` (still on screen, keeping its value). Either way
+ * the browser neither validates nor sends them.
+ */
+export function controlsOff(field: ResolvedFormField): boolean {
+  return field.conditionHidden === true || field.conditionDisabled === true
 }
 
 const REQUIRED_ARIA = { 'aria-required': true } as const

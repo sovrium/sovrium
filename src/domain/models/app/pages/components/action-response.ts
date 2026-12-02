@@ -263,49 +263,30 @@ export const ActionResponseSchema = Schema.Struct(actionResponseFields).pipe(
 )
 
 /**
- * The components an automation button re-reads once its run succeeds, by
- * `props.id` — a grid, a list, a board or a server-rendered bound container on
- * the same page. The same re-read a `fetch` action's `onSuccess.refetch` asks
- * for, so a list the automation changed (grants added, rows archived) shows the
- * change in place instead of after a reload by hand.
- */
-const AutomationSuccessRefetchSchema = Schema.Union([
-  Schema.String,
-  Schema.Array(Schema.String).pipe(Schema.check(Schema.isMinLength(1))),
-]).annotate({
-  title: 'Automation Success Refetch',
-  description:
-    'props.id (or a list of them) of the components on this page to re-read once the run succeeds: a table, a list, a board, or a container bound to a data source. They re-read after the start is accepted, or after the run has ended with await: true; set await: true when the list shows what the run writes, or the re-read can come before the writes.',
-  examples: ['tasks-grid', ['grants-grid', 'members-grid']],
-})
-
-/**
- * Reload the page once the run succeeds, so the server recomposes it — for an
+ * Read the page again once the run succeeds, so the server recomposes it and
+ * it is drawn in place (a whole-document load only as the fallback) — for an
  * automation that changes something read when the page was drawn (the chrome,
- * a value outside any re-readable region). The blunt counterpart of `refetch`.
+ * a value outside any re-readable region). A run's writes already refresh
+ * every element of the page that reads what they changed.
  */
 const AutomationSuccessReloadSchema = Schema.Boolean.annotate({
   title: 'Automation Success Reload',
   description:
-    'When true, the page reloads once the run succeeds, so everything on it is read again. Use it for a run that changes something no single component re-reads. Refused beside refetch, which the reload already covers, and beside close and navigate, since the reload replaces the page they act on. The toast is not shown: the reload replaces the page it would appear on.',
+    "When true, the page is read again once the run succeeds and the server composes it again, drawn in place with no page load (its main region, the banner and footer around it, and its title), keeping the scroll position and the focus. It loads as a whole document only when it cannot be read in place, when the write changed the reader's language, or where in-page navigation is off. Use it for a run that changes something no single component re-reads. Refused beside close and navigate, since the reload redraws the page they act on. The success toast shows on the page drawn again; when the page has to be loaded as a whole, it is not shown.",
   examples: [true],
 })
 
 /**
  * `reload` replaces the page, so the effects that act on this page or leave it
- * cannot sit beside it: `refetch` (subsumed), `close` (nothing left to close)
- * and `navigate` (two ways of leaving).
+ * cannot sit beside it: `close` (nothing left to close) and `navigate` (two
+ * ways of leaving).
  */
 const refuseBesideReload = (response: {
   readonly reload?: boolean | undefined
-  readonly refetch?: unknown
   readonly close?: boolean | undefined
   readonly navigate?: string | undefined
 }): string | true => {
   if (response.reload !== true) return true
-  if (response.refetch !== undefined) {
-    return "onSuccess declares both 'reload' and 'refetch' — the reload re-reads the whole page, so the narrower re-read is already covered. Keep one: 'reload' when something outside any list changed, or 'refetch' to re-read the named components only."
-  }
   if (response.close !== undefined) {
     return "onSuccess declares both 'reload' and 'close' — the reload replaces the page the dialog is drawn on, so there is nothing left to close. Keep one: 'reload' to redraw the page, or 'close' to close the dialog and stay on the page."
   }
@@ -317,8 +298,8 @@ const refuseBesideReload = (response: {
 
 /**
  * The `onSuccess` of an automation action: every key of {@link ActionResponseSchema},
- * plus the two same-page refreshes a `fetch` action already offers — `refetch`
- * re-reads named components, `reload` redraws the page. An automation's own
+ * plus `reload`, which redraws the page, as a `fetch` action offers. What the
+ * run wrote is refreshed on the page by the write itself. An automation's own
  * `onError` (and every other action's response slot) keeps the narrower shape:
  * a failed run changed nothing to re-read.
  *
@@ -331,27 +312,74 @@ const refuseBesideReload = (response: {
  *   await: true
  *   onSuccess:
  *     toast: { message: Access granted }
- *     refetch: grants-grid
  * ```
  */
 export const AutomationSuccessResponseSchema = Schema.Struct({
   ...actionResponseFields,
-  refetch: Schema.optional(AutomationSuccessRefetchSchema),
   reload: Schema.optional(AutomationSuccessReloadSchema),
 }).pipe(
   Schema.annotate({
     title: 'Automation Success Response',
     description:
-      'What an automation action does once its run succeeds: the effects every action response offers (a toast, closing the overlay, moving to another page), plus refetch, which re-reads named components on this page, and reload, which redraws it.',
+      'What an automation action does once its run succeeds: the effects every action response offers (a toast, closing the overlay, moving to another page), plus reload, which redraws the page. What the run wrote is refreshed on the page by the write itself.',
   }),
   Schema.check(Schema.makeFilter(refuseCloseBesideSuccessPage)),
   Schema.check(Schema.makeFilter(refuseBesideReload))
+)
+
+/**
+ * The `onSuccess` of a `crud` toggle that says something different for each
+ * direction: `created` once the press has made the reader's row, `deleted`
+ * once it has taken it away. Each is an ordinary {@link ActionResponseSchema}.
+ * A direction left out does nothing after its write; a plain response instead
+ * of this pair applies to both directions.
+ *
+ * @example
+ * ```yaml
+ * action:
+ *   type: crud
+ *   operation: toggle
+ *   table: rsvps
+ *   mine: mine
+ *   onSuccess:
+ *     created: { toast: { variant: success, message: "Noted, you're coming" } }
+ *     deleted: { toast: { variant: info, message: Your place is released } }
+ * ```
+ */
+export const ToggleSuccessResponseSchema = Schema.Struct({
+  created: Schema.optional(
+    ActionResponseSchema.annotate({
+      description:
+        "What happens once a press has created the reader's row: the same keys as any onSuccess (a toast, closing the overlay, moving to another page).",
+    })
+  ),
+  deleted: Schema.optional(
+    ActionResponseSchema.annotate({
+      description:
+        "What happens once a press has deleted the reader's row: the same keys as any onSuccess.",
+    })
+  ),
+}).pipe(
+  Schema.annotate({
+    title: 'Toggle Success Response',
+    description:
+      "The onSuccess of a crud toggle, one response per direction: created after the press made the reader's row, deleted after it removed it. Name at least one.",
+  }),
+  Schema.check(
+    Schema.makeFilter((response) =>
+      response.created === undefined && response.deleted === undefined
+        ? 'a toggle onSuccess split by direction names `created`, `deleted` or both'
+        : true
+    )
+  )
 )
 
 /** @public */
 export type ActionResponse = Schema.Schema.Type<typeof ActionResponseSchema>
 /** @public */
 export type AutomationSuccessResponse = Schema.Schema.Type<typeof AutomationSuccessResponseSchema>
+/** @public */
+export type ToggleSuccessResponse = Schema.Schema.Type<typeof ToggleSuccessResponseSchema>
 /** @public */
 export type ActionResponseType = Schema.Schema.Type<typeof ActionResponseTypeSchema>
 /** @public */

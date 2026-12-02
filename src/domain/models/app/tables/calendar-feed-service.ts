@@ -15,6 +15,13 @@
  */
 
 import { nextDay, type IcsTime, type IcsWriteEvent } from '@/domain/kernel/format/icalendar'
+import {
+  hasExportPermissionForRoles,
+  hasReadPermissionForCaller,
+} from '@/domain/models/app/auth/permission-evaluator-service'
+import { callerReaderFromSession, effectiveRolesOnTable } from './caller-record-gate-service'
+import type { App } from '@/domain/models/app'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
 /** The feed keys, as the table declares them. */
 export interface CalendarFeedFields {
@@ -38,8 +45,18 @@ export interface CalendarFeedRow {
 
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''
 
+/**
+ * A value read through a lookup of one related row may arrive as a list of one
+ * element: it is read as that element. A list of several names no one value.
+ */
+const singleOf = (value: unknown): unknown => {
+  if (!Array.isArray(value)) return value
+  return value.length === 1 ? value[0] : undefined
+}
+
 /** A stored day value as `YYYY-MM-DD`, or `undefined` when it names no day. */
-const dayOf = (value: unknown): string | undefined => {
+const dayOf = (raw: unknown): string | undefined => {
+  const value = singleOf(raw)
   if (isEmpty(value)) return undefined
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : value.toISOString().slice(0, 10)
@@ -49,7 +66,8 @@ const dayOf = (value: unknown): string | undefined => {
 }
 
 /** A stored instant as epoch milliseconds, or `undefined` when it names none. */
-const instantOf = (value: unknown): number | undefined => {
+const instantOf = (raw: unknown): number | undefined => {
+  const value = singleOf(raw)
   if (isEmpty(value)) return undefined
   const ms = value instanceof Date ? value.getTime() : new Date(String(value)).getTime()
   return Number.isNaN(ms) ? undefined : ms
@@ -77,7 +95,10 @@ const timesOf = (
     : { start: { kind: 'date-time', epochMs: startMs }, end: { kind: 'date-time', epochMs: endMs } }
 }
 
-const textOf = (value: unknown): string | undefined => (isEmpty(value) ? undefined : String(value))
+const textOf = (raw: unknown): string | undefined => {
+  const value = singleOf(raw)
+  return isEmpty(value) ? undefined : String(value)
+}
 
 /** The text of the field a feed key names, or `undefined` when the key is unset or the value empty. */
 const optionalText = (row: CalendarFeedRow, field: string | undefined): string | undefined =>
@@ -115,4 +136,25 @@ export const rowToCalendarEvent = (input: {
     location: optionalText(row, feed.location),
     url: optionalText(row, feed.url),
   }
+}
+
+/**
+ * Whether a page offers `session` the subscribe button of `tableName`: she is
+ * signed in, the table publishes a feed, and she may read it and take its
+ * records out, as the address route asks before it mints one. A visitor, and
+ * any reader the route would answer 404, is offered nothing.
+ */
+export const sessionMayHoldCalendarFeed = (
+  app: App,
+  tableName: string,
+  session: SessionInfo | undefined
+): boolean => {
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  const reader = callerReaderFromSession(session, app)
+  if (table?.calendarFeed === undefined || reader === undefined) return false
+  const effectiveRoles = effectiveRolesOnTable(table, reader)
+  return (
+    hasReadPermissionForCaller(table, { effectiveRoles, signedOut: false }, app) &&
+    hasExportPermissionForRoles(table, effectiveRoles, app)
+  )
 }

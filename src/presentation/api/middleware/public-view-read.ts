@@ -9,9 +9,10 @@
  * The public-view carve-out of the `/api/tables/*` session gate.
  *
  * A view declaring `permissions: { public: true }` is readable by a visitor
- * with no account, on exactly two routes:
+ * with no account, on exactly three routes:
  *   `GET /api/tables/:t/views/:v`          (its definition)
  *   `GET /api/tables/:t/views/:v/records`  (its rows)
+ *   `GET /api/tables/:t/aggregate?view=:v` (its figures)
  *
  * Everything else keeps the ordinary 401, and that includes the catalogue
  * `GET /api/tables/:t/views`: listing would name every view, private ones
@@ -25,11 +26,13 @@
  * job; this module only opens the door.
  */
 
+import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
 import { findViewByKey, isPublicView } from '@/domain/models/app/tables/views/view-read-service'
 import type { Context } from 'hono'
 
 const PUBLIC_VIEW_GET_PATH = /^\/api\/tables\/([^/]+)\/views\/([^/]+)\/?$/
 const PUBLIC_VIEW_RECORDS_PATH = /^\/api\/tables\/([^/]+)\/views\/([^/]+)\/records\/?$/
+const AGGREGATE_PATH = /^\/api\/tables\/([^/]+)\/aggregate\/?$/
 
 /** The table and view a public-view read addresses. */
 export interface PublicViewAddress {
@@ -38,13 +41,7 @@ export interface PublicViewAddress {
 }
 
 /** A path segment as the router hands it to the handler; malformed escapes stay as written. */
-const decodeSegment = (segment: string): string => {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return segment
-  }
-}
+const decodeSegment = (segment: string): string => decodeRecordId(segment) ?? segment
 
 /**
  * The table and view a request addresses, when it is a GET on one of the two
@@ -52,7 +49,8 @@ const decodeSegment = (segment: string): string => {
  * addresses nothing here.
  */
 export function matchPublicViewRead(method: string, path: string): PublicViewAddress | undefined {
-  if (method !== 'GET') return undefined
+  // A `HEAD` is the same read without its body, so it addresses what the `GET` does.
+  if (method !== 'GET' && method !== 'HEAD') return undefined
   const match = PUBLIC_VIEW_RECORDS_PATH.exec(path) ?? PUBLIC_VIEW_GET_PATH.exec(path)
   if (!match?.[1] || !match[2]) return undefined
   return { tableKey: decodeSegment(match[1]), viewKey: decodeSegment(match[2]) }
@@ -86,11 +84,24 @@ export function isPublicViewOf(
   return view !== undefined && isPublicView(view)
 }
 
+/**
+ * The table and view an aggregate read over a view addresses: a GET on
+ * `/api/tables/:t/aggregate` naming `view`. Such a read is judged by the view
+ * alone, never by the table's own public read (`auth.ts`).
+ */
+export function matchViewAggregateRead(c: Context): PublicViewAddress | undefined {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return undefined
+  const match = AGGREGATE_PATH.exec(c.req.path)
+  const view = c.req.query('view')?.trim()
+  if (!match?.[1] || view === undefined || view === '') return undefined
+  return { tableKey: decodeSegment(match[1]), viewKey: view }
+}
+
 /** Whether an anonymous request may pass the session gate as a public-view read. */
 export function isPublicViewRead(
   c: Context,
   app: { readonly tables?: ReadonlyArray<unknown> } | undefined
 ): boolean {
-  const address = matchPublicViewRead(c.req.method, c.req.path)
+  const address = matchPublicViewRead(c.req.method, c.req.path) ?? matchViewAggregateRead(c)
   return address !== undefined && isPublicViewOf(app, address)
 }

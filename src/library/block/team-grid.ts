@@ -32,7 +32,7 @@ const member = (index: number): Readonly<Record<string, unknown>> =>
       {
         type: 'text',
         element: 'p',
-        props: { className: 'mt-2 text-md font-semibold text-foreground' },
+        props: { className: 'mt-2 text-sm font-semibold text-foreground' },
         content: '[Full name]',
       },
       {

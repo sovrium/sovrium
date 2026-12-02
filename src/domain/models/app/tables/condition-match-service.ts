@@ -17,6 +17,9 @@ import { isEmptyCell } from '@/domain/kernel/matching/empty-value'
 import { fieldLiteralOf } from './checkbox-literal-service'
 import type { FieldCondition } from './condition-operators'
 
+/** The prefix of every write-only presence flag a condition can name (`_writeOnly.<field>`). */
+export const PRESENCE_FLAG_PREFIX = '_writeOnly.'
+
 /**
  * Apply one operator to a value.
  *
@@ -68,6 +71,11 @@ export const matchesConditionOperators = (
  * An absent predicate means "always visible" — the backward-compatible default
  * every consumer relies on, so callers can pass `undefined` straight through
  * rather than branching at each site.
+ *
+ * A condition on a presence flag (`_writeOnly.<field>`) reads the flag the
+ * reader was given for this record, and fails under every operator when she
+ * holds none: a gate must never claim a secret is missing, or set, to a reader
+ * who was not told.
  */
 export const satisfiesFieldCondition = (
   condition: Readonly<FieldCondition> | undefined,
@@ -75,5 +83,33 @@ export const satisfiesFieldCondition = (
 ): boolean => {
   if (!condition) return true
   const { field, ...operators } = condition
-  return matchesConditionOperators(operators, record[field])
+  const presence = field.startsWith(PRESENCE_FLAG_PREFIX)
+  // A presence flag is the key itself when a caller already read the path,
+  // else the field's entry in the record's `_writeOnly` block; anything but a
+  // boolean is no flag.
+  const flags = record['_writeOnly'] as Readonly<Record<string, unknown>> | null | undefined
+  const value = presence
+    ? [record[field], flags?.[field.slice(PRESENCE_FLAG_PREFIX.length)]].find((v) => v === !!v)
+    : record[field]
+  return !(presence && value === undefined) && matchesConditionOperators(operators, value)
+}
+
+/**
+ * Whether an action conditioned on `condition` is offered on `record`, the
+ * record as its reader holds it: never when the condition names a field the
+ * record does not carry (a field the reader may not read is absent from it,
+ * and an absent field never decides an offer, whatever the operator, so
+ * `isEmpty`, `neq` and `notIn` do not hold on it either), otherwise as
+ * {@link satisfiesFieldCondition} judges it. A dotted name is held when its
+ * first segment is; a presence flag is judged by its own rule.
+ */
+export const offeredOn = (
+  condition: Readonly<FieldCondition> | undefined,
+  record: Readonly<Record<string, unknown>>
+): boolean => {
+  if (!condition) return true
+  const { field } = condition
+  const held =
+    field.startsWith(PRESENCE_FLAG_PREFIX) || Object.hasOwn(record, field.split('.')[0] ?? field)
+  return held && satisfiesFieldCondition(condition, record)
 }

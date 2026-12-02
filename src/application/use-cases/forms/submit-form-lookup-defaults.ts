@@ -21,6 +21,7 @@ import { Effect } from 'effect'
 import {
   readAdmittedSourceRows,
   resolveSourceFilter,
+  visitorReaderOf,
   type FormOptionVisitor,
 } from '@/application/use-cases/forms/resolve-form-option-sources'
 import {
@@ -42,7 +43,7 @@ const findLookupRow = (
   visitor: FormOptionVisitor | undefined
 ) =>
   Effect.gen(function* () {
-    const source = resolveSourceFilter(lookupDefaultSource(lookup), visitor)
+    const source = resolveSourceFilter(lookupDefaultSource(lookup), visitorReaderOf(visitor, app))
     if (source === undefined) return undefined
     const rows = yield* readAdmittedSourceRows(app, optionSourceQuery(source), visitor)
     return rowsToOptions(rows, source)[0]?.value

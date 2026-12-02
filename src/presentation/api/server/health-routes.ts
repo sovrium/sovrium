@@ -25,7 +25,10 @@ import {
 import { buildSpeechHealthStatus } from '@/domain/models/api/server/speech-health'
 import { resolveOllamaBaseUrl } from '@/domain/models/process-env/ai/ai-eco-routing'
 import { probeOllamaReachable } from '@/infrastructure/ai/ollama-reachability'
-import { databaseReadiness } from '@/infrastructure/database/database-readiness'
+import {
+  DATABASE_READINESS_BUDGET_MS,
+  databaseReadiness,
+} from '@/infrastructure/database/database-readiness'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { badRequest, internalError } from '@/presentation/api/runtime/auth-helpers'
@@ -54,9 +57,9 @@ class HealthResponseValidationError extends Data.TaggedError('HealthResponseVali
 /** The role lookup, bound to this request's domain runtime. */
 const readUserRoleInRequest =
   (c: Context): ReadUserRole =>
-  async (userId) => {
+  async (userId, app) => {
     const { getUserRole } = await import('@/application/use-cases/tables/user-role')
-    return runDomainPromise(c, getUserRole(userId))
+    return runDomainPromise(c, getUserRole(userId, app))
   }
 
 /**
@@ -67,6 +70,10 @@ const readUserRoleInRequest =
  * role that cannot be resolved is treated as anonymous — the probe still
  * answers — and an app declaring authentication with no auth instance wired
  * fails closed, as the OpenAPI routes do.
+ *
+ * Resolving the tier reads the session store, so it gets the readiness
+ * probe's budget: liveness never waits on a database that has stopped
+ * answering. A caller whose tier is still unknown by then is anonymous.
  */
 export const disclosesDetail = async (
   c: Context,
@@ -76,14 +83,32 @@ export const disclosesDetail = async (
 ): Promise<boolean> => {
   if (!app.auth) return true
   if (!auth) return false
+  const timers = new Map<'timer', ReturnType<typeof setTimeout>>()
+  const deadline = new Promise<never>((_, reject) => {
+    timers.set(
+      'timer',
+      setTimeout(
+        () =>
+          reject(
+            new Error(
+              `the session store did not answer within ${String(DATABASE_READINESS_BUDGET_MS)} ms`
+            )
+          ),
+        DATABASE_READINESS_BUDGET_MS
+      )
+    )
+  })
   try {
-    return (await resolveCallerTier(c, auth, app, readRoleFor(c))) === 'admin'
+    const tier = await Promise.race([resolveCallerTier(c, auth, app, readRoleFor(c)), deadline])
+    return tier === 'admin'
   } catch (error) {
     // Not an admin, as far as this probe can tell: the minimal body still
     // answers 200. Logged, because a session store that cannot be read is
     // worth seeing even when the probe stays green.
     logError('[Health] Caller tier could not be resolved; answering the minimal body', error)
     return false
+  } finally {
+    clearTimeout(timers.get('timer'))
   }
 }
 

@@ -11,6 +11,11 @@
  * AI chat. Each is its operation's orchestration (`record-*-orchestration.ts`)
  * with the record automations started by the records API's own dispatch.
  *
+ * A write a request the app sent to its own address made is a write of the
+ * run that asked (`record-event-loop-gate.ts`): past the record-event depth
+ * limit it is refused before anything is written, and below it its record
+ * automations start one level deeper than that run.
+ *
  * The record automations a write starts run in a tracked background fiber, as a
  * batch write's do: the write answers once its row is committed, whatever the
  * runs take, and a stopping server waits for them or records them as stopped.
@@ -26,13 +31,15 @@
 
 import { Effect } from 'effect'
 import { startRecordEventAutomationsInBackground } from '@/application/use-cases/automations/record-event-background'
+import { updateRecordWithDependencies } from './date-dependency-moves'
 import {
   createRecordVia,
   engineMergesAiBaseline,
   type RecordCreateInput,
 } from './record-create-orchestration'
 import { deleteRecordVia, type RecordDeleteInput } from './record-delete-orchestration'
-import { updateRecordVia, type RecordUpdateInput } from './record-update-orchestration'
+import { refuseRecordEventLoop } from './record-event-loop-gate'
+import { type RecordUpdateInput } from './record-update-orchestration'
 import type { TriggerRecordEventInput } from '@/application/use-cases/automations/trigger-record-event'
 
 /**
@@ -58,7 +65,8 @@ const settleIsSqlite = (isSqlite: boolean | undefined) =>
 
 /** Create one record and run every side effect the create carries. */
 export const createRecordWithSideEffects = (input: EngineAnswered<RecordCreateInput>) =>
-  settleIsSqlite(input.isSqlite).pipe(
+  refuseRecordEventLoop(input.app, input.tableName, [{ event: 'create' }]).pipe(
+    Effect.andThen(settleIsSqlite(input.isSqlite)),
     Effect.flatMap((isSqlite) =>
       createRecordVia({ ...input, isSqlite }, dispatchRecordEventInBackground)
     ),
@@ -67,15 +75,19 @@ export const createRecordWithSideEffects = (input: EngineAnswered<RecordCreateIn
 
 /** Update one record and run every side effect the update carries. */
 export const updateRecordWithSideEffects = (input: EngineAnswered<RecordUpdateInput>) =>
-  settleIsSqlite(input.isSqlite).pipe(
+  refuseRecordEventLoop(input.app, input.tableName, [
+    { event: 'update', fields: Object.keys(input.fields) },
+  ]).pipe(
+    Effect.andThen(settleIsSqlite(input.isSqlite)),
     Effect.flatMap((isSqlite) =>
-      updateRecordVia({ ...input, isSqlite }, dispatchRecordEventInBackground)
+      updateRecordWithDependencies({ ...input, isSqlite }, dispatchRecordEventInBackground)
     ),
     Effect.withSpan('tables.update-record-road', { attributes: { tableName: input.tableName } })
   )
 
 /** Delete one record and run every side effect the delete carries. */
 export const deleteRecordWithSideEffects = (input: RecordDeleteInput) =>
-  deleteRecordVia(input, dispatchRecordEventInBackground).pipe(
+  refuseRecordEventLoop(input.app, input.tableName, [{ event: 'delete' }]).pipe(
+    Effect.andThen(deleteRecordVia(input, dispatchRecordEventInBackground)),
     Effect.withSpan('tables.delete-record-road', { attributes: { tableName: input.tableName } })
   )

@@ -16,6 +16,11 @@
  * else (`javascript:`, `data:`, a relative path, the empty string) is not
  * followed at all — the caller reports the refusal, the browser never sees it.
  *
+ * A page of the app is reached IN PLACE: the page's navigation swaps its main
+ * region from the destination's partial, with no document load.
+ * Only an address the navigation does not serve (another site, an API or an
+ * asset, a page whose navigation is off) loads a document.
+ *
  * A new tab is opened with `noopener,noreferrer`, so the destination gets no
  * `window.opener` handle on the page that opened it and no `Referer` header.
  */
@@ -28,14 +33,55 @@ export interface FollowAddressOptions {
 }
 
 /**
- * Follow `address` when it is a safe web address. Returns `true` when the
- * browser was sent somewhere, `false` when the address was refused (or there
- * is no browser to send).
+ * The request the page's navigation claims (`navigation/spa-nav-request.ts`
+ * names it too): with a `url`, a move there; without one, this page drawn
+ * again in place (`page-refresh.ts`). Which addresses it serves is the
+ * navigation's to judge (`navigation/spa-nav-click.ts`, `servedRequest`).
+ */
+const NAVIGATE_EVENT = 'sovrium:admin-navigate'
+
+/**
+ * Hand `detail` to the page's navigation: `true` when a navigation runs on the
+ * page and took it, a page it serves; anything else is the asker's to load.
+ * A toast kept for the next document load is dropped by the navigation once
+ * the page is drawn: the one on screen stays.
+ */
+export const askNavigation = (detail: { readonly url?: string; readonly quiet?: boolean }) =>
+  typeof window !== 'undefined' &&
+  !window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail, cancelable: true }))
+
+/**
+ * Follow `address` when it is a safe web address: in place when the page's
+ * navigation takes it, else by loading it. Returns `true` when the browser was
+ * sent somewhere, `false` when the address was refused (or there is no browser
+ * to send).
  */
 export function followAddress(address: string, options: FollowAddressOptions = {}): boolean {
-  const safe = toSafeAssetUrl(address)
+  return followDestination({ href: address }, options.openInNewTab)
+}
+
+/**
+ * Follow a destination the navigation rule gave (`destinationOf`), once it
+ * passes the canonical check every followed address takes: in a new tab when it
+ * opens apart from the app or `newTab` asks for one, else in place when the
+ * page's navigation takes it, else by loading it. `false` when there is no web
+ * destination (or no browser to send).
+ */
+export function followDestination(
+  to: { readonly href: string; readonly apart?: boolean } | undefined,
+  newTab?: boolean
+): boolean {
+  const safe = toSafeAssetUrl(to?.href)
   if (safe === undefined || typeof window === 'undefined') return false
-  if (options.openInNewTab === true) window.open(safe, '_blank', 'noopener,noreferrer')
-  else window.location.assign(safe)
+  if (to?.apart || newTab) window.open(safe, '_blank', 'noopener,noreferrer')
+  else if (!askNavigation({ url: safe })) window.location.assign(safe)
   return true
+}
+
+/**
+ * Load this page's document again: the last resort of a refresh no navigation
+ * could make in place (`page-refresh.ts`).
+ */
+export function loadPageAgain(): void {
+  if (typeof window !== 'undefined') window.location.reload()
 }

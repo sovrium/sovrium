@@ -1,0 +1,62 @@
+# Deleted expenses wait here. Only an admin deletes an expense, and only an
+# admin reads this page and restores one: it goes back into the sheet as it was.
+name: trash
+path: /trash
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Deleted expenses · Harbourline Studio
+  description: The expenses that were deleted, ready to be restored.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Deleted expenses
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  id: deleted-expenses
+                dataSource:
+                  system:
+                    endpoint: /api/tables/expenses/trash
+                    rowsKey: records
+                columns:
+                  - { field: merchant, label: Merchant }
+                  - { field: amount, label: Amount, format: currency, align: right }
+                  - { field: date, label: Date, format: short-date }
+                  - { field: deleted_at, label: Deleted, format: relative-time }
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/expenses/records/$record.id/restore
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: $record.merchant is back on the expense sheet.
+                emptyMessage: No deleted expenses.
+                emptyDescription: An expense an admin deletes waits here until it is restored.

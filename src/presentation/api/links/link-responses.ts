@@ -16,8 +16,11 @@
  * in `routes.ts`, because deciding where a visitor goes is the handler's job.
  */
 
+import { Effect } from 'effect'
 import { QR_MARKER_PARAM } from '@/domain/models/app/links/link-resolver'
 import { encodeQrSvg } from '@/domain/models/app/links/qr-code-service'
+import { qrCodeOrigin } from '@/presentation/api/runtime/qr-code-origin'
+import { answerNotFound } from '@/presentation/api/runtime/run-effect'
 import type { LinkOutcome } from '@/domain/models/app/links/link-resolver'
 import type { Context } from 'hono'
 
@@ -45,11 +48,12 @@ export const splitSvgVariant = (
 export const canonicalPath = (slug: string, isSvg: boolean): string =>
   `${LINK_PREFIX}${slug.toLowerCase()}${isSvg ? SVG_SUFFIX : ''}`
 
-/** The absolute address this link is served at, for QR encoding. */
-export const absoluteShortUrl = (c: Context, slug: string): string => {
-  const url = new URL(c.req.url)
-  return `${url.origin}${LINK_PREFIX}${slug}?${QR_MARKER_PARAM}=1`
-}
+/**
+ * The absolute address this link is served at, for QR encoding: the
+ * instance's configured origin (`qrCodeOrigin`), never one a request names.
+ */
+export const absoluteShortUrl = (origin: string, slug: string): string =>
+  `${origin}${LINK_PREFIX}${slug}?${QR_MARKER_PARAM}=1`
 
 /**
  * Answer the `.svg` variant for an already-resolved link.
@@ -58,22 +62,31 @@ export const absoluteShortUrl = (c: Context, slug: string): string => {
  * render is not a scan, so nothing is recorded here — but the QR endpoint still
  * agrees with the redirect endpoint about LIVENESS, because printing a code for
  * a link that no longer resolves is the worst outcome available: it fails in the
- * field, months later, where nobody can fix it.
+ * field, months later, where nobody can fix it. So a disabled or expired link's
+ * code answers `410` as its redirect does, and no code is ever stored by a
+ * cache (`no-store`), where a copy could outlive its link. The code encodes the
+ * instance's configured origin, the same one a form's code encodes; an
+ * instance with no address to print (no `BASE_URL`, listening on every
+ * address) draws none, answering as an unknown name.
  */
-export const respondWithQr = (c: Context, outcome: LinkOutcome, slug: string): Response => {
-  if (outcome.kind === 'gone') return c.body(null, 410)
+export const respondWithQr = (c: Context, outcome: LinkOutcome, slug: string) =>
+  Effect.gen(function* () {
+    if (outcome.kind === 'gone') return c.body(null, 410)
+    if (outcome.kind === 'unserved') return yield* answerNotFound(c)
+    const origin = yield* qrCodeOrigin
+    if (origin === undefined) return yield* answerNotFound(c)
 
-  // `encodeQrSvg` returns a result rather than throwing (the domain layer is
-  // throw-free); its only failure is a payload past version-40 capacity, which a
-  // short URL cannot reach — so it is a 500, not a shaped error.
-  const svg = encodeQrSvg(absoluteShortUrl(c, slug))
-  if (!svg.ok) return c.text(svg.error.message, 500)
+    // `encodeQrSvg` returns a result rather than throwing (the domain layer is
+    // throw-free); its only failure is a payload past version-40 capacity, which a
+    // short URL cannot reach — so it is a 500, not a shaped error.
+    const svg = encodeQrSvg(absoluteShortUrl(origin, slug))
+    if (!svg.ok) return c.text(svg.error.message, 500)
 
-  return c.body(svg.value, 200, {
-    'Content-Type': 'image/svg+xml; charset=utf-8',
-    'Cache-Control': 'public, max-age=31536000, immutable',
+    return c.body(svg.value, 200, {
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Cache-Control': 'no-store',
+    })
   })
-}
 
 /**
  * Answer a link that no longer resolves.

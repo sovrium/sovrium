@@ -13,9 +13,8 @@ import { type FieldDef, type FormRecordBinding } from '../parts/crud-form/fields
 import { FormBody } from '../parts/crud-form/layout'
 import { type SaveBarState } from '../parts/crud-form/save-bar'
 import { SideLabelsContext } from '../parts/crud-form/side-labels-context'
-import { postHeldValues } from '../parts/crud-form/wire-values'
 import { formString } from './form-strings'
-import { blockingFieldState, submitCrudForm } from './submit-pipeline'
+import { submitCrudForm } from './submit-pipeline'
 import { SuccessPage } from './success-page'
 import { type CrudFormIslandProps, type FormState, type SubmitContext } from './types'
 import { useAutoSave } from './use-auto-save'
@@ -24,46 +23,33 @@ function buildNativeFormAction(table: string, recordId: string): string {
   return `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/update`
 }
 
-function buildSubmitHandler(
-  useNativeForm: boolean,
-  fields: readonly FieldDef[],
-  values: Record<string, string>,
-  ctx: SubmitContext
-): React.FormEventHandler<HTMLFormElement> {
-  if (useNativeForm) {
-    return (e) => {
-      if (pressWhilePending(e)) return
-      const blocking = blockingFieldState(fields, values, ctx.uiStrings)
-      if (blocking !== undefined) {
-        e.preventDefault()
-        ctx.setState(blocking)
-        return
-      }
-      // The browser builds the posted data after this handler returns.
-      e.currentTarget.addEventListener(
-        'formdata',
-        (event) => postHeldValues((event as FormDataEvent).formData, fields, values),
-        { once: true }
-      )
-      // The submit is pending from this press until the page moves on, so a
-      // second press posts nothing more; a page restored from the back-forward
-      // cache gives it back.
-      ctx.setState({ isPending: true })
-      window.addEventListener(
-        'pageshow',
-        (event) => {
-          if (event.persisted) ctx.setState({ isPending: false })
-        },
-        { once: true }
-      )
-    }
-  }
+/**
+ * The submit, by script: the save goes through the page's write entry point
+ * and the page stays where it is, every element reading the record refreshed
+ * in place. The form keeps its native `method` and `action` in
+ * the markup, for a reader without JavaScript, whose post the server answers
+ * with a redirect as before.
+ */
+function buildSubmitHandler(ctx: SubmitContext): React.FormEventHandler<HTMLFormElement> {
   return (e) => {
     e.preventDefault()
     if (pressWhilePending(e)) return
     void submitCrudForm({ ...ctx, origin: e.currentTarget })
   }
 }
+
+/**
+ * Whether a field holds a value other than the one the record last held (as
+ * loaded, then as each save left it): a page drawn again in place waits
+ * rather than erase it (`navigation/spa-nav-refresh.ts`).
+ */
+const unsavedMark = (
+  values: Record<string, string>,
+  held: Readonly<Record<string, string>> | undefined
+): 'true' | undefined =>
+  held !== undefined && Object.keys(values).some((name) => values[name] !== (held[name] ?? ''))
+    ? 'true'
+    : undefined
 
 /** Default submit-button label for a given CRUD operation, in the page language. */
 function defaultSubmitLabelFor(
@@ -143,7 +129,7 @@ function CrudFormElement(props: {
   const { operation, table, fields, className, layout } = island
   const formAction = useNativeForm ? buildNativeFormAction(table, island.recordId!) : undefined
   const submitLabel = island.buttonLabel ?? defaultSubmitLabelFor(operation, island.uiStrings)
-  const onSubmit = buildSubmitHandler(useNativeForm, fields, values, ctx)
+  const onSubmit = buildSubmitHandler(ctx)
   const binding = useFormRecordBinding(island)
 
   return (
@@ -152,6 +138,7 @@ function CrudFormElement(props: {
       aria-label={formNameOf(island)}
       method={useNativeForm ? 'POST' : undefined}
       action={formAction}
+      data-unsaved={unsavedMark(values, ctx.heldValues)}
       onSubmit={onSubmit}
       className={resolveClasses(computeFormLayoutClasses(), className)}
       id={island.id}

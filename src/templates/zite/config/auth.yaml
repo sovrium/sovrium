@@ -1,0 +1,109 @@
+# Who signs in, and as what.
+#
+# Two audiences share one app: the studio's own team, who borrow the kit, and
+# the outside productions that hire it. A production opens its own account
+# from the sign-in page and becomes a `client`, who reads the hire catalogue
+# and her own hires and nothing else. A crew member never signs herself up as
+# team: the first administrator comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and an admin
+# adds each colleague, or changes a client's role, from the console's Users
+# page.
+#
+# Every table's `permissions` names the roles it lets in, rather than
+# "everyone signed in", so an account opened from the sign-in page reads only
+# what the client role is given.
+allowSignUp: true
+defaultRole: client
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve.
+loginPage: /sign-in
+
+# Where each person lands. The site's own address, /, is a routing page: a
+# signed-in person who opens it, or who signs in, is sent on to her role's
+# page, the team to the Overview and a client to her hires; a visitor not
+# signed in is sent to sign in.
+landingPath: /
+
+roles:
+  - name: admin
+    defaultLanding: /overview
+  - name: member
+    defaultLanding: /overview
+  # Below the team: an outside production that hires kit. It reads the hire
+  # catalogue and the loans it asked for itself (the row rule in
+  # config/tables/loans.yaml), and no other table.
+  - name: client
+    label: Client
+    description: An outside production that hires kit. Reads its own hires.
+    level: 5
+    defaultLanding: /hire/mine
+
+# API keys, for the tools that read or write the records, the operator's own
+# AI over MCP among them: a person signed in mints one, names it after the
+# tool that holds it, and the tool sends it in the `x-api-key` header. A key
+# acts with its owner's role, read live on every request.
+apiKeys: true
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    # Single sign-on below would otherwise ask every password account to
+    # confirm its address first; the demo accounts are made by an admin.
+    requireEmailVerification: false
+
+# Single sign-on over SAML 2.0, one provider per audience. Each one is off,
+# with no button on the sign-in page, until its signing certificate is set in
+# the environment; then the button appears. Give the provider the metadata
+# served at <BASE_URL>/api/auth/sso/saml2/sp/metadata?providerId=<id>, and
+# replace the example entity id and sign-on URL with the ones it publishes.
+sso:
+  # The studio's own identity provider. Nobody gets an account this way that
+  # an admin did not add first.
+  - id: studio
+    type: saml
+    label: Sign in with your studio account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.fieldnote.example/metadata
+      entryPoint: https://idp.fieldnote.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+  # A production company's identity provider: its people open a client
+  # account on their first sign-in.
+  - id: partners
+    type: saml
+    label: "Sign in with your production's account"
+    allowSignUp: true
+    saml:
+      entityId: https://idp.partner-production.example/metadata
+      entryPoint: https://idp.partner-production.example/sso/saml
+      cert: $env.PARTNER_SAML_CERT
+
+# Two-factor sign-in, offered to every account: a person turns it on for
+# herself from her account settings and keeps the backup codes. Nobody is
+# forced to.
+twoFactor:
+  issuer: Fieldnote Studios
+  backupCodes: true
+
+# Groups cut across roles: a person keeps her role and may belong to any
+# number of groups. The camera team keeps the camera records up to date (see
+# `permissions.update` in config/tables/equipment.yaml). Who belongs to it is
+# decided at runtime, by an admin in the console's Users page, never here.
+groups:
+  - name: camera-team
+    label: Camera team
+    description: The crew who take the cameras out and keep their condition up to date.
+
+# The invitation an admin sends a colleague, in the studio's own words.
+# `$inviterName` is the name on the inviting admin's account and `$url` the
+# link that sets the new password. Sending needs SMTP_* in `.env`.
+emailTemplates:
+  invitation:
+    subject: '$inviterName invites you to Fieldnote Studios'
+    text: |
+      Hello $name,
+
+      $inviterName has added you to Fieldnote Studios, where the crew borrow
+      the cameras, lenses, sound and lights for their shoots.
+
+      Choose your password to sign in: $url

@@ -14,23 +14,19 @@ import type { SheetHeaderParts } from './record-drawer-navigation-slot'
 import type { ReactElement, ReactNode } from 'react'
 
 const TITLE_CLASS = computeSheetTitleClasses()
-/** shadcn's `sheet-header`, its title and description beside the record's navigation. */
-const HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-2 pr-8'
-const HEADING_CLASS = 'flex min-w-0 flex-col gap-0.5'
+/** shadcn's `sheet-header`, its title and description beside the sheet's one row of controls. */
+const HEADER_CLASS = 'flex items-start justify-between gap-2'
+const HEADING_CLASS = 'flex min-w-0 flex-1 flex-col gap-0.5'
+const CONTROLS_CLASS = 'flex shrink-0 flex-wrap items-center justify-end gap-1'
 
-/**
- * The sheet's header: its title, under it the record's place in the list that
- * opened it, and beside them Previous and Next. The modal surface hands in
- * Base UI's title and description, so the dialog is named and described by
- * them; the region draws plain elements and is named by its `aria-label`.
- */
-export function SheetHeader({
+/** The title, and under it the record's place in the list that opened the sheet. */
+function HeaderHeading({
   title,
-  header,
+  position,
   modal,
 }: {
   readonly title: string
-  readonly header: SheetHeaderParts | undefined
+  readonly position: string | undefined
   readonly modal: boolean
 }): ReactElement {
   const titleNode: ReactNode = modal ? (
@@ -48,7 +44,6 @@ export function SheetHeader({
       {title}
     </h2>
   )
-  const position = header?.position
   const description: ReactNode =
     position === undefined ? undefined : modal ? (
       <Dialog.Description
@@ -66,15 +61,55 @@ export function SheetHeader({
       </p>
     )
   return (
+    <div className={HEADING_CLASS}>
+      {titleNode}
+      {description}
+    </div>
+  )
+}
+
+/**
+ * The sheet's header: its title, under it the record's place in the list that
+ * opened it, and beside them one row of controls — Share when there is one,
+ * Previous and Next, the record's More actions, and Close. The modal surface
+ * hands in Base UI's title and description, so the dialog is named and
+ * described by them; the region draws plain elements and is named by its
+ * `aria-label`. The More actions element is filled by the body
+ * ({@link actionsRef}), which holds the record it acts on.
+ */
+export function SheetHeader({
+  title,
+  header,
+  modal,
+  actionsRef,
+  close,
+}: {
+  readonly title: string
+  readonly header: SheetHeaderParts | undefined
+  readonly modal: boolean
+  readonly actionsRef: (element: HTMLDivElement | null) => void
+  readonly close: ReactNode
+}): ReactElement {
+  return (
     <div
       data-slot="sheet-header"
       className={HEADER_CLASS}
     >
-      <div className={HEADING_CLASS}>
-        {titleNode}
-        {description}
+      <HeaderHeading
+        title={title}
+        position={header?.position}
+        modal={modal}
+      />
+      <div className={CONTROLS_CLASS}>
+        {header?.share}
+        {header?.navigation}
+        <div
+          ref={actionsRef}
+          data-slot="sheet-record-actions"
+          className="relative flex items-center empty:hidden"
+        />
+        {close}
       </div>
-      {header?.navigation}
     </div>
   )
 }

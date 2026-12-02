@@ -7,6 +7,7 @@
 
 import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { listMemberFragmentOn } from '../server-operator-fragment'
 import { wrapDatabaseError } from '../statement/error-handling'
@@ -25,7 +26,8 @@ export interface UserListHoldersInput {
  * The ids of the rows of `table` whose list of people `column` holds at least
  * one of `userIds` — a `contains` row rule's membership test on a `user` field
  * with `allowMultiple`. Every id is bound (S3); an empty `userIds` answers an
- * empty list without a query.
+ * empty list without a query. It decides what a row rule admits, so it is read
+ * on the primary beside a read replica (`decidingAccess`).
  */
 export const readUserListHolders = (
   db: PortableDb,
@@ -44,7 +46,7 @@ export const readUserListHolders = (
       const rows = await executeRawOn(
         dialect.kind,
         db,
-        sql`SELECT id FROM ${tableIdentifier(input.table)} WHERE ${holds}`
+        decidingAccess(sql`SELECT id FROM ${tableIdentifier(input.table)} WHERE ${holds}`)
       )
       return rows.map((row) => row['id'] as string | number)
     },

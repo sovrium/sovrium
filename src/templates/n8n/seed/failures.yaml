@@ -1,0 +1,18 @@
+# Two runs that failed, as log-failure writes them, by the workflow's label: a reminder email the mail
+# server refused four days ago (dealt with), and yesterday a lead whose budget the
+# contact form sent as text, which the scoring step refused (still open).
+records:
+  - key: f01
+    fields:
+      workflow: 'Qualified lead → wait 15 min → chase if unclaimed'
+      error: 'the mail server refused the connection'
+      attempts: 1
+      failed_at: '{{today-4d 17:03}}'
+      status: Resolved
+  - key: f02
+    fields:
+      workflow: 'New lead → score, route, qualify'
+      error: 'budget must be a number of euros, got "about 5k"'
+      attempts: 1
+      failed_at: '{{today-1d 12:40}}'
+      status: Open

@@ -189,6 +189,51 @@ export const automationCatalogItemSchema = Schema.Struct({
         'Each placeholder left to set up and where it sits: one entry per distinct name per step or trigger, in config order. ABSENT when the automation holds none.',
     })
   ),
+  // ─── RUNS COUNTED, NOT KEPT ──────────────────────────────────────────────
+  //
+  // A run that succeeds without being kept (a read-only webhook run, or any
+  // run of a trigger declaring `history: none`) leaves no row in the run
+  // history; it is counted here instead, per hour, so the operator still sees
+  // how often it ran and how long it took. ABSENT when there was none.
+  unkeptRuns24h: optionalField(
+    Schema.Struct({
+      count: Schema.Int.annotate({
+        description:
+          'Runs of the last 24 hours that ended successfully and were counted rather than kept in the run history.',
+        examples: [412],
+      }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1))),
+      clientErrors: Schema.Int.annotate({
+        description:
+          'Of `count`, the runs whose webhook answer had a 4xx status (an answer chosen by the automation, such as a 404 for an unknown record). A run answering 5xx is a failure and is kept, never counted here.',
+        examples: [3],
+      }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+      averageMs: Schema.Finite.annotate({
+        description: 'Mean duration of those runs, in milliseconds.',
+        examples: [184.5],
+      }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+      slowestMs: Schema.Finite.annotate({
+        description: 'Duration of the slowest of those runs, in milliseconds.',
+        examples: [1210],
+      }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+    })
+      .annotate({
+        identifier: 'AutomationUnkeptRuns',
+        description:
+          'Successful runs of the last 24 hours that were counted but not kept in the run history. ABSENT when there were none.',
+      })
+      .pipe(
+        Schema.check(
+          Schema.makeFilter((tally) =>
+            tally.clientErrors <= tally.count ? undefined : 'clientErrors is part of count'
+          ),
+          Schema.makeFilter((tally) =>
+            tally.averageMs <= tally.slowestMs
+              ? undefined
+              : 'the average cannot be slower than the slowest run'
+          )
+        )
+      )
+  ),
 }).annotate({ identifier: 'AutomationCatalogItem' })
 
 /** @public */

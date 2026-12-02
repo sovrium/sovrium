@@ -37,7 +37,7 @@ List every address an anonymous visitor can reach and what each one reads or wri
 
 - A form with no `access` is a public write endpoint. Decide, form by form, whether it should be.
 - `require: authenticated` answers `401` to an anonymous visitor (it names the form, which is useful); a role list answers `404` to everyone without the role.
-- Anti-spam is on by default: a honeypot field, and a rate limit per address and per form over a rolling window. Writing an `antiSpam` block with only a rate limit keeps the honeypot. `honeypot: false` is the only way to turn the trap off; never on a public form.
+- Anti-spam is always on: every form carries a honeypot field and a rate limit per address and per form over a rolling window, and nothing in the config turns them off.
 - A refused submission tells the client nothing specific; the reason is on the submission ledger. The submitter's address is stored only as a salted hash.
 - `availability` closes a form on a date or after `maxSubmissions`. A `closedPage.cta.href` takes only an `http(s)` address or a path on this site.
 - There is no "one submission per person" switch. A unique constraint on the bound table's column is the only rule a race cannot beat.

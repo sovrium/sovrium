@@ -1,0 +1,135 @@
+# The public careers page, at /careers: the season's openings, each with its
+# own link to the application, the role already chosen. This is the address
+# for a job board, a social post or the QR code in a café window.
+name: careers
+path: /careers
+meta:
+  title: Work with us · Harbor & Co
+  description: Summer jobs at three harbour cafés. Baristas, kitchen porters, shift leads and weekend servers.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-8 px-5 py-12 text-foreground
+    children:
+      - type: image
+        props:
+          src: /harbor-logo.svg
+          alt: Harbor & Co
+          className: h-10 w-auto self-start
+      - type: container
+        props:
+          className: flex flex-col gap-3
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-3xl font-semibold tracking-tight
+            content: Work with us
+          - type: text
+            element: p
+            props:
+              className: text-base text-muted-foreground
+            content: We run three cafés by the harbour, Old Port, Lighthouse and Fish Market, and hire a summer team every year. Pick a role to apply; it takes about four minutes.
+      - type: container
+        element: ul
+        props:
+          aria-label: Openings
+          className: flex flex-col divide-y divide-border rounded-lg border border-border bg-card
+        children:
+          - type: container
+            element: li
+            props: { className: flex items-center justify-between gap-4 px-4 py-3.5 }
+            children:
+              - {
+                  type: text,
+                  element: span,
+                  props: { className: text-sm font-medium },
+                  content: Barista,
+                }
+              - {
+                  type: link,
+                  props:
+                    {
+                      href: '/forms/application?role=Barista',
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline,
+                    },
+                  content: Apply as a barista,
+                }
+          - type: container
+            element: li
+            props: { className: flex items-center justify-between gap-4 px-4 py-3.5 }
+            children:
+              - {
+                  type: text,
+                  element: span,
+                  props: { className: text-sm font-medium },
+                  content: Kitchen porter,
+                }
+              - {
+                  type: link,
+                  props:
+                    {
+                      href: '/forms/application?role=Kitchen%20porter',
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline,
+                    },
+                  content: Apply as a kitchen porter,
+                }
+          - type: container
+            element: li
+            props: { className: flex items-center justify-between gap-4 px-4 py-3.5 }
+            children:
+              - {
+                  type: text,
+                  element: span,
+                  props: { className: text-sm font-medium },
+                  content: Shift lead,
+                }
+              - {
+                  type: link,
+                  props:
+                    {
+                      href: '/forms/application?role=Shift%20lead',
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline,
+                    },
+                  content: Apply as a shift lead,
+                }
+          - type: container
+            element: li
+            props: { className: flex items-center justify-between gap-4 px-4 py-3.5 }
+            children:
+              - {
+                  type: text,
+                  element: span,
+                  props: { className: text-sm font-medium },
+                  content: Weekend server,
+                }
+              - {
+                  type: link,
+                  props:
+                    {
+                      href: '/forms/application?role=Weekend%20server',
+                      className: text-sm font-medium text-primary underline-offset-4 hover:underline,
+                    },
+                  content: Apply as a weekend server,
+                }
+      - type: container
+        props:
+          className: flex flex-wrap items-baseline gap-1 text-sm text-muted-foreground
+        children:
+          - { type: text, element: span, content: 'Making coffee is your thing?' }
+          - {
+              type: link,
+              props:
+                {
+                  href: /forms/barista-quiz,
+                  className: font-medium text-primary underline underline-offset-4,
+                },
+              content: Take the three-question barista quiz,
+            }
+      - type: link
+        props:
+          href: /privacy
+          className: text-sm text-muted-foreground underline underline-offset-4
+        content: How we use your answers

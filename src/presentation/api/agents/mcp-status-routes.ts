@@ -43,8 +43,14 @@ import type { Context, Hono } from 'hono'
  *                                      state of its session — `connected` with
  *                                      the `toolCount` its `tools/list`
  *                                      returned, or `unavailable` / `refused` /
- *                                      `error` with a `reason`. 404 when no
- *                                      server is declared.
+ *                                      `error` with a `reason`. Then each
+ *                                      server an agent names that the
+ *                                      environment does not declare, as
+ *                                      `undeclared` with the agents naming it
+ *                                      and no address. With no server
+ *                                      declared it answers `enabled: false`
+ *                                      and the undeclared ones, or 404 when
+ *                                      no agent names any.
  *   GET  /api/ai/mcp/client/tools    — The tools the connected servers listed,
  *                                      each with its server, description and
  *                                      argument schema. 404 when no server is
@@ -77,7 +83,8 @@ interface ServerStatusBody {
 }
 
 interface ClientStatusBody {
-  readonly enabled: true
+  /** False when no server is declared and the list holds only undeclared ones. */
+  readonly enabled: boolean
   readonly servers: ReadonlyArray<McpServerStatus>
 }
 
@@ -132,16 +139,22 @@ const readMcpClient = <A>(read: (client: McpClient['Service']) => Effect.Effect<
     return yield* read(yield* McpClient)
   })
 
+/**
+ * The client status: every declared server, then every undeclared one an agent
+ * names. With none declared it still answers when an agent names a server, so
+ * an agent waiting on one is not hidden behind the 404 of client mode off.
+ */
 const handleClientStatus = (c: Context): Promise<Response> =>
   runHandlerEffect(
     c,
     Effect.map(
-      readMcpClient((client): Effect.Effect<ClientStatusBody | typeof DISABLED> =>
-        client.enabled
-          ? Effect.map(client.statuses, (servers): ClientStatusBody => ({ enabled: true, servers }))
-          : Effect.succeed(DISABLED)
+      readMcpClient((client): Effect.Effect<ClientStatusBody> =>
+        Effect.map(client.statuses, (servers) => ({ enabled: client.enabled, servers }))
       ),
-      (body) => (body.enabled ? shapedJson(c, body, mcpClientStatusSchema) : clientDisabled(c))
+      (body) =>
+        body.enabled || body.servers.length > 0
+          ? shapedJson(c, body, mcpClientStatusSchema)
+          : clientDisabled(c)
     )
   )
 

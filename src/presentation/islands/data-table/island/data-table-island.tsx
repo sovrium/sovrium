@@ -7,10 +7,10 @@
 
 import { useMemo } from 'react'
 import { DrawnGrid } from '@/presentation/design/drawn-grid'
-import { AccountSessionsContext, isAccountSessionsEndpoint } from '../account-sessions'
+import { RowMarksProvider } from '../account-sessions'
 import { usePasteImport } from '../paste-preview/use-paste-import'
+import { PlacedViewSwitcher } from '../view-options/toolbar-view-options'
 import { useViewLayout } from '../view-options/view-layout'
-import { ViewSwitcher } from '../view-options/view-switcher'
 import {
   isReadOnlyBinding,
   resolveRowClickAction,
@@ -18,9 +18,10 @@ import {
   toSetupParams,
   useColumnDisplayFieldMeta,
 } from './entry-wiring'
-import { GridCaptionContext, useGridCaption } from './grid-caption'
+import { useGridCaption } from './grid-caption'
+import { GridScope } from './grid-scope'
 import { GridStringsContext, type GridStrings } from './grid-strings'
-import { usePhoneRowOpen } from './phone-row-open'
+import { usePhoneRowOpen, useReadsAsItems } from './phone-row-open'
 import { ReadErrorNotice } from './read-error-notice'
 import { readFailureWiring } from './read-failure-wiring'
 import { useClipboardCopy } from './use-clipboard-copy'
@@ -106,7 +107,9 @@ function GridHeader({
         />
       )}
       {props.viewSwitcher !== undefined && tableName !== '' && (
-        <ViewSwitcher
+        <PlacedViewSwitcher
+          inToolbar={props.viewOptions === 'toolbar'}
+          channel={props.dataSource.bindTo ?? props.dataSource.system?.bindTo}
           table={tableName}
           allLabel={props.viewSwitcher.allLabel}
           {...(configuredView !== undefined && { configuredView })}
@@ -137,7 +140,7 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
   // there is no records table to write to, so it is gated OFF.
   const clipboardRef = useClipboardCopy()
   const paste = usePasteImport(toPasteParams(props, clipboardRef, setup.handleRefresh, isReadOnly))
-  const applyViewLayout = useViewLayout(setup.table, setup.ui)
+  const applyViewLayout = useViewLayout(setup.table, setup.ui, props.columns)
   usePublishedSelection(props.publishes, setup.table, setup.rowSelection)
 
   const searching = setup.searchQuery.trim() !== ''
@@ -150,9 +153,10 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
     searching,
     clearReadError: setup.clearReadError,
   })
-  // Until its own read answers, the grid shows the page the server drew, as the
-  // server drew it: text only, no row to act on (`design/drawn-grid.tsx`).
-  if (props.drawn !== undefined && setup.isLoading) return <DrawnGrid {...props.drawn} />
+  // Until its own read answers, the grid shows the page the server drew, text only
+  // (`design/drawn-grid.tsx`); a grid read as items draws its own loading list.
+  const items = useReadsAsItems(props.phoneLayout)
+  if (props.drawn !== undefined && setup.isLoading && !items) return <DrawnGrid {...props.drawn} />
   const viewProps = toDataTableViewProps({
     props,
     setup,
@@ -173,14 +177,14 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
         clear={failure.clear}
         applyViewLayout={applyViewLayout}
       />
-      {/* A grid of the reader's own sessions marks each row current or not. */}
-      <AccountSessionsContext.Provider
-        value={isAccountSessionsEndpoint(props.dataSource.system?.endpoint)}
+      <RowMarksProvider
+        endpoint={props.dataSource.system?.endpoint}
+        tracksReading={props.tracksReading === true}
       >
-        <GridCaptionContext.Provider value={caption}>
+        <GridScope {...{ caption, queryKey: setup.queryKey }}>
           <DataTableView {...viewProps} />
-        </GridCaptionContext.Provider>
-      </AccountSessionsContext.Provider>
+        </GridScope>
+      </RowMarksProvider>
     </GridStringsContext.Provider>
   )
 }

@@ -5,14 +5,19 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { executedFromStored, toleratedInStored } from '../run/nested-step-record'
+import {
+  resolveAutomationMaxStepOutputBytes,
+  stepOutputBoundError,
+} from '@/domain/models/process-env/automation-run-ceilings'
+import { executedFromStored, storedIteration, toleratedInStored } from '../run/nested-step-record'
+import { jsonByteLength, jsonByteLengthAfterAppend } from '../run/step-output-bound'
 import { haltedOutcome } from './nested-sequence'
 import { CALLER_REFUSAL } from './record/caller-gate'
 import { itemLoopOutcome } from './shared'
+import type { ExecutedStep } from '../run/types'
 import type { SequenceResume } from './nested-sequence'
 import type { ContainerResume } from './run-park'
 import type { ActionOutcome } from './shared'
-import type { ExecutedStep } from '../run/types'
 import type { RefusedWrite } from '@/domain/models/app/agents/agent-action-failure-service'
 
 /**
@@ -35,6 +40,67 @@ export interface LoopTally {
   readonly iterations: NonNullable<ExecutedStep['iterations']>
   /** Nested failures `continueOnError` let an item go past, across the items. */
   readonly tolerated: number
+  /**
+   * The record was cut: items ran whose steps are not kept, past the first
+   * {@link MAX_RECORDED_ITERATIONS} or past the step output bound in bytes.
+   */
+  readonly truncated?: true
+  /** The UTF-8 length of the kept detail's JSON (`{"iterations":[…]}`), as it grows. */
+  readonly detailBytes?: number
+  /** The loop's output passed the step output bound: why it failed, its results dropped. */
+  readonly overflow?: string
+}
+
+/**
+ * The iterations a loop step keeps the nested steps of: its first 100. The
+ * iterations past them run and count in its output as usual; their steps are
+ * dropped as each settles, so a loop's record grows with its work, never with
+ * its square, and the run never holds more than one page of detail per loop.
+ */
+export const MAX_RECORDED_ITERATIONS = 100
+
+/** The JSON length of a loop's detail that keeps no iteration: `{"iterations":[]}`. */
+const EMPTY_DETAIL_BYTES = jsonByteLength({ iterations: [] })
+
+/**
+ * The iteration's place in the loop's record. It is kept with its steps while
+ * it is among the first {@link MAX_RECORDED_ITERATIONS} AND the kept detail,
+ * measured as the UTF-8 length of its JSON as each iteration's record is
+ * added, stays within the step output bound
+ * (`SOVRIUM_AUTOMATION_MAX_STEP_OUTPUT_BYTES`); once either cut is reached no
+ * later iteration is kept, and the record is marked as cut. An item that
+ * halted the loop (a pause, a park, a stop) is kept past either cut: a resume
+ * re-enters the loop through its steps. The loop never fails for it: the
+ * detail is the history's, not a value a later step reads.
+ *
+ * Each iteration's record is serialised once, as it is added (a nested loop's
+ * kept detail is part of it and counts once, inside it); the kept detail is
+ * never serialised again whole.
+ */
+export const recordedIteration = (
+  tally: LoopTally,
+  iteration: {
+    readonly index: number
+    readonly steps: readonly ExecutedStep[]
+    readonly halted: boolean
+  },
+  bound: number
+): Pick<LoopTally, 'iterations' | 'truncated' | 'detailBytes'> => {
+  const kept = { index: iteration.index, steps: iteration.steps }
+  const countAllows = tally.truncated !== true && iteration.index < MAX_RECORDED_ITERATIONS
+  // Past the cut an iteration's record is not measured: it is dropped unless it halted.
+  if (!countAllows && !iteration.halted) return { iterations: tally.iterations, truncated: true }
+  const prior = tally.detailBytes ?? EMPTY_DETAIL_BYTES
+  const bytes =
+    prior +
+    jsonByteLength(storedIteration(iteration.index, iteration.steps)) +
+    (tally.iterations.length === 0 ? 0 : 1)
+  if (countAllows && bytes <= bound) {
+    return { iterations: [...tally.iterations, kept], detailBytes: bytes }
+  }
+  return iteration.halted
+    ? { iterations: [...tally.iterations, kept], detailBytes: bytes, truncated: true }
+    : { iterations: tally.iterations, truncated: true }
 }
 
 export const EMPTY_TALLY: LoopTally = {
@@ -92,8 +158,15 @@ export const resumedLoopState = (
   const results = Array.isArray(output['results']) ? output['results'] : []
   const failed = typeof output['failed'] === 'number' ? output['failed'] : 0
   const finished = stored.filter((iteration) => iteration.index < item)
+  // Whether the record was cut is what the stored row says, never the paused
+  // item's position: a cut in bytes falls anywhere among the first 100.
   const tally: LoopTally = {
     ...EMPTY_TALLY,
+    ...('iterationsRecorded' in output ? { truncated: true as const } : {}),
+    detailBytes: finished.reduce(
+      (sum, iteration, index) => sum + jsonByteLength(iteration) + (index === 0 ? 0 : 1),
+      EMPTY_DETAIL_BYTES
+    ),
     results: results.slice(0, item),
     failed,
     tolerated: finished.reduce(
@@ -110,7 +183,12 @@ export const resumedLoopState = (
   return {
     tally,
     item,
-    resume: { frames: resume.inner, prior: paused?.steps ?? [], resumedAt: resume.resumedAt },
+    resume: {
+      frames: resume.inner,
+      prior: paused?.steps ?? [],
+      resumedAt: resume.resumedAt,
+      ...(resume.answer === undefined ? {} : { answer: resume.answer }),
+    },
   }
 }
 
@@ -144,9 +222,40 @@ export const changedItemRefusal = (
  * ABOVE stays separate on purpose (see `foldIteration`); only the outcome rule
  * is shared, because only the outcome rule was duplicated.
  */
-export const loopOutcome = (tally: LoopTally, continueOnItemError: boolean): ActionOutcome => {
-  const output = { results: tally.results, iterations: tally.results.length, failed: tally.failed }
+/** The loop's output; a record that kept the steps of the first iterations only says how many. */
+const loopOutput = (tally: LoopTally) => ({
+  results: tally.results,
+  iterations: tally.results.length,
+  failed: tally.failed,
+  ...(tally.truncated === true ? { iterationsRecorded: tally.iterations.length } : {}),
+})
+
+/**
+ * The tally after one more iteration, measured against the step output bound
+ * (`SOVRIUM_AUTOMATION_MAX_STEP_OUTPUT_BYTES`): `results` is sized as it grows,
+ * from the prior size and the new item's (`appendedJsonBytes`), so the loop's
+ * output is never serialised again whole. The iteration that takes it past the
+ * bound stops the loop, whatever else it asked for: no further iteration runs,
+ * and the loop step fails with its results dropped.
+ */
+export const withinLoopOutputBound = (
+  prior: LoopTally,
+  next: LoopTally,
+  loop: {
+    readonly name: string
+    readonly env: Readonly<Record<string, string | undefined>> | undefined
+  }
+): LoopTally => {
+  const bytes = jsonByteLengthAfterAppend(loopOutput(next), prior.results, next.results)
+  const bound = resolveAutomationMaxStepOutputBytes(loop.env ?? {})
+  if (bytes <= bound) return next
+  const overflow = stepOutputBoundError(loop.name, bytes, bound)
+  return { ...next, results: [], stopped: true, halt: undefined, overflow }
+}
+
+const settledLoopOutcome = (tally: LoopTally, continueOnItemError: boolean): ActionOutcome => {
   const nestedSteps = { iterations: tally.iterations }
+  const output = loopOutput(tally)
   // An item skipped under `continueOnItemError` is a tolerated failure: the
   // run goes on past it, and ends `completed-with-errors` rather than `completed`.
   const skipped = continueOnItemError ? tally.failed : 0
@@ -187,3 +296,9 @@ export const loopOutcome = (tally: LoopTally, continueOnItemError: boolean): Act
     }
   )
 }
+
+/** The loop step's outcome: its failure on the output bound, else as its items settled. */
+export const loopOutcome = (tally: LoopTally, continueOnItemError: boolean): ActionOutcome =>
+  tally.overflow === undefined
+    ? settledLoopOutcome(tally, continueOnItemError)
+    : { status: 'failure', error: tally.overflow, nestedSteps: { iterations: tally.iterations } }

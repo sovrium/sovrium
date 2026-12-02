@@ -53,7 +53,7 @@
  *
  * ─── IDENTITY: THE CALLER'S, NOT THE SERVER'S ──────────────────────────────
  *
- * The read goes through the injected {@link SystemRowsFetcher} — the same seam
+ * The read goes through the injected {@link ReadEndpointRows} — the same seam
  * `page.redirectToFirst`, the `select` option source and the row-template
  * expansion already share, which forwards the caller's own identity headers. A
  * render-path read on the SERVER's authority would hand every visitor whatever
@@ -78,10 +78,10 @@ import {
   synthesizedComponent,
 } from '@/presentation/render/resolve/component-rewrite'
 import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component, ComponentOfType } from '@/domain/models/app/pages/components'
 import type { CodeContentFrom } from '@/domain/models/app/pages/components/component-types/content/code-content-from'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /** Envelope default, shared with every other rows consumer. */
 const DEFAULT_ROWS_KEY = 'items'
@@ -151,7 +151,7 @@ function withStaticQuery(endpoint: string, query: CodeContentFrom['query']): str
  */
 async function foldNode(
   node: FoldNode,
-  fetchSystemRows: SystemRowsFetcher | undefined
+  fetchSystemRows: ReadEndpointRows | undefined
 ): Promise<Component> {
   const binding = node.contentFrom
   const rows =
@@ -191,7 +191,7 @@ async function foldNode(
  */
 async function mapNode(
   node: unknown,
-  fetchSystemRows: SystemRowsFetcher | undefined
+  fetchSystemRows: ReadEndpointRows | undefined
 ): Promise<unknown> {
   if (Array.isArray(node)) {
     const mapped = await Promise.all(node.map((child) => mapNode(child, fetchSystemRows)))
@@ -215,7 +215,7 @@ async function mapNode(
  */
 export async function foldCodeContentFrom(
   page: Page,
-  fetchSystemRows: SystemRowsFetcher | undefined
+  fetchSystemRows: ReadEndpointRows | undefined
 ): Promise<Page> {
   if (page.components === undefined) return page
   const components = await mapNode(page.components, fetchSystemRows)

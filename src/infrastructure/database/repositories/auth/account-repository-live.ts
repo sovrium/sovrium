@@ -20,6 +20,7 @@ import {
   type AuthoredTableColumn,
 } from '@/application/ports/repositories/auth/account-repository'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { readAiFootprint } from '@/infrastructure/database/account-export-ai-reads'
 import { readEntityLists } from '@/infrastructure/database/account-export-entity-list-reads'
 import { readEmailSuppressions } from '@/infrastructure/database/account-purge-email-suppressions'
@@ -33,7 +34,6 @@ import {
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { aiChatAttachments as chatAttachmentsPg } from '@/infrastructure/database/drizzle/schema/ai'
-import { auditLog } from '@/infrastructure/database/drizzle/schema/audit-log'
 import { aiChatAttachments as chatAttachmentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn, executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -69,8 +69,8 @@ function toOptionalDate(value: unknown) {
 }
 
 /**
- * Probe ONE table for whichever of its CANDIDATE authorship columns is real,
- * yielding the `(table, column)` pair when one matches.
+ * Probe ONE table for which of its CANDIDATE columns are real, yielding the
+ * `(table, columns)` entry when at least one matches.
  *
  * The candidates come from the table's declared `created-by` field TYPES unioned
  * with the literal `created_by`. Probing the literal alone made the export blind
@@ -96,15 +96,14 @@ const probeCreatedByColumn = async (
     candidate.tableName,
     candidate.columns
   )
-  // Candidate ORDER is the caller's preference order and is preserved: the
-  // literal `created_by` is offered first, so a table carrying both it and a
-  // custom-named field exports through the literal exactly as it always did.
-  const column = candidate.columns.find((name) => existing.has(name))
-  return column === undefined ? undefined : { tableName: candidate.tableName, column }
+  // EVERY existing candidate, in the caller's order: a row is hers when any of
+  // them names her, so keeping only the first left out the rows the others name.
+  const columns = candidate.columns.filter((name) => existing.has(name))
+  return columns.length === 0 ? undefined : { tableName: candidate.tableName, columns }
 }
 
 /**
- * Find app tables that actually carry a `created_by` column.
+ * Find the app tables that actually carry one of their candidate columns.
  *
  * Names are sanitized + de-duped before introspection as a defence-in-depth
  * measure (the helper also binds the table name as a query parameter).
@@ -173,11 +172,21 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
         db,
         sql`SELECT id, email, name, image, language, email_verified AS "emailVerified",
                notify_automation_alerts AS "notifyAutomationAlerts",
-               notify_weekly_digest AS "notifyWeeklyDigest",
+               notify_weekly_digest AS "notifyWeeklyDigest", attributes, phone_number AS "phoneNumber",
+               phone_number_verified AS "phoneNumberVerified",
                role, created_at AS "createdAt", updated_at AS "updatedAt"
         FROM ${dialect.sql.authTableRef('user')} WHERE id = ${userId}`
       )
-      return userRows[0]
+      const user = userRows[0]
+      if (user === undefined) return undefined
+      // The wallet addresses the account signs in with: personal data on it.
+      const walletAddresses = await executeRawTypedOn<{ chain: string; address: string }>(
+        dialect.kind,
+        db,
+        sql`SELECT chain, address FROM ${dialect.sql.authTableRef('wallet_address')}
+        WHERE user_id = ${userId} ORDER BY chain, address`
+      )
+      return walletAddresses.length === 0 ? user : { ...user, walletAddresses }
     }),
 
   loadSessions: (db, dialect) => (userId) =>
@@ -284,12 +293,15 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
   tablesWithCreatedBy: (client, dialect) => (candidates) =>
     tablesWithCreatedByEffect({ client, dialect }, candidates),
 
-  readAuthoredRecords: (db, dialect) => (tableName, column, userId) =>
+  readAuthoredRecords: (db, dialect) => (tableName, columns, userId) =>
     wrap(async () =>
       executeRawTypedOn<Record<string, unknown>>(
         dialect.kind,
         db,
-        sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE ${sql.identifier(column)} = ${userId}`
+        sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE ${sql.join(
+          columns.map((column) => sql`${sql.identifier(column)} = ${userId}`),
+          sql` OR `
+        )}`
       )
     ),
 

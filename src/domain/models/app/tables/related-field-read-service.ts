@@ -24,7 +24,7 @@
 
 import { toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
 import { hasReadPermissionForCaller } from '@/domain/models/app/auth/permission-evaluator-service'
-import { isFieldReadableByCaller } from './field-read-filter-service'
+import { isFieldReadableByCaller, isReadOnlyThroughNarrowing } from './field-read-filter-service'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -121,3 +121,22 @@ export const toManyLinksRefusedTo = (
       })
       .map((field) => field.name)
   )
+
+/**
+ * The links to many records of `tableName` a lookup, rollup or count may not
+ * read through for `reader`: those refused to her ({@link toManyLinksRefusedTo}),
+ * and a link she is shown only because it says `narrowToReadable`. The opt-in
+ * shows her the linked records she may read; it never opts in a value computed
+ * over the link, which a rollup takes over every linked record, hers or not.
+ */
+export const toManyLinksClosedToDerivedValues = (
+  app: App,
+  tableName: string,
+  reader: RelatedReader
+): ReadonlySet<string> => {
+  const caller = { role: reader.role, groups: reader.groups ?? [] }
+  const narrowedOnly = (app.tables?.find((t) => t.name === tableName)?.fields ?? [])
+    .filter((field) => isReadOnlyThroughNarrowing(app, tableName, caller, field.name))
+    .map((field) => field.name)
+  return new Set([...toManyLinksRefusedTo(app, tableName, reader), ...narrowedOnly])
+}

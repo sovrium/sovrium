@@ -9,7 +9,7 @@ import { resolveColumnLabel } from '@/presentation/design/field-display'
 import { listEditedFields } from './cell-plain'
 import { presentedTypeOf, typePlacementOf } from './cells/type-placement'
 import { buildFieldCellRenderer } from './cells/value-cell'
-import { columnPresentationMeta, columnSortable } from './column-presentation'
+import { columnCompares, columnPresentationMeta, columnSortable } from './column-presentation'
 import {
   DEFAULT_SAVE_LABEL,
   DEFAULT_CANCEL_LABEL,
@@ -54,6 +54,8 @@ export interface MapColumnsOptions {
   readonly cancelLabel?: string
   /** How the action column draws its actions (`rowActions.display`). */
   readonly rowActionsDisplay?: RowActionsDisplay
+  /** The keys the bound endpoint orders by, when its answer names them (`sortKeys`). */
+  readonly sortKeys?: readonly string[] | undefined
 }
 
 /**
@@ -80,13 +82,13 @@ export function mapColumnsToColumnDefs(
   return visibleColumns.map((col, index) => {
     if ('field' in col) {
       const cellRenderer = buildFieldCellRenderer(col, locale, options, listFields)
+      // The column's `label`, the field's declared `label`, the name made readable.
+      const header = resolveColumnLabel(col.label, options.fieldMeta?.[col.field]?.label, col.field)
       return {
         accessorKey: col.field,
-        // The column's own `label` override, then the bound field's declared
-        // `label`, then the field name made readable.
-        header: resolveColumnLabel(col.label, options.fieldMeta?.[col.field]?.label, col.field),
-        enableSorting: columnSortable(col, options.fieldMeta),
-        enableColumnFilter: col.filterable !== false,
+        header,
+        enableSorting: columnSortable(col, options.fieldMeta, header, options.sortKeys),
+        enableColumnFilter: columnCompares(col, options.fieldMeta),
         ...(col.width && { size: col.width }),
         ...(col.minWidth && { minSize: col.minWidth }),
         ...(cellRenderer && { cell: cellRenderer }),
@@ -95,9 +97,9 @@ export function mapColumnsToColumnDefs(
           ...columnPresentationMeta(col),
           field: col.field,
           editable: col.editable,
-          // Carried beside `size` above so the header cell can tell an authored
-          // width from TanStack's merged-in default, which `getSize()` cannot.
+          // Beside `size`: tells an authored width from TanStack's default.
           authoredWidth: col.width,
+          authoredMinWidth: col.minWidth,
           ...typePlacementOf(col.align, presentedTypeOf(options.fieldMeta?.[col.field])),
         },
       } satisfies DataTableColumnDef

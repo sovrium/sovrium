@@ -29,8 +29,8 @@ import { OptionListbox } from '../option-listbox'
 import { type FieldDef } from './field-def'
 import { useFieldLineIds } from './field-id-scope'
 import { FieldLabelText } from './field-label'
-import type { RecordPicker } from './use-record-picker'
 import type { CandidateSearch } from '../use-candidate-search'
+import type { RecordPicker } from './use-record-picker'
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
 
 /**
@@ -151,6 +151,7 @@ export function SuggestionsPopup(props: {
         emptyLabel={emptyLabel}
         activeIndex={props.activeIndex ?? -1}
         optionIdPrefix={`${props.id}-option`}
+        searching={search.loading ? pickerWord(words, 'picker.searching') : undefined}
       />
       {search.hasMore && (
         <button

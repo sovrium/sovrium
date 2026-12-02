@@ -14,13 +14,8 @@ import {
   warnStalePrecompiledOnce,
   type CompiledCSS,
 } from '@/infrastructure/css/cache/css-cache-service'
-import {
-  designCacheKey,
-  EMPTY_DESIGN_CACHE_KEY,
-} from '@/infrastructure/css/cache/design-cache-keys'
 import { getDesignSystemScope } from '@/infrastructure/css/design-system-scope'
 import {
-  appAddsCandidatesBeyondBuiltin,
   compileCSSNativeFree,
   MINIMAL_FALLBACK_CSS,
   resolveNativeFreeCandidates,
@@ -108,16 +103,43 @@ const processWithPostCSS = async (sourceCSS: string): Promise<PostcssResult> => 
  * large file under `src/`) and anchored to a synthetic `from`
  * (`src/styles/global.css` does not exist), so it OOMs `markUsedVariable`. We
  * disable it with `source(none)` and supply the exact candidate set via
- * `@source inline(...)` — the SAME `BUILTIN_CSS_CANDIDATES ∪ app className`
- * union the native-free binary path uses (`resolveNativeFreeCandidates`). Both
+ * `@source inline(...)` — the SAME candidate list the native-free binary path
+ * uses (`resolveNativeFreeCandidates`). Both
  * compile paths are now deterministic and scan-free.
  */
-const makeScanlessSource = (sourceCSS: string, app?: App): string => {
-  const candidates = resolveNativeFreeCandidates(app)
-  return sourceCSS.replace(
+const makeScanlessSource = (sourceCSS: string, app?: App): string =>
+  sourceCSS.replace(
     "@import 'tailwindcss';",
-    `@import 'tailwindcss' source(none);\n    @source inline("${candidates.join(' ')}");`
+    // A function, so no `$` sequence of a candidate is read as a replacement pattern.
+    () =>
+      `@import 'tailwindcss' source(none);\n    ${inlineSourceDirective(resolveNativeFreeCandidates(app))}`
   )
+
+/** A group of candidates as one directive string, each `special` character escaped. */
+const escapedGroup = (group: readonly string[], special: RegExp): string =>
+  group.join(' ').replace(special, (character) => `\\${character}`)
+
+/**
+ * The `@source inline(…)` directives offering `candidates` to the engine.
+ *
+ * Tailwind does not unescape the string it is handed: a `\"` reaches the rule
+ * it builds as a backslash and a quote, and the selector matches nothing. So a
+ * candidate holding a double quote (an attribute selector's quoted value,
+ * which the class rule admits only in a class holding no single quote) goes in
+ * a single-quoted directive, and every other candidate in a double-quoted one.
+ * Each directive still escapes its own quote and the backslash, so a candidate
+ * the harvest's filter should have refused can never close its string. A
+ * group with no candidate writes no directive.
+ *
+ * Exported for its co-located test.
+ */
+export const inlineSourceDirective = (candidates: readonly string[]): string => {
+  const quoted = candidates.filter((candidate) => candidate.includes('"'))
+  const plain = candidates.filter((candidate) => !candidate.includes('"'))
+  return [
+    ...(plain.length > 0 ? [`@source inline("${escapedGroup(plain, /[\\"]/g)}");`] : []),
+    ...(quoted.length > 0 ? [`@source inline('${escapedGroup(quoted, /[\\']/g)}');`] : []),
+  ].join('\n    ')
 }
 
 /**
@@ -145,48 +167,19 @@ const compileOrReuse = (app?: App): Effect.Effect<CompiledCSS, CSSCompilationErr
   )
 
 /**
- * Whether the GENERIC pre-compiled file — built by `compileCSSRaw()` with NO
- * app, holding the builtin candidate set under the default design, as the test
- * harness writes it once per run — is a sound substitute for this app's own
- * compile. {@link acceptsPrecompiledStamp} asks this only of a file carrying
- * the generic stamp; a file stamped with the app's OWN hash needs no shape
- * test, the stamp already says the bytes are its.
- *
- * The generic compile IS this app's compile only when:
- *  - the app declares no CSS-bearing `design` key — ONE clause through the
- *    cache key, which enumerates every CSS-bearing key for its own reasons and
- *    so cannot fall behind the schema the way a hand-listed predicate does; AND
- *  - it carries no scoped design system: the `/_admin` console emits a whole
- *    extra token layer the app-agnostic file cannot contain, and served that
- *    file the operator's scope would resolve NOTHING — the half-themed failure
- *    the scoped layer exists to prevent; AND
- *  - it authors no class beyond the builtin set; otherwise classes the
- *    build-time scan never saw (`max-w-6xl`, an arbitrary `grid-cols-[…]` from
- *    a spec fixture) would be silently dropped from the served CSS.
- *
- * `ECO_DESIGN_LAYER` is NOT consulted: the file is built in the default (`on`)
- * context and layer-off compiles per-app like layer-on (`buildDefaultLayer`
- * still emits the `@theme` registrations under `off`), so the candidate-set
- * check is the only gate that matters in both layer states.
- *
- * Exported for its co-located test: every clause is the difference between an
- * authored design key TAKING EFFECT and being silently inert.
- */
-export const canServePrecompiledFile = (app?: App): boolean =>
-  designCacheKey(app?.design) === EMPTY_DESIGN_CACHE_KEY &&
-  getDesignSystemScope(app) === undefined &&
-  !appAddsCandidatesBeyondBuiltin(app)
-
-/**
  * Whether a pre-compiled file carrying `stamp` as its first line was built by
  * THIS engine for THIS app, and may be served in place of a compile.
  *
- * Two stamps are accepted: the app's own ({@link precompiledStampOf}), which
- * `sovrium build` writes; and the generic, app-free one, which the test
- * harness writes once for every zero-config server — sound only where
- * {@link canServePrecompiledFile} already says the generic compile IS this
- * app's compile. No stamp (every file written before stamps existed) and any
- * other hash mean another engine or another design: the file is stale.
+ * Exactly one stamp is accepted: the app's own ({@link precompiledStampOf}),
+ * the digest of everything its compile depends on under this engine. `sovrium
+ * build` writes it for the app it builds. The generic file the test harness
+ * writes once per run carries the stamp of the app-free compile, which holds
+ * the core candidate set under the default design, and is therefore accepted
+ * only where the app's compile key IS the generic one — an undesigned app that
+ * declares no component type with classes of its own and authors none. Every
+ * other app compiles its own narrowed stylesheet. No stamp (every file written
+ * before stamps existed) and any other hash mean another engine or another
+ * design: the file is stale.
  *
  * Exported for its co-located test: each clause is the difference between an
  * upgrade serving last release's tokens and compiling the right ones.
@@ -195,9 +188,7 @@ export const canServePrecompiledFile = (app?: App): boolean =>
  * @param app - The app about to be served.
  */
 export const acceptsPrecompiledStamp = (stamp: string | undefined, app?: App): boolean =>
-  stamp !== undefined &&
-  (stamp === precompiledStampOf(app) ||
-    (stamp === precompiledStampOf() && canServePrecompiledFile(app)))
+  stamp !== undefined && stamp === precompiledStampOf(app)
 
 /**
  * Internal CSS compilation logic (without caching)
@@ -269,10 +260,10 @@ export const compileCSSRaw = (app?: App): Effect.Effect<CompiledCSS, CSSCompilat
  * engine's or another design's hash, it is STALE: set aside with ONE warning
  * per process, compiled around, and left on disk untouched — the operator asked
  * for that file, and rewriting it behind their back is how the next surprise
- * gets built. Carrying the generic stamp where the generic compile is not sound
- * for this app, it was built for no config in particular and is simply not a
- * fast path here: compiled around, silently — nothing is stale, and a designed
- * app booting beside the harness's shared file has nothing to be told.
+ * gets built. Carrying the generic stamp of an app-free compile that is not
+ * this app's, it was built for no config in particular and is simply not a
+ * fast path here: compiled around, silently — nothing is stale, and an app
+ * booting beside the harness's shared file has nothing to be told.
  *
  * "Compiled" here means {@link compileOrReuse}: a restart with unchanged
  * inputs reads back the previous process's compile from the on-disk cache

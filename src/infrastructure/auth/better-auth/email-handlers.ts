@@ -6,14 +6,16 @@
  */
 
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
-import { magicLinkExpirationMinutes } from '@/domain/models/app/auth/magic-link-lifetime-service'
+import { MAGIC_LINK_LIFETIME_MINUTES } from '@/domain/models/app/auth/magic-link-lifetime-service'
+import { withoutDisplayControls } from '@/domain/models/app/display-name-service'
 import {
   buildInvitationDefaultEmail,
+  buildInviteLinkReminderEmail,
   buildMagicLinkDefaultEmail,
   withTokenOnce,
 } from '../../email/auth-link-emails'
 import { sendEmail } from '../../email/email-service'
-import { recipientEmailWords, type EmailWords } from '../../email/email-words'
+import { recipientEmailWords } from '../../email/email-words'
 import { substituteHtmlVariables, substituteVariables } from '../../email/template-variables'
 import {
   accountDeletionEmail,
@@ -21,103 +23,14 @@ import {
   emailVerificationEmail,
   resolveBrand,
 } from '../../email/templates'
+import { createEmailHandler, type SendAuthEmail, type WordsFor } from './auth-email-handler-factory'
+import { choosePasswordHandler } from './choose-password-email-handler'
 import { logMailFailure } from './mail-failure-log'
 import { createTwoFactorLockoutHandler } from './two-factor-lockout-email-handler'
 import type { Auth, AuthEmailTemplate } from '@/domain/models/app/auth'
 import type { Languages } from '@/domain/models/app/languages'
 
-/**
- * The transport every handler hands its message to. Defaults to the
- * process-wide {@link sendEmail}; a caller (a unit test) injects its own to
- * observe the message a handler builds without sending it.
- */
-export type SendAuthEmail = typeof sendEmail
-
-/** The words an email to a reader is written in, from the language the account stored. */
-type WordsFor = (stored?: string | null) => EmailWords
-
-const ENGLISH: WordsFor = () => recipientEmailWords(undefined)
-
-/** Email handler configuration for the factory */
-type EmailHandlerConfig = Readonly<{
-  /** Email type for logging (e.g., 'password reset', 'verification') */
-  emailType: string
-  /** Function to build the action URL from base URL and token */
-  buildUrl: (url: string, token: string) => string
-  /** The words a reader's stored language picks; English when absent */
-  wordsFor?: WordsFor
-  /** The default template, in the reader's words, when no custom template is provided */
-  getDefaultTemplate: (
-    params: Readonly<{ userName?: string; actionUrl: string; words: EmailWords }>
-  ) => Readonly<{
-    subject: string
-    html: string
-    text: string
-  }>
-}>
-
-/**
- * Generic email handler factory - eliminates duplication between email types
- *
- * Creates a Better Auth email callback that:
- * 1. Builds the action URL using the provided strategy
- * 2. Sends custom template if provided (with variable substitution)
- * 3. Falls back to default template otherwise
- * 4. Handles errors silently to prevent user enumeration
- */
-const createEmailHandler = (
-  config: EmailHandlerConfig,
-  customTemplate?: AuthEmailTemplate,
-  appName?: string,
-  send: SendAuthEmail = sendEmail
-) => {
-  const wordsFor = config.wordsFor ?? ENGLISH
-  return async ({
-    user,
-    url,
-    token,
-  }: Readonly<{
-    user: Readonly<{ email: string; name?: string; language?: string | null }>
-    url: string
-    token: string
-  }>) => {
-    const actionUrl = config.buildUrl(url, token)
-    const context = { name: user.name, url: actionUrl, email: user.email, appName }
-
-    try {
-      // Custom template takes precedence - use it entirely (don't mix with defaults)
-      if (customTemplate?.subject) {
-        await send({
-          to: user.email,
-          fromName: appName,
-          subject: substituteVariables(customTemplate.subject, context),
-          html: customTemplate.html
-            ? substituteHtmlVariables(customTemplate.html, context)
-            : undefined,
-          text: customTemplate.text ? substituteVariables(customTemplate.text, context) : undefined,
-        })
-      } else {
-        // Use default template
-        const defaultTemplate = config.getDefaultTemplate({
-          userName: user.name,
-          actionUrl,
-          words: wordsFor(user.language),
-        })
-
-        await send({
-          to: user.email,
-          fromName: appName,
-          subject: defaultTemplate.subject,
-          html: defaultTemplate.html,
-          text: defaultTemplate.text,
-        })
-      }
-    } catch (error) {
-      // Don't throw - silent failure prevents user enumeration attacks
-      logMailFailure(`${config.emailType} email`, user.email, error)
-    }
-  }
-}
+export type { SendAuthEmail }
 
 /**
  * Create password reset email handler with optional custom templates
@@ -425,18 +338,41 @@ const createInvitationEmailHandler = (
 }
 
 /**
- * Create email handlers from auth configuration
+ * The reminder an address with an account receives when it is asked through
+ * an invite link, in the app's default language. A refusal of the transport is
+ * logged, never thrown: the asker's answer was given before it.
+ */
+const createInviteLinkReminderHandler =
+  (appName: string | undefined, send: SendAuthEmail, wordsFor: WordsFor) =>
+  async ({ email, signInUrl }: Readonly<{ email: string; signInUrl: string }>) => {
+    try {
+      const words = wordsFor()
+      await send({
+        to: email,
+        fromName: appName,
+        ...buildInviteLinkReminderEmail({ signInUrl, appName, words }),
+      })
+    } catch (error) {
+      logMailFailure('invite-link reminder', email, error)
+    }
+  }
+
+/**
+ * Create email handlers from auth configuration. The app's name reaches the
+ * sender, the subjects and the bodies without its display controls, so it
+ * never reads as something else in a mailbox.
  */
 export const createEmailHandlers = (
   authConfig?: Auth,
-  appName?: string,
+  shownName?: string,
   send: SendAuthEmail = sendEmail,
   languages?: Languages
 ) => {
+  const appName = shownName === undefined ? undefined : withoutDisplayControls(shownName)
   const templates: NonNullable<Auth['emailTemplates']> = authConfig?.emailTemplates ?? {}
   // The reset, verification, magic-link and invitation defaults speak the reader's language.
   const wordsFor: WordsFor = (stored) => recipientEmailWords(languages, stored)
-  const magicLinkReader = { wordsFor, expiresInMinutes: magicLinkExpirationMinutes(authConfig) }
+  const magicLinkReader = { wordsFor, expiresInMinutes: MAGIC_LINK_LIFETIME_MINUTES }
 
   return {
     passwordReset: createPasswordResetEmailHandler(
@@ -445,6 +381,7 @@ export const createEmailHandlers = (
       send,
       wordsFor
     ),
+    choosePassword: choosePasswordHandler(templates.choosePassword, appName, send, wordsFor),
     verification: createVerificationEmailHandler(templates.verification, appName, send, wordsFor),
     magicLink: createMagicLinkEmailHandler(templates.magicLink, appName, send, magicLinkReader),
     welcome: createWelcomeEmailHandler(templates.welcome, appName, send),
@@ -456,6 +393,7 @@ export const createEmailHandlers = (
     ),
     accountDeletion: createAccountDeletionHandler(templates.accountDeletion, appName, send),
     invitation: createInvitationEmailHandler(templates.invitation, appName, send, wordsFor),
+    inviteLinkReminder: createInviteLinkReminderHandler(appName, send, wordsFor),
     twoFactorLockout: createTwoFactorLockoutHandler(appName, send, wordsFor),
   }
 }

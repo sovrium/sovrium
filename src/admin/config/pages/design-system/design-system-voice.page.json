@@ -29,7 +29,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -153,7 +153,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground max-w-lg text-md leading-relaxed",
+                                            "className": "text-foreground max-w-lg text-sm leading-relaxed",
                                             "data-design-voice-instruction": "true"
                                           },
                                           "content": "$record.instruction "
@@ -239,7 +239,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                            "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                           },
                                           "content": "$record.instruction"
                                         }
@@ -285,7 +285,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                            "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                           },
                                           "content": "$record.instruction"
                                         }
@@ -349,7 +349,7 @@
                                                   "type": "text",
                                                   "element": "p",
                                                   "props": {
-                                                    "className": "text-foreground max-w-lg text-md leading-relaxed",
+                                                    "className": "text-foreground max-w-lg text-sm leading-relaxed",
                                                     "data-design-voice-instruction": "true"
                                                   },
                                                   "content": "$record.instruction "
@@ -417,7 +417,7 @@
                                                   "type": "text",
                                                   "element": "p",
                                                   "props": {
-                                                    "className": "text-foreground max-w-lg text-md leading-relaxed",
+                                                    "className": "text-foreground max-w-lg text-sm leading-relaxed",
                                                     "data-design-voice-instruction": "true"
                                                   },
                                                   "content": "$record.instruction "
@@ -637,7 +637,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed",
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed",
                                                 "data-design-voice-instruction": "true"
                                               },
                                               "content": "$record.instruction "
@@ -802,7 +802,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed",
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed",
                                                 "data-design-voice-instruction": "true"
                                               },
                                               "content": "$record.instruction "
@@ -857,7 +857,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground-subtle max-w-lg text-md leading-relaxed"
+                                            "className": "text-foreground-subtle max-w-lg text-sm leading-relaxed"
                                           },
                                           "content": "$t:admin.ds.voice.noTone"
                                         },
@@ -993,7 +993,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                               },
                                               "content": "$record.instruction"
                                             }
@@ -1039,7 +1039,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                               },
                                               "content": "$record.instruction"
                                             }
@@ -1085,7 +1085,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                               },
                                               "content": "$record.instruction"
                                             }
@@ -1131,7 +1131,7 @@
                                               "type": "text",
                                               "element": "p",
                                               "props": {
-                                                "className": "text-foreground max-w-lg text-md leading-relaxed"
+                                                "className": "text-foreground max-w-lg text-sm leading-relaxed"
                                               },
                                               "content": "$record.instruction"
                                             }
@@ -1151,7 +1151,7 @@
                                     }
                                   },
                                   "props": {
-                                    "className": "text-foreground-subtle max-w-lg text-md"
+                                    "className": "text-foreground-subtle max-w-lg text-sm"
                                   },
                                   "content": "$t:admin.ds.voice.noZone"
                                 }

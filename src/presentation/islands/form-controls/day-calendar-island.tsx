@@ -5,9 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Calendar } from '../parts/day-picker'
-import type { CalendarProps } from '../parts/day-picker'
 import type { ComponentProps, ReactElement } from 'react'
 import type { DateRange, Matcher } from 'react-day-picker'
 
@@ -101,24 +100,6 @@ const localeWeekStart = (locale: string): number => {
   return info === undefined ? 0 : info.firstDay % 7
 }
 
-/** Caption and weekday names in the page language, read from the browser's Intl. */
-const localeText = (locale: string): Pick<CalendarProps, 'formatters' | 'labels'> => {
-  const caption = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
-  const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: 'short' })
-  const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: 'long' })
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'full' })
-  return {
-    formatters: {
-      formatCaption: (date: Date) => caption.format(date),
-      formatWeekdayName: (date: Date) => weekdayShort.format(date),
-    },
-    labels: {
-      labelWeekday: (date: Date) => weekdayLong.format(date),
-      labelDayButton: (date: Date) => day.format(date),
-    },
-  }
-}
-
 /**
  * The weekday row, exposed to assistive technology. react-day-picker hides its
  * `thead` from it, leaving a reader with day numbers and no column names; the
@@ -153,9 +134,8 @@ export default function DayCalendarIsland(props: DayCalendarIslandProps): ReactE
   const [selection, setSelection] = useState<Selection>(() =>
     initialSelection(mode, props.defaultValue)
   )
-  const text = useMemo(() => localeText(locale), [locale])
   const shared = {
-    ...text,
+    lang: locale,
     numberOfMonths: props.months ?? 1,
     captionLayout: props.captionLayout ?? 'label',
     weekStartsOn: (props.weekStartsOn ?? localeWeekStart(locale)) as 0 | 1 | 2 | 3 | 4 | 5 | 6,

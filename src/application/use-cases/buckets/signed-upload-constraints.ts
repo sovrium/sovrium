@@ -17,6 +17,8 @@ import {
   isMimeTypeAllowed,
   resolveMaxFileSize,
 } from '@/application/use-cases/buckets/upload-policy'
+import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
+import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import type { Bucket } from '@/domain/models/app/buckets'
 
 /** Default upload size limit when `maxSize` is not specified (10 MB). */
@@ -116,3 +118,24 @@ export function constraintsForSign(
 /** The 400 a refused set of upload constraints earns, by reason. */
 export const constraintRefusalMessage = (refusal: 'invalid' | 'type-not-allowed'): string =>
   refusal === 'invalid' ? 'Invalid maxSize value' : 'Content type not allowed'
+
+/**
+ * The type an upload link is judged on: the type it binds, else the one its
+ * path names.
+ */
+export const judgedUploadType = (constraints: UploadConstraints, path: string): string =>
+  constraints.contentType !== '' ? constraints.contentType : inferMimeFromKey(path)
+
+/**
+ * Upload constraints that bind the type the bucket's upload condition was
+ * judged on: under a condition, a link binding no type takes the one its path
+ * names, so its `PUT` refuses any other. Without a condition, unchanged.
+ */
+export const withJudgedType = (
+  constraints: UploadConstraints,
+  bucket: Bucket,
+  path: string
+): UploadConstraints =>
+  declaresBucketFileRule(bucket, 'upload')
+    ? { ...constraints, contentType: judgedUploadType(constraints, path) }
+    : constraints

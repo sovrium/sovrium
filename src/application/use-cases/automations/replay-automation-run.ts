@@ -7,7 +7,9 @@
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
+import { isConfidentialRun } from '@/domain/models/app/automations/confidential-run-service'
 import {
   OUTSIDE_RELAY,
   parseRelay,
@@ -26,7 +28,9 @@ import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/we
 import { triggerNamedOrFirst } from '@/domain/models/app/automations/trigger-entries-service'
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { loadPausedAutomationNames } from './paused-automation-names'
+import { withHandedValuesMasked } from './run/handed-values'
 import { outputsOfRows, toleratedInRows } from './run/resume-plan'
+import { replayInheritedRunAs } from './run/run-as-account'
 import {
   executeAutomationRun,
   resolveAutomationId,
@@ -35,9 +39,11 @@ import {
   type RunAutomationResult,
 } from './run-automation'
 import type { TriggerData } from './resolve-trigger-data'
+import type { SelfCallInheritance } from './run/step-context'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type {
   AutomationRunDatabaseError,
+  PersistedRun,
   PersistedStep,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { App } from '@/domain/models/app'
@@ -84,6 +90,13 @@ export interface ReplayAutomationRunOptions {
    * names its admin). Omitted: the run's own starter, or the system.
    */
   readonly userId?: string
+  /**
+   * A replay a request the app sent to itself asked for: the asking run's
+   * depths, the asking run as its relay (whether or not it supplied trigger
+   * data), and the asking chain's write-only ledger, as a webhook started that
+   * way inherits them.
+   */
+  readonly selfCall?: SelfCallInheritance
 }
 
 /**
@@ -136,6 +149,11 @@ const resumeRowOf = (steps: readonly PersistedStep[], runStatus: string): number
   return cut < steps.length ? cut : undefined
 }
 
+/** A run of an automation with `onFailure: rollback` that ended so: its writes were undone. */
+const wasRolledBack = (automation: { readonly onFailure?: string }, status: string): boolean =>
+  automation.onFailure === 'rollback' &&
+  (status === 'failed' || status === 'timed-out' || status === 'exhausted')
+
 /**
  * Plan a replay: the actions before the resume point are recorded `'skipped'`
  * and do not run again (their side effects fire once), their stored outputs
@@ -146,10 +164,14 @@ const resumeRowOf = (steps: readonly PersistedStep[], runStatus: string): number
 const planReplay = (
   actions: ReadonlyArray<{ readonly name?: unknown }>,
   steps: readonly PersistedStep[],
-  runStatus: string
+  run: { readonly status: string; readonly rolledBack: boolean }
 ): ReplayPlan => {
   const names = actions.map((action) => String(action.name ?? '')).filter((name) => name !== '')
-  const resumeRow = resumeRowOf(steps, runStatus)
+  const resumeRow = resumeRowOf(steps, run.status)
+  // The writes of the steps it would skip were undone: every step runs again.
+  if (run.rolledBack && resumeRow !== undefined) {
+    return { skipActionNames: new Set(), seedOutputs: {}, priorTolerated: 0 }
+  }
   const resumeName = resumeRow === undefined ? undefined : steps[resumeRow]?.actionName
   const position = resumeName === undefined ? -1 : names.indexOf(resumeName)
   if (resumeRow === undefined || position === -1) {
@@ -163,14 +185,18 @@ const planReplay = (
   }
 }
 
-/** Who a replay runs as — see the call site. A starter banned since is not run as. */
-const replayActorOf = (run: StoredRunStarter, actingUserId: string | undefined) => {
-  if (actingUserId !== undefined) return { userId: actingUserId }
-  const starter = handStarterOfStoredRun(run)
-  return starter === undefined
-    ? { userId: undefined }
-    : ({ ...starter, checkStarterStanding: true } as const)
-}
+/**
+ * Who a replay runs as — see the call site. A starter banned since is not run
+ * as; a called run acts as the account its caller acted as (`runAs`), found
+ * again up its relay.
+ */
+const replayActorOf = (app: App, run: StoredRunStarter & PersistedRun, actingUserId?: string) =>
+  Effect.gen(function* () {
+    if (actingUserId !== undefined) return { userId: actingUserId }
+    const starter = handStarterOfStoredRun(run)
+    if (starter !== undefined) return { ...starter, checkStarterStanding: true } as const
+    return { userId: undefined, ...(yield* replayInheritedRunAs(app, run)) }
+  })
 
 /**
  * Coerce the persisted `triggerData` JSON column into a `TriggerData`
@@ -182,6 +208,18 @@ const coerceTriggerData = (raw: unknown): TriggerData => {
   if (raw === null || raw === undefined || typeof raw !== 'object') return {}
   return raw as TriggerData
 }
+
+/**
+ * The trigger data a replay reuses: a run recorded before credential headers
+ * were kept as a marker replays with them hidden, as every read of it shows
+ * them, and a value an in-process start handed it masked: a replay inherits
+ * no one's values.
+ */
+const replayedDataOf = (
+  run: PersistedRun,
+  automation: Parameters<typeof redactRunTriggerData>[1]
+): TriggerData =>
+  coerceTriggerData(withHandedValuesMasked(run, redactRunTriggerData(run.triggerData, automation)))
 
 /**
  * Whether a minimal or none run's row still holds the trigger data it started
@@ -215,6 +253,11 @@ const replayRelayOf = (relay: unknown, supplied: boolean): { readonly relay?: Ru
  *
  * A full rerun is not a replay: it is the automation triggered again. The
  * original run's trigger data is reused unless the caller supplied new data.
+ *
+ * A replay is a start, so it takes its depths as a manual start does: one a
+ * request the app sent to itself asked for counts from that request's depths
+ * (`InProcessDepths`), and one asked for from outside starts at 0, whatever
+ * the replayed run's own depth was. The original row is never read for them.
  */
 export const replayAutomationRun = (
   options: ReplayAutomationRunOptions
@@ -230,12 +273,10 @@ export const replayAutomationRun = (
     const repo = yield* AutomationRunRepository
     // No `mapError`: a read that FAILED is not a read that found nothing.
     const run = yield* repo.findById(runId)
-    if (run === undefined) {
+    if (run === undefined)
       return yield* Effect.fail({ _tag: 'AutomationRunNotFound' as const, runId })
-    }
-    if (run.automationName !== name) {
+    if (run.automationName !== name)
       return yield* Effect.fail({ _tag: 'AutomationRunMismatch' as const, runId, name })
-    }
 
     // Entry point: one read of the operational pauses, threaded into the gate.
     const pausedNames = yield* loadPausedAutomationNames
@@ -244,23 +285,24 @@ export const replayAutomationRun = (
     // ended, and no body while it is under way: replaying it needs new trigger
     // data, or there is nothing (or only part of it) to replay.
     const trigger = triggerNamedOrFirst(automation, run.triggerName)
-    if (triggerData === undefined && keepsMinimalHistory(trigger) && !keptWhole(run)) {
+    // A confidential run keeps no values once it ended (`confidential-run-service.ts`): its own
+    // mark decides, whatever the config says now.
+    const minimal = keepsMinimalHistory(trigger) && !keptWhole(run)
+    if (triggerData === undefined && (isConfidentialRun({ automation, ...run }) || minimal)) {
       return yield* Effect.fail({ _tag: 'AutomationRunHistoryNotKept' as const, runId })
     }
     const steps = yield* repo.findStepsByRunId(runId)
     const plan = planReplay(
       automation.actions as ReadonlyArray<{ readonly name?: unknown }>,
       steps,
-      run.status
+      { status: run.status, rolledBack: wasRolledBack(automation, run.status) }
     )
 
     const automationId = yield* resolveAutomationId(name, automation)
-    // A run recorded before credential headers were kept as a marker replays
-    // with them hidden, as every read of it shows them.
-    const replayTriggerData =
-      triggerData ?? coerceTriggerData(redactRunTriggerData(run.triggerData, automation))
+    const replayTriggerData = triggerData ?? replayedDataOf(run, automation)
 
     return yield* executeAutomationRun({
+      ...(yield* InProcessDepths),
       name,
       automation,
       // A replay is recorded under the trigger entry of the run it replays.
@@ -274,12 +316,17 @@ export const replayAutomationRun = (
       // under their permissions, and still theirs to read — as an approval
       // resume does, and any other replays system-side. Never the replayer: an
       // approver replaying someone's run does not borrow, nor become, its starter.
-      ...replayActorOf(run, options.userId),
+      ...(yield* replayActorOf(app, run, options.userId)),
       skipActionNames: plan.skipActionNames,
       seedOutputs: plan.seedOutputs,
       priorTolerated: plan.priorTolerated,
       // A replay keeps the relay of the run it replays; new trigger data an
       // admin supplied came from outside the app.
       ...replayRelayOf(run.relay, triggerData !== undefined),
+      // A replay asked for from inside the app records the asking run instead.
+      ...options.selfCall,
+      // A replay of a marked run is marked too, whatever the config says now: the
+      // mark a confidential caller passed on is not lost to new trigger data.
+      ...(isConfidentialRun({ automation, ...run }) ? { confidential: true } : {}),
     })
   }).pipe(Effect.withSpan('automations.replay-automation-run'))

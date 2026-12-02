@@ -6,24 +6,13 @@
  */
 
 /**
- * Re-read the SERVER-RENDERED regions a fetch action's `onSuccess.refetch` names.
+ * Re-read the SERVER-RENDERED regions of the page, and swap them in place.
  *
- * ─── THE HALF OF THE PROMISE THAT WAS NOT KEPT ─────────────────────────────
- *
- * `onSuccess.refetch` says the named components "re-issue their read (a DB-table
- * `dataSource` OR a `dataSource.system` read endpoint)". That was true of one
- * shape only. `applyFetchSuccessEffects` dispatches `sovrium:refetch` on the
- * island event bus, and the data-table island is the sole subscriber — so a
- * component that owns its own client-side fetch re-reads, and a component the
- * server rendered in full does not.
- *
- * A layout node bound to a data source is the second shape, and it ships no
- * client code at all: the row template is expanded into the HTML during the page
- * render, so a `refetch` naming it dispatched an event into an empty room. The
- * visible failure is the worst kind — the write succeeds, the toast says so, and
- * the list still shows the pre-write rows until the reader reloads by hand. The
- * page reports two different truths about the same data and gives no sign which
- * one is current.
+ * A layout node bound to a data source ships no client code at all: the row
+ * template is expanded into the HTML during the page render, so nothing in the
+ * browser can re-read it. When a write lands, the page's regions are redrawn by
+ * the server (`channel-region-refresh.ts`, the regions mode); this module holds
+ * the swap they go through and the regions an open confirm gate held back.
  *
  * ─── WHY THE PAGE, AND NOT THE ENDPOINT ────────────────────────────────────
  *
@@ -46,17 +35,17 @@
  *    exactly the rows this visitor could have seen — the same identity rule the
  *    server-side fetcher follows (S1).
  *
- * The cost is one page render per refetch rather than one endpoint read. That is
+ * The cost is one page render per refresh rather than one endpoint read. That is
  * the trade this makes deliberately: it is paid only when a reader actually
  * mutates something, and it buys ONE renderer instead of two.
  *
  * ─── WHAT THIS COSTS A PAGE THAT NEVER CALLS IT ────────────────────────────
  *
  * Nothing. There is no island and no listener: a bound region does not subscribe
- * to anything, and is re-read by the action that names it. So the bytes land in
- * the module the fetch executor already pulls in, which is present on exactly
- * the pages that can fire a refetch, and a page holding a bound region and no
- * action ships none of it (ecoconception R2).
+ * to anything, and is redrawn after a write. So the bytes land in the module
+ * the fetch executor already pulls in, which is present on exactly the pages
+ * that can write, and a page holding a bound region and no action ships none of
+ * it (ecoconception R2).
  *
  * ─── WHY THE SWAPPED MARKUP IS ALSO ALIVE ──────────────────────────────────
  *
@@ -87,13 +76,12 @@ interface RegionSwap {
 }
 
 /**
- * The regions a refetch names that this module owns.
+ * The regions among `ids` that this module owns.
  *
  * An id resolving to an island host — or to anything inside one — is skipped:
- * that component subscribes to `sovrium:refetch` and re-reads itself, and
- * writing over its markup would clobber DOM a React root still believes it
- * owns. `closest` covers both, since the author's `props.id` may sit on the
- * island host or on an element within it.
+ * that component re-reads itself, and writing over its markup would clobber DOM
+ * a React root still believes it owns. `closest` covers both, since the
+ * author's `props.id` may sit on the island host or on an element within it.
  *
  * A region that merely CONTAINS an island is skipped too, for the reason
  * {@link holdsMountedIsland} sets out, and so is one holding a destructive
@@ -116,8 +104,8 @@ function serverRenderedTargets(ids: readonly string[]): readonly HTMLElement[] {
 /**
  * Refresh the regions an open confirm gate held back, once `settled` has: at
  * once for a cancelled question, after the confirmed action's request for an
- * answered one. A region the action's own `onSuccess.refetch` already re-read
- * left the set when that refresh began, so it is not read twice.
+ * answered one. A region already redrawn left the set when that refresh began,
+ * so it is not read twice.
  */
 export function releaseHeldRegions(settled?: unknown): void {
   void Promise.resolve(settled).then(() =>
@@ -210,7 +198,7 @@ function swapRegion(swap: RegionSwap): void {
  *
  * So a region holding a mounted island is LEFT ALONE rather than swapped. That
  * is today's behaviour for it, not a new failure — the nested island re-reads
- * its own rows through `sovrium:refetch` regardless — and it is strictly better
+ * its own rows regardless — and it is strictly better
  * than trading a stale list for an orphaned root. The uncovered shape is narrow:
  * a server-rendered bound region whose row template itself mounts an island.
  */
@@ -224,8 +212,8 @@ function holdsMountedIsland(region: HTMLElement): boolean {
  * A confirm gate belongs to the reader, not to the region. The vanilla gate a
  * standalone button opens (`confirm-gate-runtime.ts`) is a plain `<div>`
  * inserted after its trigger, so it lives INSIDE the markup this module
- * replaces wholesale — and a write landing anywhere else on the page, naming
- * this region in its `onSuccess.refetch`, used to wipe a half-answered
+ * replaces wholesale — and a write landing anywhere else on the page, redrawing
+ * this region, used to wipe a half-answered
  * "Delete this account?" and put the trigger back as if the reader had never
  * pressed it. Losing a confirmation that way is worse than reading a list one
  * beat out of date, so the region waits.
@@ -254,15 +242,14 @@ export function swapUnheldRegion(swap: RegionSwap): void {
  * Re-read the server-rendered regions among `ids`, if any.
  *
  * Resolves without doing anything when every named id belongs to an island (the
- * ordinary case — the event bus has already served them), when none resolves to
- * an element, or when the re-read fails. A refetch naming several regions costs
- * ONE page read, not one per region.
+ * ordinary case — it re-reads itself), when none resolves to an element, or when
+ * the re-read fails. Several regions cost ONE page read, not one per region.
  *
  * Every failure is silent and leaves the page exactly as it stands: a refresh
  * that cannot happen must not replace a list with an error, since the rows on
  * screen are still the rows the server last sent.
  */
-export async function refreshServerRenderedRegions(ids: readonly string[]): Promise<void> {
+async function refreshServerRenderedRegions(ids: readonly string[]): Promise<void> {
   if (typeof document === 'undefined' || typeof DOMParser === 'undefined') return
   const targets = serverRenderedTargets(ids)
   if (targets.length === 0) return

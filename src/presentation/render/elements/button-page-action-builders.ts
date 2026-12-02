@@ -6,19 +6,24 @@
  */
 
 /**
- * The data attributes of the two actions that act on another component of the
- * page — `fill` writes into a form control, `seek` moves a media player. The
- * always-loaded client runtime runs both from the button alone
- * (`islands/runtime/fill-runtime.ts`, `islands/runtime/seek-runtime.ts`), so
- * every `$record.*` they carry is resolved here, against the record the button
- * is drawn for.
+ * The data attributes of the actions the always-loaded client runtime runs
+ * from the button alone: the two that act on another component of the page —
+ * `fill` writes into a form control, `seek` moves a media player
+ * (`islands/runtime/fill-runtime.ts`, `islands/runtime/seek-runtime.ts`) —
+ * whose every `$record.*` is resolved here, against the record the button is
+ * drawn for; the clipboard copy; and the page's own print.
  */
 
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
+import { pagePrintRule } from '../page/print-stylesheet'
 import { outcomeToastAttributes } from './button-action-builders'
+import type { Languages } from '@/domain/models/app/languages'
+import type { CalendarFeedAction } from '@/domain/models/app/pages/components/action-calendar-feed'
 import type {
   ClipboardAction,
   FillAction,
+  PrintAction,
   SeekAction,
 } from '@/domain/models/app/pages/components/action-client'
 
@@ -109,6 +114,56 @@ export function buildClipboardDataAttributes(
     'data-action-type': 'clipboard',
     'data-action-config': JSON.stringify({
       value: record === undefined ? action.value : substituteRecordVars(action.value, record),
+    }),
+    ...outcomeToastAttributes('success', action.onSuccess?.toast),
+    ...outcomeToastAttributes('error', action.onError?.toast),
+  }
+}
+
+/**
+ * The print a button runs on the press (`islands/runtime/print-runtime.ts`):
+ * the `@page` rule its declared paper makes, built here from the print
+ * document's closed lists so nothing the client holds names a size, and the
+ * words it says when a part of the page is still loading after ten seconds, in
+ * the page's language. A real `type="button"`, so it never submits a form it
+ * sits in. Nothing about the reader or the page's data is carried: a print
+ * takes what the page already shows.
+ */
+export function buildPrintDataAttributes(
+  action: PrintAction,
+  lang: { readonly currentLang?: string; readonly languages?: Languages } | undefined
+): Record<string, string> {
+  const pageRule = pagePrintRule(action)
+  return {
+    type: 'button',
+    'data-action-type': 'print',
+    'data-action-config': JSON.stringify({
+      ...(pageRule !== undefined && { pageRule }),
+      notReady: resolveInterpreterString('print.notReady', lang?.currentLang, lang?.languages),
+    }),
+  }
+}
+
+/**
+ * Returns true if the given action copies the reader her table's calendar feed address
+ */
+export function isCalendarFeedAction(action: unknown): action is CalendarFeedAction {
+  return (action as { type?: string })?.type === 'calendarFeed'
+}
+
+/**
+ * The subscribe button (`islands/runtime/calendar-feed-runtime.ts`): the
+ * address route it presses, never an address. The address is made on the
+ * press, so none is in the page, and a view never replaces one.
+ */
+export function buildCalendarFeedDataAttributes(
+  action: CalendarFeedAction
+): Record<string, string> {
+  return {
+    type: 'button',
+    'data-action-type': 'calendarFeed',
+    'data-action-config': JSON.stringify({
+      endpoint: `/api/tables/${encodeURIComponent(action.table)}/calendar-feed/token`,
     }),
     ...outcomeToastAttributes('success', action.onSuccess?.toast),
     ...outcomeToastAttributes('error', action.onError?.toast),

@@ -13,7 +13,8 @@
  *  - its tabs: Activity for a signed-in reader (the history route answers no
  *    one else), Comments when the table declares `comments`, Access when the
  *    table is an `auth.scopeTables` entry and the reader an admin (the only
- *    reader the grants listing answers). A tab whose read would be refused is
+ *    reader the grants listing answers), Permissions for an admin on any table
+ *    (the only reader the permissions read answers). A tab whose read would be refused is
  *    not drawn, so opening a sheet fires no refused request;
  *  - whether the reader may delete the record (the menu's Delete);
  *  - the name a new record's sheet goes by ("New quote");
@@ -29,25 +30,36 @@
 
 import { labelForPhrase } from '@/domain/kernel/format/phrase-label'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
-import { toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
 import { isAdminRole } from '@/domain/models/app/auth/permission-evaluation'
 import {
   hasDeletePermission,
+  hasDeletePermissionForRoles,
   hasUpdatePermission,
+  hasUpdatePermissionForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
+import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import {
   resolveInterpreterString,
   resolveInterpreterStringOverrides,
   resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
 import { reverseRelationsOf } from '@/domain/models/app/tables/reverse-relations-service'
-import { tableLabel, tableLabelPlural } from '@/domain/models/app/tables/table-display-name-service'
+import {
+  tableLabel,
+  tableLabelPlural,
+  type TableDisplayNames,
+} from '@/domain/models/app/tables/table-display-name-service'
 import {
   buildCommentThreadIslandProps,
   resolveCommentsFields,
   resolveTableCommentsConfig,
 } from '@/presentation/render/registry/social-components-helpers'
-import { applyDrawerFieldAccess, type DrawerHostFacts } from './resolve-record-drawer-access'
+import { writeGateRoles } from '@/presentation/render/resolve/write-permission-gates'
+import {
+  applyDrawerFieldAccess,
+  type DrawerFieldAccess,
+  type DrawerHostFacts,
+} from './resolve-record-drawer-access'
 import { deriveTableEntries, type DrawerFieldLocale } from './resolve-record-drawer-fields'
 import { callerAccess } from './resolve-record-drawer-related'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -74,6 +86,7 @@ export interface GenericSheet {
     readonly activity: boolean
     readonly comments?: Readonly<Record<string, unknown>>
     readonly access: boolean
+    readonly permissions: boolean
   }
   readonly canDelete: boolean
   readonly newLabel: string
@@ -89,6 +102,7 @@ const WORD_KEYS: Readonly<Record<string, string>> = {
   activity: 'recordDrawer.tabActivity',
   comments: 'recordDrawer.tabComments',
   access: 'recordDrawer.tabAccess',
+  permissions: 'recordDrawer.tabPermissions',
   copyLink: 'recordDrawer.copyLink',
   moreActions: 'recordDrawer.moreActions',
   exportCsv: 'recordDrawer.exportCsv',
@@ -98,6 +112,7 @@ const WORD_KEYS: Readonly<Record<string, string>> = {
   back: 'recordDrawer.back',
   edited: 'recordDrawer.edited',
   cancel: 'recordDrawer.cancel',
+  discardChanges: 'recordDrawer.discardChanges',
   requiredNote: 'recordDrawer.requiredNote',
   loading: 'recordDrawer.loading',
   activityEmpty: 'recordDrawer.activityEmpty',
@@ -112,6 +127,16 @@ const WORD_KEYS: Readonly<Record<string, string>> = {
   accessName: 'recordDrawer.accessName',
   accessEmail: 'recordDrawer.accessEmail',
   accessRole: 'recordDrawer.accessRole',
+  permissionsBody: 'recordDrawer.permissionsBody',
+  permissionsRead: 'recordDrawer.permissionsRead',
+  permissionsChange: 'recordDrawer.permissionsChange',
+  permissionsDelete: 'recordDrawer.permissionsDelete',
+  permissionsFields: 'recordDrawer.permissionsFields',
+  permissionsReads: 'recordDrawer.permissionsReads',
+  permissionsSets: 'recordDrawer.permissionsSets',
+  yes: 'recordDrawer.permissionsYes',
+  no: 'recordDrawer.permissionsNo',
+  depends: 'recordDrawer.permissionsDepends',
   invalidJson: 'recordDrawer.invalidJson',
   createFailed: 'datatable.createFailed',
 }
@@ -138,12 +163,16 @@ const isAdmin = (input: GenericSheetInput): boolean =>
 /** Whether the reader may delete, or edit, a record of `table` — the records API's answer. */
 function mayWrite(operation: 'delete' | 'update', table: Table, input: GenericSheetInput): boolean {
   const { session, tables, host } = input
-  const check = operation === 'delete' ? hasDeletePermission : hasUpdatePermission
-  if (host?.mode === 'open') return check(table, 'guest', tables, [])
+  if (host?.mode === 'open') {
+    const check = operation === 'delete' ? hasDeletePermission : hasUpdatePermission
+    return check(table, 'guest', tables, [])
+  }
   if (host?.console?.admin === true) return true
   if (session === undefined) return false
   if (session.isUnrestricted === true) return true
-  return check(table, session.role, tables, (session.groups ?? []).map(toGroupReference))
+  // Her role and her memberships in the one shape the records API judges a write on.
+  const judge = operation === 'delete' ? hasDeletePermissionForRoles : hasUpdatePermissionForRoles
+  return judge(table, writeGateRoles(session), tables)
 }
 
 /** The page language's words for every key the island draws. */
@@ -167,9 +196,16 @@ function consoleReportWords(input: GenericSheetInput): Readonly<Record<string, s
   return resolveInterpreterStringOverrides(['report.'], currentLang, languages) ?? {}
 }
 
-/** The Comments tab's thread props, when the table declares comments and the reader is signed in — a console caller included. */
+/**
+ * The Comments tab's thread props, when the table declares comments and the
+ * reader is signed in — a console caller included. Her own comment rights
+ * (`host.comments`) ride along: whether she may write (`canComment`, the box
+ * and Reply), and `readsComments: false` when her role may not read them, so
+ * the sheet draws no tab unless a share of the record lets her comment.
+ */
 function commentsTab(table: Table, input: GenericSheetInput) {
   if (table.comments === undefined || !isSignedIn(input)) return undefined
+  const rights = input.host?.comments
   const { currentLang, languages } = input.locale
   const placeholder = resolveInterpreterString('comments.placeholder', currentLang, languages)
   const emptyText = resolveInterpreterString('comments.noComments', currentLang, languages)
@@ -184,14 +220,16 @@ function commentsTab(table: Table, input: GenericSheetInput) {
     elementProps: {},
     ...(input.session === undefined ? {} : { session: input.session }),
     threading: resolveTableCommentsConfig(table.name, input.tables).threading,
+    ...(rights === undefined ? {} : { canComment: rights.canComment }),
     uiStrings: resolveInterpreterStringOverrides(
       ['comments.', 'form.saving', 'form.deleting'],
       currentLang,
       languages
     ),
   })
+  const judged = rights?.canReadComments === false ? { ...props, readsComments: false } : props
   // A mounted console renders with no session, and its every caller is signed in.
-  return input.session === undefined ? { ...props, signedIn: true } : props
+  return input.session === undefined ? { ...judged, signedIn: true } : judged
 }
 
 /** The fields the footer's last change reads: the first updated-at, and updated-by, field. */
@@ -208,7 +246,34 @@ const translatorOf =
   (text: string): string =>
     resolveTranslationTokensDeep(text, locale.currentLang, locale.languages) as string
 
-/** The "Linked from" sections the reader may read, each with its derived fields. */
+/**
+ * What one record of a table is, in the page language: its singular `label`,
+ * else its name made readable (`stock_movements` reads « Stock movements »).
+ * A record sheet heads a record holding no text value with it and the
+ * record's id (« Quote 3 »), on the server and in the island alike.
+ */
+export const recordNounOf = (table: TableDisplayNames, locale: DrawerFieldLocale): string =>
+  table.label === undefined ? readableName(table.name) : tableLabel(table, translatorOf(locale))
+
+/**
+ * Whether a section's entries hold a field other than its link — asked only
+ * of a reader the table hides fields from: an unwritable field is still read,
+ * and a reader who reads everything keeps every section she always had.
+ */
+const readsBeyondLink = (
+  fields: unknown,
+  link: string,
+  access: DrawerFieldAccess | undefined
+): boolean =>
+  (access?.unreadable.length ?? 0) === 0 ||
+  (Array.isArray(fields) &&
+    fields.some((entry) => (entry as { readonly name?: unknown } | null)?.name !== link))
+
+/**
+ * The "Linked from" sections the reader may read, each with the fields she may
+ * read: none for a table whose link to the record she may not read, nor one of
+ * whose other fields she may read none.
+ */
 function linkedFromOf(table: Table, input: GenericSheetInput): readonly LinkedFromSection[] {
   const caller = {
     session: input.session,
@@ -218,18 +283,23 @@ function linkedFromOf(table: Table, input: GenericSheetInput): readonly LinkedFr
   return reverseRelationsOf(table.name, input.tables).flatMap((relation) => {
     const source = input.tables?.find((candidate) => candidate.name === relation.table)
     if (source === undefined || !callerAccess(source, input.tables, caller).read) return []
+    const access = input.host?.linkedAccess?.[source.name]
+    // A link she may not read: the records API would refuse her filter on it.
+    if (access?.unreadable.includes(relation.field) === true) return []
     const derived = deriveTableEntries(source, input.tables, input.locale)
     const localized = resolveTranslationTokensDeep(
       derived,
       input.locale.currentLang,
       input.locale.languages
     )
+    const fields = applyDrawerFieldAccess(localized, access)
+    if (!readsBeyondLink(fields, relation.field, access)) return []
     return [
       {
         table: source.name,
         label: tableLabelPlural(source, translatorOf(input.locale)),
         field: relation.field,
-        fields: applyDrawerFieldAccess(localized, input.host?.linkedAccess?.[source.name]),
+        fields,
         canEdit: mayWrite('update', source, input),
       },
     ]
@@ -276,6 +346,7 @@ export function resolveGenericSheet(input: GenericSheetInput): GenericSheet | un
       activity: isSignedIn(input),
       ...(comments === undefined ? {} : { comments }),
       access: input.host?.scoped === true && isAdmin(input),
+      permissions: isAdmin(input),
     },
     canDelete: mayWrite('delete', table, input),
     newLabel: newRecordLabel(table, input.locale),

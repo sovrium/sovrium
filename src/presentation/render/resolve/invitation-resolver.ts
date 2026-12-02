@@ -116,10 +116,14 @@ interface InvitationFill {
  * The inviter chooses her own name: a template written as markup takes every
  * value escaped, and a text template whose value would read as markup is
  * pinned to text — `substituteTemplatesDeep`, decided on the template the
- * values land in (a `$t:` key's translation, when that is what is filled).
+ * values land in (a `$t:` key's translation, when that is what is filled). An
+ * address a value begins (`href="$invitation.email"`) is held to a web address
+ * or a site path, as a record's is.
  */
 const fillComponents = (components: unknown, fill: InvitationFill): Page['components'] =>
-  substituteTemplatesDeep(components, fill.substitute, fill.templateOf) as Page['components']
+  substituteTemplatesDeep(components, fill.substitute, fill.templateOf, {
+    held: 'invitation',
+  }) as Page['components']
 
 /**
  * `meta` is text (title, description) or serialised safely (structured data),

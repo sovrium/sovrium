@@ -31,6 +31,7 @@ export * from './auth'
 export * from './pages'
 export * from './palette'
 export * from './links'
+export * from './read-models'
 export * from './redirects'
 export * from './requires-email'
 // `./requires-ai` (`appRequiresAi`) and `./requires-storage` (`appUsesStorage`)

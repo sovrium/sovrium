@@ -49,6 +49,7 @@
 import { isHexColor } from '@/domain/kernel/color/option-chip-color'
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import {
+  computeArrayChipClasses,
   computeAttachmentLinkClasses,
   computeAttachmentListClasses,
   computeBarcodeClasses,
@@ -72,6 +73,7 @@ import { AttachmentLink } from '../parts/attachment-links'
 import { readsAsTrue } from '../runtime/cell-value-semantics'
 import { richTextPreview } from '../runtime/rich-text-preview'
 import { EMPTY_VALUE, isMissing } from './cell-empty'
+import { ChipLine } from './chip-line'
 import { useGridString } from './island/grid-strings'
 import type { CellFieldOptions } from './cell-renderers'
 
@@ -281,7 +283,9 @@ export function AttachmentLinkCell({ value }: { value: unknown }): React.ReactNo
 }
 
 /**
- * Render every attached file as its own named link, in stored order.
+ * Render every attached file as its own named link, in stored order, on one
+ * line: the files past the column's edge leave it for a « +N » chip naming
+ * them (`ChipLine`).
  */
 export function AttachmentListCell({ value }: { value: unknown }): React.ReactNode {
   if (isMissing(value)) return EMPTY_VALUE
@@ -294,14 +298,18 @@ export function AttachmentListCell({ value }: { value: unknown }): React.ReactNo
   if (entries.length === 0) return EMPTY_VALUE
 
   return (
-    <span className={computeAttachmentListClasses()}>
-      {entries.map((entry, index) => (
+    <ChipLine
+      names={entries.map((entry) => entry.name)}
+      chips={entries.map((entry, index) => (
         <AttachmentLink
           key={`attachment-${String(index)}`}
           entry={entry}
         />
       ))}
-    </span>
+      moreClassName={computeArrayChipClasses()}
+      wrapClassName={computeAttachmentListClasses()}
+      gap="gap-1.5"
+    />
   )
 }
 

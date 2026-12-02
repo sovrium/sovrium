@@ -21,25 +21,24 @@
  * It holds no queue: a frame is written to the socket as it is published, and
  * a socket that cannot take it drops it.
  *
- * A connection opened with `?table=&record=` also follows that record, once
- * its owner's read of it is admitted: the changes to its comment thread
- * (filtered as the thread is: a comment awaiting moderation reaches its
- * moderators and its author only), and, under `auth.presence.typing`, who
- * types under it, shown to readers in `visibleTo` by her display name.
+ * It follows the page its reader is on (`app-connection-follow.ts`): the row
+ * events of the page's tables, and each comment thread drawn on it, once her
+ * read of its record is admitted: the changes to that thread (filtered as the
+ * thread is: a comment awaiting moderation reaches its moderators and its
+ * author only), and, under `auth.presence.typing`, who types under the first
+ * one, shown to readers in `visibleTo` by her display name. Each frame about a
+ * record is sent only while she may still read it. When she moves to another
+ * page in place, the browser names that page in a `follow` message and the
+ * same connection follows it from then on, judged as on opening.
  */
 
 import { upgradeWebSocket } from 'hono/bun'
-import {
-  recordLastSeenProgram,
-  typingNameOfProgram,
-} from '@/application/use-cases/auth/user-presence-programs'
+import { recordLastSeenProgram } from '@/application/use-cases/auth/user-presence-programs'
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { seesPresence } from '@/domain/models/app/auth/presence-audience-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { logError } from '@/infrastructure/logging/logger'
-import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import {
   appPresenceChannel,
   connectPerson,
@@ -52,8 +51,22 @@ import { registerConnection } from '@/infrastructure/realtime/connection-counter
 import { unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
-import { checkRecordReadGate } from './record-read-gate'
+import {
+  followRequestOf,
+  forgetOnRecordChange,
+  recordJudgeFor,
+  resolveFollowing,
+  type FollowRequest,
+  type Following,
+  type RecordJudge,
+  type WatchedRecord,
+} from './app-connection-follow'
+import { sinceOf } from './app-connection-rows'
+import { parseClientFrame, typingNameOf, typingRelay } from './app-connection-typing'
+import { judgedDelivery, judgedPerBurst, orderedDelivery } from './ordered-delivery'
 import { tooManyConnectionsResponse } from './subscribe-handlers'
+import { accountStandingOf, stampSourceOf } from './subscription-grant'
+import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -77,122 +90,20 @@ interface Owner {
   readonly c: Context
   readonly app: App
   readonly userId: string
+  /** The session the connection was opened with. */
+  readonly session: Readonly<UserSession>
   /** Whether her role is shown presence (`auth.presence.visibleTo`). */
   readonly sees: boolean
   /** Whether she moderates comments: she sees a change to one awaiting moderation. */
   readonly moderates: boolean
-  /** The record this connection follows, once her read of it was admitted. */
-  readonly watched: WatchedRecord | undefined
   /** Her display name, as her typing frames name her: read only when they can be sent. */
   readonly name: string | undefined
-}
-
-/** A record a connection follows: its comment changes and who types under it. */
-interface WatchedRecord {
-  readonly table: string
-  readonly recordId: string
-  /** The page the connection was opened on, as typing frames name it. */
-  readonly pagePath: string
-}
-
-/** How long a typing indicator lasts after the last keystroke, and how often it is re-sent. */
-const TYPING_EXPIRY_MS = 5000
-const TYPING_THROTTLE_MS = 2000
-
-/**
- * The record a connection asks to follow (`?table=&record=`), admitted only
- * when its owner may read it exactly as `GET /records/:id` would let her; a
- * record she may not read is followed by nobody, and nothing says why.
- */
-const resolveWatchedRecord = async (c: Context, app: App): Promise<WatchedRecord | undefined> => {
-  const tableKey = c.req.query('table')
-  const recordId = c.req.query('record')
-  if (tableKey === undefined || recordId === undefined || recordId === '') return undefined
-  const table = findTableByIdOrName(app.tables, tableKey)
-  if (table === undefined) return undefined
-  const refused = await runDomainPromise(c, checkRecordReadGate(c, app, table, recordId))
-  return refused === undefined
-    ? { table: table.name, recordId, pagePath: c.req.query('page') ?? '' }
-    : undefined
-}
-
-/**
- * The typing half of a connection: a `typing` frame on the record it follows,
- * re-sent at most every two seconds while she types, and withdrawn when she
- * stops, sends, or leaves — or on its own five seconds after her last keystroke.
- */
-const typingRelay = (owner: Owner) => {
-  const state: { timer?: ReturnType<typeof setTimeout>; sentAt: number } = { sentAt: 0 }
-  const enabled =
-    owner.app.auth?.presence?.typing === true && owner.sees && owner.watched !== undefined
-  const publish = (typing: boolean): void => {
-    if (owner.watched === undefined) return
-    const { table, recordId, pagePath } = owner.watched
-    publishToChannel(recordActivityChannel(owner.app.name, table, recordId), {
-      type: 'typing',
-      userId: owner.userId,
-      ...(owner.name !== undefined && { name: owner.name }),
-      pagePath,
-      typing,
-    })
-  }
-  const stop = (): void => {
-    if (state.timer === undefined) return
-    clearTimeout(state.timer)
-    state.timer = undefined
-    state.sentAt = 0
-    publish(false)
-  }
-  const type = (): void => {
-    if (state.timer !== undefined) clearTimeout(state.timer)
-    state.timer = setTimeout(stop, TYPING_EXPIRY_MS)
-    const now = Date.now()
-    if (now - state.sentAt < TYPING_THROTTLE_MS) return
-    state.sentAt = now
-    publish(true)
-  }
-  return {
-    receive: (message: { readonly type?: unknown; readonly typing?: unknown }): void => {
-      if (!enabled || message.type !== 'typing') return
-      if (message.typing === true) type()
-      else stop()
-    },
-    stop,
-  }
-}
-
-/**
- * The name her typing frames carry, read once when the connection opens and
- * only when it can send them: typing is on, she is shown presence, and the
- * connection follows a record. A name that cannot be read names nobody.
- */
-const typingNameOf = async (
-  c: Context,
-  app: App,
-  input: { readonly userId: string; readonly sees: boolean; readonly watched: unknown }
-): Promise<string | undefined> => {
-  if (app.auth?.presence?.typing !== true || !input.sees || input.watched === undefined) {
-    return undefined
-  }
-  const read = await runOnRequest(c, typingNameOfProgram(input.userId))
-  if (read._tag === 'Failure') {
-    logError('[presence] a typing name could not be read; her frames name nobody', read.failure)
-    return undefined
-  }
-  return read.success
-}
-
-/** Read a client frame as an object, or nothing. */
-const parseClientFrame = (data: unknown): Readonly<Record<string, unknown>> => {
-  if (typeof data !== 'string') return {}
-  try {
-    const parsed: unknown = JSON.parse(data)
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : {}
-  } catch {
-    return {}
-  }
+  /** What the connection follows for the page it opened on (`app-connection-follow.ts`). */
+  readonly following: Following
+  /** Whether her account still stands, judged once per burst of row events; absent when nothing is judged. */
+  readonly standing: (() => Promise<boolean>) | undefined
+  /** Whether she may still read a record it follows, judged before each frame about it. */
+  readonly mayRead: RecordJudge
 }
 
 /** Announce a person online or offline to the readers shown presence. */
@@ -243,76 +154,204 @@ const recordFrameFor = (
   return admitted ? (frame as Readonly<Record<string, unknown>>) : undefined
 }
 
-/** Listen on the channels a connection receives from; answers how to stop. */
-const listenFor = (owner: Owner, ws: Socket): readonly (() => void)[] => [
+/**
+ * How the row events of one connection are sent: in the order they came, each
+ * after her account's standing; one that cannot be sent, or an account that no
+ * longer stands, closes the connection with the grant-changed code.
+ */
+const rowDelivery = (owner: Owner, ws: Socket) =>
+  orderedDelivery<Readonly<Record<string, unknown>>>({
+    send: (frame) => {
+      ws.send(JSON.stringify(frame))
+    },
+    close: () => {
+      ws.close(REALTIME_TRANSPORT_CONFIG.grantChangedCloseCode, 'grant-changed')
+    },
+    standing: owner.standing,
+  })
+
+/** Listen on what one page's following receives from; answers how to stop. */
+const listenFollowing = (
+  owner: Owner,
+  following: Following,
+  sends: {
+    readonly row: (frame: Readonly<Record<string, unknown>>) => void
+    readonly record: (record: WatchedRecord, frame: Readonly<Record<string, unknown>>) => void
+  }
+): readonly (() => void)[] => [
+  ...following.rows.listen(sends.row),
+  // A change to a followed record drops the judgement kept for it.
+  ...forgetOnRecordChange(owner.app.name, following.records, owner.mayRead),
+  ...following.records.map((record) =>
+    addChannelListener(
+      recordActivityChannel(owner.app.name, record.table, record.recordId),
+      (event) => {
+        const frame = recordFrameFor(owner, event)
+        if (frame !== undefined) sends.record(record, frame)
+      }
+    )
+  ),
+]
+
+/** Listen on the channels every connection receives from, whatever page it follows. */
+const listenPerson = (owner: Owner, ws: Socket): readonly (() => void)[] => [
   addChannelListener(appPresenceChannel(owner.app.name), (frame) => {
     if (owner.sees) sendFrame(ws, frame)
   }),
   // Her own notifications changed: a bell re-reads them.
   addChannelListener(userNotificationsChannel(owner.userId), (frame) => sendFrame(ws, frame)),
-  ...(owner.watched === undefined
-    ? []
-    : [
-        addChannelListener(
-          recordActivityChannel(owner.app.name, owner.watched.table, owner.watched.recordId),
-          (event) => {
-            const frame = recordFrameFor(owner, event)
-            if (frame !== undefined) sendFrame(ws, frame)
-          }
-        ),
-      ]),
 ]
+
+/** How a connection sends what it follows: row events, and frames about followed records. */
+type FollowingSends = Parameters<typeof listenFollowing>[2]
+
+/**
+ * What a connection follows now, and its listeners: started when the socket
+ * opens, swapped when she moves to another page, stopped when it closes.
+ */
+const followingHolder = (owner: Owner) => {
+  const held: {
+    following: Following
+    stops: readonly (() => void)[]
+    sends?: FollowingSends
+  } = { following: owner.following, stops: [] }
+  return {
+    current: (): Following => held.following,
+    start: (sends: FollowingSends): void => {
+      held.sends = sends
+      held.stops = listenFollowing(owner, held.following, sends)
+    },
+    swap: (following: Following): void => {
+      if (held.sends === undefined) return
+      held.stops.forEach((stop) => stop())
+      held.following = following
+      held.stops = listenFollowing(owner, following, held.sends)
+    },
+    stop: (): void => held.stops.forEach((stop) => stop()),
+  }
+}
+
+/**
+ * Follow another page on an open connection: resolved as on opening (its
+ * tables by her grant, its threads by her read), then handed to `swap`, so
+ * nothing of the page she left is sent from then on. Only the newest request
+ * is swapped in; one answering after a newer one, or after the close, is dropped.
+ */
+const pageFollower = (owner: Owner, swap: (following: Following) => void) => {
+  const asked = { count: 0 }
+  return {
+    follow: (request: FollowRequest): void => {
+      asked.count += 1
+      const mine = asked.count
+      void resolveFollowing(owner.c, owner.app, owner.session, request)
+        .then((following) => {
+          if (mine === asked.count) swap(following)
+        })
+        .catch((cause: unknown) => {
+          logError('[realtime] following another page failed; the connection keeps the last', cause)
+        })
+    },
+    cancel: (): void => {
+      asked.count += 1
+    },
+  }
+}
+
+/** Bind an open socket to its registration: how it is closed, and how its grants are judged again. */
+const bindSocket = (bind: Bind, ws: Socket, current: () => Following): void => {
+  bind({
+    close: (cause) => {
+      try {
+        ws.close(cause.code, cause.reason)
+      } catch {
+        // Already closing — `onClose` runs the teardown path.
+      }
+    },
+    // The grants of the page it follows now, whichever that is.
+    recheck: async (sweep) => (await current().rows.recheck?.(sweep)) ?? true,
+  })
+}
 
 /** The per-connection callbacks of one upgraded socket. */
 const connectionEvents = (
   owner: Owner,
   registration: { readonly release: () => void; readonly bind: Bind }
 ) => {
-  const teardown: {
-    unsubscribes: readonly (() => void)[]
+  // The connection's own state, owned by its callbacks alone.
+  const state: {
+    person: readonly (() => void)[]
     heartbeat?: ReturnType<typeof setInterval>
-    person?: PersonConnection
-  } = { unsubscribes: [] }
-  const typing = typingRelay(owner)
+    connection?: PersonConnection
+  } = { person: [] }
+  const holder = followingHolder(owner)
+  const typing = typingRelay(owner, () => holder.current().records[0])
+  const follower = pageFollower(owner, (following) => {
+    typing.stop()
+    holder.swap(following)
+  })
   return {
     onOpen(_event: Event, ws: Socket): void {
-      teardown.unsubscribes = listenFor(owner, ws)
+      holder.start({
+        row: rowDelivery(owner, ws),
+        record: judgedDelivery(owner.mayRead.judge, (frame) => sendFrame(ws, frame)),
+      })
+      state.person = listenPerson(owner, ws)
       // Said once its listeners are in place: from here on, nothing it follows is missed.
       sendFrame(ws, { type: 'connection-status', status: 'connected', transport: 'websocket' })
-      teardown.person = connectPerson(owner.app.name, owner.userId)
-      if (teardown.person.first) announcePresence(owner, true, undefined)
-      teardown.heartbeat = setInterval(() => {
+      state.connection = connectPerson(owner.app.name, owner.userId)
+      if (state.connection.first) announcePresence(owner, true, undefined)
+      state.heartbeat = setInterval(() => {
         sendFrame(ws, { type: 'heartbeat', timestamp: new Date().toISOString() })
       }, REALTIME_TRANSPORT_CONFIG.heartbeatIntervalMs)
-      registration.bind({
-        close: (cause) => {
-          try {
-            ws.close(cause.code, cause.reason)
-          } catch {
-            // Already closing — `onClose` runs the teardown path.
-          }
-        },
-      })
+      bindSocket(registration.bind, ws, holder.current)
     },
     onMessage(event: { readonly data: unknown }, ws: Socket): void {
       const message = parseClientFrame(event.data)
       if (message['type'] === 'ping' || event.data === 'ping') {
         sendFrame(ws, { type: 'pong', timestamp: new Date().toISOString() })
       }
+      const request = followRequestOf(message)
+      if (request !== undefined) follower.follow(request)
       typing.receive(message)
     },
     onClose(): void {
       typing.stop()
-      teardown.unsubscribes.forEach((unsubscribe) => unsubscribe())
-      if (teardown.heartbeat) clearInterval(teardown.heartbeat)
+      follower.cancel()
+      holder.stop()
+      state.person.forEach((unsubscribe) => unsubscribe())
+      if (state.heartbeat) clearInterval(state.heartbeat)
       registration.release()
       // A socket that closes before it opened was never counted in.
-      if (teardown.person !== undefined) void closeConnection(owner, teardown.person)
+      if (state.connection !== undefined) void closeConnection(owner, state.connection)
     },
   }
 }
 
 type Bind = Extract<ReturnType<typeof registerConnection>, { readonly accepted: true }>['bind']
+
+/** Who a connection is for, and everything resolved about her at the handshake. */
+const ownerOf = async (c: Context, app: App, session: Readonly<UserSession>): Promise<Owner> => {
+  const { userRole } = getTableContext(c)
+  const sees = seesPresence(app, { role: userRole, signedIn: true })
+  const standing = accountStandingOf(c, session, app)
+  const stamp = await stampSourceOf(c)
+  return {
+    c,
+    app,
+    userId: session.userId,
+    session,
+    sees,
+    moderates: isAdminEquivalent(userRole, app),
+    name: await typingNameOf(c, app, { userId: session.userId, sees }),
+    following: await resolveFollowing(c, app, session, {
+      page: c.req.query('page'),
+      follow: c.req.query('follow'),
+      since: sinceOf(c.req.query('since')),
+    }),
+    standing: standing === undefined ? undefined : judgedPerBurst(standing, { stamp }),
+    mayRead: recordJudgeFor(c, app, stamp),
+  }
+}
 
 /**
  * Handle `GET /api/realtime/connection`: a WebSocket for a signed-in reader,
@@ -327,22 +366,16 @@ export async function handleAppConnection(c: Context, app: App): Promise<Respons
       426
     )
   }
-  const { userRole } = getTableContext(c)
-  const sees = seesPresence(app, { role: userRole, signedIn: true })
-  const watched = await resolveWatchedRecord(c, app)
-  const owner: Owner = {
-    c,
-    app,
-    userId: session.userId,
-    sees,
-    moderates: isAdminEquivalent(userRole, app),
-    watched,
-    name: await typingNameOf(c, app, { userId: session.userId, sees, watched }),
-  }
+  // The cap first: a reader already at it costs no grant resolution.
   const registration = registerConnection(session.userId, session.id, { pool: 'presence' })
   if (!registration.accepted) {
     return tooManyConnectionsResponse(c, registration.current, registration.limit)
   }
+  const owner = await ownerOf(c, app, session).catch((cause: unknown) => {
+    // No socket will ever close: free its slot, then fail the request as before.
+    registration.release()
+    throw cause
+  })
   const upgrade = upgradeWebSocket(() => connectionEvents(owner, registration))
   return Promise.resolve(upgrade(c, async () => undefined)).then((response) => {
     if (response !== undefined) return response

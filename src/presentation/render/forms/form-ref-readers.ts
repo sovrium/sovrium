@@ -37,8 +37,12 @@ export type FormRefReaders = Readonly<Record<string, CallerTableView>>
 
 /**
  * Read, for every form `components` embeds, the table it writes to as this
- * reader may see it. Nothing is read without auth (every field is readable) or
- * outside the page route funnel, where no reader was injected.
+ * reader may see it. Nothing is read outside the page route funnel, where no
+ * reader was injected, nor in an app without `auth`, where an embedded form is
+ * drawn as declared for the reason a standalone one is (`formForCaller`): it
+ * carries no record value, and its choices follow the related table's read
+ * rule. Its visitor does not read every field there; she is offered the
+ * fields its author declared on it.
  */
 export async function resolveFormRefReaders(
   components: Page['components'],

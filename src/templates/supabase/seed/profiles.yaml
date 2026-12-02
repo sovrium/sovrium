@@ -1,0 +1,17 @@
+# One public profile per account.
+records:
+  - key: ines
+    fields:
+      account: '@user:ines.moreau@fieldbook.example'
+      display_name: 'Ines'
+      bio: 'Keeps the backend running. Ask me about the API.'
+  - key: sam
+    fields:
+      account: '@user:sam.okafor@fieldbook.example'
+      display_name: 'Sam O.'
+      bio: 'Surveyor. Notes from the field, mostly about drainage.'
+  - key: priya
+    fields:
+      account: '@user:priya.nair@fieldbook.example'
+      display_name: 'Priya'
+      bio: 'Botanist on the river survey.'

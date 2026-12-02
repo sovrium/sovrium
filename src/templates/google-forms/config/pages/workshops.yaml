@@ -1,0 +1,68 @@
+# The workshops, one row per dated session, soonest first: the seats each
+# bench has, how many are taken, how many are left and who waits. The seat
+# counts come from the registrations, so they are never typed; a row opens
+# the workshop in its drawer, with the people registered for it.
+name: workshops
+path: /workshops
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Workshops · Riverside Makers
+  description: Every workshop session with its seats taken, its seats left and its waitlist.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Workshops
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: workshops-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: workshops
+                  bindTo: workshops-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Title, frozen: true }
+                  - { field: track, label: Track }
+                  - { field: starts_at, label: Starts at }
+                  - { field: seats, label: Seats, align: right }
+                  - { field: seats_taken, label: Taken, align: right }
+                  - { field: seats_left, label: Left, align: right }
+                  - { field: on_waitlist, label: Waitlist, align: right }
+                  - { field: lead_maker, label: Lead maker }
+                  - { field: status, label: Status }
+                summary:
+                  - { field: title, function: count, label: Sessions }
+                  - { field: seats, function: sum, label: Seats }
+                  - { field: seats_taken, function: sum, label: Taken }
+                  - { field: on_waitlist, function: sum, label: Waiting }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: workshops-record
+                emptyMessage: No workshops yet.
+                emptyDescription: Add a workshop with its date and seats; the registration form offers it at once.
+                noMatchMessage: No workshops match these filters.
+              - $ref: ./_workshops-record.yaml

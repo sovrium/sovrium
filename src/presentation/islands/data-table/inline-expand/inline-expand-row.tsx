@@ -42,7 +42,7 @@ export function InlineExpandToggle({ row }: { readonly row: DataTableRow }): Rea
         expand.toggle(rowId)
       }}
       onKeyDown={keepFromGrid}
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 items-center justify-center rounded outline-none focus-visible:ring-[3px]"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 items-center justify-center rounded outline-none focus-visible:ring-[3px] in-data-filled-ink:text-current in-data-filled-ink:hover:text-current"
     >
       <svg
         viewBox="0 0 24 24"

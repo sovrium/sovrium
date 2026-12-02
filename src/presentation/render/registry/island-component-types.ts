@@ -72,6 +72,9 @@ export const ISLAND_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   // `tree` and `map` read their rows from the records API in the browser.
   'tree',
   'map',
+  // `spreadsheet` — a reader of the sheet field gets the grid island over a
+  // server-drawn table; one who may not read it gets a sentence and no island.
+  'spreadsheet',
   'kanban',
   'event-calendar',
   'gallery',
@@ -188,57 +191,26 @@ export const ISLAND_COMPONENT_TYPES: ReadonlySet<string> = new Set([
 ])
 
 /**
- * True for a `dialog` that opted OUT of hydration (`hydrate: false`) — the
- * zero-JavaScript overlay form of this type (there is no separate `modal`).
+ * True when a component demands nothing of the island runtime although its
+ * TYPE is a member of {@link ISLAND_COMPONENT_TYPES}: a `collapsible` without
+ * `hydrate: true`, which is the browser's own `<details>` and mounts nothing.
  *
- * This is the RENDER contract: such a dialog is opened and closed entirely by
- * the always-present click enhancer in `page-body-scripts.tsx`
- * (`[data-click-modal]`, `[data-modal-close]`, `[data-backdrop]`, Escape), and
- * its SSR renderer emits enhancer-compatible markup instead of a
- * `data-island="dialog"` marker.
+ * That set is keyed by TYPE, so it cannot express "this instance mounts
+ * nothing". Both gate sites consult this before consulting the set:
+ * `selfNeedsIslands` in `page-document-assembly.tsx`, which decides whether to
+ * BUILD the bundle, and `itemSelfNeedsIslands` in `page-island-detection.ts`,
+ * which decides whether to INJECT the `<script>` tag. It lives here rather than
+ * being written twice because the two must agree — a bundle with no script
+ * leaves a dead skeleton, a script with no bundle 404s.
  *
- * An EXPLICIT opt-in, never inferred from the absence of `formRef` / `children`
- * / `confirmLabel`: what `hydrate: false` gives up is focus containment and
- * focus restoration, and no other field governs those — so an inference would
- * silently strip them from some future dialog with no config diff to show.
- */
-export function isZeroJsDialog(component: {
-  readonly type?: string
-  readonly hydrate?: unknown
-}): boolean {
-  return component.type === 'dialog' && component.hydrate === false
-}
-
-/**
- * True when a component is a zero-JS dialog that ALSO demands nothing of the
- * island runtime — the gate half of {@link isZeroJsDialog}.
- *
- * `dialog` is a member of {@link ISLAND_COMPONENT_TYPES}, and that set is keyed
- * by TYPE, so it cannot express "this instance mounts nothing". Both gate sites
- * consult this before consulting the set: `selfNeedsIslands` in
- * `render-page.tsx`, which decides whether to BUILD the bundle, and
- * `itemSelfNeedsIslands` in `page-island-detection.ts`, which decides whether to
- * INJECT the `<script>` tag. It lives here rather than being written twice
- * because the two must agree — a bundle with no script leaves a dead skeleton,
- * a script with no bundle 404s.
- *
- * `formRef` is excluded, deliberately, in the SAFE direction. A dialog wrapping
- * a top-level form has its body expanded from `app.forms[]` by `expandFormRefs`
- * at render time, and that markup can itself carry island fields (`select`,
- * `date-picker`, `file-upload`, …). Neither gate walks into the expansion, so
- * whether the runtime is needed is invisible here. Keeping the bundle for that
- * shape costs an unused chunk; dropping it would leave a real form dead.
- *
- * A `collapsible` without `hydrate: true` is the same case, without the form
- * caveat: it is the browser's own `<details>`, and mounts nothing.
+ * (The name predates the removal of the zero-JS dialog: every dialog now
+ * mounts its island, so a dialog is never excused here.)
  */
 export function zeroJsDialogNeedsNoRuntime(component: {
   readonly type?: string
   readonly hydrate?: unknown
-  readonly formRef?: unknown
 }): boolean {
-  if (component.type === 'collapsible') return component.hydrate !== true
-  return isZeroJsDialog(component) && component.formRef === undefined
+  return component.type === 'collapsible' && component.hydrate !== true
 }
 
 /**

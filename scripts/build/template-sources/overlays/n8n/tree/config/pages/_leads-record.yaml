@@ -1,0 +1,46 @@
+# One lead opened in place, headed by its company: who wrote, their plan and
+# budget, the score, verdict and routing the workflows gave it, its status,
+# its owner and its discovery call. `?record=new` (or the toolbar's New
+# button) opens it empty, for a lead taken by phone; complete-lead scores and
+# routes it as soon as it is saved.
+#
+# Two actions at the foot, each a workflow the whole team may start:
+# - Score again, after a call changed the plan or the budget (rescore-lead);
+# - Book a discovery call, in your own calendar (book-discovery-call).
+type: sheet
+id: leads-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: leads
+title: $record.company
+# A sheet action's toast cannot read the run's answer, so each says what the
+# person then sees on the lead itself.
+actions:
+  - label: Score again
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/rescore-lead/trigger
+      body: { leadId: $record.id }
+      onSuccess:
+        type: toast
+        variant: success
+        message: Asked. The score, team, verdict and routing on this lead update in a few seconds; if they do not, an admin finds why in Run history.
+      onError:
+        type: toast
+        variant: error
+        message: The lead could not be scored again. An admin finds why in Run history.
+  - label: Book a discovery call
+    action:
+      type: fetch
+      method: POST
+      url: /api/automations/book-discovery-call/trigger
+      body: { leadId: $record.id }
+      onSuccess:
+        type: toast
+        message: Asked. Look at this lead's Discovery call. A time there means the call is in your calendar; empty means nothing was booked, as the calendar is not set up yet (an admin sets GOOGLE_CALENDAR_CLIENT_ID).
+      onError:
+        type: toast
+        variant: error
+        message: The call could not be booked. Connect your calendar (Connect my calendar, on the Leads page) and try again.

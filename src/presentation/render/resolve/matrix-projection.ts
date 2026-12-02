@@ -45,6 +45,12 @@
  * @see src/presentation/render/registry/matrix-component.tsx — the drawing
  */
 
+import {
+  groupColumns,
+  groupLabelsOf,
+  groupRows,
+  groupValuesOf,
+} from '@/presentation/render/resolve/matrix-bands'
 import type {
   MatrixAxis,
   MatrixCell,
@@ -105,12 +111,20 @@ export interface MatrixAxisEntry {
 }
 
 export interface MatrixRowView extends MatrixAxisEntry {
+  /** The node's own `detail` line (a page's address), drawn under its name; absent when it has none. */
+  readonly detail?: string
   readonly cells: readonly MatrixCellView[]
 }
 
-/** One band of rows sharing a `rows.groupBy` value; `value` absent when ungrouped. */
+/**
+ * One band of rows sharing a `rows.groupBy` value; `value` absent when ungrouped.
+ * `label` is the word the band's nodes carry for that value under
+ * `<groupBy>Label` (`familyLabel: 'Tables'`), absent when they carry none, and
+ * the band is then headed by the raw value.
+ */
 export interface MatrixRowGroupView {
   readonly value?: string
+  readonly label?: string
   readonly rows: readonly MatrixRowView[]
 }
 
@@ -125,6 +139,7 @@ export interface MatrixRowGroupView {
  */
 export interface MatrixColumnGroupView {
   readonly value?: string
+  readonly label?: string
   readonly columns: readonly MatrixAxisEntry[]
 }
 
@@ -312,56 +327,6 @@ const populatedCell = (
   }
 }
 
-/**
- * The per-id `groupBy` value for one axis's nodes.
- *
- * An axis declaring no `groupBy` maps every id to `undefined`, which is what
- * collapses the banding below into a single unnamed band — so "ungrouped" is
- * one end of the grouped case rather than a branch of its own.
- */
-const groupValuesOf = (
-  nodes: readonly GraphRecord[],
-  axis: MatrixAxis | undefined
-): ReadonlyMap<string, string | undefined> =>
-  new Map(
-    nodes.map((node) => [
-      text(node, 'id') ?? '',
-      axis?.groupBy === undefined ? undefined : text(node, axis.groupBy),
-    ])
-  )
-
-/** Band the rows by a node field. One band per distinct value, in row order. */
-const groupRows = (
-  rows: readonly MatrixRowView[],
-  values: ReadonlyMap<string, string | undefined>
-): readonly MatrixRowGroupView[] => {
-  const distinct = [...new Set(rows.map((row) => values.get(row.id)))]
-  return distinct.map((value) => ({
-    ...(value === undefined ? {} : { value }),
-    rows: rows.filter((row) => values.get(row.id) === value),
-  }))
-}
-
-/**
- * Band the columns by a node field — {@link groupRows} for the other axis, and
- * deliberately its mirror rather than a generalisation of it: the two bands hold
- * different things (`rows` / `columns`) and the shared part is one `Set`.
- *
- * Column order WITHIN a band is axis order, so `sortBy` keeps working inside
- * each band; the bands themselves come in first-appearance order along the axis.
- * A node not carrying the field lands in the unnamed band, exactly as a row does.
- */
-const groupColumns = (
-  columns: readonly MatrixAxisEntry[],
-  values: ReadonlyMap<string, string | undefined>
-): readonly MatrixColumnGroupView[] => {
-  const distinct = [...new Set(columns.map((column) => values.get(column.id)))]
-  return distinct.map((value) => ({
-    ...(value === undefined ? {} : { value }),
-    columns: columns.filter((column) => values.get(column.id) === value),
-  }))
-}
-
 /** The twin enumerates POPULATED cells only, in the order the grid draws them. */
 const twinRowsOf = (
   groups: readonly MatrixRowGroupView[],
@@ -392,9 +357,11 @@ const rowViews = (
 ): readonly MatrixRowView[] =>
   rowNodes.map((node) => {
     const id = text(node, 'id') ?? ''
+    const detail = text(node, 'detail')
     return {
       id,
       label: text(node, 'label') ?? id,
+      ...(detail === undefined ? {} : { detail }),
       cells: columns.map((column) => {
         const edge = edgeBetween(edges, id, column.id, cell?.kind)
         return edge === undefined
@@ -431,11 +398,16 @@ export const projectMatrix = (
   // column order and the cells are positional against it.
   const columnGroups = groupColumns(
     columnNodes.map(entryOf),
-    groupValuesOf(columnNodes, config.columns)
+    groupValuesOf(columnNodes, config.columns),
+    groupLabelsOf(columnNodes, config.columns)
   )
   const columns = columnGroups.flatMap((group) => group.columns)
   const rows = rowViews(rowNodes, columns, edges, config.cell)
-  const groups = groupRows(rows, groupValuesOf(rowNodes, config.rows))
+  const groups = groupRows(
+    rows,
+    groupValuesOf(rowNodes, config.rows),
+    groupLabelsOf(rowNodes, config.rows)
+  )
   return {
     kind: 'grid',
     columns,

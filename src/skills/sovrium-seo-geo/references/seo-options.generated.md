@@ -81,15 +81,6 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | `sovrium docs config pages[].meta.twitter.appUrl.iPad` | string | Deep-link URL for iPad app |
 | `sovrium docs config pages[].meta.twitter.appUrl.googlePlay` | string | Deep-link URL for Google Play app |
 | `sovrium docs config pages[].meta.schema` | unknown | Schema.org structured data describing this page, either in the shorthand form (organization, faqPage, …) or as a full Schema.org object, passed through to the page as JSON-LD. One key is read rather than passed through: `itemList` builds an ItemList from a table's rows for each reader. The shorthand keys are in `sovrium docs seo-structured-data`. |
-| `sovrium docs config pages[].meta.preload` | array | Preload critical resources for performance optimization |
-| `sovrium docs config pages[].meta.preload[]` | object | Preload resource |
-| `sovrium docs config pages[].meta.preload[].href` | string | Resource URL to preload |
-| `sovrium docs config pages[].meta.preload[].as` | enum | Resource type hint |
-| `sovrium docs config pages[].meta.preload[].type` | string | MIME type for the resource |
-| `sovrium docs config pages[].meta.preload[].crossorigin` | boolean \| enum | CORS setting for the resource |
-| `sovrium docs config pages[].meta.preload[].media` | string | Media query for conditional loading |
-| `sovrium docs config pages[].meta.dnsPrefetch` | array | DNS prefetch hints for external domains |
-| `sovrium docs config pages[].meta.dnsPrefetch[]` | string | Domain to prefetch DNS for |
 | `sovrium docs config pages[].meta.analytics` | object | Analytics loaded on this page: the `providers` form, or a free-form object passed through for a provider the schema does not model. |
 | `sovrium docs config pages[].meta.analytics.providers` | array | Third-party analytics providers loaded on the page. |
 | `sovrium docs config pages[].meta.analytics.providers[]` | object | Analytics provider |
@@ -101,7 +92,6 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | `sovrium docs config pages[].meta.analytics.providers[].scripts[].async` | boolean | Load script asynchronously |
 | `sovrium docs config pages[].meta.analytics.providers[].scripts[].defer` | boolean | Defer script execution |
 | `sovrium docs config pages[].meta.analytics.providers[].initScript` | string | Inline JavaScript to initialize the analytics, sent exactly as written: a page reference in it, such as `$record.title`, is not filled. |
-| `sovrium docs config pages[].meta.analytics.providers[].dnsPrefetch` | string | Domain to DNS prefetch for this provider |
 | `sovrium docs config pages[].meta.analytics.providers[].config` | object | Provider-specific configuration |
 | `sovrium docs config pages[].meta.customElements` | array | Additional custom elements to add to the page head |
 | `sovrium docs config pages[].meta.customElements[]` | object | Custom head element |
@@ -200,7 +190,7 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | `sovrium docs config llms.title` | string | Override the H1 title at the top of /llms.txt; a $t: key resolves in each route language |
 | `sovrium docs config llms.description` | string | Override the blockquote description in /llms.txt; a $t: key resolves in each route language |
 | `sovrium docs config llms.full` | boolean | Serve /llms-full.txt with concatenated bodies |
-| `sovrium docs config llms.includeConfigPages` | boolean | Also list in /llms.txt each public config page with no dynamic segment that declares a meta.description |
+| `sovrium docs config llms.includeConfigPages` | boolean | Also list in /llms.txt each config page the sitemap lists, with no dynamic segment, that declares a meta.description |
 
 ## `languages`
 
@@ -217,8 +207,17 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | `sovrium docs config languages.supported[].flag` | string | Flag emoji or icon path |
 | `sovrium docs config languages.fallback` | string | Short language code (2 letters) for URLs and routing |
 | `sovrium docs config languages.detectBrowser` | boolean | Picks the language from the reader's browser on a first visit, when the address itself does not name one. |
-| `sovrium docs config languages.persistSelection` | boolean | Remember the reader’s language choice (default: true). Remembered in BOTH halves at once: the browser, and the `sovrium_language` cookie the SERVER reads, so the next document is composed in the chosen language rather than repainted after it arrives. `false` disables both sides: the switcher writes nothing, and a cookie or account preference that arrives anyway is ignored. It never disables the language feature itself: a `/{lang}/` address still works. |
 | `sovrium docs config languages.translations` | object | Translation dictionaries for all supported languages (keyed by short codes: en, fr, es). Use $t:key syntax to reference translations. |
+| `sovrium docs config languages.translation` | object | How translations of this app are written, read alike by the AI translation step of an automation and by the author’s own AI client: a tone, a formality, a glossary and terms never translated. It sends nothing anywhere by itself. |
+| `sovrium docs config languages.translation.tone` | string | The voice translations keep, in a sentence or two given to the translator: "Warm and direct; short sentences; no jargon". |
+| `sovrium docs config languages.translation.formality` | enum \| object | The register of every translation, or one per target language keyed by its code (`{ de: formal, fr: informal }`). A language not named keeps the translator’s own choice. |
+| `sovrium docs config languages.translation.glossary` | array | Terms that must always be translated the same way. A translation that does not use a glossary term’s translation where the source uses the term is not written. |
+| `sovrium docs config languages.translation.glossary[]` | object | A term and the translation it must always take. |
+| `sovrium docs config languages.translation.glossary[].term` | string | The word or phrase as it is written in the source language. Matched whole, ignoring case. |
+| `sovrium docs config languages.translation.glossary[].translations` | object | The required translation of the term in each target language, keyed by a language code of `languages.supported`. |
+| `sovrium docs config languages.translation.glossary[].note` | string | What the term means here, given to the translator beside it: "the product area, never a desk". |
+| `sovrium docs config languages.translation.exclude` | array | Terms kept exactly as written in every language: brand and product names, codes. A translation that changes one is not written. |
+| `sovrium docs config languages.translation.exclude[]` | string | A term never translated, matched exactly. |
 
 ## `redirects[]`
 
@@ -226,6 +225,6 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | --- | --- | --- |
 | `sovrium docs config redirects[]` | object | A single URL redirect: the retired path, its replacement, and the HTTP status to answer with. |
 | `sovrium docs config redirects[].from` | string | Root-relative path to redirect FROM (e.g. '/products/platform', '/tables/:table'). A ':name' segment matches any one segment and can be reused in 'to'. Matched locale-agnostically unless it already begins with a configured language segment. |
-| `sovrium docs config redirects[].to` | string | Redirect target: a root-relative path (e.g. '/', '/records/:table?tab=access') or an absolute http(s) URL. A ':name' declared in 'from' is replaced by the segment it captured, in the path or the query. A path target inherits the request's language prefix; an absolute URL is used verbatim. |
+| `sovrium docs config redirects[].to` | string | Redirect target: a root-relative path (e.g. '/', '/records/:table?tab=access', '/#questions') or an absolute http(s) URL. A ':name' declared in 'from' is replaced by the segment it captured, in the path or the query. A path target inherits the request's language prefix; an absolute URL is used verbatim. A fragment (#section) is kept last, after the query strings. |
 | `sovrium docs config redirects[].status` | enum | HTTP redirect status code. Defaults to 301 (Moved Permanently) when omitted. |
 | `sovrium docs config redirects[].localizeTarget` | boolean | Whether a root-relative target inherits the language prefix matched by 'from' (default: true). Set false when the target lives outside the locale namespace (e.g. '/_admin/login'), so it is emitted verbatim. |

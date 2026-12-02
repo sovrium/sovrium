@@ -25,6 +25,7 @@
 
 import { RUNTIME_CAPABILITIES } from '@/domain/models/app/pages/components/visibility'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
+import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
 import type { App } from '@/domain/models/app'
 import type { RuntimeCapability } from '@/domain/models/app/pages/components/visibility'
 
@@ -47,6 +48,9 @@ const RUNTIME_PREDICATES: Readonly<
   >
 > = {
   ai: (_app, env) => isAiProviderConfigured(env),
+  // The transport alone, as `ai` reads the provider alone: the predicate the
+  // sending code itself uses (an SMTP host, or an email provider with its key).
+  email: (_app, env) => isOutgoingEmailConfigured(env),
 }
 
 /**

@@ -45,6 +45,7 @@ import {
 } from '@/application/ports/services/storage-service'
 import { isModelImageType } from '@/domain/kernel/identity/attachment-content-type'
 import { escapeHtmlDoubleQuotedAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { DEFAULT_QUOTABLE_FILE_CHARACTERS } from '@/domain/models/app/agents/agent-daily-budget-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { attachmentTextCache } from './attachment-text-cache'
 import type { AiEcoRouting } from '@/domain/models/process-env/ai/ai-eco-routing'
@@ -92,10 +93,7 @@ export interface AttachmentTextLimits {
 }
 
 /** The limits when the operator sets none: about 5,000 and 12,500 tokens. */
-export const DEFAULT_ATTACHMENT_TEXT_LIMITS: AttachmentTextLimits = {
-  perFile: 20_000,
-  perTurn: 50_000,
-}
+export const DEFAULT_ATTACHMENT_TEXT_LIMITS: AttachmentTextLimits = DEFAULT_QUOTABLE_FILE_CHARACTERS
 
 /** A positive whole number of characters, or `undefined`. */
 const positiveCount = (raw: string | undefined): number | undefined => {

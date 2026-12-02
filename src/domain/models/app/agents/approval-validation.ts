@@ -30,7 +30,11 @@
  *  - `escalation.after` must be less than `timeout`.
  *  - every `tools.tables` entry must reference a table
  *    declared in `app.tables[]`.
+ *  - an embedded agent only reads what anyone may read (`embed-validation.ts`).
  */
+
+import { validateEmbeddedAgents } from './embed-validation'
+import { validateAgentMemberAllowances } from './limits-validation'
 
 interface LooseEscalation {
   readonly after?: number
@@ -187,10 +191,13 @@ export const validateAllAgentApprovalRules = (app: LooseAppForApproval): string 
   // Each helper returns a descriptive string on its first violation; the first
   // defined result short-circuits the chain.
   const error =
+    // First: an allowance for each member names its own missing `auth`.
+    validateAgentMemberAllowances(app) ??
     validateAgentsRequireAuth(app) ??
     validateAgentNamesUnique(agents) ??
     validateAgentRolesExist(agents, roleNames) ??
     validateAgentToolTables(agents, app) ??
+    validateEmbeddedAgents(app) ??
     validateAllApprovalBlocks(agents, roleNames)
 
   return error ?? true

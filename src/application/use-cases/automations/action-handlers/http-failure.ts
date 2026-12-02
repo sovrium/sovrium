@@ -9,7 +9,9 @@ import {
   classifyEgressFailure,
   type EgressFailureKind,
 } from '@/infrastructure/egress/egress-failure'
+import { refusalCode, rejectionHeaders } from './call-rejection'
 import type { ActionOutcome } from './shared'
+import type { OutboundRefusalReason } from '@/application/ports/services/outbound-http'
 import type { RequestFailure } from '@/domain/models/app/agents/agent-action-failure-service'
 
 /**
@@ -53,7 +55,30 @@ const classifyHttpError = (status: number, bodyExcerpt: string | undefined): str
   return `HTTP ${String(status)}${suffix}`
 }
 
-/** An answer outside 2xx: the step fails with the answer kept beside `error.code: 'http'`. */
+/** The answer's headers `output.response.headers` holds, or none. */
+const answeredHeaders = (
+  output: Readonly<Record<string, unknown>>
+): Readonly<Record<string, string>> => {
+  const { response } = output
+  const headers =
+    response !== null && typeof response === 'object'
+      ? (response as Readonly<Record<string, unknown>>)['headers']
+      : undefined
+  return headers !== null && typeof headers === 'object'
+    ? Object.fromEntries(
+        Object.entries(headers).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string'
+        )
+      )
+    : {}
+}
+
+/**
+ * An answer outside 2xx: the step fails with the answer kept beside `error.code: 'http'`.
+ * A script that called the action reads the status and the answer's headers
+ * (`output.response.headers`, lower-case names, no `set-cookie`) on the
+ * rejection, under `code: 'http-error'`.
+ */
 export const httpStatusFailure = (
   status: number,
   body: string,
@@ -65,19 +90,26 @@ export const httpStatusFailure = (
     error,
     output: { ...output, ...failureOutput('http', error) },
     requestFailure: { kind: 'http', status },
+    rejection: { code: 'http-error', status, headers: rejectionHeaders(answeredHeaders(output)) },
   }
 }
 
 /**
  * The outbound guard refused the url or a redirect hop: nothing was sent, and
- * sending it again would be refused again, so no retry policy retries it.
+ * sending it again would be refused again, so no retry policy retries it. The
+ * step's own output says `blocked`; a script that called the action reads
+ * which refusal it was on the rejection (`refusalCode`).
  */
-export const blockedRequestFailure = (message: string): ActionOutcome => ({
+export const blockedRequestFailure = (
+  message: string,
+  reason?: OutboundRefusalReason
+): ActionOutcome => ({
   status: 'failure',
   error: message,
   output: failureOutput('blocked', message),
   retryable: false,
   requestFailure: { kind: 'blocked' },
+  rejection: { code: reason === undefined ? 'blocked-host' : refusalCode(reason) },
 })
 
 /**
@@ -94,6 +126,7 @@ export const requestFailure = (rejection: unknown): ActionOutcome => {
     error: message,
     output: failureOutput(code, message),
     requestFailure,
+    rejection: { code },
     ...(code === 'tls' ? { retryable: false } : {}),
   }
 }

@@ -5,9 +5,16 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { APIError } from 'better-auth/api'
 import { stripHtmlToText } from '@/domain/kernel/sanitize/html-sanitization'
+import { isGuestPlaceholderAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { isReservedAccountId } from '@/domain/models/app/auth/guest-session'
+import {
+  isUnreachableAddress,
+  unreachableAddressRefusal,
+} from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { findDeclaredLanguage } from '@/domain/models/app/languages/language-detection'
-import { ADMIN_CREATE_USER_PATH } from './account-opening-routes'
+import { ADMIN_CREATE_USER_PATH, ADMIN_UPDATE_USER_PATH } from './account-opening-routes'
 import { avatarRefusal } from './avatar-url-guard'
 import { stripsNameOn } from './display-name-guard'
 import { languageRefusal } from './language-preference-guard'
@@ -26,6 +33,122 @@ import type { Languages } from '@/domain/models/app/languages/language'
  * the same rules run there too, from the `user.create.before` database hook.
  * The request guards stay, for the answer they give before any work is done.
  */
+
+/**
+ * `false` when the account about to be written has no address its owner can
+ * reach (none, or the `….placeholder.invalid` one the auth library invents
+ * for a provider that returned no address): the creation fails as the
+ * provider fails for any other reason, on every road, so no such account and
+ * no session for it ever exist. `undefined` lets the creation go on.
+ */
+export const refuseUnreachableAccount = (
+  user: Readonly<Record<string, unknown>>
+): false | undefined => (isUnreachableAddress(user['email']) ? false : undefined)
+
+/** The body of a request, as the address reads read it. */
+type Body = Readonly<Record<string, unknown>> | undefined
+
+/**
+ * The roads that write an account's address, and where each reads the
+ * address it writes: an administrator's creation and change of an account,
+ * and a person's change of her own address (by link or by mailed code).
+ * SCIM writes an address only when it provisions an account: a change of a
+ * provisioned user (`PATCH`, `PUT`) leaves the address as it is.
+ */
+export const ADDRESS_WRITING_ROADS: Readonly<Record<string, (body: Body) => unknown>> = {
+  [ADMIN_CREATE_USER_PATH]: (body) => body?.['email'],
+  '/admin/update-user': (body) => (body?.['data'] as Body)?.['email'],
+  '/change-email': (body) => body?.['newEmail'],
+  '/email-otp/request-email-change': (body) => body?.['newEmail'],
+  '/email-otp/change-email': (body) => body?.['newEmail'],
+}
+
+/**
+ * A road that writes an account's address, told why before anything is
+ * written: `400` saying the address cannot be reached (blank, or on the
+ * reserved `.invalid` domain, the engine's placeholder included), the answer
+ * an account creation gives. Only for a request the endpoint admits (`admits`:
+ * its own session and permission checks, or the server's own call): anyone
+ * else gets the endpoint's own answer, whatever the address. Every account
+ * creation is held besides by {@link refuseUnreachableAccount} where the
+ * account is written.
+ */
+export const applyUnreachableAddressRequestGuard = async <
+  Ctx extends { readonly path: string; readonly body?: unknown },
+>(
+  ctx: Ctx,
+  admits: (ctx: Ctx) => Promise<boolean>
+): Promise<void> => {
+  const addressOf = ADDRESS_WRITING_ROADS[ctx.path]
+  if (addressOf === undefined) return
+  const email = addressOf(ctx.body as Body)
+  // No address at all: the endpoint's own body check answers that (and a
+  // change of an account that leaves its address alone sends none).
+  if (typeof email !== 'string') return
+  const message = unreachableAddressRefusal(email)
+  if (message === undefined || !(await admits(ctx))) return
+  throw APIError.from('BAD_REQUEST', { message, code: 'EMAIL_UNREACHABLE' })
+}
+
+/**
+ * The administrators' doors whose `data` record is written into the account
+ * as given: its creation and its change.
+ */
+const ACCOUNT_DATA_ROADS: ReadonlySet<string> = new Set([
+  ADMIN_CREATE_USER_PATH,
+  ADMIN_UPDATE_USER_PATH,
+])
+
+/** The refusal of an account id the caller chose: the id is always the engine's. */
+const chosenAccountIdRefusal = (): APIError =>
+  APIError.from('BAD_REQUEST', {
+    message: "An account's id is chosen by the server: `id` cannot be given in `data`.",
+    code: 'ACCOUNT_ID_NOT_ACCEPTED',
+  })
+
+/**
+ * An `id` in the `data` of an administrator's creation or change of an
+ * account, refused before anything is written (`400`, naming `id`): the
+ * record is stored as given, so the id would become the stored account's, or
+ * replace it. Never dropped silently, so a caller learns its value was not
+ * taken. Only for a request the endpoint admits (`admits`): anyone else gets
+ * the endpoint's own answer.
+ */
+export const applyChosenAccountIdRequestGuard = async <
+  Ctx extends { readonly path: string; readonly body?: unknown },
+>(
+  ctx: Ctx,
+  admits: (ctx: Ctx) => Promise<boolean>
+): Promise<void> => {
+  if (!ACCOUNT_DATA_ROADS.has(ctx.path)) return
+  const data = (ctx.body as Body)?.['data']
+  if (typeof data !== 'object' || data === null || !Object.hasOwn(data, 'id')) return
+  if (await admits(ctx)) throw chosenAccountIdRefusal()
+}
+
+/**
+ * The last guard on every road that creates an account: one about to be
+ * written under an id the engine reserves for itself is refused (`400`),
+ * whichever road it came by. Every road lets the engine choose the id, so
+ * this holds should one ever take an id from elsewhere.
+ */
+export const refuseReservedAccountId = (user: Readonly<Record<string, unknown>>): void => {
+  if (isReservedAccountId(user['id'])) throw chosenAccountIdRefusal()
+}
+
+/**
+ * An account update writing an address in the engine's placeholder domain,
+ * refused whatever road it came by (`400`): only the creation of an account
+ * without an address holds one, never a change. A defence behind every road's
+ * own refusal of the reserved domain.
+ */
+export const refusePlaceholderAddressUpdate = (data: Readonly<Record<string, unknown>>): void => {
+  if (!isGuestPlaceholderAddress(data['email'])) return
+  throw APIError.from('BAD_REQUEST', {
+    message: 'This address cannot receive mail.',
+    code: 'EMAIL_UNREACHABLE',
+  })
+}
 
 /** The request a creation runs in, as the database hook receives it. */
 export interface CreationRequest {

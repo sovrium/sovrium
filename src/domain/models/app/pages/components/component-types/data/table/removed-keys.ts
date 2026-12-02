@@ -23,8 +23,8 @@ import { removedSearchMessage } from '../../modules/removed-keys'
  * box. A control is a page component publishing on a shared-filter channel the
  * grid subscribes to, so one set of controls narrows every data component on
  * the channel. A reader may still regroup, hide a column or change the row
- * height for the visit — grid session state, never saved — but nothing in the
- * config asks for it.
+ * height — kept across visits for a signed-in reader, for the visit for a
+ * visitor — but nothing in the config asks for it.
  *
  * ## Why a table of messages rather than an alias
  *
@@ -49,7 +49,7 @@ import { removedSearchMessage } from '../../modules/removed-keys'
  * (view switcher, saved views, column toggle, density, group-by picker).
  */
 const TOOLBAR_MESSAGE =
-  '`toolbar` has been removed: a grid no longer draws its own controls. Compose them on the page — the library block `block/data-table-toolbar` gives the usual search box, facet, filter bar, Export and New — and subscribe the grid to their channel with `dataSource.bindTo` and `sharedFilter: {}`. A refresh button becomes `dataSource.refreshMode`. The older toolbar keys moved too: a board, a calendar or a gallery is a `kanban`, `event-calendar` or `gallery` component beside the grid; a saved view is one of the table’s `views[]`, bound with `dataSource.view`; the fields shown are the grid’s `columns`; the row height is the grid’s `rowHeight`; a lasting grouping is `groupBy` on one of the table’s `views[]`. A reader may still regroup the grid, hide a column or change the row height for the visit, from the grid itself: that is the grid’s session state, never saved.'
+  '`toolbar` has been removed: a grid no longer draws its own controls. Compose them on the page — the library block `block/data-table-toolbar` gives the usual search box, facet, filter bar, Export and New — and subscribe the grid to their channel with `dataSource.bindTo` and `sharedFilter: {}`. A grid needs no refresh button: it follows its table for a signed-in reader. The older toolbar keys moved too: a board, a calendar or a gallery is a `kanban`, `event-calendar` or `gallery` component beside the grid; a saved view is one of the table’s `views[]`, bound with `dataSource.view`; the fields shown are the grid’s `columns`; the row height is the grid’s `rowHeight`; a lasting grouping is `groupBy` on one of the table’s `views[]`. A reader may still regroup the grid, hide a column or change the row height from the grid itself: a signed-in reader finds her arrangement kept on her next visit, a visitor keeps it for the visit, and neither changes the grid for anyone else.'
 
 /** Keys removed from a `type: table` component itself. */
 const REMOVED_ON_TABLE: ReadonlyMap<string, string> = new Map([
@@ -71,7 +71,7 @@ const REMOVED_ON_TABLE: ReadonlyMap<string, string> = new Map([
   ],
   [
     'groupBy',
-    '`groupBy` has been removed from `table`. A lasting grouping is configuration on the table: declare `groupBy` on one of its `views[]` (it takes `thenBy` and `collapsed` too) and bind the grid to it with `dataSource.view`. A reader may still regroup the grid for the visit; that grouping is the grid’s session state and is never saved.',
+    '`groupBy` has been removed from `table`. A lasting grouping is configuration on the table: declare `groupBy` on one of its `views[]` (it takes `thenBy` and `collapsed` too) and bind the grid to it with `dataSource.view`. A reader may still regroup the grid herself: a signed-in reader finds her grouping kept on her next visit, a visitor keeps it for the visit, and neither changes the grid for anyone else.',
   ],
   ['toolbar', TOOLBAR_MESSAGE],
   ['search', removedSearchMessage('table')],

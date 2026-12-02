@@ -30,13 +30,14 @@
  */
 
 import {
-  anonymousGrant,
+  servesMountedOperator,
   servesNoAuthVisitor,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import { isGroupReference, toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
   judgeTableReadGrant,
+  judgeVisitorTableReadGrant,
   type ReadGrantTable,
 } from '@/domain/models/app/auth/table-read-grant-service'
 import {
@@ -47,7 +48,7 @@ import {
   type ReadPrincipal,
   type TableLike,
 } from './read-access-plan-service'
-import { visitorRowRule, type VisitorRowRule } from './visitor-row-rule-service'
+import { readerRowRule, type ReaderRowRule } from './reader-row-rule-service'
 import { isWriteOnlyField } from './write-only-field-service'
 import type { CurrentUserContext } from './row-level-evaluator-service'
 import type { App } from '@/domain/models/app'
@@ -133,76 +134,128 @@ export const tableReadPrincipal = (
  *    not signed in;
  *  - `open` — `rule` says whether a row is hers (`all` admits every row; a
  *    `check` is asked with her assignments), and `plan` names the columns she
- *    may not read. An app with no `auth` block refuses a table that does not
- *    open `read` to everyone (`anonymousGrant`); a table that does is the
- *    full-access model: every row is admitted, and `plan` withholds only the
- *    write-only columns ({@link fullAccessReadPlan}) — absent for a table it
- *    does not declare.
+ *    may not read.
+ *
+ * An app with no `auth` block has no signed-in reader: every reader is a
+ * visitor with no session, judged as the records API judges her. A table that
+ * does not open `read` to everyone (`anonymousGrant`) is refused; one that does
+ * is read under the plan of a reader with no session (her field read grants,
+ * the write-only columns withheld) and the table's row-level read rule for
+ * her ({@link readerRowRule}: a rule naming the signed-in person admits no
+ * row). Nobody is unrestricted there. The one exception is the operator
+ * console mounted into an app ({@link servesMountedOperator}), whose reader the
+ * host app's sign-in has already admitted: every row, less the write-only
+ * columns ({@link fullAccessReadPlan}). A name the app does not declare is open
+ * with no plan.
  */
 export type CallerTableGate =
   | { readonly kind: 'refused' }
   | {
       readonly kind: 'open'
       readonly plan: ReadAccessPlan | undefined
-      readonly rule: Exclude<VisitorRowRule, { readonly kind: 'none' }>
+      readonly rule: Exclude<ReaderRowRule, { readonly kind: 'none' }>
     }
+
+/**
+ * {@link callerTableGate} in an app with no `auth` block: the mounted console's
+ * full access, else the gate of a visitor with no session.
+ */
+const noAuthTableGate = (
+  app: App,
+  table: TableLike | undefined,
+  unlockedReadPasswords: ReadonlySet<string> | undefined
+): CallerTableGate => {
+  if (table === undefined) return { kind: 'open', plan: undefined, rule: { kind: 'all' } }
+  if (servesMountedOperator(app)) {
+    return { kind: 'open', plan: fullAccessReadPlan(app, table), rule: { kind: 'all' } }
+  }
+  // A visitor holds only the tables that open `read` to everyone, and those
+  // whose `readPassword` she typed on a page that asks for it.
+  if (judgeVisitorTableReadGrant(table, unlockedReadPasswords, app)._tag !== 'Allowed') {
+    return { kind: 'refused' }
+  }
+  const rule = readerRowRule(table, undefined)
+  if (rule.kind === 'none') return { kind: 'refused' }
+  return { kind: 'open', plan: visitorReadPlan(app, table, unlockedReadPasswords), rule }
+}
+
+/** The read plan of a reader with no session, as the records API builds it. */
+const visitorReadPlan = (
+  app: App,
+  table: TableLike,
+  unlockedReadPasswords?: ReadonlySet<string>
+): ReadAccessPlan =>
+  buildReadAccessPlan({
+    app,
+    table,
+    principal: tableReadPrincipal(table, undefined),
+    policy: CANONICAL_READ_POLICY,
+    unlockedReadPasswords,
+  })
 
 export const callerTableGate = (
   app: App,
   tableName: string,
-  reader: CallerReader | undefined
+  reader: CallerReader | undefined,
+  /** The table passwords a visitor typed on a page; counted for a reader with no session. */
+  unlockedReadPasswords?: ReadonlySet<string>
 ): CallerTableGate => {
   const table = (app.tables ?? []).find((t) => t.name === tableName) as TableLike | undefined
-  if (!app.auth) {
-    // A visitor holds only the tables that open `read` to everyone.
-    if (table !== undefined && servesNoAuthVisitor(app) && !anonymousGrant(table, 'read', app)) {
-      return { kind: 'refused' }
-    }
-    const plan = table === undefined ? undefined : fullAccessReadPlan(app, table)
-    return { kind: 'open', plan, rule: { kind: 'all' } }
-  }
+  if (!app.auth) return noAuthTableGate(app, table, unlockedReadPasswords)
   if (table === undefined) return { kind: 'refused' }
   const principal = tableReadPrincipal(table, reader)
-  const caller = { effectiveRoles: principal.effectiveRoles, signedOut: !principal.isAuthenticated }
+  const signedOut = !principal.isAuthenticated
+  const caller = { effectiveRoles: principal.effectiveRoles, signedOut, unlockedReadPasswords }
   if (judgeTableReadGrant(table as ReadGrantTable, caller, app)._tag !== 'Allowed') {
     return { kind: 'refused' }
   }
-  const plan = buildReadAccessPlan({ app, table, principal, policy: CANONICAL_READ_POLICY })
-  const rule = visitorRowRule(table, reader)
+  const policy = CANONICAL_READ_POLICY
+  const plan = buildReadAccessPlan({ app, table, principal, policy, unlockedReadPasswords })
+  const rule = readerRowRule(table, reader)
   return rule.kind === 'none' ? { kind: 'refused' } : { kind: 'open', plan, rule }
 }
 
 /**
- * May the visitor of an app with no `auth` block read `tableName`? Only a table
- * that opens `read` to everyone ({@link callerTableGate}); a name the app does
- * not declare, and the operator console mounted into an app, are not refused.
+ * May the visitor of an app with no `auth` block read every one of `fields` of
+ * `tableName`? The table must be open to her ({@link callerTableGate}: it opens
+ * `read` to everyone and its row-level read rule does not name the signed-in
+ * person), and no field withheld by her field read grants nor write-only,
+ * which no one reads. A name the app does not declare, and the operator
+ * console mounted into an app, are not refused but for a write-only column.
  * Asked only of an app with no `auth` block.
  */
-export const noAuthTableOpen = (app: App, tableName: string): boolean =>
-  callerTableGate(app, tableName, undefined).kind === 'open'
-
-/** {@link noAuthTableOpen}, and none of `fields` of it a write-only column, which no one reads. */
 export const noAuthColumnsReadable = (
   app: App,
   tableName: string,
   fields: readonly string[]
-): boolean =>
-  noAuthTableOpen(app, tableName) && fields.every((f) => !isWriteOnlyField(app, tableName, f))
+): boolean => {
+  const gate = callerTableGate(app, tableName, undefined)
+  if (gate.kind === 'refused') return false
+  const withheld = gate.plan?.restrictedColumns
+  return fields.every(
+    (f) => !isWriteOnlyField(app, tableName, f) && (withheld === undefined || !withheld.has(f))
+  )
+}
 
 /**
- * The read plan of an app with no `auth` block for `table`: refused to its
- * visitor when the table does not open `read` to everyone, else the
- * full-access model ({@link fullAccessReadPlan}); `undefined` for a table the
- * app does not declare.
+ * The read plan of an app with no `auth` block for `table`: the plan of a
+ * reader with no session, as the records API builds it (refused when the table
+ * does not open `read` to everyone; her field read grants and the write-only
+ * columns withheld otherwise), or the mounted console's full access
+ * ({@link fullAccessReadPlan}); `undefined` for a table the app does not
+ * declare. Rows are not part of a plan: the row-level rule is
+ * {@link callerTableGate}'s.
  */
 export const noAuthReadPlan = (
   app: App,
-  table: TableLike | undefined
+  table: TableLike | undefined,
+  /** The table passwords the visitor typed on a page, which open a table naming one. */
+  unlockedReadPasswords?: ReadonlySet<string>
 ): ReadAccessPlan | undefined => {
   if (table === undefined) return undefined
-  if (noAuthTableOpen(app, table.name)) return fullAccessReadPlan(app, table)
-  const principal = tableReadPrincipal(table, undefined)
-  return buildReadAccessPlan({ app, table, principal, policy: CANONICAL_READ_POLICY })
+  return servesNoAuthVisitor(app)
+    ? visitorReadPlan(app, table, unlockedReadPasswords)
+    : fullAccessReadPlan(app, table)
 }
 
 /**

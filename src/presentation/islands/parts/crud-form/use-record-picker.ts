@@ -7,13 +7,13 @@
 
 import { useCallback, useState } from 'react'
 import { isAtLinkCap, togglingIn } from '../../runtime/picker-contract'
-import { fetchCandidatePage } from '../record-candidates'
-import { useCandidateSearch } from '../use-candidate-search'
+import { fetchCandidatePage, selectionScope, type CandidateScope } from '../record-candidates'
+import { candidateReads, useCandidateSearch } from '../use-candidate-search'
 import { readLinkedIds, writeLinkedIds } from './record-picker-value'
 import { useLinkedLabels } from './use-linked-labels'
 import { usePickerKeyboard, type PickerKeyboard } from './use-picker-keyboard'
-import type { FieldDef } from './field-def'
 import type { CandidateSearch } from '../use-candidate-search'
+import type { FieldDef } from './field-def'
 
 /**
  * Everything the form's record picker KNOWS, separated from everything it
@@ -73,16 +73,25 @@ const displayedTerm = (args: {
  */
 function useRelatedSearch(
   relatedTable: string | undefined,
-  displayField: string | undefined
+  displayField: string | undefined,
+  scope: CandidateScope
 ): CandidateSearch {
+  // The scope by value: its identity changes on every render.
+  const scopeKey = JSON.stringify(scope)
   const fetchCandidates = useCallback(
-    async (term: string, page: number, signal: AbortSignal) =>
-      relatedTable
-        ? fetchCandidatePage({ relatedTable, displayField, term, page, signal })
-        : { candidates: [], hasMore: false },
-    [relatedTable, displayField]
+    async (term: string, page: number, signal: AbortSignal) => {
+      const current = JSON.parse(scopeKey) as CandidateScope
+      return relatedTable
+        ? fetchCandidatePage({ relatedTable, displayField, term, page, signal, scope: current })
+        : { candidates: [], hasMore: false }
+    },
+    [relatedTable, displayField, scopeKey]
   )
-  return useCandidateSearch(fetchCandidates, `${relatedTable ?? ''}:${displayField ?? ''}`)
+  return useCandidateSearch(
+    fetchCandidates,
+    `${relatedTable ?? ''}:${displayField ?? ''}:${scopeKey}`,
+    candidateReads(relatedTable ?? '', displayField)
+  )
 }
 
 /**
@@ -109,6 +118,8 @@ export function useRecordPicker(args: {
   readonly field: FieldDef
   readonly value: string
   readonly onChange: (name: string, value: string) => void
+  /** The form's values as typed so far: what a selection's `$record.<field>` is read from. */
+  readonly values?: Readonly<Record<string, string>>
 }): RecordPicker {
   const { field, value, onChange } = args
   const { relatedTable, displayField, maxLinked } = field
@@ -116,7 +127,8 @@ export function useRecordPicker(args: {
   const linkedIds = readLinkedIds(value, allowMultiple)
 
   const [open, setOpen] = useState(false)
-  const search = useRelatedSearch(relatedTable, displayField)
+  const scope = selectionScope(field.selection, args.values ?? {})
+  const search = useRelatedSearch(relatedTable, displayField, scope)
   const labels = useLinkedLabels({
     relatedTable,
     displayField,

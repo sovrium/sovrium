@@ -48,10 +48,10 @@ import { TOKENS } from './css-var'
  *     inter-field gap, so a field reads as one unit at a glance rather than as
  *     three loosely stacked lines.
  *
- * TYPE CONTRACT, also from `variants.mjs:32`: label **12px/500** (`text-sm
- * font-medium`), help **11px** (`text-xs`) muted. Both were one rung too large
- * before R-E — the label at 14px competed with the 13px control it introduces,
- * which inverts the hierarchy the field exists to express.
+ * TYPE CONTRACT, also from `variants.mjs:32`: label `text-sm font-medium`,
+ * help `text-xs` muted. The label never sits a step ABOVE the control it
+ * introduces (`text-sm` too), which would invert the hierarchy the field
+ * exists to express; its weight, not its size, makes it the caption.
  *
  * All classes are STRUCTURE/SPACING + theme-token utilities (`text-foreground`,
  * `text-muted-foreground`) — never raw colors — so `app.design.*` overrides still
@@ -133,40 +133,40 @@ export const computeFormSaveBarClasses = (): string =>
  * has to remember a `pr-*` of its own.
  */
 export const computeFormControlClasses = (): string =>
-  'border-border bg-background text-foreground focus:border-primary focus:ring-primary rounded-md border px-3 py-2 text-md focus:ring-1 focus:outline-none'
+  'border-border bg-background text-foreground focus:border-primary focus:ring-primary rounded-md border px-3 py-2 text-sm focus:ring-1 focus:outline-none'
 
 /**
- * Typography className for a field's label text. `text-sm font-medium` (12px/500)
- * on the default foreground tone — the standard form-label weight across
- * Sovrium, one rung BELOW the 13px control it introduces so the label reads as
- * the caption and the value reads as the content.
+ * Typography className for a field's label text. `text-sm font-medium` on the
+ * default foreground tone — the standard form-label weight across Sovrium, at
+ * the control's own step, never above it, so the label reads as the caption
+ * and the value reads as the content.
  *
  * On a 19px line — the line every board draws a form label on — rather than
- * the rung's own 18px. The leading class sits AFTER the size class so it wins
- * the merge (a type rung carries its own line-height).
+ * the rung's own. The leading class sits AFTER the size class so it wins the
+ * merge (a type rung carries its own line-height).
  */
 export const computeFormFieldLabelClasses = (): string =>
   'text-foreground text-sm leading-[19px] font-medium'
 
 /**
  * Typography className for a field's help/hint text (the `<small>` under a
- * control). Muted foreground + `text-xs` (11px) so it reads as accessory chrome,
- * not a primary label.
+ * control). Muted foreground + `text-xs`, a step under the label, so it reads
+ * as accessory chrome, not a primary label.
  */
 export const computeFormHelpTextClasses = (): string => 'text-muted-foreground text-xs'
 
 /**
- * Typography className for a field's validation message — the label's 12px
- * rung, on the error foreground rather than the muted one. A reason the visitor
- * has to read before going on is set as readably as the label it corrects, not
- * at the accessory size of help text.
+ * Typography className for a field's validation message — the label's
+ * `text-sm` rung, on the error foreground rather than the muted one. A reason
+ * the visitor has to read before going on is set as readably as the label it
+ * corrects, not at the accessory size of help text.
  */
 export const computeFormFieldErrorClasses = (): string => 'text-error-fg text-sm'
 
 /**
  * Typography className for the line explaining the required mark: the label's
- * 12px rung, muted. It is read once, before any field, so it is set at the size
- * of the labels it explains rather than at the help text's.
+ * `text-sm` rung, muted. It is read once, before any field, so it is set at
+ * the size of the labels it explains rather than at the help text's.
  */
 export const computeFormRequiredLegendClasses = (): string => 'text-muted-foreground text-sm'
 
@@ -201,7 +201,7 @@ export const computeLabelClasses = (): string =>
  * separately via {@link AUTH_ERROR_BANNER_STYLE} / {@link AUTH_SUCCESS_BANNER_STYLE}.
  *
  * Every token here is a NAMED utility present in `BUILTIN_CSS_CANDIDATES`
- * (`rounded-md` / `px-3` / `py-2` / `text-md`) so it compiles under the
+ * (`rounded-md` / `px-3` / `py-2` / `text-sm`) so it compiles under the
  * scan-free CSS pipeline — the exact discipline the `p-7` login-card bug
  * violated. Color is deliberately NOT a class: the theme's error/success tones
  * live in the `--sv-error-*` / `--sv-success-*` custom properties (what the
@@ -209,16 +209,16 @@ export const computeLabelClasses = (): string =>
  * not in the candidate set — so an inline style with those vars (below) is the
  * one way to paint the correct tone without silently no-op'ing.
  */
-export const computeAuthFeedbackBannerClasses = (): string => 'rounded-md px-3 py-2 text-md'
+export const computeAuthFeedbackBannerClasses = (): string => 'rounded-md px-3 py-2 text-sm'
 
 /**
  * The link under an auth form's notice (a code page's "Back to sign in"): the
- * auth blocks' footer link — `text-md`, the foreground tone, underlined four
+ * auth blocks' footer link — `text-sm`, the foreground tone, underlined four
  * pixels down — so the way back reads at the size of every other way back on
  * an auth page, in classes the candidate set already compiles.
  */
 export const AUTH_NOTICE_LINK_CLASSES =
-  'text-md font-medium text-foreground underline underline-offset-4'
+  'text-sm font-medium text-foreground underline underline-offset-4'
 
 /**
  * Inline tone for the ERROR banner. Reads the theme's error tokens

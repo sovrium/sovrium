@@ -6,8 +6,9 @@
  */
 
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
+import { isGuestPlaceholderAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
-  appendAuditEntryToDbTx,
+  appendAuditEntryOrFail,
   shedActorEmailInDbTx,
 } from '@/infrastructure/audit-log/drizzle-store'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
@@ -65,7 +66,8 @@ function buildPurgeAuditEntry(
     transport: 'api',
     metadata: {
       erasedUserId: userId,
-      ...(erasedEmail ? { erasedEmail } : {}),
+      // A guest account's placeholder is not an address, and is never kept.
+      ...(erasedEmail && !isGuestPlaceholderAddress(erasedEmail) ? { erasedEmail } : {}),
     },
   }
 }
@@ -88,7 +90,7 @@ export async function settleAuditTrail(
   erasedEmail: string | undefined
 ): Promise<void> {
   await shedActorEmailInDbTx(tx, userId)
-  await appendAuditEntryToDbTx({ tx, dialect }, buildPurgeAuditEntry(userId, erasedEmail))
+  await appendAuditEntryOrFail({ tx, dialect }, buildPurgeAuditEntry(userId, erasedEmail))
 }
 
 /**

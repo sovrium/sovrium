@@ -10,6 +10,7 @@ import {
   readOtherSpelling,
   readStoredObjectOwner,
 } from '@/application/use-cases/buckets/bucket-file-programs'
+import { storedFileHiddenFrom } from '@/application/use-cases/buckets/file-rule-judgement'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
@@ -79,6 +80,10 @@ const refuseSecondSpelling = (c: Context, input: ObjectGateInput & { readonly ke
     const stored = other.success
     if (stored === undefined) return undefined
     if (stored.bucket !== input.bucket.name) return notFound(c, 'File not found')
+    // A file the caller's download condition hides is answered as a refused
+    // upload, never with the conflict that would tell her it is stored.
+    const caller = { app: input.app, bucket: input.bucket, userId: input.session?.userId }
+    if (yield* storedFileHiddenFrom(caller, stored.key)) return notFound(c, 'Resource not found')
     // Judged on the uploader the spelling's own row names, claim or settled: a
     // read of the stored object would find nothing while that upload is still in
     // flight, and the 409 would then tell a non-owner that someone is writing it.
@@ -122,7 +127,7 @@ const refuseUnlessAllowed = (c: Context, input: ObjectGateInput, uploadedBy: str
     const { app, bucket, action, session } = input
     if (!ownershipGovernsAction({ permissions: bucket.permissions, action })) return undefined
     const callerIsAdmin =
-      session !== undefined && isAdminEquivalent(yield* getUserRole(session.userId), app)
+      session !== undefined && isAdminEquivalent(yield* getUserRole(session.userId, app), app)
     const allowed = mayReplaceOrRemoveObject({
       uploadedBy,
       callerId: session?.userId,

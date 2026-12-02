@@ -30,7 +30,7 @@ import {
   type SpecimenFieldShape,
 } from '@/domain/models/app/pages/specimen-sample-service'
 import type { DataSourceDb } from './data-source-contracts'
-import type { SystemRowsFetcher } from './first-object-redirect-resolver'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { SpecimenSeed } from '@/application/ports/services/specimen-seed'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -66,7 +66,7 @@ export const specimenSampleDb = (app: App): DataSourceDb => ({
 })
 
 /** A system endpoint's rows: a record's sample history, and nothing for any other. */
-export const specimenSystemRows: SystemRowsFetcher = async (endpoint) =>
+export const specimenSystemRows: ReadEndpointRows = async (endpoint) =>
   isRecordHistoryEndpoint(endpoint) ? specimenHistory() : []
 
 /** Who a seeded specimen is drawn for: the seeded account it names, else the sample person. */
@@ -93,11 +93,11 @@ export const specimenSeedDb = (app: App, seed: SpecimenSeed): DataSourceDb => {
       if (rows === undefined) return sample.fetchRecords(table, options)
       return queriedSeededRows(rows, options).map((row) => ({ ...row }))
     },
-    countRecords: async (table, filter) => {
+    countRecords: async (table, filter, options) => {
       const rows = seed.tables[table]
       return rows === undefined
         ? sample.countRecords(table)
-        : queriedSeededRows(rows, { filter }).length
+        : queriedSeededRows(rows, { filter, rowRule: options?.rowRule }).length
     },
     fetchSingleRecord: async (table, field, value, options) => {
       const rows = seed.tables[table]

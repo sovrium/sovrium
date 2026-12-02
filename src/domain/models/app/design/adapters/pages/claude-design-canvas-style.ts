@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { REM_BASE_PX } from '@/domain/models/app/design/adapters/adapter-units'
 import {
   layoutsOfClassName,
   type SpacingScale,
@@ -119,7 +120,7 @@ const WIDTH_KEYWORDS: ReadonlySet<string> = new Set(['100%', '100vw', 'auto'])
 const remOf = (length: string): number | undefined => {
   const [, amount = '', unit = ''] = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(length.trim()) ?? []
   if (amount === '') return undefined
-  return unit === 'px' ? Number(amount) / 16 : Number(amount)
+  return unit === 'px' ? Number(amount) / REM_BASE_PX : Number(amount)
 }
 
 /**

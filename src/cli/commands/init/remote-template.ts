@@ -8,7 +8,7 @@
 /**
  * Remote template scaffolding for `sovrium init --template <owner>/<repo>`.
  *
- * Bare template names (`crm`, `blog`) keep resolving against the embedded
+ * Bare template names (`airtable`, `webflow`) keep resolving against the embedded
  * `TEMPLATE_MAP` — offline, deterministic, no network ever. A template ref
  * routes here only when it is remote-SHAPED: `owner/repo`, `gh:owner/repo`,
  * or a full `https://github.com/owner/repo` URL, each with an optional
@@ -37,6 +37,7 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { Effect } from 'effect'
 import {
   codeSitesInTree,
   containsCode,
@@ -45,6 +46,8 @@ import {
   type CodeSites,
 } from '@/cli/commands/init/code-notice'
 import { CLAUDE_MD_BODY } from '@/cli/commands/init/scaffold-content'
+import { aliasForRepository, renderRepositoryHint } from '@/cli/commands/init/template-aliases'
+import { readEmbeddedTemplateCatalog } from '@/cli/commands/templates-catalog'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
@@ -121,6 +124,17 @@ export const parseRemoteTemplateRef = (input: string): RemoteTemplateRef => {
   return validateRefSegments(input, segments, ref)
 }
 
+/**
+ * The rename hint a 404 on an old `sovrium/<name>-template` address adds, or
+ * `''`. A catalogue that does not decode costs the hint, never the refusal.
+ */
+const renamedRepositoryHint = (refSpec: RemoteTemplateRef): string => {
+  const catalog = Effect.runSync(Effect.result(readEmbeddedTemplateCatalog))
+  if (catalog._tag === 'Failure') return ''
+  const alias = aliasForRepository(catalog.success, refSpec.owner, refSpec.repo)
+  return alias === undefined ? '' : `\n${renderRepositoryHint(alias.slug)}`
+}
+
 /** Tarball origin — overridable ONLY for tests (`SOVRIUM_TEMPLATE_HOST`). */
 const tarballOrigin = (): string =>
   process.env['SOVRIUM_TEMPLATE_HOST'] ?? 'https://codeload.github.com'
@@ -143,7 +157,8 @@ const downloadTarball = async (refSpec: RemoteTemplateRef, tempDir: string): Pro
   )
   if (response.status === 404) {
     return fail(
-      `repository or ref not found: ${refSpec.owner}/${refSpec.repo}${refSpec.ref ? `#${refSpec.ref}` : ''}`
+      `repository or ref not found: ${refSpec.owner}/${refSpec.repo}${refSpec.ref ? `#${refSpec.ref}` : ''}` +
+        renamedRepositoryHint(refSpec)
     )
   }
   if (!response.ok) {

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { envReferencesIn } from '../../env-reference-service'
 import { resolveSignUpAllowed } from '../sign-up-service'
 import type { SsoProvider, SsoRoleMapping } from './sso'
 
@@ -98,3 +99,83 @@ export const refusesIdentityOnOwnedDomain = (
   identity.providerId !== 'credential' &&
   !providers.some((provider) => provider.id === identity.providerId) &&
   ssoProviderForEmail(providers, identity.email) !== undefined
+
+/** A provider as the on-or-off judgement reads it: the settings that may name `$env.` values. */
+export interface SsoProviderSettings {
+  readonly id: string
+  readonly oidc?: { readonly clientId?: string; readonly clientSecret?: string } | undefined
+  readonly saml?:
+    | {
+        readonly metadata?: string | undefined
+        readonly entityId?: string | undefined
+        readonly entryPoint?: string | undefined
+        readonly cert?: string | undefined
+        readonly spEntityId?: string | undefined
+      }
+    | undefined
+}
+
+/** Every `$env.` variable a provider's credentials and addresses read, each once. */
+export const ssoProviderVariables = (provider: SsoProviderSettings): readonly string[] => {
+  const { oidc, saml } = provider
+  const settings = [
+    oidc?.clientId,
+    oidc?.clientSecret,
+    saml?.metadata,
+    saml?.entityId,
+    saml?.entryPoint,
+    saml?.cert,
+    saml?.spEntityId,
+  ].filter((value): value is string => typeof value === 'string')
+  return [...new Set(settings.flatMap(envReferencesIn))]
+}
+
+/**
+ * The variables of `provider` that resolve to no value in `envLookup`, in the
+ * order it names them: unset, empty, or nothing but spaces.
+ */
+export const unsetSsoProviderVariables = (
+  provider: SsoProviderSettings,
+  envLookup: Readonly<Record<string, string>>
+): readonly string[] =>
+  ssoProviderVariables(provider).filter((name) => (envLookup[name] ?? '').trim() === '')
+
+/**
+ * Whether a provider is ON: every `$env.` value it names resolves to a value
+ * that is not empty (a value of spaces only counts as unset). A provider that is not on is OFF, and every road reads it
+ * as never declared (its button, its sign-in, its callbacks, its metadata, the
+ * email routing of its domains); its domains still belong to it, so no other
+ * way in opens an account on them while it is off. The ONE judgement.
+ */
+export const isSsoProviderOn = (
+  provider: SsoProviderSettings,
+  envLookup: Readonly<Record<string, string>>
+): boolean => unsetSsoProviderVariables(provider, envLookup).length === 0
+
+/** The providers that are on, in their declared order. */
+export const ssoProvidersOn = <P extends SsoProviderSettings>(
+  providers: readonly P[],
+  envLookup: Readonly<Record<string, string>>
+): readonly P[] => providers.filter((provider) => isSsoProviderOn(provider, envLookup))
+
+/** `A`, `A and B`, `A, B and C`. */
+const listed = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
+
+/**
+ * The start-time line naming each provider that is off and the variables to
+ * set, never a value: one line per provider.
+ */
+export const offSsoProviderWarnings = (
+  providers: readonly SsoProviderSettings[],
+  envLookup: Readonly<Record<string, string>>
+): readonly string[] =>
+  providers
+    .map((provider) => ({ id: provider.id, unset: unsetSsoProviderVariables(provider, envLookup) }))
+    .filter(({ unset }) => unset.length > 0)
+    .map(
+      ({ id, unset }) =>
+        `Single sign-on provider "${id}" is off: set ${listed(unset)} to turn it on.`
+    )

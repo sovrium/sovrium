@@ -1,0 +1,22 @@
+# One order opened in place: its fields, then the refund requests filed on it.
+# "New refund request" under that list files one more, already linked to this
+# order: the amount and the reason, and the refund-approval workflow takes it
+# from there. The button is drawn only for a role that may create a request.
+type: sheet
+id: orders-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: orders
+related:
+  - label: '$t:ui.refund-requests'
+    table: refunds
+    field: for_order
+    columns:
+      - { field: amount, label: '$t:ui.amount' }
+      - { field: reason, label: '$t:ui.reason' }
+      - { field: decision, label: '$t:ui.decision' }
+    sort: [{ field: requested_at, direction: desc }]
+    limit: 10
+    emptyMessage: '$t:ui.no-refund-requested-on-this-order'
+    onRowClick: { action: openSheet, component: refunds-record }

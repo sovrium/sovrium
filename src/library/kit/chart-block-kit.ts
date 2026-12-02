@@ -51,7 +51,7 @@ export const chartCardHeader = (
     {
       type: 'text',
       element: 'p',
-      props: { 'data-slot': 'card-description', className: 'text-md text-muted-foreground' },
+      props: { 'data-slot': 'card-description', className: 'text-sm text-muted-foreground' },
       content: description,
     },
   ],

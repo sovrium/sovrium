@@ -15,6 +15,7 @@
 
 import { createHash } from 'node:crypto'
 import { Result } from 'effect'
+import { findPatternMatches } from '@/domain/models/app/automations/comparison-operators'
 import { toStr } from './helper-coercion'
 
 // ─── extraction patterns ─────────────────────────────────────────────────
@@ -45,9 +46,20 @@ export const safeUriDecode = (input: unknown): string => {
 }
 
 /**
+ * Whether every flag of `flags` is one a pattern helper accepts: `i` folds
+ * case; `u` (the matcher reads code points) and `g` (each helper decides how
+ * many matches it reads) change nothing.
+ */
+export const readsFlags = (flags: string): boolean =>
+  [...flags].every((flag) => 'iug'.includes(flag))
+
+/**
  * `{{regex value pattern [flags]}}` — the first capture group when the pattern
- * has one, else the whole match. No match, an empty pattern, or invalid regex
- * syntax all render "" so a misconfigured pattern cannot crash a run.
+ * has one, else the whole match. The pattern runs on the engine's linear
+ * pattern matcher within a fixed step budget. No match, an empty pattern, a
+ * flag other than `i`, `u` or `g`, or a pattern that could not be judged (one the
+ * matcher does not read, too long a text, the budget spent) all render "", so
+ * a pattern can neither crash nor stall a run.
  *
  * `flags` is read through a `typeof` guard rather than `dropOptions`: that
  * guard already rejects the Handlebars options hash (an object, not a string),
@@ -55,21 +67,15 @@ export const safeUriDecode = (input: unknown): string => {
  */
 export const regexHelper = (value: unknown, pattern: unknown, flags?: unknown): string => {
   const patternStr = typeof pattern === 'string' ? pattern : ''
-  if (patternStr === '') return ''
-  const compiled = Result.try({
-    // The pattern IS the feature: `{{regex}}` exists so an app author can supply a
-    // regular expression from config, and escaping it would compile the pattern as
-    // a literal and break every use. The enclosing `Result.try` catches a SYNTAX
-    // error only, so catastrophic backtracking in an operator-authored pattern is
-    // unmitigated — accepted because config is authored by the operator, who
-    // already controls the process.
-    // eslint-disable-next-line sovrium/no-dynamic-regexp -- the pattern is guaranteed an authored literal: the template engine refuses at compile time any `regex` call whose pattern is not a quoted string
-    try: () => new RegExp(patternStr, typeof flags === 'string' ? flags : ''),
-    catch: () => undefined,
+  const flagStr = typeof flags === 'string' ? flags : ''
+  if (patternStr === '' || !readsFlags(flagStr)) return ''
+  const found = findPatternMatches(toStr(value), patternStr, {
+    ignoreCase: flagStr.includes('i'),
+    limit: 1,
   })
-  if (Result.isFailure(compiled)) return ''
-  const match = toStr(value).match(compiled.success)
-  return match === null ? '' : (match[1] ?? match[0])
+  if ('notJudged' in found) return ''
+  const [match] = found
+  return match === undefined ? '' : (match.captures[1] ?? match.captures[0] ?? '')
 }
 
 // ─── branching ───────────────────────────────────────────────────────────

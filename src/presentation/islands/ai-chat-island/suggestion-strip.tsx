@@ -52,6 +52,8 @@ function SuggestionChip({ prompt, onSelect }: SuggestionChipProps): ReactElement
 
   return (
     <button
+      data-slot="button"
+      data-size="sm"
       type="button"
       data-testid="chat-suggestion"
       onClick={handleClick}

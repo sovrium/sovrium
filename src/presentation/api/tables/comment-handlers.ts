@@ -39,6 +39,7 @@ import {
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
 import {
+  checkCommentReadGate,
   notFoundResponse,
   resolveGatedComment,
   resolveTableForListing,
@@ -47,7 +48,7 @@ import {
 import { parseCreatedAtSortOrder } from './created-at-sort-param'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
-import { checkRecordReadGate } from './record-read-gate'
+import { validatePaginationParams } from './pagination-validation'
 import type { UpdateCommentRequest } from '@/domain/models/api/tables/comments'
 import type { App } from '@/domain/models/app'
 import type { ValidatedContext } from '@/presentation/api/runtime/effect-validator'
@@ -317,6 +318,20 @@ export function handleListComments(c: Context, app: App) {
   return runHandlerEffect(c, answerFailures(c, listCommentsResponse(c, app)))
 }
 
+/** The thread's `limit` and `offset`; one comment wide while the asked window is refused. */
+const pageWindowOf = (
+  c: Context,
+  refused: boolean
+): { readonly limit: number | undefined; readonly offset: number | undefined } => {
+  if (refused) return { limit: 1, offset: 0 }
+  const limitParam = c.req.query('limit')
+  const offsetParam = c.req.query('offset')
+  return {
+    limit: limitParam ? Number(limitParam) : undefined,
+    offset: offsetParam ? Number(offsetParam) : undefined,
+  }
+}
+
 /** Gate and answer a record's comment thread, as one program. */
 const listCommentsResponse = (c: Context, app: App) =>
   Effect.gen(function* () {
@@ -327,14 +342,11 @@ const listCommentsResponse = (c: Context, app: App) =>
     const tableOrResponse = yield* resolveTableForListing(c, app, tableId)
     if (tableOrResponse instanceof Response) return tableOrResponse
     const table = tableOrResponse
-    const gateError = yield* checkRecordReadGate(c, app, table, recordId)
+    const gateError = yield* checkCommentReadGate(c, app, table, recordId)
     if (gateError) return gateError
-
-    // Parse query parameters
-    const limitParam = c.req.query('limit')
-    const offsetParam = c.req.query('offset')
-    const limit = limitParam ? Number(limitParam) : undefined
-    const offset = offsetParam ? Number(offsetParam) : undefined
+    // A refused page window answers 400 only once the record is known to exist (404 first, S1).
+    const paginationError = validatePaginationParams(c)
+    const { limit, offset } = pageWindowOf(c, paginationError !== undefined)
     const sortOrder = parseCreatedAtSortOrder(c.req.query('sort'))
 
     // Moderation visibility: only an
@@ -381,6 +393,7 @@ const listCommentsResponse = (c: Context, app: App) =>
       // (anti-enumeration).
       return notFoundResponse(c)
     }
+    if (paginationError) return paginationError
 
     return yield* respondWith(c, Effect.succeed(result.success), listCommentsResponseSchema)
   })

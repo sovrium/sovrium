@@ -23,10 +23,11 @@
  * before the first byte is written.
  */
 
-import { dirname, resolve } from 'node:path'
+import { dirname, extname, resolve } from 'node:path'
 import { Effect } from 'effect'
 import { writeStdout } from '@/cli/commands/document-output'
 import { readImportInput, type ImportInput } from '@/cli/commands/import/input'
+import { prepareOfficeInput, readOfficeSource } from '@/cli/commands/import/office-sources'
 import { MigratedPagesLive } from '@/cli/commands/import/pages-converter'
 import { planMigration, type MigrationPlan } from '@/cli/commands/import/plan'
 import {
@@ -43,6 +44,7 @@ import {
   type ImportFlags,
 } from '@/cli/commands/import/request'
 import { chooseTool, readSource } from '@/cli/commands/import/sources'
+import { readStarterShell } from '@/cli/commands/import/starter-shell'
 import { writeMigration } from '@/cli/commands/import/write'
 import { writeBucketFiles } from '@/cli/commands/import/write-buckets'
 import { readExistingConnections, type LibraryWrite } from '@/cli/commands/import/write-library'
@@ -52,6 +54,11 @@ import { withFlagsAsync } from '@/cli/runtime/run-command'
 import { IMPORT_REPORT_FORMAT, type ImportReport } from '@/domain/models/import/import-report'
 import { findFetchSource } from '@/domain/models/import/import-source'
 import { SEED_IMPORT_DIR } from '@/domain/models/import/seed-emission-service'
+import { documentKindOf } from '@/domain/models/import/vendors/document-file-service'
+import {
+  parseImportDocumentCeilings,
+  type ImportDocumentCeilings,
+} from '@/domain/models/process-env/import-document'
 import { refuse } from './app-prelude'
 import { loadConfigForValidationWithSources } from './validate'
 import type { ImportSourceTool } from '@/domain/models/import/import-source'
@@ -170,6 +177,22 @@ const libraryWriteOf = async (
   return { connections: plan.library, library, version: await getCurrentVersion(), parsed }
 }
 
+/**
+ * `--pages` in an app with no `auth` block is refused before anything is read:
+ * a starter page asks for a signed-in visitor, such an app has none, and an
+ * import never opens a table to everyone to make up for it.
+ */
+const refusePagesWithoutAuth = async (request: ConvertRequest): Promise<void> => {
+  if (!request.pages) return
+  const { parsed } = await loadConfigForValidationWithSources(await resolveConfig(request.config))
+  if ((parsed as Readonly<Record<string, unknown>> | undefined)?.['auth'] !== undefined) return
+  refuse(
+    'Error: --pages writes pages that ask for a signed-in visitor, and this app declares no auth block, so no one could open them.\n\n' +
+      '  Add an auth block (auth: { strategies: [{ type: emailAndPassword }] }), or import without --pages.\n' +
+      '  An import never makes records public: to publish a table, write permissions: { read: all } on it yourself.'
+  )
+}
+
 /** The input to convert: the path given, or — for a source URI — the snapshot a fetch writes first. */
 const inputOf = async (flags: ImportFlags, request: ConvertRequest): Promise<string> => {
   if (findFetchSource(request.input) === undefined || (await Bun.file(request.input).exists())) {
@@ -200,6 +223,92 @@ const migratedPagesOf = (
       }
     : {}
 
+/** The shell partial a run's starter pages include, read only when it asks for `--pages`. */
+const shellOf = async (pages: boolean, configPath: string, parsed: unknown) => {
+  const pagesShell = pages ? await readStarterShell(configPath, parsed) : undefined
+  return pagesShell === undefined ? {} : { pagesShell }
+}
+
+/**
+ * The document ceilings: a value that is not a whole number refuses the run.
+ * Read only for a document, so a stray value never refuses a CSV import or an
+ * `init --from`: when the run starts for a document extension, and before the
+ * reader for a file forced with `--from document`.
+ */
+const documentCeilings = (): ImportDocumentCeilings => {
+  const parsed = parseImportDocumentCeilings(process.env)
+  return parsed.ok ? parsed.ceilings : refuse(`Error: ${parsed.error}`)
+}
+
+/** The ceilings of an input whose extension names a document, else `undefined`. */
+const ceilingsAtStart = (inputPath: string): ImportDocumentCeilings | undefined =>
+  documentKindOf(extname(inputPath)) === undefined ? undefined : documentCeilings()
+
+/** A document read into a form, its reader loaded only when one is imported. */
+const readDocumentOf = async (
+  read: ImportInput,
+  tool: ImportSourceTool,
+  ceilings: ImportDocumentCeilings | undefined
+) => {
+  if (tool !== 'document') return undefined
+  const { readDocumentSource } = await import('@/cli/commands/import/document-sources')
+  return readDocumentSource(read, tool, ceilings ?? documentCeilings())
+}
+
+/**
+ * Convert one snapshot or export file into a config, and — with `write` and
+ * `apply` — write and seed it, then print the report. Shared by `sovrium import`
+ * and `sovrium init --from`, which hands it the snapshot it just fetched.
+ *
+ * @param request - what the conversion was asked for.
+ * @param inputPath - the snapshot folder or export file to read.
+ */
+export const runConvert = async (request: ConvertRequest, inputPath: string): Promise<void> => {
+  await refusePagesWithoutAuth(request)
+  const ceilings = ceilingsAtStart(inputPath)
+  const read = await readImportInput(inputPath, ceilings?.maxBytes)
+  const configPath = await resolveConfig(request.config)
+  // Judged once, with the migration in place (`planMigration`): a config that only
+  // validates once the imported tables exist — a trigger on one of them — is accepted.
+  const loaded = await loadConfigForValidationWithSources(configPath)
+  const { tool, forced } = chooseTool(read, request.from)
+  const prepared = await prepareOfficeInput(read, tool)
+  const source =
+    readOfficeSource(prepared, tool) ??
+    (await readDocumentOf(read, tool, ceilings)) ??
+    readSource(read, tool)
+  const { library, connections } = await connectionsOf(
+    source.flows !== undefined,
+    configPath,
+    loaded.parsed
+  )
+  const plan = await planMigration({
+    tool,
+    source,
+    parsed: loaded.parsed,
+    refSources: loaded.refSources,
+    only: request.only,
+    prefix: request.prefix,
+    pages: request.pages,
+    ...(await shellOf(request.pages === true, configPath, loaded.parsed)),
+    ...connections,
+    ...migratedPagesOf(source.pages === true, read, tool, loaded.parsed),
+  })
+  if (request.write) refuseRefusedPages(plan.sections.pages)
+  const written = request.write
+    ? await writeAndApply(
+        request,
+        configPath,
+        source.assets === undefined ? read : { ...read, assets: source.assets },
+        { plan, library: await libraryWriteOf(plan, library, loaded.parsed) }
+      )
+    : undefined
+  const report = reportOf({ request, read, tool, forced, plan, written })
+  const json = `${JSON.stringify(report, undefined, 2)}\n`
+  if (request.report !== undefined) await Bun.write(resolve(process.cwd(), request.report), json)
+  await writeStdout(request.json ? json : renderImportReport(report))
+}
+
 /**
  * Run `sovrium import`.
  *
@@ -218,41 +327,9 @@ const runImport = async (args: {
     return
   }
   const request = readConvertRequest(flags, positional)
-  const read = await readImportInput(await inputOf(flags, request))
-  const configPath = await resolveConfig(request.config)
-  // Judged once, with the migration in place (`planMigration`): a config that only
-  // validates once the imported tables exist — a trigger on one of them — is accepted.
-  const loaded = await loadConfigForValidationWithSources(configPath)
-  const { tool, forced } = chooseTool(read, request.from)
-  const source = readSource(read, tool)
-  const { library, connections } = await connectionsOf(
-    source.flows !== undefined,
-    configPath,
-    loaded.parsed
-  )
-  const plan = await planMigration({
-    tool,
-    source,
-    parsed: loaded.parsed,
-    refSources: loaded.refSources,
-    only: request.only,
-    prefix: request.prefix,
-    ...connections,
-    ...migratedPagesOf(source.pages === true, read, tool, loaded.parsed),
-  })
-  if (request.write) refuseRefusedPages(plan.sections.pages)
-  const written = request.write
-    ? await writeAndApply(
-        request,
-        configPath,
-        source.assets === undefined ? read : { ...read, assets: source.assets },
-        { plan, library: await libraryWriteOf(plan, library, loaded.parsed) }
-      )
-    : undefined
-  const report = reportOf({ request, read, tool, forced, plan, written })
-  const json = `${JSON.stringify(report, undefined, 2)}\n`
-  if (request.report !== undefined) await Bun.write(resolve(process.cwd(), request.report), json)
-  await writeStdout(request.json ? json : renderImportReport(report))
+  // Before a fetch writes its snapshot, so a refused run leaves nothing behind
+  await refusePagesWithoutAuth(request)
+  await runConvert(request, await inputOf(flags, request))
 }
 
 /** Handle `sovrium import`. */

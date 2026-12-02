@@ -73,17 +73,25 @@ const buildRequestUrl = (
 }
 
 /** Send one `$<method>(args)` call; a JSON body and its content type go on every method but GET and HEAD. */
+/** The second argument of a call, as Hono's client takes it: headers to send. */
+interface RpcOptions {
+  readonly headers?: Readonly<Record<string, string>>
+}
+
 const sendRpcRequest = (
   baseUrl: string,
   segments: readonly string[],
   method: string,
-  args: RpcArgs | undefined
+  [args, options]: readonly [RpcArgs | undefined, RpcOptions | undefined]
 ): Promise<Response> => {
   const hasBody = method !== 'GET' && method !== 'HEAD' && args?.json !== undefined
   return fetch(buildRequestUrl(baseUrl, segments, args), {
     body: hasBody ? JSON.stringify(args.json) : undefined,
     method,
-    headers: new Headers(hasBody ? { 'Content-Type': 'application/json' } : undefined),
+    headers: new Headers({
+      ...options?.headers,
+      ...(hasBody && { 'Content-Type': 'application/json' }),
+    }),
   })
 }
 
@@ -102,7 +110,7 @@ const createRpcProxy = (baseUrl: string, segments: readonly string[]): unknown =
         baseUrl,
         segments.slice(0, -1),
         (segments.at(-1) ?? '').replace(/^\$/, '').toUpperCase(),
-        args[0] as RpcArgs | undefined
+        [args[0] as RpcArgs | undefined, args[1] as RpcOptions | undefined]
       ),
   })
 

@@ -8,7 +8,6 @@
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
-import { AiActionProviderSchema } from './provider'
 
 /**
  * AI Extract Action (type: ai, operator: extract)
@@ -30,16 +29,6 @@ export const AiExtractActionSchema = Schema.Struct({
     })
   ),
   props: Schema.Struct({
-    /** LLM provider — optional, advisory (see {@link AiActionProviderSchema}) */
-    provider: AiActionProviderSchema,
-
-    /** Model identifier */
-    model: TemplateStringSchema.pipe(
-      Schema.annotate({
-        description: 'Model name (e.g., "gpt-4o", "claude-sonnet-4-20250514")',
-      })
-    ),
-
     /** Text to extract from */
     input: TemplateStringSchema.pipe(
       Schema.annotate({
@@ -74,26 +63,6 @@ export const AiExtractActionSchema = Schema.Struct({
       )
     ),
 
-    /** Sampling temperature */
-    temperature: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Sampling temperature (0-2, default: provider default)',
-        }),
-        Schema.check(Schema.isBetween({ minimum: 0, maximum: 2 }))
-      )
-    ),
-
-    /** Maximum tokens to generate */
-    maxTokens: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          description: 'Maximum tokens to generate (1-1000000)',
-        }),
-        Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 1_000_000 }))
-      )
-    ),
-
     /** Connection name for API authentication */
     connection: Schema.optional(
       Schema.String.pipe(
@@ -104,7 +73,8 @@ export const AiExtractActionSchema = Schema.Struct({
       )
     ),
   }).annotate({
-    description: 'What to extract from, the shape to extract into, and which model is asked.',
+    description:
+      "What to extract from and the shape to extract into. The model is the operator's `AI_MODEL`.",
   }),
 }).pipe(
   Schema.annotate({

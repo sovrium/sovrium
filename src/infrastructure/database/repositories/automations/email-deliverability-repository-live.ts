@@ -9,6 +9,8 @@ import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import {
   EmailDeliverabilityDatabaseError,
   EmailDeliverabilityRepository,
+  type EmailSuppressionReason,
+  type EmailUnsuppressOutcome,
 } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
@@ -24,6 +26,8 @@ import {
   emailSuppressions as suppressionsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/email-deliverability'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { withPromiseTransaction } from '@/infrastructure/database/transaction'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 const suppressions = resolveDialectSchema(suppressionsPg, suppressionsSqlite)
 const messages = resolveDialectSchema(messagesPg, messagesSqlite)
@@ -43,6 +47,44 @@ const messageFilter = (input: {
 /** `count(<column>)` as a number on both dialects (null columns are not counted). */
 const countOf = (column: SQL | typeof messages.id): SQL<number> =>
   sql<number>`cast(count(${column}) as integer)`
+
+/** The reasons only `force` lifts: mailing such an address again harms the sender. */
+const FORCED_REASONS: ReadonlySet<EmailSuppressionReason> = new Set(['bounce', 'complaint'])
+
+/** The reason of a stored row, read as one of the three the list records. */
+const reasonOf = (stored: string): EmailSuppressionReason =>
+  stored === 'bounce' || stored === 'complaint' ? stored : 'unsubscribe'
+
+/** Lift an address's entries in `tx`: all of them, or none when one needs `force`. */
+const unsuppressIn = async (
+  tx: PortableDb,
+  input: {
+    readonly address: string
+    readonly category?: string | undefined
+    readonly force: boolean
+  }
+): Promise<EmailUnsuppressOutcome> => {
+  const matching = and(
+    eq(suppressions.address, input.address.toLowerCase()),
+    ...(input.category === undefined ? [] : [eq(suppressions.category, input.category)])
+  )
+  const rows = await tx
+    .select({ id: suppressions.id, reason: suppressions.reason })
+    .from(suppressions)
+    .where(matching)
+  const reasons = rows.map((row) => reasonOf(row.reason))
+  const kept = input.force ? undefined : reasons.find((reason) => FORCED_REASONS.has(reason))
+  if (kept === 'bounce' || kept === 'complaint') return { kind: 'refused', reason: kept }
+  if (rows.length > 0) {
+    await tx.delete(suppressions).where(
+      inArray(
+        suppressions.id,
+        rows.map((row) => row.id)
+      )
+    )
+  }
+  return { kind: 'lifted', lifted: rows.length, reasons: [...new Set(reasons)] }
+}
 
 const members: MembersOverDatabase<typeof EmailDeliverabilityRepository> = {
   suppressedAmong:
@@ -86,6 +128,13 @@ const members: MembersOverDatabase<typeof EmailDeliverabilityRepository> = {
           createdAt: new Date(),
         })
       }),
+
+  unsuppress: (db) => (input) =>
+    withPromiseTransaction(
+      db,
+      (tx) => unsuppressIn(tx, input),
+      (cause) => new EmailDeliverabilityDatabaseError({ cause })
+    ),
 
   recordMessage:
     (db) =>

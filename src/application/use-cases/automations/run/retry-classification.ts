@@ -16,13 +16,6 @@
 import type { ActionOutcome } from '../action-handlers/shared'
 import type { SpeechError } from '@/application/ports/services/speech-service'
 
-/**
- * Longest `Retry-After` the retry loop will honour. A server asking for more
- * than this is not retried at all: holding a run open for minutes is worse
- * than failing it, and retrying sooner than asked is what `Retry-After` forbids.
- */
-export const MAX_RETRY_AFTER_MS = 30_000
-
 /** The HTTP status and headers of a failed `http` action, when it got a response. */
 const responseOf = (
   outcome: ActionOutcome

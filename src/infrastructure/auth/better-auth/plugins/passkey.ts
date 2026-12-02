@@ -9,7 +9,7 @@
 // passkey package's dependency graph initialises (see that module's comment).
 import './reflect-metadata-polyfill'
 import { createAuthMiddleware } from 'better-auth/api'
-import { loopbackRequestOrigin } from './loopback-origin'
+import { resolveServerOrigin } from '@/infrastructure/server/server-origin-live'
 import type { Auth } from '@/domain/models/app/auth'
 import type * as PasskeyPackage from '@better-auth/passkey'
 
@@ -43,14 +43,39 @@ const baseUrlOrigin = (baseUrl: string | undefined): URL | undefined => {
   }
 }
 
+/** A bind on every address, which loopback reaches as `localhost`. */
+const EVERY_ADDRESS_ORIGIN = /^(https?):\/\/(?:0\.0\.0\.0|::|\[::\]):(\d{1,5})$/
+
+/**
+ * The origin a ceremony is expected from when `BASE_URL` is unset: the address
+ * the server actually listens on, never one the request names.
+ *
+ * A server bound on every address is reached by a browser on the same machine
+ * at `localhost` on the bound port, the only host a browser treats as a secure
+ * context without TLS; that stands in for the wildcard.
+ */
+export const passkeyOriginOf = (serverOrigin: string): string => {
+  const everyAddress = EVERY_ADDRESS_ORIGIN.exec(serverOrigin)
+  if (everyAddress !== null) return `${everyAddress[1]}://localhost:${everyAddress[2]}`
+  try {
+    return new URL(serverOrigin).origin
+  } catch {
+    return serverOrigin
+  }
+}
+
 /**
  * Build the passkey plugin when `auth.passkeys` is set; `[]` otherwise, so the
  * passkey endpoints answer 404.
  *
- * The relying party is derived from `BASE_URL`, never configured: its host is
- * the `rpID` and its origin the expected `origin`, because a passkey is bound
- * to the host it was created on. Without `BASE_URL` (a development machine)
- * the plugin falls back to the request's own `Origin` and to `localhost`.
+ * The relying party is derived from server configuration, never from the
+ * request, so a request cannot choose the origin its own ceremony is checked
+ * against. With `BASE_URL`, its host is the `rpID` and its origin the expected
+ * `origin`, because a passkey is bound to the host it was created on. Without
+ * it (a development machine) the expected origin is the address the server
+ * bound (`passkeyOriginOf`), which a `PORT=0` boot learns only after the auth
+ * instance exists: the plugin holds the list by reference and refreshes it
+ * before each verification.
  *
  * Passkeys are created as discoverable credentials (`residentKey: required`)
  * so that "Sign in with a passkey" needs no email first.
@@ -67,24 +92,24 @@ export const buildPasskeyPlugin = (
   const config = typeof authConfig.passkeys === 'boolean' ? {} : authConfig.passkeys
   const base = baseUrlOrigin(declaredBaseUrl)
   const { passkey } = loadPasskeyPackage()
+  // One slot, held by reference by the plugin's options and rewritten in place.
+  const boundOrigins: string[] = [passkeyOriginOf(resolveServerOrigin())]
   const plugin = passkey({
-    ...(base === undefined ? {} : { rpID: base.hostname, origin: base.origin }),
+    ...(base === undefined
+      ? { origin: boundOrigins }
+      : { rpID: base.hostname, origin: base.origin }),
     ...((config.rpName ?? appName) ? { rpName: config.rpName ?? appName } : {}),
     authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
   })
-  return [{ ...plugin, hooks: { before: [{ matcher: isVerification, handler: originFromHost }] } }]
+  if (base !== undefined) return [plugin]
+  const refreshBoundOrigin = createAuthMiddleware(async () => {
+    // Every request writes the same server-side value: no request can steer it.
+    boundOrigins[0] = passkeyOriginOf(resolveServerOrigin())
+  })
+  return [
+    { ...plugin, hooks: { before: [{ matcher: isVerification, handler: refreshBoundOrigin }] } },
+  ]
 }
 
 const isVerification = (ctx: { readonly path?: string }): boolean =>
   ctx.path === '/passkey/verify-registration' || ctx.path === PASSKEY_SIGN_IN_PATH
-
-/**
- * Without `BASE_URL`, the expected origin of a ceremony on a loopback request
- * is the request's own address (`loopbackRequestOrigin`). The browser's
- * `Origin` header cannot stand in: the security headers' referrer policy
- * withholds it from same-origin requests.
- */
-const originFromHost = createAuthMiddleware(async (ctx) => {
-  const origin = loopbackRequestOrigin(ctx.headers)
-  return origin === undefined ? undefined : { context: { headers: new Headers({ origin }) } }
-})

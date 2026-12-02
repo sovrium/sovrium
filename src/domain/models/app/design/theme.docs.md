@@ -2,17 +2,7 @@
 
 > Named colour tokens, how each one becomes a CSS custom property and a Tailwind utility, and the two rules a palette is decoded against.
 
-`design` holds the app's design system as named tokens. Every token becomes a CSS custom property and a Tailwind utility class, so a design decision made in config is available to every `className` in the app. Every category is optional: a usable design can be colours and nothing else.
-
-**There is no `theme` key.** Every token category is a DIRECT key of `design`, named for the decision it makes rather than for the CSS property that renders it. A config still declaring `theme` is refused by `sovrium validate`, with the destination for each member in the message.
-
-The Design System article lists every key of `design` and what each decides. This one is about `colors`.
-
-## `colors`
-
-Named colour tokens, as key-value pairs. Each `name` mints a `--color-{name}` custom property plus the `bg-{name}`, `text-{name}` and `border-{name}` utilities.
-
-**`border` is the default for every border.** An element with a plain `border` class, with no colour class beside it, paints its border in `--color-border`, not in its text colour. Set `colors.border` (and `darkColors.border`) to restyle every card and divider at once; an explicit colour class such as `border-foreground` or `border-primary` still wins, because the default lives in the base layer and utilities come after it.
+`design.colors` names your colours. Each name becomes a `--color-{name}` variable and the `bg-{name}`, `text-{name}` and `border-{name}` utilities.
 
 ```yaml
 design:
@@ -26,32 +16,34 @@ design:
     muted-foreground: '#94a3b8'
 ```
 
-The map is open (declare whatever vocabulary the design needs), so it publishes no option table. Two rules are enforced when the config decodes, which is what makes a malformed palette fail `sovrium validate` instead of shipping a broken stylesheet:
+Sovrium's own components read the conventional names (`primary`, `background`, `text`, `muted`), so declaring those restyles the shipped interface.
 
-- **The token name is lowercase kebab-case.** `primary`, `muted-foreground`, `brand-2`. No camelCase, no underscores: a name that could not appear in a class name would mint a utility nobody can write.
-- **The value is 6- or 8-digit hex, or an `rgb(`, `rgba(`, `hsl(` or `hsla(` function.** Nothing else decodes.
+:::details When a colour is refused
 
-Sovrium's own prebuilt components look for the conventional roles (`primary`, `background`, `text`, `muted`), so supplying those restyles the shipped chrome for free. A sidebar's own primary, primary foreground and ring follow `primary`, `primary-foreground` and `ring` in both schemes (the ones you declare, or the default palette's when you declare none) unless you declare the `sidebar-*` roles yourself. (shadcn/ui's default palette gives the sidebar a primary of its own, a near-black in light and a blue in dark; Sovrium does not.) A surface role you declare without its `-foreground` (`primary`, `secondary`, `accent`, `muted`, `card`, `popover`, `destructive`) gets one derived: white while white reaches 3:1 against the colour, else near-black, so a cream `accent` reads in dark ink. The `text-accent-foreground` utility and the component variable carry the same derived value.
+- A name that is not lowercase kebab-case, such as `brandPrimary` or `brand_2`. Write `brand-primary`.
+- A value that is not one colour: a 6- or 8-digit hex, or one `rgb()`, `rgba()`, `hsl()`, `hsla()` or `oklch()` call with nothing after it. A 3-digit hex such as `#fff` is refused; write `#ffffff`.
 
-Every page is painted in the theme's `background` colour (`darkColors.background` in the dark scheme), so a page whose components do not reach the bottom of the window never shows the browser's white below them. A component that sets its own background still draws over it.
+:::
 
-## Where the other categories are documented
+## Roles you get for free
 
-`colors` is one of twenty-one keys. The rest have their own articles:
+- `border` colours every plain `border` class. Set `colors.border` and `darkColors.border` to restyle every card and divider. A colour class such as `border-primary` still wins.
+- `primary`, `secondary`, `accent`, `muted`, `card`, `popover` and `destructive` get a `-foreground` when you leave it out: white if white reaches 3:1 against the colour, else near-black.
+- The sidebar's primary and ring follow `primary`, `primary-foreground` and `ring` unless you declare the `sidebar-*` roles.
+- Every page is painted in `background` (`darkColors.background` in dark mode), down to the bottom of the window.
 
-- **Baseline & Dark Mode**: `baseline`, `colorScheme`, `darkColors`.
-- **Typography**: `typeScale.families`, the faces.
-- **Type Scale**: `typeScale.steps`, the ladder each face is set on.
-- **Spacing, Radius & Elevation**: `spacing`, `radius`, `elevation`, and how code blocks are coloured.
-- **Responsive Design**: `breakpoints`.
-- **Animations**: `motion`.
-- **Density**: `density`.
-- **Component Styles**: `components`, `ramps`, `colorRoles`, `badgeForm`.
-- **Design System**: `zones`, `logo`, `imagery`, `principles`, `voice`, and the export.
+## The subtle ink
 
-## What the stylesheet contains
+`text-foreground-subtle` is derived per scheme from your `background` and `muted-foreground`. It reaches 4.5:1 on `background` and stays no louder than your muted ink. A `foreground-subtle` you declare is used as written.
 
-Every page of an app links one stylesheet, compiled for that app: the base styles every page needs, the styles of the component types the app's pages and reusable `components` declare (a type placed only through a reusable component counts, and so does one a reusable component declares that no page has placed yet), and every class written in a `className`, a `classes` key or `design.components`. A grid, a calendar or a chart the config never mentions adds nothing to it. Because the stylesheet is per app rather than per page, moving between pages never fetches another one, and a page reached without a reload is styled by the stylesheet the reader arrived with. The operator console at `/_admin` is the one surface served the complete set.
+:::details When `sovrium validate` warns about the subtle ink
+
+If your `muted-foreground` reads under 4.5:1 on `background`, the subtle ink is pushed toward black or white until it does, so it ends up louder than your muted ink. `sovrium validate` prints one `Warning:` line per scheme with the colour, the ratio and which way to move it. The config still passes. Give the muted ink more contrast.
+
+- The ratio is checked on `background` only, not on a `card`, `muted` or `sidebar` surface.
+- A translucent `background` or `muted-foreground` (alpha below 1, `transparent`, an 8-digit hex) keeps the default subtle ink.
+
+:::
 
 ## A design, end to end
 
@@ -76,3 +68,13 @@ design:
   radius:
     card: '0.75rem'
 ```
+
+Every page links one stylesheet compiled for your app. It holds only the component types your config uses and the classes it writes, so a component you never place adds nothing. The operator console at `/_admin` gets the complete set.
+
+## Related reading
+
+- **Design System**: every key of `design`, the logo, voice and zones, and the export.
+- **Baseline & Dark Mode**: `baseline`, `colorScheme` and `darkColors`.
+- **Typography** and **Type Scale**: faces and the type ladder.
+- **Spacing, Radius & Elevation**: `spacing`, `radius`, `elevation` and code block colours.
+- **Component Styles**: `components`, `ramps`, `colorRoles` and `badgeForm`.

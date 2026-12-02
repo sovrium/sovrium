@@ -27,6 +27,9 @@ const TOOL_DISPLAY_NAMES: Readonly<Record<ImportSourceTool, string>> = {
   'google-sheets': 'Google Sheets',
   csv: 'CSV',
   xlsx: 'Excel',
+  xml: 'XML',
+  ods: 'OpenDocument',
+  xls: 'Excel 97',
   baserow: 'Baserow',
   'retool-database': 'Retool Database',
   supabase: 'Supabase',
@@ -44,6 +47,7 @@ const TOOL_DISPLAY_NAMES: Readonly<Record<ImportSourceTool, string>> = {
   tally: 'Tally',
   fillout: 'Fillout',
   'microsoft-forms': 'Microsoft Forms',
+  document: 'document',
 }
 
 /** A tool's name as a reader knows it: `typeform` → `Typeform`. */

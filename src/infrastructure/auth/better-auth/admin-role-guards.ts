@@ -6,6 +6,12 @@
  */
 
 import { APIError } from 'better-auth/api'
+import {
+  anonymousStrategyOf,
+  guestRoleRefusal,
+  ROLE_RESERVED_FOR_GUESTS_CODE,
+  CANNOT_IMPERSONATE_GUEST_CODE,
+} from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import {
   adminRoleNamesFor,
@@ -111,9 +117,36 @@ async function validateAssignableRole(ctx: AuthMiddlewareCtx, app: AdminRoleReso
   // its own required-field rules (a bare `{}` on set-role stays a 400). Any
   // role that IS present must be one exact assignable name: Better Auth stores
   // it verbatim (an array joined with `,`), and Sovrium reads it whole.
-  const invalid = findUnassignableRoleSegment(readRoleField(ctx, ctx.path), app)
-  if (invalid === undefined) return
-  throw new APIError('BAD_REQUEST', { message: unassignableRoleMessage(invalid, app) })
+  const role = readRoleField(ctx, ctx.path)
+  const invalid = findUnassignableRoleSegment(role, app)
+  if (invalid !== undefined) {
+    throw new APIError('BAD_REQUEST', { message: unassignableRoleMessage(invalid, app) })
+  }
+  // The guest role of the anonymous strategy is given by a guest sign-in only.
+  const reserved = guestRoleRefusal(app, role)
+  if (reserved !== undefined) {
+    throw new APIError('BAD_REQUEST', { message: reserved, code: ROLE_RESERVED_FOR_GUESTS_CODE })
+  }
+}
+
+/**
+ * Refuse a role write onto a guest account: it leaves the guest role only by
+ * its own sign-up, which keeps the account.
+ */
+async function guardGuestTarget(
+  ctx: AuthMiddlewareCtx,
+  app: AdminRoleResolvable,
+  policies: AdminRoleGuardPolicies
+) {
+  const guest = anonymousStrategyOf(app)?.role
+  const userId = (ctx.body as { userId?: unknown } | undefined)?.userId
+  if (guest === undefined || typeof userId !== 'string') return
+  if (readRoleField(ctx, ctx.path) === undefined) return
+  if ((await policies.readUserRole(userId)) !== guest) return
+  throw new APIError('BAD_REQUEST', {
+    message: `This account holds the role "${guest}" of a guest: it changes role only by signing up.`,
+    code: ROLE_RESERVED_FOR_GUESTS_CODE,
+  })
 }
 
 /**
@@ -186,6 +219,15 @@ async function guardImpersonationTarget(
   if (userId === undefined) return
   const targetRole = await policies.readUserRole(userId)
   if (targetRole === undefined) return
+  // The guest role is held by guest accounts only: acting as one could make the
+  // upgrade sign-up in her name, and her view is what any guest sign-in shows.
+  const guest = anonymousStrategyOf(app)?.role
+  if (guest !== undefined && roleSegments(targetRole).includes(guest)) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'A guest account cannot be impersonated.',
+      code: CANNOT_IMPERSONATE_GUEST_CODE,
+    })
+  }
   if (!roleSegments(targetRole).some((segment) => isAdminTier(segment, app))) return
   throw new APIError('FORBIDDEN', { message: 'You cannot impersonate admins' })
 }
@@ -209,6 +251,7 @@ export async function applyAdminRoleGuards(
   if (!ROLE_WRITING_PATHS.has(ctx.path)) return
   await validateAssignableRole(ctx, app)
   if (ROLE_DEMOTING_PATHS.has(ctx.path)) {
+    await guardGuestTarget(ctx, app, policies)
     await guardLastAdmin(ctx, app, policies)
   }
 }

@@ -10,20 +10,22 @@ import {
   StorageService,
   StorageError,
   storageObjectNotFound,
+  uploadContentSize,
   uploadTargetParts,
 } from '@/application/ports/services/storage-service'
 import { logWarning } from '@/infrastructure/logging/logger'
 import { boundedDownload } from './bounded-read'
-import { deleteFileMetadata, type CatalogWrite } from './bytea-adapter'
+import { type CatalogWrite } from './bytea-adapter'
 import { isClaimed, withoutClaimedKeys } from './catalog-claim'
 import {
   assertBucketBinding,
   catalogBucketsOf,
+  catalogFactsOf,
   findOtherSpellingIn,
   getMetadataFromCatalog,
   withSpellingLock,
-  type SpellingStore,
 } from './catalog-guards'
+import { catalogueStoredBytes } from './catalog-totals'
 import { createOnlyOutsideCatalog } from './create-only-write'
 import {
   localDelete,
@@ -36,15 +38,21 @@ import {
   localStageWrite,
   localStoredSize,
   localUpload,
-  localUploadCreateOnly,
   localValidateDirectory,
 } from './local-adapter'
 import { probeLocalCaseOnce } from './local-case-probe'
+import { localUploadCreateOnly } from './local-create-only'
 import { sweepOrphanedStagingOnce } from './local-staging-sweep'
+import { identityOnceCatalogReachable } from './local-store-deferral'
+import { prepareLocalStoreIdentity } from './local-store-preparation'
+import { deleteBytesUnlessHeld, keyInFlight } from './owed-delete-guard'
+import { deleteOwedBytes, removeCatalogRowOwingBytes } from './owed-deletes'
 import { replaceOutsideCatalog } from './replacing-write'
-import { attemptStorage, toStorageError } from './storage-attempt'
+import { attemptStorage, logThenSwallow, toStorageError } from './storage-attempt'
 import { absentWhileClaimed, localObjectIdentity } from './stored-object-identity'
 import { storedObjectSize } from './stored-object-size'
+import type { SpellingStore } from './catalog-guards'
+import type { OwingStore } from './store-identity'
 import type { BucketBinding } from '@/application/ports/services/storage-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -64,22 +72,33 @@ const removeOrphanedStaging = (dir: string): Effect.Effect<void> =>
             )
           )
     ),
-    Effect.tapCause((cause) =>
-      Effect.sync(() =>
-        logWarning(`[storage] could not remove unfinished writes in "${dir}": ${String(cause)}`)
-      )
+    // effect-swallow: removing staged bytes a stopped write left is housekeeping; a directory that cannot be swept still serves every stored file, and the failure is logged.
+    logThenSwallow((cause) =>
+      logWarning(`[storage] could not remove unfinished writes in "${dir}": ${String(cause)}`)
     ),
-    // effect-swallow: removing staged bytes a stopped write left is housekeeping; a directory that cannot be swept still serves every stored file, and the failure is logged just above
-    Effect.ignore,
     Effect.withSpan('storage.remove-orphaned-staging')
   )
+
+/** The local store as prepared at start: how it compares keys, and the store its deletes are owed on. */
+interface PreparedLocalStore {
+  readonly spelling: SpellingStore
+  /** Ready at start, or prepared on first use when the database could not be reached then. */
+  readonly owing: Effect.Effect<OwingStore, StorageError>
+}
 
 /**
  * Make sure the local storage directory is writable, then measure whether its
  * disk ignores letter case — once per process ({@link probeLocalCaseOnce}).
- * A probe that cannot measure is reported and compares keys without case.
+ * A probe that cannot measure is reported and compares keys without case. The
+ * store's identity is the mark its folder keeps (`local-store-preparation.ts`):
+ * the store its deletes are owed on, wherever the folder is mounted — prepared
+ * once the database answers when it cannot be reached yet
+ * (`local-store-deferral.ts`).
  */
-const prepareLocalDirectory = (dir: string): Effect.Effect<SpellingStore, StorageError> =>
+const prepareLocalDirectory = (
+  dir: string,
+  client: PortableDb
+): Effect.Effect<PreparedLocalStore, StorageError> =>
   Effect.tryPromise({
     try: () => localValidateDirectory(dir),
     catch: (e: unknown) =>
@@ -96,11 +115,16 @@ const prepareLocalDirectory = (dir: string): Effect.Effect<SpellingStore, Storag
             )
           )
     ),
-    Effect.map((probed): SpellingStore => ({
-      caseInsensitive: probed.caseInsensitive,
-      provider: 'local',
-    })),
     Effect.tap(() => removeOrphanedStaging(dir)),
+    Effect.flatMap((probed) => {
+      const spelling: SpellingStore = { caseInsensitive: probed.caseInsensitive, provider: 'local' }
+      return identityOnceCatalogReachable(prepareLocalStoreIdentity(dir, client)).pipe(
+        Effect.map((identity): PreparedLocalStore => ({
+          spelling,
+          owing: Effect.map(identity, (id): OwingStore => ({ ...spelling, identity: id })),
+        }))
+      )
+    }),
     Effect.withSpan('storage.prepare-local-directory')
   )
 
@@ -109,36 +133,88 @@ const localStorageUpload =
   (
     client: PortableDb,
     dir: string,
-    localStore: SpellingStore
+    owing: Effect.Effect<OwingStore, StorageError>
   ): StorageService['Service']['upload'] =>
-  (key, content, mimeType, target) => {
-    const { bucket, uploadedById, generatedBy, mode } = uploadTargetParts(target)
-    const recorded: CatalogWrite = {
-      key,
-      mimeType,
-      size: content.length,
-      storageProvider: 'local',
-      bucket,
-      uploadedById,
-      generatedBy,
-    }
-    const write =
-      mode === 'create-only'
-        ? createOnlyOutsideCatalog({
-            client,
-            catalog: recorded,
-            store: localStore,
-            writeBytes: () => localUploadCreateOnly(dir, key, content),
-          })
-        : replaceOutsideCatalog({
-            client,
-            catalog: recorded,
-            store: localStore,
-            writeBytes: () => localUpload(dir, key, content),
-            stageBytes: () => localStageWrite(dir, key, content),
-          })
-    return write.pipe(withSpellingLock(key))
+  (key, content, mimeType, target) =>
+    Effect.flatMap(owing, (localStore) =>
+      localStoreUpload(client, dir, localStore, key, content, mimeType, target)
+    ).pipe(withSpellingLock(key))
+
+/** One upload to the local store, as its identity is known. */
+const localStoreUpload = (
+  client: PortableDb,
+  dir: string,
+  localStore: OwingStore,
+  ...[key, content, mimeType, target]: Parameters<StorageService['Service']['upload']>
+): ReturnType<StorageService['Service']['upload']> => {
+  const { bucket, uploadedById, generatedBy, mode } = uploadTargetParts(target)
+  const recorded: CatalogWrite = {
+    key,
+    mimeType,
+    size: uploadContentSize(content),
+    storageProvider: 'local',
+    bucket,
+    uploadedById,
+    generatedBy,
+    store: localStore.identity,
   }
+  const write =
+    mode === 'create-only'
+      ? createOnlyOutsideCatalog({
+          client,
+          catalog: recorded,
+          store: localStore,
+          writeBytes: (recordSend) => () => localUploadCreateOnly(dir, key, content, recordSend),
+        })
+      : replaceOutsideCatalog({
+          client,
+          catalog: recorded,
+          store: localStore,
+          writeBytes: () => localUpload(dir, key, content),
+          stageBytes: () => localStageWrite(dir, key, content),
+        })
+  return write
+}
+
+/**
+ * The local provider's `delete`: the row goes with an owed entry for its
+ * bytes, in one transaction, and the entry clears once the file is gone
+ * (`owed-deletes.ts`).
+ */
+const localStorageDelete =
+  (
+    client: PortableDb,
+    dir: string,
+    owing: Effect.Effect<OwingStore, StorageError>
+  ): StorageService['Service']['delete'] =>
+  (key: string, bucket: BucketBinding) =>
+    Effect.flatMap(owing, (localStore) =>
+      removeCatalogRowOwingBytes(client, localStore, key, bucket).pipe(
+        Effect.flatMap((removed) => {
+          if (removed === undefined) return Effect.fail(toStorageError(storageObjectNotFound(key)))
+          // Owed on another store (or on none): this store has nothing to delete.
+          if (removed.token === undefined) return Effect.void
+          return deleteOwedBytes(
+            client,
+            key,
+            removed.token,
+            deleteBytesUnlessHeld(client, localStore, key, () => localDelete(dir, key))
+          )
+        })
+      )
+    )
+
+/**
+ * The folder, plus the files whose record names another store (kept in the
+ * database, or in S3, before the app moved here): each counted once.
+ */
+const localTotalBytes = async (client: PortableDb, dir: string): Promise<number> => {
+  const [inFolder, elsewhere] = await Promise.all([
+    localGetTotalBytes(dir),
+    catalogueStoredBytes(client, 'local'),
+  ])
+  return inFolder + elsewhere
+}
 
 /** The local provider: bytes under `dir`, metadata in the catalog `client` holds. */
 export const makeLocalStorage = (
@@ -146,29 +222,28 @@ export const makeLocalStorage = (
   client: PortableDb
 ): Effect.Effect<StorageService['Service'], StorageError> =>
   Effect.gen(function* () {
-    const localStore = yield* prepareLocalDirectory(dir)
+    const { spelling, owing } = yield* prepareLocalDirectory(dir, client)
     return StorageService.of({
-      upload: localStorageUpload(client, dir, localStore),
+      upload: localStorageUpload(client, dir, owing),
       downloadBounded: (key: string, bucket: BucketBinding, maxBytes: number) =>
         assertBucketBinding(client, key, bucket).pipe(
           Effect.andThen(
             boundedDownload(key, maxBytes, () => localDownloadWithin(dir, key, maxBytes))
           )
         ),
-      delete: (key: string, bucket: BucketBinding) =>
-        attemptStorage(() => deleteFileMetadata(client, key, bucket)).pipe(
-          Effect.flatMap((found) =>
-            found
-              ? attemptStorage(() => localDelete(dir, key))
-              : Effect.fail(toStorageError(storageObjectNotFound(key)))
+      delete: localStorageDelete(client, dir, owing),
+      deleteUncataloguedBytes: (key: string) =>
+        Effect.flatMap(owing, (localStore) =>
+          deleteBytesUnlessHeld(client, localStore, key, () => localDeleteIfPresent(dir, key))
+        ).pipe(
+          Effect.flatMap((outcome) =>
+            outcome === 'busy' ? Effect.fail(keyInFlight()) : Effect.void
           )
         ),
-      deleteUncataloguedBytes: (key: string) =>
-        attemptStorage(() => localDeleteIfPresent(dir, key)),
       getSignedUrl: (_key: string, _expiresIn: number) =>
         Effect.fail(new StorageError({ cause: 'Signed URLs not supported for local storage' })),
       getMetadata: getMetadataFromCatalog(client),
-      findOtherSpelling: findOtherSpellingIn(client, localStore),
+      findOtherSpelling: findOtherSpellingIn(client, spelling),
       statObject: (key: string) => storedObjectSize(key, () => localStoredSize(dir, key)),
       objectIdentity: (key: string) =>
         absentWhileClaimed(
@@ -187,6 +262,7 @@ export const makeLocalStorage = (
           return { ...page, keys: await withoutClaimedKeys(client, page.keys) }
         }),
       catalogBuckets: catalogBucketsOf(client),
-      getTotalBytes: attemptStorage(() => localGetTotalBytes(dir)),
+      catalogFacts: catalogFactsOf(client),
+      getTotalBytes: attemptStorage(() => localTotalBytes(client, dir)),
     })
   }).pipe(Effect.withSpan('storage.make-local-storage'))

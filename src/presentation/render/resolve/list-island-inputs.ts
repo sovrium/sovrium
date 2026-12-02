@@ -17,12 +17,14 @@
  * grid's chip for the same value.
  */
 
+import { callerTableOf } from '@/presentation/render/props/caller-table-inputs'
 import {
   resolveOptionBadgePaints,
   type OptionBadgePaints,
 } from '@/presentation/render/props/option-badge-paints'
 import { resolveValueCurrency } from '@/presentation/render/props/resolve-chart-field-context'
 import { resolveWeekdayFields } from '@/presentation/render/props/resolve-weekday-fields'
+import type { CallerTableView } from '@/application/ports/services/page-renderer'
 import type { CalendarWeekday } from '@/domain/kernel/format/calendar-date'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { App } from '@/domain/models/app'
@@ -51,23 +53,35 @@ export interface ViewGroupLevel {
   readonly collapsed?: boolean
 }
 
-/** The bound view's grouping as the list's input, when it has one. */
-const groupByInput = (dataSource: ListShape['dataSource'], tables: App['tables']) => {
-  const groupBy = boundViewGroupBy(dataSource, tables)
+/** The bound view's grouping as the list's input, when it has one for its reader. */
+const groupByInput = (component: Component, tables: App['tables']) => {
+  const groupBy = boundViewGroupBy(
+    (component as ListShape).dataSource,
+    tables,
+    callerTableOf(component)
+  )
   return groupBy === undefined ? {} : { groupBy }
 }
+
+/** Whether the view's definition, as its route answers the reader, leaves its grouping out. */
+const groupingWithheld = (callerTable: CallerTableView | undefined): boolean =>
+  callerTable?.boundView !== undefined && callerTable.boundView.groupBy === undefined
 
 /**
  * The grouping of the view a component reads through: its first `groupBy`
  * level, or `undefined` for a binding to the table itself or an ungrouped view.
+ * With the view's definition as its route answers the component's reader
+ * (`callerTable.boundView`), a grouping that definition leaves out (a field she
+ * may not read) is left out too: she is served the view ungrouped.
  */
 export function boundViewGroupBy(
   dataSource: { readonly table?: unknown; readonly view?: unknown } | undefined,
-  tables: App['tables']
+  tables: App['tables'],
+  callerTable?: CallerTableView | undefined
 ): ViewGroupLevel | undefined {
   const table = tables?.find((candidate) => candidate.name === dataSource?.table)
   const view = table?.views?.find((candidate) => candidate.id === dataSource?.view)
-  const groupBy = view?.groupBy
+  const groupBy = groupingWithheld(callerTable) ? undefined : view?.groupBy
   return groupBy === undefined
     ? undefined
     : {
@@ -159,7 +173,7 @@ export function resolveListIslandInputs(
   const weekdays = resolveWeekdayFields(table)
   return {
     ...click,
-    ...groupByInput(list.dataSource, app.tables),
+    ...groupByInput(component, app.tables),
     ...(currencies === undefined ? {} : { currencies }),
     ...(weekdays === undefined ? {} : { weekdays }),
     ...resolveBadgeInputs(list, table, app),

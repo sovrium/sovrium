@@ -42,8 +42,10 @@ import {
 import {
   astOf,
   decodedDefaults,
+  describedAtKey,
   fieldBagOf,
   isSpread,
+  keyProseOf,
   proseAnnotationOf,
   unwrapOptional,
   type SchemaNode,
@@ -233,6 +235,8 @@ interface WalkContext {
   readonly expanded: readonly SchemaNode[]
   /** The ceiling {@link depth} is compared against. Defaults to {@link MAX_DEPTH}. */
   readonly maxDepth: number
+  /** Set while a key-described property is walked to its own row only ({@link describedAtKey}). */
+  readonly whole?: true
 }
 
 /** The same context, one level down. */
@@ -312,22 +316,19 @@ const isContainer = (node: SchemaNode): boolean =>
   objectFields(node).length > 0 || arrayElement(node) !== undefined
 
 /**
- * The words a node publishes: its own, else the wrapper's.
- *
- * `inner` wins because the wrapper is plumbing — every field in every bag is
- * `Schema.optional(...)`, and the optional wrapper describes nothing.
- *
- * All three prose keys resolve by the same rule, and deliberately so: a
- * `defaultNote` written on the wrapper and a `description` written on the
- * member would otherwise be found by different lookups, and the pair that
- * disagreed would be the one nobody re-read.
+ * The words a node publishes: its property KEY's ({@link keyProseOf}), else its
+ * own, else the wrapper's — `inner` beats the wrapper, which is plumbing. All
+ * three prose keys resolve by this one rule, deliberately: found by different
+ * lookups, a wrapper's `defaultNote` and a member's `description` drift apart.
  */
-const describedBy = (node: SchemaNode, inner: SchemaNode): ProseAnnotations =>
-  Object.fromEntries(
+const describedBy = (node: SchemaNode, inner: SchemaNode): ProseAnnotations => ({
+  ...Object.fromEntries(
     PROSE_KEYS.map((key) => [key, annotationOf(inner, key) ?? annotationOf(node, key)]).filter(
       (entry) => entry[1] !== undefined
     )
-  )
+  ),
+  ...keyProseOf(node, PROSE_KEYS),
+})
 
 /**
  * The row a node contributes when it is a CLOSED set of values, else nothing.
@@ -354,32 +355,28 @@ const closedValueRow = (
  *
  * ─── EVERY NODE PUBLISHES ITS OWN ROW, INCLUDING THE ONES IT DESCENDS INTO ──
  *
- * Descending must not cost a field its own row. A field that accepts a scalar
- * OR an object, walked so that only the object's CHILDREN survive, is published
- * with the scalar branch's kind alone — `confirm` reading `string` while seven
- * `confirm.*` rows sit beneath it on the same page. The row is then contradicted
- * by its own children, and an author who trusts the leading columns of a table
- * whose whole purpose is to say what a field accepts writes the wrong config.
- * That is the confident wrong answer this module treats as worse than silence,
- * so a container's row is ADDED to its subtree and never substituted for it.
+ * Descending must not cost a field its own row. A field accepting a scalar OR an
+ * object, walked so only the object's CHILDREN survive, publishes the scalar's
+ * kind alone (`confirm` reading `string` above seven `confirm.*` rows): a row its
+ * own children contradict, which an author trusting the table's leading columns
+ * acts on. That confident wrong answer is worse than silence, so a container's
+ * row is ADDED to its subtree, never substituted for it. The shapes:
  *
- * Three shapes, each with its own rule:
- *
- *  - a UNION of literals collapses to one `enum` row carrying its members,
- *    because that list is the one fact an author cannot obtain without opening
- *    the schema. Any other union recurses into each branch at the SAME path and
- *    depth — the branch a path came from is not a fact the Configuration
- *    section uses, and merging is what keeps one key from printing twice. It
- *    emits no row of its own, but its DESCRIPTION outranks its branches',
- *    because only the field's own sentence covers every kind the merged row
- *    publishes; see {@link withFieldWords}.
- *  - an `Objects` emits its own row and then one per property signature, joined
- *    with a dot.
- *  - an `Arrays` emits its own row and then its element with `[]` appended.
+ *  - a UNION of literals collapses to one `enum` row carrying its members, the
+ *    one fact an author cannot get without opening the schema. Any other union
+ *    recurses into each branch at the SAME path and depth (merging keeps one key
+ *    from printing twice); it emits no row, but its DESCRIPTION outranks its
+ *    branches', being the only sentence covering every merged kind
+ *    ({@link withFieldWords}).
+ *  - an `Objects` emits its row, then one per property signature, dot-joined;
+ *    an `Arrays` its row, then its element with `[]` appended.
+ *  - a property described at its KEY ({@link describedAtKey}) emits its own row
+ *    and nothing beneath it, unmarked: its words stand for the whole, and the
+ *    shared schema's parts below are not this use's (a bucket's file condition
+ *    is not a table's row rule).
  *
  * A container at the depth limit emits its row MARKED rather than vanishing: a
- * walk that dropped the deep nodes would publish an option list that reads as
- * complete and is not, and the console would render it as the whole story.
+ * walk that dropped deep nodes would publish a list that reads as complete.
  */
 const walk = (
   node: SchemaNode | undefined,
@@ -387,8 +384,13 @@ const walk = (
   context: WalkContext
 ): readonly RawOption[] => {
   if (node === undefined) return []
+  if (describedAtKey(node) && context.whole === undefined)
+    return walk(node, path, { ...context, maxDepth: context.depth, whole: true }).map(
+      ({ truncated: _stoppedOnPurpose, ...row }) => row
+    )
   const inner = unwrapOptional(node)
-  if (isTag(inner, AST_TAG.suspend)) return walkSuspend(inner, path, context)
+  if (isTag(inner, AST_TAG.suspend))
+    return withFieldWords(walkSuspend(inner, path, context), path, keyProseOf(node, PROSE_KEYS))
 
   const described = describedBy(node, inner)
   const closed = closedValueRow(inner, path, described)
@@ -417,33 +419,24 @@ const walkUnion = (inner: SchemaNode, path: string, context: WalkContext): reado
 /**
  * Let the field's OWN sentence outrank the sentences of its branches.
  *
- * A union is annotated directly wherever the schema has something to say about
- * the field as a whole — `FilterValueSchema.annotate({ description: 'Literal
- * value, $currentUser reference, or template string…' })` — and that sentence is
- * the only one covering every kind the merged row publishes. So it is stamped
- * onto every row the branches produced AT THIS PATH, and the ordering is:
+ * A union is annotated directly where the schema speaks about the field as a
+ * whole (`FilterValueSchema.annotate({ description: 'Literal value, $currentUser
+ * reference, or template string…' })`), the only sentence covering every kind the
+ * merged row publishes. It is stamped onto every row the branches produced AT
+ * THIS PATH, in this order: (1) the field's OWN words, when the union carries
+ * them; (2) silence, where it carries none and its branches disagree; (3) a
+ * single branch's words, NEVER, while the field has its own.
  *
- *  1. the field's OWN words, when the union carries them;
- *  2. silence, where it carries none and its branches disagree;
- *  3. a single branch's words, NEVER, while the field has its own.
+ * Rule 3 matters because the alternative reads fine until the output:
+ * `dataSource.filter[].value` takes five kinds through five branches, two of them
+ * references carrying "Server-resolved reference to…"; letting that narrower
+ * sentence surface tells a reader the field takes nothing else.
  *
- * Rule 3 is the one worth stating, because the alternative is not obviously
- * wrong until you read the output. `dataSource.filter[].value` accepts five
- * kinds through five branches, two of which are the `$currentUser` and
- * route-param references carrying "Server-resolved reference to…". Letting a
- * branch's narrower sentence surface labels a row accepting strings, numbers,
- * booleans, arrays and objects with prose about a user reference, and a reader
- * concludes the field takes nothing else — the confident wrong answer this
- * module treats as worse than silence.
- *
- * Stamping rather than adding a second row is also what keeps
- * {@link agreedProse} honest: the rows at this path genuinely agree
- * afterwards instead of being forced to. Rows BELOW the path are untouched,
- * because a sentence about the field is not a sentence about its parts.
- *
- * A union with no words of its own passes through, so branch-level merging is
- * unchanged: branches describing different things still silence each other, and
- * a lone described branch still speaks for a field the schema left unannotated.
+ * Stamping rather than adding a row keeps {@link agreedProse} honest: the rows at
+ * this path genuinely agree afterwards. Rows BELOW the path are untouched, since
+ * a sentence about the field is not about its parts. A union with no words of its
+ * own passes through: disagreeing branches still silence each other, and a lone
+ * described branch still speaks for a field the schema left unannotated.
  */
 const withFieldWords = (
   rows: readonly RawOption[],
@@ -842,23 +835,19 @@ const assembleOptionTree = (input: {
  *
  * Three roots are addressable and nothing else is:
  *
- *  - an `Objects` publishes its property signatures, which is the bag case
- *    {@link walkOptionTree} already handles one level up;
- *  - a `Union` publishes every branch's keys, merged by path downstream. A
- *    discriminated union of shapes — an automation action, a field type — is
- *    ONE thing to a reader configuring it, and the merge is what turns the
- *    branches back into the single table an author writes against;
+ *  - an `Objects` publishes its property signatures (the bag case
+ *    {@link walkOptionTree} handles one level up);
+ *  - a `Union` publishes every branch's keys, merged by path downstream: a
+ *    discriminated union of shapes (an automation action, a field type) is ONE
+ *    thing to the reader configuring it, and the merge gives back that one table;
  *  - a `Suspend` is expanded once and re-asked.
  *
- * Anything else — a scalar, an array, a literal, a node whose `_tag` this build
- * of Effect does not spell the way this module expects — publishes NOTHING.
- *
- * That last clause is the design, not a gap. The failure this module exists to
- * make loud is a walk reading the wrong AST tags, which descends nowhere while
- * returning a plausible-looking flat level (see the header). Asked for a root's
- * own keys, a blinded walk returns zero rows rather than a partial tree, so the
- * caller sees an empty document instead of a short one — and an empty document
- * is the only shape a reader cannot mistake for the truth.
+ * Anything else (a scalar, an array, a literal, a `_tag` this build of Effect
+ * spells otherwise) publishes NOTHING, by design: the failure this module makes
+ * loud is a walk reading the wrong AST tags, which descends nowhere while
+ * returning a plausible flat level (see the header). A blinded walk asked for a
+ * root's keys returns zero rows rather than a partial tree, and an empty document
+ * is the one shape a reader cannot mistake for the truth.
  */
 const topLevelEntriesOf = (
   node: SchemaNode,
@@ -1060,6 +1049,10 @@ const descendSegment = (node: SchemaNode, segment: PathSegment): SchemaNode | un
     propertyTypeOf(node, segment.name)
   )
 
+/** {@link descendSegment} as a reducer step that carries a dead end through. */
+const descendFrom = (node: SchemaNode | undefined, segment: PathSegment): SchemaNode | undefined =>
+  node === undefined ? undefined : descendSegment(node, segment)
+
 /** Where a descent got to: the node, and every node it passed through. */
 interface Descent {
   readonly node: SchemaNode
@@ -1068,14 +1061,14 @@ interface Descent {
 
 /** One option, and the schemas a reader would find it documented under. */
 export interface SchemaOptionLocation {
+  /** The path answered: the one asked, or the key-described ancestor standing for it. */
+  readonly path: string
   readonly option: SchemaOption
   /**
    * Every node the descent passed through, root first, optional wrappers and
-   * `Suspend` links resolved away.
-   *
-   * Published so a caller can name the SCHEMA an option belongs to — which is
-   * how `sovrium docs config` names the article that documents it — without
-   * this module knowing anything about articles.
+   * `Suspend` links resolved away: how a caller names the SCHEMA an option
+   * belongs to (and `sovrium docs config` its article) without this module
+   * knowing anything about articles.
    */
   readonly visited: readonly SchemaNode[]
 }
@@ -1086,16 +1079,14 @@ export interface SchemaOptionLocation {
  * ─── DESCEND TO THE PARENT, THEN ASK THE ORDINARY WALK ─────────────────────
  *
  * The final row is produced by {@link schemaOptionTreeFor} over the option's
- * PARENT, not by a second reader written for one key. That is deliberate: the
- * walk is where union branches merge, where a closed union becomes its member
- * list, where a check's description counts as its node's, and where the decoder
- * is asked for a default. A lookup that read the leaf node directly would
- * answer differently from the table on the page documenting it, and the two
- * disagreeing about one option is the failure this whole module exists to
- * prevent.
- *
- * The depth is `1 + the leaf's array descents`, so `fields[]` is reached as the
- * child the walk publishes at `fields[]` rather than as a second lookup.
+ * PARENT, not by a second reader written for one key: the walk is where union
+ * branches merge, a closed union becomes its members, a check's description
+ * counts as its node's and the decoder is asked for a default. A lookup reading
+ * the leaf directly would disagree with the table on the page documenting it,
+ * the failure this module exists to prevent. The depth is `1 + the leaf's array
+ * descents`, so `fields[]` is reached as the child the walk publishes there. A
+ * path beneath a key-described property answers that property, since the walk
+ * prints nothing below it ({@link describedAtKey}).
  *
  * @param root - The AST to resolve the path against, usually `astOf(AppSchema)`.
  * @param path - A dotted key path, `[]` marking an array descent.
@@ -1109,6 +1100,14 @@ export const schemaOptionAt = (
   const segments = parseOptionPath(path)
   const leaf = segments?.at(-1)
   if (segments === undefined || leaf === undefined) return undefined
+  const whole = segments.findIndex((segment, index) => {
+    const above = segments.slice(0, index).reduce<SchemaNode | undefined>(descendFrom, root)
+    const beneath = index < segments.length - 1 || segment.arrays > 0
+    return beneath && above !== undefined && describedAtKey(propertyTypeOf(above, segment.name))
+  })
+  const named = segments[whole]?.name
+  if (named !== undefined)
+    return schemaOptionAt(root, [...path.split('.').slice(0, whole), named].join('.'))
 
   const parent = segments.slice(0, -1).reduce<Descent | undefined>(
     (current, segment) => {
@@ -1129,6 +1128,7 @@ export const schemaOptionAt = (
 
   const leafNode = descendSegment(parent.node, leaf)
   return {
+    path,
     option,
     visited:
       leafNode === undefined ? parent.visited : [...parent.visited, resolveNode(leafNode, [])],

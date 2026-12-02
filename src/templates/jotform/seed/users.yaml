@@ -1,0 +1,20 @@
+# The four people of the demo practice, created as sign-in accounts before
+# any table is filled, so the records below can name them: Ines runs the
+# practice (admin), Tomas and Amara are practitioners (member), Noor works
+# the front desk (receptionist).
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: ines.marchetti@brightwell.example
+    name: Ines Marchetti
+    role: admin
+  - email: tomas.berg@brightwell.example
+    name: Tomas Berg
+    role: member
+  - email: amara.osei@brightwell.example
+    name: Amara Osei
+    role: member
+  - email: noor.haddad@brightwell.example
+    name: Noor Haddad
+    role: receptionist

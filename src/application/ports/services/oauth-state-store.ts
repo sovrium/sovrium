@@ -38,6 +38,19 @@ export interface OAuthStateEntry {
    * it is a same-origin path.
    */
   readonly returnTo?: string | undefined
+  /**
+   * The credential request this consent was opened from, when it was opened
+   * from a request's link rather than by a signed-in person: its callback
+   * completes that request with or without a session, in the browser that
+   * holds {@link browserBindingHash}'s value. `userId` then binds nothing.
+   */
+  readonly credentialRequestId?: string | undefined
+  /**
+   * For a consent opened from a credential request's link: the SHA256 of the
+   * random value the browser that pressed the link's button holds in a
+   * cookie. Only that browser completes the consent.
+   */
+  readonly browserBindingHash?: string | undefined
   readonly expiresAt: number
 }
 
@@ -69,6 +82,13 @@ export class OAuthStateStore extends Context.Service<
       state: string,
       entry: Omit<OAuthStateEntry, 'expiresAt'>
     ) => Effect.Effect<void, OAuthStateError>
+
+    /**
+     * Read a state token without redeeming it, so the callback judges who
+     * presents it before anything is used up. `undefined` when unknown or
+     * expired, alike.
+     */
+    readonly read: (state: string) => Effect.Effect<OAuthStateEntry | undefined, OAuthStateError>
 
     /**
      * Consume (read-and-delete) a state token. Returns `undefined` when

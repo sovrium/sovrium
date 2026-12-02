@@ -41,6 +41,10 @@ export {
  *
  * SQLite stores JSON as plain TEXT, so the serialised string binds as is.
  */
+/** Bind JSON text already serialised as a jsonb (PostgreSQL) or text (SQLite) value. */
+export const bindJsonTextOn = (dialect: DatabaseDialect, json: string): SQL =>
+  dialect === 'sqlite' ? sql`${json}` : sql`${json}::text::jsonb`
+
 export const bindJsonbOn = (dialect: DatabaseDialect, value: unknown): SQL => {
   // @effect-diagnostics effect/preferSchemaOverJson:off
   const json = JSON.stringify(value)

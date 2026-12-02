@@ -1,0 +1,200 @@
+# A wiki page: a title, one sentence saying who it is for, then sections.
+# It is built from the same pieces `sovrium import` writes for a page of a
+# workspace export (headings and paragraphs as text, a callout as an alert, a
+# toggle as a collapsible, columns as a grid, a sub-page as a link), so a
+# migrated page and a page written here read alike.
+name: wiki-onboarding
+path: /wiki/onboarding
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Onboarding · Larkspur Labs
+  description: 'Your first two weeks at Larkspur Labs: what to do and who to ask.'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: breadcrumb
+                breadcrumbItems:
+                  - { label: Wiki }
+                  - { label: Onboarding }
+          # The page's cover, across the whole width of the page above its
+          # title. A file in public/, served at the site root.
+          - type: image
+            props:
+              src: /wiki-cover.avif
+              alt: Onboarding cover, soft violet shapes
+              width: 1600
+              height: 320
+              className: h-40 w-full flex-none object-cover max-md:h-28
+          # The page itself: the article at a reading measure, and from a wide
+          # screen up its outline beside it, built from the headings.
+          - type: container
+            props:
+              className: mx-auto flex w-full max-w-[1040px] gap-12 px-6 pb-16 pt-10 max-md:px-4 max-md:pt-6
+            children:
+              - type: container
+                element: article
+                props:
+                  className: flex min-w-0 max-w-[680px] flex-1 flex-col gap-4 text-[15px] leading-[1.7] text-foreground
+                children:
+                  - type: text
+                    element: h1
+                    props:
+                      className: text-[30px] font-semibold leading-tight tracking-tight text-foreground
+                    content: Onboarding
+                  - type: text
+                    element: p
+                    props:
+                      className: text-base text-muted-foreground
+                    content: 'For anyone in their first two weeks at Larkspur Labs: what to do, who to ask, and where things live.'
+                  - type: alert
+                    title: Your buddy is your first stop
+                    content: Every new person is paired with someone from another team for their first month. Ask them anything, however small.
+                  # The first week as a checklist each reader ticks for herself:
+                  # the steps are rows of onboarding_steps, her ticks rows of
+                  # step_ticks, so her ticks are hers alone.
+                  - type: container
+                    element: section
+                    visibility: { roles: [admin, member] }
+                    props:
+                      aria-label: Your first week
+                      className: flex flex-col gap-3
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                        content: Your first week
+                      - type: text
+                        element: p
+                        content: Most of the first week is meeting people and reading. You ship something small by Friday, because doing beats reading. Tick each step as you go; your ticks are yours alone.
+                      - type: list
+                        props:
+                          id: first-week-checklist
+                        dataSource:
+                          table: onboarding_steps
+                          sort:
+                            - { field: position, direction: asc }
+                          mine: { table: step_ticks, link: step, user: member, as: ticked }
+                        listDisplay:
+                          emptyMessage: No steps yet. An admin adds the first week's steps to the onboarding steps.
+                        children:
+                          - type: container
+                            props:
+                              className: flex items-center justify-between gap-3
+                            children:
+                              - type: text
+                                element: p
+                                content: $record.title
+                                props:
+                                  className: text-muted-foreground line-through
+                                visibility: { record: { field: ticked, isNotEmpty: true } }
+                              - type: text
+                                element: p
+                                content: $record.title
+                                visibility: { record: { field: ticked, isEmpty: true } }
+                              - type: button
+                                variant: outline
+                                size: sm
+                                content: Done
+                                # Named from its visible word and the step, so each of
+                                # the five reads apart and a spoken "Done" reaches it.
+                                props:
+                                  aria-label: 'Done: $record.title'
+                                action:
+                                  type: crud
+                                  operation: toggle
+                                  table: step_ticks
+                                  mine: ticked
+                  - type: collapsible
+                    triggerLabel: Day by day
+                    children:
+                      - type: text
+                        element: p
+                        content: Monday. Accounts, laptop and a walk through this wiki with your buddy.
+                      - type: text
+                        element: p
+                        content: Tuesday and Wednesday. Sit in on the weekly sync and one design review. Read the decision log.
+                      - type: text
+                        element: p
+                        content: Thursday and Friday. Pick a small task with your lead on the task board and see it through to Done.
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Where things live
+                  - type: text
+                    element: p
+                    content: The wiki holds how we work. Projects, tasks and meeting notes are tables, each with its own views in the sidebar.
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 sm:grid-cols-2
+                    children:
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4
+                        children:
+                          - type: link
+                            props:
+                              href: /wiki/onboarding/tools
+                              className: font-medium text-primary underline-offset-2 hover:underline
+                            content: Tools we use
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: What each tool is for, and who sets you up.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card p-4
+                        children:
+                          - type: link
+                            props:
+                              href: /wiki/rituals
+                              className: font-medium text-primary underline-offset-2 hover:underline
+                            content: Team rituals
+                          - type: text
+                            element: p
+                            props:
+                              className: text-sm text-muted-foreground
+                            content: The meetings we keep, and the ones we do not.
+                  # The same block as on Tools we use (config/components/who-to-ask.yaml).
+                  - component: who-to-ask
+                  - type: text
+                    element: h2
+                    props:
+                      className: mt-6 text-xl font-semibold tracking-tight text-foreground
+                    content: Questions
+                  - type: text
+                    element: p
+                    content: 'Ask in the team channel or tell your buddy. If the answer is not written down here, add it once you know it: the next person will thank you.'
+                  # The pages that link to this one, read from the config.
+                  - type: backlinks
+              - type: container
+                element: aside
+                props:
+                  aria-label: On this page
+                  className: hidden w-[200px] flex-none xl:block
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: mb-2 text-xs font-medium text-muted-foreground
+                    content: On this page
+                  - type: toc
+                    props:
+                      sticky: true

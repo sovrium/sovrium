@@ -1,0 +1,169 @@
+# Who may call the API, and how a caller proves who it is.
+#
+# A backend serves the people who install the app, so anyone may open an
+# account: `POST /api/auth/sign-up/email` with an email and a password. A new
+# account gets the `member` role. The first admin comes from
+# `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the first start (see
+# `.env.example`).
+#
+# The callers, and each table says what each may do:
+# - a visitor with no session (`all` in a `permissions` block) reads the
+#   public profiles and nothing else;
+# - a `guest` tried the app with no address; she writes her own notes and
+#   keeps them when she signs up;
+# - a `member` reads and writes their own rows, and the rows of the teams they
+#   belong to;
+# - a `reviewer`, the survey lead, reads every note and writes none, and
+#   opens the operator console read-only;
+# - an `admin` reaches every row, and the operator console.
+#
+# Every way in below that reads a variable stays off until that variable is
+# set: the app starts the same without them, and the sign-in page at /login
+# draws a button only for a way in that is on.
+allowSignUp: true
+defaultRole: member
+loginPage: /login
+landingPath: /notes
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    # Declaring single sign-on below would otherwise ask every new email
+    # account to confirm its address before its first sign-in. Fieldbook
+    # lets people in at once; turn this on when your SMTP server is set.
+    requireEmailVerification: false
+  # A link, or a six-digit code, sent by email signs the person in with no
+  # password. The code flow is on because `emailTemplates.emailOtp` below
+  # writes its message.
+  - type: magicLink
+  # A code texted to the person's phone, through the SMS gateway you run.
+  # The server refuses to start with this strategy and no gateway, so it
+  # ships commented out: set `SMS_GATEWAY_URL` and `SMS_ALLOWED_COUNTRY_CODES`
+  # (the calling codes it may text; any other number is refused before a text
+  # costs you anything), then remove the `#` of the two lines below.
+  # - type: phone
+  #   allowSignUp: true
+  # Social sign-in. GitHub's client id and secret come from
+  # `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`; without them the button
+  # does not show.
+  - type: oauth
+    providers: [github]
+  # Try Fieldbook as a guest, with no address. Signing up from that session
+  # keeps the same account, and the notes the guest wrote stay hers. A guest
+  # account never signed up is removed after 30 days.
+  - type: anonymous
+    role: guest
+    deleteAfter: 30d
+  # Sign in with an Ethereum or a Solana wallet: the person signs a short
+  # message, which the server checks itself. A deployed app sets `BASE_URL`
+  # to its address; without it these routes answer only in a dev session.
+  - type: wallet
+    chains: [ethereum, solana]
+    allowSignUp: true
+
+# Two-step sign-in with an authenticator app. Each person turns it on for
+# herself on /account.
+twoFactor: true
+
+# One session per account: signing in on a second device ends the first. A
+# session left unused for 30 minutes ends too. To refuse a new password that
+# appears in a breach list, set `SOVRIUM_BREACHED_PASSWORDS_FILE` (a list on
+# this machine) or `SOVRIUM_BREACHED_PASSWORDS_RANGE_URL` (a range service)
+# and add `rejectBreachedPasswords: true` to the email strategy above.
+sessions:
+  single: true
+  idleTimeout: 30m
+
+# Single sign-on. Each provider reads its addresses and secrets from the
+# environment, so nothing sensitive sits in this file, and stays off until
+# they are set.
+sso:
+  # Your own OpenID Connect provider (Keycloak, Authentik, Zitadel...).
+  # Replace the issuer with its address; the client id and secret come from
+  # the environment, and without them the button does not show.
+  - id: fieldbook-sso
+    type: oidc
+    label: Continue with Fieldbook SSO
+    oidc:
+      issuer: https://sso.fieldbook.example
+      clientId: $env.FIELDBOOK_OIDC_CLIENT_ID
+      clientSecret: $env.FIELDBOOK_OIDC_CLIENT_SECRET
+    allowSignUp: true
+  # People whose accounts live in an identity service such as Auth0, Clerk or
+  # Firebase sign in through it the same way: it is one more OpenID Connect
+  # provider. Replace the issuer with your tenant's address.
+  - id: auth0
+    type: oidc
+    label: Continue with Auth0
+    oidc:
+      issuer: https://your-tenant.eu.auth0.com/
+      clientId: $env.AUTH0_CLIENT_ID
+      clientSecret: $env.AUTH0_CLIENT_SECRET
+    allowSignUp: true
+  # A client company whose people sign in through its own SAML identity
+  # provider. Replace `entryPoint` with the sign-in address it gives you, and
+  # hand it the metadata at
+  # /api/auth/sso/saml2/sp/metadata?providerId=client-company. Its entity id
+  # and signing certificate come from the environment; without the
+  # certificate the button does not show.
+  - id: client-company
+    type: saml
+    label: Sign in with your company
+    saml:
+      entityId: $env.CLIENT_SAML_ENTITY_ID
+      entryPoint: https://idp.client-company.example/sso
+      cert: $env.CLIENT_SAML_CERT
+    allowSignUp: true
+
+# The emails the server sends, in Fieldbook's words, through the SMTP server
+# named in `SMTP_HOST` (and `SMTP_FROM`, `SMTP_FROM_NAME`).
+emailTemplates:
+  resetPassword:
+    subject: Reset your Fieldbook password
+    text: |
+      Hi $name,
+
+      Someone asked to reset the password of your Fieldbook account. To choose
+      a new one, open this link on the phone you survey with, or any browser:
+      $url
+
+      If it was not you, ignore this email: your password stays as it is.
+  magicLink:
+    subject: Your Fieldbook sign-in link
+    text: |
+      Open this link to sign in to Fieldbook: $url
+
+      It works once and expires in a few minutes.
+  emailOtp:
+    subject: Your Fieldbook sign-in code
+    text: |
+      Your Fieldbook sign-in code is $otp.
+
+      It works once and expires in a few minutes.
+
+# API keys: the credential a script or a server holds. A signed-in person
+# mints one on /account, or with `POST /api/auth/api-key/create`, and every
+# call carries it on the `x-api-key` header. A key acts as the person who
+# minted it, rules included, so a member's key reads that member's notes and
+# no one else's.
+apiKeys: true
+
+roles:
+  - name: admin
+    defaultLanding: /notes
+  - name: member
+    defaultLanding: /notes
+  # The survey lead: reads every note and every profile, writes none.
+  # `dashboardTier: admin-viewer` opens the operator console to her, read
+  # only: she cannot pause or retry a run.
+  - name: reviewer
+    label: Reviewer
+    description: Reads every note of the season and the console, and changes nothing.
+    level: 30
+    dashboardTier: admin-viewer
+    defaultLanding: /notes
+  # A visitor trying the app with no address.
+  - name: guest
+    label: Guest
+    description: Tries Fieldbook with no address; keeps her notes when she signs up.
+    level: 5
+    defaultLanding: /notes

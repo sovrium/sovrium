@@ -20,18 +20,15 @@
  * page-level walk, and nothing else.
  */
 
-import { utcMinuteInstant } from '@/domain/models/app/pages/components/relative-date-filter'
-import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderDateClock } from '@/presentation/render/page/render-clock'
 import { isComponentReferenceNode } from '@/presentation/render/resolve/component-reference'
 import { bindAuthSource, bindAuthSourcesInTree } from './auth-source-binding'
 import { withCallerTableView } from './caller-table-stamp'
 import {
   componentField,
   entryAsComponent,
-  keyOf,
   rewriteComponent,
   tableBindingOf,
-  type ComponentField,
 } from './component-rewrite'
 import { resolveCurrentUserFiltersInTree } from './current-user-filter-pass'
 import { scopeTablesOf } from './current-user-resolver'
@@ -39,20 +36,33 @@ import {
   desugarSystemSourceRef,
   SINGLE_RECORD_NOT_FOUND,
   UNAUTHORIZED,
-  withDataSourceError,
   type DataSourceDb,
   type DataSourceSectionResult,
 } from './data-source-contracts'
 import { checkFieldErrors, resolveByMode } from './data-source-modes'
 import { resolveIslandShortCircuit, stampNestedIslands } from './data-source-rows'
-import { withDrawnList } from './drawn-island-content'
+import { spreadFollowers } from './followed-by-siblings'
+import { isSentinel, resolvePlacedLists, type PageSentinel } from './nested-placements'
 import { drawsOwnRows, resolveRowNestedLists } from './nested-row-lists'
-import { gateNestedInheritedRecord, gateNestedTableBinding } from './nested-table-gates'
-import { denyWhenUnreadable, holdsInheritedRecord, resolveRenderPlan } from './read-plan-gates'
+import {
+  drawnForReader,
+  gateBoundComponents,
+  gateNestedInheritedRecord,
+  withGatedTemplateLists,
+} from './nested-table-gates'
+import {
+  componentRenderPlan,
+  holdsInheritedRecord,
+  validateDataSourcePrereqs,
+  withShareGroups,
+} from './read-plan-gates'
 import { bindRouteParams } from './route-param-binding'
+import { stampRowsForReader } from './row-caller-stamp'
 import { withSsoProviders } from './sso-provider-stamp'
-import { isDroppedWithheld, isWithheldOverUnreadableTable } from './withheld-component'
-import { withWritePermissionGates } from './write-permission-gates'
+import { drawsThroughViewRoute, readsThroughDeclaredView } from './view-route-rows'
+import { isDroppedWithheld } from './withheld-component'
+import { withExportCourtesy, withWritePermissionGates } from './write-permission-gates'
+import type { NestedListBatch } from './nested-list-batch'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type {
@@ -61,40 +71,7 @@ import type {
 } from '@/domain/models/app/components/reference'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
-import type { ReadAccessPlan, TableLike } from '@/domain/models/app/tables/read-access-plan-service'
-
-/** Validates prerequisites: table existence and read permissions. */
-function validateDataSourcePrereqs(
-  component: Component,
-  ctx: {
-    readonly matchedTable: ReturnType<NonNullable<App['tables']>['find']>
-    readonly tableName: string
-    readonly plan: ReadAccessPlan | undefined
-  }
-): Component | undefined {
-  if (!ctx.matchedTable) {
-    return withDataSourceError(component, `Error: table "${ctx.tableName}" not found`)
-  }
-  return denyWhenUnreadable(component, ctx.plan)
-}
-
-/**
- * A grid, or a record component whose island reads its own rows (a board, a
- * calendar, a gallery, a chart, a timeline, a KPI), whose `dataSource.view`
- * names a view of a table that exists.
- */
-/** Whether a binding names a declared view. */
-const declaresView = (binding: ComponentField<'dataSource'> | undefined): boolean =>
-  keyOf(binding, 'view') !== undefined
-
-function readsThroughDeclaredView(component: Component, matchedTable: unknown): boolean {
-  return (
-    matchedTable !== undefined &&
-    declaresView(componentField(component, 'dataSource')) &&
-    (component.type === 'table' ||
-      (component.type !== 'sheet' && isWithheldOverUnreadableTable(component)))
-  )
-}
+import type { TableLike } from '@/domain/models/app/tables/read-access-plan-service'
 
 async function resolveComponent(
   item: Component | SimpleComponentReference | ComponentReference,
@@ -104,6 +81,10 @@ async function resolveComponent(
     readonly session: SessionInfo | undefined
     readonly cookies: Readonly<Record<string, string>> | undefined
     readonly db: DataSourceDb
+    /** The one read a copy of a list nested in each row of another list draws from. */
+    readonly nestedListBatch?: NestedListBatch | undefined
+    /** A copy nested in each row of another component: drawn with the smaller bound. */
+    readonly nestedInRows?: boolean | undefined
   }
 ): Promise<DataSourceSectionResult> {
   const { app, routeParams, session, db } = ctx
@@ -120,7 +101,15 @@ async function resolveComponent(
   // BEFORE the island short-circuit below serialises `dataSource` for the
   // client, which would otherwise hand the island a literal `:group`.
   const bound = bindAuthSource(item as Component, app, session, db.viewerIdentity)
-  const component = bindRouteParams(desugarSystemSourceRef(bound, app), routeParams)
+  // A reader outside the table's export audience copies and prints nothing of it.
+  // A card template's bound components answer the read gate before its island is stamped.
+  const component = withGatedTemplateLists(
+    withExportCourtesy(bindRouteParams(desugarSystemSourceRef(bound, app), routeParams), {
+      app,
+      session,
+    }),
+    { app, session, db }
+  )
   // A layout container carries no binding of its own, but may HOST one: descend
   // to stamp the island props of any data-bound descendant whose island-ness is
   // decided here rather than by its component type (a `list`, above all).
@@ -134,28 +123,17 @@ async function resolveComponent(
   // cross-validation — the island owns the fetch.
   const islandStamped = resolveIslandShortCircuit(component, routeParams, app)
   // A list carries its first page, read for its reader, so it is readable before it mounts.
-  if (islandStamped) return withDrawnList(islandStamped, { app, session, db })
+  if (islandStamped) return drawnForReader(islandStamped, ctx)
 
   const { table: tableName, fields: requestedFields } = tableBindingOf(component)!
   const matchedTable = (app.tables ?? []).find((t) => t.name === tableName)
-  // A component bound to one of its table's VIEWS reads through the view's own
-  // records route, and it is that route's grant — the VIEW's, under which a
-  // public view admits a visitor with no account — that decides what it
-  // serves. The table's read plan is therefore not this binding's gate: asking
-  // it would empty a public view's grid for exactly the reader it exists for.
-  // Nothing is resolved here either; the island owns the fetch.
-  // The page still names only what the view's route serves its reader: the
-  // stamp carries that route's answer (`caller-table-stamp.ts`).
-  if (readsThroughDeclaredView(component, matchedTable)) {
-    // Writes go to the table's records, so the table's write gates are stamped
-    // as on a table-bound grid.
-    const gated = withWritePermissionGates({ component, app, table: matchedTable!, session })
-    return withCallerTableView(gated, ctx)
-  }
-  const plan = resolveRenderPlan({
+  const viewed = resolveThroughView(component, matchedTable, ctx)
+  if (viewed !== undefined) return viewed
+  const plan = componentRenderPlan(component, {
     matchedTable: matchedTable as TableLike | undefined,
     app,
     session,
+    unlockedReadPasswords: db.unlockedReadPasswords,
   })
   const prereqResult = validateDataSourcePrereqs(component, { matchedTable, tableName, plan })
   if (prereqResult) return prereqResult
@@ -181,19 +159,64 @@ async function resolveComponent(
   // system sibling, deliberately: a table binding names a declared table, so
   // "table not found", the read-permission gate and the field check all still
   // apply. Only the per-record resolution is skipped.
-  if (component.type === 'sheet') return withCallerTableView(component, ctx)
+  if (component.type === 'sheet') return withCallerTableView(withShareGroups(component, app), ctx)
 
   // Z-1 / P-6: `$currentUser.*` filters were resolved for the whole tree
   // before this walk began (`resolveCurrentUserFiltersInTree`), so the
   // binding here already carries concrete values.
-  // A list nested in one of the rows just drawn then reads its own records.
-  return resolveRowNestedLists(
-    await resolveByMode({ component, app, table: matchedTable!, session, routeParams, db, plan }),
-    (node) => resolveComponent(node, ctx)
-  )
+  // A list nested in one of the rows just drawn then reads its own records:
+  // its copies, once for every row.
+  // Every other bound component of the rows drawn answers the read gate.
+  return drawnSection({ ...ctx, component, table: matchedTable!, plan })
 }
 
 type ResolveContext = Parameters<typeof resolveComponent>[1]
+
+/**
+ * A component bound to one of its table's VIEWS reads through the view's own
+ * records route, and it is that route's grant — the VIEW's, under which a
+ * public view admits a visitor with no account — that decides what it serves.
+ * The table's read plan is therefore not this binding's gate: asking it would
+ * empty a public view's grid for exactly the reader it exists for. An island
+ * owns its fetch, and the page still names only what the view's route serves
+ * its reader: the stamp carries that route's answer (`caller-table-stamp.ts`).
+ * A section the server draws reads the rows that route serves her, whoever
+ * she is (`view-route-rows.ts`). `undefined` for any other binding.
+ */
+function resolveThroughView(
+  component: Component,
+  matchedTable: NonNullable<App['tables']>[number] | undefined,
+  ctx: ResolveContext
+): Promise<DataSourceSectionResult> | undefined {
+  if (readsThroughDeclaredView(component, matchedTable)) {
+    // Writes go to the table's records, so the table's write gates are stamped
+    // as on a table-bound grid.
+    const { app, session } = ctx
+    const gated = withWritePermissionGates({ component, app, table: matchedTable!, session })
+    return withCallerTableView(gated, ctx)
+  }
+  if (!drawsThroughViewRoute(component, matchedTable)) return undefined
+  return drawnSection({ ...ctx, component, table: matchedTable!, plan: undefined })
+}
+
+/**
+ * A section drawn from its read, each list nested in its rows read for itself
+ * and every other bound component of its rows answering the read gate, then
+ * carrying the table as its reader may see it (`row-caller-stamp.ts`).
+ */
+async function drawnSection(
+  ctx: Parameters<typeof resolveByMode>[0] & ResolveContext
+): Promise<DataSourceSectionResult> {
+  // A list's rows (never one record's) hold copies nested in each row.
+  const nestedInRows = ctx.nestedInRows === true || tableBindingOf(ctx.component)?.mode !== 'single'
+  const drawn = await resolveRowNestedLists(
+    await resolveByMode(ctx),
+    (node, batch) => resolveComponent(node, { ...ctx, nestedListBatch: batch, nestedInRows }),
+    ctx.app,
+    (nodes) => gateBoundComponents(nodes, ctx)
+  )
+  return stampRowsForReader(drawn, ctx)
+}
 
 /**
  * A record-bound (`mode: 'single'`) component resolves the SAME wherever it is
@@ -237,11 +260,6 @@ function isResolvedHere(node: Component, routeParams: Readonly<Record<string, st
 
 type NestedChild = Component | ComponentReference | string
 type NestedResult = DataSourceSectionResult | string
-type PageSentinel = typeof UNAUTHORIZED | typeof SINGLE_RECORD_NOT_FOUND
-
-const isSentinel = (value: unknown): value is PageSentinel =>
-  value === UNAUTHORIZED || value === SINGLE_RECORD_NOT_FOUND
-
 /** One nested child: descend a container, resolve a record, gate a grid. */
 async function resolveNestedChild(child: NestedChild, ctx: ResolveContext): Promise<NestedResult> {
   if (typeof child === 'string' || isComponentReferenceNode(child)) return child
@@ -253,7 +271,8 @@ async function resolveNestedChild(child: NestedChild, ctx: ResolveContext): Prom
   // with the raw `$record.` text. The one predicate a row's nested list answers to.
   if (drawsOwnRows(node)) return resolveComponent(node, ctx)
   if (holdsInheritedRecord(node)) return gateNestedInheritedRecord(node, ctx)
-  return withCallerTableView(gateNestedTableBinding(node, ctx), ctx)
+  // A list is drawn for its reader at any depth, as it is at the top of the page.
+  return drawnForReader(node, ctx)
 }
 
 /**
@@ -268,44 +287,14 @@ async function resolveNestedList(
   const sentinel = resolved.find(isSentinel)
   if (sentinel !== undefined) return sentinel
   if (!resolved.some((child, index) => child !== children[index])) return children
-  return resolved.filter((child) => !isDroppedWithheld(child))
-}
-
-/**
- * The same walk over every `responsive.<bp>.children`. A breakpoint's children
- * are drawn server-side like the node's own (and reference expansion already
- * inlines templates there), so a grid placed in one must answer the same gates
- * as the grid written in `children`.
- */
-async function resolveNestedResponsive(
-  host: Component,
-  ctx: ResolveContext
-): Promise<DataSourceSectionResult> {
-  const responsive = componentField(host, 'responsive')
-  if (typeof responsive !== 'object' || responsive === null) return host
-  const entries: readonly (readonly [string, unknown])[] = Object.entries(responsive)
-  const variants = await Promise.all(
-    entries.map(async ([, variant]) => {
-      const { children } = (variant ?? {}) as { readonly children?: unknown }
-      if (!Array.isArray(children) || children.length === 0) return variant
-      const resolved = await resolveNestedList(children as readonly NestedChild[], ctx)
-      if (isSentinel(resolved)) return resolved
-      return resolved === children
-        ? variant
-        : { ...(variant as Record<string, unknown>), children: resolved }
-    })
-  )
-  const sentinel = variants.find(isSentinel)
-  if (sentinel !== undefined) return sentinel
-  if (variants.every((variant, index) => variant === entries[index]?.[1])) return host
-  const next = Object.fromEntries(entries.map(([breakpoint], i) => [breakpoint, variants[i]]))
-  return rewriteComponent(host, { responsive: next })
+  return spreadFollowers(resolved.filter((child) => !isDroppedWithheld(child)))
 }
 
 /**
  * A node with no binding of its own. An edit form is stamped with the table it
  * writes to, as its reader may see it, wherever it sits — its controls are
- * drawn from that answer (`updateFieldDefsForReader`).
+ * drawn from that answer (`updateFieldDefsForReader`). Its children, each slot
+ * its type declares (a card's `footer`) and each breakpoint are walked alike.
  */
 async function resolveNestedSingleRecords(
   unbound: Component,
@@ -319,7 +308,9 @@ async function resolveNestedSingleRecords(
   const own = children && children.length > 0 ? await resolveNestedList(children, ctx) : children
   if (isSentinel(own)) return own
   const withOwn = own === children ? host : rewriteComponent(host, { children: own })
-  return resolveNestedResponsive(withOwn, ctx)
+  return resolvePlacedLists(withOwn, (entries) =>
+    resolveNestedList(entries as readonly NestedChild[], ctx)
+  )
 }
 
 /**
@@ -351,7 +342,8 @@ export async function resolvePageDataSources(
   const components = await resolveCurrentUserFiltersInTree(page.components, {
     // Relative date tokens in a filter name a day or an instant of THIS request.
     // `SOVRIUM_DEV_CLOCK` pins it on a development server.
-    now: utcMinuteInstant(renderNow()),
+    clock: renderDateClock(),
+    tables: app.tables,
     session: ctx.session,
     cookies: ctx.cookies,
     db: ctx.db,
@@ -379,9 +371,11 @@ export async function resolvePageDataSources(
 
   return {
     ...page,
-    components: resolvedComponents.filter(
-      (s): s is Component | SimpleComponentReference | ComponentReference =>
-        s !== SINGLE_RECORD_NOT_FOUND && s !== UNAUTHORIZED && !isDroppedWithheld(s)
+    components: spreadFollowers(
+      resolvedComponents.filter(
+        (s): s is Component | SimpleComponentReference | ComponentReference =>
+          s !== SINGLE_RECORD_NOT_FOUND && s !== UNAUTHORIZED && !isDroppedWithheld(s)
+      )
     ),
   }
 }

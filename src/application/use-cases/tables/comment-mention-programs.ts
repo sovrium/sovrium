@@ -6,7 +6,8 @@
  */
 
 /**
- * Who a comment on one record can mention: the people who can READ that record.
+ * Who a comment on one record can mention: the people who can READ that record
+ * and its comments (`permissions.readComments`, `readsComments`).
  *
  * One rule, three readers of it — the composer's `@` picker (who is offered),
  * the create path (which mentions survive to the comment trigger) and every
@@ -16,7 +17,8 @@
  * "Can read the record" is the same three gates a direct read of the record
  * applies to that person, evaluated FOR them rather than for the caller:
  *
- *  1. **table read** — `hasReadPermissionForRoles` over their role and, only
+ *  1. **table read** — `readsComments` (the table's read grant, then its
+ *     comment readers) over their role and, only
  *     when the role alone is refused, their groups (when the app declares any)
  *     and — on a table with a row-level rule — their `user_access` roles, the
  *     same overlay the records API's guard counts;
@@ -37,12 +39,16 @@ import { AuthRepository } from '@/application/ports/repositories/auth/auth-repos
 import { UserDirectoryRepository } from '@/application/ports/repositories/auth/user-directory-repository'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
 import { findUserEmailsByIds } from '@/application/use-cases/auth/find-user-email'
-import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
+import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { extractMentionIds } from '@/domain/models/app/tables/comment-mention-markup-service'
-import { rulesNameCurrentUser } from '@/domain/models/app/tables/row-level-evaluator-service'
+import { readsComments } from '@/domain/models/app/tables/comment-readers-service'
+import {
+  rulesNameAttributes,
+  rulesNameCurrentUser,
+} from '@/domain/models/app/tables/row-level-evaluator-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { emptyRowMayClose } from '@/domain/models/app/tables/row-read-admission-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
@@ -133,7 +139,7 @@ const selectTableReaders = (
   Effect.gen(function* () {
     const { app, table } = scope
     const byRole = (user: UserDirectoryEntry): boolean =>
-      hasReadPermissionForRoles(table, [roleOf(user.id)], app)
+      readsComments(table, [roleOf(user.id)], app)
     const refused = people.filter((user) => !byRole(user)).map((user) => user.id)
     const groups = yield* groupsOf(app, refused)
     const accessRoles = yield* accessRolesOf(table, refused)
@@ -141,7 +147,7 @@ const selectTableReaders = (
       const extras = accessRoles.get(userId) ?? []
       const memberships = groups.get(userId) ?? []
       if (memberships.length === 0 && extras.length === 0) return false
-      return hasReadPermissionForRoles(
+      return readsComments(
         table,
         [...buildEffectiveRoles(roleOf(userId), memberships), ...extras],
         app
@@ -206,14 +212,35 @@ const selectRowReaders = (
       })),
       rlp
     )
+    const values = yield* attributesForRules(rlp, restricted)
     // Judged as the records API reads the row (SQLite `1`/`0` read as booleans).
     const row = readStoredValues(scope.table, record)
     return readers.filter((user) => {
-      const context = contexts.get(user.id)
+      const known = contexts.get(user.id)
+      const context =
+        known && values.has(user.id) ? { ...known, attributes: values.get(user.id) } : known
       // An unrestricted role passes, as it does on the records API.
       return context === undefined || rowPassesRule(rlp, 'read', row, context)
     })
   })
+
+/**
+ * Each reader's account values (`auth.attributes`), when a rule of the table
+ * reads one: a mention reaches a person as a row rule reads her, values
+ * included. Empty when no rule reads any.
+ */
+const attributesForRules = (
+  rlp: Parameters<typeof rulesNameAttributes>[0],
+  readers: readonly UserDirectoryEntry[]
+): Effect.Effect<ReadonlyMap<string, Readonly<Record<string, unknown>>>, never, AuthRepository> =>
+  Effect.map(
+    Effect.forEach(
+      rulesNameAttributes(rlp) ? readers : [],
+      (user) => Effect.map(findUserAttributesById(user.id), (values) => [user.id, values] as const),
+      { concurrency: 8 }
+    ),
+    (entries) => new Map(entries)
+  )
 
 /**
  * The address of each of `userIds`, read in ONE query — and not read at all
@@ -247,8 +274,11 @@ export const selectRecordReaders = (
     // An app with no `auth` block is the full-access model: everyone reads.
     if (scope.app.auth === undefined || people.length === 0) return people
 
-    const roles = yield* getUserRoles(people.map((user) => user.id))
-    const roleOf = (userId: string): string => toGrantingRole(roles.get(userId), scope.app)
+    const roles = yield* getUserRoles(
+      people.map((user) => user.id),
+      scope.app
+    )
+    const roleOf = (userId: string): string => roles.get(userId) ?? NO_GRANT_ROLE
     const tableReaders = yield* selectTableReaders(scope, people, roleOf)
     const listed = yield* selectListedReaders(scope, tableReaders, roleOf)
     if (scope.table.rowLevelPermissions?.read?.when === undefined) return listed

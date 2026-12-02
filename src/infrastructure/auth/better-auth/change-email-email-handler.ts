@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { knownMailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { withTokenOnce } from '../../email/auth-link-emails'
 import { changeEmailEmail, type ChangeEmailStep } from '../../email/change-email-emails'
 import { sendEmail } from '../../email/email-service'
@@ -109,6 +110,7 @@ const withChangeEmailVerification =
 /** What {@link changeEmailMailers} reads of the app. */
 interface ChangeEmailApp {
   readonly name?: string
+  readonly displayName?: string
   readonly languages?: Languages
 }
 
@@ -129,7 +131,7 @@ export const changeEmailMailers = (
   readonly verification: VerificationSender
 } => {
   const mailer: ChangeEmailMailer = {
-    appName: app?.name,
+    appName: knownMailDisplayNameOf(app),
     send,
     wordsFor: (stored) => recipientEmailWords(app?.languages, stored),
   }

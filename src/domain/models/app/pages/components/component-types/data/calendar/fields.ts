@@ -30,6 +30,23 @@ export const calendarFields = {
   endDateField: Schema.optional(
     Schema.String.annotate({ description: 'End date field for multi-day calendar events' })
   ),
+  /**
+   * A checkbox field saying an event lasts the whole day.
+   *
+   * A table mirrored from another calendar stores every event as a start and
+   * an end with a time, and says separately whether it lasts all day: no
+   * single rule could read that off the times, so the table names the field.
+   * A record whose checkbox is ticked is drawn in the all-day row, from the
+   * start's day to the end's day (an end at midnight is not a day of its own);
+   * an unticked one keeps its time. A `date` dateField is all-day already.
+   */
+  allDayField: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'A checkbox field that draws a ticked event in the all-day row, from its start day to its end day.',
+      examples: ['all_day'],
+    })
+  ),
   defaultView: Schema.optional(CalendarViewSchema),
   labelField: Schema.optional(
     Schema.String.annotate({ description: 'Field to use as event label on calendar' })

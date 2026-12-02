@@ -152,6 +152,7 @@ function EditForm({
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         onClick={() => onSave(composer.encode())}
         disabled={isSaving || value.trim().length === 0}
         className={PRIMARY_BUTTON}
@@ -161,6 +162,7 @@ function EditForm({
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         onClick={onCancel}
         className={SECONDARY_BUTTON}
       >
@@ -199,6 +201,7 @@ function DeleteConfirm({
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           onClick={onConfirm}
           disabled={isDeleting}
           className={DESTRUCTIVE_BUTTON}
@@ -208,6 +211,7 @@ function DeleteConfirm({
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           onClick={onCancel}
           className={SECONDARY_BUTTON}
         >

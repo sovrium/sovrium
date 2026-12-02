@@ -5,17 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useEffect } from 'react'
 import { useRefetchChannel } from '../../hooks/use-realtime-subscription'
-import { subscribe as subscribeIslandEvent } from '../../runtime/event-bus'
 
 interface RefreshChannelsParams {
-  /**
-   * Bound DB table name, or undefined for a system source. Gates the
-   * crud-success channel: a system-source grid observes its rows through an
-   * endpoint and mutates nothing, so there is no write to hear about.
-   */
-  readonly table: string | undefined
   /** Component id (`props.id`) a sibling action names when it asks for a re-read. */
   readonly sourceId: string | undefined
   /**
@@ -25,49 +17,23 @@ interface RefreshChannelsParams {
    */
   readonly endpoint?: string | undefined
   readonly onRefresh: () => void
-  /**
-   * A record of this grid's table deleted elsewhere — a record sheet's
-   * footer, say: the row leaves at once and the grid re-reads once, as after a
-   * row action's delete. Absent, a delete re-reads like any other write.
-   */
-  readonly onRowDeleted?: ((recordId: string) => void) | undefined
 }
 
 /**
- * The two out-of-band channels that ask this grid to re-read, keyed on
- * different things on purpose.
+ * The out-of-band channel that asks this grid to re-read: an engine write
+ * whose answer says nothing of what it changed (`sovrium:refetch`), which
+ * names this grid by its COMPONENT id or its endpoint, so it composes with a system-source binding too, where
+ * there is no table to name.
  *
- * **`sovrium:crud-success`** (PG-04 / [internal ref]) is fired by a
- * sibling crud-form — a quick-edit drawer, say — after a successful mutation,
- * and is matched by TABLE NAME so that unrelated grids on the same page do not
- * refetch. The match is case-insensitive, forgiving casing drift between the
- * schema and the runtime payload.
- *
- * **`sovrium:refetch`** ([internal ref]-…-ACTION-EFFECTS) is fired by a
- * sibling fetch action's `onSuccess.refetch`, which names this grid by its
- * COMPONENT id. Keying on the id rather than a table is what lets it compose
- * with a system-source binding too, where there is no table to name — the
- * refresh invalidates whichever query backs the grid.
+ * A write made elsewhere on the page — a quick-edit drawer's
+ * `sovrium:crud-success` included, which is an alias of it — reaches the grid
+ * through the page's write entry point (`runtime/apply-write.ts`), from what
+ * its query declared it reads; the grid no longer listens for it here.
  */
 export function useGridRefreshChannels({
-  table,
   sourceId,
   endpoint,
   onRefresh,
-  onRowDeleted,
 }: RefreshChannelsParams): void {
-  useEffect(() => {
-    if (!table) return undefined
-    const targetTable = table.toLowerCase()
-    return subscribeIslandEvent('sovrium:crud-success', (detail) => {
-      if (detail.table.toLowerCase() !== targetTable) return
-      if (detail.operation === 'delete' && detail.recordId !== undefined && onRowDeleted) {
-        onRowDeleted(detail.recordId)
-        return
-      }
-      onRefresh()
-    })
-  }, [table, onRefresh, onRowDeleted])
-
   useRefetchChannel(sourceId, endpoint, onRefresh)
 }

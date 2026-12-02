@@ -7,6 +7,12 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
+  inlineStepsOf,
+  stepWalkerOf,
+  type StepOwner,
+  type StepWalker,
+} from '@/domain/models/app/automations/reachable-steps-service'
+import {
   SOVRIUM_SELF_SEED_VAR,
   parseSovriumSelfSeed,
   selfSeedGateAllows,
@@ -26,40 +32,52 @@ import type { App } from '@/domain/models/app'
  * every night. That is why the step's `mode` is literal: it is read here,
  * before any run exists.
  *
- * "Holds" means at any depth: the automation's own steps, and the steps nested
- * in a `path` branch (`props.paths[].actions`) or a `loop` (`props.actions`).
+ * "Holds" means every step the automation can run (`reachable-steps-service`):
+ * its own steps at any depth (a `path` branch, a `loop` body), and the steps
+ * it reaches through an action template or a call to another automation, so
+ * moving the step into a template or a called automation changes nothing.
  */
 
-/** The mode of every `app/seed` step reachable from `value`; only step-nesting keys are followed. */
-const seedModesIn = (value: unknown): readonly string[] => {
-  if (Array.isArray(value)) return value.flatMap(seedModesIn)
-  if (!isRecord(value)) return []
-  const props = isRecord(value['props']) ? value['props'] : {}
-  const self =
-    value['type'] === 'app' && value['operator'] === 'seed' ? [String(props['mode'] ?? '')] : []
-  const nested = [value['actions'], value['paths'], props['actions'], props['paths']].flatMap(
-    seedModesIn
-  )
-  return [...self, ...nested]
+/** One `app/seed` step an automation can run: its mode, and what it is reached through. */
+interface SeedStep {
+  readonly mode: string
+  readonly through: readonly StepOwner[]
 }
 
+const isSeedStep = (step: Readonly<Record<string, unknown>>): boolean =>
+  step['type'] === 'app' && step['operator'] === 'seed'
+
+const seedStepsOf = (walker: StepWalker, automation: unknown): readonly SeedStep[] =>
+  isRecord(automation)
+    ? walker
+        .fromAutomation(automation)
+        .filter(({ step }) => isSeedStep(step))
+        .map(({ step, through }) => {
+          const props = isRecord(step['props']) ? step['props'] : {}
+          return { mode: String(props['mode'] ?? ''), through }
+        })
+    : []
+
 /**
- * The modes of the `app/seed` steps an automation holds, at any depth, in the
- * order they appear; empty when it holds none.
+ * The modes of the `app/seed` steps an automation of `app` can run, through
+ * templates and calls too, in the order they are reached; empty when it runs
+ * none.
  */
-export const appSeedModesOf = (automation: unknown): readonly string[] =>
-  isRecord(automation) ? seedModesIn(automation['actions']) : []
+export const appSeedModesOf = (app: unknown, automation: unknown): readonly string[] =>
+  seedStepsOf(stepWalkerOf(app), automation).map((step) => step.mode)
 
 /** An automation the server does not schedule, and the modes the switch refused. */
 export interface WithheldSelfSeedAutomation {
   readonly automation: string
   readonly refusedModes: readonly string[]
+  /** The template or automation the first refused step is reached through, when it is not the automation's own. */
+  readonly through?: StepOwner
 }
 
 /**
  * The one line the server prints at boot for an automation it does not
  * schedule. It names the automation and the variable, and says what would
- * schedule it.
+ * schedule it. It names no other automation, so each line is about one.
  */
 export const selfSeedBootNotice = (
   withheld: WithheldSelfSeedAutomation,
@@ -70,8 +88,14 @@ export const selfSeedBootNotice = (
     gate === 'off'
       ? `${SOVRIUM_SELF_SEED_VAR} is not set on this host`
       : `${SOVRIUM_SELF_SEED_VAR} allows only 'if-empty' and 'upsert' unless it is set to reset`
+  const through =
+    withheld.through === undefined
+      ? ''
+      : withheld.through.kind === 'template'
+        ? ' (reached through an action template)'
+        : ' (reached through a called automation)'
   return (
-    `Automation '${withheld.automation}' is not scheduled: its app/seed step asks for mode ${modes}, ` +
+    `Automation '${withheld.automation}' is not scheduled: its app/seed step${through} asks for mode ${modes}, ` +
     `and ${reason}.`
   )
 }
@@ -86,16 +110,26 @@ export const withholdSelfSeedAutomations = <T extends App>(
   gate: SelfSeedGate
 ): { readonly app: T; readonly withheld: readonly WithheldSelfSeedAutomation[] } => {
   const automations = app.automations ?? []
-  const verdicts = automations.map((automation) => ({
-    automation,
-    refusedModes: appSeedModesOf(automation).filter((mode) => !selfSeedGateAllows(gate, mode)),
-  }))
+  // An app declaring no app/seed step anywhere pays no walk.
+  const written = [automations.map((a) => a.actions), (app.actions ?? []).map((t) => t.action)]
+  if (!inlineStepsOf(written).some(isSeedStep)) return { app, withheld: [] }
+  const walker = stepWalkerOf(app)
+  const verdicts = automations.map((automation) => {
+    const refused = seedStepsOf(walker, automation).filter(
+      (step) => !selfSeedGateAllows(gate, step.mode)
+    )
+    return { automation, refused, refusedModes: refused.map((step) => step.mode) }
+  })
   const withheld = verdicts
     .filter((verdict) => verdict.refusedModes.length > 0)
-    .map((verdict) => ({
-      automation: verdict.automation.name,
-      refusedModes: [...new Set(verdict.refusedModes)],
-    }))
+    .map((verdict): WithheldSelfSeedAutomation => {
+      const through = verdict.refused[0]?.through.at(0)
+      return {
+        automation: verdict.automation.name,
+        refusedModes: [...new Set(verdict.refusedModes)],
+        ...(through === undefined ? {} : { through }),
+      }
+    })
   if (withheld.length === 0) return { app, withheld }
   const kept = verdicts
     .filter((verdict) => verdict.refusedModes.length === 0)

@@ -18,6 +18,7 @@
 
 import { Effect, Layer } from 'effect'
 import { RetentionSweepError, RetentionSweeps } from '@/application/ports/services/retention-sweeps'
+import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
 import { resolvePurgeTableAuthorship } from './account-purge-authorship'
 import { purgeDueAccounts } from './account-purge-sweep'
 import { purgeExpiredActivityLogs } from './activity-log-retention'
@@ -53,12 +54,18 @@ export const RetentionSweepsLive = Layer.effect(
       // not assumed to be the literal `created_by`: a `{ name: 'author',
       // type: 'created-by' }` field is valid config, and matching by literal name
       // would delete nothing while still counting the account as erased.
-      purgeDueAccounts: (app) =>
+      purgeDueAccounts: (app, eraseElsewhere) =>
         sweep('account erasure', () =>
           purgeDueAccounts(
             database,
-            (app.tables ?? []).map((table) => resolvePurgeTableAuthorship(app.tables, table.name)),
-            app
+            // The engine's own tables: an outside table's rows are erased through its source.
+            withOwnTablesOnly(app).tables?.map((table) =>
+              resolvePurgeTableAuthorship(app.tables, table.name)
+            ) ?? [],
+            app,
+            eraseElsewhere === undefined
+              ? undefined
+              : { eraseElsewhere: (userId) => Effect.runPromise(eraseElsewhere(userId)) }
           )
         ),
     })

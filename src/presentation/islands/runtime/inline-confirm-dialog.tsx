@@ -79,6 +79,8 @@ export function InlineConfirmDialog({
       <span className="text-foreground-subtle text-sm">{prompt}</span>
       <button
         type="button"
+        data-slot="button"
+        data-size="sm"
         aria-label={cancelLabel}
         className={CANCEL_BUTTON_CLASS}
         onClick={onCancel}
@@ -87,6 +89,8 @@ export function InlineConfirmDialog({
       </button>
       <button
         type="button"
+        data-slot="button"
+        data-size="sm"
         data-action-type={confirmDataActionType}
         className={CONFIRM_BUTTON_CLASS}
         onClick={() => {
@@ -106,13 +110,13 @@ export function InlineConfirmDialog({
 
 const OBJECT_CONTAINER_CLASS = 'border-border bg-card flex flex-col gap-2 rounded-md border p-3'
 const OBJECT_CONFIRM_BUTTON_CLASS =
-  'bg-error-bg text-error-fg rounded-md px-3 py-1 text-md font-medium transition-opacity hover:opacity-90 disabled:opacity-50'
+  'bg-error-bg text-error-fg rounded-md px-3 py-1 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50'
 /** The verb of a confirm whose action cannot be undone: the one solid red fill. */
 const OBJECT_IRREVERSIBLE_BUTTON_CLASS =
-  'bg-destructive text-destructive-foreground rounded-md px-3 py-1 text-md font-medium transition-opacity hover:opacity-90 disabled:opacity-50'
+  'bg-destructive text-destructive-foreground rounded-md px-3 py-1 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50'
 const OBJECT_CANCEL_BUTTON_CLASS =
-  'border-border text-foreground-subtle hover:bg-muted rounded-md border px-3 py-1 text-md transition-colors'
-const OBJECT_INPUT_CLASS = 'border-border rounded border px-2 py-1 text-md'
+  'border-border text-foreground-subtle hover:bg-muted rounded-md border px-3 py-1 text-sm transition-colors'
+const OBJECT_INPUT_CLASS = 'border-border rounded border px-2 py-1 text-sm'
 
 /** The verb's weight: the solid fill for an action that cannot be undone, the tint otherwise. */
 const objectConfirmButtonClass = (config: ConfirmObject): string =>
@@ -181,7 +185,7 @@ export function ObjectConfirmDialog({
       aria-label={texts.title}
       className={OBJECT_CONTAINER_CLASS}
     >
-      <strong className="text-foreground text-md">{texts.title}</strong>
+      <strong className="text-foreground text-sm">{texts.title}</strong>
       <span className="text-foreground-subtle text-sm">{texts.message}</span>
       {config.input && (
         <input

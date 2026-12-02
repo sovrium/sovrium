@@ -36,13 +36,13 @@ export const settingsTitle = (title: string, sentence: string): BlockNode => ({
     {
       type: 'text',
       element: 'h1',
-      props: { className: 'text-2xl font-semibold tracking-tight text-foreground' },
+      props: { className: 'text-xl font-semibold tracking-tight text-foreground md:text-2xl' },
       content: title,
     },
     {
       type: 'text',
       element: 'p',
-      props: { className: 'text-md text-muted-foreground' },
+      props: { className: 'text-sm text-muted-foreground' },
       content: sentence,
     },
   ],
@@ -76,7 +76,7 @@ export const settingsGroup = (
             {
               type: 'text',
               element: 'p',
-              props: { className: 'text-md text-muted-foreground' },
+              props: { className: 'text-sm text-muted-foreground' },
               content: help,
             },
           ],
@@ -116,7 +116,7 @@ export const settingsRow = (
         {
           type: 'text',
           element: 'p',
-          props: { className: 'text-md font-medium text-foreground' },
+          props: { className: 'text-sm font-medium text-foreground' },
           content: label,
         },
         ...(help === ''

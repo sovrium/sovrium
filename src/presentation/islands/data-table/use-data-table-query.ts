@@ -5,12 +5,28 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 import { resolveRefetchInterval } from '../hooks/use-realtime-subscription'
+import { tableReads, usePlannedQuery, type PlannedReads } from '../runtime/planned-query'
+import { readAhead, readAheadStaleTime } from '../runtime/read-ahead'
 import { retryFaultsOnly } from '../runtime/read-failure'
-import { buildFilterParam, buildDataSourceSortParam, runDataTableFetch } from './data-table-fetch'
+import { hasPageData, readKeyOfAddress, seededQueryOptions } from '../runtime/seed-page-data'
+import {
+  buildFilterParam,
+  buildDataSourceSortParam,
+  recordsQueryOf,
+  recordsReadAddress,
+  runDataTableFetch,
+  tablePageOf,
+} from './data-table-fetch'
 import { groupPathKey } from './group-order'
+import {
+  readModelPageAddress,
+  readModelPageOf,
+  readsReadModel,
+  runReadModelFetch,
+} from './read-model-table-fetch'
 import type { DataTableFetchResult, GroupCount, ResolvedQuery } from './data-table-fetch'
 import type { SummaryAggregations } from './summary-aggregate'
 import type {
@@ -106,6 +122,8 @@ interface UseDataTableQueryParams {
   readonly labelsParam?: string
   /** The language translatable fields read in (`?lang=`): the console's default, a page's own. */
   readonly langParam?: string
+  /** The fields the grid draws (`?fields=`), stamped by the server: every read asks them alone. */
+  readonly fieldsParam?: string
   /**
    * The grid loads page by page (`pagination.style: loadMore`): each response
    * says whether a further page exists, as the `nextCursor` a cursor feed
@@ -123,14 +141,8 @@ interface UseDataTableQueryParams {
   /** Optional schema-driven default sort (server-side, used when user has no sort applied) */
   readonly dataSourceSort?: readonly DataSort[]
   /**
-   * Data refresh strategy. When `'poll'`, the query re-fetches on a fixed
-   * interval (see `pollIntervalMs`). Any other value (or undefined) disables
-   * automatic refresh.
-   */
-  readonly refreshMode?: 'none' | 'poll' | 'realtime'
-  /**
-   * Poll interval in milliseconds (only honored when `refreshMode` is
-   * `'poll'`). Defaults to 30000 (30s) when polling and unspecified.
+   * A `system` read's poll interval in milliseconds: the query re-reads the
+   * endpoint on it. Absent, the grid reads once and follows its table instead.
    */
   readonly pollIntervalMs?: number
   /**
@@ -138,6 +150,10 @@ interface UseDataTableQueryParams {
    * table-wide read now would be one it throws away. Defaults to reading.
    */
   readonly enabled?: boolean
+  /** The other tables the grid's rows show values of (linked labels, lookups, rollups). */
+  readonly reads?: readonly string[] | undefined
+  /** The key of the first read the page data plan answers (`island-props.ts`). */
+  readonly plannedRead?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +201,8 @@ function buildQueryKey(q: ResolvedQuery, sortParam: string | undefined): readonl
         q.groupByParam,
         q.labelsParam,
         q.langParam,
+        // Named, so what reads a key for its question (`asksBy`) leaves the drawn fields out.
+        q.fieldsParam === undefined ? undefined : { fields: q.fieldsParam },
         // A load-more grid's answer carries a `nextCursor` a numbered grid's
         // does not, and the page's islands share one cache.
         q.loadMore,
@@ -257,24 +275,100 @@ function resolveQuery(params: UseDataTableQueryParams): ResolvedQuery {
     groupByParam: params.groupByParam,
     labelsParam: params.labelsParam,
     langParam: params.langParam,
+    fieldsParam: params.fieldsParam,
     loadMore: params.loadMore,
     ...(params.offset !== undefined && { offset: params.offset }),
   }
 }
 
+/**
+ * What a grid's read depends on: its table's rows, by id; a system source what
+ * its answer names. A view or a search term asks by fields its key does not name.
+ */
+const gridReads = (params: UseDataTableQueryParams, resolved: ResolvedQuery): PlannedReads =>
+  resolved.system
+    ? { reads: 'answer', class: 'rows' }
+    : {
+        reads: tableReads(params.table, params.reads),
+        class: 'rows',
+        rows: {
+          table: params.table,
+          opaque: Boolean(resolved.view ?? resolved.globalFilter),
+          // No filter, search, view or shared filter, in the table's own order.
+          plain:
+            resolved.view === undefined &&
+            !resolved.globalFilter &&
+            resolved.filterParam === undefined &&
+            resolved.sortParam === undefined &&
+            Object.keys(resolved.sharedFilterParams ?? {}).length === 0,
+        },
+      }
+
+/**
+ * Whether this read is the grid's planned first page while the page carries a
+ * data block: the block left it out (over its ceiling, or failed), so it goes
+ * in the page's one batch with the others left out.
+ */
+const readsPlannedKey = (planned: string | undefined, address: string | undefined): boolean =>
+  planned !== undefined &&
+  address !== undefined &&
+  readKeyOfAddress(address) === planned &&
+  hasPageData()
+
+/**
+ * Read the page after the one shown, at the same filter, sort and size, once:
+ * a numbered DB-table grid with a page left to turn to. Nothing past the last
+ * page, nothing for a system source or a grid that loads page by page.
+ */
+function useReadNextPage(
+  params: UseDataTableQueryParams,
+  resolved: ResolvedQuery,
+  total: number | undefined
+): () => void {
+  const client = useQueryClient()
+  const { pageIndex, pageSize } = params.pagination
+  const last = total === undefined || (pageIndex + 1) * pageSize >= total
+  const key = JSON.stringify(buildQueryKey(resolved, resolved.sortParam))
+  return useCallback(() => {
+    if (last || resolved.system || resolved.loadMore === true) return
+    const next = { ...resolved, pagination: { pageIndex: pageIndex + 1, pageSize } }
+    readAhead(client, {
+      queryKey: buildQueryKey(next, next.sortParam),
+      queryFn: (headers) => runDataTableFetch(next, headers),
+      meta: gridReads(params, next),
+    })
+    // `key` names every input of `resolved`: the page shown and the question asked.
+  }, [client, key, last])
+}
+
 export function useDataTableQuery(params: UseDataTableQueryParams) {
-  const { refreshMode, pollIntervalMs } = params
+  const { pollIntervalMs } = params
   const resolved = resolveQuery(params)
   const { sortParam } = resolved
   const queryKey = buildQueryKey(resolved, sortParam)
-  // The grid keeps polling on the realtime fallback even while its feed is
-  // connected: that is what reconciles a write the change feed never sees.
-  const refetchInterval = resolveRefetchInterval(refreshMode, pollIntervalMs)
+  const refetchInterval = resolveRefetchInterval(pollIntervalMs)
+  const address = recordsReadAddress(resolved)
+  // A grid over a read model starts from the page too, under its own read's key.
+  const readModelAddress =
+    resolved.system && readsReadModel(resolved.system)
+      ? readModelPageAddress(resolved, resolved.system)
+      : undefined
 
-  const result = useQuery({
+  const result = usePlannedQuery({
     queryKey,
+    meta: gridReads(params, resolved),
     enabled: params.enabled !== false,
     refetchInterval,
+    // A page read ahead is fresh for its turn: turning to it sends no request.
+    staleTime: readAheadStaleTime,
+    // The page's data block answers the grid's first page when the plan did.
+    ...seededQueryOptions(
+      params.enabled === false ? undefined : (address ?? readModelAddress),
+      readModelAddress === undefined
+        ? (body: unknown) => tablePageOf(body, recordsQueryOf(resolved))
+        : readModelPageOf(resolved, resolved.system!),
+      readAheadStaleTime
+    ),
     // Sorting, paging and searching all re-key this query, and a new key has no
     // cached entry — so without this the rows the operator was reading are
     // dropped the instant they click, and replaced by skeletons, before the
@@ -285,8 +379,14 @@ export function useDataTableQuery(params: UseDataTableQueryParams) {
     // showing data instead of an error in place of itself.
     placeholderData: keepPreviousData,
     retry: retryFaultsOnly,
-    queryFn: (): Promise<DataTableFetchResult> => runDataTableFetch(resolved),
+    queryFn: (): Promise<DataTableFetchResult> =>
+      readModelAddress === undefined
+        ? runDataTableFetch(resolved, undefined, readsPlannedKey(params.plannedRead, address))
+        : runReadModelFetch(resolved, resolved.system!),
   })
 
-  return { ...result, queryKey, ...useGroupStats(result.data?.groups) }
+  // A placeholder's total is the previous question's: nothing is read ahead on it.
+  const total = result.isPlaceholderData ? undefined : result.data?.total
+  const readNextPage = useReadNextPage(params, resolved, total)
+  return { ...result, queryKey, readNextPage, ...useGroupStats(result.data?.groups) }
 }

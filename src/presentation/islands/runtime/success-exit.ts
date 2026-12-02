@@ -18,6 +18,7 @@
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { toAllowedOriginAddress } from '@/domain/kernel/url/redirect-safety'
 import { leavesPage, onThisSite } from './action-outcome'
+import { followAddress } from './follow-address'
 
 /**
  * A `navigate` that is exactly one `$response.<path>` reference: the address the
@@ -26,9 +27,6 @@ import { leavesPage, onThisSite } from './action-outcome'
  * so the always-loaded runtime does not pull the schema module in.
  */
 const LONE_RESPONSE_REFERENCE = /^\$response(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/
-
-/** How long a success waits before it leaves, as an in-app `navigate` does. */
-const LEAVE_DELAY_MS = 500
 
 /** Where a success goes: on this site, to a listed origin, or nowhere because it was refused. */
 export type SuccessExit =
@@ -61,8 +59,8 @@ export function exitLeavesPage(exit: SuccessExit): boolean {
 
 /**
  * The outcome fields of a judged exit: the in-app `navigate`, or a `leave` that
- * sends the whole page to the listed origin after the same short wait, through
- * the canonical web-address check at the sink.
+ * sends the whole page to the listed origin, through
+ * the canonical web-address check at the sink, on the answer.
  */
 export function exitOutcome(exit: Exclude<SuccessExit, 'refused'>): {
   readonly navigate?: string | undefined
@@ -70,5 +68,5 @@ export function exitOutcome(exit: Exclude<SuccessExit, 'refused'>): {
 } {
   const away = toSafeAssetUrl(exit.away)
   if (away === undefined) return { navigate: exit.navigate }
-  return { leave: () => setTimeout(() => window.location.assign(away), LEAVE_DELAY_MS) }
+  return { leave: () => void followAddress(away) }
 }

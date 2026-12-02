@@ -21,7 +21,6 @@ import { useCallback, useId, useState } from 'react'
 import { verdictAttributes, withVerdict } from '@/presentation/design/disabled-reason'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
-import { followAddress } from './follow-address'
 import {
   buttonRequestFailed,
   classifyButtonResponse,
@@ -30,11 +29,20 @@ import {
 import { renderToast } from './toast'
 import type { DisabledVerdict } from '@/presentation/design/disabled-verdict'
 
+/** Follows a navigation address, filled from a record; `newTab` asks for a new tab. */
+export type FollowRecordUrl = (
+  template: string,
+  record: Readonly<Record<string, unknown>> | undefined,
+  newTab?: boolean
+) => unknown
+
 /** The button field's config, carried from the table schema to the client. */
 export interface RecordButtonConfig {
   readonly label: string
-  readonly action: 'url' | 'automation'
+  readonly action: 'url' | 'automation' | 'call'
   readonly url?: string
+  /** The finished `url` is an address its record holds on another site: a new tab. */
+  readonly opensApart?: boolean
   readonly automation?: string
   readonly visibleWhen?: Readonly<Record<string, unknown>>
   /** Why the button is disabled on a record its `disabledWhen` holds for; may read `$record.*`. */
@@ -48,6 +56,15 @@ export interface RecordButtonCoreProps {
   readonly table?: string
   /** Record the button sits on. Absent on a create form, where no record exists yet. */
   readonly recordId?: string
+  /** The record a `url` still naming `$record.*` is filled from, at the press. */
+  readonly record?: Readonly<Record<string, unknown>>
+  /**
+   * The host's navigation: follows the `url` as the config wrote it, filled
+   * from `record` under the one navigation rule, or follows the finished `url`
+   * the server filled under it. Every host hands one over, so no button
+   * follows an address by a rule of its own.
+   */
+  readonly follow: FollowRecordUrl
   /** See `RecordButtonProps.onInvoked`. */
   readonly onInvoked?: () => void
   /** The caption while the automation runs, in the page language; English when absent. */
@@ -76,13 +93,47 @@ export const RECORD_BUTTON_PENDING_CLASS = 'text-primary rounded px-2 py-1 text-
 const invokeUrl = (table: string, recordId: string, fieldName: string): string =>
   `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/buttons/${encodeURIComponent(fieldName)}`
 
+/** The record's call route, which redirects to its room on the operator's video service. */
+const callUrl = (table: string, recordId: string, fieldName: string): string =>
+  `${invokeUrl(table, recordId, fieldName)}/call`
+
 /** The caption while the run is in flight: the host's, else the page's word, else English. */
 const pendingWord = (pendingLabel: string | undefined, strings: ButtonStrings): string =>
   pendingLabel ?? strings?.['action.running'] ?? 'Running…'
 
+/**
+ * A call opens the record's room in a new tab: a link, which the server
+ * answers with a redirect to the operator's video service.
+ */
+function RecordCallLink(props: RecordButtonCoreProps): React.ReactNode {
+  const { config, fieldName, table, recordId, classFor } = props
+  if (!table || !recordId) return null
+  return (
+    <a
+      href={callUrl(table, recordId, fieldName)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={classFor?.(false) ?? RECORD_BUTTON_CLASS}
+      data-button-field={fieldName}
+      data-button-action="call"
+    >
+      {config.label}
+    </a>
+  )
+}
+
 export function RecordButtonCore(props: RecordButtonCoreProps): React.ReactNode {
+  return props.config.action === 'call' ? (
+    <RecordCallLink {...props} />
+  ) : (
+    <RecordActionButton {...props} />
+  )
+}
+
+/** A button that opens a url or runs an automation against its record. */
+function RecordActionButton(props: RecordButtonCoreProps): React.ReactNode {
   const { config, fieldName, table, recordId, onInvoked, classFor, strings } = props
-  const { disabledOnRecord } = props
+  const { disabledOnRecord, record, follow } = props
   const [pending, setPending] = useState(false)
   const reasonId = useId()
 
@@ -90,7 +141,7 @@ export function RecordButtonCore(props: RecordButtonCoreProps): React.ReactNode 
 
   const run = useCallback(() => {
     if (config.action === 'url') {
-      if (config.url) followAddress(config.url)
+      if (config.url) follow(config.url, record, config.opensApart === true)
       return
     }
     if (!table || !recordId || pending) return
@@ -108,7 +159,7 @@ export function RecordButtonCore(props: RecordButtonCoreProps): React.ReactNode 
       .finally(() => {
         setPending(false)
       })
-  }, [config.action, config.url, table, recordId, fieldName, onInvoked, pending, strings])
+  }, [config, record, follow, table, recordId, fieldName, onInvoked, pending, strings])
   // A button the record disables stays focusable and starts nothing.
   const onClick = disabledOnRecord === undefined ? run : undefined
 

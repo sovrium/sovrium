@@ -1,0 +1,302 @@
+title: 'Bramblewood'
+tagline: |
+  A design studio's lead desk: each lead scored, routed and qualified, big projects approved, failures caught.
+intro: |
+  Bramblewood: a small brand and web design studio answering the leads its website sends in,
+  through a contact form that calls a webhook and an enquiry form of its own. Each lead is
+  scored by a code step, handed to Sales, Partnerships or Self-serve by a switch, and
+  qualified or nurtured by a condition. A qualified one gets one scoping task per service it
+  asks for and goes to the studio's CRM; a Studio project of more than 20,000 euros waits for
+  the owner's go first. Nobody has claimed it fifteen minutes later? A sub-workflow chases it.
+  Booked calls are read from the booking page, a won client gets a project folder on the
+  studio's file server, the owner gets the week by email on Mondays, and every failed run is
+  caught and written where the team reads it.
+audience: >-
+  A small team that runs its own workflows on its own server: the account managers who work the
+  leads and their tasks, and the admin who owns the workflows, reads their runs, decides the
+  large projects and brings the old workflows across.
+glance:
+  - '**Tables** (3): leads, tasks, failures'
+  - |-
+    **Pages** (11): overview (`/`), workflows (`/workflows`, admin), run history (`/runs`,
+    admin), approvals (`/approvals`, admin), assistant (`/assistant`), leads (`/leads`), leads
+    board (`/leads/board`), tasks (`/tasks`), failures (`/failures`), account (`/account`),
+    sign-in
+  - '**Forms** (1): enquiry (`/forms/enquiry`, public, two steps)'
+  - '**Automations** (12): in `leads/`, capture-lead, complete-lead, qualify-lead (called), claim-reminder, rescore-lead, push-to-crm, book-discovery-call, poll-bookings, open-project-folders; in `housekeeping/`, weekly-digest, log-failure, failure-to-chat (off until set up)'
+  - '**Connections** (4): slack (from the library), studio-crm, google-calendar (one per person), studio-files (SSH)'
+  - '**Agents** (1): lead-assistant, which reads the leads and their tasks'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Every way a workflow starts here
+    body: |
+      - **A webhook**: capture-lead (the contact form, bearer `LEADS_WEBHOOK_TOKEN`).
+      - **A form**: capture-lead again, for each answer to the enquiry form.
+      - **A schedule**: poll-bookings (every 15 minutes), open-project-folders (02:00),
+        weekly-digest (Mondays at 09:00).
+      - **A change in a table**: complete-lead (a lead typed in or imported, scored and
+        routed as soon as it is saved, or one someone asked to score again), push-to-crm (a lead whose CRM export was just written).
+      - **Another workflow**: claim-reminder (called by capture-lead and complete-lead),
+        qualify-lead (called by complete-lead), log-failure and
+        failure-to-chat (any run that failed after its retries).
+      - **A person**: rescore-lead and book-discovery-call (the actions at the foot of a lead), capture-lead
+        by hand.
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://leads.example.com`. Sign-in links, the approval emails and the calendar's
+        sign-in callback are minted from it.
+      - **Try a change before it goes live**: keep the app in git (`git commit` each change to a
+        workflow, review it in a pull request), and run `sovrium preview` to try the edited
+        config beside the live app.
+      - **An earlier version of a workflow**: every configuration the server started on is kept
+        under `.sovrium/history`; `sovrium history diff` compares two and
+        `sovrium history restore` puts one back.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and the
+        uploads to one archive; `sovrium restore <file>` puts it back.
+      - **Moving the workflows**: to export the workflows to another instance, copy the files
+        under `config/automations/`; they are the workflows, whole.
+      - **Another starting point**: `sovrium templates` lists the other templates, and
+        `sovrium init --from n8n:<host>` starts a new app from an n8n instance.
+  - heading: What leaves the server
+    body: |
+      Every outbound address is a placeholder until you set it, and each workflow that needs
+      one stops at its first step, as a success, until you do: the enrichment API
+      (`ENRICHMENT_API_URL`), the studio's CRM (`STUDIO_CRM_URL`, `STUDIO_CRM_TOKEN`), the
+      booking page's feed (`BOOKINGS_FEED_URL`), the calendar (`GOOGLE_CALENDAR_CLIENT_ID`,
+      `GOOGLE_CALENDAR_CLIENT_SECRET`, and Google's own API), the file server over SSH
+      (`STUDIO_FILES_HOST` and its key), the team chat (`SLACK_BOT_TOKEN`), your mail server
+      (`SMTP_*`) and the AI provider (`AI_PROVIDER`). The outbound guard refuses an address that
+      is private, loopback or link-local; to allow one service on your own network, list its
+      host and port in `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`, such as `files.internal:22`.
+  - heading: Running a command on the file server
+    body: |
+      open-project-folders runs one command on the studio's file server, through that
+      server's own SSH server: the `studio-files` connection is `type: ssh`, with its host,
+      account, key and `hostKeyFingerprint`, and the step is `type: ssh`, `operator: command`,
+      the command fixed in the file and the client's name passed as one quoted argument. Only a
+      schedule starts it, so nothing a stranger types reaches the command line.
+  - heading: Letting the assistant use another tool
+    body: |
+      lead-assistant can call the tools of an outside MCP server, such as your CRM's. Servers
+      are the operator's to declare, never the config's: name each one in `MCP_CLIENT_SERVERS`
+      (`crm=https://crm.example.com/mcp`, with its credential in `MCP_AUTH_TYPE_CRM` and
+      `MCP_AUTH_TOKEN_CRM`), then list it in the agent's `mcp.servers` in
+      `config/agents/lead-assistant.yaml`, which names `crm` already. Until the variable
+      lists it, the app starts and the assistant answers without that server's tools; the
+      Assistant page shows an admin whether it is declared and connected.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-automations` for any change to a workflow. A
+  workflow is one file under `config/automations/`: a trigger, then its steps in the order they
+  run; a condition or a switch is a `path` step, a loop a `loop` step, a wait a `delay` step,
+  a sub-workflow an `automation` call. A table it reads or writes is a file under
+  `config/tables/`, with a page of its own under `config/pages/`, and an outside service it
+  calls is a connection in a file under `config/connections/`.
+whatsInside: |
+  An open alternative to n8n for a small team that hosts its own tools: the workflows run inside
+  one app on one server, the tables they write live in your own database, and every run is kept
+  there too, for as long as you choose.
+
+  - **Workflows** (`/workflows`, admin): each workflow, its trigger, whether it is on, and what
+    an imported one still needs before it can run. One you import arrives switched off.
+  - **Run history** (`/runs`, admin): every run of every workflow, how it ended, how many of its
+    steps ran, and a failed run's error, with a search box that finds a workflow's runs or a
+    failure by its words. A row opens the run step by step, with the path each condition took.
+  - **Approvals** (`/approvals`, admin): the Studio projects of more than 20,000 euros waiting
+    for the owner's go before they are scoped.
+  - **Leads**: a grid with search, a status facet, filters, CSV export and import, views for the
+    qualified leads by score, the nurtured ones and all of them grouped by team, and a drawer
+    per lead with its routing, its discovery call (and, for an admin, its AI summary), and two
+    actions that say what they did: Score again and Book a discovery call (in your own
+    calendar, once you connect it). A lead typed in or imported is scored and routed as soon
+    as it is saved.
+  - **Leads board**: one column per status, from New to Won or Lost; drag a card to move a lead.
+  - **Tasks**: the scoping tasks the loop opened, one per service a lead asked for.
+  - **Failures**: each run that failed after its retries, by the workflow's name, until someone
+    marks it resolved.
+  - **Assistant**: ask about the leads and their tasks.
+  - **The enquiry form** (`/forms/enquiry`): two steps for a visitor, then a thank-you page;
+    each answer becomes a scored lead.
+  - A code step written in TypeScript with the original kept as comments, and one still a stub,
+    the way an import leaves it, so you can see both states.
+  - Sign-up closed: an admin adds each account. Account managers work and file, only an admin
+    deletes. A company account button once your identity provider is set. Each person turns
+    on two-step sign-in and creates her own API keys on the **Account** page (`/account`, at
+    the foot of the sidebar).
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates two accounts, twelve leads, ten tasks and two failures,
+  dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  LEADS_WEBHOOK_TOKEN=choose-a-token sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. Send a qualified lead with two services to the webhook, as the contact form would:
+
+     ```bash
+     curl -X POST http://localhost:3000/api/automations/capture-lead/webhook \
+       -H 'Authorization: Bearer choose-a-token' -H 'Content-Type: application/json' \
+       -d '{"email":"you@yourcompany.example","name":"You","company":"Your Company","plan":"Studio","budget":12000,"message":"A new website","services":["Website","Brand identity"]}'
+     ```
+
+     The body must be JSON with `Content-Type: application/json`. A body that is not JSON, or
+     JSON with no `email`, stops at the first step as a skipped run and writes nothing.
+
+  2. Send one that scores low: `"plan":"Solo","budget":800` and a personal address. It takes the
+     Nurture side and the Self-serve case.
+  3. Send one with `"budget":"about 5k"`. The scoring step refuses it, the run fails, and the
+     error workflow writes it to **Failures**.
+  4. Send a Studio project of `"budget":45000`. It waits in **Approvals** until you take it on.
+  5. Open `/forms/enquiry` signed out and answer it: the lead lands in **Leads**, scored.
+  6. Sign in as **dana.reyes@bramblewood.example** (admin), with the password you chose. The
+     **Overview** counts the new leads; **Leads** shows each one's score and routing,
+     **Tasks** the tasks the loop opened.
+  7. Open **Run history**: claim-reminder reads Waiting for the fifteen minutes it gives the
+     team. Search `budget` to find the failed run, and open it to read the path each step took.
+  8. Sign in as **leo.hart@bramblewood.example** (member), claim a lead by setting yourself as
+     its owner, press **Score again** after changing its budget, drag it to Contacted on the
+     **Leads board**, then mark the open failure resolved.
+env:
+  - name: 'LEADS_WEBHOOK_TOKEN'
+    section: 'The lead webhook (required)'
+    description: |-
+      The bearer token the contact form must send to /api/automations/capture-lead/webhook.
+      The app refuses to start without it. Generate one with: sovrium secret generate
+  - name: 'ENRICHMENT_API_URL'
+    section: 'Outside services'
+    description: |-
+      The company-data API capture-lead asks about each lead. It receives a POST of the lead's
+      email and company and answers {"sector": "..."}. Unset, leads go on without a sector.
+    example: 'https://enrich.example.com/enrich'
+  - name: 'STUDIO_CRM_URL'
+    section: 'Outside services'
+    description: 'The API root of the studio CRM push-to-crm sends each qualified lead to.'
+    example: 'https://crm.example.com/api'
+  - name: 'STUDIO_CRM_TOKEN'
+    section: 'Outside services'
+    description: 'The token your CRM gave you, sent as a bearer token.'
+    example: 'your-crm-token'
+  - name: 'BOOKINGS_FEED_URL'
+    section: 'Outside services'
+    description: |-
+      The booking page's feed of booked calls, read every 15 minutes by poll-bookings. It
+      answers {"bookings": [{"id", "email", "start"}]}.
+    example: 'https://book.example.com/bookings.json'
+  - name: 'GOOGLE_CALENDAR_CLIENT_ID'
+    section: 'The calendar'
+    description: |-
+      The OAuth client id of your Google Cloud project, for the calendar each member connects.
+      Register <BASE_URL>/api/connections/google-calendar/callback as its redirect address.
+    example: 'your-client-id.apps.googleusercontent.com'
+  - name: 'GOOGLE_CALENDAR_CLIENT_SECRET'
+    section: 'The calendar'
+    description: 'The OAuth client secret of the same project.'
+    example: 'your-client-secret'
+  - name: 'STUDIO_FILES_HOST'
+    section: 'The file server'
+    description: 'The host open-project-folders signs in to over SSH.'
+    example: 'files.example.com'
+  - name: 'STUDIO_FILES_USER'
+    section: 'The file server'
+    description: 'The account it signs in with. Give it only what the one command needs.'
+    example: 'bramblewood'
+  - name: 'STUDIO_FILES_KEY'
+    section: 'The file server'
+    description: "That account's private key (PEM), kept in your secret manager."
+    example: '-----BEGIN OPENSSH PRIVATE KEY-----…'
+  - name: 'STUDIO_FILES_FINGERPRINT'
+    section: 'The file server'
+    description: |-
+      The server's host key fingerprint, printed by
+      ssh-keyscan -t ed25519 <host> | ssh-keygen -lf -
+    example: 'SHA256:…'
+  - name: 'SLACK_BOT_TOKEN'
+    section: 'The team chat (optional)'
+    description: |-
+      The bot token the slack connection sends, read by failure-to-chat. That workflow ships
+      switched off: set this, finish what its file lists, then change its enabled to true.
+      Keep it, as every token here, in your organisation's secret manager.
+    example: 'xoxb-…'
+  - name: 'SSO_SAML_CERT'
+    section: 'Signing in'
+    description: |-
+      Your identity provider's SAML signing certificate (PEM). Set, the sign-in page offers
+      "Sign in with your company account".
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      true lets an AI client holding an API key list the leads and run rescore-lead over MCP,
+      as the person the key belongs to. Each person creates her keys on the Account page.
+    example: 'true'
+  - name: 'MCP_CLIENT_SERVERS'
+    section: 'AI clients'
+    description: |-
+      The outside MCP servers your agents may call, as name=address. lead-assistant names
+      crm, the studio CRM's MCP server; until it is listed here the assistant answers from
+      the leads alone, and the Assistant page says so.
+    example: 'crm=https://crm.example.com/mcp'
+  - name: 'MCP_AUTH_TYPE_CRM'
+    section: 'AI clients'
+    description: 'How the crm server is reached: bearer, header or none.'
+    example: 'bearer'
+  - name: 'MCP_AUTH_TOKEN_CRM'
+    section: 'AI clients'
+    description: 'The service token the crm server gave you, kept in your secret manager.'
+    example: 'your-crm-mcp-token'
+  - name: 'SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS'
+    section: 'Run history'
+    description: |-
+      How many days an ended run is kept, 90 when unset. 36500 keeps every run for as
+      long as the server lives.
+    example: '36500'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The AI provider the lead summary and the assistant use: ollama for a model on your own
+      machine, or openai, anthropic and the like. Unset, the summary stays empty and the
+      Assistant page says what to set.
+    example: 'ollama'
+  - name: 'AI_API_KEY'
+    section: 'AI'
+    description: 'The API key of a hosted provider, kept in your secret manager. Not needed for ollama.'
+    example: 'your-provider-api-key'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: 'The model to ask, when the provider has no default one.'
+    example: 'llama3.2'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: "Without SMTP_HOST, the workflows' emails are logged instead of sent."
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, two accounts, twelve leads, ten tasks and two failures, dated relative to the day you seed'
+migrate:
+  tool: n8n
+  fetch: 'n8n:<host>'
+  tokenEnv: N8N_API_KEY
+  steps:
+    - 'Create an API key under **Settings › n8n API** on your instance, then `export N8N_API_KEY=…`'
+    - '`sovrium import fetch n8n:<host>` reads every workflow of the instance into a snapshot; `<host>` is the address you open the editor at'
+    - '`sovrium import .sovrium-imports/n8n-… --config app.yaml` shows what would change; then `sovrium import .sovrium-imports/n8n-… --config app.yaml --write --apply` writes the workflows'
+    - 'Or, with no key, `n8n export:workflow --all --output=workflows.json`, then `sovrium import ./workflows.json --config app.yaml --write --apply`'
+    - 'Each imported workflow lands disabled with a TODO list; Code nodes are stubs to rewrite; set the connection variables it names, then switch it on (`enabled: true`) and restart'
+    - 'Starting fresh: `sovrium init <dir> --from n8n:<host>` scaffolds this template without its demo and imports the instance in one go'
+  notes: |
+    An IF or Switch node becomes a branch step with one path per output, in order, running the
+    first path that matches; a Switch that sends items to every matching output runs every
+    matching path. Wait becomes a delay step, Loop Over Items a loop, HTTP Request an HTTP step,
+    and an app node a connection call when its operation is named (an app node left on its
+    default operation is read with that default). A Code node becomes a TypeScript stub keeping
+    the original as comments, never translated. Expressions are rewritten to read the previous
+    step or the trigger; one that does not translate is a TODO. Inactive and archived workflows
+    are reported, not written. The Workflows page lists what each imported workflow still needs.

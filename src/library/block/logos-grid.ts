@@ -67,7 +67,7 @@ export const entry = defineLibraryEntry({
           wrap([
             stack(
               [
-                small(p('intro'), 'text-md text-muted-foreground'),
+                small(p('intro'), 'text-sm text-muted-foreground'),
                 grid([1, 2, 3, 4, 5, 6].map(slot), 'w-full grid-cols-3 gap-4 lg:grid-cols-6'),
               ],
               'items-center gap-6 text-center'

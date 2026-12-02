@@ -23,11 +23,27 @@ export const isGitHubPagesUrl = (url: string): boolean => {
 }
 
 /**
+ * Rewrite the JSON-escaped `src=\"/…\"` and `href=\"/…\"` an island's props
+ * carry (a dialog's `childrenHtml`), under the rules of the plain attributes:
+ * `/assets/` takes the base path without its language segment, everything
+ * else the full base path. A protocol-relative `//…` URL and one already under
+ * the base path are left as written.
+ */
+const rewriteEscapedUrls = (html: string, basePath: string, basePathWithoutLang: string): string =>
+  html.replace(/\b(src|href)=\\"(\/[^"\\]*)\\"/g, (match, attr: string, url: string) => {
+    if (url.startsWith('//')) return match
+    if (url === basePathWithoutLang || url.startsWith(`${basePathWithoutLang}/`)) return match
+    const prefix = url.startsWith('/assets/') ? basePathWithoutLang : basePath
+    return `${attr}=\\"${prefix}${url}\\"`
+  })
+
+/**
  * Rewrite URLs in HTML content with base path prefix
  *
  * Rewrites:
  * - href="/..." → href="/basePath/..."
  * - src="/..." → src="/basePath/..."
+ * - the JSON-escaped src=\"/...\" / href=\"/...\" inside island props
  * - Adds canonical link if missing (when baseUrl is provided)
  * - Skips URLs that already have base path
  * - Skips external URLs (http://, https://, //, etc.)
@@ -85,8 +101,12 @@ export const rewriteUrlsWithBasePath = (
     return `src="${normalizedBasePath}${url}"`
   })
 
+  // A dialog's body travels to the browser as island props JSON inside a
+  // single-quoted attribute, where its quotes are the JSON escape `\"`.
+  const escapedRewritten = rewriteEscapedUrls(srcRewritten, normalizedBasePath, basePathWithoutLang)
+
   // Add canonical link if missing and baseUrl is provided
-  if (baseUrl && pagePath && !srcRewritten.includes('rel="canonical"')) {
+  if (baseUrl && pagePath && !escapedRewritten.includes('rel="canonical"')) {
     // Construct canonical URL from baseUrl + pagePath
     // Remove trailing slash from baseUrl for consistent URLs
     const normalizedBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
@@ -94,10 +114,13 @@ export const rewriteUrlsWithBasePath = (
     const canonicalUrl = `${normalizedBaseUrl}${canonicalPath}`
 
     // Insert canonical link in <head> before </head>
-    return srcRewritten.replace('</head>', `<link rel="canonical" href="${canonicalUrl}"></head>`)
+    return escapedRewritten.replace(
+      '</head>',
+      `<link rel="canonical" href="${canonicalUrl}"></head>`
+    )
   }
 
-  return srcRewritten
+  return escapedRewritten
 }
 
 /**

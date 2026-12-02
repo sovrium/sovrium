@@ -41,14 +41,37 @@ import { TYPESET_CSS } from '@/infrastructure/css/generated-css-assets.generated
  *    Typeset container would read at the chrome size under a 15px preset. Inside
  *    the container it inherits the container's size and line height instead.
  *
+ *  - `typeset-docs` also reads the app's type scale: running text takes the
+ *    `body` step, the title the `h1` step and a section heading the `h2` step,
+ *    size and leading alike, at every width (the vendored sheet's larger phone
+ *    text never applies to a declared step). Each read falls back to the
+ *    vendored value, so an app that declares no step renders as before.
+ *
  * In `@layer components` after the vendored sheet, so a preset's custom
  * properties beat `.typeset`'s defaults on source order at equal specificity,
- * and a utility on the container still beats both.
+ * and a utility on the container still beats both. The heading rules leave
+ * out what the vendored sheet leaves out (components and `not-typeset` blocks).
  */
+const DOCS_HEADING_SCOPE =
+  ':not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *, [data-slot], [data-slot] *))'
+
 const TYPESET_PRESETS = `@layer components {
   .typeset-docs {
     --typeset-size: 15px;
     --typeset-flow: 1.5em;
+    --typeset-leading: var(--text-body--line-height, 1.75);
+    font-size: var(--text-body, calc(var(--typeset-size) * 1.125));
+    @media (min-width: 48rem), print {
+      font-size: var(--text-body, var(--typeset-size));
+    }
+  }
+  .typeset-docs :where(h1)${DOCS_HEADING_SCOPE} {
+    font-size: var(--text-h1, 1.75em);
+    line-height: var(--text-h1--line-height, 1.3);
+  }
+  .typeset-docs :where(h2)${DOCS_HEADING_SCOPE} {
+    font-size: var(--text-h2, 1.25em);
+    line-height: var(--text-h2--line-height, 1.4);
   }
   .typeset-chat {
     --typeset-flow: 1em;

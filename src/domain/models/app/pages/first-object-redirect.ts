@@ -96,3 +96,16 @@ function toPathValue(value: unknown): string | undefined {
   if (typeof value === 'boolean') return String(value)
   return undefined
 }
+
+/**
+ * The row a bare collection path opens: the first, in the list's order, that
+ * holds something (`rowCount` above zero), so an operator lands on records
+ * rather than on an empty table's empty state; when no row counts any, the
+ * first row, as before. A row carrying no `rowCount` is no evidence of
+ * emptiness, so a list whose rows count nothing simply opens its first.
+ */
+export function pickFirstObject<Row extends Readonly<Record<string, unknown>>>(
+  rows: readonly Row[]
+): Row | undefined {
+  return rows.find((row) => typeof row['rowCount'] === 'number' && row['rowCount'] > 0) ?? rows[0]
+}

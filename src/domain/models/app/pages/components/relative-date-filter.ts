@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { zonedIsoDate, zonedStartOfIsoDate } from '@/domain/kernel/time/zoned-calendar'
 
 /**
  * Relative date tokens in a filter value.
@@ -13,7 +14,8 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
  * A filter can name a day relative to the day it is read: `$today`,
  * `$today+Nd` / `$today-Nd`, `$today+Nw` / `$today-Nw`, `$startOfMonth` and
  * `$startOfNextMonth`. Each is resolved once per request to a `YYYY-MM-DD`
- * calendar day — the server's UTC day — by the engine, on both dialects, and
+ * calendar day — a day of the instance zone, `SOVRIUM_TIMEZONE`, else UTC — by
+ * the engine, on both dialects, and
  * never left to a database's date parser (PostgreSQL reads a literal
  * `'$today'` as its own `today` keyword, which would hide a missing resolution
  * for that one token and fail for every other).
@@ -49,7 +51,7 @@ const UNIT_MS: Readonly<Record<string, number>> = {
 }
 
 /** True for a value that claims to be a relative date — valid or not. */
-const claimsRelativeDate = (value: unknown): value is string =>
+export const claimsRelativeDate = (value: unknown): value is string =>
   typeof value === 'string' &&
   (value.startsWith('$today') || value.startsWith('$startOf') || value.startsWith('$now'))
 
@@ -66,13 +68,6 @@ export const instantTokenOffsetMs = (value: string): number | undefined => {
   if (sign === undefined) return 0
   const offset = Number(amount) * (UNIT_MS[unit ?? 'm'] ?? 0)
   return sign === '-' ? -offset : offset
-}
-
-/** The instant a `$now` token names, relative to `now` (an ISO instant), or `undefined`. */
-const resolveInstant = (value: string, now: string): string | undefined => {
-  const offset = instantTokenOffsetMs(value)
-  if (offset === undefined) return undefined
-  return offset === 0 ? now : new Date(Date.parse(now) + offset).toISOString()
 }
 
 /** The year, month (1-12) and day of a `YYYY-MM-DD` day. */
@@ -95,6 +90,37 @@ const monthStart = (day: string, months: number): string => {
 }
 
 /**
+ * What one token of the grammar names, before it is read against a clock: a
+ * day `days` after today, the first day of the month `months` after this one,
+ * or an instant `ms` after now. A week offset is seven days.
+ */
+export type RelativeDateToken =
+  | { readonly kind: 'day'; readonly days: number }
+  | { readonly kind: 'month'; readonly months: 0 | 1 }
+  | { readonly kind: 'instant'; readonly ms: number }
+
+/**
+ * The token `value` names, or `undefined` when it is not a token of the
+ * grammar. The one reader of the grammar: the per-request resolution below and
+ * the database copy of a view, which reads the token against the database's
+ * own clock, both go through it.
+ */
+export const parseRelativeDateToken = (value: string): RelativeDateToken | undefined => {
+  if (value.startsWith('$now')) {
+    const ms = instantTokenOffsetMs(value)
+    return ms === undefined ? undefined : { kind: 'instant', ms }
+  }
+  if (value === '$startOfMonth') return { kind: 'month', months: 0 }
+  if (value === '$startOfNextMonth') return { kind: 'month', months: 1 }
+  const match = OFFSET_TOKEN.exec(value)
+  if (match === null) return undefined
+  const [, sign, amount, unit] = match
+  if (sign === undefined) return { kind: 'day', days: 0 }
+  const days = Number(amount) * (unit === 'w' ? 7 : 1)
+  return { kind: 'day', days: sign === '-' ? -days : days }
+}
+
+/**
  * The calendar day a token names, relative to `today` (`YYYY-MM-DD`) — or for
  * a `$now` token the instant, relative to `now` (an ISO instant on a whole
  * minute, {@link utcMinuteInstant}) — or `undefined` when the value is not a
@@ -105,15 +131,14 @@ export function resolveRelativeDate(
   today: string,
   now?: string
 ): string | undefined {
-  if (value.startsWith('$now')) return now === undefined ? undefined : resolveInstant(value, now)
-  if (value === '$startOfMonth') return monthStart(today, 0)
-  if (value === '$startOfNextMonth') return monthStart(today, 1)
-  const match = OFFSET_TOKEN.exec(value)
-  if (match === null) return undefined
-  const [, sign, amount, unit] = match
-  if (sign === undefined) return today
-  const days = Number(amount) * (unit === 'w' ? 7 : 1)
-  return shiftDay(today, sign === '-' ? -days : days)
+  const token = parseRelativeDateToken(value)
+  if (token === undefined) return undefined
+  if (token.kind === 'instant') {
+    if (now === undefined) return undefined
+    return token.ms === 0 ? now : new Date(Date.parse(now) + token.ms).toISOString()
+  }
+  if (token.kind === 'month') return monthStart(today, token.months)
+  return token.days === 0 ? today : shiftDay(today, token.days)
 }
 
 /**
@@ -139,13 +164,97 @@ export function resolveRelativeDatesIn<T>(value: T, today: string, now?: string)
   ) as T
 }
 
-/** Today's UTC calendar day, `YYYY-MM-DD`, from an instant. */
+/** The UTC calendar day, `YYYY-MM-DD`, of an instant: the day tokens' day with no instance zone. */
 export const utcCalendarDay = (instant: Readonly<Date>): string =>
   instant.toISOString().slice(0, 10)
 
 /** An instant rounded down to its UTC minute, as ISO 8601: what `$now` names. */
 export const utcMinuteInstant = (instant: Readonly<Date>): string =>
   new Date(Math.floor(instant.getTime() / 60_000) * 60_000).toISOString()
+
+/**
+ * The clock one read resolves relative dates against: the day `$today` names
+ * in the instance zone, the minute `$now` names, both taken from ONE reading
+ * of the server's clock so a request never straddles two, and the zone the
+ * day is counted in.
+ */
+export interface RelativeDateClock {
+  readonly today: string
+  readonly now: string
+  /** The IANA zone `today` is a day of: `SOVRIUM_TIMEZONE`, else UTC. */
+  readonly zone: string
+}
+
+/**
+ * The clock of a read made at `instant`, in the instance zone `zoneId`. Which
+ * day `$today` names is decided here and only here, for every door that reads
+ * a view and for a record trigger alike. The zone is REQUIRED, so a door that
+ * forgot it does not compile.
+ */
+export const relativeDateClockAt = (
+  instant: Readonly<Date>,
+  zoneId: string
+): RelativeDateClock => ({
+  today: zonedIsoDate(instant, zoneId),
+  now: utcMinuteInstant(instant),
+  zone: zoneId,
+})
+
+/**
+ * The value of a condition on a MOMENT field (a `datetime` or a stamp) with
+ * its relative dates resolved: a day token as the instant its day begins in
+ * the clock's zone, a `$now` token as its instant.
+ */
+const momentValueAt = (value: unknown, clock: RelativeDateClock): unknown => {
+  if (Array.isArray(value)) {
+    const mapped = value.map((entry: unknown) => momentValueAt(entry, clock))
+    return mapped.every((entry, index) => entry === value[index]) ? value : mapped
+  }
+  if (!claimsRelativeDate(value)) return value
+  const token = parseRelativeDateToken(value)
+  const resolved = resolveRelativeDate(value, clock.today, clock.now)
+  if (token === undefined || resolved === undefined) return value
+  return token.kind === 'instant'
+    ? resolved
+    : zonedStartOfIsoDate(resolved, clock.zone).toISOString()
+}
+
+/**
+ * Every relative date under a filter resolved against `clock`: a filter array,
+ * a condition, a nested `and` / `or` group. Where a condition names a field
+ * `readsMoment` says holds a moment, a day token stands for the instant its
+ * day begins in the clock's zone (`$today` in Paris read at 23:30 UTC on 24
+ * November is 2026-11-24T23:00:00.000Z); against any other field it stays the
+ * day. This is where the token meets the field's type. A structure holding no
+ * token comes back by reference.
+ */
+export function resolveFilterRelativeDates<T>(
+  filter: T,
+  clock: RelativeDateClock,
+  readsMoment: (field: string) => boolean
+): T {
+  if (Array.isArray(filter)) {
+    const mapped = filter.map((entry: unknown) =>
+      resolveFilterRelativeDates(entry, clock, readsMoment)
+    )
+    return (mapped.every((entry, index) => entry === filter[index]) ? filter : mapped) as T
+  }
+  if (!isRecord(filter)) return resolveRelativeDatesIn(filter, clock.today, clock.now)
+  const { field } = filter
+  if (typeof field === 'string' && 'value' in filter && readsMoment(field)) {
+    const value = momentValueAt(filter['value'], clock)
+    return (value === filter['value'] ? filter : { ...filter, value }) as T
+  }
+  const entries = Object.entries(filter)
+  const mapped = entries.map(
+    ([key, entry]) => [key, resolveFilterRelativeDates(entry, clock, readsMoment)] as const
+  )
+  return (
+    mapped.every(([, entry], index) => entry === entries[index]?.[1])
+      ? filter
+      : Object.fromEntries(mapped)
+  ) as T
+}
 
 type RawRecord = Readonly<Record<string, unknown>>
 
@@ -187,8 +296,14 @@ export function validateRelativeDateFilters(config: unknown): readonly string[] 
   const pages = isRecord(config) ? config['pages'] : undefined
   if (!Array.isArray(pages)) return []
   return collectNodes(pages)
-    .flatMap((node) =>
-      isRecord(node['dataSource']) ? unknownRelativeDateTokens(node['dataSource']['filter']) : []
-    )
+    .flatMap((node) => [
+      ...(isRecord(node['dataSource'])
+        ? unknownRelativeDateTokens(node['dataSource']['filter'])
+        : []),
+      // A `visibility.data` gate's filter takes the same tokens.
+      ...(isRecord(node['visibility']) && isRecord(node['visibility']['data'])
+        ? unknownRelativeDateTokens(node['visibility']['data']['filter'])
+        : []),
+    ])
     .map(describeUnknownRelativeDate)
 }

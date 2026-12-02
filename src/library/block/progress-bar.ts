@@ -34,7 +34,7 @@ export const entry = defineLibraryEntry({
           [
             flex(
               [
-                span('Importing clients', 'text-md font-medium text-foreground'),
+                span('Importing clients', 'text-sm font-medium text-foreground'),
                 span('312 / 480', 'font-mono text-sm text-muted-foreground'),
               ],
               'items-center justify-between gap-4'

@@ -19,6 +19,8 @@ import agentApprovalsBody from '@/domain/models/app/agents/agent-approvals.docs.
 import agentScheduleLimitsBody from '@/domain/models/app/agents/agent-schedule-limits.docs.md' with { type: 'file' }
 import agentToolsBody from '@/domain/models/app/agents/agent-tools.docs.md' with { type: 'file' }
 import aiAgentsBody from '@/domain/models/app/agents/ai-agents.docs.md' with { type: 'file' }
+import aiChatFilesBody from '@/domain/models/app/agents/ai-chat-files.docs.md' with { type: 'file' }
+import aiChatStreamingBody from '@/domain/models/app/agents/ai-chat-streaming.docs.md' with { type: 'file' }
 import aiChatBody from '@/domain/models/app/agents/ai-chat.docs.md' with { type: 'file' }
 import aiEcoRoutingBody from '@/domain/models/app/agents/ai-eco-routing.docs.md' with { type: 'file' }
 import aiMemoryBody from '@/domain/models/app/agents/ai-memory.docs.md' with { type: 'file' }
@@ -157,17 +159,59 @@ export const ai = defineSection({
       body: aiChatBody,
       documents: [],
       stories: [
-        'US-AI-CHAT-ASK-USER',
         'US-AI-CHAT-CONTEXT',
         'US-AI-CHAT-CROSS-001',
         'US-AI-CHAT-ERROR-HANDLING',
         'US-AI-CHAT-RATE-LIMITING',
         'US-AI-CHAT-RECORD-MUTATIONS',
         'US-AI-CHAT-RECORD-QUERIES',
-        'US-AI-CHAT-STREAMING',
         'US-AI-CHAT-TOOL-CALLING',
         'US-AI-CHAT-TRIGGER-AUTOMATIONS',
       ],
+    }),
+    defineArticle({
+      slug: 'ai-chat-streaming',
+      title: 'AI Chat Streaming and Approvals',
+      description:
+        'Stream a chat answer as server-sent events, stop a turn, approve an agent call from the chat, and answer the questions an agent asks.',
+      keywords: [
+        'sovrium',
+        'ai chat',
+        'streaming',
+        'SSE',
+        'server-sent events',
+        'stop',
+        'approval',
+        'ask_user',
+        'elicitation',
+      ],
+      order: 6031,
+      sidebarLabel: 'Chat Streaming',
+      body: aiChatStreamingBody,
+      documents: [],
+      stories: ['US-AI-CHAT-ASK-USER', 'US-AI-CHAT-STREAMING'],
+    }),
+    defineArticle({
+      slug: 'ai-chat-files',
+      title: 'AI Chat Files and Dictation',
+      description:
+        'Send files and pictures in a chat message, cap how much of each file the model reads, read an upload back, and transcribe a recording.',
+      keywords: [
+        'sovrium',
+        'ai chat',
+        'attachments',
+        'files',
+        'images',
+        'AI_VISION',
+        'transcription',
+        'dictation',
+        'speech-to-text',
+      ],
+      order: 6032,
+      sidebarLabel: 'Chat Files',
+      body: aiChatFilesBody,
+      documents: [],
+      stories: [],
     }),
   ],
 })
@@ -182,7 +226,7 @@ export const agents = defineSection({
       slug: 'ai-agents',
       title: 'Agents Overview',
       description:
-        'An agent is a virtual user bound to an auth role — what that model buys you, the identity properties every agent declares, and a complete example.',
+        'An agent is a virtual user bound to an auth role: its identity, skills, how callers narrow its reach, embedding on another site, and the System Agent.',
       keywords: [
         'sovrium',
         'ai agents',
@@ -209,7 +253,7 @@ export const agents = defineSection({
       slug: 'agent-tools',
       title: 'Agent Tools',
       description:
-        'The tables and actions an agent may touch — the full action vocabulary, and the double gate that means an allowlist can only ever narrow a role.',
+        'The tables and actions an agent may touch: the full action vocabulary, and the double check that lets an allowlist narrow a role but never widen it.',
       keywords: [
         'sovrium',
         'agent tools',
@@ -233,7 +277,7 @@ export const agents = defineSection({
       slug: 'agent-approvals',
       title: 'Agent Permissions & Approval',
       description:
-        'Who may invoke an agent, and which of its actions stop for a human first — approval modes, expiry timeouts, and escalation to another role.',
+        'Who may invoke an agent, and which of its actions stop for a human first: approval modes, expiry timeouts, and escalation to another role.',
       keywords: [
         'sovrium',
         'agent approval',
@@ -258,7 +302,7 @@ export const agents = defineSection({
       slug: 'agent-schedule-limits',
       title: 'Agent Scheduling & Limits',
       description:
-        'Make an agent run unprompted on a cron interval, and cap what it can consume when it does — actions per minute, tokens per day, concurrent tasks.',
+        'Run an agent on a cron, and cap what it may consume: actions per minute, tokens per day, concurrent tasks and a token allowance per member.',
       keywords: [
         'sovrium',
         'agent schedule',
@@ -315,7 +359,7 @@ export const agents = defineSection({
       slug: 'ai-memory',
       title: 'AI Memory',
       description:
-        'Agent memory in two tiers — RAG-backed knowledge retrieval and persistent AI-managed facts with namespace isolation and per-user scoping.',
+        'Agent memory in two tiers, knowledge retrieval and learned facts, plus the conversation history every signed-in user keeps, edits and branches.',
       keywords: [
         'sovrium',
         'ai memory',
@@ -323,8 +367,8 @@ export const agents = defineSection({
         'knowledge memory',
         'facts memory',
         'namespace isolation',
-        'retrievalLimit',
-        'similarityThreshold',
+        'AI_RAG_MAX_RESULTS',
+        'AI_RAG_SIMILARITY',
         'maxFacts',
         'per-user scoping',
       ],

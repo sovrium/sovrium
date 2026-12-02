@@ -22,9 +22,20 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 
 const PARTIAL_HEADER = 'X-Sovrium-Partial'
 const PARTIAL_VALUE = 'content'
+/**
+ * Marks a request sent ahead of a click. A page cannot set the browser's own
+ * `Sec-Purpose` on a `fetch`, so the engine says it in a header of its own; the
+ * server answers it exactly as the partial it is.
+ */
+const PREFETCH_HEADER = 'X-Sovrium-Prefetch'
 const TITLE_HEADER = 'X-Sovrium-Title'
 const DENSITY_HEADER = 'X-Sovrium-Density'
 const NEEDS_CLIENT_HEADER = 'X-Sovrium-Needs-Client'
+/**
+ * Names, opaquely, the reader a page's partial was drawn for, so a page kept in
+ * the tab's memory is never shown to anyone else (`spa-nav-page-store.ts`).
+ */
+const READER_HEADER = 'X-Sovrium-Reader'
 
 /**
  * How a navigation swaps: `mount` keeps the region node and replaces its
@@ -46,6 +57,24 @@ export interface PartialAnswer {
   readonly title: string | undefined
   readonly density: string | undefined
   readonly needsClient: boolean
+  /**
+   * The reader the server drew it for, as an opaque key: empty when the server
+   * names none, and absent from a static host's answer (there is no reader there
+   * either) and from the page a document opened on, until an answer names one.
+   */
+  readonly reader?: string
+  /**
+   * Whether the answer says no cache may store it (`Cache-Control: no-store`:
+   * an invitation, a page unlocked by a password, a two-step code page): it is
+   * shown, never kept to be shown again.
+   */
+  readonly noStore?: boolean
+  /**
+   * An answer sent in parts, taken on its first part (`spa-nav-parts.ts`): reads
+   * the rest, handing `onPart` everything arrived so far each time a part
+   * completes, and resolves with the whole answer. Absent from an answer whole.
+   */
+  readonly rest?: (onPart: (html: string) => void) => Promise<string>
 }
 
 /** A partial, or the URL a full navigation should load instead. */
@@ -87,6 +116,43 @@ const unreachedPartial = (url: string, signal: AbortSignal | undefined): Fetched
     : { ok: false, fallbackUrl: url, refusal: 'offline' }
 
 /**
+ * How a partial is asked for: `prefetch` marks a request sent ahead of a click,
+ * and `adoptDocument` reads an answer that is not a partial but may still be
+ * swapped (a static host answers every request with the whole document).
+ */
+export interface FetchPartialOptions {
+  readonly prefetch?: boolean
+  readonly adoptDocument?: (response: Response) => Promise<PartialAnswer | undefined>
+}
+
+/** The headers a partial request carries. */
+const requestHeaders = (options: FetchPartialOptions): Record<string, string> => ({
+  [PARTIAL_HEADER]: PARTIAL_VALUE,
+  Accept: 'text/html',
+  ...(options.prefetch === true && { [PREFETCH_HEADER]: '1' }),
+})
+
+/** An OK answer that is not a partial, read as one when the caller can (a static host's document). */
+const adoptedDocument = async (
+  response: Response,
+  options: FetchPartialOptions
+): Promise<PartialAnswer | undefined> =>
+  response.ok && !isEchoedPartial(response) && options.adoptDocument !== undefined
+    ? options.adoptDocument(response)
+    : undefined
+
+/** A partial answer: its body, and what its headers say about the document around it. */
+const partialAnswerOf = async (response: Response, url: string): Promise<PartialAnswer> => ({
+  html: await response.text(),
+  url,
+  title: response.headers.get(TITLE_HEADER) ?? undefined,
+  density: response.headers.get(DENSITY_HEADER) ?? undefined,
+  needsClient: response.headers.get(NEEDS_CLIENT_HEADER) === '1',
+  reader: response.headers.get(READER_HEADER) ?? '',
+  noStore: /no-store/i.test(response.headers.get('Cache-Control') ?? ''),
+})
+
+/**
  * Fetch a content-only partial.
  *
  * `fetch` follows a 302 transparently, so `response.url` is the redirected
@@ -99,27 +165,20 @@ const unreachedPartial = (url: string, signal: AbortSignal | undefined): Fetched
 export async function fetchPartial(
   url: string,
   scope: SpaNavScope,
-  signal: AbortSignal | undefined
+  signal: AbortSignal | undefined,
+  options: FetchPartialOptions = {}
 ): Promise<FetchedPartial> {
   try {
-    const response = await fetch(url, {
-      headers: { [PARTIAL_HEADER]: PARTIAL_VALUE, Accept: 'text/html' },
-      signal,
-    })
+    const response = await fetch(url, { headers: requestHeaders(options), signal })
     // Falls back to the requested URL when the response exposes no `url` (defensive).
     const finalUrl = response.url || url
-    const refused = !response.ok || !isEchoedPartial(response)
-    if (refused || (scope === 'app' && response.redirected)) {
+    if (scope === 'app' && response.redirected) return declinedPartial(response, finalUrl)
+    const adopted = await adoptedDocument(response, options)
+    if (adopted !== undefined) return { ok: true, answer: { ...adopted, url: finalUrl } }
+    if (!response.ok || !isEchoedPartial(response)) {
       return declinedPartial(response, response.redirected ? finalUrl : url)
     }
-    const answer: PartialAnswer = {
-      html: await response.text(),
-      url: finalUrl,
-      title: response.headers.get(TITLE_HEADER) ?? undefined,
-      density: response.headers.get(DENSITY_HEADER) ?? undefined,
-      needsClient: response.headers.get(NEEDS_CLIENT_HEADER) === '1',
-    }
-    return { ok: true, answer }
+    return { ok: true, answer: await partialAnswerOf(response, finalUrl) }
   } catch {
     // A rejected fetch that was not ABORTED never reached the server: the
     // reader is offline (or the server is), which a full navigation would turn

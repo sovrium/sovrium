@@ -18,6 +18,7 @@ import {
 } from '@/presentation/design/kpi-default-classes'
 import { toneTextClass } from '@/presentation/design/tone-classes'
 import { resolveLucideIconNode } from '@/presentation/render/elements/lucide-resolver'
+import { plannedReadHostMark } from '@/presentation/render/page/page-data-payload'
 import { isSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
 import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import { DRAWN_CONTENT_KEY } from '@/presentation/render/resolve/drawn-island-content'
@@ -82,6 +83,8 @@ function extractKpiProps(
     valueCurrency: elementProps.valueCurrency,
     // Read the figures from one aggregate read rather than a page of records.
     aggregateRead: elementProps.aggregateRead,
+    // Its sparkline from one grouped aggregate read rather than a page of records.
+    sparklineRead: elementProps.sparklineRead,
     icon: elementProps.icon,
     // Server-resolved icon geometry. The island draws from this instead of
     // resolving the name itself, which is what keeps lucide's ~2,000-icon set
@@ -106,13 +109,16 @@ const drawnKpiOf = (
   parts: PartClassMap | undefined,
   currentLang: string | undefined
 ): ReactElement | undefined => {
-  const drawn = elementProps[DRAWN_CONTENT_KEY] as DrawnFigure | undefined
+  // Stamped with when it was read (`withDrawnContent`), so the island takes it as read.
+  const drawn = elementProps[DRAWN_CONTENT_KEY] as (DrawnFigure & { at?: number }) | undefined
   if (drawn === undefined) return undefined
   const props = extractKpiProps(elementProps, parts)
   return drawnKpiCard(elementProps, {
     ...kpiValueClasses(elementProps, parts),
     props,
+    planned: plannedReadHostMark('kpi', props),
     metric: drawn.metric,
+    at: drawn.at,
     currentLang,
   })
 }
@@ -135,7 +141,8 @@ export const islandKpiComponent: ComponentRenderer = ({
   if (isWithheldKpi(elementProps)) return withheldKpiCard(elementProps)
   const drawn = drawnKpiOf(elementProps, designStyles?.parts, currentLang)
   if (drawn !== undefined) return drawn
-  const propsJson = JSON.stringify(extractKpiProps(elementProps, designStyles?.parts))
+  const islandProps = extractKpiProps(elementProps, designStyles?.parts)
+  const propsJson = JSON.stringify(islandProps)
   // GAP-I1: server-render the KPI label as visible text in the SSR skeleton.
   // The label is a static, public binding (not record data), so it can paint
   // pre-hydration and remain visible to anonymous visitors on public pages —
@@ -149,6 +156,7 @@ export const islandKpiComponent: ComponentRenderer = ({
       id={elementProps.id as string | undefined}
       data-island="kpi"
       data-island-props={propsJson}
+      {...plannedReadHostMark('kpi', islandProps)}
       {...namedHost('kpi')}
       data-testid={elementProps['data-testid'] as string | undefined}
       {...CARD_SLOT_ATTRIBUTES}

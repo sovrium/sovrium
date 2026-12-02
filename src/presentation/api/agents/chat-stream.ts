@@ -49,6 +49,7 @@ import {
   type HeldChatTurn,
   type WireEvent,
 } from '@/presentation/api/agents/chat-stream-events'
+import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { toErrorResponse, type HandlerAnswer } from '@/presentation/api/runtime/run-effect'
@@ -66,6 +67,7 @@ import type { Context } from 'hono'
  * are predictable for the same provider failure modes.
  */
 const mapPreflightError = (c: Context, err: ChatStreamOpenError): Response => {
+  if (err._tag === 'AgentCallRefused') return agentCallRefusalResponse(c, err)
   const tagged: { readonly _tag: string; readonly message?: string } = err
   if (tagged._tag === 'StreamTimeout') {
     return c.json(
@@ -210,6 +212,6 @@ export const respondWithTurnStream = <R>(
     // A program ends without opening its stream only by failing to open it.
     const failure = ran._tag === 'Failure' ? ran.failure : new EmptyProviderStream({})
     if (failure._tag === 'ChatTurnStepError') return toErrorResponse(c, failure.cause)
-    logError('[ai] chat-stream pre-flight failed', failure)
+    if (failure._tag !== 'AgentCallRefused') logError('[ai] chat-stream pre-flight failed', failure)
     return mapPreflightError(c, failure)
   })

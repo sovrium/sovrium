@@ -1,0 +1,56 @@
+# The physiotherapy team's own page: the intakes that came for physiotherapy,
+# newest first. It opens for the members of the `physiotherapy` group alone
+# (who belongs is set from the staff directory, see
+# config/automations/sync-team-groups.yaml), and answers 404 to anyone else.
+name: physiotherapy
+path: /physiotherapy
+access:
+  require: ['group:physiotherapy']
+  redirectTo: /sign-in
+meta:
+  title: Physiotherapy intakes · Brightwell Clinic
+  description: The physiotherapy intakes, newest first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Physiotherapy intakes
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: patient_intake_responses
+                  view: physiotherapy
+                columns:
+                  - { field: full_name, label: Patient, frozen: true }
+                  - { field: pain_band, label: Pain }
+                  - { field: status, label: Status }
+                  - { field: assignee, label: Practitioner }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 25
+                onRowClick:
+                  action: openSheet
+                  component: patient_intake_responses-record
+                emptyMessage: No physiotherapy intake yet.
+                emptyDescription: Each intake whose reason is Physiotherapy lands here.
+              - $ref: ./_patient_intake_responses-record.yaml
+              - $ref: ./_patient_intake_responses-edit.yaml

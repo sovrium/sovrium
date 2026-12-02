@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Fragment } from 'react'
 import { withDisplayLabels } from '@/domain/models/app/pages/substitute-record-vars'
 import { formatCellValue } from '@/domain/models/app/tables/cell-value-format'
 import { formatRecordText } from '@/domain/models/app/tables/record-text-service'
@@ -15,8 +16,8 @@ import {
 } from '@/presentation/design/kanban-default-classes'
 import { resolvePageTimezone } from '../runtime/page-timezone'
 import { initialsOf } from './card-template'
-import type { KanbanFormat } from './use-kanban-format'
 import type { TableRecord } from '../runtime/types'
+import type { KanbanFormat } from './use-kanban-format'
 import type { KanbanCardFooterItem } from '@/domain/models/app/pages/components/component-types/data/kanban/schema'
 import type { OptionChipPaint } from '@/presentation/design/option-chip-paint'
 import type { ReactNode } from 'react'
@@ -26,7 +27,7 @@ import type { ReactNode } from 'react'
  * format is unset or unrecognized.
  *
  * Every format now spends the shared chip recipe: 11px on the muted tone at the
- * canvas' 6px inner gap, down from the `text-sm` (12px) that made footer
+ * canvas' 6px inner gap, down from the `text-sm` that made footer
  * metadata render at the same step as the card title above it. The `badge`
  * format routes to the shared badge recipe rather than keeping its bespoke
  * `rounded-full` pill — the same argument that retired the column count's pill,
@@ -81,6 +82,16 @@ const labelled = (item: KanbanCardFooterItem, text: string, locale: string): str
     ? text
     : `${item.label}${locale.toLowerCase().startsWith('fr') ? '\u00A0: ' : ': '}${text}`
 
+/** The names of a sheet field's sheets, read off its summary: a card shows those, never a cell. */
+const sheetNamesOf = (value: unknown): readonly string[] => {
+  const sheets = (value as { readonly sheets?: unknown } | null)?.sheets
+  return Array.isArray(sheets)
+    ? sheets.flatMap((sheet: { readonly name?: unknown } | null) =>
+        typeof sheet?.name === 'string' ? [sheet.name] : []
+      )
+    : []
+}
+
 /** A `badge` footer chip, with its server-resolved paint and leading dot. */
 function renderBadge(label: string, paint: OptionChipPaint | undefined): ReactNode {
   return (
@@ -132,6 +143,15 @@ export function renderFooterItem(
 ): ReactNode {
   const stored = record[item.field]
   if (stored === undefined || stored === null || stored === '') return undefined
+  // A field the board's table declares a sheet reads as its sheets' names, one
+  // badge each, never a cell value. Decided by the declared type the server
+  // hands over (`recordText`), never by the value's shape: a JSON value that
+  // looks like a sheet's summary is drawn as any JSON value is.
+  if (format.recordText?.[item.field]?.format === 'sheet') {
+    return sheetNamesOf(stored).map((name, index) => (
+      <Fragment key={`sheet-${String(index)}`}>{renderBadge(name, undefined)}</Fragment>
+    ))
+  }
   // The chips that print a WORD are text sites, so a relationship reads as its
   // `displayField` label; the dates and the amount format the stored value.
   const label = String(withDisplayLabels(record)[item.field])

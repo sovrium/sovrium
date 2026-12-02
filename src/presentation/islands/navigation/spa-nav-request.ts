@@ -43,13 +43,16 @@
  * already-correct `window.location`.
  */
 
+import type { NavigationRequest } from './spa-nav-click'
+
 /** The request event: "please SPA-navigate to this URL". */
 const NAVIGATE_EVENT = 'sovrium:admin-navigate'
 
 /**
  * Ask the SPA nav module to navigate (content swap) to a URL. Returns whether a
  * nav module took the request: a page without one (an app that runs no SPA
- * navigation) leaves the caller to navigate itself.
+ * navigation), or an address it does not serve, leaves the caller to navigate
+ * itself.
  */
 export function requestSpaNavigation(url: string): boolean {
   if (typeof window === 'undefined') return false
@@ -61,14 +64,13 @@ export function requestSpaNavigation(url: string): boolean {
 /**
  * Subscribe to SPA navigation requests. Returns an unsubscribe function. The
  * nav module is the sole subscriber; other islands use {@link requestSpaNavigation}.
+ * `take` answers whether it serves the request (`servedRequest`, and acts on
+ * it): one it does not serve is left unclaimed, so the asker loads it itself.
  */
-export function subscribeSpaNavigation(handler: (url: string) => void): () => void {
+export function subscribeSpaNavigation(take: (request: NavigationRequest) => boolean): () => void {
   if (typeof window === 'undefined') return () => undefined
   const listener = (event: Event): void => {
-    const { detail } = event as CustomEvent<{ readonly url?: string }>
-    if (!detail?.url) return
-    event.preventDefault()
-    handler(detail.url)
+    if (take((event as CustomEvent<NavigationRequest | null>).detail ?? {})) event.preventDefault()
   }
   window.addEventListener(NAVIGATE_EVENT, listener)
   return () => window.removeEventListener(NAVIGATE_EVENT, listener)

@@ -1,0 +1,93 @@
+# The sidebar of the web app: Notes, Assistant and Account, with Sign out in
+# its footer, so on a phone both sit in the drawer the menu button opens. A
+# guest has no assistant to ask: her sidebar leaves it out and offers to
+# open an account instead.
+type: container
+element: aside
+props:
+  className: flex w-[220px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    visibility:
+      roles: [admin, member, reviewer]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: notebook-pen
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: Fieldbook
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /login
+    groups:
+      - landmark: Fieldbook
+        items:
+          - { label: Notes, href: /notes, icon: notebook-text }
+          - { label: Assistant, href: /assistant, icon: message-square }
+          - { label: Account, href: /account, icon: user-round }
+          - { label: API, href: /, icon: braces }
+  - type: sidebar
+    visibility:
+      roles: [guest]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: notebook-pen
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: Fieldbook
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /login
+    groups:
+      - landmark: Fieldbook
+        items:
+          - { label: Notes, href: /notes, icon: notebook-text }
+          - { label: Keep your notes, href: /sign-up, icon: user-round-plus }

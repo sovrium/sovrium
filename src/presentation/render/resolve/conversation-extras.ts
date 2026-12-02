@@ -57,6 +57,8 @@ export const REPLY_SUMMARY_KEY = 'replySummary'
 export interface ReplySummaryView extends CommentSummaryFacts {
   readonly tableName: string
   readonly recordId: string
+  /** Whether the reader may write in the thread, as the comment-readers filter judged it. */
+  readonly canComment?: boolean
 }
 
 /** True when the turn template holds a `message` asking for its replies. */

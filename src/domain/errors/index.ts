@@ -48,7 +48,10 @@ export { createTaggedError } from './create-tagged-error'
 
 export { DatabaseError } from './database-error'
 export { NotFoundError } from './not-found-error'
+export { SystemReadFailedError, isSystemReadFailed } from './system-read-failed-error'
 export { StaleWriteError } from './stale-write-error'
+export { RecordEventDepthLimitError } from './record-event-depth-limit-error'
+export { DateDependencyLimitError } from './date-dependency-limit-error'
 export {
   BusinessRuleViolationError,
   isBusinessRuleViolationError,
@@ -59,6 +62,11 @@ export {
   isFieldFormatViolationError,
   type FieldFormatViolationEntry,
 } from './field-format-violation-error'
+export {
+  DataProtectionBlockedError,
+  isDataProtectionBlockedError,
+  type DataProtectionBlockedEntry,
+} from './data-protection-blocked-error'
 export { ForbiddenError } from './forbidden-error'
 export { UniqueConstraintViolationError } from './unique-constraint-violation-error'
 export { ForeignKeyViolationError } from './foreign-key-violation-error'

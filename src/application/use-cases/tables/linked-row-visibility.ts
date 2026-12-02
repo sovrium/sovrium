@@ -24,6 +24,11 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import {
+  linkedIdsByRelatedTable,
+  withReadableLinkedIds,
+} from '@/domain/models/app/tables/linked-records-filter-service'
+import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { admitsRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
@@ -46,6 +51,20 @@ export interface LinkReader {
    * them. A table whose read grant names a `group:` is readable through them.
    */
   readonly groups?: readonly string[]
+  /**
+   * The write runs as the app, though it is judged by her read rules: an
+   * automation step a person started. A link `selection` limits the people
+   * who pick, so such a write is not held to it.
+   */
+  readonly writesAsApp?: true
+  /**
+   * A hosted form's write: the form judged every link it writes before
+   * anything was written, with its own authority and the respondent's facts
+   * (its option source, the related table's row rule for her, the link's
+   * selection), so the write judges none of them again, as an administrator
+   * or otherwise. A many-to-many key is still checked to exist.
+   */
+  readonly judgedByForm?: true
 }
 
 /**
@@ -137,6 +156,34 @@ export const readableKeys = (
     if (admission.kind === 'every-row') return byRule === undefined ? undefined : new Set(byRule)
     return new Set((byRule ?? keys).filter((key) => admitsRow(admission, key)))
   }).pipe(Effect.withSpan('tables.readable-linked-keys'))
+
+/**
+ * `filter` with each condition on a many-to-many field comparing only the
+ * linked records `reader` may read there ({@link readableKeys}, the verdict
+ * her read of those links gets): an id of a record the related table's
+ * row-level rule keeps from her compares as an id no record holds. One read
+ * per related table, none when no condition names one; a related table that
+ * cannot be found is judged as hiding every id.
+ */
+export const narrowLinkedRecordIds = <F>(
+  app: App,
+  filter: F,
+  reader: LinkReader
+): Effect.Effect<F, TableReadError, TableRepository | DataSourceRepository | AuthRepository> =>
+  Effect.gen(function* () {
+    const wanted = linkedIdsByRelatedTable(filter)
+    if (wanted.size === 0 || isAdminEquivalent(reader.role, app)) return filter
+    const verdicts = yield* Effect.forEach([...wanted], ([name, ids]) => {
+      const table = findTableByName(app.tables, name)
+      if (table === undefined) return Effect.succeed([name, new Set<string>()] as const)
+      // An id no record of the table could hold is read as one no record holds.
+      const keys = ids.filter((id) => isRecordKeyShaped(id, table, app.auth?.scopeTables))
+      return readableKeys(app, table, keys, reader).pipe(
+        Effect.map((readable) => [name, readable] as const)
+      )
+    })
+    return withReadableLinkedIds(filter, new Map(verdicts))
+  }).pipe(Effect.withSpan('tables.narrow-linked-record-ids'))
 
 /**
  * `linkMap` with every link the reader may not read removed. Fields whose

@@ -13,6 +13,8 @@ import {
   needsAutomaticIdColumn,
   generateCreatedAtColumn,
   generateUpdatedAtColumn,
+  generateCellColorsColumn,
+  generateSheetSummariesColumn,
   generateDeletedAtColumn,
 } from './column-generators'
 import type { Table } from '@/domain/models/app/tables'
@@ -130,6 +132,8 @@ export const generateCreateTableSQL = (table: Table, options: TableDdlInputs): s
     ...generateCreatedAtColumn(table, dialect),
     ...generateUpdatedAtColumn(table, dialect),
     ...generateDeletedAtColumn(table, dialect),
+    ...generateCellColorsColumn(table, dialect),
+    ...generateSheetSummariesColumn(table, dialect),
     ...columnDefinitions,
     ...tableConstraints,
   ]

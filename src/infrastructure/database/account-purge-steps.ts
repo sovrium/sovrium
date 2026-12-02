@@ -288,3 +288,20 @@ export async function deleteAiActivityRows(
         WHERE (actor_type = 'user' AND actor_name = ${erasedEmail}) OR user_email = ${erasedEmail}`
   )
 }
+
+/**
+ * The record shares the erased person made and the shares naming her, deleted
+ * explicitly rather than left to the cascade off `auth.user`: a share is an
+ * access right, and the census names the statement that removes it.
+ */
+export async function deleteRecordSharesOf(
+  { tx, dialect }: TransactionOn,
+  userId: string
+): Promise<void> {
+  await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`DELETE FROM ${dialect.sql.systemTableRef('record_shares')}
+        WHERE shared_by = ${userId} OR recipient_user_id = ${userId}`
+  )
+}

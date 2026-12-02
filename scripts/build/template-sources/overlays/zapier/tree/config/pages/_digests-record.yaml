@@ -1,0 +1,7 @@
+# One digest opened in place: the day it covered and its figures.
+type: sheet
+id: digests-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: digests

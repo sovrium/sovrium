@@ -13,6 +13,7 @@ import { extractComponentMetaFromSections } from '@/presentation/render/page/ext
 // Island-runtime detection lives in page-island-detection.ts (extracted on main);
 // this file keeps only interactive-runtime detection, which shares the same
 // reference-aware walker so a template-hosted action button also ships client.js.
+import { rowListChannel } from '@/presentation/render/resolve/channel-row-lists'
 import { componentFields } from '@/presentation/render/resolve/component-rewrite'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
 import type { Components } from '@/domain/models/app/components'
@@ -25,15 +26,14 @@ import type { Page } from '@/domain/models/app/pages'
  * waiting to happen.
  *
  * `modal` is not a type (`retired-types.ts`), so a config naming it is refused
- * at decode; and nothing emits `data-modal-trigger` — the zero-JS dialog runs
- * off the inline `clickScript` in `page-body-scripts.tsx` keyed on
- * `[data-click-modal]`.
+ * at decode; every dialog is an island, mounted by the island gate, and this
+ * bundle carries no dialog lifecycle at all.
  *
  * `dropdown` names no component type at all. The real type is `dropdown-menu`,
  * and writing THAT here would be a regression rather than a repair:
  * `dropdown-menu` is already in `ISLAND_COMPONENT_TYPES`, so it gets the
  * runtime it needs from the island gate. The two gates emit DIFFERENT scripts,
- * and this bundle carries modal lifecycle, toasts, filter/sort submission,
+ * and this bundle carries toasts, filter/sort submission,
  * fetch-button dispatch, native-select publishers and session text — nothing a
  * menu uses. Adding it would ship a second bundle to every page holding a
  * dropdown for zero behaviour, against the ecoconception default.
@@ -99,14 +99,26 @@ function componentDispatchesFill(record: Record<string, unknown>): boolean {
   )
 }
 
+/**
+ * True for a component the vanilla runtime serves with no action of its own:
+ * a session-bound text, a publishing control, an island handing it a `fill`,
+ * or a list the server draws on a channel, redrawn when the channel changes.
+ */
+function componentLeansOnRuntime(record: Record<string, unknown>): boolean {
+  return (
+    componentIsSessionBound(record) ||
+    componentIsVanillaPublisher(record) ||
+    componentDispatchesFill(record) ||
+    rowListChannel(record) !== undefined
+  )
+}
+
 /** True if THIS component (ignoring children) is interactive. */
 function componentSelfIsInteractive(record: Record<string, unknown>): boolean {
   const { type } = record
   if (typeof type === 'string' && INTERACTIVE_COMPONENT_TYPES.has(type)) return true
   if (record['action']) return true
-  if (componentIsSessionBound(record)) return true
-  if (componentIsVanillaPublisher(record)) return true
-  if (componentDispatchesFill(record)) return true
+  if (componentLeansOnRuntime(record)) return true
   const props = record['props'] as Record<string, unknown> | undefined
   return Boolean(props?.['action'] || props?.['interactions'])
 }
@@ -134,10 +146,19 @@ export function hasInteractiveFeatures(page: Page, components?: Components): boo
 }
 
 /**
- * The client runtime features an interactive page loads. Only `core` exists
- * today; the loader (`islands/client.ts`) imports one chunk per feature.
+ * The client runtime features an interactive page loads; the loader
+ * (`islands/client.ts`) imports one chunk per feature.
  */
 export const CORE_RUNTIME_FEATURES: readonly string[] = ['core']
+
+/** The client runtime feature of in-page navigation: its click interceptor. */
+export const NAVIGATION_RUNTIME_FEATURE = 'navigation'
+
+/** The client runtime features a page loads: `core` when interactive, `navigation` when taking part. */
+export const runtimeFeaturesOf = (interactive: boolean, navigation: boolean): readonly string[] => [
+  ...(interactive ? CORE_RUNTIME_FEATURES : []),
+  ...(navigation ? [NAVIGATION_RUNTIME_FEATURE] : []),
+]
 
 /**
  * Merges component metadata with page metadata

@@ -11,7 +11,7 @@
  * spellings a write would land on.
  */
 
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { Clock, Effect, Option, Semaphore } from 'effect'
 import {
   UNATTRIBUTED_BUCKET,
@@ -27,12 +27,13 @@ import {
   readFileMetadata,
   type CatalogWrite,
 } from './bytea-adapter'
-import { isClaimed } from './catalog-claim'
+import { isClaimed, notClaimed } from './catalog-claim'
 import { findOtherStoredSpelling } from './key-spelling-catalog'
 import { attemptStorage, toStorageError } from './storage-attempt'
 import type {
   BucketBinding,
   StorageService,
+  StoredFileFacts,
   StoredSpelling,
   StorageError,
 } from '@/application/ports/services/storage-service'
@@ -141,8 +142,8 @@ export const assertNoOtherSpelling = (
   )
 
 /**
- * {@link writeFileMetadata} for a create-only write: the row is inserted and
- * never upserted, so `taken` comes back, and nothing changes, when a row is
+ * The catalog row of a create-only write (or a claim): inserted and never
+ * upserted, so `taken` comes back, and nothing changes, when a row is
  * already recorded at the key — whoever's, in whatever bucket.
  */
 export const insertFileMetadataOnly = async (
@@ -172,6 +173,38 @@ export const catalogBucketsOf =
               .from(files)
               .where(inArray(files.key, [...keys]))
             return new Map(rows.map((row) => [row.key, row.bucket ?? undefined] as const))
+          },
+          catch: toStorageError,
+        })
+
+/** The provider's `catalogFacts`: one bucket-bound read of the catalog rows of `keys`. */
+export const catalogFactsOf =
+  (client: PortableDb) =>
+  (
+    keys: readonly string[],
+    bucket: string
+  ): Effect.Effect<ReadonlyMap<string, StoredFileFacts>, StorageError> =>
+    keys.length === 0
+      ? Effect.succeed(new Map())
+      : Effect.tryPromise({
+          try: async () => {
+            const files = fileStorageMetadataTable()
+            const rows = await client
+              .select({ key: files.key, mimeType: files.mimeType, uploadedBy: files.uploadedById })
+              .from(files)
+              .where(and(inArray(files.key, [...keys]), eq(files.bucket, bucket), notClaimed()))
+            return new Map(
+              rows.map(
+                (row) =>
+                  [
+                    row.key,
+                    {
+                      contentType: row.mimeType,
+                      ...(row.uploadedBy === null ? {} : { uploadedBy: row.uploadedBy }),
+                    },
+                  ] as const
+              )
+            )
           },
           catch: toStorageError,
         })

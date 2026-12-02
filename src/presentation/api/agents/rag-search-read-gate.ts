@@ -15,7 +15,7 @@
  *  - the table, through {@link passesChatTableGate}: the effective roles the
  *    records route builds — account role, `group:` memberships and, on a table
  *    with row-level rules, every role an assignment (`user_access`) gives her;
- *  - the rows, through {@link resolveChatRowScope} and {@link readScopeOf}: her
+ *  - the rows, through {@link resolveChatRowScope} and `readableIdsAmong`: her
  *    row-level read rule over the live rows. The hits' rows are read back
  *    through that scope, and a hit whose row does not come back is dropped —
  *    hidden by the rule, moved to the trash, or gone.
@@ -38,7 +38,7 @@
  */
 
 import { Effect } from 'effect'
-import { listDynamicRecords } from '@/application/use-cases/ai/dynamic-record-query'
+import { readableIdsAmong } from '@/application/use-cases/tables/permissions/reader-row-scope'
 import {
   chunkHoldsOnlyReadable,
   rowOfSourceRef,
@@ -51,11 +51,10 @@ import { logError } from '@/infrastructure/logging/logger'
 import {
   chatReadableColumns,
   passesChatTableGate,
-  readScopeOf,
-  resolveChatRowScope,
   type ChatReader,
   type ChatReadRequirements,
 } from './chat-read-scope'
+import { resolveChatRowScope } from './chat-row-scope'
 import { projectAppTables } from './chat-table-projection'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { App } from '@/domain/models/app'
@@ -114,14 +113,7 @@ const readableRecordIds = (input: {
   Effect.gen(function* () {
     const { app, reader, tableName, recordIds } = input
     const scope = yield* resolveChatRowScope(app, tableName, reader)
-    if (scope.kind === 'refused' || scope.kind === 'nothing') return new Set<string>()
-    const rows = yield* listDynamicRecords({
-      table: tableName,
-      columns: ['id'],
-      conditions: [{ column: 'id', operator: 'in', value: recordIds }],
-      limit: recordIds.length,
-      ...readScopeOf(scope),
-    }).pipe(
+    return yield* readableIdsAmong(scope, { tableName, ids: recordIds }).pipe(
       // A scope that cannot be read back refuses the hits, as the records API
       // refuses a read it cannot judge: logged, never guessed (E6).
       Effect.tapCause((cause) =>
@@ -131,9 +123,8 @@ const readableRecordIds = (input: {
           })
         })
       ),
-      Effect.orElseSucceed((): ReadonlyArray<Record<string, unknown>> => [])
+      Effect.orElseSucceed((): ReadonlySet<string> => new Set<string>())
     )
-    return new Set(rows.map((row) => String(row['id'])))
   })
 
 /**

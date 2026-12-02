@@ -1,0 +1,143 @@
+# The overview, where everyone lands: what the workflows did this week. Four
+# figures, the orders still to pack and the failures nobody has dealt with
+# yet. Each part reads its table on every visit; a row opens its record in the
+# same drawer as on the table's own page.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Overview · Birch & Co
+  description: What the workflows did this week, the orders to pack and the open failures.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Overview
+          - type: container
+            props:
+              className: flex flex-col gap-3 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Orders, last 7 days
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: received_at, operator: gte, value: $now-7d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Revenue, last 7 days
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: received_at, operator: gte, value: $now-7d }
+                    kpiAggregate: { function: sum, field: total }
+                    kpiFormat: { type: currency, options: { currency: EUR } }
+                  - type: kpi
+                    label: To pack
+                    dataSource:
+                      table: orders
+                      filter:
+                        - { field: status, operator: eq, value: New }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Open failures
+                    # A viewer does not read the failures: the card is for the team.
+                    visibility:
+                      roles: [admin, member]
+                    dataSource:
+                      table: failures
+                      filter:
+                        - { field: status, operator: eq, value: Open }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Orders to pack
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Orders to pack
+                      - type: list
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: status, operator: eq, value: New }
+                          sort:
+                            - { field: received_at, direction: asc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: orders-record
+                        listDisplay:
+                          emptyMessage: Nothing to pack. A new order from the shop appears here.
+                          itemTemplate:
+                            title: $record.order_ref
+                            subtitle: $record.customer_email
+                            metadata:
+                              - { field: total, format: currency }
+                              - { field: received_at, format: relative-date }
+                  - type: container
+                    element: section
+                    visibility:
+                      roles: [admin, member]
+                    props:
+                      aria-label: Open failures
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Open failures
+                      - type: list
+                        dataSource:
+                          table: failures
+                          filter:
+                            - { field: status, operator: eq, value: Open }
+                          sort:
+                            - { field: failed_at, direction: desc }
+                          limit: 6
+                        onRowClick:
+                          action: openSheet
+                          component: failures-record
+                        listDisplay:
+                          emptyMessage: No open failure. A run that fails after its last attempt appears here.
+                          itemTemplate:
+                            title: $record.workflow
+                            subtitle: $record.error
+                            metadata:
+                              - { field: failed_at, format: relative-date }
+              - $ref: ./_orders-record.yaml
+              - $ref: ./_failures-record.yaml

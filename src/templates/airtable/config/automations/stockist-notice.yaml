@@ -1,0 +1,37 @@
+# Each answer to the public stockist form is announced to the team's own
+# inbox, so a new shop is seen the same morning even by someone who never
+# opens the Inquiries page.
+#
+# The visitor is never emailed: the address she types proves nothing, and a
+# reply should come from a person who has read the request. The notice goes to
+# SALES_INBOX, an address the team controls. Until it is set the run stops at
+# the first step, as a success, so a fresh copy of the app sends nothing.
+# Sending needs the server's mail settings (SMTP_* in `.env`).
+name: stockist-notice
+label: New stockist — tell the sales inbox
+description: When the stockist form is answered, email the business and its city to SALES_INBOX.
+enabled: true
+trigger:
+  type: form
+  form: stockist
+actions:
+  - name: onlyWithAnInbox
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SALES_INBOX
+            operator: isNotEmpty
+      onFalse: stop
+  - name: tellSales
+    type: email
+    operator: send
+    props:
+      to: $env.SALES_INBOX
+      subject: 'New stockist: {{trigger.data.business}}'
+      body: |
+        <p><strong>{{trigger.data.business}}</strong>, in {{trigger.data.city}}, asked to stock
+        our bread through the website form.</p>
+        {{#if trigger.data.message}}<p>{{trigger.data.name}} wrote: {{trigger.data.message}}</p>{{/if}}
+        <p>The inquiry and its follow-up task are in the app.</p>

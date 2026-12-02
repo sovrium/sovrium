@@ -29,8 +29,8 @@ import {
 } from './app-call-service'
 import { call } from './step-targets'
 import type { CanonicalStep } from '../canonical-flow'
-import type { TriggerPoll } from './trigger-service'
 import type { ConfigEntry } from '../table-mapper-service'
+import type { TriggerPoll } from './trigger-service'
 
 /** The names of the three polling actions, kept from the source steps' names. */
 const POLL_ACTION_NAMES = ['fetch_new', 'keep_new', 'each_new'] as const

@@ -5,12 +5,27 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, eq, isNull, lt, notInArray } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  max,
+  notInArray,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm'
 import { FormSubmissionDatabaseError } from '@/application/ports/repositories/forms/form-submission-repository'
 import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { recordDbRowsReturned } from '@/infrastructure/telemetry/db-query-counter'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
+import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { DatabaseService, MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
 
 /** Wrap a DB promise, adapting failures to FormSubmissionDatabaseError. */
@@ -72,6 +87,42 @@ const deleteDraftsOutside =
     })
 
 /**
+ * The sum of every row's submission instant, in milliseconds. It changes when
+ * a row joins or leaves the set (a status moved, one deleted while another was
+ * accepted), which the count and the newest instant can both miss.
+ */
+const instantsSum = (kind: DatabaseDialect, column: SQLWrapper): SQL<unknown> =>
+  kind === 'sqlite'
+    ? sql<unknown>`sum(${column})`
+    : sql<unknown>`sum(floor(extract(epoch from ${column}) * 1000))`
+
+const stampInstant = (value: unknown): string =>
+  value === null || value === undefined ? '-' : String(new Date(value as string).getTime())
+
+/** The accepted answers' count, and the stamp folding the aggregate read of them. */
+const answersStampOf = (
+  row:
+    | {
+        readonly total: number
+        readonly newest: unknown
+        readonly edited: unknown
+        readonly instants: unknown
+        readonly lastId: string | null
+      }
+    | undefined
+): { readonly count: number; readonly stamp: string } => {
+  const total = Number(row?.total ?? 0)
+  const parts = [
+    total,
+    stampInstant(row?.newest),
+    stampInstant(row?.edited),
+    String(row?.instants ?? '-'),
+    row?.lastId ?? '-',
+  ]
+  return { count: total, stamp: parts.join(':') }
+}
+
+/**
  * The ledger queries behind a form's private links — a draft's resume link
  * (`saveAndResume`) and a submission's edit link (`editAfterSubmit`): reach a
  * row by the digest of its token, rewrite its answers, and delete the drafts
@@ -85,7 +136,10 @@ export const FormSubmissionAccessQueries: Pick<
   | 'deleteById'
   | 'deleteDraftsSavedBefore'
   | 'deleteDraftsOutside'
+  | 'listAcceptedAnswers'
+  | 'readAcceptedAnswersStamp'
   | 'updateData'
+  | 'linkRecord'
 > = {
   setAccessTokenHash:
     (db) =>
@@ -148,6 +202,55 @@ export const FormSubmissionAccessQueries: Pick<
 
   deleteDraftsOutside: (client, dialect) => deleteDraftsOutside({ client, dialect }),
 
+  listAcceptedAnswers:
+    (db) =>
+    ({ formName, statuses, limit }) =>
+      wrap(async () => {
+        if (statuses.length === 0) return []
+        const submissions = formSubmissionsTable()
+        const rows = await db
+          .select({ data: submissions.data })
+          .from(submissions)
+          .where(
+            and(
+              eq(submissions.formName, formName),
+              inArray(submissions.status, [...statuses]),
+              isNull(submissions.deletedAt)
+            )
+          )
+          .orderBy(desc(submissions.submittedAt), desc(submissions.id))
+          .limit(limit)
+        // The rows a summary reads count toward the operator's `X-Sovrium-Db-Rows`.
+        recordDbRowsReturned(rows.length)
+        return rows.map((row) => readStoredData(row.data))
+      }),
+
+  readAcceptedAnswersStamp:
+    (db, dialect) =>
+    ({ formName, statuses }) =>
+      wrap(async () => {
+        if (statuses.length === 0) return { count: 0, stamp: '0' }
+        const submissions = formSubmissionsTable()
+        const [row] = await db
+          .select({
+            total: count(),
+            newest: max(submissions.submittedAt),
+            edited: max(submissions.editedAt),
+            instants: instantsSum(dialect.kind, submissions.submittedAt),
+            lastId: max(submissions.id),
+          })
+          .from(submissions)
+          .where(
+            and(
+              eq(submissions.formName, formName),
+              inArray(submissions.status, [...statuses]),
+              isNull(submissions.deletedAt)
+            )
+          )
+        recordDbRowsReturned(row === undefined ? 0 : 1)
+        return answersStampOf(row)
+      }),
+
   updateData:
     (db, dialect) =>
     ({ id, data }) =>
@@ -155,7 +258,19 @@ export const FormSubmissionAccessQueries: Pick<
         const submissions = formSubmissionsTable()
         return db
           .update(submissions)
-          .set({ data: dialect.sql.bindJsonb(data) })
+          .set({ data: dialect.sql.bindJsonb(data), editedAt: new Date() })
+          .where(eq(submissions.id, id))
+          .then(() => undefined)
+      }),
+
+  linkRecord:
+    (db) =>
+    ({ id, linkedRecordId }) =>
+      wrap(() => {
+        const submissions = formSubmissionsTable()
+        return db
+          .update(submissions)
+          .set({ linkedRecordId })
           .where(eq(submissions.id, id))
           .then(() => undefined)
       }),

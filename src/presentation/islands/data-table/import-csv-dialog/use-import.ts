@@ -6,8 +6,10 @@
  */
 
 import { escapeCsvCell } from '@/domain/kernel/format/csv-format'
-import { isSingleChoice, storedChoice } from './field-reading'
+import { settleChunks, type SendAnswer } from './chunk-retry'
+import { fieldsTheFileMustFill, isSingleChoice, storedChoice } from './field-reading'
 import { csvLines, splitCsvLine } from './parser'
+import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type {
   ColumnMapping,
   CsvSeparator,
@@ -16,7 +18,6 @@ import type {
   ValidImportRecord,
   ValueMappings,
 } from './types'
-import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 
 interface BuildRecordsFromCsvParams {
   readonly rawContent: string
@@ -29,6 +30,8 @@ interface BuildRecordsFromCsvParams {
 
 interface BuildRecordsResult {
   readonly validRecords: readonly ValidImportRecord[]
+  /** The file's line of each valid record, for the error report. */
+  readonly validLines: readonly string[]
   readonly errorRows: readonly { line: string; reason: string }[]
 }
 
@@ -43,16 +46,9 @@ export function buildRecordsFromCsv(params: BuildRecordsFromCsvParams): BuildRec
   const { rawContent, editableMappings, fieldMeta, separator, valueMappings } = params
   const [, ...dataLines] = csvLines(rawContent)
 
-  const requiredFields = fieldMeta
-    ? Object.entries(fieldMeta)
-        .filter(([, meta]) => meta.required === true)
-        .map(([fieldName]) => fieldName)
-    : []
+  const requiredFields = fieldsTheFileMustFill(fieldMeta)
 
-  return dataLines.reduce<{
-    validRecords: readonly ValidImportRecord[]
-    errorRows: readonly { line: string; reason: string }[]
-  }>(
+  return dataLines.reduce<BuildRecordsResult>(
     (acc, line) => {
       const cells = splitCsvLine(line, separator)
       const fields = editableMappings.reduce<Record<string, string>>((fieldAcc, mapping, i) => {
@@ -60,7 +56,9 @@ export function buildRecordsFromCsv(params: BuildRecordsFromCsvParams): BuildRec
         const meta = fieldMeta?.[mapping.tableField]
         const cell = cells[i] ?? ''
         const value = isSingleChoice(meta) ? storedChoice(cell, meta, valueMappings[i]) : cell
-        return value === undefined ? fieldAcc : { ...fieldAcc, [mapping.tableField]: value }
+        // An empty cell of a field with a default is left out, so the row takes the default.
+        const leftOut = value === undefined || (meta?.hasDefault === true && value.trim() === '')
+        return leftOut ? fieldAcc : { ...fieldAcc, [mapping.tableField]: value }
       }, {})
       const missingFields = requiredFields.filter((f) => !fields[f] || fields[f].trim() === '')
       if (missingFields.length > 0) {
@@ -72,9 +70,13 @@ export function buildRecordsFromCsv(params: BuildRecordsFromCsvParams): BuildRec
           ],
         }
       }
-      return { ...acc, validRecords: [...acc.validRecords, { fields }] }
+      return {
+        ...acc,
+        validRecords: [...acc.validRecords, { fields }],
+        validLines: [...acc.validLines, line],
+      }
     },
-    { validRecords: [], errorRows: [] }
+    { validRecords: [], validLines: [], errorRows: [] }
   )
 }
 
@@ -99,63 +101,74 @@ export function buildErrorReportUrl(
 /** The most rows one import call carries; a file is sent in chunks of this size. */
 const IMPORT_CHUNK = 100
 
-/** What the import route answers for one chunk. */
-interface ChunkOutcome {
-  readonly created: number
-  readonly updated: number
-  readonly skipped: number
-}
-
-const NOTHING: ChunkOutcome = { created: 0, updated: 0, skipped: 0 }
-
 /**
- * Send one chunk to the table's import route. A chunk the server refuses
- * counts as nothing written.
+ * Send one chunk to the table's import route: its counts when written, the
+ * route's reason when it refuses the rows (400 or 409), and nothing for any
+ * other answer or a lost connection, which stops the import (`chunk-retry.ts`).
  */
 async function importChunk(
   tableName: string,
   records: readonly ValidImportRecord[],
   strategy: DuplicateStrategy,
   mergeOn: string | undefined
-): Promise<ChunkOutcome> {
-  const res = await fetch(`/api/tables/${tableName}/records/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records, strategy, ...(mergeOn === undefined ? {} : { mergeOn }) }),
-  })
-  return res.ok ? ((await res.json()) as ChunkOutcome) : NOTHING
+): Promise<SendAnswer> {
+  try {
+    const res = await fetch(`/api/tables/${tableName}/records/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ records, strategy, ...(mergeOn === undefined ? {} : { mergeOn }) }),
+    })
+    if (res.ok) return (await res.json()) as SendAnswer
+    if (res.status !== 400 && res.status !== 409) return undefined
+    const body = (await res.json().catch(() => ({}))) as { readonly message?: string }
+    return { refused: body.message ?? res.statusText }
+  } catch {
+    return undefined
+  }
 }
 
 interface RunImportParams {
   readonly tableName: string
   readonly validRecords: readonly ValidImportRecord[]
+  readonly validLines: readonly string[]
   readonly errorRows: readonly { line: string; reason: string }[]
   readonly duplicateStrategy: DuplicateStrategy
   readonly uniqueField: string | undefined
+  /** The reason a row the import never sent is reported with. */
+  readonly busyReason: string
 }
 
 /**
  * Import the rows through the table's import route — the one road an operator
  * can make silent (`import: { fireEvents: false }`) — in chunks, one after the
  * other, and return the combined `ImportResult` (created/updated/skipped/failed
- * + optional error-report URL). The duplicate strategy is applied by the
+ * + optional error-report URL). A chunk the route refuses is split until each
+ * row it accepts is written; a row it refuses, or one never sent because the
+ * import stopped, is failed and listed in the error report. The duplicate strategy is applied by the
  * server: `skip` against the records the user may read, `overwrite` as an
  * upsert on the unique field. Without a unique field every row is created.
  */
 export async function runImport(params: RunImportParams): Promise<ImportResult> {
-  const { tableName, validRecords, errorRows, duplicateStrategy, uniqueField } = params
+  const { tableName, validRecords, validLines, errorRows, duplicateStrategy, uniqueField } = params
   const strategy = uniqueField === undefined ? 'create' : duplicateStrategy
-  const chunks = Array.from({ length: Math.ceil(validRecords.length / IMPORT_CHUNK) }, (_, i) =>
-    validRecords.slice(i * IMPORT_CHUNK, (i + 1) * IMPORT_CHUNK)
+  const rows = validRecords.map((record, i) => ({ record, line: validLines[i] ?? '' }))
+  const chunks = Array.from({ length: Math.ceil(rows.length / IMPORT_CHUNK) }, (_, i) =>
+    rows.slice(i * IMPORT_CHUNK, (i + 1) * IMPORT_CHUNK)
   )
-  const total = await chunks.reduce<Promise<ChunkOutcome>>(async (previous, chunk) => {
-    const sum = await previous
-    const outcome = await importChunk(tableName, chunk, strategy, uniqueField)
-    return {
-      created: sum.created + outcome.created,
-      updated: sum.updated + outcome.updated,
-      skipped: sum.skipped + outcome.skipped,
-    }
-  }, Promise.resolve(NOTHING))
-  return { ...total, failed: errorRows.length, errorReportUrl: buildErrorReportUrl(errorRows) }
+  const settled = await settleChunks(chunks, (sent) =>
+    importChunk(
+      tableName,
+      sent.map(({ record }) => record),
+      strategy,
+      uniqueField
+    )
+  )
+  const failed = [
+    ...errorRows,
+    ...settled.failed.map(({ row, reason }) => ({
+      line: row.line,
+      reason: reason ?? params.busyReason,
+    })),
+  ]
+  return { ...settled, failed: failed.length, errorReportUrl: buildErrorReportUrl(failed) }
 }

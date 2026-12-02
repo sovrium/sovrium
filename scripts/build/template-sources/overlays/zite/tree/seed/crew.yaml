@@ -1,0 +1,35 @@
+# The six people who borrow the kit. Two of them have a sign-in account; the
+# others are crew members on record, which is all a loan needs.
+records:
+  - key: ana
+    fields:
+      name: 'Ana Ruiz'
+      email: 'ana.ruiz@fieldnote.example'
+      team: 'Documentary'
+      account: '@user:ana.ruiz@fieldnote.example'
+  - key: marco
+    fields:
+      name: 'Marco Bellini'
+      email: 'marco.bellini@fieldnote.example'
+      team: 'Studio'
+      account: '@user:marco.bellini@fieldnote.example'
+  - key: idris
+    fields:
+      name: 'Idris Okafor'
+      email: 'idris.okafor@fieldnote.example'
+      team: 'Documentary'
+  - key: lea
+    fields:
+      name: 'Léa Martin'
+      email: 'lea.martin@fieldnote.example'
+      team: 'Commercials'
+  - key: tomas
+    fields:
+      name: 'Tomás Ferreira'
+      email: 'tomas.ferreira@fieldnote.example'
+      team: 'Commercials'
+  - key: june
+    fields:
+      name: 'June Park'
+      email: 'june.park@fieldnote.example'
+      team: 'Post-production'

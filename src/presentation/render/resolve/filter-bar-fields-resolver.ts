@@ -7,11 +7,8 @@
 
 import { nameInWords } from '@/domain/kernel/format/name-in-words'
 import {
-  anonymousGrant,
-  servesNoAuthVisitor,
-} from '@/domain/models/app/auth/anonymous-grant-service'
-import {
   callerReaderFromSession,
+  noAuthReadPlan,
   tableReadPrincipal,
 } from '@/domain/models/app/tables/caller-record-gate-service'
 import {
@@ -143,19 +140,16 @@ const readableFieldNames = (
 ): ReadonlySet<string> => {
   const names = table.fields.map((field) => field.name)
   const open = names.filter((name) => !isWriteOnlyField(app, table.name, name))
-  // No `auth`: the fields of a table that opens `read` to everyone.
-  if (!app.auth) {
-    return !servesNoAuthVisitor(app) || anonymousGrant(table, 'read', app)
-      ? new Set(open)
-      : new Set()
-  }
-  const plan = buildReadAccessPlan({
-    app,
-    table,
-    principal: tableReadPrincipal(table, callerReaderFromSession(session, app)),
-    policy: CANONICAL_READ_POLICY,
-  })
-  if (!plan.allowed) return new Set()
+  // No `auth`: the plan of a visitor with no session (the mounted console's full access).
+  const plan = app.auth
+    ? buildReadAccessPlan({
+        app,
+        table,
+        principal: tableReadPrincipal(table, callerReaderFromSession(session, app)),
+        policy: CANONICAL_READ_POLICY,
+      })
+    : noAuthReadPlan(app, table)
+  if (plan === undefined || !plan.allowed) return new Set()
   return new Set(open.filter((name) => !plan.restrictedColumns.has(name)))
 }
 

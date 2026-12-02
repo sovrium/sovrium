@@ -1,0 +1,51 @@
+# The workshops on a calendar, each on its start time and coloured by its
+# track. A click opens the workshop in the drawer, with its seats taken and
+# the people registered.
+name: workshops-calendar
+path: /workshops/calendar
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Calendar · Riverside Makers
+  description: The workshop sessions by day, with their seats.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Calendar
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: workshops-toolbar
+              - type: event-calendar
+                dataSource:
+                  table: workshops
+                  bindTo: workshops-filter
+                  sharedFilter: {}
+                dateField: starts_at
+                labelField: session_name
+                colorField: track
+                defaultView: month
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /workshops/calendar?record=$record.id
+              - $ref: ./_workshops-record.yaml

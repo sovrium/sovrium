@@ -1,0 +1,81 @@
+# The leads waiting for an admin's decision. capture-lead holds a Studio
+# project of more than 20,000 euros at its approval step before anyone spends
+# time scoping it; the run waits, holding nothing, until an admin takes it on
+# or passes here (or from the email the approval sends). The list reads the
+# platform's own approvals, so it is never out of date.
+name: approvals
+path: /approvals
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Approvals · Bramblewood
+  description: The large projects waiting for your decision before they are scoped.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Approvals
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: A Studio project of more than 20,000 euros waits here before the team scopes it. Take it on and its tasks are opened; pass and it opens none, and the lead stays in Leads. What nobody decides within seven days is passed.
+              - type: table
+                props:
+                  id: approvals-inbox
+                  aria-label: Projects waiting for a decision
+                dataSource:
+                  system:
+                    endpoint: /api/automations/approvals
+                    rowsKey: approvals
+                    idKey: approvalId
+                    query: { status: pending }
+                columns:
+                  - { field: message, label: Project }
+                  - { field: requestedAt, label: Received, format: day-relative-time }
+                  - { field: expiresAt, label: Turned down if undecided, format: short-date }
+                  - type: actions
+                    actions:
+                      - label: Take it on
+                        confirm:
+                          title: Take this project on?
+                          message: Its scoping tasks are opened and the team is reminded to claim it.
+                          confirmLabel: Take it on
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                          onSuccess: { type: toast, message: Project taken on }
+                      - label: Pass
+                        confirm:
+                          title: Pass on this project?
+                          message: No task is opened. The lead stays in Leads; write back to them yourself.
+                          confirmLabel: Pass
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                          onSuccess: { type: toast, message: Project passed }
+                emptyMessage: Nothing is waiting for you.
+                emptyDescription: A Studio project of more than 20,000 euros appears here before its tasks are opened.

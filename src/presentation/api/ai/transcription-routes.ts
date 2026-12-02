@@ -21,6 +21,7 @@ import {
   type AiAnonRateLimit,
 } from '@/presentation/api/middleware/ai-anon-rate-limit'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
+import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -58,7 +59,10 @@ import type { Context, Hono } from 'hono'
  *    tell the person about, never a 500.
  *
  * The route runs under `STT_TIMEOUT_MS` plus `API_TIMEOUT_MS` rather than the
- * general ceiling (`ROUTE_TIMEOUTS` in `request-guards.ts`).
+ * general ceiling (`ROUTE_TIMEOUTS` in `request-guards.ts`). The listener's idle
+ * guard bounds the arrival of the recording; once it has arrived, the route
+ * waits on the engine up to `STT_TIMEOUT_MS`, where the engine request is
+ * aborted and the route answers 504.
  */
 
 /** Largest recording the chat surface accepts: five minutes of speech fits well under it. */
@@ -249,6 +253,7 @@ export function chainAiTranscriptionRoutes(honoApp: Hono, app?: App): Hono {
   const anonLimit = createAiAnonRateLimit()
   return honoApp.post(
     '/api/ai/transcriptions',
-    acceptsUploadBody((c: Context) => handleTranscription(c, app, anonLimit))
+    // A recording, as multipart form data: the one body this AI route takes that is not JSON.
+    acceptsFormBody(acceptsUploadBody((c: Context) => handleTranscription(c, app, anonLimit)))
   )
 }

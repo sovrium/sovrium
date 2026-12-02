@@ -2,51 +2,36 @@
 
 > How a page path resolves: static routes, dynamic `:param` segments, record detail routes, wildcards, trailing slashes and the language segment.
 
-A page's `path` is the URL it answers. It is matched literally unless it contains a `:param` or `*` segment, in which case it becomes a pattern.
-
-## Path forms
-
-| Form      | Example             | Matches                                                                  |
-| --------- | ------------------- | ------------------------------------------------------------------------ |
-| Root      | `/`                 | The home page.                                                           |
-| Static    | `/about`            | That exact path, and nothing else.                                       |
-| Nested    | `/settings/billing` | Any number of static segments.                                           |
-| Dynamic   | `/blog/:slug`       | One segment, captured as `slug`.                                         |
-| Catch-all | `/docs/:rest*`      | The remainder of the path, captured as `rest`. Must be the last segment. |
-| Wildcard  | `/files/*`          | Anything below `/files/`, captured under no name.                        |
-
-**The home page is yours once you declare it.** An app that declares no `/` page is served a built-in placeholder there, naming the app. An app that declares one never falls back to it: when the declared home page cannot render for a visitor (because its record-bound data source is not readable by them), `/` answers the ordinary `404`, like any other record-bound page. An embedded app mounted under a base path never shows the placeholder either. A page declared at `/404` answers every address no page claims, with a `404`, and is drawn for the reader as `/404` itself is: blocks shown only to signed-in readers or to a role appear for them there too.
-
-A path starts with `/` and allows **only lowercase letters**. `/users/:userId` is rejected: write `/users/:userid`, or better, `/users/:id`.
-
-**A path with no `:` and no `*` is compared as an exact string.** There is no prefix matching: `/about` is not the same route as `/about/`. A request carrying a trailing slash is not lost, though: it is normalized away with a `301` and resolved again, so `/about/` reaches `/about`.
-
-**One address belongs to one page.** Because `/about/` and `/about` are one address, `sovrium validate` refuses two pages declaring it, written either way, and names both pages and the address (`Pages "menu" and "seasonal-menu" both claim /menu`), with the file of a page kept in its own `$ref` file. A static path beside a dynamic one under it, such as `/menu` and `/menu/:slug`, shares no address.
-
-## Dynamic segments
-
-A `:param` segment captures exactly one path segment: it never spans a `/`. `/blog/:slug` matches `/blog/hello` but not `/blog/2026/hello`; use `/blog/:slug*` for the latter. The captured value is percent-decoded: `/users/:email` reached at `/users/ada%40example.com` captures `ada@example.com`, and a breadcrumb derived from the address labels that segment decoded while still linking to the address as written. A segment that is not valid percent-encoding, such as `100%`, is kept as it arrived.
-
-Dynamic routes are usually paired with a `collection` block, so one page definition generates a route per record (**Collection & Markdown Pages** documents the `collection` contract):
+A page's `path` is the URL it answers. It is matched exactly unless it holds a `:param` or `*` segment.
 
 ```yaml
-name: my-blog
-tables:
-  - name: posts
-    fields:
-      - { name: title, type: single-line-text }
-      - { name: slug, type: single-line-text }
 pages:
-  - name: Blog Post
-    path: /blog/:slug
-    collection: { table: posts, slugField: slug }
-    components:
-      - { type: text, element: h1, content: '$record.title' }
+  - { name: About, path: /about, components: [{ type: text, content: About us }] }
+  - { name: Post, path: '/blog/:slug', components: [{ type: text, content: '$param.slug' }] }
 ```
+
+| Form      | Example             | Matches                                                     |
+| --------- | ------------------- | ----------------------------------------------------------- |
+| Root      | `/`                 | The home page                                               |
+| Static    | `/settings/billing` | That exact path                                             |
+| Dynamic   | `/blog/:slug`       | One segment, captured as `slug`                             |
+| Catch-all | `/docs/:rest*`      | The rest of the path, captured as `rest`; last segment only |
+| Wildcard  | `/files/*`          | Anything below `/files/`, captured under no name            |
+
+A path uses lowercase letters only: write `/users/:id`, not `/users/:userId`. A page at `/404` answers every unclaimed address. Until you declare a `/` page, Sovrium shows a placeholder there.
+
+:::details When a path is refused or does not match
+
+- Uppercase letters and `$` are refused. `/tasks/$id` fails: the segment marker is `:`.
+- Two pages claiming one address, with or without a trailing slash, are refused by `sovrium validate`, naming both pages. `/menu` beside `/menu/:slug` is fine.
+- `:param` never spans a `/`: `/blog/:slug` does not match `/blog/2026/hello`. Use `/blog/:slug*`.
+- A captured value is percent-decoded: `ada%40example.com` arrives as `ada@example.com`.
+
+:::
 
 ## Record detail routes
 
-To serve one record at a URL without generating a route per record, pair a dynamic segment with a `single`-mode data source. `param` names the path segment, and the segment is matched against the column of that name when the table declares one (`/authors/:slug` on a table with a `slug` field), and against the record id otherwise, so `/tasks/:id` and `/shelves/:shelf` both read the record by its id:
+Pair a dynamic segment with a `single` data source to serve one record at its URL. The segment matches the column named like `param`, else the record id.
 
 ```yaml
 name: my-app
@@ -67,42 +52,52 @@ pages:
       - { type: text, content: '$record.description' }
 ```
 
-A request whose parameter matches no record returns a `404`, and so does a value no record could hold, such as `abc` where the id is a number. A segment the column's type cannot hold (an impossible date such as February 30th, a number out of an integer column's range) answers `404` too, and so does any segment compared with a column holding a list, a document or a file. A segment compared with a column the reader's field permissions do not let her read answers `404` for her whatever its value, as on the records API; a reader of that column reads the record, and a segment naming the record id is unaffected. A page-level `dataSource` may also name a platform endpoint through `system` instead of a table. That record is read on the server, before the page is sent, **as the visitor**: someone who cannot read the record gets the page's `404`, never a page with empty placeholders. The read is addressed to the running server's own listener over loopback, not to the address the request arrived on, so it behaves identically behind a reverse proxy, a load balancer or a custom domain, whatever `BASE_URL` says. Such a record has no field types, so where page text prints one of its values (a sentence, a description list), a date and time the endpoint writes in ISO form prints as a date and time in the page language, and a list prints its items joined as the page language joins a list; a link built from the same value keeps it as stored.
+The record is read on the server as the visitor. A page-level `dataSource` may name a read endpoint with `system` instead. For one route per record, generated in advance, see **Collection Pages**.
 
-A page bound to one record, by either arm or as a `collection` page, may also draw a list the record carries with a `container` `repeat`: the copies are drawn on the server, so they arrive in the first response like every other `$record.` value on the page. A component bound with `{ table, mode: single }` does the same with its own record, on any page. The contract is the drawer's (see **Overlays**), with one difference in position: a `repeat` inside a component that reads rows of its own (a `dataSource` row template) is refused, because there `$record.` is the row and not the page's record.
+:::details What a record page answers when it cannot show the record
 
-A `code` component whose **whole** `content` is exactly one token (`$record.fare`, or a named repeat's `$leg.stops`) prints an object or an array as JSON indented by two spaces, keys in alphabetical order. It is always printed as text. Anywhere else, including a lone token in a `text` component or a token mixed with other text in a `code` component, an object-valued token is left as its literal `$record.<key>` rather than printed as `[object Object]`.
+- `404`: no matching record, a value no record could hold (`abc` for a number id, February 30th), a column she may not read, or a record she may not see. The same page in every case.
+- `503`, not cached: the endpoint errors, takes over 8 seconds or cannot be reached. The page keeps its sidebar and shows a Retry link.
+- A section whose own read fails shows Retry in place; the rest of the page is drawn.
+- In a `system` endpoint, a placeholder (`$record.<field>`, `$param.<name>`, `:name`) may stand only in a path segment after `/api/<area>/` or in a query value. Anywhere else the config is refused, naming it.
+- A filled-in value is one value. One that cannot stand as a single path segment reads nothing: the page answers `404`.
 
-A token can reach into a nested object with a dotted path: `$record.address.city`, or `$parcel.carrier.name` inside a repeat. It works in text, in props such as `href`, in a fallback chain (`$record.address.region|$record.address.city`) and in a `code` component's lone token. When the first part is plain text, the rest prints as written: `$record.reference.pdf` reads `INV-204.pdf`. A key the object does not have prints nothing, and a value that is itself an object prints as its own token. A final `.raw` still means the stored value, so a nested key named `raw` cannot be reached.
+:::
 
-Inside a copy, a `description-list` reads the element too: its `term` and `detail` print as text, its `action.href` takes the stored value, and a `detail` that is one token with a `format` (`detail: '$step.durationMs', format: 'duration'`) formats the element's stored value, as the grid column does.
+## Reading the record on the page
 
-`visibility.item` keeps a component only in the copies whose element matches, with the same `field` and operators as `visibility.record`: `visibility: { item: { field: status, eq: failed } }` draws a badge on the failed step alone. It tests the element of the nearest enclosing repeat, and a copy it hides is left out of the HTML. It works wherever the server draws the copies: on a page bound to one record, a `collection` page included, and under a component bound with `mode: single`; it is refused when the config loads outside any repeat and inside a record drawer, whose copies the browser draws. `visibility.record` stays refused inside a repeat.
+`$record.address.city` reads a nested value, in text and props, with fallbacks: `$record.address.region|$record.address.city`. A `code` component whose whole `content` is one token prints an object as indented JSON.
 
-A `visibility.record` operand may name the reader: `$currentUser.id`, `$currentUser.email`, `$currentUser.role` or `$currentUser.isUnrestricted`. `visibility: { record: { field: owner, eq: $currentUser.id } }` draws the owner's controls for the record's owner alone, `neq` draws its twin for everyone else, and `contains` matches a reader listed in a multi-value user field. It works on a page bound to one record, a `collection` page included, and on every row of a list. A top-level component whose gate the record fails is left out of the HTML, as a nested one is. The server resolves the reference for each request, so it never reaches the page. A visitor who is not signed in matches no such gate, whatever the operator. A gate also holds inside `responsive.<breakpoint>.children`, where `$record.*` fills as it does in `children`. A `tabs` or `stepper` child left out by a gate takes its tab or step label with it. A gate needs a record to read: written on a page routed by `contentDir`, whose articles hand a component none, it is refused when the config loads, as on a page bound to nothing, while a row template on that page still reads its rows. A template holding a gate can be placed on any page, and on a page with no single record to read (no binding, `contentDir`, a page-level list, a custom error page bound to a system endpoint) the component is left out.
+```yaml
+- type: container
+  repeat: { record: steps, as: step } # one copy per element, drawn on the server
+  children:
+    - { type: text, content: '$step.name' }
+    - type: badge
+      content: Failed
+      visibility: { item: { field: status, eq: failed } } # only in the copies that match
+- type: button
+  content: Edit
+  visibility: { record: { field: owner, eq: $currentUser.id } } # the owner only, outside any repeat
+```
 
-A page bound to a runs read (`/api/admin/automations/runs/:id`) prints each status (the run's and each step's) in the reader's language, and keeps the engine's own value under `status.raw`: `$record.status.raw` prints `completed`, and a gate on `field: status.raw` matches it in any language.
+`repeat` follows the record sheet's rules (see **The Record Sheet**). Write `\$record.photo` to print a token as text.
 
-To print a token as text rather than fill it (documenting a template, say, or quoting an example), put a backslash before its `$`: `\$record.photo` prints `$record.photo`, `\$app.name` prints `$app.name`, `\$t:greeting` prints `$t:greeting`. It works for every token a page reads, in any text a page writes (content, labels, attribute values such as `alt` and `aria-label`), inside a template's own text, its input values and its slots, and the token is never filled afterwards. Only the backslash directly before the `$` is consumed: `\\$app.name` prints a backslash and then `$app.name`. A backslash before anything else prints as written. In a double-quoted YAML string or a TypeScript string, escape the backslash itself.
+:::details When a token or gate is refused, or prints as written
 
-**`$id` is not a path syntax.** `$` is not a legal character in a `path`, so `/tasks/$id` fails validation. The dynamic-segment marker is `:` everywhere; `$record.*` is a _content_ reference, not a route one.
+- An object-valued token outside a lone `code` token prints as its literal `$record.<key>`. A missing nested key prints nothing.
+- `visibility.item` outside a repeat, or inside a record sheet, is refused. `visibility.record` inside a repeat is refused.
+- A `visibility.record` gate on a `contentDir` page is refused. On a page with no record, a placed template's gated component is left out.
+- A visitor who is not signed in matches no `$currentUser` gate.
+- `repeat` inside a component that reads rows of its own is refused.
+- On a runs page, `$record.status` prints in the reader's language; `status.raw` is the engine's value, for gates.
+- A final `.raw` always means the stored value. `\\$app.name` prints a backslash, then the token.
+
+:::
 
 ## The language segment
 
-Sovrium never prefixes a path that already resolves. When `languages` is configured, the runtime reads the **first path segment**, and if it matches a configured language code it becomes the active language for `$t:` translation lookups.
-
-Localized routes are therefore authored explicitly: one page per language, each carrying its own segment:
-
-```yaml
-name: my-app
-pages:
-  - { name: home-en, path: /en, components: [{ type: text, content: '$t:home.title' }] }
-  - { name: home-fr, path: /fr, components: [{ type: text, content: '$t:home.title' }] }
-```
-
-A path that names its language is never prefixed again. `/fr/pricing` advertises `/en/pricing` as its English alternate only when a page declares that path, and a doubled address such as `/en/fr/pricing` answers `404`.
-
-**A translated slug is one page with a path per language.** Write `path` as a map from language code to path, without the language segment, and the engine adds it:
+When `languages` is set, a first path segment naming a language sets the language for `$t:` keys. Translate a slug with a path per language, written without the segment:
 
 ```yaml
 name: my-app
@@ -114,51 +109,40 @@ pages:
     components: [{ type: text, content: '$t:manifesto.title' }]
 ```
 
-The page answers at `/en/manifesto` and `/fr/manifeste`, and every link the engine builds to it in another language uses those paths: the language switcher, the `hreflang` alternates and `x-default`, the canonical and the sitemap. The slug of the wrong language, `/fr/manifesto` or `/en/manifeste`, answers `301` to the right one, so a link shared before the translation keeps working, and an unprefixed `/manifeste` reaches `/fr/manifeste`. Dynamic segments are kept: with `{ en: /blog/:slug, fr: /articles/:slug }`, `/fr/articles/spring` names `/en/blog/spring` as its English alternate. `sovrium validate` refuses a map naming a language `languages.supported` does not declare, a value that already carries its language segment, and two pages claiming the same address. A plain string `path` keeps its meaning.
+It answers at `/en/manifesto` and `/fr/manifeste`; switcher, `hreflang`, canonical and sitemap follow. The wrong language's slug redirects `301` to the right one, and dynamic segments carry over.
 
-The one place a prefix is _added_ is the 404 branch. An unprefixed path that resolves under no page, but would resolve once prefixed, is answered with a `302` to the prefixed path instead of a `404`. See **Languages**.
+:::details When a language path is refused or redirected
+
+- `sovrium validate` refuses a map naming an undeclared language, a value already carrying its language segment, or two pages on one address.
+- `/en/fr/pricing` answers `404`. A path already naming its language is never prefixed.
+- An unprefixed path that resolves only once prefixed answers `302` to the prefixed path. See **Languages**.
+
+:::
 
 ## Trailing slashes
 
-Page paths are authored without a trailing slash, and that slash-free form is canonical: it is what every internal link, `hreflang` alternate and sitemap entry the engine emits points at. A request that arrives with a trailing slash is normalized toward it with a `301`, then resolved again.
+The slash-free path is canonical. A request with a trailing slash gets a `301` to it, query string kept, when that path resolves.
 
-| Request     | Answer                                                 |
-| ----------- | ------------------------------------------------------ |
-| `/about/`   | `301` to `/about`                                      |
-| `/en/docs/` | `301` to `/en/docs`, keeping the arriving locale       |
-| `/docs//`   | `301` to `/docs`: repeated slashes collapse in one hop |
-| `/`         | `200`: the root is exempt                              |
-| `/en/`      | `200`: the bare language root is exempt                |
-| `/nope/`    | `404`, with no `Location`                              |
+| Request    | Answer                             |
+| ---------- | ---------------------------------- |
+| `/about/`  | `301` to `/about`                  |
+| `/docs//`  | `301` to `/docs`, in one hop       |
+| `/` `/en/` | `200`: the root and language roots |
+| `/nope/`   | `404`                              |
 
-The incoming query string is carried onto the target byte-identically, so campaign attribution on an inbound link survives the hop.
+A page declared as `/docs/` is served at `/docs/`.
 
-**The two exemptions are not cosmetic.** `/en` already redirects **to** `/en/`, so stripping `/en/` back to `/en` would bounce the browser between the two forever. Only the _bare_ language root is exempt: `/en/docs/` is normalized like any other path.
+:::details Order of resolution, and what static hosting skips
 
-**The canonical form must resolve.** A `301` is emitted only when the slash-free path actually answers, directly or through the unprefixed-path fallback. `/nope/` therefore stays a clean `404` rather than becoming a `301` into a `404`, which burns the redirect, still fails, and walks a crawler into a dead end.
+- A request is answered by the first match: a public file, a redirect rule, a page path, the trailing-slash `301`, the language `302`, then 404.
+- A gated page gets no slash or language redirect: `/vault/` answers `404`, so the redirect never reveals that `/vault` exists.
+- `sovrium build` emits no redirects. A static host answers `/about/` as it is configured to.
 
-A page may also be authored _with_ a trailing slash: a `path` of `/docs/` is legal, and a request to `/docs/` is then served in place rather than stripped. The config is the authority.
-
-**Canonicalization never reveals a page you cannot read.** A canonicalizing `301` or `302` fires only toward a page an anonymous visitor may open. If `/vault` is role-gated, `/vault/` answers `404`, byte-identical to the answer for a path that was never declared. Redirecting would announce that `/vault` exists, which is exactly the fact its own `404` is there to hide. The cost is that the convenience does not extend to gated pages for anyone, signed in or not: the check runs in the router, which has no session.
-
-## Resolution order
-
-An incoming request is answered by the first of these that matches:
-
-1. A real file in the public directory.
-2. A redirect rule.
-3. A page path, compared exactly, including a trailing slash the `path` was authored with.
-4. Trailing-slash normalization: a `301` to the slash-free path, when that path resolves.
-5. The unprefixed-path language fallback: a `302` to the prefixed path, when that one resolves.
-6. The 404 catch-all.
-
-Steps 4 and 5 run only where step 3 declined, so every URL that resolves today keeps resolving byte-identically. They also compose: `/docs/` is answered `301` to `/docs`, and the follow-up request is answered `302` to `/en/docs`.
-
-Both are **server mode only**. `sovrium build` emits no redirects of any kind, so a statically hosted site answers `/about/` and `/docs` with whatever its host is configured to do.
+:::
 
 ## Redirecting to the first object
 
-A collection path whose objects each open onto their own page has nothing useful to put at the bare path: the navigation already lists them, so a picker there is a second copy of it. `redirectToFirst` answers that path with a **302 to the first row** instead.
+`redirectToFirst` answers a collection path with a `302` to its first row, when the navigation already lists every object.
 
 ```yaml
 name: my-app
@@ -166,7 +150,7 @@ pages:
   - name: products-index
     path: /products
     redirectToFirst:
-      hrefTemplate: /products/{name}
+      hrefTemplate: /products/{name} # filled from the first row
     components:
       - type: list
         dataSource:
@@ -182,18 +166,18 @@ pages:
       - { type: text, content: Product detail }
 ```
 
-The `{field}` placeholders in `hrefTemplate` are filled from that first row, so a first row named `anvil` sends `/products` to `/products/anvil`.
+The first row is the first the visitor may read. When the rows count what they hold in a `rowCount`, as a list of tables does, the first row counting more than zero is chosen, so the page opens on something rather than an empty object; when none does, the first row. With no row at all, the page renders its empty message.
 
-**An empty collection renders the page.** With no row there is no target, so the page is served normally and shows its own empty message. A redirect that fired anyway would either loop or land on a path that does not exist.
+:::details When `redirectToFirst` is refused
 
-**The first row is the first one the visitor may read.** The redirect names its row to whoever asks, so it is chosen exactly as the records API would list the table to that visitor: a row the table's row-level read rule hides from them is skipped, and a table they may not read offers no row, and the page then renders, as for an empty collection. A system data source is read with the visitor's own credentials, so its endpoint answers the same question.
+A page without a list source (a component's system data source, or a page `dataSource` in `list` mode) is refused at startup. So is an `hrefTemplate` with no `{field}` placeholder.
 
-The page must declare a list source: a component-level system data source, or a page-level `dataSource` in `list` mode. Without one the redirect could never fire, so it is refused at startup rather than left silently inert. `hrefTemplate` must also be a path carrying at least one `{field}` placeholder: a constant target needs no first row, and therefore no `redirectToFirst`.
+:::
 
 ## Related reading
 
 - **Pages Overview**: the full page property table.
-- **Collection & Markdown Pages**: one route per record.
+- **Collection Pages**: one route per record.
 - **Data Binding**: `single` mode and `param`.
 - **Redirects**: retiring a path without breaking links.
 - **Languages**: configuring language codes and `$t:` keys.

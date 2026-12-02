@@ -10,6 +10,7 @@ import { INTRINSIC_CREATED_AT_COLUMN } from '@/domain/models/app/tables/system-f
 import { SQLITE_ISO_NOW } from '../sql/dialect-ddl'
 import { getColumnDefaultExpression } from '../sql/sql-column-generators'
 import { shouldCreateDatabaseColumn } from '../sql/sql-field-predicates'
+import { SQLITE_UUID_V4 } from '../sql/sqlite-uuid'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -42,10 +43,10 @@ export const getInsertIdExpression = (
 ): string => {
   const pkType = table.primaryKey?.type
   if (dialect === 'sqlite') {
-    // uuid/text ids are `TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))`;
+    // uuid/text ids are `TEXT NOT NULL DEFAULT (<a v4 UUID>)` (SQLITE_UUID_V4);
     // serial ids are `INTEGER PRIMARY KEY AUTOINCREMENT` (NULL auto-assigns).
     return pkType === 'uuid' || pkType === 'text'
-      ? 'COALESCE(NEW.id, (lower(hex(randomblob(16)))))'
+      ? `COALESCE(NEW.id, (${SQLITE_UUID_V4}))`
       : 'NEW.id'
   }
   if (pkType === 'uuid') return 'COALESCE(NEW.id, gen_random_uuid())'

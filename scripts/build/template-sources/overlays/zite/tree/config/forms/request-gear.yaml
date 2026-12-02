@@ -1,0 +1,37 @@
+# A short form for asking to borrow something: the item, who it is for and
+# when it comes back. It answers at /forms/request-gear for the team, and on
+# /loans/request inside the app; each answer is a new loan in the Requested
+# state, waiting on the loan board for an admin to approve it.
+id: 1
+name: request-gear
+title: Request gear
+description: Ask for an item for a shoot. An admin approves it before it leaves the shelf.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: loans
+display:
+  submitLabel: Send request
+# To the borrower's own loans, where the request is listed.
+onSuccess:
+  type: redirect
+  url: /my-loans
+fields:
+  - kind: table-field
+    column: equipment
+    label: Item
+    required: true
+  - kind: table-field
+    column: crew_member
+    label: For
+    required: true
+    helpText: The crew member who will carry it.
+  - kind: table-field
+    column: due_back
+    label: Back by
+    required: true
+  - kind: table-field
+    column: note
+    label: Note
+    helpText: The shoot or the reason, if it helps the approval.

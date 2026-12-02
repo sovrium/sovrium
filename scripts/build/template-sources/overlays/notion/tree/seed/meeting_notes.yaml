@@ -1,0 +1,74 @@
+# Eight meetings over three weeks, from two weeks ago to next week, on days
+# relative to the day you seed and at working hours. The ones still to come
+# have no notes yet.
+# The weekly syncs are calls, with a number to dial in; the planning was held
+# at the London office and the research review at the Leeds studio, so both
+# are pins on the meetings map.
+records:
+  - key: m01
+    fields:
+      dial_in: '+44 20 7946 0018'
+      title: 'Weekly sync'
+      meeting_at: '{{today-14d 09:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Weekly'
+      project: '@projects.website'
+      notes: '<p><strong>Decided</strong>: the homepage leads with what we make, not who we are.</p><p><strong>Next</strong>: Leo drafts the copy.</p>'
+  - key: m02
+    fields:
+      place: '(53.7997,-1.5492)'
+      title: 'Research review'
+      meeting_at: '{{today-12d 14:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Review'
+      project: '@projects.research'
+      notes: '<p>Customers find the pricing page hard to compare. Three of eight asked what is included in the free plan.</p>'
+  - key: m03
+    fields:
+      place: '(51.5226,-0.0826)'
+      title: 'Planning'
+      meeting_at: '{{today-10d 10:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Planning'
+      project: '@projects.onboarding'
+      notes: '<p>Onboarding emails start after the website ships. The mobile beta is paused.</p>'
+  - key: m04
+    fields:
+      dial_in: '+44 20 7946 0018'
+      title: 'Weekly sync'
+      meeting_at: '{{today-7d 09:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Weekly'
+      project: '@projects.website'
+      notes: '<p>The redirect list is done. Pricing table next.</p>'
+  - key: m05
+    fields:
+      title: 'One-to-one'
+      meeting_at: '{{today-5d 15:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'One-to-one'
+      notes: '<p>Leo takes the welcome email as his first writing task.</p>'
+  - key: m06
+    fields:
+      dial_in: '+44 20 7946 0018'
+      title: 'Weekly sync'
+      meeting_at: '{{today-1d 09:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Weekly'
+      project: '@projects.website'
+      notes: '<h3>Wins of the week</h3><p>The redirect list shipped.</p><h3>Next</h3><p>Leo finishes the homepage copy; the copy review is booked.</p>'
+  - key: m07
+    fields:
+      title: 'Homepage copy review'
+      meeting_at: '{{today+2d 10:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Review'
+      project: '@projects.website'
+  - key: m08
+    fields:
+      dial_in: '+44 20 7946 0018'
+      title: 'Weekly sync'
+      meeting_at: '{{today+6d 09:00}}'
+      attendees: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+      kind: 'Weekly'
+      project: '@projects.website'

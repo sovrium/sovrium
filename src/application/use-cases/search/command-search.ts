@@ -11,33 +11,33 @@ import {
   type CommandSearchDatabaseError,
 } from '@/application/ports/repositories/command-search-repository'
 import { loadReadablePageDocuments } from '@/application/use-cases/search/page-search-corpus'
-import { judgeTableGrant } from '@/application/use-cases/tables/permissions/authorize-record-verbs'
-import { loadCurrentUserContext } from '@/application/use-cases/tables/permissions/row-level-enforcement'
-import { rowRuleScopeOf } from '@/application/use-cases/tables/permissions/row-rule-chain-matches'
-import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
+import {
+  tableScanFor,
+  type RecordSearchScope,
+} from '@/application/use-cases/search/record-search-scope'
 import { primaryPagePath } from '@/domain/kernel/matching/localized-path'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { anonymousGrant } from '@/domain/models/app/auth/anonymous-grant-service'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { searchPageDocuments } from '@/domain/models/app/pages/page-search-corpus-service'
-import {
-  admitsNothing,
-  buildReadAccessPlan,
-  CANONICAL_READ_POLICY,
-  type ReadPrincipal,
-  type TableLike,
-} from '@/domain/models/app/tables/read-access-plan-service'
-import { searchableTextColumns } from '@/domain/models/app/tables/searchable-text-columns'
+import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { defaultLanguageColumnsOf } from '@/domain/models/app/tables/translatable-query-service'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
 import type { ContentDirReader } from '@/application/ports/services/content-dir-reader'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
-import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+
+/** The columns of `tableName` a `postgres.columns` entry types, as the search reads them. */
+const typedColumnsOf = (
+  app: App,
+  tableName: string
+): { readonly castColumns?: readonly string[] } => {
+  const castColumns = Object.keys(app.postgres?.columns ?? {})
+    .filter((key) => key.startsWith(`${tableName}.`))
+    .map((key) => key.slice(tableName.length + 1))
+  return castColumns.length === 0 ? {} : { castColumns }
+}
 
 /**
  * Use case for the global command-palette search API (`GET /api/command-search`).
@@ -158,131 +158,6 @@ const resolveDetailPath = (
 }
 
 /**
- * The text column names of a table that are searchable as text.
- *
- * Delegates to the shared domain definition so this list and the one the FTS
- * index is built over cannot drift — see `domain/utils/database/
- * searchable-text-columns.ts` for why a divergence would fail closed.
- */
-const searchableColumns = (table: NonNullable<App['tables']>[number]): readonly string[] =>
-  searchableTextColumns(table.fields)
-
-/**
- * A signed-in reader, as the records route resolves her for a table gate: her
- * account role, the groups she belongs to (un-prefixed), and every role her
- * `user_access` assignments give her.
- */
-export interface RecordReader {
-  readonly userId: string
-  readonly role: string
-  readonly groups: readonly string[]
-  readonly accessRoles: readonly string[]
-}
-
-/**
- * How far the RECORD half of a palette search may reach.
- *
- * The palette answers with two kinds of result and they carry different risk.
- * PAGE results are declared static pages and `contentDir` markdown, filtered by
- * the page-access check the router applies — so an anonymous reader searching a
- * public documentation site is a legitimate, load-bearing use, and a gated page
- * answers only a reader who may open it. RECORD results are table rows, whose
- * `label` is a raw value from whichever text column matched. One gate for both
- * made the endpoint an anonymous read primitive over the whole database; gating
- * it on a session would break the public docs search. Hence three.
- */
-export type RecordSearchScope =
-  /** No `auth`: every row of each table opening `read` to everyone (`anonymousGrant`). */
-  | { readonly kind: 'unrestricted' }
-  /** Auth IS configured and the caller has no session: pages only, no rows. */
-  | { readonly kind: 'pages-only' }
-  /** A signed-in caller: rows scoped by the composed read plan. */
-  | { readonly kind: 'scoped'; readonly reader: RecordReader }
-
-/** What one table's scan may match for THIS caller. */
-interface TableScan {
-  readonly columns: readonly string[]
-  readonly rowFilter: QueryFilterNode | undefined
-}
-
-/**
- * The reader's row-level context for a table, only when its read rule needs one:
- * the records route's own lookup, scope and admin-equivalent bypass.
- */
-const rowContextFor = (
-  app: App,
-  table: NonNullable<App['tables']>[number],
-  reader: RecordReader
-): Effect.Effect<CurrentUserContext | undefined, never, DataSourceRepository | AuthRepository> =>
-  Effect.gen(function* () {
-    const rlp = table.rowLevelPermissions
-    if (rlp?.read?.when === undefined) return undefined
-    return yield* loadCurrentUserContext(
-      {
-        userId: reader.userId,
-        role: reader.role,
-        isUnrestricted: isAdminEquivalent(reader.role, app),
-      },
-      rlp,
-      rowRuleScopeOf(table, app.tables)
-    )
-  })
-
-/**
- * What THIS caller may match in a table: its searchable columns she may read,
- * and the row-level rule her rows must pass — or `undefined` when the table is
- * not scanned at all (she cannot read it, the rule admits nothing, or records
- * are out of scope entirely).
- *
- * Every answer is the records API's: with no `auth`, `anonymousGrant`; else the
- * table gate over the effective roles the records route builds (assignment
- * roles count where the table has row-level rules) and the composed read plan.
- */
-const tableScanFor = (
-  app: App,
-  table: NonNullable<App['tables']>[number],
-  scope: RecordSearchScope
-): Effect.Effect<TableScan | undefined, never, DataSourceRepository | AuthRepository> =>
-  Effect.gen(function* () {
-    if (scope.kind === 'pages-only') return undefined
-    const columns = searchableColumns(table)
-    if (columns.length === 0) return undefined
-    if (scope.kind === 'unrestricted')
-      return anonymousGrant(table, 'read', app) ? { columns, rowFilter: undefined } : undefined
-    const { reader } = scope
-    const principal: ReadPrincipal = {
-      role: reader.role,
-      effectiveRoles: tableEffectiveRoles(table, reader),
-      isAuthenticated: true,
-    }
-    // The table gate first, so a table she cannot read costs no assignment lookup.
-    const grant = judgeTableGrant(table, 'read', { ...principal, allTables: app, signedOut: false })
-    if (grant._tag !== 'Allowed') return undefined
-    const rowContext = yield* rowContextFor(app, table, reader)
-    const plan = buildReadAccessPlan({
-      app,
-      table: table as TableLike,
-      principal,
-      policy: CANONICAL_READ_POLICY,
-      rowContext,
-    })
-    if (admitsNothing(plan.rowPredicate)) return undefined
-    // A restricted column is not matched against, so its values cannot surface as
-    // a result `label` — the palette must not become an oracle over a column the
-    // records API strips from the response.
-    const readable = columns.filter((column) => !plan.restrictedColumns.has(column))
-    if (readable.length === 0) return undefined
-    const { rowPredicate } = plan
-    return {
-      columns: readable,
-      rowFilter:
-        rowPredicate === 'none' || rowPredicate === 'bypass'
-          ? undefined
-          : (rowPredicate as QueryFilterNode),
-    }
-  })
-
-/**
  * Run the command-palette search for `query` on behalf of `userId` (or no user,
  * when `userId` is undefined — favorites are then skipped and every record is
  * `favorited: false`).
@@ -349,7 +224,8 @@ export const searchCommandPalette = (
     const favoriteIds = userId ? yield* repo.loadFavoriteIds(userId) : new Set<string>()
     const detailPathMap = buildDetailPathMap(app)
 
-    const tables = app.tables ?? []
+    // A table held in an outside database has no search index: its rows are left out.
+    const tables = (app.tables ?? []).filter((table) => !isOutsideTable(table))
     const perTable = yield* Effect.forEach(
       tables,
       (table) =>
@@ -365,6 +241,8 @@ export const searchCommandPalette = (
             columns: scan.columns,
             // A translatable column is searched in every language, labelled in the default.
             languageColumns: defaultLanguageColumnsOf(app, table.name),
+            // A column a `postgres.columns` entry types is searched as its text form.
+            ...typedColumnsOf(app, table.name),
             query,
             // A soft-deleted record is deleted: no query here carried the filter every read applies.
             excludeDeleted: true,

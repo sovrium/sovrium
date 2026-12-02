@@ -45,7 +45,7 @@ export const entry = defineLibraryEntry({
               {
                 type: 'text',
                 element: 'h2',
-                props: { className: 'text-md font-semibold text-foreground' },
+                props: { className: 'text-sm font-semibold text-foreground' },
                 content: p('headline'),
               },
             ]),

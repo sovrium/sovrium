@@ -7,7 +7,10 @@
 
 import { type ReactElement } from 'react'
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
+import { asPagePrintAction } from '@/domain/models/app/pages/page-print-action-service'
 import { renderSpinnerMark } from '@/presentation/design/spinner-mark'
+import { openAiAction } from '@/presentation/render/resolve/open-ai-action-gate'
+import { openEmailExportAction } from '@/presentation/render/resolve/open-email-export-gate'
 import { openImportTable } from '@/presentation/render/resolve/open-import-gate'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import {
@@ -33,6 +36,9 @@ import {
   isSeekAction,
   isClipboardAction,
   buildClipboardDataAttributes,
+  buildPrintDataAttributes,
+  isCalendarFeedAction,
+  buildCalendarFeedDataAttributes,
 } from './button-page-action-builders'
 import { readGateAttributes } from './button-read-gate'
 import {
@@ -44,7 +50,10 @@ import {
 import { crudToggleFetchAction, crudTogglePressedAttribute } from './button-toggle-action'
 import { renderCrudDeleteButton } from './crud-form/crud-delete-button-renderer'
 import { buildCrudRecordUpdateAttributes, isCrudRecordUpdate } from './crud-record-update-button'
+import { renderOpenAiActionButton } from './open-ai-action-button'
+import { renderOpenEmailExportButton } from './open-email-export-button'
 import { renderOpenImportButton } from './open-import-button'
+import { renderOpenPrintLink } from './open-print-link'
 import type { ElementProps } from './html-element-renderer'
 import type { RouteParams } from '@/domain/kernel/matching/route-matcher'
 import type { Languages } from '@/domain/models/app/languages'
@@ -145,18 +154,23 @@ function renderAutomationButton(opts: {
 
 /**
  * The data attributes of an action the client runtime runs from the button
- * alone — auth (logout), fetch, toast, fill and seek — or `undefined` for any
- * other. A fill's `value`, and a seek's `target` and `time`, are resolved here
- * against the record the button is drawn for (the row of a list template, or
- * the page's bound record and route).
+ * alone — auth (logout), fetch, toast, the page's print, fill and seek — or
+ * `undefined` for any other. A fill's `value`, and a seek's `target` and
+ * `time`, are resolved here against the record the button is drawn for (the
+ * row of a list template, or the page's bound record and route); a print's
+ * words follow the page's language.
  */
 function clientActionAttributes(
   action: unknown,
   props: ElementProps,
-  routeParams: RouteParams | undefined
+  routeParams: RouteParams | undefined,
+  lang: RenderButtonOptions['lang']
 ): Record<string, string> | undefined {
   if (isAuthAction(action)) return buildAuthDataAttributes(action)
+  const print = asPagePrintAction(action)
+  if (print !== undefined) return buildPrintDataAttributes(print, lang)
   if (isFetchAction(action)) return buildFetchDataAttributes(action)
+  if (isCalendarFeedAction(action)) return buildCalendarFeedDataAttributes(action)
   const toggle = crudToggleFetchAction(action, props as Record<string, unknown>)
   if (toggle !== undefined)
     return {
@@ -321,6 +335,25 @@ export function renderButton(options: RenderButtonOptions): ReactElement {
 /** The action verbs that open an overlay by id: the button is that overlay's trigger. */
 const OVERLAY_OPENING_VERBS: ReadonlySet<string> = new Set(['openSheet', 'openDialog'])
 
+/**
+ * An action that opens a document or a dialog of its own island: `openPrint`
+ * (a link to its print document), `openImport` (the CSV
+ * import), `openEmailExport` (the view emailed as a file) and the page AI
+ * actions (`openAiSummary`, `openAiDrafts`), or `undefined` for any other action.
+ */
+function renderDialogActionButton(options: RenderButtonOptions): ReactElement | undefined {
+  const { action, props, content, lang } = options
+  const importTable = openImportTable({ action })
+  if (importTable !== undefined) return renderOpenImportButton(importTable, props, content, lang)
+  const emailExport = openEmailExportAction({ action })
+  if (emailExport !== undefined)
+    return renderOpenEmailExportButton(emailExport, props, content, lang)
+  const aiAction = openAiAction({ action })
+  return aiAction === undefined
+    ? renderOpenPrintLink(options)
+    : renderOpenAiActionButton(aiAction, props, content, lang)
+}
+
 /** A button its record does not disable, by what its action is. */
 function renderUsableButton(
   options: RenderButtonOptions,
@@ -350,11 +383,10 @@ function renderUsableButton(
     return renderPlainButton({ ...options, interactions: { click: { modal: sheet.component } } })
   }
 
-  const importTable = openImportTable({ action })
-  if (importTable !== undefined)
-    return renderOpenImportButton(importTable, props, content, options.lang)
+  const dialogButton = renderDialogActionButton(options)
+  if (dialogButton !== undefined) return dialogButton
 
-  const clientAttrs = clientActionAttributes(action, props, routeParams)
+  const clientAttrs = clientActionAttributes(action, props, routeParams, options.lang)
   if (clientAttrs !== undefined) {
     // A picker opens before the action runs: the client reads it off the button.
     const picker = buildEditSelectAttributes(action, options.component, options.lang)

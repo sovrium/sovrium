@@ -32,6 +32,10 @@
  *     record data out of the markup path: the value lands as text by
  *     construction, so there is no HTML for it to become.
  *
+ *     The slot's addresses (`href`, `src` …) are filled the same way, held to
+ *     the address check where the record begins them
+ *     (`./record-drawer-addresses.ts`).
+ *
  *  2. Markers nested in the slot are mounted. The markup is injected after the
  *     page's first-load pass, so nothing would ever mount them — the same gap
  *     the tabs island closes for its panels, closed the same way and for the
@@ -46,6 +50,7 @@ import {
 } from '@/domain/models/app/pages/substitute-record-vars'
 import { paintQrTemplates } from '@/presentation/islands/runtime/qr-template'
 import { mountNestedIslands } from './live-injected-markup'
+import { resolveSlotAddresses, type PristineAddresses } from './record-drawer-addresses'
 import {
   collectTextNodes,
   expandSlotRepeats,
@@ -117,6 +122,7 @@ export function RecordDrawerChildren({
 }): ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const pristineRef = useRef<WeakMap<Text, string>>(new WeakMap())
+  const addressesRef = useRef<PristineAddresses>(new WeakMap())
   const repeatsRef = useRef<RepeatStates>(new WeakMap())
 
   const resolve = useCallback(() => {
@@ -124,6 +130,7 @@ export function RecordDrawerChildren({
     if (!root) return
     expandSlotRepeats(root, record, repeatsRef.current)
     resolveSlotTokens(root, record, pristineRef.current)
+    resolveSlotAddresses(root, record, addressesRef.current)
     paintQrTemplates(root, record)
   }, [record])
 

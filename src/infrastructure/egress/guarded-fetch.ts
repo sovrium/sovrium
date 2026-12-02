@@ -56,23 +56,28 @@
  * the caller's to map, exactly as it was for `withFetchTimeout`.
  */
 
+import { readCapped } from '@/infrastructure/egress/capped-body-read'
 import {
   discardBody,
   MAX_REDIRECT_HOPS,
   REDIRECT_STATUSES,
 } from '@/infrastructure/egress/follow-redirects'
 import {
+  egressProxyOption,
   judgeHost,
   pinnedRequest,
   systemResolveHost,
+  verdictWithin,
   type HostVerdict,
   type ResolveHost,
 } from '@/infrastructure/egress/host-resolution'
+import { inProcessAnswer, type InProcessOrigin } from '@/infrastructure/egress/in-process-hop'
 import {
   validateOutboundUrl,
   type OutboundUrlReason,
 } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
+import { isEgressHostAllowed } from '@/infrastructure/process/egress-posture'
 
 /** The deadline and the body cap of one guarded request. @public */
 export interface GuardedFetchOptions {
@@ -92,6 +97,21 @@ export interface GuardedFetchOptions {
    * since no header can be stripped from a body.
    */
   readonly bodyCarriesSecret?: boolean
+  /** `false` hands a redirect back as the answer, unfollowed: a send must reach the address named. */
+  readonly followRedirects?: boolean
+  /**
+   * `true`: `timeoutMs` is ONE deadline for the whole request, every name
+   * resolution, redirect hop and the body's read included, rather than each
+   * hop's own. A name still resolving at the deadline rejects as unresolved.
+   */
+  readonly wholeDeadline?: boolean
+  /**
+   * `true`: the global private-outbound lift (`SOVRIUM_ALLOW_PRIVATE_OUTBOUND`,
+   * `SOVRIUM_ALLOW_INSECURE`) does not apply; only a host and port
+   * `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists may be private or loopback.
+   * For an address that usually comes from run data.
+   */
+  readonly listedPrivateHostsOnly?: boolean
   /**
    * How each hop's host name is resolved before it is judged. Absent, the
    * machine's resolver (`systemResolveHost`): the name is refused when it
@@ -102,6 +122,16 @@ export interface GuardedFetchOptions {
    * such call site says why on a `// resolve-host: off -- <reason>` comment.
    */
   readonly resolveHost?: ResolveHost | null
+  /**
+   * The app's own origin, answered in this process. A hop whose URL `isOwn`
+   * says is the app's own origin is handed to `send` — no name lookup, no
+   * socket, no address judgement, since it never leaves — and every other
+   * hop is judged and sent exactly as without it. Redirects, the hop cap,
+   * the deadline and the body cap apply to both alike.
+   */
+  readonly inProcess?: InProcessOrigin
+  /** Aborts the request in flight, on every hop, beside the deadline (a cancelled run). */
+  readonly abortSignal?: AbortSignal
 }
 
 /** The final answer, its body already read up to the cap. @public */
@@ -119,7 +149,7 @@ export interface GuardedResponse {
 
 /** Why a request was not sent. @public */
 export type GuardedFetchRefusalReason =
-  OutboundUrlReason | 'too-many-redirects' | 'cross-origin-redirect'
+  OutboundUrlReason | 'too-many-redirects' | 'cross-origin-redirect' | 'not-allowed-host'
 
 /** @public */
 export type GuardedFetchResult =
@@ -129,6 +159,8 @@ export type GuardedFetchResult =
       readonly reason: GuardedFetchRefusalReason
       /** `invalid_outbound_url_<reason>`, plus where a redirect pointed. */
       readonly message: string
+      /** The host of the address refused (the hop's, for a redirect), when it parses. */
+      readonly host?: string
     }
 
 /**
@@ -151,6 +183,23 @@ const BODY_HEADERS: readonly string[] = [
 const CREDENTIAL_HEADERS: readonly string[] = ['authorization', 'proxy-authorization', 'cookie']
 
 type RequestShape = Readonly<Omit<RequestInit, 'signal' | 'redirect'>>
+
+/** The options as one request applies them: a whole deadline turned into an instant. */
+type HopOptions = GuardedFetchOptions & { readonly deadlineAt?: number }
+
+/** The time a hop (or the body's read) may still take: its own bound, or what the deadline leaves. */
+const hopTimeoutMs = (options: HopOptions): number =>
+  options.deadlineAt === undefined
+    ? options.timeoutMs
+    : Math.max(1, options.deadlineAt - Date.now())
+
+/** The URL judged by the guard, under the private rule this request asks for. */
+const validated = (raw: string, options: HopOptions): ReturnType<typeof validateOutboundUrl> =>
+  validateOutboundUrl(raw, { listedPrivateHostsOnly: options.listedPrivateHostsOnly === true })
+
+/** Why a hop was not sent: its host is not on the egress list, or the guard refused it. */
+type HopRefusal =
+  { readonly notAllowed: true } | { readonly refused: HostVerdict & { readonly kind: 'refused' } }
 
 /** Drop the credential headers, the caller's own included, before a hop to another origin. */
 const dropCredentials = (headers: Headers, callerNamed: readonly string[] = []): void =>
@@ -175,68 +224,62 @@ const nextRequest = (
   return { ...rest, method: 'GET', headers }
 }
 
-const refusal = (reason: GuardedFetchRefusalReason, detail?: string): GuardedFetchResult => ({
+const refusal = (
+  reason: GuardedFetchRefusalReason,
+  detail?: string,
+  host?: string
+): GuardedFetchResult => ({
   ok: false,
   reason,
   message: `invalid_outbound_url_${reason}${detail === undefined ? '' : ` (${detail})`}`,
+  ...(host === undefined || host === '' ? {} : { host }),
 })
 
-/**
- * Read at most `maxBytes` of a body, then cancel the stream.
- *
- * The read is bounded by `timeoutMs` as a whole: a peer that sends its headers
- * and then stops talking is abandoned rather than waited on.
- */
-const readCapped = async (
-  response: Response,
-  maxBytes: number,
-  timeoutMs: number
-): Promise<{ readonly body: Uint8Array; readonly truncated: boolean }> => {
-  if (response.body === null) return { body: new Uint8Array(0), truncated: false }
-  if (maxBytes <= 0) {
-    await discardBody(response)
-    return { body: new Uint8Array(0), truncated: false }
+/** The host of `raw`, when it parses as a URL. */
+const hostOf = (raw: string): string | undefined => URL.parse(raw)?.hostname
+
+/** How one hop is answered: in this process for the app's own origin, else over the network. */
+const answerHop = async (
+  url: URL,
+  init: RequestShape,
+  options: HopOptions
+): Promise<Response | HopRefusal> => {
+  const { inProcess } = options
+  if (inProcess?.isOwn(url) === true) {
+    return inProcessAnswer(inProcess, url, { ...init, redirect: 'manual' }, hopTimeoutMs(options))
   }
-  const reader = response.body.getReader()
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    // Cancelling settles the pending read; the flag turns it into a rejection below.
-    void reader.cancel().catch(() => undefined)
-  }, timeoutMs)
-  let chunks: readonly Uint8Array[] = []
-  let total = 0
-  try {
-    while (total <= maxBytes) {
-      const { done, value } = await reader.read()
-      if (timedOut) throw new DOMException('The response body timed out', 'TimeoutError')
-      if (done) return { body: concat(chunks, total, total), truncated: false }
-      chunks = [...chunks, value]
-      total += value.byteLength
-    }
-    await reader.cancel().catch(() => undefined)
-    return { body: concat(chunks, total, maxBytes), truncated: true }
-  } finally {
-    clearTimeout(timer)
-  }
+  // `SOVRIUM_EGRESS_ALLOW_HOSTS`, on every hop, before anything is resolved or sent.
+  if (!isEgressHostAllowed(url)) return { notAllowed: true }
+  const verdict = await hopVerdict(url, options)
+  if (verdict.kind === 'refused') return { refused: verdict }
+  // The request goes to the address that was checked; `url` stays the address
+  // every redirect, origin and credential decision below is made against.
+  const routed = { ...init, redirect: 'manual' as const, ...egressProxyOption(url) }
+  const sent = pinnedRequest(url, routed, verdict)
+  return withFetchTimeout(sent.target, sent.init, hopTimeoutMs(options), options.abortSignal)
 }
 
-const concat = (chunks: readonly Uint8Array[], total: number, keep: number): Uint8Array => {
-  const out = new Uint8Array(total)
-  chunks.reduce((offset, chunk) => {
-    out.set(chunk, offset)
-    return offset + chunk.byteLength
-  }, 0)
-  return keep < total ? out.slice(0, keep) : out
-}
+/** The next hop's URL, judged by the guard unless it is the app's own origin. */
+const judgedNextHop = (
+  next: URL | null,
+  location: string,
+  options: HopOptions
+): ReturnType<typeof validateOutboundUrl> =>
+  next !== null && options.inProcess?.isOwn(next) === true
+    ? { ok: true, url: next }
+    : validated(next?.href ?? location, options)
 
 /** How one hop's host is sent: resolved by the machine unless the caller says otherwise. */
-const hopVerdict = (
-  url: URL,
-  resolveHost: ResolveHost | null | undefined
-): Promise<HostVerdict> => {
+const hopVerdict = (url: URL, options: HopOptions): Promise<HostVerdict> => {
+  const { resolveHost } = options
   if (resolveHost === null) return Promise.resolve({ kind: 'as-is' })
-  return judgeHost(url, resolveHost ?? systemResolveHost)
+  const judged = judgeHost(url, resolveHost ?? systemResolveHost, process.env, {
+    listedPrivateHostsOnly: options.listedPrivateHostsOnly === true,
+  })
+  // A whole deadline covers resolving the name too; a hop's own bound starts at the send.
+  return options.deadlineAt === undefined
+    ? judged
+    : verdictWithin(judged, url.hostname, hopTimeoutMs(options))
 }
 
 /** Whether following the hop would carry a secret-bearing body to another origin. */
@@ -250,41 +293,65 @@ const resendsSecretElsewhere = (
   following.body !== undefined &&
   following.body !== null
 
+/** Where a redirect points, or `null` when the answer is final (not one, or not to be followed). */
+const redirectLocation = (response: Response, options: GuardedFetchOptions): string | null =>
+  options.followRedirects !== false && REDIRECT_STATUSES.has(response.status)
+    ? response.headers.get('location')
+    : null
+
+/** The final answer, its body read up to the cap within what the deadline leaves. */
+const finalAnswer = async (
+  url: URL,
+  response: Response,
+  options: HopOptions
+): Promise<GuardedFetchResult> => {
+  const { body, truncated } = await readCapped(
+    response,
+    options.maxBodyBytes,
+    hopTimeoutMs(options)
+  )
+  return {
+    ok: true,
+    response: {
+      status: response.status,
+      statusText: response.statusText,
+      ok: response.ok,
+      headers: response.headers,
+      url: url.href,
+      body,
+      truncated,
+    },
+  }
+}
+
 /** One request, then either the answer or the next decision. */
 const requestHop = async (
   url: URL,
   init: RequestShape,
-  options: GuardedFetchOptions,
+  options: HopOptions,
   hopsLeft: number
 ): Promise<GuardedFetchResult> => {
-  const verdict = await hopVerdict(url, options.resolveHost)
-  if (verdict.kind === 'refused') return refusal('private-host', verdict.detail)
-  // The request goes to the address that was checked; `url` stays the address
-  // every redirect, origin and credential decision below is made against.
-  const sent = pinnedRequest(url, { ...init, redirect: 'manual' as const }, verdict)
-  const response = await withFetchTimeout(sent.target, sent.init, options.timeoutMs)
-  const location = REDIRECT_STATUSES.has(response.status) ? response.headers.get('location') : null
-  // A 3xx without a Location has nowhere to go: like `fetch`, hand it back as the answer.
-  if (location === null || location === '') {
-    const { body, truncated } = await readCapped(response, options.maxBodyBytes, options.timeoutMs)
-    return {
-      ok: true,
-      response: {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-        headers: response.headers,
-        url: url.href,
-        body,
-        truncated,
-      },
-    }
+  const response = await answerHop(url, init, options)
+  if ('notAllowed' in response) {
+    const detail = `${url.hostname} is not allowed by SOVRIUM_EGRESS_ALLOW_HOSTS`
+    return refusal('not-allowed-host', detail, url.hostname)
   }
+  if ('refused' in response) {
+    return refusal('private-host', response.refused.detail, url.hostname)
+  }
+  const location = redirectLocation(response, options)
+  // A 3xx without a Location has nowhere to go: like `fetch`, hand it back as the answer.
+  if (location === null || location === '') return finalAnswer(url, response, options)
   await discardBody(response)
-  if (hopsLeft === 0) return refusal('too-many-redirects', `more than ${MAX_REDIRECT_HOPS}`)
+  if (hopsLeft === 0) {
+    return refusal('too-many-redirects', `more than ${MAX_REDIRECT_HOPS}`, url.hostname)
+  }
   const next = URL.parse(location, url.href)
-  const validation = validateOutboundUrl(next?.href ?? location)
-  if (!validation.ok) return refusal(validation.issue.reason, 'redirect')
+  // A hop back to the app's own origin is answered in process again; every
+  // other hop is judged by the guard, as the first address was.
+  const validation = judgedNextHop(next, location, options)
+  if (!validation.ok)
+    return refusal(validation.issue.reason, 'redirect', hostOf(validation.issue.url))
   const following = nextRequest(
     response.status,
     { from: url, to: validation.url },
@@ -292,7 +359,7 @@ const requestHop = async (
     options.credentialHeaders
   )
   if (resendsSecretElsewhere(options, { from: url, to: validation.url }, following)) {
-    return refusal('cross-origin-redirect', validation.url.origin)
+    return refusal('cross-origin-redirect', validation.url.origin, validation.url.hostname)
   }
   return requestHop(validation.url, following, options, hopsLeft - 1)
 }
@@ -308,9 +375,19 @@ export const guardedFetch = async (
   init: RequestShape,
   options: GuardedFetchOptions
 ): Promise<GuardedFetchResult> => {
-  const validation = validateOutboundUrl(typeof url === 'string' ? url : url.href)
-  if (!validation.ok) return refusal(validation.issue.reason)
-  return requestHop(validation.url, init, options, MAX_REDIRECT_HOPS)
+  const raw = typeof url === 'string' ? url : url.href
+  const hop: HopOptions =
+    options.wholeDeadline === true
+      ? { ...options, deadlineAt: Date.now() + options.timeoutMs }
+      : options
+  // The app's own origin never leaves the process, so no address rule applies to it.
+  const own = URL.parse(raw)
+  if (own !== null && options.inProcess?.isOwn(own) === true) {
+    return requestHop(own, init, hop, MAX_REDIRECT_HOPS)
+  }
+  const validation = validated(raw, hop)
+  if (!validation.ok) return refusal(validation.issue.reason, undefined, hostOf(raw))
+  return requestHop(validation.url, init, hop, MAX_REDIRECT_HOPS)
 }
 
 /** The body as UTF-8 text; a multi-byte character cut by the cap becomes U+FFFD. @public */

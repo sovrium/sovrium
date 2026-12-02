@@ -11,16 +11,43 @@ import { InvalidOperatorTimezoneError } from '@/application/errors/invalid-opera
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { validateRequiredEnvVars } from '@/application/use-cases/config/validate-required-env-vars'
 import { countDatabaseListeners } from '@/domain/models/app/app-database-listeners-service'
+import { emailDomainAllowed } from '@/domain/models/app/auth/allowed-email-domains-service'
+import { rejectsBreachedPasswords } from '@/domain/models/app/auth/breached-password-service'
+import { declaresPhoneRoad, phoneStrategyOf } from '@/domain/models/app/auth/phone-sign-in-service'
+import { readPasswordLengthRefusal } from '@/domain/models/app/auth/read-password-grant-service'
 import { scimTokenRefusal } from '@/domain/models/app/auth/scim-service'
 import { browserHoldRefusals } from '@/domain/models/app/automations/actions/browser/browser-run-validation'
 import { hostActionsBootRefusal } from '@/domain/models/app/automations/actions/instance/host-actions-gate-validation'
 import { buildEnvLookup, resolveSecretInString } from '@/domain/models/app/env-reference-service'
+import { describeOpenForms } from '@/domain/models/app/forms/forms-audience-validation'
+import { viewFeedKeyRefusal } from '@/domain/models/app/tables/views/feed-service'
+import {
+  AGENT_EMBED_VARIABLE,
+  parseAgentEmbedOrigins,
+} from '@/domain/models/process-env/agent-embed'
+import {
+  parseSovriumAiSummaryMaxChars,
+  parseSovriumAiSummaryMaxRows,
+} from '@/domain/models/process-env/ai/ai-summary-limits'
 import { parseApiIpRateLimit } from '@/domain/models/process-env/api-ip-rate-limit'
 import {
+  parseSovriumAutomationApprovalEmailsPerHour,
+  parseSovriumAutomationMaxRunSteps,
+  parseSovriumAutomationMaxStepOutputBytes,
+} from '@/domain/models/process-env/automation-run-ceilings'
+import { parseSovriumAutomationMaxTransferBytes } from '@/domain/models/process-env/automation-transfer-bytes'
+import {
+  parseSovriumAutomationMaxUndoBytes,
+  parseSovriumAutomationMaxUndoWrites,
+} from '@/domain/models/process-env/automation-undo-bounds'
+import {
   parseSovriumAutomationDefaultTimeoutMs,
+  parseSovriumAutomationHeldRunDays,
   parseSovriumAutomationRunRetentionDays,
 } from '@/domain/models/process-env/automations'
+import { breachedPasswordsEnvRefusal } from '@/domain/models/process-env/breached-passwords'
 import { browserBootRefusal, parseBrowserEnv } from '@/domain/models/process-env/browser'
+import { parseCodeReadModelConcurrency } from '@/domain/models/process-env/code-read-model-concurrency'
 import { CORS_ORIGINS_VARIABLE, parseCorsOrigins } from '@/domain/models/process-env/cors'
 import {
   describeDatabaseConnectionRefusal,
@@ -30,12 +57,19 @@ import {
   parseDatabaseDialectConfig,
   resolveDatabasePoolMax,
 } from '@/domain/models/process-env/database/database-dialect'
-import { parseSovriumDevClock } from '@/domain/models/process-env/dev-clock'
+import {
+  parseDatabaseReplicaSettings,
+  replicaDialectRefusal,
+} from '@/domain/models/process-env/database/database-replica-settings'
+import { parseDevelopmentSeams } from '@/domain/models/process-env/dev-retry-delay'
 import { parseEmailTransport } from '@/domain/models/process-env/email-transport'
+import { formsAudienceRefusal } from '@/domain/models/process-env/forms-audience'
 import {
   parseSovriumBundlePublicKeys,
   parseSovriumHostActions,
 } from '@/domain/models/process-env/host-actions'
+import { parseInboundEmailBounds } from '@/domain/models/process-env/inbound-email'
+import { parseSovriumInstanceHealthTimeoutMs } from '@/domain/models/process-env/instance-health'
 import {
   parseSovriumAutomationAutopause,
   parseSovriumNotifyAutomations,
@@ -43,10 +77,18 @@ import {
   parseSovriumNotifyDigestCron,
   parseSovriumNotifyTo,
 } from '@/domain/models/process-env/notifications'
-import { parseFrameAncestors, previewTokenRefusal } from '@/domain/models/process-env/preview'
+import {
+  FORM_EMBED_VARIABLE,
+  parseFormEmbedOrigins,
+  parseFrameAncestors,
+  previewTokenRefusal,
+} from '@/domain/models/process-env/preview'
+import { parseTrustedClientIpHeader } from '@/domain/models/process-env/proxy'
 import { parseRateLimitWindowSeconds } from '@/domain/models/process-env/rate-limit-window'
 import { parseRecordsRateLimits } from '@/domain/models/process-env/records-rate-limits'
 import { parseRendererEnv } from '@/domain/models/process-env/renderer'
+import { parseSovriumSearchUrl } from '@/domain/models/process-env/search-service'
+import { parseSecretStore } from '@/domain/models/process-env/secret-store'
 import {
   parseSovriumBindHost,
   parseSovriumIdleExitSeconds,
@@ -60,7 +102,19 @@ import {
   parseSignatureEnv,
   signatureEnvRefusal as sealEnvRefusal,
 } from '@/domain/models/process-env/signatures'
+import {
+  parseSmsAllowedCountryCodes,
+  parseSmsGateway,
+  parseSovriumAuthSmsPerHour,
+  parseSovriumAutomationSmsPerHour,
+  smsGatewayRequiredRefusal,
+} from '@/domain/models/process-env/sms-gateway'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { parseVideoRoomUrl } from '@/domain/models/process-env/video-room'
+import {
+  parseSovriumEmailExportMaxBytes,
+  parseSovriumFeedMaxRows,
+} from '@/domain/models/process-env/view-exports'
 import type { MissingRequiredEnvVarError } from '@/application/errors/missing-required-env-var-error'
 import type { App } from '@/domain/models/app'
 
@@ -81,13 +135,12 @@ const refuseWhen = (check: () => string | undefined): Effect.Effect<void, Invali
 
 /**
  * `DATABASE_POOL_MAX` is the instance's whole PostgreSQL footprint: a value
- * that cannot leave the request pool one connection, after the maintenance slot
- * and the AI listeners this app opens, stops the boot here rather than starving
- * the pool or exceeding the limit the operator sized it for. SQLite has no pool.
- *
- * Also run by the composition root BEFORE it builds the service layers: the
- * storage layer checks the database as it is built, and a boot this check
- * refuses should open no connection at all.
+ * that cannot leave the request pool one connection, after the maintenance slot,
+ * the AI listeners and one connection per read replica, stops the boot. SQLite
+ * has no pool and refuses replicas naming `DATABASE_URL`; a wrong replica
+ * setting names its variable, a refused replica URL its position, never itself.
+ * Also run by the composition root BEFORE it builds the service layers, so a
+ * refused boot opens no connection at all.
  */
 export const refuseUndersizedDatabaseBudget = (
   validatedApp: App
@@ -95,10 +148,15 @@ export const refuseUndersizedDatabaseBudget = (
   ProcessEnv.pipe(
     Effect.flatMap((env) =>
       refuseWhen(() => {
-        if (parseDatabaseDialectConfig(env).dialect !== 'postgres') return undefined
+        const { dialect } = parseDatabaseDialectConfig(env)
+        const onSqlite = replicaDialectRefusal(dialect, env)
+        if (onSqlite !== undefined || dialect !== 'postgres') return onSqlite
+        const replicas = parseDatabaseReplicaSettings(env)
+        if (!replicas.ok) return replicas.message
         const planned = planDatabaseConnections({
           poolMax: resolveDatabasePoolMax(env),
           listeners: countDatabaseListeners(validatedApp),
+          replicas: replicas.settings.replicaUrls.length,
         })
         return planned.ok ? undefined : describeDatabaseConnectionRefusal(planned.refusal)
       })
@@ -134,7 +192,8 @@ const refuseBrowserMisconfiguration = (
 ): Effect.Effect<void, InvalidEnvVarError> => refuseWhen(() => browserRefusal(validatedApp, env))
 
 /**
- * The framing list, the cross-origin list and the preview token: a
+ * The framing list, the form- and agent-embedding lists, the cross-origin list
+ * and the preview token: a
  * malformed origin, a blank list or a short token refuses the start with the
  * sentence the manual quotes. An empty token is unset, like every other
  * `SOVRIUM_*` variable; the token's refusal never carries the value or its
@@ -144,15 +203,36 @@ const refusePreviewMisconfiguration = (
   env: Readonly<Record<string, string | undefined>>
 ): Effect.Effect<void, InvalidEnvVarError> =>
   refuseWhen(() => {
-    const framing = parseFrameAncestors(env['SOVRIUM_FRAME_ANCESTORS'])
-    const crossOrigin = parseCorsOrigins(env[CORS_ORIGINS_VARIABLE])
+    const lists = [
+      parseFrameAncestors(env['SOVRIUM_FRAME_ANCESTORS']),
+      parseFormEmbedOrigins(env[FORM_EMBED_VARIABLE]),
+      parseCorsOrigins(env[CORS_ORIGINS_VARIABLE]),
+      parseAgentEmbedOrigins(env[AGENT_EMBED_VARIABLE]),
+    ]
+    const refused = lists.find((list) => list._tag === 'Refused')
     const token = env['SOVRIUM_PREVIEW_TOKEN']
-    return framing._tag === 'Refused'
-      ? framing.message
-      : crossOrigin._tag === 'Refused'
-        ? crossOrigin.message
-        : previewTokenRefusal(token === '' ? undefined : token)
+    return refused?._tag === 'Refused'
+      ? refused.message
+      : previewTokenRefusal(token === '' ? undefined : token)
   })
+
+/**
+ * The refusal of a bootstrap administrator (`AUTH_ADMIN_EMAIL`) whose address
+ * is outside `auth.allowedEmailDomains`. The bootstrap account counts as
+ * proved (the operator wrote its address), and a list it is outside would
+ * leave the instance with an administrator who can never sign in.
+ */
+const bootstrapAdminOutsideList = (
+  validatedApp: App,
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const email = env['AUTH_ADMIN_EMAIL']
+  if (email === undefined || email === '' || emailDomainAllowed(validatedApp.auth, email)) {
+    return undefined
+  }
+  const domain = email.slice(email.lastIndexOf('@') + 1)
+  return `AUTH_ADMIN_EMAIL names an address of "${domain}", which auth.allowedEmailDomains does not list, so the bootstrap administrator could never sign in. Add "${domain}" to allowedEmailDomains, or bootstrap an administrator of a listed domain.`
+}
 
 /** {@link scimTokenRefusal} for the app's declared `auth.scim`, read from `env`. */
 const scimTokenRefusalOf = (
@@ -187,10 +267,19 @@ const signatureEnvRefusal = (
   return missingOtpSecretRefusal(parsed.config, verifying)
 }
 
-/**
- * Every operator variable whose parser throws on a bad value, read once at boot so
- * the first invalid one refuses the start naming the variable.
- */
+/** The phone strategy or the texted second factor without the gateway it texts through. */
+const phoneGatewayRefusal = (
+  validatedApp: App,
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined =>
+  declaresPhoneRoad(validatedApp)
+    ? smsGatewayRequiredRefusal(
+        env,
+        phoneStrategyOf(validatedApp) === undefined ? 'auth.twoFactor.phone' : 'The phone strategy'
+      )
+    : undefined
+
+/** Operator variables whose parser throws, read once at boot: the first bad one refuses it. */
 const parseOperatorEnvVars = (
   env: Readonly<Record<string, string | undefined>>
 ): Effect.Effect<void, InvalidEnvVarError> =>
@@ -203,10 +292,21 @@ const parseOperatorEnvVars = (
       parseSovriumNotifyDigestCron(env),
       parseSovriumAutomationDefaultTimeoutMs(env),
       parseSovriumAutomationRunRetentionDays(env),
+      parseSovriumAutomationHeldRunDays(env),
+      parseSovriumAutomationMaxRunSteps(env),
+      parseSovriumAutomationMaxStepOutputBytes(env),
+      parseCodeReadModelConcurrency(env),
+      parseSovriumAutomationMaxUndoWrites(env),
+      parseSovriumAutomationMaxUndoBytes(env),
+      parseSovriumAutomationMaxTransferBytes(env),
+      parseSovriumAutomationApprovalEmailsPerHour(env),
+      parseInboundEmailBounds(env),
+      parseSovriumInstanceHealthTimeoutMs(env),
       parseApiIpRateLimit(env),
       parseRateLimitWindowSeconds(env),
+      parseTrustedClientIpHeader(env),
       parseRecordsRateLimits(env),
-      parseSovriumDevClock(env),
+      parseDevelopmentSeams(env),
       parseEmailTransport(env),
       parseSovriumBundlePublicKeys(env),
       parseSovriumStrictPort(env),
@@ -215,6 +315,17 @@ const parseOperatorEnvVars = (
       parseSovriumIdleExitSeconds(env),
       parseSovriumRequestIdleTimeoutSeconds(env),
       parseSovriumLogFormat(env),
+      parseSovriumSearchUrl(env),
+      parseSmsGateway(env),
+      parseSovriumAutomationSmsPerHour(env),
+      parseSovriumAuthSmsPerHour(env),
+      parseSmsAllowedCountryCodes(env),
+      parseVideoRoomUrl(env),
+      parseSovriumFeedMaxRows(env),
+      parseSovriumEmailExportMaxBytes(env),
+      parseSovriumAiSummaryMaxRows(env),
+      parseSovriumAiSummaryMaxChars(env),
+      parseSecretStore(env),
     ],
     catch: (error) => new InvalidEnvVarError(error),
   }).pipe(Effect.asVoid)
@@ -233,13 +344,9 @@ export type BootEnvironmentError =
  * the boot before the port binds, naming the variable and the value, rather
  * than surface later inside a scheduler or a response.
  *
- * The operator-email variables are here for the same reason: a mistyped
- * kill switch or recipient would otherwise be discovered only when an alert
- * failed to arrive. So is the default run timeout of an automation, which would
- * otherwise be discovered only when a run was stopped, the per-address API
- * ceiling, which would otherwise be discovered only when users were refused,
- * the rate-limit window, whose bad value would switch every limit off, and the
- * email transport, whose missing key would lose every message at its first send.
+ * So are the other operator variables (`parseOperatorEnvVars`): a mistyped
+ * kill switch, timeout, ceiling or transport key would otherwise be discovered
+ * only when an alert failed to arrive, a run was stopped or users were refused.
  */
 export const validateBootEnvironment = (
   validatedApp: App
@@ -262,8 +369,26 @@ export const validateBootEnvironment = (
         // The browser automation switch: its conflicts with the renderer, and holds past its limit.
         Effect.andThen(refuseBrowserMisconfiguration(validatedApp, env)),
         Effect.andThen(refusePreviewMisconfiguration(env)),
+        // A view feed's key short enough to guess stops the start, naming its variable.
+        Effect.andThen(refuseWhen(() => viewFeedKeyRefusal(validatedApp, env))),
+        // A table password too short to keep a whole table stops the start and a reload.
+        Effect.andThen(refuseWhen(() => readPasswordLengthRefusal(validatedApp, env))),
         // A SCIM token short enough to guess stops the start.
         Effect.andThen(refuseWhen(() => scimTokenRefusalOf(validatedApp, env))),
+        // A bootstrap administrator outside `allowedEmailDomains` could never sign in.
+        Effect.andThen(refuseWhen(() => bootstrapAdminOutsideList(validatedApp, env))),
+        // The operator's forms audience: a form everyone may answer, under `signed-in`, stops the start.
+        Effect.andThen(
+          refuseWhen(() => formsAudienceRefusal(env, describeOpenForms(validatedApp.forms)))
+        ),
+        // A breach check with no list named, or a range service off this machine over http, stops the start.
+        Effect.andThen(
+          refuseWhen(() =>
+            breachedPasswordsEnvRefusal(rejectsBreachedPasswords(validatedApp.auth), env)
+          )
+        ),
+        // A phone sign-in or texted second factor with no gateway or no calling codes stops the start.
+        Effect.andThen(refuseWhen(() => phoneGatewayRefusal(validatedApp, env))),
         // A signing seal half set or unusable, or a verifying flow with no code secret, stops the start.
         Effect.andThen(refuseWhen(() => signatureEnvRefusal(validatedApp, env))),
         Effect.andThen(refuseUndersizedDatabaseBudget(validatedApp)),

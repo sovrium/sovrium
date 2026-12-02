@@ -7,6 +7,7 @@
 
 import { resolveSecretInString } from '@/application/use-cases/automations/resolve-env-vars'
 import { redactCredentialHeaders } from '@/domain/kernel/sanitize/http-header-redaction'
+import { MIN_GENERATION_HEADER, MUTATION_ID_HEADER } from '@/domain/models/api/write-receipt'
 import {
   DEFAULT_WEBHOOK_API_KEY_HEADER,
   DEFAULT_WEBHOOK_SIGNATURE_HEADER,
@@ -162,9 +163,24 @@ const checkHmac = (
   return { ok: verifyTimestampedSignature(scheme, input) }
 }
 
-/** Every request header, as received — what the auth checks and the dedup key read. */
+/**
+ * The write contract's request headers: the engine's correlation token and
+ * read floor, never part of what a run is handed, keeps or shows.
+ */
+const WRITE_CONTRACT_REQUEST_HEADERS: ReadonlySet<string> = new Set(
+  [MUTATION_ID_HEADER, MIN_GENERATION_HEADER].map((name) => name.toLowerCase())
+)
+
+/**
+ * Every request header, as received — what the auth checks and the dedup key
+ * read — less the write contract's own (`write-receipt.ts`).
+ */
 export const headersToRecord = (req: Context['req']): Readonly<Record<string, string>> =>
-  Object.fromEntries(req.raw.headers as Iterable<readonly [string, string]>)
+  Object.fromEntries(
+    [...(req.raw.headers as Iterable<readonly [string, string]>)].filter(
+      ([name]) => !WRITE_CONTRACT_REQUEST_HEADERS.has(name.toLowerCase())
+    )
+  )
 
 /**
  * The request headers a run keeps: the credential headers, including the one
@@ -178,7 +194,8 @@ export const recordedHeaders = (
 
 /**
  * Dispatch to the configured auth scheme. Returns `{ ok: true }` when no
- * `auth` block is present (public webhook). Unknown auth types fail closed.
+ * `auth` block is present (public webhook), except on a function endpoint,
+ * which must declare one. Unknown auth types fail closed.
  */
 export const runWebhookAuth = (
   c: Context,
@@ -187,12 +204,16 @@ export const runWebhookAuth = (
   envLookup: Readonly<Record<string, string>>
 ): AuthResult => {
   const { auth } = trigger
-  if (auth === undefined) return { ok: true }
+  if (auth === undefined) return { ok: trigger.path === undefined }
   if (auth.type === 'bearer') return checkBearer(c, auth, envLookup)
   if (auth.type === 'apiKey') return checkApiKey(c, auth, envLookup)
   if (auth.type === 'basic') return checkBasic(c, auth, envLookup)
   if (auth.type === 'hmac') return checkHmac(c, rawBody, auth, envLookup)
   // A session webhook checks an identity, judged earlier by `sessionWebhookRefuses`.
   if (auth.type === 'session') return { ok: true }
+  // `public` admits any caller only on a function endpoint (a webhook with a
+  // `path`), where the app validation accepts it. Anywhere else it fails
+  // closed, as an unknown type does.
+  if (auth.type === 'public') return { ok: trigger.path !== undefined }
   return { ok: false }
 }

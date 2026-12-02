@@ -29,8 +29,7 @@ const LIST_PAGE_SIZE = 1000
  *
  * A bucket listing is paginated and truncates SILENTLY at `maxKeys`: read as one
  * page, a bucket with 1500 objects answers with 1000 and no indication that 500
- * were dropped — so `s3List` would under-report files and `s3GetTotalBytes`
- * would return a quota figure that could never trip its own limit. Following the continuation
+ * were dropped — so `s3List` would under-report files. Following the continuation
  * token fixes the common case, but an unbounded loop turns a dashboard read
  * into an unbounded round-trip count against a remote endpoint.
  *
@@ -189,24 +188,4 @@ export const s3List = (
 ): Effect.Effect<{ readonly keys: readonly string[]; readonly truncated: boolean }, unknown> =>
   s3ListAll(client, bucket, { prefix, maxPages: Infinity }).pipe(
     Effect.map((page) => ({ keys: page.items.map((item) => item.key), truncated: page.truncated }))
-  )
-
-/**
- * Sum object sizes across the whole bucket, following the continuation token.
- * Used for `STORAGE_MAX_TOTAL_SIZE` on the S3 provider and for the footprint
- * dashboard's bucket row.
- *
- * `truncated` is `true` when the walk stopped at {@link MAX_LIST_PAGES}; the
- * byte count is then a LOWER BOUND, and the caller is expected to say so
- * rather than present it as the total.
- */
-export const s3GetTotalBytes = (
-  client: Bun.S3Client,
-  bucket: string
-): Effect.Effect<{ readonly bytes: number; readonly truncated: boolean }, unknown> =>
-  s3ListAll(client, bucket, { maxPages: MAX_LIST_PAGES }).pipe(
-    Effect.map((page) => ({
-      bytes: page.items.reduce((sum, item) => sum + item.size, 0),
-      truncated: page.truncated,
-    }))
   )

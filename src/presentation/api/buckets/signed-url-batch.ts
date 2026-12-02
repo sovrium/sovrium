@@ -9,6 +9,8 @@ import { Effect } from 'effect'
 import {
   constraintRefusalMessage,
   constraintsForSign,
+  judgedUploadType,
+  withJudgedType,
 } from '@/application/use-cases/buckets/signed-upload-constraints'
 import {
   resolveExpiresIn,
@@ -18,10 +20,10 @@ import { checkBucketUploadPath } from '@/application/use-cases/buckets/upload-po
 import { signedUrlBatchResponseSchema } from '@/domain/models/api/buckets/files'
 import { fileExists } from '@/presentation/api/buckets/signed-download'
 import {
-  buildSignedUrl,
-  objectStoredAt,
-  refuseUnlessSignable,
-} from '@/presentation/api/buckets/signed-urls'
+  linkAdmittedByFileRule,
+  uploadTargetOf,
+} from '@/presentation/api/buckets/signed-link-conditions'
+import { buildSignedUrl, refuseUnlessSignable } from '@/presentation/api/buckets/signed-urls'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
@@ -29,7 +31,6 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
-import type { StorageService } from '@/application/ports/services/storage-service'
 import type { UploadConstraints } from '@/application/use-cases/buckets/signed-upload-constraints'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -124,7 +125,11 @@ export function createHandleBatchSign(app: App) {
             )
           }
 
-          const results = yield* signBatchEntries(c, bucket, files as readonly BatchFileRequest[])
+          const results = yield* signBatchEntries(
+            c,
+            { app, bucket },
+            files as readonly BatchFileRequest[]
+          )
           if (typeof results === 'string') {
             return c.json(storageErrorBody(results, 'BAD_REQUEST'), 400)
           }
@@ -160,7 +165,12 @@ function pathOf(entry: unknown): string | undefined {
  * an out-of-range `expiresIn` or `maxSize`: the whole request is then
  * rejected and nothing is signed.
  */
-function signBatchEntries(c: Context, bucketConfig: Bucket, files: readonly BatchFileRequest[]) {
+function signBatchEntries(
+  c: Context,
+  target: { readonly app: App; readonly bucket: Bucket },
+  files: readonly BatchFileRequest[]
+) {
+  const bucketConfig = target.bucket
   const refused = (message: string) => Effect.succeed<readonly BatchResult[] | string>(message)
   if (files.some((file) => pathOf(file) === undefined)) return refused('Missing path')
   // An upload entry names the key it creates, so it is held to the explicit-path rules.
@@ -169,7 +179,6 @@ function signBatchEntries(c: Context, bucketConfig: Bucket, files: readonly Batc
     .map((file) => checkBucketUploadPath(bucketConfig, pathOf(file) as string))
     .find((rejection) => rejection !== undefined)
   if (pathRejection) return refused(pathRejection.message)
-  const bucket = bucketConfig.name
   const signer = { bucket: bucketConfig, uploadedBy: getSessionContext(c)?.userId }
   const resolved: readonly ResolvedBatchEntry[] = files.map((file) => {
     const operation = operationOf(file)
@@ -190,27 +199,51 @@ function signBatchEntries(c: Context, bucketConfig: Bucket, files: readonly Batc
   )
   if (refusal !== undefined) return refused(constraintRefusalMessage(refusal))
 
-  return Effect.forEach(
-    resolved,
-    ({ path, operation, expiresInSeconds, constraints }) =>
-      Effect.gen(function* (): Effect.fn.Return<BatchResult, never, StorageService> {
-        // Download entries must reference an existing file; upload entries must not.
-        if (operation === 'download' && !(yield* fileExists(path, bucket))) {
-          return { path, error: 'not_found' }
-        }
-        if (operation === 'upload' && (yield* objectStoredAt(path, bucket))) {
-          return { path, error: 'conflict' }
-        }
-        const { signedUrl, expiresAt } = buildSignedUrl({
-          c,
-          bucket,
-          path,
-          operation,
-          expiresInSeconds: expiresInSeconds as number,
-          constraints: constraints as UploadConstraints | undefined,
-        })
-        return { path, signedUrl, expiresAt }
-      }),
-    { concurrency: 'unbounded' }
-  )
+  return Effect.forEach(resolved, (entry) => signBatchEntry(c, target, entry), {
+    concurrency: 'unbounded',
+  })
 }
+
+/**
+ * Sign one resolved entry. The bucket's file condition is judged first: an
+ * entry it refuses the minter is `not_found`, exactly as the single form
+ * answers it, whether or not a file is stored at its path. Then a download of
+ * an absent file is `not_found` and an upload over a stored object `conflict`.
+ * Under an upload condition, an upload entry binds the type it was judged on.
+ */
+const signBatchEntry = (
+  c: Context,
+  target: { readonly app: App; readonly bucket: Bucket },
+  { path, operation, expiresInSeconds, constraints: asked }: ResolvedBatchEntry
+) =>
+  Effect.gen(function* () {
+    const bucketConfig = target.bucket
+    const bucket = bucketConfig.name
+    const resolved = asked as UploadConstraints | undefined
+    const constraints =
+      resolved === undefined ? undefined : withJudgedType(resolved, bucketConfig, path)
+    const type = constraints === undefined ? undefined : judgedUploadType(constraints, path)
+    const link = { app: target.app, bucket: bucketConfig, operation, path, type }
+    if (!(yield* linkAdmittedByFileRule(c, link))) {
+      return { path, error: 'not_found' } as const
+    }
+    // Download entries must reference an existing file; upload entries must not.
+    if (operation === 'download' && !(yield* fileExists(path, bucket))) {
+      return { path, error: 'not_found' } as const
+    }
+    if (operation === 'upload') {
+      // A file the minter's download condition hides is answered as an absent one.
+      const stored = yield* uploadTargetOf(c, link)
+      if (stored === 'hidden') return { path, error: 'not_found' } as const
+      if (stored === 'taken') return { path, error: 'conflict' } as const
+    }
+    const { signedUrl, expiresAt } = buildSignedUrl({
+      c,
+      bucket,
+      path,
+      operation,
+      expiresInSeconds: expiresInSeconds as number,
+      constraints,
+    })
+    return { path, signedUrl, expiresAt } satisfies BatchResult
+  })

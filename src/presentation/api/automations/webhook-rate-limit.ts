@@ -141,15 +141,17 @@ export const normalizeRateLimit = (
 }
 
 /**
- * The budget a public webhook (one declaring no `auth`) is held to per source
- * address when it declares no `rateLimit` of its own: anyone can call it, and
- * every call starts a run and keeps a row of history. A declared `rateLimit`
- * replaces it; a webhook with `auth` has none unless it declares one.
+ * The budget a public webhook (one declaring no `auth`, or a function endpoint
+ * declaring `auth: { type: public }`) is held to per source address when it
+ * declares no `rateLimit` of its own: anyone can call it, and every call starts
+ * a run and keeps a row of history. A declared `rateLimit` replaces it; a
+ * webhook with any other `auth` has none unless it declares one.
  */
 export const DEFAULT_PUBLIC_WEBHOOK_BUDGET: WindowConfig = { maxRequests: 120, windowSeconds: 60 }
 
 /** The budget `trigger` is held to per source address, or `undefined` for none. */
 export const webhookBudgetOf = (trigger: WebhookTrigger): WindowConfig | undefined => {
   if (trigger.rateLimit !== undefined) return normalizeRateLimit(trigger.rateLimit)
-  return trigger.auth === undefined ? DEFAULT_PUBLIC_WEBHOOK_BUDGET : undefined
+  const anyCaller = trigger.auth === undefined || trigger.auth.type === 'public'
+  return anyCaller ? DEFAULT_PUBLIC_WEBHOOK_BUDGET : undefined
 }

@@ -1,0 +1,58 @@
+# The beta testers' answers, newest first, each with the account that sent
+# it. A row opens the whole answer in a drawer.
+name: beta-feedback-responses
+path: /beta_feedback_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Beta feedback · Lumen Labs
+  description: What the beta testers said about the weekly report.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Beta feedback
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  table: beta_feedback_responses
+                columns:
+                  - { field: submitted_by, label: From }
+                  - { field: used_report, label: Read the report }
+                  - { field: most_useful, label: Used most }
+                  - { field: report_rating, label: Usefulness }
+                  - { field: anything_else, label: Anything else }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: beta_feedback_responses-record
+                emptyMessage: No feedback yet.
+                emptyDescription: Testers answer at /forms/beta-feedback after signing in with a mailed link.
+              - type: sheet
+                id: beta_feedback_responses-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: beta_feedback_responses

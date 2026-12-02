@@ -9,10 +9,11 @@
  * The formulas whose own read grant promises more than their inputs allow,
  * found from the schema alone.
  *
- * A formula built over a `lookup`, `rollup` or `count` is left out for a
- * reader who may not read the value it is built from
- * ({@link relatedValuesRefusedTo}) — whatever the formula's own field grant
- * says. An author who writes `{ field: availability, read: all }` has declared
+ * A formula is left out for a reader who may not read every field it reads:
+ * a plain field of its table her field rules keep from her
+ * ({@link formulaInputsOf}), or the value a `lookup`, `rollup` or `count` is
+ * built from ({@link relatedValuesRefusedTo}) — whatever the formula's own
+ * field grant says. An author who writes `{ field: availability, read: all }` has declared
  * a column everyone is meant to see, and that some of them never receive.
  * This service names those formulas, the input that narrows them and who is
  * left without them, so `sovrium validate` can say so before users do.
@@ -23,11 +24,11 @@
  * anyway.
  */
 
-import { declaresFieldRuleFor } from './field-read-filter-service'
+import { declaresFieldRuleFor, isFieldReadableByOwnRule } from './field-read-filter-service'
+import { formulaInputsOf } from './formula-read-set-service'
 import { judgedRoles } from './lookup-empty-read-service'
 import { relatedValueLinksOf, relatedValuesRefusedTo, type LookupLink } from './lookup-link-service'
-import { mayReadRelatedField, type RelatedReader } from './related-field-read-service'
-import { extractFieldReferences } from './table-formula-validation'
+import { mayReadRelatedTable, type RelatedReader } from './related-field-read-service'
 import type { App, Table } from '@/domain/models/app'
 
 /** The visitor who is not signed in, as the records API asks for her. */
@@ -48,24 +49,18 @@ const grantedFormulas = (
   })
 
 /**
- * The related values `formula` is built from — the lookups, rollups and counts
- * it names, directly or through another formula of the table.
+ * The related values the formula field `name` is built from: the lookups,
+ * rollups and counts in its read set, directly or through another formula of
+ * the table ({@link formulaInputsOf}).
  */
 const inputsOf = (
   table: Table,
   links: ReadonlyMap<string, LookupLink>,
-  formula: string,
-  seen: ReadonlySet<string> = new Set()
+  name: string
 ): readonly LookupLink[] =>
-  [...new Set(extractFieldReferences(formula))].flatMap((ref) => {
-    if (seen.has(ref)) return []
-    const link = links.get(ref)
-    if (link !== undefined) return [link]
-    const inner = table.fields.find((field) => field.name === ref && field.type === 'formula')
-    const innerFormula = (inner as { readonly formula?: unknown } | undefined)?.formula
-    return typeof innerFormula === 'string'
-      ? inputsOf(table, links, innerFormula, new Set([...seen, ref]))
-      : []
+  [...formulaInputsOf(table, name)].flatMap((input) => {
+    const link = links.get(input)
+    return link === undefined ? [] : [link]
   })
 
 const quoted = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ')
@@ -80,56 +75,160 @@ const whoOf = (readers: readonly RelatedReader[]): string => {
   return parts.join(' and ')
 }
 
+/** The inputs a notice names: a related value with its table, or a plain field. */
+type NarrowingInput =
+  | { readonly kind: 'related'; readonly link: LookupLink }
+  | { readonly kind: 'plain'; readonly name: string }
+
+const inputPhrase = (input: NarrowingInput): string =>
+  input.kind === 'related'
+    ? `"${input.link.lookup}", built from table "${input.link.relatedTable.name}",`
+    : `"${input.name}"`
+
 const noticeFor = (
   table: Table,
   formula: string,
-  inputs: readonly LookupLink[],
+  inputs: readonly NarrowingInput[],
   withheld: readonly RelatedReader[]
-): string => {
-  const read = inputs
-    .map((link) => `"${link.lookup}", built from table "${link.relatedTable.name}",`)
-    .join(' and ')
-  return `Formula "${formula}" on table "${table.name}" has a read grant of its own, but it reads ${read} which ${whoOf(withheld)} may not read: it is left out for them.`
+): string =>
+  `Formula "${formula}" on table "${table.name}" has a read grant of its own, but it reads ${inputs.map(inputPhrase).join(' and ')} which ${whoOf(withheld)} may not read: it is left out for them.`
+
+/** Does the formula's OWN grant admit `reader` (the table, then its own field rule)? */
+const ownGrantAdmits = (app: App, reader: RelatedReader, table: Table, name: string): boolean =>
+  mayReadRelatedTable(app, reader, table.name) &&
+  isFieldReadableByOwnRule(
+    app,
+    table.name,
+    { role: reader.role, groups: reader.groups ?? [] },
+    name
+  )
+
+/** The plain fields `formula` reads that `reader`'s field rules keep from her. */
+const plainInputsRefused = (
+  app: App,
+  table: Table,
+  reader: RelatedReader,
+  formula: string
+): readonly string[] =>
+  [...formulaInputsOf(table, formula)].filter(
+    (input) =>
+      !isFieldReadableByOwnRule(
+        app,
+        table.name,
+        { role: reader.role, groups: reader.groups ?? [] },
+        input
+      )
+  )
+
+/**
+ * The readers a schema notice asks about: the visitor first, then the judged
+ * roles by name. None for an app without `auth`, whose one reader holds what
+ * each table opens with `all` and has no role to be narrowed for.
+ */
+export const noticeReadersOf = (app: App): readonly RelatedReader[] =>
+  app.auth === undefined
+    ? []
+    : [VISITOR, ...judgedRoles(app).map((role) => ({ role, signedOut: false }))]
+
+/** Who a formula is withheld from, among the readers its own grant admits, and why. */
+interface Withholding {
+  readonly withheld: readonly RelatedReader[]
+  /** The plain fields and related values that withhold it, each in the table's order. */
+  readonly plain: readonly string[]
+  readonly related: readonly LookupLink[]
 }
 
 /**
- * One notice per formula with an explicit `permissions.fields` entry that the
- * related-value rule leaves out for at least one reader that entry admits.
- * Tables and formulas in declaration order; the visitor first, then roles by
- * name. Empty for an app without `auth`.
+ * The readers `name`'s own grant admits that its inputs leave it out for,
+ * with the inputs that do: a plain field her field rules keep from her, or a
+ * related value she may not see. `undefined` when it is left out for none.
  */
-export const narrowedFormulaGrantNotices = (app: App): readonly string[] => {
-  if (app.auth === undefined) return []
-  const readers: readonly RelatedReader[] = [
-    VISITOR,
-    ...judgedRoles(app).map((role) => ({ role, signedOut: false })),
-  ]
-  return (app.tables ?? []).flatMap((table) => {
+const withholdingOf = (
+  app: App,
+  table: Table,
+  name: string,
+  context: {
+    readonly refusedTo: readonly (readonly [RelatedReader, ReadonlySet<string>])[]
+    readonly links: ReadonlyMap<string, LookupLink>
+  }
+): Withholding | undefined => {
+  const admitted = context.refusedTo.filter(([reader]) => ownGrantAdmits(app, reader, table, name))
+  const plain = admitted.map(
+    ([reader]) => [reader, plainInputsRefused(app, table, reader, name)] as const
+  )
+  const withheld = admitted.filter(
+    ([, refused], index) => refused.has(name) || (plain[index]?.[1].length ?? 0) > 0
+  )
+  if (withheld.length === 0) return undefined
+  const plainNames = table.fields
+    .map((field) => field.name)
+    .filter((field) => plain.some(([, names]) => names.includes(field)))
+  const related = inputsOf(table, context.links, name).filter((link) =>
+    withheld.some(([, refused]) => refused.has(link.lookup))
+  )
+  return plainNames.length === 0 && related.length === 0
+    ? undefined
+    : { withheld: withheld.map(([reader]) => reader), plain: plainNames, related }
+}
+
+/** Each table's readers with the related values refused to each, and its related-value links. */
+const tableContext = (app: App, table: Table) => ({
+  refusedTo: noticeReadersOf(app).map(
+    (reader) => [reader, relatedValuesRefusedTo(app, table.name, reader)] as const
+  ),
+  links: new Map(relatedValueLinksOf(app, table.name).map((link) => [link.lookup, link])),
+})
+
+/**
+ * One notice per formula with an explicit `permissions.fields` entry that a
+ * field it reads — a plain field of its table, or a related value — leaves out
+ * for at least one reader that entry admits (notice N2). Tables and formulas in
+ * declaration order; the visitor first, then roles by name; plain fields
+ * before related values, each in table order. Empty for an app without `auth`.
+ */
+export const narrowedFormulaGrantNotices = (app: App): readonly string[] =>
+  (app.tables ?? []).flatMap((table) => {
     const formulas = grantedFormulas(app, table)
     if (formulas.length === 0) return []
-    const refusedTo = readers.map(
-      (reader) => [reader, relatedValuesRefusedTo(app, table.name, reader)] as const
+    const context = tableContext(app, table)
+    return formulas.flatMap(({ name }) => {
+      const found = withholdingOf(app, table, name, context)
+      if (found === undefined) return []
+      const inputs: readonly NarrowingInput[] = [
+        ...found.plain.map((plainName) => ({ kind: 'plain' as const, name: plainName })),
+        ...found.related.map((link) => ({ kind: 'related' as const, link })),
+      ]
+      return [noticeFor(table, name, inputs, found.withheld)]
+    })
+  })
+
+/**
+ * One notice per formula WITHOUT a `permissions.fields` entry of its own that
+ * a field it reads leaves out for a reader of its table (notice N2b): a plain
+ * field, or a `lookup`, `rollup` or `count` of the table. It names who, and
+ * the first such field in the table's order. A formula with an entry
+ * of its own gets {@link narrowedFormulaGrantNotices} instead. Tables and
+ * formulas in declaration order. Empty for an app without `auth`.
+ */
+export const withheldFormulaNotices = (app: App): readonly string[] =>
+  (app.tables ?? []).flatMap((table) => {
+    const granted = new Set(grantedFormulas(app, table).map((formula) => formula.name))
+    const formulas = table.fields.filter(
+      (field) => field.type === 'formula' && !granted.has(field.name)
     )
-    const links = new Map(relatedValueLinksOf(app, table.name).map((link) => [link.lookup, link]))
-    return formulas.flatMap(({ name, formula }) => {
-      const withheld = refusedTo.filter(
-        ([reader, refused]) =>
-          refused.has(name) && mayReadRelatedField(app, reader, table.name, name)
-      )
-      if (withheld.length === 0) return []
-      const inputs = inputsOf(table, links, formula).filter((link) =>
-        withheld.some(([, refused]) => refused.has(link.lookup))
-      )
-      return inputs.length === 0
+    if (formulas.length === 0) return []
+    const context = tableContext(app, table)
+    return formulas.flatMap((field) => {
+      const found = withholdingOf(app, table, field.name, context)
+      if (found === undefined) return []
+      // The first field of the table, in its order, that withholds it: a
+      // plain field, or a lookup, rollup or count it is built from.
+      const withholding = new Set([...found.plain, ...found.related.map((link) => link.lookup)])
+      const input = table.fields.map((each) => each.name).find((name) => withholding.has(name))
+      return input === undefined
         ? []
         : [
-            noticeFor(
-              table,
-              name,
-              inputs,
-              withheld.map(([reader]) => reader)
-            ),
+            `Formula field '${field.name}' of table '${table.name}' is left out for ${whoOf(found.withheld)}, who may not read '${input}', which it reads.`,
           ]
     })
   })
-}

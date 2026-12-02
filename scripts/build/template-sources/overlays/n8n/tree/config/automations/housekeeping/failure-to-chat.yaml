@@ -1,0 +1,49 @@
+# A second error workflow, posting each failed run to the team's chat. It is
+# here as an imported workflow arrives: switched off, with what is left to do
+# written in the file.
+#
+# 1. The trigger watches every workflow, like log-failure.
+# 2. formatAlert is a code step left as the import leaves one: a TODO line,
+#    the original JavaScript kept as comments, and an empty function. It is
+#    never run as written. Rewrite it (capture-lead's scoreLead is the same
+#    step after its rewrite), then read its result in the next step.
+# 3. postAlert calls the slack connection, which reads SLACK_BOT_TOKEN.
+#    `{{todo.alert_channel}}` stands for a value the export did not carry: the
+#    Workflows page lists it under To set.
+#
+# To switch it on: set SLACK_BOT_TOKEN, invite the bot to the channel, put
+# the channel's name in place of the todo, rewrite formatAlert, change
+# `enabled: false` to `enabled: true`, and restart.
+name: failure-to-chat
+label: Failed run → chat alert
+description: Post each failed run to the team's chat channel.
+enabled: false
+trigger:
+  type: automation-failure
+actions:
+  - name: formatAlert
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        workflow: '{{trigger.data.body.automationName}}'
+        error: '{{trigger.data.body.error}}'
+      code: |
+        // TODO: rewrite the JavaScript step "Format alert"
+        // The original is kept below as comments; it is never run. Rewrite it in TypeScript,
+        // then switch the automation on.
+        //
+        // const failed = $input.first().json
+        // return [{ json: { text: `:warning: ${failed.workflow.name} failed: ${failed.execution.error.message}` } }]
+        async function execute(context) {
+          return {}
+        }
+  - name: postAlert
+    type: connection
+    operator: call
+    props:
+      connection: slack
+      operation: post-message
+      params:
+        channel: '{{todo.alert_channel}}'
+        text: '{{formatAlert.result.text}}'

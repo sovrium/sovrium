@@ -40,3 +40,15 @@ export function applyRecordLocks(
     return { ...def, options }
   })
 }
+
+/** A `user` picker with candidates names the person it holds (`_heldLabels`), not her id. */
+export function withHeldLabels<T extends ResolvedFieldDef>(
+  fields: readonly T[],
+  held: unknown
+): readonly T[] {
+  if (typeof held !== 'object' || held === null) return fields
+  const labels = held as Readonly<Record<string, unknown>>
+  return fields.map((field) =>
+    typeof labels[field.name] === 'string' ? { ...field, heldLabel: labels[field.name] } : field
+  )
+}

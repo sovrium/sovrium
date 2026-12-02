@@ -6,9 +6,12 @@
  */
 
 import { Context, Data } from 'effect'
+import type { AccountAiFootprint } from './account-ai-footprint'
 import type { EmailSuppressionEntry } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import type { Languages } from '@/domain/models/app/languages/language'
 import type { Effect } from 'effect'
+
+export type { AccountAiFootprint } from './account-ai-footprint'
 
 /**
  * Account Repository Port
@@ -66,13 +69,18 @@ export interface AccountUserRow {
   readonly language: string | null
   readonly emailVerified: boolean
   /**
-   * The two operator-email preferences. Dialect-native: a Postgres boolean, but
-   * an INTEGER 0/1 on SQLite, since the raw SELECT bypasses Drizzle's boolean
-   * decoding — the use case coerces, exactly as it does `emailVerified`.
+   * The two operator-email preferences. Dialect-native (an INTEGER 0/1 on SQLite,
+   * the raw SELECT bypassing Drizzle): the use case coerces, as it does `emailVerified`.
    */
   readonly notifyAutomationAlerts: boolean | number
   readonly notifyWeeklyDigest: boolean | number
+  /** The values an administrator set (`auth.attributes`): a JSON object, as text on SQLite. */
+  readonly attributes?: unknown
   readonly role: string | null
+  readonly phoneNumber?: string | null // confirmed by a texted code; the flag is dialect-native
+  readonly phoneNumberVerified?: boolean | number | null
+  /** The wallet addresses the account signs in with, when it holds any. */
+  readonly walletAddresses?: readonly { readonly chain: string; readonly address: string }[]
   readonly createdAt: Date
   readonly updatedAt: Date
 }
@@ -150,63 +158,6 @@ export interface AccountAuditEntryRow {
 }
 
 /**
- * The caller's AI footprint, read for the export. Each list is scoped exactly
- * as erasure scopes the same table, and every column is named: `metadata`,
- * tool-call `input`/`output`/`error_message` and the caller's own identifiers
- * are never selected. Timestamps stay dialect-native; ordering is the export's
- * (newest first, ties by id descending; messages oldest first).
- */
-export interface AccountAiFootprint {
-  readonly conversations: readonly {
-    readonly id: string
-    readonly sessionId: string | null
-    readonly agentName: string | null
-    readonly title: string | null
-    readonly createdAt: Date
-    readonly updatedAt: Date
-  }[]
-  /** Every message of those conversations; `toolCalls` is the raw stored JSON. */
-  readonly messages: readonly {
-    readonly id: string
-    readonly conversationId: string
-    readonly role: string
-    readonly content: string
-    readonly status: string
-    readonly model: string | null
-    readonly toolCalls: unknown
-    readonly createdAt: Date
-  }[]
-  readonly facts: readonly {
-    readonly id: string
-    readonly namespace: string
-    readonly agentName: string
-    readonly fact: string
-    readonly createdAt: Date
-  }[]
-  /** `agentName` is the actor when an agent acted, `null` when the caller did. */
-  readonly activity: readonly {
-    readonly action: string
-    readonly targetTable: string | null
-    readonly agentName: string | null
-    /** Where the agent ran (`chat`, `automation`, `schedule`), when the feed recorded it. */
-    readonly surface: string | null
-    readonly createdAt: Date
-  }[]
-  /** `failed` is `1`/`true` when the call recorded an error (dialect-native). */
-  readonly toolCalls: readonly {
-    readonly id: string
-    readonly toolName: string
-    readonly callerRole: string
-    readonly transport: string
-    readonly sessionId: string | null
-    readonly failed: boolean | number
-    readonly errorCode: number | null
-    readonly latencyMs: number
-    readonly createdAt: Date
-  }[]
-}
-
-/**
  * The caller's favorites and recent items, read for the export: the favorites
  * she has not removed (newest first) and every recent item kept for her (most
  * recently opened first). Only what she kept is read — the entity's type, its
@@ -225,6 +176,12 @@ export interface AccountEntityLists {
     readonly entityId: string
     readonly viewedAt: Date
   }[]
+  /** Every grid arrangement she keeps, as stored (`system.user_view_state`). */
+  readonly viewStates: readonly {
+    readonly key: string
+    readonly state: unknown
+    readonly updatedAt: Date
+  }[]
 }
 
 /**
@@ -242,12 +199,26 @@ export interface AuthoredTableCandidate {
   readonly withheld?: readonly string[]
   /** The translatable fields: each exported as its map of the app's declared languages. */
   readonly translatable?: { readonly fields: readonly string[]; readonly languages: Languages }
+  /** The sheet fields: each exported as its document, without the server's log of edits. */
+  readonly sheets?: readonly string[]
+  /** The fields a table keyed by several fields is keyed by, in declared order: it has no `id`. */
+  readonly keys?: readonly string[]
+  /**
+   * The reviewed AI fields whose waiting proposals the export carries (the
+   * reader may read each with every one of its sources), and the app their
+   * statuses are recorded under (the app, and the table's config name).
+   */
+  readonly proposals?: {
+    readonly appId: string
+    readonly tableName: string
+    readonly fields: readonly string[]
+  }
 }
 
-/** One app table and the authorship column it actually carries. */
+/** One app table and every candidate column it actually carries, in candidate order. */
 export interface AuthoredTableColumn {
   readonly tableName: string
-  readonly column: string
+  readonly columns: readonly string[]
 }
 
 export class AccountRepository extends Context.Service<
@@ -340,8 +311,8 @@ export class AccountRepository extends Context.Service<
     ) => Effect.Effect<Date | undefined, AccountDatabaseError>
 
     /**
-     * Discover which of the candidate authorship columns each table ACTUALLY
-     * carries, returning one `(table, column)` pair per match.
+     * Discover which of the candidate columns each table ACTUALLY carries,
+     * returning one `(table, columns)` entry per table carrying at least one.
      *
      * Takes CANDIDATE COLUMNS rather than bare table names because the literal
      * `created_by` is not a contract: `CreatedByFieldSchema` puts no constraint
@@ -361,17 +332,18 @@ export class AccountRepository extends Context.Service<
     ) => Effect.Effect<readonly AuthoredTableColumn[], AccountDatabaseError>
 
     /**
-     * Read every row in `tableName` authored by `userId` — a dynamic
-     * `<column> = userId` scan via quoted `sql.identifier`. Returns the raw
-     * rows; the use case performs the id/created_at/updated_at split + ISO
-     * coercion that shapes them into the export payload.
+     * Read every row in `tableName` that any of `columns` names `userId` in —
+     * one dynamic `<c1> = userId OR <c2> = userId …` scan via quoted
+     * `sql.identifier`, so a row two columns name her in is read once. Returns
+     * the raw rows; the use case performs the id/created_at/updated_at split +
+     * ISO coercion that shapes them into the export payload.
      *
-     * The column is PASSED IN rather than assumed, for the reason set out on
+     * The columns are PASSED IN rather than assumed, for the reason set out on
      * {@link tablesWithCreatedBy}.
      */
     readonly readAuthoredRecords: (
       tableName: string,
-      column: string,
+      columns: readonly string[],
       userId: string
     ) => Effect.Effect<readonly Record<string, unknown>[], AccountDatabaseError>
 

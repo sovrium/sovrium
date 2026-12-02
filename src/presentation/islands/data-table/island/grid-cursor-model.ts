@@ -5,8 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { DataTableGridColumn, DataTableRow } from './table-features'
 import type { EditingCell } from '../../hooks/use-inline-editing'
+import type { DataTableGridColumn, DataTableRow } from './table-features'
 
 /**
  * The grid cursor as data: where it sits, the rectangle a range spans, the

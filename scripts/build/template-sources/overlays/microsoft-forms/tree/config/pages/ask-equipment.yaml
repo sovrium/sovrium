@@ -1,0 +1,42 @@
+# Asking for equipment, inside the desk.
+#
+# The form is placed in the desk with `formRef`, so the sidebar stays beside
+# it and Sign out is one press away; its own address (/forms/equipment) answers
+# too, for a link in an email or a QR code. The form decides who may answer
+# it: this page asks the same sign-in.
+name: ask-equipment
+path: /ask/equipment
+access:
+  # Staff only: the workbook feed's account files nothing.
+  require: [admin, member, reviewer]
+  redirectTo: /sign-in
+meta:
+  title: Ask for equipment · Meridian Desk
+  description: Ask for a laptop, a monitor, a licence or a chair.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Equipment
+          - type: container
+            props:
+              className: w-full max-w-xl px-5 pb-8 pt-4
+            children:
+              - type: form
+                formRef: equipment

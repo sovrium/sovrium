@@ -10,8 +10,15 @@
  * Copyright (c) 2023 shadcn. MIT License: licenses/MIT-shadcn-ui.txt
  */
 
-import { useEffect, useRef, type InputHTMLAttributes, type ReactElement } from 'react'
 import {
+  useEffect,
+  useRef,
+  type InputHTMLAttributes,
+  type MouseEventHandler,
+  type ReactElement,
+} from 'react'
+import {
+  computeTableCheckboxClasses,
   computeTableCheckboxControlClasses,
   computeTableCheckboxIndicatorClasses,
 } from '@/presentation/design/table-default-classes'
@@ -27,23 +34,31 @@ const MINUS = <path d="M5 12h14" />
  * and its mark (`checkbox-indicator`) — kept a native `<input type=checkbox>`
  * underneath, so it is ticked, labelled and submitted as a checkbox always has
  * been. `indeterminate` is the DOM property, so the box also reads as mixed.
+ *
+ * The box is wrapped in a `<label>` whose hit area reaches past the 16px box
+ * to WCAG's 24px target, without moving the layout: a press on that margin
+ * ticks the box. `onClick` sits on the label, so it hears both a press on the
+ * box and one on the margin.
  */
 export function GridCheckbox({
   indeterminate = false,
   interactive = false,
+  onClick,
   ...input
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className'> & {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className' | 'onClick'> & {
   readonly indeterminate?: boolean
   readonly interactive?: boolean
+  readonly onClick?: MouseEventHandler<HTMLLabelElement>
 }): ReactElement {
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate
   }, [indeterminate])
   return (
-    <span
+    <label
       data-slot="checkbox"
-      className="relative inline-flex size-4 shrink-0 align-middle"
+      className={computeTableCheckboxClasses()}
+      onClick={onClick}
     >
       <input
         ref={ref}
@@ -67,6 +82,6 @@ export function GridCheckbox({
           {indeterminate ? MINUS : CHECK}
         </svg>
       </span>
-    </span>
+    </label>
   )
 }

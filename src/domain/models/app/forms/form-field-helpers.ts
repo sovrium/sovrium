@@ -17,10 +17,11 @@
  *   - `toFieldValue(value)` — coerce a submitter-supplied value into the
  *     loose `FieldValue` shape consumed by `evaluateVisibleWhen` so
  *     condition rules see strings/numbers/booleans/arrays uniformly.
- *   - `buildConditionValueMap(form, body)` — map of submitter-facing
- *     identifier → coerced value for every field in the form. Backs every
- *     `evaluateVisibleWhen` call in the submit pipeline AND the per-step
- *     validation pass.
+ *   - `formTimeQuestions(form, tables)` — the form's time questions, the
+ *     only ones a condition compares as a time of day.
+ *   - `buildConditionValueMap(form, body, clocks)` — map of submitter-facing
+ *     identifier → coerced value for every field in the form, with the time
+ *     questions. Backs every `evaluateVisibleWhen` call on the server.
  *   - `isFieldVisible(field, values)` — apply `field.visibleWhen` against
  *     a value record. Always-visible when no rule.
  *   - `isFieldRequired(field, values)` — apply `field.requiredWhen` (wins
@@ -39,7 +40,13 @@
  * structural superset declared here.
  */
 
-import { evaluateVisibleWhen, type FieldValue } from './visible-when-evaluator'
+import { dateTimeQuestionsOf, type DateTimeColumn } from './form-date-time-answer-service'
+import {
+  conditionValuesOf,
+  evaluateVisibleWhen,
+  type ConditionValues,
+  type FieldValue,
+} from './visible-when-evaluator'
 import type { VisibleWhenCondition } from './visible-when'
 
 /**
@@ -49,12 +56,21 @@ import type { VisibleWhenCondition } from './visible-when'
  * `domain-model-shared`.
  */
 export interface FormFieldHelperShape {
-  readonly kind: 'table-field' | 'standalone' | 'signature' | 'calculation' | 'section'
+  readonly kind:
+    | 'table-field'
+    | 'standalone'
+    | 'signature'
+    | 'calculation'
+    | 'section'
+    | 'repeat'
+    | 'appointment'
   readonly column?: string
   readonly name?: string
+  readonly inputType?: string
   readonly required?: boolean
   readonly visibleWhen?: VisibleWhenCondition
   readonly requiredWhen?: VisibleWhenCondition
+  readonly enabledWhen?: VisibleWhenCondition
 }
 
 /**
@@ -84,7 +100,10 @@ export const fieldSubmitIdentifier = (
   field: Readonly<FormFieldHelperShape>
 ): string | undefined => {
   if (field.kind === 'table-field') return field.column
-  if (field.kind === 'standalone' || field.kind === 'signature') return field.name
+  // A repeating group posts its rows under its name, as one list.
+  if (field.kind === 'standalone' || field.kind === 'signature' || field.kind === 'repeat') {
+    return field.name
+  }
   return undefined
 }
 
@@ -121,21 +140,56 @@ export const toFieldValue = (value: unknown): FieldValue => {
 }
 
 /**
+ * The form's time questions by identifier: a standalone `time`, and a table
+ * field over a `time` column of `columns`.
+ */
+const timeQuestionsOf = (
+  fields: ReadonlyArray<FormFieldHelperShape>,
+  columns: ReadonlyArray<DateTimeColumn>
+): ReadonlyArray<string> =>
+  dateTimeQuestionsOf(fields, columns).flatMap((question) =>
+    question.kind === 'time' ? [question.name] : []
+  )
+
+/**
+ * The form's time questions, a table field over a `time` column of the table
+ * it writes (`submitTo.table`, read in `tables`) included: the one list every
+ * condition on the form is read with (`buildConditionValueMap`), on the
+ * server and in the browser alike.
+ */
+export const formTimeQuestions = (
+  form: Readonly<FormFieldsShape & { readonly submitTo: { readonly table?: string | undefined } }>,
+  tables:
+    | ReadonlyArray<{ readonly name: string; readonly fields: ReadonlyArray<DateTimeColumn> }>
+    | undefined
+): ReadonlyArray<string> =>
+  timeQuestionsOf(
+    form.fields,
+    tables?.find((table) => table.name === form.submitTo.table)?.fields ?? []
+  )
+
+/**
  * Build the value record consumed by `evaluateVisibleWhen`. Keys are
  * submitter-facing identifiers (column for table-bound, name for
  * standalone / signature) so condition rules — which always reference
- * fields by their identifier — line up with the body.
+ * fields by their identifier — line up with the body. `clocks` are the
+ * form's time questions ({@link formTimeQuestions}), required: only they
+ * compare as a time of day.
  */
 export const buildConditionValueMap = (
   form: Readonly<FormFieldsShape>,
-  body: Readonly<Record<string, unknown>>
-): Readonly<Record<string, FieldValue>> =>
-  form.fields.reduce<Record<string, FieldValue>>((acc, field) => {
-    const identifier = fieldSubmitIdentifier(field)
-    if (identifier === undefined) return acc
-    if (!(identifier in body)) return acc
-    return { ...acc, [identifier]: toFieldValue(body[identifier]) }
-  }, {})
+  body: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
+): ConditionValues =>
+  conditionValuesOf(
+    form.fields.reduce<Record<string, FieldValue>>((acc, field) => {
+      const identifier = fieldSubmitIdentifier(field)
+      if (identifier === undefined) return acc
+      if (!(identifier in body)) return acc
+      return { ...acc, [identifier]: toFieldValue(body[identifier]) }
+    }, {}),
+    clocks
+  )
 
 /**
  * Evaluate a single field's `visibleWhen` rule against the supplied
@@ -145,10 +199,23 @@ export const buildConditionValueMap = (
  */
 export const isFieldVisible = (
   field: Readonly<FormFieldHelperShape>,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): boolean => {
   if (field.visibleWhen === undefined) return true
   return evaluateVisibleWhen(field.visibleWhen, values)
+}
+
+/**
+ * Whether a field is open for THIS submission: `true` without `enabledWhen`,
+ * else its rule. A field that is off sends nothing: the server drops an answer
+ * posted for it, and its `required` does not apply.
+ */
+export const isFieldOpen = (
+  field: Readonly<FormFieldHelperShape>,
+  values: ConditionValues
+): boolean => {
+  if (field.enabledWhen === undefined) return true
+  return evaluateVisibleWhen(field.enabledWhen, values)
 }
 
 /**
@@ -162,7 +229,7 @@ export const isFieldVisible = (
  */
 export const isFieldRequired = (
   field: Readonly<FormFieldHelperShape>,
-  values: Readonly<Record<string, FieldValue>>
+  values: ConditionValues
 ): boolean => {
   if (field.requiredWhen !== undefined) return evaluateVisibleWhen(field.requiredWhen, values)
   return field.required === true

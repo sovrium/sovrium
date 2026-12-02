@@ -7,8 +7,6 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
-import { isUniqueInEachLanguage } from '@/domain/models/app/tables/translatable-unique-service'
 import { wordSearchFields } from '@/domain/models/app/tables/word-search-service'
 import {
   pgWordSearchIndexName,
@@ -23,10 +21,7 @@ import {
   relationshipFieldCreatesForeignKey,
 } from '../sql/sql-generators'
 import { generateLanguageUniqueIndexes } from '../sql/sql-language-unique-indexes'
-import {
-  translatableIndexDrops,
-  translatableIndexStatements,
-} from '../sql/sql-translatable-columns'
+import { uniqueIndexesOf } from '../sql/sql-unique-indexes'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -39,74 +34,6 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  */
 const indexTableRef = (sanitized: string, dialect: DatabaseDialect): string =>
   dialect === 'sqlite' ? sanitized : `public.${sanitized}`
-
-/**
- * Generate standard indexes for indexed fields.
- *
- * PostgreSQL picks an access method per field type: `gin` for `array` / `json`
- * containers, `gist` for `geolocation`, `btree` otherwise. SQLite has a single
- * b-tree index type and no `USING` clause — `gin` / `gist` indexes are a
- * Postgres-only optimization that degrades on SQLite:
- *
- *   - `btree` fields → a plain `CREATE INDEX` (the b-tree is implicit).
- *   - `gin` / `gist` fields (`array` / `json` / `geolocation`) → **skipped**.
- *     The column itself still exists and is queryable; only the specialized
- *     index is omitted.
- */
-/**
- * The name of the standard (non-unique, non-fulltext, non-FK) index for a field.
- *
- * **Exported because the DROP path must derive the identical name.** Two rules
- * are easy to lose when the name is rebuilt by hand, and both were:
- *
- *   1. The table name is *sanitized*. `table.name` is user-facing config and
- *      legally contains spaces and hyphens (`^[a-zA-Z][a-zA-Z0-9_\s-]*$`), so
- *      `'My Projects'` becomes `my_projects`. Interpolating the raw name yields
- *      `idx_My Projects_x` — an unquoted identifier containing a space, i.e. a
- *      SQL syntax error rather than a silent miss.
- *   2. `status` fields are named by *type*, not by field name, so a table can
- *      carry only one status index.
- *
- * Any code that creates, drops, or looks up one of these indexes must call this
- * rather than re-deriving the string.
- */
-export const standardIndexName = (
-  tableName: string,
-  field: { readonly name?: string | undefined; readonly type?: string | undefined }
-): string => {
-  const suffix = field.type === 'status' ? 'status' : field.name
-  return `idx_${sanitizeTableName(tableName)}_${suffix}`
-}
-
-const generateStandardIndexes = (table: Table, dialect: DatabaseDialect): readonly string[] => {
-  const sanitized = sanitizeTableName(table.name)
-  const sqlite = dialect === 'sqlite'
-  return table.fields
-    .filter(
-      (field): field is Fields[number] & { indexed: true } => 'indexed' in field && !!field.indexed
-    )
-    .flatMap((field) => {
-      const needsGin = field.type === 'array' || field.type === 'json'
-      const needsGist = field.type === 'geolocation'
-      // SQLite has no GIN/GiST — skip those indexes (the column still works).
-      if (sqlite && (needsGin || needsGist)) return []
-      const indexName = standardIndexName(table.name, field)
-      // A unique translatable field's per-language unique indexes serve the lookups.
-      if (isUniqueInEachLanguage(field)) return translatableIndexDrops(table.name, field, indexName)
-      // A translatable field is indexed per language, on each language's value.
-      if (declaresTranslatable(field))
-        return translatableIndexStatements(table.name, field, indexName, dialect)
-      if (sqlite) {
-        return [
-          `CREATE INDEX IF NOT EXISTS ${indexName} ON ${sanitized} (${quoteSqlIdentifier(field.name)})`,
-        ]
-      }
-      const indexType = needsGin ? 'USING gin' : needsGist ? 'USING gist' : 'USING btree'
-      return [
-        `CREATE INDEX IF NOT EXISTS ${indexName} ON public.${sanitized} ${indexType} (${quoteSqlIdentifier(field.name)})`,
-      ]
-    })
-}
 
 /**
  * Generate unique indexes for autonumber fields
@@ -225,22 +152,19 @@ export const generateWordSearchIndexDrops = (
 }
 
 /**
- * Generate custom indexes from table.indexes configuration.
- *
- * Custom indexes are plain b-tree indexes on a column list — portable across
+ * The unique index each `unique` rule of the table becomes, but a plain
+ * one-field rule (that is the field's own `unique`): under the rule's name, over
+ * its fields, with the live-rows condition and its own `where` (see
+ * `applySchemaDefaults`). Plain b-tree indexes on a column list, portable across
  * both dialects; only the table reference is schema-qualified on Postgres.
  */
-const generateCustomIndexes = (table: Table, dialect: DatabaseDialect): readonly string[] => {
-  const sanitized = sanitizeTableName(table.name)
-  const tableRef = indexTableRef(sanitized, dialect)
-  return (
-    table.indexes?.map((index) => {
-      const uniqueClause = index.unique ? 'UNIQUE ' : ''
-      const fields = index.fields.join(', ')
-      const whereClause = 'where' in index && index.where ? ` WHERE ${index.where}` : ''
-      return `CREATE ${uniqueClause}INDEX IF NOT EXISTS ${index.name} ON ${tableRef} (${fields})${whereClause}`
-    }) ?? []
-  )
+const generateUniqueRuleIndexes = (table: Table, dialect: DatabaseDialect): readonly string[] => {
+  const tableRef = indexTableRef(sanitizeTableName(table.name), dialect)
+  return uniqueIndexesOf(table).map((index) => {
+    const fields = index.fields.join(', ')
+    const whereClause = index.where === undefined ? '' : ` WHERE ${index.where}`
+    return `CREATE UNIQUE INDEX IF NOT EXISTS ${index.name} ON ${tableRef} (${fields})${whereClause}`
+  })
 }
 
 /**
@@ -283,20 +207,22 @@ const generateForeignKeyIndexes = (table: Table, dialect: DatabaseDialect): read
 }
 
 /**
- * Generate CREATE INDEX statements for indexed fields and autonumber fields
+ * Generate the CREATE INDEX statements of every index the engine makes from the
+ * table's declaration: unique fields and rules, autonumbers, full-text and word
+ * search, foreign-key columns and `deleted_at`. The indexes derived from how the
+ * app reads the table are reconciled apart (`schema/derived-indexes-step.ts`).
  */
 export const generateIndexStatements = (
   table: Table,
   dialect: DatabaseDialect
 ): readonly string[] => [
-  ...generateStandardIndexes(table, dialect),
   ...generateAutonumberIndexes(table, dialect),
   ...generateLiveUniqueIndexes(table, dialect),
   ...generateLanguageUniqueIndexes(table, dialect),
   ...generateGeolocationConstraints(table, dialect),
   ...generateFullTextSearchIndexes(table, dialect),
   ...generateWordSearchIndexes(table, dialect),
-  ...generateCustomIndexes(table, dialect),
+  ...generateUniqueRuleIndexes(table, dialect),
   ...generateForeignKeyIndexes(table, dialect),
   ...generateDeletedAtIndex(table, dialect),
 ]

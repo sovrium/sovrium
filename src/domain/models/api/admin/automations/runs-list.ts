@@ -268,6 +268,15 @@ export const automationRunAdminItemSchema = Schema.Struct({
     description:
       'What started the run, as one reading in the operator’s language, composed on the server from the trigger the configuration declares today: a schedule as `Schedule · daily 06:00`, `Schedule · every 15 min`, `Schedule · Mon 07:30` (the expression itself when it reads as none of these); a record trigger as the table and what it watches, `Quotes · status → Signed` for a condition that one field equals one value, `Quotes · status changed` for watched fields, `Quotes · created` for events alone; a form as `Form · ` and its title. Any other trigger reads as its kind (`Webhook`, `Manual`). An entry its author named reads its name after the description (`Manual · on-demand`), so two entries of one kind stay apart. A schedule an operator started by hand ends with ` · run on demand` (` · lancée à la demande` in French): `Schedule · daily 03:00 · run on demand`. For an automation no longer declared, the stored trigger name made readable. Display text only; `triggerName` stays what the filter takes.',
   }).pipe(Schema.check(Schema.isMinLength(1))),
+  actedAs: Schema.NullOr(
+    Schema.Struct({
+      email: Schema.String.annotate({ description: 'The address of the account.' }),
+      name: Schema.String.annotate({ description: 'The name the account carries.' }),
+    })
+  ).annotate({
+    description:
+      "The account this run's steps acted as: its automation's `runAs` account, or the person who started it by hand. Null for a run acting as the system, and for one whose account was erased. A confidential run names it too: who wrote is already on each row the run wrote.",
+  }),
   invokedOnDemand: Schema.Boolean.annotate({
     description:
       'Whether an operator started this run by hand from a schedule ("run now") rather than the schedule firing by itself, read from the run’s own trigger data. `false` for every run its trigger started: a fired schedule, a webhook, a record or form trigger. A run started by hand reads its schedule in `triggerLabel` followed by `run on demand`.',

@@ -7,6 +7,8 @@
 
 import { Data, Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { parseMetricsEndpointConfig } from '@/domain/models/process-env/telemetry/metrics-endpoint'
+import { parseServerTimingMode } from '@/domain/models/process-env/telemetry/server-timing'
 import { parseTelemetryConfig } from '@/domain/models/process-env/telemetry/telemetry'
 
 /**
@@ -35,7 +37,13 @@ export const validateTelemetryConfiguration: Effect.Effect<void, TelemetryConfig
       Effect.try({
         // Parsing IS the validation: it throws on a malformed DSN / out-of-range
         // sample rate. The resolved config is (re)parsed and memoized later by infra.
-        try: () => parseTelemetryConfig(env),
+        // The scrape token is checked beside them: a refusal names the variable only.
+        // So is the page timing header's audience: a refusal names the three values.
+        try: () => [
+          parseTelemetryConfig(env),
+          parseMetricsEndpointConfig(env),
+          parseServerTimingMode(env),
+        ],
         catch: (error) =>
           new TelemetryConfigurationError({
             message: error instanceof Error ? error.message : String(error),

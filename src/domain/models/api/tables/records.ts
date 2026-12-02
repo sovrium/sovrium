@@ -10,8 +10,10 @@ import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { preprocessed } from '@/domain/kernel/config-parsing/preprocess'
 import { transformed } from '@/domain/kernel/config-parsing/transform'
+import { paginationSchema } from '../common'
 import { withDefault } from '../schema-defaults'
-import { fieldValueSchema } from './tables'
+import { cellColorsWriteSchema, cellTextColorsWriteSchema } from './colors'
+import { fieldValueSchema, formattedFieldValueSchema } from './tables'
 
 // ============================================================================
 // Record Request Schemas
@@ -55,6 +57,12 @@ export const createRecordRequestSchema = preprocessed(
     fields: Schema.Record(Schema.String, fieldValueSchema)
       .annotate({ description: 'Field values keyed by field name' })
       .pipe(withDefault({})),
+    template: optionalField(
+      Schema.Union([Schema.String, Schema.Null]).annotate({
+        description:
+          "The table's template the record starts from: its values, overridden by fields, and its child records. null creates without the table's default template. Read only beside fields; in a flat body, template is a field",
+      })
+    ),
   })
 )
 
@@ -81,8 +89,11 @@ const wrapUpdateBody = (input: unknown): unknown => {
       ? Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'fields'))
       : raw
   if ('fields' in obj) return obj
-  const { updatedAt, linkLists, ...rest } = obj
-  return { fields: { ...rest }, ...presentOptions({ updatedAt, linkLists }) }
+  const { updatedAt, linkLists, cellColors, cellTextColors, ...rest } = obj
+  return {
+    fields: { ...rest },
+    ...presentOptions({ updatedAt, linkLists, cellColors, cellTextColors }),
+  }
 }
 
 /** The request options a flat body carried, less the ones it left out. */
@@ -123,6 +134,8 @@ export const updateRecordRequestSchema = preprocessed(
           'How a many-to-many list in `fields` is written. `replace`: the list is the whole set of links kept, so the links it leaves out are removed in the same write, and a link to a record you may not read is kept. Absent, a list adds its links',
       })
     ),
+    cellColors: optionalField(cellColorsWriteSchema),
+    cellTextColors: optionalField(cellTextColorsWriteSchema),
   })
 )
 
@@ -190,6 +203,8 @@ export const batchUpdateRecordsRequestSchema = Schema.Struct({
       fields: Schema.Record(Schema.String, fieldValueSchema)
         .annotate({ description: 'Field values to write; omitted fields are left unchanged' })
         .pipe(withDefault({})),
+      cellColors: optionalField(cellColorsWriteSchema),
+      cellTextColors: optionalField(cellTextColorsWriteSchema),
     })
   )
     .annotate({ description: 'Records to update, each naming its `id`, 1 to 100 per request' })
@@ -515,16 +530,25 @@ export const updateUserAccessRequestSchema = Schema.Struct({
 export type UpdateUserAccessRequest = Schema.Schema.Type<typeof updateUserAccessRequestSchema>
 
 /**
- * `POST /api/tables/:table/records/:id/read` — mark a parent record read.
+ * `POST /api/tables/:table/records/:id/read` — mark a record read, and
+ * `DELETE` on the same address — mark it unread.
  *
- * Moves the caller's last-read position on every `readState` relationship
- * pointing at this record to its newest child she may read. The parent's own
- * rows then carry the counts (`unreadCount`, or each relationship's `as`) in
- * their `fields`, read-only, beside its stored fields; this answer repeats
- * them as they stand after the move. A record she may not read answers 404.
+ * Moves the caller's last-read position on the record to now (`POST`), or
+ * removes it (`DELETE`). The record's own rows then carry, for her, the counts
+ * of every `readState` relationship pointing at it (`unreadCount`, or each
+ * relationship's `as`) and, on a table declaring `readTracking`, her `unread`
+ * value, in their `fields`, read-only, beside its stored fields; this answer
+ * repeats them as they stand after the move. A record she may not read
+ * answers 404.
  */
 export const markRecordReadResponseSchema = Schema.Struct({
-  recordId: Schema.String.annotate({ description: 'The parent record marked read' }),
+  recordId: Schema.String.annotate({ description: 'The record marked read or unread' }),
+  unread: optionalField(
+    Schema.Boolean.annotate({
+      description:
+        'Whether the record is unread to the caller after the move, on a table declaring readTracking: false after POST, true after DELETE. Absent on a table that does not track reading.',
+    })
+  ),
   counts: Schema.Record(
     Schema.String,
     Schema.Int.annotate({ description: 'Unread children after the move' }).pipe(
@@ -538,3 +562,38 @@ export const markRecordReadResponseSchema = Schema.Struct({
 
 /** @public */
 export type MarkRecordReadResponse = Schema.Schema.Type<typeof markRecordReadResponseSchema>
+
+// ============================================================================
+// Records of a table whose rows live in an outside database
+// ============================================================================
+
+/**
+ * A record of a table whose rows live in an outside database.
+ *
+ * Its `id` is the row's primary key, as text. It carries none of the stamps a
+ * table the app stores answers with (`createdAt`, `updatedAt`, authors): the
+ * engine adds no column to an outside table, so it has none to give.
+ */
+export const outsideRecordSchema = Schema.Struct({
+  id: Schema.String.annotate({
+    description: "The row's primary key, as text: exact whatever its size",
+  }),
+  fields: Schema.Record(Schema.String, formattedFieldValueSchema).annotate({
+    description:
+      'The values of the fields the caller may read, each read from its column at the time of the request',
+  }),
+}).annotate({ identifier: 'OutsideRecord' })
+
+/** A page of records of a table whose rows live in an outside database. */
+export const listOutsideRecordsResponseSchema = Schema.Struct({
+  records: Schema.Array(outsideRecordSchema).annotate({
+    description: 'The rows of the page the caller may read, under her permissions',
+  }),
+  pagination: paginationSchema.annotate({ description: 'Pagination metadata' }),
+  appliedQuery: Schema.Null.annotate({
+    description: 'Always null: an outside table has no search index, so no search was applied',
+  }),
+}).annotate({ identifier: 'ListOutsideRecordsResponse' })
+
+export type OutsideRecord = Schema.Schema.Type<typeof outsideRecordSchema>
+export type ListOutsideRecordsResponse = Schema.Schema.Type<typeof listOutsideRecordsResponseSchema>

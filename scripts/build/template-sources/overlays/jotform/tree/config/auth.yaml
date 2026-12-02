@@ -1,0 +1,81 @@
+# Who signs in, and how.
+#
+# Patients never need an account: the intake, the call-back form and the
+# booking answer anyone. The clinic's own people sign in, and nobody signs
+# themselves up: the first administrator comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and everyone
+# else is added by an admin with `sovrium admin create <email>`.
+#
+# Roles, from the most to the least trusted:
+# - `admin` runs the practice: she also deletes records, follows the monthly
+#   room check and reads the incident reports;
+# - `member` is a practitioner: reads every intake in full, decides on it,
+#   comments, books visits;
+# - `receptionist` (custom) is the front desk: reads who the patients are and
+#   when they come, never their clinical answers, the emergency contacts or
+#   the team's comments; changes nothing on an intake or a visit, and works
+#   the call-back list;
+# - `viewer` is built into every app, so an admin can still pick it in the
+#   console. The clinic gives it no page of patients: someone left on it
+#   lands on /account, which tells her to ask the practice manager for a role.
+#
+# Each table's `permissions` says who reads it, and the intake's clinical
+# columns carry their own rule (config/tables/patient-intake-responses.yaml).
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page: every "sign in" link the engine draws (the
+# two-step page opened with no sign-in pending, an expired session) leads here.
+loginPage: /sign-in
+# After signing in, each role lands on its own page: the practitioners and
+# the admin on the Summary, the front desk on the appointments. Roles are
+# matched in the order below, so the built-in ones come first.
+landingPath: /
+roles:
+  - name: admin
+    defaultLanding: /
+  - name: member
+    defaultLanding: /
+  - name: viewer
+    defaultLanding: /account
+  - name: receptionist
+    label: Receptionist
+    description: The front desk. Reads who the patients are and when they come, never their clinical answers.
+    level: 20
+    defaultLanding: /appointments
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+# Single sign-on through the clinic's own identity provider. Replace the two
+# addresses with your provider's. Its signing certificate is read from the
+# environment (BRIGHTWELL_SSO_CERT, see `.env.example`); while it is empty the
+# provider is off and the sign-in page offers email only.
+sso:
+  - id: brightwell
+    type: saml
+    label: Sign in with SSO
+    allowSignUp: false
+    saml:
+      entityId: https://clinic.brightwell.example/saml
+      entryPoint: https://idp.brightwell.example/saml/sso
+      cert: $env.BRIGHTWELL_SSO_CERT
+
+# Each person may make her own API key on /account for a script that reads
+# the records API (`x-api-key` header). The key carries her role, so it reads
+# exactly what she reads, and stops working the moment she deletes it.
+apiKeys: true
+
+# An authenticator app as a second factor, turned on by each person on
+# /account. Once it is on, signing in asks for its code on /two-step.
+twoFactor:
+  issuer: Brightwell Clinic
+  backupCodes: true
+
+# Groups cut across roles. The physiotherapy team reads its own page of
+# intakes (/physiotherapy); who belongs to it is decided at runtime, by an
+# admin in the console's Users page (the demo seeds Tomas Berg in it).
+groups:
+  - name: physiotherapy
+    label: Physiotherapy team
+    description: The practitioners who take the physiotherapy patients.

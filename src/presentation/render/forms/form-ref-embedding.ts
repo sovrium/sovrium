@@ -13,12 +13,15 @@
  * share one.
  */
 
+import { formOfferingAnswerCopy } from '@/domain/models/app/forms/form-answer-copy-service'
 import { evaluateAvailabilityWindow } from '@/domain/models/app/forms/form-availability-flow'
+import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
 import { renderNow } from '@/presentation/render/page/render-clock'
 import { renderClosedFormNotice } from './form-closed-renderer'
 import { composerWrapper } from './form-composer'
+import { withoutUncheckableDurations } from './form-date-time-field'
 import { renderNativeSuccessPage } from './form-native-success'
-import { applyNodeFormParts } from './form-part-classes'
+import { applyPlacedFormStyle } from './form-own-style'
 import { embedHeaderOptions, formForEmbedHeader } from './form-ref-header'
 import { formForReader } from './form-ref-readers'
 import { renderEmbeddedFormBody, resolveFormStartingValues } from './form-renderer'
@@ -43,33 +46,50 @@ const ID_REFERENCE =
 
 /**
  * The embed's markup with every control id (`field-…`) — and every reference
- * to one — prefixed by `scope`, when the page embeds `formName` more than once.
- * The same markup back otherwise, so a form placed once keeps its plain ids.
+ * to one — prefixed by `form-<formName>-` when the page draws two or more
+ * forms, and by `embed-<place>-` in front of that when the page draws
+ * `formName` more than once. The same markup back on a page drawing one form,
+ * which keeps its plain ids. Posted names never change.
  */
 export function scopeControlIds(
   html: string,
   formName: string,
   ctx: FormRefExpansionContext
 ): string {
-  if (ctx.repeatedForms?.has(formName) !== true) return html
-  const scope = `embed-${ctx.scopePath ?? '0'}`
-  return html.replace(ID_REFERENCE, (_m, attribute: string, sep: string, ids: string) => {
-    const scoped = ids
-      .split(' ')
-      .map((token) => (token.startsWith('field-') ? `${scope}-${token}` : token))
-      .join(' ')
-    return `${attribute}${sep}${scoped}`
-  })
+  const repeated = ctx.repeatedForms?.has(formName) === true
+  const several = repeated || ctx.severalForms === true
+  if (!several) return html
+  const scope = [...(repeated ? [`embed-${ctx.scopePath ?? '0'}`] : []), `form-${formName}`].join(
+    '-'
+  )
+  // The form carries its scope, so the ids its runtime mints (a field's error) take it too.
+  const named = `data-form-name="${formName}"`
+  return html
+    .replace(named, `${named} data-id-scope="${scope}-"`)
+    .replace(ID_REFERENCE, (_m, attribute: string, sep: string, ids: string) => {
+      const scoped = ids
+        .split(' ')
+        .map((token) => (token.startsWith('field-') ? `${scope}-${token}` : token))
+        .join(' ')
+      return `${attribute}${sep}${scoped}`
+    })
 }
 
-/** The referenced form as this page's reader may see it, or `undefined` when undeclared. */
+/**
+ * The referenced form as this page's reader may see it, or `undefined` when
+ * undeclared. Its copy box is drawn only for a signed-in reader whose address
+ * the stored account confirms, on an instance that sends mail.
+ */
 export function findFormForReader(
   name: string,
   app: App,
   ctx: FormRefExpansionContext
 ): Readonly<Form> | undefined {
   const form = app.forms?.find((f) => f.name === name)
-  return form === undefined ? undefined : formForReader(form, app, ctx.formReaders?.[name])
+  if (form === undefined) return undefined
+  const confirmed = ctx.session?.emailVerified === true && (ctx.session.email ?? '') !== ''
+  const offered = formOfferingAnswerCopy(form, confirmed && isOutgoingEmailConfigured(process.env))
+  return formForReader(offered, app, ctx.formReaders?.[name])
 }
 
 /**
@@ -105,11 +125,16 @@ export function resolveEmbedPrefill(
   inlinePrefill: InlinePrefillShape | undefined,
   ctx: FormRefExpansionContext
 ): EmbeddedFormPrefillContext {
-  const inline = resolveRecordPrefillMap(inlinePrefill, ctx.parentRecord, {
+  const resolved = resolveRecordPrefillMap(inlinePrefill, ctx.parentRecord, {
     session: ctx.session,
     query: ctx.query,
     columns: prefillColumnsOf(app.tables, form.submitTo.table),
   })
+  // A duration the post cannot keep exactly starts empty rather than rounded (a locked one rides as is).
+  const inline =
+    inlinePrefill?.lockPrefill === true
+      ? resolved
+      : withoutUncheckableDurations(app, form as Form, resolved)
   return {
     prefill: { ...resolveFormLevelPrefill(app, form, ctx), ...inline },
     lockPrefill: inlinePrefill?.lockPrefill === true,
@@ -188,6 +213,12 @@ export function closedNoticeFor(
   headingAs: 'h1' | 'h2' | 'h3'
 ): string | undefined {
   const windowState = evaluateAvailabilityWindow(form.availability, renderNow().getTime())
+  if (windowState.kind === 'open' && ctx.answeredForms?.has(form.name) === true) {
+    return renderClosedFormNotice(app, form, 'answered', {
+      request: { activeLang: ctx.activeLang },
+      headingAs,
+    })
+  }
   if (windowState.kind === 'open') return undefined
   const request =
     windowState.kind === 'not-yet-open'
@@ -231,5 +262,5 @@ export function drawEmbeddedForm(
     ctx
   )
   const composed = composerWrapper(app, component, ctx.activeLang)
-  return composed(applyNodeFormParts(formBodyHtml, app.design, component))
+  return composed(applyPlacedFormStyle(formBodyHtml, app.design, form, component))
 }

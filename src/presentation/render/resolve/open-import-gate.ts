@@ -5,9 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { objectNodes } from '@/domain/kernel/config-parsing/config-node-walk'
 import {
   anonymousGrant,
-  servesNoAuthVisitor,
+  servesMountedOperator,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import {
   IMPORT_FIELD_LABELS_KEY,
@@ -24,6 +25,7 @@ import { writeGateRoles } from './write-permission-gates'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Languages } from '@/domain/models/app/languages'
+import type { Page } from '@/domain/models/app/pages'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
 
 /**
@@ -56,12 +58,12 @@ export function openImportTable(node: unknown): string | undefined {
 }
 
 /** Whether the caller may create in `tableName`, the way the records API will judge it. */
-function mayCreate(tableName: string, ctx: OpenImportGateContext): boolean {
+export function mayCreate(tableName: string, ctx: OpenImportGateContext): boolean {
   if (ctx.granted !== undefined && !ctx.granted.has('edit-operations')) return false
   const table = ctx.app.tables?.find((candidate) => candidate.name === tableName)
   // No `auth`: a visitor creates only where the table opens `create` to everyone.
   if (!ctx.app.auth)
-    return !servesNoAuthVisitor(ctx.app) || anonymousGrant(table, 'create', ctx.app)
+    return servesMountedOperator(ctx.app) || anonymousGrant(table, 'create', ctx.app)
   if (ctx.session === undefined) return false
   return hasCreatePermissionForRoles(table, writeGateRoles(ctx.session), ctx.app)
 }
@@ -70,6 +72,66 @@ function mayCreate(tableName: string, ctx: OpenImportGateContext): boolean {
 export function isOpenImportAdmitted(node: unknown, ctx: OpenImportGateContext): boolean {
   const table = openImportTable(node)
   return table === undefined || mayCreate(table, ctx)
+}
+
+/** The id of the hidden Import button a menu's `openImport` items for `table` press. */
+export const menuImportButtonId = (table: string): string => `sovrium-menu-import-${table}`
+
+/**
+ * A menu's `openImport` items, under the Import button's own gate: dropped for
+ * a reader the table does not let create records, and pointed at the hidden
+ * Import button the page carries for that table (`action.trigger`,
+ * {@link withMenuImportButtons}). A node with no such item is returned by
+ * reference.
+ */
+export function gateMenuImportItems(node: object, ctx: OpenImportGateContext): object {
+  const { menuItems } = node as { readonly menuItems?: unknown }
+  if (!Array.isArray(menuItems) || !menuItems.some((item) => openImportTable(item) !== undefined))
+    return node
+  return {
+    ...node,
+    menuItems: menuItems
+      .filter((item) => isOpenImportAdmitted(item, ctx))
+      .map((item: unknown) => {
+        const table = openImportTable(item)
+        if (table === undefined) return item
+        const { action } = item as { readonly action: object }
+        return { ...(item as object), action: { ...action, trigger: menuImportButtonId(table) } }
+      }),
+  }
+}
+
+/**
+ * The page's components, followed by one hidden Import button per table a
+ * menu item imports into: an `openImport` button like any other, so the same
+ * gate keeps it only for a reader who may create there and stamps the fields
+ * its dialog maps a CSV onto, and the same island opens that dialog. Picking
+ * the menu item presses it (the menu island replaces its own markup when it
+ * mounts, so the button cannot live inside the menu). A page with no import
+ * item is returned by reference.
+ */
+export function withMenuImportButtons(components: Page['components']): Page['components'] {
+  const imports = new Map(
+    objectNodes(components).flatMap((node) =>
+      Array.isArray(node['menuItems'])
+        ? node['menuItems'].flatMap((item: unknown) => {
+            const table = openImportTable(item)
+            const { label } = item as { readonly label?: unknown }
+            return table === undefined
+              ? []
+              : [[table, typeof label === 'string' ? label : ''] as const]
+          })
+        : []
+    )
+  )
+  if (components === undefined || imports.size === 0) return components
+  const buttons = [...imports].map(([table, label]) => ({
+    type: 'button',
+    content: label,
+    action: { action: 'openImport', table },
+    props: { id: menuImportButtonId(table), hidden: true },
+  }))
+  return [...components, ...(buttons as NonNullable<Page['components']>)]
 }
 
 /**

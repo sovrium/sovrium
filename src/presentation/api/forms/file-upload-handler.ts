@@ -6,11 +6,9 @@
  */
 
 import { Effect } from 'effect'
-import { StorageService } from '@/application/ports/services/storage-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import {
   admitReadFormFile,
-  failGenerically,
   readOne,
   refuseOverStorageQuota,
   refuseUndeclaredFileFields,
@@ -20,6 +18,8 @@ import {
   type FormUploadError,
   type FormUploadRefusedError,
 } from '@/presentation/api/forms/file-upload-admission'
+import { describeOne, uploadOne, type PlaceFile } from './file-upload-placement'
+import type { StorageService } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -30,7 +30,7 @@ import type { Form } from '@/domain/models/app/forms'
  * and multipart bodies. When the body is multipart, individual `File`
  * entries arrive in the parsed payload — this module handles uploading
  * each File to the form's resolved storage bucket and replacing the raw
- * File with canonical `{ url, name, size, mimeType }` metadata that the
+ * File with canonical `{ key, url, name, size, mimeType }` metadata that the
  * downstream `submitFormProgram` writes into `submitTo.table` (now JSONB
  * for form-referenced single-attachment columns — see `schema-initializer
  * .upgradeFormReferencedAttachments`) and the form-trigger envelope.
@@ -41,13 +41,6 @@ import type { Form } from '@/domain/models/app/forms'
  * `attachments`) parsed by Hono's `parseBody({ all: true })` are also
  * collapsed to the same array shape so the column write stays uniform.
  */
-
-export interface FileMetadata {
-  readonly url: string
-  readonly name: string
-  readonly size: number
-  readonly mimeType: string
-}
 
 /**
  * Resolve the storage bucket for a specific form field. Precedence:
@@ -245,34 +238,6 @@ const isMultiFileField = (
   return fileCount > 1
 }
 
-/**
- * Upload one admitted file and produce canonical metadata. Mirrors the
- * bucket-route upload key convention (`<uuid>-<original-filename>`) so downloads
- * via `GET /api/buckets/:bucket/files/:key` resolve through the same code path.
- * A signed-in submitter is recorded as the uploader, which is what erasure
- * removes her files by; an anonymous upload names nobody.
- */
-const uploadOne = (
-  formName: string,
-  admitted: Readonly<AdmittedFormFile>,
-  uploadedById: string | undefined
-): Effect.Effect<FileMetadata, FormUploadError, StorageService> =>
-  Effect.gen(function* () {
-    const storage = yield* StorageService
-    const { bucketName, bytes, file, mimeType } = admitted
-    const key = `${crypto.randomUUID()}-${file.name}`
-    const target = uploadedById === undefined ? bucketName : { bucket: bucketName, uploadedById }
-    yield* storage
-      .upload(key, bytes, mimeType, target)
-      .pipe(failGenerically(formName, 'storing an uploaded file'))
-    return {
-      url: `/api/buckets/${bucketName}/files/${key}`,
-      name: file.name,
-      size: bytes.length,
-      mimeType,
-    }
-  })
-
 type FileGroupOf<T> = readonly [field: string, files: readonly T[]]
 
 /**
@@ -320,6 +285,27 @@ export const transformMultipartFiles = (
   form: Readonly<Form>,
   body: Readonly<Record<string, unknown>>,
   submitter?: { readonly userId: string }
+) =>
+  replaceMultipartFiles(app, form, body, (formName, admitted) =>
+    uploadOne(formName, admitted, submitter?.userId)
+  )
+
+/**
+ * Every check {@link transformMultipartFiles} makes, and no upload: each File is
+ * replaced by the metadata it would have had. A draft's preview takes its files
+ * this way, so nothing reaches the storage and no quota is spent.
+ */
+export const checkMultipartFiles = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>
+) => replaceMultipartFiles(app, form, body, describeOne)
+
+const replaceMultipartFiles = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>,
+  place: PlaceFile
 ): Effect.Effect<
   Record<string, unknown>,
   FormUploadError | FormUploadRefusedError | FormUndeclaredFileError | FormStorageQuotaError,
@@ -339,7 +325,7 @@ export const transformMultipartFiles = (
       admitted.reduce((sum, [, files]) => sum + files.reduce((n, f) => n + f.bytes.length, 0), 0)
     )
 
-    // Upload every admitted file in parallel. Each field writes through its own
+    // Place every admitted file in parallel. Each field writes through its own
     // bucket (column-level binding wins over the app-level fallback), and the
     // field name is paired back with its metadata in insertion order so
     // single-attachment fields get a single object and multi-attachment fields
@@ -347,7 +333,7 @@ export const transformMultipartFiles = (
     const uploaded = yield* Effect.forEach(
       admitted,
       ([field, files]) =>
-        Effect.forEach(files, (file) => uploadOne(form.name, file, submitter?.userId)).pipe(
+        Effect.forEach(files, (file) => place(form.name, file)).pipe(
           Effect.map((metas) => [field, metas] as const)
         ),
       { concurrency: 'unbounded' }

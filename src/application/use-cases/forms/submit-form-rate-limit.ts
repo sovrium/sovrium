@@ -11,8 +11,8 @@ import {
   SubmissionRateLimiter,
   type RateLimitReason,
 } from '@/application/ports/services/submission-rate-limiter'
-import { effectiveAntiSpam } from '@/domain/models/app/forms/anti-spam-defaults'
-import { withoutWriteOnlyValues } from '@/domain/models/app/tables/write-only-field-service'
+import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
+import { FORM_RATE_LIMIT } from '@/domain/models/app/forms/anti-spam-defaults'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -35,9 +35,8 @@ export class FormRateLimitedError extends Data.TaggedError('FormRateLimitedError
  * windows; on rejection, records a spam ledger row tagged with the
  * trip reason and fails with {@link FormRateLimitedError}.
  *
- * Honors a forms spec defaults: a form with no `antiSpam` block still gets
- * `perIp: 10`, `perForm: 1000`, `windowSeconds: 60` via
- * {@link effectiveAntiSpam}. Explicit author overrides win.
+ * Every form carries the same limits, {@link FORM_RATE_LIMIT}: `perIp: 10`,
+ * `perForm: 1000`, `windowSeconds: 60`.
  *
  * Runs AFTER the honeypot check so a tripped honeypot doesn't also consume
  * a rate-limit slot — the locked failure-handler order is honeypot → rate
@@ -64,11 +63,10 @@ export const checkRateLimit = (input: {
 }) =>
   Effect.gen(function* () {
     const { form, body, submitterIpHash, rateLimitKeyHash, userAgent } = input
-    const policy = effectiveAntiSpam(form).rateLimit
     const result = yield* (yield* SubmissionRateLimiter).checkAndRecord({
       ipHash: rateLimitKeyHash ?? submitterIpHash,
       formName: form.name,
-      policy,
+      policy: FORM_RATE_LIMIT,
     })
     if (result.ok) return
 
@@ -85,7 +83,7 @@ export const checkRateLimit = (input: {
         formId: form.id,
         status: 'spam',
         statusReason: result.reason,
-        data: { ...withoutWriteOnlyValues({ tables: input.tables }, form.submitTo.table, body) },
+        data: { ...ledgerAnswersOf({ tables: input.tables }, form, body) },
         submitterIpHash,
         ...(userAgent !== undefined ? { userAgent } : {}),
       })

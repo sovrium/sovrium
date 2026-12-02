@@ -1,0 +1,23 @@
+# A project put on hold tells its owner by email, naming it, so a pause is
+# never something she finds out from the board. Sending needs SMTP_* set.
+name: project-paused
+label: Project paused — email its owner
+description: When a project moves to Paused, email its owner.
+enabled: true
+trigger:
+  type: record
+  table: projects
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Paused }
+      - { field: '{{trigger.data.record.owner.email}}', operator: isNotEmpty }
+actions:
+  - name: tellOwner
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.record.owner.email}}'
+      subject: '{{trigger.data.record.name}} is paused'
+      body: 'The project {{trigger.data.record.name}} was moved to Paused. Its tasks stay as they are until it starts again.'

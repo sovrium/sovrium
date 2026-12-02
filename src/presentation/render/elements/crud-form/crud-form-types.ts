@@ -78,6 +78,8 @@ export type ResolvedFieldDef = TypedColumnConfig & {
    * a multi-line box (`textarea`), the value still saved as the column's text.
    */
   readonly control?: 'password' | 'textarea'
+  /** A write-only field: drawn empty, an empty save keeps it (`crud-form-write-only.ts`). */
+  readonly writeOnly?: true
   /** Narrowed to the domain field-type union so every dispatch over it is total. */
   readonly type: FieldType
   readonly required?: boolean
@@ -149,6 +151,10 @@ export type ResolvedFieldDef = TypedColumnConfig & {
   // SAME searchable picker the grid's cell editor already renders. Before
   // The relationship-field `allowCreate`/`maxLinked` design none of these reached the client and the control degraded to a
   // free-text box asking for a raw foreign key.
+  /** The name of the person such a field holds, read for this reader. */
+  readonly heldLabel?: string
+  /** A `user` column with `candidates`: the table its picker names to the directory. */
+  readonly directoryTable?: string
   /** The table the picker searches. */
   readonly relatedTable?: string
   /** The column the picker searches on and labels candidates by. */

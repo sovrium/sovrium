@@ -22,7 +22,6 @@ import type { DataTableCell, DataTableColumnMeta } from './island/table-features
  */
 export interface InlineAutoSave {
   readonly enabled: boolean
-  readonly debounceMs: number
   /**
    * When true, edits persist only when the field loses focus (Notion-like),
    * not on every debounced keystroke (Airtable-like).

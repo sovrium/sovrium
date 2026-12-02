@@ -47,6 +47,10 @@ export const createSubmissionRequestSchema = Schema.Struct({
   }),
 }).annotate({ identifier: 'CreateSubmissionRequest' })
 
+/** The position of a form's ending, counted from 1: a positive whole number. */
+const endingPositionSchema = (description: string) =>
+  Schema.Int.annotate({ description }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1)))
+
 /**
  * Response for `POST /api/forms/{name}/submissions` from a JSON client. A native
  * form post is answered with a redirect instead.
@@ -66,11 +70,60 @@ export const submissionResponseSchema = Schema.Struct({
       description: 'Private link to edit this answer, for a form that allows editing it',
     })
   ),
+  manageUrl: optionalField(
+    Schema.String.annotate({
+      description:
+        'Private link to cancel or move the booking, /forms/{name}/booking/{token}, for a form with an appointment question',
+    })
+  ),
+  ending: optionalField(
+    endingPositionSchema(
+      "Position (from 1) of the ending the server chose from the accepted answers, absent when the form's own success applies"
+    )
+  ),
+  answerCopy: optionalField(
+    Schema.Literals(['sent', 'unsent']).annotate({
+      description:
+        'What became of the copy of the answers the respondent asked to receive by email: `sent` once it is handed to the mail transport, `unsent` when it was not; absent when she did not ask or is not offered one',
+    })
+  ),
+  resultsUrl: optionalField(
+    Schema.String.annotate({
+      description:
+        "Address of the form's results summary, for a respondent its audience admits; absent otherwise",
+    })
+  ),
+  resultUrl: optionalField(
+    Schema.String.annotate({
+      description:
+        "Address of the respondent's own result page, for a quiz released to its respondents; absent otherwise",
+    })
+  ),
+  quizScore: optionalField(
+    Schema.Struct({
+      score: Schema.Finite.annotate({ description: 'The points the accepted answers earned' }),
+      maxScore: Schema.Finite.annotate({ description: 'The points of every graded question' }),
+    }).annotate({
+      description:
+        'The score the server computed, for a quiz released on submit (`quiz.release.when: submit`); absent otherwise',
+    })
+  ),
+  message: optionalField(
+    Schema.String.annotate({
+      description:
+        "The chosen success's message with a quiz's `{{$score}}`, `{{$maxScore}}` and `{{$outcome}}` printed, for a quiz whose message prints them; absent otherwise",
+    })
+  ),
 }).annotate({ identifier: 'SubmissionResponse' })
 
 /** Response for an edit through a private link, from a JSON client. */
 export const submissionEditResponseSchema = Schema.Struct({
   submissionId: Schema.String.annotate({ description: 'Id of the edited submission' }),
+  ending: optionalField(
+    endingPositionSchema(
+      "Position (from 1) of the ending the edited answers chose, absent when the form's own success applies"
+    )
+  ),
 }).annotate({ identifier: 'SubmissionEditResponse' })
 
 /**
@@ -80,6 +133,19 @@ export const submissionEditResponseSchema = Schema.Struct({
 export const formDraftSavedResponseSchema = Schema.Struct({
   expiresAt: looseIsoDateTime({ description: 'ISO 8601 timestamp when the resume link expires' }),
 }).annotate({ identifier: 'FormDraftSavedResponse' })
+
+/**
+ * Response for `GET /api/forms/{name}/clock`: a timed form's signed start, as
+ * its own page carries it, for a page that places the form.
+ */
+export const formClockResponseSchema = Schema.Struct({
+  started: Schema.String.annotate({
+    description: 'The signed start every step request and the submission send back',
+  }),
+  remainingMs: Schema.Int.annotate({
+    description: 'Whole milliseconds left when it was read, never below zero',
+  }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+}).annotate({ identifier: 'FormClockResponse' })
 
 /**
  * Compact submission item for list endpoints.
@@ -120,3 +186,26 @@ export const exportSubmissionsRequestSchema = Schema.Struct({
     looseIsoDateTime({ description: 'Filter: submitted on or before this ISO 8601 timestamp' })
   ),
 }).annotate({ identifier: 'ExportSubmissionsRequest' })
+
+/** A practice quiz's « Check answer »: one graded question and the answer to check. */
+export const quizCheckRequestSchema = Schema.Struct({
+  question: Schema.String.annotate({ description: 'Name of the graded question to check' }),
+  answer: Schema.optional(
+    Schema.Unknown.annotate({ description: 'The answer given so far, as the form would send it' })
+  ),
+}).annotate({ identifier: 'QuizCheckRequest' })
+
+/** What a practice quiz's check answers. */
+export const quizCheckResponseSchema = Schema.Struct({
+  right: Schema.Boolean.annotate({ description: 'Whether the answer is right' }),
+  correct: Schema.Array(Schema.String).annotate({ description: 'The right answer or answers' }),
+  message: Schema.String.annotate({
+    description: 'Whether it is right and the right answer, worded in the page language',
+  }),
+  explanation: optionalField(
+    Schema.String.annotate({
+      description:
+        'The explanation of the right answer a reviewer kept in the quiz’s explanations table, as written. Absent when the quiz keeps none for this question; a draft is never sent.',
+    })
+  ),
+}).annotate({ identifier: 'QuizCheckResponse' })

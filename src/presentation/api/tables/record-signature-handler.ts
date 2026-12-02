@@ -44,6 +44,7 @@ import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
 import { readFormBody } from '@/presentation/api/runtime/request-body'
+import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
@@ -147,7 +148,7 @@ const signResponse = (c: Context, app: App, field: string) =>
       ...{ page: request.page, statementDigest: request.statementDigest },
       recordId: c.req.param('recordId') ?? '',
       linkReader: getLinkReader(c),
-      origin: new URL(c.req.url).origin,
+      origin: resolveRequestBaseUrl(c),
       forgetDerivedVariants: evictTransformCacheForKey,
       network: {
         ipAddress: getRequestTrustedClientIp(c),

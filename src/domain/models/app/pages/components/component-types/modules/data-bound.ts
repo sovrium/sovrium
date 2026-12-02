@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { AutoSaveConfigSchema } from '../../auto-save'
 import { DataSourceSchema } from '../../data-source'
+import { ReadModelSourceSchema } from '../../read-model-source'
 import { SystemSourceSchema } from '../../system-source'
 
 /**
@@ -41,10 +42,12 @@ export const dataBoundFields = {
         title: 'Data-Bound System Data Source',
         description: 'System read-endpoint binding for a data-bound component',
       }),
+      ReadModelSourceSchema,
     ]).annotate({
       identifier: 'DataBoundComponentDataSource',
       title: 'Data-Bound Data Source',
-      description: 'DB-table binding (DataSource) OR a system read-endpoint binding',
+      description:
+        'DB-table binding (DataSource), a system read-endpoint binding, OR a read model by name',
     })
   ),
   autoSave: Schema.optional(AutoSaveConfigSchema),

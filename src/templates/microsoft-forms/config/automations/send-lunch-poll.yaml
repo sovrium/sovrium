@@ -1,0 +1,26 @@
+# The team lunch poll, sent by hand from the console (Automations, Run) to
+# the all-staff list. The email carries the poll's question and one button
+# per day; a button opens the form with that day chosen, and one press on
+# Send my answer sends it (config/forms/team-lunch.yaml).
+# Put your own all-staff address in `to`. Sending needs the server's mail
+# settings (SMTP_* in `.env`).
+name: send-lunch-poll
+label: Team lunch — send the poll
+description: Email the team lunch poll to the all-staff list.
+enabled: true
+trigger:
+  type: manual
+  label: Send the lunch poll
+  requiredRole: admin
+actions:
+  - name: mailThePoll
+    type: email
+    operator: send
+    props:
+      to: staff@meridian.example
+      subject: 'Team lunch: which day suits you?'
+      body: |
+        <p>Hello everyone,</p>
+        <p>This month's team lunch is booked on the day most of you pick.</p>
+        {{{formQuestion "team-lunch"}}}
+        <p>Meridian Desk</p>

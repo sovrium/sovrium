@@ -2,9 +2,7 @@
 
 > Seeding fields at render time from the URL query string, the signed-in user, or a literal, declared once in a map.
 
-A form that already knows the answer should not ask for it. The campaign that sent the visitor is in the URL; the signed-in user's email is in the session. Asking anyway costs a field, and the answer you get back is worse than the one you already had.
-
-`prefill` maps field names to where their initial value comes from.
+`prefill` maps field names to the value they start with: a query-string parameter, the signed-in user, the time, or a literal.
 
 ```yaml
 forms:
@@ -15,15 +13,13 @@ forms:
     prefill:
       utm_source: $query.utm_source
       utm_campaign: $query.utm_campaign
-      plan: Starter
+      plan: Starter # a literal the visitor can overwrite
     fields:
       - { kind: table-field, column: email, required: true }
       - { kind: standalone, name: plan, inputType: short-text }
       - { kind: standalone, name: utm_source, inputType: short-text, hidden: true }
       - { kind: standalone, name: utm_campaign, inputType: short-text, hidden: true }
 ```
-
-`prefill` is an open map (the keys are your own field names), so there is no fixed option table for it. Every value is either a reference or a literal, and references resolve server-side while the form is being rendered.
 
 | Source                  | Resolves to                                                   | When it cannot resolve                 |
 | ----------------------- | ------------------------------------------------------------- | -------------------------------------- |
@@ -32,45 +28,41 @@ forms:
 | `$now`                  | The date and time the form was rendered                       | Always resolves                        |
 | String, number, boolean | Itself, verbatim: a plain default the submitter can overwrite | Always resolves                        |
 
-An unresolvable reference is removed from the map rather than rendered, so the literal text `$query.utm_campaign` never leaks into the HTML.
+On a multi-step form every step starts from the same map. An answer the visitor already gave wins over the prefill.
 
-On a multi-step form, every step starts from the same map: a step after the first is filled from the query string of the page the form was opened on, as the first step is. An answer the visitor has already given on a step wins over the prefill when she comes back to it, and it is the one filed.
+:::details When a reference fills nothing
 
-## Dates and times
+- `$user` fills only when the request is signed in. On a public form the field stays empty, with no error. A `defaultValue` naming `$user` on a public form is refused instead; move it here or require a sign-in.
+- `$parent` and `$record` do not resolve in this map: they render their own characters. Use the page's `inlinePrefill` (below).
 
-A `datetime` column is drawn as the browser's date-and-time control, which holds a wall-clock reading such as `2026-11-04T10:00`, never an instant with a zone. Whatever the field starts from (`$now`, a literal instant like `2026-11-04T09:00:00Z`, a query parameter) is written as that instant's reading in the field's `timeZone`, or the app's when the field names none, at the offset in force **at that instant**: a meeting on 4 November reads 10:00 in Paris even when the form is opened in October, on summer time. Submitting the field untouched stores the instant it started from. A reading the visitor types is stored as the instant that wall-clock time means in the same zone (the field's `timeZone`, else `SOVRIUM_TIMEZONE`, else UTC): 09:00 typed in a Europe/Paris column on 4 November is stored as `08:00Z` and displays as 09:00 Paris. A column whose zone is `local`, or an impossible reading such as 30 February, is stored as typed. Automations receive an ISO instant ending in `Z`. A `date` column receives the day alone.
+:::
 
-## Prefilled hidden fields
+## Attribution in hidden fields
 
-A prefill on a hidden field is the point of the feature for attribution work. The field renders as a hidden input carrying the resolved value, so the campaign the visitor arrived on rides into the record without ever appearing on screen, and without a hand-written tracking script.
+A prefill on a hidden field carries the campaign into the record without showing it.
 
 ```yaml
 prefill:
   campaign: $query.ref
 fields:
   - { kind: table-field, column: email, required: true }
-  - { kind: table-field, column: campaign, hidden: true }
+  - { kind: table-field, column: campaign, hidden: true } # ?ref=partner-x stores partner-x
 ```
 
-A request carrying `?ref=partner-x` now stores `partner-x` in the record's campaign column. A `defaultValue` on the same field is what it stores when the parameter is absent.
+A `defaultValue` on the same field is stored when the parameter is absent.
 
-## `$user` needs a session
+:::details What a hidden field accepts on submit
 
-A user reference resolves only when the request carries an authenticated session, which in practice means the form requires one. On a public form the reference drops and the field renders empty, with no error and no leaked session state.
+- A hidden field with a `defaultValue` keeps only a value a page could have rendered into it: its default, the form's `prefill`, or the `inlinePrefill` of a page that embeds it and admits the submitter. Anything else stores the `defaultValue`.
+- A field fed by `$query.<name>` keeps whatever is sent, since the visitor writes the URL. When a value must not be the visitor's choice, fill it from a literal, the session or a record page.
+- A hidden `relationship` or `user` field is stricter: any other value is refused as a record that does not exist, and nothing is stored. An empty value stores no link.
+- A field that lists its `options` refuses, at load, a literal prefill the list does not offer. A reference is checked at submit.
 
-That tolerance is specific to this map. A per-field `defaultValue` referencing the user on a public form is a configuration mistake rather than a runtime shrug, and it is refused when the configuration is decoded, naming the form and the field. Either require authentication, or move the reference here.
-
-## `$parent` and `$record` do not resolve here
-
-The schema accepts them, but this map is resolved against the **request** (the query string and the session) and knows nothing about a host record. A token it does not recognise passes through as a literal string, so a parent reference written here renders its own characters into the field.
-
-Parent-record prefill belongs on the page's form control, where a host record actually exists.
+:::
 
 ## Prefill from a record page
 
-A page that shows one record (`dataSource: { mode: single }`, or a `collection` page serving one record per address) can hand that record to a form placed on it. The form control's `inlinePrefill` maps field names to values, and `$parent.<field>` (or `$record.<field>`) reads the page's record while the page renders. With `lockPrefill: true` the prefilled fields ride in hidden inputs on that page, so the visitor does not see or edit them there. The lock is presentational: it shapes this page, and a form embedded with `formRef` is also served on its own page with those fields visible. To hold a link or an account to the value the server fills in, declare the field `hidden: true` on the form, as described below.
-
-It applies to a form placed with `formRef`, the only way to add a record from inside an app page, and it works wherever that form sits: directly on the page, inside a tab panel, or inside a dialog: the parent is the page's record in all three. A page form declared in place carries no `inlinePrefill`; such a form edits the record it is bound to and has nothing to prefill.
+On a page showing one record, the form control's `inlinePrefill` reads that record with `$parent.<field>` or `$record.<field>`. It works for a form placed with `formRef`, on the page, in a tab panel or in a dialog.
 
 ```yaml
 forms:
@@ -97,52 +89,34 @@ pages:
             formRef: log-interaction
             inlinePrefill:
               prefill: { person: $parent.id }
-              lockPrefill: true
+              lockPrefill: true # hidden on this page
 ```
 
-A hidden relationship field that nothing fills is stored empty: the record is created with no link, never with a reference to a record that does not exist.
+The inline map also takes `$now` and `$user.<prop>`. It overrides only the keys it names; every other field keeps its default.
 
-Beside the record tokens, the map accepts the request tokens:
+:::details When a page prefill is not enough
 
-| Token                                | Resolves to                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `$parent.<field>`, `$record.<field>` | A field of the page's record                                                                |
-| `$now`                               | The date and time the page was rendered; just the day when the column stores a date only    |
-| `$user.<prop>`                       | A property of the signed-in viewer, such as `$user.email`; dropped when nobody is signed in |
+- `lockPrefill` hides the fields on this page only. The same form on its own page shows them. To hold a link to the value the server fills in, declare the field `hidden: true` on the form.
+- A page form declared in place takes no `inlinePrefill`. Place a declared form with `formRef`.
+- A page left open after the submitter lost access to its record no longer files under it.
 
-A form embedded with `formRef` keeps its own starting values (its fields' `defaultValue`s and its `prefill` map) exactly as it starts on its own page. The inline prefill overrides only the keys it names, and `lockPrefill` hides only those keys: every other field keeps its default and stays editable.
+:::
 
-## A hidden link or account holds what the server put in it
+## Dates and times
 
-A form field declared `hidden: true` on the form and bound to a `relationship` or `user` column accepts only a value the server itself would have rendered into it for the person submitting, worked out again when the form is submitted:
+A `datetime` field starts at its value's wall-clock reading in the field's `timeZone`, else the app's. A reading the visitor types is stored as the instant it means in that zone: 09:00 typed in Paris on 4 November is stored as `08:00Z`.
 
-- the form's own starting value: a literal is itself, and `$user.<prop>` is the submitter's own (nothing when nobody is signed in); its `defaultValue` is always accepted;
-- the `inlinePrefill` of each page that embeds the form and names the field, when that page's `access` admits the submitter: `$parent.id` / `$record.id` any record that page reads for them, through the same read rules the page applies (the table's read grant, their groups and assigned roles, its row-level rule, records not deleted) and, on a `collection` page, only a record the collection's `filter` admits (a draft the collection leaves out is not a record its page shows, even on a table open to everyone); `$parent.<field>` / `$record.<field>` a value that field holds on such a record, when they may read the field;
-- an empty value, which stores the record with no link.
+:::details Edge cases of dates and times
 
-Anything else is answered exactly as a record or an account that does not exist, with the same error on the same field, and nothing is stored. The check runs at submission, so a page left open after the submitter lost access to its record no longer files under it.
+- A zone of `local`, or an impossible reading such as 30 February, is stored as typed.
+- The offset is the one in force at that instant, so a November meeting reads 10:00 in Paris even when opened in summer.
+- Automations receive an ISO instant ending in `Z`. A `date` column receives the day alone, and `$now` fills it with today's date.
 
-Two cases stay open on purpose. A field the form fills from the query string (`$query.<name>`) is not held, nor is one a page that admits the submitter fills that way: the visitor writes the URL, so the value is theirs to choose, and the link is only held to the rows the form offers. And a field the form shows is not held, even where a page locks it, because the same form is served on its own page with that field visible. A value that must not be the visitor's choice belongs in a hidden field filled from a record page, a literal or the session.
-
-## A hidden field keeps only what the server rendered into it
-
-A field declared `hidden: true` with a `defaultValue` stores the value its page rendered into it (the form's `prefill`, or the `inlinePrefill` of the page that embeds the form) and falls back to its `defaultValue` for anything else. What it accepts is worked out again when the form is submitted, for the person submitting:
-
-- the field's `defaultValue`;
-- the form's own `prefill` for the field: a literal is itself, `$user.<prop>` the submitter's own, `$query.<name>` any value;
-- the `inlinePrefill` of each page that embeds the form and names the field, when that page's `access` admits the submitter: the same rules, and `$parent.<field>` / `$record.<field>` a value that field holds on a record that page reads for them.
-
-Any other value, an empty one, or none stores the `defaultValue`, and the submission still goes through. A request edited by hand cannot file a lead under a campaign no page offered it.
-
-A query parameter is the visitor's to write, so a field fed by `$query.<name>` keeps whatever is submitted: the form posts to its own address, and the server never sees the URL it was opened on. Fill a field from a literal, the session or a record page when its value must not be the visitor's choice. A hidden `relationship` or `user` field is held more strictly, as above: a value outside the set is refused, not replaced.
-
-## A field that lists its `options`
-
-A field over a select column that lists the values it offers in `options` holds its prefill to that list. A literal the list does not offer, in the form's `prefill` or in a page's `inlinePrefill` for the form, is refused when the configuration is read, naming the form (and the page), the field, the value and where it was written: the field would start on a value no submission of it could keep. A reference (`$query.…`, `$user.…`, `$parent.…`, `$record.…`) names nothing until a page is opened, so it is checked only at submit. There, a hidden field with a `defaultValue` none of whose sources is a `$query` link carries only what the server filled in, so a value the list refuses is answered with the field and the value named (the page showed her that value; she chose neither); the record is not filed under the default instead. A field the visitor can write (a visible one, or one fed by `$query`) is refused exactly as a value the column does not hold.
+:::
 
 ## Start on a related record
 
-A relationship column stores the related row's id, and an id differs between environments and changes when the data is re-seeded. To start a relationship field on a particular row, name the row by what it is with a `lookup` default:
+`lookup` starts a relationship field on a row named by what it is, not by an id that changes between environments.
 
 ```yaml
 fields:
@@ -154,24 +128,45 @@ fields:
         where: { field: name, operator: eq, value: Temps }
 ```
 
-The row is found on the server each time the form is served, so the default follows the data rather than the deploy: rename a product to "Temps" and the next visitor starts on it. The first matching row (lowest id) is preselected; no match leaves the field on its empty choice, and the form is still served. `where` is one condition in the shape a data binding's `filter` uses. `table` must be the table the column points at, and a lookup is refused when the configuration is read on any column that is not a relationship. Only a row the visitor may be offered is found. A hidden field's lookup is found again when the form is submitted, and the record is filed under that row.
+The row is found each time the form is served. The first match (lowest id) is chosen; no match leaves the field empty.
+
+:::details When a lookup is refused
+
+- `table` must be the table the column points at, and the column must be a relationship. Otherwise the config is refused.
+- Only a row the visitor may be offered is found.
+
+:::
+
+## Autofill hints
+
+An email, phone or link field carries the browser's matching autofill hint. `autocomplete` names another, and `off` turns it off for one field.
+
+```yaml
+fields:
+  - { kind: standalone, name: first_name, inputType: short-text, autocomplete: given-name }
+  - { kind: standalone, name: colleague_email, inputType: email, autocomplete: 'off' }
+```
+
+A value outside the HTML standard's autofill details is refused at load. A `password` control gets no hint unless you name `current-password` or `new-password`.
+
+## A signed-in respondent's own data
+
+`prefetch.record` fills a signed-in respondent's form from her own row, matched by a column (`match: { email: $user.email }`). `prefetch.earlierSubmission` lists her earlier submissions, newest first, to start from one.
+
+:::details Limits of prefetch
+
+- Both need a form that only signed-in accounts open, and neither works on a form placed with `formRef`.
+- A write-only, masked or restricted column, or a formula reading one, is refused at load.
+- The row is read with her rights. No single match (none, or several) leaves the questions empty, silently.
+- Sending files a new submission; the source row or submission is never changed. Files and signatures are not carried over.
+- `earlierSubmission` lists at most `limit` (5 by default), named by `labelField`. A resumed draft or an edit link wins over both.
+- The page carrying her values is served `private, no-store`, so no shared cache keeps it.
+
+:::
 
 ## Prefill or `defaultValue`
-
-Both seed an initial value and both accept the same references. The choice is about where the wiring lives.
 
 | Reach for      | When                                                                                           |
 | -------------- | ---------------------------------------------------------------------------------------------- |
 | `prefill`      | Attribution and session seeding: the wiring is a concern of the form and reads better together |
 | `defaultValue` | A value that is part of the field's own definition, such as a starting quantity                |
-
-## Autofill hints
-
-Every field's input carries the browser autofill hint its type implies (`email` for an email field, `tel` for a phone field, `url` for a link field) and none otherwise; a field's name never implies one. `autocomplete` names another hint (`given-name`, `organization`, `postal-code`, `shipping street-address`…), and `autocomplete: off` turns autofill off for one field. The value must be an autofill detail of the HTML standard; anything else is refused when the configuration loads, naming the form and the field. A page form's fields take the same key; a `password` control gets no hint unless you name `current-password` or `new-password`.
-
-```yaml
-fields:
-  - { kind: standalone, name: first_name, inputType: short-text, autocomplete: given-name }
-  - { kind: table-field, column: email } # carries `email`, from the column's type
-  - { kind: standalone, name: colleague_email, inputType: email, autocomplete: 'off' }
-```

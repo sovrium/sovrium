@@ -18,7 +18,7 @@
  * Both are tagged per request with `{ method, route, status }`. The `route` is
  * the TEMPLATED Hono route pattern (`/`, `/api/tables/:slug`, …) — NEVER the raw
  * URL — so the label set stays bounded; `status` is the numeric response code as
- * a string.
+ * a string; `method` is a standard method or `_OTHER` ({@link boundedHttpMethod}).
  *
  * DB access seam (1 instrument):
  *
@@ -38,10 +38,11 @@
  *    provider request's wall-clock duration (seconds).
  *
  * Both are tagged `{ provider, model, operation }` — all bounded, config-derived
- * (the resolved AI provider, the request's model, and the AI operation, e.g.
- * `chat`) — never prompt text / message content / user ids / keys. Recorded at
- * the shared `AiService.chat` seam (`ai-service-live.ts`) alongside the
- * `ai.request` child span; see `ai-request-trace.ts`.
+ * (the resolved AI provider, the configured model or `_OTHER` for any other
+ * model, and the AI operation, e.g. `chat`) — never prompt text / message
+ * content / user ids / keys. Recorded at the shared `AiService.chat` seam
+ * (`ai-service-live.ts`) alongside the `ai.request` child span; see
+ * `ai-request-trace.ts`.
  *
  * Automation run seam (5 instruments):
  *
@@ -100,6 +101,27 @@ const httpRequestDuration = Metric.histogram('http.server.request.duration', {
   boundaries: DURATION_BOUNDARIES_SECONDS,
 }).pipe(Metric.withAttributes({ unit: 's' }))
 
+/** The nine request methods HTTP itself defines (RFC 9110, plus PATCH). */
+const STANDARD_HTTP_METHODS: ReadonlySet<string> = new Set([
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'DELETE',
+  'CONNECT',
+  'OPTIONS',
+  'TRACE',
+  'PATCH',
+])
+
+/**
+ * The `method` label of a request: one of the nine standard methods, or
+ * `_OTHER` for any other the server let through (WebDAV verbs, `PURGE`, …),
+ * so the label set stays bounded whatever a client sends.
+ */
+export const boundedHttpMethod = (method: string): string =>
+  STANDARD_HTTP_METHODS.has(method) ? method : '_OTHER'
+
 /**
  * Build the effect that records ONE served HTTP request: increment the request
  * counter AND observe its duration on the histogram, both under the same
@@ -114,7 +136,7 @@ export const recordHttpRequest = (
   status: string,
   durationSeconds: number
 ): Effect.Effect<void> => {
-  const attributes = { method, route, status }
+  const attributes = { method: boundedHttpMethod(method), route, status }
   return Effect.andThen(
     Metric.update(httpRequestCount.pipe(Metric.withAttributes(attributes)), 1),
     Metric.update(httpRequestDuration.pipe(Metric.withAttributes(attributes)), durationSeconds)
@@ -200,7 +222,8 @@ const aiRequestDuration = Metric.histogram('ai.request.duration', {
  * Build the effect that records ONE completed AI provider request: increment
  * the request counter AND observe its duration, both under the same
  * `{ provider, model, operation }` label set (the resolved provider, the
- * request's model, and the AI operation — never prompt text / user ids / keys).
+ * configured model or `_OTHER` for any other model, and the AI operation —
+ * never prompt text / user ids / keys).
  * The returned effect writes the process-global registry synchronously; compose
  * it into the AI seam's Effect (see `traceAiRequest`) so the observation runs on
  * the same observability runtime whose poller snapshots the registry.

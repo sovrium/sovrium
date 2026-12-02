@@ -70,8 +70,8 @@ const GOOGLE_FORMS: Readonly<Record<string, LogicOperator>> = { is: 'eq' }
 
 /**
  * Every form source's comparison table. Jotform's logic is reported rather
- * than converted, and Fillout and Microsoft Forms expose none, so their tables
- * are empty.
+ * than converted, and Fillout, Microsoft Forms and a document expose none, so
+ * their tables are empty.
  */
 export const LOGIC_OPERATORS: Readonly<
   Record<FormSourceTool, Readonly<Record<string, LogicOperator>>>
@@ -83,6 +83,7 @@ export const LOGIC_OPERATORS: Readonly<
   'google-forms': GOOGLE_FORMS,
   'microsoft-forms': {},
   webflow: {},
+  document: {},
 }
 
 /** The opposite of each comparison, where `visibleWhen` has one. */

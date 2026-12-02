@@ -1,0 +1,38 @@
+# When a deal becomes Lost, the follow-ups still to do on it no longer make
+# sense: this automation finds them and deletes them, and keeps the ones
+# already done as a record of the work. A deleted task waits in the trash and
+# can be restored.
+name: deal-lost
+label: Deal lost — clear its open tasks
+description: When a deal reaches Lost, delete its tasks that are not done.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.stage}}', operator: equals, value: Lost }
+      - { field: '{{trigger.data.previousRecord.stage}}', operator: notEquals, value: Lost }
+actions:
+  - name: openTasks
+    type: record
+    operator: list
+    props:
+      table: tasks
+      filter:
+        logic: and
+        conditions:
+          - { field: deal, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: status, operator: notEquals, value: Done }
+  - name: clearOpenTasks
+    type: record
+    operator: delete
+    props:
+      table: tasks
+      filter:
+        logic: and
+        conditions:
+          - { field: deal, operator: equals, value: '{{trigger.data.record.id}}' }
+          - { field: status, operator: notEquals, value: Done }

@@ -174,8 +174,10 @@ const DAY_CELL_RULES = `.fc .fc-daygrid-day {
  * the page's text colour.
  *
  * An event the author styles through the calendar's `event` part is marked
- * `sv-event-part`, and its fill and ink step back to the layered utilities
- * (`revert-layer`): both sheets here are unlayered and would otherwise win.
+ * per property its classes name (`sv-event-fill`, `sv-event-ink`,
+ * `sv-event-edge`, `sv-event-edge-ink`), and only those properties step back
+ * to the layered utilities (`revert-layer`): both sheets here are unlayered
+ * and would otherwise win. What no class names keeps the calendar's drawing.
  *
  * A dot chip in a day cell too narrow for FullCalendar's own time (its time
  * marked `sv-chip-micro` by the island) gives back its side padding and the
@@ -252,10 +254,23 @@ const EVENT_RULES = `.fc .fc-daygrid-block-event,
       font-size: var(--text-xs);
     }
 
-    .fc .sv-event-part,
-    .fc .sv-event-part * {
+    .fc .sv-event-fill,
+    .fc .sv-event-fill * {
       background-color: revert-layer;
+    }
+
+    .fc .sv-event-ink,
+    .fc .sv-event-ink * {
       color: revert-layer;
+    }
+
+    .fc .sv-event-edge {
+      border-width: revert-layer;
+      border-style: revert-layer;
+    }
+
+    .fc .sv-event-edge-ink {
+      border-color: revert-layer;
     }
 
     .fc .fc-daygrid-more-link,

@@ -79,6 +79,8 @@ export function DocumentRow(props: {
           className={c.itemTitle}
         >
           <a
+            data-slot="button"
+            data-size="sm"
             href={href}
             target="_blank"
             rel="noopener noreferrer"
@@ -140,6 +142,7 @@ function CodeField(props: VerifyProps & { readonly destination: string }): React
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         className={GHOST}
         disabled={waiting || props.sending}
         onClick={props.onSend}
@@ -167,6 +170,7 @@ export function VerifyBlock(props: VerifyProps): ReactElement {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={OUTLINE}
           {...pendingControlProps(props.sending)}
           onClick={props.sending ? undefined : props.onSend}

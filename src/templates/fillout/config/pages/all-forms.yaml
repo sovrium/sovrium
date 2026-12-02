@@ -1,0 +1,157 @@
+# Every form the app holds, each with its count of answers and, when it is
+# shared as it is, its link. The reference and offer forms are mailed from a
+# candidate, with a key in the link, so their cards say so instead.
+name: all-forms
+path: /all-forms
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Forms · Harbor & Co
+  description: Every form of the app, with its link and how many answers it has.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Forms
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Application
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: Applications
+                        dataSource: { table: application_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - {
+                          type: link,
+                          props:
+                            {
+                              href: /forms/application,
+                              className: text-sm font-medium text-primary underline underline-offset-4,
+                            },
+                          content: Open the application,
+                        }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Reference
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: References
+                        dataSource: { table: reference_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Sent to a referee from a candidate at Reference check.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Offer answer
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: Offer answers
+                        dataSource: { table: offer_acceptance_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Sent to the candidate when she reaches Offer.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Interview booking
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: Interviews booked
+                        dataSource: { table: interviews }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - {
+                          type: link,
+                          props:
+                            {
+                              href: /forms/book-an-interview,
+                              className: text-sm font-medium text-primary underline underline-offset-4,
+                            },
+                          content: Open the booking form,
+                        }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Barista quiz
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: Quizzes taken
+                        dataSource: { table: barista_quiz_responses }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - {
+                          type: link,
+                          props:
+                            {
+                              href: /forms/barista-quiz,
+                              className: text-sm font-medium text-primary underline underline-offset-4,
+                            },
+                          content: Open the quiz,
+                        }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Staff referral
+                      className: flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: kpi
+                        label: Referrals
+                        dataSource: { table: staff_referrals }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - {
+                          type: link,
+                          props:
+                            {
+                              href: /forms/staff-referral,
+                              className: text-sm font-medium text-primary underline underline-offset-4,
+                            },
+                          content: Refer someone you know,
+                        }
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Last summer's application, /forms/summer-2026, is closed and points visitors to the careers page.

@@ -1,0 +1,25 @@
+# The carrier that takes the parcels across the Channel, through its OAuth
+# 2.0 API. The client is your own: register one with the carrier, set
+# CARRIER_CLIENT_ID and CARRIER_CLIENT_SECRET, and give the carrier
+# <your address>/api/connections/carrier/callback as its redirect address.
+# `scope: app` keeps one token for the whole team, which an admin connects
+# once. The three addresses below are placeholders for the carrier's own.
+name: carrier
+label: Carrier
+description: The carrier's API, on an OAuth client of your own. redeliver-parcel asks it to try a delivery again.
+type: oauth2
+baseUrl: $env.CARRIER_API_URL
+props:
+  clientId: $env.CARRIER_CLIENT_ID
+  clientSecret: $env.CARRIER_CLIENT_SECRET
+  authorizationUrl: 'https://auth.carrier.example/oauth/authorize'
+  tokenUrl: 'https://auth.carrier.example/oauth/token'
+  scopes: [parcels.redeliver]
+  scope: app
+operations:
+  - name: request-redelivery
+    method: POST
+    path: /parcels/{tracking}/redelivery
+    summary: Ask the carrier to try a parcel's delivery again
+    params:
+      tracking: { in: path, type: string, required: true }

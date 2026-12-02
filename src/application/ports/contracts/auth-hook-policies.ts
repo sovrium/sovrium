@@ -85,12 +85,24 @@ export interface AuthHookPolicies {
   readonly recordBan: (input: BanRecord) => Promise<void>
   readonly recordUnban: (input: AccountActRecord) => Promise<void>
   readonly recordPasswordSet: (input: AccountActRecord) => Promise<void>
+  /** Record that a sign-in ended `ended` other sessions of the account. Never rejects. */
+  readonly recordSessionsReplaced: (input: {
+    readonly userId: string
+    readonly ended: number
+  }) => Promise<void>
   /** The last-admin rail's message when removing `userId` would leave no admin, `undefined` otherwise. */
   readonly refuseAccountRemoval: (
     userId: string,
     app: AdminRoleResolvable
   ) => Promise<string | undefined>
   readonly recordAccountDeletionRequest: (userId: string) => Promise<void>
+  /** Record a guest account kept by a sign-up from its guest session. */
+  readonly recordGuestAccountUpgrade: (userId: string) => Promise<void>
+  /**
+   * Record a number confirmed on an account by its signed-in owner, `replaced`
+   * when it took the place of a confirmed number; never a number.
+   */
+  readonly recordPhoneNumberConfirmed: (userId: string, replaced: boolean) => Promise<void>
   /** Start the app's `auth` automations for an event. Never rejects. */
   readonly dispatchAuthEvent: (input: AuthEventDispatch) => Promise<void>
 }

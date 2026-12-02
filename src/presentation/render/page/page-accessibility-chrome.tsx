@@ -33,7 +33,7 @@ function SkipLink({
   return (
     <a
       href="#main-content"
-      className="text-md bg-primary text-primary-foreground ring-ring sr-only z-50 rounded-md px-4 py-2 font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus-visible:ring-2 focus-visible:outline-none"
+      className="bg-primary text-primary-foreground ring-ring sr-only z-50 rounded-md px-4 py-2 text-sm font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus-visible:ring-2 focus-visible:outline-none"
     >
       {resolveInterpreterString('page.skipToContent', lang, languages)}
     </a>

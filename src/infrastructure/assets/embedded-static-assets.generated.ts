@@ -68,809 +68,1299 @@ import _a53 from '../../../drizzle/20261029090851_agent_user_columns/migration.s
 import _a54 from '../../../drizzle/20261029212100_member_unique_index/migration.sql' with { type: 'file' }
 import _a55 from '../../../drizzle/20261102110824_outgoing_radioactive_man/migration.sql' with { type: 'file' }
 import _a56 from '../../../drizzle/20261102122043_signature_evidence_tables/migration.sql' with { type: 'file' }
-import _a57 from '../../../drizzle/sqlite/20260602205456_mute_cassandra_nova/migration.sql' with { type: 'file' }
-import _a58 from '../../../drizzle/sqlite/20260618211159_famous_leper_queen/migration.sql' with { type: 'file' }
-import _a59 from '../../../drizzle/sqlite/20260621142632_quick_texas_twister/migration.sql' with { type: 'file' }
-import _a60 from '../../../drizzle/sqlite/20260624081244_absent_dakota_north/migration.sql' with { type: 'file' }
-import _a61 from '../../../drizzle/sqlite/20260714085948_shocking_lyja/migration.sql' with { type: 'file' }
-import _a62 from '../../../drizzle/sqlite/20260726125047_stormy_sersi/migration.sql' with { type: 'file' }
-import _a63 from '../../../drizzle/sqlite/20260731213219_fantastic_mojo/migration.sql' with { type: 'file' }
-import _a64 from '../../../drizzle/sqlite/20260813191250_closed_black_bird/migration.sql' with { type: 'file' }
-import _a65 from '../../../drizzle/sqlite/20260815190523_illegal_makkari/migration.sql' with { type: 'file' }
-import _a66 from '../../../drizzle/sqlite/20260825200823_ambiguous_mysterio/migration.sql' with { type: 'file' }
-import _a67 from '../../../drizzle/sqlite/20260826074010_smart_the_renegades/migration.sql' with { type: 'file' }
-import _a68 from '../../../drizzle/sqlite/20260826115525_careful_risque/migration.sql' with { type: 'file' }
-import _a69 from '../../../drizzle/sqlite/20260826195345_amused_shriek/migration.sql' with { type: 'file' }
-import _a70 from '../../../drizzle/sqlite/20260830063505_jazzy_karma/migration.sql' with { type: 'file' }
-import _a71 from '../../../drizzle/sqlite/20260916173116_remarkable_mimic/migration.sql' with { type: 'file' }
-import _a72 from '../../../drizzle/sqlite/20260919061234_chubby_maddog/migration.sql' with { type: 'file' }
-import _a73 from '../../../drizzle/sqlite/20260923154441_magenta_maverick/migration.sql' with { type: 'file' }
-import _a74 from '../../../drizzle/sqlite/20260924173610_faulty_wallop/migration.sql' with { type: 'file' }
-import _a75 from '../../../drizzle/sqlite/20260924174112_heavy_giant_girl/migration.sql' with { type: 'file' }
-import _a76 from '../../../drizzle/sqlite/20260924200824_nostalgic_darkhawk/migration.sql' with { type: 'file' }
-import _a77 from '../../../drizzle/sqlite/20260925004033_handy_the_phantom/migration.sql' with { type: 'file' }
-import _a78 from '../../../drizzle/sqlite/20260926014643_lowly_scorpion/migration.sql' with { type: 'file' }
-import _a79 from '../../../drizzle/sqlite/20260927132132_stormy_lockheed/migration.sql' with { type: 'file' }
-import _a80 from '../../../drizzle/sqlite/20260930153455_public_human_fly/migration.sql' with { type: 'file' }
-import _a81 from '../../../drizzle/sqlite/20261004200629_next_risque/migration.sql' with { type: 'file' }
-import _a82 from '../../../drizzle/sqlite/20261004202528_narrow_meteorite/migration.sql' with { type: 'file' }
-import _a83 from '../../../drizzle/sqlite/20261006031922_drop_reader_saved_views/migration.sql' with { type: 'file' }
-import _a84 from '../../../drizzle/sqlite/20261006091440_passkeys_and_session_sign_in_method/migration.sql' with { type: 'file' }
-import _a85 from '../../../drizzle/sqlite/20261006152640_form_submission_access_token/migration.sql' with { type: 'file' }
-import _a86 from '../../../drizzle/sqlite/20261007080603_run_step_nested/migration.sql' with { type: 'file' }
-import _a87 from '../../../drizzle/sqlite/20261007225328_storage_generated_by/migration.sql' with { type: 'file' }
-import _a88 from '../../../drizzle/sqlite/20261007230750_device_authorization/migration.sql' with { type: 'file' }
-import _a89 from '../../../drizzle/sqlite/20261008082238_automation_run_resume/migration.sql' with { type: 'file' }
-import _a90 from '../../../drizzle/sqlite/20261008104716_webhook_outbox/migration.sql' with { type: 'file' }
-import _a91 from '../../../drizzle/sqlite/20261008205944_automation_run_trigger_name/migration.sql' with { type: 'file' }
-import _a92 from '../../../drizzle/sqlite/20261009173924_browser_sessions/migration.sql' with { type: 'file' }
-import _a93 from '../../../drizzle/sqlite/20261010085849_device_loopback_return/migration.sql' with { type: 'file' }
-import _a94 from '../../../drizzle/sqlite/20261013093319_agent_activity_surface/migration.sql' with { type: 'file' }
-import _a95 from '../../../drizzle/sqlite/20261013095838_chat_attachments/migration.sql' with { type: 'file' }
-import _a96 from '../../../drizzle/sqlite/20261013162747_chat_message_branches/migration.sql' with { type: 'file' }
-import _a97 from '../../../drizzle/sqlite/20261013180144_chat_message_parts/migration.sql' with { type: 'file' }
-import _a98 from '../../../drizzle/sqlite/20261016131553_run_step_client_error/migration.sql' with { type: 'file' }
-import _a99 from '../../../drizzle/sqlite/20261016205046_automation_run_started_as_guest/migration.sql' with { type: 'file' }
-import _a100 from '../../../drizzle/sqlite/20261018044443_automation_run_files_ledger/migration.sql' with { type: 'file' }
-import _a101 from '../../../drizzle/sqlite/20261018045447_calendar_feed_tokens/migration.sql' with { type: 'file' }
-import _a102 from '../../../drizzle/sqlite/20261018071547_storage_payload_write_count/migration.sql' with { type: 'file' }
-import _a103 from '../../../drizzle/sqlite/20261020153201_automation_run_defect/migration.sql' with { type: 'file' }
-import _a104 from '../../../drizzle/sqlite/20261020192621_automation_run_defect_frames/migration.sql' with { type: 'file' }
-import _a105 from '../../../drizzle/sqlite/20261022144147_read_state/migration.sql' with { type: 'file' }
-import _a106 from '../../../drizzle/sqlite/20261022145845_user_presence/migration.sql' with { type: 'file' }
-import _a107 from '../../../drizzle/sqlite/20261022150932_notifications/migration.sql' with { type: 'file' }
-import _a108 from '../../../drizzle/sqlite/20261023131322_account_baselines/migration.sql' with { type: 'file' }
-import _a109 from '../../../drizzle/sqlite/20261023235008_email_deliverability/migration.sql' with { type: 'file' }
-import _a110 from '../../../drizzle/sqlite/20261029090857_agent_user_columns/migration.sql' with { type: 'file' }
-import _a111 from '../../../drizzle/sqlite/20261029212046_member_unique_index/migration.sql' with { type: 'file' }
-import _a112 from '../../../drizzle/sqlite/20261102110827_adorable_human_robot/migration.sql' with { type: 'file' }
-import _a113 from '../../../drizzle/sqlite/20261102122044_signature_evidence_tables/migration.sql' with { type: 'file' }
-import _a114 from '../../../src/templates/api-only/app.yaml' with { type: 'file' }
-import _a115 from '../../../src/templates/api-only/config/auth.yaml' with { type: 'file' }
-import _a116 from '../../../src/templates/api-only/config/automations/task-done-call-out.yaml' with { type: 'file' }
-import _a117 from '../../../src/templates/api-only/config/automations/task-intake.yaml' with { type: 'file' }
-import _a118 from '../../../src/templates/api-only/config/design.yaml' with { type: 'file' }
-import _a119 from '../../../src/templates/api-only/config/pages/home.yaml' with { type: 'file' }
-import _a120 from '../../../src/templates/api-only/config/tables/projects.yaml' with { type: 'file' }
-import _a121 from '../../../src/templates/api-only/config/tables/tasks.yaml' with { type: 'file' }
-import _a122 from '../../../src/templates/api-only/library/connection/linear.yaml' with { type: 'file' }
-import _a123 from '../../../src/templates/api-only/library/recipe/record-to-linear-issue.yaml' with { type: 'file' }
-import _a124 from '../../../src/templates/api-only/public/favicon.svg' with { type: 'file' }
-import _a125 from '../../../src/templates/api-only/seed/projects.yaml' with { type: 'file' }
-import _a126 from '../../../src/templates/api-only/seed/tasks.yaml' with { type: 'file' }
-import _a127 from '../../../src/templates/api-only/seed/users.yaml' with { type: 'file' }
-import _a128 from '../../../src/templates/api-only/template.yaml' with { type: 'file' }
-import _a129 from '../../../src/templates/app-starter/app.yaml' with { type: 'file' }
-import _a130 from '../../../src/templates/app-starter/config/auth.yaml' with { type: 'file' }
-import _a131 from '../../../src/templates/app-starter/config/pages/_nav.yaml' with { type: 'file' }
-import _a132 from '../../../src/templates/app-starter/config/pages/_settings-nav.yaml' with { type: 'file' }
-import _a133 from '../../../src/templates/app-starter/config/pages/invite.yaml' with { type: 'file' }
-import _a134 from '../../../src/templates/app-starter/config/pages/kit-client.yaml' with { type: 'file' }
-import _a135 from '../../../src/templates/app-starter/config/pages/kit-data.yaml' with { type: 'file' }
-import _a136 from '../../../src/templates/app-starter/config/pages/kit-feedback.yaml' with { type: 'file' }
-import _a137 from '../../../src/templates/app-starter/config/pages/kit-navigation.yaml' with { type: 'file' }
-import _a138 from '../../../src/templates/app-starter/config/pages/kit-shell-sidebar.yaml' with { type: 'file' }
-import _a139 from '../../../src/templates/app-starter/config/pages/kit-shell-stacked.yaml' with { type: 'file' }
-import _a140 from '../../../src/templates/app-starter/config/pages/magic-link.yaml' with { type: 'file' }
-import _a141 from '../../../src/templates/app-starter/config/pages/metrics.yaml' with { type: 'file' }
-import _a142 from '../../../src/templates/app-starter/config/pages/overview.yaml' with { type: 'file' }
-import _a143 from '../../../src/templates/app-starter/config/pages/project-edit.yaml' with { type: 'file' }
-import _a144 from '../../../src/templates/app-starter/config/pages/project.yaml' with { type: 'file' }
-import _a145 from '../../../src/templates/app-starter/config/pages/projects.yaml' with { type: 'file' }
-import _a146 from '../../../src/templates/app-starter/config/pages/reset-password-new.yaml' with { type: 'file' }
-import _a147 from '../../../src/templates/app-starter/config/pages/reset-password.yaml' with { type: 'file' }
-import _a148 from '../../../src/templates/app-starter/config/pages/settings-api-keys.yaml' with { type: 'file' }
-import _a149 from '../../../src/templates/app-starter/config/pages/settings-security.yaml' with { type: 'file' }
-import _a150 from '../../../src/templates/app-starter/config/pages/settings-team.yaml' with { type: 'file' }
-import _a151 from '../../../src/templates/app-starter/config/pages/settings-workspace.yaml' with { type: 'file' }
-import _a152 from '../../../src/templates/app-starter/config/pages/settings.yaml' with { type: 'file' }
-import _a153 from '../../../src/templates/app-starter/config/pages/sign-in.yaml' with { type: 'file' }
-import _a154 from '../../../src/templates/app-starter/config/pages/sso.yaml' with { type: 'file' }
-import _a155 from '../../../src/templates/app-starter/config/pages/two-step.yaml' with { type: 'file' }
-import _a156 from '../../../src/templates/app-starter/config/pages/worklist.yaml' with { type: 'file' }
-import _a157 from '../../../src/templates/app-starter/config/tables/activity.yaml' with { type: 'file' }
-import _a158 from '../../../src/templates/app-starter/config/tables/bookings.yaml' with { type: 'file' }
-import _a159 from '../../../src/templates/app-starter/config/tables/clients.yaml' with { type: 'file' }
-import _a160 from '../../../src/templates/app-starter/config/tables/people.yaml' with { type: 'file' }
-import _a161 from '../../../src/templates/app-starter/config/tables/projects.yaml' with { type: 'file' }
-import _a162 from '../../../src/templates/app-starter/config/tables/reminders.yaml' with { type: 'file' }
-import _a163 from '../../../src/templates/app-starter/config/tables/tasks.yaml' with { type: 'file' }
-import _a164 from '../../../src/templates/app-starter/config/tables/workspace-settings.yaml' with { type: 'file' }
-import _a165 from '../../../src/templates/app-starter/library/block/alert-inline.yaml' with { type: 'file' }
-import _a166 from '../../../src/templates/app-starter/library/block/alert-validation-summary.yaml' with { type: 'file' }
-import _a167 from '../../../src/templates/app-starter/library/block/app-navbar-command.yaml' with { type: 'file' }
-import _a168 from '../../../src/templates/app-starter/library/block/app-navbar-search.yaml' with { type: 'file' }
-import _a169 from '../../../src/templates/app-starter/library/block/auth-invitation-accept.yaml' with { type: 'file' }
-import _a170 from '../../../src/templates/app-starter/library/block/auth-magic-link.yaml' with { type: 'file' }
-import _a171 from '../../../src/templates/app-starter/library/block/auth-password-reset-new.yaml' with { type: 'file' }
-import _a172 from '../../../src/templates/app-starter/library/block/auth-password-reset.yaml' with { type: 'file' }
-import _a173 from '../../../src/templates/app-starter/library/block/auth-sign-in.yaml' with { type: 'file' }
-import _a174 from '../../../src/templates/app-starter/library/block/auth-sso.yaml' with { type: 'file' }
-import _a175 from '../../../src/templates/app-starter/library/block/auth-two-factor.yaml' with { type: 'file' }
-import _a176 from '../../../src/templates/app-starter/library/block/breadcrumb-chevron.yaml' with { type: 'file' }
-import _a177 from '../../../src/templates/app-starter/library/block/breadcrumb-slash.yaml' with { type: 'file' }
-import _a178 from '../../../src/templates/app-starter/library/block/calendar-month.yaml' with { type: 'file' }
-import _a179 from '../../../src/templates/app-starter/library/block/calendar-week.yaml' with { type: 'file' }
-import _a180 from '../../../src/templates/app-starter/library/block/card-heading.yaml' with { type: 'file' }
-import _a181 from '../../../src/templates/app-starter/library/block/comments-feed.yaml' with { type: 'file' }
-import _a182 from '../../../src/templates/app-starter/library/block/dashboard-metrics.yaml' with { type: 'file' }
-import _a183 from '../../../src/templates/app-starter/library/block/dashboard-overview.yaml' with { type: 'file' }
-import _a184 from '../../../src/templates/app-starter/library/block/dashboard-worklist.yaml' with { type: 'file' }
-import _a185 from '../../../src/templates/app-starter/library/block/data-table.yaml' with { type: 'file' }
-import _a186 from '../../../src/templates/app-starter/library/block/dl-rows.yaml' with { type: 'file' }
-import _a187 from '../../../src/templates/app-starter/library/block/dl-stacked.yaml' with { type: 'file' }
-import _a188 from '../../../src/templates/app-starter/library/block/drawer-form.yaml' with { type: 'file' }
-import _a189 from '../../../src/templates/app-starter/library/block/empty-basic.yaml' with { type: 'file' }
-import _a190 from '../../../src/templates/app-starter/library/block/empty-with-starters.yaml' with { type: 'file' }
-import _a191 from '../../../src/templates/app-starter/library/block/gallery-cards.yaml' with { type: 'file' }
-import _a192 from '../../../src/templates/app-starter/library/block/kpi-row-trend.yaml' with { type: 'file' }
-import _a193 from '../../../src/templates/app-starter/library/block/kpi-sparkline.yaml' with { type: 'file' }
-import _a194 from '../../../src/templates/app-starter/library/block/list-avatars.yaml' with { type: 'file' }
-import _a195 from '../../../src/templates/app-starter/library/block/modal-confirm-destructive.yaml' with { type: 'file' }
-import _a196 from '../../../src/templates/app-starter/library/block/modal-form.yaml' with { type: 'file' }
-import _a197 from '../../../src/templates/app-starter/library/block/page-heading-actions.yaml' with { type: 'file' }
-import _a198 from '../../../src/templates/app-starter/library/block/pagination-numbered.yaml' with { type: 'file' }
-import _a199 from '../../../src/templates/app-starter/library/block/pagination-simple.yaml' with { type: 'file' }
-import _a200 from '../../../src/templates/app-starter/library/block/progress-bar.yaml' with { type: 'file' }
-import _a201 from '../../../src/templates/app-starter/library/block/record-comments.yaml' with { type: 'file' }
-import _a202 from '../../../src/templates/app-starter/library/block/record-edit-sections.yaml' with { type: 'file' }
-import _a203 from '../../../src/templates/app-starter/library/block/record-form-two-column.yaml' with { type: 'file' }
-import _a204 from '../../../src/templates/app-starter/library/block/record-header.yaml' with { type: 'file' }
-import _a205 from '../../../src/templates/app-starter/library/block/record-history.yaml' with { type: 'file' }
-import _a206 from '../../../src/templates/app-starter/library/block/record-meta-sidebar.yaml' with { type: 'file' }
-import _a207 from '../../../src/templates/app-starter/library/block/record-related-list.yaml' with { type: 'file' }
-import _a208 from '../../../src/templates/app-starter/library/block/record-sheet.yaml' with { type: 'file' }
-import _a209 from '../../../src/templates/app-starter/library/block/section-heading-tabs.yaml' with { type: 'file' }
-import _a210 from '../../../src/templates/app-starter/library/block/settings-account.yaml' with { type: 'file' }
-import _a211 from '../../../src/templates/app-starter/library/block/settings-api-keys.yaml' with { type: 'file' }
-import _a212 from '../../../src/templates/app-starter/library/block/settings-form.yaml' with { type: 'file' }
-import _a213 from '../../../src/templates/app-starter/library/block/settings-security.yaml' with { type: 'file' }
-import _a214 from '../../../src/templates/app-starter/library/block/settings-team.yaml' with { type: 'file' }
-import _a215 from '../../../src/templates/app-starter/library/block/shell-sidebar.yaml' with { type: 'file' }
-import _a216 from '../../../src/templates/app-starter/library/block/shell-stacked.yaml' with { type: 'file' }
-import _a217 from '../../../src/templates/app-starter/library/block/steps-horizontal.yaml' with { type: 'file' }
-import _a218 from '../../../src/templates/app-starter/library/block/tabs-segmented.yaml' with { type: 'file' }
-import _a219 from '../../../src/templates/app-starter/library/block/tabs-underline.yaml' with { type: 'file' }
-import _a220 from '../../../src/templates/app-starter/library/block/timeline-activity.yaml' with { type: 'file' }
-import _a221 from '../../../src/templates/app-starter/library/block/toast-confirm.yaml' with { type: 'file' }
-import _a222 from '../../../src/templates/app-starter/library/block/vertical-nav-grouped.yaml' with { type: 'file' }
-import _a223 from '../../../src/templates/app-starter/library/block/vertical-nav-settings.yaml' with { type: 'file' }
-import _a224 from '../../../src/templates/app-starter/library/form/dashboard-worklist-new.yaml' with { type: 'file' }
-import _a225 from '../../../src/templates/app-starter/library/form/drawer-form.yaml' with { type: 'file' }
-import _a226 from '../../../src/templates/app-starter/library/form/modal-form.yaml' with { type: 'file' }
-import _a227 from '../../../src/templates/app-starter/library/form/record-form-two-column.yaml' with { type: 'file' }
-import _a228 from '../../../src/templates/app-starter/library/form/record-related-list-add.yaml' with { type: 'file' }
-import _a229 from '../../../src/templates/app-starter/public/favicon.svg' with { type: 'file' }
-import _a230 from '../../../src/templates/app-starter/seed/activity.yaml' with { type: 'file' }
-import _a231 from '../../../src/templates/app-starter/seed/bookings.yaml' with { type: 'file' }
-import _a232 from '../../../src/templates/app-starter/seed/clients.yaml' with { type: 'file' }
-import _a233 from '../../../src/templates/app-starter/seed/people.yaml' with { type: 'file' }
-import _a234 from '../../../src/templates/app-starter/seed/projects.yaml' with { type: 'file' }
-import _a235 from '../../../src/templates/app-starter/seed/reminders.yaml' with { type: 'file' }
-import _a236 from '../../../src/templates/app-starter/seed/tasks.yaml' with { type: 'file' }
-import _a237 from '../../../src/templates/app-starter/seed/users.yaml' with { type: 'file' }
-import _a238 from '../../../src/templates/app-starter/seed/workspace_settings.yaml' with { type: 'file' }
-import _a239 from '../../../src/templates/app-starter/template.yaml' with { type: 'file' }
-import _a240 from '../../../src/templates/assets/app.yaml' with { type: 'file' }
-import _a241 from '../../../src/templates/assets/config/auth.yaml' with { type: 'file' }
-import _a242 from '../../../src/templates/assets/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a243 from '../../../src/templates/assets/config/automations/register-export.yaml' with { type: 'file' }
-import _a244 from '../../../src/templates/assets/config/design.yaml' with { type: 'file' }
-import _a245 from '../../../src/templates/assets/config/forms/register-asset.yaml' with { type: 'file' }
-import _a246 from '../../../src/templates/assets/config/pages/_register-asset.yaml' with { type: 'file' }
-import _a247 from '../../../src/templates/assets/config/pages/_shell.yaml' with { type: 'file' }
-import _a248 from '../../../src/templates/assets/config/pages/gallery.yaml' with { type: 'file' }
-import _a249 from '../../../src/templates/assets/config/pages/lifecycle.yaml' with { type: 'file' }
-import _a250 from '../../../src/templates/assets/config/pages/locations.yaml' with { type: 'file' }
-import _a251 from '../../../src/templates/assets/config/pages/register.yaml' with { type: 'file' }
-import _a252 from '../../../src/templates/assets/config/pages/sign-in.yaml' with { type: 'file' }
-import _a253 from '../../../src/templates/assets/config/tables/asset_events.yaml' with { type: 'file' }
-import _a254 from '../../../src/templates/assets/config/tables/assets.yaml' with { type: 'file' }
-import _a255 from '../../../src/templates/assets/config/tables/check_outs.yaml' with { type: 'file' }
-import _a256 from '../../../src/templates/assets/config/tables/locations.yaml' with { type: 'file' }
-import _a257 from '../../../src/templates/assets/library/connection/microsoft-365.yaml' with { type: 'file' }
-import _a258 from '../../../src/templates/assets/library/recipe/record-to-teams-channel.yaml' with { type: 'file' }
-import _a259 from '../../../src/templates/assets/public/.gitkeep' with { type: 'file' }
-import _a260 from '../../../src/templates/assets/public/favicon.svg' with { type: 'file' }
-import _a261 from '../../../src/templates/assets/seed/asset_events.yaml' with { type: 'file' }
-import _a262 from '../../../src/templates/assets/seed/assets.yaml' with { type: 'file' }
-import _a263 from '../../../src/templates/assets/seed/check_outs.yaml' with { type: 'file' }
-import _a264 from '../../../src/templates/assets/seed/locations.yaml' with { type: 'file' }
-import _a265 from '../../../src/templates/assets/seed/users.yaml' with { type: 'file' }
-import _a266 from '../../../src/templates/assets/template.yaml' with { type: 'file' }
-import _a267 from '../../../src/templates/automation-recipes/app.yaml' with { type: 'file' }
-import _a268 from '../../../src/templates/automation-recipes/config/auth.yaml' with { type: 'file' }
-import _a269 from '../../../src/templates/automation-recipes/config/automations/alert-on-failure.yaml' with { type: 'file' }
-import _a270 from '../../../src/templates/automation-recipes/config/automations/capture-lead-from-webhook.yaml' with { type: 'file' }
-import _a271 from '../../../src/templates/automation-recipes/config/automations/daily-digest.yaml' with { type: 'file' }
-import _a272 from '../../../src/templates/automation-recipes/config/automations/log-new-lead.yaml' with { type: 'file' }
-import _a273 from '../../../src/templates/automation-recipes/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a274 from '../../../src/templates/automation-recipes/config/automations/review-recent-leads.yaml' with { type: 'file' }
-import _a275 from '../../../src/templates/automation-recipes/config/automations/score-leads.yaml' with { type: 'file' }
-import _a276 from '../../../src/templates/automation-recipes/config/design.yaml' with { type: 'file' }
-import _a277 from '../../../src/templates/automation-recipes/config/pages/_shell.yaml' with { type: 'file' }
-import _a278 from '../../../src/templates/automation-recipes/config/pages/activity.yaml' with { type: 'file' }
-import _a279 from '../../../src/templates/automation-recipes/config/pages/home.yaml' with { type: 'file' }
-import _a280 from '../../../src/templates/automation-recipes/config/pages/leads.yaml' with { type: 'file' }
-import _a281 from '../../../src/templates/automation-recipes/config/pages/sign-in.yaml' with { type: 'file' }
-import _a282 from '../../../src/templates/automation-recipes/config/tables/activity_log.yaml' with { type: 'file' }
-import _a283 from '../../../src/templates/automation-recipes/config/tables/leads.yaml' with { type: 'file' }
-import _a284 from '../../../src/templates/automation-recipes/library/connection/mistral.yaml' with { type: 'file' }
-import _a285 from '../../../src/templates/automation-recipes/library/recipe/record-to-mistral-summary.yaml' with { type: 'file' }
-import _a286 from '../../../src/templates/automation-recipes/public/.gitkeep' with { type: 'file' }
-import _a287 from '../../../src/templates/automation-recipes/public/favicon.svg' with { type: 'file' }
-import _a288 from '../../../src/templates/automation-recipes/seed/activity_log.yaml' with { type: 'file' }
-import _a289 from '../../../src/templates/automation-recipes/seed/leads.yaml' with { type: 'file' }
-import _a290 from '../../../src/templates/automation-recipes/seed/users.yaml' with { type: 'file' }
-import _a291 from '../../../src/templates/automation-recipes/template.yaml' with { type: 'file' }
-import _a292 from '../../../src/templates/blog/app.yaml' with { type: 'file' }
-import _a293 from '../../../src/templates/blog/config/agents/blog-editor.yaml' with { type: 'file' }
-import _a294 from '../../../src/templates/blog/config/auth.yaml' with { type: 'file' }
-import _a295 from '../../../src/templates/blog/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a296 from '../../../src/templates/blog/config/automations/publish-scheduled.yaml' with { type: 'file' }
-import _a297 from '../../../src/templates/blog/config/automations/schedule-on-date.yaml' with { type: 'file' }
-import _a298 from '../../../src/templates/blog/config/automations/stamp-new-comment.yaml' with { type: 'file' }
-import _a299 from '../../../src/templates/blog/config/automations/triage-comment.yaml' with { type: 'file' }
-import _a300 from '../../../src/templates/blog/config/design.yaml' with { type: 'file' }
-import _a301 from '../../../src/templates/blog/config/forms/comment.yaml' with { type: 'file' }
-import _a302 from '../../../src/templates/blog/config/forms/new-post.yaml' with { type: 'file' }
-import _a303 from '../../../src/templates/blog/config/forms/newsletter.yaml' with { type: 'file' }
-import _a304 from '../../../src/templates/blog/config/pages/_shell.yaml' with { type: 'file' }
-import _a305 from '../../../src/templates/blog/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a306 from '../../../src/templates/blog/config/pages/_site-header.yaml' with { type: 'file' }
-import _a307 from '../../../src/templates/blog/config/pages/admin-ai-editor.yaml' with { type: 'file' }
-import _a308 from '../../../src/templates/blog/config/pages/admin-authors.yaml' with { type: 'file' }
-import _a309 from '../../../src/templates/blog/config/pages/admin-comments.yaml' with { type: 'file' }
-import _a310 from '../../../src/templates/blog/config/pages/admin-login.yaml' with { type: 'file' }
-import _a311 from '../../../src/templates/blog/config/pages/admin-post-edit.yaml' with { type: 'file' }
-import _a312 from '../../../src/templates/blog/config/pages/admin-posts.yaml' with { type: 'file' }
-import _a313 from '../../../src/templates/blog/config/pages/admin-tags.yaml' with { type: 'file' }
-import _a314 from '../../../src/templates/blog/config/pages/essay.yaml' with { type: 'file' }
-import _a315 from '../../../src/templates/blog/config/pages/index.yaml' with { type: 'file' }
-import _a316 from '../../../src/templates/blog/config/pages/not-found.yaml' with { type: 'file' }
-import _a317 from '../../../src/templates/blog/config/tables/authors.yaml' with { type: 'file' }
-import _a318 from '../../../src/templates/blog/config/tables/comments.yaml' with { type: 'file' }
-import _a319 from '../../../src/templates/blog/config/tables/posts.yaml' with { type: 'file' }
-import _a320 from '../../../src/templates/blog/config/tables/subscribers.yaml' with { type: 'file' }
-import _a321 from '../../../src/templates/blog/config/tables/tags.yaml' with { type: 'file' }
-import _a322 from '../../../src/templates/blog/library/block/newsletter-inline.yaml' with { type: 'file' }
-import _a323 from '../../../src/templates/blog/library/connection/brevo.yaml' with { type: 'file' }
-import _a324 from '../../../src/templates/blog/library/recipe/form-to-brevo.yaml' with { type: 'file' }
-import _a325 from '../../../src/templates/blog/public/.gitkeep' with { type: 'file' }
-import _a326 from '../../../src/templates/blog/public/favicon.svg' with { type: 'file' }
-import _a327 from '../../../src/templates/blog/seed/assets/avatar-aoife.png' with { type: 'file' }
-import _a328 from '../../../src/templates/blog/seed/assets/avatar-mireille.png' with { type: 'file' }
-import _a329 from '../../../src/templates/blog/seed/assets/avatar-tomas.png' with { type: 'file' }
-import _a330 from '../../../src/templates/blog/seed/assets/cover-backup.png' with { type: 'file' }
-import _a331 from '../../../src/templates/blog/seed/assets/cover-config-file.png' with { type: 'file' }
-import _a332 from '../../../src/templates/blog/seed/assets/cover-design-decisions.png' with { type: 'file' }
-import _a333 from '../../../src/templates/blog/seed/assets/cover-first-five-minutes.png' with { type: 'file' }
-import _a334 from '../../../src/templates/blog/seed/assets/cover-licence.png' with { type: 'file' }
-import _a335 from '../../../src/templates/blog/seed/assets/cover-migration.png' with { type: 'file' }
-import _a336 from '../../../src/templates/blog/seed/assets/cover-thirty-people.png' with { type: 'file' }
-import _a337 from '../../../src/templates/blog/seed/authors.yaml' with { type: 'file' }
-import _a338 from '../../../src/templates/blog/seed/comments.yaml' with { type: 'file' }
-import _a339 from '../../../src/templates/blog/seed/posts.yaml' with { type: 'file' }
-import _a340 from '../../../src/templates/blog/seed/tags.yaml' with { type: 'file' }
-import _a341 from '../../../src/templates/blog/seed/users.yaml' with { type: 'file' }
-import _a342 from '../../../src/templates/blog/template.yaml' with { type: 'file' }
-import _a343 from '../../../src/templates/catalog.json' with { type: 'file' }
-import _a344 from '../../../src/templates/company-os/app.yaml' with { type: 'file' }
-import _a345 from '../../../src/templates/company-os/config/agents/ops-assistant.yaml' with { type: 'file' }
-import _a346 from '../../../src/templates/company-os/config/auth.yaml' with { type: 'file' }
-import _a347 from '../../../src/templates/company-os/config/automations/approve-time-off.yaml' with { type: 'file' }
-import _a348 from '../../../src/templates/company-os/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a349 from '../../../src/templates/company-os/config/automations/notify-contact-on-resolved-ticket.yaml' with { type: 'file' }
-import _a350 from '../../../src/templates/company-os/config/automations/open-project-on-won-deal.yaml' with { type: 'file' }
-import _a351 from '../../../src/templates/company-os/config/design.yaml' with { type: 'file' }
-import _a352 from '../../../src/templates/company-os/config/forms/add-deal.yaml' with { type: 'file' }
-import _a353 from '../../../src/templates/company-os/config/forms/add-task.yaml' with { type: 'file' }
-import _a354 from '../../../src/templates/company-os/config/forms/new-ticket.yaml' with { type: 'file' }
-import _a355 from '../../../src/templates/company-os/config/forms/request-time-off.yaml' with { type: 'file' }
-import _a356 from '../../../src/templates/company-os/config/pages/_add-deal.yaml' with { type: 'file' }
-import _a357 from '../../../src/templates/company-os/config/pages/_shell.yaml' with { type: 'file' }
-import _a358 from '../../../src/templates/company-os/config/pages/assistant.yaml' with { type: 'file' }
-import _a359 from '../../../src/templates/company-os/config/pages/companies.yaml' with { type: 'file' }
-import _a360 from '../../../src/templates/company-os/config/pages/delivery.yaml' with { type: 'file' }
-import _a361 from '../../../src/templates/company-os/config/pages/home.yaml' with { type: 'file' }
-import _a362 from '../../../src/templates/company-os/config/pages/people.yaml' with { type: 'file' }
-import _a363 from '../../../src/templates/company-os/config/pages/sales.yaml' with { type: 'file' }
-import _a364 from '../../../src/templates/company-os/config/pages/sign-in.yaml' with { type: 'file' }
-import _a365 from '../../../src/templates/company-os/config/pages/support.yaml' with { type: 'file' }
-import _a366 from '../../../src/templates/company-os/config/tables/companies.yaml' with { type: 'file' }
-import _a367 from '../../../src/templates/company-os/config/tables/contacts.yaml' with { type: 'file' }
-import _a368 from '../../../src/templates/company-os/config/tables/customer_invoices.yaml' with { type: 'file' }
-import _a369 from '../../../src/templates/company-os/config/tables/deals.yaml' with { type: 'file' }
-import _a370 from '../../../src/templates/company-os/config/tables/employees.yaml' with { type: 'file' }
-import _a371 from '../../../src/templates/company-os/config/tables/project_tasks.yaml' with { type: 'file' }
-import _a372 from '../../../src/templates/company-os/config/tables/projects.yaml' with { type: 'file' }
-import _a373 from '../../../src/templates/company-os/config/tables/tickets.yaml' with { type: 'file' }
-import _a374 from '../../../src/templates/company-os/config/tables/time_off_requests.yaml' with { type: 'file' }
-import _a375 from '../../../src/templates/company-os/library/block/clients-toolbar.yaml' with { type: 'file' }
-import _a376 from '../../../src/templates/company-os/library/connection/pennylane.yaml' with { type: 'file' }
-import _a377 from '../../../src/templates/company-os/library/recipe/pennylane-invoices-to-table.yaml' with { type: 'file' }
-import _a378 from '../../../src/templates/company-os/public/.gitkeep' with { type: 'file' }
-import _a379 from '../../../src/templates/company-os/public/favicon.svg' with { type: 'file' }
-import _a380 from '../../../src/templates/company-os/seed/companies.yaml' with { type: 'file' }
-import _a381 from '../../../src/templates/company-os/seed/contacts.yaml' with { type: 'file' }
-import _a382 from '../../../src/templates/company-os/seed/deals.yaml' with { type: 'file' }
-import _a383 from '../../../src/templates/company-os/seed/employees.yaml' with { type: 'file' }
-import _a384 from '../../../src/templates/company-os/seed/project_tasks.yaml' with { type: 'file' }
-import _a385 from '../../../src/templates/company-os/seed/projects.yaml' with { type: 'file' }
-import _a386 from '../../../src/templates/company-os/seed/tickets.yaml' with { type: 'file' }
-import _a387 from '../../../src/templates/company-os/seed/time_off_requests.yaml' with { type: 'file' }
-import _a388 from '../../../src/templates/company-os/seed/users.yaml' with { type: 'file' }
-import _a389 from '../../../src/templates/company-os/template.yaml' with { type: 'file' }
-import _a390 from '../../../src/templates/content-calendar/app.yaml' with { type: 'file' }
-import _a391 from '../../../src/templates/content-calendar/config/auth.yaml' with { type: 'file' }
-import _a392 from '../../../src/templates/content-calendar/config/automations/approve-for-scheduling.yaml' with { type: 'file' }
-import _a393 from '../../../src/templates/content-calendar/config/automations/mint-tracked-link.yaml' with { type: 'file' }
-import _a394 from '../../../src/templates/content-calendar/config/automations/monday-digest.yaml' with { type: 'file' }
-import _a395 from '../../../src/templates/content-calendar/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a396 from '../../../src/templates/content-calendar/config/automations/own-new-piece.yaml' with { type: 'file' }
-import _a397 from '../../../src/templates/content-calendar/config/design.yaml' with { type: 'file' }
-import _a398 from '../../../src/templates/content-calendar/config/forms/new-piece.yaml' with { type: 'file' }
-import _a399 from '../../../src/templates/content-calendar/config/pages/_new-piece-dialog.yaml' with { type: 'file' }
-import _a400 from '../../../src/templates/content-calendar/config/pages/_piece-detail.yaml' with { type: 'file' }
-import _a401 from '../../../src/templates/content-calendar/config/pages/_shell.yaml' with { type: 'file' }
-import _a402 from '../../../src/templates/content-calendar/config/pages/calendar.yaml' with { type: 'file' }
-import _a403 from '../../../src/templates/content-calendar/config/pages/content.yaml' with { type: 'file' }
-import _a404 from '../../../src/templates/content-calendar/config/pages/pipeline.yaml' with { type: 'file' }
-import _a405 from '../../../src/templates/content-calendar/config/pages/sign-in.yaml' with { type: 'file' }
-import _a406 from '../../../src/templates/content-calendar/config/tables/campaigns.yaml' with { type: 'file' }
-import _a407 from '../../../src/templates/content-calendar/config/tables/content.yaml' with { type: 'file' }
-import _a408 from '../../../src/templates/content-calendar/library/connection/linkedin.yaml' with { type: 'file' }
-import _a409 from '../../../src/templates/content-calendar/library/recipe/record-to-linkedin-post.yaml' with { type: 'file' }
-import _a410 from '../../../src/templates/content-calendar/public/.gitkeep' with { type: 'file' }
-import _a411 from '../../../src/templates/content-calendar/public/favicon.svg' with { type: 'file' }
-import _a412 from '../../../src/templates/content-calendar/seed/assets/thumbnail-install.png' with { type: 'file' }
-import _a413 from '../../../src/templates/content-calendar/seed/campaigns.yaml' with { type: 'file' }
-import _a414 from '../../../src/templates/content-calendar/seed/content.yaml' with { type: 'file' }
-import _a415 from '../../../src/templates/content-calendar/seed/users.yaml' with { type: 'file' }
-import _a416 from '../../../src/templates/content-calendar/template.yaml' with { type: 'file' }
-import _a417 from '../../../src/templates/crm/app.yaml' with { type: 'file' }
-import _a418 from '../../../src/templates/crm/config/agents/records-assistant.yaml' with { type: 'file' }
-import _a419 from '../../../src/templates/crm/config/auth.yaml' with { type: 'file' }
-import _a420 from '../../../src/templates/crm/config/automations/deal-won-notification.yaml' with { type: 'file' }
-import _a421 from '../../../src/templates/crm/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a422 from '../../../src/templates/crm/config/design.yaml' with { type: 'file' }
-import _a423 from '../../../src/templates/crm/config/forms/add-contact.yaml' with { type: 'file' }
-import _a424 from '../../../src/templates/crm/config/forms/add-deal.yaml' with { type: 'file' }
-import _a425 from '../../../src/templates/crm/config/forms/add-task.yaml' with { type: 'file' }
-import _a426 from '../../../src/templates/crm/config/pages/_shell.yaml' with { type: 'file' }
-import _a427 from '../../../src/templates/crm/config/pages/assistant.yaml' with { type: 'file' }
-import _a428 from '../../../src/templates/crm/config/pages/companies.yaml' with { type: 'file' }
-import _a429 from '../../../src/templates/crm/config/pages/contacts.yaml' with { type: 'file' }
-import _a430 from '../../../src/templates/crm/config/pages/pipeline.yaml' with { type: 'file' }
-import _a431 from '../../../src/templates/crm/config/pages/sign-in.yaml' with { type: 'file' }
-import _a432 from '../../../src/templates/crm/config/pages/tasks.yaml' with { type: 'file' }
-import _a433 from '../../../src/templates/crm/config/tables/companies.yaml' with { type: 'file' }
-import _a434 from '../../../src/templates/crm/config/tables/contacts.yaml' with { type: 'file' }
-import _a435 from '../../../src/templates/crm/config/tables/deals.yaml' with { type: 'file' }
-import _a436 from '../../../src/templates/crm/config/tables/tasks.yaml' with { type: 'file' }
-import _a437 from '../../../src/templates/crm/library/block/companies-toolbar.yaml' with { type: 'file' }
-import _a438 from '../../../src/templates/crm/library/block/contacts-toolbar.yaml' with { type: 'file' }
-import _a439 from '../../../src/templates/crm/library/connection/hubspot.yaml' with { type: 'file' }
-import _a440 from '../../../src/templates/crm/library/connection/slack.yaml' with { type: 'file' }
-import _a441 from '../../../src/templates/crm/library/recipe/form-to-hubspot.yaml' with { type: 'file' }
-import _a442 from '../../../src/templates/crm/library/recipe/record-to-slack.yaml' with { type: 'file' }
-import _a443 from '../../../src/templates/crm/public/.gitkeep' with { type: 'file' }
-import _a444 from '../../../src/templates/crm/public/favicon.svg' with { type: 'file' }
-import _a445 from '../../../src/templates/crm/seed/companies.yaml' with { type: 'file' }
-import _a446 from '../../../src/templates/crm/seed/contacts.yaml' with { type: 'file' }
-import _a447 from '../../../src/templates/crm/seed/deals.yaml' with { type: 'file' }
-import _a448 from '../../../src/templates/crm/seed/tasks.yaml' with { type: 'file' }
-import _a449 from '../../../src/templates/crm/seed/users.yaml' with { type: 'file' }
-import _a450 from '../../../src/templates/crm/template.yaml' with { type: 'file' }
-import _a451 from '../../../src/templates/docs-site/app.yaml' with { type: 'file' }
-import _a452 from '../../../src/templates/docs-site/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a453 from '../../../src/templates/docs-site/config/design.yaml' with { type: 'file' }
-import _a454 from '../../../src/templates/docs-site/config/pages/_brand-bar.yaml' with { type: 'file' }
-import _a455 from '../../../src/templates/docs-site/config/pages/_docs-header.yaml' with { type: 'file' }
-import _a456 from '../../../src/templates/docs-site/config/pages/_section-cards.yaml' with { type: 'file' }
-import _a457 from '../../../src/templates/docs-site/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a458 from '../../../src/templates/docs-site/config/pages/_site-header.yaml' with { type: 'file' }
-import _a459 from '../../../src/templates/docs-site/config/pages/docs.yaml' with { type: 'file' }
-import _a460 from '../../../src/templates/docs-site/config/pages/home.yaml' with { type: 'file' }
-import _a461 from '../../../src/templates/docs-site/config/pages/not-found.yaml' with { type: 'file' }
-import _a462 from '../../../src/templates/docs-site/content/docs/guides/configuration.md' with { type: 'file' }
-import _a463 from '../../../src/templates/docs-site/content/docs/guides/deployment.md' with { type: 'file' }
-import _a464 from '../../../src/templates/docs-site/content/docs/guides/theming.md' with { type: 'file' }
-import _a465 from '../../../src/templates/docs-site/content/docs/installation.md' with { type: 'file' }
-import _a466 from '../../../src/templates/docs-site/content/docs/introduction.md' with { type: 'file' }
-import _a467 from '../../../src/templates/docs-site/content/docs/quick-start.md' with { type: 'file' }
-import _a468 from '../../../src/templates/docs-site/public/.gitkeep' with { type: 'file' }
-import _a469 from '../../../src/templates/docs-site/public/docs/files-to-pages.avif' with { type: 'file' }
-import _a470 from '../../../src/templates/docs-site/public/favicon.svg' with { type: 'file' }
-import _a471 from '../../../src/templates/docs-site/template.yaml' with { type: 'file' }
-import _a472 from '../../../src/templates/events/app.yaml' with { type: 'file' }
-import _a473 from '../../../src/templates/events/config/auth.yaml' with { type: 'file' }
-import _a474 from '../../../src/templates/events/config/automations/announce-event.yaml' with { type: 'file' }
-import _a475 from '../../../src/templates/events/config/automations/confirm-registration.yaml' with { type: 'file' }
-import _a476 from '../../../src/templates/events/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a477 from '../../../src/templates/events/config/automations/recount-seats.yaml' with { type: 'file' }
-import _a478 from '../../../src/templates/events/config/automations/track-registration.yaml' with { type: 'file' }
-import _a479 from '../../../src/templates/events/config/design.yaml' with { type: 'file' }
-import _a480 from '../../../src/templates/events/config/forms/join-waitlist.yaml' with { type: 'file' }
-import _a481 from '../../../src/templates/events/config/forms/new-event.yaml' with { type: 'file' }
-import _a482 from '../../../src/templates/events/config/forms/register.yaml' with { type: 'file' }
-import _a483 from '../../../src/templates/events/config/pages/_shell.yaml' with { type: 'file' }
-import _a484 from '../../../src/templates/events/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a485 from '../../../src/templates/events/config/pages/_site-header.yaml' with { type: 'file' }
-import _a486 from '../../../src/templates/events/config/pages/calendar.yaml' with { type: 'file' }
-import _a487 from '../../../src/templates/events/config/pages/home.yaml' with { type: 'file' }
-import _a488 from '../../../src/templates/events/config/pages/on-the-waitlist.yaml' with { type: 'file' }
-import _a489 from '../../../src/templates/events/config/pages/register.yaml' with { type: 'file' }
-import _a490 from '../../../src/templates/events/config/pages/registrations.yaml' with { type: 'file' }
-import _a491 from '../../../src/templates/events/config/pages/sign-in.yaml' with { type: 'file' }
-import _a492 from '../../../src/templates/events/config/pages/thanks-event.yaml' with { type: 'file' }
-import _a493 from '../../../src/templates/events/config/pages/thanks.yaml' with { type: 'file' }
-import _a494 from '../../../src/templates/events/config/pages/waitlist.yaml' with { type: 'file' }
-import _a495 from '../../../src/templates/events/config/tables/calendar_events.yaml' with { type: 'file' }
-import _a496 from '../../../src/templates/events/config/tables/events.yaml' with { type: 'file' }
-import _a497 from '../../../src/templates/events/config/tables/registrations.yaml' with { type: 'file' }
-import _a498 from '../../../src/templates/events/library/connection/discord.yaml' with { type: 'file' }
-import _a499 from '../../../src/templates/events/library/connection/google.yaml' with { type: 'file' }
-import _a500 from '../../../src/templates/events/library/recipe/google-calendar-events-to-table.yaml' with { type: 'file' }
-import _a501 from '../../../src/templates/events/public/.gitkeep' with { type: 'file' }
-import _a502 from '../../../src/templates/events/public/favicon.svg' with { type: 'file' }
-import _a503 from '../../../src/templates/events/seed/events.yaml' with { type: 'file' }
-import _a504 from '../../../src/templates/events/seed/registrations.yaml' with { type: 'file' }
-import _a505 from '../../../src/templates/events/seed/users.yaml' with { type: 'file' }
-import _a506 from '../../../src/templates/events/template.yaml' with { type: 'file' }
-import _a507 from '../../../src/templates/expenses/app.yaml' with { type: 'file' }
-import _a508 from '../../../src/templates/expenses/config/auth.yaml' with { type: 'file' }
-import _a509 from '../../../src/templates/expenses/config/automations/approve-expense.yaml' with { type: 'file' }
-import _a510 from '../../../src/templates/expenses/config/automations/mark-reimbursed.yaml' with { type: 'file' }
-import _a511 from '../../../src/templates/expenses/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a512 from '../../../src/templates/expenses/config/automations/reject-with-reason.yaml' with { type: 'file' }
-import _a513 from '../../../src/templates/expenses/config/design.yaml' with { type: 'file' }
-import _a514 from '../../../src/templates/expenses/config/forms/add-expense.yaml' with { type: 'file' }
-import _a515 from '../../../src/templates/expenses/config/pages/_shell.yaml' with { type: 'file' }
-import _a516 from '../../../src/templates/expenses/config/pages/home.yaml' with { type: 'file' }
-import _a517 from '../../../src/templates/expenses/config/pages/my-expenses.yaml' with { type: 'file' }
-import _a518 from '../../../src/templates/expenses/config/pages/reimburse.yaml' with { type: 'file' }
-import _a519 from '../../../src/templates/expenses/config/pages/review.yaml' with { type: 'file' }
-import _a520 from '../../../src/templates/expenses/config/pages/sign-in.yaml' with { type: 'file' }
-import _a521 from '../../../src/templates/expenses/config/tables/bank-transactions.yaml' with { type: 'file' }
-import _a522 from '../../../src/templates/expenses/config/tables/expenses.yaml' with { type: 'file' }
-import _a523 from '../../../src/templates/expenses/library/connection/qonto.yaml' with { type: 'file' }
-import _a524 from '../../../src/templates/expenses/library/recipe/qonto-transactions-to-table.yaml' with { type: 'file' }
-import _a525 from '../../../src/templates/expenses/public/.gitkeep' with { type: 'file' }
-import _a526 from '../../../src/templates/expenses/public/favicon.svg' with { type: 'file' }
-import _a527 from '../../../src/templates/expenses/seed/assets/breakfast.jpg' with { type: 'file' }
-import _a528 from '../../../src/templates/expenses/seed/assets/coffee.jpg' with { type: 'file' }
-import _a529 from '../../../src/templates/expenses/seed/assets/desk.jpg' with { type: 'file' }
-import _a530 from '../../../src/templates/expenses/seed/assets/dinner-lyon.jpg' with { type: 'file' }
-import _a531 from '../../../src/templates/expenses/seed/assets/flights-ber.pdf' with { type: 'file' }
-import _a532 from '../../../src/templates/expenses/seed/assets/headset.pdf' with { type: 'file' }
-import _a533 from '../../../src/templates/expenses/seed/assets/hotel-ber.pdf' with { type: 'file' }
-import _a534 from '../../../src/templates/expenses/seed/assets/invoice-seats.pdf' with { type: 'file' }
-import _a535 from '../../../src/templates/expenses/seed/assets/lunch.jpg' with { type: 'file' }
-import _a536 from '../../../src/templates/expenses/seed/assets/monitor.pdf' with { type: 'file' }
-import _a537 from '../../../src/templates/expenses/seed/assets/pm.pdf' with { type: 'file' }
-import _a538 from '../../../src/templates/expenses/seed/assets/rail.pdf' with { type: 'file' }
-import _a539 from '../../../src/templates/expenses/seed/assets/saas-annual.pdf' with { type: 'file' }
-import _a540 from '../../../src/templates/expenses/seed/assets/tablet.pdf' with { type: 'file' }
-import _a541 from '../../../src/templates/expenses/seed/assets/ticket.pdf' with { type: 'file' }
-import _a542 from '../../../src/templates/expenses/seed/assets/transfer.jpg' with { type: 'file' }
-import _a543 from '../../../src/templates/expenses/seed/assets/upgrade.pdf' with { type: 'file' }
-import _a544 from '../../../src/templates/expenses/seed/expenses.yaml' with { type: 'file' }
-import _a545 from '../../../src/templates/expenses/seed/users.yaml' with { type: 'file' }
-import _a546 from '../../../src/templates/expenses/template.yaml' with { type: 'file' }
-import _a547 from '../../../src/templates/hello-world/app.yaml' with { type: 'file' }
-import _a548 from '../../../src/templates/hello-world/public/.gitkeep' with { type: 'file' }
-import _a549 from '../../../src/templates/hello-world/public/favicon.svg' with { type: 'file' }
-import _a550 from '../../../src/templates/hello-world/template.yaml' with { type: 'file' }
-import _a551 from '../../../src/templates/helpdesk/app.yaml' with { type: 'file' }
-import _a552 from '../../../src/templates/helpdesk/config/auth.yaml' with { type: 'file' }
-import _a553 from '../../../src/templates/helpdesk/config/automations/collect-ticket-notes.yaml' with { type: 'file' }
-import _a554 from '../../../src/templates/helpdesk/config/automations/morning-notes-digest.yaml' with { type: 'file' }
-import _a555 from '../../../src/templates/helpdesk/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a556 from '../../../src/templates/helpdesk/config/automations/when-a-ticket-arrives.yaml' with { type: 'file' }
-import _a557 from '../../../src/templates/helpdesk/config/automations/when-resolved.yaml' with { type: 'file' }
-import _a558 from '../../../src/templates/helpdesk/config/design.yaml' with { type: 'file' }
-import _a559 from '../../../src/templates/helpdesk/config/forms/contact-support.yaml' with { type: 'file' }
-import _a560 from '../../../src/templates/helpdesk/config/forms/rate-answer.yaml' with { type: 'file' }
-import _a561 from '../../../src/templates/helpdesk/config/pages/_shell.yaml' with { type: 'file' }
-import _a562 from '../../../src/templates/helpdesk/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a563 from '../../../src/templates/helpdesk/config/pages/_site-header.yaml' with { type: 'file' }
-import _a564 from '../../../src/templates/helpdesk/config/pages/home.yaml' with { type: 'file' }
-import _a565 from '../../../src/templates/helpdesk/config/pages/rate.yaml' with { type: 'file' }
-import _a566 from '../../../src/templates/helpdesk/config/pages/reports.yaml' with { type: 'file' }
-import _a567 from '../../../src/templates/helpdesk/config/pages/sign-in.yaml' with { type: 'file' }
-import _a568 from '../../../src/templates/helpdesk/config/pages/thanks.yaml' with { type: 'file' }
-import _a569 from '../../../src/templates/helpdesk/config/pages/ticket.yaml' with { type: 'file' }
-import _a570 from '../../../src/templates/helpdesk/config/pages/tickets.yaml' with { type: 'file' }
-import _a571 from '../../../src/templates/helpdesk/config/pages/triage.yaml' with { type: 'file' }
-import _a572 from '../../../src/templates/helpdesk/config/tables/ratings.yaml' with { type: 'file' }
-import _a573 from '../../../src/templates/helpdesk/config/tables/ticket_replies.yaml' with { type: 'file' }
-import _a574 from '../../../src/templates/helpdesk/config/tables/tickets.yaml' with { type: 'file' }
-import _a575 from '../../../src/templates/helpdesk/library/block/record-comments.yaml' with { type: 'file' }
-import _a576 from '../../../src/templates/helpdesk/library/connection/linear.yaml' with { type: 'file' }
-import _a577 from '../../../src/templates/helpdesk/library/recipe/record-to-linear-issue.yaml' with { type: 'file' }
-import _a578 from '../../../src/templates/helpdesk/public/.gitkeep' with { type: 'file' }
-import _a579 from '../../../src/templates/helpdesk/public/favicon.svg' with { type: 'file' }
-import _a580 from '../../../src/templates/helpdesk/seed/ratings.yaml' with { type: 'file' }
-import _a581 from '../../../src/templates/helpdesk/seed/ticket_replies.yaml' with { type: 'file' }
-import _a582 from '../../../src/templates/helpdesk/seed/tickets.yaml' with { type: 'file' }
-import _a583 from '../../../src/templates/helpdesk/seed/users.yaml' with { type: 'file' }
-import _a584 from '../../../src/templates/helpdesk/template.yaml' with { type: 'file' }
-import _a585 from '../../../src/templates/intranet/app.yaml' with { type: 'file' }
-import _a586 from '../../../src/templates/intranet/config/auth.yaml' with { type: 'file' }
-import _a587 from '../../../src/templates/intranet/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a588 from '../../../src/templates/intranet/config/automations/sign-new-announcement.yaml' with { type: 'file' }
-import _a589 from '../../../src/templates/intranet/config/design.yaml' with { type: 'file' }
-import _a590 from '../../../src/templates/intranet/config/forms/publish-announcement.yaml' with { type: 'file' }
-import _a591 from '../../../src/templates/intranet/config/pages/_post-card.yaml' with { type: 'file' }
-import _a592 from '../../../src/templates/intranet/config/pages/_post-drawer.yaml' with { type: 'file' }
-import _a593 from '../../../src/templates/intranet/config/pages/_shell.yaml' with { type: 'file' }
-import _a594 from '../../../src/templates/intranet/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a595 from '../../../src/templates/intranet/config/pages/_site-header.yaml' with { type: 'file' }
-import _a596 from '../../../src/templates/intranet/config/pages/home.yaml' with { type: 'file' }
-import _a597 from '../../../src/templates/intranet/config/pages/news.yaml' with { type: 'file' }
-import _a598 from '../../../src/templates/intranet/config/pages/people.yaml' with { type: 'file' }
-import _a599 from '../../../src/templates/intranet/config/pages/portal.yaml' with { type: 'file' }
-import _a600 from '../../../src/templates/intranet/config/pages/publish.yaml' with { type: 'file' }
-import _a601 from '../../../src/templates/intranet/config/pages/resources.yaml' with { type: 'file' }
-import _a602 from '../../../src/templates/intranet/config/pages/sign-in-password.yaml' with { type: 'file' }
-import _a603 from '../../../src/templates/intranet/config/pages/sign-in.yaml' with { type: 'file' }
-import _a604 from '../../../src/templates/intranet/config/tables/acknowledgements.yaml' with { type: 'file' }
-import _a605 from '../../../src/templates/intranet/config/tables/company.yaml' with { type: 'file' }
-import _a606 from '../../../src/templates/intranet/config/tables/events.yaml' with { type: 'file' }
-import _a607 from '../../../src/templates/intranet/config/tables/members.yaml' with { type: 'file' }
-import _a608 from '../../../src/templates/intranet/config/tables/posts.yaml' with { type: 'file' }
-import _a609 from '../../../src/templates/intranet/config/tables/resources.yaml' with { type: 'file' }
-import _a610 from '../../../src/templates/intranet/library/connection/microsoft-365.yaml' with { type: 'file' }
-import _a611 from '../../../src/templates/intranet/library/recipe/record-to-teams-channel.yaml' with { type: 'file' }
-import _a612 from '../../../src/templates/intranet/public/.gitkeep' with { type: 'file' }
-import _a613 from '../../../src/templates/intranet/public/favicon.svg' with { type: 'file' }
-import _a614 from '../../../src/templates/intranet/seed/acknowledgements.yaml' with { type: 'file' }
-import _a615 from '../../../src/templates/intranet/seed/company.yaml' with { type: 'file' }
-import _a616 from '../../../src/templates/intranet/seed/events.yaml' with { type: 'file' }
-import _a617 from '../../../src/templates/intranet/seed/members.yaml' with { type: 'file' }
-import _a618 from '../../../src/templates/intranet/seed/posts.yaml' with { type: 'file' }
-import _a619 from '../../../src/templates/intranet/seed/resources.yaml' with { type: 'file' }
-import _a620 from '../../../src/templates/intranet/seed/users.yaml' with { type: 'file' }
-import _a621 from '../../../src/templates/intranet/template.yaml' with { type: 'file' }
-import _a622 from '../../../src/templates/inventory/app.yaml' with { type: 'file' }
-import _a623 from '../../../src/templates/inventory/config/agents/catalog-assistant.yaml' with { type: 'file' }
-import _a624 from '../../../src/templates/inventory/config/auth.yaml' with { type: 'file' }
-import _a625 from '../../../src/templates/inventory/config/automations/low-stock-digest.yaml' with { type: 'file' }
-import _a626 from '../../../src/templates/inventory/config/design.yaml' with { type: 'file' }
-import _a627 from '../../../src/templates/inventory/config/forms/add-order.yaml' with { type: 'file' }
-import _a628 from '../../../src/templates/inventory/config/forms/add-product.yaml' with { type: 'file' }
-import _a629 from '../../../src/templates/inventory/config/forms/record-movement.yaml' with { type: 'file' }
-import _a630 from '../../../src/templates/inventory/config/pages/_add-order.yaml' with { type: 'file' }
-import _a631 from '../../../src/templates/inventory/config/pages/_add-product.yaml' with { type: 'file' }
-import _a632 from '../../../src/templates/inventory/config/pages/_product-columns.yaml' with { type: 'file' }
-import _a633 from '../../../src/templates/inventory/config/pages/_record-movement.yaml' with { type: 'file' }
-import _a634 from '../../../src/templates/inventory/config/pages/_shell.yaml' with { type: 'file' }
-import _a635 from '../../../src/templates/inventory/config/pages/assistant.yaml' with { type: 'file' }
-import _a636 from '../../../src/templates/inventory/config/pages/orders.yaml' with { type: 'file' }
-import _a637 from '../../../src/templates/inventory/config/pages/products.yaml' with { type: 'file' }
-import _a638 from '../../../src/templates/inventory/config/pages/sign-in.yaml' with { type: 'file' }
-import _a639 from '../../../src/templates/inventory/config/pages/stock.yaml' with { type: 'file' }
-import _a640 from '../../../src/templates/inventory/config/pages/suppliers.yaml' with { type: 'file' }
-import _a641 from '../../../src/templates/inventory/config/tables/orders.yaml' with { type: 'file' }
-import _a642 from '../../../src/templates/inventory/config/tables/products.yaml' with { type: 'file' }
-import _a643 from '../../../src/templates/inventory/config/tables/purchase_orders.yaml' with { type: 'file' }
-import _a644 from '../../../src/templates/inventory/config/tables/stock_movements.yaml' with { type: 'file' }
-import _a645 from '../../../src/templates/inventory/config/tables/suppliers.yaml' with { type: 'file' }
-import _a646 from '../../../src/templates/inventory/config/tables/warehouses.yaml' with { type: 'file' }
-import _a647 from '../../../src/templates/inventory/library/connection/google.yaml' with { type: 'file' }
-import _a648 from '../../../src/templates/inventory/library/recipe/record-to-google-doc.yaml' with { type: 'file' }
-import _a649 from '../../../src/templates/inventory/public/.gitkeep' with { type: 'file' }
-import _a650 from '../../../src/templates/inventory/public/favicon.svg' with { type: 'file' }
-import _a651 from '../../../src/templates/inventory/seed/orders.yaml' with { type: 'file' }
-import _a652 from '../../../src/templates/inventory/seed/products.yaml' with { type: 'file' }
-import _a653 from '../../../src/templates/inventory/seed/purchase_orders.yaml' with { type: 'file' }
-import _a654 from '../../../src/templates/inventory/seed/stock_movements.yaml' with { type: 'file' }
-import _a655 from '../../../src/templates/inventory/seed/suppliers.yaml' with { type: 'file' }
-import _a656 from '../../../src/templates/inventory/seed/users.yaml' with { type: 'file' }
-import _a657 from '../../../src/templates/inventory/seed/warehouses.yaml' with { type: 'file' }
-import _a658 from '../../../src/templates/inventory/template.yaml' with { type: 'file' }
-import _a659 from '../../../src/templates/knowledge-base/app.yaml' with { type: 'file' }
-import _a660 from '../../../src/templates/knowledge-base/config/agents/handbook-assistant.yaml' with { type: 'file' }
-import _a661 from '../../../src/templates/knowledge-base/config/auth.yaml' with { type: 'file' }
-import _a662 from '../../../src/templates/knowledge-base/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a663 from '../../../src/templates/knowledge-base/config/design.yaml' with { type: 'file' }
-import _a664 from '../../../src/templates/knowledge-base/config/pages/_kb-header.yaml' with { type: 'file' }
-import _a665 from '../../../src/templates/knowledge-base/config/pages/_managers-nav.yaml' with { type: 'file' }
-import _a666 from '../../../src/templates/knowledge-base/config/pages/_reading-frame.yaml' with { type: 'file' }
-import _a667 from '../../../src/templates/knowledge-base/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a668 from '../../../src/templates/knowledge-base/config/pages/_site-header.yaml' with { type: 'file' }
-import _a669 from '../../../src/templates/knowledge-base/config/pages/assistant.yaml' with { type: 'file' }
-import _a670 from '../../../src/templates/knowledge-base/config/pages/home.yaml' with { type: 'file' }
-import _a671 from '../../../src/templates/knowledge-base/config/pages/kb-managers.yaml' with { type: 'file' }
-import _a672 from '../../../src/templates/knowledge-base/config/pages/kb.yaml' with { type: 'file' }
-import _a673 from '../../../src/templates/knowledge-base/config/pages/not-found.yaml' with { type: 'file' }
-import _a674 from '../../../src/templates/knowledge-base/config/pages/sign-in.yaml' with { type: 'file' }
-import _a675 from '../../../src/templates/knowledge-base/content/kb/getting-started/first-week.md' with { type: 'file' }
-import _a676 from '../../../src/templates/knowledge-base/content/kb/getting-started/welcome.md' with { type: 'file' }
-import _a677 from '../../../src/templates/knowledge-base/content/kb/it/laptop.md' with { type: 'file' }
-import _a678 from '../../../src/templates/knowledge-base/content/kb/policies/expense-policy.md' with { type: 'file' }
-import _a679 from '../../../src/templates/knowledge-base/content/kb/policies/security-policy.md' with { type: 'file' }
-import _a680 from '../../../src/templates/knowledge-base/content/kb/start.md' with { type: 'file' }
-import _a681 from '../../../src/templates/knowledge-base/content/kb-managers/hiring.md' with { type: 'file' }
-import _a682 from '../../../src/templates/knowledge-base/content/kb-managers/pay-reviews.md' with { type: 'file' }
-import _a683 from '../../../src/templates/knowledge-base/library/block/not-found-with-links.yaml' with { type: 'file' }
-import _a684 from '../../../src/templates/knowledge-base/public/.gitkeep' with { type: 'file' }
-import _a685 from '../../../src/templates/knowledge-base/public/favicon.svg' with { type: 'file' }
-import _a686 from '../../../src/templates/knowledge-base/public/handbook/laptop-setup.avif' with { type: 'file' }
-import _a687 from '../../../src/templates/knowledge-base/seed/users.yaml' with { type: 'file' }
-import _a688 from '../../../src/templates/knowledge-base/template.yaml' with { type: 'file' }
-import _a689 from '../../../src/templates/landing-page/app.yaml' with { type: 'file' }
-import _a690 from '../../../src/templates/landing-page/config/auth.yaml' with { type: 'file' }
-import _a691 from '../../../src/templates/landing-page/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a692 from '../../../src/templates/landing-page/config/components/feature-card.yaml' with { type: 'file' }
-import _a693 from '../../../src/templates/landing-page/config/components/language-switcher.yaml' with { type: 'file' }
-import _a694 from '../../../src/templates/landing-page/config/components/step-card.yaml' with { type: 'file' }
-import _a695 from '../../../src/templates/landing-page/config/design.yaml' with { type: 'file' }
-import _a696 from '../../../src/templates/landing-page/config/forms/demo-request.yaml' with { type: 'file' }
-import _a697 from '../../../src/templates/landing-page/config/languages.yaml' with { type: 'file' }
-import _a698 from '../../../src/templates/landing-page/config/pages/_body.yaml' with { type: 'file' }
-import _a699 from '../../../src/templates/landing-page/config/pages/_demo.yaml' with { type: 'file' }
-import _a700 from '../../../src/templates/landing-page/config/pages/_hero.yaml' with { type: 'file' }
-import _a701 from '../../../src/templates/landing-page/config/pages/_site-footer.yaml' with { type: 'file' }
-import _a702 from '../../../src/templates/landing-page/config/pages/_site-header.yaml' with { type: 'file' }
-import _a703 from '../../../src/templates/landing-page/config/pages/home.yaml' with { type: 'file' }
-import _a704 from '../../../src/templates/landing-page/config/tables/demo-requests.yaml' with { type: 'file' }
-import _a705 from '../../../src/templates/landing-page/library/connection/pipedrive.yaml' with { type: 'file' }
-import _a706 from '../../../src/templates/landing-page/library/recipe/form-to-pipedrive-lead.yaml' with { type: 'file' }
-import _a707 from '../../../src/templates/landing-page/public/.gitkeep' with { type: 'file' }
-import _a708 from '../../../src/templates/landing-page/public/favicon.svg' with { type: 'file' }
-import _a709 from '../../../src/templates/landing-page/public/og-en.png' with { type: 'file' }
-import _a710 from '../../../src/templates/landing-page/public/og-fr.png' with { type: 'file' }
-import _a711 from '../../../src/templates/landing-page/template.yaml' with { type: 'file' }
-import _a712 from '../../../src/templates/marketing-site/app.yaml' with { type: 'file' }
-import _a713 from '../../../src/templates/marketing-site/config/auth.yaml' with { type: 'file' }
-import _a714 from '../../../src/templates/marketing-site/config/forms/contact.yaml' with { type: 'file' }
-import _a715 from '../../../src/templates/marketing-site/config/forms/newsletter.yaml' with { type: 'file' }
-import _a716 from '../../../src/templates/marketing-site/config/languages.yaml' with { type: 'file' }
-import _a717 from '../../../src/templates/marketing-site/config/pages/about.yaml' with { type: 'file' }
-import _a718 from '../../../src/templates/marketing-site/config/pages/article.yaml' with { type: 'file' }
-import _a719 from '../../../src/templates/marketing-site/config/pages/blog.yaml' with { type: 'file' }
-import _a720 from '../../../src/templates/marketing-site/config/pages/contact.yaml' with { type: 'file' }
-import _a721 from '../../../src/templates/marketing-site/config/pages/features.yaml' with { type: 'file' }
-import _a722 from '../../../src/templates/marketing-site/config/pages/guide.yaml' with { type: 'file' }
-import _a723 from '../../../src/templates/marketing-site/config/pages/home.yaml' with { type: 'file' }
-import _a724 from '../../../src/templates/marketing-site/config/pages/moved.yaml' with { type: 'file' }
-import _a725 from '../../../src/templates/marketing-site/config/pages/not-found.yaml' with { type: 'file' }
-import _a726 from '../../../src/templates/marketing-site/config/pages/pricing.yaml' with { type: 'file' }
-import _a727 from '../../../src/templates/marketing-site/config/pages/product.yaml' with { type: 'file' }
-import _a728 from '../../../src/templates/marketing-site/config/tables/messages.yaml' with { type: 'file' }
-import _a729 from '../../../src/templates/marketing-site/config/tables/orders.yaml' with { type: 'file' }
-import _a730 from '../../../src/templates/marketing-site/config/tables/posts.yaml' with { type: 'file' }
-import _a731 from '../../../src/templates/marketing-site/config/tables/subscribers.yaml' with { type: 'file' }
-import _a732 from '../../../src/templates/marketing-site/library/block/banner-top.yaml' with { type: 'file' }
-import _a733 from '../../../src/templates/marketing-site/library/block/bento-feature-stack.yaml' with { type: 'file' }
-import _a734 from '../../../src/templates/marketing-site/library/block/blog-cards.yaml' with { type: 'file' }
-import _a735 from '../../../src/templates/marketing-site/library/block/blog-list.yaml' with { type: 'file' }
-import _a736 from '../../../src/templates/marketing-site/library/block/contact-centered.yaml' with { type: 'file' }
-import _a737 from '../../../src/templates/marketing-site/library/block/contact-split.yaml' with { type: 'file' }
-import _a738 from '../../../src/templates/marketing-site/library/block/content-prose.yaml' with { type: 'file' }
-import _a739 from '../../../src/templates/marketing-site/library/block/content-with-toc.yaml' with { type: 'file' }
-import _a740 from '../../../src/templates/marketing-site/library/block/cta-banner.yaml' with { type: 'file' }
-import _a741 from '../../../src/templates/marketing-site/library/block/cta-split.yaml' with { type: 'file' }
-import _a742 from '../../../src/templates/marketing-site/library/block/faq-accordion.yaml' with { type: 'file' }
-import _a743 from '../../../src/templates/marketing-site/library/block/faq-two-column.yaml' with { type: 'file' }
-import _a744 from '../../../src/templates/marketing-site/library/block/feature-alternating.yaml' with { type: 'file' }
-import _a745 from '../../../src/templates/marketing-site/library/block/feature-grid.yaml' with { type: 'file' }
-import _a746 from '../../../src/templates/marketing-site/library/block/feature-list-icons.yaml' with { type: 'file' }
-import _a747 from '../../../src/templates/marketing-site/library/block/footer-columns.yaml' with { type: 'file' }
-import _a748 from '../../../src/templates/marketing-site/library/block/footer-simple.yaml' with { type: 'file' }
-import _a749 from '../../../src/templates/marketing-site/library/block/header-centered.yaml' with { type: 'file' }
-import _a750 from '../../../src/templates/marketing-site/library/block/header-with-links.yaml' with { type: 'file' }
-import _a751 from '../../../src/templates/marketing-site/library/block/hero-centered.yaml' with { type: 'file' }
-import _a752 from '../../../src/templates/marketing-site/library/block/hero-split-image.yaml' with { type: 'file' }
-import _a753 from '../../../src/templates/marketing-site/library/block/hero-with-screenshot.yaml' with { type: 'file' }
-import _a754 from '../../../src/templates/marketing-site/library/block/logos-grid.yaml' with { type: 'file' }
-import _a755 from '../../../src/templates/marketing-site/library/block/logos-marquee.yaml' with { type: 'file' }
-import _a756 from '../../../src/templates/marketing-site/library/block/navbar-flyout.yaml' with { type: 'file' }
-import _a757 from '../../../src/templates/marketing-site/library/block/navbar-simple.yaml' with { type: 'file' }
-import _a758 from '../../../src/templates/marketing-site/library/block/newsletter-centered.yaml' with { type: 'file' }
-import _a759 from '../../../src/templates/marketing-site/library/block/newsletter-inline.yaml' with { type: 'file' }
-import _a760 from '../../../src/templates/marketing-site/library/block/not-found-centered.yaml' with { type: 'file' }
-import _a761 from '../../../src/templates/marketing-site/library/block/not-found-with-links.yaml' with { type: 'file' }
-import _a762 from '../../../src/templates/marketing-site/library/block/pricing-comparison.yaml' with { type: 'file' }
-import _a763 from '../../../src/templates/marketing-site/library/block/pricing-three-tier.yaml' with { type: 'file' }
-import _a764 from '../../../src/templates/marketing-site/library/block/pricing-toggle.yaml' with { type: 'file' }
-import _a765 from '../../../src/templates/marketing-site/library/block/stats-from-table.yaml' with { type: 'file' }
-import _a766 from '../../../src/templates/marketing-site/library/block/stats-row.yaml' with { type: 'file' }
-import _a767 from '../../../src/templates/marketing-site/library/block/team-grid.yaml' with { type: 'file' }
-import _a768 from '../../../src/templates/marketing-site/library/block/team-list.yaml' with { type: 'file' }
-import _a769 from '../../../src/templates/marketing-site/library/block/testimonial-grid.yaml' with { type: 'file' }
-import _a770 from '../../../src/templates/marketing-site/library/block/testimonial-single.yaml' with { type: 'file' }
-import _a771 from '../../../src/templates/marketing-site/public/favicon.svg' with { type: 'file' }
-import _a772 from '../../../src/templates/marketing-site/seed/orders.yaml' with { type: 'file' }
-import _a773 from '../../../src/templates/marketing-site/seed/posts.yaml' with { type: 'file' }
-import _a774 from '../../../src/templates/marketing-site/template.yaml' with { type: 'file' }
-import _a775 from '../../../src/templates/mcp-server/app.yaml' with { type: 'file' }
-import _a776 from '../../../src/templates/mcp-server/config/auth.yaml' with { type: 'file' }
-import _a777 from '../../../src/templates/mcp-server/config/automations/import-runbook.yaml' with { type: 'file' }
-import _a778 from '../../../src/templates/mcp-server/config/decisions/adr-001-assistants-add-never-edit.yaml' with { type: 'file' }
-import _a779 from '../../../src/templates/mcp-server/config/decisions/adr-002-a-key-acts-as-its-owner.yaml' with { type: 'file' }
-import _a780 from '../../../src/templates/mcp-server/config/decisions/adr-003-sqlite-by-default.yaml' with { type: 'file' }
-import _a781 from '../../../src/templates/mcp-server/config/design.yaml' with { type: 'file' }
-import _a782 from '../../../src/templates/mcp-server/config/pages/home.yaml' with { type: 'file' }
-import _a783 from '../../../src/templates/mcp-server/config/tables/documents.yaml' with { type: 'file' }
-import _a784 from '../../../src/templates/mcp-server/config/tables/tags.yaml' with { type: 'file' }
-import _a785 from '../../../src/templates/mcp-server/library/connection/github.yaml' with { type: 'file' }
-import _a786 from '../../../src/templates/mcp-server/public/favicon.svg' with { type: 'file' }
-import _a787 from '../../../src/templates/mcp-server/seed/documents.yaml' with { type: 'file' }
-import _a788 from '../../../src/templates/mcp-server/seed/tags.yaml' with { type: 'file' }
-import _a789 from '../../../src/templates/mcp-server/seed/users.yaml' with { type: 'file' }
-import _a790 from '../../../src/templates/mcp-server/template.yaml' with { type: 'file' }
-import _a791 from '../../../src/templates/people/app.yaml' with { type: 'file' }
-import _a792 from '../../../src/templates/people/config/auth.yaml' with { type: 'file' }
-import _a793 from '../../../src/templates/people/config/automations/approve-time-off.yaml' with { type: 'file' }
-import _a794 from '../../../src/templates/people/config/automations/join-new-account-to-directory.yaml' with { type: 'file' }
-import _a795 from '../../../src/templates/people/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a796 from '../../../src/templates/people/config/automations/send-contract-for-signature.yaml' with { type: 'file' }
-import _a797 from '../../../src/templates/people/config/design.yaml' with { type: 'file' }
-import _a798 from '../../../src/templates/people/config/forms/add-contract.yaml' with { type: 'file' }
-import _a799 from '../../../src/templates/people/config/forms/add-person.yaml' with { type: 'file' }
-import _a800 from '../../../src/templates/people/config/forms/request-time-off.yaml' with { type: 'file' }
-import _a801 from '../../../src/templates/people/config/pages/_shell.yaml' with { type: 'file' }
-import _a802 from '../../../src/templates/people/config/pages/contract-signing.yaml' with { type: 'file' }
-import _a803 from '../../../src/templates/people/config/pages/contracts.yaml' with { type: 'file' }
-import _a804 from '../../../src/templates/people/config/pages/directory.yaml' with { type: 'file' }
-import _a805 from '../../../src/templates/people/config/pages/overview.yaml' with { type: 'file' }
-import _a806 from '../../../src/templates/people/config/pages/requests.yaml' with { type: 'file' }
-import _a807 from '../../../src/templates/people/config/pages/sign-in.yaml' with { type: 'file' }
-import _a808 from '../../../src/templates/people/config/pages/time-off.yaml' with { type: 'file' }
-import _a809 from '../../../src/templates/people/config/signatures/employment-contract.yaml' with { type: 'file' }
-import _a810 from '../../../src/templates/people/config/tables/contracts.yaml' with { type: 'file' }
-import _a811 from '../../../src/templates/people/config/tables/employees.yaml' with { type: 'file' }
-import _a812 from '../../../src/templates/people/config/tables/time_off_requests.yaml' with { type: 'file' }
-import _a813 from '../../../src/templates/people/library/connection/google.yaml' with { type: 'file' }
-import _a814 from '../../../src/templates/people/library/recipe/record-to-google-doc.yaml' with { type: 'file' }
-import _a815 from '../../../src/templates/people/public/.gitkeep' with { type: 'file' }
-import _a816 from '../../../src/templates/people/public/favicon.svg' with { type: 'file' }
-import _a817 from '../../../src/templates/people/seed/assets/employment-contract-sample.pdf' with { type: 'file' }
-import _a818 from '../../../src/templates/people/seed/contracts.yaml' with { type: 'file' }
-import _a819 from '../../../src/templates/people/seed/employees.yaml' with { type: 'file' }
-import _a820 from '../../../src/templates/people/seed/time_off_requests.yaml' with { type: 'file' }
-import _a821 from '../../../src/templates/people/seed/users.yaml' with { type: 'file' }
-import _a822 from '../../../src/templates/people/template.yaml' with { type: 'file' }
-import _a823 from '../../../src/templates/projects/app.yaml' with { type: 'file' }
-import _a824 from '../../../src/templates/projects/config/auth.yaml' with { type: 'file' }
-import _a825 from '../../../src/templates/projects/config/automations/chase-blocked-tasks.yaml' with { type: 'file' }
-import _a826 from '../../../src/templates/projects/config/automations/nightly-reset.yaml' with { type: 'file' }
-import _a827 from '../../../src/templates/projects/config/automations/notify-assignee-on-blocked.yaml' with { type: 'file' }
-import _a828 from '../../../src/templates/projects/config/design.yaml' with { type: 'file' }
-import _a829 from '../../../src/templates/projects/config/forms/add-task.yaml' with { type: 'file' }
-import _a830 from '../../../src/templates/projects/config/forms/new-project.yaml' with { type: 'file' }
-import _a831 from '../../../src/templates/projects/config/pages/_add-task.yaml' with { type: 'file' }
-import _a832 from '../../../src/templates/projects/config/pages/_shell.yaml' with { type: 'file' }
-import _a833 from '../../../src/templates/projects/config/pages/board.yaml' with { type: 'file' }
-import _a834 from '../../../src/templates/projects/config/pages/calendar.yaml' with { type: 'file' }
-import _a835 from '../../../src/templates/projects/config/pages/dashboard.yaml' with { type: 'file' }
-import _a836 from '../../../src/templates/projects/config/pages/sign-in.yaml' with { type: 'file' }
-import _a837 from '../../../src/templates/projects/config/pages/timeline.yaml' with { type: 'file' }
-import _a838 from '../../../src/templates/projects/config/tables/projects.yaml' with { type: 'file' }
-import _a839 from '../../../src/templates/projects/config/tables/tasks.yaml' with { type: 'file' }
-import _a840 from '../../../src/templates/projects/library/connection/microsoft-365.yaml' with { type: 'file' }
-import _a841 from '../../../src/templates/projects/library/recipe/record-to-teams-channel.yaml' with { type: 'file' }
-import _a842 from '../../../src/templates/projects/public/.gitkeep' with { type: 'file' }
-import _a843 from '../../../src/templates/projects/public/favicon.svg' with { type: 'file' }
-import _a844 from '../../../src/templates/projects/seed/projects.yaml' with { type: 'file' }
-import _a845 from '../../../src/templates/projects/seed/tasks.yaml' with { type: 'file' }
-import _a846 from '../../../src/templates/projects/seed/users.yaml' with { type: 'file' }
-import _a847 from '../../../src/templates/projects/template.yaml' with { type: 'file' }
-import _a848 from '../../../src/templates/README.md' with { type: 'file' }
-import _a849 from '../../../src/admin/assets/samples/sample-chime.mp3' with { type: 'file' }
-import _a850 from '../../../src/admin/assets/samples/sample-motion.webm' with { type: 'file' }
-import _a851 from '../../../src/admin/assets/samples/sample-still.avif' with { type: 'file' }
-import _a852 from '../../../assets/logo/builder/mark-dark-outline.svg' with { type: 'file' }
-import _a853 from '../../../assets/logo/builder/mark-light-outline.svg' with { type: 'file' }
-import _a854 from '../../../assets/logo/cloud/mark-dark-outline.svg' with { type: 'file' }
-import _a855 from '../../../assets/logo/cloud/mark-light-outline.svg' with { type: 'file' }
-import _a856 from '../../../assets/logo/partner/mark-dark-outline.svg' with { type: 'file' }
-import _a857 from '../../../assets/logo/partner/mark-light-outline.svg' with { type: 'file' }
-import _a858 from '../../../assets/logo/sovrium/mark-dark-outline.svg' with { type: 'file' }
-import _a859 from '../../../assets/logo/sovrium/mark-light-outline.svg' with { type: 'file' }
+import _a57 from '../../../drizzle/20261109101312_owed_object_deletes/migration.sql' with { type: 'file' }
+import _a58 from '../../../drizzle/20261110061752_automation_run_step_executions/migration.sql' with { type: 'file' }
+import _a59 from '../../../drizzle/20261110064202_automation_run_confidential/migration.sql' with { type: 'file' }
+import _a60 from '../../../drizzle/20261110153717_replace_holds/migration.sql' with { type: 'file' }
+import _a61 from '../../../drizzle/20261110201157_form_clocks/migration.sql' with { type: 'file' }
+import _a62 from '../../../drizzle/20261110204617_file_store_identity/migration.sql' with { type: 'file' }
+import _a63 from '../../../drizzle/20261110210204_approval_reminders_and_run_acted_as/migration.sql' with { type: 'file' }
+import _a64 from '../../../drizzle/20261110235626_account_attributes/migration.sql' with { type: 'file' }
+import _a65 from '../../../drizzle/20261111010117_approval_quorum_votes/migration.sql' with { type: 'file' }
+import _a66 from '../../../drizzle/20261111015018_connection_credential_requests/migration.sql' with { type: 'file' }
+import _a67 from '../../../drizzle/20261111083759_access_requests/migration.sql' with { type: 'file' }
+import _a68 from '../../../drizzle/20261111102818_approval_request_record/migration.sql' with { type: 'file' }
+import _a69 from '../../../drizzle/20261111103902_automation_run_flood_indexes/migration.sql' with { type: 'file' }
+import _a70 from '../../../drizzle/20261111120037_automation_run_writes/migration.sql' with { type: 'file' }
+import _a71 from '../../../drizzle/20261111120925_access_request_closed_rows/migration.sql' with { type: 'file' }
+import _a72 from '../../../drizzle/20261111121130_form_submission_edited_at/migration.sql' with { type: 'file' }
+import _a73 from '../../../drizzle/20261111124300_access_request_deciding_since/migration.sql' with { type: 'file' }
+import _a74 from '../../../drizzle/20261111132933_approval_record_single_lock/migration.sql' with { type: 'file' }
+import _a75 from '../../../drizzle/20261111174314_invite_links/migration.sql' with { type: 'file' }
+import _a76 from '../../../drizzle/20261111180528_form_submission_result_token/migration.sql' with { type: 'file' }
+import _a77 from '../../../drizzle/20261111182442_guest_accounts/migration.sql' with { type: 'file' }
+import _a78 from '../../../drizzle/20261111184210_form_openings/migration.sql' with { type: 'file' }
+import _a79 from '../../../drizzle/20261111194241_phone_sign_in/migration.sql' with { type: 'file' }
+import _a80 from '../../../drizzle/20261111214708_guest_sweep_index/migration.sql' with { type: 'file' }
+import _a81 from '../../../drizzle/20261111214923_invite_link_invitation_link_key/migration.sql' with { type: 'file' }
+import _a82 from '../../../drizzle/20261112004306_owed_delete_not_before/migration.sql' with { type: 'file' }
+import _a83 from '../../../drizzle/20261112014918_approval_request_tables/migration.sql' with { type: 'file' }
+import _a84 from '../../../drizzle/20261112014951_ai_member_usage/migration.sql' with { type: 'file' }
+import _a85 from '../../../drizzle/20261112025844_automation_run_handed_values/migration.sql' with { type: 'file' }
+import _a86 from '../../../drizzle/20261112030914_template_runs/migration.sql' with { type: 'file' }
+import _a87 from '../../../drizzle/20261112185642_record_version_label/migration.sql' with { type: 'file' }
+import _a88 from '../../../drizzle/20261112190021_agent_daily_usage/migration.sql' with { type: 'file' }
+import _a89 from '../../../drizzle/20261112213429_activity_log_written_order/migration.sql' with { type: 'file' }
+import _a90 from '../../../drizzle/20261112224835_config_applies/migration.sql' with { type: 'file' }
+import _a91 from '../../../drizzle/20261113062404_record_translations/migration.sql' with { type: 'file' }
+import _a92 from '../../../drizzle/20261113174057_form_submission_classification/migration.sql' with { type: 'file' }
+import _a93 from '../../../drizzle/20261115135038_wallet_address/migration.sql' with { type: 'file' }
+import _a94 from '../../../drizzle/20261115151501_wallet_address_chain_id_bigint/migration.sql' with { type: 'file' }
+import _a95 from '../../../drizzle/20261115154119_booking_links/migration.sql' with { type: 'file' }
+import _a96 from '../../../drizzle/20261116015145_inbound_emails/migration.sql' with { type: 'file' }
+import _a97 from '../../../drizzle/20261116040708_automation_run_mail_origin/migration.sql' with { type: 'file' }
+import _a98 from '../../../drizzle/20261116042105_inbound_email_unique_message/migration.sql' with { type: 'file' }
+import _a99 from '../../../drizzle/20261116050046_record_shares/migration.sql' with { type: 'file' }
+import _a100 from '../../../drizzle/20261116052836_agent_approval_origin/migration.sql' with { type: 'file' }
+import _a101 from '../../../drizzle/20261116055201_inbound_email_sender_verified/migration.sql' with { type: 'file' }
+import _a102 from '../../../drizzle/20261116075608_automation_run_chain_writes/migration.sql' with { type: 'file' }
+import _a103 from '../../../drizzle/20261116213406_ai_compute_status_proposal/migration.sql' with { type: 'file' }
+import _a104 from '../../../drizzle/20261125073622_automation_unkept_runs/migration.sql' with { type: 'file' }
+import _a105 from '../../../drizzle/20261126090013_identity_stamp/migration.sql' with { type: 'file' }
+import _a106 from '../../../drizzle/20261126090332_automation_run_write_mark/migration.sql' with { type: 'file' }
+import _a107 from '../../../drizzle/20261127045329_read_model_failure_kept_once/migration.sql' with { type: 'file' }
+import _a108 from '../../../drizzle/20261128015519_audit_trail_system_namespace/migration.sql' with { type: 'file' }
+import _a109 from '../../../drizzle/20261128160247_user_view_state/migration.sql' with { type: 'file' }
+import _a110 from '../../../drizzle/20261129034651_api_key_scope/migration.sql' with { type: 'file' }
+import _a111 from '../../../drizzle/20261129034903_api_key_tombstone/migration.sql' with { type: 'file' }
+import _a112 from '../../../drizzle/sqlite/20260602205456_mute_cassandra_nova/migration.sql' with { type: 'file' }
+import _a113 from '../../../drizzle/sqlite/20260618211159_famous_leper_queen/migration.sql' with { type: 'file' }
+import _a114 from '../../../drizzle/sqlite/20260621142632_quick_texas_twister/migration.sql' with { type: 'file' }
+import _a115 from '../../../drizzle/sqlite/20260624081244_absent_dakota_north/migration.sql' with { type: 'file' }
+import _a116 from '../../../drizzle/sqlite/20260714085948_shocking_lyja/migration.sql' with { type: 'file' }
+import _a117 from '../../../drizzle/sqlite/20260726125047_stormy_sersi/migration.sql' with { type: 'file' }
+import _a118 from '../../../drizzle/sqlite/20260731213219_fantastic_mojo/migration.sql' with { type: 'file' }
+import _a119 from '../../../drizzle/sqlite/20260813191250_closed_black_bird/migration.sql' with { type: 'file' }
+import _a120 from '../../../drizzle/sqlite/20260815190523_illegal_makkari/migration.sql' with { type: 'file' }
+import _a121 from '../../../drizzle/sqlite/20260825200823_ambiguous_mysterio/migration.sql' with { type: 'file' }
+import _a122 from '../../../drizzle/sqlite/20260826074010_smart_the_renegades/migration.sql' with { type: 'file' }
+import _a123 from '../../../drizzle/sqlite/20260826115525_careful_risque/migration.sql' with { type: 'file' }
+import _a124 from '../../../drizzle/sqlite/20260826195345_amused_shriek/migration.sql' with { type: 'file' }
+import _a125 from '../../../drizzle/sqlite/20260830063505_jazzy_karma/migration.sql' with { type: 'file' }
+import _a126 from '../../../drizzle/sqlite/20260916173116_remarkable_mimic/migration.sql' with { type: 'file' }
+import _a127 from '../../../drizzle/sqlite/20260919061234_chubby_maddog/migration.sql' with { type: 'file' }
+import _a128 from '../../../drizzle/sqlite/20260923154441_magenta_maverick/migration.sql' with { type: 'file' }
+import _a129 from '../../../drizzle/sqlite/20260924173610_faulty_wallop/migration.sql' with { type: 'file' }
+import _a130 from '../../../drizzle/sqlite/20260924174112_heavy_giant_girl/migration.sql' with { type: 'file' }
+import _a131 from '../../../drizzle/sqlite/20260924200824_nostalgic_darkhawk/migration.sql' with { type: 'file' }
+import _a132 from '../../../drizzle/sqlite/20260925004033_handy_the_phantom/migration.sql' with { type: 'file' }
+import _a133 from '../../../drizzle/sqlite/20260926014643_lowly_scorpion/migration.sql' with { type: 'file' }
+import _a134 from '../../../drizzle/sqlite/20260927132132_stormy_lockheed/migration.sql' with { type: 'file' }
+import _a135 from '../../../drizzle/sqlite/20260930153455_public_human_fly/migration.sql' with { type: 'file' }
+import _a136 from '../../../drizzle/sqlite/20261004200629_next_risque/migration.sql' with { type: 'file' }
+import _a137 from '../../../drizzle/sqlite/20261004202528_narrow_meteorite/migration.sql' with { type: 'file' }
+import _a138 from '../../../drizzle/sqlite/20261006031922_drop_reader_saved_views/migration.sql' with { type: 'file' }
+import _a139 from '../../../drizzle/sqlite/20261006091440_passkeys_and_session_sign_in_method/migration.sql' with { type: 'file' }
+import _a140 from '../../../drizzle/sqlite/20261006152640_form_submission_access_token/migration.sql' with { type: 'file' }
+import _a141 from '../../../drizzle/sqlite/20261007080603_run_step_nested/migration.sql' with { type: 'file' }
+import _a142 from '../../../drizzle/sqlite/20261007225328_storage_generated_by/migration.sql' with { type: 'file' }
+import _a143 from '../../../drizzle/sqlite/20261007230750_device_authorization/migration.sql' with { type: 'file' }
+import _a144 from '../../../drizzle/sqlite/20261008082238_automation_run_resume/migration.sql' with { type: 'file' }
+import _a145 from '../../../drizzle/sqlite/20261008104716_webhook_outbox/migration.sql' with { type: 'file' }
+import _a146 from '../../../drizzle/sqlite/20261008205944_automation_run_trigger_name/migration.sql' with { type: 'file' }
+import _a147 from '../../../drizzle/sqlite/20261009173924_browser_sessions/migration.sql' with { type: 'file' }
+import _a148 from '../../../drizzle/sqlite/20261010085849_device_loopback_return/migration.sql' with { type: 'file' }
+import _a149 from '../../../drizzle/sqlite/20261013093319_agent_activity_surface/migration.sql' with { type: 'file' }
+import _a150 from '../../../drizzle/sqlite/20261013095838_chat_attachments/migration.sql' with { type: 'file' }
+import _a151 from '../../../drizzle/sqlite/20261013162747_chat_message_branches/migration.sql' with { type: 'file' }
+import _a152 from '../../../drizzle/sqlite/20261013180144_chat_message_parts/migration.sql' with { type: 'file' }
+import _a153 from '../../../drizzle/sqlite/20261016131553_run_step_client_error/migration.sql' with { type: 'file' }
+import _a154 from '../../../drizzle/sqlite/20261016205046_automation_run_started_as_guest/migration.sql' with { type: 'file' }
+import _a155 from '../../../drizzle/sqlite/20261018044443_automation_run_files_ledger/migration.sql' with { type: 'file' }
+import _a156 from '../../../drizzle/sqlite/20261018045447_calendar_feed_tokens/migration.sql' with { type: 'file' }
+import _a157 from '../../../drizzle/sqlite/20261018071547_storage_payload_write_count/migration.sql' with { type: 'file' }
+import _a158 from '../../../drizzle/sqlite/20261020153201_automation_run_defect/migration.sql' with { type: 'file' }
+import _a159 from '../../../drizzle/sqlite/20261020192621_automation_run_defect_frames/migration.sql' with { type: 'file' }
+import _a160 from '../../../drizzle/sqlite/20261022144147_read_state/migration.sql' with { type: 'file' }
+import _a161 from '../../../drizzle/sqlite/20261022145845_user_presence/migration.sql' with { type: 'file' }
+import _a162 from '../../../drizzle/sqlite/20261022150932_notifications/migration.sql' with { type: 'file' }
+import _a163 from '../../../drizzle/sqlite/20261023131322_account_baselines/migration.sql' with { type: 'file' }
+import _a164 from '../../../drizzle/sqlite/20261023235008_email_deliverability/migration.sql' with { type: 'file' }
+import _a165 from '../../../drizzle/sqlite/20261029090857_agent_user_columns/migration.sql' with { type: 'file' }
+import _a166 from '../../../drizzle/sqlite/20261029212046_member_unique_index/migration.sql' with { type: 'file' }
+import _a167 from '../../../drizzle/sqlite/20261102110827_adorable_human_robot/migration.sql' with { type: 'file' }
+import _a168 from '../../../drizzle/sqlite/20261102122044_signature_evidence_tables/migration.sql' with { type: 'file' }
+import _a169 from '../../../drizzle/sqlite/20261109101313_owed_object_deletes/migration.sql' with { type: 'file' }
+import _a170 from '../../../drizzle/sqlite/20261110061753_automation_run_step_executions/migration.sql' with { type: 'file' }
+import _a171 from '../../../drizzle/sqlite/20261110064203_automation_run_confidential/migration.sql' with { type: 'file' }
+import _a172 from '../../../drizzle/sqlite/20261110153720_replace_holds/migration.sql' with { type: 'file' }
+import _a173 from '../../../drizzle/sqlite/20261110201159_form_clocks/migration.sql' with { type: 'file' }
+import _a174 from '../../../drizzle/sqlite/20261110204559_file_store_identity/migration.sql' with { type: 'file' }
+import _a175 from '../../../drizzle/sqlite/20261110210207_approval_reminders_and_run_acted_as/migration.sql' with { type: 'file' }
+import _a176 from '../../../drizzle/sqlite/20261110235627_account_attributes/migration.sql' with { type: 'file' }
+import _a177 from '../../../drizzle/sqlite/20261111010122_approval_quorum_votes/migration.sql' with { type: 'file' }
+import _a178 from '../../../drizzle/sqlite/20261111015019_connection_credential_requests/migration.sql' with { type: 'file' }
+import _a179 from '../../../drizzle/sqlite/20261111083804_access_requests/migration.sql' with { type: 'file' }
+import _a180 from '../../../drizzle/sqlite/20261111113647_access_request_closed_rows/migration.sql' with { type: 'file' }
+import _a181 from '../../../drizzle/sqlite/20261111124306_access_request_deciding_since/migration.sql' with { type: 'file' }
+import _a182 from '../../../drizzle/sqlite/20261111140750_form_submission_edited_at/migration.sql' with { type: 'file' }
+import _a183 from '../../../drizzle/sqlite/20261111152851_approval_record_lock_flood_and_run_writes/migration.sql' with { type: 'file' }
+import _a184 from '../../../drizzle/sqlite/20261111174319_invite_links/migration.sql' with { type: 'file' }
+import _a185 from '../../../drizzle/sqlite/20261111180527_form_submission_quiz_result_token/migration.sql' with { type: 'file' }
+import _a186 from '../../../drizzle/sqlite/20261111182400_guest_accounts/migration.sql' with { type: 'file' }
+import _a187 from '../../../drizzle/sqlite/20261111184215_form_openings_sqlite/migration.sql' with { type: 'file' }
+import _a188 from '../../../drizzle/sqlite/20261111194243_phone_sign_in/migration.sql' with { type: 'file' }
+import _a189 from '../../../drizzle/sqlite/20261111214657_guest_sweep_index/migration.sql' with { type: 'file' }
+import _a190 from '../../../drizzle/sqlite/20261111214924_invite_link_invitation_link_key/migration.sql' with { type: 'file' }
+import _a191 from '../../../drizzle/sqlite/20261112004308_owed_delete_not_before_sqlite/migration.sql' with { type: 'file' }
+import _a192 from '../../../drizzle/sqlite/20261112025845_automation_run_handed_values/migration.sql' with { type: 'file' }
+import _a193 from '../../../drizzle/sqlite/20261112074240_approval_tables_and_member_usage_sqlite/migration.sql' with { type: 'file' }
+import _a194 from '../../../drizzle/sqlite/20261112090628_template_runs/migration.sql' with { type: 'file' }
+import _a195 from '../../../drizzle/sqlite/20261112185633_record_version_label_sqlite/migration.sql' with { type: 'file' }
+import _a196 from '../../../drizzle/sqlite/20261112190010_agent_daily_usage_sqlite/migration.sql' with { type: 'file' }
+import _a197 from '../../../drizzle/sqlite/20261112220254_activity_log_written_order_sqlite/migration.sql' with { type: 'file' }
+import _a198 from '../../../drizzle/sqlite/20261112224834_config_applies/migration.sql' with { type: 'file' }
+import _a199 from '../../../drizzle/sqlite/20261113062404_record_translations_sqlite/migration.sql' with { type: 'file' }
+import _a200 from '../../../drizzle/sqlite/20261113174056_form_submission_classification_sqlite/migration.sql' with { type: 'file' }
+import _a201 from '../../../drizzle/sqlite/20261115135039_wallet_address/migration.sql' with { type: 'file' }
+import _a202 from '../../../drizzle/sqlite/20261115154120_booking_links_sqlite/migration.sql' with { type: 'file' }
+import _a203 from '../../../drizzle/sqlite/20261116015156_inbound_emails/migration.sql' with { type: 'file' }
+import _a204 from '../../../drizzle/sqlite/20261116040709_automation_run_mail_origin/migration.sql' with { type: 'file' }
+import _a205 from '../../../drizzle/sqlite/20261116042106_inbound_email_unique_message/migration.sql' with { type: 'file' }
+import _a206 from '../../../drizzle/sqlite/20261116050051_record_shares_sqlite/migration.sql' with { type: 'file' }
+import _a207 from '../../../drizzle/sqlite/20261116052838_agent_approval_origin/migration.sql' with { type: 'file' }
+import _a208 from '../../../drizzle/sqlite/20261116055202_inbound_email_sender_verified/migration.sql' with { type: 'file' }
+import _a209 from '../../../drizzle/sqlite/20261116075610_automation_run_chain_writes/migration.sql' with { type: 'file' }
+import _a210 from '../../../drizzle/sqlite/20261116213408_ai_compute_status_proposal/migration.sql' with { type: 'file' }
+import _a211 from '../../../drizzle/sqlite/20261125073623_automation_unkept_runs/migration.sql' with { type: 'file' }
+import _a212 from '../../../drizzle/sqlite/20261126090022_identity_stamp/migration.sql' with { type: 'file' }
+import _a213 from '../../../drizzle/sqlite/20261126090333_automation_run_write_mark/migration.sql' with { type: 'file' }
+import _a214 from '../../../drizzle/sqlite/20261127045330_read_model_failure_kept_once/migration.sql' with { type: 'file' }
+import _a215 from '../../../drizzle/sqlite/20261128015541_audit_trail_system_namespace/migration.sql' with { type: 'file' }
+import _a216 from '../../../drizzle/sqlite/20261128160253_user_view_state/migration.sql' with { type: 'file' }
+import _a217 from '../../../drizzle/sqlite/20261129034652_api_key_scope/migration.sql' with { type: 'file' }
+import _a218 from '../../../drizzle/sqlite/20261129034904_api_key_tombstone/migration.sql' with { type: 'file' }
+import _a219 from '../../../src/templates/airtable/app.yaml' with { type: 'file' }
+import _a220 from '../../../src/templates/airtable/config/agents/records-assistant.yaml' with { type: 'file' }
+import _a221 from '../../../src/templates/airtable/config/auth.yaml' with { type: 'file' }
+import _a222 from '../../../src/templates/airtable/config/automations/answer-comment.yaml' with { type: 'file' }
+import _a223 from '../../../src/templates/airtable/config/automations/ask-reference.yaml' with { type: 'file' }
+import _a224 from '../../../src/templates/airtable/config/automations/call-back-inquiry.yaml' with { type: 'file' }
+import _a225 from '../../../src/templates/airtable/config/automations/close-stale-leads.yaml' with { type: 'file' }
+import _a226 from '../../../src/templates/airtable/config/automations/confirm-close-date.yaml' with { type: 'file' }
+import _a227 from '../../../src/templates/airtable/config/automations/deal-lost.yaml' with { type: 'file' }
+import _a228 from '../../../src/templates/airtable/config/automations/deal-sheet.yaml' with { type: 'file' }
+import _a229 from '../../../src/templates/airtable/config/automations/deal-to-bookkeeping.yaml' with { type: 'file' }
+import _a230 from '../../../src/templates/airtable/config/automations/deal-won.yaml' with { type: 'file' }
+import _a231 from '../../../src/templates/airtable/config/automations/draft-reply.yaml' with { type: 'file' }
+import _a232 from '../../../src/templates/airtable/config/automations/inquiry-reference.yaml' with { type: 'file' }
+import _a233 from '../../../src/templates/airtable/config/automations/mark-won.yaml' with { type: 'file' }
+import _a234 from '../../../src/templates/airtable/config/automations/nightly-reset.yaml' with { type: 'file' }
+import _a235 from '../../../src/templates/airtable/config/automations/notify-mention.yaml' with { type: 'file' }
+import _a236 from '../../../src/templates/airtable/config/automations/pipeline-digest.yaml' with { type: 'file' }
+import _a237 from '../../../src/templates/airtable/config/automations/prepare-contract.yaml' with { type: 'file' }
+import _a238 from '../../../src/templates/airtable/config/automations/proposal-follow-up.yaml' with { type: 'file' }
+import _a239 from '../../../src/templates/airtable/config/automations/stockist-notice.yaml' with { type: 'file' }
+import _a240 from '../../../src/templates/airtable/config/automations/website-inquiry.yaml' with { type: 'file' }
+import _a241 from '../../../src/templates/airtable/config/components/delivery-round.yaml' with { type: 'file' }
+import _a242 from '../../../src/templates/airtable/config/design.yaml' with { type: 'file' }
+import _a243 from '../../../src/templates/airtable/config/forms/call-log.yaml' with { type: 'file' }
+import _a244 from '../../../src/templates/airtable/config/forms/new-deal.yaml' with { type: 'file' }
+import _a245 from '../../../src/templates/airtable/config/forms/stockist.yaml' with { type: 'file' }
+import _a246 from '../../../src/templates/airtable/config/pages/_companies-record.yaml' with { type: 'file' }
+import _a247 from '../../../src/templates/airtable/config/pages/_contacts-record.yaml' with { type: 'file' }
+import _a248 from '../../../src/templates/airtable/config/pages/_deals-record.yaml' with { type: 'file' }
+import _a249 from '../../../src/templates/airtable/config/pages/_inquiries-record.yaml' with { type: 'file' }
+import _a250 from '../../../src/templates/airtable/config/pages/_posts-record.yaml' with { type: 'file' }
+import _a251 from '../../../src/templates/airtable/config/pages/_shell.yaml' with { type: 'file' }
+import _a252 from '../../../src/templates/airtable/config/pages/_tasks-record.yaml' with { type: 'file' }
+import _a253 from '../../../src/templates/airtable/config/pages/assistant.yaml' with { type: 'file' }
+import _a254 from '../../../src/templates/airtable/config/pages/companies-cards.yaml' with { type: 'file' }
+import _a255 from '../../../src/templates/airtable/config/pages/companies-groups.yaml' with { type: 'file' }
+import _a256 from '../../../src/templates/airtable/config/pages/companies-map.yaml' with { type: 'file' }
+import _a257 from '../../../src/templates/airtable/config/pages/companies.yaml' with { type: 'file' }
+import _a258 from '../../../src/templates/airtable/config/pages/contacts.yaml' with { type: 'file' }
+import _a259 from '../../../src/templates/airtable/config/pages/deals-board.yaml' with { type: 'file' }
+import _a260 from '../../../src/templates/airtable/config/pages/deals-calendar.yaml' with { type: 'file' }
+import _a261 from '../../../src/templates/airtable/config/pages/deals-new.yaml' with { type: 'file' }
+import _a262 from '../../../src/templates/airtable/config/pages/deals-timeline.yaml' with { type: 'file' }
+import _a263 from '../../../src/templates/airtable/config/pages/deals-trash.yaml' with { type: 'file' }
+import _a264 from '../../../src/templates/airtable/config/pages/deals.yaml' with { type: 'file' }
+import _a265 from '../../../src/templates/airtable/config/pages/home.yaml' with { type: 'file' }
+import _a266 from '../../../src/templates/airtable/config/pages/inquiries.yaml' with { type: 'file' }
+import _a267 from '../../../src/templates/airtable/config/pages/portal.yaml' with { type: 'file' }
+import _a268 from '../../../src/templates/airtable/config/pages/posts-board.yaml' with { type: 'file' }
+import _a269 from '../../../src/templates/airtable/config/pages/posts-calendar.yaml' with { type: 'file' }
+import _a270 from '../../../src/templates/airtable/config/pages/posts-gallery.yaml' with { type: 'file' }
+import _a271 from '../../../src/templates/airtable/config/pages/posts.yaml' with { type: 'file' }
+import _a272 from '../../../src/templates/airtable/config/pages/sign-in.yaml' with { type: 'file' }
+import _a273 from '../../../src/templates/airtable/config/pages/start.yaml' with { type: 'file' }
+import _a274 from '../../../src/templates/airtable/config/pages/stockists.yaml' with { type: 'file' }
+import _a275 from '../../../src/templates/airtable/config/pages/tasks-mine.yaml' with { type: 'file' }
+import _a276 from '../../../src/templates/airtable/config/pages/tasks-plan.yaml' with { type: 'file' }
+import _a277 from '../../../src/templates/airtable/config/pages/tasks.yaml' with { type: 'file' }
+import _a278 from '../../../src/templates/airtable/config/pages/terms.yaml' with { type: 'file' }
+import _a279 from '../../../src/templates/airtable/config/pages/thanks.yaml' with { type: 'file' }
+import _a280 from '../../../src/templates/airtable/config/tables/companies.yaml' with { type: 'file' }
+import _a281 from '../../../src/templates/airtable/config/tables/contacts.yaml' with { type: 'file' }
+import _a282 from '../../../src/templates/airtable/config/tables/deals.yaml' with { type: 'file' }
+import _a283 from '../../../src/templates/airtable/config/tables/inquiries.yaml' with { type: 'file' }
+import _a284 from '../../../src/templates/airtable/config/tables/posts.yaml' with { type: 'file' }
+import _a285 from '../../../src/templates/airtable/config/tables/tasks.yaml' with { type: 'file' }
+import _a286 from '../../../src/templates/airtable/library/block/companies-toolbar.yaml' with { type: 'file' }
+import _a287 from '../../../src/templates/airtable/library/block/contacts-toolbar.yaml' with { type: 'file' }
+import _a288 from '../../../src/templates/airtable/library/block/deals-toolbar.yaml' with { type: 'file' }
+import _a289 from '../../../src/templates/airtable/library/block/inquiries-toolbar.yaml' with { type: 'file' }
+import _a290 from '../../../src/templates/airtable/library/block/posts-toolbar.yaml' with { type: 'file' }
+import _a291 from '../../../src/templates/airtable/library/block/tasks-toolbar.yaml' with { type: 'file' }
+import _a292 from '../../../src/templates/airtable/public/favicon.svg' with { type: 'file' }
+import _a293 from '../../../src/templates/airtable/public/stockist-cover.avif' with { type: 'file' }
+import _a294 from '../../../src/templates/airtable/seed/assets/copper-kettle.avif' with { type: 'file' }
+import _a295 from '../../../src/templates/airtable/seed/assets/croissant.avif' with { type: 'file' }
+import _a296 from '../../../src/templates/airtable/seed/assets/holiday-calendar.avif' with { type: 'file' }
+import _a297 from '../../../src/templates/airtable/seed/assets/hotel-breakfast.avif' with { type: 'file' }
+import _a298 from '../../../src/templates/airtable/seed/assets/morning-oven.avif' with { type: 'file' }
+import _a299 from '../../../src/templates/airtable/seed/assets/price-list.avif' with { type: 'file' }
+import _a300 from '../../../src/templates/airtable/seed/assets/rye-walnut.avif' with { type: 'file' }
+import _a301 from '../../../src/templates/airtable/seed/assets/team.avif' with { type: 'file' }
+import _a302 from '../../../src/templates/airtable/seed/assets/winter-loaves.avif' with { type: 'file' }
+import _a303 from '../../../src/templates/airtable/seed/companies.yaml' with { type: 'file' }
+import _a304 from '../../../src/templates/airtable/seed/contacts.yaml' with { type: 'file' }
+import _a305 from '../../../src/templates/airtable/seed/deals.yaml' with { type: 'file' }
+import _a306 from '../../../src/templates/airtable/seed/inquiries.yaml' with { type: 'file' }
+import _a307 from '../../../src/templates/airtable/seed/posts.yaml' with { type: 'file' }
+import _a308 from '../../../src/templates/airtable/seed/tasks.yaml' with { type: 'file' }
+import _a309 from '../../../src/templates/airtable/seed/users.yaml' with { type: 'file' }
+import _a310 from '../../../src/templates/airtable/template.yaml' with { type: 'file' }
+import _a311 from '../../../src/templates/baserow/app.yaml' with { type: 'file' }
+import _a312 from '../../../src/templates/baserow/config/auth.yaml' with { type: 'file' }
+import _a313 from '../../../src/templates/baserow/config/automations/batch-code.yaml' with { type: 'file' }
+import _a314 from '../../../src/templates/baserow/config/automations/draft-reorder.yaml' with { type: 'file' }
+import _a315 from '../../../src/templates/baserow/config/automations/keep-previous-lead-time.yaml' with { type: 'file' }
+import _a316 from '../../../src/templates/baserow/config/automations/log-deleted-movement.yaml' with { type: 'file' }
+import _a317 from '../../../src/templates/baserow/config/automations/nightly-reset.yaml' with { type: 'file' }
+import _a318 from '../../../src/templates/baserow/config/automations/notify-carrier.yaml' with { type: 'file' }
+import _a319 from '../../../src/templates/baserow/config/automations/notify-mention.yaml' with { type: 'file' }
+import _a320 from '../../../src/templates/baserow/config/automations/read-count-upload.yaml' with { type: 'file' }
+import _a321 from '../../../src/templates/baserow/config/automations/reorder-list.yaml' with { type: 'file' }
+import _a322 from '../../../src/templates/baserow/config/automations/request-recount.yaml' with { type: 'file' }
+import _a323 from '../../../src/templates/baserow/config/automations/route-dispatch-check.yaml' with { type: 'file' }
+import _a324 from '../../../src/templates/baserow/config/automations/send-movement.yaml' with { type: 'file' }
+import _a325 from '../../../src/templates/baserow/config/automations/stamp-last-movement.yaml' with { type: 'file' }
+import _a326 from '../../../src/templates/baserow/config/automations/stamp-supplier-review.yaml' with { type: 'file' }
+import _a327 from '../../../src/templates/baserow/config/automations/stock-count.yaml' with { type: 'file' }
+import _a328 from '../../../src/templates/baserow/config/design.yaml' with { type: 'file' }
+import _a329 from '../../../src/templates/baserow/config/forms/count-upload.yaml' with { type: 'file' }
+import _a330 from '../../../src/templates/baserow/config/forms/record-delivery.yaml' with { type: 'file' }
+import _a331 from '../../../src/templates/baserow/config/forms/stock-count.yaml' with { type: 'file' }
+import _a332 from '../../../src/templates/baserow/config/pages/_movements-record.yaml' with { type: 'file' }
+import _a333 from '../../../src/templates/baserow/config/pages/_products-record.yaml' with { type: 'file' }
+import _a334 from '../../../src/templates/baserow/config/pages/_shell.yaml' with { type: 'file' }
+import _a335 from '../../../src/templates/baserow/config/pages/_suppliers-record.yaml' with { type: 'file' }
+import _a336 from '../../../src/templates/baserow/config/pages/_warehouses-record.yaml' with { type: 'file' }
+import _a337 from '../../../src/templates/baserow/config/pages/catalogue.yaml' with { type: 'file' }
+import _a338 from '../../../src/templates/baserow/config/pages/corrections.yaml' with { type: 'file' }
+import _a339 from '../../../src/templates/baserow/config/pages/count-upload.yaml' with { type: 'file' }
+import _a340 from '../../../src/templates/baserow/config/pages/home.yaml' with { type: 'file' }
+import _a341 from '../../../src/templates/baserow/config/pages/movements-calendar.yaml' with { type: 'file' }
+import _a342 from '../../../src/templates/baserow/config/pages/movements-record-delivery.yaml' with { type: 'file' }
+import _a343 from '../../../src/templates/baserow/config/pages/movements-stock-count.yaml' with { type: 'file' }
+import _a344 from '../../../src/templates/baserow/config/pages/movements-timeline.yaml' with { type: 'file' }
+import _a345 from '../../../src/templates/baserow/config/pages/movements-trash.yaml' with { type: 'file' }
+import _a346 from '../../../src/templates/baserow/config/pages/movements.yaml' with { type: 'file' }
+import _a347 from '../../../src/templates/baserow/config/pages/products-board.yaml' with { type: 'file' }
+import _a348 from '../../../src/templates/baserow/config/pages/products-gallery.yaml' with { type: 'file' }
+import _a349 from '../../../src/templates/baserow/config/pages/products.yaml' with { type: 'file' }
+import _a350 from '../../../src/templates/baserow/config/pages/reorder-lists.yaml' with { type: 'file' }
+import _a351 from '../../../src/templates/baserow/config/pages/sign-in.yaml' with { type: 'file' }
+import _a352 from '../../../src/templates/baserow/config/pages/stock-counts.yaml' with { type: 'file' }
+import _a353 from '../../../src/templates/baserow/config/pages/suppliers.yaml' with { type: 'file' }
+import _a354 from '../../../src/templates/baserow/config/pages/warehouses.yaml' with { type: 'file' }
+import _a355 from '../../../src/templates/baserow/config/tables/corrections.yaml' with { type: 'file' }
+import _a356 from '../../../src/templates/baserow/config/tables/count-uploads.yaml' with { type: 'file' }
+import _a357 from '../../../src/templates/baserow/config/tables/movements.yaml' with { type: 'file' }
+import _a358 from '../../../src/templates/baserow/config/tables/products.yaml' with { type: 'file' }
+import _a359 from '../../../src/templates/baserow/config/tables/reorder-lists.yaml' with { type: 'file' }
+import _a360 from '../../../src/templates/baserow/config/tables/stock-counts.yaml' with { type: 'file' }
+import _a361 from '../../../src/templates/baserow/config/tables/suppliers.yaml' with { type: 'file' }
+import _a362 from '../../../src/templates/baserow/config/tables/warehouses.yaml' with { type: 'file' }
+import _a363 from '../../../src/templates/baserow/library/block/movements-toolbar.yaml' with { type: 'file' }
+import _a364 from '../../../src/templates/baserow/library/block/products-toolbar.yaml' with { type: 'file' }
+import _a365 from '../../../src/templates/baserow/library/block/suppliers-toolbar.yaml' with { type: 'file' }
+import _a366 from '../../../src/templates/baserow/library/block/warehouses-toolbar.yaml' with { type: 'file' }
+import _a367 from '../../../src/templates/baserow/public/favicon.svg' with { type: 'file' }
+import _a368 from '../../../src/templates/baserow/seed/movements.yaml' with { type: 'file' }
+import _a369 from '../../../src/templates/baserow/seed/products.yaml' with { type: 'file' }
+import _a370 from '../../../src/templates/baserow/seed/stock_counts.yaml' with { type: 'file' }
+import _a371 from '../../../src/templates/baserow/seed/suppliers.yaml' with { type: 'file' }
+import _a372 from '../../../src/templates/baserow/seed/users.yaml' with { type: 'file' }
+import _a373 from '../../../src/templates/baserow/seed/warehouses.yaml' with { type: 'file' }
+import _a374 from '../../../src/templates/baserow/template.yaml' with { type: 'file' }
+import _a375 from '../../../src/templates/catalog.json' with { type: 'file' }
+import _a376 from '../../../src/templates/fillout/app.yaml' with { type: 'file' }
+import _a377 from '../../../src/templates/fillout/config/auth.yaml' with { type: 'file' }
+import _a378 from '../../../src/templates/fillout/config/automations/add-candidate.yaml' with { type: 'file' }
+import _a379 from '../../../src/templates/fillout/config/automations/approve-the-hire.yaml' with { type: 'file' }
+import _a380 from '../../../src/templates/fillout/config/automations/drop-forged-offer-answer.yaml' with { type: 'file' }
+import _a381 from '../../../src/templates/fillout/config/automations/drop-forged-reference.yaml' with { type: 'file' }
+import _a382 from '../../../src/templates/fillout/config/automations/post-the-application.yaml' with { type: 'file' }
+import _a383 from '../../../src/templates/fillout/config/automations/prepare-the-interview.yaml' with { type: 'file' }
+import _a384 from '../../../src/templates/fillout/config/automations/record-offer-answer.yaml' with { type: 'file' }
+import _a385 from '../../../src/templates/fillout/config/automations/request-reference.yaml' with { type: 'file' }
+import _a386 from '../../../src/templates/fillout/config/automations/send-the-offer.yaml' with { type: 'file' }
+import _a387 from '../../../src/templates/fillout/config/automations/transcribe-the-voice-note.yaml' with { type: 'file' }
+import _a388 from '../../../src/templates/fillout/config/automations/welcome-the-application.yaml' with { type: 'file' }
+import _a389 from '../../../src/templates/fillout/config/automations/write-the-offer-letter.yaml' with { type: 'file' }
+import _a390 from '../../../src/templates/fillout/config/design.yaml' with { type: 'file' }
+import _a391 from '../../../src/templates/fillout/config/forms/application.yaml' with { type: 'file' }
+import _a392 from '../../../src/templates/fillout/config/forms/barista-quiz.yaml' with { type: 'file' }
+import _a393 from '../../../src/templates/fillout/config/forms/book-an-interview.yaml' with { type: 'file' }
+import _a394 from '../../../src/templates/fillout/config/forms/offer-acceptance.yaml' with { type: 'file' }
+import _a395 from '../../../src/templates/fillout/config/forms/reference.yaml' with { type: 'file' }
+import _a396 from '../../../src/templates/fillout/config/forms/staff-referral.yaml' with { type: 'file' }
+import _a397 from '../../../src/templates/fillout/config/forms/summer-2026.yaml' with { type: 'file' }
+import _a398 from '../../../src/templates/fillout/config/languages.yaml' with { type: 'file' }
+import _a399 from '../../../src/templates/fillout/config/pages/_application_responses-record.yaml' with { type: 'file' }
+import _a400 from '../../../src/templates/fillout/config/pages/_candidates-record.yaml' with { type: 'file' }
+import _a401 from '../../../src/templates/fillout/config/pages/_offer_acceptance_responses-record.yaml' with { type: 'file' }
+import _a402 from '../../../src/templates/fillout/config/pages/_reference_responses-record.yaml' with { type: 'file' }
+import _a403 from '../../../src/templates/fillout/config/pages/_shell.yaml' with { type: 'file' }
+import _a404 from '../../../src/templates/fillout/config/pages/all-forms.yaml' with { type: 'file' }
+import _a405 from '../../../src/templates/fillout/config/pages/application-responses.yaml' with { type: 'file' }
+import _a406 from '../../../src/templates/fillout/config/pages/candidates-board.yaml' with { type: 'file' }
+import _a407 from '../../../src/templates/fillout/config/pages/candidates.yaml' with { type: 'file' }
+import _a408 from '../../../src/templates/fillout/config/pages/careers.yaml' with { type: 'file' }
+import _a409 from '../../../src/templates/fillout/config/pages/home.yaml' with { type: 'file' }
+import _a410 from '../../../src/templates/fillout/config/pages/interviews.yaml' with { type: 'file' }
+import _a411 from '../../../src/templates/fillout/config/pages/new-hires.yaml' with { type: 'file' }
+import _a412 from '../../../src/templates/fillout/config/pages/offer-acceptance-responses.yaml' with { type: 'file' }
+import _a413 from '../../../src/templates/fillout/config/pages/privacy.yaml' with { type: 'file' }
+import _a414 from '../../../src/templates/fillout/config/pages/quiz-answers.yaml' with { type: 'file' }
+import _a415 from '../../../src/templates/fillout/config/pages/reference-responses.yaml' with { type: 'file' }
+import _a416 from '../../../src/templates/fillout/config/pages/security.yaml' with { type: 'file' }
+import _a417 from '../../../src/templates/fillout/config/pages/sign-in.yaml' with { type: 'file' }
+import _a418 from '../../../src/templates/fillout/config/pages/tasks.yaml' with { type: 'file' }
+import _a419 from '../../../src/templates/fillout/config/pages/two-step.yaml' with { type: 'file' }
+import _a420 from '../../../src/templates/fillout/config/tables/application-responses.yaml' with { type: 'file' }
+import _a421 from '../../../src/templates/fillout/config/tables/barista-quiz-responses.yaml' with { type: 'file' }
+import _a422 from '../../../src/templates/fillout/config/tables/candidates.yaml' with { type: 'file' }
+import _a423 from '../../../src/templates/fillout/config/tables/interviews.yaml' with { type: 'file' }
+import _a424 from '../../../src/templates/fillout/config/tables/offer-acceptance-responses.yaml' with { type: 'file' }
+import _a425 from '../../../src/templates/fillout/config/tables/past-jobs.yaml' with { type: 'file' }
+import _a426 from '../../../src/templates/fillout/config/tables/reference-responses.yaml' with { type: 'file' }
+import _a427 from '../../../src/templates/fillout/config/tables/staff-referrals.yaml' with { type: 'file' }
+import _a428 from '../../../src/templates/fillout/config/tables/tasks.yaml' with { type: 'file' }
+import _a429 from '../../../src/templates/fillout/config/tables/team-members.yaml' with { type: 'file' }
+import _a430 from '../../../src/templates/fillout/library/block/application-responses-toolbar.yaml' with { type: 'file' }
+import _a431 from '../../../src/templates/fillout/library/block/candidates-toolbar.yaml' with { type: 'file' }
+import _a432 from '../../../src/templates/fillout/library/block/offer-acceptance-responses-toolbar.yaml' with { type: 'file' }
+import _a433 from '../../../src/templates/fillout/library/block/reference-responses-toolbar.yaml' with { type: 'file' }
+import _a434 from '../../../src/templates/fillout/public/drinks/cappuccino.avif' with { type: 'file' }
+import _a435 from '../../../src/templates/fillout/public/drinks/espresso.avif' with { type: 'file' }
+import _a436 from '../../../src/templates/fillout/public/drinks/filter.avif' with { type: 'file' }
+import _a437 from '../../../src/templates/fillout/public/drinks/flat-white.avif' with { type: 'file' }
+import _a438 from '../../../src/templates/fillout/public/favicon.svg' with { type: 'file' }
+import _a439 from '../../../src/templates/fillout/public/harbor-logo.svg' with { type: 'file' }
+import _a440 from '../../../src/templates/fillout/public/share/application.png' with { type: 'file' }
+import _a441 from '../../../src/templates/fillout/seed/application_responses.yaml' with { type: 'file' }
+import _a442 from '../../../src/templates/fillout/seed/candidates.yaml' with { type: 'file' }
+import _a443 from '../../../src/templates/fillout/seed/interviews.yaml' with { type: 'file' }
+import _a444 from '../../../src/templates/fillout/seed/offer_acceptance_responses.yaml' with { type: 'file' }
+import _a445 from '../../../src/templates/fillout/seed/reference_responses.yaml' with { type: 'file' }
+import _a446 from '../../../src/templates/fillout/seed/tasks.yaml' with { type: 'file' }
+import _a447 from '../../../src/templates/fillout/seed/team_members.yaml' with { type: 'file' }
+import _a448 from '../../../src/templates/fillout/seed/users.yaml' with { type: 'file' }
+import _a449 from '../../../src/templates/fillout/template.yaml' with { type: 'file' }
+import _a450 from '../../../src/templates/google-forms/app.yaml' with { type: 'file' }
+import _a451 from '../../../src/templates/google-forms/config/agents/registrations-assistant.yaml' with { type: 'file' }
+import _a452 from '../../../src/templates/google-forms/config/auth.yaml' with { type: 'file' }
+import _a453 from '../../../src/templates/google-forms/config/automations/notify-lead.yaml' with { type: 'file' }
+import _a454 from '../../../src/templates/google-forms/config/automations/send-confirmation.yaml' with { type: 'file' }
+import _a455 from '../../../src/templates/google-forms/config/automations/send-reminders.yaml' with { type: 'file' }
+import _a456 from '../../../src/templates/google-forms/config/automations/waitlist-when-full.yaml' with { type: 'file' }
+import _a457 from '../../../src/templates/google-forms/config/design.yaml' with { type: 'file' }
+import _a458 from '../../../src/templates/google-forms/config/forms/members-evening.yaml' with { type: 'file' }
+import _a459 from '../../../src/templates/google-forms/config/forms/safety-check.yaml' with { type: 'file' }
+import _a460 from '../../../src/templates/google-forms/config/forms/workshop-registration.yaml' with { type: 'file' }
+import _a461 from '../../../src/templates/google-forms/config/pages/_shell.yaml' with { type: 'file' }
+import _a462 from '../../../src/templates/google-forms/config/pages/_workshop_registration_responses-record.yaml' with { type: 'file' }
+import _a463 from '../../../src/templates/google-forms/config/pages/_workshops-record.yaml' with { type: 'file' }
+import _a464 from '../../../src/templates/google-forms/config/pages/assistant.yaml' with { type: 'file' }
+import _a465 from '../../../src/templates/google-forms/config/pages/home.yaml' with { type: 'file' }
+import _a466 from '../../../src/templates/google-forms/config/pages/members-evening.yaml' with { type: 'file' }
+import _a467 from '../../../src/templates/google-forms/config/pages/safety-checks.yaml' with { type: 'file' }
+import _a468 from '../../../src/templates/google-forms/config/pages/sign-in.yaml' with { type: 'file' }
+import _a469 from '../../../src/templates/google-forms/config/pages/workshop-registration-responses.yaml' with { type: 'file' }
+import _a470 from '../../../src/templates/google-forms/config/pages/workshops-calendar.yaml' with { type: 'file' }
+import _a471 from '../../../src/templates/google-forms/config/pages/workshops.yaml' with { type: 'file' }
+import _a472 from '../../../src/templates/google-forms/config/tables/members-evening-responses.yaml' with { type: 'file' }
+import _a473 from '../../../src/templates/google-forms/config/tables/safety-checks.yaml' with { type: 'file' }
+import _a474 from '../../../src/templates/google-forms/config/tables/workshop-registration-responses.yaml' with { type: 'file' }
+import _a475 from '../../../src/templates/google-forms/config/tables/workshops.yaml' with { type: 'file' }
+import _a476 from '../../../src/templates/google-forms/library/block/workshop-registration-responses-toolbar.yaml' with { type: 'file' }
+import _a477 from '../../../src/templates/google-forms/library/block/workshops-toolbar.yaml' with { type: 'file' }
+import _a478 from '../../../src/templates/google-forms/public/electronics-kit.avif' with { type: 'file' }
+import _a479 from '../../../src/templates/google-forms/public/favicon.svg' with { type: 'file' }
+import _a480 from '../../../src/templates/google-forms/public/workbench.avif' with { type: 'file' }
+import _a481 from '../../../src/templates/google-forms/seed/safety_checks.yaml' with { type: 'file' }
+import _a482 from '../../../src/templates/google-forms/seed/users.yaml' with { type: 'file' }
+import _a483 from '../../../src/templates/google-forms/seed/workshop_registration_responses.yaml' with { type: 'file' }
+import _a484 from '../../../src/templates/google-forms/seed/workshops.yaml' with { type: 'file' }
+import _a485 from '../../../src/templates/google-forms/template.yaml' with { type: 'file' }
+import _a486 from '../../../src/templates/google-sheets/app.yaml' with { type: 'file' }
+import _a487 from '../../../src/templates/google-sheets/config/agents/spending-assistant.yaml' with { type: 'file' }
+import _a488 from '../../../src/templates/google-sheets/config/auth.yaml' with { type: 'file' }
+import _a489 from '../../../src/templates/google-sheets/config/automations/close-the-month.yaml' with { type: 'file' }
+import _a490 from '../../../src/templates/google-sheets/config/automations/expense-reference.yaml' with { type: 'file' }
+import _a491 from '../../../src/templates/google-sheets/config/automations/expense-status.yaml' with { type: 'file' }
+import _a492 from '../../../src/templates/google-sheets/config/automations/expense-submitted.yaml' with { type: 'file' }
+import _a493 from '../../../src/templates/google-sheets/config/automations/nightly-reset.yaml' with { type: 'file' }
+import _a494 from '../../../src/templates/google-sheets/config/automations/read-an-invoice.yaml' with { type: 'file' }
+import _a495 from '../../../src/templates/google-sheets/config/design.yaml' with { type: 'file' }
+import _a496 from '../../../src/templates/google-sheets/config/forms/submit-expense.yaml' with { type: 'file' }
+import _a497 from '../../../src/templates/google-sheets/config/pages/_budgets-record.yaml' with { type: 'file' }
+import _a498 from '../../../src/templates/google-sheets/config/pages/_expenses-record.yaml' with { type: 'file' }
+import _a499 from '../../../src/templates/google-sheets/config/pages/_shell.yaml' with { type: 'file' }
+import _a500 from '../../../src/templates/google-sheets/config/pages/account.yaml' with { type: 'file' }
+import _a501 from '../../../src/templates/google-sheets/config/pages/assistant.yaml' with { type: 'file' }
+import _a502 from '../../../src/templates/google-sheets/config/pages/budgets.yaml' with { type: 'file' }
+import _a503 from '../../../src/templates/google-sheets/config/pages/expense-history.yaml' with { type: 'file' }
+import _a504 from '../../../src/templates/google-sheets/config/pages/expenses.yaml' with { type: 'file' }
+import _a505 from '../../../src/templates/google-sheets/config/pages/home.yaml' with { type: 'file' }
+import _a506 from '../../../src/templates/google-sheets/config/pages/shared-spend.yaml' with { type: 'file' }
+import _a507 from '../../../src/templates/google-sheets/config/pages/sign-in.yaml' with { type: 'file' }
+import _a508 from '../../../src/templates/google-sheets/config/pages/submit-expense.yaml' with { type: 'file' }
+import _a509 from '../../../src/templates/google-sheets/config/pages/trash.yaml' with { type: 'file' }
+import _a510 from '../../../src/templates/google-sheets/config/pages/two-step.yaml' with { type: 'file' }
+import _a511 from '../../../src/templates/google-sheets/config/pages/workbook.yaml' with { type: 'file' }
+import _a512 from '../../../src/templates/google-sheets/config/pages/workbooks.yaml' with { type: 'file' }
+import _a513 from '../../../src/templates/google-sheets/config/tables/budgets.yaml' with { type: 'file' }
+import _a514 from '../../../src/templates/google-sheets/config/tables/expenses.yaml' with { type: 'file' }
+import _a515 from '../../../src/templates/google-sheets/config/tables/workbooks.yaml' with { type: 'file' }
+import _a516 from '../../../src/templates/google-sheets/import/budget-lines-2027.xlsx' with { type: 'file' }
+import _a517 from '../../../src/templates/google-sheets/library/block/budgets-toolbar.yaml' with { type: 'file' }
+import _a518 from '../../../src/templates/google-sheets/library/block/expenses-toolbar.yaml' with { type: 'file' }
+import _a519 from '../../../src/templates/google-sheets/library/block/two-step.yaml' with { type: 'file' }
+import _a520 from '../../../src/templates/google-sheets/public/favicon.svg' with { type: 'file' }
+import _a521 from '../../../src/templates/google-sheets/seed/budgets.yaml' with { type: 'file' }
+import _a522 from '../../../src/templates/google-sheets/seed/expenses.yaml' with { type: 'file' }
+import _a523 from '../../../src/templates/google-sheets/seed/users.yaml' with { type: 'file' }
+import _a524 from '../../../src/templates/google-sheets/seed/workbooks.yaml' with { type: 'file' }
+import _a525 from '../../../src/templates/google-sheets/template.yaml' with { type: 'file' }
+import _a526 from '../../../src/templates/hello-world/app.yaml' with { type: 'file' }
+import _a527 from '../../../src/templates/hello-world/public/.gitkeep' with { type: 'file' }
+import _a528 from '../../../src/templates/hello-world/public/favicon.svg' with { type: 'file' }
+import _a529 from '../../../src/templates/hello-world/template.yaml' with { type: 'file' }
+import _a530 from '../../../src/templates/jotform/app.yaml' with { type: 'file' }
+import _a531 from '../../../src/templates/jotform/config/agents/front-desk.yaml' with { type: 'file' }
+import _a532 from '../../../src/templates/jotform/config/agents/intake-assistant.yaml' with { type: 'file' }
+import _a533 from '../../../src/templates/jotform/config/auth.yaml' with { type: 'file' }
+import _a534 from '../../../src/templates/jotform/config/automations/decide-urgent-intakes.yaml' with { type: 'file' }
+import _a535 from '../../../src/templates/jotform/config/automations/flag-urgent-intakes.yaml' with { type: 'file' }
+import _a536 from '../../../src/templates/jotform/config/automations/name-the-visit.yaml' with { type: 'file' }
+import _a537 from '../../../src/templates/jotform/config/automations/notify-the-clinic.yaml' with { type: 'file' }
+import _a538 from '../../../src/templates/jotform/config/automations/post-the-intake.yaml' with { type: 'file' }
+import _a539 from '../../../src/templates/jotform/config/automations/remind-visit.yaml' with { type: 'file' }
+import _a540 from '../../../src/templates/jotform/config/automations/reply-to-patient.yaml' with { type: 'file' }
+import _a541 from '../../../src/templates/jotform/config/automations/save-the-intake.yaml' with { type: 'file' }
+import _a542 from '../../../src/templates/jotform/config/automations/send-privacy-notice.yaml' with { type: 'file' }
+import _a543 from '../../../src/templates/jotform/config/automations/stamp-room-check.yaml' with { type: 'file' }
+import _a544 from '../../../src/templates/jotform/config/automations/sync-team-groups.yaml' with { type: 'file' }
+import _a545 from '../../../src/templates/jotform/config/automations/tell-the-manager.yaml' with { type: 'file' }
+import _a546 from '../../../src/templates/jotform/config/automations/visit-summary.yaml' with { type: 'file' }
+import _a547 from '../../../src/templates/jotform/config/automations/welcome-approved-patient.yaml' with { type: 'file' }
+import _a548 from '../../../src/templates/jotform/config/design.yaml' with { type: 'file' }
+import _a549 from '../../../src/templates/jotform/config/forms/book-a-visit.yaml' with { type: 'file' }
+import _a550 from '../../../src/templates/jotform/config/forms/follow-up.yaml' with { type: 'file' }
+import _a551 from '../../../src/templates/jotform/config/forms/gp-referral.yaml' with { type: 'file' }
+import _a552 from '../../../src/templates/jotform/config/forms/incident-report.yaml' with { type: 'file' }
+import _a553 from '../../../src/templates/jotform/config/forms/patient-intake.yaml' with { type: 'file' }
+import _a554 from '../../../src/templates/jotform/config/forms/quick-intake.yaml' with { type: 'file' }
+import _a555 from '../../../src/templates/jotform/config/forms/room-safety-check.yaml' with { type: 'file' }
+import _a556 from '../../../src/templates/jotform/config/forms/summer-sports-2027.yaml' with { type: 'file' }
+import _a557 from '../../../src/templates/jotform/config/forms/winter-sports-2026.yaml' with { type: 'file' }
+import _a558 from '../../../src/templates/jotform/config/languages.yaml' with { type: 'file' }
+import _a559 from '../../../src/templates/jotform/config/pages/_appointments-frontdesk.yaml' with { type: 'file' }
+import _a560 from '../../../src/templates/jotform/config/pages/_appointments-record.yaml' with { type: 'file' }
+import _a561 from '../../../src/templates/jotform/config/pages/_patient_intake_responses-edit.yaml' with { type: 'file' }
+import _a562 from '../../../src/templates/jotform/config/pages/_patient_intake_responses-frontdesk.yaml' with { type: 'file' }
+import _a563 from '../../../src/templates/jotform/config/pages/_patient_intake_responses-record.yaml' with { type: 'file' }
+import _a564 from '../../../src/templates/jotform/config/pages/_shell.yaml' with { type: 'file' }
+import _a565 from '../../../src/templates/jotform/config/pages/account.yaml' with { type: 'file' }
+import _a566 from '../../../src/templates/jotform/config/pages/all-forms.yaml' with { type: 'file' }
+import _a567 from '../../../src/templates/jotform/config/pages/appointments-calendar.yaml' with { type: 'file' }
+import _a568 from '../../../src/templates/jotform/config/pages/appointments.yaml' with { type: 'file' }
+import _a569 from '../../../src/templates/jotform/config/pages/ask.yaml' with { type: 'file' }
+import _a570 from '../../../src/templates/jotform/config/pages/assistant.yaml' with { type: 'file' }
+import _a571 from '../../../src/templates/jotform/config/pages/board.yaml' with { type: 'file' }
+import _a572 from '../../../src/templates/jotform/config/pages/call-backs.yaml' with { type: 'file' }
+import _a573 from '../../../src/templates/jotform/config/pages/consent-signing.yaml' with { type: 'file' }
+import _a574 from '../../../src/templates/jotform/config/pages/follow-ups.yaml' with { type: 'file' }
+import _a575 from '../../../src/templates/jotform/config/pages/home.yaml' with { type: 'file' }
+import _a576 from '../../../src/templates/jotform/config/pages/intake.yaml' with { type: 'file' }
+import _a577 from '../../../src/templates/jotform/config/pages/patient-intake-responses.yaml' with { type: 'file' }
+import _a578 from '../../../src/templates/jotform/config/pages/physiotherapy.yaml' with { type: 'file' }
+import _a579 from '../../../src/templates/jotform/config/pages/privacy-signing.yaml' with { type: 'file' }
+import _a580 from '../../../src/templates/jotform/config/pages/privacy.yaml' with { type: 'file' }
+import _a581 from '../../../src/templates/jotform/config/pages/review.yaml' with { type: 'file' }
+import _a582 from '../../../src/templates/jotform/config/pages/room-check.yaml' with { type: 'file' }
+import _a583 from '../../../src/templates/jotform/config/pages/sign-in.yaml' with { type: 'file' }
+import _a584 from '../../../src/templates/jotform/config/pages/two-step.yaml' with { type: 'file' }
+import _a585 from '../../../src/templates/jotform/config/pages/usage.yaml' with { type: 'file' }
+import _a586 from '../../../src/templates/jotform/config/signatures/privacy-notice.yaml' with { type: 'file' }
+import _a587 from '../../../src/templates/jotform/config/signatures/treatment-consent.yaml' with { type: 'file' }
+import _a588 from '../../../src/templates/jotform/config/tables/appointments.yaml' with { type: 'file' }
+import _a589 from '../../../src/templates/jotform/config/tables/assignments.yaml' with { type: 'file' }
+import _a590 from '../../../src/templates/jotform/config/tables/emergency-contacts.yaml' with { type: 'file' }
+import _a591 from '../../../src/templates/jotform/config/tables/incident-reports.yaml' with { type: 'file' }
+import _a592 from '../../../src/templates/jotform/config/tables/patient-intake-responses.yaml' with { type: 'file' }
+import _a593 from '../../../src/templates/jotform/config/tables/quick-intake-responses.yaml' with { type: 'file' }
+import _a594 from '../../../src/templates/jotform/config/tables/room-checks.yaml' with { type: 'file' }
+import _a595 from '../../../src/templates/jotform/config/tables/sports-clinic-signups.yaml' with { type: 'file' }
+import _a596 from '../../../src/templates/jotform/config/tables/tasks.yaml' with { type: 'file' }
+import _a597 from '../../../src/templates/jotform/config/tables/team-members.yaml' with { type: 'file' }
+import _a598 from '../../../src/templates/jotform/library/block/appointments-toolbar.yaml' with { type: 'file' }
+import _a599 from '../../../src/templates/jotform/library/block/patient-intake-responses-toolbar.yaml' with { type: 'file' }
+import _a600 from '../../../src/templates/jotform/public/brightwell-logo.svg' with { type: 'file' }
+import _a601 from '../../../src/templates/jotform/public/brightwell-mark.svg' with { type: 'file' }
+import _a602 from '../../../src/templates/jotform/public/favicon.svg' with { type: 'file' }
+import _a603 from '../../../src/templates/jotform/seed/appointments.yaml' with { type: 'file' }
+import _a604 from '../../../src/templates/jotform/seed/assets/treatment-consent-sample.pdf' with { type: 'file' }
+import _a605 from '../../../src/templates/jotform/seed/assignments.yaml' with { type: 'file' }
+import _a606 from '../../../src/templates/jotform/seed/emergency_contacts.yaml' with { type: 'file' }
+import _a607 from '../../../src/templates/jotform/seed/incident_reports.yaml' with { type: 'file' }
+import _a608 from '../../../src/templates/jotform/seed/patient_intake_responses.yaml' with { type: 'file' }
+import _a609 from '../../../src/templates/jotform/seed/quick_intake_responses.yaml' with { type: 'file' }
+import _a610 from '../../../src/templates/jotform/seed/room_checks.yaml' with { type: 'file' }
+import _a611 from '../../../src/templates/jotform/seed/sports_clinic_signups.yaml' with { type: 'file' }
+import _a612 from '../../../src/templates/jotform/seed/tasks.yaml' with { type: 'file' }
+import _a613 from '../../../src/templates/jotform/seed/team_members.yaml' with { type: 'file' }
+import _a614 from '../../../src/templates/jotform/seed/users.yaml' with { type: 'file' }
+import _a615 from '../../../src/templates/jotform/template.yaml' with { type: 'file' }
+import _a616 from '../../../src/templates/make/app.yaml' with { type: 'file' }
+import _a617 from '../../../src/templates/make/config/agents/support-assistant.yaml' with { type: 'file' }
+import _a618 from '../../../src/templates/make/config/auth.yaml' with { type: 'file' }
+import _a619 from '../../../src/templates/make/config/automations/housekeeping/export-requests.yaml' with { type: 'file' }
+import _a620 from '../../../src/templates/make/config/automations/housekeeping/log-failure.yaml' with { type: 'file' }
+import _a621 from '../../../src/templates/make/config/automations/parcels/chase-parcel.yaml' with { type: 'file' }
+import _a622 from '../../../src/templates/make/config/automations/parcels/check-disruptions.yaml' with { type: 'file' }
+import _a623 from '../../../src/templates/make/config/automations/parcels/redeliver-parcel.yaml' with { type: 'file' }
+import _a624 from '../../../src/templates/make/config/automations/parcels/watch-carrier.yaml' with { type: 'file' }
+import _a625 from '../../../src/templates/make/config/automations/support/complete-request.yaml' with { type: 'file' }
+import _a626 from '../../../src/templates/make/config/automations/support/route-request.yaml' with { type: 'file' }
+import _a627 from '../../../src/templates/make/config/automations/support/suggest-category.yaml' with { type: 'file' }
+import _a628 from '../../../src/templates/make/config/automations/support/urgent-to-chat.yaml' with { type: 'file' }
+import _a629 from '../../../src/templates/make/config/automations/support/write-parcels.yaml' with { type: 'file' }
+import _a630 from '../../../src/templates/make/config/connections/carrier.yaml' with { type: 'file' }
+import _a631 from '../../../src/templates/make/config/connections/depot-api.yaml' with { type: 'file' }
+import _a632 from '../../../src/templates/make/config/connections/depot-dover.yaml' with { type: 'file' }
+import _a633 from '../../../src/templates/make/config/design.yaml' with { type: 'file' }
+import _a634 from '../../../src/templates/make/config/pages/_account-keys.yaml' with { type: 'file' }
+import _a635 from '../../../src/templates/make/config/pages/_customers-record.yaml' with { type: 'file' }
+import _a636 from '../../../src/templates/make/config/pages/_disruptions-record.yaml' with { type: 'file' }
+import _a637 from '../../../src/templates/make/config/pages/_exports-record.yaml' with { type: 'file' }
+import _a638 from '../../../src/templates/make/config/pages/_failures-record.yaml' with { type: 'file' }
+import _a639 from '../../../src/templates/make/config/pages/_follow-ups-record.yaml' with { type: 'file' }
+import _a640 from '../../../src/templates/make/config/pages/_parcels-depot-record.yaml' with { type: 'file' }
+import _a641 from '../../../src/templates/make/config/pages/_parcels-record.yaml' with { type: 'file' }
+import _a642 from '../../../src/templates/make/config/pages/_requests-record.yaml' with { type: 'file' }
+import _a643 from '../../../src/templates/make/config/pages/_shell-account.yaml' with { type: 'file' }
+import _a644 from '../../../src/templates/make/config/pages/_shell-name.yaml' with { type: 'file' }
+import _a645 from '../../../src/templates/make/config/pages/_shell-sign-out.yaml' with { type: 'file' }
+import _a646 from '../../../src/templates/make/config/pages/_shell.yaml' with { type: 'file' }
+import _a647 from '../../../src/templates/make/config/pages/account.yaml' with { type: 'file' }
+import _a648 from '../../../src/templates/make/config/pages/assistant.yaml' with { type: 'file' }
+import _a649 from '../../../src/templates/make/config/pages/choose-password.yaml' with { type: 'file' }
+import _a650 from '../../../src/templates/make/config/pages/customers.yaml' with { type: 'file' }
+import _a651 from '../../../src/templates/make/config/pages/disruptions.yaml' with { type: 'file' }
+import _a652 from '../../../src/templates/make/config/pages/exports.yaml' with { type: 'file' }
+import _a653 from '../../../src/templates/make/config/pages/failures.yaml' with { type: 'file' }
+import _a654 from '../../../src/templates/make/config/pages/follow-ups.yaml' with { type: 'file' }
+import _a655 from '../../../src/templates/make/config/pages/forgot-password.yaml' with { type: 'file' }
+import _a656 from '../../../src/templates/make/config/pages/home.yaml' with { type: 'file' }
+import _a657 from '../../../src/templates/make/config/pages/join.yaml' with { type: 'file' }
+import _a658 from '../../../src/templates/make/config/pages/parcels.yaml' with { type: 'file' }
+import _a659 from '../../../src/templates/make/config/pages/requests-by-route.yaml' with { type: 'file' }
+import _a660 from '../../../src/templates/make/config/pages/requests.yaml' with { type: 'file' }
+import _a661 from '../../../src/templates/make/config/pages/runs.yaml' with { type: 'file' }
+import _a662 from '../../../src/templates/make/config/pages/sign-in.yaml' with { type: 'file' }
+import _a663 from '../../../src/templates/make/config/pages/two-step.yaml' with { type: 'file' }
+import _a664 from '../../../src/templates/make/config/pages/workflows.yaml' with { type: 'file' }
+import _a665 from '../../../src/templates/make/config/tables/customers.yaml' with { type: 'file' }
+import _a666 from '../../../src/templates/make/config/tables/disruptions.yaml' with { type: 'file' }
+import _a667 from '../../../src/templates/make/config/tables/exports.yaml' with { type: 'file' }
+import _a668 from '../../../src/templates/make/config/tables/failures.yaml' with { type: 'file' }
+import _a669 from '../../../src/templates/make/config/tables/follow-ups.yaml' with { type: 'file' }
+import _a670 from '../../../src/templates/make/config/tables/parcels.yaml' with { type: 'file' }
+import _a671 from '../../../src/templates/make/config/tables/requests.yaml' with { type: 'file' }
+import _a672 from '../../../src/templates/make/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a673 from '../../../src/templates/make/library/block/customers-toolbar.yaml' with { type: 'file' }
+import _a674 from '../../../src/templates/make/library/block/failures-toolbar.yaml' with { type: 'file' }
+import _a675 from '../../../src/templates/make/library/block/parcels-toolbar.yaml' with { type: 'file' }
+import _a676 from '../../../src/templates/make/library/block/requests-toolbar.yaml' with { type: 'file' }
+import _a677 from '../../../src/templates/make/public/favicon.svg' with { type: 'file' }
+import _a678 from '../../../src/templates/make/seed/customers.yaml' with { type: 'file' }
+import _a679 from '../../../src/templates/make/seed/disruptions.yaml' with { type: 'file' }
+import _a680 from '../../../src/templates/make/seed/failures.yaml' with { type: 'file' }
+import _a681 from '../../../src/templates/make/seed/follow_ups.yaml' with { type: 'file' }
+import _a682 from '../../../src/templates/make/seed/parcels.yaml' with { type: 'file' }
+import _a683 from '../../../src/templates/make/seed/requests.yaml' with { type: 'file' }
+import _a684 from '../../../src/templates/make/seed/users.yaml' with { type: 'file' }
+import _a685 from '../../../src/templates/make/template.yaml' with { type: 'file' }
+import _a686 from '../../../src/templates/microsoft-forms/app.yaml' with { type: 'file' }
+import _a687 from '../../../src/templates/microsoft-forms/config/agents/desk-insights.yaml' with { type: 'file' }
+import _a688 from '../../../src/templates/microsoft-forms/config/auth.yaml' with { type: 'file' }
+import _a689 from '../../../src/templates/microsoft-forms/config/automations/count-time-off-days.yaml' with { type: 'file' }
+import _a690 from '../../../src/templates/microsoft-forms/config/automations/date-equipment-decision.yaml' with { type: 'file' }
+import _a691 from '../../../src/templates/microsoft-forms/config/automations/date-time-off-decision.yaml' with { type: 'file' }
+import _a692 from '../../../src/templates/microsoft-forms/config/automations/draft-explanations.yaml' with { type: 'file' }
+import _a693 from '../../../src/templates/microsoft-forms/config/automations/equipment-receipt.yaml' with { type: 'file' }
+import _a694 from '../../../src/templates/microsoft-forms/config/automations/notify-manager.yaml' with { type: 'file' }
+import _a695 from '../../../src/templates/microsoft-forms/config/automations/send-lunch-poll.yaml' with { type: 'file' }
+import _a696 from '../../../src/templates/microsoft-forms/config/automations/tell-why-declined.yaml' with { type: 'file' }
+import _a697 from '../../../src/templates/microsoft-forms/config/design.yaml' with { type: 'file' }
+import _a698 from '../../../src/templates/microsoft-forms/config/forms/equipment.yaml' with { type: 'file' }
+import _a699 from '../../../src/templates/microsoft-forms/config/forms/onboarding-check.yaml' with { type: 'file' }
+import _a700 from '../../../src/templates/microsoft-forms/config/forms/security-practice.yaml' with { type: 'file' }
+import _a701 from '../../../src/templates/microsoft-forms/config/forms/security-refresher.yaml' with { type: 'file' }
+import _a702 from '../../../src/templates/microsoft-forms/config/forms/staff-survey.yaml' with { type: 'file' }
+import _a703 from '../../../src/templates/microsoft-forms/config/forms/team-lunch.yaml' with { type: 'file' }
+import _a704 from '../../../src/templates/microsoft-forms/config/forms/time-off.yaml' with { type: 'file' }
+import _a705 from '../../../src/templates/microsoft-forms/config/languages.yaml' with { type: 'file' }
+import _a706 from '../../../src/templates/microsoft-forms/config/pages/_equipment_responses-record.yaml' with { type: 'file' }
+import _a707 from '../../../src/templates/microsoft-forms/config/pages/_onboarding_check_responses-record.yaml' with { type: 'file' }
+import _a708 from '../../../src/templates/microsoft-forms/config/pages/_shell.yaml' with { type: 'file' }
+import _a709 from '../../../src/templates/microsoft-forms/config/pages/_time_off_responses-record.yaml' with { type: 'file' }
+import _a710 from '../../../src/templates/microsoft-forms/config/pages/approvals.yaml' with { type: 'file' }
+import _a711 from '../../../src/templates/microsoft-forms/config/pages/ask-equipment.yaml' with { type: 'file' }
+import _a712 from '../../../src/templates/microsoft-forms/config/pages/ask-onboarding-check.yaml' with { type: 'file' }
+import _a713 from '../../../src/templates/microsoft-forms/config/pages/ask-time-off.yaml' with { type: 'file' }
+import _a714 from '../../../src/templates/microsoft-forms/config/pages/equipment-responses.yaml' with { type: 'file' }
+import _a715 from '../../../src/templates/microsoft-forms/config/pages/forms.yaml' with { type: 'file' }
+import _a716 from '../../../src/templates/microsoft-forms/config/pages/home.yaml' with { type: 'file' }
+import _a717 from '../../../src/templates/microsoft-forms/config/pages/my-requests.yaml' with { type: 'file' }
+import _a718 from '../../../src/templates/microsoft-forms/config/pages/onboarding-check-responses.yaml' with { type: 'file' }
+import _a719 from '../../../src/templates/microsoft-forms/config/pages/responses.yaml' with { type: 'file' }
+import _a720 from '../../../src/templates/microsoft-forms/config/pages/sign-in.yaml' with { type: 'file' }
+import _a721 from '../../../src/templates/microsoft-forms/config/pages/time-off-responses.yaml' with { type: 'file' }
+import _a722 from '../../../src/templates/microsoft-forms/config/tables/equipment-responses.yaml' with { type: 'file' }
+import _a723 from '../../../src/templates/microsoft-forms/config/tables/onboarding-check-explanations.yaml' with { type: 'file' }
+import _a724 from '../../../src/templates/microsoft-forms/config/tables/onboarding-check-responses.yaml' with { type: 'file' }
+import _a725 from '../../../src/templates/microsoft-forms/config/tables/security-refresher-responses.yaml' with { type: 'file' }
+import _a726 from '../../../src/templates/microsoft-forms/config/tables/staff-survey-responses.yaml' with { type: 'file' }
+import _a727 from '../../../src/templates/microsoft-forms/config/tables/team-lunch-responses.yaml' with { type: 'file' }
+import _a728 from '../../../src/templates/microsoft-forms/config/tables/time-off-responses.yaml' with { type: 'file' }
+import _a729 from '../../../src/templates/microsoft-forms/library/block/equipment-responses-toolbar.yaml' with { type: 'file' }
+import _a730 from '../../../src/templates/microsoft-forms/library/block/onboarding-check-responses-toolbar.yaml' with { type: 'file' }
+import _a731 from '../../../src/templates/microsoft-forms/library/block/time-off-responses-toolbar.yaml' with { type: 'file' }
+import _a732 from '../../../src/templates/microsoft-forms/public/favicon.svg' with { type: 'file' }
+import _a733 from '../../../src/templates/microsoft-forms/public/media/equipment-request.en.vtt' with { type: 'file' }
+import _a734 from '../../../src/templates/microsoft-forms/seed/equipment_responses.yaml' with { type: 'file' }
+import _a735 from '../../../src/templates/microsoft-forms/seed/onboarding_check_explanations.yaml' with { type: 'file' }
+import _a736 from '../../../src/templates/microsoft-forms/seed/onboarding_check_responses.yaml' with { type: 'file' }
+import _a737 from '../../../src/templates/microsoft-forms/seed/security_refresher_responses.yaml' with { type: 'file' }
+import _a738 from '../../../src/templates/microsoft-forms/seed/staff_survey_responses.yaml' with { type: 'file' }
+import _a739 from '../../../src/templates/microsoft-forms/seed/time_off_responses.yaml' with { type: 'file' }
+import _a740 from '../../../src/templates/microsoft-forms/seed/users.yaml' with { type: 'file' }
+import _a741 from '../../../src/templates/microsoft-forms/template.yaml' with { type: 'file' }
+import _a742 from '../../../src/templates/n8n/app.yaml' with { type: 'file' }
+import _a743 from '../../../src/templates/n8n/config/agents/lead-assistant.yaml' with { type: 'file' }
+import _a744 from '../../../src/templates/n8n/config/auth.yaml' with { type: 'file' }
+import _a745 from '../../../src/templates/n8n/config/automations/housekeeping/failure-to-chat.yaml' with { type: 'file' }
+import _a746 from '../../../src/templates/n8n/config/automations/housekeeping/log-failure.yaml' with { type: 'file' }
+import _a747 from '../../../src/templates/n8n/config/automations/housekeeping/weekly-digest.yaml' with { type: 'file' }
+import _a748 from '../../../src/templates/n8n/config/automations/leads/book-discovery-call.yaml' with { type: 'file' }
+import _a749 from '../../../src/templates/n8n/config/automations/leads/capture-lead.yaml' with { type: 'file' }
+import _a750 from '../../../src/templates/n8n/config/automations/leads/claim-reminder.yaml' with { type: 'file' }
+import _a751 from '../../../src/templates/n8n/config/automations/leads/complete-lead.yaml' with { type: 'file' }
+import _a752 from '../../../src/templates/n8n/config/automations/leads/open-project-folders.yaml' with { type: 'file' }
+import _a753 from '../../../src/templates/n8n/config/automations/leads/poll-bookings.yaml' with { type: 'file' }
+import _a754 from '../../../src/templates/n8n/config/automations/leads/push-to-crm.yaml' with { type: 'file' }
+import _a755 from '../../../src/templates/n8n/config/automations/leads/qualify-lead.yaml' with { type: 'file' }
+import _a756 from '../../../src/templates/n8n/config/automations/leads/rescore-lead.yaml' with { type: 'file' }
+import _a757 from '../../../src/templates/n8n/config/connections/google-calendar.yaml' with { type: 'file' }
+import _a758 from '../../../src/templates/n8n/config/connections/studio-crm.yaml' with { type: 'file' }
+import _a759 from '../../../src/templates/n8n/config/connections/studio-files.yaml' with { type: 'file' }
+import _a760 from '../../../src/templates/n8n/config/design.yaml' with { type: 'file' }
+import _a761 from '../../../src/templates/n8n/config/forms/enquiry.yaml' with { type: 'file' }
+import _a762 from '../../../src/templates/n8n/config/pages/_failures-record.yaml' with { type: 'file' }
+import _a763 from '../../../src/templates/n8n/config/pages/_leads-record.yaml' with { type: 'file' }
+import _a764 from '../../../src/templates/n8n/config/pages/_shell-account.yaml' with { type: 'file' }
+import _a765 from '../../../src/templates/n8n/config/pages/_shell-name.yaml' with { type: 'file' }
+import _a766 from '../../../src/templates/n8n/config/pages/_shell-sign-out.yaml' with { type: 'file' }
+import _a767 from '../../../src/templates/n8n/config/pages/_shell.yaml' with { type: 'file' }
+import _a768 from '../../../src/templates/n8n/config/pages/_tasks-record.yaml' with { type: 'file' }
+import _a769 from '../../../src/templates/n8n/config/pages/account.yaml' with { type: 'file' }
+import _a770 from '../../../src/templates/n8n/config/pages/approvals.yaml' with { type: 'file' }
+import _a771 from '../../../src/templates/n8n/config/pages/assistant.yaml' with { type: 'file' }
+import _a772 from '../../../src/templates/n8n/config/pages/failures.yaml' with { type: 'file' }
+import _a773 from '../../../src/templates/n8n/config/pages/home.yaml' with { type: 'file' }
+import _a774 from '../../../src/templates/n8n/config/pages/leads-board.yaml' with { type: 'file' }
+import _a775 from '../../../src/templates/n8n/config/pages/leads.yaml' with { type: 'file' }
+import _a776 from '../../../src/templates/n8n/config/pages/runs.yaml' with { type: 'file' }
+import _a777 from '../../../src/templates/n8n/config/pages/sign-in.yaml' with { type: 'file' }
+import _a778 from '../../../src/templates/n8n/config/pages/tasks.yaml' with { type: 'file' }
+import _a779 from '../../../src/templates/n8n/config/pages/two-step.yaml' with { type: 'file' }
+import _a780 from '../../../src/templates/n8n/config/pages/workflows.yaml' with { type: 'file' }
+import _a781 from '../../../src/templates/n8n/config/tables/failures.yaml' with { type: 'file' }
+import _a782 from '../../../src/templates/n8n/config/tables/leads.yaml' with { type: 'file' }
+import _a783 from '../../../src/templates/n8n/config/tables/tasks.yaml' with { type: 'file' }
+import _a784 from '../../../src/templates/n8n/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a785 from '../../../src/templates/n8n/library/block/failures-toolbar.yaml' with { type: 'file' }
+import _a786 from '../../../src/templates/n8n/library/block/leads-toolbar.yaml' with { type: 'file' }
+import _a787 from '../../../src/templates/n8n/library/block/tasks-toolbar.yaml' with { type: 'file' }
+import _a788 from '../../../src/templates/n8n/library/connection/slack.yaml' with { type: 'file' }
+import _a789 from '../../../src/templates/n8n/public/favicon.svg' with { type: 'file' }
+import _a790 from '../../../src/templates/n8n/seed/failures.yaml' with { type: 'file' }
+import _a791 from '../../../src/templates/n8n/seed/leads.yaml' with { type: 'file' }
+import _a792 from '../../../src/templates/n8n/seed/tasks.yaml' with { type: 'file' }
+import _a793 from '../../../src/templates/n8n/seed/users.yaml' with { type: 'file' }
+import _a794 from '../../../src/templates/n8n/template.yaml' with { type: 'file' }
+import _a795 from '../../../src/templates/notion/app.yaml' with { type: 'file' }
+import _a796 from '../../../src/templates/notion/config/agents/weekly-digest.yaml' with { type: 'file' }
+import _a797 from '../../../src/templates/notion/config/agents/workspace.yaml' with { type: 'file' }
+import _a798 from '../../../src/templates/notion/config/auth.yaml' with { type: 'file' }
+import _a799 from '../../../src/templates/notion/config/automations/close-project-tasks.yaml' with { type: 'file' }
+import _a800 from '../../../src/templates/notion/config/automations/hand-over-work.yaml' with { type: 'file' }
+import _a801 from '../../../src/templates/notion/config/automations/kick-off-project.yaml' with { type: 'file' }
+import _a802 from '../../../src/templates/notion/config/automations/mark-done.yaml' with { type: 'file' }
+import _a803 from '../../../src/templates/notion/config/automations/meeting-to-chat.yaml' with { type: 'file' }
+import _a804 from '../../../src/templates/notion/config/automations/nightly-reset.yaml' with { type: 'file' }
+import _a805 from '../../../src/templates/notion/config/automations/notify-assignee.yaml' with { type: 'file' }
+import _a806 from '../../../src/templates/notion/config/automations/notify-mention.yaml' with { type: 'file' }
+import _a807 from '../../../src/templates/notion/config/automations/project-paused.yaml' with { type: 'file' }
+import _a808 from '../../../src/templates/notion/config/automations/project-wrap-up.yaml' with { type: 'file' }
+import _a809 from '../../../src/templates/notion/config/automations/projects-status.yaml' with { type: 'file' }
+import _a810 from '../../../src/templates/notion/config/automations/request-copy.yaml' with { type: 'file' }
+import _a811 from '../../../src/templates/notion/config/automations/roll-over-sprints.yaml' with { type: 'file' }
+import _a812 from '../../../src/templates/notion/config/automations/send-due-reminders.yaml' with { type: 'file' }
+import _a813 from '../../../src/templates/notion/config/automations/stamp-completion.yaml' with { type: 'file' }
+import _a814 from '../../../src/templates/notion/config/automations/task-to-webhook.yaml' with { type: 'file' }
+import _a815 from '../../../src/templates/notion/config/automations/transcribe-recording.yaml' with { type: 'file' }
+import _a816 from '../../../src/templates/notion/config/components/who-to-ask.yaml' with { type: 'file' }
+import _a817 from '../../../src/templates/notion/config/design.yaml' with { type: 'file' }
+import _a818 from '../../../src/templates/notion/config/forms/book-a-design-crit.yaml' with { type: 'file' }
+import _a819 from '../../../src/templates/notion/config/forms/remind-me.yaml' with { type: 'file' }
+import _a820 from '../../../src/templates/notion/config/forms/request.yaml' with { type: 'file' }
+import _a821 from '../../../src/templates/notion/config/pages/_account-keys.yaml' with { type: 'file' }
+import _a822 from '../../../src/templates/notion/config/pages/_meeting_notes-record.yaml' with { type: 'file' }
+import _a823 from '../../../src/templates/notion/config/pages/_projects-record.yaml' with { type: 'file' }
+import _a824 from '../../../src/templates/notion/config/pages/_shell-footer.yaml' with { type: 'file' }
+import _a825 from '../../../src/templates/notion/config/pages/_shell-header-guest.yaml' with { type: 'file' }
+import _a826 from '../../../src/templates/notion/config/pages/_shell-header.yaml' with { type: 'file' }
+import _a827 from '../../../src/templates/notion/config/pages/_shell.yaml' with { type: 'file' }
+import _a828 from '../../../src/templates/notion/config/pages/_tasks-record.yaml' with { type: 'file' }
+import _a829 from '../../../src/templates/notion/config/pages/account.yaml' with { type: 'file' }
+import _a830 from '../../../src/templates/notion/config/pages/ai-connections.yaml' with { type: 'file' }
+import _a831 from '../../../src/templates/notion/config/pages/assistant.yaml' with { type: 'file' }
+import _a832 from '../../../src/templates/notion/config/pages/choose-password.yaml' with { type: 'file' }
+import _a833 from '../../../src/templates/notion/config/pages/connect-ai.yaml' with { type: 'file' }
+import _a834 from '../../../src/templates/notion/config/pages/design-crit.yaml' with { type: 'file' }
+import _a835 from '../../../src/templates/notion/config/pages/embed-rituals-calendar.yaml' with { type: 'file' }
+import _a836 from '../../../src/templates/notion/config/pages/forgot-password.yaml' with { type: 'file' }
+import _a837 from '../../../src/templates/notion/config/pages/handbook.yaml' with { type: 'file' }
+import _a838 from '../../../src/templates/notion/config/pages/home.yaml' with { type: 'file' }
+import _a839 from '../../../src/templates/notion/config/pages/inbox.yaml' with { type: 'file' }
+import _a840 from '../../../src/templates/notion/config/pages/join.yaml' with { type: 'file' }
+import _a841 from '../../../src/templates/notion/config/pages/meetings-calendar.yaml' with { type: 'file' }
+import _a842 from '../../../src/templates/notion/config/pages/meetings-feed.yaml' with { type: 'file' }
+import _a843 from '../../../src/templates/notion/config/pages/meetings-map.yaml' with { type: 'file' }
+import _a844 from '../../../src/templates/notion/config/pages/meetings.yaml' with { type: 'file' }
+import _a845 from '../../../src/templates/notion/config/pages/people.yaml' with { type: 'file' }
+import _a846 from '../../../src/templates/notion/config/pages/project-history.yaml' with { type: 'file' }
+import _a847 from '../../../src/templates/notion/config/pages/projects-board.yaml' with { type: 'file' }
+import _a848 from '../../../src/templates/notion/config/pages/projects-gallery.yaml' with { type: 'file' }
+import _a849 from '../../../src/templates/notion/config/pages/projects-timeline.yaml' with { type: 'file' }
+import _a850 from '../../../src/templates/notion/config/pages/projects-trash.yaml' with { type: 'file' }
+import _a851 from '../../../src/templates/notion/config/pages/projects.yaml' with { type: 'file' }
+import _a852 from '../../../src/templates/notion/config/pages/sign-in.yaml' with { type: 'file' }
+import _a853 from '../../../src/templates/notion/config/pages/sprints.yaml' with { type: 'file' }
+import _a854 from '../../../src/templates/notion/config/pages/tasks-board.yaml' with { type: 'file' }
+import _a855 from '../../../src/templates/notion/config/pages/tasks-calendar.yaml' with { type: 'file' }
+import _a856 from '../../../src/templates/notion/config/pages/tasks-chart.yaml' with { type: 'file' }
+import _a857 from '../../../src/templates/notion/config/pages/tasks-mine.yaml' with { type: 'file' }
+import _a858 from '../../../src/templates/notion/config/pages/tasks.yaml' with { type: 'file' }
+import _a859 from '../../../src/templates/notion/config/pages/teamspace.yaml' with { type: 'file' }
+import _a860 from '../../../src/templates/notion/config/pages/two-step.yaml' with { type: 'file' }
+import _a861 from '../../../src/templates/notion/config/pages/wiki-decisions.yaml' with { type: 'file' }
+import _a862 from '../../../src/templates/notion/config/pages/wiki-glossary.yaml' with { type: 'file' }
+import _a863 from '../../../src/templates/notion/config/pages/wiki-onboarding.yaml' with { type: 'file' }
+import _a864 from '../../../src/templates/notion/config/pages/wiki-rituals.yaml' with { type: 'file' }
+import _a865 from '../../../src/templates/notion/config/pages/wiki-tools.yaml' with { type: 'file' }
+import _a866 from '../../../src/templates/notion/config/tables/crits.yaml' with { type: 'file' }
+import _a867 from '../../../src/templates/notion/config/tables/meeting_notes.yaml' with { type: 'file' }
+import _a868 from '../../../src/templates/notion/config/tables/onboarding_steps.yaml' with { type: 'file' }
+import _a869 from '../../../src/templates/notion/config/tables/people.yaml' with { type: 'file' }
+import _a870 from '../../../src/templates/notion/config/tables/projects.yaml' with { type: 'file' }
+import _a871 from '../../../src/templates/notion/config/tables/reminders.yaml' with { type: 'file' }
+import _a872 from '../../../src/templates/notion/config/tables/sprints.yaml' with { type: 'file' }
+import _a873 from '../../../src/templates/notion/config/tables/step_ticks.yaml' with { type: 'file' }
+import _a874 from '../../../src/templates/notion/config/tables/tasks.yaml' with { type: 'file' }
+import _a875 from '../../../src/templates/notion/config/tables/teamspaces.yaml' with { type: 'file' }
+import _a876 from '../../../src/templates/notion/knowledge/handbook.md' with { type: 'file' }
+import _a877 from '../../../src/templates/notion/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a878 from '../../../src/templates/notion/library/block/meeting-notes-toolbar.yaml' with { type: 'file' }
+import _a879 from '../../../src/templates/notion/library/block/projects-toolbar.yaml' with { type: 'file' }
+import _a880 from '../../../src/templates/notion/library/block/tasks-toolbar.yaml' with { type: 'file' }
+import _a881 from '../../../src/templates/notion/public/brand-guidelines.pdf' with { type: 'file' }
+import _a882 from '../../../src/templates/notion/public/favicon.svg' with { type: 'file' }
+import _a883 from '../../../src/templates/notion/public/request-cover.avif' with { type: 'file' }
+import _a884 from '../../../src/templates/notion/public/wiki-cover.avif' with { type: 'file' }
+import _a885 from '../../../src/templates/notion/public/wiki-tools.avif' with { type: 'file' }
+import _a886 from '../../../src/templates/notion/seed/crits.yaml' with { type: 'file' }
+import _a887 from '../../../src/templates/notion/seed/meeting_notes.yaml' with { type: 'file' }
+import _a888 from '../../../src/templates/notion/seed/onboarding_steps.yaml' with { type: 'file' }
+import _a889 from '../../../src/templates/notion/seed/people.yaml' with { type: 'file' }
+import _a890 from '../../../src/templates/notion/seed/projects.yaml' with { type: 'file' }
+import _a891 from '../../../src/templates/notion/seed/sprints.yaml' with { type: 'file' }
+import _a892 from '../../../src/templates/notion/seed/tasks.yaml' with { type: 'file' }
+import _a893 from '../../../src/templates/notion/seed/teamspaces.yaml' with { type: 'file' }
+import _a894 from '../../../src/templates/notion/seed/users.yaml' with { type: 'file' }
+import _a895 from '../../../src/templates/notion/skills/weekly-review/SKILL.md' with { type: 'file' }
+import _a896 from '../../../src/templates/notion/template.yaml' with { type: 'file' }
+import _a897 from '../../../src/templates/README.md' with { type: 'file' }
+import _a898 from '../../../src/templates/retool/app.yaml' with { type: 'file' }
+import _a899 from '../../../src/templates/retool/config/agents/support-desk.yaml' with { type: 'file' }
+import _a900 from '../../../src/templates/retool/config/auth.yaml' with { type: 'file' }
+import _a901 from '../../../src/templates/retool/config/automations/archive-person.yaml' with { type: 'file' }
+import _a902 from '../../../src/templates/retool/config/automations/carrier-status.yaml' with { type: 'file' }
+import _a903 from '../../../src/templates/retool/config/automations/check-stock.yaml' with { type: 'file' }
+import _a904 from '../../../src/templates/retool/config/automations/invite-contact.yaml' with { type: 'file' }
+import _a905 from '../../../src/templates/retool/config/automations/make-invoice.yaml' with { type: 'file' }
+import _a906 from '../../../src/templates/retool/config/automations/mark-order-refunded.yaml' with { type: 'file' }
+import _a907 from '../../../src/templates/retool/config/automations/monthly-statements.yaml' with { type: 'file' }
+import _a908 from '../../../src/templates/retool/config/automations/order-intake.yaml' with { type: 'file' }
+import _a909 from '../../../src/templates/retool/config/automations/print-labels.yaml' with { type: 'file' }
+import _a910 from '../../../src/templates/retool/config/automations/refund-approval.yaml' with { type: 'file' }
+import _a911 from '../../../src/templates/retool/config/automations/refund-failed.yaml' with { type: 'file' }
+import _a912 from '../../../src/templates/retool/config/automations/refund-reminder.yaml' with { type: 'file' }
+import _a913 from '../../../src/templates/retool/config/automations/restore-person.yaml' with { type: 'file' }
+import _a914 from '../../../src/templates/retool/config/automations/return-request.yaml' with { type: 'file' }
+import _a915 from '../../../src/templates/retool/config/automations/stale-orders.yaml' with { type: 'file' }
+import _a916 from '../../../src/templates/retool/config/automations/stamp-placed.yaml' with { type: 'file' }
+import _a917 from '../../../src/templates/retool/config/automations/track-shipment.yaml' with { type: 'file' }
+import _a918 from '../../../src/templates/retool/config/automations/welcome.yaml' with { type: 'file' }
+import _a919 from '../../../src/templates/retool/config/connections/carrier.yaml' with { type: 'file' }
+import _a920 from '../../../src/templates/retool/config/connections/warehouse-server.yaml' with { type: 'file' }
+import _a921 from '../../../src/templates/retool/config/connections/warehouse.yaml' with { type: 'file' }
+import _a922 from '../../../src/templates/retool/config/design.yaml' with { type: 'file' }
+import _a923 from '../../../src/templates/retool/config/forms/invite-contact.yaml' with { type: 'file' }
+import _a924 from '../../../src/templates/retool/config/forms/new-customer.yaml' with { type: 'file' }
+import _a925 from '../../../src/templates/retool/config/forms/return-request.yaml' with { type: 'file' }
+import _a926 from '../../../src/templates/retool/config/pages/_customers-record.yaml' with { type: 'file' }
+import _a927 from '../../../src/templates/retool/config/pages/_customers-table.yaml' with { type: 'file' }
+import _a928 from '../../../src/templates/retool/config/pages/_customers-views.yaml' with { type: 'file' }
+import _a929 from '../../../src/templates/retool/config/pages/_orders-record-team.yaml' with { type: 'file' }
+import _a930 from '../../../src/templates/retool/config/pages/_orders-record.yaml' with { type: 'file' }
+import _a931 from '../../../src/templates/retool/config/pages/_refunds-record.yaml' with { type: 'file' }
+import _a932 from '../../../src/templates/retool/config/pages/_shell.yaml' with { type: 'file' }
+import _a933 from '../../../src/templates/retool/config/pages/account.yaml' with { type: 'file' }
+import _a934 from '../../../src/templates/retool/config/pages/approvals.yaml' with { type: 'file' }
+import _a935 from '../../../src/templates/retool/config/pages/assistant.yaml' with { type: 'file' }
+import _a936 from '../../../src/templates/retool/config/pages/customer.yaml' with { type: 'file' }
+import _a937 from '../../../src/templates/retool/config/pages/customers-cards.yaml' with { type: 'file' }
+import _a938 from '../../../src/templates/retool/config/pages/customers-map.yaml' with { type: 'file' }
+import _a939 from '../../../src/templates/retool/config/pages/customers-new.yaml' with { type: 'file' }
+import _a940 from '../../../src/templates/retool/config/pages/customers.yaml' with { type: 'file' }
+import _a941 from '../../../src/templates/retool/config/pages/deliveries.yaml' with { type: 'file' }
+import _a942 from '../../../src/templates/retool/config/pages/home.yaml' with { type: 'file' }
+import _a943 from '../../../src/templates/retool/config/pages/magic-link.yaml' with { type: 'file' }
+import _a944 from '../../../src/templates/retool/config/pages/order-actions.yaml' with { type: 'file' }
+import _a945 from '../../../src/templates/retool/config/pages/order-signature.yaml' with { type: 'file' }
+import _a946 from '../../../src/templates/retool/config/pages/orders.yaml' with { type: 'file' }
+import _a947 from '../../../src/templates/retool/config/pages/portal.yaml' with { type: 'file' }
+import _a948 from '../../../src/templates/retool/config/pages/refunds.yaml' with { type: 'file' }
+import _a949 from '../../../src/templates/retool/config/pages/runs.yaml' with { type: 'file' }
+import _a950 from '../../../src/templates/retool/config/pages/settings.yaml' with { type: 'file' }
+import _a951 from '../../../src/templates/retool/config/pages/sign-in.yaml' with { type: 'file' }
+import _a952 from '../../../src/templates/retool/config/pages/sso.yaml' with { type: 'file' }
+import _a953 from '../../../src/templates/retool/config/pages/stock.yaml' with { type: 'file' }
+import _a954 from '../../../src/templates/retool/config/pages/team.yaml' with { type: 'file' }
+import _a955 from '../../../src/templates/retool/config/pages/two-step.yaml' with { type: 'file' }
+import _a956 from '../../../src/templates/retool/config/pages/workflows.yaml' with { type: 'file' }
+import _a957 from '../../../src/templates/retool/config/tables/customers.yaml' with { type: 'file' }
+import _a958 from '../../../src/templates/retool/config/tables/orders.yaml' with { type: 'file' }
+import _a959 from '../../../src/templates/retool/config/tables/refunds.yaml' with { type: 'file' }
+import _a960 from '../../../src/templates/retool/config/tables/settings.yaml' with { type: 'file' }
+import _a961 from '../../../src/templates/retool/config/tables/statements.yaml' with { type: 'file' }
+import _a962 from '../../../src/templates/retool/config/tables/stock.yaml' with { type: 'file' }
+import _a963 from '../../../src/templates/retool/knowledge/return-policy.md' with { type: 'file' }
+import _a964 from '../../../src/templates/retool/library/block/auth-magic-link.yaml' with { type: 'file' }
+import _a965 from '../../../src/templates/retool/library/block/auth-sso.yaml' with { type: 'file' }
+import _a966 from '../../../src/templates/retool/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a967 from '../../../src/templates/retool/library/block/customers-toolbar.yaml' with { type: 'file' }
+import _a968 from '../../../src/templates/retool/library/block/orders-toolbar.yaml' with { type: 'file' }
+import _a969 from '../../../src/templates/retool/library/block/refunds-toolbar.yaml' with { type: 'file' }
+import _a970 from '../../../src/templates/retool/public/favicon.svg' with { type: 'file' }
+import _a971 from '../../../src/templates/retool/seed/customers.yaml' with { type: 'file' }
+import _a972 from '../../../src/templates/retool/seed/orders.yaml' with { type: 'file' }
+import _a973 from '../../../src/templates/retool/seed/refunds.yaml' with { type: 'file' }
+import _a974 from '../../../src/templates/retool/seed/settings.yaml' with { type: 'file' }
+import _a975 from '../../../src/templates/retool/seed/statements.yaml' with { type: 'file' }
+import _a976 from '../../../src/templates/retool/seed/users.yaml' with { type: 'file' }
+import _a977 from '../../../src/templates/retool/template.yaml' with { type: 'file' }
+import _a978 from '../../../src/templates/retool/tests/refund-small.json' with { type: 'file' }
+import _a979 from '../../../src/templates/supabase/app.postgres.yaml' with { type: 'file' }
+import _a980 from '../../../src/templates/supabase/app.yaml' with { type: 'file' }
+import _a981 from '../../../src/templates/supabase/config/agents/field-assistant.yaml' with { type: 'file' }
+import _a982 from '../../../src/templates/supabase/config/auth.yaml' with { type: 'file' }
+import _a983 from '../../../src/templates/supabase/config/automations/copy-notes-to-warehouse.yaml' with { type: 'file' }
+import _a984 from '../../../src/templates/supabase/config/automations/note-created.yaml' with { type: 'file' }
+import _a985 from '../../../src/templates/supabase/config/automations/prune-webhook-events.yaml' with { type: 'file' }
+import _a986 from '../../../src/templates/supabase/config/automations/record-event.yaml' with { type: 'file' }
+import _a987 from '../../../src/templates/supabase/config/automations/summarise-note.yaml' with { type: 'file' }
+import _a988 from '../../../src/templates/supabase/config/automations/welcome-profile.yaml' with { type: 'file' }
+import _a989 from '../../../src/templates/supabase/config/design.yaml' with { type: 'file' }
+import _a990 from '../../../src/templates/supabase/config/pages/_notes-record.yaml' with { type: 'file' }
+import _a991 from '../../../src/templates/supabase/config/pages/_shell.yaml' with { type: 'file' }
+import _a992 from '../../../src/templates/supabase/config/pages/account.yaml' with { type: 'file' }
+import _a993 from '../../../src/templates/supabase/config/pages/assistant.yaml' with { type: 'file' }
+import _a994 from '../../../src/templates/supabase/config/pages/home.yaml' with { type: 'file' }
+import _a995 from '../../../src/templates/supabase/config/pages/login.yaml' with { type: 'file' }
+import _a996 from '../../../src/templates/supabase/config/pages/notes.yaml' with { type: 'file' }
+import _a997 from '../../../src/templates/supabase/config/pages/reset-password-new.yaml' with { type: 'file' }
+import _a998 from '../../../src/templates/supabase/config/pages/reset-password.yaml' with { type: 'file' }
+import _a999 from '../../../src/templates/supabase/config/pages/sign-up.yaml' with { type: 'file' }
+import _a1000 from '../../../src/templates/supabase/config/pages/two-step.yaml' with { type: 'file' }
+import _a1001 from '../../../src/templates/supabase/config/tables/notes.yaml' with { type: 'file' }
+import _a1002 from '../../../src/templates/supabase/config/tables/profiles.yaml' with { type: 'file' }
+import _a1003 from '../../../src/templates/supabase/config/tables/teams.yaml' with { type: 'file' }
+import _a1004 from '../../../src/templates/supabase/config/tables/webhook_events.yaml' with { type: 'file' }
+import _a1005 from '../../../src/templates/supabase/import/field-notes.csv' with { type: 'file' }
+import _a1006 from '../../../src/templates/supabase/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a1007 from '../../../src/templates/supabase/library/block/notes-toolbar.yaml' with { type: 'file' }
+import _a1008 from '../../../src/templates/supabase/public/favicon.svg' with { type: 'file' }
+import _a1009 from '../../../src/templates/supabase/seed/notes.yaml' with { type: 'file' }
+import _a1010 from '../../../src/templates/supabase/seed/profiles.yaml' with { type: 'file' }
+import _a1011 from '../../../src/templates/supabase/seed/teams.yaml' with { type: 'file' }
+import _a1012 from '../../../src/templates/supabase/seed/users.yaml' with { type: 'file' }
+import _a1013 from '../../../src/templates/supabase/seed/webhook_events.yaml' with { type: 'file' }
+import _a1014 from '../../../src/templates/supabase/template.yaml' with { type: 'file' }
+import _a1015 from '../../../src/templates/tally/app.yaml' with { type: 'file' }
+import _a1016 from '../../../src/templates/tally/config/auth.yaml' with { type: 'file' }
+import _a1017 from '../../../src/templates/tally/config/automations/confirm-signup.yaml' with { type: 'file' }
+import _a1018 from '../../../src/templates/tally/config/automations/mark-invited.yaml' with { type: 'file' }
+import _a1019 from '../../../src/templates/tally/config/automations/notify-team.yaml' with { type: 'file' }
+import _a1020 from '../../../src/templates/tally/config/automations/post-signup.yaml' with { type: 'file' }
+import _a1021 from '../../../src/templates/tally/config/design.yaml' with { type: 'file' }
+import _a1022 from '../../../src/templates/tally/config/forms/beta-feedback.yaml' with { type: 'file' }
+import _a1023 from '../../../src/templates/tally/config/forms/enterprise.yaml' with { type: 'file' }
+import _a1024 from '../../../src/templates/tally/config/forms/partners.yaml' with { type: 'file' }
+import _a1025 from '../../../src/templates/tally/config/forms/pilot.yaml' with { type: 'file' }
+import _a1026 from '../../../src/templates/tally/config/forms/private-beta.yaml' with { type: 'file' }
+import _a1027 from '../../../src/templates/tally/config/forms/waitlist.yaml' with { type: 'file' }
+import _a1028 from '../../../src/templates/tally/config/languages.yaml' with { type: 'file' }
+import _a1029 from '../../../src/templates/tally/config/pages/_invites-record.yaml' with { type: 'file' }
+import _a1030 from '../../../src/templates/tally/config/pages/_shell.yaml' with { type: 'file' }
+import _a1031 from '../../../src/templates/tally/config/pages/_waitlist_responses-record.yaml' with { type: 'file' }
+import _a1032 from '../../../src/templates/tally/config/pages/all-forms.yaml' with { type: 'file' }
+import _a1033 from '../../../src/templates/tally/config/pages/beta-feedback-responses.yaml' with { type: 'file' }
+import _a1034 from '../../../src/templates/tally/config/pages/home.yaml' with { type: 'file' }
+import _a1035 from '../../../src/templates/tally/config/pages/invites-board.yaml' with { type: 'file' }
+import _a1036 from '../../../src/templates/tally/config/pages/invites.yaml' with { type: 'file' }
+import _a1037 from '../../../src/templates/tally/config/pages/launch.yaml' with { type: 'file' }
+import _a1038 from '../../../src/templates/tally/config/pages/partner-responses.yaml' with { type: 'file' }
+import _a1039 from '../../../src/templates/tally/config/pages/privacy.yaml' with { type: 'file' }
+import _a1040 from '../../../src/templates/tally/config/pages/sign-in-link.yaml' with { type: 'file' }
+import _a1041 from '../../../src/templates/tally/config/pages/sign-in.yaml' with { type: 'file' }
+import _a1042 from '../../../src/templates/tally/config/pages/waitlist-responses.yaml' with { type: 'file' }
+import _a1043 from '../../../src/templates/tally/config/tables/beta-feedback-responses.yaml' with { type: 'file' }
+import _a1044 from '../../../src/templates/tally/config/tables/invites.yaml' with { type: 'file' }
+import _a1045 from '../../../src/templates/tally/config/tables/partner-responses.yaml' with { type: 'file' }
+import _a1046 from '../../../src/templates/tally/config/tables/waitlist-responses.yaml' with { type: 'file' }
+import _a1047 from '../../../src/templates/tally/library/block/invites-toolbar.yaml' with { type: 'file' }
+import _a1048 from '../../../src/templates/tally/library/block/waitlist-responses-toolbar.yaml' with { type: 'file' }
+import _a1049 from '../../../src/templates/tally/public/favicon.svg' with { type: 'file' }
+import _a1050 from '../../../src/templates/tally/public/waitlist-card.png' with { type: 'file' }
+import _a1051 from '../../../src/templates/tally/public/weekly-report-cover.avif' with { type: 'file' }
+import _a1052 from '../../../src/templates/tally/seed/beta_feedback_responses.yaml' with { type: 'file' }
+import _a1053 from '../../../src/templates/tally/seed/invites.yaml' with { type: 'file' }
+import _a1054 from '../../../src/templates/tally/seed/partner_responses.yaml' with { type: 'file' }
+import _a1055 from '../../../src/templates/tally/seed/users.yaml' with { type: 'file' }
+import _a1056 from '../../../src/templates/tally/seed/waitlist_responses.yaml' with { type: 'file' }
+import _a1057 from '../../../src/templates/tally/template.yaml' with { type: 'file' }
+import _a1058 from '../../../src/templates/typeform/app.yaml' with { type: 'file' }
+import _a1059 from '../../../src/templates/typeform/config/agents/insights.yaml' with { type: 'file' }
+import _a1060 from '../../../src/templates/typeform/config/auth.yaml' with { type: 'file' }
+import _a1061 from '../../../src/templates/typeform/config/automations/add-to-panel.yaml' with { type: 'file' }
+import _a1062 from '../../../src/templates/typeform/config/automations/book-from-the-form.yaml' with { type: 'file' }
+import _a1063 from '../../../src/templates/typeform/config/automations/interview-booked.yaml' with { type: 'file' }
+import _a1064 from '../../../src/templates/typeform/config/automations/interview-reminders.yaml' with { type: 'file' }
+import _a1065 from '../../../src/templates/typeform/config/automations/notify-the-team.yaml' with { type: 'file' }
+import _a1066 from '../../../src/templates/typeform/config/automations/post-the-response.yaml' with { type: 'file' }
+import _a1067 from '../../../src/templates/typeform/config/automations/send-the-check-in.yaml' with { type: 'file' }
+import _a1068 from '../../../src/templates/typeform/config/automations/tag-the-segment.yaml' with { type: 'file' }
+import _a1069 from '../../../src/templates/typeform/config/design.yaml' with { type: 'file' }
+import _a1070 from '../../../src/templates/typeform/config/forms/book-an-interview.yaml' with { type: 'file' }
+import _a1071 from '../../../src/templates/typeform/config/forms/interview-check-in.yaml' with { type: 'file' }
+import _a1072 from '../../../src/templates/typeform/config/forms/research-maturity.yaml' with { type: 'file' }
+import _a1073 from '../../../src/templates/typeform/config/forms/research-survey-2025.yaml' with { type: 'file' }
+import _a1074 from '../../../src/templates/typeform/config/forms/research-survey.yaml' with { type: 'file' }
+import _a1075 from '../../../src/templates/typeform/config/languages.yaml' with { type: 'file' }
+import _a1076 from '../../../src/templates/typeform/config/pages/_panel-record.yaml' with { type: 'file' }
+import _a1077 from '../../../src/templates/typeform/config/pages/_research_survey_responses-record.yaml' with { type: 'file' }
+import _a1078 from '../../../src/templates/typeform/config/pages/_shell.yaml' with { type: 'file' }
+import _a1079 from '../../../src/templates/typeform/config/pages/account.yaml' with { type: 'file' }
+import _a1080 from '../../../src/templates/typeform/config/pages/all-forms.yaml' with { type: 'file' }
+import _a1081 from '../../../src/templates/typeform/config/pages/answers.yaml' with { type: 'file' }
+import _a1082 from '../../../src/templates/typeform/config/pages/home.yaml' with { type: 'file' }
+import _a1083 from '../../../src/templates/typeform/config/pages/interviews.yaml' with { type: 'file' }
+import _a1084 from '../../../src/templates/typeform/config/pages/panel-calendar.yaml' with { type: 'file' }
+import _a1085 from '../../../src/templates/typeform/config/pages/panel.yaml' with { type: 'file' }
+import _a1086 from '../../../src/templates/typeform/config/pages/privacy.yaml' with { type: 'file' }
+import _a1087 from '../../../src/templates/typeform/config/pages/research-survey-responses.yaml' with { type: 'file' }
+import _a1088 from '../../../src/templates/typeform/config/pages/sign-in.yaml' with { type: 'file' }
+import _a1089 from '../../../src/templates/typeform/config/pages/study.yaml' with { type: 'file' }
+import _a1090 from '../../../src/templates/typeform/config/pages/two-step.yaml' with { type: 'file' }
+import _a1091 from '../../../src/templates/typeform/config/tables/interview-check-in-responses.yaml' with { type: 'file' }
+import _a1092 from '../../../src/templates/typeform/config/tables/interviews.yaml' with { type: 'file' }
+import _a1093 from '../../../src/templates/typeform/config/tables/panel.yaml' with { type: 'file' }
+import _a1094 from '../../../src/templates/typeform/config/tables/research-maturity-responses.yaml' with { type: 'file' }
+import _a1095 from '../../../src/templates/typeform/config/tables/research-survey-responses.yaml' with { type: 'file' }
+import _a1096 from '../../../src/templates/typeform/config/tables/researchers.yaml' with { type: 'file' }
+import _a1097 from '../../../src/templates/typeform/library/block/panel-toolbar.yaml' with { type: 'file' }
+import _a1098 from '../../../src/templates/typeform/library/block/research-survey-responses-toolbar.yaml' with { type: 'file' }
+import _a1099 from '../../../src/templates/typeform/public/favicon.svg' with { type: 'file' }
+import _a1100 from '../../../src/templates/typeform/public/fonts/inter-latin.woff2' with { type: 'file' }
+import _a1101 from '../../../src/templates/typeform/public/fonts/Inter-OFL.txt' with { type: 'file' }
+import _a1102 from '../../../src/templates/typeform/public/fonts/inter.css' with { type: 'file' }
+import _a1103 from '../../../src/templates/typeform/public/northlight-mark.svg' with { type: 'file' }
+import _a1104 from '../../../src/templates/typeform/public/settings/field.avif' with { type: 'file' }
+import _a1105 from '../../../src/templates/typeform/public/settings/lab.avif' with { type: 'file' }
+import _a1106 from '../../../src/templates/typeform/public/settings/office.avif' with { type: 'file' }
+import _a1107 from '../../../src/templates/typeform/public/settings/remote.avif' with { type: 'file' }
+import _a1108 from '../../../src/templates/typeform/public/share/research-survey.png' with { type: 'file' }
+import _a1109 from '../../../src/templates/typeform/public/survey/synthesis-wall.avif' with { type: 'file' }
+import _a1110 from '../../../src/templates/typeform/seed/interview_check_in_responses.yaml' with { type: 'file' }
+import _a1111 from '../../../src/templates/typeform/seed/interviews.yaml' with { type: 'file' }
+import _a1112 from '../../../src/templates/typeform/seed/panel.yaml' with { type: 'file' }
+import _a1113 from '../../../src/templates/typeform/seed/research_maturity_responses.yaml' with { type: 'file' }
+import _a1114 from '../../../src/templates/typeform/seed/research_survey_responses.yaml' with { type: 'file' }
+import _a1115 from '../../../src/templates/typeform/seed/researchers.yaml' with { type: 'file' }
+import _a1116 from '../../../src/templates/typeform/seed/users.yaml' with { type: 'file' }
+import _a1117 from '../../../src/templates/typeform/template.yaml' with { type: 'file' }
+import _a1118 from '../../../src/templates/webflow/app.yaml' with { type: 'file' }
+import _a1119 from '../../../src/templates/webflow/config/agents/site-help.yaml' with { type: 'file' }
+import _a1120 from '../../../src/templates/webflow/config/auth.yaml' with { type: 'file' }
+import _a1121 from '../../../src/templates/webflow/config/automations/announce-published-post.yaml' with { type: 'file' }
+import _a1122 from '../../../src/templates/webflow/config/automations/confirm-to-visitor.yaml' with { type: 'file' }
+import _a1123 from '../../../src/templates/webflow/config/automations/date-published-post.yaml' with { type: 'file' }
+import _a1124 from '../../../src/templates/webflow/config/automations/draft-summary.yaml' with { type: 'file' }
+import _a1125 from '../../../src/templates/webflow/config/automations/notify-new-message.yaml' with { type: 'file' }
+import _a1126 from '../../../src/templates/webflow/config/automations/publish-scheduled.yaml' with { type: 'file' }
+import _a1127 from '../../../src/templates/webflow/config/automations/send-message-to-crm.yaml' with { type: 'file' }
+import _a1128 from '../../../src/templates/webflow/config/automations/show-in-french.yaml' with { type: 'file' }
+import _a1129 from '../../../src/templates/webflow/config/automations/translate-on-publish.yaml' with { type: 'file' }
+import _a1130 from '../../../src/templates/webflow/config/design.yaml' with { type: 'file' }
+import _a1131 from '../../../src/templates/webflow/config/forms/contact.yaml' with { type: 'file' }
+import _a1132 from '../../../src/templates/webflow/config/languages.yaml' with { type: 'file' }
+import _a1133 from '../../../src/templates/webflow/config/pages/_case-studies-record.yaml' with { type: 'file' }
+import _a1134 from '../../../src/templates/webflow/config/pages/_messages-record.yaml' with { type: 'file' }
+import _a1135 from '../../../src/templates/webflow/config/pages/_posts-record.yaml' with { type: 'file' }
+import _a1136 from '../../../src/templates/webflow/config/pages/_services-record.yaml' with { type: 'file' }
+import _a1137 from '../../../src/templates/webflow/config/pages/_shell-account.yaml' with { type: 'file' }
+import _a1138 from '../../../src/templates/webflow/config/pages/_shell-name.yaml' with { type: 'file' }
+import _a1139 from '../../../src/templates/webflow/config/pages/_shell-sign-out.yaml' with { type: 'file' }
+import _a1140 from '../../../src/templates/webflow/config/pages/_shell.yaml' with { type: 'file' }
+import _a1141 from '../../../src/templates/webflow/config/pages/_site-analytics.yaml' with { type: 'file' }
+import _a1142 from '../../../src/templates/webflow/config/pages/_site-footer.yaml' with { type: 'file' }
+import _a1143 from '../../../src/templates/webflow/config/pages/_site-header.yaml' with { type: 'file' }
+import _a1144 from '../../../src/templates/webflow/config/pages/_site-scripts.yaml' with { type: 'file' }
+import _a1145 from '../../../src/templates/webflow/config/pages/_team-record.yaml' with { type: 'file' }
+import _a1146 from '../../../src/templates/webflow/config/pages/admin-account.yaml' with { type: 'file' }
+import _a1147 from '../../../src/templates/webflow/config/pages/admin-assistant.yaml' with { type: 'file' }
+import _a1148 from '../../../src/templates/webflow/config/pages/admin-case-studies.yaml' with { type: 'file' }
+import _a1149 from '../../../src/templates/webflow/config/pages/admin-messages.yaml' with { type: 'file' }
+import _a1150 from '../../../src/templates/webflow/config/pages/admin-posts.yaml' with { type: 'file' }
+import _a1151 from '../../../src/templates/webflow/config/pages/admin-services.yaml' with { type: 'file' }
+import _a1152 from '../../../src/templates/webflow/config/pages/admin-team.yaml' with { type: 'file' }
+import _a1153 from '../../../src/templates/webflow/config/pages/blog.yaml' with { type: 'file' }
+import _a1154 from '../../../src/templates/webflow/config/pages/case-study.yaml' with { type: 'file' }
+import _a1155 from '../../../src/templates/webflow/config/pages/contact.yaml' with { type: 'file' }
+import _a1156 from '../../../src/templates/webflow/config/pages/home.yaml' with { type: 'file' }
+import _a1157 from '../../../src/templates/webflow/config/pages/not-found.yaml' with { type: 'file' }
+import _a1158 from '../../../src/templates/webflow/config/pages/post.yaml' with { type: 'file' }
+import _a1159 from '../../../src/templates/webflow/config/pages/preview.yaml' with { type: 'file' }
+import _a1160 from '../../../src/templates/webflow/config/pages/privacy.yaml' with { type: 'file' }
+import _a1161 from '../../../src/templates/webflow/config/pages/process-en.yaml' with { type: 'file' }
+import _a1162 from '../../../src/templates/webflow/config/pages/process-fr.yaml' with { type: 'file' }
+import _a1163 from '../../../src/templates/webflow/config/pages/search.yaml' with { type: 'file' }
+import _a1164 from '../../../src/templates/webflow/config/pages/services.yaml' with { type: 'file' }
+import _a1165 from '../../../src/templates/webflow/config/pages/sign-in.yaml' with { type: 'file' }
+import _a1166 from '../../../src/templates/webflow/config/pages/team.yaml' with { type: 'file' }
+import _a1167 from '../../../src/templates/webflow/config/pages/two-step.yaml' with { type: 'file' }
+import _a1168 from '../../../src/templates/webflow/config/pages/work.yaml' with { type: 'file' }
+import _a1169 from '../../../src/templates/webflow/config/tables/case-studies.yaml' with { type: 'file' }
+import _a1170 from '../../../src/templates/webflow/config/tables/messages.yaml' with { type: 'file' }
+import _a1171 from '../../../src/templates/webflow/config/tables/posts.yaml' with { type: 'file' }
+import _a1172 from '../../../src/templates/webflow/config/tables/services.yaml' with { type: 'file' }
+import _a1173 from '../../../src/templates/webflow/config/tables/tags.yaml' with { type: 'file' }
+import _a1174 from '../../../src/templates/webflow/config/tables/team.yaml' with { type: 'file' }
+import _a1175 from '../../../src/templates/webflow/content/process/en/design.md' with { type: 'file' }
+import _a1176 from '../../../src/templates/webflow/content/process/en/handover.md' with { type: 'file' }
+import _a1177 from '../../../src/templates/webflow/content/process/en/how-we-work.md' with { type: 'file' }
+import _a1178 from '../../../src/templates/webflow/content/process/en/research.md' with { type: 'file' }
+import _a1179 from '../../../src/templates/webflow/content/process/fr/design.md' with { type: 'file' }
+import _a1180 from '../../../src/templates/webflow/content/process/fr/handover.md' with { type: 'file' }
+import _a1181 from '../../../src/templates/webflow/content/process/fr/how-we-work.md' with { type: 'file' }
+import _a1182 from '../../../src/templates/webflow/content/process/fr/research.md' with { type: 'file' }
+import _a1183 from '../../../src/templates/webflow/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a1184 from '../../../src/templates/webflow/library/block/case-studies-toolbar.yaml' with { type: 'file' }
+import _a1185 from '../../../src/templates/webflow/library/block/cta-banner.yaml' with { type: 'file' }
+import _a1186 from '../../../src/templates/webflow/library/block/hero-split-image.yaml' with { type: 'file' }
+import _a1187 from '../../../src/templates/webflow/library/block/messages-toolbar.yaml' with { type: 'file' }
+import _a1188 from '../../../src/templates/webflow/library/block/not-found-centered.yaml' with { type: 'file' }
+import _a1189 from '../../../src/templates/webflow/library/block/posts-toolbar.yaml' with { type: 'file' }
+import _a1190 from '../../../src/templates/webflow/library/block/services-toolbar.yaml' with { type: 'file' }
+import _a1191 from '../../../src/templates/webflow/library/block/team-toolbar.yaml' with { type: 'file' }
+import _a1192 from '../../../src/templates/webflow/public/favicon.svg' with { type: 'file' }
+import _a1193 from '../../../src/templates/webflow/public/hero.avif' with { type: 'file' }
+import _a1194 from '../../../src/templates/webflow/public/social-card.png' with { type: 'file' }
+import _a1195 from '../../../src/templates/webflow/seed/assets/cover-accessibility.avif' with { type: 'file' }
+import _a1196 from '../../../src/templates/webflow/seed/assets/cover-calmer-onboarding.avif' with { type: 'file' }
+import _a1197 from '../../../src/templates/webflow/seed/assets/cover-design-review.avif' with { type: 'file' }
+import _a1198 from '../../../src/templates/webflow/seed/assets/cover-empty-states.avif' with { type: 'file' }
+import _a1199 from '../../../src/templates/webflow/seed/assets/cover-fable-books.avif' with { type: 'file' }
+import _a1200 from '../../../src/templates/webflow/seed/assets/cover-forms.avif' with { type: 'file' }
+import _a1201 from '../../../src/templates/webflow/seed/assets/cover-handover.avif' with { type: 'file' }
+import _a1202 from '../../../src/templates/webflow/seed/assets/cover-larder.avif' with { type: 'file' }
+import _a1203 from '../../../src/templates/webflow/seed/assets/cover-northgate-clinic.avif' with { type: 'file' }
+import _a1204 from '../../../src/templates/webflow/seed/assets/cover-pricing-page.avif' with { type: 'file' }
+import _a1205 from '../../../src/templates/webflow/seed/assets/cover-pulse-pharmacy.avif' with { type: 'file' }
+import _a1206 from '../../../src/templates/webflow/seed/assets/cover-railhop.avif' with { type: 'file' }
+import _a1207 from '../../../src/templates/webflow/seed/assets/cover-research-in-a-week.avif' with { type: 'file' }
+import _a1208 from '../../../src/templates/webflow/seed/assets/cover-tables.avif' with { type: 'file' }
+import _a1209 from '../../../src/templates/webflow/seed/assets/cover-tidewell.avif' with { type: 'file' }
+import _a1210 from '../../../src/templates/webflow/seed/assets/photo-ines.avif' with { type: 'file' }
+import _a1211 from '../../../src/templates/webflow/seed/assets/photo-jonah.avif' with { type: 'file' }
+import _a1212 from '../../../src/templates/webflow/seed/assets/photo-mina.avif' with { type: 'file' }
+import _a1213 from '../../../src/templates/webflow/seed/assets/photo-ruth.avif' with { type: 'file' }
+import _a1214 from '../../../src/templates/webflow/seed/assets/photo-tobi.avif' with { type: 'file' }
+import _a1215 from '../../../src/templates/webflow/seed/case_studies.yaml' with { type: 'file' }
+import _a1216 from '../../../src/templates/webflow/seed/messages.yaml' with { type: 'file' }
+import _a1217 from '../../../src/templates/webflow/seed/posts.yaml' with { type: 'file' }
+import _a1218 from '../../../src/templates/webflow/seed/services.yaml' with { type: 'file' }
+import _a1219 from '../../../src/templates/webflow/seed/tags.yaml' with { type: 'file' }
+import _a1220 from '../../../src/templates/webflow/seed/team.yaml' with { type: 'file' }
+import _a1221 from '../../../src/templates/webflow/seed/users.yaml' with { type: 'file' }
+import _a1222 from '../../../src/templates/webflow/template.yaml' with { type: 'file' }
+import _a1223 from '../../../src/templates/zapier/app.yaml' with { type: 'file' }
+import _a1224 from '../../../src/templates/zapier/config/agents/orders-assistant.yaml' with { type: 'file' }
+import _a1225 from '../../../src/templates/zapier/config/agents/shop-help.yaml' with { type: 'file' }
+import _a1226 from '../../../src/templates/zapier/config/auth.yaml' with { type: 'file' }
+import _a1227 from '../../../src/templates/zapier/config/automations/housekeeping/check-shop-page.yaml' with { type: 'file' }
+import _a1228 from '../../../src/templates/zapier/config/automations/housekeeping/log-failure.yaml' with { type: 'file' }
+import _a1229 from '../../../src/templates/zapier/config/automations/housekeeping/morning-digest.yaml' with { type: 'file' }
+import _a1230 from '../../../src/templates/zapier/config/automations/orders/ask-for-review.yaml' with { type: 'file' }
+import _a1231 from '../../../src/templates/zapier/config/automations/orders/capture-order.yaml' with { type: 'file' }
+import _a1232 from '../../../src/templates/zapier/config/automations/orders/complete-order.yaml' with { type: 'file' }
+import _a1233 from '../../../src/templates/zapier/config/automations/orders/confirm-order-form.yaml' with { type: 'file' }
+import _a1234 from '../../../src/templates/zapier/config/automations/orders/confirm-reorder-form.yaml' with { type: 'file' }
+import _a1235 from '../../../src/templates/zapier/config/automations/orders/email-to-order.yaml' with { type: 'file' }
+import _a1236 from '../../../src/templates/zapier/config/automations/orders/import-orders.yaml' with { type: 'file' }
+import _a1237 from '../../../src/templates/zapier/config/automations/orders/notify-warehouse.yaml' with { type: 'file' }
+import _a1238 from '../../../src/templates/zapier/config/automations/orders/packing-label.yaml' with { type: 'file' }
+import _a1239 from '../../../src/templates/zapier/config/automations/orders/poll-shop-orders.yaml' with { type: 'file' }
+import _a1240 from '../../../src/templates/zapier/config/automations/orders/resend-to-warehouse.yaml' with { type: 'file' }
+import _a1241 from '../../../src/templates/zapier/config/automations/orders/text-owner.yaml' with { type: 'file' }
+import _a1242 from '../../../src/templates/zapier/config/connections/birch-shop.yaml' with { type: 'file' }
+import _a1243 from '../../../src/templates/zapier/config/connections/twilio.yaml' with { type: 'file' }
+import _a1244 from '../../../src/templates/zapier/config/connections/warehouse.yaml' with { type: 'file' }
+import _a1245 from '../../../src/templates/zapier/config/design.yaml' with { type: 'file' }
+import _a1246 from '../../../src/templates/zapier/config/forms/order.yaml' with { type: 'file' }
+import _a1247 from '../../../src/templates/zapier/config/forms/wholesale.yaml' with { type: 'file' }
+import _a1248 from '../../../src/templates/zapier/config/pages/_digests-record.yaml' with { type: 'file' }
+import _a1249 from '../../../src/templates/zapier/config/pages/_failures-record.yaml' with { type: 'file' }
+import _a1250 from '../../../src/templates/zapier/config/pages/_orders-record.yaml' with { type: 'file' }
+import _a1251 from '../../../src/templates/zapier/config/pages/_shell.yaml' with { type: 'file' }
+import _a1252 from '../../../src/templates/zapier/config/pages/account.yaml' with { type: 'file' }
+import _a1253 from '../../../src/templates/zapier/config/pages/approvals.yaml' with { type: 'file' }
+import _a1254 from '../../../src/templates/zapier/config/pages/assistant.yaml' with { type: 'file' }
+import _a1255 from '../../../src/templates/zapier/config/pages/buyers.yaml' with { type: 'file' }
+import _a1256 from '../../../src/templates/zapier/config/pages/choose-password.yaml' with { type: 'file' }
+import _a1257 from '../../../src/templates/zapier/config/pages/digests.yaml' with { type: 'file' }
+import _a1258 from '../../../src/templates/zapier/config/pages/failures.yaml' with { type: 'file' }
+import _a1259 from '../../../src/templates/zapier/config/pages/home.yaml' with { type: 'file' }
+import _a1260 from '../../../src/templates/zapier/config/pages/join.yaml' with { type: 'file' }
+import _a1261 from '../../../src/templates/zapier/config/pages/orders-board.yaml' with { type: 'file' }
+import _a1262 from '../../../src/templates/zapier/config/pages/orders-mine.yaml' with { type: 'file' }
+import _a1263 from '../../../src/templates/zapier/config/pages/orders-trash.yaml' with { type: 'file' }
+import _a1264 from '../../../src/templates/zapier/config/pages/orders.yaml' with { type: 'file' }
+import _a1265 from '../../../src/templates/zapier/config/pages/runs.yaml' with { type: 'file' }
+import _a1266 from '../../../src/templates/zapier/config/pages/sign-in.yaml' with { type: 'file' }
+import _a1267 from '../../../src/templates/zapier/config/pages/two-step.yaml' with { type: 'file' }
+import _a1268 from '../../../src/templates/zapier/config/pages/workflows.yaml' with { type: 'file' }
+import _a1269 from '../../../src/templates/zapier/config/tables/buyers.yaml' with { type: 'file' }
+import _a1270 from '../../../src/templates/zapier/config/tables/digests.yaml' with { type: 'file' }
+import _a1271 from '../../../src/templates/zapier/config/tables/failures.yaml' with { type: 'file' }
+import _a1272 from '../../../src/templates/zapier/config/tables/follow-up-rules.yaml' with { type: 'file' }
+import _a1273 from '../../../src/templates/zapier/config/tables/order-lines.yaml' with { type: 'file' }
+import _a1274 from '../../../src/templates/zapier/config/tables/orders.yaml' with { type: 'file' }
+import _a1275 from '../../../src/templates/zapier/library/block/auth-two-factor.yaml' with { type: 'file' }
+import _a1276 from '../../../src/templates/zapier/library/block/failures-toolbar.yaml' with { type: 'file' }
+import _a1277 from '../../../src/templates/zapier/library/block/orders-toolbar.yaml' with { type: 'file' }
+import _a1278 from '../../../src/templates/zapier/public/favicon.svg' with { type: 'file' }
+import _a1279 from '../../../src/templates/zapier/seed/buyers.yaml' with { type: 'file' }
+import _a1280 from '../../../src/templates/zapier/seed/digests.yaml' with { type: 'file' }
+import _a1281 from '../../../src/templates/zapier/seed/failures.yaml' with { type: 'file' }
+import _a1282 from '../../../src/templates/zapier/seed/follow_up_rules.yaml' with { type: 'file' }
+import _a1283 from '../../../src/templates/zapier/seed/order_lines.yaml' with { type: 'file' }
+import _a1284 from '../../../src/templates/zapier/seed/orders.yaml' with { type: 'file' }
+import _a1285 from '../../../src/templates/zapier/seed/users.yaml' with { type: 'file' }
+import _a1286 from '../../../src/templates/zapier/template.yaml' with { type: 'file' }
+import _a1287 from '../../../src/templates/zite/app.yaml' with { type: 'file' }
+import _a1288 from '../../../src/templates/zite/config/agents/kit-assistant.yaml' with { type: 'file' }
+import _a1289 from '../../../src/templates/zite/config/auth.yaml' with { type: 'file' }
+import _a1290 from '../../../src/templates/zite/config/automations/hire-checkout.yaml' with { type: 'file' }
+import _a1291 from '../../../src/templates/zite/config/automations/kit-scanned.yaml' with { type: 'file' }
+import _a1292 from '../../../src/templates/zite/config/automations/loan-approved-email.yaml' with { type: 'file' }
+import _a1293 from '../../../src/templates/zite/config/automations/loan-slip.yaml' with { type: 'file' }
+import _a1294 from '../../../src/templates/zite/config/automations/loan-to-chat.yaml' with { type: 'file' }
+import _a1295 from '../../../src/templates/zite/config/automations/nightly-reset.yaml' with { type: 'file' }
+import _a1296 from '../../../src/templates/zite/config/automations/remind-late.yaml' with { type: 'file' }
+import _a1297 from '../../../src/templates/zite/config/automations/stamp-check-out.yaml' with { type: 'file' }
+import _a1298 from '../../../src/templates/zite/config/automations/stamp-return.yaml' with { type: 'file' }
+import _a1299 from '../../../src/templates/zite/config/connections/stripe.yaml' with { type: 'file' }
+import _a1300 from '../../../src/templates/zite/config/design.yaml' with { type: 'file' }
+import _a1301 from '../../../src/templates/zite/config/forms/request-gear.yaml' with { type: 'file' }
+import _a1302 from '../../../src/templates/zite/config/forms/request-hire.yaml' with { type: 'file' }
+import _a1303 from '../../../src/templates/zite/config/pages/_crew-record.yaml' with { type: 'file' }
+import _a1304 from '../../../src/templates/zite/config/pages/_equipment-record.yaml' with { type: 'file' }
+import _a1305 from '../../../src/templates/zite/config/pages/_loans-record.yaml' with { type: 'file' }
+import _a1306 from '../../../src/templates/zite/config/pages/_locations-record.yaml' with { type: 'file' }
+import _a1307 from '../../../src/templates/zite/config/pages/_shell.yaml' with { type: 'file' }
+import _a1308 from '../../../src/templates/zite/config/pages/assistant.yaml' with { type: 'file' }
+import _a1309 from '../../../src/templates/zite/config/pages/crew.yaml' with { type: 'file' }
+import _a1310 from '../../../src/templates/zite/config/pages/equipment-catalogue.yaml' with { type: 'file' }
+import _a1311 from '../../../src/templates/zite/config/pages/equipment.yaml' with { type: 'file' }
+import _a1312 from '../../../src/templates/zite/config/pages/hire-mine.yaml' with { type: 'file' }
+import _a1313 from '../../../src/templates/zite/config/pages/hire.yaml' with { type: 'file' }
+import _a1314 from '../../../src/templates/zite/config/pages/home.yaml' with { type: 'file' }
+import _a1315 from '../../../src/templates/zite/config/pages/loans-board.yaml' with { type: 'file' }
+import _a1316 from '../../../src/templates/zite/config/pages/loans-late.yaml' with { type: 'file' }
+import _a1317 from '../../../src/templates/zite/config/pages/loans-request.yaml' with { type: 'file' }
+import _a1318 from '../../../src/templates/zite/config/pages/loans.yaml' with { type: 'file' }
+import _a1319 from '../../../src/templates/zite/config/pages/locations.yaml' with { type: 'file' }
+import _a1320 from '../../../src/templates/zite/config/pages/my-loans.yaml' with { type: 'file' }
+import _a1321 from '../../../src/templates/zite/config/pages/sign-in.yaml' with { type: 'file' }
+import _a1322 from '../../../src/templates/zite/config/pages/sign-up.yaml' with { type: 'file' }
+import _a1323 from '../../../src/templates/zite/config/pages/start.yaml' with { type: 'file' }
+import _a1324 from '../../../src/templates/zite/config/tables/crew.yaml' with { type: 'file' }
+import _a1325 from '../../../src/templates/zite/config/tables/equipment.yaml' with { type: 'file' }
+import _a1326 from '../../../src/templates/zite/config/tables/loans.yaml' with { type: 'file' }
+import _a1327 from '../../../src/templates/zite/config/tables/locations.yaml' with { type: 'file' }
+import _a1328 from '../../../src/templates/zite/library/block/crew-toolbar.yaml' with { type: 'file' }
+import _a1329 from '../../../src/templates/zite/library/block/equipment-toolbar.yaml' with { type: 'file' }
+import _a1330 from '../../../src/templates/zite/library/block/loans-toolbar.yaml' with { type: 'file' }
+import _a1331 from '../../../src/templates/zite/library/block/locations-toolbar.yaml' with { type: 'file' }
+import _a1332 from '../../../src/templates/zite/public/favicon.svg' with { type: 'file' }
+import _a1333 from '../../../src/templates/zite/seed/crew.yaml' with { type: 'file' }
+import _a1334 from '../../../src/templates/zite/seed/equipment.yaml' with { type: 'file' }
+import _a1335 from '../../../src/templates/zite/seed/loans.yaml' with { type: 'file' }
+import _a1336 from '../../../src/templates/zite/seed/locations.yaml' with { type: 'file' }
+import _a1337 from '../../../src/templates/zite/seed/users.yaml' with { type: 'file' }
+import _a1338 from '../../../src/templates/zite/template.yaml' with { type: 'file' }
+import _a1339 from '../../../src/admin/assets/samples/sample-chime.mp3' with { type: 'file' }
+import _a1340 from '../../../src/admin/assets/samples/sample-motion.webm' with { type: 'file' }
+import _a1341 from '../../../src/admin/assets/samples/sample-still.avif' with { type: 'file' }
+import _a1342 from '../../../assets/logo/builder/mark-dark-outline.svg' with { type: 'file' }
+import _a1343 from '../../../assets/logo/builder/mark-light-outline.svg' with { type: 'file' }
+import _a1344 from '../../../assets/logo/cloud/mark-dark-outline.svg' with { type: 'file' }
+import _a1345 from '../../../assets/logo/cloud/mark-light-outline.svg' with { type: 'file' }
+import _a1346 from '../../../assets/logo/partner/mark-dark-outline.svg' with { type: 'file' }
+import _a1347 from '../../../assets/logo/partner/mark-light-outline.svg' with { type: 'file' }
+import _a1348 from '../../../assets/logo/sovrium/mark-dark-outline.svg' with { type: 'file' }
+import _a1349 from '../../../assets/logo/sovrium/mark-light-outline.svg' with { type: 'file' }
 
 /** Per-dialect migration folder name → embedded `migration.sql` path. */
 export const MIGRATION_FILES = {
@@ -933,825 +1423,1315 @@ export const MIGRATION_FILES = {
       "20261029212100_member_unique_index": _a54,
       "20261102110824_outgoing_radioactive_man": _a55,
       "20261102122043_signature_evidence_tables": _a56,
+      "20261109101312_owed_object_deletes": _a57,
+      "20261110061752_automation_run_step_executions": _a58,
+      "20261110064202_automation_run_confidential": _a59,
+      "20261110153717_replace_holds": _a60,
+      "20261110201157_form_clocks": _a61,
+      "20261110204617_file_store_identity": _a62,
+      "20261110210204_approval_reminders_and_run_acted_as": _a63,
+      "20261110235626_account_attributes": _a64,
+      "20261111010117_approval_quorum_votes": _a65,
+      "20261111015018_connection_credential_requests": _a66,
+      "20261111083759_access_requests": _a67,
+      "20261111102818_approval_request_record": _a68,
+      "20261111103902_automation_run_flood_indexes": _a69,
+      "20261111120037_automation_run_writes": _a70,
+      "20261111120925_access_request_closed_rows": _a71,
+      "20261111121130_form_submission_edited_at": _a72,
+      "20261111124300_access_request_deciding_since": _a73,
+      "20261111132933_approval_record_single_lock": _a74,
+      "20261111174314_invite_links": _a75,
+      "20261111180528_form_submission_result_token": _a76,
+      "20261111182442_guest_accounts": _a77,
+      "20261111184210_form_openings": _a78,
+      "20261111194241_phone_sign_in": _a79,
+      "20261111214708_guest_sweep_index": _a80,
+      "20261111214923_invite_link_invitation_link_key": _a81,
+      "20261112004306_owed_delete_not_before": _a82,
+      "20261112014918_approval_request_tables": _a83,
+      "20261112014951_ai_member_usage": _a84,
+      "20261112025844_automation_run_handed_values": _a85,
+      "20261112030914_template_runs": _a86,
+      "20261112185642_record_version_label": _a87,
+      "20261112190021_agent_daily_usage": _a88,
+      "20261112213429_activity_log_written_order": _a89,
+      "20261112224835_config_applies": _a90,
+      "20261113062404_record_translations": _a91,
+      "20261113174057_form_submission_classification": _a92,
+      "20261115135038_wallet_address": _a93,
+      "20261115151501_wallet_address_chain_id_bigint": _a94,
+      "20261115154119_booking_links": _a95,
+      "20261116015145_inbound_emails": _a96,
+      "20261116040708_automation_run_mail_origin": _a97,
+      "20261116042105_inbound_email_unique_message": _a98,
+      "20261116050046_record_shares": _a99,
+      "20261116052836_agent_approval_origin": _a100,
+      "20261116055201_inbound_email_sender_verified": _a101,
+      "20261116075608_automation_run_chain_writes": _a102,
+      "20261116213406_ai_compute_status_proposal": _a103,
+      "20261125073622_automation_unkept_runs": _a104,
+      "20261126090013_identity_stamp": _a105,
+      "20261126090332_automation_run_write_mark": _a106,
+      "20261127045329_read_model_failure_kept_once": _a107,
+      "20261128015519_audit_trail_system_namespace": _a108,
+      "20261128160247_user_view_state": _a109,
+      "20261129034651_api_key_scope": _a110,
+      "20261129034903_api_key_tombstone": _a111,
     },
   },
   sqlite: {
     migrations: {
-      "20260602205456_mute_cassandra_nova": _a57,
-      "20260618211159_famous_leper_queen": _a58,
-      "20260621142632_quick_texas_twister": _a59,
-      "20260624081244_absent_dakota_north": _a60,
-      "20260714085948_shocking_lyja": _a61,
-      "20260726125047_stormy_sersi": _a62,
-      "20260731213219_fantastic_mojo": _a63,
-      "20260813191250_closed_black_bird": _a64,
-      "20260815190523_illegal_makkari": _a65,
-      "20260825200823_ambiguous_mysterio": _a66,
-      "20260826074010_smart_the_renegades": _a67,
-      "20260826115525_careful_risque": _a68,
-      "20260826195345_amused_shriek": _a69,
-      "20260830063505_jazzy_karma": _a70,
-      "20260916173116_remarkable_mimic": _a71,
-      "20260919061234_chubby_maddog": _a72,
-      "20260923154441_magenta_maverick": _a73,
-      "20260924173610_faulty_wallop": _a74,
-      "20260924174112_heavy_giant_girl": _a75,
-      "20260924200824_nostalgic_darkhawk": _a76,
-      "20260925004033_handy_the_phantom": _a77,
-      "20260926014643_lowly_scorpion": _a78,
-      "20260927132132_stormy_lockheed": _a79,
-      "20260930153455_public_human_fly": _a80,
-      "20261004200629_next_risque": _a81,
-      "20261004202528_narrow_meteorite": _a82,
-      "20261006031922_drop_reader_saved_views": _a83,
-      "20261006091440_passkeys_and_session_sign_in_method": _a84,
-      "20261006152640_form_submission_access_token": _a85,
-      "20261007080603_run_step_nested": _a86,
-      "20261007225328_storage_generated_by": _a87,
-      "20261007230750_device_authorization": _a88,
-      "20261008082238_automation_run_resume": _a89,
-      "20261008104716_webhook_outbox": _a90,
-      "20261008205944_automation_run_trigger_name": _a91,
-      "20261009173924_browser_sessions": _a92,
-      "20261010085849_device_loopback_return": _a93,
-      "20261013093319_agent_activity_surface": _a94,
-      "20261013095838_chat_attachments": _a95,
-      "20261013162747_chat_message_branches": _a96,
-      "20261013180144_chat_message_parts": _a97,
-      "20261016131553_run_step_client_error": _a98,
-      "20261016205046_automation_run_started_as_guest": _a99,
-      "20261018044443_automation_run_files_ledger": _a100,
-      "20261018045447_calendar_feed_tokens": _a101,
-      "20261018071547_storage_payload_write_count": _a102,
-      "20261020153201_automation_run_defect": _a103,
-      "20261020192621_automation_run_defect_frames": _a104,
-      "20261022144147_read_state": _a105,
-      "20261022145845_user_presence": _a106,
-      "20261022150932_notifications": _a107,
-      "20261023131322_account_baselines": _a108,
-      "20261023235008_email_deliverability": _a109,
-      "20261029090857_agent_user_columns": _a110,
-      "20261029212046_member_unique_index": _a111,
-      "20261102110827_adorable_human_robot": _a112,
-      "20261102122044_signature_evidence_tables": _a113,
+      "20260602205456_mute_cassandra_nova": _a112,
+      "20260618211159_famous_leper_queen": _a113,
+      "20260621142632_quick_texas_twister": _a114,
+      "20260624081244_absent_dakota_north": _a115,
+      "20260714085948_shocking_lyja": _a116,
+      "20260726125047_stormy_sersi": _a117,
+      "20260731213219_fantastic_mojo": _a118,
+      "20260813191250_closed_black_bird": _a119,
+      "20260815190523_illegal_makkari": _a120,
+      "20260825200823_ambiguous_mysterio": _a121,
+      "20260826074010_smart_the_renegades": _a122,
+      "20260826115525_careful_risque": _a123,
+      "20260826195345_amused_shriek": _a124,
+      "20260830063505_jazzy_karma": _a125,
+      "20260916173116_remarkable_mimic": _a126,
+      "20260919061234_chubby_maddog": _a127,
+      "20260923154441_magenta_maverick": _a128,
+      "20260924173610_faulty_wallop": _a129,
+      "20260924174112_heavy_giant_girl": _a130,
+      "20260924200824_nostalgic_darkhawk": _a131,
+      "20260925004033_handy_the_phantom": _a132,
+      "20260926014643_lowly_scorpion": _a133,
+      "20260927132132_stormy_lockheed": _a134,
+      "20260930153455_public_human_fly": _a135,
+      "20261004200629_next_risque": _a136,
+      "20261004202528_narrow_meteorite": _a137,
+      "20261006031922_drop_reader_saved_views": _a138,
+      "20261006091440_passkeys_and_session_sign_in_method": _a139,
+      "20261006152640_form_submission_access_token": _a140,
+      "20261007080603_run_step_nested": _a141,
+      "20261007225328_storage_generated_by": _a142,
+      "20261007230750_device_authorization": _a143,
+      "20261008082238_automation_run_resume": _a144,
+      "20261008104716_webhook_outbox": _a145,
+      "20261008205944_automation_run_trigger_name": _a146,
+      "20261009173924_browser_sessions": _a147,
+      "20261010085849_device_loopback_return": _a148,
+      "20261013093319_agent_activity_surface": _a149,
+      "20261013095838_chat_attachments": _a150,
+      "20261013162747_chat_message_branches": _a151,
+      "20261013180144_chat_message_parts": _a152,
+      "20261016131553_run_step_client_error": _a153,
+      "20261016205046_automation_run_started_as_guest": _a154,
+      "20261018044443_automation_run_files_ledger": _a155,
+      "20261018045447_calendar_feed_tokens": _a156,
+      "20261018071547_storage_payload_write_count": _a157,
+      "20261020153201_automation_run_defect": _a158,
+      "20261020192621_automation_run_defect_frames": _a159,
+      "20261022144147_read_state": _a160,
+      "20261022145845_user_presence": _a161,
+      "20261022150932_notifications": _a162,
+      "20261023131322_account_baselines": _a163,
+      "20261023235008_email_deliverability": _a164,
+      "20261029090857_agent_user_columns": _a165,
+      "20261029212046_member_unique_index": _a166,
+      "20261102110827_adorable_human_robot": _a167,
+      "20261102122044_signature_evidence_tables": _a168,
+      "20261109101313_owed_object_deletes": _a169,
+      "20261110061753_automation_run_step_executions": _a170,
+      "20261110064203_automation_run_confidential": _a171,
+      "20261110153720_replace_holds": _a172,
+      "20261110201159_form_clocks": _a173,
+      "20261110204559_file_store_identity": _a174,
+      "20261110210207_approval_reminders_and_run_acted_as": _a175,
+      "20261110235627_account_attributes": _a176,
+      "20261111010122_approval_quorum_votes": _a177,
+      "20261111015019_connection_credential_requests": _a178,
+      "20261111083804_access_requests": _a179,
+      "20261111113647_access_request_closed_rows": _a180,
+      "20261111124306_access_request_deciding_since": _a181,
+      "20261111140750_form_submission_edited_at": _a182,
+      "20261111152851_approval_record_lock_flood_and_run_writes": _a183,
+      "20261111174319_invite_links": _a184,
+      "20261111180527_form_submission_quiz_result_token": _a185,
+      "20261111182400_guest_accounts": _a186,
+      "20261111184215_form_openings_sqlite": _a187,
+      "20261111194243_phone_sign_in": _a188,
+      "20261111214657_guest_sweep_index": _a189,
+      "20261111214924_invite_link_invitation_link_key": _a190,
+      "20261112004308_owed_delete_not_before_sqlite": _a191,
+      "20261112025845_automation_run_handed_values": _a192,
+      "20261112074240_approval_tables_and_member_usage_sqlite": _a193,
+      "20261112090628_template_runs": _a194,
+      "20261112185633_record_version_label_sqlite": _a195,
+      "20261112190010_agent_daily_usage_sqlite": _a196,
+      "20261112220254_activity_log_written_order_sqlite": _a197,
+      "20261112224834_config_applies": _a198,
+      "20261113062404_record_translations_sqlite": _a199,
+      "20261113174056_form_submission_classification_sqlite": _a200,
+      "20261115135039_wallet_address": _a201,
+      "20261115154120_booking_links_sqlite": _a202,
+      "20261116015156_inbound_emails": _a203,
+      "20261116040709_automation_run_mail_origin": _a204,
+      "20261116042106_inbound_email_unique_message": _a205,
+      "20261116050051_record_shares_sqlite": _a206,
+      "20261116052838_agent_approval_origin": _a207,
+      "20261116055202_inbound_email_sender_verified": _a208,
+      "20261116075610_automation_run_chain_writes": _a209,
+      "20261116213408_ai_compute_status_proposal": _a210,
+      "20261125073623_automation_unkept_runs": _a211,
+      "20261126090022_identity_stamp": _a212,
+      "20261126090333_automation_run_write_mark": _a213,
+      "20261127045330_read_model_failure_kept_once": _a214,
+      "20261128015541_audit_trail_system_namespace": _a215,
+      "20261128160253_user_view_state": _a216,
+      "20261129034652_api_key_scope": _a217,
+      "20261129034904_api_key_tombstone": _a218,
     },
   },
 }
 
 /** Example filename → embedded path. */
 export const TEMPLATE_FILES = {
-  "api-only/app.yaml": _a114,
-  "api-only/config/auth.yaml": _a115,
-  "api-only/config/automations/task-done-call-out.yaml": _a116,
-  "api-only/config/automations/task-intake.yaml": _a117,
-  "api-only/config/design.yaml": _a118,
-  "api-only/config/pages/home.yaml": _a119,
-  "api-only/config/tables/projects.yaml": _a120,
-  "api-only/config/tables/tasks.yaml": _a121,
-  "api-only/library/connection/linear.yaml": _a122,
-  "api-only/library/recipe/record-to-linear-issue.yaml": _a123,
-  "api-only/public/favicon.svg": _a124,
-  "api-only/seed/projects.yaml": _a125,
-  "api-only/seed/tasks.yaml": _a126,
-  "api-only/seed/users.yaml": _a127,
-  "api-only/template.yaml": _a128,
-  "app-starter/app.yaml": _a129,
-  "app-starter/config/auth.yaml": _a130,
-  "app-starter/config/pages/_nav.yaml": _a131,
-  "app-starter/config/pages/_settings-nav.yaml": _a132,
-  "app-starter/config/pages/invite.yaml": _a133,
-  "app-starter/config/pages/kit-client.yaml": _a134,
-  "app-starter/config/pages/kit-data.yaml": _a135,
-  "app-starter/config/pages/kit-feedback.yaml": _a136,
-  "app-starter/config/pages/kit-navigation.yaml": _a137,
-  "app-starter/config/pages/kit-shell-sidebar.yaml": _a138,
-  "app-starter/config/pages/kit-shell-stacked.yaml": _a139,
-  "app-starter/config/pages/magic-link.yaml": _a140,
-  "app-starter/config/pages/metrics.yaml": _a141,
-  "app-starter/config/pages/overview.yaml": _a142,
-  "app-starter/config/pages/project-edit.yaml": _a143,
-  "app-starter/config/pages/project.yaml": _a144,
-  "app-starter/config/pages/projects.yaml": _a145,
-  "app-starter/config/pages/reset-password-new.yaml": _a146,
-  "app-starter/config/pages/reset-password.yaml": _a147,
-  "app-starter/config/pages/settings-api-keys.yaml": _a148,
-  "app-starter/config/pages/settings-security.yaml": _a149,
-  "app-starter/config/pages/settings-team.yaml": _a150,
-  "app-starter/config/pages/settings-workspace.yaml": _a151,
-  "app-starter/config/pages/settings.yaml": _a152,
-  "app-starter/config/pages/sign-in.yaml": _a153,
-  "app-starter/config/pages/sso.yaml": _a154,
-  "app-starter/config/pages/two-step.yaml": _a155,
-  "app-starter/config/pages/worklist.yaml": _a156,
-  "app-starter/config/tables/activity.yaml": _a157,
-  "app-starter/config/tables/bookings.yaml": _a158,
-  "app-starter/config/tables/clients.yaml": _a159,
-  "app-starter/config/tables/people.yaml": _a160,
-  "app-starter/config/tables/projects.yaml": _a161,
-  "app-starter/config/tables/reminders.yaml": _a162,
-  "app-starter/config/tables/tasks.yaml": _a163,
-  "app-starter/config/tables/workspace-settings.yaml": _a164,
-  "app-starter/library/block/alert-inline.yaml": _a165,
-  "app-starter/library/block/alert-validation-summary.yaml": _a166,
-  "app-starter/library/block/app-navbar-command.yaml": _a167,
-  "app-starter/library/block/app-navbar-search.yaml": _a168,
-  "app-starter/library/block/auth-invitation-accept.yaml": _a169,
-  "app-starter/library/block/auth-magic-link.yaml": _a170,
-  "app-starter/library/block/auth-password-reset-new.yaml": _a171,
-  "app-starter/library/block/auth-password-reset.yaml": _a172,
-  "app-starter/library/block/auth-sign-in.yaml": _a173,
-  "app-starter/library/block/auth-sso.yaml": _a174,
-  "app-starter/library/block/auth-two-factor.yaml": _a175,
-  "app-starter/library/block/breadcrumb-chevron.yaml": _a176,
-  "app-starter/library/block/breadcrumb-slash.yaml": _a177,
-  "app-starter/library/block/calendar-month.yaml": _a178,
-  "app-starter/library/block/calendar-week.yaml": _a179,
-  "app-starter/library/block/card-heading.yaml": _a180,
-  "app-starter/library/block/comments-feed.yaml": _a181,
-  "app-starter/library/block/dashboard-metrics.yaml": _a182,
-  "app-starter/library/block/dashboard-overview.yaml": _a183,
-  "app-starter/library/block/dashboard-worklist.yaml": _a184,
-  "app-starter/library/block/data-table.yaml": _a185,
-  "app-starter/library/block/dl-rows.yaml": _a186,
-  "app-starter/library/block/dl-stacked.yaml": _a187,
-  "app-starter/library/block/drawer-form.yaml": _a188,
-  "app-starter/library/block/empty-basic.yaml": _a189,
-  "app-starter/library/block/empty-with-starters.yaml": _a190,
-  "app-starter/library/block/gallery-cards.yaml": _a191,
-  "app-starter/library/block/kpi-row-trend.yaml": _a192,
-  "app-starter/library/block/kpi-sparkline.yaml": _a193,
-  "app-starter/library/block/list-avatars.yaml": _a194,
-  "app-starter/library/block/modal-confirm-destructive.yaml": _a195,
-  "app-starter/library/block/modal-form.yaml": _a196,
-  "app-starter/library/block/page-heading-actions.yaml": _a197,
-  "app-starter/library/block/pagination-numbered.yaml": _a198,
-  "app-starter/library/block/pagination-simple.yaml": _a199,
-  "app-starter/library/block/progress-bar.yaml": _a200,
-  "app-starter/library/block/record-comments.yaml": _a201,
-  "app-starter/library/block/record-edit-sections.yaml": _a202,
-  "app-starter/library/block/record-form-two-column.yaml": _a203,
-  "app-starter/library/block/record-header.yaml": _a204,
-  "app-starter/library/block/record-history.yaml": _a205,
-  "app-starter/library/block/record-meta-sidebar.yaml": _a206,
-  "app-starter/library/block/record-related-list.yaml": _a207,
-  "app-starter/library/block/record-sheet.yaml": _a208,
-  "app-starter/library/block/section-heading-tabs.yaml": _a209,
-  "app-starter/library/block/settings-account.yaml": _a210,
-  "app-starter/library/block/settings-api-keys.yaml": _a211,
-  "app-starter/library/block/settings-form.yaml": _a212,
-  "app-starter/library/block/settings-security.yaml": _a213,
-  "app-starter/library/block/settings-team.yaml": _a214,
-  "app-starter/library/block/shell-sidebar.yaml": _a215,
-  "app-starter/library/block/shell-stacked.yaml": _a216,
-  "app-starter/library/block/steps-horizontal.yaml": _a217,
-  "app-starter/library/block/tabs-segmented.yaml": _a218,
-  "app-starter/library/block/tabs-underline.yaml": _a219,
-  "app-starter/library/block/timeline-activity.yaml": _a220,
-  "app-starter/library/block/toast-confirm.yaml": _a221,
-  "app-starter/library/block/vertical-nav-grouped.yaml": _a222,
-  "app-starter/library/block/vertical-nav-settings.yaml": _a223,
-  "app-starter/library/form/dashboard-worklist-new.yaml": _a224,
-  "app-starter/library/form/drawer-form.yaml": _a225,
-  "app-starter/library/form/modal-form.yaml": _a226,
-  "app-starter/library/form/record-form-two-column.yaml": _a227,
-  "app-starter/library/form/record-related-list-add.yaml": _a228,
-  "app-starter/public/favicon.svg": _a229,
-  "app-starter/seed/activity.yaml": _a230,
-  "app-starter/seed/bookings.yaml": _a231,
-  "app-starter/seed/clients.yaml": _a232,
-  "app-starter/seed/people.yaml": _a233,
-  "app-starter/seed/projects.yaml": _a234,
-  "app-starter/seed/reminders.yaml": _a235,
-  "app-starter/seed/tasks.yaml": _a236,
-  "app-starter/seed/users.yaml": _a237,
-  "app-starter/seed/workspace_settings.yaml": _a238,
-  "app-starter/template.yaml": _a239,
-  "assets/app.yaml": _a240,
-  "assets/config/auth.yaml": _a241,
-  "assets/config/automations/nightly-reset.yaml": _a242,
-  "assets/config/automations/register-export.yaml": _a243,
-  "assets/config/design.yaml": _a244,
-  "assets/config/forms/register-asset.yaml": _a245,
-  "assets/config/pages/_register-asset.yaml": _a246,
-  "assets/config/pages/_shell.yaml": _a247,
-  "assets/config/pages/gallery.yaml": _a248,
-  "assets/config/pages/lifecycle.yaml": _a249,
-  "assets/config/pages/locations.yaml": _a250,
-  "assets/config/pages/register.yaml": _a251,
-  "assets/config/pages/sign-in.yaml": _a252,
-  "assets/config/tables/asset_events.yaml": _a253,
-  "assets/config/tables/assets.yaml": _a254,
-  "assets/config/tables/check_outs.yaml": _a255,
-  "assets/config/tables/locations.yaml": _a256,
-  "assets/library/connection/microsoft-365.yaml": _a257,
-  "assets/library/recipe/record-to-teams-channel.yaml": _a258,
-  "assets/public/.gitkeep": _a259,
-  "assets/public/favicon.svg": _a260,
-  "assets/seed/asset_events.yaml": _a261,
-  "assets/seed/assets.yaml": _a262,
-  "assets/seed/check_outs.yaml": _a263,
-  "assets/seed/locations.yaml": _a264,
-  "assets/seed/users.yaml": _a265,
-  "assets/template.yaml": _a266,
-  "automation-recipes/app.yaml": _a267,
-  "automation-recipes/config/auth.yaml": _a268,
-  "automation-recipes/config/automations/alert-on-failure.yaml": _a269,
-  "automation-recipes/config/automations/capture-lead-from-webhook.yaml": _a270,
-  "automation-recipes/config/automations/daily-digest.yaml": _a271,
-  "automation-recipes/config/automations/log-new-lead.yaml": _a272,
-  "automation-recipes/config/automations/nightly-reset.yaml": _a273,
-  "automation-recipes/config/automations/review-recent-leads.yaml": _a274,
-  "automation-recipes/config/automations/score-leads.yaml": _a275,
-  "automation-recipes/config/design.yaml": _a276,
-  "automation-recipes/config/pages/_shell.yaml": _a277,
-  "automation-recipes/config/pages/activity.yaml": _a278,
-  "automation-recipes/config/pages/home.yaml": _a279,
-  "automation-recipes/config/pages/leads.yaml": _a280,
-  "automation-recipes/config/pages/sign-in.yaml": _a281,
-  "automation-recipes/config/tables/activity_log.yaml": _a282,
-  "automation-recipes/config/tables/leads.yaml": _a283,
-  "automation-recipes/library/connection/mistral.yaml": _a284,
-  "automation-recipes/library/recipe/record-to-mistral-summary.yaml": _a285,
-  "automation-recipes/public/.gitkeep": _a286,
-  "automation-recipes/public/favicon.svg": _a287,
-  "automation-recipes/seed/activity_log.yaml": _a288,
-  "automation-recipes/seed/leads.yaml": _a289,
-  "automation-recipes/seed/users.yaml": _a290,
-  "automation-recipes/template.yaml": _a291,
-  "blog/app.yaml": _a292,
-  "blog/config/agents/blog-editor.yaml": _a293,
-  "blog/config/auth.yaml": _a294,
-  "blog/config/automations/nightly-reset.yaml": _a295,
-  "blog/config/automations/publish-scheduled.yaml": _a296,
-  "blog/config/automations/schedule-on-date.yaml": _a297,
-  "blog/config/automations/stamp-new-comment.yaml": _a298,
-  "blog/config/automations/triage-comment.yaml": _a299,
-  "blog/config/design.yaml": _a300,
-  "blog/config/forms/comment.yaml": _a301,
-  "blog/config/forms/new-post.yaml": _a302,
-  "blog/config/forms/newsletter.yaml": _a303,
-  "blog/config/pages/_shell.yaml": _a304,
-  "blog/config/pages/_site-footer.yaml": _a305,
-  "blog/config/pages/_site-header.yaml": _a306,
-  "blog/config/pages/admin-ai-editor.yaml": _a307,
-  "blog/config/pages/admin-authors.yaml": _a308,
-  "blog/config/pages/admin-comments.yaml": _a309,
-  "blog/config/pages/admin-login.yaml": _a310,
-  "blog/config/pages/admin-post-edit.yaml": _a311,
-  "blog/config/pages/admin-posts.yaml": _a312,
-  "blog/config/pages/admin-tags.yaml": _a313,
-  "blog/config/pages/essay.yaml": _a314,
-  "blog/config/pages/index.yaml": _a315,
-  "blog/config/pages/not-found.yaml": _a316,
-  "blog/config/tables/authors.yaml": _a317,
-  "blog/config/tables/comments.yaml": _a318,
-  "blog/config/tables/posts.yaml": _a319,
-  "blog/config/tables/subscribers.yaml": _a320,
-  "blog/config/tables/tags.yaml": _a321,
-  "blog/library/block/newsletter-inline.yaml": _a322,
-  "blog/library/connection/brevo.yaml": _a323,
-  "blog/library/recipe/form-to-brevo.yaml": _a324,
-  "blog/public/.gitkeep": _a325,
-  "blog/public/favicon.svg": _a326,
-  "blog/seed/assets/avatar-aoife.png": _a327,
-  "blog/seed/assets/avatar-mireille.png": _a328,
-  "blog/seed/assets/avatar-tomas.png": _a329,
-  "blog/seed/assets/cover-backup.png": _a330,
-  "blog/seed/assets/cover-config-file.png": _a331,
-  "blog/seed/assets/cover-design-decisions.png": _a332,
-  "blog/seed/assets/cover-first-five-minutes.png": _a333,
-  "blog/seed/assets/cover-licence.png": _a334,
-  "blog/seed/assets/cover-migration.png": _a335,
-  "blog/seed/assets/cover-thirty-people.png": _a336,
-  "blog/seed/authors.yaml": _a337,
-  "blog/seed/comments.yaml": _a338,
-  "blog/seed/posts.yaml": _a339,
-  "blog/seed/tags.yaml": _a340,
-  "blog/seed/users.yaml": _a341,
-  "blog/template.yaml": _a342,
-  "catalog.json": _a343,
-  "company-os/app.yaml": _a344,
-  "company-os/config/agents/ops-assistant.yaml": _a345,
-  "company-os/config/auth.yaml": _a346,
-  "company-os/config/automations/approve-time-off.yaml": _a347,
-  "company-os/config/automations/nightly-reset.yaml": _a348,
-  "company-os/config/automations/notify-contact-on-resolved-ticket.yaml": _a349,
-  "company-os/config/automations/open-project-on-won-deal.yaml": _a350,
-  "company-os/config/design.yaml": _a351,
-  "company-os/config/forms/add-deal.yaml": _a352,
-  "company-os/config/forms/add-task.yaml": _a353,
-  "company-os/config/forms/new-ticket.yaml": _a354,
-  "company-os/config/forms/request-time-off.yaml": _a355,
-  "company-os/config/pages/_add-deal.yaml": _a356,
-  "company-os/config/pages/_shell.yaml": _a357,
-  "company-os/config/pages/assistant.yaml": _a358,
-  "company-os/config/pages/companies.yaml": _a359,
-  "company-os/config/pages/delivery.yaml": _a360,
-  "company-os/config/pages/home.yaml": _a361,
-  "company-os/config/pages/people.yaml": _a362,
-  "company-os/config/pages/sales.yaml": _a363,
-  "company-os/config/pages/sign-in.yaml": _a364,
-  "company-os/config/pages/support.yaml": _a365,
-  "company-os/config/tables/companies.yaml": _a366,
-  "company-os/config/tables/contacts.yaml": _a367,
-  "company-os/config/tables/customer_invoices.yaml": _a368,
-  "company-os/config/tables/deals.yaml": _a369,
-  "company-os/config/tables/employees.yaml": _a370,
-  "company-os/config/tables/project_tasks.yaml": _a371,
-  "company-os/config/tables/projects.yaml": _a372,
-  "company-os/config/tables/tickets.yaml": _a373,
-  "company-os/config/tables/time_off_requests.yaml": _a374,
-  "company-os/library/block/clients-toolbar.yaml": _a375,
-  "company-os/library/connection/pennylane.yaml": _a376,
-  "company-os/library/recipe/pennylane-invoices-to-table.yaml": _a377,
-  "company-os/public/.gitkeep": _a378,
-  "company-os/public/favicon.svg": _a379,
-  "company-os/seed/companies.yaml": _a380,
-  "company-os/seed/contacts.yaml": _a381,
-  "company-os/seed/deals.yaml": _a382,
-  "company-os/seed/employees.yaml": _a383,
-  "company-os/seed/project_tasks.yaml": _a384,
-  "company-os/seed/projects.yaml": _a385,
-  "company-os/seed/tickets.yaml": _a386,
-  "company-os/seed/time_off_requests.yaml": _a387,
-  "company-os/seed/users.yaml": _a388,
-  "company-os/template.yaml": _a389,
-  "content-calendar/app.yaml": _a390,
-  "content-calendar/config/auth.yaml": _a391,
-  "content-calendar/config/automations/approve-for-scheduling.yaml": _a392,
-  "content-calendar/config/automations/mint-tracked-link.yaml": _a393,
-  "content-calendar/config/automations/monday-digest.yaml": _a394,
-  "content-calendar/config/automations/nightly-reset.yaml": _a395,
-  "content-calendar/config/automations/own-new-piece.yaml": _a396,
-  "content-calendar/config/design.yaml": _a397,
-  "content-calendar/config/forms/new-piece.yaml": _a398,
-  "content-calendar/config/pages/_new-piece-dialog.yaml": _a399,
-  "content-calendar/config/pages/_piece-detail.yaml": _a400,
-  "content-calendar/config/pages/_shell.yaml": _a401,
-  "content-calendar/config/pages/calendar.yaml": _a402,
-  "content-calendar/config/pages/content.yaml": _a403,
-  "content-calendar/config/pages/pipeline.yaml": _a404,
-  "content-calendar/config/pages/sign-in.yaml": _a405,
-  "content-calendar/config/tables/campaigns.yaml": _a406,
-  "content-calendar/config/tables/content.yaml": _a407,
-  "content-calendar/library/connection/linkedin.yaml": _a408,
-  "content-calendar/library/recipe/record-to-linkedin-post.yaml": _a409,
-  "content-calendar/public/.gitkeep": _a410,
-  "content-calendar/public/favicon.svg": _a411,
-  "content-calendar/seed/assets/thumbnail-install.png": _a412,
-  "content-calendar/seed/campaigns.yaml": _a413,
-  "content-calendar/seed/content.yaml": _a414,
-  "content-calendar/seed/users.yaml": _a415,
-  "content-calendar/template.yaml": _a416,
-  "crm/app.yaml": _a417,
-  "crm/config/agents/records-assistant.yaml": _a418,
-  "crm/config/auth.yaml": _a419,
-  "crm/config/automations/deal-won-notification.yaml": _a420,
-  "crm/config/automations/nightly-reset.yaml": _a421,
-  "crm/config/design.yaml": _a422,
-  "crm/config/forms/add-contact.yaml": _a423,
-  "crm/config/forms/add-deal.yaml": _a424,
-  "crm/config/forms/add-task.yaml": _a425,
-  "crm/config/pages/_shell.yaml": _a426,
-  "crm/config/pages/assistant.yaml": _a427,
-  "crm/config/pages/companies.yaml": _a428,
-  "crm/config/pages/contacts.yaml": _a429,
-  "crm/config/pages/pipeline.yaml": _a430,
-  "crm/config/pages/sign-in.yaml": _a431,
-  "crm/config/pages/tasks.yaml": _a432,
-  "crm/config/tables/companies.yaml": _a433,
-  "crm/config/tables/contacts.yaml": _a434,
-  "crm/config/tables/deals.yaml": _a435,
-  "crm/config/tables/tasks.yaml": _a436,
-  "crm/library/block/companies-toolbar.yaml": _a437,
-  "crm/library/block/contacts-toolbar.yaml": _a438,
-  "crm/library/connection/hubspot.yaml": _a439,
-  "crm/library/connection/slack.yaml": _a440,
-  "crm/library/recipe/form-to-hubspot.yaml": _a441,
-  "crm/library/recipe/record-to-slack.yaml": _a442,
-  "crm/public/.gitkeep": _a443,
-  "crm/public/favicon.svg": _a444,
-  "crm/seed/companies.yaml": _a445,
-  "crm/seed/contacts.yaml": _a446,
-  "crm/seed/deals.yaml": _a447,
-  "crm/seed/tasks.yaml": _a448,
-  "crm/seed/users.yaml": _a449,
-  "crm/template.yaml": _a450,
-  "docs-site/app.yaml": _a451,
-  "docs-site/config/automations/nightly-reset.yaml": _a452,
-  "docs-site/config/design.yaml": _a453,
-  "docs-site/config/pages/_brand-bar.yaml": _a454,
-  "docs-site/config/pages/_docs-header.yaml": _a455,
-  "docs-site/config/pages/_section-cards.yaml": _a456,
-  "docs-site/config/pages/_site-footer.yaml": _a457,
-  "docs-site/config/pages/_site-header.yaml": _a458,
-  "docs-site/config/pages/docs.yaml": _a459,
-  "docs-site/config/pages/home.yaml": _a460,
-  "docs-site/config/pages/not-found.yaml": _a461,
-  "docs-site/content/docs/guides/configuration.md": _a462,
-  "docs-site/content/docs/guides/deployment.md": _a463,
-  "docs-site/content/docs/guides/theming.md": _a464,
-  "docs-site/content/docs/installation.md": _a465,
-  "docs-site/content/docs/introduction.md": _a466,
-  "docs-site/content/docs/quick-start.md": _a467,
-  "docs-site/public/.gitkeep": _a468,
-  "docs-site/public/docs/files-to-pages.avif": _a469,
-  "docs-site/public/favicon.svg": _a470,
-  "docs-site/template.yaml": _a471,
-  "events/app.yaml": _a472,
-  "events/config/auth.yaml": _a473,
-  "events/config/automations/announce-event.yaml": _a474,
-  "events/config/automations/confirm-registration.yaml": _a475,
-  "events/config/automations/nightly-reset.yaml": _a476,
-  "events/config/automations/recount-seats.yaml": _a477,
-  "events/config/automations/track-registration.yaml": _a478,
-  "events/config/design.yaml": _a479,
-  "events/config/forms/join-waitlist.yaml": _a480,
-  "events/config/forms/new-event.yaml": _a481,
-  "events/config/forms/register.yaml": _a482,
-  "events/config/pages/_shell.yaml": _a483,
-  "events/config/pages/_site-footer.yaml": _a484,
-  "events/config/pages/_site-header.yaml": _a485,
-  "events/config/pages/calendar.yaml": _a486,
-  "events/config/pages/home.yaml": _a487,
-  "events/config/pages/on-the-waitlist.yaml": _a488,
-  "events/config/pages/register.yaml": _a489,
-  "events/config/pages/registrations.yaml": _a490,
-  "events/config/pages/sign-in.yaml": _a491,
-  "events/config/pages/thanks-event.yaml": _a492,
-  "events/config/pages/thanks.yaml": _a493,
-  "events/config/pages/waitlist.yaml": _a494,
-  "events/config/tables/calendar_events.yaml": _a495,
-  "events/config/tables/events.yaml": _a496,
-  "events/config/tables/registrations.yaml": _a497,
-  "events/library/connection/discord.yaml": _a498,
-  "events/library/connection/google.yaml": _a499,
-  "events/library/recipe/google-calendar-events-to-table.yaml": _a500,
-  "events/public/.gitkeep": _a501,
-  "events/public/favicon.svg": _a502,
-  "events/seed/events.yaml": _a503,
-  "events/seed/registrations.yaml": _a504,
-  "events/seed/users.yaml": _a505,
-  "events/template.yaml": _a506,
-  "expenses/app.yaml": _a507,
-  "expenses/config/auth.yaml": _a508,
-  "expenses/config/automations/approve-expense.yaml": _a509,
-  "expenses/config/automations/mark-reimbursed.yaml": _a510,
-  "expenses/config/automations/nightly-reset.yaml": _a511,
-  "expenses/config/automations/reject-with-reason.yaml": _a512,
-  "expenses/config/design.yaml": _a513,
-  "expenses/config/forms/add-expense.yaml": _a514,
-  "expenses/config/pages/_shell.yaml": _a515,
-  "expenses/config/pages/home.yaml": _a516,
-  "expenses/config/pages/my-expenses.yaml": _a517,
-  "expenses/config/pages/reimburse.yaml": _a518,
-  "expenses/config/pages/review.yaml": _a519,
-  "expenses/config/pages/sign-in.yaml": _a520,
-  "expenses/config/tables/bank-transactions.yaml": _a521,
-  "expenses/config/tables/expenses.yaml": _a522,
-  "expenses/library/connection/qonto.yaml": _a523,
-  "expenses/library/recipe/qonto-transactions-to-table.yaml": _a524,
-  "expenses/public/.gitkeep": _a525,
-  "expenses/public/favicon.svg": _a526,
-  "expenses/seed/assets/breakfast.jpg": _a527,
-  "expenses/seed/assets/coffee.jpg": _a528,
-  "expenses/seed/assets/desk.jpg": _a529,
-  "expenses/seed/assets/dinner-lyon.jpg": _a530,
-  "expenses/seed/assets/flights-ber.pdf": _a531,
-  "expenses/seed/assets/headset.pdf": _a532,
-  "expenses/seed/assets/hotel-ber.pdf": _a533,
-  "expenses/seed/assets/invoice-seats.pdf": _a534,
-  "expenses/seed/assets/lunch.jpg": _a535,
-  "expenses/seed/assets/monitor.pdf": _a536,
-  "expenses/seed/assets/pm.pdf": _a537,
-  "expenses/seed/assets/rail.pdf": _a538,
-  "expenses/seed/assets/saas-annual.pdf": _a539,
-  "expenses/seed/assets/tablet.pdf": _a540,
-  "expenses/seed/assets/ticket.pdf": _a541,
-  "expenses/seed/assets/transfer.jpg": _a542,
-  "expenses/seed/assets/upgrade.pdf": _a543,
-  "expenses/seed/expenses.yaml": _a544,
-  "expenses/seed/users.yaml": _a545,
-  "expenses/template.yaml": _a546,
-  "hello-world/app.yaml": _a547,
-  "hello-world/public/.gitkeep": _a548,
-  "hello-world/public/favicon.svg": _a549,
-  "hello-world/template.yaml": _a550,
-  "helpdesk/app.yaml": _a551,
-  "helpdesk/config/auth.yaml": _a552,
-  "helpdesk/config/automations/collect-ticket-notes.yaml": _a553,
-  "helpdesk/config/automations/morning-notes-digest.yaml": _a554,
-  "helpdesk/config/automations/nightly-reset.yaml": _a555,
-  "helpdesk/config/automations/when-a-ticket-arrives.yaml": _a556,
-  "helpdesk/config/automations/when-resolved.yaml": _a557,
-  "helpdesk/config/design.yaml": _a558,
-  "helpdesk/config/forms/contact-support.yaml": _a559,
-  "helpdesk/config/forms/rate-answer.yaml": _a560,
-  "helpdesk/config/pages/_shell.yaml": _a561,
-  "helpdesk/config/pages/_site-footer.yaml": _a562,
-  "helpdesk/config/pages/_site-header.yaml": _a563,
-  "helpdesk/config/pages/home.yaml": _a564,
-  "helpdesk/config/pages/rate.yaml": _a565,
-  "helpdesk/config/pages/reports.yaml": _a566,
-  "helpdesk/config/pages/sign-in.yaml": _a567,
-  "helpdesk/config/pages/thanks.yaml": _a568,
-  "helpdesk/config/pages/ticket.yaml": _a569,
-  "helpdesk/config/pages/tickets.yaml": _a570,
-  "helpdesk/config/pages/triage.yaml": _a571,
-  "helpdesk/config/tables/ratings.yaml": _a572,
-  "helpdesk/config/tables/ticket_replies.yaml": _a573,
-  "helpdesk/config/tables/tickets.yaml": _a574,
-  "helpdesk/library/block/record-comments.yaml": _a575,
-  "helpdesk/library/connection/linear.yaml": _a576,
-  "helpdesk/library/recipe/record-to-linear-issue.yaml": _a577,
-  "helpdesk/public/.gitkeep": _a578,
-  "helpdesk/public/favicon.svg": _a579,
-  "helpdesk/seed/ratings.yaml": _a580,
-  "helpdesk/seed/ticket_replies.yaml": _a581,
-  "helpdesk/seed/tickets.yaml": _a582,
-  "helpdesk/seed/users.yaml": _a583,
-  "helpdesk/template.yaml": _a584,
-  "intranet/app.yaml": _a585,
-  "intranet/config/auth.yaml": _a586,
-  "intranet/config/automations/nightly-reset.yaml": _a587,
-  "intranet/config/automations/sign-new-announcement.yaml": _a588,
-  "intranet/config/design.yaml": _a589,
-  "intranet/config/forms/publish-announcement.yaml": _a590,
-  "intranet/config/pages/_post-card.yaml": _a591,
-  "intranet/config/pages/_post-drawer.yaml": _a592,
-  "intranet/config/pages/_shell.yaml": _a593,
-  "intranet/config/pages/_site-footer.yaml": _a594,
-  "intranet/config/pages/_site-header.yaml": _a595,
-  "intranet/config/pages/home.yaml": _a596,
-  "intranet/config/pages/news.yaml": _a597,
-  "intranet/config/pages/people.yaml": _a598,
-  "intranet/config/pages/portal.yaml": _a599,
-  "intranet/config/pages/publish.yaml": _a600,
-  "intranet/config/pages/resources.yaml": _a601,
-  "intranet/config/pages/sign-in-password.yaml": _a602,
-  "intranet/config/pages/sign-in.yaml": _a603,
-  "intranet/config/tables/acknowledgements.yaml": _a604,
-  "intranet/config/tables/company.yaml": _a605,
-  "intranet/config/tables/events.yaml": _a606,
-  "intranet/config/tables/members.yaml": _a607,
-  "intranet/config/tables/posts.yaml": _a608,
-  "intranet/config/tables/resources.yaml": _a609,
-  "intranet/library/connection/microsoft-365.yaml": _a610,
-  "intranet/library/recipe/record-to-teams-channel.yaml": _a611,
-  "intranet/public/.gitkeep": _a612,
-  "intranet/public/favicon.svg": _a613,
-  "intranet/seed/acknowledgements.yaml": _a614,
-  "intranet/seed/company.yaml": _a615,
-  "intranet/seed/events.yaml": _a616,
-  "intranet/seed/members.yaml": _a617,
-  "intranet/seed/posts.yaml": _a618,
-  "intranet/seed/resources.yaml": _a619,
-  "intranet/seed/users.yaml": _a620,
-  "intranet/template.yaml": _a621,
-  "inventory/app.yaml": _a622,
-  "inventory/config/agents/catalog-assistant.yaml": _a623,
-  "inventory/config/auth.yaml": _a624,
-  "inventory/config/automations/low-stock-digest.yaml": _a625,
-  "inventory/config/design.yaml": _a626,
-  "inventory/config/forms/add-order.yaml": _a627,
-  "inventory/config/forms/add-product.yaml": _a628,
-  "inventory/config/forms/record-movement.yaml": _a629,
-  "inventory/config/pages/_add-order.yaml": _a630,
-  "inventory/config/pages/_add-product.yaml": _a631,
-  "inventory/config/pages/_product-columns.yaml": _a632,
-  "inventory/config/pages/_record-movement.yaml": _a633,
-  "inventory/config/pages/_shell.yaml": _a634,
-  "inventory/config/pages/assistant.yaml": _a635,
-  "inventory/config/pages/orders.yaml": _a636,
-  "inventory/config/pages/products.yaml": _a637,
-  "inventory/config/pages/sign-in.yaml": _a638,
-  "inventory/config/pages/stock.yaml": _a639,
-  "inventory/config/pages/suppliers.yaml": _a640,
-  "inventory/config/tables/orders.yaml": _a641,
-  "inventory/config/tables/products.yaml": _a642,
-  "inventory/config/tables/purchase_orders.yaml": _a643,
-  "inventory/config/tables/stock_movements.yaml": _a644,
-  "inventory/config/tables/suppliers.yaml": _a645,
-  "inventory/config/tables/warehouses.yaml": _a646,
-  "inventory/library/connection/google.yaml": _a647,
-  "inventory/library/recipe/record-to-google-doc.yaml": _a648,
-  "inventory/public/.gitkeep": _a649,
-  "inventory/public/favicon.svg": _a650,
-  "inventory/seed/orders.yaml": _a651,
-  "inventory/seed/products.yaml": _a652,
-  "inventory/seed/purchase_orders.yaml": _a653,
-  "inventory/seed/stock_movements.yaml": _a654,
-  "inventory/seed/suppliers.yaml": _a655,
-  "inventory/seed/users.yaml": _a656,
-  "inventory/seed/warehouses.yaml": _a657,
-  "inventory/template.yaml": _a658,
-  "knowledge-base/app.yaml": _a659,
-  "knowledge-base/config/agents/handbook-assistant.yaml": _a660,
-  "knowledge-base/config/auth.yaml": _a661,
-  "knowledge-base/config/automations/nightly-reset.yaml": _a662,
-  "knowledge-base/config/design.yaml": _a663,
-  "knowledge-base/config/pages/_kb-header.yaml": _a664,
-  "knowledge-base/config/pages/_managers-nav.yaml": _a665,
-  "knowledge-base/config/pages/_reading-frame.yaml": _a666,
-  "knowledge-base/config/pages/_site-footer.yaml": _a667,
-  "knowledge-base/config/pages/_site-header.yaml": _a668,
-  "knowledge-base/config/pages/assistant.yaml": _a669,
-  "knowledge-base/config/pages/home.yaml": _a670,
-  "knowledge-base/config/pages/kb-managers.yaml": _a671,
-  "knowledge-base/config/pages/kb.yaml": _a672,
-  "knowledge-base/config/pages/not-found.yaml": _a673,
-  "knowledge-base/config/pages/sign-in.yaml": _a674,
-  "knowledge-base/content/kb/getting-started/first-week.md": _a675,
-  "knowledge-base/content/kb/getting-started/welcome.md": _a676,
-  "knowledge-base/content/kb/it/laptop.md": _a677,
-  "knowledge-base/content/kb/policies/expense-policy.md": _a678,
-  "knowledge-base/content/kb/policies/security-policy.md": _a679,
-  "knowledge-base/content/kb/start.md": _a680,
-  "knowledge-base/content/kb-managers/hiring.md": _a681,
-  "knowledge-base/content/kb-managers/pay-reviews.md": _a682,
-  "knowledge-base/library/block/not-found-with-links.yaml": _a683,
-  "knowledge-base/public/.gitkeep": _a684,
-  "knowledge-base/public/favicon.svg": _a685,
-  "knowledge-base/public/handbook/laptop-setup.avif": _a686,
-  "knowledge-base/seed/users.yaml": _a687,
-  "knowledge-base/template.yaml": _a688,
-  "landing-page/app.yaml": _a689,
-  "landing-page/config/auth.yaml": _a690,
-  "landing-page/config/automations/nightly-reset.yaml": _a691,
-  "landing-page/config/components/feature-card.yaml": _a692,
-  "landing-page/config/components/language-switcher.yaml": _a693,
-  "landing-page/config/components/step-card.yaml": _a694,
-  "landing-page/config/design.yaml": _a695,
-  "landing-page/config/forms/demo-request.yaml": _a696,
-  "landing-page/config/languages.yaml": _a697,
-  "landing-page/config/pages/_body.yaml": _a698,
-  "landing-page/config/pages/_demo.yaml": _a699,
-  "landing-page/config/pages/_hero.yaml": _a700,
-  "landing-page/config/pages/_site-footer.yaml": _a701,
-  "landing-page/config/pages/_site-header.yaml": _a702,
-  "landing-page/config/pages/home.yaml": _a703,
-  "landing-page/config/tables/demo-requests.yaml": _a704,
-  "landing-page/library/connection/pipedrive.yaml": _a705,
-  "landing-page/library/recipe/form-to-pipedrive-lead.yaml": _a706,
-  "landing-page/public/.gitkeep": _a707,
-  "landing-page/public/favicon.svg": _a708,
-  "landing-page/public/og-en.png": _a709,
-  "landing-page/public/og-fr.png": _a710,
-  "landing-page/template.yaml": _a711,
-  "marketing-site/app.yaml": _a712,
-  "marketing-site/config/auth.yaml": _a713,
-  "marketing-site/config/forms/contact.yaml": _a714,
-  "marketing-site/config/forms/newsletter.yaml": _a715,
-  "marketing-site/config/languages.yaml": _a716,
-  "marketing-site/config/pages/about.yaml": _a717,
-  "marketing-site/config/pages/article.yaml": _a718,
-  "marketing-site/config/pages/blog.yaml": _a719,
-  "marketing-site/config/pages/contact.yaml": _a720,
-  "marketing-site/config/pages/features.yaml": _a721,
-  "marketing-site/config/pages/guide.yaml": _a722,
-  "marketing-site/config/pages/home.yaml": _a723,
-  "marketing-site/config/pages/moved.yaml": _a724,
-  "marketing-site/config/pages/not-found.yaml": _a725,
-  "marketing-site/config/pages/pricing.yaml": _a726,
-  "marketing-site/config/pages/product.yaml": _a727,
-  "marketing-site/config/tables/messages.yaml": _a728,
-  "marketing-site/config/tables/orders.yaml": _a729,
-  "marketing-site/config/tables/posts.yaml": _a730,
-  "marketing-site/config/tables/subscribers.yaml": _a731,
-  "marketing-site/library/block/banner-top.yaml": _a732,
-  "marketing-site/library/block/bento-feature-stack.yaml": _a733,
-  "marketing-site/library/block/blog-cards.yaml": _a734,
-  "marketing-site/library/block/blog-list.yaml": _a735,
-  "marketing-site/library/block/contact-centered.yaml": _a736,
-  "marketing-site/library/block/contact-split.yaml": _a737,
-  "marketing-site/library/block/content-prose.yaml": _a738,
-  "marketing-site/library/block/content-with-toc.yaml": _a739,
-  "marketing-site/library/block/cta-banner.yaml": _a740,
-  "marketing-site/library/block/cta-split.yaml": _a741,
-  "marketing-site/library/block/faq-accordion.yaml": _a742,
-  "marketing-site/library/block/faq-two-column.yaml": _a743,
-  "marketing-site/library/block/feature-alternating.yaml": _a744,
-  "marketing-site/library/block/feature-grid.yaml": _a745,
-  "marketing-site/library/block/feature-list-icons.yaml": _a746,
-  "marketing-site/library/block/footer-columns.yaml": _a747,
-  "marketing-site/library/block/footer-simple.yaml": _a748,
-  "marketing-site/library/block/header-centered.yaml": _a749,
-  "marketing-site/library/block/header-with-links.yaml": _a750,
-  "marketing-site/library/block/hero-centered.yaml": _a751,
-  "marketing-site/library/block/hero-split-image.yaml": _a752,
-  "marketing-site/library/block/hero-with-screenshot.yaml": _a753,
-  "marketing-site/library/block/logos-grid.yaml": _a754,
-  "marketing-site/library/block/logos-marquee.yaml": _a755,
-  "marketing-site/library/block/navbar-flyout.yaml": _a756,
-  "marketing-site/library/block/navbar-simple.yaml": _a757,
-  "marketing-site/library/block/newsletter-centered.yaml": _a758,
-  "marketing-site/library/block/newsletter-inline.yaml": _a759,
-  "marketing-site/library/block/not-found-centered.yaml": _a760,
-  "marketing-site/library/block/not-found-with-links.yaml": _a761,
-  "marketing-site/library/block/pricing-comparison.yaml": _a762,
-  "marketing-site/library/block/pricing-three-tier.yaml": _a763,
-  "marketing-site/library/block/pricing-toggle.yaml": _a764,
-  "marketing-site/library/block/stats-from-table.yaml": _a765,
-  "marketing-site/library/block/stats-row.yaml": _a766,
-  "marketing-site/library/block/team-grid.yaml": _a767,
-  "marketing-site/library/block/team-list.yaml": _a768,
-  "marketing-site/library/block/testimonial-grid.yaml": _a769,
-  "marketing-site/library/block/testimonial-single.yaml": _a770,
-  "marketing-site/public/favicon.svg": _a771,
-  "marketing-site/seed/orders.yaml": _a772,
-  "marketing-site/seed/posts.yaml": _a773,
-  "marketing-site/template.yaml": _a774,
-  "mcp-server/app.yaml": _a775,
-  "mcp-server/config/auth.yaml": _a776,
-  "mcp-server/config/automations/import-runbook.yaml": _a777,
-  "mcp-server/config/decisions/adr-001-assistants-add-never-edit.yaml": _a778,
-  "mcp-server/config/decisions/adr-002-a-key-acts-as-its-owner.yaml": _a779,
-  "mcp-server/config/decisions/adr-003-sqlite-by-default.yaml": _a780,
-  "mcp-server/config/design.yaml": _a781,
-  "mcp-server/config/pages/home.yaml": _a782,
-  "mcp-server/config/tables/documents.yaml": _a783,
-  "mcp-server/config/tables/tags.yaml": _a784,
-  "mcp-server/library/connection/github.yaml": _a785,
-  "mcp-server/public/favicon.svg": _a786,
-  "mcp-server/seed/documents.yaml": _a787,
-  "mcp-server/seed/tags.yaml": _a788,
-  "mcp-server/seed/users.yaml": _a789,
-  "mcp-server/template.yaml": _a790,
-  "people/app.yaml": _a791,
-  "people/config/auth.yaml": _a792,
-  "people/config/automations/approve-time-off.yaml": _a793,
-  "people/config/automations/join-new-account-to-directory.yaml": _a794,
-  "people/config/automations/nightly-reset.yaml": _a795,
-  "people/config/automations/send-contract-for-signature.yaml": _a796,
-  "people/config/design.yaml": _a797,
-  "people/config/forms/add-contract.yaml": _a798,
-  "people/config/forms/add-person.yaml": _a799,
-  "people/config/forms/request-time-off.yaml": _a800,
-  "people/config/pages/_shell.yaml": _a801,
-  "people/config/pages/contract-signing.yaml": _a802,
-  "people/config/pages/contracts.yaml": _a803,
-  "people/config/pages/directory.yaml": _a804,
-  "people/config/pages/overview.yaml": _a805,
-  "people/config/pages/requests.yaml": _a806,
-  "people/config/pages/sign-in.yaml": _a807,
-  "people/config/pages/time-off.yaml": _a808,
-  "people/config/signatures/employment-contract.yaml": _a809,
-  "people/config/tables/contracts.yaml": _a810,
-  "people/config/tables/employees.yaml": _a811,
-  "people/config/tables/time_off_requests.yaml": _a812,
-  "people/library/connection/google.yaml": _a813,
-  "people/library/recipe/record-to-google-doc.yaml": _a814,
-  "people/public/.gitkeep": _a815,
-  "people/public/favicon.svg": _a816,
-  "people/seed/assets/employment-contract-sample.pdf": _a817,
-  "people/seed/contracts.yaml": _a818,
-  "people/seed/employees.yaml": _a819,
-  "people/seed/time_off_requests.yaml": _a820,
-  "people/seed/users.yaml": _a821,
-  "people/template.yaml": _a822,
-  "projects/app.yaml": _a823,
-  "projects/config/auth.yaml": _a824,
-  "projects/config/automations/chase-blocked-tasks.yaml": _a825,
-  "projects/config/automations/nightly-reset.yaml": _a826,
-  "projects/config/automations/notify-assignee-on-blocked.yaml": _a827,
-  "projects/config/design.yaml": _a828,
-  "projects/config/forms/add-task.yaml": _a829,
-  "projects/config/forms/new-project.yaml": _a830,
-  "projects/config/pages/_add-task.yaml": _a831,
-  "projects/config/pages/_shell.yaml": _a832,
-  "projects/config/pages/board.yaml": _a833,
-  "projects/config/pages/calendar.yaml": _a834,
-  "projects/config/pages/dashboard.yaml": _a835,
-  "projects/config/pages/sign-in.yaml": _a836,
-  "projects/config/pages/timeline.yaml": _a837,
-  "projects/config/tables/projects.yaml": _a838,
-  "projects/config/tables/tasks.yaml": _a839,
-  "projects/library/connection/microsoft-365.yaml": _a840,
-  "projects/library/recipe/record-to-teams-channel.yaml": _a841,
-  "projects/public/.gitkeep": _a842,
-  "projects/public/favicon.svg": _a843,
-  "projects/seed/projects.yaml": _a844,
-  "projects/seed/tasks.yaml": _a845,
-  "projects/seed/users.yaml": _a846,
-  "projects/template.yaml": _a847,
-  "README.md": _a848,
+  "airtable/app.yaml": _a219,
+  "airtable/config/agents/records-assistant.yaml": _a220,
+  "airtable/config/auth.yaml": _a221,
+  "airtable/config/automations/answer-comment.yaml": _a222,
+  "airtable/config/automations/ask-reference.yaml": _a223,
+  "airtable/config/automations/call-back-inquiry.yaml": _a224,
+  "airtable/config/automations/close-stale-leads.yaml": _a225,
+  "airtable/config/automations/confirm-close-date.yaml": _a226,
+  "airtable/config/automations/deal-lost.yaml": _a227,
+  "airtable/config/automations/deal-sheet.yaml": _a228,
+  "airtable/config/automations/deal-to-bookkeeping.yaml": _a229,
+  "airtable/config/automations/deal-won.yaml": _a230,
+  "airtable/config/automations/draft-reply.yaml": _a231,
+  "airtable/config/automations/inquiry-reference.yaml": _a232,
+  "airtable/config/automations/mark-won.yaml": _a233,
+  "airtable/config/automations/nightly-reset.yaml": _a234,
+  "airtable/config/automations/notify-mention.yaml": _a235,
+  "airtable/config/automations/pipeline-digest.yaml": _a236,
+  "airtable/config/automations/prepare-contract.yaml": _a237,
+  "airtable/config/automations/proposal-follow-up.yaml": _a238,
+  "airtable/config/automations/stockist-notice.yaml": _a239,
+  "airtable/config/automations/website-inquiry.yaml": _a240,
+  "airtable/config/components/delivery-round.yaml": _a241,
+  "airtable/config/design.yaml": _a242,
+  "airtable/config/forms/call-log.yaml": _a243,
+  "airtable/config/forms/new-deal.yaml": _a244,
+  "airtable/config/forms/stockist.yaml": _a245,
+  "airtable/config/pages/_companies-record.yaml": _a246,
+  "airtable/config/pages/_contacts-record.yaml": _a247,
+  "airtable/config/pages/_deals-record.yaml": _a248,
+  "airtable/config/pages/_inquiries-record.yaml": _a249,
+  "airtable/config/pages/_posts-record.yaml": _a250,
+  "airtable/config/pages/_shell.yaml": _a251,
+  "airtable/config/pages/_tasks-record.yaml": _a252,
+  "airtable/config/pages/assistant.yaml": _a253,
+  "airtable/config/pages/companies-cards.yaml": _a254,
+  "airtable/config/pages/companies-groups.yaml": _a255,
+  "airtable/config/pages/companies-map.yaml": _a256,
+  "airtable/config/pages/companies.yaml": _a257,
+  "airtable/config/pages/contacts.yaml": _a258,
+  "airtable/config/pages/deals-board.yaml": _a259,
+  "airtable/config/pages/deals-calendar.yaml": _a260,
+  "airtable/config/pages/deals-new.yaml": _a261,
+  "airtable/config/pages/deals-timeline.yaml": _a262,
+  "airtable/config/pages/deals-trash.yaml": _a263,
+  "airtable/config/pages/deals.yaml": _a264,
+  "airtable/config/pages/home.yaml": _a265,
+  "airtable/config/pages/inquiries.yaml": _a266,
+  "airtable/config/pages/portal.yaml": _a267,
+  "airtable/config/pages/posts-board.yaml": _a268,
+  "airtable/config/pages/posts-calendar.yaml": _a269,
+  "airtable/config/pages/posts-gallery.yaml": _a270,
+  "airtable/config/pages/posts.yaml": _a271,
+  "airtable/config/pages/sign-in.yaml": _a272,
+  "airtable/config/pages/start.yaml": _a273,
+  "airtable/config/pages/stockists.yaml": _a274,
+  "airtable/config/pages/tasks-mine.yaml": _a275,
+  "airtable/config/pages/tasks-plan.yaml": _a276,
+  "airtable/config/pages/tasks.yaml": _a277,
+  "airtable/config/pages/terms.yaml": _a278,
+  "airtable/config/pages/thanks.yaml": _a279,
+  "airtable/config/tables/companies.yaml": _a280,
+  "airtable/config/tables/contacts.yaml": _a281,
+  "airtable/config/tables/deals.yaml": _a282,
+  "airtable/config/tables/inquiries.yaml": _a283,
+  "airtable/config/tables/posts.yaml": _a284,
+  "airtable/config/tables/tasks.yaml": _a285,
+  "airtable/library/block/companies-toolbar.yaml": _a286,
+  "airtable/library/block/contacts-toolbar.yaml": _a287,
+  "airtable/library/block/deals-toolbar.yaml": _a288,
+  "airtable/library/block/inquiries-toolbar.yaml": _a289,
+  "airtable/library/block/posts-toolbar.yaml": _a290,
+  "airtable/library/block/tasks-toolbar.yaml": _a291,
+  "airtable/public/favicon.svg": _a292,
+  "airtable/public/stockist-cover.avif": _a293,
+  "airtable/seed/assets/copper-kettle.avif": _a294,
+  "airtable/seed/assets/croissant.avif": _a295,
+  "airtable/seed/assets/holiday-calendar.avif": _a296,
+  "airtable/seed/assets/hotel-breakfast.avif": _a297,
+  "airtable/seed/assets/morning-oven.avif": _a298,
+  "airtable/seed/assets/price-list.avif": _a299,
+  "airtable/seed/assets/rye-walnut.avif": _a300,
+  "airtable/seed/assets/team.avif": _a301,
+  "airtable/seed/assets/winter-loaves.avif": _a302,
+  "airtable/seed/companies.yaml": _a303,
+  "airtable/seed/contacts.yaml": _a304,
+  "airtable/seed/deals.yaml": _a305,
+  "airtable/seed/inquiries.yaml": _a306,
+  "airtable/seed/posts.yaml": _a307,
+  "airtable/seed/tasks.yaml": _a308,
+  "airtable/seed/users.yaml": _a309,
+  "airtable/template.yaml": _a310,
+  "baserow/app.yaml": _a311,
+  "baserow/config/auth.yaml": _a312,
+  "baserow/config/automations/batch-code.yaml": _a313,
+  "baserow/config/automations/draft-reorder.yaml": _a314,
+  "baserow/config/automations/keep-previous-lead-time.yaml": _a315,
+  "baserow/config/automations/log-deleted-movement.yaml": _a316,
+  "baserow/config/automations/nightly-reset.yaml": _a317,
+  "baserow/config/automations/notify-carrier.yaml": _a318,
+  "baserow/config/automations/notify-mention.yaml": _a319,
+  "baserow/config/automations/read-count-upload.yaml": _a320,
+  "baserow/config/automations/reorder-list.yaml": _a321,
+  "baserow/config/automations/request-recount.yaml": _a322,
+  "baserow/config/automations/route-dispatch-check.yaml": _a323,
+  "baserow/config/automations/send-movement.yaml": _a324,
+  "baserow/config/automations/stamp-last-movement.yaml": _a325,
+  "baserow/config/automations/stamp-supplier-review.yaml": _a326,
+  "baserow/config/automations/stock-count.yaml": _a327,
+  "baserow/config/design.yaml": _a328,
+  "baserow/config/forms/count-upload.yaml": _a329,
+  "baserow/config/forms/record-delivery.yaml": _a330,
+  "baserow/config/forms/stock-count.yaml": _a331,
+  "baserow/config/pages/_movements-record.yaml": _a332,
+  "baserow/config/pages/_products-record.yaml": _a333,
+  "baserow/config/pages/_shell.yaml": _a334,
+  "baserow/config/pages/_suppliers-record.yaml": _a335,
+  "baserow/config/pages/_warehouses-record.yaml": _a336,
+  "baserow/config/pages/catalogue.yaml": _a337,
+  "baserow/config/pages/corrections.yaml": _a338,
+  "baserow/config/pages/count-upload.yaml": _a339,
+  "baserow/config/pages/home.yaml": _a340,
+  "baserow/config/pages/movements-calendar.yaml": _a341,
+  "baserow/config/pages/movements-record-delivery.yaml": _a342,
+  "baserow/config/pages/movements-stock-count.yaml": _a343,
+  "baserow/config/pages/movements-timeline.yaml": _a344,
+  "baserow/config/pages/movements-trash.yaml": _a345,
+  "baserow/config/pages/movements.yaml": _a346,
+  "baserow/config/pages/products-board.yaml": _a347,
+  "baserow/config/pages/products-gallery.yaml": _a348,
+  "baserow/config/pages/products.yaml": _a349,
+  "baserow/config/pages/reorder-lists.yaml": _a350,
+  "baserow/config/pages/sign-in.yaml": _a351,
+  "baserow/config/pages/stock-counts.yaml": _a352,
+  "baserow/config/pages/suppliers.yaml": _a353,
+  "baserow/config/pages/warehouses.yaml": _a354,
+  "baserow/config/tables/corrections.yaml": _a355,
+  "baserow/config/tables/count-uploads.yaml": _a356,
+  "baserow/config/tables/movements.yaml": _a357,
+  "baserow/config/tables/products.yaml": _a358,
+  "baserow/config/tables/reorder-lists.yaml": _a359,
+  "baserow/config/tables/stock-counts.yaml": _a360,
+  "baserow/config/tables/suppliers.yaml": _a361,
+  "baserow/config/tables/warehouses.yaml": _a362,
+  "baserow/library/block/movements-toolbar.yaml": _a363,
+  "baserow/library/block/products-toolbar.yaml": _a364,
+  "baserow/library/block/suppliers-toolbar.yaml": _a365,
+  "baserow/library/block/warehouses-toolbar.yaml": _a366,
+  "baserow/public/favicon.svg": _a367,
+  "baserow/seed/movements.yaml": _a368,
+  "baserow/seed/products.yaml": _a369,
+  "baserow/seed/stock_counts.yaml": _a370,
+  "baserow/seed/suppliers.yaml": _a371,
+  "baserow/seed/users.yaml": _a372,
+  "baserow/seed/warehouses.yaml": _a373,
+  "baserow/template.yaml": _a374,
+  "catalog.json": _a375,
+  "fillout/app.yaml": _a376,
+  "fillout/config/auth.yaml": _a377,
+  "fillout/config/automations/add-candidate.yaml": _a378,
+  "fillout/config/automations/approve-the-hire.yaml": _a379,
+  "fillout/config/automations/drop-forged-offer-answer.yaml": _a380,
+  "fillout/config/automations/drop-forged-reference.yaml": _a381,
+  "fillout/config/automations/post-the-application.yaml": _a382,
+  "fillout/config/automations/prepare-the-interview.yaml": _a383,
+  "fillout/config/automations/record-offer-answer.yaml": _a384,
+  "fillout/config/automations/request-reference.yaml": _a385,
+  "fillout/config/automations/send-the-offer.yaml": _a386,
+  "fillout/config/automations/transcribe-the-voice-note.yaml": _a387,
+  "fillout/config/automations/welcome-the-application.yaml": _a388,
+  "fillout/config/automations/write-the-offer-letter.yaml": _a389,
+  "fillout/config/design.yaml": _a390,
+  "fillout/config/forms/application.yaml": _a391,
+  "fillout/config/forms/barista-quiz.yaml": _a392,
+  "fillout/config/forms/book-an-interview.yaml": _a393,
+  "fillout/config/forms/offer-acceptance.yaml": _a394,
+  "fillout/config/forms/reference.yaml": _a395,
+  "fillout/config/forms/staff-referral.yaml": _a396,
+  "fillout/config/forms/summer-2026.yaml": _a397,
+  "fillout/config/languages.yaml": _a398,
+  "fillout/config/pages/_application_responses-record.yaml": _a399,
+  "fillout/config/pages/_candidates-record.yaml": _a400,
+  "fillout/config/pages/_offer_acceptance_responses-record.yaml": _a401,
+  "fillout/config/pages/_reference_responses-record.yaml": _a402,
+  "fillout/config/pages/_shell.yaml": _a403,
+  "fillout/config/pages/all-forms.yaml": _a404,
+  "fillout/config/pages/application-responses.yaml": _a405,
+  "fillout/config/pages/candidates-board.yaml": _a406,
+  "fillout/config/pages/candidates.yaml": _a407,
+  "fillout/config/pages/careers.yaml": _a408,
+  "fillout/config/pages/home.yaml": _a409,
+  "fillout/config/pages/interviews.yaml": _a410,
+  "fillout/config/pages/new-hires.yaml": _a411,
+  "fillout/config/pages/offer-acceptance-responses.yaml": _a412,
+  "fillout/config/pages/privacy.yaml": _a413,
+  "fillout/config/pages/quiz-answers.yaml": _a414,
+  "fillout/config/pages/reference-responses.yaml": _a415,
+  "fillout/config/pages/security.yaml": _a416,
+  "fillout/config/pages/sign-in.yaml": _a417,
+  "fillout/config/pages/tasks.yaml": _a418,
+  "fillout/config/pages/two-step.yaml": _a419,
+  "fillout/config/tables/application-responses.yaml": _a420,
+  "fillout/config/tables/barista-quiz-responses.yaml": _a421,
+  "fillout/config/tables/candidates.yaml": _a422,
+  "fillout/config/tables/interviews.yaml": _a423,
+  "fillout/config/tables/offer-acceptance-responses.yaml": _a424,
+  "fillout/config/tables/past-jobs.yaml": _a425,
+  "fillout/config/tables/reference-responses.yaml": _a426,
+  "fillout/config/tables/staff-referrals.yaml": _a427,
+  "fillout/config/tables/tasks.yaml": _a428,
+  "fillout/config/tables/team-members.yaml": _a429,
+  "fillout/library/block/application-responses-toolbar.yaml": _a430,
+  "fillout/library/block/candidates-toolbar.yaml": _a431,
+  "fillout/library/block/offer-acceptance-responses-toolbar.yaml": _a432,
+  "fillout/library/block/reference-responses-toolbar.yaml": _a433,
+  "fillout/public/drinks/cappuccino.avif": _a434,
+  "fillout/public/drinks/espresso.avif": _a435,
+  "fillout/public/drinks/filter.avif": _a436,
+  "fillout/public/drinks/flat-white.avif": _a437,
+  "fillout/public/favicon.svg": _a438,
+  "fillout/public/harbor-logo.svg": _a439,
+  "fillout/public/share/application.png": _a440,
+  "fillout/seed/application_responses.yaml": _a441,
+  "fillout/seed/candidates.yaml": _a442,
+  "fillout/seed/interviews.yaml": _a443,
+  "fillout/seed/offer_acceptance_responses.yaml": _a444,
+  "fillout/seed/reference_responses.yaml": _a445,
+  "fillout/seed/tasks.yaml": _a446,
+  "fillout/seed/team_members.yaml": _a447,
+  "fillout/seed/users.yaml": _a448,
+  "fillout/template.yaml": _a449,
+  "google-forms/app.yaml": _a450,
+  "google-forms/config/agents/registrations-assistant.yaml": _a451,
+  "google-forms/config/auth.yaml": _a452,
+  "google-forms/config/automations/notify-lead.yaml": _a453,
+  "google-forms/config/automations/send-confirmation.yaml": _a454,
+  "google-forms/config/automations/send-reminders.yaml": _a455,
+  "google-forms/config/automations/waitlist-when-full.yaml": _a456,
+  "google-forms/config/design.yaml": _a457,
+  "google-forms/config/forms/members-evening.yaml": _a458,
+  "google-forms/config/forms/safety-check.yaml": _a459,
+  "google-forms/config/forms/workshop-registration.yaml": _a460,
+  "google-forms/config/pages/_shell.yaml": _a461,
+  "google-forms/config/pages/_workshop_registration_responses-record.yaml": _a462,
+  "google-forms/config/pages/_workshops-record.yaml": _a463,
+  "google-forms/config/pages/assistant.yaml": _a464,
+  "google-forms/config/pages/home.yaml": _a465,
+  "google-forms/config/pages/members-evening.yaml": _a466,
+  "google-forms/config/pages/safety-checks.yaml": _a467,
+  "google-forms/config/pages/sign-in.yaml": _a468,
+  "google-forms/config/pages/workshop-registration-responses.yaml": _a469,
+  "google-forms/config/pages/workshops-calendar.yaml": _a470,
+  "google-forms/config/pages/workshops.yaml": _a471,
+  "google-forms/config/tables/members-evening-responses.yaml": _a472,
+  "google-forms/config/tables/safety-checks.yaml": _a473,
+  "google-forms/config/tables/workshop-registration-responses.yaml": _a474,
+  "google-forms/config/tables/workshops.yaml": _a475,
+  "google-forms/library/block/workshop-registration-responses-toolbar.yaml": _a476,
+  "google-forms/library/block/workshops-toolbar.yaml": _a477,
+  "google-forms/public/electronics-kit.avif": _a478,
+  "google-forms/public/favicon.svg": _a479,
+  "google-forms/public/workbench.avif": _a480,
+  "google-forms/seed/safety_checks.yaml": _a481,
+  "google-forms/seed/users.yaml": _a482,
+  "google-forms/seed/workshop_registration_responses.yaml": _a483,
+  "google-forms/seed/workshops.yaml": _a484,
+  "google-forms/template.yaml": _a485,
+  "google-sheets/app.yaml": _a486,
+  "google-sheets/config/agents/spending-assistant.yaml": _a487,
+  "google-sheets/config/auth.yaml": _a488,
+  "google-sheets/config/automations/close-the-month.yaml": _a489,
+  "google-sheets/config/automations/expense-reference.yaml": _a490,
+  "google-sheets/config/automations/expense-status.yaml": _a491,
+  "google-sheets/config/automations/expense-submitted.yaml": _a492,
+  "google-sheets/config/automations/nightly-reset.yaml": _a493,
+  "google-sheets/config/automations/read-an-invoice.yaml": _a494,
+  "google-sheets/config/design.yaml": _a495,
+  "google-sheets/config/forms/submit-expense.yaml": _a496,
+  "google-sheets/config/pages/_budgets-record.yaml": _a497,
+  "google-sheets/config/pages/_expenses-record.yaml": _a498,
+  "google-sheets/config/pages/_shell.yaml": _a499,
+  "google-sheets/config/pages/account.yaml": _a500,
+  "google-sheets/config/pages/assistant.yaml": _a501,
+  "google-sheets/config/pages/budgets.yaml": _a502,
+  "google-sheets/config/pages/expense-history.yaml": _a503,
+  "google-sheets/config/pages/expenses.yaml": _a504,
+  "google-sheets/config/pages/home.yaml": _a505,
+  "google-sheets/config/pages/shared-spend.yaml": _a506,
+  "google-sheets/config/pages/sign-in.yaml": _a507,
+  "google-sheets/config/pages/submit-expense.yaml": _a508,
+  "google-sheets/config/pages/trash.yaml": _a509,
+  "google-sheets/config/pages/two-step.yaml": _a510,
+  "google-sheets/config/pages/workbook.yaml": _a511,
+  "google-sheets/config/pages/workbooks.yaml": _a512,
+  "google-sheets/config/tables/budgets.yaml": _a513,
+  "google-sheets/config/tables/expenses.yaml": _a514,
+  "google-sheets/config/tables/workbooks.yaml": _a515,
+  "google-sheets/import/budget-lines-2027.xlsx": _a516,
+  "google-sheets/library/block/budgets-toolbar.yaml": _a517,
+  "google-sheets/library/block/expenses-toolbar.yaml": _a518,
+  "google-sheets/library/block/two-step.yaml": _a519,
+  "google-sheets/public/favicon.svg": _a520,
+  "google-sheets/seed/budgets.yaml": _a521,
+  "google-sheets/seed/expenses.yaml": _a522,
+  "google-sheets/seed/users.yaml": _a523,
+  "google-sheets/seed/workbooks.yaml": _a524,
+  "google-sheets/template.yaml": _a525,
+  "hello-world/app.yaml": _a526,
+  "hello-world/public/.gitkeep": _a527,
+  "hello-world/public/favicon.svg": _a528,
+  "hello-world/template.yaml": _a529,
+  "jotform/app.yaml": _a530,
+  "jotform/config/agents/front-desk.yaml": _a531,
+  "jotform/config/agents/intake-assistant.yaml": _a532,
+  "jotform/config/auth.yaml": _a533,
+  "jotform/config/automations/decide-urgent-intakes.yaml": _a534,
+  "jotform/config/automations/flag-urgent-intakes.yaml": _a535,
+  "jotform/config/automations/name-the-visit.yaml": _a536,
+  "jotform/config/automations/notify-the-clinic.yaml": _a537,
+  "jotform/config/automations/post-the-intake.yaml": _a538,
+  "jotform/config/automations/remind-visit.yaml": _a539,
+  "jotform/config/automations/reply-to-patient.yaml": _a540,
+  "jotform/config/automations/save-the-intake.yaml": _a541,
+  "jotform/config/automations/send-privacy-notice.yaml": _a542,
+  "jotform/config/automations/stamp-room-check.yaml": _a543,
+  "jotform/config/automations/sync-team-groups.yaml": _a544,
+  "jotform/config/automations/tell-the-manager.yaml": _a545,
+  "jotform/config/automations/visit-summary.yaml": _a546,
+  "jotform/config/automations/welcome-approved-patient.yaml": _a547,
+  "jotform/config/design.yaml": _a548,
+  "jotform/config/forms/book-a-visit.yaml": _a549,
+  "jotform/config/forms/follow-up.yaml": _a550,
+  "jotform/config/forms/gp-referral.yaml": _a551,
+  "jotform/config/forms/incident-report.yaml": _a552,
+  "jotform/config/forms/patient-intake.yaml": _a553,
+  "jotform/config/forms/quick-intake.yaml": _a554,
+  "jotform/config/forms/room-safety-check.yaml": _a555,
+  "jotform/config/forms/summer-sports-2027.yaml": _a556,
+  "jotform/config/forms/winter-sports-2026.yaml": _a557,
+  "jotform/config/languages.yaml": _a558,
+  "jotform/config/pages/_appointments-frontdesk.yaml": _a559,
+  "jotform/config/pages/_appointments-record.yaml": _a560,
+  "jotform/config/pages/_patient_intake_responses-edit.yaml": _a561,
+  "jotform/config/pages/_patient_intake_responses-frontdesk.yaml": _a562,
+  "jotform/config/pages/_patient_intake_responses-record.yaml": _a563,
+  "jotform/config/pages/_shell.yaml": _a564,
+  "jotform/config/pages/account.yaml": _a565,
+  "jotform/config/pages/all-forms.yaml": _a566,
+  "jotform/config/pages/appointments-calendar.yaml": _a567,
+  "jotform/config/pages/appointments.yaml": _a568,
+  "jotform/config/pages/ask.yaml": _a569,
+  "jotform/config/pages/assistant.yaml": _a570,
+  "jotform/config/pages/board.yaml": _a571,
+  "jotform/config/pages/call-backs.yaml": _a572,
+  "jotform/config/pages/consent-signing.yaml": _a573,
+  "jotform/config/pages/follow-ups.yaml": _a574,
+  "jotform/config/pages/home.yaml": _a575,
+  "jotform/config/pages/intake.yaml": _a576,
+  "jotform/config/pages/patient-intake-responses.yaml": _a577,
+  "jotform/config/pages/physiotherapy.yaml": _a578,
+  "jotform/config/pages/privacy-signing.yaml": _a579,
+  "jotform/config/pages/privacy.yaml": _a580,
+  "jotform/config/pages/review.yaml": _a581,
+  "jotform/config/pages/room-check.yaml": _a582,
+  "jotform/config/pages/sign-in.yaml": _a583,
+  "jotform/config/pages/two-step.yaml": _a584,
+  "jotform/config/pages/usage.yaml": _a585,
+  "jotform/config/signatures/privacy-notice.yaml": _a586,
+  "jotform/config/signatures/treatment-consent.yaml": _a587,
+  "jotform/config/tables/appointments.yaml": _a588,
+  "jotform/config/tables/assignments.yaml": _a589,
+  "jotform/config/tables/emergency-contacts.yaml": _a590,
+  "jotform/config/tables/incident-reports.yaml": _a591,
+  "jotform/config/tables/patient-intake-responses.yaml": _a592,
+  "jotform/config/tables/quick-intake-responses.yaml": _a593,
+  "jotform/config/tables/room-checks.yaml": _a594,
+  "jotform/config/tables/sports-clinic-signups.yaml": _a595,
+  "jotform/config/tables/tasks.yaml": _a596,
+  "jotform/config/tables/team-members.yaml": _a597,
+  "jotform/library/block/appointments-toolbar.yaml": _a598,
+  "jotform/library/block/patient-intake-responses-toolbar.yaml": _a599,
+  "jotform/public/brightwell-logo.svg": _a600,
+  "jotform/public/brightwell-mark.svg": _a601,
+  "jotform/public/favicon.svg": _a602,
+  "jotform/seed/appointments.yaml": _a603,
+  "jotform/seed/assets/treatment-consent-sample.pdf": _a604,
+  "jotform/seed/assignments.yaml": _a605,
+  "jotform/seed/emergency_contacts.yaml": _a606,
+  "jotform/seed/incident_reports.yaml": _a607,
+  "jotform/seed/patient_intake_responses.yaml": _a608,
+  "jotform/seed/quick_intake_responses.yaml": _a609,
+  "jotform/seed/room_checks.yaml": _a610,
+  "jotform/seed/sports_clinic_signups.yaml": _a611,
+  "jotform/seed/tasks.yaml": _a612,
+  "jotform/seed/team_members.yaml": _a613,
+  "jotform/seed/users.yaml": _a614,
+  "jotform/template.yaml": _a615,
+  "make/app.yaml": _a616,
+  "make/config/agents/support-assistant.yaml": _a617,
+  "make/config/auth.yaml": _a618,
+  "make/config/automations/housekeeping/export-requests.yaml": _a619,
+  "make/config/automations/housekeeping/log-failure.yaml": _a620,
+  "make/config/automations/parcels/chase-parcel.yaml": _a621,
+  "make/config/automations/parcels/check-disruptions.yaml": _a622,
+  "make/config/automations/parcels/redeliver-parcel.yaml": _a623,
+  "make/config/automations/parcels/watch-carrier.yaml": _a624,
+  "make/config/automations/support/complete-request.yaml": _a625,
+  "make/config/automations/support/route-request.yaml": _a626,
+  "make/config/automations/support/suggest-category.yaml": _a627,
+  "make/config/automations/support/urgent-to-chat.yaml": _a628,
+  "make/config/automations/support/write-parcels.yaml": _a629,
+  "make/config/connections/carrier.yaml": _a630,
+  "make/config/connections/depot-api.yaml": _a631,
+  "make/config/connections/depot-dover.yaml": _a632,
+  "make/config/design.yaml": _a633,
+  "make/config/pages/_account-keys.yaml": _a634,
+  "make/config/pages/_customers-record.yaml": _a635,
+  "make/config/pages/_disruptions-record.yaml": _a636,
+  "make/config/pages/_exports-record.yaml": _a637,
+  "make/config/pages/_failures-record.yaml": _a638,
+  "make/config/pages/_follow-ups-record.yaml": _a639,
+  "make/config/pages/_parcels-depot-record.yaml": _a640,
+  "make/config/pages/_parcels-record.yaml": _a641,
+  "make/config/pages/_requests-record.yaml": _a642,
+  "make/config/pages/_shell-account.yaml": _a643,
+  "make/config/pages/_shell-name.yaml": _a644,
+  "make/config/pages/_shell-sign-out.yaml": _a645,
+  "make/config/pages/_shell.yaml": _a646,
+  "make/config/pages/account.yaml": _a647,
+  "make/config/pages/assistant.yaml": _a648,
+  "make/config/pages/choose-password.yaml": _a649,
+  "make/config/pages/customers.yaml": _a650,
+  "make/config/pages/disruptions.yaml": _a651,
+  "make/config/pages/exports.yaml": _a652,
+  "make/config/pages/failures.yaml": _a653,
+  "make/config/pages/follow-ups.yaml": _a654,
+  "make/config/pages/forgot-password.yaml": _a655,
+  "make/config/pages/home.yaml": _a656,
+  "make/config/pages/join.yaml": _a657,
+  "make/config/pages/parcels.yaml": _a658,
+  "make/config/pages/requests-by-route.yaml": _a659,
+  "make/config/pages/requests.yaml": _a660,
+  "make/config/pages/runs.yaml": _a661,
+  "make/config/pages/sign-in.yaml": _a662,
+  "make/config/pages/two-step.yaml": _a663,
+  "make/config/pages/workflows.yaml": _a664,
+  "make/config/tables/customers.yaml": _a665,
+  "make/config/tables/disruptions.yaml": _a666,
+  "make/config/tables/exports.yaml": _a667,
+  "make/config/tables/failures.yaml": _a668,
+  "make/config/tables/follow-ups.yaml": _a669,
+  "make/config/tables/parcels.yaml": _a670,
+  "make/config/tables/requests.yaml": _a671,
+  "make/library/block/auth-two-factor.yaml": _a672,
+  "make/library/block/customers-toolbar.yaml": _a673,
+  "make/library/block/failures-toolbar.yaml": _a674,
+  "make/library/block/parcels-toolbar.yaml": _a675,
+  "make/library/block/requests-toolbar.yaml": _a676,
+  "make/public/favicon.svg": _a677,
+  "make/seed/customers.yaml": _a678,
+  "make/seed/disruptions.yaml": _a679,
+  "make/seed/failures.yaml": _a680,
+  "make/seed/follow_ups.yaml": _a681,
+  "make/seed/parcels.yaml": _a682,
+  "make/seed/requests.yaml": _a683,
+  "make/seed/users.yaml": _a684,
+  "make/template.yaml": _a685,
+  "microsoft-forms/app.yaml": _a686,
+  "microsoft-forms/config/agents/desk-insights.yaml": _a687,
+  "microsoft-forms/config/auth.yaml": _a688,
+  "microsoft-forms/config/automations/count-time-off-days.yaml": _a689,
+  "microsoft-forms/config/automations/date-equipment-decision.yaml": _a690,
+  "microsoft-forms/config/automations/date-time-off-decision.yaml": _a691,
+  "microsoft-forms/config/automations/draft-explanations.yaml": _a692,
+  "microsoft-forms/config/automations/equipment-receipt.yaml": _a693,
+  "microsoft-forms/config/automations/notify-manager.yaml": _a694,
+  "microsoft-forms/config/automations/send-lunch-poll.yaml": _a695,
+  "microsoft-forms/config/automations/tell-why-declined.yaml": _a696,
+  "microsoft-forms/config/design.yaml": _a697,
+  "microsoft-forms/config/forms/equipment.yaml": _a698,
+  "microsoft-forms/config/forms/onboarding-check.yaml": _a699,
+  "microsoft-forms/config/forms/security-practice.yaml": _a700,
+  "microsoft-forms/config/forms/security-refresher.yaml": _a701,
+  "microsoft-forms/config/forms/staff-survey.yaml": _a702,
+  "microsoft-forms/config/forms/team-lunch.yaml": _a703,
+  "microsoft-forms/config/forms/time-off.yaml": _a704,
+  "microsoft-forms/config/languages.yaml": _a705,
+  "microsoft-forms/config/pages/_equipment_responses-record.yaml": _a706,
+  "microsoft-forms/config/pages/_onboarding_check_responses-record.yaml": _a707,
+  "microsoft-forms/config/pages/_shell.yaml": _a708,
+  "microsoft-forms/config/pages/_time_off_responses-record.yaml": _a709,
+  "microsoft-forms/config/pages/approvals.yaml": _a710,
+  "microsoft-forms/config/pages/ask-equipment.yaml": _a711,
+  "microsoft-forms/config/pages/ask-onboarding-check.yaml": _a712,
+  "microsoft-forms/config/pages/ask-time-off.yaml": _a713,
+  "microsoft-forms/config/pages/equipment-responses.yaml": _a714,
+  "microsoft-forms/config/pages/forms.yaml": _a715,
+  "microsoft-forms/config/pages/home.yaml": _a716,
+  "microsoft-forms/config/pages/my-requests.yaml": _a717,
+  "microsoft-forms/config/pages/onboarding-check-responses.yaml": _a718,
+  "microsoft-forms/config/pages/responses.yaml": _a719,
+  "microsoft-forms/config/pages/sign-in.yaml": _a720,
+  "microsoft-forms/config/pages/time-off-responses.yaml": _a721,
+  "microsoft-forms/config/tables/equipment-responses.yaml": _a722,
+  "microsoft-forms/config/tables/onboarding-check-explanations.yaml": _a723,
+  "microsoft-forms/config/tables/onboarding-check-responses.yaml": _a724,
+  "microsoft-forms/config/tables/security-refresher-responses.yaml": _a725,
+  "microsoft-forms/config/tables/staff-survey-responses.yaml": _a726,
+  "microsoft-forms/config/tables/team-lunch-responses.yaml": _a727,
+  "microsoft-forms/config/tables/time-off-responses.yaml": _a728,
+  "microsoft-forms/library/block/equipment-responses-toolbar.yaml": _a729,
+  "microsoft-forms/library/block/onboarding-check-responses-toolbar.yaml": _a730,
+  "microsoft-forms/library/block/time-off-responses-toolbar.yaml": _a731,
+  "microsoft-forms/public/favicon.svg": _a732,
+  "microsoft-forms/public/media/equipment-request.en.vtt": _a733,
+  "microsoft-forms/seed/equipment_responses.yaml": _a734,
+  "microsoft-forms/seed/onboarding_check_explanations.yaml": _a735,
+  "microsoft-forms/seed/onboarding_check_responses.yaml": _a736,
+  "microsoft-forms/seed/security_refresher_responses.yaml": _a737,
+  "microsoft-forms/seed/staff_survey_responses.yaml": _a738,
+  "microsoft-forms/seed/time_off_responses.yaml": _a739,
+  "microsoft-forms/seed/users.yaml": _a740,
+  "microsoft-forms/template.yaml": _a741,
+  "n8n/app.yaml": _a742,
+  "n8n/config/agents/lead-assistant.yaml": _a743,
+  "n8n/config/auth.yaml": _a744,
+  "n8n/config/automations/housekeeping/failure-to-chat.yaml": _a745,
+  "n8n/config/automations/housekeeping/log-failure.yaml": _a746,
+  "n8n/config/automations/housekeeping/weekly-digest.yaml": _a747,
+  "n8n/config/automations/leads/book-discovery-call.yaml": _a748,
+  "n8n/config/automations/leads/capture-lead.yaml": _a749,
+  "n8n/config/automations/leads/claim-reminder.yaml": _a750,
+  "n8n/config/automations/leads/complete-lead.yaml": _a751,
+  "n8n/config/automations/leads/open-project-folders.yaml": _a752,
+  "n8n/config/automations/leads/poll-bookings.yaml": _a753,
+  "n8n/config/automations/leads/push-to-crm.yaml": _a754,
+  "n8n/config/automations/leads/qualify-lead.yaml": _a755,
+  "n8n/config/automations/leads/rescore-lead.yaml": _a756,
+  "n8n/config/connections/google-calendar.yaml": _a757,
+  "n8n/config/connections/studio-crm.yaml": _a758,
+  "n8n/config/connections/studio-files.yaml": _a759,
+  "n8n/config/design.yaml": _a760,
+  "n8n/config/forms/enquiry.yaml": _a761,
+  "n8n/config/pages/_failures-record.yaml": _a762,
+  "n8n/config/pages/_leads-record.yaml": _a763,
+  "n8n/config/pages/_shell-account.yaml": _a764,
+  "n8n/config/pages/_shell-name.yaml": _a765,
+  "n8n/config/pages/_shell-sign-out.yaml": _a766,
+  "n8n/config/pages/_shell.yaml": _a767,
+  "n8n/config/pages/_tasks-record.yaml": _a768,
+  "n8n/config/pages/account.yaml": _a769,
+  "n8n/config/pages/approvals.yaml": _a770,
+  "n8n/config/pages/assistant.yaml": _a771,
+  "n8n/config/pages/failures.yaml": _a772,
+  "n8n/config/pages/home.yaml": _a773,
+  "n8n/config/pages/leads-board.yaml": _a774,
+  "n8n/config/pages/leads.yaml": _a775,
+  "n8n/config/pages/runs.yaml": _a776,
+  "n8n/config/pages/sign-in.yaml": _a777,
+  "n8n/config/pages/tasks.yaml": _a778,
+  "n8n/config/pages/two-step.yaml": _a779,
+  "n8n/config/pages/workflows.yaml": _a780,
+  "n8n/config/tables/failures.yaml": _a781,
+  "n8n/config/tables/leads.yaml": _a782,
+  "n8n/config/tables/tasks.yaml": _a783,
+  "n8n/library/block/auth-two-factor.yaml": _a784,
+  "n8n/library/block/failures-toolbar.yaml": _a785,
+  "n8n/library/block/leads-toolbar.yaml": _a786,
+  "n8n/library/block/tasks-toolbar.yaml": _a787,
+  "n8n/library/connection/slack.yaml": _a788,
+  "n8n/public/favicon.svg": _a789,
+  "n8n/seed/failures.yaml": _a790,
+  "n8n/seed/leads.yaml": _a791,
+  "n8n/seed/tasks.yaml": _a792,
+  "n8n/seed/users.yaml": _a793,
+  "n8n/template.yaml": _a794,
+  "notion/app.yaml": _a795,
+  "notion/config/agents/weekly-digest.yaml": _a796,
+  "notion/config/agents/workspace.yaml": _a797,
+  "notion/config/auth.yaml": _a798,
+  "notion/config/automations/close-project-tasks.yaml": _a799,
+  "notion/config/automations/hand-over-work.yaml": _a800,
+  "notion/config/automations/kick-off-project.yaml": _a801,
+  "notion/config/automations/mark-done.yaml": _a802,
+  "notion/config/automations/meeting-to-chat.yaml": _a803,
+  "notion/config/automations/nightly-reset.yaml": _a804,
+  "notion/config/automations/notify-assignee.yaml": _a805,
+  "notion/config/automations/notify-mention.yaml": _a806,
+  "notion/config/automations/project-paused.yaml": _a807,
+  "notion/config/automations/project-wrap-up.yaml": _a808,
+  "notion/config/automations/projects-status.yaml": _a809,
+  "notion/config/automations/request-copy.yaml": _a810,
+  "notion/config/automations/roll-over-sprints.yaml": _a811,
+  "notion/config/automations/send-due-reminders.yaml": _a812,
+  "notion/config/automations/stamp-completion.yaml": _a813,
+  "notion/config/automations/task-to-webhook.yaml": _a814,
+  "notion/config/automations/transcribe-recording.yaml": _a815,
+  "notion/config/components/who-to-ask.yaml": _a816,
+  "notion/config/design.yaml": _a817,
+  "notion/config/forms/book-a-design-crit.yaml": _a818,
+  "notion/config/forms/remind-me.yaml": _a819,
+  "notion/config/forms/request.yaml": _a820,
+  "notion/config/pages/_account-keys.yaml": _a821,
+  "notion/config/pages/_meeting_notes-record.yaml": _a822,
+  "notion/config/pages/_projects-record.yaml": _a823,
+  "notion/config/pages/_shell-footer.yaml": _a824,
+  "notion/config/pages/_shell-header-guest.yaml": _a825,
+  "notion/config/pages/_shell-header.yaml": _a826,
+  "notion/config/pages/_shell.yaml": _a827,
+  "notion/config/pages/_tasks-record.yaml": _a828,
+  "notion/config/pages/account.yaml": _a829,
+  "notion/config/pages/ai-connections.yaml": _a830,
+  "notion/config/pages/assistant.yaml": _a831,
+  "notion/config/pages/choose-password.yaml": _a832,
+  "notion/config/pages/connect-ai.yaml": _a833,
+  "notion/config/pages/design-crit.yaml": _a834,
+  "notion/config/pages/embed-rituals-calendar.yaml": _a835,
+  "notion/config/pages/forgot-password.yaml": _a836,
+  "notion/config/pages/handbook.yaml": _a837,
+  "notion/config/pages/home.yaml": _a838,
+  "notion/config/pages/inbox.yaml": _a839,
+  "notion/config/pages/join.yaml": _a840,
+  "notion/config/pages/meetings-calendar.yaml": _a841,
+  "notion/config/pages/meetings-feed.yaml": _a842,
+  "notion/config/pages/meetings-map.yaml": _a843,
+  "notion/config/pages/meetings.yaml": _a844,
+  "notion/config/pages/people.yaml": _a845,
+  "notion/config/pages/project-history.yaml": _a846,
+  "notion/config/pages/projects-board.yaml": _a847,
+  "notion/config/pages/projects-gallery.yaml": _a848,
+  "notion/config/pages/projects-timeline.yaml": _a849,
+  "notion/config/pages/projects-trash.yaml": _a850,
+  "notion/config/pages/projects.yaml": _a851,
+  "notion/config/pages/sign-in.yaml": _a852,
+  "notion/config/pages/sprints.yaml": _a853,
+  "notion/config/pages/tasks-board.yaml": _a854,
+  "notion/config/pages/tasks-calendar.yaml": _a855,
+  "notion/config/pages/tasks-chart.yaml": _a856,
+  "notion/config/pages/tasks-mine.yaml": _a857,
+  "notion/config/pages/tasks.yaml": _a858,
+  "notion/config/pages/teamspace.yaml": _a859,
+  "notion/config/pages/two-step.yaml": _a860,
+  "notion/config/pages/wiki-decisions.yaml": _a861,
+  "notion/config/pages/wiki-glossary.yaml": _a862,
+  "notion/config/pages/wiki-onboarding.yaml": _a863,
+  "notion/config/pages/wiki-rituals.yaml": _a864,
+  "notion/config/pages/wiki-tools.yaml": _a865,
+  "notion/config/tables/crits.yaml": _a866,
+  "notion/config/tables/meeting_notes.yaml": _a867,
+  "notion/config/tables/onboarding_steps.yaml": _a868,
+  "notion/config/tables/people.yaml": _a869,
+  "notion/config/tables/projects.yaml": _a870,
+  "notion/config/tables/reminders.yaml": _a871,
+  "notion/config/tables/sprints.yaml": _a872,
+  "notion/config/tables/step_ticks.yaml": _a873,
+  "notion/config/tables/tasks.yaml": _a874,
+  "notion/config/tables/teamspaces.yaml": _a875,
+  "notion/knowledge/handbook.md": _a876,
+  "notion/library/block/auth-two-factor.yaml": _a877,
+  "notion/library/block/meeting-notes-toolbar.yaml": _a878,
+  "notion/library/block/projects-toolbar.yaml": _a879,
+  "notion/library/block/tasks-toolbar.yaml": _a880,
+  "notion/public/brand-guidelines.pdf": _a881,
+  "notion/public/favicon.svg": _a882,
+  "notion/public/request-cover.avif": _a883,
+  "notion/public/wiki-cover.avif": _a884,
+  "notion/public/wiki-tools.avif": _a885,
+  "notion/seed/crits.yaml": _a886,
+  "notion/seed/meeting_notes.yaml": _a887,
+  "notion/seed/onboarding_steps.yaml": _a888,
+  "notion/seed/people.yaml": _a889,
+  "notion/seed/projects.yaml": _a890,
+  "notion/seed/sprints.yaml": _a891,
+  "notion/seed/tasks.yaml": _a892,
+  "notion/seed/teamspaces.yaml": _a893,
+  "notion/seed/users.yaml": _a894,
+  "notion/skills/weekly-review/SKILL.md": _a895,
+  "notion/template.yaml": _a896,
+  "README.md": _a897,
+  "retool/app.yaml": _a898,
+  "retool/config/agents/support-desk.yaml": _a899,
+  "retool/config/auth.yaml": _a900,
+  "retool/config/automations/archive-person.yaml": _a901,
+  "retool/config/automations/carrier-status.yaml": _a902,
+  "retool/config/automations/check-stock.yaml": _a903,
+  "retool/config/automations/invite-contact.yaml": _a904,
+  "retool/config/automations/make-invoice.yaml": _a905,
+  "retool/config/automations/mark-order-refunded.yaml": _a906,
+  "retool/config/automations/monthly-statements.yaml": _a907,
+  "retool/config/automations/order-intake.yaml": _a908,
+  "retool/config/automations/print-labels.yaml": _a909,
+  "retool/config/automations/refund-approval.yaml": _a910,
+  "retool/config/automations/refund-failed.yaml": _a911,
+  "retool/config/automations/refund-reminder.yaml": _a912,
+  "retool/config/automations/restore-person.yaml": _a913,
+  "retool/config/automations/return-request.yaml": _a914,
+  "retool/config/automations/stale-orders.yaml": _a915,
+  "retool/config/automations/stamp-placed.yaml": _a916,
+  "retool/config/automations/track-shipment.yaml": _a917,
+  "retool/config/automations/welcome.yaml": _a918,
+  "retool/config/connections/carrier.yaml": _a919,
+  "retool/config/connections/warehouse-server.yaml": _a920,
+  "retool/config/connections/warehouse.yaml": _a921,
+  "retool/config/design.yaml": _a922,
+  "retool/config/forms/invite-contact.yaml": _a923,
+  "retool/config/forms/new-customer.yaml": _a924,
+  "retool/config/forms/return-request.yaml": _a925,
+  "retool/config/pages/_customers-record.yaml": _a926,
+  "retool/config/pages/_customers-table.yaml": _a927,
+  "retool/config/pages/_customers-views.yaml": _a928,
+  "retool/config/pages/_orders-record-team.yaml": _a929,
+  "retool/config/pages/_orders-record.yaml": _a930,
+  "retool/config/pages/_refunds-record.yaml": _a931,
+  "retool/config/pages/_shell.yaml": _a932,
+  "retool/config/pages/account.yaml": _a933,
+  "retool/config/pages/approvals.yaml": _a934,
+  "retool/config/pages/assistant.yaml": _a935,
+  "retool/config/pages/customer.yaml": _a936,
+  "retool/config/pages/customers-cards.yaml": _a937,
+  "retool/config/pages/customers-map.yaml": _a938,
+  "retool/config/pages/customers-new.yaml": _a939,
+  "retool/config/pages/customers.yaml": _a940,
+  "retool/config/pages/deliveries.yaml": _a941,
+  "retool/config/pages/home.yaml": _a942,
+  "retool/config/pages/magic-link.yaml": _a943,
+  "retool/config/pages/order-actions.yaml": _a944,
+  "retool/config/pages/order-signature.yaml": _a945,
+  "retool/config/pages/orders.yaml": _a946,
+  "retool/config/pages/portal.yaml": _a947,
+  "retool/config/pages/refunds.yaml": _a948,
+  "retool/config/pages/runs.yaml": _a949,
+  "retool/config/pages/settings.yaml": _a950,
+  "retool/config/pages/sign-in.yaml": _a951,
+  "retool/config/pages/sso.yaml": _a952,
+  "retool/config/pages/stock.yaml": _a953,
+  "retool/config/pages/team.yaml": _a954,
+  "retool/config/pages/two-step.yaml": _a955,
+  "retool/config/pages/workflows.yaml": _a956,
+  "retool/config/tables/customers.yaml": _a957,
+  "retool/config/tables/orders.yaml": _a958,
+  "retool/config/tables/refunds.yaml": _a959,
+  "retool/config/tables/settings.yaml": _a960,
+  "retool/config/tables/statements.yaml": _a961,
+  "retool/config/tables/stock.yaml": _a962,
+  "retool/knowledge/return-policy.md": _a963,
+  "retool/library/block/auth-magic-link.yaml": _a964,
+  "retool/library/block/auth-sso.yaml": _a965,
+  "retool/library/block/auth-two-factor.yaml": _a966,
+  "retool/library/block/customers-toolbar.yaml": _a967,
+  "retool/library/block/orders-toolbar.yaml": _a968,
+  "retool/library/block/refunds-toolbar.yaml": _a969,
+  "retool/public/favicon.svg": _a970,
+  "retool/seed/customers.yaml": _a971,
+  "retool/seed/orders.yaml": _a972,
+  "retool/seed/refunds.yaml": _a973,
+  "retool/seed/settings.yaml": _a974,
+  "retool/seed/statements.yaml": _a975,
+  "retool/seed/users.yaml": _a976,
+  "retool/template.yaml": _a977,
+  "retool/tests/refund-small.json": _a978,
+  "supabase/app.postgres.yaml": _a979,
+  "supabase/app.yaml": _a980,
+  "supabase/config/agents/field-assistant.yaml": _a981,
+  "supabase/config/auth.yaml": _a982,
+  "supabase/config/automations/copy-notes-to-warehouse.yaml": _a983,
+  "supabase/config/automations/note-created.yaml": _a984,
+  "supabase/config/automations/prune-webhook-events.yaml": _a985,
+  "supabase/config/automations/record-event.yaml": _a986,
+  "supabase/config/automations/summarise-note.yaml": _a987,
+  "supabase/config/automations/welcome-profile.yaml": _a988,
+  "supabase/config/design.yaml": _a989,
+  "supabase/config/pages/_notes-record.yaml": _a990,
+  "supabase/config/pages/_shell.yaml": _a991,
+  "supabase/config/pages/account.yaml": _a992,
+  "supabase/config/pages/assistant.yaml": _a993,
+  "supabase/config/pages/home.yaml": _a994,
+  "supabase/config/pages/login.yaml": _a995,
+  "supabase/config/pages/notes.yaml": _a996,
+  "supabase/config/pages/reset-password-new.yaml": _a997,
+  "supabase/config/pages/reset-password.yaml": _a998,
+  "supabase/config/pages/sign-up.yaml": _a999,
+  "supabase/config/pages/two-step.yaml": _a1000,
+  "supabase/config/tables/notes.yaml": _a1001,
+  "supabase/config/tables/profiles.yaml": _a1002,
+  "supabase/config/tables/teams.yaml": _a1003,
+  "supabase/config/tables/webhook_events.yaml": _a1004,
+  "supabase/import/field-notes.csv": _a1005,
+  "supabase/library/block/auth-two-factor.yaml": _a1006,
+  "supabase/library/block/notes-toolbar.yaml": _a1007,
+  "supabase/public/favicon.svg": _a1008,
+  "supabase/seed/notes.yaml": _a1009,
+  "supabase/seed/profiles.yaml": _a1010,
+  "supabase/seed/teams.yaml": _a1011,
+  "supabase/seed/users.yaml": _a1012,
+  "supabase/seed/webhook_events.yaml": _a1013,
+  "supabase/template.yaml": _a1014,
+  "tally/app.yaml": _a1015,
+  "tally/config/auth.yaml": _a1016,
+  "tally/config/automations/confirm-signup.yaml": _a1017,
+  "tally/config/automations/mark-invited.yaml": _a1018,
+  "tally/config/automations/notify-team.yaml": _a1019,
+  "tally/config/automations/post-signup.yaml": _a1020,
+  "tally/config/design.yaml": _a1021,
+  "tally/config/forms/beta-feedback.yaml": _a1022,
+  "tally/config/forms/enterprise.yaml": _a1023,
+  "tally/config/forms/partners.yaml": _a1024,
+  "tally/config/forms/pilot.yaml": _a1025,
+  "tally/config/forms/private-beta.yaml": _a1026,
+  "tally/config/forms/waitlist.yaml": _a1027,
+  "tally/config/languages.yaml": _a1028,
+  "tally/config/pages/_invites-record.yaml": _a1029,
+  "tally/config/pages/_shell.yaml": _a1030,
+  "tally/config/pages/_waitlist_responses-record.yaml": _a1031,
+  "tally/config/pages/all-forms.yaml": _a1032,
+  "tally/config/pages/beta-feedback-responses.yaml": _a1033,
+  "tally/config/pages/home.yaml": _a1034,
+  "tally/config/pages/invites-board.yaml": _a1035,
+  "tally/config/pages/invites.yaml": _a1036,
+  "tally/config/pages/launch.yaml": _a1037,
+  "tally/config/pages/partner-responses.yaml": _a1038,
+  "tally/config/pages/privacy.yaml": _a1039,
+  "tally/config/pages/sign-in-link.yaml": _a1040,
+  "tally/config/pages/sign-in.yaml": _a1041,
+  "tally/config/pages/waitlist-responses.yaml": _a1042,
+  "tally/config/tables/beta-feedback-responses.yaml": _a1043,
+  "tally/config/tables/invites.yaml": _a1044,
+  "tally/config/tables/partner-responses.yaml": _a1045,
+  "tally/config/tables/waitlist-responses.yaml": _a1046,
+  "tally/library/block/invites-toolbar.yaml": _a1047,
+  "tally/library/block/waitlist-responses-toolbar.yaml": _a1048,
+  "tally/public/favicon.svg": _a1049,
+  "tally/public/waitlist-card.png": _a1050,
+  "tally/public/weekly-report-cover.avif": _a1051,
+  "tally/seed/beta_feedback_responses.yaml": _a1052,
+  "tally/seed/invites.yaml": _a1053,
+  "tally/seed/partner_responses.yaml": _a1054,
+  "tally/seed/users.yaml": _a1055,
+  "tally/seed/waitlist_responses.yaml": _a1056,
+  "tally/template.yaml": _a1057,
+  "typeform/app.yaml": _a1058,
+  "typeform/config/agents/insights.yaml": _a1059,
+  "typeform/config/auth.yaml": _a1060,
+  "typeform/config/automations/add-to-panel.yaml": _a1061,
+  "typeform/config/automations/book-from-the-form.yaml": _a1062,
+  "typeform/config/automations/interview-booked.yaml": _a1063,
+  "typeform/config/automations/interview-reminders.yaml": _a1064,
+  "typeform/config/automations/notify-the-team.yaml": _a1065,
+  "typeform/config/automations/post-the-response.yaml": _a1066,
+  "typeform/config/automations/send-the-check-in.yaml": _a1067,
+  "typeform/config/automations/tag-the-segment.yaml": _a1068,
+  "typeform/config/design.yaml": _a1069,
+  "typeform/config/forms/book-an-interview.yaml": _a1070,
+  "typeform/config/forms/interview-check-in.yaml": _a1071,
+  "typeform/config/forms/research-maturity.yaml": _a1072,
+  "typeform/config/forms/research-survey-2025.yaml": _a1073,
+  "typeform/config/forms/research-survey.yaml": _a1074,
+  "typeform/config/languages.yaml": _a1075,
+  "typeform/config/pages/_panel-record.yaml": _a1076,
+  "typeform/config/pages/_research_survey_responses-record.yaml": _a1077,
+  "typeform/config/pages/_shell.yaml": _a1078,
+  "typeform/config/pages/account.yaml": _a1079,
+  "typeform/config/pages/all-forms.yaml": _a1080,
+  "typeform/config/pages/answers.yaml": _a1081,
+  "typeform/config/pages/home.yaml": _a1082,
+  "typeform/config/pages/interviews.yaml": _a1083,
+  "typeform/config/pages/panel-calendar.yaml": _a1084,
+  "typeform/config/pages/panel.yaml": _a1085,
+  "typeform/config/pages/privacy.yaml": _a1086,
+  "typeform/config/pages/research-survey-responses.yaml": _a1087,
+  "typeform/config/pages/sign-in.yaml": _a1088,
+  "typeform/config/pages/study.yaml": _a1089,
+  "typeform/config/pages/two-step.yaml": _a1090,
+  "typeform/config/tables/interview-check-in-responses.yaml": _a1091,
+  "typeform/config/tables/interviews.yaml": _a1092,
+  "typeform/config/tables/panel.yaml": _a1093,
+  "typeform/config/tables/research-maturity-responses.yaml": _a1094,
+  "typeform/config/tables/research-survey-responses.yaml": _a1095,
+  "typeform/config/tables/researchers.yaml": _a1096,
+  "typeform/library/block/panel-toolbar.yaml": _a1097,
+  "typeform/library/block/research-survey-responses-toolbar.yaml": _a1098,
+  "typeform/public/favicon.svg": _a1099,
+  "typeform/public/fonts/inter-latin.woff2": _a1100, // licenses/OFL-1.1-inter.txt
+  "typeform/public/fonts/Inter-OFL.txt": _a1101,
+  "typeform/public/fonts/inter.css": _a1102,
+  "typeform/public/northlight-mark.svg": _a1103,
+  "typeform/public/settings/field.avif": _a1104,
+  "typeform/public/settings/lab.avif": _a1105,
+  "typeform/public/settings/office.avif": _a1106,
+  "typeform/public/settings/remote.avif": _a1107,
+  "typeform/public/share/research-survey.png": _a1108,
+  "typeform/public/survey/synthesis-wall.avif": _a1109,
+  "typeform/seed/interview_check_in_responses.yaml": _a1110,
+  "typeform/seed/interviews.yaml": _a1111,
+  "typeform/seed/panel.yaml": _a1112,
+  "typeform/seed/research_maturity_responses.yaml": _a1113,
+  "typeform/seed/research_survey_responses.yaml": _a1114,
+  "typeform/seed/researchers.yaml": _a1115,
+  "typeform/seed/users.yaml": _a1116,
+  "typeform/template.yaml": _a1117,
+  "webflow/app.yaml": _a1118,
+  "webflow/config/agents/site-help.yaml": _a1119,
+  "webflow/config/auth.yaml": _a1120,
+  "webflow/config/automations/announce-published-post.yaml": _a1121,
+  "webflow/config/automations/confirm-to-visitor.yaml": _a1122,
+  "webflow/config/automations/date-published-post.yaml": _a1123,
+  "webflow/config/automations/draft-summary.yaml": _a1124,
+  "webflow/config/automations/notify-new-message.yaml": _a1125,
+  "webflow/config/automations/publish-scheduled.yaml": _a1126,
+  "webflow/config/automations/send-message-to-crm.yaml": _a1127,
+  "webflow/config/automations/show-in-french.yaml": _a1128,
+  "webflow/config/automations/translate-on-publish.yaml": _a1129,
+  "webflow/config/design.yaml": _a1130,
+  "webflow/config/forms/contact.yaml": _a1131,
+  "webflow/config/languages.yaml": _a1132,
+  "webflow/config/pages/_case-studies-record.yaml": _a1133,
+  "webflow/config/pages/_messages-record.yaml": _a1134,
+  "webflow/config/pages/_posts-record.yaml": _a1135,
+  "webflow/config/pages/_services-record.yaml": _a1136,
+  "webflow/config/pages/_shell-account.yaml": _a1137,
+  "webflow/config/pages/_shell-name.yaml": _a1138,
+  "webflow/config/pages/_shell-sign-out.yaml": _a1139,
+  "webflow/config/pages/_shell.yaml": _a1140,
+  "webflow/config/pages/_site-analytics.yaml": _a1141,
+  "webflow/config/pages/_site-footer.yaml": _a1142,
+  "webflow/config/pages/_site-header.yaml": _a1143,
+  "webflow/config/pages/_site-scripts.yaml": _a1144,
+  "webflow/config/pages/_team-record.yaml": _a1145,
+  "webflow/config/pages/admin-account.yaml": _a1146,
+  "webflow/config/pages/admin-assistant.yaml": _a1147,
+  "webflow/config/pages/admin-case-studies.yaml": _a1148,
+  "webflow/config/pages/admin-messages.yaml": _a1149,
+  "webflow/config/pages/admin-posts.yaml": _a1150,
+  "webflow/config/pages/admin-services.yaml": _a1151,
+  "webflow/config/pages/admin-team.yaml": _a1152,
+  "webflow/config/pages/blog.yaml": _a1153,
+  "webflow/config/pages/case-study.yaml": _a1154,
+  "webflow/config/pages/contact.yaml": _a1155,
+  "webflow/config/pages/home.yaml": _a1156,
+  "webflow/config/pages/not-found.yaml": _a1157,
+  "webflow/config/pages/post.yaml": _a1158,
+  "webflow/config/pages/preview.yaml": _a1159,
+  "webflow/config/pages/privacy.yaml": _a1160,
+  "webflow/config/pages/process-en.yaml": _a1161,
+  "webflow/config/pages/process-fr.yaml": _a1162,
+  "webflow/config/pages/search.yaml": _a1163,
+  "webflow/config/pages/services.yaml": _a1164,
+  "webflow/config/pages/sign-in.yaml": _a1165,
+  "webflow/config/pages/team.yaml": _a1166,
+  "webflow/config/pages/two-step.yaml": _a1167,
+  "webflow/config/pages/work.yaml": _a1168,
+  "webflow/config/tables/case-studies.yaml": _a1169,
+  "webflow/config/tables/messages.yaml": _a1170,
+  "webflow/config/tables/posts.yaml": _a1171,
+  "webflow/config/tables/services.yaml": _a1172,
+  "webflow/config/tables/tags.yaml": _a1173,
+  "webflow/config/tables/team.yaml": _a1174,
+  "webflow/content/process/en/design.md": _a1175,
+  "webflow/content/process/en/handover.md": _a1176,
+  "webflow/content/process/en/how-we-work.md": _a1177,
+  "webflow/content/process/en/research.md": _a1178,
+  "webflow/content/process/fr/design.md": _a1179,
+  "webflow/content/process/fr/handover.md": _a1180,
+  "webflow/content/process/fr/how-we-work.md": _a1181,
+  "webflow/content/process/fr/research.md": _a1182,
+  "webflow/library/block/auth-two-factor.yaml": _a1183,
+  "webflow/library/block/case-studies-toolbar.yaml": _a1184,
+  "webflow/library/block/cta-banner.yaml": _a1185,
+  "webflow/library/block/hero-split-image.yaml": _a1186,
+  "webflow/library/block/messages-toolbar.yaml": _a1187,
+  "webflow/library/block/not-found-centered.yaml": _a1188,
+  "webflow/library/block/posts-toolbar.yaml": _a1189,
+  "webflow/library/block/services-toolbar.yaml": _a1190,
+  "webflow/library/block/team-toolbar.yaml": _a1191,
+  "webflow/public/favicon.svg": _a1192,
+  "webflow/public/hero.avif": _a1193,
+  "webflow/public/social-card.png": _a1194,
+  "webflow/seed/assets/cover-accessibility.avif": _a1195,
+  "webflow/seed/assets/cover-calmer-onboarding.avif": _a1196,
+  "webflow/seed/assets/cover-design-review.avif": _a1197,
+  "webflow/seed/assets/cover-empty-states.avif": _a1198,
+  "webflow/seed/assets/cover-fable-books.avif": _a1199,
+  "webflow/seed/assets/cover-forms.avif": _a1200,
+  "webflow/seed/assets/cover-handover.avif": _a1201,
+  "webflow/seed/assets/cover-larder.avif": _a1202,
+  "webflow/seed/assets/cover-northgate-clinic.avif": _a1203,
+  "webflow/seed/assets/cover-pricing-page.avif": _a1204,
+  "webflow/seed/assets/cover-pulse-pharmacy.avif": _a1205,
+  "webflow/seed/assets/cover-railhop.avif": _a1206,
+  "webflow/seed/assets/cover-research-in-a-week.avif": _a1207,
+  "webflow/seed/assets/cover-tables.avif": _a1208,
+  "webflow/seed/assets/cover-tidewell.avif": _a1209,
+  "webflow/seed/assets/photo-ines.avif": _a1210,
+  "webflow/seed/assets/photo-jonah.avif": _a1211,
+  "webflow/seed/assets/photo-mina.avif": _a1212,
+  "webflow/seed/assets/photo-ruth.avif": _a1213,
+  "webflow/seed/assets/photo-tobi.avif": _a1214,
+  "webflow/seed/case_studies.yaml": _a1215,
+  "webflow/seed/messages.yaml": _a1216,
+  "webflow/seed/posts.yaml": _a1217,
+  "webflow/seed/services.yaml": _a1218,
+  "webflow/seed/tags.yaml": _a1219,
+  "webflow/seed/team.yaml": _a1220,
+  "webflow/seed/users.yaml": _a1221,
+  "webflow/template.yaml": _a1222,
+  "zapier/app.yaml": _a1223,
+  "zapier/config/agents/orders-assistant.yaml": _a1224,
+  "zapier/config/agents/shop-help.yaml": _a1225,
+  "zapier/config/auth.yaml": _a1226,
+  "zapier/config/automations/housekeeping/check-shop-page.yaml": _a1227,
+  "zapier/config/automations/housekeeping/log-failure.yaml": _a1228,
+  "zapier/config/automations/housekeeping/morning-digest.yaml": _a1229,
+  "zapier/config/automations/orders/ask-for-review.yaml": _a1230,
+  "zapier/config/automations/orders/capture-order.yaml": _a1231,
+  "zapier/config/automations/orders/complete-order.yaml": _a1232,
+  "zapier/config/automations/orders/confirm-order-form.yaml": _a1233,
+  "zapier/config/automations/orders/confirm-reorder-form.yaml": _a1234,
+  "zapier/config/automations/orders/email-to-order.yaml": _a1235,
+  "zapier/config/automations/orders/import-orders.yaml": _a1236,
+  "zapier/config/automations/orders/notify-warehouse.yaml": _a1237,
+  "zapier/config/automations/orders/packing-label.yaml": _a1238,
+  "zapier/config/automations/orders/poll-shop-orders.yaml": _a1239,
+  "zapier/config/automations/orders/resend-to-warehouse.yaml": _a1240,
+  "zapier/config/automations/orders/text-owner.yaml": _a1241,
+  "zapier/config/connections/birch-shop.yaml": _a1242,
+  "zapier/config/connections/twilio.yaml": _a1243,
+  "zapier/config/connections/warehouse.yaml": _a1244,
+  "zapier/config/design.yaml": _a1245,
+  "zapier/config/forms/order.yaml": _a1246,
+  "zapier/config/forms/wholesale.yaml": _a1247,
+  "zapier/config/pages/_digests-record.yaml": _a1248,
+  "zapier/config/pages/_failures-record.yaml": _a1249,
+  "zapier/config/pages/_orders-record.yaml": _a1250,
+  "zapier/config/pages/_shell.yaml": _a1251,
+  "zapier/config/pages/account.yaml": _a1252,
+  "zapier/config/pages/approvals.yaml": _a1253,
+  "zapier/config/pages/assistant.yaml": _a1254,
+  "zapier/config/pages/buyers.yaml": _a1255,
+  "zapier/config/pages/choose-password.yaml": _a1256,
+  "zapier/config/pages/digests.yaml": _a1257,
+  "zapier/config/pages/failures.yaml": _a1258,
+  "zapier/config/pages/home.yaml": _a1259,
+  "zapier/config/pages/join.yaml": _a1260,
+  "zapier/config/pages/orders-board.yaml": _a1261,
+  "zapier/config/pages/orders-mine.yaml": _a1262,
+  "zapier/config/pages/orders-trash.yaml": _a1263,
+  "zapier/config/pages/orders.yaml": _a1264,
+  "zapier/config/pages/runs.yaml": _a1265,
+  "zapier/config/pages/sign-in.yaml": _a1266,
+  "zapier/config/pages/two-step.yaml": _a1267,
+  "zapier/config/pages/workflows.yaml": _a1268,
+  "zapier/config/tables/buyers.yaml": _a1269,
+  "zapier/config/tables/digests.yaml": _a1270,
+  "zapier/config/tables/failures.yaml": _a1271,
+  "zapier/config/tables/follow-up-rules.yaml": _a1272,
+  "zapier/config/tables/order-lines.yaml": _a1273,
+  "zapier/config/tables/orders.yaml": _a1274,
+  "zapier/library/block/auth-two-factor.yaml": _a1275,
+  "zapier/library/block/failures-toolbar.yaml": _a1276,
+  "zapier/library/block/orders-toolbar.yaml": _a1277,
+  "zapier/public/favicon.svg": _a1278,
+  "zapier/seed/buyers.yaml": _a1279,
+  "zapier/seed/digests.yaml": _a1280,
+  "zapier/seed/failures.yaml": _a1281,
+  "zapier/seed/follow_up_rules.yaml": _a1282,
+  "zapier/seed/order_lines.yaml": _a1283,
+  "zapier/seed/orders.yaml": _a1284,
+  "zapier/seed/users.yaml": _a1285,
+  "zapier/template.yaml": _a1286,
+  "zite/app.yaml": _a1287,
+  "zite/config/agents/kit-assistant.yaml": _a1288,
+  "zite/config/auth.yaml": _a1289,
+  "zite/config/automations/hire-checkout.yaml": _a1290,
+  "zite/config/automations/kit-scanned.yaml": _a1291,
+  "zite/config/automations/loan-approved-email.yaml": _a1292,
+  "zite/config/automations/loan-slip.yaml": _a1293,
+  "zite/config/automations/loan-to-chat.yaml": _a1294,
+  "zite/config/automations/nightly-reset.yaml": _a1295,
+  "zite/config/automations/remind-late.yaml": _a1296,
+  "zite/config/automations/stamp-check-out.yaml": _a1297,
+  "zite/config/automations/stamp-return.yaml": _a1298,
+  "zite/config/connections/stripe.yaml": _a1299,
+  "zite/config/design.yaml": _a1300,
+  "zite/config/forms/request-gear.yaml": _a1301,
+  "zite/config/forms/request-hire.yaml": _a1302,
+  "zite/config/pages/_crew-record.yaml": _a1303,
+  "zite/config/pages/_equipment-record.yaml": _a1304,
+  "zite/config/pages/_loans-record.yaml": _a1305,
+  "zite/config/pages/_locations-record.yaml": _a1306,
+  "zite/config/pages/_shell.yaml": _a1307,
+  "zite/config/pages/assistant.yaml": _a1308,
+  "zite/config/pages/crew.yaml": _a1309,
+  "zite/config/pages/equipment-catalogue.yaml": _a1310,
+  "zite/config/pages/equipment.yaml": _a1311,
+  "zite/config/pages/hire-mine.yaml": _a1312,
+  "zite/config/pages/hire.yaml": _a1313,
+  "zite/config/pages/home.yaml": _a1314,
+  "zite/config/pages/loans-board.yaml": _a1315,
+  "zite/config/pages/loans-late.yaml": _a1316,
+  "zite/config/pages/loans-request.yaml": _a1317,
+  "zite/config/pages/loans.yaml": _a1318,
+  "zite/config/pages/locations.yaml": _a1319,
+  "zite/config/pages/my-loans.yaml": _a1320,
+  "zite/config/pages/sign-in.yaml": _a1321,
+  "zite/config/pages/sign-up.yaml": _a1322,
+  "zite/config/pages/start.yaml": _a1323,
+  "zite/config/tables/crew.yaml": _a1324,
+  "zite/config/tables/equipment.yaml": _a1325,
+  "zite/config/tables/loans.yaml": _a1326,
+  "zite/config/tables/locations.yaml": _a1327,
+  "zite/library/block/crew-toolbar.yaml": _a1328,
+  "zite/library/block/equipment-toolbar.yaml": _a1329,
+  "zite/library/block/loans-toolbar.yaml": _a1330,
+  "zite/library/block/locations-toolbar.yaml": _a1331,
+  "zite/public/favicon.svg": _a1332,
+  "zite/seed/crew.yaml": _a1333,
+  "zite/seed/equipment.yaml": _a1334,
+  "zite/seed/loans.yaml": _a1335,
+  "zite/seed/locations.yaml": _a1336,
+  "zite/seed/users.yaml": _a1337,
+  "zite/template.yaml": _a1338,
 }
 
 /** Design-system console sample-media basename → embedded path. */
 export const DESIGN_SYSTEM_SAMPLE_FILES = {
-  "sample-chime.mp3": _a849,
-  "sample-motion.webm": _a850,
-  "sample-still.avif": _a851,
+  "sample-chime.mp3": _a1339,
+  "sample-motion.webm": _a1340,
+  "sample-still.avif": _a1341,
 }
 
 /** Brand-mark `<unit>/<file>` key → embedded path. */
 export const BRAND_MARK_FILES = {
-  "builder/mark-dark-outline.svg": _a852,
-  "builder/mark-light-outline.svg": _a853,
-  "cloud/mark-dark-outline.svg": _a854,
-  "cloud/mark-light-outline.svg": _a855,
-  "partner/mark-dark-outline.svg": _a856,
-  "partner/mark-light-outline.svg": _a857,
-  "sovrium/mark-dark-outline.svg": _a858,
-  "sovrium/mark-light-outline.svg": _a859,
+  "builder/mark-dark-outline.svg": _a1342,
+  "builder/mark-light-outline.svg": _a1343,
+  "cloud/mark-dark-outline.svg": _a1344,
+  "cloud/mark-light-outline.svg": _a1345,
+  "partner/mark-dark-outline.svg": _a1346,
+  "partner/mark-light-outline.svg": _a1347,
+  "sovrium/mark-dark-outline.svg": _a1348,
+  "sovrium/mark-light-outline.svg": _a1349,
 }

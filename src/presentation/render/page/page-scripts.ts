@@ -5,12 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { resolvePrivacySignals } from '@/domain/models/app/analytics/privacy-signals-service'
+import { isMomentFieldType } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
+import { FORM_RUNTIME_ASSET_PATH } from '@/presentation/render/forms/form-runtime-asset'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
 import type { PageConsent } from './analytics-beacon-script'
-import type { PrivacySignalSettings } from '@/domain/models/app/analytics/privacy-signals-service'
 import type { Components } from '@/domain/models/app/components'
 import type { Page } from '@/domain/models/app/pages'
+import type { Component } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
 
 /**
@@ -66,12 +67,11 @@ export type GroupedScripts = {
    */
   readonly spiesToc: boolean
   /**
-   * The privacy signals the app honours, present only when the page draws a
-   * `consent-choice`, directly or through a referenced template: the body-end
-   * consent runtime ships with it and reads them. A page with no such control
-   * carries none of that script.
+   * The page draws a `consent-choice`, directly or through a referenced
+   * template, so the body-end consent runtime ships with it. A page with no
+   * such control carries none of that script.
    */
-  readonly consentChoice: PrivacySignalSettings | undefined
+  readonly consentChoice: boolean
   /** The app's `consent` block: the page draws the banner and holds what it gates. */
   readonly consent: PageConsent | undefined
   /**
@@ -81,14 +81,33 @@ export type GroupedScripts = {
   readonly writesReaderZone: boolean
 }
 
-/** Whether any `datetime` field of the app asks for each reader's own zone. */
+/** Whether any moment field of the app (a `datetime` or a stamp) asks for each reader's own zone. */
 const declaresReaderZone = (tables: Tables | undefined): boolean =>
   (tables ?? []).some((table) =>
     table.fields.some(
       (field) =>
-        field.type === 'datetime' && (field as { readonly timeZone?: unknown }).timeZone === 'local'
+        isMomentFieldType(field.type) &&
+        (field as { readonly timeZone?: unknown }).timeZone === 'local'
     )
   )
+
+/**
+ * The form runtime, loaded with a page that draws a form anywhere: in a panel,
+ * a dialog or a referenced template as much as in the page itself. A form first
+ * drawn when its panel opens is then bound by the runtime already running, as
+ * its markup is inserted, before a click can submit it unbound. A `formRef` is
+ * resolved before this runs, into the wrapper `form-ref-wrapper.ts` marks with
+ * `data-form-ref`, so that mark is what is looked for.
+ */
+const drawsForm = (item: Component): boolean =>
+  item.type === 'form' ||
+  (item as { readonly props?: Readonly<Record<string, unknown>> }).props?.['data-form-ref'] !==
+    undefined
+
+const formRuntimeLoad = (page: Page, components: Components | undefined): ExternalScript[] =>
+  someComponentInTree(page.components, components, drawsForm)
+    ? [{ src: FORM_RUNTIME_ASSET_PATH, defer: true }]
+    : []
 
 /**
  * Removes entries whose `src` was already declared by an earlier entry
@@ -110,15 +129,14 @@ function dedupeBySrc(scripts: ReadonlyArray<ExternalScript>): ReadonlyArray<Exte
  *
  * @param page - Page configuration containing scripts
  * @param components - The app's component templates, which a page may reference
- * @param privacySignals - The privacy signals the app's analytics honours, at
- *   their documented defaults when omitted
+ * @param analytics - The app's beacon settings, which carry its `consent` block
  * @param tables - The app's tables: a `local` datetime field ships the reader-zone enhancer
  * @returns Scripts grouped by position
  */
 export function groupScriptsByPosition(
   page: Page,
   components?: Components,
-  privacySignals?: PrivacySignalSettings & { readonly consent?: PageConsent },
+  analytics?: { readonly consent?: PageConsent },
   tables?: Tables
 ): Readonly<GroupedScripts> {
   // `scripts.external` is an ALIAS of `scripts.externalScripts` — the two keys
@@ -138,9 +156,10 @@ export function groupScriptsByPosition(
     external: {
       head: externalScripts.filter((script) => script.position === 'head'),
       bodyStart: externalScripts.filter((script) => script.position === 'body-start'),
-      bodyEnd: externalScripts.filter(
-        (script) => !script.position || script.position === 'body-end'
-      ),
+      bodyEnd: [
+        ...externalScripts.filter((script) => !script.position || script.position === 'body-end'),
+        ...formRuntimeLoad(page, components),
+      ],
     },
     inline: {
       head: inlineScripts.filter((script) => script.position === 'head'),
@@ -157,10 +176,8 @@ export function groupScriptsByPosition(
       page.components,
       components,
       (item) => item['type'] === 'consent-choice'
-    )
-      ? (privacySignals ?? resolvePrivacySignals(undefined))
-      : undefined,
-    consent: privacySignals?.consent,
+    ),
+    consent: analytics?.consent,
     writesReaderZone: declaresReaderZone(tables),
   }
 }

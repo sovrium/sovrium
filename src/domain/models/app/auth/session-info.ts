@@ -31,6 +31,12 @@ export interface SessionInfo {
   readonly role: string
   readonly email?: string
   /**
+   * Whether `email` is confirmed, as the account is stored at this request
+   * (`auth.user.email_verified`, read with the session). An email-domain gate
+   * admits only a confirmed address.
+   */
+  readonly emailVerified?: boolean
+  /**
    * Display name from Better Auth (mirror of `session.user.name`). Used by
    * the SSR guest-comment renderer (PG-02 a pages public comments spec) to
    * prefill the visible name input when the visitor is already
@@ -60,6 +66,13 @@ export interface SessionInfo {
   readonly notifyAutomationAlerts?: boolean
   /** Whether this account receives the operator's weekly summary email. */
   readonly notifyWeeklyDigest?: boolean
+  /**
+   * The values an administrator set on the account (`auth.attributes`), read
+   * fresh on each request, on an app that declares attributes. A page filter
+   * reads one as `$currentUser.attributes.<name>`; a name it does not hold
+   * matches no row.
+   */
+  readonly attributes?: Readonly<Record<string, unknown>>
   /**
    * Whether this account has two-step verification turned on — `true` once a
    * first authenticator code has confirmed the enrolment, `false` otherwise

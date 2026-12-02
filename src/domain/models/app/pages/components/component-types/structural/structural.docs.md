@@ -2,7 +2,7 @@
 
 > The two structural components that carry no content: separator draws a rule, optionally labelled, and spacer reserves vertical whitespace.
 
-`separator` and `spacer` are the only components with nothing of their own to show. They exist to separate what is around them: one draws a line, the other reserves space. Neither takes `content`, `dataSource`, `responsive`, `visibility` or `i18n`.
+`separator` draws a line between sections, and `spacer` leaves space. Neither holds content.
 
 ```yaml
 components:
@@ -13,34 +13,33 @@ components:
   - { type: text, element: h2, content: 'Company details' }
 ```
 
-A `separator` declares two options, `orientation` and `label`; everything else on either component goes through the open `props` bag, so the `props` tables below describe what the renderer reads rather than a validated shape. Neither refuses an unrecognised `props` key, and the two do different things with one: a `separator` forwards it to the rule as an HTML attribute, while a `spacer` reads only `size`, `className` and `data-testid` and drops everything else on the floor.
-
 ## `separator`
 
-A rule between sections, prestyled with the design's border tone. Reference: shadcn/ui Separator. It was named `divider`; a config still writing `type: divider` is refused with a message naming `separator`, and renaming the `type` is the whole migration.
+A rule between sections. Reference: shadcn/ui Separator. It declares `orientation` and `label`; the rest goes in `props`.
 
-| `props` key | Description                                                            |
-| ----------- | ---------------------------------------------------------------------- |
-| `style`     | Line style: `solid` (the default), `dashed` or `dotted`.               |
-| `className` | Tailwind classes, appended after the prestyle so they win the cascade. |
+| `props` key | Description                                                    |
+| ----------- | -------------------------------------------------------------- |
+| `style`     | Line style: `solid` (the default), `dashed` or `dotted`.       |
+| `className` | Tailwind classes, applied after the default style so they win. |
 
-`orientation: vertical` runs the rule up and down between the items of a row, stretched to the row's height, as in a footer's `Privacy | Terms | Status`; it announces itself as a vertical separator. `horizontal` is the default.
+`orientation: vertical` runs the rule between the items of a row, as in a footer's `Privacy | Terms | Status`.
 
-`style` is applied as an inline `border-style` rather than as a class, so it is unaffected by the token cascade. Any value other than `dashed` or `dotted` falls back to `solid`, so a typo produces a plain rule, not an error.
-
-### Labelled dividers
-
-Supplying `label` changes the markup. Instead of a bare `<hr>`, the separator becomes a flex container with `role="separator"` and `aria-label` set to the label, holding two rules with the text between them, as shadcn/ui's FieldSeparator draws "Or continue with" between two ways to sign in. A vertical separator draws no label. A `props.label` written before `label` was an option is still read.
+`label` puts text in the middle of the rule, as between two ways to sign in. A vertical separator draws no label.
 
 ```yaml
 - { type: separator, label: 'Or continue with' }
 ```
 
-The label renders in the muted foreground tone, so a labelled separator reads as passive chrome rather than as a heading. Because the accessible name comes from `aria-label`, assistive technology announces the separator once. It does not read the visible text a second time.
+:::details When a separator is refused or looks plain
+
+- `type: divider` is refused with a message naming `separator`. Rename the `type`; nothing else changes.
+- A `style` other than `dashed` or `dotted` draws a solid line, with no error. Check the spelling.
+
+:::
 
 ## `spacer`
 
-Vertical whitespace, sized from a preset. Renders an `aria-hidden` element, so it adds rhythm without adding anything to the accessibility tree.
+Vertical whitespace, sized by `props.size`. Reference: no shadcn counterpart (shadcn/ui spaces sections with the parent's gap).
 
 | `props.size` | Height   | Typical use                          |
 | ------------ | -------- | ------------------------------------ |
@@ -49,8 +48,11 @@ Vertical whitespace, sized from a preset. Renders an `aria-hidden` element, so i
 | `lg`         | `3rem`   | Between subsections.                 |
 | `xl`         | `5rem`   | Between major page sections.         |
 
-An unrecognised `size` falls back to `md`. A `props.className` you supply is appended after the height class, so `className: 'h-40'` overrides the preset outright.
+`props.className` overrides the preset: `className: 'h-40'` sets the height outright. When one block owns the gap, put the spacing on that block's `className` instead; it survives reordering.
 
-**Prefer padding on the parent where you can.** A `spacer` is the right tool when the gap belongs between two siblings and neither owns it: a form section break, a landing-page rhythm beat. When one block owns the gap, put it on that block's `className` instead; there is less markup and it survives reordering.
+:::details When a spacer ignores a setting
 
-It holds nothing and paints nothing: it is space, and nothing else. Reference: no shadcn counterpart (shadcn/ui spaces sections with the parent's gap).
+- An unknown `size` falls back to `md`, with no error.
+- A spacer reads only `size`, `className` and `data-testid`. Any other `props` key is dropped.
+
+:::

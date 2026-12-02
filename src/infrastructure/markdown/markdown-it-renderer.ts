@@ -47,12 +47,14 @@ import container from 'markdown-it-container'
 import {
   scanDirectives,
   splitFrontmatter,
+  type MarkdownDirective,
   type MarkdownHeading,
   type RenderedMarkdown,
 } from '@/domain/kernel/markdown/markdown-renderer'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { parseFenceInfo } from '@/domain/models/app/pages/code-frame-defaults'
 import { dropRawHtml } from '@/infrastructure/markdown/drop-raw-html'
+import { renderTextBlocks, underlineRule } from '@/infrastructure/markdown/inline-text-blocks'
 import { pinLinkifyBehaviour } from '@/infrastructure/markdown/pin-linkify-behaviour'
 
 /**
@@ -84,7 +86,7 @@ interface MarkdownItTokenLike extends MdToken {
  */
 type RenderEnv = {
   readonly codeBlocks: { lang: string; code: string }[]
-  readonly directives: { name: string; attrs: Record<string, string>; innerMarkdown: string }[]
+  readonly directives: readonly MarkdownDirective[]
 }
 
 /**
@@ -333,11 +335,12 @@ const safeInlineHref = (rawHref: string): string => {
  *  - every link opens in a new tab with `rel="noopener noreferrer"` — someone
  *    following a link from a half-filled form must not lose the form.
  *
- * Only inline rules run (`renderInline`), so headings, lists and fences stay
- * literal text: a help line has no room for a block.
+ * Only inline rules run (`renderInline`) plus `++underline++`; the lists around
+ * them are drawn by line (`inline-text-blocks.ts`), headings and fences stay text.
  */
 const createInlineRenderer = () => {
   const md = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable(['image'])
+  md.inline.ruler.before('emphasis', 'underline', underlineRule)
   md.validateLink = () => true
   // eslint-disable-next-line max-params -- renderer.rules IS markdown-it's plugin contract; signature is library-imposed
   md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
@@ -345,9 +348,7 @@ const createInlineRenderer = () => {
     if (!token) return ''
 
     token.attrSet('href', safeInlineHref(String(token.attrGet('href') ?? '')))
-
     token.attrSet('target', '_blank')
-
     token.attrSet('rel', 'noopener noreferrer')
     return self.renderToken(tokens, idx, options)
   }
@@ -359,13 +360,13 @@ const INLINE_RENDERER = createInlineRenderer()
 Object.freeze(INLINE_RENDERER.renderer.rules)
 
 /**
- * Render a one-line markdown source — help text, a form or step description —
- * into inline HTML: links, bold, italic, strikethrough, inline code and line
- * breaks, nothing block-level. Callers pass the result through the canonical
- * `sanitizeRichTextHTML` before it reaches the page.
+ * Render a form's guidance — help text, a form or step description — into
+ * HTML: links, bold, italic, strikethrough, code, underline and line breaks,
+ * plus flat bulleted and numbered lists (exactly the inline HTML when it holds
+ * no list). Callers pass the result through the canonical `sanitizeRichTextHTML`.
  */
 export const renderMarkdownInlineToHtml = (source: string): string =>
-  INLINE_RENDERER.renderInline(source)
+  renderTextBlocks(source, (text) => INLINE_RENDERER.renderInline(text))
 
 /**
  * Render a markdown source string into HTML, with frontmatter and headings.
@@ -390,11 +391,7 @@ export const renderMarkdownToHtml = (source: string): RenderedMarkdown => {
   const directives = scanDirectives(body)
   const env: RenderEnv = {
     codeBlocks: [],
-    directives: directives.map((d) => ({
-      name: d.name,
-      attrs: { ...d.attrs },
-      innerMarkdown: d.innerMarkdown,
-    })),
+    directives,
   }
   const tokens = SHARED_RENDERER.parse(body, env) as ReadonlyArray<MarkdownItTokenLike>
   const headings = extractHeadings(tokens)

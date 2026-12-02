@@ -79,7 +79,7 @@ export const entry = defineLibraryEntry({
                   {
                     type: 'text',
                     element: 'h3',
-                    props: { className: 'text-md leading-snug font-medium text-foreground' },
+                    props: { className: 'text-sm leading-snug font-medium text-foreground' },
                     content: `$record.${p('titleField')}`,
                   },
                   {

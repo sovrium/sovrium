@@ -7,6 +7,8 @@
 
 import { Cause, Data, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
+import { expireAiComputeProposals } from '@/infrastructure/database/ai-compute-status-repository'
+import { declaresAiFields } from '@/infrastructure/database/ai-status-orphans'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { purgeReadNotifications } from '@/infrastructure/database/notification-retention'
 import { describeSweepFailure } from '@/infrastructure/database/read-write-sweep'
@@ -45,12 +47,14 @@ const TABLE_RETENTION_CRON_EXPRESSION = '30 3 * * *'
 const TABLE_RETENTION_JOB_ID = 'table-retention'
 
 /**
- * Whether any table of the app declares a retention window, or the app sends
+ * Whether any table of the app declares a retention window, the app sends
  * notifications, whose read ones are kept `notifications.retention.days` (90
- * by default) and swept by the same daily run.
+ * by default), or it declares an AI field, whose statuses outliving their
+ * record are deleted: all swept by the same daily run.
  */
 const declaresRetention = (app: App): boolean =>
   app.notifications !== undefined ||
+  declaresAiFields(app) ||
   (app.tables ?? []).some((table) => table.retention !== undefined)
 
 /** One half of the daily sweep, its failure logged with its cause and then left behind. */
@@ -72,14 +76,22 @@ const sweepPart = (label: string, purge: () => Promise<unknown>) =>
   )
 
 /**
- * The daily sweep: the tables' rows, then the notifications. Each half stands
- * alone, so a table purge that throws still lets the notifications expire.
+ * The daily sweep: the tables' rows, the notifications, then the proposals of
+ * reviewed AI fields older than 30 days. Each part stands alone, so a table
+ * purge that throws still lets the notifications and proposals expire.
  */
 const dailySweep = (database: DatabaseService, app: App) =>
   Effect.andThen(
-    sweepPart('scheduled table retention sweep', () => purgeExpiredTableRows(database, app)),
-    sweepPart('scheduled notification retention sweep', () =>
-      purgeReadNotifications(database.client, app)
+    Effect.andThen(
+      sweepPart('scheduled table retention sweep', () => purgeExpiredTableRows(database, app)),
+      sweepPart('scheduled notification retention sweep', () =>
+        purgeReadNotifications(database.client, app)
+      )
+    ),
+    sweepPart('scheduled proposal expiry sweep', () =>
+      declaresAiFields(app)
+        ? expireAiComputeProposals(database.client, app.name)
+        : Promise.resolve(0)
     )
   )
 

@@ -13,7 +13,9 @@
  */
 
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
+import { WAY_BACK_PARAMS } from '@/domain/models/app/auth/magic-link-refusal-service'
 import { authClient } from '../runtime/auth-client'
+import { continuesAuthorize, resumingAuthorize, withAuthorizeRequest } from './authorize-request'
 import { pageQueryParam } from './page-query-param'
 import { signInDestination } from './sign-in-destination'
 import { trackSignIn } from './sign-in-in-flight'
@@ -36,15 +38,22 @@ const TWO_FACTOR_PENDING_MESSAGE =
 /**
  * A refused sign-in or sign-up, in the page language: the server files the
  * words of a wrong address or password, and of an address that already holds
- * an account, under the error code itself (`keyRefusalsByCode`) where they
- * differ from English; any other refusal keeps the server's own sentence. The
- * API body itself stays English.
+ * an account, under the error code itself (`keyRefusalsByCode`). A sign-in's
+ * other refusal keeps the server's own sentence; a sign-up's never does, it
+ * reads the engine's generic refusal. The API body itself stays English.
  */
 const refusalOf = (
   error: { readonly code?: string; readonly message?: string },
   words: Readonly<Record<string, string>> | undefined,
-  fallback = 'Authentication failed'
-): string => (error.code !== undefined && words?.[error.code]) || (error.message ?? fallback)
+  fallback = error.message
+): string => words?.[error.code as string] || fallback || FAILED
+
+/** The English the server's refusal falls back to when it carries no sentence of its own. */
+export const FAILED = 'Authentication failed'
+
+/** A request's refusal as the server worded it, or nothing when it went through. */
+const failureOf = (error: { readonly message?: string } | null): string | undefined =>
+  error ? error.message || FAILED : undefined
 
 /** What an auth method resolved to: a refusal, a banner, or a page to open now. */
 interface AuthOutcome {
@@ -53,6 +62,8 @@ interface AuthOutcome {
   readonly success?: string
   /** A same-origin path to open at once (a sign-in that still owes its code). */
   readonly navigate?: string
+  /** The server continues an authorize request, and Better Auth's client follows it. */
+  readonly continues?: true
 }
 
 /**
@@ -71,37 +82,57 @@ async function handleLogin(
 ): Promise<AuthOutcome> {
   const codePage = toSafeRedirectPath(input.twoFactorPath)
   const callbackURL = codePage === undefined ? undefined : destination
+  // A page opened by an application's authorize request sends it back, so signing in continues it.
+  let resumed: string | undefined
   const result = await trackSignIn(
-    authClient.signIn.email({
-      email: input.email,
-      password: input.password,
-      ...(callbackURL !== undefined && { callbackURL }),
+    resumingAuthorize((extra) => {
+      resumed = extra.oauth_query
+      return authClient.signIn.email({
+        email: input.email,
+        password: input.password,
+        ...(callbackURL !== undefined && { callbackURL }),
+        ...extra,
+      })
     })
   )
   if (result.error) return { error: refusalOf(result.error, input.words), code: result.error.code }
+  if (continuesAuthorize(result.data)) return { continues: true }
   const pending = (result.data as { readonly twoFactorRedirect?: unknown } | null)
     ?.twoFactorRedirect
   if (pending !== true) return {}
-  if (codePage !== undefined) return { navigate: codePage }
+  // The code page keeps the request, so checking the code there continues it.
+  if (codePage !== undefined) return { navigate: withAuthorizeRequest(codePage, resumed) }
   return { success: input.words?.['twoFactor.pendingSignIn'] ?? TWO_FACTOR_PENDING_MESSAGE }
 }
 
-/** A sign-up; an account whose form asks for no name is named after its address. */
-async function handleSignup(input: AuthMethodInput): Promise<string | undefined> {
-  const { email, password } = input
+/**
+ * A sign-up; an account whose form asks for no name is named after its
+ * address. One answered without a session (a confirmation owed, a claimed
+ * domain's link to choose a password) stays on its page with one banner, the
+ * same words for every address, so the page tells nobody whether it already
+ * had an account; only a sign-up that opens a session moves on. The words
+ * are always sent by the server (`auth-form-extras.ts`), English included.
+ */
+async function handleSignup(input: AuthMethodInput): Promise<AuthOutcome> {
+  const { email } = input
   const result = await authClient.signUp.email({
     email,
-    password,
-    name: input.name || (email.split('@')[0] ?? ''),
+    password: input.password,
+    name: input.name || email.replace(/@.*/, ''),
   })
-  return result.error ? refusalOf(result.error, input.words, 'Sign up failed') : undefined
+  // A refusal is always the engine's words, never the server's sentence.
+  return result.error
+    ? { error: refusalOf(result.error, input.words, input.words?.['auth.signUpFailed']) }
+    : result.data?.token
+      ? {}
+      : { success: input.words?.['auth.checkEmail'] }
 }
 
 async function handleLogout(): Promise<string | undefined> {
   const result = await authClient.signOut()
   // Forget this browser's language choice: the next person reads the default
   localStorage.removeItem('sovrium_language')
-  return result.error ? (result.error.message ?? 'Sign out failed') : undefined
+  return failureOf(result.error)
 }
 
 /** English fallback when the form declares no `onSuccess.toast.message`. */
@@ -125,13 +156,13 @@ async function handleResetPasswordRequest(
     email,
     redirectTo: toSafeRedirectPath(redirectTo),
   })
-  return result.error ? (result.error.message ?? 'Password reset request failed') : undefined
+  return failureOf(result.error)
 }
 
 async function handleSetNewPassword(password: string): Promise<string | undefined> {
   const token = pageQueryParam('token')
   const result = await authClient.resetPassword({ newPassword: password, token })
-  return result.error ? (result.error.message ?? 'Password reset failed') : undefined
+  return failureOf(result.error)
 }
 
 /** English fallback when a magic-link form declares no `onSuccess.toast.message`. */
@@ -143,20 +174,43 @@ const MAGIC_LINK_SENT_MESSAGE = 'Check your email — a sign-in link has been se
  * Reached through `$fetch` rather than the `magicLinkClient` plugin: the plugin
  * adds nothing but a typed wrapper around this one POST, and every byte it
  * would add ships to every visitor of a page carrying any auth form.
- * `callbackURL` is where the link lands once verified; it is author config, so
- * it goes through `toSafeRedirectPath` and an unsafe value is dropped, leaving
- * Better Auth's own default.
+ * `callbackURL` is where the link lands once verified: the way back in this
+ * page's address, else the form's destination (the server falls back to
+ * `auth.landingPath`); it goes through `toSafeRedirectPath` and an unsafe value
+ * is dropped, leaving Better Auth's own default.
+ *
+ * `errorCallbackURL` is where a refused link (expired, already used) comes
+ * back to: this page, with the way back it was opened with, so a new link asked
+ * there goes where the first one was meant to.
  */
 async function handleMagicLinkRequest(
   email: string,
   redirectUrl: string | undefined
 ): Promise<string | undefined> {
   const callbackURL = toSafeRedirectPath(signInDestination(redirectUrl))
+  const errorCallbackURL = toSafeRedirectPath(refusedLinkReturn())
   const result = await authClient.$fetch('/sign-in/magic-link', {
     method: 'POST',
-    body: { email, ...(callbackURL !== undefined && { callbackURL }) },
+    body: {
+      email,
+      ...(callbackURL !== undefined && { callbackURL }),
+      ...(errorCallbackURL !== undefined && { errorCallbackURL }),
+    },
   })
-  return result.error ? (result.error.message ?? 'Sign-in link request failed') : undefined
+  return failureOf(result.error)
+}
+
+/** This page's path, with only the way back its address carries. */
+function refusedLinkReturn(): string {
+  const { pathname, search } = globalThis.location
+  const query = new URLSearchParams(search)
+  const kept = new URLSearchParams(
+    WAY_BACK_PARAMS.flatMap((key) => {
+      const value = query.get(key)
+      return value === null ? [] : [[key, value]]
+    })
+  ).toString()
+  return kept === '' ? pathname : `${pathname}?${kept}`
 }
 
 /**
@@ -210,7 +264,7 @@ export async function executeAuthMethod(input: AuthMethodInput): Promise<AuthOut
       if (input.strategy === 'magicLink') return executeMagicLinkLogin(input)
       return handleLogin(input, toSafeRedirectPath(signInDestination(input.redirectUrl)))
     case 'signup':
-      return { error: await handleSignup(input) }
+      return handleSignup(input)
     case 'logout':
       return { error: await handleLogout() }
     case 'resetPassword': {

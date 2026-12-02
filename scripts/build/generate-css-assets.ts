@@ -29,8 +29,9 @@
  * CONSOLE (the operator console alone) and per-type-signature GROUPS, and the
  * runtime compiles CORE plus the groups an app's declared types intersect.
  * `BUILTIN_CSS_CANDIDATES` stays the sorted union of the three — the operator
- * console, an undecidable config and the test fleet's generic file keep using
- * it, and so does `appAddsCandidatesBeyondBuiltin`.
+ * console and an undecidable config keep using it. Since [internal ref] D3 the
+ * attribution is per DECLARATION (a symbol walk), and the generic pre-compiled
+ * file (no app) is built from CORE alone.
  *
  * The scan is also FILTERED: oxide deliberately over-extracts (57k tokens, of
  * which ~3.4k are utilities any design can parse). The dropped tokens produced
@@ -298,13 +299,18 @@ ${COPYRIGHT_HEADER}
  */
 export const CORE_CSS_CANDIDATES: readonly string[] = ${lines(attribution.core)}
 
-/** Classes only the operator console authors; served to the console alone. */
+/**
+ * Classes only the operator console authors, or found only in text no renderer
+ * emits (comments, import lines); served to the console alone, which is served
+ * the whole built-in set.
+ */
 export const CONSOLE_CSS_CANDIDATES: readonly string[] = ${lines(attribution.console)}
 
 /**
  * Every other class, keyed by the exact set of component types whose renderer
- * or island reaches the file holding it. An app's stylesheet is CORE plus the
- * groups whose \`types\` intersect the types it declares.
+ * or island reaches the declaration holding it (\`page:*\` names a page feature
+ * the config switches on). An app's stylesheet is CORE plus the groups whose
+ * \`types\` intersect the types it declares.
  */
 export const COMPONENT_CSS_GROUPS: ReadonlyArray<{
   readonly types: readonly string[]
@@ -313,14 +319,12 @@ export const COMPONENT_CSS_GROUPS: ReadonlyArray<{
 ${groupsSource}
 ]
 
-/** Every COMPONENT_REGISTRY key; a declared type outside this list carries no group. */
+/** Every COMPONENT_REGISTRY key and page-feature type; a declared type outside this list carries no group. */
 export const CSS_ATTRIBUTED_TYPES: readonly string[] = ${JSON.stringify(attribution.attributedTypes)}
 
 /**
  * The sorted union of CORE, CONSOLE and every group: the whole built-in set.
- * Served to the operator console, to a config whose types cannot be read, and
- * as the test fleet's generic pre-compiled file; the reference for
- * \`appAddsCandidatesBeyondBuiltin\`.
+ * Served to the operator console and to a config whose types cannot be read.
  */
 export const BUILTIN_CSS_CANDIDATES: readonly string[] = ${lines(builtin)}
 

@@ -256,6 +256,35 @@ export const CanonicalFormSchema = Schema.Struct({
   responses: Schema.Array(CanonicalFormResponseSchema).annotate({
     description: 'The submitted responses, oldest first',
   }),
+  name: Schema.optional(
+    Schema.String.annotate({
+      description:
+        "The form name to write, when the source fixes it rather than its title: a document's file name without its extension",
+    }).check(Schema.isMinLength(1))
+  ),
+  review: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'Why the questions must be checked before the form is published (a document read by an AI provider), reported as a TODO on the form',
+    })
+  ),
+  skipped: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        source: Schema.String.annotate({ description: 'What the source holds, as it names it' }),
+        kind: Schema.Literals(['question', 'other']).annotate({
+          description: 'A question left out or kept through a fallback, or a setting not kept',
+        }),
+        reason: Schema.String.annotate({ description: 'Why, in a sentence' }),
+        fallback: Schema.optional(
+          Schema.String.annotate({ description: 'What it became instead' })
+        ),
+      })
+    ).annotate({
+      description:
+        'What the adapter left out of the form or kept through a fallback (a read-only PDF field, a question type outside the list), each reported',
+    })
+  ),
 }).annotate({
   identifier: 'CanonicalForm',
   title: 'Canonical Form',

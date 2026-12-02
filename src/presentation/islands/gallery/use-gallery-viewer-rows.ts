@@ -6,8 +6,8 @@
  */
 
 import { useState } from 'react'
-import type { GalleryViewerRows } from './gallery-classes-context'
 import type { TableRecord } from '../runtime/types'
+import type { GalleryViewerRows } from './gallery-classes-context'
 
 /** The reader's own rows as the server stamped them (`dataSource.mine`). */
 export type GalleryViewerRowsStamp = Omit<GalleryViewerRows, 'setRow'>

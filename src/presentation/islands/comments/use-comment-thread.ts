@@ -7,7 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { buildListUrl } from './comment-thread-api'
+import { buildListUrl, pageSizeOf } from './comment-thread-api'
 import { useCommentMutations } from './use-comment-mutations'
 import { useScrollFetch } from './use-scroll-fetch'
 import { useThreadFollow } from './use-thread-follow'
@@ -73,7 +73,8 @@ function useHostBusy(isFetching: boolean) {
  * The island draws from this and holds no state of its own.
  */
 export function useCommentThread(props: CommentThreadIslandProps) {
-  const { tableName, recordId, limit, paginationStyle } = props
+  const { tableName, recordId, paginationStyle } = props
+  const limit = pageSizeOf(props.limit)
   const [sort, setSort] = useState<Sort>(props.sort)
   const { offset, goToOffset, restart, sentinelRef } = useScrollFetch(limit)
   const { listQuery, visible, forget } = useCommentPages({
@@ -94,7 +95,7 @@ export function useCommentThread(props: CommentThreadIslandProps) {
   const rootRef = useHostBusy(listQuery.isFetching)
   const mutations = useCommentMutations({ tableName, recordId, onListReset: restartFromFirstPage })
   useMarkThreadRead({ tableName, recordId, unreadCount: listQuery.data?.unreadCount })
-  useThreadFollow({ tableName, recordId, refreshMode: props.refreshMode })
+  useThreadFollow({ tableName, recordId })
 
   const changeSort = (next: Sort): void => {
     setSort(next)

@@ -25,8 +25,8 @@
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
 import { RequiredMark } from '../parts/crud-form/field-label'
 import { renderField } from '../parts/crud-form/fields'
-import type { TypedFieldProps } from './record-drawer-typed-input'
 import type { FieldDef } from '../parts/crud-form/field-def'
+import type { TypedFieldProps } from './record-drawer-typed-input'
 import type { ReactElement } from 'react'
 
 /** The entry's own column settings the form's control reads, each only when set. */
@@ -41,6 +41,7 @@ const columnSettings = (field: TypedFieldProps['field']): Partial<FieldDef> =>
         ['language', field.language],
         ['relatedTable', field.relatedTable],
         ['displayField', field.displayField],
+        ['selection', field.selection],
         ['allowMultiple', field.allowMultiple === true ? true : undefined],
       ] as const
     ).filter(([, value]) => value !== undefined)
@@ -65,6 +66,7 @@ export function FormControl(props: TypedFieldProps): ReactElement {
     value,
     onChange,
     invalid: props.error !== undefined,
+    ...(props.values && { values: props.values }),
   })
   const widget = fieldWidgetOf(field.type)
   // The code editor draws no caption of its own; its label names it.
@@ -72,7 +74,7 @@ export function FormControl(props: TypedFieldProps): ReactElement {
     return (
       <label
         key={disabled ? 'pending' : 'loaded'}
-        className="text-md flex flex-col gap-1"
+        className="flex flex-col gap-1 text-sm"
       >
         <span className="text-muted-foreground">
           {label}
@@ -86,7 +88,7 @@ export function FormControl(props: TypedFieldProps): ReactElement {
   return (
     <div
       key={widget === 'rich-text' && disabled ? 'pending' : 'loaded'}
-      className="text-md flex flex-col gap-1"
+      className="flex flex-col gap-1 text-sm"
     >
       {control}
       {children}

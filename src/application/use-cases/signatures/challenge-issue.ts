@@ -33,7 +33,7 @@ import { Effect } from 'effect'
 import { SignatureChallengeRepository } from '@/application/ports/repositories/signatures/signature-challenge-repository'
 import { EmailSender } from '@/application/ports/services/email-sender'
 import { NotFoundError } from '@/domain/errors'
-import { displayNameOf } from '@/domain/models/app/display-name-service'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import {
   codeIssueRefusal,
   maskedEmailAddress,
@@ -124,8 +124,8 @@ const mailCode = (input: ChallengeIssueInput, destination: string, code: string,
     yield* (yield* EmailSender)
       .send({
         to: destination,
-        fromName: displayNameOf(input.app),
-        ...signatureCodeMail({ appName: displayNameOf(input.app), displayName: '', code }),
+        fromName: mailDisplayNameOf(input.app),
+        ...signatureCodeMail({ appName: mailDisplayNameOf(input.app), displayName: '', code }),
       })
       .pipe(
         Effect.tapCause(() => Effect.logError(`The signing code of ${signer} could not be mailed`))

@@ -1,0 +1,86 @@
+# The intake in English and in French. A patient opens the French version
+# with `?lang=fr` on the intake's address. The browser's own language is not
+# followed (`detectBrowser: false`), so the team's pages stay in English
+# whatever language a computer at the clinic is set to.
+#
+# Each `$t:<key>` in config/forms/patient-intake.yaml reads its words here.
+# A step title is written in the form itself, in English, because a step
+# title takes no translation key.
+#
+# The `sovrium.` keys reword the engine's own sentences, in every form of the
+# app: the warning under a question left empty, and the button that saves an
+# intake to finish later.
+default: en
+detectBrowser: false
+supported:
+  - { code: en, locale: en-GB, label: English }
+  - { code: fr, locale: fr-FR, label: Français }
+translations:
+  en:
+    sovrium.form.required: Please answer this question.
+    sovrium.form.saveForLater: Save and continue later
+    intake.title: New patient intake
+    intake.description: Tell us about yourself and your visit before your first appointment. It takes about five minutes.
+    intake.fullName: Full name
+    intake.dateOfBirth: Date of birth
+    intake.email: Email
+    intake.emailHelp: We send your appointment details here.
+    intake.phone: Phone
+    intake.address: Home address
+    intake.card: Insurance card
+    intake.cardHelp: A photo or a PDF of the front of the card, up to 10 MB.
+    intake.policy: Insurance policy number
+    intake.policyHelp: Optional. Kept encrypted, and never shown again in the app.
+    intake.reason: What brings you to the clinic?
+    intake.symptoms: What are you feeling?
+    intake.symptomsHelp: Pick as many as apply.
+    intake.area: Which part of your body is affected?
+    intake.areaHelp: For example left knee, lower back. Opens once you pick a reason.
+    intake.pain: How strong is the pain today?
+    intake.painHelp: 1 is mild, 10 is the worst you can imagine.
+    intake.returning: I have been treated at Brightwell before
+    intake.medications: Which medication do you take?
+    intake.medicationsPlaceholder: Name and dose, one per line
+    intake.allergies: Do you have any allergies?
+    intake.allergiesPlaceholder: Leave empty if none
+    intake.goals: What would you like to get back to doing?
+    intake.goalsPlaceholder: Running again, carrying my child, a full night's sleep
+    intake.contacts: Emergency contacts
+    intake.contactsHelp: Someone we can call if you feel unwell during a visit. Optional.
+    intake.signature: Your signature
+    intake.signatureHelp: Optional. Draw it, or type your name instead.
+    intake.submit: Send my intake
+  fr:
+    sovrium.form.required: Réponds à cette question, s'il te plaît.
+    sovrium.form.saveForLater: Enregistrer et finir plus tard
+    intake.title: Nouveau dossier patient
+    intake.description: Parle-nous de toi et de ta visite avant ton premier rendez-vous. Cela prend environ cinq minutes.
+    intake.fullName: Nom complet
+    intake.dateOfBirth: Date de naissance
+    intake.email: E-mail
+    intake.emailHelp: On t'envoie ici les détails de ton rendez-vous.
+    intake.phone: Téléphone
+    intake.address: Adresse
+    intake.card: Carte d'assurance
+    intake.cardHelp: Une photo ou un PDF du recto de la carte, 10 Mo au plus.
+    intake.policy: Numéro de contrat d'assurance
+    intake.policyHelp: Facultatif. Gardé chiffré, et jamais réaffiché dans l'application.
+    intake.reason: Qu'est-ce qui t'amène à la clinique ?
+    intake.symptoms: Que ressens-tu ?
+    intake.symptomsHelp: Coche tout ce qui s'applique.
+    intake.area: Quelle partie du corps est concernée ?
+    intake.areaHelp: Par exemple genou gauche, bas du dos. S'ouvre une fois le motif choisi.
+    intake.pain: Quelle est l'intensité de la douleur aujourd'hui ?
+    intake.painHelp: 1 est légère, 10 la pire que tu puisses imaginer.
+    intake.returning: J'ai déjà été soigné à Brightwell
+    intake.medications: Quels médicaments prends-tu ?
+    intake.medicationsPlaceholder: Nom et dose, un par ligne
+    intake.allergies: As-tu des allergies ?
+    intake.allergiesPlaceholder: Laisse vide si aucune
+    intake.goals: Qu'aimerais-tu pouvoir refaire ?
+    intake.goalsPlaceholder: Courir à nouveau, porter mon enfant, dormir une nuit entière
+    intake.contacts: Personnes à prévenir
+    intake.contactsHelp: Quelqu'un que l'on peut appeler si tu te sens mal pendant une visite. Facultatif.
+    intake.signature: Ta signature
+    intake.signatureHelp: Facultatif. Dessine-la, ou tape ton nom à la place.
+    intake.submit: Envoyer mon dossier

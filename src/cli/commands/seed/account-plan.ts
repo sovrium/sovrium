@@ -11,6 +11,8 @@
  * own way (the command exits, the step fails).
  */
 
+import { rejectsBreachedPasswords } from '@/domain/models/app/auth/breached-password-service'
+import { isUnreachableAddress } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import type { AccountIndex, AccountPlan } from './accounts'
 import type { SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { App } from '@/domain/models/app'
@@ -46,6 +48,60 @@ export const settleAccountPlan = async (input: {
   })
   return {
     ...planned,
-    errors: [...planned.errors, ...checkSeedGrants(input.app, input.plan, input.accounts)],
+    errors: [
+      ...planned.errors,
+      ...checkSeedGrants(input.app, input.plan, input.accounts),
+      ...unreachableSeedAccounts(planned.toCreate),
+      ...(await breachedSeedPasswords(input.app, planned.toCreate)),
+    ],
   }
+}
+
+/**
+ * A refusal for every account the run would create at an address nobody can
+ * reach (blank, or on the reserved `.invalid` domain): no road makes one.
+ */
+export const unreachableSeedAccounts = (
+  toCreate: readonly { readonly email: string }[]
+): readonly string[] =>
+  toCreate
+    .filter((account) => isUnreachableAddress(account.email))
+    .map(
+      (account) =>
+        `"${account.email}" cannot be reached: an account needs an address its owner receives mail at.`
+    )
+
+/**
+ * Under `rejectBreachedPasswords`, a refusal for every password the run would
+ * set that the operator's breach list holds, or that could not be checked:
+ * `SOVRIUM_SEED_PASSWORD` by its name, an account's own by its address. Never
+ * the password itself. Nothing is created when there is one.
+ */
+const breachedSeedPasswords = async (
+  app: Readonly<App>,
+  toCreate: readonly { readonly email: string; readonly password: string }[]
+): Promise<readonly string[]> => {
+  if (!rejectsBreachedPasswords(app.auth) || toCreate.length === 0) return []
+  const { lookUpBreachedPasswords, reportBreachedPasswords } =
+    await import('@/infrastructure/layers/breached-password-layer')
+  const fallback = Bun.env.SOVRIUM_SEED_PASSWORD
+  const passwords = [...new Set(toCreate.map((account) => account.password))]
+  const found = await lookUpBreachedPasswords(passwords)
+  // Each refused breached password reaches the security event stream, as on every road.
+  await reportBreachedPasswords(found.filter((verdict) => verdict === 'breached').length)
+  return passwords
+    .map((password, position) => ({ password, verdict: found[position] ?? 'unavailable' }))
+    .filter(({ verdict }) => verdict !== 'clear')
+    .map(({ password, verdict }) => {
+      const what =
+        password === fallback
+          ? 'SOVRIUM_SEED_PASSWORD'
+          : `the password of ${toCreate
+              .filter((account) => account.password === password)
+              .map((account) => `"${account.email}"`)
+              .join(', ')}`
+      return verdict === 'breached'
+        ? `${what} has appeared in a data breach. Choose another one.`
+        : `${what} could not be checked against the breach list. Try again in a moment.`
+    })
 }

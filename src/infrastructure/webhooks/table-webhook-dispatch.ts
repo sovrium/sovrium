@@ -168,6 +168,8 @@ export interface DeliveryOutcomeFields {
   readonly error: string | undefined
   readonly responseBody: string | undefined
   readonly durationMs: number
+  /** The receiver's `Retry-After` header, as sent; never logged, read by the retry loop. */
+  readonly retryAfter?: string | undefined
 }
 
 /**
@@ -191,6 +193,7 @@ const outcomeFromResult = (
     error: ok ? undefined : String(result['error'] ?? `http_${result['statusCode']}`),
     responseBody: typeof result['responseBody'] === 'string' ? result['responseBody'] : undefined,
     durationMs: typeof result['duration'] === 'number' ? result['duration'] : 0,
+    retryAfter: typeof result['retryAfter'] === 'string' ? result['retryAfter'] : undefined,
   }
 }
 

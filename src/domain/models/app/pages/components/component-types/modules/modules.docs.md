@@ -2,7 +2,7 @@
 
 > The nine cross-cutting property modules every component type composes from: what each one means, which types carry it, and where its options are listed.
 
-Component types do not each invent their own vocabulary. A small set of shared modules is spread into the types that opt into them, so `visibility` means the same thing on a `button` as on a `kanban`, and learning it once is enough.
+A few property groups are shared by many component types, so `visibility` means the same on a `button` as on a `kanban`. Learn each one once here.
 
 ```yaml
 - type: table
@@ -12,33 +12,33 @@ Component types do not each invent their own vocabulary. A small set of shared m
   responsive: { md: { props: { className: 'text-sm' } } }
 ```
 
-| Module         | Present on                 | What it does                                                                                    |
-| -------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `props`        | Every component            | Key-value bag rendered as HTML attributes: `className`, `variant`, and component-specific keys. |
-| `children`     | Container components       | Nested component definitions, or plain strings. Arbitrary depth.                                |
-| `content`      | Content and layout         | Inline text or markdown, with reference substitution.                                           |
-| `dataSource`   | Sixteen data-bound types   | Binds to a table or to a system read endpoint. Listed per type, not subtracted (see below).     |
-| `visibility`   | Most components            | Whether the component is rendered at all: by session, role, capability, record or URL state.    |
-| `responsive`   | Most components            | Per-breakpoint property overrides.                                                              |
-| `interactions` | Interactive components     | Click, hover, scroll and entrance behaviour.                                                    |
-| `action`       | Form and button components | What running the component does: `crud`, `auth`, `navigate`, `automation`, `fetch`.             |
-| `i18n`         | Content components         | Per-language content variants.                                                                  |
+| Module         | Present on                 | What it does                                                                                       |
+| -------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `props`        | Every component            | Key-value bag rendered as HTML attributes: `className`, `variant`, and component-specific keys.    |
+| `children`     | Container components       | Nested component definitions, or plain strings. Arbitrary depth.                                   |
+| `content`      | Content and layout         | Inline text or markdown, with reference substitution.                                              |
+| `dataSource`   | Sixteen data-bound types   | Binds to a table or to a system read endpoint. Listed in each type's own option table.             |
+| `visibility`   | Most components            | Whether the component is rendered at all: by session, role, capability, record, data or URL state. |
+| `responsive`   | Most components            | Per-breakpoint property overrides.                                                                 |
+| `interactions` | Interactive components     | Click, hover, scroll and entrance behaviour.                                                       |
+| `action`       | Form and button components | What running the component does: `crud`, `auth`, `navigate`, `automation`, `fetch`.                |
+| `i18n`         | Content components         | Per-language content variants.                                                                     |
 
-`props` and `children` are the two universals. The rest are opt-in, and a type's own reference page is where you find out which of them it accepts.
-
-**Seven of these modules never appear in a per-type option table**: `props` and `children` together, `content`, `visibility`, `responsive`, `interactions`, `action` and `i18n`. A table lists what the type declares for itself, and those are subtracted before it is drawn. Printing them would add roughly a hundred and ninety rows to every one of the ninety types and bury the handful that are actually about that type. `button` has thirteen options of its own and two hundred and six once the modules are counted in.
-
-**`dataSource` is the exception, and deliberately so.** It is not subtracted, so it appears in full in the own table of each of the sixteen types that accept one: `chart`, `container`, `event-calendar`, `form`, `gallery`, `graph`, `kanban`, `kpi`, `list`, `matrix`, `record-field`, `record-picker`, `select`, `sheet`, `table` and `timeline`. Those types do not all mean the same thing by it (a `kpi` reads one aggregate where a `table` reads a page of rows), so the per-type description is worth the repetition, and the section below covers only what they have in common.
+A type's own option table leaves these modules out, except `dataSource`. Its page says which modules it accepts.
 
 ## `props`
 
-An open bag. A key may hold a string, a number, a boolean, an object or an array, and a key present with no value is refused rather than ignored. Because it is open, it has no option table: what a given key means is decided by the type that reads it, and is documented on that type's page.
+An open bag whose keys each type reads in its own way, documented on that type's page. `className` adds Tailwind classes after the component's default style, so they win.
 
-`className` is the one key every type reads the same way: Tailwind classes appended after the component's own prestyle, so they win the cascade.
+:::details When `props` is refused
+
+- A key with no value is refused. Give it a value or remove it.
+
+:::
 
 ## `classes`
 
-Classes for the component's named **parts**, not just its root: the links of a `sidebar`, the title of each `list` row, the chips of a `table` column. It takes the same shape as an entry of `design.components`: `parts`, `variants`, `states` and `replace`, keyed by the same part names. Where `design.components.<type>` styles every instance of a type, `classes` styles this one, and it wins over it; `props.className` still wins over both on the root, and the accessibility floor is applied last either way.
+`classes` styles the named **parts** of one component: the links of a `sidebar`, the title of each `list` row. It takes the same shape as an entry of `design.components`, and wins over it for this instance.
 
 ```yaml
 - type: sidebar
@@ -50,31 +50,72 @@ Classes for the component's named **parts**, not just its root: the links of a `
       current: { link: bg-primary-subtle font-medium text-primary-subtle-foreground }
 ```
 
-Naming the part is what replaces a descendant selector such as `[&_a[aria-current=page]]:bg-primary-subtle`: the part survives a change to the markup Sovrium draws, and the selector does not.
+Name a part instead of writing a descendant selector such as `[&_a[aria-current=page]]:bg-primary-subtle`. The part keeps working when the markup changes. On the root, `props.className` still wins over `classes`.
 
-**A prose part takes any margin utility.** `my-*`, `mt-*` and `mb-*` all space the prose parts: `heading1`, `paragraph`, `list`, `quote` and the rest a markdown text, a markdown page or a rich-text field draws. A step off the spacing scale paints nothing, whichever spelling it uses.
+:::details When a class has no effect
+
+- A prose part (`heading1`, `paragraph`, `list`, `quote`) takes any `my-*`, `mt-*` or `mb-*` margin, but a value off the spacing scale draws nothing. Use a step of the scale.
+
+:::
 
 ## `content`
 
-Inline text, or a structured object for the types that take one. A string is the common case; an object is how a type carries several named slots (`{ button: { text, animation } }`). Values resolve the reference families below.
+Inline text, or an object for types with several named slots (`{ button: { text, animation } }`). Values resolve the references listed at the end of this page.
 
 ## `visibility`
 
-Whether the component is rendered at all. Every gate is evaluated server-side: a component that fails one is omitted from the HTML entirely rather than hidden with CSS, so its content never reaches a reader who should not have it.
+Whether the component is rendered at all. A component that fails a gate is left out of the HTML, so its content never reaches the reader.
+
+```yaml
+- type: text
+  content: 'Call $record.phone'
+  visibility:
+    record: { field: phone, isNotEmpty: true } # only where a number exists
+```
+
+`record` tests a field of the bound record; `query` tests a page query value. An empty text, list or object counts as empty. A checkbox compares as `eq: true` or `eq: false` on both databases.
+
+`data` asks about another table: the component renders while a record matches `filter`, or with `exists: false` while none does. It reads with the reader's permissions, so a record she may not read never counts.
+
+```yaml
+- type: button
+  content: Ask for a seat
+  props: { href: /apply }
+  visibility:
+    data:
+      table: settings
+      filter: [{ field: seats_left, operator: gt, value: 0 }]
+```
+
+`declares` asks what the app declares, and `runtime` asks whether it can run on this server. With an agent declared and no AI provider set, `declares: agents` renders and `runtime: ai` does not. `unlessDeclares` and `unlessRuntime` are their opposites, for an empty state shown where a feature is missing.
+
+On a page bound to one record, `$record._title` is the record's name: its first text field the reader may read, else its id.
+
+:::details Gates that are refused or never match
+
+- Naming the same capability in `declares` and `unlessDeclares` (or `runtime` and `unlessRuntime`) is refused: the component could render nowhere. Keep one.
+- A `data` gate the reader may not answer (a table or a filtered field she may not read, a `$currentUser` value for a visitor) renders neither half, whatever `exists` says. Gate the pair with `when: authenticated` or a table she may read.
+- A `data` gate naming an undeclared table, or a filter field the table lacks, is refused at load, naming it. Fix the name.
+- A `data` filter value naming `$record.*` is refused at load. The gate is asked once per page, not per row, so the token has no value. Compare to a literal, `$currentUser.*` or `$param.<name>`.
+- `record`, `query` and `data` decide whether a button is drawn. They are not checked again when the button is pressed. Guard the action with the table's permissions.
+- `$record._writeOnly.<field>` is `true` when a write-only field holds a value. Use it in templates and in `visibility.record` (`record: { field: _writeOnly.signing_key, eq: false }`). For a reader the records API does not give the flag to, neither branch renders.
+- `_writeOnly` is refused in a button field's or row action's `visibleWhen` or `disabledWhen`, and in the `disabledWhen` of a button bound to a record. Show the hint with `visibility.record`, and stop the run in the automation with `{{read.record._writeOnly.api_key}}`.
+
+:::
 
 <!-- sovrium:options VisibilitySchema -->
 
-The `unless…` keys are the negations of their siblings. `unlessDeclares` renders only where the app does NOT declare the capability, `unlessRuntime` only where it cannot run here. They exist so that an alternating body can carry both halves in one page: the catalogue where automations are declared, the honest empty state where they are not. Naming the same capability in both halves is refused when the config is decoded, because the component could then render nowhere.
-
-`record` tests a field of the bound record with the shared condition operators, and accepts the presence flags `isEmpty: true` / `isNotEmpty: true`. A missing value, an empty text, an empty list and an empty object all count as empty, so `record: { field: phone, isNotEmpty: true }` renders only where a number exists. A checkbox compares as yes or no on either database: `record: { field: done, eq: true }` renders on the ticked records and `eq: false` on the others. `query` accepts the same flags against a page query value.
-
-`declares` asks what the app being served declares; `runtime` asks whether that declaration can actually run on this deployment. On a host declaring an agent with no AI provider configured, `declares: agents` renders and `runtime: ai` does not.
-
 ## `dataSource`
 
-Binds a component to rows. Either a database table or a system read endpoint. The full option list, the filter and sort vocabulary and the reference families live in Data Binding.
+Binds a component to a database table or a system read endpoint. Its options, filters and sort are in **Data Binding**.
 
-The data-bound extra that rides with it is documented here, because no other page owns it. A data component draws no search box of its own: a `search-input` on the page with `publishes: { bindTo, param: q }` narrows every component subscribed to its channel with `dataSource.bindTo` and `sharedFilter: {}`, and a `search` key on a data component is refused at load, naming that replacement.
+To search, place a `search-input` with `publishes: { bindTo, param: q }`. It narrows every component that subscribes with `dataSource.bindTo` and `sharedFilter: {}`.
+
+:::details When `search` is refused
+
+- A `search` key on a data component is refused at load. Use a `search-input` on the same channel instead.
+
+:::
 
 ### `autoSave`
 
@@ -82,19 +123,40 @@ The data-bound extra that rides with it is documented here, because no other pag
 
 ## `responsive`, `interactions` and `action`
 
-`responsive` overrides properties per breakpoint; `interactions` declares click, hover, scroll and entrance behaviour; `action` declares what running a control does. All three are large enough to have their own reference pages: see Responsive Design, Interactions, and the action families under Interactivity.
+Each has its own page: **Responsive Design**, **Interactions**, and the action families under Interactivity.
 
 ## `i18n`
 
-Per-language variants of a component's content. An open map keyed by language code, so it carries no option table: the keys are the languages the app declares.
+Per-language variants of a component, keyed by language code. The exact language matches first (`fr-CA`), then its primary subtag (`fr`).
+
+```yaml
+- type: image
+  props: { src: /images/shirt-en.jpg, alt: A white linen shirt on a hanger }
+  i18n:
+    fr: { props: { src: /images/shirt-fr.jpg, alt: Une chemise en lin blanc sur un cintre } }
+- type: container
+  i18n: { en: { hidden: true } } # left out of the English page
+  children: [{ type: text, content: Livraison offerte en France }]
+```
+
+- `content` replaces the text in that language.
+- `props` replace the component's props of the same name, each whole: a `className` is replaced, not added to.
+- `hidden: true` leaves the component out of that language's page, its search text and its Markdown copy.
+
+:::details `i18n` traps
+
+- `hidden` is not access control. A reader who may read the records or the config still reads them.
+- Versions before props were honoured accepted `i18n.<lang>.props` and ignored them. After upgrading, those props apply, and a per-language `className` replaces the classes. Review every `i18n.<lang>.props` before upgrading.
+
+:::
 
 ## Reference substitution
 
-`content` and `props` values resolve four reference families at render time:
+`content` and `props` values resolve four references when the page renders:
 
 - `$record.<field>`: the bound record, on a component with a record-binding ancestor.
 - `$vars.<key>`: page variables.
 - `$currentUser.<path>`: session context.
 - `$t:<key>`: a translation key from the app's language files.
 
-A page rendered from markdown adds `$frontmatter.*`. What each one resolves to, and what happens when it resolves to nothing, is in Data Binding.
+A Markdown page adds `$frontmatter.*`. What each resolves to, and what happens when it is empty, is in **Data Binding**.

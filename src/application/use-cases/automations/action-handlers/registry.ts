@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { handleAiClassify, handleAiExtract, handleAiGenerate } from './ai'
 import { handleAiAgent } from './ai-agent'
 import { handleAiTranscribe } from './ai-transcribe'
+import { handleAiTranslate } from './ai-translate'
 import { handleAnalyticsTrack } from './analytics'
 import { handleAppSeed } from './app-seed'
 import { handleApprovalRequest } from './approval'
@@ -56,6 +57,8 @@ import {
   handleDataSort,
   handleDataSplit,
 } from './data'
+import { handleDataLineItems, handleDataParseCsv, handleDataSplitOut } from './data-lists'
+import { handleDataBuildXml, handleDataParseXml } from './data-xml'
 import {
   handleDateAdd,
   handleDateDiff,
@@ -73,7 +76,7 @@ import { handleDocumentGenerateDocx } from './document/docx'
 import { handleDocumentGenerateImage } from './document/image'
 import { handleDocumentGeneratePdf } from './document/pdf'
 import { handleEmailSend } from './email'
-import { handleEmailStats, handleEmailSuppress } from './email-deliverability'
+import { EMAIL_LIST_HANDLERS } from './email-deliverability'
 import {
   handleFileCompress,
   handleFileExtractText,
@@ -95,7 +98,7 @@ import {
 } from './file/ops'
 import { handleDocumentGenerateXlsx, handleFileParseXlsx } from './file/xlsx'
 import { handleFilterContinue } from './filter'
-import { handleFlowStop } from './flow'
+import { handleFlowCommit, handleFlowGoto, handleFlowStop } from './flow'
 import { gatedFileOperator } from './gated-file-operator'
 import {
   handleHttpDelete,
@@ -105,6 +108,9 @@ import {
   handleHttpPut,
   handleHttpRequest,
 } from './http'
+import { handleHttpReadFeed } from './http-read-feed'
+import { handleHttpReadPage } from './http-read-page'
+import { handleHttpSearch } from './http-search'
 import {
   handleInstanceBackup,
   handleInstanceHealth,
@@ -119,11 +125,14 @@ import {
 } from './instance'
 import { handleInstanceApply } from './instance-apply'
 import { handleInstanceEngineInstall, handleInstanceEnginePrune } from './instance-engine'
+import { handleInstanceHostResources } from './instance-host-resources'
 import { handleInstanceSeed } from './instance-seed'
 import { handleInstanceUsage } from './instance-usage'
 import { handleLinkCreate, handleLinkDelete, handleLinkUpdate } from './link'
 import { handleLoopEach } from './loop'
+import { handleLoopRepeat } from './loop-repeat'
 import { handleNotificationCreate } from './notification'
+import { handleNotificationSms } from './notification-sms'
 import { handlePathBranch } from './path'
 import { handlePdfFillForm } from './pdf/fill-form'
 import { handlePdfFromImages } from './pdf/from-images'
@@ -139,17 +148,15 @@ import {
   handleRecordBatchUpsert,
 } from './record/batch'
 import { handleRecordBatchDelete } from './record/batch-delete'
-import {
-  handleRecordCreate,
-  handleRecordDelete,
-  handleRecordList,
-  handleRecordRead,
-  handleRecordUpdate,
-} from './record/record'
+import { servingOwnTablesOnly } from './record/outside-table-refusal'
+import { handleRecordList, handleRecordRead } from './record/read'
+import { FILTERED, notingTableRead } from './record/read-notes'
+import { handleRecordCreate, handleRecordDelete, handleRecordUpdate } from './record/record'
 import { handleRecordUpsert } from './record/upsert'
 import { actionKey } from './shared'
 import { handleSignatureCancel, handleSignatureSend } from './signature'
 import { handleSovriumValidateBundle, handleSovriumValidateConfig } from './sovrium'
+import { handleSshCommand } from './ssh/ssh-command'
 import { gatedFileList } from './starter-file-list'
 import {
   handleStateDelete,
@@ -159,6 +166,13 @@ import {
   handleStateSet,
 } from './state'
 import { handleStateFilterNew } from './state-filter-new'
+import {
+  handleTransferDelete,
+  handleTransferDownload,
+  handleTransferList,
+  handleTransferRename,
+  handleTransferUpload,
+} from './transfer/transfer'
 import { handleWebhookResponse, handleWebhookSend } from './webhook'
 import type { ActionHandler, ActionKey } from './shared'
 
@@ -170,11 +184,6 @@ import type { ActionHandler, ActionKey } from './shared'
  * (`record.ts`, `http.ts`, `state.ts`, `digest.ts`) owns the operators
  * within its concern; the registry's job is dispatch by key, not
  * reasoning about action semantics.
- *
- * This file replaced the monolithic `../action-handlers.ts` (audit M3).
- * The original split tipped at 588 LOC across 5 concerns; the directory
- * structure exposes those concerns as separate, individually-testable
- * modules.
  */
 export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new Map<
   ActionKey,
@@ -199,6 +208,11 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['data/split', handleDataSplit],
   ['data/compare', handleDataCompare],
   ['data/lookup', handleDataLookup],
+  ['data/parseXml', handleDataParseXml],
+  ['data/buildXml', handleDataBuildXml],
+  ['data/parseCsv', handleDataParseCsv],
+  ['data/splitOut', handleDataSplitOut],
+  ['data/lineItems', handleDataLineItems],
   ['date/format', handleDateFormat],
   ['date/parse', handleDateParse],
   ['date/add', handleDateAdd],
@@ -212,11 +226,12 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['ai/extract', handleAiExtract],
   ['ai/agent', handleAiAgent],
   ['ai/transcribe', handleAiTranscribe],
+  ['ai/translate', handleAiTranslate],
   ['analytics/track', handleAnalyticsTrack],
   ['approval/request', handleApprovalRequest],
-  ['link/create', handleLinkCreate],
-  ['link/update', handleLinkUpdate],
-  ['link/delete', handleLinkDelete],
+  ['link/create', servingOwnTablesOnly(handleLinkCreate)],
+  ['link/update', servingOwnTablesOnly(handleLinkUpdate)],
+  ['link/delete', servingOwnTablesOnly(handleLinkDelete)],
   ['auth/assignRole', handleAuthAssignRole],
   ['auth/banUser', handleAuthBanUser],
   ['auth/createUser', handleAuthCreateUser],
@@ -231,23 +246,24 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['auth/revokeAccess', handleAuthRevokeAccess],
   ['auth/listGrantees', handleAuthListGrantees],
   ['filter/continue', handleFilterContinue],
-  ['comment/create', handleCommentCreate],
-  ['comment/list', handleCommentList],
-  ['comment/delete', handleCommentDelete],
-  ['comment/update', handleCommentUpdate],
-  ['comment/moderate', handleCommentModerate],
+  ['comment/create', servingOwnTablesOnly(handleCommentCreate)],
+  ['comment/list', servingOwnTablesOnly(handleCommentList)],
+  ['comment/delete', servingOwnTablesOnly(handleCommentDelete)],
+  ['comment/update', servingOwnTablesOnly(handleCommentUpdate)],
+  ['comment/moderate', servingOwnTablesOnly(handleCommentModerate)],
   ['notification/create', handleNotificationCreate],
-  ['record/create', handleRecordCreate],
-  ['record/read', handleRecordRead],
-  ['record/list', handleRecordList],
-  ['record/update', handleRecordUpdate],
-  ['record/delete', handleRecordDelete],
-  ['record/upsert', handleRecordUpsert],
-  ['record/batchCreate', handleRecordBatchCreate],
-  ['record/batchUpdate', handleRecordBatchUpdate],
-  ['record/batchDelete', handleRecordBatchDelete],
-  ['record/batchUpsert', handleRecordBatchUpsert],
-  ['record/aggregate', handleRecordAggregate],
+  ['notification/sms', handleNotificationSms],
+  ['record/create', servingOwnTablesOnly(handleRecordCreate)],
+  ['record/read', servingOwnTablesOnly(notingTableRead(handleRecordRead))],
+  ['record/list', servingOwnTablesOnly(notingTableRead(handleRecordList))],
+  ['record/update', servingOwnTablesOnly(notingTableRead(handleRecordUpdate, FILTERED))],
+  ['record/delete', servingOwnTablesOnly(notingTableRead(handleRecordDelete, FILTERED))],
+  ['record/upsert', servingOwnTablesOnly(handleRecordUpsert)],
+  ['record/batchCreate', servingOwnTablesOnly(handleRecordBatchCreate)],
+  ['record/batchUpdate', servingOwnTablesOnly(notingTableRead(handleRecordBatchUpdate, FILTERED))],
+  ['record/batchDelete', servingOwnTablesOnly(notingTableRead(handleRecordBatchDelete, FILTERED))],
+  ['record/batchUpsert', servingOwnTablesOnly(handleRecordBatchUpsert)],
+  ['record/aggregate', servingOwnTablesOnly(notingTableRead(handleRecordAggregate))],
   ['file/upload', gatedFileOperator('upload', handleFileUpload)],
   ['file/download', gatedFileOperator('download', handleFileDownload)],
   ['file/parseCsv', gatedFileOperator('parseCsv', handleFileParseCsv)],
@@ -286,8 +302,16 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['http/put', handleHttpPut],
   ['http/patch', handleHttpPatch],
   ['http/delete', handleHttpDelete],
-  // `instance/*` — other Sovrium apps of this host; each handler refuses unless
-  // SOVRIUM_HOST_ACTIONS is on.
+  ['http/search', handleHttpSearch],
+  ['http/readPage', handleHttpReadPage],
+  ['http/readFeed', handleHttpReadFeed],
+  ['transfer/upload', handleTransferUpload],
+  ['transfer/download', handleTransferDownload],
+  ['transfer/list', handleTransferList],
+  ['transfer/rename', handleTransferRename],
+  ['transfer/delete', handleTransferDelete],
+  ['ssh/command', handleSshCommand],
+  // `instance/*` — other Sovrium apps of this host; each needs SOVRIUM_HOST_ACTIONS on.
   ['instance/status', handleInstanceStatus],
   ['instance/start', handleInstanceStart],
   ['instance/stop', handleInstanceStop],
@@ -301,15 +325,17 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['instance/restore', handleInstanceRestore],
   ['instance/seed', handleInstanceSeed],
   ['instance/usage', handleInstanceUsage],
+  ['instance/hostResources', handleInstanceHostResources],
   ['app/seed', handleAppSeed],
   ['instance/engineInstall', handleInstanceEngineInstall],
   ['instance/enginePrune', handleInstanceEnginePrune],
   ['flow/stop', handleFlowStop],
+  ['flow/goto', handleFlowGoto],
+  ['flow/commit', handleFlowCommit],
   ['sovrium/validateConfig', handleSovriumValidateConfig],
   ['sovrium/validateBundle', handleSovriumValidateBundle],
   ['email/send', handleEmailSend],
-  ['email/suppress', handleEmailSuppress],
-  ['email/stats', handleEmailStats],
+  ...EMAIL_LIST_HANDLERS, // email/suppress, email/unsuppress, email/stats
   ['webhook/send', handleWebhookSend],
   ['webhook/response', handleWebhookResponse],
   ['state/set', handleStateSet],
@@ -324,6 +350,7 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['delay/webhook', handleDelayWebhook],
   ['delay/queue', handleDelayQueue],
   ['loop/each', handleLoopEach],
+  ['loop/repeat', handleLoopRepeat],
   ['path/branch', handlePathBranch],
   ['automation/call', handleAutomationCall],
   ['automation/return', handleAutomationReturn],

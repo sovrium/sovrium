@@ -1,0 +1,52 @@
+# The members' evening, once a month: are you coming, and what are you
+# bringing? Only signed-in members of the makerspace answer it: a visitor
+# with no account who opens /forms/members-evening is sent to the sign-in
+# page, and an account must also hold an address on the makerspace's own
+# domain (`emailDomains`).
+#
+# - One answer per account (`oneResponsePer: account`): a member who has
+#   answered sees a notice in place of the form.
+# - Nothing is lost on the way: the answer is saved under the member's
+#   account as she types (`autosave`) and comes back on any device she signs
+#   in on, until she sends it.
+# - No email question: the account that sends the answer is the one filed in
+#   the sheet's Answered by column.
+#
+# It is also the app's second form with a sheet of its own
+# (members_evening_responses), placed on the Members' evening page.
+id: 3
+name: members-evening
+title: Members' evening
+description: The last Thursday of the month, from 7 pm, in the main workshop.
+access:
+  # `admin` is listed too: the page that places this form admits admins, and
+  # a form placed on a page answers 404 to a role its own list leaves out.
+  require: [member, admin]
+  emailDomains: [riverside-makers.example]
+  redirectTo: /sign-in
+availability:
+  oneResponsePer: account
+saveAndResume:
+  enabled: true
+  autosave: true
+submitTo:
+  table: members_evening_responses
+display:
+  submitLabel: Send
+fields:
+  - kind: table-field
+    column: attending
+    label: Are you coming?
+    required: true
+  - kind: table-field
+    column: bringing
+    label: Bringing something to share or to fix?
+    placeholder: A project, a broken lamp, snacks
+# A form page draws no navigation of its own, so the thank-you offers the way
+# back into the app.
+onSuccess:
+  type: successPage
+  title: Thanks, see you on Thursday
+  message: Your answer is on the members' evening page with everyone else's.
+  actions:
+    - { label: Back to the members' evening, action: navigate, url: /members-evening }

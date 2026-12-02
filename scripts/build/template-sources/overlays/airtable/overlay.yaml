@@ -1,0 +1,13 @@
+# The open alternative to a spreadsheet-database tool: linked tables with a
+# grid, a board, a calendar and a gallery each, a record drawer, an overview
+# page and a public form, built on the shared tables-base archetype.
+archetype: tables-base
+name: 'Airtable alternative'
+description: 'Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'tables', 'database']
+importFrom: [airtable]
+replaces: [crm, content-calendar]
+substitutions:
+  'Tables Base App': 'Fernhill & Co'
+  'tables-base-app': 'fernhill'

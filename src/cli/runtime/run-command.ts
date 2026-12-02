@@ -48,6 +48,8 @@ export class CliRefusal extends Data.TaggedError('CliRefusal')<{
   readonly guidance: string
   readonly detail?: readonly string[]
   readonly exitCode?: number
+  /** A machine-readable name for the refusal, printed by `--ci` (`not-signed-in`). */
+  readonly code?: string
 }> {}
 
 /**

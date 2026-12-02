@@ -1,0 +1,327 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7db9f498-164b-4a70-acf8-5a8c2c625f33",
+  "prevIds": [
+    "bda4a40f-4a4c-4a71-9390-3b7328ca8d60"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "api_key_tombstone"
+      ],
+      "writes": [
+        "s|tbl|auth.api_key_tombstone",
+        "n|tbl|auth.api_key_tombstone",
+        "e|tbl|auth.api_key_tombstone",
+        "n|rel|auth.api_key_tombstone",
+        "n|type|auth.api_key_tombstone",
+        "n|rel|auth.api_key_tombstone_pkey"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "api_key_tombstone",
+        "apiKeyTombstone_referenceId_idx"
+      ],
+      "writes": [
+        "s|idx|auth.apiKeyTombstone_referenceId_idx",
+        "n|idx|auth.apiKeyTombstone_referenceId_idx",
+        "e|idx|auth.apiKeyTombstone_referenceId_idx",
+        "n|rel|auth.apiKeyTombstone_referenceId_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key_tombstone",
+        "n|sch|auth",
+        "n|col|auth.api_key_tombstone.reference_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "api_key_tombstone",
+        "apiKeyTombstone_keyHash_idx"
+      ],
+      "writes": [
+        "s|idx|auth.apiKeyTombstone_keyHash_idx",
+        "n|idx|auth.apiKeyTombstone_keyHash_idx",
+        "e|idx|auth.apiKeyTombstone_keyHash_idx",
+        "n|rel|auth.apiKeyTombstone_keyHash_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key_tombstone",
+        "n|sch|auth",
+        "n|col|auth.api_key_tombstone.key_hash"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "auth",
+        "api_key_tombstone"
+      ],
+      "writes": [
+        "s|fk|auth.api_key_tombstone.api_key_tombstone_reference_id_user_id_fkey",
+        "n|fk|auth.api_key_tombstone.api_key_tombstone_reference_id_user_id_fkey",
+        "e|fk|auth.api_key_tombstone.api_key_tombstone_reference_id_user_id_fkey",
+        "n|con|auth.api_key_tombstone.api_key_tombstone_reference_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|auth.api_key_tombstone",
+        "n|sch|auth",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|auth.api_key_tombstone.reference_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "api_key_tombstone",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "reference_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "start",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "key_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "refused_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "last_refused_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "apiKeyTombstone_referenceId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reference_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "apiKeyTombstone_keyHash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "key_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "api_key_tombstone_reference_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reference_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "api_key_tombstone",
+        "name": "api_key_tombstone_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# An internal requests desk: the forms the staff fill in once signed in, the
+# table each one writes its answers to, a page where a manager approves or
+# declines the requests that wait, and a summary of the whole desk.
+name: meridian-desk
+displayName: Meridian Desk
+version: 1.0.0
+description: >-
+  The requests desk of a sixty-person engineering consultancy: time off and
+  equipment asked for in a form, approved by a manager in one list, and a
+  short onboarding check scored from its answers.
+
+# Settings read from the environment. Optional: unset, the feature it opens
+# stays closed.
+env:
+  - key: MERIDIAN_WORKBOOK_KEY
+    description: The key of the time-off workbook's address that Excel reads (32 characters or more).
+    required: false
+  - key: AI_PROVIDER
+    description: The AI provider that drafts the onboarding check's explanations; unset, they are written by hand.
+    required: false
+  - key: AI_MODEL
+    description: The model of that provider the drafts are written with.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+# English by default; the time-off form also reads in French from a link ending in ?lang=fr.
+languages:
+  $ref: ./config/languages.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Each table is named after its form, `<form>_responses`, the name
+# `sovrium import` gives the answers of a form it brings across.
+tables:
+  - $ref: ./config/tables/time-off-responses.yaml
+  - $ref: ./config/tables/equipment-responses.yaml
+  - $ref: ./config/tables/onboarding-check-responses.yaml
+  - $ref: ./config/tables/staff-survey-responses.yaml
+  - $ref: ./config/tables/security-refresher-responses.yaml
+  - $ref: ./config/tables/onboarding-check-explanations.yaml
+  - $ref: ./config/tables/team-lunch-responses.yaml
+
+# A form answers at /forms/<name>, for anyone signed in: every form of the
+# desk asks for a sign-in, so the instance can be told to refuse any form
+# open to everyone (SOVRIUM_FORMS_AUDIENCE=signed-in, see `.env.example`).
+forms:
+  - $ref: ./config/forms/time-off.yaml
+  - $ref: ./config/forms/equipment.yaml
+  - $ref: ./config/forms/onboarding-check.yaml
+  - $ref: ./config/forms/staff-survey.yaml
+  - $ref: ./config/forms/security-refresher.yaml
+  - $ref: ./config/forms/security-practice.yaml
+  - $ref: ./config/forms/team-lunch.yaml
+
+# The assistant behind "Summarise the requests". It needs an AI provider
+# (AI_PROVIDER in `.env`); without one its button is not shown.
+agents:
+  - $ref: ./config/agents/desk-insights.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/date-time-off-decision.yaml
+  - $ref: ./config/automations/date-equipment-decision.yaml
+  - $ref: ./config/automations/count-time-off-days.yaml
+  - $ref: ./config/automations/notify-manager.yaml
+  - $ref: ./config/automations/tell-why-declined.yaml
+  - $ref: ./config/automations/equipment-receipt.yaml
+  - $ref: ./config/automations/send-lunch-poll.yaml
+  - $ref: ./config/automations/draft-explanations.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/my-requests.yaml
+  - $ref: ./config/pages/forms.yaml
+  - $ref: ./config/pages/responses.yaml
+  - $ref: ./config/pages/ask-time-off.yaml
+  - $ref: ./config/pages/ask-equipment.yaml
+  - $ref: ./config/pages/ask-onboarding-check.yaml
+  - $ref: ./config/pages/time-off-responses.yaml
+  - $ref: ./config/pages/equipment-responses.yaml
+  - $ref: ./config/pages/onboarding-check-responses.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The "Built with Sovrium" badge floats in the corner: the pages fill the
+# window beside a full-height sidebar, so a line after the content would give
+# the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each responses grid: search, a facet, the filter bar and
+# Export CSV. Each one is the `block/data-table-toolbar` library block,
+# installed with `sovrium library add` and published on the channel its grid
+# listens to.
+components:
+  - $ref: ./library/block/time-off-responses-toolbar.yaml
+  - $ref: ./library/block/equipment-responses-toolbar.yaml
+  - $ref: ./library/block/onboarding-check-responses-toolbar.yaml

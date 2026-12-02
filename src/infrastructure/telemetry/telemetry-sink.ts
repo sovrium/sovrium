@@ -26,6 +26,7 @@ import { HTTPException } from 'hono/http-exception'
 import { classifyDriverFailure } from '@/domain/errors/driver-failure'
 import { transactionConflictOf } from '@/domain/errors/transaction-conflict-error'
 import { isErrorReportingEnabled } from '@/domain/models/process-env/telemetry/telemetry'
+import { boundedTriggerLine } from '@/infrastructure/logging/declared-trigger-log'
 import { isInIngestScope } from '@/infrastructure/logging/ingest-request-scope'
 import { writeStderrText } from '@/infrastructure/logging/log-format'
 import { formatErrorChain } from './error-chain'
@@ -164,6 +165,9 @@ export const isOperatorActionable = (cause: unknown): boolean => {
     // produces these indefinitely.
     case 'caller-input':
       return false
+    // A trigger the app declared refused the write with its own sentence: 400.
+    case 'trigger-refusal':
+      return false
     // A dropped table, a lost connection, exhausted resources — and every
     // driver code nobody has classified yet, which lands here by design.
     case 'operator':
@@ -183,7 +187,22 @@ export const isOperatorActionable = (cause: unknown): boolean => {
 export interface LogEmitContext {
   readonly attributes?: LogAttributes | undefined
   readonly parentSpan?: Tracer.AnySpan | undefined
+  /** Where an operator-actionable cause is reported; the reporter when absent. */
+  readonly report?: typeof reportException | undefined
 }
+
+/**
+ * The text a logged cause is written to stderr as.
+ *
+ * A failure inside a trigger the app declared (its raised sentence included),
+ * or its guard's refusal, is written as one line naming the trigger and the
+ * code: the database's message can quote a value of the record, and a raised
+ * sentence is the writer's alone. Every other cause is written whole. What is
+ * REPORTED for a cause is bounded the same way where every report passes
+ * (`reportedFor`, `error-reporter.ts`).
+ */
+export const stderrTextOf = (cause: Error): string =>
+  boundedTriggerLine(cause) ?? formatErrorChain(cause)
 
 /**
  * Dual-write a structured log line to telemetry, in addition to (never instead
@@ -214,7 +233,8 @@ export const emitTelemetryLog = (
     // being down, misconfigured, or never enabled, so it must carry the whole
     // chain rather than the outermost link.
     // One record in `SOVRIUM_LOG_FORMAT=json`, the chain escaped inside it.
-    writeStderrText(formatErrorChain(cause))
+    // A declared trigger's failure is the exception: its one bounded line.
+    writeStderrText(stderrTextOf(cause))
     // The local record above is UNCONDITIONAL and stays that way: stdout is the
     // operator's own log, where a declined write is ordinary, searchable
     // context. Only the error STORE — the paging, triage-me surface — is
@@ -222,7 +242,7 @@ export const emitTelemetryLog = (
     // serving a telemetry ingest request is never reported: the app may be its
     // own receiver, and reporting it would feed the request back to itself.
     if (isOperatorActionable(cause) && !isInIngestScope()) {
-      void reportException(cause)
+      void (context?.report ?? reportException)(cause)
     }
   }
 }

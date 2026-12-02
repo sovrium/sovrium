@@ -9,7 +9,8 @@
  * The anonymous AI limit: a ceiling on what an unauthenticated caller may ask
  * of the operator's language model and speech engine.
  *
- * It applies ONLY to an app that declares no `auth`. With `auth`, an anonymous
+ * It applies to an app that declares no `auth`, and to every turn with an
+ * embedded agent whatever the app declares. With `auth`, an anonymous
  * caller never reaches the model at all — the transcription route answers 404
  * and the chat routes 401 first — so a second, anonymous-only limit would count
  * nothing. Without `auth`, every caller is anonymous and, unlike the per-user
@@ -44,8 +45,12 @@ const DEFAULT_ANON_LIMIT = 10
 /** Default window length, in seconds. */
 const DEFAULT_ANON_WINDOW_SECONDS = 60
 
-/** The AI surfaces the limit counts separately. */
-export type AiAnonSurface = 'chat' | 'transcriptions'
+/**
+ * The AI surfaces the limit counts separately. `embed` is a visitor's turn
+ * with an agent embedded on another website (`agents[].embed`): that visitor
+ * is never signed in, so it is counted whatever the app's `auth`.
+ */
+export type AiAnonSurface = 'chat' | 'transcriptions' | 'embed'
 
 /** Refuse the caller with a 429, or `undefined` when it may go on. */
 export type AiAnonRateLimit = (
@@ -61,7 +66,7 @@ export type AiAnonRateLimit = (
 export const createAiAnonRateLimit = (): AiAnonRateLimit => {
   const limiter = createSlidingWindowLimiter()
   return (c, app, surface) => {
-    if (app?.auth !== undefined) return undefined
+    if (app?.auth !== undefined && surface !== 'embed') return undefined
     const maxRequests = parsePositiveIntEnv(process.env['AI_ANON_RATE_LIMIT']) ?? DEFAULT_ANON_LIMIT
     const windowMs =
       (parsePositiveIntEnv(process.env['AI_ANON_RATE_WINDOW']) ?? DEFAULT_ANON_WINDOW_SECONDS) *

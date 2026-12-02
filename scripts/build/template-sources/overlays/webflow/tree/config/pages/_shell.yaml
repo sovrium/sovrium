@@ -1,0 +1,54 @@
+# The navigation of the team's pages, included at the top of each one.
+#
+# One `sidebar`: the studio's name in its header, the pages in groups, and
+# Your account and Sign out in its footer. It renders its entries as one
+# navigation landmark of real links and marks the current page with
+# `aria-current`, so "where am I" is answered for a screen reader too. The
+# tables the public site reads come first, then the messages.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer, its header and footer included,
+# so Sign out is at the foot of the drawer.
+type: container
+element: aside
+props:
+  className: flex w-60 flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - label: Content
+        landmark: Content
+        headingLevel: 2
+        items:
+          - { label: Posts, href: /admin/posts, icon: file-text }
+          - { label: Case studies, href: /admin/case-studies, icon: briefcase }
+          - { label: Services, href: /admin/services, icon: package }
+          - { label: Team, href: /admin/team, icon: users }
+      - label: Inbox
+        landmark: Content
+        headingLevel: 2
+        items:
+          # The badge counts the messages still to answer, the view the
+          # Messages page opens on.
+          - label: Messages
+            href: /admin/messages
+            icon: inbox
+            badge:
+              endpoint: /api/tables/messages/records?limit=1&filter=status:New
+              valuePath: pagination.total
+      - label: Site
+        landmark: Content
+        headingLevel: 2
+        items:
+          - { label: View the site, href: /, icon: external-link }
+          - { label: Assistant, href: /admin/assistant, icon: sparkles }

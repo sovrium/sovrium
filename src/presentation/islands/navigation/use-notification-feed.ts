@@ -54,6 +54,20 @@ const isNotificationsChange = (data: unknown): boolean => {
   }
 }
 
+/**
+ * Say that the server closed the connection because the session ended (`4401`)
+ * or the reader's access changed (`4001`): a `sovrium:reader-changed` event and
+ * a `data-reader-changed` mark on the root element, which in-page navigation
+ * reads to forget every page it kept for her (`spa-nav-account.ts`). Written
+ * out in each socket rather than shared: a module shared by two islands would
+ * be one more chunk to load for each.
+ */
+function announceReaderChange(code: number): void {
+  if (code !== 4401 && code !== 4001) return
+  document.documentElement.setAttribute('data-reader-changed', '')
+  document.dispatchEvent(new CustomEvent('sovrium:reader-changed', { detail: { code } }))
+}
+
 /** Re-read on every `notifications-changed` frame of her app connection, reconnecting a few times. */
 function useFollow(reread: () => void): void {
   useEffect(() => {
@@ -73,6 +87,7 @@ function useFollow(reread: () => void): void {
         if (isNotificationsChange(event.data)) reread()
       }
       socket.onclose = (event) => {
+        announceReaderChange(event.code)
         // 1008 is a refusal (the session ended): opening again would be refused too.
         if (state.ended || event.code === 1008 || state.attempts >= MAX_RECONNECTS) return
         state.attempts += 1

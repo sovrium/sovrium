@@ -14,8 +14,8 @@ import { ColumnMappingSelect } from './column-mapping-select'
 import { fieldReading } from './field-reading'
 import { useImportWords } from './import-words'
 import { ValueMappingGroups } from './value-mapping'
-import type { ColumnMapping, CsvPreview, ValueMappings } from './types'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ColumnMapping, CsvPreview, ValueMappings } from './types'
 
 const cell = computeTablePreviewGridCellClasses({ kind: 'data' })
 

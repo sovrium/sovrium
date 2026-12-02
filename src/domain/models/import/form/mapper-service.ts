@@ -220,6 +220,16 @@ interface Planned {
   readonly todo: readonly Todo[]
 }
 
+/** What the adapter left out of the form or kept through a fallback. */
+const skippedNotes = (form: CanonicalForm): readonly Unmapped[] =>
+  (form.skipped ?? []).map((one) => ({ domain: 'forms', ...one }))
+
+/** The TODO asking for a review of a form whose questions were read by an AI provider. */
+const reviewTodo = (form: CanonicalForm, name: string): readonly Todo[] =>
+  form.review === undefined
+    ? []
+    : [{ domain: 'forms', target: `forms.${name}`, original: form.sourceId, reason: form.review }]
+
 const planOne = (
   form: CanonicalForm,
   name: string,
@@ -323,13 +333,17 @@ const planOne = (
         kind: 'rule' as const,
         reason: what,
       })),
+      ...skippedNotes(form),
     ],
-    todo: [...logic.todo, ...branches.todo].map((item) => ({
-      domain: 'forms' as const,
-      target: where(item.question ?? item.variable),
-      original: item.original,
-      reason: item.reason,
-    })),
+    todo: [
+      ...[...logic.todo, ...branches.todo].map((item) => ({
+        domain: 'forms' as const,
+        target: where(item.question ?? item.variable),
+        original: item.original,
+        reason: item.reason,
+      })),
+      ...reviewTodo(form, name),
+    ],
   }
 }
 
@@ -339,7 +353,7 @@ export const planForms = (
   context: FormMappingContext
 ): FormPlan => {
   const names = uniqueNames(
-    forms.map((form) => formNameOf(form.title, context.prefix)),
+    forms.map((form) => formNameOf(form.name ?? form.title, context.prefix)),
     'kebab'
   )
   const planned = forms.map((form, index) =>

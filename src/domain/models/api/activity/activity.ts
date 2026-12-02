@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { recordShareLevelSchema } from '@/domain/models/api/tables/shares'
 
 // ============================================================================
 // Activity Log Schemas
@@ -28,14 +29,51 @@ export const activityLogUserSchema = Schema.Struct({
 }).annotate({ identifier: 'ActivityLogUser' })
 
 /**
+ * The change set of a `share` or `unshare` entry: who the record was shared
+ * with, at what level, and until when. Not field values, so an admin reads it
+ * whole on the list as in the record's history.
+ */
+export const activityShareChangesSchema = Schema.Struct({
+  recipient: Schema.NullOr(
+    Schema.String.annotate({
+      description:
+        "Who the record was shared with: the recipient's email address, or the group name when `recipientKind` is `group`. Null when the recipient can no longer be named",
+    })
+  ),
+  recipientKind: optionalField(
+    Schema.Literals(['user', 'group']).annotate({
+      description: 'Whether the recipient is one person or a group',
+    })
+  ),
+  level: recordShareLevelSchema,
+  expiresAt: optionalField(
+    Schema.NullOr(
+      Schema.String.annotate({
+        description:
+          'ISO 8601 end date of the share; null when it has none. Absent on an `unshare` entry',
+      })
+    )
+  ),
+}).annotate({ identifier: 'ActivityShareChanges' })
+
+/**
  * Activity log entry schema (list view)
  */
 export const activityLogSchema = Schema.Struct({
   id: Schema.String.annotate({ description: 'Activity log identifier' }),
   createdAt: Schema.String.annotate({ description: 'ISO 8601 timestamp of the activity' }),
   userId: optionalField(Schema.String.annotate({ description: 'User who performed the action' })),
-  action: Schema.Literals(['create', 'update', 'delete', 'restore', 'permanent_delete']).annotate({
-    description: 'Action type',
+  action: Schema.Literals([
+    'create',
+    'update',
+    'delete',
+    'restore',
+    'permanent_delete',
+    'share',
+    'unshare',
+  ]).annotate({
+    description:
+      'Action type. `share` and `unshare` record a record being shared with, or withdrawn from, a person or a group; only an admin-equivalent caller reads those entries',
   }),
   tableName: Schema.String.annotate({ description: 'Name of the affected table' }),
   recordId: Schema.String.annotate({
@@ -43,6 +81,12 @@ export const activityLogSchema = Schema.Struct({
   }),
   user: Schema.NullOr(
     activityLogUserSchema.annotate({ description: 'User details (null for system activities)' })
+  ),
+  changes: optionalField(
+    activityShareChangesSchema.annotate({
+      description:
+        'The share made, changed or removed: recipient, level and end date. Carried only on `share` and `unshare` entries, which only an admin-equivalent caller reads; absent on every other action',
+    })
   ),
 }).annotate({ identifier: 'ActivityLog' })
 
@@ -155,6 +199,7 @@ export const getActivityLogResponseSchema = activityLogDetailSchema.annotate({
 // ============================================================================
 
 export type ActivityLogUser = typeof activityLogUserSchema.Type
+export type ActivityShareChanges = typeof activityShareChangesSchema.Type
 export type ActivityLog = typeof activityLogSchema.Type
 export type ActivityLogDetail = typeof activityLogDetailSchema.Type
 export type ListActivityLogsResponse = typeof listActivityLogsResponseSchema.Type

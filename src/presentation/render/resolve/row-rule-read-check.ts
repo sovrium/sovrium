@@ -6,20 +6,24 @@
  */
 
 /**
- * A table's row-level read rule, asked in memory for one visitor: of a row
- * ({@link rowCheckOf}), and of the rows a lookup copies a value from
- * ({@link withRowRuledLookupsHidden}) — a lookup through a link to a row the
- * related table hides from her is left out, as the records API leaves it out.
- * The page read gates of `record-read-gate.ts` answer through both.
+ * A table's row-level read rule for one visitor, asked two ways:
+ *
+ *  - of the database, for a read of many rows ({@link rowClauseOf}): the rule
+ *    projected as the records list projects it, so the read is sorted, paged
+ *    and counted over the rows the rule admits her and reads nothing else;
+ *  - in memory, of ONE row a page already holds ({@link rowCheckOf}), and of
+ *    the rows a lookup copies a value from ({@link withRowRuledLookupsHidden})
+ *    — a lookup through a link to a row her records list of the related table
+ *    does not return is left out, as the records API leaves it out. Both read
+ *    rows by id.
+ *
+ * The page read gates of `record-read-gate.ts` answer through these.
  */
 
 import {
-  callerTableGate,
-  type CallerReader,
-} from '@/domain/models/app/tables/caller-record-gate-service'
-import {
   chainedLookupLinksOf,
   lookupKeyColumnsFor,
+  MAX_LOOKUP_CHAIN_DEPTH,
   lookupLinksOf,
   namesLookup,
   withFormulasOver,
@@ -27,16 +31,27 @@ import {
   type LookupLink,
 } from '@/domain/models/app/tables/lookup-link-service'
 import {
+  readerContextOf,
+  type ReaderRowRule,
+} from '@/domain/models/app/tables/reader-row-rule-service'
+import {
   parseAssignmentScopeKey,
   type CurrentUserContext,
 } from '@/domain/models/app/tables/row-level-evaluator-service'
 import {
-  readerContextOf,
-  type VisitorRowRule,
-} from '@/domain/models/app/tables/visitor-row-rule-service'
+  rowReadClauseOf,
+  type RowReadClause,
+} from '@/domain/models/app/tables/row-level-rule-projection-service'
+import {
+  narrowsReader,
+  relatedReaderFor,
+} from '@/domain/models/app/tables/row-read-admission-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { readableIdsOf, type PageRead, type RecordGate } from './page-linked-filter'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { CallerReader } from '@/domain/models/app/tables/caller-record-gate-service'
 
 type RecordRow = Readonly<Record<string, unknown>>
 
@@ -73,7 +88,7 @@ async function loadAssignmentsForScopes(
  * row at all: failing closed is the safe direction.
  */
 async function readerContext(
-  rule: Extract<VisitorRowRule, { readonly kind: 'check' }>,
+  rule: Extract<ReaderRowRule, { readonly kind: 'check' }>,
   reader: CallerReader | undefined,
   at: RowCheckSite
 ): Promise<CurrentUserContext | undefined> {
@@ -101,7 +116,7 @@ export interface RowCheckSite {
 
 /**
  * The in-memory check of a table's row-level rule for one reader — the
- * domain's {@link visitorRowRule}, judged against the context the records API
+ * domain's {@link readerRowRule}, judged against the context the records API
  * judges her by ({@link readerContext}). `undefined` when there is nothing to
  * check: the table declares no `rowLevelPermissions.read.when`, or the reader
  * is unrestricted (the records API lets an admin-equivalent role read every
@@ -116,7 +131,7 @@ export interface RowCheckSite {
  * The context is read once per check, however many rows it is then asked about.
  */
 export function rowCheckOf(
-  rule: VisitorRowRule,
+  rule: ReaderRowRule,
   reader: CallerReader | undefined,
   at: RowCheckSite
 ): RowLevelReadCheck | undefined {
@@ -127,6 +142,35 @@ export function rowCheckOf(
     const loaded = await context
     return loaded !== undefined && rule.admits(record, loaded)
   }
+}
+
+/**
+ * The rule {@link rowCheckOf} judges in memory, projected for the database by
+ * the records list's own projection (`rowReadClauseOf`), for the same reader
+ * context ({@link readerContext}: her assignments, and the ids each lookup
+ * leaf admits). So a page reads, sorts, pages and counts exactly the rows the
+ * records list serves her, and never a row it would then drop.
+ *
+ *  - a rule naming the signed-in person, for a visitor with none, admits no row;
+ *  - a context that cannot be loaded admits no row (failing closed);
+ *  - a rule that cannot be projected, or a single `in` over nothing, admits no
+ *    row, as on the records list; inside a group, a leaf that cannot be
+ *    resolved matches no row and leaves its siblings to answer.
+ *
+ * There is nothing to judge after the read: every rule `validate` accepts
+ * projects, so no read under a rule is ever judged over a whole table.
+ */
+export async function rowClauseOf(
+  rule: ReaderRowRule,
+  reader: CallerReader | undefined,
+  at: RowCheckSite
+): Promise<RowReadClause> {
+  if (rule.kind === 'all') return { kind: 'every-row' }
+  if (rule.kind === 'none') return { kind: 'no-row' }
+  const context = await readerContext(rule, reader, at)
+  if (context === undefined) return { kind: 'no-row' }
+  const table = (at.app.tables ?? []).find((candidate) => candidate.name === at.tableName)
+  return rowReadClauseOf(table?.rowLevelPermissions, context)
 }
 
 /** The key a lookup's relationship column holds on a row, if any. */
@@ -141,41 +185,32 @@ const linkKeyOf = (row: RecordRow, link: LookupLink): string | undefined => {
 }
 
 /**
- * One link's verdict for a page of rows: the linked keys the visitor may read
- * in the related table, or `undefined` when its row-level rule hides nothing
- * from her. Read once, for every key the rows name.
+ * One link's verdict for a page of rows: the linked keys the visitor's records
+ * list of the related table returns, or `undefined` when that list hides no
+ * row from her. Judged as a page's link filter judges a linked id
+ * (`readableIdsOf`): her row-level rule and her list's admission, through the
+ * gate a page's read answers to. Read once, for every key the rows name.
  */
 async function readableLinkedKeys(
   app: App,
   link: LookupLink,
   rows: readonly RecordRow[],
-  ctx: { readonly reader: CallerReader | undefined; readonly db: DataSourceDb }
+  ctx: LookupJudgement
 ): Promise<ReadonlySet<string> | undefined> {
-  const gate = callerTableGate(app, link.relatedTable.name, ctx.reader)
-  if (gate.kind === 'refused') return new Set<string>()
-  const check = rowCheckOf(gate.rule, ctx.reader, {
-    app,
-    tableName: link.relatedTable.name,
-    db: ctx.db,
-  })
-  if (check === undefined) return undefined
   const keys = [
     ...new Set(rows.flatMap((row) => (link.road === 'column' ? [linkKeyOf(row, link)] : []))),
   ].filter((key): key is string => key !== undefined)
-  if (keys.length === 0) return new Set<string>()
-  const linked = await ctx.db.fetchRecords(link.relatedTable.name, {
-    filter: [{ field: 'id', operator: 'in', value: keys }],
-  })
-  const verdicts = await Promise.all(linked.map((row) => check(row)))
-  return new Set(linked.filter((_, index) => verdicts[index] === true).map((row) => String(row.id)))
+  const read = { app, tableName: link.relatedTable.name, session: ctx.session, db: ctx.db }
+  return readableIdsOf(read, keys, ctx.gateOf)
 }
-
-/** How many tables away a lookup chain is followed before it is left out unjudged. */
-const MAX_CHAIN_DEPTH = 8
 
 /** Who reads, through what, and how deep in a lookup chain the judgement is. */
 interface LookupJudgement {
   readonly reader: CallerReader | undefined
+  /** The session `reader` was read from, which the related table's gate is asked for. */
+  readonly session: SessionInfo | undefined
+  /** The gate a page's read of one table answers to (`callerRecordGateOf`). */
+  readonly gateOf: (read: PageRead) => RecordGate
   readonly db: DataSourceDb
   readonly refused: ReadonlySet<string>
   readonly depth?: number
@@ -187,7 +222,7 @@ interface LookupJudgement {
  * read of them — read, narrowed to that field, and judged through every link
  * they read in turn, as the records API judges them. `undefined` when the
  * chain cannot be judged by one record (it copies many linked rows, or runs
- * deeper than {@link MAX_CHAIN_DEPTH}): the lookup is then left out whole.
+ * deeper than {@link MAX_LOOKUP_CHAIN_DEPTH}): the lookup is then left out whole.
  */
 async function clearedChainKeys(
   app: App,
@@ -196,7 +231,7 @@ async function clearedChainKeys(
   ctx: LookupJudgement
 ): Promise<ReadonlySet<string> | undefined> {
   const depth = ctx.depth ?? 0
-  if (link.road !== 'column' || depth >= MAX_CHAIN_DEPTH) return undefined
+  if (link.road !== 'column' || depth >= MAX_LOOKUP_CHAIN_DEPTH) return undefined
   const keys = [...new Set(rows.map((row) => linkKeyOf(row, link)))].filter(
     (key): key is string => key !== undefined
   )
@@ -209,6 +244,7 @@ async function clearedChainKeys(
   ])
   const linked = await ctx.db.fetchRecords(relatedName, {
     filter: [{ field: 'id', operator: 'in', value: keys }],
+    liveOnly: true, // a trashed linked record feeds no judgement
   })
   const judged = await withRowRuledLookupsHidden(
     app,
@@ -235,11 +271,11 @@ function hidesOn(
 }
 
 /**
- * `rows` with every lookup through a link to a row the related table's
- * row-level rule hides from the visitor left out, as the records API leaves it
- * out. A lookup through a key column is judged by its linked row; one that
- * copies many linked rows (many-to-many, or the link a related table holds) is
- * left out whole when a rule governs her there — a page has no recomputation
+ * `rows` with every lookup through a link to a row her records list of the
+ * related table does not return left out, as the records API leaves it out. A
+ * lookup through a key column is judged by its linked row; one that copies many
+ * linked rows (many-to-many, or the link a related table holds) is left out
+ * whole when her list of the related table hides some row from her — a page has no recomputation
  * to narrow it with, and leaving it out never shows a hidden value. A lookup
  * of a lookup is judged through every record it reads, the one two tables
  * away included ({@link clearedChainKeys}). Every formula over a lookup left
@@ -257,10 +293,9 @@ export async function withRowRuledLookupsHidden(
   const carried = (link: LookupLink) =>
     !ctx.refused.has(link.lookup) &&
     rows.some((row) => namesLookup(app, tableName, new Set(Object.keys(row)), link.lookup))
-  const links = lookupLinksOf(app, tableName).filter(
-    (link) => link.relatedTable.rowLevelPermissions?.read?.when !== undefined && carried(link)
-  )
-  const chained = chainedLookupLinksOf(app, tableName).filter(carried)
+  const links = lookupLinksOf(app, tableName).filter(carried)
+  const narrows = narrowsReader(app, relatedReaderFor(ctx.reader))
+  const chained = chainedLookupLinksOf(app, tableName, narrows).filter(carried)
   if (links.length === 0 && chained.length === 0) return rows
   const verdicts = await Promise.all([
     ...links.map(async (link) => [link, await readableLinkedKeys(app, link, rows, ctx)] as const),

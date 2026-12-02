@@ -5,13 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { lazy, Suspense, useCallback, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { computeAiChatErrorClasses } from '@/presentation/design/ai-chat-composition-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { ChatInputRow } from './chat-input-row'
 import { MessagesView } from './messages-view'
 import { useChat } from './use-chat'
-import type { AiChatIslandProps, BranchLabels } from './types'
+import type { AiChatIslandProps, BranchLabels, PageAiActionProps } from './types'
 import type { ReactElement } from 'react'
 
 /**
@@ -38,6 +38,14 @@ import type { ReactElement } from 'react'
  */
 const RETRY_BUTTON = computePartButtonClasses({ variant: 'outline', size: 'sm' })
 
+/**
+ * The panel a page AI button opens (`openAiSummary`, `openAiDrafts`), a chunk
+ * of its own loaded when the button is pressed: a chat page never carries it.
+ */
+const PageAiActionPanel = lazy(() =>
+  import('./page-ai-action-panel').then((module) => ({ default: module.PageAiActionPanel }))
+)
+
 /** The conversation list, loaded only by a chat that shows one (`conversations: true`). */
 const ConversationSwitcher = lazy(() =>
   import('./chat-branch-controls').then((module) => ({ default: module.ConversationSwitcher }))
@@ -60,6 +68,8 @@ const ChatError = ({
   >
     <span>{failure}</span>
     <button
+      data-slot="button"
+      data-size="sm"
       type="button"
       data-testid="chat-retry"
       onClick={onRetry}
@@ -107,7 +117,45 @@ const ChatHeader = ({
  * `chatHeight` here again would put a second sizer on one prop, which is
  * exactly the defect that clipped the composer.
  */
-export default function AiChatIsland(props: AiChatIslandProps): ReactElement {
+/**
+ * The island's entry: a page AI button's panel when the host says so
+ * (`aiAction`), the chat otherwise. Split so the chat's hooks run only for a chat.
+ */
+export default function AiChatIsland(
+  props: AiChatIslandProps | { readonly aiAction: PageAiActionProps }
+): ReactElement {
+  return 'aiAction' in props ? <LazyPageAiAction action={props.aiAction} /> : <AiChat {...props} />
+}
+
+/**
+ * A page AI button while its panel's chunk loads: the same button, which
+ * remembers a press (the one that woke the island is replayed on it) and
+ * hands it to the panel once loaded.
+ */
+function LazyPageAiAction({ action }: { readonly action: PageAiActionProps }): ReactElement {
+  const [pressed, setPressed] = useState(false)
+  const press = useCallback(() => setPressed(true), [])
+  return (
+    <Suspense
+      fallback={
+        <button
+          type="button"
+          {...action.buttonProps}
+          onClick={press}
+        >
+          {action.label}
+        </button>
+      }
+    >
+      <PageAiActionPanel
+        action={action}
+        pressed={pressed}
+      />
+    </Suspense>
+  )
+}
+
+function AiChat(props: AiChatIslandProps): ReactElement {
   const chat = useChat(props)
   const { messages, status, send, retry, stop, decide, answer } = chat
   const busy = status === 'sending' || status === 'streaming'

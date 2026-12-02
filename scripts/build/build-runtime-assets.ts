@@ -10,14 +10,19 @@
  * loader and its split chunks, the island bundle, the static client scripts,
  * and the page search runtime).
  * Invoked by `scripts/build/build-binary.ts` before generating the embedded manifest.
+ *
+ * `--dist-dir <path>` builds into another directory: `Generated Assets Drift`
+ * uses it to build a scratch copy and never trust or touch the checkout's own
+ * `dist/`.
  */
 
 import { join } from 'node:path'
-import { buildRuntimeAssets } from '../lib/runtime-assets'
+import { buildRuntimeAssets, distDirFromArgv } from '../lib/runtime-assets'
 
 const ROOT = join(import.meta.dir, '..', '..')
-await buildRuntimeAssets(join(ROOT, 'dist'), join(ROOT, 'src'))
+const DIST_DIR = distDirFromArgv(Bun.argv, join(ROOT, 'dist'))
+await buildRuntimeAssets(DIST_DIR, join(ROOT, 'src'))
 console.log(
-  'runtime assets built into dist/ (client-bundle.js, client-chunks/, client-scripts/, ' +
+  `runtime assets built into ${DIST_DIR} (client-bundle.js, client-chunks/, client-scripts/, ` +
     'island-chunks/, page-search-runtime.js)'
 )

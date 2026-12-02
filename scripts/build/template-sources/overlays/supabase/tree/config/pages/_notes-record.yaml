@@ -1,0 +1,12 @@
+# One note, opened from the grid. Its owner edits and deletes it here; the
+# row rules make every other note read only, with no Save or Delete.
+type: sheet
+id: notes-record
+props:
+  title: $record.title
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: notes
+navigation:
+  siblings: true

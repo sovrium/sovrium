@@ -15,7 +15,7 @@ import { validateMinMaxRange } from '../validation-utils'
  * Numeric field for storing numbers with decimal places. Ideal for measurements,
  * calculations, percentages (as decimals), and any value requiring fractional precision.
  * Supports configurable precision (number of decimal places) and min/max range validation.
- * Can be marked as required, unique, or indexed. Stored using DECIMAL database type for
+ * Can be marked as required or unique. Stored using DECIMAL database type for
  * exact precision without floating-point errors.
  *
  * Business Rules:

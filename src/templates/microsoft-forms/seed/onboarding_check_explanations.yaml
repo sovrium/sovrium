@@ -1,0 +1,24 @@
+# One explanation per question of the onboarding check. The managers kept
+# the first; the three others wait as drafts, shown to nobody until a
+# manager ticks Kept.
+records:
+  - key: e01
+    fields:
+      question: 'who_approves'
+      explanation: 'Your manager approves your time off from the Approvals list, usually within a day. Ask through the time-off form, never by email, so the request is dated.'
+      kept: true
+  - key: e02
+    fields:
+      question: 'new_laptop'
+      explanation: 'A laptop is asked for through the equipment request form, with a supplier quote, so your manager compares like with like.'
+      kept: false
+  - key: e03
+    fields:
+      question: 'old_laptop'
+      explanation: 'A laptop you no longer use goes back to operations, who wipe it before anyone else touches it.'
+      kept: false
+  - key: e04
+    fields:
+      question: 'client_files'
+      explanation: 'Client files stay on the company drive, which is backed up every night and never leaves the company.'
+      kept: false

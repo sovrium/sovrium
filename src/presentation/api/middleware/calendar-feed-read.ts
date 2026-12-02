@@ -35,3 +35,19 @@ export const matchesCalendarFeedRead = (method: string, path: string): boolean =
  */
 export const isCalendarFeedRead = (c: Context): boolean =>
   matchesCalendarFeedRead(c.req.method, c.req.path)
+
+/**
+ * `GET|HEAD /api/tables/{table}/views/{view}/feed.csv` (or `feed.xlsx`): the
+ * read a spreadsheet makes of a view's feed with no cookie. Its key, in the
+ * query, is checked by the feed route; this only lets it past the session
+ * gate, never past that check.
+ */
+const VIEW_FEED_PATH = /^\/api\/tables\/[^/]+\/views\/[^/]+\/feed\.(?:csv|xlsx)$/
+
+/** Whether `method` and `path` name a view feed read, and nothing else. */
+export const matchesViewFeedRead = (method: string, path: string): boolean =>
+  FEED_READ_METHODS.has(method) && VIEW_FEED_PATH.test(path)
+
+/** Whether the request reads a calendar feed or a view's feed: a read carrying its own credential. */
+export const isFeedRead = (c: Context): boolean =>
+  isCalendarFeedRead(c) || matchesViewFeedRead(c.req.method, c.req.path)

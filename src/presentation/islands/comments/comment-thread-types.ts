@@ -89,6 +89,12 @@ export interface CommentThreadIslandProps {
    */
   readonly signedIn?: boolean
   /**
+   * Whether the reader may write in the thread, as the server judged it: with
+   * `false` the thread draws no comment box, no Reply and so no mention
+   * picker. Absent where the server did not judge it.
+   */
+  readonly canComment?: boolean
+  /**
    * When `true` (table.comments.threading === true), top-level comments
    * gain a "Reply" affordance and replies render nested below their
    * parent. Single-level only — replies themselves never expose Reply.
@@ -99,8 +105,6 @@ export interface CommentThreadIslandProps {
    * sent only where they differ from English — absent on an English page.
    */
   readonly uiStrings?: Readonly<Record<string, string>>
-  /** How the open thread follows its record; absent when it reads once. */
-  readonly refreshMode?: 'poll' | 'realtime'
   readonly 'data-testid'?: string
 }
 

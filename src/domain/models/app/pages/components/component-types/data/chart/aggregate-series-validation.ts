@@ -18,6 +18,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { validateDistributionFigures } from './bins-validation'
 import { validateFillEmptyWindows } from './fill-empty-validation'
 
 type RawRecord = Readonly<Record<string, unknown>>
@@ -39,7 +40,8 @@ function aggregateSeriesViolation(node: RawRecord): string | undefined {
 
 /**
  * Refuse a chart declaring more than one series under `chartAggregate`, and
- * one whose `fillEmpty` window exceeds the aggregate read (`fill-empty-validation.ts`).
+ * one whose `fillEmpty` window exceeds the aggregate read (`fill-empty-validation.ts`),
+ * and a distribution the read cannot answer (`bins-validation.ts`).
  *
  * @returns one message per offending chart, empty otherwise
  */
@@ -54,5 +56,7 @@ export function validateAggregateSeries(config: unknown): readonly string[] {
     // The other `chartAggregate` rule read at the same boundary: a filled
     // window the aggregate read cannot return.
     ...validateFillEmptyWindows(config),
+    // And a field's distribution the read cannot cut or count (`bins-validation.ts`).
+    ...validateDistributionFigures(config),
   ]
 }

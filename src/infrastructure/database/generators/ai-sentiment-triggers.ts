@@ -8,12 +8,13 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceChangedExpr,
   buildSourceContentExpr,
-  escapeSqlString,
-  sqlNumberLiteral,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -99,7 +100,7 @@ const buildSentimentGuardSql = (fieldName: string, sourceFields: readonly string
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;`
@@ -107,21 +108,14 @@ const buildSentimentGuardSql = (fieldName: string, sourceFields: readonly string
 /**
  * Placeholder + NOTIFY block for sentiment fields. The synchronous placeholder
  * is the heuristic-derived `{ label, score, explanation }` object; the NOTIFY
- * payload carries `kind: 'sentiment'`, the source text, and per-field overrides
- * so the `AiComputeListener` invokes the sentiment prompt path against the
- * configured AI provider.
+ * notification ({@link buildRefinementNotifySql}) starts the sentiment
+ * refinement, which reads its source when it runs.
  */
 const buildSentimentNotifySql = (
   field: AiSentimentField,
   sanitized: string,
   fieldName: string
 ): string => {
-  const promptLiteral = sqlTextLiteral(field.prompt)
-  const systemPromptLiteral = sqlTextLiteral(field.systemPrompt)
-  const modelLiteral = sqlTextLiteral(field.model)
-  const temperatureLiteral = sqlNumberLiteral(field.temperature, 'real')
-  const maxTokensLiteral = sqlNumberLiteral(field.maxTokens, 'int')
-
   return `${SENTIMENT_PLACEHOLDER_SQL}
 
   NEW.${quoteSqlIdentifier(fieldName)} = jsonb_build_object(
@@ -130,24 +124,8 @@ const buildSentimentNotifySql = (
     'explanation', 'Deterministic placeholder based on keyword analysis of the source text.'
   );
 
-  -- Emit NOTIFY so the application layer can observe + log the sentiment
-  -- compute event and invoke the AI provider for the canonical analysis.
-  -- Payload format: JSON with kind discriminator, table, field, source,
-  -- and configuration overrides.
-  notify_payload := json_build_object(
-    'kind', '${SENTIMENT_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', NEW.${quoteSqlIdentifier(fieldName)}::text,
-    'source', left(source_content, 4000),
-    'prompt', ${promptLiteral},
-    'systemPrompt', ${systemPromptLiteral},
-    'model', ${modelLiteral},
-    'temperature', ${temperatureLiteral},
-    'maxTokens', ${maxTokensLiteral}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(SENTIMENT_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -161,7 +139,8 @@ const buildSentimentNotifySql = (
  */
 const buildSentimentTriggerSql = (
   field: AiSentimentField,
-  sanitized: string
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
 ): readonly string[] => {
   const fieldName = field.name
   const functionBody = `${buildSentimentGuardSql(fieldName, field.sourceFields)}
@@ -169,6 +148,7 @@ const buildSentimentTriggerSql = (
 ${buildSentimentNotifySql(field, sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'sentiment',
@@ -200,5 +180,7 @@ export const generateAiSentimentTriggers = (table: Table): readonly string[] => 
   if (aiSentimentFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiSentimentFields.flatMap((field) => buildSentimentTriggerSql(field, sanitized))
+  return aiSentimentFields.flatMap((field) =>
+    buildSentimentTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

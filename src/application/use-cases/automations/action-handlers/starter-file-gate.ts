@@ -44,8 +44,10 @@ import {
 } from '@/domain/models/process-env/storage/storage-public-access'
 import { logError } from '@/infrastructure/logging/logger'
 import { CALLER_REFUSAL } from './record/caller-gate'
+import { starterPassesCondition } from './starter-file-condition'
 import type { AutomationContext } from './shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { StorageError } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 
@@ -64,14 +66,20 @@ import type { App } from '@/domain/models/app'
  * - for anyone else, a key nothing is stored under is refused (a signed
  *   download link checks no existence of its own, and "not found" must read as
  *   the refusal does);
- * - then {@link starterMayReach} decides.
+ * - then {@link starterMayReach} decides, and the bucket's file condition
+ *   narrows it ({@link starterPassesCondition}): the download condition for a
+ *   read, a send, a copy's source and a listing, the delete condition for a
+ *   removal and a move's source.
  *
  * Every refusal answers the records API's `Resource not found`. A storage or
  * role outage refuses: an unjudged key is never read.
  */
 
-/** What a gate needs: the store it reads, and the account that started the run. */
-export type StarterGateRequirements = StorageService | AuthRepository
+/**
+ * What a gate needs: the store it reads, the account that started the run, and
+ * what a bucket's file condition reads about her.
+ */
+export type StarterGateRequirements = StorageService | AuthRepository | DataSourceRepository
 
 /** Whether a run may read `key`: `undefined` when it may, else the refusal to answer. */
 export type StarterFileGate = (
@@ -295,7 +303,12 @@ export const starterFileGate =
       if (!(yield* isStored(storage, key))) return CALLER_REFUSAL
       const entry = yield* readEntry(storage, key)
       if (entry === null) return CALLER_REFUSAL
-      if (starterMayReach(app, automation, entry, standing)) return NO_REFUSAL
+      if (starterMayReach(app, automation, entry, standing)) {
+        const judged = { standing, action: 'download' } as const
+        return (yield* starterPassesCondition(app, automation, entry, judged))
+          ? NO_REFUSAL
+          : CALLER_REFUSAL
+      }
       return scope === 'control-plane-objects' && isControlPlaneObject(entry)
         ? NO_REFUSAL
         : CALLER_REFUSAL
@@ -375,5 +388,9 @@ export const starterRemovalGate =
         recorded: row !== undefined,
         uploadedBy: row?.uploadedBy,
       }
-      return starterMayRemove(app, automation, entry, standing) ? NO_REFUSAL : CALLER_REFUSAL
+      if (!starterMayRemove(app, automation, entry, standing)) return CALLER_REFUSAL
+      const judged = { standing, action: 'delete' } as const
+      return (yield* starterPassesCondition(app, automation, entry, judged))
+        ? NO_REFUSAL
+        : CALLER_REFUSAL
     }).pipe(Effect.withSpan('automations.starter-removal-gate'))

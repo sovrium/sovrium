@@ -18,6 +18,10 @@ import type { AuthFormAction, AuthFormRenderContext } from './auth-form-action'
  * stamped by `session-ended-stamp.ts`), drawn with one sentence above it in the
  * page language: `auth.sessionEnded`, renamed under `sovrium.auth.sessionEnded`.
  *
+ * A magic-link form reached from a refused link (`action._linkExpired`) says,
+ * in an alert, that the link has expired: `auth.linkExpired`, a fixed engine
+ * word. The address's own `error` value is never printed.
+ *
  * The sentence sits BESIDE the form's island rather than inside it: the island
  * replaces what the server drew inside its host when it mounts, and the notice
  * has to stay.
@@ -27,17 +31,19 @@ export function withSessionEndedNotice(
   action: AuthFormAction | undefined,
   context: Pick<AuthFormRenderContext, 'lang' | 'languages'>
 ): ReactElement {
-  if (action?._sessionEnded !== true) return form
+  const linkExpired = action?._linkExpired === true
+  if (action?._sessionEnded !== true && !linkExpired) return form
   const { lang, languages } = context
+  const key = linkExpired ? 'auth.linkExpired' : 'auth.sessionEnded'
   return (
     <>
       <p
-        role="status"
-        data-session-ended=""
+        role={linkExpired ? 'alert' : 'status'}
+        {...(linkExpired ? { 'data-link-expired': '' } : { 'data-session-ended': '' })}
         className={computeAuthFeedbackBannerClasses()}
         style={AUTH_ERROR_BANNER_STYLE}
       >
-        {resolveInterpreterString('auth.sessionEnded', lang ?? languages?.default, languages)}
+        {resolveInterpreterString(key, lang ?? languages?.default, languages)}
       </p>
       {form}
     </>

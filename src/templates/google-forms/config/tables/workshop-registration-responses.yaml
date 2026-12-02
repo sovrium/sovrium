@@ -1,0 +1,254 @@
+# One record per registration: a column per question of the form, then the
+# columns the organisers keep (the seat or the waitlist, the check-in at the
+# door, whether a note was read). The public form
+# (config/forms/workshop-registration.yaml) writes here; the team reads,
+# filters and exports it, much as a linked spreadsheet would hold it.
+#
+# The table is named after the form, `<form>_responses`, the name
+# `sovrium import` gives the responses of a form it brings across, so an
+# imported form sits beside this one under the same rule. A grid question
+# ("how well do you know each tool?") is one choice column per row, which is
+# also the shape an import gives it.
+id: 2
+name: workshop_registration_responses
+label: Registration
+labelPlural: Registrations
+fields:
+  # The address the form collects first, as a sign-up form does.
+  - id: 1
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 2
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  # The answer the form branches on: Electronics skips the woodworking step.
+  - id: 3
+    name: track
+    label: Track
+    type: single-select
+    required: true
+    options:
+      - Woodworking
+      - Electronics
+  # The tool-experience grid, one row per column, the same three answers each.
+  - id: 4
+    name: saw_experience
+    label: Hand saw
+    type: single-select
+    options: [Never used, Some, Confident]
+  - id: 5
+    name: chisel_experience
+    label: Chisel
+    type: single-select
+    options: [Never used, Some, Confident]
+  - id: 6
+    name: router_experience
+    label: Router
+    type: single-select
+    options: [Never used, Some, Confident]
+  # Asked only of the electronics track.
+  - id: 7
+    name: components_owned
+    label: Components owned
+    type: multi-select
+    options:
+      - Breadboard
+      - Multimeter
+      - Soldering iron
+      - Microcontroller board
+  - id: 8
+    name: session
+    label: Session
+    type: relationship
+    relatedTable: workshops
+    relationType: many-to-one
+    displayField: session_name
+    required: true
+  - id: 9
+    name: accessibility_needs
+    label: Accessibility needs
+    type: long-text
+  - id: 10
+    name: photo_consent
+    label: Photo consent
+    type: checkbox
+  # Confirmed while the workshop has a seat; Waitlisted once it is full (the
+  # automation sets it). An organiser moves someone off the waitlist by
+  # changing this one word.
+  - id: 11
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - Confirmed
+      - Waitlisted
+      - Cancelled
+    default: Confirmed
+  # Ticked at the door.
+  - id: 12
+    name: checked_in
+    label: Checked in
+    type: checkbox
+    default: false
+  # Ticked once the lead maker has read the accessibility note.
+  - id: 13
+    name: note_read
+    label: Note read
+    type: checkbox
+    default: false
+  - id: 14
+    name: submitted
+    label: Submitted
+    type: created-at
+  # Optional: a photo of something the person made, so the lead maker knows
+  # where to start. The files land in the `project-photos` bucket (app.yaml),
+  # which takes images only.
+  - id: 15
+    name: project_photo
+    label: Project photo
+    type: single-attachment
+    bucket: project-photos
+  # How ready the person feels, from 1 (Nervous) to 5 (Ready): the form asks
+  # it as a scale with a word under each end.
+  - id: 16
+    name: readiness
+    label: Readiness
+    type: integer
+    min: 1
+    max: 5
+  # Asked of returning makers only; empty for a first visit.
+  - id: 17
+    name: last_workshop_rating
+    label: Last workshop
+    type: rating
+    max: 5
+    style: stars
+  - id: 18
+    name: arrival_time
+    label: Arrives at
+    type: time
+  # The electronics grid: one answer per skill (Never, Some or Confident),
+  # kept together as one object keyed by skill, `{ Soldering: Some, ... }`.
+  - id: 19
+    name: electronics_experience
+    label: Electronics experience
+    type: json
+  # The answer to "How did you hear about the workshop?": one of the offered
+  # choices, or the words typed beside Somewhere else.
+  - id: 20
+    name: heard_about
+    label: Heard about it from
+    type: single-line-text
+  # The session's title and start, read from Workshops, so the spreadsheet
+  # feed prints the session where the link alone would print the workshop's
+  # id. (A lookup of the `session_name` formula is refused when the config is
+  # read, as a lookup that reads back across the link the seat count rolls
+  # up; plain fields such as `title` and `starts_at` are accepted.)
+  - id: 21
+    name: session_title
+    label: Workshop
+    type: lookup
+    relationshipField: session
+    relatedField: title
+  - id: 22
+    name: session_starts
+    label: Starts at
+    type: lookup
+    relationshipField: session
+    relatedField: starts_at
+
+views:
+  - id: all_registrations
+    name: All registrations
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: by_session
+    name: By session
+    sorts:
+      - { field: submitted, direction: asc }
+    groupBy:
+      field: session
+  - id: waitlist
+    name: Waitlist
+    filters:
+      and:
+        - { field: status, operator: equals, value: Waitlisted }
+    sorts:
+      - { field: submitted, direction: asc }
+  # The sheet a spreadsheet links to: every registration but the
+  # accessibility notes, read as the sheet-feed account. Paste
+  # =IMPORTDATA("<BASE_URL>/api/tables/workshop_registration_responses/views/spreadsheet/feed.csv?key=<key>")
+  # into Google Sheets; the key is REGISTRATIONS_FEED_KEY, and a new key
+  # unlinks every sheet that held the old one.
+  - id: spreadsheet
+    name: For a spreadsheet
+    fields:
+      - full_name
+      - email
+      - track
+      - session_title
+      - session_starts
+      - status
+      - readiness
+      - arrival_time
+      - heard_about
+      - checked_in
+      - submitted
+    sorts:
+      - { field: submitted, direction: asc }
+    feed:
+      readAs: sheet-feed@riverside-makers.example
+      key: $env.REGISTRATIONS_FEED_KEY
+      formats: [csv]
+  # What Print all prints: the door list, eight columns that fit the paper.
+  - id: door_list
+    name: Door list
+    fields:
+      - full_name
+      - email
+      - session
+      - status
+      - track
+      - arrival_time
+      - accessibility_needs
+      - checked_in
+    sorts:
+      - { field: full_name, direction: asc }
+  - id: needs_attention
+    name: Accessibility notes
+    filters:
+      and:
+        - { field: accessibility_needs, operator: isNotEmpty }
+    sorts:
+      - { field: submitted, direction: desc }
+
+# One registration per address and session: sending the same form twice for
+# the same date is refused, while the same person may still sign up for
+# another date.
+unique:
+  - { fields: [email, session] }
+
+# The accessibility note is typed by a stranger: a card number pasted into it
+# by mistake is refused rather than stored.
+dataProtection:
+  - detect: card-number
+    fields: [accessibility_needs]
+    action: block
+
+# The assistant (config/agents/registrations-assistant.yaml) may read the
+# registrations to summarise them; it changes nothing.
+aiAccess: true
+
+# The form writes a registration for a visitor with no account; inside the
+# app the team reads them all and checks people in, and only an admin
+# deletes one.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

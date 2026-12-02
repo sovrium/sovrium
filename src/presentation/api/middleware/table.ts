@@ -11,6 +11,7 @@ import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { batchedReadCallerOf } from '@/presentation/api/runtime/batched-read-caller'
 import type { ContextWithSession } from './auth'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
@@ -166,12 +167,22 @@ export function rejectNonKeyRecordId(app: App) {
  * @returns Hono middleware function
  */
 export function enrichUserRole(app?: AdminRoleResolvable) {
+  // What this mount's role reading depends on besides the caller: its `app`.
+  const scope = {}
   return async (c: Context, next: Next) => {
     // Resolved per request, not once at mount: both reads run on the services
     // THIS request carries, so the role and group lookups share its fiber and
-    // its span.
-    const resolveRole = (userId: string) => runDomainPromise(c, getUserRole(userId, app))
-    const resolveGroups = (userId: string) => runDomainPromise(c, getUserGroups(userId))
+    // its span. The reads of one batch, all from its one caller, read them once
+    // for the batch (`batched-read-caller.ts`).
+    const batch = batchedReadCallerOf(c.env)
+    const forBatch = <A>(userId: string, key: string, read: () => Promise<A>): Promise<A> =>
+      batch !== undefined && batch.session?.userId === userId
+        ? batch.once(scope, key, read)
+        : read()
+    const resolveRole = (userId: string) =>
+      forBatch(userId, 'role', () => runDomainPromise(c, getUserRole(userId, app ?? {})))
+    const resolveGroups = (userId: string) =>
+      forBatch(userId, 'groups', () => runDomainPromise(c, getUserGroups(userId)))
 
     const { session } = (c as ContextWithSession).var
 

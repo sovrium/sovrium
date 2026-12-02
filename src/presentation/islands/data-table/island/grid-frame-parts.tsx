@@ -31,6 +31,8 @@ export function FillColGroup({ table }: { readonly table: DataTableInstance }): 
         <col
           key={id}
           {...(width !== undefined && { style: { width } })}
+          // The selection column, which scaled controls widen to a finger's reach
+          {...(id === 'select' && { 'data-selection-column': '' })}
         />
       ))}
     </colgroup>

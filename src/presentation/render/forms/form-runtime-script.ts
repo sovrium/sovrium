@@ -6,24 +6,47 @@
  */
 
 import { SCOPED_VAR_CHAIN_SOURCE } from '@/domain/models/app/pages/substitute-record-vars'
-import { FORM_RUNTIME_MARK } from '@/presentation/design/runtime-ready-marks'
+import { FORM_CONFIG_READ_MARK, FORM_RUNTIME_MARK } from '@/presentation/design/runtime-ready-marks'
 import { FORM_RUNTIME_AUDIO_RECORDER_SCRIPT } from './form-runtime-audio-recorder'
+import { FORM_RUNTIME_COLOUR_SCRIPT } from './form-runtime-colour'
 import {
   FORM_RUNTIME_CONDITION_EVALUATOR_SCRIPT,
   FORM_RUNTIME_CONDITIONS_SCRIPT,
 } from './form-runtime-conditions'
+import { FORM_RUNTIME_DATE_PARTS_SCRIPT } from './form-runtime-date-parts'
 import { FORM_RUNTIME_EDIT_LINK_SCRIPT } from './form-runtime-edit-link'
+import { FORM_RUNTIME_EMBED_SCRIPT } from './form-runtime-embed'
 import { FORM_RUNTIME_FIELD_ERRORS_SCRIPT } from './form-runtime-field-errors'
+import { FORM_RUNTIME_FIELD_STATE_SCRIPT } from './form-runtime-field-state'
 import { FORM_RUNTIME_FILE_HANDLERS_SCRIPT } from './form-runtime-file-handlers'
+import { FORM_RUNTIME_MASK_SCRIPT } from './form-runtime-mask'
 import { FORM_RUNTIME_MULTI_STEP_SCRIPT } from './form-runtime-multi-step'
 import { FORM_RUNTIME_NOTICE_SCRIPT } from './form-runtime-notice'
 import { FORM_RUNTIME_ONE_QUESTION_SCRIPT } from './form-runtime-one-question'
+import { FORM_RUNTIME_OPTIONS_SCRIPT } from './form-runtime-options'
+import { FORM_RUNTIME_OTHER_SCRIPT } from './form-runtime-other'
 import { FORM_RUNTIME_PENDING_SCRIPT } from './form-runtime-pending'
+import { FORM_RUNTIME_PLACE_SCRIPT } from './form-runtime-place'
+import { FORM_RUNTIME_QUIZ_SCRIPT } from './form-runtime-quiz'
+import { FORM_RUNTIME_RANKING_SCRIPT } from './form-runtime-ranking'
 import { FORM_RUNTIME_RATING_SCRIPT } from './form-runtime-rating'
+import { FORM_RUNTIME_RECALL_SCRIPT } from './form-runtime-recall'
 import { FORM_RUNTIME_RECORD_WRITTEN_SCRIPT } from './form-runtime-record-written'
+import { FORM_RUNTIME_REPEAT_SCRIPT } from './form-runtime-repeat'
+import { FORM_RUNTIME_REVIEW_SCRIPT } from './form-runtime-review'
 import { FORM_RUNTIME_SAVE_BAR_SCRIPT } from './form-runtime-save-bar'
+import { FORM_RUNTIME_STEP_END_SCRIPT } from './form-runtime-step-end'
 import { FORM_RUNTIME_SUBMIT_SCRIPT } from './form-runtime-submit'
+import { FORM_RUNTIME_SUCCESS_ADDRESS_SCRIPT } from './form-runtime-success-address'
 import { FORM_RUNTIME_SUCCESS_PAGE_SCRIPT } from './form-runtime-success-page'
+import { FORM_RUNTIME_TIMER_SCRIPT } from './form-runtime-timer'
+
+/**
+ * How long a redirect to ANOTHER site waits when its success carries a toast,
+ * so the toast can be read on the form's page: the other site cannot show it.
+ * The engine's figure, not the config's. Every other redirect leaves at once.
+ */
+const OFF_SITE_TOAST_REDIRECT_MS = 2000
 
 /**
  * Inline runtime. Wrapped in an IIFE so it neither leaks identifiers nor
@@ -39,10 +62,11 @@ import { FORM_RUNTIME_SUCCESS_PAGE_SCRIPT } from './form-runtime-success-page'
  * empty string" rule by a forms spec.
  */
 export const FORM_RUNTIME_SCRIPT = `(function () {
-  // Prefer the config and form beside THIS script, so two embedded forms on one page each bind their own.
-  var self = document.currentScript, scope = (self && self.parentNode) || document, near = self && self.previousElementSibling
-  var configEl = near && near.hasAttribute('data-form-config') ? near : document.querySelector('script[data-form-config]')
-  if (!configEl) return
+  // Prefer the config and form beside THIS script's config, never the page's first one: a
+  // single copy of the runtime serves the page and binds each form whose config it has not read.
+  function bindForm(configEl) {
+  configEl.setAttribute('${FORM_CONFIG_READ_MARK}', '')
+  var scope = configEl.parentNode || document
   var config
   try {
     config = JSON.parse(configEl.textContent || '{}')
@@ -76,9 +100,10 @@ export const FORM_RUNTIME_SCRIPT = `(function () {
   }
   var initialValues = collectInitialValues(form)
 ${FORM_RUNTIME_MULTI_STEP_SCRIPT}
+${FORM_RUNTIME_REVIEW_SCRIPT}
 ${FORM_RUNTIME_ONE_QUESTION_SCRIPT}
-${FORM_RUNTIME_CONDITION_EVALUATOR_SCRIPT}
-${FORM_RUNTIME_CONDITIONS_SCRIPT}
+${FORM_RUNTIME_CONDITION_EVALUATOR_SCRIPT}${FORM_RUNTIME_OPTIONS_SCRIPT}
+${FORM_RUNTIME_CONDITIONS_SCRIPT}${FORM_RUNTIME_FIELD_STATE_SCRIPT}${FORM_RUNTIME_STEP_END_SCRIPT}
 ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIME_PENDING_SCRIPT}${FORM_RUNTIME_NOTICE_SCRIPT}
   function validateForm() {
     var inputs = namedInputs()
@@ -86,7 +111,8 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
     var errors = []
     for (var i = 0; i < inputs.length; i++) {
       var input = inputs[i]
-      if (input.type === 'hidden') continue
+      // A grid's statements and a ranking are refused as one question below.
+      if (input.type === 'hidden' || input.hasAttribute('data-answer-of')) continue
       input.setCustomValidity('')
       var msg = invalidMessageOf(input)
       if (msg !== null) {
@@ -95,7 +121,10 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
         if (!firstError) firstError = input
       }
     }
-    return { ok: errors.length === 0, errors: errors, firstError: firstError }
+    var question = refuseQuestions(errors)
+    var place = refusePlaces(errors)
+    var richText = refuseRichText(errors)
+    return { ok: errors.length === 0, errors: errors, firstError: firstError || question || place || richText }
   }
 
   // ---- Banner / Toast UI -----------------------------------------------------
@@ -138,6 +167,7 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
   // is the shared reader's source: a \`|\` chain picks the first non-empty token,
   // and a backslash directly before a token prints the token itself.
   var TOKEN_CHAIN = /${SCOPED_VAR_CHAIN_SOURCE}/g
+  var LEADS_OFF_SITE = /^[\\/\\\\]{2}/
   function interpolate(template, response, encode) {
     if (typeof template !== 'string') return ''
     var record = Object.assign({}, response.record || {}, { id: response.linkedRecordId })
@@ -149,7 +179,7 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
       if (v === undefined || v === null) return ''
       return !p.length || typeof v !== 'object' ? [String(v)].concat(p).join('.') : read(v[p[0]], p.slice(1))
     }
-    return template.replace(TOKEN_CHAIN, function (m, escaped, ns) {
+    var out = template.replace(TOKEN_CHAIN, function (m, escaped, ns) {
       if (escaped !== undefined) return scopeOf(escaped) ? m.slice(1) : m
       var scope = scopeOf(ns)
       if (!scope) return m
@@ -163,10 +193,14 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
         })[0] || ''
       return encode ? encodeURIComponent(picked) : picked
     })
+    // An empty value must not join two of the template's slashes into an
+    // address on another site (\`/$record.a/$record.b\` with no \`a\`): such a
+    // result goes to this site's home page instead.
+    return encode && LEADS_OFF_SITE.test(out) ? '/' : out
   }
 
   // ---- onSuccess UI ----------------------------------------------------------
-${FORM_RUNTIME_SUCCESS_PAGE_SCRIPT}
+${FORM_RUNTIME_SUCCESS_PAGE_SCRIPT}${FORM_RUNTIME_SUCCESS_ADDRESS_SCRIPT}
   function applyReset(response, force) {
     // indexOf on the source array, not a lookup object: a field named
     // "__proto__" or "hasOwnProperty" would collide with Object.prototype.
@@ -194,20 +228,27 @@ ${FORM_RUNTIME_SUCCESS_PAGE_SCRIPT}
   }
 
   function applyOnSuccess(response) {
+    // The page hears that an answer was accepted (an embedding site's frame relays it).
+    var ending = config.endings ? config.endings.indexOf(onSuccess) + 1 : 0
+    document.dispatchEvent(new CustomEvent('sovrium:form-accepted', { detail: ending > 0 ? { form: formName, ending: ending } : { form: formName } }))
     var type = onSuccess.type || 'toast'
+    // A sent multi-step form has no step left to count, unless it rewinds.
+    if (isMultiStep && type !== 'reset') removeIfPresent(getProgressEl())
     if (type === 'successPage') {
       renderSuccessPage(response)
       return
     }
     if (type === 'redirect') {
-      var url = interpolate(onSuccess.url || '/', response, true)
-      var delay = typeof onSuccess.delaySeconds === 'number' ? onSuccess.delaySeconds : 2
-      if (delay <= 0) {
-        window.location.assign(url)
-      } else {
+      // The answers filled in, then held to the site its author wrote.
+      var url = successAddress(onSuccess.url || '/', interpolate(onSuccess.url || '/', response, true))
+      // Another site cannot show the toast beside it, so it is read here first.
+      var offSite = new URL(url, window.location.href).origin !== window.location.origin
+      if (offSite && onSuccess.toast && onSuccess.toast.message) {
         window.setTimeout(function () {
           window.location.assign(url)
-        }, delay * 1000)
+        }, ${OFF_SITE_TOAST_REDIRECT_MS})
+      } else {
+        goTo(url)
       }
       return
     }
@@ -221,13 +262,13 @@ ${FORM_RUNTIME_SUCCESS_PAGE_SCRIPT}
         attr: 'data-form-success-message',
         role: 'status',
         className: 'form-success-banner',
-        message: interpolate(onSuccess.message || SENT, response),
+        message: interpolate(printedMessage || onSuccess.message || SENT, response),
       })
       return
     }
     // Default: toast
     renderToast(
-      interpolate(onSuccess.message || SENT, response),
+      interpolate(printedMessage || onSuccess.message || SENT, response),
       onSuccess.variant || 'success'
     )
   }
@@ -235,7 +276,7 @@ ${FORM_RUNTIME_SUCCESS_PAGE_SCRIPT}
   // ---- File-input handling (sliced into form-runtime-file-handlers.ts) ----
 ${FORM_RUNTIME_FILE_HANDLERS_SCRIPT}
 ${FORM_RUNTIME_AUDIO_RECORDER_SCRIPT}
-${FORM_RUNTIME_RATING_SCRIPT}${FORM_RUNTIME_RECORD_WRITTEN_SCRIPT}${FORM_RUNTIME_SAVE_BAR_SCRIPT}
+${FORM_RUNTIME_EMBED_SCRIPT}${FORM_RUNTIME_MASK_SCRIPT}${FORM_RUNTIME_DATE_PARTS_SCRIPT}${FORM_RUNTIME_PLACE_SCRIPT}${FORM_RUNTIME_RATING_SCRIPT}${FORM_RUNTIME_OTHER_SCRIPT}${FORM_RUNTIME_RANKING_SCRIPT}${FORM_RUNTIME_RECALL_SCRIPT}${FORM_RUNTIME_COLOUR_SCRIPT}${FORM_RUNTIME_REPEAT_SCRIPT}${FORM_RUNTIME_RECORD_WRITTEN_SCRIPT}${FORM_RUNTIME_SAVE_BAR_SCRIPT}
   // ---- Submit interception ---------------------------------------------------
   function collectInitialValues(formEl) {
     var snapshot = {}
@@ -247,4 +288,19 @@ ${FORM_RUNTIME_RATING_SCRIPT}${FORM_RUNTIME_RECORD_WRITTEN_SCRIPT}${FORM_RUNTIME
     return snapshot
   }
 
-${FORM_RUNTIME_SUBMIT_SCRIPT}})()`
+${FORM_RUNTIME_SUBMIT_SCRIPT}${FORM_RUNTIME_TIMER_SCRIPT}${FORM_RUNTIME_QUIZ_SCRIPT}}
+  // Every config not read yet: the page's forms at load, then, through one observer per
+  // page, a dialog's or a panel's as its markup is inserted, before a click can reach it.
+  var unread = 'script[data-form-config]:not([${FORM_CONFIG_READ_MARK}])'
+  function bindWithin(root) {
+    if (root.matches && root.matches(unread)) return bindForm(root)
+    var configs = root.querySelectorAll ? root.querySelectorAll(unread) : []
+    for (var c = 0; c < configs.length; c++) bindForm(configs[c])
+  }
+  bindWithin(document)
+  if (window.__sovriumFormWatch) return
+  window.__sovriumFormWatch = new MutationObserver(function (records) {
+    records.forEach(function (record) { record.addedNodes.forEach(bindWithin) })
+  })
+  window.__sovriumFormWatch.observe(document.documentElement, { childList: true, subtree: true })
+})()`

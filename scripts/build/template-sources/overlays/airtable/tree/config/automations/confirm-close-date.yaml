@@ -1,0 +1,22 @@
+# A close date that moves is worth a call: the customer's plans changed. Only
+# an edit of the close date itself starts it (`watchFields`), not any edit of
+# the deal.
+name: confirm-close-date
+label: Close date moved — ask for it to be confirmed
+description: When a deal's close date changes, add a task to confirm the new date with the customer.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [close_date]
+actions:
+  - name: addConfirmTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Confirm the new close date of {{trigger.data.record.name}}'
+        deal: '{{trigger.data.record.id}}'
+        status: To do

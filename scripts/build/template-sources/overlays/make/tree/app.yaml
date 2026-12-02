@@ -1,0 +1,185 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A small parcel courier's support desk, wired together by its workflows:
+# each request the help form POSTs takes exactly one route (urgent, standard,
+# or the fallback for whatever no filter caught), its parcels are written by
+# a workflow it calls, and the customer's entry is kept up to date; a request
+# typed in or imported is routed the same way; the carrier's tracking feed
+# moves the parcels along; the team chases a parcel with the depot system,
+# asks the carrier to redeliver, and checks a crossing for disruptions; the
+# open requests go out as a CSV every Friday; and a run that fails is written
+# down where the team reads it. Every run is kept in the app's own database.
+name: ferrybox
+displayName: Ferrybox
+version: 1.0.0
+description: >-
+  The support desk of a small parcel courier: requests routed by a router
+  with a filter per route and a fallback, their parcels written by a workflow
+  it calls, the carrier's tracking feed watched, the depot system asked, and
+  every run kept in your own database.
+
+# The variables the workflows read. Values never sit in this file: each one
+# is set in the environment, and .env.example lists them with a placeholder.
+# Every outside address is a placeholder to point at your own service; a
+# workflow whose service is unset stops at its first step and says so.
+env:
+  # The token the request webhook requires. The app refuses to start without
+  # it, so the webhook is never open by accident.
+  - key: REQUESTS_WEBHOOK_TOKEN
+    description: Bearer token the help form must send to the route-request webhook.
+    required: true
+  # The team chat, read by urgent-to-chat, which ships switched off.
+  - key: CHAT_WEBHOOK_URL
+    description: The address urgent-to-chat posts the open urgent requests to.
+    required: false
+  - key: CHAT_SIGNING_SECRET
+    description: The secret urgent-to-chat signs each chat message with, which your chat checks.
+    required: false
+  # The carrier's tracking feed (XML), read by watch-carrier.
+  - key: CARRIER_FEED_URL
+    description: The address of the carrier's XML tracking feed.
+    required: false
+  # The carrier's OAuth API, used by redeliver-parcel through the carrier
+  # connection, on an OAuth client of your own.
+  - key: CARRIER_API_URL
+    description: The API root of the carrier.
+    required: false
+  - key: CARRIER_CLIENT_ID
+    description: The id of your OAuth client at the carrier.
+    required: false
+  - key: CARRIER_CLIENT_SECRET
+    description: The secret of your OAuth client at the carrier.
+    required: false
+  # The Calais depot system, on the depot's own network, asked by chase-parcel.
+  - key: DEPOT_API_URL
+    description: The API root of the depot system.
+    required: false
+  - key: DEPOT_API_KEY
+    description: The key the depot system gave you, sent in the x-api-key header.
+    required: false
+  # The Dover depot's system, asked by chase-parcel for a parcel held there.
+  - key: DOVER_DEPOT_API_URL
+    description: The API root of the Dover depot system.
+    required: false
+  - key: DOVER_DEPOT_API_KEY
+    description: The key the Dover depot system gave you, sent in the x-api-key header.
+    required: false
+  # The search service check-disruptions searches the web with.
+  - key: SOVRIUM_SEARCH_URL
+    description: Your search service's address (SearXNG-compatible), for check-disruptions.
+    required: false
+  # Read by suggest-category, check-disruptions and the assistant. Unset, the
+  # app runs without AI: nothing is suggested, a disruption keeps the search
+  # result's own words, and the assistant says what to set.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+  - key: AI_MODEL
+    description: The model the AI steps ask.
+    required: false
+  # The company identity provider (see config/auth.yaml).
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the company account button.
+    required: false
+  - key: SSO_OIDC_CLIENT_ID
+    description: Your OpenID Connect client id, for the staff directory button.
+    required: false
+  - key: SSO_OIDC_CLIENT_SECRET
+    description: Your OpenID Connect client secret.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/requests.yaml
+  - $ref: ./config/tables/customers.yaml
+  - $ref: ./config/tables/parcels.yaml
+  - $ref: ./config/tables/follow-ups.yaml
+  - $ref: ./config/tables/failures.yaml
+  - $ref: ./config/tables/exports.yaml
+  - $ref: ./config/tables/disruptions.yaml
+
+# Where the CSV exports of the open requests are kept. Admins only: the files
+# list customers' addresses.
+buckets:
+  - name: exports
+    maxFileSize: 5242880
+    allowedMimeTypes: ['text/csv']
+    permissions:
+      download: [admin]
+      upload: [admin]
+      delete: [admin]
+
+# Each workflow is a trigger and the steps after it, run on the server.
+# They are filed in three folders, as you would file them in any automation
+# tool: support/ for the requests, parcels/ for the parcels and the outside
+# services, housekeeping/ for the books and the logs. A folder is only a place
+# to find a file: the app reads every workflow listed here, wherever it sits.
+automations:
+  - $ref: ./config/automations/support/route-request.yaml
+  - $ref: ./config/automations/support/write-parcels.yaml
+  - $ref: ./config/automations/support/complete-request.yaml
+  - $ref: ./config/automations/support/suggest-category.yaml
+  - $ref: ./config/automations/support/urgent-to-chat.yaml
+  - $ref: ./config/automations/parcels/watch-carrier.yaml
+  - $ref: ./config/automations/parcels/chase-parcel.yaml
+  - $ref: ./config/automations/parcels/redeliver-parcel.yaml
+  - $ref: ./config/automations/parcels/check-disruptions.yaml
+  - $ref: ./config/automations/housekeeping/export-requests.yaml
+  - $ref: ./config/automations/housekeeping/log-failure.yaml
+
+# The services a workflow calls, one file each, with the variable NAMES it
+# reads, never their values.
+connections:
+  - $ref: ./config/connections/depot-api.yaml
+  - $ref: ./config/connections/depot-dover.yaml
+  - $ref: ./config/connections/carrier.yaml
+
+# The assistant on the Assistant page, which reads the records and changes
+# nothing.
+agents:
+  - $ref: ./config/agents/support-assistant.yaml
+
+# Listed in the order of the sidebar: the overview is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/exports.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/requests.yaml
+  - $ref: ./config/pages/requests-by-route.yaml
+  - $ref: ./config/pages/follow-ups.yaml
+  - $ref: ./config/pages/customers.yaml
+  - $ref: ./config/pages/failures.yaml
+  - $ref: ./config/pages/parcels.yaml
+  - $ref: ./config/pages/disruptions.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/join.yaml
+  - $ref: ./config/pages/choose-password.yaml
+  - $ref: ./config/pages/forgot-password.yaml
+
+# The "Built with Sovrium" badge floats in the corner: the team's pages fill
+# the window beside a full-height sidebar, so a line after the content would
+# give the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/requests-toolbar.yaml
+  - $ref: ./library/block/customers-toolbar.yaml
+  - $ref: ./library/block/parcels-toolbar.yaml
+  - $ref: ./library/block/failures-toolbar.yaml
+  # The second sign-in step's card, `block/auth-two-factor`.
+  - $ref: ./library/block/auth-two-factor.yaml

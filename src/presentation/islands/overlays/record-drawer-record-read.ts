@@ -12,15 +12,16 @@
  * `record-drawer-island.tsx` to keep that island inside its size cap.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
 } from 'react'
+import { usePlannedQuery, type PlannedReads } from '../runtime/planned-query'
 import {
   toDisplayRecord,
   toEntryFormValues,
@@ -56,22 +57,91 @@ async function fetchRecord(
 ): Promise<RecordRead> {
   // A translatable field is edited in every language: its whole map is read.
   const query = everyLanguage ? '?lang=*' : ''
-  const res = await fetch(`/api/tables/${table}/records/${recordId}${query}`)
+  const res = await fetch(`/api/tables/${table}/records/${encodeURIComponent(recordId)}${query}`)
   if (res.status === 404) return { record: {}, notFound: true }
   if (!res.ok) throw new Error(`Record read failed (${res.status})`)
   const body = (await res.json()) as { readonly record?: RawRecord }
   return { record: body.record ?? (body as RawRecord), notFound: false }
 }
 
+/**
+ * What the drawer's record read declares: a row element, so a write of the
+ * record anywhere on the page changes it at once, and the page reads it again
+ * when a write it cannot patch concerns it.
+ */
+const recordReads = (table: string): PlannedReads => ({
+  reads: [table],
+  class: 'rows',
+  rows: { table, shape: 'record' },
+})
+
 /** Whether the sheet edits a translatable field, whose every language it reads. */
 const readsEveryLanguage = (entries: ReadonlyArray<ValueEntry>): boolean =>
   entries.some((entry) => entry.languages !== undefined)
+
+/**
+ * The controls' values once the record is read again under an open sheet:
+ * each value the person changed since the sheet was seeded (`before`) stays,
+ * every other one takes the record's new value (`next`).
+ */
+export const keepTyped = (held: Values, before: Values, next: Values): Values => ({
+  ...next,
+  ...Object.fromEntries(
+    Object.entries(held).filter(([key, value]) => value !== (before[key] ?? ''))
+  ),
+})
 
 /** The record cannot be shown: the drawer offers nothing to edit or save. */
 const answeredNotFound = (
   enabled: boolean,
   query: { readonly isFetching: boolean; readonly data?: RecordRead | undefined }
 ): boolean => enabled && !query.isFetching && query.data?.notFound === true
+
+/** The open drawer's record, its editable copy's baseline, and the state of its read. */
+interface TableRecordRead {
+  readonly record: RawRecord
+  readonly baseline: Values | undefined
+  readonly loading: boolean
+  readonly notFound: boolean
+  readonly readFailed: boolean
+  readonly retry: () => void
+}
+
+/**
+ * Copy each response into the controls, and say which response was copied.
+ * The record read again under the open sheet (a write elsewhere on the page)
+ * keeps what the person typed since it was seeded; the rest follows the
+ * record. `at` names the record the sheet is `open` on.
+ */
+function useSeededValues(seed: {
+  readonly data: RawRecord | undefined
+  readonly entries: ReadonlyArray<ValueEntry>
+  readonly setValues: Dispatch<SetStateAction<Values>>
+  readonly open: boolean
+  readonly at: readonly unknown[]
+}): RawRecord | undefined {
+  const { data, entries, setValues, open, at } = seed
+  const [seeded, setSeeded] = useState<RawRecord | undefined>(undefined)
+  // What the controls were last seeded with, and for which record.
+  const seededWith = useRef<{ readonly key: string; readonly values: Values } | undefined>(
+    undefined
+  )
+  const key = open ? JSON.stringify(at) : undefined
+  useEffect(() => {
+    if (key === undefined) seededWith.current = undefined
+  }, [key])
+  useEffect(() => {
+    if (data === undefined || key === undefined) return
+    const next = toEntryFormValues(data, entries)
+    const before = seededWith.current?.key === key ? seededWith.current.values : undefined
+    seededWith.current = { key, values: next }
+    setValues((held) => (before === undefined ? next : keepTyped(held, before, next)))
+    setSeeded(data)
+    // The entries are fixed for the sheet's life. A new response reseeds, and so
+    // does an open: a read that answered after the sheet closed is seeded then.
+  }, [data, key, setValues])
+  return seeded
+}
 
 /**
  * Read the DB-table record for the open drawer, and seed the editable copy.
@@ -105,18 +175,12 @@ export function useTableRecordRead(read: {
   readonly recordId: string | undefined
   readonly setValues: Dispatch<SetStateAction<Values>>
   readonly entries: ReadonlyArray<ValueEntry>
-}): {
-  readonly record: RawRecord
-  readonly baseline: Values | undefined
-  readonly loading: boolean
-  readonly notFound: boolean
-  readonly readFailed: boolean
-  readonly retry: () => void
-} {
+}): TableRecordRead {
   const { open, table, recordId, setValues, entries } = read
   const enabled = open && Boolean(table) && Boolean(recordId)
-  const recordQuery = useQuery({
+  const recordQuery = usePlannedQuery({
     queryKey: ['record-drawer', 'table-record', table, recordId],
+    meta: recordReads(table ?? ''),
     queryFn: () => fetchRecord(table ?? '', recordId ?? '', readsEveryLanguage(entries)),
     enabled,
     // One automatic retry: a single dropped read opens on the record; a read
@@ -137,13 +201,13 @@ export function useTableRecordRead(read: {
     () => (data === undefined ? undefined : toEntryFormValues(data, entries)),
     [data, entries]
   )
-  const [seeded, setSeeded] = useState<RawRecord | undefined>(undefined)
-  useEffect(() => {
-    if (data === undefined) return
-    setValues(toEntryFormValues(data, entries))
-    setSeeded(data)
-    // The entries are fixed for the sheet's life; a new response is what reseeds.
-  }, [data, setValues])
+  const seeded = useSeededValues({
+    data,
+    entries,
+    setValues,
+    open: enabled,
+    at: [table, recordId],
+  })
 
   return {
     record: shown ?? EMPTY_RECORD,

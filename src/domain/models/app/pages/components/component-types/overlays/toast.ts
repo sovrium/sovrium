@@ -38,7 +38,7 @@ export const toastFields = {
   actionUrl: Schema.optional(
     Schema.String.annotate({
       description:
-        'URL the action button posts to, once, when pressed; the toast closes afterwards. Drawn only together with actionLabel.',
+        'URL the action button posts to, once, when pressed; the toast closes afterwards. Drawn only together with actionLabel. A value filled into this address ($record.<field>, $param.<name>, $query.<name>) is always treated as a single value; one that cannot be is refused and nothing is sent.',
     })
   ),
 } as const

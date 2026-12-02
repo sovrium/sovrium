@@ -20,7 +20,7 @@
     },
     {
       "name": "bun",
-      "version": "1.4.4",
+      "version": "1.4.5",
       "license": "MIT",
       "source": "the Bun runtime the binary is compiled with — https://github.com/oven-sh/bun",
       "file": "licenses/MIT-bun-runtime.txt",
@@ -28,7 +28,7 @@
     },
     {
       "name": "es-toolkit",
-      "version": "1.53.1",
+      "version": "1.53.2",
       "license": "MIT",
       "source": "npm es-toolkit — https://github.com/toss/es-toolkit; MIT with a NOTICE (its compat layer derives from Lodash), both carried; reached through recharts",
       "file": "licenses/MIT-es-toolkit.txt",
@@ -43,8 +43,16 @@
       "text": "Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)\nCopyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)\nCopyright (c) 2023 Vercel, in collaboration with basement.studio\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"
     },
     {
+      "name": "Inter (font)",
+      "version": null,
+      "license": "OFL-1.1",
+      "source": "Inter 4.001 (https://github.com/rsms/inter), variable, latin subset, self-hosted by the typeform template as public/fonts/inter-latin.woff2 with its OFL text beside it, embedded with the template files; Inter declares no Reserved Font Name",
+      "file": "licenses/OFL-1.1-inter.txt",
+      "text": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"
+    },
+    {
       "name": "lightningcss",
-      "version": "1.32.0",
+      "version": "1.33.0",
       "license": "MPL-2.0",
       "source": "npm lightningcss — https://github.com/parcel-bundler/lightningcss",
       "file": "licenses/MPL-2.0-lightningcss.txt",
@@ -101,6 +109,10 @@
       "text": "All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\nRedistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\nRedistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\nTHIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS,\nEVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
     },
     {
+      "id": "380f9badaaa56339",
+      "text": "Permission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE"
+    },
+    {
       "id": "387c95f3bf8a311b",
       "text": "The MIT Expat Licence.\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n'Software'), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
     },
@@ -133,8 +145,16 @@
       "text": "The MIT License (MIT)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software is furnished to do so,\nsubject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
     },
     {
+      "id": "61c644f13191f65c",
+      "text": "# Blue Oak Model License\n\nVersion 1.0.0\n\n## Purpose\n\nThis license gives everyone as much permission to work with\nthis software as possible, while protecting contributors\nfrom liability.\n\n## Acceptance\n\nIn order to receive this license, you must agree to its\nrules.  The rules of this license are both obligations\nunder that agreement and conditions to your license.\nYou must not do anything with this software that triggers\na rule that you cannot or will not follow.\n\n## Copyright\n\nEach contributor licenses you to do everything with this\nsoftware that would otherwise infringe that contributor's\ncopyright in it.\n\n## Notices\n\nYou must ensure that everyone who gets a copy of\nany part of this software from you, with or without\nchanges, also gets the text of this license or a link to\n<https://blueoakcouncil.org/license/1.0.0>.\n\n## Excuse\n\nIf anyone notifies you in writing that you have not\ncomplied with [Notices](#notices), you can keep your\nlicense by taking all practical steps to comply within 30\ndays after the notice.  If you do not do so, your license\nends immediately.\n\n## Patent\n\nEach contributor licenses you to do everything with this\nsoftware that would otherwise infringe any patent claims\nthey can license or become able to license.\n\n## Reliability\n\nNo contributor can revoke this license.\n\n## No Liability\n\n***As far as the law allows, this software comes as is,\nwithout any warranty or condition, and no contributor\nwill be liable to anyone for any damages related to this\nsoftware or this license, under any kind of legal claim.***"
+    },
+    {
       "id": "6332c2f6a1d90325",
       "text": "The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 (\"Apache-2.0\"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.\n\nContributions for which relicensing consent has been obtained are licensed under Apache-2.0. Contributions made by authors who originally licensed their work under the MIT License and who have not yet granted explicit permission to relicense remain licensed under the MIT License.\n\nNo rights beyond those granted by the applicable original license are conveyed for such contributions.\n\n---\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to the Licensor for inclusion in the Work by the copyright\n      owner or by an individual or Legal Entity authorized to submit on behalf\n      of the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n---\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\n---\n\nCreative Commons Attribution 4.0 International (CC-BY-4.0)\n\nDocumentation in this project (excluding specifications) is licensed under\nCC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for\nthe full license text."
+    },
+    {
+      "id": "76f400a4c0f7aa31",
+      "text": "This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <http://unlicense.org>"
     },
     {
       "id": "7c9b48b52decb983",
@@ -143,6 +163,10 @@
     {
       "id": "81b0b7fc1d96eb35",
       "text": "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software is furnished to do so,\nsubject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
+      "id": "84e398db4119c9fa",
+      "text": "The Blowfish portions are under the following license:\n\nBlowfish block cipher for OpenBSD\nAll rights reserved.\n\nImplementation advice by David Mazieres <dm@lcs.mit.edu>.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions\nare met:\n1. Redistributions of source code must retain the above copyright\n   notice, this list of conditions and the following disclaimer.\n2. Redistributions in binary form must reproduce the above copyright\n   notice, this list of conditions and the following disclaimer in the\n   documentation and/or other materials provided with the distribution.\n3. The name of the author may not be used to endorse or promote products\n   derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR\nIMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES\nOF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.\nIN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,\nINCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT\nNOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF\nTHIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\nThe bcrypt_pbkdf portions are under the following license:\n\nPermission to use, copy, modify, and distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nPerformance improvements (Javascript-specific):\n\nAuthor: Alex Wilson <alex.wilson@joyent.com>\n\nPermission to use, copy, modify, and distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
     },
     {
       "id": "8a08afa3627bb2d4",
@@ -167,6 +191,10 @@
     {
       "id": "9f5cbba2b7258993",
       "text": "The MIT License (MIT)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the “Software”), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software is furnished to do so,\nsubject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,\nDAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+    },
+    {
+      "id": "a024b4cb1ec7332b",
+      "text": "ISC License\n\nCopyright (c) <year> <copyright holders>\n\nPermission to use, copy, modify, and/or distribute this software for any purpose with or without\nfee is hereby granted, provided that the above copyright notice and this permission notice appear\nin all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS\nSOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE\nAUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,\nNEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF\nTHIS SOFTWARE."
     },
     {
       "id": "c3fdbb1676f58f6a",
@@ -229,10 +257,6 @@
       "text": "Permission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n'Software'), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
     },
     {
-      "id": "eda9fe796c535349",
-      "text": "The ISC License\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR\nIN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
-    },
-    {
       "id": "eeaddfde63ee9d69",
       "text": "The MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
     },
@@ -274,7 +298,7 @@
     },
     {
       "name": "@babel/runtime",
-      "version": "7.29.10",
+      "version": "7.29.15",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -304,7 +328,7 @@
     },
     {
       "name": "@better-auth/api-key",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -314,7 +338,7 @@
     },
     {
       "name": "@better-auth/core",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -324,7 +348,7 @@
     },
     {
       "name": "@better-auth/drizzle-adapter",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -334,7 +358,7 @@
     },
     {
       "name": "@better-auth/kysely-adapter",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -344,7 +368,7 @@
     },
     {
       "name": "@better-auth/mcp",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -354,7 +378,7 @@
     },
     {
       "name": "@better-auth/memory-adapter",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -364,7 +388,7 @@
     },
     {
       "name": "@better-auth/mongo-adapter",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -374,7 +398,7 @@
     },
     {
       "name": "@better-auth/oauth-provider",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -384,7 +408,7 @@
     },
     {
       "name": "@better-auth/passkey",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -394,7 +418,7 @@
     },
     {
       "name": "@better-auth/prisma-adapter",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -404,7 +428,7 @@
     },
     {
       "name": "@better-auth/sso",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -414,7 +438,7 @@
     },
     {
       "name": "@better-auth/telemetry",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -424,31 +448,11 @@
     },
     {
       "name": "@better-auth/utils",
-      "version": "0.5.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2024 - present, Bereket Engida"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "@better-auth/utils",
       "version": "0.5.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
         "Copyright (c) 2024 - present, Bereket Engida"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "@better-fetch/fetch",
-      "version": "1.3.2",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Bereket Engida"
       ],
       "textId": "7c9b48b52decb983"
     },
@@ -584,7 +588,7 @@
     },
     {
       "name": "@codemirror/lint",
-      "version": "6.9.7",
+      "version": "6.9.8",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -714,7 +718,7 @@
     },
     {
       "name": "@effect/ai-openai-compat",
-      "version": "4.1.1",
+      "version": "4.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -768,7 +772,7 @@
     },
     {
       "name": "@full-ui/headless-calendar",
-      "version": "7.1.3",
+      "version": "7.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -778,7 +782,7 @@
     },
     {
       "name": "@fullcalendar/core",
-      "version": "7.1.3",
+      "version": "7.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -788,7 +792,7 @@
     },
     {
       "name": "@fullcalendar/react",
-      "version": "7.1.3",
+      "version": "7.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -848,7 +852,7 @@
     },
     {
       "name": "@jridgewell/resolve-uri",
-      "version": "3.1.2",
+      "version": "3.1.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -888,7 +892,7 @@
     },
     {
       "name": "@lezer/common",
-      "version": "1.5.5",
+      "version": "1.5.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1028,6 +1032,16 @@
       "textId": "9f5cbba2b7258993"
     },
     {
+      "name": "@noble/curves",
+      "version": "2.4.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2022 Paul Miller (https://paulmillr.com)"
+      ],
+      "textId": "9f5cbba2b7258993"
+    },
+    {
       "name": "@noble/hashes",
       "version": "2.4.0",
       "spdx": "MIT",
@@ -1068,6 +1082,16 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-cms",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/asn1-csr",
       "version": "2.11.1",
       "spdx": "MIT",
@@ -1089,7 +1113,7 @@
     },
     {
       "name": "@peculiar/asn1-ess",
-      "version": "2.11.1",
+      "version": "3.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1108,8 +1132,28 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-pfx",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/asn1-pkcs8",
       "version": "2.11.1",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@peculiar/asn1-pkcs8",
+      "version": "3.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1128,8 +1172,28 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-pkcs9",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/asn1-rsa",
       "version": "2.11.1",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@peculiar/asn1-rsa",
+      "version": "3.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1148,8 +1212,18 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-schema",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/asn1-tsp",
-      "version": "2.11.1",
+      "version": "3.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1168,6 +1242,16 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-x509",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/asn1-x509-attr",
       "version": "2.11.1",
       "spdx": "MIT",
@@ -1178,8 +1262,28 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@peculiar/asn1-x509-attr",
+      "version": "3.1.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2020"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@peculiar/utils",
       "version": "2.0.3",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2017-2026 Peculiar Ventures, LLC"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@peculiar/utils",
+      "version": "4.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1359,7 +1463,7 @@
     },
     {
       "name": "@reduxjs/toolkit",
-      "version": "2.13.0",
+      "version": "2.15.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1369,7 +1473,7 @@
     },
     {
       "name": "@scalar/client-side-rendering",
-      "version": "0.4.16",
+      "version": "0.4.23",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1379,7 +1483,7 @@
     },
     {
       "name": "@scalar/helpers",
-      "version": "0.16.4",
+      "version": "0.19.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1389,7 +1493,7 @@
     },
     {
       "name": "@scalar/hono-api-reference",
-      "version": "0.12.17",
+      "version": "0.12.24",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1399,7 +1503,7 @@
     },
     {
       "name": "@scalar/schemas",
-      "version": "0.16.0",
+      "version": "0.20.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1409,7 +1513,7 @@
     },
     {
       "name": "@scalar/types",
-      "version": "0.26.0",
+      "version": "0.32.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1419,7 +1523,7 @@
     },
     {
       "name": "@scalar/validation",
-      "version": "0.6.7",
+      "version": "0.6.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1439,7 +1543,7 @@
     },
     {
       "name": "@shikijs/core",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1450,7 +1554,7 @@
     },
     {
       "name": "@shikijs/engine-javascript",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1461,7 +1565,7 @@
     },
     {
       "name": "@shikijs/engine-oniguruma",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1472,7 +1576,7 @@
     },
     {
       "name": "@shikijs/langs",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1483,7 +1587,7 @@
     },
     {
       "name": "@shikijs/primitive",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1494,7 +1598,7 @@
     },
     {
       "name": "@shikijs/themes",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1505,7 +1609,7 @@
     },
     {
       "name": "@shikijs/types",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1566,7 +1670,7 @@
     },
     {
       "name": "@tailwindcss/node",
-      "version": "4.3.3",
+      "version": "4.3.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1576,7 +1680,7 @@
     },
     {
       "name": "@tailwindcss/oxide",
-      "version": "4.3.3",
+      "version": "4.3.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1586,7 +1690,7 @@
     },
     {
       "name": "@tailwindcss/postcss",
-      "version": "4.3.3",
+      "version": "4.3.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1596,7 +1700,7 @@
     },
     {
       "name": "@tanstack/query-core",
-      "version": "5.105.0",
+      "version": "5.108.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1606,7 +1710,7 @@
     },
     {
       "name": "@tanstack/react-query",
-      "version": "5.105.0",
+      "version": "5.108.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1616,7 +1720,7 @@
     },
     {
       "name": "@tanstack/react-store",
-      "version": "0.11.2",
+      "version": "0.11.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1635,8 +1739,18 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@tanstack/react-virtual",
+      "version": "3.14.28",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2021-present Tanner Linsley"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@tanstack/store",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1655,8 +1769,18 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "@tanstack/virtual-core",
+      "version": "3.19.13",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2021-present Tanner Linsley"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@tiptap/core",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1666,7 +1790,7 @@
     },
     {
       "name": "@tiptap/extension-blockquote",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1676,7 +1800,7 @@
     },
     {
       "name": "@tiptap/extension-bold",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1686,7 +1810,7 @@
     },
     {
       "name": "@tiptap/extension-bubble-menu",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1696,7 +1820,7 @@
     },
     {
       "name": "@tiptap/extension-bullet-list",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1706,7 +1830,7 @@
     },
     {
       "name": "@tiptap/extension-character-count",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1716,7 +1840,7 @@
     },
     {
       "name": "@tiptap/extension-code",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1726,7 +1850,7 @@
     },
     {
       "name": "@tiptap/extension-code-block",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1736,7 +1860,7 @@
     },
     {
       "name": "@tiptap/extension-document",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1746,7 +1870,7 @@
     },
     {
       "name": "@tiptap/extension-dropcursor",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1756,7 +1880,7 @@
     },
     {
       "name": "@tiptap/extension-floating-menu",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1766,7 +1890,7 @@
     },
     {
       "name": "@tiptap/extension-gapcursor",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1776,7 +1900,7 @@
     },
     {
       "name": "@tiptap/extension-hard-break",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1786,7 +1910,7 @@
     },
     {
       "name": "@tiptap/extension-heading",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1796,7 +1920,7 @@
     },
     {
       "name": "@tiptap/extension-horizontal-rule",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1806,7 +1930,7 @@
     },
     {
       "name": "@tiptap/extension-image",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1816,7 +1940,7 @@
     },
     {
       "name": "@tiptap/extension-italic",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1826,7 +1950,7 @@
     },
     {
       "name": "@tiptap/extension-link",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1836,7 +1960,7 @@
     },
     {
       "name": "@tiptap/extension-list",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1846,7 +1970,7 @@
     },
     {
       "name": "@tiptap/extension-list-item",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1856,7 +1980,7 @@
     },
     {
       "name": "@tiptap/extension-list-keymap",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1866,7 +1990,7 @@
     },
     {
       "name": "@tiptap/extension-ordered-list",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1876,7 +2000,7 @@
     },
     {
       "name": "@tiptap/extension-paragraph",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1886,7 +2010,7 @@
     },
     {
       "name": "@tiptap/extension-placeholder",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1896,7 +2020,7 @@
     },
     {
       "name": "@tiptap/extension-strike",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1906,7 +2030,7 @@
     },
     {
       "name": "@tiptap/extension-table",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1916,7 +2040,7 @@
     },
     {
       "name": "@tiptap/extension-text",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1926,7 +2050,7 @@
     },
     {
       "name": "@tiptap/extension-underline",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1936,7 +2060,7 @@
     },
     {
       "name": "@tiptap/extensions",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1946,7 +2070,7 @@
     },
     {
       "name": "@tiptap/pm",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1956,7 +2080,7 @@
     },
     {
       "name": "@tiptap/react",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1966,7 +2090,7 @@
     },
     {
       "name": "@tiptap/starter-kit",
-      "version": "3.32.2",
+      "version": "3.35.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2106,7 +2230,7 @@
     },
     {
       "name": "@uiw/codemirror-extensions-basic-setup",
-      "version": "4.25.12",
+      "version": "4.25.13",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2116,7 +2240,7 @@
     },
     {
       "name": "@uiw/react-codemirror",
-      "version": "4.25.12",
+      "version": "4.25.13",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2197,6 +2321,16 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "asn1",
+      "version": "0.2.6",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2011 Mark Cavage, All rights reserved."
+      ],
+      "textId": "380f9badaaa56339"
+    },
+    {
       "name": "asn1js",
       "version": "3.1.0",
       "spdx": "BSD-3-Clause",
@@ -2208,8 +2342,41 @@
       "textId": "8a170b6b564c3201"
     },
     {
+      "name": "asn1js",
+      "version": "4.1.0",
+      "spdx": "BSD-3-Clause",
+      "declared": "BSD-3-Clause",
+      "copyright": [
+        "Copyright (c) 2014, GMO GlobalSign",
+        "Copyright (c) 2015-2022, Peculiar Ventures"
+      ],
+      "textId": "8a170b6b564c3201"
+    },
+    {
+      "name": "basic-ftp",
+      "version": "6.2.6",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2019 Patrick Juchli"
+      ],
+      "textId": "fe2a9817987f862e"
+    },
+    {
+      "name": "bcrypt-pbkdf",
+      "version": "1.0.2",
+      "spdx": "BSD-3-Clause",
+      "declared": "BSD-3-Clause",
+      "copyright": [
+        "Copyright 1997 Niels Provos <provos@physnet.uni-hamburg.de>",
+        "Copyright (c) 2013 Ted Unangst <tedu@openbsd.org>",
+        "Copyright 2016, Joyent Inc"
+      ],
+      "textId": "84e398db4119c9fa"
+    },
+    {
       "name": "better-auth",
-      "version": "1.7.14",
+      "version": "1.7.28",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2219,7 +2386,7 @@
     },
     {
       "name": "better-call",
-      "version": "1.4.4",
+      "version": "1.4.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2236,6 +2403,16 @@
         "Copyright (c) 2014-2015, Felix Boehm <me@feedic.com>"
       ],
       "textId": "4829cc8e654be69d"
+    },
+    {
+      "name": "buildcheck",
+      "version": "0.0.7",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright Brian White. All rights reserved."
+      ],
+      "textId": "fe2a9817987f862e"
     },
     {
       "name": "ccount",
@@ -2339,13 +2516,23 @@
     },
     {
       "name": "commander",
-      "version": "14.0.3",
+      "version": "15.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
         "Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>"
       ],
       "textId": "22bbdccb3ee2c1a5"
+    },
+    {
+      "name": "cpu-features",
+      "version": "0.0.10",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright Brian White. All rights reserved."
+      ],
+      "textId": "fe2a9817987f862e"
     },
     {
       "name": "crelt",
@@ -2376,16 +2563,6 @@
         "Copyright (c) Felix Böhm"
       ],
       "textId": "2b4817b033ee45e8"
-    },
-    {
-      "name": "cssesc",
-      "version": "3.0.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright Mathias Bynens <https://mathiasbynens.be/>"
-      ],
-      "textId": "fe2a9817987f862e"
     },
     {
       "name": "csv-parse",
@@ -2419,38 +2596,38 @@
     },
     {
       "name": "d3-array",
-      "version": "3.2.4",
+      "version": "3.2.5",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2023 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-color",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2022 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-ease",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "spdx": "BSD-3-Clause",
       "declared": "BSD-3-Clause",
       "copyright": [
-        "Copyright 2010-2021 Mike Bostock",
+        "Copyright 2010-2026 Mike Bostock",
         "Copyright 2001 Robert Penner"
       ],
       "textId": "e95f92b922765cd0"
     },
     {
       "name": "d3-format",
-      "version": "3.1.2",
+      "version": "3.1.3",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
@@ -2460,71 +2637,71 @@
     },
     {
       "name": "d3-interpolate",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2021 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-path",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2015-2022 Mike Bostock"
+        "Copyright 2015-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-scale",
-      "version": "4.0.2",
+      "version": "4.0.3",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2021 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-shape",
-      "version": "3.2.0",
+      "version": "3.2.1",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2022 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-time",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2022 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-time-format",
-      "version": "4.1.0",
+      "version": "4.1.1",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2021 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
     {
       "name": "d3-timer",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
-        "Copyright 2010-2021 Mike Bostock"
+        "Copyright 2010-2026 Mike Bostock"
       ],
       "textId": "4829cc8e654be69d"
     },
@@ -2688,7 +2865,7 @@
     },
     {
       "name": "drizzle-orm",
-      "version": "1.0.0-rc.5",
+      "version": "1.0.0-rc.6",
       "spdx": "Apache-2.0",
       "declared": "Apache-2.0",
       "copyright": [],
@@ -2696,7 +2873,7 @@
     },
     {
       "name": "effect",
-      "version": "4.1.1",
+      "version": "4.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2747,7 +2924,7 @@
     },
     {
       "name": "enhanced-resolve",
-      "version": "5.26.0",
+      "version": "5.27.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2788,6 +2965,16 @@
     {
       "name": "entities",
       "version": "8.1.0",
+      "spdx": "BSD-2-Clause",
+      "declared": "BSD-2-Clause",
+      "copyright": [
+        "Copyright (c) Felix Böhm"
+      ],
+      "textId": "2b4817b033ee45e8"
+    },
+    {
+      "name": "entities",
+      "version": "9.0.0",
       "spdx": "BSD-2-Clause",
       "declared": "BSD-2-Clause",
       "copyright": [
@@ -2849,7 +3036,7 @@
     },
     {
       "name": "fast-xml-builder",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2859,7 +3046,7 @@
     },
     {
       "name": "fast-xml-parser",
-      "version": "5.11.2",
+      "version": "5.12.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2889,13 +3076,11 @@
     },
     {
       "name": "graceful-fs",
-      "version": "4.2.11",
-      "spdx": "ISC",
-      "declared": "ISC",
-      "copyright": [
-        "Copyright (c) 2011-2022 Isaac Z. Schlueter, Ben Noordhuis, and Contributors"
-      ],
-      "textId": "eda9fe796c535349"
+      "version": "4.2.12",
+      "spdx": "BlueOak-1.0.0",
+      "declared": "BlueOak-1.0.0",
+      "copyright": [],
+      "textId": "61c644f13191f65c"
     },
     {
       "name": "handlebars",
@@ -2909,7 +3094,7 @@
     },
     {
       "name": "hast-util-to-html",
-      "version": "9.0.6",
+      "version": "9.0.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2929,7 +3114,7 @@
     },
     {
       "name": "hono",
-      "version": "4.13.14",
+      "version": "4.13.21",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2999,7 +3184,7 @@
     },
     {
       "name": "immer",
-      "version": "11.2.9",
+      "version": "11.2.10",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3039,7 +3224,7 @@
     },
     {
       "name": "is-unsafe",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3059,7 +3244,7 @@
     },
     {
       "name": "jose",
-      "version": "6.2.14",
+      "version": "6.2.18",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3069,7 +3254,7 @@
     },
     {
       "name": "juice",
-      "version": "12.2.1",
+      "version": "12.2.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3079,7 +3264,7 @@
     },
     {
       "name": "kysely",
-      "version": "0.29.7",
+      "version": "0.29.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3094,6 +3279,16 @@
       "declared": "MIT",
       "copyright": [
         "Copyright (c) 2021 Apostrophe Technologies, Inc."
+      ],
+      "textId": "fe2a9817987f862e"
+    },
+    {
+      "name": "ldapts",
+      "version": "9.3.3",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2018 jim@biacreations.com"
       ],
       "textId": "fe2a9817987f862e"
     },
@@ -3119,7 +3314,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.66.0",
+      "version": "1.79.0",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
@@ -3130,7 +3325,7 @@
     },
     {
       "name": "magic-string",
-      "version": "0.30.21",
+      "version": "1.4.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3160,11 +3355,11 @@
     },
     {
       "name": "mdast-util-to-hast",
-      "version": "13.2.1",
+      "version": "13.2.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
-        "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+        "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
       ],
       "textId": "22bbdccb3ee2c1a5"
     },
@@ -3250,6 +3445,27 @@
       "textId": "394884468435b666"
     },
     {
+      "name": "mmdb-lib",
+      "version": "3.0.5",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2026 Dmitry Shirokov",
+        "COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER"
+      ],
+      "textId": "5709490b2eadbfd3"
+    },
+    {
+      "name": "nan",
+      "version": "2.30.0",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2018 [NAN contributors](<https://github.com/nodejs/nan#wg-members--collaborators>)"
+      ],
+      "textId": "dcdd5bec314a2c06"
+    },
+    {
       "name": "nanoid",
       "version": "3.3.20",
       "spdx": "MIT",
@@ -3262,7 +3478,7 @@
     },
     {
       "name": "nanoid",
-      "version": "5.1.16",
+      "version": "6.0.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3304,7 +3520,7 @@
     },
     {
       "name": "nodemailer",
-      "version": "10.3.1",
+      "version": "10.6.1",
       "spdx": "MIT-0",
       "declared": "MIT-0",
       "copyright": [
@@ -3504,8 +3720,18 @@
       "textId": "d6aa1cc25d5f5b4d"
     },
     {
+      "name": "postal-mime",
+      "version": "4.2.1",
+      "spdx": "MIT-0",
+      "declared": "MIT-0",
+      "copyright": [
+        "Copyright (c) 2021-2025 Andris Reinman"
+      ],
+      "textId": "8a08afa3627bb2d4"
+    },
+    {
       "name": "postcss",
-      "version": "8.5.32",
+      "version": "8.5.33",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3537,7 +3763,7 @@
     },
     {
       "name": "postcss-selector-parser",
-      "version": "7.1.7",
+      "version": "7.2.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3587,7 +3813,7 @@
     },
     {
       "name": "prettier",
-      "version": "3.9.10",
+      "version": "3.10.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3607,7 +3833,7 @@
     },
     {
       "name": "prosemirror-changeset",
-      "version": "2.4.5",
+      "version": "2.4.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3647,7 +3873,7 @@
     },
     {
       "name": "prosemirror-history",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3657,7 +3883,7 @@
     },
     {
       "name": "prosemirror-inputrules",
-      "version": "1.5.1",
+      "version": "1.7.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3677,7 +3903,7 @@
     },
     {
       "name": "prosemirror-model",
-      "version": "1.25.12",
+      "version": "1.25.13",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3687,7 +3913,7 @@
     },
     {
       "name": "prosemirror-schema-list",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3717,7 +3943,7 @@
     },
     {
       "name": "prosemirror-transform",
-      "version": "1.12.4",
+      "version": "1.12.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3727,7 +3953,7 @@
     },
     {
       "name": "prosemirror-view",
-      "version": "1.42.9",
+      "version": "1.44.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3796,6 +4022,16 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "react-is",
+      "version": "16.13.1",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) Facebook, Inc. and its affiliates."
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "react-redux",
       "version": "9.3.1",
       "spdx": "MIT",
@@ -3827,7 +4063,7 @@
     },
     {
       "name": "react-resizable-panels",
-      "version": "4.15.3",
+      "version": "4.24.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3847,7 +4083,7 @@
     },
     {
       "name": "recharts",
-      "version": "3.10.1",
+      "version": "3.11.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3975,7 +4211,7 @@
     },
     {
       "name": "sanitize-html",
-      "version": "2.18.1",
+      "version": "2.18.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3995,7 +4231,7 @@
     },
     {
       "name": "set-cookie-parser",
-      "version": "3.2.2",
+      "version": "3.2.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4005,7 +4241,7 @@
     },
     {
       "name": "shiki",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4026,7 +4262,7 @@
     },
     {
       "name": "source-map-js",
-      "version": "1.2.2",
+      "version": "1.2.4",
       "spdx": "BSD-3-Clause",
       "declared": "BSD-3-Clause",
       "copyright": [
@@ -4065,12 +4301,32 @@
       "textId": "7c9b48b52decb983"
     },
     {
-      "name": "stringify-entities",
-      "version": "4.0.4",
+      "name": "ssh2",
+      "version": "1.17.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
-        "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
+        "Copyright Brian White. All rights reserved."
+      ],
+      "textId": "fe2a9817987f862e"
+    },
+    {
+      "name": "strict-event-emitter-types",
+      "version": "2.0.0",
+      "spdx": "ISC",
+      "declared": "ISC",
+      "copyright": [
+        "Copyright (c) Brian Terlson"
+      ],
+      "textId": "a024b4cb1ec7332b"
+    },
+    {
+      "name": "stringify-entities",
+      "version": "4.0.5",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>"
       ],
       "textId": "22bbdccb3ee2c1a5"
     },
@@ -4086,7 +4342,7 @@
     },
     {
       "name": "style-mod",
-      "version": "4.1.4",
+      "version": "4.1.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4106,7 +4362,7 @@
     },
     {
       "name": "tailwind-merge",
-      "version": "3.7.0",
+      "version": "3.7.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4116,7 +4372,7 @@
     },
     {
       "name": "tailwindcss",
-      "version": "4.3.3",
+      "version": "4.3.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4126,7 +4382,7 @@
     },
     {
       "name": "tapable",
-      "version": "2.3.3",
+      "version": "2.3.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4136,7 +4392,7 @@
     },
     {
       "name": "temporal-polyfill",
-      "version": "1.0.6",
+      "version": "1.0.8",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4156,7 +4412,7 @@
     },
     {
       "name": "temporal-utils",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4176,7 +4432,7 @@
     },
     {
       "name": "tldts",
-      "version": "7.4.19",
+      "version": "7.5.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4186,7 +4442,7 @@
     },
     {
       "name": "tldts-core",
-      "version": "7.4.20",
+      "version": "7.5.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4245,6 +4501,14 @@
       "textId": "7c9b48b52decb983"
     },
     {
+      "name": "tweetnacl",
+      "version": "0.14.5",
+      "spdx": "Unlicense",
+      "declared": "Unlicense",
+      "copyright": [],
+      "textId": "76f400a4c0f7aa31"
+    },
+    {
       "name": "type-fest",
       "version": "5.10.0",
       "spdx": "MIT OR CC0-1.0",
@@ -4284,7 +4548,7 @@
     },
     {
       "name": "undici",
-      "version": "7.30.1",
+      "version": "7.30.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4344,7 +4608,7 @@
     },
     {
       "name": "unpdf",
-      "version": "2.1.0",
+      "version": "2.2.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4414,7 +4678,7 @@
     },
     {
       "name": "vfile-message",
-      "version": "4.0.3",
+      "version": "4.0.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [

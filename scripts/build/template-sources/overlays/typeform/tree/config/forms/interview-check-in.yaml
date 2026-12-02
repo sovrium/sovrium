@@ -1,0 +1,52 @@
+# Two questions a volunteer answers after her interview, at
+# /forms/interview-check-in. Its first question is also drawn inside the
+# thank-you email (`emailQuestion`, and the `formQuestion` helper in
+# config/automations/send-the-check-in.yaml): a button per rating, each a
+# link that opens this form on its second question with her rating kept.
+#
+# The check-in links are posted in Northlight's newsletter too, so it tells
+# Google Analytics and the Meta Pixel when someone opens it. Nothing of that
+# loads before the visitor accepts the cookie notice (the purposes are
+# declared in `consent` in app.yaml), and refusing is one click too. Both ids
+# are examples: once a visitor accepts, they load Google's and Meta's real
+# scripts. Put your own ids, or delete the `analytics` block here and the
+# `consent` block in app.yaml together. The survey itself carries no tracker
+# and asks no consent.
+id: 5
+name: interview-check-in
+title: How was your interview?
+description: Two short questions. Your answer helps us run the next interview better.
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: interview_check_in_responses
+emailQuestion:
+  enabled: true
+analytics:
+  trackers:
+    - { provider: google-analytics, id: G-7NRTH2LT4Q, consent: measurement }
+    - { provider: meta-pixel, id: '000000000000000', consent: advertising }
+# Northlight's mark above the title, on every step.
+display:
+  logo:
+    src: /northlight-mark.svg
+    alt: Northlight
+  submitLabel: Send
+fields:
+  - kind: table-field
+    column: interview_rating
+    label: How was your interview with Northlight?
+    required: true
+  - kind: table-field
+    column: next_time
+    label: What should we change for the next interview?
+steps:
+  - { id: rating, fields: [interview_rating] }
+  - { id: next-time, fields: [next_time] }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: We read every check-in before the next round of interviews.
+  actions:
+    - { label: Back to the study, action: navigate, url: /study }

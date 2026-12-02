@@ -15,6 +15,7 @@ import {
   type PlatformSsoConfig,
 } from '@/domain/models/process-env/platform-sso'
 import { loopbackRequestOrigin } from './loopback-origin'
+import { logPlatformRefusal, readUserInfoFor } from './platform-sso-userinfo'
 import type { Auth } from '@/domain/models/app/auth'
 import type { BetterAuthPlugin } from 'better-auth'
 
@@ -38,7 +39,8 @@ import type { BetterAuthPlugin } from 'better-auth'
  *   it. So the identity is read from the ID token after checking its signature
  *   against the Cloud's `<issuer>/jwks`, its issuer, its audience (this app's
  *   client id) and its expiry — never from an unverified token or the
- *   user-info answer alone.
+ *   user-info answer alone. When the verified token carries no address, the
+ *   user-info answer supplies it, and only when it names the same `sub`.
  * - **It keeps nothing of the Cloud's tokens.** The account row binding a user
  *   to the Cloud holds the id and nothing else (see {@link stripPlatformTokens}).
  */
@@ -106,26 +108,53 @@ const verifyOptionsOf = (config: PlatformSsoConfig): JWTVerifyOptions => ({
 const isIssuedToThisApp = (payload: JWTPayload, clientId: string): boolean =>
   !Array.isArray(payload.aud) || payload.aud.length <= 1 || payload['azp'] === clientId
 
-/** The Cloud user a verified payload names, or `null` when it names none. */
-const profileOf = (payload: JWTPayload): PlatformProfile | null => {
-  const sub = claimOf(payload, 'sub')
-  const email = claimOf(payload, 'email')
-  if (sub === undefined || email === undefined) return null
-  const image = claimOf(payload, 'picture')
+/**
+ * The Cloud user `sub` names, described by `claims` (the verified token's, or
+ * a user-info answer naming the same subject); `null` without an address.
+ */
+const profileOf = (sub: string, claims: JWTPayload): PlatformProfile | null => {
+  const email = claimOf(claims, 'email')
+  if (email === undefined) return null
+  const image = claimOf(claims, 'picture')
   return {
     id: sub,
     sub,
     email,
-    emailVerified: isVerified(payload),
-    name: claimOf(payload, 'name') ?? email,
+    emailVerified: isVerified(claims),
+    name: claimOf(claims, 'name') ?? email,
     ...(image === undefined ? {} : { image }),
   }
 }
 
 /**
+ * The profile of a verified token: from its own claims when it carries an
+ * address, else from the user-info answer of the same exchange, kept only when
+ * it names the same subject. Each refusal is logged by the check that failed.
+ */
+const profileOfVerified = async (
+  config: PlatformSsoConfig,
+  payload: JWTPayload,
+  accessToken: string | undefined
+): Promise<PlatformProfile | null> => {
+  const sub = claimOf(payload, 'sub')
+  if (sub === undefined) return null
+  if (claimOf(payload, 'email') !== undefined) return profileOf(sub, payload)
+  const answer = await readUserInfoFor({ url: config.endpoints.userInfo, accessToken, sub })
+  if ('refused' in answer) {
+    logPlatformRefusal(`user-info: ${answer.refused}`)
+    return null
+  }
+  const profile = profileOf(sub, answer.claims as JWTPayload)
+  if (profile === null) logPlatformRefusal('user-info: no address')
+  return profile
+}
+
+/**
  * Read the Cloud user from the ID token, after verifying it; `null` when there
  * is no ID token or it does not verify, which Better Auth turns into the error
- * redirect — nobody is signed in.
+ * redirect — nobody is signed in. A verified token carrying no address (a
+ * Sovrium provider's ID token holds the identity claims only) is completed by
+ * the user-info answer of the same exchange, for the same subject only.
  *
  * The key set is fetched from the configured issuer only, once per engine and
  * not once per sign-in: `jose` keeps it, re-reads it when a token names a key
@@ -143,14 +172,23 @@ const readVerifiedProfile = (config: PlatformSsoConfig) => {
     timeoutDuration: JWKS_TIMEOUT_MS,
   })
   const options = verifyOptionsOf(config)
-  return async (tokens: { readonly idToken?: string }): Promise<PlatformProfile | null> => {
-    if (tokens.idToken === undefined || tokens.idToken === '') return null
-    try {
-      const { payload } = await jwtVerify(tokens.idToken, keys, options)
-      return isIssuedToThisApp(payload, config.clientId) ? profileOf(payload) : null
-    } catch {
+  return async (tokens: {
+    readonly idToken?: string
+    readonly accessToken?: string
+  }): Promise<PlatformProfile | null> => {
+    if (tokens.idToken === undefined || tokens.idToken === '') {
+      logPlatformRefusal('no ID token')
       return null
     }
+    const payload = await jwtVerify(tokens.idToken, keys, options).then(
+      (verified) => verified.payload,
+      () => undefined
+    )
+    if (payload === undefined || !isIssuedToThisApp(payload, config.clientId)) {
+      logPlatformRefusal('ID token verification')
+      return null
+    }
+    return profileOfVerified(config, payload, tokens.accessToken)
   }
 }
 

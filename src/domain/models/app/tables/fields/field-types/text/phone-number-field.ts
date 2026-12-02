@@ -14,7 +14,7 @@ import { BaseFieldSchema } from '../base-field'
  * Text field designed for storing phone numbers with optional format validation.
  * Stores phone numbers as plain text strings, supporting international formats
  * and various notation styles. Can be marked as required, unique (for preventing
- * duplicate registrations), or indexed for fast lookups. No automatic formatting
+ * duplicate registrations). No automatic formatting
  * is applied - numbers are stored exactly as entered.
  *
  * Business Rules:
@@ -32,7 +32,6 @@ import { BaseFieldSchema } from '../base-field'
  *   type: 'phone-number',
  *   required: true,
  *   unique: true,
- *   indexed: true,
  *   default: '+1 (555) 000-0000'
  * }
  * ```
@@ -64,7 +63,6 @@ export const PhoneNumberFieldSchema = BaseFieldSchema.pipe(
         type: 'phone-number',
         required: true,
         unique: true,
-        indexed: true,
       },
       {
         id: 2,

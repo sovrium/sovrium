@@ -55,8 +55,11 @@ export const FILTER_BAR_REMOVE_CLASSES = computePartButtonClasses({
   size: 'icon-xs',
 })
 
-/** The add control: an outline `sm` button with its plus glyph. */
-export const FILTER_BAR_ADD_CLASSES = computePartButtonClasses({ variant: 'outline', size: 'sm' })
+/**
+ * The add control: an outline button at the default 32px height, the height
+ * shadcn's data-table toolbar draws its filter buttons at, with its plus glyph.
+ */
+export const FILTER_BAR_ADD_CLASSES = computePartButtonClasses({ variant: 'outline' })
 
 /** The anchor the builder's popover hangs from. */
 export const FILTER_BAR_ANCHOR_CLASSES = 'relative inline-flex'

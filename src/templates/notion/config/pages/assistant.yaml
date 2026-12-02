@@ -1,0 +1,51 @@
+# The workspace assistant: ask about the projects, the tasks, the meeting
+# notes, or how the team works. It answers from what you may read, and adds or
+# changes a task when you ask. It needs a model the operator sets
+# (AI_PROVIDER); until then it says so.
+name: assistant
+path: /assistant
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Larkspur Labs
+  description: Ask the workspace about its projects, tasks and meetings.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: workspace
+                    placeholder: Ask about a project, a task or a meeting
+                    showHistory: true
+                    chatHeight: 520
+                    props:
+                      suggestions:
+                        - What is still open on Website refresh?
+                        - What did we decide at the last weekly sync?
+                        - How long is a sprint?

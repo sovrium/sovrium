@@ -16,12 +16,30 @@ import {
   executeResultSchema,
   serializedApprovalSchema,
 } from '@/domain/models/api/agents/agents'
+import {
+  approvalArguments,
+  type ApprovalRecord,
+} from '@/domain/models/app/agents/approval-record-service'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
-import type { ApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
 import type { Context } from 'hono'
 
-/** Serialize an approval record for API responses. */
-export const serializeApproval = (record: ApprovalRecord): Record<string, unknown> => ({
+/**
+ * What only a person who may decide the request reads: the held call's
+ * arguments, and where it came from.
+ */
+const decidersView = (record: ApprovalRecord): Record<string, unknown> => ({
+  arguments: approvalArguments(record),
+  ...(record.origin === undefined ? {} : { origin: record.origin }),
+})
+
+/**
+ * Serialize an approval record for API responses. `mayDecide` adds what only
+ * a person who may decide it reads.
+ */
+export const serializeApproval = (
+  record: ApprovalRecord,
+  mayDecide = false
+): Record<string, unknown> => ({
   approvalId: record.id,
   id: record.id,
   agent: record.agentName,
@@ -34,15 +52,25 @@ export const serializeApproval = (record: ApprovalRecord): Record<string, unknow
   escalatedTo: record.escalated ? record.escalatedTo : undefined,
   createdAt: new Date(record.createdAtMs).toISOString(),
   expiresAt: new Date(record.expiresAtMs).toISOString(),
+  ...(mayDecide ? decidersView(record) : {}),
+  ...(record.execution === undefined ? {} : { execution: record.execution }),
 })
 
 /** Answer one approval. */
-export const answerApproval = (c: Context, record: ApprovalRecord): Response =>
-  shapedJson(c, serializeApproval(record), serializedApprovalSchema)
+export const answerApproval = (c: Context, record: ApprovalRecord, mayDecide = false): Response =>
+  shapedJson(c, serializeApproval(record, mayDecide), serializedApprovalSchema)
 
 /** Answer a list of approvals. */
-export const answerApprovals = (c: Context, records: readonly ApprovalRecord[]): Response =>
-  shapedJson(c, { approvals: records.map(serializeApproval) }, agentApprovalListResponseSchema)
+export const answerApprovals = (
+  c: Context,
+  records: readonly ApprovalRecord[],
+  mayDecide = false
+): Response =>
+  shapedJson(
+    c,
+    { approvals: records.map((record) => serializeApproval(record, mayDecide)) },
+    agentApprovalListResponseSchema
+  )
 
 /** Answer an action that ran without waiting for anyone. */
 export const answerCompleted = (c: Context, agent: string): Response =>

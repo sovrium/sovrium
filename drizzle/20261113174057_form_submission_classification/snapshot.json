@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8ed951f4-706f-4414-9b57-9a8f0f7f9424",
+  "prevIds": [
+    "d2b8b7a2-7614-41d8-9280-a7af6fef4dae"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "form_submissions",
+        "classification"
+      ],
+      "writes": [
+        "s|col|system.form_submissions.classification",
+        "n|col|system.form_submissions.classification",
+        "e|col|system.form_submissions.classification"
+      ],
+      "reads": [
+        "n|tbl|system.form_submissions",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "form_submissions",
+        "name": "classification",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

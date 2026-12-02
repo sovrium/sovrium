@@ -115,12 +115,3 @@ const cssBearingDesign = (design?: Design): Readonly<Record<string, unknown>> =>
  */
 export const designCacheKey = (design?: Design): string =>
   JSON.stringify(sortObjectKeys(cssBearingDesign(design)))
-
-/**
- * The key an app declaring nothing CSS-bearing produces.
- *
- * Named rather than spelled `'{}'` at the call site, because the shape of the
- * empty key is this module's business: a caller comparing against a literal
- * would silently stop matching the day the serialization changes.
- */
-export const EMPTY_DESIGN_CACHE_KEY = designCacheKey(undefined)

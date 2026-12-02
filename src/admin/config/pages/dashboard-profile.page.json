@@ -18,7 +18,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -48,7 +48,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$t:admin.crumb.profile"
             },
@@ -147,7 +147,7 @@
                       "type": "text",
                       "element": "p",
                       "props": {
-                        "className": "text-foreground-subtle text-md",
+                        "className": "text-foreground-subtle text-sm",
                         "data-testid": "profile-identity-email"
                       },
                       "session": "email"
@@ -227,8 +227,7 @@
                                     "status": {
                                       "target": "profile-picture-status",
                                       "message": "$t:admin.profile.picture.uploaded"
-                                    },
-                                    "refetch": "profile-identity"
+                                    }
                                   },
                                   "onError": {
                                     "type": "toast",
@@ -266,8 +265,7 @@
                                       "status": {
                                         "target": "profile-picture-status",
                                         "message": "$t:admin.profile.picture.removed"
-                                      },
-                                      "refetch": "profile-identity"
+                                      }
                                     },
                                     "onError": {
                                       "type": "toast",
@@ -962,7 +960,9 @@
                               "content": "$t:admin.profile.gdprLink",
                               "props": {
                                 "href": "/gdpr",
-                                "className": "border-border bg-background text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 inline-flex h-8 w-fit shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3",
+                                "className": "border-border bg-background text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none hover:no-underline focus-visible:no-underline focus-visible:ring-3",
+                                "data-slot": "button",
+                                "data-size": "default",
                                 "data-testid": "profile-gdpr-link"
                               }
                             }

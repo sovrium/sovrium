@@ -1,0 +1,33 @@
+# Every hour, read the shop's home page and keep what it says: its title and
+# its text, with the address it ended on and its status. It is the cheapest
+# way to know the shop is up and showing what you expect, without a browser:
+# the page's scripts never run and its links are never followed.
+#
+# Set SHOP_PAGE_URL to the shop's home page. Until it is set, each run stops
+# at its first step, as a success, and reads nothing. Once it is set, a run
+# that cannot read the page fails, so log-failure writes it to the Failures
+# page for the team.
+name: check-shop-page
+label: Every hour → check the shop page
+description: Read the shop's home page every hour and keep its title and text in the run.
+enabled: true
+trigger:
+  type: cron
+  expression: '0 * * * *'
+  timezone: Europe/Paris
+actions:
+  - name: onlyWithAPage
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SHOP_PAGE_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: readShopPage
+    type: http
+    operator: readPage
+    props:
+      url: $env.SHOP_PAGE_URL
+      timeout: 15000

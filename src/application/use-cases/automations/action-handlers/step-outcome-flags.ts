@@ -5,9 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { CallRejection } from './call-rejection'
+
 /**
- * Two ways a step reports that it did not act without failing, as fields of
- * `ActionOutcome` (`shared.ts`).
+ * Two ways a step reports that it did not act without failing, and why a
+ * failed request failed, as fields of `ActionOutcome` (`shared.ts`); and the
+ * step an action runs on behalf of, as a field of `ActionRunContext`.
  */
 
 /**
@@ -31,4 +34,42 @@ export interface StepSkip {
    * reason in its output, and the run goes on.
    */
   readonly skipped?: string
+}
+
+/** A failed request, as a script that called the action reads it. */
+export interface RequestRejection {
+  /**
+   * Set on a failed request: why, as the rejection a script catches carries it
+   * (`code`, plus `status` and `headers` when an answer arrived). Kept OFF
+   * `output`, whose `error.code` the step publishes and templates read.
+   */
+  readonly rejection?: CallRejection
+}
+
+/** A step refused because its run reached its step ceiling (`run/step-budget.ts`). */
+export interface RunCeilingReached {
+  /**
+   * Set, with `status: 'failure'`, when the step did not run because its run
+   * reached `SOVRIUM_AUTOMATION_MAX_RUN_STEPS`: the failure's text, carried up
+   * through every loop and path around it, never tolerated by
+   * `continueOnError` or `continueOnItemError`. The run ends `failure`.
+   */
+  readonly runCeiling?: string
+}
+
+/** The flags of an outcome this module declares, which `ActionOutcome` carries. */
+export interface OutcomeFlags extends StepSkip, RequestRejection, RunCeilingReached {}
+
+/** The step an action runs for: itself, or the step whose script, loop or path called it. */
+export interface StepCallSite {
+  /**
+   * The name of the top-level step that dispatched this action, when it was
+   * dispatched on a step's behalf (a script's `context.actions.*` call, a
+   * loop's or a path's action). Absent, the action is the step itself.
+   */
+  readonly callingStep?: string
+  /** The call depth of the run (0 for a run a trigger started); a request to the app's own origin adds one. */
+  readonly callDepth?: number
+  /** The record-event depth of the run (0 for a run no automation write started); a request to the app's own origin carries it. */
+  readonly recordEventDepth?: number
 }

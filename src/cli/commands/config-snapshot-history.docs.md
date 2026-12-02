@@ -1,50 +1,102 @@
 # Undo and Reset
 
-> Going back to an earlier version of an app does not require git. Under watch mode the engine keeps its own history of every config it accepted, and restoring one is a directory copy.
+> Going back to an earlier version of an app does not require git. Every Sovrium server keeps its own history of the configs it applied, and `sovrium history` lists, compares and restores them.
 
-Every edit to a config is a change you may want to take back, and the person making it may have no git, no remote and no reason to learn either. So the engine keeps the history itself.
+Every server records each config it applies, at boot and on every accepted reload. `sovrium history` lists, compares and restores those versions, with no git needed.
+
+```bash
+sovrium history
+sovrium history diff 3
+sovrium history restore 3 app.yaml --dry-run
+```
 
 ## The history directory
 
-Under `--watch`, every config Sovrium **accepts and serves** is copied whole into the data directory:
+Each version is a whole copy of the config, root file and every partial or module, in the data directory:
 
 ```text
 .sovrium/history/
-  2026-09-22T21-18-51-411Z-9d950eca6a36/
-    app.yaml
-  2026-09-22T21-18-57-301Z-942914531bb5/
+  2026-11-15T09-10-51-411Z-942914531bb5/
     app.yaml
     config/pages.yaml
+  2026-11-15T09-10-51-411Z-942914531bb5.json
 ```
 
-Each directory is one accepted config, named for the instant it was accepted and the config hash the lock file records. A snapshot holds the **whole graph** (the root config and every `$ref` partial) at the relative paths they occupy in your project, so restoring one is a directory copy rather than a merge. A restore that has to merge is a restore that can half-fail.
+The file beside it records where the version came from and the note `sovrium reload --message` gave it.
 
-Three rules decide what lands there, and each one is the feature:
+- **The boot counts**, so after one change you already have the state to go back to.
+- **Only configs that applied.** A refused save or reload records nothing.
+- **No duplicates.** Restarting an unchanged config adds nothing.
+- **Twenty are kept**, oldest dropped first. `SOVRIUM_CONFIG_HISTORY_LIMIT` sets it from `0` (records nothing, deletes nothing) to `500`. A config over 5 MiB is not recorded, and the server says so.
 
-- **The boot counts.** A snapshot is written when the watcher starts, not only on the first edit. Without it the history after one change holds exactly one entry, the state you are trying to leave, and undo has nowhere to go.
-- **Only configs that served.** A refused save writes nothing. This is a list of configs that ran, not of configs that were attempted, and an entry that never booted is an undo target that breaks the app.
-- **Twenty are kept**, oldest discarded first. `--watch` snapshots on every accepted save, so an afternoon of editing is hundreds of them; twenty is far more than the handful of steps anyone retraces by hand.
+The `.env` file is never copied, and `$env.NAME` stays a reference. A value written directly in the config is kept in every version: keep secrets in `$env`, and protect the data directory like the project.
 
-The watcher is one of two writers. The other is the config write tool described in **Your Config over MCP**, which records the state **before** its own edit, because an assistant editing a project with nothing running would otherwise have no history at all, the watcher being the only thing that ever reaches "accepted". It skips the copy when the newest entry already holds those exact bytes, so a watched project gets one entry before the edit and one after rather than three.
+:::details What else to know about the history
 
-Otherwise it is written under `--watch` only. A plain `sovrium start` with no assistant attached creates no history directory at all.
+- **The MCP write tool** records the state before its own edit, as `before-write`, so a project with nothing running still has history.
+- **Recording never stops a server.** A history it cannot write costs one warning.
+- **A `$ref` above the config's directory** is left out of the version.
+- **Reading a TypeScript config's imports** runs any Bun macro it imports, as `sovrium start` does.
+- **Disk use** is at most the limit times 5 MiB, plus restore records. Folders not named like a version are left alone, and a half-written version never shows.
+
+:::
+
+## Listing the versions
+
+```bash
+sovrium history
+```
+
+One line per version, newest first: number, UTC date, config hash, origin (`boot`, `reload`, `before-write`, `before-restore`) and note. A version from an older Sovrium lists as `unknown`. `current` marks the version matching your project's files. `--json` prints one document; its limit is read from your shell's environment, not the server's.
+
+Name a version by its list number, its config hash or a unique start of four characters or more, or its directory name. Numbers move as versions are added; hashes do not.
+
+## Comparing two versions
+
+```bash
+sovrium history diff 3        # version 3 against the newest
+sovrium history diff 3 1
+```
+
+The diff prints one block per top-level key, `-` for the older and `+` for the newer. `--json` puts them under `from`, `to` and `lines`. Secrets are masked; a changed secret reads `~<path>: a secret value changed (not shown)`. To compare your working copy, use `git diff`.
+
+A TypeScript config is compared file by file, as counts of lines removed and added, never the lines themselves.
 
 ## Restoring one
 
-There is no restore command, deliberately. Copy the snapshot's files back over the project:
-
 ```bash
-cp -R .sovrium/history/2026-09-22T21-18-51-411Z-9d950eca6a36/. .
+sovrium history restore 3 app.yaml --dry-run
+sovrium history restore 3 app.yaml
 ```
 
-The watcher sees the writes and the ordinary reload path serves the result, so undo needs no privileged code path, and a shell, a script, or a person with a file manager can all do it the same way. The config write tool's own undo is that same copy, choosing the most recent snapshot whose files differ from what is on disk.
+The restore checks the version validates with your Sovrium, then writes back only the files that differ. A `--watch` server applies it on its own; another server applies it on `sovrium reload`.
 
-Snapshots are best-effort. A history that cannot be written costs you one warning and nothing else, because a boot that failed over it would be a lost application rather than a lost convenience. A `$ref` reaching **above** the config's own directory is skipped rather than copied outside the snapshot directory, which leaves that snapshot incomplete. That is much the smaller of the two problems.
+It first records every file it replaces and names the version that undoes it. That record ignores the history limit; if it cannot be written, nothing is restored. The version you restore is never dropped to make room, and the command names each version it drops.
+
+:::details When a restore refuses or stops
+
+Nothing is written when:
+
+- **the version no longer validates**;
+- **it was recorded from another root file** than the one you name, or has no `app.ts`, `app.yaml`, `app.yml` or `app.json` at its top;
+- **it holds a link** or anything but plain files;
+- **a file to write sits under a linked folder**. The path is named; copy that file by hand, then restore again;
+- **there is no config file** in the current directory and none is named.
+
+During the write:
+
+- **One file cannot be written.** The restore stops, lists what it wrote and what it did not, and names the version that puts the project back.
+- **A file mounted on its own** is written in place. If the disk fills part way, it can be cut short: restore the version the command named.
+- **A file another account owns** is refused. Replaced files keep their permissions.
+- **Another project folder.** A version restored into a folder other than its own says so before writing.
+- **A `$ref` outside the version** is left as it is, and the command says so.
+
+:::
 
 ## In the Sovrium app
 
-The desktop app reads the same directory and turns it into one button. **Go back one version** replaces the config file in your project folder with the previous snapshot, and the app reloads. It is the same copy the command above performs, with the timestamp shown so you can see which version you are returning to. Until a second snapshot exists there is nothing to go back to, and the app says so rather than offering a button that would do nothing.
+The desktop app turns the history into one button. **Go back one version** restores the previous snapshot, with its timestamp shown, and the app reloads. With only one snapshot, the app says there is nothing to go back to.
 
-**Reset to the template** is the other direction, and it is not part of the history. It replaces your config file with a fresh copy of the template the project started from, which is recorded at scaffold time. Your data, your uploaded files and everything else in the folder are untouched; only the config file is replaced, and every change you or your assistant made to it is lost. A project that did not start from a template has nothing to reset to, and the control says that instead.
+**Reset to the template** replaces your config file with a fresh copy of the template the project started from. Your data and other files are untouched, but every change to the config is lost. A project not started from a template has nothing to reset to.
 
-Neither one reaches the operator console. The history holds no candidate configuration (every entry is a config that already booted), so it is not a version ledger, and the console stays what it is: a read-only view of operational data.
+The operator console restores nothing. It shows what each start ran in its Changelog.

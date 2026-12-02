@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { DurationProps, isValidTimezone, TimezoneProp } from './props'
 
 /**
@@ -31,7 +31,7 @@ import { DurationProps, isValidTimezone, TimezoneProp } from './props'
  * month before the day/hour components are applied.
  */
 export const DateAddActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

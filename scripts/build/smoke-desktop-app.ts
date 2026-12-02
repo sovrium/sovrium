@@ -54,7 +54,7 @@
  * Usage:
  *   bun run scripts/build/smoke-desktop-app.ts --exe "dist/Sovrium.app/Contents/MacOS/Sovrium"
  *   bun run scripts/build/smoke-desktop-app.ts --exe ./Sovrium.exe --run-dir /tmp/smoke
- *   bun run scripts/build/smoke-desktop-app.ts --exe ./sovrium-desktop --template crm
+ *   bun run scripts/build/smoke-desktop-app.ts --exe ./sovrium-desktop --template airtable
  *
  * Exit codes: 0 the bundle served, 1 it did not (with the reason on stderr).
  */

@@ -6,7 +6,6 @@
  */
 
 import { type ReactElement, Fragment, useId } from 'react'
-import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { resolveComponentStyle } from '@/presentation/design/resolve-component-classes'
 import {
@@ -17,6 +16,7 @@ import {
   namingReferenceOf,
   isComponentReferenceNode,
 } from '@/presentation/render/resolve/component-reference'
+import { useComponentInLanguage } from '../i18n/component-in-language'
 import { resolveI18nContent } from '../i18n/i18n-content-resolver'
 import {
   resolveChildTranslation,
@@ -28,6 +28,7 @@ import {
   substituteChildrenVariables,
 } from '../i18n/variable-substitution'
 import { buildComponentProps, pickAuthoredShapeFields } from '../props/component-builder'
+import { nodeMarkupAttributes } from '../props/node-markup-attributes'
 import { resolveTypeSpecificInputs } from '../props/resolve-type-specific-inputs'
 import { buildResponsiveChildrenVariants } from '../props/responsive-children-builder'
 import { buildResponsiveContentVariants } from '../props/responsive-content-builder'
@@ -37,7 +38,7 @@ import {
   extractComponentReference,
   renderComponentReferenceError,
 } from '../registry/component-reference-handler'
-import { resolveComponent } from '../registry/component-resolution'
+import { resolveUnexpandedReference } from '../registry/component-resolution'
 import { dispatchComponentType } from '../registry/component-type-dispatcher'
 import {
   componentField,
@@ -98,16 +99,16 @@ type ComponentRendererProps = {
  *
  * @param component - Component reference
  * @param props - Component renderer props
- * @returns Rendered component reference or error
+ * @returns The resolved template, its error box, or nothing for a gated one
  */
 function renderComponentReference(
   component: SimpleComponentReference | ComponentReference,
   props: ComponentRendererProps
 ): ReactElement | null {
   const { refName, vars } = extractComponentReference(component)
-  const resolved = resolveComponent(refName, props.components, vars)
-
-  if (!resolved) {
+  const resolved = resolveUnexpandedReference(refName, props.components, vars)
+  if (resolved.kind === 'withheld') return null
+  if (resolved.kind === 'missing') {
     return renderComponentReferenceError({ refName, components: props.components })
   }
 
@@ -185,16 +186,16 @@ function applyVariableSubstitution(
   })
 }
 
-/** Add `data-component-type`, and the `data-sovrium-id` a page export wrote on the node. */
+/** Add `data-component-type`, and the node's own marks (`nodeMarkupAttributes`). */
 function addComponentTypeAttribute(
   elementProps: Record<string, unknown>,
   type: string,
-  exportNodeId: string | undefined
+  nodeMarks: Readonly<Record<string, string>>
 ): Record<string, unknown> {
   return {
     ...elementProps,
     'data-component-type': type,
-    ...(exportNodeId !== undefined && { 'data-sovrium-id': exportNodeId }),
+    ...nodeMarks,
   }
 }
 
@@ -313,14 +314,8 @@ function buildResponsiveChildren(
 }
 
 /**
- * Renders direct component (non-reference)
- *
- * This is a React component (not a helper function) because it uses the useId hook.
- * React components must start with an uppercase letter.
- *
- * @param component - Direct component
- * @param props - Component renderer props
- * @returns Rendered component
+ * Renders a direct component (non-reference): a React component rather than a
+ * helper because it calls hooks (`useId`, and its language's entry).
  */
 function RenderDirectComponent({
   component,
@@ -329,12 +324,14 @@ function RenderDirectComponent({
   component: Component
   props: ComponentRendererProps
 }): ReactElement | null {
-  // Page variables, then the `$t:` tokens of the component's own fields (see
-  // `resolveComponentTranslationTokens`), then a field's control id (`field-control-id.ts`).
+  // Its language's entry (`component-in-language.ts`: hidden, or props replaced), page variables,
+  // the `$t:` tokens of its own fields, then a field's control id (`field-control-id.ts`).
   const uniqueId = useId()
+  const localized = useComponentInLanguage(component, props.currentLang, props.languages)
+  if (localized === undefined) return null
   const substitutedComponent = withFieldControlId(
     resolveComponentTranslationTokens(
-      applyVariableSubstitution(component, props.pageVars),
+      applyVariableSubstitution(localized, props.pageVars),
       props.currentLang,
       props.languages
     ),
@@ -405,12 +402,12 @@ function RenderDirectComponent({
     elementPropsWithSpacing: interactionElementPropsWithSpacing,
   })
 
-  const exportNodeId = exportNodeIdOf(component) // only a page export's own copy carries one
-  const baseElementPropsWithType = addComponentTypeAttribute(finalElementProps, type, exportNodeId)
+  const nodeMarks = nodeMarkupAttributes(component) // its export id, and the medium it shows on
+  const baseElementPropsWithType = addComponentTypeAttribute(finalElementProps, type, nodeMarks)
   const finalElementPropsWithSpacingAndType = addComponentTypeAttribute(
     finalElementPropsWithSpacing,
     type,
-    exportNodeId
+    nodeMarks
   )
 
   // Inject island-specific props for data-table / kanban sections. These

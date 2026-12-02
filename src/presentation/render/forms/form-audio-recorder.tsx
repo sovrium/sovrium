@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 
 /**
  * Server-rendered half of the `recordAudio` recorder on an attachment field.
@@ -44,6 +47,7 @@ export function AudioRecorderControls({
       data-max-duration-seconds={String(maxSeconds)}
     >
       <button
+        {...buttonSlotAttributes('sm')}
         type="button"
         className={`form-audio-record ${RECORD_BUTTON_CLASSES}`}
         data-testid={`record-audio-${fieldName}`}

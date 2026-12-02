@@ -42,13 +42,19 @@
  * @see src/domain/models/api/admin/organisation/graph.ts (the wire contract)
  */
 
+import { pageAddress, pageLabel } from '@/application/use-cases/admin/organisation-graph-page-names'
 import {
   isOpenToEveryone,
   requiresOnlyASession,
 } from '@/domain/models/app/auth/permission-evaluation'
+import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { normalizeCurrentUserRef } from '@/domain/models/app/pages/current-user-ref'
+import { isPredicateGroup } from '@/domain/models/app/tables/row-level-evaluator-service'
+import { tableLabelPlural } from '@/domain/models/app/tables/table-display-name-service'
 import type { DirectoryUserRow } from '@/application/ports/repositories/tables/users-directory-repository'
 import type { App } from '@/domain/models/app'
 import type { PermissionValue } from '@/domain/models/app/auth/permissions'
+import type { RowLevelWhen } from '@/domain/models/app/tables/row-level-permissions'
 
 // ─── Identity ───────────────────────────────────────────────────────────────
 
@@ -169,11 +175,26 @@ interface OperationGrant {
 export interface ResourceTarget {
   readonly nodeId: string
   readonly label: string
+  /** One short line under the label (a page's address); absent when there is nothing to add. */
+  readonly detail?: string
   readonly kind: 'table' | 'page' | 'form' | 'bucket'
   readonly family: 'tables' | 'pages' | 'forms' | 'buckets'
   readonly grants: readonly OperationGrant[]
   /** Whether an exposure on this resource is a DATA exposure worth reporting. */
   readonly carriesData: boolean
+  /**
+   * Whether the read row rule narrows the rows it admits to the signed-in
+   * person, so each reader is kept to rows of her own (a table only). An open
+   * read narrowed this way is not reported as open to every account.
+   */
+  readonly readsOwnRowsOnly?: boolean
+  /**
+   * The roles the read row rule does not narrow (`read.exemptRoles`) that do
+   * not already read every row, in config order (a table only). Set only when
+   * the condition itself narrows: each listed role reads every row, so the
+   * read is reported again, naming them.
+   */
+  readonly readExemptRoles?: readonly string[]
 }
 
 // ─── Config projection ──────────────────────────────────────────────────────
@@ -185,14 +206,98 @@ type AppBucket = NonNullable<App['buckets']>[number]
 export type AppAgent = NonNullable<App['agents']>[number]
 export type AppAutomation = NonNullable<App['automations']>[number]
 
-const tableTarget = (table: AppTable): ResourceTarget => {
+/**
+ * The operators whose comparison with the caller admits only rows tied to her.
+ * A list, never a deny-list: `neq` and any operator added later read as not
+ * narrowing until someone decides otherwise.
+ */
+const NARROWING_OPERATORS: ReadonlySet<string> = new Set(['eq', 'in', 'contains'])
+
+/**
+ * Whether one compared value identifies a single person: `$currentUser.id`,
+ * `$currentUser.email` or `$currentUser.assignments.<table>[.<role>]`, in
+ * either spelling. An assignment counts because it is a grant naming the
+ * person, which nobody else holds by being signed in. `role`,
+ * `isUnrestricted` and `attributes.<name>` are values many accounts share, and
+ * a spelling the engine does not resolve identifies nobody.
+ */
+const identifiesOnePerson = (value: unknown): boolean => {
+  const path = normalizeCurrentUserRef(value)?.path
+  if (path === undefined) return false
+  if (path.kind === 'assignment') return true
+  return path.kind === 'scalar' && (path.name === 'id' || path.name === 'email')
+}
+
+/**
+ * `true` when a row rule ties every row it admits to the caller, so a read it
+ * guards is not open to every account:
+ * - a comparison (`eq`, `in`, `contains`) narrows when its value identifies
+ *   the caller ({@link identifiesOnePerson}); a list narrows only when every
+ *   entry does, since a literal entry admits the rows it names to everyone.
+ *   `neq` never narrows: it admits every row but the caller's;
+ * - an `and` group (the default) narrows when at least one condition does;
+ * - an `or` group narrows only when every condition does;
+ * - an empty group narrows nothing, and nested groups follow the same rules.
+ *
+ * Not `rowRuleNamesCurrentUser`, which answers "can this rule be judged
+ * without a session", where any mention is the safe answer. Whether the
+ * compared field is the right one is not judged: the engine cannot know.
+ */
+export const rowRuleNarrowsToCurrentUser = (when: RowLevelWhen): boolean => {
+  if (isPredicateGroup(when)) {
+    if (when.conditions.length === 0) return false
+    if (when.logic === 'or') return when.conditions.every(rowRuleNarrowsToCurrentUser)
+    // Any other spelling of `logic` is a shape this walk does not know, and an
+    // unknown shape never reads as narrowed: a false all clear is the costly side.
+    if (when.logic !== undefined && when.logic !== 'and') return false
+    return when.conditions.some(rowRuleNarrowsToCurrentUser)
+  }
+  if (!NARROWING_OPERATORS.has(when.operator)) return false
+  const entries: readonly unknown[] = Array.isArray(when.value) ? when.value : [when.value]
+  return entries.length > 0 && entries.every(identifiesOnePerson)
+}
+
+/** Whether a table's read row rule narrows the rows it admits to the caller. */
+const readRuleNarrowsToCurrentUser = (table: AppTable): boolean => {
+  const when = table.rowLevelPermissions?.read?.when
+  return when !== undefined && rowRuleNarrowsToCurrentUser(when)
+}
+
+/**
+ * The read rule's exempt roles that reopen the read: an admin-equivalent role
+ * reads every row whether listed or not, so listing it changes nothing.
+ */
+const readExemptRolesOf = (table: AppTable, app: App): readonly string[] =>
+  (table.rowLevelPermissions?.read?.exemptRoles ?? []).filter(
+    (role) => !isAdminEquivalent(role, app)
+  )
+
+/**
+ * Whether a table's read keeps each reader to her own rows. Only a rule that
+ * ties every row it admits to the caller counts, and only when no exempt role
+ * reads every row past it; which field it compares is not judged (the rule
+ * stays listed as an exception).
+ */
+const ownRowsVerdict = (
+  table: AppTable,
+  app: App
+): Pick<ResourceTarget, 'readsOwnRowsOnly' | 'readExemptRoles'> => {
+  if (!readRuleNarrowsToCurrentUser(table)) return { readsOwnRowsOnly: false }
+  const exempt = readExemptRolesOf(table, app)
+  return exempt.length === 0
+    ? { readsOwnRowsOnly: true }
+    : { readsOwnRowsOnly: false, readExemptRoles: exempt }
+}
+
+const tableTarget = (table: AppTable, app: App): ResourceTarget => {
   // Destructured rather than read as `table.permissions.delete`: the Drizzle
   // lint rule that guards against an unfiltered `DELETE` matches any `.delete`
   // member access, and a permission key is not a query.
   const { read, create, update, delete: remove } = table.permissions ?? {}
   return {
     nodeId: tableNodeId(table.name),
-    label: table.name,
+    // The name its readers know the table by; the node id keeps the address.
+    label: tableLabelPlural(table),
     kind: 'table',
     family: 'tables',
     grants: [
@@ -202,6 +307,7 @@ const tableTarget = (table: AppTable): ResourceTarget => {
       { op: 'D', permission: remove },
     ],
     carriesData: true,
+    ...ownRowsVerdict(table, app),
   }
 }
 
@@ -223,9 +329,11 @@ const pagePermission = (page: AppPage): PermissionValue => {
   return typeof access === 'object' && 'require' in access ? access.require : access
 }
 
-const pageTarget = (page: AppPage): ResourceTarget => ({
+const pageTarget = (page: AppPage, app: App): ResourceTarget => ({
   nodeId: `page:${page.name}`,
-  label: page.name,
+  label: pageLabel(page, app),
+  // The page's address, beneath its title: what an operator types to reach it.
+  ...pageAddress(page, app),
   kind: 'page',
   family: 'pages',
   grants: [{ op: 'R', permission: pagePermission(page) }],
@@ -270,8 +378,8 @@ const bucketTarget = (bucket: AppBucket): ResourceTarget => {
 }
 
 export const resourceTargets = (app: App): readonly ResourceTarget[] => [
-  ...(app.tables ?? []).map(tableTarget),
-  ...(app.pages ?? []).map(pageTarget),
+  ...(app.tables ?? []).map((table) => tableTarget(table, app)),
+  ...(app.pages ?? []).map((page) => pageTarget(page, app)),
   ...(app.forms ?? []).map(formTarget),
   ...(app.buckets ?? []).map(bucketTarget),
 ]

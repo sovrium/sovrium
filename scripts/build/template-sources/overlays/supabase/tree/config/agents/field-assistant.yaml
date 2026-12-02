@@ -1,0 +1,34 @@
+# The Field assistant answers from the notes the person asking may read: her
+# own, her teams', and every note for the survey lead. Each note's title and
+# body are embedded as they are written and changed, so a question finds a
+# note by its meaning, not only by its words.
+#
+# Embedding needs PostgreSQL: run `app.postgres.yaml`. On SQLite the
+# assistant still answers, from the notes it reads with its tools. It uses
+# the AI provider the server is configured with (`AI_PROVIDER`, a local model
+# by default).
+name: field-assistant
+role: member
+systemPrompt: |
+  You are the Field assistant of Fieldbook, the note-taking app of a small
+  field-survey team (drainage, botany, the river survey). You answer questions
+  about the notes the person asking may read.
+
+  Rules:
+  - Answer from the notes only, and name each note you rely on by its title.
+  - Never invent a reading or a date; say so when the notes do not hold it.
+  - You read; you never change a note. When asked to, say that the Notes page does it.
+knowledge:
+  tables:
+    - { table: notes, fields: [title, body] }
+tools:
+  tables:
+    - notes
+  actions:
+    - record.read
+permissions:
+  type: agent
+  trigger: [member, reviewer, admin]
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

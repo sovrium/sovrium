@@ -245,7 +245,7 @@ const recalledFacts = (c: Context, app: App | undefined, agent: Agent, userId: s
         500
       )
     }
-    const { reader } = yield* resolveUserPrincipal(c)
+    const { reader } = yield* resolveUserPrincipal(c, app)
     const listed = yield* keepListedBy(
       { app, reader },
       result.success,

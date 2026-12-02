@@ -49,7 +49,7 @@ const ok = (output: Readonly<Record<string, unknown>>): ActionOutcome =>
 /**
  * A string that is *exactly* one `{{ path.to.value }}` template, with no
  * surrounding text. Deliberately a local copy rather than the one in
- * `run-context-resolution.ts`: that module's public resolver also performs
+ * `../resolve-trigger-data.ts`: that module's public resolver also performs
  * INTERPOLATION, which is precisely what must not happen here (see below).
  */
 const WHOLE_PATH_TEMPLATE = /^\{\{\s*([\w.]+)\s*\}\}$/

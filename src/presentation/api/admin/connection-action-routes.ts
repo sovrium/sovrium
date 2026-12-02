@@ -69,6 +69,7 @@ import { requireSession, notFound } from '@/presentation/api/runtime/auth-helper
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { actionError } from './connection-action-errors'
+import { consumeCallbackState } from './connection-callback-state'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -271,43 +272,6 @@ const parseCallbackInputs = (c: Context): CallbackInputs | { readonly response: 
   }
   return { name, code, state }
 }
-
-/**
- * Consume + validate the callback state (CSRF / replay protection) and bind it
- * to the original operator. Returns the matched entry or a Response (400 for a
- * forged/mismatched/replayed state — refused BEFORE any /token POST).
- */
-const consumeCallbackState = (c: Context, inputs: CallbackInputs, userId: string) =>
-  Effect.gen(function* () {
-    const store = yield* OAuthStateStore
-    const consume = yield* Effect.result(
-      store
-        .consume(inputs.state)
-        .pipe(
-          Effect.mapError(
-            (cause) => new AdminConnectionActionError({ operation: 'state.consume', cause })
-          )
-        )
-    )
-    if (consume._tag === 'Failure') {
-      logError(
-        '[admin] connection callback state consume failed',
-        consume.failure,
-        requestLogAttributes(c)
-      )
-      return { response: actionError(c, 500, 'state_consume_failed') }
-    }
-    const entry = consume.success
-    // Unknown/expired state OR a state issued for a different connection → 400.
-    if (entry === undefined || entry.connectionName !== inputs.name) {
-      return { response: actionError(c, 400, 'invalid_state_or_mismatch') }
-    }
-    // Defense-in-depth: bind the state to the operator who issued it.
-    if (entry.userId !== userId) {
-      return { response: actionError(c, 400, 'state_user_mismatch') }
-    }
-    return entry
-  })
 
 /**
  * Validate the callback's state then resolve the config props + the runtime

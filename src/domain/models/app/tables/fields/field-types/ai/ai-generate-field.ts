@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { BaseFieldSchema } from '../base-field'
+import { AiReviewSchema } from './ai-review'
 
 /**
  * AI Generate Field
@@ -72,18 +73,6 @@ export const AiGenerateFieldSchema = BaseFieldSchema.pipe(
         })
       )
     ),
-    model: Schema.optional(
-      Schema.String.pipe(
-        Schema.annotate({
-          description: 'AI model override (e.g., gpt-4o, claude-sonnet)',
-        }),
-        Schema.check(
-          Schema.isMinLength(1, {
-            message: 'AI field model override must be a non-empty string',
-          })
-        )
-      )
-    ),
     temperature: Schema.optional(
       Schema.Finite.pipe(
         Schema.annotate({
@@ -108,6 +97,7 @@ export const AiGenerateFieldSchema = BaseFieldSchema.pipe(
         })
       )
     ),
+    review: Schema.optional(AiReviewSchema),
   }),
   Schema.check(
     Schema.makeFilter(

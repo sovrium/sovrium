@@ -17,11 +17,7 @@
 
 import { join, resolve } from 'node:path'
 import { Cause, Effect, Exit, Fiber, Option } from 'effect'
-import {
-  restoreBackup,
-  type RestoreRequest,
-  type RestoreSummary,
-} from '@/application/use-cases/server/restore-programs'
+import { restoreBackup } from '@/application/use-cases/server/restore-programs'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
@@ -31,6 +27,7 @@ import { readDatabaseSource, readStorageConfig } from '../runtime/install-source
 import { getCurrentVersion } from './update'
 import type { BackupIoError } from '@/application/ports/services/backup-workspace'
 import type { RestoreRefusal } from '@/application/use-cases/server/restore-refusal'
+import type { RestoreRequest, RestoreSummary } from '@/application/use-cases/server/restore-summary'
 
 /** Everything `sovrium restore` reads from the command line. */
 export interface RestoreCommandOptions {
@@ -73,6 +70,17 @@ const formatReport = (summary: RestoreSummary, projectDirectory: string) =>
     summary.manifest.storage.provider === 'local'
       ? `Storage: ${inflect(summary.storageFiles, 'file')} (${summary.storageLocation})`
       : `Storage: ${summary.manifest.storage.provider}, ${inflect(summary.manifest.storage.files, 'file')} listed, not in the backup`,
+    // Counted, never named: their keys carry the uploaders' file names.
+    ...(summary.storageFilesLeft > 0
+      ? [
+          `Left in the backup: ${inflect(summary.storageFilesLeft, 'file')} (owed a delete or still being uploaded)`,
+        ]
+      : []),
+    ...(summary.storageFilesUndescribed > 0
+      ? [
+          `Left in the backup: ${inflect(summary.storageFilesUndescribed, 'file')} (described by no file record)`,
+        ]
+      : []),
     `Checksums: ${summary.verified} of ${summary.verified} verified`,
   ]
     .map((line, index) => (index < 2 ? line : `${CLI_INDENT}${line}`))

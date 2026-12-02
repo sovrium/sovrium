@@ -1,0 +1,71 @@
+# The safety checks newcomers send before a woodworking session, newest
+# first, with the score the server gave each. An organiser opens a check,
+# notes what to go over at the bench, and ticks Reviewed. Times left counts
+# how often she left the full screen while answering: a prompt for a word at
+# the bench, never a verdict.
+name: safety-checks
+path: /safety-checks
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Safety checks · Riverside Makers
+  description: The safety checks newcomers sent, their scores, and which are reviewed.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Safety checks
+              - type: link
+                props:
+                  href: /forms/safety-check
+                  target: _blank
+                  className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: Open the check
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: safety_checks
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: email, label: Email }
+                  - { field: safety_goggles, label: Goggles }
+                  - { field: safety_unplug, label: Unplug the saw }
+                  - { field: score, label: Score, align: right }
+                  - { field: times_left, label: Times left, align: right }
+                  - { field: reviewed, label: Reviewed, editable: true }
+                  - { field: submitted, label: Submitted }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: safety_checks-record
+                emptyMessage: No safety checks yet.
+                emptyDescription: Send newcomers the check at /forms/safety-check before their first woodworking session.
+              - type: sheet
+                title: $record.full_name
+                id: safety_checks-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: safety_checks

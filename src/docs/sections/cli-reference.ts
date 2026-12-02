@@ -6,6 +6,8 @@
  */
 
 import changelogBody from '@/cli/commands/changelog.docs.md' with { type: 'file' }
+import cliDesignSystemBody from '@/cli/commands/cli-design-system.docs.md' with { type: 'file' }
+import cliValidateNoticesBody from '@/cli/commands/cli-validate-notices.docs.md' with { type: 'file' }
 import cliValidateBody from '@/cli/commands/cli-validate.docs.md' with { type: 'file' }
 import clientBody from '@/cli/commands/client.docs.md' with { type: 'file' }
 import docsBody from '@/cli/commands/docs.docs.md' with { type: 'file' }
@@ -94,17 +96,15 @@ export const cliTools = defineSection({
       slug: 'cli-validate',
       title: 'Validation & Schema Generation',
       description:
-        'Check a config without starting anything, read its --json report, emit the JSON Schema that describes every config, and export the design system for an agent.',
+        'Check a config without starting anything, read its --json report, and emit the JSON Schema that describes every config.',
       keywords: [
         'sovrium validate',
         'sovrium validate --json',
         'machine-readable validation',
         'sovrium schema',
-        'sovrium design-system',
         'validateConfig',
         'JSON Schema',
         'config validation',
-        'DTCG',
       ],
       order: 1480,
       sidebarLabel: 'Validation & Schema',
@@ -113,9 +113,47 @@ export const cliTools = defineSection({
       stories: [
         'US-CLI-CONFIG-VALIDATION',
         'US-CLI-CONFIG-VALIDATION-REPORT',
-        'US-CLI-DESIGN-SYSTEM',
         'US-CLI-STARTING-SERVER-CONFIG-SOURCES',
       ],
+    }),
+    defineArticle({
+      slug: 'cli-validate-notices',
+      title: 'Validation Notices & Warnings',
+      description:
+        'The non-fatal notices and warnings sovrium validate, start and build print about a valid config, and what to change for each.',
+      keywords: [
+        'notice',
+        'warning',
+        'field-id-implicit',
+        'engine-key-unprefixed',
+        'engine-key-retired',
+        'deprecated key',
+        '$currentUser',
+      ],
+      order: 1481,
+      sidebarLabel: 'Validation Notices',
+      body: cliValidateNoticesBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'cli-design-system',
+      title: 'Exporting the Design System',
+      description:
+        'Export the app design as an agent brief, a DESIGN.md, DTCG tokens or a portable bundle with sovrium design-system, and import tokens back.',
+      keywords: [
+        'sovrium design-system',
+        'DESIGN.md',
+        'DTCG',
+        'design tokens',
+        '--format bundle',
+        'design-system import',
+      ],
+      order: 1482,
+      sidebarLabel: 'Design System Export',
+      body: cliDesignSystemBody,
+      documents: [],
+      stories: ['US-CLI-DESIGN-SYSTEM'],
     }),
     defineArticle({
       slug: 'docs',

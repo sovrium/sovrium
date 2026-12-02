@@ -2,9 +2,7 @@
 
 > A credential a script can hold: minted by a signed-in user, presented in one header, and carrying that user's role live.
 
-A session cookie suits a browser and nothing else. When a script, a CI job or a service has to call your instance, it needs a credential it can hold.
-
-Keys are off by default. One boolean turns them on.
+An API key lets a script, a CI job or a service call your app as the user who minted it. Keys are off until you turn them on.
 
 ```yaml
 auth:
@@ -13,77 +11,94 @@ auth:
   apiKeys: true
 ```
 
-`apiKeys` mounts the key endpoints and makes `x-api-key` a valid credential on every auth-gated route. When it is absent (the default), the surface does not acknowledge its own existence: the endpoints answer **404**, and an `x-api-key` header is ignored.
+Without `apiKeys`, the key endpoints answer `404` and an `x-api-key` header is ignored.
 
-## Authenticating with a key
+## Calling the API with a key
+
+Send the key in the `x-api-key` header.
 
 ```bash
 curl -H "x-api-key: $SOVRIUM_API_KEY" \
   http://localhost:3000/api/tables/notes/records
 ```
 
-**`Authorization: Bearer` authenticates nothing.** Exactly two credential forms are accepted: the session cookie and `x-api-key`. A valid key presented as a bearer token resolves no session and answers `401`. This is a deliberate contract, so a long-lived credential travels on exactly one audited path rather than two. When a request that should work answers `401`, check the header name first.
+**`Authorization: Bearer` authenticates nothing.** A key sent as a bearer token answers `401`.
 
 ## Minting, listing and revoking
 
-Four endpoints, each scoped to the calling session: a user manages **their own** keys and nobody else's. They need the person signed in; a key can only revoke itself (see below).
+A signed-in user manages their own keys, and nobody else's.
 
-| Method | Path                       | Body or query             | Does                                             |
-| ------ | -------------------------- | ------------------------- | ------------------------------------------------ |
-| `POST` | `/api/auth/api-key/create` | `{ "name": "CI deploy" }` | Mints a key; the response carries the value once |
-| `GET`  | `/api/auth/api-key/list`   | —                         | Lists the caller's keys, metadata only           |
-| `GET`  | `/api/auth/api-key/get`    | `?id=<keyId>`             | Reads one of the caller's keys back by id        |
-| `POST` | `/api/auth/api-key/delete` | `{ "keyId": "<keyId>" }`  | Revokes a key                                    |
+```bash
+curl -X POST http://localhost:3000/api/auth/api-key/create \
+  -H "Cookie: $SESSION" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "CI deploy", "expiresIn": 2592000 }'
+```
 
-### Shown once, then never again
+| Method | Path                       | Body or query             | Does                                         |
+| ------ | -------------------------- | ------------------------- | -------------------------------------------- |
+| `POST` | `/api/auth/api-key/create` | `{ "name": "CI deploy" }` | Mints a key; the answer shows its value once |
+| `GET`  | `/api/auth/api-key/list`   | `?includeRevoked=true`    | Lists the caller's keys, without values      |
+| `GET`  | `/api/auth/api-key/get`    | `?id=<keyId>`             | Reads one key by id                          |
+| `POST` | `/api/auth/api-key/delete` | `{ "keyId": "<keyId>" }`  | Revokes a key at once                        |
 
-Only the create response carries the plaintext value. Listing and reading describe a key (id, name, timestamps) but never re-issue it under any field name, **because the server does not have it**: the stored column holds a digest, not the credential.
+The value is shown once. If you lose it, revoke the key and mint another.
 
-Somebody who can read your database still cannot authenticate with what they find there. Lose the value and the remedy is to revoke and mint a new one.
+A key expires after a year, or after `expiresIn` seconds (`86400` to `31536000`).
 
-Revocation is a **deletion** rather than a flag: the row is removed, and the identical request that succeeded a moment earlier answers `401`.
+:::details When a key stops working
 
-Give each key the name of the job that will carry it. Names are how you tell, six months later, which key belongs to the CI pipeline and which to the reporting script you decommissioned.
+- A revoked key answers `401`. So does an expired one: mint the replacement before the year is out.
+- For 30 days after a key stops working, `GET /api/auth/api-key/list?includeRevoked=true` lists it under `revokedApiKeys`. Each entry shows how many requests have presented it since, and when the last one did. A key that never existed records nothing.
+- A password reset revokes every key of the account.
+- Turning on two-step verification revokes every key of the account.
+- A ban stops the user's keys at once. Lifting the ban restores them.
+- Each new key sends the account an email naming it, never its value.
+- A key minted by an older version that set no expiry keeps none until revoked.
 
-## What a key is allowed to do
+:::
 
-A key carries the role of the user who minted it, **resolved live on every request** rather than frozen at creation.
+## What a key can do
 
-- A member's key does exactly what that member can do, and never more.
-- Promote or demote the owner and their existing keys follow immediately. Demoting somebody narrows every key they hold without invalidating any of them.
-- A caller cannot widen their own key: supplying a permissions payload to the create endpoint does not produce an escalated key, because the grant is a function of who asked rather than of what they asked for.
+A key acts with its owner's current role. Promote or demote the owner and their keys follow at once.
 
-That is why a key needs no permission configuration of its own. It is a second way to present an identity you already have, not a new identity.
+## Narrowing a key
 
-A key is for your data, not for the account it belongs to. On the auth endpoints under `/api/auth/*`, a request authenticated by a key may do exactly two things: ask whose key it is (`GET /api/auth/get-session`), and revoke **itself** (`POST /api/auth/api-key/delete` with its own id, which `sovrium login --logout` sends). Every other auth endpoint answers a keyed request `404`, whoever owns the key, an administrator included, and changes nothing. That covers account management under `/api/auth/admin/*` (the user list, roles, bans, impersonation, invitations), every change to the organisation and its groups, and the owner's own account: a key cannot mint another key, list or revoke the owner's other keys, add a passkey, turn two-step verification on or off, change the profile, the address or the notification preferences, link or unlink a sign-in provider, end sessions, or ask for the account to be deleted. Those acts need the person signed in, so a leaked key can read and write what its owner can, but never promote an account, take one over, give itself a way back in, or remove the account. An administrator's key can still set an account's groups through `PUT /api/admin/users/:userId/groups`.
+Give a key a `scope` when you mint it, to let it do less than its owner.
 
-### What ends a key besides revoking it
+```bash
+curl -X POST http://localhost:3000/api/auth/api-key/create \
+  -H "Cookie: $SESSION" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Claude Desktop", "scope": { "access": "read", "surfaces": ["mcp"] } }'
+```
 
-A key outlives the session it was minted from, so the acts that shut out whoever else holds an account end its keys too:
+`access: "read"` reads what the owner reads and changes nothing. `surfaces` lists where the key works: `api`, `mcp`, or both (the default). The create, list and get answers show each key's `scope`, defaults written out.
 
-- **A password reset** revokes every API key of the account, on top of ending every session.
-- **Turning on two-step verification** revokes every API key of the account and ends every session but the one that turned it on.
+:::details What a narrowed key is refused
 
-A job that relied on a revoked key needs a new one, minted by the owner once signed in again.
+- A read key's change is answered as for a reader whose role cannot write, and nothing is stored. That holds for records, files, automations and every other route. Over MCP it is offered only the tools that read.
+- A webhook or a function endpoint starts a run on every method, so a read key is refused there even by `GET`.
+- A read key can see who is on a page, but never shows its owner there as present.
+- A key used outside its surfaces counts as no credential. An API route that needs a sign-in answers `401`, and a page answers it as a visitor. Every key can still read its own session and revoke itself.
+- A session cookie sent beside a key does not make the request its owner's own. Making an invite link or deciding an access request still needs her sign-in.
+- A scope never grants more than the owner's role, and cannot be changed. Mint another key and revoke the first.
+- An unknown `access`, an empty or unknown `surfaces` answers `400`, and no key is minted.
 
-### The owner is told when a key is added
+:::
 
-Every time a key is added to an account (minted on the account page, through the endpoint, or redeemed by the CLI's sign-in), the account's address receives an email naming the key and saying what to do if it was not them. The email never carries the key's value. It is sent through the instance's mail settings, like the other account emails.
+To limit a job to some tables only, mint its key from an account made for that job, holding the lowest role that works. Never mint it from an admin account.
 
-### A ban suspends a key; lifting it restores them
+:::details What a key is refused on the auth endpoints
 
-Banning a user stops their keys authenticating immediately, on every route. The key rows survive untouched, so lifting the ban restores the same keys. That matters because a temporary ban clears on its own once it expires, and destroying the credentials would make that expiry meaningless.
+- Under `/api/auth/*`, a key may only read whose key it is (`GET /api/auth/get-session`) and revoke itself (`sovrium login --logout` does this).
+- Every other auth endpoint answers a keyed request `404` and changes nothing, an admin's key included.
+- So a key cannot mint keys, list or revoke the owner's other keys, manage users, roles, bans or invitations, change the organisation, add a passkey, toggle two-step verification, edit the profile, link a provider, end sessions or delete the account. Sign in for those.
+- An admin's key can still set an account's groups with `PUT /api/admin/users/:userId/groups`.
 
-A key expires one year after it is minted. To give it a shorter life, send `expiresIn` with the create request, in seconds, between one day (`86400`) and one year (`31536000`); a year is the longest a key can live. An expired key answers `401` like a revoked one, so a job that needs a key for longer mints its replacement before the year is out. A key minted by a version that set no expiry keeps none until you revoke it. Treat a key as you would a password: store it in a secret manager and revoke it when the job ends. A key cannot be scoped: it always carries its owner's full, live role. To limit what a job can do, mint its key from a dedicated account created for that job, holding the lowest role that does it, never from an admin account.
+:::
 
-## Not the same thing as a connection
+## Related reading
 
-Two features involve something called an API key, and they point in opposite directions.
-
-|                      | API keys (this page)                    | Connections                                |
-| -------------------- | --------------------------------------- | ------------------------------------------ |
-| Direction            | **Inbound**: credentials Sovrium issues | **Outbound**: credentials Sovrium presents |
-| Who is authenticated | A caller, to your instance              | Your instance, to a third-party service    |
-| Declared in          | `auth.apiKeys`                          | the `connections` block                    |
-
-Turning one on says nothing about the other.
+- **Connections**: the outbound credentials your app presents to other services.
+- **Sessions**: signing in from a browser.

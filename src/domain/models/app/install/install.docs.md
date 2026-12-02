@@ -2,26 +2,43 @@
 
 > Let members install your app on a phone's home screen, with a web app manifest generated from the app and, if you want one, an offline shell.
 
-Declare `install` and Sovrium serves `/manifest.webmanifest`, built from your app rather than written by hand, so it never drifts from it: the name is your `displayName` (else `name`), the description your `description`, the icons the 192 and 512 pixel entries of the home page's favicon set (an SVG icon is accepted), the start address and scope `/`, and the theme colour your design's primary colour. Every page links it, and a phone's browser then offers to install the app and opens it without the address bar. An app that declares no favicon on any page lists the engine's neutral default icon, the 32 pixel `/favicon.ico` it serves; a favicon set with none of those icons gives an empty icon list. A page whose own favicon set links a hand-written manifest keeps that one. A static build (`sovrium build`) writes the same manifest into its output, and with `offline: true` the worker and its offline page too.
+Declare `install` and a phone's browser offers to install your app on its home screen. It then opens without the address bar.
 
 ```yaml
 displayName: Riverside Studio
 install:
   shortName: Studio
   display: standalone
-  offline: true
+  offline: true # adds an offline page
 ```
 
-## Configuration
+Sovrium serves `/manifest.webmanifest`, built from your app, and links it from every page:
+
+- the name is your `displayName`, else `name`, and the description your `description`;
+- the icons are the 192 and 512 pixel entries of the home page's favicon set (SVG accepted);
+- the start address and scope are `/`;
+- the theme colour is your design's `primary`.
+
+`sovrium build` writes the same manifest into a static build, and the offline files too.
 
 <!-- sovrium:options InstallSchema -->
 
+:::details When the manifest's icons are not yours
+
+- With no favicon on any page, the manifest lists the engine's default `/favicon.ico`.
+- A favicon set with no 192 or 512 pixel entry gives an empty icon list. Add those sizes.
+- A page whose own favicon set links a hand-written manifest keeps that one.
+
+:::
+
 ## The offline shell
 
-`offline: true` also registers a service worker at `/service-worker.js`, over the whole site. It caches the app's built scripts and styles and one offline page, and nothing else. When the network is gone, the installed app opens that page, which says it is offline, instead of the browser's error page.
+`offline: true` registers a service worker at `/service-worker.js`. It caches the app's scripts, styles and one offline page, so the installed app opens that page instead of the browser's error when the network is gone.
 
-It never caches an answer from `/api/`, a page's HTML, `/_admin` or the sign-in routes: nothing a signed-in member saw stays on a shared device, and deleting an account is not undone by a cache. Its cache is named after the Sovrium release serving the app and your app's `version` (`sovrium-shell-0.41.0+1.4.0`, or `sovrium-shell-0.41.0` when the app declares no `version`). Changing `version` replaces the cached assets on the next visit, and so does upgrading Sovrium alone: the next visit deletes the previous cache, so an asset copy an earlier release cached is never served offline. You do not need to declare a `version` for an engine upgrade to start from a clean cache.
+It never caches `/api/` answers, page HTML, `/_admin` or the sign-in routes, so nothing a member saw stays on a shared device. The cache is named after the Sovrium release and your app's `version` (`sovrium-shell-0.41.0+1.4.0`), and a change to either replaces it on the next visit.
 
-Turning `offline` off while keeping `install` unregisters the worker on the next visit and deletes its cache. Removing `install` entirely does not: the pages then carry no install tag at all, so a worker already registered on a reader's device stays in place. To retire the offline shell, turn `offline` off and keep `install` for at least one release.
+:::details Retiring the offline shell
 
-No page can take these addresses: a page path holds no `.`, so even a catch-all page never answers `/manifest.webmanifest` or `/service-worker.js`. Without `install`, neither is served and no page links a manifest.
+Turn `offline` off and keep `install` for at least one release: the next visit unregisters the worker and deletes its cache. Removing `install` outright leaves an already registered worker on readers' devices.
+
+:::

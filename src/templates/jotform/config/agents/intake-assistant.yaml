@@ -1,0 +1,27 @@
+# The team's assistant over the intakes, on /assistant: "how many intakes wait
+# for review?", "which sports injuries came in this week?". It reads the
+# intakes with a practitioner's rights and changes nothing. Only the admin
+# and the practitioners may use it (the front desk does not read clinical
+# answers), and nobody without a provider: set AI_PROVIDER first.
+name: intake-assistant
+role: member
+systemPrompt: |
+  You are the intake assistant of Brightwell Clinic, a physiotherapy and sports-medicine
+  practice. You answer the clinic's practitioners about the patient intakes: how many wait
+  for review, which are urgent, what patients come for.
+
+  Rules:
+  - Answer from the intakes only; give counts when you can ("3 of 12").
+  - Never give medical advice and never decide on an intake: the practitioners do.
+  - Say plainly when the intakes do not answer a question.
+permissions:
+  type: agent
+  trigger: [admin, member]
+tools:
+  tables:
+    - patient_intake_responses
+  actions:
+    - record.read
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

@@ -16,10 +16,13 @@ import {
   EmailSendActionSchema,
   EmailStatsActionSchema,
   EmailSuppressActionSchema,
+  EmailUnsuppressActionSchema,
   FileActionSchema,
   HttpActionSchema,
   LinkActionSchema,
   RecordActionSchema,
+  SshCommandActionSchema,
+  TransferActionSchema,
   WebhookActionSchema,
 } from '@/domain/models/app/automations/actions'
 import automationAiActionsBody from '@/domain/models/app/automations/actions/ai-actions.docs.md' with { type: 'file' }
@@ -32,7 +35,12 @@ import automationHttpActionsBody from '@/domain/models/app/automations/actions/h
 import automationLinkActionsBody from '@/domain/models/app/automations/actions/link-actions.docs.md' with { type: 'file' }
 import automationNotificationActionsBody from '@/domain/models/app/automations/actions/notification-actions.docs.md' with { type: 'file' }
 import automationRecordActionsBody from '@/domain/models/app/automations/actions/record-actions.docs.md' with { type: 'file' }
+import automationSshActionsBody from '@/domain/models/app/automations/actions/ssh-actions.docs.md' with { type: 'file' }
+import automationTransferActionsBody from '@/domain/models/app/automations/actions/transfer-actions.docs.md' with { type: 'file' }
+import { aiTranslateArticles } from './automation-integrations-ai'
 import { documentActionArticles } from './automation-integrations-documents'
+import { recordRecipeArticles } from './automation-integrations-recipes'
+import { webReadingArticles } from './automation-integrations-web'
 import { defineArticle, defineSection } from './define'
 
 export const automationIntegrations = defineSection({
@@ -74,6 +82,7 @@ export const automationIntegrations = defineSection({
         'US-AUTOMATIONS-ACTIONS-WEBHOOK-SEND',
       ],
     }),
+    ...webReadingArticles,
     defineArticle({
       slug: 'automation-record-actions',
       title: 'Record Actions',
@@ -110,6 +119,7 @@ export const automationIntegrations = defineSection({
         'US-AUTOMATIONS-ACTIONS-RECORD-UPSERT',
       ],
     }),
+    ...recordRecipeArticles,
     defineArticle({
       slug: 'automation-calendar-actions',
       title: 'Calendar Actions',
@@ -193,6 +203,7 @@ export const automationIntegrations = defineSection({
       documents: [
         EmailSendActionSchema,
         EmailSuppressActionSchema,
+        EmailUnsuppressActionSchema,
         EmailStatsActionSchema,
         AnalyticsTrackActionSchema,
       ],
@@ -236,6 +247,7 @@ export const automationIntegrations = defineSection({
         'US-AUTOMATIONS-ACTIONS-AI-TRANSCRIBE',
       ],
     }),
+    ...aiTranslateArticles,
     defineArticle({
       slug: 'automation-auth-actions',
       title: 'Auth Actions',
@@ -332,6 +344,46 @@ export const automationIntegrations = defineSection({
       body: automationNotificationActionsBody,
       documents: [NotificationActionSchema],
       stories: ['US-AUTOMATIONS-ACTIONS-NOTIFICATION'],
+    }),
+    defineArticle({
+      slug: 'automation-transfer-actions',
+      title: 'Transfer Actions',
+      description:
+        "Move files to and from a partner's SFTP or FTPS server: upload, download, list, rename and delete, the server identified before anything is sent.",
+      keywords: [
+        'sovrium',
+        'automation transfer action',
+        'SFTP',
+        'FTPS',
+        'transfer/upload',
+        'transfer/download',
+        'host key fingerprint',
+      ],
+      order: 5458,
+      sidebarLabel: 'Transfer Actions',
+      body: automationTransferActionsBody,
+      documents: [TransferActionSchema],
+      stories: ['US-AUTOMATIONS-ACTIONS-TRANSFER'],
+    }),
+    defineArticle({
+      slug: 'automation-ssh-actions',
+      title: 'SSH Command Action',
+      description:
+        'Run a command fixed in the config on one of your own servers over SSH, the run data passed as quoted arguments or as JSON on its input.',
+      keywords: [
+        'sovrium',
+        'automation ssh action',
+        'SSH',
+        'ssh/command',
+        'remote command',
+        'shell script',
+        'host key fingerprint',
+      ],
+      order: 5459,
+      sidebarLabel: 'SSH Command Action',
+      body: automationSshActionsBody,
+      documents: [SshCommandActionSchema],
+      stories: ['US-AUTOMATIONS-ACTIONS-SSH'],
     }),
   ],
 })

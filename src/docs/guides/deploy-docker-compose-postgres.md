@@ -2,11 +2,11 @@
 
 > Run Sovrium and PostgreSQL together with Docker Compose: one file that wires the app to a database in the same stack through `DATABASE_URL`, with its secrets kept in a separate file and HTTPS in front.
 
-You want the app and its PostgreSQL database to come up together as one stack, with the database wired in by a single `DATABASE_URL`.
+Bring the app and its PostgreSQL database up as one stack, wired by `DATABASE_URL`, with secrets in a separate file and HTTPS in front.
 
-## Put the secrets in a file of their own
+## 1. Put the secrets in a file
 
-The stack needs two secrets: the database password and Sovrium's encryption key. Generate both into a `.env` file beside `compose.yaml`, readable by you only:
+Generate the database password and Sovrium's encryption key into a `.env` beside `compose.yaml`, readable by you only:
 
 ```bash
 umask 077
@@ -14,9 +14,9 @@ printf 'POSTGRES_PASSWORD=%s\nSOVRIUM_ENCRYPTION_KEY=%s\n' \
   "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
 ```
 
-Compose reads that file to fill the `${…}` references below, so no secret is written into `compose.yaml` and the compose file can be committed. Keep `.env` out of version control. If your orchestrator has a secret store, feed the same two variables from it instead.
+Compose fills the `${…}` references below from it, so `compose.yaml` holds no secret. Keep `.env` out of version control.
 
-## Define the stack
+## 2. Define the stack
 
 ```yaml
 # compose.yaml
@@ -43,17 +43,11 @@ volumes:
   db-data:
 ```
 
-The `:?` form makes Compose refuse to start when a variable is missing, rather than starting with an empty password or key.
+The `:?` form stops Compose when a variable is missing. The app container has no volume, so pin the key here: a generated one would vanish with the container while `db-data` keeps what it encrypted.
 
-The encryption key is the only Sovrium secret this stack needs: the session-signing secret derives from it.
+## 3. Put HTTPS in front
 
-Set it here rather than letting Sovrium generate one. This stack gives the app container no volume, so a generated key would live in the container layer and disappear the next time the container is recreated, while `db-data` keeps the credentials that key encrypted. Pin the value and that mismatch cannot happen.
-
-## Why `BASE_URL` matters
-
-Sovrium decides its security posture from `BASE_URL`, not from `NODE_ENV` and not from which port is published. A `localhost` or other loopback `BASE_URL` tells it the deployment is local: the cross-site request (CSRF) origin check is turned off and session cookies lose their `Secure` attribute, even when the port is reachable from the internet. So on any host other people can reach, `BASE_URL` is the public `https://` address they type, never `http://localhost:3000`.
-
-The stack above therefore publishes the app on the host's loopback interface only (`127.0.0.1:3000`) and expects a TLS-terminating reverse proxy on the same host to serve `https://app.example.com`. With Caddy, the whole site block is:
+The app listens on the host's loopback only. A TLS proxy on the same host serves `BASE_URL`. With Caddy:
 
 ```text
 app.example.com {
@@ -61,9 +55,16 @@ app.example.com {
 }
 ```
 
-`TRUSTED_PROXY_HOPS: 1` matches that one proxy: it lets Sovrium believe the client address the proxy forwards, so rate limits count per visitor instead of lumping everyone onto the proxy's address. Raise it only if you add a CDN in front, and never above the number of proxies actually in the path. A count higher than that reaches into a header any caller can write. If you ever publish the app port straight to the internet with no proxy, set it to `0`.
+`TRUSTED_PROXY_HOPS: 1` matches that one proxy, so rate limits count per visitor.
 
-## Run and verify
+:::details When `BASE_URL` or `TRUSTED_PROXY_HOPS` is wrong
+
+- **A `localhost` `BASE_URL`** makes Sovrium treat the deployment as local: no CSRF origin check and no `Secure` cookies, even on a public port. Use the public `https://` address.
+- **A hop count above your real proxies** trusts a header any caller can write. Raise it only for a CDN in front. With no proxy, set `0`.
+
+:::
+
+## 4. Run and verify
 
 ```bash
 docker compose up -d
@@ -71,7 +72,7 @@ curl -fsS http://127.0.0.1:3000/ >/dev/null && echo "app up"
 curl -fsS https://app.example.com/ >/dev/null && echo "proxy up"
 ```
 
-Because `DATABASE_URL` is set, Sovrium runs on PostgreSQL and applies its schema on boot.
+With `DATABASE_URL` set, Sovrium runs on PostgreSQL and applies its schema at boot.
 
 ## Next
 

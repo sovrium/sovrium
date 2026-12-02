@@ -14,13 +14,14 @@ import {
 import { UploadGlyph } from '@/presentation/design/form-glyphs'
 import { FileNameList, type FailedChipStrings } from './file-name-list'
 import {
-  compactHintIdOf,
   compactTriggerText,
   failedChipStrings,
+  pickedStatusIdOf,
+  uploadDescribedBy,
   useCompactErrorToast,
 } from './file-upload-compact'
 import { DropZone } from './file-upload-dropzone'
-import { UploadInput } from './file-upload-input'
+import { PickedStatus, UploadInput } from './file-upload-input'
 import { useFileUploadState } from './use-file-upload-state'
 import type {
   FetchSuccessResponse,
@@ -58,30 +59,44 @@ const uploadButtonWord = (strings: FileUploadIslandProps['uiStrings']): string =
 
 /**
  * Without a drop zone: the input's label, drawn as an outline button. A
- * `compact` one carries the upload icon too (see `file-upload-compact.ts`).
+ * `compact` one carries the upload icon too (see `file-upload-compact.ts`);
+ * any other is followed by the status line naming what is picked.
  */
-function ButtonLabel({
+function ButtonRow({
   inputId,
   disabled,
   compact,
   text,
+  names,
+  strings,
 }: {
-  readonly inputId: string | undefined
+  readonly inputId: string
   readonly disabled: boolean
   readonly compact: boolean
   readonly text: string
+  readonly names: readonly string[]
+  readonly strings: FileUploadIslandProps['uiStrings']
 }): ReactElement {
   return (
-    <label
-      htmlFor={inputId}
-      data-slot="button"
-      data-variant="outline"
-      className={computeFileUploadTriggerClasses({ disabled })}
-      aria-disabled={disabled ? 'true' : undefined}
-    >
-      {compact && <UploadGlyph size={16} />}
-      {text}
-    </label>
+    <div className="flex flex-wrap items-center gap-3">
+      <label
+        htmlFor={inputId}
+        data-slot="button"
+        data-variant="outline"
+        className={computeFileUploadTriggerClasses({ disabled })}
+        aria-disabled={disabled ? 'true' : undefined}
+      >
+        {compact && <UploadGlyph size={16} />}
+        {text}
+      </label>
+      {!compact && (
+        <PickedStatus
+          id={pickedStatusIdOf(inputId)}
+          names={names}
+          strings={strings}
+        />
+      )}
+    </div>
   )
 }
 
@@ -91,6 +106,8 @@ interface FileUploadFeedbackProps {
   readonly strings: FailedChipStrings
   /** A compact upload draws nothing under its trigger: its outcome is a toast. */
   readonly compact: boolean
+  /** A plain button's status line already names one picked file: its list starts at two, or a failure. */
+  readonly statusNamesOne: boolean
 }
 
 /** The inline validation-error / picked-filename region below the control. */
@@ -99,6 +116,7 @@ function FileUploadFeedback({
   upload,
   strings,
   compact,
+  statusNamesOne,
 }: FileUploadFeedbackProps): ReactElement | undefined {
   if (compact) return undefined
   if (error) {
@@ -111,7 +129,8 @@ function FileUploadFeedback({
       </p>
     )
   }
-  if (upload.fileNames.length === 0) return undefined
+  const named = statusNamesOne && upload.fileNames.length === 1 && upload.failedNames.length === 0
+  if (upload.fileNames.length === 0 || named) return undefined
   return (
     <FileNameList
       fileNames={upload.fileNames}
@@ -131,7 +150,7 @@ function FileUploadFeedback({
  * readable error message inline (matching the spec phrases "too large",
  * "exceeds", "size limit"). When the schema wires an `uploadAction`, picking a
  * file additionally POSTs it as `multipart/form-data` and runs the configured
- * `onSuccess` effects (persistent `role="status"` badge + sibling `refetch`) /
+ * `onSuccess` effects (a persistent `role="status"` badge) /
  * `onError` toast via the shipped action-effects mechanism.
  *
  * Two notes about the wrapper it returns. It deliberately does NOT re-emit
@@ -172,11 +191,13 @@ export default function FileUploadIsland(props: FileUploadIslandProps): ReactEle
           strings={uiStrings}
         />
       ) : (
-        <ButtonLabel
+        <ButtonRow
           inputId={inputId}
           disabled={controlsDisabled}
           compact={compact}
           text={compactTriggerText(compact, upload.submitting, buttonText, uiStrings)}
+          names={upload.fileNames}
+          strings={uiStrings}
         />
       )}
       <UploadInput
@@ -186,8 +207,7 @@ export default function FileUploadIsland(props: FileUploadIslandProps): ReactEle
         allowMultiple={allowMultiple}
         disabled={controlsDisabled}
         buttonText={buttonText}
-        describedBy={compactHintIdOf(props)}
-        hidden={dropZone || compact}
+        describedBy={uploadDescribedBy(props, inputId)}
         onChange={upload.handleChange}
       />
       <FileUploadFeedback
@@ -195,6 +215,7 @@ export default function FileUploadIsland(props: FileUploadIslandProps): ReactEle
         upload={upload}
         strings={failedChipStrings(uiStrings)}
         compact={compact}
+        statusNamesOne={!dropZone}
       />
     </div>
   )

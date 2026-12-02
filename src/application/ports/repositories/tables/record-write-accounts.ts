@@ -12,6 +12,7 @@ import type {
   StaleWriteError,
   ValidationError,
 } from '@/domain/errors'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 
 /**
  * The accounts a list of people (`user`, `allowMultiple`) names in one write,
@@ -28,6 +29,12 @@ export interface AccountReference {
 export interface RecordWriteExtras<Link> {
   readonly links?: readonly Link[]
   readonly accounts?: readonly AccountReference[]
+  /**
+   * The table's write-only columns stored encrypted, sealed by the
+   * builder that writes the row. Required: an empty map says the table encrypts
+   * nothing, and no caller can forget to say it.
+   */
+  readonly encrypted: EncryptedColumns
 }
 
 /**

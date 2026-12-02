@@ -1,0 +1,13 @@
+# The open alternative to a form builder that runs several forms from one
+# workspace: an application, a reference and an offer answer, each filled
+# from the link it was opened with, and the pages where a hiring team moves
+# every candidate through its stages. Built on the shared forms archetype.
+archetype: forms
+name: 'Fillout alternative'
+description: 'Harbor & Co: three hiring forms, link parameters and a candidate pipeline.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'hiring']
+importFrom: [fillout]
+substitutions:
+  'Forms App': 'Harbor & Co'
+  'forms-app': 'harbor-co'

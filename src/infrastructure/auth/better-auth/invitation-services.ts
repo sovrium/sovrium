@@ -7,11 +7,19 @@
 
 import { Effect } from 'effect'
 import { Invitations } from '@/application/ports/services/invitations'
+import { reportBreachedPassword } from '@/infrastructure/auth/breached-password-event'
+import { breachedPasswordCheckOf } from '@/infrastructure/auth/breached-password-list'
+import { banAndSignOut } from '@/infrastructure/database/account-ban'
+import { purgeAccount } from '@/infrastructure/database/account-purge'
+import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
+import { liveErasureSeams } from '@/infrastructure/database/account-purge-objects'
 import { logError } from '@/infrastructure/logging/logger'
+import { eventPublisherOf } from './hook-event-publisher'
 import {
   deleteCredentialAccountForUser,
   findUserByEmail,
   findUserById,
+  hasAnyWayToSignIn,
   insertCredentialAccount,
   markUserEmailVerified,
   userHasCredentialPassword,
@@ -33,20 +41,58 @@ import type {
   InvitationServices,
   InvitationStore,
 } from '@/application/ports/contracts/invitation-services'
+import type { App } from '@/domain/models/app'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
 
+/** The app an account erasure reads: its roles for the rail, its tables and forms to sweep. */
+export type InvitationErasureApp = Readonly<{
+  name?: string | undefined
+  auth?: App['auth']
+  tables?: App['tables']
+  forms?: App['forms']
+}>
+
+/**
+ * Erase an account an invitation provisioned, through the one account erasure
+ * (every row of it, its grants included); `false` when the last-admin rail refused.
+ */
+const eraseAccountOf =
+  (database: DatabaseService, app: InvitationErasureApp | undefined) =>
+  async (userId: string): Promise<boolean> => {
+    const tables = app?.tables ?? []
+    const outcome = await purgeAccount(
+      userId,
+      tables.map((table) => resolvePurgeTableAuthorship(tables, table.name)),
+      { auth: app?.auth, name: app?.name ?? '', forms: app?.forms },
+      liveErasureSeams(database)
+    )
+    return outcome._tag !== 'Refused'
+  }
+
 /**
  * {@link InvitationStore} over the invitation and account queries, run through
- * `client` — the client the auth instance's adapter writes through.
+ * the client the auth instance's adapter writes through. `app` is what an
+ * erasure of a provisioned account sweeps.
  */
 export const invitationStoreOver = (
+  database: DatabaseService,
+  app?: InvitationErasureApp
+): InvitationStore =>
+  invitationStoreOn(database.client, database.dialect.kind, {
+    eraseProvisionedAccount: eraseAccountOf(database, app),
+    banAccount: (userId) => banAndSignOut(database.client, userId),
+  })
+
+const invitationStoreOn = (
   client: PortableDb,
-  dialect: DatabaseDialect
+  dialect: DatabaseDialect,
+  accountEnds: Pick<InvitationStore, 'eraseProvisionedAccount' | 'banAccount'>
 ): InvitationStore => ({
+  ...accountEnds,
   insertInvitationToken: (...args) => insertInvitationToken(client, ...args),
   findInvitationToken: (...args) => findInvitationToken(client, ...args),
   findInvitationById: (...args) => findInvitationById(client, ...args),
@@ -57,6 +103,7 @@ export const invitationStoreOver = (
   findUserByEmail: (...args) => findUserByEmail(client, ...args),
   findUserById: (...args) => findUserById(client, ...args),
   userHasCredentialPassword: (...args) => userHasCredentialPassword(client, ...args),
+  hasAnyWayToSignIn: (...args) => hasAnyWayToSignIn(client, ...args),
   insertCredentialAccount: (...args) => insertCredentialAccount(client, ...args),
   markUserEmailVerified: (...args) => markUserEmailVerified(client, ...args),
   deleteCredentialAccountForUser: (...args) => deleteCredentialAccountForUser(client, ...args),
@@ -91,12 +138,18 @@ export const createUserThrough =
  * same one `/sign-up/email` uses, so the credential row the accept flow links
  * is verifiable by the engine's standard sign-in.
  */
-const createInvitationAuthEngine = (authInstance: AuthInstance): InvitationAuthEngine => ({
+const createInvitationAuthEngine = (
+  authInstance: AuthInstance,
+  hookContext: AuthHookContext | undefined
+): InvitationAuthEngine => ({
   createUser: createUserThrough(authInstance.api),
   hashPassword: async (password) => {
     const ctx = await authInstance.$context
     return ctx.password.hash(password)
   },
+  checkPassword: breachedPasswordCheckOf(process.env),
+  // The publisher is read when the refusal happens: the runtime is wired after the services.
+  reportBreachedPassword: () => reportBreachedPassword(eventPublisherOf(hookContext)),
 })
 
 /**
@@ -115,6 +168,8 @@ export interface InvitationWiring {
   readonly database: DatabaseService
   readonly linkPages?: () => NonNullable<InvitationServices['linkPages']>
   readonly hookContext?: AuthHookContext
+  /** The app a revoke's erasure of a provisioned account sweeps. */
+  readonly app?: InvitationErasureApp
 }
 
 export function createInvitationServices(
@@ -127,12 +182,12 @@ export function createInvitationServices(
 ): InvitationServices | undefined
 export function createInvitationServices(
   authInstance: AuthInstance | undefined,
-  { database: { client, dialect }, linkPages, hookContext }: InvitationWiring
+  { database, linkPages, hookContext, app }: InvitationWiring
 ): InvitationServices | undefined {
   if (authInstance === undefined) return undefined
   const services: InvitationServices = {
-    store: invitationStoreOver(client, dialect.kind),
-    engine: createInvitationAuthEngine(authInstance),
+    store: invitationStoreOver(database, app),
+    engine: createInvitationAuthEngine(authInstance, hookContext),
     // The composition seam for a Promise-shaped caller: the program runs on
     // this very bundle, read at call time so the `linkPages` getter below is
     // part of it.

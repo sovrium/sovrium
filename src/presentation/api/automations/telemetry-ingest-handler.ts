@@ -6,6 +6,7 @@
  */
 
 import { Data, Effect } from 'effect'
+import { depthsOf, selfDispatchMark } from '@/application/ports/services/app-self-dispatch'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { runWebhookAutomation } from '@/application/use-cases/automations/run-automation'
 import {
@@ -287,11 +288,11 @@ const readBody = (c: Context) =>
  */
 const dispatchRun = (c: Context, app: App, receiver: AcceptedReceiver, body: unknown): void => {
   const triggerData: TriggerData = { body, project: receiver.project }
-  const program = runWebhookAutomation({
-    name: receiver.automation,
-    app,
-    triggerData,
-  })
+  // A request the app sent to itself: its run at the asking run's depths, fed what it had read.
+  const mark = selfDispatchMark(c.env)
+  const fed = mark?.fedReads === undefined ? {} : { fedReads: mark.fedReads }
+  const selfCall = mark === undefined ? undefined : { ...depthsOf(mark), ...fed }
+  const program = runWebhookAutomation({ name: receiver.automation, app, triggerData, selfCall })
   outsideIngestScope(() => {
     Effect.runPromise(Effect.result(provideDomain(c, program))).then(
       (result) => {

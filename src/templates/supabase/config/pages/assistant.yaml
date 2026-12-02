@@ -1,0 +1,67 @@
+# Ask the Field assistant about the notes: what was seen at the culvert,
+# which tasks are still open. It answers from the notes the person asking
+# may read, and names the notes it used.
+name: assistant
+path: /assistant
+access:
+  require: [admin, member, reviewer]
+  redirectTo: /login
+meta:
+  title: Assistant · Fieldbook
+  description: Ask about your field notes and your teams'.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  # Where no AI provider is reachable (`AI_PROVIDER` unset), the
+                  # page says so and points at the search, instead of drawing
+                  # a chat that can only answer that it is unavailable.
+                  - type: ai-chat
+                    agent: field-assistant
+                    visibility: { runtime: ai }
+                    placeholder: Ask what the notes say about the culvert, the reed bed, the open tasks
+                  - type: container
+                    visibility: { unlessRuntime: ai }
+                    props:
+                      className: flex max-w-[68ch] flex-col gap-2 text-sm
+                    children:
+                      - type: text
+                        element: p
+                        props:
+                          className: font-medium text-foreground
+                        content: The assistant is off on this server.
+                      - type: text
+                        element: p
+                        props:
+                          className: text-muted-foreground
+                        content: It answers once the server has an AI provider (AI_PROVIDER). Until then, find a note by its words with the search on the Notes page.
+                      - type: link
+                        props:
+                          href: /notes
+                          className: w-fit text-foreground underline underline-offset-4
+                        content: Search the notes

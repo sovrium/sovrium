@@ -64,7 +64,6 @@ export interface CommentsFields {
   readonly placeholder: string
   readonly table: string | undefined
   readonly recordId: string | undefined
-  readonly refreshMode: string
   /** The thread's own heading, translated; absent when the author set none. */
   readonly title?: string | undefined
   /** `hideWhenEmpty`: an empty thread draws no empty-state sentence. */
@@ -104,7 +103,6 @@ export function resolveCommentsFields(
     ),
     table: pickString(c, props, 'table', undefined),
     recordId: pickString(c, props, 'recordId', undefined),
-    refreshMode: pickString(c, props, 'refreshMode', 'none'),
     title: titleOf(pickString(c, props, 'title', undefined), translate),
     hideWhenEmpty: (c.hideWhenEmpty ?? props.hideWhenEmpty) === true,
   }
@@ -266,8 +264,13 @@ export function buildCommentThreadIslandProps(input: {
   readonly threading?: boolean
   /** The thread's interface strings that differ from English, if any. */
   readonly uiStrings?: Readonly<Record<string, string>>
+  /**
+   * Whether the reader may write in the thread, as the server judged it
+   * (`commentRightsOf`): the island draws its comment box and Reply only then.
+   */
+  readonly canComment?: boolean
 }): Record<string, unknown> {
-  const { fields, elementProps, session, threading, uiStrings } = input
+  const { fields, elementProps, session, threading, uiStrings, canComment } = input
   const sort = fields.sort === 'oldest' ? 'oldest' : 'newest'
   const paginationStyle = fields.paginationStyle === 'numbered' ? 'numbered' : 'loadMore'
   return {
@@ -284,11 +287,13 @@ export function buildCommentThreadIslandProps(input: {
     ...(sessionIsAdmin(session) ? { currentUserIsAdmin: true } : {}),
     ...(threading === true ? { threading: true } : {}),
     ...(uiStrings !== undefined ? { uiStrings } : {}),
-    ...(fields.refreshMode === 'poll' || fields.refreshMode === 'realtime'
-      ? { refreshMode: fields.refreshMode }
-      : {}),
+    ...writeAndRefreshProps(canComment),
   }
 }
+
+/** Whether the reader may write in the thread, only when set. */
+const writeAndRefreshProps = (canComment: boolean | undefined): Record<string, unknown> =>
+  canComment === undefined ? {} : { canComment }
 
 /**
  * Build the JSON-serialized props payload consumed by the comment-count

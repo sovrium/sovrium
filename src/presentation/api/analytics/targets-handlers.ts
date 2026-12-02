@@ -28,6 +28,7 @@ import { Effect } from 'effect'
 import { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { analyticsTargetsResponseSchema } from '@/domain/models/api/analytics/analytics'
+import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { roundedShares } from '@/domain/models/app/analytics/report-rounding-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -50,6 +51,10 @@ import type { Context } from 'hono'
  * a caller that clicks and immediately reads exercises.
  */
 const ONE_MINUTE_MS = 60_000
+
+/** A `to` read as every analytics reader reads it; none ends a minute from now. */
+const rangeEndOf = (to: string | undefined): Readonly<Date> =>
+  to === undefined ? new Date(Date.now() + ONE_MINUTE_MS) : analyticsRangeEnd(to, new Date())
 
 /** The link table as the config declares it, for naming each index. */
 export interface TargetLinkView {
@@ -95,7 +100,7 @@ export function handleTargets(c: Context, config: TargetsHandlerConfig): Promise
       Effect.gen(function* () {
         const session = getSessionContext(c)
         if (!session) return yield* answerNotFound(c)
-        const role = yield* getUserRole(session.userId)
+        const role = yield* getUserRole(session.userId, config.app ?? {})
         if (!isAdminEquivalent(role, config.app ?? {})) return yield* answerNotFound(c)
 
         const eventName = c.req.query('event_name')
@@ -109,7 +114,7 @@ export function handleTargets(c: Context, config: TargetsHandlerConfig): Promise
             eventType: c.req.query('event_type') ?? 'link_click',
             ...(eventName === undefined ? {} : { eventName }),
             from: fromStr === undefined ? new Date(0) : new Date(fromStr),
-            to: toStr === undefined ? new Date(Date.now() + ONE_MINUTE_MS) : new Date(toStr),
+            to: rangeEndOf(toStr),
             granularity: 'day',
           })
         }).pipe(Effect.result)

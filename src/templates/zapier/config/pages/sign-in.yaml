@@ -1,0 +1,74 @@
+# The way in for the team: a password, or the company's identity provider.
+# Sign-up is closed (config/auth.yaml), except to a birchandco.example
+# address, which joins from the Join page. A workflow never needs this page:
+# a webhook or a schedule starts it without a session.
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Birch & Co
+  description: Sign in to Birch & Co.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: icon
+                props:
+                  name: workflow
+                  size: 14
+                  className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+              - type: text
+                element: span
+                content: Birch & Co
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+              # An account with two-step sign-in on finishes on /two-step.
+              onTwoFactor:
+                navigate: /two-step
+          # A second way in: one button per identity provider declared under
+          # `sso` in config/auth.yaml, here "Sign in with your company account".
+          # It is drawn once SSO_SAML_CERT is set.
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /
+          - type: container
+            element: div
+            props:
+              className: flex flex-wrap gap-1 text-sm text-muted-foreground
+            children:
+              - type: text
+                element: span
+                content: New to the team?
+              - type: link
+                props:
+                  href: /join
+                  className: font-medium text-foreground underline underline-offset-4
+                content: Join with your work address

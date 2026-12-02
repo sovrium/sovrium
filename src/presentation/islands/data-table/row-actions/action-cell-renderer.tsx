@@ -5,11 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-match-service'
+import { offeredOn } from '@/domain/models/app/tables/condition-match-service'
 import { computeTableActionRowClasses } from '@/presentation/design/table-default-classes'
 import { rowIdOf } from '../row-identity'
 import { isInlineAccountAction } from './account-action-kind'
 import { ActionButton } from './action-button'
+import { controlIdOf } from './row-action-control'
 import { RowActionsMenu } from './row-actions-menu'
 import { claimRowFocus } from './trigger-focus'
 import type { TableRecord } from '../../runtime/types'
@@ -23,12 +24,17 @@ import type { ReactElement } from 'react'
  */
 
 /**
- * Evaluates an action item's optional `visibleWhen` predicate against a row,
- * via the shared domain matcher — the same one a `button` field's
- * `visibleWhen` spends, so the two cannot drift.
+ * Whether a row offers an action: the server's verdict when the row's record
+ * read carries one (the action's id absent from `_hidden`); otherwise its
+ * optional `visibleWhen` read against the row through the shared matcher, which
+ * never offers an action whose condition names a field the row does not carry
+ * (one the reader may not read), whatever the operator.
  */
 function isActionVisible(action: ActionColumnItem, record: TableRecord): boolean {
-  return satisfiesFieldCondition(action.visibleWhen, record)
+  const id = controlIdOf(action)
+  const hidden = record['_hidden']
+  if (id !== undefined && Array.isArray(hidden)) return !hidden.includes(id)
+  return offeredOn(action.visibleWhen, record)
 }
 
 // ---------------------------------------------------------------------------

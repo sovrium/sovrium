@@ -19,6 +19,29 @@ import { validateTailwindClassList } from '../tailwind-class-list'
 const CLASS_LIST_PROP_KEYS: ReadonlySet<string> = new Set(['className', 'class'])
 
 /**
+ * The first refusal of a class list held under `className` or `class` at any
+ * depth of `node`, through objects and arrays alike, or `true`. The
+ * stylesheet compiler harvests those keys at any depth too, so a class nested
+ * in a prop object (`menu.className`) reaches the stylesheet and is held to
+ * the same rule.
+ */
+const nestedClassListViolation = (node: unknown): string | true => {
+  if (Array.isArray(node)) {
+    return node.map(nestedClassListViolation).find((result) => result !== true) ?? true
+  }
+  if (node === null || typeof node !== 'object') return true
+  return (
+    Object.entries(node)
+      .map(([key, value]) =>
+        CLASS_LIST_PROP_KEYS.has(key) && typeof value === 'string'
+          ? validateTailwindClassList(value)
+          : nestedClassListViolation(value)
+      )
+      .find((result) => result !== true) ?? true
+  )
+}
+
+/**
  * Component property value (string, number, boolean, object, or array)
  *
  * Flexible property values supporting:
@@ -110,7 +133,7 @@ export const ComponentPropsSchema = Schema.Record(
   Schema.annotate({
     title: 'Component Props',
     description:
-      'Properties for component templates, supporting variable references. Each key is a camelCase property name or a kebab-case `data-*`/`aria-*` attribute; any other key is refused. A `className` or `class` value is validated as a Tailwind class list: arbitrary values are allowed, but `url(`, `image-set(`, `attr(`, `expression(` and `@import` are refused inside one.',
+      'Properties for component templates, supporting variable references. Each key is a camelCase property name or a kebab-case `data-*`/`aria-*` attribute; any other key is refused. A `className` or `class` value, at any depth of the props, is validated as a Tailwind class list: arbitrary values are allowed, but a class may not hold a backslash, a semicolon, a brace or a control character, nor a double quote except around the value of an attribute selector, and an arbitrary value may not call `url(`, `src(`, `image(`, `image-set(`, `cross-fade(`, `element(`, `attr(`, `expression(` or `@import`.',
   }),
   // Prop keys: refused, by name and at their own path, when they miss the
   // identifier pattern. The JSON Schema rendering is overridden so the
@@ -136,16 +159,7 @@ export const ComponentPropsSchema = Schema.Record(
   // then loses the `title` and `description` — the same ordering trap recorded
   // at `pages/index.ts:55-57` and in the type-scale module.
   Schema.check(
-    Schema.makeFilter((props: Readonly<Record<string, unknown>>) => {
-      const violation = Object.entries(props)
-        .flatMap(([key, value]) =>
-          CLASS_LIST_PROP_KEYS.has(key) && typeof value === 'string'
-            ? [validateTailwindClassList(value)]
-            : []
-        )
-        .find((result) => result !== true)
-      return violation ?? true
-    })
+    Schema.makeFilter((props: Readonly<Record<string, unknown>>) => nestedClassListViolation(props))
   )
 )
 

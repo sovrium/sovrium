@@ -8,11 +8,13 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceContentExpr,
   buildTextArrayLiteral,
-  escapeSqlString,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -25,8 +27,7 @@ type AiTagField = Extract<Fields[number], { readonly type: 'ai-tag' }>
 /**
  * NOTIFY payload kind for ai-tag fields. Reuses the categorize discriminator so
  * the `AiComputeListener` invokes the classification prompt path — tagging is
- * a multi-label classification over a fixed vocabulary. The per-field `model`
- * override travels in the same payload so the AI mock observes the chosen model.
+ * a multi-label classification over a fixed vocabulary.
  */
 const TAG_PAYLOAD_KIND = 'categorize'
 
@@ -49,7 +50,7 @@ const buildTagGuardSql = (fieldName: string): string =>
   END IF;
 
   -- Empty source content: leave the column as an empty array.
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = '[]'::jsonb;
     RETURN NEW;
   END IF;
@@ -79,28 +80,14 @@ ${maxTagsLimit}`
 }
 
 /**
- * NOTIFY emission block: assigns the chosen tags as a JSONB array and emits a
- * payload on `sovrium_ai_compute` carrying `kind: 'categorize'`, the tag
- * vocabulary (as `categories`), and the per-field `model` override so the
- * application layer can invoke the real AI provider with the right model.
+ * NOTIFY emission block: assigns the chosen tags as a JSONB array and starts
+ * the refinement ({@link buildRefinementNotifySql}).
  */
-const buildTagNotifySql = (field: AiTagField, sanitized: string, fieldName: string): string => {
-  const modelLiteral = sqlTextLiteral(field.model)
+const buildTagNotifySql = (sanitized: string, fieldName: string): string => {
   return `  NEW.${quoteSqlIdentifier(fieldName)} = to_jsonb(chosen);
 
-  -- Emit NOTIFY so the application layer can observe + log the tagging
-  -- and invoke the AI provider with the field's model override.
-  notify_payload := json_build_object(
-    'kind', '${TAG_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', array_to_string(chosen, ', '),
-    'source', left(source_content, 500),
-    'categories', to_jsonb(tags),
-    'model', ${modelLiteral}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(TAG_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -112,15 +99,20 @@ const buildTagNotifySql = (field: AiTagField, sanitized: string, fieldName: stri
  * locals plus the `tags` vocabulary array and the `chosen`/`lower_content`/`tag`
  * scratch locals, forwarded through `extraDeclarations`.
  */
-const buildTagTriggerSql = (field: AiTagField, sanitized: string): readonly string[] => {
+const buildTagTriggerSql = (
+  field: AiTagField,
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
+): readonly string[] => {
   const fieldName = field.name
   const functionBody = `${buildTagGuardSql(fieldName)}
 
 ${buildTagSelectionSql(field)}
 
-${buildTagNotifySql(field, sanitized, fieldName)}`
+${buildTagNotifySql(sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'tag',
@@ -160,5 +152,5 @@ export const generateAiTagTriggers = (table: Table): readonly string[] => {
   if (aiTagFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiTagFields.flatMap((field) => buildTagTriggerSql(field, sanitized))
+  return aiTagFields.flatMap((field) => buildTagTriggerSql(field, sanitized, aiStatusKeyOf(table)))
 }

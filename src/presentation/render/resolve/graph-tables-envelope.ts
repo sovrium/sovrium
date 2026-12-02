@@ -30,10 +30,7 @@
  * source exactly as they read an endpoint.
  */
 
-import {
-  anonymousGrant,
-  servesNoAuthVisitor,
-} from '@/domain/models/app/auth/anonymous-grant-service'
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   buildGraphTablesEnvelope,
@@ -43,14 +40,17 @@ import {
   viewFiltersAsDataFilters,
   type GraphTablesRows,
 } from '@/domain/models/app/pages/graph-tables-source-service'
-import { callerReaderFromSession } from '@/domain/models/app/tables/caller-record-gate-service'
+import {
+  callerReaderFromSession,
+  noAuthColumnsReadable,
+} from '@/domain/models/app/tables/caller-record-gate-service'
 import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
 import { deriveFieldLinkTableName } from '@/domain/models/app/tables/table-derived-name-validation'
 import {
   findViewByKey,
   viewFiltersForReader,
 } from '@/domain/models/app/tables/views/view-read-service'
-import { isWriteOnlyField } from '@/domain/models/app/tables/write-only-field-service'
+import { renderDateClock } from '@/presentation/render/page/render-clock'
 import { readRowsForCaller } from './record-read-gate'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
@@ -121,18 +121,21 @@ const entryFilters = (
   if (view === undefined) return undefined
   const { session } = ctx
   const reader = session === undefined || isGuestSession(session.userId) ? undefined : session
-  return viewFiltersAsDataFilters(viewFiltersForReader(view.filters, reader))
+  return viewFiltersAsDataFilters(
+    viewFiltersForReader(view.filters, reader, renderDateClock(), table?.fields)
+  )
 }
 
 /** Whether the visitor may read `field` of `tableName`. */
 const mayReadField = (ctx: ReadContext, tableName: string, field: string): boolean => {
-  // No `auth`: every field of a table that opens `read` to everyone is readable
-  // but a write-only one, which no one reads; no field of any other table is.
+  // No `auth`: a field a visitor with no session reads — her field read grants
+  // in a table that opens `read` to everyone, never a write-only one; no field
+  // of any other table. The mounted console reads every field but a write-only one.
   if (!ctx.app.auth) {
-    const table = ctx.app.tables?.find((t) => t.name === tableName)
+    const declared = ctx.app.tables?.some((t) => t.name === tableName) === true
     return (
-      (!servesNoAuthVisitor(ctx.app) || anonymousGrant(table, 'read', ctx.app)) &&
-      !isWriteOnlyField(ctx.app, tableName, field)
+      (declared || servesMountedOperator(ctx.app)) &&
+      noAuthColumnsReadable(ctx.app, tableName, [field])
     )
   }
   const reader = callerReaderFromSession(ctx.session, ctx.app)

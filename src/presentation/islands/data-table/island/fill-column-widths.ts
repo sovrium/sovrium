@@ -5,8 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { DataTableGridColumn, DataTableInstance } from './table-features'
 import type { DataTableColumnMeta } from '../table/column-meta'
+import type { DataTableGridColumn, DataTableInstance } from './table-features'
 import type { CSSProperties } from 'react'
 
 /**
@@ -21,7 +21,8 @@ import type { CSSProperties } from 'react'
  *
  *  - the selection and row-number columns keep their own narrow width;
  *  - a column whose config declares a `width` (or that the reader resized)
- *    keeps that width;
+ *    keeps that width, and one declaring only a `minWidth` takes that width,
+ *    since a share of a fixed layout could fall under it;
  *  - every other column takes an equal share of what is left, with a floor of
  *    {@link MIN_SHARED_COLUMN_PX} so a wide table still scrolls sideways rather
  *    than crushing its columns.
@@ -44,7 +45,7 @@ function fixedWidthOf(
   const meta = column.columnDef.meta as DataTableColumnMeta | undefined
   if (meta?.selection === true) return SELECTION_COLUMN_PX
   if (column.id === '__row_number' || resized[column.id] !== undefined) return column.getSize()
-  return meta?.authoredWidth
+  return meta?.authoredWidth ?? meta?.authoredMinWidth
 }
 
 /** The widths the reader has dragged, read the way the header cells read them. */

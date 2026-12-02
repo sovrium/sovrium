@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import {
   computeTableActionButtonClasses,
   computeTableInlineConfirmClasses,
@@ -20,8 +21,8 @@ import {
   computeTablePanelControlClasses,
 } from '@/presentation/design/table-default-classes'
 import { useGridString } from '../island/grid-strings'
-import type { ActionControlLabels } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionControlLabels } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 type EditSelect = NonNullable<ActionColumnItem['editSelect']>
@@ -155,6 +156,7 @@ function CancelButton({
   }, [takesFocus])
   return (
     <button
+      {...buttonSlotAttributes('sm')}
       {...NAMED_BUTTON}
       ref={ref}
       aria-label={label}
@@ -226,6 +228,7 @@ export function EditSelectEditor({
       )}
       {mode !== 'empty' && (
         <button
+          {...buttonSlotAttributes('sm')}
           {...NAMED_BUTTON}
           data-action-type={dataActionType}
           className={computeTableActionButtonClasses({ tone: 'primary' })}

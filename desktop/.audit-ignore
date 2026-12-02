@@ -1,0 +1,13 @@
+# desktop/.audit-ignore — supply-chain advisory baseline for the desktop shell's lockfile
+#
+# Advisory IDs the `Dependency Audit` [desktop] scope tolerates for `desktop/bun.lock`. Same
+# RULES as the root `.audit-ignore` (read them there): every entry is
+# `<advisory-id> expires: YYYY-MM-DD`, with its reviewed justification in a `#` block directly
+# above it; the gate fails on a missing or past date. A tolerance reviewed for the root tree
+# never carries over here, and this one never carries over there.
+
+# PRUNED 2026-11-24: GHSA-fc5q-39xc-vjpf (picomatch, via vite) matched nothing — the census read
+# "1 of 1 baseline entry matched nothing". GitHub WITHDREW the advisory on 2026-11-18
+# (api.github.com/advisories/GHSA-fc5q-39xc-vjpf `withdrawn_at`), and the registry's bulk endpoint
+# returns `{}` for picomatch 4.0.7, which this lockfile still resolves. The old review note is in
+# `git log -p -- desktop/.audit-ignore` if it is ever reinstated.

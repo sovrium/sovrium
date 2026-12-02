@@ -9,22 +9,23 @@
  * Automation Approval Repository Implementation (Drizzle).
  *
  * Owns the `system.automation_approval_requests` table for automation-step
- * approvals: insert a `pending` row (`approval/request` action handler), load a
- * pending row by id, and mark it `approved` / `rejected` (run-scoped resolution
- * endpoint).
+ * approvals: load a pending row by id, and mark it `approved` / `rejected`
+ * (run-scoped resolution endpoint). Raising a request and counting a quorum's
+ * answers live in `automation-approval-vote-repository-live.ts`.
  *
  * Dialect-resolved (`resolveDialectSchema`) so both Postgres and SQLite share
  * the same query path. Every method surfaces a typed
  * `AutomationApprovalDatabaseError` on failure (via `makeDbWrap`).
  */
 
-import { and, asc, desc, eq, gt, isNotNull, lte, or, sql, type SQL } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import {
   AutomationApprovalDatabaseError,
   AutomationApprovalRepository,
   type AutomationApprovalListRow,
   type AutomationApprovalRow,
+  type PendingQuorumRow,
+  type RemindableApprovalRow,
   type RunApproversRow,
 } from '@/application/ports/repositories/automations/automation-approval-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
@@ -33,16 +34,20 @@ import {
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import {
-  automationApprovalRequests as approvalsPg,
   automationDefinitions as definitionsPg,
   automationRuns as runsPg,
 } from '@/infrastructure/database/drizzle/schema/automation'
+import { automationApprovalRequests as approvalsPg } from '@/infrastructure/database/drizzle/schema/automation-approval-requests'
 import {
-  automationApprovalRequests as approvalsSqlite,
   automationDefinitions as definitionsSqlite,
   automationRuns as runsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
+import { automationApprovalRequests as approvalsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { approvalAnswerMembers } from './automation-approval-answer-repository-live'
+import { approvalRecordMembers } from './automation-approval-record-repository-live'
+import { approvalTableMembers } from './automation-approval-table-repository-live'
+import { approvalVoteMembers } from './automation-approval-vote-repository-live'
 
 const automationApprovalRequests = resolveDialectSchema(approvalsPg, approvalsSqlite)
 const automationRuns = resolveDialectSchema(runsPg, runsSqlite)
@@ -79,6 +84,8 @@ const approvalRowColumns = {
   status: automationApprovalRequests.status,
   approvers: automationApprovalRequests.approvers,
   expiresAt: automationApprovalRequests.expiresAt,
+  message: automationApprovalRequests.message,
+  requiredApprovals: automationApprovalRequests.requiredApprovals,
 }
 
 /**
@@ -110,6 +117,56 @@ export const expiredPendingCondition = (input: {
   )
 
 /**
+ * The rows the quorum sweep reads: pending requests requiring a quorum and
+ * linked to a run, past `after` in `(createdAt, id)` order when given, so the
+ * sweep pages through them all rather than reading the oldest page each tick.
+ */
+export const pendingQuorumCondition = (after?: { readonly createdAt: Date; readonly id: string }) =>
+  and(
+    eq(automationApprovalRequests.status, 'pending'),
+    isNotNull(automationApprovalRequests.requiredApprovals),
+    isNotNull(automationApprovalRequests.runId),
+    after === undefined
+      ? undefined
+      : or(
+          gt(automationApprovalRequests.createdAt, after.createdAt),
+          and(
+            eq(automationApprovalRequests.createdAt, after.createdAt),
+            gt(automationApprovalRequests.id, after.id)
+          )
+        )
+  )
+
+/**
+ * The rows the reminder sweep reads: automation-step requests still `pending`
+ * whose next reminder is due at `now`, not past their deadline, and past
+ * `after` in `(nextReminderAt, id)` order when given. A request without
+ * reminders has none due, so a backlog of them takes no sweep's room.
+ */
+const remindableCondition = (input: {
+  readonly now: Date
+  readonly after?: { readonly nextReminderAt: Date; readonly id: string }
+}) =>
+  and(
+    eq(automationApprovalRequests.status, 'pending'),
+    isNotNull(automationApprovalRequests.runId),
+    lte(automationApprovalRequests.nextReminderAt, input.now),
+    or(
+      isNull(automationApprovalRequests.expiresAt),
+      gt(automationApprovalRequests.expiresAt, input.now)
+    ),
+    input.after === undefined
+      ? undefined
+      : or(
+          gt(automationApprovalRequests.nextReminderAt, input.after.nextReminderAt),
+          and(
+            eq(automationApprovalRequests.nextReminderAt, input.after.nextReminderAt),
+            gt(automationApprovalRequests.id, input.after.id)
+          )
+        )
+  )
+
+/**
  * The claim's guard: the row, and only while it is still `pending`. The
  * UPDATE that carries it is one statement, so the database decides the race —
  * PostgreSQL re-checks the predicate against the row version it locked, SQLite
@@ -120,20 +177,10 @@ export const pendingClaimCondition = (id: string) =>
   and(eq(automationApprovalRequests.id, id), eq(automationApprovalRequests.status, 'pending'))
 
 const members: MembersOverDatabase<typeof AutomationApprovalRepository> = {
-  insertPending:
-    (db) =>
-    ({ message, stepIndex, runId, timeoutSeconds, expiresAt, approvers }) =>
-      wrap(() =>
-        db.insert(automationApprovalRequests).values({
-          stepIndex,
-          status: 'pending',
-          message,
-          ...(approvers !== undefined ? { approvers } : {}),
-          ...(runId !== undefined ? { runId } : {}),
-          ...(timeoutSeconds !== undefined ? { timeoutSeconds } : {}),
-          ...(expiresAt !== undefined ? { expiresAt } : {}),
-        })
-      ).pipe(Effect.asVoid),
+  ...approvalVoteMembers,
+  ...approvalAnswerMembers,
+  ...approvalRecordMembers,
+  ...approvalTableMembers,
 
   findById: (db) => (id) =>
     wrap(async (): Promise<AutomationApprovalRow | undefined> => {
@@ -229,6 +276,85 @@ const members: MembersOverDatabase<typeof AutomationApprovalRepository> = {
           .limit(limit)
       ),
 
+  listPendingQuorum:
+    (db) =>
+    ({ limit, after }) =>
+      wrap(async (): Promise<readonly PendingQuorumRow[]> => {
+        const rows = await db
+          .select({ ...approvalRowColumns, createdAt: automationApprovalRequests.createdAt })
+          .from(automationApprovalRequests)
+          .where(pendingQuorumCondition(after))
+          .orderBy(asc(automationApprovalRequests.createdAt), asc(automationApprovalRequests.id))
+          .limit(limit)
+        return rows
+      }),
+
+  listRemindable:
+    (db) =>
+    ({ now, limit, after }) =>
+      wrap(async (): Promise<readonly RemindableApprovalRow[]> => {
+        const rows = await db
+          .select({
+            ...approvalRowColumns,
+            createdAt: automationApprovalRequests.createdAt,
+            remindersSent: automationApprovalRequests.remindersSent,
+            lastRemindedAt: automationApprovalRequests.lastRemindedAt,
+            nextReminderAt: automationApprovalRequests.nextReminderAt,
+          })
+          .from(automationApprovalRequests)
+          .where(remindableCondition({ now, ...(after === undefined ? {} : { after }) }))
+          .orderBy(
+            asc(automationApprovalRequests.nextReminderAt),
+            asc(automationApprovalRequests.id)
+          )
+          .limit(limit)
+        return rows.flatMap(({ runId, nextReminderAt, ...row }) =>
+          runId === null || nextReminderAt === null ? [] : [{ ...row, runId, nextReminderAt }]
+        )
+      }),
+
+  // Compare-and-set on the count: of two sweeps reading one row, one claims its reminder.
+  claimReminder:
+    (db) =>
+    ({ id, remindersSent, at, next }) =>
+      wrap(async (): Promise<boolean> => {
+        const updated = await db
+          .update(automationApprovalRequests)
+          .set({ remindersSent: remindersSent + 1, lastRemindedAt: at, nextReminderAt: next })
+          .where(
+            and(
+              pendingClaimCondition(id),
+              eq(automationApprovalRequests.remindersSent, remindersSent)
+            )
+          )
+          .returning({ id: automationApprovalRequests.id })
+        return updated.length > 0
+      }),
+
+  // Compare-and-set on the count, as the claim: a reminder claimed meanwhile keeps its own due time.
+  rescheduleReminder:
+    (db) =>
+    ({ id, remindersSent, next }) =>
+      wrap(async (): Promise<void> => {
+        await db
+          .update(automationApprovalRequests)
+          .set({ nextReminderAt: next })
+          .where(
+            and(
+              pendingClaimCondition(id),
+              eq(automationApprovalRequests.remindersSent, remindersSent)
+            )
+          )
+      }),
+
+  clearReminder: (db) => (id) =>
+    wrap(async (): Promise<void> => {
+      await db
+        .update(automationApprovalRequests)
+        .set({ nextReminderAt: null })
+        .where(eq(automationApprovalRequests.id, id))
+    }),
+
   // Compare-and-set on `pending` (`pendingClaimCondition`): of two concurrent
   // resolutions of one request, exactly one updates the row. The other reads
   // `undefined` and is refused, so an approval can never resume its run twice.
@@ -241,6 +367,8 @@ const members: MembersOverDatabase<typeof AutomationApprovalRepository> = {
           .set({
             status,
             respondedAt: new Date(),
+            // A decided request is reminded no more: off the due read for good.
+            nextReminderAt: null,
             ...(approvedById === undefined ? {} : { approvedById }),
           })
           .where(pendingClaimCondition(id))

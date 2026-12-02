@@ -9,7 +9,10 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { emailDomainOf, ssoProviderForEmail } from '@/domain/models/app/auth/sso/sso-service'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   AUTH_ERROR_BANNER_STYLE,
   computeAuthFeedbackBannerClasses,
@@ -87,6 +90,7 @@ function ProviderButton(props: {
   const handleClick = useCallback(() => onStart(provider.id), [onStart, provider.id])
   return (
     <button
+      {...buttonSlotAttributes()}
       type="button"
       {...pendingControlProps(props.disabled)}
       data-sso-provider={provider.id}
@@ -114,6 +118,7 @@ function WorkEmailField(props: {
         className={computeInputDefaultClasses({ state: 'default' })}
       />
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         {...pendingControlProps(props.disabled)}
         className={`${computeButtonDefaultClasses()} w-full`}

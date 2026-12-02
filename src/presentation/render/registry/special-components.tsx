@@ -9,15 +9,21 @@ import {
   resolveInterpreterString,
   resolveInterpreterStringOverrides,
 } from '@/domain/models/app/languages/translation-resolver'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import { treeInLanguage } from '@/domain/models/app/pages/component-i18n-service'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeListLoadMoreClasses } from '@/presentation/design/list-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
   hostClassName,
   hostComponentType,
 } from '@/presentation/render/registry/island-host-attributes'
+import { DRAWN_ITEM_KEY } from '@/presentation/render/resolve/drawn-island-content'
 import * as Renderers from '../elements'
 import { omitInternalMarkers } from '../props/internal-marker-props'
+import { DrawnListItems } from './drawn-list-items'
 import { renderEmptyBoundList } from './empty-bound-list'
 import {
   parseListDisplay,
@@ -54,6 +60,7 @@ function renderLoadMoreUI(label: string): ReactElement {
   return (
     <div className={computeListLoadMoreClasses()}>
       <button
+        {...buttonSlotAttributes('sm')}
         type="button"
         aria-label={label}
         className={computeButtonDefaultClasses({ variant: 'secondary', size: 'sm' })}
@@ -110,9 +117,13 @@ function buildSearchIslandProps(
   elementProps: Record<string, unknown>,
   listDisplay: ListDisplayProps | undefined,
   records: readonly unknown[],
-  input: { readonly bindTo: string | undefined; readonly placeholder: string | undefined }
+  input: {
+    readonly bindTo: string | undefined
+    readonly placeholder: string | undefined
+    readonly currentLang: string | undefined
+  }
 ): string {
-  const { bindTo, placeholder } = input
+  const { bindTo, placeholder, currentLang } = input
   return JSON.stringify({
     id: elementProps['id'] as string | undefined,
     // Names the rows' table, which scopes the page payload filter to it.
@@ -120,10 +131,14 @@ function buildSearchIslandProps(
     placeholder,
     records,
     searchFields: JSON.parse((elementProps['_searchFields'] as string) ?? '[]'),
-    debounceMs: elementProps['_searchDebounceMs'] as number | undefined,
     limit: elementProps['_searchLimit'] as number | undefined,
     server: JSON.parse((elementProps['_searchServer'] as string | undefined) ?? 'null'),
-    childTemplate: JSON.parse((elementProps['_searchChildTemplate'] as string) ?? '[]'),
+    // The rows' template as the page draws it in its language: what that language
+    // hides is removed, its content and props applied, no other language sent.
+    childTemplate: treeInLanguage(
+      JSON.parse((elementProps['_searchChildTemplate'] as string) ?? '[]') as readonly unknown[],
+      currentLang
+    ),
     itemTemplate: listDisplay?.itemTemplate,
     emptyMessage: listDisplay?.emptyMessage,
     loadMore: listDisplay?.loadMore,
@@ -153,6 +168,7 @@ function renderSearchIsland(
   const placeholder = resolveInterpreterString('search.placeholder', currentLang, languages)
   const islandProps = buildSearchIslandProps(elementProps, listDisplay, records, {
     bindTo,
+    currentLang,
     placeholder: resolveInterpreterStringOverrides(
       ['search.placeholder'],
       currentLang,
@@ -298,6 +314,22 @@ export const specialComponents: Partial<Record<DispatchableComponentType, Compon
     }
 
     const { domProps, dataSourceBound, pagination } = extractListProps(elementProps)
+
+    // One record drawn by the item template: its item, as the mounted list draws one.
+    const drawnItem = elementProps[DRAWN_ITEM_KEY] as readonly (readonly string[])[] | undefined
+    if (drawnItem !== undefined) {
+      return (
+        <div {...domProps}>
+          <DrawnListItems
+            items={drawnItem}
+            itemLayout={undefined}
+            parts={designStyles?.parts}
+            ariaLabel={domProps['aria-label'] as string | undefined}
+          />
+          {renderedChildren}
+        </div>
+      )
+    }
 
     // Render list with children (data-bound or static) when no HTML content string
     if (!content && renderedChildren.length > 0) {

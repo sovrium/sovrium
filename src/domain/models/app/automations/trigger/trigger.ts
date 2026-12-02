@@ -10,7 +10,9 @@ import { AuthTriggerSchema } from './auth'
 import { AutomationCallTriggerSchema } from './automation-call'
 import { AutomationFailureTriggerSchema } from './automation-failure'
 import { CommentTriggerSchema } from './comment'
+import { ConfigAppliedTriggerSchema } from './config-applied'
 import { CronTriggerSchema } from './cron'
+import { EmailTriggerSchema } from './email'
 import { FormTriggerSchema } from './form'
 import { ManualTriggerSchema } from './manual'
 import { RecordTriggerSchema } from './record'
@@ -31,12 +33,14 @@ export const TriggerSchema = Schema.Union([
   AutomationFailureTriggerSchema,
   CommentTriggerSchema,
   SignatureTriggerSchema,
+  ConfigAppliedTriggerSchema,
+  EmailTriggerSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'Trigger',
     title: 'Automation Trigger',
     description:
-      'Event that starts an automation: webhook, cron, record change, auth event, form submission, manual trigger, automation call, automation failure, comment creation, or a signing request event',
+      'Event that starts an automation: webhook, cron, record change, auth event, form submission, manual trigger, automation call, automation failure, comment creation, a signing request event, a newly applied configuration, or a received email',
   })
 )
 

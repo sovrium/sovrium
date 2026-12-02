@@ -1,0 +1,121 @@
+# What the studio sells, one record per offer: the services page lists them
+# in order, each with its length and the price it starts from. An editor keeps
+# them current; only an admin removes one.
+id: 6
+name: services
+label: Service
+labelPlural: Services
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  # One or two sentences: what the client has at the end of it.
+  - id: 2
+    name: summary
+    label: Summary
+    type: long-text
+    required: true
+  # How long it runs, in working weeks.
+  - id: 3
+    name: weeks
+    label: Length in weeks
+    type: integer
+    required: true
+  # The price it starts from, before tax. A project is quoted after the
+  # first call; this is the floor.
+  - id: 4
+    name: price_from
+    label: From
+    type: currency
+    currency: EUR
+    required: true
+  # Lower numbers come first on the services page.
+  - id: 5
+    name: sort_order
+    label: Order
+    type: integer
+    default: 10
+  # The starting price as a visitor reads it, "€6,500", spelled out with plain
+  # arithmetic and string functions so it reads the same on SQLite and
+  # PostgreSQL.
+  - id: 8
+    name: price_label
+    label: Price from
+    type: formula
+    formula: "CASE WHEN price_from IS NULL THEN '' WHEN price_from < 1000 THEN '€' || CAST(CAST(price_from AS INTEGER) AS TEXT) ELSE '€' || CAST(CAST(price_from AS INTEGER) / 1000 AS TEXT) || ',' || substr(CAST(1000 + CAST(price_from AS INTEGER) % 1000 AS TEXT), 2, 3) END"
+    resultType: string
+  # Where it sits in a project: finding out, designing, or handing over.
+  - id: 7
+    name: phase
+    label: Phase
+    type: single-select
+    required: true
+    options:
+      - Discover
+      - Design
+      - Deliver
+  - id: 6
+    name: length_label
+    label: Length
+    type: formula
+    formula: "CASE WHEN weeks = 1 THEN '1 week' ELSE weeks || ' weeks' END"
+    resultType: string
+  # The same two, as a French reader writes them: "6 500 €" (a space
+  # between the thousands, the sign after the number) and "1 semaine". A
+  # formula speaks one language, so each language has its own.
+  - id: 12
+    name: price_label_fr
+    label: Price from (French)
+    type: formula
+    formula: "CASE WHEN price_from IS NULL THEN '' WHEN price_from < 1000 THEN CAST(CAST(price_from AS INTEGER) AS TEXT) || ' €' ELSE CAST(CAST(price_from AS INTEGER) / 1000 AS TEXT) || ' ' || substr(CAST(1000 + CAST(price_from AS INTEGER) % 1000 AS TEXT), 2, 3) || ' €' END"
+    resultType: string
+  - id: 13
+    name: length_label_fr
+    label: Length (French)
+    type: formula
+    formula: "CASE WHEN weeks = 1 THEN '1 semaine' ELSE weeks || ' semaines' END"
+    resultType: string
+
+  - id: 10
+    name: name_fr
+    label: French name
+    description: Shown on the French pages.
+    type: single-line-text
+  - id: 11
+    name: summary_fr
+    label: French summary
+    description: Shown on the French pages.
+    type: long-text
+  # Whether the French pages list this item. Off until its French version is
+  # written, so a French page never shows English in its place.
+  - id: 9
+    name: in_french
+    label: Shown in French
+    description: 'Tick once the French fields are filled: until then this stays off the French pages.'
+    type: checkbox
+    default: false
+views:
+  - id: services_all
+    name: All services
+    isDefault: true
+    sorts:
+      - { field: sort_order, direction: asc }
+
+permissions:
+  read: all
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]
+
+# What an AI client reaches over MCP (the operator turns the server on with
+# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
+# with her role, so a visitor's rules still hold.
+aiAccess:
+  description: >-
+    What the studio sells, with each service's length and starting price.
+    Use this when the user asks what the studio offers or what it costs.
+  operations:
+    - read
+    - list

@@ -32,7 +32,7 @@ export const consoleHeaderEnd: TemplateEncoded = {
         'aria-keyshortcuts': 'Meta+K',
         'data-command-palette-trigger': 'true',
         className:
-          'relative size-8 shrink-0 justify-center gap-2 rounded-md px-0 text-sm font-normal text-muted-foreground shadow-none @2xl:w-56 @2xl:justify-start @2xl:px-2',
+          'relative h-8 shrink-0 justify-center gap-2 rounded-md px-3 text-sm font-normal text-muted-foreground shadow-none @2xl:w-56 @2xl:justify-start @2xl:px-2',
       },
       children: [
         {
@@ -43,13 +43,15 @@ export const consoleHeaderEnd: TemplateEncoded = {
           },
         },
         // The name is the text the button shows, so a voice-control user can say it
-        // (WCAG 2.5.3): the word alone while only the icon is drawn, the placeholder
-        // once the header is wide enough to draw it.
+        // (WCAG 2.5.3): the word "Search" beside the icon on a narrow header, so an
+        // icon never stands alone, and the placeholder once the header is wide
+        // enough to draw it. The trail beside it gives way first, so the current
+        // page stays whole.
         {
           type: 'text',
           element: 'span',
           props: {
-            className: 'sr-only @2xl:hidden',
+            className: '@2xl:hidden',
           },
           content: '$t:admin.shell.search',
         },

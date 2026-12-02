@@ -40,10 +40,10 @@ import {
   type StepPlacement,
 } from './step-service'
 import type { CanonicalCondition, CanonicalStep } from '../canonical-flow'
+import type { ConfigEntry } from '../table-mapper-service'
 import type { FlowBlock, FlowItem, FlowPath } from './graph-service'
 import type { FieldPaths } from './set-fields-service'
 import type { AutomationSourceTool } from './step-mappings'
-import type { ConfigEntry } from '../table-mapper-service'
 
 /** Something to report about one action: a TODO, or a lossy mapping. */
 export interface ActionNote {

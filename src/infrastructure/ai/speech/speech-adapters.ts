@@ -85,6 +85,7 @@ export const transcribeOverHttp = (
     url: `${config.baseUrl}${isWhisperCpp ? '/inference' : '/audio/transcriptions'}`,
     form: isWhisperCpp ? whisperCppForm(request) : openAiForm(request),
     ...(config.apiKey !== undefined ? { apiKey: config.apiKey } : {}),
+    // Aborted at `STT_TIMEOUT_MS`: nothing runs on once the caller was answered 504.
     timeoutMs: config.timeoutMs,
   }).pipe(
     Effect.flatMap((payload) =>

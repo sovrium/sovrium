@@ -256,10 +256,30 @@ const DEV_RELOAD_TAG = `<script src="${DEV_RELOAD_SCRIPT_PATH}" defer></script>`
  * untouched. The body is re-read and re-sent, so `Content-Length` is dropped
  * rather than left describing the shorter original.
  */
+/** Each chunk as it is, the tag written before the `</body>` of the one that holds it. */
+const closingPartTagged = (): TransformStream<Uint8Array, Uint8Array> => {
+  const [decoder, encoder] = [new TextDecoder(), new TextEncoder()]
+  return new TransformStream({
+    transform(chunk, controller) {
+      const html = decoder.decode(chunk, { stream: true })
+      const at = html.lastIndexOf('</body>')
+      controller.enqueue(
+        at === -1 ? chunk : encoder.encode(`${html.slice(0, at)}${DEV_RELOAD_TAG}${html.slice(at)}`)
+      )
+    },
+  })
+}
+
 const injectDevReloadTag: MiddlewareHandler = async (c, next) => {
   await next()
   const contentType = c.res.headers.get('Content-Type') ?? ''
   if (!contentType.startsWith('text/html') || c.res.body === null) return
+  // A page sent in parts is not read to its end here, which would hold its first
+  // part back: the tag is written into the part that closes the document, as it passes.
+  if (c.res.headers.get('X-Accel-Buffering') === 'no') {
+    const tagged = c.res.body.pipeThrough(closingPartTagged())
+    return layerResponse(c, new Response(tagged, c.res))
+  }
   const html = await c.res.text()
   const at = html.lastIndexOf('</body>')
   const headers = new Headers(c.res.headers)

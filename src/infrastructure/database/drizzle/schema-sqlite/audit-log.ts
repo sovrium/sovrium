@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core'
+import { text, integer, index } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
+import { systemTable } from './table-helpers'
 
 /**
  * Audit Log Table Schema — sqlite-core mirror of `schema/audit-log.ts`.
@@ -36,16 +37,19 @@ import { users } from './auth-tables'
  *     a hard-delete of the actor row null-ifies actor_id on every entry the
  *     actor produced, so the audit entry survives the user erasure.
  *
- * Table name: plain `audit_log` (no `system_` prefix) — mirrors the
- * pg-core sibling's placement in the `public` schema (which under SQLite
- * becomes the unprefixed default). Using `sqliteTable` directly (not
- * `systemTable`) reflects that.
+ * Table name: `system_audit_log` — the pg-core sibling lives in the `system`
+ * schema, which SQLite spells as the `system_` prefix (`systemTable`). The
+ * name `audit_log` is left to the app: a table an author declares under it is
+ * hers. The indexes carry the prefix too: SQLite keeps index names in one
+ * namespace for the whole database, and the unprefixed names belonged to the
+ * table this one replaces, which still exists while its entries are carried
+ * across.
  * @public Live schema, reached only by drizzle-kit through the string path in
  * `drizzle.config.ts` — a consumer no TypeScript import can express. It has no
  * TS importer because no dialect-branching caller needs the SQLite object yet.
  * Deleting it would drop the table from the next generated SQLite migration.
  */
-export const auditLog = sqliteTable(
+export const auditLog = systemTable(
   'audit_log',
   {
     id: text('id')
@@ -78,12 +82,12 @@ export const auditLog = sqliteTable(
     metadata: text('metadata', { mode: 'json' }).$type<Record<string, unknown>>(),
   },
   (table) => [
-    index('audit_log_action_idx').on(table.action),
-    index('audit_log_actor_id_idx').on(table.actorId),
-    index('audit_log_created_at_idx').on(table.createdAt),
-    index('audit_log_severity_idx').on(table.severity),
-    index('audit_log_result_idx').on(table.result),
-    index('audit_log_resource_type_idx').on(table.resourceType),
-    index('audit_log_transport_idx').on(table.transport),
+    index('system_audit_log_action_idx').on(table.action),
+    index('system_audit_log_actor_id_idx').on(table.actorId),
+    index('system_audit_log_created_at_idx').on(table.createdAt),
+    index('system_audit_log_severity_idx').on(table.severity),
+    index('system_audit_log_result_idx').on(table.result),
+    index('system_audit_log_resource_type_idx').on(table.resourceType),
+    index('system_audit_log_transport_idx').on(table.transport),
   ]
 )

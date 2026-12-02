@@ -1,0 +1,56 @@
+# A line for every movement deleted from the ledger, latest first, written by
+# config/automations/log-deleted-movement.yaml. The movement itself waits in
+# Deleted movements until an admin or a Loading bay member restores it.
+name: corrections
+path: /corrections
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Corrections log · Copperleaf Tea Co.
+  description: A line for every movement deleted from the ledger.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Corrections log
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: corrections
+                columns:
+                  - { field: summary, label: Correction, frozen: true }
+                  - { field: quantity, label: Quantity, align: right }
+                  - { field: note, label: Note }
+                  - { field: logged_at, label: Logged, format: relative-time }
+                onRowClick:
+                  action: openSheet
+                  component: corrections-record
+                emptyMessage: No corrections yet.
+                emptyDescription: A movement deleted from the ledger leaves a line here, with its number and its note.
+              - type: sheet
+                id: corrections-record
+                drawerSide: right
+                drawerSize: md
+                dataSource:
+                  table: corrections

@@ -24,7 +24,7 @@
  */
 
 import { TOKENS as T, withVarFallback as v } from '@/presentation/design/css-var'
-import { computeButtonDefaultClasses } from './button-default-classes'
+import { buttonSlotAttributes, computeButtonDefaultClasses } from './button-default-classes'
 import { swapUtility } from './table-class-swap'
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -113,6 +113,17 @@ export const computeTablePagerButtonClasses = ({
     PAGER_BUTTON_FROM_HEIGHT,
     PAGER_BUTTON_TO_HEIGHT
   )
+
+/**
+ * A pager button's class and its button anatomy together: the small recipe it
+ * is drawn with, so a scaled ladder sizes it as a small button.
+ */
+export const tablePagerButtonParts = (
+  options: Parameters<typeof computeTablePagerButtonClasses>[0] = {}
+): { readonly className: string } & ReturnType<typeof buttonSlotAttributes> => ({
+  ...buttonSlotAttributes('sm'),
+  className: computeTablePagerButtonClasses(options),
+})
 
 // ──────────────────────────────────────────────────────────────────────────────
 // BULK BAR — the selection, in the bottom bar's left half

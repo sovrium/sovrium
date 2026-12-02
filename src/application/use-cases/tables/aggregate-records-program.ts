@@ -26,19 +26,23 @@ import {
   type AggregationOutput,
   type GroupPartition,
 } from './aggregation-helpers'
-import { lookupReadMasks, withRuledRelatedText } from './lookup-read-masks'
+import { readBinnedGroups, type BinnedGroup, type BinsAnswer } from './binned-record-groups'
+import { lookupReadMasks, withReaderLinkConditions } from './lookup-read-masks'
 import { orderedAnswerFor, readRecordGroups } from './record-groups'
 import { filterToReaderRows, readerRowsOf, type ReaderRows } from './row-read-admission'
+import { countRowsOnce } from './shared-plain-count'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   TableReadError,
   GroupInterval,
+  LookupReadMask,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
 import type { NotFoundError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
+import type { BinCut } from '@/domain/models/app/tables/aggregate-bins-service'
 
 export interface AggregateRecordsConfig {
   readonly session: Readonly<UserSession>
@@ -51,6 +55,8 @@ export interface AggregateRecordsConfig {
   readonly aggregate?: AggregateConfig
   readonly groupBy?: string
   readonly interval?: GroupInterval
+  /** Cut the number `groupBy` field into ranges instead of grouping by value. */
+  readonly bins?: BinCut
   /**
    * A ratio's two sides, each the FULL filter of its count: the read's own
    * filter (row rule and search included) AND that side's conditions.
@@ -70,7 +76,8 @@ export interface AggregateRatio {
 export interface AggregateRecordsAnswer {
   readonly aggregations: AggregationOutput
   readonly ratio?: AggregateRatio
-  readonly groups?: readonly GroupPartition[]
+  readonly groups?: readonly (GroupPartition | BinnedGroup)[]
+  readonly bins?: BinsAnswer
 }
 
 /**
@@ -134,7 +141,7 @@ const narrowToReaderRows = (config: AggregateRecordsConfig) =>
     const { admission } =
       config.readerRows ?? (yield* readerRowsOf(config.app, config.tableName, reader))
     const narrow = (filter: QueryFilter | undefined) =>
-      withRuledRelatedText({ app: config.app, filter }, reader).pipe(
+      withReaderLinkConditions({ app: config.app, filter }, reader).pipe(
         Effect.flatMap((ruled) => filterToReaderRows(ruled, admission))
       )
     const filter = yield* narrow(config.filter)
@@ -144,6 +151,47 @@ const narrowToReaderRows = (config: AggregateRecordsConfig) =>
       denominator: yield* narrow(config.ratio.denominator),
     }
     return { ...config, filter, ratio }
+  })
+
+/**
+ * The groups of a grouped read: one per value, per calendar bucket, or per
+ * range of a binned number field. Wider than the cap is refused rather than
+ * cut short: a chart missing its 501st category reads as a true chart.
+ */
+const readGroupsOf = (
+  config: AggregateRecordsConfig & {
+    readonly groupBy: string
+    readonly aggregate: Readonly<AggregateConfig>
+    readonly lookupMasks: readonly LookupReadMask[]
+  }
+) =>
+  Effect.gen(function* () {
+    const { app, tableName, filter, includeDeleted, lookupMasks, groupBy, aggregate } = config
+    if (config.bins !== undefined) {
+      const { session } = config
+      const cut = config.bins
+      const query = { session, app, tableName, filter, includeDeleted, lookupMasks, groupBy }
+      return yield* readBinnedGroups({ ...query, aggregate, cut })
+    }
+    const { groups, overCap } = yield* readRecordGroups({
+      app,
+      tableName,
+      filter,
+      includeDeleted,
+      lookupMasks,
+      levels: [{ field: groupBy, ...(config.interval ? { interval: config.interval } : {}) }],
+      aggregate,
+      order: { kind: 'by-value' },
+      maxGroups: MAX_AGGREGATE_GROUPS,
+    })
+    if (overCap) {
+      return yield* Effect.fail(
+        new ValidationError(
+          `The grouping produces more than ${String(MAX_AGGREGATE_GROUPS)} groups; group by a field with fewer values or narrow the filter`
+        )
+      )
+    }
+    return { groups }
   })
 
 export function createAggregateRecordsProgram(
@@ -165,39 +213,14 @@ export function createAggregateRecordsProgram(
       { session, role: config.userRole, groups: config.userGroups ?? [] },
       { filter, aggregate: aggregate as Readonly<Record<string, unknown>>, groupBy }
     )
-    const computed = yield* repo.computeAggregations({
-      session,
-      tableName,
-      filter,
-      includeDeleted,
-      aggregate,
-      lookupMasks,
-    })
+    // A plain count of the rows a grid of the same page plan counts is that grid's statement.
+    const counted = { session, tableName, filter, includeDeleted, aggregate, lookupMasks }
+    const computed = yield* countRowsOnce(counted, repo.computeAggregations(counted))
     const raw = answerOrderedAggregations(computed, orderedAnswerFor(app, tableName))
     const aggregations = aggregate.shortcut ? reshapeShortcutAggregations(raw, aggregate) : raw
     const ratio = yield* readRatio(config)
     if (groupBy === undefined) return { aggregations, ...ratio }
-
-    const { groups, overCap } = yield* readRecordGroups({
-      app,
-      tableName,
-      filter,
-      includeDeleted,
-      lookupMasks,
-      levels: [{ field: groupBy, ...(config.interval ? { interval: config.interval } : {}) }],
-      aggregate,
-      order: { kind: 'by-value' },
-      maxGroups: MAX_AGGREGATE_GROUPS,
-    })
-    // Refused rather than cut short: a chart missing its 501st category reads
-    // as a true chart.
-    if (overCap) {
-      return yield* Effect.fail(
-        new ValidationError(
-          `The grouping produces more than ${String(MAX_AGGREGATE_GROUPS)} groups; group by a field with fewer values or narrow the filter`
-        )
-      )
-    }
-    return { aggregations, ...ratio, groups }
+    const grouped = yield* readGroupsOf({ ...config, groupBy, aggregate, lookupMasks })
+    return { aggregations, ...ratio, ...grouped }
   }).pipe(Effect.withSpan('tables.create-aggregate-records-program'))
 }

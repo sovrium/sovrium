@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."access_request" ADD COLUMN "deciding_since" timestamp with time zone;

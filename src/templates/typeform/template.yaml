@@ -1,0 +1,189 @@
+title: 'Northlight'
+tagline: |
+  A survey that asks one question per screen, a short quiz, an interview booking, and the panel to interview.
+intro: |
+  Northlight: a research-tools start-up asking product teams how they learn from their users.
+  A public survey asks one question per screen, in English or French, recalls the role given at
+  the start, asks for an email only of someone who agrees to an interview, and ends three ways.
+  A two-question quiz scores a team's research, a booking form offers the team's free half hours,
+  and a check-in asks each volunteer how the interview went. Behind a sign-in, a summary follows
+  every answer to the interview it led to, a grid lists every response, and the volunteers become
+  a panel routed to an interviewer by their score.
+audience: >-
+  A small research team that asks people outside it for answers: the members who read the
+  responses and run the interviews, the admin who also deletes them and decides who interviews
+  whom, and the stakeholders who read the results and change nothing.
+glance:
+  - '**Tables** (6): research_survey_responses, panel, researchers, interviews, research_maturity_responses, interview_check_in_responses'
+  - |-
+    **Pages** (11): summary (`/`), responses (`/research_survey_responses`), forms (`/all-forms`),
+    panelists (`/panel`), interviews (`/panel/calendar`), bookings (`/interviews`), account (`/account`),
+    the study (`/study`, public), privacy (`/privacy`, public), sign-in, the code step (`/two-step`)
+  - |-
+    **Forms** (5): research-survey (`/forms/research-survey`, short address `/survey`),
+    research-maturity, book-an-interview, interview-check-in, research-survey-2025 (closed),
+    all public
+  - '**Automations** (8): add-to-panel, book-from-the-form, notify-the-team, tag-the-segment, post-the-response, interview-booked, interview-reminders, send-the-check-in'
+  - '**Agents** (1): insights, behind "Summarise the responses" on Responses, shown once an AI provider is set'
+  - '**Singletons**: auth, design, languages'
+  - '**Static assets**: `public/` (served at the site root), the Inter face of the headings included'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://research.northlight.example`, and point that domain at the server. The booking link
+        in the invitation email, the check-in buttons and the calendar feed addresses are all built
+        on it.
+      - **The check-in's trackers and the cookie notice**: the Google Analytics and Meta Pixel ids in
+        `config/forms/interview-check-in.yaml` are examples: put your own, or delete the `trackers`
+        block there and the `consent` block in `app.yaml` together. A tracker id is written in the
+        form, not read from the environment. While `consent` is declared, its notice shows once on
+        every page of the app, the team's included, until it is answered; the survey itself loads no
+        tracker.
+      - **On Northlight's own website**: the survey opts in to being framed (`embed.enabled` in
+        `config/forms/research-survey.yaml`); list the sites allowed to show it in
+        `SOVRIUM_FORM_EMBED_ORIGINS`. Then add the launcher to a page of that site:
+        `<script src="https://research.northlight.example/forms/embed.js" defer></script>` and a
+        button `<button data-sovrium-form="research-survey" data-sovrium-mode="popup">Take the survey</button>`.
+        The same button opens it as a slider (`data-sovrium-mode="slider"`), a tab on the side of
+        the page (`data-sovrium-mode="side-tab"`), a round popover button
+        (`data-sovrium-mode="popover"`) or the whole window (`data-sovrium-mode="full-page"`).
+        A form that does not opt in is never framed.
+      - **From your page's own script**: `Sovrium.forms.open('research-survey', { mode: 'slider' })`
+        opens the survey, and the page hears `window.addEventListener('sovrium:form-submitted', …)`
+        once it is sent (the event names the form, never the answers).
+      - **The bookings in your calendar**: each member asks for a private address of the bookings
+        table's calendar feed (`POST /api/tables/interviews/calendar-feed/token`) and subscribes to
+        it from Proton, Google or Apple Calendar.
+      - **Your team calendar's busy times**: put its secret iCal address in
+        `NORTHLIGHT_TEAM_CALENDAR`, and the booking form stops offering the times it shows as busy.
+      - **Checking the survey**: `sovrium advise app.yaml` reads the forms and the pages as they are
+        written and lists anything worth changing (a question nobody can answer, a page too heavy);
+        run it after each change to a form.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new question
+  is a column in `config/tables/research-survey-responses.yaml`, a field and a step in
+  `config/forms/research-survey.yaml` with its words in `config/languages.yaml`, and, if it is
+  worth counting, a chart on the summary.
+whatsInside: |
+  An open alternative to Typeform for a small research team: the answers live in your own
+  database, and the forms, their rules and the pages are files you can read.
+
+  - **A public survey** at `/forms/research-survey` (or `/survey`), placed on the study page
+    `/study` too: one question per screen with Previous and Next, a progress bar, numbered
+    questions, "Takes about 2 minutes", English and French (`?lang=fr`). Its questions show what a
+    survey can ask: a 1 to 7 scale, a date, a choice of four pictures, tasks to rank, a grid of
+    ratings, a file and a short video, a 0 to 10 scale, an address in its parts and a drawn
+    signature. The name, email, address and signature are asked only of someone who agrees to an
+    interview, on the same step; the satisfaction
+    question names the role given at the start; `?utm_source=` is kept without being asked. Save
+    and continue later, one answer per browser, a cap on the answers, three endings.
+  - **More forms**: a two-question maturity quiz scored on the server, with an ending per score; an
+    interview booking that opens on a welcome screen and offers the team's free half hours; a
+    check-in after each interview, whose first question is drawn in the thank-you email; last
+    year's survey, closed with a notice pointing to this year's.
+  - **After an answer**: the team emailed, the response tagged with a segment and posted to your
+    own tool, each volunteer added to the panel with an interviewer chosen by score and emailed the
+    booking link, her panel record moved to Scheduled once she books, an email when a member
+    schedules an interview by hand, a reminder each morning, the check-in once it is done.
+  - **The team's side**: a summary from response to interview, a grid with a column per question
+    and an AI summary of the responses once a provider is set, the panel on a grid and a calendar,
+    the bookings, every form with its count of answers. A privacy page names the two trackers of
+    the check-in.
+  - **Access**: members read and follow up, only an admin deletes and changes the routing; a
+    viewer reads the answers and where each panelist stands, never who a respondent is, and
+    changes nothing. On the Account page each person turns on two-step sign-in and makes her own
+    API key; single sign-on once your identity provider is set.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates three accounts, fifteen responses, a panel of six, two
+  bookings, three quiz answers and a check-in, with the interviews dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The accounts, each with the password you chose: **iris.okafor@northlight.example** (admin),
+  **kofi.mensah@northlight.example** (member) and **lena.park@northlight.example** (viewer).
+
+  Then:
+
+  1. In a private window, open `/study`, answer the survey one question per screen, say yes to the
+     interview and give your name and an email. The last screen offers the booking form: pick a
+     time.
+  2. Sign in as Iris or Kofi and read the **Summary**: your answer is counted, and you are on the
+     panel.
+  3. Open **Panelists**: you are Scheduled, with an interviewer and the time you booked, and your
+     interview shows on **Interviews**. A volunteer who has not booked yet stays Invited.
+  4. Set yourself to Done: the server log shows the thank-you email with the check-in buttons.
+env:
+  - name: 'BASE_URL'
+    section: 'Your domain'
+    description: |-
+      The address people reach the app at. The booking link in the invitation email and the
+      check-in buttons are built on it. Unset, they point at http://localhost:3000.
+    example: 'https://research.northlight.example'
+  - name: 'SOVRIUM_TIMEZONE'
+    section: 'Your domain'
+    description: |-
+      The research team's time zone. The emails write the interview times in it, the morning
+      reminders run at eight in it, and the dates a page formats default to it. Unset, UTC. The
+      team's pages show interview times in each reader's own zone either way.
+    example: 'Europe/Paris'
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to show the survey in a frame or a popup, separated by spaces. Unset, no
+      site may frame it.
+    example: 'https://www.northlight.example'
+  - name: 'NORTHLIGHT_TEAM_CALENDAR'
+    section: 'Interview booking'
+    description: |-
+      The secret iCal address of the research team's calendar. The booking form hides the times it
+      shows as busy. Unset, a placeholder is read and every weekly hour is offered.
+    example: 'https://calendar.example/ical/research-team/private-0000000000/basic.ics'
+  - name: 'RESEARCH_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      The address each new response is posted to as JSON, such as a chat channel's incoming
+      webhook. Unset, nothing is sent. An address on your own network must also be listed in
+      SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'https://hooks.northlight.example/responses'
+  - name: 'NORTHLIGHT_SSO_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML. With it, and the
+      addresses in config/auth.yaml, the sign-in page offers Sign in with SSO. Unset, sign-in is
+      by email only.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider behind "Summarise the responses": ollama for a model on your own machine, or a
+      hosted one with its key. Unset, the button is not shown and nothing is sent.
+    example: 'ollama'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, three accounts, fifteen survey responses, a panel of six, two bookings, three quiz answers and a check-in, with interviews dated relative to the day you seed'
+migrate:
+  tool: Typeform
+  fetch: 'typeform:<formId>'
+  tokenEnv: TYPEFORM_TOKEN
+  steps:
+    - 'Create a personal access token with the `forms:read` and `responses:read` scopes, then `export TYPEFORM_TOKEN=tfp_…`'
+    - "`sovrium import fetch typeform:<formId> --out .sovrium-imports/typeform` (the id at the end of the form's link; an EU account writes `typeform:api.eu.typeform.com/<formId>`) downloads the form, its responses and their files"
+    - '`sovrium import .sovrium-imports/typeform --config app.yaml` shows what would change; add `--write --apply` to add the form and its responses table and load the responses'
+    - 'Or start from nothing: `sovrium init <dir> --from typeform:<formId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    The form answers at `/forms/<name>` and its responses land in a table named after it,
+    `<form>_responses`. Questions, pages, hidden fields, forward logic jumps and one thank-you
+    screen are carried across; a score that applies to every answer keeps working, one that
+    depends on conditions keeps its computed values. Ranking questions are kept as text, extra
+    thank-you screens and backward jumps are reported, not imported: rebuild them by hand, and
+    add a summary page like this app's for the new form.

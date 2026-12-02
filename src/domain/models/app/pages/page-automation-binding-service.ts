@@ -47,7 +47,11 @@ const carriesAutomationAction = (value: unknown, name: string): boolean => {
  * {@link carriesAutomationAction}, less the actions the server judges on a
  * record: the `action` of a holder carrying a control id (`_controlId`, a row
  * action or a record-bound button {@link stampControlIds} gave one), whose
- * press names its record. Classified per action holder — a row action item,
+ * press names its record. A record sheet's footer actions never count, stamped
+ * or not: one the walk stamps is judged on its record; one it cannot (a sheet
+ * bound to a system read, which has no row of the app's, or one inside a
+ * placed component template) runs only where a plain button elsewhere binds
+ * the same automation, so a press naming no record is never its road. Classified per action holder — a row action item,
  * not the table node around it — and keyed on the stamp, which survives the
  * caller-view rebuild where object identity does not.
  */
@@ -61,6 +65,7 @@ const carriesUnjudgedAutomationAction = (value: unknown, name: string): boolean 
     ([key, nested]) =>
       key !== 'children' &&
       !(judged && key === 'action') &&
+      !(record['type'] === 'sheet' && key === 'actions') &&
       carriesUnjudgedAutomationAction(nested, name)
   )
 }
@@ -209,6 +214,25 @@ export const reachesUnjudgedBinding = (
   const shown: ShownTest = (node) => isShownToSession(node, session, app)
   const binds = (node: unknown) => carriesUnjudgedAutomationAction(node, name)
   return pagesBinding(app, stampedPagesOf(app), shown, binds).some(
+    (page) => checkPageAccess(page.access, app, session).allowed
+  )
+}
+
+/**
+ * Whether a page that admits `session` under its `access` rule shows her a
+ * node `binds` admits, at any depth and inside any placed component template:
+ * the walk a page press is judged by, for a page action of another kind
+ * (`page-email-export-service.ts`). `pages` narrows the walk to the pages a
+ * caller already knows hold such a node; the walk fails closed as above.
+ */
+export const sessionReachesPageBinding = (
+  app: App,
+  binds: (node: unknown) => boolean,
+  session: SessionInfo | undefined,
+  pages: readonly Page[] = app.pages ?? []
+): boolean => {
+  const shown: ShownTest = (node) => isShownToSession(node, session, app)
+  return pagesBinding(app, pages, shown, binds).some(
     (page) => checkPageAccess(page.access, app, session).allowed
   )
 }

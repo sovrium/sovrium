@@ -21,15 +21,32 @@ export const providerList = (value: string): readonly string[] =>
     .map((provider) => provider.trim())
     .filter((provider) => provider !== '')
 
+/** Each social provider named as it writes itself (the engine's buttons read the same names). */
 export const PROVIDER_LABEL: Readonly<Record<string, string>> = {
   google: 'Google',
   github: 'GitHub',
   microsoft: 'Microsoft',
   slack: 'Slack',
   gitlab: 'GitLab',
+  apple: 'Apple',
+  atlassian: 'Atlassian',
+  discord: 'Discord',
+  dropbox: 'Dropbox',
+  facebook: 'Facebook',
+  figma: 'Figma',
+  kakao: 'Kakao',
+  linkedin: 'LinkedIn',
+  notion: 'Notion',
+  salesforce: 'Salesforce',
+  spotify: 'Spotify',
+  twitch: 'Twitch',
+  twitter: 'X',
+  zoom: 'Zoom',
 }
 
-export const providerLabel = (provider: string): string => PROVIDER_LABEL[provider] ?? provider
+/** A provider named as it writes itself ("GitHub", "X"). */
+export const providerLabel = (provider: string): string =>
+  Object.hasOwn(PROVIDER_LABEL, provider) ? (PROVIDER_LABEL[provider] ?? provider) : provider
 
 /**
  * One social sign-in per provider, outline buttons in shadcn's grid. `compact`

@@ -7,7 +7,11 @@
 
 import { Schema } from 'effect'
 import { LOGIN_PAGE_PATTERN } from '../../auth/auth'
-import { ActionResponseSchema, AutomationSuccessResponseSchema } from './action-response'
+import {
+  ActionResponseSchema,
+  AutomationSuccessResponseSchema,
+  ToggleSuccessResponseSchema,
+} from './action-response'
 import { ButtonVariantSchema } from './button-variant'
 
 /**
@@ -395,6 +399,12 @@ export const AuthActionSchema = Schema.Struct({
   description: 'Authentication action (login, signup, logout, etc.)',
 })
 
+/** Whether a crud `onSuccess` is the toggle's pair, split by direction. */
+const isSplitByDirection = (onSuccess: unknown): boolean =>
+  typeof onSuccess === 'object' &&
+  onSuccess !== null &&
+  ('created' in onSuccess || 'deleted' in onSuccess)
+
 /**
  * CRUD action - data operations
  *
@@ -561,7 +571,17 @@ export const CrudActionSchema = Schema.Struct({
       Schema.check(Schema.isMinLength(1))
     )
   ),
-  onSuccess: Schema.optional(ActionResponseSchema),
+  /**
+   * What follows a successful write. With `operation: toggle` it may instead
+   * be split by direction, `{ created, deleted }`
+   * ({@link ToggleSuccessResponseSchema}); a plain response applies to both.
+   */
+  onSuccess: Schema.optional(
+    Schema.Union([ActionResponseSchema, ToggleSuccessResponseSchema]).annotate({
+      description:
+        "What follows a successful write: a toast, closing the overlay, moving to another page. With operation: toggle it may be split by direction as { created, deleted }, one response for the press that made the reader's row and one for the press that removed it; a plain response applies to both.",
+    })
+  ),
   onError: Schema.optional(ActionResponseSchema),
 }).pipe(
   Schema.annotate({
@@ -572,6 +592,8 @@ export const CrudActionSchema = Schema.Struct({
   // the check, and the struct's title/description would vanish from app.json.
   Schema.check(
     Schema.makeFilter((action) => {
+      if (action.operation !== 'toggle' && isSplitByDirection(action.onSuccess))
+        return `onSuccess.created and onSuccess.deleted belong to operation: toggle — a crud ${action.operation} writes in one direction. Write its onSuccess as one response (toast, close, navigate).`
       if (action.operation === 'toggle')
         return action.mine === undefined
           ? "a crud toggle names the row it switches: add `mine: <as>`, the alias of the enclosing list or gallery's `dataSource.mine`"
@@ -601,13 +623,14 @@ export const CrudActionSchema = Schema.Struct({
  *       variant: success
  *     navigate: /reports
  *
- * # A list the run changes is re-read in place once the run has ended
+ * # Once the run has ended, its toast; the list it changed refreshes itself
  * action:
  *   type: automation
  *   name: touch
  *   await: true
  *   onSuccess:
- *     refetch: tasks-grid
+ *     toast:
+ *       message: Tasks touched
  *
  * # A button inside a dialog: once the run is accepted, the dialog closes
  * action:
@@ -622,9 +645,9 @@ export const CrudActionSchema = Schema.Struct({
  * ```
  *
  * On success the button follows `onSuccess.navigate` (with `$record.*` filled
- * from its record), `onSuccess.close`, `onSuccess.refetch` (the components it
- * names re-read their rows) and `onSuccess.reload`, after the start is accepted
- * or, with `await: true`, after the run has ended. A refused start or a failed
+ * from its record), `onSuccess.close` and `onSuccess.reload`, after the start
+ * is accepted or, with `await: true`, after the run has ended; the elements of
+ * the page reading what the run wrote are refreshed by the write itself. A refused start or a failed
  * run shows `onError.toast` and neither closes, re-reads nor navigates.
  */
 export const AutomationActionSchema = Schema.Struct({

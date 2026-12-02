@@ -147,7 +147,7 @@ export function ChoiceField({
   const accounts = useAccountChoices(field.type === 'user')
   const hue = chosenHue(field.paints?.[value])
   return (
-    <label className="text-md flex flex-col gap-1">
+    <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">
         {label}
         <RequiredMark marked={field.requiredMark} />

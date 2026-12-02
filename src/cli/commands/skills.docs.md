@@ -2,13 +2,17 @@
 
 > `sovrium skills` writes the agent skills that match your Sovrium version into your project, and refreshes them when you upgrade without touching what you changed.
 
+Each skill is a short `SKILL.md` your AI reads when a task matches it, plus a `references/` folder for detail. They describe the version you run, not what the AI read in training.
+
 ```text
 Usage: sovrium skills [--output <dir>] [--target claude|agents|all] [--check] [--force]
 ```
 
-An AI editing your config is only as good as what it knows about Sovrium. Left alone, it guesses from whatever it read during training: option names from an older release, a web page instead of the manual for your version, a config that validates but was never looked at in a browser. Agent skills close that gap. Each one is a short `SKILL.md` your AI reads when a task matches it, plus a `references/` folder it opens when it needs the detail.
+```bash
+sovrium skills
+```
 
-The binary carries ten of them:
+The binary carries eleven skills:
 
 | Skill                  | Use it for                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------- |
@@ -21,61 +25,43 @@ The binary carries ten of them:
 | `sovrium-performance`  | A slow or heavy app: caching, images, indexes, the eco levers                    |
 | `sovrium-agents`       | The app's own AI: agents, AI chat, AI fields, providers                          |
 | `sovrium-seo-geo`      | Metadata, sitemaps, languages, redirects, and how pages read to AI search        |
+| `sovrium-translate`    | Translating the app's own copy into its languages, and keeping it translated     |
 | `sovrium-report-issue` | Telling a configuration error from a bug, and reporting a bug or a vulnerability |
-
-Part of each `references/` folder is generated from the binary's own option descriptions, so a catalogue of field types or components always describes the version you run.
 
 ## What it writes
 
-`sovrium skills` writes every skill into `.claude/skills/<name>/` under the current directory (the `SKILL.md` and its `references/`) and a `.sovrium-skills.json` beside them. It also writes one agent file, `.claude/agents/sovrium-config-editor.md`, described below. `--output <dir>` writes under another project root instead.
+Each skill goes into `.claude/skills/<name>/`, with `.sovrium-skills.json` beside them and one agent file, `.claude/agents/sovrium-config-editor.md`. `--output <dir>` writes under another project root. `sovrium init` writes the same files, and never overwrites ones already there.
 
-The JSON file records, for every file it wrote, a SHA-256 of its bytes and the Sovrium version that wrote it. Commit it with the skills: it is how the next run knows which files are Sovrium's and which ones you changed. Each `SKILL.md` also names its version in its frontmatter, as `metadata.product-version`. A release build writes the release version there and in the JSON file. A build from source or from an unreleased commit writes `<version>-dev+<commit>` instead (`<version>-dev` when the commit cannot be read), so you can tell the skills came from an unreleased engine; the command says so in one line when it writes them.
-
-`sovrium init` writes the same skills and the same agent file when it scaffolds a project, whether from the default starter, a `--template`, a template repository or `--from-url`. It never overwrites a skill directory or an agent file that is already there, and skips a `.claude/agents` folder that is a link, saying so.
+Commit `.sovrium-skills.json`: it records each file's SHA-256 and version, so the next run knows which files you changed. Each `SKILL.md` names its version as `metadata.product-version`. A build from unreleased source writes `<version>-dev+<commit>` and says so.
 
 ## The config editor agent
 
-Claude Code can hand a task to a subagent: a named assistant with its own instructions, chosen when a request matches its description. `sovrium skills` writes one, `.claude/agents/sovrium-config-editor.md`, for building or changing your app's configuration and proving the change in the running app.
-
-It is not a second copy of the skills. It comes from the same place inside the binary, is recorded in the same `.sovrium-skills.json` (under `agents`, beside `files`), and is refreshed, checked and refused by the same rules. What it adds is the order of work around them:
+`.claude/agents/sovrium-config-editor.md` is a Claude Code subagent for changing your config and proving the change in the running app. It adds the order of work around the skills:
 
 - which skill to load for which request, with `sovrium-app` loaded from the start;
-- `sovrium dev` as the way to run the app while editing, and how to read what it prints and the status file it names;
+- `sovrium dev` to run the app while editing, and how to read its output and status file;
 - the config MCP, for a client with no shell;
-- the app's decision register, under `decisions:` in the config: read before planning, superseded rather than contradicted, and added to with proposed records you accept;
+- the app's `decisions:` register: read before planning, superseded rather than contradicted;
 - what "done" means: validated, reloaded, looked at in the browser and checked through the API;
-- an opt-in design-first pass for pages: say "design first" and it prototypes the change on a Claude Design canvas, waits for you to approve the boards, then imports them into your config.
+- an opt-in "design first" pass that prototypes pages on a Claude Design canvas, waits for your approval, then imports them.
 
-Its frontmatter sets `model: inherit`, so it runs on whatever model your session uses. To run it on a smaller, faster model such as Haiku, ask Claude Code to use that model for the task, or change the line to `model: haiku`. That counts as an edit: every later `sovrium skills` keeps your file, names it, and still refreshes the skills, unless you pass `--force`. `sovrium skills --check` names it too, and still passes.
-
-The agent file is for Claude Code only. `--target agents` does not write it, and `--target all` writes it once, under `.claude/`. It is not offered as an MCP prompt, and the config MCP cannot write it: it lives under `.claude/`, which the write tools refuse.
-
-Sovrium runs no model and holds no AI key. The agent file is instructions; your own client and your own model do the work.
+It sets `model: inherit`. To use a smaller model, change the line to `model: haiku`; later runs then keep your file as an edit. It is for Claude Code only: `--target agents` skips it and the config MCP cannot write it. Sovrium runs no model and holds no AI key.
 
 ## Refreshing after an upgrade
 
-After installing a new Sovrium version, run the command again:
+Run `sovrium skills` again. Files you did not change are replaced, and skills no longer shipped are removed. A second run changes nothing.
 
-```bash
-sovrium skills
-```
+A file you edited is yours: it is kept, named on every run, and the rest is refreshed. To take Sovrium's version, run `sovrium skills --force`. It replaces only files Sovrium wrote; files you added stay.
 
-Files Sovrium wrote and you did not change are replaced with the new version's. A skill the new version no longer ships is removed, provided you did not edit it. A second run with nothing to do changes nothing.
+:::details When `skills` refuses
 
-## Files you edited
+- **A skill directory or agent file with a Sovrium name that Sovrium never wrote**, even with `--force`. Nothing proves it is Sovrium's to replace. Rename or remove it.
+- **A symbolic link** as a skill folder, a file inside one, or `.sovrium-skills.json`. It exits 1 naming the link and writes nothing, even with `--force`. Replace the link with a real file or folder. `sovrium init` skips such a skill and writes the others.
+- **A skills folder that leads outside the project.** Pointing `.claude/skills` at `.agents/skills` inside the project works.
 
-A file whose bytes no longer match what Sovrium recorded is yours now, and the command never overwrites it on its own. It keeps that file exactly as you left it, refreshes every other file it wrote, and exits 0, naming each kept file on its own line. The next runs keep naming it, so an edit is never forgotten after an upgrade. You can:
+Skills and agent files with other names are never read or touched.
 
-- keep your version, and leave that file behind Sovrium's on purpose, or
-- run `sovrium skills --force` to take Sovrium's version. `--force` replaces only files Sovrium wrote; a file you added inside a skill folder stays.
-
-A skill directory with a Sovrium name that Sovrium never wrote (your own `sovrium-app`, say) is refused even with `--force`: without the record, nothing proves it is Sovrium's to replace. The same holds for a `.claude/agents/sovrium-config-editor.md` you wrote yourself. Skills and agent files with other names are never read or touched.
-
-### Symlinks
-
-The command never writes, replaces or deletes anything through a symbolic link. If a skill folder, any file inside it, or `.sovrium-skills.json` is a link, it exits 1 naming the link and writes nothing, in any target. `--force` does not change that. Replace the link with a real file or folder, or remove it, then run the command again. `sovrium init` skips a skill whose folder is a link, says so, and writes the others.
-
-The skills folder itself may be a link: pointing `.claude/skills` at `.agents/skills` to share one copy works, as long as the link resolves inside the project. A skills folder that leads outside the project is refused before anything is written.
+:::
 
 ## Checking in CI
 
@@ -83,23 +69,21 @@ The skills folder itself may be a link: pointing `.claude/skills` at `.agents/sk
 sovrium skills --check
 ```
 
-`--check` writes nothing. It exits 0 when every skill is current, and 1 when a file is missing or left over from an older version, and lists each one. A file you edited is listed too, but does not fail the check on its own: it is what `sovrium skills` keeps on purpose, so running `sovrium skills` and then `sovrium skills --check` passes. Run it in CI to catch a project whose skills fell behind the binary its pipeline pins.
+`--check` writes nothing. It exits 1 and lists each file that is missing or left over from an older version. A file you edited is listed but does not fail the check.
 
 ## Other agents: `--target agents`
 
-Claude Code reads `.claude/skills/`, and so does Cursor. Codex, GitHub Copilot, Gemini CLI and OpenCode read `.agents/skills/`.
+Claude Code and Cursor read `.claude/skills/`. Codex, GitHub Copilot, Gemini CLI and OpenCode read `.agents/skills/`.
 
 ```bash
 sovrium skills --target agents   # .agents/skills/
 sovrium skills --target all      # both directories
 ```
 
-Each directory keeps its own `.sovrium-skills.json`, so each is refreshed and checked on its own. `claude` is the default, and the only target that writes the config editor agent file.
+Each directory keeps its own `.sovrium-skills.json`. `claude` is the default.
 
 ## As MCP prompts
 
-Claude Desktop has no shell to run `sovrium skills`, and does not read skill folders from your project. When it is connected through `sovrium mcp`, the same skills are there as MCP prompts: pick one from the prompt menu, and its `SKILL.md` text is added to the conversation. A prompt carries the `SKILL.md` alone, not its `references/`. **Your Config over MCP** covers connecting a client.
+Through `sovrium mcp`, a client such as Claude Desktop gets the skills as MCP prompts. Picking one adds its `SKILL.md`, without `references/`. **Your Config over MCP** covers connecting a client.
 
-## What the skills are built on
-
-The skills follow the Agent Skills format, and their advice is drawn from published sources: search-engine documentation for the SEO skill, public design and accessibility guidance for the pages skill, and published agent-skill collections for their structure. Each skill lists what it drew on, with the date and the licence, in its `references/sources.md`.
+Each skill lists the published sources it drew on, with date and licence, in `references/sources.md`.

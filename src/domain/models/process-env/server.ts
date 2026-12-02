@@ -6,7 +6,10 @@
  */
 
 import { Schema } from 'effect'
+import { areDraftLanguagesServed, parsePagesPreviewEnv } from './pages-preview'
 import { resolveIdleExitSeconds } from './server-lifecycle'
+import { declaredMetricsToken } from './telemetry/metrics-endpoint'
+import { declaredServerTimingMode, type ServerTimingMode } from './telemetry/server-timing'
 
 /**
  * Server environment configuration.
@@ -86,7 +89,7 @@ export const declaredPreviewToken = (env: EnvRecord): string | undefined => {
  * consults over and over, decoded through the rules above so every consumer
  * reads the same answer.
  *
- * Holds the preview token, a secret: the record is never logged whole.
+ * Holds the preview and metrics tokens, secrets: the record is never logged whole.
  */
 export interface ServerEnvValues {
   /** {@link declaredBaseUrl}. */
@@ -97,8 +100,14 @@ export interface ServerEnvValues {
   readonly port: string | undefined
   /** {@link declaredPreviewToken}. */
   readonly previewToken: string | undefined
+  /** `SOVRIUM_METRICS_TOKEN`, the scrape token, or `undefined` when the endpoint is off. */
+  readonly metricsToken: string | undefined
+  /** `SOVRIUM_SERVER_TIMING`: who sees the `Server-Timing` header of a page answer. */
+  readonly serverTiming: ServerTimingMode
   /** `SOVRIUM_IDLE_EXIT_SECONDS`, or `undefined` (never exit, or a value the boot gate refuses). */
   readonly idleExitSeconds: number | undefined
+  /** `PAGES_PREVIEW_DRAFT_LANGUAGES=true`: pages' draft languages are served, for a preview. */
+  readonly draftLanguagesServed: boolean
 }
 
 /** Decode {@link ServerEnvValues} from an environment snapshot. Never throws. */
@@ -107,5 +116,8 @@ export const parseServerEnv = (env: EnvRecord): ServerEnvValues => ({
   preBindOrigin: preBindOrigin(env),
   port: env['PORT'] === '' ? undefined : env['PORT'],
   previewToken: declaredPreviewToken(env),
+  metricsToken: declaredMetricsToken(env),
+  serverTiming: declaredServerTimingMode(env),
   idleExitSeconds: resolveIdleExitSeconds(env),
+  draftLanguagesServed: areDraftLanguagesServed(parsePagesPreviewEnv(env)),
 })

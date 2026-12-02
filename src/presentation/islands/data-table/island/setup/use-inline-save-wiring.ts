@@ -9,10 +9,10 @@ import { useMemo } from 'react'
 import { lockedOnRecord } from '@/presentation/design/locks-verdict'
 import { resolveEditableFields, resolveSaveIndicator } from '../island-setup-helpers'
 import { resolveTabTarget } from '../tab-target'
-import type { SetupContext } from './setup-params'
-import type { GridRecords } from './use-grid-table'
 import type { useInlineEditing } from '../../../hooks/use-inline-editing'
 import type { InlineAutoSave } from '../../data-row-types'
+import type { SetupContext } from './setup-params'
+import type { GridRecords } from './use-grid-table'
 
 export type InlineSaveWiring = ReturnType<typeof useInlineSaveWiring>
 
@@ -45,7 +45,6 @@ export function useInlineSaveWiring(
   const inlineAutoSave: InlineAutoSave = {
     enabled: inlineEditing.isAutoSave,
     saveOnBlur: inlineEditing.isOnBlurSave,
-    debounceMs: inlineEditing.autoSaveDebounceMs,
     onAutoSave: inlineEditing.autoSaveEdit,
     onTrackValue: inlineEditing.trackPendingValue,
     onTabNext: (rowId, currentField, newValue, direction) => {

@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { foldStorageKeyCase } from '@/domain/kernel/identity/storage-key'
+
 /**
  * Which entry of an imported bundle must never land on disk.
  *
@@ -20,8 +22,9 @@
  * because running a program fetched from a link is a different product; and
  * an executable, by mode bit or by its first bytes (ELF, Mach-O, PE, `#!`).
  * `public/*.js` is content a browser runs and the engine never does, so it is
- * allowed. Two entries that differ only by letter case are refused together,
- * since the target may be a case-insensitive filesystem.
+ * allowed. Two entries that differ only by letter case, or by how an accent is
+ * encoded, are refused together, since the target may be a filesystem that
+ * folds both.
  *
  * A directory entry is allowed and carries no file: its path is judged like
  * any other, and nothing else of it is (a directory's `0o755` is a traversal
@@ -95,13 +98,27 @@ export const bundleEntryRefusal = (entry: BundleEntryHeader): BundleEntryRefusal
   return rule === undefined ? undefined : { path: entry.path, rule }
 }
 
-/** Every pair of paths that differ only by letter case, in archive order. */
-export const caseCollisions = (paths: readonly string[]): readonly (readonly [string, string])[] =>
-  paths.flatMap((path, index) => {
-    const folded = path.toLowerCase()
-    const earlier = paths.slice(0, index).find((other) => other.toLowerCase() === folded)
+/**
+ * Every pair of paths a disk that ignores letter case and Unicode form opens as
+ * one file, in archive order: compared by the fold the storage checks use
+ * (`foldStorageKeyCase`), so `ſ` meets `s`, the Kelvin sign `k`, and a composed
+ * accent its decomposed spelling, whatever disk the target is on. Each path is
+ * folded once and met against the first path of its fold, so an archive of many
+ * entries is judged in one pass rather than each entry against every earlier one.
+ */
+export const caseCollisions = (
+  paths: readonly string[]
+): readonly (readonly [string, string])[] => {
+  const folds = paths.map(foldStorageKeyCase)
+  // Built from the end, so the first path of each fold is the one kept.
+  const firstOfFold = new Map(
+    folds.map((fold, index) => [fold, paths[index] ?? ''] as const).toReversed()
+  )
+  return paths.flatMap((path, index) => {
+    const earlier = firstOfFold.get(folds[index] ?? '')
     return earlier === undefined || earlier === path ? [] : [[earlier, path] as const]
   })
+}
 
 /** The mode an imported file is written with: never an execute, setuid, setgid or sticky bit. */
 export const writtenFileMode = (archiveMode: number): number => archiveMode & 0o666

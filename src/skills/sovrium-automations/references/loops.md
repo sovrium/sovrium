@@ -20,6 +20,7 @@ A record trigger watches `orders` for updates. Its action updates the same order
 - **Guarded:** a chain of `automation-call` steps. The calling action carries `maxDepth` (1–100, default 10) and the callee sees `{{trigger.depth}}`, so a chain that calls itself stops.
 - **Not guarded today:** a record automation re-triggered by its own write, or two record automations triggering each other through table writes. Assume every write your action makes can fire every record trigger on that table, including its own.
 - **Not fired by seeds:** `sovrium seed` writes directly and runs no automations.
+- **Bounded inside a run:** a `flow/goto` that sends a run back to an earlier step stops after `maxJumps` jumps (default 10) and fails the run, and a `loop/repeat` runs a set number of times. A count a webhook caller sends is chosen by that caller: check it with a condition before it reaches `times`. Manual: `sovrium docs automation-actions/automation-flow-control`.
 
 ## The guards you write
 

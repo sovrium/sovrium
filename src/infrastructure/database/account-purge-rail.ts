@@ -15,6 +15,7 @@ import {
 } from '@/domain/models/app/auth/roles/role-write-validation'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { authUsersTable } from './drizzle/dialect-schema'
+import type { ErasedForms } from './account-purge-bookings'
 import type { Dialect, TransactionOn } from './drizzle/layer'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { PortableDb } from '@/infrastructure/database'
@@ -53,6 +54,15 @@ interface GuardedErasureSteps {
   readonly holdSubject: () => Promise<void>
   /** Every write of the erasure. */
   readonly erase: (subject: ErasureSubject | undefined) => Promise<void>
+}
+
+/**
+ * The app an erasure runs for: its roles, the `name` its AI-field statuses are
+ * keyed by, and its forms, whose booking submissions name the bookings to erase.
+ */
+export type ErasedApp = AdminRoleResolvable & {
+  readonly name: string
+  readonly forms?: ErasedForms
 }
 
 /**

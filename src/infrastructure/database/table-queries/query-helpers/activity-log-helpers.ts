@@ -7,11 +7,25 @@
 
 import { Cause, Effect } from 'effect'
 import {
+  SheetColumns,
   UnauditedTables,
+  UnloggedColumns,
   WriteOnlyColumns,
   type CommittedRowChange,
 } from '@/application/ports/services/record-change-feed'
 import { resolveActorUserId } from '@/domain/models/app/auth/guest-session'
+import {
+  changedFieldsOf,
+  isEmptyChange,
+  unloggedColumnsOf,
+} from '@/domain/models/app/tables/activity-change-service'
+import { withSheetsAsVersions } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
+import { sheetFieldKeysOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
+import {
+  isHiddenEngineColumn,
+  withoutHiddenEngineColumns,
+} from '@/domain/models/app/tables/hidden-engine-column-service'
+import { RESTORED_FROM_KEY } from '@/domain/models/app/tables/record-version-service'
 import {
   maskWriteOnlyChanges,
   writeOnlyColumnsOf,
@@ -45,9 +59,26 @@ interface ActivityEntry {
   readonly changes: {
     readonly before?: Record<string, unknown>
     readonly after?: Record<string, unknown>
+    /** On a restore's entry: the id of the entry whose version it restored. */
+    readonly [RESTORED_FROM_KEY]?: unknown
+    /** On an update's entry: the reviewed AI fields whose value came from a proposal. */
+    readonly acceptedProposals?: unknown
   }
   readonly app?: App
 }
+
+/**
+ * The words a write made through another surface records about itself
+ * (`auditContext`: the form, the question, what became of a booking): the
+ * entry's text keys beside its versions.
+ */
+const surfaceOf = (changes: ActivityEntry['changes']): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(changes).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[0] !== RESTORED_FROM_KEY
+    )
+  )
 
 /** The audit row of one entry. */
 const activityRow = (actor: Readonly<Session>, entry: ActivityEntry) => {
@@ -62,7 +93,25 @@ const activityRow = (actor: Readonly<Session>, entry: ActivityEntry) => {
     tableName: entry.tableName,
     tableId: table?.id ? String(table.id) : '1',
     recordId: entry.recordId,
-    changes: entry.changes,
+    // The engine's hidden columns (hand colours, sheet summaries) are no field: no entry records them.
+    changes: {
+      // The surface a change was made through names itself (a form edit, a booking's link).
+      ...surfaceOf(entry.changes),
+      // A restore's entry names the entry whose version it restored.
+      ...(typeof entry.changes[RESTORED_FROM_KEY] === 'string'
+        ? { [RESTORED_FROM_KEY]: entry.changes[RESTORED_FROM_KEY] }
+        : {}),
+      // An update that accepted proposals names the fields whose value came from one.
+      ...(Array.isArray(entry.changes.acceptedProposals)
+        ? { acceptedProposals: entry.changes.acceptedProposals }
+        : {}),
+      ...(entry.changes.before === undefined
+        ? {}
+        : { before: withoutHiddenEngineColumns(entry.changes.before) }),
+      ...(entry.changes.after === undefined
+        ? {}
+        : { after: withoutHiddenEngineColumns(entry.changes.after) }),
+    },
   }
 }
 
@@ -126,16 +175,96 @@ const withoutWriteOnlyValues = (
     (entry.app === undefined ? undefined : writeOnlyColumnsOf(entry.app).get(entry.tableName))
   return columns === undefined
     ? entry
-    : { ...entry, changes: maskWriteOnlyChanges(entry.changes, columns) }
+    : // What the entry records beside its values (a restore's entry id) is kept.
+      { ...entry, changes: { ...entry.changes, ...maskWriteOnlyChanges(entry.changes, columns) } }
 }
+
+/**
+ * An entry whose sheet fields are held as their version, never their
+ * document: the scope's {@link SheetColumns}, or the entry's own app when it
+ * carries one. A batch's own record of itself is kept as it is.
+ */
+const withSheetVersions = (
+  entry: ActivityEntry,
+  scoped: ReadonlyMap<string, ReadonlyMap<string, string>>
+): ActivityEntry => {
+  const fromApp = entry.app?.tables?.find((table) => table.name === entry.tableName)?.fields
+  const sheets =
+    scoped.get(entry.tableName) ?? (fromApp === undefined ? undefined : sheetFieldKeysOf(fromApp))
+  if (sheets === undefined || sheets.size === 0) return entry
+  const { before, after } = entry.changes
+  return {
+    ...entry,
+    changes: {
+      ...entry.changes,
+      ...(before === undefined ? {} : { before: { ...withSheetsAsVersions(before, sheets) } }),
+      ...(after === undefined ? {} : { after: { ...withSheetsAsVersions(after, sheets) } }),
+    },
+  }
+}
+
+/**
+ * What an entry keeps of its values: an update, the fields whose stored value
+ * changed and nothing else, compared on the raw rows (before any value is
+ * masked, so a rotated write-only field is still named) with the record key,
+ * the engine's stamps (the scope's {@link UnloggedColumns}, or the entry's own
+ * app) and its hidden columns left out; a creation, a deletion, a restore from
+ * the trash and a permanent deletion, no value at all. An update that changed
+ * no value is dropped (`undefined`), unless the entry records something of its
+ * own beside its values (the surface it was made through, the version it
+ * restored, the proposals it accepted). An update holding only the side it
+ * wrote (a sheet batch's operations) is kept as it is.
+ */
+const asChangedFieldEntry = (
+  entry: ActivityEntry,
+  scoped: ReadonlyMap<string, ReadonlySet<string>>
+): ActivityEntry | undefined => {
+  const { before, after, ...own } = entry.changes
+  if (entry.action !== 'update') return { ...entry, changes: own }
+  if (before === undefined || after === undefined) return entry
+  const unlogged =
+    scoped.get(entry.tableName) ??
+    unloggedColumnsOf(entry.app?.tables?.find((table) => table.name === entry.tableName)?.fields)
+  const changed = changedFieldsOf(
+    withoutHiddenEngineColumns(before),
+    withoutHiddenEngineColumns(after),
+    unlogged
+  )
+  if (isEmptyChange(changed) && !recordsItsOwn(own)) return undefined
+  return {
+    ...entry,
+    changes: { ...own, before: side(before, changed.before), after: side(after, changed.after) },
+  }
+}
+
+/**
+ * One side of an update's change: its changed values, with the engine's hidden
+ * columns the row holds riding along until the entry is written (a sheet's
+ * version is read off its summary), where they are dropped as on every entry.
+ */
+const side = (
+  row: Readonly<Record<string, unknown>>,
+  values: Readonly<Record<string, unknown>>
+): Record<string, unknown> => ({
+  ...Object.fromEntries(Object.entries(row).filter(([name]) => isHiddenEngineColumn(name))),
+  ...values,
+})
+
+/** Whether an entry records something of its own beside its values. */
+const recordsItsOwn = (own: Omit<ActivityEntry['changes'], 'before' | 'after'>): boolean =>
+  Object.keys(surfaceOf(own)).length > 0 ||
+  typeof own[RESTORED_FROM_KEY] === 'string' ||
+  Array.isArray(own.acceptedProposals)
 
 /**
  * Write audit entries in as few statements as the parameter limit allows: one
  * multi-row INSERT for any batch the records API accepts. Non-fatal and
- * logged, as {@link logActivity} documents. The entries of a table declaring
- * `activityLog: false` are dropped first: the announcing scope every write runs
- * in names those tables ({@link UnauditedTables}). A write-only column is
- * recorded by name, its values masked ({@link withoutWriteOnlyValues}).
+ * logged, as {@link logActivity} documents. The entries of a table the scope
+ * keeps out of the log are dropped first: the announcing scope every write
+ * runs in names those tables ({@link UnauditedTables}). Each entry then keeps
+ * only what changed ({@link asChangedFieldEntry}); a write-only column is
+ * recorded by name, its values masked ({@link withoutWriteOnlyValues}); a
+ * sheet field as its version ({@link withSheetVersions}).
  */
 const insertActivityEntries = (
   db: PortableDb,
@@ -144,14 +273,17 @@ const insertActivityEntries = (
 ): Effect.Effect<void, never> =>
   Effect.gen(function* () {
     const unaudited = yield* UnauditedTables
+    const unlogged = yield* UnloggedColumns
     const writeOnly = yield* WriteOnlyColumns
-    const audited =
-      unaudited.size === 0 ? entries : entries.filter((entry) => !unaudited.has(entry.tableName))
-    yield* insertAuditedEntries(
-      db,
-      actor,
-      audited.map((entry) => withoutWriteOnlyValues(entry, writeOnly))
-    )
+    const sheets = yield* SheetColumns
+    const audited = entries.flatMap((entry) => {
+      if (unaudited.has(entry.tableName)) return []
+      const changed = asChangedFieldEntry(entry, unlogged)
+      return changed === undefined
+        ? []
+        : [withoutWriteOnlyValues(withSheetVersions(changed, sheets), writeOnly)]
+    })
+    yield* insertAuditedEntries(db, actor, audited)
   })
 
 /**
@@ -194,7 +326,8 @@ const ACTION_BY_EVENT = {
 export function logCommittedRowChanges(
   db: PortableDb,
   session: Readonly<Session>,
-  changes: readonly CommittedRowChange[]
+  changes: readonly CommittedRowChange[],
+  acceptedProposals: Readonly<Record<string, readonly string[]>> = {}
 ): Effect.Effect<void, never> {
   return insertActivityEntries(
     db,
@@ -207,6 +340,10 @@ export function logCommittedRowChanges(
       changes: {
         ...(change.previous === undefined ? {} : { before: { ...change.previous } }),
         ...(change.row === undefined ? {} : { after: { ...change.row } }),
+        // A batch update that accepted proposals names, on each record's entry, its own.
+        ...((acceptedProposals[change.recordId] ?? []).length === 0
+          ? {}
+          : { acceptedProposals: [...(acceptedProposals[change.recordId] ?? [])] }),
       },
     }))
   )

@@ -1,0 +1,57 @@
+# The deals someone deleted. A deleted deal is not gone: it waits here with
+# the day it was deleted, and Restore puts it back in every list, board and
+# total, with its links and its comments. Only an admin deletes a deal, so
+# only an admin finds one here.
+name: deals-trash
+path: /deals/trash
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Deleted deals · Fernhill & Co
+  description: The deals that were deleted, ready to be restored.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deleted deals
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                dataSource:
+                  system:
+                    endpoint: /api/tables/deals/trash
+                    rowsKey: records
+                columns:
+                  - { field: name, label: Deal }
+                  - { field: stage, label: Stage }
+                  - { field: deleted_at, label: Deleted, format: relative-time }
+                  - type: actions
+                    label: Restore
+                    actions:
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/deals/records/$record.id/restore
+                emptyMessage: No deleted deals.
+                emptyDescription: A deal an admin deletes waits here until someone restores it.

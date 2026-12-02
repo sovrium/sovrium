@@ -1,0 +1,13 @@
+# The open alternative to a hosted backend: a database behind a REST API,
+# accounts with sign-up open, rules that keep each row with its owner, a
+# private bucket for files and a signed webhook, with one page that tells a
+# developer how to call it, and a small web app for the people who sign in.
+# The API is the product; the operator console at /_admin is where the data
+# is operated. Its own tree, on no shared archetype.
+archetype: none
+name: 'Supabase alternative'
+description: 'Fieldbook: a backend with owner-only rows, a private bucket and API keys.'
+category: backend
+topics: ['sovrium', 'template', 'self-hosted', 'backend', 'rest-api', 'mcp']
+importFrom: [supabase]
+replaces: [api-only]

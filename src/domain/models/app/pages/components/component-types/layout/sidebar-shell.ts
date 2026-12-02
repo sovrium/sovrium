@@ -68,6 +68,85 @@ const SidebarTriggerSchema = Schema.Struct({
   description: 'The button that folds and unfolds a collapsible sidebar, and its keyboard shortcut',
 })
 
+/**
+ * The sidebar folds into a DRAWER behind a menu button below a breakpoint.
+ *
+ * On a phone a sidebar of any width costs the reader the page it sits beside,
+ * and a rail still spends a column the screen does not have. The drawer takes
+ * the navigation out of the layout entirely and puts one button in its place:
+ * pressing it opens the same groups as a modal panel over the page, and
+ * closing it — Escape, the backdrop, or following a link — hands focus back to
+ * the button. At the breakpoint and above, nothing changes: the sidebar renders
+ * inline exactly as it does without the key.
+ *
+ * ─── IT COMPOSES WITH `rail`, AND THE ORDER IS CHECKED ─────────────────────
+ *
+ * A console may want the full sidebar on a desktop, a rail on a laptop and a
+ * drawer on a phone. That reads as `rail: { below: xl }` with
+ * `drawer: { below: md }`: the drawer owns the narrowest range, the rail the one
+ * above it. A drawer whose breakpoint is at or above the rail's would own every
+ * width the rail was declared for, so the rail could never render — a key that
+ * decodes and does nothing. That pairing is refused at boot rather than
+ * accepted and ignored.
+ *
+ * ─── THE BUTTON NEEDS A NAME ───────────────────────────────────────────────
+ *
+ * The one control the reader sees below the breakpoint is the menu button, and
+ * an icon-only button is announced by its accessible name alone. `label` is that
+ * name, translatable like every other sidebar label; omitted, it reads "Menu".
+ */
+export const SidebarDrawerSchema = Schema.Struct({
+  /**
+   * The breakpoint at which the inline sidebar returns.
+   *
+   * A strict lower bound, read the way `rail.below` is: the drawer applies at
+   * every width BELOW it. `mobile` is refused for the same reason it is refused
+   * there — "below the base" is the empty range, and a drawer that can never
+   * apply is not a narrower drawer.
+   */
+  below: Schema.Literals(['sm', 'md', 'lg', 'xl', '2xl']).annotate({
+    description:
+      'Breakpoint at and above which the sidebar renders inline; below it the sidebar folds into a sheet behind a menu button',
+    examples: ['md', 'lg'],
+  }),
+  /** Accessible name of the menu button, or a `$t:` translation key */
+  label: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          'Accessible name of the button that opens the sheet; accepts a $t: translation key (default: "Menu")',
+        examples: ['Menu', '$t:nav.menu'],
+      }),
+      Schema.check(Schema.isMinLength(1))
+    )
+  ),
+  /**
+   * Draw the menu button's name beside its icon, on a sidebar that folds.
+   *
+   * A sidebar that folds (`collapsible: icon` or `offcanvas`) draws its phone
+   * menu button as shadcn/ui's SidebarTrigger: an icon, its name kept for
+   * screen readers only. Below the breakpoint that button is the reader's only
+   * way to the navigation, and an icon alone asks them to know what it means.
+   * The word drawn is the button's accessible name, so what is seen and what is
+   * announced cannot drift apart. A sidebar that does not fold already draws
+   * its menu button with the word.
+   */
+  showLabel: Schema.optional(
+    Schema.Boolean.annotate({
+      defaultNote: 'false',
+      description:
+        'On a sidebar that folds (collapsible icon or offcanvas), draw the phone menu button’s label beside its icon (default: false, the icon alone, its label kept as the button’s accessible name). The word drawn is that name, the `label`, else "Menu". A sidebar that does not fold already shows the word.',
+    })
+  ),
+}).annotate({
+  identifier: 'SidebarDrawer',
+  title: 'Sidebar Drawer',
+  description: 'Folds the sidebar into a sheet opened by a menu button below the named breakpoint',
+})
+
+/** @public */
+export type SidebarDrawer = Schema.Schema.Type<typeof SidebarDrawerSchema>
+
 export const sidebarShellFields = {
   collapsible: Schema.optional(
     Schema.Literals(['none', 'icon', 'offcanvas']).annotate({
@@ -97,12 +176,6 @@ export const sidebarShellFields = {
     Schema.Boolean.annotate({
       description:
         "Draw a thin rail along the sidebar's inner edge that folds and unfolds it when pressed (default: false). shadcn/ui's SidebarRail.",
-    })
-  ),
-  persist: Schema.optional(
-    Schema.Literals(['cookie', 'none']).annotate({
-      description:
-        "Whether a fold survives a reload: 'cookie' (the default) remembers it in the sidebar_state cookie the server reads, so the page is served folded; 'none' forgets it",
     })
   ),
 } as const

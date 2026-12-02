@@ -20,6 +20,7 @@ import {
   CodeInlineCell,
   JsonPreviewCell,
   LinkedRecordPillCell,
+  SheetNamesCell,
   StatusPillCell,
   UserPillCell,
   type CellRenderer,
@@ -81,6 +82,8 @@ export const FIELD_TYPE_TO_CELL_RENDERER: Readonly<Record<string, CellRenderer>>
   status: StatusPillCell,
   'single-select': StatusPillCell,
   'multi-select': ArrayChipsCell,
+  // A sheet reads as its sheets' names, one badge each.
+  sheet: SheetNamesCell,
   // Advanced field-types (5 distinct visuals)
   formula: FormulaReadonlyCell,
   geolocation: GeolocationCell,

@@ -53,14 +53,26 @@ export const EXPORT_COVERAGE: Readonly<Record<string, ExportStatus>> = {
   'system.ai_activity_logs': 'exported',
   'system.ai_conversations': 'exported',
   'system.ai_facts': 'exported',
+  'system.ai_member_usage': 'exported',
   'system.ai_tool_calls': 'exported',
   'system.user_favorites': 'exported',
   'system.user_recent_items': 'exported',
+  // Her kept grid arrangements, one per grid (`viewStates`).
+  'system.user_view_state': 'exported',
   'system.read_state': 'exported',
   'system.user_presence': 'exported',
+  'system.form_clocks': 'exported',
   'system.notifications': 'exported',
   'system.notification_preferences': 'exported',
   'system.email_suppressions': 'exported',
+  // The shares she made (with whom) and those naming her (never who made them): `recordShares`.
+  'system.record_shares': 'exported',
+  // The received email her verified address sent (`inboundEmails`), never its body.
+  'system.inbound_emails': 'exported',
+  // Her pending access requests, with the address and the note she wrote (`accessRequests`);
+  // a closed one holds neither, nothing the audit entry does not.
+  'auth.access_request': 'exported',
+  'auth.wallet_address': 'exported',
   // Her contact details as a signer, in clear, with each signature she gave (`signatures`).
   'system.signature_subjects': 'exported',
 
@@ -69,6 +81,12 @@ export const EXPORT_COVERAGE: Readonly<Record<string, ExportStatus>> = {
   'auth.passkey': 'withheld',
   'auth.verification': 'withheld',
   'auth.api_key': 'withheld',
+  // The trace of her dead keys: a key's hash and counts, withheld as the keys are.
+  'auth.api_key_tombstone': 'withheld',
+  // The invite links she made: the keyed hash of each secret, a role and counts, nothing of hers.
+  'auth.invite_link': 'withheld',
+  // The link a pending invitation to her came from: a pointer, nothing she typed.
+  'auth.invite_link_invitation': 'withheld',
   'auth.oauth_access_token': 'withheld',
   'auth.oauth_refresh_token': 'withheld',
   'system.connection_tokens': 'withheld',

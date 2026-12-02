@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { BaseFieldSchema } from '../base-field'
+import { MomentDisplayFields } from './moment-display-fields'
 
 /**
  * Deleted At Field
@@ -28,7 +29,6 @@ import { BaseFieldSchema } from '../base-field'
  *   id: 1,
  *   name: 'deleted_at',
  *   type: 'deleted-at',
- *   indexed: true
  * }
  * ```
  */
@@ -39,6 +39,7 @@ export const DeletedAtFieldSchema = BaseFieldSchema.pipe(
         description: "Constant value 'deleted-at' for type discrimination in discriminated unions",
       })
     ),
+    ...MomentDisplayFields,
   }),
   Schema.annotate({
     title: 'Deleted At Field',
@@ -49,7 +50,6 @@ export const DeletedAtFieldSchema = BaseFieldSchema.pipe(
         id: 1,
         name: 'deleted_at',
         type: 'deleted-at',
-        indexed: true,
       },
     ],
   })

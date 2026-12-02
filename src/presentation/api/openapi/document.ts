@@ -14,6 +14,7 @@ import {
   registerStaticRoutes,
 } from './expand-routes'
 import { RESOURCE_GROUPS, STATIC_GROUPS, buildTags } from './group-registry'
+import { withWriteContractDocumented } from './write-contract'
 import type { App } from '@/domain/models/app'
 
 // Sovrium's own version (not the consumer app's). Backed by the build-time
@@ -163,7 +164,8 @@ const buildDocument = (appConfig?: App) => {
     tags: [...buildTags(appConfig)],
   })
   assertNoDanglingRefs(document, new Set(Object.keys(document.components?.schemas ?? {})))
-  return document
+  // The mutation id and the answer headers, on every operation the write contract serves.
+  return withWriteContractDocumented(document)
 }
 
 /**

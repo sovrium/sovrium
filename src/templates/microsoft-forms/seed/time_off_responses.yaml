@@ -1,0 +1,118 @@
+# Nine time-off requests from four people, dated relative to the day you
+# seed: three still waiting for Ines, five approved (two of them ahead) and
+# one declined with its reason.
+records:
+  - key: t01
+    fields:
+      submitted: '{{today-3d 11:17}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      leave_type: 'Annual leave'
+      start_date: '{{today+12d}}'
+      end_date: '{{today+19d}}'
+      cover: 'Kofi Mensah'
+      note: 'Family wedding abroad. The client release is the week before.'
+      days: 8
+      status: 'Pending'
+  - key: t02
+    fields:
+      submitted: '{{today-2d 14:34}}'
+      submitted_by: '@user:sara.lindqvist@meridian.example'
+      requester: '@user:sara.lindqvist@meridian.example'
+      team: 'Design'
+      leave_type: 'Training day'
+      start_date: '{{today+6d}}'
+      end_date: '{{today+6d}}'
+      note: 'Accessibility workshop, paid by the training budget.'
+      days: 1
+      status: 'Pending'
+  - key: t03
+    fields:
+      submitted: '{{today-1d 08:51}}'
+      submitted_by: '@user:lea.dubois@meridian.example'
+      requester: '@user:lea.dubois@meridian.example'
+      team: 'Finance'
+      leave_type: 'Unpaid leave'
+      start_date: '{{today+30d}}'
+      end_date: '{{today+34d}}'
+      cover: 'Ines Moreau'
+      days: 5
+      status: 'Pending'
+  - key: t04
+    fields:
+      submitted: '{{today-7d 11:08}}'
+      submitted_by: '@user:kofi.mensah@meridian.example'
+      requester: '@user:kofi.mensah@meridian.example'
+      team: 'Engineering'
+      leave_type: 'Annual leave'
+      start_date: '{{today+3d}}'
+      end_date: '{{today+7d}}'
+      cover: 'Hugo Brandt'
+      days: 5
+      status: 'Approved'
+      decided_on: '{{today-5d}}'
+  - key: t05
+    fields:
+      submitted: '{{today-21d 14:25}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      leave_type: 'Sick leave'
+      start_date: '{{today-20d}}'
+      end_date: '{{today-19d}}'
+      days: 2
+      status: 'Approved'
+      decided_on: '{{today-19d}}'
+  - key: t06
+    fields:
+      submitted: '{{today-4d 08:42}}'
+      submitted_by: '@user:sara.lindqvist@meridian.example'
+      requester: '@user:sara.lindqvist@meridian.example'
+      team: 'Design'
+      leave_type: 'Annual leave'
+      start_date: '{{today+21d}}'
+      end_date: '{{today+25d}}'
+      cover: 'Lea Dubois'
+      days: 5
+      status: 'Approved'
+      decided_on: '{{today-2d}}'
+  - key: t07
+    fields:
+      submitted: '{{today-57d 11:59}}'
+      submitted_by: '@user:lea.dubois@meridian.example'
+      requester: '@user:lea.dubois@meridian.example'
+      team: 'Finance'
+      leave_type: 'Annual leave'
+      start_date: '{{today-40d}}'
+      end_date: '{{today-33d}}'
+      cover: 'Ines Moreau'
+      days: 8
+      status: 'Approved'
+      decided_on: '{{today-55d}}'
+  - key: t08
+    fields:
+      submitted: '{{today-20d 14:16}}'
+      submitted_by: '@user:kofi.mensah@meridian.example'
+      requester: '@user:kofi.mensah@meridian.example'
+      team: 'Engineering'
+      leave_type: 'Training day'
+      start_date: '{{today-12d}}'
+      end_date: '{{today-12d}}'
+      days: 1
+      status: 'Approved'
+      decided_on: '{{today-18d}}'
+  - key: t09
+    fields:
+      submitted: '{{today-11d 08:33}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      leave_type: 'Annual leave'
+      start_date: '{{today-2d}}'
+      end_date: '{{today+1d}}'
+      cover: 'Kofi Mensah'
+      days: 4
+      status: 'Declined'
+      decided_on: '{{today-9d}}'
+      decision_note: 'The audit runs that week. Pick the week after and it is yours.'

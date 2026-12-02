@@ -6,15 +6,17 @@
  */
 
 import { Effect } from 'effect'
-import { AiService, AiProviderError, AiTimeoutError } from '@/application/ports/services/ai-service'
+import { AiService } from '@/application/ports/services/ai-service'
+import {
+  classificationAnswerBudget,
+  declaredPropertyCount,
+  extractionAnswerBudget,
+  structuredAnswerSampling,
+} from '@/domain/models/app/structured-ai-answer'
+import { aiErrorOutcome, classifyAiError } from './ai-error-envelope'
 import { actionAttributes, numberProp, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome } from './shared'
-import type {
-  AiError,
-  ChatInput,
-  ChatMessage,
-  ChatReply,
-} from '@/application/ports/services/ai-service'
+import type { ChatInput, ChatMessage, ChatReply } from '@/application/ports/services/ai-service'
 
 // ---------------------------------------------------------------------------
 // Shared `ai:*` action plumbing
@@ -85,94 +87,16 @@ const optionalSampling = (
 
 /**
  * Assemble a {@link ChatInput} from an `ai:*` action's resolved `props`:
- * the message list (system + user), the optional per-action `model`
- * override (which supersedes the env `AI_MODEL`), and optional sampling
- * overrides. `userContent` is threaded to {@link buildMessages}.
+ * the message list (system + user) and optional sampling overrides. No step
+ * names a model: the `AiService` asks the operator's `AI_MODEL`, else its
+ * provider's default. `userContent` is threaded to {@link buildMessages}.
  */
 export const buildChatInput = (
   props: Readonly<Record<string, unknown>>,
   userContent?: string
-): ChatInput => {
-  const model = stringProp(props, 'model')
-  return {
-    messages: buildMessages(props, userContent),
-    ...(model !== '' ? { model } : {}),
-    ...optionalSampling(props),
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Structured AI-error envelope
-//
-// Every `ai:*` runtime failure (provider HTTP error, "AI not configured",
-// malformed-JSON in `ai:extract`, an agent tool call outside its allowlist) is
-// classified into a `{ code, message, retryable }` triple and FAILS its step:
-// the run stops there unless the step sets `continueOnError`, a `retry` policy
-// attempts it again when `retryable`, and a synchronous webhook caller gets
-// the failed-run answer. The triple is not left in `output`: an `error` key
-// there would shadow the step's own `error.message` for later steps.
-// ---------------------------------------------------------------------------
-
-/** The classification of every `ai:*` failure, folded into its failed step. */
-export interface AiErrorEnvelope {
-  /** Machine-readable error class (e.g. `rate_limit_exceeded`, `parse_error`). */
-  readonly code: string
-  /** Operator-facing diagnostic (already credential-safe; the run loop additionally redacts). */
-  readonly message: string
-  /** True when retrying the same request might succeed (transient provider state). */
-  readonly retryable: boolean
-}
-
-/**
- * Classify an {@link AiError} from the `AiService` port into the structured
- * {@link AiErrorEnvelope} the automation runtime exposes. HTTP status codes
- * drive the mapping: 429 → rate-limit (retryable), 401/403 → authentication
- * (non-retryable), 408/504 → gateway timeout (retryable), other 5xx →
- * provider-unavailable (retryable). An `AiTimeoutError` (the call's own deadline
- * passed with no answer) is a gateway timeout too, retryable. `AiConfigError`
- * (no provider configured / missing credentials) is non-retryable. Messages never include the
- * `Authorization` header or API key — the live adapter only ever folds the
- * provider's own response body into the message, and the run loop redacts
- * connection literals on top.
- */
-// eslint-disable-next-line functional/prefer-immutable-types -- AiError tagged classes are mutable by Data.TaggedError design
-export const classifyAiError = (err: AiError): AiErrorEnvelope => {
-  if (err instanceof AiTimeoutError) {
-    return { code: 'gateway_timeout', message: err.message, retryable: true }
-  }
-  if (!(err instanceof AiProviderError)) {
-    return { code: 'ai_not_configured', message: err.message, retryable: false }
-  }
-  const { statusCode, message } = err
-  if (statusCode === 429) {
-    return { code: 'rate_limit_exceeded', message, retryable: true }
-  }
-  if (statusCode === 401 || statusCode === 403) {
-    return {
-      code: 'authentication_error',
-      message: `AI provider authentication failed (HTTP ${String(statusCode)})`,
-      retryable: false,
-    }
-  }
-  if (statusCode === 408 || statusCode === 504) {
-    return { code: 'gateway_timeout', message, retryable: true }
-  }
-  if (statusCode >= 500) {
-    return { code: 'provider_unavailable', message, retryable: true }
-  }
-  return { code: 'provider_error', message, retryable: false }
-}
-
-/**
- * Build the FAILED `ActionOutcome` for an `ai:*` runtime failure. The error
- * reads `<code>: <message>`, so `{{steps.<name>.error.message}}` names the
- * code; `retryable` is what the retry loop reads first; no `output` is set, so
- * no generated or extracted field reaches a later step.
- */
-export const aiErrorOutcome = (envelope: AiErrorEnvelope): ActionOutcome => ({
-  status: 'failure',
-  error: `${envelope.code}: ${envelope.message}`,
-  retryable: envelope.retryable,
+): ChatInput => ({
+  messages: buildMessages(props, userContent),
+  ...optionalSampling(props),
 })
 
 /**
@@ -214,9 +138,6 @@ export const runAiChat = (
  * provider (via the `AiService` port, which reads `AI_PROVIDER` / `AI_BASE_URL`
  * / `AI_API_KEY` / `AI_MODEL` from env) and surfaces the generated text as
  * `output: { text }`.
- *
- * `props.model` (when set) overrides the env `AI_MODEL` for this request; the
- * captured provider request body therefore carries the per-action model.
  */
 export const handleAiGenerate: ActionHandler = (action, _app, _automation) =>
   Effect.gen(function* () {
@@ -293,9 +214,12 @@ export const handleAiClassify: ActionHandler = (action, _app, _automation) =>
       } as const
     }
 
-    const outcome = yield* runAiChat(
-      buildChatInput(props, classifyUserContent(props, input, categories))
-    )
+    // A classification is structured: temperature 0 and a one-label budget,
+    // whatever the step or the instance declares.
+    const outcome = yield* runAiChat({
+      ...buildChatInput(props, classifyUserContent(props, input, categories)),
+      ...structuredAnswerSampling(classificationAnswerBudget()),
+    })
     if (!('ok' in outcome)) return outcome
 
     const reply = outcome.reply.content.trim()
@@ -400,8 +324,11 @@ export const handleAiExtract: ActionHandler = (action, _app, _automation) =>
       } as const
     }
 
+    // An extraction is structured: temperature 0 and a budget sized by the
+    // properties the schema declares, whatever the step or the instance declares.
     const chatInput = {
       ...buildChatInput(props, extractUserContent(props, input, schema)),
+      ...structuredAnswerSampling(extractionAnswerBudget(declaredPropertyCount(schema))),
       responseFormat: {
         type: 'json_schema',
         json_schema: { name: EXTRACT_SCHEMA_NAME, schema },

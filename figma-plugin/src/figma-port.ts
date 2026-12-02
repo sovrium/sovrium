@@ -15,7 +15,7 @@
  *   (`fake-figma.ts`) under `bun test`, with no Figma at all;
  * - `code.ts` hands the real `figma` to these functions, so the package's own
  *   typecheck (`bun run typecheck:figma-plugin`, against
- *   `@figma/plugin-typings` at the pinned 1.142.0) proves the real API still
+ *   `@figma/plugin-typings` at the pinned 1.143.0) proves the real API still
  *   satisfies every member below. A typings bump that renames or retypes one
  *   of them fails that typecheck instead of failing in a designer's file.
  *

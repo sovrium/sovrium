@@ -51,6 +51,8 @@ interface BoundRecordReader {
   readonly tableName: string
   /** The fields a `repeat` on the page iterates: their linked rows are read too. */
   readonly repeated?: ReadonlySet<string> | undefined
+  /** The fields the binding's view leaves out: their links are never read. */
+  readonly leftOut?: ReadonlySet<string> | undefined
 }
 
 /** A one-to-many field to read the links of: the related table and its key back here. */
@@ -163,9 +165,13 @@ async function withReadableLinks(record: RecordRow, reader: BoundRecordReader): 
   const { app, session, tableName } = reader
   const table = app.tables?.find((candidate) => candidate.name === tableName)
   if (table === undefined) return record
-  const plan = resolveRenderPlan({ matchedTable: table, app, session })
-  const manyToManyFields = readableManyToManyFields(table, { plan, app, session })
-  const oneToManyFields = readableOneToManyFields(table, { plan, app, session })
+  const { unlockedReadPasswords } = reader.db
+  const plan = resolveRenderPlan({ matchedTable: table, app, session, unlockedReadPasswords })
+  // A record read through a view carries only the fields it serves: one it leaves out stays out.
+  const served = ({ fieldName }: { readonly fieldName: string }) =>
+    reader.leftOut?.has(fieldName) !== true
+  const manyToManyFields = readableManyToManyFields(table, { plan, app, session }).filter(served)
+  const oneToManyFields = readableOneToManyFields(table, { plan, app, session }).filter(served)
   const linked = await withOneToManyLinks(
     await withManyToManyLinks(record, { ...reader, manyToManyFields }),
     oneToManyFields,

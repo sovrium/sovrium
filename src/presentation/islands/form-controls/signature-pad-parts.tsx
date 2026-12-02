@@ -158,6 +158,7 @@ export function PadActions(props: {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={CLEAR}
           disabled={!props.inked}
           onClick={props.onClear}
@@ -169,6 +170,7 @@ export function PadActions(props: {
         <button
           type="button"
           data-slot="button"
+          data-size="sm"
           className={TOGGLE}
           onClick={props.onToggle}
         >
@@ -178,6 +180,7 @@ export function PadActions(props: {
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         className={SIGN}
         disabled={!props.ready}
         {...pendingControlProps(props.saving)}

@@ -15,8 +15,8 @@
  * (one fetch, one of three outcomes).
  */
 
-import { utcMinuteInstant } from '@/domain/models/app/pages/components/relative-date-filter'
-import { renderNow } from '@/presentation/render/page/render-clock'
+import { recordTitleOf } from '@/domain/models/app/tables/record-title-service'
+import { renderDateClock } from '@/presentation/render/page/render-clock'
 import { withLinksAndLabels } from './bound-record-links'
 import { synthesizedComponent, tableBindingOf } from './component-rewrite'
 import { resolveCurrentUserFilters } from './current-user-filter-pass'
@@ -25,6 +25,7 @@ import { UNAUTHORIZED, type DataSourceDb } from './data-source-contracts'
 import { repeatedFieldNames } from './linked-rows'
 import { bindRouteParams } from './route-param-binding'
 import { readBoundRecordForCaller, type SingleBindingQuery } from './single-record-read'
+import { boundViewOf } from './view-route-rows'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -87,13 +88,60 @@ async function concreteBindingOf(
     routeParams
   )
   const resolved = await resolveCurrentUserFilters(host, {
-    now: utcMinuteInstant(renderNow()),
+    clock: renderDateClock(),
+    tables: reader.app.tables,
     session: reader.session,
     cookies: reader.cookies,
     db: reader.db,
     scopeTables: scopeTablesOf(reader.app),
   })
   return resolved === UNAUTHORIZED ? UNAUTHORIZED : (tableBindingOf(resolved) ?? binding)
+}
+
+/**
+ * The record with `_title`, the name its record sheet gives it (`$record._title`),
+ * read from the values she may read: its first text field holding a value,
+ * else its id.
+ */
+function withTitle(
+  record: Readonly<Record<string, unknown>>,
+  tableName: string,
+  app: App
+): Readonly<Record<string, unknown>> {
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  return { ...record, _title: recordTitleOf(table?.fields, record) }
+}
+
+/** What reading a page's bound record names: its table, its row, and the binding. */
+type BoundRead = Omit<Parameters<typeof readBoundRecordForCaller>[0], 'app' | 'session' | 'db'>
+
+/**
+ * Who the page's bound record is read for, and the reading itself. On a
+ * mounted console page (`db.boundRecordOperator`) that is the host app's
+ * operator, on the records API's own readers for her request: the record is
+ * the one `GET /records/:id` hands her (her table gate, row rule, field grants
+ * and the API's projection of every lookup, count, rollup and formula), and
+ * its links and labels are read for her the same way. On any other page, the
+ * page's own app, session and database.
+ */
+function boundRecordReading(reader: PageParentReader): {
+  readonly app: App
+  readonly session: SessionInfo | undefined
+  readonly db: DataSourceDb
+  readonly read: (read: BoundRead) => Promise<Readonly<Record<string, unknown>> | undefined>
+} {
+  const operator = reader.db.boundRecordOperator
+  if (operator === undefined) {
+    return { ...reader, read: (read) => readBoundRecordForCaller({ ...reader, ...read }) }
+  }
+  const { app, session, readReaderRows, loadRowRuleContext, readRecordLabels } = operator
+  const db: DataSourceDb = { ...reader.db, readReaderRows, loadRowRuleContext, readRecordLabels }
+  return {
+    app,
+    session,
+    db,
+    read: (read) => readBoundRecordForCaller({ app, session, db, ...read }),
+  }
 }
 
 /**
@@ -129,24 +177,32 @@ export async function resolvePageParentRecord(
   // A filter naming the signed-in person binds no record for a visitor.
   if (binding === UNAUTHORIZED) return { kind: 'not-found' }
   // A trashed row, or one outside the binding's filter, answers as missing.
-  const record = await readBoundRecordForCaller({
-    app: reader.app,
-    session: reader.session,
-    db: reader.db,
+  const read = {
     tableName: dataSource.table,
-    at: paramValue === undefined ? 'first-readable' : { param: paramName, value: paramValue },
+    at:
+      paramValue === undefined
+        ? ('first-readable' as const)
+        : { param: paramName, value: paramValue },
     binding,
-  })
+  }
+  // A mounted console page's record is the one the records API reads its operator.
+  const reading = boundRecordReading(reader)
+  const record = await reading.read(read)
   if (record === undefined) return { kind: 'not-found' }
+  // Its to-many links and its labels, as the records API reads it for her —
+  // and the linked rows of the fields a `repeat` on the page iterates.
+  const linked = await withLinksAndLabels(record, {
+    app: reading.app,
+    session: reading.session,
+    db: reading.db,
+    tableName: dataSource.table,
+    repeated: repeatedFieldNames(page.components),
+    // Read through a view, the record never gains a field the view leaves out.
+    leftOut: boundViewOf(reading.app, dataSource)?.leftOut,
+  })
   return {
     kind: 'record',
     table: dataSource.table,
-    // Its to-many links and its labels, as the records API reads it for her —
-    // and the linked rows of the fields a `repeat` on the page iterates.
-    record: await withLinksAndLabels(record, {
-      ...reader,
-      tableName: dataSource.table,
-      repeated: repeatedFieldNames(page.components),
-    }),
+    record: withTitle(linked, dataSource.table, reader.app),
   }
 }

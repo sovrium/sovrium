@@ -7,11 +7,19 @@
 
 import { Data, Effect } from 'effect'
 import { faultInjectionPublicOriginRefusal } from '@/domain/models/process-env/fault-injection'
-import { validatePostureFlags } from '@/infrastructure/process/security-posture'
+import { validateConsoleNetworksEnv } from '@/infrastructure/process/console-network-posture'
+import { validateEgressEnv } from '@/infrastructure/process/egress-posture'
+import {
+  validatePostureFlags,
+  validatePrivateOutboundHosts,
+} from '@/infrastructure/process/security-posture'
 
 /**
  * Raised when `SOVRIUM_ALLOW_INSECURE` or `SOVRIUM_ALLOW_PRIVATE_OUTBOUND`
- * holds a value other than `1`, `true` or empty, or when a development seam
+ * holds a value other than `1`, `true` or empty, when an entry of
+ * `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` is wider than one host, when `SOVRIUM_EGRESS_ALLOW_HOSTS`
+ * or `SOVRIUM_EGRESS_PROXY` cannot be read as written, when `SOVRIUM_CONSOLE_ALLOWED_NETWORKS`
+ * lists something that is not a network, or when a development seam
  * that would make a public server fail on purpose (`SOVRIUM_FAULT_INJECTION`)
  * is set on one.
  *
@@ -40,7 +48,11 @@ export class PostureFlagEnvError extends Data.TaggedError('PostureFlagEnvError')
 export const validatePostureFlagEnv: Effect.Effect<void, PostureFlagEnvError> = Effect.suspend(
   () => {
     const refusal =
-      validatePostureFlags(process.env) ?? faultInjectionPublicOriginRefusal(process.env)
+      validatePostureFlags(process.env) ??
+      validatePrivateOutboundHosts(process.env) ??
+      validateEgressEnv(process.env) ??
+      validateConsoleNetworksEnv(process.env) ??
+      faultInjectionPublicOriginRefusal(process.env)
     return refusal === undefined
       ? Effect.void
       : Effect.fail(new PostureFlagEnvError({ message: refusal }))

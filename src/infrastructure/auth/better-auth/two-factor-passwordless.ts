@@ -30,6 +30,8 @@ export const PASSWORDLESS_SIGN_IN_PATHS: ReadonlySet<string> = new Set([
   '/magic-link/verify',
   '/sign-in/email-otp',
   '/email-otp/verify-email',
+  '/phone-number/verify',
+  '/sign-in/wallet',
 ])
 
 /** One `after` hook of a Better Auth plugin. */

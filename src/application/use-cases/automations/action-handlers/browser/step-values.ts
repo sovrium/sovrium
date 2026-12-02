@@ -8,8 +8,8 @@
 import { referenceAuthoredValues } from '../../authored-references'
 import { resolveTriggerInString } from '../../resolve-trigger-data'
 import { buildRunContextView } from '../run-context-resolution'
-import type { BrowserStep, StepLocator } from './settings'
 import type { ActionRunContext } from '../shared'
+import type { BrowserStep, StepLocator } from './settings'
 import type { BrowserLocator } from '@/application/ports/services/browser-driver'
 
 /**

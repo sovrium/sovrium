@@ -63,7 +63,7 @@ export const PublicViewPermissionsSchema = Schema.Struct({
    */
   public: Schema.Literal(true).annotate({
     description:
-      "Makes the view readable by everyone, signed in or not: its `fields` become the only columns served, its `filters` and `sorts` are applied on the server, and writes stay on the table's own permissions. Requires `fields`. Only `true` is accepted: omit the block rather than writing `false`.",
+      "Makes the view readable by everyone, signed in or not: its `fields` become the only columns served, its `filters` and `sorts` are applied on the server, and writes stay on the table's own permissions. Requires `fields`. Only `true` is accepted: omit the block rather than writing `false`. Refused on a view written as a query, which is never served as records.",
   }),
 }).pipe(
   Schema.annotate({
@@ -112,7 +112,7 @@ export const ViewPermissionsSchema = Schema.Union([
   Schema.annotate({
     title: 'View Permissions',
     description:
-      'Permission configuration for the view. Use role-based ({ read }) or public ({ public: true }).',
+      'Permission configuration for a view described by fields, filters and sorts. Use role-based ({ read }) or public ({ public: true }). A view written as a query takes none: it is never served as records.',
     examples: [{ read: ['admin', 'member'] }, { public: true as const }],
   })
 )

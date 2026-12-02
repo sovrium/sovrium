@@ -1,0 +1,19 @@
+# The studio's own CRM, declared once with the one endpoint the workflows
+# call: it imports a lead as an XML document. push-to-crm calls it by name.
+# Both values are placeholders: set STUDIO_CRM_URL to your CRM's API root and
+# STUDIO_CRM_TOKEN to the token it gave you. Until the token is set, the runs
+# that call it are recorded as skipped, naming it.
+name: studio-crm
+label: Studio CRM
+description: The studio's CRM. push-to-crm sends it each qualified lead.
+type: bearer
+baseUrl: $env.STUDIO_CRM_URL
+props:
+  token: $env.STUDIO_CRM_TOKEN
+operations:
+  - name: import-lead
+    method: POST
+    path: /leads/import
+    summary: Import one lead, its XML document in the JSON field xml
+    params:
+      xml: { in: body, type: string, required: true }

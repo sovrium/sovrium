@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-// sovrium-library: block/console-shell@0.37.0#bfb2ee3c15fa
+// sovrium-library: block/console-shell@0.37.0#ece95039b156
 
 // The console shell's frame: the sidebar and the content column with its sticky header.
 // `./console-shell.ts` places it first in the shell.
@@ -24,10 +24,9 @@
 // ─── THE BINDINGS ───────────────────────────────────────────────────────────
 //
 // What this copy fills in, and nothing else: the phone menu's and the fold
-// control's names, the sidebar's `trackNavigation` (the SPA swap does not
-// re-render the sidebar, so the current row is re-derived on the client) and its
-// testid, the identity row (the app, its release, the engine), the operator
-// menu (the session's name, email and picture, the console's own items), the
+// control's names, the sidebar's testid, the identity row (the app, its
+// release, the engine), the operator menu (the session's name, email and
+// picture, the console's own items), the
 // content column's `id` — `#admin-surface-content` is the SPA nav's swap
 // target — the derived breadcrumb, the search control's copy and the scheme
 // toggle's testid. The operator's role badges and the read-only notice are
@@ -44,10 +43,14 @@
 // the console's base the first time the console is opened.
 // ── The sidebar's navigation ───────────────────────────────────────────────────
 // Overview, then seven groups named for what the operator does: Activity,
-// Data, Audience, People & access, Instance, Developers and Design. Every
-// group is open, so each page is one click away; a row with a `source` lists
-// its entries (tables, buckets, forms, agents) under it. The SPA nav swaps
-// only `#admin-surface-content`, so the sidebar is not re-rendered on an
+// Data, Audience, People & access, Instance, Developers and Design. Each group
+// folds behind its label, as sidebar-07 draws it: the group holding the current
+// page opens on arrival, so does one carrying a failure count, and the rest stay
+// shut, so the whole sidebar fits a laptop screen. The labels are the fold
+// buttons, not headings: the page's own `h1` is the first heading a reader meets.
+// A row with a `source` lists its entries (tables, buckets, forms, agents) under
+// it. The SPA nav swaps only `#admin-surface-content`, so the sidebar is not
+// re-rendered on a page change.
 
 import type { TemplateNodeEncoded } from '@/domain/models/app/components'
 
@@ -62,6 +65,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
       drawer: {
         below: 'md',
         label: '$t:admin.shell.openMenu',
+        showLabel: true,
       },
       collapsible: 'icon',
       header: [
@@ -70,7 +74,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
           props: {
             href: '/',
             className:
-              'flex h-12 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0',
+              'flex h-8 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0',
           },
           children: [
             {
@@ -321,7 +325,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.activity',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.runs',
@@ -384,7 +388,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.data',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.records',
@@ -456,7 +460,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.audience',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.analytics',
@@ -491,7 +495,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.people',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.users',
@@ -516,7 +520,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.instance',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.env',
@@ -570,7 +574,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.developers',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.crumb.api',
@@ -602,7 +606,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         {
           label: '$t:admin.nav.group.design',
           landmark: '$t:admin.nav.landmark.console',
-          headingLevel: 2,
+          collapsible: true,
           items: [
             {
               label: '$t:admin.nav.design.overview',
@@ -659,11 +663,9 @@ export const consoleShellFrame: TemplateNodeEncoded = {
         label: '$t:admin.shell.toggleSidebar',
       },
       railHandle: true,
-      trackNavigation: true,
-      // The console brings its own navigation (`admin-spa-nav`), so the app's swap stays off.
-      clientSideNavigation: false,
       props: {
-        className: '[--sidebar-trigger-top:0.625rem]',
+        className:
+          '[--sidebar-trigger-top:0.625rem] [&_[data-slot=sidebar-group-label]>[data-slot=collapsible-trigger]]:self-stretch',
         'data-testid': 'admin-sidebar',
       },
     },
@@ -681,7 +683,7 @@ export const consoleShellFrame: TemplateNodeEncoded = {
           element: 'header',
           props: {
             className:
-              '@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background pr-4 pl-11',
+              '@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background [&_[data-slot=breadcrumb-link]]:leading-6 pr-4 pl-11 max-md:pl-24',
             'data-testid': 'design-system-topbar',
           },
           children: '$slots.trail',

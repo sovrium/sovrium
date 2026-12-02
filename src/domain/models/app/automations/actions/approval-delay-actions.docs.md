@@ -4,9 +4,7 @@
 
 ## Approval: a human in the loop
 
-One operator. It suspends the run, notifies the approvers, and resumes once a decision is recorded or the timeout fires. It requires authentication to be configured, since an approver is an account.
-
-<!-- sovrium:options ApprovalRequestActionSchema -->
+`approval/request` pauses the run, notifies the approvers, and resumes once someone decides or the timeout fires. Approvers are accounts, so the app needs an `auth` block.
 
 ```yaml
 - name: approveRefund
@@ -23,23 +21,13 @@ One operator. It suspends the run, notifies the approvers, and resumes once a de
     notifyVia: email
 ```
 
-`approvers` is either `all-admins` or an array of addresses and role names; `message` is required. `options` needs at least two choices and defaults to approve and reject. Once the request is resolved, the step's output is `{ decision, resolvedBy, resolverId }` (see below). `timeout` is a duration such as `24h` or `7d`, with no timeout by default. `notifyVia` defaults to email.
+`approvers` is `all-admins` (the default) or a list of addresses and role names. `options` defaults to approve and reject. Without `timeout`, the request waits indefinitely.
 
-### Who may resolve it
+<!-- sovrium:options ApprovalRequestActionSchema -->
 
-A request is resolved by an approver it names, by its timeout, or by an admin. An admin (the built-in `admin` role or the app's top role, never a read-only operator role such as `admin-viewer`) may resolve any request, which is the way out of one that names nobody who can still answer it. Otherwise only a named approver can: with `all-admins`, any such admin; with a list, a caller whose role appears in it, or the account that held a listed address (case ignored) when the request was made. An account registered later with that address is not an approver. A request recorded before addresses were tied to accounts matches no address; the roles it names, or its timeout, resolve it. Leaving `approvers` out means `all-admins`. Anyone else is answered `404`, exactly as for an approval that does not exist, and a caller with no session `401`; the run stays paused. An app without an `auth` block has no sessions, so nobody can resolve its approval requests. `GET /api/automations/approvals?status=pending` lists the requests waiting on the signed-in person (every pending request, for an admin), each with its `runId` and `approvalId`, so a page can put an Approve and a Reject button on every row.
+### Branching on the decision
 
-### Decide what a timeout means
-
-`onTimeout` is `approve` or `reject`, and there is no safe default for it. That is why omitting `timeout` means waiting indefinitely rather than silently choosing one. A `timeout` must name its `onTimeout`, and `escalate` is not supported yet: either is refused when the config is validated, with a message saying what to write instead. An approval that auto-approves on timeout is a different control from one that auto-rejects, and only the workflow's author knows which is correct here.
-
-Once `timeout` has passed, the engine resolves the request with `onTimeout` within a minute (`approve` resumes the run, `reject` ends it or continues it under `onReject: continue`), and at start-up for a request that expired while the server was stopped. An answer that arrives after the timeout is refused with `409`; the timeout's outcome stands.
-
-### Branch on the decision
-
-The step's output reads what was decided, `{{<step>.result.decision}}` (`approved` or `rejected`), which feeds naturally into a branch so that approve and reject take different paths. Beside `decision`, the output carries `resolvedBy` (`user` or `timeout`) and, for a person, `resolverId`, the account that answered, so a later step can tell "nobody answered" from "finance said no": `{{<step>.result.resolvedBy}}`. The paused run's log records the same output on the approval step.
-
-A rejection ends the run by default (`onReject: stop`): no later step runs. With `onReject: continue`, a rejection resumes the run past the approval exactly as an approval does, and the step's output names what was decided (`{{<step>.result.decision}}` reads `approved` or `rejected`), so one later step can record either outcome.
+The step's output reads `decision` (`approved` or `rejected`), `resolvedBy` (`user`, `timeout` or `quorum`) and `resolverId`. A rejection ends the run unless `onReject: continue`:
 
 ```yaml
 - name: managerDecision
@@ -56,15 +44,69 @@ A rejection ends the run by default (`onReject: stop`): no later step runs. With
     data: { decision: '{{managerDecision.result.decision}}' }
 ```
 
-## Delay: wait, queue, callback
+The paused run resumes in its own row, where it stood, even inside a loop or a branch. Earlier steps keep their outputs.
 
-Three operators that pause execution in different ways.
+### Deciding from the email
+
+With `notifyVia: email` (the default) or `both`, each approver gets an email restating the message. `decideByEmail: true` adds **Approve** and **Reject** links that decide without signing in.
+
+```yaml
+- name: askManager
+  type: approval
+  operator: request
+  props:
+    approvers: ['{{trigger.data.body.manager}}']
+    message: 'Refund {{trigger.data.body.amount}} EUR on {{trigger.data.body.order}}?'
+    decideByEmail: true
+    timeout: 48h
+    onTimeout: reject
+```
+
+`reminders: { every: 24h, max: 3 }` emails the approvers who have not answered again while the request waits.
+
+:::details Limits of approval email
+
+- At most 50 accounts are emailed per request; the others answer in the app.
+- One automation sends at most `SOVRIUM_AUTOMATION_APPROVAL_EMAILS_PER_HOUR` approval emails an hour (200; `0` sends none). Emails past it are never sent, and the server logs a warning.
+- A link only opens a confirmation page: a mail scanner fetching it decides nothing. Do not forward the email.
+- A link expires at the deadline, or after 72 hours. A forged or expired link, or a recipient no longer an approver, gets `404`. An already-decided request gets `409`.
+- An approver who must still enrol in two-step verification, or whose `auth.networkAccess` excludes the address, gets `404` until that is settled.
+- `decideByEmail` or `reminders` with `notifyVia: webhook`, an `every` under an hour, or a `max` outside 1 to 10 is refused at validation.
+
+:::
+
+### Who may resolve it
+
+A named approver, the timeout, or an admin (the `admin` role or the app's top role, never `admin-viewer`). An admin can always release a request whose approvers left. Anyone else gets `404`. `GET /api/automations/approvals?status=pending` lists what waits on the caller.
+
+:::details Who counts as an approver
+
+- A listed address counts for the account that held it when the request was made. An account registered later with that address does not.
+- `require: all`, `majority` or a number from 1 to 50 counts each approver once; by default the first answer decides. An approver who can no longer answer leaves the count; once it cannot be reached, the request is rejected with `resolvedBy: quorum`.
+- A `require` above the number of approvers fails the step at once. `require` with custom `options` is refused.
+- An app with no `auth` block has nobody to resolve its requests.
+
+:::
+
+### Decide what a timeout means
+
+A `timeout` (`24h`, `7d`) must name its `onTimeout`, `approve` or `reject`: only you know which is safe. The request resolves within a minute of its deadline, and an answer after it gets `409`.
+
+:::details When a timeout is refused
+
+- A `timeout` without `onTimeout`, or `onTimeout: escalate`, is refused at validation.
+
+:::
+
+Raising the request on a record or on whole tables, and freezing them while it waits, is in **Approvals on Records & Tables**.
+
+## Delay: wait, queue, callback
 
 <!-- sovrium:options DelayActionSchema -->
 
 ### `wait`
 
-Pause for a fixed duration, or until a specific instant.
+`delay/wait` pauses for a `duration` (`30m`, `2d`) or `until` an ISO 8601 instant. An `until` without an offset is read in `SOVRIUM_TIMEZONE`; one already past continues at once.
 
 ```yaml
 - name: waitUntilDayBefore
@@ -73,21 +115,20 @@ Pause for a fixed duration, or until a specific instant.
   props: { until: '{{steps.dayBefore.instant}}' }
 ```
 
-`duration` is a number and a unit: `ms`, `s`, `m`, `h`, `d` or `y`, a year being exactly 365 days (a `y` duration passes the 90-day ceiling, so it is refused here; it exists for the settings that keep things for years). `until` is an ISO 8601 datetime, or a template resolving to one. An `until` with an offset or `Z` is that instant; one without (`2026-12-24T09:00`, or a bare date read as its midnight) is read in the operator time zone, `SOVRIUM_TIMEZONE` (UTC when unset), never the host's. An `until` already past continues at once.
+A wait over one minute parks the run as `waiting-delay`. The trigger is answered at once, and a sweep resumes the run within a minute of `resumeAt`, in its own row.
 
-A wait of one minute or less sleeps inside the run, so a synchronous webhook still answers with what the steps after it produced. A longer wait **parks** the run: the step answers `{ resumeAt }`, the run turns `waiting-delay` with that `resumeAt`, and the trigger is answered at once with the run's id and the status `waiting-delay`. A sweep resumes the run within about a minute after `resumeAt` (at the next start for a run whose time passed while the server was stopped), and the step then also reads `resumedAt`. Nothing is promised to the second, and nothing is ever shortened.
+:::details What a long wait changes
 
-The run resumes **in its own row**. The steps before the wait never run again; their outputs are restored, so `{{steps.<earlier>.…}}` and `{{trigger.…}}` read what they read before the wait. A value a step returned that was a secret is stored masked and comes back masked: a step after the wait that needs a secret reads it from its own configuration. A waiting run holds no concurrency slot, and the automation `timeout` counts only the time it actually runs, summed over its segments.
+- 90 days at most: a longer `duration` is refused at validation; a further `until` fails the step. Use a `cron` trigger reading due records instead.
+- It resumes against the config of the day it resumes. If the automation, the step or a loop or branch around it was renamed or removed, the run is cancelled.
+- A secret a step returned before the wait comes back masked.
+- A paused automation keeps its due runs waiting. A loop that waits once per item parks once per item.
 
-A long wait parks the run inside a `loop` or a `path` too, and the run resumes exactly where it stood: in the loop item it paused on, the items before it kept and the ones after it run in full; in the path branch it paused in, without choosing the branch again. A loop that waits once per item parks once per item (two writes and up to a minute of latency each), so for a large list, a `cron` trigger reading the records that are due is the better shape.
-
-**It resumes against the configuration of the day it resumes.** The run finds its wait step again by name, and the loop or path around it by name and kind; what follows the wait is whatever follows it then, so a reminder reworded while it waits goes out reworded. If the automation, the wait step or a loop, path or branch around it was renamed or removed, the run is cancelled, saying the automation changed while it was waiting, and nothing after the wait runs, as happens when the list a loop walks no longer holds the item it paused on. While the automation is paused, a due run keeps waiting until it is resumed. A waiting run can be cancelled (`POST /api/automations/runs/:id/cancel`), and erasing an account whose values a waiting run captured cancels that run, so the step after the wait never acts for an erased person.
-
-**Ninety days at most.** A `duration` longer than `90d` is refused when the configuration is validated; an `until` that resolves more than 90 days ahead fails the step, naming the limit. Further horizons belong to a `cron` trigger reading the records that are due, which also follows a date edited after the run started.
+:::
 
 ### `queue`
 
-Space the next step of the run by a short interval, which is what a rate-limited downstream API needs.
+`delay/queue` spaces the next step by `interval`, at most one minute, for a rate-limited API.
 
 ```yaml
 - name: paceApiCalls
@@ -96,11 +137,11 @@ Space the next step of the run by a short interval, which is what a rate-limited
   props: { interval: 1s }
 ```
 
-`interval` is required and waits that long inside the run before the next step; it may be at most one minute, and a longer one is refused when the configuration is validated. Runs started together are not spaced from one another: a throttle measured in minutes is a schedule, which a `cron` trigger reading the pending records expresses durably. `maxQueueSize` is accepted and not enforced.
+Runs started together are not spaced from one another; a throttle in minutes belongs on a `cron` trigger.
 
 ### `webhook`
 
-Wait for an external system, typically an asynchronous third-party job finishing, up to a timeout.
+`delay/webhook` answers a `callbackUrl` and waits up to `timeout` for an outside system.
 
 ```yaml
 - name: awaitProcessing
@@ -112,4 +153,8 @@ Wait for an external system, typically an asynchronous third-party job finishing
     onTimeout: continue
 ```
 
-The step answers a `callbackUrl` and a `callbackId` (generated when omitted). No route receives that callback yet, so the timeout is the outcome: once it passes, the run continues past the step, which then reads `timedOut: true`, whatever `onTimeout` says. A timeout of one minute or less waits inside the run; a longer one parks the run exactly like a long `wait`, up to the same 90 days. Without a `timeout` the run continues at once. `expectedData` is accepted for the day callbacks are received.
+:::details What a callback wait does today
+
+No route receives the callback yet, so the timeout is the outcome: the run continues and the step reads `timedOut: true`. Without `timeout`, it continues at once.
+
+:::

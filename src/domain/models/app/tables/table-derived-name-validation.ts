@@ -6,6 +6,7 @@
  */
 
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { refusedEngineRelationOf } from '@/domain/models/app/tables/engine-relation-names'
 import { RESERVED_TABLE_NAMES } from '@/domain/models/app/tables/reserved-table-names'
 
 /**
@@ -58,7 +59,7 @@ export const deriveFieldLinkTableName = (table: LinkSourceTable, field: LinkFiel
 }
 
 /** A table as far as the names it derives depend on it. */
-type NamedTable = LinkSourceTable & {
+export type NamedTable = LinkSourceTable & {
   readonly views?: ReadonlyArray<{ readonly id: string | number; readonly query?: string }>
 }
 
@@ -120,15 +121,34 @@ const shareLinkTable = (a: Link, b: Link): boolean =>
   a.linkTable.slice(0, POSTGRES_IDENTIFIER_LENGTH) ===
     b.linkTable.slice(0, POSTGRES_IDENTIFIER_LENGTH)
 
-/** A table stored under a name the engine serves itself. */
-const reservedTableMessage = (tables: ReadonlyArray<NamedTable>): string | undefined => {
-  const table = tables.find((candidate) =>
-    RESERVED_TABLE_NAMES.has(sanitizeTableName(candidate.name))
-  )
-  return table === undefined
-    ? undefined
-    : `Table ${quote(table.name)} is stored as the database table "${sanitizeTableName(table.name)}", a name the engine serves itself: rename it`
+/**
+ * Why a name the engine keeps its own data under is refused: the clause
+ * naming what the engine keeps there, or `undefined` for a name it does not
+ * hold. Compared lowercased, the way both engines compare names.
+ */
+const engineHeld = (stored: string): string | undefined => {
+  const kept = refusedEngineRelationOf(stored)
+  return kept === undefined ? undefined : `a name reserved for the engine: it keeps ${kept} there`
 }
+
+/**
+ * A table stored under a name the engine serves itself, or under one it keeps
+ * its own data under in the app's namespace (none today: see
+ * `engine-relation-names.ts`).
+ */
+const reservedTableMessage = (tables: ReadonlyArray<NamedTable>): string | undefined =>
+  tables
+    .map((table) => {
+      const stored = sanitizeTableName(table.name)
+      if (RESERVED_TABLE_NAMES.has(stored)) {
+        return `Table ${quote(table.name)} is stored as the database table "${stored}", a name the engine serves itself: rename it`
+      }
+      const held = engineHeld(stored)
+      return held === undefined
+        ? undefined
+        : `Table ${quote(table.name)} is stored as the database table "${stored}", ${held}. Rename the table.`
+    })
+    .find((message) => message !== undefined)
 
 /**
  * A many-to-many link whose link table another link also derives — between a
@@ -150,9 +170,13 @@ const linkTableMessage = (tables: ReadonlyArray<NamedTable>): string | undefined
       if (declared !== undefined) {
         return `The many-to-many link ${describe(link)} stores its links in the table "${link.linkTable}", the name the table ${quote(declared.name)} is stored under: rename one of them`
       }
-      return RESERVED_TABLE_NAMES.has(link.linkTable)
-        ? `The many-to-many link ${describe(link)} stores its links in the table "${link.linkTable}", a name the engine serves itself: rename one of the tables`
-        : undefined
+      if (RESERVED_TABLE_NAMES.has(link.linkTable)) {
+        return `The many-to-many link ${describe(link)} stores its links in the table "${link.linkTable}", a name the engine serves itself: rename one of the tables`
+      }
+      const held = engineHeld(link.linkTable)
+      return held === undefined
+        ? undefined
+        : `The many-to-many link ${describe(link)} stores its links in the table "${link.linkTable}", ${held}. Rename one of the tables.`
     })
     .find((message) => message !== undefined)
 }
@@ -171,7 +195,8 @@ const linkTableMessage = (tables: ReadonlyArray<NamedTable>): string | undefined
  * one names the two tables that differ and the table they would share.
  *
  * A table is also refused when it is stored under a name the engine serves
- * itself (`user_access`), and a many-to-many link when its link table takes a
+ * itself (`user_access`) or keeps its own data under in the app's namespace,
+ * and a many-to-many link when its link table takes a
  * name another link, a declared table or the engine already takes — or one
  * PostgreSQL cuts to the same 63 characters as another link's — and a view
  * when the database view it becomes takes the name of another table's view, a
@@ -225,9 +250,13 @@ const viewNameMessage = (tables: ReadonlyArray<NamedTable>): string | undefined 
       if (link !== undefined) {
         return `The view "${view.name}" of the table ${quote(view.table)} is stored under the name the many-to-many link ${describe(link)} stores its links in: rename the view`
       }
-      return RESERVED_TABLE_NAMES.has(view.name)
-        ? `The view "${view.name}" of the table ${quote(view.table)} is stored under a name the engine serves itself: rename the view`
-        : undefined
+      if (RESERVED_TABLE_NAMES.has(view.name)) {
+        return `The view "${view.name}" of the table ${quote(view.table)} is stored under a name the engine serves itself: rename the view`
+      }
+      const held = engineHeld(view.name)
+      return held === undefined
+        ? undefined
+        : `The view "${view.name}" of the table ${quote(view.table)} is stored under ${held}. Rename the view.`
     })
     .find((message) => message !== undefined)
 }
@@ -245,3 +274,40 @@ const distinctTableNamesMessage = (tables: ReadonlyArray<NamedTable>): string | 
   if (collision === undefined) return undefined
   return `Tables ${JSON.stringify(collision.first)} and ${JSON.stringify(collision.second)} are both stored as the database table "${collision.derived}": rename one of them`
 }
+
+/**
+ * One database relation a config's tables derive — a table, a many-to-many
+ * link table or a stored view — as a sentence names it.
+ */
+export type DerivedRelation = {
+  /** The name it is stored under. */
+  readonly stored: string
+  /** What declares it and where it is stored: `Table "Notes" is stored as "notes"`. */
+  readonly storedAs: string
+  /** The sentence saying what to rename. */
+  readonly rename: string
+}
+
+/** Every relation the tables derive: each table, each many-to-many link table, each stored view. */
+export const derivedRelationsOf = (
+  tables: ReadonlyArray<NamedTable>
+): readonly DerivedRelation[] => [
+  ...tables.map((table) => {
+    const stored = sanitizeTableName(table.name)
+    return {
+      stored,
+      storedAs: `Table ${quote(table.name)} is stored as "${stored}"`,
+      rename: 'Rename the table.',
+    }
+  }),
+  ...linksOf(tables).map((link) => ({
+    stored: link.linkTable,
+    storedAs: `The many-to-many link ${describe(link)} stores its links in "${link.linkTable}"`,
+    rename: 'Rename one of the tables.',
+  })),
+  ...storedViewsOf(tables).map((view) => ({
+    stored: view.name,
+    storedAs: `The view "${view.name}" of the table ${quote(view.table)} is stored as "${view.name}"`,
+    rename: 'Rename the view.',
+  })),
+]

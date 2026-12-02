@@ -1,0 +1,47 @@
+# Email and password sign-in, closed to strangers.
+#
+# The records of the studio belong to the team, so nobody signs themselves
+# up: the first administrator comes from `AUTH_ADMIN_EMAIL` /
+# `AUTH_ADMIN_PASSWORD` on the first start (see `.env.example`), and everyone
+# else is added by an admin with `sovrium admin create <email>`, or signs in
+# through the company account below.
+#
+# Two roles: `member` logs and edits their own expenses and works in the
+# workbooks, and `admin` approves expenses, sets the budgets and deletes.
+# Each table's `permissions` block says which is which, so a new table states
+# its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+# Two-step verification with an authenticator app, asked after the password.
+# Each person turns it on for herself, on the Your account page.
+twoFactor: true
+# Every "sign in" link the app draws by itself (back from an expired two-step
+# code, a page that needs a session) leads to this app's own sign-in page.
+loginPage: /sign-in
+# Single sign-on through the studio's identity provider. The client id and
+# secret are read from the environment, so nothing sensitive sits in this
+# file; until both are set the app starts as usual and the sign-in page offers
+# no company account. Replace the domain and the issuer with yours.
+sso:
+  - id: company
+    type: oidc
+    label: Sign in with your company account
+    domains: [harbourline.example]
+    oidc:
+      issuer: https://idp.harbourline.example
+      clientId: $env.COMPANY_SSO_CLIENT_ID
+      clientSecret: $env.COMPANY_SSO_CLIENT_SECRET
+    # A colleague's first sign-in through the company account creates her
+    # account here as a member: nobody has to add her by hand first.
+    allowSignUp: true
+# To keep admin sessions to your office network, add a rule such as the one
+# below with your own ranges. Every address a rule leaves out is answered as
+# if nobody were signed in, so list the network you sign in from first, or
+# you lock yourself out.
+#
+# networkAccess:
+#   - roles: [admin]
+#     allow: [10.20.0.0/16]

@@ -1,0 +1,108 @@
+# Every way in a back office usually needs, declared once. The sign-in page
+# draws a button only for what is listed here: remove passkeys and its button
+# disappears.
+#
+# Closed to strangers: nobody signs themselves up, not even through an emailed
+# link. The first administrator comes from `AUTH_ADMIN_EMAIL` and
+# `AUTH_ADMIN_PASSWORD` on the first start, and everyone else is added by an
+# admin with `sovrium admin create <email> --role <role>`.
+allowSignUp: false
+defaultRole: viewer
+# After sign-in each person lands on her role's own page (`defaultLanding`
+# under roles): the team on the overview, a customer contact on the portal.
+landingPath: /
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+  # A link sent by email signs the person in, with no password to remember.
+  - type: magicLink
+# Passkeys: sign in with a fingerprint, a face or the device PIN.
+passkeys: true
+# Two-step verification with an authenticator app, asked after the password.
+twoFactor: true
+# Every way back to the sign-in page the engine draws lands here.
+loginPage: /sign-in
+# Single sign-on through your company's identity provider. The client id and
+# secret are read from the environment, so nothing sensitive sits in this
+# file; without them the app still starts and the sign-in page simply offers
+# no single sign-on until they are set. Replace the domain and the issuer with
+# yours.
+sso:
+  - id: company
+    type: oidc
+    label: Company account
+    domains: [alderpine.example]
+    oidc:
+      issuer: https://idp.alderpine.example
+      clientId: $env.SSO_CLIENT_ID
+      clientSecret: $env.SSO_CLIENT_SECRET
+    # A session opened through the company account ends after a working
+    # day, however busy it was.
+    sessionLength: 8h
+    # A teammate's first sign-in through the company account creates her
+    # account here: nobody has to add her by hand first.
+    allowSignUp: true
+    # Her role comes from the groups she is in at the identity provider, read
+    # again at every sign-in: move her to Finance there and her next sign-in
+    # here makes her a finance lead. Anyone else signs in as a viewer.
+    roleMapping:
+      claim: groups
+      map:
+        Ops: ops
+        Finance: finance
+      default: viewer
+
+# The identity provider can also create, update and deactivate the accounts
+# itself, over SCIM, once SCIM_TOKEN is set (at least 32 characters). Point
+# the provider at <your address>/api/scim/v2 with that token.
+scim:
+  token: $env.SCIM_TOKEN
+  # A person the directory provisions and who then signs in through the
+  # company account is one account, not two.
+  providers: [company]
+
+# The teams the identity provider manages, kept in step over SCIM: who is in
+# Ops and who is in Finance is decided there, and the role mapping above
+# reads the same groups at sign-in.
+groups:
+  - name: ops-team
+    label: Ops
+  - name: finance-team
+    label: Finance
+
+# How much each person may refund on her own say-so. An admin sets it per
+# person (Settings > Team, or the console's Users page); the Approvals page
+# reads it to show "Your limit" and the requests within it.
+attributes:
+  - name: approval_limit
+    label: Approval limit (EUR)
+    type: number
+
+# Four roles for the team and one for customers. `viewer` (built in) reads the
+# customers, the orders and the refunds, without the cost and the margin.
+# `ops` works them: adds customers and orders, files refund requests and
+# decides those within the threshold in Settings. `finance` decides any
+# refund and changes the settings without being an admin. `admin` (built in)
+# does all of that, deletes, and owns the team, the workflows and their runs.
+# `customer` is a trade customer's own contact: she signs in to the portal
+# and reads her company's orders, and no other page.
+roles:
+  - name: admin
+    defaultLanding: /
+  - name: finance
+    label: Finance lead
+    description: Decides any refund and changes the settings, without administering the app.
+    level: 70
+    defaultLanding: /
+  - name: viewer
+    defaultLanding: /
+  - name: ops
+    label: Ops
+    description: Works the customers and orders, files refunds and decides the small ones.
+    level: 50
+    defaultLanding: /
+  - name: customer
+    label: Customer contact
+    description: A trade customer's contact. Reads her company's orders and asks for returns.
+    level: 5
+    defaultLanding: /portal

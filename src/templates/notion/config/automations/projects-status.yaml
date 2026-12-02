@@ -1,0 +1,47 @@
+# The team's own small API: GET /fn/projects/status answers every project the
+# caller may read, with its status and its progress, as JSON. The status
+# screen in the office calls it with an API key, every few minutes, to show
+# where each project stands. A caller with no session and no key is answered
+# 404, as an address that does not exist.
+name: projects-status
+label: Projects status, for the office screen
+description: 'Answers GET /fn/projects/status with each project: its name, status and progress.'
+enabled: true
+trigger:
+  type: webhook
+  method: GET
+  path: projects/status
+  auth:
+    type: session
+actions:
+  - name: projects
+    type: record
+    operator: list
+    props:
+      table: projects
+      sort: [{ field: start_date }]
+      limit: 200
+  - name: shape
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        rows: '{{projects.records}}'
+      code: |
+        async function execute(context: CodeContext) {
+          const rows = context.inputData['rows'] as ReadonlyArray<Record<string, unknown>>
+          return {
+            projects: rows.map((row) => ({
+              name: String(row['name'] ?? ''),
+              status: String(row['status'] ?? ''),
+              progress: Number(row['progress'] ?? 0),
+            })),
+          }
+        }
+  - name: answer
+    type: webhook
+    operator: response
+    props:
+      status: 200
+      body:
+        projects: '{{shape.projects}}'

@@ -1,0 +1,63 @@
+# An urgent request is checked again three times, a day apart: the urgent
+# route of route-request writes the three checks with a repeat (`loop/repeat`,
+# `times: 3`), numbered 1 to 3, each due a day after the one before. An agent
+# calls the customer back on the day, then marks the check Done.
+id: 5
+name: follow_ups
+label: Follow-up
+labelPlural: Follow-ups
+fields:
+  - id: 1
+    name: request_ref
+    label: Request
+    type: single-line-text
+    required: true
+  # 1, 2 or 3: which of the three checks this is.
+  - id: 2
+    name: check_number
+    label: Check
+    type: integer
+  - id: 3
+    name: due_on
+    label: Due
+    type: date
+  - id: 4
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - To do
+      - Done
+    default: To do
+
+views:
+  # The checks still to make, the earliest due first: today's and any
+  # overdue one lead the list.
+  - id: follow_ups_to_do
+    name: To do
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: equals, value: To do }
+    sorts:
+      - { field: due_on, direction: asc }
+  - id: follow_ups_all
+    name: All follow-ups
+    sorts:
+      - { field: due_on, direction: desc }
+
+# The support assistant may read this table (config/agents/support-assistant.yaml).
+aiAccess: true
+
+# The workflow writes the checks; agents mark them done; an admin corrects or
+# deletes one. The depot dispatcher reads none.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: request_ref, read: [admin, member], write: [admin] }
+    - { field: check_number, read: [admin, member], write: [admin] }
+    - { field: due_on, read: [admin, member], write: [admin] }

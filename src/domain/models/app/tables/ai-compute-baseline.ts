@@ -58,15 +58,52 @@ export const DEFAULT_SUMMARY_CAP = 200
  */
 const EXTRACT_EXCERPT_CAP = 500
 
-/** PL/pgSQL `btrim` trims leading/trailing ASCII spaces, tabs, CR, LF. */
+/**
+ * Trim leading and trailing whitespace: JavaScript's `\s` set (spaces, tabs,
+ * line breaks, form feeds and the Unicode spaces such as the no-break and
+ * ideographic spaces). The PostgreSQL triggers trim the same set
+ * (`trimWhitespaceSql` in `generators/ai-field-triggers.ts`); PL/pgSQL's bare
+ * `btrim` trims spaces only.
+ */
 const btrim = (value: string): string => value.replace(/^[\s]+|[\s]+$/g, '')
 
-/** PL/pgSQL `left(text, n)` — first `n` characters (n may exceed length). */
-const left = (value: string, n: number): string => value.slice(0, Math.max(0, n))
+/**
+ * PL/pgSQL `left(text, n)` — first `n` characters (n may exceed length).
+ * PostgreSQL counts code points, so an emoji is one character and is never cut
+ * in half; `String.prototype.slice` counts UTF-16 units and would leave a lone
+ * surrogate. A string of at most `n` units holds at most `n` code points.
+ */
+const left = (value: string, n: number): string =>
+  value.length <= n ? value : Array.from(value).slice(0, Math.max(0, n)).join('')
+
+/**
+ * An ai-summary value cut to its `maxLength`: the first `maxLength` characters,
+ * the same cut its baseline takes. Used for the model's refined summary too, so
+ * a stored summary never exceeds the length the field declares.
+ */
+export const capSummaryLength = (value: string, maxLength: number): string => left(value, maxLength)
 
 /** True when the concatenated source content is empty after trimming. */
 export const isSourceEmpty = (source: string | null | undefined): boolean =>
   source === null || source === undefined || btrim(source) === ''
+
+/**
+ * True when every source a record holds for an AI field is empty: the sources
+ * joined as the first draft joins them (a missing value as nothing), then
+ * {@link isSourceEmpty}. Such a field has no draft, nothing to refine and no status.
+ */
+export const areSourcesEmpty = (
+  sourceFields: readonly string[],
+  record: Readonly<Record<string, unknown>>
+): boolean =>
+  isSourceEmpty(
+    sourceFields
+      .map((name) => {
+        const value = record[name]
+        return value === null || value === undefined ? '' : String(value)
+      })
+      .join(' ')
+  )
 
 // ── ai-summary ──────────────────────────────────────────────────────────────
 

@@ -1,0 +1,1 @@
+ALTER TABLE `system_file_storage_metadata` ADD `store` text;

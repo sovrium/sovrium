@@ -2,7 +2,7 @@
 
 > Timezone- and locale-aware date work inside an automation: eight operators over a closed token set, and the omissions that keep it eight.
 
-Render an instant, read one back out of a string, shift it, measure between two, snap to a calendar boundary.
+Render an instant, read one back out of a string, shift it, measure between two, or snap to a calendar boundary.
 
 ```yaml
 - name: dueLabel
@@ -30,11 +30,9 @@ Render an instant, read one back out of a string, shift it, measure between two,
 
 <!-- sovrium:options DateActionSchema -->
 
-`instant` is always an ISO 8601 **string**, never a date object: a step output is persisted to run history as JSON, re-read by templates and returned in webhook bodies, and an object survives none of those hops with its type intact.
+`instant` is always an ISO 8601 string. `timezone` is an IANA name, defaulting to `SOVRIUM_TIMEZONE` (UTC when unset); prefer a named zone to a fixed offset where daylight saving applies. `locale` (default `en-US`) only changes month and weekday names.
 
-`timezone` is an IANA identifier and defaults to the operator timezone (`SOVRIUM_TIMEZONE`, UTC when unset). An instant carries no zone of its own: `timezone` is what the instant is _read in_. A fixed offset is accepted but cannot express daylight saving, so prefer a named zone anywhere that observes it. `locale` is a BCP-47 tag defaulting to `en-US`, and it affects only the month and weekday **name** tokens; a purely numeric pattern ignores it.
-
-## The pattern token set is closed
+## Pattern tokens
 
 | Token  | Meaning                        | Parseable |
 | ------ | ------------------------------ | --------- |
@@ -53,13 +51,19 @@ Render an instant, read one back out of a string, shift it, measure between two,
 | `DD`   | Legacy alias of `dd`           | yes       |
 | `D`    | Legacy alias of `d`            | no        |
 
-An unrecognised token is an **error**, not a pass-through. Every ASCII letter outside a quoted literal must belong to a token above, which is the format's own rule: letters are reserved. Quote a literal letter: `"yyyy-MM-dd'T'HH:mm:ss"`. Non-letters pass through untouched.
+Quote a literal letter: `"yyyy-MM-dd'T'HH:mm:ss"`.
 
-Closing the set is what keeps this surface finite and testable. The moment a forty-token vocabulary is implied, all forty are owed.
+:::details When a pattern is refused
 
-The four **name** tokens are not parseable, so `parse` takes no `locale` and a pattern containing `MMMM` or `EEEE` is refused on the parse side; nor is `d`, whose width varies (read a day with `dd`). A localised month name is ambiguous across languages and abbreviation styles, and accepting it would be guesswork rather than parsing.
+- Every letter outside quotes must be a token above. Any other letter fails the step.
+- `parse` cannot read the name tokens or `d`: read a day with `dd`. `parse` takes no `locale`.
+- From `context.actions.date.*`, an invalid timezone or token fails the same way.
+
+:::
 
 ## `parse` reports validity as data
+
+A string that does not match the pattern succeeds with `valid: false` and a null `instant`, so you can route it. Only a malformed pattern fails the step.
 
 ```yaml
 - name: readDueDate
@@ -71,13 +75,6 @@ The four **name** tokens are not parseable, so `parse` takes no `locale` and a p
     timezone: Europe/Paris
 ```
 
-A string that does not match the pattern **succeeds** the step with `valid: false` and a null instant, rather than failing it. Two behaviours depend on that:
-
-- **Retry.** A failed step is retried per its retry policy. Retrying a deterministic verdict burns the budget and delays the run for a result that cannot change.
-- **Control flow.** A failed step stops the branch unless `continueOnError` is set, so a downstream filter meant to route the invalid rows would never run. Returning data keeps the decision where an author can act on it.
-
-A malformed **pattern** is the opposite case (an author error rather than data) and does fail the step.
-
 ```yaml
 - name: routeInvalid
   type: filter
@@ -88,9 +85,16 @@ A malformed **pattern** is the opposite case (an author error rather than data) 
     onFalse: skip
 ```
 
-## Calendar units and elapsed time are different
+## Adding and subtracting
 
-`add` and `subtract` take at least one duration component; declaring none is a configuration error. The counts are plural while unit names elsewhere are singular: quantities against names.
+`add` and `subtract` take one or more duration parts.
+
+```yaml
+- name: reminderAt
+  type: date
+  operator: add
+  props: { input: '{{trigger.data.dueAt}}', days: 1, hours: 6, timezone: Europe/Paris }
+```
 
 | Component | Resolved as                                                |
 | --------- | ---------------------------------------------------------- |
@@ -102,11 +106,17 @@ A malformed **pattern** is the opposite case (an author error rather than data) 
 | `minutes` | **Elapsed**: unaffected by daylight saving                 |
 | `seconds` | **Elapsed**: unaffected by daylight saving                 |
 
-Adding `{ days: 1 }` to noon in a zone that springs forward lands on noon the next day, 23 real hours later. Adding `{ hours: 24 }` lands on 13:00, 24 real hours later. Both are correct answers to different questions, and the split is what keeps an `add` in hours and a later `diff` in hours agreeing.
+Across a spring-forward, `days: 1` from noon lands on noon (23 real hours) and `hours: 24` on 13:00. Larger units apply first, so 31 January plus one month and six hours is 28 February plus six hours.
 
-Larger units apply before smaller ones, so month-end clamping happens first: 31 January plus one month and six hours clamps to 28 February and then adds the hours.
+:::details When a duration is refused
 
-## `diff` is signed and truncated toward zero
+A step with no duration part is refused at load.
+
+:::
+
+## `diff`, `startOf` and `endOf`
+
+`diff` is signed (negative when `to` precedes `from`) and truncated toward zero: 47 hours is one day. Compare its result in a filter.
 
 ```yaml
 - name: daysLate
@@ -119,11 +129,7 @@ Larger units apply before smaller ones, so month-end clamping happens first: 31 
     timezone: Europe/Paris
 ```
 
-`unit` is singular: `year`, `month`, `week`, `day`, `hour`, `minute`, `second` or `millisecond`. The result is negative when `to` precedes `from`, and truncated toward zero, so a 47-hour gap is one day rather than two. Calendar units are counted against the zone; elapsed ones are not.
-
-Because the answer carries a sign, there are no comparison operators in this family. Compare the result in a filter or a branch condition instead.
-
-## `startOf` and `endOf`
+`unit` is singular: `year`, `month`, `week`, `day`, `hour`, `minute`, `second` or `millisecond`. `startOf` and `endOf` take the same units, except `millisecond`, computed in `timezone`.
 
 ```yaml
 - name: monthStart
@@ -135,18 +141,9 @@ Because the answer carries a sign, there are no comparison operators in this fam
     timezone: Europe/Paris
 ```
 
-`unit` is the same singular vocabulary as `diff` minus `millisecond`, which no boundary snaps to. The boundary is computed in `timezone`, so the start of a day in a European zone is 22:00 or 23:00 UTC the evening before, depending on the season.
-
 ## What is deliberately absent
 
-The eight operators were chosen against a capability domain rather than against a date library's API surface, so several familiar names are missing on purpose:
-
-- **Comparisons** belong in a filter or branch condition; `diff` already returns a signed answer.
-- **Timezone conversion** would teach a wrong model, since an instant carries no zone. `format`'s `timezone` covers the real need.
-- **Weekday predicates** are `format` with `EEEE` plus a filter. Three operators for one token is the per-library sprawl this family exists to avoid.
-- **Epoch conversion** is a token-set question, not an operator question.
-- **Business-day and holiday arithmetic** needs a calendar the platform does not have, and a wrong answer here is worse than none.
-
-## From a code action
-
-Every operator is reachable as `context.actions.date.<operator>(props)`. That path does not decode props against the schema, so the handler re-applies the guards itself: an invalid timezone or an unrecognised token fails there exactly as it would at boot.
+- **Comparisons**: use `diff` and a filter.
+- **Timezone conversion**: an instant has no zone; `format` with `timezone` covers it.
+- **Weekday tests**: `format` with `EEEE`, then a filter.
+- **Business days and holidays**: not available.

@@ -1,0 +1,7 @@
+# The one settings row: refunds above 200 EUR need finance or an admin.
+records:
+  - key: company
+    fields:
+      company_name: Alder & Pine Supply
+      support_email: support@alderpine.example
+      refund_threshold: 200

@@ -1,0 +1,10 @@
+# Three quizzes taken from the study page. The score is what the server
+# worked out from the answer key (2 points for each top answer).
+records:
+  - key: q01
+    fields: { talks_to_users: Every week, shares_findings: Always, may_contact: true, score: 4 }
+  - key: q02
+    fields:
+      { talks_to_users: Every month, shares_findings: Sometimes, may_contact: false, score: 0 }
+  - key: q03
+    fields: { talks_to_users: Every week, shares_findings: Sometimes, may_contact: true, score: 2 }

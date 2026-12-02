@@ -14,9 +14,11 @@ import { AiLive } from '@/infrastructure/ai/layer'
 import { LocalAiProbeLive } from '@/infrastructure/ai/local-ai-probe-live'
 import { SpeechServiceLive } from '@/infrastructure/ai/speech/speech-service-live'
 import { DesignKitAssetsLive } from '@/infrastructure/assets/design-kit-assets-live'
+import { EmbeddedManualLive } from '@/infrastructure/assets/embedded-manual-live'
 import { accountProvisionerFor } from '@/infrastructure/auth/better-auth/account-provisioner-live'
 import { NoAuthLayer } from '@/infrastructure/auth/better-auth/auth-service'
 import { invitationIssuerFor } from '@/infrastructure/auth/better-auth/invitation-issuer-live'
+import { BreachedPasswordListLive } from '@/infrastructure/auth/breached-password-list-live'
 import { FailureAlertHoldBackLive } from '@/infrastructure/automations/failure-alert-hold-back-live'
 import { TypeScriptValidatorLive } from '@/infrastructure/automations/typescript-validator'
 import { OAuthStateStoreLive } from '@/infrastructure/connections/oauth-state-store-live'
@@ -36,12 +38,16 @@ import { InvitationTokenRepositoryLive } from '@/infrastructure/database/reposit
 import { OAuthServerRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-server-repository-live'
 import { OrganizationTeamRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-team-repository-live'
 import { AdminAutomationsRepositoryLive } from '@/infrastructure/database/repositories/automations/admin-automations-repository-live'
+import { AutomationChainWritesRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-chain-writes-repository-live'
 import { AutomationPauseRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-pause-repository-live'
 import { AutomationRunOutcomeRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-outcome-repository-live'
 import { AutomationRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-repository-live'
+import { AutomationUnkeptRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-unkept-run-repository-live'
+import { ReadModelFailureRepositoryLive } from '@/infrastructure/database/repositories/automations/read-model-failure-repository-live'
 import { SubmissionRunsRepositoryLive } from '@/infrastructure/database/repositories/automations/submission-runs-repository-live'
 import { AdminBucketFilesRepositoryLive } from '@/infrastructure/database/repositories/buckets/admin-bucket-files-repository-live'
 import { CommandSearchRepositoryLive } from '@/infrastructure/database/repositories/command-search-repository-live'
+import { ConnectionCredentialRequestRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-credential-request-repository-live'
 import { ConnectionRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-repository-live'
 import { ConnectionTokenRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-token-repository-live'
 import { DesignSystemShareRepositoryLive } from '@/infrastructure/database/repositories/design-system/design-system-share-repository-live'
@@ -56,6 +62,7 @@ import { TablesOverviewRepositoryLive } from '@/infrastructure/database/reposito
 import { UserEntityListRepositoryLive } from '@/infrastructure/database/repositories/tables/user-entity-list-repository-live'
 import { UsersDirectoryRepositoryLive } from '@/infrastructure/database/repositories/tables/users-directory-repository-live'
 import { UsersOverviewRepositoryLive } from '@/infrastructure/database/repositories/tables/users-overview-repository-live'
+import { ViewStateRepositoryLive } from '@/infrastructure/database/repositories/tables/view-state-repository-live'
 import { RetentionSweepsLive } from '@/infrastructure/database/retention-sweeps-live'
 import { DevToolsLayerOptional } from '@/infrastructure/devtools'
 import { EmailSenderLive } from '@/infrastructure/email/email-sender-live'
@@ -68,6 +75,7 @@ import { CronSchedulerLive } from '@/infrastructure/scheduling/cron-scheduler-li
 import { PageCacheLive } from '@/infrastructure/server/cache/page-cache-live'
 import { StaticSiteGeneratorLive } from '@/infrastructure/server/static-site-generator-live'
 import { StorageLive } from '@/infrastructure/storage/layer'
+import { SecurityEventPublisher } from '@/infrastructure/telemetry/security-events/security-event-stream'
 import { TemplateEngineLive } from '@/infrastructure/templates/template-engine-live'
 import type { Auth as AuthConfig } from '@/domain/models/app/auth'
 import type { Auth } from '@/infrastructure/auth/better-auth/auth-service'
@@ -110,8 +118,9 @@ const authLayerFor = (authConfig?: AuthConfig): Layer.Layer<Auth, never, Databas
             )
           },
         }).pipe(
-          Effect.flatMap((module) =>
-            Effect.map(Database, (database) => module.createAuthLayer(authConfig, database))
+          Effect.zipWith(
+            Effect.all([Database, SecurityEventPublisher]),
+            (module, [database, events]) => module.createAuthLayer(authConfig, database, events)
           ),
           Effect.orDie
         )
@@ -126,9 +135,12 @@ const authLayerFor = (authConfig?: AuthConfig): Layer.Layer<Auth, never, Databas
 // Hoisted out of `createAppServicesLayer`: neither this nor `DatabaseBackedRepositories`
 // below reads `authConfig`, so rebuilding them per call bought nothing and cost
 // a stable layer reference for Effect to memoise on. Both reads stay exposed:
-// a build's sitemap steers its collection filters through them.
+// a build's sitemap steers its collection filters through them, and the kept grid
+// arrangements a page reads are the ones `/api/view-state/{key}` stores.
 export const PageRendererWithDeps = PageRendererLive.pipe(
-  Layer.provideMerge(Layer.mergeAll(DataSourceRepositoryLive, AuthRepositoryLive))
+  Layer.provideMerge(
+    Layer.mergeAll(DataSourceRepositoryLive, AuthRepositoryLive, ViewStateRepositoryLive)
+  )
 )
 
 // Ports whose live implementation READS the `Database` service rather than
@@ -149,7 +161,13 @@ const DatabaseBackedRepositories = Layer.mergeAll(
   // handlers; naming it twice builds it once, and having it HERE is what lets
   // the console route read it off the request instead of relying on the
   // automation runtime to have happened to bring it along.
-  LinkRepositoryLive
+  LinkRepositoryLive,
+  // `AgentGuard` — the agent runtime's limit counters, every agent surface
+  // shares: its minute windows in memory, its daily token budget in
+  // `system.ai_agent_daily_usage`, read and added to over this database.
+  AgentGuardLive,
+  // The records a mail-started chain wrote, kept on its root run.
+  AutomationChainWritesRepositoryLive
 )
 
 // The application-layer ports that took over a direct infrastructure import, one
@@ -162,11 +180,15 @@ const DatabaseBackedRepositories = Layer.mergeAll(
 //   - `DatabaseMigrator` — the schema migration that precedes every boot.
 //   - `LocalAiProbe` — the local-model reachability check behind
 //     `ECO_AI_PROVIDER_PRECEDENCE=local-only`.
+//   - `BreachedPasswordList` — the operator's breach list, probed at boot and
+//     read by the password roads outside the auth engine.
 //   - `SubmissionRateLimiter` — the public form-submission windows.
 //   - `TemplateEngine` — the console's read-only template preview.
 //   - `DesignKitAssets` — the fonts the portable design-system bundle copies.
-//   - `AgentGuard` / `AgentApprovalStore` — the agent runtime's limit counters
-//     and its paused turns, process state every agent surface shares.
+//   - `EmbeddedManual` — the manual an agent's `manual.search` / `manual.read` read;
+//     the registry and the bodies are imported on first read, off the boot path.
+//   - `AgentApprovalStore` — the agent runtime's paused turns, process state
+//     every agent surface shares.
 //   - `FailureAlertHoldBack` — the failure-alert hold-back kept in memory for
 //     failures the run history did not record; read by the internal stuck-run
 //     sweep and roll-up routes.
@@ -180,15 +202,18 @@ const PortAdapters = Layer.mergeAll(
   SubmissionRunsRepositoryLive,
   InstanceHealthProbeLive,
   DesignKitAssetsLive,
+  EmbeddedManualLive,
   FailureAlertHoldBackLive,
   AgentApprovalStoreLive,
-  AgentGuardLive,
   AuditLogRepositoryLive,
   EmailSenderLive,
   DatabaseMigratorLive,
   LocalAiProbeLive,
+  BreachedPasswordListLive,
   SubmissionRateLimiterLive,
-  TemplateEngineLive
+  TemplateEngineLive,
+  AutomationUnkeptRunRepositoryLive, // the runs the admin catalog and overview count without a row
+  ReadModelFailureRepositoryLive // a code read model's failures, kept once per kind and hour
 )
 
 // The ports built over the app's ONE auth engine: `AccountProvisioner` (the
@@ -246,6 +271,7 @@ const appLayerWithAuth = (authLayer: Layer.Layer<Auth, never, Database>) =>
     AdminFormsRepositoryLive,
     ConnectionRepositoryLive,
     ConnectionTokenRepositoryLive,
+    ConnectionCredentialRequestRepositoryLive,
     OAuthStateStoreLive,
     AdminAutomationsRepositoryLive,
     AutomationPauseRepositoryLive,

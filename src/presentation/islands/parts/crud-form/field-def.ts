@@ -8,6 +8,7 @@
 import { humanizeFieldName } from '@/presentation/design/string-utils'
 import type { RecordButtonConfig } from '../../runtime/record-button'
 import type { FieldType } from '@/domain/models/app/tables/fields'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import type {
   ChoiceOption,
   TypedColumnConfig,
@@ -27,6 +28,8 @@ export interface FieldDef extends TypedColumnConfig {
    * a multi-line box (`textarea`), the value still saved as the column's text.
    */
   readonly control?: 'password' | 'textarea'
+  /** A write-only field: drawn empty, and an empty value is never sent (`wire-values.ts`). */
+  readonly writeOnly?: true
   /**
    * The field's type discriminator, narrowed to the domain field-type union
    * so every dispatch over it can be made total (see
@@ -99,6 +102,10 @@ export interface FieldDef extends TypedColumnConfig {
   // SAME searchable picker the grid's cell editor already renders. Before
   // [internal ref] none of these reached the client and the control degraded to a
   // free-text box asking for a raw foreign key.
+  /** The name of the person such a field holds, read for this reader. */
+  readonly heldLabel?: string
+  /** A `user` column with `candidates`: the table its picker names to the directory. */
+  readonly directoryTable?: string
   /** The table the picker searches. */
   readonly relatedTable?: string
   /** The column the picker searches on and labels candidates by. */
@@ -109,6 +116,8 @@ export interface FieldDef extends TypedColumnConfig {
   readonly allowMultiple?: boolean
   /** Ceiling on how many records the field may link to. */
   readonly maxLinked?: number
+  /** That the link has a selection: the server lists the records it offers. */
+  readonly selection?: LinkSelectionMeta
   //
   // `allowCreate` and `canCreateRelated` are deliberately ABSENT from this
   // surface — a plain comment rather than a JSDoc block, because a JSDoc

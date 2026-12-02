@@ -24,7 +24,8 @@
  */
 
 /**
- * Parse the RECORDS-GRID sub-path — `/records/{table}` — or `undefined`.
+ * Parse a RECORDS sub-path — `/records/{table}` or `/records/{table}/{id}` — to
+ * the table it names, or `undefined`.
  *
  * ─── WHY THIS IS ALL THAT IS LEFT OF THE DATA PARSER ───────────────────────
  *
@@ -42,23 +43,27 @@
  * one place the mount knows the operator schema, and it is documented as such
  * rather than hidden.
  *
- * ─── WHAT IS PRESERVED FROM THE GENERAL PARSER ─────────────────────────────
+ * ─── TWO SHAPES, ONE TABLE ─────────────────────────────────────────────────
  *
- * Exactly two segments. Three or more answered `undefined` before and must here
- * too: `/records/a/b` names no table, and returning `a` for it would merge an
- * operator table into a request that is about to 404 anyway.
+ * The records grid (`/records/{table}`) and the read-only page per record
+ * (`/records/{table}/{id}`) both bind `$param.table`, so both need the table
+ * merged. The record id is not read here: whether the table holds it is the
+ * renderer's question, answered 404 like an unknown table. Four segments or more
+ * name no console page and answer `undefined`, so nothing is merged into a
+ * request that is about to 404 anyway.
  *
  * Only the `records` segment. The section's former `/tables/…` addresses are
  * answered 301 by the console's `redirects` before any page resolves, so a
  * request reaching the mount under `tables` is about to 404 and needs no merge.
  *
  *  - `/records/contacts`     → `'contacts'`
+ *  - `/records/contacts/7`   → `'contacts'`
  *  - `/records`              → undefined (the directory; no table to merge)
- *  - `/records/a/b`          → undefined
- *  - `/submissions/contact`  → undefined (not the records grid)
+ *  - `/records/a/b/c`        → undefined
+ *  - `/submissions/contact`  → undefined (not a records page)
  */
 export function parseRecordsGridRoute(dashboardPath: string): string | undefined {
   const segments = dashboardPath.split('/').filter((segment) => segment.length > 0)
-  if (segments.length !== 2 || segments[0] !== 'records') return undefined
+  if (segments.length < 2 || segments.length > 3 || segments[0] !== 'records') return undefined
   return segments[1]
 }

@@ -6,6 +6,7 @@
  */
 
 import { type ReactElement } from 'react'
+import { responsiveVariantVisibilityClass } from '@/domain/models/app/pages/responsive-service'
 import { dispatchComponentType } from '../registry/component-type-dispatcher'
 import { BREAKPOINT_ORDER } from './responsive-resolver'
 import type { Component, ComponentType } from '@/domain/models/app/pages/components'
@@ -64,15 +65,13 @@ export function buildResponsiveContentVariants(
   // Build nested span elements with responsive visibility classes
   const contentSpans = breakpointsWithContent.map(
     ({ breakpoint, content: variantContent, nextBreakpoint }) => {
-      // Calculate visibility class using block/hidden for proper Tailwind display toggling
-      // Same logic as children builder but using inline-block for text content
-      const visibilityClass = nextBreakpoint
-        ? breakpoint === 'mobile'
-          ? `inline-block max-${nextBreakpoint}:inline-block ${nextBreakpoint}:hidden` // Mobile: show below next BP, hide at/above
-          : `max-${breakpoint}:hidden ${breakpoint}:inline-block max-${nextBreakpoint}:inline-block ${nextBreakpoint}:hidden` // Mid: hide below, show in range, hide above
-        : breakpoint === 'mobile'
-          ? 'inline-block' // Mobile with no next: always visible
-          : `max-${breakpoint}:hidden ${breakpoint}:inline-block` // Last breakpoint: hide below, show at/above
+      // Same logic as the children builder, shown inline-block for text content.
+      // The stylesheet harvests these classes through the same function.
+      const visibilityClass = responsiveVariantVisibilityClass(
+        breakpoint,
+        nextBreakpoint,
+        'inline-block'
+      )
 
       // Use data attribute to track which breakpoint this span represents
       // This helps with debugging and ensures each span is uniquely identifiable

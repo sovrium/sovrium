@@ -15,15 +15,12 @@
  *    another answer to the same question, as a sibling of the old answer.
  *
  * Neither overwrites anything: the conversation is a tree, the new message is
- * the newest of its siblings, and the current branch follows it
- * (`conversation-branch-service.ts`). The model is sent the branch the new
- * message continues, so it never reads the exchange being replaced.
+ * the newest of its siblings, the current branch follows it, and the model is
+ * sent that branch only (`conversation-branch-service.ts`).
  *
- * The answer runs on the chat's own turn — `chatTurnSpec` on the agent runtime,
- * with the agent's prompt, tools, gates and knowledge — never a second loop.
- * A question sent with files is answered with them again: an edit replaces its
- * text and keeps its files, and both read them through the same replay as any
- * later turn of the conversation (`chat-turn-parts.ts`).
+ * The answer runs on the chat's own turn (`chatTurnSpec`, the agent runtime and
+ * its gates, the agent's day included), never a second loop. Files are sent
+ * again through the replay any later turn reads (`chat-turn-parts.ts`).
  *
  * Only the conversation's owner reaches it: anyone else, and a message that is
  * not in the conversation or not of the right role, is answered 404 (S1).
@@ -66,6 +63,7 @@ import { toolTurnActions } from './chat-tool-reply'
 import { readFilesOf, readmitStoredParts, readStoredHistory } from './chat-turn-parts'
 import { resolveConversationTurnInput } from './conversation-turn-input'
 import { toWireMessages } from './conversation-wire'
+import { memberAllowanceRefusal } from './member-allowance-gate'
 import type { ChatTurnInput } from './chat-turn-completion'
 import type {
   AiMemoryMessage,
@@ -279,6 +277,10 @@ const answerBranch = (c: Context, app: App, opened: OpenedBranchTurn, plan: Bran
       agentName: thread.agentName,
     })
     if (asked === undefined) return notFound(c, 'Conversation not found.')
+    if (thread.agentName !== null) {
+      const overAllowance = yield* memberAllowanceRefusal(c, app, thread.agentName)
+      if (overAllowance !== undefined) return overAllowance
+    }
     const parts =
       plan.parts === undefined ? undefined : yield* readmitStoredParts(userId, plan.parts)
     const { input, passages } = yield* withTurnKnowledge({
@@ -287,7 +289,11 @@ const answerBranch = (c: Context, app: App, opened: OpenedBranchTurn, plan: Bran
     })
     const earlier = yield* branchHistory(asked, { userId, messages: thread.messages, plan })
     const spec = yield* chatTurnSpec(input, { ...earlier, stream: false })
-    const result = yield* Effect.result(runAgentTurnToEnd(spec))
+    const result = yield* Effect.result(
+      Effect.tap(runAgentTurnToEnd(spec), (turn) =>
+        turn.refused === undefined ? Effect.void : Effect.fail(turn.refused)
+      )
+    )
     if (result._tag === 'Failure') return yield* chatProviderFailure(c, result.failure, userId)
     const { reply, toolResults } = result.success
     const answer = toolResults.length > 0 ? toolTurnReply(reply, toolResults) : reply

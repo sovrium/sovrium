@@ -12,41 +12,34 @@
  *
  * 1. **Bound** — `dataSource.bindTo` names the channel a `search-input` publishes on (`publishes: { bindTo, param: q }`).
  *    That input is static SSR markup which publishes its value via DOM `input`
- *    events. The per-publisher query controls (`debounceMs`, `minQueryLength`)
- *    are declared on the `search-input` schema and stamped by its renderer onto
- *    the inner `<input>` as `data-search-debounce` / `data-search-min-length`;
- *    {@link readSearchInputConfig} reads them back off the DOM at bind time.
- *    Keeping the attribute names behind that ONE function means a second
- *    subscriber can reuse the contract without re-deriving them.
+ *    events. The per-publisher query control (`minQueryLength`) is declared on
+ *    the `search-input` schema and stamped by its renderer onto the inner
+ *    `<input>` as `data-search-min-length`; {@link readSearchInputConfig} reads
+ *    it back off the DOM at bind time. Keeping the attribute name behind that
+ *    ONE function means a second subscriber can reuse the contract without
+ *    re-deriving it.
  *
- * 2. **Unbound** — the island renders its own `SearchBox`, whose delay is the
- *    list's own `dataSource.debounceMs`, handed down as a prop rather than read
- *    off the DOM: there is no publisher to read it from.
+ * 2. **Unbound** — the island renders its own `SearchBox`.
  *    {@link useUnboundQuery} owns that path.
  *
- * Both paths share {@link useDebouncedDispatch}, so "debounced" means the same
- * thing on either side of the split. A delay of `0` applies synchronously with
- * no timer at all; a box declaring no delay waits the default pause, and a
- * paste or Enter applies at once. Running a zero delay synchronously is not an
- * optimisation — several green specs type and assert without waiting, so even
- * a zero-length `setTimeout` would defer the update by a macrotask tick.
+ * Both paths share {@link useDebouncedDispatch} and the engine's pause
+ * ({@link DEFAULT_SEARCH_DEBOUNCE_MS}), so "debounced" means the same thing on
+ * either side of the split. A paste or Enter applies at once, synchronously
+ * with no timer at all, so a finished term is never deferred by a macrotask
+ * tick.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_SEARCH_DEBOUNCE_MS } from '../runtime/search-input-defaults'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 /** Per-publisher query controls, as declared on a `search-input` component. */
 export interface SearchInputConfig {
-  readonly debounceMs: number
   readonly minQueryLength: number
 }
 
-/** Both attributes absent means the documented defaults: the default pause, no minimum. */
-const DEFAULT_CONFIG: SearchInputConfig = {
-  debounceMs: DEFAULT_SEARCH_DEBOUNCE_MS,
-  minQueryLength: 0,
-}
+/** An absent attribute means the documented default: no minimum. */
+const DEFAULT_CONFIG: SearchInputConfig = { minQueryLength: 0 }
 
 function parseNonNegativeInt(raw: string | null): number {
   if (raw === null) return 0
@@ -57,16 +50,13 @@ function parseNonNegativeInt(raw: string | null): number {
 /**
  * Reads a publisher `search-input`'s query controls off its DOM attributes.
  *
- * The single place that knows the attribute names. An absent attribute means
+ * The single place that knows the attribute name. An absent attribute means
  * the author never declared the field, so the reader supplies the default —
  * the renderer deliberately emits nothing rather than a phantom fallback.
  */
 export function readSearchInputConfig(input: Element | null | undefined): SearchInputConfig {
   if (!input) return DEFAULT_CONFIG
-  const declaredDelay = input.getAttribute('data-search-debounce')
   return {
-    debounceMs:
-      declaredDelay === null ? DEFAULT_SEARCH_DEBOUNCE_MS : parseNonNegativeInt(declaredDelay),
     minQueryLength: parseNonNegativeInt(input.getAttribute('data-search-min-length')),
   }
 }
@@ -132,7 +122,7 @@ function useDebouncedDispatch(): DebouncedDispatch {
 
 /**
  * Subscribes to an external `search-input`'s value when `bindTo` is set,
- * applying that publisher's declared debounce and minimum-length gate.
+ * applying the engine's pause and that publisher's minimum-length gate.
  *
  * The config is read once at bind time: the attributes are static SSR markup,
  * so re-reading them per keystroke would buy nothing.
@@ -145,7 +135,7 @@ export function useBoundQuery(bindTo: string | undefined, setQuery: (value: stri
     const input = resolveBoundInput(bindTo)
     if (!input) return undefined
 
-    const { debounceMs, minQueryLength } = readSearchInputConfig(input)
+    const { minQueryLength } = readSearchInputConfig(input)
     // A paste, a drop and Enter end a term: none of them waits.
     const onEvent = (e: Event) => {
       const finished =
@@ -154,7 +144,7 @@ export function useBoundQuery(bindTo: string | undefined, setQuery: (value: stri
           : e instanceof InputEvent && e.inputType.startsWith('insertFrom')
       if (e instanceof KeyboardEvent && !finished) return
       const gated = applyMinQueryLength(input.value, minQueryLength)
-      dispatch(finished ? 0 : debounceMs, () => setQuery(gated))
+      dispatch(finished ? 0 : DEFAULT_SEARCH_DEBOUNCE_MS, () => setQuery(gated))
     }
 
     input.addEventListener('input', onEvent)
@@ -167,33 +157,36 @@ export function useBoundQuery(bindTo: string | undefined, setQuery: (value: stri
   }, [bindTo, setQuery, dispatch, cancel])
 }
 
-/** Wiring for the island's own `SearchBox`: the typed value and its handler. */
+/** Wiring for the island's own `SearchBox`: the typed value and its handlers. */
 export interface UnboundQuery {
   /** What the user typed. Feeds the controlled `<input>` with no delay. */
   readonly value: string
   readonly onChange: (e: ChangeEvent<HTMLInputElement>) => void
+  /** Enter applies what was typed at once. */
+  readonly onKeyDown: (e: ReactKeyboardEvent<HTMLInputElement>) => void
+}
+
+/** A paste or a drop ends a term, as Enter does: none of them waits. */
+const endsTerm = (e: ChangeEvent<HTMLInputElement>): boolean => {
+  const native = e.nativeEvent
+  return native instanceof InputEvent && native.inputType.startsWith('insertFrom')
 }
 
 /**
- * Drives the island's own `SearchBox`, delaying only the APPLIED query.
+ * Drives the island's own `SearchBox`, delaying only the APPLIED query by the
+ * engine's pause ({@link DEFAULT_SEARCH_DEBOUNCE_MS}) after the last keystroke,
+ * as a `search-input` publisher does; Enter and a paste
+ * apply at once.
  *
  * The typed value and the applied one are separate state on purpose: the box
  * must echo every keystroke immediately, while `filterRecords` should only see
  * the query once typing pauses. `SearchToolbar` in the data-table island makes
  * the same split for the same reason.
  *
- * `debounceMs` here is the list's own `dataSource.debounceMs`. That is the only
- * difference from {@link useBoundQuery}, which reads its delay off the
- * publisher's DOM attributes — same debounce, different declaration site.
- *
  * There is deliberately no `minQueryLength` counterpart: that control is
- * declared on `search-input`, and `dataSource` has no such field, so an unbound
- * box has no minimum to enforce.
+ * declared on `search-input`, so an unbound box has no minimum to enforce.
  */
-export function useUnboundQuery(
-  debounceMs: number,
-  setQuery: (value: string) => void
-): UnboundQuery {
+export function useUnboundQuery(setQuery: (value: string) => void): UnboundQuery {
   const { dispatch } = useDebouncedDispatch()
   const [value, setValue] = useState('')
 
@@ -201,10 +194,19 @@ export function useUnboundQuery(
     (e: ChangeEvent<HTMLInputElement>) => {
       const typed = e.target.value
       setValue(typed)
-      dispatch(debounceMs, () => setQuery(typed))
+      dispatch(endsTerm(e) ? 0 : DEFAULT_SEARCH_DEBOUNCE_MS, () => setQuery(typed))
     },
-    [debounceMs, dispatch, setQuery]
+    [dispatch, setQuery]
   )
 
-  return { value, onChange }
+  const onKeyDown = useCallback(
+    (e: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== 'Enter') return
+      const typed = e.currentTarget.value
+      dispatch(0, () => setQuery(typed))
+    },
+    [dispatch, setQuery]
+  )
+
+  return { value, onChange, onKeyDown }
 }

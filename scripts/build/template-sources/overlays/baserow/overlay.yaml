@@ -1,0 +1,14 @@
+# The open alternative to a self-hostable database tool: linked tables for a
+# small wholesaler's stock, each record opening wide in place, saved views
+# that each answer one question, a delivery form, and a dashboard, built on
+# the shared tables-base archetype.
+archetype: tables-base
+name: 'Baserow alternative'
+description: 'Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'tables', 'database', 'inventory']
+importFrom: [baserow]
+replaces: [inventory]
+substitutions:
+  'Tables Base App': 'Copperleaf Tea Co.'
+  'tables-base-app': 'copperleaf'

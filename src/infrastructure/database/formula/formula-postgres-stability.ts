@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { readsClock } from '@/domain/models/app/tables/formula-clock-reads-service'
 import { rewriteDatePartsToPortable } from './formula-date-parts'
 import { formulaHasUntypedPortableDateArgument } from './formula-portable-dates'
 
@@ -126,13 +127,13 @@ export const formulaIsStableOnPostgres = (
   POSTGRES_STABLE_FUNCTION.test(withoutStringLiterals(formula)) ||
   formulaNeedsUtcSession(formula, allFields)
 
-/** A read of the clock, which PostgreSQL computes in the session's time zone. */
-const CLOCK_READ =
-  /\b(?:CURRENT_DATE|CURRENT_TIMESTAMP|CURRENT_TIME|LOCALTIMESTAMP|LOCALTIME)\b|\b(?:NOW|TRANSACTION_TIMESTAMP|STATEMENT_TIMESTAMP|CLOCK_TIMESTAMP|TIMEOFDAY)\s*\(/i
-
-/** Whether a formula reads the clock (outside a string literal). */
+/**
+ * Whether a formula reads the clock (outside a string literal), which
+ * PostgreSQL computes in the session's time zone. What a clock read is, is
+ * defined once for every reader of a formula (`formula-clock-reads-service.ts`).
+ */
 export const formulaReadsClock = (formula: string): boolean =>
-  CLOCK_READ.test(withoutStringLiterals(formula))
+  readsClock(withoutStringLiterals(formula))
 
 /**
  * Whether a trigger-computed formula must run with the session pinned to UTC

@@ -1,0 +1,198 @@
+# Every form of the desk, gathered in collections the way a team groups its
+# forms: the requests staff send all year, and what a newcomer takes in their
+# first weeks. A request opens inside the desk; the poll, the survey and the
+# refresher live at their own address (a poll answered from an email, a
+# timed quiz with its own result page) and open in a new tab, the desk
+# staying open behind them. A form added later gets a card in the
+# collection it belongs to.
+name: forms
+path: /forms
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Forms · Meridian Desk
+  description: Every form of the desk, by collection.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Forms
+          - type: container
+            props:
+              className: flex max-w-3xl flex-col gap-6 px-5 pb-8 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-label: Requests
+                  className: flex flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Requests
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: What staff ask for, all year round.
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 md:grid-cols-2
+                    children:
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /ask/time-off
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Ask for time off
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Planned leave, sick leave, a training day. Your manager decides.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /forms/time-off?lang=fr
+                              target: _blank
+                              lang: fr
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Demander un congé
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: The time-off form in French, for the Lyon office.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /ask/equipment
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Ask for equipment
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: A laptop, a monitor, a licence or a chair.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /forms/team-lunch
+                              target: _blank
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Team lunch poll
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Pick the day for this month's team lunch.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /forms/staff-survey
+                              target: _blank
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Staff survey 2026
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Closed since October; the results go to every team in December.
+              - type: container
+                element: section
+                props:
+                  aria-label: Onboarding
+                  className: flex flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Onboarding
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: What a newcomer takes in their first weeks, and again every six months.
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 md:grid-cols-2
+                    children:
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /ask/onboarding-check
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Onboarding check
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: A few questions on your first week, then four on how requests work here.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /forms/security-practice
+                              target: _blank
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Security refresher, practice
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Check each answer as you go; nothing is graded.
+                      - type: container
+                        props:
+                          className: flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3
+                        children:
+                          - type: link
+                            props:
+                              href: /forms/security-refresher
+                              target: _blank
+                              className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                            content: Security refresher
+                          - type: text
+                            element: p
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: Twenty minutes, four questions, your result as soon as you send it.

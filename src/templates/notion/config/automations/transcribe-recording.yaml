@@ -1,0 +1,38 @@
+# A recording added to a meeting note is turned into text: the transcript is
+# written on the note, for whoever missed the meeting. It needs the speech
+# endpoint the operator sets (STT_*, see .env.example); until then it stops
+# quietly at its first step.
+name: transcribe-recording
+label: Recording added — write its transcript
+description: When a meeting note gets a recording, transcribe it into the note's Transcript.
+enabled: true
+trigger:
+  type: record
+  table: meeting_notes
+  events: [create, update]
+  watchFields: [recording]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.recording}}', operator: isNotEmpty }
+actions:
+  - name: onlyWithSpeech
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: $env.STT_BASE_URL, operator: isNotEmpty }
+      onFalse: stop
+  - name: transcribe
+    type: ai
+    operator: transcribe
+    props:
+      source: '{{trigger.data.record.recording}}'
+  - name: keep
+    type: record
+    operator: update
+    props:
+      table: meeting_notes
+      id: '{{trigger.data.record.id}}'
+      data:
+        transcript: '{{transcribe.text}}'

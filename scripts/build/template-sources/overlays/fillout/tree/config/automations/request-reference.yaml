@@ -1,0 +1,62 @@
+# When a candidate reaches Reference check, their referee is emailed the
+# reference form, with the candidate already carried by the link.
+#
+# The referee's address is kept from members by a field rule, and a field
+# rule also keeps it out of the trigger's data, so the step `candidate` reads
+# the record on the server first.
+#
+# The link carries the candidate's link key, so only an answer opened from it
+# counts. Its address is BASE_URL, the address your app is served at (see
+# .env.example). With no mail server configured (SMTP_HOST unset, see .env.example) the email
+# is written to the server log instead of being sent, so you can read the link
+# and try it yourself.
+name: request-reference
+label: Reference check — email the referee
+description: Email the reference form to the referee when a candidate reaches Reference check.
+enabled: true
+trigger:
+  type: record
+  table: candidates
+  events:
+    - update
+  watchFields:
+    - stage
+actions:
+  - name: onlyAtReferenceCheck
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.stage}}'
+            operator: equals
+            value: Reference check
+      onFalse: stop
+  - name: candidate
+    type: record
+    operator: read
+    props: { table: candidates, id: '{{trigger.data.record.id}}' }
+  - name: onlyWithAReferee
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{steps.candidate.record.referee_email}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: emailReferee
+    type: email
+    operator: send
+    props:
+      from: 'Harbor & Co hiring <hiring@harborandco.example>'
+      to: '{{steps.candidate.record.referee_email}}'
+      subject: 'A reference for {{trigger.data.record.full_name}}'
+      body: |
+        <p>Hello {{trigger.data.record.referee_name}},</p>
+        <p>{{trigger.data.record.full_name}} has applied to work with us at
+        Harbor &amp; Co and named you as a referee. A few short questions, about
+        two minutes:</p>
+        <p>Give your reference here:
+        <a href="$env.BASE_URL/forms/reference?candidate={{trigger.data.record.id}}&amp;token={{steps.candidate.record.link_token}}">$env.BASE_URL/forms/reference?candidate={{trigger.data.record.id}}&amp;token={{steps.candidate.record.link_token}}</a></p>
+        <p>Thank you for your time.</p>

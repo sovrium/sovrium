@@ -10,8 +10,13 @@ import {
   resolveInterpreterStringOverrides,
   resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
+import {
+  signedInReaderOf,
+  tracksRecordReading,
+} from '@/domain/models/app/tables/read-state-service'
 import { callerTableOf, fieldEntriesForReader } from './caller-table-inputs'
 import { resolveRecordDrawerFields, type DerivedRecordField } from './resolve-record-drawer-fields'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { DataTableRowExpand } from '@/domain/models/app/pages/components/component-types/data/table/schema'
@@ -128,6 +133,7 @@ function resolveRowExpandDrawerProps(params: {
   readonly tables: Tables | undefined
   readonly languages: Languages | undefined
   readonly currentLang: string | undefined
+  readonly session?: SessionInfo
 }): Record<string, unknown> | undefined {
   const { component, tables, languages, currentLang } = params
   const comp = (component ?? {}) as Record<string, unknown>
@@ -161,8 +167,25 @@ function resolveRowExpandDrawerProps(params: {
     savingLabel: resolveInterpreterString('form.saving', currentLang, languages),
     actionStrings: resolveInterpreterStringOverrides(['action.'], currentLang, languages),
     closeLabel: resolveInterpreterString('recordDrawer.close', currentLang, languages),
+    ...panelMarksRead(tables, table.name, params.session),
   }
 }
+
+/**
+ * The flag telling a record panel to mark the record it opens read: on a table
+ * declaring `readTracking`, for a signed-in reader only, so a panel never
+ * sends a mark the server would refuse.
+ */
+export const panelMarksRead = (
+  tables: Tables | undefined,
+  tableName: string | undefined,
+  session: SessionInfo | undefined
+): { readonly marksRead?: true } =>
+  tableName !== undefined &&
+  tracksRecordReading({ tables }, tableName) &&
+  signedInReaderOf(session?.userId) !== undefined
+    ? { marksRead: true }
+    : {}
 
 /** Whether the grid draws its expanded record under the row rather than in a drawer. */
 function expandsInline(component: Component | undefined): boolean {
@@ -181,6 +204,7 @@ export function resolveRowExpandDrawerHostProps(params: {
   readonly tables: Tables | undefined
   readonly languages: Languages | undefined
   readonly currentLang: string | undefined
+  readonly session?: SessionInfo
 }): Record<string, unknown> | undefined {
   return expandsInline(params.component) ? undefined : resolveRowExpandDrawerProps(params)
 }

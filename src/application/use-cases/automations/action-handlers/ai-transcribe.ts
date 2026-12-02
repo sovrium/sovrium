@@ -232,7 +232,6 @@ const transcribeRecording = (
     const speech = yield* SpeechService
     const quality = optionalString(p, 'quality')
     const language = optionalString(p, 'language')
-    const model = optionalString(p, 'model')
     const prompt = optionalString(p, 'prompt')
     return yield* speech.transcribe({
       bytes: recording.bytes,
@@ -240,7 +239,6 @@ const transcribeRecording = (
       mimeType: recording.mimeType,
       quality: quality === 'fast' ? 'fast' : 'accurate',
       ...(language !== undefined ? { language } : {}),
-      ...(model !== undefined ? { model } : {}),
       ...(prompt !== undefined ? { prompt } : {}),
       timestamps: p['timestamps'] === true || p['timestamps'] === 'true',
     })

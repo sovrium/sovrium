@@ -122,6 +122,17 @@ export const drawerFields = {
     })
   ),
   /**
+   * A Share button in the sheet header, opening the dialog that shares the
+   * opened record with one person or group. Needs the table's
+   * `permissions.share`; drawn only for a reader who may share the record.
+   */
+  share: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "Draws a Share button in the sheet header that opens a dialog to share the opened record with one person or group, and lists who it is shared with. Shown only to a reader who may share that record. Needs the table's `permissions.share` (default: false).",
+    })
+  ),
+  /**
    * Accessible role of the drawer surface (CAP-2). `dialog` (default) | `region`.
    * The accessible NAME is read from `props.title`. Additive — omit it (and/or
    * `props.title`) to keep the default `dialog "Détail de l'enregistrement"`.

@@ -1,0 +1,156 @@
+# Twelve deals across the six stages: nine in play, two won and one lost.
+#
+# Probability follows the stage (10, 30, 50 and 75 %), which is what the
+# weighted forecast on the Overview multiplies by. Close dates are relative
+# to the day the seed runs, so the calendar always has this month filled.
+# Café Marmotte's two-week trial ended two days ago without an answer: still a
+# Lead past its close date, the one Close stale leads moves to Lost.
+records:
+  - key: larch-winter
+    fields:
+      name: Larch Street — winter loaf
+      stage: Proposal
+      amount: 7200
+      probability: 50
+      close_date: '{{today+12d}}'
+      cases_per_week: 40
+      round_capacity: 120
+      next_call: '{{today+2d 10:30}}'
+      company: '@companies.larch'
+      contact: '@contacts.ines'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: ombre-brunch
+    fields:
+      name: Ombre — weekend brunch breads
+      stage: Qualified
+      amount: 4800
+      probability: 30
+      close_date: '{{today+25d}}'
+      cases_per_week: 18
+      round_capacity: 90
+      company: '@companies.ombre'
+      contact: '@contacts.lea'
+      owner: '@user:noah.lindqvist@fernhill.example'
+  - key: verger-shelf
+    fields:
+      name: Le Verger — shelf range
+      stage: Negotiation
+      amount: 11500
+      probability: 75
+      close_date: '{{today+6d}}'
+      cases_per_week: 60
+      round_capacity: 120
+      next_call: '{{today+1d 15:00}}'
+      company: '@companies.verger'
+      contact: '@contacts.samir'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: quai-buffet
+    fields:
+      name: Hôtel du Quai — breakfast buffet
+      stage: Proposal
+      amount: 18400
+      probability: 50
+      close_date: '{{today+18d}}'
+      cases_per_week: 85
+      round_capacity: 120
+      next_call: '{{today+4d 09:00}}'
+      company: '@companies.hotel-quai'
+      contact: '@contacts.julie'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: tablee-events
+    fields:
+      name: La Tablée — event season
+      stage: Lead
+      amount: 9000
+      probability: 10
+      close_date: '{{today+40d}}'
+      cases_per_week: 30
+      round_capacity: 90
+      company: '@companies.tablee'
+      contact: '@contacts.chloe'
+      owner: '@user:noah.lindqvist@fernhill.example'
+  - key: marmotte-trial
+    fields:
+      name: Café Marmotte — two-week trial
+      stage: Lead
+      amount: 1200
+      probability: 10
+      close_date: '{{today-2d}}'
+      cases_per_week: 6
+      round_capacity: 90
+      company: '@companies.marmotte'
+      contact: '@contacts.hugo'
+      owner: '@user:noah.lindqvist@fernhill.example'
+  - key: saison-pastry
+    fields:
+      name: Saison — pastry line
+      stage: Negotiation
+      amount: 6600
+      probability: 75
+      close_date: '{{today+9d}}'
+      cases_per_week: 25
+      round_capacity: 120
+      next_call: '{{today+3d 11:15}}'
+      company: '@companies.saison'
+      contact: '@contacts.amira'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: panier-weekly
+    fields:
+      name: Panier Vert — weekly order
+      stage: Qualified
+      amount: 3900
+      probability: 30
+      close_date: '{{today+21d}}'
+      cases_per_week: 20
+      round_capacity: 90
+      company: '@companies.panier'
+      contact: '@contacts.nadia'
+      owner: '@user:noah.lindqvist@fernhill.example'
+  - key: belvedere-rooms
+    fields:
+      name: Belvédère — room service
+      stage: Lead
+      amount: 5200
+      probability: 10
+      close_date: '{{today+55d}}'
+      cases_per_week: 35
+      round_capacity: 120
+      company: '@companies.belvedere'
+      contact: '@contacts.victor'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: copper-renewal
+    fields:
+      name: Copper Kettle — renewal
+      stage: Won
+      amount: 4300
+      probability: 100
+      close_date: '{{today-8d}}'
+      cases_per_week: 22
+      round_capacity: 90
+      company: '@companies.copper'
+      contact: '@contacts.elsa'
+      owner: '@user:noah.lindqvist@fernhill.example'
+  - key: larch-croissant
+    fields:
+      name: Larch Street — croissant contract
+      stage: Won
+      amount: 6100
+      probability: 100
+      close_date: '{{today-15d}}'
+      cases_per_week: 45
+      round_capacity: 120
+      company: '@companies.larch'
+      contact: '@contacts.paul'
+      owner: '@user:camille.renaud@fernhill.example'
+  - key: saison-tasting
+    fields:
+      name: Saison — tasting menu bread
+      stage: Lost
+      amount: 2400
+      probability: 0
+      close_date: '{{today-5d}}'
+      cases_per_week: 10
+      round_capacity: 120
+      company: '@companies.saison'
+      contact: '@contacts.tom'
+      owner: '@user:camille.renaud@fernhill.example'

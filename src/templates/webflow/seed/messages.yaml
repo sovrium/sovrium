@@ -1,0 +1,52 @@
+# Five messages sent from the contact page over the last fortnight: three
+# still to answer, two answered. The Messages page opens on the ones to
+# answer, newest first. `created_at` dates each one (its Received column).
+records:
+  - key: ola
+    fields:
+      created_at: '{{today-1d 16:20}}'
+      name: Ola Berg
+      email: ola@tidewell.example
+      company: Tidewell Ferries
+      status: New
+      message: >-
+        The booking flow you redesigned is doing well. We would like to look at
+        the onboarding of our season pass next. Do you have time in January?
+  - key: priya
+    fields:
+      created_at: '{{today-2d 09:45}}'
+      name: Priya Raman
+      email: priya@cobaltlabs.example
+      company: Cobalt Labs
+      status: New
+      message: >-
+        We have a reporting tool our customers open once and never again. Could
+        you run a week of research on why?
+  - key: marc
+    fields:
+      created_at: '{{today-4d 11:05}}'
+      name: Marc Dubois
+      email: marc.dubois@atelier-verre.example
+      company: Atelier Verre
+      status: New
+      message: >-
+        Small glass workshop, an online shop that works but feels unfinished.
+        Is that something you take on, or are we too small?
+  - key: hana
+    fields:
+      created_at: '{{today-9d 14:30}}'
+      name: Hana Kobayashi
+      email: hana@lanterntravel.example
+      company: Lantern Travel
+      status: Answered
+      message: >-
+        Saw the Railhop case study. Our refund pages have the same problem.
+        Could we talk next week?
+  - key: lewis
+    fields:
+      created_at: '{{today-15d 10:10}}'
+      name: Lewis Grant
+      email: lewis.grant@example.com
+      status: Answered
+      message: >-
+        Are you hiring a junior researcher in Leeds this year?

@@ -59,6 +59,14 @@ const parseLinkList = (value: string): unknown => {
   }
 }
 
+/**
+ * A write-only field: its control is drawn empty, since nobody reads the value
+ * back, so an empty post — or a clear mark — means "keep the stored value",
+ * never "store it empty". Only a typed value replaces it.
+ */
+const isWriteOnly = (field: TableField | undefined): boolean =>
+  (field as { readonly writeOnly?: unknown } | undefined)?.writeOnly === true
+
 const storesEmpty = (field: TableField): boolean => {
   if (field.type === 'barcode') return ((field as { readonly format?: string }).format ?? '') === ''
   return STORES_EMPTY_STRING.has(field.type)
@@ -72,7 +80,7 @@ const normalizeValue = (field: TableField | undefined, value: unknown): unknown 
   if (isEmptyFile(value)) return undefined
   if (Array.isArray(value)) return postedList(value)
   if (field === undefined || typeof value !== 'string') return value
-  if (value.trim() === '' && !storesEmpty(field)) return undefined
+  if (value.trim() === '' && (!storesEmpty(field) || isWriteOnly(field))) return undefined
   if (holdsList(field)) return parseLinkList(value.trim())
   // A form-encoded body ends every line of a multi-line box with CRLF, whatever
   // the reader typed; the column keeps the line ends a JSON write would send.
@@ -208,14 +216,19 @@ const leftAsLoaded = (
  * writes, so writing an untouched one would take off a link made meanwhile,
  * elsewhere. Every `_loaded:*` key is stripped too. The mark can only make the
  * save leave a list out, which any post may do by not sending the list.
+ *
+ * A write-only field is set or replaced, never emptied, through a form: an
+ * empty value and a clear mark for one both leave the stored value as it is.
  */
 export function normalizeFormUpdateFields(
   table: Pick<Table, 'fields'> | undefined,
   posted: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
   const declared = new Set((table?.fields ?? []).map((field) => field.name))
-  const cleared = clearedNames(posted, declared).filter((name) => declared.has(name))
   const fieldOf = (name: string) => table?.fields.find((field) => field.name === name)
+  const cleared = clearedNames(posted, declared).filter(
+    (name) => declared.has(name) && !isWriteOnly(fieldOf(name))
+  )
   const values = Object.fromEntries(
     Object.entries(posted)
       .filter(([name]) => !isMarker(name, declared))

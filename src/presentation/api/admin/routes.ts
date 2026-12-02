@@ -20,6 +20,7 @@ import {
   DESIGN_SYSTEM_READ_OPERATIONS,
   DESIGN_SYSTEM_SPECIMEN_SHARE_READ_OPERATIONS,
   DEVELOPER_READ_OPERATIONS,
+  RECORD_ACCESS_READ_OPERATIONS,
   RELEASE_READ_OPERATIONS,
   REPORTS_READ_OPERATIONS,
   SCHEMA_READ_OPERATIONS,
@@ -34,7 +35,9 @@ import { chainAdminConnectionActionRoutes } from '@/presentation/api/admin/conne
 import { chainAdminConnectionsRoutes } from '@/presentation/api/admin/connections-routes'
 import { chainAdminDesignSystemBundleRoutes } from '@/presentation/api/admin/design-system-bundle-routes'
 import { chainAdminDesignSystemShareRoutes } from '@/presentation/api/admin/design-system-share-routes'
+import { chainEmailSuppressionAdminRoutes } from '@/presentation/api/admin/email-suppression-routes'
 import { chainAdminFormsRoutes } from '@/presentation/api/admin/forms-routes'
+import { chainInboundMailAdminRoutes } from '@/presentation/api/admin/inbound-mail-routes'
 import { chainAdminLinksRoutes } from '@/presentation/api/admin/links-routes'
 import { chainAdminOrganisationRoutes } from '@/presentation/api/admin/organisation-routes'
 import { chainAdminRoutes } from '@/presentation/api/admin/overview-routes'
@@ -50,7 +53,11 @@ export const chainAdminApiRoutes = <T extends Hono>(honoWithForms: T, app: App) 
   // transform-cache purge. Auth gating (admin-only) is applied above via authMiddleware →
   // requireAuth → requireAdmin on the matching route paths.
   const honoWithAdmin = chainAdminRoutes(
-    chainAdminReadRoutes(honoWithForms, app, CONSOLE_READ_OPERATIONS)
+    chainAdminReadRoutes(honoWithForms, app, [
+      ...CONSOLE_READ_OPERATIONS,
+      // One record's permissions, admin-equivalent callers only (the read narrows the tier).
+      ...RECORD_ACCESS_READ_OPERATIONS,
+    ])
   )
 
   // Chain admin/buckets + admin/audit-log routes (the buckets list and
@@ -131,7 +138,11 @@ export const chainAdminApiRoutes = <T extends Hono>(honoWithForms: T, app: App) 
   // Chain admin/automations routes (overview + runs list/detail). Auth gating
   // is applied above via authMiddleware → requireAdminTier on
   // /api/admin/automations + /api/admin/automations/*.
-  const honoWithAdminAutomations = chainAdminAutomationsRoutes(honoWithAdminConfigReads, app)
+  // With them, received email exported or erased by its sender's address.
+  // And an address put back on a mailing list (the suppression list's lift).
+  const honoWithAdminAutomations = chainEmailSuppressionAdminRoutes(
+    chainInboundMailAdminRoutes(chainAdminAutomationsRoutes(honoWithAdminConfigReads, app), app)
+  )
 
   // Chain admin/users routes (overview tile). Auth gating is applied above
   // via authMiddleware → requireAdminTier on /api/admin/users/overview.
@@ -139,6 +150,9 @@ export const chainAdminApiRoutes = <T extends Hono>(honoWithForms: T, app: App) 
   // The account-groups write (`PUT /api/admin/users/:userId/groups`) rides the
   // `/api/admin/*` tier guard and narrows it to admin-equivalent callers
   // itself; the App names the groups a request may set.
+  // The operator export of one person (`GET /api/admin/users/:userId/export`)
+  // is chained with the account routes whose program it shares
+  // (`auth/admin-user-export-routes.ts`).
   const honoWithAdminUsers = chainAdminUserGroupsRoutes(
     chainAdminUsersRoutes(honoWithAdminAutomations, app),
     app

@@ -14,6 +14,20 @@
  * renames any key under `sovrium.<key>`.
  */
 export const EMAIL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  /**
+   * The text message carrying a sign-in code (`auth.strategies[].type: phone`)
+   * or a second-step code (`auth.twoFactor.phone`): `{code}`, `{app}` and
+   * `{minutes}`, kept to one text-message segment.
+   */
+  'auth.sms.signInCode': {
+    en: '{code} is your sign-in code for {app}. It expires in {minutes} minutes.',
+    fr: '{code} est votre code de connexion pour {app}. Il expire dans {minutes} minutes.',
+  },
+  /** The text the former number receives when an account without an address replaces it: `{app}`. */
+  'auth.sms.numberChanged': {
+    en: 'The phone number of your {app} account was changed. If this was not you, contact {app}.',
+    fr: 'Le numéro de téléphone de votre compte {app} a été modifié. Si ce n’est pas vous, contactez {app}.',
+  },
   'email.greeting': { en: 'Hi {name},', fr: 'Bonjour {name},' },
   'email.greetingAnonymous': { en: 'Hi,', fr: 'Bonjour,' },
   'email.linkFallback': {
@@ -51,6 +65,27 @@ export const EMAIL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, s
   'email.resetPassword.ignore': {
     en: "If you didn't request a password reset, you can safely ignore this email.",
     fr: 'Si vous n’avez pas demandé de réinitialisation, ignorez cet e-mail.',
+  },
+  'email.choosePassword.subject': {
+    en: 'Choose your {app} password',
+    fr: 'Choisissez votre mot de passe {app}',
+  },
+  'email.choosePassword.intro': {
+    en: 'Your {app} account is ready. Choose a password to sign in.',
+    fr: 'Votre compte {app} est prêt. Choisissez un mot de passe pour vous connecter.',
+  },
+  'email.choosePassword.cta': {
+    en: 'Click the button below to choose your password:',
+    fr: 'Cliquez sur le bouton ci-dessous pour choisir votre mot de passe :',
+  },
+  'email.choosePassword.button': { en: 'Choose my password', fr: 'Choisir mon mot de passe' },
+  'email.choosePassword.textCta': {
+    en: 'Choose your password by visiting this link:',
+    fr: 'Choisissez votre mot de passe en ouvrant ce lien :',
+  },
+  'email.choosePassword.ignore': {
+    en: 'If you did not sign up for {app}, you can ignore this email.',
+    fr: 'Si vous n’avez pas créé de compte sur {app}, ignorez cet e-mail.',
   },
   'email.verification.subject': {
     en: 'Verify your {app} email address',
@@ -149,6 +184,41 @@ export const EMAIL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, s
   'email.invitation.singleUse': {
     en: 'This link is single-use.',
     fr: 'Ce lien ne fonctionne qu’une fois.',
+  },
+  /** The reminder an address with an account receives when it is asked through an invite link. */
+  'email.inviteLinkReminder.subject': {
+    en: 'You already have an account on {app}',
+    fr: 'Vous avez déjà un compte sur {app}',
+  },
+  'email.inviteLinkReminder.asked': {
+    en: 'Someone asked for an invitation to {app} for this address.',
+    fr: 'Quelqu’un a demandé une invitation à {app} pour cette adresse.',
+  },
+  'email.inviteLinkReminder.signIn': {
+    en: 'You already have an account, so no invitation was sent: sign in with this address.',
+    fr: 'Vous avez déjà un compte, aucune invitation n’a donc été envoyée : connectez-vous avec cette adresse.',
+  },
+  'email.inviteLinkReminder.button': { en: 'Sign in', fr: 'Se connecter' },
+  'email.inviteLinkReminder.ignore': {
+    en: 'If you did not ask, you can ignore this message.',
+    fr: 'Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
+  },
+  /** The notice an account's address receives when a phone number is added to it or replaced. */
+  'email.phoneAdded.subject': {
+    en: 'A phone number was added to your {app} account',
+    fr: 'Un numéro de téléphone a été ajouté à votre compte {app}',
+  },
+  'email.phoneReplaced.subject': {
+    en: 'The phone number of your {app} account was changed',
+    fr: 'Le numéro de téléphone de votre compte {app} a été modifié',
+  },
+  'email.phoneAdded.body': {
+    en: 'A phone number was confirmed on your account. It can now be used to sign in.',
+    fr: 'Un numéro de téléphone a été confirmé sur votre compte. Il peut désormais servir à vous connecter.',
+  },
+  'email.phoneAdded.notYou': {
+    en: 'If this was not you, change your password and tell an administrator of {app}.',
+    fr: 'Si ce n’est pas vous, changez votre mot de passe et prévenez un administrateur de {app}.',
   },
   /** The notice sent when wrong codes lock an account's second sign-in step. */
   'email.twoFactorLocked.subject': {

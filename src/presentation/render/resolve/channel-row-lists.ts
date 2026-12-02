@@ -15,36 +15,47 @@
  *  - {@link narrowChannelRowLists} runs on the page tree before the rows are
  *    read. It finds each such list, stamps it as a region the client runtime
  *    refreshes when the channel changes (`channel-region-refresh.ts`), and
- *    hands it the channel's conditions as a private marker. The conditions are
- *    the ones the page ADDRESS carries for the channel (`?<channel>.<param>=`,
- *    the address a bar mirrors itself in, and the one the client re-reads the
- *    page under), else the opening conditions of the channel's bars — the same
- *    expression the bar's hidden input already serves.
- *  - {@link withChannelFilter} runs where the list's own read is built, once
- *    the reader's field grants are known. It spends the marker and keeps only
- *    the conditions on a field the table declares and the reader may read: the
- *    address is the reader's to write, and a condition on a column hidden from
- *    her would tell her what it holds.
+ *    hands it the channel's conditions and search term as private markers.
+ *    They are the ones the page ADDRESS carries for the channel, else the
+ *    opening conditions of the channel's bars — the same expression the bar's
+ *    hidden input already serves. The address is read in two spellings: the
+ *    channel's own keys (`?<channel>.filter=`, `?<channel>.q=`,
+ *    `?<channel>.@<operator>:<field>=`, the address the client re-reads the
+ *    page under), and the address each control on the page mirrors itself in
+ *    (`?<channel>.<field>=`), read back through that control's declaration. An
+ *    address naming a field no control on the channel publishes narrows
+ *    nothing.
+ *  - {@link withChannelFilter} and {@link channelSearchOf} run where the
+ *    list's own read is built, once the reader's field grants are known. They
+ *    spend the markers and keep only the conditions on a field the table
+ *    declares and the reader may read, and search only the fields she may
+ *    read: the address is the reader's to write, and a condition or a match on
+ *    a column hidden from her would tell her what it holds.
  */
 
 import { mapObjectNodes, objectNodes } from '@/domain/kernel/config-parsing/config-node-walk'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { channelDataFilters } from '@/domain/models/app/pages/channel-row-filter-service'
-import {
-  utcCalendarDay,
-  utcMinuteInstant,
-} from '@/domain/models/app/pages/components/relative-date-filter'
+import { isConditionKey } from '@/domain/models/app/pages/shared-filter-condition-service'
+import { publisherWire } from '@/domain/models/app/pages/shared-filter-wire-service'
+import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
+import { pageSearchOf, searchTermOf } from '@/domain/models/app/tables/page-search-service'
 import { buildFilterExpression } from '@/presentation/design/filter-expression'
-import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderDateClock } from '@/presentation/render/page/render-clock'
 import { rewriteComponent, tableBindingOf } from './component-rewrite'
 import type { Page } from '@/domain/models/app/pages'
-import type { ChannelClock } from '@/domain/models/app/pages/channel-row-filter-service'
+import type {
+  ChannelClock,
+  ReadsMoment,
+} from '@/domain/models/app/pages/channel-row-filter-service'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
+import type { PageSearchValue } from '@/domain/models/app/tables/page-search-service'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
 
-/** The private resolver-to-resolver marker carrying a list's channel conditions. */
+/** The private resolver-to-resolver markers carrying a list's channel conditions and term. */
 const CHANNEL_FILTER = '_channelFilter'
+const CHANNEL_SEARCH = '_channelSearch'
 
 /** The attribute naming a refreshed region's channel, read by the client runtime. */
 const CHANNEL_REGION = 'data-channel-region'
@@ -68,7 +79,7 @@ const listenedChannel = (dataSource: Node): string | undefined => {
  * `children` row template and no `listDisplay.itemTemplate`, which would make
  * it the list island (`isListIslandMode`), a subscriber in its own right.
  */
-const rowListChannel = (node: Node): string | undefined => {
+export const rowListChannel = (node: Node): string | undefined => {
   const { dataSource, children, listDisplay } = node
   if (node['type'] !== 'list' || !isRecord(dataSource)) return undefined
   const drawsRows = Array.isArray(children) && children.length > 0
@@ -90,49 +101,91 @@ const openingOf = (node: Node): readonly (readonly [string, string])[] => {
   return [[channel, expression]]
 }
 
-/** What the address says of `channel`, or `undefined` when it names none of its params. */
-const addressedBag = (channel: string, query: ChannelBag | undefined): ChannelBag | undefined => {
+/** Each address key a control on the page mirrors itself in, with the channel key it stands for. */
+const mirroredKeysOf = (page: Page): ReadonlyMap<string, string> =>
+  new Map(
+    objectNodes(page.components).flatMap((node) =>
+      (publisherWire(node['publishes'])?.keys ?? []).flatMap(({ bagKey, urlKey }) =>
+        urlKey === undefined ? [] : [[urlKey, bagKey] as const]
+      )
+    )
+  )
+
+/** A channel key the address may spell for itself: a bar's expression, a term, a condition. */
+const isChannelKey = (key: string): boolean =>
+  key === 'filter' || key === 'q' || isConditionKey(key)
+
+/** What the address says of `channel`, or `undefined` when it names none of its keys. */
+const addressedBag = (
+  channel: string,
+  query: ChannelBag | undefined,
+  mirrored: ReadonlyMap<string, string>
+): ChannelBag | undefined => {
   const prefix = `${channel}.`
-  const entries = Object.entries(query ?? {}).filter(([key]) => key.startsWith(prefix))
-  return entries.length === 0
-    ? undefined
-    : Object.fromEntries(entries.map(([key, value]) => [key.slice(prefix.length), value]))
+  const entries = Object.entries(query ?? {}).flatMap(([key, value]) => {
+    if (!key.startsWith(prefix)) return []
+    const own = key.slice(prefix.length)
+    const read = mirrored.get(key) ?? (isChannelKey(own) ? own : undefined)
+    return read === undefined ? [] : [[read, value] as const]
+  })
+  return entries.length === 0 ? undefined : Object.fromEntries(entries)
+}
+
+/** The tables a row list reads, as far as which fields hold a moment goes. */
+type ChannelTables = readonly {
+  readonly name: string
+  readonly fields: readonly { readonly name: string; readonly type?: string }[]
+}[]
+
+/** What stamping a page's row lists reads: each channel's bag, the clock, the tables' moments. */
+interface StampScope {
+  readonly bagOf: (channel: string) => ChannelBag
+  readonly clock: ChannelClock
+  readonly readsMomentOf: (table: unknown) => ReadsMoment
 }
 
 /** `node` stamped and handed its channel's conditions, when it is a row-template list on one. */
-const stamped = (node: Node, bagOf: (channel: string) => ChannelBag, clock: ChannelClock): Node => {
+const stamped = (node: Node, { bagOf, clock, readsMomentOf }: StampScope): Node => {
   const channel = rowListChannel(node)
   if (channel === undefined) return node
-  const conditions = channelDataFilters(bagOf(channel), clock)
+  const bag = bagOf(channel)
+  const table = isRecord(node['dataSource']) ? node['dataSource']['table'] : undefined
+  const conditions = channelDataFilters(bag, clock, readsMomentOf(table))
+  const term = searchTermOf(bag['q'])
   const props = isRecord(node['props']) ? node['props'] : {}
   const marker =
     conditions !== undefined && conditions.length > 0 ? { [CHANNEL_FILTER]: conditions } : {}
-  return { ...node, props: { ...props, [CHANNEL_REGION]: channel, ...marker } }
+  const searched = term === undefined ? {} : { [CHANNEL_SEARCH]: term }
+  return { ...node, props: { ...props, [CHANNEL_REGION]: channel, ...marker, ...searched } }
 }
-
-/** The UTC day and minute instant of `instant`, which a channel's relative dates name. */
-const clockAt = (instant: Readonly<Date>): ChannelClock => ({
-  today: utcCalendarDay(instant),
-  now: utcMinuteInstant(instant),
-})
 
 /**
  * The page, each server-drawn row-template list on a channel stamped as a
  * refreshable region and handed the channel's current conditions, their
  * relative dates resolved against `clock` (by default the render's own day and
- * minute, the ones the page's other filters read).
+ * minute in the instance zone, the ones the page's other filters read), a day
+ * on a moment field of the list's table among `tables` as its zone midnight.
  */
 export function narrowChannelRowLists(
   page: Page,
   query: Readonly<Record<string, string>> | undefined,
-  clock: ChannelClock = clockAt(renderNow())
+  {
+    tables,
+    clock = renderDateClock(),
+  }: { readonly tables?: ChannelTables; readonly clock?: ChannelClock } = {}
 ): Page {
   const openings = new Map(objectNodes(page.components).flatMap(openingOf))
+  const mirrored = mirroredKeysOf(page)
   const bagOf = (channel: string): ChannelBag => {
     const opening = openings.get(channel)
-    return addressedBag(channel, query) ?? (opening === undefined ? {} : { filter: opening })
+    const addressed = addressedBag(channel, query, mirrored)
+    return addressed ?? (opening === undefined ? {} : { filter: opening })
   }
-  const components = mapObjectNodes(page.components, (node) => stamped(node, bagOf, clock))
+  const readsMomentOf = (table: unknown): ReadsMoment =>
+    momentFieldReader(tables?.find((candidate) => candidate.name === table)?.fields)
+  const components = mapObjectNodes(page.components, (node) =>
+    stamped(node, { bagOf, clock, readsMomentOf })
+  )
   return { ...page, components: components as Page['components'] }
 }
 
@@ -154,8 +207,9 @@ export function withChannelFilter(
   restricted: ReadonlySet<string>
 ): Component {
   const props = component.props as Readonly<Record<string, unknown>> | undefined
-  if (props === undefined || !(CHANNEL_FILTER in props)) return component
-  const { [CHANNEL_FILTER]: published, ...rest } = props
+  if (props === undefined || !(CHANNEL_FILTER in props || CHANNEL_SEARCH in props)) return component
+  const { [CHANNEL_FILTER]: marked, [CHANNEL_SEARCH]: _term, ...rest } = props
+  const published = marked ?? []
   const declared = new Set(['id', ...table.fields.map((field) => field.name)])
   const kept = (published as readonly DataFilter[]).filter(
     (condition) => declared.has(condition.field) && !restricted.has(condition.field)
@@ -164,4 +218,26 @@ export function withChannelFilter(
   if (dataSource === undefined) return rewriteComponent(component, { props: rest })
   const filter = [...(dataSource.filter ?? []), ...kept]
   return rewriteComponent(component, { props: rest, dataSource: { ...dataSource, filter } })
+}
+
+/** The table and reader a channel term is judged against. */
+interface SearchedTable {
+  readonly table: Parameters<typeof pageSearchOf>[0]
+  /** The fields hidden from the reader, and those holding every language. */
+  readonly restricted: ReadonlySet<string>
+  readonly translatable: ReadonlySet<string>
+}
+
+/**
+ * The search the channel's term asks of `component`'s read, over the fields
+ * of the table its reader may read, or `undefined` when its channel holds none.
+ */
+export function channelSearchOf(
+  component: Component,
+  { table, restricted, translatable }: SearchedTable
+): PageSearchValue | undefined {
+  const term = (component.props as Readonly<Record<string, unknown>> | undefined)?.[CHANNEL_SEARCH]
+  return typeof term === 'string'
+    ? pageSearchOf(table, term, { restricted, translatable })
+    : undefined
 }

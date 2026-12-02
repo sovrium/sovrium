@@ -1,0 +1,22 @@
+# Typing @ in a project's comment and picking a colleague mentions her. She
+# finds it in her Inbox and in the bell at the top of the sidebar, and a click
+# opens the project. Only people who may read the project are counted as
+# mentioned.
+name: notify-mention
+label: Mention in a project comment — notify the person mentioned
+description: Notify each person a project comment mentions.
+enabled: true
+trigger:
+  type: comment
+  table: projects
+  when: created
+  filter: { mentionsOnly: true }
+actions:
+  - name: notify
+    type: notification
+    operator: create
+    props:
+      kind: mention
+      recipients: '{{trigger.mentions}}'
+      source: { table: projects, recordId: '{{trigger.record.id}}' }
+      title: '{{trigger.comment.author.name}} mentioned you on {{trigger.record.name}}'

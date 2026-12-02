@@ -2,9 +2,13 @@
 
 > Every declared table exposes a full REST API for its rows: the URL layout, the response envelope, the authorship the server stamps, and the rules every records endpoint obeys.
 
-There is no resolver to write and no endpoint to register. The moment a table exists in the config, its rows are reachable under `/api/tables/:tableId/records`. Tables declare the columns; records hold the values, and this API is the canonical read/write path for them: pages render it, forms write to it, automations react to it, and external integrations consume it.
+Every table in the config gets a REST API for its rows, with nothing to register. Pages, forms, automations and outside scripts all read and write through it.
 
-`:tableId` accepts either the numeric table id or the table name.
+```
+GET /api/tables/contacts/records?limit=20
+```
+
+`:tableId` is the table's numeric id or its name.
 
 | Method and path                                                                  | Description                                                |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -24,7 +28,7 @@ There is no resolver to write and no endpoint to register. The moment a table ex
 
 ## The `fields` envelope
 
-Write bodies carry a `fields` object mapping field names to values.
+A write body carries a `fields` object mapping field names to values.
 
 ```json
 {
@@ -36,27 +40,38 @@ Write bodies carry a `fields` object mapping field names to values.
 }
 ```
 
-A body with no `fields` key, such as `{ "email": "john@example.com" }`, is wrapped into the canonical shape automatically. The envelope form is preferred, and it is the only shape the batch and upsert endpoints accept.
+A single create also accepts the bare object (`{ "email": "john@example.com" }`). Batch and upsert accept only the envelope.
 
 ## What a record carries
 
-A stored record answers with its generated id, the field values, and the authorship the server stamped.
+A record answers with its id, its field values and the authorship the server stamped.
 
 <!-- sovrium:options recordSchema -->
 
-`_aiCompute` appears only on a table declaring AI fields, and reports for each of them the caller may read whether the value is the model's answer or the locally computed fallback; a field hidden from the caller is left out of it, as it is left out of `fields`. `_display` appears only where a relationship or a user field needs a human-readable label beside its stored key. Neither is present otherwise, so a client reading a plain table sees neither.
+`_display` appears only where a link or a user field needs a label beside its stored key. `_aiCompute` appears only on a table with AI fields; see **AI Fields** for it and for `review: true` proposals.
 
-## Record ids and relationship values are strings
+:::details AI field proposals over the API
 
-A record's `id` is a string (`"42"`, never `42`), and so is every relationship value that points at a record: `"7"` for a single link, `["7", "9"]` for a many-to-many. The same spelling holds on every wire that names a record: every records-API response, table webhook payloads (including the previous values of an update or a delete), real-time events, the record an automation is triggered with and its `previousRecord` (`{{trigger.data.record.id}}` and its relationship fields, and so the data a code step reads from the trigger), record history, comments and activity entries, and the actions an AI chat turn reports. A string stays exact beyond the 2^53 a JSON number can carry, and it is the same shape whatever the table's key column holds.
+- `POST /api/tables/{table}/proposals` asks for proposals on up to 100 existing records (`202`, `{ requested }`).
+- `POST /api/tables/{table}/proposals/dismiss` removes the waiting ones (`200`, `{ dismissed }`).
+- A record named twice counts once. A missing or trashed record answers `404` for the whole request.
+- A proposal shows only to a caller who may read the field and every one of its sources, and never sits in `fields` until a person writes it.
 
-Input is unchanged: a write body or a filter may spell an id or a relationship value as a number or as a string.
+:::
 
-> **Upgrade note.** Versions up to 0.29.1 answered some of these as numbers: reading or updating one record returned `"id": 1`, relationship values were numbers everywhere, and update and delete webhooks, delete events and AI chat actions carried numeric ids. **Code that compares an id with a number now never matches, and raises no error.** A webhook receiver testing `record.company === 1`, a code step checking `trigger.data.record.id === 42`, or a client keying a map on numeric ids silently stops finding its records. To migrate, compare as strings (`record.company === '1'`, or `String(value)` on the side you compare against) and store the ids you persist as text. Code that already compared with `==` or converted with `String()` keeps working. `sovrium changelog --since <the version you run>` lists every breaking change between your version and the one you install.
+## Ids are strings
+
+A record `id` is a string (`"42"`), and so is every link value: `"7"`, or `["7", "9"]` for a many-to-many. This holds on every wire: responses, webhooks, real-time events, automation triggers, history and comments. A write or a filter may still send a number.
+
+:::details Upgrading from 0.29.1 or earlier
+
+Those versions answered some ids and link values as numbers. Code comparing an id with a number now never matches, and raises no error. Compare as strings (`record.company === '1'`, or `String(value)`), and store persisted ids as text. `sovrium changelog --since <your version>` lists every breaking change.
+
+:::
 
 ## The list envelope
 
-A list answers with an envelope, never a bare array: `records` is the page, and `pagination` carries the total matching-row count beside the window that produced this page.
+A list answers with `records`, the page, and `pagination`, the total beside the window.
 
 ```json
 {
@@ -67,7 +82,7 @@ A list answers with an envelope, never a bare array: `records` is the page, and 
 
 ## Authorship is stamped, never accepted
 
-The server sets authorship on every write, and values supplied in a request body are ignored, which is what makes the trail worth reading.
+The server stamps authorship on every write and ignores any value a request sends for it.
 
 | Field                             | Set when                     | Afterwards                                        |
 | --------------------------------- | ---------------------------- | ------------------------------------------------- |
@@ -75,35 +90,37 @@ The server sets authorship on every write, and values supplied in a request body
 | `updatedBy` / `updatedAt`         | Created, and on every update | Re-stamped on each write                          |
 | `deletedBy` / `fields.deleted_at` | Soft-deleted                 | Cleared on restore; a live record carries neither |
 
-The three actor keys resolve to the authenticated user's id. They are also readable as ordinary columns through the `created-by`, `updated-by` and `deleted-by` field types, and `updated-at` auto-bumps on every write. It is the column the optimistic-locking token compares against.
+To show them as columns, declare `created-by`, `updated-by` and `deleted-by` fields. `updatedAt` is also the optimistic-locking token (see **Create, Read and Update**).
 
 ## Rules every records endpoint obeys
 
-| Concern                 | Behaviour                                                                                                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication          | A session is required; without one the answer is `401`                                                                                                                                                |
-| Table existence         | An unknown `:tableId` answers `404`                                                                                                                                                                   |
-| Table permissions       | Create, read, update and delete are gated per table and per role                                                                                                                                      |
-| Field-level permissions | Responses omit fields the caller may not read; writes to fields it may not write are refused                                                                                                          |
-| Validation              | Values are checked against the field type; a missing required field answers `400`, and so does a create naming a field the table does not declare: the answer names the field, and nothing is written |
-| Anti-enumeration        | An existing record the caller may not reach answers `404`, never `403`                                                                                                                                |
-| Record ids              | An id that is not a record key answers `404`, as a key no record holds does; in a batch body, an update skips it and a delete or restore answers `404`, as each does for a missing id                 |
+- No session answers `401`. An unknown table answers `404`.
+- Create, read, update and delete are granted per table and role; see **Table Permissions**.
+- Responses omit fields you may not read.
+- Every denial answers `404`, never `403`, so a missing record and a forbidden one look the same. A `404` on a write does not prove the row is gone.
 
-**`404` rather than `403` is the deliberate answer to every denial here.** A `403` states that the thing exists, which is exactly the fact an attacker is probing for. Making "absent" and "forbidden" indistinguishable means a caller walking ids learns nothing from the difference. It also means a `404` on a write is not proof the row is gone.
+:::details Write refusals every route shares
+
+- A value of the wrong type, or a missing required field, answers `400`.
+- A field the table does not declare answers `400` naming it, when you may read or write every field. Where the table holds a field you may neither read nor write, it answers `404` instead, so the answer does not reveal which fields exist.
+- A write naming an engine column (`id`, `created_at`, `updated_at`, `deleted_at`, `created_by`, `updated_by`, `deleted_by`) the table does not declare answers `400` with `Cannot write to readonly field '<name>'`. Nothing is written.
+- A `created-at`, `updated-at` or `deleted-at` field the table declares, whatever its name, is refused the same way, for every caller.
+- A request naming an authorship column the table does not declare, or one you may neither read nor write, answers `400`.
+- An id that is not a record key answers `404`. In a batch, an update skips it and a delete or restore answers `404`.
+- A record enters and leaves the trash only through the delete and restore routes.
+
+:::
 
 ## Measuring what a request costs the database
 
-Set `SOVRIUM_DB_QUERY_HEADER=on` and every response carries two headers that tell you how much database work it took:
+With `SOVRIUM_DB_QUERY_HEADER=on`, every response carries `X-Sovrium-Db-Queries` (SQL statements issued) and `X-Sovrium-Db-Rows` (rows read). Use it in a test environment to pin a request's cost.
 
-| Header                 | What it counts                                                       |
-| ---------------------- | -------------------------------------------------------------------- |
-| `X-Sovrium-Db-Queries` | The SQL statements issued while serving the request                  |
-| `X-Sovrium-Db-Rows`    | The rows the database returned while reading records for the request |
+:::details Keep it off in production
 
-The two answer different questions. A read that resolves something once per row shows up in the statement count; a read that loads a whole table to return one page costs a single statement and only shows up in the row count. A page of records, a grouped page and an aggregate read all cost the same statements and the same rows over a table of fifty rows as over a table of five thousand.
+The counts let a caller tell a missing record from a hidden one, which the `404` answers exist to hide.
 
-The variable is off by default and should stay off in production: with it on, the counts let a caller tell a record that does not exist from one it may not see, which is exactly what the `404` answers above are there to hide. Turn it on in a test environment to pin a request's cost.
+:::
 
 ## Raw values and display values
 
-Values come back stored-as-written by default, which is what a programmatic client wants. Pass `?format=display` to receive currency, dates, durations and attachment names rendered for a human, in the caller's locale and timezone.
+Values come back as stored. `?format=display` renders currency, dates, durations and attachment names for a human; see **Upsert and Delete**.

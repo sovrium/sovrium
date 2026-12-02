@@ -1,0 +1,2 @@
+CREATE INDEX "automation_runs_automationId_createdAt_idx" ON "system"."automation_runs" ("automation_id","created_at");--> statement-breakpoint
+CREATE INDEX "automation_runs_status_createdAt_idx" ON "system"."automation_runs" ("status","created_at");

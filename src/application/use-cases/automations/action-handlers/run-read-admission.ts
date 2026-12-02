@@ -25,6 +25,7 @@ import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import {
   isFieldReadableByCaller,
   isFieldReadableUnderFieldRules,
+  maskedFieldNamesFor,
 } from '@/domain/models/app/tables/field-read-filter-service'
 import {
   admitsRow,
@@ -118,3 +119,39 @@ export const admittedReadScope = (input: {
       attributes: { 'table.name': input.tableName },
     })
   )
+
+/**
+ * The scope of a read model's run (`readsMasked`): a field its reader reads
+ * masked is not read at all, as a read model's query reads it. It is neither
+ * filtered, sorted, aggregated nor selected on, and is left out of every row,
+ * so no answer of the run tells its value, not even one row at a time. Any
+ * other run keeps its scope.
+ */
+export const heldToReaderMasks = (
+  admitted: AdmittedReadScope,
+  read: {
+    readonly app: App
+    readonly tableName: string
+    readonly reader: LinkReader
+    readonly automation: { readonly readsMasked?: true }
+  }
+): AdmittedReadScope => {
+  if (read.automation.readsMasked !== true) return admitted
+  const caller = { role: read.reader.role, groups: read.reader.groups ?? [] }
+  const masked = maskedFieldNamesFor(read.app, read.tableName, [caller])
+  if (masked.size === 0) return admitted
+  const { scope } = admitted
+  const unmasked = (column: string): boolean => !masked.has(column)
+  return {
+    ...admitted,
+    scope: {
+      ...scope,
+      readsColumn: (column, row) => unmasked(column) && scope.readsColumn(column, row),
+      selectsColumn: (column, row) => unmasked(column) && scope.selectsColumn(column, row),
+      project: (row) =>
+        Object.fromEntries(
+          Object.entries(scope.project(row)).filter(([column]) => unmasked(column))
+        ),
+    },
+  }
+}

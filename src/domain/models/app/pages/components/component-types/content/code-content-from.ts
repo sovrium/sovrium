@@ -41,7 +41,7 @@
  * ─── HOW IT READS ──────────────────────────────────────────────────────────
  *
  * The binding is fetched on the RENDER path through the same
- * `SystemRowsFetcher` the row-template pass uses, so it borrows the requesting
+ * `ReadEndpointRows` the row-template pass uses, so it borrows the requesting
  * session's own credentials — never the server's (rule S1). Each row substitutes
  * `$record.*` into `template`; the results are joined by `separator`; the joined
  * string becomes the node's `content`, BEFORE the Shiki highlight pass, so the

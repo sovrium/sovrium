@@ -1,0 +1,68 @@
+# "Ask the carrier" on an order asks the support assistant where the order is
+# right now; the assistant calls the carrier's tracking tool over MCP and the
+# run keeps its answer. Ops and admins start it from the order's page.
+name: carrier-status
+label: Ask the carrier
+description: Ask the carrier, through the support assistant, where an order is right now.
+enabled: true
+trigger:
+  type: manual
+  label: Ask the carrier
+  requiredRole: ops
+actions:
+  # Without the carrier declared the run fails here saying what to set, so the
+  # page shows that rather than an answer the assistant could only guess.
+  - name: setUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not declared
+          condition:
+            conditions:
+              - field: $env.MCP_CLIENT_SERVERS
+                operator: isEmpty
+          actions:
+            - name: notDeclared
+              type: code
+              operator: runTypescript
+              props:
+                code: |
+                  async function execute() {
+                    throw new Error('The carrier is not declared yet: set MCP_CLIENT_SERVERS (carrier=<its address>) and MCP_AUTH_TYPE_CARRIER, MCP_AUTH_TOKEN_CARRIER, then restart.')
+                  }
+        - name: Declared
+          actions: []
+  # The steps below sit at the top level, not in a branch, so the run keeps
+  # what each one returned.
+  - name: order
+    type: record
+    operator: read
+    props: { table: orders, id: '{{trigger.input.recordId}}' }
+  - name: ask
+    type: ai
+    operator: agent
+    props:
+      agent: support-desk
+      task: 'Where is order {{order.record.reference}} right now? Ask the carrier with its tracking tool and answer in one sentence.'
+      maxSteps: 4
+  # Kept on the order too, where the person who asked reads it.
+  - name: keep
+    type: record
+    operator: update
+    props:
+      table: orders
+      id: '{{trigger.input.recordId}}'
+      data:
+        carrier_status: '{{ask.result}}'
+  - name: done
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        message: '{{ask.result}}'
+      code: |
+        async function execute(context) {
+          return { message: context.inputData.message }
+        }

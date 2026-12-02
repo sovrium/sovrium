@@ -19,6 +19,7 @@ export { ListTypeLiteral, listFields } from './list'
 export { FilterBarTypeLiteral, FilterFieldKindSchema, filterBarFields } from './filter-bar'
 export { MapTypeLiteral, mapFields } from './map'
 export { TreeTypeLiteral, treeFields } from './tree'
+export { SpreadsheetTypeLiteral, spreadsheetFields } from './spreadsheet'
 
 // Re-export sub-schemas from data component types
 export * from './table/schema'

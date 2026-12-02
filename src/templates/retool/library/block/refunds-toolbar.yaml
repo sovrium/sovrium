@@ -1,0 +1,63 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=refunds-filter&exportLabel=%24t%3Aui.export-csv&facetField=decision&facetLabel=Decision&hideExportWhenEmpty=&importLabel=&moreLabel=&newLabel=%24t%3Aui.new-request&newSheet=refunds-record&searchLabel=&searchPlaceholder=%24t%3Aui.search-requests&table=refunds&toolbarLabel=%24t%3Aui.request-controls
+name: refunds-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:ui.request-controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:ui.search-requests
+    props:
+      aria-label: $t:ui.search-requests
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: refunds-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Decision
+      aria-label: Decision
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: refunds
+      field: decision
+    publishes:
+      bindTo: refunds-filter
+      field: decision
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: refunds-filter
+    fieldsFrom:
+      table: refunds
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: $t:ui.export-csv
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: refunds-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/refunds/export?format=csv
+          filename: refunds.csv
+      - type: button
+        label: $t:ui.new-request
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: refunds-filter
+          state: failed
+        action:
+          action: openSheet
+          component: refunds-record

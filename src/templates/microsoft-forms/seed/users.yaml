@@ -1,0 +1,34 @@
+# The people of the demo desk, created as sign-in accounts before any table is
+# filled, so the requests below can name who asked. Ines manages the desk
+# (admin); Sara works in HR and reads every response (reviewer); the others
+# are staff (member) and read their own requests only.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: ines.moreau@meridian.example
+    name: Ines Moreau
+    role: admin
+  - email: hugo.brandt@meridian.example
+    name: Hugo Brandt
+    role: member
+  - email: sara.lindqvist@meridian.example
+    name: Sara Lindqvist
+    role: reviewer
+  - email: kofi.mensah@meridian.example
+    name: Kofi Mensah
+    role: member
+  - email: lea.dubois@meridian.example
+    name: Lea Dubois
+    role: member
+  - email: tomasz.nowak@meridian.example
+    name: Tomasz Nowak
+    role: member
+  # Not a person: the account the time-off workbook's feed reads as
+  # (config/tables/time-off-responses.yaml). Its `feed` role reads the
+  # time-off requests and files nothing. In this demo it takes the seed
+  # password like the others, so it can sign in and see the Summary; on a
+  # real instance give it a long random password nobody keeps.
+  - email: workbook@meridian.example
+    name: Workbook feed
+    role: feed

@@ -7,8 +7,8 @@
 
 import { Effect, Result, Schema } from 'effect'
 import * as SchemaIssue from 'effect/SchemaIssue'
-import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
 import type { StepRequirements } from '../run/types'
+import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
 import type { App } from '@/domain/models/app'
 
 /**

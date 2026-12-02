@@ -6,12 +6,16 @@
  */
 
 import { Effect } from 'effect'
+import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import { triggerOfTypeOrFirst } from '@/domain/models/app/automations/trigger-entries-service'
 import { dispatchAutomationOnce } from './dispatch-automation-trigger'
-import { judgePress, type PressRefusal } from './judge-press'
+import { judgePress, type PressInput, type PressRefusal } from './judge-press'
 import { loadPausedAutomationNames } from './paused-automation-names'
+import { manualRevealOf, withCallerLedger } from './run/manual-reveal'
+import { selfCallHandOver } from './run-manual-automation'
 import type { TriggerData } from './resolve-trigger-data'
+import type { SelfCallInheritance } from './run/step-context'
 import type { ExecuteAutomationRunRequirements, RunAutomationResult } from './run-automation'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { PressReference } from '@/domain/models/api/automations/automations'
@@ -41,6 +45,17 @@ export interface RunPagePressedAutomationOptions {
    * names no record is not judged by them.
    */
   readonly press?: PressReference
+  /** Told the run's id once its row lands, so the press can answer with it. */
+  readonly onPersisted?: (runId: string) => void
+  /** Told once the run holds a slot and runs. */
+  readonly onAdmitted?: (runId: string) => void
+  /**
+   * A press a request the app sent to itself asked for (`selfCallOf`): the
+   * asking run as its relay, what it had read when it asked, its refs handed
+   * back as this run ends, and the asking chain's write-only ledger, as the
+   * trigger route hands them.
+   */
+  readonly selfCall?: SelfCallInheritance
 }
 
 /**
@@ -56,11 +71,17 @@ const pressStarterOf = (
   return app.auth === undefined ? {} : { startedByHand: true, startedAsGuest: true }
 }
 
+/** The hand-over a press a run asked for owes that run, or none. */
+const handOverOf = (selfCall: SelfCallInheritance | undefined) => {
+  const handOver = selfCallHandOver(selfCall)
+  return Object.keys(handOver).length === 0 ? {} : { handOver }
+}
+
 /**
  * Run the automation a page button, an alert-dialog confirm or a data form
  * pressed, once the page gate admitted it.
  *
- * Two things the other roads already did, now on this one too:
+ * Three things the other roads already did, now on this one too:
  *
  *   1. the operational state is read here, once: an automation an operator
  *      paused, or one the config switches off (`enabled: false`), is refused
@@ -71,6 +92,11 @@ const pressStarterOf = (
  *      guest: its record steps answer to the records API's rules for a visitor
  *      who is not signed in, and it records no starter (in an app without
  *      sign-in, the system's, as every caller there is alike).
+ *   3. a press a request the app sent to itself asked for (an automation's
+ *      HTTP step calling the app's own button address) counts its call depth
+ *      from the asking run, records that run as its relay, is indexed against
+ *      what that run had read, and hands it the refs of its answer, as on the
+ *      trigger route: the erasure of a person reaches it.
  *
  * A press that names its record is judged first (`judge`, {@link judgePress}
  * on the real road): its control's conditions on that record decide whether it
@@ -85,8 +111,9 @@ export const runPagePressedAutomationWith =
     dispatch: (
       input: PagePressDispatchInput
     ) => Effect.Effect<RunAutomationResult | undefined, never, R>,
-    judge: (input: Parameters<typeof judgePress>[0]) => Effect.Effect<void, PressRefusal, J> = () =>
-      Effect.void
+    judge: (
+      input: Parameters<typeof judgePress>[0]
+    ) => Effect.Effect<PressInput | void, PressRefusal, J> = () => Effect.void
   ) =>
   ({
     automation,
@@ -94,6 +121,9 @@ export const runPagePressedAutomationWith =
     triggerData,
     userId,
     press,
+    onPersisted,
+    onAdmitted,
+    selfCall,
   }: RunPagePressedAutomationOptions): Effect.Effect<
     RunAutomationResult | undefined,
     PagePressedAutomationNotFound | PressRefusal,
@@ -104,15 +134,31 @@ export const runPagePressedAutomationWith =
       if (!isAutomationOperationallyEnabled(automation, pausedNames)) {
         return yield* Effect.fail({ _tag: 'AutomationNotFound' as const, name: automation.name })
       }
-      if (press !== undefined) yield* judge({ app, name: automation.name, press, userId })
+      // A sheet footer action runs with the input the server read off the record.
+      const judged =
+        press === undefined
+          ? undefined
+          : yield* judge({ app, name: automation.name, press, userId })
+      const data = judged === undefined ? triggerData : { body: judged, input: judged }
+      // A press starts the manual entry; the gate admitted only an automation that has one.
+      const trigger = triggerOfTypeOrFirst(automation, 'manual')
       return yield* dispatch({
+        // A press a request the app sent to itself asked for is one call level deeper
+        // than the asking run and keeps its place in the chain of record events.
+        ...(yield* InProcessDepths),
         automation,
-        // A press starts the manual entry; the gate admitted only an automation that has one.
-        trigger: triggerOfTypeOrFirst(automation, 'manual'),
+        trigger,
         app,
-        triggerData,
+        triggerData: data,
         userId,
         ...pressStarterOf(app, userId),
+        // The gate checked the declared role for this presser: she reads what the trigger
+        // names; a press a run asked for shares that run's write-only ledger.
+        ...withCallerLedger(manualRevealOf(trigger, userId), selfCall?.writeOnly),
+        // Indexed against what the asking run had read, and handing it the refs of its answer.
+        ...handOverOf(selfCall),
+        ...(onPersisted === undefined ? {} : { onPersisted }),
+        ...(onAdmitted === undefined ? {} : { onAdmitted }),
       })
     })
 

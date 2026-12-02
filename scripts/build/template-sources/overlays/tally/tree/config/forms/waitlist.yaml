@@ -1,0 +1,220 @@
+# The public waitlist, the app's front door. It answers at /forms/waitlist
+# with no account, in three short steps with Previous and Next. Only five
+# answers are required; every other question can be left blank, so the
+# shortest walk through it stays under a minute.
+#
+# What makes it more than a contact form:
+# - hidden fields: `utm_source` and `ref` are filled from the link the visitor
+#   opened (`/forms/waitlist?utm_source=newsletter&ref=maya`), and `?email=`
+#   fills the work email, so a link in an email needs no retyping;
+# - rules: a team of more than fifty is asked when it would roll the tool
+#   out, and must answer (`visibleWhen` and `requiredWhen`, in the same step
+#   as the team size they depend on, so the question appears at once); the
+#   team question names the company typed on the first step (`{{company}}`);
+# - two scores: the seats of a first wave, worked out by the form under a
+#   condition (`cases` on a calculation), and a priority score worked out by
+#   the responses table (a formula on `priority_score`), neither ever typed;
+# - two endings: a visitor who came from the podcast episode is sent on to
+#   the launch note it mentions (`/launch`), everyone else sees the thank-you
+#   page (`endings`).
+#
+# Around it: a cover picture and a short video, a German version (the words
+# are in `languages` in app.yaml), campaign trackers ready to switch on, and
+# an opt-in to be framed by the Lumen Labs website (`embed`).
+id: 1
+name: waitlist
+title: $t:waitlist.title
+description: $t:waitlist.description
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: waitlist_responses
+  # The first-wave seats are worked out by the form, then kept on the signup.
+  mapping:
+    first_wave_seats: first_wave_seats
+prefill:
+  utm_source: $query.utm_source
+  ref: $query.ref
+  work_email: $query.email
+display:
+  submitLabel: $t:waitlist.submit
+  # The cover sits above the title on every step. It lives in the app's
+  # public folder, so no other site learns who opened the form.
+  coverImage:
+    src: /weekly-report-cover.avif
+    alt: A Lumen Labs weekly report
+# The waitlist's own shape: pill buttons and square answer boxes. These
+# classes apply to this form only; every other form keeps the app's design.
+classes:
+  parts:
+    navigation: '*:rounded-full'
+    submit: rounded-full
+    input: rounded-none
+# The card shown when the link is shared in a message or a post.
+meta:
+  description: Join the Lumen Labs waitlist and get a weekly report of your team's numbers.
+  image: /waitlist-card.png
+  imageAlt: A Lumen Labs weekly report beside the words Join the waitlist
+# Measuring an ad campaign: uncomment this block with your own ids (Google
+# Analytics `G-…`, Meta Pixel digits) and the `consent` block in app.yaml.
+# Nothing then loads until the visitor accepts its purpose on the banner,
+# refusing is one click too, and a tracker never learns an answer, only the
+# visit and a signup sent. It ships off because a made-up id would still send
+# every visit to Google and Meta. A form with trackers cannot offer "save and
+# finish later" nor "edit your answers".
+# analytics:
+#   trackers:
+#     - { provider: google-analytics, id: G-XXXXXXXXXX, consent: measurement }
+#     - { provider: meta-pixel, id: '000000000000000', consent: advertising }
+# The Lumen Labs website may open this form in a frame or a popup. The
+# operator names the site in SOVRIUM_FORM_EMBED_ORIGINS; until then no site
+# may, and no other page of the app can be framed.
+embed:
+  enabled: true
+fields:
+  - kind: section
+    media:
+      type: video
+      src: /lumen-tour.mp4
+      title: $t:waitlist.videoTitle
+  - kind: table-field
+    column: full_name
+    label: $t:waitlist.name
+    placeholder: Maya Okafor
+    width: half
+    required: true
+  - kind: table-field
+    column: work_email
+    label: $t:waitlist.workEmail
+    placeholder: maya@company.com
+    width: half
+    required: true
+  - kind: table-field
+    column: company
+    label: $t:waitlist.company
+  - kind: table-field
+    column: website
+    label: $t:waitlist.website
+    placeholder: https://company.com
+  - kind: table-field
+    column: phone
+    label: $t:waitlist.phone
+    helpText: $t:waitlist.phoneHelp
+  - kind: table-field
+    column: team_size
+    label: $t:waitlist.teamSize
+    required: true
+  - kind: table-field
+    column: rollout
+    label: $t:waitlist.rollout
+    visibleWhen: { field: team_size, operator: in, value: ['51–200', 'More than 200'] }
+    requiredWhen: { field: team_size, operator: in, value: ['51–200', 'More than 200'] }
+  - kind: table-field
+    column: use_cases
+    label: $t:waitlist.useCases
+    helpText: $t:waitlist.pickAny
+  - kind: table-field
+    column: seats
+    label: $t:waitlist.seats
+    required: true
+  # The seats a first wave gives: the seats asked for, but at most 50 for a
+  # team of more than fifty. The first case whose condition holds gives the
+  # value; the server works it out again from the answers it receives.
+  - kind: calculation
+    name: first_wave_seats
+    label: $t:waitlist.firstWave
+    formula: '{{seats}}'
+    cases:
+      - when: { field: team_size, operator: in, value: ['51–200', 'More than 200'] }
+        formula: '{{min seats 50}}'
+  - kind: table-field
+    column: start_date
+    label: $t:waitlist.startDate
+  - kind: table-field
+    column: tools_today
+    label: $t:waitlist.toolsToday
+    matrix:
+      # Each row and answer is stored as its English words, so the team reads
+      # "Tracking bugs: A spreadsheet" in the signup, not a code; the label a
+      # visitor reads follows her language.
+      rows:
+        - { value: Planning releases, label: $t:waitlist.gridPlanning }
+        - { value: Tracking bugs, label: $t:waitlist.gridBugs }
+        - { value: Sharing the roadmap, label: $t:waitlist.gridRoadmap }
+      columns:
+        - { value: A spreadsheet, label: $t:waitlist.gridSpreadsheet }
+        - { value: Another tool, label: $t:waitlist.gridOtherTool }
+        - { value: Nothing yet, label: $t:waitlist.gridNothing }
+  - kind: table-field
+    column: feature_ranking
+    label: $t:waitlist.ranking
+    helpText: $t:waitlist.rankingHelp
+    ranking: true
+  - kind: table-field
+    column: sample_report
+    label: $t:waitlist.sampleReport
+    helpText: $t:waitlist.sampleReportHelp
+    accept: 'application/pdf,image/*'
+    maxFileSize: 10485760
+  - kind: table-field
+    column: heard_from
+    label: $t:waitlist.heardFrom
+  - kind: table-field
+    column: nps
+    label: $t:waitlist.nps
+    scale: { preset: nps }
+  - kind: table-field
+    column: notes
+    label: $t:waitlist.notes
+  # Optional: a visitor may join without signing. The signature is stored
+  # with the sentence she agreed to and the moment she signed.
+  - kind: signature
+    name: beta_terms_signature
+    label: $t:waitlist.signLabel
+    statement: $t:waitlist.signStatement
+    bind: { column: beta_terms_signature }
+  - kind: table-field
+    column: consent
+    label: $t:waitlist.consent
+    required: true
+  - kind: table-field
+    column: utm_source
+    hidden: true
+  - kind: table-field
+    column: ref
+    hidden: true
+steps:
+  - id: about-you
+    title: About you
+    fields: [full_name, work_email, company, website, phone]
+  - id: your-team
+    title: About your team
+    fields:
+      - team_size
+      - rollout
+      - use_cases
+      - seats
+      - first_wave_seats
+      - start_date
+      - tools_today
+      - feature_ranking
+      - sample_report
+  - id: last-step
+    title: One last step
+    fields: [heard_from, nps, notes, beta_terms_signature, consent, utm_source, ref]
+# A visitor who came from the podcast goes on to the launch note the episode
+# mentions; the condition reads the hidden source, so nothing is asked. Put
+# your own article's address here, a page of this app or of your website.
+endings:
+  - when: { field: utm_source, operator: eq, value: podcast }
+    onSuccess:
+      type: redirect
+      url: /launch
+onSuccess:
+  type: successPage
+  title: $t:waitlist.doneTitle
+  message: $t:waitlist.doneMessage
+  # A way on from the thank-you: the launch note, a page of this app.
+  actions:
+    - { label: $t:waitlist.doneButton, action: navigate, url: /launch }

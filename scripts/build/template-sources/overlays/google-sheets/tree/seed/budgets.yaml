@@ -1,0 +1,34 @@
+# Five budget lines, one per spending category. Travel is set low enough that
+# the seeded trips put it over budget, so the red figure has something to show.
+records:
+  - key: travel
+    fields:
+      cost_type: Variable
+      category: Travel
+      monthly_budget: 600
+      owner: '@user:nadia.okafor@harbourline.example'
+  - key: meals
+    fields:
+      cost_type: Variable
+      category: Meals
+      monthly_budget: 300
+      owner: '@user:nadia.okafor@harbourline.example'
+  - key: office
+    fields:
+      cost_type: Fixed
+      category: Office
+      monthly_budget: 250
+      owner: '@user:nadia.okafor@harbourline.example'
+  - key: software
+    fields:
+      cost_type: Fixed
+      category: Software
+      monthly_budget: 400
+      owner: '@user:nadia.okafor@harbourline.example'
+  - key: equipment
+    fields:
+      cost_type: Variable
+      category: Equipment
+      monthly_budget: 800
+      owner: '@user:nadia.okafor@harbourline.example'
+      notes: Ask before any single purchase over 300 euros.

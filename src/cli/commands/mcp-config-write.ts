@@ -48,7 +48,6 @@
  */
 
 import { createHash } from 'node:crypto'
-import { rename, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { CONFIG_TOOL_INVALID_PARAMS } from '@/application/use-cases/config/config-mcp-tool-call'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
@@ -57,12 +56,11 @@ import {
   IMPLICIT_FIELD_ID_TOKEN,
   findImplicitFieldIdShifts,
 } from '@/domain/models/app/tables/implicit-field-id-validation'
-import {
-  findRestorableSnapshot,
-  restoreSnapshot,
-  snapshotConfigGraphIfChanged,
-} from './config-snapshot-history'
+import { findRestorableSnapshot, restoreSnapshot } from './config-history-undo'
+import { snapshotConfigGraphIfChanged } from './config-snapshot-history'
+import { belongsToAnotherAccount } from './history-restore-write'
 import { loadConfigGraph } from './mcp-config-graph'
+import { writeAtomically } from './mcp-config-write-atomic'
 import {
   isTargetRefusal,
   locateInProject,
@@ -214,12 +212,12 @@ const refuseStaleSha = (
 /** The verdict on a candidate, plus the graph a snapshot would record. */
 interface Judgement {
   readonly refusal?: ConfigToolOutcome
+  /** What `sovrium validate` warns about in an accepted candidate, `_config_validate`'s list. */
+  readonly notices?: readonly string[]
   /**
-   * The graph as it stands on disk, when it loaded.
-   *
-   * Absent when the config is currently broken — in which case there is nothing
-   * coherent to snapshot and nothing to diff the candidate against. The write
-   * still goes ahead: refusing to repair a broken config would be the worst
+   * The graph as it stands on disk, when it loaded. Absent when the config is
+   * currently broken: nothing coherent to snapshot or to diff against. The write
+   * still goes ahead, since refusing to repair a broken config would be the worst
    * possible moment to withhold the tool.
    */
   readonly before?: LoadedMcpGraph | undefined
@@ -237,7 +235,7 @@ const postDecodeRefusal = async (
   decoded: Readonly<{ readonly raw: unknown; readonly app: App }>,
   refSources: ReadonlyMap<string, string>
 ): Promise<ConfigToolOutcome | undefined> => {
-  const { runPostDecodeChecks } = await import('./validate')
+  const { runPostDecodeChecks } = await import('./validate-post-decode-checks')
   const errors = await runPostDecodeChecks(decoded, refSources)
   if (errors.length === 0) return undefined
   return refusal(`Refused: ${errors[0] ?? 'the candidate would not boot.'}`, {
@@ -352,27 +350,14 @@ const judgeCandidate = async (
     destructiveRefusal(before?.parsed, candidate.parsed, request.acknowledgeDataLoss) ??
     fieldIdRefusal(before?.parsed, candidate.parsed)
 
-  return blocked === undefined ? { before } : { refusal: blocked, before }
+  if (blocked !== undefined) return { refusal: blocked, before }
+  const { validateNoticeList } = await import('./validate')
+  return { before, notices: await validateNoticeList(decoded, context.configPath) }
 }
 
 // ---------------------------------------------------------------------------
 // Bound 8 — the snapshot and the write
 // ---------------------------------------------------------------------------
-
-/**
- * Write via temp file + rename.
- *
- * The rename is atomic on every filesystem this ships to, so a reader — the
- * config watcher, a second tool call, the operator's editor — never observes a
- * half-written config. The temp file is named beside its target rather than in
- * `/tmp`, because a rename across filesystems is a copy and stops being atomic.
- */
-const writeAtomically = async (absolutePath: string, content: string): Promise<void> => {
-  const temp = `${absolutePath}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.tmp`
-
-  await writeFile(temp, content, 'utf-8')
-  return rename(temp, absolutePath)
-}
 
 const writeConfigFile = async (
   context: Readonly<ConfigWriteContext>,
@@ -388,21 +373,24 @@ const writeConfigFile = async (
   )
   if (stale !== undefined) return stale
 
+  if (await belongsToAnotherAccount(located.absolutePath)) {
+    return refusal(
+      `Refused: the write would replace ${located.relativePath}, which belongs to another account. Nothing was written.`
+    )
+  }
   const judged = await judgeCandidate(context, located, request)
   if (judged.refusal !== undefined) return judged.refusal
-
   // BEFORE the rename, because the snapshot's whole job is to hold the bytes
   // this write is about to replace.
   const snapshot =
     judged.before === undefined
       ? undefined
-      : await snapshotConfigGraphIfChanged(
-          context.configPath,
-          judged.before.files,
-          judged.before.configHash
-        )
+      : await snapshotConfigGraphIfChanged(context.configPath, judged.before.files, {
+          source: 'before-write',
+        })
 
-  await writeAtomically(located.absolutePath, request.content)
+  const stopped = await writeAtomically(located, request.content)
+  if (stopped !== undefined) return refusal(stopped)
 
   return {
     kind: 'result',
@@ -412,15 +400,13 @@ const writeConfigFile = async (
       // caller's NEXT write. That round trip is what makes bound 2 usable.
       sha256: digest(request.content),
       ...(snapshot === undefined ? {} : { snapshot }),
+      notices: judged.notices ?? [],
       // Points at `_config_status` rather than claiming the change is live: the
-      // write puts bytes on disk, and whether an instance TOOK them is a
-      // different question with a different answer.
-      //
-      // It names `seq` and `lastReload`, and deliberately NOT `configHash`.
-      // `resolveConfigAnchor` (`src/cli/commands/reload-server.ts`) hashes the config's
-      // ROOT FILE alone, so an edit to a `$ref` partial — the case this surface
-      // mostly serves — leaves that hash identical, and a hint pointing at it
-      // would send an AI to poll a value that cannot move.
+      // write puts bytes on disk, and whether an instance TOOK them is another
+      // question. It names `seq` and `lastReload`, deliberately NOT `configHash`:
+      // `resolveConfigAnchor` (`src/cli/commands/reload-server.ts`) hashes the
+      // ROOT FILE alone, so an edit to a `$ref` partial (this surface's usual
+      // case) leaves that hash identical, and a hint at it would poll in vain.
       reloadHint:
         `The bytes are on disk. Whether a running instance TOOK them is a separate question: ` +
         `call \`${context.appName}_config_status\` and watch \`seq\` advance while ` +
@@ -444,7 +430,8 @@ const undoLastWrite = async (context: Readonly<ConfigWriteContext>): Promise<Con
     )
   }
 
-  await restoreSnapshot(rootDir, snapshot)
+  const stopped = snapshot.refusal ?? (await restoreSnapshot(rootDir, snapshot))
+  if (stopped !== undefined) return refusal(stopped)
   return { kind: 'result', payload: { snapshot: snapshot.name, files: snapshot.files } }
 }
 

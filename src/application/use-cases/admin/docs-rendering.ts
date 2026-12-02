@@ -59,8 +59,30 @@ export class EmptyDocsDirectiveError extends Data.TaggedError('EmptyDocsDirectiv
   }
 }
 
-/** Why a fragment's directive could not become a table. */
-export type DocsDirectiveError = UnknownDocsDirectiveError | EmptyDocsDirectiveError
+/**
+ * A `:::details` block in a manual fragment that is never closed, or that holds
+ * another `:::` block. The page renderer closes a block at its first bare
+ * `:::`, so either shape folds the rest of the page, or half of it, under one
+ * summary: a page that reads as finished while hiding what follows.
+ */
+export class MalformedDocsDetailsError extends Data.TaggedError('MalformedDocsDetailsError')<{
+  readonly fragment: string
+  /** 1-based line of the offending opener in the fragment. */
+  readonly line: number
+  readonly reason: 'unclosed' | 'nested'
+}> {
+  override get message(): string {
+    return this.reason === 'unclosed'
+      ? `The :::details block opened on line ${this.line} of ${this.fragment} is never ` +
+          `closed. End it with a line holding only ":::".`
+      : `A ::: block opens on line ${this.line} of ${this.fragment} inside a :::details ` +
+          `block. Blocks do not nest: close the :::details first.`
+  }
+}
+
+/** Why a fragment could not be rendered: a directive, or a malformed fold. */
+export type DocsDirectiveError =
+  UnknownDocsDirectiveError | EmptyDocsDirectiveError | MalformedDocsDetailsError
 
 /**
  * A render, or the first reason it was refused. The renderers stay pure and

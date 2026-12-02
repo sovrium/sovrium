@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import {
   agentApprovalListResponseSchema,
   agentScheduleResponseSchema,
+  agentMemberUsageResponseSchema,
   agentUsageResponseSchema,
   approvalStatusSchema,
   executeResultSchema,
@@ -71,7 +72,9 @@ const routes: readonly RouteSpec[] = [
       400: errorResponse('Neither action nor message provided'),
       403: errorResponse('Agent disabled'),
       404: errorResponse('Agent not found, or the caller lacks permission to invoke it'),
-      429: errorResponse('Rate limit or daily token budget exceeded'),
+      429: errorResponse(
+        'Rate limit exceeded; the daily token budget spent (code AGENT_DAILY_BUDGET, with Retry-After); or the signed-in member has spent her allowance with the agent for the period (code MEMBER_AI_LIMIT, with resetsAt)'
+      ),
     },
   },
   {
@@ -83,6 +86,20 @@ const routes: readonly RouteSpec[] = [
     responses: {
       200: effectJsonResponse(agentUsageResponseSchema, 'Agent usage'),
       404: errorResponse('Agent not found, or the caller lacks permission to read it back'),
+    },
+  },
+  {
+    method: 'get',
+    pathTemplate: '/api/agents/{agentSlug}/usage/me',
+    summary: "Get the caller's allowance on an agent",
+    description:
+      "Returns the signed-in member's own token allowance on the agent for the current UTC period, what she spent in it and when it resets. Only her own figures are ever answered.",
+    operationIdBase: 'getAgentMemberUsage',
+    responses: {
+      200: effectJsonResponse(agentMemberUsageResponseSchema, 'Her allowance and spending'),
+      404: errorResponse(
+        'No session, an agent she may not chat with, or an agent with no allowance for each member'
+      ),
     },
   },
   {
@@ -195,7 +212,9 @@ const routes: readonly RouteSpec[] = [
       404: errorResponse(
         'Agent not found, no schedule configured, or the caller lacks permission to invoke it'
       ),
-      429: errorResponse('Rate limit or daily token budget exceeded'),
+      429: errorResponse(
+        'Rate limit exceeded; the daily token budget spent (code AGENT_DAILY_BUDGET, with Retry-After); or the signed-in member has spent her allowance with the agent for the period (code MEMBER_AI_LIMIT, with resetsAt)'
+      ),
       503: errorResponse('AI provider not configured'),
     },
   },

@@ -112,7 +112,10 @@ const signerNameOf = (typedName: string | undefined, submitter: Submitter | unde
     return contact?.name ?? ''
   })
 
-/** Read, check and store the drawing in `bucket`; its key and digest. */
+/**
+ * Read, check and store the drawing in `bucket`; its key and digest. A draft's
+ * preview (`keep: false`) reads and checks it the same way and stores nothing.
+ */
 const storedDrawing = (
   name: string,
   file: File,
@@ -120,6 +123,7 @@ const storedDrawing = (
     readonly submitter: Submitter | undefined
     readonly id: string
     readonly bucket: string
+    readonly keep: boolean
   }
 ) =>
   Effect.gen(function* () {
@@ -134,10 +138,12 @@ const storedDrawing = (
       return yield* refuse(name, 'The signature must be a PNG within the size and dimension limits')
     }
     const key = signatureEvidenceImageKey(id)
-    yield* (yield* StorageService).upload(key, bytes, 'image/png', {
-      ...{ bucket, uploadedById: submitter?.userId },
-      mode: 'create-only',
-    })
+    if (stored.keep) {
+      yield* (yield* StorageService).upload(key, bytes, 'image/png', {
+        ...{ bucket, uploadedById: submitter?.userId },
+        mode: 'create-only',
+      })
+    }
     return { key, markSha256: sha256Hex(bytes) }
   })
 
@@ -178,7 +184,8 @@ const statementOf = (question: SignatureQuestion): string =>
 const unanswered = (answer: Answer): boolean =>
   answer.drawn === undefined && answer.typedName === undefined
 
-type Scope = { readonly app: Readonly<App>; readonly form: Readonly<Form> }
+/** The form a submission answers, and whether its answers are kept (not a draft's preview). */
+type Scope = { readonly app: Readonly<App>; readonly form: Readonly<Form>; readonly keep: boolean }
 
 /**
  * The refusal of a question whose answer would write a column the form may not
@@ -214,7 +221,7 @@ const answerOne = (
     const mark =
       drawn === undefined
         ? undefined
-        : yield* storedDrawing(name, drawn, { submitter, id: evidenceId, bucket })
+        : yield* storedDrawing(name, drawn, { submitter, id: evidenceId, bucket, keep: scope.keep })
     const value = capturedSignatureValue({
       ...{ evidenceId, image: mark?.key ?? '' },
       signerName: yield* signerNameOf(answer.typedName, submitter),
@@ -230,15 +237,20 @@ const answerOne = (
     }
   })
 
-/** The submission body with every signature answer authored by the server. */
+/**
+ * The submission body with every signature answer authored by the server. A
+ * draft's preview (`keep: false`) checks each drawing as a submission does
+ * and stores none of them.
+ */
 export const captureFormSignatures = (
   app: Readonly<App>,
   form: Readonly<Form>,
   body: Body,
-  submitter: Submitter | undefined
+  answering: { readonly submitter: Submitter | undefined; readonly keep: boolean }
 ) =>
   Effect.reduce(
     signatureQuestionsOf(form),
     (): Body => body,
-    (answered, question) => answerOne({ app, form }, answered, question, submitter)
+    (answered, question) =>
+      answerOne({ app, form, keep: answering.keep }, answered, question, answering.submitter)
   ).pipe(Effect.withSpan('signatures.capture-form-signatures', { attributes: { form: form.name } }))

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { DurationProps, isValidTimezone, TimezoneProp } from './props'
 
 /**
@@ -35,7 +35,7 @@ import { DurationProps, isValidTimezone, TimezoneProp } from './props'
  * `subtract: { days: -7 }` to mean "add 7 days" is discouraged.
  */
 export const DateSubtractActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

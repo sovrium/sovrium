@@ -23,3 +23,16 @@ export const microphonePolicyHeaders = (
   capturesMicrophone: boolean
 ): Readonly<Record<string, string>> =>
   capturesMicrophone ? { 'Permissions-Policy': 'microphone=(self)' } : {}
+
+/**
+ * The Permissions-Policy grant of every feature a page grants itself, one
+ * header, each feature granted to the page's own origin; no header when the
+ * page grants none. The features are decided from the CONFIG
+ * (`render/page/page-microphone-detection.ts`), never from the rendered HTML.
+ */
+export const featurePolicyHeaders = (
+  features: readonly ('microphone' | 'geolocation')[]
+): Readonly<Record<string, string>> =>
+  features.length === 0
+    ? {}
+    : { 'Permissions-Policy': features.map((feature) => `${feature}=(self)`).join(', ') }

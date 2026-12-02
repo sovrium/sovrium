@@ -46,7 +46,9 @@
  * ALL modes resolve `$record.<field>` references in the target `url` (and, for
  * `download`, in `filename`) against an injected `record` context, so a row-bound
  * action (a data-table actions column over `…/files/$record.key`) targets the
- * clicked row's object. The default `fetch` mode additionally resolves the SAME
+ * clicked row's object. A mode that REQUESTS its `url` (`fetch`, `download`,
+ * `oauth`) fills each value into it as one value, on the site the config wrote
+ * (`sendableAddress`); one that cannot be requests nothing and fails. The default `fetch` mode additionally resolves the SAME
  * `$record.<field>` references in each string value of the JSON `body`, so a
  * confirm-gated row mutate (the directory's ban / set-role POST
  * `{ userId: '$record.id', role: '$record.role' }`) carries the clicked row's
@@ -62,6 +64,7 @@
  */
 
 import { runSuccessOutcome } from './action-outcome'
+import { MUTATION_ID_HEADER, announceWrite, sendMutationId } from './automation-press-headers'
 import { performNavigate, performDownload } from './fetch-action-dispatch-modes'
 import {
   evaluateFetchEnvelope,
@@ -72,8 +75,8 @@ import {
   fetchSuccessExit,
   settleErrorStatus,
 } from './fetch-action-effects'
-import { substituteRecord } from './fetch-action-substitution'
 import { followAddress } from './follow-address'
+import { sendableAddress } from './request-address'
 import { exitOutcome, type SuccessExit } from './success-exit'
 import type { FetchActionResult, ExecuteFetchActionOptions } from './fetch-action-effects'
 import type { FetchAction } from '@/domain/models/app/pages/components/action'
@@ -91,6 +94,18 @@ import type { FetchAction } from '@/domain/models/app/pages/components/action'
  * the buttons but never for the prompt.
  */
 const DEFAULT_CONFIRM_MESSAGE = 'Confirm this action?'
+
+/**
+ * The headers a write of this site is sent with: a fresh mutation id, the
+ * page's own from the moment it is sent (`page-write-state.ts`), so its own
+ * change events are known as the page's even when one arrives before the
+ * answer. None for a read, and none for another site, which would have to
+ * allow the header first.
+ */
+function writeHeaders(method: string, url: string): Readonly<Record<string, string>> {
+  if (method === 'GET' || new URL(url, location.href).origin !== location.origin) return {}
+  return { [MUTATION_ID_HEADER]: sendMutationId() }
+}
 
 /** Confirm gate used outside a DOM (SSR / tests) — always proceeds. */
 const ALWAYS_CONFIRM = (): boolean => true
@@ -115,21 +130,24 @@ async function performFetchAction(
 ): Promise<FetchActionResult> {
   const envelope = action.responseEnvelope ?? 'sovrium'
   // Resolve `$record.<field>` in the target url against the injected row record,
-  // exactly as the `navigate` and `download` modes do, so every mode behaves the
-  // same. When the url holds no `$record.` reference this is a no-op, so the
-  // operate actions whose ids ride the body, or whose url is already built, are
-  // left unchanged.
-  const url = substituteRecord(action.url, options.record)
+  // each value as one value (`sendableAddress`). When the url holds no `$record.`
+  // reference this is a no-op, so the operate actions whose ids ride the body,
+  // or whose url is already built, are left unchanged.
   // A Retry runs the request again, past the gate it already cleared.
   const again = () => void performFetchAction(action, options)
   try {
-    const res = await fetch(url, buildRequestInit(action, options.record))
+    // An address that cannot be requested fails as an unreachable server does.
+    const url = await sendableAddress(action.url, options.record)
+    const sent = writeHeaders(action.method ?? 'GET', url)
+    const res = await fetch(url, buildRequestInit(action, options.record, sent))
     const body = await res.json().catch(emptyBody)
     // An address the request returned on no origin the action lists is a failure.
     const exit = fetchSuccessExit(action.onSuccess, body, options.record)
     const answered = evaluateFetchEnvelope(envelope, res.status, body)
     const ok = answered && exit !== 'refused'
     const result = { ok, status: res.status, body }
+    const { onSuccess } = action
+    announceWrite(sent, ok && onSuccess?.reload !== true && res)
     if (ok) runFetchSuccess(action, body, exit, options)
     else renderActionToast(action.onError, options, again, result)
     return result
@@ -159,7 +177,7 @@ function runFetchSuccess(
         ? () => renderActionToast(onSuccess, options)
         : () => options.successToast?.(body),
     effects: () => {
-      applyFetchSuccessEffects(onSuccess, body)
+      applyFetchSuccessEffects(onSuccess, body, options.origin)
       options.successEffects?.()
     },
     close: onSuccess?.close,
@@ -194,8 +212,8 @@ function readRedirectDestination(
  * flow begins. The
  * action's `callbackPath` is the provider's registered redirect_uri (config
  * metadata only — no client navigation of its own). The url's `$record.<field>`
- * references are resolved against the injected row record exactly as every other
- * mode does, so a row-bound authorize targets the clicked row's record. Unless
+ * references are resolved against the injected row record, each as one value
+ * (`sendableAddress`), so a row-bound authorize targets the clicked row's record. Unless
  * the url names its own `returnTo`, the current page is sent as one, so the
  * callback lands back where the gesture started under any console mount.
  */
@@ -204,7 +222,8 @@ async function performOauth(
   options: ExecuteFetchActionOptions
 ): Promise<FetchActionResult> {
   try {
-    const url = new URL(substituteRecord(action.url, options.record), location.href)
+    // An address that cannot be requested fails as an unreachable server does.
+    const url = new URL(await sendableAddress(action.url, options.record), location.href)
     const query = url.searchParams
     if (!query.has('returnTo')) query.set('returnTo', location.pathname + location.search)
     const res = await fetch(url, buildRequestInit(action, options.record))

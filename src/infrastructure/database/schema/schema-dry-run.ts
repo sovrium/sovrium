@@ -44,6 +44,7 @@ import {
   type AuthoredTableIds,
 } from '@/domain/models/app/tables/authored-table-ids-service'
 import { postgresClientOptions } from '@/infrastructure/database/sql/postgres-client-options'
+import { withMaintenanceSlot } from '@/infrastructure/database/sql/postgres-connection-budget'
 import { sqliteTransactionLike } from '../sql/dialect-ddl'
 import { postgresTransactionLike } from '../sql/sql-execution'
 import { openSqliteReader } from '../sql/sqlite-reader'
@@ -113,12 +114,16 @@ const withReadOnlyTx = <A>(
   use: (tx: TransactionLike) => Effect.Effect<A, never>
 ): Effect.Effect<A, never> =>
   config.dialect === 'postgres'
-    ? Effect.acquireUseRelease(
-        // One connection: the TEMPORARY probe view lives in its session.
-        Effect.sync(() => new SQL(postgresClientOptions(config.databaseUrl, { max: 1 }))),
-        (client) => use(postgresTransactionLike(client)),
-        // effect-promise: total -- `SQL.close()` resolves once the pool is drained and has no rejection path; as the `acquireUseRelease` RELEASE arm it must also stay infallible, or a teardown failure would displace the plan this read-only transaction just produced.
-        (client) => Effect.promise(() => client.close())
+    ? // The maintenance slot: a `--watch` pre-flight runs beside a serving server,
+      // whose background index build gives the slot up for the plan's duration.
+      withMaintenanceSlot(
+        Effect.acquireUseRelease(
+          // One connection: the TEMPORARY probe view lives in its session.
+          Effect.sync(() => new SQL(postgresClientOptions(config.databaseUrl, { max: 1 }))),
+          (client) => use(postgresTransactionLike(client)),
+          // effect-promise: total -- `SQL.close()` resolves once the pool is drained and has no rejection path; as the `acquireUseRelease` RELEASE arm it must also stay infallible, or a teardown failure would displace the plan this read-only transaction just produced.
+          (client) => Effect.promise(() => client.close())
+        )
       )
     : Effect.acquireUseRelease(
         // Never creates the file, and writes nothing; the busy timeout is set,

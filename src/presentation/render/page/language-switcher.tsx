@@ -6,6 +6,7 @@
  */
 
 import { type HTMLAttributes, type ReactElement, useContext } from 'react'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { cn } from '@/presentation/design/class-merge'
 import { CheckGlyph, ChevronDownGlyph, GlobeGlyph } from '@/presentation/design/control-glyphs'
@@ -15,7 +16,10 @@ import {
   computeDropdownMenuRadioItemClasses,
 } from '@/presentation/design/dropdown-menu-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
-import { PageLanguageAlternatesContext } from '@/presentation/render/page/page-alternates'
+import {
+  PageLanguageAlternatesContext,
+  PagePublishedLanguagesContext,
+} from '@/presentation/render/page/page-alternates'
 import type { Languages } from '@/domain/models/app/languages'
 
 /** Stable identity for `style={{ display: 'none' }}` reuse to satisfy react-perf. */
@@ -91,6 +95,28 @@ const usePageAddresses = (): Readonly<Record<string, string>> =>
   Object.fromEntries(
     useContext(PageLanguageAlternatesContext).map((entry) => [entry.language, entry.path])
   )
+
+/**
+ * The language shown, and the languages offered: a draft language of this page
+ * is no choice, while the one shown stays one.
+ */
+const useLanguageChoices = (
+  languages: Languages,
+  currentLang: string | undefined
+): {
+  readonly activeLanguage: Languages['supported'][number] | undefined
+  readonly choices: Languages['supported']
+} => {
+  const published = useContext(PagePublishedLanguagesContext)
+  const activeLanguage =
+    languages.supported.find((lang) => lang.code === currentLang || lang.locale === currentLang) ??
+    languages.supported.find((lang) => lang.code === languages.default)
+  const choices = languages.supported.filter(
+    (lang) =>
+      published === undefined || published.includes(lang.code) || lang.code === activeLanguage?.code
+  )
+  return { activeLanguage, choices }
+}
 
 /**
  * Helper to check if flag is an image path (starts with /)
@@ -195,7 +221,7 @@ function LanguageToggle({
         lang={other.locale ?? other.code}
         aria-label={toggleName(other)}
         data-language-toggle
-        data-slot="button"
+        {...buttonSlotAttributes('sm')}
         className={resolveClasses(
           computePartButtonClasses({ variant: 'ghost', size: 'sm' }),
           linkPart?.className,
@@ -254,14 +280,12 @@ export function LanguageSwitcher({
   /** The author's `link` part and its floor, for the `toggle` variant's link. */
   readonly linkPart?: LanguageSwitcherLinkPart
 }): Readonly<ReactElement> {
-  const activeLanguage =
-    languages.supported.find((lang) => lang.code === currentLang || lang.locale === currentLang) ??
-    languages.supported.find((lang) => lang.code === languages.default)
-  const other = languages.supported.find((lang) => lang.code !== activeLanguage?.code)
+  const { activeLanguage, choices } = useLanguageChoices(languages, currentLang)
+  const other = choices.find((lang) => lang.code !== activeLanguage?.code)
   const addresses = usePageAddresses()
   const fallbackLanguage = languages.fallback
 
-  if (variant === 'toggle' && languages.supported.length === 2 && other !== undefined) {
+  if (variant === 'toggle' && choices.length === 2 && other !== undefined) {
     return (
       <LanguageToggle
         other={other}
@@ -288,7 +312,7 @@ export function LanguageSwitcher({
         className={MENU_CONTENT_CLASS}
         aria-hidden="true"
         style={HIDDEN_STYLE}
-        data-supported-languages={JSON.stringify(languages.supported)}
+        data-supported-languages={JSON.stringify(choices)}
         data-show-flags={showFlags}
         data-option-class={MENU_ROW_CLASS}
         data-indicator-class={computeDropdownMenuRadioIndicatorClasses()}

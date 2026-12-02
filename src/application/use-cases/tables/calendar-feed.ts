@@ -24,6 +24,10 @@
  * removed account reads nothing), her table grant, her row-level read rule and
  * her field read permissions, all as they stand now. A row whose start she may
  * not read cannot be placed, so it is left out.
+ *
+ * A start, end or title read through a lookup or a relationship comes from a
+ * related row, under her rules on that row: a row whose related row she may
+ * not read places no event, so its date and title never reach her calendar.
  */
 
 import { createHash, randomBytes } from 'node:crypto'
@@ -34,24 +38,31 @@ import {
   type CalendarFeedTokenRecord,
 } from '@/application/ports/repositories/tables/calendar-feed-token-repository'
 import { writeICalendar, type IcsWriteEvent } from '@/domain/kernel/format/icalendar'
-import { hasReadPermissionForCaller } from '@/domain/models/app/auth/permission-evaluator-service'
+import {
+  hasExportPermissionForRoles,
+  hasReadPermissionForCaller,
+} from '@/domain/models/app/auth/permission-evaluator-service'
 import {
   CALENDAR_FEED_MAX_EVENTS,
   rowToCalendarEvent,
   type CalendarFeedRow,
 } from '@/domain/models/app/tables/calendar-feed-service'
+import { readCalendarFeedField } from '@/domain/models/app/tables/calendar-feed-validation'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import { recordTitleFields } from '@/domain/models/app/tables/record-title-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { readableKeys } from './linked-row-visibility'
 import { listRecordsAsCaller, synthesizeCallerSession } from './list-records-as-caller'
 import { loadCallerIdentity, type CallerIdentity } from './permissions/caller-write-authority'
 import { buildReadListFilter } from './permissions/row-level-read-filter'
-import type { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
+import type { LinkReader } from './linked-row-visibility'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { AiComputeProjectionServices } from '@/application/use-cases/ai/status-projection'
 import type { App, Table } from '@/domain/models/app'
 
 /** A fresh 256-bit (64 hex char) cryptographically random token. */
@@ -75,7 +86,11 @@ const feedTableOf = (app: App, tableName: string): Table | undefined => {
   return table?.calendarFeed === undefined ? undefined : table
 }
 
-/** Who the person is, when she may read the table at all. */
+/**
+ * Who the person is, when she may read the table and take its records out:
+ * a feed is a download of the table, so it sits inside the export audience
+ * (`permissions.export`) as the CSV export does.
+ */
 const readerOf = (
   app: App,
   table: Table,
@@ -88,7 +103,8 @@ const readerOf = (
         table,
         { effectiveRoles: identity.effectiveRoles, signedOut: false },
         app
-      )
+      ) &&
+      hasExportPermissionForRoles(table, identity.effectiveRoles, app)
         ? identity
         : undefined
     )
@@ -173,6 +189,72 @@ export const purgeCalendarFeedAddresses = (
 /** How the sessions a feed read synthesises are named. */
 const FEED_SESSION_LABEL = { id: 'calendar-feed-session', token: 'calendar-feed' } as const
 
+/** The link a feed's `title` names, read as its related row's label. */
+interface TitleLink {
+  readonly field: string
+  readonly related: Table
+  readonly label: string | undefined
+}
+
+/**
+ * The relationship `title` names, with the related table and the field its
+ * label is read from (`displayField`, else the related table's title field),
+ * or `undefined` when the title is a field of the table itself.
+ */
+const titleLinkOf = (app: App, table: Table): TitleLink | undefined => {
+  const field = table.fields.find((candidate) => candidate.name === table.calendarFeed?.title)
+  if (field?.type !== 'relationship') return undefined
+  const { relatedTable, displayField } = field as {
+    readonly relatedTable?: unknown
+    readonly displayField?: unknown
+  }
+  const related = findTableByName(app.tables, relatedTable)
+  if (related === undefined) return undefined
+  const label =
+    typeof displayField === 'string' ? displayField : recordTitleFields(related.fields)[0]
+  return { field: field.name, related, label }
+}
+
+type ListedRecord = {
+  readonly id: unknown
+  readonly fields: unknown
+  readonly updatedAt: string
+  readonly _display?: Readonly<Record<string, unknown>> | undefined
+}
+
+/**
+ * The rows as feed rows. Through a title link, each title is its related
+ * row's label, and a row linked to a row the reader may not read is left out.
+ */
+const toFeedRows = (
+  app: App,
+  records: readonly ListedRecord[],
+  title: { readonly link: TitleLink | undefined; readonly reader: LinkReader }
+): Effect.Effect<
+  readonly CalendarFeedRow[],
+  TableReadError,
+  TableRepository | DataSourceRepository | AuthRepository
+> =>
+  Effect.gen(function* () {
+    const { link } = title
+    const rows = records.map((record) => ({
+      id: String(record.id),
+      fields: record.fields as Readonly<Record<string, unknown>>,
+      updatedAt: record.updatedAt,
+      label: link === undefined ? undefined : record._display?.[link.field],
+    }))
+    if (link === undefined) return rows.map(({ label: _label, ...row }) => row)
+    const keyOf = (row: CalendarFeedRow): unknown => row.fields[link.field]
+    const keys = rows.flatMap((row) => (keyOf(row) == null ? [] : [String(keyOf(row))]))
+    const readable = yield* readableKeys(app, link.related, keys, title.reader)
+    return rows.flatMap(({ label, ...row }): readonly CalendarFeedRow[] => {
+      const key = keyOf(row)
+      if (key != null && readable !== undefined && !readable.has(String(key))) return []
+      const shown = link.label === undefined || key == null ? undefined : label
+      return [{ ...row, fields: { ...row.fields, [link.field]: shown } }]
+    })
+  })
+
 /**
  * The rows the reader may place on her calendar, latest-starting first, or
  * `undefined` when the list refuses her the table, as the records API does
@@ -185,7 +267,7 @@ const readFeedRows = (
 ): Effect.Effect<
   readonly CalendarFeedRow[] | undefined,
   TableReadError,
-  ReaderRequirements | AiComputeStatusRepository
+  ReaderRequirements | AiComputeProjectionServices
 > =>
   Effect.gen(function* () {
     const feed = table.calendarFeed
@@ -196,35 +278,41 @@ const readFeedRows = (
     if (!isFieldReadableByCaller(app, table.name, caller, feed.start)) return []
     const rowFilter = buildReadListFilter(table, identity.ctx)
     if (rowFilter === 'empty' || rowFilter === 'reject') return []
+    const session = synthesizeCallerSession(reader.userId, FEED_SESSION_LABEL)
+    const link = titleLinkOf(app, table)
     const page = yield* listRecordsAsCaller({
       app,
       tableName: table.name,
-      session: synthesizeCallerSession(reader.userId, FEED_SESSION_LABEL),
+      session,
       role: identity.role,
       groups: identity.groups,
       rowFilter,
       clauses: [{ field: feed.start, operator: 'isNotEmpty', value: null }],
       sort: `${feed.start}:desc`,
       limit: CALENDAR_FEED_MAX_EVENTS,
+      ...(link?.label === undefined
+        ? {}
+        : { labels: [{ fieldName: link.field, displayField: link.label }] }),
     }).pipe(Effect.catchTag('NotFoundError', () => Effect.void))
     if (page === undefined) return undefined
-    return page.records.map((record) => ({
-      id: String(record.id),
-      fields: record.fields as Readonly<Record<string, unknown>>,
-      updatedAt: record.updatedAt,
-    }))
+    return yield* toFeedRows(app, page.records, {
+      link,
+      reader: { session, role: identity.role, groups: identity.groups },
+    })
   })
 
 /** The events `rows` stand for, on the calendar of `table`. */
 const eventsOf = (
+  app: App,
   table: Table,
   rows: readonly CalendarFeedRow[],
   host: string
 ): readonly IcsWriteEvent[] => {
   const feed = table.calendarFeed
   if (feed === undefined) return []
-  const startKind =
-    table.fields.find((field) => field.name === feed.start)?.type === 'date' ? 'date' : 'datetime'
+  // A start read through a lookup has the kind of the field it finally reads.
+  const start = readCalendarFeedField(app.tables ?? [], table.name, feed.start)
+  const startKind = start.kind === 'field' && start.field.type === 'date' ? 'date' : 'datetime'
   return rows.flatMap((row) => {
     const event = rowToCalendarEvent({ row, feed, startKind, tableName: table.name, host })
     return event === undefined ? [] : [event]
@@ -246,7 +334,7 @@ export const readCalendarFeed = (input: {
 }): Effect.Effect<
   string | undefined,
   CalendarFeedTokenDatabaseError | TableReadError,
-  CalendarFeedTokenRepository | ReaderRequirements | AiComputeStatusRepository
+  CalendarFeedTokenRepository | ReaderRequirements | AiComputeProjectionServices
 > =>
   Effect.gen(function* () {
     const { app, tableName, token, host } = input
@@ -261,7 +349,7 @@ export const readCalendarFeed = (input: {
     if (rows === undefined) return undefined
     return writeICalendar({
       name: table.labelPlural ?? table.label ?? table.name,
-      events: eventsOf(table, rows, host),
+      events: eventsOf(app, table, rows, host),
     })
   }).pipe(
     Effect.withSpan('tables.read-calendar-feed', { attributes: { 'table.name': input.tableName } })

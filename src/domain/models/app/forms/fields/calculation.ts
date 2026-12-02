@@ -6,7 +6,8 @@
  */
 
 import { Schema } from 'effect'
-import { commonFieldProps } from '../form-field-props'
+import { commonFieldProps, FormQuestionWidthSchema } from '../form-field-props'
+import { VisibleWhenConditionSchema } from '../visible-when'
 
 /**
  * Calculation field — read-only computed value derived from other fields.
@@ -32,6 +33,26 @@ export const CalculationFieldSchema = Schema.Struct({
     description:
       'One template expression computing the value from other fields of the form, written in the `{{...}}` template grammar: a field name such as `{{quantity}}`, or a helper applied to field names such as `{{multiply quantity unit_price}}` or `{{round (divide total guests) 2}}`. Only the number helpers are available.',
   }).pipe(Schema.check(Schema.isMinLength(1), Schema.isPattern(SINGLE_TEMPLATE_EXPRESSION))),
+  /** Formulas chosen by conditions on the answers: the first case that holds wins. */
+  cases: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        when: VisibleWhenConditionSchema.annotate({
+          description:
+            'The condition, on the other answers, under which this case gives the value; same condition language as `visibleWhen`.',
+        }),
+        formula: Schema.String.annotate({
+          description:
+            'The formula this case computes the value with, in the grammar of `formula`.',
+        }).pipe(Schema.check(Schema.isMinLength(1), Schema.isPattern(SINGLE_TEMPLATE_EXPRESSION))),
+      })
+    )
+      .annotate({
+        description:
+          'Formulas chosen by the answers: the first case whose `when` holds gives the value, and `formula` gives it when none does. The browser and the server evaluate the conditions the same way, and the server refuses a value another case would give.',
+      })
+      .pipe(Schema.check(Schema.isMinLength(1), Schema.isMaxLength(50)))
+  ),
   /** Output format hint for the renderer. */
   format: Schema.optional(
     Schema.Literals(['number', 'currency', 'percent', 'text']).annotate({
@@ -39,6 +60,8 @@ export const CalculationFieldSchema = Schema.Struct({
         'How the computed value is displayed: a plain number, a currency amount, a percentage, or text.',
     })
   ),
+  /** How much of a row the question takes; questions share a row while their widths fit. */
+  width: Schema.optional(FormQuestionWidthSchema),
   ...commonFieldProps,
 }).annotate({
   identifier: 'CalculationField',

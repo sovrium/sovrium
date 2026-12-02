@@ -1,0 +1,89 @@
+# Every visit, soonest first: the first visits booked when an intake is
+# approved, the ones a patient books herself at /forms/book-a-visit, and the
+# ones the team books with New appointment. A row opens the visit in its
+# drawer; marking it Attended files a visit summary on it.
+#
+# The front desk lands here: it reads every visit, without the notes, and
+# changes none (its grid has no toolbar and its rows open a read-only sheet).
+name: appointments
+path: /appointments
+access:
+  require: [admin, member, receptionist]
+  redirectTo: /sign-in
+meta:
+  title: Appointments · Brightwell Clinic
+  description: The visits booked, soonest first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Appointments
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                visibility: { roles: [admin, member] }
+                children:
+                  - component: appointments-toolbar
+              - type: table
+                visibility: { roles: [admin, member] }
+                showRowNumbers: true
+                dataSource:
+                  table: appointments
+                  bindTo: appointments-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: patient_name, label: Patient, frozen: true }
+                  - { field: starts_at, label: Starts at }
+                  - { field: practitioner, label: Practitioner }
+                  - { field: room, label: Room }
+                  - { field: status, label: Status }
+                  - { field: email, label: Email }
+                summary:
+                  - { field: patient_name, function: count, label: Appointments }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: appointments-record
+                emptyMessage: No appointments booked yet.
+                emptyDescription: Approve an intake and its first visit is booked here, or book one with New appointment.
+                noMatchMessage: No appointments match these filters.
+              - type: table
+                visibility: { roles: [receptionist] }
+                showRowNumbers: true
+                dataSource:
+                  table: appointments
+                columns:
+                  - { field: patient_name, label: Patient, frozen: true }
+                  - { field: starts_at, label: Starts at }
+                  - { field: practitioner, label: Practitioner }
+                  - { field: room, label: Room }
+                  - { field: status, label: Status }
+                  - { field: email, label: Email }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: appointments-frontdesk
+                emptyMessage: No appointments booked yet.
+                emptyDescription: Visits appear here once a practitioner books one, or a patient books at /forms/book-a-visit.
+              - $ref: ./_appointments-record.yaml
+              - $ref: ./_appointments-frontdesk.yaml

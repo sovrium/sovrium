@@ -325,13 +325,12 @@ export function renderFileUpload(config: RenderFileUploadConfig): ReactElement {
         so the same affordance looked different depending on which of the three
         file-upload renderers drew it.
 
-        The `+` glyph is gone rather than replaced: its TODO asked for the
-        iconography R-F has since wired, and on reaching that point the answer
-        was that `variants.mjs:130` draws this variant as a bare button. "Choose
-        a file" already says what pressing it does; a plus sign in front of it
-        is the ornament [internal ref] D4 cuts.
+        The `+` glyph is gone rather than replaced: `variants.mjs:130` draws
+        this variant as a bare button, and "Choose a file" already says what
+        pressing it does; a plus sign before it is the ornament [internal ref] D4 cuts.
       */}
       <label
+        data-slot="button"
         htmlFor={inputId}
         className={computeButtonDefaultClasses({
           variant: 'secondary',

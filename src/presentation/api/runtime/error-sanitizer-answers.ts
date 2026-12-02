@@ -12,9 +12,11 @@
  */
 
 import { CONSTRAINT_MESSAGES, type ConstraintViolationClass } from '@/domain/errors/driver-failure'
+import { linkCapacityAnswerMessage, linkCapacityLimitOf } from '@/domain/errors/link-capacity-error'
 
-/** The codes a value refusal answers with. */
-type ValueRefusalCode = 'CONFLICT' | 'VALIDATION_ERROR'
+/** The codes a value refusal answers with, and a write refused past the record-event depth limit. */
+type ValueRefusalCode =
+  'CONFLICT' | 'VALIDATION_ERROR' | 'DATA_PROTECTION_BLOCKED' | 'RECORD_EVENT_DEPTH_LIMIT'
 
 /** One attributed refusal, in the accumulating shape of `fieldErrorSchema`. */
 export interface AnsweredFieldError {
@@ -63,6 +65,10 @@ const CONSTRAINT_ERROR_CODES = {
   'foreign-key': 'VALIDATION_ERROR',
   'still-referenced': 'CONFLICT',
   'not-null': 'VALIDATION_ERROR',
+  // A related record already holding its `maxPerTarget` links: a clash with existing state.
+  'link-capacity': 'CONFLICT',
+  // A record a waiting approval freezes: a clash with existing state.
+  'approval-lock': 'CONFLICT',
 } satisfies Record<ConstraintViolationClass, ValueRefusalCode>
 
 /**
@@ -72,18 +78,27 @@ const CONSTRAINT_ERROR_CODES = {
  * the caller actually submitted. Read structurally rather than by class so any
  * producer that recovers a column surfaces it the same way; absent means "not
  * attributed", and the class-level wording answers alone. Never derived from
- * the driver's own text — `message` is the client-safe constant the class always
+ * the driver's own text — `message` is the client-safe constant the class
  * answers with, so nothing here can echo the constraint name, the CHECK
- * expression, or the caller's bound values (standing rule S4).
+ * expression, or the caller's bound values (standing rule S4). The one
+ * exception is a link-capacity refusal of an attributed field, whose limit is
+ * read back from Sovrium's own trigger vocabulary (`link-capacity-error.ts`),
+ * which carries only what the config wrote, never a stored value.
  */
 export function constraintAnswer(
   violation: ConstraintViolationClass,
   error: unknown
 ): ValueRefusalAnswer {
   const code = CONSTRAINT_ERROR_CODES[violation]
-  const message = CONSTRAINT_MESSAGES[violation]
   const { fieldName } = (error ?? {}) as { readonly fieldName?: unknown }
   const field = typeof fieldName === 'string' && fieldName.length > 0 ? fieldName : undefined
+  // A link-capacity refusal names the field, then the limit the config wrote:
+  // its number, or the related field that holds it (never that field's value).
+  const limit = violation === 'link-capacity' ? linkCapacityLimitOf(error) : undefined
+  const message =
+    field !== undefined && limit !== undefined
+      ? linkCapacityAnswerMessage(field, limit)
+      : CONSTRAINT_MESSAGES[violation]
   return {
     error: TITLES[code],
     code,
@@ -143,7 +158,8 @@ const answeredFormatViolation = (entry: unknown): AnsweredFieldError | undefined
  * road): `VALIDATION_ERROR`, the first violation's field and sentence at the
  * top, every violation in `errors` — the shape the records API's own format
  * check answers. The sentences name a column of the app's config, never the
- * value (S4). Answered 422 by the caller, which reads it off the tag.
+ * value (S4). Answered with the error's own status (422 for a malformed
+ * format, 400 for a fraction a whole-number column refuses).
  */
 export function formatViolationAnswer(error: unknown): ValueRefusalAnswer {
   const { violations } = (error ?? {}) as { readonly violations?: unknown }
@@ -161,15 +177,81 @@ export function formatViolationAnswer(error: unknown): ValueRefusalAnswer {
   }
 }
 
+/** The fields of one data-protection refusal a client may be told: field, detector, sentence. */
+const answeredBlockedValue = (entry: unknown): AnsweredFieldError | undefined => {
+  if (entry === null || typeof entry !== 'object') return undefined
+  const { field, detector, message, index } = entry as Readonly<Record<string, unknown>>
+  if (typeof field !== 'string' || typeof message !== 'string' || typeof detector !== 'string') {
+    return undefined
+  }
+  return { field, message, rule: detector, ...(typeof index === 'number' ? { index } : {}) }
+}
+
 /**
- * The refusals of the caller's VALUES a write orchestration raises, by tag,
- * whatever road the write came through: a table's business rule (the author's
- * message, every rule listed, 400) and a value breaking its column's format
- * (the records API's own 422 answer, carried as `status`).
+ * The answer to a write a `block` data-protection rule refused: `400
+ * DATA_PROTECTION_BLOCKED`, the first refused field and its detector at the
+ * top, every refused field in `errors`. Built from the field name, the
+ * detector and a fixed sentence: the value itself is never in the error (S4).
+ */
+export function dataProtectionAnswer(error: unknown): ValueRefusalAnswer {
+  const { violations } = (error ?? {}) as { readonly violations?: unknown }
+  const errors = (Array.isArray(violations) ? violations : []).flatMap((entry: unknown) => {
+    const answered = answeredBlockedValue(entry)
+    return answered === undefined ? [] : [answered]
+  })
+  const [first] = errors
+  return {
+    error: TITLES.VALIDATION_ERROR,
+    code: 'DATA_PROTECTION_BLOCKED',
+    message: first?.message ?? 'A value this table does not accept was refused',
+    ...(first?.field === undefined ? {} : { field: first.field }),
+    ...(first === undefined ? {} : { rule: first.rule, errors }),
+  }
+}
+
+/**
+ * The answer to a write an automation sent to the app's own address past the
+ * record-event depth limit, refused before anything was written: 409, its
+ * message the limit's sentence, which names the event, the table and the limit.
+ */
+const recordEventDepthAnswer = (error: unknown): ValueRefusalAnswer => {
+  const { message } = (error ?? {}) as { readonly message?: unknown }
+  return {
+    error: TITLES.CONFLICT,
+    code: 'RECORD_EVENT_DEPTH_LIMIT',
+    message: typeof message === 'string' ? message : 'Stopped a record-event loop.',
+  }
+}
+
+/**
+ * The refusals of a write a write orchestration raises, by tag, whatever road
+ * the write came through: a table's business rule (the author's message,
+ * every rule listed, 400), a value breaking its column's format (the records
+ * API's own 422 answer, or 400 for a fraction, carried as `status`), and a write past the
+ * record-event depth limit (409).
  */
 export const VALUE_REFUSAL_ANSWERS: Readonly<
-  Record<string, (error: unknown) => ValueRefusalAnswer & { readonly status?: 422 }>
+  Record<string, (error: unknown) => ValueRefusalAnswer & { readonly status?: 400 | 422 }>
 > = {
   BusinessRuleViolationError: businessRuleAnswer,
-  FieldFormatViolationError: (error) => ({ ...formatViolationAnswer(error), status: 422 }),
+  DataProtectionBlockedError: dataProtectionAnswer,
+  FieldFormatViolationError: (error) => ({
+    ...formatViolationAnswer(error),
+    status: (error as { readonly status?: unknown } | undefined)?.status === 400 ? 400 : 422,
+  }),
+  RecordEventDepthLimitError: recordEventDepthAnswer,
+  // A write whose date dependencies would move too many records: its sentence, 422.
+  DateDependencyLimitError: (error) => ({
+    error: TITLES.VALIDATION_ERROR,
+    code: 'VALIDATION_ERROR',
+    message: (error as { readonly message?: string } | undefined)?.message ?? 'Too many moves',
+    status: 422,
+  }),
+  // A sentence a database function raised: answered as written, 400.
+  DatabaseFunctionRaisedError: (error) =>
+    triggerRefusalAnswer((error as { readonly message?: string } | undefined)?.message ?? ''),
 }
+
+/** A write a trigger the app declared refused: its raised sentence, as the operator wrote it. */
+export const triggerRefusalAnswer = (message: string) =>
+  ({ error: 'Validation Error', code: 'VALIDATION_ERROR', message }) as const

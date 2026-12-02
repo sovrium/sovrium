@@ -70,7 +70,12 @@ const decisionBodySchema = Schema.Struct({
 
 const NOT_FOUND = 'Approval not found.'
 
-/** Record the person's decision on the approval, its mirror and the activity feed. */
+/**
+ * Record the person's decision on the approval, its mirror and the activity
+ * feed: the approval as it now reads, or `undefined` when a concurrent decision
+ * (the agent approvals API, or its expiry) took it first and nothing was
+ * recorded.
+ */
 const recordDecision = (input: {
   readonly record: ApprovalRecord
   readonly decision: HeldCallDecision
@@ -79,8 +84,22 @@ const recordDecision = (input: {
   Effect.gen(function* () {
     const { record, decision, userId } = input
     const { name, email } = yield* approverIdentityOrBlank(userId)
-    yield* recordApprovalOutcome({ record, decision, approver: { id: userId, name, email } })
+    return yield* recordApprovalOutcome({
+      record,
+      decision,
+      approver: { id: userId, name, email },
+    })
   })
+
+/** The 409 for an approval that is no longer pending: nothing runs. */
+const noLongerPending = (c: Context, status: ApprovalRecord['status']) =>
+  c.json(
+    errorBody({
+      error: `This approval is ${status} and can no longer be decided.`,
+      code: ApiErrorCode.CONFLICT,
+    }),
+    409
+  )
 
 /** Stream the rest of the held turn, after its decision. */
 const streamDecidedTurn = (
@@ -144,17 +163,21 @@ const decideHeldCall = (
     const { app, approvalId, userId, decision } = input
     const record = yield* readApproval(approvalId)
     if (record === undefined) return notFound(c, NOT_FOUND)
-    if (record.status !== 'pending') {
-      const error = `This approval is ${record.status} and can no longer be decided.`
-      return c.json(errorBody({ error, code: ApiErrorCode.CONFLICT }), 409)
-    }
-    const role = yield* getUserRole(userId)
+    if (record.status !== 'pending') return noLongerPending(c, record.status)
+    const role = yield* getUserRole(userId, app ?? {})
     if (refusesOwnApproval({ app, record, decision, approver: { id: userId, role } })) {
       return ownApprovalRefused(c)
     }
     const held = takeHeldChatTurn(approvalId, userId)
     if (held === undefined) return notFound(c, NOT_FOUND)
-    yield* recordDecision({ record, decision, userId })
+    // The pending check above was read before two awaits: a decision made
+    // meanwhile on the agent approvals API wins, and this one runs nothing. A
+    // rejected call must not run here, and an approved one runs only there.
+    const decided = yield* recordDecision({ record, decision, userId })
+    if (decided === undefined) {
+      const current = yield* readApproval(approvalId)
+      return noLongerPending(c, current?.status ?? record.status)
+    }
     return yield* streamDecidedTurn(c, handle, { approvalId, decision, held })
   })
 

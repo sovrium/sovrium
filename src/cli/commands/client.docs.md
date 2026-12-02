@@ -2,18 +2,16 @@
 
 > `sovrium client` writes one TypeScript file that calls your app's records API, typed from your own tables, fields and views, with nothing to install.
 
+Run it in the project, copy the file into your React site, mobile app or script, and import it. It uses plain `fetch` and needs no package.
+
 ```text
 Usage: sovrium client [config] [--output <file>] [--audience <role|all>] [--check]
 ```
-
-Building a React site, a mobile app or a script against your Sovrium app? Run `sovrium client` in the project, copy the file it writes into your front-end, and import it. The file needs no package: it calls the API with plain `fetch`, and it type-checks with the standard TypeScript libraries alone.
 
 ```console
 $ sovrium client app.yaml
 ✓ sovrium-client.ts
 ```
-
-The command reads the config `sovrium start` would boot (the path you give, or the one found in the current directory) and checks it exactly as `sovrium validate` does. An invalid config writes nothing and prints the same report.
 
 | Option                     | Effect                                                                                                           |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -21,9 +19,24 @@ The command reads the config `sovrium start` would boot (the path you give, or t
 | `--audience <role or all>` | Write only what that role may read, or with `all`, what a visitor who is not signed in may read. See below.      |
 | `--check`                  | Write nothing. Exit 0 when the file is current, 1 when it is missing or the config changed since it was written. |
 
-**The file names only what its reader may read.** A front-end's source is public, so the file leaves out every table, field and view its audience may not read, exactly as the API does not name them to that reader. By default the audience is a signed-in person holding the app's default role (`auth.defaultRole`, `member` unless the config says otherwise); on an app with no `auth`, it is a visitor. A back-office front-end for admins takes `--audience admin`, and a public site `--audience all`. A role the app does not declare is refused with exit `1`, naming the roles it does declare (on an app with no `auth`, pointing to `--audience all`), and nothing is written. Pass the same `--audience` to `--check`.
+The config is checked as `sovrium validate` does; an invalid one writes nothing. The file is generated and replaced on every run. Run it again after changing a table, field or view, and run `sovrium client --check` in CI.
 
-The file is generated: it opens with a do-not-edit banner and is replaced on every run. Run the command again after you change a table, a field or a view, and run `sovrium client --check` in a pre-commit hook or a CI job to catch a client that fell behind.
+## Choosing the audience
+
+A front-end's source is public, so the file names only what its audience may read. The default audience is a signed-in person with `auth.defaultRole` (`member` unless set), or a visitor on an app with no `auth`.
+
+```bash
+sovrium client --audience admin --output admin/src/sovrium-client.ts   # a back office
+sovrium client --audience all                                          # a public site
+```
+
+Pass the same `--audience` to `--check`.
+
+:::details When `--audience` is refused
+
+A role the app does not declare exits 1, names the declared roles, and writes nothing. On an app with no `auth`, use `--audience all`.
+
+:::
 
 ## Read and write records
 
@@ -58,15 +71,23 @@ if (error) {
 | `from(table).upsert(rows, { mergeOn })`                         | Update the record matching on `mergeOn`, or create one      |
 | `from(table).view(viewId).list(query)`                          | List the records of a view                                  |
 
-Every call answers `{ data, error }` and never throws on a refused request. `error` is the API's own answer: `status`, `code` (`NOT_FOUND`, `CONFLICT`, `VALIDATION_ERROR`, `UNAUTHORIZED`…), `message`, and `errors` when a `400` names fields. A network failure answers `status: 0` and `code: 'NETWORK_ERROR'`. A request still unanswered after 30 seconds is abandoned and answers `status: 0` and `code: 'TIMEOUT'`; pass `timeoutMs` to `createClient` to wait longer or less. A record you may not read answers `404 NOT_FOUND`, exactly like one that does not exist.
+`from()` accepts only your table names and `view()` only that table's views. `Row<'tasks'>`, `Insert<'tasks'>` and `Update<'tasks'>` type a record, a create and an update. Every key of `fields` is optional, since a field your role may not read is left out.
 
-`from()` accepts only your table names and `view()` only that table's view ids, and `Row<'tasks'>`, `Insert<'tasks'>` and `Update<'tasks'>` describe a table's records, what a create requires and what an update may change. Every key of a record's `fields` is optional, because a field your role may not read is left out of the answer.
+:::details What `error` holds
+
+Every call answers `{ data, error }` and never throws on a refused request.
+
+- **An API refusal**: `status`, `code` (`NOT_FOUND`, `CONFLICT`, `VALIDATION_ERROR`, `UNAUTHORIZED`…), `message`, and `errors` when a `400` names fields. A record you may not read answers `404 NOT_FOUND`, like a missing one.
+- **A network failure**: `status: 0`, `code: 'NETWORK_ERROR'`.
+- **No answer after 30 seconds**: `status: 0`, `code: 'TIMEOUT'`. Pass `timeoutMs` to `createClient` to change the wait.
+
+:::
 
 ## Credentials
 
-**In a browser**, the client sends the session cookie the sign-in set, and `url` defaults to the page's own address. When your front-end is served from **another origin** (a Vite dev server on `http://localhost:5173`, a site on its own domain), set `SOVRIUM_CORS_ORIGINS` on the Sovrium server to that origin; without it the browser refuses the answers.
+In a browser, the client sends the session cookie and `url` defaults to the page's address. For a front-end on another origin, such as a Vite dev server on `http://localhost:5173`, set `SOVRIUM_CORS_ORIGINS` on the server to that origin.
 
-**On a server** (a script, a server route, a scheduled job), pass an API key:
+On a server, pass an API key. It travels in `x-api-key` and acts with its creator's role:
 
 ```ts
 const sovrium = createClient({
@@ -75,6 +96,6 @@ const sovrium = createClient({
 })
 ```
 
-The key travels in the `x-api-key` header and acts with its creator's role, so anyone holding it reads what that person reads. `createClient` therefore throws when given an API key in a browser or a React Native app, before any request is sent: use the session cookie there.
+`createClient` throws when given an API key in a browser or React Native, before any request. Use the session cookie there.
 
-Not in the client yet: files and buckets, realtime, search, aggregates, record history and comments. Call those routes with `fetch` meanwhile; see `sovrium docs records/records-overview`.
+Not in the client yet: files and buckets, realtime, search, aggregates, record history and comments. Call those routes with `fetch`; see `sovrium docs records/records-overview`.

@@ -10,6 +10,7 @@ import {
   BatchRepository,
   type BatchRestoreError,
   type BatchValidationError,
+  type UpsertRowDrafter,
 } from '@/application/ports/repositories/tables/batch-repository'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import {
@@ -19,14 +20,17 @@ import {
 } from '@/domain/errors'
 import { CONSTRAINT_MESSAGES } from '@/domain/errors/driver-failure'
 import { isGuestSession, SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
 import {
   buildCreateAuthorshipOverrides,
   buildUpdateAuthorshipOverrides,
+  withoutAuthorshipPersonWrites,
   buildCurrentUserDefaults,
 } from '@/domain/models/app/tables/authorship-fields'
 import { transformRecords } from '@/domain/models/app/tables/record-transformer-service'
-import { languageMergesIn } from '@/domain/models/app/tables/translatable-write-service'
-import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
+import { storedFieldsOf, withStoredFields } from './batch-stored-fields'
+import { splitBatchUpdateLinks } from './batch-update-links'
+import { encryptedColumnsForWrite } from './encrypted-write-columns'
 import { omitFromWriteEchoWhenReturned } from './hidden-lookup-omission'
 import {
   namedAccounts,
@@ -48,7 +52,10 @@ import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type {
+  InTransactionRuleJudge,
+  UpsertRuleJudge,
+} from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { BatchRestoreRecordsResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
@@ -76,24 +83,6 @@ const refuseBatchLinkTargets = (input: {
     )
   )
 
-/** A written row in its stored form (`storedValuesIn`), as a single write stores it. */
-const storedFieldsOf = (
-  fields: Readonly<Record<string, unknown>>,
-  app: App | undefined,
-  tableName: string
-): Readonly<Record<string, unknown>> =>
-  languageMergesIn(app, tableName, storedValuesIn(app?.tables, tableName, fields))
-
-/** A batch update entry whose fields are in their stored form ({@link storedFieldsOf}). */
-const withStoredFields = <R extends { readonly fields?: Record<string, unknown> }>(
-  record: R,
-  app: App | undefined,
-  tableName: string
-): R =>
-  record.fields === undefined
-    ? record
-    : { ...record, fields: { ...storedFieldsOf(record.fields, app, tableName) } }
-
 /**
  * Create the batch's records and write their many-to-many links.
  *
@@ -115,6 +104,7 @@ const createWithManyToManyLinks = (input: {
   Effect.gen(function* () {
     const { session, tableName, app, recordsData } = input
     const batch = yield* BatchRepository
+    const encrypted = yield* encryptedColumnsForWrite(app, tableName, recordsData)
     const specs = getManyToManyFieldSpecs(app?.tables, tableName)
     const split = recordsData.map((fields) => splitManyToManyFields(fields, specs))
     return yield* batch.batchCreate(
@@ -124,6 +114,7 @@ const createWithManyToManyLinks = (input: {
       {
         links: specs.length === 0 ? undefined : split.map((entry) => entry.links),
         accounts: namedAccounts(app, tableName, recordsData),
+        encrypted,
       }
     )
   }).pipe(Effect.withSpan('tables.batch-create-with-links'))
@@ -169,7 +160,16 @@ const stampBatchUpdateRows = <R extends { readonly fields?: Record<string, unkno
   tableName: string,
   recordsData: readonly R[]
 ): readonly R[] => {
-  const dated = recordsData.map((record) => withStoredFields(record, app, tableName))
+  // A change never writes who made, changed or deleted the record.
+  const dated = recordsData.map((record) => {
+    const stored = withStoredFields(record, app, tableName)
+    return stored.fields === undefined
+      ? stored
+      : {
+          ...stored,
+          fields: { ...withoutAuthorshipPersonWrites(app?.tables, tableName, stored.fields) },
+        }
+  })
   if (isGuestSession(userId)) return dated
   const overrides = buildUpdateAuthorshipOverrides(app?.tables, tableName, userId)
   if (Object.keys(overrides).length === 0) return dated
@@ -183,7 +183,7 @@ export function batchCreateProgram(config: {
   readonly tableName: string
   readonly recordsData: readonly Record<string, unknown>[]
   readonly returnRecords?: boolean
-  readonly app?: App
+  readonly app: App
   /** Whose read rules judge the rows the batch links to (none: existence only). */
   readonly linkReader?: LinkReader
 }): Effect.Effect<
@@ -224,11 +224,12 @@ export function batchUpdateProgram(config: {
     readonly fields?: Record<string, unknown>
   }[]
   readonly returnRecords?: boolean
-  readonly app?: App
+  readonly app: App
   /** Whose read rules judge the rows the batch links to (none: existence only). */
   readonly linkReader?: LinkReader
   /** The table's business rules, judged inside the write on the rows as they stand there. */
   readonly judge?: InTransactionRuleJudge | undefined
+  readonly acceptedProposals?: Readonly<Record<string, readonly string[]>>
 }): Effect.Effect<
   { readonly updated: number; readonly records?: readonly TransformedRecord[] },
   TableReadError | ValidationError | BusinessRuleViolationError,
@@ -236,38 +237,35 @@ export function batchUpdateProgram(config: {
 > {
   const { session, tableName, recordsData, returnRecords = false, app, linkReader, judge } = config
   return Effect.gen(function* () {
-    const batch = yield* BatchRepository
-    const repo = yield* TableRepository
+    const [batch, repo] = [yield* BatchRepository, yield* TableRepository]
+    const fields = recordsData.map((record) => record.fields ?? {})
+    const encrypted = yield* encryptedColumnsForWrite(app, tableName, fields)
     // A many-to-one key a record already holds is not a new link.
     yield* refuseBatchLinkTargets({
       ...{ session, tableName, app, reader: linkReader },
       writes: recordsData.map((record) => ({
         fields: record.fields ?? {},
+        recordId: record.id,
         held: repo.getRecord(session, tableName, record.id),
       })),
     })
     // No record of the batch may end up its own ancestor, judged as if the whole batch landed.
     yield* refuseSelfLinkCycles({ app, session, tableName, records: recordsData })
-    // A stored signature is kept, a first one checked and stamped, as on a single update.
+    // As on a single update: a stored signature kept, a many-to-many list written beside its row.
     const settled = yield* settleBatchUpdateSignatures({ app, tableName, session }, recordsData)
-    const dated = stampBatchUpdateRows(session.userId, app, tableName, settled)
-    const accounts = namedAccounts(
-      app,
-      tableName,
-      recordsData.map((record) => record.fields ?? {})
-    )
-    const writeOnce = writeOnceColumnsOf(app, tableName)
+    const split = yield* splitBatchUpdateLinks({ app, tableName, linkReader }, settled)
+    const dated = stampBatchUpdateRows(session.userId, app, tableName, split.rows)
     const updatedRecords = yield* batch.batchUpdate(session, tableName, dated, {
-      ...{ accounts, judge, writeOnce },
+      ...{ judge, encrypted, writeOnce: writeOnceColumnsOf(app, tableName) },
+      ...{ accounts: namedAccounts(app, tableName, fields), links: split.links },
+      acceptedProposals: config.acceptedProposals, // reviewed AI fields accepted, by record
     })
-
     // The records handed back hold no more than the writer's own read of them.
     const echoed = yield* omitFromWriteEchoWhenReturned(returnRecords, {
       ...{ app, tableName, rows: updatedRecords, reader: linkReader },
     })
     // Transform records to API format with app schema for numeric coercion
     const transformed = transformRecords(echoed, { app, tableName })
-
     return returnRecords
       ? { updated: transformed.length, records: transformed as TransformedRecord[] }
       : { updated: transformed.length }
@@ -280,15 +278,19 @@ export function batchDeleteProgram(
   ids: readonly string[],
   options: {
     readonly permanent?: boolean
-    readonly app?: App
+    /** The app, whose name keys the delete of the records' AI-field statuses. */
+    readonly app: App
     /** The table's business rules, judged inside the delete on the rows as they stand there. */
     readonly judge?: InTransactionRuleJudge | undefined
-  } = {}
+  }
 ): Effect.Effect<{ deleted: number }, DatabaseError | BusinessRuleViolationError, BatchRepository> {
   const { permanent = false, app, judge } = options
   return Effect.gen(function* () {
     const batch = yield* BatchRepository
-    const deletedCount = yield* batch.batchDelete(session, tableName, ids, { permanent, judge })
+    const deletedCount = yield* batch.batchDelete(session, tableName, ids, {
+      ...{ permanent, judge, appId: app.name },
+      erasedForms: formsBookingInto(app.forms, tableName),
+    })
     return {
       deleted: deletedCount,
     }
@@ -351,10 +353,12 @@ export function upsertProgram(
     /** Rows the caller's row-level read rule hides: never a match. */
     readonly hiddenIds?: readonly string[]
     readonly returnRecords: boolean
-    readonly app?: App
+    readonly app: App
     /** Whose read rules judge the rows the upsert links to (none: existence only). */
     readonly linkReader?: LinkReader
-    readonly judge?: InTransactionRuleJudge | undefined // the rules, judged on every row
+    readonly judge?: UpsertRuleJudge | undefined // the rules, judged on every row
+    /** The fields each row writes against the record it matched (the SQLite first drafts). */
+    readonly drafted?: UpsertRowDrafter | undefined
   }
 ): Effect.Effect<
   {
@@ -367,6 +371,7 @@ export function upsertProgram(
 > {
   return Effect.gen(function* () {
     const batch = yield* BatchRepository
+    const encrypted = yield* encryptedColumnsForWrite(params.app, tableName, params.recordsData)
     // Both branches are judged before either writes; a matched row is held, as on PATCH.
     const settled = yield* settledUpsertRows(session, tableName, params)
     const { app } = params
@@ -381,8 +386,8 @@ export function upsertProgram(
       insertOnlyFields,
       hiddenIds: params.hiddenIds ?? [],
       accounts: namedAccounts(app, tableName, recordsData),
-      judge: params.judge,
-      writeOnce: writeOnceColumnsOf(app, tableName),
+      ...{ judge: params.judge, drafted: params.drafted },
+      ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted },
     })
 
     // The records handed back hold no more than the writer's own read of them.

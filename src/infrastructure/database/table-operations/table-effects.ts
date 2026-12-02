@@ -6,18 +6,28 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { parseTableAccessMethod } from '@/domain/models/process-env/database/table-access-method'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
+import { runTableDdl } from '../schema/config-sql-statements'
 import { type BunSQLTransaction } from '../schema-migration'
-import {
-  executeSQL,
-  getExistingColumns,
-  SQLExecutionError,
-  type TransactionLike,
-} from '../sql/sql-execution'
+import { getExistingColumns, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { generateCreateTableSQL, type TableDdlOptions } from './create-table-sql'
 import { applyTableFeatures } from './table-features'
 import { migrateExistingTableEffect } from './table-migrate-effects'
 import type { Table } from '@/domain/models/app/tables'
+
+/**
+ * The `USING` clause placing a table the engine creates in the operator's
+ * table access method (`DATABASE_TABLE_ACCESS_METHOD`, checked against the
+ * server before any table is created); none on SQLite or when unset.
+ */
+const accessMethodClause = (tx: TransactionLike): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    const method = tx.dialect === 'postgres' ? parseTableAccessMethod(yield* ProcessEnv) : undefined
+    return method === undefined ? '' : ` USING ${quoteSqlIdentifier(method)}`
+  })
 
 /**
  * Create new table (CREATE statement + indexes + triggers)
@@ -57,7 +67,9 @@ export const createNewTableEffect = (
           cause: error,
         }),
     })
-    yield* executeSQL(tx, createTableSQL)
+    const usingClause = yield* accessMethodClause(tx)
+    // The table's checks are configuration SQL: one statement, the database decides.
+    yield* runTableDdl(tx, table, [`${createTableSQL}${usingClause}`])
 
     // Apply all table features (indexes, triggers, RLS)
     yield* applyTableFeatures(tx, table)

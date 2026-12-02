@@ -15,10 +15,12 @@
 
 import { lookupsWithheldFromStream } from '@/application/use-cases/tables/hidden-lookup-omission'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
+import { maskedForCallers } from '@/domain/models/app/tables/field-read-filter-service'
 import {
   CANONICAL_READ_POLICY,
   resolveColumnWhitelist,
 } from '@/domain/models/app/tables/read-access-plan-service'
+import { mutationIdFor } from '@/domain/models/app/tables/realtime-mutation-echo-service'
 import { withStringRelationshipValues } from '@/domain/models/app/tables/record-id-service'
 import { callersOfRow, type RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
 import type { App } from '@/domain/models/app'
@@ -96,6 +98,11 @@ export interface RowStreamColumns {
    * read off the stored row, is held to the same.
    */
   readonly declared: readonly string[]
+  /** The fields of a change as the callers of its row read them: `mask` data-protection values masked. */
+  readonly mask: (
+    callers: readonly StreamReader[],
+    fields: Readonly<Record<string, unknown>>
+  ) => Readonly<Record<string, unknown>>
 }
 
 /** Resolve {@link RowStreamColumns} for a subscriber, at the handshake. */
@@ -115,6 +122,7 @@ export const rowStreamColumnsOf = (
       roles.map((role) => [role, streamColumnsOf(app, table, reader, role) ?? declared])
     ),
     declared,
+    mask: (callers, fields) => maskedForCallers(app, table.name, callers, fields),
   }
 }
 
@@ -183,11 +191,37 @@ export const applyFieldSelection = (
   }
 }
 
-/** The change `event` cut down to the columns its row may show the subscriber ({@link changeColumnsOf}). */
+/** A record payload `{ id, fields }` with its fields as the callers of its row read them. */
+const maskedPayload = (
+  columns: RowStreamColumns,
+  callers: readonly StreamReader[],
+  payload: unknown
+): unknown => {
+  if (payload === null || typeof payload !== 'object') return payload
+  const { fields } = payload as { readonly fields?: Readonly<Record<string, unknown>> }
+  return fields === undefined ? payload : { ...payload, fields: columns.mask(callers, fields) }
+}
+
+/**
+ * The change `event` cut down to the columns its row may show the subscriber
+ * ({@link changeColumnsOf}), each value a `mask` rule hides from her masked.
+ */
 export const readableChange = (
   columns: RowStreamColumns,
   event: Record<string, unknown>
-): Record<string, unknown> => applyFieldSelection(event, changeColumnsOf(columns, event))
+): Record<string, unknown> => {
+  const selected = applyFieldSelection(event, changeColumnsOf(columns, event))
+  const callers = callersOfRow(columns.reader, columns.grants, changedRowId(event))
+  return {
+    ...selected,
+    ...(selected['record'] === undefined
+      ? {}
+      : { record: maskedPayload(columns, callers, selected['record']) }),
+    ...(selected['oldRecord'] === undefined
+      ? {}
+      : { oldRecord: maskedPayload(columns, callers, selected['oldRecord']) }),
+  }
+}
 
 /** A record payload `{ id, fields }` with its relationship values read as strings. */
 const withStringLinks = (payload: unknown, links: readonly string[]): unknown => {
@@ -249,4 +283,17 @@ export const parseFieldSelection = (raw: string | undefined): readonly string[] 
     .map((field) => field.trim())
     .filter((field) => field.length > 0)
   return fields.length > 0 ? fields : undefined
+}
+
+/**
+ * The frame for a connection opened with `sessionId`, carrying the mutation id
+ * of the write when that session made it, read off the event as published.
+ */
+export const withOwnMutationId = (
+  message: Record<string, unknown>,
+  published: Readonly<Record<string, unknown>>,
+  sessionId: string
+): Record<string, unknown> => {
+  const mutationId = mutationIdFor(published, sessionId)
+  return mutationId === undefined ? message : { ...message, mutationId }
 }

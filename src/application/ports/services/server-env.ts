@@ -31,14 +31,24 @@ const liveServerEnv = (): ServerEnvValues => ({
   get previewToken() {
     return current().previewToken
   },
+  get metricsToken() {
+    return current().metricsToken
+  },
+  get serverTiming() {
+    return current().serverTiming
+  },
   get idleExitSeconds() {
     return current().idleExitSeconds
+  },
+  get draftLanguagesServed() {
+    return current().draftLanguagesServed
   },
 })
 
 /**
  * The server's environment, decoded once: `BASE_URL` and the origin derived
- * from it, `PORT`, the preview token, the idle-exit window. A program reads it
+ * from it, `PORT`, the preview and metrics tokens, the idle-exit window, whether draft
+ * languages are served. A program reads it
  * with `yield* ServerEnv` instead of parsing `process.env` itself, so every
  * consumer answers with the same rule; a test overrides it with
  * `Effect.provideService(ServerEnv, parseServerEnv({ … }))`.
@@ -47,7 +57,7 @@ const liveServerEnv = (): ServerEnvValues => ({
  * record decoded once at boot (`ServerEnvLayer`), and a program run outside one
  * reads the live environment instead (see `liveServerEnv`).
  *
- * Holds the preview token, a secret: never log the record whole.
+ * Holds the preview and metrics tokens, secrets: never log the record whole.
  */
 export const ServerEnv = Context.Reference<ServerEnvValues>('sovrium/ServerEnv', {
   defaultValue: liveServerEnv,

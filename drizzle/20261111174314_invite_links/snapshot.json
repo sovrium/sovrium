@@ -1,0 +1,492 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ae0ae20c-b0a2-4257-a95e-facaa1a0f532",
+  "prevIds": [
+    "2f5afe1e-749c-43f9-8426-3d1ce1c3e055",
+    "2b23d508-55da-4a06-bb2d-b6ff21512357",
+    "0307feed-41f4-45e8-a5af-31fdf4fca538"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "invite_link_invitation"
+      ],
+      "writes": [
+        "s|tbl|auth.invite_link_invitation",
+        "n|tbl|auth.invite_link_invitation",
+        "e|tbl|auth.invite_link_invitation",
+        "n|rel|auth.invite_link_invitation",
+        "n|type|auth.invite_link_invitation",
+        "n|rel|auth.invite_link_invitation_pkey"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "auth",
+        "invite_link"
+      ],
+      "writes": [
+        "s|tbl|auth.invite_link",
+        "n|tbl|auth.invite_link",
+        "e|tbl|auth.invite_link",
+        "n|rel|auth.invite_link",
+        "n|type|auth.invite_link",
+        "n|rel|auth.invite_link_pkey",
+        "n|rel|auth.invite_link_secret_hash_key"
+      ],
+      "reads": [
+        "n|sch|auth"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "invite_link",
+        "invite_link_creator_id_idx"
+      ],
+      "writes": [
+        "s|idx|auth.invite_link_creator_id_idx",
+        "n|idx|auth.invite_link_creator_id_idx",
+        "e|idx|auth.invite_link_creator_id_idx",
+        "n|rel|auth.invite_link_creator_id_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.invite_link",
+        "n|sch|auth",
+        "n|col|auth.invite_link.creator_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "auth",
+        "invite_link",
+        "invite_link_expires_at_idx"
+      ],
+      "writes": [
+        "s|idx|auth.invite_link_expires_at_idx",
+        "n|idx|auth.invite_link_expires_at_idx",
+        "e|idx|auth.invite_link_expires_at_idx",
+        "n|rel|auth.invite_link_expires_at_idx"
+      ],
+      "reads": [
+        "n|tbl|auth.invite_link",
+        "n|sch|auth",
+        "n|col|auth.invite_link.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "auth",
+        "invite_link_invitation"
+      ],
+      "writes": [
+        "s|fk|auth.invite_link_invitation.invite_link_invitation_user_id_user_id_fkey",
+        "n|fk|auth.invite_link_invitation.invite_link_invitation_user_id_user_id_fkey",
+        "e|fk|auth.invite_link_invitation.invite_link_invitation_user_id_user_id_fkey",
+        "n|con|auth.invite_link_invitation.invite_link_invitation_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|auth.invite_link_invitation",
+        "n|sch|auth",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|auth.invite_link_invitation.user_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "auth",
+        "invite_link"
+      ],
+      "writes": [
+        "s|fk|auth.invite_link.invite_link_creator_id_user_id_fkey",
+        "n|fk|auth.invite_link.invite_link_creator_id_user_id_fkey",
+        "e|fk|auth.invite_link.invite_link_creator_id_user_id_fkey",
+        "n|con|auth.invite_link.invite_link_creator_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|auth.invite_link",
+        "n|sch|auth",
+        "n|tbl|auth.user",
+        "n|sch|auth",
+        "n|col|auth.invite_link.creator_id",
+        "n|col|auth.user.id",
+        "e|uniqueness|auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "invite_link_invitation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "name": "invite_link",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "link_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "secret_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "creator_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "role",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "max_uses",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "uses",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "allowed_email_domains",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "invite_link_creator_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "creator_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "invite_link_expires_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "invite_link_invitation_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "invite_link_creator_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "creator_id"
+        ],
+        "schemaTo": "auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link_invitation",
+        "name": "invite_link_invitation_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "invite_link_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "invite_link",
+        "name": "invite_link_secret_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "secret_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

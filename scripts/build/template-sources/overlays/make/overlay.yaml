@@ -1,0 +1,16 @@
+# The open alternative to a hosted scenario builder: one webhook fans out
+# through a router whose routes each carry a filter, with a fallback route
+# for whatever no filter caught, an iterator walks the array a request
+# carries, and a keyed table the scenario reads and writes keeps what it
+# knows about each customer. A small parcel courier's support requests come
+# in, take exactly one route, and every run is kept in the app's own
+# database. Built on the shared automations archetype.
+archetype: automations
+name: 'Make alternative'
+description: 'Ferrybox: support requests routed by filters, parcels iterated, runs kept.'
+category: automations
+topics: ['sovrium', 'template', 'self-hosted', 'automations', 'workflows', 'router', 'webhooks']
+importFrom: [make]
+substitutions:
+  'Automations App': 'Ferrybox'
+  'automations-app': 'ferrybox'

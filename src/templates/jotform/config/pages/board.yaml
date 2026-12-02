@@ -1,0 +1,68 @@
+# The intakes laid out as a board, a column per status, each card the
+# patient, the reason and the pain band: the week's flow at a glance. Drag a
+# card to another column to move the intake on; a card opens its drawer.
+name: board
+path: /board
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Board · Brightwell Clinic
+  description: The intakes in a column per status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: kanban
+                dataSource:
+                  table: patient_intake_responses
+                  sort:
+                    - { field: submitted, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No intake here.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.full_name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.reason
+                  footer:
+                    - { field: priority }
+                    - { field: pain_band }
+                    - { field: assignee, format: avatar }
+                  onClick:
+                    action: openSheet
+                    component: patient_intake_responses-record
+              - $ref: ./_patient_intake_responses-record.yaml
+              - $ref: ./_patient_intake_responses-edit.yaml

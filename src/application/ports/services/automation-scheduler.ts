@@ -62,5 +62,10 @@ export class AutomationScheduler extends Context.Service<
     readonly signalCancellation: (runId: string) => Effect.Effect<boolean>
     /** Whether `runId` is registered and flagged as cancelled. */
     readonly isCancelled: (runId: string) => Effect.Effect<boolean>
+    /**
+     * Completes once `runId` is cancelled; never, for a run no registration
+     * holds. What a step in flight races, so a cancel stops it at once.
+     */
+    readonly awaitCancellation: (runId: string) => Effect.Effect<void>
   }
 >()('AutomationScheduler') {}

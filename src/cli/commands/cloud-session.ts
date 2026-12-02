@@ -34,10 +34,8 @@ import { dirname, join } from 'node:path'
 import { Console, Data, Effect, Option, Schema } from 'effect'
 import { CliRefusal } from '@/cli/runtime/run-command'
 import { busyRetryDelayMs, isBusyStatus } from '@/domain/kernel/time/busy-retry-delay'
-import {
-  isPrivateOutboundHost,
-  validateOutboundUrl,
-} from '@/infrastructure/egress/validate-outbound-url'
+import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
+import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchStallTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 import {
   isPrivateOutboundOptIn,

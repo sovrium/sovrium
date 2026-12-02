@@ -7,11 +7,8 @@
 
 /**
  * The migration steps schema initialization runs inside one transaction
- * (Steps 0-13), and the helpers each step needs.
- *
- * Split out of `schema-initializer.ts`, which keeps the fast path, the
- * dialect resolution and the error policy. The view steps live in
- * `schema-view-steps.ts`.
+ * (Steps 0-13), and the helpers each step needs. `schema-initializer.ts`
+ * keeps the fast path, the dialect resolution and the error policy.
  */
 
 import { Effect } from 'effect'
@@ -29,7 +26,6 @@ import {
 } from '../auth/auth-validation'
 import * as lookupViewGenerators from '../lookup/lookup-view-generators'
 import {
-  dropObsoleteTables,
   reconcileViewTopology,
   renameTablesIfNeeded,
   splitSharedLinkTables,
@@ -39,7 +35,9 @@ import { dropStrandedRenamedTriggers } from '../schema-migration/renamed-relatio
 import { tableExists, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { createOrMigrateTableEffect, buildTablePrimaryKeyTypesMap } from '../table-operations'
 import * as viewGenerators from '../views/view-generators'
+import { pruneAiRowsWithoutSubject } from './ai-status-prune'
 import { applySchemaDefaults } from './apply-schema-defaults'
+import * as approvalLocks from './approval-locks-step'
 import { dropCommandSearchFtsObjects } from './command-search-fts-clear'
 import { ensureCommentReadStateTable } from './comment-read-state-table'
 import { recomputeFormulasForOlderEngine } from './formula-engine-recompute'
@@ -50,11 +48,13 @@ import {
   storeSchemaChecksum,
   validateStoredChecksum,
 } from './migration-audit-trail'
+import * as postgresSteps from './postgres-objects-step'
 import {
   detectCircularDependenciesWithOptionalFK,
   sortTablesByDependencies,
 } from './schema-dependency-sorting'
 import { createAllViews } from './schema-view-steps'
+import { dropObsoleteOwnTables, type OutsideTablesOption } from './stored-table-turned-outside'
 import { ensureUserAccessTable } from './user-access-table'
 import { ensureWebhookDeliveriesTable } from './webhook-deliveries-table'
 import type { App } from '@/domain/models/app'
@@ -63,15 +63,11 @@ import type { Table } from '@/domain/models/app/tables'
 /**
  * Ensure Better Auth prerequisites exist (users table + updated-by trigger).
  *
- * The error channel NAMES {@link BetterAuthUsersTableRequired} because
- * `ensureBetterAuthUsersTable` is documented to throw it, this module re-exports
- * it as something a caller can handle, and `SchemaError` below has listed it as
- * a member since that union was written. Wrapping the call in `Effect.promise`
- * declared the channel `never`, which turned the throw into a DEFECT and left
- * the union member unreachable — a misconfigured app got an unhandled fiber
- * failure where an actionable, designed error was on offer. Both calls are now
- * `Effect.tryPromise`, with a catch that keeps the designed error apart from the
- * catalog query merely failing.
+ * The error channel NAMES {@link BetterAuthUsersTableRequired}: `ensureBetterAuthUsersTable`
+ * throws it, this module re-exports it, and `SchemaError` lists it. `Effect.promise` turned
+ * the throw into a DEFECT, so a misconfigured app got an unhandled fiber failure where an
+ * actionable, designed error was on offer. Both calls are `Effect.tryPromise`, with a catch
+ * that keeps the designed error apart from the catalog query merely failing.
  */
 const ensureAuthPrerequisites = (
   tx: TransactionLike,
@@ -275,8 +271,9 @@ const reconcileRelationSet = (
     yield* viewGenerators.dropEveryView(tx)
     const authoredTableIds = options.authoredTableIds ?? NO_AUTHORED_TABLE_IDS
     yield* renameTablesIfNeeded(tx, tables, previousSchema, authoredTableIds)
+    yield* approvalLocks.rewriteRenamedTables(tx, tables, previousSchema, authoredTableIds)
     yield* splitSharedLinkTables(tx, tables, previousSchema)
-    yield* dropObsoleteTables(tx, tables, options, previousSchema)
+    yield* dropObsoleteOwnTables(tx, tables, options, previousSchema)
     yield* reconcileViewTopology(tx, tables)
     yield* dropStrandedRenamedTriggers(tx, tables)
   })
@@ -287,7 +284,7 @@ const reconcileRelationSet = (
  * `sovrium migrate --allow-destructive` is the only caller that sets
  * `allowDestructive`.
  */
-export interface SchemaInitOptions {
+export interface SchemaInitOptions extends OutsideTablesOption {
   readonly allowDestructive?: boolean
   /**
    * The ids the author WROTE, as `decodeAppConfigObject` returned them beside
@@ -332,15 +329,15 @@ export const executeMigrationSteps = (
   options: SchemaInitOptions
 ): Effect.Effect<void, SQLExecutionError | BetterAuthUsersTableRequired, never> =>
   Effect.gen(function* () {
-    // Step 0: Validate stored checksum to detect tampering
-    yield* validateStoredChecksum(tx)
+    yield* validateStoredChecksum(tx) // Step 0: detect a tampered stored checksum
 
     // Step 0.5: Clear the command-palette search structures before ANY table
-    // DDL — on BOTH engines. SQLite aborts a rebuild whose triggers would be
-    // left dangling; PostgreSQL's GIN index is an expression over
-    // `coalesce(col,'')`, so a column changing type aborts the migration.
-    // Rebuilt by `reconcileCommandSearchIndexes` once the migration commits.
+    // DDL, on BOTH engines (SQLite aborts a rebuild whose triggers dangle; a
+    // PostgreSQL GIN expression aborts a column type change); rebuilt once the
+    // migration commits. The approval locks go too, before any row is
+    // rewritten, and come back as the last step (`approval-locks-step.ts`).
     yield* dropCommandSearchFtsObjects(tx)
+    yield* approvalLocks.dropEvery(tx)
 
     // Steps 1-2: Ensure Better Auth prerequisites
     yield* ensureAuthPrerequisites(tx, tables, !!app.auth)
@@ -349,16 +346,16 @@ export const executeMigrationSteps = (
     const previousSchema = yield* getPreviousSchema(tx)
     const previousSchemaForComparison = normalizePreviousSchemaForComparison(previousSchema, app)
 
-    // Steps 3.5, 4 and 5.5: renames, obsolete tables, view topology
-    yield* reconcileRelationSet(tx, tables, previousSchema, options)
+    // Step 3.2 the postgres block; Steps 3.5, 4 and 5.5: renames, obsolete tables, view topology
+    yield* postgresSteps
+      .runBeforeTables(tx, tables, app, previousSchema)
+      .pipe(Effect.andThen(reconcileRelationSet(tx, tables, previousSchema, options)))
 
     // Step 5: Build view map, detect circular dependencies, sort tables
     const { tableUsesView, circularTables, sortedTables } = planTableOrder(tables)
 
-    // Apply schema-author-friendly defaults: scope-table TEXT PKs (Z-1/Z-2)
-    // + JSONB upgrade for form-referenced single-attachment columns.
-    // PK-type map is built from this list (post-defaults) so scope-table
-    // parents resolve relationship FK columns to TEXT.
+    // Schema defaults: scope-table TEXT PKs, form-referenced attachments as JSONB, the postgres
+    // column types. The PK-type map reads this list, so scope-table parents get TEXT FK columns.
     const tablesForCreation = applySchemaDefaults(sortedTables, app)
 
     // Step 6: Create or migrate tables
@@ -386,12 +383,16 @@ export const executeMigrationSteps = (
     )
     yield* createJunctionTables(tx, junctionTableSpecs)
 
-    // Steps 9-11: Create all views
-    yield* createAllViews(tx, tablesForCreation, viewGenerators)
+    // Step 8.5 the postgres columns, Steps 9-11 every view, then the materialized views' keys
+    yield* postgresSteps.aroundViews(
+      { tx, app, tables: tablesForCreation },
+      createAllViews(tx, tablesForCreation, viewGenerators)
+    )
+    yield* pruneAiRowsWithoutSubject(tx, app.name, tablesForCreation, { previousSchema, options })
 
-    // Steps 11.5-11.7: Create the config-gated engine-managed system tables
-    // (user_access / _webhook_deliveries / comment_read_state).
+    // Steps 11.5-11.7: user_access, _webhook_deliveries, comment_read_state (config-gated)
     yield* ensureConditionalSystemTables(tx, app)
+    yield* approvalLocks.install(tx, app) // Step 11.8: the locks, after every row rewrite
 
     // Steps 12-13: Record migration and store checksum
     yield* recordMigration(tx, app)

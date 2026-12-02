@@ -75,6 +75,12 @@ export const ComponentI18nSchema = Schema.Record(
       })
     ),
     props: Schema.optional(ComponentPropsSchema),
+    hidden: Schema.optional(
+      Schema.Boolean.annotate({
+        description:
+          'When true, the component and everything inside it are left out of the page in this language: not drawn, not in the page’s Markdown twin, not in its search text. It hides nothing from a reader of the configuration or of the records.',
+      })
+    ),
   })
 ).pipe(
   // The check comes BEFORE the identifier-bearing annotation on purpose: an

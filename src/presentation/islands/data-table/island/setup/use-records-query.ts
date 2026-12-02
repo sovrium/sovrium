@@ -103,7 +103,7 @@ export function useRecordsQuery(
   const { tableState } = layout
 
   // The bound view's grouping, unless the reader regrouped the grid from its
-  // bottom bar for the visit (`ui.grouping`, never saved).
+  // bottom bar (`ui.grouping`): kept for a signed-in reader, for the visit otherwise.
   const effectiveGroupByConfig = sessionGroupBy(ctx.ui.grouping, groupByConfig)
 
   // Narrowed by a control on the page, or switched to another view: back to the
@@ -148,7 +148,9 @@ export function useRecordsQuery(
     globalFilter: tableState.globalFilter,
     dataSourceFilter: effective.filter,
     dataSourceSort: dataSource.sort,
-    ...refreshOf(dataSource, ctx.isViewBound),
+    pollIntervalMs: liveRefreshOf(dataSource),
+    reads: dataSource.reads,
+    plannedRead: ctx.params.plannedRead,
   })
 
   return {
@@ -157,23 +159,6 @@ export function useRecordsQuery(
     effectiveGroupByConfig,
     loadMore: loadMoreFeed !== undefined,
   }
-}
-
-/**
- * How the grid refreshes: the rule every bound component follows
- * (`liveRefreshOf`). A view-bound grid never refreshes on its own: no poll,
- * and no realtime fallback poll either (`use-refresh-wiring.ts`). A system
- * read polls by its own `system` keys only.
- */
-function refreshOf(
-  dataSource: SetupContext['params']['dataSource'],
-  viewBound: boolean
-): {
-  readonly refreshMode: 'none' | 'poll' | 'realtime' | undefined
-  readonly pollIntervalMs: number | undefined
-} {
-  const { mode, every } = liveRefreshOf(dataSource, viewBound)
-  return { refreshMode: mode, pollIntervalMs: every }
 }
 
 /**
@@ -223,6 +208,12 @@ function sessionViewOf(
 const langParamOf = (dataSource: SetupContext['params']['dataSource']) =>
   dataSource.lang === undefined || dataSource.system ? {} : { langParam: dataSource.lang }
 
+/** The fields a table grid draws, stamped by the server: every read asks them alone. */
+const fieldsParamOf = (dataSource: SetupContext['params']['dataSource']) =>
+  dataSource.readFields === undefined || dataSource.system
+    ? {}
+    : { fieldsParam: dataSource.readFields }
+
 /**
  * The request parameters that follow from the grid's declarations alone: the
  * summary footer's whole-view aggregates, the grouping levels, the labels its
@@ -252,6 +243,7 @@ function requestParams(
     ...(groupByParam !== undefined && { groupByParam }),
     ...(labelsParam !== undefined && !dataSource.system && { labelsParam }),
     ...langParamOf(dataSource),
+    ...fieldsParamOf(dataSource),
     ...(loadMoreFeed && { loadMore: true }),
   }
 }

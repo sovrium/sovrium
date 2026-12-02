@@ -1,0 +1,68 @@
+# The posts as cards, with the first image of each as its cover: the way to
+# see what the feed will look like.
+name: posts-gallery
+path: /posts/gallery
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Post gallery · Fernhill & Co
+  description: Every post as a card, with its first image.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Post gallery
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: posts-toolbar
+              - type: gallery
+                dataSource:
+                  table: posts
+                  bindTo: posts-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: publish_on, direction: asc }
+                gridColumns: { mobile: 1, sm: 2, md: 3, lg: 4 }
+                # The card's lines sit in its body part, given the card's inner spacing.
+                classes:
+                  parts:
+                    body: flex flex-col gap-1 py-1
+                galleryCard:
+                  # The first picture of the post's Images, cropped to fill
+                  # the top of the card; a post with none shows its text only.
+                  coverImage: $record.images
+                  aspectRatio: '4:3'
+                  onClick:
+                    action: openSheet
+                    component: posts-record
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[14px] font-semibold text-foreground
+                      content: $record.title
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.status
+              - $ref: ./_posts-record.yaml

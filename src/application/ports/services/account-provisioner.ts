@@ -93,10 +93,21 @@ export class AccountProvisioner extends Context.Service<
 export class ConfigAccountProvisioner extends Context.Service<
   ConfigAccountProvisioner,
   {
-    /** Create one account; `role` absent leaves the engine's default role. */
+    /**
+     * Create one account; `role` absent leaves the engine's default role.
+     * `passwordChosen` marks a password the author wrote (not one the engine
+     * generated): under `rejectBreachedPasswords` it is looked up in the
+     * operator's breach list first, and a breached or unchecked one creates
+     * nothing.
+     */
     readonly createUser: (
       authConfig: Auth | undefined,
-      account: Readonly<Omit<NewAccount, 'role'> & { readonly role?: string | undefined }>
+      account: Readonly<
+        Omit<NewAccount, 'role'> & {
+          readonly role?: string | undefined
+          readonly passwordChosen?: boolean
+        }
+      >
     ) => Effect.Effect<{ readonly userId: string | undefined }, AccountCreationError>
   }
 >()('ConfigAccountProvisioner') {}

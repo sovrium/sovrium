@@ -171,6 +171,17 @@ const formLines = (report: ImportReport): readonly string[] => {
   ]
 }
 
+/** The starter pages `--pages` wrote, one line each. */
+const starterPageLines = (report: ImportReport): readonly string[] => {
+  const { starterPages } = report
+  if (starterPages === undefined) return []
+  return [
+    '',
+    `Starter pages (${String(starterPages.length)}):`,
+    ...starterPages.map((page) => `  + ${page.path} (the ${page.table} table)`),
+  ]
+}
+
 /** What the TypeScript config still needs: `--write` never edits one. */
 const importLineBlock = (written: Written): readonly string[] =>
   written.importLines.length === 0
@@ -234,6 +245,7 @@ export const renderImportReport = (report: ImportReport): string => {
     ...automationLines(report),
     ...formLines(report),
     ...pageLines(report),
+    ...starterPageLines(report),
     ...(report.unmapped.length === 0
       ? []
       : [

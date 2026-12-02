@@ -2,75 +2,74 @@
 
 > Every upload carries attacker-chosen bytes, an attacker-chosen name and an attacker-chosen type: the order those three are validated in, and what a served file carries back.
 
-Each of the three is validated server-side, in a fixed order, before anything is written.
+Sovrium checks an upload's name, size and type before storing it.
 
-## Before anything is stored
-
-Each step is total: nothing sanitises and continues.
-
-| Step | Check                                                          | Rejection                         |
-| ---- | -------------------------------------------------------------- | --------------------------------- |
-| 1    | The filename contains a parent segment, a slash or a backslash | `400`                             |
-| 2    | The filename contains a null byte, or is over 218 bytes        | `400`                             |
-| 3    | The size exceeds the bucket's cap, or the global one           | `413`                             |
-| 4    | The type is not in the bucket's allow-list                     | `400`                             |
-| 5    | The bucket's `upload` rule excludes the caller                 | `401` anonymous, `404` wrong-role |
-| 6    | Storing the file would exceed the total quota                  | `507`                             |
-
-Steps 1 to 4 run **before** the permission gate, so a malformed or oversized upload is refused by shape whether or not the caller could have written it. `public: true` does not satisfy step 5 on an app that configures auth: it grants reads, never writes.
-
-**The first four run before the auth check.** That ordering is intentional: an oversized or malformed upload is rejected on its own merits, so an unauthenticated client cannot use the auth boundary to learn whether its payload would otherwise have been accepted.
-
-An explicit path follows a slightly different rule set. A slash is allowed, since path prefixes are the whole point, but a leading or trailing slash, an empty value, an empty, `.` or parent segment, a backslash and a null byte are all refused. So is a path over 1024 bytes, or one with a segment over 255 bytes: no storage provider can hold such a key. A filename gets 218 bytes because the generated identifier in front of it takes the rest of that 255.
-
-When Sovrium runs on Windows, as the desktop app can, files are stored on a Windows disk, which reads some names as other names: `a:b.png` is a hidden part of the file `a`, and `report.pdf.` or `report.pdf ` opens `report.pdf`. There, a filename or path holding `<`, `>`, `:`, `"`, `|`, `?`, `*` or a control character, or with a segment ending in `.` or a space, is refused with `400`. These are ordinary characters on every other system.
-
-## MIME allow-lists
-
-`allowedMimeTypes` is the bucket's statement about what belongs in it. An entry matches exactly, or as a type-prefix wildcard.
+`allowedMimeTypes` lists the types a bucket takes.
 
 ```yaml
 buckets:
   - name: avatars
-    allowedMimeTypes: [image/*]
-
+    allowedMimeTypes: [image/*] # a prefix wildcard
   - name: invoices
-    allowedMimeTypes: [application/pdf]
+    allowedMimeTypes: [application/pdf] # an exact type
 ```
 
-Omitting the property accepts everything. That is fine for an internal bucket and reckless for one any authenticated user can write to. An allow-list is the cheapest control here, and the only one that expresses **intent** rather than merely blocking an attack.
+Without a list, a bucket takes every type.
 
-A path you choose is held to the list too. When the bucket declares `allowedMimeTypes`, the type an explicit `path` names by its extension (`quotes/quote-0142.pdf` names a PDF) must be one the list allows; a path whose extension names another type, or none, is refused with `400` before anything is stored. The same holds for the `path` of a signed upload, which is the key it creates. A bucket that declares no list takes any key.
+## The order of the checks
 
-### The type is the client's claim, not a fact
+| Step | Refused when                                              | Answer                             |
+| ---- | --------------------------------------------------------- | ---------------------------------- |
+| 1    | the filename holds a `..` segment, a slash or a backslash | `400`                              |
+| 2    | the filename holds a null byte, or runs over 218 bytes    | `400`                              |
+| 3    | the file is over the bucket's or the global size cap      | `413`                              |
+| 4    | neither its claimed type nor its content matches the list | `400`, naming the file             |
+| 5    | the bucket's `upload` permission excludes the caller      | `401` signed out, `404` wrong role |
+| 6    | the file would push storage past the total quota          | `507`                              |
 
-It comes from the browser's multipart part header, and nothing re-derives it from the bytes. A PDF allow-list stops an accidental upload and a lazy attacker; it does not stop a deliberate one from labelling arbitrary bytes as a PDF.
+`public: true` grants reads only.
 
-Pair the allow-list with the response headers below, which are what actually neutralise a mislabelled file.
+:::details When a name or path is refused
+
+- A `path` you choose may hold slashes, but not a leading or trailing one, an empty, `.` or `..` segment, a backslash or a null byte. It runs to 1024 bytes, with segments of 255.
+- A `path` whose extension names a type outside the bucket's list, or no type, is refused with `400`. This holds for signed uploads too.
+- On Windows (the desktop app), a name holding `<`, `>`, `:`, `"`, `|`, `?`, `*` or a control character, or a segment ending in `.` or a space, is refused with `400`.
+
+:::
+
+## Types are checked against content
+
+Every upload route checks the claimed type against the bytes, so an archive renamed `march.pdf` is refused by a PDF list.
+
+:::details How a type is judged
+
+- PDF, raster images, ZIP and its formats (Office, OpenDocument, EPUB, Keynote), MP4 and other ISO media, Ogg, TIFF, camera RAW, gzip and executables are recognised by content. A claim of one of them must match the content's family.
+- Text claims (YAML, JSON, CSV, subtitles, `.eml`) hold for any readable text in UTF-8, Latin-1, Windows-1252 or UTF-16 with a byte-order mark. A CSV declared `application/vnd.ms-excel` is a CSV.
+- Formats the content cannot reveal (CAD, 3D models, Photoshop, SQLite, disk images, many audio, video and font formats) keep the type they claim.
+- HTML, SVG and executables are always their own type: HTML renamed `photo.png` is refused by an image list. XML such as GPX or KML keeps the type it claims.
+- A file claiming nothing that the content does not reveal is stored as `application/octet-stream`.
+- Only the signature and the first 64 KiB are read. There is no virus scanning: put a scanner in front of uploads or behind an automation if you need one.
+
+:::
 
 ## What a served file carries
 
-Downloads, direct or through a signed URL, carry three headers whose combined job is to make a stored file **inert** in a browser.
+Every download carries three headers that stop a browser from running it:
 
-| Header                    | Value                     | Why                                                                |
-| ------------------------- | ------------------------- | ------------------------------------------------------------------ |
-| `X-Content-Type-Options`  | `nosniff`                 | Stops the browser second-guessing the type and executing the bytes |
-| `Content-Security-Policy` | `default-src 'none'`      | Even if rendered, no script, style or network access is permitted  |
-| `Content-Disposition`     | `attachment`, or `inline` | Downloads rather than renders, where that matters                  |
+```http
+X-Content-Type-Options: nosniff
+Content-Security-Policy: default-src 'none'
+Content-Disposition: attachment; filename="report.pdf"
+```
 
-The disposition is the one with nuance. Only **raster** images are ever served inline, and then only through the signed-download route where inline display is the point. Everything else is forced to a download, and SVG is explicitly excluded from the inline set: an SVG is a document that can carry a script, so serving one inline on your own origin is stored cross-site scripting.
-
-A non-ASCII filename is emitted in the encoded form, so a header never breaks on a multi-byte name.
+Only non-SVG images show inline, through a signed download.
 
 ## Files named by a record
 
-A record or form submission that names an existing file must name one uploaded to that column's bucket and downloadable by the writer's role; otherwise the write is refused with a 400 that never says whether the file exists.
+A record may name only a file uploaded to that field's bucket, which the writer may download. Anything else answers `400`, whichever way the record is written:
 
-The three conditions (the file is known to storage, it was uploaded into the column's bucket, and the writer's role may download from that bucket) are all evaluated for every reference, and a refusal carries one message whichever of them failed: `Attachment must reference a file uploaded to this field's bucket that you can access`. Without this rule, a key is a read by proxy: a member who may write a record but not download from a restricted bucket could name a restricted file in a record they can read, and every reader that trusts the record would then serve it.
+```text
+Attachment must reference a file uploaded to this field's bucket that you can access
+```
 
-## What this does not cover
-
-Two things the platform will not do for you:
-
-- **No virus scanning.** Bytes are stored as received. If your threat model includes malware distribution, put a scanner in front of the upload endpoint or behind an automation.
-- **No content-based type detection.** A declared type is trusted for the allow-list decision, and the response headers are what make that acceptable.
+Sending back a key the field already holds, unchanged, is allowed.

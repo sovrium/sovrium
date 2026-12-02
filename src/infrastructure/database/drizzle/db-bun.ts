@@ -6,26 +6,33 @@
  */
 
 import { dirname } from 'node:path'
+import { SQL } from 'bun'
 import { Database as BunSqlite } from 'bun:sqlite'
 import { drizzle as drizzlePg } from 'drizzle-orm/bun-sql'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
+import { parseDatabaseReplicaSettings } from '@/domain/models/process-env/database/database-replica-settings'
 import {
   ensurePrivateDirectory,
   restrictSqliteFiles,
 } from '@/infrastructure/filesystem/private-modes'
 import { logError } from '@/infrastructure/logging/logger'
-import { recordDbQueryIssued } from '@/infrastructure/telemetry/db-query-counter'
 import { resetTableColumnCache } from '../sql/dialect-introspection'
-import { acceptsRuntimeSettings, postgresClientOptions } from '../sql/postgres-client-options'
-import { requestPoolSize } from '../sql/postgres-connection-budget'
+import { gateOwnWrites } from '../sql/own-write-admission'
+import {
+  acceptsRuntimeSettings,
+  postgresClientOptions,
+  requestPoolSettings,
+} from '../sql/postgres-client-options'
+import { replicaPoolSize, requestPoolSize } from '../sql/postgres-connection-budget'
+import { openReplicaSet, type ReplicaSet } from '../sql/replica-pool'
 import { applySqlitePragmas } from '../sql/sqlite-pragmas'
 import { primeSqliteVec, resetSqliteVecCache } from '../sql/sqlite-vec-extension'
 import { setActiveDialectKind } from './active-dialect'
+import { countingLogger } from './counting-logger'
 import { isSqliteDialect, resetDialectCache } from './dialect-schema'
 import { makeSerializedSqliteClient } from './sqlite-serialized-client'
 import { refuseSharedDbInTransactionBody } from './transaction-body-guard'
 import type { PortableDb } from './portable-db'
-import type { Logger } from 'drizzle-orm'
 
 /**
  * Dual-dialect lazy Drizzle initialization.
@@ -55,11 +62,17 @@ import type { Logger } from 'drizzle-orm'
  * The handle of a built client, kept beside it because closing it is
  * engine-specific and the portable surface names no driver.
  */
-interface BuiltClient {
-  readonly client: PortableDb
+interface BuiltClientOf<Client> {
+  readonly client: Client
   /** End the connections: finishes in-flight statements on PostgreSQL. Idempotent. */
   readonly close: () => Promise<void> | void
+  /** SQLite: `PRAGMA data_version` on the shared connection, gated and uncounted. */
+  readonly dataVersion?: () => Promise<number>
+  /** PostgreSQL: the primary's pool, for statements no request counts (a notice). */
+  readonly primary?: SQL
 }
+
+type BuiltClient = BuiltClientOf<PortableDb>
 
 let cached: BuiltClient | undefined
 
@@ -81,23 +94,56 @@ let builtPoolSize: number | undefined
 const settingsArrivedSinceBuild = (): boolean =>
   builtWithoutSettings !== undefined && acceptsRuntimeSettings(builtWithoutSettings)
 
-/** Whether `cached` is a PostgreSQL pool sized for another budget than today's. */
+/** The read replicas `cached` was built with, so a changed list rebuilds it. */
+let builtReplicaKey: string | undefined
+
+/** The replica set of `cached`, when it routes reads to replicas. */
+let builtReplicas: ReplicaSet | undefined
+
+/** The replica settings of the environment today, defaults applied (none when refused: the start refuses them). */
+const replicaSettingsNow = () => {
+  const parsed = parseDatabaseReplicaSettings(process.env)
+  return parsed.ok ? parsed.settings : undefined
+}
+
+const replicaKeyOf = (settings: ReturnType<typeof replicaSettingsNow>): string =>
+  settings === undefined
+    ? ''
+    : JSON.stringify([settings.replicaUrls, settings.replicaMaxLagSeconds])
+
+/** Whether `cached` is a PostgreSQL pool sized for another budget, or other replicas, than today's. */
 const budgetChangedSinceBuild = (): boolean =>
-  builtPoolSize !== undefined && builtPoolSize !== requestPoolSize()
+  builtPoolSize !== undefined &&
+  (builtPoolSize !== requestPoolSize() || builtReplicaKey !== replicaKeyOf(replicaSettingsNow()))
 
 /**
- * Per-request query-count tap (the keystone of the query-count seam — see
- * `@/infrastructure/telemetry/db-query-counter`). Both driver sessions call
- * `logQuery` exactly once per issued statement (`bun-sql/session.js` and
- * `bun-sqlite/session.js`: `all()` either logs directly or delegates to
- * `values()`, which logs — never both), so incrementing here counts each
- * statement exactly once, on both dialects. `recordDbQueryIssued` is a no-op
- * outside a counted request (ALS store absent), so boot/listener queries
- * cost one map lookup and record nothing. The statement text is passed along
- * so a catalog lookup is counted as one too.
+ * The primary's request pool, with its reads routed to the read replicas when
+ * `DATABASE_READ_REPLICA_URLS` names any (`replica-pool.ts`): the client
+ * Drizzle is built over, and how to close it with every replica pool.
  */
-const countingLogger: Logger = {
-  logQuery: (query: string): void => recordDbQueryIssued(query),
+const buildPostgresClient = (databaseUrl: string): BuiltClientOf<SQL> => {
+  const settings = replicaSettingsNow()
+  builtReplicaKey = replicaKeyOf(settings)
+  const primary = new SQL(
+    postgresClientOptions(databaseUrl, { max: builtPoolSize, ...requestPoolSettings() })
+  )
+  // Statements leave through the gate (`own-write-admission.ts`); the raw pool says only words.
+  const gated = gateOwnWrites(primary, builtPoolSize ?? requestPoolSize())
+  const urls = settings?.replicaUrls ?? []
+  builtReplicas = undefined
+  if (settings === undefined || urls.length === 0) {
+    return { client: gated, close: () => primary.close(), primary }
+  }
+  const replicas = openReplicaSet(urls, replicaPoolSize(), settings.replicaMaxLagSeconds)
+  builtReplicas = replicas
+  return {
+    client: replicas.route(gated),
+    primary,
+    // One close for both: the primary and every replica pool end together.
+    close: async () => {
+      await Promise.all([primary.close(), replicas.close()])
+    },
+  }
 }
 
 /**
@@ -126,33 +172,16 @@ const buildClient = (): BuiltClient => {
       ? undefined
       : config.databaseUrl
     builtPoolSize = requestPoolSize()
-    const pg = drizzlePg({
-      connection: postgresClientOptions(config.databaseUrl, { max: builtPoolSize }),
-      logger: countingLogger,
-    })
-    // Undo the `bigint: true` that drizzle-orm 1.0.0-rc.4/rc.5 forces on EVERY client.
-    //
-    // `construct()` (bun-sql/postgres/driver.ts) opens with an unconditional
-    // `client.options.bigint = true`, on all four `drizzle()` entry paths - so
-    // passing `bigint: false` in `connection` above would be overwritten, and
-    // resetting it here is the only available seam. 0.45.2 did not do this.
-    //
-    // Bun's own documented default is `false` (its type declaration says values
-    // outside the 32-bit integer range come back as BigInt, and that by default
-    // they are returned as strings), so this restores stock driver behaviour
-    // rather than opting into a quirk. Measured on Bun 1.4.0 the flag is NOT
-    // limited to that range as the wording suggests: with it on, `COUNT(*)` of
-    // 3 arrives as `3n`.
-    //
-    // The `int8 -> string` wire contract is load-bearing. The only relations
-    // emitting int8 are the generated lookup views (SUM/COUNT rollups), whose
-    // values reach `formattedFieldValueSchema` - a union admitting no bigint,
-    // which rejects with `Expected FormattedFieldValue` and turns every list and
-    // create on a table carrying rollups into an HTTP 500. The contract is pinned
-    // by `rollup.spec.ts` ROLLUP-007 (`toBe('4')`) and by the `toFiniteCount` /
-    // `Number()` coercions the read paths depend on.
-    pg.$client.options.bigint = false
-    return { client: pg, close: () => pg.$client.close() }
+    const sqlClient = buildPostgresClient(config.databaseUrl)
+    const pg = drizzlePg({ client: sqlClient.client, logger: countingLogger })
+    // The `int8 -> string` wire contract is load-bearing and rests on bun:sql's
+    // own default (`bigint: false`), which nothing here overrides. The only
+    // relations emitting int8 are the generated lookup views (SUM/COUNT
+    // rollups), whose values reach `formattedFieldValueSchema` - a union
+    // admitting no bigint, so a BigInt would turn every list and create on a
+    // table carrying rollups into an HTTP 500. Pinned by `rollup.spec.ts`
+    // ROLLUP-007 (`toBe('4')`) and by the int8 probe in `db-query-count.test.ts`.
+    return { client: pg, close: sqlClient.close, primary: sqlClient.primary }
   }
 
   // SQLite — open the file (create on first boot), then harden the connection.
@@ -189,7 +218,11 @@ const buildClient = (): BuiltClient => {
   // The one place the portable claim is made for SQLite: its builders share the
   // subset `PortableDb` names, but drizzle types them per dialect, so no
   // assignment can state it. `schema-column-parity.test.ts` holds the tables.
-  return { client: sqliteDb as unknown as PortableDb, close: () => client.close() }
+  return {
+    client: sqliteDb as unknown as PortableDb,
+    close: () => client.close(),
+    dataVersion: sqliteDb.$dataVersion,
+  }
 }
 
 /**
@@ -231,6 +264,8 @@ const forgetClient = (): BuiltClient | undefined => {
   cached = undefined
   builtWithoutSettings = undefined
   builtPoolSize = undefined
+  builtReplicaKey = undefined
+  builtReplicas = undefined
   // The sqlite-vec acceleration, the table selectors' dialect and the column
   // cache, in lock-step with the connection: a rebuilt one re-resolves them.
   resetSqliteVecCache()
@@ -254,8 +289,25 @@ export const releaseDbClient = async (): Promise<void> => {
  * runs before it — a start's first read — goes through the maintenance slot
  * instead, so the pool is built once, after the runtime-settings probe; a check
  * that runs after it reuses the pool rather than opening a connection beside it.
+ * With `primary`: whether the client built now is still the one over that pool.
  */
-export const hasBuiltDbClient = (): boolean => cached !== undefined
+export const hasBuiltDbClient = (primary?: SQL): boolean =>
+  cached !== undefined && (primary === undefined || cached.primary === primary)
+
+/**
+ * Probe every read replica once, each within 3 seconds, before the server
+ * listens: until its first probe a replica is left out, so the first reads
+ * after the start go to replicas known to answer. Builds the client when no
+ * read did. Nothing to do without replicas. Never rejects.
+ *
+ * @total
+ */
+export const prepareReadReplicas = async (): Promise<void> => {
+  if ((replicaSettingsNow()?.replicaUrls ?? []).length === 0) return
+  if (parseDatabaseDialectConfig(process.env).dialect !== 'postgres') return
+  getDb()
+  await builtReplicas?.prepare()
+}
 
 export const getDb = (): PortableDb => {
   if (cached !== undefined && !settingsArrivedSinceBuild() && !budgetChangedSinceBuild()) {
@@ -266,6 +318,28 @@ export const getDb = (): PortableDb => {
   cached = built
   if (retired !== undefined) void closeRetiredClient(retired)
   return built.client
+}
+
+/**
+ * The driver handles beside the built client (building it if no read did):
+ * SQLite's gated, uncounted `PRAGMA data_version` probe, or PostgreSQL's
+ * primary pool, whose statements no drizzle logger counts (notices, heartbeats).
+ */
+export const builtDriverHandles = (): Pick<BuiltClient, 'dataVersion' | 'primary'> => {
+  getDb()
+  return { dataVersion: cached?.dataVersion, primary: cached?.primary }
+}
+
+/**
+ * A client for one `LISTEN` connection on PostgreSQL (its pool never queried),
+ * else `undefined`. Capped at one connection, the one `DATABASE_POOL_MAX`
+ * counts for it, with no idle timeout: it holds a subscription, not a query.
+ */
+export const openPostgresListenerClient = (): SQL | undefined => {
+  const config = parseDatabaseDialectConfig(process.env)
+  return config.dialect === 'postgres'
+    ? new SQL({ ...postgresClientOptions(config.databaseUrl), max: 1 })
+    : undefined
 }
 
 /**
@@ -290,13 +364,11 @@ export const getDb = (): PortableDb => {
  * A reset starts a new client GENERATION: a layer acquired before it owns
  * nothing any more, and its later release closes nothing.
  *
- * The dropped client is CLOSED, not merely forgotten. A process that boots the
- * server several times (an in-process test harness, one boot per story) would
- * otherwise keep every earlier pool's connections open until its database is
- * dropped, and run the PostgreSQL server out of connection slots part-way
- * through. Closing is graceful: a PostgreSQL pool finishes the queries already
- * in flight before it disconnects. The reset itself stays synchronous for its
- * callers; the close completes in the background.
+ * The dropped client is CLOSED, not merely forgotten: a process booting the
+ * server several times (an in-process test harness) would otherwise keep every
+ * earlier pool's connections open and run PostgreSQL out of connection slots.
+ * The close is graceful (in-flight queries finish) and completes in the
+ * background; the reset itself stays synchronous.
  *
  * @internal Test-isolation hook for the module-level memo.
  */

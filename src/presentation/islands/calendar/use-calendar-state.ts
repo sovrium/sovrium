@@ -13,9 +13,9 @@ import { buildRecordClickHandler, eventRecord } from './calendar-interactions'
 import { FULLCALENDAR_TO_VIEW, VIEW_TO_FULLCALENDAR } from './calendar-options'
 import { localDay, usePhoneViewport, type CalendarPeriod } from './calendar-period'
 import { instantFromZonedWallClock } from './calendar-zone'
+import type { TableRecord } from '../runtime/types'
 import type { CalendarToolbarProps } from './calendar-toolbar'
 import type { CalendarEvent } from './record-to-event'
-import type { TableRecord } from '../runtime/types'
 import type {
   CalendarEventConfig,
   CalendarInteraction,

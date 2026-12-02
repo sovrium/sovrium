@@ -1,0 +1,19 @@
+# The three people of the demo, created as sign-in accounts before any table
+# is filled, so projects, tasks and meeting notes can name them: Ama, who runs
+# product and operations, Leo, a designer on the team, and Noor, a freelance
+# illustrator the team works with as a guest. Noor must turn on two-step
+# sign-in the first time she signs in. Groups are not seeded: an admin puts
+# people in Design or Engineering from the console.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: ama.owusu@larkspur.example
+    name: Ama Owusu
+    role: admin
+  - email: leo.marchetti@larkspur.example
+    name: Leo Marchetti
+    role: member
+  - email: noor.haddad@studio-haddad.example
+    name: Noor Haddad
+    role: viewer

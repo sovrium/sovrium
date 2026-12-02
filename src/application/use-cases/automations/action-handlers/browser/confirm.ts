@@ -12,12 +12,13 @@ import { BrowserDriver } from '@/application/ports/services/browser-driver'
 import { parseDuration } from '@/domain/kernel/time/parse-duration'
 import { hasRunEnded } from '@/domain/models/app/automations/trigger/trigger-history-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { endHandOff } from '../../run/handed-values'
 import { dropEndedRunHistory } from '../../run/run-history-drop'
 import { insertApprovalRequest, pinRequestApprovers } from '../approval'
 import { fillValue } from './step-values'
+import type { StepRequirements } from '../../run/types'
 import type { BrowserProgress, BrowserRunScope } from './run-scope'
 import type { StepOf } from './settings'
-import type { StepRequirements } from '../../run/types'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /**
@@ -50,9 +51,12 @@ export const abandon = (
   runId: string,
   holdMs: number,
   trigger: Trigger | undefined,
-  error = `abandoned: nobody answered the confirmation within ${String(holdMs)} ms, so the browser was closed and nothing was submitted`
+  options: { readonly confidential: boolean; readonly error?: string }
 ): Effect.Effect<void, never, AutomationApprovalRepository | AutomationRunRepository> =>
   Effect.gen(function* () {
+    const error =
+      options.error ??
+      `abandoned: nobody answered the confirmation within ${String(holdMs)} ms, so the browser was closed and nothing was submitted`
     const approvals = yield* AutomationApprovalRepository
     const runs = yield* AutomationRunRepository
     const pending = yield* approvals.findPendingIdByRunId(runId)
@@ -65,13 +69,14 @@ export const abandon = (
     // A run that already ended (cancelled meanwhile) keeps the status it ended on.
     const run = yield* runs.findById(runId)
     if (run !== undefined && hasRunEnded(run.status)) return
-    yield* runs.finaliseRun({
+    const ended = yield* runs.finaliseRun({
       id: runId,
       status: 'failed',
       completedAt: new Date(yield* Clock.currentTimeMillis),
       error,
     })
-    yield* dropEndedRunHistory(trigger, 'failed', runId)
+    yield* endHandOff(ended)
+    yield* dropEndedRunHistory(trigger, 'failed', runId, options.confidential)
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[browser] the abandoned run could not be recorded', cause))
@@ -138,7 +143,9 @@ export const parkForConfirmation = (input: {
       runId,
       session: scope.session,
       holdMs,
-      onExpire: abandon(runId, holdMs, scope.automation.trigger),
+      onExpire: abandon(runId, holdMs, scope.automation.trigger, {
+        confidential: scope.automation.confidential === true,
+      }),
     })
     return { holdMs }
   }).pipe(Effect.withSpan('automations.browser-park-for-confirmation'))

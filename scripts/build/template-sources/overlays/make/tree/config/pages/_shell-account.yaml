@@ -1,0 +1,6 @@
+# Each person's own account: two-step sign-in and API keys.
+type: link
+props:
+  href: /account
+  className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground
+content: Account

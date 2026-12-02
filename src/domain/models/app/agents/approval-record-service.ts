@@ -19,6 +19,23 @@ import type { Agent } from './agent'
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired'
 
+/** What set the agent in motion when it made the held call. */
+export type ApprovalOriginKind = 'mail' | 'automation' | 'schedule' | 'chat' | 'execute'
+
+/** Where a held call came from: its run and automation, and the message a mail run received. */
+export interface ApprovalOrigin {
+  readonly kind: ApprovalOriginKind
+  readonly runId?: string | undefined
+  readonly automation?: string | undefined
+  readonly messageId?: string | undefined
+}
+
+/** What happened when an approved call ran, written after it ran. */
+export type ApprovalExecution =
+  | { readonly outcome: 'succeeded' }
+  | { readonly outcome: 'failed'; readonly code: string; readonly message: string }
+  | { readonly outcome: 'not-run'; readonly code: 'APPROVAL_CANNOT_RUN'; readonly message: string }
+
 export interface ApprovalRecord {
   readonly id: string
   readonly agentName: string
@@ -41,6 +58,10 @@ export interface ApprovalRecord {
    * `undefined` for a run nobody started (a schedule, an automation).
    */
   readonly requestedById: string | undefined
+  /** Where the held call came from; absent on a request read back from before it was kept. */
+  readonly origin?: ApprovalOrigin | undefined
+  /** What happened when the approved call ran; absent until it has. */
+  readonly execution?: ApprovalExecution | undefined
 }
 
 /** Default approval timeout when the agent declares none (seconds). */
@@ -54,6 +75,7 @@ export const buildApprovalRecord = (input: {
   readonly action: string
   readonly payload: Readonly<Record<string, unknown>>
   readonly requestedById: string | undefined
+  readonly origin?: ApprovalOrigin | undefined
 }): ApprovalRecord => {
   const { agent, nowMs } = input
   const timeoutSeconds = agent.approval?.timeout ?? DEFAULT_APPROVAL_TIMEOUT_SECONDS
@@ -75,6 +97,101 @@ export const buildApprovalRecord = (input: {
     escalateAfterMs: escalateAfter === undefined ? undefined : nowMs + escalateAfter * 1000,
     approvedByEmail: undefined,
     requestedById: input.requestedById,
+    ...(input.origin === undefined ? {} : { origin: input.origin }),
+  }
+}
+
+/** The longest text one argument shows, and the most items one list shows. */
+const MAX_ARGUMENT_TEXT = 2000
+const MAX_ARGUMENT_ITEMS = 100
+
+const boundedValue = (value: unknown, depth: number): unknown => {
+  if (typeof value === 'string') {
+    return value.length > MAX_ARGUMENT_TEXT ? `${value.slice(0, MAX_ARGUMENT_TEXT)}…` : value
+  }
+  if (depth >= 6 || value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) {
+    return value.slice(0, MAX_ARGUMENT_ITEMS).map((item) => boundedValue(item, depth + 1))
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .slice(0, MAX_ARGUMENT_ITEMS)
+      .map(([key, item]) => [key, boundedValue(item, depth + 1)])
+  )
+}
+
+/**
+ * The arguments of the held call as the agent wrote them, as a reader is
+ * shown them: each text cut at 2,000 characters and each list at 100 items.
+ */
+export const approvalArguments = (
+  record: Pick<ApprovalRecord, 'actionPayload'>
+): Readonly<Record<string, unknown>> => {
+  const { action: _action, ...args } = record.actionPayload
+  return boundedValue(args, 0) as Readonly<Record<string, unknown>>
+}
+
+/** A request as its row keeps it, read back after the server that opened it stopped. */
+export interface StoredApproval {
+  readonly id: string
+  readonly agentName: string
+  readonly status: string
+  readonly actionPayload: Readonly<Record<string, unknown>>
+  readonly actionExecuted: boolean
+  readonly executedAs: string | undefined
+  readonly timeoutSeconds: number | undefined
+  readonly escalated: boolean
+  readonly escalatedTo: string | undefined
+  readonly createdAtMs: number
+  readonly expiresAtMs: number | undefined
+  readonly requestedById: string | undefined
+  readonly origin: ApprovalOrigin | undefined
+  readonly execution: ApprovalExecution | undefined
+}
+
+const STATUSES: ReadonlySet<string> = new Set(['pending', 'approved', 'rejected', 'expired'])
+
+/** How long a request read back waits: as its row says, else as its agent now says. */
+const storedTimeout = (stored: StoredApproval, agent: Agent): number =>
+  stored.timeoutSeconds ?? agent.approval?.timeout ?? DEFAULT_APPROVAL_TIMEOUT_SECONDS
+
+/** The deadline and escalation of a request read back, from its row and its agent. */
+const storedTimes = (stored: StoredApproval, agent: Agent) => {
+  const timeoutSeconds = storedTimeout(stored, agent)
+  const escalation = agent.approval?.escalation
+  return {
+    timeoutSeconds,
+    expiresAtMs: stored.expiresAtMs ?? stored.createdAtMs + timeoutSeconds * 1000,
+    escalatedTo: stored.escalatedTo ?? escalation?.to,
+    escalateAfterMs:
+      escalation?.after === undefined ? undefined : stored.createdAtMs + escalation.after * 1000,
+  }
+}
+
+/** Where a request read back came from, and what its approved call did. */
+const storedOutcome = (stored: StoredApproval) => ({
+  ...(stored.origin === undefined ? {} : { origin: stored.origin }),
+  ...(stored.execution === undefined ? {} : { execution: stored.execution }),
+})
+
+/** A request read back from its row, for `agent` as the config declares it now. */
+export const approvalRecordFromStored = (stored: StoredApproval, agent: Agent): ApprovalRecord => {
+  const { action } = stored.actionPayload
+  return {
+    id: stored.id,
+    agentName: stored.agentName,
+    agentRole: agent.role,
+    action: typeof action === 'string' ? action : '',
+    actionPayload: stored.actionPayload,
+    status: (STATUSES.has(stored.status) ? stored.status : 'expired') as ApprovalStatus,
+    createdAtMs: stored.createdAtMs,
+    actionExecuted: stored.actionExecuted,
+    executedAs: stored.executedAs,
+    escalated: stored.escalated,
+    approvedByEmail: undefined,
+    requestedById: stored.requestedById,
+    ...storedTimes(stored, agent),
+    ...storedOutcome(stored),
   }
 }
 

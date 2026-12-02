@@ -47,6 +47,7 @@
 
 import { Effect } from 'effect'
 import { forgetRecordSignatures } from '@/application/use-cases/signatures/forget-record-signatures'
+import { cleanStoredRichTextRow } from '@/domain/models/app/tables/record-transformer-service'
 import { prepareRowOpRuleJudge, type prepareRuleJudge } from './permissions/business-rule-gate'
 import { rawGetRecordIncludingTrashProgram, rawGetRecordProgram } from './read-record-programs'
 import { deleteRecordProgram, permanentlyDeleteRecordProgram } from './record-lifecycle-programs'
@@ -153,7 +154,7 @@ export function orchestrateRecordDelete<E, R, RD = never, RA = never>(
       app,
       tableName,
       event: 'delete',
-      record: { ...previous },
+      record: { ...cleanStoredRichTextRow(previous, { app, tableName }) },
       userId: input.userId,
       ...(input.requester === undefined ? {} : { requester: input.requester }),
     })

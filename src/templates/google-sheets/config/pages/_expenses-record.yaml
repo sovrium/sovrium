@@ -1,0 +1,17 @@
+# One expense opened in place: every field of the sheet, in its order, with its
+# activity. Save writes it back; an admin also finds Delete under More actions.
+# `?record=<id>` opens it directly, and `?record=new` (or the toolbar's New
+# button) opens it empty to add one.
+type: sheet
+id: expenses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: expenses
+# Looking back through this expense's versions. Reading the PDF invoice of an
+# expense is a button on its row of the sheet.
+actions:
+  - label: History
+    action:
+      type: navigate
+      path: /expenses/$record.id/history

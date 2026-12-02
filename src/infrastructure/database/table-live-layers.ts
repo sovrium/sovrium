@@ -6,12 +6,15 @@
  */
 
 import { Layer } from 'effect'
+import { RefinementPacingLive } from '@/infrastructure/ai/refinement-pacing-live'
 import { LinkPreviewReaderLive } from '@/infrastructure/egress/link-preview-reader-live'
 import { CommentChangeFeedLive } from '@/infrastructure/realtime/comment-change-feed-live'
 import { RecordChangeFeedLive } from '@/infrastructure/realtime/record-change-feed-live'
+import { WriteGenerationsLive } from '@/infrastructure/server/cache/write-generations'
 import { RecordWebhookDispatcherLive } from '@/infrastructure/webhooks/record-webhook-dispatcher-live'
 import { WebhookDeliveryLogLive } from '@/infrastructure/webhooks/webhook-delivery-log-live'
 import { AiComputeStatusRepositoryLive } from './repositories/ai/ai-compute-status-repository-live'
+import { RecordTranslationMemoryRepositoryLive } from './repositories/ai/record-translation-memory-repository-live'
 import { ActivityRepositoryLive } from './repositories/analytics/activity-repository-live'
 import { AuthRepositoryLive } from './repositories/auth/auth-repository-live'
 import { UserDirectoryRepositoryLive } from './repositories/auth/user-directory-repository-live'
@@ -46,6 +49,8 @@ export const TableLive = Layer.mergeAll(
   AuthRepositoryLive,
   UserDirectoryRepositoryLive,
   RecordChangeFeedLive,
+  // The per-table write generations a write bumps before it is announced and answered.
+  WriteGenerationsLive,
   // The live comment feed a comment's post, edit, delete and moderation announce on.
   CommentChangeFeedLive,
   // The link previews a stored message asks for, read in the background.
@@ -56,5 +61,9 @@ export const TableLive = Layer.mergeAll(
   WebhookDeliveryLogLive,
   // The AI-compute status store: the `_aiCompute` read projection on record
   // reads, and the write-phase signal every record write sends.
-  AiComputeStatusRepositoryLive
+  AiComputeStatusRepositoryLive,
+  // The pace those refinements reach the provider at, held by the server.
+  RefinementPacingLive,
+  // The AI translation step's memory of what it wrote, hashes only.
+  RecordTranslationMemoryRepositoryLive
 )

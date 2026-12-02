@@ -10,6 +10,7 @@ import { CategoryBarChart, CategoryLineChart } from './category-charts'
 import { decorateCategories, orderCategories } from './chart-aggregate'
 import { buildCategoryData } from './chart-series-shared'
 import { RadarCategoryChart, RadialCategoryChart } from './polar-charts'
+import type { TableRecord } from '../runtime/types'
 import type {
   ChartAxisConfig,
   ChartFieldContext,
@@ -18,7 +19,6 @@ import type {
   ChartType,
 } from './chart-canvas-types'
 import type { CategoryDatum } from './chart-series-shared'
-import type { TableRecord } from '../runtime/types'
 import type { ReactElement } from 'react'
 
 /**

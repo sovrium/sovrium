@@ -7,6 +7,7 @@
 
 import { gunzipSync, inflateSync } from 'node:zlib'
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
+import { readAtMost } from '@/presentation/api/runtime/request-body'
 
 /**
  * The body of a telemetry protocol request, read only once its sender is
@@ -46,44 +47,6 @@ const ACCEPTED_ENCODINGS: ReadonlySet<string> = new Set([
 export type IngestBodyRefusal = 'unsupported-encoding' | 'too-large' | 'malformed'
 
 export type IngestBody = { readonly bytes: Uint8Array } | { readonly refusal: IngestBodyRefusal }
-
-/** Join chunks into one buffer. */
-const concat = (chunks: readonly Uint8Array[], total: number): Uint8Array => {
-  const joined = new Uint8Array(total)
-  chunks.reduce((offset, chunk) => {
-    joined.set(chunk, offset)
-    return offset + chunk.byteLength
-  }, 0)
-  return joined
-}
-
-/** Read `reader` to its end, or `undefined` once more than `limit` bytes arrived. */
-const readChunks = async (
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  limit: number,
-  read: { readonly chunks: readonly Uint8Array[]; readonly total: number }
-): Promise<Uint8Array | undefined> => {
-  const { done, value } = await reader.read()
-  if (done) return concat(read.chunks, read.total)
-  const total = read.total + value.byteLength
-  if (total > limit) {
-    await reader.cancel()
-    return undefined
-  }
-  return readChunks(reader, limit, { chunks: [...read.chunks, value], total })
-}
-
-/**
- * The bytes of `stream`, or `undefined` as soon as they exceed `limit`: the
- * stream is then cancelled and nothing past the limit is kept.
- */
-export const readAtMost = (
-  stream: ReadableStream<Uint8Array> | null,
-  limit: number
-): Promise<Uint8Array | undefined> =>
-  stream === null
-    ? Promise.resolve(new Uint8Array(0))
-    : readChunks(stream.getReader(), limit, { chunks: [], total: 0 })
 
 /** Decode `bytes` by their content encoding, never producing more than `limit` bytes. */
 export const decodeIngestBytes = (

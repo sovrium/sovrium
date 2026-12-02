@@ -18,8 +18,11 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
-import { notFoundResponse, resolveTableForListing } from './comment-handler-shared'
-import { checkRecordReadGate } from './record-read-gate'
+import {
+  checkCommentReadGate,
+  notFoundResponse,
+  resolveTableForListing,
+} from './comment-handler-shared'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -57,7 +60,7 @@ const mentionableResponse = (c: Context, app: App) =>
     if (table instanceof Response) return table
     // The CALLER must be able to read the record — row-level rule included —
     // before the picker names anyone who can.
-    const gateError = yield* checkRecordReadGate(c, app, table, recordId)
+    const gateError = yield* checkCommentReadGate(c, app, table, recordId)
     if (gateError) return gateError
 
     const term = c.req.query('q')?.trim().slice(0, MAX_TERM_LENGTH)

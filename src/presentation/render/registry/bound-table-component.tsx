@@ -5,10 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { plannedReadOf } from '@/domain/models/app/pages/data-plan/planned-reads-service'
 import {
   computeTableFillShellClasses,
   computeTableShellClasses,
 } from '@/presentation/design/table-default-classes'
+import { plannedReadHostMark } from '@/presentation/render/page/page-data-payload'
 import { withGridChipPart } from '@/presentation/render/props/option-badge-paints'
 import {
   resolveRowExpandDrawerHostProps,
@@ -21,6 +23,10 @@ import {
   drawnHostMark,
   drawnGridProp,
 } from '@/presentation/render/resolve/drawn-island-content'
+import {
+  arrangedColumnsOf,
+  keptGridStateOf,
+} from '@/presentation/render/resolve/kept-view-state-pass'
 import { GridPlaceholder } from './data-table-skeleton'
 import { islandLoadingLabel } from './island-loading-label'
 import { overlayLoadingLabel } from './overlay-loading-label'
@@ -63,6 +69,8 @@ function extractDataTableProps(elementProps: Record<string, unknown>): Record<st
     dataSource: elementProps.dataSource,
     // A grid reading through one of its table's views offers no export and no live refresh.
     isViewBound: elementProps.isViewBound,
+    // A reader outside the table's export audience is offered no Export selected.
+    canExport: elementProps.canExport,
     readOnly: elementProps.readOnly,
     columns: elementProps.columns,
     pagination: elementProps.pagination,
@@ -91,6 +99,8 @@ function extractDataTableProps(elementProps: Record<string, unknown>): Record<st
     publishes: elementProps.publishes,
     autoSave: elementProps.autoSave,
     tableFields: elementProps.tableFields,
+    // The bound table tracks reading: its rows' read state is drawn (absent otherwise).
+    tracksReading: elementProps.tracksReading,
     fieldMeta: elementProps.fieldMeta,
     tablePermissions: elementProps.tablePermissions,
     // Render-time create-permission gate: the add-row is offered only when the
@@ -118,6 +128,9 @@ function extractDataTableProps(elementProps: Record<string, unknown>): Record<st
     uiStrings: elementProps.uiStrings,
     // The bound view's grouping (a grid groups only through a view).
     groupBy: elementProps.groupBy,
+    // A signed-in reader's kept arrangement and the key it is kept under: absent
+    // for a visitor and on the console, whose grids keep it for the visit.
+    viewState: keptGridStateOf(elementProps),
     summary: elementProps.summary,
     // Row-click action surfaced to the island. The schema narrows this to the
     // two variants the handler implements — `{ type: 'navigate', path }` and
@@ -126,20 +139,51 @@ function extractDataTableProps(elementProps: Record<string, unknown>): Record<st
   }
 }
 
-export const boundTableComponent: ComponentRenderer = (ctx) => {
+/**
+ * Where a grid's first page comes from. One the page data plan answers starts
+ * from the page's data block: its host names the planned read and its props
+ * carry only the read's key, never a copy of the rows.
+ * Any other grid keeps the first page the server drew, as text. Both draw the
+ * reader's kept columns (`arranged`: her order, shown and hidden).
+ */
+function gridFirstPage(
+  elementProps: Record<string, unknown>,
+  drawn: ReturnType<typeof drawnGridOf>
+) {
+  const islandInputs = extractDataTableProps(elementProps)
+  const arranged = arrangedColumnsOf(elementProps, elementProps['columns'])
+  const planned = plannedReadHostMark('table', islandInputs)
+  const key = plannedReadOf('table', islandInputs)?.key
+  return {
+    islandInputs,
+    arranged,
+    planned,
+    firstPage: key === undefined ? drawnGridProp(drawn, arranged) : { plannedRead: key },
+  }
+}
+
+/**
+ * The grid. A reader outside the table's export audience (`_canExport: false`,
+ * stamped by `write-permission-gates.ts`) gets it inside the export courtesy
+ * frame every records-drawing component shares (`export-courtesy-frame.tsx`).
+ */
+export const boundTableComponent: ComponentRenderer = (ctx) => renderBoundTable(ctx)
+
+const renderBoundTable: ComponentRenderer = (ctx) => {
   const { elementProps, component, tables, languages, currentLang } = ctx
   // `rowExpand` resolves to the wiring an author writes by hand: a synthesized
   // drawer beside the grid, opened by an `openSheet` row-click. The grid
   // island learns nothing new, and a row that expands is a row carrying a row
   // action — so it keeps its focusability and its Enter route for free.
   const expandInputs = { component, tables, languages, currentLang }
-  const expandDrawer = resolveRowExpandDrawerHostProps(expandInputs)
+  const expandDrawer = resolveRowExpandDrawerHostProps({ ...expandInputs, session: ctx.session })
   const expandInline = resolveRowExpandInlineProps(expandInputs)
   const expandRowClick = resolveRowExpandRowClick(component)
   const drawn = drawnGridOf(elementProps)
+  const { islandInputs, arranged, planned, firstPage } = gridFirstPage(elementProps, drawn)
   const propsJson = JSON.stringify({
-    ...drawnGridProp(drawn, elementProps.columns),
-    ...withGridChipPart(extractDataTableProps(elementProps), ctx.designStyles?.parts?.['chip']),
+    ...firstPage,
+    ...withGridChipPart(islandInputs, ctx.designStyles?.parts?.['chip']),
     ...(expandRowClick && { onRowClick: expandRowClick, rowExpandPanel: true }),
     ...(expandInline && { rowExpandInline: expandInline }),
     // A grid inside another component draws a compact empty state, headerless.
@@ -161,6 +205,7 @@ export const boundTableComponent: ComponentRenderer = (ctx) => {
       // them buys nothing a rename wave should be spending.
       data-island="table"
       data-island-props={propsJson}
+      {...planned}
       {...drawnHostMark(drawn)}
       data-component="data-table"
       data-component-type="data-table"
@@ -203,7 +248,7 @@ export const boundTableComponent: ComponentRenderer = (ctx) => {
       {islandFallback(
         <GridPlaceholder
           drawn={drawn}
-          columns={elementProps.columns}
+          columns={arranged}
           label={islandLoadingLabel('datatable.loadingTable', currentLang, languages).status}
         />,
         () => renderTableSpecimen(ctx)

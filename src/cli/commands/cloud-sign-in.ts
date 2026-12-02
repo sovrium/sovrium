@@ -89,6 +89,7 @@ const signInFirst = (origin: URL): CliRefusal =>
   new CliRefusal({
     headline: `This machine is not signed in to ${origin.origin} — nothing was built or sent.`,
     guidance: `Run 'sovrium login --host ${origin.origin}' first, or set ${API_KEY_VARIABLE} to a key of that cloud.`,
+    code: 'not-signed-in',
   })
 
 /**

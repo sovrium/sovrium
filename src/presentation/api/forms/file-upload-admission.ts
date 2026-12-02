@@ -8,7 +8,11 @@
 import { Cause, Data, Effect } from 'effect'
 import { checkStorageQuota } from '@/application/use-cases/buckets/bucket-file-programs'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
-import { checkUploadFile } from '@/application/use-cases/buckets/upload-policy'
+import {
+  checkUploadFile,
+  checkUploadSize,
+  resolveMaxFileSize,
+} from '@/application/use-cases/buckets/upload-policy'
 import {
   boundColumnTypes,
   fileFieldNames,
@@ -20,7 +24,9 @@ import {
   type FormFileFieldLimits,
 } from '@/domain/models/app/forms/form-file-upload-validation'
 import { logError } from '@/infrastructure/logging/logger'
-import type { StorageService } from '@/application/ports/services/storage-service'
+import { SpooledFormFile } from './streamed-form-body'
+import type { StorageService, UploadContent } from '@/application/ports/services/storage-service'
+import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -53,11 +59,16 @@ export class FormUploadRefusedError extends Data.TaggedError('FormUploadRefusedE
   readonly message: string
 }> {}
 
-/** A posted file, read, with the field it was posted on. */
+/**
+ * A posted file, read, with the field it was posted on: the bytes the content
+ * judge reads (the whole file, or the sample of its two ends a spooled file
+ * carries; either way `bytes.length` is its size), and what the store reads.
+ */
 export interface ReadFormFile {
   readonly field: string
   readonly file: File
-  readonly bytes: Uint8Array
+  readonly bytes: Uint8Array | ByteSample
+  readonly content: UploadContent
 }
 
 /** A file the gate admitted, with the type to store and the bucket it goes to. */
@@ -128,6 +139,39 @@ const fieldLimits = (
     ...(declared.maxFileSize === undefined ? {} : { maxFileSize: declared.maxFileSize }),
   }
 }
+
+/** The bucket a field's files go to, as `resolveFormBucket` names it, when the app declares it. */
+type BucketOf = (field: string) => string
+
+/**
+ * The largest file `field` takes: the smaller of the field's `maxFileSize` and
+ * its bucket's cap (the bucket's own, else `STORAGE_MAX_FILE_SIZE`). A posted
+ * file is counted against it as it arrives.
+ */
+export const fileCapOf =
+  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf) =>
+  (field: string): number | undefined => {
+    const bucket = resolveUploadBucket(app, bucketOf(field))
+    const caps = [
+      fieldLimits(app, form, field).maxFileSize,
+      bucket === undefined ? undefined : resolveMaxFileSize(bucket)?.limit,
+    ].filter((cap): cap is number => cap !== undefined)
+    return caps.length === 0 ? undefined : Math.min(...caps)
+  }
+
+/** The refusal of a file of `size` bytes on `field`, worded as the admission words it. */
+export const fileTooLargeRefusal =
+  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf) =>
+  (field: string, size: number): FormUploadRefusedError => {
+    const { maxFileSize } = fieldLimits(app, form, field)
+    const bucket = resolveUploadBucket(app, bucketOf(field))
+    const rejection = bucket === undefined ? undefined : checkUploadSize(bucket, size)
+    const message =
+      maxFileSize !== undefined && size > maxFileSize
+        ? `is larger than the ${maxFileSize} bytes this field accepts`
+        : (rejection?.message ?? 'is larger than this field accepts')
+    return new FormUploadRefusedError({ fieldName: field, reason: 'size', message })
+  }
 
 /**
  * Admit one read file, or refuse it naming its field. `bucketName` is the
@@ -212,8 +256,20 @@ class UploadedFileReadError extends Data.TaggedError('UploadedFileReadError')<{
   readonly cause: unknown
 }> {}
 
-/** Read one posted file's bytes. */
+/**
+ * Read one posted file: a spooled file is already counted and sampled, and is
+ * stored from its spool; any other is read whole.
+ */
 export const readOne = (
+  formName: string,
+  field: string,
+  file: File
+): Effect.Effect<ReadFormFile, FormUploadError> =>
+  file instanceof SpooledFormFile
+    ? Effect.succeed({ field, file, bytes: file.sample, content: file.content })
+    : readWhole(formName, field, file)
+
+const readWhole = (
   formName: string,
   field: string,
   file: File
@@ -223,5 +279,8 @@ export const readOne = (
     catch: (cause) => new UploadedFileReadError({ cause }),
   }).pipe(
     failGenerically(formName, 'reading an uploaded file'),
-    Effect.map((buffer) => ({ field, file, bytes: new Uint8Array(buffer) }))
+    Effect.map((buffer) => {
+      const bytes = new Uint8Array(buffer)
+      return { field, file, bytes, content: bytes }
+    })
   )

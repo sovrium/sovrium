@@ -127,6 +127,7 @@ export function CopyableId({
           onClick={copy}
           aria-label={copyLabel}
           data-slot="button"
+          data-size="icon-xs"
           data-copied={copied ? 'true' : undefined}
           className={COPY_BUTTON_CLASS}
         >

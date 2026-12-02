@@ -1,0 +1,196 @@
+# One customer beside the list: the detail side of the master–detail pair.
+# The page is bound to the customer its address names, so everything on the
+# right reads `$record`: the figures, the spend by month and the latest
+# orders, each list filtered on this customer. Edit opens the same customer
+# in the drawer on this page.
+name: customer
+path: /customers/:id
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+dataSource:
+  table: customers
+  mode: single
+  param: id
+meta:
+  title: $record.name · Customers · Alder & Pine Supply
+  description: The plan, spend and latest orders of one customer.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.customers'
+          - type: grid
+            props:
+              className: grid grid-cols-1 gap-4 px-5 pb-5 pt-4 xl:grid-cols-[minmax(0,1fr)_360px]
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-4 max-xl:order-2
+                children:
+                  - $ref: ./_customers-views.yaml
+                  - component: customers-toolbar
+                  - $ref: ./_customers-table.yaml
+              - type: container
+                element: aside
+                props:
+                  aria-labelledby: customer-name
+                  className: flex min-w-0 flex-col gap-4 max-xl:order-1 xl:border-l xl:border-border xl:pl-4
+                children:
+                  - type: container
+                    props:
+                      className: flex items-start justify-between gap-3
+                    children:
+                      - type: container
+                        props:
+                          className: flex min-w-0 flex-col gap-0.5
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              id: customer-name
+                              className: truncate text-base font-semibold text-foreground
+                            content: $record.name
+                          - type: text
+                            element: p
+                            props:
+                              className: truncate text-sm text-muted-foreground
+                            content: $record.plan plan · $record.country · $record.email
+                      - type: link
+                        content: '$t:ui.edit'
+                        props:
+                          href: '?record=$record.id'
+                          className: inline-flex h-7 flex-none items-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted
+                        visibility:
+                          roles: [admin, ops]
+                  - type: grid
+                    props:
+                      className: grid grid-cols-2 gap-2
+                    children:
+                      - type: kpi
+                        label: '$t:ui.lifetime-value'
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: customer, operator: eq, value: $record.id }
+                            - { field: status, operator: in, value: [Paid, Shipped] }
+                        kpiAggregate: { function: sum, field: total }
+                        kpiFormat: { type: currency, options: { currency: EUR } }
+                      - type: kpi
+                        label: '$t:ui.orders'
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: customer, operator: eq, value: $record.id }
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: '$t:ui.spend-by-month'
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h3
+                        props:
+                          className: text-xs font-semibold text-foreground
+                        content: '$t:ui.spend-by-month'
+                      - type: chart
+                        chartType: line
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: customer, operator: eq, value: $record.id }
+                            - { field: status, operator: in, value: [Paid, Shipped] }
+                        chartAggregate:
+                          function: sum
+                          field: total
+                          groupBy: placed_at
+                          interval: month
+                        xAxis: { field: placed_at, format: date }
+                        yAxis: { field: total, format: currency }
+                        emptyMessage: '$t:ui.no-paid-order-yet-spend-appears-here-month-by-mo'
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: '$t:ui.latest-orders'
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h3
+                        props:
+                          className: text-xs font-semibold text-foreground
+                        content: '$t:ui.latest-orders'
+                      - type: list
+                        dataSource:
+                          table: orders
+                          filter:
+                            - { field: customer, operator: eq, value: $record.id }
+                          sort:
+                            - { field: placed_at, direction: desc }
+                          limit: 5
+                        onRowClick:
+                          type: navigate
+                          path: /orders?record=$record.id
+                        listDisplay:
+                          emptyMessage: '$t:ui.no-order-yet-an-order-for-this-customer-appears'
+                          itemTemplate:
+                            title: $record.reference
+                            subtitle: $record.status
+                            metadata:
+                              - { field: total, format: currency }
+                              - { field: placed_at, format: relative-date }
+                  # The team's thread on this customer: what was agreed, a
+                  # teammate mentioned, each comment with its author.
+                  - type: comments
+                    title: '$t:ui.comments'
+                    sort: newest
+                    emptyText: '$t:ui.no-comment-yet'
+                  # Its monthly statements, written on the first of each month
+                  # by the monthly-statements workflow. A viewer does not read
+                  # statements, so the section is the team's.
+                  - type: container
+                    element: section
+                    visibility:
+                      roles: [admin, finance, ops]
+                    props:
+                      aria-label: '$t:ui.statements'
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h3
+                        props:
+                          className: text-xs font-semibold text-foreground
+                        content: '$t:ui.statements'
+                      - type: list
+                        dataSource:
+                          table: statements
+                          filter:
+                            - { field: customer, operator: eq, value: $record.id }
+                          sort:
+                            - { field: month, direction: desc }
+                          limit: 6
+                        listDisplay:
+                          emptyMessage: '$t:ui.no-statement-yet'
+                          itemTemplate:
+                            title: $record.month
+                            metadata:
+                              - { field: order_count }
+                              - { field: total, format: currency }
+          - $ref: ./_customers-record.yaml

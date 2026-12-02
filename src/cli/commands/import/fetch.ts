@@ -52,7 +52,12 @@ import { isPathWithin } from '@/domain/models/process-env/desktop'
 import { ImportFetchError } from '@/infrastructure/egress/import/client'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 import { fetchRunnerOf } from './fetchers'
-import { readFetchRequest, type FetchRequest, type ImportFlags } from './request'
+import {
+  INIT_SNAPSHOT_ROOT,
+  readFetchRequest,
+  type FetchRequest,
+  type ImportFlags,
+} from './request'
 import { ensureGitignored } from './write'
 import type { ImportDomain, ImportExportKind } from '@/domain/models/import/import-source'
 import type { AttachmentOutcome, FetchContext } from '@/infrastructure/egress/import/sink'
@@ -84,9 +89,16 @@ const servedDirsOf = (cwd: string): readonly string[] => {
   ]
 }
 
+/** Whether `real` is a folder under {@link INIT_SNAPSHOT_ROOT}, never that root itself. */
+const isInitSnapshotFolder = async (cwd: string, real: string): Promise<boolean> => {
+  const root = await realOf(join(cwd, INIT_SNAPSHOT_ROOT))
+  return real !== root && isPathWithin(root, real)
+}
+
 /**
  * The snapshot folder, refused inside the instance's data directory and inside
- * a folder it serves: a snapshot holds the operator's raw records.
+ * a folder it serves: a snapshot holds the operator's raw records. The one
+ * exception is a folder under {@link INIT_SNAPSHOT_ROOT}.
  */
 const resolveOut = async (
   request: FetchRequest,
@@ -96,7 +108,7 @@ const resolveOut = async (
   const out = resolve(cwd, request.out ?? defaultSnapshotFolder(request.source.tool, fetchedAt))
   const real = await realOf(out)
   const dataDirs = await Promise.all([parseDataDir(process.env), join(cwd, '.sovrium')].map(realOf))
-  if (dataDirs.some((dir) => isPathWithin(dir, real))) {
+  if (dataDirs.some((dir) => isPathWithin(dir, real)) && !(await isInitSnapshotFolder(cwd, real))) {
     return refuse(
       `Error: --out "${request.out ?? out}" is inside the instance's data directory (.sovrium), which a snapshot never goes into.\n\n` +
         `  Write it beside it — the default is ${IMPORT_SNAPSHOT_ROOT}/<tool>-<timestamp>/.`
@@ -231,9 +243,8 @@ const sinkOf = (
   }
 }
 
-/** Everything checked before the first request: the source, the token, the folder. */
-const prepare = async (flags: ImportFlags, positional: readonly string[]) => {
-  const request = readFetchRequest(flags, positional)
+/** Everything checked before the first request: the source, the folder. */
+const prepare = async (request: FetchRequest) => {
   const { only } = request
   const domains =
     only === undefined
@@ -283,16 +294,24 @@ const writeAttachmentIndex = async (out: string, state: FetchState): Promise<voi
   })
 }
 
+/** How a fetch ended: the snapshot folder, relative to the working directory, either way. */
+export type FetchOutcome =
+  | { readonly _tag: 'Fetched'; readonly shown: string }
+  | {
+      readonly _tag: 'Stopped'
+      readonly shown: string
+      readonly message: string
+      readonly resumable: boolean
+    }
+
 /**
- * Run `sovrium import fetch`; returns the snapshot folder, relative to the
- * working directory, for the one-command path to convert.
+ * Fetch a source into its snapshot folder, relative to the working directory.
+ * A refused `--out` exits before any request; a fetch that stops part-way
+ * keeps what it read and returns `Stopped`, so a caller decides what to say.
  */
-export const runFetch = async (
-  flags: ImportFlags,
-  positional: readonly string[]
-): Promise<string> => {
-  const run = await prepare(flags, positional)
-  const { request, out } = run
+export const fetchSnapshot = async (request: FetchRequest): Promise<FetchOutcome> => {
+  const run = await prepare(request)
+  const { out } = run
   const state = stateFrom(await previousManifest(out, request.uri))
   const persist = async () => {
     await mkdir(out, { recursive: true })
@@ -308,17 +327,31 @@ export const runFetch = async (
   const shown = relative(process.cwd(), out) || '.'
   if (outcome._tag === 'Failure') {
     await persist()
-    return refuse(
-      `Error: The fetch stopped: ${outcome.failure.message}.\n\n` +
-        (outcome.failure.resumable
-          ? `  What was fetched is kept in ${shown}. Run the same command again to resume.`
-          : '  Fix the cause, then run the same command again.')
-    )
+    const { message, resumable } = outcome.failure
+    return { _tag: 'Stopped', shown, message, resumable }
   }
   await writeAttachmentIndex(out, state)
   state.ids = outcome.success.ids
   state.apiVersion = outcome.success.apiVersion
   await persist()
   printStderr(`Fetched ${request.source.tool} into ${shown} (${String(state.files.size)} files).`)
-  return shown
+  return { _tag: 'Fetched', shown }
+}
+
+/**
+ * Run `sovrium import fetch`; returns the snapshot folder, relative to the
+ * working directory, for the one-command path to convert.
+ */
+export const runFetch = async (
+  flags: ImportFlags,
+  positional: readonly string[]
+): Promise<string> => {
+  const outcome = await fetchSnapshot(readFetchRequest(flags, positional))
+  if (outcome._tag === 'Fetched') return outcome.shown
+  return refuse(
+    `Error: The fetch stopped: ${outcome.message}.\n\n` +
+      (outcome.resumable
+        ? `  What was fetched is kept in ${outcome.shown}. Run the same command again to resume.`
+        : '  Fix the cause, then run the same command again.')
+  )
 }

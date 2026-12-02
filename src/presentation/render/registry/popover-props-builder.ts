@@ -6,9 +6,13 @@
  */
 
 import { renderToStaticMarkup } from 'react-dom/server'
+import { resolveExportStamps } from '@/domain/models/app/pages/export-node-stamp-service'
+import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
-import type { Component } from '@/domain/models/app/pages/components'
+import { localizeChildLabel } from './island-child-label'
+import type { ComponentDispatchConfig } from './component-dispatch-config'
+import type { Languages } from '@/domain/models/app/languages'
 import type { ReactElement } from 'react'
 
 /** The five characters React escapes in an attribute value, and what each stands for. */
@@ -30,6 +34,16 @@ const firstTagClass = (html: string): string | undefined =>
     .exec(html)?.[1]
     ?.replace(/&(?:amp|quot|#x27|lt|gt);/g, (entity) => ATTRIBUTE_ENTITIES[entity] ?? entity)
 
+/**
+ * The size a rendered button names on its first tag, when that tag is a button
+ * (`data-slot="button"`); a first child that is no button names none.
+ */
+const firstButtonSize = (html: string): string | undefined => {
+  const tag = /^<[a-z]+[^>]*>/.exec(html)?.[0]
+  if (tag === undefined || !tag.includes(' data-slot="button"')) return undefined
+  return / data-size="([^"]*)"/.exec(tag)?.[1]
+}
+
 type PopoverComponent =
   | {
       readonly children?: readonly { readonly props?: Record<string, unknown> }[]
@@ -38,15 +52,31 @@ type PopoverComponent =
     }
   | undefined
 
-/** The popover's trigger: the first child's label, id and own button recipe. */
-function popoverTrigger(comp: PopoverComponent, rendered: ReactElement | undefined) {
+/** The page's language, which a `$t:` key in the trigger's label is read in. */
+interface PopoverLanguage {
+  readonly currentLang?: string | undefined
+  readonly languages?: Languages | undefined
+}
+
+/**
+ * The popover's trigger: the first child's label (its `$t:` key read in the
+ * page's language, as every label is), id, test id and own button recipe.
+ */
+function popoverTrigger(
+  comp: PopoverComponent,
+  rendered: ReactElement | undefined,
+  language: PopoverLanguage
+) {
   const props: Record<string, unknown> = comp?.children?.[0]?.props ?? {}
-  const label = (props['label'] ?? props['text'] ?? 'Open') as string
+  const authored = (props['label'] ?? props['text'] ?? 'Open') as string
+  const label = localizeChildLabel(authored, language.currentLang, language.languages)
   const html = rendered === undefined ? '' : renderToStaticMarkup(rendered)
   return {
     label,
     id: props['id'] as string | undefined,
+    testId: props['data-testid'] as string | undefined,
     recipe: firstTagClass(html) ?? computeButtonDefaultClasses(),
+    size: firstButtonSize(html),
   }
 }
 
@@ -57,14 +87,19 @@ function popoverTrigger(comp: PopoverComponent, rendered: ReactElement | undefin
  * is what the trigger wears — so it looks like the button it was declared as,
  * before the island mounts and after. The remaining children form the panel.
  */
-export function buildPopoverProps(
-  rawProps: Record<string, unknown> | undefined,
-  elementProps: Record<string, unknown>,
-  component: Component | undefined,
-  renderedChildren: readonly ReactElement[]
-) {
+export function buildPopoverProps({
+  rawProps,
+  elementProps,
+  component,
+  renderedChildren,
+  currentLang,
+  languages,
+}: Pick<
+  ComponentDispatchConfig,
+  'rawProps' | 'elementProps' | 'component' | 'renderedChildren' | 'currentLang' | 'languages'
+>) {
   const comp = component as PopoverComponent
-  const trigger = popoverTrigger(comp, renderedChildren[0])
+  const trigger = popoverTrigger(comp, renderedChildren[0], { currentLang, languages })
   return {
     title: rawProps?.['title'],
     description: rawProps?.['description'],
@@ -73,16 +108,45 @@ export function buildPopoverProps(
     floatingAlign: comp?.floatingAlign,
     triggerLabel: trigger.label,
     triggerId: trigger.id,
-    childrenHtml: renderedChildren
-      .slice(1)
-      .map((c) => renderToStaticMarkup(c))
-      .join(''),
+    // The declared button's test id, drawn on the server's trigger beside it
+    triggerTestId: trigger.testId,
+    // The declared button's size, so scaled controls size the trigger as it
+    triggerSize: trigger.size,
+    // In a page export each panel node keeps its id in the markup the island
+    // carries, the panel's only drawing; a served page holds no marker to resolve.
+    childrenHtml: resolveExportStamps(
+      renderedChildren
+        .slice(1)
+        .map((c) => renderToStaticMarkup(c))
+        .join('')
+    ),
+    // In a page export, the id of the button the server-drawn trigger stands for.
+    triggerExportId: exportNodeIdOf(comp?.children?.[0]),
     className: resolveClasses(
       trigger.recipe,
       undefined,
       elementProps['className'] as string | undefined
     ),
     id: elementProps['id'],
-    'data-testid': elementProps['data-testid'],
+    // The trigger the island draws carries the button's own test id when it declared one
+    'data-testid': trigger.testId ?? elementProps['data-testid'],
   }
 }
+
+/**
+ * The attributes the server-drawn trigger shares with the mounted one: its id,
+ * its anatomy slot and the declared button's size, so the trigger does not
+ * change size as the island mounts.
+ */
+export const popoverTriggerAttributes = (props: {
+  readonly triggerId?: string | undefined
+  readonly triggerTestId?: string | undefined
+  readonly triggerSize?: string | undefined
+  readonly triggerExportId?: string | undefined
+}) => ({
+  id: props.triggerId,
+  'data-sovrium-id': props.triggerExportId,
+  'data-testid': props.triggerTestId,
+  'data-slot': 'popover-trigger',
+  'data-size': props.triggerSize,
+})

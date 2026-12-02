@@ -26,4 +26,4 @@ export { validateRelationshipLinkLimits } from './relationship-rules'
 
 export { validateSingleSelectOptions } from './single-select-rules'
 
-export { validateRecordCreation } from './record-rules'
+export { undeclaredFieldMessage, validateRecordCreation } from './record-rules'

@@ -15,7 +15,8 @@
  *   (PostgreSQL `ALTER … TYPE jsonb USING …`, SQLite a table rebuild).
  * - Turning it OFF keeps the default-language value, else the first non-empty
  *   one, behind `allowDestructive`.
- * - An `indexed` translatable field gets one expression index per language.
+ * - Turning it on or off drops the per-language expression indexes an earlier
+ *   version built for a translatable field it indexed.
  *
  * Every builder reads the app's languages from the field itself: the schema
  * initializer stamps them under {@link RECORD_LANGUAGES} (`applySchemaDefaults`),
@@ -224,51 +225,9 @@ export const sqliteTranslatableCopyExpressions = (
     )
   })
 
-/** The name of the per-language index of a translatable field. */
+/** The name of the per-language index an earlier version made for an indexed translatable field. */
 const languageIndexName = (tableName: string, fieldName: string, code: string): string =>
   `idx_${sanitizeTableName(tableName)}_${fieldName}_${code}`
-
-/**
- * The indexes of an `indexed` translatable field: one expression index per
- * declared language, and the drop of the plain index the field had before it
- * was translatable.
- *
- * @param plainIndexName - the name the field's plain index carries
- */
-export const translatableIndexStatements = (
-  tableName: string,
-  field: Fields[number],
-  plainIndexName: string,
-  dialect: DatabaseDialect
-): readonly string[] => {
-  const sanitized = sanitizeTableName(tableName)
-  const column = quoteSqlIdentifier(field.name)
-  const sqlite = dialect === 'sqlite'
-  return [
-    `DROP INDEX IF EXISTS ${plainIndexName}`,
-    ...recordLanguagesOf(field).map((code) => {
-      const name = languageIndexName(tableName, field.name, code)
-      return sqlite
-        ? `CREATE INDEX IF NOT EXISTS ${name} ON ${sanitized} (json_extract(${column}, ${jsonPath(code)}))`
-        : `CREATE INDEX IF NOT EXISTS ${name} ON public.${sanitized} USING btree ((${column}->>${literal(code)}))`
-    }),
-  ]
-}
-
-/**
- * The drops of every index an `indexed` translatable field would have, for a
- * field whose per-language UNIQUE indexes serve its lookups instead.
- */
-export const translatableIndexDrops = (
-  tableName: string,
-  field: Fields[number],
-  plainIndexName: string
-): readonly string[] => [
-  `DROP INDEX IF EXISTS ${plainIndexName}`,
-  ...recordLanguagesOf(field).map(
-    (code) => `DROP INDEX IF EXISTS ${languageIndexName(tableName, field.name, code)}`
-  ),
-]
 
 /**
  * The value a translatable column collapses to when the option is turned off

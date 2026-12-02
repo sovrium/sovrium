@@ -45,6 +45,7 @@ import {
   PEOPLE_READ_OPERATIONS,
   USERS_READ_OPERATIONS,
 } from '@/application/use-cases/admin/people-read-operations'
+import { RECORD_ACCESS_READ_OPERATIONS } from '@/application/use-cases/admin/record-access-read-operations'
 import { RELEASE_READ_OPERATIONS } from '@/application/use-cases/admin/release-read-operations'
 import { REPORTS_READ_OPERATIONS } from '@/application/use-cases/admin/reports-read-operations'
 import { SCHEMA_READ_OPERATIONS } from '@/application/use-cases/admin/schema-read-operations'
@@ -72,6 +73,7 @@ export const ADMIN_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   ...AGENTS_READ_OPERATIONS,
   ...FORMS_READ_OPERATIONS,
   ...PEOPLE_READ_OPERATIONS,
+  ...RECORD_ACCESS_READ_OPERATIONS,
   ...TEMPLATES_READ_OPERATIONS,
   ...REPORTS_READ_OPERATIONS,
   ...SIGNATURES_READ_OPERATIONS,
@@ -92,6 +94,7 @@ export {
   FORMS_READ_OPERATIONS,
   LINKS_READ_OPERATIONS,
   ORGANISATION_READ_OPERATIONS,
+  RECORD_ACCESS_READ_OPERATIONS,
   USERS_READ_OPERATIONS,
   CONFIG_READ_OPERATIONS,
   CONSOLE_READ_OPERATIONS,
@@ -187,6 +190,11 @@ export const ADMIN_GET_ACTIONS: ReadonlyArray<AdminGetAction> = [
     path: '/api/admin/connections/:name/callback',
     reason:
       'The OAuth provider redirects the browser here; the route exchanges the code and stores a token.',
+  },
+  {
+    path: '/api/admin/users/:userId/export',
+    reason:
+      "Records a privileged act on an account (`user.data.exported`, on the retained admin trail) and hands the person's whole personal data over as a file, answered to an administrator in the console rather than as an assistant's tool result.",
   },
 ]
 

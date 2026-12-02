@@ -2,53 +2,70 @@
 
 > The server-managed session a successful sign-in issues, the endpoints that inspect and revoke it, and the active-scope cookie a multi-tenant app adds on top.
 
-Authenticating issues a session: an `httpOnly` cookie backed by a row in the auth schema. Sessions are inspectable, listable and revocable through the API.
+Signing in opens a session, held in an `httpOnly` cookie. With no settings, it lasts seven days and is extended while it is used.
 
-## Session lifetime is not schema
+```yaml
+auth:
+  sessions:
+    idleTimeout: 30m # ends a session unused this long
+    absoluteTimeout: 12h # ends it this long after sign-in, however used
+    single: true # a new sign-in ends the account's other sessions
+```
 
-Core session behaviour (lifetime, refresh window) is managed at the authentication-server level rather than in the app configuration. There is no session block to write.
+An ended session is answered as no session. A page sends the reader to sign in, saying the session ended, and the API answers as for a visitor. Signing in again works under the new rules.
 
-| Concern                      | Lives in                                                       |
-| ---------------------------- | -------------------------------------------------------------- |
-| Session lifetime and refresh | The auth server's defaults, not exposed in the app schema      |
-| Signing and encryption       | `AUTH_SECRET`, or a value derived from the root key when unset |
-| Cookie security              | The bind address (see below). Not `NODE_ENV`                   |
+:::details How the session limits apply
 
-Changing the signing secret invalidates **every** active session and signs every user out. That happens when you rotate the secret, when you set one for the first time, and when the root key it derives from changes. Treat it as a credential and rotate deliberately.
+- `absoluteTimeout` must be longer than `idleTimeout`.
+- API keys and OAuth access tokens are not sessions: they keep their own lifetimes.
+- A page left open counts as used: its own requests keep the session alive. Messages on an open live connection do not.
+- Use is recorded at most once a minute, so a session can outlive `idleTimeout` by up to a minute.
+- "Don't remember me" only ends the cookie when the browser closes. The server timeouts still apply.
+- A timed-out session's live connections close within 30 seconds. A sign-out or a newer `single` sign-in closes them at once.
+- `single` applies to every way in, invitations and two-step sign-in included. It is logged as `user.sessions.replaced`. An admin acting as someone neither ends that person's sessions nor is ended by them.
+- Sessions opened before you set limits follow them from their next request.
 
-### What decides whether the session cookie is `Secure`
-
-The address the app is reachable at, not an environment name. Bound to loopback, the cookie omits `Secure` and origin-checking is off, so `http://localhost` works while you develop. Bound to anything else (which the app reads from `BASE_URL`, then `SOVRIUM_BIND_HOST`), `Secure` is forced on and origin-checking is enforced.
-
-Two consequences follow, and both cut against the usual expectation. Setting `NODE_ENV=production` does not harden the session cookie, because nothing in this decision reads it. And the wildcard binds `0.0.0.0` and `::` are deliberately _not_ treated as loopback: they are every interface the machine has, which is the most exposed bind there is, so the ordinary container idiom keeps the hardened posture.
-
-## A session stays with the browser that opened it
-
-Sovrium records the browser a session was opened in and refuses the session's cookie when it arrives from another browser, a defence against a copied cookie. Version numbers are ignored, so a browser or system update keeps you signed in; a different browser, platform or device model does not. When a page refuses a session, it sends the reader to the sign-in page with the session cookies expired, and the sign-in page says the session ended. That sentence is the `auth.sessionEnded` word, which a translation renames under `sovrium.auth.sessionEnded`.
+:::
 
 ## Inspecting and ending a session
-
-These endpoints mount automatically once authentication is configured.
 
 | Method | Endpoint                          | Does                                                 |
 | ------ | --------------------------------- | ---------------------------------------------------- |
 | `GET`  | `/api/auth/get-session`           | Returns the current session and user, or a null body |
-| `GET`  | `/api/auth/list-sessions`         | Lists the authenticated user's own active sessions   |
-| `POST` | `/api/auth/sign-out`              | Invalidates the current session                      |
-| `POST` | `/api/auth/revoke-session`        | Revokes one session by id                            |
-| `POST` | `/api/auth/revoke-other-sessions` | Revokes every session except the current one         |
+| `GET`  | `/api/auth/list-sessions`         | Lists the caller's own active sessions               |
+| `POST` | `/api/auth/sign-out`              | Ends the current session; safe to call twice         |
+| `POST` | `/api/auth/revoke-session`        | Ends one session by id                               |
+| `POST` | `/api/auth/revoke-other-sessions` | Ends every session except the current one            |
 
-Five behaviours worth relying on:
+`get-session` answers a null body, not an error, when nobody is signed in. Poll it to show who is signed in.
 
-- `get-session` returns a **null body rather than an error** when unauthenticated or after sign-out, so a client can poll it to render auth state without treating the unauthenticated case as a failure.
-- `list-sessions` is session-isolated: a user only ever sees their own.
-- `sign-out` is **idempotent**: calling it without a session, or twice, still succeeds.
-- A **password reset signs the account out everywhere**. Once a reset link has set a new password, every session the account held is ended, on every device, including the one that asked for the link, so whoever had learned the old password loses the session they opened with it. Sign in again with the new password. The reset revokes the account's API keys too.
-- **Turning on two-step verification signs the account out everywhere else.** The session that turned it on stays signed in; every other session of the account ends, and its API keys are revoked, so nobody who held the account before it was protected keeps a way in.
+:::details What else ends every session of an account
 
-## Active-scope sessions
+- **A password reset** ends every session on every device, and revokes the account's API keys.
+- **Turning on two-step verification** ends every other session, and revokes the account's API keys.
+- **A ban** makes the account read as signed out from its next request, even a ban written directly in the database. When a dated ban ends, the same session works again.
+- **Changing the signing secret** signs every user out: rotating `AUTH_SECRET`, setting it for the first time, or changing the root key it derives from.
 
-An app that scopes data per tenant uses an access junction, where one user can hold several access rows for the same table, such as a fractional finance director assigned to three client companies. The active-scope API lets that user pick which assignment is currently in context, persisted in a per-table cookie and resolved by `$currentUser.activeAssignment`.
+:::
+
+## Session security
+
+A session works only from the browser that opened it, so a copied cookie is refused. A browser or system update keeps you signed in. Behind a proxy declared with `TRUSTED_PROXY_HOPS`, the session is also kept to its address (an IPv4 address exactly, an IPv6 address by its /64).
+
+The cookie is `Secure` unless the app is bound to loopback. `NODE_ENV=production` changes nothing here.
+
+:::details What decides the cookie flags
+
+- The app reads its address from `BASE_URL`, then `SOVRIUM_BIND_HOST`. A loopback address drops `Secure` and origin checks, so `http://localhost` works in development.
+- `0.0.0.0` and `::` are not loopback: the cookie stays `Secure`.
+- A refused session sends the reader to sign in with the cookies expired. The message is the `auth.sessionEnded` word, renamed under `sovrium.auth.sessionEnded`.
+- A second cookie, `sovrium-session-mark` (`__Host-sovrium-session-mark` when `Secure`), lets a page notice a sign-in or sign-out in another tab. It names nobody, is no credential, and is strictly necessary: it needs no consent.
+
+:::
+
+## Switching the active record
+
+In a multi-tenant app, one user may hold grants on several records of a scope table, such as a finance director for three client companies. The active-scope endpoints let them pick the record in context.
 
 ```yaml
 auth:
@@ -60,22 +77,27 @@ auth:
   landingPath: /portal
 ```
 
-`scopeTables` is a non-empty array of table names with no duplicates, validated against the app's own tables at startup. There is nothing else to configure: the endpoints mount for every entry.
+| Method   | Path                                   | Does                                                         |
+| -------- | -------------------------------------- | ------------------------------------------------------------ |
+| `POST`   | `/api/session/active-scope/:tableSlug` | Sets the record in context; `403` if the user holds no grant |
+| `GET`    | `/api/session/active-scope/:tableSlug` | Returns the record in context, or null                       |
+| `DELETE` | `/api/session/active-scope/:tableSlug` | Clears it                                                    |
 
-| Method   | Path                                   | Does                                                                       |
-| -------- | -------------------------------------- | -------------------------------------------------------------------------- |
-| `POST`   | `/api/session/active-scope/:tableSlug` | Sets the cookie when the record is in the user's access rows; `403` if not |
-| `GET`    | `/api/session/active-scope/:tableSlug` | Returns the current scope, or null when unset                              |
-| `DELETE` | `/api/session/active-scope/:tableSlug` | Clears the cookie                                                          |
+A page filter reads the choice as `$currentUser.activeAssignment`. Sovrium checks it against the user's grants on every read, so a stale or forged value falls back to their first record.
 
-A table slug outside `scopeTables` answers `404`.
+:::details When the active scope is refused
 
-### Why the cookie is safe to trust
+- A table slug not in `scopeTables` answers `404`.
+- `scopeTables` must name tables of the app, with no duplicates.
+- A row-level rule naming `$currentUser.activeAssignment` is refused. Scope the rule with `$currentUser.assignments.<table>` instead.
 
-One cookie per scope table, `httpOnly` and `SameSite=Lax`, so it is not readable by client JavaScript. It takes its `Secure` attribute from the same bind address as the session cookie above, never from `NODE_ENV`: on a public origin it carries `Secure`, on a loopback one it does not, so the two cookies on one request always agree about whether the connection can be trusted.
+:::
 
-Beyond that, **every write and every read is re-validated server-side**. A write verifies the record is in the user's access rows before setting anything; a read re-checks the cookie against those rows when resolving the token, and discards a tampered, stale or now-revoked value in favour of the user's first accessible record.
+## Configuration
 
-That is what makes context-switching safe without re-authenticating: the cookie is a _preference_, and the access rows remain the authority.
+<!-- sovrium:options AuthSessionsSchema -->
 
-`$currentUser.activeAssignment` is consumable in page data-source filters, so every view filtered by it follows the active scope on its next render. It is not resolved in row-level permission rules: `sovrium validate` and the boot refuse a rule that names it, in either form, so scope a rule with `$currentUser.assignments.<table>` instead.
+## Related reading
+
+- **Assignments & Landing Guards**: grants and the `$currentUser.assignments` token.
+- **API Keys**: credentials with their own lifetime.

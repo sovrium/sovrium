@@ -1,0 +1,94 @@
+# One expense's history: every change, who made it and when, newest first.
+# Mark as checked names a version "Checked" once its receipt is checked (any
+# other name goes through the records API), and Restore brings an earlier
+# version back as one more change, so nothing in between is lost. Opened from
+# an expense's drawer.
+name: expense-history
+path: /expenses/:id/history
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+dataSource:
+  table: expenses
+  mode: single
+  param: id
+meta:
+  title: History of $record.merchant · Harbourline Studio
+  description: Every change made to one expense, and its earlier versions.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: link
+                props:
+                  href: /expenses
+                  className: text-sm text-muted-foreground hover:text-foreground
+                content: Expenses
+              - type: text
+                element: span
+                props:
+                  aria-hidden: 'true'
+                  className: text-sm text-muted-foreground
+                content: /
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: History of $record.merchant
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: table
+                props:
+                  id: expense-versions
+                dataSource:
+                  system:
+                    endpoint: /api/tables/expenses/records/$param.id/history
+                    rowsKey: history
+                columns:
+                  - { field: label, label: Version }
+                  - field: action
+                    label: Change
+                    valueLabels:
+                      { create: Added, update: Edited, delete: Deleted, restore: Restored }
+                  - { field: userName, label: By }
+                  - { field: createdAt, label: When, format: relative-time }
+                  - type: actions
+                    label: Actions
+                    actions:
+                      - label: Mark as checked
+                        icon: check
+                        action:
+                          type: fetch
+                          method: PUT
+                          url: /api/tables/expenses/records/$param.id/history/$record.id/label
+                          body: { label: Checked }
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: This version is named Checked.
+                      - label: Restore
+                        icon: rotate-ccw
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/expenses/records/$param.id/history/$record.id/restore
+                          onSuccess:
+                            type: toast
+                            variant: success
+                            message: The expense is back to this version.
+                emptyMessage: No change yet.
+                emptyDescription: Each change to this expense appears here, with who made it.

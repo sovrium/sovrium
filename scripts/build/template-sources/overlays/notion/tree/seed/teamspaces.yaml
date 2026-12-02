@@ -1,0 +1,15 @@
+# Two teamspaces: Design, which Ama and Leo belong to, and Engineering, which
+# only Ama does. Noor, a guest, belongs to neither, so her sidebar lists none.
+records:
+  - key: design
+    fields:
+      name: 'Design'
+      slug: 'design'
+      purpose: 'The design team: its open work, tagged Design, and its crits.'
+      members: ['@user:ama.owusu@larkspur.example', '@user:leo.marchetti@larkspur.example']
+  - key: engineering
+    fields:
+      name: 'Engineering'
+      slug: 'engineering'
+      purpose: 'The engineering team: its open work, tagged Engineering.'
+      members: ['@user:ama.owusu@larkspur.example']

@@ -1,0 +1,52 @@
+# The movements on their date, named and coloured by kind: what arrived this
+# week, what left. Clicking one opens it in the drawer, product and quantity
+# included.
+name: movements-calendar
+path: /movements/calendar
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Movement calendar · Copperleaf Tea Co.
+  description: Deliveries and dispatches on the day they happen.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Movement calendar
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: movements-toolbar
+              - type: event-calendar
+                dataSource:
+                  table: movements
+                  bindTo: movements-filter
+                  sharedFilter: {}
+                dateField: moved_at
+                # Each event names the product it moved; the colour says the kind.
+                labelField: product_name
+                colorField: kind
+                defaultView: month
+                calendarEvent:
+                  onEventClick:
+                    type: navigate
+                    path: /movements/calendar?record=$record.id
+              - $ref: ./_movements-record.yaml

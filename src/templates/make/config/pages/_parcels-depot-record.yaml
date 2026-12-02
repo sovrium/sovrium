@@ -1,0 +1,11 @@
+# One parcel opened in place for the depot dispatcher: its tracking number,
+# the request it came from, its status, and what the carrier and the depot
+# last said of it. She changes its status here; asking the depot or the
+# carrier is the support team's, from its own parcel sheet.
+type: sheet
+id: parcels-depot-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: parcels
+title: $record.tracking

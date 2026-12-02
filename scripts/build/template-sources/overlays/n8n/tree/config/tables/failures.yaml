@@ -1,0 +1,84 @@
+# One row per run that failed after its last retry, written by the
+# log-failure workflow: which workflow (by its label, as Run history names
+# it), the error its failing step returned,
+# how many attempts it took and the run's id. The full run, step by step,
+# stays in the run history; this table is the part the whole team reads, and
+# the place to mark a failure as dealt with.
+id: 3
+name: failures
+label: Failure
+labelPlural: Failures
+fields:
+  - id: 1
+    name: workflow
+    label: Workflow
+    type: single-line-text
+    required: true
+  - id: 2
+    name: error
+    label: Error
+    type: long-text
+  - id: 3
+    name: attempts
+    label: Attempts
+    type: integer
+  # The run's id. An admin finds the run, step by step, in Run history.
+  - id: 4
+    name: run_id
+    label: Run
+    type: single-line-text
+  - id: 5
+    name: failed_at
+    label: Failed
+    type: datetime
+  # Open until someone has dealt with it.
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Open
+      - Resolved
+    default: Open
+
+views:
+  - id: failures_open
+    name: Open
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: equals, value: Open }
+    sorts:
+      - { field: failed_at, direction: desc }
+  - id: failures_all
+    name: All failures
+    sorts:
+      - { field: failed_at, direction: desc }
+
+# log-failure writes a failure; a member marks it resolved and changes
+# nothing else of it; only an admin adds or deletes one by hand. The fields
+# below say it field by field: what a member reads, she may not rewrite.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - field: workflow
+      read: [admin, member]
+      write: [admin]
+    - field: error
+      read: [admin, member]
+      write: [admin]
+    - field: attempts
+      read: [admin, member]
+      write: [admin]
+    # The run itself is in Run history, which only an admin reads, so the id
+    # that opens it is an admin's too.
+    - field: run_id
+      read: [admin]
+      write: [admin]
+    - field: failed_at
+      read: [admin, member]
+      write: [admin]

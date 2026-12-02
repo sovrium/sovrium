@@ -38,7 +38,9 @@ import { RecordActionSchema } from './record'
 import { ActionRefSchema } from './ref'
 import { SignatureActionSchema } from './signature'
 import { SovriumActionSchema } from './sovrium'
+import { SshCommandActionSchema } from './ssh'
 import { StateActionSchema } from './state'
+import { TransferActionSchema } from './transfer'
 import { WebhookActionSchema } from './webhook'
 import type { ConditionGroup } from '../conditions'
 import type { RetryConfig } from '../retry'
@@ -47,8 +49,8 @@ import type { RetryConfig } from '../retry'
 //
 // Every non-recursive family is DERIVED from its schema, so the type a
 // `defineConfig` author writes against cannot drift from what the engine
-// decodes. Only the two families that contain actions (`path/branch` and
-// `loop/each`) are written by hand: their schemas reference `Action` through
+// decodes. Only the two families that contain actions (`path/branch`, and
+// `loop/each` and `loop/repeat`) are written by hand: their schemas reference `Action` through
 // `Schema.suspend`, so deriving them would make the alias circular.
 
 /** The fields every action shares, restated for the hand-written recursive arms. */
@@ -95,6 +97,14 @@ type RecursiveAction =
         readonly maxIterations?: number
         readonly continueOnItemError?: boolean
       }>)
+  | (ActionBase & {
+      readonly type: 'loop'
+      readonly operator: 'repeat'
+    } & Props<{
+        readonly times: number | string
+        readonly maxTimes?: number
+        readonly actions: readonly Action[]
+      }>)
 
 /**
  * Action type — the union of every action variant. One line per family of
@@ -133,6 +143,8 @@ export type Action =
   | Schema.Schema.Type<typeof SovriumActionSchema>
   | Schema.Schema.Type<typeof AppActionSchema>
   | Schema.Schema.Type<typeof InstanceActionSchema>
+  | Schema.Schema.Type<typeof TransferActionSchema>
+  | Schema.Schema.Type<typeof SshCommandActionSchema>
   | Schema.Schema.Type<typeof ActionRefSchema>
 
 // ─── Action Schema Union ────────────────────────────────────────────────────
@@ -176,6 +188,8 @@ export const ActionSchema: Schema.Codec<Action, unknown> = Schema.Union([
   SovriumActionSchema,
   AppActionSchema,
   InstanceActionSchema,
+  TransferActionSchema,
+  SshCommandActionSchema,
   ActionRefSchema,
 ]).pipe(
   Schema.annotate({

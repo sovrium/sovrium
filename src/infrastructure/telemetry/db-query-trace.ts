@@ -27,6 +27,9 @@
  *      composed into the Effect so the observation writes the process-global
  *      `Metric` registry the OtlpMetrics poller snapshots — independent of
  *      whether tracing is armed.
+ *   3. an entry in the request's page timings (`server-timing-tracer.ts`),
+ *      which the `Server-Timing` header of a page answer names for an
+ *      administrator — also independent of whether tracing is armed.
  *
  * The duration is observed on the SUCCESS path (a completed query); a failed
  * query still produces the `db.query` span (marked errored by `withSpan`) but no
@@ -35,6 +38,7 @@
 
 import { Duration, Effect } from 'effect'
 import { recordDbQuery } from './metrics'
+import { withServerTimingTableEntry } from './server-timing-tracer'
 
 /** The SQL verb carried as the `operation` span attribute / metric label. */
 export type DbOperation = 'select' | 'insert' | 'update' | 'delete'
@@ -49,7 +53,7 @@ export const traceDbQuery = <A, E, R>(
   table: string,
   query: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> =>
-  Effect.timed(query).pipe(
+  Effect.timed(withServerTimingTableEntry(operation, table, query)).pipe(
     Effect.tap(([elapsed]) => recordDbQuery(operation, table, Duration.toMillis(elapsed) / 1000)),
     Effect.map(([, result]) => result),
     Effect.withSpan('db.query', { attributes: { operation, table } })

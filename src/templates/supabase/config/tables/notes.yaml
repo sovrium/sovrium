@@ -1,0 +1,155 @@
+# The notes people write in the app, each owned by the person who wrote it.
+#
+# The rule is the one a hosted Postgres backend calls an owner policy
+# (`auth.uid() = owner_id`), and the one `sovrium import` writes when it
+# brings such a policy across: a caller reads, edits and deletes only the rows
+# whose `owner` is them. A note filed under a team is also read by that
+# team's members, and the `reviewer` (the survey lead) reads every note
+# without writing any. Anyone else, asking for the note by its id, gets 404.
+#
+# `owner` defaults to the person creating the note, and the `create` rule
+# refuses a note created in someone else's name.
+id: 3
+name: notes
+permissions:
+  read: authenticated
+  # The reviewer reads, never writes: members, guests and admins create,
+  # edit and delete, each within the row rules below.
+  create: [member, guest, admin]
+  update: [member, guest, admin]
+  delete: [member, guest, admin]
+  fields:
+    # The owner is filled from the session, and only the admin hands a note
+    # to someone else: nobody else is offered the field in a sheet, so no
+    # list of the app's accounts is shown to them.
+    - { field: owner, write: [admin] }
+    # Written by the summarise-note automation, not by people.
+    - { field: summary, write: [admin] }
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  # `fullTextSearch` puts the body behind an index: `?q=` on the records API,
+  # and the search box of the Notes page, find a note by the words its body
+  # holds (a word's start is enough, a phrase goes in quotes) without reading
+  # every row. It is offered on long text, so a title is not searched.
+  - id: 2
+    name: body
+    label: Body
+    type: long-text
+    fullTextSearch: true
+  - id: 3
+    name: tags
+    label: Tags
+    type: multi-select
+    options:
+      - field
+      - idea
+      - todo
+      - sketch
+  - id: 4
+    name: attachment
+    label: Attachment
+    type: single-attachment
+    bucket: attachments
+  - id: 5
+    name: team
+    label: Team
+    type: relationship
+    relatedTable: teams
+    relationType: many-to-one
+    displayField: name
+  - id: 6
+    name: owner
+    label: Owner
+    type: user
+    # Filled with whoever creates the note; the `create` rule below refuses
+    # any other owner.
+    default: $currentUser
+  - id: 7
+    name: created_at
+    label: Created
+    type: created-at
+  - id: 8
+    name: updated_at
+    label: Updated
+    type: updated-at
+  # A reading taken at a gauge, in centimetres. The check below refuses a
+  # depth under zero, in the database itself, whoever writes it.
+  - id: 9
+    name: water_depth_cm
+    label: Water depth (cm)
+    type: integer
+  # Computed columns: worked out from the row on every read, never written.
+  # The word count is a formula over the body; the team name is read through
+  # the `team` link, so renaming a team changes every note at once.
+  - id: 10
+    name: word_count
+    label: Words
+    type: formula
+    formula: "CASE WHEN body IS NULL OR TRIM(body) = '' THEN 0 ELSE LENGTH(TRIM(body)) - LENGTH(REPLACE(TRIM(body), ' ', '')) + 1 END"
+    resultType: number
+  - id: 11
+    name: team_name
+    label: Team name
+    type: lookup
+    relationshipField: team
+    relatedField: name
+  # The id the phone app gives a note before it reaches the server, so a
+  # note sent twice on a bad connection is recognised. On PostgreSQL
+  # (`app.postgres.yaml`) the column is stored as a real `uuid`, and a value
+  # that is not one is refused with 400.
+  - id: 12
+    name: client_ref
+    label: Client reference
+    type: single-line-text
+  # Written by the `summarise-note` automation through the AI provider the
+  # server is configured with; empty when none is.
+  - id: 13
+    name: summary
+    label: Summary
+    type: long-text
+rowLevelPermissions:
+  read:
+    when:
+      logic: or
+      conditions:
+        - { field: owner, operator: eq, value: $currentUser.id }
+        - { field: team.members, operator: contains, value: $currentUser.id }
+    # The survey lead reads every note of the season.
+    exemptRoles: [reviewer]
+  create: { when: { field: owner, operator: eq, value: $currentUser.id } }
+  write: { when: { field: owner, operator: eq, value: $currentUser.id } }
+  delete: { when: { field: owner, operator: eq, value: $currentUser.id } }
+
+# A rule the database itself enforces on every write, from any client.
+constraints:
+  - { name: chk_depth_not_negative, check: 'water_depth_cm >= 0' }
+
+# No index is declared here: the engine builds the ones the app's own reads
+# need, from the views, the page tables and the row rules that read this
+# table. A read only an outside client makes (the phone app's own sort, say)
+# is not something the app declares, so it gets no index of its own.
+
+# A saved view, served by the records API as `?view=todo_notes`: the notes
+# tagged todo, oldest first, each caller seeing only the rows the rules above
+# give them.
+views:
+  - id: todo_notes
+    name: To do
+    filters: { field: tags, operator: contains, value: todo }
+    sorts:
+      - { field: created_at, direction: asc }
+
+# What an AI assistant connected over MCP may do with a key: list and read the
+# notes its owner may read, and nothing more.
+aiAccess:
+  description: >-
+    Notes written in the Fieldbook app: each has a title, a body, tags, an
+    optional team and its owner. Use this when the user asks what they wrote
+    about a subject, or what their team noted.
+  operations:
+    - list
+    - read

@@ -46,6 +46,15 @@ export class BootstrapTokenRepository extends Context.Service<
       readonly expiresAt: Date
     }) => Effect.Effect<BootstrapToken, BootstrapTokenDatabaseError>
     /**
+     * The token `tokenHash` names, when it could still be claimed (it exists,
+     * is unused and has not expired), WITHOUT spending it; fails as `claim`
+     * would otherwise. A claim reads it first, so a request carrying no
+     * valid token is answered before any of its other input is judged.
+     */
+    readonly findClaimable: (
+      tokenHash: string
+    ) => Effect.Effect<BootstrapToken, BootstrapTokenDatabaseError | BootstrapTokenError>
+    /**
      * Atomic one-time consume. Looks up by hash, validates expiry +
      * unused, marks usedAt = now() and returns the row.
      */

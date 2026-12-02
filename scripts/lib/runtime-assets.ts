@@ -202,6 +202,30 @@ const CLIENT_SCRIPTS = [
  */
 export const PAGE_SEARCH_RUNTIME_FILE = 'page-search-runtime.js'
 
+/** The flag that points the build and the manifest generator at a dist directory other than `<root>/dist`. */
+export const DIST_DIR_FLAG = '--dist-dir'
+
+/**
+ * The dist directory named by `--dist-dir <path>` in `argv`, or `fallback`.
+ *
+ * `Generated Assets Drift` builds the runtime assets into a scratch directory of
+ * its own and points the generator there, so its verdict compares the committed
+ * manifest against the SOURCE rather than against whatever `dist/` the checkout
+ * last built. The generator still writes `../../../dist/...` specifiers: only
+ * where it READS changes, never the manifest it emits. A flag with no value is
+ * refused rather than read as the fallback, so a mistyped call never checks the
+ * wrong tree quietly.
+ */
+export function distDirFromArgv(argv: readonly string[], fallback: string): string {
+  const at = argv.indexOf(DIST_DIR_FLAG)
+  if (at === -1) return fallback
+  const value = argv[at + 1]
+  if (value === undefined || value === '' || value.startsWith('--')) {
+    throw new Error(`${DIST_DIR_FLAG} needs a directory path`)
+  }
+  return value
+}
+
 const EMPTY_CHUNK_PAD =
   '/* sovrium: intentionally empty split chunk — padded so the server never emits a bodiless 204 */\n'
 

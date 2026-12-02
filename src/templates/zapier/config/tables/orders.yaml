@@ -1,0 +1,198 @@
+# The orders the shop sends in. Each one arrives by the capture-order
+# workflow, which the shop calls with a POST for every sale, through the order
+# form, or is typed in by hand. It is the table the workflows write to: the
+# same role a table in a hosted automation tool plays, here in your own
+# database.
+#
+# Several fields are filled by the app rather than a person: the running
+# number, the packing note (a code step), the packing label (a workflow
+# capture-order calls) and the person who follows the order up, all written
+# by capture-order; the company and the English notes, worked out by the AI
+# model when one is configured.
+id: 1
+name: orders
+label: Order
+labelPlural: Orders
+fields:
+  - id: 1
+    name: order_ref
+    label: Order
+    type: single-line-text
+    required: true
+  - id: 2
+    name: customer_email
+    label: Customer email
+    type: email
+  - id: 3
+    name: total
+    label: Total
+    type: currency
+    currency: EUR
+    precision: 2
+  - id: 4
+    name: items
+    label: Items
+    type: integer
+    min: 0
+  - id: 5
+    name: channel
+    label: Channel
+    type: single-select
+    required: true
+    options:
+      - Web shop
+      - Market stall
+      - Wholesale
+    default: Web shop
+  # Awaiting approval: a wholesale order that complete-order holds for an
+  # admin's decision. It is not New yet, so it stays out of To pack until it
+  # is taken; a turned-down one goes to Deleted orders.
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Awaiting approval
+      - New
+      - Packed
+      - Shipped
+    default: New
+  # When the order reached the app. The webhook, the CSV, the feed and the
+  # email write it as they write the order; complete-order stamps it on an
+  # order that arrives without one (a form answer, an order typed by hand).
+  - id: 7
+    name: received_at
+    label: Received
+    type: datetime
+  - id: 8
+    name: notes
+    label: Notes
+    type: long-text
+  # The buyer the order belongs to, one record per email address in
+  # Buyers. capture-order finds the buyer by email, or adds one.
+  - id: 9
+    name: buyer
+    label: Buyer
+    type: relationship
+    relatedTable: buyers
+    relationType: many-to-one
+    displayField: email
+  # Worked out from the total and the items, never typed. NULLIF keeps an
+  # order of zero items from dividing by zero: its average reads empty.
+  - id: 10
+    name: average_item_price
+    label: Average item price
+    type: formula
+    formula: 'ROUND(total / NULLIF(items, 0), 2)'
+    resultType: number
+    format: currency
+    currency: EUR
+  # The company behind a buyer's email address, worked out by the AI model
+  # from the address when the order arrives. A buyer who types it on the order
+  # form keeps what she typed. Without an AI provider it is left as the
+  # address says, and nothing fails.
+  - id: 11
+    name: company
+    label: Company
+    type: ai-generate
+    sourceFields: [customer_email]
+    prompt: 'Name the company behind the email address {{customer_email}} in two to four words, with nothing else. For a personal address such as gmail.com or example.com, answer with an empty line.'
+    temperature: 0
+  # Who of the team follows a wholesale order up, given in turn by
+  # capture-order.
+  - id: 12
+    name: owner
+    label: Owner
+    type: user
+  # The label the packing-label workflow writes, which capture-order calls.
+  - id: 13
+    name: packing_label
+    label: Packing label
+    type: single-line-text
+  # Written by a code step: what to put in the parcel.
+  - id: 14
+    name: packing_note
+    label: Packing note
+    type: single-line-text
+  # A number kept between runs, one more for each order the webhook writes.
+  - id: 15
+    name: sequence
+    label: Number
+    type: integer
+  # The buyer's notes in English, beside the original, so the whole team
+  # reads a note written in French or German.
+  - id: 16
+    name: notes_en
+    label: Notes in English
+    type: ai-translate
+    sourceFields: [notes]
+    targetLanguage: en
+    computeOn: both
+  # Sends the order to the warehouse again, through resend-to-warehouse.
+  - id: 17
+    name: resend_to_warehouse
+    type: button
+    label: Resend to warehouse
+    action: automation
+    automation: resend-to-warehouse
+  # A wholesale buyer's purchase order, attached on the order form.
+  - id: 18
+    name: purchase_order
+    label: Purchase order
+    type: single-attachment
+    bucket: purchase-orders
+    allowedFileTypes: [application/pdf, image/png, image/jpeg]
+    maxFileSize: 5242880
+
+views:
+  - id: all_orders
+    name: All orders
+    isDefault: true
+    sorts:
+      - { field: received_at, direction: desc }
+  - id: to_pack
+    name: To pack
+    filters:
+      and:
+        - { field: status, operator: equals, value: New }
+    sorts:
+      - { field: received_at, direction: asc }
+  - id: by_channel
+    name: By channel
+    sorts:
+      - { field: received_at, direction: desc }
+    groupBy:
+      field: channel
+  # The orders the signed-in person follows up.
+  - id: my_orders
+    name: My orders
+    filters:
+      and:
+        - { field: owner, operator: contains, value: $currentUser.id }
+    sorts:
+      - { field: received_at, direction: desc }
+
+# The assistant may read this table (config/agents/orders-assistant.yaml).
+aiAccess: true
+
+# Members pack and ship the orders; only an admin deletes one, and a deleted
+# order waits in the trash, where an admin restores it.
+#
+# Without any `fields` entry, the built-in viewer would read an order's name
+# and title only, and this table has neither. Any one entry turns those
+# defaults off and every field then follows the table's `read`, so a viewer
+# reads the whole order, though she changes none. The entry below changes nothing else:
+# the computed average is read by anyone signed in, as every other field is.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - field: average_item_price
+      read: authenticated
+    # The resend button starts a workflow a viewer may not run, so she does
+    # not see it on the order at all.
+    - field: resend_to_warehouse
+      read: [admin, member]

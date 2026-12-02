@@ -37,6 +37,7 @@ import {
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
 import {
+  BUCKET_FILES_SORT_FIELDS,
   bucketFilesResponseSchema,
   type BucketFileItem,
   type BucketFilesOrder,
@@ -288,6 +289,7 @@ export type BucketFilesBuildOutcome =
         readonly nextCursor: string | null
         readonly totalBytes: number
         readonly appliedQuery: string | null
+        readonly sortKeys: readonly string[]
       }
     }
   | { readonly _tag: 'ValidationFailed'; readonly error: unknown }
@@ -350,7 +352,9 @@ export const buildBucketFiles = (
         ? encodeFilesCursor(cursorValueForItem(lastItem, input.sort), lastRow.id)
         : null
 
-    const body = { items, nextCursor, totalBytes, appliedQuery: input.q ?? null }
+    // `sortKeys`: the keys this endpoint orders by, the only columns a grid sorts.
+    const sortKeys = BUCKET_FILES_SORT_FIELDS
+    const body = { items, nextCursor, totalBytes, appliedQuery: input.q ?? null, sortKeys }
     const parsed = decodeSafe(bucketFilesResponseSchema)(body)
     if (!parsed.success) {
       return { _tag: 'ValidationFailed', error: parsed.error } as const
@@ -358,9 +362,7 @@ export const buildBucketFiles = (
     return {
       _tag: 'Ok',
       body: {
-        items: parsed.data.items,
-        nextCursor: parsed.data.nextCursor,
-        totalBytes: parsed.data.totalBytes,
+        ...parsed.data,
         // Echoed on EVERY response (`null` when no term was applied): its
         // presence is what tells the grid the filtering already ran, so it must
         // not narrow the page again over the columns it happens to render.

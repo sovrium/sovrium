@@ -76,7 +76,7 @@ export const LlmsSchema = Schema.Struct({
    * Whether `/llms.txt` also lists the app's own config pages, not only its
    * content-directory articles. Off unless set, so no existing index changes.
    *
-   * A config page is listed only when a signed-out visitor can open it, its
+   * A config page is listed only when the sitemap lists it, its
    * path has no dynamic segment (a `:lang` segment excepted), and it declares a
    * `meta.description`: the description is the author's statement that the page
    * deserves a line. Each is a `- [meta.title](path): meta.description` bullet
@@ -88,7 +88,7 @@ export const LlmsSchema = Schema.Struct({
       Schema.annotate({
         defaultNote: 'false',
         description:
-          'Also list in /llms.txt each public config page with no dynamic segment that declares a meta.description',
+          'Also list in /llms.txt each config page the sitemap lists, with no dynamic segment, that declares a meta.description',
       })
     )
   ),

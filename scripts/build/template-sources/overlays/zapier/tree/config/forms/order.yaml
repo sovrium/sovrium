@@ -1,0 +1,45 @@
+# The order form, for a buyer who orders without the web shop: a café that
+# reorders by link, a stockist sending a purchase order. Each answer is a New
+# order in Orders, and confirm-order-form emails the buyer a receipt.
+#
+# - A link can choose the channel: /forms/order?channel=Wholesale opens the
+#   form with Wholesale already picked, which is the link the shop sends its
+#   stockists.
+# - The company name is asked only when the channel is Wholesale.
+# - A purchase order can be attached as a PDF or a photo, kept in the
+#   purchase-orders bucket.
+# - The shop's own website opens it as a pop-up over its pages: a button
+#   with `data-sovrium-form="order"` and `<script src="<BASE_URL>/forms/embed.js">`
+#   on the site. Set BASE_URL to this app's address, and name the shop's site
+#   in SOVRIUM_FORM_EMBED_ORIGINS: until then, no other site may show it.
+# - Like every form, it carries a hidden honeypot field that turns away the
+#   bots that fill every box, and takes at most ten answers a minute from one
+#   address and 1,000 a minute in all.
+id: 1
+name: order
+title: Place an order with Birch & Co
+description: Tell us what you need and we will confirm by email.
+display:
+  submitLabel: Place the order
+submitTo:
+  table: orders
+prefill:
+  channel: $query.channel
+embed:
+  enabled: true
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: We have your order and will confirm it by email. Write to orders@birchandco.example with your reference if anything changes.
+fields:
+  - { kind: table-field, column: order_ref, label: Your reference, required: true }
+  - { kind: table-field, column: customer_email, label: Email, required: true }
+  - { kind: table-field, column: items, label: Number of items, required: true }
+  - { kind: table-field, column: channel, label: How you buy from us, required: true }
+  - kind: table-field
+    column: company
+    label: Company name
+    visibleWhen: { field: channel, operator: eq, value: Wholesale }
+    requiredWhen: { field: channel, operator: eq, value: Wholesale }
+  - { kind: table-field, column: purchase_order, label: Purchase order }
+  - { kind: table-field, column: notes, label: Anything we should know }

@@ -133,7 +133,25 @@ function kanbanForReader(component: Bag, isHidden: IsHidden): Bag {
 /** A calendar: withheld without its date field, otherwise without the hidden ones. */
 function calendarForReader(component: Bag, isHidden: IsHidden): Bag | 'withheld' {
   if (isHidden(component['dateField'])) return 'withheld'
-  return withoutHiddenKeys(component, ['endDateField', 'labelField', 'colorField'], isHidden)
+  return withoutHiddenKeys(
+    component,
+    ['endDateField', 'allDayField', 'labelField', 'colorField'],
+    isHidden
+  )
+}
+
+/**
+ * A timeline's summary dropped whole when the field it reads, or the capacity
+ * it divides by, is hidden: a sum or a utilization computed over a field she
+ * may not read never reaches her page, nor does the field's name. A `count`
+ * reads no field and stays.
+ */
+const withoutHiddenSummary = (props: Bag, isHidden: IsHidden): Bag => {
+  const summary = bagOf(props['summary'])
+  if (summary === undefined) return props
+  if (!isHidden(summary['field']) && !isHidden(summary['capacityField'])) return props
+  const { summary: _hidden, ...rest } = props
+  return rest
 }
 
 /** A timeline: withheld without its start field, otherwise without the hidden ones. */
@@ -141,7 +159,10 @@ function timelineForReader(component: Bag, isHidden: IsHidden): Bag | 'withheld'
   const props = bagOf(component['props']) ?? {}
   if (isHidden(props['startField'])) return 'withheld'
   const keys = ['endField', 'labelField', 'groupBy', 'colorField', 'dependencyField']
-  return { ...component, props: withoutHiddenKeys(props, keys, isHidden) }
+  return {
+    ...component,
+    props: withoutHiddenSummary(withoutHiddenKeys(props, keys, isHidden), isHidden),
+  }
 }
 
 /** `true` when a chart's category or its plotted value is a hidden field. */

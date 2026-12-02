@@ -21,8 +21,10 @@
  * A pinned clock on a deployed instance would stamp every write with a date
  * that is not true. So a server refuses to boot while it is set — naming the
  * variable — when its public origin is not loopback (the host of `BASE_URL`,
- * else the bind), and also when `NODE_ENV=production`. The origin is the
+ * else the bind), when `TRUSTED_PROXY_HOPS` declares a reverse proxy in front
+ * of a loopback bind, and also when `NODE_ENV=production`. The origin is the
  * deciding signal: the binary and the container image never set `NODE_ENV`.
+ * `sovrium seed` refuses it on the same three signals.
  *
  * ─── WHY A MALFORMED VALUE THROWS ──────────────────────────────────────────
  *
@@ -50,6 +52,12 @@ type Env = Readonly<Record<string, string | undefined>>
 
 /** The trimmed value, or `''` when unset or whitespace-only. */
 const rawValue = (env: Env): string => env[SOVRIUM_DEV_CLOCK_VAR]?.trim() ?? ''
+
+/**
+ * Whether the environment declares a reverse proxy (`TRUSTED_PROXY_HOPS` set),
+ * the one sign that a server bound to loopback is reached from elsewhere.
+ */
+const declaresProxy = (env: Env): boolean => (env['TRUSTED_PROXY_HOPS']?.trim() ?? '') !== ''
 
 /** A date-time with no offset reads as UTC rather than as the host's zone. */
 const withOffset = (raw: string): string =>
@@ -80,7 +88,8 @@ const instantOf = (raw: string): Readonly<Date> | undefined => {
  *
  * @param env - the environment to read (defaults to the process environment).
  * @throws Error naming the variable when `NODE_ENV` is `production` or the
- *   public origin is not loopback (naming `BASE_URL` too), or naming
+ *   public origin is not loopback (naming `BASE_URL` too), naming it and
+ *   `TRUSTED_PROXY_HOPS` when a proxy is declared, with the one to unset, or naming
  *   the variable, the value and the expected shape when it is not ISO 8601.
  */
 export const parseSovriumDevClock = (env: Env): Readonly<Date> | undefined => {
@@ -96,6 +105,12 @@ export const parseSovriumDevClock = (env: Env): Readonly<Date> | undefined => {
     // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
     throw new Error(
       `${SOVRIUM_DEV_CLOCK_VAR} is a development setting and is refused when the public origin is not loopback (BASE_URL, else the bind host); unset it to start this server.`
+    )
+  }
+  if (declaresProxy(env)) {
+    // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
+    throw new Error(
+      `${SOVRIUM_DEV_CLOCK_VAR} is a development setting and is refused when TRUSTED_PROXY_HOPS is set, since a declared reverse proxy means this instance is reached from elsewhere. Unset ${SOVRIUM_DEV_CLOCK_VAR} to start the server or run the seed; TRUSTED_PROXY_HOPS can stay as it is.`
     )
   }
   const instant = instantOf(raw)
@@ -117,7 +132,10 @@ export const parseSovriumDevClock = (env: Env): Readonly<Date> | undefined => {
  */
 export const readSovriumDevClock = (env: Env): Readonly<Date> | undefined => {
   const raw = rawValue(env)
-  return raw === '' || env['NODE_ENV'] === 'production' || isPublicOriginEnv(env)
+  return raw === '' ||
+    env['NODE_ENV'] === 'production' ||
+    isPublicOriginEnv(env) ||
+    declaresProxy(env)
     ? undefined
     : instantOf(raw)
 }

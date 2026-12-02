@@ -19,10 +19,12 @@
 import type {
   AiComputeStatusRepository,
   AiComputeStoreError,
+  RefinementSnapshot,
 } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import type { AiService } from '@/application/ports/services/ai-service'
+import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
 import type { AiComputeKind } from '@/domain/models/app/tables/ai-compute-baseline'
-import type { AiComputeRequestConfig } from '@/domain/models/app/tables/ai-compute-build-request'
+import type { RefinementField } from '@/domain/models/app/tables/ai-compute-build-request'
 import type { Effect } from 'effect'
 
 /** Input to one refinement. */
@@ -32,17 +34,48 @@ export interface RefineAiComputeFieldInput {
   readonly recordId: string
   readonly fieldName: string
   readonly kind: AiComputeKind
-  /** Concatenated source content (joined the same way as the baseline). */
-  readonly source: string
-  /** The deterministic baseline value the synchronous write produced. */
+  /**
+   * The field as the running config declares it: its sources and its config.
+   * The refinement reads the record when its turn comes and builds the source
+   * and the request from what it reads, never from what the write carried.
+   */
+  readonly field: RefinementField
+  /** The baseline the write left: a stored value that differs is a person's edit, never overwritten. */
   readonly baselineValue: unknown
-  readonly config: AiComputeRequestConfig
+  /**
+   * Each source value as the record shows it (the records API's shape: a
+   * checkbox as `true` or `false`). The provider is sent these, never the
+   * database's own text form.
+   */
+  readonly showSources: (
+    stored: Readonly<Record<string, unknown>>
+  ) => Readonly<Record<string, unknown>>
+  /**
+   * Whether the table's `block` data-protection rules refuse an output for
+   * this field: such an output is not stored, the field keeping what it held.
+   */
+  readonly refusesOutput: (field: string, value: unknown) => boolean
+  /** The record as the caller just read it, saving the refinement its own first read. */
+  readonly readAtStart?: RefinementSnapshot
+  /**
+   * The signed-in person whose write this refinement follows, from her session
+   * or the write's transaction; absent for a write no person made, which
+   * counts against the app's refinement budget only.
+   */
+  readonly requesterId?: string
 }
 
-/** Terminal refinement outcome (mirrors the status lifecycle). */
-export type RefineOutcome = 'refined' | 'failed' | 'skipped' | 'noop'
+/**
+ * Terminal refinement outcome (mirrors the status lifecycle): `proposed` is a
+ * reviewed field's, whose answer waits as a proposal instead of being written.
+ */
+export type RefineOutcome = 'refined' | 'failed' | 'skipped' | 'noop' | 'proposed'
 
 /** The worker: provider call, status writes and the origin-marked write-back. */
 export type AiComputeRefine = (
   input: RefineAiComputeFieldInput
-) => Effect.Effect<RefineOutcome, AiComputeStoreError, AiService | AiComputeStatusRepository>
+) => Effect.Effect<
+  RefineOutcome,
+  AiComputeStoreError,
+  AiService | AiComputeStatusRepository | RefinementPacing
+>

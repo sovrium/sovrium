@@ -6,10 +6,14 @@
  */
 
 export * from './aggregate'
+export * from './batch-reads'
+export * from './approvals'
 export * from './calendar-feed'
 export * from './comments'
 export * from './link-previews'
 export * from './params'
+export * from './shares'
+export * from './read-models'
 export * from './records'
 export * from './search'
 export * from './signatures'

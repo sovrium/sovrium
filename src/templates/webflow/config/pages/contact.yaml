@@ -1,0 +1,56 @@
+# The way in: who answers, how fast, and the form. The form is the `contact`
+# form itself (config/forms/contact.yaml), so a message, and the brief a
+# visitor attaches, land in the `messages` table and the studio's inbox hears
+# about it. Once sent, the form gives way to its thank-you message.
+name: contact
+path: /contact
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: '$t:contact.meta.title'
+  description: '$t:contact.meta.description'
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: section
+        props:
+          className: mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-12 px-10 py-16 max-md:px-4 max-md:py-10 lg:grid-cols-2 lg:gap-20
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-4
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-4xl font-semibold tracking-tight text-balance text-foreground max-md:text-3xl
+                content: '$t:contact.title'
+              - type: text
+                element: p
+                props:
+                  className: text-lg text-pretty text-muted-foreground
+                content: '$t:contact.intro'
+              - type: description-list
+                layout: rows
+                dividers: false
+                items:
+                  - term: '$t:contact.emailTerm'
+                    detail: hello@kestrel-finch.example
+                  - term: '$t:contact.studiosTerm'
+                    detail: '$t:contact.studios'
+                props:
+                  className: mt-6
+          - type: card
+            props:
+              className: flex flex-col gap-4 p-6 max-md:p-4
+            children:
+              - type: form
+                formRef: contact
+      - $ref: ./_site-footer.yaml

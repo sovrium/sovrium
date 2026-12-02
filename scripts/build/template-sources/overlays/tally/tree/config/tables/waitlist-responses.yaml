@@ -1,0 +1,216 @@
+# One record per signup: a column per question, the two hidden fields that
+# say where the visitor came from, a priority score worked out from the
+# answers, and where the signup stands. The public form
+# (config/forms/waitlist.yaml) writes here; the team reads, sorts and
+# exports it.
+#
+# The table is named after the form, `<form>_responses`, the name
+# `sovrium import` gives the responses of a form it brings across, so an
+# imported form sits beside this one under the same rule.
+id: 1
+name: waitlist_responses
+label: Signup
+labelPlural: Signups
+# An AI assistant connected over MCP (MCP_ENABLED=true) may read and list
+# the signups, as the account it connects with may; it is offered no write.
+aiAccess:
+  description: The Lumen Labs waitlist signups. Use this when asked who signed up, from where, or who to invite next.
+  operations: [read, list]
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: work_email
+    label: Work email
+    type: email
+    required: true
+    # One signup per address: a second one from the same work email is
+    # refused, so a visitor who joins twice does not take two places.
+    unique: true
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text
+  - id: 4
+    name: team_size
+    label: Team size
+    type: single-select
+    required: true
+    options:
+      - 1–10
+      - 11–50
+      - 51–200
+      - More than 200
+  # Asked only of a team of more than fifty: see the rule in the form.
+  - id: 5
+    name: rollout
+    label: Roll-out
+    type: single-select
+    options:
+      - This month
+      - This quarter
+      - Later this year
+  - id: 6
+    name: use_cases
+    label: Use cases
+    type: multi-select
+    options:
+      - Reporting
+      - Alerts
+      - Dashboards
+      - Client updates
+  - id: 7
+    name: seats
+    label: Seats
+    type: integer
+    required: true
+    min: 1
+    max: 1000
+  - id: 8
+    name: heard_from
+    label: Heard from
+    type: single-select
+    options:
+      - A friend
+      - Newsletter
+      - Search
+      - Social media
+      - A podcast
+  - id: 9
+    name: consent
+    label: Agreed to be emailed
+    type: checkbox
+  # Two hidden fields, filled from the link: /forms/waitlist?utm_source=newsletter&ref=maya
+  - id: 10
+    name: utm_source
+    label: Source
+    type: single-line-text
+  - id: 11
+    name: ref
+    label: Referred by
+    type: single-line-text
+  # The score adds up the same answers for every signup, so it is a formula
+  # rather than a number someone types: the seats wanted (counted up to 50),
+  # plus points for the team size, plus 10 for a signup someone referred. A
+  # higher score is a bigger team that is ready sooner.
+  - id: 12
+    name: priority_score
+    label: Priority score
+    type: formula
+    formula: "CASE WHEN seats > 50 THEN 50 ELSE seats END + CASE team_size WHEN '11–50' THEN 10 WHEN '51–200' THEN 20 WHEN 'More than 200' THEN 30 ELSE 0 END + CASE WHEN ref IS NULL OR ref = '' THEN 0 ELSE 10 END"
+    resultType: number
+    precision: 0
+  # Where the signup stands: every new one waits; creating an invite for it
+  # sets it to Invited (config/automations/mark-invited.yaml).
+  - id: 13
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Waiting
+      - Invited
+    default: Waiting
+  - id: 14
+    name: submitted
+    label: Submitted
+    type: created-at
+  # The questions the waitlist asks beyond the essentials, every one optional
+  # so the shortest walk through the form stays three quick steps.
+  - id: 15
+    name: phone
+    label: Phone
+    type: phone-number
+  - id: 16
+    name: website
+    label: Company website
+    type: url
+  - id: 17
+    name: start_date
+    label: Start date
+    type: date
+  - id: 18
+    name: sample_report
+    label: Sample report
+    type: single-attachment
+    bucket: sample-reports
+  # One answer per kind of work, kept together as one value: the grid the
+  # form draws from `matrix` on its question.
+  - id: 19
+    name: tools_today
+    label: Tools today
+    type: json
+  # The launch features in the order the visitor put them, the most wanted
+  # first (`ranking` on the form's question).
+  - id: 20
+    name: feature_ranking
+    label: Launch features, ranked
+    type: multi-select
+    options:
+      - Roadmaps
+      - Release notes
+      - Bug triage
+      - Integrations
+  # 0 to 10: the form asks it as a recommendation scale.
+  - id: 21
+    name: nps
+    label: Likely to recommend
+    type: integer
+    min: 0
+    max: 10
+  - id: 22
+    name: beta_terms_signature
+    label: Beta terms signature
+    type: signature
+  - id: 23
+    name: notes
+    label: Note from the signup
+    type: long-text
+  # Worked out by the form, not typed: the seats wanted, at most 50 for a
+  # team of more than fifty, since a large team starts with a first wave.
+  - id: 24
+    name: first_wave_seats
+    label: First-wave seats
+    type: integer
+
+views:
+  - id: all_signups
+    name: All signups
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  # The signups nobody has invited yet, the highest score first: the list the
+  # team picks the next wave from.
+  - id: to_invite
+    name: To invite
+    filters:
+      and:
+        - { field: status, operator: equals, value: Waiting }
+    sorts:
+      - { field: priority_score, direction: desc }
+  - id: by_team_size
+    name: By team size
+    sorts:
+      - { field: priority_score, direction: desc }
+    groupBy:
+      field: team_size
+
+# The form writes a signup for a visitor with no account; inside the app the
+# team reads them all, and only an admin deletes one, since a visitor who
+# left cannot be asked again. A beta tester (the tester role) signs in only
+# to give feedback, and reads no signup.
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+
+# A signup is kept for two years after it was sent, then deleted for good by
+# the daily sweep: long enough to invite everyone, short enough not to keep
+# strangers' details forever. Change `days` to your own rule.
+retention:
+  field: submitted
+  days: 730

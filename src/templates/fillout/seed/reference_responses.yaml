@@ -1,0 +1,49 @@
+# Four references, for the candidates past Reference check: three warm, one
+# with a concern the team reads before making an offer.
+records:
+  - key: f01
+    fields:
+      candidate: '@candidates.c02'
+      referee_name: 'Claire Bonnet'
+      referee_email: claire.bonnet@bistrolevant.example
+      relationship: Manager
+      known_for: One to three years
+      reliability: 5
+      recommend: 9
+      ratings: { punctuality: excellent, teamwork: excellent, care: good }
+      would_rehire: 'Yes'
+      comments: 'Calm on the busiest nights; the team followed her lead.'
+  - key: f02
+    fields:
+      candidate: '@candidates.c07'
+      referee_name: 'Inès Faure'
+      referee_email: ines.faure@portcafe.example
+      relationship: Manager
+      known_for: More than three years
+      reliability: 5
+      recommend: 10
+      ratings: { punctuality: good, teamwork: excellent, care: excellent }
+      would_rehire: 'Yes'
+  - key: f03
+    fields:
+      candidate: '@candidates.c05'
+      referee_name: 'Anna Leroy'
+      referee_email: anna.leroy@grainhouse.example
+      relationship: Colleague
+      known_for: Less than a year
+      reliability: 3
+      recommend: 5
+      ratings: { punctuality: poor, teamwork: good, care: excellent }
+      would_rehire: Not sure
+      rehire_concern: 'Great with customers, but often late for the opening shift.'
+  - key: f04
+    fields:
+      candidate: '@candidates.c08'
+      referee_name: 'Marie Dubois'
+      referee_email: marie.dubois@petitgrain.example
+      relationship: Manager
+      known_for: One to three years
+      reliability: 4
+      recommend: 8
+      ratings: { punctuality: good, teamwork: good, care: good }
+      would_rehire: 'Yes'

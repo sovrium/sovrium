@@ -70,10 +70,10 @@ const RedirectFromSchema = Schema.String.pipe(
 const RedirectToSchema = Schema.String.pipe(
   Schema.annotate({
     description:
-      "Redirect target: a root-relative path (e.g. '/', '/records/:table?tab=access') or an absolute http(s) URL. A ':name' declared in 'from' is replaced by the segment it captured, in the path or the query. A path target inherits the request's language prefix; an absolute URL is used verbatim.",
+      "Redirect target: a root-relative path (e.g. '/', '/records/:table?tab=access', '/#questions') or an absolute http(s) URL. A ':name' declared in 'from' is replaced by the segment it captured, in the path or the query. A path target inherits the request's language prefix; an absolute URL is used verbatim. A fragment (#section) is kept last, after the query strings.",
   }),
   Schema.check(
-    Schema.isPattern(/^(?:\/(?!\/)[^\s#]*|https?:\/\/[^\s]+)$/, {
+    Schema.isPattern(/^(?:\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/, {
       message:
         "redirect 'to' must be a root-relative path starting with a single '/' or an absolute http(s) URL (protocol-relative '//host' targets are rejected as open redirects)",
     })

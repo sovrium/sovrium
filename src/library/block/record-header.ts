@@ -50,7 +50,7 @@ const titleRow = (p: P, title: string, dialogId: string): Node => ({
         {
           type: 'text',
           element: 'h1',
-          props: { className: 'text-2xl font-semibold tracking-tight text-foreground' },
+          props: { className: 'text-xl font-semibold tracking-tight text-foreground md:text-2xl' },
           content: title,
         },
         { type: 'record-field', props: { field: p('statusField') } },

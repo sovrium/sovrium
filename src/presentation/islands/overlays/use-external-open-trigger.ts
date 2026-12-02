@@ -73,7 +73,11 @@ export function useExternalOpenTrigger(
     const clickHandler = (event: Event): void => {
       const target = event.target as HTMLElement | null
       const trigger = target?.closest(`[data-click-modal="${id}"]`)
-      if (trigger) setOpen(true)
+      if (!trigger) return
+      setOpen(true)
+      // Take the page's click-runtime mark for the same press once it is set,
+      // so a drawer drawn again in place never replays it.
+      setTimeout(() => consumePendingOpen(id), 0)
     }
     document.addEventListener('click', clickHandler)
     const unsubscribeOpenDrawer = subscribeIslandEvent('sovrium:open-drawer', (detail) => {

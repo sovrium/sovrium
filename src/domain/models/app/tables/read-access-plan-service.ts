@@ -66,7 +66,17 @@ import {
 } from '@/domain/models/app/auth/permission-evaluation'
 import { anonymousGrant } from '../auth/anonymous-grant-service'
 import { hasReadPermissionForRoles } from '../auth/permission-evaluator-service'
+import { isAdminEquivalent } from '../auth/roles/role'
+import { judgeVisitorTableReadGrant } from '../auth/table-read-grant-service'
 import {
+  declaresMaskRules,
+  maskedFieldsFor,
+  maskRecordFields,
+  type MaskReader,
+  type ProtectedTable,
+} from './data-protection-service'
+import {
+  asFieldReader,
   isFieldReadableByCaller,
   isFieldReadableUnderFieldRules,
 } from './field-read-filter-service'
@@ -284,6 +294,16 @@ export interface ReadAccessPlan {
    * may NAME them (a column saying "Set", a `_writeOnly` block).
    */
   readonly presenceColumns: ReadonlySet<string>
+  /**
+   * The columns the caller reads MASKED (`dataProtection` rules with `action:
+   * mask` whose `revealTo` she is not in): each match keeps its last four
+   * characters. {@link stripRestrictedColumns} masks them; absent means none.
+   */
+  readonly maskedColumns?: ReadonlySet<string>
+  /** The record as the caller reads it, its {@link maskedColumns} masked. */
+  readonly maskRecord?: (
+    record: Readonly<Record<string, unknown>>
+  ) => Readonly<Record<string, unknown>>
   /** The projected row-level read predicate. See {@link RowPredicate}. */
   readonly rowPredicate: RowPredicate
   /**
@@ -307,6 +327,21 @@ export interface ReadAccessPlanInput {
    * fails closed.
    */
   readonly rowContext?: CurrentUserContext | undefined
+  /**
+   * The table passwords (`readPassword`) a principal WITHOUT a session typed on
+   * a page: the table read verdict's other half, which admits her to a table
+   * naming one of them. Field rules are hers as a visitor, unchanged.
+   */
+  readonly unlockedReadPasswords?: ReadonlySet<string> | undefined
+  /**
+   * The read is a page component over a sharing table that reads its records
+   * through the records API, which answers a signed-in person her live shared
+   * records beside what her own role reads. Her role failing the table gate
+   * then leaves the component on the page, under her own field rules and
+   * masks, but the server-side read admits no row: the page's markup carries
+   * nothing of a record shared with her.
+   */
+  readonly readsSharedRecords?: boolean | undefined
 }
 
 /**
@@ -414,7 +449,7 @@ const resolvePresenceColumns = (
   principal: ReadPrincipal,
   policy: ReadAccessPolicy
 ): ReadonlySet<string> => {
-  const caller: PermissionCaller = { role: principal.role, groups: groupsOf(principal) }
+  const caller = asFieldReader(app, { role: principal.role, groups: groupsOf(principal) })
   const skips = policy.fieldDefaultRules === 'skip' && !table.permissions?.fields
   return new Set(
     writeOnlyFieldNames(app, table.name).filter(
@@ -471,15 +506,22 @@ export const buildReadAccessPlan = (input: ReadAccessPlanInput): ReadAccessPlan 
     }
   }
 
-  const allowed =
-    hasReadPermissionForRoles(
-      table as Parameters<typeof hasReadPermissionForRoles>[0],
-      principal.effectiveRoles,
-      app as Parameters<typeof hasReadPermissionForRoles>[2]
-    ) &&
-    (principal.isAuthenticated || admitsSignedOut(app, table))
+  // A signed-in account reads by her roles; a visitor by the visitor verdict,
+  // which counts the table passwords she unlocked.
+  const allowed = principal.isAuthenticated
+    ? hasReadPermissionForRoles(
+        table as Parameters<typeof hasReadPermissionForRoles>[0],
+        principal.effectiveRoles,
+        app as Parameters<typeof hasReadPermissionForRoles>[2]
+      )
+    : judgeVisitorTableReadGrant(
+        table,
+        input.unlockedReadPasswords,
+        app as Parameters<typeof judgeVisitorTableReadGrant>[2]
+      )._tag === 'Allowed'
 
-  if (!allowed) {
+  const throughShares = !allowed && principal.isAuthenticated && input.readsSharedRecords === true
+  if (!allowed && !throughShares) {
     return {
       allowed: false,
       columnWhitelist: [],
@@ -500,7 +542,10 @@ export const buildReadAccessPlan = (input: ReadAccessPlanInput): ReadAccessPlan 
       table.fields.map((field) => field.name).filter((name) => !readable.has(name))
     ),
     presenceColumns: resolvePresenceColumns(app, table, principal, policy),
-    rowPredicate: projectRowReadPredicate(table.rowLevelPermissions, rowContext),
+    ...maskingFor(app, table, principal),
+    rowPredicate: throughShares
+      ? 'empty'
+      : projectRowReadPredicate(table.rowLevelPermissions, rowContext),
     includeDeleted: policy.deletionScope === 'deleted-only',
   }
 }
@@ -557,8 +602,41 @@ export const stripRestrictedColumns = <T extends Record<string, unknown>>(
   plan: ReadAccessPlan,
   record: Readonly<T>
 ): Readonly<Record<string, unknown>> => {
-  if (plan.restrictedColumns.size === 0) return record
-  return Object.fromEntries(
-    Object.entries(record).filter(([key]) => !plan.restrictedColumns.has(key))
-  )
+  const kept =
+    plan.restrictedColumns.size === 0
+      ? record
+      : Object.fromEntries(
+          Object.entries(record).filter(([key]) => !plan.restrictedColumns.has(key))
+        )
+  return maskPlannedColumns(plan, kept)
 }
+
+/** A record with the plan's masked columns masked ({@link ReadAccessPlan.maskedColumns}). */
+export const maskPlannedColumns = (
+  plan: ReadAccessPlan,
+  record: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> =>
+  plan.maskRecord === undefined ? record : plan.maskRecord(record)
+
+/** The plan's masking of `principal` on `table`: nothing when she reads every value whole. */
+const maskingFor = (
+  app: App,
+  table: TableLike,
+  principal: ReadPrincipal
+): Pick<ReadAccessPlan, 'maskedColumns' | 'maskRecord'> => {
+  const protectedTable = table as ProtectedTable
+  if (!declaresMaskRules(protectedTable)) return {}
+  const reader = maskReaderOfPrincipal(app, principal)
+  const maskedColumns = maskedFieldsFor(protectedTable, reader)
+  if (maskedColumns.size === 0) return {}
+  return {
+    maskedColumns,
+    maskRecord: (record) => maskRecordFields(protectedTable, record, reader),
+  }
+}
+
+/** The data-protection reader of a principal: admin-equivalent, or her effective roles. */
+const maskReaderOfPrincipal = (app: App, principal: ReadPrincipal): MaskReader => ({
+  isAdmin: principal.effectiveRoles.some((role) => isAdminEquivalent(role, app)),
+  roles: principal.effectiveRoles,
+})

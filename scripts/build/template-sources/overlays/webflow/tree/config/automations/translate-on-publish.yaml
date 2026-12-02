@@ -1,0 +1,69 @@
+# When a post goes live, an AI model drafts the French version of its
+# summary in the summary's Français tab, copied to the post's French summary,
+# and its French title when it has none; show-in-french then puts the post on
+# the French pages. A Français tab or a French title someone already wrote is
+# kept, never overwritten. It runs on the instance's own
+# AI provider (AI_PROVIDER, local-first by default); with none set the step
+# fails with the reason, and the post is live all the same, with its English
+# summary on the French blog until someone writes the French one.
+name: translate-on-publish
+label: Draft the French summary and title of a post that goes live
+description: Translate a post's summary to French when it is published.
+enabled: true
+trigger:
+  type: record
+  table: posts
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Published }
+      - { field: '{{trigger.data.previousRecord.status}}', operator: notEquals, value: Published }
+actions:
+  - name: toFrench
+    type: ai
+    operator: translate
+    props:
+      table: posts
+      record: '{{trigger.data.record.id}}'
+      fields: [summary]
+      to: [fr]
+      maxCharacters: 4000
+  # The French pages read the plain French summary: copy the translation in.
+  - name: translated
+    type: record
+    operator: read
+    props: { table: posts, id: '{{trigger.data.record.id}}' }
+  - name: saveFrenchSummary
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.data.record.id}}'
+      data:
+        summary_fr: '{{translated.record.summary.fr}}'
+  # The French title, only when nobody wrote one.
+  - name: onlyWithoutAFrenchTitle
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.title_fr}}'
+            operator: isEmpty
+      onFalse: stop
+  - name: frenchTitle
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You translate the titles of a product design studio's blog posts into French. Plain and precise, no exclamation marks, the same length or shorter. Answer with the title only.
+      prompt: 'Translate this title into French: {{trigger.data.record.title}}'
+      maxTokens: 60
+  - name: saveFrenchTitle
+    type: record
+    operator: update
+    props:
+      table: posts
+      id: '{{trigger.data.record.id}}'
+      data:
+        title_fr: '{{frenchTitle.text}}'

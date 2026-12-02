@@ -65,11 +65,22 @@ export const formSubmissions = systemSchema.table(
     // resume link of a `draft`, or the edit link of a submission whose form
     // declares `editAfterSubmit`. The raw token is never stored.
     accessTokenHash: text('access_token_hash'),
+    // SHA-256 of the token of a quiz respondent's private result page
+    // (`quiz.release`); null for every other row. The raw token is never stored.
+    resultTokenHash: text('result_token_hash'),
+    // The form's classification label (`classification.label`) as the form carried it when
+    // the answer was accepted, in the app's default language; null when it carried none.
+    // Written once, at acceptance: an edit through the edit link never rewrites it.
+    classification: text('classification'),
     // Common audit columns (apply to both shapes)
     guestEmail: text('guest_email'),
     ipAddress: text('ip_address'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    // When an edit link last rewrote the answers (`editAfterSubmit`); null when
+    // never. With the count and the newest `submitted_at` it tells a results
+    // summary whether the accepted answers changed since it was computed.
+    editedAt: timestamp('edited_at', { withTimezone: true }),
   },
   (table) => [
     index('form_submissions_shareToken_idx').on(table.shareToken),
@@ -79,6 +90,7 @@ export const formSubmissions = systemSchema.table(
     // ORDER BY submitted_at DESC`, served by this composite index.
     index('form_submissions_formName_submitted_idx').on(table.formName, table.submittedAt),
     index('form_submissions_accessTokenHash_idx').on(table.accessTokenHash),
+    index('form_submissions_resultTokenHash_idx').on(table.resultTokenHash),
   ]
 )
 

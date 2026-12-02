@@ -24,7 +24,8 @@
  */
 
 import { isBusinessRuleViolationError } from '@/domain/errors/business-rule-violation-error'
-import { findConstraintViolation } from '@/domain/errors/driver-failure'
+import { isDataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
+import { CONSTRAINT_MESSAGES, findConstraintViolation } from '@/domain/errors/driver-failure'
 import { isFieldFormatViolationError } from '@/domain/errors/field-format-violation-error'
 import type { ActionOutcome } from '../shared'
 import type { RefusedWrite } from '@/domain/models/app/agents/agent-action-failure-service'
@@ -126,7 +127,9 @@ export const refusedWriteOf = (
 
 /** A refusal of the write's own values: it answers the same on every attempt. */
 const isValueRefusal = (node: unknown): boolean =>
-  isBusinessRuleViolationError(node) || isFieldFormatViolationError(node)
+  isBusinessRuleViolationError(node) ||
+  isFieldFormatViolationError(node) ||
+  isDataProtectionBlockedError(node)
 
 /**
  * The retry verdict of a refused write, read off the failure's TYPE: a write a
@@ -150,7 +153,11 @@ export const writeFailureOutcome = (
   error: string = describeWriteFailure(failure, fields)
 ): ActionOutcome => ({
   status: 'failure',
-  error,
+  // A record a waiting approval freezes says so, whichever write was refused.
+  error:
+    findConstraintViolation(failure) === 'approval-lock'
+      ? CONSTRAINT_MESSAGES['approval-lock']
+      : error,
   refusedWrite: refusedWriteOf(failure, fields),
   ...retryVerdictOf(failure),
 })

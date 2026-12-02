@@ -22,6 +22,7 @@ import {
   computeAiChatSuggestionStripClasses,
   computeAiChatTextareaClasses,
 } from '@/presentation/design/ai-chat-composition-classes'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import {
   computeInputGroupAddonClasses,
   computeInputGroupClasses,
@@ -112,6 +113,7 @@ const renderSuggestionStrip = (
         // The prompt alone is not a key: two identical prompts are a config
         // mistake, not a crash, and the index keeps them distinct.
         key={`${index}:${prompt}`}
+        {...buttonSlotAttributes('sm')}
         type="button"
         data-testid="chat-suggestion"
         className={SUGGESTION_CHIP}

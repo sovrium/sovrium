@@ -1,0 +1,21 @@
+# Typing @ in a deal's comment and picking a colleague mentions her. She finds
+# it in the bell at the top of the sidebar, and a click opens the deal. Only
+# people who may read the deal are counted as mentioned.
+name: notify-mention
+label: Mention in a comment — notify the person mentioned
+description: Notify each person a deal comment mentions.
+enabled: true
+trigger:
+  type: comment
+  table: deals
+  when: created
+  filter: { mentionsOnly: true }
+actions:
+  - name: notify
+    type: notification
+    operator: create
+    props:
+      kind: mention
+      recipients: '{{trigger.mentions}}'
+      source: { table: deals, recordId: '{{trigger.record.id}}' }
+      title: '{{trigger.comment.author.name}} mentioned you on {{trigger.record.name}}'

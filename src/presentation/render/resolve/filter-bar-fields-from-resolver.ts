@@ -5,13 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import {
-  anonymousGrant,
-  servesNoAuthVisitor,
-} from '@/domain/models/app/auth/anonymous-grant-service'
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { deriveFilterBarFields } from '@/domain/models/app/pages/components/component-types/data/filter-bar-fields-from-service'
 import {
   callerReaderFromSession,
+  noAuthReadPlan,
   tableReadPrincipal,
 } from '@/domain/models/app/tables/caller-record-gate-service'
 import {
@@ -44,16 +42,18 @@ export interface FilterBarFieldsFromContext {
 const readableBy =
   (table: TableLike, ctx: FilterBarFieldsFromContext) =>
   (field: string): boolean => {
-    // No `auth`: the fields of a table that opens `read` to everyone.
-    if (!ctx.app.auth)
-      return !servesNoAuthVisitor(ctx.app) || anonymousGrant(table, 'read', ctx.app)
-    const plan = buildReadAccessPlan({
-      app: ctx.app,
-      table,
-      principal: tableReadPrincipal(table, callerReaderFromSession(ctx.session, ctx.app)),
-      policy: CANONICAL_READ_POLICY,
-    })
-    return plan.allowed && !plan.restrictedColumns.has(field)
+    // No `auth`: the mounted console reads every field; a visitor with no
+    // session, those her plan does not withhold.
+    if (servesMountedOperator(ctx.app)) return true
+    const plan = ctx.app.auth
+      ? buildReadAccessPlan({
+          app: ctx.app,
+          table,
+          principal: tableReadPrincipal(table, callerReaderFromSession(ctx.session, ctx.app)),
+          policy: CANONICAL_READ_POLICY,
+        })
+      : noAuthReadPlan(ctx.app, table)
+    return plan !== undefined && plan.allowed && !plan.restrictedColumns.has(field)
   }
 
 /** One bar with its fields derived; any other node returned untouched. */

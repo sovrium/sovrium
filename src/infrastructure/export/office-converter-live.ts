@@ -5,9 +5,6 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { Effect, Layer, Semaphore } from 'effect'
 import {
   OfficeConvertError,
@@ -15,6 +12,7 @@ import {
   type OfficeFile,
 } from '@/application/ports/services/office-converter'
 import { parseOfficeEnv, type OfficeConfig } from '@/domain/models/process-env/office'
+import { findSoffice, runSofficeConversion } from '@/infrastructure/process/soffice-convert'
 import { postGotenbergForm } from './gotenberg-client'
 
 /**
@@ -52,7 +50,7 @@ export const engineFileName = (name: string): string | undefined => {
 /** The PDF a conversion of {@link engineFileName} leaves beside it. */
 const ENGINE_OUTPUT_NAME = 'input.pdf'
 
-/** The largest PDF an office conversion may answer with: 100 MB. */
+/** The largest PDF an office conversion may answer with: 100 MiB, checked before it is read. */
 const MAX_OFFICE_OUTPUT_BYTES = 100 * 1024 * 1024
 
 const fail = (reason: OfficeConvertError['reason'], message: string) =>
@@ -100,79 +98,34 @@ const viaGotenberg = (config: OfficeConfig, url: string) => (file: OfficeFile) =
     Effect.withSpan('office.gotenberg-convert')
   )
 
-/** The places a LibreOffice is installed when `OFFICE_SOFFICE_PATH` names none. */
-const SOFFICE_CANDIDATES: ReadonlyArray<string> = [
-  '/Applications/LibreOffice.app/Contents/MacOS/soffice',
-  '/usr/bin/soffice',
-  '/usr/local/bin/soffice',
-  '/opt/homebrew/bin/soffice',
-  'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
-]
-
-const findSoffice = async (configured: string | undefined): Promise<string | undefined> => {
-  if (configured !== undefined)
-    return (await Bun.file(configured).exists()) ? configured : undefined
-  const onPath = Bun.which('soffice')
-  if (onPath !== null) return onPath
-  const found = await Promise.all(SOFFICE_CANDIDATES.map((path) => Bun.file(path).exists()))
-  return SOFFICE_CANDIDATES[found.indexOf(true)]
-}
-
 /**
- * Kill the whole process group a detached `soffice` leads. The `soffice`
- * launcher forks `soffice.bin`, which a signal to the launcher alone leaves
- * running; the group takes both. An already-empty group (`ESRCH`) and Windows,
- * which has no process groups, fall back to the launcher itself.
+ * A LibreOffice conversion run as an Effect that, when its fiber is
+ * interrupted (an import stopped with Ctrl+C, a request gone), aborts the
+ * conversion and WAITS for it to settle: its process group is killed and its
+ * scratch directory, the temporary copy of the document, removed before the
+ * interruption completes. A plain `tryPromise` would let the fiber go on
+ * while both are still there.
  */
-const killGroup = (child: {
-  readonly pid: number
-  kill: (signal?: number | NodeJS.Signals) => void
-}) => {
-  try {
-    process.kill(-child.pid, 'SIGKILL')
-  } catch {
-    child.kill('SIGKILL')
-  }
-}
-
-/** Run `soffice --headless --convert-to pdf` on the file in a scratch directory, removed after. */
-const runSoffice = async (soffice: string, file: OfficeFile, timeoutMs: number) => {
-  const dir = await mkdtemp(join(tmpdir(), 'sovrium-office-'))
-  try {
-    const input = join(dir, file.name)
-    await writeFile(input, file.bytes)
-    const child = Bun.spawn(
-      [
-        soffice,
-        '--headless',
-        '--norestore',
-        `-env:UserInstallation=file://${join(dir, 'profile')}`,
-        '--convert-to',
-        'pdf',
-        '--outdir',
-        dir,
-        input,
-      ],
-      // Its own process group, so a timeout kills `soffice.bin` with the launcher.
-      { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', detached: true }
+const settledOnInterrupt = <A>(
+  run: (signal: AbortSignal) => Promise<A>,
+  onRejected: (cause: unknown) => OfficeConvertError
+): Effect.Effect<A, OfficeConvertError> =>
+  Effect.callback<A, OfficeConvertError>((resume) => {
+    const controller = new AbortController()
+    const running = run(controller.signal)
+    running.then(
+      (value) => resume(Effect.succeed(value)),
+      (cause: unknown) => resume(Effect.fail(onRejected(cause)))
     )
-    const deadline = { hit: false }
-    const timer = setTimeout(() => {
-      deadline.hit = true
-      killGroup(child)
-    }, timeoutMs)
-    const code = await child.exited.finally(() => clearTimeout(timer))
-    // Whatever the launcher left behind once it exits is reaped with the group.
-    killGroup(child)
-    if (deadline.hit) return { kind: 'timeout' } as const
-    const pdf = await readFile(join(dir, ENGINE_OUTPUT_NAME)).catch(() => undefined)
-    return pdf === undefined || code !== 0
-      ? ({ kind: 'failed' } as const)
-      : ({ kind: 'ok', bytes: new Uint8Array(pdf) } as const)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-}
+    // effect-promise: total -- both outcomes of the conversion are caught into undefined.
+    return Effect.promise(() => {
+      controller.abort()
+      return running.then(
+        () => undefined,
+        () => undefined
+      )
+    })
+  })
 
 const viaSoffice = (config: OfficeConfig) => (file: OfficeFile) =>
   Effect.gen(function* () {
@@ -188,16 +141,33 @@ const viaSoffice = (config: OfficeConfig) => (file: OfficeFile) =>
           : `OFFICE_SOFFICE_PATH (${config.sofficePath}) is not a LibreOffice soffice executable`
       )
     }
-    const outcome = yield* Effect.tryPromise({
-      try: () => runSoffice(soffice, file, config.timeoutMs),
-      catch: (cause) =>
+    const outcome = yield* settledOnInterrupt(
+      (signal) =>
+        runSofficeConversion({
+          soffice,
+          bytes: file.bytes,
+          inputName: file.name,
+          format: 'pdf',
+          outputName: ENGINE_OUTPUT_NAME,
+          timeoutMs: config.timeoutMs,
+          maxOutputBytes: MAX_OFFICE_OUTPUT_BYTES,
+          signal,
+        }),
+      (cause) =>
         fail(
           'office_conversion_failed',
           `LibreOffice could not convert "${file.name}" (${String(cause)})`
-        ),
-    })
+        )
+    )
     if (outcome.kind === 'timeout') return yield* timedOut(config)
-    if (outcome.kind === 'failed') {
+    if (outcome.kind === 'too-large') {
+      // Refused by its size on disk, before it is read: never held whole.
+      return yield* fail(
+        'office_conversion_failed',
+        `the PDF LibreOffice made of "${file.name}" is larger than ${String(MAX_OFFICE_OUTPUT_BYTES / 1024 / 1024)} MiB`
+      )
+    }
+    if (outcome.kind !== 'ok') {
       return yield* fail('office_conversion_failed', `LibreOffice could not convert "${file.name}"`)
     }
     return outcome.bytes

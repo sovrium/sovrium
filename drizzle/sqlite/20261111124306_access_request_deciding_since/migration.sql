@@ -1,0 +1,1 @@
+ALTER TABLE `auth_access_request` ADD `deciding_since` integer;

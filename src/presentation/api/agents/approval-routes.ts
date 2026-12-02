@@ -26,8 +26,10 @@
  *   POST /api/agents/:name/approvals/:id/reject  — reject a pending request.
  *
  * Listing, reading and deciding on approvals follow the agent's trigger list
- * (`checkTriggerPermission`, admins included): anyone else is answered as for
- * an undeclared agent, before any approval lookup. Inside the list, a decision
+ * (`checkTriggerPermission`, admins included), except for an agent no person
+ * may address (`permissions.trigger: 'none'`), whose approvals admit
+ * admin-equivalent callers alone (`checkApprovalsPermission`): anyone else is
+ * answered as for an undeclared agent, before any approval lookup. Inside the list, a decision
  * also needs a role level at least the agent's (404 otherwise). Approved actions execute under the agent's identity, never the
  * approver's. Every decision is recorded in the approval activity log.
  *
@@ -37,8 +39,12 @@
  */
 
 import { Effect } from 'effect'
+import { readAgentDay } from '@/application/use-cases/agents/agent-daily-budget'
+import { readMemberAllowance } from '@/application/use-cases/agents/member-allowance'
+import { getUserRoleColumn } from '@/application/use-cases/tables/user-role'
 import {
   agentListResponseSchema,
+  agentMemberUsageResponseSchema,
   agentUsageResponseSchema,
   serializedAgentSchema,
 } from '@/domain/models/api/agents/agents'
@@ -48,21 +54,28 @@ import {
   resolveAgentLimits,
 } from '@/domain/models/app/agents/agent-gate-validation'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
-import { getAgentUsage } from '@/infrastructure/ai/agents/agent-limits'
 import {
   checkAgentListPermission,
+  checkApprovalsPermission,
   checkTriggerPermission,
   judgeAgentTriggers,
 } from '@/presentation/api/agents/agent-trigger-guard'
 import { agentNotFound, findAgent } from '@/presentation/api/runtime/agent-lookup'
 import { errorBody, notFoundBody } from '@/presentation/api/runtime/auth-helpers'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { runAgentAction, type ExecuteRequestBody } from './agent-action-run'
 import { checkExecutionGates } from './agent-execution-gates'
 import { serializeAgent } from './agent-presenter'
-import { decideAsApprover, type Decision } from './approval-decision'
+import {
+  approvalConflict,
+  decideAsApprover,
+  readerMayDecide,
+  type Decision,
+} from './approval-decision'
 import { answerApproval, answerApprovals } from './approval-presenter'
-import { listApprovals, readApproval } from './approval-store-access'
+import { listKeptApprovals, readKeptApproval } from './approval-store-access'
+import { countedMember } from './member-allowance-gate'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { DomainServices } from '@/infrastructure/logging/request-effect'
@@ -146,6 +159,19 @@ const resolveAgent = (c: Context, app: App | undefined) =>
     return refusal ? { refusal } : { agent }
   })
 
+/**
+ * The agent an approvals route addresses, or the 404 standing in for it: as
+ * {@link resolveAgent}, except that the held calls of an agent no person may
+ * address are opened to admin-equivalent callers (`checkApprovalsPermission`).
+ */
+const resolveApprovalsAgent = (c: Context, app: App | undefined) =>
+  Effect.gen(function* () {
+    const agent = findAgent(app, c.req.param('name') ?? '')
+    if (!agent) return { refusal: agentNotFound(c) }
+    const refusal = yield* checkApprovalsPermission(c, agent, app)
+    return refusal ? { refusal } : { agent }
+  })
+
 const handleExecute = (app: App | undefined) =>
   handled((c) =>
     Effect.gen(function* () {
@@ -199,7 +225,7 @@ const handleExecute = (app: App | undefined) =>
         return c.json(notFoundBody(`Agent '${agent.name}' cannot access this resource.`), 404)
       }
 
-      return yield* runAgentAction(c, agent, body, action)
+      return yield* runAgentAction(c, { app, agent }, body, action)
     })
   )
 
@@ -250,25 +276,52 @@ const handleGetAgent = (app: App | undefined) =>
  * Daily token-usage readback.
  *
  * Reports the agent's tokens consumed during the current UTC day alongside
- * its effective `maxTokensPerDay` budget. The counter resets at midnight UTC.
+ * its effective `maxTokensPerDay` budget, read from the stored day. The day
+ * resets at midnight UTC.
  */
 const handleGetUsage = (app: App | undefined) =>
   handled((c) =>
-    Effect.map(
+    Effect.gen(function* () {
       // Token spend is the operator's cost ledger for this agent; an anonymous
       // caller has no business reading it.
-      resolveAgent(c, app),
-      (target) => {
-        if (target.refusal) return target.refusal
-        const { agent } = target
-        const limits = resolveAgentLimits(agent.limits)
-        return shapedJson(
-          c,
-          getAgentUsage(agent.name, limits.maxTokensPerDay),
-          agentUsageResponseSchema
-        )
+      const target = yield* resolveAgent(c, app)
+      if (target.refusal) return target.refusal
+      const { agent } = target
+      const limits = resolveAgentLimits(agent.limits)
+      const figure = yield* readAgentDay(agent.name, limits.maxTokensPerDay)
+      return shapedJson(c, figure, agentUsageResponseSchema)
+    })
+  )
+
+/**
+ * `GET /api/agents/:name/usage/me` — the signed-in member's OWN allowance on
+ * the agent and what she spent this period. The member is the session's
+ * account, never a client-sent id. Without a session, outside her trigger
+ * grant, or on an agent that counts nobody's tokens, it answers 404.
+ */
+const handleGetMemberUsage = (app: App | undefined) =>
+  handled((c) =>
+    Effect.gen(function* () {
+      const userId = getSessionContext(c)?.userId
+      if (userId === undefined) return agentNotFound(c)
+      const target = yield* resolveAgent(c, app)
+      if (target.refusal) return target.refusal
+      const member = countedMember(target.agent, userId)
+      if (member === undefined) return agentNotFound(c)
+      const figure = yield* readMemberAllowance({
+        ...member,
+        roleColumn: yield* getUserRoleColumn(userId, app ?? {}),
+      })
+      const body = {
+        agent: member.agentName,
+        period: figure.period,
+        periodStart: figure.periodStart.toISOString(),
+        resetsAt: figure.resetsAt.toISOString(),
+        tokensUsed: figure.tokensUsed,
+        tokensAllowed: figure.tokensAllowed,
       }
-    )
+      return shapedJson(c, body, agentMemberUsageResponseSchema)
+    })
   )
 
 const handleListApprovals = (app: App | undefined) =>
@@ -277,27 +330,27 @@ const handleListApprovals = (app: App | undefined) =>
       // A pending approval carries the queued action's payload — table, record id
       // and field values the agent is about to write. At least as sensitive as
       // the `systemPrompt` the readback gate withholds.
-      const target = yield* resolveAgent(c, app)
+      const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
       const statusFilter = c.req.query('status')
-      const all = yield* listApprovals(target.agent.name)
+      const all = yield* listKeptApprovals(target.agent.name, app)
       const filtered =
         statusFilter === undefined ? all : all.filter((record) => record.status === statusFilter)
-      return answerApprovals(c, filtered)
+      return answerApprovals(c, filtered, yield* readerMayDecide(c, app, target.agent))
     })
   )
 
 const handleGetApproval = (app: App | undefined) =>
   handled((c) =>
     Effect.gen(function* () {
-      const target = yield* resolveAgent(c, app)
+      const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
       const approvalId = c.req.param('id') ?? ''
-      const record = yield* readApproval(approvalId)
+      const record = yield* readKeptApproval(approvalId, app)
       if (!record || record.agentName !== target.agent.name) {
         return c.json(notFoundBody(`Approval '${approvalId}' not found.`), 404)
       }
-      return answerApproval(c, record)
+      return answerApproval(c, record, yield* readerMayDecide(c, app, target.agent))
     })
   )
 
@@ -306,27 +359,16 @@ const handleDecision = (app: App | undefined, decision: Decision) =>
     Effect.gen(function* () {
       // Before the approval lookup: a caller the trigger list does not admit learns
       // nothing about which approval ids exist, and decides on none of them.
-      const target = yield* resolveAgent(c, app)
+      const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
       const { agent } = target
       const approvalId = c.req.param('id') ?? ''
-      const record = yield* readApproval(approvalId)
+      const record = yield* readKeptApproval(approvalId, app)
       if (!record || record.agentName !== agent.name) {
         return c.json(notFoundBody(`Approval '${approvalId}' not found.`), 404)
       }
 
-      if (record.status !== 'pending') {
-        return c.json(
-          {
-            ...errorBody({
-              error: `Approval '${approvalId}' is already ${record.status}.`,
-              code: ApiErrorCode.CONFLICT,
-            }),
-            status: record.status,
-          },
-          409
-        )
-      }
+      if (record.status !== 'pending') return approvalConflict(c, approvalId, record.status)
 
       return yield* decideAsApprover(c, { app, agent, record, decision })
     })
@@ -351,6 +393,7 @@ export function chainAgentApprovalRoutes<T extends Hono>(honoApp: T, app?: App):
     .get('/api/agents/:name/approvals/:id', (c) => handleGetApproval(app)(c))
     .get('/api/agents/:name/approvals', (c) => handleListApprovals(app)(c))
     .get('/api/agents/:name/usage', (c) => handleGetUsage(app)(c))
+    .get('/api/agents/:name/usage/me', (c) => handleGetMemberUsage(app)(c))
     .get('/api/agents', (c) => handleListAgents(app)(c))
     .get('/api/agents/:name', (c) => handleGetAgent(app)(c)) as T
 }

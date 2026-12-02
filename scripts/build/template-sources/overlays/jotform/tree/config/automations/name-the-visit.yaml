@@ -1,0 +1,38 @@
+# A visit booked from an intake (by the team, or when the intake is approved)
+# takes the patient's name and email from it, so the calendar labels it and
+# the reminder reaches her. A visit a patient books from the form already
+# carries the name and email she typed, and has no intake: nothing to copy.
+name: name-the-visit
+label: "Visit linked to an intake: copy the patient's name and email"
+description: Copy the patient's name and email from the linked intake onto the visit.
+enabled: true
+trigger:
+  type: record
+  table: appointments
+  events:
+    - create
+    - update
+  watchFields:
+    - intake
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.intake}}'
+        operator: isNotEmpty
+actions:
+  - name: patient
+    type: record
+    operator: read
+    props:
+      table: patient_intake_responses
+      id: '{{trigger.data.record.intake}}'
+  - name: nameTheVisit
+    type: record
+    operator: update
+    props:
+      table: appointments
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+      data:
+        patient_name: '{{steps.patient.record.full_name}}'
+        email: '{{steps.patient.record.email}}'

@@ -13,7 +13,7 @@ import { createContext } from 'react'
  * carries none.
  *
  * The mounter provides it around every island, so a hook deep inside one can
- * answer to a sibling that names the component, as `onSuccess.refetch` does,
+ * answer to a write that names the component,
  * without each island threading its id down by hand.
  */
 export const IslandHostIdContext = createContext<string | undefined>(undefined)

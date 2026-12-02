@@ -2,7 +2,7 @@
 
 > Show who is online, when each person was last seen, and who is typing, to the roles you name and never to anonymous visitors.
 
-Page presence (`presence: true` on a page) shows who is on that page. `auth.presence` answers a wider question: is this person online anywhere in the app.
+`auth.presence` shows whether a person is online anywhere in the app. Only the roles in `visibleTo` see it. Page presence (`presence: true` on a page) is narrower: it shows who is on that one page.
 
 ```yaml
 auth:
@@ -10,14 +10,22 @@ auth:
     - type: emailAndPassword
   presence:
     visibleTo: [admin, member]
-    lastSeen: true
-    typing: true
+    lastSeen: true # keep the time each person last left
+    typing: true # show who is writing in a conversation
 ```
 
+A person is online while one of her pages is open. Readers in `visibleTo` see her status in the user picker of a `user` field (`GET /api/users/directory`), and it updates live as people come and go.
+
+With `typing: true`, a page following one record (a conversation) shows who is writing in it, until that person sends or pauses for a few seconds.
+
+:::details Who never sees presence
+
+- A reader whose role is not in `visibleTo` gets no online status, no last seen and no typing signal.
+- An anonymous visitor never gets any of it.
+- Last seen is personal data: it is in the person's account export and is deleted with her account.
+
+:::
+
+## Configuration
+
 <!-- sovrium:options AuthPresenceSchema -->
-
-A person is online while one of her pages holds the app's realtime connection open. With `lastSeen: true`, the time her last connection closed is kept and shown as `lastSeen`. Both are read-only facts on a person, carried by each entry of the user directory a `user` field's picker reads (`GET /api/users/directory`) for a reader whose role is in `visibleTo`, and pushed to such readers over their own connection as people come and go. A reader of any other role receives neither, and an anonymous visitor never receives any of it.
-
-With `typing: true`, a page following one record (a conversation) relays who is writing under it to the readers of that record whose role is in `visibleTo`, until she sends or stops for a few seconds.
-
-Last seen is personal data: listed in her account export and deleted with her account.

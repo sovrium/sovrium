@@ -7,6 +7,7 @@
 
 import { type ReactElement } from 'react'
 import { omitInternalMarkers } from '../props/internal-marker-props'
+import { readerZoneBody } from './reader-zone-time'
 import type { ElementProps } from './html-element-renderer'
 
 // NOTE: there is no generic `renderContent` renderer; no consumer needs one.
@@ -19,7 +20,7 @@ export function renderParagraph(
   content: string | undefined,
   children: readonly React.ReactNode[]
 ): ReactElement {
-  return <p {...omitInternalMarkers(props)}>{content || children}</p>
+  return <p {...omitInternalMarkers(props)}>{readerZoneBody(content, children, props)}</p>
 }
 
 /**
@@ -30,7 +31,7 @@ export function renderCode(
   content: string | undefined,
   children: readonly React.ReactNode[]
 ): ReactElement {
-  return <code {...omitInternalMarkers(props)}>{content || children}</code>
+  return <code {...omitInternalMarkers(props)}>{readerZoneBody(content, children, props)}</code>
 }
 
 /**
@@ -41,7 +42,7 @@ export function renderPre(
   content: string | undefined,
   children: readonly React.ReactNode[]
 ): ReactElement {
-  return <pre {...omitInternalMarkers(props)}>{content || children}</pre>
+  return <pre {...omitInternalMarkers(props)}>{readerZoneBody(content, children, props)}</pre>
 }
 
 /**
@@ -52,7 +53,11 @@ export function renderBlockquote(
   content: string | undefined,
   children: readonly React.ReactNode[]
 ): ReactElement {
-  return <blockquote {...omitInternalMarkers(props)}>{content || children}</blockquote>
+  return (
+    <blockquote {...omitInternalMarkers(props)}>
+      {readerZoneBody(content, children, props)}
+    </blockquote>
+  )
 }
 
 /**
@@ -63,5 +68,5 @@ export function renderKbd(
   content: string | undefined,
   children: readonly React.ReactNode[]
 ): ReactElement {
-  return <kbd {...omitInternalMarkers(props)}>{content || children}</kbd>
+  return <kbd {...omitInternalMarkers(props)}>{readerZoneBody(content, children, props)}</kbd>
 }

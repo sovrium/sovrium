@@ -1,0 +1,187 @@
+# One post. A single page serves every post (`collection`), read at
+# /blog/<slug>: its title, the byline with the author's portrait, the cover,
+# the body, who wrote it, and the post published before it. Only a Published
+# post has a page: a draft's or a scheduled post's address answers 404.
+name: post
+path: /blog/:slug
+# Served in English only: a post is written once, in English, so its page
+# has no French twin. The French blog lists it with its French title and
+# summary and links here, labelled as English.
+languages: [en]
+collection:
+  table: posts
+  slugField: slug
+  filter:
+    - field: status
+      operator: eq
+      value: Published
+# The feed at /feed.xml, newest first, named after the studio rather than
+# after one post.
+rss:
+  limit: 20
+  title: Kestrel & Finch
+  description: Notes from a product design studio on research, interface design and handing a design over.
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  analytics:
+    $ref: ./_site-analytics.yaml
+  title: $record.title · Kestrel & Finch
+  description: $record.summary
+  # One address per post for search engines, on the host the visitor came
+  # by, and a card for a link shared in a chat or a social network: the
+  # post's title and summary over the studio's card. The card is a PNG, the
+  # format every network renders (never AVIF).
+  canonical: $app.origin/blog/$record.slug
+  openGraph:
+    type: article
+    title: $record.title
+    siteName: Kestrel & Finch
+    url: $app.origin/blog/$record.slug
+    image: /social-card.png
+    imageAlt: '$t:post.cardAlt'
+  twitter: { card: summary_large_image }
+  # The post described for search engines as an Article: its headline, its
+  # author and the day it went live.
+  structuredData:
+    '@context': https://schema.org
+    '@type': Article
+    headline: $record.title
+    description: $record.summary
+    author: { '@type': Person, name: $record.author_name }
+    datePublished: $record.published_at
+    publisher: { '@type': Organization, name: Kestrel & Finch }
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: article
+        props:
+          className: mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-10 pt-14 pb-16 max-md:px-4 max-md:pt-8
+        children:
+          - type: container
+            element: nav
+            props:
+              aria-label: '$t:nav.breadcrumb'
+              className: flex items-center gap-1.5 text-sm text-muted-foreground
+            children:
+              - type: link
+                props:
+                  href: /blog
+                  className: text-muted-foreground no-underline hover:text-foreground
+                content: '$t:nav.blog'
+              - type: text
+                element: span
+                props:
+                  aria-hidden: 'true'
+                content: /
+              - type: text
+                element: span
+                props:
+                  className: text-foreground
+                content: $record.title
+          - type: text
+            element: h1
+            props:
+              className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+            content: $record.title
+          # The byline: who wrote it, and when.
+          - type: container
+            props:
+              className: flex flex-wrap items-center gap-2 text-sm text-muted-foreground
+            children:
+              - type: image
+                props:
+                  src: $record.author_photo_url
+                  alt: ''
+                  className: size-7 rounded-full border border-border bg-muted object-cover
+              - type: text
+                element: span
+                props:
+                  className: font-medium text-foreground
+                content: $record.author_name
+              - type: text
+                element: span
+                props:
+                  aria-hidden: 'true'
+                content: ·
+              - type: text
+                element: span
+                content: $record.date_label
+          - type: image
+            props:
+              src: $record.cover_url
+              alt: ''
+              className: aspect-video w-full rounded-lg border border-border bg-muted object-cover
+          - type: record-field
+            props:
+              field: body
+              className: flex flex-col gap-3 text-base leading-7 text-foreground
+            classes:
+              parts:
+                heading2: mt-4 text-2xl font-semibold tracking-tight
+                heading3: mt-2 text-lg font-semibold
+                list: m-0 flex list-disc flex-col gap-1 pl-6
+                quote: my-2 border-l-4 border-border py-1 pl-4 text-lg
+                link: text-primary underline underline-offset-4
+          # Who wrote it: the author's card, and the way to the rest of the team.
+          - type: container
+            element: aside
+            props:
+              aria-label: '$t:post.aboutAuthor'
+              className: mt-4 flex items-center gap-4 rounded-lg border border-border bg-card p-4
+            children:
+              - type: image
+                props:
+                  src: $record.author_photo_url
+                  alt: ''
+                  className: size-12 rounded-full border border-border bg-muted object-cover
+              - type: container
+                props:
+                  className: flex grow flex-col gap-0.5
+                children:
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: $record.author_name
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: '$t:post.authorRole'
+              - type: link
+                props:
+                  href: /team
+                  className: text-sm font-medium text-primary no-underline hover:underline
+                content: '$t:post.meetTeam'
+          # The post published just before this one. The blog lists posts
+          # newest first (the table's default view), so in that order it is
+          # the NEXT row: `$collection.next`. The oldest post has none, and
+          # the link is left out.
+          - type: container
+            element: nav
+            props:
+              aria-label: '$t:post.previous'
+              className: mt-2 border-t border-border pt-4
+            children:
+              - type: link
+                props:
+                  href: /blog/$collection.next.slug
+                  className: flex flex-col gap-0.5 rounded-lg border border-border bg-card px-4 py-3 no-underline hover:border-primary
+                children:
+                  - type: text
+                    element: span
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: '$t:post.previousArrow'
+                  - type: text
+                    element: span
+                    props:
+                      className: text-sm font-medium text-foreground
+                    content: $collection.next.title
+      - $ref: ./_site-footer.yaml

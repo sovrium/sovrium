@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import {
   distinctArrayAggExpression,
   emptyArrayLiteral,
@@ -14,6 +15,7 @@ import {
 } from '../sql/dialect-ddl'
 import { generateSqlCondition } from '../table-queries/filter-ddl-text'
 import { compileFilterTree } from '../table-queries/filter-tree'
+import { relativeDateDdlCondition } from '../views/relative-date-ddl'
 import type { Table } from '@/domain/models/app/tables'
 import type { ViewFilterCondition, ViewFilterNode } from '@/domain/models/app/tables/views/filters'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -26,6 +28,8 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
 export type RelatedFilterScope = {
   readonly allTables?: readonly Table[]
   readonly relatedTable: string
+  /** The zone a relative day is read in on PostgreSQL; the instance zone when omitted. */
+  readonly zone?: string
 }
 
 /** The fields of the related table a scope names, or `undefined` when none is declared. */
@@ -69,11 +73,25 @@ export const relatedAliasOf = (relatedTable: string, fieldName: string): string 
 export const buildWhereClause = (
   dialect: DatabaseDialect,
   filter: ViewFilterCondition,
-  aliasPrefix: string
+  aliasPrefix: string,
+  related: {
+    readonly field?: { readonly type?: string; readonly resultType?: unknown }
+    readonly zone?: string
+  } = {}
 ): string => {
   const { field, operator, value } = filter
   const column = `${aliasPrefix}.${quoteSqlIdentifier(field)}`
-  return generateSqlCondition(column, operator, value, { dialect, useEscapeSqlString: true })
+  // A relative date (`$today`, `$now-1h`) reads the database's clock when the
+  // record is read, its day in the instance zone on PostgreSQL, as a table
+  // view's copy reads it.
+  const relative = relativeDateDdlCondition(column, filter, {
+    dialect,
+    field: related.field,
+    zone: related.zone ?? instanceZoneId(process.env),
+  })
+  return (
+    relative ?? generateSqlCondition(column, operator, value, { dialect, useEscapeSqlString: true })
+  )
 }
 
 /**
@@ -102,10 +120,15 @@ export const compileRelationalFilter = (
 ): string | undefined =>
   node === undefined
     ? undefined
-    : compileFilterTree(node, (condition) => buildWhereClause(dialect, condition, alias), {
-        wrapGroups: true,
-        fields: relatedFieldsOf(scope),
-      })
+    : compileFilterTree(
+        node,
+        (condition) =>
+          buildWhereClause(dialect, condition, alias, {
+            field: relatedFieldsOf(scope)?.find((field) => field.name === condition.field),
+            zone: scope?.zone,
+          }),
+        { wrapGroups: true, fields: relatedFieldsOf(scope) }
+      )
 
 /**
  * Map a rollup `aggregation` term to the SQL that computes it, on `dialect`.

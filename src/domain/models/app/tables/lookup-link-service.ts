@@ -23,13 +23,15 @@
  * the formulas built over them.
  */
 
+import { formulaInputsOf } from './formula-read-set-service'
 import {
   mayReadRelatedField,
   mayReadRelatedTable,
+  toManyLinksClosedToDerivedValues,
   toManyLinksRefusedTo,
   type RelatedReader,
 } from './related-field-read-service'
-import { extractFieldReferences } from './table-formula-validation'
+import { resolveRelationshipForeignKey } from './relationship-foreign-key'
 import type { App, Table } from '@/domain/models/app'
 
 /**
@@ -49,6 +51,12 @@ export type LookupRoad = 'column' | 'junction' | 'reverse'
 export interface LookupLink {
   readonly lookup: string
   readonly relationship: string
+  /**
+   * The one-to-many link of this table a `reverse` lookup reads through, when
+   * it is declared here: its related rows are the ones `relationship` names
+   * back, and a reader refused the link is refused what is read through it.
+   */
+  readonly throughLink?: string
   readonly relatedTable: Table
   readonly road: LookupRoad
   readonly manyToMany: boolean
@@ -58,6 +66,10 @@ export interface LookupLink {
 
 const roadOf = (relationType: unknown): LookupRoad =>
   relationType === 'many-to-many' || relationType === 'one-to-many' ? 'junction' : 'column'
+
+/** A link's own `filters`, spread only when the field declares some. */
+const filtersOf = (filters: unknown): Pick<LookupLink, 'filters'> =>
+  filters === undefined ? {} : { filters }
 
 /**
  * The reverse road of a lookup whose `relationshipField` is not a relationship
@@ -86,9 +98,77 @@ const reverseLinkOf = (
           road: 'reverse',
           manyToMany: false,
           relatedField: String(rest.relatedField),
-          ...(rest.filters === undefined ? {} : { filters: rest.filters }),
+          ...filtersOf(rest.filters),
         },
       ]
+}
+
+/**
+ * A lookup through a one-to-many link declared on `tableName`: the related
+ * rows hold this record's key, so it is read as a `reverse` lookup through
+ * that key column — the column a count or a rollup over the same link reads
+ * (`resolveRelationshipForeignKey`) — and is judged over the rows it copies,
+ * as a reverse lookup is. `undefined` when the key cannot be determined (a
+ * config the startup check refuses).
+ */
+const ownOneToManyLinkOf = (
+  tableName: string,
+  lookup: { readonly name: string; readonly relatedField: string; readonly filters: unknown },
+  relationship: Table['fields'][number],
+  relatedTable: Table
+): LookupLink | undefined => {
+  const resolution = resolveRelationshipForeignKey({
+    relationshipField: relationship,
+    parentTableName: tableName,
+    childTable: relatedTable,
+  })
+  return resolution.resolved
+    ? {
+        lookup: lookup.name,
+        relationship: resolution.column,
+        throughLink: relationship.name,
+        relatedTable,
+        road: 'reverse',
+        manyToMany: false,
+        relatedField: lookup.relatedField,
+        ...filtersOf(lookup.filters),
+      }
+    : undefined
+}
+
+/**
+ * The link `derived` reads through `relationship`, a relationship of
+ * `tableName` to `table`: its own key column, a junction, or — for a lookup
+ * through a one-to-many — the key the related rows hold back
+ * ({@link ownOneToManyLinkOf}).
+ */
+const declaredLinkOf = (
+  tableName: string,
+  derived: {
+    readonly name: string
+    readonly type: string
+    readonly relatedField: string
+    readonly filters: unknown
+  },
+  relationship: Table['fields'][number],
+  table: Table
+): LookupLink => {
+  const { relationType } = relationship as { readonly relationType?: unknown }
+  const throughKey =
+    derived.type === 'lookup' && relationType === 'one-to-many'
+      ? ownOneToManyLinkOf(tableName, derived, relationship, table)
+      : undefined
+  return (
+    throughKey ?? {
+      lookup: derived.name,
+      relationship: relationship.name,
+      relatedTable: table,
+      road: roadOf(relationType),
+      manyToMany: relationType === 'many-to-many',
+      relatedField: derived.relatedField,
+      ...filtersOf(derived.filters),
+    }
+  )
 }
 
 /** The field types that read a related table through a relationship. */
@@ -128,24 +208,16 @@ const derivedLinksOf = (
         { relatedField, filters }
       )
     }
-    const { relatedTable, relationType } = relationship as {
-      readonly relatedTable?: unknown
-      readonly relationType?: unknown
-    }
+    const { relatedTable } = relationship as { readonly relatedTable?: unknown }
     const table = app.tables?.find((t) => t.name === relatedTable)
-    return table === undefined
-      ? []
-      : [
-          {
-            lookup: field.name,
-            relationship: relationship.name,
-            relatedTable: table,
-            road: roadOf(relationType),
-            manyToMany: relationType === 'many-to-many',
-            relatedField: String(relatedField),
-            ...(filters === undefined ? {} : { filters }),
-          },
-        ]
+    if (table === undefined) return []
+    const derived = {
+      name: field.name,
+      type: field.type,
+      relatedField: String(relatedField),
+      filters,
+    }
+    return [declaredLinkOf(tableName, derived, relationship, table)]
   })
 }
 
@@ -168,28 +240,37 @@ export const countLinksOf = (app: App, tableName: string): readonly LookupLink[]
   derivedLinksOf(app, tableName, COUNTS)
 
 /** Does `table` declare a row-level read rule? */
-const isRowRuled = (table: Table): boolean => table.rowLevelPermissions?.read?.when !== undefined
+export const isRowRuled = (table: Table): boolean =>
+  table.rowLevelPermissions?.read?.when !== undefined
 
 /**
- * Does `field` of `tableName` copy a value a row-level read rule can hide —
- * a lookup through a link to a table with such a rule, a lookup of such a
- * field however many tables away, or a formula over one? A rollup and a count
- * aggregate every related record whatever the reader's row rule, so neither
- * counts. `seen` stops a chain that loops back on itself.
+ * Which tables a lookup chain is judged at: those whose records list may
+ * return a reader fewer than every row. On the schema alone, a table with a
+ * row-level read rule ({@link isRowRuled}); for one reader, also a table her
+ * list's admission narrows (a grant).
+ */
+export type NarrowsReader = (table: Table) => boolean
+
+/**
+ * Does `field` of `tableName` copy a value a narrowed table can hide — a
+ * lookup through a link to such a table, a lookup of such a field however
+ * many tables away, or a formula over one? A rollup and a count aggregate
+ * every related record whatever the reader's row rule, so neither counts.
+ * `seen` stops a chain that loops back on itself.
  */
 const readsRowRuledValue = (
   app: App,
   target: { readonly tableName: string; readonly field: string },
-  seen: ReadonlySet<string>
+  scope: { readonly seen: ReadonlySet<string>; readonly narrows: NarrowsReader }
 ): boolean => {
   const { tableName, field } = target
   const key = `${tableName}.${field}`
-  if (seen.has(key)) return false
-  const next = new Set([...seen, key])
+  if (scope.seen.has(key)) return false
+  const next = { ...scope, seen: new Set([...scope.seen, key]) }
   const link = lookupLinksOf(app, tableName).find((candidate) => candidate.lookup === field)
   if (link !== undefined) {
     return (
-      isRowRuled(link.relatedTable) ||
+      scope.narrows(link.relatedTable) ||
       readsRowRuledValue(app, { tableName: link.relatedTable.name, field: link.relatedField }, next)
     )
   }
@@ -199,17 +280,23 @@ const readsRowRuledValue = (
 
 /**
  * The lookups of `tableName` that copy a lookup (or a formula over one) a
- * row-level rule can hide further along — a lookup of a lookup, judged by
+ * narrowed table can hide further along — a lookup of a lookup, judged by
  * every record it reads through, not only the one its own link names. A
  * reader may read the record in between and still not the one two tables
- * away.
+ * away. `narrows` names the tables that hide a value: by default those with a
+ * row-level read rule; a read for one reader also passes the tables her list's
+ * admission narrows.
  */
-export const chainedLookupLinksOf = (app: App, tableName: string): readonly LookupLink[] =>
+export const chainedLookupLinksOf = (
+  app: App,
+  tableName: string,
+  narrows: NarrowsReader = isRowRuled
+): readonly LookupLink[] =>
   lookupLinksOf(app, tableName).filter((link) =>
     readsRowRuledValue(
       app,
       { tableName: link.relatedTable.name, field: link.relatedField },
-      new Set([`${tableName}.${link.lookup}`])
+      { seen: new Set([`${tableName}.${link.lookup}`]), narrows }
     )
   )
 
@@ -243,7 +330,9 @@ export const lookupChainOf = (
     if (lookupLinksOf(app, next.tableName).some((c) => c.lookup === next.field)) {
       return walk(next, path)
     }
-    return readsRowRuledValue(app, next, new Set()) ? undefined : path
+    return readsRowRuledValue(app, next, { seen: new Set(), narrows: isRowRuled })
+      ? undefined
+      : path
   }
   const path = walk({ tableName, field: lookup }, [])
   if (path === undefined) return undefined
@@ -282,7 +371,7 @@ const isStoredField = (table: Table, field: string): boolean =>
  * key column after the next, while the field it copies is itself a lookup, up
  * to exactly one many-to-many or reverse link at the end whose related field
  * is a stored value no row rule hides further along. `undefined` for any other
- * shape — no key column before the list, a one-to-many or second list link, a
+ * shape — no key column before the list, a second list link, a
  * copied lookup, formula, rollup or count at the end, or a chain longer than
  * {@link MAX_LOOKUP_CHAIN_DEPTH} links — which stays judged as unreadable.
  */
@@ -303,7 +392,7 @@ export const lookupListChainOf = (
     if (hops.length === 0 || !(link.manyToMany || link.road === 'reverse')) return undefined
     const plain =
       isStoredField(link.relatedTable, link.relatedField) &&
-      !readsRowRuledValue(app, next, new Set())
+      !readsRowRuledValue(app, next, { seen: new Set(), narrows: isRowRuled })
     return plain ? { hops, list: link } : undefined
   }
   return walk({ tableName, field: lookup }, [])
@@ -368,17 +457,20 @@ export const rowRuledTablesBehind = (
   )
 }
 
-/** Each formula field of `tableName`, with the field names its expression names. */
+/**
+ * Each formula field of `tableName`, with every field it reads: its
+ * conservative read set, directly or through another formula
+ * ({@link formulaInputsOf}).
+ */
 const formulaReferencesOf = (
   app: App,
   tableName: string
-): readonly (readonly [string, ReadonlySet<string>])[] =>
-  (app.tables?.find((t) => t.name === tableName)?.fields ?? []).flatMap((field) => {
-    const { formula } = field as { readonly formula?: unknown }
-    return field.type === 'formula' && typeof formula === 'string'
-      ? [[field.name, new Set(extractFieldReferences(formula))] as const]
-      : []
-  })
+): readonly (readonly [string, ReadonlySet<string>])[] => {
+  const table = app.tables?.find((t) => t.name === tableName)
+  return (table?.fields ?? []).flatMap((field) =>
+    field.type === 'formula' ? [[field.name, formulaInputsOf(table, field.name)] as const] : []
+  )
+}
 
 /**
  * May `reader` see the value `link` reads, as far as the schema tells? The
@@ -423,6 +515,7 @@ const maySeeLink = (
 ): boolean => {
   const { link, refusedLinks } = target
   if (link.road === 'junction' && refusedLinks.has(link.relationship)) return false
+  if (link.throughLink !== undefined && refusedLinks.has(link.throughLink)) return false
   return maySeeLinkSource(app, reader, link, seen)
 }
 
@@ -444,7 +537,7 @@ const relatedFieldRefused = (
   if (seen.has(key)) return false
   const next = new Set([...seen, key])
   const reads = derivedLinksOf(app, tableName, DERIVED).filter((inner) => inner.lookup === field)
-  const refusedLinks = toManyLinksRefusedTo(app, tableName, reader)
+  const refusedLinks = toManyLinksClosedToDerivedValues(app, tableName, reader)
   if (reads.some((inner) => !maySeeLink(app, reader, { link: inner, refusedLinks }, next))) {
     return true
   }
@@ -521,7 +614,8 @@ export const lookupKeyColumnsFor = (
  * The fields of `tableName` that read a related table `reader` may not read —
  * a lookup or a rollup into a related table or field refused to them, a count
  * of a related table refused to them, any of the three read through a link to
- * many records refused to them ({@link toManyLinksRefusedTo}) — and every
+ * many records closed to such values for them
+ * ({@link toManyLinksClosedToDerivedValues}) — and every
  * formula built over one of them. Each is left out of every record, exactly as the label of the same
  * relationship is. A judgement on the schema alone: it reads no row. Within a
  * table the reader may read, a rollup still aggregates every related record
@@ -534,7 +628,7 @@ export const relatedValuesRefusedTo = (
   tableName: string,
   reader: RelatedReader
 ): ReadonlySet<string> => {
-  const refusedLinks = toManyLinksRefusedTo(app, tableName, reader)
+  const refusedLinks = toManyLinksClosedToDerivedValues(app, tableName, reader)
   return withDependentFormulas(
     formulaReferencesOf(app, tableName),
     new Set(

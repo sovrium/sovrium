@@ -6,9 +6,9 @@
  */
 
 import { useEffect, useState } from 'react'
-import type { SharedFilterBindingConfig } from './use-shared-filter'
 import type * as ChannelModule from '../runtime/shared-filter-channel'
 import type { SharedRecordsParams } from '../runtime/shared-filter-param'
+import type { SharedFilterBindingConfig } from './use-shared-filter'
 
 type Channel = typeof ChannelModule
 type PublishedValue = ChannelModule.PublishedValue

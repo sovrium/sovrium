@@ -134,7 +134,7 @@ export const McpEnvSchema = Schema.Struct({
     BooleanFromString.pipe(
       Schema.annotate({
         description:
-          'Register the four stdio config WRITE tools (MCP_CONFIG_WRITE). Default: false. Honoured only by `sovrium mcp` AND only when the project directory was named explicitly; an HTTP-served instance registers no write tool whatever this says (ADR-022 A8, surface 10).',
+          'Register the four stdio config WRITE tools (MCP_CONFIG_WRITE). Default: false. Honoured only by `sovrium mcp` AND only when the project directory was named explicitly; an HTTP-served instance registers no write tool whatever this says.',
       })
     )
   ),

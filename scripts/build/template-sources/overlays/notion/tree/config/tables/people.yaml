@@ -1,0 +1,66 @@
+# The team directory: who works here, what they do and how to reach them, in
+# the team's own words. A guest the team works with from outside is listed
+# too, marked Guest, so everyone knows who reads the workspace. The account
+# field links each entry to the person's sign-in account.
+id: 7
+name: people
+label: Person
+labelPlural: People
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: works_as
+    label: Works as
+    type: single-line-text
+  - id: 3
+    name: standing
+    label: In the workspace
+    type: single-select
+    options:
+      - { value: Admin, color: '#5B3FA8' }
+      - { value: Member, color: '#7A7F8C' }
+      - { value: Guest, color: '#A15C07' }
+  - id: 4
+    name: email
+    label: Email
+    type: email
+  - id: 5
+    name: account
+    label: Account
+    type: user
+  - id: 6
+    name: based_in
+    label: Based in
+    type: single-line-text
+
+views:
+  - id: people_by_name
+    name: By name
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+
+# The team reads the directory. Each person keeps her own entry up to date
+# (what she works as, where she is based); an admin adds and removes people
+# and alone sets the facts the app relies on: the address and the account an
+# entry belongs to, and whether it is an admin, a member or a guest (the
+# request copies and the hand-over read them). A guest does not read it.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: standing, write: [admin] }
+    - { field: email, write: [admin] }
+    - { field: account, write: [admin] }
+
+# A member edits her own entry only; an admin edits every entry.
+rowLevelPermissions:
+  write:
+    when: { field: account, operator: eq, value: $currentUser.id }
+    exemptRoles: [admin]

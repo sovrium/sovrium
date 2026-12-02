@@ -22,15 +22,16 @@
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { withFormulasOver } from '@/domain/models/app/tables/lookup-link-service'
+import {
+  lookupKeyColumnsFor,
+  withFormulasOver,
+} from '@/domain/models/app/tables/lookup-link-service'
 import { readableRows, type LinkReader } from './linked-row-visibility'
 import { fieldLinkTable } from './many-to-many-fields'
+import { relationalFilterAsOfRead } from './relational-filter-clock'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type {
-  TableReadError,
-  QueryFilterNode,
-} from '@/application/ports/repositories/tables/table-repository'
+import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { App, Table } from '@/domain/models/app'
 
 /** A lookup through a many-to-many relationship, and what it copies. */
@@ -102,12 +103,11 @@ const passingLookupFilters = (
   Effect.gen(function* () {
     if (lookup.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
+    const filters = yield* relationalFilterAsOfRead(lookup.filters, lookup.relatedTable.fields)
     const rows = yield* repo.listRecords({
       session: reader.session,
       tableName: lookup.relatedTable.name,
-      filter: {
-        and: [{ field: 'id', operator: 'in', value: keys }, lookup.filters as QueryFilterNode],
-      },
+      filter: { and: [{ field: 'id', operator: 'in', value: keys }, filters] },
     })
     return new Set(rows.map((row) => String(row.id)))
   })
@@ -156,13 +156,106 @@ const linkedKeysOf = (
     )
   })
 
+type Requirements = TableRepository | DataSourceRepository | AuthRepository
+
+/**
+ * How a lookup of a lookup through a link to many records is judged: the
+ * lookups of that kind (`chained`), and the read of the linked records as
+ * their reader's own read of them carries them (`rows`), so a linked value a
+ * table further along hides from her drops out of the list.
+ */
+export interface ChainedListJudge {
+  readonly chained: ReadonlySet<string>
+  readonly rows: (
+    tableName: string,
+    rows: readonly Readonly<Record<string, unknown>>[]
+  ) => Effect.Effect<readonly Readonly<Record<string, unknown>>[], TableReadError, Requirements>
+}
+
 /** The records a pass narrows, the table they come from and who reads them. */
 interface NarrowingScope {
   readonly app: App
   readonly tableName: string
   readonly entries: readonly KeyedFields[]
   readonly reader: LinkReader
+  readonly judge?: ChainedListJudge | undefined
 }
+
+/** The linked rows `keys` names, by key, as stored. */
+const linkedRowsOf = (
+  lookup: ManyToManyLookup,
+  keys: readonly string[],
+  reader: LinkReader
+): Effect.Effect<
+  ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+  TableReadError,
+  TableRepository
+> =>
+  Effect.gen(function* () {
+    if (keys.length === 0) return new Map()
+    const rows = yield* (yield* TableRepository).listRecords({
+      session: reader.session,
+      tableName: lookup.relatedTable.name,
+      filter: { and: [{ field: 'id', operator: 'in', value: keys }] },
+    })
+    return new Map(rows.map((row) => [String(row.id), row] as const))
+  })
+
+/**
+ * The linked rows as their reader's own read of them carries the copied field:
+ * narrowed to it (and the keys it is judged by), then judged. A row whose
+ * copied value her read hides comes back without it.
+ */
+const judgedLinkedRows = (
+  scope: { readonly app: App; readonly judge: ChainedListJudge },
+  lookup: ManyToManyLookup,
+  linked: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+): Effect.Effect<
+  ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+  TableReadError,
+  Requirements
+> => {
+  const relatedName = lookup.relatedTable.name
+  const kept = new Set([
+    'id',
+    lookup.relatedField,
+    ...lookupKeyColumnsFor(scope.app, relatedName, [lookup.relatedField]),
+  ])
+  const narrowed = [...linked.values()].map((row) =>
+    Object.fromEntries(Object.entries(row).filter(([name]) => kept.has(name)))
+  )
+  return scope.judge
+    .rows(relatedName, narrowed)
+    .pipe(Effect.map((rows) => new Map(rows.map((row) => [String(row['id']), row] as const))))
+}
+
+/** Whether the copied value of `key` reads differently once judged: gone, or narrowed. */
+const changedOnJudgement = (
+  field: string,
+  linked: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+  judged: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+  key: string
+): boolean => {
+  const row = judged.get(key)
+  return row === undefined || !Object.hasOwn(row, field) || row[field] !== linked.get(key)?.[field]
+}
+
+/**
+ * The linked rows `keys` names that the reader may read (`readable`, as
+ * stored) and the same rows as her own read of them carries the copied field
+ * (`judged`); `undefined` when no rule and no chain narrows the lookup.
+ */
+const linkedAsRead = (scope: NarrowingScope, lookup: ManyToManyLookup, keys: readonly string[]) =>
+  Effect.gen(function* () {
+    const { app, reader } = scope
+    const ruled = yield* readableRows(app, lookup.relatedTable, keys, reader)
+    const judge = scope.judge?.chained.has(lookup.lookup) === true ? scope.judge : undefined
+    if (ruled === undefined && judge === undefined) return undefined
+    const readable = ruled ?? (yield* linkedRowsOf(lookup, keys, reader))
+    const judged =
+      judge === undefined ? readable : yield* judgedLinkedRows({ app, judge }, lookup, readable)
+    return { readable, judged }
+  })
 
 /** The new value of one lookup on every record that carries it and links to a hidden row. */
 const patchOf = (
@@ -173,9 +266,9 @@ const patchOf = (
     const { app, tableName, entries, reader } = scope
     // A record carrying a formula over the lookup is judged too: the formula
     // is computed over every linked row, so it goes when the lookup narrows.
-    const judged = withFormulasOver(app, tableName, new Set([lookup.lookup]))
+    const carried = withFormulasOver(app, tableName, new Set([lookup.lookup]))
     const carriers = entries.flatMap((entry, index) =>
-      [...judged].some((name) => Object.hasOwn(entry.fields, name)) &&
+      [...carried].some((name) => Object.hasOwn(entry.fields, name)) &&
       entry.id !== undefined &&
       entry.id !== null
         ? [{ index, id: String(entry.id) }]
@@ -190,10 +283,14 @@ const patchOf = (
     )
     const keysOf = (id: string): readonly string[] => links.get(id) ?? []
     const allKeys = [...new Set(carriers.flatMap((carrier) => keysOf(carrier.id)))]
-    const readable = yield* readableRows(app, lookup.relatedTable, allKeys, reader)
-    if (readable === undefined) return new Map()
+    const read = yield* linkedAsRead(scope, lookup, allKeys)
+    if (read === undefined) return new Map()
+    const { readable, judged } = read
+    const field = lookup.relatedField
     const narrowed = carriers.filter((carrier) =>
-      keysOf(carrier.id).some((key) => !readable.has(key))
+      keysOf(carrier.id).some(
+        (key) => !readable.has(key) || changedOnJudgement(field, readable, judged, key)
+      )
     )
     if (narrowed.length === 0) return new Map()
     const passing = yield* passingLookupFilters(lookup, [...readable.keys()], reader)
@@ -205,8 +302,8 @@ const patchOf = (
         const rows = keysOf(carrier.id)
           .filter((key) => passing.has(key))
           .flatMap((key) => {
-            const row = readable.get(key)
-            return row === undefined ? [] : [row]
+            const row = judged.get(key)
+            return row === undefined || !Object.hasOwn(row, field) ? [] : [row]
           })
         const value = joinValues(rows, lookup.relatedField, isDayField)
         return [carrier.index, value === '' ? undefined : value] as const
@@ -226,24 +323,27 @@ export const narrowManyToManyLookups = (input: {
   readonly entries: readonly KeyedFields[]
   readonly lookups: readonly ManyToManyLookup[]
   readonly reader: LinkReader | undefined
+  readonly judge?: ChainedListJudge | undefined
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
   TableRepository | DataSourceRepository | AuthRepository
 > =>
   Effect.gen(function* () {
-    const { app, tableName, entries, lookups, reader } = input
+    const { app, tableName, entries, lookups, reader, judge } = input
     const fields = entries.map((entry) => entry.fields)
     if (app === undefined || reader === undefined) return fields
     // Nothing to narrow — and no junction to read — for an unrestricted reader
     // or a related table without a read rule: the database's value stands.
     if (isAdminEquivalent(reader.role, app)) return fields
     const ruled = lookups.filter(
-      (lookup) => lookup.relatedTable.rowLevelPermissions?.read?.when !== undefined
+      (lookup) =>
+        lookup.relatedTable.rowLevelPermissions?.read?.when !== undefined ||
+        judge?.chained.has(lookup.lookup) === true
     )
     if (ruled.length === 0) return fields
     const patches = yield* Effect.forEach(ruled, (lookup) =>
-      patchOf({ app, tableName, entries, reader }, lookup).pipe(
+      patchOf({ app, tableName, entries, reader, judge }, lookup).pipe(
         Effect.map((patch) => [lookup.lookup, patch] as const)
       )
     )

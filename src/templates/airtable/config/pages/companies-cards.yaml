@@ -1,0 +1,65 @@
+# The accounts as cards, four to a row on a wide screen: a quicker way to
+# browse them than a grid when you look for one by sight. A card opens the
+# company in the same drawer as a row of the grid.
+name: companies-cards
+path: /companies/cards
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Company cards · Fernhill & Co
+  description: Every account as a card, with its city, its industry and its links.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Company cards
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: companies-toolbar
+              - type: gallery
+                dataSource:
+                  table: companies
+                  bindTo: companies-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: name, direction: asc }
+                gridColumns: { mobile: 1, sm: 2, md: 3, lg: 4 }
+                # The card's lines sit in its body part, given the card's inner spacing.
+                classes:
+                  parts:
+                    body: flex flex-col gap-1 py-1
+                galleryCard:
+                  onClick:
+                    action: openSheet
+                    component: companies-record
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[14px] font-semibold text-foreground
+                      content: $record.name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.industry · $record.city
+              - $ref: ./_companies-record.yaml

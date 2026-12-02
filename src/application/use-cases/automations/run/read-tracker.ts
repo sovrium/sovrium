@@ -18,9 +18,12 @@
 import { MutableRef } from 'effect'
 import { classifyStepRead, type StepRead } from '@/domain/models/app/automations/step-read-service'
 import { redactSecretsForRunHistory } from '../redact-secrets'
+import { readActionIdentity } from './action-identity'
+import { heldReadsOf, readsSoFar } from './run-refs-hand-over'
 import type { ActionOutcome } from '../action-handlers'
-import type { AutomationInvoker, StepContext } from './types'
+import type { AutomationInvoker, RunAccumulator, StepContext } from './types'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 
 /** The reads of one step, recorded as they happen. */
 export interface ReadTracker {
@@ -88,14 +91,23 @@ export const withRecordedReads = (
  * that run read. A fire-and-forget call returns nothing.
  */
 export const trackedInvoker =
-  (invoke: AutomationInvoker, tracker: ReadTracker): AutomationInvoker =>
-  (input) =>
-    invoke({
+  (
+    invoke: AutomationInvoker,
+    tracker: ReadTracker,
+    soFar?: () => Promise<RunReads>
+  ): AutomationInvoker =>
+  async (input) => {
+    // What the caller had read when it called, in either mode, resolved before
+    // the call starts: the called run holds it.
+    const fedReads = soFar === undefined ? undefined : await soFar()
+    return invoke({
       ...input,
+      ...(fedReads === undefined ? {} : { fedReads }),
       onRun: (runId) => {
         if (input.mode === 'sync') tracker.calledRun(input.name, runId)
       },
     })
+  }
 
 /**
  * What a step recorded reading, kept as read — a record's fields included, as
@@ -115,4 +127,29 @@ export const redactedReads = (
     ctx.app.connections
   )
   return { reads: redacted as readonly StepRead[] }
+}
+
+/**
+ * What everything one step dispatches shares: its read tracker, and one call
+ * invoker, so a call a loop, a path or a script makes is held to the same
+ * guards; and what the run had read so far, handed with a value to a run a
+ * call or a request to the app's own webhook starts.
+ */
+export const stepScope = (
+  acc: RunAccumulator,
+  rawAction: Readonly<Record<string, unknown>>,
+  ctx: StepContext,
+  buildAutomationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
+) => {
+  const tracker = createReadTracker()
+  // Resolved to refs against the rows that hold them, before the run fed can outlast them.
+  const soFar = () =>
+    ctx.runProgram(heldReadsOf(ctx.automation.runId, readsSoFar(ctx, acc.steps, tracker.reads())))
+  const invoker = buildAutomationInvoker(ctx, acc.steps.length)
+  return {
+    tracker,
+    invokeAutomation: trackedInvoker(invoker, tracker, soFar),
+    stepName: readActionIdentity(rawAction).name,
+    readsSoFar: soFar,
+  }
 }

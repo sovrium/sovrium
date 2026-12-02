@@ -71,8 +71,10 @@ const filterBar = (p: P): Node => ({
 })
 
 /**
- * One button at the toolbar's height. No icon: a button whose words come from
- * `label` is drawn without the flex row an icon beside its words needs.
+ * One button at the toolbar's height: 32px, base-nova's default button, as
+ * shadcn's data-table toolbar draws its controls (`sm` is 28px here). No icon:
+ * a button whose words come from `label` is drawn without the flex row an
+ * icon beside its words needs.
  *
  * Disabled while the reads on the channel failed: a grid that could not be
  * read is no ground for exporting, importing into or adding to its table, and
@@ -83,19 +85,23 @@ const toolbarButton = (p: P, label: string, action: Node, variant = 'outline'): 
   type: 'button',
   label,
   variant,
-  size: 'sm',
   disabledWhenRead: { channel: p('channel'), state: 'failed' },
   action,
 })
 
-/** The Export CSV button: a download of the table as the reader may read it. */
-const exportButton = (p: P): Node =>
-  toolbarButton(p, p('exportLabel'), {
-    type: 'fetch',
-    mode: 'download',
-    url: `/api/tables/${p('table')}/export?format=csv`,
-    filename: `${p('table')}.csv`,
-  })
+/** The export: a download of the table as the reader may read it. */
+const exportAction = (p: P): Node => ({
+  type: 'fetch',
+  mode: 'download',
+  url: `/api/tables/${p('table')}/export?format=csv`,
+  filename: `${p('table')}.csv`,
+})
+
+/** The import: the table's import dialog, shown only to a reader the table lets create. */
+const importAction = (p: P): Node => ({ action: 'openImport', table: p('table') })
+
+/** The Export CSV button. */
+const exportButton = (p: P): Node => toolbarButton(p, p('exportLabel'), exportAction(p))
 
 /**
  * Export CSV, held back on an empty table when `hideExportWhenEmpty` is set: a
@@ -114,17 +120,50 @@ const exportAffordance = (p: P): Node =>
         children: [exportButton(p)],
       }
 
-/** Export, Import and New, right-aligned on the same row. */
+/** Export CSV and Import CSV as two buttons, each dropped when its words are empty. */
+const secondaryButtons = (p: P): readonly Node[] => [
+  ...when(p('exportLabel'), exportAffordance(p)),
+  ...when(p('importLabel'), toolbarButton(p, p('importLabel'), importAction(p))),
+]
+
+/**
+ * Export CSV and Import CSV as the items of one menu named by `moreLabel`, each
+ * still downloading or opening the import, and keeping the buttons' holds:
+ * both stay but cannot be chosen while the channel's read fails, and with
+ * `hideExportWhenEmpty` Export CSV is left out until the table's read holds a
+ * row. A menu the holds leave with nothing to choose draws no trigger.
+ */
+const moreMenu = (p: P): readonly Node[] => {
+  const failed = { disabledWhenRead: { channel: p('channel'), state: 'failed' } }
+  const heldBack =
+    p('hideExportWhenEmpty').trim() === ''
+      ? {}
+      : { hiddenWhenRead: { channel: p('channel'), state: ['loading', 'empty'] } }
+  const items = [
+    ...when(p('exportLabel'), {
+      label: p('exportLabel'),
+      action: exportAction(p),
+      ...heldBack,
+      ...failed,
+    }),
+    ...when(p('importLabel'), { label: p('importLabel'), action: importAction(p), ...failed }),
+  ]
+  return items.length === 0
+    ? []
+    : [{ type: 'dropdown-menu', triggerLabel: p('moreLabel'), menuItems: items }]
+}
+
+/**
+ * Export, Import and New, right-aligned on the same row. On a narrow screen,
+ * or at large controls, they wrap onto as many lines as they need, so the last
+ * of them never ends past the edge.
+ */
 const trailing = (p: P): Node => ({
   type: 'container',
   element: 'div',
-  props: { className: 'flex items-center gap-2 sm:ml-auto' },
+  props: { className: 'flex flex-wrap items-center gap-2 sm:ml-auto' },
   children: [
-    ...when(p('exportLabel'), exportAffordance(p)),
-    ...when(
-      p('importLabel'),
-      toolbarButton(p, p('importLabel'), { action: 'openImport', table: p('table') })
-    ),
+    ...(p('moreLabel').trim() === '' ? secondaryButtons(p) : moreMenu(p)),
     ...when(
       p('newSheet'),
       toolbarButton(p, newLabelOf(p), { action: 'openSheet', component: p('newSheet') }, 'default')
@@ -194,6 +233,11 @@ const TOOLBAR_PARAMS = [
     'The import button’s words. Empty to omit the button — on a read-only directory, say.',
     'Import CSV'
   ),
+  stringParam(
+    'moreLabel',
+    'Gathers Export CSV and Import CSV into one menu named by these words. Empty keeps them as two buttons.',
+    ''
+  ),
 ]
 
 /**
@@ -221,7 +265,8 @@ export const entry = defineLibraryEntry({
     'The block narrows nothing by itself: each control publishes on the channel named by `channel`. Subscribe a data component to it with `dataSource: { table: <table>, bindTo: <channel>, sharedFilter: {} }` — a grid, a board or a calendar, as many as the page holds.',
     'The block reads a table you already have: `library add` refuses until your config declares it and the facet field. Point it at your own names with `--set table=…` and `--set facetField=…`.',
     'The facet offers the options the facet field declares, in their declared order, and keeps the records holding any of the ones picked.',
-    'Export CSV downloads the table as the reader may read it. Import CSV opens the import dialog, shown only to a reader the table lets create records. New appears once you name the page’s sheet with `--set newSheet=<sheet id>`. Empty `exportLabel` or `importLabel` drops that button. Set `--set hideExportWhenEmpty=true` to draw Export CSV only once the table holds a record the reader may read.',
+    'Export CSV downloads the table as the reader may read it. Import CSV opens the import dialog, shown only to a reader the table lets create records. New appears once you name the page’s sheet with `--set newSheet=<sheet id>`; when that sheet is bound to a table, New is drawn only for a reader the table lets create records. Empty `exportLabel` or `importLabel` drops that button. Set `--set hideExportWhenEmpty=true` to draw Export CSV only once the table holds a record the reader may read.',
+    'Set `--set moreLabel=More` to gather Export CSV and Import CSV into one menu named by those words, beside New. Each item still downloads or opens the import and keeps its button’s holds: both stay but cannot be chosen while the grid’s read fails, and with `hideExportWhenEmpty` Export CSV is left out of the menu while the table holds no record. A More with nothing left to offer is not drawn.',
     'What a reader types or picks narrows the page for that visit only.',
     THEME_NOTE,
   ],

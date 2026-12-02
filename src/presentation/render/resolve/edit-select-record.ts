@@ -7,6 +7,7 @@
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { parseJsonArrayCell } from '@/domain/kernel/sql/sqlite-json-cell'
+import { mapStringsFillingAddresses } from '@/domain/kernel/url/action-url'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { componentFields, rewriteComponent } from './component-rewrite'
 import type { Component } from '@/domain/models/app/pages/components'
@@ -88,8 +89,9 @@ const pickerPatch = (node: Node, record: Node): Node | undefined => {
  * The same for a picker on a page bound to one record, whose components are
  * substituted by the collection template (`data-source-rows.ts`): that pass
  * leaves an action's strings alone, so here the picker's action is filled
- * from the record — its field's token kept for the pick — and spread with the
- * record's value over the node. Empty for any other node.
+ * from the record — its field's token kept for the pick, and each value filled
+ * into the address it requests as one value — and spread with the record's
+ * value over the node. Empty for any other node.
  */
 export const editSelectRecordPatch = (
   component: Node,
@@ -100,7 +102,9 @@ export const editSelectRecordPatch = (
   const { action } = patch
   return {
     ...(action !== undefined && {
-      action: mapStringsDeep(action, (value) => substituteRecordVars(value, record)),
+      action: mapStringsFillingAddresses(action, (value, encode) =>
+        substituteRecordVars(value, record, encode)
+      ),
     }),
     [EDIT_SELECT_CURRENT_KEY]: patch[EDIT_SELECT_CURRENT_KEY],
   }

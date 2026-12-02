@@ -6,25 +6,37 @@
  */
 
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
-import { COMPARATORS } from '@/domain/models/app/automations/comparison-operators'
+import { judgeGroup, type GroupJudgement } from '@/domain/models/app/automations/condition-eval'
+import {
+  enteredView,
+  type ViewDialect,
+} from '@/domain/models/app/automations/record-view-entry-service'
 import {
   firstMatchingTrigger,
+  triggersOfType,
   type TriggerOfType,
 } from '@/domain/models/app/automations/trigger-entries-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { viewFiltersForReader } from '@/domain/models/app/tables/views/view-read-service'
 import { hydratedFieldIdOf } from './hydrated-field-reference'
 import { resolveTriggerInString } from './resolve-trigger-data'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { App } from '@/domain/models/app'
+import type { PatternNotJudged } from '@/domain/models/app/automations/comparison-operators'
 import type { ConditionGroup } from '@/domain/models/app/automations/conditions'
+import type { RelativeDateClock } from '@/domain/models/app/pages/components/relative-date-filter'
+
+/** The conditions of one group that were not judged. */
+type GroupUnjudged = GroupJudgement['unjudged']
 
 /**
  * Trigger-time condition evaluation for record triggers.
  *
  * The IMPURE half of record-trigger conditions: resolving a condition's `field`
  * against the triggering record, which needs the template engine. The pure
- * half — the operator semantics — is {@link COMPARATORS} in
- * `@/domain/services/automations/comparison-operators`, shared verbatim with
+ * half — the operator semantics — is the COMPARATORS table in
+ * `@/domain/models/app/automations/comparison-operators`, shared verbatim with
  * `filter/continue` and `path/branch` so any schema-valid condition means the
  * same thing wherever it is written.
  *
@@ -69,41 +81,41 @@ const resolveLhs = (field: string, rows: ConditionRows): unknown => {
   return hydratedFieldIdOf(value) ?? value
 }
 
-const evaluateOne = (
-  field: string,
-  operator: string,
-  expected: unknown,
-  rows: ConditionRows
-): boolean => {
-  const compare = COMPARATORS[operator]
-  // Unknown operator: fail closed. A future migration spec can extend
-  // operator coverage; until then, an unrecognised operator should NOT
-  // silently become "true" — that would over-fire the trigger.
-  if (compare === undefined) return false
-  return compare(resolveLhs(field, rows), expected)
-}
-
 /**
- * Evaluate a ConditionGroup against the row after the event and, for an
- * update, the row before it — so a condition can name a transition ("now paid,
- * and not paid before") rather than only a state.
+ * Judge a ConditionGroup against the row after the event and, for an update,
+ * the row before it — so a condition can name a transition ("now paid, and not
+ * paid before") rather than only a state. Each `field` is resolved, then the
+ * group is judged by the shared {@link judgeGroup}: an unknown operator fails
+ * closed (it must never over-fire the trigger), and a `matches` pattern that
+ * could not be judged counts as false and is listed.
  *
  * Logic defaults to `and` (all conditions must match), matching the schema's
- * documented default. `or` short-circuits on the first match.
+ * documented default. `or` stops at the first match.
  */
+export const judgeRecordTriggerCondition = (
+  templates: TemplateRenderer,
+  group: ConditionGroup,
+  record: Readonly<Record<string, unknown>>,
+  previousRecord?: Readonly<Record<string, unknown>>
+): GroupJudgement => {
+  const rows: ConditionRows = { record, previousRecord, templates }
+  return judgeGroup({
+    logic: group.logic ?? 'and',
+    conditions: group.conditions.map((c) => ({
+      field: resolveLhs(c.field, rows),
+      operator: c.operator,
+      value: c.value,
+    })),
+  })
+}
+
+/** Whether a ConditionGroup passes: see {@link judgeRecordTriggerCondition}. */
 export const evaluateRecordTriggerCondition = (
   templates: TemplateRenderer,
   group: ConditionGroup,
   record: Readonly<Record<string, unknown>>,
   previousRecord?: Readonly<Record<string, unknown>>
-): boolean => {
-  const rows: ConditionRows = { record, previousRecord, templates }
-  const logic = group.logic ?? 'and'
-  if (logic === 'or') {
-    return group.conditions.some((c) => evaluateOne(c.field, c.operator, c.value, rows))
-  }
-  return group.conditions.every((c) => evaluateOne(c.field, c.operator, c.value, rows))
-}
+): boolean => judgeRecordTriggerCondition(templates, group, record, previousRecord).passed
 
 /**
  * Whether at least one of `watchFields` differs between the record before an
@@ -149,6 +161,10 @@ export interface RecordEventMatchInput {
   readonly record: Record<string, unknown>
   readonly previousRecord: Record<string, unknown> | undefined
   readonly pausedNames: ReadonlySet<string>
+  /** The engine the app's views run on: the `enter` event judges as its SQL does. */
+  readonly dialect: ViewDialect
+  /** The clock of the write: a relative date in a watched view reads as of it. */
+  readonly clock: RelativeDateClock
 }
 
 /**
@@ -167,6 +183,19 @@ export interface RecordConditionRows {
 export interface RecordMatch {
   readonly automation: NonNullable<App['automations']>[number]
   readonly trigger: TriggerOfType<'record'>
+}
+
+/** A record trigger's condition that was not judged, so the trigger did not fire: where, and why. */
+export interface UnjudgedTriggerCondition {
+  readonly automation: string
+  readonly condition: number
+  readonly reason: PatternNotJudged
+}
+
+/** The automations an event starts, and the trigger conditions it could not judge. */
+export interface RecordEventMatches {
+  readonly matches: readonly RecordMatch[]
+  readonly unjudged: readonly UnjudgedTriggerCondition[]
 }
 
 /**
@@ -190,30 +219,84 @@ export const anyRecordEntryMayMatch = (input: RecordEventMatchInput): boolean =>
  * automation starts once per event, under the first of its record entries that
  * matches. Automations that are OFF — config-disabled OR operationally paused —
  * are excluded, so an operator can stop a misbehaving workflow without editing
- * config.
+ * config. A condition holding a `matches` pattern that could not be judged
+ * counts as false, and is listed under `unjudged` for the caller to report.
  */
-export const findMatchingRecordAutomations = (
+export const judgeRecordAutomations = (
   input: RecordEventMatchInput,
   conditionRows: RecordConditionRows
-): readonly RecordMatch[] =>
-  (input.app.automations ?? []).flatMap((automation) => {
-    if (!isAutomationOperationallyEnabled(automation, input.pausedNames)) return []
-    const trigger = firstMatchingTrigger(
-      automation,
-      'record',
-      (entry) => recordEntryGatesPass(entry, input) && conditionPasses(entry, conditionRows)
-    )
-    return trigger === undefined ? [] : [{ automation, trigger }]
+): RecordEventMatches => {
+  const each = (input.app.automations ?? []).map((automation): RecordEventMatches => {
+    if (!isAutomationOperationallyEnabled(automation, input.pausedNames)) {
+      return { matches: [], unjudged: [] }
+    }
+    const read = triggersOfType(automation, 'record')
+      .filter((entry) => recordEntryGatesPass(entry, input))
+      .reduce<{ readonly trigger?: TriggerOfType<'record'>; readonly unjudged: GroupUnjudged }>(
+        (state, entry) => {
+          if (state.trigger !== undefined) return state
+          const judged = conditionJudgement(entry, conditionRows)
+          return {
+            ...(judged.passed ? { trigger: entry } : {}),
+            unjudged: [...state.unjudged, ...judged.unjudged],
+          }
+        },
+        { unjudged: [] }
+      )
+    return {
+      matches: read.trigger === undefined ? [] : [{ automation, trigger: read.trigger }],
+      unjudged: read.unjudged.map(({ condition, reason }) => ({
+        automation: automation.name,
+        condition,
+        reason,
+      })),
+    }
   })
+  return {
+    matches: each.flatMap((one) => one.matches),
+    unjudged: each.flatMap((one) => one.unjudged),
+  }
+}
 
-/** Whether one record entry's table, event and `watchFields` gates pass. */
+/**
+ * Whether the write brought the record into the view an `enter` entry
+ * watches: the view's filter judged in memory on the stored row after the
+ * write and before it, as the system (no reader, no row rule, no field
+ * permission), each read through the records API's own typing first.
+ */
+const enteredWatchedView = (
+  trigger: TriggerOfType<'record'>,
+  input: RecordEventMatchInput
+): boolean => {
+  if (trigger.view === undefined || !trigger.events.includes('enter')) return false
+  const { app, tableName, event, record, previousRecord } = input
+  const table = findTableByName(app.tables, tableName)
+  const view = table?.views?.find((candidate) => String(candidate.id) === String(trigger.view))
+  if (view === undefined) return false
+  const typed = (row: Readonly<Record<string, unknown>>) => ({
+    ...row,
+    ...(transformRecord(row, { app, tableName }).fields as Readonly<Record<string, unknown>>),
+  })
+  const before = previousRecord === undefined ? undefined : typed(previousRecord)
+  return enteredView({
+    // `$today` and `$now-1h` read as of the write, as the view would list the record then.
+    filters: viewFiltersForReader(view.filters, undefined, input.clock, table?.fields),
+    event,
+    after: typed(record),
+    before,
+    fields: table?.fields,
+    dialect: input.dialect,
+  })
+}
+
+/** Whether one record entry's table, event (or view entry) and `watchFields` gates pass. */
 const recordEntryGatesPass = (
   trigger: TriggerOfType<'record'>,
   input: RecordEventMatchInput
 ): boolean => {
   const { app, tableName, event, record, previousRecord } = input
   if (trigger.table !== tableName) return false
-  if (!trigger.events.includes(event)) return false
+  if (!trigger.events.includes(event) && !enteredWatchedView(trigger, input)) return false
   // watchFields narrows update events to specific columns. Create/delete
   // ignore watchFields per the schema convention (the column "doesn't
   // exist before/after" semantics are undefined). Read on the rows as written,
@@ -232,11 +315,15 @@ const recordEntryGatesPass = (
  * row before it at `trigger.data.previousRecord.X`, so a condition can name a
  * transition rather than a state.
  */
-const conditionPasses = (trigger: TriggerOfType<'record'>, rows: RecordConditionRows): boolean =>
-  trigger.condition === undefined ||
-  evaluateRecordTriggerCondition(
-    rows.templates,
-    trigger.condition,
-    rows.record,
-    rows.previousRecord
-  )
+const conditionJudgement = (
+  trigger: TriggerOfType<'record'>,
+  rows: RecordConditionRows
+): GroupJudgement =>
+  trigger.condition === undefined
+    ? { passed: true, unjudged: [] }
+    : judgeRecordTriggerCondition(
+        rows.templates,
+        trigger.condition,
+        rows.record,
+        rows.previousRecord
+      )

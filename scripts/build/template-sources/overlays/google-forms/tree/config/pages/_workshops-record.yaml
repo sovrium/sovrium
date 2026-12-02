@@ -1,0 +1,25 @@
+# One workshop opened in place: its date, its seats and how many are taken,
+# with the registrations that link to it. `?record=new` (or the toolbar's New
+# button) opens it empty to plan another date.
+#
+# Send reminders, at the foot, presses the workshop's `send_reminders` button
+# field: after a confirmation it emails every confirmed registrant of this
+# session (config/automations/send-reminders.yaml).
+type: sheet
+title: $record.session_name
+id: workshops-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: workshops
+actions:
+  - label: Send reminders
+    confirm: Email a reminder to every confirmed registrant of $record.session_name?
+    action:
+      type: fetch
+      method: POST
+      url: /api/tables/workshops/records/$record.id/buttons/send_reminders
+      onSuccess:
+        type: toast
+        variant: success
+        message: Reminders sent to the confirmed registrants.

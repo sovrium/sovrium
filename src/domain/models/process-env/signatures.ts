@@ -146,7 +146,7 @@ export const missingOtpSecretRefusal = (
 ): string | undefined =>
   verifyingFlows.length === 0 || config.otpSecret !== undefined
     ? undefined
-    : `SIGNATURE_OTP_SECRET is required: signing flow ${verifyingFlows.map((name) => `"${name}"`).join(', ')} declares verify. Generate one with sovrium secret generate.`
+    : `SIGNATURE_OTP_SECRET is required: signing flow ${verifyingFlows.map((name) => `"${name}"`).join(', ')} declares verify. Generate one with sovrium secret generate signatures.`
 
 /** The seal's key and certificates, checked usable: one PEM key, the chain one PEM block per certificate. */
 export interface SealMaterial {

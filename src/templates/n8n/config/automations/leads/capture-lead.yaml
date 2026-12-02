@@ -1,0 +1,409 @@
+# A lead, from the website's contact form or the studio's own enquiry form,
+# scored, qualified or nurtured, handed to a team, and turned into scoping
+# tasks.
+#
+# Read it top to bottom, one step after another:
+#
+#  1. Three triggers start it. A webhook: the contact form POSTs a JSON body
+#     (`email`, `name`, `company`, `plan`, `budget`, `message`, and
+#     `services`, a list such as `["Website", "Brand identity"]`) to
+#       /api/automations/capture-lead/webhook
+#     with the header `Authorization: Bearer <LEADS_WEBHOOK_TOKEN>`. A
+#     request without the token is refused with a 401 and runs nothing. Send
+#     JSON with `Content-Type: application/json`: a body that is not JSON
+#     carries no email, so it stops at step 2 as a skipped run, writing
+#     nothing. The enquiry form at /forms/enquiry: each answer
+#     starts a run with the same fields. And by hand: an admin may run it on
+#     a lead of her own from the console or the API, to try it.
+#  2. A condition drops test submissions: a body with `"test": true`, or one
+#     with no email, stops the run there, as a success. Try a change by hand
+#     with such a lead and nothing is written.
+#  3. A code step scores the lead from 0 to 100. It is the one step written
+#     in TypeScript, because the score is arithmetic no other step does. When
+#     a workflow is imported, each code step arrives as a stub: a TODO line,
+#     the original code kept below as comments, and an empty function. This
+#     one shows the same step after its rewrite. A budget that is not a
+#     number makes it throw, the run fails, and log-failure writes it down.
+#  4. The lead is written to Leads with its score. A write that fails (the
+#     database busy, say) is tried again, three times, waiting longer each
+#     time.
+#  5. When ENRICHMENT_API_URL is set, the enrichment API is asked about the
+#     lead's company, and its sector is kept on the lead. Unset, the branch
+#     takes its empty side and the lead goes on without it.
+#  6. The switch, one case per plan, run first-match: Team goes to Sales,
+#     Studio to Partnerships, and the last case, with no condition, takes
+#     whatever is left (Solo) to Self-serve.
+#  7. The two-way condition, also first-match: a score of 50 or more is
+#     Qualified; the second path has no condition, so it is the "otherwise"
+#     side, Nurture. A nurtured lead gets a short reply. A qualified one:
+#     - a Studio project over 20,000 euros waits for an admin on the
+#       Approvals page before the team spends time scoping it; turned down,
+#       the run ends there and the lead opens no task;
+#     - it starts claim-reminder, a sub-workflow that waits, then checks;
+#     - the loop opens one scoping task per service it asks for, a service
+#       asked for twice opening one task;
+#     - it is written as the XML document the studio's CRM imports, kept on
+#       the lead; push-to-crm sends it on.
+#  8. A merge step joins what the switch and the condition decided into one
+#     record, and the lead's Routing reads it: "Partnerships · Qualified".
+name: capture-lead
+label: New lead → score, route, qualify
+description: Score each lead the contact form or the enquiry form sends, hand it to a team, qualify it and open its tasks.
+enabled: true
+triggers:
+  - name: contact-form
+    type: webhook
+    method: POST
+    auth:
+      type: bearer
+      token: $env.LEADS_WEBHOOK_TOKEN
+  - name: by-hand
+    type: manual
+  - name: enquiry-form
+    type: form
+    form: enquiry
+actions:
+  - name: skipTestLeads
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.body.test}}'
+            operator: notEquals
+            value: true
+          # A body with no email is not a lead: a broken or non-JSON body
+          # stops here too, instead of failing at the score.
+          - field: '{{trigger.data.body.email}}'
+            operator: isNotEmpty
+      onFalse: stop
+  - name: scoreLead
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        budget: '{{trigger.data.body.budget}}'
+        plan: '{{trigger.data.body.plan}}'
+        email: '{{trigger.data.body.email}}'
+      code: |
+        // Rewritten by hand from the JavaScript step "Score lead". The original,
+        // kept for reference:
+        //
+        //   const lead = $input.first().json.body
+        //   let score = lead.budget >= 10000 ? 50 : lead.budget >= 3000 ? 30 : 10
+        //   score += { Studio: 30, Team: 20 }[lead.plan] ?? 5
+        //   if (!/@(gmail|yahoo|outlook|hotmail)\./.test(lead.email)) score += 20
+        //   return [{ json: { score: Math.min(score, 100) } }]
+        //
+        // The step reads its inputs from inputData, declared above, and returns
+        // an object the next steps read as {{scoreLead.result.score}}.
+        async function execute(context) {
+          const { budget, plan, email } = context.inputData
+          if (typeof budget !== 'number') {
+            throw new Error(`budget must be a number of euros, got ${JSON.stringify(budget)}`)
+          }
+          const planPoints = { Studio: 30, Team: 20 }[plan] ?? 5
+          const workEmail = /@(gmail|yahoo|outlook|hotmail)\./.test(String(email)) ? 0 : 20
+          const base = budget >= 10000 ? 50 : budget >= 3000 ? 30 : 10
+          return { score: Math.min(base + planPoints + workEmail, 100) }
+        }
+  - name: createLead
+    type: record
+    operator: create
+    props:
+      table: leads
+      data:
+        email: '{{trigger.data.body.email}}'
+        name: '{{trigger.data.body.name}}'
+        company: '{{trigger.data.body.company}}'
+        plan: '{{trigger.data.body.plan}}'
+        budget: '{{trigger.data.body.budget}}'
+        message: '{{trigger.data.body.message}}'
+        score: '{{scoreLead.result.score}}'
+        received_at: '{{now}}'
+    retry:
+      maxAttempts: 3
+  # The enrichment API: a POST with the lead's email and company. Its answer's
+  # `sector` is kept on the lead. A slow or broken API does not lose the
+  # lead: the step's error is kept in the run, and the run goes on.
+  - name: enrichCompany
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Enrich
+          condition:
+            conditions:
+              - field: $env.ENRICHMENT_API_URL
+                operator: isNotEmpty
+          actions:
+            - name: askEnrichment
+              type: http
+              operator: request
+              continueOnError: true
+              props:
+                method: POST
+                url: $env.ENRICHMENT_API_URL
+                body:
+                  email: '{{trigger.data.body.email}}'
+                  company: '{{trigger.data.body.company}}'
+            - name: keepSector
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  sector: '{{askEnrichment.body.sector}}'
+        - name: No enrichment
+          actions: []
+  - name: routeByPlan
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Sales
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.plan}}'
+                operator: equals
+                value: Team
+          actions:
+            - name: toSales
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  team: Sales
+        - name: Partnerships
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.plan}}'
+                operator: equals
+                value: Studio
+          actions:
+            - name: toPartnerships
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  team: Partnerships
+        # No condition: the switch's last case takes what is left.
+        - name: Self-serve
+          actions:
+            - name: toSelfServe
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  team: Self-serve
+  - name: qualify
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        # The "true" side: a score of 50 or more.
+        - name: Qualified
+          condition:
+            conditions:
+              - field: '{{scoreLead.result.score}}'
+                operator: greaterThanOrEqual
+                value: 50
+          actions:
+            - name: markQualified
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  verdict: Qualified
+                  # The routing note at once, so a project waiting for
+                  # approval already reads its team and verdict.
+                  routing_note: '{{at routeByPlan.matched 0}} · Qualified'
+            # A large Studio project waits for an admin before anyone scopes
+            # it. Turned down, the run ends here: no reminder, no task.
+            - name: holdLargeStudio
+              type: path
+              operator: branch
+              props:
+                mode: first-match
+                paths:
+                  - name: Large Studio project
+                    condition:
+                      conditions:
+                        - field: '{{trigger.data.body.plan}}'
+                          operator: equals
+                          value: Studio
+                        - field: '{{trigger.data.body.budget}}'
+                          operator: greaterThan
+                          value: 20000
+                    actions:
+                      - name: askDana
+                        type: approval
+                        operator: request
+                        props:
+                          approvers: all-admins
+                          message: '{{trigger.data.body.company}} asks for a Studio project of {{formatCurrency trigger.data.body.budget "EUR" "en-GB"}} ({{trigger.data.body.email}}): take it on?'
+                          options:
+                            - { value: approve, label: Take it on }
+                            - { value: reject, label: Pass }
+                          timeout: 7d
+                          onTimeout: reject
+                  - name: Any other
+                    actions: []
+            # Start the sub-workflow and carry on: it waits fifteen minutes on
+            # its own run, so this one does not.
+            - name: startClaimReminder
+              type: automation
+              operator: call
+              props:
+                name: claim-reminder
+                mode: async
+                inputData:
+                  leadId: '{{createLead.result.id}}'
+            # The loop: one scoping task per service the lead asked for, for
+            # the team the switch picked.
+            # The services as one record each, then a service asked for
+            # twice kept once, so it opens one task.
+            - name: serviceList
+              type: data
+              operator: lineItems
+              props:
+                fields:
+                  service: '{{trigger.data.body.services}}'
+            - name: uniqueServices
+              type: data
+              operator: deduplicate
+              props:
+                input: '{{serviceList.result}}'
+                key: service
+            - name: eachService
+              type: loop
+              operator: each
+              props:
+                items: '{{uniqueServices.result}}'
+                maxIterations: 10
+                actions:
+                  - name: openTask
+                    type: record
+                    operator: create
+                    props:
+                      table: tasks
+                      data:
+                        title: 'Scope {{loop.item.service}} for {{trigger.data.body.company}}'
+                        service: '{{loop.item.service}}'
+                        company: '{{trigger.data.body.company}}'
+                        lead_email: '{{trigger.data.body.email}}'
+                        team: '{{at routeByPlan.matched 0}}'
+                        created_at: '{{now}}'
+            # The lead as the XML document the studio's CRM imports. Every
+            # value is escaped, so "Lowfield & Daughters" stays one element.
+            - name: toCrmXml
+              type: data
+              operator: buildXml
+              props:
+                root: lead
+                value:
+                  email: '{{trigger.data.body.email}}'
+                  name: '{{trigger.data.body.name}}'
+                  company: '{{trigger.data.body.company}}'
+                  plan: '{{trigger.data.body.plan}}'
+                  budget: '{{trigger.data.body.budget}}'
+                  score: '{{scoreLead.result.score}}'
+                  team: '{{at routeByPlan.matched 0}}'
+            - name: keepCrmXml
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  crm_xml: '{{toCrmXml.result}}'
+        # No condition: the "false" side, for every lead the first path let pass.
+        - name: Nurture
+          actions:
+            - name: markNurture
+              type: record
+              operator: update
+              props:
+                table: leads
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createLead.result.id}}'
+                data:
+                  verdict: Nurture
+            - name: thankTheLead
+              type: email
+              operator: send
+              props:
+                to: '{{trigger.data.body.email}}'
+                subject: 'Thanks for writing to Bramblewood'
+                body: |
+                  <p>Thanks, {{trigger.data.body.name}}. We read every message and will write
+                  back within a week with a few examples of work like yours.</p>
+  # The team the switch picked and the verdict the condition gave, paired
+  # into one record, then written on the lead as its routing note.
+  - name: decisions
+    type: data
+    operator: set
+    props:
+      fields:
+        teams:
+          - { team: '{{at routeByPlan.matched 0}}' }
+        verdicts:
+          - { verdict: '{{at qualify.matched 0}}' }
+  - name: joinRouting
+    type: data
+    operator: merge
+    props:
+      by: position
+      left: '{{decisions.result.teams}}'
+      right: '{{decisions.result.verdicts}}'
+  - name: writeRoutingNote
+    type: record
+    operator: update
+    props:
+      table: leads
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{createLead.result.id}}'
+      data:
+        routing_note: '{{joinRouting.result.0.team}} · {{joinRouting.result.0.verdict}}'

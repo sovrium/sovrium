@@ -8,6 +8,10 @@
 // French twin of `common.ts`, in the same key order.
 
 export default {
+  'admin.common.filters': 'Filtres',
+  'admin.common.back.runs': 'Retour aux exécutions',
+  'admin.common.back.users': 'Retour aux utilisateurs',
+  'admin.common.more': 'Plus',
   'admin.common.actions': 'Actions',
   'admin.common.status': 'Statut',
   'admin.common.name': 'Nom',
@@ -99,7 +103,7 @@ export default {
   'admin.count.invitations.other': '{count} invitations',
   'admin.count.starts.one': '{count} démarrage',
   'admin.count.starts.other': '{count} démarrages',
-  'admin.common.newRecord': 'Nouvel enregistrement',
+  'admin.common.newRecord': 'Ajouter un enregistrement',
   'admin.common.toggleTheme': 'Changer de thème',
   'admin.analytics.clicks': 'Clics',
   'admin.analytics.scans': 'Scans',

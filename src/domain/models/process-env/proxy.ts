@@ -6,6 +6,7 @@
  */
 
 import { Option, Schema } from 'effect'
+import { blankToUndefined } from '@/domain/kernel/config-parsing/blank-text'
 
 /**
  * Trusted-proxy environment configuration.
@@ -102,3 +103,86 @@ export const resolveTrustedProxyHops = (
     onNone: () => TRUSTED_PROXY_HOPS_DEFAULT,
     onSome: (decoded) => decoded.hops ?? TRUSTED_PROXY_HOPS_DEFAULT,
   })
+
+/** The variable naming the one header a declared proxy writes the client's address into. */
+export const TRUSTED_CLIENT_IP_HEADER_VAR = 'TRUSTED_CLIENT_IP_HEADER'
+
+/** An HTTP field name (RFC 9110 token characters), 1 to 64 of them. */
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/
+
+/**
+ * `TRUSTED_CLIENT_IP_HEADER`: the one header a declared proxy writes the
+ * client's address into (`CF-Connecting-IP`, `X-Real-IP`, `Fly-Client-IP`,
+ * `True-Client-IP`). Naming it replaces the `X-Forwarded-For` chain for the
+ * client's address; `TRUSTED_PROXY_HOPS` must be set beside it.
+ */
+export const TrustedClientIpHeaderSchema = Schema.String.pipe(
+  Schema.annotate({
+    description:
+      'The one header a declared proxy writes the client address into (TRUSTED_CLIENT_IP_HEADER), such as CF-Connecting-IP or X-Real-IP. Read only with TRUSTED_PROXY_HOPS set; it then replaces X-Forwarded-For for the client address. Default: unset (the address comes from X-Forwarded-For).',
+    examples: ['CF-Connecting-IP', 'X-Real-IP', 'Fly-Client-IP'],
+  }),
+  Schema.check(Schema.isPattern(HEADER_NAME))
+)
+
+const isHeaderName = Schema.is(TrustedClientIpHeaderSchema)
+
+/** Whether a header name is one the engine reads otherwise, or writes itself. */
+const isReservedHeaderName = (name: string): boolean => {
+  const lower = name.toLowerCase()
+  return lower === 'x-forwarded-for' || lower === 'forwarded' || lower.startsWith('x-sovrium-')
+}
+
+/**
+ * Why the environment's `TRUSTED_CLIENT_IP_HEADER` stops the start, or
+ * `undefined` when it does not: a value that is not one header name, a name the
+ * engine reads otherwise or writes itself, or a header named with no proxy
+ * declared. Unset or blank is no header.
+ */
+export const trustedClientIpHeaderRefusal = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const raw = env[TRUSTED_CLIENT_IP_HEADER_VAR]
+  const value = raw?.trim() ?? ''
+  if (value === '') return undefined
+  if (!isHeaderName(value)) {
+    return `${TRUSTED_CLIENT_IP_HEADER_VAR} must name one HTTP header, such as CF-Connecting-IP or X-Real-IP; "${value}" is not one.`
+  }
+  if (isReservedHeaderName(value)) {
+    return `${TRUSTED_CLIENT_IP_HEADER_VAR} cannot be "${value}": X-Forwarded-For is read through TRUSTED_PROXY_HOPS, Forwarded is not read, and X-Sovrium- headers are the engine's own. Name the header your proxy writes the client's address into.`
+  }
+  if (resolveTrustedProxyHops(env) < 1) {
+    return `${TRUSTED_CLIENT_IP_HEADER_VAR} is set but TRUSTED_PROXY_HOPS is not: the header is believed only behind a declared proxy. Set TRUSTED_PROXY_HOPS to the number of proxies in front of the app, or unset ${TRUSTED_CLIENT_IP_HEADER_VAR}.`
+  }
+  return undefined
+}
+
+/**
+ * The header `TRUSTED_CLIENT_IP_HEADER` names, as written, or `undefined` when
+ * it is unset or blank.
+ *
+ * @throws Error with the refusal sentence when the value is refused
+ *   ({@link trustedClientIpHeaderRefusal}).
+ */
+export const parseTrustedClientIpHeader = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const refusal = trustedClientIpHeaderRefusal(env)
+  // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
+  if (refusal !== undefined) throw new Error(refusal)
+  const value = env[TRUSTED_CLIENT_IP_HEADER_VAR]?.trim() ?? ''
+  return value === '' ? undefined : value
+}
+
+/**
+ * The header a request being served reads: the named one, or `undefined` when
+ * the variable is unset or refused. Never throws: the boot already refused a
+ * bad value, and a reader that cannot use it reads the chain, as with no
+ * header named.
+ */
+export const resolveTrustedClientIpHeader = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined =>
+  trustedClientIpHeaderRefusal(env) === undefined
+    ? blankToUndefined(env[TRUSTED_CLIENT_IP_HEADER_VAR])
+    : undefined

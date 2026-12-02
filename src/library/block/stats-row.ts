@@ -64,7 +64,7 @@ export const entry = defineLibraryEntry({
           grid(
             FIGURES.map((value, index) =>
               stack(
-                [figure(value), body(`[What figure ${index + 1} measures]`, 'text-sm sm:text-md')],
+                [figure(value), body(`[What figure ${index + 1} measures]`, 'text-xs sm:text-sm')],
                 'gap-2'
               )
             ),

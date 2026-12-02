@@ -1,0 +1,133 @@
+# Six case studies across three industries. Three are Featured and appear on
+# the home page; all six are on the work page, each with its own page at
+# /work/<slug>. The clients are fictional.
+records:
+  - key: tidewell
+    fields:
+      in_french: true
+      client: Tidewell Ferries
+      slug: tidewell-ferries
+      industry: Transport
+      year: 2026
+      featured: true
+      result: 'Online bookings up 34 % in the first quarter'
+      result_fr: 'Réservations en ligne en hausse de 34 % au premier trimestre'
+      brand_colour: '#1f4e79'
+      cover: '@asset:cover-tidewell.avif'
+      summary: 'A ferry operator whose booking flow lost half its visitors before the payment step. We cut it from eleven steps to four.'
+      summary_fr: "Un armateur de ferries dont le parcours de réservation perdait la moitié des visiteurs avant le paiement. Nous l'avons ramené de onze étapes à quatre."
+      body: |-
+        <h2>The problem</h2>
+        <p>Half the people who started a booking left before paying, most of
+        them on a phone, most of them at the passenger details step.</p>
+        <h2>What we did</h2>
+        <ul>
+          <li>Five interviews with people who had given up, in the terminal.</li>
+          <li>A four-step flow, with passenger details asked once per account.</li>
+          <li>A handover week with the operator's two developers.</li>
+        </ul>
+        <h2>What moved</h2>
+        <p>Online bookings rose by a third in the first quarter after launch,
+        and calls to the booking line fell by a fifth.</p>
+  - key: northgate
+    fields:
+      in_french: true
+      client: Northgate Clinic
+      slug: northgate-clinic
+      industry: Health
+      year: 2026
+      featured: true
+      result: 'No-shows down from 14 % to 6 %'
+      result_fr: 'Rendez-vous manqués passés de 14 % à 6 %'
+      brand_colour: '#2e7d5b'
+      cover: '@asset:cover-northgate-clinic.avif'
+      summary: 'A group of physiotherapy clinics losing a slot in seven to people who forgot. We redesigned the reminders and the rebooking.'
+      summary_fr: 'Un groupe de cabinets de kinésithérapie qui perdait un créneau sur sept à cause des oublis. Nous avons repensé les rappels et la reprise de rendez-vous.'
+      body: |-
+        <h2>The problem</h2>
+        <p>One appointment in seven was a no-show, and rebooking meant calling
+        the front desk during opening hours.</p>
+        <h2>What we did</h2>
+        <p>Reminders that say what to bring and how to move the appointment,
+        and a rebooking page that works from the reminder itself.</p>
+        <h2>What moved</h2>
+        <p>No-shows fell to one in seventeen within two months.</p>
+  - key: larder
+    fields:
+      in_french: true
+      client: Larder & Co
+      slug: larder-and-co
+      industry: Retail
+      year: 2025
+      featured: true
+      result: 'Repeat orders up 22 %'
+      result_fr: 'Commandes répétées en hausse de 22 %'
+      brand_colour: '#8a5a2b'
+      cover: '@asset:cover-larder.avif'
+      summary: 'A grocer selling online to restaurants, whose buyers re-entered the same order every week. We made the last order the starting point.'
+      summary_fr: 'Un épicier qui vend en ligne aux restaurants, dont les acheteurs ressaisissaient chaque semaine la même commande. La dernière commande est devenue le point de départ.'
+      body: |-
+        <h2>What we did</h2>
+        <p>The home screen became the last order, ready to adjust. A buyer
+        changes quantities and sends it, in under a minute.</p>
+        <h2>What moved</h2>
+        <p>Repeat orders rose by a fifth, and order mistakes reported to the
+        support line nearly halved.</p>
+  - key: railhop
+    fields:
+      in_french: true
+      client: Railhop
+      slug: railhop
+      industry: Transport
+      year: 2025
+      result: 'Support tickets about refunds down 40 %'
+      result_fr: 'Demandes au support sur les remboursements en baisse de 40 %'
+      brand_colour: '#5b3f8c'
+      cover: '@asset:cover-railhop.avif'
+      summary: 'A rail ticket reseller whose refund rules were written for lawyers. We rewrote them as one screen that answers before anyone asks.'
+      summary_fr: 'Un revendeur de billets de train dont les règles de remboursement étaient écrites pour des juristes. Nous les avons réécrites en un écran qui répond avant la question.'
+      body: |-
+        <h2>What we did</h2>
+        <p>We turned four pages of conditions into one screen per ticket that
+        says what you get back, and until when.</p>
+        <h2>What moved</h2>
+        <p>Refund questions to support fell by two fifths.</p>
+  - key: pulse
+    fields:
+      in_french: true
+      client: Pulse Pharmacy
+      slug: pulse-pharmacy
+      industry: Health
+      year: 2024
+      result: 'Prescription renewals online doubled'
+      result_fr: "Renouvellements d'ordonnance en ligne multipliés par deux"
+      brand_colour: '#b03a48'
+      cover: '@asset:cover-pulse-pharmacy.avif'
+      summary: 'A pharmacy chain whose renewal form asked for things the pharmacist already knew. We removed eight of its twelve fields.'
+      summary_fr: 'Une chaîne de pharmacies dont le formulaire de renouvellement demandait ce que le pharmacien savait déjà. Nous avons retiré huit de ses douze champs.'
+      body: |-
+        <h2>What we did</h2>
+        <p>A renewal now starts from the last prescription, and asks only what
+        changed since.</p>
+        <h2>What moved</h2>
+        <p>Twice as many renewals arrive online, and the counter queue is
+        shorter on Monday mornings.</p>
+  - key: fable
+    fields:
+      in_french: true
+      client: Fable Books
+      slug: fable-books
+      industry: Retail
+      year: 2024
+      result: 'Checkout completion from 61 % to 78 %'
+      result_fr: 'Achats menés à terme passés de 61 % à 78 %'
+      brand_colour: '#c27c0e'
+      cover: '@asset:cover-fable-books.avif'
+      summary: "An independent bookshop's online checkout, where a surprise delivery charge at the last step lost one buyer in three."
+      summary_fr: "Le paiement en ligne d'une librairie indépendante, où des frais de livraison découverts à la dernière étape faisaient fuir un acheteur sur trois."
+      body: |-
+        <h2>What we did</h2>
+        <p>The delivery charge moved to the basket, next to the free-delivery
+        threshold, and the checkout lost two steps.</p>
+        <h2>What moved</h2>
+        <p>Completion rose from three in five to nearly four in five.</p>

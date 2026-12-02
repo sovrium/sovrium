@@ -127,7 +127,7 @@ export default {
   'admin.footprint.graded': 'Responses graded',
   'admin.footprint.uptime': 'Uptime',
   'admin.forms.completion': 'Completion rate',
-  'admin.forms.exportCsv': 'Export to CSV',
+  'admin.forms.exportCsv': 'Download a copy',
   'admin.forms.inbox': 'Inbox',
   'admin.forms.insights': 'Insights',
   'admin.forms.none': 'No forms',
@@ -135,7 +135,7 @@ export default {
   'admin.forms.noPeriod': 'No submissions in this period',
   'admin.forms.noneYet': 'No submissions yet. Only answers sent through the form appear here.',
   'admin.forms.received': 'Received',
-  'admin.forms.search': 'Search submissions',
+  'admin.forms.search': 'Find an answer',
   'admin.forms.submissions': 'Submissions',
   'admin.organisation.narrowings.region': 'Declared narrowings of a grant',
   'admin.organisation.narrowings.whole':
@@ -149,7 +149,7 @@ export default {
   'admin.organisation.reach.none': 'No relationships.',
   'admin.organisation.reach.noneBody':
     'Nothing in this app grants anything to anybody: no role or team reaches a table, page, form or bucket, nobody stands in a role, and no automation has a step.',
-  'admin.organisation.onePrincipal': '1 principal',
+  'admin.organisation.onePrincipal': '1 person',
   'admin.organisation.critical': 'Critical',
   'admin.organisation.warning': 'Warning',
   'admin.organisation.notice': 'Notice',
@@ -185,6 +185,7 @@ export default {
   'admin.users.changeGroups': 'Change groups',
   'admin.users.changeRole': 'Change role',
   'admin.users.groupsUpdated': 'Groups updated',
+  'admin.users.exportData': 'Export data',
   'admin.users.roleUpdated': 'Role updated',
   'admin.users.banMessage': 'They are signed out now and can’t sign in until you lift the ban.',
   'admin.users.banConfirm': 'Ban $record.name?',
@@ -211,7 +212,7 @@ export default {
   'admin.users.invite.resend': 'Resend',
   'admin.users.invite.revokeConfirm': 'Revoke this invitation?',
   'admin.users.invite.revokeAffirm': 'Revoke invitation',
-  'admin.users.search': 'Search users',
+  'admin.users.search': 'Find a person',
   'admin.users.invite.revokeMessage':
     'The link already sent stops working immediately. You can invite this person again afterwards.',
   'admin.decisions.noMatch': 'No decision matches “{query}”',
@@ -260,27 +261,27 @@ export default {
   'admin.footprint.by.unavailable': 'Not available',
   'admin.footprint.source.explicit': 'You set it',
   'admin.footprint.source.default': 'Platform default',
-  'admin.organisation.legend.holds': 'Holds',
-  'admin.organisation.legend.reaches': 'Reaches',
-  'admin.organisation.legend.writes': 'Writes',
-  'admin.organisation.legend.duplicates': 'Duplicate routes',
+  'admin.organisation.legend.holds': 'Roles and teams',
+  'admin.organisation.legend.reaches': 'Can reach',
+  'admin.organisation.legend.writes': 'Can change',
+  'admin.organisation.legend.duplicates': 'Reached twice or more',
   'admin.organisation.legend.sourceTarget': 'Source and target',
   'admin.organisation.legend.permits': 'Permits',
   'admin.organisation.legend.route': 'Route',
   'admin.organisation.legend.holdsDetail':
-    'How many roles and teams this principal stands in. The open rung is not counted — nobody holds *, which is what makes it open.',
+    'How many roles and teams it belongs to. Everyone is not counted: it covers anyone, so nobody holds it.',
   'admin.organisation.legend.reachesDetail':
-    'How many distinct resources it can reach through those roles and teams. Each resource counts once, however many routes lead to it.',
+    'How many tables, pages, forms and other resources it can reach through those roles and teams. Each counts once, however many ways lead to it.',
   'admin.organisation.legend.writesDetail':
-    'How many of those it can change — create, update, delete or write. A read is not a write, and neither is model access.',
+    'How many of those it can change: create, update, delete or write. Reading is not changing, and neither is model access.',
   'admin.organisation.legend.duplicatesDetail':
-    'How many it reaches through more than one role or team. Not a fault: it is why revoking one grant can leave the access in place.',
+    'How many it reaches through more than one role or team. Not a fault: it is why removing one grant can leave the access in place.',
   'admin.organisation.legend.sourceTargetDetail':
-    'Display names — a person, a role, a team, a table, a page, a form, or Everyone for the * rung. What the name does not say is which of those it is; the Matrix bands its rows by family and says so there.',
+    'Who and what each relationship links: a person, a role, a team, a table, a page, a form, or Everyone. The name does not say which kind it is; the Matrix groups its rows by kind.',
   'admin.organisation.legend.permitsDetail':
-    'R read · C create · U update · D delete · W write · AI model access. Blank where the relationship is not a grant — a membership confers a role, it permits nothing by itself.',
+    'R read · C create · U update · D delete · W write · AI model access. A dash (—) means the relationship is not a grant: a membership gives a role, it permits nothing by itself.',
   'admin.organisation.legend.routeDetail':
-    'Open rung means the grant is reached through * — anyone at all, signed in or not. Blank means it is reached through a named role or team, or that the relationship is not a grant.',
+    'Everyone means the access is open to anyone, signed in or not. A dash (—) means it comes through a named role or team, or that the relationship is not a grant.',
   'admin.welcome.suggest.failed': 'What failed since this instance started?',
   'admin.welcome.suggest.unset': 'Which required variables are unset?',
   'admin.welcome.suggest.declares': 'What does this app declare?',

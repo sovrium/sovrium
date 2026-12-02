@@ -18,7 +18,8 @@
  *  - the caller's sort wins over the view's, which is the default order;
  *  - the view's `groupBy` is applied whatever the caller asks: the response
  *    carries the whole-view count (and the asked totals) of every group at
- *    every level, as the records list does for `?groupBy=`;
+ *    every level, as the records list does for `?groupBy=`; a reader who may
+ *    not read the field of every level is served the view ungrouped;
  *  - deleted rows stay out whatever the request says — the trash is a privilege
  *    of the records route.
  *
@@ -35,25 +36,36 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
 import { ForbiddenError } from '@/domain/errors'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { relativeDateClockAt } from '@/domain/models/app/pages/components/relative-date-filter'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import {
   findViewByKey,
   mergeViewFilter,
   viewGroupByParam,
+  viewGroupByServedTo,
   viewFiltersForReader,
   viewReadFields,
   viewReader,
   viewSortParam,
 } from '@/domain/models/app/tables/views/view-read-service'
+import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { createAggregateRecordsProgram, type AggregateRatio } from './aggregate-records-program'
 import { createListRecordsProgram } from './list-records-program'
 import { TableNotFoundError, viewReadAdmits, type TableCaller } from './table-operations'
+import {
+  colourReadFields,
+  readScaleBounds,
+  viewColouringFor,
+  withViewColors,
+} from './view-record-colors'
 import type { AggregateConfig } from './aggregation-helpers'
 import type { RequestedLabel } from './relationship-display-fields'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
@@ -61,6 +73,7 @@ import type {
   QueryFilter,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { AiComputeProjectionServices } from '@/application/use-cases/ai/status-projection'
 import type { ValidationError } from '@/domain/errors'
 import type { ListRecordsResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
@@ -99,10 +112,14 @@ interface ViewRecordsConfig {
    * admits exactly whom its records admit.
    */
   readonly accessRoles?: readonly string[]
+  /** The table passwords a visitor unlocked on a page, which the table's read verdict counts. */
+  readonly unlockedReadPasswords?: ReadonlySet<string>
   readonly session: Readonly<UserSession>
   readonly query?: ViewRecordsQuery
   /** Request origin, so attachment values carry URLs that round-trip to this server. */
   readonly origin?: string
+  /** Whether reviewed AI proposals' text is carried: the records API's view route only. */
+  readonly withProposals?: boolean
 }
 
 /** The caller the view's grant — or, without one, its table's read — is asked about. */
@@ -111,11 +128,27 @@ const callerOf = (config: ViewRecordsConfig): TableCaller => ({
   groups: config.userGroups ?? [],
   accessRoles: config.accessRoles ?? [],
   anonymous: isGuestSession(config.session.userId),
+  unlockedReadPasswords: config.unlockedReadPasswords,
 })
 
+/** Who a view's filters are read for: the caller's session, role and app. */
+type ViewReaderConfig = Pick<ViewRecordsConfig, 'session' | 'userRole' | 'app'>
+
 /** The reader the view's filters name: none for a visitor with no account. */
-const readerOf = (config: ViewRecordsConfig) =>
+const readerOf = (config: ViewReaderConfig) =>
   viewReader(config.session.userId, config.userRole, isGuestSession(config.session.userId))
+
+/**
+ * The reader with the values an administrator set on her account, on an app
+ * declaring `auth.attributes`: read fresh, as a row rule reads them.
+ */
+export const readerWithAttributes = Effect.fn('tables.view-reader-with-attributes')(function* (
+  config: ViewReaderConfig
+) {
+  const reader = readerOf(config)
+  if (reader === undefined || (config.app.auth?.attributes ?? []).length === 0) return reader
+  return { ...reader, attributes: yield* findUserAttributesById(reader.userId) }
+})
 
 /** Both conditions of a filter, ANDed: the read's own and one ratio side's. */
 const andFilters = (
@@ -161,15 +194,77 @@ const readViewRatio = (
   )
 }
 
+/**
+ * The view's colouring for this reader, and the read that serves it: the
+ * fields her colour rules read ride along, and come back off the page.
+ */
+const colouredRead = (
+  config: ViewRecordsConfig,
+  table: Parameters<typeof viewColouringFor>[1],
+  view: Parameters<typeof viewColouringFor>[2]
+) => {
+  const colouring = viewColouringFor(config.app, table, view, callerOf(config))
+  return {
+    colouring,
+    ...colourReadFields(viewReadFields(view, config.query?.fields), colouring),
+  }
+}
+
+/**
+ * The page's records with the view's colours for this reader: the scales'
+ * ends read over her rows of the view first, when a scale needs them.
+ */
+const colourPage = (
+  config: ViewRecordsConfig,
+  input: Omit<Parameters<typeof withViewColors>[1], 'bounds' | 'colouring' | 'extras'> & {
+    readonly coloured: ReturnType<typeof colouredRead>
+    readonly filter: QueryFilter | undefined
+    readonly page: ListRecordsResponse
+  }
+) =>
+  Effect.map(
+    readScaleBounds({
+      ...{ app: config.app, tableName: input.table.name, session: config.session },
+      ...{ userRole: config.userRole, userGroups: config.userGroups, filter: input.filter },
+      scales: input.coloured.colouring.scales,
+    }),
+    (bounds) =>
+      withViewColors(input.page.records, {
+        ...input.coloured,
+        table: input.table,
+        reader: input.reader,
+        clock: input.clock,
+        bounds,
+      })
+  )
+
+/** The view's `?groupBy=`, or none for a reader who may not read a field it groups by. */
+const groupingServedTo = (
+  config: ViewRecordsConfig,
+  tableName: string,
+  groupBy: Parameters<typeof viewGroupByParam>[0]
+): string | undefined =>
+  viewGroupByParam(
+    viewGroupByServedTo(config.app, tableName, groupBy, {
+      role: config.userRole,
+      groups: config.userGroups ?? [],
+    })
+  )
+
+/**
+ * The records of a view as one reader is served them. A relative date in its
+ * filters (`$today`, `$now-1h`) reads as of this request, its day in the
+ * instance zone: one clock reading for all of it.
+ */
 export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
   Pick<ListRecordsResponse, 'records' | 'pagination' | 'aggregations' | 'groups'> & {
     readonly ratio?: AggregateRatio
   },
   TableNotFoundError | ForbiddenError | TableReadError | ValidationError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeStatusRepository
+  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
 > {
   return Effect.gen(function* () {
-    const { tableId, viewId, app, userRole, session } = config
+    const { tableId, viewId, app, userRole, session, query = {} } = config
     const table = findTableByIdOrName(app.tables, tableId)
     if (!table) return yield* new TableNotFoundError({ message: 'Table not found' })
 
@@ -182,14 +277,16 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
       )
     }
 
-    const query = config.query ?? {}
-    const groupBy = viewGroupByParam(view.groupBy)
-    // A condition naming the reader (`owner equals $currentUser.id`) reads as theirs.
-    const readerFilters = viewFiltersForReader(view.filters, readerOf(config), table.fields)
+    const groupBy = groupingServedTo(config, table.name, view.groupBy)
+    // A condition naming the reader (`owner equals $currentUser.id`, a value of hers) reads as theirs.
+    const reader = yield* readerWithAttributes(config)
+    const env = yield* ProcessEnv
+    const clock = relativeDateClockAt(serverNow(env), instanceZoneId(env))
+    const readerFilters = viewFiltersForReader(view.filters, reader, clock, table.fields)
     const filter = mergeViewFilter(readerFilters, query.filter)
+    const coloured = colouredRead(config, table, view)
     const page = yield* createListRecordsProgram({
-      session,
-      tableName: table.name,
+      ...{ session, tableName: table.name, withProposals: config.withProposals === true },
       app,
       userRole,
       userGroups: config.userGroups,
@@ -198,7 +295,7 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
       includeDeleted: false,
       sort: query.sort ?? viewSortParam(view.sorts),
       sortByOptionOrder: true,
-      fields: viewReadFields(view, query.fields),
+      fields: coloured.read,
       limit: query.limit,
       offset: query.offset,
       ...(query.aggregate !== undefined && { aggregate: query.aggregate }),
@@ -211,7 +308,8 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
     )
 
     const ratio = yield* readViewRatio(config, { tableName: table.name, filter })
-    return { ...servedPage(page), ...ratio }
+    const records = yield* colourPage(config, { coloured, table, reader, clock, filter, page })
+    return { ...servedPage({ ...page, records: [...records] }), ...ratio }
   }).pipe(Effect.withSpan('tables.get-view-records-program'))
 }
 

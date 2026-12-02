@@ -20,6 +20,9 @@
  * are skipped by the rule. Every other field — JSON or multipart — is checked,
  * because a plain-text key travels as easily in either.
  *
+ * A save through a submission's edit link is checked the same way, and a file
+ * the submission already holds in a field is no new reference there.
+ *
  * The refusal is a `FieldValidationError`, so the submission route answers it
  * through its ordinary field-validation 400. A catalog outage is returned as is
  * and lands in the route's generic rejection branch instead.
@@ -27,7 +30,10 @@
 
 import { Effect } from 'effect'
 import { validateAttachmentReferences } from '@/application/use-cases/buckets/validate-attachment-references'
+import { openEditableSubmissionProgram } from '@/application/use-cases/forms/open-form-access-link'
+import { answersFromLedgerData } from '@/domain/models/app/forms/form-access-link-service'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
+import { multipartFileFieldNames } from '@/presentation/api/forms/file-upload-handler'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -53,6 +59,8 @@ export interface SubmissionReferenceCheck {
   /** Fields whose files this request uploaded itself (multipart). */
   readonly uploadedFields: ReadonlySet<string>
   readonly session: FormRequestSession | undefined
+  /** The answers the submission already holds, for an edit: a file kept in its field is no new reference. */
+  readonly held?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -69,9 +77,10 @@ export const checkSubmissionAttachmentReferences = (input: Readonly<SubmissionRe
     writer:
       input.session === undefined
         ? { authenticated: false }
-        : { authenticated: true, role: input.session.role },
+        : { authenticated: true, role: input.session.role, userId: input.session.userId },
     publicAccess: resolveStoragePublicAccess(process.env),
     exemptFields: input.uploadedFields,
+    held: input.held === undefined ? [] : [boundColumnValues(input.form, input.held)],
   }).pipe(
     Effect.result,
     Effect.map((outcome) => {
@@ -86,3 +95,35 @@ export const checkSubmissionAttachmentReferences = (input: Readonly<SubmissionRe
     })
   )
 }
+
+/**
+ * The same check on a save through a submission's edit link, with the
+ * answers the submission already holds exempt in their own fields. Held means
+ * what the holder of the link is served: the stored answers to the questions
+ * the form offers her, as the edit page draws them. `undefined`
+ * when the link opens no submission: the edit itself answers that one 404.
+ */
+export const checkEditAttachmentReferences = Effect.fn('forms.check-edit-attachment-references')(
+  function* (input: {
+    readonly app: App
+    /** The form as declared, which the link is opened against. */
+    readonly declared: Form
+    /** The form as offered to the editor. */
+    readonly form: Form
+    readonly tokenHash: string
+    readonly body: Readonly<Record<string, unknown>>
+    readonly session: FormRequestSession | undefined
+  }) {
+    const { app, form, body, session } = input
+    const row = yield* openEditableSubmissionProgram({
+      form: input.declared,
+      tokenHash: input.tokenHash,
+    })
+    if (row === undefined) return undefined
+    return yield* checkSubmissionAttachmentReferences({
+      ...{ app, form, body, session },
+      uploadedFields: multipartFileFieldNames(body),
+      held: answersFromLedgerData(form, row.data),
+    })
+  }
+)

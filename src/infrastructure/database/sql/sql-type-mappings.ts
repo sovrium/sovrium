@@ -8,6 +8,7 @@
 import { resolveArrayItemSqlType } from '@/domain/models/app/tables/fields/field-types/advanced/array-item-type'
 import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
 import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
+import { postgresColumnTypeOf } from './sql-postgres-column-types'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
@@ -49,6 +50,7 @@ export const fieldTypeToPostgresMap: Readonly<Record<string, string>> = {
   color: 'VARCHAR(7)',
   progress: 'INTEGER',
   json: 'JSONB',
+  sheet: 'JSONB', // a spreadsheet document, written only by batches of operations
   geolocation: 'POINT',
   barcode: 'VARCHAR(255)',
   'single-attachment': 'VARCHAR(255)',
@@ -265,6 +267,9 @@ const specialCasePostgresType = (field: Fields[number]): string | undefined => {
  * Throws error if field type is not recognized
  */
 export const mapFieldTypeToPostgres = (field: Fields[number]): string => {
+  // A column type the app's `postgres.columns` declares for this field.
+  const declared = postgresColumnTypeOf(field)
+  if (declared !== undefined) return declared.type
   // A `user` field holding several people stores a list of account ids, like
   // a multi-select: `text[]` here, JSON text on SQLite.
   if (isUserListField(field)) return 'TEXT[]'

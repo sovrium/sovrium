@@ -1,0 +1,2 @@
+ALTER TABLE "system"."ai_compute_status" ADD COLUMN "proposal" text;--> statement-breakpoint
+CREATE INDEX "ai_compute_status_proposed_idx" ON "system"."ai_compute_status" ("app_id","table_name","field_name","updated_at") WHERE status = 'proposed';

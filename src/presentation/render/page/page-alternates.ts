@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { createContext } from 'react'
+import { createContext, createElement, type ReactElement, type ReactNode } from 'react'
 import { languageAlternates } from '@/domain/kernel/matching/localized-alternates'
 import { appRoutePatterns, type PageAddress } from '@/domain/kernel/matching/localized-path'
 import { findDeclaredLanguageCode } from '@/domain/models/app/languages/language-detection'
@@ -13,7 +13,12 @@ import {
   publishesFeed,
   resolveFeedPath,
 } from '@/domain/models/app/pages/feed-path-uniqueness-validation'
+import {
+  languagesShownOn,
+  publishedCodesOf,
+} from '@/domain/models/app/pages/page-languages-service'
 import { findRssPage, resolveRssChannelIdentity } from '@/domain/models/app/pages/rss-feed-builder'
+import { resolvePageLanguage } from './page-lang-resolver'
 import type { App } from '@/domain/models/app'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Page } from '@/domain/models/app/pages'
@@ -36,6 +41,58 @@ import type { Page } from '@/domain/models/app/pages'
  */
 export const PageLanguageAlternatesContext = createContext<ReadonlyArray<PageAddress>>([])
 
+/**
+ * The language codes the page being rendered is published in, or `undefined`
+ * when it lists none (published in every declared language). The language
+ * switcher offers no draft language.
+ */
+export const PagePublishedLanguagesContext = createContext<readonly string[] | undefined>(undefined)
+
+/**
+ * The app's languages as the page carries them in the language it is drawn in:
+ * a draft language's translations are left out of its switching data.
+ */
+export const languagesOnPage = (
+  app: App,
+  page: Page,
+  request: { readonly detectedLanguage?: string; readonly urlLanguage?: string }
+): Languages | undefined =>
+  languagesShownOn(
+    app.languages,
+    page,
+    resolvePageLanguage(page, app.languages, request.detectedLanguage, request.urlLanguage).lang
+  )
+
+/** What a document's two language contexts hold: its alternates, and the languages it is published in. */
+export interface PageLanguages {
+  readonly alternates: ReadonlyArray<PageAddress>
+  readonly published: readonly string[] | undefined
+}
+
+/** The language contexts of the page rendered at `request`'s address. */
+export const pageLanguagesOf = (
+  app: App,
+  page: Page,
+  request: PageAlternatesRequest
+): PageLanguages => ({
+  alternates: pageLanguageAlternatesFor(app, page, request),
+  published: page.languages,
+})
+
+/** Both language contexts of one document, provided together by `renderPageHtml`. */
+export const PageLanguagesProvider = ({
+  value,
+  children,
+}: {
+  readonly value: PageLanguages
+  readonly children: ReactNode
+}): ReactElement =>
+  createElement(
+    PageLanguageAlternatesContext.Provider,
+    { value: value.alternates },
+    createElement(PagePublishedLanguagesContext.Provider, { value: value.published }, children)
+  )
+
 /** What a document's alternates are read from: its address, and its record's when it has one. */
 export interface PageAlternatesRequest {
   /** The path the page was matched for, dynamic segments filled: what its alternates describe. */
@@ -53,20 +110,24 @@ export interface PageAlternatesRequest {
  * The alternates of `page` rendered at `renderedPath`, computed by the domain's
  * one reading of page paths so the HTML pairs exactly what the sitemap pairs.
  */
-export const pageLanguageAlternatesFor = (
+const pageLanguageAlternatesFor = (
   app: App,
   page: Page,
   { renderedPath, languageAddresses }: PageAlternatesRequest
 ): ReadonlyArray<PageAddress> => {
   const languages = app.languages?.supported.map((language) => language.code) ?? []
   if (renderedPath === undefined || languages.length < 2) return []
-  if (languageAddresses !== undefined) return languageAddresses
-  return languageAlternates({
-    path: page.path,
-    address: renderedPath,
-    routes: appRoutePatterns(app.pages ?? []),
-    languages,
-  })
+  const alternates =
+    languageAddresses ??
+    languageAlternates({
+      path: page.path,
+      address: renderedPath,
+      routes: appRoutePatterns(app.pages ?? []),
+      languages,
+    })
+  // A draft language of the page has no address to offer: the alternates name its published ones.
+  const published = publishedCodesOf(page, languages)
+  return alternates.filter((address) => published.includes(address.language))
 }
 
 /** The feed a page announces in its head: its channel title and its address. */

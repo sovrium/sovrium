@@ -22,6 +22,7 @@ import { MarkdownSchema } from './markdown'
 import { MetaSchema } from './meta'
 import { PageNameSchema } from './name'
 import { collectPageBindingViolations } from './page-binding-validation'
+import { PageLanguagesSchema } from './page-languages'
 import { findDuplicatePagePath } from './page-path-uniqueness-validation'
 import { PageParamsSchema } from './params'
 import { PagePathSchema } from './path'
@@ -33,7 +34,6 @@ import { SitemapConfigSchema } from './sitemap'
 import { PageSourceSchema } from './source'
 import { PageToastConfigSchema } from './toasts'
 import { PageVarsSchema } from './vars'
-import { ViewTransitionSchema } from './view-transition'
 import { PageWindowSchema } from './window'
 
 /**
@@ -200,6 +200,9 @@ export const PageSchema = Schema.Struct({
    */
   path: PagePathSchema,
 
+  /** The languages the page is published in (`PageLanguagesSchema`). */
+  languages: Schema.optional(PageLanguagesSchema),
+
   /**
    * Page metadata for SEO, social sharing, and analytics
    *
@@ -209,7 +212,6 @@ export const PageSchema = Schema.Struct({
    * - Basic SEO (title, description, keywords)
    * - Social media (Open Graph, Twitter Card)
    * - Structured data (Schema.org)
-   * - Performance hints (preload, DNS prefetch)
    * - Analytics configuration
    */
   meta: Schema.optional(MetaSchema),
@@ -358,14 +360,6 @@ export const PageSchema = Schema.Struct({
   layout: Schema.optional(PageLayoutSchema),
 
   /**
-   * View transition animation configuration.
-   *
-   * Controls how the page animates when navigating to/from it.
-   * Supports fade, slide (with direction), and none (disabled).
-   */
-  viewTransition: Schema.optional(ViewTransitionSchema),
-
-  /**
    * Markdown page mode configuration.
    *
    * Enables markdown-driven content from inline strings or files.
@@ -495,6 +489,10 @@ export const PageSchema = Schema.Struct({
    * `/tables` lands on `/tables/customers` rather than on a picker the
    * navigation already provides.
    *
+   * When the rows count what they hold in a `rowCount` (a list of tables does),
+   * the first row counting more than zero is chosen, so the page opens on
+   * something; when none does, the first row.
+   *
    * `hrefTemplate` is a path with `{field}` placeholders filled from that first
    * row: `/tables/{name}` against a first row `{ name: 'customers' }` redirects
    * to `/tables/customers`.
@@ -536,7 +534,7 @@ export const PageSchema = Schema.Struct({
       identifier: 'PageRedirectToFirst',
       title: 'Redirect To First Object',
       description:
-        '302 a bare collection path to its first resolved row; an empty list renders the page instead',
+        '302 a bare collection path to its first resolved row (the first holding something, when rows carry a rowCount); an empty list renders the page instead',
     })
   ),
 

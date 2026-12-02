@@ -69,6 +69,19 @@ function audienceCondition(
 }
 
 /**
+ * The candidate narrowing of a `user` field's picker: the accounts whose stored
+ * role is among `roles`, every role a bound parameter. An empty list admits no
+ * one; no list narrows nothing.
+ */
+function rolesCondition(
+  users: Readonly<ReturnType<typeof authUsersTable>>,
+  roles: UserDirectoryQuery['roles']
+) {
+  if (roles === undefined) return undefined
+  return roles.length === 0 ? false : inArray(users.role, [...new Set(roles)])
+}
+
+/**
  * The query's scope narrowing as a condition — the account holds a
  * `user_access` assignment of a scope table naming at least one record that an
  * assignment of `scope.userId` on the same table names too — or none when it
@@ -110,11 +123,15 @@ function scopeCondition(
 function pageConditions(
   { db, dialect }: { readonly db: PortableDb; readonly dialect: Dialect },
   users: Readonly<ReturnType<typeof authUsersTable>>,
-  { term, after, ids, audience, scope }: UserDirectoryQuery
+  { term, after, ids, audience, scope, roles }: UserDirectoryQuery
 ) {
   // Within no one is no one.
   if (ids?.within === true && ids.ids.length === 0) return undefined
-  const narrowings = [audienceCondition(db, users, audience), scopeCondition(dialect, users, scope)]
+  const narrowings = [
+    audienceCondition(db, users, audience),
+    scopeCondition(dialect, users, scope),
+    rolesCondition(users, roles),
+  ]
   if (narrowings.includes(false)) return undefined
   // Keyset on the ORDER BY: strictly after `(lower(name), id)` of the previous
   // page's last entry. Both values are bound parameters.

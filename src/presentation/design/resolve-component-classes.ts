@@ -54,9 +54,10 @@
  * backstop `design.components`, INCLUDING `replace: true`, which is exactly the
  * case where the recipe's own block is gone.
  *
- * Named consequence: an author who zeroes the focus ring through `className` on
- * a single node still wins today. Extending the floor over the author channel is
- * a behaviour change for existing apps and needs its own spec.
+ * The floor holds against the author's `className` too, since it merges last.
+ * One type's floor gives way instead: a link's focus underline leaves when the
+ * operator or the author sets the same property under the same variant, and
+ * takes its outline removal with it (`floorGivingWayTo` in `component-floor.ts`).
  *
  * (Ring classes are described rather than spelled throughout this file: the
  * build-time CSS candidate scan reads comments too, and a bare Tailwind-shaped
@@ -67,7 +68,7 @@ import {
   COMPONENT_STATE_VARIANTS,
   applyComponentStateVariant,
 } from '@/domain/models/app/design/components'
-import { componentFloorFor, componentPartFloorsFor } from './component-floor'
+import { componentFloorFor, componentPartFloorsFor, floorGivingWayTo } from './component-floor'
 import { resolveClasses } from './resolve-classes'
 import type { ComponentState, ComponentStyle, Design } from '@/domain/models/app/design'
 import type { PartClassMap } from '@/domain/models/app/design/component-parts'
@@ -276,13 +277,17 @@ const layersFor = (
   )
   const part = input.part ?? 'root'
   const isRoot = part === 'root'
+  const app = isRoot ? resolution.root : partByName(resolution.parts, part)
   return {
     defaults: resolution.replace ? '' : (input.defaults ?? ''),
-    app: isRoot ? resolution.root : partByName(resolution.parts, part),
+    app,
     // A named part carries its own floor when its type declares one; see the
     // entry rule on `PART_FLOOR` in `component-floor.ts` for why most parts
-    // legitimately have none.
-    floor: isRoot ? resolution.floor : partByName(resolution.partFloors, part),
+    // legitimately have none. A root floor that yields has already given way
+    // to the operator and the author here, so provenance reports what applied.
+    floor: isRoot
+      ? floorGivingWayTo(resolution.floor, app, input.author)
+      : partByName(resolution.partFloors, part),
   }
 }
 

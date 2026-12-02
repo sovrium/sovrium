@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=invites-filter&exportLabel=Export%20CSV&facetField=wave&facetLabel=Wave&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20invite&newSheet=invites-record&searchLabel=&searchPlaceholder=Search%20invites&table=invites&toolbarLabel=Invite%20controls
+name: invites-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Invite controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search invites
+    props:
+      aria-label: Search invites
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: invites-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Wave
+      aria-label: Wave
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: invites
+      field: wave
+    publishes:
+      bindTo: invites-filter
+      field: wave
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: invites-filter
+    fieldsFrom:
+      table: invites
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: invites-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/invites/export?format=csv
+          filename: invites.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: invites-filter
+          state: failed
+        action:
+          action: openImport
+          table: invites
+      - type: button
+        label: New invite
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: invites-filter
+          state: failed
+        action:
+          action: openSheet
+          component: invites-record

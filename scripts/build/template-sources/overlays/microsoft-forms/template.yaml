@@ -1,0 +1,199 @@
+title: 'Meridian Desk'
+tagline: |
+  An internal requests desk: staff ask for time off and equipment, a manager approves or declines, a short check is scored.
+intro: |
+  Meridian Desk: a sixty-person engineering consultancy whose staff ask for time off and
+  equipment through one desk. Each request is a form filled in once signed in, whose next
+  questions follow the answers, and lands in a grid laid out like a responses workbook. A
+  manager approves or declines from one list, each person follows their own requests, HR
+  reads every response without deciding, and an onboarding check and a timed security
+  refresher are scored from their right answers.
+audience: >-
+  A small company that runs its internal requests through forms: the staff who ask, each seeing
+  only their own requests, the managers who decide, the HR reviewer who reads every response,
+  and whoever brings the old responses workbooks across.
+glance:
+  - '**Tables** (7): time_off_responses, equipment_responses, onboarding_check_responses, staff_survey_responses, security_refresher_responses, onboarding_check_explanations, team_lunch_responses'
+  - |-
+    **Pages** (12): summary (`/`), approvals (`/approvals`), my requests (`/my-requests`),
+    forms (`/forms`), all responses (`/responses`), the three request forms inside the desk
+    (`/ask/time-off`, `/ask/equipment`, `/ask/onboarding-check`), the three responses grids
+    (`/time_off_responses`, `/equipment_responses`, `/onboarding_check_responses`), sign-in
+  - |-
+    **Forms** (7): time off, equipment, onboarding check, the 2026 staff survey (closed),
+    the security refresher and its practice copy, the team lunch poll, each at
+    `/forms/<name>`, all for signed-in staff
+  - '**Automations** (8): date-time-off-decision, date-equipment-decision, count-time-off-days, notify-manager, tell-why-declined, equipment-receipt, send-lunch-poll, draft-explanations'
+  - '**Agents** (1): desk-insights, behind "Summarise the requests"'
+  - '**Singletons**: auth, design, languages'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Microsoft work accounts**: "Sign in with Microsoft" sits beside the password on the
+        sign-in page. Register the app in the Microsoft Entra admin centre with
+        `<BASE_URL>/api/auth/callback/microsoft` as its redirect address, then set
+        `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`. Until both are set the button does
+        nothing. Sign-up stays closed: a work account signs in once an admin has added its
+        address with `sovrium admin create <email>`.
+      - **Forms for staff only**: every form of the desk asks for a sign-in. Set
+        `SOVRIUM_FORMS_AUDIENCE=signed-in` and the server refuses to start with a form open to
+        everyone, naming it, so a form added later cannot be shared outside the company by
+        mistake.
+      - **Two-factor sign-in**: anyone can turn on a code from an authenticator app from their
+        own account; backup codes cover a lost phone.
+      - **The responses in Excel**: the "For a workbook" view of the time-off requests is
+        published at
+        `<BASE_URL>/api/tables/time_off_responses/views/time_off_workbook/feed.xlsx?key=<key>`
+        (or `feed.csv`) once `MERIDIAN_WORKBOOK_KEY` is set. In Excel, Data, Get Data, From Web,
+        with that address: Refresh reads the newest requests. A new key unlinks every workbook
+        that held the old one. The feed reads as `workbook@meridian.example`, whose `feed` role reads the
+        time-off requests and files nothing: on a real instance give that account a long
+        random password nobody keeps.
+      - **Mail**: the manager's notice, the decline with its reason, the equipment receipt and
+        the lunch poll need the server's mail settings (`SMTP_*`). Without them each message is
+        logged rather than sent. The receipt is a PDF, which needs the document renderer of
+        the server (`RENDERER_*`). The manager's address and the all-staff address are written
+        in `config/automations/`: put your own there.
+      - **The security refresher in Take a Test**: set `BASE_URL`, and the refresher offers a
+        link that opens it in the locked-down mode of Windows.
+      - **AI**: "Summarise the requests" on the time-off grid, and the drafts of the onboarding
+        check's explanations, need an AI provider (`AI_PROVIDER`, and `AI_MODEL` for the
+        drafts). Without one the button is not shown and the explanations are written by
+        hand.
+  - heading: Who reads what
+    body: |
+      - **Members** fill in the forms and read their own requests, checks and votes only, on
+        every page and through the API.
+      - **Reviewers** (Sara, in HR) read every response on All responses and the shared
+        summaries at `/forms/time-off/results` and `/forms/security-refresher/results`, and
+        decide nothing.
+      - **Admins** (managers) approve and decline from Approvals, write the reason for a
+        decline and the note on an onboarding check, print or delete responses.
+      - The staff survey and the lunch poll keep their answers without a name. The security
+        refresher's table keeps only a score and a comment, no answers and no name: each person
+        reads their own result on its private page, and only an admin reads the answers on the
+        form's submission list.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new question is a column in
+  the form's `config/tables/<form>-responses.yaml` and a field in a step of
+  `config/forms/<form>.yaml`; a question that follows an answer takes `visibleWhen` and sits in
+  the same step as that answer.
+whatsInside: |
+  An open alternative to Microsoft Forms for internal requests: the answers live in your own
+  database, and the forms, their rules and the approval list are files you can read.
+
+  - **Request forms for signed-in staff**: time off and equipment, each in steps with Previous
+    and Next, filled in inside the desk. The next question follows the answer: planned leave
+    asks who covers, sick leave asks for a doctor's note, a laptop asks for a quote, a
+    software licence asks which software. Each request names who asked without asking. The
+    time-off form also reads in French at `/forms/time-off?lang=fr` (listed on Forms); the
+    desk's own pages stay in English.
+  - **Approvals** (`/approvals`): the time-off and equipment requests waiting for a decision,
+    with Approve and Decline on each row; the day of the decision is written beside it, and a
+    decline is mailed to the person with its reason.
+  - **My requests**: each person's own requests and what was decided, their onboarding check
+    with its score and the manager's note, and the time-off form's QR code for the office
+    board.
+  - **Responses grids**: one per form, laid out like a responses workbook, with views by
+    decision and by team, search, a facet, filters, CSV export, printing every response, a
+    drawer with the whole request, deleting ticked rows, an AI summary, and a feed Excel
+    reads.
+  - **Onboarding check**: a ranking, a grid and a 0 to 10 question on the first week, then
+    four questions with one right answer each, shuffled and numbered, scored out of four.
+  - **Security refresher**: the same four questions as a timed quiz, each person's result on
+    a private page as soon as it is sent, explanations a manager keeps, and a practice copy
+    that checks an answer as you go.
+  - **Forms** (`/forms`): every form in two collections, with the closed 2026 staff survey and
+    the team lunch poll answered from its email.
+  - **Summary** (`/`): what waits, what was decided this month, the equipment approved, the
+    average check score, a chart per answer worth counting, and the leave starting soon.
+  - Sign-up closed: an admin adds each account. Managers (admins) decide, HR (reviewers)
+    reads, staff (members) ask.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates seven accounts (six people and the workbook feed's),
+  nine time-off requests, eight equipment requests, five onboarding checks, four security
+  refreshers, dated relative to today, and the 64 answers the staff survey took in October 2026:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. Sign in as **hugo.brandt@meridian.example** (member) with the password you chose. Open
+     **Equipment** under Ask for, pick a laptop to see the quote question, and send the request.
+     **My requests** lists it as Pending, next to his declined time off and its reason.
+  2. Sign out, sign in as **ines.moreau@meridian.example** (admin) and open **Approvals**:
+     Hugo's laptop waits there. Approve it; it leaves the list.
+  3. Open **Time off** under Responses: tick two rows to see Delete selected, press **Print the
+     responses** for the print document, one request per page.
+  4. Sign out, sign in as **sara.lindqvist@meridian.example** (reviewer): **All responses**
+     lists everyone's requests. The shared summaries count answers sent through the forms,
+     not the demo rows: the time-off summary opens once five requests are sent, the
+     refresher's once three attempts are in.
+  5. Open **Forms** and take the **Security refresher**: your result lists each answer right
+     or wrong as soon as you send it.
+env:
+  - name: 'MICROSOFT_CLIENT_ID'
+    section: 'Microsoft sign-in'
+    description: |-
+      The application (client) id of the app you registered in Microsoft Entra, for
+      "Sign in with Microsoft". Unset, the button does nothing.
+    example: '<application (client) id from Microsoft Entra>'
+  - name: 'MICROSOFT_CLIENT_SECRET'
+    section: 'Microsoft sign-in'
+    description: |-
+      A client secret of that same app, from its Certificates and secrets page.
+    example: '<client secret from Microsoft Entra>'
+  - name: 'SOVRIUM_FORMS_AUDIENCE'
+    section: 'Forms'
+    description: |-
+      signed-in refuses to start while any form is open to everyone, naming each one.
+      Every form of the desk asks for a sign-in, so it starts with it on.
+    example: 'signed-in'
+  - name: 'MERIDIAN_WORKBOOK_KEY'
+    section: 'Your workbook'
+    description: |-
+      At least 32 random characters. With it, the "For a workbook" view of the time-off
+      requests is published at
+      <BASE_URL>/api/tables/time_off_responses/views/time_off_workbook/feed.xlsx?key=<this value>,
+      which Excel reads (Data, Get Data, From Web). A new value unlinks every workbook that
+      held the old one. Unset, the address answers 404.
+    example: '<at least 32 random characters>'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider behind "Summarise the requests" and the drafted explanations: ollama for
+      a model on your own machine, or a hosted one with its key. Unset, the app runs
+      without AI.
+    example: 'ollama'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, seven accounts, nine time-off requests, eight equipment requests, five onboarding checks, four security refreshers, dated relative to the day you seed, and 64 staff survey answers from October 2026'
+migrate:
+  tool: Microsoft Forms
+  steps:
+    - 'Open the form, go to Responses, choose Open results in Excel, and download the workbook (Download a copy works too)'
+    - '`sovrium import ./Responses.xlsx --from microsoft-forms --config app.yaml` shows what would change'
+    - '`sovrium import ./Responses.xlsx --from microsoft-forms --config app.yaml --write --apply` adds a form and its responses table and loads every response'
+    - 'Repeat with a newer workbook later: the response id keys each record, so existing rows are updated and new ones added'
+  notes: |
+    The tool has no API a migration can read and no export of the form itself, so
+    there is no fetch step and no `sovrium init --from` line for it: the responses workbook is
+    the whole input. The form is inferred from the workbook's columns, and the report says so.
+    The response details (the id, the start and completion times, the email and the name)
+    become columns of the responses table; every other column becomes a question, typed from
+    its answers, and a column of `;`-separated lists becomes a multiple choice. Question types,
+    choice lists, required answers, sections and branching are not in the workbook: add the
+    steps and the `visibleWhen` rules by hand, as this app's forms do. The header strings of a
+    real workbook have not been checked against a live export yet, so read the dry run before
+    writing. The new form answers at `/forms/<name>` and its responses land in
+    `<form>_responses`; add a grid page like this app's for it.

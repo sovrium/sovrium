@@ -5,6 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { substituteVarsInString } from '@/domain/models/app/automations/reachable-steps-service'
+import {
+  MAX_EXPANDED_STEPS,
+  expandedStepCount,
+  expansionBoundRefusal,
+} from '@/domain/models/app/automations/step-expansion-bound-service'
+import { EMPTY_RUN_ACCUMULATOR, type RunAccumulator } from './run/types'
+
 /**
  * An action template as declared in `app.actions[]`. Re-typed locally as a
  * shallow read-only structure so the expansion helper does not need to
@@ -15,18 +23,6 @@ export interface ActionTemplateLike {
   readonly action: Readonly<Record<string, unknown>>
   readonly variables?: Readonly<Record<string, unknown>>
 }
-
-/**
- * Substitute `$varName` placeholders in `input` against the supplied `vars`
- * map. Unknown names pass through unchanged (so a literal `$5` in the
- * template's body survives), known but null/undefined values resolve to ''.
- */
-const substituteVarsInString = (input: string, vars: Readonly<Record<string, unknown>>): string =>
-  input.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (match, name: string) => {
-    if (!Object.prototype.hasOwnProperty.call(vars, name)) return match
-    const replacement = vars[name]
-    return replacement === undefined || replacement === null ? '' : String(replacement)
-  })
 
 /** A `{{…}}` expression, as the template engine reads one. */
 const MUSTACHE = /\{\{[\s\S]*?\}\}/g
@@ -74,76 +70,134 @@ const substituteForRun = (value: unknown, vars: Readonly<Record<string, unknown>
   )
 }
 
-/**
- * Resolve a single `$ref` action by looking up its template in
- * `app.actions[]` and applying any `$vars` overrides on top of the
- * template's declared `variables` defaults.
- *
- * Returns the original action unchanged if it is not a ref or if the
- * referenced template is missing — the schema-level cross-validation
- * filter in {@link AppSchema} catches missing templates at startup, so
- * here we only need a defensive fallback.
- */
-export const expandRefAction = (
-  rawAction: Readonly<Record<string, unknown>>,
-  templates: ReadonlyArray<ActionTemplateLike>
-): Readonly<Record<string, unknown>> => {
-  if (rawAction['type'] !== 'ref') return rawAction
+type Json = Readonly<Record<string, unknown>>
 
+/**
+ * Resolve one `$ref` action by looking up its template in `app.actions[]` and
+ * applying any `$vars` overrides on top of the template's declared
+ * `variables` defaults, on a chain of templates already being expanded.
+ *
+ * A template whose action runs another template is followed, the variables
+ * carrying on (the inner step's own `$vars` on top), and so are the `$ref`
+ * steps of a template's branches and loop bodies: a run reaches every step
+ * the decode-time rules judge (`reachable-steps-service`). A template already
+ * on the chain is left as it is, so a cycle of references ends.
+ *
+ * Returns the original action unchanged if the referenced template is
+ * missing: the schema-level cross-validation filter in {@link AppSchema}
+ * catches missing templates at startup, so here we only need a defensive
+ * fallback.
+ */
+const expandRef = (
+  rawAction: Json,
+  templates: ReadonlyArray<ActionTemplateLike>,
+  chain: ReadonlySet<string>
+): Json => {
   const refName = String(rawAction['$ref'] ?? '')
   const template = templates.find((t) => t.name === refName)
-  if (!template) return rawAction
+  if (!template || chain.has(refName)) return rawAction
 
   const overrides = rawAction['$vars'] as Record<string, unknown> | undefined
   const merged = { ...(template.variables ?? {}), ...(overrides ?? {}) }
   const expanded = substituteForRun(template.action, merged) as Record<string, unknown>
+  const next = new Set([...chain, refName])
 
   // Preserve the caller-supplied step name so run-history references the
   // automation's perspective ("sendNotify"), not the template's
-  // ("notify"). The merged variables ride along as `$vars`: the step resolves
-  // them against the run for the references an inline template kept.
-  return { ...expanded, name: rawAction['name'] ?? expanded['name'], $vars: merged }
+  // ("notify").
+  const named = { ...expanded, name: rawAction['name'] ?? expanded['name'] }
+  if (expanded['type'] === 'ref') {
+    const inner = expanded['$vars'] as Record<string, unknown> | undefined
+    return expandRef({ ...named, $vars: { ...merged, ...(inner ?? {}) } }, templates, next)
+  }
+  // The merged variables ride along as `$vars`: the step resolves them against
+  // the run for the references an inline template kept.
+  return { ...expandAction(named, templates, next), $vars: merged }
+}
+
+/** One action with every `$ref` it holds expanded, on a chain of templates. */
+const expandAction = (
+  action: Json,
+  templates: ReadonlyArray<ActionTemplateLike>,
+  chain: ReadonlySet<string>
+): Json => {
+  if (action['type'] === 'ref') return expandRef(action, templates, chain)
+
+  if (action['type'] === 'path') {
+    const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
+    const paths = (props['paths'] as ReadonlyArray<Record<string, unknown>> | undefined) ?? []
+    const expandedPaths = paths.map((branch) => ({
+      ...branch,
+      actions: ((branch['actions'] as ReadonlyArray<Json>) ?? []).map((child) =>
+        expandAction(child, templates, chain)
+      ),
+    }))
+    return { ...action, props: { ...props, paths: expandedPaths } }
+  }
+
+  if (action['type'] === 'loop') {
+    const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
+    const loopActions = (props['actions'] as ReadonlyArray<Json> | undefined) ?? []
+    return {
+      ...action,
+      props: {
+        ...props,
+        actions: loopActions.map((child) => expandAction(child, templates, chain)),
+      },
+    }
+  }
+
+  return action
 }
 
 /**
  * Expand every `$ref` action in an automation's action list.
  *
  * Recursive: also expands refs nested inside `path.props.paths[].actions`
- * and `loop.props.actions`, matching the recursion pattern used by the
- * cross-validation filters in `AppSchema`.
+ * and `loop.props.actions`, and inside the templates a ref runs.
  */
 export const expandRefActions = (
-  actions: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  actions: ReadonlyArray<Json>,
   templates: ReadonlyArray<ActionTemplateLike>
-): ReadonlyArray<Readonly<Record<string, unknown>>> =>
-  actions.map((action) => {
-    if (action['type'] === 'ref') return expandRefAction(action, templates)
+): ReadonlyArray<Json> => actions.map((action) => expandAction(action, templates, new Set()))
 
-    if (action['type'] === 'path') {
-      const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-      const paths = (props['paths'] as ReadonlyArray<Record<string, unknown>> | undefined) ?? []
-      const expandedPaths = paths.map((branch) => ({
-        ...branch,
-        actions: expandRefActions(
-          (branch['actions'] as ReadonlyArray<Record<string, unknown>>) ?? [],
-          templates
-        ),
-      }))
-      return { ...action, props: { ...props, paths: expandedPaths } }
-    }
+/**
+ * The refusal of a run whose steps expand past the engine's bound
+ * (`step-expansion-bound-service`), templates inlined at each use, or
+ * `undefined`. Read before {@link expandRefActions}, so an oversized
+ * expansion is never built.
+ */
+export const expansionRefusalOf = (
+  automationName: string,
+  actions: ReadonlyArray<Json>,
+  templates: ReadonlyArray<ActionTemplateLike>
+): string | undefined => {
+  const byName = new Map(
+    templates.toReversed().map((template) => [template.name, { action: template.action }])
+  )
+  return expandedStepCount(actions, { templates: byName }) > MAX_EXPANDED_STEPS
+    ? expansionBoundRefusal('Automation', automationName)
+    : undefined
+}
 
-    if (action['type'] === 'loop') {
-      const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-      const loopActions =
-        (props['actions'] as ReadonlyArray<Record<string, unknown>> | undefined) ?? []
-      return {
-        ...action,
-        props: {
-          ...props,
-          actions: expandRefActions(loopActions, templates),
-        },
+/**
+ * An automation's steps with every `$ref` expanded against `app.actions[]`,
+ * BEFORE the run loop: the dispatch registry never sees the synthetic ref
+ * shape, only each template's action with its `$vars` substituted. A run
+ * expanding past the engine's bound runs no step: `refused` is the failed
+ * run it ends as, with the decode's sentence.
+ */
+export const expandAutomationRun = (
+  app: { readonly actions?: ReadonlyArray<unknown> | undefined },
+  automation: { readonly name: string; readonly actions: ReadonlyArray<unknown> }
+): { readonly actions: ReadonlyArray<Json>; readonly refused?: RunAccumulator } => {
+  const actions = automation.actions as ReadonlyArray<Json>
+  const templates = (app.actions ?? []) as ReadonlyArray<ActionTemplateLike>
+  const refusal = expansionRefusalOf(automation.name, actions, templates)
+  return refusal === undefined
+    ? { actions: expandRefActions(actions, templates) }
+    : {
+        actions: [],
+        refused: { ...EMPTY_RUN_ACCUMULATOR, runStatus: 'failure', runError: refusal },
       }
-    }
-
-    return action
-  })
+}

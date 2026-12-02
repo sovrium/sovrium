@@ -2,9 +2,7 @@
 
 > Set, list and remove the environment variables of an app hosted on a Sovrium Cloud with `sovrium env`: from a file you name, by name only, never printing a value.
 
-An app's variables (a payment key, a webhook token) live in the cloud, never in the bundle: a bundle is kept for every deployment so you can roll back, and a secret inside one would outlive its rotation. The cloud writes them into the app's environment on its next deployment.
-
-`sovrium env` finds the app the same way [`sovrium deploy`](/en/docs/deploy) does (`--app`, else the project's link, else the address from the config `name`) and signs in the same way, with [`sovrium login`](/en/docs/login). It reads your config as `sovrium deploy` does, too: a config that does not validate is refused, with its problems listed, before anything is sent.
+An app's secrets live in the cloud, never in the bundle, and reach the app on its next deployment. `sovrium env` finds the app and signs in as [`sovrium deploy`](/en/docs/deploy) does.
 
 ## `sovrium env push`
 
@@ -27,15 +25,21 @@ Send 3 variables to atelier-crm? [Y/n] y
 They reach the app on its next deployment.
 ```
 
-- **The file is the one you name.** `push` reads only that file (`NAME=value` per line, `#` comments and blank lines allowed), and no command ever reads a `.env` on its own.
-- **Only what your config declares.** A name your config does not declare under `env` is ignored and listed. A name the platform sets itself (`PORT`, `BASE_URL`, `AUTH_SECRET`, `NODE_ENV`, every `SOVRIUM_*` among others) is skipped with a note. Neither is sent.
-- **Checked before you are asked, and before anything is sent.** An empty value, a value on more than one line, holding a backslash, starting with a quote, or starting or ending with a blank would be refused or reach the app altered: the push stops, naming each such variable but never its value.
-- **Add only, unless you say so.** A variable already set is left unchanged; `--overwrite` replaces it.
-- **Secret by default.** Once saved, a secret is readable by the operator only. `--plain <NAME>` sends that one as a plain value; repeat it for several.
-- **Asked once.** A terminal shows what would change, by name, and asks before sending. A script is refused unless `--yes` is given.
-- **`--redeploy`** deploys the app again at once, reusing its live bundle (nothing is uploaded), so the new values take effect now.
+- **Only the file you name** is read: `NAME=value` per line, with `#` comments and blank lines. No command reads a `.env` on its own.
+- **Only what your config declares** under `env` is sent. Other names are ignored and listed. Names the platform sets (`PORT`, `BASE_URL`, `AUTH_SECRET`, `NODE_ENV`, every `SOVRIUM_*` and others) are skipped.
+- **Add only.** A variable already set is kept unless you pass `--overwrite`.
+- **Secret by default**, readable by the operator only. `--plain <NAME>` sends that one as a plain value; repeat it for several.
+- **`--redeploy`** redeploys the live bundle at once, so the new values take effect now.
 
-The cloud answers one result per name (`added`, `unchanged`, `replaced`, or `refused` with its reason), and the command prints them, names only.
+Each name gets a result: `added`, `unchanged`, `replaced`, or `refused` with its reason.
+
+:::details When `push` stops before sending
+
+- **A config that does not validate** is refused with its problems listed.
+- **A value that would reach the app altered**: empty, on several lines, holding a backslash, starting with a quote, or starting or ending with a blank. The push names each variable, never its value. Fix the file and push again.
+- **A script without `--yes`.** A terminal asks once; a script must pass `--yes`.
+
+:::
 
 ## `sovrium env list`
 
@@ -49,7 +53,7 @@ Missing, so the next deployment is refused until they are set:
   HELLOASSO_CLIENT_ID   missing
 ```
 
-Every variable set on the app with its kind and source, the platform's names your config declares, then the variables your config requires and the app lacks. No value is printed, a plain one included. `--json` prints the same as JSON.
+It lists each variable's kind and source, then the required variables the app lacks. No value is printed. `--json` prints the same as JSON.
 
 ## `sovrium env unset`
 
@@ -57,4 +61,4 @@ Every variable set on the app with its kind and source, the platform's names you
 Usage: sovrium env unset <NAME>… [config] [--app <slug>] [--yes]
 ```
 
-Removes the named variables after asking (a script needs `--yes`), and says which were removed and which were not set. A variable your config still requires is removed with a warning: the next deployment will be refused until it is set again.
+It removes the named variables after asking, and says which were removed and which were not set. A script needs `--yes`. Removing a variable your config still requires prints a warning: the next deployment is refused until you set it again.

@@ -23,10 +23,13 @@
  */
 
 import {
+  accountChoiceReads,
   accountChoiceSets,
   collectFormOptionSources,
+  collectFormUserColumnRoles,
   collectFormUserColumns,
   MAX_ACCOUNT_CHOICES,
+  mergeAccountChoices,
   optionSourceQuery,
   rowsToOptions,
   type FormOptionItem,
@@ -85,6 +88,13 @@ export const repeatedFormNames = (
   return new Set(refs.filter((name, index) => refs.indexOf(name) !== index))
 }
 
+/** True when this page draws two or more forms (a form drawn twice counts twice). */
+export const drawsSeveralForms = (
+  components: Page['components'],
+  session: SessionInfo | undefined,
+  app: App
+): boolean => embeddedFormRefs(components, session, app).length > 1
+
 /** Read ONE plan's rows and project them into choices. */
 async function readPlan(
   plan: FormOptionSourcePlan,
@@ -122,10 +132,17 @@ async function readAccountChoices(
 ): Promise<FormOptionSets> {
   const columns = collectFormUserColumns(form, ctx.app.tables ?? [])
   if (columns.length === 0 || ctx.session === undefined || !ctx.db.fetchAccountChoices) return {}
-  const accounts = await ctx.db.fetchAccountChoices(MAX_ACCOUNT_CHOICES)
+  const roles = collectFormUserColumnRoles(form, ctx.app.tables ?? [])
+  const readAccounts = ctx.db.fetchAccountChoices
+  const reads = await Promise.all(
+    accountChoiceReads(columns, roles).map((candidates) =>
+      readAccounts(MAX_ACCOUNT_CHOICES, candidates)
+    )
+  )
   return accountChoiceSets(
     columns,
-    accounts.map((account) => ({ value: account.id, label: account.label }))
+    mergeAccountChoices(reads).map(({ id, label, role }) => ({ value: id, label, role })),
+    roles
   )
 }
 

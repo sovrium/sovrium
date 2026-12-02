@@ -1,0 +1,69 @@
+# Every Monday at 09:00, London time, Dana gets the week in one email: how
+# many leads came in, for what total budget, and how many were qualified.
+#
+# The budgets are the clients' figures, so the workflow is confidential: its
+# runs keep how they ended and the name of each step, and none of what the
+# steps read or wrote. The email still goes out with the figures; Run
+# history shows only that it did.
+#
+# 1. A schedule: five numeric fields, Mondays at 09:00, in the studio's time
+#    zone through both clock changes.
+# 2. When the week started.
+# 3. The leads since then: their count and their total budget.
+# 4. The qualified ones among them.
+# 5. One email to Dana. Change `to` to your own inbox.
+name: weekly-digest
+label: Every Monday → week of leads
+description: Every Monday at 09:00, email the week's leads, their budgets and the qualified ones, keeping none of it in the run history.
+enabled: true
+confidential: true
+trigger:
+  type: cron
+  expression: '0 9 * * 1'
+  timezone: Europe/London
+actions:
+  - name: since
+    type: date
+    operator: subtract
+    props:
+      input: '{{now}}'
+      days: 7
+  - name: week
+    type: record
+    operator: aggregate
+    props:
+      table: leads
+      filter:
+        conditions:
+          - field: received_at
+            operator: greaterThanOrEqual
+            value: '{{since.instant}}'
+      aggregations:
+        - { field: budget, op: count }
+        - { field: budget, op: sum }
+  - name: qualified
+    type: record
+    operator: aggregate
+    props:
+      table: leads
+      filter:
+        conditions:
+          - field: received_at
+            operator: greaterThanOrEqual
+            value: '{{since.instant}}'
+          - field: verdict
+            operator: equals
+            value: Qualified
+      aggregations:
+        - { field: budget, op: count }
+  - name: emailDana
+    type: email
+    operator: send
+    props:
+      to: dana.reyes@bramblewood.example
+      subject: 'The week: {{week.rows.0.budget_count}} {{pluralize week.rows.0.budget_count "lead"}}, {{qualified.rows.0.budget_count}} qualified'
+      body: |
+        <p>{{week.rows.0.budget_count}} {{pluralize week.rows.0.budget_count "lead"}} came in
+        this week, asking for {{formatCurrency (default week.rows.0.budget_sum 0) "EUR" "en-GB"}} in all.
+        {{qualified.rows.0.budget_count}} of them qualified.</p>
+        <p>Sign in and open Leads, on the Qualified view, to see who still has no owner.</p>

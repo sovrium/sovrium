@@ -1,0 +1,25 @@
+# The rituals calendar on its own, with no sidebar: the team's meetings by
+# month, drawn to be framed in the Team rituals page. A meeting opens its
+# note in the meeting notes.
+name: embed-rituals-calendar
+path: /embeds/rituals-calendar
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Rituals calendar · Larkspur Labs
+  description: The team's meetings by month.
+  favicon: ./favicon.svg
+  robots: noindex
+components:
+  - type: container
+    props:
+      className: bg-background p-3 text-foreground
+    children:
+      - type: event-calendar
+        dataSource:
+          table: meeting_notes
+        dateField: meeting_at
+        labelField: title
+        colorField: kind
+        defaultView: month

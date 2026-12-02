@@ -348,19 +348,31 @@ export const skippedPagesOf = (
     return notice === undefined ? [] : [{ page, notice }]
   })
 
+/** Who a board is drawn as in a note: the `--as` account's address, else the sample administrator. */
+export const drawnAccountOf = (email: string | undefined): string =>
+  email ?? 'the sample administrator'
+
 /** The note of a page that answers the reader it is drawn for with a redirect: it is skipped. */
 export const redirectNoticeOf = (
   outcome: { readonly page: string; readonly redirect: string },
   options: PageDrawOptions
 ): string =>
-  `Note: page ${outcome.page} answers ${options.as?.email ?? 'the sample administrator'} with ` +
+  `Note: page ${outcome.page} answers ${drawnAccountOf(options.as?.email)} with ` +
   `a redirect to ${outcome.redirect}, so it has nothing to draw and is skipped.`
+
+/**
+ * The note of a page the export selected by itself that answers the account it
+ * is drawn as no page: it is skipped, with how to draw it as another account.
+ */
+export const unansweredNoticeOf = (page: string, options: PageDrawOptions): string =>
+  `Note: page ${page} answers ${drawnAccountOf(options.as?.email)} no page, so it ` +
+  `has nothing to draw and is skipped. Draw it as an account it answers: --as <email> --page ${page}.`
 
 /**
  * The note of a page whose Prototype record view the account it is drawn as
  * (`--as`) is refused: the page's own board, drawn as that account, stands in.
  */
 export const refusedViewNoticeOf = (page: Page, plan: PageBoardPlan): string =>
-  `Note: page ${page.name} is drawn as ${plan.viewer?.email ?? 'the sample administrator'}, ` +
+  `Note: page ${page.name} is drawn as ${drawnAccountOf(plan.viewer?.email)}, ` +
   "whose rules refuse its Prototype record view, so the Prototype board shows the page's own " +
   'board there.'

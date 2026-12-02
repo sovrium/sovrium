@@ -1,0 +1,60 @@
+# Every answer to an offer. The Accepted view lists the people starting soon,
+# by start date; an answer also moves its candidate to Hired or Declined.
+name: offer-acceptance-responses
+path: /offer_acceptance_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Offer answers · Harbor & Co
+  description: Every answer to an offer, with who accepted, when they start and who declined.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Offer answers
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: offer-acceptance-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: offer_acceptance_responses
+                  bindTo: offer-acceptance-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: candidate, label: Candidate, frozen: true }
+                  - { field: decision, label: Decision }
+                  - { field: start_date, label: Start date }
+                  - { field: uniform_size, label: Uniform }
+                  - { field: signed_name, label: Signed }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: candidate, function: count, label: Answers }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: offer_acceptance_responses-record
+                emptyMessage: No offer answers yet.
+                emptyDescription: Send a candidate the link /forms/offer-acceptance?candidate=<id> once you make an offer.
+                noMatchMessage: No answers match these filters.
+              - $ref: ./_offer_acceptance_responses-record.yaml

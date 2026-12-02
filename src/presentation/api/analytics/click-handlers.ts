@@ -47,11 +47,7 @@ export interface ClickHandlerConfig {
   readonly excludedPaths?: readonly string[]
   /** The app's language codes, for the excluded paths that name no language. */
   readonly languages: readonly string[]
-  readonly respectDoNotTrack: boolean
-  readonly respectGlobalPrivacyControl: boolean
   readonly profile: AnalyticsProfile
-  /** `analytics.sessionTimeout`, resolved to its 30-minute default. */
-  readonly sessionTimeout: number
 }
 
 /** Record one outbound click, or decline to, and answer 204 either way. */
@@ -66,7 +62,7 @@ export function handleClick(
   if (isPathExcludedFromAnalytics(config.excludedPaths, body.pagePath, config.languages)) {
     return noContent()
   }
-  if (requestDeclinesTracking(config, (name) => c.req.header(name))) return noContent()
+  if (requestDeclinesTracking((name) => c.req.header(name))) return noContent()
 
   void Effect.runPromise(
     provideDomain(
@@ -80,7 +76,6 @@ export function handleClick(
         userAgent: c.req.header('user-agent') ?? '',
         timeZone: resolveOperatorTimezone(process.env),
         profile: config.profile,
-        sessionTimeoutMinutes: config.sessionTimeout,
       })
     ).pipe(
       // effect-swallow: an outbound-click beacon. The visitor has already left for the destination, so there is nobody to report a failure to, and the endpoint answers 204 either way.

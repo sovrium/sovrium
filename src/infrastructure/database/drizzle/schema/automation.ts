@@ -6,7 +6,16 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { text, timestamp, jsonb, integer, boolean, index, primaryKey } from 'drizzle-orm/pg-core'
+import {
+  text,
+  timestamp,
+  jsonb,
+  integer,
+  boolean,
+  index,
+  primaryKey,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { users } from '../../../auth/better-auth/schema'
 import { systemSchema } from './migration-audit'
 
@@ -110,11 +119,7 @@ export const automationPauses = systemSchema.table(
   (table) => [index('automation_pauses_automationName_idx').on(table.automationName)]
 )
 
-/**
- * Automation Runs Table
- *
- * Tracks execution history of automations including status, duration, and errors.
- */
+/** The execution history of automations: status, duration and errors. */
 export const automationRuns = systemSchema.table(
   'automation_runs',
   {
@@ -155,6 +160,12 @@ export const automationRuns = systemSchema.table(
      */
     startedAsGuest: boolean('started_as_guest').notNull().default(false),
     /**
+     * The account the run's steps acted as: its automation's `runAs` account, or
+     * the person who started it by hand; NULL for a run acting as the system.
+     * Erasing the account sets it to NULL, as `triggered_by_user_id`.
+     */
+    actedAs: text('acted_as').references(() => users.id, { onDelete: 'set null' }),
+    /**
      * The name of the trigger entry that started the run (its own `name`, else
      * its type). NULL for a run recorded before an automation could declare
      * several triggers: it reads as its automation's first trigger.
@@ -163,6 +174,10 @@ export const automationRuns = systemSchema.table(
     startedAt: timestamp('started_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     durationMs: integer('duration_ms'),
+    /** The step executions the run performed, its segments before a pause included. */
+    stepExecutions: integer('step_executions').notNull().default(0),
+    /** Keeps no value once ended: marked at its start, read at its end whatever the config says. */
+    confidential: boolean('confidential').notNull().default(false),
     error: text('error'),
     /**
      * For a run the engine abandoned on an internal error, the class of the
@@ -184,6 +199,20 @@ export const automationRuns = systemSchema.table(
      */
     relay: jsonb('relay'),
     /**
+     * `mail` for a run received mail started, or one such a run started (a
+     * call, a record event its write emitted); NULL for every other run.
+     * `root_run_id` names the run the message started, that run's own id on itself.
+     */
+    origin: text('origin'),
+    rootRunId: text('root_run_id'),
+    /**
+     * On the run received mail started: the records its chain wrote, as
+     * `[table, id]` pairs, appended by every run of the chain; past 1,000 no
+     * more are appended and the chain counts every record as written. NULL on
+     * every other run. Deleted with the run.
+     */
+    chainWrites: jsonb('chain_writes'),
+    /**
      * While the run waits on a long delay (`waiting-delay`): the instant it
      * resumes at, and where it paused — one frame per level of loop and path
      * nesting, the last one the wait step. Both NULL once the run moves on.
@@ -199,6 +228,25 @@ export const automationRuns = systemSchema.table(
      */
     filesLedger: jsonb('files_ledger'),
     /**
+     * While the run can still go on (queued, held or paused), the values the
+     * run that started it in process handed it: its trigger data holds them
+     * whole, so its steps receive them, and every read of the run masks them.
+     * No read serves this column. NULL once the run ends, when its trigger
+     * data is stored with them masked.
+     */
+    handedValues: jsonb('handed_values'),
+    /**
+     * While the run can still go on (queued, held or paused), the mutation id of
+     * the write or request that started it and the session that sent it, so the
+     * change events of its later writes still carry the id back to that session
+     * alone. A correlation token, never a permission: no read serves this
+     * column. NULL for a run started without one, and once the run ends.
+     */
+    writeMark: jsonb('write_mark'),
+    /** A read model's kept failure: its kind and hour, unique per read model; how often. */
+    failureKey: text('failure_key'),
+    occurrences: integer('occurrences'),
+    /**
      * When the values this run captured were erased with the account of a
      * person they named: trigger data, step inputs, outputs, errors and logs,
      * and the run's own error emptied; steps, statuses and timings kept. NULL
@@ -213,6 +261,14 @@ export const automationRuns = systemSchema.table(
     index('automation_runs_createdAt_idx').on(table.createdAt),
     index('automation_runs_triggeredByUserId_idx').on(table.triggeredByUserId),
     index('automation_runs_status_resumeAt_idx').on(table.status, table.resumeAt),
+    // Flood protection counts an automation's starts in a trailing window, and the
+    // retention sweep pages through the held runs oldest first.
+    index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
+    index('automation_runs_status_createdAt_idx').on(table.status, table.createdAt),
+    uniqueIndex('automation_runs_automationId_failureKey_idx').on(
+      table.automationId,
+      table.failureKey
+    ),
   ]
 )
 
@@ -331,58 +387,6 @@ export const automationDelayedSteps = systemSchema.table(
   (table) => [index('automation_delayed_steps_resumeAt_idx').on(table.resumeAt)]
 )
 
-/**
- * Automation Approval Requests Table
- *
- * Pending human approval requests with timeout and escalation. Used both by
- * automation steps (where `runId` references an automation run) and by AI
- * agent action approvals (where `runId` is null and `agentName` identifies
- * the requesting agent). The `stepIndex` column is 0 for agent approvals.
- */
-export const automationApprovalRequests = systemSchema.table(
-  'automation_approval_requests',
-  {
-    id: text('id')
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    runId: text('run_id').references(() => automationRuns.id, { onDelete: 'cascade' }),
-    stepIndex: integer('step_index').notNull(),
-    requestedById: text('requested_by_id').references(() => users.id, { onDelete: 'set null' }),
-    approvedById: text('approved_by_id').references(() => users.id, { onDelete: 'set null' }),
-    status: text('status').notNull().default('pending'),
-    message: text('message'),
-    /**
-     * Who may resolve an automation-step request, as rendered when it was
-     * created: the string `all-admins` or an array of emails and role names.
-     * Null for agent approvals and for requests recorded before the column
-     * existed, both of which read as `all-admins`.
-     */
-    approvers: jsonb('approvers'),
-    /** Agent name when this approval is for an AI agent action (null for automation steps) */
-    agentName: text('agent_name'),
-    /** JSON-encoded agent action descriptor (action, table, recordId, fields) */
-    actionPayload: jsonb('action_payload'),
-    /** True once the underlying action has been executed */
-    actionExecuted: boolean('action_executed').notNull().default(false),
-    /** Identity the action executed as (the agent name) */
-    executedAs: text('executed_as'),
-    /** Approval timeout in seconds */
-    timeoutSeconds: integer('timeout_seconds'),
-    /** True once the request has been escalated */
-    escalated: boolean('escalated').notNull().default(false),
-    /** Role the request was escalated to */
-    escalatedTo: text('escalated_to'),
-    expiresAt: timestamp('expires_at', { withTimezone: true }),
-    respondedAt: timestamp('responded_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    index('automation_approval_requests_runId_idx').on(table.runId),
-    index('automation_approval_requests_status_idx').on(table.status),
-    index('automation_approval_requests_agentName_idx').on(table.agentName),
-  ]
-)
-
 // Type inference
 export type AutomationDefinition = typeof automationDefinitions.$inferSelect
 export type NewAutomationDefinition = typeof automationDefinitions.$inferInsert
@@ -393,4 +397,3 @@ export type NewAutomationRun = typeof automationRuns.$inferInsert
 export type AutomationRunStep = typeof automationRunSteps.$inferSelect
 export type AutomationScheduledJob = typeof automationScheduledJobs.$inferSelect
 export type AutomationDelayedStep = typeof automationDelayedSteps.$inferSelect
-export type AutomationApprovalRequest = typeof automationApprovalRequests.$inferSelect

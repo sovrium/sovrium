@@ -13,6 +13,35 @@
  * carried by that placeholder.
  */
 
+/**
+ * A page AI button's panel (`openAiSummary`, `openAiDrafts`), drawn by this
+ * island when its host carries `aiAction` instead of a chat's props. Only
+ * what the button names: the table, the view, the agent, the words and the
+ * recipes, resolved on the server.
+ */
+export interface PageAiActionProps {
+  readonly kind: 'openAiSummary' | 'openAiDrafts'
+  readonly table: string
+  readonly view?: string
+  readonly agent: string
+  readonly fields?: readonly string[]
+  readonly questions: boolean
+  readonly maxCount: number
+  readonly label: string
+  readonly buttonProps?: Record<string, unknown>
+  readonly uiStrings?: Readonly<Record<string, string>>
+  readonly classes: {
+    readonly panel: string
+    readonly text: string
+    readonly note: string
+    readonly label: string
+    readonly input: string
+    readonly textarea: string
+    readonly button: string
+    readonly quiet: string
+  }
+}
+
 /** Author-declared props forwarded from the page-component schema. */
 export interface AiChatIslandProps {
   /** Declared `app.agents[]` entry name the chat is bound to, if any. */
@@ -328,8 +357,4 @@ export interface ChatVoiceInput {
   readonly mode?: 'draft' | 'send'
   /** Two-letter ISO 639-1 hint for the speech engine. */
   readonly language?: string
-  /** Speech tier; `fast` when omitted. */
-  readonly quality?: 'fast' | 'accurate'
-  /** Longest recording, in seconds; 300 when omitted. */
-  readonly maxDurationSeconds?: number
 }

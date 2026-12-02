@@ -2,72 +2,76 @@
 
 > `sovrium dev` boots your app on a fresh copy of its seed data, with an account to sign in with printed in the terminal and shown on every page, and reloads it on every save. One command, so you (or the AI agent working beside you) can open the printed address, sign in, and check each change against data you know.
 
-## `sovrium dev`
+Run it in the project directory. It finds the config as `sovrium start` does, starts from fresh seed data, and opens the sign-in page.
 
 ```text
 Usage: sovrium dev [config] [options]
 ```
 
-Run it in the project directory. With no argument it finds the config the way `sovrium start` does: `app.yaml`, then `app.yml`, then `app.ts`.
-
 ```text
 sovrium dev              # fresh data, the sign-in page opens in your browser
 sovrium dev --no-open    # the same, without opening anything
+sovrium dev --as ines@crm.example   # seed/ loaded as that account
 ```
 
-Each run does the same things, in this order:
+Each run:
 
-1. **Checks the config.** An invalid config stops here with the validation error, and nothing from the previous session is touched.
-2. **Starts from a fresh state.** The dev data directory, `.sovrium/dev/`, is deleted and created again: its database, uploads, search index and history.
+1. **Checks the config.** An invalid config stops here, and the previous session is untouched.
+2. **Starts fresh.** `.sovrium/dev/` is deleted and recreated: database, uploads, search index, history.
 3. **Creates the dev account**, when the app declares `auth`.
-4. **Loads the seed**, when a `seed/` folder sits beside the config. Every account in `seed/users.yaml` gets the dev password.
-5. **Turns dev mode on** and boots the server with the watcher, exactly as `sovrium start --watch` does.
+4. **Loads `seed/`**, giving every account in `seed/users.yaml` the dev password.
+5. **Boots with the watcher**, as `sovrium start --watch` does, in dev mode.
 6. **Prints the session** and opens the browser.
 
-Your project's own `.sovrium/` directory (the one `sovrium start` uses) is never read, wiped or written. The two sessions keep separate databases.
+Your project's own `.sovrium/` is never read or written.
 
 ## What it prints
 
 ```text
+crm v1.0.0 (Sovrium v0.47.1)
+
+✓ Mode: development
+✓ Database: SQLite (./.sovrium/dev/database.db)
+✓ Server ready in 522ms
+✓ Watching /home/me/crm/app.yaml for changes
 ✓ Dev session: crm — Ctrl-C stops it
+
 → App: http://localhost:3000
 → Admin: http://localhost:3000/_admin/login
 → Open: http://localhost:3000/login (opened)
 → Sign in: admin@crm.local / sovrium-dev-password
-→ Data: /home/me/crm/.sovrium/dev (fresh: admin created, seed loaded)
+→ Data: /home/me/crm/.sovrium/dev (fresh: admin created, seed loaded: 3 records in 0.4s)
 → Config: /home/me/crm/app.yaml
 → Status: /home/me/crm/.sovrium/dev/status.json
 → Next: edit the config, then read status.json (or `crm_config_status`) until `seq` advances
 ```
 
-| Row       | What it tells you                                                                                                        |
-| --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `App`     | The address the app answers on                                                                                           |
-| `Admin`   | The operator console's sign-in, when the app has `auth`                                                                  |
-| `Open`    | The page opened in your browser, or why none was                                                                         |
-| `Sign in` | The account to sign in with, when the app declares `auth`                                                                |
-| `Data`    | The dev data directory, and what was done to it: `fresh` with or without a seed, or `kept` (see **On PostgreSQL** below) |
-| `Config`  | The file the watcher reloads on                                                                                          |
-| `Status`  | The status file the server rewrites after every reload                                                                   |
-| `Next`    | How to know an edit was applied                                                                                          |
+| Row       | What it tells you                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `App`     | The address the app answers on                                                                                                                                                              |
+| `Admin`   | The operator console's sign-in, when the app has `auth`                                                                                                                                     |
+| `Open`    | The page opened in your browser, or why none was                                                                                                                                            |
+| `Sign in` | The account to sign in with, when the app declares `auth`                                                                                                                                   |
+| `Data`    | The dev data directory, and what was done to it: `fresh` with or without a seed (a loaded seed states the records it created and how long it took), or `kept` (see **On PostgreSQL** below) |
+| `Config`  | The file the watcher reloads on                                                                                                                                                             |
+| `Status`  | The status file the server rewrites after every reload                                                                                                                                      |
+| `Next`    | How to know an edit was applied                                                                                                                                                             |
 
-The block is written for an agent as much as for you: every value it needs to continue is on one row, under a fixed label.
+Each value sits on its own labelled row, so an agent can read it. Warnings (`⚠`) appear between the header and the checks.
 
 ## The account
 
-When the app declares `auth`, `sovrium dev` creates an admin named after the app (`admin@crm.local` for an app named `crm`) with the password `sovrium-dev-password`. Every account your `seed/users.yaml` lists takes the same password, so one password signs in as anyone the seed creates.
+With `auth`, `sovrium dev` creates an admin named after the app (`admin@crm.local` for `crm`) with the password `sovrium-dev-password`. Every account in `seed/users.yaml` gets the same password. Without `auth`, there is no account and the browser opens the home page.
 
-To use another password, set `SOVRIUM_DEV_PASSWORD` in the environment, for example in the project's `.env.local`. It is printed, shown and used in place of the default. A password shorter than the app's minimum length is refused before anything is deleted. On a `DATABASE_URL` database it is required when the app declares `auth` (see **On PostgreSQL** below).
+`--as <email>` seeds as that account, as `sovrium seed --as` does. The account must exist once `seed/users.yaml` has run.
 
-The password reaches the account through standard input, never through a command line, where any user of the machine could read it in the process list.
-
-An app without `auth` has no account: the `Sign in` and `Admin` rows are left out, and the browser opens the home page.
+Set `SOVRIUM_DEV_PASSWORD`, for example in `.env.local`, to use another password. It reaches the account through standard input, never the command line. A password shorter than the app's minimum is refused before anything is deleted.
 
 ## Dev mode
 
-Every page the app serves carries a small panel at the bottom-left, saying the instance is in development mode, that its data is disposable, and which account to sign in with. On the sign-in page, its **Fill sign-in form** button fills the email and password into the form without submitting it. That is what lets an agent driving a browser, or you, sign in in one step.
+Every page shows a small panel at the bottom-left: development mode, disposable data, and the account to use. On the sign-in page, **Fill sign-in form** fills in the email and password without submitting.
 
-`sovrium dev` sets the panel's five variables on every run. A value already in the environment wins, one variable at a time:
+`sovrium dev` sets these variables; a value already in the environment wins:
 
 | Variable               | Set by `sovrium dev` to                                  |
 | ---------------------- | -------------------------------------------------------- |
@@ -77,21 +81,23 @@ Every page the app serves carries a small panel at the bottom-left, saying the i
 | `SOVRIUM_DEV_EMAIL`    | the dev account's email, when the app declares `auth`    |
 | `SOVRIUM_DEV_PASSWORD` | the dev account's password, when the app declares `auth` |
 
-The panel never shows the real administrator credentials of `AUTH_ADMIN_EMAIL` and `AUTH_ADMIN_PASSWORD`, and `sovrium dev` does not set them. **Env Vars: Services** describes the same variables for an instance that turns dev mode on without `sovrium dev`.
+The panel never shows `AUTH_ADMIN_EMAIL` or `AUTH_ADMIN_PASSWORD`. **Env Vars: Services** covers dev mode without `sovrium dev`.
 
-### On a public address
+:::details Dev mode on a public address
 
-Dev mode is not refused behind a public address (a hosted demo is exactly that), but it is announced. When dev mode is on and the public origin (the host of `BASE_URL`, else the address the server binds) is not a loopback host, the startup banner prints one warning naming the account every visitor can read:
+When the public origin (the host of `BASE_URL`, else the bind address) is not loopback, the banner warns that every visitor sees the account:
 
 ```text
 ⚠ Dev mode is on while the public origin is app.example.com — the sign-in page shows admin@crm.local to every visitor; unset SOVRIUM_DEV_MODE before launch
 ```
 
-When the public address is deliberate, as for a hosted preview of an app still in dev mode, set `SOVRIUM_DEV_PUBLIC=on` to say so. The startup banner then prints no warning, and the instance keeps itself out of search indexes: every response carries `X-Robots-Tag: noindex`, every page a `noindex` robots meta, and `/robots.txt` disallows the whole site. The variable has no effect unless `SOVRIUM_DEV_MODE` is on.
+For a deliberate public demo, set `SOVRIUM_DEV_PUBLIC=on`. The warning goes away and the site stays out of search engines: `X-Robots-Tag: noindex`, a `noindex` meta, and a `/robots.txt` that disallows everything. It does nothing unless `SOVRIUM_DEV_MODE` is on.
+
+:::
 
 ## Already running
 
-Run `sovrium dev` again while a session is live and it does not start a second one. It prints the running session (its address, its account, its status) and exits `0`, leaving the data as it is:
+A second `sovrium dev` prints the running session and exits 0, keeping its data:
 
 ```text
 ✓ Already serving this project (PID 48211)
@@ -101,36 +107,27 @@ Run `sovrium dev` again while a session is live and it does not start a second o
 ⚠ Data kept — stop it (Ctrl-C, or SOVRIUM_DATA_DIR=.sovrium/dev sovrium stop) and run sovrium dev again for a fresh state
 ```
 
-So an agent can run `sovrium dev` whenever it needs the address, without checking first. A session left behind by a crashed process is detected and replaced.
+An agent can run it whenever it needs the address. A session left by a crash is replaced. Beside a `sovrium start` of the same project, the dev session uses another port and an `Also serving` row names the other.
 
-If the project is also running under `sovrium start`, the dev session boots beside it on another port, and an `Also serving` row names the other instance. They do not share data.
+## Port and browser
 
-## The port
+The port is `3000`, or a free one when `3000` is taken and `PORT` is unset. Setting `PORT` makes a busy port an error. There is no `--port` flag.
 
-The port follows `sovrium start`'s rule: `3000`, or a free port when `3000` is taken and `PORT` is unset. The address therefore stays the same from one session to the next, and a second project moves aside on its own. Setting `PORT` makes the port strict: a busy port is then an error. There is no `--port` flag.
-
-## The browser
-
-By default `sovrium dev` opens the app's sign-in page in your browser, or its home page when the app declares no `auth` or no sign-in page. `--no-open` skips it. Over SSH, in a container, on CI, or with `BROWSER=none`, nothing is opened and the `Open` row prints the address instead. A server listening on a Unix socket opens nothing either.
+`--no-open` opens nothing. Over SSH, in a container, on CI, with `BROWSER=none` or on a Unix socket, nothing opens and the `Open` row prints the address.
 
 ## The editing loop
 
-Edit the config and save. The watcher reloads the server and rewrites the status file with a higher `seq`; an edit the server refuses leaves the running app as it was and records the refusal in the same file. An agent editing through the config MCP reads the same answer from the `<app>_config_status` tool.
-
-Sovrium runs no model and holds no AI key: the agent is yours, in your own client. `sovrium dev` only gives it a predictable app to look at and a way to know where everything is.
+Save the config. The watcher reloads and rewrites the status file with a higher `seq`. A refused edit leaves the app as it was and records the refusal there. Through the config MCP, read `<app>_config_status`. Sovrium runs no model: the agent is your own.
 
 ## On PostgreSQL
 
-With `DATABASE_URL` set, the database is not the disposable one under `.sovrium/dev/`, and `sovrium dev` refuses to start unless you say the database is meant for it. A `.env` that still holds a production address would otherwise gain an admin account whose password is printed in this manual. Two things are required (the second only when the app declares `auth`), and each refusal exits `1` before anything is created in the database:
-
-- `--external-database`, which says the database is yours to use for development;
-- `SOVRIUM_DEV_PASSWORD`, the password the dev account and the seeded accounts take there, when the app declares `auth`. The default `sovrium-dev-password` is never used on an external database. An app without `auth` creates no account, so it needs only the flag.
+With `DATABASE_URL` set, `sovrium dev` refuses to start unless you pass `--external-database`. With `auth`, it also needs `SOVRIUM_DEV_PASSWORD`; the default password is never used there. Each refusal exits 1 before touching the database.
 
 ```bash
 SOVRIUM_DEV_PASSWORD='<generate-a-password>' sovrium dev --external-database
 ```
 
-Then `sovrium dev` never drops anything. It keeps the database, creates the dev account if it is missing, and seeds only the tables that are empty. The `Data` row says `kept`, and a warning says how to reset:
+It then drops nothing: it keeps the database, creates the dev account if missing, and seeds only empty tables. The `Data` row says `kept`:
 
 ```text
 ⚠ DATABASE_URL is set — dev did not reset this database (only empty tables were seeded); `sovrium seed --mode replace` resets the seeded tables; set SOVRIUM_ENCRYPTION_KEY so dev and start read one key
@@ -138,7 +135,7 @@ Then `sovrium dev` never drops anything. It keeps the database, creates the dev 
 
 ## Stopping it
 
-Ctrl-C stops the session, and so does `SIGTERM` from whatever started it. `sovrium stop`, `sovrium reload` and `sovrium restart` look in the project's own `.sovrium/`, where a dev session is not; point them at the dev directory:
+Ctrl-C or `SIGTERM` stops the session. `sovrium stop` and `sovrium reload` need the dev directory:
 
 ```text
 SOVRIUM_DATA_DIR=.sovrium/dev sovrium stop
@@ -146,6 +143,4 @@ SOVRIUM_DATA_DIR=.sovrium/dev sovrium stop
 
 `sovrium restart` relaunches without the watcher; run `sovrium dev` again instead.
 
-## When to use `sovrium start --watch` instead
-
-`sovrium dev` throws its data away on every run, and shows an account on every page. Use `sovrium start --watch` when the data must survive between runs or other people can reach the app, and `sovrium start` under a supervisor for production. A deployed app never needs `sovrium dev`.
+Use `sovrium start --watch` when data must survive between runs or others can reach the app, and `sovrium start` under a supervisor in production.

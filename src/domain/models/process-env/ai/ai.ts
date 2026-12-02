@@ -7,6 +7,7 @@
 
 import { Option, Schema } from 'effect'
 import { blankToUndefined } from '@/domain/kernel/config-parsing/blank-text'
+import { resolveAiProvider, resolveApiKey } from './ai-providers'
 
 /**
  * AI environment configuration.
@@ -147,5 +148,14 @@ export const aiEnvRefusal = (
  *
  * @public
  */
-export const parseAiEnvConfig = (env: Readonly<Record<string, string | undefined>>): AiEnvConfig =>
-  Schema.decodeSync(AiEnvSchema)(rawAiEnv(env))
+export const parseAiEnvConfig = (
+  env: Readonly<Record<string, string | undefined>>
+): AiEnvConfig => {
+  const config = Schema.decodeSync(AiEnvSchema)(rawAiEnv(env))
+  if (config.apiKey !== undefined || config.provider === undefined) return config
+  // The provider's own key variable (`GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`…)
+  // is accepted by the boot check, so the running service must read it too.
+  const provider = resolveAiProvider(config.provider)
+  const apiKey = provider === undefined ? undefined : resolveApiKey(provider, env)
+  return apiKey === undefined ? config : { ...config, apiKey }
+}

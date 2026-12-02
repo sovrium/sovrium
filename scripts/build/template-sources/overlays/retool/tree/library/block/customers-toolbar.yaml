@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=customers-filter&exportLabel=%24t%3Aui.export-csv&facetField=plan&facetLabel=Plan&hideExportWhenEmpty=&importLabel=%24t%3Aui.import-csv&moreLabel=&newLabel=%24t%3Aui.new-customer&newSheet=customers-record&searchLabel=&searchPlaceholder=%24t%3Aui.search-customers&table=customers&toolbarLabel=%24t%3Aui.customer-controls
+name: customers-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: $t:ui.customer-controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: $t:ui.search-customers
+    props:
+      aria-label: $t:ui.search-customers
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: customers-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Plan
+      aria-label: Plan
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: customers
+      field: plan
+    publishes:
+      bindTo: customers-filter
+      field: plan
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: customers-filter
+    fieldsFrom:
+      table: customers
+  - type: container
+    element: div
+    props:
+      className: flex flex-wrap items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: $t:ui.export-csv
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: customers-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/customers/export?format=csv
+          filename: customers.csv
+      - type: button
+        label: $t:ui.import-csv
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: customers-filter
+          state: failed
+        action:
+          action: openImport
+          table: customers
+      - type: button
+        label: $t:ui.new-customer
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: customers-filter
+          state: failed
+        action:
+          action: openSheet
+          component: customers-record

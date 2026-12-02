@@ -2,45 +2,87 @@
 
 Each example is a **directory** containing an `app.yaml` entry point plus a `config/` subtree split per the conventions documented in the scaffolded `CLAUDE.md` (one file per collection entity, one file per singleton, scalars stay inline). Use these as starting points or references when building your own app.
 
-The catalog has two tiers:
-
-- **Starters** teach the platform — each one demonstrates a capability (pages, tables, headless API, MCP, markdown content) with the smallest possible config.
-- **Business apps** do a job — ready-to-deploy templates for the tools an organization runs on (the seed catalog of the Sovrium Apps gallery). Fork one, rename the tables, and it's yours.
+The catalog holds one starter and one template per tool `sovrium import` reads. Each tool template is named after that tool, opens on a demo you can try at once, and brings your own data across: `sovrium init my-app --from <tool>:<source>` scaffolds it without the demo and imports what you already have. Its README, generated from `template.yaml`, has a "Coming from <Tool>" section with the steps.
 
 `sovrium init` writes a `CLAUDE.md` describing that app's structure and an `.env.example` listing the variables it reads; the template's GitHub mirror carries a generated README and licence. Run `sovrium skills` in a scaffolded project to write the Agent Skills for your Sovrium version into `.claude/skills/`, so an AI assistant is productive in it immediately.
 
-Those generated files are written from the template's `template.yaml`, the one file of hand-written prose beside its config: a title, a tagline, an introduction, an `audience` (one or two sentences saying who the app is for and who uses it, by role), what the app holds, and the variables it reads. It stays in this repository; a new project never receives it.
+Those generated files are written from the template's `template.yaml`, the one file of hand-written prose beside its config: a title, a tagline, an introduction, an `audience` (one or two sentences saying who the app is for and who uses it, by role), what the app holds, the variables it reads, and an optional `demo` (whether `seed/` is demo data, a glance line, the demo-only paths that `init --no-demo` leaves out). It stays in this repository; a new project never receives it.
 
-## Starters
+## Starter
 
-| Template           | Description                                                                                                                                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **hello-world**    | The first page after `sovrium init`: it says the app runs, shows the **`app.yaml` lines** that make it, links the docs and the templates, follows the system scheme, and answers a missing route with a 404. One file.                                                                                                |
-| **landing-page**   | Tablée: a **bilingual** product landing page at `/en/` and `/fr/` — one sentence, the product itself, three features, three steps, and a **demo request form** the owner reads in the admin; a PNG sharing card per language, closed sign-up.                                                                         |
-| **blog**           | Field Notes: an index of **essays with covers**, one page per essay with its byline and the comments the editor **approved**, an **RSS feed**, and a desk where a draft given a date is **scheduled** and published by an hourly **cron**; closed sign-up.                                                            |
-| **docs-site**      | Docs: a documentation website whose pages are **markdown files** under `content/docs/` — a landing page with the one command, a sidebar in sections, an outline, last-updated dates, an **edit link** to each file, typed callouts, highlighted code and a 404 with the way back. No tables, no auth.                 |
-| **api-only**       | Task API: projects and tasks behind a **REST API** called with an **API key**, **per-role rules** on every table (a viewer's write answers 404), each record's **history**, and one landing page with the call to paste; closed sign-up.                                                                              |
-| **mcp-server**     | Team knowledge base: runbooks and decisions served over **MCP** to the assistant you already use, called with an **API key** whose owner's **role** decides the tools (a viewer's write is refused), and one landing page with the client configuration to paste; closed sign-up.                                     |
-| **app-starter**    | App starter: the pages most business apps grow from, made of **library blocks** — every way in (password, emailed link, **passkey**, two-step, **single sign-on**, invitations), a dashboard on one **period selector**, settings and profile pages, and records that open in a **side panel** and on their own page. |
-| **marketing-site** | Marketing site: a home page, features, pricing, about, a blog, a guide, a contact page and a 404, every section a **library block** installed with `sovrium library add` — bracketed copy to replace, a blog read from a table, live figures.                                                                         |
+| Template        | Description                                                                                                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **hello-world** | The first page after `sovrium init`: it says the app runs, shows the **`app.yaml` lines** that make it, links the docs and the templates, follows the system scheme, and answers a missing route with a 404. One file. |
 
-## Business apps
+## Tool alternatives
 
-| Template               | Description                                                                                                                                                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **crm**                | Kestrel CRM: a sales pipeline board with forecast figures and folded Won/Lost columns, contacts and companies that open in a drawer, tasks on a calendar, an AI records assistant, closed sign-up, and seeded demo accounts.                                                      |
-| **projects**           | Fernhill Projects: a dashboard of what is late and who carries the work, a task board with a folded Done column and a task drawer, a timeline of every task by project with its dependencies, a calendar beside your own tasks, closed sign-up, and seeded demo accounts.         |
-| **helpdesk**           | Tallyline Support: a **public ticket form** on `/` with a screenshot and no account, a queue by status with who holds each ticket and Unassigned / Mine tabs, tickets that open in a drawer with their conversation, a rating once resolved, and seeded demo accounts.            |
-| **content-calendar**   | Loomwork Content: every piece on a month marked by its channel, a pipeline where a piece in Review waits for the lead's **approval in the app**, campaigns on a strip, and a Monday **cron** digest.                                                                              |
-| **people**             | HR workspace: a directory where each **salary is withheld from everyone but an admin** (server-side), a time-off calendar by name, requests an **admin approves in the app**, and employment contracts **signed online** by the employee then the manager, with an evidence file. |
-| **events**             | Fieldday Events: a public page of what is on with the seats left, registration with no account, a waitlist for a full event, an organizer Overview with the month, and every registration grouped by event with a check-in at the door.                                           |
-| **assets**             | Arden Assets: a register grouped by category with each asset's tag, holder and place, check-outs with return dates, the assets missing at the last count, a lifecycle board with a folded Retired column, no sign-up, and seeded demo accounts.                                   |
-| **inventory**          | Brunel Stock: a catalogue grouped by category with stock on hand and value at cost, a reorder list, a signed stock ledger per warehouse, an order board with folded Shipped/Cancelled columns, an AI assistant that drafts purchase orders, no sign-up, and seeded demo accounts. |
-| **expenses**           | Expense claims: each person **sees only their own claims** (row-level, server-side) with the receipt on each, finance **approves in the app** with the receipt beside the claim, and approved claims are marked repaid.                                                           |
-| **intranet**           | Halden Intranet: a public welcome, sign-in by an **emailed link** with a password fallback, a Home with the must-read and how many have acknowledged it, the news, a searchable directory, resources, and a Publish page for **managers only**.                                   |
-| **knowledge-base**     | Corvel handbook: markdown articles in sections **behind sign-in**, an outline and previous / next that follow the sidebar, a section for **managers only**, a search that answers with what the reader may open, and an assistant.                                                |
-| **automation-recipes** | Kerlo Automations: four recipes that run inside the app — a **webhook** behind a bearer token writes leads, a record trigger emails and logs each with **retries**, a weekday **cron** digest, a failure handler — shown as their config, with a week of runs.                    |
-| **company-os**         | Orrin OS: a home with one figure per module and what waits on you, a deal pipeline, clients that open with their deals, projects and tickets, a task board, a ticket board, a time-off calendar, one AI assistant, closed sign-up, and seeded demo accounts.                      |
+The tool templates are grouped by the kind of app they are. Within a group they share a base, and each one carries its own demo.
+
+### Tables
+
+Linked tables seen as grids, boards, calendars and galleries, each record in a drawer. They share one base, so the same moves work in all four.
+
+| Template          | Description                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **airtable**      | Fernhill & Co: six **linked tables**, each with a grid of saved views, totals and a record drawer; the deals and posts as a **board**, a **calendar** and a **gallery**; an overview page of figures; a **public form** that writes into a table; closed sign-up.                                                                                                              |
+| **baserow**       | Copperleaf Tea Co: a tea wholesaler's stock as four **linked tables** on your own server; grids whose **saved views** each answer one question, a record that opens wide, label above value; a **board**, a **gallery** and a **calendar**; a stock dashboard; a signed-in **delivery form**.                                                                                  |
+| **google-sheets** | Harbourline Studio: one wide **expense sheet typed into like a spreadsheet** (cell editing, fill handle, a blank row that adds a record), its **saved views as tabs**, **formula** and **dropdown** columns, a **budget sheet** that adds up the spend, a **summary page** of figures and a chart, and **rows each member alone can read**.                                    |
+| **zite**          | Fieldnote Studios: a production company's camera and sound kit as four **linked tables**, with an **assistant** that reads the records and requests or edits loans; a **loan board** where moving a card approves a request or marks a return while **automations stamp the times**; a **catalogue** of the kit; **My loans** for each borrower; a signed-in **request form**. |
+
+### Forms
+
+A public or signed-in form that writes into a table, with the answers as a grid and figures. Each one runs a different form: steps, rules, hidden fields, scores, uploads, signatures, approvals.
+
+| Template            | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **typeform**        | Northlight: a **public survey** asked one question per step, with a rule that asks for an email only of interview volunteers, a **hidden field** filled from the link and a **score** worked out from the answers; a summary of figures and charts; the responses as a grid with a drawer; a **panel** of volunteers filled by an automation, with an interview calendar; closed sign-up.                                                                                             |
+| **tally**           | Lumen Labs: a **public waitlist** in three steps, with a rule that asks large teams one more question, **hidden fields** for the link's source and referrer, and a **priority score** worked out from the answers; results as figures and charts; the signups as a grid with a To invite view and a drawer; **invites** in waves, on a board by status; closed sign-up.                                                                                                               |
+| **google-forms**    | Riverside Makers: a **public registration form in steps** that skips a step depending on an answer, asks a **grid question** one row at a time and offers the workshop dates with their **seats left**; a full date puts the registration on a **waitlist** through an automation; the registrations as a **sheet** typed into for the check-in, a summary of figures and charts, the workshops with a calendar; closed sign-up.                                                      |
+| **jotform**         | Brightwell Clinic: a **public patient intake** in four steps with an **insurance-card upload**, a pain scale shown only for the visits that need it and a **skip** over the health questions for returning patients; a **review queue** where the team assigns, approves or declines each intake; the patient **signs the consent** from an emailed link; appointments on a week calendar.                                                                                            |
+| **fillout**         | Harbor & Co: **three public forms** in steps (an application, a reference and an answer to an offer), filled in part from **link parameters** (`?role=`, `?source=`, `?candidate=`), with rules that ask a question only when an earlier answer calls for it and a **fit score**; a **candidate pipeline** linking the three, with a **saved view per hiring stage** and a board; automations that add each candidate, email the referee and record the offer answer; closed sign-up. |
+| **microsoft-forms** | Meridian Desk: an **internal requests desk** for signed-in staff, with **time-off and equipment forms** whose next question follows the answer, a **manager approval list** with Approve and Decline on each row, each person's own requests, responses grids laid out like a **responses workbook**, and an **onboarding check scored** from its right answers; closed sign-up.                                                                                                      |
+
+### Automations
+
+Workflows that run inside the app, with every run kept in your own database and a page that shows each workflow's trigger and steps.
+
+| Template   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **zapier** | Birch & Co: an online shop wired by four **workflows** read as a trigger and its steps: a **webhook** behind a bearer token writes each sale as an order and routes it through **branches**, a **schedule** emails a morning digest and keeps its figures, a workflow to the warehouse ships **switched off** until set up, and a **failure handler** logs failed runs; a **Workflows** page with each one's trigger and state, a **run history** kept in your own database, the orders as a grid and a board; closed sign-up.                                                                                                                                                                                                                                         |
+| **make**   | Ferrybox: a courier's support desk wired by three **workflows**: a **webhook** behind a bearer token reads the customer from a **keyed table**, sends each request down exactly one route of a **router** whose routes each carry a **filter**, with a **fallback route** for what no filter caught, walks the request's parcels with an **iterator** and counts them, then writes the customer back; a schedule to the team chat ships **switched off**, a **failure handler** logs failed runs; **Workflows**, a **run history** kept in your own database, the requests as a grid and a **board by route**; closed sign-up.                                                                                                                                         |
+| **n8n**    | Bramblewood: a design studio's lead desk wired by four **workflows**: a **webhook** behind a bearer token scores each lead in a **code step** written in TypeScript, hands it to a team with a three-way **switch**, then qualifies or nurtures it with a two-way **condition**; a qualified lead gets one scoping task per service from a **loop** and starts a **sub-workflow** that **waits** fifteen minutes before it chases an unclaimed lead; an **error workflow** logs every failed run, and a second one, posting to the chat through an installed **connection**, ships **switched off** with its code step still a **stub**; **Workflows**, a **run history** kept in your own database, leads as a grid and a **board by status**, tasks; closed sign-up. |
+
+### Workspace
+
+A team wiki, projects and tasks, readable by your assistant over MCP.
+
+| Template   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **notion** | Larkspur Labs: a team workspace with a **wiki of nested pages** in the sidebar (callouts, toggles, columns, an outline), **projects** as a table, a **timeline**, a board and a gallery, each opening in a **drawer** with its brief and its tasks, **tasks** on a board, a calendar and a **My tasks** page, **meeting notes** on a calendar, **search** with Control or Command and K, and the tables readable by your **AI assistant over MCP**; closed sign-up. |
+
+### Website
+
+A public website whose content lives in tables.
+
+| Template    | Description                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **webflow** | Kestrel & Finch: a design studio's **public website** whose **blog, team and case studies are tables**, with **one page per post and per case study** read by its slug, drafts kept off the site by a **row-level rule**, scheduled posts, an RSS feed, a **contact form** that emails the studio, and behind a sign-in a grid and a drawer per table; roles admin and editor. |
+
+### Backend
+
+No pages for people: an API, keys and row rules for an app you build elsewhere.
+
+| Template     | Description                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **supabase** | Fieldbook: the **backend** of a note-taking app, headless: profiles, notes and teams behind a **REST API**, accounts **anyone can open** with **API keys**, **owner-only rows** (another person's note answers 404) and team-shared notes, a **private bucket** for attachments, a **signed webhook** that writes a row, a typed client from `sovrium client`, and one landing page with the calls to paste. |
+
+### Internal tools
+
+A back office with approvals, settings and every way to sign in.
+
+| Template   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **retool** | Alder & Pine Supply: a small business's **back office** with **customers** in a list and the chosen one **beside it** (spend by month, latest orders), **orders** whose drawer files a **refund request**, an **approvals queue** where ops decide up to a **threshold** kept in **settings** and an admin above it, an **overview over 7, 30 or 90 days**, the approval **workflow** with its **run history**, **every way to sign in** (password, magic link, passkey, single sign-on, two-step), and a **viewer** role that never sees the margins. |
 
 The seeded demo accounts are for trying a template, not for running it: every one of them, the admin included, shares the password in `SOVRIUM_SEED_PASSWORD`, and their addresses are in the README on the template's GitHub mirror. That README says what to change before other people can reach the app.
 
@@ -48,9 +90,9 @@ The seeded demo accounts are for trying a template, not for running it: every on
 
 Some Odoo-style modules are intentionally **not** in this catalog:
 
-- **Accounting** (double-entry ledgers, taxes, bank reconciliation) — accounting-grade correctness is jurisdiction-specific and audit-critical; pair Sovrium with dedicated accounting software. The `expenses` template covers the approval-trail 20% most teams actually need.
-- **Manufacturing / MRP, point-of-sale, VoIP, IoT** — hardware- and real-time-heavy domains outside what a config interpreter should promise.
-- **eCommerce with payments, bulk email/SMS campaigns** — payment rails and deliverability infrastructure are external services; the `content-calendar` template tracks campaigns without pretending to send them.
+- **Accounting** (double-entry ledgers, taxes, bank reconciliation): accounting-grade correctness is jurisdiction-specific and audit-critical; pair Sovrium with dedicated accounting software. The `google-sheets` template covers the expense and budget trail most teams actually need.
+- **Manufacturing / MRP, point-of-sale, VoIP, IoT**: hardware- and real-time-heavy domains outside what a config interpreter should promise.
+- **eCommerce with payments, bulk email/SMS campaigns**: payment rails and deliverability infrastructure are external services; the `airtable` template plans posts and campaigns without pretending to send them.
 
 ## Quick Start
 
@@ -60,27 +102,30 @@ Some Odoo-style modules are intentionally **not** in this catalog:
 # Default (no --template: a minimal app.yaml + CLAUDE.md + starter agent)
 sovrium init my-app
 
-# Starters
-sovrium init my-app --template landing-page
-sovrium init my-app --template blog
-sovrium init my-app --template docs-site
-sovrium init my-app --template api-only
-sovrium init my-app --template mcp-server
+# Starter
+sovrium init my-app --template hello-world
 
-# Business apps
-sovrium init my-app --template crm
-sovrium init my-app --template projects
-sovrium init my-app --template helpdesk
-sovrium init my-app --template content-calendar
-sovrium init my-app --template people
-sovrium init my-app --template events
-sovrium init my-app --template assets
-sovrium init my-app --template inventory
-sovrium init my-app --template expenses
-sovrium init my-app --template intranet
-sovrium init my-app --template knowledge-base
-sovrium init my-app --template automation-recipes
-sovrium init my-app --template company-os
+# Tool alternatives, with their demo
+sovrium init my-app --template airtable
+sovrium init my-app --template baserow
+sovrium init my-app --template google-sheets
+sovrium init my-app --template zite
+sovrium init my-app --template typeform
+sovrium init my-app --template tally
+sovrium init my-app --template google-forms
+sovrium init my-app --template jotform
+sovrium init my-app --template fillout
+sovrium init my-app --template microsoft-forms
+sovrium init my-app --template zapier
+sovrium init my-app --template make
+sovrium init my-app --template n8n
+sovrium init my-app --template notion
+sovrium init my-app --template webflow
+sovrium init my-app --template supabase
+sovrium init my-app --template retool
+
+# Coming from a tool: the template without its demo, plus your data
+AIRTABLE_TOKEN=pat… sovrium init my-app --from airtable:appX9kQ2vLmN7
 ```
 
 ### Run your app
@@ -96,9 +141,9 @@ sovrium validate app.yaml
 sovrium schema
 ```
 
-> Templates that declare an AI agent (`crm`, `company-os`) need an AI provider
-> at runtime: set `AI_PROVIDER` (e.g. `ollama` with `AI_BASE_URL`) before
-> `sovrium start`. `sovrium validate` works without one.
+> A template that declares an AI agent (`zite`) needs an AI provider at runtime:
+> set `AI_PROVIDER` (e.g. `ollama` with `AI_BASE_URL`) before `sovrium start`.
+> `sovrium validate` works without one.
 
 ### Modify and iterate
 

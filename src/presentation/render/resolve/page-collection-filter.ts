@@ -50,8 +50,19 @@ const numericCompare = (
 const FILTER_OPERATORS: Readonly<
   Record<DataFilter['operator'], (cellValue: unknown, expected: unknown) => boolean>
 > = {
-  eq: (cellValue, expected) => cellValue === expected,
-  neq: (cellValue, expected) => cellValue !== expected,
+  // A list reads as "any of" / "none of" it, as the SQL filter and the records
+  // API's `in` / `notIn` read it: a field holding no value matches neither (a
+  // missing member of the list names nothing), and the empty text is a value,
+  // kept by a `neq` unless it is the compared value. A single `neq` reads as
+  // SQL `!=` the same way: a field holding no value is left out.
+  eq: (cellValue, expected) =>
+    Array.isArray(expected)
+      ? cellValue !== null && cellValue !== undefined && expected.includes(cellValue)
+      : cellValue === expected,
+  neq: (cellValue, expected) =>
+    cellValue !== null &&
+    cellValue !== undefined &&
+    (Array.isArray(expected) ? !expected.includes(cellValue) : cellValue !== expected),
   gt: (cellValue, expected) => numericCompare(cellValue, expected, (a, b) => a > b),
   gte: (cellValue, expected) => numericCompare(cellValue, expected, (a, b) => a >= b),
   lt: (cellValue, expected) => numericCompare(cellValue, expected, (a, b) => a < b),

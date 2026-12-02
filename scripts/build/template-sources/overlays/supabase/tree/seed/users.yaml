@@ -1,0 +1,20 @@
+# The four people of the demo, created as accounts before any table is
+# filled, so profiles, teams and notes can name them. Ines builds the backend;
+# Sam and Priya use the app; Marta, the survey lead, reviews every note and
+# writes none.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: ines.moreau@fieldbook.example
+    name: Ines Moreau
+    role: admin
+  - email: sam.okafor@fieldbook.example
+    name: Sam Okafor
+    role: member
+  - email: priya.nair@fieldbook.example
+    name: Priya Nair
+    role: member
+  - email: marta.lind@fieldbook.example
+    name: Marta Lind
+    role: reviewer

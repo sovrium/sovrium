@@ -17,11 +17,18 @@ import { runPagePressedAutomation } from '@/application/use-cases/automations/ru
 import {
   pressReferenceSchema,
   triggerResponseSchema,
+  type PressReference,
 } from '@/domain/models/api/automations/automations'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { pressDisabledResponse } from '@/presentation/api/runtime/press-disabled-response'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import {
+  answerRunWithinBudget,
+  type RunProgress,
+} from '@/presentation/api/runtime/run-within-answer-budget'
+import { selfCallOf } from '@/presentation/api/runtime/self-call'
 import { triggerResponseAsSeenByCaller } from './trigger-response-body'
+import { noteInCallerLedger } from './webhook-dispatch'
 import type { PageActionAdmission } from './page-action-gate'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -37,6 +44,38 @@ const pressOf = (body: object) => {
   const decoded = Schema.decodeUnknownOption(pressReferenceSchema)(sent)
   return decoded._tag === 'Some' ? decoded.value : 'malformed'
 }
+
+/** What {@link pressedRun} starts: the admitted press, its input and the record it names. */
+interface PressedRunInput {
+  readonly name: string
+  readonly admitted: PageActionAdmission
+  readonly triggerData: { readonly body: object; readonly input: object }
+  readonly reference: PressReference | undefined
+}
+
+/**
+ * The run a press starts. One a request the app sent to itself asked for
+ * records the asking run, is indexed against what it had read, and hands it the
+ * refs of the answer it keeps, as the trigger route does; the asking chain's
+ * ledger then notes every write-only value the run read.
+ */
+const pressedRun = (c: Context, app: App, input: PressedRunInput, progress: RunProgress) =>
+  runPagePressedAutomation({
+    automation: input.admitted.automation,
+    userId: input.admitted.userId,
+    app,
+    triggerData: input.triggerData,
+    ...(input.reference === undefined ? {} : { press: input.reference }),
+    onPersisted: progress.persisted,
+    onAdmitted: progress.admitted,
+    ...selfCallOf(c, { answered: true }),
+  }).pipe(
+    Effect.tap((run) =>
+      Effect.sync(() => {
+        if (run !== undefined) noteInCallerLedger(c, app, input.name, run)
+      })
+    )
+  )
 
 /** A press past the gate: the automation started with the input it was sent. */
 export async function startPagePress(
@@ -58,32 +97,31 @@ export async function startPagePress(
   }
   // A paused or switched-off automation is refused like an unknown name; a
   // signed-in presser (the session the gate judged) is recorded as the starter.
-  const program = runPagePressedAutomation({
-    automation: admitted.automation,
-    userId: admitted.userId,
-    app,
-    triggerData,
-    ...(reference === undefined ? {} : { press: reference }),
-  })
+  // A run still queued or running when the request's budget runs out is
+  // answered `202` with its id, and goes on in the background.
   return runHandlerEffect(
     c,
-    Effect.gen(function* () {
-      const result = yield* Effect.result(program)
-      if (result._tag === 'Failure') {
-        const { failure } = result
-        return failure._tag === 'AutomationPressDisabled'
-          ? pressDisabledResponse(c, failure.message)
-          : notFound(c, 'Automation not found')
+    answerRunWithinBudget(
+      c,
+      (progress) =>
+        Effect.result(pressedRun(c, app, { name, admitted, triggerData, reference }, progress)),
+      (result) => {
+        if (result._tag === 'Failure') {
+          const { failure } = result
+          return Effect.succeed(
+            failure._tag === 'AutomationPressDisabled'
+              ? pressDisabledResponse(c, failure.message)
+              : notFound(c, 'Automation not found')
+          )
+        }
+        if (result.success === undefined) {
+          return Effect.succeed(
+            c.json({ success: false, message: 'Automation dispatch failed' }, 500)
+          )
+        }
+        const started = { automationName: name, result: result.success }
+        return respondWith(c, triggerResponseAsSeenByCaller(c, app, started), triggerResponseSchema)
       }
-      if (result.success === undefined) {
-        return c.json({ success: false, message: 'Automation dispatch failed' }, 500)
-      }
-      const started = { automationName: name, result: result.success }
-      return yield* respondWith(
-        c,
-        triggerResponseAsSeenByCaller(c, app, started),
-        triggerResponseSchema
-      )
-    })
+    )
   )
 }

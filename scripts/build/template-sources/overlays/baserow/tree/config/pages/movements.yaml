@@ -1,0 +1,73 @@
+# The ledger as a grid, latest first. The Views switcher keeps the deliveries
+# only or groups the movements by warehouse; the calendar is one more page over
+# the same table, and the delivery form adds a movement from a short form.
+name: movements
+path: /movements
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Stock movements · Copperleaf Tea Co.
+  description: Every delivery, dispatch and count correction, latest first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Stock movements
+              # The trash, for the people who may delete and restore a
+              # movement: an admin and the Loading bay group.
+              - type: link
+                visibility: { roles: [admin, 'group:loading-bay'] }
+                props:
+                  href: /movements/trash
+                  className: inline-flex h-8 items-center gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground
+                content: Deleted movements
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: movements-toolbar
+              # No row numbers here: each movement carries its own Ref, the number
+              # people say across the warehouse floor.
+              - type: table
+                dataSource:
+                  table: movements
+                  bindTo: movements-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: ref, label: Ref, frozen: true }
+                  - { field: product, label: Product, frozen: true }
+                  - { field: kind, label: Kind }
+                  - { field: quantity, label: Quantity, align: right }
+                  - { field: warehouse, label: Warehouse }
+                  - { field: moved_at, label: Date }
+                  - { field: recorded_by, label: Recorded by }
+                  - { field: note, label: Note }
+                summary:
+                  - { field: ref, function: count, label: Movements }
+                  - { field: quantity, function: sum, label: Net units }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: movements-record
+                emptyMessage: No stock movements yet.
+                emptyDescription: Record the first delivery with New movement, or import your workspace export with sovrium import.
+                noMatchMessage: No movements match these filters.
+              - $ref: ./_movements-record.yaml

@@ -40,11 +40,35 @@ export const PURGED_AUTH_TABLES = [
     reason: 'Recorded grants of consent to third-party clients. Cascades; named.',
   },
   {
+    table: 'access_request',
+    column: 'requester_id',
+    reason:
+      'Her access requests: the pending ones with the address she typed and her note, the closed ones without either. Cascades; named.',
+  },
+  {
+    table: 'invite_link',
+    column: 'creator_id',
+    reason:
+      'The invite links she made: a role, counts, dates and the keyed hash of each secret. Cascades; named.',
+  },
+  {
+    table: 'invite_link_invitation',
+    column: 'user_id',
+    reason: 'The link a pending invitation to her came from. Cascades; named.',
+  },
+  {
     table: 'api_key',
     column: 'reference_id',
     reason:
       'Personal API keys — credentials, keyed by `reference_id` rather than ' +
       '`user_id` (Better Auth naming). Cascades; named.',
+  },
+  {
+    table: 'api_key_tombstone',
+    column: 'reference_id',
+    reason:
+      'The trace each of her revoked or expired keys leaves for 30 days: its name, ' +
+      'its first characters, its hash and the refused uses. Cascades; named.',
   },
   {
     table: 'member',

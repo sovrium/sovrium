@@ -15,15 +15,40 @@ import type { PartClassMap } from '@/domain/models/app/design/component-parts'
 import type { ListItemLayout, ListRowClasses } from '@/presentation/design/list-row-classes'
 import type { ReactElement } from 'react'
 
+/**
+ * A drawn body: the element the server prepared (`list-body-display.ts`), in
+ * the box carrying the list's body classes, as the mounted island draws it.
+ */
+function DrawnItemBody({
+  html,
+  className,
+}: {
+  readonly html: unknown
+  readonly className: string | undefined
+}): ReactElement | undefined {
+  if (typeof html !== 'string') return undefined
+  return (
+    <div
+      className={className}
+      // eslint-disable-next-line sovrium/require-sanitized-html -- prepared by listBodyHtml: a rich-text value cleaned by sanitizeRichTextHTML's record profile and re-serialised from its parsed tree, any other value escaped
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
+}
+
 /** One drawn item: its text column and, between items, the separator. */
 function DrawnItem({
   title,
   subtitle,
+  body,
+  bodyClassName,
   classes,
   separated,
 }: {
   readonly title: string | undefined
   readonly subtitle: string | undefined
+  readonly body?: unknown
+  readonly bodyClassName?: string | undefined
   readonly classes: ListRowClasses
   readonly separated: boolean
 }): ReactElement {
@@ -57,6 +82,10 @@ function DrawnItem({
           </p>
         ) : undefined}
       </div>
+      <DrawnItemBody
+        html={body}
+        className={bodyClassName}
+      />
       {separated ? (
         <div
           data-slot="item-separator"
@@ -79,8 +108,14 @@ export function DrawnListItems({
   itemLayout,
   parts,
   ariaLabel,
+  bodies,
+  bodyClassName,
 }: {
   readonly items: readonly (readonly string[])[]
+  /** Each item's prepared body, in order (`list-body-display.ts`). */
+  readonly bodies?: readonly unknown[] | undefined
+  /** The classes of the box each body is inserted in. */
+  readonly bodyClassName?: string | undefined
   readonly itemLayout: string | undefined
   readonly parts: PartClassMap | undefined
   readonly ariaLabel: string | undefined
@@ -101,6 +136,8 @@ export function DrawnListItems({
           key={`drawn-${String(index)}`}
           title={title}
           subtitle={subtitle}
+          body={bodies?.[index]}
+          bodyClassName={bodyClassName}
           classes={classes}
           separated={index < items.length - 1}
         />

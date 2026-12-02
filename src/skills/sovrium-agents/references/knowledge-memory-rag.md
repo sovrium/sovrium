@@ -17,7 +17,7 @@ Manual: `sovrium docs agents/ai-rag`, `sovrium docs agents/ai-memory`, `sovrium 
 ## Two blocks with close names
 
 - `knowledge` says **what goes into** the agent's index: table fields and documents.
-- `memory.knowledge` says **how much comes out** per turn (`enabled`, `sources`, `retrievalLimit`, `similarityThreshold`); `memory.facts` is a separate store of facts the agent learns.
+- `memory.knowledge` says **how much comes out** per turn (`enabled`, `sources`; how many passages and how similar is the operator's `AI_RAG_MAX_RESULTS` and `AI_RAG_SIMILARITY`); `memory.facts` is a separate store of facts the agent learns.
 
 Both are off until written. Nothing external is needed: vectors live in the app's database (a pgvector column on PostgreSQL, a float blob on SQLite).
 
@@ -70,7 +70,7 @@ A signed-in user's conversations are stored and replayed each turn; nothing to d
 
 ## Tuning and rebuilding
 
-`AI_RAG_CHUNK_SIZE`, `AI_RAG_CHUNK_OVERLAP`, `AI_RAG_SIMILARITY`, `AI_RAG_MAX_RESULTS` are operator settings; an agent's `memory.knowledge.retrievalLimit` and `similarityThreshold` win over the last two. Raising the chunk size without the overlap is the usual cause of an answer missing something plainly in the source. `POST /api/ai/rag/rebuild` re-embeds on demand.
+`AI_RAG_CHUNK_SIZE`, `AI_RAG_CHUNK_OVERLAP`, `AI_RAG_SIMILARITY`, `AI_RAG_MAX_RESULTS` are operator settings, the same for every agent; the config tunes none of them. Raising the chunk size without the overlap is the usual cause of an answer missing something plainly in the source. `POST /api/ai/rag/rebuild` re-embeds on demand.
 
 ## Checks
 

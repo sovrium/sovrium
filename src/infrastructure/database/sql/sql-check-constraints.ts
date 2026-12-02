@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { optionValue } from '@/domain/models/app/tables/select-option'
+import { postgresColumnTypeOf } from './sql-postgres-column-types'
 import { escapeSqlString } from './sql-utils'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { SelectOption } from '@/domain/models/app/tables/fields/field-types/validation-utils'
@@ -159,6 +160,8 @@ export const generateEnumConstraints = (fields: readonly Fields[number][]): read
       (field): field is Fields[number] & { type: 'single-select'; options: readonly string[] } =>
         field.type === 'single-select' && 'options' in field && Array.isArray(field.options)
     )
+    // A column stored in a declared enum enforces its values itself.
+    .filter((field) => postgresColumnTypeOf(field)?.enum !== true)
     .map(generateEnumCheckConstraint)
 
 /**

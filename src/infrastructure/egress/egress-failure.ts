@@ -50,3 +50,43 @@ export const classifyEgressFailure = (error: unknown): EgressFailureKind => {
   if (codes.some((code) => TLS_CODE.test(code))) return 'tls'
   return 'connection'
 }
+
+/** Bun's codes for a connection the peer refused: nothing was written to it. */
+const REFUSED_CODES: ReadonlySet<string> = new Set(['ConnectionRefused', 'ECONNREFUSED'])
+
+/** The mark a failure raised once the answer's headers arrived carries. */
+const AFTER_HEADERS = 'sovriumAfterHeaders'
+
+/**
+ * Mark `error` as raised once the answer's headers had arrived (its body's
+ * read failed or ran out of time): the request was sent whatever its kind
+ * says. Answers `error` itself.
+ */
+export const markedAfterHeaders = (error: unknown): unknown => {
+  if (error !== null && typeof error === 'object' && Object.isExtensible(error)) {
+    Object.defineProperty(error, AFTER_HEADERS, { value: true })
+  }
+  return error
+}
+
+/**
+ * Whether a rejected outbound request is KNOWN not to have been sent: the
+ * name did not resolve, the peer refused the connection, or the TLS handshake
+ * failed (a request is written only once the handshake completes, so an
+ * untrusted or expired certificate leaves nothing sent). Any other failure
+ * — a timeout, a connection reset once the request may have been written, a
+ * body that could not be read after the status line — may have reached the
+ * peer. Pure; never throws.
+ */
+export const isKnownUnsent = (error: unknown): boolean => {
+  const layers = layersOf(error)
+  if (
+    layers.some((layer) => layer !== null && typeof layer === 'object' && AFTER_HEADERS in layer)
+  ) {
+    return false
+  }
+  const kind = classifyEgressFailure(error)
+  if (kind === 'dns' || kind === 'tls') return true
+  if (kind !== 'connection') return false
+  return layers.some((layer) => REFUSED_CODES.has(fieldOf(layer, 'code') ?? ''))
+}

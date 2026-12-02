@@ -1,0 +1,107 @@
+# The persistent navigation, included at the top of every working page.
+#
+# The team's own pages first (the overview and the borrower's loans), then one
+# group per table with one entry per way of looking at it: the grid, then the
+# catalogue, the board or the late list. The grid's saved views (available
+# now, requests to approve…) sit in the Views switcher above its rows, so the
+# sidebar stays one line per page. The assistant comes last: it needs an AI
+# provider before it answers anything.
+#
+# The `sidebar` renders the entries as one navigation landmark of real links
+# and marks the current page with `aria-current`. Below the `md` breakpoint (a
+# phone) it leaves the layout and a menu button opens the same entries in a
+# drawer, so a table gets the whole width of the screen. Its `header` and
+# `footer` travel into that drawer too, so Sign out is there at every width.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    drawer:
+      below: md
+      label: Menu
+    # Sidebar clicks swap only the main region; revisited pages open from cache.
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    # The studio's name and the notification bell above the entries. On a
+    # phone they move into the menu drawer with everything else.
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: clapperboard
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1
+            content: Fieldnote Studios
+          # The signed-in person's notifications: her own request approved
+          # lands here, and a click opens the loan.
+          - type: notification-bell
+            emptyLabel: Nothing new. When a request of yours is approved, it shows up here.
+            sourceHrefs:
+              loans: /loans?record={recordId}
+    # Sign out at the foot of the sidebar, and at the foot of the menu drawer
+    # on a phone, so every width has a way out.
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Tables
+        items:
+          - { label: Overview, href: /overview, icon: layout-dashboard }
+          - { label: My loans, href: /my-loans, icon: user-round }
+      - label: Equipment
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All equipment, href: /equipment, icon: table }
+          - { label: Catalogue, href: /equipment/catalogue, icon: layout-grid }
+      - label: Loans
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All loans, href: /loans, icon: table }
+          # The count beside the board is the requests waiting on it for an
+          # admin to drag them to Out.
+          - label: Loan board
+            href: /loans/board
+            icon: kanban
+            badge:
+              endpoint: /api/tables/loans/records?limit=1&view=requests
+              valuePath: pagination.total
+          - { label: Late returns, href: /loans/late, icon: clock-alert }
+          - { label: Request gear, href: /loans/request, icon: file-text }
+      - label: Crew
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All crew, href: /crew, icon: table }
+      - label: Locations
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: All locations, href: /locations, icon: table }
+      - label: Ask
+        landmark: Tables
+        headingLevel: 2
+        items:
+          - { label: Assistant, href: /assistant, icon: message-square }

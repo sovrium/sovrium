@@ -1,0 +1,1 @@
+ALTER TABLE "system"."activity_logs" ADD COLUMN "label" text;

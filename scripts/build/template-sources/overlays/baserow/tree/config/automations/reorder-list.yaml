@@ -1,0 +1,68 @@
+# Run by hand (the Dashboard's "Write a reorder list" button, or
+# POST /api/automations/reorder-list/trigger): it lists the products under
+# their reorder level, adds up how many units they are short, writes one
+# reorder list naming them, and emails it to STOCK_INBOX, the team's inbox,
+# once that is set (sending needs the SMTP_* settings).
+name: reorder-list
+label: Write a reorder list
+description: Write a reorder list of the products under their reorder level, with the units they are short.
+enabled: true
+trigger:
+  type: manual
+  label: Write a reorder list
+  requiredRole: admin
+actions:
+  - name: belowLevel
+    type: record
+    operator: list
+    props:
+      table: products
+      filter:
+        logic: and
+        conditions:
+          - { field: stock_state, operator: equals, value: Reorder }
+      sort:
+        - { field: name }
+      fields: [sku, name, on_hand, reorder_level]
+      limit: 500
+  - name: shortfall
+    type: code
+    operator: runTypescript
+    props:
+      inputData: { rows: '{{steps.belowLevel.records}}' }
+      code: |
+        async function execute(context) {
+          const rows = context.inputData.rows
+          const lines = rows.map((r) => `${r.name} (${r.sku}): ${r.on_hand} on hand, reorder at ${r.reorder_level}`)
+          const short = rows.reduce((total, r) => total + Math.max(0, Number(r.reorder_level) - Number(r.on_hand)), 0)
+          return { lines: lines.join('\n'), count: rows.length, short }
+        }
+  - name: writeList
+    type: record
+    operator: create
+    props:
+      table: reorder_lists
+      data:
+        title: 'Reorder list of {{today}}'
+        products: '{{shortfall.result.lines}}'
+        product_count: '{{shortfall.result.count}}'
+        units_short: '{{shortfall.result.short}}'
+  - name: onlyWithAnInbox
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.STOCK_INBOX
+            operator: isNotEmpty
+      onFalse: stop
+  - name: emailList
+    type: email
+    operator: send
+    props:
+      to: $env.STOCK_INBOX
+      subject: 'Reorder list of {{today}}: {{shortfall.result.count}} products'
+      body: |
+        <p>{{shortfall.result.count}} products are under their reorder level, {{shortfall.result.short}} units short in all:</p>
+        <pre>{{shortfall.result.lines}}</pre>
+        <p>The list is kept in the app under Reorder lists.</p>

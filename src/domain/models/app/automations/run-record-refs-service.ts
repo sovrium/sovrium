@@ -215,6 +215,36 @@ export const runRecordRefs = (input: {
 }
 
 /**
+ * What a run read together with what the run that fed it had read when it
+ * handed the value over (`fed`): a run started by a call or by a request to
+ * the app's own webhook, a failure handler, holds a value the feeding run
+ * read, so it is indexed against the same records. Ids only, capped as one.
+ */
+export const withFedReads = (own: RunReads, fed: RunReads | undefined): RunReads =>
+  fed === undefined
+    ? own
+    : {
+        refs: capped([...fed.refs, ...own.refs]),
+        calledRuns: [...new Set([...fed.calledRuns, ...own.calledRuns])],
+      }
+
+const isRecordRef = (ref: unknown): ref is RecordRef =>
+  ref !== null &&
+  typeof ref === 'object' &&
+  typeof (ref as Partial<RecordRef>).table === 'string' &&
+  typeof (ref as Partial<RecordRef>).record === 'string'
+
+/** A run's reads as handed on in memory, or `undefined` when the value is not that shape. */
+export const parseRunReads = (value: unknown): RunReads | undefined => {
+  if (value === null || typeof value !== 'object') return undefined
+  const { refs, calledRuns } = value as { readonly refs?: unknown; readonly calledRuns?: unknown }
+  if (!Array.isArray(refs) || !Array.isArray(calledRuns)) return undefined
+  if (!refs.every(isRecordRef)) return undefined
+  if (!calledRuns.every((run) => typeof run === 'string')) return undefined
+  return { refs, calledRuns: calledRuns as readonly string[] }
+}
+
+/**
  * True when a run recorded before runs kept refs read stored records, so the
  * upgrade scrubs it: its trigger captured a record, another run handed it its
  * trigger data (a call, a failure handler), or a step read the app's data — or

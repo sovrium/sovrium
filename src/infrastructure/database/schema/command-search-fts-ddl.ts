@@ -102,9 +102,7 @@ export const sqliteFtsTableName = (relation: string): string => `${SQLITE_FTS_PR
 
 /**
  * Deterministic short digest of the searchable-column set, so a table whose
- * columns changed gets a DIFFERENT index name.
- *
- * That is what makes the PostgreSQL reconciler cheap: `CREATE INDEX IF NOT
+ * columns (or how they are read) changed gets a DIFFERENT index name. That is what makes the PostgreSQL reconciler cheap: `CREATE INDEX IF NOT
  * EXISTS` on a name that encodes the expression can be a no-op on every boot
  * after the first, instead of dropping and rebuilding a GIN index each start.
  * FNV-1a, chosen because it needs no import and its output is stable across
@@ -128,11 +126,18 @@ export const pgFtsIndexPrefixFor = (relation: string): string =>
 export const pgFtsIndexName = (
   relation: string,
   columns: readonly string[],
-  mapColumns: readonly string[] = []
+  mapColumns: readonly string[] = [],
+  castColumns: readonly string[] = []
 ): string =>
   `${pgFtsIndexPrefixFor(relation)}${columnSetDigest(
-    // A translatable column reads differently, so it names a different index.
-    columns.map((column) => (mapColumns.includes(column) ? `${column}:map` : column))
+    // A column read differently (a map, a typed column cast to text) names a different index.
+    columns.map((column) =>
+      mapColumns.includes(column)
+        ? `${column}:map`
+        : castColumns.includes(column)
+          ? `${column}:text`
+          : column
+    )
   )}`.slice(0, PG_IDENTIFIER_MAX)
 
 /**
@@ -147,10 +152,14 @@ export const pgFtsIndexName = (
  */
 export const pgSearchVectorExpression = (
   columns: readonly string[],
-  mapColumns: readonly string[] = []
+  mapColumns: readonly string[] = [],
+  castColumns: readonly string[] = []
 ): string => {
+  // A column a `postgres.columns` entry types (uuid, citext) reads as its text form.
+  const plain = (column: string): string =>
+    castColumns.includes(column) ? `"${column}"::text` : `"${column}"`
   const text = (column: string): string =>
-    mapColumns.includes(column) ? pgAllLanguagesTextDdl(`"${column}"`) : `"${column}"`
+    mapColumns.includes(column) ? pgAllLanguagesTextDdl(`"${column}"`) : plain(column)
   const parts = columns.map((column) => `coalesce(${text(column)}, '')`).join(` || ' ' || `)
   return `to_tsvector('${TS_CONFIG}', ${parts})`
 }
@@ -382,8 +391,9 @@ export const pgFtsIndexStatement = (input: {
   readonly physicalTable: string
   readonly columns: readonly string[]
   readonly mapColumns?: readonly string[]
+  readonly castColumns?: readonly string[]
 }): string => {
-  const { queriedRelation, physicalTable, columns, mapColumns } = input
-  return `CREATE INDEX IF NOT EXISTS "${pgFtsIndexName(queriedRelation, columns, mapColumns)}"
-          ON "${physicalTable}" USING GIN (${pgSearchVectorExpression(columns, mapColumns)})`
+  const { queriedRelation, physicalTable, columns, mapColumns, castColumns } = input
+  return `CREATE INDEX IF NOT EXISTS "${pgFtsIndexName(queriedRelation, columns, mapColumns, castColumns)}"
+          ON "${physicalTable}" USING GIN (${pgSearchVectorExpression(columns, mapColumns, castColumns)})`
 }

@@ -117,7 +117,7 @@ export const lookupConfigOption = (
     const node = astOfValue(value)
     return node === undefined ? undefined : written(node)
   })
-  return { path, option: located.option, ...(owner === undefined ? {} : { owner }) }
+  return { path: located.path, option: located.option, ...(owner === undefined ? {} : { owner }) }
 }
 
 /** The answer as the markdown the command prints. */
@@ -270,7 +270,7 @@ export interface AdminRouteEntry {
   readonly route: string
   /** The row's second cell: what that page is, in one line. */
   readonly summary: string
-  /** `admin/admin-dashboard` — the address that prints the whole inventory. */
+  /** `admin/admin-console-pages` — the address that prints the whole inventory. */
   readonly article: string
 }
 
@@ -292,7 +292,7 @@ const ADMIN_ROUTE_ROW = /^\|\s*`(\/_admin[^`]*)`\s*\|\s*(.+?)\s*\|\s*$/
  *
  * The routes are data — `resolveAdminPresetApp().pages[].path` — and this could
  * read them there. It does not, because the two articles that document the
- * console (`admin/admin-dashboard`, `admin/design-system-console`) already
+ * console (`admin/admin-console-pages`, `admin/design-system-console`) already
  * carry the inventory by hand, and `src/docs/docs-structure.test.ts` holds
  * those rows EQUAL to the preset's paths in both directions. So a row is a
  * served route and a served route is a row: the table is a faithful index, and

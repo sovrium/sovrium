@@ -5,28 +5,29 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { withReaderConditions } from '@/application/use-cases/tables/list-filter-for-reader'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   describeUnknownRelativeDate,
-  resolveRelativeDatesIn,
+  resolveFilterRelativeDates,
+  relativeDateClockAt,
   unknownRelativeDateTokens,
-  utcCalendarDay,
-  utcMinuteInstant,
+  type RelativeDateClock,
 } from '@/domain/models/app/pages/components/relative-date-filter'
 import {
   FILTER_OPERATOR_VOCABULARY,
   isVocabularyTerm,
   unknownTermRefusal,
 } from '@/domain/models/app/tables/closed-vocabulary'
+import { withMaskedFieldConditions } from '@/domain/models/app/tables/data-protection-service'
+import { maskedFieldNamesFor } from '@/domain/models/app/tables/field-read-filter-service'
+import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import {
   declaredFieldTypeOf,
   filterConditionFit,
 } from '@/domain/models/app/tables/filter-value-fit-service'
-import { withLinkedRecordsConditions } from '@/domain/models/app/tables/linked-records-filter-service'
-import { withRelatedTextConditions } from '@/domain/models/app/tables/related-text-filter-service'
-import { withDefaultLanguageConditions } from '@/domain/models/app/tables/translatable-query-service'
-import { withListMembershipConditions } from '@/domain/models/app/tables/user-list-field-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { validateFilterParam } from './field-permission-validation'
 import { parseFilterParameter } from './filter-parser'
@@ -75,26 +76,12 @@ export function parseFilter(
   const fields = app.tables?.find((table) => table.name === tableName)?.fields
   const mistyped = refuseMistypedCondition(c, parsed.value, declaredFieldTypeOf(fields))
   if (mistyped !== undefined) return mistyped
-  // A text condition on a link reads the linked record's display field, under
-  // the related-value rule for THIS reader (`related-text-filter-service.ts`).
+  // Every condition compared as the records list compares it for THIS reader:
+  // the translated, linked, related-text, list-of-people and masked rewrites,
+  // chained in one place (`list-filter-for-reader.ts`).
   const signedOut = isGuestSession(getSessionContext(c)?.userId)
   const reader = { role: userRole, groups: userGroups, signedOut }
-  // `contains` on a list of people is membership, never a text match.
-  return {
-    error: false,
-    value: withListMembershipConditions(
-      // A condition on a many-to-many field is read through its link table.
-      withRelatedTextConditions(
-        withLinkedRecordsConditions(
-          // A translatable field is compared by its default-language value.
-          withDefaultLanguageConditions(parsed.value, { app, tableName }),
-          { app, tableName, reader }
-        ),
-        { app, tableName, reader }
-      ),
-      fields
-    ),
-  }
+  return { error: false, value: withReaderConditions(parsed.value, { app, tableName, reader }) }
 }
 
 /**
@@ -216,20 +203,29 @@ function parseFilterInput(c: Context, app: App, tableName: string, param: string
   const malformedRange = refuseMalformedBetween(c, parsedFilterResult.filter)
   if (malformedRange !== undefined) return malformedRange
 
-  // A relative date token in a value names a day of THIS request,
-  // resolved here rather than left to the database's own date parser.
+  // A relative date token in a value names a day of THIS request in the
+  // instance zone, resolved here rather than left to the database's own date
+  // parser; against a moment field, the instant that day begins.
+  // `SOVRIUM_DEV_CLOCK` pins that day on a development server.
   return {
     error: false,
-    // `SOVRIUM_DEV_CLOCK` pins that day on a development server.
-    value: resolveRelativeDatesIn(parsedFilterResult.filter, ...requestClock()),
+    value: resolveFilterRelativeDates(
+      parsedFilterResult.filter,
+      requestDateClock(),
+      momentFieldReader(fields)
+    ),
   }
 }
 
-/** The request's UTC day and minute instant, read off ONE clock reading. */
-const requestClock = (): readonly [string, string] => {
-  const now = serverNow(process.env)
-  return [utcCalendarDay(now), utcMinuteInstant(now)]
-}
+/**
+ * The clock this request reads relative dates against (`$today`, `$now-1h`):
+ * one reading of the server's clock, which `SOVRIUM_DEV_CLOCK` pins on a
+ * development server, its day counted in the instance zone
+ * (`SOVRIUM_TIMEZONE`, else UTC). A view's filters and a caller's `?filter=`
+ * read the same.
+ */
+export const requestDateClock = (): RelativeDateClock =>
+  relativeDateClockAt(serverNow(process.env), instanceZoneId(process.env))
 
 /** Why a filter that is not an `and` list is refused, naming the shape `?filter` takes. */
 const NOT_AN_AND_LIST_REFUSAL =
@@ -373,3 +369,18 @@ const refuseMalformedBetween = (c: Context, filter: unknown): FilterResult | und
 /** The first leaf, depth first, whose operator is not a records-API operator. */
 const firstUnknownOperator = (node: unknown): FilterLeaf | undefined =>
   firstLeafWhere(node, (leaf) => !isVocabularyTerm(FILTER_OPERATOR_VOCABULARY, leaf.operator))
+
+/**
+ * The export's filter with every condition on a field the caller reads masked
+ * made to match nothing, as on the records list: the stored text is never
+ * compared for her.
+ */
+export function withoutMaskedComparisons<F>(
+  app: App,
+  tableName: string,
+  caller: { readonly userRole: string; readonly userGroups: readonly string[] },
+  filter: F
+): F {
+  const callers = [{ role: caller.userRole, groups: caller.userGroups }]
+  return withMaskedFieldConditions(filter, maskedFieldNamesFor(app, tableName, callers))
+}

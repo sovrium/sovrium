@@ -17,14 +17,13 @@
  *
  * Three entry points:
  *  - `sanitizeRichTextHTML` — allowlist sanitiser for HTML that is rendered
- *    into the page (rich-text WYSIWYG columns rendered via
- *    `dangerouslySetInnerHTML`, and `customHTML` page components). Keeps a
+ *    into the page (`customHTML` page components, and, with the record
+ *    profile `sanitizeRecordRichText` names, a record's rich text). Keeps a
  *    safe tag/attribute set; drops `<script>/<iframe>/<object>/<embed>`, all
  *    inline `on*` handlers, and any non-`http(s)`/`mailto` URL scheme.
  *  - `stripHtmlToText` — removes ALL markup, returning text content only.
  *    For inputs where HTML must never survive (the auth `name` field, the
  *    `{{stripHtml}}` template helper).
- *
  *  - `sanitizeSvgDrawing` — allowlist sanitiser for one SVG file the operator
  *    shipped, written into the page so it can read the page's colours. Its own
  *    profile: nothing of it reaches the two above.
@@ -34,12 +33,14 @@
  *
  * This is the single canonical HTML sanitiser (security rule S2) — never add
  * a second one.
- *
  * Asserted by a pages CRUD wysiwyg spec and [internal ref]-*.
  */
 
 import sanitizeHtml from 'sanitize-html'
+import { emailOptionsFrom } from './email-sanitize-profile'
 import { DEFAULT_LINK_SCHEMES, linkSchemesWith } from './link-schemes'
+import { listStartOnly } from './list-start'
+import { formOptionsFrom, recordOptionsFrom } from './record-content-profile'
 import { readSvgDrawing, svgDrawingProfile, type SvgDrawing } from './svg-drawing-profile'
 
 export type { SvgDrawing } from './svg-drawing-profile'
@@ -93,6 +94,7 @@ const ALLOWED_TAGS: readonly string[] = [
  *
  *  - `a`   — `href` (scheme-filtered via `allowedSchemes`) plus link metadata.
  *  - `img` — `src` (scheme-filtered) plus descriptive/size attributes.
+ *  - `ol`  — `start`, kept only as a number (`list-start.ts`).
  *  - `'*'` — `class`/`id` on every tag, so customHTML can be located by
  *    selector (`.custom`, `#sandbox-target`).
  */
@@ -100,6 +102,7 @@ const ALLOWED_TAGS: readonly string[] = [
 const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
   a: ['href', 'title', 'target', 'rel'],
   img: ['src', 'alt', 'title', 'width', 'height'],
+  ol: ['start'],
   '*': ['class', 'id'],
 }
 
@@ -113,6 +116,7 @@ const RICH_TEXT_OPTIONS: sanitizeHtml.IOptions = {
   allowProtocolRelative: false,
   // These tags are dropped *together with* their text content.
   nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript'],
+  transformTags: { ol: listStartOnly },
 }
 
 /**
@@ -128,125 +132,29 @@ function normaliseVoidElements(html: string): string {
   return html.replace(/ \/>/g, '>')
 }
 
-// ─── Email profile ─────────────────────────────────────────────────────────
-
-/** One CSS length or keyword token: `0`, `24px`, `1.5em`, `100%`, `auto` — never negative. */
-const LENGTH = String.raw`(?:0|\d+(?:\.\d+)?(?:px|em|rem|%|pt)?|auto)`
-/** One to four lengths, as `padding` and `margin` take them. */
-const LENGTHS = new RegExp(String.raw`^${LENGTH}(?:\s+${LENGTH}){0,3}$`, 'i')
-const ONE_LENGTH = new RegExp(String.raw`^(?:${LENGTH}|normal)$`, 'i')
-/** A colour: a hex value, a named colour, or `rgb()`/`rgba()`/`hsl()`/`hsla()` of plain numbers. */
-const COLOR = String.raw`(?:#[0-9a-f]{3,8}|[a-z]+|rgba?\(\s*[\d.\s,%]+\)|hsla?\(\s*[\d.\s,%deg]+\))`
-const COLOR_VALUE = new RegExp(String.raw`^${COLOR}$`, 'i')
-/** A border shorthand or side: width, style and colour tokens, nothing that calls a function. */
-const BORDER = new RegExp(
-  String.raw`^(?:none|0|(?:(?:${LENGTH}|thin|medium|thick)\s+)?(?:none|solid|dotted|dashed|double)(?:\s+${COLOR})?)$`,
-  'i'
-)
-// eslint-disable-next-line functional/prefer-immutable-types -- a RegExp is what sanitize-html's allowedStyles slot takes
-const keyword = (...words: readonly string[]): RegExp => new RegExp(`^(?:${words.join('|')})$`, 'i')
-
-/**
- * The inline CSS an email template may keep: the layout properties email
- * clients honour, each with an anchored value pattern. Nothing that loads a
- * resource (`url()`), computes (`expression`, `var()`, `calc()`), positions
- * outside the flow (`position`, `z-index`, `transform`) or hides text.
- */
-// eslint-disable-next-line functional/prefer-immutable-types -- assigned straight into sanitize-html's mutable `allowedStyles` option slot
-const EMAIL_STYLES: Record<string, RegExp[]> = {
-  color: [COLOR_VALUE],
-  'background-color': [COLOR_VALUE],
-  'font-family': [/^[a-z0-9 ,'"-]+$/i],
-  'font-size': [ONE_LENGTH],
-  'font-weight': [keyword('normal', 'bold', 'bolder', 'lighter', '[1-9]00')],
-  'font-style': [keyword('normal', 'italic', 'oblique')],
-  'line-height': [ONE_LENGTH],
-  'letter-spacing': [ONE_LENGTH],
-  'text-align': [keyword('left', 'right', 'center', 'justify', 'start', 'end')],
-  'text-decoration': [keyword('none', 'underline', 'line-through', 'overline')],
-  'text-transform': [keyword('none', 'uppercase', 'lowercase', 'capitalize')],
-  'vertical-align': [keyword('top', 'middle', 'bottom', 'baseline', 'text-top', 'text-bottom')],
-  'white-space': [keyword('normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line')],
-  ...Object.fromEntries(
-    ['padding', 'margin'].flatMap((side) => [
-      [side, [LENGTHS]],
-      ...['top', 'right', 'bottom', 'left'].map((edge) => [`${side}-${edge}`, [ONE_LENGTH]]),
-    ])
-  ),
-  ...Object.fromEntries(
-    ['border', 'border-top', 'border-right', 'border-bottom', 'border-left'].map((p) => [
-      p,
-      [BORDER],
-    ])
-  ),
-  'border-radius': [LENGTHS],
-  'border-collapse': [keyword('collapse', 'separate')],
-  'border-spacing': [LENGTHS],
-  width: [ONE_LENGTH],
-  'min-width': [ONE_LENGTH],
-  'max-width': [ONE_LENGTH],
-  height: [ONE_LENGTH],
-  display: [keyword('block', 'inline', 'inline-block', 'table', 'table-row', 'table-cell', 'none')],
-  'mso-line-height-rule': [keyword('exactly', 'at-least')],
-  'mso-table-lspace': [ONE_LENGTH],
-  'mso-table-rspace': [ONE_LENGTH],
-}
-
-/** The table-layout attributes email clients still read. */
-const LAYOUT_ATTRIBUTES: readonly string[] = ['align', 'valign', 'bgcolor', 'width', 'height']
-
+/** The email profile: the rich-text one widened with inline styles and table layout. */
 // eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
-const EMAIL_OPTIONS: sanitizeHtml.IOptions = {
-  ...RICH_TEXT_OPTIONS,
-  // The sectioning elements a letterhead or a layout partial frames a message
-  // with are structure only: no attribute beyond the global ones below.
-  allowedTags: [
-    ...ALLOWED_TAGS,
-    'center',
-    'small',
-    'tfoot',
-    'caption',
-    'colgroup',
-    'col',
-    'header',
-    'footer',
-    'main',
-    'section',
-    'article',
-  ],
-  allowedAttributes: {
-    a: ['href', 'title', 'target', 'rel', 'style'],
-    img: ['src', 'alt', 'title', 'width', 'height', 'border', 'style'],
-    table: ['role', 'border', 'cellpadding', 'cellspacing', ...LAYOUT_ATTRIBUTES],
-    td: ['colspan', 'rowspan', ...LAYOUT_ATTRIBUTES],
-    th: ['colspan', 'rowspan', 'scope', ...LAYOUT_ATTRIBUTES],
-    tr: [...LAYOUT_ATTRIBUTES],
-    col: ['span', 'width'],
-    '*': ['class', 'id', 'style', 'dir', 'lang', 'role', 'align'],
-  },
-  allowedStyles: { '*': EMAIL_STYLES },
-  // Images over https or as an inline attachment (`cid:`), never `http:` or `data:`.
-  allowedSchemesByTag: { img: ['https', 'cid'] },
-  // A quote in text stays escaped as the template escaped it, so markup from
-  // data reads as text in the source too (`&lt;a href=&quot;…`), not only on screen.
-  textFilter: (text) => text.replace(/"/g, '&quot;'),
-  // A link leaves the message without handing the opener a reference to it.
-  transformTags: {
-    a: (tagName, attribs) => ({
-      tagName,
-      attribs: { ...attribs, rel: 'noopener noreferrer' },
-    }),
-  },
-}
+const EMAIL_OPTIONS: sanitizeHtml.IOptions = emailOptionsFrom(RICH_TEXT_OPTIONS, ALLOWED_TAGS)
+
+/** The record profile: a record's rich text, written by the app's users (`record-content-profile.ts`). */
+// eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
+const RECORD_OPTIONS: sanitizeHtml.IOptions = recordOptionsFrom(RICH_TEXT_OPTIONS)
+
+/** The form profile: a hosted form's rich-text answer, the record profile less `img`. */
+// eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
+const FORM_OPTIONS: sanitizeHtml.IOptions = formOptionsFrom(RECORD_OPTIONS)
 
 /**
- * Which allowlist a sanitize runs: `rich-text` (rendered page content and any
- * HTML a third party may have written — no `style`), or `email` (a message
- * body the operator authored — inline `style` and the table-layout attributes
- * email clients need, each style value checked against an allowlist). A
- * `<style>` element is never kept, in either profile.
+ * Which allowlist a sanitize runs: `rich-text` (content the operator writes:
+ * `customHTML`, markdown, help texts — no `style`), `record` (a record's rich
+ * text, written by the app's users, drawn inside the operator's pages; see
+ * `record-content-profile.ts`), `form` (a hosted form's rich-text answer,
+ * written by whoever opens the form: the record profile less `img`), or `email` (a message body the operator
+ * authored — inline `style` and the table-layout attributes email clients
+ * need, each style value checked against an allowlist). A `<style>` element is
+ * never kept, in any profile.
  */
-export type SanitizeProfile = 'rich-text' | 'email'
+export type SanitizeProfile = 'rich-text' | 'record' | 'form' | 'email'
 
 /** What a sanitize runs with: its profile, and the link schemes it keeps beside the profile's. */
 export interface SanitizeOptions {
@@ -255,10 +163,18 @@ export interface SanitizeOptions {
   readonly linkSchemes?: readonly string[]
 }
 
+/** Each profile's sanitize-html options. */
+const PROFILE_OPTIONS: Readonly<Record<SanitizeProfile, sanitizeHtml.IOptions>> = {
+  'rich-text': RICH_TEXT_OPTIONS,
+  record: RECORD_OPTIONS,
+  form: FORM_OPTIONS,
+  email: EMAIL_OPTIONS,
+}
+
 /** The sanitize-html options a sanitize runs: the profile's, with links widened to the extra schemes. */
 // eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
 const optionsFor = (options: SanitizeOptions): sanitizeHtml.IOptions => {
-  const profile = options.profile === 'email' ? EMAIL_OPTIONS : RICH_TEXT_OPTIONS
+  const profile = PROFILE_OPTIONS[options.profile ?? 'rich-text']
   const a = linkSchemesWith(options.linkSchemes)
   const byTag = typeof profile.allowedSchemesByTag === 'object' ? profile.allowedSchemesByTag : {}
   return a === undefined ? profile : { ...profile, allowedSchemesByTag: { ...byTag, a: [...a] } }
@@ -273,6 +189,14 @@ const optionsFor = (options: SanitizeOptions): sanitizeHtml.IOptions => {
 export function sanitizeRichTextHTML(input: string, options: SanitizeOptions = {}): string {
   return normaliseVoidElements(sanitizeHtml(input, optionsFor(options)))
 }
+
+/** A record's rich text as it is stored, served and drawn: {@link sanitizeRichTextHTML} with the record profile. */
+export const sanitizeRecordRichText = (input: string): string =>
+  sanitizeRichTextHTML(input, { profile: 'record' })
+
+/** A hosted form's rich-text answer as it is stored and drawn: {@link sanitizeRichTextHTML} with the form profile. */
+export const sanitizeFormRichText = (input: string): string =>
+  sanitizeRichTextHTML(input, { profile: 'form' })
 
 /** A link the sanitizer kept as text but stripped of its address, because of its scheme. */
 export interface DroppedLink {
@@ -391,7 +315,7 @@ export function stripHtmlToText(input: string): string {
  * tag stripping is delegated entirely to the parser-based `stripHtmlToText`.
  */
 export function htmlToTextLines(html: string): readonly string[] {
-  return stripHtmlToText(html.replace(/<\s*(br|\/p|\/h[1-6]|\/div|\/li)\s*>/gi, '\n'))
+  return stripHtmlToText(html.replace(/<\s*(br|\/p|\/h[1-6]|\/div|\/li)\s*\/?\s*>/gi, '\n'))
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter((line) => line !== '')

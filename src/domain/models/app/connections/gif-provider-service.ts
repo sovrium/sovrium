@@ -35,7 +35,7 @@ export interface GifPick {
 interface WalkedNode {
   readonly type?: unknown
   readonly presentation?: unknown
-  readonly gif?: { readonly connection?: unknown; readonly provider?: unknown }
+  readonly gif?: { readonly connection?: unknown }
   readonly children?: unknown
 }
 

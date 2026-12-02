@@ -13,6 +13,8 @@
  *     server stuck `running` past their timeout, and alert each one. Answers
  *     `{ interrupted, stuck }`. The first sweep runs at every boot and the
  *     second every five minutes; this runs both on demand.
+ *   - `POST /api/internal/automations/remind-approvals` — send the approval
+ *     reminders due now (`remind-automation-approvals.ts`).
  *   - `POST /api/internal/automations/expire-approvals` — resolve the approval
  *     requests past their timeout by their `onTimeout`. Answers
  *     `{ expired: [approvalIds] }`. Runs at every boot and every minute on its
@@ -47,6 +49,7 @@ import { Effect } from 'effect'
 import { sendWeeklyDigest } from '@/application/use-cases/admin/weekly-digest-send'
 import { expireAutomationApprovals } from '@/application/use-cases/automations/expire-automation-approvals'
 import { reapInterruptedRuns } from '@/application/use-cases/automations/reap-interrupted-runs'
+import { remindAutomationApprovals } from '@/application/use-cases/automations/remind-automation-approvals'
 import { resumeDelayedRuns } from '@/application/use-cases/automations/resume-delayed-runs'
 import { sendFailureRollup } from '@/application/use-cases/automations/send-failure-rollup'
 import { sweepBrowserArtifacts } from '@/application/use-cases/automations/sweep-browser-artifacts'
@@ -89,6 +92,18 @@ async function handleExpireApprovals(c: Context, app: App): Promise<Response> {
     respondWith(
       c,
       Effect.map(expireAutomationApprovals(app), (expired) => ({ expired }))
+    )
+  )
+}
+
+/** Send the approval reminders due now; answers `{ reminded: [approvalIds] }`. */
+async function handleRemindApprovals(c: Context, app: App): Promise<Response> {
+  if (!isInternalSchedulerRequest(c)) return internalSchedulerNotFound(c)
+  return runHandlerEffect(
+    c,
+    respondWith(
+      c,
+      Effect.map(remindAutomationApprovals(app), (reminded) => ({ reminded }))
     )
   )
 }
@@ -141,6 +156,7 @@ export function chainNotificationTriggerRoutes<T extends Hono>(honoApp: T, app: 
   return honoApp
     .post('/api/internal/automations/reap-interrupted', (c) => handleReapInterrupted(c, app))
     .post('/api/internal/automations/expire-approvals', (c) => handleExpireApprovals(c, app))
+    .post('/api/internal/automations/remind-approvals', (c) => handleRemindApprovals(c, app))
     .post('/api/internal/automations/resume-delayed-runs', (c) => handleResumeDelayedRuns(c, app))
     .post('/api/internal/automations/sweep-browser-artifacts', (c) =>
       handleSweepBrowserArtifacts(c)

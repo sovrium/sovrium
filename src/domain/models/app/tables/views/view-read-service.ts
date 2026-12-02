@@ -26,8 +26,17 @@
  *    ({@link fieldsOutsideView}).
  */
 
+import {
+  resolveFilterRelativeDates,
+  unknownRelativeDateTokens,
+  type RelativeDateClock,
+} from '@/domain/models/app/pages/components/relative-date-filter'
 import { resolveCurrentUserOperand } from '@/domain/models/app/pages/current-user-ref'
+import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
 import { withListMembershipConditions } from '@/domain/models/app/tables/user-list-field-service'
+import type { App } from '@/domain/models/app'
+import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
 import type { CurrentUserFacts } from '@/domain/models/app/pages/current-user-ref'
 
 /** A filter node as a view declares it and as the records query consumes it. */
@@ -41,24 +50,47 @@ export interface ViewFilterGroup {
   readonly and?: readonly ViewFilterNode[]
 }
 
-/** The two keys a view is addressed by. */
+/** The two keys a view is addressed by, and the SQL it may be written as. */
 interface ViewAddress {
   readonly id: string | number
   readonly name: string
+  readonly query?: unknown
 }
 
+/** Whether a view is written as a SQL `query` rather than described by fields, filters and sorts. */
+export const isQueryView = (view: { readonly query?: unknown }): boolean =>
+  view.query !== undefined && view.query !== null
+
 /**
- * The view a route or a page names, by its id OR its name.
+ * The view a config names, by its id OR its name, whatever its mode: the
+ * lookup of the config checks, which must find a view written as a query to
+ * say why it cannot be named there.
  *
- * Both are accepted because both are how an author writes it: the id is the
- * stable address, the name is what the author reads in their own config. The
- * id is compared as a string, since a view id may be declared as a number and
- * always arrives from a URL as text.
+ * Both keys are accepted because both are how an author writes it: the id is
+ * the stable address, the name is what the author reads in their own config.
+ * The id is compared as a string, since a view id may be declared as a number
+ * and always arrives from a URL as text.
+ */
+export const findDeclaredView = <V extends ViewAddress>(
+  views: readonly V[] | undefined,
+  key: string
+): V | undefined => views?.find((view) => String(view.id) === key || view.name === key)
+
+/**
+ * The view a route or a page reads records through, by its id OR its name.
+ *
+ * A view written as a query is never served as records: its output cannot
+ * carry its table's row rule or field grants. So it is not found here, and
+ * every road reading through a view answers it exactly as a view the table
+ * does not declare, before reading anything.
  */
 export const findViewByKey = <V extends ViewAddress>(
   views: readonly V[] | undefined,
   key: string
-): V | undefined => views?.find((view) => String(view.id) === key || view.name === key)
+): V | undefined => {
+  const view = findDeclaredView(views, key)
+  return view === undefined || isQueryView(view) ? undefined : view
+}
 
 /** Whether a view declares `permissions: { public: true }` — the one literal that opens it past the session. */
 export const isPublicView = (view: { readonly permissions?: unknown }): boolean => {
@@ -78,15 +110,32 @@ const isFilterNode = (value: unknown): value is ViewFilterNode =>
 /** A group no row satisfies: what a condition on a reader value nobody has becomes. */
 const MATCHES_NO_ROW: ViewFilterNode = { or: [] }
 
-/** One filter node with every value naming the reader made concrete. */
+/**
+ * A literal value with every relative date in it (`$today`, `$now-1h`, in a
+ * list too) read against the clock, or `undefined` when it holds a value that
+ * claims to be one and is not: such a condition matches no row.
+ */
+const literalAt = (
+  node: ViewFilterNode & { readonly value: unknown },
+  clock: RelativeDateClock,
+  readsMoment: (field: string) => boolean
+): ViewFilterNode | undefined =>
+  unknownRelativeDateTokens(node.value).length > 0
+    ? undefined
+    : resolveFilterRelativeDates(node, clock, readsMoment)
+
+/** One filter node with every value naming the reader or a relative date made concrete. */
 const nodeForReader = (
   node: ViewFilterNode,
-  reader: CurrentUserFacts | undefined
+  reader: CurrentUserFacts | undefined,
+  clock: RelativeDateClock,
+  readsMoment: (field: string) => boolean
 ): ViewFilterNode => {
-  if ('and' in node) return { and: node.and.map((child) => nodeForReader(child, reader)) }
-  if ('or' in node) return { or: node.or.map((child) => nodeForReader(child, reader)) }
+  const child = (next: ViewFilterNode) => nodeForReader(next, reader, clock, readsMoment)
+  if ('and' in node) return { and: node.and.map(child) }
+  if ('or' in node) return { or: node.or.map(child) }
   const resolution = resolveCurrentUserOperand(node.value, reader)
-  if (resolution.kind === 'literal') return node
+  if (resolution.kind === 'literal') return literalAt(node, clock, readsMoment) ?? MATCHES_NO_ROW
   return resolution.kind === 'resolved' ? { ...node, value: resolution.value } : MATCHES_NO_ROW
 }
 
@@ -109,14 +158,26 @@ export const viewReader = (
  * not known here) matches no row. Given the table's `fields`, `contains` on a
  * `user` field holding several people then reads as list membership, as on
  * every other read. Anything that is not a filter tree comes back as written.
+ *
+ * Every relative date in a value (`$today`, `$today+7d`, `$startOfMonth`,
+ * `$now-1h`) is read against `clock`, the clock of this read, a day token on a
+ * moment field among `fields` as the instant its day begins in the clock's
+ * zone; a value that
+ * claims to be one and is not (`$today+1m`) matches no row. The clock is
+ * REQUIRED: every door that reads a view's rows for someone goes through here,
+ * and a door that forgot the clock would not compile.
  */
 export const viewFiltersForReader = (
   filters: unknown,
   reader: CurrentUserFacts | undefined,
+  clock: RelativeDateClock,
   fields?: Parameters<typeof withListMembershipConditions>[1]
 ): unknown =>
   isFilterNode(filters)
-    ? withListMembershipConditions(nodeForReader(filters, reader), fields)
+    ? withListMembershipConditions(
+        nodeForReader(filters, reader, clock, momentFieldReader(fields)),
+        fields
+      )
     : filters
 
 /**
@@ -152,6 +213,40 @@ export const viewSortParam = (
   sorts === undefined || sorts.length === 0
     ? undefined
     : sorts.map((sort) => `${sort.field}:${sort.direction}`).join(',')
+
+/**
+ * A view's `groupBy` as one reader is served it: the view's own when she may
+ * read the field of every level, else `undefined`. A view grouped by a field
+ * or a formula she may not read serves her its rows ungrouped, since each
+ * group is named after a value of that field. The one judgement every door
+ * serving a view's rows asks: its records route, its definition and a page
+ * component bound to it.
+ */
+export const viewGroupByForReader = <
+  G extends { readonly field: string; readonly thenBy?: readonly { readonly field: string }[] },
+>(
+  groupBy: G | undefined,
+  canRead: (field: string) => boolean
+): G | undefined =>
+  groupBy !== undefined &&
+  [groupBy.field, ...(groupBy.thenBy ?? []).map((level) => level.field)].every(canRead)
+    ? groupBy
+    : undefined
+
+/**
+ * {@link viewGroupByForReader} for a caller of `tableName` in `app`: the
+ * view's grouping when she may read the field of every level by the records
+ * API's own field-read predicate, else `undefined`.
+ */
+export const viewGroupByServedTo = <
+  G extends { readonly field: string; readonly thenBy?: readonly { readonly field: string }[] },
+>(
+  app: App,
+  tableName: string,
+  groupBy: G | undefined,
+  caller: PermissionCaller
+): G | undefined =>
+  viewGroupByForReader(groupBy, (field) => isFieldReadableByCaller(app, tableName, caller, field))
 
 /**
  * A view's `groupBy` as the records query's `?groupBy=` parameter: every level,
@@ -271,7 +366,10 @@ interface ViewDefinitionParts {
   readonly filters?: unknown
   readonly sorts?: readonly { readonly field: string; readonly direction: string }[]
   readonly fields?: readonly string[]
-  readonly groupBy?: { readonly field: string }
+  readonly groupBy?: {
+    readonly field: string
+    readonly thenBy?: readonly { readonly field: string }[] | undefined
+  }
 }
 
 /** The parts that name fields may be left out once masked; the rest is unchanged. */
@@ -357,6 +455,6 @@ export const maskViewDefinition = <V extends ViewDefinitionParts>(
     ...(filters === undefined ? {} : { filters }),
     ...(view.sorts === undefined ? {} : { sorts: view.sorts.filter((s) => canRead(s.field)) }),
     ...(view.fields === undefined ? {} : { fields: view.fields.filter(canRead) }),
-    ...(groupBy === undefined || !canRead(groupBy.field) ? {} : { groupBy }),
+    ...(viewGroupByForReader(groupBy, canRead) === undefined ? {} : { groupBy }),
   } as MaskedViewDefinition<V>
 }

@@ -27,6 +27,8 @@ export type LookupExpressionConfig = Pick<RelatedFilterScope, 'allTables'> & {
   readonly relationshipField: string
   readonly relatedField: string
   readonly relatedTable: string
+  /** The relation read for the related rows: its stored rows when only stored columns are read. */
+  readonly relatedRelation?: string
   readonly filters: ViewFilterNode | undefined
   readonly tableAlias: string
   readonly actualTableName: string
@@ -101,7 +103,7 @@ export const generateReverseLookupExpression = (config: LookupExpressionConfig):
 
   return `(
     SELECT ${stringAggExpression(config.dialect, `${alias}.${quoteSqlIdentifier(relatedField)}`, ', ', `${alias}.${quoteSqlIdentifier(relatedField)}`)}
-    FROM ${relationNameOf(relatedTable)} AS ${alias}
+    FROM ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias}
     WHERE ${whereClause}
   ) AS ${lookupName}`
 }

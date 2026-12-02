@@ -13,6 +13,8 @@
  * create.
  */
 
+import { answerOf, type WriteAnswer } from '../../runtime/apply-write-words'
+
 /** What a create attempt came back with. */
 export interface CreateOutcome {
   readonly ok: boolean
@@ -55,19 +57,22 @@ function fieldErrorsOf(errors: unknown): Readonly<Record<string, string>> | unde
  */
 export async function postRecord(
   table: string,
-  fields: Record<string, unknown>
-): Promise<CreateOutcome> {
+  fields: Record<string, unknown>,
+  headers: Readonly<Record<string, string>> = {}
+): Promise<CreateOutcome & { readonly answer: WriteAnswer }> {
   const res = await fetch(`/api/tables/${table}/records`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({ fields }),
-  })
-  if (res.ok) return { ok: true }
-  const body = (await res.json().catch(() => undefined)) as
-    { readonly message?: string; readonly errors?: unknown } | undefined
-  const fieldErrors = res.status < 500 ? fieldErrorsOf(body?.errors) : undefined
+  }).catch(() => undefined)
+  const answer = await answerOf(res)
+  if (res?.ok === true) return { ok: true, answer }
+  const body = answer.body as { readonly message?: string; readonly errors?: unknown } | undefined
+  const fieldErrors =
+    res !== undefined && res.status < 500 ? fieldErrorsOf(body?.errors) : undefined
   return {
     ok: false,
+    answer,
     ...(body?.message && { message: body.message }),
     ...(fieldErrors && { fieldErrors }),
   }

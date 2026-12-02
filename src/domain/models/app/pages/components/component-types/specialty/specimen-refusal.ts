@@ -37,6 +37,9 @@ import { Schema } from 'effect'
  * rule changed — a table-bound form was never the safe one — so the merge took
  * a name out of this list rather than a case out of the refusal.
  *
+ * `spreadsheet` — writes every edit of a cell back to the record it shows, so
+ * it is a write path for the same reason as `form`.
+ *
  * `specimen` — not unsafe, unbounded. Each level projects its snippet from the
  * literal below it, so a two-level specimen's snippet contains a specimen and
  * nothing in the shape stops the nesting.
@@ -45,7 +48,12 @@ import { Schema } from 'effect'
  * the types it declines to DRAW; this list decides what may be DECLARED. Where
  * the two disagree, the stricter wins.
  */
-export const SPECIMEN_REFUSED_TYPES: readonly string[] = ['form', 'questionnaire', 'specimen']
+export const SPECIMEN_REFUSED_TYPES: readonly string[] = [
+  'form',
+  'questionnaire',
+  'spreadsheet',
+  'specimen',
+]
 
 /** The type literal of a declared component, when it declares one readably. */
 const declaredTypeOf = (component: unknown): string | undefined => {

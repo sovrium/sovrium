@@ -1,0 +1,52 @@
+# Submitting an expense with its receipt: the way most people add one, from a
+# phone, right after paying. Each answer lands as a row of the expense sheet,
+# Submitted and paid by whoever sent it, waiting for the admin's approval.
+id: 1
+name: submit-expense
+title: Submit an expense
+description: What you paid, for which budget line, with a photo of the receipt.
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+submitTo:
+  table: expenses
+prefill:
+  status: Submitted
+  paid_by: $user.id
+display:
+  submitLabel: Submit expense
+fields:
+  - kind: table-field
+    column: date
+    label: Date
+    required: true
+  - kind: table-field
+    column: merchant
+    label: Merchant
+    required: true
+  - kind: table-field
+    column: category
+    label: Budget line
+    required: true
+  - kind: table-field
+    column: amount
+    label: Amount
+    required: true
+  - kind: table-field
+    column: vat_rate
+    label: VAT rate
+  - kind: table-field
+    column: receipt
+    label: Receipt
+  - kind: table-field
+    column: notes
+    label: What it was for
+  - kind: table-field
+    column: status
+    hidden: true
+  - kind: table-field
+    column: paid_by
+    hidden: true
+onSuccess:
+  type: reset
+  message: Expense submitted. It waits in the sheet for the admin's approval.

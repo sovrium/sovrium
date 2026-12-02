@@ -69,13 +69,27 @@ const LANGUAGE_MAP: Record<string, () => Extension> = {
  */
 const GROUP_CONTROL = EditorView.contentAttributes.of({ 'data-slot': 'input-group-control' })
 
-const buildExtensions = (language: string, tabSize: number, readOnly: boolean): Extension[] => {
+/**
+ * The text box's accessible name: the field's label. CodeMirror's editable
+ * surface is a `role="textbox"` of its own, apart from the caption above it,
+ * so it carries the name itself or a screen reader meets an unnamed input.
+ */
+const NAMED_BY = (label: string): Extension =>
+  EditorView.contentAttributes.of({ 'aria-label': label })
+
+const buildExtensions = (
+  language: string,
+  tabSize: number,
+  readOnly: boolean,
+  label: string
+): Extension[] => {
   const langFactory = LANGUAGE_MAP[language]
   return [
     EditorState.tabSize.of(tabSize),
     ...(langFactory ? [langFactory()] : []),
     sovriumSyntaxHighlighting,
     GROUP_CONTROL,
+    NAMED_BY(label),
     ...(readOnly ? [sovriumReadOnlyGround] : []),
   ]
 }
@@ -120,14 +134,15 @@ export function CodeEditorField({
   foldGutter = true,
   indentWithTab = true,
 }: CodeEditorFieldProps) {
-  const extensions = buildExtensions(language, tabSize, readOnly)
+  const label = displayLabel ?? name
+  const extensions = buildExtensions(language, tabSize, readOnly, label)
 
   const minHeight = minLines ? `${minLines * 1.5}em` : '6em'
   const maxHeight = maxLines ? `${maxLines * 1.5}em` : '400px'
 
   return (
     <div className={computeFormFieldClasses()}>
-      <span className={computeFormFieldLabelClasses()}>{displayLabel ?? name}</span>
+      <span className={computeFormFieldLabelClasses()}>{label}</span>
       <CodeMirror
         value={value}
         onChange={(val) => onChange(name, val)}

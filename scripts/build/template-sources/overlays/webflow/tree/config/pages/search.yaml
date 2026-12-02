@@ -1,0 +1,163 @@
+# Search the blog. The box narrows the published posts below it to the ones
+# whose title, summary or body holds the words typed (the records API's `q`,
+# which reads the body because the posts table marks it `fullTextSearch`).
+# The list keeps to Published posts, so a draft's words never come up.
+name: search
+path: /search
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  title: '$t:search.meta.title'
+  description: '$t:search.meta.description'
+  favicon: ./favicon.svg
+  analytics:
+    $ref: ./_site-analytics.yaml
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: section
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+                content: '$t:nav.search'
+              - type: search-input
+                publishes: { bindTo: blog-search, param: q }
+                minQueryLength: 2
+                placeholder: '$t:search.box'
+                props:
+                  aria-label: '$t:search.box'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-y-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    body: '!gap-1 !p-0'
+                dataSource:
+                  table: posts
+                  bindTo: blog-search
+                  sharedFilter: {}
+                  filter:
+                    - field: status
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: published_at
+                      direction: desc
+                gridColumns: { mobile: 1, md: 1 }
+                emptyMessage: '$t:search.empty'
+                galleryCard:
+                  onClick:
+                    type: navigate
+                    path: '$t:card.postHref'
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: '$t:card.postTitle'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-base text-muted-foreground
+                      content: $record.summary
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:card.postByline'
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.postHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.postEnglish'
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: link
+                props:
+                  href: /en/blog
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.blog.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-y-6 !p-0'
+                    card: group !overflow-visible !rounded-none !border-0 !bg-transparent !ring-0
+                    body: '!gap-1 !p-0'
+                dataSource:
+                  table: posts
+                  bindTo: blog-search
+                  sharedFilter: {}
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: summary_fr
+                      operator: isNotEmpty
+                    - field: title_fr
+                      operator: isNotEmpty
+                    - field: status
+                      operator: eq
+                      value: Published
+                  sort:
+                    - field: published_at
+                      direction: desc
+                gridColumns: { mobile: 1, md: 1 }
+                emptyMessage: '$t:fr.search.empty'
+                galleryCard:
+                  onClick:
+                    type: navigate
+                    path: '$t:card.postHref'
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-lg font-semibold text-foreground group-hover:text-primary
+                      content: '$t:card.postTitle'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-base text-muted-foreground
+                      content: $record.summary_fr
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:card.postByline'
+                    # French only (hidden in English): a plain link to the English page,
+                    # named for what it opens.
+                    - type: link
+                      i18n:
+                        en: { hidden: true }
+                      props:
+                        href: '$t:card.postHref'
+                        className: text-sm font-medium text-primary underline-offset-4 hover:underline
+                      content: '$t:card.postEnglish'
+      - $ref: ./_site-footer.yaml

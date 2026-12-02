@@ -2,13 +2,15 @@
 
 > The language and embedding backend, selected entirely by environment variable: six providers, their keys, and the defaults each one resolves to.
 
-The provider is never named in the app schema. Setting `AI_PROVIDER` is the master switch that activates the AI layer; leaving it unset keeps AI dormant.
+You pick the AI provider with environment variables, never in the app schema. `AI_PROVIDER` turns the AI layer on.
 
 ```bash
 AI_PROVIDER=anthropic
 AI_API_KEY=sk-ant-...
 AI_MODEL=claude-sonnet-4-5
 ```
+
+`AI_MODEL` is the one model every agent, AI field and AI step calls. An agent may set its own temperature and maximum length.
 
 ## The six providers
 
@@ -21,9 +23,23 @@ AI_MODEL=claude-sonnet-4-5
 | Ollama            | `ollama`                 | no  | yes                                          | Local and self-hosted; no key needed |
 | OpenAI-compatible | `openai-compatible`      | yes | yes                                          | Any endpoint speaking the OpenAI API |
 
-Mistral speaks the OpenAI wire format; a plain reply's `"tool_calls": null` is read as no tool call, and structured extraction sends the schema name Mistral requires.
+A local Ollama needs no key:
 
-`gemini` is an accepted alias for the canonical `google`; prefer `google` in a new configuration.
+```bash
+AI_PROVIDER=ollama
+AI_BASE_URL=http://localhost:11434
+AI_MODEL=llama3.1
+AI_EMBEDDING_MODEL=nomic-embed-text
+```
+
+A compatible endpoint has no default model, so set `AI_MODEL`:
+
+```bash
+AI_PROVIDER=openai-compatible
+AI_BASE_URL=https://my-gateway.internal/v1
+AI_API_KEY=...
+AI_MODEL=my-deployed-model
+```
 
 ## The variables
 
@@ -39,11 +55,11 @@ Mistral speaks the OpenAI wire format; a plain reply's `"tool_calls": null` is r
 | `AI_EMBEDDING_DIMENSIONS` | The vector width, which must match the embedding model's output                                                                                                |
 | `AI_VISION`               | `1` declares the model able to read images; a chat message carrying a picture is refused without it                                                            |
 
-An empty or whitespace-only value is treated identically to unset: an operator who blanks out the provider intends to disable it, not to supply an invalid value, so the server boots cleanly with AI off rather than throwing a parse error.
+A blank `AI_PROVIDER` counts as unset: the app starts with AI off.
 
 ## Conventional aliases
 
-Each cloud provider also accepts its own conventional variable. The generic `AI_*` value always wins; the alias is the fallback.
+Each cloud provider also reads its usual variable. The `AI_*` value wins when both are set.
 
 | Provider      | Key alias           | Base-URL alias    |
 | ------------- | ------------------- | ----------------- |
@@ -64,35 +80,24 @@ Each cloud provider also accepts its own conventional variable. The generic `AI_
 | Ollama            | `llama3.1`             |
 | OpenAI-compatible | none: set it yourself  |
 
-A compatible endpoint points at an arbitrary backend, so there is no universal default and `AI_MODEL` is required.
+:::details When the model name is not recognised
 
-## Model names are checked, not enforced
+- For Anthropic, OpenAI, Mistral and Google, an unknown `AI_MODEL` prints a startup warning, usually after a typo or a name from another provider. The server still starts. Check the name against the provider's catalogue.
+- Ollama and compatible endpoints are not checked.
+- Prefer `google` to its alias `gemini` in a new configuration.
 
-For a provider with a known catalogue, a startup **warning** fires when the model name is not recognised, typically after a cross-provider mix-up or a typo. It is a warning rather than an error, and the server still starts, because a catalogue goes stale faster than a deployment does.
-
-Ollama and compatible endpoints have open-ended catalogues, so name validation is skipped for them entirely.
-
-## Examples
-
-```bash
-AI_PROVIDER=ollama
-AI_BASE_URL=http://localhost:11434
-AI_MODEL=llama3.1
-AI_EMBEDDING_MODEL=nomic-embed-text
-```
-
-```bash
-AI_PROVIDER=openai-compatible
-AI_BASE_URL=https://my-gateway.internal/v1
-AI_API_KEY=...
-AI_MODEL=my-deployed-model
-```
-
-Any agent can override the model, temperature and maximum length for itself, falling back to these defaults when it does not.
+:::
 
 ## Speech-to-text
 
-Transcription uses its own endpoint, configured apart from the language model. Sovrium ships no speech model: it sends recordings to one speech server you run (an OpenAI-compatible server such as Speaches or LocalAI, or whisper.cpp's bundled server), exactly as it talks to Ollama. Leave `STT_PROVIDER` unset and speech-to-text stays off: the app boots, and a transcription step fails with "speech-to-text is not configured".
+Transcription uses its own speech server, set apart from the language model. Sovrium ships no speech model. Point it at a server you run, such as Speaches, LocalAI or whisper.cpp's server.
+
+```bash
+STT_PROVIDER=whisper-cpp
+STT_BASE_URL=http://127.0.0.1:8080
+STT_MODEL=large-v3
+STT_MODEL_FAST=large-v3-turbo
+```
 
 | Variable             | Holds                                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------------- |
@@ -105,11 +110,11 @@ Transcription uses its own endpoint, configured apart from the language model. S
 | `STT_TIMEOUT_MS`     | The upper bound on one transcription request (default 600000)                                 |
 | `STT_MAX_FILE_BYTES` | The largest recording sent (default 104857600)                                                |
 
-Configuration names a tier or an exact model, never a server. `ECO_AI_PROVIDER_PRECEDENCE` applies unchanged: under `local-only`, a cloud speech provider is refused at startup. `/api/health` reports the speech provider and the model each tier resolves to an admin session (to every caller in an app without authentication).
+Your config names a tier or a model, never a server. `/api/health` shows the speech provider and each tier's model to an admin, or to everyone in an app without authentication.
 
-```bash
-STT_PROVIDER=whisper-cpp
-STT_BASE_URL=http://127.0.0.1:8080
-STT_MODEL=large-v3
-STT_MODEL_FAST=large-v3-turbo
-```
+:::details When transcription fails or is refused
+
+- `STT_PROVIDER` unset: the app starts, and a transcription step fails with "speech-to-text is not configured".
+- Under `ECO_AI_PROVIDER_PRECEDENCE=local-only`, a cloud speech provider is refused at startup.
+
+:::

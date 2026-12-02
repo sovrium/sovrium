@@ -12,9 +12,12 @@ import { platformGroup, SHELL_NOTES, shellSidebar } from '@/library/kit/sidebar-
 import { defineLibraryEntry } from '@/library/manifest/define'
 import type { BlockNode } from '@/library/kit/block-kit'
 
-/** A row of `size: lg`, as sidebar-07's header and footer draw them. */
+/**
+ * The identity row's box: shadcn's default 32px row, so the sidebar header
+ * (the row and its 8px padding) is 48px and its rule meets the site header's.
+ */
 const LARGE_ROW =
-  'flex h-12 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0'
+  'flex h-8 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground no-underline ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:no-underline focus-visible:ring-2 group-data-[collapsible=icon]/sidebar:size-8! group-data-[collapsible=icon]/sidebar:p-0! [&_svg]:size-4 [&_svg]:shrink-0'
 
 /**
  * The identity row heading the sidebar: the app's mark, its name with the
@@ -202,15 +205,16 @@ const accountRow = (roleLabel: string, readOnlyRoleLabel: string): BlockNode => 
 /**
  * sidebar-16's site header, on sidebar-07's inset: held at the top while the
  * page scrolls, with the trail, the search and the scheme toggle. It leaves the
- * sidebar's fold trigger its room at the start. It is 48px tall, border
- * included: shadcn's site-header height (`h-12`).
+ * sidebar's fold trigger its room at the start, and below `md` the phone menu
+ * button the room its word takes when it shows one. It is 48px tall, border
+ * included, at every width: shadcn's site-header height (`h-12`), which the
+ * sidebar header matches so the two rules meet.
  */
-const siteHeader = (notice: string, shortNotice: string): BlockNode => ({
+const siteHeader = (notice: string, shortNotice: string, menuWord: boolean): BlockNode => ({
   type: 'container',
   element: 'header',
   props: {
-    className:
-      '@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background pr-4 pl-11',
+    className: `@container sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background [&_[data-slot=breadcrumb-link]]:leading-6 pr-4 pl-11${menuWord ? ' max-md:pl-24' : ''}`,
   },
   children: [
     {
@@ -254,6 +258,7 @@ export const entry = defineLibraryEntry({
     'The sidebar heads with the app: its mark, its name, the release it runs (hidden when the app declares none) and the engine under it.',
     "The search control opens the page's command menu: pair it with the `command` block.",
     "Set `roleLabel` and `readOnlyRoleLabel` to show the operator's role under their name, on its own line above their email, and `readOnlyNotice` to tell an operator without `edit-operations` beside the search, on a wide screen, that they can only read — with `readOnlyShortNotice` saying it in a word or two on a narrower one. Each is left out while empty.",
+    'Set `--set showMenuLabel=true` to show the word Menu beside the icon of the button that opens the navigation on a phone; the word is the button’s name, so what is read and what is heard agree.',
     ...SHELL_NOTES,
   ],
   params: [
@@ -277,11 +282,17 @@ export const entry = defineLibraryEntry({
       'The same notice in a word or two, from `md` up to 1440px; empty leaves it out.',
       ''
     ),
+    stringParam(
+      'showMenuLabel',
+      'Any value shows the word Menu beside the phone menu button’s icon; empty draws the icon alone.',
+      ''
+    ),
   ],
   env: [],
   requires: [],
   build: ({ name, params }) => {
     const p = param(params)
+    const menuWord = p('showMenuLabel').trim() !== ''
     return asComponent(name, {
       type: 'flex',
       props: {
@@ -298,9 +309,8 @@ export const entry = defineLibraryEntry({
             header: [identityRow()],
             groups: [platformGroup()],
             footer: [accountRow(p('roleLabel'), p('readOnlyRoleLabel'))],
+            drawerShowLabel: menuWord,
           }),
-          // A console brings its own navigation, so the app's content swap stays off.
-          clientSideNavigation: false,
         },
         {
           type: 'container',
@@ -313,7 +323,7 @@ export const entry = defineLibraryEntry({
             className: 'relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-background',
           },
           children: [
-            siteHeader(p('readOnlyNotice'), p('readOnlyShortNotice')),
+            siteHeader(p('readOnlyNotice'), p('readOnlyShortNotice'), menuWord),
             placeholderContent(),
           ],
         },

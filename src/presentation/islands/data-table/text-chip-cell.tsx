@@ -11,10 +11,11 @@
    text and returns JSX either way, so it cannot move to a `.ts` sibling. */
 import { computeStatusPillClasses } from '../../design/cell-affordances-default-classes'
 import { cn } from '../../design/class-merge'
+import { ON_FILL_INK } from '../../design/table-body-default-classes'
 import { EMPTY_VALUE, isMissing } from './cell-empty'
 import { matchedCellTone } from './column-presentation'
-import type { CellFieldOptions } from './cell-renderers'
 import type { BadgeForm } from '../../design/option-chip-paint'
+import type { CellFieldOptions } from './cell-renderers'
 import type { FieldColumn } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 import type { Tone } from '@/domain/models/app/pages/components/shared-schemas'
 
@@ -48,7 +49,10 @@ const TONE_CHIP: Readonly<
   },
 }
 
-/** No ground: a text chip is an outline unless it is `filled` with a tone. */
+/**
+ * No ground: a text chip is an outline unless it is `filled` with a tone, so on a
+ * filled row its words take the row's ink (`ON_FILL_INK`).
+ */
 const NO_GROUND = { backgroundColor: 'transparent' } as const
 
 /**
@@ -71,7 +75,9 @@ export function TextChipCell({
   if (isMissing(value)) return EMPTY_VALUE
   const colours = tone === undefined ? undefined : TONE_CHIP[tone]
   const filled = form === 'filled' && colours !== undefined
-  const toneClass = filled ? colours.filled : form === 'outline' ? colours?.outline : undefined
+  const toneClass = filled
+    ? colours.filled
+    : cn(form === 'outline' ? colours?.outline : undefined, ON_FILL_INK)
   return (
     <span
       data-component-type="badge"
@@ -93,7 +99,8 @@ export function TextChipCell({
  * A text value as written, or as a chip coloured by its matching tone when the
  * column asks for one. `shown` is the words drawn in place of the value (its
  * `valueLabels` entry); the tone is still matched on the value itself, which is
- * what the column's `cellStyle` rules were written against.
+ * what the column's `cellStyle` rules were written against. An absent value
+ * reads as the muted dash.
  */
 export function textCellContent(
   value: unknown,
@@ -101,7 +108,10 @@ export function textCellContent(
   fieldOptions: CellFieldOptions | undefined,
   shown?: string
 ): React.ReactNode {
-  if (col.badgeForm === undefined) return String(shown ?? value ?? '')
+  // An absent value reads as the muted dash, as an unstyled column's does: a
+  // `cellStyle` that matched nothing adds nothing, and takes nothing away.
+  if (col.badgeForm === undefined)
+    return isMissing(shown ?? value) ? EMPTY_VALUE : String(shown ?? value)
   return (
     <TextChipCell
       value={shown ?? value}

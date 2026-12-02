@@ -26,7 +26,9 @@ import {
   ChoiceSelectSkeleton,
   DateBoxSkeleton,
 } from '@/presentation/render/elements/form-control-skeletons'
+import { FieldLabelText } from './form-answer-recall'
 import {
+  controlsOff,
   FIELD_LABEL_CLASS,
   FIELD_WRAPPER_CLASS,
   fieldWrapperAttributes,
@@ -34,20 +36,32 @@ import {
 } from './form-field-chrome'
 import { RequiredMark } from './form-field-elements-typed'
 import { HelpText } from './form-help-text'
+import { FormMediaItem } from './form-media'
 import type { ResolvedFormField } from './form-resolved-field'
 import type { Form } from '@/domain/models/app/forms'
 import type { ReactElement, ReactNode } from 'react'
 
-/** The field's label, bound to its control by id, and its required mark. */
-function FieldLabel({ field }: { readonly field: ResolvedFormField }): ReactElement {
+/** The field's label, bound to its control by id, its required mark, and its media under it. */
+function FieldLabel({
+  field,
+  id,
+}: {
+  readonly field: ResolvedFormField
+  /** Its own id, when an island's control is named by it rather than by `for`. */
+  readonly id?: string
+}): ReactElement {
   return (
-    <label
-      htmlFor={`field-${field.name}`}
-      className={FIELD_LABEL_CLASS}
-    >
-      {field.label}
-      <RequiredMark required={field.required} />
-    </label>
+    <>
+      <label
+        {...(id === undefined ? {} : { id })}
+        htmlFor={`field-${field.name}`}
+        className={FIELD_LABEL_CLASS}
+      >
+        <FieldLabelText field={field} />
+        <RequiredMark required={field.required} />
+      </label>
+      <FormMediaItem media={field.media} />
+    </>
   )
 }
 
@@ -102,8 +116,11 @@ export function SelectInput({
     readonly attributes: Readonly<Record<string, string>>
   }
 }): ReactElement {
-  const options = field.options ?? []
-  const value = defaultValue ?? ''
+  // The island lists every option and follows the runtime's withdrawals; the
+  // skeleton (and a page without JavaScript) offers what the served values do.
+  const options = choicesOf(field)
+  const offered = offeredChoicesOf(field)
+  const value = offered.some((option) => option.value === defaultValue) ? (defaultValue ?? '') : ''
   const describedBy = helpTextIdOf(field)
   return (
     <div
@@ -128,17 +145,28 @@ export function SelectInput({
           id={`field-${field.name}`}
           name={field.name}
           value={value}
-          options={options}
+          options={offered}
           emptyLabel={field.placeholder}
           required={field.required}
           describedBy={describedBy}
-          disabled={field.conditionHidden === true}
+          disabled={controlsOff(field)}
         />
       </FieldIslandHost>
       <HelpText field={field} />
     </div>
   )
 }
+
+/** One option as a control takes it. */
+type ChoiceOption = { readonly value: string; readonly label: string }
+
+/** Every option a field lists, as a control takes them. */
+const choicesOf = (field: ResolvedFormField): readonly ChoiceOption[] =>
+  (field.options ?? []).map((option) => ({ value: option.value, label: option.label }))
+
+/** The options a field offers on the values it is served with. */
+const offeredChoicesOf = (field: ResolvedFormField): readonly ChoiceOption[] =>
+  choicesOf(field).filter((_, index) => (field.options ?? [])[index]?.withdrawn !== true)
 
 /** The values a set starts with: a prefill or default joined by commas, split back. */
 const valuesOf = (defaultValue: string | undefined): readonly string[] =>
@@ -165,6 +193,8 @@ function ChipsSkeleton({
     <div
       className={computeComboboxChipsClasses()}
       aria-hidden="true"
+      // Names the field until the island mounts, so a refusal is drawn under it.
+      data-answer-of={field.name}
     >
       {values.map((value) => (
         <span
@@ -176,7 +206,7 @@ function ChipsSkeleton({
             type="hidden"
             name={field.name}
             value={value}
-            disabled={field.conditionHidden === true}
+            disabled={controlsOff(field)}
           />
         </span>
       ))}
@@ -204,26 +234,33 @@ export function ChipsInput({
     readonly attributes: Readonly<Record<string, string>>
   }
 }): ReactElement {
-  const values = valuesOf(defaultValue)
+  const offered = new Set(offeredChoicesOf(field).map((option) => option.value))
+  const values = valuesOf(defaultValue).filter(
+    (value) => field.optionsWithdrawn === undefined || offered.has(value)
+  )
   return (
     <div
       className={wrapper?.className ?? FIELD_WRAPPER_CLASS}
       {...wrapper?.attributes}
       {...fieldWrapperAttributes(field)}
     >
-      <FieldLabel field={field} />
+      <FieldLabel
+        field={field}
+        id={`field-${field.name}-label`}
+      />
       <div
         data-island="select"
         data-island-props={JSON.stringify({
-          options: field.options ?? [],
+          options: choicesOf(field),
           searchable: true,
           multiple: true,
           chips: true,
           name: field.name,
           defaultValues: values,
-          ariaLabel: field.label,
+          // Named by the label: a recall the runtime refills there names the control too.
+          labelledBy: `field-${field.name}-label`,
           placeholder: field.placeholder,
-          disabled: field.conditionHidden === true,
+          disabled: controlsOff(field),
         })}
       >
         <ChipsSkeleton
@@ -292,7 +329,7 @@ export function DateInput({
           valueName={field.name}
           value={value}
           required={field.required}
-          disabled={field.conditionHidden === true}
+          disabled={controlsOff(field)}
           pickLabel={pickLabel}
           {...(field.placeholder === '' ? {} : { placeholder: field.placeholder })}
         />
@@ -316,7 +353,7 @@ export function isDesignField(field: ResolvedFormField): boolean {
 /**
  * Whether a form draws a field through an island, and so needs the island
  * runtime: a date, a choice of one (a single-select, a status, a relationship,
- * a standalone select, a user), a set (a multi-select), or a choice question
+ * a standalone select, a user), a set (a multi-select), rich text (the editor), or a choice question
  * of the one-question layout. A cheap read of the declared fields, before
  * anything is resolved.
  */
@@ -334,6 +371,8 @@ export function formNeedsFieldIslands(
       readonly hidden?: boolean
     }
     if (f.hidden === true) return false
+    // A signature's well and an appointment's slot picker are islands too.
+    if (f.kind === 'signature' || f.kind === 'appointment') return true
     if (f.kind === 'standalone') {
       return (
         STANDALONE_DESIGN_TYPES.has(f.inputType ?? '') || (oneQuestion && f.inputType === 'radio')
@@ -344,13 +383,14 @@ export function formNeedsFieldIslands(
   })
 }
 
-/** The standalone input types a form draws through an island. */
-const STANDALONE_DESIGN_TYPES: ReadonlySet<string> = new Set(['date', 'select', 'multi-select'])
+/** The standalone input types a form draws through an island (rich text: the editor). */
+const STANDALONE_DESIGN_TYPES = new Set(['date', 'select', 'multi-select', 'rich-text'])
 
-/** The column types a form draws as the Select, the chip combobox or the date picker. */
+/** The column types a form draws as the Select, the chip combobox, the date picker or the editor. */
 const DESIGN_COLUMN_TYPES: ReadonlySet<string> = new Set([
   'date',
   'multi-select',
+  'rich-text',
   'single-select',
   'status',
   'relationship',

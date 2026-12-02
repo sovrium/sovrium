@@ -7,8 +7,8 @@
 
 import { executedFromStored, outputsOfStored, toleratedInStored } from '../run/nested-step-record'
 import { EMPTY_SEQUENCE, type SequenceResume, type SequenceRun } from './nested-sequence'
-import type { ContainerResume } from './run-park'
 import type { ExecutedStep } from '../run/types'
+import type { ContainerResume } from './run-park'
 
 /**
  * Where a `path/branch` the run resumes inside stands: the branches it
@@ -60,5 +60,6 @@ export const resumedBranchRun = (
     },
   }
   const prior = pausedAt < 0 ? [] : (storedPaths[pausedAt]?.steps ?? [])
-  return { run, resume: { frames: resume.inner, prior, resumedAt: resume.resumedAt } }
+  const answer = resume.answer === undefined ? {} : { answer: resume.answer }
+  return { run, resume: { frames: resume.inner, prior, resumedAt: resume.resumedAt, ...answer } }
 }

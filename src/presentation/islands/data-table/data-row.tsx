@@ -12,8 +12,9 @@ import {
   computeTableRowClasses,
 } from '@/presentation/design/table-default-classes'
 import { AiRefinementMarker } from '../runtime/ai-refinement-marker'
-import { useRowMarkers } from './account-sessions'
+import { useRowMarkers, useUnreadRow } from './account-sessions'
 import { clickLandsOnInnerControl, stopClickPropagation } from './cell-click'
+import { CellWriteNotes, UnreadMark, type CellMarks } from './cell-write-notes'
 import { cellPresentation } from './column-presentation'
 import {
   cellRefinementStatus,
@@ -30,13 +31,14 @@ import {
   InlineEditor,
 } from './inline-cell-editing'
 import { useGridString } from './island/grid-strings'
-import { performRowAction, rowEnterHandler, rowLinkPlacement, type RowLink } from './row-action'
-import { useRowPaint } from './row-color'
+import { performRowAction, rowEnterHandler, useRowLinkPlacement, type RowLink } from './row-action'
+import { resolveCellFill, useRowPaint } from './row-color'
 import { RowLinkAnchor } from './row-link'
+import { useCellRefusal, useRowWriteMarks } from './write-marks'
 import type { CellMeta, DataRowContext } from './data-row-types'
 import type { GridCursor } from './island/grid-cursor-model'
 import type { DataTableCell, DataTableRow } from './island/table-features'
-import type { MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react'
 
 export type {
   CellCommit,
@@ -176,6 +178,38 @@ function fillHandleFor(
   )
 }
 
+/** A cell's attributes with the fill its record carries for it laid over its style. */
+function withCellFill(
+  cell: DataTableCell,
+  attributes: Record<string, unknown>
+): Record<string, unknown> {
+  const fill = resolveCellFill(cell.row.original, cell.column.columnDef.meta?.field)
+  if (fill === undefined) return attributes
+  return {
+    ...attributes,
+    style: { ...(attributes['style'] as CSSProperties | undefined), ...fill },
+  }
+}
+
+interface DataCellProps {
+  readonly cell: DataTableCell
+  readonly ctx: DataRowContext
+  readonly suppressRowClick: boolean
+  readonly link?: RowLink
+  readonly marks?: CellMarks
+}
+
+/**
+ * How a row its reader has not read stands out, on a table tracking reading:
+ * heavier text and `data-unread`, with `label` for its first cell. A read row,
+ * or a row of a table that does not track reading, carries none of them.
+ */
+function unreadMarksOf(unread: boolean, label: string) {
+  return unread
+    ? { rowClass: ' font-semibold', rowAttrs: { 'data-unread': 'true' }, label }
+    : { rowClass: '', rowAttrs: {}, label: undefined }
+}
+
 /**
  * One data `<td>`.
  *
@@ -213,21 +247,11 @@ function fillHandleFor(
  * open — and stopped being survivable the moment a checkbox committed on one
  * click, because ticking it would also have selected its row.
  */
-function DataCell({
-  cell,
-  ctx,
-  suppressRowClick,
-  link,
-}: {
-  readonly cell: DataTableCell
-  readonly ctx: DataRowContext
-  readonly suppressRowClick: boolean
-  readonly link?: RowLink
-}): ReactElement {
+function DataCell({ cell, ctx, suppressRowClick, link, marks }: DataCellProps): ReactElement {
   const { meta } = cell.column.columnDef
   const presentation = cellPresentation(meta, cell.getValue())
   const { content, isEditable, onDoubleClick } = renderCellContent({ cell, meta, ctx })
-  const refinement = cellRefinementStatus(cell, meta)
+  const refinement = cellRefinementStatus(cell, meta, ctx)
 
   const { attrs: cursorAttrs, isCursor } = cursorCellAttributes(
     cell,
@@ -237,20 +261,25 @@ function DataCell({
   const fillHandle = fillHandleFor(cell, ctx, isCursor)
   // An open text editor is laid OVER the cell, so the cell is its containing block.
   const rowId = cell.row.original.id as string | number | undefined
-  const editing = isEditingThisCell(ctx.editingCell, meta?.field, rowId)
+  const field = meta?.field
+  const editing = isEditingThisCell(ctx.editingCell, field, rowId)
+  // A value the server refused is said under the cell, which is marked invalid.
+  const refused = useCellRefusal(ctx.tableName, rowId, field)
+  const attributes = dataCellAttributes({
+    ctx,
+    meta,
+    presentation,
+    cursorAttrs,
+    positioned: fillHandle !== undefined || editing,
+    isCursor,
+  })
 
   return (
     <td
       data-slot="table-cell"
-      {...dataCellAttributes({
-        ctx,
-        meta,
-        presentation,
-        cursorAttrs,
-        positioned: fillHandle !== undefined || editing,
-        isCursor,
-      })}
+      {...withCellFill(cell, attributes)}
       {...(cellLocked(cell, meta) && { 'aria-readonly': 'true' })}
+      {...refused.attrs}
       {...(suppressRowClick &&
         (isEditable || meta?.actions === true) && { onClick: stopClickPropagation })}
       {...(onDoubleClick && {
@@ -258,7 +287,9 @@ function DataCell({
         onKeyDown: cellKeyDownHandler(onDoubleClick),
       })}
     >
+      <UnreadMark marks={marks} />
       {link === undefined ? content : <RowLinkAnchor link={link}>{content}</RowLinkAnchor>}
+      <CellWriteNotes {...{ marks, refusal: refused.refusal }} />
       <AiRefinementMarker
         status={refinement}
         placement="tooltip"
@@ -318,23 +349,28 @@ export function DataRow({
   const hasRowAction = ctx.onRowClickAction !== undefined
   const rowIsClickable = hasRowAction || ctx.selectionMode === 'single'
   const cells = row.getVisibleCells()
-  const { link, linkCellId } = rowLinkPlacement(row, cells, ctx)
+  const { link, linkCellId } = useRowLinkPlacement(row, cells, ctx)
   const activate = (target?: Element) => performRowAction(row, ctx, target)
 
   const selected = row.getIsSelected()
   const markers = useRowMarkers(row)
+  const unread = unreadMarksOf(useUnreadRow(row), useGridString('datatable.unread', 'Unread'))
   const paint = useRowPaint(row.original, ctx.rowColorField, ctx.rowColorFieldColors, {
     selected,
     clickable: rowIsClickable,
   })
+  const write = useRowWriteMarks(ctx.tableName, row.original.id)
 
   return (
     <tr
       data-slot="table-row"
       {...markers}
-      className={rowBackgroundClass(ctx, rowIndex, selected, paint.filled)}
+      className={`${rowBackgroundClass(ctx, rowIndex, selected, paint.filled)}${unread.rowClass}`}
+      {...unread.rowAttrs}
+      {...write.attrs}
       {...(selected && { 'aria-selected': 'true' as const })}
       {...(paint.style && { style: paint.style })}
+      {...(paint.filled && { 'data-filled-ink': '' })}
       {...(rowIsClickable && {
         onClick: (e) => {
           if (!clickLandsOnInnerControl(e)) activate(e.currentTarget)
@@ -348,13 +384,14 @@ export function DataRow({
         linkCellId === undefined && { tabIndex: 0, onKeyDown: rowEnterHandler(activate) })}
     >
       {/* By column: `cell.id` holds the row INDEX, so a moved record remounted its cells. */}
-      {cells.map((cell) => (
+      {cells.map((cell, index) => (
         <DataCell
           key={cell.column.id}
           cell={cell}
           ctx={ctx}
           suppressRowClick={rowIsClickable}
           {...(cell.column.id === linkCellId && { link })}
+          {...(index === 0 && { marks: { unread: unread.label, saving: write.word } })}
         />
       ))}
     </tr>

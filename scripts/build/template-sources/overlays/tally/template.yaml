@@ -1,0 +1,180 @@
+title: 'Lumen Labs'
+tagline: |
+  A product waitlist that keeps where each signup came from, scores it, and tracks the invites.
+intro: |
+  Lumen Labs: a start-up building a team-reporting tool, running its waitlist before launch.
+  A public form in three short steps asks a large team one more question, keeps the campaign
+  and the referrer from the link without asking, and works out a priority score from the
+  answers. Behind a sign-in, the results count the signups, a grid lists them by score, and
+  the team sends invites in waves and follows them on a board. Around the waitlist sit the
+  other forms a launch needs: a partner waitlist behind a password, beta feedback after a
+  mailed sign-in link, a pilot open in two countries, the closed private beta and a draft.
+audience: >-
+  A small team opening a product to its first users: the members who pick the next signups and
+  send their invites, the admin who also deletes them and brings the old forms across, and the
+  beta testers, who sign in only to give feedback.
+glance:
+  - '**Tables** (4): waitlist_responses, invites, partner_responses, beta_feedback_responses'
+  - |-
+    **Pages** (11): results (`/`), signups (`/waitlist_responses`), invites (`/invites`),
+    invites board (`/invites/board`), all forms (`/all-forms`), partners (`/partner_responses`),
+    beta feedback (`/beta_feedback_responses`), privacy (`/privacy`, public), launch note
+    (`/launch`, public), sign-in, and a sign-in link by email (`/sign-in/link`)
+  - |-
+    **Forms** (6): waitlist (`/forms/waitlist`, public, three steps), partners (shared
+    password), beta-feedback (sign-in, one question at a time), pilot (two countries),
+    private-beta (closed), enterprise (draft)
+  - '**Automations** (4): mark-invited, notify-team, confirm-signup, post-signup'
+  - '**Languages**: English and German, for the waitlist'
+  - '**Singletons**: auth, design, languages'
+  - '**Static assets**: `public/` (served at the site root): the waitlist cover, its short video and its sharing card'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **On the Lumen Labs website**: the waitlist may be framed by another site, and no
+        other page of the app may. Name the site in `SOVRIUM_FORM_EMBED_ORIGINS`, such as
+        `https://www.lumenlabs.example`, then place it with a frame,
+        `<iframe src="<BASE_URL>/forms/waitlist?embed=true" title="Join the Lumen Labs waitlist"></iframe>`,
+        or open it in a popup from a button: add
+        `<button data-sovrium-form="waitlist" data-sovrium-mode="popup">Join the waitlist</button>`
+        and the script `<script src="<BASE_URL>/forms/embed.js"></script>` to the page. Add
+        `?utm_source=` to the frame's address to tell the signups from that page apart.
+      - **Mail**: the team's notice, the visitor's confirmation and the sign-in links need the
+        server's mail settings (`SMTP_*`). Without them each message is logged rather than
+        sent. The two signup emails leave from `hello@lumenlabs.example` (the `from` of each
+        step in `config/automations/`): put your own address there.
+      - **Campaign trackers**: Google Analytics and the Meta Pixel are ready but switched
+        off, commented out in `config/forms/waitlist.yaml` (`analytics`) and in `app.yaml`
+        (`consent`). Uncomment both with your own ids: nothing then loads before a visitor
+        accepts on the banner, which then shows on every page of the app.
+      - **The partner waitlist**: set `PARTNER_WAITLIST_PASSWORD` and give it, with the
+        address `/forms/partners`, to the agencies you work with. Unset, the form stays locked.
+      - **The pilot by country**: `/forms/pilot` admits visitors from the United Kingdom and
+        France only. Set `GEOIP_DATABASE` to a country database in the MaxMind format (the free
+        GeoLite2 Country file), and `TRUSTED_PROXY_HOPS` to the number of proxies in front of
+        the server. Until then the pilot form answers nobody.
+      - **Beta testers**: an admin invites each tester from Users in the console (`/_admin`)
+        with the `tester` role. She signs in with a link mailed to her address and reads no
+        signup.
+      - **An assistant over MCP**: with `MCP_ENABLED=true`, an assistant connected with an
+        account may read and list the signups, and change nothing.
+      - **How long signups are kept**: two years, then the daily sweep deletes them
+        (`retention` in `config/tables/waitlist-responses.yaml`). Change `days` to your own rule.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new question is a column in
+  `config/tables/waitlist-responses.yaml` and a field in a step of `config/forms/waitlist.yaml`;
+  a new hidden field is the same column plus a `prefill` line reading `$query.<name>`.
+whatsInside: |
+  An open alternative to Tally for a small team: the signups live in your own database, and
+  the form, its rules and its result pages are files you can read.
+
+  - **A public waitlist** at `/forms/waitlist`: three steps with Previous and Next, no account
+    needed, in English or German (`?lang=de`). A team of more than fifty is also asked when it would roll
+    the tool out; the team question names the company typed first; a grid, a ranking, a
+    0 to 10 scale, a file and a signature are there, all optional. `?utm_source=`, `?ref=`
+    and `?email=` on the link are kept with the answers without being asked, and a visitor
+    from the podcast (`?utm_source=podcast`) is sent on to the launch note (`/launch`).
+  - **Results** (`/`): the number of signups, those of the last seven days, the seats wanted
+    and the referred signups, a chart per answer worth counting, and the highest-scored
+    signups still waiting for an invite.
+  - **Signups**: a grid with a column per question, a priority score worked out from the
+    answers, a To invite view sorted by score, a view by team size, search, filters, CSV
+    export, and a drawer with the whole signup.
+  - **Invites**: one per signup, in a wave; creating one marks its signup as Invited, and a
+    board by status follows it from To send to Joined.
+  - **Emails and your own tools**: each signup is mailed to the team's inbox, confirmed to the
+    visitor, and posted to an address of your own when `WAITLIST_WEBHOOK_URL` is set.
+  - **Five more forms**: a partner waitlist behind a shared password that can be saved and
+    finished later, beta feedback one question at a time after a mailed sign-in link, a
+    pilot open to two countries, the closed private beta that still says so, and a draft
+    form for larger teams only an admin can preview. **All forms** lists them.
+  - Sign-up closed: an admin adds each account. Members edit, only an admin deletes.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates four accounts (two of the team, two beta testers),
+  fourteen signups, six invites in two waves, two partner requests and two feedback answers.
+  The invites are dated relative to the day you seed; the signups carry the moment you seed
+  them:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. In a private window, open `/forms/waitlist?utm_source=newsletter&ref=maya-okafor`, pick a
+     team of 51–200 to see the extra question, and join the waitlist.
+  2. Sign in as **priya.raman@lumenlabs.example** (admin) or **jonas.weber@lumenlabs.example**
+     (member), with the password you chose, and read the **Results**: your signup is counted.
+  3. Open **Signups**, pick the **To invite** view: your signup is near the top, with its
+     source, its referrer and its score.
+  4. Open **All invites**, add an invite for it in Wave 2, then find it on the **Board** and
+     drag it to Sent. Back in Signups, it has left the To invite view.
+  5. Sign out, open `/forms/beta-feedback` and sign in as **nora.lind@pinehollow.example** (a
+     beta tester): the questions come one at a time, a choice moves on by itself, and once
+     she has answered the form tells her so rather than asking again.
+env:
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to frame the waitlist or open it in a popup, separated by
+      spaces, each written https://host. Unset, no site may frame it.
+    example: 'https://www.lumenlabs.example'
+  - name: 'PARTNER_WAITLIST_PASSWORD'
+    section: 'Partner waitlist'
+    description: |-
+      The password /forms/partners asks for. Share it with the agencies you
+      work with; a new value locks everyone out until they type it. Unset, the
+      form stays locked.
+    example: '<a password you give to partner agencies>'
+  - name: 'WAITLIST_WEBHOOK_URL'
+    section: 'Your own tools'
+    description: |-
+      An address each new signup is posted to as JSON (a chat channel's
+      incoming webhook, a script of your own). Unset, nothing is sent.
+    example: 'https://hooks.example.com/lumen-signups'
+  - name: 'GEOIP_DATABASE'
+    section: 'Pilot by country'
+    description: |-
+      A country database in the MaxMind format, read to open /forms/pilot to
+      visitors from the United Kingdom and France only. Unset, the pilot form
+      answers nobody.
+    example: '/var/lib/geoip/GeoLite2-Country.mmdb'
+  - name: 'TRUSTED_PROXY_HOPS'
+    section: 'Pilot by country'
+    description: |-
+      The number of proxies in front of the server, so the visitor's own
+      address is read for the pilot's country rule.
+    example: '1'
+  - name: 'MCP_ENABLED'
+    section: 'An assistant over MCP'
+    description: |-
+      true lets an assistant connected with an account read and list the
+      signups over MCP. Off by default.
+    example: 'true'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, four accounts (two of the team, two beta testers), fourteen waitlist signups, six invites in two waves (dated relative to the day you seed), two partner requests and two feedback answers'
+migrate:
+  tool: Tally
+  fetch: 'tally:<formId>'
+  tokenEnv: TALLY_TOKEN
+  steps:
+    - 'Create an API key under Settings, API keys, then `export TALLY_TOKEN=tly-…`'
+    - "`sovrium import fetch tally:<formId> --out .sovrium-imports/tally` (the id at the end of the form's link) downloads the form, its submissions and their files"
+    - '`sovrium import .sovrium-imports/tally --config app.yaml` shows what would change; then `sovrium import .sovrium-imports/tally --config app.yaml --write --apply` adds the form and its responses table and loads the submissions'
+    - 'Or start from nothing: `sovrium init <dir> --from tally:<formId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    The form answers at `/forms/<name>` and its submissions land in a table named after it,
+    `<form>_responses`. Questions, pages, hidden fields filled from the link, calculated fields
+    and conditional logic are carried across; a calculated field whose steps all apply keeps
+    working as a calculation, one that depends on conditions keeps the values it had computed.
+    A question with no Sovrium field is reported, not imported, and partial submissions are
+    not brought across: rebuild what is missing by hand, and add a results page like this
+    app's for the new form.

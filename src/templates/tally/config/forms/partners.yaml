@@ -1,0 +1,77 @@
+# The partner waitlist, for agencies that want to resell Lumen Labs to their
+# clients. It is not listed anywhere: the team gives its address and a shared
+# password to the agencies it talks to (`access.password`, read from the
+# PARTNER_WAITLIST_PASSWORD variable, so the password is never written in a
+# file you commit). Unset, the form stays locked for everyone.
+#
+# An agency often gathers its client figures over a few days, so the form
+# can be saved and finished later from a link mailed to the address typed
+# (`saveAndResume`). An agency that only refers clients jumps past the
+# questions about the clients it would set up (`goToWhen` on the first
+# step); that step is also kept off its path (`visibleWhen`), so Previous on
+# the last step goes straight back to the first.
+id: 2
+name: partners
+title: Partner waitlist
+description: For agencies that would set Lumen Labs up for their clients. A few short steps; you can save them and finish later.
+access:
+  require: all
+  password: $env.PARTNER_WAITLIST_PASSWORD
+layout: multi-step
+submitTo:
+  table: partner_responses
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+display:
+  submitLabel: Send the request
+fields:
+  - kind: table-field
+    column: agency
+    label: Agency
+    required: true
+  - kind: table-field
+    column: contact_name
+    label: Your name
+    width: half
+    required: true
+  - kind: table-field
+    column: email
+    label: Work email
+    width: half
+    required: true
+  - kind: table-field
+    column: partner_type
+    label: How would you work with us?
+    required: true
+  - kind: table-field
+    column: clients
+    label: How many client teams would use Lumen Labs?
+  - kind: table-field
+    column: regions
+    label: Where are your clients?
+    helpText: Pick as many as apply.
+  - kind: table-field
+    column: notes
+    label: Anything we should know?
+steps:
+  - id: agency
+    title: Your agency
+    fields: [agency, contact_name, email, partner_type]
+    goToWhen:
+      - when: { field: partner_type, operator: eq, value: Refer clients only }
+        goTo: anything-else
+  - id: clients
+    title: Your clients
+    fields: [clients, regions]
+    visibleWhen: { field: partner_type, operator: eq, value: Resell and set up }
+  - id: anything-else
+    title: Anything else
+    fields: [notes]
+onSuccess:
+  type: successPage
+  title: Thanks, we will be in touch
+  message: The partnerships team reads each request and replies within a week.
+  # A way on from the thank-you: the launch note, a page of this app.
+  actions:
+    - { label: Read the launch note, action: navigate, url: /launch }

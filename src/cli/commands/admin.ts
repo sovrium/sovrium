@@ -48,7 +48,7 @@ import { Writable } from 'node:stream'
 import { writeStdout } from '@/cli/commands/document-output'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
-import { printLine } from '@/infrastructure/logging/cli-output'
+import { printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import type { App, AppEncoded } from '@/domain/models/app'
 
 /** Options forwarded from the CLI dispatcher. */
@@ -197,6 +197,10 @@ const resolvePassword = async (flagPassword?: string, fromStdin = false): Promis
   return promptHiddenPassword()
 }
 
+/** What `admin create` prints on stderr when the breach list holds the password it set. */
+const ADMIN_CREATE_BREACH_WARNING =
+  'This password has appeared in a data breach. Choose another one and run `sovrium admin reset-password`.'
+
 /**
  * Handle the 'admin create' command.
  */
@@ -230,6 +234,10 @@ const handleAdminCreateCommand = async (
     )
   }
 
+  // Under `rejectBreachedPasswords`, a breached password is warned about, never
+  // refused: creating the administrator is the operator's own act on the
+  // machine, as `AUTH_ADMIN_PASSWORD` is. The password itself is never printed.
+  if (result.passwordBreached === true) printStderr(ADMIN_CREATE_BREACH_WARNING)
   printLine(
     // Identifiers print bare: the startup banner already renders
     // `Admin: user@example.com` without quotes, and quoting is a weight

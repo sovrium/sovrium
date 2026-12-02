@@ -1,0 +1,13 @@
+# One design crit already booked with Ama, next week, by a product manager
+# from the mobile team who wants a designer's eye on the beta's sign-in.
+records:
+  - key: c01
+    fields:
+      visitor_name: 'Tomas Lindqvist'
+      email: 'tomas.lindqvist@larkspur.example'
+      work: 'The sign-in screens of the mobile beta, on a small phone.'
+      starts_at: '{{today+7d 14:00}}'
+      ends_at: '{{today+7d 14:30}}'
+      seat: 1
+      status: 'confirmed'
+      visitor_timezone: 'Europe/London'

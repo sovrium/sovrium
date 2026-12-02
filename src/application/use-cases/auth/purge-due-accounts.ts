@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { RetentionSweeps } from '@/application/ports/services/retention-sweeps'
+import { heldElsewhereErasure } from '@/application/use-cases/tables/outside-personal-data-programs'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -17,5 +18,5 @@ import type { App } from '@/domain/models/app'
  */
 export const purgeDueAccounts = Effect.fn('auth.purge-due-accounts')(function* (app: App) {
   const sweeps = yield* RetentionSweeps
-  return yield* sweeps.purgeDueAccounts(app)
+  return yield* sweeps.purgeDueAccounts(app, yield* heldElsewhereErasure(app))
 })

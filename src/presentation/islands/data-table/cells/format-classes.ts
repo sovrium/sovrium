@@ -6,6 +6,7 @@
  */
 
 import { computeCurrencyDisplayClasses } from '../../../design/field-affordances-default-classes'
+import { ON_FILL_INK } from '../../../design/table-body-default-classes'
 import type { ColumnFormat } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 /**
@@ -64,9 +65,18 @@ const DATE_DISPLAY_FORMATS = new Set<ColumnFormat>([
  */
 const GLYPH_DISPLAY_FORMATS = new Set<ColumnFormat>(['check-cross'])
 
-/** The class a value drawn in an explicit `format` wears, before its `cellStyle`. */
-export function formatClassOf(format: ColumnFormat): string {
-  if (MONO_DISPLAY_FORMATS.has(format)) return `${computeCurrencyDisplayClasses()} font-mono`
-  if (DATE_DISPLAY_FORMATS.has(format)) return computeCurrencyDisplayClasses()
-  return GLYPH_DISPLAY_FORMATS.has(format) ? 'inline-block text-md leading-none' : ''
+/**
+ * The class a value drawn in an explicit `format` wears, before its `cellStyle`.
+ * A value its `cellStyle` styles (`styled`) keeps the readout's layout but not
+ * its ink, so the rule's tone colours it rather than losing to the foreground.
+ * An unstyled readout takes the row's ink on a filled row ({@link ON_FILL_INK}),
+ * as every value drawn straight on a cell does.
+ */
+export function formatClassOf(format: ColumnFormat, styled = false): string {
+  const readout = styled
+    ? computeCurrencyDisplayClasses().replace(' text-foreground', '')
+    : `${computeCurrencyDisplayClasses()} ${ON_FILL_INK}`
+  if (MONO_DISPLAY_FORMATS.has(format)) return `${readout} font-mono`
+  if (DATE_DISPLAY_FORMATS.has(format)) return readout
+  return GLYPH_DISPLAY_FORMATS.has(format) ? 'inline-block text-sm leading-none' : ''
 }

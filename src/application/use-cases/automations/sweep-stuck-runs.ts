@@ -33,6 +33,7 @@ import { resolveAutomationDefaultTimeoutMs } from '@/domain/models/process-env/a
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import { notifyPlatformFailure } from './notify-platform-failure'
 import { dropClosedRunHistory } from './run/run-history-drop'
+import { rollBackClosedRuns } from './run/settle-write-journal'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type {
   AutomationRunOutcomeDatabaseError,
@@ -93,6 +94,9 @@ export const sweepStuckRuns = (
       error: STUCK_RUN_ERROR,
     })
     const closedAt = new Date().toISOString()
+    // Each run the sweep ends has its journal settled: undone while its automation
+    // still says `onFailure: rollback`, deleted without undoing otherwise.
+    yield* rollBackClosedRuns(app, closed)
     yield* Effect.forEach(closed, (run) => keepHistoryLevelOf(app, run), { discard: true })
     yield* Effect.forEach(
       closed,

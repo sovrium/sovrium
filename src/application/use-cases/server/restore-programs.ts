@@ -7,11 +7,15 @@
 
 import { join } from 'node:path'
 import { Effect } from 'effect'
-import { BackupIoError, BackupWorkspace } from '@/application/ports/services/backup-workspace'
+import {
+  BackupIoError,
+  BackupWorkspace,
+  type RestoredUploads,
+  type RestoredUploadsInput,
+} from '@/application/ports/services/backup-workspace'
 import { compareVersions } from '@/domain/kernel/markdown/release-notes-selection'
 import {
   KEY_ENTRY,
-  KEY_ENVIRONMENT_VARIABLE,
   MANIFEST_ENTRY,
   POSTGRES_ENTRY,
   PROJECT_PREFIX,
@@ -28,51 +32,18 @@ import {
 } from './restore-cross-dialect'
 import { checkDatabaseTarget } from './restore-database-target'
 import { restoreRefusal, type RestoreRefusal } from './restore-refusal'
+import {
+  isLeftBehind,
+  isStoreMarkEntry,
+  summarise,
+  type RestoreRequest,
+  type RestoreRoute,
+  type RestoreSummary,
+} from './restore-summary'
 
 // Local on purpose: an exported Effect-returning helper must open a span (Effect Span Census).
 const refuse = (reason: string, guidance: string, detail?: readonly string[]) =>
   Effect.fail(restoreRefusal(reason, guidance, detail))
-
-/** Everything `sovrium restore` was asked, resolved to absolute paths. */
-export interface RestoreRequest {
-  readonly archivePath: string
-  /** Where the config tree goes: the current directory. */
-  readonly projectDirectory: string
-  /** `--data-dir`, else `SOVRIUM_DATA_DIR`, else `./.sovrium`. */
-  readonly dataDirectory: string
-  /** `SOVRIUM_LOCK_DIR`, else the data directory — the lock `sovrium stop` reads. */
-  readonly lockDirectory: string
-  /** Where local uploads go: `STORAGE_LOCAL_DIRECTORY`, else `<data dir>/storage`. */
-  readonly storageDirectory: string
-  /**
-   * Where the restored server will look for uploads, resolved from the
-   * environment the way the server resolves it at boot: in the PostgreSQL
-   * database, in a local folder, or in an S3 bucket.
-   */
-  readonly storageDestination: 'database' | 'local' | 's3'
-  readonly force: boolean
-  readonly engineVersion: string
-  /** `DATABASE_URL` when it names a PostgreSQL database. */
-  readonly postgresUrl: string | undefined
-  /** `SOVRIUM_ENCRYPTION_KEY` when set and non-empty. */
-  readonly environmentKey: string | undefined
-}
-
-/** What was restored, for the report. */
-export interface RestoreSummary {
-  readonly manifest: BackupManifest
-  /** `SQLite (<path>)` or `PostgreSQL`. */
-  readonly database: string
-  /** The written key file, or `undefined` when the backup carries no key. */
-  readonly keyPath: string | undefined
-  readonly configFiles: number
-  readonly storageFiles: number
-  /** `PostgreSQL database`, or the folder the uploads were written to. */
-  readonly storageLocation: string
-  readonly verified: number
-  /** Things the operator must act on, one sentence each. */
-  readonly warnings: readonly string[]
-}
 
 /** Where one manifest entry lands on disk; `undefined` for the PostgreSQL dump. */
 const targetOf = (path: string, request: RestoreRequest): string | undefined => {
@@ -160,69 +131,6 @@ const verifyChecksums = (entries: ReadonlyMap<string, Uint8Array>, manifest: Bac
     return verdicts.length
   })
 
-/** The operator's two key hazards: no key in the archive, or an environment key that overrides it. */
-const keyWarnings = (
-  request: RestoreRequest,
-  manifest: BackupManifest,
-  archivedKey: Uint8Array | undefined
-): readonly string[] => {
-  if (manifest.encryptionKey.source === 'environment') {
-    return [
-      `The backup holds no encryption key: set ${KEY_ENVIRONMENT_VARIABLE} to the value it was taken with before 'sovrium start'.`,
-    ]
-  }
-  const fileKey = archivedKey === undefined ? '' : new TextDecoder().decode(archivedKey).trim()
-  return request.environmentKey !== undefined && request.environmentKey !== fileKey
-    ? [
-        `${KEY_ENVIRONMENT_VARIABLE} is set and differs from the restored key, so the stored credentials will not decrypt while it is set.`,
-      ]
-    : []
-}
-
-/** Which way the restore went: across dialects, with the uploads in the database, replacing. */
-interface RestoreRoute {
-  readonly crossDialect: boolean
-  readonly uploadsInDatabase: boolean
-  readonly replacePostgres: boolean
-}
-
-/** The warning for uploads an S3-configured server will not find in the local folder. */
-const storageWarnings = (request: RestoreRequest, storageFiles: number): readonly string[] =>
-  request.storageDestination === 's3' && storageFiles > 0
-    ? [
-        `The uploads were written to ${request.storageDirectory}, not to the S3 bucket STORAGE_PROVIDER=s3 names: upload them there before 'sovrium start'.`,
-      ]
-    : []
-
-/** The report of a restore that completed. */
-const summarise = (
-  request: RestoreRequest,
-  manifest: BackupManifest,
-  entries: ReadonlyMap<string, Uint8Array>,
-  route: RestoreRoute & { readonly verified: number }
-): RestoreSummary => {
-  const archivedKey = entries.get(KEY_ENTRY)
-  const count = (prefix: string): number =>
-    manifest.files.filter((file) => file.path.startsWith(prefix)).length
-  const sqliteDatabase =
-    manifest.database.path === SQLITE_ENTRY
-      ? `SQLite (${join(request.dataDirectory, 'database.db')})`
-      : 'PostgreSQL'
-  return {
-    manifest,
-    database: route.crossDialect ? 'SQLite backup → PostgreSQL' : sqliteDatabase,
-    keyPath: archivedKey === undefined ? undefined : join(request.dataDirectory, KEY_ENTRY),
-    configFiles: count(PROJECT_PREFIX),
-    storageFiles: count(STORAGE_PREFIX),
-    storageLocation: route.uploadsInDatabase ? 'PostgreSQL database' : request.storageDirectory,
-    verified: route.verified,
-    warnings: [
-      ...keyWarnings(request, manifest, archivedKey),
-      ...storageWarnings(request, count(STORAGE_PREFIX)),
-    ],
-  }
-}
-
 /** The archive's uploads by storage key: each `storage/<key>` entry's bytes. */
 const uploadsOf = (
   manifest: BackupManifest,
@@ -230,25 +138,70 @@ const uploadsOf = (
 ): ReadonlyMap<string, Uint8Array> =>
   new Map(
     manifest.files
-      .filter((file) => file.path.startsWith(STORAGE_PREFIX))
+      .filter((file) => file.path.startsWith(STORAGE_PREFIX) && !isStoreMarkEntry(file.path))
       .map((file) => [
         file.path.slice(STORAGE_PREFIX.length),
         entries.get(file.path) ?? new Uint8Array(),
       ])
   )
 
-/** Write every listed entry. Only reached once every check above has passed. */
+/** Whether an entry is not written to disk: the copy put it in PostgreSQL, or it stays in the backup. */
+const isWrittenElsewhere = (
+  path: string,
+  route: Pick<RestoreRoute, 'crossDialect' | 'uploadsInDatabase' | 'leftBehind' | 'undescribed'>
+): boolean =>
+  // The rows of a SQLite backup restored into PostgreSQL already live there...
+  (route.crossDialect && path === SQLITE_ENTRY) ||
+  // ...and so do the uploads, when the server will read them from the database.
+  (route.uploadsInDatabase && path.startsWith(STORAGE_PREFIX)) ||
+  // The store mark is the restore's to write, never the archive's copy of it.
+  isStoreMarkEntry(path) ||
+  // An upload in progress, bytes owed a delete, or bytes nothing describes, stay in the backup.
+  isLeftBehind(path, route.leftBehind) ||
+  isLeftBehind(path, route.undescribed)
+
+/** Replay the PostgreSQL dump, in one transaction: a failure leaves the database as it was. */
+const replayPostgres = (request: RestoreRequest, dump: Uint8Array, replace: boolean) =>
+  Effect.gen(function* () {
+    const workspace = yield* BackupWorkspace
+    return yield* workspace.restorePostgres(request.postgresUrl ?? '', dump, replace).pipe(
+      Effect.mapError(
+        (failure) =>
+          new BackupIoError({
+            action: failure.action,
+            cause: failure.cause,
+            aftermath:
+              'The PostgreSQL database was left as it was: the replay runs in one transaction.',
+          })
+      )
+    )
+  })
+
+/**
+ * Write every listed entry but the PostgreSQL dump, which is replayed first
+ * ({@link replayPostgres}). Only reached once every check above has passed.
+ */
 const writeEntries = (
   request: RestoreRequest,
   manifest: BackupManifest,
   entries: ReadonlyMap<string, Uint8Array>,
-  { crossDialect, uploadsInDatabase, replacePostgres }: RestoreRoute
+  {
+    crossDialect,
+    uploadsInDatabase,
+    leftBehind,
+    undescribed,
+    folderStore,
+  }: Omit<RestoreRoute, 'replacePostgres'> & { readonly folderStore?: string | undefined }
 ) =>
   Effect.gen(function* () {
     const workspace = yield* BackupWorkspace
     const hasStorage = manifest.files.some((file) => file.path.startsWith(STORAGE_PREFIX))
     if (request.force && hasStorage && !uploadsInDatabase) {
       yield* workspace.removePath(request.storageDirectory)
+    }
+    // The folder names its store before any file is written into it.
+    if (folderStore !== undefined && !uploadsInDatabase) {
+      yield* workspace.writeStoreMark(request.storageDirectory, folderStore)
     }
     // A stale write-ahead log beside a replaced database file would be replayed
     // INTO it at the next open — the one way a forced restore could corrupt.
@@ -257,23 +210,11 @@ const writeEntries = (
     yield* workspace.removePath(`${databasePath}-shm`)
     yield* Effect.forEach(manifest.files, (file) => {
       const bytes = entries.get(file.path) ?? new Uint8Array()
-      if (file.path === POSTGRES_ENTRY) {
-        return workspace.restorePostgres(request.postgresUrl ?? '', bytes, replacePostgres).pipe(
-          Effect.mapError(
-            (failure) =>
-              new BackupIoError({
-                action: failure.action,
-                cause: failure.cause,
-                aftermath:
-                  'The PostgreSQL database was left as it was: the replay runs in one transaction.',
-              })
-          )
-        )
+      if (file.path === POSTGRES_ENTRY) return Effect.void
+      const route = { crossDialect, uploadsInDatabase, leftBehind, undescribed }
+      if (isWrittenElsewhere(file.path, route)) {
+        return Effect.void
       }
-      // The rows of a SQLite backup restored into PostgreSQL already live there.
-      if (crossDialect && file.path === SQLITE_ENTRY) return Effect.void
-      // ...and so do the uploads, when the server will read them from the database.
-      if (uploadsInDatabase && file.path.startsWith(STORAGE_PREFIX)) return Effect.void
       const target = targetOf(file.path, request)
       if (target === undefined) return Effect.void
       return workspace.writeFile(target, bytes, file.path === KEY_ENTRY ? 0o600 : undefined)
@@ -292,13 +233,15 @@ const writeAfterCommit = (
   entries: ReadonlyMap<string, Uint8Array>,
   {
     target,
-    uploadsInDatabase,
-  }: { readonly target: PostgresTarget; readonly uploadsInDatabase: boolean }
+    ...kept
+  }: Pick<RestoreRoute, 'uploadsInDatabase' | 'leftBehind' | 'undescribed'> & {
+    readonly target: PostgresTarget
+    readonly folderStore?: string | undefined
+  }
 ) =>
   writeEntries(request, manifest, entries, {
     crossDialect: true,
-    uploadsInDatabase,
-    replacePostgres: false,
+    ...kept,
   }).pipe(
     Effect.catchTag('BackupIoError', (failure) =>
       emptyAgainThenRefuse(
@@ -314,6 +257,61 @@ const writeAfterCommit = (
     ),
     Effect.onInterrupt(() => emptyAgainOnInterrupt(target))
   )
+
+/** No archived upload to decide: nothing restored, nothing left behind. */
+const NO_UPLOADS: RestoredUploads = { restored: [], leftBehind: [], undescribed: [] }
+
+/**
+ * The database of a same-dialect restore, before the folder is written, and
+ * what it decides of the archived uploads, read from the backup's own
+ * database: a SQLite backup's archived file, in memory and before anything is
+ * written (the entries come back with it re-keyed); a PostgreSQL backup's
+ * database once its dump is replayed. A read that fails stops the restore,
+ * saying what was and was not written.
+ */
+const restoreSameDialect = (
+  request: RestoreRequest,
+  manifest: BackupManifest,
+  entries: ReadonlyMap<string, Uint8Array>,
+  uploads: RestoredUploadsInput & { readonly replacePostgres: boolean }
+) =>
+  Effect.gen(function* () {
+    const workspace = yield* BackupWorkspace
+    const dump = entries.get(POSTGRES_ENTRY)
+    if (dump !== undefined) {
+      yield* replayPostgres(request, dump, uploads.replacePostgres)
+      if (uploads.archivedKeys.length === 0) return { entries, ...NO_UPLOADS }
+      const plan = yield* workspace
+        .settlePostgresRestoredUploads(request.postgresUrl ?? '', uploads)
+        .pipe(
+          Effect.catchTag('BackupIoError', (failure) =>
+            refuse(
+              `Sovrium could not ${failure.action}, so the restore stopped after the database`,
+              "The PostgreSQL database was restored and the uploads folder was not written. Fix the cause above, then run 'sovrium restore' again with --force.",
+              [failure.cause instanceof Error ? failure.cause.message : String(failure.cause)]
+            )
+          )
+        )
+      return { entries, ...plan }
+    }
+    const database = entries.get(SQLITE_ENTRY)
+    if (database === undefined || uploads.archivedKeys.length === 0) {
+      return { entries, ...NO_UPLOADS }
+    }
+    const settled = yield* workspace
+      .settleSqliteBackupUploads(database, uploads)
+      .pipe(
+        Effect.catchTag('BackupIoError', (failure) =>
+          refuse(
+            `Sovrium could not ${failure.action}, so nothing was restored`,
+            'Restore from another copy of the backup.',
+            [failure.cause instanceof Error ? failure.cause.message : String(failure.cause)]
+          )
+        )
+      )
+    const { database: rekeyed, ...plan } = settled
+    return { entries: new Map([...entries, [SQLITE_ENTRY, rekeyed]]), ...plan }
+  })
 
 /**
  * `sovrium restore`: put a backup back, or refuse with nothing written.
@@ -333,16 +331,42 @@ export const restoreBackup = (
     const crossDialect = target !== undefined
     const uploadsInDatabase = crossDialect && request.storageDestination === 'database'
     const route = { crossDialect, uploadsInDatabase, replacePostgres }
+    const folder = request.storageDestination === 'local' ? request.storageDirectory : undefined
     if (target === undefined) {
-      yield* writeEntries(request, manifest, entries, route)
-    } else {
-      yield* restoreSqliteIntoPostgres(
-        target,
-        manifest,
-        entries,
-        uploadsInDatabase ? uploadsOf(manifest, entries) : undefined
-      )
-      yield* writeAfterCommit(request, manifest, entries, { target, uploadsInDatabase })
+      const settled = yield* restoreSameDialect(request, manifest, entries, {
+        archivedKeys: [...uploadsOf(manifest, entries).keys()],
+        folder,
+        replacePostgres,
+      })
+      // The uploads left in the backup are decided by the backup's own database:
+      // the same rule as across dialects.
+      const sameDialect = {
+        ...route,
+        leftBehind: new Set(settled.leftBehind),
+        undescribed: new Set(settled.undescribed),
+      }
+      yield* writeEntries(request, manifest, settled.entries, {
+        ...sameDialect,
+        folderStore: settled.folderStore,
+      })
+      return summarise(request, manifest, entries, { ...sameDialect, verified })
     }
-    return summarise(request, manifest, entries, { ...route, verified })
+    // The uploads left in the backup are decided once, by the copy, for the
+    // database load and the folder write alike.
+    const copied = yield* restoreSqliteIntoPostgres(target, manifest, entries, {
+      files: uploadsOf(manifest, entries),
+      intoDatabase: uploadsInDatabase,
+      folder,
+    })
+    const kept = {
+      leftBehind: new Set(copied.leftBehind),
+      undescribed: new Set(copied.undescribed),
+    }
+    yield* writeAfterCommit(request, manifest, entries, {
+      target,
+      uploadsInDatabase,
+      folderStore: copied.folderStore,
+      ...kept,
+    })
+    return summarise(request, manifest, entries, { ...route, ...kept, verified })
   }).pipe(Effect.withSpan('server.restore-backup'))

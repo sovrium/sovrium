@@ -1,0 +1,21 @@
+# Four security refresher attempts taken last month: a score and, for two
+# of them, a comment. They name nobody and hold no answers (see the table).
+records:
+  - key: r01
+    fields:
+      submitted: '{{today-26d 09:40}}'
+      score: 4
+  - key: r02
+    fields:
+      submitted: '{{today-25d 14:05}}'
+      score: 3
+      unclear: 'Why an old laptop cannot stay as a spare.'
+  - key: r03
+    fields:
+      submitted: '{{today-21d 11:20}}'
+      score: 2
+      unclear: 'Where to keep client files when travelling.'
+  - key: r04
+    fields:
+      submitted: '{{today-20d 16:45}}'
+      score: 3

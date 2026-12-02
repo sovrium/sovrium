@@ -6,12 +6,12 @@
  */
 
 import { OPERATOR_FIX_GUIDANCE, operatorFixOf } from '@/domain/errors/operator-fixable-error'
+import { redactValues } from '@/domain/kernel/sanitize/issue-report-redaction'
 import {
   buildFailureReport,
   CRASH_BUG_KIND,
   failureName,
   failureStack,
-  redactValues,
   reportDomainOf,
   scrubReportText,
   secretEnvValues,

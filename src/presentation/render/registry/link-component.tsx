@@ -38,7 +38,8 @@ export const linkComponent: ComponentRenderer = ({
   const className = buildLinkClassName(
     (component ?? {}) as Record<string, unknown>,
     elementProps['className'] as string | undefined,
-    designStyles?.replace
+    designStyles?.replace,
+    (designStyles?.floor ?? '') !== ''
   )
   const props = { ...elementProps, className }
   if (elementProps['target'] !== '_blank') {

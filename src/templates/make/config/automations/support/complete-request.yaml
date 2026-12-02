@@ -1,0 +1,148 @@
+# A request an agent types in (a customer who rang), or a batch imported from
+# a CSV, never passes through the help form's webhook. This workflow gives it
+# what route-request gives a request from the form, so every request reads
+# the same whichever way it came in: when it arrived, its check digit, its
+# route by the same three filters, the urgent route's three follow-ups and
+# its email to the support lead, the fallback's email, and the customer's
+# entry kept up to date. Only the parcels are not written: a request typed in
+# carries no list of them.
+#
+# It starts on each new request that did not come from the help form (Came
+# in by: By hand). Change the router here when you change route-request's: the
+# two hold the same filters, in the same order.
+name: complete-request
+label: Request typed in or imported → routed
+description: Give a request typed in or imported its check digit, its route and the customer's entry, as route-request does for the help form.
+enabled: true
+trigger:
+  type: record
+  table: requests
+  events: [create]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.source}}'
+        operator: notEquals
+        value: Help form
+actions:
+  - name: findCustomer
+    type: record
+    operator: list
+    props:
+      table: customers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.record.customer_email}}'
+      limit: 1
+  - name: checkDigit
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        ref: '{{trigger.data.record.request_ref}}'
+      code: |
+        async function execute(context) {
+          const digits = String(context.inputData.ref).replace(/[^0-9]/g, '')
+          const sum = digits.split('').reduce((total, digit) => total + Number(digit), 0)
+          return { digit: sum % 10 }
+        }
+  - name: route
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Urgent
+          condition:
+            logic: or
+            conditions:
+              - field: '{{default trigger.data.record.priority 0}}'
+                operator: greaterThanOrEqual
+                value: 4
+              - field: '{{default findCustomer.records.0.plan "Standard"}}'
+                operator: equals
+                value: Business
+          # As route-request does: three follow-up checks a day apart, and
+          # the support lead told.
+          actions:
+            - name: planFollowUps
+              type: loop
+              operator: repeat
+              props:
+                times: 3
+                actions:
+                  - name: writeFollowUp
+                    type: record
+                    operator: create
+                    props:
+                      table: follow_ups
+                      data:
+                        request_ref: '{{trigger.data.record.request_ref}}'
+                        check_number: '{{loop.item}}'
+                        due_on: '{{formatDate (addDays (now) loop.index) "yyyy-MM-dd"}}'
+            - name: tellSupportLead
+              type: email
+              operator: send
+              props:
+                to: yan.moreau@ferrybox.example
+                subject: 'Urgent request: {{trigger.data.record.request_ref}}'
+                body: |
+                  <p>{{trigger.data.record.request_ref}} from {{trigger.data.record.customer_email}}:
+                  {{trigger.data.record.subject}}. It was typed in or imported; it is in Requests,
+                  on the Urgent view, with three follow-ups planned.</p>
+        - name: Standard
+          condition:
+            conditions:
+              - field: '{{trigger.data.record.category}}'
+                operator: in
+                value: [Delivery, Billing]
+          actions: []
+        - name: Fallback
+          actions:
+            - name: askSomeoneToSort
+              type: email
+              operator: send
+              props:
+                to: yan.moreau@ferrybox.example
+                subject: 'To sort by hand: {{trigger.data.record.request_ref}}'
+                body: |
+                  <p>{{trigger.data.record.request_ref}} matched no route ("{{trigger.data.record.category}}",
+                  priority {{trigger.data.record.priority}}). It is in Requests, on the Fallback view.</p>
+  - name: saveRouteAndDigit
+    type: record
+    operator: update
+    props:
+      table: requests
+      id: '{{trigger.data.record.id}}'
+      data:
+        route: '{{at route.matched 0}}'
+        check_digit: '{{checkDigit.result.digit}}'
+        received_at: '{{default trigger.data.record.received_at (now)}}'
+  - name: countRequests
+    type: record
+    operator: aggregate
+    props:
+      table: requests
+      filter:
+        conditions:
+          - field: customer_email
+            operator: equals
+            value: '{{trigger.data.record.customer_email}}'
+      aggregations:
+        - { field: request_ref, op: count }
+  - name: rememberCustomer
+    type: record
+    operator: upsert
+    props:
+      table: customers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.record.customer_email}}'
+      data:
+        email: '{{trigger.data.record.customer_email}}'
+        requests: '{{countRequests.rows.0.request_ref_count}}'
+        last_request_at: '{{now}}'
+        last_route: '{{at route.matched 0}}'

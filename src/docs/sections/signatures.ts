@@ -8,6 +8,7 @@
 import signatureVerifyBody from '@/cli/commands/signature.docs.md' with { type: 'file' }
 import { SignatureFlowSchema } from '@/domain/models/app/signatures'
 import signingFlowsBody from '@/domain/models/app/signatures/signatures.docs.md' with { type: 'file' }
+import signingEvidenceBody from '@/domain/models/app/signatures/signing-evidence.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 
 /**
@@ -55,6 +56,27 @@ export const signatures = defineSection({
         'US-SIGNATURES-EVIDENCE-CHAIN',
         'US-SIGNATURES-EVIDENCE-RETENTION',
       ],
+    }),
+    defineArticle({
+      slug: 'signing-evidence',
+      title: 'Signing Evidence',
+      description:
+        "What a completed signing request leaves: the signed document, the proof file, the seal and timestamp, each signer's copy, and how long evidence is kept.",
+      keywords: [
+        'sovrium',
+        'e-signature',
+        'evidence',
+        'proof file',
+        'PAdES',
+        'timestamp',
+        'retention',
+        'erasure',
+      ],
+      order: 15,
+      sidebarLabel: 'Signing evidence',
+      body: signingEvidenceBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'signature-verify',

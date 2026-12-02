@@ -8,7 +8,7 @@
 /* eslint-disable react-refresh/only-export-components -- the 429 rule and the
    notice share one module on purpose: every module boundary an island adds is
    a row in the eager island entry's chunk graph (see the module doc). */
-import type { ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 /**
  * How a records read refused with 429 is told apart from a fault, and what a
@@ -22,11 +22,14 @@ import type { ReactElement } from 'react'
  * boundary in the eager island entry.
  */
 
+/** What a failed read carried on its `cause`: its status, and the wait a refusal named. */
+const causeOf = (
+  error: unknown
+): { readonly status?: unknown; readonly retryAfter?: unknown } | undefined =>
+  error instanceof Error ? (error.cause as { readonly status?: unknown } | undefined) : undefined
+
 /** The HTTP status a failed read carried, when it got a response. */
-const statusOf = (error: unknown): unknown =>
-  error instanceof Error
-    ? (error.cause as { readonly status?: unknown } | undefined)?.status
-    : undefined
+const statusOf = (error: unknown): unknown => causeOf(error)?.status
 
 /** Whether a records query was refused because its caller's read budget is spent (429). */
 export const isRateLimitedRead = (error: unknown): boolean => statusOf(error) === 429
@@ -76,23 +79,97 @@ const RATE_LIMITED_MESSAGE = 'Too many requests. Wait a moment, then retry.'
 const RATE_LIMITED_RETRY = 'Retry'
 
 /**
+ * The page's refusal, shared by every notice on it (the islands share this
+ * module): the notices shown now, each with how its widget asks again; whether
+ * the refusal was announced; and its one automatic re-ask, `idle`, waiting
+ * (its timer), or `asked`.
+ *
+ * The first refusal a notice shows starts one wait of the `Retry-After` it
+ * named (at least 1 s); when it ends, with the page shown, every notice still
+ * shown asks again in the same turn, so the batched reads travel in one batch.
+ * Once asked, nothing asks again on its own: the widgets drop their notice
+ * while they read (a pending read, a cleared notice) and show it again if
+ * refused, which is the same refusal. Only once no notice has been back for
+ * {@link SETTLE_MS} (the page drew its data) does a later refusal start a new
+ * wait; a page whose notices all left before the wait ended (each reader's own
+ * Retry) drops that wait at once.
+ */
+interface Retry {
+  current: () => void
+}
+const shown = new Set<Retry>()
+let announced = false
+let reask: 'idle' | 'asked' | ReturnType<typeof setTimeout> = 'idle'
+let settle: ReturnType<typeof setTimeout> | undefined = undefined
+const SETTLE_MS = 10_000
+
+/** Whether this notice is the first of the page's refusal, the one announced. */
+const claimAnnouncement = (): boolean => {
+  const first = !announced
+  announced = true
+  return first
+}
+
+const askAgain = (): void => {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', askAgain, { once: true })
+    return
+  }
+  reask = 'asked'
+  shown.forEach((retry) => retry.current())
+}
+
+/** Show a notice of the page's refusal, starting its wait if none is out; returns its removal. */
+const joinRefusal = (retry: Retry, seconds: number): (() => void) => {
+  clearTimeout(settle)
+  shown.add(retry)
+  if (reask === 'idle') reask = setTimeout(askAgain, seconds * 1000)
+  return () => {
+    shown.delete(retry)
+    if (shown.size > 0) return
+    announced = false
+    document.removeEventListener('visibilitychange', askAgain)
+    if (reask === 'asked') {
+      settle = setTimeout(() => {
+        reask = 'idle'
+      }, SETTLE_MS)
+      return
+    }
+    if (reask !== 'idle') clearTimeout(reask)
+    reask = 'idle'
+  }
+}
+
+/**
  * What a KPI, a list or a table shows when its records read was refused with
  * 429: a sentence a reader understands and a Retry that asks again — never the
  * raw response body, and never "refresh the page", which would re-spend the
- * budget of every widget on it.
+ * budget of every widget on it. The page asks again once on its own when the
+ * wait the refusal named has passed, and the refusal is announced once per
+ * page: only its first notice is an alert.
  */
 export function RateLimitedNotice({
   onRetry,
   strings,
+  error,
 }: {
   /** Ask for the data again. */
   readonly onRetry: () => void
   /** The host island's server-resolved strings, when they differ from English. */
   readonly strings?: Readonly<Record<string, string>> | undefined
+  /** The refused read, whose `cause` names the wait (`Retry-After`). */
+  readonly error: unknown
 }): ReactElement {
+  const [alert] = useState(claimAnnouncement)
+  const [seconds] = useState(() => Math.max(1, Number(causeOf(error)?.retryAfter) || 1))
+  const retry = useRef(onRetry)
+  useEffect(() => {
+    retry.current = onRetry
+  })
+  useEffect(() => joinRefusal(retry, seconds), [seconds])
   return (
     <div
-      role="alert"
+      role={alert ? 'alert' : undefined}
       className="border-warning-border bg-warning-bg text-warning-fg rounded border p-3"
     >
       <p>{strings?.['rateLimit.message'] ?? RATE_LIMITED_MESSAGE}</p>

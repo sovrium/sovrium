@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "465e0941-08ce-49ae-9ced-4886825c1e59",
+  "prevIds": [
+    "8bb3c4f1-bef3-4e27-a679-127426599a44"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "automation_runs",
+        "chain_writes"
+      ],
+      "writes": [
+        "s|col|system.automation_runs.chain_writes",
+        "n|col|system.automation_runs.chain_writes",
+        "e|col|system.automation_runs.chain_writes"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "chain_writes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

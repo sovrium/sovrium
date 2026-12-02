@@ -1,0 +1,55 @@
+# Every account as a pin at its location, with the list of the same pins
+# beside it for the keyboard. The basemap comes from the tile server named in
+# MAP_TILES_URL; unset, the pins sit on a plain grid and no tile is fetched.
+# A pin's card opens the company in the same drawer as the grid.
+name: companies-map
+path: /companies/map
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Company map · Fernhill & Co
+  description: Every account placed at its address, with the same list beside the map.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Company map
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Each pin is a company at its address; the list beside the map opens the same companies. To draw streets under the pins, set MAP_TILES_URL to your tile server and restart the app.
+              - type: map
+                locationField: location
+                labelField: name
+                cluster: false
+                height: 480
+                dataSource:
+                  table: companies
+                  sort:
+                    - { field: name, direction: asc }
+                onPinClick:
+                  action: openSheet
+                  component: companies-record
+              - $ref: ./_companies-record.yaml

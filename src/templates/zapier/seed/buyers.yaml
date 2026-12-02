@@ -1,0 +1,66 @@
+# One buyer per email address, as capture-order adds them: the shops
+# that buy wholesale carry a company name.
+records:
+  - key: nadia_berg_example
+    fields:
+      email: nadia.berg@example.com
+      name: Nadia Berg
+  - key: tom_hale_example
+    fields:
+      email: tom.hale@example.com
+      name: Tom Hale
+  - key: ines_duval_example
+    fields:
+      email: ines.duval@example.com
+      name: Inès Duval
+  - key: orders_paperbarn
+    fields:
+      email: orders@paperbarn.example
+      name: Paper Barn buying desk
+      company: Paper Barn
+  - key: sam_okoro_example
+    fields:
+      email: sam.okoro@example.com
+      name: Sam Okoro
+  - key: lena_fischer_example
+    fields:
+      email: lena.fischer@example.com
+      name: Lena Fischer
+  - key: marc_lefevre_example
+    fields:
+      email: marc.lefevre@example.com
+      name: Marc Lefèvre
+  - key: hello_inkwell_studio
+    fields:
+      email: hello@inkwell-studio.example
+      name: Inkwell Studio
+      company: Inkwell Studio
+  - key: lou_bernard_example
+    fields:
+      email: lou.bernard@example.com
+      name: Lou Bernard
+  - key: june_park_example
+    fields:
+      email: june.park@example.com
+      name: June Park
+  - key: omar_haddad_example
+    fields:
+      email: omar.haddad@example.com
+      name: Omar Haddad
+  - key: claire_moreau_example
+    fields:
+      email: claire.moreau@example.com
+      name: Claire Moreau
+  - key: buying_deskandco
+    fields:
+      email: buying@deskandco.example
+      name: Desk & Co buying
+      company: Desk & Co
+  - key: eva_lind_example
+    fields:
+      email: eva.lind@example.com
+      name: Eva Lind
+  - key: rui_santos_example
+    fields:
+      email: rui.santos@example.com
+      name: Rui Santos

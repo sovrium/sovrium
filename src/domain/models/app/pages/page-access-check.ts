@@ -15,6 +15,13 @@ import {
   toPermissionValue,
 } from '@/domain/models/app/auth/permission-evaluation'
 import { BUILT_IN_ROLES } from '@/domain/models/app/auth/roles'
+import {
+  emailDomainAdmits,
+  evaluateFormDoor,
+  placementGateOf,
+  toFormAccessSession,
+} from '@/domain/models/app/forms/form-access-flow'
+import { readEmbeddedFormRef } from './embedded-form-ref'
 import { redirectTargetInRequestLanguage } from './redirect-target-language-service'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -156,7 +163,7 @@ function isSessionAuthorized(
  * (or whatever the `redirectTo` target is) may consume `?redirect=` after
  * sign-in to navigate the user back.
  */
-function withReturnPath(redirectTo: string, currentPath: string | undefined): string {
+export function withReturnPath(redirectTo: string, currentPath: string | undefined): string {
   if (!currentPath || currentPath === redirectTo) return redirectTo
   const separator = redirectTo.includes('?') ? '&' : '?'
   return `${redirectTo}${separator}redirect=${encodeURIComponent(currentPath)}`
@@ -178,6 +185,21 @@ function denyAccess(
   return redirectTo && !hasSession
     ? { allowed: false, action: 'redirect', url: withReturnPath(redirectTo, currentPath) }
     : { allowed: false, action: 'not-found' }
+}
+
+/**
+ * Whether a page's `emailDomains`, when it names any, admit the session's
+ * confirmed address (an unconfirmed one is outside every domain).
+ */
+function admittedByEmailDomains(access: PageAccess | undefined, session: SessionInfo): boolean {
+  const domains =
+    typeof access === 'object' && access !== null && !Array.isArray(access)
+      ? (access as { readonly emailDomains?: readonly string[] }).emailDomains
+      : undefined
+  return (
+    domains === undefined ||
+    emailDomainAdmits(domains, session.emailVerified === true ? session.email : undefined)
+  )
 }
 
 /**
@@ -226,13 +248,148 @@ export function checkPageAccess(
     if (roleError) return roleError
   }
 
-  // Session-aware access check
+  // Session-aware access check; email domains narrow the sign-in it admits,
+  // and an account outside them is answered as for a page that does not exist.
   if (session && isSessionAuthorized(normalized.require, session)) {
-    return { allowed: true }
+    return admittedByEmailDomains(access, session)
+      ? { allowed: true }
+      : { allowed: false, action: 'not-found' }
   }
 
   const redirectTo =
     normalized.redirectTo &&
     redirectTargetInRequestLanguage(app, normalized.redirectTo, currentPath)
   return denyAccess(redirectTo, currentPath, session !== undefined)
+}
+
+// ─── Which pages a page list may name ────────────────────────────────────────
+
+type Templates = App['components']
+
+const templateNamed = (name: string, templates: Templates): unknown =>
+  (templates ?? []).find((template) => (template as { readonly name?: unknown }).name === name)
+
+/** The template a `{ component: name }` / `{ $ref: name }` node names, if any. */
+const referenceName = (node: Readonly<Record<string, unknown>>): string | undefined => {
+  if (typeof node['component'] === 'string') return node['component']
+  return typeof node['$ref'] === 'string' ? node['$ref'] : undefined
+}
+
+/**
+ * Every `formRef` reachable from `node`: every nested value, and every template
+ * a reference names (each expanded once per path, so a cycle ends).
+ *
+ * WIDER than the router's walk on purpose. The router skips a subtree hidden
+ * from the session by `visibility`; this walk cannot evaluate that rule in the
+ * domain, so it counts the form anyway. The cost is a page left out of a list
+ * it could have appeared in — never a page the router would refuse appearing.
+ */
+const collectFormRefs = (
+  node: unknown,
+  templates: Templates,
+  expanding: ReadonlySet<string>
+): readonly string[] => {
+  if (Array.isArray(node))
+    return node.flatMap((item) => collectFormRefs(item, templates, expanding))
+  if (node === null || typeof node !== 'object') return []
+  const record = node as Readonly<Record<string, unknown>>
+  const ref = readEmbeddedFormRef(record)
+  const own = ref === undefined ? [] : [ref]
+  const name = referenceName(record)
+  const referenced =
+    name !== undefined && !expanding.has(name)
+      ? collectFormRefs(templateNamed(name, templates), templates, new Set([...expanding, name]))
+      : []
+  const nested = Object.values(record).flatMap((value) =>
+    typeof value === 'object' ? collectFormRefs(value, templates, expanding) : []
+  )
+  return [...own, ...referenced, ...nested]
+}
+
+/**
+ * Cached per app and per component tree: a page list is built on every request,
+ * and an `App` never changes once built (a config reload builds a new one).
+ */
+const formRefCache = new WeakMap<App, WeakMap<object, readonly string[]>>()
+
+/** The forms a page's component tree embeds by `formRef`, templates followed. */
+export const embeddedFormRefs = (components: unknown, app: App): readonly string[] => {
+  if (components === null || typeof components !== 'object') return []
+  const known = formRefCache.get(app)?.get(components)
+  if (known !== undefined) return known
+  const found = [...new Set(collectFormRefs(components, app.components, new Set()))]
+  const perApp = formRefCache.get(app) ?? new WeakMap<object, readonly string[]>()
+  // eslint-disable-next-line functional/no-expression-statements -- memoization of a pure function over an immutable input is referentially transparent
+  perApp.set(components, found)
+  // eslint-disable-next-line functional/no-expression-statements -- see above
+  formRefCache.set(app, perApp)
+  return found
+}
+
+/**
+ * Whether every form a page embeds admits the reader — the router's second
+ * gate. A `formRef` naming no declared form is ignored, as on a visit.
+ */
+const embeddedFormsAdmit = (
+  formRefs: readonly string[],
+  app: App,
+  session: SessionInfo | undefined
+): boolean => {
+  if (formRefs.length === 0) return true
+  const formSession = session === undefined ? undefined : toFormAccessSession(session, app)
+  return formRefs.every((ref) => {
+    const form = app.forms?.find((candidate) => candidate.name === ref)
+    return (
+      form === undefined ||
+      evaluateFormDoor(placementGateOf(form.access), formSession).kind === 'allow'
+    )
+  })
+}
+
+/**
+ * Whether an address opens one page: it carries no `:param` and no `*`
+ * segment. A pattern is where many pages, or none, may open.
+ */
+export const opensOnePage = (address: string): boolean =>
+  !address.includes(':') && !address.includes('*')
+
+/** Whether a page is behind a shared password. */
+const hasSharedPassword = (access: PageAccess | undefined): boolean =>
+  typeof access === 'object' && access !== null && !Array.isArray(access) && 'password' in access
+
+/** What a page list knows of a page it may name: the address it lists, and the page. */
+export interface ListedPage {
+  /** The one address the list would name — already resolved for its language. */
+  readonly path: string
+  readonly access?: PageAccess
+  /** The page's component tree, read for the forms it embeds. */
+  readonly components?: unknown
+  /** The embedded forms, when the caller already collected them. */
+  readonly formRefs?: readonly string[]
+}
+
+/**
+ * Whether a page list built by the engine may name `page` to this reader: the
+ * page is served to her, and its address opens that one page.
+ *
+ * The ONE judgement behind every engine-built list of pages — the command
+ * palette's, its authored `pages`, its search entries, and the page search.
+ * "Served" is the router's own verdict: the page's `access` for this session,
+ * then every form it embeds. A page behind a shared password is never listed,
+ * before or after its password is typed: a list carries no unlock, and the page
+ * is reached at its own address. An address with a `:param` or a `*` names a
+ * pattern, not a page. Authored navigation (a sidebar, a menu, a breadcrumb) is
+ * the author's text and does not read this.
+ */
+export function isListablePage(
+  page: ListedPage,
+  app: App,
+  session: SessionInfo | undefined
+): boolean {
+  return (
+    opensOnePage(page.path) &&
+    !hasSharedPassword(page.access) &&
+    checkPageAccess(page.access, app, session).allowed &&
+    embeddedFormsAdmit(page.formRefs ?? embeddedFormRefs(page.components, app), app, session)
+  )
 }

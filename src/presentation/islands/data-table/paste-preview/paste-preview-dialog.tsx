@@ -15,8 +15,8 @@ import { computeMismatchMatrix } from './cell-mismatch'
 import { PasteDialogFooter } from './paste-dialog-footer'
 import { PreviewMappingHeader } from './preview-mapping-header'
 import { PreviewRows } from './preview-rows'
-import type { ParsedTsv } from './parse-tsv'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ParsedTsv } from './parse-tsv'
 
 interface PastePreviewDialogProps {
   /** Parsed clipboard data: header labels + data rows. */

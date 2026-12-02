@@ -13,7 +13,7 @@
  * `createServer` and `createRenderApp` open identically, and they must: a
  * posture flag (`SOVRIUM_ALLOW_INSECURE`, `SOVRIUM_ALLOW_PRIVATE_OUTBOUND`) set
  * to anything but `1`, `true` or empty, a malformed `STORAGE_TRANSFORM_PRESETS`, `STORAGE_PUBLIC_PATHS` /
- * `STORAGE_DEFAULT_ACCESS`, `ECO_*` or `MAP_TILES_URL` value has to refuse the command at the
+ * `STORAGE_DEFAULT_ACCESS`, `ECO_*`, `MAP_TILES_URL` or `GEOCODER_URL` value has to refuse the command at the
  * top rather than surfacing on whichever request or page first touches that
  * lever. Half a served site and half an emitted one are equally bad, and the
  * parsers cannot tell which caller they are running for.
@@ -45,6 +45,10 @@
 import { Effect } from 'effect'
 import { validateEcoEnv, type EcoEnvError } from '@/infrastructure/server/validate-eco-env'
 import {
+  validateGeocoderEnv,
+  type GeocoderEnvError,
+} from '@/infrastructure/server/validate-geocoder-env'
+import {
   validateMapTilesEnv,
   type MapTilesEnvError,
 } from '@/infrastructure/server/validate-map-tiles-env'
@@ -70,6 +74,7 @@ export const validateOperatorEnv: Effect.Effect<
   | StoragePublicAccessEnvError
   | EcoEnvError
   | MapTilesEnvError
+  | GeocoderEnvError
   | PlatformSsoEnvError
 > = Effect.all([
   validatePostureFlagEnv,
@@ -77,5 +82,6 @@ export const validateOperatorEnv: Effect.Effect<
   validateStoragePublicAccessEnv,
   validateEcoEnv,
   validateMapTilesEnv,
+  validateGeocoderEnv,
   validatePlatformSsoEnv,
 ]).pipe(Effect.asVoid)

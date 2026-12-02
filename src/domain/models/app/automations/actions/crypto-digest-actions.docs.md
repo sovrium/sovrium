@@ -4,11 +4,7 @@
 
 ## Crypto: hashing, HMAC and signatures
 
-Four operators: `hash` and `hmac` compute digests, typically to verify an inbound webhook or sign an outbound one; `sign` and `verify` make and check Ed25519 signatures.
-
-<!-- sovrium:options CryptoActionSchema -->
-
-`algorithm` is required on every operator. On `hash` and `hmac`, `encoding` is `hex` by default, or `base64`.
+`hash` and `hmac` compute digests, to verify an inbound webhook or sign an outbound one. `sign` and `verify` make and check Ed25519 signatures.
 
 ```yaml
 # Requires env: [{ key: SIGNING_SECRET }] at the top of the app
@@ -22,15 +18,19 @@ Four operators: `hash` and `hmac` compute digests, typically to verify an inboun
     encoding: hex
 ```
 
-### `hmac` does not accept `md5`
+`algorithm` is required. `encoding` is `hex` by default, or `base64`. Keep the secret in `$env`, never inline: the config reaches a git remote.
 
-Its algorithm vocabulary is `sha256` and `sha512` only, while `hash` still accepts `md5` for interoperating with a system that demands it. That asymmetry is deliberate: a hash may need to match somebody else's legacy choice, but a signature you rely on must not be forgeable, and MD5 is.
+<!-- sovrium:options CryptoActionSchema -->
 
-Keep the key in the environment rather than inline. The configuration is code, and code reaches a git remote.
+:::details When `hmac` refuses an algorithm
+
+`hmac` takes `sha256` and `sha512` only. `hash` also takes `md5`, for a system that demands it.
+
+:::
 
 ### Signatures: `sign` and `verify`
 
-An HMAC proves a payload to whoever holds the same secret, so whoever can check it can also forge it. A signature splits the two: the signer keeps the private key, and every verifier holds only the public one. Use it when many systems must trust what one of them publishes and none may publish in its name.
+Use a signature when many systems must trust what one publishes: the signer keeps the private key, and verifiers hold only the public one.
 
 ```yaml
 # Requires env: [{ key: RELEASE_SIGNING_KEY }] at the top of the app
@@ -44,7 +44,7 @@ An HMAC proves a payload to whoever holds the same secret, so whoever can check 
     keyId: release-2026
 ```
 
-`sign` answers `{ signature, keyId }`: the standard 64-byte Ed25519 signature over the UTF-8 bytes of `data`, in base64, which any Ed25519 implementation verifies. `privateKey` must be written `$env.NAME` (a key written inline is refused when the config is read) and holds the 32-byte seed in base64 or a PKCS#8 PEM block. Resolved environment values are masked in the run history, so the key never lands there.
+`sign` answers `{ signature, keyId }`: a standard base64 Ed25519 signature over the UTF-8 bytes of `data`.
 
 ```yaml
 - name: checkManifest
@@ -57,15 +57,19 @@ An HMAC proves a payload to whoever holds the same secret, so whoever can check 
     algorithm: ed25519
 ```
 
-`verify` takes exactly one of `publicKey` (32 raw bytes in base64, or an SPKI PEM block) and `keyId`, looked up among the keys of `SOVRIUM_BUNDLE_PUBLIC_KEYS` (`<id>:<base64>[,…]`). It answers `{ valid }`. A signature that does not verify, whatever the reason, is `valid: false` on a successful step, so the workflow branches on it; an unreadable public key or an unknown `keyId` fails the step, because that is a configuration mistake rather than a verdict.
+`verify` takes `publicKey` or a `keyId` from `SOVRIUM_BUNDLE_PUBLIC_KEYS` (`<id>:<base64>[,…]`), and answers `{ valid }`. Branch on `valid`: a bad signature does not fail the step.
+
+:::details When signing or verifying is refused
+
+- `privateKey` must be `$env.NAME`; an inline key is refused at load. It holds the 32-byte seed in base64 or a PKCS#8 PEM block.
+- `verify` needs exactly one of `publicKey` (32 bytes in base64, or SPKI PEM) and `keyId`.
+- An unreadable public key or an unknown `keyId` fails the step.
+
+:::
 
 ## Digest: batch and release
 
-Two operators that collect items across many runs into a named bucket, then drain them as one batch. The usual case is a notification roll-up: one automation collects each event as it happens, another releases them on a schedule.
-
-<!-- sovrium:options DigestActionSchema -->
-
-`digestKey` is required on both operators and is what pairs a producer with its consumer. `sort.direction` defaults to ascending. `sort.field` names a key of the collected items; a key starting with `$`, which reads as a JSON path rather than a key, is refused, when the config is checked, or when a key filled in from the request reaches the release, which then fails with the reason. The refusal points at `sort.field` and names the key to write instead: `$.priority` is refused with `(write "priority")`.
+`digest/collect` adds items to a named bucket across many runs, and `digest/release` drains them as one batch. Collect in the automation the event triggers; release in one on a schedule.
 
 ```yaml
 - name: queueDigest
@@ -87,10 +91,13 @@ Two operators that collect items across many runs into a named bucket, then drai
     limit: 50
 ```
 
-### The property is `digestKey`, not `bucket`
+Releasing drains the bucket, so a missed schedule accumulates events rather than losing them.
 
-A digest action written with `bucket:` fails at runtime asking for a `digestKey`. The name is unrelated to storage buckets, which hold files: the collision is in the English, not in the system.
+<!-- sovrium:options DigestActionSchema -->
 
-### Two automations, not one
+:::details When a digest step fails
 
-`collect` belongs in an automation triggered by the event; `release` in one triggered by the clock. Because releasing **drains** the bucket, the next window starts empty, so a missed schedule accumulates events rather than losing them. That is the property that makes a digest safe to run on a cron that occasionally does not fire.
+- The property is `digestKey`. A step written with `bucket:` fails at run time asking for it.
+- `sort.field` names a key of the items. A key starting with `$` is refused, naming the key to write instead: `$.priority` becomes `priority`.
+
+:::

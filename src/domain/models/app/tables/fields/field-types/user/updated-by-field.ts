@@ -23,7 +23,6 @@ import { BaseFieldSchema } from '../base-field'
  *   id: 1,
  *   name: 'updated_by',
  *   type: 'updated-by',
- *   indexed: true
  * }
  * ```
  */
@@ -44,7 +43,6 @@ export const UpdatedByFieldSchema = BaseFieldSchema.pipe(
         id: 1,
         name: 'updated_by',
         type: 'updated-by',
-        indexed: true,
       },
     ],
   })

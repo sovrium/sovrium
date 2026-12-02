@@ -36,15 +36,30 @@ export const readsTranslatableValue = (
   )
 }
 
+const NO_TRANSLATABLE_FIELDS: ReadonlySet<string> = new Set()
+
+/**
+ * Per app, per table, the answer below: every record a read or a write serves
+ * asks it, and the lookup chains it follows do not change between two records.
+ * A reload builds a new app, so the memo never serves a stale answer.
+ */
+const translatableFieldsByApp = new WeakMap<App, Map<string, ReadonlySet<string>>>()
+
 /**
  * The fields of `tableName` that hold translatable content when read (see
  * {@link readsTranslatableValue}). Empty for an app that declares no
  * languages, which cannot declare a translatable field.
  */
 export const translatableReadFieldsOf = (app: App, tableName: string): ReadonlySet<string> => {
-  if (app.languages === undefined) return new Set()
-  const fields = app.tables?.find((table) => table.name === tableName)?.fields ?? []
-  return new Set(
-    fields.map((field) => field.name).filter((name) => readsTranslatableValue(app, tableName, name))
-  )
+  if (app.languages === undefined) return NO_TRANSLATABLE_FIELDS
+  return translatableFieldsByApp
+    .getOrInsertComputed(app, () => new Map<string, ReadonlySet<string>>())
+    .getOrInsertComputed(tableName, () => {
+      const fields = app.tables?.find((table) => table.name === tableName)?.fields ?? []
+      return new Set(
+        fields
+          .map((field) => field.name)
+          .filter((name) => readsTranslatableValue(app, tableName, name))
+      )
+    })
 }

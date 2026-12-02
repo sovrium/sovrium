@@ -16,13 +16,14 @@
  * - `fullTextSearch`: a word search returns the rows whose value holds the word;
  * - a view grouping or sorting on it: a group is named by the stored value,
  *   and an order discloses the values row against row;
- * - a formula naming it, an AI field taking it as a source, a lookup or a
+ * - a formula reading it in any spelling, directly or through another
+ *   formula, an AI field taking it as a source, a lookup or a
  *   rollup reading it, a relationship showing it as its `displayField`: each
  *   copies the value somewhere people read it.
  */
 
-import { extractFieldReferences } from './table-formula-validation'
-import { declaresWriteOnly } from './write-only-field-service'
+import { formulaInputsOf } from './formula-read-set-service'
+import { declaredEncryption, declaresWriteOnly } from './write-only-field-service'
 
 /** The slice of a field these checks read. */
 interface FieldLike {
@@ -35,15 +36,11 @@ interface FieldLike {
 interface TableLike {
   readonly name: string
   readonly fields: readonly FieldLike[]
-  readonly unique?: ReadonlyArray<{ readonly fields: ReadonlyArray<string> }> | undefined
-  readonly indexes?:
-    | ReadonlyArray<{
-        readonly name: string
-        readonly fields: ReadonlyArray<string>
-        readonly unique?: boolean | undefined
-      }>
+  readonly unique?:
+    | ReadonlyArray<{ readonly fields: ReadonlyArray<string>; readonly name?: string | undefined }>
     | undefined
   readonly views?: ReadonlyArray<ViewLike> | undefined
+  readonly rowLevelPermissions?: unknown
 }
 
 /** The slice of a view these checks read: the fields it groups and sorts on. */
@@ -87,17 +84,11 @@ export const validateWriteOnlyFields = (table: TableLike): ValidationError | und
       path: ['fields', String(ownOption.index), ownOption.option],
     }
   }
-  const uniqueEntry = [
-    ...(table.unique ?? []).map((entry, position) => ({
+  const uniqueEntry = (table.unique ?? [])
+    .map((entry, position) => ({
       fields: entry.fields,
       path: ['unique', String(position)],
-    })),
-    ...(table.indexes ?? []).flatMap((index, position) =>
-      index.unique === true
-        ? [{ fields: index.fields, path: ['indexes', String(position), 'unique'] }]
-        : []
-    ),
-  ]
+    }))
     .map((entry) => ({ ...entry, field: entry.fields.find((name) => writeOnly.includes(name)) }))
     .find((entry) => entry.field !== undefined)
   if (uniqueEntry?.field !== undefined) {
@@ -111,7 +102,7 @@ export const validateWriteOnlyFields = (table: TableLike): ValidationError | und
   const reader = table.fields
     .map((field, index) => ({ field, index }))
     .flatMap(({ field, index }) => {
-      const read = sameTableReads(field).find((name) => writeOnly.includes(name))
+      const read = sameTableReads(table, field).find((name) => writeOnly.includes(name))
       return read === undefined
         ? []
         : [{ field: field.name, index, read, option: readingOption(field) }]
@@ -158,11 +149,16 @@ const viewOrderingError = (
 const readingOption = (field: FieldLike): string =>
   field.type === 'formula' ? 'formula' : 'sourceFields'
 
-/** The fields of its own table one field reads: a formula's references, an AI field's sources. */
-const sameTableReads = (field: FieldLike): readonly string[] => {
-  const expression = optionOf(field, 'formula')
+/**
+ * The fields of its own table one field reads: a formula's read set, every
+ * name it holds in any spelling, directly or through another formula
+ * ({@link formulaInputsOf}); an AI field's sources.
+ */
+const sameTableReads = (table: TableLike, field: FieldLike): readonly string[] => {
   if (field.type === 'formula') {
-    return typeof expression === 'string' ? extractFieldReferences(expression) : []
+    return table.fields
+      .map((candidate) => candidate.name)
+      .filter((name) => formulaInputsOf(table, field.name).has(name))
   }
   const sources = optionOf(field, 'sourceFields')
   return Array.isArray(sources)
@@ -233,3 +229,82 @@ export const validateWriteOnlyReads = (tables: readonly TableLike[]): string | u
     ? undefined
     : `Field "${found.at}" cannot read writeOnly field "${found.read}": a lookup, a rollup or a relationship label would show a value no one may read`
 }
+
+/**
+ * Every string a config node names under a `field` key, at any depth: a view's
+ * filters, sorts, groups and aggregations, a row rule's predicates. Only the
+ * column a dotted path starts from is kept (`owner.team` names `owner`).
+ */
+export const fieldsNamedIn = (node: unknown, depth = 0): readonly string[] => {
+  if (depth > 16 || node === null || typeof node !== 'object') return []
+  if (Array.isArray(node)) return node.flatMap((item) => fieldsNamedIn(item, depth + 1))
+  return Object.entries(node).flatMap(([key, value]) =>
+    key === 'field' && typeof value === 'string'
+      ? [value.split('.')[0] ?? value]
+      : fieldsNamedIn(value, depth + 1)
+  )
+}
+
+/** The refusal of `encrypted` on `field` of `table` because of `cause`, naming the field. */
+export const encryptedRefusal = (table: string, field: string, cause: string): string =>
+  `Field "${table}.${field}": encrypted ${cause}`
+
+/** Why `field`, declaring `encrypted`, cannot be stored encrypted, judged on the field alone. */
+const ownEncryptionProblem = (field: FieldLike): string | undefined => {
+  if (!declaresWriteOnly(field)) return 'requires writeOnly: true'
+  if (field.type !== 'long-text') return 'is accepted only on a long-text field'
+  if (optionOf(field, 'default') !== undefined) {
+    return 'cannot be combined with default: a stored envelope is never the default'
+  }
+  if (optionOf(field, 'unique') === true) return 'cannot be combined with unique'
+  return undefined
+}
+
+/**
+ * Why `name`, an encrypted field of `table`, cannot be stored encrypted because
+ * of what the rest of the table says about it: a unique entry naming it, a view
+ * filtering, sorting or grouping on it, a row-level rule reading it. Each would
+ * compare ciphertext, which is random per write.
+ */
+const tableEncryptionProblem = (table: TableLike, name: string): string | undefined => {
+  const unique = (table.unique ?? []).some((entry) => entry.fields.includes(name))
+  if (unique) return 'cannot be combined with a unique entry naming the field'
+  const view = (table.views ?? []).find((candidate) => fieldsNamedIn(candidate).includes(name))
+  if (view !== undefined) {
+    return `cannot be filtered, sorted or grouped by view "${String(view.id)}": it would compare ciphertext`
+  }
+  if (fieldsNamedIn(table.rowLevelPermissions).includes(name)) {
+    return 'cannot be read by a row-level rule: it would compare ciphertext'
+  }
+  return undefined
+}
+
+/**
+ * Every refusal of `encrypted` ([internal ref] D1) a table can judge on its own: on a
+ * field that is not write-only `long-text`, with a `default`, `unique` or
+ * `indexed`, or named by an index, a view filter, sort or group, or a row-level
+ * rule. Each message names the table, the field and `encrypted`.
+ */
+export const encryptedFieldTableRefusals = (table: TableLike): readonly string[] =>
+  table.fields
+    .filter((field) => declaredEncryption(field) !== undefined)
+    .flatMap((field) => {
+      const problem = ownEncryptionProblem(field) ?? tableEncryptionProblem(table, field.name)
+      return problem === undefined ? [] : [encryptedRefusal(table.name, field.name, problem)]
+    })
+
+/**
+ * The hint for `encrypted` written on a field type that does not take it: the
+ * decoder refuses the key by name, and this names the field and where the key
+ * belongs ([internal ref] D1, long-text only: a single-line text column holds 255
+ * characters, too few for an envelope).
+ */
+export const encryptedKeyHint = (
+  path: string,
+  discriminant: string | undefined,
+  key: string,
+  node?: { readonly name?: string | undefined }
+): string | undefined =>
+  key === 'encrypted' && discriminant !== undefined && /\.fields\[\d+\]$/.test(path)
+    ? `Field "${node?.name ?? path}": encrypted is accepted only on a write-only long-text field, not on ${discriminant}`
+    : undefined

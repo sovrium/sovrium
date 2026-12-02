@@ -24,15 +24,38 @@
 
 import { readFileSync } from 'node:fs'
 import { Data, Effect, Schema } from 'effect'
+import { ImportSourceToolSchema } from '@/domain/models/import/import-source'
 import { embeddedTemplateRootFile } from '@/infrastructure/assets/embedded-static-assets'
+import type { ImportSourceTool } from '@/domain/models/import/import-source'
 
-/** One catalogue entry: every field required except `headless`. */
+/**
+ * The skeleton a template is generated from. `none` is a template with a tree
+ * of its own; the hand-written starter declares no archetype at all.
+ */
+export const TEMPLATE_ARCHETYPES = ['tables-base', 'automations', 'forms', 'none'] as const
+
+/**
+ * One catalogue entry. Required: `name`, `description`, `category`, `topics`.
+ * Optional:
+ *
+ * - `headless` — an API or MCP template, with no `public/` (see
+ *   {@link isHeadlessEntry}).
+ * - `archetype` — the skeleton the template is generated from.
+ * - `importFrom` — the `sovrium import` tools whose data this template is the
+ *   landing place for; `sovrium init <dir> --from <tool>:…` picks the template
+ *   whose list holds the tool ({@link templateForImportTool}).
+ * - `replaces` — retired template names that now resolve to this one, each
+ *   for one minor version after its retirement.
+ */
 const TemplateCatalogEntrySchema = Schema.Struct({
   name: Schema.NonEmptyString,
   description: Schema.NonEmptyString,
   category: Schema.NonEmptyString,
   topics: Schema.NonEmptyArray(Schema.String),
   headless: Schema.optionalKey(Schema.Boolean),
+  archetype: Schema.optionalKey(Schema.Literals(TEMPLATE_ARCHETYPES)),
+  importFrom: Schema.optionalKey(Schema.Array(ImportSourceToolSchema)),
+  replaces: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
 })
 
 /** The catalogue: template slug → entry, in gallery order. */
@@ -62,6 +85,17 @@ const CATALOG_KEY = 'catalog.json'
 export const isHeadlessEntry = (
   entry: Pick<TemplateCatalogEntry, 'headless'> & { readonly topics: readonly string[] }
 ): boolean => entry.headless ?? entry.topics.includes('headless')
+
+/**
+ * The template an import from `tool` lands in: the first catalogue entry, in
+ * gallery order, whose `importFrom` holds the tool. `undefined` when no
+ * template declares it, so the caller can say so instead of guessing.
+ */
+export const templateForImportTool = (
+  catalog: TemplateCatalog,
+  tool: ImportSourceTool
+): string | undefined =>
+  Object.entries(catalog).find(([, entry]) => entry.importFrom?.includes(tool) === true)?.[0]
 
 /**
  * Decode catalogue text. Pure: the reader below and the unit tests share it.

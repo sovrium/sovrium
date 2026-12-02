@@ -23,8 +23,8 @@
  *
  * ─── ONE READ, NOT TWO ─────────────────────────────────────────────────────
  *
- * A graph needs `nodes` AND `edges`, and `systemRowsFetcher` answers with one
- * flat `body[rowsKey]`. So this pass spends `systemRecordFetcher` with NO record
+ * A graph needs `nodes` AND `edges`, and `fetchSystemRows` answers with one
+ * flat `body[rowsKey]`. So this pass spends `fetchSystemRecord` with NO record
  * key, which returns the whole response ENVELOPE as one record — the sibling
  * reader in the same module, against the same borrowed identity.
  *
@@ -62,7 +62,7 @@
  * `component.dataSource`, finds no `table`, and answers with a
  * `table "undefined" not found` banner over the drawing just made.
  *
- * @see src/infrastructure/egress/system-rows-fetcher.ts — the borrowed identity
+ * @see src/presentation/api/runtime/page-endpoint-readers.ts — the page's own reader
  * @see ./graph-projection.ts — the drawing this attaches
  */
 
@@ -80,9 +80,9 @@ import {
   type TablesEnvelopeReader,
 } from '@/presentation/render/resolve/graph-tables-envelope'
 import { type GraphView } from '@/presentation/render/resolve/graph-view'
+import type { ReadEndpointRecord } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
-import type { SystemRecordFetcher } from '@/presentation/render/resolve/page-system-record-binding'
 
 /** The render-time field this pass attaches, read by `islandGraphComponent`. */
 export interface GraphResolvedComponent {
@@ -151,7 +151,7 @@ const collectUrls = (node: unknown): readonly string[] => {
 const readEnvelopes = async (
   urls: readonly string[],
   readers: {
-    readonly fetchSystemRecord: SystemRecordFetcher | undefined
+    readonly fetchSystemRecord: ReadEndpointRecord | undefined
     readonly readTables: TablesEnvelopeReader | undefined
   }
 ): Promise<Envelopes> =>
@@ -239,7 +239,7 @@ const mapNode = (
  */
 export async function resolveGraphs(
   page: Page,
-  fetchSystemRecord: SystemRecordFetcher | undefined,
+  fetchSystemRecord: ReadEndpointRecord | undefined,
   localize?: (component: Component) => Component,
   readTables?: TablesEnvelopeReader
 ): Promise<Page> {

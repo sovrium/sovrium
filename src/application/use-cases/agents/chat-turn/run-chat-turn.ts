@@ -315,6 +315,8 @@ const answerChatTurn = Effect.fn('agents.chat.answer-turn')(function* <
   const known = yield* foldTurnKnowledge(turn, steps)
   const spec = yield* steps.buildSpec(known.turn, { history, carried, stream: false })
   const result = yield* runAgentTurnToEnd(spec)
+  // A later call the agent's day refused is answered as a first one would be.
+  if (result.refused !== undefined) return yield* result.refused
   return yield* settleAnsweredTurn(turn, known, result)
 })
 

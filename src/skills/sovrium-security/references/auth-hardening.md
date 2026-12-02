@@ -12,7 +12,7 @@
 - Account deletion
 - Checks against your own running app
 
-Manual: `sovrium docs auth/auth-overview`, `sovrium docs auth/auth-strategies`, `sovrium docs auth/auth-email-password`, `sovrium docs auth/auth-registration`, `sovrium docs auth/auth-two-factor`, `sovrium docs auth/auth-passkeys`, `sovrium docs auth/auth-sso`, `sovrium docs auth-accounts/auth-sessions`, `sovrium docs auth-accounts/api-keys`. Every option: `auth-options.generated.md`.
+Manual: `sovrium docs auth/auth-overview`, `sovrium docs auth/auth-strategies`, `sovrium docs auth/auth-email-password`, `sovrium docs auth/auth-registration`, `sovrium docs auth/auth-email-domains`, `sovrium docs auth/auth-two-factor`, `sovrium docs auth/auth-passkeys`, `sovrium docs auth/auth-sso`, `sovrium docs auth-accounts/auth-sessions`, `sovrium docs auth-accounts/api-keys`. Every option: `auth-options.generated.md`.
 
 ## Who may create an account
 
@@ -39,7 +39,7 @@ It needs SMTP. With no SMTP configured, the app boots with email disabled, the m
 
 ## Passwords and brute force
 
-- `minPasswordLength` defaults to 8 and accepts 6 to 128; `maxPasswordLength` defaults to 128. Raise the minimum (12 or more is a sound floor). There is no composition rule (upper, lower, digit) to turn on; length is the lever.
+- `minPasswordLength` defaults to 8 and accepts 8 to 128; every password is capped at 128 characters. Raise the minimum (12 or more is a sound floor). There is no composition rule (upper, lower, digit) to turn on; length is the lever.
 - There is **no per-account lockout** after failed passwords. What exists: per-address limits on sign-in and sign-up, on password-reset requests and on every route that mails an address; a lockout on failed two-factor codes. If you need an account lockout, put it at the ingress.
 - Magic links and email one-time codes send a sign-in to whoever controls the mailbox. Enable them only when the audience needs passwordless sign-in.
 

@@ -38,7 +38,7 @@ export const FORM_RUNTIME_RECORD_WRITTEN_SCRIPT = `
   // a #fragment), so the toast is shown once more as that page loads.
   function redirectsOnThisSite(response) {
     if (onSuccess.type !== 'redirect') return false
-    var url = interpolate(onSuccess.url || '/', response, true)
+    var url = successAddress(onSuccess.url || '/', interpolate(onSuccess.url || '/', response, true))
     var target = new URL(url, window.location.href)
     return target.origin === window.location.origin && (leavesPage(url) || !target.hash)
   }

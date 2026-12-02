@@ -42,11 +42,9 @@ import { fileURLToPath } from 'node:url'
 import { printableUrl } from '@/cli/commands/init/from-url-provenance'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { contentDispositionFileName } from '@/domain/kernel/format/content-disposition'
+import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
 import { fetchFollowingRedirects } from '@/infrastructure/egress/follow-redirects'
-import {
-  isPrivateOutboundHost,
-  validateOutboundUrl,
-} from '@/infrastructure/egress/validate-outbound-url'
+import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { isPrivateOutboundOptIn } from '@/infrastructure/process/security-posture'
 
 /** The compressed cap: about ten times the largest starter, four times under a host's stored cap. */

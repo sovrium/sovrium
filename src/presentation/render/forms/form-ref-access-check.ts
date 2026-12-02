@@ -23,7 +23,11 @@
  * decision is made.
  */
 
-import { evaluateFormAccess, toFormAccessSession } from '@/domain/models/app/forms/form-access-flow'
+import {
+  evaluateFormDoor,
+  placementGateOf,
+  toFormAccessSession,
+} from '@/domain/models/app/forms/form-access-flow'
 import { readEmbeddedFormRef } from '@/domain/models/app/pages/embedded-form-ref'
 import { collectFromComponentTree } from '@/presentation/render/resolve/component-walker'
 import { isComponentHiddenForSession } from '@/presentation/render/resolve/visibility-filter'
@@ -76,7 +80,9 @@ export function evaluateEmbeddedFormRefsAccess(
   const anyDenied = refs.some((ref) => {
     const form = app.forms?.find((f) => f.name === ref)
     if (form === undefined) return false
-    const decision = evaluateFormAccess(form.access?.require, formSession)
+    // Email domains do not hide the page: the page draws, and the form is left
+    // out of it for an account outside them (`expandFormRefs`).
+    const decision = evaluateFormDoor(placementGateOf(form.access), formSession)
     return decision.kind !== 'allow'
   })
   return anyDenied ? 'denied' : 'allow'

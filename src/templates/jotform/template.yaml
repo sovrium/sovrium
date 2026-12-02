@@ -1,0 +1,236 @@
+title: 'Brightwell Clinic'
+tagline: |
+  A patient intake in four steps, the queue that reviews it, the visits it books, and the forms a practice runs around it.
+intro: |
+  Brightwell Clinic: a physiotherapy and sports-medicine practice taking new patients online.
+  A public intake asks four steps of questions, shows the pain scale only for a physiotherapy or
+  sports visit, skips the medical history for a returning patient, takes a photo of the
+  insurance card, the emergency contacts and an optional signature. Behind a sign-in, the team
+  reviews each intake in a shared inbox, approves or declines it, and the first visit is booked
+  and the consent sent for signature. Around it: a booking form, a call-back form for the front
+  desk, a referral form for partner doctors, seasonal sports clinics, and the staff's own forms.
+audience: >-
+  A small practice that takes requests from people outside it: the practitioners who review
+  intakes and book visits, the front desk who reads the visits and calls people back, and the
+  admin who runs the practice.
+glance:
+  - |-
+    **Tables** (10): patient_intake_responses, appointments, emergency_contacts, tasks,
+    assignments, team_members, quick_intake_responses, sports_clinic_signups, incident_reports,
+    room_checks
+  - |-
+    **Pages** (21): summary (`/`), to review (`/review`), all intakes (`/patient_intake_responses`),
+    one intake (`/intakes/<id>`), board (`/board`), physiotherapy (`/physiotherapy`), appointments
+    (`/appointments`), calendar (`/appointments/calendar`), call-backs (`/call-backs`), room check
+    (`/room-check`), follow-ups (`/follow-ups`), forms (`/all-forms`), usage (`/usage`), assistant
+    (`/assistant`), account (`/account`), ask the front desk (`/ask`), privacy (`/privacy`),
+    sign-in, two-step, and the two signing pages
+  - |-
+    **Forms** (9): patient-intake (public, four steps), quick-intake (public, one question per
+    screen), book-a-visit (public, 45-minute visits), gp-referral (behind a password),
+    winter-sports-2026 (closed), summer-sports-2027 (opens 1 May 2027), follow-up (draft),
+    incident-report (staff), room-safety-check (practitioners)
+  - |-
+    **Automations** (14): flag-urgent-intakes, notify-the-clinic, save-the-intake,
+    post-the-intake, decide-urgent-intakes, welcome-approved-patient, tell-the-manager,
+    reply-to-patient, name-the-visit, remind-visit, visit-summary, stamp-room-check,
+    sync-team-groups, send-privacy-notice
+  - '**Agents** (2): intake-assistant (the team, `/assistant`), front-desk (anyone, `/ask`)'
+  - '**Signing flows** (2): treatment-consent (patients), privacy-notice (new staff), each signed from an emailed link'
+  - '**Buckets** (1): intake-files, for insurance cards, signatures and PDFs'
+  - '**Singletons**: auth, design, languages'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://clinic.brightwell.example`, and point that domain at the server. The links in the
+        emails are built on it.
+      - **Health data**: the intakes hold health answers. The clinical columns (symptoms, pain,
+        medication, allergies, goals, the review note and the intake PDF) are read by the admin and
+        the practitioners only; the front desk is answered the intakes without them, everywhere.
+        The patient's copy mailed to the address she typed holds only the choices she made, never
+        what she wrote. Read the rules in `config/tables/patient-intake-responses.yaml` before you
+        add a column, and add your own retention to the tables if your country requires one.
+      - **The intake on the clinic's website**: the intake opts in to being framed (`embed.enabled`
+        in `config/forms/patient-intake.yaml`); list the sites allowed to show it in
+        `SOVRIUM_FORM_EMBED_ORIGINS`. Then add the launcher to a page of that site:
+        `<script src="https://clinic.brightwell.example/forms/embed.js" defer></script>` and a
+        button `<button data-sovrium-form="patient-intake" data-sovrium-mode="popup">Start your intake</button>`.
+        For a tab on the side of every page, write
+        `<button data-sovrium-form="patient-intake" data-sovrium-mode="side-tab" data-sovrium-label="Book your first visit"></button>`.
+        A form that does not opt in, such as the referral form, is never framed.
+      - **Share the intake**: the Summary's "Share the intake" gives its QR code for the waiting
+        room (`/forms/patient-intake/qr.svg`), an email invitation and a social post.
+      - **The call-back form's tracker**: the Google Analytics id in
+        `config/forms/quick-intake.yaml` is an example: put your own, or delete the `analytics`
+        block there and the `consent` block in `app.yaml` together. A tracker id is written in the
+        form, not read from the environment, and the cookie notice cannot be limited to one page:
+        while `consent` is declared, its notice shows once on every page of the app until it is
+        answered. The intake itself carries no tracker. `/privacy` says what loads and when; adapt
+        it to your practice.
+      - **Partner doctors**: set `BRIGHTWELL_GP_PASSWORD` and share it with the practices you work
+        with; `/forms/gp-referral` stays locked while it is unset.
+      - **The practitioners' calendar**: put its secret iCal address in
+        `BRIGHTWELL_PRACTITIONER_CALENDAR`, and the booking form stops offering the times it shows
+        as busy. The team's pages and the reminder mail show times in UTC, which is London time in
+        winter and one hour behind it in summer; the booking form shows each patient her own time.
+      - **The staff directory**: each person's row in the Team table (`team_members`, edited in the
+        console) gives the incident report her name, and a row in the Physiotherapy team puts her
+        account in the `physiotherapy` group, which opens `/physiotherapy`. Attach the clinic's
+        privacy notice PDF to a new person's row and she is emailed a link to sign it.
+      - **The monthly room check**: an admin adds a row per practitioner to the assignments table
+        (in the console) for each month's check; `/follow-ups` shows who has answered.
+      - **A second clinic app**: copy `config/forms/patient-intake.yaml` and
+        `config/tables/patient-intake-responses.yaml` into it to start from this intake; the
+        toolbar above its list comes from the catalogue,
+        `sovrium library add block/data-table-toolbar --set table=patient_intake_responses`.
+        `sovrium templates` lists the other form templates, and
+        `sovrium init --template <slug> <dir>` starts a new app from one.
+      - **The clinic's paper forms**: a consent form you hold as a fillable PDF becomes an online
+        form with `sovrium import ./treatment-consent.pdf --config app.yaml --write`; a scanned
+        one, with no fillable field, is read by an AI provider (`AI_PROVIDER`).
+      - **Checking the forms**: `sovrium advise app.yaml` reads the forms and the pages as they are
+        written and lists anything worth changing; run it after each change to a form.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new question
+  is a column in `config/tables/patient-intake-responses.yaml` and a field in a step of
+  `config/forms/patient-intake.yaml`, with its words in `config/languages.yaml`; a rule on it is a
+  `visibleWhen`, `requiredWhen` or `enabledWhen` on the field, or a `goToWhen` on its step. Decide
+  who reads a new column before you add it: a clinical answer takes the same field rule as the
+  others.
+whatsInside: |
+  An open alternative to Jotform for a small practice: the intakes, the cards and the signatures
+  live in your own database and bucket, and the forms, their rules and the review queue are files
+  you can read.
+
+  - **A public intake** at `/forms/patient-intake`, in English and French (`?lang=fr`): four
+    steps with Previous and Next, the clinic's logo, no account needed. The pain scale shows and is
+    required only for a physiotherapy or sports visit, the symptoms open once a reason is picked,
+    a returning patient skips the health questions, the phone is asked as +44 ## #### ####, the
+    insurance card is uploaded, the emergency contacts are a list as long as needed, and the
+    patient may sign. `?referral=` and `?reason=` on the link are kept. Save and continue later,
+    one intake per browser, a thank-you that names the patient and welcomes back a returning one.
+  - **More forms**: a one-question-per-screen call-back form; a booking of 45-minute visits in the
+    practitioners' free hours; a referral form for partner doctors behind a password; last
+    winter's sports clinic, closed, and next summer's, opening on 1 May 2027 with forty places; a
+    follow-up questionnaire still in draft; a staff incident report filled from the account; a
+    monthly room check assigned to the practitioners.
+  - **After an intake**: the clinic and, for a sports injury, the sports desk are emailed; the
+    intake is filed as a PDF and the patient gets a copy; an urgent one is flagged and both
+    practitioners are asked to approve it, by email or in the app, within 48 hours with reminders.
+    An approval sends the consent for signature and books the first visit beside it, gives the
+    practitioner a task, and the practice manager hears of every decision.
+  - **The team's side**: a summary to print as a PDF or share by link, with the intake's QR code;
+    the review queue; every intake in a shared inbox, unread until opened, with coloured tags,
+    views, comments with mentions, a reply by email and a page of its own to print; a board by
+    status; the appointments as a list and a weekly calendar, with a reminder the day before and a
+    visit summary once attended; the call-back list; the room checks and incident reports; every
+    form with its count; the weekly use; an assistant over the intakes once an AI provider is set.
+  - **Access**: practitioners read and decide, the front desk reads who the patients are and when
+    they come, never their clinical answers, and only the admin deletes. On the Account page each
+    person turns on two-step sign-in and makes her own API key; single sign-on once your identity
+    provider is set. A public page answers visitors' questions about the clinic, reading no
+    patient data.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates four accounts, twelve intakes, ten appointments, three
+  call-back requests and the practice's staff directory, with the visits dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. In a private window, open `/forms/patient-intake?referral=GP-REF&reason=Physiotherapy`,
+     upload any image as the card, give a pain level, add an emergency contact, and send.
+  2. Sign in as **ines.marchetti@brightwell.example** (admin) or
+     **tomas.berg@brightwell.example** (practitioner), with the password you chose, and open
+     **All intakes**: your intake is there, unread, with its PDF.
+  3. Open **Felix Brandt**, a seeded intake that carries the sample consent PDF, and choose
+     Approve. With no `SMTP_HOST` set, the signing link is printed in the server log: open it,
+     type the name, and sign. His first visit is booked on the **Calendar**.
+  4. Sign in as **noor.haddad@brightwell.example** (front desk): the appointments, the call-backs
+     and the patients, without their clinical answers.
+env:
+  - name: 'BASE_URL'
+    section: 'Your domain'
+    description: |-
+      The address people reach the app at. The links in the emails are built on it. Unset, they
+      point at http://localhost:3000.
+    example: 'https://clinic.brightwell.example'
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to show the intake in a frame, a popup or a side tab, separated by spaces.
+      Unset, no site may frame it.
+    example: 'https://www.brightwell.example'
+  - name: 'BRIGHTWELL_GP_PASSWORD'
+    section: 'Partner doctors'
+    description: |-
+      The password /forms/gp-referral asks for. Share it with the practices you work with; a new
+      value locks everyone out until they type it. Unset, the form stays locked.
+    example: '<a password you give to partner doctors>'
+  - name: 'BRIGHTWELL_PRACTITIONER_CALENDAR'
+    section: 'Booking'
+    description: |-
+      The secret iCal address of the practitioners' calendar. The booking form hides the times it
+      shows as busy. Unset, a placeholder is read and every weekly hour is offered.
+    example: 'https://calendar.example/ical/brightwell-practitioners/private-0000000000/basic.ics'
+  - name: 'CLINIC_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      The address each new intake is posted to as JSON (who the patient is and why she comes,
+      never the clinical answers), such as your patient-management system's import. Unset,
+      nothing is sent. An address on your own network must also be listed in
+      SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'https://hooks.brightwell.example/intakes'
+  - name: 'BRIGHTWELL_SSO_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML. With it, and the
+      addresses in config/auth.yaml, the sign-in page offers Sign in with SSO. Unset, sign-in is
+      by email only.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'SOVRIUM_AGENT_EMBED_ORIGINS'
+    section: 'AI'
+    description: |-
+      The sites allowed to show the front desk's chat widget besides this app, separated by
+      commas. Unset, only this app's own /ask page shows it. Set it to your clinic's website
+      to offer the same chat there.
+    example: 'https://www.brightwell.example'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider behind the intake assistant (/assistant) and the front desk's chat (/ask):
+      ollama for a model on your own machine, or a hosted one with its key. What a visitor types
+      on /ask is sent to it. Unset, both pages say no assistant is available.
+    example: 'ollama'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, four accounts, twelve patient intakes, ten appointments, three call-back requests and the staff directory, with visits dated relative to the day you seed'
+migrate:
+  tool: Jotform
+  fetch: 'jotform:[eu/|hipaa/]<formId>'
+  tokenEnv: JOTFORM_API_KEY
+  steps:
+    - 'Create an API key with read access in your account settings, then `export JOTFORM_API_KEY=…`'
+    - "`sovrium import fetch jotform:<formId> --out .sovrium-imports/jotform` (the number at the end of the form's link; an EU account writes `jotform:eu/<formId>`, a HIPAA account `jotform:hipaa/<formId>`) downloads the form, its submissions and their files"
+    - '`sovrium import .sovrium-imports/jotform --config app.yaml` shows what would change, conditions included as TODOs; add `--write --apply` to add the form and its responses table and load the submissions'
+    - 'Or start from nothing: `sovrium init <dir> --from jotform:<formId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    The form answers at `/forms/<name>` and its submissions land in a table named after it,
+    `<form>_responses`. Questions, page breaks (as steps), hidden fields, the thank-you page and
+    uploaded files are carried across; a full name or an address is kept as one text. Conditions
+    are reported, not converted: each one, whether it shows a field, skips to a page or
+    calculates a value, is a TODO quoting its terms, to rewrite as a `visibleWhen`, a step's
+    `goToWhen` or a `calculation`, the way this app's intake writes its own. A calculated field
+    keeps the values it computed as a column. Widgets are kept as text and reported, and
+    approvals are not imported: add a status column and a review page like this app's.

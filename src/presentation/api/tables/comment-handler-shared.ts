@@ -9,10 +9,13 @@ import { Effect } from 'effect'
 import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
+import { declaresCommentReaders } from '@/domain/models/app/tables/comment-readers-service'
+import { admitsCommentRead } from '@/domain/models/app/tables/comment-rights-service'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { checkRecordReadGate } from './record-read-gate'
+import { shareGrants } from './record-share-grant'
 import { resolveAccessRolesFor } from './row-level-guard'
 import type { UpdateCommentRequest } from '@/domain/models/api/tables/comments'
 import type { App } from '@/domain/models/app'
@@ -41,6 +44,36 @@ export const callerRolesOnTable = (c: Context, table: NonNullable<App['tables']>
 }
 
 /**
+ * Gate a comment route on one record: the record's own read gate
+ * (`checkRecordReadGate`), then the table's comment readers
+ * (`permissions.readComments`, `hasReadCommentsPermissionForRoles`). A reader of the record
+ * outside them is answered exactly as for a record that does not exist, body
+ * for body (S1). A live share's comment grant on this record opens its thread,
+ * as it opens the record's read gate.
+ *
+ * Every comment route asks this one gate — the thread, one comment, a post, an
+ * edit, a delete, the mark read, the mention picker — and so does a live
+ * connection following the record's comment changes.
+ *
+ * Returns the refusal, or `undefined` when the caller may proceed.
+ */
+export const checkCommentReadGate = (
+  c: Context,
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  recordId: string
+) =>
+  Effect.gen(function* () {
+    const refused = yield* checkRecordReadGate(c, app, table, recordId)
+    if (refused) return refused
+    if (!declaresCommentReaders(table, app)) return undefined
+    if (shareGrants(c, { tableName: table.name, recordId }, 'comment')) return undefined
+    const roles = yield* callerRolesOnTable(c, table)
+    // The one read rule a page's thread is drawn by too (`comment-rights-service`).
+    return admitsCommentRead(table, roles, app) ? undefined : notFoundResponse(c)
+  })
+
+/**
  * Resolve the bound table for a comment read and enforce the records route's
  * own read gate on it. Returns the table on success, or the uniform 404 (S1
  * anti-enumeration — "not found" and "read denied" collapse to one response).
@@ -51,6 +84,8 @@ export const callerRolesOnTable = (c: Context, table: NonNullable<App['tables']>
 export const resolveTableForListing = (c: Context, app: App, tableId: string) => {
   const table = findTableByIdOrName(app.tables, tableId)
   if (!table) return Effect.succeed(notFoundResponse(c))
+  const recordId = c.req.param('recordId') ?? ''
+  if (shareGrants(c, { tableName: table.name, recordId }, 'comment')) return Effect.succeed(table)
   return Effect.map(callerRolesOnTable(c, table), (roles) =>
     hasReadPermissionForRoles(table, roles, app) ? table : notFoundResponse(c)
   )
@@ -78,7 +113,7 @@ export const resolveGatedComment = (c: Context, app: App) =>
     const recordId = c.req.param('recordId')!
     const table = findTableByIdOrName(app.tables, tableId)
     if (!table) return notFoundResponse(c)
-    const gateError = yield* checkRecordReadGate(c, app, table, recordId)
+    const gateError = yield* checkCommentReadGate(c, app, table, recordId)
     if (gateError) return gateError
     const target: GatedCommentTarget = {
       table,

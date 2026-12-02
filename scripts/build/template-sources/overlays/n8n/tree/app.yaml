@@ -1,0 +1,162 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A small design studio's lead desk, wired together by its workflows: each
+# lead the website's contact form POSTs, or the enquiry form takes, is scored
+# by a code step, qualified or nurtured by a two-way condition, handed to a
+# team by a three-way switch, and turned into one scoping task per service it
+# asks for; a large project waits for the owner's go; a qualified lead nobody
+# has claimed fifteen minutes later is chased and sent to the CRM; booked
+# calls are read from the booking page; a won client gets a project folder on
+# the studio's file server; the owner gets the week by email; and a run that
+# fails is written down where the team reads it. Every run is kept in the
+# app's own database, on the server you run it on.
+name: bramblewood
+displayName: Bramblewood
+version: 1.0.0
+description: >-
+  The lead desk of a small design studio: leads scored by a code step, split
+  by a two-way condition and a three-way switch, turned into tasks by a loop,
+  chased after a wait, failures caught by an error workflow, and every run
+  kept in your own database.
+
+# The variables the workflows read. Values never sit in this file: each one
+# is set in the environment, and .env.example lists them with a placeholder.
+# Every outside address is a placeholder to point at your own service; a
+# workflow whose address is unset stops at its first step, as a success.
+env:
+  # The token the lead webhook requires. The app refuses to start without it,
+  # so the webhook is never open by accident.
+  - key: LEADS_WEBHOOK_TOKEN
+    description: Bearer token the contact form must send to the capture-lead webhook.
+    required: true
+  # The bot token of the team chat, read by the slack connection that
+  # failure-to-chat posts through. That workflow ships switched off.
+  - key: SLACK_BOT_TOKEN
+    description: The chat bot token failure-to-chat posts the failed runs with.
+    required: false
+  # The company-data API capture-lead asks about each lead's company.
+  - key: ENRICHMENT_API_URL
+    description: The address capture-lead POSTs each lead's email and company to, answering its sector.
+    required: false
+  # The studio's CRM, which push-to-crm sends each qualified lead to.
+  - key: STUDIO_CRM_URL
+    description: The API root of the studio's CRM.
+    required: false
+  - key: STUDIO_CRM_TOKEN
+    description: The token the CRM gave you, sent as a bearer token.
+    required: false
+  # The booking page's feed of booked calls, read by poll-bookings.
+  - key: BOOKINGS_FEED_URL
+    description: The address of the booking page's feed of booked calls.
+    required: false
+  # The calendar each member connects, from the studio's Google Cloud project.
+  - key: GOOGLE_CALENDAR_CLIENT_ID
+    description: The OAuth client id of the calendar connection.
+    required: false
+  - key: GOOGLE_CALENDAR_CLIENT_SECRET
+    description: The OAuth client secret of the calendar connection.
+    required: false
+  # The studio's file server, where open-project-folders opens each won
+  # client's folder over SSH.
+  - key: STUDIO_FILES_HOST
+    description: The file server's host name.
+    required: false
+  - key: STUDIO_FILES_USER
+    description: The account open-project-folders signs in with.
+    required: false
+  - key: STUDIO_FILES_KEY
+    description: That account's private key (PEM).
+    required: false
+  - key: STUDIO_FILES_FINGERPRINT
+    description: The file server's host key fingerprint (SHA256:…).
+    required: false
+  # The company identity provider's signing certificate (PEM).
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the company account button.
+    required: false
+  # Read by the lead summary and the assistant. Unset, the app runs without
+  # AI: the summary stays empty and the assistant says what to set.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/leads.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/failures.yaml
+
+# Each workflow is a trigger and the steps after it, run on the server.
+# They are filed in two folders, as you would file them in any automation
+# tool: leads/ for the ones that move a lead along, housekeeping/ for the
+# ones that keep the books and the logs. A folder is only a place to find a
+# file: the app reads every workflow listed here, wherever it sits.
+automations:
+  - $ref: ./config/automations/leads/capture-lead.yaml
+  - $ref: ./config/automations/leads/claim-reminder.yaml
+  - $ref: ./config/automations/leads/rescore-lead.yaml
+  - $ref: ./config/automations/leads/qualify-lead.yaml
+  - $ref: ./config/automations/leads/complete-lead.yaml
+  - $ref: ./config/automations/leads/push-to-crm.yaml
+  - $ref: ./config/automations/leads/book-discovery-call.yaml
+  - $ref: ./config/automations/leads/poll-bookings.yaml
+  - $ref: ./config/automations/leads/open-project-folders.yaml
+  - $ref: ./config/automations/housekeeping/weekly-digest.yaml
+  - $ref: ./config/automations/housekeeping/log-failure.yaml
+  - $ref: ./config/automations/housekeeping/failure-to-chat.yaml
+
+# The enquiry form, for visitors who write in from the studio's own site.
+forms:
+  - $ref: ./config/forms/enquiry.yaml
+
+# The assistant on the Assistant page, which reads the leads and changes
+# nothing.
+agents:
+  - $ref: ./config/agents/lead-assistant.yaml
+
+# The services a workflow calls, each with the variable NAMES it reads. The
+# chat is installed from the library and never hand-edited; the studio's own
+# services are one file each under config/connections/.
+connections:
+  - $ref: ./library/connection/slack.yaml
+  - $ref: ./config/connections/studio-crm.yaml
+  - $ref: ./config/connections/google-calendar.yaml
+  - $ref: ./config/connections/studio-files.yaml
+
+# Listed in the order of the sidebar: the overview is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/workflows.yaml
+  - $ref: ./config/pages/runs.yaml
+  - $ref: ./config/pages/approvals.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/leads.yaml
+  - $ref: ./config/pages/leads-board.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/failures.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# The "Built with Sovrium" badge floats in the corner: the team's pages fill
+# the window beside a full-height sidebar, so a line after the content would
+# give the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/leads-toolbar.yaml
+  - $ref: ./library/block/tasks-toolbar.yaml
+  - $ref: ./library/block/failures-toolbar.yaml
+  # The second sign-in step, for an account with two-step sign-in on.
+  - $ref: ./library/block/auth-two-factor.yaml

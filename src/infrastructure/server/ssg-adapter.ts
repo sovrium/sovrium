@@ -9,6 +9,10 @@ import { join } from 'node:path'
 import { Effect, Data } from 'effect'
 import { toSSG } from 'hono/bun'
 import { defaultExtensionMap } from 'hono/ssg'
+import {
+  SELF_DISPATCH_ENV_KEY,
+  STATIC_BUILD_MARK,
+} from '@/application/ports/services/app-self-dispatch'
 import { islandFilesReachedBy } from '@/infrastructure/server/route-setup/island-assets'
 import type { HttpApp } from '@/application/ports/contracts/http-app'
 import type { Hono } from 'hono'
@@ -52,6 +56,17 @@ function registerPagePaths(app: Hono, pagePaths: readonly string[]): void {
 }
 
 /**
+ * The form runtime's route, `/assets/form-runtime-<8 hex>.js`. Its path is
+ * literal, so the crawl would write it into every build, a site with no form
+ * included; it is left out of the crawl and written only when a page names it
+ * (`writeReachedFormRuntime`).
+ */
+const FORM_RUNTIME_ROUTE = /^\/assets\/form-runtime-[0-9a-f]{8}\.js$/
+
+/** The runtime's file name as a page names it: in a `src`, or escaped in an island's props. */
+const FORM_RUNTIME_REFERENCE = /form-runtime-[0-9a-f]{8}\.js/g
+
+/**
  * Check if a route should be excluded from SSG
  *
  * A static build emits the pages the configuration declares, and the assets
@@ -77,6 +92,7 @@ function shouldExcludeRoute(pathname: string, declaredPages: ReadonlySet<string>
   }
 
   return (
+    FORM_RUNTIME_ROUTE.test(pathname) ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/__sovrium_dev/') ||
     pathname.startsWith('/test/')
@@ -115,6 +131,14 @@ function normalizeFilePath(file: string, outputDir: string): string {
   return normalizedFile
 }
 
+/** The generated HTML pages' text, which the reached-asset writers below read. */
+const readPages = (outputDir: string, files: readonly string[]): Promise<readonly string[]> =>
+  Promise.all(
+    files
+      .filter((file) => file.endsWith('.html'))
+      .map((file) => Bun.file(join(outputDir, file)).text())
+  )
+
 /**
  * Write the part of the island bundle the generated pages reach, each file as
  * the app serves it, under `assets/islands/`; the paths written, relative to
@@ -124,25 +148,74 @@ function normalizeFilePath(file: string, outputDir: string): string {
 async function writeReachedIslandFiles(
   app: Hono | Readonly<Hono>,
   outputDir: string,
-  pageFiles: readonly string[]
+  pages: readonly string[]
 ): Promise<readonly string[]> {
-  const pages = await Promise.all(
-    pageFiles
-      .filter((file) => file.endsWith('.html'))
-      .map((file) => Bun.file(join(outputDir, file)).text())
-  )
   const islands = await islandFilesReachedBy(app, pages)
+  return writeServedFiles(
+    app,
+    outputDir,
+    islands.map((island) => `assets/islands/${island}`)
+  )
+}
+
+/**
+ * Write the form runtime under `assets/` when a generated page names it, and
+ * only then: a site whose pages draw no form carries no copy of it.
+ */
+function writeReachedFormRuntime(
+  app: Hono | Readonly<Hono>,
+  outputDir: string,
+  pages: readonly string[]
+): Promise<readonly string[]> {
+  const names = new Set(pages.flatMap((page) => page.match(FORM_RUNTIME_REFERENCE) ?? []))
+  return writeServedFiles(
+    app,
+    outputDir,
+    [...names].map((name) => `assets/${name}`)
+  )
+}
+
+/** Write each file as the app serves it at `/<file>`; the files written, a refused one left out. */
+async function writeServedFiles(
+  app: Hono | Readonly<Hono>,
+  outputDir: string,
+  files: readonly string[]
+): Promise<readonly string[]> {
   const written = await Promise.all(
-    islands.map(async (island) => {
-      const response = await app.request(`/assets/islands/${island}`)
+    files.map(async (file) => {
+      const response = await app.request(`/${file}`)
       if (!response.ok) return []
-      const file = `assets/islands/${island}`
       await Bun.write(join(outputDir, file), await response.arrayBuffer())
       return [file]
     })
   )
   return written.flat()
 }
+
+/** `env` with the build's own in-process mark. */
+const marked = (env?: object) => ({ ...env, [SELF_DISPATCH_ENV_KEY]: STATIC_BUILD_MARK })
+
+/**
+ * `hono` as the build dispatches its pages: every request it answers carries
+ * the build's in-process mark on its `env` (`STATIC_BUILD_MARK`), which no
+ * header, query or body can claim, so the pages it writes are neither counted
+ * at the per-address ceiling nor spend a read budget, however many there are.
+ */
+export const asStaticBuild = <T extends Hono>(hono: T): T =>
+  Object.create(hono, {
+    fetch: {
+      value: (request: Request, env?: object, context?: Parameters<T['fetch']>[2]) =>
+        hono.fetch(request, marked(env), context),
+    },
+    request: {
+      value: (
+        input: Parameters<T['request']>[0],
+        init?: RequestInit,
+        env?: object,
+        context?: Parameters<T['request']>[3]
+      ) => hono.request(input, init, marked(env), context),
+    },
+  }) as T
 
 /**
  * Generate static site using Hono's SSG functionality
@@ -180,7 +253,7 @@ export const generateStaticSite = (
       const declaredPages = new Set(options.pagePaths ?? [])
 
       // Use Hono's toSSG to generate static files
-      const result = await toSSG(hono, {
+      const result = await toSSG(asStaticBuild(hono), {
         dir: outputDir,
         extensionMap: SSG_EXTENSION_MAP,
         beforeRequestHook: (req) => {
@@ -200,9 +273,11 @@ export const generateStaticSite = (
       const pageFiles = (result.files as readonly string[]).map((file) =>
         normalizeFilePath(file, outputDir)
       )
+      const pages = await readPages(outputDir, pageFiles)
       const normalizedFiles = [
         ...pageFiles,
-        ...(await writeReachedIslandFiles(hono, outputDir, pageFiles)),
+        ...(await writeReachedIslandFiles(hono, outputDir, pages)),
+        ...(await writeReachedFormRuntime(hono, outputDir, pages)),
       ]
 
       // Return output directory and generated files from toSSG

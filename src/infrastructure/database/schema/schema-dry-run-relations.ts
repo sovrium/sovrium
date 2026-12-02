@@ -17,9 +17,9 @@ import {
   type TableRenameStep,
 } from '../schema-migration/table-operations'
 import { getExistingTableNames, getExistingViews } from '../sql/sql-execution'
-import type { TableChange } from './schema-dry-run'
 import type { LiveCatalogue } from '../schema-migration/table-classification'
 import type { TransactionLike } from '../sql/sql-execution'
+import type { TableChange } from './schema-dry-run'
 import type { Table } from '@/domain/models/app/tables'
 import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
 

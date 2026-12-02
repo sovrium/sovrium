@@ -5,21 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_FLOOR } from './strategies/strategy'
 import type { Auth } from '@/domain/models/app/auth'
 
 /**
- * Default minimum password length when no `emailAndPassword` strategy
- * override is supplied. Mirrors the Better Auth default and the limits
- * accepted by `EmailAndPasswordStrategySchema.minPasswordLength`.
+ * The minimum password length when the `emailAndPassword` strategy does not
+ * set `minPasswordLength`: the floor every app keeps.
  */
-export const DEFAULT_PASSWORD_MIN_LENGTH = 8
-
-/**
- * Default maximum password length when no `emailAndPassword` strategy
- * override is supplied. Mirrors the Better Auth default and the limits
- * accepted by `EmailAndPasswordStrategySchema.maxPasswordLength`.
- */
-export const DEFAULT_PASSWORD_MAX_LENGTH = 128
+export const DEFAULT_PASSWORD_MIN_LENGTH = MIN_PASSWORD_FLOOR
 
 /**
  * Resolved password policy applied to all sign-in / sign-up / accept-invitation
@@ -33,26 +26,24 @@ export interface PasswordPolicy {
 /**
  * Resolve the password policy from an app's auth configuration.
  *
- * Returns the `minPasswordLength` / `maxPasswordLength` configured on the
- * `emailAndPassword` strategy when present, falling back to the documented
- * defaults (`8` / `128`) otherwise. Used as the single source of truth by:
+ * The minimum is the `minPasswordLength` configured on the `emailAndPassword`
+ * strategy, or 8, held within [{@link MIN_PASSWORD_FLOOR}, {@link MAX_PASSWORD_LENGTH}]
+ * (8 to 128) even when the value reaches here undecoded. The maximum is
+ * {@link MAX_PASSWORD_LENGTH} (128) on every app: no option moves it. Used as the single source of truth by:
  *
  *   - Better Auth `emailAndPassword` configuration (server-side enforcement)
  *   - The `acceptInvitation` use-case validator
  *   - The `accept-invitation` SSR page's inline client-side gate
+ *   - The admin create-user request hook and `sovrium admin reset-password`
  *
- * Safe to call with `undefined` — apps without an `auth` block fall back to
- * the defaults (matches current behaviour: defaults are 8/128).
+ * Safe to call with `undefined` — apps without an `auth` block get 8/128.
  */
 export const resolvePasswordPolicy = (authConfig?: Auth): PasswordPolicy => {
   const strategy = authConfig?.strategies?.find((s) => s.type === 'emailAndPassword')
-  const minLength =
+  const configured =
     strategy && 'minPasswordLength' in strategy && typeof strategy.minPasswordLength === 'number'
       ? strategy.minPasswordLength
       : DEFAULT_PASSWORD_MIN_LENGTH
-  const maxLength =
-    strategy && 'maxPasswordLength' in strategy && typeof strategy.maxPasswordLength === 'number'
-      ? strategy.maxPasswordLength
-      : DEFAULT_PASSWORD_MAX_LENGTH
-  return { minLength, maxLength }
+  const minLength = Math.min(Math.max(configured, MIN_PASSWORD_FLOOR), MAX_PASSWORD_LENGTH)
+  return { minLength, maxLength: MAX_PASSWORD_LENGTH }
 }

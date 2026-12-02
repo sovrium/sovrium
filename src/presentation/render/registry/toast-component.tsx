@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { goesWhereWritten } from '@/domain/kernel/url/action-address-pin'
 import { InlineScript } from '@/presentation/design/inline-script'
 import * as Renderers from '../elements'
 import { PLACED_TOAST_RUNTIME } from './placed-toast-runtime'
@@ -16,6 +17,10 @@ interface PlacedToastFields {
   readonly actionLabel?: string
   readonly actionUrl?: string
 }
+
+/** An address the action button may post to: one written, and one a request may be sent to. */
+const postsTo = (actionUrl: string | undefined): actionUrl is string =>
+  actionUrl !== undefined && goesWhereWritten(actionUrl)
 
 /**
  * `toast` placed in the page tree: shadcn/ui's Sonner toast drawn where it is
@@ -31,7 +36,7 @@ export const toastComponent: ComponentRenderer = ({
 }) => {
   const { toastVariant, duration, actionLabel, actionUrl } = (component ?? {}) as PlacedToastFields
   const action =
-    actionLabel !== undefined && actionUrl !== undefined ? (
+    actionLabel !== undefined && postsTo(actionUrl) ? (
       <button
         key="toast-action"
         type="button"

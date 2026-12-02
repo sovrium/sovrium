@@ -16,6 +16,7 @@
  */
 
 import { analyticsIsEnabled } from '@/domain/models/app/analytics/analytics-enabled'
+import { declaresFunctionEndpoint } from '@/domain/models/app/automations/trigger/webhook-function-validation'
 import {
   chainAdminRouteGuards,
   chainAdminRouteGuardsWithoutAuth,
@@ -30,6 +31,8 @@ import {
 } from '@/presentation/api/middleware/auth'
 import { applyDataApiCors } from '@/presentation/api/middleware/data-api-cors'
 import { chainMcpClientRouteGuards } from '@/presentation/api/middleware/mcp-client-guards'
+import { applyWriteContract } from '@/presentation/api/middleware/mutation-id'
+import { admitUnlockedVisitor } from '@/presentation/api/middleware/read-password-unlocks'
 import {
   applyActivityRateLimitMiddleware,
   applyRequestGuards,
@@ -37,7 +40,7 @@ import {
 } from '@/presentation/api/middleware/request-guards'
 import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
-import type { Hono } from 'hono'
+import type { Hono, MiddlewareHandler } from 'hono'
 
 /** The admin-only analytics reports: session (when auth exists), sign-in, then admin tier. */
 const ANALYTICS_ADMIN_REPORT_PATHS = [
@@ -73,6 +76,19 @@ const chainAnalyticsReportGuards = (
   return auth ? gated.use('/api/analytics/targets', authMiddleware(auth)) : gated
 }
 
+/**
+ * A visitor's turn with an agent embedded on another website
+ * (`POST /api/agents/<name>/embed/chat`, `agents/embed-routes.ts`) reads no
+ * session: whoever sends it is nobody, whatever cookie the browser holds.
+ */
+const EMBED_TURN_PATH = /^\/api\/agents\/[^/]+\/embed\/chat$/
+
+/** `handler`, skipped on an embedded agent's turn. */
+const unlessEmbedTurn =
+  (handler: MiddlewareHandler): MiddlewareHandler =>
+  async (c, next) =>
+    EMBED_TURN_PATH.test(c.req.path) ? next() : handler(c, next)
+
 export const applyApiAuthGuards = (
   honoWithHealth: Hono,
   app: App,
@@ -85,8 +101,10 @@ export const applyApiAuthGuards = (
   // enough that each per-route limit keeps refusing first. See api-ip-ceiling.ts.
   // The listed origins' CORS answer and cross-site guard lead the chain, so a
   // preflight is answered before any guard or session lookup. See data-api-cors.ts.
+  // The write contract leads every guard of a write route but the CORS answer: a
+  // malformed mutation id is refused before a body, a session or a table is read.
   const honoWithGuards = applyApiIpCeiling(
-    applyRequestGuards(applyDataApiCors(honoWithHealth)),
+    applyRequestGuards(applyWriteContract(applyDataApiCors(honoWithHealth), app)),
     app,
     auth !== undefined
   )
@@ -100,6 +118,12 @@ export const applyApiAuthGuards = (
     ? honoWithGuards
         .use('/api/tables', authMiddleware(auth))
         .use('/api/tables/*', authMiddleware(auth))
+        // A batch of reads is counted against the same caller's read budget.
+        .use('/api/reads', authMiddleware(auth))
+        // A read model reads as its caller, a visitor included: extracted, never required.
+        .use('/api/read-models/*', authMiddleware(auth))
+        // A database function's call: the same session, the same limit, then a sign-in required.
+        .use('/api/database-functions/*', authMiddleware(auth))
     : honoWithGuards
   const honoWithTablesRateLimit = applyTablesRateLimitMiddleware(honoWithTablesSession)
   const honoWithActivityRateLimit = applyActivityRateLimitMiddleware(honoWithTablesRateLimit)
@@ -135,7 +159,15 @@ export const applyApiAuthGuards = (
     ? (app.forms ?? []).reduce<typeof honoWithActivityRateLimit>(
         (acc, form) =>
           typeof form.path === 'string'
-            ? (acc.use(form.path, authMiddleware(auth)) as typeof honoWithActivityRateLimit)
+            ? // The form's results page under its path reads the session too.
+              (acc
+                .use(form.path, authMiddleware(auth))
+                .use(`${form.path}/results`, authMiddleware(auth))
+                // A quiz respondent's own result page under the path, too.
+                .use(
+                  `${form.path}/result/*`,
+                  authMiddleware(auth)
+                ) as typeof honoWithActivityRateLimit)
             : acc,
         honoWithActivityRateLimit
       )
@@ -144,14 +176,22 @@ export const applyApiAuthGuards = (
     ? honoWithFormPathAuth
         // The session on `/api/tables*` is already extracted, ahead of the rate limit.
         .use('/api/tables', requireAuth())
+        // A visitor who typed a table's password on a page reads it as a public one.
+        .use('/api/tables/*', admitUnlockedVisitor(app))
         .use('/api/tables/*', requireAuthOrGuestComment(app))
         .use('/api/activity', authMiddleware(auth))
         .use('/api/activity', requireAuth())
+        // The shares naming the caller (`permissions.share`): hers alone.
+        .use('/api/shares', authMiddleware(auth))
+        .use('/api/shares', requireAuth())
         .use('/api/activity/*', authMiddleware(auth))
         .use('/api/activity/*', requireAuth())
+        .use('/api/database-functions/*', requireAuth())
     : honoWithActivityRateLimit
         .use('/api/activity', requireAuth())
         .use('/api/activity/*', requireAuth())
+        // No sign-in exists, so no role calls a database function: every caller is a visitor.
+        .use('/api/database-functions/*', requireAuth())
 
   // Every `/api/admin/*` guard lives in `admin-route-guards.ts` — BOTH mirrors
   // (auth-enabled and no-auth) side by side in one purpose-named file, so an
@@ -178,8 +218,15 @@ export const applyApiAuthGuards = (
     ? chainAnalyticsReportGuards(honoWithAdminGuards, app, auth)
     : honoWithAdminGuards
 
+  // A function endpoint (`/fn/<path>`) reads its caller's session like a
+  // webhook does; its handler answers an anonymous caller of a closed endpoint 404.
+  const honoWithFunctionSession =
+    auth !== undefined && declaresFunctionEndpoint(app)
+      ? honoWithAnalyticsGuards.use('/fn/*', authMiddleware(auth))
+      : honoWithAnalyticsGuards
+
   const honoWithAuth = auth
-    ? honoWithAnalyticsGuards
+    ? honoWithFunctionSession
         // Automations: extract session so manual triggers can resolve
         // the caller's role against trigger.requiredRole. Webhook triggers
         // remain anonymous-friendly — handlers gate per-trigger inside the
@@ -250,6 +297,11 @@ export const applyApiAuthGuards = (
         // Answering a question the agent asked in the chat window: the same
         // contract, anyone but the person the turn answered gets 404 (S1).
         .use('/api/ai/chat/elicitations/*', authMiddleware(auth))
+        // A view summarised by an agent from a page (`POST /api/ai/summaries`):
+        // the session is attached; the handler answers 401 itself without one.
+        .use('/api/ai/summaries', authMiddleware(auth))
+        // Records drafted by an agent from a page (`POST /api/ai/drafts`), the same contract.
+        .use('/api/ai/drafts', authMiddleware(auth))
         // Chat dictation (`POST /api/ai/transcriptions`). authMiddleware only:
         // an anonymous caller gets 404 from the handler, not the 401 above,
         // so the endpoint does not reveal that it exists (S1).
@@ -272,7 +324,7 @@ export const applyApiAuthGuards = (
         // chain requireAuth() — the execute path runs without a session, and
         // the decision handlers return 401/403 directly so the spec can
         // distinguish unauthenticated from insufficient-role.
-        .use('/api/agents/*', authMiddleware(auth))
+        .use('/api/agents/*', unlessEmbedTurn(authMiddleware(auth)))
         // Hono's `/*` needs at least one more segment, so the bare listing
         // `GET /api/agents` is mounted on its own: without it the listing never
         // sees the session and answers as if every caller were signed out.
@@ -289,6 +341,8 @@ export const applyApiAuthGuards = (
         // handlers return 401 themselves when no session is attached, so
         // requireAuth is not chained.
         .use('/api/favorites', authMiddleware(auth))
+        // A reader's kept grid arrangements: the handlers answer 401 themselves.
+        .use('/api/view-state/*', authMiddleware(auth))
         // The caller's own notifications: the handlers answer 401 themselves.
         .use('/api/notifications', authMiddleware(auth))
         .use('/api/notifications/*', authMiddleware(auth))
@@ -312,7 +366,7 @@ export const applyApiAuthGuards = (
         .use('/api/realtime/presence', authMiddleware(auth))
         // The app connection: the handler answers 401 itself without a session.
         .use('/api/realtime/connection', authMiddleware(auth))
-    : honoWithAnalyticsGuards
+    : honoWithFunctionSession
 
   return honoWithAuth
 }

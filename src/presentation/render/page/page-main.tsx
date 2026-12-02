@@ -7,11 +7,17 @@
 
 import { type ReactElement } from 'react'
 import { toSlug } from '@/presentation/design/string-utils'
-import { MAIN_REGION_ID } from '@/presentation/render/page/main-region'
+import { loadsInFull, MAIN_REGION_ID } from '@/presentation/render/page/main-region'
 import { MarkdownArticle } from '@/presentation/render/page/markdown-article'
+import { stampOwnRegion } from '@/presentation/render/page/own-region-stamp'
+import {
+  declaresMainRegion,
+  leadingBannerCount,
+  splitTrailingFooter,
+  type PageSections,
+} from '@/presentation/render/page/page-main-layout'
+import { drawnSections } from '@/presentation/render/page/page-sections'
 import { SectionRenderer } from '@/presentation/render/page/section-renderer'
-import { componentField, keyOf } from '@/presentation/render/resolve/component-rewrite'
-import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
 import { resolveFrontmatterInComponents } from '@/presentation/render/resolve/frontmatter-components-resolver'
 import { withSigningPage } from '@/presentation/render/resolve/signing-page-stamp'
 import type { RouteParams } from '@/domain/kernel/matching/route-matcher'
@@ -35,93 +41,24 @@ const MAIN_STYLE = { minHeight: '1px' } as const
 /** The banner and footer wrappers draw no box of their own. */
 const CHROME_STYLE = { display: 'contents' } as const
 
-type PageComponent = Component | SimpleComponentReference | ComponentReference
-
-type PageSections = ReadonlyArray<PageComponent>
-
-/** The fields of a component, or of the template a reference places, that say what it draws. */
-function drawnNode(
-  component: PageComponent,
-  components: Components | undefined
-): { readonly type?: unknown; readonly element?: unknown } | undefined {
-  const node = component as { readonly type?: unknown; readonly element?: unknown }
-  if (typeof node.type === 'string') return node
-  const name = (component as { readonly component?: unknown }).component
-  return components?.find((candidate) => candidate.name === name) as
-    { readonly type?: unknown; readonly element?: unknown } | undefined
-}
-
-/** Whether a page component renders as a container drawn as `element`, directly or through its template. */
-function isContainerDrawnAs(
-  component: PageComponent,
-  components: Components | undefined,
-  element: 'header' | 'footer'
-): boolean {
-  const node = drawnNode(component, components)
-  return node?.type === 'container' && node.element === element
-}
-
-/** Component types drawn above the page wherever they are declared: they never hold a footer in place. */
-const OVERLAY_TYPES: ReadonlySet<unknown> = new Set([
-  'dialog',
-  'alert-dialog',
-  'sheet',
-  'drawer',
-  'bottom-drawer',
-  'record-drawer',
-  'toast',
-  // The ⌘K palette the engine places on every page, a dialog until it opens.
-  'command',
-])
-
-/** How many of the page's first components form its banner. */
-function leadingBannerCount(
-  pageComponents: ReadonlyArray<PageComponent>,
-  components: Components | undefined
-): number {
-  const firstBody = pageComponents.findIndex((c) => !isContainerDrawnAs(c, components, 'header'))
-  return firstBody === -1 ? pageComponents.length : firstBody
+/**
+ * The table a record page draws its own record from (`page.dataSource.table`):
+ * a write to it draws the page again in place (`islands/runtime/page-refresh.ts`).
+ */
+const recordTableOf = (page: Page): string | undefined => {
+  const source = page.dataSource as { readonly table?: unknown } | undefined
+  return typeof source?.table === 'string' ? source.table : undefined
 }
 
 /**
- * Split off the page's closing footer: the trailing run of `footer`
- * containers, ignoring the overlays declared after it, which stay where they
- * are. A footer followed by any other component is part of the content and
- * stays in place.
+ * The id of the record a record page shows (its `dataSource.param` route
+ * parameter): deleting that record moves the reader away from the page.
  */
-function splitTrailingFooter(
-  body: PageSections,
-  components: Components | undefined
-): { readonly content: PageSections; readonly footer: PageSections } {
-  const overlaysFrom =
-    body.findLastIndex((c) => !OVERLAY_TYPES.has(drawnNode(c, components)?.type)) + 1
-  const footerFrom =
-    body.slice(0, overlaysFrom).findLastIndex((c) => !isContainerDrawnAs(c, components, 'footer')) +
-    1
-  return {
-    content: [...body.slice(0, footerFrom), ...body.slice(overlaysFrom)],
-    footer: body.slice(footerFrom, overlaysFrom),
-  }
-}
-
-/**
- * Whether the page names its OWN main region: a `container` drawn as `main`
- * whose `id` is the skip target, anywhere in its tree (templates included). An
- * app shell does this when its sidebar and header share one layout with the
- * content, so only the content column can be the landmark.
- */
-function declaresMainRegion(
-  pageComponents: ReadonlyArray<PageComponent>,
-  components: Components | undefined
-): boolean {
-  return someComponentInTree(
-    pageComponents,
-    components,
-    (item) =>
-      item.type === 'container' &&
-      item.element === 'main' &&
-      keyOf(componentField(item, 'props'), 'id') === MAIN_REGION_ID
-  )
+const recordIdOf = (page: Page, routeParams: RouteParams | undefined): string | undefined => {
+  const source = page.dataSource as { readonly param?: unknown } | undefined
+  return typeof source?.param === 'string' && recordTableOf(page) !== undefined
+    ? routeParams?.[source.param]
+    : undefined
 }
 
 /**
@@ -136,10 +73,12 @@ function declaresMainRegion(
 function MainShell({
   page,
   ownRegion,
+  record,
   children,
 }: {
   readonly page: Page
   readonly ownRegion: boolean
+  readonly record: string | undefined
   readonly children: React.ReactNode
 }): Readonly<ReactElement> {
   const markers = {
@@ -147,6 +86,10 @@ function MainShell({
     'data-page-name': page.name,
     'data-page-id': page.id,
     'data-sovrium-search-body': true,
+    // A page only a whole document load can show (the server never answers it
+    // as a partial, `page-partial.ts`): in-page navigation never keeps it to
+    // show again from memory, not even when a document opened on it.
+    ...(loadsInFull(page) && { 'data-loads-in-full': true }),
     style: MAIN_STYLE,
   }
   if (ownRegion) return <div {...markers}>{children}</div>
@@ -155,6 +98,8 @@ function MainShell({
       id={MAIN_REGION_ID}
       tabIndex={-1}
       {...markers}
+      data-reads={recordTableOf(page)}
+      data-record={record}
     >
       {children}
     </main>
@@ -250,14 +195,27 @@ function sectionsRenderer(
   return renderSections
 }
 
-export function PageMain(props: PageMainProps): Readonly<ReactElement> {
-  const { page, components, languages, markdownPayload } = props
-  const renderSections = sectionsRenderer(props)
+export function PageMain(input: PageMainProps): Readonly<ReactElement> {
+  const { page, languages, markdownPayload } = input
   // An article's page shows its front matter: `$frontmatter.<key>` in its components.
-  const pageComponents =
+  // A section sent after the page leaves its mark here, empty (`page-sections.ts`).
+  const declared = drawnSections(input.pageComponents)
+  const authored =
     markdownPayload === undefined
-      ? props.pageComponents
-      : resolveFrontmatterInComponents(props.pageComponents, markdownPayload.frontmatter)
+      ? declared
+      : resolveFrontmatterInComponents(declared, markdownPayload.frontmatter)
+  const ownRegion = declaresMainRegion(authored, input.components)
+  const record = recordIdOf(page, input.routeParams)
+  // A page drawing its own main region stamps what it reads on that region.
+  const stamped = ownRegion
+    ? stampOwnRegion(authored, input.components, {
+        'data-reads': recordTableOf(page),
+        'data-record': record,
+      })
+    : { pageComponents: authored, components: input.components }
+  const props = { ...input, ...stamped }
+  const { components, pageComponents } = props
+  const renderSections = sectionsRenderer(props)
 
   // A leading run of `header` components is the page's banner: it is drawn
   // BEFORE the main landmark, so the skip link lands past it and its navigation.
@@ -265,8 +223,7 @@ export function PageMain(props: PageMainProps): Readonly<ReactElement> {
   // contentinfo — unless the page names its own main region and keeps its order.
   const bannerCount = leadingBannerCount(pageComponents, components)
   const banner = pageComponents.slice(0, bannerCount)
-  const ownRegion = declaresMainRegion(pageComponents, components)
-  const shell = { page, ownRegion }
+  const shell = { page, ownRegion, record }
   const chrome = (edge: 'banner' | 'footer', sections: PageSections) =>
     sections.length > 0 ? (
       <PageChrome edge={edge}>{renderSections(sections)}</PageChrome>

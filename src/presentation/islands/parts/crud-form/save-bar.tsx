@@ -6,7 +6,10 @@
  */
 
 import { useEffect, useRef } from 'react'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeFormSaveBarClasses } from '@/presentation/design/form-layout-classes'
 import type { ReactElement } from 'react'
 
@@ -78,11 +81,12 @@ export function SaveBar({
     >
       <span
         role="status"
-        className="text-muted-foreground mr-auto font-mono text-sm"
+        className="text-muted-foreground me-auto font-mono text-sm"
       >
         {changesText(bar.changes, bar.words)}
       </span>
       <button
+        {...buttonSlotAttributes()}
         type="button"
         onClick={bar.onDiscard}
         disabled={bar.changes === 0}

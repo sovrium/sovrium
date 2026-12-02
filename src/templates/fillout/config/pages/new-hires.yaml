@@ -1,0 +1,70 @@
+# The accountant's page, where he lands after signing in: every accepted
+# offer, soonest start first, with what the payroll needs. He reads no
+# application and no reference (see each table's `permissions`), so this page
+# stands outside the hiring team's sidebar and carries its own way out.
+name: new-hires
+path: /new-hires
+access:
+  require: [admin, accountant]
+  redirectTo: /sign-in
+meta:
+  title: New hires · Harbor & Co
+  description: The people who accepted an offer, and when they start.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-5 py-10 text-foreground
+    children:
+      - type: container
+        props:
+          className: flex items-center justify-between gap-3
+        children:
+          - type: image
+            props:
+              src: /harbor-logo.svg
+              alt: Harbor & Co
+              className: h-8 w-auto
+          - type: container
+            props:
+              className: flex items-center gap-2
+            children:
+              - type: link
+                props:
+                  href: /security
+                  className: text-sm font-medium text-primary underline underline-offset-4
+                content: Two-step sign-in
+              - type: button
+                variant: outline
+                size: sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /sign-in
+      - type: text
+        element: h1
+        props:
+          className: text-2xl font-semibold tracking-tight
+        content: New hires
+      - type: text
+        element: p
+        props:
+          className: text-sm text-muted-foreground
+        content: Everyone who accepted an offer, soonest start first. The social security number each one gave is stored encrypted and is not shown in the app.
+      - type: table
+        dataSource:
+          table: offer_acceptance_responses
+          view: offers_accepted
+        # The accountant reads accepted offers only, so the table's other views
+        # (every answer, the declines) are not offered as tabs here.
+        viewSwitcher: false
+        columns:
+          - { field: signed_name, label: Name, frozen: true }
+          - { field: start_date, label: Starts }
+          - { field: uniform_size, label: Uniform }
+          - { field: submitted, label: Accepted on }
+        emptyMessage: No new hires yet.
+        emptyDescription: Someone appears here as soon as they accept their offer.

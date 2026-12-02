@@ -1,0 +1,15 @@
+# The studio's name at the top of the sidebar and of the phone's menu drawer,
+# a link to the public site.
+type: link
+props:
+  href: /
+  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground no-underline
+children:
+  - type: image
+    props:
+      src: /favicon.svg
+      alt: ''
+      className: size-5
+  - type: text
+    element: span
+    content: Kestrel & Finch

@@ -33,6 +33,7 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { rowAsRestored } from '@/domain/models/app/tables/business-rule-service'
 import { prepareRowOpRuleJudge } from './permissions/business-rule-gate'
+import { refuseRecordEventLoop } from './record-event-loop-gate'
 import { restoreRecordProgram } from './record-lifecycle-programs'
 import { storedRowOf } from './record-stored-row'
 import { deliverRecordWebhooks, withRecordWebhooks } from './record-webhook-outbox'
@@ -123,7 +124,9 @@ export function restoreRecordWithSideEffects(input: RecordRestoreInput) {
   return orchestrateRecordRestore(
     { ...input, userId: session.userId },
     {
-      restore: restoreRulesStep(input).pipe(
+      // A restore an automation sent to the app's own address past the depth limit: refused first.
+      restore: refuseRecordEventLoop(app, tableName, [{ event: 'restore' }]).pipe(
+        Effect.andThen(restoreRulesStep(input)),
         Effect.flatMap((judge) =>
           restoreRecordProgram(session, tableName, recordId, {
             app,

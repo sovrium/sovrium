@@ -1,0 +1,9 @@
+{
+  "input": {
+    "path": "config/tables/contacts.yaml"
+  },
+  "output": "{\n  \"path\": \"config/tables/contacts.yaml\",\n  \"content\": \"id: 1\\nname: contacts\\nfields:\\n  - id: 1\\n    name: full_name\\n    label: Full name\\n    type: single-line-text\\n    required: true\\n  - id: 2\\n    name: email\\n    type: email\\n  - id: 3\\n    name: company\\n    label: Company\\n    type: single-line-text\\n\",\n  \"sha256\": \"ff963ec6e97eb864e72c2615b17cbaa6223c5b48b853e715df7458f555da82fe\"\n}",
+  "verdict": "ok",
+  "recordedAt": "2026-11-10T23:19:13.171Z",
+  "model": null
+}

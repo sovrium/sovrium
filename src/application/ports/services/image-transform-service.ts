@@ -96,13 +96,26 @@ export interface NegotiatedTransformSuccess {
 /**
  * A negotiated HTTP transform that could not be produced, for the route to turn
  * into HTTP. `too-large` is a source whose header declares more pixels than
- * the pipeline decodes, refused before any decode.
+ * the pipeline decodes, refused before any decode; it carries the declared
+ * dimensions and the limit as numbers, so the route can name them.
+ *
+ * `message` is the pipeline's own text. It is for the server's log only: a
+ * response never quotes it.
  */
-export interface NegotiatedTransformFailure {
-  readonly ok: false
-  readonly reason: 'undecodable' | 'unsupported-format' | 'too-large' | 'failed'
-  readonly message: string
-}
+export type NegotiatedTransformFailure =
+  | {
+      readonly ok: false
+      readonly reason: 'undecodable' | 'unsupported-format' | 'failed'
+      readonly message: string
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'too-large'
+      readonly message: string
+      readonly width: number
+      readonly height: number
+      readonly pixelLimit: number
+    }
 
 export class ImageTransformService extends Context.Service<
   ImageTransformService,

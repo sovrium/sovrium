@@ -40,6 +40,8 @@ export interface GrantRowContext {
   readonly isUnrestricted: boolean
   readonly assignments: ReadonlyMap<string, readonly string[]>
   readonly activeAssignment?: string | undefined
+  /** The account's values a row rule reads (`$currentUser.attributes.<name>`), when it reads any. */
+  readonly attributes?: Readonly<Record<string, unknown>> | undefined
 }
 
 /** What one resolution of a subscriber's grant decided. */
@@ -67,6 +69,10 @@ const rowContextShape = (context: GrantRowContext | undefined): unknown =>
         role: context.role,
         isUnrestricted: context.isUnrestricted,
         activeAssignment: context.activeAssignment ?? '',
+        attributes: sorted(Object.keys(context.attributes ?? {})).map((name) => [
+          name,
+          JSON.stringify(context.attributes?.[name]),
+        ]),
         assignments: sorted([...context.assignments.keys()]).map((scope) => [
           scope,
           sorted((context.assignments.get(scope) ?? []).map(String)),

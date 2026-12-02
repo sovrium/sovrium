@@ -1,0 +1,62 @@
+# Every reference, newest first, each linked to the candidate its link
+# carried. The With a concern view keeps the ones whose referee would not, or
+# is not sure they would, work with the candidate again.
+name: reference-responses
+path: /reference_responses
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: References · Harbor & Co
+  description: Every reference given through the reference form, linked to its candidate.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: References
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: reference-responses-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: reference_responses
+                  bindTo: reference-responses-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: candidate, label: Candidate, frozen: true }
+                  - { field: referee_name, label: Referee }
+                  - { field: relationship, label: Relationship }
+                  - { field: reliability, label: Reliability }
+                  - { field: would_rehire, label: Would rehire }
+                  - { field: submitted, label: Submitted }
+                summary:
+                  - { field: candidate, function: count, label: References }
+                  - { field: reliability, function: avg, label: Average }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: reference_responses-record
+                emptyMessage: No references yet.
+                emptyDescription: Move a candidate to Reference check and their referee is emailed the form.
+                noMatchMessage: No references match these filters.
+              - $ref: ./_reference_responses-record.yaml

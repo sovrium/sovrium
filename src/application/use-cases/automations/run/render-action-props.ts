@@ -9,7 +9,7 @@ import { Result } from 'effect'
 import { isSingleMailbox } from '@/domain/kernel/sanitize/email-validation'
 import { groupListMemberRefusal } from '@/domain/models/app/automations/condition-validation'
 import { templateContextPathsFor } from '@/domain/models/app/automations/template-context-service'
-import { lookupPath, resolveTriggerInValue } from '../resolve-trigger-data'
+import { lookupPath, resolveRunContextValue, resolveTriggerInValue } from '../resolve-trigger-data'
 import type {
   TemplateEncoding,
   TemplateRenderer,
@@ -22,8 +22,9 @@ import type {
  * from run data (a webhook body, a form, a record, a step output) could
  * rewrite, so they are rendered for their position instead
  * ({@link TemplateEncoding}): an `email/send` `body` as HTML, an `http/*` or
- * `webhook/send` `url` as URL components, and a string body sent as JSON as
- * JSON string content. And the address fields of `email/send` are checked:
+ * `webhook/send` `url` as URL components, a string body sent as JSON as JSON
+ * string content, and an object body with each value keeping its type. And
+ * the address fields of `email/send` are checked:
  * a value from run data names exactly one recipient, and never the sender.
  *
  * A prop that cannot be filled in safely fails the step with a reason, before
@@ -50,10 +51,15 @@ export interface RenderedActionProps {
    * still fills them, when each piece is reached.
    */
   readonly handlerFills?: true
+  /** The props as the step's record keeps them, rendered from masked values (`recorded-view.ts`). */
+  readonly recordedProps?: Record<string, unknown>
 }
 
+/** The `http` operators whose `url` is rendered for its position (`readPage` and `readFeed` read one too). */
 const HTTP_OPERATORS: ReadonlySet<string> = new Set([
   'request',
+  'readPage',
+  'readFeed',
   'get',
   'post',
   'put',
@@ -80,6 +86,10 @@ const sendsJsonBody = (type: string, props: Props): boolean => {
   return type === 'webhook' || props['contentType'] === 'json'
 }
 
+/** Whether the action sends a request whose `url` and `body` it fills: `http/*` and `webhook/send`. */
+const sendsRequest = (type: string, operator: string): boolean =>
+  (type === 'http' && HTTP_OPERATORS.has(operator)) || (type === 'webhook' && operator === 'send')
+
 /** Which props of this action are rendered for their position, and how. */
 const encodingsFor = (
   type: string,
@@ -87,9 +97,7 @@ const encodingsFor = (
   props: Props
 ): Readonly<Record<string, TemplateEncoding>> => {
   if (type === 'email' && operator === 'send') return { body: 'html' }
-  const sendsRequest =
-    (type === 'http' && HTTP_OPERATORS.has(operator)) || (type === 'webhook' && operator === 'send')
-  if (!sendsRequest) return {}
+  if (!sendsRequest(type, operator)) return {}
   const jsonBody = typeof props['body'] === 'string' && sendsJsonBody(type, props)
   return jsonBody ? { url: 'url', body: 'json' } : { url: 'url' }
 }
@@ -147,6 +155,49 @@ const keepListTemplatesIn = (authored: unknown, rendered: unknown, context: Prop
     }),
   }
 }
+
+/**
+ * Whether the action's `body` is an object it sends serialised (`http/*` and
+ * `webhook/send`, unless sent as `contentType: form`). Such a body is filled in
+ * as a body inside a loop is ({@link resolveRunContextValue}): a value that is
+ * exactly one template keeps the type of what it names, at any depth, and one
+ * naming nothing leaves its key out.
+ */
+const sendsObjectBody = (type: string, operator: string, props: Props): boolean =>
+  sendsRequest(type, operator) &&
+  props['body'] !== null &&
+  typeof props['body'] === 'object' &&
+  props['contentType'] !== 'form'
+
+/**
+ * Whether the prop is the `attachments` list of `email/send`: a file reference
+ * a template names (`'{{steps.invite.file}}'`) must stay the object it names,
+ * never the text `[object Object]`.
+ */
+const isEmailAttachments = (type: string, operator: string, key: string): boolean =>
+  type === 'email' && operator === 'send' && key === 'attachments'
+
+/**
+ * A prop with no position of its own, filled in by `renderValue`, except an
+ * object request body ({@link sendsObjectBody}) and the attachments of an
+ * email ({@link isEmailAttachments}), whose values keep their type.
+ */
+const fillProp = (
+  input: {
+    readonly type: string
+    readonly operator: string
+    readonly authored: unknown
+    readonly context: Props
+    readonly templates: TemplateRenderer
+    readonly renderValue: (value: unknown) => unknown
+  },
+  key: string,
+  value: unknown
+): unknown =>
+  (key === 'body' && sendsObjectBody(input.type, input.operator, input.authored as Props)) ||
+  isEmailAttachments(input.type, input.operator, key)
+    ? resolveRunContextValue(value, input.context, input.templates)
+    : input.renderValue(value)
 
 /** The rendered props with the list templates of their condition groups kept lists. */
 const keepListTemplates = (authored: Props, rendered: Props, context: Props): Props =>
@@ -300,7 +351,7 @@ export const renderActionProps = (input: {
       return { key, value: renderExcept(value, under, renderValue), refusal: undefined }
     }
     if (encoding === undefined || typeof value !== 'string') {
-      return { key, value: renderValue(value), refusal: undefined }
+      return { key, value: fillProp({ ...input, renderValue }, key, value), refusal: undefined }
     }
     return Result.match(templates.renderFor(value, context, encoding), {
       onSuccess: (text) => ({ key, value: text as unknown, refusal: undefined }),

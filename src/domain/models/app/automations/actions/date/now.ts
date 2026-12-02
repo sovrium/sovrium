@@ -6,7 +6,7 @@
  */
 
 import { Schema } from 'effect'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { isValidTimezone, LocaleProp, PatternProp, TimezoneProp } from './props'
 
 /**
@@ -39,7 +39,7 @@ import { isValidTimezone, LocaleProp, PatternProp, TimezoneProp } from './props'
  * `add`, `diff` or a record field.
  */
 export const DateNowActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

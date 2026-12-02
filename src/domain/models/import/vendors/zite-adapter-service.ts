@@ -43,7 +43,6 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { attachmentIndexOf, IMPORT_ATTACHMENT_INDEX } from '../snapshot-manifest'
-import type { AirtableAsset } from './airtable-cells-service'
 import type {
   CanonicalBase,
   CanonicalField,
@@ -51,6 +50,7 @@ import type {
   CanonicalValue,
 } from '../canonical-base'
 import type { TableAdapterResult } from '../tabular-adapter-service'
+import type { AirtableAsset } from './airtable-cells-service'
 
 /** The database file of a Zite snapshot. */
 export const ZITE_DATABASE_PATH = 'raw/database.json'

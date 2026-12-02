@@ -25,8 +25,9 @@
 // declares; the console's field group is its own: Sovrium Cloud, the "or"
 // separator and the email form (`#admin-login-form`). The form draws its own
 // "Forgot your password?" in the Password label row, because the console serves
-// a password-reset request page (`/forgot-password`); without outgoing mail that
-// page is dropped and the link with it. The console has no magic-link, SSO or
+// a password-reset request page (`/forgot-password`); without outgoing mail the
+// form draws no link, and that page, still public, says recovery by email is
+// not set up instead of drawing its form. The console has no magic-link, SSO or
 // sign-up page of its own, so those rows would link to nothing under its base.
 //
 // PATHS ARE MOUNT-RELATIVE (`/`, `/forgot-password`): the mount primitive

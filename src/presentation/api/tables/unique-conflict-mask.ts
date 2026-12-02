@@ -79,6 +79,28 @@ const callerMaySeeConflict = (c: Context, app: App, table: Table, write: UniqueW
   })
 
 /**
+ * {@link maskUnreadableUniqueConflict} for a row written to `tableName`, which
+ * need not be the route's own table (a child record written with its parent).
+ */
+export const maskUnreadableUniqueConflictOn = <R = never>(
+  c: Context,
+  scope: {
+    readonly app: App
+    readonly tableName: string
+    readonly write: UniqueWrite | Effect.Effect<UniqueWrite, never, R>
+  },
+  response: Response
+) =>
+  Effect.gen(function* () {
+    if (!(yield* isUniqueConflict(response))) return response
+    const { app, write } = scope
+    const table = app.tables?.find((t) => t.name === scope.tableName)
+    if (table === undefined) return notFound(c)
+    const resolved = Effect.isEffect(write) ? yield* write : write
+    return (yield* callerMaySeeConflict(c, app, table, resolved)) ? response : notFound(c)
+  })
+
+/**
  * The response a write answers, with a unique conflict the caller may not see
  * replaced by the out-of-reach `404`. Any other response passes unchanged, and
  * costs nothing. `write` may be given as a program, for a road that must read
@@ -90,13 +112,11 @@ export const maskUnreadableUniqueConflict = <R = never>(
   write: UniqueWrite | Effect.Effect<UniqueWrite, never, R>,
   response: Response
 ) =>
-  Effect.gen(function* () {
-    if (!(yield* isUniqueConflict(response))) return response
-    const table = app.tables?.find((t) => t.name === getTableContext(c).tableName)
-    if (table === undefined) return notFound(c)
-    const resolved = Effect.isEffect(write) ? yield* write : write
-    return (yield* callerMaySeeConflict(c, app, table, resolved)) ? response : notFound(c)
-  })
+  maskUnreadableUniqueConflictOn(
+    c,
+    { app, tableName: getTableContext(c).tableName, write },
+    response
+  )
 
 /** What restoring `ids` would write back: the stored values of the trashed records. */
 export const restoredWrite = (c: Context, ids: readonly string[]) => {

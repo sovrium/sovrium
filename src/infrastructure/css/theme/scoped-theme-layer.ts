@@ -95,6 +95,7 @@ import {
   generateThemeBorderRadius,
   generateThemeFonts,
   generateMotionScale,
+  generateNarrowTypeScale,
   generateSpacingScale,
   generateThemeShadows,
   generateThemeTypeScale,
@@ -172,9 +173,12 @@ const rule = (selector: string, bodies: readonly string[]): string => {
  * colours are unaffected — every one of them is already registered by the
  * platform layer, which is the whole point of the alias tier.
  *
- * `breakpoints` are omitted for a harder reason: they drive `@media` queries,
- * and a media query is a property of the VIEWPORT, not of a subtree. There is
- * no scoped form of it.
+ * `breakpoints` mint no token here: they set the thresholds of Tailwind's
+ * `sm:`/`md:` variants, which the console's own stylesheet compiles once. What
+ * an app does with a breakpoint in its tokens, a step's `below.sm` size, is
+ * carried by {@link scopedTokenLayer}: a viewport query is not a property of
+ * a subtree, but the variables it rebinds can be rebound under the scope, so
+ * the preview follows the window exactly as the app does.
  */
 const scopedAuthorTokens = (design?: Design): string =>
   [
@@ -231,6 +235,9 @@ export const scopedTokenLayer = ({
       // The operator's own values, last, so they win on source order.
       scopedAuthorTokens(design),
     ]),
+    // A step's `below.sm` size, under the same viewport query the app emits,
+    // rebound on the scope only and after its own rule so it wins on order.
+    generateNarrowTypeScale(design?.typeScale?.steps, design?.breakpoints, selector),
     generateAuthorSvBridge(colors, selector),
     rule(darkSelector, [blockBody(dark)]),
     generateDarkKeptColors(colors, darkColors, darkSelector),

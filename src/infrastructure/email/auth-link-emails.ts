@@ -31,7 +31,7 @@ export const withTokenOnce = (url: string, token: string): string =>
 /**
  * The default magic-link email. The user's name and the link are escaped in
  * the HTML part and left raw in the text part. `expiresInMinutes` is the
- * link's real lifetime (the strategy's `expirationMinutes`).
+ * link's real lifetime (15 minutes on every app).
  */
 export const buildMagicLinkDefaultEmail = ({
   userName,
@@ -77,5 +77,30 @@ export const buildInvitationDefaultEmail = ({
     subject: words.t('invitation.subject', { app: brand }),
     html: `<p>${words.t('greeting', { name: escapeHtmlAttribute(name) })}</p><p>${words.t('invitation.invited', { inviter: escapeHtmlAttribute(inviterName), app: escapeHtmlAttribute(brand) })} ${words.t('invitation.htmlCta', { link })}</p><p>${words.t('invitation.singleUse')}</p>`,
     text: `${words.t('greeting', { name })}\n\n${words.t('invitation.invited', { inviter: inviterName, app: brand })} ${words.t('invitation.textCta')}\n\n${url}\n\n${words.t('invitation.singleUse')}`,
+  }
+}
+
+/**
+ * The reminder an address that already has an account receives when it is
+ * asked through an invite link: no invitation, a link to sign in. The person
+ * asked for nothing yet, so the app's default language decides.
+ */
+export const buildInviteLinkReminderEmail = ({
+  signInUrl,
+  appName,
+  words = ENGLISH_WORDS,
+}: Readonly<{ signInUrl: string }> & DefaultEmailContext): Readonly<{
+  subject: string
+  html: string
+  text: string
+}> => {
+  const brand = resolveBrand(appName)
+  const asked = (app: string) => words.t('inviteLinkReminder.asked', { app })
+  const signIn = words.t('inviteLinkReminder.signIn')
+  const ignore = words.t('inviteLinkReminder.ignore')
+  return {
+    subject: words.t('inviteLinkReminder.subject', { app: brand }),
+    html: `<p>${asked(escapeHtmlAttribute(brand))}</p><p>${signIn} <a href="${escapeHtmlAttribute(signInUrl)}">${words.t('inviteLinkReminder.button')}</a></p><p>${ignore}</p>`,
+    text: `${asked(brand)}\n\n${signIn}\n\n${signInUrl}\n\n${ignore}`,
   }
 }

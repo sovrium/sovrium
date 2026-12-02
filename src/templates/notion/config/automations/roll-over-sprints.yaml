@@ -1,0 +1,65 @@
+# Every night at 00:05, move what an ended sprint left unfinished into the
+# next sprint. A sprint has ended once its end date is before today, so a
+# sprint still runs on its last day. For each ended sprint, oldest first, the
+# next sprint is the earliest one starting after it that has not ended
+# itself, so a task never lands in a closed sprint. Unfinished is any status
+# but Done: finished tasks stay in the sprint they were finished in. With no
+# next sprint planned, nothing moves, and the first run after one is added
+# moves them. Running it twice is safe: a moved task no longer belongs to the
+# ended sprint. An admin runs it now from the console's Automations page.
+name: roll-over-sprints
+label: Move unfinished tasks into the next sprint
+description: Every night, moves the tasks an ended sprint did not finish into the sprint after it.
+enabled: true
+trigger:
+  type: cron
+  expression: '5 0 * * *'
+  timezone: Europe/London
+actions:
+  - name: endedSprints
+    type: record
+    operator: list
+    props:
+      table: sprints
+      filter:
+        conditions:
+          - { field: ends_on, operator: lessThan, value: '{{today "Europe/London"}}' }
+      sort: [{ field: ends_on }]
+      limit: 500
+  - name: ended
+    type: loop
+    operator: each
+    props:
+      items: '{{endedSprints.records}}'
+      actions:
+        - name: nextSprint
+          type: record
+          operator: list
+          props:
+            table: sprints
+            filter:
+              conditions:
+                - { field: starts_on, operator: greaterThan, value: '{{loop.item.ends_on}}' }
+                - {
+                    field: ends_on,
+                    operator: greaterThanOrEqual,
+                    value: '{{today "Europe/London"}}',
+                  }
+            sort: [{ field: starts_on }]
+            limit: 1
+        - name: intoNextSprint
+          type: loop
+          operator: each
+          props:
+            items: '{{nextSprint.records}}'
+            actions:
+              - name: moveUnfinished
+                type: record
+                operator: update
+                props:
+                  table: tasks
+                  data: { sprint: '{{loop.item.id}}' }
+                  filter:
+                    conditions:
+                      - { field: sprint, operator: equals, value: '{{loops.ended.item.id}}' }
+                      - { field: status, operator: notEquals, value: Done }

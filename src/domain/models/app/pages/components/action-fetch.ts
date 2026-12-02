@@ -61,7 +61,8 @@ export const FetchToastResponseSchema = Schema.Struct({
   /** URL invoked (POST) when the toast action button is clicked */
   actionUrl: Schema.optional(
     Schema.String.annotate({
-      description: 'URL the action button posts to, once, when pressed.',
+      description:
+        'URL the action button posts to, once, when pressed. A value filled into this address ($record.<field>, $param.<name>, $query.<name>) is always treated as a single value; one that cannot be is refused and nothing is sent.',
     })
   ),
   /** The loading toast shown while the request is open, which then turns into this toast. */
@@ -131,57 +132,38 @@ const FetchSuccessStatusSchema = Schema.Struct({
 })
 
 /**
- * Sibling data-bound component(s) to re-query after a fetch action succeeds — by
- * `props.id`. The named component(s) re-issue their read (a table on a DB-table
- * `dataSource` OR a `dataSource.system` read endpoint, a kpi, a chart, a kanban, a
- * list, or a server-rendered bound container), so a freshly-mutated list reflects the
- * change without a full reload (e.g. a pending-erasure table re-fetching after the
- * erase POST). Accepts a single id or an array.
- */
-const FetchSuccessRefetchSchema = Schema.Union([
-  Schema.String,
-  Schema.Array(Schema.String).pipe(Schema.check(Schema.isMinLength(1))),
-]).annotate({
-  title: 'Fetch Success Refetch',
-  description:
-    'props.id (or array of ids) of sibling data-bound component(s) to re-query on success: a table (DB-table or `dataSource.system`), a kpi, a chart, a kanban, a list, or a server-rendered bound container.',
-})
-
-/**
  * Full-page reload on success — the effect a same-page refresh cannot express.
  *
- * ─── WHY `refetch` IS NOT ENOUGH ───────────────────────────────────────────
+ * ─── WHY IT EXISTS ─────────────────────────────────────────────────────────
  *
- * `refetch` re-queries ONE named region, and a region holding a mounted island
- * is skipped by `refreshServerRenderedRegions` on purpose. So a setting the
- * SERVER read at render time — the page's own language, the operator's display
- * name in the chrome, anything resolved before a single byte was composed —
- * cannot be refreshed by the page that changes it: the write succeeds, the
- * toast says so, and the page keeps showing the value it was composed with.
- * The console's language row is the shape of it, and the honest workaround it
- * shipped with was a status line reading "switches on the next page".
+ * A write refreshes every element of the page that reads what it changed, but
+ * a setting the SERVER read at render time — the page's own language, the
+ * operator's display name in the chrome, anything resolved before a single
+ * byte was composed — is no element's read. The console's language row is the
+ * shape of it, and the honest workaround it shipped with was a status line
+ * reading "switches on the next page".
  *
- * `reload` closes that: on a 2xx the browser reloads the document and the
- * server recomposes it, so every server-read value is re-read at once. It is
- * the blunt effect, and deliberately so — the narrow one already exists.
+ * `reload` closes that: on a 2xx the page is read again and the server
+ * composes it again, drawn in place (main region, banner, footer, title) with
+ * the scroll position and focus kept, so every server-read value is re-read at
+ * once. It falls back to a whole-document load only when the page cannot be
+ * read in place, when the write changed the reader's language, or where
+ * in-page navigation is off. It is the blunt effect, and deliberately so.
  *
  * ─── WHAT IT COSTS, STATED RATHER THAN HIDDEN ──────────────────────────────
  *
- * A reload destroys the document the success effects would have written into,
- * so `reload` cannot be combined with a same-page effect:
+ * A reload redraws the page the success effects would have written into, so
+ * `reload` cannot be combined with a same-page effect:
  *
- *  - `status` and `refetch` are REFUSED AT DECODE beside it (see the check on
- *    {@link FetchSuccessResponseSchema}). Both are same-page effects the reload
+ *  - `status` is REFUSED AT DECODE beside it (see the check on
+ *    {@link FetchSuccessResponseSchema}). It is a same-page effect the reload
  *    subsumes, and silently dropping one of two declared effects is how an
  *    author's key becomes inert with nothing reporting it.
- *  - The TOAST is not refused and is NOT SHOWN. `type` and `message` are
- *    REQUIRED members of the shared success shape — inherited by the `fetch`
- *    action, the endpoint form and `file-upload` alike — so making them
- *    conditional would re-key the published property universe of all three for
- *    one key's sake. The rule is stated here instead: a `reload: true` response
- *    performs the reload, and its `message` stays as the config's own record of
- *    what succeeded rather than as text anyone reads. An author who needs the
- *    confirmation to survive wants `status` on a page that does not reload.
+ *  - The TOAST is not refused and IS SHOWN on the page drawn again in place.
+ *    `type` and `message` are REQUIRED members of the shared success shape —
+ *    inherited by the `fetch` action, the endpoint form and `file-upload`
+ *    alike. Only on the whole-document fallback is the toast lost, because the
+ *    document that would have shown it is replaced.
  *
  * Under `mode: navigate` / `mode: oauth` the whole `onSuccess` slot is already
  * inert (the document is replaced before any effect runs) and a toast there is
@@ -192,7 +174,7 @@ const FetchSuccessRefetchSchema = Schema.Union([
 const FetchSuccessReloadSchema = Schema.Boolean.annotate({
   title: 'Fetch Success Reload',
   description:
-    'When true, the browser reloads the page after a successful request so the SERVER recomposes it. Refetch cannot express this effect, because refetch re-queries one region and skips any region holding a mounted island. Use it when the request changes something the server read at render time (the active language, the chrome). Refused at decode alongside status or refetch (both are same-page effects the reload subsumes); the required toast message is NOT displayed, because the reload replaces the document that would have shown it.',
+    "When true, the page is read again after a successful request and the server composes it again, drawn in place with no page load (its main region, the banner and footer around it, and its title), keeping the scroll position and the focus. It loads as a whole document only when it cannot be read in place, when the write changed the reader's language, or where in-page navigation is off. Use it when the request changes something the server read at render time (the active language, the chrome): a write already refreshes every element of the page that reads what it changed. Refused at decode alongside status (a same-page effect the reload subsumes). The success toast shows on the page drawn again; when the page has to be loaded as a whole, it is not shown.",
   examples: [true],
 })
 
@@ -233,8 +215,8 @@ const FetchSuccessCloseSchema = Schema.Boolean.annotate({
  *
  * ─── WHY IT IS REFUSED BESIDE THE SAME-PAGE EFFECTS ────────────────────────
  *
- * `status` writes into this page, `refetch` re-reads part of it and `reload`
- * re-reads all of it; a navigation leaves it. Declared together they are two
+ * `status` writes into this page and `reload` re-reads all of it; a navigation
+ * leaves it. Declared together they are two
  * answers to one question, so each pairing is refused with a message naming
  * both keys. The toast and `close` are not refused: both run before the page is
  * left, in that order, although a toast shown just before an immediate
@@ -243,7 +225,7 @@ const FetchSuccessCloseSchema = Schema.Boolean.annotate({
 const FetchSuccessNavigateSchema = Schema.String.annotate({
   title: 'Fetch Success Navigate',
   description:
-    'Address the browser goes to once the request succeeds. Supports $response.<field> (a dot path into the JSON body the request returned; absent resolves to empty), $record.<field> where the control has a record, and a $t: key. A path on this site (`/thanks`, `thanks`, `?sent=1`, `#done`): an answered action moves the reader within the app, so an `http://` or `https://` address is refused: use a link to send the reader to another site. Any other address (`javascript:`, `data:`, `mailto:`, or one starting with `//`) is refused when the config is read. A lone `$response.<path>` is checked when it is followed: an address on this site, or one on an origin `allowOrigins` lists. Refused beside reload, status and refetch, and on a fetch action whose mode is not fetch.',
+    'Address the browser goes to once the request succeeds. Supports $response.<field> (a dot path into the JSON body the request returned; absent resolves to empty), $record.<field> where the control has a record, and a $t: key. A path on this site (`/thanks`, `thanks`, `?sent=1`, `#done`): an answered action moves the reader within the app, so an `http://` or `https://` address is refused: use a link to send the reader to another site. Any other address (`javascript:`, `data:`, `mailto:`, or one starting with `//`) is refused when the config is read. A lone `$response.<path>` is checked when it is followed: an address on this site, or one on an origin `allowOrigins` lists. Refused beside reload and status, and on a fetch action whose mode is not fetch.',
   examples: ['/invoices/$response.id', '/orders/$record.id/receipt', '$response.url'],
 }).pipe(Schema.check(successNavigateCheck))
 
@@ -258,8 +240,6 @@ export const fetchSuccessResponseFields = {
   ...FetchToastResponseSchema.fields,
   /** Persistent inline `role="status"` region populated on success. */
   status: Schema.optional(FetchSuccessStatusSchema),
-  /** Sibling data-bound component id(s) to re-query on success. */
-  refetch: Schema.optional(FetchSuccessRefetchSchema),
   /** Reload the whole page on success so the server recomposes it. */
   reload: Schema.optional(FetchSuccessReloadSchema),
   /** Close the dialog, drawer or popover the control sits in on success. */
@@ -277,14 +257,13 @@ export const fetchSuccessResponseFields = {
  * refusal reads the same wherever an author meets it.
  *
  * `reload` replaces the document and `navigate` leaves it, so neither can sit
- * beside `status` or `refetch`, nor beside each other; `close` cannot sit beside
+ * beside `status`, nor beside each other; `close` cannot sit beside
  * `reload`, which redraws the page the overlay was on. `close` beside `navigate`
  * is accepted: the overlay closes, then the page is left.
  */
 export const fetchSuccessExitConflict = (response: {
   readonly reload?: boolean | undefined
   readonly status?: unknown
-  readonly refetch?: unknown
   readonly close?: boolean | undefined
   readonly navigate?: string | undefined
   readonly allowOrigins?: ReadonlyArray<string> | undefined
@@ -294,9 +273,6 @@ export const fetchSuccessExitConflict = (response: {
   if (response.reload === true) {
     if (response.status !== undefined) {
       return "onSuccess declares both 'reload' and 'status' — the reload replaces the document the status region lives in, so the message would be destroyed before anyone read it. Keep one: 'reload' to recompose the page server-side, or 'status' to write a persistent inline message into the page that stays."
-    }
-    if (response.refetch !== undefined) {
-      return "onSuccess declares both 'reload' and 'refetch' — a reload re-reads the whole page, so the narrower per-region re-query is subsumed and its read would run twice. Keep one: 'reload' when a server-read value changed, or 'refetch' when only one named region needs re-querying."
     }
     if (response.close !== undefined) {
       return "onSuccess declares both 'reload' and 'close' — the reload replaces the page the dialog is drawn on, so there is nothing left to close. Keep one: 'reload' to recompose the page server-side, or 'close' to close the dialog and stay on the page."
@@ -310,44 +286,39 @@ export const fetchSuccessExitConflict = (response: {
   if (response.status !== undefined) {
     return "onSuccess declares both 'navigate' and 'status' — the navigation leaves the page the status region lives in, so the message would be gone before anyone read it. Keep one: 'navigate' to go to the other address, or 'status' to write a persistent inline message and stay."
   }
-  if (response.refetch !== undefined) {
-    return "onSuccess declares both 'navigate' and 'refetch' — the navigation leaves the page whose region would be re-read, so the read would be wasted. Keep one: 'navigate' to go to the other address, or 'refetch' to refresh the region and stay."
-  }
   return true
 }
 
 /**
  * Success response for a `fetch` action — the toast slot PLUS the additive
- * effects (`status`, `refetch`, `reload`, `close`, `navigate`).
+ * effects (`status`, `reload`, `close`, `navigate`).
  *
  * Re-uses every `FetchToastResponseSchema` field (so existing toast-only `onSuccess`
- * configs validate unchanged), then layers five effects on top:
+ * configs validate unchanged), then layers four effects on top:
  *  - `status`: write a PERSISTENT inline `role="status"` region (distinct from the
  *    transient toast) — the "Export généré" badge;
- *  - `refetch`: re-query sibling data-bound component(s) by `props.id` — so a
- *    sibling `dataSource.system` (or DB-table) list reflects a just-made mutation.
  *  - `reload`: recompose the WHOLE page server-side — see
- *    {@link FetchSuccessReloadSchema} for why the narrow effect above does not
+ *    {@link FetchSuccessReloadSchema} for why a write's own refresh does not
  *    cover a server-read value, and for what the reload costs.
  *  - `close`: close the dialog, drawer or popover the control sits in — see
  *    {@link FetchSuccessCloseSchema};
  *  - `navigate`: go to another address — see {@link FetchSuccessNavigateSchema}.
  *
- * `type` + `message` stay required (the toast slot is unchanged); `status` / `refetch`
- * ride ALONGSIDE the toast (a brief success toast can coexist with the persistent
- * status badge and the list refresh).
+ * `type` + `message` stay required (the toast slot is unchanged); `status` rides
+ * ALONGSIDE the toast (a brief success toast can coexist with the persistent
+ * status badge). Every element of the page reading what the write changed is
+ * refreshed by the write itself, with no key.
  *
  * ─── THE COMBINATIONS THAT ARE REFUSED ─────────────────────────────────────
  *
- * `reload` XOR (`status` | `refetch` | `close` | `navigate`), and `navigate` XOR
- * (`status` | `refetch`). A reload replaces the document and a navigation leaves
+ * `reload` XOR (`status` | `close` | `navigate`), and `navigate` XOR `status`. A reload replaces the document and a navigation leaves
  * it, so an effect written into, or re-read from, that document is two answers to
  * one question with no defensible precedence — the same shape as the `options` /
  * `optionsSource` refusal one file over, and the same shape as `link.to` /
  * `link.targets`. See {@link fetchSuccessExitConflict}.
  *
- * The effects that remain run in one order: toast, `status` / `refetch`,
- * `close`, then `navigate` or `reload`.
+ * The effects that remain run in one order: toast, `status`, `close`, then
+ * `navigate` or `reload`.
  *
  * The check is piped AFTER the annotation and never before it: a trailing
  * `.annotate(...)` on a checked node lands on the CHECK rather than on the node,
@@ -359,7 +330,7 @@ export const FetchSuccessResponseSchema = Schema.Struct(fetchSuccessResponseFiel
   Schema.annotate({
     title: 'Fetch Success Response',
     description:
-      'Success handler for a fetch action: the toast slot plus optional effects: a persistent inline status region (status), a sibling data-bound refetch (refetch), a full-page reload (reload) that recomposes the page server-side, closing the overlay the control sits in (close), and going to another address (navigate). They run in that order: toast, status and refetch, close, then the page is left. reload is mutually exclusive with status, refetch, close and navigate; navigate is mutually exclusive with status and refetch.',
+      'Success handler for a fetch action: the toast slot plus optional effects: a persistent inline status region (status), a page reload (reload) that has the server recompose the page and draws it in place, closing the overlay the control sits in (close), and going to another address (navigate). They run in that order: toast, status, close, then the page is left. reload is mutually exclusive with status, close and navigate; navigate is mutually exclusive with status. Every element of the page reading what the write changed is refreshed by the write itself.',
   }),
   Schema.check(Schema.makeFilter(fetchSuccessExitConflict))
 )
@@ -600,7 +571,7 @@ export const FetchActionSchema = Schema.Struct({
    */
   url: Schema.String.annotate({
     description:
-      'Target URL (any absolute path or fully-qualified URL; not prefix-restricted). e.g. /api/tables/contacts/records, /api/auth/admin/ban-user, /api/buckets/default/files/<key>',
+      'Target URL (any absolute path or fully-qualified URL; not prefix-restricted). e.g. /api/tables/contacts/records, /api/auth/admin/ban-user, /api/buckets/default/files/<key>. In every mode that requests it (every mode but navigate), a value filled into this address ($record.<field>, $param.<name>, $query.<name>) is always treated as a single value; one that cannot be is refused and nothing is sent. The key of a stored file in /api/buckets/<bucket>/files/<key> keeps the folders it names.',
   }),
   /**
    * Dispatch mode (defaults to `fetch`). See `FetchActionModeSchema` — selects
@@ -731,7 +702,7 @@ export const FetchActionSchema = Schema.Struct({
   /**
    * Success handler when the fetch resolves with a 2xx response. The toast slot
    * (back-compat) PLUS optional client-state effects: a persistent inline
-   * `role="status"` region (`status`) and a sibling data-bound `refetch`.
+   * `role="status"` region (`status`), a reload, a close and a navigation.
    */
   onSuccess: Schema.optional(FetchSuccessResponseSchema),
   /**

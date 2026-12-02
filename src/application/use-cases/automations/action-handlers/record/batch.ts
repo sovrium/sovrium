@@ -15,11 +15,11 @@ import { buildSyntheticSession } from '../../build-guest-session'
 import { resolveOwnProps } from '../run-context-resolution'
 import { actionAttributes, findOptionViolationMessage, stringProp } from '../shared'
 import { admitAttachments, type AttachmentAdmission } from './attachment-gate'
+import { asRecord, engineKeptItemsOutcome, itemsOf, type BatchProps } from './batch-items'
 import { failed, batchOutcome, runBatchItems } from './batch-loop'
 import {
-  CALLER_REFUSAL,
-  callerMayWrite,
   callerRefusal,
+  callerWriteError,
   runLinkReader,
   updatesOf,
   writerActorOf,
@@ -29,9 +29,9 @@ import { createAndAnnounce, recordEventLoopRefusal, updateAndAnnounce } from './
 import { errorMessageOf } from './filters'
 import { resolveRunTargetIds } from './starter-targets'
 import { refusedWriteOf } from './write-failure'
-import type { ItemResult } from './batch-loop'
 import type { StepRequirements } from '../../run/types'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
+import type { ItemResult } from './batch-loop'
 import type { CallerWriteRequest } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import type { App } from '@/domain/models/app'
 
@@ -69,7 +69,6 @@ export type GateRequirements = StepRequirements
  */
 
 /** A batch operator's resolved `props` bag — read-only at every use site here. */
-export type BatchProps = Readonly<Record<string, unknown>>
 
 /**
  * Resolve the action's props from the AUTHORED action (or take them as given
@@ -88,22 +87,6 @@ export const resolvedProps = (
   runContext
     ? (resolveOwnProps(runContext) as Record<string, unknown>)
     : ((action['props'] as Record<string, unknown> | undefined) ?? {})
-
-/**
- * The declared item array. `records` is documented as an alias of `items`
- * (batchCreate declares both; the others only `items`), so `items` wins when a
- * config improbably sets both — matching the schema's own framing rather than
- * the alias.
- */
-const itemsOf = (props: BatchProps): readonly unknown[] => {
-  const raw = props['items'] ?? props['records']
-  return Array.isArray(raw) ? (raw as readonly unknown[]) : []
-}
-
-export const asRecord = (value: unknown): BatchProps | undefined =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined
 
 /**
  * An item's write judged: the caller gate first, then the attachment rules for
@@ -190,11 +173,14 @@ export const handleRecordBatchCreate: ActionHandler = (action, app, automation, 
     // Same rationale as handleRecordCreate: a durable, non-null actor id — the
     // caller of a hand-started run, else the system — satisfies NOT-NULL
     // authorship columns.
+    const items = itemsOf(props)
+    const kept = yield* engineKeptItemsOutcome({ app, automation, tableName }, items, 'batchCreate')
+    if (kept !== undefined) return kept
     const actorId = writerActorOf(automation)
     const session = buildSyntheticSession(actorId)
     const authorship = buildCreateAuthorshipOverrides(app.tables, tableName, actorId)
     const tally = yield* runBatchItems({
-      items: itemsOf(props),
+      items,
       continueOnItemError,
       runItem: (item) =>
         createItem({ item, tableName, session, authorship, app, automation, runContext }),
@@ -249,7 +235,7 @@ const writeUpdates = (input: {
     const loop = recordEventLoopRefusal(runContext, tableName, 'update', Object.keys(data))
     if (loop !== undefined) return failed(loop.error ?? 'record-event loop')
     const session = buildSyntheticSession(actorId)
-    const linkReader = yield* runLinkReader(automation)
+    const linkReader = yield* runLinkReader(app, automation)
     const fields = { ...data, ...buildUpdateAuthorshipOverrides(app.tables, tableName, actorId) }
     const written = yield* Effect.result(
       Effect.forEach(
@@ -309,7 +295,8 @@ const applyUpdateItem = (input: {
       return failed(`batchUpdate item matched no records in '${tableName}'`)
     }
     const requests = updatesOf(tableName, ids, data)
-    if (!(yield* callerMayWrite(app, automation, requests))) return failed(CALLER_REFUSAL)
+    const refusal = yield* callerWriteError(app, automation, requests)
+    if (refusal !== undefined) return failed(refusal)
     const actorId = writerActorOf(automation)
     const admitted = yield* admitAttachments({
       ...{ app, actorId, tableName, values: data, requests, written: automation.writtenFiles },
@@ -334,9 +321,12 @@ export const handleRecordBatchUpdate: ActionHandler = (action, app, automation, 
     if (!tableName) {
       return { status: 'failure', error: 'record.batchUpdate requires a table name' } as const
     }
+    const items = itemsOf(props)
+    const kept = yield* engineKeptItemsOutcome({ app, automation, tableName }, items, 'batchUpdate')
+    if (kept !== undefined) return kept
     const continueOnItemError = props['continueOnItemError'] === true
     const tally = yield* runBatchItems({
-      items: itemsOf(props),
+      items,
       continueOnItemError,
       runItem: (item) => applyUpdateItem({ item, tableName, app, automation, runContext }),
     })
@@ -449,9 +439,12 @@ export const handleRecordBatchUpsert: ActionHandler = (action, app, automation, 
     if (!matchField) {
       return { status: 'failure', error: 'record.batchUpsert requires a matchField' } as const
     }
+    const items = itemsOf(props)
+    const kept = yield* engineKeptItemsOutcome({ app, automation, tableName }, items, 'batchUpsert')
+    if (kept !== undefined) return kept
     const continueOnItemError = props['continueOnItemError'] === true
     const tally = yield* runBatchItems({
-      items: itemsOf(props),
+      items,
       continueOnItemError,
       runItem: (item) => upsertItem({ item, tableName, matchField, app, automation, runContext }),
     })

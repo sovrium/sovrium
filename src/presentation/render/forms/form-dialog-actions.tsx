@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 
 /**
  * The actions row of a form a dialog hosts: Cancel, then the submit, on one
@@ -22,6 +25,7 @@ export function FormDialogActions({
   return (
     <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button
+        {...buttonSlotAttributes()}
         type="button"
         data-component-type="button"
         data-dialog-cancel=""
@@ -30,7 +34,9 @@ export function FormDialogActions({
         {cancelLabel}
       </button>
       <button
+        {...buttonSlotAttributes()}
         type="submit"
+        data-form-send=""
         data-component-type="button"
         className={computeButtonDefaultClasses()}
       >

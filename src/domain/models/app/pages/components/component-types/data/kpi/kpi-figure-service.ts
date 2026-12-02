@@ -37,8 +37,11 @@ export interface KpiRatioSide {
 }
 
 export interface KpiAggregateConfig {
-  /** A numeric function, or `ratio` — two counts the aggregate read answers. */
-  readonly function: KpiAggregateFunction | 'ratio'
+  /**
+   * A numeric function, `ratio` — two counts the aggregate read answers — or a
+   * value count, which only that read can answer over every record.
+   */
+  readonly function: KpiAggregateFunction | 'ratio' | 'countDistinct' | 'countEmpty'
   readonly field?: string
   readonly numerator?: KpiRatioSide
   readonly denominator?: KpiRatioSide
@@ -65,13 +68,35 @@ export function aggregateKpi(
 ): number {
   if (config.function === 'count') return records.length
 
-  // A ratio is answered by the aggregate read only (`useKpiAggregate`).
-  if (!config.field || config.function === 'ratio') return 0
+  // A ratio and a value count are answered by the aggregate read only (`useKpiAggregate`).
+  const fn = config.function
+  if (!config.field || fn === 'ratio' || fn === 'countDistinct' || fn === 'countEmpty') return 0
 
   const { field } = config
   const values = records.map((record) => Number(record[field])).filter((n) => Number.isFinite(n))
 
-  return reduceAggregate(config.function, values)
+  return reduceAggregate(fn, values)
+}
+
+/**
+ * The figure an aggregate read's answer gives a KPI (not a ratio, whose two
+ * counts make a caption too): the value of its function, `0` over no values,
+ * but no figure (`null`) for an average or a percentile over none. `undefined`
+ * for a ratio or an answer naming no figure, which is then not drawn.
+ */
+export function figureOfAggregateAnswer(
+  answer: unknown,
+  config: KpiAggregateConfig
+): number | null | undefined {
+  if (config.function === 'ratio' || typeof answer !== 'object' || answer === null) return undefined
+  const { aggregations } = answer as { readonly aggregations?: unknown }
+  if (typeof aggregations !== 'object' || aggregations === null) return undefined
+  const figure = (aggregations as Readonly<Record<string, unknown>>)[config.function]
+  // `null` is the island's own spelling of "no figure", which the drawn tile and its seed share.
+  // eslint-disable-next-line unicorn/no-null -- the KPI island's figure type is `number | null`
+  if (figure === null && (config.function === 'avg' || config.function.startsWith('p'))) return null
+  const value = Number(figure)
+  return Number.isFinite(value) ? value : 0
 }
 
 /**

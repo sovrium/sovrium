@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { AI_ACTION_UI_STRINGS } from './interpreter-ui-strings-ai-actions'
+import { AI_REVIEW_UI_STRINGS } from './interpreter-ui-strings-ai-review'
 import { CSV_IMPORT_UI_STRINGS } from './interpreter-ui-strings-csv-import'
+import { EMAIL_EXPORT_UI_STRINGS } from './interpreter-ui-strings-email-export'
+import { PRINT_UI_STRINGS } from './interpreter-ui-strings-print'
 
 /**
  * The interpreter strings of the controls that carry their own words: the
@@ -78,6 +82,13 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'Drop files here or click to browse',
     fr: 'Déposez des fichiers ici ou cliquez pour parcourir',
   },
+  /** An attachment field's picker button: one file, then several. */
+  'form.chooseFile': { en: 'Choose file', fr: 'Choisir un fichier' },
+  'form.chooseFiles': { en: 'Choose files', fr: 'Choisir des fichiers' },
+  /** The status line beside the picker before a file is picked. */
+  'form.noFile': { en: 'No file chosen', fr: 'Aucun fichier' },
+  /** `{count}` is the number of files picked, two or more. */
+  'form.fileCount': { en: '{count} files', fr: '{count} fichiers' },
   'form.selectUser': { en: 'Select a user...', fr: 'Choisissez un utilisateur…' },
   'form.noUnsavedChanges': { en: 'No unsaved changes', fr: 'Aucune modification non enregistrée' },
   /** `{count}` is the number of fields changed: one, then several. */
@@ -158,10 +169,40 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'Invalid email or password',
     fr: 'Adresse e-mail ou mot de passe incorrect',
   },
-  /** The sign-up form's refusal of an address that already holds an account (`USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`). */
+  /**
+   * The sign-up form's refusal of an address an app signing people in at once
+   * will not take (`USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`): it never says the
+   * address has an account.
+   */
   'auth.userExists': {
-    en: 'User already exists. Use another email.',
-    fr: 'Un compte existe déjà avec cette adresse e-mail',
+    en: 'We could not create an account with this address. If it already has one, sign in or reset your password.',
+    fr: 'Nous n’avons pas pu créer de compte avec cette adresse. Si elle en a déjà un, connectez-vous ou réinitialisez votre mot de passe.',
+  },
+  /** The sign-up form's refusal by an app closed to new accounts (`EMAIL_PASSWORD_SIGN_UP_DISABLED`). */
+  'auth.signUpClosed': {
+    en: 'This app is not open to new accounts. If you already have one, sign in.',
+    fr: 'Cette application n’accepte pas de nouveaux comptes. Si vous en avez déjà un, connectez-vous.',
+  },
+  /** What a form setting a new password gives way to, and its link to the sign-in page. */
+  'auth.passwordSet': {
+    en: 'Your password is set. Use it to sign in.',
+    fr: 'Votre mot de passe est enregistré. Utilisez-le pour vous connecter.',
+  },
+  'auth.signInLink': { en: 'Sign in', fr: 'Se connecter' },
+  /** A new password the operator's breach list holds (the server's `PASSWORD_BREACHED`). */
+  'auth.passwordBreached': {
+    en: 'This password has appeared in a data breach. Choose another one.',
+    fr: 'Ce mot de passe figure dans une fuite de données. Choisissez-en un autre.',
+  },
+  /** A new password the breach list could not be read for (`PASSWORD_CHECK_UNAVAILABLE`). */
+  'auth.passwordCheckUnavailable': {
+    en: 'We could not check this password right now. Try again in a moment.',
+    fr: 'Nous n’avons pas pu vérifier ce mot de passe pour le moment. Réessayez dans un instant.',
+  },
+  /** The sign-up form's refusal for any other reason: never the server's own sentence. */
+  'auth.signUpFailed': {
+    en: 'We could not create your account. Try again in a moment.',
+    fr: 'Votre compte n’a pas pu être créé. Réessayez dans un instant.',
   },
 
   // ---- The grid's phone View menu, folding Group by, Hide fields and Row height ----
@@ -252,6 +293,8 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   'select.openNamed': { en: 'Open {label}', fr: 'Ouvrir {label}' },
   'select.placeholder': { en: 'Select...', fr: 'Choisir…' },
   'select.clear': { en: 'Clear', fr: 'Effacer' },
+  /** The progress bar of an in-page navigation still waiting on its page. */
+  'navigation.loading': { en: 'Loading page', fr: 'Chargement de la page' },
   'sidebar.empty': { en: 'No items.', fr: 'Aucun élément.' },
   'sidebar.loading': { en: 'Loading…', fr: 'Chargement…' },
   'sidebar.loadFailed': { en: "Couldn't load the list.", fr: 'Impossible de charger la liste.' },
@@ -269,4 +312,8 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   'chartName.radar': { en: 'Radar chart', fr: 'Graphique radar' },
   'chartName.radial': { en: 'Radial chart', fr: 'Graphique radial' },
   ...CSV_IMPORT_UI_STRINGS,
+  ...EMAIL_EXPORT_UI_STRINGS,
+  ...PRINT_UI_STRINGS,
+  ...AI_ACTION_UI_STRINGS,
+  ...AI_REVIEW_UI_STRINGS,
 }

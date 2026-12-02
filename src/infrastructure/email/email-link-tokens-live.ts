@@ -9,6 +9,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { Layer } from 'effect'
 import {
   EmailLinkTokens,
+  type AccessRequestDecisionClaims,
+  type ApprovalDecisionClaims,
   type UnsubscribeClaims,
 } from '@/application/ports/services/email-link-tokens'
 import { deriveSubkey } from '@/infrastructure/crypto/root-secret'
@@ -19,6 +21,8 @@ export const UNSUBSCRIBE_TOKEN_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000
 /** Domain separation: these keys seal nothing else. */
 const UNSUBSCRIBE_PURPOSE = 'sovrium-email-unsubscribe-v1'
 const OPEN_PURPOSE = 'sovrium-email-open-v1'
+const APPROVAL_PURPOSE = 'sovrium-approval-decision-v1'
+const ACCESS_REQUEST_PURPOSE = 'sovrium-access-request-decision-v1'
 
 const IV_BYTES = 12
 const TAG_BYTES = 16
@@ -69,11 +73,84 @@ export const parseUnsubscribeClaims = (
   }
 }
 
-/** The tokens over two keys derived once from the root secret. */
+/** Parse opened approval-decision claims, refusing a malformed payload (an expiry is the caller's). */
+export const parseApprovalDecisionClaims = (
+  text: string | undefined
+): ApprovalDecisionClaims | undefined => {
+  if (text === undefined) return undefined
+  try {
+    const { k, r, u, d, e } = JSON.parse(text) as Record<string, unknown>
+    if (k !== 'approval-decision' || typeof r !== 'string' || typeof u !== 'string')
+      return undefined
+    if ((d !== 'approve' && d !== 'reject') || typeof e !== 'number') return undefined
+    return { request: r, recipient: u, decision: d, expiresAt: e }
+  } catch {
+    return undefined
+  }
+}
+
+/** Seal and open approval-decision links under their own key. */
+export const makeApprovalDecisionTokens = (
+  key: Buffer
+): Pick<EmailLinkTokens['Service'], 'sealApprovalDecision' | 'openApprovalDecision'> => ({
+  sealApprovalDecision: ({ request, recipient, decision, expiresAt }) =>
+    sealText(
+      key,
+      JSON.stringify({
+        k: 'approval-decision',
+        r: request,
+        u: recipient,
+        d: decision,
+        e: expiresAt,
+      })
+    ),
+  openApprovalDecision: (token) => parseApprovalDecisionClaims(openText(key, token)),
+})
+
+/** Parse opened access-request decision claims, refusing a malformed payload (an expiry is the caller's). */
+export const parseAccessRequestDecisionClaims = (
+  text: string | undefined
+): AccessRequestDecisionClaims | undefined => {
+  if (text === undefined) return undefined
+  try {
+    const { k, r, u, d, e } = JSON.parse(text) as Record<string, unknown>
+    if (k !== 'access-request-decision' || typeof r !== 'string' || typeof u !== 'string')
+      return undefined
+    if ((d !== 'approve' && d !== 'decline') || typeof e !== 'number') return undefined
+    return { request: r, recipient: u, decision: d, expiresAt: e }
+  } catch {
+    return undefined
+  }
+}
+
+/** Seal and open access-request decision links under their own key. */
+export const makeAccessRequestDecisionTokens = (
+  key: Buffer
+): Pick<EmailLinkTokens['Service'], 'sealAccessRequestDecision' | 'openAccessRequestDecision'> => ({
+  sealAccessRequestDecision: ({ request, recipient, decision, expiresAt }) =>
+    sealText(
+      key,
+      JSON.stringify({
+        k: 'access-request-decision',
+        r: request,
+        u: recipient,
+        d: decision,
+        e: expiresAt,
+      })
+    ),
+  openAccessRequestDecision: (token) => parseAccessRequestDecisionClaims(openText(key, token)),
+})
+
+/**
+ * The tokens over their keys. The approval key defaults to a fresh random one,
+ * never to another purpose's key: a caller that names none gets decision links
+ * nothing else opens (the Live layer derives its own, {@link EmailLinkTokensLive}).
+ */
 export const makeEmailLinkTokens = (
   unsubscribeKey: Buffer,
   openKey: Buffer,
-  clock: () => number = Date.now
+  clock: () => number = Date.now,
+  approvalKey: Buffer = randomBytes(32)
 ): EmailLinkTokens['Service'] => ({
   sealUnsubscribe: ({ address, category, ref }) =>
     sealText(
@@ -88,6 +165,9 @@ export const makeEmailLinkTokens = (
   openUnsubscribe: (token) => parseUnsubscribeClaims(openText(unsubscribeKey, token), clock()),
   sealOpen: (ref) => sealText(openKey, ref),
   openOpen: (token) => openText(openKey, token),
+  ...makeApprovalDecisionTokens(approvalKey),
+  // A fresh key of its own: no other purpose's key opens an access-request link.
+  ...makeAccessRequestDecisionTokens(randomBytes(32)),
 })
 
 /** Live tokens; the keys are derived on first use, not at layer construction. */
@@ -95,9 +175,14 @@ export const EmailLinkTokensLive = Layer.sync(EmailLinkTokens, () => {
   const keys = {
     unsubscribe: undefined as Buffer | undefined,
     open: undefined as Buffer | undefined,
+    approval: undefined as Buffer | undefined,
+    accessRequest: undefined as Buffer | undefined,
   }
   const unsubscribeKey = (): Buffer => (keys.unsubscribe ??= deriveSubkey(UNSUBSCRIBE_PURPOSE))
   const openKey = (): Buffer => (keys.open ??= deriveSubkey(OPEN_PURPOSE))
+  const approvalKey = (): Buffer => (keys.approval ??= deriveSubkey(APPROVAL_PURPOSE))
+  const accessRequestKey = (): Buffer =>
+    (keys.accessRequest ??= deriveSubkey(ACCESS_REQUEST_PURPOSE))
   return {
     sealUnsubscribe: (claims) =>
       makeEmailLinkTokens(unsubscribeKey(), openKey()).sealUnsubscribe(claims),
@@ -105,5 +190,13 @@ export const EmailLinkTokensLive = Layer.sync(EmailLinkTokens, () => {
       makeEmailLinkTokens(unsubscribeKey(), openKey()).openUnsubscribe(token),
     sealOpen: (ref) => makeEmailLinkTokens(unsubscribeKey(), openKey()).sealOpen(ref),
     openOpen: (token) => makeEmailLinkTokens(unsubscribeKey(), openKey()).openOpen(token),
+    sealApprovalDecision: (claims) =>
+      makeApprovalDecisionTokens(approvalKey()).sealApprovalDecision(claims),
+    openApprovalDecision: (token) =>
+      makeApprovalDecisionTokens(approvalKey()).openApprovalDecision(token),
+    sealAccessRequestDecision: (claims) =>
+      makeAccessRequestDecisionTokens(accessRequestKey()).sealAccessRequestDecision(claims),
+    openAccessRequestDecision: (token) =>
+      makeAccessRequestDecisionTokens(accessRequestKey()).openAccessRequestDecision(token),
   }
 })

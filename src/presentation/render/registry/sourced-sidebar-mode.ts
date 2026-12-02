@@ -33,17 +33,17 @@ function itemNeedsIsland(item: unknown): boolean {
 /**
  * True when a `sidebar` mounts an island — a group whose entries are FETCHED
  * (`sidebar-groups`), an entry whose badge is a fetched count (`sidebar-badge`),
- * an entry that EXPANDS (`sidebar-disclosure`), a sidebar re-deriving its
- * current-entry mark after a same-document navigation (`sidebar-current`), a
- * sidebar folding into a drawer below a breakpoint (`sidebar-drawer`), or a
- * sidebar taking part in client-side navigation, which every sidebar does
- * unless it sets `clientSideNavigation: false` (`spa-nav`, mounted by the page
- * beside its main region rather than by the sidebar itself).
+ * an entry that EXPANDS (`sidebar-disclosure`), a collapsible group, or a
+ * sidebar folding into a drawer below a breakpoint (`sidebar-drawer`).
+ * In-page navigation is not a sidebar island: every app page takes part, and
+ * its interceptor ships in the client runtime, not in the island bundle. Nor is
+ * the current-entry mark: the server draws it, and the body-end enhancer script
+ * moves it after an in-page move (`render/scripts/sidebar-current-mark-script.ts`).
  *
- * `sidebar` is deliberately NOT in `ISLAND_COMPONENT_TYPES`: a sidebar that
- * opts out of the navigation, with authored-only groups and no disclosures, is
- * entirely server-rendered, and listing the type would build the island bundle
- * — and inject its hydration `<script>` — for it as well.
+ * `sidebar` is deliberately NOT in `ISLAND_COMPONENT_TYPES`: a sidebar with
+ * authored-only groups and no disclosures is entirely server-rendered, and
+ * listing the type would build the island bundle — and inject its hydration
+ * `<script>` — for it as well.
  *
  * Shared by the TWO call-sites that must agree, exactly as `isListIslandMode`
  * is: the page renderer's `selfNeedsIslands` (BUILD the bundle) and
@@ -53,21 +53,11 @@ function itemNeedsIsland(item: unknown): boolean {
  */
 export function isSourcedSidebar(component: Component): boolean {
   if (component.type !== 'sidebar') return false
-  const { groups, trackNavigation, drawer, clientSideNavigation } = component as {
-    groups?: unknown
-    trackNavigation?: unknown
-    drawer?: unknown
-    clientSideNavigation?: unknown
-  }
-  // The navigation island is the page's, not the sidebar's, but the bundle it
-  // ships in is the same one — so a sidebar taking part (the default; `false`
-  // opts out) builds and injects it like any other sidebar island.
-  if (clientSideNavigation !== false) return true
+  const { groups, drawer } = component as { groups?: unknown; drawer?: unknown }
   // Checked before `groups`: a drawer folds whatever the sidebar holds, authored
   // children included, and its menu button opens nothing without the island.
   if (drawer !== undefined) return true
   if (!Array.isArray(groups)) return false
-  if (trackNavigation === true) return true
   return groups.some((group: unknown) => {
     if (typeof group !== 'object' || group === null) return false
     const { source, items, collapsible } = group as {

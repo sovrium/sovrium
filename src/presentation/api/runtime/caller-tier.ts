@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sessionAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { AdminRoleResolvable } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -26,10 +28,11 @@ export interface SessionReader {
 }
 
 /**
- * Reads a user's global role. Injected rather than imported because the runtime
- * tier may not reach a use-case: each caller binds `getUserRole` itself.
+ * Reads a user's global role, judged against `app`'s declared roles. Injected
+ * rather than imported because the runtime tier may not reach a use-case: each
+ * caller binds `getUserRole` itself.
  */
-export type ReadUserRole = (userId: string) => Promise<string>
+export type ReadUserRole = (userId: string, app: AdminRoleResolvable) => Promise<string>
 
 /**
  * The headers the session is looked up with. A `Bearer` credential is handed
@@ -63,15 +66,18 @@ export const resolveCallerTier = async (
   readRole: ReadUserRole
 ): Promise<CallerTier> => {
   const sessionResult = (await auth.api.getSession({ headers: sessionLookupHeaders(c) })) as {
-    readonly session?: { readonly userId: string }
+    readonly session?: { readonly userId: string; readonly apiKeyScope?: ApiKeyScopeAnswer }
   } | null
 
-  if (!sessionResult?.session) return 'anonymous'
+  // A key minted for other surfaces than the API is nobody here.
+  if (!sessionResult?.session || !sessionAdmitsSurface(sessionResult.session, 'api')) {
+    return 'anonymous'
+  }
 
   // Lazy import: the domain barrel is kept off the import-time path, as in the
   // `/api/admin/*` guard.
   const { isAdminTier } = await import('@/domain/models/app')
-  const role = await readRole(sessionResult.session.userId)
+  const role = await readRole(sessionResult.session.userId, app)
 
   return isAdminTier(role, app) ? 'admin' : 'non-admin'
 }

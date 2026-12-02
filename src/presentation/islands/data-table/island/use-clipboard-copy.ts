@@ -200,11 +200,20 @@ export function useClipboardCopy() {
       anchorRowRef.current = outcome.anchorRow
     }
 
+    // A grid whose reader may not take the table out in bulk copies nothing,
+    // and reveals the notice the server drew beside it (`bound-table-component`).
+    const host = container.closest<HTMLElement>('[data-copy-off]')
+    const refuseCopy = (event: Event): void => {
+      event.preventDefault()
+      host?.nextElementSibling?.removeAttribute('hidden')
+    }
+
     const handleKeyDown = (event: KeyboardEvent): void => {
       const isCopy = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c'
       if (!isCopy) return
       const text = selectionText(selectionRef.current, container)
       if (text === '') return
+      if (host !== null) return refuseCopy(event)
 
       event.preventDefault()
       void navigator.clipboard.writeText(text)
@@ -212,9 +221,11 @@ export function useClipboardCopy() {
 
     container.addEventListener('click', handleClick)
     document.addEventListener('keydown', handleKeyDown)
+    if (host !== null) container.addEventListener('copy', refuseCopy)
     return () => {
       container.removeEventListener('click', handleClick)
       document.removeEventListener('keydown', handleKeyDown)
+      container.removeEventListener('copy', refuseCopy)
     }
   }, [])
 

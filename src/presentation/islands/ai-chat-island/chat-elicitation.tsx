@@ -11,8 +11,8 @@ import {
   computeMarkerContentClasses,
 } from '@/presentation/design/marker-default-classes'
 import { toContent, toItems } from './elicitation-form'
-import type { ChatElicitation, ChatElicitationAnswer, QuestionLabels } from './types'
 import type { Answer } from '../parts/questionnaire-parts'
+import type { ChatElicitation, ChatElicitationAnswer, QuestionLabels } from './types'
 import type { ReactElement } from 'react'
 
 /**

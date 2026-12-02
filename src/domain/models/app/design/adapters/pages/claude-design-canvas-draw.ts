@@ -65,6 +65,8 @@ const DROPPED_ATTRIBUTES: ReadonlySet<string> = new Set([
   'data-component',
   'data-component-type',
   'data-type',
+  // The page data plan's keys on an island host, written from its config by the engine.
+  'data-planned-read',
   'srcdoc',
   'formaction',
   'action',

@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { isWarnedEngineRelationName } from '@/domain/models/app/tables/engine-relation-names'
 import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
 import { qualifiedAuthTable } from './dialect-ddl'
 import {
@@ -124,9 +125,19 @@ export const isLiveUniqueField =
  * The name of the live-rows unique index of `fieldName` on the relation
  * `relationName`: `<table>_<field>_key`, the name the table-level constraint
  * carried before, so the catalog and the plan lines stay recognisable.
+ *
+ * Index names are shared by the whole database on SQLite, letter case ignored,
+ * so a pair that spells one of the engine's own index names
+ * (`inbound_emails` + `automation_message`) takes `<table>_<field>__key`
+ * instead: still in the `_key` family the rebuild and the drift read, and never
+ * an index the engine already holds, which would leave the field unenforced.
  */
-export const liveUniqueIndexName = (relationName: string, fieldName: string): string =>
-  `${tableConstraintPrefix(relationName)}_${fieldName}_key`
+export const liveUniqueIndexName = (relationName: string, fieldName: string): string => {
+  const derived = `${tableConstraintPrefix(relationName)}_${fieldName}_key`
+  return isWarnedEngineRelationName(derived)
+    ? `${tableConstraintPrefix(relationName)}_${fieldName}__key`
+    : derived
+}
 
 /**
  * Generate the table-level UNIQUE constraints of a table: only the single-field

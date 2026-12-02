@@ -36,6 +36,7 @@ import {
   flowDocumentFieldsOf,
   flowOutputFieldsOf,
 } from '@/domain/models/app/signatures/signature-flow-fields-service'
+import { firstClientSheetWrite } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-write-validation'
 import {
   importedSignatureValue,
   signatureClientWriteRefusal,
@@ -206,6 +207,12 @@ export const settleSignatureWrites = <E = never>(
 ): Effect.Effect<readonly Row[], ValidationError | DatabaseError | E> =>
   Effect.gen(function* () {
     const tableFields = tableFieldsOf(input.app, input.tableName)
+    // A sheet is written by its operations endpoint alone: any other value naming one is refused.
+    const sheetWrite = firstClientSheetWrite(
+      tableFields,
+      input.writes.map((write) => write.fields)
+    )
+    if (sheetWrite !== undefined) return yield* Effect.fail(sheetWrite)
     const outputs = flowOutputFieldsOf(input.app?.signatures, input.tableName)
     const documents = flowDocumentFieldsOf(input.app?.signatures, input.tableName)
     const columns = [...signatureColumnsOf(tableFields), ...outputs, ...documents.keys()]

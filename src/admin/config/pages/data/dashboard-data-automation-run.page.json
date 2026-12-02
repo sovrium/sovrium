@@ -25,7 +25,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -52,6 +52,30 @@
             "className": "flex min-w-0 flex-col gap-6 pb-8"
           },
           "children": [
+            {
+              "type": "link",
+              "key": "run-back-link",
+              "props": {
+                "href": "/runs",
+                "className": "inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4",
+                "data-testid": "run-back-link"
+              },
+              "children": [
+                {
+                  "type": "icon",
+                  "props": {
+                    "name": "arrow-left",
+                    "size": 20,
+                    "aria-hidden": "true"
+                  }
+                },
+                {
+                  "type": "text",
+                  "element": "span",
+                  "content": "$t:admin.common.back.runs"
+                }
+              ]
+            },
             {
               "type": "container",
               "key": "admin-surface-content-2-1-2",
@@ -80,7 +104,7 @@
                           "type": "text",
                           "element": "h1",
                           "props": {
-                            "className": "text-foreground text-2xl font-semibold tracking-tight"
+                            "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
                           },
                           "content": "$record.automationLabel"
                         },

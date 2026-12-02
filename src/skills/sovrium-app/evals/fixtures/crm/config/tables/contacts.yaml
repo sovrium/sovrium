@@ -1,0 +1,15 @@
+id: 1
+name: contacts
+fields:
+  - id: 1
+    name: full_name
+    label: Full name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    type: email
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text

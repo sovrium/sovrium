@@ -18,28 +18,38 @@
 
 import { claimedPagePaths, type DeclaredPagePath } from '@/domain/kernel/matching/localized-path'
 import { validateTranslatedFormAddresses } from './form-address-validation'
+import { validateFormAnswerRecalls } from './form-answer-recall-validation'
+import { validateFormBusyTimes } from './form-appointment-busy-validation'
+import { validateFormAppointments } from './form-appointment-validation'
 import { validateFormAutocompleteHints } from './form-autocomplete-validation'
 import { validateCalculationFormulas } from './form-calculation-validation'
+import { validateFormClassifications } from './form-classification-validation'
+import {
+  fieldSubmitIdentifier,
+  validateConditionalFieldReferences,
+  validateConditionalOperatorTypes,
+  type ConditionRuleShape,
+} from './form-conditional-logic-validation'
 import { validateFormCreatePaths } from './form-create-path-validation'
+import { validateFormDateRanges } from './form-date-range-validation'
+import { validateFormEndings } from './form-endings-validation'
 import { isReferenceDefaultValue } from './form-field-helpers'
+import { validateFormFileCaptures } from './form-file-capture-validation'
 import { validateFormLookupDefaults } from './form-lookup-default-validation'
+import { validateFormMasks } from './form-mask-validation'
+import { validateFormOptionConditions } from './form-option-condition-validation'
 import { validateFormOptionSources } from './form-option-source-validation'
 import { validateFormOptionSubsets } from './form-option-subset-validation'
+import { validateFormPasswords } from './form-password-validation'
+import { validateFormPictureChoices } from './form-picture-choice-validation'
+import { validateFormPlaces } from './form-place-validation'
+import { validateFormQuestionShapes } from './form-question-shape-validation'
+import { validateFormQuestionWidths } from './form-question-width-validation'
+import { validateFormRichTextColumns } from './form-rich-text-validation'
+import { validateFormSettings } from './form-settings-validation'
+import { validateFormSheetFields } from './form-sheet-field-validation'
+import { validateFormShuffles } from './form-shuffle-validation'
 import { validateFormTakenMessages } from './form-taken-message-validation'
-
-/**
- * Compound condition shape used for cross-validation. Mirrors
- * `VisibleWhenCondition` from `./visible-when.ts` but kept structurally
- * compatible to avoid the schema-import cost in this file.
- */
-type ConditionRuleShape =
-  | {
-      readonly field: string
-      readonly operator: string
-      readonly value?: unknown
-    }
-  | { readonly and: ReadonlyArray<ConditionRuleShape> }
-  | { readonly or: ReadonlyArray<ConditionRuleShape> }
 
 /**
  * Per-field shape used for cross-validation. The discriminated `kind`
@@ -47,7 +57,14 @@ type ConditionRuleShape =
  * paying the cost of importing FormFieldSchema's full type tree here.
  */
 interface FormFieldShape {
-  readonly kind: 'table-field' | 'standalone' | 'calculation' | 'section' | 'signature'
+  readonly kind:
+    | 'table-field'
+    | 'standalone'
+    | 'calculation'
+    | 'section'
+    | 'signature'
+    | 'repeat'
+    | 'appointment'
   readonly column?: string
   readonly name?: string
   readonly inputType?: string
@@ -56,6 +73,7 @@ interface FormFieldShape {
   readonly hidden?: boolean
   readonly visibleWhen?: ConditionRuleShape
   readonly requiredWhen?: ConditionRuleShape
+  readonly enabledWhen?: ConditionRuleShape
 }
 
 interface FormStepShape {
@@ -103,8 +121,12 @@ interface AppForFormsValidation {
   readonly pages?: ReadonlyArray<PageShape>
   readonly components?: ReadonlyArray<unknown>
   readonly tables?: ReadonlyArray<TableShape>
-  readonly automations?: ReadonlyArray<{ readonly name: string }>
+  readonly automations?: ReadonlyArray<{
+    readonly name: string
+    readonly triggers?: ReadonlyArray<unknown>
+  }>
   readonly languages?: Parameters<typeof validateTranslatedFormAddresses>[0]['languages']
+  readonly env?: ReadonlyArray<{ readonly key: string }>
 }
 
 /**
@@ -288,7 +310,12 @@ const validatePageFormRefs = (
  */
 const fieldIdentifier = (field: Readonly<FormFieldShape>): string | undefined => {
   if (field.kind === 'table-field') return field.column
-  if (field.kind === 'standalone' || field.kind === 'signature' || field.kind === 'calculation') {
+  if (
+    field.kind === 'standalone' ||
+    field.kind === 'signature' ||
+    field.kind === 'calculation' ||
+    field.kind === 'repeat'
+  ) {
     return field.name
   }
   return undefined
@@ -422,180 +449,6 @@ const validateDefaultValueTypes = (forms: ReadonlyArray<FormShape>): string | un
   }, undefined)
 
 /**
- * the forms specs helpers — conditional-logic cross-validation.
- *
- * Walks every `visibleWhen` / `requiredWhen` rule on every field of every
- * form. Two checks per simple sub-rule:
- *   - referenced `field` must exist in the same form (matched against the
- *     field's submitter-facing identifier — `column` for table-bound,
- *     `name` for standalone / signature / calculation).
- *   - `operator` must be compatible with the referenced field's column
- *     type when the form is bound to a table; ordered operators
- *     (`gt`/`gte`/`lt`/`lte`) require a numeric or date column.
- */
-
-const NUMERIC_DATE_TABLE_TYPES = new Set([
-  'number',
-  'currency',
-  'rating',
-  'date',
-  'datetime',
-  'time',
-])
-
-const NUMERIC_DATE_STANDALONE_INPUTS = new Set(['number', 'date', 'datetime', 'rating'])
-
-/**
- * Resolve the submitter-facing identifier of a field. Mirrors the helper
- * inside `submit-form.ts` but kept inline here to avoid an application-
- * layer import from the domain layer.
- */
-const fieldSubmitIdentifier = (field: Readonly<FormFieldShape>): string | undefined => {
-  if (field.kind === 'table-field') return field.column
-  if (field.kind === 'standalone' || field.kind === 'signature' || field.kind === 'calculation') {
-    return field.name
-  }
-  return undefined
-}
-
-/**
- * Walk a (possibly compound) condition and yield every simple sub-rule.
- * Implemented as a flat reduction so callers can feed each leaf rule to
- * the validators below without re-implementing the recursion.
- */
-const collectSimpleRules = (
-  condition: Readonly<ConditionRuleShape>
-): ReadonlyArray<{
-  readonly field: string
-  readonly operator: string
-  readonly value?: unknown
-}> => {
-  if ('or' in condition) {
-    return condition.or.reduce<
-      ReadonlyArray<{ readonly field: string; readonly operator: string; readonly value?: unknown }>
-    >((acc, child) => [...acc, ...collectSimpleRules(child)], [])
-  }
-  if ('and' in condition) {
-    return condition.and.reduce<
-      ReadonlyArray<{ readonly field: string; readonly operator: string; readonly value?: unknown }>
-    >((acc, child) => [...acc, ...collectSimpleRules(child)], [])
-  }
-  return [condition]
-}
-
-/**
- * Resolve a table-bound field's column type via lookup against the bound
- * table. Pulled out of `resolveFieldType` so the parent stays under the
- * project's cyclomatic-complexity cap.
- */
-const resolveTableBoundType = (
-  form: Readonly<FormShape>,
-  refField: Readonly<FormFieldShape>,
-  tables: ReadonlyArray<TableShape>
-): string | undefined => {
-  if (form.submitTo.table === undefined) return undefined
-  const table = tables.find((candidate) => candidate.name === form.submitTo.table)
-  if (table === undefined) return undefined
-  const column = (
-    table.fields as ReadonlyArray<{ readonly name: string; readonly type?: string }> | undefined
-  )?.find((c) => c.name === refField.column)
-  return column?.type
-}
-
-/**
- * Resolve the column / standalone "type" string for a field reference
- * inside a form. Returns `undefined` when the field is not declared on
- * the form OR when the form is not bound to a table (table-bound fields
- * inherit their type from the bound column).
- */
-const resolveFieldType = (
-  form: Readonly<FormShape>,
-  fieldRef: string,
-  tables: ReadonlyArray<TableShape>
-): { readonly kind: 'table-field' | 'standalone'; readonly type: string } | undefined => {
-  const refField = (form.fields ?? []).find(
-    (candidate) => fieldSubmitIdentifier(candidate) === fieldRef
-  )
-  if (refField === undefined) return undefined
-  if (refField.kind === 'table-field') {
-    const type = resolveTableBoundType(form, refField, tables)
-    if (type === undefined) return undefined
-    return { kind: 'table-field', type }
-  }
-  if (refField.kind === 'standalone' && refField.inputType !== undefined) {
-    return { kind: 'standalone', type: refField.inputType }
-  }
-  return undefined
-}
-
-const ORDERED_OPERATORS = new Set(['gt', 'gte', 'lt', 'lte'])
-
-/**
- * Every conditional rule must reference a field that exists
- * on the same form.
- */
-const validateConditionalFieldReferences = (forms: ReadonlyArray<FormShape>): string | undefined =>
-  forms.reduce<string | undefined>((acc, form, formIndex) => {
-    if (acc !== undefined) return acc
-    const fields = form.fields ?? []
-    const declaredIdentifiers = new Set(
-      fields.map((f) => fieldSubmitIdentifier(f)).filter((id): id is string => id !== undefined)
-    )
-    return fields.reduce<string | undefined>((fieldAcc, field, fieldIndex) => {
-      if (fieldAcc !== undefined) return fieldAcc
-      const conditions: ReadonlyArray<readonly [string, ConditionRuleShape | undefined]> = [
-        ['visibleWhen', field.visibleWhen],
-        ['requiredWhen', field.requiredWhen],
-      ]
-      return conditions.reduce<string | undefined>((condAcc, [propName, rule]) => {
-        if (condAcc !== undefined) return condAcc
-        if (rule === undefined) return undefined
-        const simpleRules = collectSimpleRules(rule)
-        const missing = simpleRules.find((r) => !declaredIdentifiers.has(r.field))
-        if (missing === undefined) return undefined
-        return `forms[${formIndex}] '${form.name}' fields[${fieldIndex}]: ${propName} references unknown field '${missing.field}'`
-      }, undefined)
-    }, undefined)
-  }, undefined)
-
-/**
- * Ordered operators (`gt`/`gte`/`lt`/`lte`) require a numeric
- * or date field. Run after a forms spec so reference validity is already
- * established for any leaf rule we inspect here.
- */
-const validateConditionalOperatorTypes = (
-  forms: ReadonlyArray<FormShape>,
-  tables: ReadonlyArray<TableShape>
-): string | undefined =>
-  forms.reduce<string | undefined>((acc, form, formIndex) => {
-    if (acc !== undefined) return acc
-    const fields = form.fields ?? []
-    return fields.reduce<string | undefined>((fieldAcc, field, fieldIndex) => {
-      if (fieldAcc !== undefined) return fieldAcc
-      const conditions: ReadonlyArray<readonly [string, ConditionRuleShape | undefined]> = [
-        ['visibleWhen', field.visibleWhen],
-        ['requiredWhen', field.requiredWhen],
-      ]
-      return conditions.reduce<string | undefined>((condAcc, [propName, rule]) => {
-        if (condAcc !== undefined) return condAcc
-        if (rule === undefined) return undefined
-        const simpleRules = collectSimpleRules(rule)
-        const offending = simpleRules.find((r) => {
-          if (!ORDERED_OPERATORS.has(r.operator)) return false
-          const resolved = resolveFieldType(form, r.field, tables)
-          if (resolved === undefined) return false
-          if (resolved.kind === 'table-field') return !NUMERIC_DATE_TABLE_TYPES.has(resolved.type)
-          return !NUMERIC_DATE_STANDALONE_INPUTS.has(resolved.type)
-        })
-        if (offending === undefined) return undefined
-        const resolved = resolveFieldType(form, offending.field, tables)
-        const typeLabel = resolved?.type ?? 'unknown'
-        return `forms[${formIndex}] '${form.name}' fields[${fieldIndex}]: ${propName} uses operator '${offending.operator}' on field '${offending.field}' of type '${typeLabel}' — ${offending.operator} requires a numeric or date field`
-      }, undefined)
-    }, undefined)
-  }, undefined)
-
-/**
  * `layout: 'multi-step'` requires `steps[]` to be non-empty.
  * The schema's `Schema.Array(...).pipe(Schema.minItems(1))` already rejects
  * an explicit empty array, but `steps[]` is `optional`, so a missing `steps`
@@ -698,8 +551,12 @@ export const validateAllFormsReferences = (app: AppForFormsValidation): string |
     () => validateFormCreatePaths(app),
     () => validateTableFieldColumns(forms, tables),
     () => validateSubmitToMappingTargets(forms, tables),
+    // A sheet is edited by a spreadsheet component, never asked for by a form.
+    () => validateFormSheetFields(forms, tables),
     () => validateFieldNameUniqueness(forms),
     () => validateDefaultValueTypes(forms),
+    // A date range: two date columns, and an answer no condition, calculation or recall reads.
+    () => validateFormDateRanges(forms, tables),
     () => validateFormLookupDefaults(forms, tables),
     () => validateConditionalFieldReferences(forms),
     () => validateConditionalOperatorTypes(forms, tables),
@@ -713,10 +570,33 @@ export const validateAllFormsReferences = (app: AppForFormsValidation): string |
     () => validateFormOptionSources(app),
     // A field's `options` narrows its select column: each listed value the column's, once.
     () => validateFormOptionSubsets(forms, tables, pages),
+    // An option offered on a condition reads another answer of the form.
+    () => validateFormOptionConditions(forms),
+    // A picture choice: every option pictured, on a radio or a set.
+    () => validateFormPictureChoices(forms),
+    () => validateFormShuffles(forms, tables),
+    () => validateFormQuestionShapes(forms, tables),
+    // A mask writes a fixed text: a short text or a phone only.
+    () => validateFormMasks(forms, tables),
+    // `{{name}}` in a label, a help text or a step prints an answer the form asks for.
+    () => validateFormAnswerRecalls(forms, tables),
     // A `$t:` address a form sends its visitor to, checked in every language.
     () => validateTranslatedFormAddresses(app),
     () => validateFormAutocompleteHints(app),
     () => validateFormTakenMessages(forms, tables),
+    () => validateFormSettings(forms, tables),
+    () => validateFormEndings(forms),
+    () => validateFormFileCaptures(forms, tables),
+    () => validateFormQuestionWidths(forms),
+    () => validateFormPlaces(forms, tables),
+    // The label is written by the server only, into a text column of the form's table.
+    () => validateFormClassifications(forms, tables),
+    // A password is kept as a hash in a write-only column, and nothing of the form reads it.
+    () => validateFormPasswords(forms, tables, app.automations),
+    // A standalone rich-text question writes cleaned HTML into a rich-text column only.
+    () => validateFormRichTextColumns(forms, tables),
+    // A booking: its table's fields and seat index, its email question, slots that never overlap.
+    () => validateFormAppointments(forms, tables) ?? validateFormBusyTimes(forms, app.env),
   ]
 
   const firstError = rules.reduce<string | undefined>((acc, rule) => acc ?? rule(), undefined)

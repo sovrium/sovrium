@@ -5,11 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { StepRequirements } from '../../run/types'
+import type { ActionRunContext, AutomationContext } from '../shared'
 import type { HealPolicy } from './self-heal'
 import type { BrowserStep } from './settings'
 import type { VerbResult } from './step-actions'
-import type { StepRequirements } from '../../run/types'
-import type { ActionRunContext, AutomationContext } from '../shared'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
 import type { BrowserDriver, BrowserSession } from '@/application/ports/services/browser-driver'

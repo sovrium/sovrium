@@ -87,10 +87,11 @@ export const importUnmappedSchema = Schema.Struct({
     'question',
     'rule',
     'identity',
+    'page',
     'other',
   ]).annotate({
     description:
-      'What kind of thing was kept through a fallback: a field type with no Sovrium equivalent, a view that is not a grid, a question type, a record identity the source does not carry',
+      'What kind of thing was kept through a fallback: a field type with no Sovrium equivalent, a view that is not a grid, a question type, a record identity the source does not carry, a starter page skipped because a page already answers its path',
   }),
   reason: Schema.String.annotate({ description: 'Why, in a sentence' }),
   fallback: Schema.optional(
@@ -348,6 +349,20 @@ export const importReportDomainFields = {
   permissions: Schema.optional(importPermissionsSectionSchema),
   auth: Schema.optional(importAuthSectionSchema),
   buckets: Schema.optional(importBucketsSectionSchema),
+  starterPages: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        table: Schema.String.annotate({ description: 'The imported table the page shows' }),
+        path: Schema.String.annotate({
+          description: 'The path the page answers',
+          examples: ['/contacts'],
+        }),
+      }).annotate({ ...strict })
+    ).annotate({
+      description:
+        'The starter page written for each imported table, present only when the run asked for `--pages`',
+    })
+  ),
 } as const
 
 /** The pages section of a run whose source has no page parser in this binary. */

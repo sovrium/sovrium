@@ -9,16 +9,12 @@
  * WCAG 2.x contrast, computed from the colour forms this platform actually
  * declares.
  *
- * ─── WHY THIS IS NOT `option-chip-color.ts` ─────────────────────────────────
+ * ─── THE ONE CONTRAST RATIO ─────────────────────────────────────────────────
  *
- * `contrastRatio` there is HEX-ONLY, and it is right to be: it serves the
- * option-chip derivation, whose input is an author-picked hex. The platform's
- * OWN tokens are `oklch` ([internal ref] mints the default ramp in Oklch), while an
- * app's declared brand accent is commonly hex (`apps/partner` declares
- * `signature: '#5a6b4f'`) and a `pairsWith` target may be a bare `rgb()` or a
- * CSS keyword. A design-system surface has to measure ALL of those against each
- * other, so it needs a parser that spans them — and widening the chip helper in
- * place would change the behaviour of a shipped, unrelated derivation.
+ * The platform's only ratio: its own tokens are `oklch`, a brand
+ * accent is commonly hex, a `pairsWith` target may be `rgb()` or a keyword. A
+ * caller grading six-digit hex only tests `isHexColor` first; over 8-bit sRGB
+ * WCAG's two published thresholds (0.03928, 0.04045) give the same ratio.
  *
  * ─── EVERY PARSE RETURNS `undefined` RATHER THAN GUESSING ───────────────────
  *
@@ -43,12 +39,14 @@
  * founder-approved Foundations mockup.
  */
 
+import { contrastLevelOf, type ContrastLevel } from './wcag-levels'
+
 /** A resolved contrast measurement. */
 export interface ContrastMeasurement {
   /** The ratio, 1–21, rounded to two decimals. */
   readonly ratio: number
   /** WCAG grade at normal body-text size. */
-  readonly level: 'AAA' | 'AA' | 'fail'
+  readonly level: ContrastLevel
 }
 
 /** Linear-light sRGB, each channel 0–1. */
@@ -64,10 +62,9 @@ const FUNCTIONAL = /^([a-z]+)\(([^)]*)\)$/i
 /**
  * The handful of CSS keywords a `pairsWith` target realistically names.
  *
- * Deliberately NOT the full 148-name CSS table: this exists because
- * `apps/partner` declares `pairsWith: 'white'`, and a design token named
- * `rebeccapurple` is a case that has never occurred. An absent keyword returns
- * `undefined` and the badge is omitted, which is the honest outcome.
+ * Deliberately NOT the full 148-name CSS table: `pairsWith: 'white'` occurs, a
+ * token named `rebeccapurple` never has. An absent keyword returns `undefined`
+ * and the badge is omitted, which is the honest outcome.
  */
 const KEYWORDS: Readonly<Record<string, string>> = {
   white: '#ffffff',
@@ -227,10 +224,7 @@ const luminanceOfLinear = ([r, g, b]: LinearRgb): number => 0.2126 * r + 0.7152 
 /**
  * The WCAG 2.x contrast ratio between two CSS colours, and its grade.
  *
- * The grade is stated at NORMAL body-text size (AA 4.5, AAA 7) rather than at
- * the large-text thresholds, because a design-system token is documented once
- * and used at whatever size the author reaches for — grading it at the lenient
- * threshold would certify a pair that fails wherever it is most read.
+ * Graded at NORMAL body-text size by {@link contrastLevelOf} (`wcag-levels.ts`).
  *
  * @param foreground - the ink, in hex, `rgb()`, `hsl()`, `oklch()`, or `white`/`black`.
  * @param background - the ground it sits on, in the same forms.
@@ -240,17 +234,32 @@ export const measureContrast = (
   foreground: string,
   background: string
 ): ContrastMeasurement | undefined => {
+  const raw = contrastRatio(foreground, background)
+  if (raw === undefined) return undefined
+  const ratio = Math.round(raw * 100) / 100
+  return { ratio, level: contrastLevelOf(ratio) }
+}
+
+/** The UNROUNDED ratio, for a threshold: WCAG does not round, so 4.497 (a "4.5" badge) fails AA. */
+export const contrastRatio = (foreground: string, background: string): number | undefined => {
   const ink = toLinearRgb(foreground)
   const ground = toLinearRgb(background)
   if (ink === undefined || ground === undefined) return undefined
+  const [a, b] = [luminanceOfLinear(ink), luminanceOfLinear(ground)]
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
 
-  const [lighter, darker] = [luminanceOfLinear(ink), luminanceOfLinear(ground)].toSorted(
-    (a, b) => b - a
-  )
-  const raw = ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05)
-  const ratio = Math.round(raw * 100) / 100
-
-  return { ratio, level: ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'fail' }
+/**
+ * A colour's alpha, 0–1 (`undefined` when not understood). Every ratio here
+ * reads a colour as opaque, so a caller that must not grade a translucent pair asks first.
+ */
+export const alphaOf = (value: string): number | undefined => {
+  const trimmed = value.trim()
+  if (trimmed.toLowerCase() === 'transparent') return 0
+  if (toLinearRgb(trimmed) === undefined) return undefined
+  const functional = FUNCTIONAL.exec(trimmed)
+  const parts = functional === null ? [] : argumentsOf(functional[2] ?? '')
+  return parts[3] === undefined ? 1 : clamp01(numberAt(parts, 3, 1))
 }
 
 /** The badge text an operator reads: `19.07:1 AA`. */

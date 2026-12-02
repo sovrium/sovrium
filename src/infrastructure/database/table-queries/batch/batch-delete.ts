@@ -11,6 +11,14 @@ import { BatchValidationError } from '@/application/ports/repositories/tables/ba
 import { reportCommittedRows } from '@/application/ports/services/record-change-feed'
 import { BusinessRuleViolationError } from '@/domain/errors'
 import { DatabaseError } from '@/infrastructure/database'
+import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
+import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
+import { markUpkeep } from '@/infrastructure/database/engine-write'
+import {
+  forgetCascadedActivityValues,
+  forgetRecordActivityValues,
+} from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
@@ -145,6 +153,21 @@ function checkDeletedBySupport(
 }
 
 /**
+ * Before rows are deleted for good: mark the write as an erasure no declared
+ * trigger may stop, on a table whose link to them the database empties
+ * included, and blank the activity values of the records the database deletes
+ * with them while those still exist.
+ */
+async function beforeErasing(
+  { tx, dialect }: TransactionOn,
+  tableName: string,
+  recordIds: readonly string[]
+): Promise<void> {
+  await markUpkeep(dialect.kind, tx)
+  await forgetCascadedActivityValues(tx, dialect, tableName, { ids: recordIds })
+}
+
+/**
  * Execute delete query (soft or hard delete based on parameters)
  */
 function executeDeleteQuery(
@@ -156,6 +179,8 @@ function executeDeleteQuery(
     readonly hasDeletedBy: boolean
     readonly permanent: boolean
     readonly userId: string
+    readonly appId: string
+    readonly erasedForms?: readonly string[] | undefined
   }
 ): Effect.Effect<number, DatabaseError> {
   return Effect.tryPromise({
@@ -166,6 +191,7 @@ function executeDeleteQuery(
         sql.raw(', ')
       )
 
+      const erases = params.permanent || !params.hasSoftDelete
       // Determine query type: permanent delete, soft delete, or hard delete (no soft delete support)
       const query = params.permanent
         ? sql`DELETE FROM ${tableIdent} WHERE id IN (${idParams}) RETURNING id`
@@ -175,7 +201,22 @@ function executeDeleteQuery(
             : sql`UPDATE ${tableIdent} SET deleted_at = ${dialect.sql.nowExpr()} WHERE id IN (${idParams}) AND deleted_at IS NULL RETURNING id`
           : sql`DELETE FROM ${tableIdent} WHERE id IN (${idParams}) RETURNING id`
 
+      if (erases) await beforeErasing({ tx, dialect }, params.tableName, params.recordIds)
       const result = await executeRawOn(dialect.kind, tx, query)
+      // Rows deleted for good take their AI-field statuses and translation memory; a soft delete keeps them.
+      if (erases) {
+        const removed = result.map((row) => row['id'])
+        const { appId, tableName } = params
+        await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, removed)
+        await forgetRecordTranslations(tx, dialect, { tableName }, removed)
+        await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
+        await forgetBookingLinks(
+          tx,
+          dialect,
+          { tableName, erasedForms: params.permanent ? params.erasedForms : undefined },
+          removed
+        )
+      }
       return result.length
     },
     catch: (error) => new DatabaseError(`Failed to delete records in ${params.tableName}`, error),
@@ -237,7 +278,8 @@ const judgedDeletes = (
  * @param tableName - Name of the table
  * @param recordIds - Array of record IDs to delete
  * @param options - `permanent`: hard delete, else soft delete (if supported);
- *   `judge`: the table's business rules, judged on the rows inside the transaction
+ *   `judge`: the table's business rules, judged on the rows inside the transaction;
+ *   `appId`: the app's name, keying the delete of the rows' AI-field statuses
  * @returns Effect resolving to number of deleted records
  */
 export const batchDeleteRecords =
@@ -249,9 +291,11 @@ export const batchDeleteRecords =
     options: {
       readonly permanent?: boolean | undefined
       readonly judge?: InTransactionRuleJudge | undefined
-    } = {}
+      readonly appId: string
+      readonly erasedForms?: readonly string[] | undefined
+    }
   ): Effect.Effect<number, DatabaseError | BusinessRuleViolationError> => {
-    const { permanent = false, judge } = options
+    const { permanent = false, judge, appId, erasedForms } = options
     const wrap = wrapDatabaseError(`Failed to delete records in ${tableName}`)
     return Effect.gen(function* () {
       const { deletedCount, recordsBefore } = yield* withOutboxTransaction(
@@ -280,6 +324,8 @@ export const batchDeleteRecords =
                 hasDeletedBy,
                 permanent,
                 userId: session.userId,
+                appId,
+                erasedForms,
               }
             )
 
@@ -288,8 +334,9 @@ export const batchDeleteRecords =
         (error) => (error instanceof BusinessRuleViolationError ? error : wrap(error))
       )
 
-      yield* logDeleteActivities(db, session, tableName, recordsBefore)
+      // Reported first: its tables move before anything else runs after the commit.
       yield* reportCommittedRows(deletedRowChanges(tableName)(recordsBefore))
+      yield* logDeleteActivities(db, session, tableName, recordsBefore)
 
       return deletedCount
     })

@@ -6,30 +6,15 @@
  */
 
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import {
+  isFieldReadableByCaller,
+  isSystemField,
+  maskedFieldNamesFor,
+} from '@/domain/models/app/tables/field-read-filter-service'
 import { isWriteOnlyField } from '@/domain/models/app/tables/write-only-field-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
-
-/**
- * System fields that exist in every table but are not in `app.tables[].fields`.
- *
- * Must stay in step with `SYSTEM_FIELDS` in
- * `domain/validators/field-read-filter.ts`, and it must actually be consulted:
- * otherwise a sort on any system column falls through to the
- * "not found in table.fields" branch below and is rejected — `?sort=created_by`
- * would return 400 for every non-admin role.
- */
-const SYSTEM_FIELDS = new Set([
-  'id',
-  'created_at',
-  'updated_at',
-  'created_by',
-  'updated_by',
-  'deleted_by',
-  'deleted_at',
-])
 
 /**
  * Check if user can read a field (for sorting validation)
@@ -41,11 +26,12 @@ export function canUserReadField(
   caller: Readonly<{ role: string; groups: readonly string[] }>
 ): boolean {
   const userRole = caller.role
-  // System columns are readable by any role that can read the table at all. They
-  // are not declared in `table.fields`, so they must be admitted before the
-  // lookup below rejects them as unknown.
-  if (SYSTEM_FIELDS.has(fieldName)) {
-    return true
+  // An engine column is not always declared in `table.fields`, so it is judged
+  // before the lookup below rejects it as unknown — by the records response's
+  // own predicate: readable to every reader of the table, unless the table
+  // declares a field under its name with a `read` rule of its own.
+  if (isSystemField(fieldName)) {
+    return isFieldReadableByCaller(app, tableName, caller, fieldName)
   }
 
   const table = app.tables?.find((t) => t.name === tableName)
@@ -109,4 +95,22 @@ export function validateSortPermission(config: {
   // an unknown name before it can reach SQL generation).
   const refused = sortFields.find((field) => !canUserReadField(app, tableName, field, caller))
   return refused === undefined ? undefined : notFound(c)
+}
+
+/**
+ * A sort without the fields the caller reads masked: an order by the stored
+ * value would tell her its digits row by row, so such a field orders nothing
+ * for her and the rows keep the order of the remaining keys.
+ */
+export function withoutMaskedSorts(
+  sort: string | undefined,
+  app: App,
+  tableName: string,
+  caller: Readonly<{ role: string; groups: readonly string[] }>
+): string | undefined {
+  if (sort === undefined) return undefined
+  const masked = maskedFieldNamesFor(app, tableName, [caller])
+  if (masked.size === 0) return sort
+  const kept = sort.split(',').filter((entry) => !masked.has(entry.split(':')[0] ?? ''))
+  return kept.length > 0 ? kept.join(',') : undefined
 }

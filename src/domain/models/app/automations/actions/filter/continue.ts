@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Filter Action (type: filter, operator: continue)
@@ -15,7 +15,7 @@ import { ActionBaseFields } from '../base'
  * Conditionally continue or stop automation based on conditions.
  */
 export const FilterContinueActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('filter').pipe(
     Schema.annotate({
       description: "Constant value 'filter' for type discrimination in discriminated unions",

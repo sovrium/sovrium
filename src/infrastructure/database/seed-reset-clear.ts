@@ -67,6 +67,9 @@ const RECORD_SCOPED: readonly Clear[] = [
   ['search_index', ({ appTables }) => sql`table_name IN (${appTables})`],
   ['ai_field_cache', ({ appTables }) => sql`table_name IN (${appTables})`],
   ['ai_compute_status', ({ appTables }) => sql`table_name IN (${appTables})`],
+  ['record_translations', ({ appTables }) => sql`table_name IN (${appTables})`],
+  ['booking_links', ({ appTables }) => sql`table_name IN (${appTables})`],
+  ['record_shares', ({ appTables }) => sql`table_name IN (${appTables})`],
   ['user_access', ({ appTables }) => sql`table_slug IN (${appTables})`],
 ]
 
@@ -83,15 +86,18 @@ const VISITOR_DATA: readonly Clear[] = [
  * The small settings an account gathers, which a reset returns to their
  * defaults, baseline or not: notification channels and the inbox (which names
  * records the reset emptied), favourites and recently viewed items of every
- * kind, which records were read, and presence.
+ * kind, kept grid arrangements, which records were read, presence, and the
+ * clocks of timed forms.
  */
 const PERSONAL_SETTINGS: readonly Clear[] = [
   ['notification_preferences', all],
   ['notifications', all],
   ['user_favorites', all],
   ['user_recent_items', all],
+  ['user_view_state', all],
   ['read_state', all],
   ['user_presence', all],
+  ['form_clocks', all],
 ]
 
 /**
@@ -132,10 +138,16 @@ const ENGINE_OAUTH_CLIENT_ID = 'sovrium-mcp-resource-server'
  * The sign-in rows a kept account carries apart from its password and, for
  * the platform administrator, its Sovrium Cloud link — and the OAuth clients
  * with no account behind them and the spent client assertions, which no reset
- * can attribute to anyone.
+ * can attribute to anyone. The pending access requests go with them: a reset
+ * leaves no request for a role or an invitation anyone made before it, and
+ * no invite link anyone shared before it.
  */
 const SIGN_IN_MATERIAL: readonly Clear[] = [
+  ['access_request', all],
+  ['invite_link', all],
+  ['invite_link_invitation', all],
   ['api_key', all],
+  ['api_key_tombstone', all],
   ['oauth_access_token', all],
   ['oauth_refresh_token', all],
   ['oauth_consent', all],
@@ -149,12 +161,18 @@ const SIGN_IN_MATERIAL: readonly Clear[] = [
   ['passkey', all],
   ['two_factor', all],
   ['device_code', all],
+  ['phone_code', all],
+  ['phone_code_send', all],
+  ['wallet_address', all],
   ['verification', all],
   ['account', () => sql`provider_id <> 'credential' AND NOT (${platformAdminCloudLink()})`],
 ]
 
-/** The system half of a kept account's sign-in material: its calendar feeds. */
-const SIGN_IN_FEEDS: readonly Clear[] = [['calendar_feed_tokens', all]]
+/** The system half of sign-in material: calendar feeds, and the credential request links admins sent. */
+const SIGN_IN_FEEDS: readonly Clear[] = [
+  ['calendar_feed_tokens', all],
+  ['connection_credential_requests', all],
+]
 
 /**
  * The resource the engine declares for its MCP endpoint and seeds once per

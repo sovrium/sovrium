@@ -2,13 +2,11 @@
 
 > Share one measurable address per campaign: declare short links that resolve under `/l`, count every click in your own database, and print their QR codes.
 
-A link you paste into a newsletter, a tweet and a printed flyer is three links as far as your analytics are concerned. Or one link whose clicks you cannot attribute to any of them. Reaching for a hosted shortener solves the attribution and hands the click data, visitor by visitor, to somebody else's database.
-
-The `links` array declares short links that your own app serves and your own database counts:
+`links` declares short addresses your app serves at `/l/{slug}` and counts in your own database, one per campaign or channel.
 
 ```yaml
 links:
-  - slug: spring-promo
+  - slug: spring-promo # served at https://your-app.com/l/spring-promo
     to: https://example.com/pricing
     title: 'Spring promo: pricing page'
     tags:
@@ -22,17 +20,9 @@ links:
       maxClicks: 5000
 ```
 
-Every link resolves at `/l/{slug}`, for example `https://your-app.com/l/spring-promo`. The `/l` prefix is fixed and not configurable, so the address is predictable on every Sovrium instance.
-
-## Link properties
+A link answers `302 Found` and is never cached, so every click is counted and expiry applies at once. The `/l` prefix is fixed.
 
 <!-- sovrium:options LinkSchema depth=2 -->
-
-A short link answers `302 Found` with `Cache-Control: no-store`. That is deliberate and it is the difference from a redirect: a `301` is cached by browsers and intermediaries indefinitely, which would silently defeat both the click count and the expiry date.
-
-## Why not a redirect?
-
-Both answer a URL before page resolution, so it is worth being explicit about which to reach for:
 
 |           | `redirects`                                             | `links`                                                   |
 | --------- | ------------------------------------------------------- | --------------------------------------------------------- |
@@ -42,11 +32,9 @@ Both answer a URL before page resolution, so it is worth being explicit about wh
 | Languages | Inherits the language prefix                            | Deliberately one address, whatever the visitor's language |
 | Counted   | No                                                      | Yes, that is the point                                    |
 
-Neither replaces the other. Use `redirects` for a URL migration and `links` for anything you are going to share and want to read the numbers on.
-
 ## Campaign parameters
 
-`utm` appends the standard campaign parameters to the destination, so you write them once in config instead of pasting a hand-built query string into every channel:
+`utm` appends the campaign parameters to the destination:
 
 ```yaml
 links:
@@ -60,23 +48,31 @@ links:
       term: automation
 ```
 
-A visitor following `/l/webinar` lands on `https://example.com/signup?utm_source=linkedin&utm_medium=social&utm_campaign=q2-webinar&utm_content=sidebar-banner&utm_term=automation`.
+`/l/webinar` lands on `https://example.com/signup?utm_source=linkedin&utm_medium=social&utm_campaign=q2-webinar&utm_content=sidebar-banner&utm_term=automation`. Parameters already on the destination are kept, and the visitor's own query string is carried through.
 
-Parameters already present on the destination are kept. `utm` never overwrites a value you wrote yourself, and any query string the visitor arrives with is carried through too.
+:::details Fragments, and path destinations that are not followed
+
+- A destination may end in a fragment (`/pricing#plans`). The parameters go before it, where the page's analytics read them.
+- A destination written as a path that a browser sends to another site (`/\example.com`) is never followed: the link answers as an unknown one. The console and an automation refuse to save it, and `sovrium validate` warns until the next release refuses it. Write `https://example.com` instead.
+
+:::
 
 ## Lifecycle
 
-A campaign link should stop working when the campaign ends. `lifecycle` says when:
-
 <!-- sovrium:options LinkLifecycleSchema -->
 
-A link that is not yet live answers `404`. A link that has expired, exhausted its `maxClicks`, or been disabled answers `410 Gone`: an explicit "this existed and is finished", rather than pretending it never existed.
+A link not yet live answers `404`. An expired, exhausted or disabled link answers `410 Gone`.
 
-`maxClicks` carries two limits, and both are worth stating rather than leaving you to discover. The count is read from your analytics data, so only clicks **inside your retention window** are counted; a capped link that outlives your analytics retention starts again on a fresh budget. The cap itself is enforced per request rather than under a lock, so a simultaneous burst can overshoot it slightly. Both are the price of counting clicks in exactly one place, instead of keeping a second tally that could disagree with the first.
+:::details Why `maxClicks` is approximate
+
+- Clicks are counted from your analytics data, so only clicks inside `retentionDays` count. A capped link outliving your retention starts a fresh budget.
+- The cap is checked per request, so a burst of simultaneous clicks can overshoot it slightly.
+
+:::
 
 ## Splitting traffic
 
-Give a link several `targets` to split traffic between them, for an A/B test or to compare two landing pages:
+Several `targets` split visitors between destinations, for an A/B test:
 
 ```yaml
 links:
@@ -84,45 +80,42 @@ links:
     title: Pricing page A/B
     targets:
       - to: https://example.com/pricing-a
-        weight: 3
+        weight: 3 # three visitors to A for every one to B
       - to: https://example.com/pricing-b
         weight: 1
 ```
 
-`weight` is relative, so this sends three visitors to A for every one to B. A target with no `weight` counts as 1. Every recorded click carries the target it resolved to, so the operator console reports each variant separately.
+A target with no `weight` counts as 1. Each click records the target it went to, so the console reports each variant.
 
 ## QR codes
 
-Every link has a QR code at `/l/{slug}.svg`, generated by the app with no external service and no third-party request:
+Every link has a print-ready QR code at `/l/{slug}.svg`, generated by the app itself. Fetching it is not a click; a scan is, and is counted apart from other clicks. A disabled or expired link's code answers `410`.
 
-```text
-https://your-app.com/l/spring-promo.svg
-```
+:::details When the QR code is missing
 
-The SVG is ready to print. Drop it into a flyer, a poster, a business card, or an `image` component on one of your own pages. Fetching the SVG is not a click; only scanning it is.
+The code encodes `BASE_URL`, else the server's own address. A server listening on every address with no `BASE_URL` draws no code. Set `BASE_URL` to the address people reach.
 
-A scan is counted separately from a paste of the same link, so "did the flyer work, or was it the tweet?" is a question with an answer.
+:::
 
 ## Tracking
 
-Clicks land in the same analytics store as your page views and honour the same settings: `respectDoNotTrack`, `respectGlobalPrivacyControl`, `excludedPaths` and `retentionDays` all apply, and no click is recorded at all unless analytics is enabled. Visitors are counted with the same server-computed daily identifier as page views; under `audience-only` short-link clicks share one identifier. No click tracking writes a cookie.
+Clicks go to the same analytics store as page views, under the same rules: Do Not Track and Global Privacy Control are honoured, `excludedPaths` and `retentionDays` apply, no cookie is written, and nothing is recorded unless analytics is on. Referrers and campaigns are stored under `analytics.profile: full` only.
 
-Read the numbers in the operator console at `/_admin/links`: clicks over time, referrers, devices, campaigns and, under `analytics.profile: full`, the raw click log, for all links together or one link at a time. Referrers and campaigns of a click are stored only under `analytics.profile: full`.
+Read them at `/_admin/links`: clicks over time, referrers, devices, campaigns, and under `full` the raw click log.
 
-Every row of the admin catalog, `GET /api/admin/links`, and the detail of one link carry `clicks`: the clicks recorded for that link over the last 30 days, up to the moment of the read. The catalog takes an optional window instead (`from` and `to`, as ISO 8601 instants), which narrows the count and never which links are listed; a `from` later than `to` is answered 400. It is a window, not a lifetime total: a click outside it, or one your `retentionDays` already removed, is not counted, and a link nobody clicked reads `0`. The whole page is counted in one query, however many links it lists. A link's clicks over time, its referrers and its devices are read from the analytics endpoints, not from the catalog.
+`GET /api/admin/links` gives each link `clicks` over the last 30 days. `from` and `to` (ISO 8601) set another window; a `from` after `to` answers `400`. A link nobody clicked reads `0`.
 
 ## Creating links outside config
 
-Links declared in config belong to the app. They ship with it and are versioned with it. Two other paths create links for campaigns that come and go faster than a deploy: the operator console, and the `link` automation action, which mints one while a workflow is running.
+The operator console and the `link` automation action create links at runtime, for campaigns that move faster than a deploy. Config always wins: neither may take a slug `links` declares, and a declared link can only be enabled or disabled in the console.
 
-Config always wins on every path. A console link and an automation-minted link both refuse a slug that `links[]` declares, and a config-declared link is read-only in the console: you can enable or disable it there, but editing or deleting it is refused. Configuration stays the source of truth for everything configuration declares.
+Deleting a runtime link stops it resolving and keeps its click history.
 
-Runtime links answer to the same rules as declared ones. A slug must look like a slug, and a destination must be a root-relative path or an absolute `http(s)` URL. A `javascript:` or `data:` destination is refused with `400`, the same rule the config schema has always applied. Deleting a runtime link is soft: it stops resolving, and its click history stays in analytics.
+:::details When a link is refused
 
-## Validation
+- A `pages`, `forms` or `redirects` path under `/l`, at boot.
+- A duplicate `slug`, at boot.
+- A link with both `to` and `targets`, or neither.
+- At runtime, a slug that does not look like one, or a destination other than a root-relative path or an `http(s)` URL: `javascript:` and `data:` answer `400`.
 
-A config that would make a link unreachable is rejected at boot rather than at the moment a visitor finds the dead address:
-
-- No `pages`, `forms` or `redirects` path may sit under `/l`, which would shadow every short link beneath it
-- `slug` must be unique across the app
-- A link must have exactly one of `to` or `targets`
+:::

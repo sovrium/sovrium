@@ -80,8 +80,31 @@ interface DurationTextField {
   readonly displayFormat?: DurationDisplayFormat
 }
 
+/**
+ * A sheet field as text: its sheets' names in tab order, joined by `, `,
+ * from its summary or its document; empty for anything else. Never a cell.
+ * How a page prints a sheet field it names, and how a CSV or XLSX export
+ * writes one.
+ */
+export const sheetNamesText = (value: unknown): string => {
+  // Kept this small on purpose: every list island ships it.
+  const sheets = (value as { readonly sheets?: unknown } | null)?.sheets
+  return Array.isArray(sheets)
+    ? sheets
+        .filter((sheet) => typeof sheet?.name === 'string')
+        .map((sheet) => sheet.name)
+        .join(', ')
+    : ''
+}
+
+/** A `sheet` field: its sheets' names, never a cell. */
+interface SheetTextField {
+  readonly format: 'sheet'
+}
+
 /** How one field reads in a sentence. */
-export type RecordTextField = CellTextField | PercentTextField | OptionTextField | DurationTextField
+export type RecordTextField =
+  CellTextField | PercentTextField | OptionTextField | DurationTextField | SheetTextField
 
 /** The fields of one table that read differently from what is stored, by name. */
 export type RecordTextFields = Readonly<Record<string, RecordTextField>>
@@ -134,7 +157,7 @@ const formatOptions = (
 /** A field whose format is not one of the grid's column formats. */
 type OwnTextField = PercentTextField | OptionTextField | DurationTextField
 
-const isCellField = (field: RecordTextField): field is CellTextField =>
+const isCellField = (field: Exclude<RecordTextField, SheetTextField>): field is CellTextField =>
   field.format !== 'percent' &&
   field.format !== 'option' &&
   field.format !== 'options' &&
@@ -180,6 +203,7 @@ export const formatRecordText = (
   now: Readonly<Date>
 ): string => {
   if (value === undefined || value === null) return ''
+  if (field.format === 'sheet') return sheetNamesText(value)
   const tag = usableLocale(locale)
   return isCellField(field) ? formatCell(value, field, tag, now) : formatOwn(value, field, tag)
 }

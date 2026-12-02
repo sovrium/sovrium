@@ -1,0 +1,24 @@
+# When the team creates an invite, its signup leaves the To invite list: the
+# automation sets the signup's status to Invited, so nobody is invited twice.
+name: mark-invited
+label: 'New invite: mark the signup as invited'
+description: Set a signup's status to Invited as soon as an invite is created for it.
+enabled: true
+trigger:
+  type: record
+  table: invites
+  events:
+    - create
+actions:
+  - name: markSignup
+    type: record
+    operator: update
+    props:
+      table: waitlist_responses
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.signup}}'
+      data:
+        status: Invited

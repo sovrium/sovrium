@@ -1,0 +1,65 @@
+# On the first of each month, one statement per customer: how many orders it
+# placed in the month before and what they came to. It loops over the
+# customers and writes each statement, and it runs as the automation account,
+# so every statement names who wrote it. Without that account (a scaffold
+# without the demo data), create it first:
+#   sovrium admin create automation@alderpine.example --role admin
+name: monthly-statements
+label: Monthly statements
+description: Write one statement per customer on the first of each month.
+enabled: true
+runAs: automation@alderpine.example
+trigger:
+  type: cron
+  expression: '0 6 1 * *'
+  timezone: Europe/Paris
+actions:
+  - name: customers
+    type: record
+    operator: list
+    props:
+      table: customers
+      sort: [{ field: name, direction: asc }]
+  - name: eachCustomer
+    type: loop
+    operator: each
+    props:
+      items: '{{customers.records}}'
+      maxIterations: 1000
+      continueOnItemError: true
+      actions:
+        - name: lastMonth
+          type: record
+          operator: list
+          props:
+            table: orders
+            filter:
+              conditions:
+                - { field: customer, operator: equals, value: '{{loop.item.id}}' }
+        - name: sum
+          type: code
+          operator: runTypescript
+          props:
+            inputData: { orders: '{{lastMonth.records}}' }
+            code: |
+              async function execute(context) {
+                const since = Date.now() - 31 * 24 * 60 * 60 * 1000
+                const orders = (context.inputData.orders ?? []).filter(
+                  (o) =>
+                    ['Paid', 'Shipped'].includes(o.status) && new Date(o.placed_at).getTime() >= since
+                )
+                const total = orders.reduce((s, o) => s + Number(o.total ?? 0), 0)
+                return { count: orders.length, total, references: orders.map((o) => o.reference) }
+              }
+        - name: statement
+          type: record
+          operator: create
+          props:
+            table: statements
+            data:
+              title: '{{loop.item.name}}, {{today}}'
+              customer: '{{loop.item.id}}'
+              month: '{{today}}'
+              order_count: '{{sum.count}}'
+              total: '{{sum.total}}'
+              order_references: '{{sum.references}}'

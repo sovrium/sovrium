@@ -17,14 +17,17 @@ import { Schema } from 'effect'
  * and no steps. `none` keeps no row at all for a run that succeeds, and the
  * same row `minimal` keeps for one that does not (failed, timed out, cancelled),
  * so its failure stays visible. A run that waits on an approval or a long delay
- * keeps what it needs to resume until it ends.
+ * keeps what it needs to resume until it ends. Undeclared on a webhook
+ * trigger, a successful run that only read is counted, not kept
+ * (`unkept-run-service.ts`), unless the trigger declares `revealWriteOnly`;
+ * a `none` run that succeeds is counted too.
  */
 export const TriggerHistorySchema = Schema.Literals(['full', 'minimal', 'none']).pipe(
   Schema.annotate({
     identifier: 'TriggerHistory',
     title: 'Run History',
     description:
-      "How much of a run this trigger starts is kept once the run ends. `full` keeps the trigger data and every step with its input and output. `minimal` keeps only the run's status, trigger name, timings and error (no trigger data and no steps), for a trigger that fires often; such a run cannot be replayed without new trigger data. `none` keeps nothing of a run that succeeds and, for a run that does not, the row `minimal` keeps with its error. Use it for a tick whose runs nobody reads one by one.",
+      "How much of a run this trigger starts is kept once the run ends. `full` keeps the trigger data and every step with its input and output. `minimal` keeps only the run's status, trigger name, timings and error (no trigger data and no steps), for a trigger that fires often; such a run cannot be replayed without new trigger data. `none` keeps nothing of a run that succeeds and, for a run that does not, the row `minimal` keeps with its error. Use it for a tick whose runs nobody reads one by one. A webhook trigger that declares no `history` keeps no successful run that only read records and answered: such runs are counted per automation and per hour in the admin automations list instead, and the successful runs of a `none` trigger are counted there too. A webhook trigger that declares `revealWriteOnly` and no `history` keeps every run, so each pull of a secret stays in the run history.",
     defaultNote: '`full`',
   })
 )

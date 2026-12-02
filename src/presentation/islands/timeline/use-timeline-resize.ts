@@ -22,9 +22,9 @@
 import { createContext, useCallback, useMemo, useState } from 'react'
 import { resizedValue, type ResizeEdge } from './timeline-resize-compute'
 import { useTimelineRecords } from './use-timeline-records'
-import type { TimelineItem } from './timeline-compute'
 import type { RecordsDataSource } from '../hooks/use-records-query'
 import type { TableRecord } from '../runtime/types'
+import type { TimelineItem } from './timeline-compute'
 
 /** What a bar needs to draw its handles and commit a drop. */
 export interface TimelineResize {
@@ -44,12 +44,15 @@ async function saveDates(
   patch: Readonly<Record<string, string>>
 ): Promise<boolean> {
   try {
-    const res = await fetch(`/api/tables/${encodeURIComponent(table)}/records/${id}`, {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    })
+    const res = await fetch(
+      `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      }
+    )
     return res.ok
   } catch {
     return false

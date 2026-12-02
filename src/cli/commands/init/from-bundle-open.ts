@@ -107,7 +107,8 @@ const entryRefusals = (entries: readonly TarEntry[]): Step<true> => {
     return refusal === undefined ? [] : [`  ${refusal.path}: ${RULE_TEXT[refusal.rule]}`]
   })
   const collisions = caseCollisions(entries.map((entry) => entry.path)).map(
-    ([first, second]) => `  ${first} and ${second} differ only by letter case`
+    ([first, second]) =>
+      `  ${first} and ${second} are one file on a disk that ignores letter case or accents`
   )
   const lines = [...refused, ...collisions]
   return lines.length === 0

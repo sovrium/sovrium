@@ -66,13 +66,6 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
   },
   {
     ecosystem: 'npm',
-    packages: ['@better-auth/utils'],
-    files: ['better-auth-utils.txt'],
-    source:
-      'https://github.com/better-auth/utils (repository license file; the published package ships none)',
-  },
-  {
-    ecosystem: 'npm',
     packages: ['@nodable/entities'],
     files: ['nodable-val-parsers.txt'],
     source:
@@ -107,6 +100,14 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
     source:
       'https://github.com/brianc/node-pg-types declares MIT but ships no license file; canonical SPDX text, holder from the manifest',
     holder: 'Brian M. Carlson',
+  },
+  {
+    ecosystem: 'npm',
+    packages: ['strict-event-emitter-types'],
+    files: ['spdx-isc.txt'],
+    source:
+      'https://github.com/bterlson/strict-event-emitter-types declares ISC but ships no license file, nor does its repository; canonical SPDX text, holder from the manifest. Reached through ldapts (ADR-066)',
+    holder: 'Brian Terlson',
   },
   {
     ecosystem: 'npm',
@@ -251,13 +252,6 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
     files: ['retep998-winapi-rs.txt'],
     source:
       'https://github.com/retep998/winapi-rs (repository license file; the published package ships none)',
-  },
-  {
-    ecosystem: 'cargo',
-    packages: ['defmt-parser'],
-    files: ['knurling-rs-defmt.txt'],
-    source:
-      'https://github.com/knurling-rs/defmt (repository license file; the published package ships none)',
   },
   {
     ecosystem: 'cargo',

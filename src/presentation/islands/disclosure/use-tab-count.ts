@@ -9,26 +9,15 @@ import { useEffect, useRef, useState } from 'react'
 import { toApiConditions } from '../runtime/records-api'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 
-/** What a counted tab binds to: a table, its filter or view, and the refresh a `kpi` takes. */
+/** What a counted tab binds to: a table, and its filter or view. */
 export interface TabCountSource {
   readonly table: string
   readonly view?: string
   readonly filter?: readonly DataFilter[]
-  readonly refreshMode?: 'none' | 'poll' | 'realtime'
-  readonly pollIntervalMs?: number
 }
 
-/** A poll with no interval of its own reads every 30 s, as every bound component does. */
-const DEFAULT_POLL_MS = 30_000
-
-/** A realtime count follows its table by reading again every 3 s. */
-const REALTIME_POLL_MS = 3000
-
-/** How often a count is read again, or never. */
-const pollEvery = (source: TabCountSource | undefined): number | undefined => {
-  if (source?.refreshMode === 'poll') return source.pollIntervalMs ?? DEFAULT_POLL_MS
-  return source?.refreshMode === 'realtime' ? REALTIME_POLL_MS : undefined
-}
+/** What tells a count its table changed: a write of the page, and the page's connection. */
+const WRITE_EVENTS = ['sovrium:crud-success', 'sovrium:row-event']
 
 /** The noun after the figure, singular and plural. */
 export interface TabCountLabel {
@@ -83,8 +72,8 @@ const readCount = async (source: TabCountSource): Promise<number | null> => {
 }
 
 /**
- * The live figure of one counted tab, read on mount and again on the binding's
- * refresh while the page is visible. Plain state rather than the page's query
+ * The live figure of one counted tab, read on mount, and again when its table
+ * is written (on the page, or by another person). Plain state rather than the page's query
  * cache: a tab strip draws on every page that has one, and the cache's weight
  * would ride with it.
  */
@@ -94,7 +83,7 @@ export function useTabCount(source: TabCountSource | undefined): number | undefi
   sourceRef.current = source
   const question =
     source === undefined ? undefined : JSON.stringify([source.table, source.view, source.filter])
-  const every = pollEvery(source)
+  const table = source?.table
   useEffect(() => {
     if (question === undefined) return undefined
     const state = { live: true }
@@ -106,17 +95,19 @@ export function useTabCount(source: TabCountSource | undefined): number | undefi
       })
     }
     read()
-    const timer =
-      every === undefined
-        ? undefined
-        : setInterval(() => {
-            if (!document.hidden) read()
-          }, every)
+    // A write on the page, or another person's change the page's connection
+    // reports, reads the figure again.
+    // The controller is handed over as the listeners' options: its `signal` removes them.
+    const stop = new AbortController()
+    const onWrite = (event: Event): void => {
+      if ((event as CustomEvent<{ table?: string } | undefined>).detail?.table === table) read()
+    }
+    WRITE_EVENTS.forEach((name) => document.addEventListener(name, onWrite, stop))
     return () => {
       state.live = false
-      if (timer !== undefined) clearInterval(timer)
+      stop.abort()
     }
-  }, [question, every])
+  }, [question, table])
   return count
 }
 

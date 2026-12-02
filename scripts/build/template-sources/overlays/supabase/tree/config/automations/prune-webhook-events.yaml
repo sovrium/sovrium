@@ -1,0 +1,18 @@
+# Every night at 03:00, the events other systems sent more than 90 days ago
+# are deleted: the table keeps a quarter of history and stops growing. Each
+# night's run, and how many rows it removed, is in the operator console. An
+# admin can also run it now from there.
+name: prune-webhook-events
+trigger:
+  type: cron
+  expression: '0 3 * * *'
+actions:
+  - name: prune
+    type: record
+    operator: batchDelete
+    props:
+      table: webhook_events
+      filter:
+        conditions:
+          - { field: received_at, operator: lessThan, value: '{{now-90d}}' }
+      limit: 10000

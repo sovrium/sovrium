@@ -23,31 +23,26 @@
  *
  * ─── THE `{ system }` ARM RESOLVES SERVER-SIDE ──────────────────
  *
- * The record CAN be resolved server-side: `route-setup/system-rows-fetcher.ts`
+ * The record CAN be resolved server-side: `api/runtime/page-endpoint-readers.ts`
  * is a reader that calls our own API ON THE RENDER PATH with the caller's
  * identity headers borrowed, threaded into BOTH render funnels — the operator
  * page route and the mounted-app route. `page.redirectToFirst` and the system
- * option source spend it too, and `systemRecordFetcher` is that same reader
+ * option source spend it too, and `fetchSystemRecord` is that same reader
  * against `recordKey` instead of `rowsKey`.
  *
- * So both arms of one binding reach the same outcome: the record is in the
- * FIRST response, and a route param naming no record is the page's own 404
- * rather than a 200 whose heading reads `$record.title`.
+ * So both arms reach the same outcome: the record is in the FIRST response, and
+ * a route param naming no record is the page's own 404.
  *
- * THE READ BORROWS THE CALLER'S IDENTITY. Reading the endpoint with the
- * server's own authority would look identical on the page that motivated this
- * and would publish an admin-only record to anonymous visitors. The fetcher
- * forwards the caller's session, so an endpoint that refuses this caller makes
- * the page 404 for them (S1: 404, never 401/403).
+ * THE READ BORROWS THE CALLER'S IDENTITY: read with the server's own authority
+ * it would publish an admin-only record to anonymous visitors. An endpoint that
+ * refuses this caller makes the page 404 for them (S1: 404, never 401/403).
  *
  * THE CLIENT MARKER REMAINS THE FALLBACK for a render with NO fetcher — a
  * static build, or any caller with no HTTP context. When the server did resolve
- * the record the marker is not emitted at all, because leaving it mounted costs
- * every visitor a duplicate authenticated read of a record already in the HTML
- * in front of them.
+ * the record the marker is not emitted at all: leaving it mounted costs every
+ * visitor a duplicate read of a record already in the HTML in front of them.
  *
- * Lives in its own module so `render-page.tsx` stays under the line cap and the
- * two-path contract is isolated.
+ * A read that FAILED (`read-failure-alert.ts`) draws the page saying so.
  */
 
 import {
@@ -69,6 +64,11 @@ import {
   substituteRecordInMeta,
 } from '@/presentation/render/resolve/page-collection-resolver'
 import { bindPageRecordToButtons } from '@/presentation/render/resolve/page-record-buttons'
+import {
+  orReadFailed,
+  pageReadFailurePage,
+  READ_FAILED,
+} from '@/presentation/render/resolve/read-failure-alert'
 import { pageRecordScope } from '@/presentation/render/resolve/record-repeat-expansion'
 import {
   filterChildrenForRecord,
@@ -76,6 +76,7 @@ import {
   omitRecordGatedEntries,
 } from '@/presentation/render/resolve/record-visibility'
 import { systemRecordWithText } from '@/presentation/render/resolve/system-record-text'
+import type { ReadEndpointRecord } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { SystemDetailSource } from '@/domain/models/app/pages/components/system-detail-source'
@@ -176,7 +177,7 @@ function substitutePageComponents(
   // page: it is marked from the tree as authored, before the drop, so it waits
   // closed rather than opening on its own (the later overlay passes only see
   // the bound tree, where the trigger is already gone). Gated regions are
-  // stamped then too, so a write's refetch can redraw them (`record-visibility.ts`).
+  // stamped then too, so a write can redraw them (`record-visibility.ts`).
   const marked = markRecordGatedRegions(components as readonly ComponentListEntry[])
   const visible = markAddressedDialogs(
     components,
@@ -211,34 +212,21 @@ function substitutePageComponents(
 }
 
 /**
- * The renderer's server-side single-record reader, injected per request.
- *
- * Mirrors `SystemRowsFetcher`: absent means "this render has no HTTP context"
- * (a static build, a unit test), which degrades to the client marker rather
- * than to a 404 — a build-time render has no caller whose 404 it could be.
- * `undefined` from the fetcher itself is the opposite: a caller who exists and
- * for whom the record does not.
- */
-export type SystemRecordFetcher = (
-  endpoint: string,
-  recordKey: string | undefined
-) => Promise<Readonly<Record<string, unknown>> | undefined>
-
-/**
  * What the `{ system }` arm reads with: the record fetcher (absent in a render
  * with no HTTP context) and the reader's-language translator a run's statuses
  * are relabelled through (absent for an app with no dictionary).
  */
 export interface SystemRecordReaders {
-  readonly fetchSystemRecord?: SystemRecordFetcher | undefined
+  readonly fetchSystemRecord?: ReadEndpointRecord | undefined
   readonly translate?: RunStatusTranslator | undefined
   /** The page's language and tables, for the `{ table }` arm's text sites. */
   readonly recordText?: RecordTextContext | undefined
   /** Makes the `{ table }` arm's attachment tokens addresses, as a list row's are. */
   readonly addressRecord?: AddressBoundRecord | undefined
+  readonly retryAddress?: string | undefined // what a failed read's Retry opens
 }
 
-/** The page as bound, or the page's own 404. */
+/** The page as bound (or drawn saying its record could not be read), or the page's own 404. */
 export type PageRecordBinding =
   { readonly kind: 'page'; readonly page: Page } | { readonly kind: 'not-found' }
 
@@ -256,7 +244,7 @@ async function bindSystemRecord(
   page: Page,
   system: SystemDetailSource,
   routeParams: Readonly<Record<string, string>>,
-  { fetchSystemRecord, translate, recordText }: SystemRecordReaders
+  { fetchSystemRecord, translate, recordText, retryAddress }: SystemRecordReaders
 ): Promise<PageRecordBinding> {
   if (fetchSystemRecord === undefined) {
     const marker = buildPageSystemMarker(system, routeParams)
@@ -264,7 +252,14 @@ async function bindSystemRecord(
     return { kind: 'page', page: { ...page, components: [...kept, marker] } }
   }
   const recordId = routeParams[system.param ?? 'id'] ?? ''
-  const record = await fetchSystemRecord(buildDetailEndpointUrl(system, recordId), system.recordKey)
+  // An id that cannot be one value names no record: the page's own 404.
+  const address = buildDetailEndpointUrl(system, recordId)
+  if (address === undefined) return { kind: 'not-found' }
+  const record = await orReadFailed(fetchSystemRecord(address, system.recordKey, system.endpoint))
+  // A read that FAILED is no answer about the record: the page says so (the route's 503).
+  if (record === READ_FAILED) {
+    return { kind: 'page', page: pageReadFailurePage(page, retryAddress, recordText) }
+  }
   // Refused, absent, or naming nothing — all three are the page's own 404, and
   // are deliberately not told apart (S1, anti-enumeration). The DB arm already
   // answers a row it cannot find this way.

@@ -26,6 +26,7 @@ import {
 } from '@/domain/models/app/auth/permission-inheritance-service'
 import { checkPermissionWithAdminOverride, isAdminRole } from '@/domain/models/app/auth/permissions'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import { sharePermits } from '@/domain/models/app/tables/record-share-rule-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
 import type {
   TableFieldPermissions,
@@ -36,21 +37,14 @@ import type {
 export { resolveInheritedPermissions } from '@/domain/models/app/auth/permission-inheritance-service'
 export type { TableGateScope } from '@/domain/models/app/auth/permission-inheritance-service'
 
-/**
- * The admin override: does this role outrank every declared grant?
- *
- * The built-in `admin` always does; the app's top role does too when the scope
- * is the app ({@link TableGateScope}).
- */
+/** The admin override: the built-in `admin`, or the app's top role when the scope is the app. */
 const outranksEveryGrant = (userRole: string, scope: TableGateScope | undefined): boolean =>
   isAdminRole(userRole) ||
   (scope !== undefined &&
     !Array.isArray(scope) &&
     isAdminEquivalent(userRole, scope as AdminRoleResolvable))
 
-/**
- * Evaluate field-level permissions for a user
- */
+/** Evaluate field-level permissions for a user. */
 export function evaluateFieldPermissions(
   fieldPerms: TableFieldPermissions | undefined,
   userRole: string,
@@ -303,6 +297,45 @@ export const OPERATION_RULES: Readonly<Record<PermissionOperation, OperationRule
     },
     writes: false,
   },
+  export: {
+    before: (table, userRole, scope) => {
+      if (outranksEveryGrant(userRole, scope)) return true
+      if (!isNoAuthVisitor(userRole, scope)) return undefined
+      return (
+        anonymousGrant(table, 'read', scope) &&
+        (!declaresExport(table, scope) || anonymousGrant(table, 'export', scope))
+      )
+    },
+    judge: (grant, judgement) =>
+      hasOperationPermission(
+        'read',
+        judgement.table,
+        { role: judgement.userRole, groups: judgement.groups },
+        judgement.scope
+      ) &&
+      (grant === undefined || judgeOnLadder(grant, judgement)),
+    writes: false,
+  },
+}
+
+/** Does the resolved `permissions` block declare `export`? Omitted, it IS the read audience. */
+function declaresExport(table: GatedTable | undefined, scope: TableGateScope | undefined): boolean {
+  const effective = getEffectivePermissions(table, scope) as
+    Readonly<{ export?: unknown }> | undefined
+  return effective?.export !== undefined
+}
+
+/**
+ * May a caller take a table's records out in bulk (CSV export, grid copy, print)? `export`
+ * narrows `read`, never widens it: `read` AND, when declared, the `export` audience.
+ */
+export function hasExportPermission(
+  table: GatedTable | undefined,
+  userRole: string,
+  allTables?: TableGateScope,
+  groups: readonly string[] = []
+): boolean {
+  return hasOperationPermission('export', table, { role: userRole, groups }, allTables)
 }
 
 /** Who asks: one role, and the names of the groups she belongs to (un-prefixed). */
@@ -328,6 +361,7 @@ export function hasOperationPermission(
   allTables?: TableGateScope
 ): boolean {
   const { role: userRole, groups = [] } = caller
+  if (operation === 'comment' && !readsCommentsAs(table, caller, allTables)) return false
   const rule = OPERATION_RULES[operation]
   const early = rule.before(table, userRole, allTables)
   if (early !== undefined) return early
@@ -548,25 +582,9 @@ export function readOpensToEveryone(
 
 /**
  * Check if a user may comment on records in a table — an alias of
- * {@link hasOperationPermission}`('comment', …)`, kept for its callers.
- *
- * Comment-ability follows `permissions.comment`, NOT read. The rule:
- *
- * - When a `permissions.comment` grant is declared it is authoritative — the
- *   user's role must be in it (admin override applies). Read access alone does
- *   NOT confer comment access.
- * - When no `comment` grant is declared, a `comments` block still marks the
- *   table as a commentable surface (backward compatible — configs written before the `comment` grant
- *   existed use a `comments` block and stay read-gated).
- * - A table that declares an explicit `permissions` block but neither a
- *   `comment` grant nor a `comments` block is NON-commentable — a "post-it"
- *   such as an anonymized feedback table. A table
- *   with no `permissions` block at all stays commentable (the documented
- *   fully-open default), so the original bare-table comment specs keep passing.
- *
- * Returns true when commenting is permitted; callers translate false to a 404
- * (S1 anti-enumeration — a non-commentable surface must not be discoverable via
- * the comment endpoint).
+ * {@link hasOperationPermission}`('comment', …)`, kept for its callers. The
+ * rule is {@link OPERATION_RULES}' `comment` entry, bounded by `readComments`
+ * when the table declares it; callers translate false to a 404 (S1).
  */
 export function hasCommentPermission(
   table: Readonly<{ name: string; comments?: unknown; permissions?: TablePermissions }> | undefined,
@@ -617,6 +635,17 @@ export function hasReadPermissionForRoles(
   allTables?: TableGateScope
 ): boolean {
   return forRoles('read')(table, effectiveRoles, allTables)
+}
+
+/** Group-aware {@link hasExportPermission}, most-permissive-wins over the effective roles. */
+export function hasExportPermissionForRoles(
+  table: GatedTable | undefined,
+  effectiveRoles: readonly string[],
+  allTables?: TableGateScope
+): boolean {
+  return anyEffectiveCallerAdmits(effectiveRoles, (role, groups) =>
+    hasExportPermission(table, role, allTables, groups)
+  )
 }
 
 /**
@@ -725,21 +754,9 @@ export function hasInlineEditDefaultForRoles(
 }
 
 /**
- * Group-aware comment permission check (most-permissive-wins): {@link forRoles}`('comment')`.
- *
- * Returns true when ANY of the user's effective roles may comment. The fifth
- * member of the `*ForRoles` family, added because the comment CREATE gate
- * crosses read AND comment: making only the read half group-aware would leave a
- * group-granted caller denied by the comment half, invisibly.
- *
- * NOT A `.some()` FOLD OVER THE RAW LIST. "The declared-grant branch is a pure
- * membership test" is FALSE here: the comment branch runs the full evaluator,
- * which matches a `group:<name>` entry against memberships and never against
- * the role string. A fold would put the pseudo-role `'group:ops'` in the role
- * slot with no memberships attached, and a grant of `comment: ['group:ops']`
- * could not be satisfied by anyone — one config key, two answers. All five
- * split role from membership through {@link anyEffectiveCallerAdmits} and
- * share the one mechanism.
+ * Group-aware comment check (most-permissive-wins), {@link forRoles}`('comment')`. NOT a
+ * `.some()` fold over the raw list: that would put `'group:ops'` in the role slot with
+ * no memberships, and `comment: ['group:ops']` would admit nobody.
  */
 export function hasCommentPermissionForRoles(
   table: Parameters<typeof hasCommentPermission>[0],
@@ -747,4 +764,37 @@ export function hasCommentPermissionForRoles(
   allTables?: TableGateScope
 ): boolean {
   return forRoles('comment')(table, effectiveRoles, allTables)
+}
+
+type GrantBlock = Readonly<{ readComments?: unknown }> | undefined
+/**
+ * Does `readComments` (judged as `read` is; omitted, every reader) admit this caller? It
+ * also bounds `comment`: no post in a thread she may not read, whatever `comment` says.
+ */
+function readsCommentsAs(
+  table: GatedTable | undefined,
+  caller: OperationCaller,
+  scope?: TableGateScope
+): boolean {
+  const grant = (getEffectivePermissions(table, scope) as GrantBlock)?.readComments
+  if (table === undefined || grant === undefined) return true
+  const asRead = { name: table.name, permissions: { read: grant } }
+  return hasOperationPermission('read', asRead, caller, scope)
+}
+
+/** Who reads a record's comments: `readComments` judged as `read` is; omitted, every reader. */
+export function hasReadCommentsPermissionForRoles(
+  table: GatedTable | undefined,
+  effectiveRoles: readonly string[],
+  allTables?: TableGateScope
+): boolean {
+  if (table === undefined) return false
+  return anyEffectiveCallerAdmits(effectiveRoles, (role, groups) =>
+    readsCommentsAs(table, { role, groups }, allTables)
+  )
+}
+
+/** May a caller share a record of the table (`permissions.share`)? See `record-share-service`. */
+export function hasSharePermission(...args: Readonly<Parameters<typeof sharePermits>>): boolean {
+  return sharePermits(...args)
 }

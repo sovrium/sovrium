@@ -15,7 +15,7 @@
  * at the island root so no row-level prop threads through the body layers.
  */
 
-import { createContext, useContext } from 'react'
+import { createContext, createElement, useContext, type ReactNode } from 'react'
 import { rowIdOf } from './row-identity'
 import type { DataTableRow } from './island/table-features'
 
@@ -24,6 +24,38 @@ const ACCOUNT_SESSIONS_ENDPOINT = '/api/account/lists/sessions'
 
 /** True inside a grid reading the reader's sessions. */
 export const AccountSessionsContext = createContext(false)
+
+/**
+ * True inside a grid over a table tracking reading, provided at the island
+ * root: only there does a row's `unread` mark it unread. Elsewhere a key so
+ * named is a field or a count like any other.
+ */
+export const ReadTrackingContext = createContext(false)
+
+/** Whether a row is drawn unread: its grid tracks reading and its record is unread to her. */
+export const isUnreadRow = (tracksReading: boolean, row: DataTableRow): boolean =>
+  tracksReading && row.original['unread'] === true
+
+/** Whether this row is drawn unread, read from the grid's {@link ReadTrackingContext}. */
+export const useUnreadRow = (row: DataTableRow): boolean =>
+  isUnreadRow(useContext(ReadTrackingContext), row)
+
+/**
+ * What the rows of a grid mark, provided once at its root: a grid of the
+ * reader's own sessions marks each row current or not, and only a grid over a
+ * table tracking reading draws a row's read state.
+ */
+export function RowMarksProvider(props: {
+  readonly endpoint: string | undefined
+  readonly tracksReading: boolean
+  readonly children: ReactNode
+}): ReactNode {
+  return createElement(
+    AccountSessionsContext.Provider,
+    { value: isAccountSessionsEndpoint(props.endpoint) },
+    createElement(ReadTrackingContext.Provider, { value: props.tracksReading }, props.children)
+  )
+}
 
 /** Whether a grid's system endpoint is the reader's sessions list. */
 export const isAccountSessionsEndpoint = (endpoint: string | undefined): boolean =>

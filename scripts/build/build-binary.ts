@@ -31,6 +31,7 @@ import { printStderr } from '@/infrastructure/logging/cli-output'
 import { computeBuildStamp, devStampNotice, isDevStamp } from '@/infrastructure/process/build-stamp'
 import { CommandServiceLive, spawn } from '../lib/effect/command-service'
 import { writeBinaryBuildStamp } from './binary-build-stamp'
+import { nativeAddonExternalFlags, verifyCompiledBinary } from './binary-native-addons'
 import {
   changelogPayloadPaths,
   verifyCommittedChangelogPayload,
@@ -337,23 +338,16 @@ const compileBinary = (
       // payload): `<version>-dev+<sha>` unless HEAD is the `v<version>` tag.
       `--define=__SOVRIUM_BUILD_STAMP__=${JSON.stringify(stamp)}`,
       ...windowsResourceFlags(target, version),
+      // ssh2's optional add-ons stay out of every target ([internal ref] D3, A2).
+      ...nativeAddonExternalFlags(),
     ]
 
     yield* run(cmd, `Compile binary for ${target.name}`, COMPILE_TIMEOUT_MS)
 
-    // Verify output
-    if (!existsSync(outPath)) {
-      return yield* new BuildBinaryError({ message: `Binary not found at ${outPath}` })
-    }
-
-    const stats = statSync(outPath)
-    if (stats.size < 1_000_000) {
-      return yield* new BuildBinaryError({
-        message: `Binary suspiciously small: ${formatSize(stats.size)}`,
-      })
-    }
-
-    console.log(`  ${target.outfile} (${formatSize(stats.size)})`)
+    // Exists, is not a stub, and embeds no native add-on.
+    const problem = verifyCompiledBinary(outPath, PROJECT_ROOT)
+    if (problem !== undefined) return yield* new BuildBinaryError({ message: problem })
+    console.log(`  ${target.outfile} (${formatSize(statSync(outPath).size)})`)
   })
 
 // ---------------------------------------------------------------------------
@@ -611,8 +605,16 @@ const main: Effect.Effect<void, BuildBinaryError, CommandService> = Effect.gen(f
   if (stamp.endsWith('-dev')) printStderr(devStampNotice(stamp))
   console.log(`Targets: ${targets.map((t) => t.name).join(', ')}`)
 
-  // Freeze `src/admin/app.ts` into the embedded console preset. FIRST, and
-  // specifically BEFORE the CSS step below: the emitted module lives in `src/`,
+  // FIRST: compose the generated templates (scripts/build/generate-templates.ts),
+  // which the static-asset embed and the CSS candidate scan below both read.
+  yield* run(
+    ['bun', 'run', 'scripts/build/generate-templates.ts'],
+    'Generate templates',
+    CODEGEN_TIMEOUT_MS
+  )
+
+  // Freeze `src/admin/app.ts` into the embedded console preset, specifically
+  // BEFORE the CSS step below: the emitted module lives in `src/`,
   // so the candidate scanner walks it, and the corpus must be built from the
   // settled preset bytes. Reversed, the binary ships a console whose own chrome
   // classes were never compiled — see scripts/build/generate-admin-preset.ts.

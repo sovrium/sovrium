@@ -37,7 +37,7 @@ export const resolveWebhookCaller = (c: Context, app: App, trigger: WebhookTrigg
     const session = getSessionContext(c)
     if (session === undefined) return undefined
     const role = yield* getUserRole(session.userId, app)
-    return yield* identifyRequester({ id: session.userId, role })
+    return yield* identifyRequester({ id: session.userId, role }, app.languages)
   })
 
 /**

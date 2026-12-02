@@ -8,7 +8,10 @@
 import { type ReactElement } from 'react'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { isAccountLinkMethod } from '@/presentation/design/auth-form-types'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { islandAllStrings } from '@/presentation/render/registry/island-loading-label'
@@ -99,6 +102,7 @@ function renderSsoForm(
     >
       {routesByDomain && (
         <button
+          {...buttonSlotAttributes()}
           type="submit"
           disabled
           className={`${computeButtonDefaultClasses()} w-full`}
@@ -109,6 +113,7 @@ function renderSsoForm(
       {providers.map((provider) => (
         <button
           key={provider.id}
+          {...buttonSlotAttributes()}
           type="button"
           disabled
           data-sso-provider={provider.id}
@@ -154,6 +159,7 @@ function renderPasskeyForm(
       className={resolveClasses(computeFormLayoutClasses(), props.className as string | undefined)}
     >
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         disabled
         className={`${computeButtonDefaultClasses({ variant: registers ? 'default' : 'secondary' })} w-full`}

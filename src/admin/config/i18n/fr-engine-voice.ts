@@ -68,5 +68,13 @@ export default {
   'sovrium.recordDrawer.invalidJson': 'Saisis un JSON valide.',
   'sovrium.recordDrawer.saveRefused':
     'Tu ne peux pas modifier cet enregistrement, ou il n’existe plus.',
+  'sovrium.auth.invalidCode':
+    'Ce code n’a pas fonctionné. Essaie celui que ton application affiche maintenant.',
+  'sovrium.twoFactor.codesHint':
+    'Garde ces codes en lieu sûr : chacun te connecte une fois si tu perds ton application d’authentification.',
+  'sovrium.twoFactor.requiredNotice':
+    '{app} exige la vérification en deux étapes pour ton compte. Active-la pour continuer.',
+  'sovrium.twoFactor.scanHint':
+    'Scanne ce QR code avec ton application d’authentification, puis saisis le code qu’elle affiche.',
   'sovrium.tree.loadFailed': '{label} n’a pas pu se charger. Recharge la page pour réessayer.',
 } as const

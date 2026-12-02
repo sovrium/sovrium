@@ -1,0 +1,72 @@
+# The deals as a board, one column per stage. Dragging a card to another
+# column changes its stage, the same edit as picking the stage in its drawer.
+# Won and Lost start folded: they hold outcomes, not work in progress.
+name: deals-board
+path: /deals/board
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Deals board · Fernhill & Co
+  description: Open deals by stage; drag a card to move a deal on.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Deals board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: deals-toolbar
+              - type: kanban
+                dataSource:
+                  table: deals
+                  bindTo: deals-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: close_date, direction: asc }
+                kanbanGroupBy:
+                  field: stage
+                  collapsed: [Won, Lost]
+                  columnSizing: fill
+                  columnWidths: { Won: 6rem, Lost: 6rem }
+                drag:
+                  enabled: true
+                emptyColumnMessage: No deals in this stage.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-xs text-muted-foreground
+                      content: $record.company
+                  footer:
+                    - { field: amount, format: currency }
+                    - { field: close_date, format: short-date }
+                    - { field: owner, format: avatar }
+                  onClick:
+                    action: openSheet
+                    component: deals-record
+              - $ref: ./_deals-record.yaml

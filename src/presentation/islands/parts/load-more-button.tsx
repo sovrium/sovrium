@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+  type ButtonSize,
+} from '@/presentation/design/button-default-classes'
 import type { ReactElement } from 'react'
 
 /** The shared F1 secondary button, resolved once: it depends on nothing. */
@@ -24,6 +28,11 @@ interface LoadMoreButtonProps {
   readonly footerClassName: string
   /** Defaults to the shared secondary button a gallery and a list both use. */
   readonly buttonClassName?: string
+  /**
+   * The size `buttonClassName` draws at, named on the button. The shared
+   * secondary button is small; a caller passing its own class names its size.
+   */
+  readonly buttonSize?: ButtonSize
   /** Visible label, which is also the accessible name. */
   readonly label?: string
 }
@@ -45,6 +54,7 @@ export function LoadMoreButton({
   isLoading = false,
   footerClassName,
   buttonClassName = SECONDARY_BUTTON_CLASSES,
+  buttonSize = 'sm',
   label = 'Load More',
 }: LoadMoreButtonProps): ReactElement {
   return (
@@ -53,6 +63,7 @@ export function LoadMoreButton({
       className={footerClassName}
     >
       <button
+        {...buttonSlotAttributes(buttonSize)}
         type="button"
         onClick={onClick}
         disabled={isLoading}

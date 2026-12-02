@@ -1,0 +1,61 @@
+# The scoping tasks the capture-lead workflow's loop opened, one per service
+# a lead asked for, with the team that owns each. The Open view hides the done
+# ones. A row opens the task in a drawer.
+name: tasks
+path: /tasks
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Tasks · Bramblewood
+  description: The scoping tasks opened for each lead, by service and team.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: tasks-toolbar
+              - type: table
+                dataSource:
+                  table: tasks
+                  bindTo: tasks-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: title, label: Task, frozen: true }
+                  - { field: service, label: Service }
+                  - { field: company, label: Company }
+                  - { field: team, label: Team }
+                  - { field: status, label: Status }
+                  - { field: lead_email, label: Lead email }
+                  - { field: created_at, label: Created }
+                summary:
+                  - { field: title, function: count, label: Tasks }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: tasks-record
+                emptyMessage: No tasks yet.
+                emptyDescription: Each service a qualified lead asks for opens a task here, for the team that owns the lead.
+                noMatchMessage: No tasks match these filters.
+              - $ref: ./_tasks-record.yaml

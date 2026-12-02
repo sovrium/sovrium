@@ -1,0 +1,36 @@
+# Each new response is also posted, as JSON, to the address the operator sets
+# in RESEARCH_WEBHOOK_URL: a chat channel's incoming webhook, a notebook, a
+# tool of your own. Leave the variable empty and nothing is sent.
+name: post-the-response
+label: New response — post it to your own tool
+description: Post each new response to the address in RESEARCH_WEBHOOK_URL.
+enabled: true
+trigger:
+  type: record
+  table: research_survey_responses
+  events:
+    - create
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.RESEARCH_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: postResponse
+    type: http
+    operator: post
+    props:
+      url: $env.RESEARCH_WEBHOOK_URL
+      headers:
+        Content-Type: application/json
+      body:
+        role: '{{trigger.data.record.role}}'
+        team_size: '{{trigger.data.record.team_size}}'
+        research_frequency: '{{trigger.data.record.research_frequency}}'
+        satisfaction: '{{trigger.data.record.satisfaction}}'
+        biggest_pain: '{{trigger.data.record.biggest_pain}}'
+        source: '{{trigger.data.record.utm_source}}'

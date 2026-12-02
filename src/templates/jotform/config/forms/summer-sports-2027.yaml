@@ -1,0 +1,27 @@
+# Next summer's sports clinic: forty places, open from 1 May 2027. Until then
+# its link says when it opens; once forty people have signed up, it says it is
+# full.
+id: 6
+name: summer-sports-2027
+title: Summer sports clinic 2027
+description: Six Saturday mornings of strength and injury-prevention work for runners and team players.
+access:
+  require: all
+submitTo:
+  table: sports_clinic_signups
+availability:
+  opensAt: '2027-05-01T08:00:00Z'
+  maxSubmissions: 40
+  closedPage:
+    title: The summer sports clinic opens on 1 May 2027
+    message: Forty places, first come first served. Until then, an intake gets you seen for an injury now.
+    cta: { label: Start an intake, href: /forms/patient-intake }
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+fields:
+  - { kind: table-field, column: full_name, label: Your name, required: true }
+  - { kind: table-field, column: email, label: Your email, required: true }
+  - { kind: table-field, column: sport, label: Your sport }
+  - { kind: table-field, column: season, hidden: true, defaultValue: Summer 2027 }

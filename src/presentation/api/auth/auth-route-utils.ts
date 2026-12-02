@@ -26,6 +26,8 @@
  * independent.
  */
 
+import { GUEST_SIGN_INS_PER_CLIENT_PER_HOUR } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { WALLET_REQUESTS_PER_WINDOW } from '@/domain/models/app/auth/wallet-sign-in-service'
 import { resolveRateLimitWindowSeconds } from '@/domain/models/process-env/rate-limit-window'
 import {
   resolveRateLimitReads,
@@ -90,6 +92,14 @@ const getAuthRateLimitConfigs = (): Readonly<Record<string, EndpointRateLimitCon
     '/api/auth/sign-up/email': {
       windowMs,
       maxRequests: 20, // 20 signups per window (prevents abuse while allowing test scenarios)
+    },
+    // A guest sign-in writes an account with no credential at all: 30 an hour
+    // per client address, counted before the account is written. The hour is
+    // fixed, not the configurable window: there is no instance-wide ceiling,
+    // which anyone could spend to lock every other visitor out.
+    '/api/auth/sign-in/anonymous': {
+      windowMs: 60 * 60 * 1000,
+      maxRequests: GUEST_SIGN_INS_PER_CLIENT_PER_HOUR,
     },
     '/api/auth/request-password-reset': {
       windowMs,
@@ -162,6 +172,11 @@ const getAuthRateLimitConfigs = (): Readonly<Record<string, EndpointRateLimitCon
     // expired rows they leave are swept daily (`auth-expired-rows-sweep.ts`).
     '/api/auth/device/code': { windowMs, maxRequests: 20 },
     '/api/auth/passkey/generate-authenticate-options': { windowMs, maxRequests: 30 },
+    // Wallet sign-in: the nonce route writes a verification row, the sign-in
+    // route checks a signature. Each is counted per client address before
+    // anything is read, so a well-signed message past the budget is refused too.
+    '/api/auth/wallet/nonce': { windowMs, maxRequests: WALLET_REQUESTS_PER_WINDOW },
+    '/api/auth/sign-in/wallet': { windowMs, maxRequests: WALLET_REQUESTS_PER_WINDOW },
   }
 }
 
@@ -208,6 +223,9 @@ export const API_KEY_TABLES_BUDGET = 300
 /** Reads one visitor address that is not signed in may make per window. */
 export const ANONYMOUS_TABLES_READS = 100
 
+/** The calls of database functions, which draw on the `call` budget. */
+const DATABASE_FUNCTION_CALLS = '/api/database-functions/'
+
 /**
  * Which budget a `/api/tables*` request draws on, and its size, for the caller
  * named by `callerKey` (`user:<id>`, `key:<digest>` or `ip:<address>`):
@@ -216,7 +234,10 @@ export const ANONYMOUS_TABLES_READS = 100
  * - a write (POST, PATCH, PUT, DELETE): the caller's one write budget,
  *   `RATE_LIMIT_WRITES` — a batch request is one write;
  * - a read by a signed-in person: `RATE_LIMIT_READS`, a ceiling no page reaches;
- * - a read by a visitor who is not signed in: {@link ANONYMOUS_TABLES_READS}.
+ * - a read by a visitor who is not signed in: {@link ANONYMOUS_TABLES_READS};
+ * - a call of a database function (`/api/database-functions/*`): a read, so
+ *   it spends nothing of the write budget, on a `call` budget of its own the
+ *   size of the read budget (an API key's calls draw on the key's budget).
  *
  * The list endpoint and the record endpoints keep separate read budgets.
  * A `HEAD` is counted as the read it runs; any other method (`OPTIONS`) is
@@ -235,6 +256,13 @@ export const tablesBudgetOf = (
   if (callerKey.startsWith('key:')) {
     return { bucket: 'key', config: { windowMs, maxRequests: API_KEY_TABLES_BUDGET } }
   }
+  const signedIn = callerKey.startsWith('user:')
+  if (path.startsWith(DATABASE_FUNCTION_CALLS)) {
+    // A call is a POST; a preflight to the path is not counted.
+    if (verb !== 'POST') return undefined
+    const maxRequests = signedIn ? resolveRateLimitReads(process.env) : ANONYMOUS_TABLES_READS
+    return { bucket: 'call', config: { windowMs, maxRequests } }
+  }
   if (TABLES_WRITE_METHODS.has(verb)) {
     return {
       bucket: 'write',
@@ -242,9 +270,7 @@ export const tablesBudgetOf = (
     }
   }
   if (verb !== 'GET') return undefined
-  const maxRequests = callerKey.startsWith('user:')
-    ? resolveRateLimitReads(process.env)
-    : ANONYMOUS_TABLES_READS
+  const maxRequests = signedIn ? resolveRateLimitReads(process.env) : ANONYMOUS_TABLES_READS
   return {
     bucket: `read:${path === '/api/tables' ? 'list' : 'records'}`,
     config: { windowMs, maxRequests },
@@ -282,6 +308,21 @@ export const getTablesRateLimitRetryAfter = (
   const budget = tablesBudgetOf(method, path, callerKey)
   if (!budget) return 0
   return tablesLimiter.getRetryAfter(tablesKey(budget.bucket, callerKey), budget.config.windowMs)
+}
+
+/** The path every batchable read is counted under: the record reads' budget. */
+const BATCHED_READ_PATH = '/api/tables/batch/records'
+
+/**
+ * The records read budget of `callerKey`, as a batch of reads spends it: the
+ * limiter, the key its instants are kept under, and the budget's size.
+ * `undefined` when such a read is not counted for that caller.
+ */
+export const recordsReadBudgetOf = (callerKey: string) => {
+  const budget = tablesBudgetOf('GET', BATCHED_READ_PATH, callerKey)
+  return budget === undefined
+    ? undefined
+    : { limiter: tablesLimiter, key: tablesKey(budget.bucket, callerKey), config: budget.config }
 }
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,142 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Six linked tables, a page for each way of looking at them (a grid, a board,
+# a calendar, a gallery), a drawer that opens one record in place, an overview
+# page built from the figures, and a public form that writes into a table.
+name: fernhill
+displayName: Fernhill & Co
+version: 1.0.0
+description: >-
+  The accounts, deals and posts of a small wholesale bakery: linked tables
+  with grids, boards, calendars and galleries, an overview of the pipeline,
+  and a public form for new stockists.
+
+# The settings this app reads from the environment, beside the server's own.
+# Both are optional: without them the app runs, and the features that need
+# them stay idle.
+env:
+  - key: SALES_INBOX
+    description: The team's inbox, sent the stockist notices and the Monday pipeline digest.
+    required: false
+  - key: SCIM_TOKEN
+    description: Bearer token (32 characters or more) your identity provider sends to provision accounts over SCIM.
+    required: false
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the Company account button.
+    required: false
+  - key: FERNHILL_WEBHOOK_URL
+    description: The address each new or changed deal is posted to, such as your bookkeeping tool's webhook.
+    required: false
+  # Read by the AI steps and the assistant. Unset, the app runs without AI:
+  # the assistant says what to set and no reply is drafted.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the provider has no default one.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/companies.yaml
+  - $ref: ./config/tables/contacts.yaml
+  - $ref: ./config/tables/deals.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/posts.yaml
+  - $ref: ./config/tables/inquiries.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/call-back-inquiry.yaml
+  - $ref: ./config/automations/nightly-reset.yaml
+  - $ref: ./config/automations/answer-comment.yaml
+  - $ref: ./config/automations/notify-mention.yaml
+  - $ref: ./config/automations/deal-won.yaml
+  - $ref: ./config/automations/deal-lost.yaml
+  - $ref: ./config/automations/confirm-close-date.yaml
+  - $ref: ./config/automations/prepare-contract.yaml
+  - $ref: ./config/automations/proposal-follow-up.yaml
+  - $ref: ./config/automations/website-inquiry.yaml
+  - $ref: ./config/automations/ask-reference.yaml
+  - $ref: ./config/automations/mark-won.yaml
+  - $ref: ./config/automations/close-stale-leads.yaml
+  - $ref: ./config/automations/deal-sheet.yaml
+  - $ref: ./config/automations/inquiry-reference.yaml
+  - $ref: ./config/automations/stockist-notice.yaml
+  - $ref: ./config/automations/pipeline-digest.yaml
+  - $ref: ./config/automations/draft-reply.yaml
+  - $ref: ./config/automations/deal-to-bookkeeping.yaml
+
+# The assistant on /assistant, which answers questions about the records. It
+# needs an AI provider at runtime (AI_PROVIDER); without one the rest of the
+# app runs as before.
+agents:
+  - $ref: ./config/agents/records-assistant.yaml
+
+# What reaches a person in the bell at the top of the sidebar. A mention in a
+# comment is the one kind this app sends; each person may also have it emailed.
+notifications:
+  kinds:
+    - name: mention
+      label: Mentions
+      channels: { inApp: true }
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/stockist.yaml
+  - $ref: ./config/forms/call-log.yaml
+  - $ref: ./config/forms/new-deal.yaml
+
+# Listed in the order of the sidebar: the overview is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/companies.yaml
+  - $ref: ./config/pages/companies-cards.yaml
+  - $ref: ./config/pages/companies-groups.yaml
+  - $ref: ./config/pages/companies-map.yaml
+  - $ref: ./config/pages/contacts.yaml
+  - $ref: ./config/pages/deals.yaml
+  - $ref: ./config/pages/deals-board.yaml
+  - $ref: ./config/pages/deals-new.yaml
+  - $ref: ./config/pages/deals-calendar.yaml
+  - $ref: ./config/pages/deals-timeline.yaml
+  - $ref: ./config/pages/deals-trash.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/tasks-mine.yaml
+  - $ref: ./config/pages/tasks-plan.yaml
+  - $ref: ./config/pages/posts.yaml
+  - $ref: ./config/pages/posts-calendar.yaml
+  - $ref: ./config/pages/posts-board.yaml
+  - $ref: ./config/pages/posts-gallery.yaml
+  - $ref: ./config/pages/inquiries.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/thanks.yaml
+  - $ref: ./config/pages/stockists.yaml
+  - $ref: ./config/pages/portal.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/start.yaml
+  - $ref: ./config/pages/terms.yaml
+
+# No "Built with Sovrium" badge: the public form and the thank-you page are
+# read by the bakery's customers, under the bakery's name alone. Remove this
+# line to show the badge again.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's grid, board, calendar and gallery listen to.
+components:
+  - $ref: ./config/components/delivery-round.yaml
+  - $ref: ./library/block/companies-toolbar.yaml
+  - $ref: ./library/block/contacts-toolbar.yaml
+  - $ref: ./library/block/deals-toolbar.yaml
+  - $ref: ./library/block/tasks-toolbar.yaml
+  - $ref: ./library/block/posts-toolbar.yaml
+  - $ref: ./library/block/inquiries-toolbar.yaml

@@ -2,7 +2,15 @@
 
 > The `/api/admin/*` endpoints the operator console is built on: overview and list shapes, the users and tables overviews, the developer reads, the organisation graph and the design-system export. Every one is admin-gated and answering `404` to anyone else.
 
-The console is backed by the `/api/admin/*` read API, the same endpoints you can call directly for incident reports, on-call handoffs, or SOC 2 and GDPR review. Every endpoint is admin-gated, emits a canonical audit-log event, and returns `404` on unauthorized access.
+The operator console reads the `/api/admin/*` endpoints, and you can call them too, for an incident report or a GDPR review. Every one needs an admin session and answers `404` to anyone else.
+
+```bash
+# The smallest read: which config is running
+curl -H 'Cookie: <admin session>' http://localhost:3000/api/admin/config/version
+
+# A period-scoped overview
+curl -H 'Cookie: <admin session>' 'http://localhost:3000/api/admin/tables/overview?period=7d'
+```
 
 ## Endpoint shapes
 
@@ -11,90 +19,138 @@ The console is backed by the `/api/admin/*` read API, the same endpoints you can
 | **Overview** | `GET /api/admin/{domain}/overview` | Period-aware totals, a bucketed time series, and derived health metrics.     |
 | **List**     | `GET /api/admin/{domain}`          | Cursor-paginated items, each with an operator-grade `_admin` metadata block. |
 
-Domains include `config`, `automations`, `users`, `tables`, `buckets` and `forms`. Overview endpoints share one period preset (`24h` / `7d` / `30d`); list endpoints accept cursor pagination, free-text search, and `?include_deleted=true`. The automation run history also answers a page by number (`?page=2&limit=25`) and reports the `total` of the runs matching its filters, how many of them failed or wait, and that count as one sentence in the operator's language, so a reader can number its pages. A read that sets no caching header of its own answers `Cache-Control: no-store`.
+Domains include `config`, `automations`, `users`, `tables`, `buckets` and `forms`. Overviews take `?period=24h`, `7d` or `30d`. Lists take a cursor, free-text search and `?include_deleted=true`. A read sets `Cache-Control: no-store` unless it says otherwise.
 
-The automations catalogue, `GET /api/admin/automations`, lists every automation your configuration declares. An automation still holding `{{todo.<name>}}` placeholders carries `placeholderCount` and `placeholders`, each one naming the placeholder (`name`), where it sits (`path`, e.g. `actions[1]` or `trigger`) and the step holding it (`step`), read together as one `label` (`notifyChannel · webhookUrl`). Both are absent when it holds none.
+The tables overview counts up to the moment you read it, so a record written just before the request is included.
 
-The connections list and detail, `GET /api/admin/connections` and `GET /api/admin/connections/:id`, name each connection with one `label`: the `label` its configuration declares, when it declares one; otherwise its `name` and `provider` joined by a middle dot with a space either side (`pennylane-prod · pennylane`), or the `name` alone when the two are the same word, compared without regard to case. It is built from the configuration's own words, so it reads the same in every language; `name` and `provider` stay on the row beside it.
+## Catalogues
 
-Each connection also says where it is used and whether it still works. `usedBy` lists the automations whose steps call it, as `{ "kind": "automation", "name", "label" }`, sorted by name and read from your configuration. `lastUsedAt` is when a step calling it last ran, and `lastError` that step's error when it failed: a later successful call sets it back to `null`. Both are `null` until a call has run. Nothing a call sent is carried.
+| Endpoint                                                                       | Each item also carries                                                                                                                                           |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/automations`                                                   | `placeholderCount` and `placeholders` while it holds `{{todo.<name>}}` placeholders: each one's `name`, `path` (`actions[1]`), `step` and `label`                |
+| `GET /api/admin/automations/runs`                                              | page numbers (`?page=2&limit=25`), the `total` matching, how many failed or wait, and a one-sentence count                                                       |
+| `GET /api/admin/connections` and `/:id`                                        | a `label` (its declared label, else `name · provider`), `usedBy` (the automations calling it), `lastUsedAt` and `lastError` (reset to `null` by a later success) |
+| `GET /api/admin/templates`                                                     | a `label` from its file name: `templates/reminder-email.html` reads `Reminder email`                                                                             |
+| `GET /api/admin/forms`, `/tables/overview` (`by_table`), `/buckets`, `/agents` | its `description`, when declared; a `$t:` description is read in the console's language                                                                          |
 
-The tables overview's period runs up to the moment it is read, its latest bucket left open: a record written an instant before the request counts in the period, even when the database clock runs slightly ahead of the server's. It answers the same numbers over HTTP and through the MCP server.
+## Instance health
 
-The Welcome page's read, `GET /api/admin/attention`, also carries the five facts its **Instance health** card draws, under the names and with the values `GET /api/admin/instance` gives them: `version`, `bootedAt`, `database`, `storage` and `aiProvider`. They are words, never an address or a key. Beside them it judges the instance's health: `uptimeMs` (how long since `bootedAt`), `databaseHealth`, `storageHealth` and `aiProviderHealth` (each `healthy` or `degraded`, the last absent when the app calls no model) and `health`, `degraded` as soon as one part is. Each part is checked with a short timeout, and the AI and S3 checks are cached for a minute, so reading the page never waits on a slow provider.
+`GET /api/admin/attention` carries the **Instance health** card: `version`, `bootedAt`, `database`, `storage` and `aiProvider` (the same values `GET /api/admin/instance` gives), plus `uptimeMs` and a `healthy` or `degraded` verdict per part and overall. Each check has a short timeout, and the AI and S3 checks are cached for a minute.
 
-A form, a table, a bucket or an agent that declares a `description` carries it on its admin read: each item of `GET /api/admin/forms` and a form's detail, each `by_table` row of `GET /api/admin/tables/overview`, and each item of `GET /api/admin/buckets` and `GET /api/admin/agents`. One that declares none carries no `description` key, never an empty string. A form's `description` written as a `$t:` key is read in the operator's console language.
+## The audit trail
 
-The template list, `GET /api/admin/templates`, names each template asset with a `label` taken from its file name: no folder, no extension, its words split and the first capitalised, so `templates/reminder-email.html` reads `Reminder email`. It is there whether or not the template declares a `description`, which stays a separate fact beside it.
-
-The audit trail, `GET /api/admin/audit-log`, is read newest first, one page at a time: `?limit=` caps a page (50 by default, at most 200) and the `nextCursor` it answers reads the entries after it, `null` on the last page. An entry written while you page lands ahead of the first page, so following the cursor never repeats or skips one. `?actorId=`, `?action=`, `?transport=` and `?resourceType=` narrow it to exact matches, `?q=` to entries whose actor email, action or resource id contains the text, and `?from=` / `?to=` to a period, by the run history's rules; the filters combine. `?reads=false` leaves out the reads, the entries that only record someone looking (an action ending in `.queried` or `.read`), so the page holds what changed; `?reads=true`, or no `reads` at all, keeps them, and any other value is refused with `400`. `GET /api/admin/audit-log/facets` lists the actors and the actions the trail holds, most frequent first, to fill a filter. `GET /api/admin/audit-log/:id` answers one entry exactly as the trail lists it, its details included, and `404` for an id no entry has. Reading any of them writes nothing to the trail. `?format=csv` answers the trail as a CSV download instead (`text/csv`, a header row, then one row per entry: time, actor email, action, resource type, resource id, result and transport), with every entry the same filters select, newest first: `cursor` and `limit` do not apply, so the file is never cut to a page. A cell starting with `=`, `+`, `-` or `@` is written so a spreadsheet reads it as text. Unlike a page of the trail, the download is recorded, as a read (`audit.export.queried`), so it shows under **Show reads**.
-
-A form's submissions list, `GET /api/admin/forms/:form/submissions`, names under each row's `_admin` who sent it (`submitter`: the account's name or email, else the guest email, absent for an anonymous submission), the record it created (`linkedRecord`), how many automation runs it started (`runCount`) and its first three answers as one line (`answersPreview`), whose values read `•••` unless the bodies are revealed. One submission's read adds those runs (`_admin.runs`), and `GET /api/admin/automations/runs?submissionId=` lists them in the run history.
-
-The account directory, `GET /api/admin/users`, carries on every row what the account page shows about how the account is used: `createdAt`, `lastSignInAt` (the start of its newest session, `null` when it never signed in), `activeSessionCount` (its unexpired sessions), `twoFactorEnabled` and `signInMethods` (the provider of each linked sign-in account, `credential` for an email and password). These are facts about its sessions, never a session: no token, address or browser string is returned. It narrows on the server as `q` does, and the two filters combine with it: `?role=member` keeps the accounts holding exactly that role (a role nobody holds answers an empty directory), and `?status=banned` or `?status=active` keeps the banned accounts or the others. A `status` that is neither word is refused with `400`. `?consoleAccess=yes` keeps the accounts whose role opens the operator console and `?consoleAccess=no` the others. A role you declare falls on the side its level puts it, which is why the server answers the filter rather than a list of role names. Any other value is refused with `400`. The CSV export (`?format=csv`) honours all three.
-
-Every row also says whether it is your own account: `self` is `true` on the row of the person reading the directory and `false` on every other. That row alone carries `selfLabel`, the caption the console prints under your name ("You" in English, « Toi » in French), and the other rows leave it out. A row action can read `self` like any row field, so a menu can leave out a Ban or a Delete that the server would refuse on your own account. `GET /api/admin/roles` says the same about each role: `consoleAccess` is `true` for a role whose holders can open the console.
-
-The users overview counts accounts by role. `totals.roles` lists one `{ "name", "count" }` row for every role your app can assign, sorted by name exactly as `GET /api/admin/roles` lists them: the built-in `admin`, `member` and `viewer`, the admin-tier names `admin-editor`, `admin-viewer` and `operator`, and every role declared in `auth.roles`. A role nobody holds is still listed, with `0`. `totals.without_role` counts the accounts whose stored role is empty or is no longer a role the app can assign, such as a role removed from the configuration. Those accounts are granted nothing, and their stored value is never echoed. The role counts plus `without_role` always add up to `totals.users`.
-
-An invitation nobody has accepted yet, expired or not, is counted in `totals.invited` and nowhere else. The account it provisions is left out of `users`, the role counts, `new_in_period` and the signups series until the invitation is accepted. The dashboard's **Accounts** tile reads `totals.users`, so it leaves out pending invitations too. The MCP tool `{app}_admin_users_overview` answers the same body.
-
-> **Upgrade note.** Versions up to 0.30.0 answered `totals.by_role` with three fixed buckets, `admin`, `operator` and `member`. Every other role, including `viewer`, a role declared in `auth.roles` and an empty value, was counted as `member`, and an invitation's account was counted in `users` before anyone accepted it. `by_role` is removed. Read `totals.roles` for the per-role counts, `totals.without_role` for the accounts no role recognises, and `totals.invited` for the invitations still pending. A client that reads `by_role` now finds no such key. Expect `totals.users` to drop by the number of pending invitations.
+`GET /api/admin/audit-log` reads newest first, a page at a time. Follow `nextCursor` (`null` on the last page) and you never repeat or skip an entry.
 
 ```bash
-# Version reflection: the smallest read endpoint
-curl -H 'Cookie: <admin session>' http://localhost:3000/api/admin/config/version
-
-# Period-scoped overview
-curl -H 'Cookie: <admin session>' 'http://localhost:3000/api/admin/tables/overview?period=7d'
+curl -H 'Cookie: <admin session>' 'http://localhost:3000/api/admin/audit-log?reads=false&limit=100'
 ```
+
+- `?limit=` caps a page: 50 by default, 200 at most.
+- `?actorId=`, `?action=`, `?transport=` and `?resourceType=` match exactly. `?q=` searches the actor email, action and resource id. `?from=` and `?to=` take a period. Filters combine.
+- `?reads=false` hides entries that only record a read (an action ending in `.queried` or `.read`).
+- `?format=csv` downloads every matching entry, not a page. Cells starting with `=`, `+`, `-` or `@` are escaped for spreadsheets. The download is itself logged as `audit.export.queried`.
+- `GET /api/admin/audit-log/facets` lists actors and actions, most frequent first. `GET /api/admin/audit-log/:id` answers one entry.
+
+Reading the trail writes nothing to it. `reads` other than `true` or `false` answers `400`.
+
+## Form submissions
+
+`GET /api/admin/forms/:form/submissions` adds to each row's `_admin` the `submitter` (absent when anonymous), the `linkedRecord`, the `runCount` and an `answersPreview` (values read `•••` until revealed). One submission's read adds its `_admin.runs`. `GET /api/admin/automations/runs?submissionId=` lists the same runs.
+
+## Accounts
+
+`GET /api/admin/users` gives each account `createdAt`, `lastSignInAt` (`null` if never), `activeSessionCount`, `twoFactorEnabled` and `signInMethods` (`credential` for email and password). It never returns a token, an address or a browser string.
+
+- `?role=member` keeps accounts holding exactly that role.
+- `?status=banned` or `?status=active`.
+- `?consoleAccess=yes` or `no`, by whether the role opens the console.
+- `?format=csv` honours all three.
+
+Your own row carries `self: true` and a `selfLabel` ("You"). A row action can read `self` to hide a Ban or Delete the server would refuse. `GET /api/admin/roles` gives each role a `consoleAccess` flag.
+
+`GET /api/admin/users/:userId/export` exports one person's data: the body of her own `GET /api/account/export`, plus the fields her read rules withhold from her. Write-only values and rows others authored are left out. Each export logs `user.data.exported`.
+
+:::details When an accounts read answers `400` or `404`
+
+- A `status` or `consoleAccess` value outside the listed words answers `400`.
+- A role nobody holds answers an empty list.
+- The data export answers `404` to the read-only console tier, to anyone else and for an account that does not exist.
+
+:::
+
+## The users overview
+
+`GET /api/admin/users/overview` counts accounts. `totals.roles` lists every role your app can assign, sorted by name, including roles nobody holds (`0`). `totals.without_role` counts accounts whose role is empty or no longer declared; they are granted nothing. The two add up to `totals.users`.
+
+An invitation not yet accepted counts only in `totals.invited`, never in `users`, the role counts or the signups series. The MCP tool `{app}_admin_users_overview` answers the same body.
+
+:::details Upgrading from 0.30.0 or earlier
+
+`totals.by_role` is removed. Read `totals.roles` for per-role counts, `totals.without_role` for accounts no role recognises, and `totals.invited` for pending invitations. Expect `totals.users` to drop by the number of pending invitations.
+
+:::
+
+## Record access
+
+`GET /api/admin/tables/:table/records/:recordId/access` says what each role can do with one record.
+
+- `roles` has one row per declared role, highest first.
+- `grants` adds one row per person granted the record, on a table listed in `auth.scopeTables`.
+- Each row gives `read`, `update` and `delete` as `yes`, `no` or `depends`, plus `readableFields` and `writableFields`.
+- `depends` means the answer turns on who reads, and `condition` says why.
+
+It names roles, fields and people, never a value. Only an administrator reads it; a missing table or record answers `404`. The MCP tool `{app}_admin_record_access_read` answers the same body.
 
 ## Developer reads
 
-Four further endpoints publish what the **Developers** pages are composed from: the facts about a running instance that no static page can compute. Like every sibling above they are admin-gated and answer `404`, never `401` or `403`, to an anonymous or wrong-role caller.
+These feed the console's **Developers** pages. They return facts, never a pre-written string, so your own pages can use them too.
 
-| Endpoint                             | Body                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/admin/instance`            | The instance's resolved public origin, the declared `app.version`, the declared tables in declaration order, whether `auth.apiKeys` is on, the `application_type` an OAuth client registering on this origin must send, and flat counts: `tableCount`, `mcpToolCount`, and one per MCP category. `?limit=` caps the `tables` array only; the counts stay whole. It also says what the instance runs on: `bootedAt` (when it last started), `database` (`postgresql` or `sqlite`), `storage` (the provider `/api/admin/storage/status` reads) and `aiProvider` (the provider it would call, `null` when the app calls none). These are words only, never an address or a key. |
-| `GET /api/admin/mcp/tools`           | The MCP tools this config exposes, as `{ tools, total }`. Each row carries the exact identifier the MCP server advertises over `tools/list`, its category (`table` / `action` / `automation`), and its own description. `?category=` narrows and `total` then counts the matches; a category outside the three is refused `400`. An empty array and a zero is the **default** posture: nothing is exposed without an explicit `aiAccess` opt-in.                                                                                                                                                                                                                             |
-| `GET /api/admin/config/reflection`   | The redacted running configuration, serialized with two-space indentation, plus one flat count per declaration family, including the families the config leaves empty.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `GET /api/admin/config/declarations` | The declaration tree's rows: each declaration's own identifier (its `path` when it has one, else its `name`) and its second level: a table's field names, an automation's trigger type, a component's type. `?family=` narrows to one of `tables`, `pages`, `forms`, `automations`, `agents`, `buckets`, `connections`; a family outside the seven is refused `400`.                                                                                                                                                                                                                                                                                                         |
+| Endpoint                             | Body                                                                                                                                                                                                                                                                                          |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/instance`            | The public origin, `app.version`, the tables, whether `auth.apiKeys` is on, the `application_type` an OAuth client must send, counts (`tableCount`, `mcpToolCount`, one per MCP category), `bootedAt`, `database`, `storage` and `aiProvider` (`null` if none). `?limit=` caps `tables` only. |
+| `GET /api/admin/mcp/tools`           | `{ tools, total }`: each MCP tool's identifier, category (`table`, `action` or `automation`) and description. `?category=` narrows. Empty until a table opts in with `aiAccess`.                                                                                                              |
+| `GET /api/admin/config/reflection`   | The redacted running configuration, plus a count per declaration family.                                                                                                                                                                                                                      |
+| `GET /api/admin/config/declarations` | Each declaration's identifier and its second level (a table's fields, an automation's trigger). `?family=` narrows to `tables`, `pages`, `forms`, `automations`, `agents`, `buckets` or `connections`.                                                                                        |
 
-All four publish **facts, and never a rendered string** the console would otherwise have composed: no curl line, no joined example list, no `${origin}/api`. That is what lets any config app consume them rather than only Sovrium's own console. A page gates a heading on a count, and folds rows into a code block with `code.contentFrom`.
+An unknown `category` or `family` answers `400`.
 
 ## Organisation graph
 
-`GET /api/admin/organisation/graph` is the one read behind the console's **Access** page: who can reach what in the running configuration, and what looks wrong in it. Like its siblings it is admin-gated and answers `404` to anyone else, and it stores nothing: the graph is worked out from the configuration and the accounts on every read. The MCP tool `{app}_admin_organisation_graph` answers the same body.
+`GET /api/admin/organisation/graph` feeds the **Access** page: who can reach what, and what looks wrong. It is worked out on every read and stores nothing. The MCP tool `{app}_admin_organisation_graph` answers the same body.
 
-| Key                                   | What it holds                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nodes`                               | The people and agents, the roles and teams they stand in, the open rung (everyone, or any signed-in person), the tables, pages, forms, buckets and agents they reach, and the automations with their steps. Each node has an `id`, a `kind` and a `label` naming it; a person or agent adds how many sources it holds, how many resources it reaches and can change, and how many it reaches by more than one route. |
-| `edges`                               | What joins two nodes: a person standing in a role or team, a grant from a role, a team or the open rung to a resource, with the operations it allows, a trigger, an escalation or one step of an automation to the next. Each edge carries the labels of both ends.                                                                                                                                                  |
-| `findings`                            | What looks wrong, gravest first: a write reachable without signing in, a resource readable through the open rung, or one person who alone joins two otherwise separate parts of the graph. Each finding has a `severity` (`critical`, `warning` or `notice`), how many people it exposes (`"unbounded"` when anyone can), the names it concerns, one sentence saying it, and the `nodes` it names.                   |
-| `findingsCount`, `findingsBySeverity` | How many findings there are, in all and per severity. The Overview's **Findings** item reads the same count.                                                                                                                                                                                                                                                                                                         |
-| `exceptions`                          | Every per-field restriction and per-row rule a table declares, which a grant alone does not show.                                                                                                                                                                                                                                                                                                                    |
-| `degraded`                            | The sources that could not be read, so their part of the graph is missing rather than empty. Empty on a healthy read.                                                                                                                                                                                                                                                                                                |
+| Key                                   | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`                               | People, agents, roles, teams, everyone (the `open` node), the resources they reach and the automations. Each has an `id`, a `kind`, a `label` and `inFinding`. A label is what readers know a thing by: a page's title without the app's name, a role's or a team's label. A resource also has a `family` and a `familyLabel`, the family in the console's language (`Tables`, `Formulaires`). A page has its address as `detail`. |
+| `edges`                               | Membership, grants with their operations, triggers, escalations and automation steps.                                                                                                                                                                                                                                                                                                                                              |
+| `findings`                            | Gravest first: a write reachable without signing in, data anyone can read, a person who alone joins two parts of the graph. Each has a `severity` (`critical`, `warning`, `notice`), how many people it exposes (`"unbounded"` for anyone), a sentence and its `nodes`. A read row rule that keeps each caller to her own rows is not reported. An accepted finding moves to `acceptedFindings`.                                   |
+| `findingsCount`, `findingsBySeverity` | The totals left to review.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `acceptedFindings`                    | Findings an accepted decision accepts (`decisions[].accepts`), each with `acceptedBy`: the decision's `id` and `title`. Not counted, and they mark no node.                                                                                                                                                                                                                                                                        |
+| `exceptions`                          | Per-field restrictions and per-row rules a grant does not show.                                                                                                                                                                                                                                                                                                                                                                    |
+| `degraded`                            | Sources that could not be read, so that part is missing. Empty when healthy.                                                                                                                                                                                                                                                                                                                                                       |
 
-Every node carries `inFinding`: `true` when at least one finding names it in its `nodes`, `false` otherwise, never absent. It is what the page's graph reads to mark the nodes a finding concerns, and what a page of your own can bind a graph's `flag` to.
-
-`?node=<id>` narrows the graph to one node, everything it reaches and everything that reaches it, with the edges and exceptions between them, and echoes the id back as `appliedNode`. The findings and `degraded` are not narrowed, since they describe the instance rather than the node. An id that names nothing answers `200` with an empty graph; a malformed one answers `400`.
+`?node=<id>` narrows the graph to one node and what reaches it, echoed as `appliedNode`. Findings and `degraded` are not narrowed. An unknown id answers `200` with an empty graph; a malformed one answers `400`.
 
 ## Signing requests
 
-`GET /api/admin/signatures` is the read behind the console's **Signatures** page: every signing request of the app, newest first, as `{ requests, query }`. A row names the request's `id`, its `flow`, the `table` and `recordId` it is for (and `record`, the two as one line, `contracts · 12`), its `status`, every signer in order as one line of names and statuses (`Ada Lovelace: sent · Grace Hopper: waiting`), when it was `sentAt`, and once it has ended, `endedAt` and `keepUntil`, until when its evidence is kept. `?q=` narrows over the flow, the record and the signers' names, and is echoed back as `query`. A row never carries a signer's address or phone, a link, a code or anything that would check one, or a salt. The detail of one request, its evidence log and its export are read from `/api/signatures/requests/:requestId` and its `/evidence` and `/export` routes. Like its siblings it admits every console tier, the read-only one included, and answers `404` to anyone else; the MCP tool `{app}_admin_signature_requests_list` answers the same body.
+`GET /api/admin/signatures` feeds the **Signatures** page: every signing request, newest first, as `{ requests, query }`. A row names its `id`, `flow`, `table`, `recordId`, `record` (`contracts · 12`), `status`, signers on one line, `sentAt`, and once ended `endedAt` and `keepUntil`. `?q=` searches the flow, record and signer names.
+
+A row never carries a signer's address, phone, link or code. Open one request, its evidence and its export at `/api/signatures/requests/:requestId`, `/evidence` and `/export`. The MCP tool `{app}_admin_signature_requests_list` answers the same body.
+
+:::details Who sees which signing request
+
+A console reader sees exactly the requests whose record she can list in its table; any other request is left out and its page answers `404`. An administrator reads every request's evidence and export, even when the record is gone. Every console tier, read-only included, may call it.
+
+:::
 
 ## Design-system export
 
-Two further read endpoints project the app's design system: its tokens plus the principles, voice and usage rules declared under `design`. Both are admin-gated and return `404` to anyone else, and neither accepts a write.
+| Endpoint                              | Format                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /api/admin/design-system.json`   | A W3C Design Tokens (DTCG 2025.10) document.                                                     |
+| `GET /api/admin/design-system.md`     | A markdown brief to paste into an AI agent's context.                                            |
+| `GET /api/admin/design-system/tokens` | The resolved tokens by group. `?group=code` gives one row per role `design.code.tokens` colours. |
 
-| Endpoint                            | Format                                                            |
-| ----------------------------------- | ----------------------------------------------------------------- |
-| `GET /api/admin/design-system.json` | A W3C Design Tokens (DTCG 2025.10) document.                      |
-| `GET /api/admin/design-system.md`   | A markdown brief written to be pasted into an AI agent's context. |
-
-They read `design` only (never an environment-variable value, never record data), so the output is safe to paste into a shared context window. The same content is available offline from `sovrium design-system`.
-
-The token read, `GET /api/admin/design-system/tokens`, lists the resolved tokens by group. `?group=code` answers one row per syntax role `design.code.tokens` colours, in role order. `token` names the colour token that paints the role (`color.clay`), and the row's colour and contrast fields describe that token as it paints the code block in each scheme. An app colouring no role answers no row.
+They read `design` only, never an environment variable or record data, so the output is safe to share. `sovrium design-system` gives the same content offline.
 
 ## Related reading
 

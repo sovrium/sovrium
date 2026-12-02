@@ -1,0 +1,108 @@
+# The budget sheet: one line per spending category, with what the studio
+# allows itself each month. The category dropdown on every expense is read
+# from this sheet, so adding a line here adds a choice there.
+#
+# "Spent" and "Remaining" are never typed in: Spent adds up the expenses that
+# point at the line, Remaining subtracts it from the budget, and both follow
+# every change on the expense sheet.
+id: 2
+name: budgets
+label: Budget line
+labelPlural: Budgets
+fields:
+  - id: 1
+    name: category
+    label: Category
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: monthly_budget
+    label: Monthly budget
+    type: currency
+    currency: EUR
+    precision: 0
+    required: true
+  - id: 3
+    name: owner
+    label: Budget owner
+    type: user
+  - id: 4
+    name: expenses
+    label: Expenses
+    type: relationship
+    relatedTable: expenses
+    relationType: one-to-many
+  # What has gone out against this line: every expense except a rejected one.
+  - id: 5
+    name: spent
+    label: Spent
+    type: rollup
+    relationshipField: expenses
+    relatedField: amount
+    aggregation: SUM
+    filters: { field: status, operator: in, value: [Submitted, Approved, Reimbursed] }
+  # The budget minus what was spent. A negative figure is a line over budget:
+  # the grid paints it red, the way a conditional format would.
+  - id: 6
+    name: remaining
+    label: Remaining
+    type: formula
+    formula: monthly_budget - COALESCE(spent, 0)
+    resultType: number
+    format: currency
+    currency: EUR
+    precision: 0
+  # The line's state in words, so it reads without the colour: over budget
+  # once the spend passes the monthly figure.
+  - id: 9
+    name: state
+    label: State
+    type: formula
+    formula: "CASE WHEN COALESCE(spent, 0) > monthly_budget THEN 'Over budget' ELSE 'Within budget' END"
+    resultType: text
+  # Fixed costs come back every month at about the same figure; variable ones
+  # follow the work. The facet above the sheet narrows to one kind.
+  - id: 8
+    name: cost_type
+    label: Cost type
+    type: single-select
+    options:
+      - Fixed
+      - Variable
+    default: Variable
+  - id: 7
+    name: notes
+    label: Notes
+    type: long-text
+
+views:
+  - id: all_budgets
+    name: All budget lines
+    isDefault: true
+    sorts:
+      - { field: category, direction: asc }
+  # The one view a visitor with no account reads: the budget of each line,
+  # published on /shared/budgets for the studio's partners. It shows the line
+  # and its budget only, never an expense, a merchant or who paid.
+  - id: published_spend
+    name: Published budgets
+    fields: [category, monthly_budget]
+    sorts:
+      - { field: category, direction: asc }
+    permissions: { public: true }
+  - id: by_remaining
+    name: Least left first
+    sorts:
+      - { field: remaining, direction: asc }
+
+# The assistant may read the budget lines, as the person asking may.
+aiAccess: true
+
+# Everyone signed in reads the budgets, so a member knows what is left before
+# spending; only an admin sets or changes them.
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]

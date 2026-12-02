@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every trigger an automation can start from (10) and every action a step can run (144), in the words of the schema. An action is chosen by its `type` and, within a family, its `operator`.
+Every trigger an automation can start from (12) and every action a step can run (165), in the words of the schema. An action is chosen by its `type` and, within a family, its `operator`.
 
 ## Contents
 
@@ -21,12 +21,14 @@ Read: `sovrium docs automation-triggers`
 | `cron` | Trigger automation on a schedule using cron expressions |
 | `record` | Trigger automation when records are created, updated, or deleted. The run reads the row as stored at trigger.data.record (id, created_at, updated_at and the stamped columns included) and, for a record created through the records API or written by an automation step, who made the write at trigger.user ({ id, role, email, name }; id and role read system, email and name empty, for a write no person made). |
 | `auth` | Trigger automation on authentication events (sign-up, sign-in, invitation accepted, etc.) |
-| `form` | Trigger automation when a top-level form is submitted. The `form` property references forms[].name (HARD BREAK: was a page path). |
+| `form` | Trigger automation when a top-level form is submitted, or, with event: opened, when it opens. The `form` property references forms[].name (HARD BREAK: was a page path). |
 | `manual` | Admin-initiated workflow execution via button or API call |
 | `automation-call` | Trigger that fires when another automation invokes this one via the automation/call action. Enables sub-workflow composition. |
 | `automation-failure` | Trigger an automation when another automation fails. Enables composable failure handling without per-automation notification config. |
 | `comment` | Trigger automation when a comment is created on a record. Provides $trigger.comment.*, $trigger.record.*, $trigger.threadParticipants, $trigger.mentions, $trigger.mentionedEmails context variables. |
 | `signature` | Trigger automation when a signing request moves on. Provides $trigger.record.* and $trigger.signature.{requestId,event,status,signer,reason}. |
+| `config-applied` | Start an automation once each time the app applies a configuration it had not applied before: at start after a deploy, or when a reload applies an edited file. The run receives the new and previous versions, the files whose content changed and the paths of the pages that changed, never the configuration itself. A restart on the same configuration starts nothing. |
+| `email` | Start an automation from each received email, posted unchanged by the operator's mail server. The run receives the parsed sender, recipients, subject, text, sanitised HTML and attachments. Auto-replies, bounces and the app's own mail never start a run, a sender's address authorises nothing, and an agent acting on a message waits for a person before it writes or sends. |
 
 ## Actions
 
@@ -41,6 +43,9 @@ Read: `sovrium docs automation-actions`
 | `http` | `patch` | Send PATCH requests to external services: partial resource update with JSON default |
 | `http` | `delete` | Send DELETE requests to external services, with an optional body for APIs that accept it |
 | `http` | `request` | Send configurable HTTP requests to external services |
+| `http` | `search` | Search the web through the search service the operator configures (SOVRIUM_SEARCH_URL), answering titles, links and snippets |
+| `http` | `readPage` | Fetch a web page and answer its title and readable text, refusing private addresses, other content types and oversized pages |
+| `http` | `readFeed` | Fetch an RSS or Atom feed and answer its items in one shape, refusing private addresses, documents that are not feeds, a DOCTYPE and oversized feeds |
 | `record` | `create` | Insert a new record into a table |
 | `record` | `read` | Fetch a single record from a table by its primary key |
 | `record` | `list` | Read a filtered, ordered, paginated set of records from a table |
@@ -55,8 +60,10 @@ Read: `sovrium docs automation-actions`
 | `filter` | `continue` | Conditionally continue or stop automation based on evaluated conditions |
 | `path` | `branch` | Split automation into conditional branches, executed sequentially in declaration order |
 | `loop` | `each` | Iterate over an array and execute actions for each item |
+| `loop` | `repeat` | Run nested actions a set number of times |
 | `email` | `send` | Send emails via configured SMTP transport |
 | `email` | `suppress` | Stop mailing an address: record a bounce, a complaint or an unsubscribe on the suppression list later bulk sends consult |
+| `email` | `unsuppress` | Put an address back on a list: take it off the suppression list later bulk sends consult, for one category or every one |
 | `email` | `stats` | Count the messages a campaign or a category sent, opened, bounced, complained about and unsubscribed from |
 | `auth` | `createUser` | Create a new user account |
 | `auth` | `assignRole` | Assign a role to an existing user |
@@ -81,6 +88,7 @@ Read: `sovrium docs automation-actions`
 | `comment` | `update` | Replace the text of one comment of a record's thread, keeping its id, author, date and place, as the system or under the triggering user's edit rule |
 | `comment` | `moderate` | Set the moderation status of one comment of a record's thread (approved, pending or rejected) without touching its content, as the system or under the triggering user's moderator permission |
 | `notification` | `create` | Notify people of something: one notification per recipient, of a declared kind, listed in the app, sent by email, or kept for a periodic digest that this version does not yet send, as each recipient's preferences for that kind decide |
+| `notification` | `sms` | Send a text message through the SMS gateway the operator configures, under an hourly ceiling per automation |
 | `webhook` | `send` | Send outgoing webhook (envelope or pass-through mode) |
 | `webhook` | `response` | Construct a custom response for synchronous webhook triggers (respondImmediately: false) |
 | `delay` | `wait` | Pause automation execution for a fixed duration or until a specific datetime |
@@ -94,6 +102,7 @@ Read: `sovrium docs automation-actions`
 | `ai` | `extract` | Extract structured data from text using a language model and JSON Schema |
 | `ai` | `transcribe` | Transcribe a stored audio recording into text with the speech-to-text endpoint the operator configures (STT_* environment variables) |
 | `ai` | `agent` | Delegate a task to an AI agent for autonomous multi-step execution |
+| `ai` | `translate` | Translate a record's translatable fields into the app's other languages, following the app's translation settings |
 | `approval` | `request` | Pause execution and request human approval. Requires app.auth to be configured. |
 | `browser` | `run` | Drive a browser through fixed steps on a site with no API: sign in, fill a form, read the result. Needs the operator to enable a browser (`BROWSER_PROVIDER`). |
 | `browser` | `agent` | Let an AI agent drive a browser towards a goal on a site with no API, within listed hosts, typing secrets it never sees, its submissions held for approval. Needs the operator to enable a browser (`BROWSER_PROVIDER`) and an AI provider. |
@@ -128,14 +137,19 @@ Read: `sovrium docs automation-actions`
 | `signature` | `send` | Send a signing request for one record through a declared signing flow; outputs the request id and status |
 | `signature` | `cancel` | Cancel the open signing request of a record: unused links stop working and the request ends cancelled |
 | `data` | `set` | Compute a value, or named fields, and expose them for downstream actions |
-| `data` | `aggregate` | Compute sum/avg/min/max/count over a numeric field of an array |
+| `data` | `aggregate` | Compute sum/avg/min/max/count over a numeric field of an array, or collect a field's values into a list |
 | `data` | `sort` | Reorder an array of records by a specified field and direction |
 | `data` | `limit` | Truncate an array to the first N items |
 | `data` | `deduplicate` | Remove duplicate items from an array based on a specified key field |
-| `data` | `merge` | Concatenate two arrays, or join them on a shared key |
+| `data` | `merge` | Concatenate two arrays, join them on a key (keeping the left records, the pairs or everything), or pair them by position |
 | `data` | `split` | Divide an array into chunks of the specified size |
 | `data` | `compare` | Diff two arrays by a shared key, returning added/removed/unchanged buckets |
 | `data` | `lookup` | Find the first record in an array matching a key-value pair |
+| `data` | `parseXml` | Read an XML document into data, refusing a DOCTYPE, an oversized or an over-deep document |
+| `data` | `buildXml` | Write data as an XML document, every value escaped |
+| `data` | `parseCsv` | Read CSV text into a list of rows, keeping every value as text and refusing malformed or oversized input |
+| `data` | `splitOut` | Turn each item holding a list into one item per element of that list |
+| `data` | `lineItems` | Zip parallel lists, or separated text, into one object per position |
 | `state` | `get` | Retrieve a value from key-value state by key |
 | `state` | `set` | Store a value in key-value state with optional TTL |
 | `state` | `increment` | Atomically increment a numeric value in key-value state |
@@ -159,11 +173,14 @@ Read: `sovrium docs automation-actions`
 | `date` | `endOf` | Snap an instant forward to the inclusive end of its enclosing calendar unit in a timezone |
 | `date` | `now` | Capture the current instant, optionally rendered in a timezone and locale |
 | `flow` | `stop` | Immediately stop automation execution with optional status and output |
+| `flow` | `goto` | Jump back to an earlier step of the same sequence while a condition holds, a bounded number of times |
+| `flow` | `commit` | Keep every record write made so far: with `onFailure: rollback`, a later failure undoes only the writes made after this step. Only allowed in an automation with `onFailure: rollback`. |
 | `sovrium` | `validateConfig` | Decode a candidate app config against AppSchema and expose { valid, errors } |
 | `sovrium` | `validateBundle` | Check a stored bundle archive (its manifest, every entry against its sha256, and the config it carries) and expose { valid, name, manifest, errors } |
 | `app` | `seed` | Seed this app's own data from its seed files, or reset it to them, as `sovrium seed` would; switched on by the host with SOVRIUM_SELF_SEED |
 | `instance` | `status` | Read a supervised app's unit state, restart count, memory use, how its last run ended, current revision and the engine it runs |
 | `instance` | `usage` | Measure how many bytes a supervised app's database and stored files hold, as the app, through its one-shot usage unit |
+| `instance` | `hostResources` | Read how full the disks holding this app's data, the supervised apps and the engine store are, and the memory and CPUs this instance may use |
 | `instance` | `start` | Start a supervised app's socket, so the next request wakes the app |
 | `instance` | `stop` | Suspend a supervised app: stop its socket, its proxy and the app |
 | `instance` | `restart` | Restart a supervised app so it reads its current release and environment again: its socket, its proxy and the app stop in one call, then the socket and the app start, so requests arriving meanwhile wait for the new release |
@@ -177,4 +194,10 @@ Read: `sovrium docs automation-actions`
 | `instance` | `seed` | Load a supervised app's seed data from the release it runs, as the app, and return the per-table report |
 | `instance` | `engineInstall` | Download a Sovrium release, verify its checksum, its release signature and its version, and install it into the engine store |
 | `instance` | `enginePrune` | Remove the engine versions no current or previous release links and that are not listed to keep |
+| `transfer` | `upload` | Write a file or text to an SFTP or FTPS server, by a temporary name renamed once complete |
+| `transfer` | `download` | Read a file from an SFTP or FTPS server into storage, bounded as its bytes arrive |
+| `transfer` | `list` | List one directory of an SFTP or FTPS server: each entry's name, path, kind, size and date |
+| `transfer` | `rename` | Move or rename one file on an SFTP or FTPS server |
+| `transfer` | `delete` | Remove one file from an SFTP or FTPS server |
+| `ssh` | `command` | Run a command fixed in the config on a declared SSH host. Its output is the exit code, standard output and standard error (each kept up to 1 MiB, marked when cut), and how long it ran. |
 | `ref` | — | Reference to a reusable action template defined in app.actions[], with optional variable overrides |

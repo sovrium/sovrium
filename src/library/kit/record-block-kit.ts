@@ -54,7 +54,7 @@ export const recordFact = (label: string, field: string): BlockNode => ({
       props: { className: 'text-sm text-muted-foreground' },
       content: label,
     },
-    { type: 'record-field', props: { field, className: 'text-md text-foreground' } },
+    { type: 'record-field', props: { field, className: 'text-sm text-foreground' } },
   ],
 })
 

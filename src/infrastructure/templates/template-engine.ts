@@ -16,6 +16,7 @@ import {
 } from './encoded-template'
 import { registerHelpers } from './handlebars-helpers'
 import { isTemplateDebug } from './helper-dates'
+import { EMAIL_BODY_KEY } from './helper-documents'
 import { encodeValue, TemplateRefusal, type ValueEncoding } from './helper-encoding'
 
 /**
@@ -227,6 +228,15 @@ export const ENCODED_RENDER_OPTIONS: Handlebars.RuntimeOptions = {
 }
 
 /**
+ * An encoded render's options: an `html` render is an email step's body (the
+ * one prop that encoding is given), so it says so in the data frame.
+ */
+const encodedRenderOptions = (encoding: ValueEncoding): Handlebars.RuntimeOptions =>
+  encoding === 'html'
+    ? { ...ENCODED_RENDER_OPTIONS, data: { [EMAIL_BODY_KEY]: true } }
+    : ENCODED_RENDER_OPTIONS
+
+/**
  * Render a template for the place its output lands: every value an expression
  * inserts is encoded for `encoding` (see `encoded-template.ts`), the text
  * around it is kept. Fails only on a {@link TemplateRefusal} (a value no
@@ -242,7 +252,7 @@ export const renderTemplateFor = (
   const compiled = getCompiled(template, encoding)
   if (compiled === FAILED_COMPILE) return Result.succeed(template)
   try {
-    const rendered = compiled(context, ENCODED_RENDER_OPTIONS)
+    const rendered = compiled(context, encodedRenderOptions(encoding))
     if (encoding === 'url' && !WHOLE_EXPRESSION.test(template.trim()) && hasDotSegment(rendered)) {
       return Result.fail('a value may not make a `.` or `..` path segment')
     }

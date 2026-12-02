@@ -1,0 +1,53 @@
+# The six respondents who agreed to an interview: three booked for the coming
+# days, one already done, two still to schedule. Each has the interviewer the
+# routing gives (a score of 13 or more goes to Iris, see seed/researchers.yaml).
+# Slots are relative to the day you seed, so the calendar always shows next
+# week's interviews.
+records:
+  - key: p01
+    fields:
+      email: maya.lindgren@harbourline.example
+      name: Maya Lindgren
+      response: '@research_survey_responses.r01'
+      status: Scheduled
+      interview_slot: '{{today+2d 14:00}}'
+      interviewer: '@user:kofi.mensah@northlight.example'
+  - key: p02
+    fields:
+      email: tomas.reyes@quillworks.example
+      name: Tomas Reyes
+      response: '@research_survey_responses.r02'
+      status: Done
+      interview_slot: '{{today-3d 10:00}}'
+      interviewer: '@user:iris.okafor@northlight.example'
+      notes: 'Runs a weekly research review; findings live in a shared doc nobody opens twice.'
+  - key: p03
+    fields:
+      email: ade.bello@tinwhistle.example
+      name: Ade Bello
+      response: '@research_survey_responses.r05'
+      status: Scheduled
+      interview_slot: '{{today+3d 11:00}}'
+      interviewer: '@user:kofi.mensah@northlight.example'
+  - key: p04
+    fields:
+      email: hana.sato@meridianbank.example
+      name: Hana Sato
+      response: '@research_survey_responses.r07'
+      status: Invited
+      interviewer: '@user:iris.okafor@northlight.example'
+  - key: p05
+    fields:
+      email: luca.ferri@oakpath.example
+      name: Luca Ferri
+      response: '@research_survey_responses.r11'
+      status: Scheduled
+      interview_slot: '{{today+4d 16:00}}'
+      interviewer: '@user:iris.okafor@northlight.example'
+  - key: p06
+    fields:
+      email: priya.nair@fieldnote.example
+      name: Priya Nair
+      response: '@research_survey_responses.r13'
+      status: Invited
+      interviewer: '@user:iris.okafor@northlight.example'

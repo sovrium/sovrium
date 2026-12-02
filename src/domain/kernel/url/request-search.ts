@@ -37,13 +37,17 @@ interface RequestWithUrl {
 }
 
 /**
- * The raw query string of the incoming request, including its leading `?`, or
- * the empty string when there is none.
+ * The raw query string of the incoming request, including its leading `?` and
+ * ending before any `#`, or the empty string when there is none.
  *
  * @param c - The Hono request context.
  * @returns The verbatim search string, ready to append to a redirect target.
  */
 export const requestSearch = (c: RequestWithUrl): string => {
-  const queryIndex = c.req.url.indexOf('?')
-  return queryIndex === -1 ? '' : c.req.url.slice(queryIndex)
+  // Up to the first `#`: a fragment is never part of the query, and a target's
+  // own fragment must stay the only one in the address it is appended to.
+  const hashIndex = c.req.url.indexOf('#')
+  const url = hashIndex === -1 ? c.req.url : c.req.url.slice(0, hashIndex)
+  const queryIndex = url.indexOf('?')
+  return queryIndex === -1 ? '' : url.slice(queryIndex)
 }

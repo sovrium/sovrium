@@ -6,10 +6,18 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import { likePatternOf } from '@/domain/kernel/sql/like-pattern'
+import { LIKE_ESCAPE_CHARACTER } from '@/domain/kernel/sql/sql-formatting'
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
   isLinkedRecordsValue,
   LINKED_RECORDS_OPERATOR,
 } from '@/domain/models/app/tables/linked-records-filter-service'
+import {
+  isPageSearchValue,
+  PAGE_SEARCH_OPERATOR,
+  type PageSearchValue,
+} from '@/domain/models/app/tables/page-search-service'
 import {
   isNotLoggedCreatorValue,
   NOT_LOGGED_CREATOR_OPERATOR,
@@ -31,7 +39,8 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  * and membership in a list of people. A caller cannot send either — the records
  * API vocabulary refuses them — so each is compiled here, apart from the
  * operators a caller names. The unread count writes a third: a row not created
- * by its reader, as the activity log records it.
+ * by its reader, as the activity log records it. A page search writes a fourth:
+ * a term held by one of the fields its reader may read.
  */
 
 /**
@@ -65,6 +74,22 @@ const listMemberDdlCondition = (
     ? `(json_valid(${column}) AND EXISTS (SELECT 1 FROM json_each(${column}) WHERE json_each.value = ${quotedMember}))`
     : `(${quotedMember} = ANY(${column}))`
 
+/**
+ * A page search: one of `search.fields` holds the term, ignoring case on both
+ * engines, the term bound with its own wildcards escaped. No field matches no row.
+ */
+const pageSearchFragment = (search: PageSearchValue): Readonly<SQL> => {
+  if (search.fields.length === 0) return sql`1 = 0`
+  const pattern = likePatternOf('contains', search.term)
+  // sql-literal: keyword -- the escape character is a module constant
+  const escape = sql.raw(`'${LIKE_ESCAPE_CHARACTER}'`)
+  const matches = search.fields.map(
+    (name) =>
+      sql`LOWER(${sql.identifier(sanitizeTableName(name))}) LIKE LOWER(${pattern}) ESCAPE ${escape}`
+  )
+  return sql`(${sql.join(matches, sql.raw(' OR '))})`
+}
+
 /** The fragment of a server-written condition on `field`, or `undefined` for any other operator. */
 export const serverOperatorFragment = (
   dialect: DatabaseDialect,
@@ -83,6 +108,9 @@ export const serverOperatorFragment = (
   }
   if (operator === NOT_LOGGED_CREATOR_OPERATOR && isNotLoggedCreatorValue(value)) {
     return notLoggedCreatorFragment(field, value)
+  }
+  if (operator === PAGE_SEARCH_OPERATOR && isPageSearchValue(value)) {
+    return pageSearchFragment(value)
   }
   return undefined
 }

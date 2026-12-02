@@ -1,0 +1,1 @@
+ALTER TABLE `system_owed_object_deletes` ADD `not_before` integer;

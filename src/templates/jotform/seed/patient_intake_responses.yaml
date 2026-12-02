@@ -1,0 +1,226 @@
+# Twelve patient intakes sent over the last four weeks (`created_at`, which
+# also fills Submitted): eight approved, three still waiting for review and
+# one waiting on the patient for a missing document.
+# Three are tagged Call back and two X-ray needed.
+# Each one carries the clinic's sample consent PDF (seed/assets/), so approving
+# a waiting intake sends it to the patient for signature. A seed never signs:
+# a signature is written only when a patient signs on the consent page.
+records:
+  - key: i01
+    fields:
+      created_at: '{{today-27d 10:12}}'
+      full_name: 'Mara Lindqvist'
+      date_of_birth: '1988-04-12'
+      email: 'mara.lindqvist@example.com'
+      phone: '+44 20 7946 0001'
+      address: '14 Clifton Down Road, Bristol BS8 3HT'
+      reason: 'Physiotherapy'
+      affected_area: 'Left shoulder'
+      goals: 'Swimming again without pain'
+      symptoms: ['Pain', 'Stiffness']
+      pain_level: 6
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:amara.osei@brightwell.example'
+      referral: 'GP-REF'
+  - key: i02
+    fields:
+      created_at: '{{today-25d 18:40}}'
+      full_name: 'Jonah Whitfield'
+      date_of_birth: '1975-09-03'
+      email: 'jonah.whitfield@example.com'
+      phone: '+44 20 7946 0002'
+      address: '7 Cotham Hill, Bristol BS6 6LA'
+      reason: 'Back and neck pain'
+      goals: 'Sitting through a working day'
+      symptoms: ['Pain', 'Reduced movement']
+      returning_patient: true
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:amara.osei@brightwell.example'
+  - key: i03
+    fields:
+      created_at: '{{today-21d 08:05}}'
+      full_name: 'Priya Raman'
+      date_of_birth: '1992-01-27'
+      email: 'priya.raman@example.com'
+      phone: '+44 20 7946 0003'
+      address: '22 Gloucester Road, Bristol BS7 8AA'
+      reason: 'Sports injury'
+      affected_area: 'Right ankle'
+      goals: 'Back to five-a-side by spring'
+      symptoms: ['Swelling', 'Pain']
+      pain_level: 8
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      tags: ['X-ray needed']
+      priority: 'Urgent'
+      assignee: '@user:ines.marchetti@brightwell.example'
+      referral: 'SPORTS-CLUB'
+  - key: i04
+    fields:
+      created_at: '{{today-19d 14:22}}'
+      full_name: 'Lucas Moreau'
+      date_of_birth: '1969-11-15'
+      email: 'lucas.moreau@example.com'
+      phone: '+44 20 7946 0004'
+      address: '3 Redland Grove, Bristol BS6 6PR'
+      reason: 'Post-surgery rehab'
+      goals: 'Walking the dog without a stick'
+      symptoms: ['Stiffness', 'Reduced movement']
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      tags: ['X-ray needed']
+      priority: 'Urgent'
+      assignee: '@user:amara.osei@brightwell.example'
+      referral: 'GP-REF'
+  - key: i05
+    fields:
+      created_at: '{{today-15d 20:15}}'
+      full_name: 'Hana Kobayashi'
+      date_of_birth: '2001-06-08'
+      email: 'hana.kobayashi@example.com'
+      phone: '+44 20 7946 0005'
+      address: '51 North Street, Bristol BS3 1EN'
+      reason: 'Physiotherapy'
+      affected_area: 'Lower back'
+      goals: "A full night's sleep"
+      symptoms: ['Pain']
+      pain_level: 4
+      returning_patient: true
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:tomas.berg@brightwell.example'
+  - key: i06
+    fields:
+      created_at: '{{today-12d 09:47}}'
+      full_name: 'Diego Alvarez'
+      date_of_birth: '1984-03-19'
+      email: 'diego.alvarez@example.com'
+      phone: '+44 20 7946 0006'
+      address: '9 Whiteladies Road, Bristol BS8 1PB'
+      reason: 'General check-up'
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:ines.marchetti@brightwell.example'
+  - key: i07
+    fields:
+      created_at: '{{today-10d 12:30}}'
+      full_name: 'Sofia Petrova'
+      date_of_birth: '1996-12-02'
+      email: 'sofia.petrova@example.com'
+      phone: '+44 20 7946 0007'
+      address: '18 Ashley Down Road, Bristol BS7 9JN'
+      reason: 'Sports injury'
+      affected_area: 'Left knee'
+      goals: 'Running the Bristol half in May'
+      symptoms: ['Swelling']
+      pain_level: 5
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:ines.marchetti@brightwell.example'
+      referral: 'SPORTS-CLUB'
+  - key: i08
+    fields:
+      created_at: '{{today-8d 17:05}}'
+      full_name: 'Owen Gallagher'
+      date_of_birth: '1958-07-24'
+      email: 'owen.gallagher@example.com'
+      phone: '+44 20 7946 0008'
+      address: '6 Coronation Road, Bristol BS3 1RN'
+      reason: 'Back and neck pain'
+      goals: 'Gardening again'
+      symptoms: ['Numbness', 'Pain']
+      returning_patient: true
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Approved'
+      priority: 'Routine'
+      assignee: '@user:amara.osei@brightwell.example'
+  - key: i09
+    fields:
+      created_at: '{{today-7d 08:55}}'
+      full_name: 'Leila Haddad'
+      date_of_birth: '1990-05-11'
+      email: 'leila.haddad@example.com'
+      phone: '+44 20 7946 0009'
+      address: "27 St Michael's Hill, Bristol BS2 8DZ"
+      reason: 'Physiotherapy'
+      affected_area: 'Neck and right shoulder'
+      goals: 'Working at a desk without pain'
+      symptoms: ['Pain', 'Stiffness']
+      pain_level: 9
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Waiting for review'
+      priority: 'Urgent'
+      referral: 'GP-REF'
+  - key: i10
+    fields:
+      created_at: '{{today-3d 21:10}}'
+      full_name: 'Felix Brandt'
+      date_of_birth: '1979-02-28'
+      email: 'felix.brandt@example.com'
+      phone: '+44 20 7946 0010'
+      address: '40 Wells Road, Bristol BS4 2AG'
+      reason: 'General check-up'
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Waiting for review'
+      tags: ['Call back']
+      priority: 'Routine'
+  - key: i11
+    fields:
+      created_at: '{{today-2d 11:20}}'
+      full_name: 'Ana Costa'
+      date_of_birth: '1987-10-06'
+      email: 'ana.costa@example.com'
+      phone: '+44 20 7946 0011'
+      address: '12 Picton Street, Bristol BS6 5QA'
+      reason: 'Sports injury'
+      affected_area: 'Right hamstring'
+      goals: 'Playing hockey again'
+      symptoms: ['Swelling', 'Reduced movement']
+      pain_level: 7
+      returning_patient: true
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Waiting for review'
+      tags: ['Call back']
+      priority: 'Routine'
+      assignee: '@user:amara.osei@brightwell.example'
+      referral: 'SPORTS-CLUB'
+  - key: i12
+    fields:
+      created_at: '{{today-5d 15:40}}'
+      full_name: 'Ruth Okonkwo'
+      date_of_birth: '1964-08-17'
+      email: 'ruth.okonkwo@example.com'
+      phone: '+44 20 7946 0012'
+      address: '5 Southville Road, Bristol BS3 1DG'
+      reason: 'Post-surgery rehab'
+      goals: 'Climbing the stairs at home'
+      symptoms: ['Stiffness']
+      returning_patient: false
+      allergies: 'None known'
+      consent_form: '@asset:treatment-consent-sample.pdf'
+      status: 'Needs information'
+      tags: ['Call back']
+      priority: 'Urgent'
+      assignee: '@user:ines.marchetti@brightwell.example'
+      review_note: "Asked the patient for the surgeon's discharge letter before the first visit."

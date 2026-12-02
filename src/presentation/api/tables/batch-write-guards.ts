@@ -23,11 +23,20 @@ import {
   findWritableComputedFieldWrites,
   readonlyFieldWriteMessage,
 } from '@/domain/models/app/tables/computed-field-write-validation'
-import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import {
+  isFieldReadableByCaller,
+  maskedFieldNamesFor,
+} from '@/domain/models/app/tables/field-read-filter-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
-import { checkBatchFieldPermissions, validateBulkFieldValues } from './batch-permission-helpers'
+import {
+  checkBatchFieldPermissions,
+  refuseUndeclaredBulkFields,
+  validateBulkFieldValues,
+} from './batch-permission-helpers'
+import { refuseEngineKeptColumns } from './engine-column-guard'
+import { heldForBatchUpdate, heldForUpsert } from './held-write-rows'
 import {
   createVerdictResponse,
   enforceBulkCreateGate,
@@ -88,6 +97,13 @@ function refuseComputedFieldWrites(c: Context, app: App, records: Records): Resp
   const message = readonlyFieldWriteMessage(first)
   return c.json({ success: false, message, code: 'VALIDATION_ERROR' }, 400)
 }
+
+/** Each record's field values, the payloads the engine-kept-column refusal reads. */
+const payloadsOf = (records: Records) => records.map((record) => record.fields)
+
+/** A name the table does not declare, then a computed field the caller may write: the 400s. */
+const refuseNamedFieldWrites = (c: Context, app: App, records: Records): Response | undefined =>
+  refuseUndeclaredBulkFields(c, app, records) ?? refuseComputedFieldWrites(c, app, records)
 
 /**
  * Resolve the create-authorisation gate for batch create. Returns the
@@ -172,7 +188,9 @@ export const guardBatchCreate = (c: Context, app: App, records: Records) =>
         session,
         records,
       })) ??
+      refuseEngineKeptColumns(c, app, payloadsOf(records), 'create') ??
       checkBatchFieldPermissions({ records, app, tableName, userRole, userGroups, c }) ??
+      refuseUndeclaredBulkFields(c, app, records) ??
       validateReadonlyFields(table, records, c) ??
       refuseComputedFieldWrites(c, app, records)
     return refusal ?? (yield* validateBulkFieldValues(c, app, records))
@@ -184,16 +202,64 @@ export const guardBatchCreate = (c: Context, app: App, records: Records) =>
  * caller may write, then the per-value rules — all before the field write
  * strip, and over every record, so a refusal writes none of the batch.
  */
-export const guardBatchUpdateValues = (c: Context, app: App, records: Records) => {
+export const guardBatchUpdateValues = (
+  c: Context,
+  app: App,
+  records: readonly { readonly id: string | number; readonly fields: Record<string, unknown> }[]
+) => {
   const table = app.tables?.find((t) => t.name === getTableContext(c).tableName)
   const refusal =
-    validateReadonlyFields(table, records, c) ?? refuseComputedFieldWrites(c, app, records)
-  return refusal ? Effect.succeed(refusal) : validateBulkFieldValues(c, app, records)
+    refuseEngineKeptColumns(c, app, payloadsOf(records), 'update') ??
+    refuseUndeclaredBulkFields(c, app, records) ??
+    validateReadonlyFields(table, records, c) ??
+    refuseComputedFieldWrites(c, app, records)
+  // A file a record already holds in a field is no new reference.
+  const held = heldForBatchUpdate(c, app, records)
+  return refusal ? Effect.succeed(refusal) : validateBulkFieldValues(c, app, records, held)
+}
+
+/**
+ * A merge on a field the caller reads masked, refused with 400 naming it: a
+ * merge (or its absence) would say whether the stored value equals what she
+ * sent. A reader `revealTo` lists merges on it.
+ */
+export const refuseMaskedMergeFields = (
+  c: Context,
+  app: App,
+  fieldsToMergeOn: readonly string[]
+): Response | undefined => {
+  const { tableName, userRole, userGroups } = getTableContext(c)
+  const masked = maskedFieldNamesFor(app, tableName, [{ role: userRole, groups: userGroups }])
+  const field = fieldsToMergeOn.find((name) => masked.has(name))
+  return field === undefined
+    ? undefined
+    : c.json(
+        {
+          success: false,
+          message: `Records cannot be merged on "${field}": a mask rule hides its value from you. Merge on another field.`,
+          code: 'VALIDATION_ERROR',
+          field,
+        },
+        400
+      )
+}
+
+/** The refusal of a merge field: unreadable answers as a missing table (404), masked with 400. */
+const refuseMergeFields = (
+  c: Context,
+  app: App,
+  fieldsToMergeOn: readonly string[]
+): Response | undefined => {
+  const { tableName, userRole, userGroups } = getTableContext(c)
+  const caller = { role: userRole, groups: userGroups }
+  return fieldsToMergeOn.some((name) => !isFieldReadableByCaller(app, tableName, caller, name))
+    ? notFound(c)
+    : refuseMaskedMergeFields(c, app, fieldsToMergeOn)
 }
 
 /**
  * Every gate an upsert passes: a merge field the caller may not read is refused
- * first, then a caller who may not create in the table, `id` is never written, the readonly and per-value rules BEFORE the
+ * first, then a caller who may not create in the table, a column the engine keeps, the readonly and per-value rules BEFORE the
  * permission checks, then the create and update grants and the required fields
  * (`validateUpsertRequest`), which strip the fields the caller may not write,
  * and last a computed field she may write.
@@ -211,10 +277,8 @@ export const guardUpsert = (
   Effect.gen(function* () {
     const { session, tableName, userRole, userGroups } = getTableContext(c)
     const table = app.tables?.find((t) => t.name === tableName)
-    const caller = { role: userRole, groups: userGroups }
-    if (fieldsToMergeOn.some((field) => !isFieldReadableByCaller(app, tableName, caller, field))) {
-      return { success: false as const, response: notFound(c) }
-    }
+    const mergeRefusal = refuseMergeFields(c, app, fieldsToMergeOn)
+    if (mergeRefusal) return { success: false as const, response: mergeRefusal }
     // Every upsert may create, so the create grant is judged before anything is
     // read: a caller it refuses — a visitor of an app with no sign-in included,
     // on a table opening only reads to everyone — gets the missing-table 404
@@ -229,16 +293,18 @@ export const guardUpsert = (
     if (grant._tag !== 'Allowed') {
       return { success: false as const, response: notFound(c) }
     }
-    // `id` is always readonly, with an upsert-specific message.
-    if (records.some((record) => 'id' in record.fields)) {
-      const message = 'Cannot set readonly field: id'
-      return {
-        success: false as const,
-        response: c.json({ success: false, message, code: 'VALIDATION_ERROR' }, 400),
-      }
-    }
+    // A column the engine keeps, on either branch, before any field permission.
+    const engineKept = refuseEngineKeptColumns(c, app, payloadsOf(records), 'update')
+    if (engineKept) return { success: false as const, response: engineKept }
+    // On its update half, a file the matched row already holds in a field is no new reference.
     const fieldGuard =
-      validateReadonlyFields(table, records, c) ?? (yield* validateBulkFieldValues(c, app, records))
+      validateReadonlyFields(table, records, c) ??
+      (yield* validateBulkFieldValues(
+        c,
+        app,
+        records,
+        yield* heldForUpsert(c, app, records, fieldsToMergeOn)
+      ))
     if (fieldGuard) return { success: false as const, response: fieldGuard }
     const validation = yield* validateUpsertRequest({
       ...{ c, app, tableName, userRole, userGroups, session },
@@ -246,7 +312,8 @@ export const guardUpsert = (
       fieldsToMergeOn,
     })
     // A computed field is judged after the create and update grants, so a caller
-    // who may do neither gets their refusal, never a column's name.
-    const computed = validation.success ? refuseComputedFieldWrites(c, app, records) : undefined
+    // who may do neither gets their refusal, never a column's name; so is a name
+    // the table does not declare, to a caller told so.
+    const computed = validation.success ? refuseNamedFieldWrites(c, app, records) : undefined
     return computed ? { success: false as const, response: computed } : validation
   })

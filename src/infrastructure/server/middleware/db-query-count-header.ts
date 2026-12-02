@@ -47,6 +47,7 @@
  *   byte.
  */
 
+import { isBatchedReadEnv } from '@/application/ports/services/batched-read-dispatch'
 import { parseDbQueryHeader } from '@/domain/models/process-env/telemetry/db-query-header'
 import { withDbQueryCount } from '@/infrastructure/telemetry/db-query-counter'
 import { recordDbQueriesPerRequest } from '@/infrastructure/telemetry/metrics'
@@ -62,6 +63,12 @@ const ROWS_HEADER_NAME = 'X-Sovrium-Db-Rows'
  * middleware factory so the `consistent-function-scoping` lint stays happy.
  */
 async function handleDbQueryCount(c: Context, next: Next): Promise<void> {
+  // A read a batch dispatched in process counts into its batch's box, which
+  // the batch's own response reports: it opens none and reports nothing.
+  if (isBatchedReadEnv(c.env)) {
+    await next()
+    return
+  }
   const { count, rows } = await withDbQueryCount(async () => {
     await next()
   })

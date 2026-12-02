@@ -448,26 +448,40 @@ interface OptionRow {
   readonly description?: string
 }
 
+/** Whether `path` is one of `prefixes` or sits under one. */
+const isUnder = (path: string, prefixes: readonly string[]): boolean =>
+  prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}.`))
+
 /**
  * Every option under one config path, the path's own row first. The walk goes
- * {@link OPTION_DEPTH} deep and refuses a cut branch, unless the caller asks
- * for a SHALLOW listing on purpose (one row per child, the children's own
- * options left to `sovrium docs config`) — the shape a map too large to walk
- * whole, such as `design.components`, is printed in.
+ * {@link OPTION_DEPTH} deep and refuses a cut branch, unless the caller stops
+ * it on purpose: SHALLOW (one row per child, the children's own options left to
+ * `sovrium docs config`) — the shape a map too large to walk whole, such as
+ * `design.components`, is printed in — or an explicit `depth`, the shape a
+ * RECURSIVE group is printed in, since a walk into one never ends on its own
+ * (a table row rule's `when`, whose `conditions` hold more `when`s). Rows under
+ * an `exclude` prefix are dropped before the check: another section prints them.
  */
-const optionsUnder = (
+export const optionsUnder = (
   root: SchemaNode,
   path: string,
-  walk: { readonly depth?: number; readonly shallow?: boolean } = {}
+  walk: {
+    readonly depth?: number
+    readonly shallow?: boolean
+    readonly exclude?: readonly string[]
+  } = {}
 ): readonly OptionRow[] => {
   const located = schemaOptionAt(root, path)
   if (located === undefined) throw new SkillReferenceError(`config path ${path} names no option`)
   const node = located.visited.at(-1)
   const depth = walk.shallow === true ? 1 : (walk.depth ?? OPTION_DEPTH)
-  const children =
+  const excluded = walk.exclude ?? []
+  const children = (
     node === undefined ? [] : schemaOptionTreeFor(node, { depth, rowCap: 100_000 }).items
+  ).filter((row) => !isUnder(`${path}.${row.path}`, excluded))
   const truncated = children.filter((row) => row.truncated === true).map((row) => row.path)
-  if (truncated.length > 0 && walk.shallow !== true) {
+  const stoppedOnPurpose = walk.shallow === true || walk.depth !== undefined
+  if (truncated.length > 0 && !stoppedOnPurpose) {
     throw new SkillReferenceError(
       `the option walk under ${path} was cut at: ${truncated.join(', ')}`
     )
@@ -496,6 +510,8 @@ const optionAddress = (root: SchemaNode, path: string): string => {
 interface OptionSection {
   readonly path: string
   readonly shallow?: boolean
+  /** Stop the walk this many levels down, on purpose (a recursive group). */
+  readonly depth?: number
   /** Rows under these paths are left out (they get a section of their own). */
   readonly exclude?: readonly string[]
   /** A sentence printed under the heading, before the table. */
@@ -508,11 +524,11 @@ const renderOptionSections = (sections: readonly OptionSection[]): string => {
   if (root === undefined) throw new SkillReferenceError('AppSchema exposes no AST')
   return sections
     .map((section) => {
-      const excluded = section.exclude ?? []
-      const rows = optionsUnder(root, section.path, { shallow: section.shallow }).filter(
-        (row) =>
-          !excluded.some((prefix) => row.path === prefix || row.path.startsWith(`${prefix}.`))
-      )
+      const rows = optionsUnder(root, section.path, {
+        shallow: section.shallow,
+        depth: section.depth,
+        exclude: section.exclude,
+      })
       return [
         `## \`${section.path}\``,
         '',
@@ -584,13 +600,43 @@ export const AUTH_OPTION_ROOTS: readonly string[] = [
   'auth',
   'pages[].access',
   'forms[].access',
-  'forms[].antiSpam',
   'forms[].availability',
   'buckets[].permissions',
   'tables[].aiAccess',
   'agents[].permissions',
   'env[]',
 ]
+
+/**
+ * `buckets[].permissions.fileRules` holds one condition per action, each a
+ * table row rule whose `when` nests `and`/`or` groups without end, so a walk of
+ * `buckets[].permissions` can never finish. It gets the `design.components`
+ * treatment: the bucket permissions without it, the actions one row each, and
+ * ONE action as the shape the others share, walked ONE level down: its `when`
+ * and `exemptRoles`, whose descriptions are the bucket's own (key-level
+ * annotations). The walk never descends into `when`: below it sit the shared
+ * table row-rule schemas, whose wording (a table field, `contains`, the rows a
+ * table admits) is false of a bucket.
+ */
+const BUCKET_FILE_RULES = 'buckets[].permissions.fileRules'
+const BUCKET_WORKED_FILE_RULE = 'download'
+const BUCKET_FILE_RULE_DEPTH = 1
+
+export const authSections = (path: string): readonly OptionSection[] =>
+  path === 'buckets[].permissions'
+    ? [
+        { path, exclude: [BUCKET_FILE_RULES] },
+        {
+          path: BUCKET_FILE_RULES,
+          shallow: true,
+          note: `One row per action. Every action takes the options listed for \`${BUCKET_FILE_RULES}.${BUCKET_WORKED_FILE_RULE}\` below.`,
+        },
+        {
+          path: `${BUCKET_FILE_RULES}.${BUCKET_WORKED_FILE_RULE}`,
+          depth: BUCKET_FILE_RULE_DEPTH,
+        },
+      ]
+    : [{ path }]
 
 const renderAuthOptions = (): string =>
   renderReference({
@@ -600,7 +646,7 @@ const renderAuthOptions = (): string =>
       'automation may reach — authentication, page and form access, anti-spam and opening ' +
       'hours, bucket permissions, AI access to tables, agent permissions and secret ' +
       'environment defaults — with the command that prints its full entry from the binary you run.',
-    body: renderOptionSections(AUTH_OPTION_ROOTS.map((path) => ({ path }))),
+    body: renderOptionSections(AUTH_OPTION_ROOTS.flatMap(authSections)),
   })
 
 // =============================================================================

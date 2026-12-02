@@ -12,13 +12,15 @@ import {
   type McpElicitationPolicy,
   type McpServerStatus,
   type McpToolCallOutcome,
+  type UndeclaredMcpServerStatus,
   type McpToolResult,
 } from '@/application/ports/services/mcp-client'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   parseMcpClientEnv,
-  undeclaredAgentMcpServers,
+  undeclaredMcpServers,
   type McpClientServerConfig,
+  type UndeclaredMcpServer,
 } from '@/domain/models/process-env/mcp-client'
 import { boundedHttpClientLayer } from '@/infrastructure/egress/bounded-http-client'
 import { makePausedCalls, type PausedCalls } from './mcp-call-limits'
@@ -33,8 +35,10 @@ import type { Scope } from 'effect'
  *
  * Built once per server runtime (it is part of the domain layer, so its scope
  * is the server's). At build it reads `MCP_CLIENT_*` and refuses the boot on a
- * malformed value, or on an agent naming a server the environment does not
- * declare. It then STARTS a connection attempt per server in the background —
+ * malformed value. A server an agent names that the environment does not
+ * declare is reported `undeclared` and has no session: it has no address, so
+ * nothing is ever sent to it, and the agent is offered none of its tools. It
+ * then STARTS a connection attempt per declared server in the background —
  * the boot does not wait for a slow server — and every read waits for the
  * attempt in flight, which is bounded by `MCP_CLIENT_TIMEOUT` per request.
  *
@@ -77,6 +81,13 @@ const statusOf = (config: McpClientServerConfig, outcome: ConnectOutcome): McpSe
   ...(outcome.state === 'connected'
     ? { toolCount: outcome.session.tools.length }
     : { reason: outcome.reason }),
+})
+
+const undeclaredStatusOf = (server: UndeclaredMcpServer): UndeclaredMcpServerStatus => ({
+  name: server.name,
+  status: 'undeclared',
+  agents: server.agents,
+  reason: 'MCP_CLIENT_SERVERS does not declare it',
 })
 
 const startAttempt = (
@@ -258,7 +269,13 @@ const toolsOf = (entry: ServerEntry, outcome: ConnectOutcome): readonly McpToolD
     : []
 
 const makeEnabled = (
-  servers: readonly McpClientServerConfig[],
+  {
+    servers,
+    undeclared,
+  }: {
+    readonly servers: readonly McpClientServerConfig[]
+    readonly undeclared: readonly UndeclaredMcpServer[]
+  },
   transport: Pick<SessionDeps, 'post' | 'open' | 'timeoutMs' | 'elicitation'>
 ): Effect.Effect<McpClient['Service'], never, Scope.Scope> =>
   Effect.gen(function* () {
@@ -277,8 +294,12 @@ const makeEnabled = (
     })
     return McpClient.of({
       enabled: true,
+      undeclared: undeclared.map((server) => server.name),
       statuses: outcomes.pipe(
-        Effect.map((all) => all.map((outcome, index) => statusOf(entries[index]!.config, outcome)))
+        Effect.map((all): readonly McpServerStatus[] => [
+          ...all.map((outcome, index) => statusOf(entries[index]!.config, outcome)),
+          ...undeclared.map(undeclaredStatusOf),
+        ])
       ),
       tools: outcomes.pipe(
         Effect.map((all) => all.flatMap((outcome, index) => toolsOf(entries[index]!, outcome)))
@@ -288,15 +309,17 @@ const makeEnabled = (
     })
   })
 
-const DISABLED = McpClient.of({
-  enabled: false,
-  statuses: Effect.succeed([]),
-  tools: Effect.succeed([]),
-  callTool: (server, tool) =>
-    Effect.fail(callError(server, tool, 'unknown-tool', 'no external MCP server is declared')),
-  startToolCall: (server, tool) =>
-    Effect.fail(callError(server, tool, 'unknown-tool', 'no external MCP server is declared')),
-})
+const disabled = (undeclared: readonly UndeclaredMcpServer[]) =>
+  McpClient.of({
+    enabled: false,
+    undeclared: undeclared.map((server) => server.name),
+    statuses: Effect.succeed(undeclared.map(undeclaredStatusOf)),
+    tools: Effect.succeed([]),
+    callTool: (server, tool) =>
+      Effect.fail(callError(server, tool, 'unknown-tool', 'no external MCP server is declared')),
+    startToolCall: (server, tool) =>
+      Effect.fail(callError(server, tool, 'unknown-tool', 'no external MCP server is declared')),
+  })
 
 /**
  * The MCP client for an app. `post` is the transport seam (see `mcp-http.ts`);
@@ -324,11 +347,9 @@ export const makeMcpClientLayer = (
       const parsed = parseMcpClientEnv(options.env ?? (yield* ProcessEnv))
       if (!parsed.ok) return yield* new McpClientConfigError({ message: parsed.error })
       const { servers, timeoutMs } = parsed.config
-      const undeclared = undeclaredAgentMcpServers(app?.agents ?? [], servers)
-      if (undeclared !== undefined) {
-        return yield* new McpClientConfigError({ message: undeclared })
-      }
-      if (servers.length === 0) return DISABLED
+      // Only the declared servers get an entry, a transport origin and a session.
+      const undeclared = undeclaredMcpServers(app?.agents ?? [], servers)
+      if (servers.length === 0) return disabled(undeclared)
       const transport: { readonly post: McpHttpPost; readonly open?: McpHttpOpen } =
         options.post !== undefined
           ? { post: options.post }
@@ -336,10 +357,13 @@ export const makeMcpClientLayer = (
               new Set(servers.map((server) => new URL(server.url).origin))
             )
       // A server may ask a question only where a signed-in person can answer it.
-      return yield* makeEnabled(servers, {
-        ...transport,
-        timeoutMs,
-        elicitation: app?.auth !== undefined,
-      })
+      return yield* makeEnabled(
+        { servers, undeclared },
+        {
+          ...transport,
+          timeoutMs,
+          elicitation: app?.auth !== undefined,
+        }
+      )
     })
   ).pipe(Layer.provide(boundedHttpClientLayer({ retry: false })))

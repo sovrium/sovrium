@@ -7,12 +7,23 @@
 
 import { Schema } from 'effect'
 import { RecordLookupDefaultSchema, SelectOptionSourceSchema } from '../../table-option-source'
+import { formQuestionClassName } from '../classes'
 import {
   commonFieldProps,
   FormFieldAutocompleteSchema,
+  FormQuestionWidthSchema,
   FormRecordAudioSchema,
 } from '../form-field-props'
-import { FormFieldChoiceSchema } from './standalone'
+import {
+  FormFieldMaskSchema,
+  FormFieldOptionSchema,
+  FormFileCaptureSchema,
+  FormFilePickerLabelSchema,
+  FormMatrixSchema,
+  FormScaleSchema,
+  formFieldEnabledWhen,
+  formFieldMedia,
+} from './standalone'
 
 /**
  * Table-bound field — references a column on the form's `submitTo.table`.
@@ -58,12 +69,34 @@ export const TableBoundFieldSchema = Schema.Struct({
    * `form-option-subset-service.ts`).
    */
   options: Schema.optional(
-    Schema.Array(FormFieldChoiceSchema)
+    Schema.Array(FormFieldOptionSchema)
       .annotate({
         description:
-          "The options of a `single-select` or `multi-select` column this field offers, in the order listed; without it, every option of the column is offered. Each entry is a `value` of the column and an optional `label` that renames it on this form only. An allow-list: an option the column gains later is not offered until it is listed here, and a submitted value outside the list is refused like a value the column does not hold. Refused on any other column type, and when a value is not one of the column's, is listed twice, or a literal `defaultValue` is outside the list (a reference such as `$query.plan` is held to the list when the form is submitted).",
+          "The options of a `single-select` or `multi-select` column this field offers, in the order listed; without it, every option of the column is offered. Each entry is a `value` of the column and an optional `label` that renames it on this form only. An allow-list: an option the column gains later is not offered until it is listed here, and a submitted value outside the list is refused like a value the column does not hold. Refused on any other column type, and when a value is not one of the column's, is listed twice, or a literal `defaultValue` is outside the list (a reference such as `$query.plan` is held to the list when the form is submitted). An entry may be offered only while a condition holds (`visibleWhen`) and drawn with a picture (`image`).",
       })
       .pipe(Schema.check(Schema.isMinLength(1)))
+  ),
+  /** Draws an `integer` column as a numbered scale with labelled ends. */
+  scale: Schema.optional(
+    FormScaleSchema.annotate({
+      description:
+        'Draws an `integer` column as a row of numbered buttons with words under its two ends, and writes the chosen number into the column. Refused on any other column type.',
+    })
+  ),
+  /** Draws a `json` column as a matrix of statements answered on one scale. */
+  matrix: Schema.optional(
+    FormMatrixSchema.annotate({
+      description:
+        'Draws a `json` column as a grid of statements answered on one shared set of choices, and writes the answer, one object keyed by row, into the column. Refused on any other column type.',
+    })
+  ),
+  /** Draws a `multi-select` column as a ranking question. */
+  ranking: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "Draws a `multi-select` column as a ranking question: the respondent puts every option in order, and the column receives all of them in that order. The options are the column's, or those `options` lists. Refused on any other column type.",
+      defaultNote: 'false',
+    })
   ),
   /** Comma-separated MIME types or extensions for attachment inputs. */
   accept: Schema.optional(
@@ -94,8 +127,15 @@ export const TableBoundFieldSchema = Schema.Struct({
   ),
   /** Render a drag-and-drop zone alongside the file picker. */
   dropZone: Schema.optional(
-    Schema.Boolean.annotate({ description: 'Shows a drag-and-drop area next to the file picker.' })
+    Schema.Boolean.annotate({
+      description:
+        'Draws the file picker as a drag-and-drop area: clicking it opens the file chooser, and files dropped on it are added. It replaces the picker button rather than sitting beside it.',
+    })
   ),
+  /** Text of the picker button of an attachment column's field. */
+  pickerLabel: Schema.optional(FormFilePickerLabelSchema),
+  /** Camera hint of an attachment column's file input. */
+  capture: Schema.optional(FormFileCaptureSchema),
   /** In-browser microphone recorder for attachment fields. */
   recordAudio: Schema.optional(FormRecordAudioSchema),
   /** Browser autofill hint; derived from the field's type when omitted. */
@@ -112,6 +152,28 @@ export const TableBoundFieldSchema = Schema.Struct({
         'Message shown under this field, to every submitter, when the value is already held by another record of a `unique` column, for instance "This email is already registered". Setting it tells anyone who submits the form that the value exists. Without it, the field-level message is shown only to a submitter who may read the record holding the value; anyone else, a visitor who is not signed in included, reads the form\'s generic refusal and no field is named. Nothing is stored either way. Accepts a `$t:` key, read in the language the form was served in.',
     }).pipe(Schema.check(Schema.isMinLength(1)))
   ),
+  /**
+   * The end of a date range: a second `date` column of `submitTo.table` this
+   * field asks together with its own `date` column, as one question with a
+   * start and an end. Refused unless both are date columns of the table and
+   * the end column is asked by no other field (`form-date-range-validation.ts`).
+   */
+  rangeEnd: Schema.optional(
+    Schema.String.annotate({
+      description:
+        "Asks this field's `date` column and a second `date` column of the form's table as one question with a start and an end: the start is written to `column`, the end to the column named here, and an end before the start is refused. Both must be date columns of the table, and the end column may not be asked by another field.",
+    }).pipe(Schema.check(Schema.isMinLength(1)))
+  ),
+  /** A fixed format for a single-line-text or phone-number column. */
+  mask: Schema.optional(FormFieldMaskSchema),
+  /** Open only while a condition holds. */
+  enabledWhen: formFieldEnabledWhen,
+  /** Media drawn between the label and the control. */
+  media: formFieldMedia,
+  /** How much of a row the question takes; questions share a row while their widths fit. */
+  width: Schema.optional(FormQuestionWidthSchema),
+  /** Classes on this question's wrapper. */
+  className: formQuestionClassName,
   ...commonFieldProps,
   /**
    * Value the field starts with. Widens the common default with a `lookup`,

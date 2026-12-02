@@ -43,6 +43,39 @@ const TABLE_NAME_PATTERN = /^ *[a-zA-Z][a-zA-Z0-9_ -]*$/
 export const isReservedSqlKeyword = (name: string): boolean =>
   SQL_RESERVED_KEYWORDS.has(name.toLowerCase())
 
+/**
+ * Column names a database keeps for its own row bookkeeping, each with the
+ * engine that keeps it. SQLite aliases `rowid` and `oid` to every table's
+ * built-in row id, and refuses to add a column of that name to an existing table
+ * or rename one to or from it; PostgreSQL reserves the other six as system
+ * columns of every table. One config runs on either engine, so a field or a
+ * foreign-key column may take none of them, whichever engine serves it. Table
+ * names are not concerned, and these are not SQL keywords.
+ */
+const ROW_BOOKKEEPING_COLUMN_NAMES: ReadonlyMap<string, 'SQLite' | 'PostgreSQL'> = new Map([
+  ['rowid', 'SQLite'],
+  ['oid', 'SQLite'],
+  ['ctid', 'PostgreSQL'],
+  ['xmin', 'PostgreSQL'],
+  ['xmax', 'PostgreSQL'],
+  ['cmin', 'PostgreSQL'],
+  ['cmax', 'PostgreSQL'],
+  ['tableoid', 'PostgreSQL'],
+])
+
+/** Whether a name, as a field or column takes it, is one a database keeps for its rows. */
+export const isRowBookkeepingColumnName = (name: string): boolean =>
+  ROW_BOOKKEEPING_COLUMN_NAMES.has(name.toLowerCase())
+
+/** The refusal of a row-bookkeeping name, worded for the engine that keeps it. */
+const rowBookkeepingRefusal = (name: string, identifierType: 'field' | 'column') => {
+  const engine = ROW_BOOKKEEPING_COLUMN_NAMES.get(name.toLowerCase())
+  if (engine === undefined) return true
+  return engine === 'SQLite'
+    ? `Cannot use '${name}' as a ${identifierType} name: SQLite reserves it for each row's built-in id, and refuses to add a column of that name to an existing table or rename one to or from it. Choose another name.`
+    : `Cannot use '${name}' as a ${identifierType} name: PostgreSQL reserves it as a system column of every table. Choose another name.`
+}
+
 /** Table names: user-friendly format, sanitized for the database downstream. */
 const tableIdentifierSchema = (description: string | undefined) =>
   annotatedString(description).pipe(
@@ -105,7 +138,8 @@ const columnIdentifierSchema = (identifierType: 'field' | 'column', description?
           `Cannot use reserved SQL keyword '${name}' as ${identifierType} name. Reserved keywords like SELECT, INSERT, UPDATE, DELETE, etc. are restricted to prevent SQL syntax conflicts. Choose a descriptive alternative name (e.g., 'user_record' instead of 'user', 'selection' instead of 'select').`
         )
       })
-    )
+    ),
+    Schema.check(Schema.makeFilter((name) => rowBookkeepingRefusal(name, identifierType)))
   )
 
 /**

@@ -12,6 +12,7 @@ import {
   DisabledWhenSchema,
   FieldConditionSchema,
 } from '@/domain/models/app/tables/condition-operators'
+import { tailwindClassListCheck } from '@/domain/models/app/tailwind-class-list'
 import { ActionSchema } from '../../../action'
 import { ConfirmGateSchema } from '../../../confirm-gate'
 import { optStr, ToneSchema, ValueLabelsSchema } from '../../../shared-schemas'
@@ -126,10 +127,13 @@ export const CellStyleConditionSchema = Schema.Struct({
   }),
   /** Tailwind CSS classes to apply when condition matches */
   className: Schema.optional(
-    Schema.String.annotate({
-      description: 'Tailwind CSS classes applied to the cell when the condition is met',
-      examples: ['bg-green-50 text-green-700', 'bg-red-50 text-red-400 line-through'],
-    })
+    Schema.String.pipe(
+      Schema.annotate({
+        description: 'Tailwind CSS classes applied to the cell when the condition is met',
+        examples: ['bg-green-50 text-green-700', 'bg-red-50 text-red-400 line-through'],
+      }),
+      Schema.check(tailwindClassListCheck)
+    )
   ),
   /**
    * The semantic colour of a matching cell, painted on the cell AND on what the
@@ -217,14 +221,14 @@ const EditSelectOptionSchema = Schema.Struct({
  * commit button (`saveLabel`, default "Enregistrer"). On commit the item's own
  * `action` is dispatched with the PICKED value overriding the row's `field`, so a
  * `fetch` body referencing `$record.<field>` resolves to the SELECTION (not the
- * row's stored value). Composing the action's `onSuccess.refetch` then refreshes
- * the grid (or a named sibling) so the cell reflects the new value.
+ * row's stored value). The grid then reads itself again after its own row
+ * action, so the cell reflects the new value.
  *
  * This is the generic, reusable config equivalent of the bespoke admin
  * "Modifier le rôle → Rôle select → Enregistrer → POST /api/auth/admin/set-role"
  * gesture: a per-row select-edit that POSTs an ARBITRARY endpoint (NOT the records
  * API the field-column `editable` flag PATCHes), works over a `dataSource.system`
- * grid, and reuses the shipped `$record.*` body substitution + `onSuccess.refetch`.
+ * grid, and reuses the shipped `$record.*` body substitution.
  * Unlike the field-column `editable` boolean (records-API inline cell edit, gated
  * OFF for a system source), `editSelect` lives on an action item and targets the
  * item's configured `action.url`.
@@ -246,7 +250,7 @@ const EditSelectOptionSchema = Schema.Struct({
  *     method: POST
  *     body: { userId: '$record.id', role: '$record.role' }   # role = the picked value
  *     responseEnvelope: better-auth
- *     onSuccess: { type: toast, message: Rôle mis à jour, refetch: users-grid }
+ *     onSuccess: { type: toast, message: Rôle mis à jour }
  * ```
  */
 export const EditSelectSchema = Schema.Struct({
@@ -315,7 +319,7 @@ export const EditSelectSchema = Schema.Struct({
 }).annotate({
   title: 'Edit Select',
   description:
-    'Inline select editor for an action item: the trigger reveals a per-row <select> (a multi-select with `multiple`) whose picked value, or values, override $record.<field> in the item action (POSTing an arbitrary endpoint), then composes with the action onSuccess.refetch.',
+    'Inline select editor for an action item: the trigger reveals a per-row <select> (a multi-select with `multiple`) whose picked value, or values, override $record.<field> in the item action (POSTing an arbitrary endpoint), and the grid reads itself again after the action.',
 })
 
 /**
@@ -495,17 +499,6 @@ export const FieldColumnSchema = Schema.Struct({
   /** Pin to left side */
   frozen: Schema.optional(
     Schema.Boolean.annotate({ description: 'Pin column to left side of table' })
-  ),
-  /** Allow sorting on this column */
-  sortable: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        "Allow column sorting (default: true). A sortable column's header is a button named after the column: click it, or Tab to it and press Enter, to cycle ascending, descending and unsorted. Its arrow shows on the sorted column, and on another while its header is pointed at or focused; a grid with no rows offers no sort button. A column bound to a `button` field is never sortable: it stores no value to order by.",
-    })
-  ),
-  /** Allow filtering on this column */
-  filterable: Schema.optional(
-    Schema.Boolean.annotate({ description: 'Allow column filtering (default: true)' })
   ),
   /** Allow inline editing */
   editable: Schema.optional(

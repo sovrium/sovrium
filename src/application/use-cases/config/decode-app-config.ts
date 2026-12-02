@@ -42,7 +42,6 @@ import {
   messageLinesAsConfigFindings,
   toConfigFindings,
 } from '@/domain/kernel/config-parsing/decode-report-format'
-import { reportPrototypePollutingKeys } from '@/domain/kernel/config-parsing/prototype-key-guard'
 import { omitUndefinedKeys } from '@/domain/kernel/config-parsing/undefined-keys'
 import { AppSchema } from '@/domain/models/app'
 import {
@@ -52,10 +51,9 @@ import {
 } from '@/domain/models/app/app-config-report-service'
 import { collectDecodeProblems } from '@/domain/models/app/app-excess-property-report'
 import { runAppSemanticChecks } from '@/domain/models/app/app-semantic-checks'
-import { validateBrowserActions } from '@/domain/models/app/automations/actions/browser/browser-action-validation'
-import { reportRetiredActionOperators } from '@/domain/models/app/automations/retired-operator-validation'
 import { collectSupersededDesignNotices } from '@/domain/models/app/design/superseded-notices'
 import { undeclaredEnvReferenceRefusals } from '@/domain/models/app/env-reference-validation'
+import { expandQuestionReferences } from '@/domain/models/app/forms/form-question-ref-service'
 import { collectEngineKeyNotices } from '@/domain/models/app/languages/engine-key-prefix-validation'
 import { canReportEveryDecodeMistake } from '@/domain/models/app/pages/component-nesting-depth-service'
 import {
@@ -63,6 +61,8 @@ import {
   type AuthoredTableIds,
 } from '@/domain/models/app/tables/authored-table-ids-service'
 import { collectImplicitFieldIdNotices } from '@/domain/models/app/tables/implicit-field-id-validation'
+import { preDecodeRefusals } from './pre-decode-refusals'
+import { withSchedulesInCron } from './schedules-in-cron'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import type { App } from '@/domain/models/app'
 
@@ -318,12 +318,12 @@ export const decodeAppConfigObject = (
   // `Schema.Record` position (`theme.colors`). A removed action operator and a browser step are
   // refused here too, by name, with any undeclared `$env` the skipped decode would have named: the
   // "never silently stripped" clause, for the key with a security reading (`prototype-key-guard.ts`).
-  const parsed = omitUndefinedKeys(input)
-  const refusals = [
-    ...reportPrototypePollutingKeys(parsed),
-    ...reportRetiredActionOperators(parsed),
-    ...validateBrowserActions(parsed),
-  ]
+  // A question placed from another form becomes that question here, before every other check.
+  const expansion = expandQuestionReferences(omitUndefinedKeys(input))
+  if (expansion.refusals.length > 0)
+    return { valid: false, ...refusalFromMessages(expansion.refusals) }
+  const parsed = expansion.config
+  const refusals = preDecodeRefusals(parsed)
   if (refusals.length > 0) {
     const alongside = undeclaredEnvReferenceRefusals(parsed)
     return { valid: false, ...refusalFromMessages([...refusals, ...alongside]) }
@@ -370,7 +370,8 @@ export const decodeAppConfigObject = (
   return {
     valid: true,
     name: typeof name === 'string' ? name : 'unnamed',
-    app: decoded.success,
+    // A schedule in words is read as the cron it means from here on.
+    app: withSchedulesInCron(decoded.success),
     raw: parsed,
     // After the decode every table has an id; only the document says which ones were written.
     authoredTableIds: authoredTableIds(parsed, decoded.success.tables),
@@ -379,7 +380,7 @@ export const decodeAppConfigObject = (
       // This one reads `parsed`, not `decoded`: after AppSchema every field has an
       // id, and only the document as written shows what the author spelled.
       ...collectImplicitFieldIdNotices(parsed),
-      ...collectEngineKeyNotices(decoded.success.languages),
+      ...collectEngineKeyNotices(decoded.success.languages, decoded.success.forms),
     ],
   }
 }

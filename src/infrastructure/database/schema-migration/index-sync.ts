@@ -9,8 +9,8 @@ import { Effect } from 'effect'
 import {
   generateIndexStatements,
   generateWordSearchIndexDrops,
-  standardIndexName,
 } from '../generators/index-generators'
+import { runTableDdl } from '../schema/config-sql-statements'
 import {
   executeSQLStatements,
   type TransactionLike,
@@ -19,98 +19,22 @@ import {
 import type { Table } from '@/domain/models/app/tables'
 
 /**
- * Helper to generate DROP INDEX statements for indexes that need to be removed
- */
-const generateDropIndexStatements = (
-  table: Table,
-  previousTable:
-    | {
-        readonly name: string
-        // `type` is load-bearing, not decorative: `status` fields are indexed
-        // under `idx_<table>_status`, not `idx_<table>_<fieldName>`. Narrowing it
-        // away made the correct DROP name unrepresentable here.
-        readonly fields?: readonly { name?: string; type?: string; indexed?: boolean }[]
-        readonly indexes?: readonly { name: string }[]
-      }
-    | undefined
-): readonly string[] => {
-  if (!previousTable) return []
-
-  // Keep the whole field, not just its name: `standardIndexName` needs `type` to
-  // resolve the `status` special case, and the name must be built by the same
-  // function the CREATE path uses or the two drift (see `standardIndexName`).
-  const previousIndexedFields =
-    previousTable.fields?.filter((f) => f.name && 'indexed' in f && f.indexed) ?? []
-
-  const currentIndexedFields = new Set(
-    table.fields.filter((f) => 'indexed' in f && f.indexed).map((f) => f.name)
-  )
-
-  const removedIndexedFields = previousIndexedFields.filter(
-    (field) => !currentIndexedFields.has(field.name!)
-  )
-
-  const fieldIndexDrops = removedIndexedFields.map(
-    (field) => `DROP INDEX IF EXISTS ${standardIndexName(table.name, field)}`
-  )
-
-  // Drop indexes for fields that changed from indexed to unique
-  const currentUniqueFields = new Set(
-    table.fields.filter((f) => 'unique' in f && f.unique).map((f) => f.name)
-  )
-
-  const indexToUniqueFields = previousIndexedFields.filter((field) =>
-    currentUniqueFields.has(field.name!)
-  )
-
-  const indexToUniqueDrops = indexToUniqueFields.map(
-    (field) => `DROP INDEX IF EXISTS ${standardIndexName(table.name, field)}`
-  )
-
-  // Drop custom indexes that were removed
-  const previousCustomIndexes = previousTable.indexes?.map((idx) => idx.name) ?? []
-  const currentCustomIndexes = table.indexes?.map((idx) => idx.name) ?? []
-
-  const removedCustomIndexes = previousCustomIndexes.filter(
-    (name) => !currentCustomIndexes.includes(name)
-  )
-
-  const customIndexDrops = removedCustomIndexes.map((name) => `DROP INDEX IF EXISTS ${name}`)
-
-  return [...fieldIndexDrops, ...indexToUniqueDrops, ...customIndexDrops]
-}
-
-/**
- * Sync indexes for existing table
- * Drops indexes that are no longer needed and creates new indexes
- * This is needed when field indexed property changes or custom indexes are added/removed
+ * Sync indexes for an existing table: create every index the current config
+ * declares or the engine makes, and drop the word-search index of a long-text
+ * field no longer searched.
+ *
+ * It drops nothing the stored previous config declared (`indexed`, `indexes`):
+ * an index an earlier version made is left in place, so a start that no longer
+ * reads those keys keeps every one of them. The derived indexes, the only ones
+ * the engine adds and removes on its own, are reconciled after the migration
+ * (`schema/derived-indexes-step.ts`).
  */
 export const syncIndexes = (
   tx: TransactionLike,
   table: Table,
-  previousSchema?: { readonly tables: readonly object[] },
   physicalTableName: string = table.name
 ): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
-    // Get previous table definition
-    const previousTable = previousSchema?.tables.find(
-      (t: object) => 'name' in t && t.name === table.name
-    ) as
-      | {
-          name: string
-          fields?: readonly { name?: string; type?: string; indexed?: boolean }[]
-          indexes?: readonly { name: string }[]
-        }
-      | undefined
-
-    // Determine which indexes should be dropped
-    // (index names are derived from the relation they were created on, so the
-    // drops are named against the physical relation too)
-    const dropStatements = generateDropIndexStatements(
-      { ...table, name: physicalTableName },
-      previousTable
-    )
-
     // Generate CREATE INDEX statements for all current indexes, against the
     // physical relation — the same `{ ...table, name: physical }` the CREATE
     // path hands `generateIndexStatements` (see `applyTableFeatures`), so an
@@ -128,5 +52,7 @@ export const syncIndexes = (
     )
 
     // Execute drop statements first, then create statements
-    yield* executeSQLStatements(tx, [...dropStatements, ...wordSearchDrops, ...createStatements])
+    yield* executeSQLStatements(tx, wordSearchDrops)
+    // An index condition is configuration SQL: one statement each, the database decides.
+    yield* runTableDdl(tx, table, createStatements)
   })

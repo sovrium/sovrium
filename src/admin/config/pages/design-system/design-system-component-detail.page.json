@@ -40,7 +40,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -627,18 +627,15 @@
                                     "columns": [
                                       {
                                         "field": "prop",
-                                        "label": "$t:admin.ds.components.prop",
-                                        "sortable": false
+                                        "label": "$t:admin.ds.components.prop"
                                       },
                                       {
                                         "field": "type",
-                                        "label": "$t:admin.common.type",
-                                        "sortable": false
+                                        "label": "$t:admin.common.type"
                                       },
                                       {
                                         "field": "sample",
-                                        "label": "$t:admin.ds.components.sample",
-                                        "sortable": false
+                                        "label": "$t:admin.ds.components.sample"
                                       }
                                     ],
                                     "emptyMessage": "$t:admin.ds.components.noProps"
@@ -692,7 +689,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground text-md leading-relaxed"
+                                            "className": "text-foreground text-sm leading-relaxed"
                                           },
                                           "content": "$record.instruction"
                                         },
@@ -746,7 +743,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-foreground text-md leading-relaxed"
+                                            "className": "text-foreground text-sm leading-relaxed"
                                           },
                                           "content": "$record.instruction"
                                         },
@@ -800,7 +797,7 @@
                                           "type": "text",
                                           "element": "p",
                                           "props": {
-                                            "className": "text-error-fg text-md leading-relaxed"
+                                            "className": "text-error-fg text-sm leading-relaxed"
                                           },
                                           "content": "$record.instruction"
                                         },
@@ -850,7 +847,7 @@
                   "type": "link",
                   "props": {
                     "href": "/design-system/components",
-                    "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted",
+                    "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted",
                     "data-testid": "design-system-nav-column-overview"
                   },
                   "content": "$t:admin.common.overview"
@@ -877,7 +874,7 @@
                       "type": "link",
                       "props": {
                         "href": "/design-system/components/$record.name",
-                        "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted bg-muted font-medium",
+                        "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted bg-muted font-medium",
                         "data-testid": "design-system-component-nav-$record.name",
                         "aria-current": "page",
                         "data-design-kit-type": "link"
@@ -894,7 +891,7 @@
                       "type": "link",
                       "props": {
                         "href": "/design-system/components/$record.name",
-                        "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-md transition-colors text-foreground hover:bg-muted",
+                        "className": "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors text-foreground hover:bg-muted",
                         "data-testid": "design-system-component-nav-$record.name",
                         "data-design-kit-type": "link"
                       },

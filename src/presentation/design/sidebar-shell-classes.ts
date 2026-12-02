@@ -121,7 +121,13 @@ export const computeSidebarFoldControlDrawerClasses = (
 /**
  * The drawer's menu button on a shell sidebar: shadcn/ui's `SidebarTrigger`
  * opening the sheet on a phone, an icon button at the start of the inset's
- * header. Its label stays in the document as the button's name.
+ * header. Its label stays in the document as the button's name; with
+ * `drawer.showLabel` it is also drawn beside the icon, the button sized to fit
+ * the word rather than to the icon's square.
  */
-export const computeSidebarShellDrawerTriggerClasses = (): string =>
-  'absolute top-[var(--sidebar-trigger-top,0.5rem)] z-20 size-7 gap-0 self-auto rounded-md px-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[side=left]/sidebar:left-2 group-data-[side=right]/sidebar:right-2 [&>span]:sr-only'
+export const computeSidebarShellDrawerTriggerClasses = (
+  options: { readonly showLabel?: boolean } = {}
+): string =>
+  options.showLabel === true
+    ? 'absolute top-[var(--sidebar-trigger-top,0.5rem)] z-20 h-7 gap-1.5 self-auto rounded-md px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[side=left]/sidebar:left-2 group-data-[side=right]/sidebar:right-2'
+    : 'absolute top-[var(--sidebar-trigger-top,0.5rem)] z-20 size-7 gap-0 self-auto rounded-md px-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[side=left]/sidebar:left-2 group-data-[side=right]/sidebar:right-2 [&>span]:sr-only'

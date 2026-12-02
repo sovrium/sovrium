@@ -1,0 +1,99 @@
+# Five onboarding checks from the newest staff: three passed, two to go
+# over with a manager. The score and the result are worked out by the table.
+records:
+  - key: o01
+    fields:
+      submitted: '{{today-40d 11:17}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      who_approves: 'Your manager'
+      new_laptop: 'The equipment request form'
+      old_laptop: 'Hand it back to operations'
+      client_files: 'The company drive'
+      readiness: 4
+      first_week_sessions: ['Meet the team', 'IT setup', 'Security training', 'Office tour']
+      first_week:
+        {
+          'My laptop was ready on my first day': 'Agree',
+          'I know who to ask for help': 'Agree',
+          'I know where client files go': 'Agree',
+        }
+      recommend: 9
+  - key: o02
+    fields:
+      submitted: '{{today-33d 14:34}}'
+      submitted_by: '@user:sara.lindqvist@meridian.example'
+      requester: '@user:sara.lindqvist@meridian.example'
+      team: 'Design'
+      who_approves: 'Your manager'
+      new_laptop: 'An email to a colleague'
+      old_laptop: 'Hand it back to operations'
+      client_files: 'The company drive'
+      readiness: 5
+      first_week_sessions: ['Meet the team', 'Office tour', 'IT setup', 'Security training']
+      first_week:
+        {
+          'My laptop was ready on my first day': 'Neutral',
+          'I know who to ask for help': 'Agree',
+          'I know where client files go': 'Agree',
+        }
+      recommend: 10
+  - key: o03
+    fields:
+      submitted: '{{today-28d 08:51}}'
+      submitted_by: '@user:kofi.mensah@meridian.example'
+      requester: '@user:kofi.mensah@meridian.example'
+      team: 'Engineering'
+      who_approves: 'The finance team'
+      new_laptop: 'A message in the team chat'
+      old_laptop: 'Hand it back to operations'
+      client_files: 'The company drive'
+      readiness: 3
+      first_week_sessions: ['IT setup', 'Security training', 'Meet the team', 'Office tour']
+      first_week:
+        {
+          'My laptop was ready on my first day': 'Disagree',
+          'I know who to ask for help': 'Neutral',
+          'I know where client files go': 'Agree',
+        }
+      recommend: 6
+      feedback: 'We went over time off and laptops together: both go through the desk now.'
+  - key: o04
+    fields:
+      submitted: '{{today-19d 11:08}}'
+      submitted_by: '@user:lea.dubois@meridian.example'
+      requester: '@user:lea.dubois@meridian.example'
+      team: 'Finance'
+      who_approves: 'Your manager'
+      new_laptop: 'The equipment request form'
+      old_laptop: 'Hand it back to operations'
+      client_files: 'The company drive'
+      readiness: 4
+      first_week_sessions: ['Security training', 'IT setup', 'Meet the team', 'Office tour']
+      first_week:
+        {
+          'My laptop was ready on my first day': 'Agree',
+          'I know who to ask for help': 'Agree',
+          'I know where client files go': 'Agree',
+        }
+      recommend: 8
+  - key: o05
+    fields:
+      submitted: '{{today-12d 14:25}}'
+      submitted_by: '@user:tomasz.nowak@meridian.example'
+      requester: '@user:tomasz.nowak@meridian.example'
+      team: 'Operations'
+      who_approves: 'Nobody, it is automatic'
+      new_laptop: 'An email to a colleague'
+      old_laptop: 'Keep it as a spare'
+      client_files: 'The company drive'
+      readiness: 2
+      first_week_sessions: ['IT setup', 'Meet the team', 'Office tour', 'Security training']
+      first_week:
+        {
+          'My laptop was ready on my first day': 'Disagree',
+          'I know who to ask for help': 'Neutral',
+          'I know where client files go': 'Neutral',
+        }
+      recommend: 5

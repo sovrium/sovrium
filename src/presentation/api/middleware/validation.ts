@@ -47,6 +47,11 @@ export class ValidationContext extends Context.Service<
     readonly signedOut: boolean
     /** The signed-in writer's user id — the uploader of any file the write stores. */
     readonly writerId?: string
+    /**
+     * The fields whose values the app author wrote (a record template's), not
+     * the caller: the caller's write rule does not judge them.
+     */
+    readonly authorFields?: ReadonlySet<string>
   }
 >()('ValidationContext') {}
 
@@ -82,6 +87,8 @@ export const provideValidationContext =
       readonly groups: readonly string[]
       readonly signedOut: boolean
       readonly id?: string
+      /** Fields the app author set (a record template's values): not judged by the write rule. */
+      readonly authorFields?: readonly string[]
     }
   ) =>
   <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, ValidationContext>> =>
@@ -92,6 +99,7 @@ export const provideValidationContext =
       userGroups: writer.groups,
       signedOut: writer.signedOut,
       ...(writer.id === undefined || writer.signedOut ? {} : { writerId: writer.id }),
+      ...(writer.authorFields === undefined ? {} : { authorFields: new Set(writer.authorFields) }),
     })
 
 /** The part of a validation error that shapes its wire envelope. */

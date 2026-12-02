@@ -7,11 +7,13 @@
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { findDeclaredLanguageCode } from '@/domain/models/app/languages/language-detection'
+import { isFormWordKey, shippedFormWord } from './form-words'
 import {
   DEFAULT_INTERPRETER_LANG,
   ENGINE_KEY_PREFIX,
   INTERPRETER_UI_STRINGS,
   LEGACY_BARE_ENGINE_KEYS,
+  RENAMED_ENGINE_KEYS,
 } from './interpreter-ui-strings'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -56,7 +58,9 @@ export function normalizeLanguageCode(
  * Precedence (highest first):
  *   1. Author override in the ACTIVE language — `languages.translations[<lang>]['sovrium.<key>']`.
  *   2. Built-in catalog entry for the active language (exact, then base code).
- *   3. Author override in the fallback / default language.
+ *   3. Author override in the fallback / default language; for a form word,
+ *      the author's override, then the shipped word, in the fallback language,
+ *      then the same in the default language.
  *   4. Built-in English default.
  *   5. The key itself (last resort — a key with no catalog entry).
  *
@@ -84,8 +88,10 @@ export function resolveInterpreterString(
   const lang = currentLang ?? DEFAULT_INTERPRETER_LANG
   return (
     authoredInLanguage(key, lang, languages) ??
-    builtInInLanguage(key, lang) ??
-    authoredInFallbackLanguage(key, lang, languages) ??
+    builtInInLanguage(key, lang, languages) ??
+    (isFormWordKey(key)
+      ? formWordInFallbackLanguages(key, lang, languages)
+      : authoredInFallbackLanguage(key, lang, languages)) ??
     INTERPRETER_UI_STRINGS[key]?.[DEFAULT_INTERPRETER_LANG] ??
     key
   )
@@ -95,7 +101,8 @@ const LEGACY_BARE_KEYS: ReadonlySet<string> = new Set(LEGACY_BARE_ENGINE_KEYS)
 
 /**
  * The author's override of an engine key in one language's dictionary: the
- * prefixed spelling, else — for a legacy key only — the bare one.
+ * prefixed spelling, else — for a renamed key — the prefixed old name, else —
+ * for a legacy key only — the bare one.
  */
 const engineOverrideIn = (
   key: string,
@@ -104,6 +111,10 @@ const engineOverrideIn = (
   if (dictionary === undefined) return undefined
   const prefixed = dictionary[`${ENGINE_KEY_PREFIX}${key}`]
   if (prefixed) return prefixed
+  const renamed = RENAMED_ENGINE_KEYS[key]
+  const formerly =
+    renamed === undefined ? undefined : dictionary[`${ENGINE_KEY_PREFIX}${renamed.from}`]
+  if (formerly) return formerly
   return LEGACY_BARE_KEYS.has(key) ? dictionary[key] || undefined : undefined
 }
 
@@ -131,11 +142,38 @@ const authoredInFallbackLanguage = (
   return engineOverrideIn(key, translations[fallback])
 }
 
-/** The built-in catalog string for the active language (exact, then base code), if any. */
-const builtInInLanguage = (key: string, lang: string): string | undefined => {
+/** The catalogue's string for the language (exact, then base code), else its shipped form word. */
+const builtInInLanguage = (key: string, lang: string, languages?: Languages) => {
   const catalog = INTERPRETER_UI_STRINGS[key]
   if (catalog === undefined) return undefined
-  return catalog[lang] ?? catalog[lang.split('-')[0] ?? lang]
+  return (
+    catalog[lang] ?? catalog[lang.split('-')[0] ?? lang] ?? shippedFormWord(key, lang, languages)
+  )
+}
+
+/**
+ * A form word on a page whose language the engine does not ship: the app's
+ * fallback language, then its default, each read as the author's override and
+ * then as the built-in word, before English.
+ */
+const formWordInFallbackLanguages = (
+  key: string,
+  lang: string,
+  languages: Languages | undefined
+): string | undefined => {
+  const translations = languages?.translations ?? {}
+  const active = normalizeLanguageCode(lang, translations)
+  const candidates = [languages?.fallback, languages?.default].filter(
+    (code): code is string =>
+      code !== undefined && code !== '' && normalizeLanguageCode(code, translations) !== active
+  )
+  return candidates.reduce<string | undefined>(
+    (found, code) =>
+      found ??
+      engineOverrideIn(key, translations[normalizeLanguageCode(code, translations)]) ??
+      builtInInLanguage(key, code, languages),
+    undefined
+  )
 }
 
 /**

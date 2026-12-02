@@ -47,7 +47,7 @@ export interface McpSession {
 /** How one connection attempt ended. */
 export type ConnectOutcome =
   | { readonly state: 'connected'; readonly session: McpSession }
-  | { readonly state: Exclude<McpServerState, 'connected'>; readonly reason: string }
+  | { readonly state: Exclude<McpServerState, 'connected' | 'undeclared'>; readonly reason: string }
 
 /** Everything a session needs, injected so a test can stand in for the network. */
 export interface SessionDeps {

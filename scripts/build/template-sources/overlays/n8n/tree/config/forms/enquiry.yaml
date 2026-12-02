@@ -1,0 +1,56 @@
+# The studio's own enquiry form, for a visitor who writes in from the studio's
+# site. Each answer starts capture-lead, exactly as the contact form's webhook
+# does: the lead is scored, handed to its team, and its tasks are opened.
+# The answers themselves are kept in the form's submissions too.
+#
+# - Two steps: who you are, then the project, and a thank-you page that says
+#   what happens next.
+# - Like every form, it carries a hidden honeypot field that turns away the
+#   bots that fill every box, and takes at most ten answers a minute from one
+#   address and 1,000 a minute in all.
+id: 1
+name: enquiry
+title: Start a project with Bramblewood
+description: Tell us about you and your project. We reply within two working days.
+layout: multi-step
+display:
+  submitLabel: Send the enquiry
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: We have your enquiry. Someone from the studio writes back within two working days, with a few examples of work like yours.
+submitTo:
+  storeSubmission: true
+fields:
+  - { kind: standalone, name: name, inputType: short-text, label: Your name, required: true }
+  - { kind: standalone, name: email, inputType: email, label: Work email, required: true }
+  - { kind: standalone, name: company, inputType: short-text, label: Company, required: true }
+  - kind: standalone
+    name: plan
+    inputType: radio
+    label: How you would like to work with us
+    required: true
+    options:
+      - { value: Solo, label: 'Solo: one piece of work' }
+      - { value: Team, label: 'Team: a project with a few people' }
+      - { value: Studio, label: 'Studio: a long engagement' }
+  - kind: standalone
+    name: services
+    inputType: multi-select
+    label: What you need
+    options:
+      - { value: Brand identity }
+      - { value: Website }
+      - { value: Product design }
+      - { value: Illustration }
+  - { kind: standalone, name: budget, inputType: number, label: Budget in euros, required: true }
+  - {
+      kind: standalone,
+      name: message,
+      inputType: long-text,
+      label: Tell us about the project,
+      required: true,
+    }
+steps:
+  - { id: about-you, title: About you, fields: [name, email, company] }
+  - { id: the-project, title: The project, fields: [plan, services, budget, message] }

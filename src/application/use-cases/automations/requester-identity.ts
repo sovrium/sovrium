@@ -9,24 +9,30 @@ import { Effect } from 'effect'
 import { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { savedLanguageEntry } from '@/domain/models/app/languages/saved-language-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildSyntheticSession } from './build-guest-session'
 import type { TriggerRequester } from './resolve-trigger-data'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { App } from '@/domain/models/app'
+import type { Languages } from '@/domain/models/app/languages/language'
 
 /**
  * The person behind a trigger, completed with the email and the name their
  * account holds, so a run reads `{{trigger.user.email}}` and
- * `{{trigger.user.name}}` beside the id and the role.
+ * `{{trigger.user.name}}` beside the id and the role, and with the language
+ * she saved (`{{trigger.user.language}}`), read as `get-session` reads it
+ * against the app's `languages`; no key when she saved none.
  *
  * The system (a write no person made) keeps `system` as its id and role, and
- * has no email and no name to invent: both are empty. An account the lookup
- * cannot find, or a lookup that fails, leaves both empty too — the run still
- * starts, naming the person by id; a failed lookup is logged.
+ * has no email, no name and no language to invent: both names are empty. An
+ * account the lookup cannot find, or a lookup that fails, leaves them empty
+ * too — the run still starts, naming the person by id; a failed lookup is
+ * logged.
  */
 export const identifyRequester = (
-  requester: TriggerRequester
+  requester: TriggerRequester,
+  languages: Languages | undefined
 ): Effect.Effect<TriggerRequester, never, CommentRepository> =>
   Effect.gen(function* () {
     if (requester.id === SYSTEM_USER_ID) return { ...requester, email: '', name: '' }
@@ -42,14 +48,20 @@ export const identifyRequester = (
     )
     // A failed lookup costs the run the two names, never the run itself.
     const person = found._tag === 'Success' ? found.success : undefined
-    return { ...requester, email: person?.email ?? '', name: person?.name ?? '' }
+    return {
+      ...requester,
+      email: person?.email ?? '',
+      name: person?.name ?? '',
+      ...savedLanguageEntry(languages, person?.language),
+    }
   }).pipe(Effect.withSpan('automations.identify-requester'))
 
 /** {@link identifyRequester} over an optional requester: none stays none. */
 export const identifyRequesterIfAny = (
-  requester: TriggerRequester | undefined
+  requester: TriggerRequester | undefined,
+  languages: Languages | undefined
 ): Effect.Effect<TriggerRequester | undefined, never, CommentRepository> =>
-  (requester === undefined ? Effect.undefined : identifyRequester(requester)).pipe(
+  (requester === undefined ? Effect.undefined : identifyRequester(requester, languages)).pipe(
     Effect.withSpan('automations.identify-requester-if-any')
   )
 
@@ -76,5 +88,5 @@ export const identifyFormSubmitter = (
     )
     // Without a role the submitter cannot be named as the other triggers name theirs.
     if (role._tag === 'Failure') return undefined
-    return yield* identifyRequester({ id: userId, role: role.success })
+    return yield* identifyRequester({ id: userId, role: role.success }, app.languages)
   }).pipe(Effect.withSpan('automations.identify-form-submitter'))

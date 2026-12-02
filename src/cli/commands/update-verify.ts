@@ -209,7 +209,7 @@ const readReleaseKeys = (): readonly TrustedReleaseKey[] => {
 }
 
 /**
- * Both checks, in order — the checksum (`<archive>` with `.tar.gz` swapped for
+ * Both checks, in order — the checksum (`<archive>` with `.tar.gz` or `.zip` swapped for
  * `.sha256`), then the signature (`<archive>.sig`) — each refusal exiting with
  * nothing replaced.
  *
@@ -227,7 +227,7 @@ export const verifyRelease = async (
   const { archiveUrl, stallTimeoutMs, insecureSkipChecksum } = options
   if (insecureSkipChecksum) return false
   printProgress('Verifying the checksum')
-  const checksumUrl = archiveUrl.replace(/\.tar\.gz$/, '.sha256')
+  const checksumUrl = archiveUrl.replace(/\.(?:tar\.gz|zip)$/, '.sha256')
   await verifyChecksum(archiveBuffer, { checksumUrl, stallTimeoutMs, insecureSkipChecksum })
   printProgress('Verifying the signature')
   return verifySignature(archiveBuffer, {

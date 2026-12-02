@@ -13,8 +13,8 @@
  * On submit it collects the form's values into a JSON body, builds a
  * `type: 'fetch'` action carrying them, and dispatches it through the SHARED
  * `executeFetchAction` — so the response-envelope evaluation, the
- * `onSuccess`/`onError` toast, and the additive `onSuccess` `status`/`refetch`
- * client-state effects (a sibling directory grid refreshes) all behave
+ * `onSuccess`/`onError` toast, and the additive `onSuccess` `status` effect
+ * all behave
  * identically to the standalone fetch button. No `renderToast` is injected: the
  * rich toast (incl. `duration`/`actionLabel`/`actionUrl`) is rendered by the
  * caller's `dispatchToast` from the returned `{ ok }`, exactly as the
@@ -260,19 +260,21 @@ async function submitEndpointForm(
   if (!config || !checkEndpointFormRules(form)) return undefined
   const { onSuccess } = config
   // The success runs inside the executor, in the shared order: the toast, the
-  // status and refetch, the reset, the close, then the navigation.
+  // status, the reset, the close, then the navigation.
   const action = endpointAction(form, config)
   const result = await sendHolding(submit, action, {
     origin: form,
     // The message may quote what came back (`Invitation sent to
     // $response.user.email`), the way `status.message` and `navigate` can.
-    successToast:
-      onSuccess?.reload === true
-        ? () => carryAcrossReload(form)
-        : (body) =>
-            dispatchToast(
-              onSuccess && { ...onSuccess, message: substituteResponse(onSuccess.message, body) }
-            ),
+    // A reload carries its success to the page that replaces it, in case the
+    // whole page loads again; drawn in place, the page shows it at once, and
+    // the navigation drops what was carried (`navigation/spa-nav-refresh.ts`).
+    successToast: (body) => {
+      if (onSuccess?.reload === true) carryAcrossReload(form)
+      dispatchToast(
+        onSuccess && { ...onSuccess, message: substituteResponse(onSuccess.message, body) }
+      )
+    },
     successEffects: () => resetOnSuccess(form, onSuccess),
   })
   if (result?.ok === false)

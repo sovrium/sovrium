@@ -1,0 +1,52 @@
+# The form for larger teams, still being written. `draft: true` keeps it
+# offline: to a visitor its address answers exactly as a form that does not
+# exist, while a signed-in admin previews it there under a notice, and a
+# preview submission is checked and never kept. Remove the key to publish it.
+id: 6
+name: enterprise
+title: Lumen Labs for larger teams
+description: For teams of more than two hundred people who need single sign-on, a data agreement and a named contact.
+access:
+  require: all
+availability:
+  draft: true
+submitTo:
+  table: waitlist_responses
+display:
+  submitLabel: Ask for a call
+fields:
+  - kind: table-field
+    column: full_name
+    label: Your name
+    width: half
+    required: true
+  - kind: table-field
+    column: work_email
+    label: Work email
+    width: half
+    required: true
+  - kind: table-field
+    column: company
+    label: Company
+  - kind: table-field
+    column: team_size
+    label: How many people are on your team?
+    required: true
+  - kind: table-field
+    column: seats
+    label: How many seats would you need?
+    required: true
+  - kind: table-field
+    column: notes
+    label: What would you need from us?
+  - kind: table-field
+    column: consent
+    label: You may email me about Lumen Labs
+    required: true
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Someone from the team will write to set up a call.
+  # A way on from the thank-you: the launch note, a page of this app.
+  actions:
+    - { label: Read the launch note, action: navigate, url: /launch }

@@ -11,7 +11,10 @@ import { HttpGetActionSchema } from './get'
 import { HttpPatchActionSchema } from './patch'
 import { HttpPostActionSchema } from './post'
 import { HttpPutActionSchema } from './put'
+import { HttpReadFeedActionSchema } from './read-feed'
+import { HttpReadPageActionSchema } from './read-page'
 import { HttpRequestActionSchema } from './request'
+import { HttpSearchActionSchema } from './search'
 
 /**
  * Union of all HTTP action variants. The general-purpose `request` operator
@@ -27,6 +30,9 @@ export const HttpActionSchema = Schema.Union([
   HttpPatchActionSchema,
   HttpDeleteActionSchema,
   HttpRequestActionSchema,
+  HttpSearchActionSchema,
+  HttpReadPageActionSchema,
+  HttpReadFeedActionSchema,
 ])
 /** @public */
 export type HttpAction = Schema.Schema.Type<typeof HttpActionSchema>

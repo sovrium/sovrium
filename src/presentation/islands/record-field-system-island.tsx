@@ -55,7 +55,7 @@ function FieldAlert({
   return (
     <span
       role="alert"
-      className="text-error-fg text-md"
+      className="text-error-fg text-sm"
     >
       {failed
         ? (strings?.['field.loadFailed'] ?? 'Failed to load field')

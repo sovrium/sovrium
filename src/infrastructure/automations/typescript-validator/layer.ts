@@ -207,13 +207,101 @@ const PRELUDE_LINE_COUNT = CODE_CONTEXT_PRELUDE.split('\n').length - 1
 /**
  * The synthetic file tsc checks for one code action: the prelude, then the
  * author's body with `: CodeContext` spliced onto `execute`'s first parameter
- * when it was left unannotated (see `synthesizeContextAnnotation`).
+ * when it was left unannotated (see `synthesizeContextAnnotation`). A read
+ * model's code gets no prelude: only its own narrowed context, declared after
+ * the code so no line number moves but the module line's.
  */
-const buildVirtualFile = (entry: CodeActionEntry): VirtualFile => ({
-  path: `automation-${entry.automationId}-action-${String(entry.actionIndex)}.ts`,
-  content: `${CODE_CONTEXT_PRELUDE}${synthesizeContextAnnotation(entry.code)}`,
-  entry,
-})
+const buildVirtualFile = (entry: CodeActionEntry): VirtualFile =>
+  entry.readModel === true
+    ? {
+        path: `read-model-${entry.automationId}.ts`,
+        content: `${READ_MODEL_PRELUDE}${synthesizeContextAnnotation(entry.code)}\n${readModelContext(entry)}`,
+        entry,
+      }
+    : {
+        path: `automation-${entry.automationId}-action-${String(entry.actionIndex)}.ts`,
+        content: `${CODE_CONTEXT_PRELUDE}${synthesizeContextAnnotation(entry.code)}`,
+        entry,
+      }
+
+/** A read model's file opens as a module, so its declarations shadow any global. */
+const READ_MODEL_PRELUDE = 'export {};\n'
+
+/** The TypeScript type of a param, by its declared type: a date travels as an ISO text. */
+const PARAM_TYPES: Readonly<Record<string, string>> = {
+  text: 'string',
+  id: 'string',
+  date: 'string',
+  number: 'number',
+  boolean: 'boolean',
+}
+
+/**
+ * Exactly what a read model's code is offered: `context.params`, typed by
+ * their declared types, and the three record reads. Any other member is a
+ * type error when the config loads.
+ */
+const readModelContext = (entry: CodeActionEntry): string => {
+  const params = (entry.params ?? [])
+    .map(
+      (param) =>
+        `  readonly ${JSON.stringify(param.name)}: ${PARAM_TYPES[param.type] ?? 'unknown'};`
+    )
+    .join('\n')
+  return [
+    'interface ReadModelRecordReads {',
+    '  readonly list: (props: Record<string, unknown>) => Promise<any>;',
+    '  readonly read: (props: Record<string, unknown>) => Promise<any>;',
+    '  readonly aggregate: (props: Record<string, unknown>) => Promise<any>;',
+    '}',
+    'interface ReadModelActions {',
+    '  readonly record: ReadModelRecordReads;',
+    '}',
+    'interface ReadModelParams {',
+    params,
+    '}',
+    'interface CodeContext {',
+    '  readonly params: ReadModelParams;',
+    '  readonly actions: ReadModelActions;',
+    '}',
+    '',
+  ].join('\n')
+}
+
+/** tsc's « Property 'x' does not exist on type 'y' ». */
+const MISSING_PROPERTY_CODE = 2339
+
+/**
+ * The action a read model's code calls that is not one of the record reads,
+ * as `context.actions.<group>.<action>`, read off the diagnostic tsc gives a
+ * missing member of its actions; `undefined` for any other diagnostic.
+ */
+const refusedReadModelAction = (diagnostic: ts.Diagnostic, text: string): string | undefined => {
+  if (diagnostic.code !== MISSING_PROPERTY_CODE || diagnostic.start === undefined) return undefined
+  const message = compiler().flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+  const written = /^([A-Za-z_$][\w$]*)(?:\s*\.\s*([A-Za-z_$][\w$]*))?/.exec(
+    text.slice(diagnostic.start)
+  )
+  if (written === null) return undefined
+  const [, member = '', next] = written
+  if (message.includes("type 'ReadModelRecordReads'")) return `context.actions.record.${member}`
+  if (!message.includes("type 'ReadModelActions'")) return undefined
+  return next === undefined ? `context.actions.${member}` : `context.actions.${member}.${next}`
+}
+
+/** What a read model's code sees, quoted back when it names a global that does not exist. */
+const explainReadModelName = (message: string): string =>
+  UNRESOLVED_NAME_PATTERN.test(message)
+    ? `${message.split('.')[0] ?? message}. A read model's code sees only its context: context.params and context.actions.record.list, .read and .aggregate.`
+    : message
+
+/** The message a diagnostic in a read model's code reads as. */
+const readModelMessage = (diagnostic: ts.Diagnostic, text: string, name: string): string => {
+  const action = refusedReadModelAction(diagnostic, text)
+  return action === undefined
+    ? explainReadModelName(compiler().flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+    : `Read model '${name}': its code calls ${action}, but a read model only reads records (record.list, record.read, record.aggregate).`
+}
 
 /**
  * Convert a single tsc diagnostic to a domain `TSValidationError` if
@@ -234,16 +322,20 @@ const diagnosticToError = (
   const match = files.find((f) => f.path === sourceFile.fileName)
   if (match === undefined) return undefined
   const lineAndChar = sourceFile.getLineAndCharacterOfPosition(diagnostic.start)
-  const adjustedLine = lineAndChar.line + 1 - PRELUDE_LINE_COUNT
+  const readModel = match.entry.readModel === true
+  const adjustedLine = lineAndChar.line + 1 - (readModel ? 1 : PRELUDE_LINE_COUNT)
   return new TSValidationError({
     automationId: match.entry.automationId,
     actionIndex: match.entry.actionIndex,
     file: match.path,
     line: adjustedLine > 0 ? adjustedLine : lineAndChar.line + 1,
     column: lineAndChar.character + 1,
-    message: explainUnresolvedName(
-      compiler().flattenDiagnosticMessageText(diagnostic.messageText, '\n')
-    ),
+    message: readModel
+      ? readModelMessage(diagnostic, sourceFile.text, match.entry.automationId)
+      : explainUnresolvedName(
+          compiler().flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+        ),
+    ...(readModel ? { readModel: true as const } : {}),
   })
 }
 

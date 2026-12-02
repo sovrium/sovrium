@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { fillEndpoint, REFUSED_ENDPOINT } from '@/domain/kernel/url/endpoint-value'
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
 import {
   componentField,
@@ -70,13 +71,13 @@ export function bindRouteParams(
 
 /**
  * Fills `:param` in a rows-envelope system endpoint from the matched route,
- * mirroring the client's `buildDetailEndpointUrl` (`use-system-source-fetch.ts`)
- * so both halves of the system-source family substitute identically.
+ * as the client's `buildDetailEndpointUrl` fills a detail endpoint, so both
+ * halves of the system-source family substitute identically.
  *
- * ONE deliberate difference: the value is NOT `encodeURIComponent`d. The detail
- * builder encodes because its id is a raw record field; this one's value is a
- * segment captured out of the request URL, so it is already percent-encoded and
- * encoding it again would turn `%20` into `%2520`.
+ * The matched segment is the decoded value the visitor wrote, and it is filled
+ * as ONE value (`fillEndpoint`): one path segment, or one query value. A value
+ * that cannot stay one value leaves the endpoint refused, and the element
+ * reads nothing.
  *
  * Returns `undefined` when there is nothing to substitute, which is what lets
  * the caller keep the component's identity for the overwhelmingly common case
@@ -97,7 +98,10 @@ function substituteSystemEndpoint(
   const value = routeParams[param]
   if (value === undefined || !endpoint.includes(placeholder)) return undefined
 
-  return { ...system, endpoint: endpoint.replace(placeholder, value) }
+  const filled = fillEndpoint(endpoint, (part, encode) =>
+    part.replace(placeholder, () => encode(value))
+  )
+  return { ...system, endpoint: filled ?? REFUSED_ENDPOINT }
 }
 
 /**

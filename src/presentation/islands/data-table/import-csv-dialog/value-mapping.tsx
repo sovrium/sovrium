@@ -12,8 +12,8 @@ import {
 } from '@/presentation/design/table-default-classes'
 import { chosenOption, fieldLabel, foreignValues } from './field-reading'
 import { useImportWords } from './import-words'
-import type { ValueMappings } from './types'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ValueMappings } from './types'
 
 /** One CSV column, as the value mapping reads it. */
 interface MappedColumn {

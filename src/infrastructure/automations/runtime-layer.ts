@@ -13,8 +13,11 @@ import { ConfigAccountProvisionerLive } from '@/infrastructure/auth/better-auth/
 import { ConfigInvitationIssuerLive } from '@/infrastructure/auth/better-auth/config-invitation-issuer-live'
 import { OAuthClientRegistrarLive } from '@/infrastructure/auth/better-auth/oauth-client-registrar-live'
 import { BrowserDriverLive } from '@/infrastructure/browser/browser-driver-live'
+import { FileTransferLive } from '@/infrastructure/connections/file-transfer-live'
 import { OAuthTokenClientLive } from '@/infrastructure/connections/oauth-token-client-live'
+import { SecretStoreLive } from '@/infrastructure/connections/secret-store-live'
 import { SentinelTokensLive } from '@/infrastructure/connections/sentinel-tokens-live'
+import { SshCommandLive } from '@/infrastructure/connections/ssh-command-live'
 import { TimestampAuthorityLive } from '@/infrastructure/crypto/timestamp-authority-live'
 import { AuditLogRepositoryLive } from '@/infrastructure/database/repositories/admin/audit-log-repository-live'
 import { AiEmbeddingRepositoryActive } from '@/infrastructure/database/repositories/ai/ai-embedding-repository-live'
@@ -23,12 +26,14 @@ import { AuthRepositoryLive } from '@/infrastructure/database/repositories/auth/
 import { OrganizationTeamRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-team-repository-live'
 import { UserAccessRepositoryLive } from '@/infrastructure/database/repositories/auth/user-access-repository-live'
 import { AutomationApprovalRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-approval-repository-live'
+import { AutomationChainWritesRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-chain-writes-repository-live'
 import { AutomationDigestRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-digest-repository-live'
 import { AutomationPauseRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-pause-repository-live'
 import { AutomationRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-repository-live'
 import { AutomationRunOutcomeRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-outcome-repository-live'
 import { AutomationRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-repository-live'
 import { AutomationStateRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-state-repository-live'
+import { AutomationUnkeptRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-unkept-run-repository-live'
 import { BrowserSessionRepositoryLive } from '@/infrastructure/database/repositories/automations/browser-session-repository-live'
 import { EmailDeliverabilityRepositoryLive } from '@/infrastructure/database/repositories/automations/email-deliverability-repository-live'
 import { NotificationRepositoryLive } from '@/infrastructure/database/repositories/automations/notification-repository-live'
@@ -39,6 +44,7 @@ import { SignatureEvidenceRepositoryLive } from '@/infrastructure/database/repos
 import { SignatureRequestRepositoryLive } from '@/infrastructure/database/repositories/signatures/signature-request-repository-live'
 import { DataSourceRepositoryLive } from '@/infrastructure/database/repositories/tables/data-source-repository-live'
 import { TableLive } from '@/infrastructure/database/table-live-layers'
+import { AppSelfDispatchLive } from '@/infrastructure/egress/app-self-dispatch-live'
 import { OutboundHttpLive } from '@/infrastructure/egress/outbound-http-live'
 import { EmailCssInlinerLive } from '@/infrastructure/email/email-css-inliner-live'
 import { EmailLinkTokensLive } from '@/infrastructure/email/email-link-tokens-live'
@@ -51,6 +57,7 @@ import { PdfToolkitLive } from '@/infrastructure/export/pdf-toolkit-live'
 import { SignatureDocumentIntakeLive } from '@/infrastructure/export/signature-document-intake-live'
 import { SignaturePdfLive } from '@/infrastructure/export/signature-pdf-live'
 import { AppSelfSeederLive } from '@/infrastructure/process/app-self-seeder-live'
+import { HostResourcesLive } from '@/infrastructure/process/host-resources-live'
 import { ProcessRunnerLive } from '@/infrastructure/process/process-runner-live'
 import { SystemdSupervisorLive } from '@/infrastructure/process/systemd-supervisor-live'
 import { ServerOriginLive } from '@/infrastructure/server/server-origin-live'
@@ -61,6 +68,8 @@ import { TemplateEngineLive } from '@/infrastructure/templates/template-engine-l
 import { AutomationFiberBridgeLive } from './automation-fiber-bridge-live'
 import { AutomationSchedulerLive } from './automation-scheduler-live'
 import { FailureAlertHoldBackLive } from './failure-alert-hold-back-live'
+import { HourlySendCountsLive } from './hourly-send-counts-live'
+import { KeyedTurnsLive } from './keyed-turns-live'
 
 /**
  * Combined infrastructure layer required by the automation engine
@@ -137,6 +146,8 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // gate to a new trigger path cannot compile-fail for want of wiring.
   AutomationPauseRepositoryLive,
   AutomationRunRepositoryLive,
+  AutomationUnkeptRunRepositoryLive, // the runs counted rather than kept, per automation and hour
+  AutomationChainWritesRepositoryLive, // the records a mail-started chain wrote
   // `AutomationRunOutcomeRepository` — the failure history a finished run's
   // alert and automatic pause decide from (`notifyPlatformFailure`,
   // `autoPauseOnFailures`), both on the run loop's own failure path.
@@ -145,6 +156,8 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // run history refused to record.
   FailureAlertHoldBackLive,
   AutomationSchedulerLive, // `AutomationScheduler` — the per-automation slots and the cancel registry, one per server.
+  HourlySendCountsLive, // `HourlySendCounts` — the approval-email and sms hourly counts, one per server.
+  KeyedTurnsLive, // `KeyedTurns` — one invite-link ask's writes at a time per address, one per server.
   // `AuditLogRepository` — the automatic pause reads the last resume and writes
   // its own entry through the audit funnel.
   AuditLogRepositoryLive,
@@ -173,7 +186,9 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // test seeder's placeholder credential upstream, and the connection status
   // reads report it as disconnected.
   SentinelTokensLive,
+  SecretStoreLive, // `SecretStore` — the operator's Vault or AWS store, read before a run's first step.
   OutboundHttpLive, // `OutboundHttp` — the guarded egress the `http/*`, `webhook/*`, `connection/*`, calendar, file-source and GIF requests go through.
+  AppSelfDispatchLive, // `AppSelfDispatch` — an `http/*` request to the app's own origin, answered by the handler the server binds.
   // `TemplateEngine` — `{{...}}` substitution in step props, trigger
   // conditions, webhook responses and invoked action templates.
   TemplateEngineLive,
@@ -255,6 +270,10 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   SignatureRequestRepositoryLive,
   // `OfficeConverter` — Office files → PDF for `document/convert` (`OFFICE_*`).
   OfficeConverterLive,
+  // `FileTransfer` — the `transfer/*` steps: one SFTP or FTPS session per step.
+  FileTransferLive,
+  // `SshCommand` — the `ssh/command` step: one connection and one session per command.
+  SshCommandLive,
   AnalyticsRepositoryLive,
   DataSourceRepositoryLive,
   // `SignatureEvidenceRepository` — a record a step deletes for good takes its record captures' evidence.
@@ -266,6 +285,8 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // nothing and reads no environment, so a deployment that never switches
   // SOVRIUM_HOST_ACTIONS on pays nothing for it.
   Layer.provide(SystemdSupervisorLive, ProcessRunnerLive),
+  // `HostResources` — `instance/hostResources`: read when a step asks, never sampled.
+  HostResourcesLive,
   // `AppSelfSeeder` — the `app/seed` step: the seeder `sovrium start` installs.
   AppSelfSeederLive,
   // `LinkRepository` — the links write use-cases (`createLink`/`updateLink`/

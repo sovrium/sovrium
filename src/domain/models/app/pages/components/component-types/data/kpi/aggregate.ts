@@ -7,7 +7,11 @@
 
 import { Schema } from 'effect'
 import { DataFilterSchema } from '../../../data-source'
-import { AggregateFunctionSchema, AggregatePercentileFunctionSchema } from '../../../shared-schemas'
+import {
+  AggregateDistinctEmptyFunctionSchema,
+  AggregateFunctionSchema,
+  AggregatePercentileFunctionSchema,
+} from '../../../shared-schemas'
 
 /**
  * Aggregate function for KPI metric computation.
@@ -16,16 +20,18 @@ import { AggregateFunctionSchema, AggregatePercentileFunctionSchema } from '../.
  * and the table footer use the same five) widened with `ratio`, which only a
  * KPI draws: a ratio is two counts and a percentage, not a figure a chart axis
  * or a summary cell can hold. That is why `ratio` is added HERE and never to
- * the shared schema.
+ * the shared schema. The percentiles and the two value counts (`countDistinct`,
+ * `countEmpty`) are shared with the chart, never with the footer.
  */
 export const KPIAggregateFunctionSchema = Schema.Union([
   AggregateFunctionSchema,
   AggregatePercentileFunctionSchema,
+  AggregateDistinctEmptyFunctionSchema,
   Schema.Literal('ratio'),
 ]).annotate({
   title: 'KPI Aggregate Function',
   description:
-    'Aggregate function applied to compute the KPI metric value: count, sum, avg, min, max, a percentile (p50, p75, p90, p95, p99, interpolated between the two nearest values), or ratio (the share of the records matching numerator.filter among those matching denominator.filter, as a percentage)',
+    'Aggregate function applied to compute the KPI metric value: count, sum, avg, min, max, a percentile (p50, p75, p90, p95, p99, interpolated between the two nearest values), countDistinct (the different values of a field), countEmpty (the records where a field is empty), or ratio (the share of the records matching numerator.filter among those matching denominator.filter, as a percentage)',
 })
 
 /**

@@ -39,7 +39,7 @@ Prefer what the operator already runs. For data that should not leave the machin
 - `local-only`: no cloud fallback. An app that uses AI refuses to boot when the local model is unreachable; a file in a chat goes to the local model only, and a turn that would need the cloud fails rather than pretending.
 - `cloud-first`: the cloud provider answers when configured.
 
-An unset, empty or **misspelt** value resolves to `local-first`, silently, and matching is case-sensitive. Confirm the route in force on `/api/health` (its `ai` section, read as an admin) rather than trusting the variable. Naming a provider in an automation's `ai` action chooses credentials and a model; it never overrides the operator's routing.
+An unset, empty or **misspelt** value resolves to `local-first`, silently, and matching is case-sensitive. Confirm the route in force on `/api/health` (its `ai` section, read as an admin) rather than trusting the variable. An automation's `ai` step names neither a provider nor a model (both are refused): the operator's routing and `AI_MODEL` decide every call.
 
 ## Without a provider
 
@@ -64,7 +64,7 @@ Read the exact current defaults with `sovrium docs configuration/env-vars-ai`. T
 
 ## Speech-to-text
 
-Transcription has its own endpoint, never derived from `AI_BASE_URL`: `STT_PROVIDER` (`openai-compatible`, `whisper-cpp`, `openai`, `mistral`), `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL`, and a model per tier (`STT_MODEL_FAST`, `STT_MODEL_ACCURATE`). Sovrium ships no speech model: point it at a server you run (whisper.cpp, Speaches, LocalAI) the way you would at Ollama. Unset, transcription is off and the app boots. The config only names a tier (`quality: fast | accurate`) on the `ai-chat` component's `voiceInput` or the `ai` `transcribe` action; there is no top-level speech key. The precedence applies: under `local-only`, a cloud speech provider is refused at startup.
+Transcription has its own endpoint, never derived from `AI_BASE_URL`: `STT_PROVIDER` (`openai-compatible`, `whisper-cpp`, `openai`, `mistral`), `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL`, and a model per tier (`STT_MODEL_FAST`, `STT_MODEL_ACCURATE`). Sovrium ships no speech model: point it at a server you run (whisper.cpp, Speaches, LocalAI) the way you would at Ollama. Unset, transcription is off and the app boots. The config names a tier (`quality: fast | accurate`) only on the `ai` `transcribe` action; a chat's dictation always uses the fast tier, since the person waits for the text. There is no top-level speech key. The precedence applies: under `local-only`, a cloud speech provider is refused at startup.
 
 ## Checks
 

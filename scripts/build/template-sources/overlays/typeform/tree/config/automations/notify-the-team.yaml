@@ -1,0 +1,26 @@
+# Each new response is emailed to the research team's shared address, with
+# the answers worth reading at a glance. With no mail server configured
+# (SMTP_HOST unset, see .env.example) the email is written to the server log.
+name: notify-the-team
+label: New response — email the team
+description: Email research@northlight.example a short summary of each new response.
+enabled: true
+trigger:
+  type: record
+  table: research_survey_responses
+  events:
+    - create
+actions:
+  - name: emailTheTeam
+    type: email
+    operator: send
+    props:
+      from: 'Northlight survey <survey@northlight.example>'
+      to: research@northlight.example
+      subject: 'New response: {{trigger.data.record.role}}, team of {{trigger.data.record.team_size}}'
+      body: |
+        <p>A {{trigger.data.record.role}} from a team of {{trigger.data.record.team_size}}
+        answered the survey.</p>
+        <p>Talks to users: {{trigger.data.record.research_frequency}} out of 7.
+        Satisfaction: {{trigger.data.record.satisfaction}} out of 5.</p>
+        <p>What makes research hardest: {{trigger.data.record.biggest_pain}}</p>

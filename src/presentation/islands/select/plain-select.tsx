@@ -6,12 +6,12 @@
  */
 
 import { Select } from '@base-ui/react/select'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useMemo, type ReactElement } from 'react'
 import { cn } from '@/presentation/design/class-merge'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { modalPortalContainer } from '@/presentation/islands/runtime/modal-portal-container'
 import {
-  computeSelectClearClasses,
+  computeSelectClearHostClasses,
   computeSelectIconClasses,
   computeSelectLabelClasses,
   computeSelectListClasses,
@@ -25,9 +25,11 @@ import {
   usePublishedValueInAddress,
   useSharedFilterPublisher,
 } from '../hooks/use-shared-filter-publisher'
+import { ClearControl } from './select-clear-control'
 import { emptyRowProps } from './select-empty-row'
-import { ChevronDown, ChevronUp, XMark } from './select-icons'
+import { ChevronDown, ChevronUp } from './select-icons'
 import { SelectOptions } from './select-option-renderers'
+import { useClearableValue, withClearRoom } from './use-clearable-value'
 import type { OptionItem, SelectIslandProps } from './select-island-types'
 import type { ComponentPartName } from '@/domain/models/app/design/component-parts'
 
@@ -234,58 +236,6 @@ function SelectTrigger({
   )
 }
 
-/** The clear control, once a clearable select holds a value. */
-function ClearControl({
-  clear,
-  label,
-}: {
-  readonly clear: ReturnType<typeof useClearableValue>
-  readonly label: string | undefined
-}): ReactElement | undefined {
-  if (clear?.value == null || clear.value === '') return undefined
-  return (
-    <button
-      type="button"
-      aria-label={label ?? 'Clear'}
-      data-slot="select-clear"
-      className={computeSelectClearClasses()}
-      onClick={clear.reset}
-    >
-      <XMark />
-    </button>
-  )
-}
-
-/**
- * A clearable select holds its value itself, so its clear control can return
- * it to nothing; every other select leaves the value to the primitive.
- */
-function useClearableValue(
-  enabled: boolean,
-  defaultValue: string | undefined,
-  publish: (value: unknown) => void
-):
-  | {
-      readonly value: string | null
-      readonly change: (next: unknown) => void
-      readonly reset: () => void
-    }
-  | undefined {
-  const [value, setValue] = useState<string | null>(defaultValue ?? null)
-  const change = useCallback(
-    (next: unknown) => {
-      setValue(typeof next === 'string' ? next : null)
-      publish(next)
-    },
-    [publish]
-  )
-  const reset = useCallback(() => change(null), [change])
-  return useMemo(
-    () => (enabled ? { value, change, reset } : undefined),
-    [enabled, value, change, reset]
-  )
-}
-
 /**
  * The value the select opens on: the one its `publishes.url` left in the page
  * address (a multiple select's as a list), else its `defaultValue`.
@@ -378,9 +328,9 @@ export function PlainSelect({
           </Select.Label>
         )}
 
-        <div className="relative">
+        <div className={computeSelectClearHostClasses()}>
           <SelectTrigger
-            parts={parts}
+            parts={withClearRoom(parts, clear)}
             placeholder={placeholder}
             renderValue={renderValue}
             controls={publishes?.controls}

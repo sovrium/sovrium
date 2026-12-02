@@ -16,10 +16,12 @@
  * rather than the server holding an ever longer queue.
  */
 
-import { Effect } from 'effect'
+import { Effect, type Scope } from 'effect'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { resolveConcurrencyLimit } from '@/application/use-cases/automations/run/concurrency-limit'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
+import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
 /** The most runs of one automation a webhook call may leave waiting for a slot. */
@@ -45,4 +47,67 @@ export const refuseFullQueue = (c: Context, automationName: string) =>
   Effect.map(
     AutomationScheduler.use((scheduler) => scheduler.waiting(automationName)),
     (waiting) => (waiting >= MAX_WAITING_RUNS ? webhookQueueFull(c) : undefined)
+  )
+
+/** The seconds a function endpoint's refused caller is asked to wait: a call lasts at most 30. */
+const FUNCTION_RETRY_AFTER_SECONDS = 5
+
+/** The refusal of a call to a function endpoint already holding all the calls it may. */
+export const functionEndpointBusy = (c: Context): Response =>
+  c.json(
+    errorBody({
+      error: 'busy',
+      message: 'This function is answering as many calls as it can; try again shortly',
+      code: ApiErrorCode.SERVICE_UNAVAILABLE,
+    }),
+    503,
+    { 'Retry-After': String(FUNCTION_RETRY_AFTER_SECONDS) }
+  )
+
+/**
+ * The calls each function endpoint holds, running or waiting for a slot, by
+ * the path it is served at (`/fn/<path>`): a reload of the app keeps the count
+ * while the calls it admitted are still going.
+ */
+const heldCalls = new Map<string, number>()
+
+/** The calls the function endpoint at `path` holds now. */
+export const functionCallsHeld = (path: string): number => heldCalls.get(path) ?? 0
+
+/**
+ * The most calls the function endpoint of `automationName` may hold: twice its
+ * automation's concurrency, that many runs running and as many waiting for a
+ * slot.
+ */
+export const functionCallCeiling = (app: App, automationName: string): number => {
+  const automation = (app.automations ?? []).find((candidate) => candidate.name === automationName)
+  return (automation === undefined ? 1 : resolveConcurrencyLimit(automation, process.env)) * 2
+}
+
+const releaseHeldCall = (path: string): void => {
+  const remaining = functionCallsHeld(path) - 1
+  if (remaining > 0) heldCalls.set(path, remaining)
+  else heldCalls.delete(path)
+}
+
+/**
+ * Hold one call of the function endpoint at `path`, as a resource of the
+ * enclosing scope: `true` when held, `false` when the endpoint already holds
+ * `ceiling` calls. The check and the hold happen in one synchronous step, so
+ * calls arriving together cannot all pass it, and the release is attached to
+ * the hold itself, so the slot is given back when the scope closes, whatever
+ * happens between the hold and the answer.
+ */
+export const holdFunctionCall = (
+  path: string,
+  ceiling: number
+): Effect.Effect<boolean, never, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const current = functionCallsHeld(path)
+      if (current >= ceiling) return false
+      heldCalls.set(path, current + 1)
+      return true
+    }),
+    (held) => (held ? Effect.sync(() => releaseHeldCall(path)) : Effect.void)
   )

@@ -5,13 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   withRecordTextFields,
   type RecordTextFields,
 } from '@/domain/models/app/tables/record-text-service'
 import { resolvePageLocale } from '@/presentation/islands/runtime/page-locale'
 import { useRecordQuery } from '../hooks/use-record-query'
+import { dispatch } from '../runtime/event-bus'
 import { clearDrawerAddress, NEW_RECORD_ADDRESS, writeDrawerAddress } from './record-drawer-address'
 import {
   EMPTY_RECORD,
@@ -48,6 +49,61 @@ export interface RecordDrawerBinding {
   readonly system: SystemDetailSource | undefined
   readonly deepLink: boolean
   readonly entries: ReadonlyArray<DrawerEntry>
+  /** The server's word that opening a record marks it read for this reader. */
+  readonly marksRead?: boolean
+}
+
+/** What the mark needs to know of the open: where, and whether its record answered. */
+interface OpenedRecord {
+  readonly open: boolean
+  readonly table: string | undefined
+  readonly recordId: string | undefined
+  readonly answered: boolean
+}
+
+/**
+ * Mark the record the panel opened read, ONCE per open: after its own read
+ * answered with the record, never for a missing one or a new one. The guard
+ * keys on the record opened, not on the read, so a re-read (a retry, or the
+ * refresh the announcement below causes) sends nothing more; closing the panel
+ * clears it, so the next open marks again. Once marked, the grids bound to the
+ * table are told, so the row loses its unread marker.
+ */
+function useMarkOpenedRecordRead(enabled: boolean, opened: OpenedRecord): void {
+  const marked = useRef<string | undefined>(undefined)
+  const { open, table, recordId, answered } = opened
+  useEffect(() => {
+    if (!open) marked.current = undefined
+  }, [open])
+  useEffect(() => {
+    if (!enabled || !open || !answered || table === undefined || recordId === undefined) return
+    if (marked.current === recordId) return
+    marked.current = recordId
+    const address = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/read`
+    void fetch(address, { method: 'POST' })
+      .then((res) => {
+        if (res.ok) dispatch('sovrium:crud-success', { table, operation: 'update', recordId })
+      })
+      // A mark that did not land leaves the record unread; the panel stays as it is.
+      .catch(() => undefined)
+  }, [enabled, open, answered, table, recordId])
+}
+
+/**
+ * The opened record's read, which also marks it read when the panel marks
+ * (`marksRead`): its record answered, and the panel is not creating one.
+ */
+function useOpenedRecordRead(
+  binding: RecordDrawerBinding,
+  opened: Pick<Parameters<typeof useTableRecordRead>[0], 'open' | 'recordId' | 'setValues'>
+): ReturnType<typeof useTableRecordRead> {
+  const { table, entries } = binding
+  const { open, recordId } = opened
+  const read = useTableRecordRead({ ...opened, table, entries })
+  const answered =
+    read.baseline !== undefined && !read.loading && !read.notFound && !read.readFailed
+  useMarkOpenedRecordRead(binding.marksRead === true, { open, table, recordId, answered })
+  return read
 }
 
 /** The drawer's open lifecycle + DB-table record fetch, keyed to the dispatched id. */
@@ -84,7 +140,7 @@ export function useRecordDrawer(binding: RecordDrawerBinding) {
     openOn
   )
 
-  const read = useTableRecordRead({ open: open && !creating, table, recordId, setValues, entries })
+  const read = useOpenedRecordRead(binding, { open: open && !creating, recordId, setValues })
   const close = useCallback(
     (next: boolean) => {
       setOpen(next)
@@ -103,7 +159,7 @@ export function useRecordDrawer(binding: RecordDrawerBinding) {
     values,
     setValues,
     // Nothing to save: an opened record whose controls still hold what it loaded.
-    unchanged: !creating && holdsLoadedValues(values, read.baseline),
+    unchanged: !creating && holdsLoadedValues(values, read.baseline, entries),
     ...{ loaded: read.baseline, loading: read.loading },
     ...{ notFound: read.notFound, readFailed: read.readFailed, retry: read.retry },
   }

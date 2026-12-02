@@ -1,0 +1,120 @@
+# The security refresher staff retake every six months: the onboarding
+# check's four questions again, graded as a quiz.
+#
+# - The answer key stays on the server; the server scores the answers and
+#   writes the score.
+# - Each person sees their result as soon as they send it, on a private page
+#   linked from the confirmation: each answer right or wrong, the right answer
+#   of each one missed, and the sentence that explains it. Under a question,
+#   the explanation a manager kept is shown too
+#   (config/tables/onboarding-check-explanations.yaml).
+# - Twenty minutes to answer, counted by the server from the moment the page
+#   opens; the time left is shown, and the form sends what it holds when the
+#   time is up.
+# - On a Windows laptop, the refresher can also be taken in Take a Test, the
+#   locked-down mode of Windows. The link is built on BASE_URL, so set it
+#   (see `.env.example`); without it the link is not shown.
+# - The practice copy (config/forms/security-practice.yaml) lets anyone
+#   check an answer first.
+id: 5
+name: security-refresher
+title: Security refresher
+description: Four questions you answered in your first week. You see your result as soon as you send it.
+access:
+  # Staff only: the workbook feed's account answers no form.
+  require: [admin, member, reviewer]
+  redirectTo: /sign-in
+# The answers are not copied into the table (no `mapping`): they stay on the
+# form's submission list, which the result page and the summary read, and
+# the table holds only the score and the comment (config/tables/).
+submitTo:
+  table: security_refresher_responses
+availability:
+  timeLimit: 20m
+display:
+  submitLabel: Send my answers
+fields:
+  - kind: standalone
+    name: who_approves
+    label: Who approves your time off?
+    inputType: radio
+    options:
+      - { value: Your manager, label: Your manager }
+      - { value: The finance team, label: The finance team }
+      - { value: 'Nobody, it is automatic', label: 'Nobody, it is automatic' }
+  - kind: standalone
+    name: new_laptop
+    label: Where do you ask for a new laptop?
+    inputType: radio
+    options:
+      - { value: The equipment request form, label: The equipment request form }
+      - { value: An email to a colleague, label: An email to a colleague }
+      - { value: A message in the team chat, label: A message in the team chat }
+  - kind: standalone
+    name: old_laptop
+    label: What do you do with a laptop you no longer use?
+    inputType: radio
+    options:
+      - { value: Hand it back to operations, label: Hand it back to operations }
+      - { value: Keep it as a spare, label: Keep it as a spare }
+      - { value: Pass it to a colleague, label: Pass it to a colleague }
+  - kind: standalone
+    name: client_files
+    label: Where may client files be stored?
+    inputType: radio
+    options:
+      - { value: The company drive, label: The company drive }
+      - { value: Your own laptop only, label: Your own laptop only }
+      - { value: A USB key, label: A USB key }
+  - kind: table-field
+    column: unclear
+    label: Anything you would like explained better?
+quiz:
+  questions:
+    - name: who_approves
+      correct: Your manager
+      feedback: { incorrect: 'Time off is approved by your manager, from the Approvals list.' }
+    - name: new_laptop
+      correct: The equipment request form
+      feedback:
+        {
+          incorrect: 'Equipment is asked for through the equipment request form, so it is approved and dated.',
+        }
+    - name: old_laptop
+      correct: Hand it back to operations
+      feedback:
+        { incorrect: 'An old laptop goes back to operations, who wipe it before it is used again.' }
+    - name: client_files
+      correct: The company drive
+      feedback: { incorrect: 'Client files stay on the company drive, which is backed up.' }
+  scoreColumn: score
+  release:
+    when: submit
+    correctAnswers: true
+  explanations:
+    table: onboarding_check_explanations
+    questionColumn: question
+    textColumn: explanation
+    keptColumn: kept
+  lockdown:
+    secureAssessment: true
+# For the managers and the reviewers, at /forms/security-refresher/results:
+# the share of right answers to each question, so the one most missed is
+# the one to explain again at the next team meeting, and the newest comments
+# as written. The answers name nobody, so the comments can be listed; the
+# figures show once three refreshers are in.
+results:
+  audience: [admin, reviewer]
+  minAnswers: 3
+  questions:
+    - { name: who_approves }
+    - { name: new_laptop }
+    - { name: old_laptop }
+    - { name: client_files }
+    - { name: unclear, latest: 5 }
+onSuccess:
+  type: successPage
+  title: Your answers are in
+  message: Your result lists each answer, right or wrong, with what to remember.
+  actions:
+    - { label: Back to the desk, action: navigate, url: / }

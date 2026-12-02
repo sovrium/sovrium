@@ -1,0 +1,9 @@
+# One export opened in place: its file, to download, and how many open
+# requests it lists.
+type: sheet
+id: exports-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: exports
+title: $record.name

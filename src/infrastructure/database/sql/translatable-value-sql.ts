@@ -60,6 +60,22 @@ export const languageValueSqlOn = (
 }
 
 /**
+ * A column as the text that titles a row: a translatable column (one
+ * `languages` maps to a language) by that language's value, any other column
+ * as `plain`, the column itself unless the caller reads it otherwise (a cast).
+ * The palette search and the console search title a record this way.
+ */
+export const labelTextSqlOn = (
+  dialect: DatabaseDialect,
+  column: string,
+  languages: Readonly<Record<string, string>>,
+  plain: SQL = sql`${sql.identifier(column)}`
+): SQL => {
+  const language = languages[column]
+  return language === undefined ? plain : languageValueSqlOn(dialect, column, language)
+}
+
+/**
  * {@link languageValueSqlOn} as statement text, for a database view's SQL,
  * which cannot bind parameters: the same expression, so the per-language
  * index serves it. `quotedColumn` is an already quoted identifier.

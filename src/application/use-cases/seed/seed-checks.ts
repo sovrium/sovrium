@@ -19,6 +19,7 @@
  * pick an arbitrary order) exits `0`.
  */
 
+import { findWholeNumberViolations } from '@/domain/models/app/tables/record-write-values-validation'
 import { findSeedTable, uniqueFieldNames } from './seed-config'
 import { accountEmailsOf, referencesOf } from './seed-values'
 import type { SeedTableConfig } from './seed-config'
@@ -149,6 +150,29 @@ export const checkUndeclaredFields = (
             `${file.fileName} (key "${record.key}"): "${file.table}" declares no field ` +
             `"${name}". Fields declared: ${list(declared)}.`
         )
+    )
+  })
+
+/**
+ * A seed value its column cannot hold as a number: a fraction for a
+ * whole-number column, or a duration that is neither whole seconds nor clock
+ * text. The write roads refuse it with the same sentence;
+ * storing it instead keeps the fraction on SQLite and rounds it on
+ * PostgreSQL, a green run with a wrong row. Named by file, row, field and the
+ * value written, so the operator can find it in the file.
+ */
+export const checkNumberValues = (
+  files: readonly LoadedSeedFile[],
+  tables: readonly SeedTableConfig[]
+): readonly string[] =>
+  files.flatMap((file) => {
+    const fields = findSeedTable(tables, file.table)?.fields ?? []
+    return file.records.flatMap((record) =>
+      findWholeNumberViolations(fields, record.fields).map(
+        (violation) =>
+          `${file.fileName} (key "${record.key}"): ${violation.message}, ` +
+          `not ${JSON.stringify(record.fields[violation.field])}.`
+      )
     )
   })
 

@@ -67,6 +67,10 @@ import { Effect } from 'effect'
 import { compileCSS } from '@/infrastructure/css/compiler'
 import { buildDomainRuntimeAndApp } from '@/infrastructure/server/build-domain-app'
 import { disposeDomainRuntime } from '@/infrastructure/server/domain-runtime'
+import {
+  operatorRunnableApp,
+  validateAppOperatorEnv,
+} from '@/infrastructure/server/validate-app-operator-env'
 import { validateOperatorEnv } from '@/infrastructure/server/validate-operator-env'
 import type { RenderApp, RenderAppConfig } from '@/application/ports/services/server-factory'
 import type { CSSCompilationError } from '@/domain/errors/css-compilation-error'
@@ -114,15 +118,18 @@ import type { TransformPresetError } from '@/domain/errors/transform-preset-erro
  * modules that cannot see each other.
  */
 export const createRenderApp = (
-  config: RenderAppConfig
+  loaded: RenderAppConfig
 ): Effect.Effect<
   RenderApp,
   ServerCreationError | CSSCompilationError | TransformPresetError | Error
 > =>
   Effect.gen(function* () {
+    const app = operatorRunnableApp(loaded.app, process.env)
+    const config: RenderAppConfig = { ...loaded, app }
     // Literally the same validations a real boot runs, because it is the same
     // effect: refuse a malformed operator lever before anything is built.
     yield* validateOperatorEnv
+    yield* validateAppOperatorEnv(config.app)
     yield* compileCSS(config.app)
     // `staticRender`: a build is never a `--watch` session, so the app it
     // renders through mounts no dev live-reload route and prints no tag for

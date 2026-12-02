@@ -77,7 +77,9 @@ const respondToActionFailure = (
 ): Response =>
   result.status === 'not-found'
     ? notFound(c, 'Not Found')
-    : c.json({ success: false, message: result.message, code: 'INTERNAL_ERROR' }, 500)
+    : result.status === 'conflict'
+      ? c.json({ success: false, message: result.message, code: 'CONFLICT' }, 409)
+      : c.json({ success: false, message: result.message, code: 'INTERNAL_ERROR' }, 500)
 
 /**
  * Whatever a program left unanswered, or a crash inside it: logged, and the
@@ -179,7 +181,8 @@ const createResendInvitationHandler =
  * Takes the invitation back. Deleting the stored row is what makes the emailed
  * link INERT — the accept flow resolves a token by looking that row up, so once
  * it is gone the link fails closed rather than merely disappearing from the
- * operator's list.
+ * operator's list. A revoke that would leave no administrator able to sign in
+ * answers 409 and changes nothing.
  */
 const createRevokeInvitationHandler =
   ({ authInstance, app, invitations }: InvitationLifecycleRouteDeps) =>
@@ -193,7 +196,7 @@ const createRevokeInvitationHandler =
           if (authorized instanceof Response) return authorized
 
           const result = yield* Effect.provideService(
-            revokeInvitation(c.req.param('id') ?? ''),
+            revokeInvitation(c.req.param('id') ?? '', { auth: app?.auth }),
             Invitations,
             invitations
           )

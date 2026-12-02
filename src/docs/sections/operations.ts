@@ -10,8 +10,11 @@ import databaseInfrastructureBody from '@/docs/operations/database-infrastructur
 import ecoconceptionBody from '@/docs/operations/ecoconception.md' with { type: 'file' }
 import gdprPrivacyBody from '@/docs/operations/gdpr-privacy.md' with { type: 'file' }
 import logsAndPersonalDataBody from '@/docs/operations/logs-and-personal-data.md' with { type: 'file' }
+import metricsScrapingBody from '@/docs/operations/metrics-scraping.md' with { type: 'file' }
 import migrationsBody from '@/docs/operations/migrations.md' with { type: 'file' }
 import notificationsBody from '@/docs/operations/notifications.md' with { type: 'file' }
+import outboundRequestsBody from '@/docs/operations/outbound-requests.md' with { type: 'file' }
+import rateLimitsBody from '@/docs/operations/rate-limits.md' with { type: 'file' }
 import securityHardeningBody from '@/docs/operations/security-hardening.md' with { type: 'file' }
 import securityModelBody from '@/docs/operations/security-model.md' with { type: 'file' }
 import signingKeysBody from '@/docs/operations/signing-keys.md' with { type: 'file' }
@@ -116,7 +119,7 @@ export const section = defineSection({
       slug: 'security-hardening',
       title: 'Security Hardening',
       description:
-        'Hardened response headers, CSRF and cross-origin enforcement, rate limiting, and 404-not-403 anti-enumeration, applied in code on every response.',
+        'Hardened response headers, CSRF and cross-origin checks, upload and mail rules, and 404-not-403 anti-enumeration, applied in code on every response.',
       keywords: [
         'sovrium',
         'security',
@@ -125,7 +128,6 @@ export const section = defineSection({
         'CSP',
         'CSRF',
         'cross-origin',
-        'rate limiting',
         '404 not 403',
         'anti-enumeration',
         'secure cookies',
@@ -138,15 +140,60 @@ export const section = defineSection({
       stories: [
         'US-SECURITY-CORS-ALLOWLIST',
         'US-SECURITY-CSRF-ENFORCEMENT',
-        'US-SECURITY-FILE-ACTION-SSRF',
-        'US-SECURITY-OUTBOUND-SSRF-SURFACES',
         'US-SECURITY-PREVIEW-TOKEN',
         'US-SECURITY-PROTOTYPE-POLLUTION',
-        'US-SECURITY-REMOTE-SCHEMA-SSRF',
         'US-SECURITY-RESPONSE-HEADERS',
         'US-SECURITY-SECURE-COOKIES',
         'US-SECURITY-SQL-INJECTION-RECORD-API',
         'US-SECURITY-STORED-XSS-RECORD-CONTENT',
+      ],
+    }),
+    defineArticle({
+      slug: 'rate-limits',
+      title: 'Rate Limits',
+      description:
+        'The request limits every instance applies, who counts as one caller, the variables that tune them, and how a reverse proxy changes the address counted.',
+      keywords: [
+        'sovrium',
+        'rate limiting',
+        '429',
+        'API_IP_RATE_LIMIT',
+        'RATE_LIMIT_WRITES',
+        'RATE_LIMIT_READS',
+        'RATE_LIMIT_WINDOW_SECONDS',
+        'TRUSTED_PROXY_HOPS',
+        'TRUSTED_CLIENT_IP_HEADER',
+        'one-time code lockout',
+      ],
+      order: 1621,
+      sidebarLabel: 'Rate Limits',
+      body: rateLimitsBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'outbound-requests',
+      title: 'Outbound Requests',
+      description:
+        'What the server may reach for your config: private addresses refused, an allow list, an egress proxy, and switches that narrow what automations do.',
+      keywords: [
+        'sovrium',
+        'SSRF',
+        'outbound requests',
+        'egress',
+        'SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS',
+        'SOVRIUM_EGRESS_ALLOW_HOSTS',
+        'SOVRIUM_EGRESS_PROXY',
+        'SOVRIUM_AUTOMATION_DISABLED_ACTIONS',
+      ],
+      order: 1622,
+      sidebarLabel: 'Outbound Requests',
+      body: outboundRequestsBody,
+      documents: [],
+      stories: [
+        'US-SECURITY-FILE-ACTION-SSRF',
+        'US-SECURITY-OUTBOUND-SSRF-SURFACES',
+        'US-SECURITY-REMOTE-SCHEMA-SSRF',
       ],
     }),
     defineArticle({
@@ -224,6 +271,26 @@ export const section = defineSection({
       body: logsAndPersonalDataBody,
       documents: [],
       stories: [],
+    }),
+    defineArticle({
+      slug: 'metrics-scraping',
+      title: 'Scraping Metrics with Prometheus',
+      description:
+        'Turn on the Prometheus scrape endpoint with one token, point a scraper at it, and read what it shows and who can read it.',
+      keywords: [
+        'sovrium',
+        'Prometheus',
+        'metrics',
+        'SOVRIUM_METRICS_TOKEN',
+        '/api/metrics',
+        'scrape',
+        'bearer token',
+      ],
+      order: 1637,
+      sidebarLabel: 'Metrics Scraping',
+      body: metricsScrapingBody,
+      documents: [],
+      stories: ['US-INFRASTRUCTURE-OBSERVABILITY-METRICS-SCRAPE'],
     }),
     defineArticle({
       slug: 'ecoconception',

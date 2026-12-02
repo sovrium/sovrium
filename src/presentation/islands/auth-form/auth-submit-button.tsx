@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeSubmitButtonClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeSubmitButtonClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
 
@@ -27,6 +30,7 @@ export function AuthSubmitButton({
 }) {
   return (
     <button
+      {...buttonSlotAttributes()}
       type="submit"
       data-component-type="button"
       {...pendingControlProps(pending)}

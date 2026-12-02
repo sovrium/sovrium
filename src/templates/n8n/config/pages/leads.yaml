@@ -1,0 +1,74 @@
+# Every lead, newest first, with its toolbar: search, the status facet, the
+# filter bar, Export CSV, Import CSV and New. The views switch between all
+# leads, the qualified ones by score, the nurtured ones and all of them grouped
+# by the team the switch picked. A row opens the lead in a drawer.
+name: leads
+path: /leads
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Leads · Bramblewood
+  description: Every lead, its score, the verdict and team the workflow gave it, and its status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Leads
+              # Each person connects her own calendar once; Book a discovery
+              # call, on a lead, then puts the call there.
+              - type: link
+                props:
+                  href: /api/connections/google-calendar/authorize
+                  className: ml-auto text-xs text-muted-foreground underline-offset-4 hover:underline
+                content: Connect my calendar
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: leads-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: leads
+                  bindTo: leads-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: company, label: Company, frozen: true }
+                  - { field: name, label: Name }
+                  - { field: email, label: Email }
+                  - { field: plan, label: Plan }
+                  - { field: budget, label: Budget }
+                  - { field: score, label: Score }
+                  - { field: routing_note, label: Routing }
+                  - { field: status, label: Status }
+                  - { field: owner, label: Owner }
+                  - { field: call_booked_at, label: Discovery call }
+                  - { field: received_at, label: Received }
+                summary:
+                  - { field: email, function: count, label: Leads }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: leads-record
+                emptyMessage: No leads yet.
+                emptyDescription: A lead appears here when someone writes in through the contact form or the enquiry form. One you type in or import is scored and routed as soon as it is saved, and opens no task; add its tasks on the Tasks page.
+                noMatchMessage: No leads match these filters.
+              - $ref: ./_leads-record.yaml

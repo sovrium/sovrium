@@ -6,6 +6,7 @@
  */
 
 import { withInheritedCurrency } from '@/domain/models/app/tables/rollup-currency-service'
+import { parseVideoRoomUrl } from '@/domain/models/process-env/video-room'
 import { declaredFieldLabel } from '@/presentation/design/field-display'
 import {
   resolveFieldDisplayMeta,
@@ -30,6 +31,9 @@ export const EMPTY_RESOLVED: TypeSpecificResolvedInputs = {
   colorFieldColors: undefined,
 }
 
+/** Whether the operator names a video service (`VIDEO_ROOM_URL`, validated at boot). */
+const videoServiceConfigured = (): boolean => parseVideoRoomUrl(process.env) !== undefined
+
 /**
  * Extract the client-side config of a `type: 'button'` field: what the button
  * says, what it dispatches, and which rows show it. Returns an empty overlay
@@ -39,6 +43,10 @@ export function resolveButtonFieldMeta(
   field: Tables[number]['fields'][number]
 ): Record<string, unknown> {
   if (field.type !== 'button') return {}
+  // A `call` button is drawn only while the operator names a video service.
+  if ((field as { readonly action?: string }).action === 'call' && !videoServiceConfigured()) {
+    return {}
+  }
   const button = field as {
     readonly label: string
     readonly action: string
@@ -122,9 +130,22 @@ export function resolveSystemSourceColumnInputs(component: Component): TypeSpeci
 }
 
 /**
+ * Whether a field is required, and whether it declares a default a write
+ * leaving it out takes (a CSV import does not ask the file for such a field).
+ */
+const requiredMeta = (f: object): { readonly required?: true; readonly hasDefault?: true } => ({
+  ...('required' in f && f.required === true ? { required: true as const } : {}),
+  ...('default' in f && f.default !== undefined ? { hasDefault: true as const } : {}),
+})
+
+/**
  * Resolve the field-name list, field metadata (type/options/required/display)
  * and permissions the data-table island needs from `app.tables`.
  */
+/** A sheet is edited on a page by a spreadsheet component, never in a grid cell. */
+const sheetFieldMeta = (field: { readonly type: string }): { readonly readOnly?: true } =>
+  field.type === 'sheet' ? { readOnly: true } : {}
+
 export function resolveDataTableInputs(
   table: Tables[number],
   tables: Tables | undefined
@@ -132,6 +153,8 @@ export function resolveDataTableInputs(
   return {
     ...EMPTY_RESOLVED,
     dataTableDeclaresViews: (table.views?.length ?? 0) > 0,
+    // Only a grid over a table tracking reading draws a row's read state.
+    ...(table.readTracking === true && { dataTableTracksReading: true as const }),
     dataTableNames: {
       name: table.name,
       ...(table.label !== undefined && { label: table.label }),
@@ -143,7 +166,7 @@ export function resolveDataTableInputs(
         const field = f as Readonly<Record<string, unknown>>
         // A rollup over a `currency` field displays in that field's currency.
         const display = resolveFieldDisplayMeta(withInheritedCurrency(f, table, tables ?? []))
-        const edit = resolveFieldEditMeta(field)
+        const edit = resolveFieldEditMeta(field, table.name)
         return [
           f.name,
           {
@@ -156,11 +179,12 @@ export function resolveDataTableInputs(
               ? {}
               : { label: declaredFieldLabel(field) }),
             ...('options' in f && f.options ? { options: f.options } : {}),
-            ...('required' in f && f.required ? { required: true } : {}),
+            ...requiredMeta(f),
             ...(display ? { display } : {}),
             ...(edit ? { edit } : {}),
             ...rollupResultMeta(f, table, tables ?? []),
             ...resolveButtonFieldMeta(f),
+            ...sheetFieldMeta(f),
           },
         ]
       })

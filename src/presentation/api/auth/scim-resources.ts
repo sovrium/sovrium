@@ -16,6 +16,7 @@ import {
   type ScimListResponse,
   type ScimUserResponse,
 } from '@/domain/models/api/auth/scim'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { splitScimName } from '@/domain/models/app/auth/scim-service'
 import { readRequestOriginSettings } from '@/presentation/api/runtime/request-origin'
 import type { Context } from 'hono'
@@ -63,13 +64,16 @@ export const toScimUser = (
   groups: readonly { readonly id: string; readonly name: string }[]
 ): ScimUserResponse => {
   const name = splitScimName(user.name)
+  // An account without an address (a guest's, one made by phone) lists none,
+  // and is named by its id: SCIM requires a userName.
+  const email = readableAddress(user.email)
   return {
     schemas: [SCIM_USER_SCHEMA],
     id: user.id,
-    userName: user.email,
+    userName: email ?? user.id,
     name: { formatted: user.name, ...name },
     displayName: user.name,
-    emails: [{ value: user.email, primary: true, type: 'work' }],
+    emails: email === null ? [] : [{ value: email, primary: true, type: 'work' }],
     active: user.banned !== true,
     groups: groups.map((group) => ({ value: group.id, display: group.name })),
     meta: {

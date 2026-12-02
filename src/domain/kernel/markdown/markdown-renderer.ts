@@ -59,6 +59,13 @@ export interface MarkdownDirective {
   readonly name: string
   /** Parsed `key="value"` attributes from the directive header. */
   readonly attrs: Readonly<Record<string, string>>
+  /**
+   * The opening line's remainder after the name, trimmed and verbatim (not
+   * parsed as attributes): `:::details Set "lang" first` carries
+   * `Set "lang" first`. Empty when the line names nothing after the
+   * directive. A `details` block reads its summary from it.
+   */
+  readonly headerText: string
   /** Raw markdown source between the opening/closing `:::` fences. */
   readonly innerMarkdown: string
 }
@@ -207,14 +214,11 @@ export const parseDirectiveHeader = (
  * shape (`/^:::\s*\S+/` ... `^:::\s*$`) is trivially small, runs once per
  * render, and keeps the inner source verbatim.
  */
-type CollectedDirective = {
-  readonly name: string
-  readonly attrs: Readonly<Record<string, string>>
-  readonly innerMarkdown: string
-}
+type CollectedDirective = MarkdownDirective
 type ScanCurrent = {
   readonly name: string
   readonly attrs: Readonly<Record<string, string>>
+  readonly headerText: string
   readonly lines: readonly string[]
 }
 type ScanState = {
@@ -236,7 +240,12 @@ const handleOpeningLine = (state: ScanState, trimmed: string): ScanState => {
   if (parsed === undefined) return state
   return {
     collected: state.collected,
-    current: { name: parsed.name, attrs: parsed.attrs, lines: [] },
+    current: {
+      name: parsed.name,
+      attrs: parsed.attrs,
+      headerText: header.trim().slice(parsed.name.length).trim(),
+      lines: [],
+    },
   }
 }
 
@@ -255,14 +264,19 @@ const handleInnerLine = (
     return {
       collected: [
         ...state.collected,
-        { name: current.name, attrs: current.attrs, innerMarkdown: current.lines.join('\n') },
+        {
+          name: current.name,
+          attrs: current.attrs,
+          headerText: current.headerText,
+          innerMarkdown: current.lines.join('\n'),
+        },
       ],
       current: undefined,
     }
   }
   return {
     collected: state.collected,
-    current: { name: current.name, attrs: current.attrs, lines: [...current.lines, line] },
+    current: { ...current, lines: [...current.lines, line] },
   }
 }
 

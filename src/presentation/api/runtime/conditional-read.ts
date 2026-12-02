@@ -86,8 +86,9 @@ export const conditionalRead = (options: ConditionalReadOptions = {}): Middlewar
       crypto.subtle.digest('SHA-256', toArrayBuffer(digestInput(body, ignoreKeys))),
   })
 
-  return (c, next) =>
-    tag(c, async () => {
+  return async (c, next) => {
+    const confirmed: { type: string | null } = { type: null }
+    await tag(c, async () => {
       await next()
       if (!c.res.ok) return
       // Set on the 200 BEFORE `etag` decides: a 304 keeps exactly these two
@@ -95,5 +96,13 @@ export const conditionalRead = (options: ConditionalReadOptions = {}): Middlewar
       c.res.headers.set('Cache-Control', CONDITIONAL_READ_CACHE_CONTROL)
       c.res.headers.append('Vary', 'Cookie')
       c.res.headers.append('Vary', 'Authorization')
+      confirmed.type = c.res.headers.get('Content-Type')
     })
+    // The 304 carries the 200's `Content-Type` (Hono's `c.res` setter never
+    // copies it across), so the compression step names `Accept-Encoding` in
+    // its `Vary` as in the 200's; that step drops it before the 304 leaves.
+    if (c.res.status === 304 && confirmed.type !== null) {
+      c.res.headers.set('Content-Type', confirmed.type)
+    }
+  }
 }

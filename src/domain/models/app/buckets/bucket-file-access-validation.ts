@@ -9,11 +9,13 @@ import {
   classifyPermissionRung,
   evaluatePermission,
   grantWhenUndeclared,
+  isOpenToEveryone,
   permits,
   SESSION_WITH_UNRESOLVED_ROLE,
   type PermissionCaller,
 } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import type { App } from '@/domain/models/app'
 import type { PermissionValue } from '@/domain/models/app/auth/permissions'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -63,10 +65,39 @@ export const permitsBucketFileAction = (
  * Whether a stored file is served to anyone: its bucket is public, or its key
  * is (`keyIsPublic`: the operator's `STORAGE_PUBLIC_PATHS` /
  * `STORAGE_DEFAULT_ACCESS` marks it so). A public file skips the `download`
- * permission altogether.
+ * permission altogether. A bucket that states a download condition is private
+ * for every key: the app's condition wins over the operator's public keys.
  */
 export const isPublicBucketFile = (bucket: Bucket, keyIsPublic: boolean): boolean =>
-  bucket.public === true || keyIsPublic
+  bucket.public === true || (keyIsPublic && !statesDownloadCondition(bucket))
+
+/** Whether `bucket` narrows its downloads file by file (`fileRules.download`). */
+const statesDownloadCondition = (bucket: Bucket | undefined): boolean =>
+  bucket !== undefined && declaresBucketFileRule(bucket, 'download')
+
+/**
+ * Whether a record's attachment held in `bucket` is addressed by a direct,
+ * tokenless URL: the bucket is public, or the operator's
+ * `STORAGE_DEFAULT_ACCESS=public` makes every file public, except in a bucket
+ * that states a download condition, whose attachments are always signed and
+ * judged for their reader.
+ */
+export const isPublicAttachmentBucket = (
+  bucket: Bucket | undefined,
+  defaultPublic: boolean
+): boolean => bucket?.public === true || (defaultPublic && !statesDownloadCondition(bucket))
+
+/**
+ * Whether a downloaded file of `bucket` may be kept by a shared cache: only
+ * when nobody is checked before reading it, its bucket being `public: true`
+ * or its `download` being `all`. Any other download was answered after an
+ * access check, so only the reader's own browser may keep it. A bucket that
+ * states a download condition judges every reader file by file, so its
+ * downloads are never shared, `download: all` included.
+ */
+export const isSharedCacheableBucket = (bucket: Bucket): boolean =>
+  bucket.public === true ||
+  (isOpenToEveryone(bucket.permissions?.download) && !statesDownloadCondition(bucket))
 
 /**
  * THE read rung of a bucket file: whether `caller` may download a file of

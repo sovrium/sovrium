@@ -31,6 +31,7 @@ import {
   type AdminSubmissionsCountFilters,
   type AdminSubmissionsListFilters,
 } from '@/application/ports/repositories/forms/admin-forms-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
   authUsersTable,
   formSubmissionsTable,
@@ -39,6 +40,7 @@ import {
   layerOverDatabase,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
+import { searchableAddress } from '@/infrastructure/database/sql/auth-user-predicates'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -126,7 +128,7 @@ const buildListConditions = (
 const buildSearchConditions = (filters: AdminSubmissionsCountFilters): ReadonlyArray<SQL> => {
   const submissions = formSubmissionsTable()
   const users = authUsersTable()
-  return searchAnyColumn(filters.q, users.email, users.name, submissions.id)
+  return searchAnyColumn(filters.q, searchableAddress(users.email), users.name, submissions.id)
 }
 
 /**
@@ -150,6 +152,7 @@ const listSubmissionsImpl = async (
     submittedAt: submissions.submittedAt,
     status: submissions.status,
     deletedAt: submissions.deletedAt,
+    classification: submissions.classification,
   }
   const projection = filters.withData === true ? { ...envelope, data: submissions.data } : envelope
   const conditions = buildListConditions(filters)
@@ -228,6 +231,7 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           submittedAt: submissions.submittedAt,
           status: submissions.status,
           deletedAt: submissions.deletedAt,
+          classification: submissions.classification,
           data: submissions.data,
         })
         .from(submissions)
@@ -248,6 +252,7 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           submittedAt: submissions.submittedAt,
           status: submissions.status,
           deletedAt: submissions.deletedAt,
+          classification: submissions.classification,
         })
         .from(submissions)
         .where(
@@ -265,6 +270,7 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           submittedAt: submissions.submittedAt,
           status: submissions.status,
           deletedAt: submissions.deletedAt,
+          classification: submissions.classification,
           data: submissions.data,
         })
         .from(submissions)
@@ -279,7 +285,7 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
       : wrap(async () => {
           const submissions = formSubmissionsTable()
           const users = authUsersTable()
-          return (await db
+          const rows = (await db
             .select({
               id: submissions.id,
               formName: submissions.formName,
@@ -292,6 +298,10 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
             .from(submissions)
             .leftJoin(users, eq(users.id, submissions.submitterUserId))
             .where(inArray(submissions.id, [...ids]))) as ReadonlyArray<AdminSubmissionTriageRow>
+          return rows.map((row) => ({
+            ...row,
+            submitterEmail: readableAddress(row.submitterEmail),
+          }))
         }),
 
   listSubmissionsSince: (db) => (formName, since) =>
@@ -304,6 +314,7 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           submittedAt: submissions.submittedAt,
           status: submissions.status,
           deletedAt: submissions.deletedAt,
+          classification: submissions.classification,
         })
         .from(submissions)
         .where(

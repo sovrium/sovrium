@@ -30,6 +30,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { validatePresenceFlagControls } from './presence-flag-control-validation'
 import { boundNodesOf, describeNode } from './record-binding-walk'
 import { reachedControlNodesOf } from './record-control-service'
 
@@ -160,6 +161,8 @@ interface AppForDisabledControlValidation {
  * the first that cannot.
  */
 export const validateDisabledControls = (app: AppForDisabledControlValidation): string | true => {
+  const presenceError = validatePresenceFlagControls(app)
+  if (presenceError !== true) return presenceError
   const pages = Array.isArray(app.pages) ? app.pages : []
   const pageError = pages.map(pageRefusal).find((message) => message !== undefined)
   if (pageError !== undefined) return pageError

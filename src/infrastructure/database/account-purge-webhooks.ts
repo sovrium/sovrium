@@ -21,6 +21,8 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { discardHeldRunsOfErased } from './account-purge-held-runs'
+import { closeRequestsOnErasedRecords } from './account-purge-record-locks'
 import { scrubRunsReading } from './account-purge-runs'
 import type { ErasedRecords } from './account-purge-runs'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
@@ -107,6 +109,9 @@ export const scrubWhatErasureReaches = async (
   userId: string,
   records: ErasedRecords
 ): Promise<void> => {
+  // A frozen record never refuses the erasure: its waiting requests close first.
+  await closeRequestsOnErasedRecords({ tx, dialect }, records)
+  await discardHeldRunsOfErased({ tx, dialect }, userId, records)
   await scrubRunsReading({ tx, dialect }, records)
   await deleteWebhookDeliveriesAbout({ tx, dialect }, userId, records)
 }

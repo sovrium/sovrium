@@ -21,13 +21,16 @@
  * not be collapsed into one walk.
  */
 
+import { componentSlotsOf } from '@/domain/models/app/pages/components/component-types/component-type-union'
+
 /**
  * Recursively collect values from a component tree.
  *
  * For each node the walker:
  *   1. recurses into every element when the node is an array,
  *   2. otherwise calls `visit(node)` and, for an object node, recurses into its
- *      `children` array, its wrapped `component`, and every
+ *      `children` array, each slot its type declares (a dialog's `footer`, a
+ *      card's `action`), its wrapped `component`, and every
  *      `responsive.<breakpoint>.children` override.
  *
  * `shouldSkip` short-circuits a subtree entirely (neither the node nor its
@@ -59,13 +62,25 @@ export function collectFromComponentTree<T>(
     readonly responsive?: unknown
   }
   const childValues = children === undefined ? [] : collectFromComponentTree(children, options)
+  const slotValues = slotEntriesOf(node).flatMap((slot) => collectFromComponentTree(slot, options))
   const wrappedValues = wrapped === undefined ? [] : collectFromComponentTree(wrapped, options)
   return [
     ...selfValues,
     ...childValues,
+    ...slotValues,
     ...wrappedValues,
     ...responsiveChildValues(responsive, options),
   ]
+}
+
+/** The values of the slots a node's type declares (`componentSlotsOf`), each present one. */
+function slotEntriesOf(node: object): readonly unknown[] {
+  const { type } = node as { readonly type?: unknown }
+  if (typeof type !== 'string') return []
+  const fields = node as Readonly<Record<string, unknown>>
+  return componentSlotsOf(type).flatMap((slot) =>
+    fields[slot] === undefined ? [] : [fields[slot]]
+  )
 }
 
 /**

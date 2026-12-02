@@ -50,7 +50,7 @@ export const resolveConversationTurnInput = (
       app,
     }
     if (request.agentName === null) {
-      const { userRole, effectiveRoles, reader } = yield* resolveUserPrincipal(c)
+      const { userRole, effectiveRoles, reader } = yield* resolveUserPrincipal(c, app)
       const systemPrompt = yield* buildChatContextPrompt(app, { userRole, reader }, undefined)
       const generic: ChatTurnInput = { ...turn, systemPrompt, userRole, effectiveRoles, reader }
       return generic

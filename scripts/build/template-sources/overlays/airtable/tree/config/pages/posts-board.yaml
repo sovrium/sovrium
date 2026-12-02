@@ -1,0 +1,65 @@
+# The posts as a board, one column per status. Drag a card to move it on;
+# Published starts folded once a post is out.
+name: posts-board
+path: /posts/board
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Posts board · Fernhill & Co
+  description: Posts by status, from idea to published.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Posts board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: posts-toolbar
+              - type: kanban
+                dataSource:
+                  table: posts
+                  bindTo: posts-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: publish_on, direction: asc }
+                kanbanGroupBy:
+                  field: status
+                  collapsed: [Published]
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No posts here.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.title
+                  footer:
+                    - { field: channels, format: badge }
+                    - { field: publish_on, format: short-date }
+                    - { field: author, format: avatar }
+                  onClick:
+                    action: openSheet
+                    component: posts-record
+              - $ref: ./_posts-record.yaml

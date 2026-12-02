@@ -160,6 +160,7 @@ function renderCodeField(field: FieldDef, value: string, onChange: FieldInputPro
   return (
     <CodeFieldBoundary
       name={field.name}
+      displayLabel={labelOf(field)}
       value={value}
       onChange={onChange}
       language={field.language}
@@ -208,6 +209,8 @@ interface FieldRenderArgs {
   readonly binding?: FormRecordBinding
   /** The form's interface strings in the page language (a button's `action.running`). */
   readonly uiStrings?: Readonly<Record<string, string>> | undefined
+  /** Every value of the form as typed so far: what a link's `selection` reads. */
+  readonly values?: Readonly<Record<string, string>>
 }
 
 function renderTypedInputField(args: FieldRenderArgs, inputType: string) {
@@ -233,6 +236,8 @@ function renderTypedInputField(args: FieldRenderArgs, inputType: string) {
  * its CHECK constraint rejected.
  */
 const WIDGET_RENDERERS: Record<FieldWidget, (args: FieldRenderArgs) => React.ReactNode> = {
+  // A sheet field has no control: a form leaves it out.
+  none: () => undefined,
   button: ({ field, binding, uiStrings }) =>
     field.button ? (
       <RecordButton
@@ -274,13 +279,14 @@ const WIDGET_RENDERERS: Record<FieldWidget, (args: FieldRenderArgs) => React.Rea
       invalid={invalid}
     />
   ),
-  'record-picker': ({ field, value, onChange, invalid, uiStrings }) => (
+  'record-picker': ({ field, value, onChange, invalid, uiStrings, values }) => (
     <RecordPickerField
       field={field}
       value={value}
       onChange={onChange}
       invalid={invalid}
       words={uiStrings}
+      {...(values && { values })}
     />
   ),
   select: ({ field, value, onChange, invalid, uiStrings }) => (

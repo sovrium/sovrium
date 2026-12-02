@@ -1,0 +1,11 @@
+# One request opened in place: its customer, subject, category, priority, the
+# route it took and its status. `?record=new` (or the toolbar's New button)
+# opens it empty, for a request taken by phone: complete-request then gives
+# it its check digit and its route, as the help form's requests get.
+type: sheet
+id: requests-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: requests
+title: $record.request_ref

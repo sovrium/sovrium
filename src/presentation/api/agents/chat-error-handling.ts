@@ -37,7 +37,7 @@
 
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { resolveChatMaxMessageLength } from '@/domain/models/process-env/ai/ai-chat-caps'
-import type { AiError } from '@/application/ports/services/ai-service'
+import type { AgentCallRefused, AiError } from '@/application/ports/services/ai-service'
 import type { ChatStreamOpenError } from '@/application/use-cases/agents/chat-turn/stream-chat-turn'
 
 /**
@@ -45,6 +45,9 @@ import type { ChatStreamOpenError } from '@/application/use-cases/agents/chat-tu
  * `AiError`, or why a stream could not be opened.
  */
 export type ChatProviderError = ChatStreamOpenError
+
+/** A chat-turn failure a status is mapped for: every one but an agent call refused before the model. */
+export type ChatModelFailure = Exclude<ChatProviderError, AgentCallRefused>
 
 /**
  * Resolve the HTTP status the chat route returns for a given chat-turn error.
@@ -55,7 +58,7 @@ export type ChatProviderError = ChatStreamOpenError
  *  - `AiProviderError` (any other)          → 502 Bad Gateway
  *  - `EmptyProviderStream`                  → 502 Bad Gateway
  */
-export const chatErrorStatus = (err: ChatProviderError): 502 | 503 | 504 => {
+export const chatErrorStatus = (err: ChatModelFailure): 502 | 503 | 504 => {
   if (err._tag === 'AiTimeoutError' || err._tag === 'StreamTimeout') return 504
   if (err._tag === 'AiConfigError') return 503
   if (err._tag === 'EmptyProviderStream') return 502

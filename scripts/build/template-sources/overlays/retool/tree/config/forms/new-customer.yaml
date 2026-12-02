@@ -1,0 +1,29 @@
+# "New customer" on the customers page: three short steps, the company, how
+# it is billed, then its plan, so nobody faces one long form. Placed on the
+# page /customers/new with `formRef`, inside the app's shell.
+id: 2
+name: new-customer
+title: '$t:ui.new-customer'
+layout: multi-step
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+submitTo:
+  table: customers
+display:
+  submitLabel: '$t:ui.add-the-customer'
+onSuccess:
+  type: redirect
+  url: /customers
+fields:
+  - { kind: table-field, column: name, label: '$t:ui.company-name', required: true }
+  - { kind: table-field, column: country, label: '$t:ui.country' }
+  - { kind: table-field, column: city, label: '$t:ui.city' }
+  - { kind: table-field, column: email, label: '$t:ui.billing-email', required: true }
+  - { kind: table-field, column: vat_exempt, label: '$t:ui.invoiced-without-vat' }
+  - { kind: table-field, column: plan, label: '$t:ui.plan', required: true }
+  - { kind: table-field, column: monthly_revenue, label: '$t:ui.expected-monthly-spend' }
+steps:
+  - { id: company, title: The company, fields: [name, country, city] }
+  - { id: billing, title: Billing, fields: [email, vat_exempt] }
+  - { id: plan, title: Plan, fields: [plan, monthly_revenue] }

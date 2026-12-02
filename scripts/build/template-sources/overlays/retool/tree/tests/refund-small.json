@@ -1,0 +1,11 @@
+{
+  "trigger": {
+    "record": {
+      "id": 1,
+      "for_order": 5,
+      "amount": 1180,
+      "reason": "The whole order arrived with water damage; the customer sent photos.",
+      "decision": "Approved"
+    }
+  }
+}

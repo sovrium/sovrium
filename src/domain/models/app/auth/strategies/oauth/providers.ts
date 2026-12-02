@@ -10,23 +10,23 @@ import { Schema } from 'effect'
 /**
  * OAuth Provider Schema
  *
- * Essential OAuth providers for v1.
- * Focused on enterprise and developer use cases.
- *
- * Providers:
- * - google: Google Workspace integration
- * - github: Developer authentication
- * - microsoft: Enterprise/Azure AD
- * - slack: Workspace communication
- * - gitlab: Developer/CI-CD integration
+ * The social sign-in providers an app may name. The list is closed, so a
+ * mistyped name fails validation instead of being ignored at boot; any other
+ * identity provider is declared as an OpenID Connect provider under
+ * `auth.sso`.
  *
  * Credentials are loaded from environment variables:
  * - {PROVIDER}_CLIENT_ID (e.g., GOOGLE_CLIENT_ID)
  * - {PROVIDER}_CLIENT_SECRET (e.g., GOOGLE_CLIENT_SECRET)
  *
+ * Some providers never prove an address (Atlassian, Facebook, Figma, Notion,
+ * Spotify, Zoom): the accounts they make hold an unproved address, and the app's
+ * `allowedEmailDomains` list cannot be declared beside them. A provider that
+ * returns no address makes no account.
+ *
  * @example
  * ```typescript
- * const providers = ['google', 'github', 'slack']
+ * const providers = ['google', 'github', 'apple', 'discord']
  * ```
  */
 export const OAuthProviderSchema = Schema.Literals([
@@ -35,6 +35,20 @@ export const OAuthProviderSchema = Schema.Literals([
   'microsoft',
   'slack',
   'gitlab',
+  'apple',
+  'atlassian',
+  'discord',
+  'dropbox',
+  'facebook',
+  'figma',
+  'kakao',
+  'linkedin',
+  'notion',
+  'salesforce',
+  'spotify',
+  'twitch',
+  'twitter',
+  'zoom',
 ]).pipe(
   Schema.annotate({
     title: 'OAuth Provider',

@@ -9,12 +9,13 @@ import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { DEFAULT_SUMMARY_CAP } from '@/domain/models/app/tables/ai-compute-baseline'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceChangedExpr,
   buildSourceContentExpr,
-  escapeSqlString,
-  sqlNumberLiteral,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -75,7 +76,7 @@ const buildSummaryGuardSql = (fieldName: string, sourceFields: readonly string[]
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;`
@@ -94,34 +95,11 @@ const buildSummaryNotifySql = (
   fieldName: string
 ): string => {
   const cap = field.maxLength ?? DEFAULT_PLACEHOLDER_CAP
-  const promptLiteral =
-    field.prompt !== undefined
-      ? `'${escapeSqlString(field.prompt)}'`
-      : `'Summarize the following content concisely'`
-  const modelLiteral = sqlTextLiteral(field.model)
-  const temperatureLiteral = sqlNumberLiteral(field.temperature, 'real')
-  const maxTokensLiteral = sqlNumberLiteral(field.maxTokens, 'int')
 
-  return `  NEW.${quoteSqlIdentifier(fieldName)} = left(btrim(source_content), ${cap});
+  return `  NEW.${quoteSqlIdentifier(fieldName)} = left(${trimWhitespaceSql('source_content')}, ${cap});
 
-  -- Emit NOTIFY so the application layer can observe + log the summary
-  -- compute event and invoke the AI provider for the canonical summary.
-  -- Payload format: JSON with kind discriminator, table, field, source,
-  -- and configuration overrides (prompt/model/temperature/maxTokens/maxLength).
-  notify_payload := json_build_object(
-    'kind', '${SUMMARY_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', NEW.${quoteSqlIdentifier(fieldName)},
-    'source', left(source_content, 2000),
-    'prompt', ${promptLiteral},
-    'model', ${modelLiteral},
-    'temperature', ${temperatureLiteral},
-    'maxTokens', ${maxTokensLiteral},
-    'maxLength', ${field.maxLength ?? 'NULL::int'}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(SUMMARY_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -139,7 +117,11 @@ const buildSummaryNotifySql = (
  * value is authoritative for the synchronous SELECT immediately after
  * INSERT, matching the categorize pattern).
  */
-const buildSummaryTriggerSql = (field: AiSummaryField, sanitized: string): readonly string[] => {
+const buildSummaryTriggerSql = (
+  field: AiSummaryField,
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
+): readonly string[] => {
   if (field.computeOn === 'manual') return []
 
   const fieldName = field.name
@@ -148,6 +130,7 @@ const buildSummaryTriggerSql = (field: AiSummaryField, sanitized: string): reado
 ${buildSummaryNotifySql(field, sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'summary',
@@ -185,5 +168,7 @@ export const generateAiSummaryTriggers = (table: Table): readonly string[] => {
   if (aiSummaryFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiSummaryFields.flatMap((field) => buildSummaryTriggerSql(field, sanitized))
+  return aiSummaryFields.flatMap((field) =>
+    buildSummaryTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

@@ -251,12 +251,15 @@ function onIslandUncaughtError(error: unknown): void {
  * @param root - the subtree to scan (defaults to `document.body`)
  */
 // eslint-disable-next-line react-refresh/only-export-components -- island bootstrap entry, not a fast-refresh component module; this is the shared island mounter
-export function mountIslandsWithin(root: ParentNode = document.body): void {
+export function mountIslandsWithin(
+  root: ParentNode = document.body,
+  arrived?: (el: HTMLElement) => boolean
+): void {
   const markers = root.querySelectorAll<HTMLElement>('[data-island]')
   const scanIsLive = root.isConnected
 
   markers.forEach((el) => {
-    if (el.dataset.islandMounted === 'true') return
+    if (el.dataset.islandMounted === 'true' || arrived?.(el) === false) return
     if (scanIsLive && !el.isConnected) return
     const type = el.dataset.island
     if (!type || !(type in ISLANDS)) return
@@ -368,33 +371,30 @@ export function unmountIslandHosts(hosts: Iterable<HTMLElement>): void {
  * declares is a real component, so `flushSync` commits it before the SSR
  * skeleton can field an event.
  */
-const bootstrap = async (): Promise<void> => {
+const bootstrap = async (arrived?: (el: HTMLElement) => boolean): Promise<void> => {
   await preloadIslandsWithin()
-  mountIslandsWithin()
+  mountIslandsWithin(document.body, arrived)
 }
 
 // A host the page wakes after this runtime scanned it (the built-in ⌘K palette,
 // on its first open) asks for a mount here; an earlier scan finds it anyway.
 document.addEventListener('sovrium:mount-islands', () => mountIslandsWithin())
 
-// This module is served as `<script type="module">`, which is deferred, so
-// `readyState` is past `loading` by the time it evaluates and the top-level
-// `await` below is the live path. It is deliberate: it sequences the preload
-// ahead of the mount without pushing either into a later task.
+// Served as a deferred `<script type="module">`, this evaluates once the document
+// is parsed: the top-level `await` sequences the preload ahead of the mount in
+// one task. Measured: it does NOT hold back `load`, which is why `crud-form` and
+// `auth-form` stay static imports (`island-registry.ts`): `goto()` returns on `load`.
 //
-// Measured, so nobody re-derives it: this does NOT hold back `load`. When the
-// preload has nothing to fetch it settles in a microtask and the mount lands
-// before `load`; when it awaits a real chunk, `load` fires first and the island
-// mounts just after. That is why `crud-form` and `auth-form` are still static
-// imports in `island-registry.ts` — `page.goto()` returns on `load`, and their
-// SSR skeletons swallow the next gesture.
-//
-// The `loading` branch must NOT await: a deferred script runs BEFORE
-// `DOMContentLoaded`, so awaiting it from inside one would deadlock the module.
+// A page sent in parts names this module `async`, so it may run while the
+// document is `loading`: its data blocks are read and each part's islands
+// mounted as it arrives (`runtime/arriving-parts.ts`). That branch must NOT
+// await: the module would deadlock on its own `DOMContentLoaded`.
 //
 // A module reached from a priority loader must not STATICALLY import this file (`island-registry.ts`).
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => void bootstrap())
+if (document.readyState === 'loading' || document.querySelector('[data-sovrium-page-data]')) {
+  void import('./runtime/arriving-parts').then(({ mountAsPartsArrive }) =>
+    mountAsPartsArrive((arrived) => void bootstrap(arrived))
+  )
 } else {
   await bootstrap()
 }

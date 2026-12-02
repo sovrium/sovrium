@@ -5,9 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { type ReactElement } from 'react'
+import { type ReactElement, useContext } from 'react'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
+import { ImagePriorityContext, type ImagePriorityClaim } from './image-priority'
 import type { ElementProps } from './html-element-renderer'
 import type { SvgDrawing } from '@/domain/kernel/sanitize/html-sanitization'
 
@@ -15,28 +16,67 @@ import type { SvgDrawing } from '@/domain/kernel/sanitize/html-sanitization'
  * Loading defaults for an `<img>`: an image the author left unconfigured is
  * deferred (`loading="lazy"`) so it costs nothing until it nears the viewport,
  * while a hero — the likeliest Largest Contentful Paint element — is fetched
- * first (`loading="eager"` + `fetchpriority="high"`). An explicit
- * `props.loading` always wins, and a hero the author deferred gets no priority
- * hint. Width and height pass through untouched when the author declares them.
+ * first (`loading="eager"` + `fetchpriority="high"`). A page with no hero
+ * fetches its first unconfigured image first instead (`fetchpriority="high"`,
+ * not lazy), once per page (`image-priority.ts`). An explicit `props.loading`
+ * always wins, and an image the author deferred gets no priority hint and
+ * passes it on. Width and height pass through untouched when the author
+ * declares them.
  */
-function withLoadingDefaults(props: ElementProps, hero: boolean): ElementProps {
+function withLoadingDefaults(
+  props: ElementProps,
+  hero: boolean,
+  claim: ImagePriorityClaim
+): ElementProps {
   if (props.loading !== undefined) return props
-  if (!hero) return { ...props, loading: 'lazy' }
   const hasPriority = props.fetchPriority !== undefined || props.fetchpriority !== undefined
+  if (!hero) {
+    return !hasPriority && claim()
+      ? { ...props, fetchPriority: 'high' }
+      : { ...props, loading: 'lazy' }
+  }
   return hasPriority
     ? { ...props, loading: 'eager' }
     : { ...props, loading: 'eager', fetchPriority: 'high' }
 }
 
 /**
+ * One `<img>` with its loading defaults applied, then the attributes its
+ * variant always writes. A component, so it reads the page's priority claim.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- server-rendered only (renderToString), never hot-reloaded; the renderers below are its only callers
+function DefaultedImage({
+  props,
+  hero,
+  own,
+}: {
+  readonly props: ElementProps
+  readonly hero: boolean
+  readonly own: ElementProps
+}): ReactElement {
+  const claim = useContext(ImagePriorityContext)
+  return (
+    <img
+      {...omitInternalMarkers(withLoadingDefaults(props, hero, claim))}
+      alt={(props.alt as string | undefined) || ''}
+      data-slot="image"
+      {...own}
+    />
+  )
+}
+
+/** Stable empty attribute set for the bare image, which writes nothing of its own. */
+const NO_OWN_ATTRIBUTES: ElementProps = {}
+
+/**
  * Renders image element
  */
 export function renderImage(props: ElementProps): ReactElement {
   return (
-    <img
-      {...omitInternalMarkers(withLoadingDefaults(props, false))}
-      alt={(props.alt as string | undefined) || ''}
-      data-slot="image"
+    <DefaultedImage
+      props={props}
+      hero={false}
+      own={NO_OWN_ATTRIBUTES}
     />
   )
 }
@@ -55,12 +95,13 @@ export function renderAvatar(props: ElementProps): ReactElement {
   }
 
   return (
-    <img
-      {...omitInternalMarkers(withLoadingDefaults(props, false))}
-      style={style}
-      alt={(props.alt as string | undefined) || ''}
-      data-slot="image"
-      className={resolveClasses('rounded-full', props.className as string | undefined)}
+    <DefaultedImage
+      props={props}
+      hero={false}
+      own={{
+        style,
+        className: resolveClasses('rounded-full', props.className as string | undefined),
+      }}
     />
   )
 }
@@ -71,11 +112,10 @@ export function renderAvatar(props: ElementProps): ReactElement {
  */
 export function renderThumbnail(props: ElementProps): ReactElement {
   return (
-    <img
-      {...omitInternalMarkers(withLoadingDefaults(props, false))}
-      alt={(props.alt as string | undefined) || ''}
-      data-slot="image"
-      className={resolveClasses('rounded-md', props.className as string | undefined)}
+    <DefaultedImage
+      props={props}
+      hero={false}
+      own={{ className: resolveClasses('rounded-md', props.className as string | undefined) }}
     />
   )
 }
@@ -85,11 +125,10 @@ export function renderThumbnail(props: ElementProps): ReactElement {
  */
 export function renderHeroImage(props: ElementProps): ReactElement {
   return (
-    <img
-      {...omitInternalMarkers(withLoadingDefaults(props, true))}
-      alt={(props.alt as string | undefined) || ''}
-      data-slot="image"
-      className={resolveClasses('rounded-xl', props.className as string | undefined)}
+    <DefaultedImage
+      props={props}
+      hero={true}
+      own={{ className: resolveClasses('rounded-xl', props.className as string | undefined) }}
     />
   )
 }

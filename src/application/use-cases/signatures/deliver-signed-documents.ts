@@ -37,7 +37,7 @@ import {
   deliveryTokenSchema,
   type DeliveredFile,
 } from '@/domain/models/api/signatures/deliveries'
-import { displayNameOf } from '@/domain/models/app/display-name-service'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { signatureRequestEvidenceKey } from '@/domain/models/app/signatures/signature-capture-service'
 import { nowInstant } from './signature-request-effects'
 import type { InvitedSigner } from '@/application/ports/repositories/signatures/signature-request-repository'
@@ -86,9 +86,9 @@ const deliverTo = (input: {
     ) as Readonly<Record<DeliveredFile, string>>
     yield* (yield* EmailSender).send({
       to: signer.email,
-      fromName: displayNameOf(input.app),
+      fromName: mailDisplayNameOf(input.app),
       ...deliveryMail({
-        ...{ appName: displayNameOf(input.app), displayName: signer.displayName, links },
+        ...{ appName: mailDisplayNameOf(input.app), displayName: signer.displayName, links },
         expiresAt: input.expiresAt,
       }),
     })

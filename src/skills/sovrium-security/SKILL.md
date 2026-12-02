@@ -15,7 +15,7 @@ Run the core loop from `sovrium-app` underneath this skill. Manual: `sovrium doc
 
 ## Scope
 
-**Config keys this skill reviews**: `auth` (its strategies, `allowSignUp`, `defaultRole`, `roles`, `twoFactor`, `passkeys`, `sso`, `scim`, `apiKeys`, `immediateAccountDeletion`), `pages[].access`, `forms[].access`, `forms[].antiSpam`, `forms[].availability`, `buckets[].permissions` and `public`, the top-level `env` block and every `$env.NAME`, `tables[].retention` and `activityLog`, `tables[].aiAccess`, and `agents[].permissions.trigger`. Every option: `references/auth-options.generated.md`, or `sovrium docs config <path>`.
+**Config keys this skill reviews**: `auth` (its strategies, `allowSignUp`, `defaultRole`, `roles`, `twoFactor`, `passkeys`, `sso`, `scim`, `apiKeys`, `immediateAccountDeletion`), `pages[].access`, `forms[].access`, `forms[].availability`, `buckets[].permissions` and `public`, the top-level `env` block and every `$env.NAME`, `tables[].retention`, `tables[].aiAccess`, and `agents[].permissions.trigger`. Every option: `references/auth-options.generated.md`, or `sovrium docs config <path>`.
 
 **Owned elsewhere, linked, never repeated**: how `permissions` on a table, a field and a row are written, and why a refused caller gets `404`, are in `sovrium-data-model`, `references/permissions.md`. This skill checks that those blocks exist and hold against the running app; it does not teach their grammar.
 

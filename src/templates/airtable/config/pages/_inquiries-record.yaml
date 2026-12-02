@@ -1,0 +1,16 @@
+# One inquiry opened in place: every field of the table, in its order, with its
+# activity and the records that link to it. Save writes it back; an admin also
+# finds Delete under More actions. `?record=<id>` opens it directly, and
+# `?record=new` (or the toolbar's New button) opens it empty to add one.
+#
+# Previous and Next step through the inquiries of the list it was opened from,
+# in that list's order and filter, with "2 of 3" beside them: the way to
+# work through the New ones one after another without going back to the grid.
+type: sheet
+id: inquiries-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: inquiries
+navigation:
+  siblings: true

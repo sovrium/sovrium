@@ -182,36 +182,32 @@ export const DEFAULT_DENSITY = {
  *
  * ─── WHY THESE VALUES ───────────────────────────────────────────────────────
  *
- * `base` is 13px: the platform base type step, per the design-console canvas.
- * Every other rung follows from it, and the set is exactly the canvas' own, so
- * each canvas size lands ON a named rung rather than between two:
+ * The ten rungs Tailwind names (`xs` … `6xl`) take Tailwind's default size and
+ * leading, the ladder shadcn/ui's blocks are drawn against: `sm` 14px, `base`
+ * 16px, `2xl` 24px (since 2026-11-29). An app that declares no
+ * `typeScale` therefore draws a shadcn block at the block's own measures.
  *
- *   xs 11 badge · th · eyebrow       sm 12 td · caption · rail
- *   base 13 button · input · deck    md 14 body · nav · large button
- *   lg 16 h4                         xl 18 lead
- *   2xl 20 h3 · 3xl 24 h2 · 4xl 30 h1 · 5xl 40 display
+ * The two rungs only Sovrium has keep their place on a strictly ascending
+ * ladder: `2xs` stays 10px, below `xs`, and `md` sits between `base` and `lg`,
+ * at 17px. Keeping `md` at 14px would put two rungs at one size.
  *
- * `sm` < `base` < `md` now holds, which it did not while `base` was 14px and
- * `sm` 13px — the inversion that blocked this change when it was first drafted.
- *
- * Consequence, stated rather than left to be discovered: this moves every plain
- * `text-*` class in the repo one rung tighter. That is the intended systemic
- * tightening, not a side effect — the canvas reads one notch tighter than the
- * shipped UI did.
+ * Until 2026-11-29 the ladder sat one rung tighter (`sm` 12, `base` 13, `md`
+ * 14, `2xl` 20), drawn from the design-console canvas; that moved every app's
+ * small text one step below the blocks it was composed from.
  */
 const FONT_SIZES = {
   '2xs': '0.625rem',
-  xs: '0.6875rem',
-  sm: '0.75rem',
-  base: '0.8125rem',
-  md: '0.875rem',
-  lg: '1rem',
-  xl: '1.125rem',
-  '2xl': '1.25rem',
-  '3xl': '1.5rem',
-  '4xl': '1.875rem',
-  '5xl': '2.5rem',
-  '6xl': '3rem',
+  xs: '0.75rem',
+  sm: '0.875rem',
+  base: '1rem',
+  md: '1.0625rem',
+  lg: '1.125rem',
+  xl: '1.25rem',
+  '2xl': '1.5rem',
+  '3xl': '1.875rem',
+  '4xl': '2.25rem',
+  '5xl': '3rem',
+  '6xl': '3.75rem',
 } as const satisfies Scale
 
 /**
@@ -223,24 +219,25 @@ const FONT_SIZES = {
  * grid. Redeclaring a size without its modifier leaves the stale ratio in place
  * — and, worse, `2xs` and `md` are rungs Tailwind does not have at all, so they
  * would fall through to the browser's `normal` (~1.2) while every rung either
- * side of them sat at 1.4–1.55. `md` is the canvas' BODY size, so that gap would
- * land on the most-used rung in the ladder.
+ * side of them sat at 1.4–1.55.
  *
- * Each value re-snaps its rung to the 4px grid at the new size. The `calc(a/b)`
- * spelling is Tailwind's own, kept because it makes the target readable: the
- * numerator is the leading in rem, the denominator the size.
+ * The ten Tailwind rungs carry Tailwind's own leading, so redeclaring them is a
+ * no-op against a stock theme and keeps the pair explicit; `2xs` and `md` carry
+ * leadings on the same 4px grid. The `calc(a/b)` spelling is Tailwind's own,
+ * kept because it makes the target readable: the numerator is the leading in
+ * rem, the denominator the size.
  */
 const FONT_SIZE_LEADINGS = {
   '2xs': 'calc(0.875 / 0.625)',
-  xs: 'calc(1 / 0.6875)',
-  sm: 'calc(1.125 / 0.75)',
-  base: 'calc(1.25 / 0.8125)',
-  md: 'calc(1.375 / 0.875)',
-  lg: 'calc(1.5 / 1)',
-  xl: 'calc(1.75 / 1.125)',
-  '2xl': 'calc(1.75 / 1.25)',
-  '3xl': 'calc(2 / 1.5)',
-  '4xl': 'calc(2.25 / 1.875)',
+  xs: 'calc(1 / 0.75)',
+  sm: 'calc(1.25 / 0.875)',
+  base: 'calc(1.5 / 1)',
+  md: 'calc(1.5 / 1.0625)',
+  lg: 'calc(1.75 / 1.125)',
+  xl: 'calc(1.75 / 1.25)',
+  '2xl': 'calc(2 / 1.5)',
+  '3xl': 'calc(2.25 / 1.875)',
+  '4xl': 'calc(2.5 / 2.25)',
   '5xl': '1',
   '6xl': '1',
 } as const satisfies Scale

@@ -39,7 +39,9 @@ export type SovriumEventName =
   | 'sovrium:fill'
   | 'sovrium:navigated'
   | 'sovrium:open-drawer'
+  | 'sovrium:page-connection'
   | 'sovrium:refetch'
+  | 'sovrium:row-event'
   | 'sovrium:seek'
   | 'sovrium:session-ended'
 
@@ -47,18 +49,30 @@ export type SovriumEventName =
  * Payload shape for `sovrium:crud-success`. Fired by `crud-form-island` after
  * a successful create / update / delete against a bound table.
  *
- * Consumers (data-table islands, drawer islands) filter on `table` to decide
- * whether the event is relevant to them.
+ * It is an ALIAS of the page's write entry point, `applyWrite`
+ * (`apply-write.ts`, installed by `planned-query.ts`): every element that
+ * declared it reads `table` is refreshed from it, once. New writes do not
+ * dispatch it; they end in `beginWrite` / `applyWrite` themselves. Drawer
+ * islands still listen to close themselves.
  */
 export interface CrudSuccessDetail {
-  readonly table: string
-  readonly operation: 'create' | 'update' | 'delete' | 'automation'
+  /** The table written; none when the receipt says what was written. */
+  readonly table?: string
+  readonly operation?: 'create' | 'update' | 'delete'
   readonly recordId?: string
   /**
    * `false` when the form asked to stay open (`onSuccess.close: false`): a
    * drawer that closes itself on a write keeps open for this one.
    */
   readonly close?: boolean
+  /**
+   * A write whose answer the element read itself (a page action, a
+   * questionnaire): the receipt its answer carried (`X-Sovrium-Wrote`) and the
+   * mutation id it was sent with, if any, so the page applies it as its own
+   * write, a run still going included.
+   */
+  readonly mutationId?: string
+  readonly receipt?: string
 }
 
 /**
@@ -116,13 +130,12 @@ export interface FillDetail {
 }
 
 /**
- * Payload shape for `sovrium:refetch`. Fired by a fetch action's
- * `onSuccess.refetch` effect (the shared `action-executor`) after a successful
- * mutate, naming a sibling data-bound component by its `props.id`. The grid
- * whose `searchSourceId` matches `detail.id` re-queries, and so does a kpi,
- * chart, kanban or list whose island host carries that id (`useLiveRefresh`) —
- * so a freshly-mutated DB-table OR `dataSource.system` read reflects the change
- * without a full reload.
+ * Payload shape for `sovrium:refetch`. Fired by an engine write whose answer
+ * says nothing of what it changed (an account form, a passkey, a linked
+ * account), naming the component to read again by its `props.id` or its
+ * endpoint. The grid whose `searchSourceId` or endpoint matches `detail.id`
+ * re-queries, and so does a kpi, chart, kanban or list whose island host
+ * carries that id (`useLiveRefresh`).
  */
 export interface RefetchDetail {
   readonly id: string
@@ -158,7 +171,20 @@ export interface SovriumEventPayloads {
   readonly 'sovrium:fill': FillDetail
   readonly 'sovrium:navigated': NavigatedDetail
   readonly 'sovrium:open-drawer': OpenDrawerDetail
+  /**
+   * The page's app connection changed state; the state is on the root
+   * element's `data-page-connection`. Raised by the inline connection script
+   * (`render/scripts/app-connection-script.ts`).
+   */
+  readonly 'sovrium:page-connection': { readonly status?: unknown }
   readonly 'sovrium:refetch': RefetchDetail
+  /**
+   * A frame of the page's app connection someone else's change rode in on
+   * (a record change or removal, a table's `resync`, a comment change), or
+   * `{ type: 'reconnect' }` once it opened again after a drop. Raised by the
+   * inline connection script (`render/scripts/app-connection-script.ts`).
+   */
+  readonly 'sovrium:row-event': { readonly type?: unknown }
   readonly 'sovrium:seek': SeekDetail
   readonly 'sovrium:session-ended': SessionEndedDetail
 }

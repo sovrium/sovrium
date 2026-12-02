@@ -76,17 +76,17 @@ export const INHERITED_FONT_TOKENS: Readonly<Record<string, readonly string[]>> 
 
 export const PLATFORM_TYPE_LADDER: readonly (readonly [string, number, number])[] = [
   ['text-2xs', 10, 14],
-  ['text-xs', 11, 16],
-  ['text-sm', 12, 18],
-  ['text-base', 13, 20],
-  ['text-md', 14, 22],
-  ['text-lg', 16, 24],
-  ['text-xl', 18, 28],
-  ['text-2xl', 20, 28],
-  ['text-3xl', 24, 32],
-  ['text-4xl', 30, 36],
-  ['text-5xl', 40, 40],
-  ['text-6xl', 48, 48],
+  ['text-xs', 12, 16],
+  ['text-sm', 14, 20],
+  ['text-base', 16, 24],
+  ['text-md', 17, 24],
+  ['text-lg', 18, 28],
+  ['text-xl', 20, 28],
+  ['text-2xl', 24, 32],
+  ['text-3xl', 30, 36],
+  ['text-4xl', 36, 40],
+  ['text-5xl', 48, 48],
+  ['text-6xl', 60, 60],
 ]
 
 export const INHERITED_SPACING_TOKENS: Readonly<Record<string, string>> = {}

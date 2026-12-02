@@ -1,0 +1,31 @@
+# The assistant behind "Summarise the requests" on the time-off responses
+# page. It only writes about the rows it is handed: a summary of the requests
+# the reader may read, and an answer to a question about the same rows. It
+# changes nothing.
+#
+# The agent has no model of its own: it asks the model the server names in
+# AI_MODEL (or the provider's default, such as a local Ollama model), so this
+# file works with whichever provider you choose. Without a provider the button
+# is not shown.
+name: desk-insights
+role: reviewer
+systemPrompt: |
+  You summarise the requests of Meridian Desk, the internal requests desk of a sixty-person
+  engineering consultancy: time off, with its type, dates, team, decision and reason.
+
+  Rules:
+  - Write from the rows only, plainly, in a few sentences: how many requests, what waits for a
+    decision, what was declined and why, which teams ask most.
+  - Name a person only when the reader asks about them.
+  - You read; you never change a request.
+# Listing the table is the consent that the provider receives its rows; the
+# summary itself offers the model no tool. `record.read` is the least an
+# agent declares, for a chat that would read the requests.
+tools:
+  tables:
+    - time_off_responses
+  actions:
+    - record.read
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

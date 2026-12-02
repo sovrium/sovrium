@@ -1,0 +1,45 @@
+# The line under every public page: the studio, where it works from, how it
+# works, the privacy note, the way in for the team, and what the site is built
+# with.
+type: container
+element: footer
+props:
+  role: contentinfo
+  className: flex flex-none flex-wrap items-center gap-x-6 gap-y-2 border-t border-border bg-background px-10 py-5 text-sm text-muted-foreground max-md:px-4
+children:
+  # The site's own script (_site-scripts.yaml) writes the copyright year into
+  # this line on every page.
+  - type: text
+    element: p
+    props:
+      id: site-year
+      className: text-sm text-muted-foreground
+    content: Kestrel & Finch
+  - type: text
+    element: p
+    props:
+      className: text-sm text-muted-foreground
+    content: '$t:footer.tagline'
+  - type: container
+    props:
+      className: grow
+  - type: link
+    props:
+      href: /process
+      className: text-sm text-muted-foreground no-underline hover:text-foreground
+    content: '$t:footer.process'
+  - type: link
+    props:
+      href: /privacy
+      className: text-sm text-muted-foreground no-underline hover:text-foreground
+    content: '$t:footer.privacy'
+  - type: link
+    props:
+      href: /sign-in
+      className: text-sm text-muted-foreground no-underline hover:text-foreground
+    content: '$t:footer.signIn'
+  - type: link
+    props:
+      href: https://sovrium.com
+      className: font-mono text-xs text-muted-foreground no-underline hover:text-foreground
+    content: '$t:footer.builtWith'

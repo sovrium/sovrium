@@ -14,9 +14,28 @@ import { Effect } from 'effect'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { resolveConcurrencyLimit } from './concurrency-limit'
+import { admitUnderFloodProtection } from './flood-admission'
 import { markRunRunning, persistQueuedRun } from './run-persistence'
-import { cryptoRandomId, type ExecuteAutomationRunInput, type RunRequirements } from './types'
+import {
+  cryptoRandomId,
+  type ExecuteAutomationRunInput,
+  type RunAutomationResult,
+  type RunRequirements,
+} from './types'
 import type { Scope } from 'effect'
+
+/** A start flood protection held: recorded `held`, admitted nowhere, run by nobody. */
+export interface HeldStart {
+  readonly held: true
+  readonly runId: string
+}
+
+/** The result of a start flood protection held: no step ran, nothing was sent. */
+export const heldRunResult = (runId: string): RunAutomationResult => ({
+  runId,
+  status: 'held',
+  actions: {},
+})
 
 /** What admission hands the run: its id, the instant, and the two early give-backs. */
 export interface Admission {
@@ -40,13 +59,17 @@ export interface Admission {
  */
 export const enqueueAndAdmit: (
   input: ExecuteAutomationRunInput
-) => Effect.Effect<Admission, never, RunRequirements | Scope.Scope> = Effect.fn(
+) => Effect.Effect<Admission | HeldStart, never, RunRequirements | Scope.Scope> = Effect.fn(
   'automations.admit'
 )(function* (input: ExecuteAutomationRunInput) {
   const { name, automation } = input
   const scheduler = yield* AutomationScheduler
-  // The run's id, actor, hand-start marker and relay, all read off the input.
-  const persistedQueuedId = yield* persistQueuedRun(input)
+  // Flood protection judges a start that may be held, and persists it either way.
+  const flood = yield* admitUnderFloodProtection(input)
+  if (flood?.kind === 'held') return { held: true, runId: flood.runId } as const
+  // The run's id, actor, hand-start marker and relay, all read off the input; a
+  // released run already has its row.
+  const persistedQueuedId = flood?.runId ?? input.persistedRunId ?? (yield* persistQueuedRun(input))
   const runId = persistedQueuedId ?? cryptoRandomId()
   // Registered while the run still waits, so a cancel reaches a queued run too.
   const unregisterCancellation = yield* scheduler.registerCancellation(runId)

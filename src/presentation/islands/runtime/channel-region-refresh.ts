@@ -11,7 +11,7 @@
  * A `list` drawn through a `children` row template has its rows expanded by the
  * server, which owns `$record` and every per-row gate, so the client never
  * redraws a row itself. When the channel it listens on changes, the page is
- * rendered again under an address carrying the channel's conditions
+ * rendered again under an address carrying the channel's conditions and term
  * (`?<channel>.<param>=`, which the server reads in `channel-row-lists.ts`) and
  * the list's region is swapped in place: the reader's own address is left as
  * it is, and nothing navigates.
@@ -38,9 +38,9 @@ const followed = new Set<string>()
 
 /**
  * The page's address with `channel`'s params replaced by what `published` holds
- * that narrows rows: the bar's `filter` and each contributed condition. A
- * search term or another request param narrows nothing the server draws here,
- * so a keystroke in a search box costs no page render.
+ * that narrows rows: the bar's `filter`, the search term `q` and each
+ * contributed condition. Another request param narrows nothing the server
+ * draws here, so a change to one costs no page render.
  */
 function addressFor(channel: string, published: PublishedValue | undefined): string {
   const url = new URL(window.location.href)
@@ -49,7 +49,7 @@ function addressFor(channel: string, published: PublishedValue | undefined): str
     .filter((key) => key.startsWith(prefix))
     .forEach((key) => url.searchParams.delete(key))
   Object.entries(published?.value ?? {})
-    .filter(([param]) => param === 'filter' || isConditionKey(param))
+    .filter(([param]) => param === 'filter' || param === 'q' || isConditionKey(param))
     .forEach(([param, value]) => url.searchParams.set(`${prefix}${param}`, value))
   return url.href
 }

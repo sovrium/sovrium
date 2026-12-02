@@ -9,6 +9,10 @@
 // analytics vocabulary — keyed once so a page never reaches for an English literal.
 
 export default {
+  'admin.common.filters': 'Filters',
+  'admin.common.back.runs': 'Back to Runs',
+  'admin.common.back.users': 'Back to Users',
+  'admin.common.more': 'More',
   'admin.common.actions': 'Actions',
   'admin.common.status': 'Status',
   'admin.common.name': 'Name',
@@ -103,7 +107,7 @@ export default {
   'admin.count.invitations.other': '{count} invitations',
   'admin.count.starts.one': '{count} start',
   'admin.count.starts.other': '{count} starts',
-  'admin.common.newRecord': 'New record',
+  'admin.common.newRecord': 'Add a record',
   'admin.common.toggleTheme': 'Toggle theme',
   'admin.analytics.clicks': 'Clicks',
   'admin.analytics.scans': 'Scans',

@@ -148,6 +148,7 @@ const walkTypeLiteral = (
           segments,
           accepted,
           discriminant: discriminant?.literal,
+          nodeName: typeof record?.['name'] === 'string' ? record['name'] : undefined,
         }))
       : []
   )

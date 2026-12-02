@@ -25,6 +25,8 @@ import { type ResourceGroupSpec, type RouteSpec } from '../openapi/route-spec'
 
 const errorResponse = (description: string) => effectJsonResponse(errorResponseSchema, description)
 
+const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 const routes: readonly RouteSpec[] = [
   {
     method: 'get',
@@ -73,6 +75,36 @@ const routes: readonly RouteSpec[] = [
       404: errorResponse('View not found'),
     },
   },
+  ...(['csv', 'xlsx'] as const).map((format): RouteSpec => ({
+    method: 'get',
+    pathTemplate: `/api/tables/{tableSlug}/views/{viewId}/feed.${format}`,
+    summary: `Read a view's feed as ${format === 'csv' ? 'CSV' : 'an Excel workbook'}`,
+    description:
+      "The view published as a live file a spreadsheet links to (`views[].feed`). Read with no session: the `key` query parameter is the feed's secret, and the rows are what the feed's `readAs` account's export of the view holds. Every refusal answers the same 404; past 60 reads a minute per client address, 429. Never cached, never indexed.",
+    operationIdBase: format === 'csv' ? 'readViewFeedCsv' : 'readViewFeedXlsx',
+    parameters: [
+      ...effectParameters(viewOnlyParamSchema, 'path'),
+      {
+        name: 'key',
+        in: 'query',
+        required: true,
+        schema: { type: 'string' },
+        description: "The feed's key, from the environment variable its `key` names.",
+      },
+    ],
+    responses: {
+      200: {
+        description: format === 'csv' ? 'The view as CSV' : 'The view as one worksheet',
+        content: {
+          [format === 'csv' ? 'text/csv' : XLSX_MEDIA_TYPE]: {
+            schema: { type: 'string', ...(format === 'xlsx' ? { format: 'binary' } : {}) },
+          },
+        },
+      },
+      404: errorResponse('No feed at this address, or not with this key'),
+      429: errorResponse('Too many reads of this feed in a minute'),
+    },
+  })),
 ]
 
 /** View route group — resource-scoped to the configured tables. */

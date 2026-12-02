@@ -1,0 +1,124 @@
+# The persistent navigation, included at the top of every page the team uses.
+#
+# A `sidebar` with the courier's name in its header, and the person's own
+# Account (two-step sign-in, API keys) and Sign out in its footer.
+# It renders its entries as one navigation landmark of real links and marks
+# the current page with `aria-current`, so "where am I" is answered for a
+# screen reader too, not only by colour.
+#
+# One sidebar per role, each shown only to its role. An admin also sees the
+# Workflows, Run history and Exports pages, which read the platform's own
+# record of every workflow and every run, and the file of open requests; a
+# member works the tables the workflows fill; the depot dispatcher sees the
+# parcels and the crossings.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer, its header and footer included,
+# so Sign out is at the foot of the drawer.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    visibility:
+      roles: [admin]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Overview, href: /, icon: house }
+          - { label: Workflows, href: /workflows, icon: workflow }
+          - { label: Run history, href: /runs, icon: history }
+          - { label: Exports, href: /exports, icon: file-down }
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      - label: Support
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Requests, href: /requests, icon: inbox }
+          - { label: Requests by route, href: /requests/by-route, icon: split }
+          - { label: Follow-ups, href: /follow-ups, icon: phone-call }
+          - { label: Customers, href: /customers, icon: users }
+          - label: Failures
+            href: /failures
+            icon: triangle-alert
+            badge:
+              endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+              valuePath: pagination.total
+      - label: Depot
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Parcels, href: /parcels, icon: package }
+          - { label: Disruptions, href: /disruptions, icon: ship }
+  - type: sidebar
+    visibility:
+      roles: [member]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Overview, href: /, icon: house }
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      - label: Support
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Requests, href: /requests, icon: inbox }
+          - { label: Requests by route, href: /requests/by-route, icon: split }
+          - { label: Follow-ups, href: /follow-ups, icon: phone-call }
+          - { label: Customers, href: /customers, icon: users }
+          - label: Failures
+            href: /failures
+            icon: triangle-alert
+            badge:
+              endpoint: /api/tables/failures/records?limit=1&filter=status:Open
+              valuePath: pagination.total
+      - label: Depot
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Parcels, href: /parcels, icon: package }
+          - { label: Disruptions, href: /disruptions, icon: ship }
+  - type: sidebar
+    visibility:
+      roles: [dispatcher]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-name.yaml
+    footer:
+      - $ref: ./_shell-account.yaml
+      - $ref: ./_shell-sign-out.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Overview, href: /, icon: house }
+      - label: Depot
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Parcels, href: /parcels, icon: package }
+          - { label: Disruptions, href: /disruptions, icon: ship }

@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { readPositionsProgram } from '@/application/use-cases/tables/read-state-programs'
+import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { logError } from '@/infrastructure/logging/logger'
@@ -63,8 +64,11 @@ const openedPositionOf = (c: Context, tableName: string, recordId: string): Date
 /** The header's claim as an object, or `undefined` when it is absent, oversized or does not read. */
 const openedClaimOf = (raw: string | undefined): Readonly<Record<string, unknown>> | undefined => {
   if (raw === undefined || raw.length > OPENED_READ_POSITION_MAX_LENGTH) return undefined
+  // A broken percent-encoding reads as no claim, as a header that does not parse does.
+  const decoded = decodeRecordId(raw)
+  if (decoded === undefined) return undefined
   try {
-    const claim: unknown = JSON.parse(decodeURIComponent(raw))
+    const claim: unknown = JSON.parse(decoded)
     return typeof claim === 'object' && claim !== null
       ? (claim as Readonly<Record<string, unknown>>)
       : undefined

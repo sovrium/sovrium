@@ -25,78 +25,126 @@ Every option of the `design` block — palette, ramps and roles, type, space, sh
 | `sovrium docs config design.typeScale` | object | The app's type foundation: `families` (the faces) and `steps` (the ordered ladder). |
 | `sovrium docs config design.typeScale.families` | object | The app's faces, keyed by role: `body` sets running text, `title` sets headings, `mono` sets code, and `sans` replaces the default sans that `--font-sans` and the `font-sans` utility name. Declaring `body` leaves `sans` alone. Any other key adds a `font-<key>` utility. |
 | `sovrium docs config design.typeScale.steps` | object | The app's ordered type ladder. Each declared step emits CSS custom properties (`--text-{step}` and its `--line-height` / `--font-weight` / `--letter-spacing` modifiers). |
-| `sovrium docs config design.typeScale.steps.display` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.display` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.display.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.display.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.display.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.display.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.display.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h1` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.display.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.display.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.display.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.display.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h1` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h1.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h1.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h1.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h1.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h1.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h2` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h1.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h1.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h1.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h1.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h2` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h2.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h2.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h2.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h2.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h2.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h3` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h2.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h2.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h2.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h2.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h3` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h3.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h3.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h3.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h3.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h3.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h4` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h3.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h3.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h3.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h3.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h4` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h4.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h4.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h4.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h4.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h4.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h5` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h4.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h4.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h4.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h4.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h5` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h5.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h5.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h5.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h5.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h5.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.h6` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h5.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h5.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h5.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h5.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.h6` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.h6.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.h6.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.h6.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.h6.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.h6.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.lead` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.h6.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.h6.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.h6.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.h6.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.lead` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.lead.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.lead.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.lead.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.lead.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.lead.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.body` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.lead.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.lead.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.lead.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.lead.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.body` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.body.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.body.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.body.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.body.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.body.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.bodySmall` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.body.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.body.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.body.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.body.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.bodySmall` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.bodySmall.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.bodySmall.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.bodySmall.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.bodySmall.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.bodySmall.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.caption` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.bodySmall.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.bodySmall.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.bodySmall.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.bodySmall.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.caption` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.caption.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.caption.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.caption.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.caption.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.caption.font` | string | Name of a face declared in `design.typeScale.families` |
-| `sovrium docs config design.typeScale.steps.overline` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking and face |
+| `sovrium docs config design.typeScale.steps.caption.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.caption.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.caption.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.caption.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
+| `sovrium docs config design.typeScale.steps.overline` | object | One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size |
 | `sovrium docs config design.typeScale.steps.overline.size` | string | Rendered size of this step, in `px` or `rem` |
 | `sovrium docs config design.typeScale.steps.overline.lineHeight` | number | Leading as a unitless ratio of the font size |
 | `sovrium docs config design.typeScale.steps.overline.weight` | enum | Weight of this step (100–900) |
 | `sovrium docs config design.typeScale.steps.overline.letterSpacing` | string | Tracking for this step |
 | `sovrium docs config design.typeScale.steps.overline.font` | string | Name of a face declared in `design.typeScale.families` |
+| `sovrium docs config design.typeScale.steps.overline.below` | object | Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables |
+| `sovrium docs config design.typeScale.steps.overline.below.sm` | object | The step's size, and optionally its leading, below the `sm` breakpoint |
+| `sovrium docs config design.typeScale.steps.overline.below.sm.size` | string | Rendered size of this step below the `sm` breakpoint, in `px` or `rem` |
+| `sovrium docs config design.typeScale.steps.overline.below.sm.lineHeight` | number | Leading below the `sm` breakpoint, as a unitless ratio of that size |
 | `sovrium docs config design.spacing` | object | The app's spacing ladder. Each step's name becomes the suffix of every spacing utility — padding, margin, gap and the rest. A display keyword (`block`, `inline`, `flex`, `grid`, `table`, `hidden`, `contents`) or a size keyword (`full`, `screen`, `auto`, `min`, `max`, `fit`, `svh`, `dvh`, `lvh`, `svw`, `dvw`, `lvw`, `none`, `lh`) is refused as a step name; `px` is allowed. |
 | `sovrium docs config design.radius` | object | The app's corner radii, by name. Each name becomes the suffix of every rounding utility. |
 | `sovrium docs config design.elevation` | object | The app's shadow levels, from flat to furthest off the page. Each name becomes the suffix of a shadow utility. |
@@ -128,6 +176,7 @@ Every option of the `design` block — palette, ramps and roles, type, space, sh
 | `sovrium docs config design.density.steps.roomy.text` | string | Font size of dense secondary text |
 | `sovrium docs config design.density.default` | enum | The density step every page runs at when its zone assigns none: 'compact', 'cozy' or 'roomy'. Omitted, pages run at 'compact', the spacing Sovrium has always rendered. |
 | `sovrium docs config design.density.byZone` | object | Which density step each declared zone runs at, overriding `default` for the pages that zone governs |
+| `sovrium docs config design.density.controls` | enum | Whether the density ladder also sizes the controls Sovrium draws. 'fixed' (the default): buttons, fields, selects, menus, tabs and sidebar entries keep their built-in size, and the ladder sizes table rows and cells only. 'scaled': each control takes its height from the active step, controlH for an ordinary control and buttonH for a small one or a menu item, its padding grows in proportion, and its text follows the body and bodySmall steps of design.typeScale when they are declared. Under 'scaled', a step whose controlH is below 24px, or whose buttonH is below 28px, is refused. |
 | `sovrium docs config design.density.floors` | object | The accessibility floors a density step may never cross. Both values are fixed; the field exists so the guarantee is visible in the config document, not so it can be tuned. |
 | `sovrium docs config design.density.floors.controlH` | enum | Minimum inline-control height in px. Fixed at 24: declaring it restates the guarantee, and no other value decodes. |
 | `sovrium docs config design.density.floors.hit` | enum | Minimum interactive hit-target size in px. Fixed at 44: declaring it restates the guarantee, and no other value decodes. |
@@ -234,6 +283,7 @@ One row per component type. Every type takes the options listed for `design.comp
 | `sovrium docs config design.components.filter-bar` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.map` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.tree` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
+| `sovrium docs config design.components.spreadsheet` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.questionnaire` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.input` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.input-otp` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
@@ -265,6 +315,7 @@ One row per component type. Every type takes the options listed for `design.comp
 | `sovrium docs config design.components.button-group` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.theme-toggle` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.consent-choice` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
+| `sovrium docs config design.components.backlinks` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.breadcrumb` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.dropdown-menu` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.context-menu` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |

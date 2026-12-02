@@ -60,7 +60,7 @@ export const judgedTakenValue = (input: {
     const { table, fields } = taken
     const automation: AutomationContext = { name: 'agent', id: '', startedByHand: true, userId }
     const access = yield* runReadAccess(app, automation, table.name)
-    const caller = yield* callerLinkReader(userId)
+    const caller = yield* callerLinkReader(app, userId)
     const answer = yield* uniqueConflictAnswerProgram({
       session: buildSyntheticSession(userId),
       app,

@@ -60,7 +60,8 @@ export function PlainMenuItem({
 
 /**
  * A `navigate` menu item — Base UI renders the whole row as the anchor so
- * keyboard activation follows the href (external links open a new tab).
+ * keyboard activation follows the href (external links, and a row that asks
+ * for it, such as a print document's, open a new tab).
  */
 export function NavigateMenuItem({
   item,
@@ -70,7 +71,7 @@ export function NavigateMenuItem({
   readonly surface: MenuSurface
 }): ReactElement {
   const path = item.action?.path ?? '#'
-  const external = isExternalPath(path)
+  const external = isExternalPath(path) || item.action?.openInNewTab === true
   const anchor = external ? (
     <a
       href={path}

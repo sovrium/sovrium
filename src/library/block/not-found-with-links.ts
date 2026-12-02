@@ -41,7 +41,7 @@ const destination = (
       type: 'flex',
       props: { className: 'flex min-w-0 flex-1 flex-col' },
       children: [
-        span(title, 'text-md font-semibold text-foreground'),
+        span(title, 'text-sm font-semibold text-foreground'),
         span(description, 'text-sm text-muted-foreground'),
       ],
     },
@@ -103,7 +103,7 @@ export const entry = defineLibraryEntry({
             [
               stack(
                 [
-                  span('404', 'font-mono text-md text-muted-foreground'),
+                  span('404', 'font-mono text-sm text-muted-foreground'),
                   h1(p('headline')),
                   lead(p('subheadline')),
                   {

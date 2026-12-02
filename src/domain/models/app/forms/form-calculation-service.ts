@@ -22,6 +22,10 @@
  * hand-written port of {@link evaluateCalculation} — no parser ships to the page.
  */
 
+import { toFieldValue } from './form-field-helpers'
+import { conditionValuesOf, evaluateVisibleWhen } from './visible-when-evaluator'
+import type { VisibleWhenCondition } from './visible-when'
+
 /** A parsed calculation expression. */
 export type CalculationExpression =
   | { readonly ref: string }
@@ -200,10 +204,61 @@ export const evaluateCalculation = (
   return Number.isFinite(result) ? result : undefined
 }
 
-/** A calculation entry with its parsed expression. */
+/** One case of a calculation: the condition under which its expression gives the value. */
+export interface ParsedCalculationCase {
+  readonly when: VisibleWhenCondition
+  readonly expression: CalculationExpression
+}
+
+/** A calculation entry with its parsed expression, and its cases (first holding wins). */
 export interface ParsedCalculation {
   readonly name: string
   readonly expression: CalculationExpression
+  readonly cases?: ReadonlyArray<ParsedCalculationCase>
+}
+
+/** Every field name a condition reads, in reading order, without repeats. */
+export const conditionFieldNames = (condition: VisibleWhenCondition): ReadonlyArray<string> => {
+  const walk = (node: VisibleWhenCondition): ReadonlyArray<string> => {
+    if ('or' in node) return node.or.flatMap(walk)
+    if ('and' in node) return node.and.flatMap(walk)
+    return [node.field]
+  }
+  return [...new Set(walk(condition))]
+}
+
+/**
+ * Every name a calculation reads: its formula's, each case's formula's, and
+ * each case's condition's (a condition reading a calculation reads it too).
+ */
+export const calculationReads = (calc: ParsedCalculation): ReadonlyArray<string> => [
+  ...new Set([
+    ...calculationReferences(calc.expression),
+    ...(calc.cases ?? []).flatMap((entry) => [
+      ...conditionFieldNames(entry.when),
+      ...calculationReferences(entry.expression),
+    ]),
+  ]),
+]
+
+/**
+ * The expression giving a calculation's value now: the first case that holds,
+ * else its formula. A case's condition reads each value coerced as a field
+ * rule reads it, `clocks` (the form's time questions) as a time of day.
+ */
+export const expressionInForce = (
+  calc: ParsedCalculation,
+  values: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
+): CalculationExpression => {
+  if (calc.cases === undefined || calc.cases.length === 0) return calc.expression
+  const read = conditionValuesOf(
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, toFieldValue(value)])),
+    clocks
+  )
+  return (
+    calc.cases.find((entry) => evaluateVisibleWhen(entry.when, read))?.expression ?? calc.expression
+  )
 }
 
 /**
@@ -228,7 +283,7 @@ export const orderCalculations = (
     if (path.includes(calc.name)) {
       return { cycle: [...path.slice(path.indexOf(calc.name)), calc.name] }
     }
-    const afterDeps = calculationReferences(calc.expression)
+    const afterDeps = calculationReads(calc)
       .map((ref) => byName.get(ref))
       .filter((dep): dep is ParsedCalculation => dep !== undefined)
       .reduce<Walk>(
@@ -247,14 +302,17 @@ export const orderCalculations = (
 /**
  * Compute every calculation in dependency order, each one reading the values
  * computed before it. Answers the computed values by name; a calculation whose
- * inputs are incomplete is absent from the result.
+ * inputs are incomplete is absent from the result. `clocks` are the form's
+ * time questions, which a case's condition compares as a time of day.
  */
 export const computeCalculations = (
   ordered: ReadonlyArray<ParsedCalculation>,
-  inputs: Readonly<Record<string, unknown>>
+  inputs: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
 ): Readonly<Record<string, number>> =>
   ordered.reduce<Readonly<Record<string, number>>>((computed, calc) => {
-    const value = evaluateCalculation(calc.expression, { ...inputs, ...computed })
+    const values = { ...inputs, ...computed }
+    const value = evaluateCalculation(expressionInForce(calc, values, clocks), values)
     return value === undefined ? computed : { ...computed, [calc.name]: value }
   }, {})
 
@@ -266,6 +324,20 @@ interface CalculationFieldLike {
   readonly kind: string
   readonly name?: string
   readonly formula?: string
+  readonly cases?: ReadonlyArray<{ readonly when: VisibleWhenCondition; readonly formula: string }>
+}
+
+/** A calculation's cases parsed; nothing when one cannot be read (refused at boot). */
+const parseCases = (
+  field: CalculationFieldLike
+): ReadonlyArray<ParsedCalculationCase> | undefined => {
+  const parsed = (field.cases ?? []).map((entry) => ({
+    when: entry.when,
+    expression: parseCalculationFormula(entry.formula),
+  }))
+  return parsed.some((entry) => 'error' in entry.expression)
+    ? undefined
+    : (parsed as ReadonlyArray<ParsedCalculationCase>)
 }
 
 /**
@@ -279,7 +351,9 @@ export const orderedFormCalculations = (
   const parsed = fields.flatMap((field): ReadonlyArray<ParsedCalculation> => {
     if (field.kind !== 'calculation' || field.name === undefined) return []
     const expression = parseCalculationFormula(field.formula ?? '')
-    return 'error' in expression ? [] : [{ name: field.name, expression }]
+    const cases = parseCases(field)
+    if ('error' in expression || cases === undefined) return []
+    return [{ name: field.name, expression, ...(cases.length === 0 ? {} : { cases }) }]
   })
   const order = orderCalculations(parsed)
   return 'ordered' in order ? order.ordered : []
@@ -289,16 +363,18 @@ export const orderedFormCalculations = (
  * Recompute a submission's calculations from its inputs and hold them against
  * what the client sent. Answers the computed values to store, or the first
  * calculation (in dependency order) whose submitted value disagrees. An
- * omitted or empty submitted value is filled, never refused.
+ * omitted or empty submitted value is filled, never refused. `clocks` are the
+ * form's time questions (`timeQuestionsOf`).
  */
 export const recomputeSubmittedCalculations = (
   fields: ReadonlyArray<CalculationFieldLike>,
-  body: Readonly<Record<string, unknown>>
+  body: Readonly<Record<string, unknown>>,
+  clocks: ReadonlyArray<string>
 ): { readonly values: Readonly<Record<string, number>> } | { readonly mismatch: string } => {
   const ordered = orderedFormCalculations(fields)
   const inputNames = new Set(ordered.map((calc) => calc.name))
   const inputs = Object.fromEntries(Object.entries(body).filter(([key]) => !inputNames.has(key)))
-  const values = computeCalculations(ordered, inputs)
+  const values = computeCalculations(ordered, inputs, clocks)
   const mismatch = ordered.find((calc) => {
     const sent = body[calc.name]
     if (sent === undefined || sent === null || sent === '') return false

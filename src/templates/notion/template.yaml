@@ -1,0 +1,190 @@
+title: 'Larkspur Labs'
+tagline: |
+  A team workspace: a wiki of nested pages, projects, tasks and meeting notes, in your own app.
+intro: |
+  Larkspur Labs: the workspace of a twelve-person product team. A wiki of how the team works,
+  as nested pages in the sidebar; its projects as a table, a timeline, a board and a gallery;
+  the tasks of each project as a table, a board, a calendar and a page of your own; and the
+  notes of every meeting on a calendar. A record opens in a drawer with its body text and the
+  records that link to it, and the AI assistant you already use can read it all over MCP.
+audience: >-
+  A small team that keeps its handbook, its projects and its meeting notes in one place: the
+  members who write pages and move tasks, and the admin who also deletes records, imports the
+  old workspace and shapes the views.
+glance:
+  - |-
+    **Tables** (10): projects, tasks, meeting_notes, sprints, people, teamspaces, reminders,
+    crits, onboarding_steps, step_ticks
+  - |-
+    **Pages**: home (`/`), Inbox, My tasks, the wiki (Onboarding, Tools we use, Team rituals,
+    Decision log, Glossary) and its public twin `/handbook`, each table's views (projects as a
+    table, timeline, board and gallery; tasks as a table, board, calendar and chart; sprints;
+    meeting notes as a table, calendar, feed and map), People, a page per teamspace, Design
+    crit, Assistant, Connect your AI, Account, and for the admin the project trash and AI
+    connections; outside the shell, sign-in, the code page, join, choose and reset a password
+  - '**Forms** (3): a public request form, a public booking page for a design crit, and Remind me'
+  - |-
+    **Automations** (17): the sprint rollover, the reminders, the mention and assignment
+    notices, Mark done, the kick-off task, the completion stamp, closing a done project's
+    tasks, the pause email, the chat and webhook posts, the request copy, the transcript, the
+    project wrap-up, the status endpoint `/fn/projects/status`, the hand-over, and the nightly
+    reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Agents** (2): the workspace assistant, and the Monday digest with its skill (`skills/`)'
+  - |-
+    **Singletons**: auth (sign-up closed except the team's own domain, two-step sign-in,
+    groups, single sign-on, SCIM, an admin network rule, API keys), design, notifications
+  - '**Static assets**: `public/` (served at the site root), `knowledge/` (the assistant reads it)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config, and
+  `sovrium-pages` for a wiki page. A wiki page is a file under `config/pages/` plus one line in
+  `config/pages/_shell.yaml`; a new way of looking at a table is a page over it (a `table`,
+  `kanban`, `timeline`, `event-calendar`, `chart`, `map` or `gallery`); a saved filter or
+  grouping is a view on the table itself.
+whatsInside: |
+  An open alternative to Notion for a small team: your pages and records live in your own
+  database and files, and every page, table and view is a file you can read.
+
+  - **A wiki** of nested pages in the sidebar: Onboarding (with a cover, a first-week
+    checklist each person ticks for herself, and a Who to ask block) and the page under it,
+    team rituals with the meetings calendar framed in, a decision log, a glossary. Each page
+    lists the pages that link to it. One page, How we work, is published at `/handbook` for
+    anyone, with a meta description, and listed in the sitemap.
+  - **Projects** as a table with saved views, a timeline from start to end with a connector
+    from a project to the one waiting on it, a board by status and a gallery of cards. A
+    project opens in a drawer with its brief, its files, its tasks, its comments (typing @
+    tells a colleague) and its history, where an earlier version can be restored. An admin
+    brings a deleted project back from the trash.
+  - **Tasks** as a spreadsheet-like table (an ID such as LRK-007, tags, an estimate, who
+    changed it last, a Mark done button), a board, a calendar, a chart by status, two-week
+    sprints whose unfinished tasks move on overnight, and My tasks with the reminders each
+    person sets for herself.
+  - **Meeting notes** in a table, on a calendar, as a feed and on a map, each starting from
+    the Weekly sync template (also written by itself every Monday at nine), with a summary
+    and a transcript written by AI once a model and a speech endpoint are set. Each person
+    can follow the meetings in her own calendar app: `POST
+    /api/tables/meeting_notes/calendar-feed/token`, signed in, answers her private `.ics`
+    address once.
+  - **Working together**: an Inbox and a bell for mentions, assignments and reminders, the
+    People directory, teamspaces each listed only to their members, a public request form
+    and a public booking page for a design crit.
+  - **Accounts**: anyone with a larkspur.example address joins on her own; a guest reads and
+    must turn on two-step sign-in; each person turns it on and makes API keys on her Account
+    page; single sign-on and SCIM are ready to switch on; an admin's session counts only
+    from the office network (replace the example range in `config/auth.yaml`).
+  - **AI**: the Assistant answers from the workspace and its handbook; the Monday digest
+    writes the week in review and a finished project's wrap-up, and reads a research
+    server over MCP once declared. With `MCP_ENABLED=true`, the assistant you already use
+    reads and writes the workspace with your API key, never more than you may.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree: no
+  application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates three accounts, four projects, eighteen tasks, three
+  sprints and eight meetings, dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Sign in as **ama.owusu@larkspur.example** (admin), **leo.marchetti@larkspur.example**
+  (member) or **noor.haddad@studio-haddad.example** (a guest, who is asked to turn on
+  two-step sign-in first), with the password you chose. Then:
+
+  1. Open **Onboarding** in the wiki and tick "Set up your laptop": your ticks are yours.
+  2. Open **Projects → Timeline**, then "Website refresh": its brief, its files and its five
+     tasks; the onboarding emails wait on it.
+  3. As Leo, open **My tasks**, drag "Draft homepage copy" to Done (the project's progress
+     goes from 40 to 60 %), and set a reminder for a minute from now.
+  4. Mention Leo in a comment on a project as Ama: he finds it in his **Inbox**.
+  5. Open **Tasks → Sprints**: Sprint 41 ended with the beta recruiting still open; an admin
+     runs roll-over-sprints from the console to move it into Sprint 42.
+  6. Groups Design and Engineering start empty: put Leo in Design from the console's Users
+     page, and **Design crit** opens for him.
+  7. Press Control or Command and K and type "pricing".
+env:
+  - name: 'MCP_ENABLED'
+    section: 'Connect your AI (optional)'
+    description: |-
+      Set to true to serve the MCP endpoint at /mcp, so an AI client reads and writes the
+      projects, tasks and meeting notes with a person's API key, as that person.
+    example: 'true'
+  - name: 'MCP_CLIENT_SERVERS'
+    section: 'The research server (optional)'
+    description: |-
+      The outside MCP servers the Monday digest agent reads, as name=url, comma-separated.
+      The agent names one, research: until it is declared, the digest is written from the
+      workspace alone, and AI connections says so.
+    example: 'research=https://research.larkspur.example/mcp'
+  - name: 'MCP_AUTH_TYPE_RESEARCH'
+    section: 'The research server (optional)'
+    description: 'How the research server is called: bearer, when it asks for a key.'
+    example: 'bearer'
+  - name: 'MCP_AUTH_TOKEN_RESEARCH'
+    section: 'The research server (optional)'
+    description: 'The key the research server gave you.'
+    example: 'your-research-server-key'
+  - name: 'TEAM_CHAT_WEBHOOK_URL'
+    section: 'Outside tools (optional)'
+    description: |-
+      Your team chat's incoming webhook address. Each new meeting note is posted there; unset,
+      meeting-to-chat stops at its first step.
+    example: 'https://chat.larkspur.example/hooks/meetings'
+  - name: 'TASKS_WEBHOOK_URL'
+    section: 'Outside tools (optional)'
+    description: |-
+      An address each new task is posted to, such as another tool's webhook; unset,
+      task-to-webhook stops at its first step.
+    example: 'https://tracker.larkspur.example/hooks/tasks'
+  - name: 'STT_BASE_URL'
+    section: 'Meeting transcripts (optional)'
+    description: |-
+      The speech-to-text endpoint (OpenAI-compatible) that turns a meeting recording into its
+      transcript, with STT_API_KEY when it asks for one. Unset, transcribe-recording stops at
+      its first step.
+    example: 'http://localhost:8000/v1'
+  - name: 'SSO_SAML_CERT'
+    section: 'Company sign-in (optional)'
+    description: |-
+      Your identity provider's SAML signing certificate (PEM). Once set, the sign-in page shows
+      "Sign in with your company account". Replace the entity id and sign-on address in
+      config/auth.yaml with your provider's.
+  - name: 'SCIM_TOKEN'
+    section: 'Company sign-in (optional)'
+    description: |-
+      The bearer token (32 characters or more) your identity provider sends to create and
+      deactivate accounts over SCIM, at /api/scim/v2. Unset, those endpoints answer 404.
+  - name: 'TRUSTED_PROXY_HOPS'
+    section: 'Admin network (read before you deploy)'
+    description: |-
+      config/auth.yaml lets an admin's session count only from 10.20.0.0/16 and this machine:
+      replace that range with your office's before you deploy. Behind a reverse proxy, set
+      this to the number of proxies so the client's real address is read.
+    example: '1'
+  - name: 'MAP_TILES_URL'
+    section: 'Meeting map (optional)'
+    description: 'A tile server to draw streets under the meeting map pins.'
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, three accounts and Larkspur Labs' projects, tasks, sprints, meeting notes, people and teamspaces, dated relative to the day you seed"
+migrate:
+  tool: Notion
+  fetch: 'notion:<databaseId>'
+  tokenEnv: NOTION_TOKEN
+  steps:
+    - 'Create an internal connection in your workspace settings, share the database with it, then `export NOTION_TOKEN=ntn_…`'
+    - "`sovrium import fetch notion:<databaseId> --out .sovrium-imports/notion` (the id in the database's link) downloads its data sources, their properties and their rows"
+    - "`sovrium import .sovrium-imports/notion --config app.yaml --prefix notion_` shows what would change (the prefix keeps a database named Projects apart from this app's own projects table); add `--write --apply --pages` to add the tables, load the rows and write a page per table"
+    - 'Pages: export the workspace from Notion as HTML with sub-pages, then `sovrium import <export>.zip --config app.yaml --write` writes each page as a new page'
+    - 'Or start from nothing: `sovrium init <dir> --from notion:<databaseId>` scaffolds this app without its demo and runs the database steps above'
+  notes: |
+    Databases and pages come in separately: a database through the API (properties, relations,
+    people, files, the formulas and rollups that translate), its page content and the wiki from
+    the export ZIP. Views, buttons and automations are reported, not imported: rebuild the
+    views as pages, as this app does. Formulas and rollups with no counterpart keep their last
+    values, and a mention in a page keeps its text and is listed for you to link. A database
+    named like one of this app's tables (Projects, Tasks, Meeting notes) is imported under a
+    prefix, so `sovrium init --from` refuses it for now: use the steps above with `--prefix`.

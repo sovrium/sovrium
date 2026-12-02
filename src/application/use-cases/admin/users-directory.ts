@@ -35,9 +35,11 @@ import {
 import { UsersOverviewRepository } from '@/application/ports/repositories/tables/users-overview-repository'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import {
+  ADMIN_DIRECTORY_SORT_FIELDS,
   adminUsersDirectoryResponseSchema,
   type AdminUsersDirectoryResponse,
 } from '@/domain/models/api/admin/users'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
@@ -54,16 +56,6 @@ import type { ConsoleLabels } from '@/application/use-cases/admin/operator-langu
  */
 const DEFAULT_DIRECTORY_ROLE = 'member'
 
-/**
- * Project one raw `auth.user` row into a secret-free directory row: keep
- * `id` / `email` verbatim, coalesce a null `name` to the empty string, coalesce
- * a null / empty `role` to the app default, and coerce the nullable `banned`
- * flag to a strict boolean.
- *
- * `name` is coalesced rather than omitted so "this account has no name" stays
- * distinguishable from "this build does not send names" — an absent key would
- * make the two identical to every reader of the response.
- */
 /** Without a reader's labels, both read the name made readable. */
 const READABLE_LABELS: ConsoleLabels = {
   role: readableName,
@@ -94,13 +86,24 @@ const selfOf = (
     ? { self: true, ...(reader.selfLabel !== undefined ? { selfLabel: reader.selfLabel } : {}) }
     : { self: false }
 
+/**
+ * Project one raw `auth.user` row into a secret-free directory row: keep
+ * `id` / `email` verbatim, coalesce a null `name` to the empty string, coalesce
+ * a null / empty `role` to the app default, and coerce the nullable `banned`
+ * flag to a strict boolean.
+ *
+ * `name` is coalesced rather than omitted so "this account has no name" stays
+ * distinguishable from "this build does not send names" — an absent key would
+ * make the two identical to every reader of the response.
+ */
 const projectRow = (
   row: DirectoryUserRow,
   labels: ConsoleLabels,
   reader: DirectoryReader
 ): Readonly<ProjectedRow> => ({
   id: row.id,
-  email: row.email,
+  // An account without an address (a guest's, one made by phone) reads null.
+  email: readableAddress(row.email),
   name: typeof row.name === 'string' ? row.name : '',
   ...roleOf(row, labels),
   ...selfOf(row.id, reader),
@@ -210,8 +213,9 @@ const compareOn = (
   field: DirectorySortField
 ): number => {
   if (field === 'banned') return Number(a.banned) - Number(b.banned)
-  const left = a[field]
-  const right = b[field]
+  // An account without an address sorts as an empty one, first.
+  const left = a[field] ?? ''
+  const right = b[field] ?? ''
   return left < right ? -1 : left > right ? 1 : 0
 }
 
@@ -373,6 +377,8 @@ export const buildUsersDirectory = (
       // search", which would put the grid back to filtering in memory over the
       // columns it renders — dropping every row matched on `name`.
       appliedQuery: input.q ?? null,
+      // The keys this endpoint orders by: a grid offers a sort on these columns only.
+      sortKeys: ADMIN_DIRECTORY_SORT_FIELDS,
     } satisfies AdminUsersDirectoryResponse
 
     const parsed = decodeSafe(adminUsersDirectoryResponseSchema)(body)

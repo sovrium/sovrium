@@ -1,0 +1,7 @@
+# Your account (two-step sign-in, API keys), at the foot of the sidebar and of
+# the phone's menu drawer, beside Sign out.
+type: link
+props:
+  href: /admin/account
+  className: flex h-8 w-full items-center rounded-md px-2 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground
+content: Your account

@@ -122,9 +122,20 @@ export const computeNativeSelectOptionClasses = (): string => 'bg-[Canvas] text-
 export const computeSelectGroupLabelClasses = (): string =>
   'px-1.5 py-1 text-xs text-muted-foreground'
 
-/** The clear control of a `clearable` select, drawn over the trigger's end before its chevron. */
+/** The row holding a select's trigger and, once it holds a value, its clear control. */
+export const computeSelectClearHostClasses = (): string => 'flex items-center'
+
+/** Room the trigger reserves at its end while the clear control is drawn there. */
+export const computeSelectTriggerClearRoomClasses = (): string => 'pr-8'
+
+/**
+ * The clear control of a select that can be emptied, drawn after the chevron
+ * (as shadcn/ui's `ComboboxClear` follows its trigger): it follows the trigger
+ * in the row and is pulled back into the room the trigger reserves, so it
+ * tracks the trigger's own end, whatever the width of the box around it.
+ */
 export const computeSelectClearClasses = (): string =>
-  'absolute top-1/2 right-8 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5'
+  'relative -ml-7 inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5'
 
 /** shadcn/ui `ComboboxChips`: the field holding the chosen chips and the text input. */
 export const computeComboboxChipsClasses = (): string =>

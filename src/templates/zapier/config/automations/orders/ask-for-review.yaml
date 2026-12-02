@@ -1,0 +1,63 @@
+# Two days after an order ships, at 10:00 Paris time, ask its buyer how it
+# went.
+#
+# A record trigger names a transition: the status is now Shipped and was not
+# before, so editing a shipped order's notes starts nothing. Three date steps
+# work out "two days from now, at 10:00", and the wait holds the run until
+# that instant, so the email lands in the morning rather than at the hour the
+# parcel left. A wait longer than a minute parks the run: it reads "Waiting"
+# in Run history, holds no slot, and a sweep picks it up when the time comes,
+# even after a restart.
+name: ask-for-review
+label: Order shipped → ask for a review
+description: Two days after an order is Shipped, email its buyer to ask how it went.
+enabled: true
+trigger:
+  type: record
+  table: orders
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.status}}'
+        operator: equals
+        value: Shipped
+      - field: '{{trigger.data.previousRecord.status}}'
+        operator: notEquals
+        value: Shipped
+actions:
+  - name: inTwoDays
+    type: date
+    operator: add
+    props:
+      input: '{{now}}'
+      days: 2
+  - name: thatMorning
+    type: date
+    operator: startOf
+    props:
+      input: '{{inTwoDays.instant}}'
+      unit: day
+      timezone: Europe/Paris
+  - name: atTen
+    type: date
+    operator: add
+    props:
+      input: '{{thatMorning.instant}}'
+      hours: 10
+  - name: waitUntilThen
+    type: delay
+    operator: wait
+    props:
+      until: '{{atTen.instant}}'
+  - name: askBuyer
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.record.customer_email}}'
+      subject: 'How was your order {{trigger.data.record.order_ref}}?'
+      body: |
+        <p>Your order {{trigger.data.record.order_ref}} left us two days ago. If
+        anything was missing or damaged, reply to this email and we will put it
+        right.</p>
+        <p>Birch &amp; Co</p>

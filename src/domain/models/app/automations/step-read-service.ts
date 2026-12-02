@@ -130,6 +130,8 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'ai/generate',
   'ai/classify',
   'ai/extract',
+  // Field names, languages, counts and reasons from the settings: no stored text comes back.
+  'ai/translate',
   'analytics/track',
   'approval/request',
   // A signing request's id and status: never a link, an address or a field value.
@@ -172,6 +174,11 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'data/split',
   'data/compare',
   'data/lookup',
+  'data/parseXml',
+  'data/buildXml',
+  'data/parseCsv',
+  'data/splitOut',
+  'data/lineItems',
   'date/format',
   'date/parse',
   'date/add',
@@ -191,6 +198,7 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'document/convert',
   'email/send',
   'email/suppress',
+  'email/unsuppress',
   'email/stats',
   'file/upload',
   'file/generateCsv',
@@ -202,16 +210,36 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'file/extractAudio',
   'filter/continue',
   'flow/stop',
+  // A jump reads earlier outputs through its condition only: its output is a count.
+  'flow/goto',
+  // A commit keeps the run's earlier record writes: it reads no data.
+  'flow/commit',
   'http/request',
   'http/get',
   'http/post',
   'http/put',
   'http/patch',
   'http/delete',
+  // The web, through the operator's search service or a page's or feed's address: never this app's data.
+  'http/search',
+  'http/readPage',
+  'http/readFeed',
+  // A text message to numbers the step names: it reads no data of this app.
+  'notification/sms',
+  // A partner's file server: a file an earlier step made, or the server's own files.
+  'transfer/upload',
+  'transfer/download',
+  'transfer/list',
+  'transfer/rename',
+  'transfer/delete',
+  // A command on the team's own host: what the host's program printed, never this app's data.
+  'ssh/command',
   // The supervised app's unit state, a release written, a probe: never this app's data.
   'instance/status',
   // Byte counts of the supervised app's database and files: numbers, never its data.
   'instance/usage',
+  // Numbers about the machine: room on three filesystems, memory and CPUs; never any app's data.
+  'instance/hostResources',
   'instance/start',
   'instance/stop',
   'instance/restart',
@@ -330,14 +358,14 @@ const branchActions = <A extends object = StepAction>(action: A): ReadonlyArray<
 export const flattenActions = <A extends object = StepAction>(
   actions: ReadonlyArray<A>
 ): ReadonlyArray<A> =>
-  actions.flatMap((action) => [
-    action,
-    ...flattenActions([
-      ...asActions<A>((action as { readonly actions?: unknown }).actions),
-      ...asActions<A>(propsOf(action)['actions']),
-      ...branchActions(action),
-    ]),
-  ])
+  actions.flatMap((action) => [action, ...flattenActions(childActions(action))])
+
+/** The actions one action holds directly: its own, its loop body's, and each branch's. */
+export const childActions = <A extends object = StepAction>(action: A): ReadonlyArray<A> => [
+  ...asActions<A>((action as { readonly actions?: unknown }).actions),
+  ...asActions<A>(propsOf(action)['actions']),
+  ...branchActions(action),
+]
 
 /**
  * The records a record step's output holds — each as its fields and its id —
@@ -443,6 +471,7 @@ const BY_KEY: ReadonlyMap<string, Classifier> = new Map<string, Classifier>([
   ['automation/call', (walk, action) => callRead(walk, action)],
   ['comment/list', (walk, action) => commentThreadRead(walk, action)],
   ['loop/each', (walk, action) => nestedRead(walk, asActions(action.props?.['actions']))],
+  ['loop/repeat', (walk, action) => nestedRead(walk, asActions(action.props?.['actions']))],
   ['path/branch', (walk, action) => nestedRead(walk, branchActions(action))],
 ])
 

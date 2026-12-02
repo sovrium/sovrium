@@ -13,6 +13,7 @@
  */
 
 import { authClient } from '../runtime/auth-client'
+import { resumingAuthorize } from './authorize-request'
 import { pageQueryParam } from './page-query-param'
 import { afterSignIn } from './sign-in-in-flight'
 
@@ -37,7 +38,12 @@ export async function postAccount(
 ): Promise<AccountOutcome> {
   // A code typed while the page's password step is still answering waits for it.
   await afterSignIn()
-  const result = await authClient.$fetch(path, { method: 'POST', body: { ...body } })
+  const send = (extra: Readonly<Record<string, unknown>>) =>
+    authClient.$fetch(path, { method: 'POST', body: { ...body, ...extra } })
+  // A code finishing a sign-in an authorize request started sends the request back, to continue it.
+  const result = await (Object.values(VERIFY_PATHS).includes(path)
+    ? resumingAuthorize(send)
+    : send({}))
   if (result.error) {
     const { message, code } = result.error as {
       readonly message?: unknown

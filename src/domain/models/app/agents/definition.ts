@@ -13,8 +13,9 @@ import { singleLineDescription } from '@/domain/models/app/description'
  *
  * Each agent has a unique kebab-case name, operates under an auth role,
  * and is driven by a system prompt with optional behavioral instructions.
- * Model parameters (model, temperature, maxTokens) can override global
- * AI environment variables on a per-agent basis.
+ * Its `temperature` and `maxTokens` can override the global AI environment
+ * variables on a per-agent basis; the model is always the operator's
+ * `AI_MODEL`, for the provider `AI_PROVIDER` selects.
  *
  * Requires `auth` to be configured in the app schema and `AI_PROVIDER` env var to be set.
  */
@@ -72,18 +73,6 @@ export const AgentDefinitionSchema = Schema.Struct({
       description: 'Auth role this agent operates as (must exist in auth.roles)',
     }),
     Schema.check(Schema.isMinLength(1))
-  ),
-
-  /** LLM model override for this agent (defaults to AI_MODEL env var) */
-  model: Schema.optional(
-    Schema.String.pipe(
-      Schema.annotate({
-        defaultNote: 'the AI_MODEL environment variable',
-        description: 'LLM model override for this agent (defaults to AI_MODEL env var)',
-        examples: ['claude-sonnet-4-5', 'gpt-4o-mini'],
-      }),
-      Schema.check(Schema.isMinLength(1))
-    )
   ),
 
   /** Temperature override (0-1 inclusive, defaults to AI_TEMPERATURE env var) */

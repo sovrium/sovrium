@@ -21,11 +21,13 @@
  * The record a payload carries is the record as the records API reads it —
  * `{ id, ...fields, createdAt, updatedAt }` — for a create, an update and a
  * restore, and the row as it stood for a delete; an update's previous values
- * are the row as it stood. Ids and relationship values read as strings. A
+ * are the row as it stood, its rich text cleaned as a read serves it. Ids and
+ * relationship values read as strings. A
  * field no role or group may read is left out of all of them.
  */
 
 import { Effect } from 'effect'
+import { asRefinementRequester } from '@/application/ports/contracts/refinement-requester'
 import {
   RecordWebhookDispatcher,
   RecordWebhookReceipt,
@@ -34,15 +36,24 @@ import {
   type PlannedDelivery,
   type RecordWebhookEvent,
 } from '@/application/ports/services/record-webhook-dispatcher'
+import { incomingOne, withRefinementMarks } from '@/application/use-cases/ai/refinement-marks'
 import { serializeDriverRow } from '@/domain/models/app/tables/driver-value-service'
 import { withoutFieldsReadByNoOne } from '@/domain/models/app/tables/field-read-filter-service'
 import { isUserReferenceFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
+import {
+  sheetSummariesOfRow,
+  withSheetsAsSummaries,
+} from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
+import { sheetFieldKeysOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import {
   relationshipFieldNames,
   withStringRecordId,
   withStringRelationshipValues,
 } from '@/domain/models/app/tables/record-id-service'
-import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
+import {
+  cleanStoredRichTextRow,
+  transformRecord,
+} from '@/domain/models/app/tables/record-transformer-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { customizeWebhookData, type Webhook } from '@/domain/models/app/tables/webhooks'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
@@ -105,15 +116,28 @@ const recordsOf = (
   readonly record: Readonly<Record<string, unknown>>
   readonly previousRecord: Readonly<Record<string, unknown>> | undefined
 } => {
+  // The row as it stood carries its rich text cleaned, as a read serves it.
   const asStored = (row: Row): Readonly<Record<string, unknown>> =>
-    withStringIds(table, serializeDriverRow(row, { app, tableName: table.name }))
-  const previousRecord = change.previous === undefined ? undefined : asStored(change.previous)
+    withStringIds(
+      table,
+      serializeDriverRow(cleanStoredRichTextRow(row, { app, tableName: table.name }), {
+        app,
+        tableName: table.name,
+      })
+    )
+  // A sheet leaves in a payload as its summary: never a cell, never the server's log of edits.
+  const sheets = sheetFieldKeysOf(table.fields)
+  const previousRecord =
+    change.previous === undefined
+      ? undefined
+      : withSheetsAsSummaries(asStored(change.previous), sheets)
   if (change.row === undefined) return { record: previousRecord ?? {}, previousRecord: undefined }
   const read = transformRecord(change.row, { app, tableName: table.name })
   return {
     record: withStringIds(table, {
       id: read.id,
       ...read.fields,
+      ...sheetSummariesOfRow(change.row, sheets),
       createdAt: read.createdAt,
       updatedAt: read.updatedAt,
     }),
@@ -214,3 +238,28 @@ export const deliverRecordWebhooks = (
           dispatcher.deliver({ app, deliveryIds, mode: chosen })
         )
       }).pipe(Effect.withSpan('tables.deliver-record-webhooks'))
+
+/**
+ * A single-record create or update, as its orchestration runs it: made for
+ * `requesterId`, marking in its own transaction the AI fields it hands a new
+ * first draft `pending`, the ones its caller wrote (`written.incoming`) `skipped` and
+ * the reviewed ones whose proposal it accepts (`accepted`) `refined`, and
+ * recording the deliveries it owes.
+ */
+export const asRecordWrite =
+  (
+    app: App,
+    tableName: string,
+    requesterId: string | undefined,
+    written: {
+      readonly incoming: Readonly<Record<string, unknown>>
+      readonly accepted?: ReadonlySet<string>
+    }
+  ) =>
+  <A, E, R>(write: Effect.Effect<A, E, R>) => {
+    const accepted = written.accepted ?? new Set<string>()
+    return asRefinementRequester(requesterId)(write).pipe(
+      withRefinementMarks(app, tableName, incomingOne(written.incoming), () => accepted),
+      withRecordWebhooks(app, tableName)
+    )
+  }

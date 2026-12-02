@@ -183,6 +183,7 @@ function PageFailureReport({ strings }: { readonly strings: ReportStrings }): Re
       <button
         type="button"
         data-slot="button"
+        data-size="sm"
         className={REPORT_LINK_OUTLINE_CLASS}
         onClick={() => window.location.reload()}
       >

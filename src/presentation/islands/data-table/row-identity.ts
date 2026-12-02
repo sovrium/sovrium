@@ -28,12 +28,16 @@ export const rowIdOf = (row: DataTableRow): string => String(row.original.id ?? 
  * The ids of the rows drawn beside `row` — every record row of its grid, in
  * screen order, across the grid's groups (a grouped grid draws one body per
  * group; its group header rows carry no record), so after the grid's own sort,
- * filter, grouping and paging. `[]` without an element.
+ * filter, grouping and paging. A grid read as items (`phoneLayout: rows`) is a
+ * list: its items stand for the rows, and the open record drawn between two of
+ * them carries no id. `[]` without an element.
  */
 export const siblingRowIds = (row: Element | undefined): readonly string[] =>
   Array.from(
-    row?.closest('table')?.querySelectorAll(':scope > tbody > tr[data-row-id]') ?? [],
-    (tr) => tr.getAttribute('data-row-id') ?? ''
+    row
+      ?.closest('table, ul')
+      ?.querySelectorAll(':scope > tbody > tr[data-row-id], :scope > li[data-row-id]') ?? [],
+    (item) => item.getAttribute('data-row-id') ?? ''
   ).filter((id) => id !== '')
 
 /**

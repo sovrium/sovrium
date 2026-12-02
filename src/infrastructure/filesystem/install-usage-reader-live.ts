@@ -11,7 +11,6 @@ import { Effect, Layer } from 'effect'
 import {
   InstallUsageReader,
   UsageReadError,
-  type CatalogueStore,
 } from '@/application/ports/services/install-usage-reader'
 import { isMissing, withReadOnlySqlite, withShortLivedPostgres } from './install-store-clients'
 
@@ -59,19 +58,20 @@ export const treeSize = async (
   }, Promise.resolve(0))
 }
 
-/** The provider value the storage catalogue records for each store. */
-const CATALOGUE_PROVIDER: Readonly<Record<CatalogueStore, string>> = {
-  s3: 's3',
-  database: 'bytea',
-}
+/**
+ * Every stored file the catalogue records, whatever store its record names; a
+ * claim (an upload still in flight) is not one. The prefix is the catalogue's
+ * claim marker (`catalog-claim.ts`).
+ */
+const NOT_A_CLAIM = "storage_provider NOT LIKE 'claim:%'"
 
-const sqliteCatalogueBytes = (path: string, provider: string): number =>
+const sqliteCatalogueBytes = (path: string): number =>
   withReadOnlySqlite(path, (database) => {
     const row = database
-      .query<{ readonly n: number | null }, [string]>(
-        'SELECT sum(size) AS n FROM system_file_storage_metadata WHERE storage_provider = ?'
+      .query<{ readonly n: number | null }, []>(
+        `SELECT sum(size) AS n FROM system_file_storage_metadata WHERE ${NOT_A_CLAIM}`
       )
-      .get(provider)
+      .get()
     return Number(row?.n ?? 0)
   })
 
@@ -82,16 +82,12 @@ const sqliteCatalogueBytes = (path: string, provider: string): number =>
  */
 const postgresOptions = (signal: AbortSignal) => ({ connectionTimeout: 10, signal })
 
-const postgresCatalogueBytes = (
-  url: string,
-  provider: string,
-  signal: AbortSignal
-): Promise<number> =>
+const postgresCatalogueBytes = (url: string, signal: AbortSignal): Promise<number> =>
   withShortLivedPostgres(
     url,
     async (sql) => {
       const rows: readonly { readonly n: string | number | null }[] =
-        await sql`SELECT sum(size)::bigint AS n FROM system.file_storage_metadata WHERE storage_provider = ${provider}`
+        await sql`SELECT sum(size)::bigint AS n FROM system.file_storage_metadata WHERE storage_provider NOT LIKE 'claim:%'`
       return Number(rows[0]?.n ?? 0)
     },
     postgresOptions(signal)
@@ -122,13 +118,13 @@ export const InstallUsageReaderLive = Layer.succeed(
       attempt('the database could not be reached to measure its size', (signal) =>
         postgresDatabaseSize(url, signal)
       ),
-    catalogueBytes: (database, store) =>
+    catalogueBytes: (database) =>
       database.dialect === 'sqlite'
         ? attempt('the storage catalogue could not be read from the database', async () =>
-            sqliteCatalogueBytes(database.path, CATALOGUE_PROVIDER[store])
+            sqliteCatalogueBytes(database.path)
           )
         : attempt('the database could not be reached to read the storage catalogue', (signal) =>
-            postgresCatalogueBytes(database.url, CATALOGUE_PROVIDER[store], signal)
+            postgresCatalogueBytes(database.url, signal)
           ),
   })
 )

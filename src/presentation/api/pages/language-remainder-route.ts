@@ -11,8 +11,9 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { requestedPath } from '@/domain/kernel/url/requested-path'
 import { validateLanguageSubdirectory } from '@/domain/models/app/languages/language-detection'
 import { isPublicPage } from '@/domain/models/app/pages/is-public'
-import { renderWithCache, type PageRequestContext } from './page-render-pipeline'
+import { renderInLanguage, routingAppFor } from './page-language-request'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
+import type { PageRequestContext } from './page-render-pipeline'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
 /**
@@ -41,11 +42,12 @@ export async function answerLanguageRemainder(
   const remainder = c.req.path.replace(`/${urlLanguage}`, '') || '/'
   const served =
     validateLanguageSubdirectory(app, remainder) === undefined
-      ? await renderWithCache(config, remainder, { ...request, detectedLanguage: urlLanguage }, c)
+      ? await renderInLanguage(config, remainder, { ...request, detectedLanguage: urlLanguage }, c)
       : undefined
   if (served !== undefined) return served
   const codes = app.languages?.supported.map((language) => language.code) ?? []
-  const twin = translatedSlugTarget(app.pages ?? [], c.req.path, codes)
+  // A draft address is neither the source nor the target of the slug redirect.
+  const twin = translatedSlugTarget(routingAppFor(config).pages ?? [], c.req.path, codes)
   // The target is the page's own address from config, but its dynamic values
   // come from the request: the canonical same-origin check stands at the sink.
   const target =

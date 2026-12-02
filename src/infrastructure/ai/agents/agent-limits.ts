@@ -17,18 +17,16 @@
  *  - {@link checkActionRateLimit}  — sliding-window action counter.
  *  - {@link acquireConcurrencySlot}/{@link releaseConcurrencySlot}
  *                                    — in-flight task counter.
- *  - {@link isTokenBudgetExhausted} — per-day token budget gate.
- *  - {@link recordTokenUsage}/{@link getAgentUsage}
- *                                    — daily token accounting that resets at
- *                                      midnight UTC.
  *
- * State is process-local — suitable for the single-process E2E topology.
- * Only the action counter is a sliding window, and it composes the shared
- * `createSlidingWindowLimiter()` primitive, exactly like `agent-rate-limit.ts`
- * and `webhook-rate-limit.ts`. The other two stay bespoke because they are not
- * windows at all: concurrency is a semaphore over an integer, and the token
- * budget is an accumulator that resets on a UTC calendar boundary rather than
- * rolling. Expressing either as a sliding window would misdescribe it.
+ * Both are process-local by nature: a minute window and work in flight end
+ * with the process. The daily token budget (`maxTokensPerDay`) is NOT counted
+ * here: it is stored in `system.ai_agent_daily_usage`, so a restart and a
+ * second process on the same database read the same figure
+ * (`agent-daily-budget.ts`, `AgentGuardLive`).
+ *
+ * The action counter composes the shared `createSlidingWindowLimiter()`
+ * primitive, exactly like `agent-rate-limit.ts` and `webhook-rate-limit.ts`;
+ * concurrency stays bespoke, being a semaphore over an integer, not a window.
  */
 
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
@@ -78,69 +76,3 @@ export const releaseConcurrencySlot = (agentName: string): void => {
   const inFlight = concurrentTasks.get(agentName) ?? 0
   concurrentTasks.set(agentName, Math.max(0, inFlight - 1))
 }
-
-// ── Daily token accounting (maxTokensPerDay) ────────────────────────────────
-
-interface DailyTokenUsage {
-  /** UTC day key (YYYY-MM-DD) the counter belongs to. */
-  readonly day: string
-  /** Tokens consumed by the agent during {@link day}. */
-  readonly tokens: number
-}
-
-const tokenUsage = new Map<string, DailyTokenUsage>()
-
-/**
- * Conservative per-call token reservation. A call to the LLM is assumed to
- * cost at least this many tokens (prompt + completion). An agent whose
- * remaining daily budget cannot cover one reservation is considered
- * exhausted — this makes a very low `maxTokensPerDay` (e.g. 100) reject the
- * first action while a realistic budget (200k default) is unaffected.
- */
-const PER_CALL_TOKEN_RESERVATION = 1000
-
-/**
- * UTC day key (YYYY-MM-DD) for the current instant. Deliberately NOT the
- * operator timezone: `maxTokensPerDay` is documented to reset at midnight UTC.
- */
-const currentUtcDay = (): string => new Date().toISOString().slice(0, 10)
-
-/** Read the agent's token counter for the current UTC day (0 after reset). */
-const tokensUsedToday = (agentName: string): number => {
-  const entry = tokenUsage.get(agentName)
-  if (entry === undefined || entry.day !== currentUtcDay()) return 0
-  return entry.tokens
-}
-
-/**
- * Decide whether the agent's daily token budget cannot accommodate another
- * LLM round-trip. True once the remaining budget drops below one
- * {@link PER_CALL_TOKEN_RESERVATION}.
- */
-export const isTokenBudgetExhausted = (agentName: string, maxTokensPerDay: number): boolean =>
-  tokensUsedToday(agentName) + PER_CALL_TOKEN_RESERVATION > maxTokensPerDay
-
-/**
- * Record the token cost of a completed LLM round-trip against the agent's
- * daily counter, resetting the counter when the UTC day has rolled over.
- */
-export const recordTokenUsage = (agentName: string, tokens: number): void => {
-  const day = currentUtcDay()
-  const entry = tokenUsage.get(agentName)
-  const base = entry !== undefined && entry.day === day ? entry.tokens : 0
-  tokenUsage.set(agentName, { day, tokens: base + tokens })
-}
-
-/** Daily token usage snapshot for `GET /api/agents/:name/usage`. */
-export interface AgentUsage {
-  readonly tokensUsedToday: number
-  readonly maxTokensPerDay: number
-  readonly day: string
-}
-
-/** Return the agent's daily token usage snapshot. */
-export const getAgentUsage = (agentName: string, maxTokensPerDay: number): AgentUsage => ({
-  tokensUsedToday: tokensUsedToday(agentName),
-  maxTokensPerDay,
-  day: currentUtcDay(),
-})

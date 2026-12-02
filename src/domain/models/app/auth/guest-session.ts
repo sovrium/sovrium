@@ -39,6 +39,22 @@ export const GUEST_USER_ID = 'guest'
 export const SYSTEM_USER_ID = 'system'
 
 /**
+ * The account ids the engine keeps for itself, never a person's: its own
+ * actor's ({@link SYSTEM_USER_ID}) and the signed-out visitor's
+ * ({@link GUEST_USER_ID}). A session or an author carrying one is judged as
+ * that actor in many places, so no account may ever be stored under one.
+ */
+export const RESERVED_ACCOUNT_IDS: readonly string[] = [SYSTEM_USER_ID, GUEST_USER_ID]
+
+/**
+ * `true` when `id` is one the engine reserves ({@link RESERVED_ACCOUNT_IDS}):
+ * an exact match, so an id that merely contains or resembles one is not.
+ */
+export function isReservedAccountId(id: unknown): boolean {
+  return typeof id === 'string' && RESERVED_ACCOUNT_IDS.includes(id)
+}
+
+/**
  * `true` when a session userId is the guest sentinel (unauthenticated).
  */
 export function isGuestSession(userId: string | undefined): boolean {

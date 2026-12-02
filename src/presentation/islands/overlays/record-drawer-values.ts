@@ -12,8 +12,9 @@
  * stored value as text; five hold something else, and this module is the one
  * place that knows it:
  *
- *  - a multi-select and a multi-valued link hold their list JSON-encoded — the
- *    shape the form's checkbox group and record picker read — and send the list;
+ *  - a multi-select, a multi-valued link and a field holding several people
+ *    hold their list JSON-encoded — the shape the form's checkbox group, record
+ *    picker and the grid's people picker read — and send the list;
  *  - a duration holds `h:mm`, the way a person reads one, and sends seconds;
  *  - a JSON value holds its text, indented, and sends the parsed value — after
  *    {@link invalidJsonFields} has refused text that does not parse;
@@ -28,6 +29,7 @@ import {
   formatDurationValue,
   type DurationDisplayFormat,
 } from '@/domain/kernel/format/duration-format'
+import { sameIdSet } from '@/domain/kernel/matching/same-id-set'
 import { fieldWidgetOf, omitsEmptyValue } from '@/presentation/design/field-type-behavior'
 import { readLinkedIds } from '../parts/crud-form/record-picker-value'
 
@@ -116,12 +118,17 @@ export function toFormValue(value: unknown): string {
   if (Array.isArray(value) && value.length > 0 && value.every((entry) => storageKeyOf(entry))) {
     return JSON.stringify(value.map(storageKeyOf))
   }
-  return String(value)
+  // A file a form stored as its metadata (`{ name, url, … }`), never `[object Object]`.
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
-/** Whether an entry holds a LIST, sent as one: a multi-select or a multi-valued link. */
+/**
+ * Whether an entry holds a LIST, sent as one: a multi-select, a multi-valued
+ * link, or a field holding several people (their account ids).
+ */
 const holdsList = (entry: ValueEntry): boolean =>
-  entry.type === 'multi-select' || (entry.type === 'relationship' && entry.allowMultiple === true)
+  entry.type === 'multi-select' ||
+  ((entry.type === 'relationship' || entry.type === 'user') && entry.allowMultiple === true)
 
 /** The duration presets a person types; a decimal one still edits as `h:mm`. */
 const editedDurationFormat = (entry: ValueEntry): DurationDisplayFormat =>
@@ -158,16 +165,41 @@ export function toEntryFormValues(
 }
 
 /**
- * Whether a sheet still holds the record exactly as it loaded: every control
- * reads what the record's own copy reads, a missing control counting as empty.
- * Values are compared rather than change events counted, because a control
- * typed back to its loaded value is unchanged though it fired events on the way.
- * No `baseline` (a new record, or one not read yet) is never unchanged.
+ * Whether a control holds the same value as the record's own copy: a list
+ * (a multi-select, a multi-valued link, a field holding several people) by
+ * what it holds, whatever the order; anything else as its exact text. The one
+ * comparison both Save's "nothing changed" and the fields a save sends read
+ * (`record-drawer-changes.ts`), so the two cannot disagree.
  */
-export function holdsLoadedValues(values: Values, baseline: Values | undefined): boolean {
+export const sameHeldValue = (
+  entry: ValueEntry | undefined,
+  held: string,
+  loaded: string
+): boolean =>
+  entry !== undefined && holdsList(entry)
+    ? sameIdSet(readLinkedIds(held, true), readLinkedIds(loaded, true))
+    : held === loaded
+
+/**
+ * Whether a sheet still holds the record as it loaded: every control reads
+ * what the record's own copy reads ({@link sameHeldValue}), a missing control
+ * counting as empty. Values are compared rather than change events counted,
+ * because a control typed back to its loaded value is unchanged though it
+ * fired events on the way, and a person taken off and put back again leaves
+ * the list as it was. No `baseline` (a new record, or one not read yet) is
+ * never unchanged.
+ */
+export function holdsLoadedValues(
+  values: Values,
+  baseline: Values | undefined,
+  entries: ReadonlyArray<ValueEntry>
+): boolean {
   if (baseline === undefined) return false
+  const byName = new Map(entries.map((entry) => [entry.name, entry]))
   const names = new Set([...Object.keys(values), ...Object.keys(baseline)])
-  return [...names].every((name) => (values[name] ?? '') === (baseline[name] ?? ''))
+  return [...names].every((name) =>
+    sameHeldValue(byName.get(name), values[name] ?? '', baseline[name] ?? '')
+  )
 }
 
 /** Whether an entry is a single-valued link, which clears to `null`. */

@@ -6,6 +6,7 @@
  */
 
 import { and, eq, inArray, like } from 'drizzle-orm'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
   authUsersTable,
   authVerificationsTable,
@@ -51,25 +52,37 @@ export const buildInvitationIdentifier = (token: string): string =>
  * record. Encoding it here keeps the whole invitation in ONE row and needs no
  * migration against a vendored auth table.
  *
+ * `provisioned` records whether the invitation created the account (`true`) or
+ * found it already there (`false`): only an account the invitation created is
+ * the invitation's to erase. A row written before the fact was recorded has
+ * none, and reads `undefined`, which is a third answer, not `false`.
+ *
  * {@link encodeInvitationValue} and {@link decodeInvitationValue} are the only
  * two places that know this, so the storage choice stays swappable.
  */
-interface InvitationValueEnvelope {
+export interface InvitationValueEnvelope {
   readonly userId: string
   readonly invitedBy?: string | undefined
+  readonly provisioned?: boolean | undefined
 }
 
 /**
  * Encode the invitation payload for the `verification.value` column.
  *
- * Emits the BARE user id when there is no inviter to record, so the common row
- * stays byte-identical to what the flow wrote before and no reader anywhere has
- * to change to keep working.
+ * Every row an invitation writes now records `provisioned`, so it is always
+ * the envelope. The bare user id is still written for a payload with neither
+ * an inviter nor the fact: a row restored as it was read from an older one.
  */
-const encodeInvitationValue = (userId: string, invitedBy?: string | undefined): string =>
-  invitedBy === undefined || invitedBy.length === 0
-    ? userId
-    : JSON.stringify({ userId, invitedBy } satisfies InvitationValueEnvelope)
+export const encodeInvitationValue = (envelope: InvitationValueEnvelope): string => {
+  const { userId, invitedBy, provisioned } = envelope
+  const inviter = invitedBy === undefined || invitedBy.length === 0 ? undefined : invitedBy
+  if (inviter === undefined && provisioned === undefined) return userId
+  return JSON.stringify({
+    userId,
+    ...(inviter !== undefined && { invitedBy: inviter }),
+    ...(provisioned !== undefined && { provisioned }),
+  } satisfies InvitationValueEnvelope)
+}
 
 /**
  * Decode a `verification.value` payload back into the invitation envelope.
@@ -79,16 +92,18 @@ const encodeInvitationValue = (userId: string, invitedBy?: string | undefined): 
  * that happens to be malformed. A user id that cannot be parsed is strictly
  * worse than one without an inviter: it would orphan a live invitation.
  */
-const decodeInvitationValue = (value: string): InvitationValueEnvelope => {
+export const decodeInvitationValue = (value: string): InvitationValueEnvelope => {
   if (!value.startsWith('{')) return { userId: value }
   try {
-    const parsed = JSON.parse(value) as Partial<InvitationValueEnvelope>
+    const parsed = JSON.parse(value) as Partial<Record<keyof InvitationValueEnvelope, unknown>>
     if (typeof parsed.userId !== 'string' || parsed.userId.length === 0) {
       return { userId: value }
     }
     return {
       userId: parsed.userId,
       invitedBy: typeof parsed.invitedBy === 'string' ? parsed.invitedBy : undefined,
+      // Anything but a boolean says nothing: never read as `false`.
+      provisioned: typeof parsed.provisioned === 'boolean' ? parsed.provisioned : undefined,
     }
   } catch {
     return { userId: value }
@@ -99,7 +114,8 @@ const decodeInvitationValue = (value: string): InvitationValueEnvelope => {
  * Insert a new invitation token row into auth.verification.
  *
  * - identifier: `invitation:<token>` so we can find by token
- * - value:      the invited user's id, plus the inviter's id when known
+ * - value:      the invited user's id, plus the inviter's id when known and
+ *               whether the invitation created the account
  *               (see {@link InvitationValueEnvelope})
  */
 export async function insertInvitationToken(
@@ -110,13 +126,14 @@ export async function insertInvitationToken(
     readonly userId: string
     readonly expiresAt: Date
     readonly invitedBy?: string | undefined
+    readonly provisioned?: boolean | undefined
   }
 ): Promise<void> {
   const verifications = authVerificationsTable()
   await db.insert(verifications).values({
     id: params.id,
     identifier: buildInvitationIdentifier(params.token),
-    value: encodeInvitationValue(params.userId, params.invitedBy),
+    value: encodeInvitationValue(params),
     expiresAt: params.expiresAt,
   })
 }
@@ -174,7 +191,43 @@ export async function deleteInvitationToken(db: PortableDb, id: string): Promise
 }
 
 /**
- * Delete every pending invitation token issued for a given user.
+ * Every invitation row issued for a user, expired ones included, decoded.
+ *
+ * Matched in memory rather than with `eq(value, userId)`: `value` carries
+ * either a bare user id or the JSON envelope (see `encodeInvitationValue`), so
+ * an equality predicate would silently skip every enveloped row. The scan is
+ * bounded to the invitation rows by the identifier prefix, which the
+ * `verification_identifier_idx` index covers.
+ */
+const invitationsFor = async (
+  db: PortableDb,
+  userId: string
+): Promise<readonly { readonly id: string; readonly value: InvitationValueEnvelope }[]> => {
+  const verifications = authVerificationsTable()
+  const rows = await db
+    .select({ id: verifications.id, value: verifications.value })
+    .from(verifications)
+    .where(like(verifications.identifier, `${INVITATION_IDENTIFIER_PREFIX}%`))
+  return rows
+    .map((row) => ({ id: row.id, value: decodeInvitationValue(row.value) }))
+    .filter((row) => row.value.userId === userId)
+}
+
+/**
+ * Whether an invitation row names the user, expired or not: the mark of an
+ * account an invitation provisioned and that has not accepted it yet (an
+ * accepted invitation's row is consumed).
+ */
+export async function hasInvitationFor(db: PortableDb, userId: string): Promise<boolean> {
+  return (await invitationsFor(db, userId)).length > 0
+}
+
+/**
+ * Delete every pending invitation token issued for a given user, answering
+ * the fact a re-invitation carries forward, read before the rows go: `true`
+ * when one of them recorded that its invitation created the account, else
+ * `undefined` when one of them does not say (a row from an earlier version,
+ * whose unknown must not turn into `false`), else `false`.
  *
  * Used when re-issuing an invitation to the same email to ensure only one
  * token is ever live at a time.
@@ -182,25 +235,29 @@ export async function deleteInvitationToken(db: PortableDb, id: string): Promise
 export async function deletePendingInvitationsForUser(
   db: PortableDb,
   userId: string
-): Promise<void> {
+): Promise<boolean | undefined> {
+  const stale = await invitationsFor(db, userId)
+  if (stale.length === 0) return false
   const verifications = authVerificationsTable()
-  // Matched in memory rather than with `eq(value, userId)`: `value` now carries
-  // either a bare user id or the JSON envelope (see `encodeInvitationValue`), so
-  // an equality predicate would silently skip every enveloped row — leaving the
-  // stale grants this function exists to clear. The scan is bounded to the
-  // invitation rows by the identifier prefix, which the
-  // `verification_identifier_idx` index covers.
-  const rows = await db
-    .select({ id: verifications.id, value: verifications.value })
-    .from(verifications)
-    .where(like(verifications.identifier, `${INVITATION_IDENTIFIER_PREFIX}%`))
+  await db.delete(verifications).where(
+    inArray(
+      verifications.id,
+      stale.map((row) => row.id)
+    )
+  )
+  return carriedProvisioned(stale.map((row) => row.value))
+}
 
-  const staleIds = rows
-    .filter((row) => decodeInvitationValue(row.value).userId === userId)
-    .map((row) => row.id)
-  if (staleIds.length === 0) return
-
-  await db.delete(verifications).where(inArray(verifications.id, staleIds))
+/**
+ * The fact a re-invitation carries forward from the rows it replaces: `true`
+ * when one says its invitation created the account, `undefined` when one does
+ * not say, else `false`.
+ */
+export const carriedProvisioned = (
+  replaced: readonly InvitationValueEnvelope[]
+): boolean | undefined => {
+  if (replaced.some((value) => value.provisioned === true)) return true
+  return replaced.some((value) => value.provisioned === undefined) ? undefined : false
 }
 
 /**
@@ -267,7 +324,8 @@ export async function listPendingInvitations(
         userId: value.userId,
         email: invitee.email,
         role: invitee.role,
-        invitedBy: inviter?.email,
+        // An inviter without an address (one made by phone) is named by none.
+        invitedBy: readableAddress(inviter?.email) ?? undefined,
         expiresAt: row.expiresAt,
         createdAt: row.createdAt,
       },
@@ -306,10 +364,12 @@ export async function findInvitationById(
   const row = rows[0]
   if (!row) return undefined
 
+  const { userId, provisioned } = decodeInvitationValue(row.value)
   return {
     id: row.id,
     token: row.identifier.slice(INVITATION_IDENTIFIER_PREFIX.length),
-    userId: decodeInvitationValue(row.value).userId,
+    userId,
+    provisioned,
     expiresAt: row.expiresAt,
   }
 }

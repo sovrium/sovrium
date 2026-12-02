@@ -7,6 +7,7 @@
 
 import { Database as BunSqlite, type SQLQueryBindings } from 'bun:sqlite'
 import { applySqlitePragmas } from './sqlite-pragmas'
+import { prepareOneSqliteStatement } from './sqlite-statement-prepare'
 import type { TransactionLike } from './sql-execution'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
@@ -15,12 +16,6 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  *
  * Why this module exists
  * ----------------------
- * The dynamic-table DDL *generator* is already dialect-aware (Phase 5). The
- * DDL *executor* — `schema-initializer.ts` and the migration-audit helpers it
- * drives — was still PostgreSQL-only: it built transactions with bun:sql's
- * `new SQL(url)` + `db.begin(tx => …)` and ran raw SQL through the
- * `tx.unsafe()` method.
- *
  * The whole schema-migration layer below `executeMigrationSteps` is uniformly
  * written against the {@link TransactionLike} interface — a single
  * `unsafe(sql): Promise<readonly unknown[]>` method. So porting the executor
@@ -61,16 +56,11 @@ export const openSqliteDdlDatabase = (path: string): BunSqlite => {
 /**
  * Wrap a `bun:sqlite` database as a {@link TransactionLike}.
  *
- * `TransactionLike.unsafe(sql)` must execute one raw SQL statement and return
- * its rows. The schema-migration layer always passes a single statement per
- * call (`executeSQLStatements` iterates), so the adapter prepares and runs one
- * statement:
- *
- *   - For a row-returning statement (`SELECT`, or DML with `RETURNING`),
- *     `query(sql).all()` returns the rows.
- *   - For a plain DDL/DML statement, `query(sql).all()` returns `[]`.
- *   - A genuinely multi-statement string (rare — defensive only) is run via
- *     `exec()`, which returns no rows.
+ * `unsafe(sql)` runs ONE statement and returns its rows (`[]` for DDL and DML
+ * without `RETURNING`; `$1`, `$2`… bind in order). A text holding more than
+ * one statement is refused before anything runs, by the same prepare-and-
+ * prefix check as the single-statement executor; it never falls back to
+ * `exec`. An engine-written script goes through {@link execEngineScript}.
  *
  * One `bun:sqlite` handle serves every call, so an adapter created inside a
  * `BEGIN`/`COMMIT` block ({@link runSqliteSchemaTransaction}) runs every
@@ -78,23 +68,33 @@ export const openSqliteDdlDatabase = (path: string): BunSqlite => {
  */
 export const sqliteTransactionLike = (client: Readonly<BunSqlite>): TransactionLike => ({
   dialect: 'sqlite',
+  sqliteClient: client,
   unsafe: (sql: string, params?: readonly unknown[]): Promise<readonly unknown[]> => {
     try {
-      // query() compiles one statement: its rows, or []. `$1`, `$2`… bind in order.
-      const bindings = (params ?? []) as SQLQueryBindings[]
-      return Promise.resolve(client.query(sql).all(...bindings) as readonly unknown[])
-    } catch (error) {
-      // A multi-statement DDL string (never one with bound values) cannot be
-      // prepared by query(); exec() runs every statement but returns no rows.
-      const message = error instanceof Error ? error.message : String(error)
-      if (params === undefined && /statement|multiple|prepare/i.test(message)) {
-        client.exec(sql)
-        return Promise.resolve([])
+      const statement = prepareOneSqliteStatement(client, sql)
+      if (statement === undefined) {
+        return Promise.reject(new Error('one call runs one statement: this text holds several'))
       }
-      return Promise.reject(error instanceof Error ? error : new Error(message))
+      try {
+        return Promise.resolve(statement.all(...((params ?? []) as SQLQueryBindings[])))
+      } finally {
+        statement.finalize()
+      }
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
     }
   },
 })
+
+/**
+ * Run a script of several statements the ENGINE wrote, whole: engine-written
+ * text only, never configuration text, which goes through the single-statement
+ * executor. On PostgreSQL a text with no values runs every statement it holds.
+ */
+export const execEngineScript = async (tx: TransactionLike, script: string): Promise<void> => {
+  if (tx.sqliteClient === undefined) await tx.unsafe(script)
+  else tx.sqliteClient.exec(script)
+}
 
 /** A row of `PRAGMA foreign_key_check`: an orphaned child row and the parent it lost. */
 type ForeignKeyViolation = {

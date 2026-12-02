@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { lockedOnRecord } from '@/presentation/design/locks-verdict'
 import {
   computeTableCellCursorClasses,
   computeTableFillPreviewClasses,
@@ -19,9 +20,10 @@ import {
   trailingPinStyle,
   type FrozenOffsets,
 } from './frozen-columns'
+import { ProposalControlsSlot } from './proposal-controls-lazy'
 import { rowIdOf } from './row-identity'
-import type { CellMeta, DataRowContext } from './data-row-types'
 import type { AiFieldRefinementStatus } from '../runtime/ai-refinement-status'
+import type { CellMeta, DataRowContext } from './data-row-types'
 import type { CellRange } from './island/grid-cursor-model'
 import type { DataTableCell } from './island/table-features'
 import type { CSSProperties } from 'react'
@@ -60,9 +62,36 @@ function frozenPinStyle(
  */
 export const cellRefinementStatus = (
   cell: DataTableCell,
-  meta: CellMeta
-): AiFieldRefinementStatus | undefined =>
-  meta?.field === undefined ? undefined : readAiRefinementStatus(cell.row.original, meta.field)
+  meta: CellMeta,
+  ctx?: Pick<DataRowContext, 'fieldMeta' | 'tableName'>
+): AiFieldRefinementStatus | undefined => {
+  const field = meta?.field
+  if (field === undefined) return undefined
+  const status = readAiRefinementStatus(cell.row.original, field)
+  const review = proposalReviewOf(cell, field, ctx)
+  return status?.proposal === undefined || review === undefined ? status : { ...status, review }
+}
+
+/**
+ * Where a waiting proposal's Accept and Dismiss act, when the cell may offer
+ * them: the field is a reviewed one its reader may write on a record she may
+ * update (`fieldMeta.reviewable`, stamped on the server), and no lock holds
+ * the field on this record. The server still judges every request.
+ */
+const proposalReviewOf = (
+  cell: DataTableCell,
+  field: string,
+  ctx: Pick<DataRowContext, 'fieldMeta' | 'tableName'> | undefined
+): AiFieldRefinementStatus['review'] => {
+  const record = cell.row.original as Record<string, unknown>
+  const recordId = record['id'] as string | number | undefined
+  const meta = ctx?.fieldMeta?.[field]
+  if (ctx?.tableName === undefined || recordId === undefined || meta?.reviewable !== true) {
+    return undefined
+  }
+  if (lockedOnRecord(record, field) !== undefined) return undefined
+  return { table: ctx.tableName, recordId, field, type: meta.type, Controls: ProposalControlsSlot }
+}
 
 /**
  * R4: Enter / F2 open the editor from the keyboard, and must NOT also fire the

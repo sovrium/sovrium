@@ -13,7 +13,7 @@ import { BaseFieldSchema } from '../base-field'
  *
  * Stores date and optionally time values.
  * Supports custom date formats, timezone configuration, and time inclusion.
- * Can be marked as required, unique, or indexed for efficient date-based queries.
+ * Can be marked as required or unique for efficient date-based queries.
  *
  * @example
  * ```typescript
@@ -88,7 +88,8 @@ export const DateFieldSchema = BaseFieldSchema.pipe(
     ),
     default: Schema.optional(
       Schema.String.annotate({
-        description: 'Date a new record starts on, written the way the field is formatted.',
+        description:
+          "Date a new record starts on: an ISO date, or a date written in the field's `format` (or `dateFormat` preset), which is stored as the date it names. `now` and `today` (or `$now` and `$today`) are filled by the server when the record is written; a sheet leaves the field empty until then. Any other text is kept as written, and `sovrium validate` and the start warn of it.",
       })
     ),
   }),

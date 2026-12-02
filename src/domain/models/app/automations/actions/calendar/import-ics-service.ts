@@ -16,7 +16,8 @@
  */
 
 import { shiftDay, type IcsTime } from '@/domain/kernel/format/icalendar'
-import { dayInZone, type IcsReadEvent } from '@/domain/kernel/format/icalendar-reader'
+import { type IcsReadEvent } from '@/domain/kernel/format/icalendar-reader'
+import { dayInZone } from '@/domain/kernel/format/icalendar-zones'
 
 /** The event properties a `map` may name. */
 export const IMPORT_ICS_PROPERTIES = [

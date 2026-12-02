@@ -1,0 +1,203 @@
+title: 'Fieldnote Studios'
+tagline: |
+  Equipment loans in linked tables you host yourself: a loan board, a catalogue, an assistant.
+intro: |
+  Fieldnote Studios: the camera, lens, audio and lighting kit of a small production company, as
+  four linked tables on your own server. The crew borrow it: a grid and a drawer per table, a
+  catalogue of the kit, a loan board where an admin approves a request or marks a return while
+  the automations stamp the times and email the borrower, a "My loans" page per borrower, and an
+  assistant. Outside productions hire it: a public hire catalogue, an account they open
+  themselves, and a page of their own hires, where they read only what they asked for.
+audience: >-
+  A small team that lends equipment to its own people and hires it to others: the crew who
+  borrow cameras and microphones for a shoot, the productions that hire kit by the day, and the
+  equipment manager who approves the loans, chases the late returns and owns the import of the
+  old data.
+glance:
+  - '**Tables** (4): locations, crew, equipment, loans'
+  - |-
+    **Pages** (16): a routing page (`/`), the overview (`/overview`), my loans, a grid per
+    table, the equipment catalogue, the loan board, the late returns, request gear, the
+    assistant, sign-in, sign-up, the public hire catalogue (`/hire`) and a client's hires
+    (`/hire/mine`)
+  - |-
+    **Forms** (2): request-gear (the team asks for a loan) and request-hire (a client asks for
+    a hire), both writing into loans
+  - '**Agents** (1): kit-assistant, used by the Assistant page'
+  - |-
+    **Automations** (9): stamp-check-out and stamp-return (date a loan when its status moves),
+    loan-approved-email (emails the crew member and notifies the requester), kit-scanned (the
+    cage scanner's webhook), loan-to-chat (posts each loan change to the studio chat),
+    remind-late (admin only, a button on Late returns), loan-slip (a PDF), hire-checkout (a
+    payment link), nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Connections** (1): stripe (hire payment links)'
+  - '**Roles**: admin, member, client; one group, Camera team'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A saved
+  question about a table ("available now", "requests to approve") is a view in its
+  `config/tables/<table>.yaml`; a new way of looking at it is a page plus one line in
+  `config/pages/_shell.yaml`. What the in-app assistant may read and edit is set twice, in
+  `config/agents/kit-assistant.yaml` and in each table's `aiAccess`.
+whatsInside: |
+  An open alternative to Zite that runs on your own server: one binary, your records in your own
+  database (SQLite by default, PostgreSQL when you set `DATABASE_URL`), and every table, page,
+  automation and assistant a file you can read.
+
+  - **Overview** (`/overview`): what is out, what is late, the requests to approve and the value of the
+    kit, then the requests and the late returns themselves, each read from the tables on every
+    visit.
+  - **A grid per table**: row numbers, the first columns pinned, totals under the columns, a
+    Views switcher where each saved view answers one question (available now, requests to
+    approve, returned), search, a facet, a filter bar, CSV import and export.
+  - **A record opens in place**: every field, the records that link to it (an item's loans, a
+    crew member's loans) and its activity.
+  - **Availability that works itself out**: an item reads Available, Checked out, In repair or
+    Retired from its loans and its condition, so nobody types it.
+  - **A loan board**: drag a request to Out to approve it, a card to Returned when the item is
+    back; two automations write the times. Only an admin moves a loan's status.
+  - **My loans**: each borrower sees their own requests and what they hold, through a view the
+    server fills in with the signed-in account.
+  - **An assistant** at `/assistant`: it reads the four tables and requests or edits loans with
+    a crew member's rights; approving and deleting stay with an admin.
+  - **A request form** at `/forms/request-gear`: the item, who it is for, when it comes back.
+  - **Two audiences**: an admin adds each crew account; a production opens its own account
+    from `/sign-up` and becomes a client, who reads the hire catalogue and her own hires only.
+  - **Hires and loans in one place**: a hire is a loan with no crew member; the loan slip and
+    the payment link sit at the foot of its drawer.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree: no
+  application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates four accounts and the studio's kit, loans and hires,
+  dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Every account signs in with the password you chose:
+
+  - **marco.bellini@fieldnote.example**, admin: the equipment manager.
+  - **ana.ruiz@fieldnote.example**, member: a camera operator on the documentary team.
+  - **sol.haddad@fieldnote.example**, member: put him in the Camera team group from the
+    console's Users page, and he may edit the cameras' records.
+  - **jo@harbourfilms.example**, client: the producer at Harbour Films, which hires kit.
+
+  Then:
+
+  1. As Ana, open **Catalogue**, pick **Audio** in the facet, and open the field recorder: it
+     reads Available.
+  2. Open **Request gear**, ask for the field recorder for yourself, back in three days: the
+     request appears on **My loans**.
+  3. As Marco, open **Loan board** and drag Ana's request to **Out**: the loan gets its Out on
+     time, the request shows in Ana's bell, the crew member is emailed (once `SMTP_*` is set),
+     and the recorder reads Checked out in **All equipment**.
+  4. Open **Late returns**: two items are late. Press **Remind late returns** to mark them
+     reminded, or open one and set its status to Returned.
+  5. Sign out and open **/hire**, the public hire catalogue. Sign in as Jo: you land on **My
+     hires**, with Harbour Films' two hires and nothing of the crew's.
+
+  > The assistant and the hire listings need an AI provider (`AI_PROVIDER` + `AI_API_KEY`, or a
+  > local [Ollama](https://ollama.com) via `AI_BASE_URL`). Without one, deploy anyway: the rest
+  > of the app works and the Assistant page says what to set.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Inside the studio website**: `SOVRIUM_FRAME_ANCESTORS=https://www.your-studio.example`
+        lets that site show the public hire catalogue at `/hire` in a frame. The pages behind a
+        sign-in, such as the request form at `/forms/request-gear`, are never framed.
+      - **Encrypted answers**: what the crew type into the request form (the item, the date,
+        the note) is stored in your own database. Set `SOVRIUM_ENCRYPTION_KEY` (64 hex
+        characters, kept in your secret manager) and the stored credentials and sign-in secrets
+        are encrypted with your key rather than one the app generates on its disk.
+      - **Try an automation as someone else**: `sovrium automations test remind-late app.yaml
+        --input input.json --as marco.bellini@fieldnote.example` runs "Remind late returns" as
+        Marco, with his rights, and refuses it for a member; the run shows in the console's
+        Runs page.
+      - **The kit assistant's model**: `AI_MODEL` picks the model the kit assistant and the hire
+        listings use, such as a larger one for the assistant's answers; unset, the provider's
+        default. Each person may spend 20,000 tokens a month with the assistant, the admin
+        100,000 (`limits` in `config/agents/kit-assistant.yaml`).
+      - **Stored files**: the kit photos and the loan slips are kept in two buckets,
+        `item-photos` and `loan-slips`; an admin lists and removes them in the console's Files
+        page.
+      - **Your own AI on the records**: set `MCP_ENABLED=true`, mint an API key from your
+        account, and an MCP client (Claude, ChatGPT…) reads and edits the loans with your rights
+        at `/mcp`.
+env:
+  - name: 'CAGE_SCANNER_TOKEN'
+    section: 'Cage scanner'
+    description: |-
+      A random value of your choosing, set in the scanner's settings too. The scanner sends
+      it with each scan to /api/automations/kit-scanned/webhook; a scan without it is refused
+      with a 401. Unset, every scan is refused.
+    example: 'a-long-random-string-you-choose'
+  - name: 'STUDIO_CHAT_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      Your chat channel's incoming-webhook address. Every new loan and every change is posted
+      there. Unset, nothing leaves the server.
+    example: 'https://chat.example.com/hooks/loans'
+  - name: 'STRIPE_SECRET_KEY'
+    section: 'Payments'
+    description: |-
+      The payment provider's secret key, a secret kept here and never in the config, for the
+      admin's "Send payment link" action on a hire. The run log shows it as ***. Unset, the
+      action makes no payment page and says that payments are not set up.
+    example: 'your-payment-provider-secret-key'
+  - name: 'SSO_SAML_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) of the studio's identity provider. With it, the sign-in
+      page shows "Sign in with your studio account". Unset, no such button.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'PARTNER_SAML_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) of a production company's identity provider. With it, the
+      sign-in page shows "Sign in with your production's account", and its people open client
+      accounts. Unset, no such button.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the kit assistant and the hire listings use: ollama for a model on your own
+      machine, or a hosted one with its key. Unset, the app runs without AI.
+    example: 'ollama'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model the kit assistant uses. Unset, the provider's default.
+    example: 'llama3.1'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client read and edit the loans at /mcp, as the person whose API
+      key it sends.
+    example: 'true'
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, four accounts (admin, two members, a client) and Fieldnote Studios' equipment, crew, locations, loans and hires, dated relative to the day you seed"
+migrate:
+  tool: Zite
+  fetch: 'zite:<databaseId>'
+  tokenEnv: ZITE_TOKEN
+  steps:
+    - 'Create an API key in your developer settings and `export ZITE_TOKEN=…`. Keys there have full access, so the fetch only ever reads: the tables, their fields and their records'
+    - '`sovrium import fetch zite:<databaseId> --out .sovrium-imports/zite` writes a snapshot of the database'
+    - '`sovrium import .sovrium-imports/zite --config app.yaml` shows what would change'
+    - '`sovrium import .sovrium-imports/zite --config app.yaml --write --apply --pages` adds the tables, loads the records and writes a page per table'
+    - 'Or start from nothing: `sovrium init <dir> --from zite:<databaseId>` scaffolds this app without its demo and runs the fetch and the import'
+  notes: |
+    Every field type with a counterpart arrives, linked records, lookups and attachments included.
+    Formulas keep their last computed values, and the report quotes each expression. A field type
+    with no counterpart, such as the system source field, arrives as long text and is reported.
+    Apps and workflows are code in their own repository, not database content, so they are listed
+    as not importable: the pages, the automations and the roles of this app are what you get in
+    their place.

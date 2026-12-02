@@ -2,40 +2,34 @@
 
 > One role per user, arranged in a numeric hierarchy: the three built-ins, custom roles layered on top, and how the first admin comes to exist.
 
-Every authenticated user has exactly one role. Roles are ordered by a numeric level, and a table's permissions reference them to gate each operation.
+Every signed-in user has exactly one role. Roles are ordered by level, and each table's permissions name the roles allowed for each operation.
 
 ```yaml
 auth:
   strategies:
     - type: emailAndPassword
-  defaultRole: member
+  defaultRole: member # what a new account receives
   roles:
     - name: editor
       description: Can edit content
-      level: 30
+      level: 30 # between viewer (10) and member (40)
 ```
 
-## The three built-ins
+## The built-in roles
 
-They ship with every auth-enabled app, are always available, and **cannot be redefined**.
+Every app with auth has three roles you cannot redefine.
 
 | Role     | Level | Access                                                   |
 | -------- | ----- | -------------------------------------------------------- |
 | `admin`  | 80    | Full: users, roles, settings, and every table permission |
-| `member` | 40    | Standard access to application resources                 |
+| `member` | 40    | Standard access                                          |
 | `viewer` | 10    | Read-only                                                |
 
-Higher levels are more privileged. The level establishes the ordering permission resolution reads, and the one features comparing seniority use.
-
-## Admin-equivalent roles
-
-**An admin-equivalent role is the app's highest role, and the built-in admin.** The app's highest role is the highest-level custom role when its level is 80 or above, and `admin` itself otherwise. The built-in `admin` is always admin-equivalent, even in an app whose custom role outranks it. A `director` at level 90 adds a second admin-equivalent role, it does not demote `admin`. Every admin-only door reads this one definition, so the app's highest role opens each door the built-in `admin` opens: outranking a table's grants (and a bucket's, a view's, an agent's `trigger`), permanent delete and purge, webhook management, the bypass of row-level rules and field read grants, reading and moderating pending comments, the `user_access` routes, a connection's user roster, the knowledge rebuild, the analytics reads, revealing a form submission's body, the MCP internals, audit and config tools, a bucket's admin-only signing default, and running a manual automation that names no role or a cron automation on demand. The operator console at `/_admin` keeps its own access tier: a role it admits reads every console page, but each door above still asks for an admin-equivalent role. Every other role is exactly as restricted as its grants say.
+A role with no entry in a table's permissions has no access to that table. When a role and a group both grant something, the user gets both.
 
 ## Custom roles
 
-<!-- sovrium:options RoleDefinitionSchema -->
-
-`name` is required, lowercase, alphanumeric with hyphens, and must start with a letter. It must be unique, and must collide with neither a built-in role name nor a **group** name: roles and groups share one namespace.
+Declare a role with a name and a level. A higher level is more privileged.
 
 ```yaml
 auth:
@@ -44,57 +38,121 @@ auth:
       level: 30
     - name: moderator
       level: 50
-    - name: contributor
+    - name: accounting-read
+      label: Accounting (read only) # what the operator console shows
+      level: 15
+    - name: viewer
+      label: $t:roles.viewer # a built-in listed only to rename it
 ```
 
-A custom role slots anywhere along the built-in scale through its own level: 30 sits between viewer and member, 50 between member and admin.
+`description` and `label` are returned by `GET /api/admin/roles`, so the console can explain a role before granting it. Permissions always use `name`, so a label can change at any time.
 
-Validation refuses a duplicate name, a collision with a built-in role, and a collision with a group.
+:::details When a role is refused
 
-Give a role a `description` to say what it is for. `GET /api/admin/roles` returns it verbatim beside the role's name, so a console role picker can explain a role before an operator grants it. A role declared without one, and every built-in and admin-tier name, returns `description: null`.
+- A name must be lowercase letters, digits and hyphens, starting with a letter.
+- A duplicate name, a built-in name, or a group's name is refused. Roles and groups share one namespace.
+- A built-in listed with a `level`, a `dashboardTier` or `canInvite` is refused. List it with a `label` or a landing only.
+- A `defaultRole` that is not built-in or declared is refused at startup. `operator`, `admin-editor` and `admin-viewer` are never accepted.
 
-### What the console calls a role
+:::
 
-Give a role a `label` to choose the words the operator console shows for it: the users directory, the invite dialog, the Change role picker and the account page. The `name` stays what every permission, every write and every stored account uses, so a label can change at any time without moving anybody's access.
+## Admin-equivalent roles
+
+**The built-in `admin` and the app's highest role are admin-equivalent.** The highest role is the top custom role when its level is 80 or more. A `director` at level 90 is a second admin-equivalent role and does not demote `admin`.
+
+An admin-equivalent role opens every admin-only door. Every other role is exactly as restricted as its grants say.
+
+:::details Which doors ask for an admin-equivalent role
+
+- Outranking a table's grants (and a bucket's, a view's, an agent's `trigger`), and bypassing row-level rules and field read grants.
+- Permanent delete and purge, webhook management, the `user_access` routes, a connection's user roster, the knowledge rebuild and the analytics reads.
+- Reading and moderating pending comments, and revealing a form submission's body.
+- The MCP internals, audit and config tools, and a bucket's admin-only signing default.
+- Running a manual automation that names no role, or a cron automation on demand.
+- The operator console at `/_admin` has its own access tier. A role it admits reads every console page, but each door above still asks for an admin-equivalent role.
+
+:::
+
+## The first admin
+
+Signing up never makes anyone an admin: every sign-up receives `defaultRole`. Create the first admin with environment variables applied at boot, the admin-create CLI command, or the one-time bootstrap token printed at first start.
+
+An admin then creates users (even with sign-up off), invites, changes roles, impersonates for support, and bans.
+
+:::details What the admin surface refuses
+
+- A role change that would remove the last admin able to sign in.
+- Impersonating another admin.
+- Both admin-equivalent roles count as admins for these checks.
+
+:::
+
+## Values on the account
+
+`attributes` declares values each account may hold, such as a region. A row rule or a filter reads them as `$currentUser.attributes.<name>`.
 
 ```yaml
 auth:
-  roles:
-    - name: accounting-read
-      label: Accounting (read only)
-      level: 15
-    - name: viewer
-      label: $t:roles.viewer
+  attributes:
+    - name: region
+      type: single-select # or single-line-text, number, boolean
+      options: [north, south]
+tables:
+  - id: 1
+    name: tickets
+    fields:
+      - { id: 1, name: title, type: single-line-text }
+      - { id: 2, name: region, type: single-select, options: [north, south] }
+    permissions: { read: authenticated }
+    rowLevelPermissions:
+      read:
+        when: { field: region, operator: eq, value: $currentUser.attributes.region }
 ```
 
-The console shows a role by the first of:
+Only an admin sets them, with `POST /api/auth/admin/set-user-attributes` and `{ userId, attributes }`. `null` clears one. The person cannot set her own, and neither can a sign-on provider.
 
-1. its declared `label`. A `$t:` key is read from `languages.translations` in the operator's console language;
-2. for a role every app carries, the console's own words: "Admin", "Member", "Viewer", and "Admin (read-only)" for the read-only console tier `admin-viewer`;
-3. its name made readable, hyphens as spaces and the first letter capitalised: `accounting-read` reads "Accounting read".
+:::details When an attribute is refused or admits nothing
 
-A built-in role may be listed with nothing but a `label`, as above for `viewer`, to rename it in the console. Its level and its rights stay the engine's: a built-in listed with a `level`, a `dashboardTier` or `canInvite` is still refused. `GET /api/admin/roles` returns each role's `label` beside its `name`, and every account in `GET /api/admin/users` carries its `roleLabel` beside its `role`.
+- A value of the wrong type, outside the options, or for an undeclared attribute answers `400` naming it. Nothing changes.
+- Any other signed-in caller is answered `404`.
+- The session answer carries the values under `user.attributes`.
+- An account with no value is admitted to no row by a rule comparing with it, under `eq`, `neq`, `in` and `contains`.
+- `sovrium validate` refuses an attribute declared twice, a name that is not a lowercase identifier, a `single-select` without `options`, and a rule or filter naming an undeclared attribute.
+- A change applies on the next request and closes the account's realtime connections. It is logged as `user.attributes.changed`, naming the attributes, never the values. Export carries the values and erasure removes them.
 
-## The default role
+:::
 
-`defaultRole` is what a newly registered user receives. It defaults to `member`, and must name a built-in role or one defined in `roles`. Naming an undefined role fails validation at startup rather than assigning something arbitrary. That holds whether or not `roles` is present: with no roles declared, only `admin`, `member` and `viewer` are accepted. `operator`, `admin-editor` and `admin-viewer` are never accepted as a default.
+## Limiting where a role works from
 
-Setting it to `viewer` is a common pattern for an app where new users should be read-only until an admin promotes them.
+`networkAccess` lets some roles use some surfaces only from listed networks. `surfaces` takes `app` (pages and forms), `api` (the HTTP API and MCP) and `console`; leave it out for all three.
 
-## Where the first admin comes from
+```yaml
+auth:
+  networkAccess:
+    - roles: [admin] # leave out for every signed-in account
+      surfaces: [console, api]
+      allow: [203.0.113.0/24, 2001:db8:42::/48]
+```
 
-Once authentication is configured the admin surface is always mounted; there is no toggle. Registering does **not** make anyone an admin: every sign-up receives the default role. The first admin is created deliberately, by one of three routes: environment variables applied at boot, the admin-create CLI command, or the one-time bootstrap token printed at first start.
+From any other address, the account's session, API key or OAuth token is ignored. The request is answered as if it carried no credential, so a stolen credential reveals nothing.
 
-After that, an existing admin promotes others. An admin can create users even where self-registration is off, invite users with single-use tokens, assign and change roles, impersonate for support, and ban or unban.
+:::details How the network rules are applied
 
-Two refusals are built into that surface: a role change that would remove the last admin able to sign in is refused, and another admin cannot be impersonated.
+- Every rule naming the account's role and the surface applies. The address must fall in one of their `allow` lists.
+- Where the rules leave an address no surface at all, every sign-in method fails as it would for any other reason, and a warning is logged with the account and the address.
+- A realtime connection is checked when it opens. An approval email's decision link is checked for its approver, on `api`, and answers `404` from outside.
+- The client address is the connecting one, or the one a declared proxy wrote: `X-Forwarded-For` up to `TRUSTED_PROXY_HOPS`, or the header `TRUSTED_CLIENT_IP_HEADER` names. Set one of them behind a proxy.
+- `sovrium validate` refuses a bad address or range (host bits set, as in `203.0.113.7/24`, included), an empty list, an unknown surface and an undeclared role.
+- To keep the console on one network for everyone, set `SOVRIUM_CONSOLE_ALLOWED_NETWORKS`. It applies beside these rules.
+- A locked-out admin gets back in only by editing the config or the environment.
 
-Both admin-equivalent roles count as admins for these checks, so a top custom role at level 80 or above participates in admin gating alongside the built-in one.
+:::
 
-## Most permissive wins
+## Configuration
 
-When a user's permissions come from several sources (their role and their groups), the **union** of granted operations applies. A role granting read and a group granting update together grant both.
+<!-- sovrium:options RoleDefinitionSchema -->
 
-## A role does not grant access by itself
+## Related reading
 
-Roles are referenced by each table's permissions block. A role with no matching entry has no access to that table at all, which is the direction that fails safe.
+- **Groups**: membership that adds to a role.
+- **Post-Login Landing**: sending each role to its own page.

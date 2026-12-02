@@ -34,7 +34,11 @@
  *     a change made outside those doors. The sweep first asks whether each
  *     connection's session is still alive — one read per batch — and closes a
  *     dead one with the session-ended code; a living one goes on to its
- *     transport's `recheck`, which resolves the grant again. All connections
+ *     transport's `recheck`, which resolves the grant again. Only the
+ *     connections that bound a `recheck` (record subscriptions) are swept,
+ *     unless the app sets session limits (`auth.sessions`): then every open
+ *     connection is, the app connection and presence included, so a session
+ *     a timeout or a newer sign-in ended holds no stream. All connections
  *     share one {@link RecheckSweep.memo}, so a user holding several
  *     connections to one table costs one resolution per sweep.
  *
@@ -50,6 +54,7 @@
  */
 
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
+import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { logError } from '@/infrastructure/logging/logger'
 import { currentRealtimeHub } from './current-realtime-hub'
 import { runRecheckSweep, type SessionState } from './recheck-sweep'
@@ -128,6 +133,18 @@ export type ConnectionRegistration =
 /** Answers which of the given session ids are still alive; rejects when it cannot tell. */
 export type LiveSessionReader = (sessionIds: readonly string[]) => Promise<ReadonlySet<string>>
 
+/** What one re-check sweep judges. */
+export interface RecheckScope {
+  /**
+   * Judge the session of every open connection, not only of those that bound
+   * a `recheck`: set when the app sets session limits, which can end a
+   * session no request ends. Unset, a connection with no re-check of its own
+   * (presence, the app connection) is left to its own lifetime and the doors
+   * that close it.
+   */
+  readonly everyConnection?: boolean
+}
+
 /** One hub's live connections. */
 export interface ConnectionRegistry {
   /** See {@link registerConnection}. */
@@ -141,13 +158,14 @@ export interface ConnectionRegistry {
   /** See {@link closeSessionConnections}. */
   readonly closeSession: (sessionId: string) => number
   /**
-   * Re-check every connection that bound a `recheck`, closing those whose
-   * session ended or whose grant no longer matches. Returns how many were
+   * Re-check the open connections that bound a `recheck` (every open one
+   * under `scope.everyConnection`), closing those whose session ended, and
+   * those whose grant no longer matches. Returns how many were
    * closed. Runs in batches (`./recheck-sweep`), each costing one session read
    * plus the grant resolutions its living sessions need. A sweep
    * asked for while one is running does nothing and answers 0.
    */
-  readonly recheck: (readLiveSessions: LiveSessionReader) => Promise<number>
+  readonly recheck: (readLiveSessions: LiveSessionReader, scope?: RecheckScope) => Promise<number>
   /** `userId`'s live connections in `pool` (0 if none). */
   readonly count: (userId: string, pool?: ConnectionPool) => number
   /** Forget every connection — the hub's release. */
@@ -213,9 +231,11 @@ const recheckEntry = async (
   session: SessionState,
   sweep: RecheckSweep
 ): Promise<boolean> => {
+  if (session === 'dead') return closeEntry(entry, SESSION_ENDED)
+  // A connection with no re-check of its own (presence, the app connection)
+  // reaches here only under session limits, and is judged by its session alone.
   const recheck = entry.hooks?.recheck
   if (recheck === undefined) return false
-  if (session === 'dead') return closeEntry(entry, SESSION_ENDED)
   if (session === 'unknown') return closeEntry(entry, GRANT_CHANGED)
   const stillGranted = await recheck(sweep).catch((error: unknown) => {
     logError('[realtime] re-checking a connection grant failed; closing it', error, {
@@ -266,11 +286,27 @@ const registerIn = (
   }
 }
 
-/** One sweep over every connection of `index` that bound a `recheck`. */
-const sweepIndex = (index: ConnectionIndex, readLiveSessions: LiveSessionReader): Promise<number> =>
+/**
+ * One sweep over the open connections of `index` that bound a `recheck`, or
+ * over every open one under `scope.everyConnection`: each one's session is
+ * judged, and a connection that bound a `recheck` has its grant judged too. A
+ * signed-out visitor's connection holds no session, so the session limits
+ * leave it alone: only a `recheck` of its own sweeps it.
+ */
+const sweepIndex = (
+  index: ConnectionIndex,
+  readLiveSessions: LiveSessionReader,
+  scope: RecheckScope
+): Promise<number> =>
   runRecheckSweep(
     [...index.users.values()].flatMap((set) =>
-      [...set].filter((entry) => entry.hooks?.recheck !== undefined && !entry.closed)
+      [...set].filter(
+        (entry) =>
+          entry.hooks !== undefined &&
+          !entry.closed &&
+          ((scope.everyConnection === true && !isGuestSession(entry.userId)) ||
+            entry.hooks.recheck !== undefined)
+      )
     ),
     readLiveSessions,
     recheckEntry
@@ -284,11 +320,11 @@ export const makeConnectionRegistry = (): ConnectionRegistry => {
     register: (userId, sessionId, options = {}) => registerIn(index, userId, sessionId, options),
     closeUser: (userId, cause = GRANT_CHANGED) => closeAll(index.users.get(userId), cause),
     closeSession: (sessionId) => closeAll(index.sessions.get(sessionId), SESSION_ENDED),
-    recheck: async (readLiveSessions) => {
+    recheck: async (readLiveSessions, scope = {}) => {
       if (sweepState.inFlight) return 0
       sweepState.inFlight = true
       try {
-        return await sweepIndex(index, readLiveSessions)
+        return await sweepIndex(index, readLiveSessions, scope)
       } finally {
         sweepState.inFlight = false
       }

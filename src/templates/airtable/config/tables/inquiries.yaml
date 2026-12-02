@@ -1,0 +1,115 @@
+# What arrives through the public "Stock our bread" form (config/forms/
+# stockist.yaml): one record per business asking to become an account. A
+# member reads it, calls back, and links it to the company once it is on file.
+id: 6
+name: inquiries
+label: Inquiry
+labelPlural: Inquiries
+fields:
+  - id: 1
+    name: business
+    label: Business
+    type: single-line-text
+    required: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 3
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 4
+    name: city
+    label: City
+    type: single-line-text
+  - id: 5
+    name: message
+    label: Message
+    type: long-text
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - New
+      - Contacted
+      - Converted
+      - Declined
+    default: New
+  - id: 7
+    name: company
+    label: Company
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+  - id: 8
+    name: received
+    label: Received
+    type: created-at
+  - id: 9
+    name: sells_bread
+    label: Already sells bread
+    type: checkbox
+  - id: 10
+    name: supplier
+    label: Current supplier
+    type: single-line-text
+  # Set by the inquiry-reference automation, INQ followed by four digits.
+  - id: 11
+    name: reference
+    label: Reference
+    type: single-line-text
+  # One line on what the shop wants, written from its message by the AI model
+  # the operator sets (AI_PROVIDER). Until a model answers, the field holds a
+  # first draft taken from the message itself, marked as not yet refined.
+  - id: 12
+    name: summary
+    label: Summary
+    type: ai-summary
+    sourceFields: [message]
+    prompt: In one short sentence, say what this shop would like to stock and how often.
+    maxLength: 200
+  # Asked on the stockist form only of a shop that needs its bread brought.
+  - id: 13
+    name: needs_delivery
+    label: Needs delivery
+    type: checkbox
+    default: false
+  - id: 14
+    name: delivery_address
+    label: Delivery address
+    type: long-text
+  - id: 15
+    name: delivery_days
+    label: Delivery days
+    type: single-line-text
+
+views:
+  - id: new_inquiries
+    name: New
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: equals, value: New }
+    sorts:
+      - { field: received, direction: desc }
+  - id: all_inquiries
+    name: All inquiries
+    sorts:
+      - { field: received, direction: desc }
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+# The form writes a new inquiry for a visitor with no account; inside the app
+# only the team reads them, and only an admin deletes one.
+permissions:
+  read: [admin, member, editor, commenter, viewer]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin]

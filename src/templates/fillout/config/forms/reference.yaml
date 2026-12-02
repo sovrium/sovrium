@@ -1,0 +1,106 @@
+# The reference form. The hiring team sends its link to the referee the
+# candidate named, carrying the candidate: /forms/reference?candidate=12. The
+# candidate is a hidden field filled from that link, so the referee only
+# answers about the person, never picks them from a list they could browse.
+#
+# Treat it as a signal: the link is not a secret, and anyone holding it can
+# answer. The team reads each reference beside the candidate it names.
+#
+# One rule: the concern is asked only when the referee would not, or is not
+# sure they would, hire the candidate again.
+id: 2
+name: reference
+title: A reference for Harbor & Co
+description: Someone who worked with you named you as a referee. A few short questions about them; it takes two minutes.
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: reference_responses
+prefill:
+  candidate: $query.candidate
+  link_token: $query.token
+# A referee who sent a reference too fast may correct it for a week, from
+# the link on the thank-you page.
+editAfterSubmit:
+  window: 7d
+display:
+  submitLabel: Send the reference
+  logo:
+    src: /harbor-logo.svg
+    alt: Harbor & Co
+fields:
+  - kind: table-field
+    column: candidate
+    hidden: true
+  - kind: table-field
+    column: link_token
+    hidden: true
+  - kind: table-field
+    column: referee_name
+    label: What is your name?
+    required: true
+  - kind: table-field
+    column: referee_email
+    label: What is your email address?
+    required: true
+  - kind: table-field
+    column: relationship
+    label: How do you know the candidate?
+    required: true
+  - kind: table-field
+    column: known_for
+    label: For how long?
+  - kind: table-field
+    column: reliability
+    label: How reliable were they?
+    helpText: 1 is rarely on time, 5 is always there when needed.
+    required: true
+  - kind: table-field
+    column: recommend
+    label: How likely are you to recommend them to another café?
+    scale: { preset: nps }
+  - kind: table-field
+    column: ratings
+    label: How would you rate them?
+    matrix:
+      rows:
+        - { value: punctuality, label: Punctuality }
+        - { value: teamwork, label: Teamwork }
+        - { value: care, label: Care for guests }
+      columns:
+        - { value: poor, label: Poor }
+        - { value: fair, label: Fair }
+        - { value: good, label: Good }
+        - { value: excellent, label: Excellent }
+  - kind: table-field
+    column: would_rehire
+    label: Would you work with them again?
+    required: true
+  - kind: table-field
+    column: rehire_concern
+    label: What should we know?
+    visibleWhen: { field: would_rehire, operator: in, value: ['No', 'Not sure'] }
+    requiredWhen: { field: would_rehire, operator: in, value: ['No', 'Not sure'] }
+  - kind: table-field
+    column: comments
+    label: Anything else? (optional)
+steps:
+  - {
+      id: you,
+      title: About you,
+      fields: [candidate, link_token, referee_name, referee_email, relationship, known_for],
+    }
+  - {
+      id: candidate,
+      title: About the candidate,
+      fields: [reliability, recommend, ratings, would_rehire, rehire_concern, comments],
+    }
+onSuccess:
+  type: successPage
+  title: Thank you
+  # Worded so it claims no receipt: a reference sent from a forged link is
+  # removed after this page is shown (see drop-forged-reference).
+  message: Thank you. The hiring team reads every reference sent from the link they emailed you, and keeps it between them and you. If you hear nothing within a week, reply to that email.
+  actions:
+    - { label: Visit Harbor & Co, action: navigate, url: /careers }

@@ -34,16 +34,14 @@ import {
   type RowReadAdmission,
 } from '@/domain/models/app/tables/row-read-admission-service'
 import { relatedReaderOf } from './linked-row-visibility'
+import { relationalFilterAsOfRead } from './relational-filter-clock'
 import { readerRowsOf } from './row-read-admission'
 import { readManyToManyLinks } from './to-many-link-reads'
 import type { LinkReader } from './linked-row-visibility'
 import type { KeyedFields } from './many-to-many-lookup-narrowing'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type {
-  TableReadError,
-  QueryFilterNode,
-} from '@/application/ports/repositories/tables/table-repository'
+import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'
 
 type Requirements = TableRepository | DataSourceRepository | AuthRepository
@@ -68,12 +66,11 @@ const passingCountFilters = (
   Effect.gen(function* () {
     if (link.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
+    const filters = yield* relationalFilterAsOfRead(link.filters, link.relatedTable.fields)
     const rows = yield* repo.listRecords({
       session: reader.session,
       tableName: link.relatedTable.name,
-      filter: {
-        and: [{ field: 'id', operator: 'in', value: keys }, link.filters as QueryFilterNode],
-      },
+      filter: { and: [{ field: 'id', operator: 'in', value: keys }, filters] },
     })
     return new Set(rows.map((row) => String(row.id)))
   })

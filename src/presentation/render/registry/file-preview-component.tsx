@@ -24,6 +24,7 @@
 
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { cn } from '@/presentation/design/class-merge'
 import { newTabName } from '@/presentation/design/new-tab-attributes'
@@ -84,7 +85,7 @@ function tool(name: Tool, ctx: ToolContext): ReactElement | undefined {
       <a
         key={name}
         role="button"
-        data-slot="button"
+        {...buttonSlotAttributes('sm')}
         href={url}
         download={file.name}
         className={TOOL_CLASS}
@@ -98,7 +99,7 @@ function tool(name: Tool, ctx: ToolContext): ReactElement | undefined {
       <a
         key={name}
         role="button"
-        data-slot="button"
+        {...buttonSlotAttributes('sm')}
         href={url}
         target="_blank"
         rel="noopener noreferrer"
@@ -114,7 +115,7 @@ function tool(name: Tool, ctx: ToolContext): ReactElement | undefined {
     <button
       key={name}
       type="button"
-      data-slot="button"
+      {...buttonSlotAttributes('sm')}
       popoverTarget={zoomId}
       className={TOOL_CLASS}
     >
@@ -123,7 +124,7 @@ function tool(name: Tool, ctx: ToolContext): ReactElement | undefined {
   ) : (
     <label
       key={name}
-      data-slot="button"
+      {...buttonSlotAttributes('sm')}
       className={cn(TOOL_CLASS, 'cursor-pointer')}
     >
       <input

@@ -39,7 +39,7 @@
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import { DatabaseError, ForeignKeyViolationError } from '@/domain/errors'
+import { DatabaseError, ForeignKeyViolationError, type ValidationError } from '@/domain/errors'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { hasReadPermissionForCaller } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -48,7 +48,9 @@ import {
   accountIdsOf,
   userListFieldNames,
 } from '@/domain/models/app/tables/user-list-field-service'
+import { refuseUnofferedLinkTargets } from './link-selection-check'
 import { readableKeys, type LinkReader } from './linked-row-visibility'
+import { refuseNonCandidateAccounts } from './user-candidate-check'
 import { buildEffectiveRoles } from './user-groups'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
@@ -59,6 +61,8 @@ import type { App, Table } from '@/domain/models/app'
 /** One record a write proposes, and the row it changes when it is an update. */
 export interface LinkTargetWrite {
   readonly fields: Readonly<Record<string, unknown>>
+  /** The record an update changes: what a link `selection` reads it by, in bulk. */
+  readonly recordId?: string
   /** The row as it stands, read only when a many-to-one value would be refused. */
   readonly held?: Effect.Effect<
     Readonly<Record<string, unknown>> | null | undefined,
@@ -281,6 +285,63 @@ const refuseUnknownAccounts = (
     )
   })
 
+/** `row` with each key of `field` its related table does not admit dropped. */
+const withoutRefusedKeys = (
+  row: Readonly<Record<string, unknown>>,
+  field: LinkField,
+  verdict: Admitted
+): Readonly<Record<string, unknown>> => {
+  if (verdict === 'all' || !Object.hasOwn(row, field.name)) return row
+  const kept = keysOf(row[field.name]).filter((key) => verdict.has(key))
+  if (field.many) return { ...row, [field.name]: kept }
+  if (kept.length > 0) return row
+  // A single key she may not read is left out, as a create omitting it leaves it.
+  return Object.fromEntries(Object.entries(row).filter(([name]) => name !== field.name))
+}
+
+/**
+ * The rows with every relationship key their reader may not read — or a
+ * many-to-many id that no longer exists — taken out: what a copy may carry
+ * (a duplicate), judged by the very test {@link refuseUnreadableLinkTargets}
+ * refuses a write by. One read per related table, for all the rows.
+ */
+export const keepReadableLinkTargets = (input: {
+  readonly app: App
+  readonly session: Readonly<UserSession>
+  readonly tableName: string
+  readonly rows: readonly Readonly<Record<string, unknown>>[]
+  readonly reader: LinkReader | undefined
+}): Effect.Effect<
+  readonly Readonly<Record<string, unknown>>[],
+  TableReadError,
+  TableRepository | DataSourceRepository | AuthRepository
+> =>
+  Effect.gen(function* () {
+    const { app, session, tableName, rows, reader } = input
+    const fields = linkFieldsOf(app, tableName)
+    if (fields.length === 0 || rows.length === 0) return rows
+    const targets = namedTargets(
+      fields,
+      rows.map((row) => ({ fields: row }))
+    )
+    const verdicts = new Map(
+      yield* Effect.forEach([...targets], ([relatedTable, target]) => {
+        const related = findTableByName(app.tables, relatedTable)
+        if (related === undefined) return Effect.succeed([relatedTable, 'all' as Admitted] as const)
+        return admittedKeys(app, related, target.keys, {
+          ...{ session, reader },
+          existence: target.existence,
+        }).pipe(Effect.map((admitted) => [relatedTable, admitted] as const))
+      })
+    )
+    return rows.map((row) =>
+      fields.reduce(
+        (kept, field) => withoutRefusedKeys(kept, field, verdicts.get(field.relatedTable) ?? 'all'),
+        row
+      )
+    )
+  }).pipe(Effect.withSpan('tables.keep-readable-link-targets'))
+
 /**
  * Refuse the write when any relationship value names a row its writer may not
  * read — or a many-to-many id that does not exist — with the failure a missing
@@ -296,13 +357,17 @@ export const refuseUnreadableLinkTargets = (input: {
   readonly reader: LinkReader | undefined
 }): Effect.Effect<
   void,
-  ForeignKeyViolationError | TableReadError,
+  ForeignKeyViolationError | ValidationError | TableReadError,
   TableRepository | DataSourceRepository | AuthRepository
 > =>
   Effect.gen(function* () {
-    const { app, session, tableName, writes, reader } = input
+    const { app, session, tableName, writes } = input
     if (app === undefined || writes.length === 0) return
+    // A form's links were judged by the form, before anything was written.
+    const reader = input.reader?.judgedByForm === true ? undefined : input.reader
     yield* refuseUnknownAccounts(app, tableName, writes)
+    // A user field naming who it may hold is held to it whoever writes.
+    yield* refuseNonCandidateAccounts(app, tableName, writes)
     const fields = linkFieldsOf(app, tableName)
     if (fields.length === 0) return
     const targets = namedTargets(fields, writes)
@@ -318,8 +383,11 @@ export const refuseUnreadableLinkTargets = (input: {
     const admitted = new Map(verdicts)
     const refused = yield* Effect.forEach(writes, (write) => refusedField(write, fields, admitted))
     const field = refused.find((candidate) => candidate !== undefined)
-    if (field === undefined) return
-    return yield* Effect.fail(
-      new ForeignKeyViolationError(`referenced ${field.name} does not exist`, field.name)
-    )
+    if (field !== undefined) {
+      return yield* Effect.fail(
+        new ForeignKeyViolationError(`referenced ${field.name} does not exist`, field.name)
+      )
+    }
+    // Only now, every target readable: a selection is judged on records she may read.
+    yield* refuseUnofferedLinkTargets({ app, session, tableName, writes, reader })
   }).pipe(Effect.withSpan('tables.refuse-unreadable-link-targets'))

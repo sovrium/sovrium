@@ -24,13 +24,11 @@ import {
   callerReaderFromSession,
   type CallerReader,
 } from '@/domain/models/app/tables/caller-record-gate-service'
-import { filterFieldsReadableByAny } from '@/domain/models/app/tables/field-read-filter-service'
 import {
   admitsRow,
   callersOfRow,
   fieldReadOnEveryAdmittedRow,
   signedOutRowAdmission,
-  type RowGrants,
   type RowReadAdmission,
 } from '@/domain/models/app/tables/row-read-admission-service'
 import type { DataSourceDb, QueryLookupMasks } from './data-source-contracts'
@@ -42,6 +40,7 @@ import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/
 import type { ReadAccessPlan } from '@/domain/models/app/tables/read-access-plan-service'
 
 type RecordRow = Readonly<Record<string, unknown>>
+type ReaderRows = Awaited<ReturnType<ReadReaderRows>>
 
 /**
  * `filter` narrowed to the rows `admission` admits: unchanged for every row,
@@ -57,28 +56,27 @@ const filterToAdmittedRows = (
     : filter
 
 /**
- * Each projected row with the fields a grant on it shows its reader, read off
- * the stored row (`raw`, the same index) under every role the grant gives her.
+ * Each projected row a grant reaches, with the fields the grant shows its
+ * reader: the row as the records API serves it to her (`rows.asRead` on the
+ * stored row, `raw`, the same index: a lookup, rollup, count or formula through
+ * a link to a row she may not read already left out), never a field off the
+ * stored row itself. With no such reading, no granted field is drawn.
  */
-const withGrantedFields = (
-  read: {
-    readonly app: App
-    readonly tableName: string
-    readonly reader: CallerReader | undefined
-    readonly grants: RowGrants | undefined
-  },
+const withGrantedFields = async (
+  read: { readonly reader: CallerReader | undefined; readonly rows: ReaderRows },
   raw: readonly RecordRow[],
   projected: readonly RecordRow[]
-): readonly RecordRow[] => {
-  const { app, tableName, reader, grants } = read
-  if (reader === undefined || grants === undefined || grants.size === 0) return projected
+): Promise<readonly RecordRow[]> => {
+  const { reader, rows } = read
+  const { grants, asRead } = rows
+  if (reader === undefined || grants.size === 0 || asRead === undefined) return projected
   const caller = { role: reader.role, groups: reader.groups }
+  const reached = (stored: RecordRow) => callersOfRow(caller, grants, stored['id']).length > 1
+  if (!raw.some(reached)) return projected
+  const served = await asRead(raw)
   return projected.map((row, index) => {
-    const stored = raw[index] ?? row
-    const granted = callersOfRow(caller, grants, stored['id']).slice(1)
-    if (granted.length === 0) return row
-    const shown = filterFieldsReadableByAny({ app, tableName, callers: granted, record: stored })
-    return { ...row, ...shown }
+    const stored = raw[index]
+    return stored !== undefined && reached(stored) ? { ...row, ...(served[index] ?? {}) } : row
   })
 }
 
@@ -141,7 +139,8 @@ export async function readAdmittedRows<Q extends AdmittedQuery>(
   }
 ): Promise<RowsRead> {
   const { app, tableName, session, db, reader } = input
-  const { admission, grants } = await db.readReaderRows(app, tableName, session)
+  const readerRows = await db.readReaderRows(app, tableName, session)
+  const { admission } = readerRows
   if (admission.kind === 'no-row') return { rows: [], total: 0 }
   const named = { filter: query.filter, ...(query.sort === undefined ? {} : { sort: query.sort }) }
   // A read naming no field steers on nothing: no mask to compute.
@@ -154,7 +153,7 @@ export async function readAdmittedRows<Q extends AdmittedQuery>(
     ...(masks.length > 0 && { lookupMasks: masks }),
   })
   const projected = await via.project(read.rows)
-  const rows = withGrantedFields({ app, tableName, reader, grants }, read.rows, projected)
+  const rows = await withGrantedFields({ reader, rows: readerRows }, read.rows, projected)
   return { rows, total: read.total }
 }
 
@@ -169,7 +168,9 @@ interface RecordReadGate {
  * reader: a row the list does not admit fails `rowCheck` — so a page answers
  * it exactly as a missing row — and an admitted row is projected with the
  * fields each grant on it shows her, as the list shows them. Unchanged in an
- * app without auth, where every reader reads every row.
+ * app without auth: the gate it wraps already judges the visitor by her
+ * table's read rule and field grants (`callerTableGate`), and nobody there
+ * holds a grant on a row.
  */
 export const withReaderRowAdmission = (
   input: {
@@ -190,9 +191,8 @@ export const withReaderRowAdmission = (
       (gate.rowCheck === undefined || (await gate.rowCheck(record))),
     project: async (record) => {
       const projected = await gate.project(record)
-      const { grants } = await rowsOf()
-      const read = { app, tableName, reader, grants }
-      return withGrantedFields(read, [record], [projected])[0] ?? projected
+      const read = { reader, rows: await rowsOf() }
+      return (await withGrantedFields(read, [record], [projected]))[0] ?? projected
     },
   }
 }

@@ -49,6 +49,10 @@ import type { ReactElement } from 'react'
  * the crud-form's `code` field and the JSON/YAML config editors, so a page
  * carrying a grid and a form downloads CodeMirror once.
  */
+/** The surface's accessible name: its column's label, when the field declares one. */
+const namedByLabel = (fieldMeta: CellEditorProps['fieldMeta']) =>
+  fieldMeta?.label === undefined ? {} : { displayLabel: fieldMeta.label }
+
 export default function CodeCellEditor(props: CellEditorProps): ReactElement {
   const { value, commit, cancel, tabNext, fieldMeta, fieldName } = props
   // Every editor property the field declares, spread below only where the
@@ -89,6 +93,7 @@ export default function CodeCellEditor(props: CellEditorProps): ReactElement {
       >
         <CodeEditorField
           name={fieldName ?? 'value'}
+          {...namedByLabel(fieldMeta)}
           value={initialSource}
           onChange={handleChange}
           indentWithTab={false}

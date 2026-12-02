@@ -35,6 +35,13 @@ export const FormSaveAndResumeSchema = Schema.Struct({
       Schema.check(Schema.isPattern(/^\d+\s*(m|h|d)$/))
     )
   ),
+  autosave: Schema.optional(
+    Schema.Boolean.annotate({
+      defaultNote: 'false',
+      description:
+        "Keep a signed-in respondent's answers as they type, under their account, and reopen the form with them on any device where that account signs in. No mail and no link: the draft is reached through the session alone, and another account sees the form empty. It needs `access.require` to ask for a sign-in; an anonymous respondent keeps the mailed link.",
+    })
+  ),
 }).annotate({
   identifier: 'FormSaveAndResume',
   title: 'Form Save and Resume',

@@ -25,9 +25,11 @@ import {
   type HttpConfigToolsDeps,
 } from '@/presentation/api/mcp/config-tools'
 import { handleInternalToolCall, resolveInternalTool } from '@/presentation/api/mcp/internals'
+import { refuseReadKeyChange } from '@/presentation/api/mcp/read-key-tools'
 import { handleToolsCall } from '@/presentation/api/mcp/tool-call'
 import { refuseHeldAdminTool } from '@/presentation/api/mcp/tool-visibility'
 import type { AdminReadHostFactory } from '@/application/ports/services/admin-read-host'
+import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
@@ -66,18 +68,46 @@ export interface McpDispatchContext {
    */
   readonly exposeInternals: boolean
   /**
-   * The server's resolved domain services, captured at MOUNT time.
+   * The domain services of the request being answered.
    *
    * An MCP tool call runs inside the SDK's own handler, so there is no Hono
-   * context underneath it to read the per-request services off. The mount has
-   * one, and the services are constant for the life of the server, so carrying
-   * them here is the same value every request would have been handed.
+   * context underneath it to read the per-request services off: the request's
+   * are carried in on `authInfo` and set here per request, the mount's kept
+   * only for a request no guard chain served. They differ for a request the app
+   * sent to its own origin, whose services name the calling automation and its
+   * depths, so a record tool it calls counts toward the record-event limit.
    */
   readonly domainContext: DomainContext
+  /**
+   * What a run an automation tool starts inherits from the run that asked, for
+   * a request the app sent to itself in process (`selfCallOf`): carried in on
+   * `authInfo` with the services, absent for every request from outside.
+   */
+  readonly selfCall?: SelfCallInheritance
   /** Builds the host an admin read tool answers against. */
   readonly makeAdminReadHost: AdminReadHostFactory
   /** What the four A8 config tools read, bound to the booted instance. */
   readonly configToolsDeps: HttpConfigToolsDeps
+}
+
+/**
+ * The dispatch context of one request: the mount's, with the domain services
+ * of the request being answered, which `handleMcpRequest` carries on the SDK's
+ * pass-through `authInfo`. Those of a request the app sent to its own origin
+ * name the calling automation and its depths, so a record tool it calls counts
+ * toward the record-event depth limit like every other write road.
+ */
+export const dispatchForRequest = (
+  dispatch: McpDispatchContext,
+  authInfo: { readonly extra?: unknown } | undefined
+): McpDispatchContext => {
+  const extra = authInfo?.extra as
+    { readonly domainContext?: DomainContext; readonly selfCall?: SelfCallInheritance } | undefined
+  return {
+    ...dispatch,
+    domainContext: extra?.domainContext ?? dispatch.domainContext,
+    ...(extra?.selfCall === undefined ? {} : { selfCall: extra.selfCall }),
+  }
 }
 
 /**
@@ -120,6 +150,7 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   // Config next: a table named `config` is refused at mount time
   // (`assertNoConfigToolCollision`); reading it touches no database or audit row.
   refuseHeldAdminTool(caller, dispatch.app.name, parsed.toolName)
+  refuseReadKeyChange(caller, dispatch.app, parsed.toolName)
   if (isConfigToolName(dispatch.app.name, parsed.toolName)) {
     return handleHttpConfigToolCall({
       caller,
@@ -165,7 +196,7 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   if (internalResolved !== undefined) {
     return audited(async () => handleInternalToolCall({ ...gated, resolved: internalResolved }))
   }
-  return audited(async () => handleToolsCall(dispatch.app, caller, parsed, dispatch.domainContext))
+  return audited(async () => handleToolsCall(dispatch.app, caller, parsed, dispatch))
 }
 
 /**

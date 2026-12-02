@@ -1,0 +1,38 @@
+# When a panelist is moved to Done, she is thanked and asked how the
+# interview went. The email draws the check-in's first question as a row of
+# buttons (`formQuestion`): one click opens /forms/interview-check-in on its
+# second question with her rating kept. Opening the link stores nothing; the
+# check-in is kept once she sends it.
+#
+# The helper builds the links from BASE_URL, so set it to the address your
+# app is served at.
+name: send-the-check-in
+label: Interview done — ask how it went
+description: Email a panelist the check-in once her interview is marked Done.
+enabled: true
+trigger:
+  type: record
+  table: panel
+  events:
+    - update
+  watchFields:
+    - status
+actions:
+  - name: onlyDone
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.record.status}}'
+            operator: equals
+            value: Done
+      onFalse: stop
+  - name: askHowItWent
+    type: email
+    operator: send
+    props:
+      from: 'Northlight research <research@northlight.example>'
+      to: '{{trigger.data.record.email}}'
+      subject: Thank you for your interview
+      body: '<p>Thank you for your time today.</p>{{{formQuestion "interview-check-in"}}}<p>Northlight research</p>'

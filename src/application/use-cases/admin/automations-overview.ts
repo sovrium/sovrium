@@ -38,6 +38,7 @@ import {
   type AdminAutomationsDatabaseError,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { type AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import { adminNestedSteps } from '@/application/use-cases/automations/run/nested-step-record'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { DAY_MS } from '@/domain/kernel/time/durations'
@@ -58,11 +59,17 @@ import { type RunStatus } from '@/domain/models/api/automations'
 import { entityLabelFor } from '@/domain/models/app/auth/readable-name-service'
 import { routineRunSources } from '@/domain/models/app/automations/routine-run-service'
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
-import { buildAutomationsSeries, rowTimestampMs, tallyRuns } from './automations-overview-tally'
+import {
+  buildCountedSeries,
+  countedRunsSince,
+  rowTimestampMs,
+  tallyRuns,
+} from './automations-overview-tally'
 import { buildAdminRunItem, runFailureAttribution, toIso } from './automations-run-item'
 import { runsResultFacts, tallyRunCounts } from './automations-run-labels'
 import { failedStepOf, readStepLogs, stepTimingOf } from './automations-run-step-facts'
 import { encodeRunsCursor, runsListFilters } from './automations-runs-query'
+import { unkeptRunHoursSince } from './automations-unkept-runs'
 import type { ConsoleLanguage } from './operator-language'
 import type { SubmissionRunsFilter } from '@/application/ports/repositories/automations/submission-runs-repository'
 import type { App } from '@/domain/models/app'
@@ -95,7 +102,7 @@ export const buildAutomationsOverview = (
 ): Effect.Effect<
   AutomationsOverviewOutcome,
   AdminAutomationsDatabaseError,
-  AdminAutomationsRepository
+  AdminAutomationsRepository | AutomationUnkeptRunRepository
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAutomationsRepository
@@ -112,7 +119,9 @@ export const buildAutomationsOverview = (
     // judged against the configuration as it is now.
     const routine = routineRunSources(app.automations)
     const rows = yield* repo.listOverviewRowsSince(fromDate, routine)
-    const points = buildAutomationsSeries(window, rows)
+    // The runs counted rather than kept are routine runs the history holds no row for.
+    const counted = yield* unkeptRunHoursSince(fromDate)
+    const points = buildCountedSeries(window, rows, counted)
 
     // 24h fixed totals — independent of the requested period. When the period
     // is already '24h' we can derive them from the in-memory rows; otherwise we
@@ -124,18 +133,19 @@ export const buildAutomationsOverview = (
         : tallyRuns(yield* repo.listOverviewStatusesSince(new Date(last24hMs), routine))
 
     // Period-scoped success rate over EVERY run, routine ones included.
-    // Convention: zero runs → 1 (100% healthy).
+    // Zero runs → null: there is no rate to report.
     const periodTally = tallyRuns(rows)
-    const periodRuns = periodTally.runs + periodTally.routineRuns
+    const periodRuns =
+      periodTally.runs + periodTally.routineRuns + countedRunsSince(counted, fromDate.getTime())
     const periodFailures = periodTally.failures
     const successRate =
-      periodRuns === 0 ? 1 : Math.max(0, Math.min(1, (periodRuns - periodFailures) / periodRuns))
+      periodRuns === 0 ? null : Math.max(0, Math.min(1, (periodRuns - periodFailures) / periodRuns))
 
     const body = {
       totals: {
         automations: (app.automations ?? []).length,
         runs_24h: totals24h.runs,
-        routine_runs_24h: totals24h.routineRuns,
+        routine_runs_24h: totals24h.routineRuns + countedRunsSince(counted, last24hMs),
         failures_24h: totals24h.failures,
         success_rate: successRate,
       },

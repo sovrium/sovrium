@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=research-survey-responses-filter&exportLabel=Export%20CSV&facetField=role&facetLabel=Role&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20response&newSheet=research_survey_responses-record&searchLabel=&searchPlaceholder=Search%20responses&table=research_survey_responses&toolbarLabel=Response%20controls
+name: research-survey-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Response controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search responses
+    props:
+      aria-label: Search responses
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: research-survey-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Role
+      aria-label: Role
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: research_survey_responses
+      field: role
+    publishes:
+      bindTo: research-survey-responses-filter
+      field: role
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: research-survey-responses-filter
+    fieldsFrom:
+      table: research_survey_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: research-survey-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/research_survey_responses/export?format=csv
+          filename: research_survey_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: research-survey-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: research_survey_responses
+      - type: button
+        label: New response
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: research-survey-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: research_survey_responses-record

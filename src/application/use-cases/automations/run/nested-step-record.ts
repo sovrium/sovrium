@@ -60,6 +60,15 @@ const storedStep = (step: ExecutedStep): StoredNestedStep => ({
   ...storedNestedOf(step),
 })
 
+/** One loop iteration as its loop's row keeps it: what a loop measures its detail by. */
+export const storedIteration = (
+  index: number,
+  steps: readonly ExecutedStep[]
+): { readonly index: number; readonly steps: readonly StoredNestedStep[] } => ({
+  index,
+  steps: steps.map(storedStep),
+})
+
 /** What a step's row keeps of the steps it ran: `{}` for a step that ran none. */
 export const storedNestedOf = (step: ExecutedStep): StoredNested => ({
   ...(step.paths === undefined

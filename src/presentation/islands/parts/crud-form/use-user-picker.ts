@@ -14,6 +14,25 @@ import type { FieldDef } from './field-def'
 import type { RecordPicker } from './use-record-picker'
 
 /**
+ * The directory search of one `user` field: a field with `candidates` names
+ * itself (`?table=&field=`), so the directory lists only the people it may hold.
+ */
+function useDirectorySearch(field: FieldDef) {
+  const table = field.directoryTable
+  const fetchCandidates = useCallback(
+    (term: string, _page: number, signal: AbortSignal) =>
+      fetchUserDirectoryPage(
+        term,
+        signal,
+        table === undefined ? undefined : { table, field: field.name }
+      ),
+    [table, field.name]
+  )
+  const key = table === undefined ? '' : `:${table}.${field.name}`
+  return useCandidateSearch(fetchCandidates, `${USER_DIRECTORY_SOURCE_KEY}${key}`)
+}
+
+/**
  * The form's people picker for a `user` column: the same {@link RecordPicker}
  * shape the relationship picker draws, fed by the account directory instead of
  * a related table — so the two pickers share their combobox, popup and
@@ -34,12 +53,13 @@ export function useUserPicker(args: {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<Readonly<Record<string, string>>>({})
 
-  const fetchCandidates = useCallback(
-    (term: string, _page: number, signal: AbortSignal) => fetchUserDirectoryPage(term, signal),
-    []
-  )
-  const search = useCandidateSearch(fetchCandidates, USER_DIRECTORY_SOURCE_KEY)
+  const search = useDirectorySearch(field)
+  const held =
+    field.heldLabel === undefined || linkedIds[0] === undefined
+      ? {}
+      : { [linkedIds[0]]: field.heldLabel }
   const known: Readonly<Record<string, string>> = {
+    ...held,
     ...picked,
     ...Object.fromEntries(search.candidates.map((c) => [c.value, c.label])),
   }

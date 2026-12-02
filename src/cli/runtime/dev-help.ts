@@ -23,6 +23,7 @@ export const DEV_HELP_TEXT = [
   'Options:',
   '  --no-open                     Do not open the sign-in page in the browser',
   '  --external-database           Use the DATABASE_URL database (needs SOVRIUM_DEV_PASSWORD)',
+  '  --as <email>                  Load seed/ as this account instead of the system',
   '  --publicDir <path>            Directory of static assets to serve at /',
   '  --no-publicDir                Disable static-asset serving entirely',
   '  --help, -h                    Show this help message',
@@ -42,5 +43,6 @@ export const DEV_HELP_TEXT = [
   'Examples:',
   '  sovrium dev                              # Fresh data, the sign-in page opens',
   '  sovrium dev --no-open                    # The same, opening nothing',
+  '  sovrium dev --as ines@crm.example        # Seed rows naming no author are hers',
   '  SOVRIUM_DATA_DIR=.sovrium/dev sovrium stop   # Stop it from another terminal',
 ].join('\n')

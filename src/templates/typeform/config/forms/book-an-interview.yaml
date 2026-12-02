@@ -1,0 +1,59 @@
+# A panel volunteer books her interview here, at /forms/book-an-interview:
+# 30 minutes with the research team, by video. It opens on a welcome screen,
+# then asks her name and email and offers the team's free half hours, set in
+# London time and shown in her own time zone.
+#
+# The booking is a row of config/tables/interviews.yaml; the confirmation
+# mail carries a calendar file and a private link to cancel or move it.
+#
+# Busy times: the team's own calendar hides the hours it is already taken.
+# Its secret iCal address is read from NORTHLIGHT_TEAM_CALENDAR (see `env` in
+# app.yaml). If that calendar cannot be read, the form still offers the
+# weekly hours below (`whenUnavailable: open`) and the server's log says why.
+id: 4
+name: book-an-interview
+title: Book a 30-minute interview
+description: Thirty minutes by video with someone from the research team. Pick the time that suits you.
+access:
+  require: all
+submitTo:
+  table: interviews
+# Northlight's mark above the title, on every step.
+display:
+  logo:
+    src: /northlight-mark.svg
+    alt: Northlight
+  submitLabel: Book this time
+  welcome: {}
+prefill:
+  email: $query.email
+fields:
+  - kind: table-field
+    column: full_name
+    label: Your name
+    required: true
+  - kind: table-field
+    column: email
+    label: Your email address
+    required: true
+  - kind: section
+    heading: Before you book
+    description: We record an interview only with your consent, and delete it after a year.
+  - kind: appointment
+    name: slot
+    label: Choose a time
+    bind: { start: starts_at, end: ends_at, seat: seat, status: status, timezone: visitor_timezone }
+    email: email
+    timezone: Europe/London
+    duration: 30m
+    bufferAfter: 15m
+    minimumNotice: 24h
+    weeklyHours:
+      tuesday: [{ from: '10:00', to: '12:00' }, { from: '14:00', to: '17:00' }]
+      wednesday: [{ from: '10:00', to: '12:00' }, { from: '14:00', to: '17:00' }]
+      thursday: [{ from: '10:00', to: '12:00' }, { from: '14:00', to: '17:00' }]
+    busyTimes:
+      sources:
+        - { name: team, url: $env.NORTHLIGHT_TEAM_CALENDAR }
+      whenUnavailable: open
+    manage: { cancel: true, reschedule: true, until: 2h }

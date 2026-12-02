@@ -28,20 +28,21 @@ import {
   resolveSitemapCollectionSource,
   type SitemapCollectionSource,
 } from '@/domain/models/app/pages/sitemap-builder'
+import { readerRowRule } from '@/domain/models/app/tables/reader-row-rule-service'
+import { signedOutContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 import {
-  isPredicateGroup,
-  signedOutContext,
-} from '@/domain/models/app/tables/row-level-evaluator-service'
+  rowReadClauseOf,
+  type RowReadClause,
+} from '@/domain/models/app/tables/row-level-rule-projection-service'
 import { signedOutRowAdmission } from '@/domain/models/app/tables/row-read-admission-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import { visitorRowRule } from '@/domain/models/app/tables/visitor-row-rule-service'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
 import type { FetchSitemapRecords } from '@/application/ports/services/page-renderer'
 import type { App, Page } from '@/domain/models/app'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
-import type { RowLevelWhen } from '@/domain/models/app/tables/permissions'
+import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 
 /** A concrete URL path plus its `<lastmod>`, when one is actually known. */
 export interface RecordPath {
@@ -90,8 +91,8 @@ export interface RecordFanOut {
 type ListedSource = SitemapCollectionSource & {
   readonly filter: readonly DataFilter[]
   readonly lookupMasks: readonly LookupReadMask[]
-  /** The columns the table's row-level read rule reads, fetched beside the address. */
-  readonly ruleFields: readonly string[]
+  /** The table's row-level read rule for a signed-out visitor, asked in SQL; absent, none applies. */
+  readonly rowRule?: RowLevelFilterNode
 }
 
 /**
@@ -121,7 +122,6 @@ const readRecordPages = async (
         ? [source.slugField]
         : Object.values(source.slugField)),
       ...(source.updatedAtField ? [source.updatedAtField] : []),
-      ...source.ruleFields,
     ]),
   ]
   const rows = await records.fetchRecords(source.table, {
@@ -132,6 +132,7 @@ const readRecordPages = async (
     page,
     liveOnly: true,
     ...(source.lookupMasks.length > 0 ? { lookupMasks: source.lookupMasks } : {}),
+    ...(source.rowRule === undefined ? {} : { rowRule: source.rowRule }),
   })
   if (rows.length < SITEMAP_RECORD_PAGE_SIZE || page >= SITEMAP_MAX_RECORD_PAGES) return rows
   return [...rows, ...(await readRecordPages(records, source, page + 1))]
@@ -165,12 +166,12 @@ export const expandCollectionRecords = async (
     own.length > 0 && records.readMasks !== undefined
       ? await records.readMasks(found.table, own)
       : []
-  // Her row-level read rule, applied to each row as the records API applies it
-  // to a signed-out visitor; a rule naming the signed-in person admits none.
-  const rule = signedOutRowRule(records.app, found.table)
-  if (rule === undefined) return []
-  const source = { ...found, filter: [...own, ...granted], lookupMasks, ruleFields: rule.fields }
-  const rows = rule.admitted(await readRecordPages(records, source, 1))
+  // Her row-level read rule, asked of the database as the records API asks it
+  // for a signed-out visitor; a rule naming the signed-in person admits none.
+  const ruled = signedOutRowFilter(records.app, found.table)
+  if (ruled === undefined) return []
+  const source = { ...found, filter: [...own, ...granted], lookupMasks, ...ruled }
+  const rows = await readRecordPages(records, source, 1)
   if (hasSlugPerLanguage(records.app, source)) {
     return perLanguageRecordPaths(page, records.app, source, rows)
   }
@@ -239,49 +240,31 @@ const perLanguageRecordPaths = (
 /** The declared table `name` of `app`. */
 const tableOf = (app: App, name: string) => findTableByName(app.tables, name)
 
-/**
- * The fields a table's row-level read rule compares, across every condition
- * of a group. A relationship chain or a `contains` lookup reads no column of
- * the row here: a signed-out visitor is admitted by no such leaf.
- */
-const ruleFieldsOf = (app: App, tableName: string): readonly string[] => {
-  const table = tableOf(app, tableName)
-  const declared = new Set(table?.fields.map((field) => field.name) ?? [])
-  const walk = (when: RowLevelWhen): readonly string[] =>
-    isPredicateGroup(when)
-      ? when.conditions.flatMap(walk)
-      : declared.has(when.field)
-        ? [when.field]
-        : []
-  const when = table?.rowLevelPermissions?.read?.when
-  return when === undefined ? [] : walk(when)
-}
-
 type Row = Readonly<Record<string, unknown>>
 
 /**
- * A table's row-level read rule for a signed-out crawler, judged as the records
- * API judges a signed-out visitor: the columns it reads, and the rows it admits
- * of those read. `undefined` when it admits no row at all.
+ * A table's row-level read rule for a signed-out crawler, as the records API
+ * asks it for a signed-out visitor: projected for the database
+ * (`rowReadClauseOf`), so the sitemap reads the rows it lists and no other.
  */
-const signedOutRowRule = (
-  app: App,
-  tableName: string
-):
-  | {
-      readonly fields: readonly string[]
-      readonly admitted: (rows: readonly Row[]) => readonly Row[]
-    }
-  | undefined => {
-  const rule = visitorRowRule(tableOf(app, tableName), undefined)
-  if (rule.kind === 'none') return undefined
-  if (rule.kind === 'all') return { fields: [], admitted: (rows) => rows }
+const signedOutRowClause = (app: App, tableName: string): RowReadClause => {
+  const table = tableOf(app, tableName)
+  const rule = readerRowRule(table, undefined)
+  if (rule.kind === 'none') return { kind: 'no-row' }
+  if (rule.kind === 'all') return { kind: 'every-row' }
   const reader = buildSignedOutReader(app)
   const context = signedOutContext(reader.session.userId, reader.role)
-  return {
-    fields: ruleFieldsOf(app, tableName),
-    admitted: (rows) => rows.filter((row) => rule.admits(row, context)),
-  }
+  return rowReadClauseOf(table?.rowLevelPermissions, context)
+}
+
+/** {@link signedOutRowClause} as a read's options: `undefined` when it admits no row. */
+const signedOutRowFilter = (
+  app: App,
+  tableName: string
+): { readonly rowRule?: RowLevelFilterNode } | undefined => {
+  const rule = signedOutRowClause(app, tableName)
+  if (rule.kind === 'no-row') return undefined
+  return rule.kind === 'clause' ? { rowRule: rule.node } : {}
 }
 
 /** The memo key of one collection filter's masks. */

@@ -13,7 +13,8 @@
  * row's `body.<field>` — the submitted answers sit under `body` on a submission
  * row — is headed by the field's label (its name when it has none), and is not
  * sortable, filterable or editable: the list sorts and searches its envelope,
- * never the answers, and a submission is not edited from an inbox.
+ * never the answers, and a submission is not edited from an inbox. The grid
+ * reads that from `_unordered`, a server-derived mark like `_fieldType`.
  *
  * Each column also carries the FIELD TYPE its answer has, so the grid draws it
  * with that type's cell (a checkbox as a mark, a date as a date). It is a
@@ -50,9 +51,9 @@ export interface FormAnswerTableShape {
 export interface FormAnswerColumn {
   readonly field: string
   readonly label: string
-  readonly sortable: false
-  readonly filterable: false
   readonly editable: false
+  /** The list never orders or searches by an answer: no sort, no filter. */
+  readonly _unordered: true
   readonly _fieldType?: string
 }
 
@@ -134,9 +135,8 @@ export const formAnswerColumns = (
     const column: FormAnswerColumn = {
       field: `body.${answer.name}`,
       label: field.label === undefined ? answer.name : translate(field.label),
-      sortable: false,
-      filterable: false,
       editable: false,
+      _unordered: true,
       ...(answer.type === undefined ? {} : { _fieldType: answer.type }),
     }
     return [column]

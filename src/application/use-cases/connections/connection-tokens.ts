@@ -22,8 +22,9 @@
  *    and the delete are keyed to the caller.
  *
  * Which callers may reach the `app` branch at all is a gate the HTTP layer
- * applies before any of this runs (admin-tier only, answering 404 to everyone
- * else); these programs assume that decision has already been made.
+ * applies before any of this runs (an admin who may edit operations to change
+ * it, any admin to read it, answering 404 to everyone else); these programs
+ * assume that decision has already been made.
  */
 
 import { Effect } from 'effect'
@@ -34,6 +35,11 @@ import { needsReconnect } from '@/domain/models/app/admin/connection-status'
 import { effectiveScope } from './connection-definition'
 import { ConnectionStoreError } from './errors'
 import type { ConnectionDef } from './connection-definition'
+import type {
+  ConnectionAppTokenPlaintext,
+  ConnectionTokenDatabaseError,
+  ConnectionTokenPlaintext,
+} from '@/application/ports/repositories/connections/connection-token-repository'
 
 /** The credential a completed authorization produced. */
 export interface IssuedCredential {
@@ -65,7 +71,7 @@ export interface ConnectionStatus {
  * them as plaintext JSONB would duplicate the secret to disk for no read-path
  * benefit (audit H2); the column stays populated with `{}` to honour NOT NULL.
  */
-const resolveConnectionId = (
+export const resolveConnectionId = (
   conn: Readonly<ConnectionDef>
 ): Effect.Effect<string, ConnectionStoreError, ConnectionRepository> =>
   Effect.gen(function* () {
@@ -81,7 +87,24 @@ const resolveConnectionId = (
         Effect.mapError((cause) => new ConnectionStoreError({ operation: 'upsertByName', cause }))
       )
     return String(row['id'] ?? '')
-  })
+  }).pipe(Effect.withSpan('connections.resolve-connection-id'))
+
+/**
+ * The id of `conn`'s catalogue row when it has one, read only: a road that
+ * must not create the row (a credential request link) reads it here.
+ */
+export const lookupConnectionId = (
+  conn: Readonly<ConnectionDef>
+): Effect.Effect<string | undefined, ConnectionStoreError, ConnectionRepository> =>
+  Effect.gen(function* () {
+    const row = yield* (yield* ConnectionRepository)
+      .findByName(conn.name)
+      .pipe(
+        Effect.mapError((cause) => new ConnectionStoreError({ operation: 'findByName', cause }))
+      )
+    const id = row?.['id']
+    return id === undefined || id === null ? undefined : String(id)
+  }).pipe(Effect.withSpan('connections.lookup-connection-id'))
 
 /** Persist a freshly-exchanged credential into the store its scope dictates. */
 export const persistConnectionToken = (input: {
@@ -118,7 +141,9 @@ export const persistConnectionToken = (input: {
   }).pipe(Effect.withSpan('connections.persist-token'))
 
 /**
- * The (connection, token) state for one user.
+ * The (connection, token) state: the caller's own token for a `user`-scoped
+ * connection, the one shared token for an `app`-scoped one, the same for
+ * every reader.
  *
  * A stored token that is the test-mode seeder's SENTINEL reports as not
  * connected. Without that gate, a user created against a `scope: 'user'`
@@ -129,6 +154,7 @@ export const persistConnectionToken = (input: {
 export const readConnectionStatus = (input: {
   readonly name: string
   readonly userId: string
+  readonly scope: 'app' | 'user'
 }): Effect.Effect<
   ConnectionStatus,
   ConnectionStoreError,
@@ -145,11 +171,17 @@ export const readConnectionStatus = (input: {
       return { connected: false, expiresAt: undefined, hasRefreshToken: false }
     }
     const tokenRepo = yield* ConnectionTokenRepository
-    const token = yield* tokenRepo
-      .findForUser({ connectionId: String(row['id']), userId: input.userId })
-      .pipe(
-        Effect.mapError((cause) => new ConnectionStoreError({ operation: 'findForUser', cause }))
-      )
+    const connectionId = String(row['id'])
+    const lookup: Effect.Effect<
+      ConnectionAppTokenPlaintext | ConnectionTokenPlaintext | undefined,
+      ConnectionTokenDatabaseError
+    > =
+      input.scope === 'app'
+        ? tokenRepo.findForApp({ connectionId })
+        : tokenRepo.findForUser({ connectionId, userId: input.userId })
+    const token = yield* lookup.pipe(
+      Effect.mapError((cause) => new ConnectionStoreError({ operation: 'findToken', cause }))
+    )
     const { isSentinelAccessToken } = yield* SentinelTokens
     if (token === undefined || isSentinelAccessToken(token.accessToken)) {
       return { connected: false, expiresAt: undefined, hasRefreshToken: false }

@@ -70,6 +70,38 @@ export const projectRowRule = (
   return projected
 }
 
+/**
+ * A table's read rule as a read of many rows asks it of the database, for one
+ * reader: no clause (`every-row`), no row at all (`no-row`), or the clause the
+ * read ANDs onto its own WHERE. The page reads and a hosted form's choices ask
+ * it here, through the records list's own projection ({@link projectRowRule}),
+ * so each reads exactly the rows the records list serves the same reader.
+ */
+export type RowReadClause =
+  | { readonly kind: 'every-row' }
+  | { readonly kind: 'no-row' }
+  | { readonly kind: 'clause'; readonly node: RowLevelFilterNode }
+
+const EVERY_ROW: RowReadClause = { kind: 'every-row' }
+const NO_ROW: RowReadClause = { kind: 'no-row' }
+
+/**
+ * {@link projectRowRule} for `read`, its sentinels answered as the records list
+ * answers them: no rule, or an unrestricted reader, reads every row; a rule
+ * that cannot be projected, or a single `in` over nothing, admits no row.
+ * Inside a group, a leaf that cannot be resolved matches no row and leaves its
+ * siblings to answer (`projectWhenToFilter`).
+ */
+export const rowReadClauseOf = (
+  rlp: RowLevelPermissions | undefined,
+  ctx: CurrentUserContext
+): RowReadClause => {
+  const clause = projectRowRule(rlp, 'read', ctx)
+  if (clause === 'no-rlp' || clause === 'bypass') return EVERY_ROW
+  if (clause === 'empty' || clause === undefined) return NO_ROW
+  return { kind: 'clause', node: clause }
+}
+
 /** Whether a projected rule is a filter to apply (not one of the sentinels). */
 const isFilterClause = (clause: RowRuleClause): clause is RowLevelFilterNode =>
   clause !== 'no-rlp' && clause !== 'bypass' && clause !== 'empty' && clause !== undefined

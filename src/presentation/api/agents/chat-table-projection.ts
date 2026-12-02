@@ -127,16 +127,25 @@ export const readableColumnsForTable = (
   principal: ReadPrincipal
 ): ReadonlyArray<string> => {
   if (!app) return table.fields.map((field) => field.name)
+  const declared = app.tables?.find((candidate) => candidate.name === table.name)
   const plan = buildReadAccessPlan({
     app,
     table: {
       name: table.name,
       fields: table.fields,
       permissions: table.permissions as TableLike['permissions'],
-    },
+      ...(declared?.dataProtection === undefined
+        ? {}
+        : { dataProtection: declared.dataProtection }),
+    } as TableLike,
     principal,
     policy: CANONICAL_READ_POLICY,
   })
   if (!plan.allowed) return []
-  return plan.columnWhitelist ?? table.fields.map((field) => field.name)
+  // A column she reads masked is one the chat never names, filters, sorts, sums
+  // or labels a row with for her: its rows are read in SQL, by stored value.
+  const masked = plan.maskedColumns ?? new Set<string>()
+  return (plan.columnWhitelist ?? table.fields.map((field) => field.name)).filter(
+    (name) => !masked.has(name)
+  )
 }

@@ -13,8 +13,8 @@ import {
 } from './relationship-foreign-key'
 
 /**
- * Refuse a config whose `count` / `rollup` fields traverse a one-to-many whose
- * foreign key cannot be determined.
+ * Refuse a config whose `count`, `rollup` or `lookup` fields traverse a
+ * one-to-many whose foreign key cannot be determined.
  *
  * Unchecked, such a config validates clean and then fails on EVERY read and
  * write of the table, because the generated SQL names a column that does not exist. A
@@ -22,7 +22,7 @@ import {
  * worlds: the author has no signal, and the failure surfaces far from its cause.
  *
  * Scope is deliberately narrow — only relationships actually traversed by a
- * `count` or `rollup` are checked. Those are precisely the shapes that reach the
+ * `count`, a `rollup` or a `lookup` are checked. Those are precisely the shapes that reach the
  * foreign-key resolver; a one-to-many nobody aggregates over emits no such SQL
  * and has nothing to be ambiguous about, so failing it would be a tax with no
  * defect behind it.
@@ -36,7 +36,7 @@ interface TableLike extends RelationshipTableLike {
   readonly fields?: readonly ComputedFieldLike[]
 }
 
-const COMPUTED_FIELD_TYPES = new Set(['count', 'rollup'])
+const COMPUTED_FIELD_TYPES = new Set(['count', 'rollup', 'lookup'])
 
 /**
  * Validate one computed field, returning its error message or nothing.

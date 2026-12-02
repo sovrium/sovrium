@@ -27,7 +27,7 @@ import type { Context } from 'hono'
  * ONLY remaining role — it must NOT be used to strip fields from a write. Doing
  * so dropped the column silently while still returning 201/200, which is data
  * loss rather than protection; genuinely readonly fields are rejected loudly and
- * by TYPE in `validateReadonlyIdField` / `validateReadonlyComputedFields`.
+ * by TYPE in `validateEngineKeptColumns` / `validateReadonlyComputedFields`.
  */
 const SYSTEM_PROTECTED_FIELDS = new Set(['user_id'])
 

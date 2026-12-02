@@ -2,31 +2,23 @@
 
 > `design.motion` holds the duration ladder, the easing set, the named keyframe blocks, and the animations composed out of them.
 
-Its four members sit side by side rather than nesting, so a duration ladder is a ladder and an animation is an animation. Tokens generate CSS any component can reach through its `className`.
-
-<!-- sovrium:options DesignMotionSchema -->
-
-Each of the four is an open map keyed by a token name (alphanumeric, starting with a letter), so none publishes a table of its own.
-
-## `animations`
-
-Each value is one of three shapes, giving a spectrum from a one-line toggle to a full definition:
-
-- **A boolean** enables or disables a named animation: `fadeIn: true`.
-- **A string** is a raw CSS animation value or a utility class name: `slideUp: 'animate-slide-up'`.
-- **A config object** gives detailed timing control.
+`design.motion` declares your motion tokens. Any component reaches them through its `className`.
 
 ```yaml
 design:
   motion:
     animations:
-      fadeIn: true
-      slideUp: 'animate-slide-up'
+      fadeIn: true # turns a named animation on
+      slideUp: 'animate-slide-up' # a CSS animation value or a utility class
 ```
 
-### The config-object form
+<!-- sovrium:options DesignMotionSchema -->
 
-<!-- sovrium:options AnimationConfigObjectSchema -->
+Token names are alphanumeric and start with a letter.
+
+## Timing an animation
+
+An object gives an animation its own timing.
 
 ```yaml
 design:
@@ -39,9 +31,11 @@ design:
         delay: '0ms'
 ```
 
-## The sibling token maps
+<!-- sovrium:options AnimationConfigObjectSchema -->
 
-For a reusable motion system, declare `durations`, `easings` and `keyframes` beside `animations` rather than inside it. Other animations and component classes then reference those tokens instead of repeating raw values, and each step's name becomes the suffix of a utility: `--duration-fast` makes `duration-fast` real.
+## Durations, easings and keyframes
+
+Declare them beside `animations` to reuse them. Each name becomes a utility: `fast` makes `duration-fast`.
 
 ```yaml
 design:
@@ -58,15 +52,11 @@ design:
         from: { opacity: '0' }
         to: { opacity: '1' }
       colorPulse:
-        '0%': { backgroundColor: '$colors.primary' }
+        '0%': { backgroundColor: '$colors.primary' } # follows the palette
         '50%': { backgroundColor: '$colors.accent' }
         '100%': { backgroundColor: '$colors.primary' }
 ```
 
-`durations` and `easings` are keyed by a ladder step name and hold a CSS duration or timing function. `keyframes` is keyed like an animation and holds a keyframe map: `from`/`to`, or percentage stops.
+Keyframes take `from` and `to`, or percentage stops. A value can name a design colour as `$colors.<name>`.
 
-**Keyframe values may reference design colours** with the `$colors.<name>` syntax, which keeps motion in step with the palette rather than freezing a hex value inside an animation.
-
-## Footprint
-
-Motion is a footprint concern. Prefer short durations, and avoid long-running infinite animations on first paint. Sovrium's eco posture is operator-controlled through environment variables rather than through the design schema. See the `ECO_` variables in the Environment Variables reference for the controls that govern client behaviour.
+Prefer short durations, and avoid infinite animations on first paint. The `ECO_` variables in **Environment Variables** let an operator restrict client behaviour further.

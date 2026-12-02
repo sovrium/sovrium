@@ -31,6 +31,7 @@ import {
   storedTableIdentityFor,
   type LiveCatalogue,
 } from './table-classification'
+import { carryTableNamesThroughRenames, forgetDroppedTablesCarriers } from './table-name-carriers'
 import type { Table } from '@/domain/models/app/tables'
 import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -197,6 +198,7 @@ export const renameTablesIfNeeded = (
       dialect: tx.dialect,
     }
     yield* executeSQLStatements(tx, planTableRenameStatements(tableRenames, existing, tables))
+    yield* carryTableNamesThroughRenames(tx, tableRenames)
     // A table renamed in place keeps its triggers, constraints and indexes under
     // the old name; the migration that follows installs them under the new one.
     yield* Effect.forEach(
@@ -306,7 +308,8 @@ export const dropObsoleteTables = (
       })
     }
 
-    // Drop all obsolete tables sequentially, in the order found (SQLite has no CASCADE).
+    // Their records go for good, then the drops, in the order found (SQLite has no CASCADE).
+    yield* forgetDroppedTablesCarriers(tx, tables, obsolete, previousSchema)
     const dropStatements = obsolete.map((entry) => dropTableStatement(entry.table, tx.dialect))
     yield* executeSQLStatements(tx, dropStatements)
   })
@@ -389,10 +392,7 @@ export const planViewTopology = (
       : []
   })
 
-/**
- * The statements of {@link planViewTopology}, in the order Step 5.5 runs them.
- * Pure: the caller supplies the live table and view names.
- */
+/** The statements of {@link planViewTopology}, in the order Step 5.5 runs them; pure. */
 export const planViewTopologyStatements = (
   tables: readonly Table[],
   existing: LiveCatalogue

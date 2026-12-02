@@ -8,7 +8,16 @@
 import { Effect, Layer } from 'effect'
 import { Client } from 'pg'
 import { pinPostgresSslMode } from '@/domain/kernel/sql/postgres-ssl-mode'
-import { logError } from '@/infrastructure/logging/logger'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
+import {
+  CREATE_NOTIFICATION_KEY_TABLE,
+  freshNotificationKey,
+  INSERT_NOTIFICATION_KEY,
+  notificationKeyOf,
+  SELECT_NOTIFICATION_KEY,
+  verifiedPayload,
+  type NotificationKey,
+} from './notification-signature'
 import type { Context, Scope } from 'effect'
 
 /**
@@ -19,8 +28,9 @@ import type { Context, Scope } from 'effect'
  * does the round trip out of band. Every such listener is the same skeleton:
  * decide whether this boot has a reason to listen, open a dedicated `pg`
  * connection, optionally install the triggers, `LISTEN` on one channel, hand
- * each payload to a handler that may never crash the server, and `UNLISTEN`
- * and close when the scope ends. This module is that skeleton; each listener
+ * each payload whose signature verifies (`notification-signature.ts`) to a
+ * handler that may never crash the server, and `UNLISTEN` and close when the
+ * scope ends. This module is that skeleton; each listener
  * keeps only its gate and its payload handling.
  *
  * ## The connection is a scoped resource (standing rule E3)
@@ -93,6 +103,8 @@ const connect = async (databaseUrl: string, setup: PgNotifySetup): Promise<Clien
   })
   try {
     await client.connect()
+    // Before the setup: a trigger it installs signs with the key it reads.
+    const key = await notificationKeyFor(client)
 
     // Every statement runs sequentially on the one connection. A pg `Client` is
     // a single connection, NOT a pool: overlapping `query()` calls are silently
@@ -112,7 +124,12 @@ const connect = async (databaseUrl: string, setup: PgNotifySetup): Promise<Clien
 
     client.on('notification', (message) => {
       if (message.channel !== setup.channel || !message.payload) return
-      setup.onNotification(message.payload)
+      const payload = verifiedPayload(key, message.payload)
+      if (payload === undefined) {
+        logWarning(`Dropped a notification on "${setup.channel}" that no Sovrium trigger sent.`)
+        return
+      }
+      setup.onNotification(payload)
     })
     client.on('error', () => {
       // Connection errors are recoverable on the next restart; silently ignore
@@ -123,6 +140,25 @@ const connect = async (databaseUrl: string, setup: PgNotifySetup): Promise<Clien
   } catch (error: unknown) {
     setup.onOpenFailure(error)
     await client.end().catch(() => undefined)
+    return undefined
+  }
+}
+
+/**
+ * The key the engine's triggers sign their notifications with, stored first
+ * when none is (`notification-signature.ts`). `undefined` when it cannot be
+ * read: every notification is then dropped, the safe direction.
+ *
+ * @total
+ */
+const notificationKeyFor = async (client: Client): Promise<NotificationKey | undefined> => {
+  try {
+    const fresh = freshNotificationKey()
+    await client.query(CREATE_NOTIFICATION_KEY_TABLE)
+    await client.query(INSERT_NOTIFICATION_KEY, [fresh.inner, fresh.outer])
+    return notificationKeyOf((await client.query(SELECT_NOTIFICATION_KEY)).rows[0])
+  } catch (error: unknown) {
+    logError('[notifications] could not read the key notifications are signed with', error)
     return undefined
   }
 }

@@ -42,12 +42,20 @@ export const report = (lines: readonly string[]): void => {
     dryRun
       ? [
           [{ glyph: 'warn' as const, text: 'Dry run — nothing was written.' }],
-          rows.map((text) => ({ text })),
+          rows.map((text) => warningRow(text) ?? { text }),
           [{ text: 'Re-run without --dry-run to apply this plan.' }],
         ]
-      : [rows.map((text) => ({ glyph: 'ok' as const, text }))]
+      : [rows.map((text) => warningRow(text) ?? { glyph: 'ok' as const, text })]
   )
 }
+
+/** A `warning: ` line (an author value the plan skipped) as a ⚠ row; `undefined` for any other line. */
+const warningRow = (line: string) =>
+  line.startsWith(WARNING_PREFIX)
+    ? { glyph: 'warn' as const, text: line.slice(WARNING_PREFIX.length) }
+    : undefined
+
+const WARNING_PREFIX = 'warning: '
 
 /**
  * The report a `--dry-run` prints instead of writing.

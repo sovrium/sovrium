@@ -19,7 +19,8 @@
  * run is refused, with the same message.
  *
  * A refused reference fails the step with the records API's one message, and
- * nothing is written: the check runs before any row is touched.
+ * nothing is written: the check runs before any row is touched. On an update,
+ * a key the record already holds in the same field is no new reference.
  *
  * An inline `{ name, content }` value is stored as a file, as the records API
  * stores one ({@link admitAttachments}): in the column's bucket, recorded as
@@ -35,13 +36,18 @@ import {
   validateAttachmentReferences,
   type AttachmentWriter,
 } from '@/application/use-cases/buckets/validate-attachment-references'
+import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
+import { buildSystemSession } from '../../build-guest-session'
 import {
   createRunWrittenFiles,
   recordInlineStored,
   type RunWrittenFiles,
 } from '../run-written-files'
+import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { CallerWriteRequest } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import type { App } from '@/domain/models/app'
@@ -49,10 +55,12 @@ import type { App } from '@/domain/models/app'
 /**
  * Who a step writing as `actorId` is judged as: the app for the durable system
  * actor — admitted only the files `written` records — otherwise that person
- * with their resolved role. A role that cannot be read is no role at all,
- * which can only narrow what they may reference.
+ * with their resolved role, judged against the roles `app` declares (a name it
+ * no longer declares grants nothing). A role that cannot be read is no role at
+ * all, which can only narrow what they may reference.
  */
 const writerFor = (
+  app: App,
   actorId: string,
   // A run with no ledger stored nothing: a fresh empty one per call, so no write can ever reach it.
   written: RunWrittenFiles = createRunWrittenFiles()
@@ -63,7 +71,9 @@ const writerFor = (
         const auth = yield* AuthRepository
         // effect-swallow: an unreadable role reads as no role, which narrows the writer's reach.
         const role = yield* auth.getUserRole(actorId).pipe(Effect.orElseSucceed(() => undefined))
-        return role === undefined ? { authenticated: true } : { authenticated: true, role }
+        return role === undefined
+          ? { authenticated: true, userId: actorId }
+          : { authenticated: true, role: toGrantingRole(role, app), userId: actorId }
       })
 
 /** The values a write request carries, or none for a delete. */
@@ -84,22 +94,36 @@ export const attachmentRefusal = (input: {
 }): Effect.Effect<
   { readonly status: 'failure'; readonly error: string } | undefined,
   never,
-  AuthRepository | StorageService
+  AuthRepository | DataSourceRepository | StorageService | TableRepository
 > =>
   Effect.gen(function* () {
-    const writer = yield* writerFor(input.actorId, input.written)
+    const writer = yield* writerFor(input.app, input.actorId, input.written)
     const publicAccess = resolveStoragePublicAccess(process.env)
     const checks = input.requests.flatMap((request) => {
       const fields = valuesOf(request)
-      return fields === undefined ? [] : [{ tableName: request.tableName, fields }]
+      // A step writing as nobody reads nothing: it keeps to its own run's files, no key is held.
+      const recordIds =
+        request.op === 'update' && input.actorId !== SYSTEM_USER_ID ? [request.recordId] : []
+      return fields === undefined ? [] : [{ tableName: request.tableName, fields, recordIds }]
     })
-    const verdicts = yield* Effect.forEach(checks, ({ tableName, fields }) =>
-      validateAttachmentReferences({
-        scope: { app: input.app, tableName },
-        fields,
-        writer,
-        publicAccess,
-      }).pipe(
+    const verdicts = yield* Effect.forEach(checks, ({ tableName, fields, recordIds }) =>
+      Effect.flatMap(
+        // An update's record: a file a field of it already holds is no new reference.
+        readHeldAttachmentRows({
+          session: buildSystemSession(),
+          app: input.app,
+          tableName,
+          recordIds,
+          fields,
+          // The person the step writes as: what her read serves her is what is held.
+          servedTo: { userId: input.actorId },
+        }),
+        (held) =>
+          validateAttachmentReferences({
+            scope: { app: input.app, tableName },
+            ...{ fields, writer, publicAccess, held },
+          })
+      ).pipe(
         Effect.as(undefined),
         Effect.catch((refused) => Effect.succeed(refused.message))
       )
@@ -126,7 +150,11 @@ export const admitAttachments = (input: {
   readonly values: Readonly<Record<string, unknown>>
   readonly requests: readonly CallerWriteRequest[]
   readonly written?: RunWrittenFiles | undefined
-}): Effect.Effect<AttachmentAdmission, never, AuthRepository | StorageService> =>
+}): Effect.Effect<
+  AttachmentAdmission,
+  never,
+  AuthRepository | DataSourceRepository | StorageService | TableRepository
+> =>
   Effect.gen(function* () {
     const refused = yield* attachmentRefusal(input)
     if (refused !== undefined) return refused

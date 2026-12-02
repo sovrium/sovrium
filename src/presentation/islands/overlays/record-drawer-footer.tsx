@@ -9,8 +9,9 @@
  * A generic record sheet's footer, held at the bottom of the sheet while its
  * fields scroll: when and by whom the record last changed — "Edited 2 hours
  * ago by Hugo Renard", read from the table's updated-at and updated-by stamps,
- * and absent on a table that stamps none — then Cancel, which closes the sheet
- * and drops the edit, and Save.
+ * and absent on a table that stamps none — then Save, beside « Discard changes »
+ * once a field is edited, which closes the sheet and drops the edit. The sheet
+ * closes from its header's one Close otherwise.
  */
 
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
@@ -24,9 +25,9 @@ type RawRecord = Readonly<Record<string, unknown>>
 const FOOTER_CLASS =
   'border-border bg-background sticky bottom-0 -mx-4 -mb-4 mt-auto flex items-center gap-2 border-t px-4 py-3'
 const CANCEL_CLASS =
-  'border-border text-foreground hover:bg-muted text-md rounded border px-4 py-2 font-medium'
+  'border-border text-foreground hover:bg-muted text-sm rounded border px-4 py-2 font-medium'
 const SAVE_CLASS =
-  'bg-primary text-primary-foreground text-md rounded px-4 py-2 font-medium disabled:cursor-not-allowed'
+  'bg-primary text-primary-foreground text-sm rounded px-4 py-2 font-medium disabled:cursor-not-allowed'
 
 type Stamps = { readonly at: string; readonly by?: string }
 
@@ -54,7 +55,12 @@ function editedText(
   return time === '' ? undefined : fillPlaceholders(edited, { time, name })
 }
 
-/** The sticky footer: the last change, then Cancel and Save for a reader who may edit. */
+/**
+ * The sticky footer: the last change, then Save for a reader who may edit,
+ * with « Discard changes » before it once a field is edited. While the record
+ * holds what it loaded there is nothing to discard, and the header's Close is
+ * the sheet's one way out.
+ */
 export function SheetFooter({
   record,
   stamps,
@@ -82,16 +88,19 @@ export function SheetFooter({
   const name = editorName(record, stamps)
   const edited = editedText(record, stamps, name, words['edited'])
   return (
-    <div className={FOOTER_CLASS}>
+    <div
+      data-slot="sheet-footer"
+      className={FOOTER_CLASS}
+    >
       {edited !== undefined && <p className="text-muted-foreground text-sm">{edited}</p>}
       <div className="ml-auto flex items-center gap-2">
-        {canEdit && (
+        {canEdit && unchanged === false && (
           <button
             type="button"
             className={CANCEL_CLASS}
             onClick={onCancel}
           >
-            {words['cancel']}
+            {words['discardChanges'] ?? 'Discard changes'}
           </button>
         )}
         {canEdit && (

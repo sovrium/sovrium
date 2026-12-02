@@ -12,23 +12,39 @@
  */
 
 import { resolveDensityStep } from '@/domain/models/app/design/density-service'
+import { fieldsUnderGroupRules } from '@/domain/models/app/forms/field-groups-flow'
+import { recallsAnswers } from '@/domain/models/app/forms/form-answer-recall-service'
 import {
   buildConditionValueMap,
+  fieldSubmitIdentifier,
+  formTimeQuestions,
+  isFieldOpen,
   isFieldRequired,
   isFieldVisible,
 } from '@/domain/models/app/forms/form-field-helpers'
 import { renderInlineMarkdown } from '@/presentation/render/markdown/inline-markdown'
+import { holdRecallsInMarkdown, recallContextOf } from './form-answer-recall'
 import { calculationItem } from './form-calculation-item'
 import { resolveDocumentLang } from './form-document-lang'
+import { resolveAppointmentField } from './form-field-appointment'
 import { resolveText } from './form-field-text'
+import { withMasks } from './form-mask-field'
+import { resolveFormMedia } from './form-media'
+import { withOptionConditions } from './form-option-conditions'
+import { withOptionStockState } from './form-option-stock-state'
+import { withOptionPictures } from './form-picture-choice'
+import { withQuestionNumbers } from './form-question-numbers'
+import { questionWidthOf } from './form-question-width'
 import { withFieldEngineWords } from './form-recorder-label'
+import { resolveRepeatField } from './form-repeat-field'
+import { applyFormShuffle } from './form-shuffle'
 import { resolveSignatureField, resolveStandaloneField } from './form-standalone-field'
 import { resolveTableField } from './form-table-field'
 import type { FieldResolutionContext } from './form-field-text'
 import type { ResolvedFormField } from './form-resolved-field'
 import type { App } from '@/domain/models/app'
 import type { DensityStepName } from '@/domain/models/app/design'
-import type { Form, FormField, SectionField } from '@/domain/models/app/forms'
+import type { Form, FormField, FormMedia, SectionField } from '@/domain/models/app/forms'
 import type { FormOptionSets } from '@/domain/models/app/forms/form-option-source-service'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Table } from '@/domain/models/app/tables'
@@ -88,18 +104,28 @@ const resolveSectionItem = (
 function resolveField(
   field: Readonly<FormField>,
   table: Readonly<Table> | undefined,
-  languages: Languages | undefined,
-  context: FieldResolutionContext & { readonly index: number }
+  app: Readonly<App>,
+  context: FieldResolutionContext & {
+    readonly index: number
+    readonly values: Readonly<Record<string, unknown>>
+  }
 ): ResolvedFormField | undefined {
+  const { languages } = app
   const { activeLang, optionSets } = context
+  // A repeating group draws its rows from the values the page is served with.
+  if (field.kind === 'repeat') return resolveRepeatField(field, app, context)
   if (field.kind === 'calculation')
     return calculationItem(field, languages, activeLang, resolveText)
   if (field.kind === 'section') {
     return resolveSectionItem(field, context.index, languages, activeLang)
   }
   if (field.kind === 'signature') return resolveSignatureField(field, languages, activeLang)
+  // An appointment question: its slot picker, over the next free slots drawn without script.
+  if (field.kind === 'appointment')
+    return resolveAppointmentField(field, languages, activeLang, optionSets)
   if (field.kind === 'standalone') {
-    return resolveStandaloneField(field, languages, activeLang, optionSets)
+    const column = table?.fields.find((candidate) => candidate.name === field.name)
+    return resolveStandaloneField(field, languages, activeLang, { optionSets, column })
   }
   return resolveTableField(field, table, languages, context)
 }
@@ -120,12 +146,18 @@ function withConditionState(
   if (resolved.hidden) return resolved
   const conditional = field as Parameters<typeof isFieldVisible>[0]
   const conditionHidden = !isFieldVisible(conditional, values)
+  const conditionDisabled = !isFieldOpen(conditional, values)
   const required =
     conditional.requiredWhen !== undefined
       ? isFieldRequired(conditional, values)
       : resolved.required
-  if (!conditionHidden && required === resolved.required) return resolved
-  return { ...resolved, required, ...(conditionHidden ? { conditionHidden } : {}) }
+  if (!conditionHidden && !conditionDisabled && required === resolved.required) return resolved
+  return {
+    ...resolved,
+    required,
+    ...(conditionHidden ? { conditionHidden } : {}),
+    ...(conditionDisabled ? { conditionDisabled } : {}),
+  }
 }
 
 /**
@@ -154,21 +186,68 @@ export function resolveAllFields(
     form.submitTo.table !== undefined
       ? app.tables?.find((candidate) => candidate.name === form.submitTo.table)
       : undefined
-  const values = buildConditionValueMap(form, conditionValues)
-  return form.fields.flatMap((field, index) => {
-    const resolved = resolveField(field, table, app.languages, { activeLang, optionSets, index })
-    if (resolved === undefined) return []
-    // Help text is translated first, then rendered: a `$t:` value may carry markdown.
-    const withHelp = {
-      ...withFieldEngineWords(
-        resolved,
-        resolveDocumentLang(app.languages, activeLang),
-        app.languages
-      ),
-      helpTextHtml: renderInlineMarkdown(resolved.helpText),
+  const values = buildConditionValueMap(form, conditionValues, formTimeQuestions(form, app.tables))
+  const lang = resolveDocumentLang(app.languages, activeLang)
+  // A field of a conditional group is drawn under its group's rule too.
+  const resolvedFields = fieldsUnderGroupRules(form, fieldSubmitIdentifier).flatMap(
+    (field, index) => {
+      const context = { activeLang, optionSets, index, values: conditionValues }
+      const resolved = resolveField(field, table, app, context)
+      if (resolved === undefined) return []
+      const media = resolveFormMedia((field as { readonly media?: FormMedia }).media, {
+        languages: app.languages,
+        activeLang,
+        lang,
+      })
+      // Help text is translated first, then rendered: a `$t:` value may carry markdown.
+      const withHelp = {
+        ...withFieldEngineWords(resolved, lang, app.languages),
+        helpTextHtml: renderInlineMarkdown(resolved.helpText),
+        ...(media === undefined ? {} : { media }),
+        ...questionWidthOf({ ...field, media }),
+      }
+      const conditioned = withOptionConditions(
+        field,
+        withConditionState(field, withHelp, values),
+        values
+      )
+      return [withOptionPictures(field, conditioned)]
     }
-    return [withConditionState(field, withHelp, values)]
-  })
+  )
+  // Stock first (« 3 left », sold out); a shuffled form then draws a new order per render.
+  const recalled = withRecalls(
+    applyFormShuffle(
+      withOptionStockState(form, resolvedFields, lang, app.languages),
+      form.display?.shuffle,
+      undefined,
+      form.steps
+    ),
+    form.name,
+    conditionValues
+  )
+  const masked = withMasks(recalled, form, lang, app.languages)
+  // Numbered last, in the order drawn (after a shuffle) and on the conditions as served.
+  return withQuestionNumbers(form, masked, values)
+}
+
+/**
+ * Each field whose label or help text recalls an answer (`{{name}}`), given the
+ * answers the page is served with; the help text's markdown drawn around them,
+ * each recall held out of it until the help text is sanitized and drawn.
+ */
+function withRecalls(
+  fields: ReadonlyArray<ResolvedFormField>,
+  formName: string,
+  values: Readonly<Record<string, unknown>>
+): ReadonlyArray<ResolvedFormField> {
+  if (!fields.some((field) => recallsAnswers(field.label) || recallsAnswers(field.helpText)))
+    return fields
+  const recall = recallContextOf(formName, fields, values)
+  return fields.map((field) =>
+    recallsAnswers(field.label) || recallsAnswers(field.helpText)
+      ? { ...field, recall, helpTextHtml: holdRecallsInMarkdown(field.helpText) }
+      : field
+  )
 }
 
 /** A field together with the section items declared immediately before it. */
@@ -219,7 +298,8 @@ export function stepItems(
 
 /**
  * Each step's description, translated FIRST and then rendered as inline
- * markdown — a `$t:` key may hold the markdown — keyed by step id.
+ * markdown — a `$t:` key may hold the markdown — keyed by step id. An answer it
+ * recalls (`{{name}}`) is held out of the markdown, and printed by the step.
  */
 export function stepDescriptionsHtml(
   steps: NonNullable<Form['steps']>,
@@ -229,7 +309,7 @@ export function stepDescriptionsHtml(
   return Object.fromEntries(
     steps.map((step) => [
       step.id,
-      renderInlineMarkdown(resolveText(step.description, languages, '', activeLang)),
+      holdRecallsInMarkdown(resolveText(step.description, languages, '', activeLang)),
     ])
   )
 }

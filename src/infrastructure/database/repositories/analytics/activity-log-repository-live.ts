@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, desc, eq, gte, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, notInArray, sql, type SQL } from 'drizzle-orm'
 import {
   ActivityLogRepository,
   ActivityLogDatabaseError,
@@ -13,6 +13,7 @@ import {
   type ActivityLogPage,
   type ActivityLogPageQuery,
 } from '@/application/ports/repositories/analytics/activity-log-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { resolveActorUserId } from '@/domain/models/app/auth/guest-session'
 import {
   authUsersTable,
@@ -24,7 +25,10 @@ import {
   type DatabaseService,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
-import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
+import {
+  activityLogs as activityLogsPg,
+  SHARE_ACTIONS,
+} from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
 import { makeDbWrap, passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -99,8 +103,13 @@ const pageCondition = (
   const admission = admissionForFilters(query.admission, filters)
   return and(
     gte(activityLogs.createdAt, dialect.sql.dateIntervalAgo(1, 'year')),
+    // The `share` and `unshare` entries name who a record is shared with: an admin's feed alone lists them.
+    query.admission === 'everything'
+      ? undefined
+      : notInArray(sql`${activityLogs.action}`, [...SHARE_ACTIONS]),
     filters.tableName === undefined ? undefined : eq(activityLogs.tableName, filters.tableName),
-    filters.action === undefined ? undefined : eq(activityLogs.action, filters.action),
+    // The action is named through the table's column and its value bound, never spliced.
+    filters.action === undefined ? undefined : sql`${activityLogs.action} = ${filters.action}`,
     filters.userId === undefined ? undefined : eq(activityLogs.userId, filters.userId),
     filters.since === undefined ? undefined : gte(activityLogs.createdAt, filters.since),
     admission === 'everything'
@@ -191,7 +200,7 @@ const toActivityLog = (row: {
   userAgent: row.userAgent,
   user:
     row.userId && row.userName && row.userEmail
-      ? { id: row.userId, name: row.userName, email: row.userEmail }
+      ? { id: row.userId, name: row.userName, email: readableAddress(row.userEmail) ?? '' }
       : null,
 })
 

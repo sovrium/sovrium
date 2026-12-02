@@ -26,7 +26,7 @@ import { DataFilterSchema, DataSortSchema } from './pages/components/data-source
  *
  * The shared `dataBoundFields` bundle is ROWS-oriented: it carries `autoSave`
  * and `search` alongside a `DataSourceSchema` whose `mode` / `pagination` /
- * `param` / `searchEngine` / `bindTo` controls all describe a component that
+ * `param` / `searchFields` / `bindTo` controls all describe a component that
  * RENDERS records. A `select` renders a *choice list*, not records — spreading
  * that bundle would validate a dozen properties the control can never honour,
  * which is exactly the "config that validates and silently does nothing" class

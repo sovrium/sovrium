@@ -124,6 +124,31 @@ export const releaseLiteralTokens = (text: string): string =>
         .replaceAll(PRINTED_LITERAL_DOLLAR, () => '$')
     : text
 
+/** A `$` that starts a token, in a value a pass writes. */
+const TOKEN_DOLLAR = /\$(?=[A-Za-z_])/g
+
+/**
+ * A VALUE a page pass writes (a route segment, a query value, an `$app` fact,
+ * an invitation's inviter), with each `$` that would start a token held as
+ * {@link LITERAL_DOLLAR}: the value is filled once, and no later pass reads a
+ * reference it carries (`$record.code` in a route segment prints as itself,
+ * never as the row's code). Released as `$` with the finished document, as an
+ * escaped token is.
+ */
+export const asLiteralValue = (value: string): string =>
+  value.includes('$') ? value.replace(TOKEN_DOLLAR, () => LITERAL_DOLLAR) : value
+
+/** {@link LITERAL_DOLLAR} as an address parser percent-encodes it (UTF-8 `EF B7 90`). */
+const ENCODED_LITERAL_DOLLAR = /%EF%B7%90/gi
+
+/**
+ * An address the address check rebuilt (`new URL(…).href`), each
+ * {@link LITERAL_DOLLAR} it percent-encoded given back, so the address is
+ * released with the `$` the value held rather than its encoding.
+ */
+export const keepLiteralDollars = (address: string): string =>
+  address.includes('%') ? address.replace(ENCODED_LITERAL_DOLLAR, () => LITERAL_DOLLAR) : address
+
 /** The keys whose subtree is data a page reads rather than text it prints. */
 const DATA_KEYS: ReadonlySet<string> = new Set([
   'dataSource',
@@ -138,6 +163,9 @@ const DATA_KEYS: ReadonlySet<string> = new Set([
   // reader that honours the escape itself.
   'onSuccess',
 ])
+
+/** Whether `key` holds data a page reads rather than text it prints ({@link DATA_KEYS}). */
+export const isDataKey = (key: string): boolean => DATA_KEYS.has(key)
 
 /**
  * {@link protectLiteralTokens} over every string of a config value, skipping

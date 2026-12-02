@@ -6,6 +6,7 @@
  */
 
 import { useMemo } from 'react'
+import { usePhoneViewport } from '../../hooks/use-phone-viewport'
 import { useViewportBelow } from './use-narrow-viewport'
 import type { DataTableIslandProps } from './island-props'
 import type { DataTableColumn } from '@/domain/models/app/pages/components/component-types/data/table/schema'
@@ -50,6 +51,12 @@ function openItemOf(columns: readonly DataTableColumn[]): RowClick | undefined {
     : { type: 'navigate', path: action.url }
 }
 
+/** A grid read as items whose row actions are a menu: each item draws that menu. */
+const keepsMenuColumns = (props: DataTableIslandProps): boolean =>
+  props.phoneLayout !== undefined &&
+  props.phoneLayout !== 'scroll' &&
+  props.rowActions?.display === 'menu'
+
 /**
  * The grid as a phone reads it.
  *
@@ -66,6 +73,9 @@ function openItemOf(columns: readonly DataTableColumn[]): RowClick | undefined {
  * the actions reachable from nowhere. Its row keeps opening the panel, and the
  * columns stay unless a navigate-only Open item is there to take the tap.
  *
+ * A grid read as items whose row actions are a menu keeps its action columns:
+ * each item ends with the row's one Actions button.
+ *
  * Above `md`, or with no open target, the props come back untouched.
  */
 export function phoneRowOpen(props: DataTableIslandProps, belowMd: boolean): DataTableIslandProps {
@@ -74,11 +84,19 @@ export function phoneRowOpen(props: DataTableIslandProps, belowMd: boolean): Dat
   const authored = props.rowExpandPanel === true ? undefined : props.onRowClick
   const onRowClick = authored ?? openItemOf(columns)
   if (onRowClick === undefined) return props
-  return { ...props, onRowClick, columns: columns.filter((column) => !isActionColumn(column)) }
+  const kept = keepsMenuColumns(props)
+    ? columns
+    : columns.filter((column) => !isActionColumn(column))
+  return { ...props, onRowClick, columns: kept }
 }
 
 /** {@link phoneRowOpen}, following the viewport live. */
 export function usePhoneRowOpen(props: DataTableIslandProps): DataTableIslandProps {
   const belowMd = useViewportBelow(BELOW_MD_QUERY)
   return useMemo(() => phoneRowOpen(props, belowMd), [props, belowMd])
+}
+
+/** Whether the grid reads as items now: `rows` on a phone, `rows-always` at every width. */
+export function useReadsAsItems(phoneLayout: DataTableIslandProps['phoneLayout']): boolean {
+  return usePhoneViewport(phoneLayout === 'rows') || phoneLayout === 'rows-always'
 }

@@ -1,0 +1,16 @@
+# One record opened in place, wide enough to read every field at once: each
+# field of the table in its order, label above value, then the records that
+# link to it and its activity. Save writes it back; an admin also finds Delete
+# under More actions. `?record=<id>` opens it directly, and `?record=new`
+# (or the toolbar's New button) opens it empty to add one.
+type: sheet
+id: movements-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: movements
+# Previous and Next step through the records of the grid it was opened from,
+# in the grid's order and filter, so a stocktake walks the list without
+# closing the sheet.
+navigation:
+  siblings: true

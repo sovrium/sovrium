@@ -10,6 +10,7 @@ import {
   buildCreateAuthorshipOverrides,
   buildCurrentUserDefaults,
   buildUpdateAuthorshipOverrides,
+  withoutAuthorshipPersonWrites,
 } from '@/domain/models/app/tables/authorship-fields'
 import type { App } from '@/domain/models/app'
 
@@ -36,7 +37,12 @@ export const applyAuthorshipOverrides = (input: {
   readonly tableName: string
   readonly userId: string
 }): Readonly<Record<string, unknown>> => {
-  const { phase, fields, tables, tableName, userId } = input
+  const { phase, tables, tableName, userId } = input
+  // A change never writes who made, changed or deleted the record.
+  const fields =
+    phase === 'update'
+      ? withoutAuthorshipPersonWrites(tables, tableName, input.fields)
+      : input.fields
   if (isGuestSession(userId)) return { ...fields }
   const overrides =
     phase === 'create'

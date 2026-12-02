@@ -1,0 +1,55 @@
+# An assistant that answers questions about the records: the open pipeline,
+# the tasks due this week, which company a contact works for. It reads the
+# tables as the person asking, through config/agents/records-assistant.yaml
+# and each table's `aiAccess`.
+#
+# It needs an AI provider at runtime: set AI_PROVIDER (`ollama` for a model
+# running on your own machine) and, if the provider needs one, AI_MODEL.
+# Without it the rest of the app runs, and this page says what to set.
+name: assistant
+path: /assistant
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Fernhill & Co
+  description: Ask questions about the accounts, deals, tasks and inquiries.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Answers from the companies, contacts, deals, tasks and inquiries
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: records-assistant
+                    placeholder: Ask about the pipeline, a company or the tasks due
+                    showHistory: true
+                    chatHeight: 520

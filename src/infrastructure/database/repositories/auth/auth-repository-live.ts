@@ -5,14 +5,16 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, asc, count, countDistinct, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, count, countDistinct, eq, inArray, isNull, not, or } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   AuthRepository,
   AuthDatabaseError,
 } from '@/application/ports/repositories/auth/auth-repository'
 import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
+import { endAccountSessions, writeAccountBan } from '@/infrastructure/database/account-ban'
 import {
   authUsersTable,
   authSessionsTable,
@@ -25,14 +27,7 @@ import {
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
-import {
-  findUserContactById,
-  findUserContactsByIds,
-  findUserEmailById,
-  findUserProfileById,
-  findUserEmailsByIds,
-  findUserIdsByEmails,
-} from './user-contact-repository-live'
+import * as contactReads from './user-contact-repository-live'
 
 /**
  * The most accounts one `getUserDisplayLabels` call names. A page of records is
@@ -47,7 +42,7 @@ const MAX_LABELLED_ACCOUNTS = 1000
  */
 const accountLabel = (row: { readonly name: string | null; readonly email: string }): string => {
   const name = typeof row.name === 'string' ? row.name.trim() : ''
-  return name.length > 0 ? name : row.email
+  return name.length > 0 ? name : (readableAddress(row.email) ?? '')
 }
 
 /**
@@ -59,7 +54,8 @@ const accountLabel = (row: { readonly name: string | null; readonly email: strin
  */
 const directoryLabel = (row: { readonly name: string | null; readonly email: string }): string => {
   const name = typeof row.name === 'string' ? row.name.trim() : ''
-  return name.length > 0 ? name : redactEmail(row.email)
+  const email = readableAddress(row.email)
+  return name.length > 0 || email === null ? name : redactEmail(email)
 }
 
 /** Wrap a DB promise, adapting failures to AuthDatabaseError. */
@@ -76,13 +72,8 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
       return db.update(users).set({ emailVerified: true }).where(eq(users.id, userId))
     }).pipe(Effect.asVoid),
 
-  // The contact reads (`user-contact-repository-live.ts`).
-  findUserEmailById,
-  findUserEmailsByIds,
-  findUserIdsByEmails,
-  findUserContactById,
-  findUserContactsByIds,
-  findUserProfileById,
+  // The contact reads, each export of `user-contact-repository-live.ts`.
+  ...contactReads,
 
   getUserRole: (db) => (userId: string) =>
     Effect.gen(function* () {
@@ -144,20 +135,27 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
       return new Map(rows.map((row) => [row.id, accountLabel(row)] as const))
     }),
 
-  listAccountChoices: (db) => (limit: number) =>
+  listAccountChoices: (db) => (limit: number, roles?: readonly string[]) =>
     Effect.gen(function* () {
       const bound = Math.max(0, Math.min(limit, MAX_LABELLED_ACCOUNTS))
-      if (bound === 0) return []
+      if (bound === 0 || roles?.length === 0) return []
       const rows = yield* wrap(async () => {
         const users = authUsersTable()
+        // No banned account, as in the directory; candidate roles narrow in the query.
+        const held = roles === undefined ? undefined : inArray(users.role, [...roles])
         return await db
-          .select({ id: users.id, name: users.name, email: users.email })
+          .select({ id: users.id, name: users.name, email: users.email, role: users.role })
           .from(users)
+          .where(and(or(isNull(users.banned), not(users.banned)), held))
           .orderBy(asc(users.name), asc(users.email))
           .limit(bound)
       })
       return rows
-        .map((row) => ({ id: row.id, label: directoryLabel(row) }))
+        .map((row) => ({
+          id: row.id,
+          label: directoryLabel(row),
+          ...(row.role ? { role: row.role } : {}),
+        }))
         .toSorted((a, b) => a.label.localeCompare(b.label))
     }),
 
@@ -192,13 +190,24 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
       return !isBanInForce(row.banned, row.banExpires, Date.now())
     }),
 
-  // `rows[0]` is `undefined` for an absent row and `{ role: null }` for a NULL
-  // role: the two answers the port keeps apart, without a second read.
-  findUserRole: (db) => (userId: string) =>
-    wrap(() => {
-      const users = authUsersTable()
-      return db.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1)
-    }).pipe(Effect.map((rows) => rows[0])),
+  activeUserIdsOf: (db) => (userIds: readonly string[]) =>
+    Effect.gen(function* () {
+      if (userIds.length === 0) return new Set<string>()
+      const rows = yield* wrap(async () => {
+        const users = authUsersTable()
+        return await db
+          .select({ id: users.id, banned: users.banned, banExpires: users.banExpires })
+          .from(users)
+          .where(inArray(users.id, [...userIds]))
+      })
+      const now = Date.now()
+      return new Set(
+        rows.filter((row) => !isBanInForce(row.banned, row.banExpires, now)).map((row) => row.id)
+      )
+    }),
+
+  // `findUserRole` is a contact read too (`...contactReads` above): one shape for
+  // a `runAs` account's check and an OAuth caller's standing under the list.
 
   findSessionSignInMethod: (db) => (sessionId: string) =>
     wrap(() => {
@@ -210,14 +219,12 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
         .limit(1)
     }).pipe(Effect.map((rows) => rows[0]?.signInMethod ?? undefined)),
 
+  // The one ban routine every road but the administrator's endpoint shares (`account-ban.ts`).
   banUser: (db) => (userId: string, reason?: string) =>
-    wrap(() => {
-      const users = authUsersTable()
-      return db
-        .update(users)
-        .set(reason === undefined ? { banned: true } : { banned: true, banReason: reason })
-        .where(eq(users.id, userId))
-    }).pipe(Effect.asVoid),
+    wrap(() => writeAccountBan(db, userId, reason)),
+
+  endUserSessions: (db) => (userId: string) =>
+    wrap(() => endAccountSessions(db, userId)).pipe(Effect.asVoid),
 
   unbanUser: (db) => (userId: string) =>
     wrap(() => {
@@ -329,7 +336,8 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
           .limit(1)
       })
       const first = result[0]
-      return first ? { email: first.email } : undefined
+      const email = readableAddress(first?.email)
+      return email === null ? undefined : { email }
     }),
 
   // Count the ACTIVE admins — those holding one of `adminRoles` whose account
@@ -382,8 +390,8 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
             .orderBy(asc(users.email))
         })
         return rows
-          .map((row) => row.email)
-          .filter((email): email is string => typeof email === 'string' && email !== '')
+          .map((row) => readableAddress(row.email))
+          .filter((email): email is string => email !== null && email !== '')
       }),
 }
 

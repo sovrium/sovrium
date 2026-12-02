@@ -57,10 +57,20 @@
  */
 
 import { Effect } from 'effect'
+import {
+  TRIGGER_SECRETS_VARIABLE,
+  withTriggerSecrets,
+} from '@/application/ports/contracts/trigger-secrets'
+import {
+  WRITE_CONTEXT_VARIABLE,
+  withWriteContext,
+  type WriteContextShape,
+} from '@/application/ports/services/write-context'
 import { currentDbQueryCount } from '@/infrastructure/telemetry/db-query-counter'
 import { runRequest } from '@/infrastructure/telemetry/observability-runtime'
 import { currentRequestTrace } from '@/infrastructure/telemetry/request-trace-context'
 import { getTelemetryConfig } from '@/infrastructure/telemetry/telemetry-config'
+import type { SecretSetting } from '@/domain/models/app/postgres/secrets/secret-setting-service'
 import type { Tracer } from 'effect'
 import type { Context } from 'hono'
 
@@ -111,8 +121,16 @@ export async function runRequestEffect<A, E = never>(
       ? Effect.logDebug(`${method} ${route}`)
       : Effect.logDebug(`${method} ${route}`).pipe(Effect.annotateLogs({ 'request.id': requestId }))
 
+  // The database secrets a records API write route resolved for its triggers,
+  // handed to the request's writes; every other request is handed none.
+  const secrets = c.get(TRIGGER_SECRETS_VARIABLE) as readonly SecretSetting[] | undefined
+  // The write context the request's write route installed: its mutation id, and
+  // where its writes note what they changed (`presentation/api/middleware/mutation-id.ts`).
+  const write = c.get(WRITE_CONTEXT_VARIABLE) as WriteContextShape | undefined
+  const handed = withWriteContext(write)(withTriggerSecrets(secrets)(provided))
+
   const annotated = requestLog.pipe(
-    Effect.andThen(provided),
+    Effect.andThen(handed),
     // Stamp the per-request DB query count onto the root span AT PROGRAM
     // COMPLETION (an attribute in `withSpan`'s options would be evaluated at
     // span creation, when the count is still 0). `currentDbQueryCount()` reads

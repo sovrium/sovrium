@@ -12,15 +12,19 @@ import {
   CommentTriggerFilterSchema,
   CommentTriggerSchema,
   CronTriggerSchema,
+  EmailTriggerSchema,
   FormTriggerSchema,
   ManualTriggerSchema,
   RecordTriggerSchema,
   WebhookTriggerSchema,
 } from '@/domain/models/app/automations/trigger'
 import triggerAuthFormBody from '@/domain/models/app/automations/trigger/auth-form-triggers.docs.md' with { type: 'file' }
+import triggerEmailBody from '@/domain/models/app/automations/trigger/email-triggers.docs.md' with { type: 'file' }
 import triggerManualChainedBody from '@/domain/models/app/automations/trigger/manual-chained-triggers.docs.md' with { type: 'file' }
 import triggerRecordCommentBody from '@/domain/models/app/automations/trigger/record-comment-triggers.docs.md' with { type: 'file' }
+import triggerWebhookAuthBody from '@/domain/models/app/automations/trigger/webhook-authentication.docs.md' with { type: 'file' }
 import triggerWebhookCronBody from '@/domain/models/app/automations/trigger/webhook-cron-triggers.docs.md' with { type: 'file' }
+import triggerWebhookFunctionBody from '@/domain/models/app/automations/trigger/webhook-function-endpoints.docs.md' with { type: 'file' }
 import triggerWebhookTelemetryBody from '@/domain/models/app/automations/trigger/webhook-telemetry-triggers.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 
@@ -65,7 +69,7 @@ export const automationTriggers = defineSection({
       slug: 'trigger-webhook-cron',
       title: 'Webhook & Cron Triggers',
       description:
-        'Start an automation from an inbound HTTP request or a schedule — methods, inbound auth, deduplication, rate limits, and cron expressions with timezones.',
+        'Start an automation from an inbound HTTP request or a schedule: methods, deduplication, rate limits, answers, and cron expressions with timezones.',
       keywords: [
         'sovrium',
         'webhook trigger',
@@ -84,12 +88,55 @@ export const automationTriggers = defineSection({
       sidebarLabel: 'Webhook & Cron',
       body: triggerWebhookCronBody,
       documents: [WebhookTriggerSchema, CronTriggerSchema],
+      stories: ['US-AUTOMATIONS-TRIGGERS-WEBHOOK'],
+    }),
+    defineArticle({
+      slug: 'trigger-webhook-auth',
+      title: 'Webhook Authentication',
+      description:
+        "Checking who calls a webhook: a shared secret, a provider's signature, a signed-in session, and a provider's subscription handshake.",
+      keywords: [
+        'sovrium',
+        'webhook auth',
+        'hmac',
+        'signature',
+        'stripe',
+        'svix',
+        'session',
+        'apiKey',
+        'verification',
+      ],
+      order: 5111,
+      sidebarLabel: 'Webhook Authentication',
+      body: triggerWebhookAuthBody,
+      documents: [],
       stories: [
-        'US-AUTOMATIONS-TRIGGERS-WEBHOOK',
         'US-AUTOMATIONS-TRIGGERS-WEBHOOK-SIGNATURES',
         'US-AUTOMATIONS-TRIGGERS-WEBHOOK-VERIFICATION',
         'US-AUTOMATIONS-TRIGGERS-WEBHOOK-SESSION',
       ],
+    }),
+    defineArticle({
+      slug: 'trigger-webhook-function',
+      title: 'Function Endpoints',
+      description:
+        'Serve an automation at your own address under /fn/ and answer with what its steps computed: explicit auth, CORS, a 1 MB body and a 30-second run.',
+      keywords: [
+        'sovrium',
+        'function endpoint',
+        'serverless function',
+        'edge function',
+        'path',
+        'auth public',
+        'cors origins',
+        'webhook response',
+        'runTypescript',
+      ],
+      order: 5112,
+      sidebarLabel: 'Function Endpoints',
+      body: triggerWebhookFunctionBody,
+      documents: [],
+      stories: ['US-AUTOMATIONS-TRIGGERS-WEBHOOK-FUNCTION'],
     }),
     defineArticle({
       slug: 'trigger-webhook-telemetry',
@@ -114,6 +161,32 @@ export const automationTriggers = defineSection({
       body: triggerWebhookTelemetryBody,
       documents: [],
       stories: ['US-AUTOMATIONS-TRIGGERS-WEBHOOK-TELEMETRY'],
+    }),
+    defineArticle({
+      slug: 'trigger-email',
+      title: 'Email Trigger',
+      description:
+        'Start an automation from each email your own mail server relays: sanitised HTML, typed attachments, loop protection, and a sender only your server verifies.',
+      keywords: [
+        'sovrium',
+        'email trigger',
+        'inbound email',
+        'received email',
+        'mail relay',
+        'message/rfc822',
+        'Postfix pipe',
+        'auto-reply',
+        'bounce',
+        'DMARC',
+        'Authentication-Results',
+        'authservId',
+        'attachments',
+      ],
+      order: 5117,
+      sidebarLabel: 'Email',
+      body: triggerEmailBody,
+      documents: [EmailTriggerSchema],
+      stories: ['US-AUTOMATIONS-TRIGGERS-EMAIL'],
     }),
     defineArticle({
       slug: 'trigger-auth-form',

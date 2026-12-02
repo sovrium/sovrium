@@ -38,12 +38,26 @@ export const FormTriggerSchema = Schema.Struct({
   history: Schema.optional(TriggerHistorySchema),
   /** Top-level form name from app.forms[].name. Cross-validated. */
   form: FormNameSchema,
+
+  /**
+   * What starts the run: a submission of the form (the default), or the
+   * form's opening, once per opening, for sending invitations.
+   */
+  event: Schema.optional(
+    Schema.Literals(['submitted', 'opened']).pipe(
+      Schema.annotate({
+        defaultNote: 'submitted',
+        description:
+          "submitted: each accepted submission starts a run. opened: one run per opening of the form, when its opensAt passes or when a form seen as a draft is published; a form first seen already open runs nothing. The run's trigger data holds the form's name, its url on the instance's address, the shortUrls of the links pointing at it, opensAt and closesAt.",
+      })
+    )
+  ),
 }).pipe(
   Schema.annotate({
     identifier: 'FormTrigger',
     title: 'Form Trigger',
     description:
-      'Trigger automation when a top-level form is submitted. The `form` property references forms[].name (HARD BREAK: was a page path).',
+      'Trigger automation when a top-level form is submitted, or, with event: opened, when it opens. The `form` property references forms[].name (HARD BREAK: was a page path).',
   })
 )
 

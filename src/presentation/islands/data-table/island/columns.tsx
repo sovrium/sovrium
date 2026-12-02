@@ -11,10 +11,10 @@ import { autoGenerateColumns, autoGenerateColumnsFromFields } from '../auto-colu
 import { mapColumnsToColumnDefs } from '../formatting'
 import { InlineExpandToggle } from '../inline-expand/inline-expand-row'
 import { SelectAllCheckbox, SelectRowCheckbox } from '../selection/selection-checkboxes'
-import type { DataTableColumnDef } from './table-features'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type { TableRecord } from '../../runtime/types'
 import type { RowActionHandler, RowActionsDisplay } from '../row-actions/row-action-types'
+import type { DataTableColumnDef } from './table-features'
 import type {
   DataTableColumn,
   DataTableSelection,
@@ -101,12 +101,6 @@ export interface BuildColumnsOptions {
    * `use-island-setup`'s `params.fieldMeta`.
    */
   readonly fieldMeta?: FieldMetaMap
-  /**
-   * When true, auto-generated columns (no explicit `columns` config) opt into
-   * inline double-click editing. Used by `refreshMode: 'realtime'` tables,
-   * which are inline-editable by default so optimistic updates can fire.
-   */
-  readonly autoColumnsEditable?: boolean
   /** Draw the leading row-number column (schema `showRowNumbers`). */
   readonly showRowNumbers?: boolean
   /** Draw the leading toggle each row opens its record under itself with. */
@@ -134,6 +128,10 @@ export interface BuildColumnsOptions {
   readonly cancelLabel?: string
   /** How the action column draws its actions (`rowActions.display`). */
   readonly rowActionsDisplay?: RowActionsDisplay
+  /** The bound table tracks reading: a row's read state is never a column. */
+  readonly tracksReading?: boolean
+  /** The keys the bound endpoint orders by, when its answer names them (`sortKeys`). */
+  readonly sortKeys?: readonly string[] | undefined
 }
 
 export function buildColumns(options: BuildColumnsOptions): DataTableColumnDef[] {
@@ -144,7 +142,6 @@ export function buildColumns(options: BuildColumnsOptions): DataTableColumnDef[]
     tableFields,
     onActionClick,
     fieldMeta,
-    autoColumnsEditable,
     showRowNumbers,
     rowNumberOffset,
     tableName,
@@ -161,10 +158,10 @@ export function buildColumns(options: BuildColumnsOptions): DataTableColumnDef[]
   // (which may include system fields like id, created_at)
   const autoOptions = {
     locale,
-    editable: autoColumnsEditable,
     fieldMeta,
     tableName,
     onButtonInvoked,
+    sortKeys: options.sortKeys,
   }
 
   const baseColumns: DataTableColumnDef[] =
@@ -181,11 +178,12 @@ export function buildColumns(options: BuildColumnsOptions): DataTableColumnDef[]
             ...(options.rowActionsDisplay === undefined
               ? {}
               : { rowActionsDisplay: options.rowActionsDisplay }),
+            sortKeys: options.sortKeys,
           }),
         ]
       : tableFields && tableFields.length > 0
         ? [...autoGenerateColumnsFromFields(tableFields, autoOptions)]
-        : [...autoGenerateColumns(records, autoOptions)]
+        : [...autoGenerateColumns(records, autoOptions, options.tracksReading === true)]
 
   return [
     ...(options.inlineExpand === true ? [buildInlineExpandColumn()] : []),

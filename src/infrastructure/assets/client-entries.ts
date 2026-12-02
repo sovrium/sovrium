@@ -37,11 +37,11 @@ import {
 import { diskChunkReader, embeddedChunkReader } from './island-chunk-readers'
 import {
   computeChunkPreloadManifest,
-  computeIslandPreloadManifest,
   toEmittedChunkPaths,
   type IslandChunkReader,
-  type IslandPreloadManifest,
+  type IslandPreloadResolver,
 } from './island-preload-manifest'
+import { islandPreloadsOf } from './island-reach'
 
 const isProduction = isProductionEnv()
 
@@ -101,6 +101,7 @@ export const CLIENT_CHUNK_DIR = 'client-chunks'
  */
 const CLIENT_FEATURE_CHUNK_NAMES: Readonly<Record<string, string>> = {
   core: 'client-core-runtime',
+  navigation: 'spa-nav-interceptor',
 }
 
 /**
@@ -362,19 +363,15 @@ export async function servePrebuiltIslandEntry(
 /**
  * The prebuilt island bundle as the page renderer consumes it: the entry's
  * content-hashed name (`island-entry-<hash>.js`, the name pages reference) and
- * the preload manifest computed over the stable-named entry it stands for.
+ * the page preload resolver over the stable-named entry it stands for.
  */
 export async function prebuiltIslandBuild(): Promise<{
   readonly entryFile: string
-  readonly preloads: IslandPreloadManifest
+  readonly preloadsFor: IslandPreloadResolver
 }> {
   logDebug('[ISLANDS] Using pre-built island entry')
-  const preloads = await computeIslandPreloadManifest(
-    await prebuiltIslandReader(),
-    PREBUILT_ISLAND_ENTRY
-  )
   return {
     entryFile: hashedEntryName(PREBUILT_ISLAND_ENTRY, await readPrebuiltIslandEntry()),
-    preloads,
+    preloadsFor: islandPreloadsOf(await prebuiltIslandReader(), PREBUILT_ISLAND_ENTRY),
   }
 }

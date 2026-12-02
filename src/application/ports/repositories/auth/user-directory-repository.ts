@@ -90,6 +90,14 @@ export interface UserDirectoryQuery {
    * store with no `user_access` table. Every value is a bound parameter.
    */
   readonly scope?: { readonly userId: string; readonly tableSlugs: readonly string[] } | undefined
+  /**
+   * Narrow the page, in the same query, to the accounts whose stored role is
+   * among `roles`: the candidates of the `user` field a picker serves. Always
+   * the field's own list, read from the config by the caller, never a list a
+   * client sent — a role filter chosen by the client would answer who holds a
+   * role. An empty list narrows the page to no one.
+   */
+  readonly roles?: readonly string[] | undefined
 }
 
 /** Database error for user-directory reads. */

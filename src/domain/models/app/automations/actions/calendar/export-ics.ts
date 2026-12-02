@@ -17,6 +17,9 @@ const requiredEventText = (description: string) =>
 const optionalEventText = (description: string) =>
   Schema.optional(TemplateStringSchema.pipe(Schema.annotate({ description })))
 
+/** A reminder's lead time: a whole number of minutes, hours or days. */
+const REMINDER_DURATION = /^\d+\s*[mhd]$/
+
 /**
  * Calendar Export ICS Action (type: calendar, operator: exportIcs)
  *
@@ -94,9 +97,65 @@ export const CalendarExportIcsActionSchema = Schema.Struct({
         })
       )
     ),
+    status: Schema.optional(
+      TemplateStringSchema.pipe(
+        Schema.annotate({
+          defaultNote: 'none: the file states no status, as a plain invite',
+          description:
+            "Whether the event is `confirmed`, `tentative` or `cancelled` (`STATUS`), as a template (e.g. '{{trigger.record.status}}'). A cancelled event is sent as a cancellation (`METHOD:CANCEL`) that removes it from the calendar holding the same `uid`. Any other value fails the step.",
+        })
+      )
+    ),
+    recurrence: Schema.optional(
+      TemplateStringSchema.pipe(
+        Schema.annotate({
+          description:
+            "How the event repeats, as an iCalendar rule (`RRULE`, e.g. 'FREQ=WEEKLY;BYDAY=FR'), from `start` on. Left out, the event happens once. A rule the engine cannot read is refused by validate, or fails the step when a template fills it.",
+        })
+      )
+    ),
+    exdates: Schema.optional(
+      Schema.Array(
+        TemplateStringSchema.pipe(
+          Schema.annotate({
+            description:
+              "One occurrence of a repeating event that does not take place, as a template resolving to its date or date-time (e.g. '2026-12-25T13:00:00Z'). A value that is not a date fails the step.",
+          })
+        )
+      ).pipe(
+        Schema.annotate({
+          description:
+            'Occurrences of a repeating event that are skipped (`EXDATE`), written on the clock of `timezone`.',
+        })
+      )
+    ),
+    alarms: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          before: Schema.String.pipe(
+            Schema.annotate({
+              description:
+                "How long before the event starts the reminder shows, as a number and a unit (e.g. '15m', '2h', '1d').",
+            }),
+            Schema.check(
+              Schema.makeFilter(
+                (value: string) =>
+                  REMINDER_DURATION.test(value.trim()) ||
+                  `"${value}" is not a duration: write a number and a unit (m, h or d), e.g. '15m'`
+              )
+            )
+          ),
+        }).annotate({ description: 'One reminder shown before the event starts.' })
+      ).pipe(
+        Schema.annotate({
+          description:
+            "Reminders the calendar shows before the event starts (`VALARM`), each showing the event's title.",
+        })
+      )
+    ),
   }).annotate({
     description:
-      'The event to write: its title, start and optional end, whether it is all-day, where it is, its notes, the time zone it is written in, and its stable identifier.',
+      'The event to write: its title, start and optional end, whether it is all-day, where it is, its notes, the time zone it is written in, its stable identifier, its status, how it repeats and the reminders it carries.',
   }),
 }).pipe(
   Schema.annotate({

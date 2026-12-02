@@ -131,12 +131,44 @@ export const organisationFindingSchema = Schema.Struct({
   identifier: 'AdminOrganisationGraphFinding',
 })
 
+/**
+ * The decision that accepted a finding: its register id and its title, so the
+ * console can name it and link to `/_admin/decisions/<id>` without a second read.
+ */
+export const organisationFindingAcceptanceSchema = Schema.Struct({
+  decision: graphId(
+    'The `decisions[].id` of the accepted decision whose `accepts` names this finding.'
+  ),
+  title: Schema.String.annotate({
+    description: 'The title of that decision, as declared.',
+  }).pipe(Schema.check(Schema.isMinLength(1))),
+}).annotate({
+  strictKeys: true,
+  title: 'sovrium:strict-keys',
+  identifier: 'AdminOrganisationGraphFindingAcceptance',
+})
+
+/**
+ * A finding the configuration has accepted: the same finding, plus the decision
+ * that accepted it. Listed apart from `findings`, so `findingsCount` and the
+ * console's attention count keep meaning "findings to review".
+ */
+export const organisationAcceptedFindingSchema = Schema.Struct({
+  ...organisationFindingSchema.fields,
+  acceptedBy: organisationFindingAcceptanceSchema,
+}).annotate({
+  strictKeys: true,
+  title: 'sovrium:strict-keys',
+  identifier: 'AdminOrganisationGraphAcceptedFinding',
+})
+
 /** One severity's count, a non-negative integer. */
 const severityCount = (description: string) =>
   Schema.Int.annotate({ description }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)))
 
 /**
- * The findings counted by severity. The three counts sum to `findingsCount`;
+ * The findings left to review counted by severity (accepted findings are not
+ * counted). The three counts sum to `findingsCount`;
  * each is zero, never absent, when no finding has that severity, so a reader
  * never has to tell "none" from "not reported".
  */
@@ -149,5 +181,5 @@ export const organisationFindingsBySeveritySchema = Schema.Struct({
   title: 'sovrium:strict-keys',
   identifier: 'AdminOrganisationGraphFindingsBySeverity',
   description:
-    'The findings counted by severity (`critical`, `warning`, `notice`), summing to `findingsCount`. Each count is zero rather than absent when no finding has that severity. NOT narrowed by `?node=`.',
+    'The findings left to review counted by severity (`critical`, `warning`, `notice`), summing to `findingsCount`; accepted findings (`acceptedFindings`) are not counted. Each count is zero rather than absent when no finding has that severity. NOT narrowed by `?node=`.',
 })

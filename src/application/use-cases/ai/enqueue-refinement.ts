@@ -30,17 +30,20 @@ import { Cause, Effect } from 'effect'
 import { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import {
   applyBaselineGuard,
-  isExplicitUserValue,
+  areSourcesEmpty,
   type AiComputeKind,
 } from '@/domain/models/app/tables/ai-compute-baseline'
-import { fieldToRequestConfig } from '@/domain/models/app/tables/ai-compute-build-request'
+import { showSourcesOf } from '@/domain/models/app/tables/ai-compute-build-request'
+import { isTypedAiValue } from '@/domain/models/app/tables/ai-typed-value-service'
+import { refusesComputedOutput } from '@/domain/models/app/tables/data-protection-service'
 import { isAiComputeFieldType } from '@/domain/models/app/tables/fields/field-types/ai/ai-field-types'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import { logError, logWarning } from '@/infrastructure/logging/logger'
+import { logError } from '@/infrastructure/logging/logger'
 import { refineAiComputeField, type RefineAiComputeFieldInput } from './refine-field'
+import { describeRefinementFailure } from './refinement-failure-log'
 import type { AiComputeStoreError } from '@/application/ports/repositories/ai/ai-compute-status-repository'
 import type { AiService } from '@/application/ports/services/ai-service'
-import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
+import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
 import type { App, Table } from '@/domain/models/app'
 import type { Fields } from '@/domain/models/app/tables/fields'
 
@@ -56,18 +59,6 @@ const firesFor = (field: { readonly computeOn?: string }, op: 'insert' | 'update
   if (op === 'insert') return computeOn === 'create' || computeOn === 'both'
   return computeOn === 'update' || computeOn === 'both'
 }
-
-/** Concatenate the field's `sourceFields` (COALESCE-style, space-joined). */
-const buildSource = (
-  sourceFields: readonly string[],
-  fields: Readonly<Record<string, unknown>>
-): string =>
-  sourceFields
-    .map((sf) => {
-      const value = fields[sf]
-      return value === null || value === undefined ? '' : String(value)
-    })
-    .join(' ')
 
 /** Whether any configured source field changed between `old` and `incoming`. */
 const sourceChanged = (
@@ -94,16 +85,23 @@ interface FieldDecision {
  * the status row was never touched. Four of the seven AI types never declare
  * `computeOn` at all, so that was the common path, not an edge.
  *
- * `isExplicitUserValue` is the guard's own predicate rather than a re-statement,
- * so "the user really supplied this" cannot come to mean two different things.
+ * `isTypedAiValue` is the predicate the in-transaction planner answers with too,
+ * so "the user really supplied this" cannot come to mean two different things:
+ * on an update, a value equal to the one the field held was not written.
  */
 const userAuthoredAiFields = (
   table: Table,
-  incoming: Readonly<Record<string, unknown>>
+  op: 'insert' | 'update',
+  incoming: Readonly<Record<string, unknown>>,
+  old: Readonly<Record<string, unknown>> | undefined
 ): readonly AiComputeField[] =>
   (table.fields ?? [])
     .filter(isAiComputeField)
-    .filter((f) => f.name in incoming && isExplicitUserValue(f.type, incoming[f.name]))
+    .filter(
+      (f) =>
+        f.name in incoming &&
+        isTypedAiValue({ op, kind: f.type, incoming: incoming[f.name], stored: old?.[f.name] })
+    )
 
 /** Record `skipped` for a set of fields on one record (idempotent upserts). */
 const writeSkippedStatuses = (params: {
@@ -133,59 +131,6 @@ export interface AiComputeBatchWrite {
 }
 
 /**
- * Re-key every hand-written AI-compute column across a BATCH of records to
- * `skipped`, in one detached program rather than one per record.
- *
- * `skipped` rather than deleting the row: it already means "a user edit is in
- * the column and the worker declined to clobber it", which is exactly true of a
- * value the worker will now never touch. Deleting would also stop the false
- * claim, but it would erase the difference between "the user wrote this" and
- * "this field never had a status at all" — and since the read projection omits
- * the block entirely when no rows exist, a deleted row is indistinguishable
- * from a non-AI column. Re-keying keeps the four-state vocabulary closed and
- * lets the upsert clear the recorded provider error in the same write.
- *
- * The batch update paths never signalled the write phase at all, so a hand edit
- * arriving through `PATCH /records/batch` or a bulk update left a `failed`
- * status describing the user's own text — the identical defect the
- * single-record path had, reachable by a different endpoint. A fix that depends
- * on which endpoint the client happened to call is not a fix.
- *
- * The single-record paths get the same treatment inside
- * {@link signalAiComputeWritePhase}, which already receives the user's field
- * map; both routes share `userAuthoredAiFields`, so what counts as
- * "hand-written" cannot come to mean two different things.
- */
-export const markUserAuthoredAiFieldsForRecords = (params: {
-  readonly app: App
-  readonly tableName: string
-  readonly records: readonly AiComputeBatchWrite[]
-}): Effect.Effect<void, never, AiComputeStatusRepository> => {
-  const { app, tableName, records } = params
-  const table = findTableByName(app.tables, tableName)
-  if (!table) return Effect.void
-  const work = records.flatMap((record) => {
-    const authored = userAuthoredAiFields(table, record.fields)
-    return authored.length === 0 ? [] : [{ recordId: record.id, fields: authored }]
-  })
-  if (work.length === 0) return Effect.void
-  return labelled(
-    Effect.forEach(
-      work,
-      (item) =>
-        writeSkippedStatuses({
-          appId: app.name,
-          tableName,
-          recordId: item.recordId,
-          fields: item.fields,
-        }),
-      { discard: true }
-    ),
-    'user-authored-skipped-batch'
-  ).pipe(Effect.withSpan('ai-compute.mark-user-authored-ai-fields-for-records'))
-}
-
-/**
  * Resolve, for every firing AI-compute field, whether the user's incoming write
  * preserved an explicit value (override → `skipped`) or the baseline was
  * (re)computed (→ refine). Returns `[]` for non-AI tables (gated).
@@ -212,6 +157,19 @@ const resolveFieldDecisions = (params: {
     })
 }
 
+/**
+ * Whether a write hands a firing field a draft to refine: computed rather than
+ * typed, and from sources holding text (an emptied source has nothing to send).
+ */
+const isRefined = (
+  decision: FieldDecision,
+  authoredNames: ReadonlySet<string>,
+  record: Readonly<Record<string, unknown>>
+): boolean =>
+  !decision.preserved &&
+  !authoredNames.has(decision.field.name) &&
+  !areSourcesEmpty(decision.field.sourceFields, record)
+
 const buildRefinementInput = (params: {
   readonly app: App
   readonly table: Table
@@ -226,9 +184,10 @@ const buildRefinementInput = (params: {
     recordId: String(recordId),
     fieldName: field.name,
     kind: field.type,
-    source: buildSource(field.sourceFields, record),
+    field,
     baselineValue: record[field.name],
-    config: fieldToRequestConfig(field.type, field as Readonly<Record<string, unknown>>),
+    showSources: showSourcesOf(app, table.name),
+    refusesOutput: refusesComputedOutput(table),
   }
 }
 
@@ -250,7 +209,10 @@ const labelled = <E, R>(
   program.pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => {
-        logError('[ai-compute] detached program failed', Cause.squash(cause), { label })
+        // Never the error itself: a driver's message can quote the record's values.
+        logError(
+          `[ai-compute] detached program failed (${label}): ${describeRefinementFailure(Cause.squash(cause))}`
+        )
       })
     ),
     // effect-swallow: see the tap above — the cause is logged with its branch
@@ -285,8 +247,12 @@ export const signalAiComputeWritePhase = (params: {
   readonly incoming: Readonly<Record<string, unknown>>
   readonly old?: Readonly<Record<string, unknown>> | undefined
   readonly record: Readonly<Record<string, unknown>>
-}): Effect.Effect<void, never, AiService | AiComputeStatusRepository> => {
-  const { app, tableName, op, recordId, incoming, old, record } = params
+  /** The signed-in person the write was made for; absent for a write no person made. */
+  readonly requesterId?: string | undefined
+  /** The reviewed fields whose proposal the write accepted: marked `refined` in its transaction. */
+  readonly accepted?: ReadonlySet<string>
+}): Effect.Effect<void, never, AiService | AiComputeStatusRepository | RefinementPacing> => {
+  const { app, tableName, op, recordId, incoming, old, record, requesterId } = params
   const table = findTableByName(app.tables, tableName)
   if (!table) return Effect.void
   const decisions = resolveFieldDecisions({ table, op, incoming, old })
@@ -301,9 +267,12 @@ export const signalAiComputeWritePhase = (params: {
   // that `preserve` as an override stamped `skipped` over the refinement the
   // moment ANY write reached an unrelated column of the record (an automation
   // step bumping a counter after the user's own edit, for instance).
-  const overrides = userAuthoredAiFields(table, incoming)
-  const authoredNames = new Set(overrides.map((f) => f.name))
-  const computed = decisions.filter((d) => !d.preserved && !authoredNames.has(d.field.name))
+  // An accepted proposal is not an override: its write already marked it `refined`.
+  const accepted = params.accepted ?? new Set<string>()
+  const authored = userAuthoredAiFields(table, op, incoming, old)
+  const overrides = authored.filter((f) => !accepted.has(f.name))
+  const authoredNames = new Set(authored.map((f) => f.name))
+  const computed = decisions.filter((d) => isRefined(d, authoredNames, record))
 
   if (overrides.length === 0 && computed.length === 0) return Effect.void
 
@@ -328,7 +297,8 @@ export const signalAiComputeWritePhase = (params: {
               computed.map((d) =>
                 buildRefinementInput({ app, table, recordId, record, field: d.field })
               ),
-              (input) => refineAiComputeField(input),
+              (input) =>
+                refineAiComputeField(requesterId === undefined ? input : { ...input, requesterId }),
               { discard: true }
             )
           }),
@@ -341,49 +311,4 @@ export const signalAiComputeWritePhase = (params: {
   return Effect.all([overrideBranch, computedBranch], { discard: true }).pipe(
     Effect.withSpan('ai-compute.signal-ai-compute-write-phase')
   )
-}
-
-/**
- * {@link signalAiComputeWritePhase} for every row a BATCH create inserted.
- *
- * The batch create path never signalled the write phase, so on SQLite a
- * batch-created row kept its local baseline forever while the same row created
- * alone was refined. `rows` is the caller's own field map of each row, in
- * the order it was written, and `changes` the rows the write committed; the two
- * are paired by position, and a mismatch signals nothing rather than guess
- * which person-written value belongs to which row. The provider calls this
- * fans out to are paced per app by the refinement worker.
- */
-export const signalAiComputeForBatchCreate = (params: {
-  readonly app: App
-  readonly tableName: string
-  readonly rows: ReadonlyArray<Readonly<Record<string, unknown>>>
-  readonly changes: ReadonlyArray<CommittedRowChange>
-}): Effect.Effect<void, never, AiService | AiComputeStatusRepository> => {
-  const { app, tableName, rows: incoming } = params
-  const inserted = params.changes.filter(
-    (change) => change.tableName === tableName && change.event === 'insert'
-  )
-  if (inserted.length === 0) return Effect.void
-  if (inserted.length !== incoming.length) {
-    logWarning('[ai-compute] batch create rows and committed rows differ; nothing refined', {
-      tableName,
-      written: String(incoming.length),
-      committed: String(inserted.length),
-    })
-    return Effect.void
-  }
-  return Effect.forEach(
-    inserted,
-    (change, index) =>
-      signalAiComputeWritePhase({
-        app,
-        tableName,
-        op: 'insert',
-        recordId: change.recordId,
-        incoming: incoming[index] ?? {},
-        record: change.row ?? {},
-      }),
-    { discard: true }
-  ).pipe(Effect.withSpan('ai-compute.signal-ai-compute-for-batch-create'))
 }

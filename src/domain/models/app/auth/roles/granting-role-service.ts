@@ -25,20 +25,20 @@ import type { AdminRoleResolvable } from './role'
  * The role a caller is judged on, given what the `role` column holds.
  *
  * - absent (`undefined`/`null`) or empty → {@link NO_GRANT_ROLE}
- * - with an app: a name outside its assignable vocabulary (built-in roles, the
+ * - a name outside the app's assignable vocabulary (built-in roles, the
  *   operator-plane tier names, the roles the config declares) →
  *   {@link NO_GRANT_ROLE}
  * - otherwise the stored name, unchanged
  *
- * Without an app only absence is judged: a site that does not hold the app
- * still closes the NULL/empty hole, and the vocabulary is applied wherever the
- * app is known.
+ * The app is REQUIRED: a stored name is only ever a role relative to the app
+ * that declares it, so there is no way to ask for a granting role without
+ * saying which app judges it.
  */
 export const toGrantingRole = (
   stored: string | null | undefined,
-  app?: AdminRoleResolvable
+  app: AdminRoleResolvable
 ): string => {
   if (stored === undefined || stored === null || stored === '') return NO_GRANT_ROLE
-  if (app !== undefined && !isAssignableRole(stored, app)) return NO_GRANT_ROLE
+  if (!isAssignableRole(stored, app)) return NO_GRANT_ROLE
   return stored
 }

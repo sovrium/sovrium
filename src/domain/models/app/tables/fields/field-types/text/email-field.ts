@@ -13,7 +13,7 @@ import { BaseFieldSchema } from '../base-field'
  *
  * Text field with email format validation. Stores email addresses and validates
  * them against standard email format rules (RFC 5322). Can be marked as required,
- * unique (for user authentication), or indexed for fast lookups. Email validation
+ * or unique (for user authentication). Email validation
  * ensures data integrity and prevents invalid email addresses from being stored.
  *
  * Business Rules:
@@ -31,7 +31,6 @@ import { BaseFieldSchema } from '../base-field'
  *   type: 'email',
  *   required: true,
  *   unique: true,
- *   indexed: true,
  *   default: 'user@example.com'
  * }
  * ```
@@ -62,7 +61,6 @@ export const EmailFieldSchema = BaseFieldSchema.pipe(
         type: 'email',
         required: true,
         unique: true,
-        indexed: true,
       },
       {
         id: 2,

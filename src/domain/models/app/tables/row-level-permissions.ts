@@ -100,6 +100,15 @@ export const RowLevelPredicateSchema = Schema.Struct({
           ),
         }),
         Schema.Struct({
+          kind: Schema.Literal('attribute').annotate({
+            description:
+              'Which part of the signed-in person is read: `attribute` one of the values declared in `auth.attributes` that an administrator set on her account. String form: `$currentUser.attributes.<name>`. An account holding no value for it is admitted to no row.',
+          }),
+          name: Schema.String.annotate({
+            description: 'The attribute, as `auth.attributes` declares it.',
+          }).pipe(Schema.check(Schema.isMinLength(1))),
+        }),
+        Schema.Struct({
           kind: Schema.Literal('activeAssignment').annotate({
             description:
               'Which part of the signed-in person is read: `scalar` one of their own properties, `assignment` the ids of the records they are assigned to in `tableSlug`, `activeAssignment` the active scope, which `sovrium validate` and the boot refuse in a row rule (use `$currentUser.assignments.<table>` instead).',
@@ -209,6 +218,48 @@ export const RowLevelWhenSchema = Schema.Union([
 export type RowLevelWhen = Schema.Schema.Type<typeof RowLevelWhenSchema>
 
 /**
+ * The roles one operation's rule does not narrow (`exemptRoles`).
+ *
+ * The table's permissions still decide whether such a role may do the
+ * operation at all: the exemption lifts the row condition only. A signed-out
+ * visitor holds no role and is never exempt, so `all` and `authenticated` are
+ * refused here.
+ */
+export const RowLevelExemptRolesSchema = Schema.Array(
+  Schema.String.pipe(
+    Schema.annotate({ description: 'A built-in or declared role the condition does not narrow.' }),
+    Schema.check(
+      Schema.isMinLength(1),
+      Schema.makeFilter((role: string) =>
+        role === 'all' || role === 'authenticated'
+          ? `exemptRoles names ${JSON.stringify(role)}, which is not a role: a signed-out visitor is never exempt from a row rule. Name the roles the condition does not narrow.`
+          : true
+      )
+    )
+  )
+).pipe(
+  Schema.annotate({
+    description:
+      'Roles this condition does not narrow: they reach every row the table lets them reach. The table permissions still decide whether they may do the operation at all, and a signed-out visitor is never exempt.',
+    examples: [['editor']],
+  }),
+  Schema.check(
+    Schema.makeFilter((roles: readonly string[]) =>
+      roles.length > 0
+        ? true
+        : 'exemptRoles lists no role. Name the roles the condition does not narrow, or remove the key.'
+    )
+  )
+)
+
+/** One operation's row condition, and the roles it does not narrow. */
+const operationRule = (description: string) =>
+  Schema.Struct({
+    when: RowLevelWhenSchema,
+    exemptRoles: Schema.optional(RowLevelExemptRolesSchema),
+  }).annotate({ description })
+
+/**
  * Row-Level Permissions Schema
  *
  * Optional `when` predicates per CRUD operation. When present, every
@@ -256,28 +307,14 @@ export type RowLevelWhen = Schema.Schema.Type<typeof RowLevelWhenSchema>
 export const RowLevelPermissionsSchema = Schema.Struct({
   /** Records visible to the requester (filters SELECT/list/get-by-id) */
   read: Schema.optional(
-    Schema.Struct({ when: RowLevelWhenSchema }).annotate({
-      description: 'Which records the requester may see at all; the others are filtered out.',
-    })
+    operationRule('Which records the requester may see at all; the others are filtered out.')
   ),
   /** Records the requester may modify (filters UPDATE) */
-  write: Schema.optional(
-    Schema.Struct({ when: RowLevelWhenSchema }).annotate({
-      description: 'Which existing records the requester may change.',
-    })
-  ),
+  write: Schema.optional(operationRule('Which existing records the requester may change.')),
   /** Constraints on records the requester may insert (validates new row) */
-  create: Schema.optional(
-    Schema.Struct({ when: RowLevelWhenSchema }).annotate({
-      description: 'What a record the requester creates has to satisfy.',
-    })
-  ),
+  create: Schema.optional(operationRule('What a record the requester creates has to satisfy.')),
   /** Records the requester may soft-delete */
-  delete: Schema.optional(
-    Schema.Struct({ when: RowLevelWhenSchema }).annotate({
-      description: 'Which records the requester may delete.',
-    })
-  ),
+  delete: Schema.optional(operationRule('Which records the requester may delete.')),
 }).pipe(
   Schema.annotate({
     identifier: 'RowLevelPermissions',

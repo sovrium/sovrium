@@ -1,0 +1,12 @@
+# The first week, step by step, in the order a newcomer takes them.
+records:
+  - key: laptop
+    fields: { title: 'Set up your laptop', position: 1 }
+  - key: buddy
+    fields: { title: 'Meet your buddy', position: 2 }
+  - key: wiki
+    fields: { title: 'Read this wiki with your buddy', position: 3 }
+  - key: sync
+    fields: { title: 'Sit in on the weekly sync', position: 4 }
+  - key: ship
+    fields: { title: 'Ship one small task to Done', position: 5 }

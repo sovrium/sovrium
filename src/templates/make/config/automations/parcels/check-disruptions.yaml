@@ -1,0 +1,123 @@
+# Is a crossing the parcels take running late? Pressing Check Calais (or
+# another crossing) on the Disruptions page searches the web for the place,
+# reads the first page it finds, and keeps what it says as a disruption the
+# team and the depot dispatcher read.
+#
+# The search goes through the operator's own search service
+# (SOVRIUM_SEARCH_URL, a SearXNG address for instance), so no search engine
+# account is needed and nothing is sent to one you did not choose.
+#
+# 1. Until SOVRIUM_SEARCH_URL is set, the run searches nothing and its answer
+#    says what an admin sets: nothing is written to Failures.
+# 2. The web is searched for the crossing's traffic news.
+# 3. The first page found is read as text: its title, its address, its words.
+# 4. With an AI provider set (AI_PROVIDER, AI_MODEL), an AI step sums that
+#    page up in two lines for a dispatcher; without one, the search result's
+#    own snippet stands in for the summary.
+# 5. The disruption is written, with its source beside it.
+#
+# The depot dispatcher runs it (`requiredRole: dispatcher`): a manual
+# trigger admits the one role it names, and an admin. The support team reads
+# what she found.
+name: check-disruptions
+label: Check a crossing for disruptions
+description: Search the web for a crossing's traffic news and keep a short summary with its source. Needs SOVRIUM_SEARCH_URL; AI_PROVIDER for the summary.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: dispatcher
+  inputSchema:
+    place: { type: string }
+actions:
+  - name: searchSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.SOVRIUM_SEARCH_URL
+                operator: isEmpty
+          actions:
+            - name: sayNotSetUp
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: 'Nothing checked: the web search is not set up yet. An admin sets SOVRIUM_SEARCH_URL.'
+        - name: Set up
+          actions:
+            - name: searchNews
+              type: http
+              operator: search
+              props:
+                query: '{{trigger.input.place}} ferry crossing delays'
+                limit: 3
+            - name: readFirstPage
+              type: http
+              operator: readPage
+              props:
+                url: '{{searchNews.results.0.url}}'
+            - name: summarise
+              type: path
+              operator: branch
+              props:
+                mode: first-match
+                paths:
+                  - name: With AI
+                    condition:
+                      conditions:
+                        - field: $env.AI_PROVIDER
+                          operator: isNotEmpty
+                    actions:
+                      - name: sumUp
+                        type: ai
+                        operator: generate
+                        props:
+                          prompt: |
+                            You help a parcel courier's depot dispatcher plan the day. In two short
+                            sentences, say whether parcels crossing at {{trigger.input.place}} will be
+                            late, by how much and until when, from this page only. If the page says
+                            nothing about delays, say so.
+
+                            {{readFirstPage.title}}
+                            {{readFirstPage.text}}
+                      - name: keepWithAi
+                        type: record
+                        operator: create
+                        props:
+                          table: disruptions
+                          data:
+                            place: '{{trigger.input.place}}'
+                            summary: '{{sumUp.text}}'
+                            source_title: '{{readFirstPage.title}}'
+                            source_url: '{{readFirstPage.url}}'
+                            checked_at: '{{now}}'
+                  - name: Without AI
+                    actions:
+                      - name: keepSnippet
+                        type: record
+                        operator: create
+                        props:
+                          table: disruptions
+                          data:
+                            place: '{{trigger.input.place}}'
+                            summary: '{{searchNews.results.0.snippet}}'
+                            source_title: '{{readFirstPage.title}}'
+                            source_url: '{{readFirstPage.url}}'
+                            checked_at: '{{now}}'
+            - name: sayChecked
+              type: data
+              operator: set
+              props:
+                fields:
+                  message: '{{trigger.input.place}} checked: see Disruptions.'
+  # What the person who pressed the button reads, whichever path ran.
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{default sayChecked.result.message sayNotSetUp.result.message}}'

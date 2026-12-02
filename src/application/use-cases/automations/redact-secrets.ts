@@ -304,3 +304,41 @@ export const redactSecretsForRunHistory = (
     ...collectConnectionSecrets(connections),
     ...envSecrets(envVars, processEnv, true),
   ])
+
+/**
+ * `envLookup` as a run's record reads it: every value the run history masks
+ * ({@link redactSecretsForRunHistory}) is already `***`, so a template helper
+ * given one (`uppercase`, a cut, an encoding, a hash) computes its result on
+ * `***`, never on the value. The step itself is sent with the real lookup.
+ */
+export const envLookupAsRecorded = (
+  envLookup: Readonly<Record<string, string>>,
+  envVars: ReadonlyArray<EnvVar> | undefined,
+  processEnv: Readonly<Record<string, string | undefined>>,
+  connections: ReadonlyArray<RedactableConnection> | undefined
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(envLookup).map(([key, value]) => [
+      key,
+      value !== '' && redactSecretsForRunHistory(value, envVars, processEnv, connections) !== value
+        ? '***'
+        : value,
+    ])
+  )
+
+/**
+ * The values {@link redactSecretsForRunHistory} masks inside text, as a list:
+ * the literal connection secrets and the `$env` values a run's history hides,
+ * for a pass that masks a value list wherever it is spelled
+ * (`run/write-only-values.ts`). A value shorter than {@link MIN_MASKED_LENGTH}
+ * is left out, as it is inside text here: it stays masked where it is a whole
+ * string by the run history's own pass.
+ */
+export const runHistorySecretValues = (
+  envVars: ReadonlyArray<EnvVar> | undefined,
+  processEnv: Readonly<Record<string, string | undefined>>,
+  connections: ReadonlyArray<RedactableConnection> | undefined
+): readonly string[] =>
+  [...collectConnectionSecrets(connections), ...envSecrets(envVars, processEnv, true)].filter(
+    (secret) => secret.length >= MIN_MASKED_LENGTH
+  )

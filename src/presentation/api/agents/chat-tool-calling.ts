@@ -36,19 +36,18 @@
  */
 
 import { Effect } from 'effect'
+import { readScopeOf } from '@/application/use-cases/tables/permissions/reader-row-scope'
 import { toolSafeTableName } from '@/domain/models/app/auth/ai-access'
 import { logError } from '@/infrastructure/logging/logger'
 import { executeOtherTool } from './chat-browser-tool'
 import {
   chatReadableColumns,
   passesChatTableGate,
-  readScopeOf,
-  resolveChatRowScope,
   type ChatReader,
   type ChatReadRequirements,
-  type ChatRowScope,
 } from './chat-read-scope'
 import { keepListedTables } from './chat-reader-rows'
+import { resolveChatRowScope, type ChatRowScope } from './chat-row-scope'
 import { projectAppTables, type ProjectedField } from './chat-table-projection'
 import { toolCountProgram, toolQueryProgram } from './chat-tool-lookup-scope'
 import {
@@ -59,6 +58,7 @@ import {
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
+import type { ChargedTurn } from '@/application/use-cases/agents/agent-turn-charges'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
 import type { App } from '@/domain/models/app'
@@ -131,6 +131,8 @@ export interface ChatToolScope {
   readonly reader: ChatReader
   /** The declared agent the turn is bound to, when it is agent-bound. */
   readonly agentName?: string
+  /** Who the turn's model calls are charged to: a tool that asks a model is charged as the turn. */
+  readonly charged?: ChargedTurn
 }
 
 /**

@@ -5,12 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { computeSidebarEntryBadgeClasses } from '@/presentation/design/sidebar-menu-default-classes'
-import { computePopoverContentClasses } from '../overlays/popover-default-classes'
 import { useNotificationFeed, type BellNotification } from './use-notification-feed'
-import type { KeyboardEvent, ReactElement } from 'react'
+import type { ReactElement } from 'react'
+
+/**
+ * The panel, drawn by the popover island's own chunk through the same `import()`
+ * the island registry uses: the bell pays for Base UI's positioner on its first
+ * press, never on a page that only shows the count.
+ */
+const AnchoredPopover = lazy(() =>
+  import('../overlays/popover-island').then((module) => ({ default: module.AnchoredPopover }))
+)
 
 /**
  * `notification-bell` — the signed-in reader's own notifications.
@@ -101,48 +109,55 @@ function BellItem({
   )
 }
 
-/** The bell's open state: a click outside closes it, and Escape hands focus back to the trigger. */
+/** The bell's open state, and whether the panel's chunk has been asked for yet. */
 function useBellPopover() {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return undefined
-    const close = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-  const onKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape') return
-    setOpen(false)
-    trigger.current?.focus()
+  const [pressed, setPressed] = useState(false)
+  // Until the panel's chunk has arrived the bell is a plain button; from then on
+  // it is the popover's own trigger, and the popover opens and closes it.
+  const toggle = useCallback(() => {
+    setPressed(true)
+    setOpen((previous) => !previous)
   }, [])
-  const toggle = useCallback(() => setOpen((previous) => !previous), [])
-  return { open, setOpen, root, trigger, onKeyDown, toggle }
+  return { open, setOpen, pressed, toggle }
 }
 
-/** The open popover: her latest notifications, or the empty line, and "Mark all read". */
+/** The bell's button: the popover's trigger once loaded, a plain toggle before that. */
+function bellButton(
+  label: string,
+  unreadCount: number,
+  open: boolean,
+  onClick?: () => void
+): ReactElement {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open ? 'true' : 'false'}
+      onClick={onClick}
+      className="hover:bg-accent inline-flex items-center gap-1.5 rounded-md p-2"
+    >
+      {BELL_GLYPH}
+      <span className="sr-only">{label}</span>
+      {unreadCount > 0 && <span className={computeSidebarEntryBadgeClasses()}>{unreadCount}</span>}
+    </button>
+  )
+}
+
+/** The open popover's body: her latest notifications, or the empty line, and "Mark all read". */
 function BellPanel({
-  label,
   emptyLabel,
   markAllLabel,
   sourceHrefs,
   feed,
   onOpen,
-}: Required<Pick<NotificationBellIslandProps, 'label' | 'emptyLabel' | 'markAllLabel'>> &
+}: Required<Pick<NotificationBellIslandProps, 'emptyLabel' | 'markAllLabel'>> &
   Pick<NotificationBellIslandProps, 'sourceHrefs'> & {
     readonly feed: ReturnType<typeof useNotificationFeed>
     readonly onOpen: (notification: BellNotification, href: string | undefined) => void
   }): ReactElement {
   return (
-    <div
-      role="dialog"
-      aria-label={label}
-      data-slot="popover-content"
-      className={`${computePopoverContentClasses()} absolute right-0 z-50 mt-2 w-80`}
-    >
+    <>
       {feed.notifications.length === 0 ? (
         <p className="text-muted-foreground px-2 py-1.5 text-sm">{emptyLabel}</p>
       ) : (
@@ -166,7 +181,24 @@ function BellPanel({
           {markAllLabel}
         </button>
       )}
-    </div>
+    </>
+  )
+}
+
+/** Open one notification: mark it read first, so the page it opens already counts it read. */
+function useOpenItem(
+  markRead: ReturnType<typeof useNotificationFeed>['markRead'],
+  setOpen: (open: boolean) => void
+) {
+  return useCallback(
+    (notification: BellNotification, href: string | undefined) => {
+      void markRead(notification.id).then(() => {
+        const target = toSafeRedirectPath(href)
+        if (target === undefined) return setOpen(false)
+        window.location.assign(target)
+      })
+    },
+    [markRead, setOpen]
   )
 }
 
@@ -180,50 +212,27 @@ export default function NotificationBellIsland({
   const feed = useNotificationFeed(limit)
   const popover = useBellPopover()
   const { setOpen } = popover
-  const { markRead } = feed
+  const openItem = useOpenItem(feed.markRead, setOpen)
 
-  // Mark it read first, so the page it opens already counts it read.
-  const openItem = useCallback(
-    (notification: BellNotification, href: string | undefined) => {
-      void markRead(notification.id).then(() => {
-        const target = toSafeRedirectPath(href)
-        if (target === undefined) return setOpen(false)
-        window.location.assign(target)
-      })
-    },
-    [markRead, setOpen]
-  )
-
+  const plain = bellButton(label, feed.unreadCount, popover.open, popover.toggle)
+  if (!popover.pressed) return plain
   return (
-    <div
-      ref={popover.root}
-      className="relative inline-block"
-      onKeyDown={popover.onKeyDown}
-    >
-      <button
-        ref={popover.trigger}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={popover.open ? 'true' : 'false'}
-        onClick={popover.toggle}
-        className="hover:bg-accent inline-flex items-center gap-1.5 rounded-md p-2"
+    <Suspense fallback={plain}>
+      <AnchoredPopover
+        open={popover.open}
+        onOpenChange={setOpen}
+        trigger={bellButton(label, feed.unreadCount, popover.open)}
+        label={label}
+        className="w-80"
       >
-        {BELL_GLYPH}
-        <span className="sr-only">{label}</span>
-        {feed.unreadCount > 0 && (
-          <span className={computeSidebarEntryBadgeClasses()}>{feed.unreadCount}</span>
-        )}
-      </button>
-      {popover.open && (
         <BellPanel
-          label={label}
           emptyLabel={emptyLabel}
           markAllLabel={markAllLabel}
           sourceHrefs={sourceHrefs}
           feed={feed}
           onOpen={openItem}
         />
-      )}
-    </div>
+      </AnchoredPopover>
+    </Suspense>
   )
 }

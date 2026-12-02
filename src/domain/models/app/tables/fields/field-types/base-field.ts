@@ -109,15 +109,6 @@ const baseFieldStruct = Schema.Struct({
       })
     )
   ),
-  indexed: Schema.optional(
-    Schema.Boolean.pipe(
-      Schema.annotate({
-        title: 'Indexed',
-        description:
-          'Adds a database index on this field, so filtering and sorting on it stay fast as the table grows, at the cost of slightly slower writes.',
-      })
-    )
-  ),
 })
 
 /**
@@ -139,7 +130,7 @@ const baseFieldStruct = Schema.Struct({
 export const BaseFieldSchema = baseFieldStruct.pipe(
   Schema.annotate({
     title: 'Base Field',
-    description: 'Base field properties: id, name, label, description, required, unique, indexed',
+    description: 'Base field properties: id, name, label, description, required, unique',
   })
 )
 

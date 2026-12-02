@@ -87,8 +87,8 @@ const seriesPointSchema = Schema.Struct({
  *   `period` (the dashboard footer always shows "today" no matter which tile
  *   filter is active). `success_rate` is the period-scoped fraction
  *   `(runs - failures) / runs`, returned as a decimal in `[0, 1]`. When
- *   `runs = 0` the rate is `1` (a no-op period is by convention 100% healthy
- *   — operators get a clean tile, not an NaN).
+ *   `runs = 0` the rate is `null`: there is no rate to report, and a card
+ *   reading it draws « — » rather than a 100% no run earned.
  *
  * - `series` — the bucketed rollup. `interval` mirrors the period mapping
  *   (`1h` for 24h period; `1d` for 7d/30d). `points` is ordered ascending by
@@ -122,10 +122,12 @@ export const automationsOverviewResponseSchema = Schema.Struct({
       description:
         'Subset of `runs_24h` that ended with status = "failed". Same 24h window as `runs_24h`.',
     }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
-    success_rate: Schema.Finite.annotate({
-      description:
-        'Fraction of successful runs over the requested period, routine runs included, in [0, 1]. Returns 1 when no runs occurred (the period is by convention 100% healthy).',
-    }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(1))),
+    success_rate: Schema.NullOr(
+      Schema.Finite.annotate({
+        description:
+          'Fraction of successful runs over the requested period, routine runs included, in [0, 1]; `null` when no run occurred in the period, since there is no rate to report.',
+      }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(1)))
+    ),
   }).annotate({ description: 'Period-aware aggregate counters surfaced as dashboard tiles.' }),
   series: Schema.Struct({
     interval: seriesIntervalSchema,

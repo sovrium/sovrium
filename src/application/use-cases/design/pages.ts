@@ -100,8 +100,8 @@ export interface PageExportSelection {
   readonly draw?: PageDrawOptions | undefined
 }
 
-export { pageDrawRefusal, redirectOf } from './page-draw'
-export { DesignSystemPageDrawError } from './page-draw-error'
+export { pageDrawRefusal, redirectOf } from './page-draw-board'
+export { DesignSystemPageDrawError, isUnansweredPageError } from './page-draw-error'
 
 /** Every failure building the bundle with its pages can surface. */
 export type DesignSystemPagesFailure = DesignSystemBundleFailure | DesignSystemPageDrawError
@@ -272,7 +272,8 @@ const pageEntriesOf = (app: App, bundle: DesignSystemBundle, selection: PageExpo
     const { pageApp, drawings, notices } = yield* drawPagesOf(
       app,
       selectedPages(app, selection.names),
-      selection.draw
+      selection.draw,
+      selection.names
     )
     const projected = drawings.map((drawing) => drawing.projected)
     const maps = yield* mapEntriesOf(withBoardsOf(drawings))

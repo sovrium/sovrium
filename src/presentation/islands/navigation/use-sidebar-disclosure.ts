@@ -5,10 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { sidebarEntryMatches } from '@/domain/models/app/pages/sidebar-active-match'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  sidebarEntryMatches,
+  sidebarEntrySpecificity,
+} from '@/domain/models/app/pages/sidebar-active-match'
 import { buildSystemQueryUrl } from '../runtime/system-query-url'
-import { toProjectedEntry, type ProjectedEntry } from './sidebar-entry-projection'
+import { sourceRows, toProjectedEntry, type ProjectedEntry } from './sidebar-entry-projection'
 import { currentSidebarAddress, subscribeSidebarNavigation } from './sidebar-navigation-signal'
 import type {
   DisclosureSource,
@@ -20,7 +23,7 @@ import type {
 /**
  * Whether this row, or anything in its own nested list, is the live address.
  *
- * The client twin of `marksCurrent` in `sidebar-current-resolver.ts`, and it has
+ * The client twin of `matchesAtOrBelow` in `sidebar-current-resolver.ts`, and it has
  * to reach the third level for the same reason: a kit category is a FILTER of
  * one page, so a reader who followed one is sitting on a leaf and nothing above
  * it matches exactly. Stopping at the sub-entries would shut the disclosure on
@@ -29,6 +32,41 @@ import type {
 const matchesAtOrBelow = (item: SubItem, path: string): boolean =>
   sidebarEntryMatches(item.href, item.activeMatch, path) ||
   (item.subItems ?? []).some((leaf) => sidebarEntryMatches(leaf.href, leaf.activeMatch, path))
+
+/**
+ * The longest matching href among the authored rows at both levels: only a
+ * row at that length is current, the rule the server applies to the sidebar.
+ */
+const longestRowMatch = (items: readonly SubItem[], path: string): number =>
+  Math.max(
+    0,
+    ...items
+      .flatMap((item) => [item, ...(item.subItems ?? [])])
+      .filter((row) => sidebarEntryMatches(row.href, row.activeMatch, path))
+      .map((row) => sidebarEntrySpecificity(row.href))
+  )
+
+/**
+ * Whether an authored row is the current page: the server's verdict until a
+ * same-document navigation, then the live address, only the longest match won.
+ */
+function useChildCurrent(
+  path: string | undefined,
+  subItems: readonly SubItem[] | undefined
+): (item: LeafItem) => boolean {
+  const best = useMemo(
+    () => (path === undefined ? 0 : longestRowMatch(subItems ?? [], path)),
+    [path, subItems]
+  )
+  return useCallback(
+    (item: LeafItem): boolean =>
+      path === undefined
+        ? item.current === true
+        : sidebarEntryMatches(item.href, item.activeMatch, path) &&
+          sidebarEntrySpecificity(item.href) === best,
+    [path, best]
+  )
+}
 
 /** The three states only a FETCHED child list can be in. */
 export type FetchState = 'idle' | 'loading' | 'ready' | 'error'
@@ -53,8 +91,7 @@ async function fetchRows(source: DisclosureSource): Promise<readonly ProjectedEn
       headers: { Accept: 'application/json' },
     })
     if (!response.ok) return undefined
-    const body = (await response.json()) as Record<string, unknown>
-    const rows = body[source.rowsKey]
+    const rows = sourceRows(await response.json(), source.rowsKey)
     if (!Array.isArray(rows)) return undefined
     return rows.flatMap((row: Readonly<Record<string, unknown>>) => {
       const entry = toProjectedEntry(row, source)
@@ -142,13 +179,7 @@ export function useSidebarDisclosure(props: SidebarDisclosureIslandProps): Discl
   }, [expanded, source])
 
   const onToggle = useCallback(() => setExpanded((open) => !open), [])
-  const isChildCurrent = useCallback(
-    (item: LeafItem): boolean =>
-      path === undefined
-        ? item.current === true
-        : sidebarEntryMatches(item.href, item.activeMatch, path),
-    [path]
-  )
+  const isChildCurrent = useChildCurrent(path, subItems)
 
   /**
    * Whether a FETCHED row is the current page.

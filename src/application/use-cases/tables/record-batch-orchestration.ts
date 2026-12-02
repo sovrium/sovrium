@@ -38,15 +38,25 @@
  */
 
 import { Effect } from 'effect'
+import { refinementRequesterOf } from '@/application/ports/contracts/refinement-requester'
+import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import {
-  markUserAuthoredAiFieldsForRecords,
   signalAiComputeForBatchCreate,
-  type AiComputeBatchWrite,
-} from '@/application/use-cases/ai/enqueue-refinement'
+  signalAiComputeForBatchUpdate,
+  signalAiComputeForRows,
+} from '@/application/use-cases/ai/batch-refinement-signals'
+import { type AiComputeBatchWrite } from '@/application/use-cases/ai/enqueue-refinement'
+import { acceptedByRecordOf } from '@/application/use-cases/ai/proposal-acceptance'
+import {
+  incomingById,
+  incomingByMergeFields,
+  incomingByPosition,
+} from '@/application/use-cases/ai/refinement-marks'
 import { startRecordEventAutomationsInBackground } from '@/application/use-cases/automations/record-event-background'
-import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
-import { isBusinessRuleViolationError } from '@/domain/errors'
-import { logError, logInfo } from '@/infrastructure/logging/logger'
+import { isBusinessRuleViolationError, type DatabaseError } from '@/domain/errors'
+import { maskedFieldNamesFor } from '@/domain/models/app/tables/field-read-filter-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { logError } from '@/infrastructure/logging/logger'
 import {
   authorizeBatchCreateRules,
   authorizeBatchDeleteRules,
@@ -61,45 +71,26 @@ import {
   batchUpdateProgram,
   upsertProgram,
 } from './batch-operations'
+import { withBatchDependencyMoves } from './date-dependency-moves'
 import {
-  orchestrateBulkWrite,
-  type BulkWriteSummary,
-  type RowEvent,
-} from './record-bulk-write-order'
+  boundSteps,
+  bulkInput,
+  outboxed,
+  refusedPastDepth,
+  ruleScope,
+  signalOnceCommitted,
+} from './record-batch-steps'
+import { orchestrateBulkWrite } from './record-bulk-write-order'
 import { engineMergesAiBaseline, mergeCreateAiBaseline } from './record-create-orchestration'
-import {
-  deliverRecordWebhooks,
-  withRecordWebhooks,
-  type WebhookWriteKind,
-} from './record-webhook-outbox'
-import { checkedWriteRows } from './record-write-values'
+import { fieldsOfRows } from './record-event-loop-gate'
+import { mergeAiBaseline } from './record-update-orchestration'
+import { bothJudges, upsertRowsAsWritten } from './record-upsert-masked-echoes'
+import { checkedWriteRows, writerMaskedChange } from './record-write-values'
 import type { LinkReader } from './linked-row-visibility'
+import type { BatchScope } from './record-batch-steps'
 import type { StoredRow } from './record-update-orchestration'
-import type { UserSession } from '@/application/ports/contracts/user-session'
-import type {
-  DeliveryMode,
-  OutboxedWrite,
-} from '@/application/ports/services/record-webhook-dispatcher'
-import type { TriggerRequester } from '@/application/use-cases/automations/resolve-trigger-data'
-import type { App } from '@/domain/models/app'
-
-/** The caller and the table one bulk write addresses, and how its events fire. */
-export interface BatchScope {
-  readonly session: Readonly<UserSession>
-  readonly app: App
-  readonly tableName: string
-  /**
-   * Whether the write fires the table's webhooks and record automations. Only
-   * a CSV import into a table declaring `import: { fireEvents: false }` turns
-   * it off; every other road fires.
-   */
-  readonly fireEvents?: boolean
-  /** Whether the call waits for its webhook deliveries; a bulk write does not, by default. */
-  readonly deliveryMode?: DeliveryMode
-  /** Who made the write, as each row's `trigger.user`: absent for a write no person made. */
-  readonly requester?: TriggerRequester
-  readonly userGroups?: readonly string[]
-}
+import type { UpsertRowDrafter } from '@/application/ports/repositories/tables/batch-repository'
+import type { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 
 /** A bulk write that echoes the records it wrote. */
 interface EchoingBatch extends BatchScope {
@@ -107,62 +98,6 @@ interface EchoingBatch extends BatchScope {
   /** Whose read rules judge the rows the batch links to. */
   readonly linkReader: LinkReader
 }
-
-/**
- * Start the record automations of every row event. The records API's own
- * dispatch runs them in a tracked background fiber — a 10 000-row import
- * answers as fast as a one-row one, and a stopping server waits for them or
- * records them as stopped — one event after another, each automation under
- * its own `concurrency`.
- */
-const dispatchRowEvents = (events: readonly RowEvent[]) =>
-  startRecordEventAutomationsInBackground(events)
-
-/** One line per bulk write: what it wrote and what it queued. */
-const reportFor = (scope: BatchScope) => (summary: BulkWriteSummary) =>
-  summary.rows < 2
-    ? Effect.void
-    : Effect.sync(() =>
-        logInfo(
-          `[tables] bulk write into '${scope.tableName}': ${String(summary.rows)} rows, ${String(summary.deliveries)} webhook deliveries and ${String(summary.events)} record events queued`
-        )
-      )
-
-/** The orchestration's bound steps, shared by every bulk write. */
-const boundSteps = <A, E, R>(scope: BatchScope, write: Effect.Effect<OutboxedWrite<A>, E, R>) => ({
-  write,
-  dispatchRowEvents,
-  deliverWebhooks: (deliveryIds: readonly string[]) =>
-    deliverRecordWebhooks(scope.app, deliveryIds, scope.deliveryMode ?? 'background'),
-  report: reportFor(scope),
-})
-
-/** A write run with no outbox scope: no delivery recorded, no row change handed back. */
-const silently = <A, E, R>(write: Effect.Effect<A, E, R>) =>
-  Effect.map(write, (value): OutboxedWrite<A> => ({ value, changes: [], deliveryIds: [] }))
-
-/** The write, inside the outbox scope unless the road was made silent. */
-const outboxed =
-  (scope: BatchScope, kind: WebhookWriteKind = 'write') =>
-  <A, E, R>(write: Effect.Effect<A, E, R>) =>
-    scope.fireEvents === false
-      ? silently(write)
-      : write.pipe(withRecordWebhooks(scope.app, scope.tableName, kind))
-
-/** The rules' scope for a bulk write: her role exempts; her role and groups bound what a refusal names. */
-const ruleScope = (scope: BatchScope) => ({
-  ...{ session: scope.session, app: scope.app, tableName: scope.tableName },
-  ...{ userRole: scope.requester?.role, userGroups: scope.userGroups },
-})
-
-const bulkInput = (scope: BatchScope, kind: WebhookWriteKind = 'write') => ({
-  app: scope.app,
-  tableName: scope.tableName,
-  userId: scope.session.userId,
-  ...(scope.requester === undefined ? {} : { requester: scope.requester }),
-  kind,
-  fireEvents: scope.fireEvents !== false,
-})
 
 /** Create a batch of records and run the side effects a batch create carries. */
 export function batchCreateWithSideEffects(
@@ -184,32 +119,94 @@ export function batchCreateWithSideEffects(
         ...(input.returnRecords === undefined ? {} : { returnRecords: input.returnRecords }),
       })
     ),
-    outboxed(input),
+    outboxed(input, 'write', incomingByPosition(input.rows)),
     Effect.tap(({ changes }) =>
-      startInTrackedBackground(signalAiComputeForBatchCreate({ ...input, changes }))
+      signalOnceCommitted(
+        signalAiComputeForBatchCreate({
+          ...input,
+          changes,
+          requesterId: refinementRequesterOf(input.session.userId, input.requester?.id),
+        })
+      )
     )
   )
-  return orchestrateBulkWrite(bulkInput(input), boundSteps(input, write)).pipe(
-    Effect.withSpan('tables.batch-create-with-side-effects', { attributes: { tableName } })
+  return refusedPastDepth(
+    input,
+    [{ event: 'create' }],
+    orchestrateBulkWrite(bulkInput(input), boundSteps(input, write))
+  ).pipe(Effect.withSpan('tables.batch-create-with-side-effects', { attributes: { tableName } }))
+}
+
+/**
+ * A batch update's records, less each field the writer reads masked whose sent
+ * value is the masked text of the stored one: sending rows back as read keeps
+ * the stored values, and a masked text sent back edited refuses the batch. The stored rows are read only when a sent field is one
+ * she reads masked.
+ */
+const withoutBatchMaskedEchoes = <T extends { readonly id: string; readonly fields: StoredRow }>(
+  input: BatchScope & { readonly records: readonly T[]; readonly linkReader: LinkReader }
+): Effect.Effect<readonly T[], DatabaseError | DataProtectionBlockedError, TableRepository> => {
+  const callers = [{ role: input.linkReader.role, groups: input.userGroups ?? [] }]
+  const masked = maskedFieldNamesFor(input.app, input.tableName, callers)
+  const touches = input.records.some((record) =>
+    Object.keys(record.fields).some((field) => masked.has(field))
+  )
+  if (!touches) return Effect.succeed(input.records)
+  return Effect.forEach(input.records, (record) =>
+    Effect.gen(function* () {
+      const repo = yield* TableRepository
+      const stored = yield* repo.getRecord(input.session, input.tableName, record.id)
+      const write = { app: input.app, tableName: input.tableName, fields: record.fields }
+      const writer = { userRole: input.linkReader.role, userGroups: input.userGroups ?? [] }
+      const fields = yield* writerMaskedChange({ ...write, ...writer }, stored ?? undefined)
+      return { ...record, fields }
+    })
   )
 }
 
+/** A batch update's rows, without their masked echoes, checked as every write is. */
+const checkedUpdateRows = <T extends { readonly id: string; readonly fields: StoredRow }>(
+  input: BatchScope & { readonly records: readonly T[]; readonly linkReader: LinkReader }
+) =>
+  Effect.flatMap(withoutBatchMaskedEchoes(input), (records) =>
+    Effect.map(
+      checkedWriteRows(
+        input.app,
+        input.tableName,
+        records.map((record) => record.fields)
+      ),
+      (rows) => records.map((record, index) => ({ id: record.id, fields: { ...rows[index] } }))
+    )
+  )
+
+/** A batch update's records: each id with exactly the fields the caller may write. */
+type BatchUpdateInput = EchoingBatch & {
+  readonly records: readonly (AiComputeBatchWrite & { readonly id: string })[]
+  /** Whether writing a waiting proposal accepts it: the records API's batch door only. */
+  readonly acceptsProposals?: boolean
+}
+
 /** Update a batch of records and run the side effects a batch update carries. */
-export function batchUpdateWithSideEffects(
-  input: EchoingBatch & {
-    /** Each record's id paired with exactly the fields the caller may write. */
-    readonly records: readonly (AiComputeBatchWrite & { readonly id: string })[]
-  }
+export function batchUpdateWithSideEffects(input: BatchUpdateInput) {
+  const scope = { app: input.app, tableName: input.tableName, userGroups: input.userGroups }
+  const accepting = input.acceptsProposals === true ? input.requester?.role : undefined
+  const accepted = acceptedByRecordOf({ ...scope, userRole: accepting }, input.records)
+  return Effect.flatMap(accepted, (byRecord) => batchUpdateAccepting(input, byRecord)).pipe(
+    Effect.withSpan('tables.batch-update-with-side-effects-accepting', {
+      attributes: { tableName: input.tableName },
+    })
+  )
+}
+
+/** {@link batchUpdateWithSideEffects} with the proposals each record accepts decided. */
+function batchUpdateAccepting(
+  input: BatchUpdateInput,
+  acceptedProposals: Readonly<Record<string, readonly string[]>>
 ) {
-  const { session, app, tableName, linkReader, records } = input
-  const write = checkedWriteRows(
-    app,
-    tableName,
-    records.map((record) => record.fields)
-  ).pipe(
-    Effect.map((rows) =>
-      records.map((record, index) => ({ id: record.id, fields: { ...rows[index] } }))
-    ),
+  const { session, app, tableName, linkReader } = input
+  const acceptedOf = (recordId: string): ReadonlySet<string> =>
+    new Set(acceptedProposals[recordId] ?? [])
+  const write = checkedUpdateRows(input).pipe(
     Effect.flatMap((recordsData) =>
       Effect.map(authorizeBatchUpdateRules(ruleScope(input), recordsData), (judge) => ({
         recordsData,
@@ -218,20 +215,37 @@ export function batchUpdateWithSideEffects(
     ),
     Effect.flatMap(({ recordsData, judge }) =>
       batchUpdateProgram({
-        ...{ session, tableName, app, linkReader, recordsData, judge },
+        ...{ session, tableName, app, linkReader, recordsData, judge, acceptedProposals },
         ...(input.returnRecords === undefined ? {} : { returnRecords: input.returnRecords }),
       })
     ),
-    outboxed(input)
+    outboxed(input, 'write', incomingById(input.records), acceptedOf),
+    // SQLite refines in process: each record whose source changed is refined, as a single update
+    // is, once the write committed (after the enclosing unit's commit when it joined one).
+    Effect.tap(({ changes }) =>
+      signalOnceCommitted(
+        signalAiComputeForBatchUpdate({
+          ...input,
+          changes,
+          requesterId: refinementRequesterOf(input.session.userId, input.requester?.id),
+          acceptedOf,
+        })
+      )
+    )
   )
-  return orchestrateBulkWrite(bulkInput(input), {
-    ...boundSteps(input, write),
-    // In the tracked background: the status writes outlive the request, drain
-    // with the server, and read the same services this program was provided.
-    afterWrite: startInTrackedBackground(
-      markUserAuthoredAiFieldsForRecords({ app, tableName, records })
-    ),
-  }).pipe(Effect.withSpan('tables.batch-update-with-side-effects', { attributes: { tableName } }))
+  const fields = fieldsOfRows(input.records.map((record) => record.fields))
+  const updated = refusedPastDepth(
+    input,
+    [{ event: 'update', fields }],
+    // A value typed into an AI field reads `skipped` through the write's own
+    // marks and `signalAiComputeForBatchUpdate`, both comparing it with the row
+    // as it stood: a value sent back unchanged is not typed.
+    orchestrateBulkWrite(bulkInput(input), boundSteps(input, write))
+  )
+  // The records its table's date dependencies move, in the same write.
+  return withBatchDependencyMoves(input, updated, (event) =>
+    startRecordEventAutomationsInBackground([event])
+  ).pipe(Effect.withSpan('tables.batch-update-with-side-effects', { attributes: { tableName } }))
 }
 
 /** Delete a batch of records — to the trash, or for good — and log a failure. */
@@ -245,16 +259,20 @@ export function batchDeleteWithSideEffects(
     ),
     outboxed(input)
   )
-  return orchestrateBulkWrite(bulkInput(input), {
-    ...boundSteps(input, write),
-    // A rule refusing the delete is the caller's answer, not a failure to log.
-    reportFailure: (error: unknown) =>
-      isBusinessRuleViolationError(error)
-        ? Effect.void
-        : Effect.sync(() =>
-            logError(`[tables] batch ${permanent ? 'hard-' : 'soft-'}delete failed`, error)
-          ),
-  }).pipe(Effect.withSpan('tables.batch-delete-with-side-effects', { attributes: { tableName } }))
+  return refusedPastDepth(
+    input,
+    [{ event: 'delete' }],
+    orchestrateBulkWrite(bulkInput(input), {
+      ...boundSteps(input, write),
+      // A rule refusing the delete is the caller's answer, not a failure to log.
+      reportFailure: (error: unknown) =>
+        isBusinessRuleViolationError(error)
+          ? Effect.void
+          : Effect.sync(() =>
+              logError(`[tables] batch ${permanent ? 'hard-' : 'soft-'}delete failed`, error)
+            ),
+    })
+  ).pipe(Effect.withSpan('tables.batch-delete-with-side-effects', { attributes: { tableName } }))
 }
 
 /** Restore a batch of records from the trash: one `restore` event per record brought back. */
@@ -265,10 +283,51 @@ export function batchRestoreWithSideEffects(
   const write = Effect.flatMap(authorizeBatchRestoreRules(ruleScope(input), ids), (judge) =>
     batchRestoreProgram(session, tableName, ids, { app, judge })
   ).pipe(outboxed(input, 'restore'))
-  return orchestrateBulkWrite(bulkInput(input, 'restore'), boundSteps(input, write)).pipe(
-    Effect.withSpan('tables.batch-restore-with-side-effects', { attributes: { tableName } })
-  )
+  return refusedPastDepth(
+    input,
+    [{ event: 'restore' }],
+    orchestrateBulkWrite(bulkInput(input, 'restore'), boundSteps(input, write))
+  ).pipe(Effect.withSpan('tables.batch-restore-with-side-effects', { attributes: { tableName } }))
 }
+
+/**
+ * On SQLite, each upsert row's AI first drafts, merged into the row against
+ * the record it matched as a single create or update merges them: a source
+ * the row changes gets a new draft, an unchanged one keeps the stored value.
+ * PostgreSQL drafts in its trigger.
+ */
+const upsertDrafter = (scope: BatchScope, isSqlite: boolean): UpsertRowDrafter | undefined =>
+  isSqlite
+    ? (fields, matched) =>
+        matched === undefined
+          ? mergeCreateAiBaseline(scope, { ...fields }, true)
+          : mergeAiBaseline(scope, { ...fields }, { ...matched }, true)
+    : undefined
+
+/** The merge an upsert's rows are written under, the rows as written. */
+const upsertMergeOf =
+  (input: {
+    readonly fieldsToMergeOn: readonly string[]
+    readonly hiddenIds?: readonly string[]
+  }) =>
+  (recordsData: readonly StoredRow[]) => ({
+    recordsData: recordsData.map((row) => ({ ...row })),
+    fieldsToMergeOn: input.fieldsToMergeOn,
+    ...(input.hiddenIds === undefined ? {} : { hiddenIds: input.hiddenIds }),
+  })
+
+/** Each upsert row's caller fields, found by its merge values in their stored form. */
+const upsertIncomingOf = (
+  input: BatchScope & {
+    readonly recordsData: readonly Record<string, unknown>[]
+    readonly fieldsToMergeOn: readonly string[]
+  }
+) =>
+  incomingByMergeFields(
+    input.recordsData,
+    input.fieldsToMergeOn,
+    findTableByName(input.app.tables, input.tableName)?.fields ?? []
+  )
 
 /**
  * Create or update each row by its merge fields: a `create` event for a row
@@ -286,25 +345,43 @@ export function upsertWithSideEffects(
   }
 ) {
   const { session, app, tableName } = input
-  const mergeOf = (recordsData: readonly StoredRow[]) => ({
-    recordsData: recordsData.map((row) => ({ ...row })),
-    fieldsToMergeOn: input.fieldsToMergeOn,
-    ...(input.hiddenIds === undefined ? {} : { hiddenIds: input.hiddenIds }),
-  })
-  const write = checkedWriteRows(app, tableName, input.recordsData).pipe(
-    Effect.map(mergeOf),
-    Effect.flatMap((merge) =>
-      Effect.flatMap(authorizeUpsertRules(ruleScope(input), merge), (judge) =>
+  const mergeOf = upsertMergeOf(input)
+  const incomingOf = upsertIncomingOf(input)
+  // A masked text sent back keeps the stored value, one edited refuses the write, judged again inside it.
+  const write = upsertRowsAsWritten(input).pipe(
+    Effect.zipWith(engineMergesAiBaseline, ({ rows, maskJudge }, isSqlite) => ({
+      ...{ merge: mergeOf(rows), maskJudge, drafted: upsertDrafter(input, isSqlite) },
+    })),
+    Effect.flatMap(({ merge, maskJudge, drafted }) =>
+      Effect.flatMap(authorizeUpsertRules(ruleScope(input), merge), (rules) =>
         upsertProgram(session, tableName, {
-          ...{ ...merge, judge, app },
+          ...{ ...merge, judge: bothJudges(rules, maskJudge), app, drafted },
           returnRecords: input.returnRecords,
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
         })
       )
     ),
-    outboxed(input)
+    outboxed(input, 'write', incomingOf),
+    // SQLite refines in process: each row the upsert created or rewrote, as a single write does, once committed.
+    Effect.tap(({ changes }) =>
+      signalOnceCommitted(
+        signalAiComputeForRows({
+          ...input,
+          changes,
+          incomingOf,
+          requesterId: refinementRequesterOf(input.session.userId, input.requester?.id),
+        })
+      )
+    )
   )
-  return orchestrateBulkWrite(bulkInput(input), boundSteps(input, write)).pipe(
-    Effect.withSpan('tables.upsert-with-side-effects', { attributes: { tableName } })
-  )
+  // A row may be inserted or matched: refused when either event would start a run past the limit.
+  const candidates = [
+    { event: 'create' as const },
+    { event: 'update' as const, fields: fieldsOfRows(input.recordsData) },
+  ]
+  return refusedPastDepth(
+    input,
+    candidates,
+    orchestrateBulkWrite(bulkInput(input), boundSteps(input, write))
+  ).pipe(Effect.withSpan('tables.upsert-with-side-effects', { attributes: { tableName } }))
 }

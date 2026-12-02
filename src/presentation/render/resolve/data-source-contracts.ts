@@ -21,8 +21,12 @@
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { resolveSystemSource } from '@/domain/models/app/system-sources'
 import { componentField, keyOf, rewriteComponent } from './component-rewrite'
+import type { ReadAnsweredForms } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
+import type { ViewStateReads } from '@/application/ports/repositories/tables/view-state-repository'
+import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
+import type { InProcessApiReads } from '@/application/ports/services/page-endpoint-reads'
 import type {
   LoadRowRuleContext,
   ReadQueryMasks,
@@ -36,12 +40,14 @@ import type {
   ComponentReference,
   SimpleComponentReference,
 } from '@/domain/models/app/components/reference'
+import type { AccountChoiceRow } from '@/domain/models/app/forms/form-option-source-service'
 import type { ViewerIdentity } from '@/domain/models/app/pages/component-session-visibility-service'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 import type { InvitationFacts } from '@/domain/models/app/pages/invitation-vars-service'
 import type { SigningPage } from '@/domain/models/app/signatures/signing-page-service'
 import type { CallerFieldReader } from '@/domain/models/app/tables/field-read-filter-service'
+import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { RecordTextContext } from '@/presentation/render/props/record-value-format'
 
 /** The lookups and counts a read steers on as the reader's records list does (`ReadQueryMasks`). */
@@ -64,7 +70,7 @@ export type DataSourceSectionResult =
  * direct infrastructure/database dependencies. The live implementation
  * is provided by DataSourceRepositoryLive in the infrastructure layer.
  */
-export interface DataSourceDb {
+export interface DataSourceDb extends ViewStateReads, InProcessApiReads {
   /** The text of a file under the app's public directory; absent, no drawing is ever found. */
   readonly readPublicFile?: (path: string) => Promise<string | undefined>
 
@@ -78,13 +84,21 @@ export interface DataSourceDb {
       readonly page?: number
       readonly liveOnly?: boolean
       readonly lookupMasks?: QueryLookupMasks
+      /** The reader's row-level read rule, as the records list asks it in SQL (`projectRowRule`). */
+      readonly rowRule?: RowLevelFilterNode
+      /** At most `size` rows per value of `field`, in one read (the repository port's). */
+      readonly perValue?: { readonly field: string; readonly size: number }
     }
   ) => Promise<readonly Record<string, unknown>[]>
 
   readonly countRecords: (
     tableName: string,
     filter?: readonly DataFilter[],
-    options?: { readonly liveOnly?: boolean; readonly lookupMasks?: QueryLookupMasks }
+    options?: {
+      readonly liveOnly?: boolean
+      readonly lookupMasks?: QueryLookupMasks
+      readonly rowRule?: RowLevelFilterNode
+    }
   ) => Promise<number>
 
   readonly fetchSingleRecord: (
@@ -158,14 +172,11 @@ export interface DataSourceDb {
    */
   readonly fetchUserAccessRoles?: (userId: string) => Promise<readonly string[]>
 
-  /**
-   * Optional — the accounts a `user` picker offers a signed-in visitor, each
-   * with its label (name, else its masked email), ordered by label, at most `limit`.
-   * Absent, an embedded form's user picker offers no account.
-   */
+  /** Optional — a `user` picker's accounts (holding one of `roles`, given), by label, ≤ `limit`. */
   readonly fetchAccountChoices?: (
-    limit: number
-  ) => Promise<ReadonlyArray<{ readonly id: string; readonly label: string }>>
+    limit: number,
+    roles?: readonly string[]
+  ) => Promise<ReadonlyArray<AccountChoiceRow>>
 
   /**
    * Optional — a table as one caller may see it: the views the table API lists
@@ -176,19 +187,6 @@ export interface DataSourceDb {
    * narrowed to its reader.
    */
   readonly readTableAsCaller?: ReadTableAsCaller
-
-  /**
-   * Optional — one of THIS server's own API routes read as the page's reader,
-   * her identity borrowed (`infrastructure/egress/system-rows-fetcher.ts`): the
-   * rows of a field under `rowsKey`. A list bound to one of its table's views
-   * draws its first page from that view's own records route, so the view's
-   * grant decides what it shows. Absent (a static build, a unit test), such a
-   * list is not drawn on the server.
-   */
-  readonly fetchSystemRows?: (
-    endpoint: string,
-    rowsKey: string
-  ) => Promise<readonly Readonly<Record<string, unknown>>[]>
 
   /**
    * Optional — the role and groups of a caller the page renders without a
@@ -212,11 +210,28 @@ export interface DataSourceDb {
   readonly readRecordLabels?: ReadRecordLabels
 
   /**
+   * Optional — who a mounted console page's bound record is read for: the host
+   * app's operator, so the one record the page binds answers as the records API
+   * answers her. Absent everywhere else.
+   */
+  readonly boundRecordOperator?: BoundRecordOperator
+
+  /** Optional — the table passwords (`readPassword`) the visitor typed on a page; absent, none. */
+  readonly unlockedReadPasswords?: ReadonlySet<string>
+
+  /**
    * Optional — the reader's position on one parent record of a `readState`
    * relationship, as the mark-read route keeps it. Absent, a conversation
    * bound to that parent's children draws no New marker.
    */
   readonly readReadPosition?: ReadReadPosition
+
+  /**
+   * Optional — which embedded forms taking one answer per account the reader
+   * has already answered, as the submission ledger counts it. Absent, an embed
+   * of such a form draws the form, and only its submission is refused.
+   */
+  readonly readAnsweredForms?: ReadAnsweredForms
 
   /**
    * Optional — the context a table's row-level rule judges a reader by, as the
@@ -247,23 +262,20 @@ export interface DataSourceDb {
   readonly signFileUrl?: SignFileUrl
 
   /**
-   * Optional — the invitation an invitation token names, for a
-   * `page.invitation` page. `undefined` for a token that matches nothing (or an
-   * accepted or revoked invitation). Absent, every token reads as invalid.
+   * Optional — the invitation a `page.invitation` token names; `undefined` for one matching
+   * nothing (or accepted, or revoked). Absent, every token reads as invalid.
    */
   readonly readInvitation?: (token: string) => Promise<InvitationFacts | undefined>
 
   /**
-   * Optional — the signing page its gate admitted this request to: the
-   * `$signing` context of a flow's signing page. Absent, or answering
-   * `undefined`, a signing page is not rendered at all.
+   * Optional — the signing page its gate admitted this request to (a flow's `$signing`
+   * context). Absent, or answering `undefined`, a signing page is not rendered at all.
    */
   readonly readSigningPage?: () => SigningPage | undefined
 
   /**
-   * Optional — the two-step sign-in the request's cookies carry, for a page
-   * holding a `verifyTwoFactor` form: whether one waits for its code, and where
-   * it was headed. Absent, a code form draws its field as it always did.
+   * Optional — the two-step sign-in the request's cookies carry, for a `verifyTwoFactor` form:
+   * whether one waits for its code, and where it was headed. Absent, it draws as it always did.
    */
   readonly readTwoFactorAttempt?: (
     cookies: Readonly<Record<string, string>> | undefined

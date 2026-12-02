@@ -1,0 +1,36 @@
+# One record per check-in a volunteer sends after her interview, at
+# /forms/interview-check-in. Its first question is also drawn inside the
+# thank-you email (config/automations/send-the-check-in.yaml), so she can
+# answer it in one click.
+id: 6
+name: interview_check_in_responses
+label: Check-in
+labelPlural: Check-ins
+fields:
+  - id: 1
+    name: interview_rating
+    label: Interview rating
+    type: rating
+    max: 5
+  - id: 2
+    name: next_time
+    label: What to change
+    type: long-text
+  - id: 3
+    name: received
+    label: Received
+    type: created-at
+
+views:
+  - id: all_check_ins
+    name: All check-ins
+    isDefault: true
+    sorts:
+      - { field: received, direction: desc }
+
+permissions:
+  # The team's own; a viewer (a stakeholder) has no page that reads it.
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

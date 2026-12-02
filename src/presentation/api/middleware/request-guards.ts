@@ -17,14 +17,10 @@
  */
 
 import { HTTPException } from 'hono/http-exception'
-import { timeout } from 'hono/timeout'
+import { isBatchedReadEnv } from '@/application/ports/services/batched-read-dispatch'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
-import {
-  DEFAULT_STT_TIMEOUT_MS,
-  MAX_TIMER_MS,
-  parseSpeechEnv,
-} from '@/domain/models/process-env/ai/speech'
-import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
+import { MAX_TIMER_MS } from '@/domain/models/process-env/ai/speech'
+import { bucketUploadTimeoutMs } from '@/domain/models/process-env/bucket-upload-timeout'
 import {
   getActivityRateLimitRetryAfter,
   getTablesRateLimitRetryAfter,
@@ -33,12 +29,23 @@ import {
   recordActivityRateLimitRequest,
   recordTablesRateLimitRequest,
 } from '@/presentation/api/auth/auth-route-utils'
+import {
+  admitTablesReadsReleasable,
+  type TablesReadsVerdict,
+} from '@/presentation/api/auth/tables-read-admission'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { apiBodyLimit, apiBodyLimitBytes } from '@/presentation/api/middleware/request-body-limit'
+import {
+  apiTimeoutMs,
+  ROUTE_DEADLINES,
+  routeDeadlineOf,
+} from '@/presentation/api/middleware/route-deadlines'
+import { isBucketUploadRoute, uploadDeadline } from '@/presentation/api/middleware/upload-deadline'
 import { redirectRefusedFormPost } from '@/presentation/api/runtime/form-flash'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { markAnswered } from '@/presentation/api/runtime/request-answered'
 import type { ContextWithSession } from '@/presentation/api/middleware/auth'
-import type { Context, Hono } from 'hono'
+import type { Context, Hono, MiddlewareHandler } from 'hono'
 
 /**
  * Whether a `/api/tables/*` path is the realtime subscription endpoint.
@@ -77,8 +84,10 @@ const isRealtimeSubscriptionPath = (path: string): boolean =>
  * The session is the one `authMiddleware` attached ahead of this limiter; a
  * synthetic guest principal is anonymous.
  */
-const tablesRateLimitCallerKey = (c: Context): string => {
-  const userId = (c as ContextWithSession).var.session?.userId
+export const tablesRateLimitCallerKey = (
+  c: Context,
+  userId: string | undefined = (c as ContextWithSession).var.session?.userId
+): string => {
   if (userId === undefined || isGuestSession(userId)) return `ip:${getRequestRateLimitKey(c)}`
   const apiKey = c.req.header('x-api-key') ?? ''
   if (apiKey === '') return `user:${userId}`
@@ -86,9 +95,49 @@ const tablesRateLimitCallerKey = (c: Context): string => {
   return `key:${digest.slice(0, 32)}`
 }
 
+/**
+ * Spend `reads` of the records read budget of the caller of `c` at once, for a
+ * batch of reads (`POST /api/reads`): admitted, or the seconds until the batch
+ * would fit, having spent nothing. Counted against the same
+ * caller as each read's `GET` ({@link tablesRateLimitCallerKey}).
+ */
+export const admitBatchedReads = (c: Context, reads: number): TablesReadsVerdict =>
+  admitTablesReadsReleasable(tablesRateLimitCallerKey(c), reads)
+
+/**
+ * {@link admitBatchedReads} for a request whose reader was resolved by the
+ * page, not by `authMiddleware`: counted against `userId` (or the key she
+ * signed in with), or against the address for a visitor (`undefined`). The
+ * page data plan's planned reads spend this budget once, as a batch would.
+ */
+export const admitBatchedReadsAs = (
+  c: Context,
+  userId: string | undefined,
+  reads: number
+): TablesReadsVerdict => admitTablesReadsReleasable(tablesRateLimitCallerKey(c, userId), reads)
+
 /** A refused records request: a page form lands on a page, anything else gets the JSON 429. */
 const tablesRefusal = async (c: Context, retryAfter: number): Promise<Response> =>
   (await redirectRefusedFormPost(c, retryAfter)) ?? rateLimitedResponse(c, retryAfter)
+
+/**
+ * A read model is a data read: the records API's own limit, keyed by the same
+ * caller; a read a batch dispatched in process was counted with its batch.
+ */
+const applyReadModelRateLimit = (honoApp: Hono): Hono =>
+  honoApp.use('/api/read-models/*', async (c, next) => {
+    const callerKey = tablesRateLimitCallerKey(c)
+    const { method, path } = c.req
+    if (isBatchedReadEnv(c.env)) {
+      await next()
+      return
+    }
+    if (isTablesRateLimitExceeded(method, path, callerKey)) {
+      return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+    }
+    recordTablesRateLimitRequest(method, path, callerKey)
+    await next()
+  })
 
 /**
  * Apply rate limiting middleware for table API endpoints
@@ -99,42 +148,56 @@ const tablesRefusal = async (c: Context, retryAfter: number): Promise<Response> 
  */
 
 export const applyTablesRateLimitMiddleware = (honoApp: Hono): Hono => {
-  return honoApp
-    .use('/api/tables', async (c, next) => {
-      const callerKey = tablesRateLimitCallerKey(c)
-      const { method } = c.req
-      const path = '/api/tables'
+  return (
+    applyReadModelRateLimit(honoApp)
+      .use('/api/tables', async (c, next) => {
+        const callerKey = tablesRateLimitCallerKey(c)
+        const { method } = c.req
+        const path = '/api/tables'
 
-      if (isTablesRateLimitExceeded(method, path, callerKey)) {
-        return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
-      }
+        if (isTablesRateLimitExceeded(method, path, callerKey)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        }
 
-      recordTablesRateLimitRequest(method, path, callerKey)
+        recordTablesRateLimitRequest(method, path, callerKey)
 
-      await next()
-    })
-    .use('/api/tables/*', async (c, next) => {
-      const callerKey = tablesRateLimitCallerKey(c)
-      const { method } = c.req
-      const { path } = c.req
-
-      // The realtime subscription endpoint is a long-lived stream, not a CRUD
-      // read — exempt it from the records burst limiter (see helper doc). The
-      // bare `/api/tables` also reaches this pattern, and the middleware above
-      // has already counted it once.
-      if (path === '/api/tables' || isRealtimeSubscriptionPath(path)) {
         await next()
-        return
-      }
+      })
+      .use('/api/tables/*', async (c, next) => {
+        const callerKey = tablesRateLimitCallerKey(c)
+        const { method } = c.req
+        const { path } = c.req
 
-      if (isTablesRateLimitExceeded(method, path, callerKey)) {
-        return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
-      }
+        // The realtime subscription endpoint is a long-lived stream, not a CRUD
+        // read — exempt it from the records burst limiter (see helper doc). The
+        // bare `/api/tables` also reaches this pattern, and the middleware above
+        // has already counted it once.
+        // A read a batch dispatched in process (`POST /api/reads`) was counted,
+        // with every other read of its batch, before any of them ran.
+        if (path === '/api/tables' || isRealtimeSubscriptionPath(path) || isBatchedReadEnv(c.env)) {
+          await next()
+          return
+        }
 
-      recordTablesRateLimitRequest(method, path, callerKey)
+        if (isTablesRateLimitExceeded(method, path, callerKey)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        }
 
-      await next()
-    })
+        recordTablesRateLimitRequest(method, path, callerKey)
+
+        await next()
+      })
+      // A database function's call is a data read: the records API's own limit.
+      .use('/api/database-functions/*', async (c, next) => {
+        const callerKey = tablesRateLimitCallerKey(c)
+        const { method, path } = c.req
+        if (isTablesRateLimitExceeded(method, path, callerKey)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        }
+        recordTablesRateLimitRequest(method, path, callerKey)
+        await next()
+      })
+  )
 }
 
 /**
@@ -175,58 +238,58 @@ export const applyActivityRateLimitMiddleware = (honoApp: Hono): Hono => {
 }
 
 /**
- * The deadline one route prefix runs under instead of `API_TIMEOUT_MS`.
+ * Whether the listener's guard answers the request at the `/api/*` deadline in
+ * the route's place. The listener hands the question in the app's env
+ * (`claimApiDeadline`, `bun-listener.ts`); a request served without the
+ * listener (in process) carries none, and the deadline is the route's.
+ */
+const guardClaimsDeadline = (c: Context): boolean => {
+  const claim = (c.env as { readonly claimApiDeadline?: unknown } | undefined)?.claimApiDeadline
+  return typeof claim === 'function' && (claim as () => unknown)() === true
+}
+
+/**
+ * The `/api/*` deadline: `504` with a fresh exception per request (see below),
+ * capped at what a timer can hold (past it the runtime fires the timer after
+ * 1 ms, which would turn a generous deadline into none at all).
  *
- * `undefined` exempts the route: `/api/ai/chat/stream` and the presence channel are
- * long-lived Server-Sent-Events responses a `hono/timeout` would abort
- * mid-flight. A number is the route's own ceiling, derived from the general one.
- * The first prefix a path starts with wins; a path matching none gets
- * `API_TIMEOUT_MS`. Any future streaming or long-running endpoint belongs here.
+ * A deadline due no earlier than the body ceiling (`API_TIMEOUT_MS` from the
+ * request's arrival, held by the listener) asks the guard first when it falls
+ * due: a body still arriving then is the ceiling's `503`, never this `504`,
+ * whichever of the two timers the runtime ran first. The route then answers
+ * nothing of its own: the guard has answered, logged and reported the request.
  */
-interface RouteTimeout {
-  readonly prefix: string
-  readonly ceilingMs: (apiTimeoutMs: number) => number | undefined
-}
-
-/**
- * The speech engine's own deadline (`STT_TIMEOUT_MS`), read through the same
- * parser the speech service uses so the two can never disagree. An unset or
- * invalid speech configuration falls back to the default deadline; the route
- * answers 503 or refuses the boot in those cases anyway.
- */
-const speechTimeoutMs = (): number => {
-  const parsed = parseSpeechEnv(process.env)
-  return parsed.ok && parsed.config !== undefined ? parsed.config.timeoutMs : DEFAULT_STT_TIMEOUT_MS
-}
-
-/**
- * A `hono/timeout` that answers 504 with a fresh exception per request (see
- * below). Capped at what a timer can hold: past it the runtime fires the timer
- * after 1 ms, which would turn a generous deadline into none at all.
- */
-const gatewayTimeout = (ms: number) =>
-  timeout(Math.min(ms, MAX_TIMER_MS), () => new HTTPException(504, { message: 'Gateway Timeout' }))
-
-const ROUTE_TIMEOUTS: readonly RouteTimeout[] = [
-  { prefix: '/api/ai/chat/stream', ceilingMs: () => undefined },
-  { prefix: '/api/realtime/presence', ceilingMs: () => undefined },
-  // A transcription is bounded by the speech engine, not by the ceiling every
-  // other call gets: an accurate pass over a long recording legitimately takes
-  // minutes. The engine's deadline plus the general one leaves room for the
-  // upload before the engine is even contacted, so it is always the speech
-  // service's own timeout — answered 504 by the route — that fires first.
-  {
-    prefix: '/api/ai/transcriptions',
-    ceilingMs: (apiTimeoutMs) => speechTimeoutMs() + apiTimeoutMs,
-  },
-]
+const gatewayTimeout =
+  (ms: number, bodyCeilingMs: number): MiddlewareHandler =>
+  async (c, next) => {
+    const asksGuard = ms >= bodyCeilingMs
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const due = new Promise<'due'>((resolve) => {
+      timer = setTimeout(() => resolve('due'), Math.min(ms, MAX_TIMER_MS))
+    })
+    try {
+      const first = await Promise.race([next().then(() => 'answered' as const), due])
+      if (first === 'answered') return undefined
+      // Answered in the handler's place: its writes still to commit roll back.
+      if (asksGuard && guardClaimsDeadline(c)) {
+        markAnswered(c, 503)
+        return c.body(null, 503)
+      }
+      markAnswered(c, 504)
+      throw new HTTPException(504, { message: 'Gateway Timeout' })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
 
 /**
  * Apply a global request timeout and a body-size guard to `/api/*`.
  *
- * - **Timeout** (`hono/timeout`): default 30 s, override via `API_TIMEOUT_MS`.
- *   A route listed in `ROUTE_TIMEOUTS` runs under its own ceiling instead, or
- *   none at all for a streaming response.
+ * - **Timeout** (`gatewayTimeout`): default 30 s, override via `API_TIMEOUT_MS`.
+ *   A route listed in the route-deadline table (`route-deadlines.ts`) runs
+ *   under its own ceiling instead, or none at all for a streaming response. An upload to a bucket is cut only
+ *   after `API_TIMEOUT_MS` without a byte, or `BUCKET_UPLOAD_TIMEOUT_MS` in
+ *   all (`upload-deadline.ts`).
  * - **Body limit** (`request-body-limit.ts`): default 1 MiB, override via
  *   `API_BODY_LIMIT_BYTES`, on every `/api/*` route, sign-in included. A route
  *   that takes a file declares it (`acceptsUploadBody`) and keeps the listener's
@@ -237,12 +300,18 @@ const ROUTE_TIMEOUTS: readonly RouteTimeout[] = [
  * rejected as early as possible.
  */
 
+/**
+ * The general `/api/*` deadline, for an engine route mounted outside `/api/*`
+ * that should answer within it all the same (a form's password prompt posts).
+ */
+export const apiGatewayTimeout = () => gatewayTimeout(apiTimeoutMs(), apiTimeoutMs())
+
 export const applyRequestGuards = (honoApp: Hono): Hono => {
-  const timeoutMs = parsePositiveIntEnv(process.env['API_TIMEOUT_MS']) ?? 30_000
+  const timeoutMs = apiTimeoutMs()
   const bodyLimitBytes = apiBodyLimitBytes()
 
-  // Every timeout is built by `gatewayTimeout`, a FACTORY rather than
-  // `timeout(timeoutMs)`'s default exception. That default is a
+  // Every timeout is built by `gatewayTimeout`, which raises a FRESH exception
+  // per request rather than `hono/timeout`'s default one. That default is a
   // module-level singleton `hono/timeout` constructs once at import time, which
   // broke error reporting twice over: its `.stack` is frozen to the CLI's boot
   // import graph (so a timeout report named `cli/index.ts`, a frame with nothing
@@ -251,15 +320,21 @@ export const applyRequestGuards = (honoApp: Hono): Hono => {
   // process lifetime (so the reporter's identity guard muted all but the first).
   // Building a fresh exception per timeout gives each one a request-scoped stack
   // and a distinct identity.
-  const defaultTimeout = gatewayTimeout(timeoutMs)
-  const routeTimeouts = ROUTE_TIMEOUTS.map(({ prefix, ceilingMs }) => {
-    const ceiling = ceilingMs(timeoutMs)
-    return { prefix, middleware: ceiling === undefined ? undefined : gatewayTimeout(ceiling) }
+  const defaultTimeout = gatewayTimeout(timeoutMs, timeoutMs)
+  const routeTimeouts = ROUTE_DEADLINES.map((row) => {
+    const ceiling = row.apiCeilingMs(timeoutMs)
+    return {
+      row,
+      middleware: ceiling === undefined ? undefined : gatewayTimeout(ceiling, timeoutMs),
+    }
   })
+  const uploadTimeout = uploadDeadline(timeoutMs, bucketUploadTimeoutMs())
 
   return honoApp
     .use('/api/*', async (c, next) => {
-      const route = routeTimeouts.find(({ prefix }) => c.req.path.startsWith(prefix))
+      if (isBucketUploadRoute(c.req.method, c.req.path)) return uploadTimeout(c, next)
+      const row = routeDeadlineOf(c.req.method, c.req.path)
+      const route = routeTimeouts.find((candidate) => candidate.row === row)
       if (route === undefined) return defaultTimeout(c, next)
       return route.middleware === undefined ? next() : route.middleware(c, next)
     })

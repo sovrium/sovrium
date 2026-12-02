@@ -21,34 +21,42 @@ import { appRequiresEmail } from '@/domain/models/app'
 import { mountHref } from '@/domain/models/app/admin/mount-hrefs'
 import { hasStrategy } from '@/domain/models/app/auth'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
+import { DRAFT_LANGUAGES_BANNER_LINE } from '@/domain/models/process-env/pages-preview'
 import { compileCSS, type CompiledCSS } from '@/infrastructure/css/compiler'
 import { DatabaseUnownedLive } from '@/infrastructure/database/drizzle/layer'
 import { logInfo } from '@/infrastructure/logging/logger'
-import { renderStartupSummary } from '@/infrastructure/logging/startup-summary'
+import {
+  renderStartupSummary,
+  startupSummaryParts,
+  type StartupPhase,
+  type StartupSummaryParts,
+} from '@/infrastructure/logging/startup-summary'
 import { isEmailConfigured } from '@/infrastructure/process/env'
 import { isPublicOrigin } from '@/infrastructure/process/security-posture'
-import { getSovriumVersion } from '@/infrastructure/process/version'
+import { getSovriumVersion, getSovriumVersionSync } from '@/infrastructure/process/version'
 import { adminMountsFor } from '@/infrastructure/server/admin-mounts'
 import { applyBootstrapTokenToSummary } from '@/infrastructure/server/bootstrap-banner'
 import { PREVIEW_BANNER_LINE } from '@/infrastructure/server/middleware/preview-gate'
 import { collectSignUpExposurePhases } from '@/infrastructure/server/sign-up-exposure-phases'
 import { runDatabaseStartup } from '@/infrastructure/server/startup-database'
 import {
+  ADMIN_PHASE_PREFIX,
   collectAdminPhases,
   collectAiListenerPhases,
   collectAiProviderPhases,
+  collectMcpClientPhases,
   collectPublicDirPhases,
   collectStoragePhases,
   collectTelemetryPhases,
 } from '@/infrastructure/server/startup-degradation-phases'
 import type { DatabaseStartupReport } from '@/application/ports/services/server-factory'
+import type { StartupReport } from '@/application/ports/services/server-instance'
 import type { CSSCompilationError } from '@/domain/errors/css-compilation-error'
 import type { App } from '@/domain/models/app'
 import type {
   AuthConfigRequiredForUserFields,
   SchemaInitializationError,
 } from '@/infrastructure/database/schema/schema-initializer'
-import type { StartupPhase } from '@/infrastructure/logging/startup-summary'
 import type { ServerConfig } from '@/infrastructure/server/server-config'
 
 /**
@@ -162,6 +170,10 @@ const collectInfraPhases = (
     // environment did not supply. See collectAiProviderPhases.
     const aiProviderPhases = collectAiProviderPhases(app, env)
 
+    // An agent naming an MCP server the environment does not declare starts
+    // without its tools. See collectMcpClientPhases.
+    const mcpClientPhases = collectMcpClientPhases(app, env)
+
     // Open sign-up exposure — which tables a stranger reaches by registering.
     // See collectSignUpExposurePhases.
     const signUpExposurePhases = collectSignUpExposurePhases(app)
@@ -196,6 +208,7 @@ const collectInfraPhases = (
         ...adminPhases,
         ...smtpPhases,
         ...aiProviderPhases,
+        ...mcpClientPhases,
         ...signUpExposurePhases,
         ...storagePhases,
         ...telemetryPhases,
@@ -238,6 +251,15 @@ export const adminConsoleLocator = (app: App, url: string): string | undefined =
   return `${url}${mountHref(mount.basePath, LOGIN_RELATIVE_PATH)}`
 }
 
+/** The journal lines that follow the banner on a preview boot, once per start. */
+const logPreviewNotices: Effect.Effect<void> = Effect.gen(function* () {
+  // A token-gated preview says so, and never names the token ([internal ref] D2).
+  const serverEnv = yield* ServerEnv
+  if (serverEnv.previewToken !== undefined) logInfo(`[server] ${PREVIEW_BANNER_LINE}`)
+  // A preview of draft languages says so, once per start.
+  if (serverEnv.draftLanguagesServed) logInfo(`[server] ${DRAFT_LANGUAGES_BANNER_LINE}`)
+})
+
 /**
  * Render startup summary with version, phases, and server URL.
  *
@@ -247,7 +269,7 @@ export const adminConsoleLocator = (app: App, url: string): string | undefined =
  * plaintext is shown EXACTLY ONCE and is never routed through the persistent
  * structured logger.
  */
-export const renderStartup = (params: {
+const renderStartup = (params: {
   readonly app: App
   readonly phases: readonly StartupPhase[]
   readonly url: string
@@ -268,9 +290,53 @@ export const renderStartup = (params: {
       ...(adminConsoleUrl ? { adminConsoleUrl } : {}),
       ...(augmented.bootstrapToken ? { bootstrapToken: augmented.bootstrapToken } : {}),
     })
-    // A token-gated preview says so, and never names the token ([internal ref] D2).
-    if ((yield* ServerEnv).previewToken !== undefined) logInfo(`[server] ${PREVIEW_BANNER_LINE}`)
+    yield* logPreviewNotices
   })
+
+/**
+ * The end of a boot's banner, by who prints it. A `--watch` reload prints
+ * nothing: reprinting the version header, the phase list and `Server ready in
+ * …` on every save buries the one fact the operator is waiting for — that the
+ * edit landed — and the `watch` loop prints a single summary line in its place.
+ * A `deferBanner` boot (`sovrium dev`) prints the preview notices only and
+ * hands the banner's facts back, for the caller's one document. Every other
+ * boot prints the banner and hands nothing back.
+ */
+export const announceStartup = (
+  config: Pick<ServerConfig, 'app' | 'reload' | 'deferBanner' | 'bootstrapToken'>,
+  boot: {
+    readonly phases: readonly StartupPhase[]
+    readonly url: string
+    readonly durationMs: number
+  }
+): Effect.Effect<StartupReport | undefined> => {
+  const token = config.bootstrapToken === undefined ? {} : { bootstrapToken: config.bootstrapToken }
+  if (config.reload === true) return Effect.undefined
+  if (config.deferBanner === true) {
+    return logPreviewNotices.pipe(
+      Effect.as({ phases: boot.phases, durationMs: boot.durationMs, ...token })
+    )
+  }
+  return renderStartup({ app: config.app, ...boot, ...token }).pipe(Effect.as(undefined))
+}
+
+/**
+ * The parts of a banner a `deferBanner` boot handed back, for a caller that
+ * lays them out in its own document (`sovrium dev`). The `✓ Admin: <email>` row
+ * is left out: that caller prints the account on a row of its own.
+ */
+export const deferredStartupParts = (app: App, report: StartupReport): StartupSummaryParts => {
+  const phases = report.phases.filter(
+    (phase) => !(phase.type === 'success' && phase.label.startsWith(ADMIN_PHASE_PREFIX))
+  )
+  const augmented = applyBootstrapTokenToSummary(phases, report.bootstrapToken)
+  return startupSummaryParts({
+    app: { name: app.name, version: app.version, description: app.description },
+    version: getSovriumVersionSync(),
+    phases: augmented.phases,
+    bootstrapToken: augmented.bootstrapToken,
+  })
+}
 
 /** Combine infrastructure phases + the static-asset directory phase. */
 export const collectAllPhases = (config: ServerConfig) =>

@@ -1,0 +1,68 @@
+# "Track shipment" in an order's row menu on Orders asks the carrier where the order is,
+# by its tracking number, through the carrier connection.
+name: track-shipment
+label: Track shipment
+description: Ask the carrier where an order is.
+enabled: true
+trigger:
+  type: manual
+  label: Track shipment
+  requiredRole: ops
+actions:
+  # Without its settings the run fails here naming what to set, so the
+  # button reports a failure rather than a success; with them it does the
+  # work and its last step writes the `message` the run keeps.
+  - name: setUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.CARRIER_API_URL
+                operator: isEmpty
+          actions:
+            - name: notSetUp
+              type: code
+              operator: runTypescript
+              props:
+                code: |
+                  async function execute() {
+                    throw new Error('The carrier is not set up yet: set CARRIER_API_URL and CARRIER_API_KEY, then restart.')
+                  }
+        - name: Set up
+          actions: []
+  - name: order
+    type: record
+    operator: read
+    props: { table: orders, id: '{{trigger.input.recordId}}' }
+  - name: track
+    type: connection
+    operator: call
+    props:
+      connection: carrier
+      operation: track
+      params:
+        tracking_number: '{{order.record.tracking_number}}'
+  # The carrier's answer is kept on the order, where the person who asked
+  # reads it.
+  - name: keep
+    type: record
+    operator: update
+    props:
+      table: orders
+      id: '{{trigger.input.recordId}}'
+      data:
+        carrier_status: '{{track.body.status}}'
+  - name: done
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        message: 'The carrier answered for {{order.record.reference}}: {{track.body.status}}.'
+      code: |
+        async function execute(context) {
+          return { message: context.inputData.message }
+        }

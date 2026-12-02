@@ -30,10 +30,14 @@ import { nextDay } from '@/domain/kernel/format/icalendar'
 import {
   isKnownTimeZone,
   writeICalendarInvite,
+  type InviteAlarm,
   type InviteDay,
+  type InviteRecurrence,
+  type InviteStatus,
   type InviteTime,
 } from '@/domain/kernel/format/icalendar-invite'
-import { HOUR_MS } from '@/domain/kernel/time/durations'
+import { parseRecurrenceRule, type RuleUntil } from '@/domain/kernel/format/icalendar-rrule'
+import { DAY_MS, HOUR_MS } from '@/domain/kernel/time/durations'
 import { zonedIsoDate, zonedWallClockInstant } from '@/domain/kernel/time/zoned-calendar'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
@@ -163,6 +167,109 @@ const uidOf = (
     return `${key}@${new URL(origin).hostname}`
   })
 
+const STATUSES: Readonly<Record<string, InviteStatus>> = {
+  confirmed: 'CONFIRMED',
+  tentative: 'TENTATIVE',
+  cancelled: 'CANCELLED',
+}
+
+/** The event's status, read in any case; nothing when the prop is empty. */
+const statusOf = (
+  props: Readonly<Record<string, unknown>>
+): InviteStatus | undefined | InviteRefusal => {
+  const text = stringProp(props, 'status').trim()
+  if (text === '') return undefined
+  return (
+    STATUSES[text.toLowerCase()] ??
+    new InviteRefusal(`\`status\` "${text}" is not confirmed, tentative or cancelled`)
+  )
+}
+
+/** The year a rule's `UNTIL` falls in. */
+const untilYearOf = (until: RuleUntil): number =>
+  new Date(
+    until.kind === 'day'
+      ? until.day * DAY_MS
+      : until.kind === 'instant'
+        ? until.epochMs
+        : until.wallMs
+  ).getUTCFullYear()
+
+/** The repeat rule, checked by the engine's rule reader; nothing when the prop is empty. */
+const recurrenceOf = (
+  props: Readonly<Record<string, unknown>>
+): InviteRecurrence | undefined | InviteRefusal => {
+  const rule = stringProp(props, 'recurrence').trim()
+  if (rule === '') return undefined
+  const parsed = parseRecurrenceRule(rule)
+  if (parsed === undefined) {
+    return new InviteRefusal(`\`recurrence\` "${rule}" is not an iCalendar rule the engine reads`)
+  }
+  return { rule, untilYear: parsed.until === undefined ? undefined : untilYearOf(parsed.until) }
+}
+
+/** Each excluded occurrence, read as the start is, on the clock of `zone`; empty values are skipped. */
+const exdatesOf = (
+  props: Readonly<Record<string, unknown>>,
+  start: InviteDay | InviteTime,
+  zone: string
+): readonly (InviteDay | InviteTime)[] | InviteRefusal => {
+  const listed = Array.isArray(props['exdates']) ? (props['exdates'] as readonly unknown[]) : []
+  const texts = listed.map((value) => (typeof value === 'string' ? value : ''))
+  const read = texts
+    .filter((text) => text.trim() !== '')
+    .map((text): InviteDay | InviteTime | InviteRefusal => {
+      if (start.kind === 'date') {
+        const date = dayOf(text, zone)
+        return date === undefined ? notADate(text) : { kind: 'date', date }
+      }
+      const epochMs = instantOf(text, zone)
+      return epochMs === undefined ? notADate(text) : { kind: 'zoned', epochMs, timeZone: zone }
+    })
+  const refusal = read.find((entry) => entry instanceof InviteRefusal)
+  return refusal ?? (read as readonly (InviteDay | InviteTime)[])
+}
+
+const notADate = (text: string): InviteRefusal =>
+  new InviteRefusal(`the excluded date "${text}" in \`exdates\` is not a date`)
+
+const ALARM_LEAD = /^(\d+)\s*([mhd])$/
+
+/** Each reminder's lead time (`15m`, `2h`, `1d`). */
+const alarmsOf = (
+  props: Readonly<Record<string, unknown>>
+): readonly InviteAlarm[] | InviteRefusal => {
+  const listed = Array.isArray(props['alarms']) ? (props['alarms'] as readonly unknown[]) : []
+  const read = listed.map((alarm): InviteAlarm | InviteRefusal => {
+    const lead = (alarm as { readonly before?: unknown } | null)?.before
+    const before = typeof lead === 'string' ? lead.trim() : ''
+    const match = ALARM_LEAD.exec(before)
+    return match === null
+      ? new InviteRefusal(`the reminder "${before}" in \`alarms\` is not a duration such as 15m`)
+      : { amount: Number(match[1]), unit: match[2] as InviteAlarm['unit'] }
+  })
+  const refusal = read.find((entry) => entry instanceof InviteRefusal)
+  return refusal ?? (read as readonly InviteAlarm[])
+}
+
+/** The value, or the step's failure when it is a refusal. */
+const orFail = <A>(value: A | InviteRefusal): Effect.Effect<A, InviteRefusal> =>
+  value instanceof InviteRefusal ? Effect.fail(value) : Effect.succeed(value)
+
+/**
+ * The event's status, repeat rule, skipped occurrences and reminders. Skipped
+ * occurrences are written only beside a rule: without one they mean nothing.
+ */
+const scheduleOf = (props: Readonly<Record<string, unknown>>, times: EventTimes, zone: string) =>
+  Effect.gen(function* () {
+    const status = yield* orFail(statusOf(props))
+    const recurrence = yield* orFail(recurrenceOf(props))
+    const exdates =
+      recurrence === undefined ? [] : yield* orFail(exdatesOf(props, times.start, zone))
+    const alarms = yield* orFail(alarmsOf(props))
+    return { status, recurrence, exdates, alarms }
+  })
+
 /** A trimmed text prop, or nothing when it is empty. */
 const optionalText = (props: Readonly<Record<string, unknown>>, name: string) => {
   const value = stringProp(props, name)
@@ -180,8 +287,10 @@ export const handleCalendarExportIcs: ActionHandler = (action, app, automation, 
     }
     const times = timesOf(props, zone)
     if (times instanceof InviteRefusal) return yield* Effect.fail(times)
+    const schedule = yield* scheduleOf(props, times, zone)
     const uid = yield* uidOf(props, { app, automation, runContext })
     const ics = writeICalendarInvite({
+      ...schedule,
       uid,
       stampMs: yield* Clock.currentTimeMillis,
       summary: stringProp(props, 'title'),

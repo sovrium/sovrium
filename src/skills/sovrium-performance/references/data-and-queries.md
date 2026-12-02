@@ -38,34 +38,39 @@ components:
 
 ## Search
 
-`mode: search` filters across `searchFields` as the visitor types, throttled by `debounceMs` and capped by `limit`. With `searchEngine: client`, the default, the bound rows travel to the browser and the filtering happens there — fine for a short list, wrong for a large table. Read `sovrium docs pages/pages-data-binding` for what each declared engine does in the binary you run; for a large table, cap the binding with a `limit` and let the visitor narrow it through a search box that publishes `q` to the records endpoint.
+`mode: search` filters across `searchFields` as the visitor types, 250 ms after the last keystroke, capped by `limit`. Where the query runs is the engine's choice: the browser when every row fits one records page of 100, the database otherwise, by word over a `fullTextSearch` field and by substring when there is none. On a large text table, mark the field `fullTextSearch: true`; read `sovrium docs search/search-overview` for the details.
 
 ## Refresh
 
-| `refreshMode`    | Cost                                               |
-| ---------------- | -------------------------------------------------- |
-| `none` (default) | Read once per page load                            |
-| `poll`           | Re-read every `pollIntervalMs`, for every open tab |
-| `realtime`       | One subscription per table per page, held open     |
+A component bound to a table needs no refresh setting. A signed-in reader's page holds one connection, whatever the number of components, and each component reads again only what a change concerns. A visitor's page reads when it loads.
 
-Use `poll` or `realtime` only where a stale view hurts the visitor (a queue, a live board), never as a default.
+| Read                                  | Cost                                                   |
+| ------------------------------------- | ------------------------------------------------------ |
+| Bound to a table                      | One read on load, then one per change that concerns it |
+| A `system` read with `pollIntervalMs` | One read every interval, for every open tab            |
+| A `system` read without it            | One read on load, and after a write on the page        |
+
+Give a `system` read a `pollIntervalMs` only where a stale figure hurts the reader (a queue, a run history), never as a default.
 
 ## Indexes
 
-Declared on the table, checked at config time:
+A table declares no index: the engine derives one per read the app declares (a view's filters, sort and grouping; a data binding's filter and sort; a row rule; retention), at most eight a table, and lists the reads left over in `sovrium advise`. Read `sovrium docs tables/table-indexes-constraints`.
 
 ```yaml
-indexes:
-  - { name: idx_products_category, fields: [category] }
-  - { name: idx_products_category_price, fields: [category, price] }
-  - { name: idx_products_active_slug, fields: [slug], unique: true, where: 'deleted_at IS NULL' }
+views:
+  # one derived index over category then price
+  - id: by_category
+    name: By category
+    filters: { field: category, operator: equals, value: tea }
+    sorts: [{ field: price, direction: asc }]
+unique:
+  - { fields: [slug] } # uniqueness stays declared, and is an index already
 ```
 
-- Index each field a page or a caller filters or sorts on in a table that grows. Without one the database reads every row to answer. [S14][S15]
+- A read only an outside caller makes (an API client, a report) gets no index until it is described as a view. Without one the database reads every row to answer. [S14][S15]
 - **Order is load-bearing**: an index on `[category, price]` serves a lookup on `category` alone and on both, never on `price` alone.
-- A field's `unique: true` or the table's `unique` array already creates an index.
-- `where` makes a partial index: smaller, and the way to keep a value unique among live rows only.
-- Each index costs on every write; do not index what nothing filters on.
+- Only fields a B-tree can order are indexed: never a long or rich text, a JSON, array, multi-select, attachment or geolocation field, nor a translatable one.
+- `sovrium advise` lists the reads past the eighth index; with `--database` it names an older index a derived one now covers, which only slows writes.
 - Confirm on the database: PostgreSQL's `EXPLAIN` or SQLite's `EXPLAIN QUERY PLAN` on the query the slow request runs shows whether the index is used.
 
 ## Views
@@ -73,7 +78,7 @@ indexes:
 A table's `views` save a filter, sort, projection and grouping under a name; every data component can show one.
 
 - **Config mode** (`filters`, `sorts`, `fields`, `groupBy`) narrows what is read; `fields` keeps unneeded columns out of the response.
-- **SQL mode** (`query`) is stored as a database view. `materialized: true` stores its result instead of recomputing it on each read — fast, and stale until refreshed; `refreshOnMigration` recomputes it when a migration runs. Say so when you recommend it.
+- **SQL mode** (`query`) is stored as a database view. `materialized: true` stores its result instead of recomputing it on each read — fast, and stale until refreshed; a migration that changes it recomputes it, and `refresh.schedule` or `sovrium refresh` between migrations. Say so when you recommend it.
 - A records request with `groupBy` reads every matching row before grouping; on a large table, group in a view instead.
 
 ## The records API

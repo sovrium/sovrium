@@ -39,7 +39,15 @@ import {
 } from '@/application/ports/repositories/auth/auth-repository'
 import { BootstrapTokenRepository } from '@/application/ports/repositories/auth/bootstrap-token-repository'
 import { AccountProvisioner } from '@/application/ports/services/account-provisioner'
+import { BreachedPasswordList } from '@/application/ports/services/breached-password-list'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import {
+  breachRefusalOf,
+  rejectsBreachedPasswords,
+} from '@/domain/models/app/auth/breached-password-service'
+import { unreachableAddressRefusal } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import type { BootstrapTokenDatabaseError } from '@/application/ports/repositories/auth/bootstrap-token-repository'
+import type { Auth } from '@/domain/models/app/auth'
 import type { BootstrapTokenError } from '@/domain/models/process-env'
 
 // ---------------------------------------------------------------------------
@@ -55,6 +63,25 @@ export const BOOTSTRAP_TOKEN_TTL_MS = 60 * 60 * 1000
 
 export class BootstrapAdminCreationError extends Data.TaggedError('BootstrapAdminCreationError')<{
   readonly cause: unknown
+}> {}
+
+/**
+ * The claim's password is refused under `rejectBreachedPasswords`: the breach
+ * list holds it, or could not be read. The token stays valid.
+ */
+export class BootstrapPasswordRefusedError extends Data.TaggedError(
+  'BootstrapPasswordRefusedError'
+)<{
+  readonly code: string
+  readonly message: string
+}> {}
+
+/**
+ * The claim's address is one nobody can reach (blank, or on the reserved
+ * `.invalid` domain): no account is made there. The token stays valid.
+ */
+export class BootstrapAddressRefusedError extends Data.TaggedError('BootstrapAddressRefusedError')<{
+  readonly message: string
 }> {}
 
 // ---------------------------------------------------------------------------
@@ -153,6 +180,8 @@ export interface BootstrapTokenClaimInput {
   readonly email: string
   readonly password: string
   readonly name: string
+  /** The app's auth block: whether the claim's password is checked against the breach list. */
+  readonly authConfig?: Auth | undefined
 }
 
 /** Output of a successful claim: the freshly-created admin user's id. */
@@ -162,12 +191,35 @@ export interface BootstrapTokenClaimOutput {
 }
 
 /**
+ * Under `rejectBreachedPasswords`, refuse a claim whose password the
+ * operator's breach list holds (raising `auth.password.breached`, with no
+ * account to name yet), or that the list could not check.
+ */
+const refuseBreachedClaimPassword = (
+  input: BootstrapTokenClaimInput
+): Effect.Effect<void, BootstrapPasswordRefusedError, BreachedPasswordList> =>
+  Effect.gen(function* () {
+    if (!rejectsBreachedPasswords(input.authConfig)) return
+    const list = yield* BreachedPasswordList
+    const verdict = yield* list.check(yield* ProcessEnv, input.password)
+    if (verdict === 'breached') yield* list.reportBreached()
+    const refusal = breachRefusalOf(verdict)
+    if (refusal !== undefined) return yield* new BootstrapPasswordRefusedError(refusal)
+  })
+
+/**
  * Atomically consume a bootstrap token and provision the first admin
  * user via Better Auth's createUser API. The order is:
  *
- *   1. Hash the bearer token + claim it via the repository
- *      (atomic UPDATE — concurrent claim attempts can't both win).
- *   2. Call `auth.api.createUser({ role: 'admin' })`.
+ *   1. Hash the bearer token and read it WITHOUT spending it: a request
+ *      carrying no valid token is answered as before, and its address and
+ *      password are not judged (no breach lookup, no event).
+ *   2. Refuse an address nobody can reach, the token unspent.
+ *   3. Under `rejectBreachedPasswords`, refuse a breached or unchecked
+ *      password, the token unspent.
+ *   4. Claim the token via the repository (atomic UPDATE — concurrent
+ *      claim attempts can't both win).
+ *   5. Call `auth.api.createUser({ role: 'admin' })`.
  *
  * If user creation fails AFTER the token was claimed, the token is
  * already marked used — that's acceptable because the operator can
@@ -183,13 +235,25 @@ export const claimBootstrapToken = (
   | BootstrapTokenDatabaseError
   | BootstrapTokenError
   | BootstrapAdminCreationError
+  | BootstrapPasswordRefusedError
+  | BootstrapAddressRefusedError
   | AuthDatabaseError,
-  BootstrapTokenRepository | AccountProvisioner | AuthRepository
+  BootstrapTokenRepository | AccountProvisioner | AuthRepository | BreachedPasswordList
 > =>
   Effect.gen(function* () {
     const tokenHash = hashBootstrapToken(input.token)
-
     const repo = yield* BootstrapTokenRepository
+    // The token first, unspent: without a valid one nothing else is judged.
+    yield* repo.findClaimable(tokenHash)
+
+    // Before the token is spent: a refused address or password leaves it
+    // valid, so the person claiming corrects it and nobody is locked out.
+    const addressRefusal = unreachableAddressRefusal(input.email)
+    if (addressRefusal !== undefined) {
+      return yield* new BootstrapAddressRefusedError({ message: addressRefusal })
+    }
+    yield* refuseBreachedClaimPassword(input)
+
     yield* repo.claim(tokenHash)
 
     const { userId } = yield* (yield* AccountProvisioner)

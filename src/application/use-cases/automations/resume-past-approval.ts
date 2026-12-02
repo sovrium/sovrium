@@ -10,7 +10,7 @@ import { AutomationRunRepository } from '@/application/ports/repositories/automa
 import { defaultActionHandlers } from './action-handlers'
 import { toleratedInRows } from './run/resume-plan'
 import { clearBodyUnderWay } from './run/run-body-storage'
-import { dropEndedRunHistory } from './run/run-history-drop'
+import { dropEndedTargetHistory } from './run/run-history-drop'
 import { restoreRunLedgers } from './run/run-ledger-persistence'
 import { executeAutomationRun, resolveAutomationId } from './run-automation'
 import type {
@@ -72,6 +72,8 @@ export const resumePastApproval = (
       // its caller, any other system-side. A failure tolerated before the pause counts.
       ...target.startedBy,
       priorTolerated: toleratedInRows(before),
+      priorStepExecutions: target.stepExecutions, // the step ceiling counts what ran before the pause
+      ...(target.confidential ? { confidential: true } : {}), // the mark it started with
       // A hand-started run's starter may have been banned while it waited.
       checkStarterStanding: true,
       skipActionNames,
@@ -81,6 +83,6 @@ export const resumePastApproval = (
       ...(approvalStepName === undefined ? {} : { seedOutputs: { [approvalStepName]: output } }),
       ...(target.relay === undefined ? {} : { relay: target.relay }),
     })
-    yield* dropEndedRunHistory(target.trigger, result.status, runId) // the paused parent
+    yield* dropEndedTargetHistory(target, result.status, runId) // the paused parent
     return { decision, runId, approvalId, result } as const
   }).pipe(Effect.withSpan('automations.resume-past-approval'))

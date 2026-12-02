@@ -99,7 +99,8 @@ export const routeParamLookupOf = (
  * Whether `reader` may read each column of `tableName`: the verdict the records
  * API applies to a filter on that column — none of a table she may not read,
  * none her read plan withholds (a field permission, or a built-in default that
- * hides a column from a role).
+ * hides a column from a role), and none she reads masked: a filter on it
+ * matches no row for her, so a route segment compared with it names none.
  */
 export const columnReadableBy = (
   app: App,
@@ -109,5 +110,6 @@ export const columnReadableBy = (
   const gate = callerTableGate(app, tableName, reader)
   if (gate.kind === 'refused') return () => false
   const withheld = gate.plan?.restrictedColumns
-  return (field) => withheld === undefined || !withheld.has(field)
+  const masked = gate.plan?.maskedColumns
+  return (field) => withheld?.has(field) !== true && masked?.has(field) !== true
 }

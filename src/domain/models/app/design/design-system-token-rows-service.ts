@@ -10,6 +10,7 @@
  * serves, as one row per token with whether the operator declared it.
  */
 
+import { SOVRIUM_EXTENSION_KEY } from '@/domain/models/api/admin/design-system'
 import {
   resolveDarkPaints,
   resolveDarkPalette,
@@ -196,7 +197,26 @@ export const stringifyTokenValue = (value: unknown): string => {
 }
 
 /** A DTCG token, as far as the flattener reads it. */
-type TokenNode = Readonly<{ $value?: unknown }>
+type TokenNode = Readonly<{ $value?: unknown; $extensions?: unknown }>
+
+/**
+ * A typography step's narrow-screen size, carried under the Sovrium extension
+ * key (`projectTypography`), as the one extra row it is published as: the step's
+ * path plus `.below.sm`, valued like the step's own composite. No row for a
+ * token without one.
+ */
+const narrowRowOf = (
+  path: string,
+  token: TokenNode
+): readonly { readonly path: string; readonly value: string }[] => {
+  const sovrium = (token.$extensions as Readonly<Record<string, unknown>> | undefined)?.[
+    SOVRIUM_EXTENSION_KEY
+  ] as { readonly below?: { readonly sm?: unknown } } | undefined
+  const narrow = sovrium?.below?.sm
+  return narrow === undefined
+    ? []
+    : [{ path: `${path}.below.sm`, value: stringifyTokenValue(narrow) }]
+}
 
 /** Whether a document member is a token rather than a group of them. */
 const isToken = (value: unknown): value is TokenNode =>
@@ -235,15 +255,11 @@ export const flattenDesignTokens = (
     return Object.entries(members as Record<string, unknown>).flatMap(([name, token]) => {
       if (!isToken(token)) return []
       const overridden = declaredHere.has(name)
+      const path = `${group}.${name}`
       return [
-        {
-          path: `${group}.${name}`,
-          value: stringifyTokenValue(token.$value),
-          inherited: !overridden,
-          overridden,
-          locked,
-        },
-      ]
+        { path, value: stringifyTokenValue(token.$value) },
+        ...(group === 'typography' ? narrowRowOf(path, token) : []),
+      ].map((row) => ({ ...row, inherited: !overridden, overridden, locked }))
     })
   })
 }

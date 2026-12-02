@@ -6,6 +6,11 @@
  */
 
 import { Context, Data } from 'effect'
+import type {
+  ApprovalExecution,
+  ApprovalOrigin,
+  StoredApproval,
+} from '@/domain/models/app/agents/approval-record-service'
 import type { Effect } from 'effect'
 
 /**
@@ -57,6 +62,10 @@ export interface ApprovalMirrorRecord {
    * `requested_by_id`. `undefined` for a run nobody started (a schedule).
    */
   readonly requestedById: string | undefined
+  /** Where the held call came from: its run in `agent_run_id`, its message id in `message`. */
+  readonly origin?: ApprovalOrigin | undefined
+  /** What happened when the approved call ran. */
+  readonly execution?: ApprovalExecution | undefined
 }
 
 /** A user as the agent runtime names her: `''` fields for a missing row. */
@@ -84,6 +93,16 @@ export class ApprovalRepository extends Context.Service<
     readonly updateApprovalRow: (
       record: ApprovalMirrorRecord
     ) => Effect.Effect<void, ApprovalDatabaseError>
+
+    /** An agent's request as its row keeps it, when it has one. */
+    readonly findAgentApprovalRow: (
+      id: string
+    ) => Effect.Effect<StoredApproval | undefined, ApprovalDatabaseError>
+
+    /** Every request of `agentName` its rows keep, oldest first. */
+    readonly listAgentApprovalRows: (
+      agentName: string
+    ) => Effect.Effect<readonly StoredApproval[], ApprovalDatabaseError>
 
     /**
      * Look up a user's email address and name by id. Returns `''` for both

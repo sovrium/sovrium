@@ -25,7 +25,10 @@ import {
   substituteRecordVars,
   withDisplayLabels,
 } from '@/domain/models/app/pages/substitute-record-vars'
+import { ChevronLeftGlyph, ChevronRightGlyph } from '@/presentation/design/record-sheet-glyphs'
 import { dispatch } from '@/presentation/islands/runtime/event-bus'
+import { ScaledWord } from '@/presentation/islands/runtime/scaled-word'
+import { SHEET_ICON_CONTROL_CLASS } from './record-drawer-header-slot'
 import { openingPlace } from './record-drawer-opening-list'
 import type { DrawerBuiltInLabels } from './record-drawer-labels'
 import type { RawRecord } from './record-drawer-record-read'
@@ -49,14 +52,51 @@ const ENGLISH_WORDS = {
   navigation: 'Record navigation',
 }
 
-const STEP_CLASS =
-  'border-border text-foreground hover:bg-muted rounded-md border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50'
-
 /** The record's own page, its `$record.*` filled, once the record has loaded. */
 const fullPageHref = (fullPage: string | undefined, record: RawRecord): string | undefined =>
   fullPage === undefined || record['id'] === undefined
     ? undefined
     : toSafeRedirectPath(substituteRecordVars(fullPage, withDisplayLabels(record)))
+
+/** Previous and Next: square icon buttons, each named by its word. */
+function StepButtons({
+  previous,
+  next,
+  first,
+  last,
+  onStep,
+}: {
+  readonly previous: string
+  readonly next: string
+  readonly first: boolean
+  readonly last: boolean
+  readonly onStep: (by: -1 | 1) => void
+}): ReactElement {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={previous}
+        className={SHEET_ICON_CONTROL_CLASS}
+        disabled={first}
+        onClick={() => onStep(-1)}
+      >
+        <ChevronLeftGlyph />
+        <ScaledWord word={previous} />
+      </button>
+      <button
+        type="button"
+        aria-label={next}
+        className={SHEET_ICON_CONTROL_CLASS}
+        disabled={last}
+        onClick={() => onStep(1)}
+      >
+        <ChevronRightGlyph />
+        <ScaledWord word={next} />
+      </button>
+    </>
+  )
+}
 
 export function DrawerNavigation({
   id,
@@ -64,6 +104,7 @@ export function DrawerNavigation({
   record,
   recordId,
   labels,
+  guard = (leave) => leave(),
 }: {
   readonly id: string | undefined
   readonly navigation: NonNullable<DrawerNavigationProps['navigation']>
@@ -71,38 +112,31 @@ export function DrawerNavigation({
   readonly recordId: string | undefined
   /** The page-language words; English when the host gave none. */
   readonly labels?: DrawerBuiltInLabels | undefined
+  /** Holds a step while the sheet asks before dropping an unsaved edit. */
+  readonly guard?: ((leave: () => void) => void) | undefined
 }): ReactElement {
   const words = { ...ENGLISH_WORDS, ...labels }
   const { siblings, index, offset, total } = openingPlace(id, recordId)
   const stepTo = (next: string | undefined): void => {
     if (id && next !== undefined)
-      dispatch('sovrium:open-drawer', { id, record: { id: next }, siblings, offset, total })
+      guard(() =>
+        dispatch('sovrium:open-drawer', { id, record: { id: next }, siblings, offset, total })
+      )
   }
   const href = fullPageHref(navigation.fullPage, record)
   return (
     <nav
       aria-label={words.navigation}
-      className="flex items-center gap-2"
+      className="flex items-center gap-1"
     >
       {navigation.siblings === true && index !== -1 && (
-        <>
-          <button
-            type="button"
-            className={STEP_CLASS}
-            disabled={index === 0}
-            onClick={() => stepTo(siblings[index - 1])}
-          >
-            {words.previous}
-          </button>
-          <button
-            type="button"
-            className={STEP_CLASS}
-            disabled={index === siblings.length - 1}
-            onClick={() => stepTo(siblings[index + 1])}
-          >
-            {words.next}
-          </button>
-        </>
+        <StepButtons
+          previous={words.previous}
+          next={words.next}
+          first={index === 0}
+          last={index === siblings.length - 1}
+          onStep={(by) => stepTo(siblings[index + by])}
+        />
       )}
       {href !== undefined && (
         <a

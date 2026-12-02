@@ -13,10 +13,19 @@
  * logging the cause. An audit write must never fail the request whose action
  * already succeeded, and a read endpoint must answer rather than 500 when the
  * table is not there yet.
+ *
+ * One method is not: `appendOrFail`, for an action that must not go ahead
+ * unless its entry is stored (a reveal of write-only values). It fails with
+ * {@link AuditLogWriteError} instead of absorbing.
  */
 
-import { Context, type Effect, type Option } from 'effect'
+import { Context, Data, type Effect, type Option } from 'effect'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
+
+/** An entry `appendOrFail` was asked to store was not stored. */
+export class AuditLogWriteError extends Data.TaggedError('AuditLogWriteError')<{
+  readonly cause: unknown
+}> {}
 
 export interface AuditListFilter {
   readonly actorId?: string | undefined
@@ -116,6 +125,13 @@ export class AuditLogRepository extends Context.Service<
   {
     /** Persist one entry. */
     readonly append: (entry: Readonly<AuditLogEntry>) => Effect.Effect<void>
+    /**
+     * Persist one entry, or fail: for an action that must not proceed unless
+     * the trail holds it. Never absorbs the store's failure.
+     */
+    readonly appendOrFail: (
+      entry: Readonly<AuditLogEntry>
+    ) => Effect.Effect<void, AuditLogWriteError>
     /** Entries matching the filter, newest first. */
     readonly list: (filter?: AuditListFilter) => Effect.Effect<readonly AuditLogEntry[]>
     /**

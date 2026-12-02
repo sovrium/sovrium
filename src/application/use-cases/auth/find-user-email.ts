@@ -6,7 +6,11 @@
  */
 
 import { Effect } from 'effect'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import {
+  AuthRepository,
+  type AuthDatabaseError,
+} from '@/application/ports/repositories/auth/auth-repository'
+import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
 import { GUEST_USER_ID, SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { logError } from '@/infrastructure/logging'
 
@@ -33,7 +37,7 @@ export const findUserEmailById = (
   Effect.gen(function* () {
     if (hasNoAccount(userId)) return undefined
     const repo = yield* AuthRepository
-    return yield* repo.findUserEmailById(userId)
+    return yield* rememberedForCaller({ kind: 'email' }, userId, repo.findUserEmailById(userId))
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
@@ -70,4 +74,49 @@ export const findUserEmailsByIds = (
     // effect-swallow: an unknown email can only NARROW what passes — a rule naming `$currentUser.email` then matches no row for anyone in the batch.
     Effect.orElseSucceed(() => new Map<string, string>()),
     Effect.withSpan('auth.find-user-emails-by-ids')
+  )
+
+/**
+ * A user's address and whether it was proved, read fresh: what
+ * `auth.allowedEmailDomains` judges an open connection by. `undefined` when
+ * there is no such account; a failed read FAILS, so the caller closes the
+ * connection rather than reading a standing it could not see.
+ */
+export const findUserAddressStanding = (
+  userId: string
+): Effect.Effect<
+  { readonly email?: string | null; readonly emailVerified?: boolean | null } | undefined,
+  AuthDatabaseError,
+  AuthRepository
+> =>
+  Effect.gen(function* () {
+    if (hasNoAccount(userId)) return undefined
+    const repo = yield* AuthRepository
+    return yield* repo.findUserRole(userId)
+  }).pipe(Effect.withSpan('auth.find-user-address-standing'))
+
+/**
+ * The account's CONFIRMED address as stored now, or `undefined` (no account,
+ * no address, not confirmed, or a read that failed). What an email-domain gate
+ * judges on every request: an address the account has not confirmed is outside
+ * every domain, since anyone can type an address they do not own.
+ */
+export const findConfirmedEmail = (
+  userId: string
+): Effect.Effect<string | undefined, never, AuthRepository> =>
+  Effect.gen(function* () {
+    if (hasNoAccount(userId)) return undefined
+    const repo = yield* AuthRepository
+    return yield* repo.findConfirmedEmailById(userId)
+  }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError('[auth] Confirmed email lookup failed; reading it as no address', cause, {
+          userId,
+        })
+      )
+    ),
+    // effect-swallow: an unknown address can only NARROW what passes — an email-domain gate then answers 404 (fails closed).
+    Effect.orElseSucceed(() => undefined),
+    Effect.withSpan('auth.find-confirmed-email')
   )

@@ -30,15 +30,8 @@ import {
   isFieldReadableByCaller,
   isFieldReadableUnderFieldRules,
 } from '@/domain/models/app/tables/field-read-filter-service'
-import {
-  isPredicateGroup,
-  projectPredicateToFilter,
-  projectWhenToFilter,
-} from '@/domain/models/app/tables/row-level-evaluator-service'
-import {
-  rowLevelRuleFor,
-  rowPassesRule,
-} from '@/domain/models/app/tables/row-level-write-decision-service'
+import { projectRowRule } from '@/domain/models/app/tables/row-level-rule-projection-service'
+import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { loadSessionIdentity } from './caller-write-authority'
@@ -76,17 +69,20 @@ export interface CallerReadScope {
   readonly project: (row: Row) => Row
 }
 
-/** The read rule projected for SQL, or `'nothing'` when it cannot admit a row. */
+/**
+ * The read rule projected for SQL by the records list's own projection
+ * (`projectRowRule`), or `'nothing'` when it cannot admit a row: no rule, or an
+ * unrestricted caller, narrows nothing; a rule that cannot be projected, or
+ * that projects to a single `in` over nothing (a group naming the signed-in
+ * person, for a visitor with none, included), admits no row.
+ */
 const readClauseOf = (
   table: Table,
   ctx: CurrentUserContext
 ): QueryFilterNode | 'nothing' | undefined => {
-  const rule = rowLevelRuleFor(table.rowLevelPermissions, 'read')
-  if (rule === undefined || ctx.isUnrestricted) return undefined
-  const projected = isPredicateGroup(rule)
-    ? projectWhenToFilter(rule, ctx)
-    : projectPredicateToFilter(rule, ctx)
-  if (projected === undefined) return 'nothing'
+  const projected = projectRowRule(table.rowLevelPermissions, 'read', ctx)
+  if (projected === 'no-rlp' || projected === 'bypass') return undefined
+  if (projected === 'empty' || projected === undefined) return 'nothing'
   const emptyIn =
     'operator' in projected &&
     projected.operator === 'in' &&

@@ -24,10 +24,11 @@ import {
   type ReadableRun,
   type RunAccess,
 } from '@/application/use-cases/automations/run-access'
-import { runDetailSchema } from '@/domain/models/api/automations/automations'
+import { loadRunLinks } from '@/application/use-cases/automations/run-links'
 import {
   listRunsByNameResponseSchema,
   listRunsResponseSchema,
+  runDetailSchema,
 } from '@/domain/models/api/automations/runs'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFound, requireSession } from '@/presentation/api/runtime/auth-helpers'
@@ -40,6 +41,7 @@ import {
 import {
   listedRuns,
   readListRunsQuery,
+  runOriginOf,
   runTriggerDataOf,
   runTriggerFields,
   triggerNameFilterOf,
@@ -61,7 +63,7 @@ export type Gated<T> =
  */
 export const gateReadableRun = (c: Context, app: App, id: string) =>
   Effect.gen(function* (): Effect.fn.Return<
-    Gated<ReadableRun>,
+    Gated<ReadableRun & { readonly userId: string }>,
     never,
     Effect.Services<ReturnType<typeof findReadableRun>>
   > {
@@ -72,7 +74,7 @@ export const gateReadableRun = (c: Context, app: App, id: string) =>
     )
     if (found._tag === 'Failure') return { ok: false, response: toErrorResponse(c, found.failure) }
     if (found.success === undefined) return { ok: false, response: notFound(c, 'Run not found') }
-    return { ok: true, value: found.success }
+    return { ok: true, value: { ...found.success, userId: auth.session.userId } }
   })
 
 /**
@@ -132,7 +134,11 @@ const runsByNameProgram = (c: Context, app: App, name: string) =>
       return yield* Effect.forEach(runs, (run) =>
         Effect.gen(function* () {
           const steps = yield* repo.findStepsByRunId(run.id)
-          return { run, steps, detail: buildDbRunDetailBody(app, run, steps) }
+          return {
+            run,
+            steps,
+            detail: { ...buildDbRunDetailBody(app, run, steps), ...runOriginOf(run) },
+          }
         })
       )
     })
@@ -255,7 +261,11 @@ const extractAttempts = (
 }
 
 /** The runDetailSchema body of a run row and its step rows (`type: ''`: rows do not keep it). */
-const buildDbRunDetailBody = (app: App, run: PersistedRun, steps: readonly PersistedStep[]) => ({
+export const buildDbRunDetailBody = (
+  app: App,
+  run: PersistedRun,
+  steps: readonly PersistedStep[]
+) => ({
   id: run.id,
   automationName: run.automationName,
   status: run.status,
@@ -269,6 +279,7 @@ const buildDbRunDetailBody = (app: App, run: PersistedRun, steps: readonly Persi
   error: run.error,
   valuesErasedAt: run.valuesErasedAt,
   resumeAt: run.resumeAt,
+  ...(run.occurrences === undefined ? {} : { occurrences: run.occurrences }),
   steps: steps.map((step) => ({
     name: step.actionName,
     type: '',
@@ -338,9 +349,14 @@ const runDetailProgram = (c: Context, app: App, id: string) =>
       detail: buildDbRunDetailBody(app, run, steps),
       judged: judgedRunOf(run, steps),
     })
+    // The runs it called and the run that called it, named only as far as the caller reads them.
+    const links = yield* Effect.result(
+      loadRunLinks({ run, app, userId: gate.value.userId, readsEveryRun: gate.value.readsEveryRun })
+    )
+    if (links._tag === 'Failure') return toErrorResponse(c, links.failure)
     return yield* respondWith(
       c,
-      Effect.succeed({ ...detail, approvalId: approvalId ?? null }),
+      Effect.succeed({ ...detail, approvalId: approvalId ?? null, ...links.success }),
       runDetailSchema
     )
   })

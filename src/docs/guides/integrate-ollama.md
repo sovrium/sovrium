@@ -2,11 +2,7 @@
 
 > Power Sovrium's AI fields and agents with a local Ollama model: private, free, and the sovereignty-first default, set with two environment variables.
 
-You want Sovrium's AI features (AI fields, agents, retrieval) to run on a model you host yourself, with no data leaving your server and no per-token bill.
-
-## Point Sovrium at Ollama
-
-Install and start Ollama, pull a model, then set the provider:
+Run AI fields, agents and retrieval on a model you host. No data leaves your server and there is no per-token bill. Install and start Ollama, pull a model, then set the provider:
 
 ```bash
 ollama pull llama3.1
@@ -15,11 +11,11 @@ export OLLAMA_BASE_URL=http://localhost:11434
 sovrium start app.yaml
 ```
 
-Local-first is the default posture: Sovrium routes AI calls through Ollama with no API key. Swap `AI_PROVIDER` to a cloud provider later without touching your config.
+No API key is needed. To switch to a cloud provider later, change `AI_PROVIDER`; the config stays the same.
 
 ## Verify
 
-Trigger any AI field or agent in your app; the request is served by your local model. With no provider configured, AI features boot inert rather than failing, and the startup banner says so.
+Trigger any AI field or agent; your local model answers. With no provider configured, AI features stay off and the startup banner says so.
 
 ## Next
 

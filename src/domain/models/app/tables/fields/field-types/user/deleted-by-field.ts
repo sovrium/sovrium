@@ -29,7 +29,6 @@ import { BaseFieldSchema } from '../base-field'
  *   id: 1,
  *   name: 'deleted_by',
  *   type: 'deleted-by',
- *   indexed: true
  * }
  * ```
  */
@@ -50,7 +49,6 @@ export const DeletedByFieldSchema = BaseFieldSchema.pipe(
         id: 1,
         name: 'deleted_by',
         type: 'deleted-by',
-        indexed: true,
       },
     ],
   })

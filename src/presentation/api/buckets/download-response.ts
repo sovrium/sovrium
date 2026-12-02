@@ -23,7 +23,7 @@
 
 import { Effect } from 'effect'
 import { produceTransformedFile } from '@/application/use-cases/buckets/bucket-file-programs'
-import { isImageKey } from '@/domain/kernel/identity/mime-types'
+import { inferMimeFromKey, isImageKey } from '@/domain/kernel/identity/mime-types'
 import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
 import {
@@ -41,7 +41,9 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { resolveTransformOutputFormat } from '@/infrastructure/storage/apply-image-transform'
 import { getCachedTransform, setCachedTransform } from '@/infrastructure/storage/transform-cache'
+import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
 import type { StorageError } from '@/application/ports/services/storage-service'
@@ -49,34 +51,46 @@ import type { TransformParams } from '@/domain/models/app/buckets/image-transfor
 import type { ImageTransformFailure } from '@/infrastructure/storage/apply-image-transform'
 import type { Context } from 'hono'
 
-/** Long-lived cache lifetime for transformed image responses: one year. */
+/** Long-lived cache lifetime of a file anyone may download: one year, by any cache. */
 export const TRANSFORM_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 
+/** A file served after an access check: one year, by the reader's own browser only. */
+export const PRIVATE_TRANSFORM_CACHE_CONTROL = 'private, max-age=31536000, immutable'
+
+/** Who may keep a downloaded file: any cache, or the reader's browser alone. */
+export type DownloadCacheScope = 'shared' | 'reader'
+
+const cacheControlFor = (scope: DownloadCacheScope): string =>
+  scope === 'shared' ? TRANSFORM_CACHE_CONTROL : PRIVATE_TRANSFORM_CACHE_CONTROL
+
 /**
- * Build the final HTTP response for a transformed download from the cached
- * bytes + metadata, attaching the long-term `Cache-Control` and content
- * `ETag` headers. The same shape is used whether the bytes came from the
- * transform cache or were just produced.
+ * Build the final HTTP response for a download from the cached bytes +
+ * metadata, attaching the long-term `Cache-Control` and content `ETag`
+ * headers. The same shape is used whether the bytes came from the transform
+ * cache or were just produced. A file sent as stored answers the one byte
+ * range its request asks for (`rangeHeader`); a transformed image is always
+ * sent whole, so it passes none.
  */
 export function buildTransformResponse(
   key: string,
-  cached: { readonly bytes: Uint8Array; readonly contentType: string; readonly etag: string }
+  cached: { readonly bytes: Uint8Array; readonly contentType: string; readonly etag: string },
+  options: { readonly scope: DownloadCacheScope; readonly rangeHeader?: string | undefined }
 ): Response {
+  const headers = {
+    'Content-Type': cached.contentType,
+    'Content-Disposition': buildContentDisposition(stripUuidPrefix(key)),
+    'Content-Security-Policy': UNTRUSTED_FILE_CSP,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': cacheControlFor(options.scope),
+    ETag: cached.etag,
+  }
+  if (options.rangeHeader !== undefined) {
+    return rangedFileResponse(options.rangeHeader, cached.bytes, headers)
+  }
   // Copy bytes into a fresh ArrayBuffer-backed Uint8Array. TypeScript 6's
   // bare `Uint8Array` defaults to `Uint8Array<ArrayBufferLike>`, which is not
   // assignable to `BodyInit` (which requires `Uint8Array<ArrayBuffer>`).
-  const body = Uint8Array.from(cached.bytes)
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'Content-Type': cached.contentType,
-      'Content-Disposition': buildContentDisposition(stripUuidPrefix(key)),
-      'Content-Security-Policy': UNTRUSTED_FILE_CSP,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': TRANSFORM_CACHE_CONTROL,
-      ETag: cached.etag,
-    },
-  })
+  return new Response(Uint8Array.from(cached.bytes), { status: 200, headers })
 }
 
 /**
@@ -88,6 +102,25 @@ function stripUuidPrefix(key: string): string {
   return match?.[1] ?? key
 }
 
+/** What a caller is told when the stored file is no image the pipeline can read. */
+export const UNDECODABLE_IMAGE_MESSAGE = 'Stored file is not a decodable image'
+
+/** What a caller is told when this build cannot encode the requested format. */
+export const UNAVAILABLE_FORMAT_MESSAGE = 'Requested image format is not available on this server'
+
+/**
+ * The 422 sentence for an oversized source, composed from the declared
+ * dimensions and the engine's own limit: the caller acts on those two numbers.
+ */
+export const tooLargeImageMessage = (size: {
+  readonly width: number
+  readonly height: number
+  readonly pixelLimit: number
+}): string =>
+  `Stored image is too large to transform: the image is ${size.width}x${size.height} ` +
+  `(${size.width * size.height} pixels), above the ${size.pixelLimit}-pixel limit for ` +
+  'transforms. Download the original instead.'
+
 /**
  * Turn a transform failure into HTTP.
  *
@@ -98,31 +131,29 @@ function stripUuidPrefix(key: string): string {
  * decode is a `422`: the request is well-formed, this file cannot honour it,
  * and the original still downloads untouched. Anything else is a genuine server
  * fault and reports as `500`.
+ *
+ * Every answer is the engine's own text. The pipeline's message describes the
+ * server's image stack, not anything the caller can change, so it goes to the
+ * server's log under the request id and never into the body.
  */
 export function transformFailureResponse(
   c: Context,
   failure: Readonly<ImageTransformFailure>
 ): Response {
   if (failure.reason === 'failed') {
-    logError('[buckets] image transform failed', failure.message)
-    return c.json(
-      storageErrorBody(`Image transform failed: ${failure.message}`, 'TRANSFORM_ERROR'),
-      500
-    )
+    logError('[buckets] image transform failed', failure.message, requestLogAttributes(c))
+    return c.json(storageErrorBody('Image transform failed', 'TRANSFORM_ERROR'), 500)
   }
+  logError(
+    `[buckets] image transform refused (${failure.reason})`,
+    failure.message,
+    requestLogAttributes(c)
+  )
   if (failure.reason === 'too-large') {
-    return c.json(
-      storageErrorBody(
-        `Stored image is too large to transform: ${failure.message}. Download the original instead.`,
-        'VALIDATION_ERROR'
-      ),
-      422
-    )
+    return c.json(storageErrorBody(tooLargeImageMessage(failure), 'VALIDATION_ERROR'), 422)
   }
   const error =
-    failure.reason === 'undecodable'
-      ? `Stored file is not a decodable image: ${failure.message}`
-      : `Requested image format is not available on this server: ${failure.message}`
+    failure.reason === 'undecodable' ? UNDECODABLE_IMAGE_MESSAGE : UNAVAILABLE_FORMAT_MESSAGE
   return c.json(storageErrorBody(error, 'BAD_REQUEST'), 400)
 }
 
@@ -137,12 +168,13 @@ export function storageFailureResponse(c: Context, failure: StorageError, label:
   const { cause } = failure
   const isNotFound = isNotFoundError(cause)
   if (!isNotFound) {
-    logError(label, failure)
+    logError(label, failure, requestLogAttributes(c))
   }
-  const message = cause instanceof Error ? cause.message : String(cause)
+  // A fixed message: the cause, logged above, carries the store's own text
+  // (a path on a local disk, a query on the database), never the caller's.
   return isNotFound
     ? notFound(c, 'File not found')
-    : c.json(storageErrorBody(`Download failed: ${message}`, 'STORAGE_ERROR'), 500)
+    : c.json(storageErrorBody('Download failed', 'STORAGE_ERROR'), 500)
 }
 
 /**
@@ -150,11 +182,19 @@ export function storageFailureResponse(c: Context, failure: StorageError, label:
  * nothing has to be read (a chat attachment, a refused transform, a matching
  * `If-None-Match`, a cache hit), or the program that produces the bytes.
  */
-export const planDownload = (c: Context, key: string, bucket: string) =>
+export const planDownload = (c: Context, key: string, bucket: string, scope: DownloadCacheScope) =>
   // A chat attachment is served by the chat's route alone: here it is absent.
   isChatAttachmentKey(key)
     ? notFound(c, 'File not found')
-    : serveTransformedDownload(c, key, bucket)
+    : serveTransformedDownload(c, key, { bucket, scope })
+
+/** The bucket a download reads from, and who may keep the answer. */
+interface DownloadTarget {
+  readonly bucket: string
+  readonly scope: DownloadCacheScope
+  /** The `Range` header to honour, absent when the file is transformed and so sent whole. */
+  readonly rangeHeader?: string | undefined
+}
 
 /**
  * Resolve any on-the-fly image transform request for a bucket download and
@@ -168,11 +208,15 @@ export const planDownload = (c: Context, key: string, bucket: string) =>
  * explicit transform params, an image download may still be transcoded by
  * `Accept`-header format negotiation, so the default-params path always runs.
  */
-function serveTransformedDownload(c: Context, key: string, bucket: string) {
+function serveTransformedDownload(c: Context, key: string, target: DownloadTarget) {
   const query = c.req.query()
   const hasPreset = query['preset'] !== undefined && query['preset'] !== ''
   if (!hasPreset && !hasTransformParams(query)) {
-    return serveFileDownload(c, key, downloadTransformParams(key), bucket)
+    const params = downloadTransformParams(key)
+    // A file sent as stored answers a byte range; a negotiated image is sent whole.
+    // No header is the empty one: ranges are offered, and the whole file is sent.
+    const rangeHeader = params.format === 'origin' ? (c.req.header('Range') ?? '') : undefined
+    return serveFileDownload(c, key, params, { ...target, rangeHeader })
   }
 
   const presets = parsePresetEnv(process.env['STORAGE_TRANSFORM_PRESETS'])
@@ -194,7 +238,7 @@ function serveTransformedDownload(c: Context, key: string, bucket: string) {
       400
     )
   }
-  return serveFileDownload(c, key, parsed.params, bucket)
+  return serveFileDownload(c, key, parsed.params, target)
 }
 
 /**
@@ -205,22 +249,42 @@ function serveTransformedDownload(c: Context, key: string, bucket: string) {
  * and a cache hit serves the previously transformed bytes directly; only a miss
  * reaches the application program.
  */
-function serveFileDownload(c: Context, key: string, transform: TransformParams, bucket: string) {
+function serveFileDownload(
+  c: Context,
+  key: string,
+  transform: TransformParams,
+  target: DownloadTarget
+) {
+  const { bucket, scope, rangeHeader } = target
   const acceptHeader = c.req.header('Accept')
   const resolvedFormat = resolveTransformOutputFormat(transform, acceptHeader)
   const cacheKey = buildTransformCacheKey(key, transform, resolvedFormat, bucket)
   const etag = buildTransformETag(cacheKey, (input) => Bun.hash(input).toString(16))
 
-  if (c.req.header('If-None-Match') === etag) {
-    return c.body(null, 304, { 'Cache-Control': TRANSFORM_CACHE_CONTROL, ETag: etag })
-  }
-
   const hit = getCachedTransform(cacheKey)
-  if (hit !== undefined) {
-    return buildTransformResponse(key, hit)
+  if (c.req.header('If-None-Match') === etag) {
+    // The 304 carries the type its 200 sent (the cached one, else the key's),
+    // so the compression step names `Accept-Encoding` in its `Vary` as in the
+    // 200's, then drops it. Storage stays untouched.
+    return c.body(null, 304, {
+      'Content-Type': hit?.contentType ?? inferMimeFromKey(key),
+      'Cache-Control': cacheControlFor(scope),
+      ETag: etag,
+    })
   }
 
-  return produceTransformResponse(c, key, transform, { cacheKey, etag, acceptHeader, bucket })
+  if (hit !== undefined) {
+    return buildTransformResponse(key, hit, { scope, rangeHeader })
+  }
+
+  return produceTransformResponse(c, key, transform, {
+    cacheKey,
+    etag,
+    acceptHeader,
+    bucket,
+    scope,
+    rangeHeader,
+  })
 }
 
 /**
@@ -236,6 +300,8 @@ function produceTransformResponse(
     readonly etag: string
     readonly acceptHeader?: string
     readonly bucket: string
+    readonly scope: DownloadCacheScope
+    readonly rangeHeader: string | undefined
   }
 ) {
   return Effect.match(
@@ -255,7 +321,10 @@ function produceTransformResponse(
         // Populate the cache so identical subsequent requests skip the transform.
         setCachedTransform(ctx.cacheKey, cached)
 
-        return buildTransformResponse(key, cached)
+        return buildTransformResponse(key, cached, {
+          scope: ctx.scope,
+          rangeHeader: ctx.rangeHeader,
+        })
       },
     }
   )

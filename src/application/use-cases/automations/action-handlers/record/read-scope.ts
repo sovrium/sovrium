@@ -21,6 +21,10 @@ import {
 } from '@/application/use-cases/tables/hidden-lookup-omission'
 import { lookupReadMasks } from '@/application/use-cases/tables/lookup-read-masks'
 import {
+  sheetColumnsOf,
+  withRecordedSheetSummaries,
+} from '@/application/use-cases/tables/sheet-list-summaries'
+import {
   isStoredValue,
   WRITE_ONLY_MASK,
   writeOnlyFieldNames,
@@ -126,10 +130,12 @@ export const listForRun = (input: {
 > =>
   Effect.gen(function* () {
     const { app, tableName, access, filter, sort } = input
-    const reader = access.kind === 'scoped' ? yield* runLinkReader(input.automation) : undefined
+    const reader =
+      access.kind === 'scoped' ? yield* runLinkReader(app, input.automation) : undefined
     const lookupMasks = yield* lookupReadMasks(app, tableName, reader, { filter, sort })
     const repo = yield* TableRepository
-    return yield* repo.listRecords({
+    // A sheet is read as the summary recorded beside it, never its document.
+    const rows = yield* repo.listRecords({
       session: buildGuestSession(),
       tableName,
       app,
@@ -139,7 +145,9 @@ export const listForRun = (input: {
       limit: input.limit,
       offset: input.offset,
       columns: projectionForRun(app, tableName, access, input.fields),
+      omitColumns: sheetColumnsOf(app, tableName),
     })
+    return withRecordedSheetSummaries(app, tableName, rows)
   }).pipe(
     Effect.withSpan('automations.list-for-run', { attributes: { 'table.name': input.tableName } })
   )
@@ -149,16 +157,26 @@ export const listForRun = (input: {
  * and each write-only field they would read were it not write-only as
  * {@link WRITE_ONLY_MASK} when a value is stored (`''` when not) — the value
  * itself never, so whatever the run answers or records carries the mask.
+ *
+ * The one exception is a field the run's own manual trigger names in
+ * `revealWriteOnly` (`reveal`, given only to the run its starter started under
+ * that trigger, see `run/manual-reveal.ts`): it is read as stored. What the run
+ * records and answers still carries the mask, painted over by value.
  */
 const maskedWriteOnly = (
-  app: App,
-  tableName: string,
+  table: { readonly app: App; readonly tableName: string },
   scope: RunReadScope,
+  reveal: ReadonlySet<string> | undefined,
   row: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> => {
+  const { app, tableName } = table
   const masked = writeOnlyFieldNames(app, tableName)
     .filter((name) => name in row && scope.selectsColumn(name, row))
-    .map((name) => [name, isStoredValue(row[name]) ? WRITE_ONLY_MASK : ''] as const)
+    .map((name) =>
+      reveal?.has(`${tableName}.${name}`) === true
+        ? ([name, row[name]] as const)
+        : ([name, isStoredValue(row[name]) ? WRITE_ONLY_MASK : ''] as const)
+    )
   return { ...scope.project(row), ...Object.fromEntries(masked) }
 }
 
@@ -184,7 +202,7 @@ export const readableRows = (input: {
   const { scope } = access
   // Judged BEFORE the columns are projected: a starter who may not read the
   // relationship column would otherwise keep a lookup whose key is gone.
-  return runLinkReader(automation).pipe(
+  return runLinkReader(app, automation).pipe(
     Effect.flatMap((reader) =>
       omitHiddenLookups(
         app,
@@ -193,7 +211,11 @@ export const readableRows = (input: {
         reader
       )
     ),
-    Effect.map((admitted) => admitted.map((row) => maskedWriteOnly(app, tableName, scope, row))),
+    Effect.map((admitted) =>
+      admitted.map((row) =>
+        maskedWriteOnly({ app, tableName }, scope, automation.writeOnly?.reveal, row)
+      )
+    ),
     Effect.withSpan('automations.readable-rows', { attributes: { 'table.name': tableName } })
   )
 }

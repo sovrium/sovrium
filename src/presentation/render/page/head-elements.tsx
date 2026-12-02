@@ -7,36 +7,7 @@
 
 import { type ReactElement } from 'react'
 import { buildCustomElement } from './custom-elements-builders'
-import type { CustomElements, FaviconSet, Preload } from '@/domain/models/app/pages/meta'
-
-/**
- * Render DNS prefetch link tags
- * Generates <link rel="dns-prefetch" href="..."> tags for external domains
- *
- * @param dnsPrefetch - DNS prefetch configuration from page.meta
- * @returns React fragment with DNS prefetch link tags
- */
-export function DnsPrefetchLinks({
-  dnsPrefetch,
-}: {
-  readonly dnsPrefetch?: ReadonlyArray<string>
-}): Readonly<ReactElement | undefined> {
-  if (!dnsPrefetch || dnsPrefetch.length === 0) {
-    return undefined
-  }
-
-  return (
-    <>
-      {dnsPrefetch.map((domain) => (
-        <link
-          key={domain}
-          rel="dns-prefetch"
-          href={domain}
-        />
-      ))}
-    </>
-  )
-}
+import type { CustomElements, FaviconSet } from '@/domain/models/app/pages/meta'
 
 /**
  * Render custom head elements
@@ -121,42 +92,6 @@ export function FaviconSetLinks({
           />
         )
       })}
-    </>
-  )
-}
-
-/**
- * Render preload link tags
- * Generates <link rel="preload" ...> tags for critical resources
- *
- * @param preload - Preload configuration from page.meta
- * @returns React fragment with preload link tags
- */
-export function PreloadLinks({
-  preload,
-}: {
-  readonly preload?: Preload
-}): Readonly<ReactElement | undefined> {
-  if (!preload || preload.length === 0) {
-    return undefined
-  }
-
-  return (
-    <>
-      {preload.map((item, index) => (
-        <link
-          key={index}
-          rel="preload"
-          href={item.href}
-          as={item.as}
-          {...(item.type && { type: item.type })}
-          {...(item.crossorigin !== undefined &&
-            (typeof item.crossorigin === 'boolean'
-              ? item.crossorigin && { crossOrigin: '' }
-              : { crossOrigin: item.crossorigin }))}
-          {...(item.media && { media: item.media })}
-        />
-      ))}
     </>
   )
 }

@@ -35,32 +35,116 @@
  */
 
 import { Dialog } from '@base-ui/react/dialog'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  computeDialogCloseClasses,
-  computeSheetOverlayClasses,
-} from '@/presentation/design/dialog-default-classes'
+import { computeSheetOverlayClasses } from '@/presentation/design/dialog-default-classes'
 import { OverlayCloseGlyph } from '@/presentation/design/overlay-close-glyph'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
-import {
-  computeSheetClosePositionClasses,
-  computeSheetContentClasses,
-} from '@/presentation/design/sheet-default-classes'
+import { computeSheetContentClasses } from '@/presentation/design/sheet-default-classes'
+import { ScaledWord } from '../runtime/scaled-word'
 import { useHostControls } from './dialog-open-state'
 import { useOverlayPending } from './overlay-pending'
+import { HeaderActionsSlot, SHEET_ICON_CONTROL_CLASS } from './record-drawer-header-slot'
 import { SheetHeader } from './record-drawer-sheet-header'
 import type { SheetHeaderParts } from './record-drawer-navigation-slot'
 import type { ReactElement } from 'react'
 
-/** shadcn's `sheet-content` on its right side, at the record drawer's 32rem. */
-const POPUP_CLASS = `${computeSheetContentClasses()} w-[32rem] max-w-full overflow-auto`
+/**
+ * shadcn's `sheet-content` on its right side, at the width its `drawerSize`
+ * names: the record sheet's 32rem when it names none.
+ */
+const POPUP_CLASS = `${computeSheetContentClasses()} max-w-full overflow-auto`
 const PANEL_CLASS = 'flex h-full flex-col gap-4 p-4'
-const CLOSE_CLASS = `${computeDialogCloseClasses()} ${computeSheetClosePositionClasses()}`
 
-/** The surface's classes, with the author's `props.className` appended. */
-const popupClass = (className: string | undefined): string =>
-  resolveClasses(POPUP_CLASS, undefined, className)
+/**
+ * The widths a sheet's `drawerSize` names, as a plain sheet draws them (sm
+ * 16rem, md 20rem, lg 32rem, full the screen); 32rem when none is declared.
+ */
+const SHEET_WIDTH: Readonly<Record<string, string>> = {
+  sm: 'w-64',
+  md: 'w-80',
+  lg: 'w-[32rem]',
+  full: 'w-full',
+}
+
+/** The surface's classes, at its size, with the author's `props.className` appended. */
+const popupClass = (className: string | undefined, size: string | undefined): string =>
+  resolveClasses(
+    `${POPUP_CLASS} ${SHEET_WIDTH[size ?? 'lg'] ?? SHEET_WIDTH['lg']}`,
+    undefined,
+    className
+  )
+
+/**
+ * The panel inside either surface: the header — its title and its one row of
+ * controls, Close last — then the body, which fills the header's More actions.
+ */
+function SheetPanel({
+  title,
+  header,
+  body,
+  modal,
+  close,
+}: {
+  readonly title: string
+  readonly header: SheetHeaderParts | undefined
+  readonly body: ReactElement
+  readonly modal: boolean
+  readonly close: ReactElement
+}): ReactElement {
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
+  return (
+    <div className={PANEL_CLASS}>
+      <SheetHeader
+        title={title}
+        header={header}
+        modal={modal}
+        actionsRef={setActions}
+        close={close}
+      />
+      <HeaderActionsSlot.Provider value={actions}>{body}</HeaderActionsSlot.Provider>
+    </div>
+  )
+}
+
+/** The region's Close: a plain button, the region having no dialog to close. */
+function RegionClose({
+  label,
+  onClose,
+}: {
+  readonly label: string
+  readonly onClose: () => void
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      data-component-type="button"
+      data-slot="sheet-close"
+      aria-label={label}
+      onClick={onClose}
+      className={SHEET_ICON_CONTROL_CLASS}
+    >
+      <OverlayCloseGlyph />
+      <ScaledWord word={label} />
+    </button>
+  )
+}
+
+/** The modal sheet's Close, Base UI's own, so a pending save can hold it. */
+function DialogClose({ label }: { readonly label: string }): ReactElement {
+  return (
+    <Dialog.Close
+      data-component-type="button"
+      data-overlay-close=""
+      data-slot="sheet-close"
+      aria-label={label}
+      className={SHEET_ICON_CONTROL_CLASS}
+    >
+      <OverlayCloseGlyph />
+      <ScaledWord word={label} />
+    </Dialog.Close>
+  )
+}
 
 /**
  * CAP-2 `region` surface — a named landmark `region` rather than a modal
@@ -76,6 +160,7 @@ export function RegionSurface({
   open,
   onClose,
   className,
+  size,
 }: {
   readonly title: string
   readonly header?: SheetHeaderParts | undefined
@@ -86,6 +171,8 @@ export function RegionSurface({
   readonly open: boolean
   readonly onClose: () => void
   readonly className?: string | undefined
+  /** The sheet's `drawerSize`; the record sheet's 32rem when absent. */
+  readonly size?: string | undefined
 }): ReactElement {
   const { id, anchor } = useHostControls(open, undefined)
   if (!open) return anchor
@@ -96,26 +183,20 @@ export function RegionSurface({
       aria-label={title}
       data-slot="sheet-content"
       data-side="right"
-      className={popupClass(className)}
+      className={popupClass(className, size)}
     >
-      <div className={PANEL_CLASS}>
-        <SheetHeader
-          title={title}
-          header={header}
-          modal={false}
-        />
-        {body}
-        <button
-          type="button"
-          data-component-type="button"
-          data-slot="sheet-close"
-          aria-label={closeLabel}
-          onClick={onClose}
-          className={CLOSE_CLASS}
-        >
-          <OverlayCloseGlyph />
-        </button>
-      </div>
+      <SheetPanel
+        title={title}
+        header={header}
+        body={body}
+        modal={false}
+        close={
+          <RegionClose
+            label={closeLabel}
+            onClose={onClose}
+          />
+        }
+      />
     </section>,
     document.body
   )
@@ -124,39 +205,6 @@ export function RegionSurface({
       {anchor}
       {panel}
     </>
-  )
-}
-
-/** The modal sheet's inside: its title, the record body, and its close button. */
-function DialogSheetPanel({
-  title,
-  header,
-  body,
-  closeLabel,
-}: {
-  readonly title: string
-  readonly header: SheetHeaderParts | undefined
-  readonly body: ReactElement
-  readonly closeLabel: string
-}): ReactElement {
-  return (
-    <div className={PANEL_CLASS}>
-      <SheetHeader
-        title={title}
-        header={header}
-        modal
-      />
-      {body}
-      <Dialog.Close
-        data-component-type="button"
-        data-overlay-close=""
-        data-slot="sheet-close"
-        aria-label={closeLabel}
-        className={CLOSE_CLASS}
-      >
-        <OverlayCloseGlyph />
-      </Dialog.Close>
-    </div>
   )
 }
 
@@ -169,6 +217,7 @@ export function DialogSurface({
   open,
   onOpenChange,
   className,
+  size,
 }: {
   readonly title: string
   readonly header?: SheetHeaderParts | undefined
@@ -178,6 +227,8 @@ export function DialogSurface({
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly className?: string | undefined
+  /** The sheet's `drawerSize`; the record sheet's 32rem when absent. */
+  readonly size?: string | undefined
 }): ReactElement {
   const { id, anchor } = useHostControls(open, undefined)
   // A save in flight holds the reader's dismissals; a control inside may close it (overlay-pending.ts).
@@ -200,14 +251,15 @@ export function DialogSurface({
           id={id}
           data-slot="sheet-content"
           data-side="right"
-          className={popupClass(className)}
+          className={popupClass(className, size)}
           aria-label={title}
         >
-          <DialogSheetPanel
+          <SheetPanel
             title={title}
             header={header}
             body={body}
-            closeLabel={closeLabel}
+            modal
+            close={<DialogClose label={closeLabel} />}
           />
         </Dialog.Popup>
       </Dialog.Portal>

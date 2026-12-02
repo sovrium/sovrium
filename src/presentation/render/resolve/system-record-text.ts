@@ -17,8 +17,8 @@ import {
 } from '@/domain/models/app/tables/record-text-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { renderNow } from '@/presentation/render/page/render-clock'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { RecordTextContext } from '@/presentation/render/props/record-value-format'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /**
  * A record read from a SYSTEM endpoint, prepared for a text site: each value
@@ -46,9 +46,9 @@ export const systemRecordWithText = (
  * has no reader to wrap.
  */
 export const rowsWithText = (
-  fetchSystemRows: SystemRowsFetcher | undefined,
+  fetchSystemRows: ReadEndpointRows | undefined,
   context: RecordTextContext | undefined
-): SystemRowsFetcher | undefined =>
+): ReadEndpointRows | undefined =>
   fetchSystemRows === undefined
     ? undefined
     : async (endpoint, rowsKey) =>

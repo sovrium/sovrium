@@ -459,11 +459,11 @@ export const INHERITED = {
    * The platform ladder as `[utility, size, leading]` in px — what text renders
    * at when an app declares no `design.typeScale.steps` of its own.
    *
-   * These are the rungs of `FONT_SIZES` / `FONT_SIZE_LEADINGS` above, not
-   * Tailwind's defaults. Until 2026-09-09 they WERE Tailwind's, because this
-   * ladder emitted `--font-size-*` and no utility read it; now that it emits
-   * `--text-*` the platform ladder is Sovrium's own, and this table has to say
-   * so or the console prints one set of numbers while the page renders another.
+   * These are the rungs of `FONT_SIZES` / `FONT_SIZE_LEADINGS`: Tailwind's
+   * default size and leading for the ten rungs Tailwind names, plus Sovrium's
+   * two own rungs, `text-2xs` (10px) and `text-md` (17px), in their place on
+   * the ladder. This table has to say so or the console prints one set of
+   * numbers while the page renders another.
    *
    * Restated here rather than derived, because the surrounding object is
    * `as const satisfies` and a computed array widens out of the tuple type. The
@@ -471,17 +471,17 @@ export const INHERITED = {
    */
   platformTypeLadder: [
     ['text-2xs', 10, 14],
-    ['text-xs', 11, 16],
-    ['text-sm', 12, 18],
-    ['text-base', 13, 20],
-    ['text-md', 14, 22],
-    ['text-lg', 16, 24],
-    ['text-xl', 18, 28],
-    ['text-2xl', 20, 28],
-    ['text-3xl', 24, 32],
-    ['text-4xl', 30, 36],
-    ['text-5xl', 40, 40],
-    ['text-6xl', 48, 48],
+    ['text-xs', 12, 16],
+    ['text-sm', 14, 20],
+    ['text-base', 16, 24],
+    ['text-md', 17, 24],
+    ['text-lg', 18, 28],
+    ['text-xl', 20, 28],
+    ['text-2xl', 24, 32],
+    ['text-3xl', 30, 36],
+    ['text-4xl', 36, 40],
+    ['text-5xl', 48, 48],
+    ['text-6xl', 60, 60],
   ],
   /** Derived from the snapshot's font families by the transformer. */
   fontStacks: {},

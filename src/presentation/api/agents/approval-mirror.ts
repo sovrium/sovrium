@@ -19,7 +19,7 @@
  */
 
 import { Effect } from 'effect'
-import { lookupApproverIdentity } from '@/application/use-cases/agents/approval'
+import { lookupApproverIdentity, mirrorRecordOf } from '@/application/use-cases/agents/approval'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
   ApprovalMirrorRecord,
@@ -33,19 +33,8 @@ import type { ApprovalRecord } from '@/domain/models/app/agents/approval-record-
  * `ApprovalMirrorRecord` — exactly the fields the DB write needs. Keeps the
  * application/port layer free of the presentation `ApprovalRecord` type.
  */
-export const toMirrorRecord = (record: Readonly<ApprovalRecord>): ApprovalMirrorRecord => ({
-  id: record.id,
-  status: record.status,
-  agentName: record.agentName,
-  actionPayload: record.actionPayload,
-  actionExecuted: record.actionExecuted,
-  timeoutSeconds: record.timeoutSeconds,
-  escalated: record.escalated,
-  executedAs: record.executedAs,
-  escalatedTo: record.escalatedTo,
-  expiresAtMs: record.expiresAtMs,
-  requestedById: record.requestedById,
-})
+export const toMirrorRecord = (record: Readonly<ApprovalRecord>): ApprovalMirrorRecord =>
+  mirrorRecordOf(record)
 
 const logMirrorCause = (message: string) =>
   Effect.tapCause((cause) =>

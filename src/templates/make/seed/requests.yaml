@@ -1,0 +1,201 @@
+# Fifteen support requests over the last four days, dated relative to the
+# day you seed: four took the urgent route, nine the standard route and two
+# the fallback, the way route-request (or complete-request, for the two typed
+# in by hand) would have sent them, each with its check digit. The older ones
+# are handled, the last two days' mostly still open.
+records:
+  - key: fb2031
+    fields:
+      request_ref: FB-2031
+      check_digit: 6
+      source: Help form
+      customer_email: jonas.berger@example.com
+      subject: 'Courier left the parcel at the wrong address'
+      category: Delivery
+      priority: 3
+      route: Standard
+      parcels: 1
+      status: Handled
+      received_at: '{{today-3d 09:12}}'
+  - key: fb2032
+    fields:
+      request_ref: FB-2032
+      check_digit: 7
+      source: Help form
+      customer_email: mia.lopez@example.com
+      subject: 'Charged twice for one shipment'
+      category: Billing
+      priority: 2
+      route: Standard
+      parcels: 1
+      status: Handled
+      received_at: '{{today-3d 10:40}}'
+  - key: fb2033
+    fields:
+      request_ref: FB-2033
+      check_digit: 8
+      source: Help form
+      customer_email: ops@harbourtea.example
+      subject: 'Twelve pallets stuck at the depot'
+      category: Delivery
+      priority: 3
+      route: Urgent
+      parcels: 3
+      status: Handled
+      received_at: '{{today-3d 11:05}}'
+  - key: fb2034
+    fields:
+      request_ref: FB-2034
+      check_digit: 9
+      source: Help form
+      customer_email: noah.weber@example.com
+      subject: 'Invoice address is out of date'
+      category: Billing
+      priority: 1
+      route: Standard
+      parcels: 0
+      status: Handled
+      received_at: '{{today-3d 14:22}}'
+  - key: fb2035
+    fields:
+      request_ref: FB-2035
+      check_digit: 0
+      source: Help form
+      customer_email: lea.schmitt@example.com
+      subject: 'Parcel marked delivered, never arrived'
+      category: Delivery
+      priority: 5
+      route: Urgent
+      parcels: 1
+      status: Handled
+      received_at: '{{today-3d 16:48}}'
+  - key: fb2036
+    fields:
+      request_ref: FB-2036
+      check_digit: 1
+      source: Help form
+      customer_email: sam.okafor@example.com
+      subject: 'Can a parcel be held at a relay point?'
+      category: Delivery
+      priority: 2
+      route: Standard
+      parcels: 1
+      status: Handled
+      received_at: '{{today-2d 08:55}}'
+  - key: fb2037
+    fields:
+      request_ref: FB-2037
+      check_digit: 2
+      source: By hand
+      customer_email: ines.costa@example.com
+      subject: 'Refund for a late delivery'
+      category: Billing
+      priority: 2
+      route: Standard
+      parcels: 1
+      status: Handled
+      received_at: '{{today-2d 10:31}}'
+  - key: fb2038
+    fields:
+      request_ref: FB-2038
+      check_digit: 3
+      source: Help form
+      customer_email: hugo.martin@example.com
+      subject: 'Interview request for a local paper'
+      category: Other
+      priority: 1
+      route: Fallback
+      parcels: 0
+      status: Handled
+      received_at: '{{today-2d 12:02}}'
+  - key: fb2039
+    fields:
+      request_ref: FB-2039
+      check_digit: 4
+      source: Help form
+      customer_email: buying@northwool.example
+      subject: 'Weekly collection did not happen'
+      category: Delivery
+      priority: 3
+      route: Urgent
+      parcels: 4
+      status: Open
+      received_at: '{{today-2d 15:17}}'
+  - key: fb2040
+    fields:
+      request_ref: FB-2040
+      check_digit: 6
+      source: Help form
+      customer_email: emma.hall@example.com
+      subject: 'Delivery window is too early'
+      category: Delivery
+      priority: 1
+      route: Standard
+      parcels: 1
+      status: Handled
+      received_at: '{{today-2d 17:40}}'
+  - key: fb2041
+    fields:
+      request_ref: FB-2041
+      check_digit: 7
+      source: By hand
+      customer_email: ravi.patel@example.com
+      subject: 'Two parcels, one tracking number'
+      category: Delivery
+      priority: 2
+      route: Standard
+      parcels: 2
+      status: Open
+      received_at: '{{today-1d 09:20}}'
+  - key: fb2042
+    fields:
+      request_ref: FB-2042
+      check_digit: 8
+      source: Help form
+      customer_email: lina.berg@example.com
+      subject: 'VAT missing on the receipt'
+      category: Billing
+      priority: 2
+      route: Standard
+      parcels: 1
+      status: Open
+      received_at: '{{today-1d 11:03}}'
+  - key: fb2043
+    fields:
+      request_ref: FB-2043
+      check_digit: 9
+      source: Help form
+      customer_email: tom.reyes@example.com
+      subject: 'Damaged box, contents broken'
+      category: Delivery
+      priority: 4
+      route: Urgent
+      parcels: 1
+      status: Open
+      received_at: '{{today-1d 13:46}}'
+  - key: fb2044
+    fields:
+      request_ref: FB-2044
+      check_digit: 0
+      source: Help form
+      customer_email: zoe.klein@example.com
+      subject: 'Partnership with a bike courier'
+      category: Other
+      priority: 2
+      route: Fallback
+      parcels: 0
+      status: Open
+      received_at: '{{today-1d 15:58}}'
+  - key: fb2045
+    fields:
+      request_ref: FB-2045
+      check_digit: 1
+      source: Help form
+      customer_email: paul.adam@example.com
+      subject: 'Change the delivery address'
+      category: Delivery
+      priority: 2
+      route: Standard
+      parcels: 1
+      status: Open
+      received_at: '{{today-1d 17:52}}'

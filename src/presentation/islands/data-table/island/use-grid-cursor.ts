@@ -15,9 +15,9 @@ import {
   editingCursor,
   cursorOfCell,
 } from './grid-cursor-model'
+import type { EditingCell } from '../../hooks/use-inline-editing'
 import type { GridCursor, CellLookup } from './grid-cursor-model'
 import type { DataTableGridColumn, DataTableRow } from './table-features'
-import type { EditingCell } from '../../hooks/use-inline-editing'
 import type {
   Dispatch,
   FocusEvent as ReactFocusEvent,

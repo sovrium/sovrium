@@ -39,6 +39,8 @@ export interface DataTableColumnMeta {
    * column a hard 150px and destroy the auto layout the grid is built on.
    */
   readonly authoredWidth?: number
+  /** The `minWidth` the CONFIG declared: a width the column is never drawn under. */
+  readonly authoredMinWidth?: number
   /** The column's authored text alignment; absent means the default, left. */
   readonly align?: 'left' | 'center' | 'right'
   /**

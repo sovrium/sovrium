@@ -29,4 +29,20 @@ export interface RichTextEditorFieldProps {
   readonly imageBucket?: string
   /** The field's own words in the page language (`richText.*`), where they differ from English. */
   readonly words?: Readonly<Record<string, string>>
+  /**
+   * A hosted form's question: the page draws the label, so the editor draws
+   * none, and the text box itself carries the field's id (the label's `for`,
+   * by which the form's script finds it to mark an error), its accessible
+   * name and its help text. A form offers no image upload.
+   */
+  readonly formControl?: RichTextFormControl
+  /** Off while its form field's condition holds it off: not editable, and its value not sent. */
+  readonly disabled?: boolean
+}
+
+/** What a hosted form's question gives the editor's text box. */
+export interface RichTextFormControl {
+  readonly id: string
+  readonly describedBy?: string
+  readonly required?: boolean
 }

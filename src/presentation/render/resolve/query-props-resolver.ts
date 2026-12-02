@@ -38,7 +38,9 @@ const QUERY_REFERENCE = /\$query\.([a-z][a-z0-9-]*)/g
  * which values a visitor may pick, not what characters an author put in them
  * (`'<unassigned>'`). So an HTML template takes each value HTML-escaped, and a
  * text template a value would flip onto the raw-HTML branch is pinned to text —
- * `substituteTemplatesDeep`, the rule the `$app` and `$param` passes share.
+ * `substituteTemplatesDeep`, the rule the `$app` and `$param` passes share. A
+ * value that BEGINS an address is held to the address check, as a route
+ * segment is.
  *
  * Pure, and a page declaring no `query` is returned by reference.
  */
@@ -56,14 +58,14 @@ export function resolvePageQueryProps(
           return value === undefined ? match : encode(value)
         })
       : str
+  const fillTree = (tree: unknown): unknown =>
+    substituteTemplatesDeep(tree, fill, undefined, { held: 'query' })
 
   return {
     ...page,
     ...(page.components !== undefined
-      ? { components: substituteTemplatesDeep(page.components, fill) as Page['components'] }
+      ? { components: fillTree(page.components) as Page['components'] }
       : {}),
-    ...(page.layout !== undefined
-      ? { layout: substituteTemplatesDeep(page.layout, fill) as Page['layout'] }
-      : {}),
+    ...(page.layout !== undefined ? { layout: fillTree(page.layout) as Page['layout'] } : {}),
   }
 }

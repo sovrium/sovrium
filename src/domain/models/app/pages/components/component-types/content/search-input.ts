@@ -58,14 +58,16 @@
  *
  * ## Role-specific keys are inert, not refused
  *
- * `maxResults` and `index` belong to `scope: page`; `debounceMs` and
- * `minQueryLength` belong to a box that publishes. Each is ignored under the
- * other role rather than rejected — the union of both shapes is one open
+ * `maxResults` and `index` belong to `scope: page`; `minQueryLength`
+ * belongs to a box that publishes. Each is ignored under the other role
+ * rather than rejected — the union of both shapes is one open
  * struct, and refusing per-role would need a per-branch refinement hook
  * `buildComponentUnion` does not have.
  *
- * `debounceMs` and `minQueryLength` describe the query stream the box
- * publishes, so one declaration governs every subscriber on the channel.
+ * `minQueryLength` describes the query stream the box publishes, so one
+ * declaration governs every subscriber on the channel. The pause before a
+ * typed query is published is the engine's: 250 ms after the last keystroke,
+ * at once on Enter or a paste.
  */
 
 import { Schema } from 'effect'
@@ -105,8 +107,7 @@ export const searchInputFields = {
    * Publish the query on a shared-filter channel — `{ bindTo, param: q }` — so
    * every data component subscribed to the channel narrows to the records the
    * records API's full-text `q` matches, combined with the channel's other
-   * contributions. `debounceMs` and `minQueryLength` apply to what is
-   * published.
+   * contributions. `minQueryLength` applies to what is published.
    */
   publishes: Schema.optional(SharedFilterParamPublisherSchema),
   /** Which pages a page-scope box searches. Read under `scope: page`; omitted means `public`. */
@@ -125,17 +126,6 @@ export const searchInputFields = {
         examples: [5, 10],
       }),
       Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
-    )
-  ),
-  /** Delay before the published query reaches the subscribers (ms). Read by a box that publishes. */
-  debounceMs: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          'Delay in milliseconds after the last keystroke before a bound subscriber applies the query. Default 250, so a typed word reaches the subscribers once; a pasted term and Enter apply at once whatever the delay. 0 applies every keystroke.',
-        examples: [300, 500],
-      }),
-      Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0))
     )
   ),
   /** Minimum query length before the query is published. Read by a box that publishes. */

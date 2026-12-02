@@ -82,7 +82,9 @@ const localizeTargetPath = (rule: RedirectRule, language: string): string =>
  * survives the move. `search` includes its leading `?`; a target that already
  * carries its own query is extended with `&`.
  */
-const appendSearch = (location: string, search: string): string => {
+const appendSearch = (location: string, rawSearch: string): string => {
+  // A query ends at its first `#`: the target's own fragment stays the only one.
+  const search = rawSearch.split('#')[0] ?? ''
   if (search === '') return location
   return location.includes('?') ? `${location}&${search.slice(1)}` : `${location}${search}`
 }
@@ -140,6 +142,19 @@ const fillTarget = (to: string, captures: Captures): string =>
         return value === undefined ? whole : encodeURIComponent(decodeSegment(value))
       })
 
+/**
+ * The `Location` of a target: its path and its own query with the captured
+ * `:name` segments written in, the incoming query after them, then the
+ * target's fragment, LAST and as authored. Anything after a `#` is the
+ * fragment, so a query appended behind it would never reach the server, and a
+ * fragment is never filled from what the request captured.
+ */
+const locationOf = (target: string, captures: Captures, search: string): string => {
+  const hash = target.indexOf('#')
+  if (hash === -1) return appendSearch(fillTarget(target, captures), search)
+  return `${appendSearch(fillTarget(target.slice(0, hash), captures), search)}${target.slice(hash)}`
+}
+
 /** A rule that answers `path`, with what it captured. */
 interface RuleMatch {
   readonly rule: RedirectRule
@@ -180,7 +195,7 @@ export const resolveRedirect = (
   const exact = findRule(rules, path)
   if (exact !== undefined) {
     return {
-      location: appendSearch(fillTarget(exact.rule.to, exact.captures), search),
+      location: locationOf(exact.rule.to, exact.captures, search),
       status: exact.rule.status ?? DEFAULT_REDIRECT_STATUS,
     }
   }
@@ -195,8 +210,9 @@ export const resolveRedirect = (
   if (localeAgnostic === undefined) return undefined
 
   return {
-    location: appendSearch(
-      fillTarget(localizeTargetPath(localeAgnostic.rule, language), localeAgnostic.captures),
+    location: locationOf(
+      localizeTargetPath(localeAgnostic.rule, language),
+      localeAgnostic.captures,
       search
     ),
     status: localeAgnostic.rule.status ?? DEFAULT_REDIRECT_STATUS,

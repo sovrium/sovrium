@@ -163,6 +163,12 @@ export interface TemplateRenderer {
    * as opposed to a path that is merely missing from the context.
    */
   readonly isHelper: (name: string) => boolean
+  /**
+   * The token the `formQuestion` helper's marker carries, drawn when the engine
+   * loads, so the email step tells the helper's marker from run data that
+   * merely looks like one. Absent, no marker is ever drawn.
+   */
+  readonly formQuestionToken?: string
 }
 
 /**

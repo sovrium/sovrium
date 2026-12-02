@@ -1,0 +1,231 @@
+# The results, where the team lands: what the waitlist holds so far. Four
+# figures, then a chart per answer worth counting, and the highest-priority
+# signups still waiting for an invite. Each part reads the signups on every
+# visit, so the page never needs updating by hand; a row opens its signup in
+# the same drawer as on the Signups page.
+#
+# Every signed-in role can open `/`, so nobody lands on a missing page after
+# signing in. A beta tester (the tester role) reads none of the signups: for
+# her the page holds only the feedback form and a way to sign out (`visibility.roles`, which leaves the other part out of the page
+# entirely, not merely hidden).
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Results · Lumen Labs
+  description: What the waitlist holds so far, answer by answer.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col items-center justify-center gap-5 bg-muted px-5 py-12 text-foreground
+      visibility: { roles: [tester] }
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Thanks for testing Lumen Labs
+          - type: form
+            formRef: beta-feedback
+          - type: button
+            variant: ghost
+            props:
+              className: h-9 w-fit px-3 text-sm
+            content: Sign out
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+      visibility: { roles: [admin, member] }
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Results
+              # The waitlist a visitor sees, one click away.
+              - type: link
+                props:
+                  href: /forms/waitlist
+                  target: _blank
+                  className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: Open the form
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Four figures, each computed from the signups on every visit.
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Signups
+                    dataSource:
+                      table: waitlist_responses
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: This week
+                    dataSource:
+                      table: waitlist_responses
+                      filter:
+                        - { field: submitted, operator: gte, value: $today-7d }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Seats wanted
+                    dataSource:
+                      table: waitlist_responses
+                    kpiAggregate: { function: sum, field: seats }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Referred
+                    dataSource:
+                      table: waitlist_responses
+                      filter:
+                        - { field: ref, operator: isNotEmpty }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Signups by team size
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Signups by team size
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: waitlist_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: team_size
+                          order: option
+                        emptyMessage: Each team size appears here once someone signs up.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Where signups came from
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Where signups came from
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: waitlist_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: utm_source
+                        emptyMessage: Add ?utm_source=newsletter to a waitlist link to see where signups come from.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: How signups heard about you
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: How signups heard about you
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: waitlist_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: heard_from
+                          order: option
+                        emptyMessage: Each answer appears here once someone signs up.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Invites by status
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Invites by status
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: invites
+                        chartAggregate:
+                          function: count
+                          groupBy: status
+                          order: option
+                        emptyMessage: Invites appear here once you send the first wave.
+              - type: container
+                element: section
+                props:
+                  aria-label: Next to invite
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Next to invite
+                  - type: text
+                    element: p
+                    props:
+                      className: text-xs text-muted-foreground
+                    content: The signups still waiting, highest priority score first.
+                  - type: list
+                    dataSource:
+                      table: waitlist_responses
+                      filter:
+                        - { field: status, operator: eq, value: Waiting }
+                      sort:
+                        - { field: priority_score, direction: desc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: waitlist_responses-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: Nobody is waiting. Share the waitlist at /forms/waitlist to fill the next wave.
+                      itemTemplate:
+                        title: $record.full_name
+                        subtitle: $record.company
+                        metadata:
+                          - { field: team_size }
+                          - field: priority_score
+                            className: font-medium tabular-nums text-foreground
+              - $ref: ./_waitlist_responses-record.yaml

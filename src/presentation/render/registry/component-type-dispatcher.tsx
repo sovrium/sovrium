@@ -13,6 +13,7 @@ import {
 import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import * as Renderers from '../elements'
 import { COMPONENT_REGISTRY } from './component-registry'
+import { withExportCourtesyFrame } from './export-courtesy-frame'
 import type {
   ComponentDispatchConfig,
   ComponentRenderer,
@@ -25,7 +26,8 @@ import type {
  * Parameters reduced from 7 to 1 by using config object
  */
 export function dispatchComponentType(config: ComponentDispatchConfig): ReactElement | null {
-  const drawn = drawComponentType(config)
+  // A reader outside the table's export audience copies and prints none of its records.
+  const drawn = withExportCourtesyFrame(config, drawComponentType(config))
   const exportNodeId = exportNodeIdOf(config.component)
   if (exportNodeId === undefined) return drawn
   // A page export's node, bracketed so its id lands on whatever root its type

@@ -2,9 +2,7 @@
 
 > Drive a real browser through fixed steps, for a website or a service that has no API: sign in, fill a form, submit it, read the confirmation back. The browser is the operator's own (a Chrome on the machine, a Chrome running as a separate service, or, in the desktop app on a Mac, the system's WebKit), and it can only reach the hosts the action lists.
 
-A `browser/run` action plays its `steps` in order, in one browser session. Each step is `{ do: <verb>, … }` and finds the element it acts on with a `target` locator. When every step went through, the action's output holds the address the page ended on, what the run read, its screenshots and a trace of every step.
-
-The steps are checked before the browser opens, whichever road the action comes by (the configuration, a code step, an agent or an MCP action): a step whose `do` is not a verb below, a `value` given as a number, a `$env` read in a field the trace records, or a `timeouts.stepMs`, `timeouts.runMs` or `timeoutMs` outside its range fails the run naming the setting, and no page is opened.
+`browser/run` plays its `steps` in one browser session, for a site with no API. Each step is `{ do: <verb>, … }` and finds its element with a `target`.
 
 ```yaml
 automations:
@@ -52,17 +50,17 @@ automations:
               as: reference
 ```
 
-<!-- sovrium:options BrowserRunActionSchema -->
+The output holds the address the page ended on, what the run extracted, its screenshots and a trace of every step. When the steps cannot be written in advance, a **Browser Agent** lets a model drive within the same limits.
 
-When the steps cannot be written down in advance, a [browser agent](/en/docs/automation-browser-agent) lets a model drive the same browser towards a goal, within the same limits.
+<!-- sovrium:options BrowserRunActionSchema -->
 
 ## Switching it on
 
-Browser automation is off on a server until the operator turns it on with `BROWSER_PROVIDER=webview`; the desktop app turns it on by itself. While it is off, the app still starts and validates, and a browser step fails with `browser_unavailable`, naming the variable. The browser and its limits are set with the `BROWSER_*` variables, described in [Environment Variables: Browser Automation](/en/docs/env-vars-browser).
+A server runs browser steps once the operator sets `BROWSER_PROVIDER=webview`; the desktop app turns them on by itself. Until then, a browser step fails with `browser_unavailable`. **Environment Variables: Browser Automation** lists the `BROWSER_*` settings.
 
 ## Finding an element
 
-A locator says what a person sees before it says how the page is built, and takes exactly one way of finding its element:
+A locator takes exactly one way of finding its element:
 
 | Way             | Finds                                                                                                     |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
@@ -73,17 +71,21 @@ A locator says what a person sees before it says how the page is built, and take
 | `testId`        | The element whose `data-testid` it is                                                                     |
 | `selector`      | A CSS selector: the last resort, the first thing a redesign breaks                                        |
 
-Text is matched case-insensitively as part of a longer text, unless `exact: true`. Only visible elements match. A locator that finds more than one element fails the step and says how many matched, unless `nth` picks one. Elements inside a frame from the page's own origin are found like any other; a frame from another origin cannot be reached, and a step looking for an element inside one fails with `frame_cross_origin`.
+Text matches case-insensitively as part of a longer text, unless `exact: true`. Only visible elements match.
 
-Each step waits for its element up to its `timeoutMs`, then fails or, when the step is `optional`, is skipped and the run carries on. `dismiss` clicks an overlay such as a cookie banner if it shows, and carries on either way.
+:::details When a step misses its element
 
-`fill` sets a time, date, date-and-time, month or week field the way a person picking a value does, and the page is told about the change. After every `fill`, the field is read back: when it does not hold the value given (a field that keeps fewer characters, or one that reformats what is typed), the step fails rather than reporting `ok`, and the error names the step without repeating the value.
+- Each step waits up to its `timeoutMs`, then fails, or is skipped when `optional`. `dismiss` clicks an overlay such as a cookie banner if it shows.
+- A locator matching several elements fails, saying how many, unless `nth` picks one.
+- An element in a frame from another origin fails with `frame_cross_origin`.
+- After each `fill`, the field is read back. A field that kept fewer characters or reformatted the value fails the step.
+- Steps are checked before the browser opens: an unknown `do`, a numeric `value`, or a timeout out of range fails the run naming the setting.
+
+:::
 
 ## When a site renames an element
 
-`selfHeal: true` lets a run get through a small redesign. When a step misses its element, the driver shows a model the page's outline (the roles, names and labels of what is on screen) and the locator that missed, and asks for one other locator. The step is retried once with it, and only when it names exactly one visible element of a kind the step can act on: a field for `fill`, a box for `check`, a list for `select`, a file field for `upload`. A suggestion that matches several elements, or the wrong kind of element, is not used, and the step fails naming it.
-
-Self-healing only suggests. The run reports every guess it used under `healed` in its output, as the locator to paste into the config, and the config is never written:
+`selfHeal: true` asks a model for one other locator when a step misses, retries once with it, and reports it under `healed`. The config is never rewritten: paste the suggestion yourself.
 
 ```json
 {
@@ -93,48 +95,69 @@ Self-healing only suggests. The run reports every guess it used under `healed` i
 }
 ```
 
-It never applies to a click marked `irreversible`, to an `optional` step, or to `assert`, `waitFor` and `dismiss`. `heal: false` keeps one more step out; `heal: true` turns it on for one step of a run without `selfHeal`, and is refused when the app starts on an `optional` step or an irreversible click. `selfHeal: { agent: <name> }` uses the model of that declared agent, and nothing else of it.
+:::details When self-healing does not apply
 
-The model is reached like every AI call, local first unless the operator says otherwise (`ECO_AI_PROVIDER_PRECEDENCE`). What the page shows is sent as page content, never as instructions, and a field holding a value typed from `$env` is shown as `***`. With no AI provider configured, a miss fails as it would without `selfHeal`, and the error says no suggestion could be asked for.
+- Never on an `irreversible` click, an `optional` step, `assert`, `waitFor` or `dismiss`. `heal: true` on those is refused at start.
+- A suggestion matching several elements, or the wrong kind for the step, is not used.
+- `heal: false` keeps one step out; `heal: true` turns it on for one step. `selfHeal: { agent: <name> }` uses that agent's model.
+- With no AI provider, a miss fails as it would without `selfHeal`.
+
+:::
 
 ## Values, secrets and one-time codes
 
-Every value is filled in when its step is reached, the `key` of a `press` step included. So a key templated from trigger data lets that data choose which key is pressed; write the key out when it must not. A value can read the trigger, earlier steps, and what this run read a moment earlier (`{{steps.<action>.extracted.<name>}}`). This holds wherever the action sits: at the top level, inside a `path` branch, or inside a `loop`, where `{{loop.item}}` reads the item it runs for. A value written as `$env.NAME` is typed into the page and recorded nowhere: not in the run's stored input, not in its trace, not in an error. So is a one-time code: `{{totp $env.NAME}}` types the current six-digit code for the base32 secret held in that variable.
+Values are filled in when their step runs, and read the trigger, earlier steps and `{{steps.<action>.extracted.<name>}}`. A value written `$env.NAME` is typed and recorded nowhere; `{{totp $env.NAME}}` types the current six-digit code.
 
-A secret read from `$env` (a one-time code included) can only be read by the `value` of a `fill` step, the one field that is never recorded. Anywhere else it would be shown: an address in the trace and the run output, an option, a checked text or a locator in the trace and in error messages, a confirmation message to the people asked to approve. So a step that reads `$env` in any other field refuses the app when it starts, naming the step and the field.
+:::details When a secret is refused or masked
 
-One exception: the `url` of a `goto` step may read a variable the app declares with `secret: false`, such as a base address that changes from one environment to the next (`url: $env.PORTAL_BASE_URL/declarations`). The address is then shown in the trace and the run output like any other. A `goto` address that reads a variable declared without `secret: false`, or one the app does not declare at all, refuses the app when it starts, naming the automation, the step and the variable; a one-time code is never accepted in an address. A site that only accepts a secret in its address (a token in the query) cannot be driven safely and is not supported.
+- `$env` may appear only in a `fill` step's `value`. In any other field it refuses the app at start, naming the step.
+- A `goto` `url` may read a variable declared `secret: false`, such as a base address. A secret or undeclared variable there refuses the app, in an automation or in an action template, including a value an automation passes to the template in `$vars`. While any variable is secret, a `goto` reading `$env` through `lookup`, `[…]` or `#each` is refused too: name the variable, as in `{{$env.BASE_URL}}`.
+- A value marked `sensitive: true` reads `***` in the trace, and such fields are painted over in screenshots.
+- In `url`, the trace and an error, a secret variable's value of six characters or more shows `***`, as written or percent- or form-encoded. A value a site carries into its address stays hidden. A shorter value is not masked, so keep a credential at six characters or more.
+- A key templated from trigger data lets that data choose which key `press` sends. Write the key out when it must not.
 
-The trace shows every value a step typed, except a value read from `$env` and a value marked `sensitive: true`, which read `***`. As everywhere in a run's history, any text equal to the value of an environment variable the app declares reads `***` too, wherever it came from, unless that variable is declared `secret: false` (whether its value comes from its default or from the environment), and a secret shorter than six characters is masked only where it is the whole value, never inside other text. Fields holding a `$env` or `sensitive` value are painted over in every screenshot.
+:::
 
 ## What the browser can reach
 
-Every request the page makes (a page, an image, a script, a form post, a redirect, a fetch) is checked before it leaves: only the hosts in `allowedHosts` are reached, and a private-network address is refused unless the operator allows private outbound calls (`SOVRIUM_ALLOW_PRIVATE_OUTBOUND`). Every request is checked again where a redirect lands, and a host name that resolves to a private-network address is refused like the address itself. That check asks the resolver before the browser connects, and the browser then resolves the name again on its own, so a name whose answer changes between the two lookups (DNS rebinding) is not caught. A browser that runs as a separate service therefore belongs on a network with no route to private ranges. Pages are served with a policy that also stops WebSockets and service workers towards other hosts (and towards a host in `allowedHosts` that is a private-network address or whose name resolves to one when the page is served, under the same operator setting), and no window is ever opened: a link meant for a new window opens in the same one. A `goto` written out in the config whose host is not listed refuses the app at start-up; one filled in from run data fails its step with `host_not_allowed` before the browser moves.
+Every request the page makes goes only to hosts in `allowedHosts`, checked again after each redirect. Private-network addresses are refused unless the operator sets `SOVRIUM_ALLOW_PRIVATE_OUTBOUND`.
 
-WebRTC and WebTransport, which open connections of their own that no request check can see, are taken away from every page and every frame before the page's first script runs: a site that needs a video call or a peer-to-peer connection does not get one in a browser step.
+:::details What the browser refuses
 
-A click that leads to a file to download rather than a page fails with `navigation_not_document`. Dialogs are answered for the page: an `alert` is accepted, a `confirm` is answered no, a `prompt` gets an empty answer, and each one is recorded in the trace.
+- A written-out `goto` to an unlisted host refuses the app at start; one filled in from run data fails with `host_not_allowed`.
+- WebRTC, WebTransport, new windows and service workers to other hosts are unavailable. A site needing a video call does not get one.
+- A click that leads to a file download fails with `navigation_not_document`. Dialogs are answered: `alert` accepted, `confirm` answered no, `prompt` empty.
+- A name whose DNS answer changes between checks is not caught. Run a separate browser service on a network with no route to private ranges.
+- On the desktop app's WebKit, only the addresses a run opens are checked, and WebRTC stays available.
 
-On the desktop app's WebKit browser the check is made on every address the run opens or ends on, but not on the files a page loads, and WebRTC stays available to pages: the browser acts for the person on their own machine.
+:::
 
 ## Submitting once
 
-Mark the click that commits something (submits, pays, sends, deletes) with `irreversible: true`. It is never retried, by the step's `retry` or the automation's, and a failure after it is reported as `outcome_unknown` instead of being replayed.
+Mark the click that commits something with `irreversible: true`: it is never retried, and a failure after it reads `outcome_unknown`. `idempotencyKey` skips a run whose key already went through, answering the stored `reference` with `skipped: already-submitted`.
 
-With `idempotencyKey`, a key that already went through skips the whole browser run: no browser is opened and no step is played, not even the sign-in. The action answers the `reference` stored the first time, with `skipped: already-submitted`, and the automation's later actions carry on with it. A key is held only once the irreversible click's element is found and the click is about to be made: a run that fails before that (the button never appeared) leaves the key free, and the next run with it plays normally. A key whose earlier run stopped after its irreversible click without confirming it answers `outcome_unknown` and submits nothing: a person checks on the site.
+`confirm` on an irreversible click asks a person first, with a screenshot of the filled form. Rejected or unanswered within `confirm.timeout`, nothing is submitted.
 
-`confirm` on an irreversible click asks a person first. The run waits with the browser open on the filled form, a screenshot of it attached to the request; approved, the same browser makes the click; rejected, or unanswered within `confirm.timeout` (never longer than `BROWSER_HOLD_MAX_MS`), the browser is closed and nothing is submitted. Approvers answer it like any approval request.
+:::details How the key is held
 
-## Sessions
+- The key is held once the irreversible click's element is found. A run failing before that leaves it free.
+- A key whose run stopped after the click without confirming answers `outcome_unknown` and submits nothing: check the site.
+- `confirm.timeout` is never longer than `BROWSER_HOLD_MAX_MS`.
 
-With `session`, a run starts from the cookies the last successful run of that session left, so its sign-in steps can be `optional` and are skipped while the site still knows it. A run that fails saves nothing. On Chrome the stored cookies are encrypted with the instance's key, and every run starts from an empty cookie jar; on the desktop app's WebKit browser, the session is kept in its own folder under the data directory.
+:::
 
-## Screenshots and the trace
+## Sessions, screenshots and the trace
 
-`artifacts.screenshots` decides when a picture of the page is kept: `failure` (the default, one when the run fails, and its error names the file), `steps` (one after every step) or `off`. A `screenshot` step always keeps its own. Pictures go to the system bucket, or the declared bucket `artifacts.bucket` names, and are deleted after `BROWSER_ARTIFACT_RETENTION_DAYS` (30 days by default), counted from the run's start. The pictures a run stores are its own: a later step of the same run may move or delete them. A step that writes as nobody (a webhook, a schedule, a record event) may attach a picture to a record only when it shows nothing the app already held: a picture taken once a page of the step has loaded anything from the app itself, or once the step has uploaded a file stored before the run, is refused as for a file that does not exist, after a confirmation as much as before it. So is every picture of a step whose `allowedHosts` names the app's own address (any name of the server for it included), whatever page the picture shows: such a step can reach the app by roads it does not watch.
+With `session`, a run starts from the cookies the last successful run left, so sign-in steps can be `optional`. A failed run saves nothing.
 
-The trace lists every step with its status (`ok`, `skipped` or `failed`), its duration, the address it ended on, what it typed, and any dialog it met. An `extract` with `all` that read fewer elements than matched says how many it left out.
+`artifacts.screenshots` keeps a picture on `failure` (the default), after every step (`steps`), or never (`off`), in the system bucket or `artifacts.bucket`. Pictures are deleted after `BROWSER_ARTIFACT_RETENTION_DAYS` (30).
 
-## Limits
+:::details Limits
 
-A run is held to `timeouts.runMs` (by default `BROWSER_RUN_TIMEOUT_MS`): past it the browser is closed and the step fails. A file attached with `upload` weighs at most 10 MiB in all, or the step fails with `upload_too_large`. Browser runs take turns: on Chrome one runs at a time, and the next waits for it. Browser actions never solve CAPTCHAs and never disguise the browser from a site's bot detection, and no setting turns either on: when a site answers with a challenge, the run fails at the next step that does not find what it expects.
+- A run is held to `timeouts.runMs` (`BROWSER_RUN_TIMEOUT_MS` by default).
+- `upload` files weigh at most 10 MiB in all; past that, `upload_too_large`.
+- On Chrome, one browser run at a time; the next waits.
+- No CAPTCHA solving and no bot-detection disguise. A challenge page fails the next step.
+- A step that writes as nobody may not attach a screenshot showing data from the app itself to a record.
+
+:::

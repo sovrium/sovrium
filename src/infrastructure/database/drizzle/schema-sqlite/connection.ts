@@ -131,4 +131,32 @@ export const connectionAppTokens = systemTable(
   ]
 )
 
+/**
+ * A credential request: a link an admin sends so that someone outside the team
+ * authorises an app-scoped OAuth2 connection, once. Mirrors the PostgreSQL
+ * table: only the hash of the link's secret is kept.
+ */
+export const connectionCredentialRequests = systemTable(
+  'connection_credential_requests',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    secretHash: text('secret_hash').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+    usedAt: integer('used_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    uniqueIndex('connection_credential_requests_secretHash_unique').on(table.secretHash),
+    index('connection_credential_requests_expiresAt_idx').on(table.expiresAt),
+  ]
+)
+
 // Type inference

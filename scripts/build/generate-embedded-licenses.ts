@@ -164,6 +164,17 @@ export const THIRD_PARTY_NOTICES: readonly ThirdPartyNotice[] = [
   },
   {
     kind: 'asset',
+    file: 'OFL-1.1-inter.txt',
+    name: 'Inter (font)',
+    license: 'OFL-1.1',
+    source:
+      'Inter 4.001 (https://github.com/rsms/inter), variable, latin subset, self-hosted by the ' +
+      'typeform template as public/fonts/inter-latin.woff2 with its OFL text beside it, ' +
+      'embedded with the template files; Inter declares no Reserved Font Name',
+    embeddedIn: ['src/infrastructure/assets/embedded-static-assets.generated.ts'],
+  },
+  {
+    kind: 'asset',
     file: 'MIT-shadcn-ui.txt',
     name: 'shadcn/ui (registry snapshot and adapted component source)',
     license: 'MIT',

@@ -9,40 +9,54 @@ import { Effect } from 'effect'
 import { triggerFormSubmissionAutomations } from '@/application/use-cases/automations/trigger-form-submission'
 import { emitFormSubmissionAnalyticsEvent } from '@/application/use-cases/forms/emit-form-analytics-event'
 import { applySubmissionAccessLinks } from '@/application/use-cases/forms/submit-form-access-links'
-import { constraintRefusalForField } from '@/application/use-cases/forms/submit-form-constraint-errors'
+import {
+  constraintRefusalForField,
+  withheldChoiceRefusal,
+} from '@/application/use-cases/forms/submit-form-constraint-errors'
 import { FormFieldFormatError } from '@/application/use-cases/forms/submit-form-format-validation'
 import { withoutUnrenderedHiddenValues } from '@/application/use-cases/forms/submit-form-hidden-defaults'
 import { findUnpinnedHiddenField } from '@/application/use-cases/forms/submit-form-hidden-pins'
 import { checkHoneypot } from '@/application/use-cases/forms/submit-form-honeypot'
 import { withHiddenLookupDefaults } from '@/application/use-cases/forms/submit-form-lookup-defaults'
-import { findUnofferedLinkField } from '@/application/use-cases/forms/submit-form-offered-links'
 import { checkRateLimit } from '@/application/use-cases/forms/submit-form-rate-limit'
 import { takenValueRefusal } from '@/application/use-cases/forms/submit-form-taken-value'
+import { isDraftForm } from '@/domain/models/app/forms/form-availability-flow'
+import { gradeFormAnswers, type QuizGrade } from '@/domain/models/app/forms/form-quiz-service'
+import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import { splitSubmissionSurface } from '@/domain/models/app/forms/submission-ledger-service'
+import { findDeclaredLanguage } from '@/domain/models/app/languages/language-detection'
 import { requestedRecordLanguage } from '@/domain/models/app/languages/localized-value-service'
+import { refuseBlockedAnswers } from './refuse-blocked-answers'
 import {
   buildLinkedRecord,
   buildSubmitterMeta,
   checkAvailabilityWindow,
   processSubmissionBody,
 } from './submit-form-body'
+import {
+  bookedColumnsOf,
+  bookedSlotOf,
+  settleBooking,
+  type BookedSlot,
+} from './submit-form-booking'
 import { FormNotFoundError, missingRowError, refuseAsMissingRow } from './submit-form-errors'
 import { filterTableBoundFields, withoutWithheldAnswers } from './submit-form-field-shaping'
+import { endingOf, gradedWrites } from './submit-form-grading'
+import { missingRowSentence, refusalSentence } from './submit-form-messages'
+import { findUnofferedLinkField, findUnofferedRepeatLink } from './submit-form-offered-links'
 import { persistSubmission } from './submit-form-persist'
+import { prefetchedStartingValues, refuseUnfetchedHiddenValues } from './submit-form-prefetch-pins'
+import { serverWritesOf, type ServerWrites } from './submit-form-server-writes'
+import { refuseUnofferedSourceChoice } from './submit-form-source-choices'
 import type { SubmitFormConfig } from './submit-form-body'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
-// Re-export so the route layer keeps a single import surface for all
-// submit-form failure types (honeypot + rate-limit rejections live in their
-// own modules to keep this file under the max-lines cap).
+// Re-exported: one import surface for every submit-form failure type.
 export { FormHoneypotTrippedError } from '@/application/use-cases/forms/submit-form-honeypot'
 export { FormRateLimitedError } from '@/application/use-cases/forms/submit-form-rate-limit'
 export { FormSubmissionLimitError } from '@/application/use-cases/forms/submit-form-ledger'
 
-// FormFieldFormatError + validateFieldFormats moved to submit-form-format-validation.ts
-// ([internal ref] / a forms spec). Re-exported so existing callers
-// (presentation/api/routes/forms.ts) keep their import surface stable.
 export { FormFieldFormatError }
 export { FormFieldConstraintError } from '@/application/use-cases/forms/submit-form-constraint-errors'
 // The refusal types live in `submit-form-errors.ts`; re-exported for the same
@@ -79,6 +93,20 @@ export interface SubmitFormResult {
    * table-less (`storeSubmission`-only) forms.
    */
   readonly record: Readonly<Record<string, unknown>>
+  /**
+   * The position (from 1) of the ending the accepted answers chose
+   * (`forms[].endings`), absent when the form's own `onSuccess` applies.
+   */
+  readonly ending?: number
+  /**
+   * The answers as accepted, calculations included and every field a
+   * condition hid left out: what a mailed copy lists. Never serialized.
+   */
+  readonly answers: Readonly<Record<string, unknown>>
+  /** A quiz's grade, computed by the server from the accepted answers. Never sent as is. */
+  readonly quiz?: QuizGrade
+  /** The slot an appointment question booked, when the form has one. */
+  readonly booking?: BookedSlot
 }
 
 /**
@@ -98,7 +126,9 @@ const offeredSubmission = (config: Readonly<SubmitFormConfig>) =>
     if (declared === undefined)
       return Effect.fail(new FormNotFoundError({ formName: config.formName }))
     const form = config.form ?? declared
-    return Effect.succeed({ form, body: withoutWithheldAnswers(config.body, declared, form) })
+    // A repeating group's rows posted one key each are read as one list from here on.
+    const body = foldRepeatRows(declared, config.body)
+    return Effect.succeed({ form, body: withoutWithheldAnswers(body, declared, form) })
   })
 
 /** The language a translatable answer is filed under: the route's, else `?lang=` on the submission. */
@@ -120,23 +150,18 @@ const screenSubmission = (
 
     // Availability window gate — see checkAvailabilityWindow. The cap is
     // enforced atomically inside persistSubmission (see reserveLedgerSlot).
-    yield* checkAvailabilityWindow(form)
+    yield* checkAvailabilityWindow(form, { app, lang: config.query?.['lang'] })
 
-    // Honeypot anti-spam gate — runs against the raw body BEFORE field
-    // filtering (the `_hp` trap field is never declared on the form). A
-    // tripped honeypot records a `spam` ledger row and rejects with 400 so
-    // spam never reaches the bound-table write or the cap counter.
+    // Honeypot gate, on the raw body: a tripped one writes a `spam` ledger row and fails
+    // with 400, never reaching the bound table or the cap. The table's block rules run
+    // first, so no row — the spam row and a reserved `oneResponsePer` place included —
+    // holds a blocked value.
+    yield* refuseBlockedAnswers(app, form, body)
     yield* checkHoneypot({ form, tables: app.tables, body, submitterIpHash, userAgent })
 
-    // Rate-limit gate — runs
-    // AFTER the honeypot so a tripped honeypot doesn't also consume a
-    // rate-limit slot. Per-IP-hash + per-form sliding windows; a hit writes
-    // a spam ledger row tagged with the trip reason and fails with
-    // FormRateLimitedError (mapped to HTTP 429 + Retry-After at the route).
-    //
-    // When the route boundary couldn't extract an IP (no XFF, no real-ip),
-    // we fall back to an empty-string IP hashed against the same salt so
-    // all "anonymous" traffic shares one bucket — see submit-form-rate-limit.
+    // Rate-limit gate, after the honeypot so a trip does not also take a slot: per
+    // address and per form, a hit writes a spam row and fails with FormRateLimitedError
+    // (429 + Retry-After). No address hashes '' against the same salt: one shared bucket.
     yield* checkRateLimit({
       form,
       tables: app.tables,
@@ -172,17 +197,24 @@ const prepareAnswers = (
       visitor,
       submitterUserId,
     })
+    // A duration kept untouched is accepted against the value her record offers her.
+    const starting = yield* prefetchedStartingValues(config, filled, rendered)
     const mapped = yield* processSubmissionBody(app, filled, rendered, {
       query: formQuery,
       hiddenOverlay: 'when-absent',
+      starting,
     })
 
     // A link must name a row the form offers, and a hidden link or account only
     // what the server would have put in it for this submitter — both answered
     // like a missing row.
     const links = { app, form: filled, mapped, visitor, submitterUserId }
-    yield* findUnofferedLinkField(links).pipe(Effect.flatMap(refuseAsMissingRow))
-    yield* findUnpinnedHiddenField(links).pipe(Effect.flatMap(refuseAsMissingRow))
+    const missing = refuseAsMissingRow(missingRowSentence(config, filled))
+    yield* findUnofferedLinkField(links).pipe(Effect.flatMap(missing))
+    // A repeating group's link answers are judged as a question's, row by row.
+    yield* findUnofferedRepeatLink(links).pipe(Effect.flatMap(missing))
+    yield* findUnpinnedHiddenField(links).pipe(Effect.flatMap(missing))
+    yield* refuseUnofferedSourceChoice(links, refusalSentence(config, filled))
     return { surface, mapped }
   })
 
@@ -196,27 +228,37 @@ type PreparedAnswers = Effect.Success<ReturnType<typeof prepareAnswers>>
 const persistAnswers = (
   config: Readonly<SubmitFormConfig>,
   form: Form,
-  { surface, mapped }: Readonly<PreparedAnswers>
+  { surface, mapped }: Readonly<PreparedAnswers>,
+  graded: {
+    readonly grade: QuizGrade | undefined
+    readonly server: ServerWrites
+    readonly booking: Effect.Success<ReturnType<typeof settleBooking>>
+  }
 ) => {
   const { app, submitterIpHash, userAgent, submitterUserId } = config
+  const { grade, server, booking } = graded
+  const quiz = gradedWrites(form, grade, config.body)
   // [internal ref] / a forms spec: translate FK violations on the bound-table
   // write into a structured FormFieldForeignKeyError so the route layer
   // emits a 400 with `fieldErrors[]` instead of a generic 422. Mirrors the
   // FormFieldFormatError translation in `processSubmissionBody`.
   return persistSubmission({
-    app,
-    form,
-    surface,
-    mapped,
-    submitterIpHash,
-    userAgent,
-    submitterUserId,
+    ...{ app, form, surface, mapped },
+    ...quiz,
+    // What the server writes itself (a quiz's grade, the classification) over any answer.
+    gradedColumns: { ...quiz.gradedColumns, ...server.columns },
+    classification: server.classification,
+    // A booking, and its first link, kept in the submission's own transaction.
+    booking,
+    bookingLink: { digest: config.bookingTokenHash, language: writeLanguageOf(config) },
+    ...{ submitterIpHash, userAgent, submitterUserId },
     // The bound row fires the table's record automations and webhooks as it is written.
     // A translatable field's answer is filed under the language the form was answered in.
     language: writeLanguageOf(config),
   }).pipe(
     Effect.catchTags({
-      ForeignKeyViolationError: (fk) => Effect.fail(missingRowError(fk.fieldName)),
+      ForeignKeyViolationError: (fk) =>
+        Effect.fail(missingRowError(fk.fieldName, missingRowSentence(config, form))),
       // A value refused by a unique, CHECK or NOT NULL rule is reported
       // against the field it came from, so the page can draw it there.
       UniqueConstraintViolationError: (unique) =>
@@ -232,7 +274,11 @@ const persistAnswers = (
           }),
           Effect.fail
         ),
-      DatabaseError: (failure) => Effect.fail(constraintRefusalForField(failure) ?? failure),
+      // An option with no unit left: word for word the refusal of an option never offered.
+      FormOptionSoldOutError: (soldOut) =>
+        Effect.fail(withheldChoiceRefusal(soldOut.fieldName, refusalSentence(config, form))),
+      DatabaseError: (failure) =>
+        Effect.fail(constraintRefusalForField(failure, refusalSentence(config, form)) ?? failure),
     })
   )
 }
@@ -256,6 +302,7 @@ const followUpSubmission = (
       submissionId,
       editTokenHash: config.editTokenHash,
       resumeTokenHash: config.resumeTokenHash,
+      resultTokenHash: config.resultTokenHash,
     })
 
     // [internal ref]: write the unified analytics_events row for
@@ -283,12 +330,35 @@ const followUpSubmission = (
       formId: form.id,
       linkedRecord: buildLinkedRecord(form, linkedRecordPresent, linkedRecordId),
       meta: buildSubmitterMeta(config),
+      // The language it was made in, as its translatable answers are filed.
+      language: findDeclaredLanguage(app.languages, writeLanguageOf(config)) ?? '',
       // The submitter is the run's actor: `runAs: 'triggering-user'` actions
       // and per-user OAuth2 token lookups resolve against it. Omitted for
       // anonymous submissions, which keep the system actor.
       ...(submitterUserId !== undefined ? { userId: submitterUserId } : {}),
     })
   })
+
+/**
+ * A submission to a draft form, which only its admin reaches (the routes answer
+ * anyone else as for an unknown form): its answers are settled exactly as a
+ * live submission's are, every refusal included, and then nothing is kept. No
+ * ledger row, no bound row, no access link, no analytics event, no automation;
+ * the anti-spam gates are passed over too, since what they do on a trip is
+ * write a ledger row.
+ */
+const previewSubmission = (
+  config: Readonly<SubmitFormConfig>,
+  form: Form,
+  body: SubmitFormConfig['body']
+) =>
+  Effect.map(prepareAnswers(config, form, body), (prepared): SubmitFormResult => ({
+    submissionId: null,
+    linkedRecordId: null,
+    record: filterTableBoundFields(prepared.mapped, form, config.app.tables),
+    // The preview shows the ending its answers would choose.
+    ...endingOf(config.app, form, prepared.mapped),
+  }))
 
 /**
  * One form submission, gate by gate: the form as offered, the screening gates,
@@ -298,15 +368,32 @@ const followUpSubmission = (
 export const submitFormProgram = (config: Readonly<SubmitFormConfig>) =>
   Effect.gen(function* () {
     const { form, body } = yield* offeredSubmission(config)
+    // An admin's preview of a draft: every check of its answers, nothing written.
+    if (isDraftForm(form)) return yield* previewSubmission(config, form, body)
     yield* screenSubmission(config, form, body)
-    const prepared = yield* prepareAnswers(config, form, body)
-    const persisted = yield* persistAnswers(config, form, prepared)
+    // A booked slot is re-derived from the rules now: a start not offered is refused unwritten.
+    const booking = yield* settleBooking(form, body, config.app.env)
+    // A hidden question a prefetch fills takes only the value fetched for her.
+    yield* refuseUnfetchedHiddenValues(config, form, body)
+    const answered = yield* prepareAnswers(config, form, body)
+    const server = yield* serverWritesOf(config.app, form, answered.mapped)
+    const prepared = { ...answered, mapped: server.mapped }
+    // A quiz is graded here, from the answers every other rule accepted.
+    const grade = gradeFormAnswers(form, config.app.tables, prepared.mapped)
+    const persisted = yield* persistAnswers(config, form, prepared, { grade, server, booking })
+    const booked = bookedSlotOf(booking, persisted.linkedRecordId)
     yield* followUpSubmission(config, form, prepared.mapped, persisted)
     return {
       submissionId: persisted.submissionId ?? null,
       linkedRecordId: persisted.linkedRecordId ?? null,
-      // Expose only the submitter-supplied bound-table columns
-      // for `$record.<column>` redirect interpolation (see SubmitFormResult).
-      record: filterTableBoundFields(prepared.mapped, form),
+      // The submitter-supplied bound-table columns (`$record.<column>`, see SubmitFormResult),
+      // and a booking's own columns as they were written, whatever the body carried.
+      record: {
+        ...filterTableBoundFields(prepared.mapped, form, config.app.tables),
+        ...bookedColumnsOf(booking, persisted.linkedRecordFields),
+      },
+      // The ending is chosen here, from what was stored; nothing the browser sent names it.
+      ...endingOf(config.app, form, prepared.mapped, grade),
+      ...booked,
     } satisfies SubmitFormResult
   }).pipe(Effect.withSpan('forms.submit-form-program', { attributes: { form: config.formName } }))

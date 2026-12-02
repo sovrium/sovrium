@@ -35,6 +35,7 @@ import {
   upsertWithSideEffects,
 } from '@/application/use-cases/tables/record-batch-orchestration'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
+import { sheetColumnsOf } from '@/application/use-cases/tables/sheet-list-summaries'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import {
   importRecordsRequestSchema,
@@ -51,7 +52,7 @@ import {
 } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import { checkViewerPermission } from './batch-permission-helpers'
-import { guardBatchCreate, guardUpsert } from './batch-write-guards'
+import { guardBatchCreate, guardUpsert, refuseMaskedMergeFields } from './batch-write-guards'
 import { getLinkReader } from './relationship-rules'
 import { guardForTable, projectReadPredicateClause } from './row-level-guard'
 import { maskUnreadableUniqueConflict } from './unique-conflict-mask'
@@ -79,9 +80,12 @@ const readableDuplicates = (c: Context, app: App, mergeOn: string, rows: readonl
     if (scope === undefined || values.length === 0) return new Set<string>()
     // effect-swallow: a duplicate check that cannot read finds no duplicate; the write's own unique rule still holds.
     const found = yield* Effect.result(
-      rawListRecordsProgram(session as UserSession, tableName, {
-        and: [{ field: mergeOn, operator: 'in', value: values }, ...scope],
-      })
+      rawListRecordsProgram(
+        session as UserSession,
+        tableName,
+        { and: [{ field: mergeOn, operator: 'in', value: values }, ...scope] },
+        { omitColumns: sheetColumnsOf(app, tableName) }
+      )
     )
     return found._tag === 'Failure'
       ? new Set<string>()
@@ -152,9 +156,12 @@ const importCreate = (
 ) =>
   Effect.gen(function* () {
     const { session, tableName, userRole, userGroups } = getTableContext(c)
-    const refusal = yield* guardBatchCreate(c, app, input.records)
-    if (refusal) return refusal
     const { mergeOn } = input
+    // A skip on a value the caller reads masked would compare its stored text.
+    const refusal =
+      (yield* guardBatchCreate(c, app, input.records)) ??
+      refuseMaskedMergeFields(c, app, mergeOn === undefined ? [] : [mergeOn])
+    if (refusal) return refusal
     const duplicates =
       mergeOn === undefined
         ? new Set<string>()

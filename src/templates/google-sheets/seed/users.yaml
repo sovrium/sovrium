@@ -1,0 +1,15 @@
+# The three people of the demo studio, created as sign-in accounts before any
+# sheet is filled, so the rows below can name who paid.
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: nadia.okafor@harbourline.example
+    name: Nadia Okafor
+    role: admin
+  - email: tom.berger@harbourline.example
+    name: Tom Berger
+    role: member
+  - email: ines.marchal@harbourline.example
+    name: Ines Marchal
+    role: member

@@ -1,0 +1,114 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A team's expense sheet and its budget sheet, typed into like a spreadsheet,
+# with saved views, formula columns and dropdown columns; workbooks, free-form
+# spreadsheets of cells and formulas for the work that has no fixed columns; a
+# summary page built from the sheets; and one thing a shared spreadsheet cannot
+# do: each member reads only the expenses they paid for.
+name: harbourline
+displayName: Harbourline Studio
+version: 1.0.0
+description: >-
+  The expenses of a small design studio, kept against a monthly budget per
+  category: one sheet typed into like a spreadsheet, saved views, totals,
+  and a summary of where the money goes.
+
+# The settings the app reads from the environment. None is required: each
+# feature that needs one stays off until it is set.
+env:
+  - key: COMPANY_SSO_CLIENT_ID
+    description: Client id your identity provider gave this app, for single sign-on.
+    required: false
+  - key: COMPANY_SSO_CLIENT_SECRET
+    description: Client secret your identity provider gave this app, for single sign-on.
+    required: false
+  - key: APPROVALS_INBOX
+    description: Address that receives each expense submitted for approval.
+    required: false
+  - key: AI_MODEL
+    description: The model the Read an invoice automation asks, on the provider AI_PROVIDER names.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Where uploaded receipts are kept: the server's own disk by default, or the
+# object storage `STORAGE_PROVIDER` names.
+buckets:
+  - name: receipts
+    allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg, application/pdf]
+    permissions:
+      upload: [admin, member]
+      download: authenticated
+      delete: [admin]
+
+tables:
+  - $ref: ./config/tables/expenses.yaml
+  - $ref: ./config/tables/budgets.yaml
+  - $ref: ./config/tables/workbooks.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/nightly-reset.yaml
+  - $ref: ./config/automations/expense-reference.yaml
+  - $ref: ./config/automations/expense-submitted.yaml
+  - $ref: ./config/automations/expense-status.yaml
+  - $ref: ./config/automations/close-the-month.yaml
+  - $ref: ./config/automations/read-an-invoice.yaml
+
+# The assistant behind the Assistant page.
+agents:
+  - $ref: ./config/agents/spending-assistant.yaml
+
+# The kinds of notice the bell carries; each person chooses, per kind, the
+# bell, email or both.
+notifications:
+  kinds:
+    - name: expense-status
+      label: Status of my expenses
+      channels: { inApp: true, email: true }
+
+# Counts the visits to each page, for the admin to read in the console.
+analytics:
+  excludedPaths:
+    - /api/*
+
+# The expense form, placed on its own page inside the app.
+forms:
+  - $ref: ./config/forms/submit-expense.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/expenses.yaml
+  - $ref: ./config/pages/expense-history.yaml
+  - $ref: ./config/pages/budgets.yaml
+  - $ref: ./config/pages/workbooks.yaml
+  - $ref: ./config/pages/workbook.yaml
+  - $ref: ./config/pages/submit-expense.yaml
+  - $ref: ./config/pages/trash.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/shared-spend.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# The "Built with Sovrium" badge floats in the corner: every page fills the
+# window beside a full-height sidebar, so a line after the content would give
+# the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each sheet: search, a facet, the filter bar, Export CSV,
+# Import CSV and New. Each one is the `block/data-table-toolbar` library block,
+# installed with `sovrium library add` and published on the channel its sheet
+# listens to.
+components:
+  - $ref: ./library/block/expenses-toolbar.yaml
+  - $ref: ./library/block/budgets-toolbar.yaml
+  # The second sign-in step, for an account with two-step sign-in on.
+  - $ref: ./library/block/two-step.yaml

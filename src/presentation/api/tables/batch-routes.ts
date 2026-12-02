@@ -53,6 +53,7 @@ import {
   refuseBatchRestoreIds,
 } from './batch-record-ids'
 import { guardBatchCreate, guardBatchUpdateValues, readPreGuardBody } from './batch-write-guards'
+import { withColourBatch } from './cell-colors-write-handlers'
 import { handleBatchRestoreError } from './error-helpers'
 import { importRecordsRoute } from './record-import-handlers'
 import { getLinkReader } from './relationship-rules'
@@ -248,14 +249,11 @@ const batchCreateResponse = (c: Context, app: App) =>
  * table declares it — each row checked as it stands and as it would be
  * written — and the canonical role check otherwise.
  */
-function handleBatchUpdate(c: Context, app: App) {
-  return runHandlerEffect(c, answerFailures(c, batchUpdateResponse(c, app)))
-}
+const batchUpdateAnswer = (c: Context, app: App) => answerFailures(c, batchUpdateResponse(c, app))
 
 /** Gate, update and answer a batch update, as one program. */
 const batchUpdateResponse = (c: Context, app: App) =>
   Effect.gen(function* () {
-    // Session, tableName, userRole and userGroups are guaranteed by middleware chain
     const { session, tableName, userRole, userGroups } = getTableContext(c)
     const writer = { role: userRole, groups: userGroups }
     // A viewer the table does not name in its update grant is refused BEFORE validation.
@@ -304,6 +302,8 @@ const batchUpdateResponse = (c: Context, app: App) =>
       ...{ requester: recordWriteRequester(session.userId, userRole), userGroups },
       records: recordsData,
       returnRecords: result.data.returnRecords,
+      // A records API batch: writing a reviewed field's waiting proposal accepts it, per record.
+      acceptsProposals: true,
     }).pipe(
       Effect.map((response) =>
         applyBatchReadFiltering(response, { app, tableName, userRole, userGroups }, 'updated')
@@ -393,7 +393,7 @@ export function chainBatchRoutesMethods(honoApp: Hono, app: App): void {
     .post('/api/tables/:tableId/records/batch/delete', (c) => handleBatchDelete(c, app))
     // Generic batch routes AFTER more specific batch/restore and batch/delete routes
     .post('/api/tables/:tableId/records/batch', (c) => handleBatchCreate(c, app))
-    .patch('/api/tables/:tableId/records/batch', (c) => handleBatchUpdate(c, app))
+    .patch('/api/tables/:tableId/records/batch', (c) => withColourBatch(c, app, batchUpdateAnswer))
     .delete('/api/tables/:tableId/records/batch', (c) => handleBatchDelete(c, app))
     .post('/api/tables/:tableId/records/upsert', (c) => handleUpsert(c, app))
     .post('/api/tables/:tableId/records/import', importRecordsRoute(app))

@@ -6,13 +6,12 @@
  */
 
 import {
-  authPendingLabel,
-  authSubmitLabel,
   defaultAuthFields,
   isAccountFormMethod,
   isAccountLinkMethod,
   type AuthFormField,
   type AuthMethod,
+  type ClaimedDomains,
 } from '@/presentation/design/auth-form-types'
 import { type ButtonVariant } from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
@@ -27,6 +26,7 @@ import { useAuthFormState, type AuthFormStateInput } from './auth-form-state'
 import { type ToastConfig } from './auth-form-submit'
 import { AuthSuccessPage, type AuthSuccessPageConfig } from './auth-form-success-page'
 import { AuthSubmitButton } from './auth-submit-button'
+import { useClaimedDomainFields } from './claimed-domain-fields'
 import type { TwoFactorNotice } from './two-factor-notice'
 import type { CredentialRefusal } from '@/domain/models/app/pages/components/action-operations'
 
@@ -38,17 +38,12 @@ interface AuthFormIslandProps {
   readonly method: AuthMethod
   readonly fields?: readonly AuthFormField[]
   /**
-   * Server-resolved submit-button label (already localized through page
-   * `meta.lang` + app `languages`). When present, it replaces the hardcoded
-   * built-in `authSubmitLabel(method)` so the hydrated island button text is
-   * byte-identical to the SSR skeleton.
+   * Server-resolved submit-button label (localized through page `meta.lang` +
+   * app `languages`), so the hydrated button text is byte-identical to the SSR
+   * skeleton. Every renderer of a credential or account form sends it.
    */
   readonly submitLabel?: string
-  /**
-   * Server-resolved in-flight (pending) submit-button label, threaded the same
-   * way as `submitLabel` so a localized console (e.g. the French dashboard)
-   * shows a localized pending label instead of a hardcoded `Loading...`.
-   */
+  /** The in-flight submit label, threaded as `submitLabel` is, so it is localized too. */
   readonly pendingLabel?: string
   /** The submit's weight (`action.submitVariant`); absent keeps the primary fill. */
   readonly submitVariant?: ButtonVariant
@@ -89,6 +84,8 @@ interface AuthFormIslandProps {
   readonly credentialError?: CredentialRefusal
   /** `onSuccess.type: 'successPage'`: the page that replaces the form once sent. */
   readonly successPage?: AuthSuccessPageConfig
+  /** `signup`: the domains the app claims, whose addresses are asked no password. */
+  readonly claimed?: ClaimedDomains
   readonly className?: string
   /** The `summary` part's classes, for the error summary over the fields. */
   readonly summaryClassName?: string
@@ -110,10 +107,10 @@ const credentialFields = (props: AuthFormIslandProps): readonly AuthFormField[] 
     ? props.fields
     : defaultAuthFields(props.method, props.strategy)
 
-/** The submit and in-flight labels: the server-resolved ones, or the built-ins. */
+/** The submit and in-flight labels, both always resolved by the server (`resolveAuthLabels`). */
 const credentialLabels = (props: AuthFormIslandProps) => ({
-  submitLabel: props.submitLabel ?? authSubmitLabel(props.method),
-  pendingLabel: props.pendingLabel ?? authPendingLabel(props.method),
+  submitLabel: props.submitLabel ?? '',
+  pendingLabel: props.pendingLabel ?? '',
 })
 
 /** What a credential form's state drives its submit with. */
@@ -134,7 +131,7 @@ const credentialStateInput = (
 
 function CredentialAuthForm(props: AuthFormIslandProps) {
   const { method, className, initialValues } = props
-  const fields = credentialFields(props)
+  const [fields, onInput] = useClaimedDomainFields(credentialFields(props), props.claimed)
   const { submitLabel, pendingLabel } = credentialLabels(props)
 
   const { fieldErrors, summaryErrors, state, handleBlur, handleSubmit } = useAuthFormState(
@@ -153,6 +150,7 @@ function CredentialAuthForm(props: AuthFormIslandProps) {
   return (
     <form
       onSubmit={handleSubmit}
+      onInput={onInput}
       className={resolveClasses(computeFormLayoutClasses(), className)}
       id={props.id}
       data-testid={props['data-testid']}

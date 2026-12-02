@@ -19,7 +19,10 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { encodeQrMatrix } from '@/domain/models/app/links/qr-code-service'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
@@ -29,7 +32,8 @@ import { AuthFieldRow } from './auth-form-fields'
 /**
  * The screens' own words in the page language, resolved server-side
  * (`twoFactor.*` in the UI catalogue, an author `sovrium.twoFactor.*` winning);
- * only the strings that differ from the English below are sent.
+ * only the strings that differ from the English below are sent, and those the
+ * server always sends (`auth-form-extras.ts`) have no English copy here.
  */
 export type EnrolmentStrings = Readonly<Record<string, string>> | undefined
 
@@ -43,8 +47,6 @@ const ENGLISH: Readonly<Record<string, string>> = {
   'twoFactor.keyHint': 'Or enter this key:',
   'twoFactor.code': 'Verification code',
   'twoFactor.verify': 'Verify',
-  'twoFactor.recoveryCodes': 'Recovery codes',
-  'twoFactor.codesSaved': 'I have saved these codes',
   'twoFactor.done': 'Done',
 }
 
@@ -59,6 +61,9 @@ const codeField = (strings: EnrolmentStrings) =>
     label: say(strings, 'twoFactor.code'),
     required: true,
     inputType: 'text',
+    // The device offers the code it just received, on a numeric keypad.
+    autoComplete: 'one-time-code',
+    inputMode: 'numeric',
   }) as const
 const BUTTON_CLASSES = `${computeButtonDefaultClasses()} w-full`
 const noop = (): void => undefined
@@ -180,7 +185,13 @@ export function ScanStep({
       <p>{say(strings, 'twoFactor.scanHint')}</p>
       <p>
         {say(strings, 'twoFactor.keyHint')}{' '}
-        <code data-testid="totp-secret">{secretOf(totpURI)}</code>
+        {/* A key of 32 characters breaks anywhere, so a 320 px screen never scrolls sideways. */}
+        <code
+          data-testid="totp-secret"
+          className="block break-all"
+        >
+          {secretOf(totpURI)}
+        </code>
       </p>
       <AuthFieldRow
         field={field}
@@ -193,6 +204,7 @@ export function ScanStep({
       />
       {error === undefined ? undefined : <div role="alert">{error}</div>}
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         data-component-type="button"
         {...pendingControlProps(pending)}
@@ -243,6 +255,7 @@ export function RecoveryCodesStep({
         {say(strings, 'twoFactor.codesSaved')}
       </label>
       <button
+        {...buttonSlotAttributes()}
         type="button"
         data-component-type="button"
         disabled={!saved}

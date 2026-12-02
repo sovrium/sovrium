@@ -51,25 +51,19 @@
 import { Cron, DateTime, Effect, Result } from 'effect'
 import { agentScheduleResponseSchema } from '@/domain/models/api/agents/agents'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { resolveAgentLimits } from '@/domain/models/app/agents/agent-gate-validation'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
-import {
-  isTokenBudgetExhausted,
-  releaseConcurrencySlot,
-} from '@/infrastructure/ai/agents/agent-limits'
+import { releaseConcurrencySlot } from '@/infrastructure/ai/agents/agent-limits'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { checkTriggerPermission } from '@/presentation/api/agents/agent-trigger-guard'
+import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { agentNotFound, findAgent } from '@/presentation/api/runtime/agent-lookup'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
-import {
-  chargeRun,
-  checkExecutionGates,
-  checkLimitGates,
-  tokenBudgetExhausted,
-} from './agent-execution-gates'
+import { chargeRun, checkExecutionGates, checkLimitGates } from './agent-execution-gates'
 import { scheduledAgentTask } from './agent-schedule-runner'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
+import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context, Hono } from 'hono'
@@ -138,9 +132,9 @@ const handleGetSchedule = (app: App | undefined) => (c: Context) =>
 
 /**
  * Run the manual trigger while a concurrency slot is held, mirroring
- * `executeWithinSlot` on the execute path — including the post-call
- * daily-token gate, so `maxTokensPerDay` can actually be reached through this
- * route.
+ * `executeWithinSlot` on the execute path. Each model call of the run is
+ * admitted by the agent's daily budget before the model is asked; a call it
+ * refuses ends the run with the budget's answer.
  */
 const triggerWithinSlot = (
   c: Context,
@@ -149,13 +143,12 @@ const triggerWithinSlot = (
 ) =>
   Effect.gen(function* () {
     const { taskPrompt, app } = run
-    const outcome = yield* scheduledAgentTask(agent, taskPrompt, app)
+    // A member starting the run by hand spends her own allowance.
+    const chargeMember = yield* memberTurnCharge(agent, getSessionContext(c)?.userId)
+    const outcome = yield* scheduledAgentTask(agent, taskPrompt, app, chargeMember)
     // The gates only asked; a run whose actions charged nothing is charged once.
     if (outcome.actionsCharged === 0) chargeRun(agent)
-    const limits = resolveAgentLimits(agent.limits)
-    if (isTokenBudgetExhausted(agent.name, limits.maxTokensPerDay)) {
-      return tokenBudgetExhausted(c, agent.name)
-    }
+    if (outcome.kind === 'refused') return agentCallRefusalResponse(c, outcome.refused)
     if (outcome.kind === 'pending_approval') {
       return answerPendingApproval(c, outcome.approvalId, agent.name)
     }
@@ -188,6 +181,10 @@ const triggerProgram = (c: Context, app: App | undefined) =>
     // after it (`chargeRun`) — so a run's first action is never counted twice.
     const gateResponse = checkExecutionGates(c, agent, { record: false })
     if (gateResponse) return gateResponse
+
+    // A member past her allowance (`limits.perMember`) → 429 before the provider is called.
+    const overAllowance = yield* agentAllowanceRefusal(c, app ?? {}, agent)
+    if (overAllowance) return overAllowance
 
     // Operational budget → 202 `queued` (SCHEDULE-011). Claims a concurrency
     // slot when it lets the run through.

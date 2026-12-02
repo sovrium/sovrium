@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
 import {
   cascadeSoftDelete,
   cascadeSetNull,
@@ -20,9 +21,13 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * App schema slice consumed by the delete pipeline. Only the fields needed
- * for cascade / set-null / restrict checks are surfaced.
+ * for cascade / set-null / restrict checks are surfaced, and the app's `name`,
+ * which keys the delete of a removed record's AI-field statuses.
  */
 export type DeleteAppSchema = {
+  readonly name: string
+  /** The forms booking into a table: their submission goes with a row deleted for good. */
+  readonly forms?: Parameters<typeof formsBookingInto>[0]
   readonly tables?: ReadonlyArray<{
     readonly name: string
     readonly fields: ReadonlyArray<{
@@ -56,7 +61,7 @@ type DeleteTransactionConfig = TransactionOn & {
   readonly session: Readonly<Session>
   readonly tableName: string
   readonly recordId: string
-  readonly app: DeleteAppSchema | undefined
+  readonly app: DeleteAppSchema
 }
 
 /** A delete that removed nothing: the row was missing, or already in the trash. */
@@ -82,7 +87,7 @@ export async function runDeleteTransaction(
 ): Promise<DeleteTransactionOutcome> {
   const { tx, dialect, session, tableName, recordId, app } = config
 
-  if (app && (await checkRestrictConstraint({ tx, dialect }, tableName, recordId, app))) {
+  if (await checkRestrictConstraint({ tx, dialect }, tableName, recordId, app)) {
     return { ...NOTHING_REMOVED, restrictViolation: true }
   }
 
@@ -95,7 +100,10 @@ export async function runDeleteTransaction(
       : [{ tableName, event: 'delete', recordId, previous: recordBeforeData }]
 
   if (!hasSoftDelete) {
-    const success = await executeHardDelete({ tx, dialect }, tableName, recordId)
+    const success = await executeHardDelete({ tx, dialect }, tableName, recordId, {
+      appId: app.name,
+      erasedForms: formsBookingInto(app.forms, tableName),
+    })
     return {
       success,
       recordBeforeData: undefined,

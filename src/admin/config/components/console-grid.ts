@@ -77,6 +77,9 @@ export const consoleGrid: TemplateEncoded = {
   props: {
     id: '$id',
     'aria-label': '$ariaLabel',
+    // An empty list says so in its own message; the pager strip under it would
+    // hold nothing, so it is not drawn until there is a row to count.
+    className: '[&_[data-slot=data-table-pagination][data-row-total="0"]]:hidden',
   },
   dataSource: '$dataSource',
   columns: '$columns',

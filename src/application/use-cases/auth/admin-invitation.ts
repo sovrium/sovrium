@@ -12,6 +12,7 @@ import {
   Invitations,
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
+import { emailDomainAllowed } from '@/domain/models/app/auth/allowed-email-domains-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
   buildInvitationLink,
@@ -57,6 +58,21 @@ const linkPagesOf = (
   services: InvitationServices
 ): readonly InvitationLinkPage[] => [...(app.pages ?? []), ...(services.linkPages ?? [])]
 
+/** The invitation mail of an issued invitation: to its invitee, with its link. */
+export const invitationMailOf = (
+  params: Pick<AdminInvitationInput, 'app' | 'baseURL' | 'inviterName'>,
+  services: InvitationServices,
+  issued: {
+    readonly user: { readonly email: string; readonly name: string }
+    readonly token: string
+  }
+): Parameters<InvitationMailer['invitation']>[0] => ({
+  email: issued.user.email,
+  name: issued.user.name,
+  url: buildAcceptInvitationUrl(params.baseURL, issued.token, linkPagesOf(params.app, services)),
+  inviterName: params.inviterName,
+})
+
 /** What issuing an admin invitation is handed, besides the {@link Invitations} services. */
 export interface AdminInvitationInput {
   readonly authConfig: Auth | undefined
@@ -77,6 +93,18 @@ export interface AdminInvitationInput {
    * invitations existed.
    */
   readonly inviterRole?: string | undefined
+  /**
+   * Whether a scoped inviter's grants are copied onto the invitee when the
+   * invitation is issued (the default). An invite link's invitation turns it
+   * off: its creator's grants pass on at acceptance, read then.
+   */
+  readonly inheritScopeAtIssue?: boolean | undefined
+  /**
+   * Whether the invitation is mailed here (the default). An invite link's
+   * invitation turns it off and mails it itself, with {@link invitationMailOf},
+   * once its writes are done.
+   */
+  readonly sendsMail?: boolean | undefined
   /** How long the link lives, overriding `auth.invitationTokenExpiry` (an automation step's `expiresIn`). */
   readonly expiresInMs?: number | undefined
   /**
@@ -93,6 +121,22 @@ export interface AdminInvitationInput {
 }
 
 /**
+ * The invitation's input as `validateInviteInput` reads it, refused as invalid
+ * input when its address is outside `allowedEmailDomains`: such an address could
+ * never sign in, so no invitation is made for it.
+ */
+const validatedInvite = (params: AdminInvitationInput) => {
+  const validation = validateInviteInput(params.body, params.app)
+  if ('status' in validation || emailDomainAllowed(params.authConfig, params.body.email)) {
+    return validation
+  }
+  return {
+    status: 'invalid-input',
+    message: "This address's domain is not among the app's allowed email domains.",
+  } satisfies InviteUserResult
+}
+
+/**
  * Issue an admin invitation: create or reuse the user, generate and store a
  * single-use token, and send the invitation email.
  *
@@ -103,7 +147,7 @@ export interface AdminInvitationInput {
 export const issueAdminInvitation = Effect.fn('auth.invite-user')(function* (
   params: AdminInvitationInput
 ): Effect.fn.Return<InviteUserResult, InvitationServiceError, Invitations> {
-  const validation = validateInviteInput(params.body, params.app)
+  const validation = validatedInvite(params)
   if ('status' in validation) {
     return validation
   }
@@ -116,7 +160,7 @@ export const issueAdminInvitation = Effect.fn('auth.invite-user')(function* (
   if ('status' in findOrCreate) {
     return findOrCreate
   }
-  const { user, existed } = findOrCreate
+  const { user, existed, provisioned } = findOrCreate
 
   // A scoped inviter passes their tenant on; an admin-equivalent one has none to
   // pass. Gating on `isAdminEquivalent` keeps the long-standing admin-issued
@@ -124,6 +168,7 @@ export const issueAdminInvitation = Effect.fn('auth.invite-user')(function* (
   // it still does not.
   const { inviterId, inviterRole } = params
   if (
+    params.inheritScopeAtIssue !== false &&
     inviterId !== undefined &&
     inviterRole !== undefined &&
     !isAdminEquivalent(inviterRole, params.app)
@@ -137,7 +182,7 @@ export const issueAdminInvitation = Effect.fn('auth.invite-user')(function* (
     )
   }
 
-  const token = yield* mintInvitationToken(params, user.id).pipe(
+  const token = yield* mintInvitationToken(params, user.id, provisioned).pipe(
     Effect.provideService(InvitationIssuer, issuing)
   )
   if (token === undefined) {
@@ -149,14 +194,10 @@ export const issueAdminInvitation = Effect.fn('auth.invite-user')(function* (
 
   // The email handler swallows its own errors. Awaited so that test fixtures
   // observing mailpit don't race the response.
-  yield* invitationCall('send the invitation', () =>
-    params.emailHandlers.invitation({
-      email: user.email,
-      name: user.name,
-      url: buildAcceptInvitationUrl(params.baseURL, token, linkPagesOf(params.app, services)),
-      inviterName: params.inviterName,
-    })
-  )
+  if (params.sendsMail !== false) {
+    const mail = invitationMailOf(params, services, { user, token })
+    yield* invitationCall('send the invitation', () => params.emailHandlers.invitation(mail))
+  }
 
   return { status: 'invited', user, token, existed } satisfies InviteUserResult
 })

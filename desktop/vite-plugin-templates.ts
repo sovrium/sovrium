@@ -9,7 +9,7 @@
  * Bundle the engine's template catalogue into the shell's first-run gallery.
  *
  * `src/templates/catalog.json` in the repository is the engine's own
- * description of the 19 templates it ships embedded. The gallery must show
+ * description of the templates it ships embedded. The gallery must show
  * exactly those, so the catalogue is a build INPUT rather than a copy: a
  * hand-maintained second list would drift the moment a template is added, and
  * the symptom would be a gallery entry whose `sovrium init --template <slug>`
@@ -53,6 +53,13 @@ interface CatalogEntry {
   readonly description: string
   readonly category: string
   readonly topics: readonly string[]
+  readonly headless?: boolean
+  /** The skeleton the template is generated from; absent on the hand-written starter. */
+  readonly archetype?: 'tables-base' | 'automations' | 'forms' | 'none'
+  /** The `sovrium import` tools whose data the template is made to receive. */
+  readonly importFrom?: readonly string[]
+  /** Retired template names that now resolve to this one. */
+  readonly replaces?: readonly string[]
 }
 
 const catalogPath = (): string => {

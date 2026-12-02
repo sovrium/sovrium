@@ -13,9 +13,8 @@
  * alone, via the TypeScript AST. A registration moved to a sibling module
  * would become invisible to the drift gate and report as missing.
  *
- * The implementations live in the sibling `helper-*.ts` modules so this file
- * can stay a table you can read top-to-bottom and compare against the declared
- * surface in `src/domain/models/app/automations/template.ts`.
+ * The implementations live in the sibling `helper-*.ts` modules so this file can stay a table
+ * you can read top-to-bottom and compare against `src/domain/models/app/automations/template.ts`.
  *
  * ALIASES ARE DELIBERATE
  * ----------------------
@@ -421,6 +420,7 @@ const registerDocumentHelpers = (hbs: Hbs): void => {
   hbs.registerHelper('image', documents.imageHelper)
   hbs.registerHelper('qrcode', documents.qrcodeHelper)
   hbs.registerHelper('t', documents.translateHelper)
+  hbs.registerHelper('formQuestion', documents.formQuestionHelper)
 }
 
 const registerCoercionHelpers = (hbs: Hbs): void => {

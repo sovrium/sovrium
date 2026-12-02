@@ -1,0 +1,353 @@
+title: 'Ferrybox'
+tagline: |
+  A courier's support desk: each request routed by its filters, its parcels written by a workflow it calls, every run kept.
+intro: |
+  Ferrybox: a small parcel courier answering its customers' support requests. Each request the
+  help form sends to a webhook is looked up against the customer's entry, then takes exactly one
+  route: urgent for a high priority or a Business customer, standard for a delivery or billing
+  question, and a fallback for whatever no filter caught, which someone sorts by hand. Its
+  parcels are written by a workflow it calls; the carrier's tracking feed moves them along; the
+  team chases one with the depot system or asks the carrier to redeliver; and the depot
+  dispatcher checks the ferry crossings before the vans leave. Behind a sign-in, an admin reads
+  the workflows and every run they made.
+audience: >-
+  A small support team that routes its incoming work automatically: the agents who answer the
+  requests and chase the parcels, the depot dispatcher who moves them, and the admin who owns the
+  workflows, reads their runs and brings the old ones across.
+glance:
+  - '**Tables** (7): requests, customers, parcels, follow-ups, failures, exports, disruptions'
+  - |-
+    **Pages** (18): overview (`/`), workflows (`/workflows`, admin), run history (`/runs`, admin),
+    exports (`/exports`, admin), assistant (`/assistant`), requests (`/requests`), requests by
+    route (`/requests/by-route`), follow-ups (`/follow-ups`), customers (`/customers`), failures
+    (`/failures`), parcels (`/parcels`), disruptions (`/disruptions`), account
+    (`/account`), sign-in, the sign-in code (`/two-step`), join, forgot your password, choose a
+    password
+  - |-
+    **Automations** (11), in three folders: `support/` route-request (webhook and by hand, a
+    router with a fallback route, a commit, a called workflow), write-parcels (called), complete-request
+    (a request typed in), suggest-category (AI), urgent-to-chat (schedule, signed, off until set
+    up); `parcels/` watch-carrier (XML feed, new events only), chase-parcel, redeliver-parcel,
+    check-disruptions (web search); `housekeeping/` export-requests (CSV, confidential),
+    log-failure (failure handler)
+  - '**Connections** (3): the Calais and Dover depot systems (API keys), the carrier (OAuth 2.0)'
+  - '**Agent** (1): support-assistant, on the Assistant page'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Every way a workflow starts here
+    body: |
+      - **A webhook**: route-request (each request the help form sends, bearer
+        `REQUESTS_WEBHOOK_TOKEN`; the body must be JSON, anything else is answered 500). A body
+        with no reference, email or subject is answered 200 with `"status":"skipped"` and writes
+        nothing, so a help form should read that status, not the 200 alone.
+      - **A schedule**: watch-carrier (every 15 minutes), export-requests (Fridays at 17:00),
+        urgent-to-chat (working hours, switched off until set up).
+      - **A change in a table**: complete-request (a request typed in or imported),
+        suggest-category (a request filed under Other) and redeliver-parcel (a parcel whose
+        Redelivery wanted is ticked, which Ask the carrier to redeliver does).
+      - **Another workflow**: write-parcels (called by route-request), log-failure (any run that
+        failed after its last attempt).
+      - **A person**: route-request by hand (`POST /api/automations/route-request/trigger`, an
+        admin), export-requests now (the Exports page, an admin), chase-parcel (the action on
+        a parcel, a member), check-disruptions (the buttons on Disruptions, the depot
+        dispatcher). A manual workflow admits the one role it names, and an admin, and writes
+        as the person who started it; a workflow started by a change in a table writes as the
+        app, which is why redeliver-parcel alone writes a parcel's redelivery fields.
+  - heading: Reaching the depots
+    body: |
+      chase-parcel asks the depot that holds a parcel where it is: the Calais depot through the
+      `depot-api` connection (`DEPOT_API_URL`, `DEPOT_API_KEY`), the Dover depot through
+      `depot-dover` (`DOVER_DEPOT_API_URL`, `DOVER_DEPOT_API_KEY`). The run reads the parcel's
+      Depot and branches to that depot's connection: a connection is chosen per run by a branch
+      over the connections the app declares, never by a name built at run time. A depot system
+      sits on the depot's own network, at
+      a private address the outbound guard refuses by default: list its host and port in
+      `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`, such as `10.0.4.12:8080`, and the app, running where
+      you put it, reaches it with no agent in between.
+  - heading: Connecting the carrier
+    body: |
+      redeliver-parcel calls the carrier's API through the `carrier` connection, OAuth 2.0 on a
+      client of your own (`CARRIER_CLIENT_ID`, `CARRIER_CLIENT_SECRET`, and `CARRIER_API_URL`;
+      replace the authorize and token addresses in `config/connections/carrier.yaml` with the
+      carrier's). An admin connects it once from the operator console's Connections page
+      (`/_admin/connections`), or asks for a one-use link someone at the carrier opens to
+      authorise it: `POST /api/connections/carrier/credential-requests` with
+      `{"expiresIn":"48h"}`, as an admin, answers the link.
+  - heading: Accounts, two-step sign-in and API keys
+    body: |
+      Everyone, whatever her role, turns two-step sign-in on and creates her own API keys (for
+      an AI client over MCP, a script) on her **Account** page (`/account`), linked at the foot
+      of the sidebar. The depot dispatcher must turn two-step sign-in on before she reads
+      anything. Turning it on revokes the keys the account already had, so create keys after.
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://support.example.com`. Join and password links are minted from it.
+      - **Try a change before it goes live**: `sovrium preview` runs the edited config beside the
+        live app; `sovrium deploy --from-preview <id>` ships that exact preview.
+      - **An earlier version of a workflow**: every configuration the server started on is kept
+        under `.sovrium/history`; `sovrium history diff` compares two and
+        `sovrium history restore` puts one back.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and the
+        uploads to one archive; `sovrium restore <file>` puts it back.
+      - **Another starting point**: `sovrium templates` lists the other templates.
+  - heading: What leaves the server
+    body: |
+      Every outside address is a placeholder until you set it, and each workflow that needs one
+      stops at its first step, saying what to set, until you do: the depot system
+      (`DEPOT_API_URL`, `DEPOT_API_KEY`), the carrier (`CARRIER_FEED_URL`, `CARRIER_API_URL`,
+      `CARRIER_CLIENT_ID`, `CARRIER_CLIENT_SECRET`), the team chat (`CHAT_WEBHOOK_URL`,
+      `CHAT_SIGNING_SECRET`), the search service (`SOVRIUM_SEARCH_URL`), your mail server
+      (`SMTP_*`) and the AI provider (`AI_PROVIDER`). To give the app one fixed outbound address
+      that outside systems can allow, send it through a proxy with `SOVRIUM_EGRESS_PROXY`, and
+      limit the hosts it may call with `SOVRIUM_EGRESS_ALLOW_HOSTS`.
+  - heading: Letting the assistant use another tool
+    body: |
+      support-assistant names one outside MCP server, `carrier`, in `mcp.servers` in
+      `config/agents/support-assistant.yaml`: the carrier's own, to say where a parcel is right
+      now. Servers are the operator's to declare, never the config's: set `MCP_CLIENT_SERVERS`
+      (`carrier=https://mcp.carrier.example/mcp`) and its credential in `MCP_AUTH_TYPE_CARRIER`
+      and `MCP_AUTH_TOKEN_CARRIER`. Until then the assistant starts without the carrier's tools,
+      the start and `sovrium validate` warn, and the Assistant page lists the carrier as Not
+      declared yet.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-automations` for any change to a workflow. A
+  workflow is one file under `config/automations/`: a trigger, then its steps in the order they
+  run; a router is a `path` step, an iterator a `loop` step, a called workflow an
+  `automation-call` trigger. A table it reads or writes is a file under `config/tables/`, with a
+  page of its own under `config/pages/`.
+whatsInside: |
+  An open alternative to Make (make.com) for a small team: the workflows run inside your own
+  app, the tables they read and write live in your own database, and every run is kept there
+  too, for as long as you choose.
+
+  - **Workflows** (`/workflows`, admin): each workflow, its trigger and whether it is on, and
+    under What each workflow needs the variables each one needs to reach an outside service. One
+    you import arrives switched off, with a To set list of what it still needs.
+  - **Run history** (`/runs`, admin): every run of every workflow, how it ended, how many of its
+    steps ran, and a failed run's error, with a search box. A row opens the run step by step,
+    with the route the router took.
+  - **Exports** (`/exports`, admin): the open requests as a CSV file, every Friday or on demand.
+    The workflow that writes it is confidential: its runs keep no address.
+  - **Assistant**: ask the support assistant about the requests, the parcels and the customers.
+  - **Requests**: a grid with search, a status facet, filters, CSV export and import, views for
+    the urgent requests, the fallback ones and all of them grouped by route, and a drawer per
+    request with its check digit and, for one filed under Other, the AI's suggested category.
+  - **Requests by route**: one column per route, so the router's work reads at a glance; drag a
+    card to re-route a request by hand.
+  - **Follow-ups**: the three checks of each urgent request, a day apart, due first.
+  - **Customers**: the keyed table the workflows read before they route and write after.
+  - **Failures**: each run that failed after its last attempt, by the workflow's name, until
+    someone marks it resolved.
+  - **Parcels**: one row per parcel, moved along by the carrier's feed; open one to chase it
+    with the depot or ask the carrier to redeliver.
+  - **Disruptions**: the crossings checked against the day's traffic news, with their source.
+  - Sign-up closed to strangers: an admin adds each account, and a colleague with the company's
+    address joins on her own. Three roles: admin, member, and the depot dispatcher, who must
+    use two-step sign-in.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates three accounts, fifteen requests, fifteen customers,
+  eighteen parcels, twelve follow-ups, two failures and two crossing checks, dated relative to
+  today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  REQUESTS_WEBHOOK_TOKEN=choose-a-token sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. Send an urgent request with two parcels to the webhook, as the help form would (the body
+     must be JSON: anything else is answered 500):
+
+     ```bash
+     curl -X POST http://localhost:3000/api/automations/route-request/webhook \
+       -H 'Authorization: Bearer choose-a-token' -H 'Content-Type: application/json' \
+       -d '{"ref":"FB-2046","email":"you@example.com","name":"You","subject":"Both parcels lost","category":"Delivery","priority":5,"parcels":[{"tracking":"FBX204601","status":"Missing"},{"tracking":"FBX204602","status":"Missing"}]}'
+     ```
+
+     It answers after about five seconds: the urgent route waits that long before it emails
+     the support lead.
+  2. Send one the filters do not catch: `"category":"Other","priority":1`. It takes the fallback
+     route.
+  3. Sign in as **yan.moreau@ferrybox.example** (admin), with the password you chose. The
+     **Overview** counts one more urgent request and one more to sort by hand; **Requests by
+     route** shows each in its column, **Follow-ups** the urgent one's three checks,
+     **Parcels** the two parcels, **Customers** your address.
+  4. Open **Run history**: route-request's runs are at the top, beside the write-parcels run each
+     one called. Open one to read the route it took and each step's input and output.
+  5. Open **Exports** and press **Export open requests now**: a new export holds the CSV file.
+  6. Sign in as **chloe.durand@ferrybox.example** (member), drag a card to another route in
+     **Requests by route**, open a missing parcel and press **Chase with the depot**: reopen
+     it and Chase result reads "Not asked" until the depot is set up.
+  7. Sign in as **ines.garnier@ferrybox.example** (the depot dispatcher): she is sent to
+     her **Account** page and reads nothing else until she has turned two-step sign-in on with an
+     authenticator app. Then she sees the parcels and the crossings, presses **Check Calais**
+     on **Disruptions**, and sees nothing of the requests.
+env:
+  - name: 'REQUESTS_WEBHOOK_TOKEN'
+    section: 'The request webhook (required)'
+    description: |-
+      The bearer token the help form must send to /api/automations/route-request/webhook.
+      The app refuses to start without it. Generate one with: sovrium secret generate
+  - name: 'CARRIER_FEED_URL'
+    section: 'The carrier (optional)'
+    description: |-
+      The address of the carrier's XML tracking feed, which watch-carrier reads every fifteen
+      minutes. Unset, watch-carrier stops at its first step and reads nothing.
+    example: 'https://tracking.carrier.example/feed.xml'
+  - name: 'CARRIER_API_URL'
+    section: 'The carrier (optional)'
+    description: |-
+      The API root of the carrier, which redeliver-parcel calls through the carrier connection.
+    example: 'https://api.carrier.example/v1'
+  - name: 'CARRIER_CLIENT_ID'
+    section: 'The carrier (optional)'
+    description: |-
+      The id of your own OAuth client at the carrier. Register
+      <your address>/api/connections/carrier/callback as its redirect address, then connect the
+      carrier from the operator console's Connections page (/_admin/connections), or ask for a
+      one-use link the carrier's account manager opens: POST
+      /api/connections/carrier/credential-requests with {"expiresIn":"48h"}, as an admin.
+    example: 'your-carrier-client-id'
+  - name: 'CARRIER_CLIENT_SECRET'
+    section: 'The carrier (optional)'
+    description: 'The secret of that OAuth client.'
+    example: 'your-carrier-client-secret'
+  - name: 'DEPOT_API_URL'
+    section: 'The depot system (optional)'
+    description: |-
+      The API root of the depot system, which chase-parcel asks where a parcel is. A depot
+      system on the depot's own network has a private address the app refuses to call until
+      you list its host and port in SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'http://10.0.4.12:8080/api'
+  - name: 'DEPOT_API_KEY'
+    section: 'The depot system (optional)'
+    description: 'The key the depot system gave you, sent in the x-api-key header.'
+    example: 'your-depot-api-key'
+  - name: 'DOVER_DEPOT_API_URL'
+    section: 'The depot system (optional)'
+    description: 'The API root of the Dover depot system, asked by chase-parcel for a parcel held at Dover.'
+    example: 'http://10.0.5.12:8080/api'
+  - name: 'DOVER_DEPOT_API_KEY'
+    section: 'The depot system (optional)'
+    description: 'The key the Dover depot system gave you, sent in the x-api-key header.'
+    example: 'your-dover-depot-api-key'
+  - name: 'SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS'
+    section: 'The depot system (optional)'
+    description: |-
+      The private hosts the workflows may call, as host:port, comma-separated: the depot
+      system's, and a search service on the same network.
+    example: '10.0.4.12:8080'
+  - name: 'CHAT_WEBHOOK_URL'
+    section: 'The team chat (optional)'
+    description: |-
+      The incoming-message address urgent-to-chat posts the open urgent requests to. That
+      workflow ships switched off: set this and CHAT_SIGNING_SECRET, then change its enabled to
+      true.
+    example: 'https://chat.example.com/hooks/support'
+  - name: 'CHAT_SIGNING_SECRET'
+    section: 'The team chat (optional)'
+    description: |-
+      The secret urgent-to-chat signs each message with (an HMAC-SHA256 of its text, in the
+      X-Ferrybox-Signature header), which your chat checks. Generate one with: sovrium secret generate
+    example: 'your-chat-signing-secret'
+  - name: 'SOVRIUM_SEARCH_URL'
+    section: 'Crossing checks (optional)'
+    description: |-
+      Your own search service (a SearXNG address, for instance), which check-disruptions
+      searches the web with. Unset, a crossing check says what to set and searches nothing.
+    example: 'https://search.example.com'
+  - name: 'AI_PROVIDER'
+    section: 'AI (optional)'
+    description: |-
+      The AI provider: ollama for a model on your own machine, or openai, anthropic and the
+      others. Unset, the app runs without AI: no category is suggested, a crossing check keeps
+      the search result's own words, and the Assistant page says what to set.
+    example: 'ollama'
+  - name: 'AI_MODEL'
+    section: 'AI (optional)'
+    description: 'The model the AI steps ask.'
+    example: 'llama3.2'
+  - name: 'AI_API_KEY'
+    section: 'AI (optional)'
+    description: 'The key of a hosted AI provider; not needed for ollama.'
+    example: 'your-ai-api-key'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients over MCP (optional)'
+    description: |-
+      true opens the app's MCP server at /mcp, so an AI client lists the requests and runs
+      chase-parcel as the person whose API key it holds. Each person creates her key on her
+      Account page (/account).
+    example: 'true'
+  - name: 'MCP_CLIENT_SERVERS'
+    section: 'AI clients over MCP (optional)'
+    description: |-
+      The outside MCP servers the support assistant may use, as name=address. The assistant
+      names the carrier's: until it is declared here, the app starts, the assistant answers from
+      the records alone, and the Assistant page tells an admin what to set.
+    example: 'carrier=https://mcp.carrier.example/mcp'
+  - name: 'MCP_AUTH_TYPE_CARRIER'
+    section: 'AI clients over MCP (optional)'
+    description: 'How the carrier MCP server takes its credential: bearer.'
+    example: 'bearer'
+  - name: 'MCP_AUTH_TOKEN_CARRIER'
+    section: 'AI clients over MCP (optional)'
+    description: 'The token the carrier gave you for its MCP server.'
+    example: 'your-carrier-mcp-token'
+  - name: 'SSO_SAML_CERT'
+    section: 'Company sign-in (optional)'
+    description: |-
+      Your identity provider's SAML signing certificate (PEM). Set, the sign-in page draws Sign in
+      with your company account; replace the two addresses in config/auth.yaml with your provider's.
+    example: '-----BEGIN CERTIFICATE-----...'
+  - name: 'SSO_OIDC_CLIENT_ID'
+    section: 'Company sign-in (optional)'
+    description: |-
+      The client id of your OpenID Connect provider. Set with its secret, the sign-in page draws
+      Sign in with the staff directory; replace its issuer in config/auth.yaml with yours.
+    example: 'your-oidc-client-id'
+  - name: 'SSO_OIDC_CLIENT_SECRET'
+    section: 'Company sign-in (optional)'
+    description: 'The client secret of that OpenID Connect provider.'
+    example: 'your-oidc-client-secret'
+  - name: 'SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS'
+    section: 'Run history'
+    description: |-
+      How many days an ended run is kept, 90 when unset. 36500 keeps every run for as
+      long as the server lives.
+    example: '36500'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: "Without SMTP_HOST, the workflows' emails, and the join and password links, are logged instead of sent."
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, three accounts, fifteen requests, fifteen customers, eighteen parcels, twelve follow-ups, two failures and two crossing checks, dated relative to the day you seed'
+migrate:
+  tool: Make
+  fetch: 'make:<zone>/<teamId>'
+  tokenEnv: MAKE_TOKEN
+  steps:
+    - 'Create an API token with the `scenarios:read` scope in your profile, then `export MAKE_TOKEN=…`'
+    - '`sovrium import fetch make:<zone>/<teamId>` reads every scenario of the team into a snapshot; the zone is the host of your dashboard (`eu1`, `eu2`, `us1`, `us2`)'
+    - '`sovrium import .sovrium-imports/make-… --config app.yaml` shows what would change; then `sovrium import .sovrium-imports/make-… --config app.yaml --write --apply` writes the workflows'
+    - 'Or export one scenario with **Export blueprint** and run `sovrium import ./blueprint.json --config app.yaml --write --apply`'
+    - 'Each imported scenario lands disabled with a TODO list: set the connection variables it names, then switch it on (`enabled: true`) and restart'
+    - 'Starting fresh: `sovrium init <dir> --from make:<zone>/<teamId>` scaffolds this template without its demo and imports the team in one go'
+  notes: |
+    A router becomes a branch step where every matching route runs; switch it to first-match where
+    the order of the routes matters, as route-request does. The fallback route runs only when no
+    other route matched. An iterator becomes a loop and an array aggregator a step after it; a
+    text aggregator, an error handler such as Break, a code module and an app with no mapping
+    become TODOs. A blueprint file holds no schedule, so its trigger is a TODO; the fetched
+    snapshot carries it. A data store is not in a blueprint: the import names each one the
+    scenarios use, so export each as CSV and run `sovrium import ./store.csv --config app.yaml
+    --write --apply` to bring its records in. The Workflows page lists what each imported
+    workflow still needs.

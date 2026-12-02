@@ -233,6 +233,15 @@ export const BucketsSchema = Schema.Array(BucketSchema)
           return `Duplicate bucket names: ${duplicates.join(', ')}`
         }
 
+        // A public bucket serves every file to everyone by its key, so a
+        // download condition on it would never be judged.
+        const publicWithDownloadRule = buckets.find(
+          (b) => b.public === true && b.permissions?.fileRules?.download !== undefined
+        )
+        if (publicWithDownloadRule !== undefined) {
+          return `Bucket '${publicWithDownloadRule.name}' is public, so every file is served to everyone and its download condition would never apply. Remove public: true or the condition.`
+        }
+
         return undefined
       })
     ),

@@ -6,15 +6,13 @@
  */
 
 /**
- * `sovrium import` — planning a migration: the intermediate models through the
- * mappers, against the config they are written into. Everything here decides;
- * nothing writes. Every refusal a write could hit is made here, so a refused
- * run has written nothing.
+ * `sovrium import` — planning a migration: the intermediate models through the mappers,
+ * against the config they are written into. Everything here decides; nothing writes. Every
+ * refusal a write could hit is made here, so a refused run has written nothing.
  *
- * - **Name clashes are refused, never merged.** A table or automation the
- *   config already holds is refused with the name and `--prefix` — unless the
- *   config already holds exactly what the import would write, which is a
- *   re-run of the same import and changes nothing.
+ * - **Name clashes are refused, never merged.** A table or automation the config already
+ *   holds is refused with the name and `--prefix` — unless the config already holds exactly
+ *   what the import would write, which is a re-run of the same import and changes nothing.
  * - **The whole migrated app is decoded once** — the config with every new
  * entry in place — before anything is written ([internal ref] A14, bound 5).
  */
@@ -22,9 +20,14 @@
 import { refuse } from '@/cli/commands/app-prelude'
 import { indented } from '@/cli/commands/library/add-config'
 import { validateParsedConfig } from '@/cli/commands/validate'
+import { TABLE_IMPORT_TOOLS } from '@/domain/models/import/import-detection-service'
 import { withRowSecurity } from '@/domain/models/import/row-security-mapper-service'
 import { planSeedFiles, type SeedPlan } from '@/domain/models/import/seed-emission-service'
-import { planTables, type ConfigEntry } from '@/domain/models/import/table-mapper-service'
+import {
+  planTables,
+  type ConfigEntry,
+  type MappedTable,
+} from '@/domain/models/import/table-mapper-service'
 import { accessDomainsOf, accountSeedOf, planAccessPart } from './plan-access'
 import { flowPlanOf, withLibrary } from './plan-connections'
 import {
@@ -36,6 +39,7 @@ import {
 } from './plan-forms'
 import { listOf, partition, refuseClashes, withoutId } from './plan-merge'
 import { formRenamesOf, pageFormsOf, planPagePart, type MigratedPagesRun } from './plan-pages'
+import { starterPagesOf } from './plan-starter-pages'
 import type { SourceRead } from './sources'
 import type { BucketFileCopy } from '@/domain/models/import/accounts-buckets-mapper-service'
 import type { TableSourceTool } from '@/domain/models/import/field-type-mappings'
@@ -46,6 +50,7 @@ import type {
 } from '@/domain/models/import/flow/mapper-service'
 import type { ImportReport } from '@/domain/models/import/import-report'
 import type { ImportDomain, ImportSourceTool } from '@/domain/models/import/import-source'
+import type { StarterShell } from '@/domain/models/import/starter-page-service'
 
 /** The config entries an import adds, per root key. */
 export interface ConfigAdditions {
@@ -65,7 +70,15 @@ export interface MigrationPlan {
   readonly seed: SeedPlan | undefined
   readonly sections: Pick<
     ImportReport,
-    'tables' | 'data' | 'automations' | 'forms' | 'pages' | 'permissions' | 'auth' | 'buckets'
+    | 'tables'
+    | 'data'
+    | 'automations'
+    | 'forms'
+    | 'pages'
+    | 'permissions'
+    | 'auth'
+    | 'buckets'
+    | 'starterPages'
   >
   /** The files each imported bucket is seeded with. */
   readonly bucketFiles: readonly BucketFileCopy[]
@@ -90,21 +103,11 @@ export interface PlanInput {
   readonly existing?: (name: string) => ExistingConnection | undefined
   /** What the page converter gave, when the source is a page export. */
   readonly migratedPages?: MigratedPagesRun
+  /** Whether to write a starter page per imported table (`--pages`), and the shell it includes. */
+  readonly pages?: boolean
+  readonly pagesShell?: StarterShell
 }
 
-const TABLE_TOOLS = new Set<string>([
-  'airtable',
-  'notion',
-  'google-sheets',
-  'csv',
-  'xlsx',
-  'baserow',
-  'retool-database',
-  'supabase',
-  'webflow',
-  'zapier-tables',
-  'zite',
-])
 const FLOW_TOOLS = new Set<string>([
   'n8n',
   'make',
@@ -125,6 +128,8 @@ const maxTableId = (parsed: unknown): number =>
 /** What the table part adds; empty when the source holds no table. */
 interface TablePart {
   readonly add: readonly ConfigEntry[]
+  /** Every table the source maps, added or already held: each gets a starter page. */
+  readonly mapped: readonly MappedTable[]
   readonly seed: SeedPlan | undefined
   readonly tables: ImportReport['tables']
   readonly permissions: ImportReport['permissions']
@@ -134,6 +139,7 @@ interface TablePart {
 
 const NO_TABLES: TablePart = {
   add: [],
+  mapped: [],
   seed: undefined,
   tables: undefined,
   permissions: undefined,
@@ -157,11 +163,11 @@ const identityNotes = (seed: SeedPlan | undefined): ImportReport['unmapped'] =>
 /** Plan the tables and their records. */
 const planTablePart = (input: PlanInput, domains: readonly ImportDomain[]): TablePart => {
   const read = input.source.tables
-  if (read === undefined || !TABLE_TOOLS.has(input.tool)) return NO_TABLES
+  if (read === undefined || !TABLE_IMPORT_TOOLS.has(input.tool)) return NO_TABLES
   const accounts = (input.parsed as Json | undefined)?.['auth'] !== undefined
   // The base names the field-type table: a typed tool's untyped export (a Webflow
   // collection CSV) is read as a CSV, through the inferred types.
-  const tool = TABLE_TOOLS.has(read.base.tool) ? read.base.tool : input.tool
+  const tool = TABLE_IMPORT_TOOLS.has(read.base.tool) ? read.base.tool : input.tool
   const plan = withRowSecurity(
     planTables(read.base, {
       tool: tool as TableSourceTool,
@@ -186,6 +192,7 @@ const planTablePart = (input: PlanInput, domains: readonly ImportDomain[]): Tabl
   refuseClashes('table', split.clashes)
   return {
     add: split.add,
+    mapped: plan.tables,
     seed,
     tables: plan.section,
     permissions: plan.permissions,
@@ -194,7 +201,6 @@ const planTablePart = (input: PlanInput, domains: readonly ImportDomain[]): Tabl
   }
 }
 
-/** Plan the automations, their connections and env names. */
 /** What the automations part adds; empty when the source holds no flow. */
 interface FlowPart {
   readonly automations: readonly ConfigEntry[]
@@ -354,9 +360,10 @@ export const planMigration = async (given: PlanInput): Promise<MigrationPlan> =>
     withAdditions(input.parsed, others),
     formRenamesOf(input.migratedPages, formNames)
   )
-  const additions: ConfigAdditions = { ...others, pages: pages.pages }
+  const starter = starterPagesOf(input, tables.mapped, pages.pages)
+  const additions = starter.extend<ConfigAdditions>({ ...others, pages: pages.pages })
   const outcome = await validateParsedConfig(
-    withLibrary(withAdditions(input.parsed, additions), flows.library),
+    withLibrary(withAdditions(input.parsed, starter.resolve(additions)), flows.library),
     input.refSources
   )
   if (outcome.errors.length > 0) {
@@ -368,14 +375,14 @@ export const planMigration = async (given: PlanInput): Promise<MigrationPlan> =>
     domains,
     additions,
     seed: mergeSeeds(tables.seed, forms.seed),
-    sections: sectionsOf(tables, flows, forms, {
-      pages: pages.section,
-      access: access.sections,
-    }),
+    sections: {
+      ...sectionsOf(tables, flows, forms, { pages: pages.section, access: access.sections }),
+      ...starter.section,
+    },
     bucketFiles: access.bucketFiles,
     library: flows.library,
     connectionEnv: [...new Set(flows.connectionEnv)],
-    unmapped: [...tables.unmapped, ...flows.unmapped, ...forms.unmapped],
+    unmapped: [...tables.unmapped, ...flows.unmapped, ...forms.unmapped, ...starter.unmapped],
     todo: [...tables.todo, ...flows.todo, ...forms.todo],
   }
 }

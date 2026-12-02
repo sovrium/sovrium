@@ -6,7 +6,15 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { text, timestamp, integer, index, customType } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  text,
+  timestamp,
+  integer,
+  index,
+  customType,
+  primaryKey,
+} from 'drizzle-orm/pg-core'
 import { users } from '../../../auth/better-auth/schema'
 import { systemSchema } from './migration-audit'
 
@@ -56,6 +64,13 @@ export const fileStorageMetadata = systemSchema.table(
      * another one, or a person, wrote.
      */
     generatedBy: text('generated_by'),
+    /**
+     * The store the bytes were written to, as `store-identity.ts` names it
+     * (`local:<directory>`, `s3:<host>/<bucket>`, `bytea`), never a
+     * credential: a delete after a change of store is owed where the bytes
+     * are. NULL on a row written before it was recorded.
+     */
+    store: text('store'),
     tableName: text('table_name'),
     recordId: text('record_id'),
     fieldName: text('field_name'),
@@ -90,6 +105,59 @@ export const fileStorageBytea = systemSchema.table('file_storage_bytea', {
    */
   writeCount: integer('write_count').notNull().default(1),
 })
+
+/**
+ * Owed Object Deletes
+ *
+ * The keys whose catalog row a delete removed while their bytes, kept outside
+ * the database (local disk, an object store), are not confirmed gone. A key is
+ * written here in the SAME transaction that removes its row, cleared once the
+ * store confirms the delete (or finds nothing there), and retried by the
+ * erasure sweeps and at boot until then. Engine-internal: never exported,
+ * never shown, and deleted with the bytes it stands for.
+ */
+export const owedObjectDeletes = systemSchema.table(
+  'owed_object_deletes',
+  {
+    // The store that held the bytes: its provider and location (an object
+    // store's endpoint host and bucket, or a local directory), never a credential.
+    store: text('store').notNull(),
+    key: text('key').notNull(),
+    // Rewritten by every owe of the entry; a clear removes it only while it
+    // still holds the token the clearing attempt read or wrote.
+    token: text('token').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // The earliest time a retry may run the delete; NULL means now. Set for an
+    // upload whose answer timed out, whose request may still land: owing the
+    // key again keeps the later of the two times.
+    notBefore: timestamp('not_before', { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.store, table.key] })]
+)
+
+/**
+ * Replace Holds
+ *
+ * One row per replacing write in flight onto a stored file: it holds the key
+ * from before the bytes are sent until the write answers, so no create of the
+ * key lands under it. It names only the key, the writer's token, the store the
+ * bytes go to, the bucket of the write and whether its bytes were sent. A
+ * hold older than the claim bound is stale. Engine-internal: never read by a
+ * download, a listing, an export or a console page. A restore copies only
+ * the holds whose bytes were sent: each is the record of bytes at its key.
+ */
+export const replaceHolds = systemSchema.table(
+  'replace_holds',
+  {
+    token: text('token').primaryKey(),
+    key: text('key').notNull(),
+    store: text('store').notNull(),
+    bucket: text('bucket'),
+    sent: boolean('sent').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('replace_holds_key_idx').on(table.key)]
+)
 
 // Type inference
 export type FileStorageMetadataRow = typeof fileStorageMetadata.$inferSelect

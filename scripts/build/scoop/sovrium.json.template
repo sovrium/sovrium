@@ -9,7 +9,7 @@
       "hash": "sha256:{{SHA256_WINDOWS_X64}}"
     }
   },
-  "bin": "sovrium-windows-x64.exe",
+  "bin": [["sovrium-windows-x64.exe", "sovrium"]],
   "checkver": {
     "github": "https://github.com/sovrium/sovrium"
   },

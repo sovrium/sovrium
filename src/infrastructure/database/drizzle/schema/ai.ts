@@ -363,16 +363,20 @@ export const aiComputeStatus = systemSchema.table(
     tableName: text('table_name').notNull(),
     recordId: text('record_id').notNull(),
     fieldName: text('field_name').notNull(),
-    /** 'pending' | 'refined' | 'failed' | 'skipped' */
+    /** 'pending' | 'refined' | 'failed' | 'skipped' | 'proposed' (`proposal` holds its text) */
     status: text('status').notNull(),
     attempt: integer('attempt').notNull().default(0),
     error: text('error'),
+    proposal: text('proposal'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     primaryKey({
       columns: [table.appId, table.tableName, table.recordId, table.fieldName],
     }),
+    index('ai_compute_status_proposed_idx') // what a reviewed field's ceiling counts
+      .on(table.appId, table.tableName, table.fieldName, table.updatedAt)
+      .where(sql`status = 'proposed'`),
   ]
 )
 

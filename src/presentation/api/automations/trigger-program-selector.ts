@@ -15,6 +15,7 @@ import { runCronAutomationOnDemand } from '@/application/use-cases/automations/r
 import { runManualAutomation } from '@/application/use-cases/automations/run-manual-automation'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
+import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -34,17 +35,27 @@ export function selectTriggerProgram(input: {
   readonly userRole: string | undefined
   readonly body: unknown
   readonly userId: string | undefined
+  /** Told the run's id once its row lands. */
+  readonly onPersisted?: (runId: string) => void
+  /** Told once the run holds a slot and runs. */
+  readonly onAdmitted?: (runId: string) => void
+  /** A start a request the app sent to itself asked for (`selfCallOf`), on either program. */
+  readonly selfCall?: SelfCallInheritance
 }): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
   ExecuteAutomationRunRequirements | AutomationPauseRepository
 > {
-  const { name, app, userRole, body, userId } = input
+  const { name, app, userRole, body, userId, onPersisted, onAdmitted, selfCall } = input
   const shared = {
     name,
     app,
     userRole,
     ...(userId !== undefined ? { userId } : {}),
+    ...(onPersisted === undefined ? {} : { onPersisted }),
+    ...(onAdmitted === undefined ? {} : { onAdmitted }),
+    // The asking run is the relay of either start, whose depths and ledger it shares.
+    ...(selfCall === undefined ? {} : { selfCall }),
   }
   // A manual entry answers this endpoint; a "run now" of the schedule only
   // when the automation has a cron entry and no manual one.
@@ -58,5 +69,9 @@ export function selectTriggerProgram(input: {
         ...shared,
         triggerData: { body, type: 'cron', invokedOnDemand: true },
       })
-    : runManualAutomation({ ...shared, triggerData: { body }, byName: true })
+    : runManualAutomation({
+        ...shared,
+        triggerData: { body },
+        byName: true,
+      })
 }

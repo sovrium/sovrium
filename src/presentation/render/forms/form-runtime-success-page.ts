@@ -8,7 +8,7 @@
 /**
  * Inline JS source for the `successPage` answer of the standalone form
  * runtime, concatenated into the IIFE, whose `form`, `formName`, `onSuccess`,
- * `interpolate` and `applyReset` it reuses.
+ * `printedMessage`, `interpolate` and `applyReset` it reuses.
  *
  * The success block takes the form's place as a status message, and focus
  * moves to its title (`tabindex="-1"`: a script can focus it, Tab never stops
@@ -16,9 +16,12 @@
  * the first action is the next Tab stop. A success page with no title takes
  * the focus on the block itself.
  *
- * Each action is drawn as the app's `button`, with the classes the server
+ * The block takes the form's `ending` classes (`data-ending-class`). Each
+ * action is drawn as the app's `button`, with the classes the server
  * resolved into `config.actionClasses`: the first in the default variant, the
- * others in `outline`.
+ * others in `outline`. Its one link (`buttonLabel`, `buttonHref`) follows them,
+ * a link since it navigates, worded `form.successContinue` when it names no
+ * words; the server checked where it goes (`successPageLinkOf`).
  */
 export const FORM_RUNTIME_SUCCESS_PAGE_SCRIPT = `
   function renderSuccessPage(response) {
@@ -27,7 +30,7 @@ export const FORM_RUNTIME_SUCCESS_PAGE_SCRIPT = `
     var section = document.createElement('section')
     section.setAttribute('data-form-success', formName)
     section.setAttribute('role', 'status')
-    section.className = 'form-success-page'
+    section.className = 'form-success-page ' + (form.getAttribute('data-ending-class') || '')
     var focusTarget = section
     if (onSuccess.title) {
       var h = document.createElement('h2')
@@ -40,7 +43,8 @@ export const FORM_RUNTIME_SUCCESS_PAGE_SCRIPT = `
     }
     if (onSuccess.message) {
       var p = document.createElement('p')
-      p.textContent = interpolate(onSuccess.message, response)
+      // A quiz's grade comes printed by the server (\`printedMessage\`), which alone grades.
+      p.textContent = interpolate(printedMessage || onSuccess.message, response)
       section.appendChild(p)
     }
     if (Array.isArray(onSuccess.actions)) {
@@ -52,6 +56,7 @@ export const FORM_RUNTIME_SUCCESS_PAGE_SCRIPT = `
         btn.type = 'button'
         btn.className = looks[i ? 1 : 0] || ''
         btn.setAttribute('data-component-type', 'button')
+        btn.setAttribute('data-slot', 'button')
         btn.textContent = action.label
         btn.setAttribute('data-success-action', action.action)
         btn.addEventListener('click', function () {
@@ -60,13 +65,23 @@ export const FORM_RUNTIME_SUCCESS_PAGE_SCRIPT = `
             form.removeAttribute('hidden')
             applyReset(response, true)
           } else if (action.action === 'navigate') {
-            var target = interpolate(action.url || '/', response, true)
-            window.location.assign(target)
+            // The answers filled in, then held to the site its author wrote, as a redirect is.
+            var written = action.url || '/'
+            goTo(successAddress(written, interpolate(written, response, true)))
           }
         })
         actionsBar.appendChild(btn)
       })
       section.appendChild(actionsBar)
+    }
+    // Its one link (\`buttonLabel\`, \`buttonHref\`), its address checked on the server.
+    if (onSuccess.buttonLabel || onSuccess.buttonHref) {
+      var link = document.createElement('a')
+      link.href = onSuccess.buttonHref || '/'
+      link.className = (config.actionClasses || [])[Array.isArray(onSuccess.actions) ? 1 : 0] || ''
+      link.setAttribute('data-success-link', '')
+      link.textContent = onSuccess.buttonLabel || S['form.successContinue'] || 'Continue'
+      section.appendChild(link)
     }
     form.setAttribute('hidden', '')
     container.appendChild(section)

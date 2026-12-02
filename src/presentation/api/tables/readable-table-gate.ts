@@ -13,6 +13,7 @@ import {
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { holdsShareGrantOn } from './record-share-grant'
 import { guardForTable } from './row-level-guard'
 import { checkListReadGate } from './row-level-read-helpers'
 import type { App } from '@/domain/models/app'
@@ -46,6 +47,8 @@ export const refuseUnreadableTable =
   (app: App) =>
   async (c: Context, next: Next): Promise<Response | void> => {
     const { session, tableName, userRole, userGroups } = getTableContext(c)
+    // A live share's grant opens its one record's door (`record-share-gate.ts`).
+    if (holdsShareGrantOn(c, tableName)) return next()
     const table = app.tables?.find((candidate) => candidate.name === tableName)
     const caller = { userRole, userGroups }
     const guard = await runDomainPromise(c, guardForTable(session, caller, table, app))

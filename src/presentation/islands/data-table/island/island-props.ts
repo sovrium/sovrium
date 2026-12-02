@@ -5,10 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { GridStrings } from './grid-strings'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type { SharedFilterPublisherConfig } from '../../hooks/use-shared-filter-publisher'
 import type { InlineExpandConfig } from '../inline-expand/inline-expand-context'
+import type { GridStrings } from './grid-strings'
+import type { ViewState } from '@/domain/models/api/tables/view-state'
 import type { AutoSaveConfig } from '@/domain/models/app/pages/components/auto-save'
 import type {
   DataTableBulkAction,
@@ -43,16 +44,16 @@ export interface DataTableIslandProps {
     readonly view?: string
     /** The language its translatable fields read in, stamped by the server (`grid-record-language.ts`). */
     readonly lang?: string
+    /** The fields it draws, stamped by the server (`?fields=`). */
+    readonly readFields?: string
+    /** The other tables its rows show values of, stamped by the server (`page-data-reads.ts`). */
+    readonly reads?: readonly string[]
     readonly filter?: readonly DataFilter[]
     readonly sort?: readonly DataSort[]
     /** How many rows the grid shows in all: its page size and pager total stay under it. */
     readonly limit?: number
     /** The binding's page size: read when the grid's own `pagination` names none. */
     readonly pagination?: { readonly pageSize?: number }
-    /** Data refresh strategy (`'poll'` enables interval re-fetch). */
-    readonly refreshMode?: 'none' | 'poll' | 'realtime'
-    /** Poll interval in milliseconds (used when `refreshMode` is `'poll'`). */
-    readonly pollIntervalMs?: number
     /**
      * Cross-component shared-filter binding, DB-table case: `bindTo` references a sibling publisher whose value is merged
      * into the records request as the `sharedFilter.params` when both are present.
@@ -62,8 +63,8 @@ export interface DataTableIslandProps {
     /**
      * System read-endpoint binding:
      * feed the grid from a named read endpoint instead of a DB table. When
-     * present, DB-table-only features (record writes, realtime/SSE, CSV
-     * import) are gated OFF — sort / filter / search / pagination stay ON
+     * present, DB-table-only features (record writes, following the table,
+     * CSV import) are gated OFF — sort / filter / search / pagination stay ON
      * (read-only, endpoint/client-side).
      */
     readonly system?: DataTableSystemSource
@@ -125,7 +126,7 @@ export interface DataTableIslandProps {
    */
   readonly layout?: DataTableLayout
   /** `rows` draws each row as a two-line item below the `sm` breakpoint. */
-  readonly phoneLayout?: 'scroll' | 'rows'
+  readonly phoneLayout?: 'scroll' | 'rows' | 'rows-always'
   /** Where Group by, Hide fields and Row height sit (`toolbar`: one View menu above the grid). */
   readonly viewOptions?: 'bottom-bar' | 'toolbar'
   /**
@@ -136,6 +137,8 @@ export interface DataTableIslandProps {
    * TABLE, past the view's columns.
    */
   readonly isViewBound?: boolean
+  /** `false` when the reader may not take the table out in bulk: no Export selected. */
+  readonly canExport?: boolean
   /**
    * The author declared the grid `readOnly`: no create, no import, no add-row
    * line, no paste and no editor, for every reader. Presentation only.
@@ -143,6 +146,8 @@ export interface DataTableIslandProps {
   readonly readOnly?: boolean
   readonly searchSourceId?: string
   readonly tableFields?: readonly string[]
+  /** The bound table declares `readTracking`: a row's read state is drawn. Absent otherwise. */
+  readonly tracksReading?: true
   readonly fieldMeta?: FieldMetaMap
   /**
    * The bound table's declared `permissions` block, forwarded verbatim.
@@ -254,4 +259,23 @@ export interface DataTableIslandProps {
     | undefined
   /** The first page the server drew for this reader, as text, shown until the first read answers. */
   readonly drawn?: DrawnGridPage
+  /**
+   * The key of the first read the page data plan answers for this grid: the
+   * page's data block carries its answer, or the grid reads it in the page's
+   * one batch after load when the block left it out.
+   */
+  readonly plannedRead?: string
+  /**
+   * A signed-in reader's kept arrangement of this grid, reconciled by the server
+   * with the grid as configured now, and the key it is kept under. The grid
+   * starts from it and stores it again as she changes it. Absent for a visitor
+   * and on the operator console, whose grids keep their arrangement for the visit.
+   */
+  readonly viewState?: KeptGridArrangement
+}
+
+/** A grid's kept arrangement, as its island props carry it. */
+export interface KeptGridArrangement {
+  readonly key: string
+  readonly state: ViewState
 }

@@ -2,7 +2,7 @@
 
 > Collecting files through a form: the attachment field's upload options, which bucket they land in, and the metadata shape a submission carries.
 
-A form can collect resumes, invoices, photos and documents, and persist them to your own storage rather than a third-party service. An attachment field renders a file picker and an optional drop zone, validates type and size before uploading, shows progress and previews, and submits a canonical metadata object per file.
+An attachment field collects files into your own storage. It checks type and size before uploading, shows progress and previews, and submits one metadata object per file.
 
 ```yaml
 buckets:
@@ -23,34 +23,43 @@ forms:
         label: Resume
         required: true
         accept: 'application/pdf,.doc,.docx'
-        maxFileSize: 10485760
-        dropZone: true
+        maxFileSize: 10485760 # bytes per file
+        dropZone: true # a drag-and-drop area instead of a button
 ```
 
 ## Configuring an attachment field
 
-Upload behaviour is configured identically on both kinds: a standalone field whose `inputType` is `attachment`, or a table-bound field whose column is a single or multiple attachment. The four upload properties are shared, and they appear in the option tables of both field kinds.
+The same options work on a standalone field with `inputType: attachment` and on a field bound to an attachment column.
 
-| Property      | Restricts                                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `accept`      | The file dialog and the drop zone, by MIME type or extension; the server checks it again on submission and refuses a mismatch (400)   |
-| `maxFileSize` | Bytes per file; a larger file is refused with an inline error before uploading starts, and by the server (413) if it is posted anyway |
-| `maxFiles`    | How many files a multiple-file field accepts                                                                                          |
-| `dropZone`    | Whether a drag-and-drop area renders alongside the picker                                                                             |
+| Property      | Does                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------- |
+| `accept`      | Limits the picker and the drop zone by MIME type or extension                          |
+| `maxFileSize` | Bytes per file, inclusive                                                              |
+| `maxFiles`    | How many files a multiple-file field takes                                             |
+| `dropZone`    | Draws a drag-and-drop area in place of the picker button                               |
+| `pickerLabel` | The picker button's text, in place of "Choose file"; accepts a `$t:` key               |
+| `capture`     | Opens a phone's front (`user`) or rear (`environment`) camera instead of the file list |
 
-### Single or multiple
+A table-bound field is single or multiple as its column is. A single field submits one object or `null`; a multiple field submits an array.
 
-A single-file attachment submits one metadata object, or null when empty. A multiple-file attachment submits an array, or an empty one.
+:::details When a file is refused
 
-For a table-bound field the multiplicity is **inferred from the column type**, so it cannot disagree with what the table will accept. For a standalone field it follows the upload interface that `maxFiles` produces.
+- A type outside `accept` is refused on the page, and by the server with `400`. A file over `maxFileSize` is refused before upload, and by the server with `413`. Nothing of the submission is stored.
+- A file is checked as it arrives: one past the field's `maxFileSize`, or its bucket's cap, is refused at once with `413`, without waiting for the rest of it. A file is written to a temporary file while it arrives, never held in memory whole.
+- The type is judged by the file's content. An archive renamed `report.pdf` is refused by `application/pdf`.
+- `image/*` does not admit SVG, which can carry a script. Name `image/svg+xml` or `.svg` to accept it.
+- The bucket's own `maxFileSize` and `allowedMimeTypes` apply too, and so does `STORAGE_MAX_FILE_SIZE`.
+- A submission that would pass `STORAGE_MAX_TOTAL_SIZE` is refused with `507`.
+- A file posted under a name the form does not declare as a file field refuses the whole submission with `400`.
+- `capture` on a field that takes no file is refused at load.
+- A storage failure answers `500` (`upload_failed`) and logs the cause, naming the form.
+- A submission answered `504` writes nothing, files included. Only a cut that lands while the database is committing may keep it, so read before you send it again, or send it with the same idempotency key.
+
+:::
 
 ## Which bucket the files land in
 
-A form field names no bucket of its own. A table-bound field uploads into the bucket its attachment column declares. Otherwise the upload lands in the first bucket the app declares, and, when it declares none, in the built-in `system` bucket every app carries. There is no `default: true` flag.
-
-Only a field that takes a file uploads anything. A form with no attachment field stores no file at all, so an app that declares no bucket never writes a form's files into the `system` bucket unless one of its forms asks for a file.
-
-Per-field bucket overrides on a standalone field are reserved for a later release, so a form needing two destinations today binds its fields to columns that name them, or uses two forms.
+A table-bound field uploads into the bucket its column declares. Otherwise files land in the app's first bucket, or in the built-in `system` bucket when the app declares none. A field cannot name its own bucket; bind it to a column that does, or use two forms.
 
 ```yaml
 buckets:
@@ -73,34 +82,9 @@ forms:
         dropZone: true
 ```
 
-## What the field does for you
-
-| Behaviour            | Detail                                                                                                                                                                                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Type filter          | `accept` restricts both the dialog and the drop zone; a mismatch is an inline error                                                                                                                                                                 |
-| Size validation      | `maxFileSize` refuses an oversized file before any upload begins                                                                                                                                                                                    |
-| Server enforcement   | The submission endpoint checks every file again, so a file posted by hand cannot skip the page: a type outside `accept` is refused with 400 and a file above `maxFileSize` with 413, both naming the field, and nothing of the submission is stored |
-| Declared fields only | A file is taken only under a field the form declares that takes a file. A file under any other name, a text field's name included, refuses the whole submission with 400, one message that does not repeat the name, and nothing is stored          |
-| Total storage        | A set `STORAGE_MAX_TOTAL_SIZE` applies here as on the bucket's upload endpoint: a submission whose files would pass it is refused with 507 and nothing is stored. Unset, there is no total cap                                                      |
-| Bucket limits        | The bucket's own `maxFileSize` (or `STORAGE_MAX_FILE_SIZE`) and `allowedMimeTypes` apply to form uploads too, exactly as on the bucket's upload endpoint                                                                                            |
-| Progress             | A progress indicator shows while each file uploads                                                                                                                                                                                                  |
-| Preview              | An image renders a thumbnail after upload; anything else renders its name and size                                                                                                                                                                  |
-| Remove               | A selected file can be removed before submit, from the keyboard; the others are untouched                                                                                                                                                           |
-| Required enforcement | A required attachment field with no file blocks submission with an inline error; a recorded, dropped or picked file satisfies it, and removing the last file blocks the submission again                                                            |
-
-Validating before the upload rather than after is the part worth noticing: a visitor who picked the wrong file learns immediately instead of after waiting for twenty megabytes to travel.
-
-The server's check reads the file's **content** as well as its declared type. A file whose bytes open with `<` is markup, and is judged as HTML or SVG whatever it is called; both can carry a script. So `image/*` does **not** admit SVG: a field that wants SVG names `image/svg+xml` or `.svg` explicitly, and an HTML page renamed `photo.png` is refused by `image/*` and by `.png` alike. The page's picker applies the same rule the moment a file is picked, so an SVG chosen for an `image/*` field is refused with the field's message before anything is uploaded. The size limit is inclusive: a file of exactly `maxFileSize` bytes is accepted.
-
-A legacy spelling in `accept` names its registered type, on the page and on the server alike: `image/jpg` and `image/pjpeg` mean `image/jpeg` (which is how every browser reports a `.jpg`), just as `audio/x-m4a` means `audio/mp4`. The alias admits nothing else: a PNG is still refused by `image/jpg`.
-
-When storing a file fails on the server side, the visitor gets a generic `500` (`upload_failed`) and the cause is written to the server log, naming the form.
-
-A file a **signed-in** visitor submits is recorded as uploaded by her, so it is removed with her account when it is erased. A file sent anonymously names nobody.
-
 ## The metadata a submission carries
 
-Each attachment value is normalised to one canonical object: the same shape the bound table, the submit automation and the ledger payload all receive.
+Each file reaches the bound table, the submit automation and the submission as one object:
 
 ```typescript
 type FileMetadata = {
@@ -111,15 +95,19 @@ type FileMetadata = {
 }
 ```
 
-Where the content announces its type (markup, or the signature of a PNG, JPEG, GIF or WebP image), that **detected** type is what is stored, rather than the upload's own claim; otherwise the declared type is kept.
+For markup and common images, `mimeType` is the type detected from the content.
 
-### Exposing an existing column through a form
+:::details What changes for a column, its owner and the picker's words
 
-Referencing an attachment column from a form changes how that column is stored. A `single-attachment` column that no form uses holds the bare storage key of its file; once a form references it, the column holds the metadata object above, so on PostgreSQL it becomes a JSON column. The conversion runs on the next boot after the deploy that adds the form, even when nothing else in the tables changed. Each stored key becomes `{ "key": <key> }`, which reads back with its URL like any other file, and a row without a file (empty or null) stays without one. SQLite stores both shapes as text and needs no conversion.
+- A `single-attachment` column referenced by a form switches from a bare storage key to the object above. On PostgreSQL it becomes a JSON column on the next boot, and each stored key becomes `{ "key": <key> }`.
+- The picker's words follow the page language. Rename them under `sovrium.form.chooseFile`, `sovrium.form.chooseFiles`, `sovrium.form.noFile` and `sovrium.form.fileCount`.
+- A file a signed-in visitor sends is recorded as theirs and erased with their account.
+
+:::
 
 ## Recording audio in the browser
 
-Add `recordAudio` to an attachment field and the person filling in the form gets a **Record audio** button beside the file picker. They press Record audio, speak, press **Stop recording**, and the recording becomes a file on the field. It is uploaded to the field's bucket, shown as a removable chip, and submitted with the same `{ url, name, size, mimeType }` metadata as a picked file. The picker stays available, so a voice memo recorded on a phone (`.m4a`) can be uploaded instead.
+`recordAudio` adds a **Record audio** button beside the picker. The recording uploads like a picked file, as `audio/webm`, or `audio/mp4` where WebM is unavailable.
 
 ```yaml
 fields:
@@ -129,4 +117,11 @@ fields:
     recordAudio: { maxDurationSeconds: 1800 }
 ```
 
-`recordAudio.maxDurationSeconds` (1 to 7200, default 7200) stops the recording automatically. The file size is still limited by the field's or the bucket's `maxFileSize`. Browsers record `audio/webm` (Opus), or `audio/mp4` where WebM is unavailable. If microphone access is refused, the field says so and uploading still works. On a required field, a finished recording counts as the field's file: the form submits with it, and a one-question form moves on to the next question. The recorder does not transcribe. To put the text on the record, add a record-created automation with an `ai/transcribe` step followed by `record/update`.
+`maxDurationSeconds` (1 to 7200) stops the recording. The recorder does not transcribe: add a record-created automation with an `ai/transcribe` step, then `record/update`.
+
+:::details When recording fails
+
+- If microphone access is refused, the field says so and the picker still works.
+- The field's or the bucket's `maxFileSize` still limits the file.
+
+:::

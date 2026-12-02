@@ -1,9 +1,0 @@
-# The "Add deal" dialog, shared by Home and the Pipeline. It opens the add-deal
-# form (config/forms/add-deal.yaml); an optional field left empty (no owner
-# yet, no close date) is simply left out of the new record.
-type: dialog
-props:
-  id: add-deal-dialog
-  title: Add deal
-  description: The deal lands on the Pipeline in the stage you choose.
-formRef: add-deal

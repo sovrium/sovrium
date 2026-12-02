@@ -58,8 +58,12 @@ export const respondToInviteFailure = (
  */
 export const respondToAcceptFailure = (
   c: Context,
-  result: { readonly status: string; readonly message: string }
+  result: { readonly status: string; readonly message: string; readonly code?: string }
 ): Response => {
+  if (result.status === 'password-refused') {
+    // A breached password, or one that could not be checked: the engine's own code and sentence.
+    return c.json({ success: false, message: result.message, code: result.code }, 400)
+  }
   if (result.status === 'invalid-input') {
     return c.json({ success: false, message: result.message, code: 'BAD_REQUEST' }, 400)
   }

@@ -32,14 +32,16 @@
 //             retypes their OWN email (`matchValue: '$session.email'`, resolved
 //             client-side). On confirm it POSTs `{ confirm: true }`.
 //   PENDING → a system-source `table` over `GET /api/account/pending-erasure`
-//             with a per-row cancel that `refetch`es the grid back to empty.
+//             with a per-row cancel, after which the grid reads itself again
+//             and comes back empty.
 //
-// ─── WHY ERASE HAS NO `refetch` AND CANCEL DOES ────────────────────────────
+// ─── WHAT EACH WRITE LEAVES ON THE PAGE ────────────────────────────────────
 //
-// Scheduling an erasure REVOKES the session by design, so a refetch after it
-// would be an unauthenticated read — the status line is the whole feedback, and
-// that is deliberate rather than an omission. Cancelling revokes nothing, so its
-// refetch-to-empty is valid and is what clears the row.
+// Scheduling an erasure REVOKES the session by design, so nothing can be read
+// again after it — the status line is the whole feedback, and that is
+// deliberate rather than an omission. Cancelling revokes nothing: the engine
+// refreshes the queue after the row's own action, with no setting, and that is
+// what clears the row.
 //
 // ─── THE TWO CONFIRM DIALOGS CARRY DIFFERENT NAMES ON PURPOSE ──────────────
 //

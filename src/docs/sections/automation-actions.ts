@@ -23,25 +23,22 @@ import {
   DelayActionSchema,
   DigestActionSchema,
   FilterContinueActionSchema,
-  FlowStopActionSchema,
-  InstanceActionSchema,
-  LoopEachActionSchema,
-  PathBranchActionSchema,
   StateActionSchema,
 } from '@/domain/models/app/automations/actions'
 import automationActionsOverviewBody from '@/domain/models/app/automations/actions/actions-overview.docs.md' with { type: 'file' }
 import automationAppActionsBody from '@/domain/models/app/automations/actions/app-actions.docs.md' with { type: 'file' }
 import automationApprovalDelayBody from '@/domain/models/app/automations/actions/approval-delay-actions.docs.md' with { type: 'file' }
+import automationApprovalLocksBody from '@/domain/models/app/automations/actions/approval-locks.docs.md' with { type: 'file' }
 import automationBrowserActionsBody from '@/domain/models/app/automations/actions/browser-actions.docs.md' with { type: 'file' }
 import automationBrowserAgentBody from '@/domain/models/app/automations/actions/browser-agent.docs.md' with { type: 'file' }
 import automationCodeActionsBody from '@/domain/models/app/automations/actions/code-actions.docs.md' with { type: 'file' }
 import automationCryptoDigestBody from '@/domain/models/app/automations/actions/crypto-digest-actions.docs.md' with { type: 'file' }
 import automationDataActionsBody from '@/domain/models/app/automations/actions/data-state-actions.docs.md' with { type: 'file' }
+import automationDataTransformBody from '@/domain/models/app/automations/actions/data-transform-actions.docs.md' with { type: 'file' }
 import automationDateActionsBody from '@/domain/models/app/automations/actions/date-actions.docs.md' with { type: 'file' }
-import automationFlowControlBody from '@/domain/models/app/automations/actions/flow-control-actions.docs.md' with { type: 'file' }
-import automationInstanceActionsBody from '@/domain/models/app/automations/actions/instance-actions.docs.md' with { type: 'file' }
 import automationSubworkflowsBody from '@/domain/models/app/automations/actions/subworkflow-actions.docs.md' with { type: 'file' }
-import { ConditionGroupSchema } from '@/domain/models/app/automations/conditions'
+import { flowControlArticle } from './automation-actions-flow'
+import { instanceActionArticles } from './automation-actions-instance'
 import { defineArticle, defineSection } from './define'
 
 export const automationActions = defineSection({
@@ -129,6 +126,18 @@ export const automationActions = defineSection({
       ],
     }),
     defineArticle({
+      slug: 'automation-data-transforms',
+      title: 'Parsing & Joining Data',
+      description:
+        'Read XML and CSV into data, write XML, flatten lists, and join two lists on a key, with the limits that keep untrusted input safe.',
+      keywords: ['sovrium', 'parseXml', 'buildXml', 'parseCsv', 'splitOut', 'lineItems', 'merge'],
+      order: 5211,
+      sidebarLabel: 'Parsing & Joining',
+      body: automationDataTransformBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'automation-crypto-digest',
       title: 'Crypto & Digest Actions',
       description:
@@ -189,38 +198,7 @@ export const automationActions = defineSection({
       documents: [DateActionSchema],
       stories: ['US-AUTOMATIONS-ACTIONS-DATE'],
     }),
-    defineArticle({
-      slug: 'automation-flow-control',
-      title: 'Flow Control Actions',
-      description:
-        'Change the shape of a workflow — condition groups, path branching, loop iteration, and stopping a run early with flow/stop.',
-      keywords: [
-        'sovrium',
-        'automation flow control',
-        'condition group',
-        'comparison operators',
-        'path branch',
-        'first-match',
-        'loop each',
-        'maxIterations',
-        'flow stop',
-        'loop.item',
-      ],
-      order: 5220,
-      sidebarLabel: 'Flow Control',
-      body: automationFlowControlBody,
-      documents: [
-        ConditionGroupSchema,
-        PathBranchActionSchema,
-        LoopEachActionSchema,
-        FlowStopActionSchema,
-      ],
-      stories: [
-        'US-AUTOMATIONS-ACTIONS-FLOW',
-        'US-AUTOMATIONS-ACTIONS-LOOP',
-        'US-AUTOMATIONS-ACTIONS-PATH',
-      ],
-    }),
+    flowControlArticle,
     defineArticle({
       slug: 'automation-subworkflows',
       title: 'Sub-Workflow Actions',
@@ -276,6 +254,25 @@ export const automationActions = defineSection({
       ],
     }),
     defineArticle({
+      slug: 'automation-approval-locks',
+      title: 'Approvals on Records & Tables',
+      description:
+        'Raise an approval request on one record or on whole tables, list it there, and freeze what it covers until someone decides.',
+      keywords: [
+        'sovrium',
+        'approval',
+        'record lock',
+        'freeze',
+        'table approval',
+        'approval register',
+      ],
+      order: 5232,
+      sidebarLabel: 'Approvals on Records',
+      body: automationApprovalLocksBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'automation-code-actions',
       title: 'Code Actions',
       description:
@@ -297,39 +294,7 @@ export const automationActions = defineSection({
       documents: [CodeRunTypescriptActionSchema],
       stories: ['US-AUTOMATIONS-ACTIONS-CODE', 'US-AUTOMATIONS-ACTIONS-CODE-ISOLATION'],
     }),
-    defineArticle({
-      slug: 'automation-instance-actions',
-      title: 'Instance Actions',
-      description:
-        'Supervise other apps on the same machine: state, start, suspend, signed releases, rollback, health, logs, backup, restore and seeding, behind an operator flag.',
-      keywords: [
-        'sovrium',
-        'instance action',
-        'fleet',
-        'systemd',
-        'supervise apps',
-        'signed release',
-        'rollback',
-        'health probe',
-        'journal logs',
-        'backup restore',
-        'seed data',
-        'SOVRIUM_HOST_ACTIONS',
-      ],
-      order: 5244,
-      sidebarLabel: 'Instance Actions',
-      body: automationInstanceActionsBody,
-      documents: [InstanceActionSchema],
-      stories: [
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-GATE',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-CONTROL',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-RELEASE',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-HEALTH',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-BACKUP',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-SEED',
-        'US-AUTOMATIONS-ACTIONS-INSTANCE-ENGINE',
-      ],
-    }),
+    ...instanceActionArticles,
     defineArticle({
       slug: 'automation-app-actions',
       title: 'App Actions',

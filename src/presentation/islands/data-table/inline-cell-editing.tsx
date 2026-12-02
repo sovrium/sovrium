@@ -14,15 +14,17 @@
    files. These never participate in client-side HMR. Mirrors the same
    directive in `render/forms/form-renderer.tsx`. */
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { optionValue } from '@/domain/models/app/tables/select-option'
 import { lockedOnRecord, nextValuesOf } from '@/presentation/design/locks-verdict'
+import { writeWord } from '../runtime/apply-write-words'
 import { EditableCell } from './editable-cell'
 import { isSingleGestureWidget } from './editors/editor-contract'
 import { CheckboxCellControl, RatingCellControl } from './editors/single-gesture-cells'
 import { SaveStatusIndicator } from './save-status-indicator'
-import type { CellCommit, CellMeta, DataRowContext } from './data-row-types'
+import { useRemoteChange } from './write-marks'
 import type { EditingCell, FieldMeta, FieldWriteValue } from '../hooks/use-inline-editing'
+import type { CellCommit, CellMeta, DataRowContext } from './data-row-types'
 import type { TabDirection } from './island/tab-target'
 import type { DataTableCell } from './island/table-features'
 import type { ReactElement, ReactNode } from 'react'
@@ -54,7 +56,6 @@ export function InlineEditor({
         recordId={rowId}
         fieldName={field}
         autoSave={Boolean(autoSave?.enabled)}
-        autoSaveDebounceMs={autoSave?.debounceMs}
         saveOnBlur={autoSave?.saveOnBlur === true}
         {...(autoSave && {
           onAutoSave: autoSave.onAutoSave,
@@ -64,8 +65,39 @@ export function InlineEditor({
         })}
       />
       {ctx.inlineSaveStatus && <SaveStatusIndicator status={ctx.inlineSaveStatus} />}
+      <RemoteChangeNotice
+        table={ctx.tableName}
+        rowId={rowId}
+      />
     </div>
   )
+}
+
+/**
+ * Someone else changed the record whose editor is open: what she is typing
+ * stays, the other fields take the new values, and this says so, politely,
+ * until the editor closes.
+ */
+function RemoteChangeNotice({
+  table,
+  rowId,
+}: {
+  readonly table: string | undefined
+  readonly rowId: string | number | undefined
+}): ReactElement | null {
+  const changed = useRemoteChange(table, rowId)
+  const [told, setTold] = useState(false)
+  useEffect(() => {
+    if (changed) setTold(true)
+  }, [changed])
+  return told ? (
+    <span
+      role="status"
+      className="text-muted-foreground text-xs"
+    >
+      {writeWord('write.remoteChanged')}
+    </span>
+  ) : null
 }
 
 /**

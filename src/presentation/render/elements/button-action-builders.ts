@@ -74,7 +74,6 @@ export type AutomationAction = {
     toast?: { message?: string; variant?: string }
     navigate?: string
     close?: boolean
-    refetch?: string | readonly string[]
     reload?: boolean
     allowOrigins?: readonly string[]
   }
@@ -146,8 +145,7 @@ export function outcomeToastAttributes(
 /**
  * The exits of an automation's success: `data-on-success-navigate` — the
  * address with its `$record.*` filled here, from the record the button is drawn
- * for, so the client navigates to the row it was pressed on — `-close`, and the
- * two same-page refreshes, `-refetch` (the component ids, space-separated) and
+ * for, so the client navigates to the row it was pressed on — `-close`, and
  * `-reload`.
  */
 function successExitAttributes(
@@ -161,9 +159,6 @@ function successExitAttributes(
         record === undefined ? navigate : substituteRecordVars(navigate, record),
     }),
     ...(onSuccess?.close === true && { 'data-on-success-close': 'true' }),
-    ...(onSuccess?.refetch !== undefined && {
-      'data-on-success-refetch': [onSuccess.refetch].flat().join(' '),
-    }),
     ...(onSuccess?.reload === true && { 'data-on-success-reload': 'true' }),
   }
 }

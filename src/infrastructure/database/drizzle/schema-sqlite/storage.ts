@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { text, integer, blob, index } from 'drizzle-orm/sqlite-core'
+import { text, integer, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
 
@@ -54,6 +54,13 @@ export const fileStorageMetadata = systemTable(
      * another one, or a person, wrote.
      */
     generatedBy: text('generated_by'),
+    /**
+     * The store the bytes were written to, as `store-identity.ts` names it
+     * (`local:<directory>`, `s3:<host>/<bucket>`, `bytea`), never a
+     * credential: a delete after a change of store is owed where the bytes
+     * are. NULL on a row written before it was recorded.
+     */
+    store: text('store'),
     tableName: text('table_name'),
     recordId: text('record_id'),
     fieldName: text('field_name'),
@@ -95,5 +102,42 @@ export const fileStorageBytea = systemTable('file_storage_bytea', {
    */
   writeCount: integer('write_count').notNull().default(1),
 })
+
+/**
+ * Owed Object Deletes — sqlite-core mirror of `schema/storage.ts`'s
+ * `owed_object_deletes`: the keys whose bytes are owed a delete.
+ */
+export const owedObjectDeletes = systemTable(
+  'owed_object_deletes',
+  {
+    store: text('store').notNull(),
+    key: text('key').notNull(),
+    token: text('token').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    notBefore: integer('not_before', { mode: 'timestamp_ms' }),
+  },
+  (table) => [primaryKey({ columns: [table.store, table.key] })]
+)
+
+/**
+ * Replace Holds — sqlite-core mirror of `schema/storage.ts`'s `replace_holds`:
+ * the keys a replacing write in flight holds until it answers.
+ */
+export const replaceHolds = systemTable(
+  'replace_holds',
+  {
+    token: text('token').primaryKey(),
+    key: text('key').notNull(),
+    store: text('store').notNull(),
+    bucket: text('bucket'),
+    sent: integer('sent', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('replace_holds_key_idx').on(table.key)]
+)
 
 // Type inference

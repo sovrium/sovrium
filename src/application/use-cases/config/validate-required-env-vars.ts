@@ -8,6 +8,7 @@
 import { Effect } from 'effect'
 import { MissingRequiredEnvVarError } from '@/application/errors/missing-required-env-var-error'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { namesSecretStore } from '@/domain/models/process-env/secret-store'
 import type { EnvVar } from '@/domain/models/app/env'
 
 /**
@@ -64,6 +65,8 @@ const missingVariablesMessage = (
   const missing = (envVars ?? [])
     .filter(isEnvVarRequired)
     .filter((v) => v.default === undefined)
+    // With a secret store, a `fromStore` variable is read from it at run time, not from here.
+    .filter((v) => v.fromStore === undefined || !namesSecretStore(env))
     .filter((v) => {
       const value = env[v.key]
       return value === undefined || value === ''

@@ -11,6 +11,7 @@ import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
 import { PROJECT_PREFIX, SQLITE_ENTRY, type BackupManifest } from './backup-manifest'
 import { restoreRefusal } from './restore-refusal'
 import type {
+  ArchivedUploadsInput,
   CrossDialectCopyFailure,
   SchemaBuildFailure,
 } from '@/application/ports/services/backup-workspace'
@@ -35,7 +36,10 @@ const refuse = (reason: string, guidance: string, detail?: readonly string[]) =>
  *    between two identical schemas.
  * 4. The PostgreSQL schema is built the way `sovrium migrate` builds it.
  * 5. The rows are copied in one transaction — and, when the restored server
- *    will keep its uploads in the database, the archive's uploads with them.
+ *    will keep its uploads in the database, the archive's stored files with
+ *    them. Uploads still in progress and bytes still owed a delete are left
+ *    in the backup, whatever the destination: the copy names them to the
+ *    caller, which writes none of them.
  *
  * Steps 3 and 4 run as child processes (the database layer is process-wide and
  * dialect-locked); every step's failure after the PostgreSQL build started
@@ -215,7 +219,7 @@ interface CrossDialectInput {
   readonly target: PostgresTarget
   readonly manifest: BackupManifest
   readonly entries: ReadonlyMap<string, Uint8Array>
-  readonly uploads: ReadonlyMap<string, Uint8Array> | undefined
+  readonly uploads: ArchivedUploadsInput
 }
 
 /** Steps 3 to 5, inside an existing scratch directory. */
@@ -277,17 +281,18 @@ const buildAndCopy = (
 
 /**
  * Put the rows of a SQLite backup into the empty PostgreSQL database at
- * `databaseUrl`. `uploads` (storage key → bytes) is given when the restored
- * server keeps its files in the database: they are loaded in the same
- * transaction. Resolves with the number of rows copied, having written
- * nothing outside a scratch directory it removes; fails with nothing kept.
+ * `databaseUrl`. `uploads` are the archive's files (storage key → bytes); when
+ * the restored server keeps its files in the database, the stored ones are
+ * loaded in the same transaction. Resolves with the number of rows copied and
+ * the uploads left in the backup, having written nothing outside a scratch
+ * directory it removes; fails with nothing kept.
  */
 export const restoreSqliteIntoPostgres = Effect.fn('server.restore-sqlite-into-postgres')(
   function* (
     target: Readonly<PostgresTarget>,
     manifest: Readonly<BackupManifest>,
     entries: ReadonlyMap<string, Uint8Array>,
-    uploads: ReadonlyMap<string, Uint8Array> | undefined
+    uploads: ArchivedUploadsInput
   ) {
     const workspace = yield* BackupWorkspace
     return yield* Effect.acquireUseRelease(

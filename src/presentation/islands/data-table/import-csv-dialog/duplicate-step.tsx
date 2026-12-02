@@ -12,8 +12,8 @@ import {
 } from '@/presentation/design/table-default-classes'
 import { fieldLabel } from './field-reading'
 import { useImportWord } from './import-words'
-import type { DuplicateStrategy } from './types'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { DuplicateStrategy } from './types'
 
 interface DuplicateStepProps {
   readonly duplicateStrategy: DuplicateStrategy

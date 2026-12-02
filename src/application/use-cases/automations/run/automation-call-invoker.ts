@@ -20,6 +20,14 @@
  */
 
 import { Effect } from 'effect'
+import {
+  mailOriginForChild,
+  type MailOrigin,
+} from '@/domain/models/app/automations/mail-origin-service'
+import {
+  chainRootForCallee,
+  type RunChainRoot,
+} from '@/domain/models/app/automations/run-chain-root-service'
 import { relayFrom, type RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import {
   triggerOfType,
@@ -37,6 +45,7 @@ import {
 import type { RunLedgers } from './run-ledger-persistence'
 import type { AutomationInvoker, RunAutomationResult, RunRequirements, StepContext } from './types'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /**
@@ -61,15 +70,18 @@ export interface AutomationCallRunners {
       readonly input: Readonly<Record<string, unknown>>
       readonly caller: string
       readonly depth: number
+      readonly chainRoot?: RunChainRoot
     }
     readonly handlers: StepContext['handlers']
     readonly userId: string | undefined
     readonly startedByHand?: boolean
     readonly startedAsGuest?: boolean
+    readonly inheritedRunAs?: { readonly address: string; readonly userId: string }
     readonly callDepth: number
     readonly recordEventDepth: number
     readonly visitedAutomations: ReadonlySet<string>
     readonly relay?: RunRelay
+    readonly fedReads?: RunReads
     readonly onPersisted?: (runId: string) => void
     readonly writeOnly?: WriteOnlyInheritance
     readonly ledgers?: RunLedgers
@@ -85,7 +97,36 @@ export interface AutomationCallRunners {
 const inheritedWriteOnly = (ctx: StepContext): WriteOnlyInheritance => ({
   blind: ctx.automation.startedByHand === true || ctx.automation.writeOnly?.blind === true,
   called: ctx.automation.writeOnly?.called ?? createCalledWriteOnlyValues(),
+  // What an in-process start handed the caller, masked in the callee's records too.
+  ...(ctx.automation.writeOnly?.handed === undefined
+    ? {}
+    : { handed: ctx.automation.writeOnly.handed }),
 })
+
+/**
+ * Who a called run acts as. A chain a person started by hand acts as that
+ * person at every depth, in both modes: its filters, reads and writes are held
+ * to their rules. A caller acting as a `runAs` account hands that account on,
+ * as an account the callee acts as unless it declares its own `runAs`
+ * (`run/run-as-account.ts`), never as a person who started it. A chain nobody
+ * started stays the system's.
+ */
+const calleeActor = (
+  ctx: StepContext
+): {
+  readonly userId: string | undefined
+  readonly startedByHand?: boolean
+  readonly startedAsGuest?: boolean
+  readonly inheritedRunAs?: { readonly address: string; readonly userId: string }
+} => {
+  const { runAs } = ctx.automation
+  if (runAs !== undefined) return { userId: undefined, inheritedRunAs: runAs }
+  return {
+    userId: ctx.automation.userId,
+    ...(ctx.automation.startedByHand === true ? { startedByHand: true } : {}),
+    ...(ctx.automation.startedAsGuest === true ? { startedAsGuest: true } : {}),
+  }
+}
 
 /**
  * Minimal `inputSchema` gate for the `automation-call` trigger: rejects
@@ -167,6 +208,12 @@ const buildSubAutomationRun = (
     readonly onRun: ((runId: string) => void) | undefined
     /** The files the called run starts with: those its caller wrote. */
     readonly files: CalledRunLedgers
+    /** On a mail-started run, the records its chain wrote so far. */
+    readonly chainWrites?: { readonly keys: readonly string[]; readonly unknown: boolean }
+    /** Whether the caller waits for the run: only then is it handed the run's refs. */
+    readonly mode: 'sync' | 'async'
+    /** What the caller had read when it called: the called run holds it, in either mode. */
+    readonly fedReads: RunReads | undefined
   },
   runners: AutomationCallRunners
 ): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
@@ -184,14 +231,22 @@ const buildSubAutomationRun = (
       trigger: triggerOfTypeOrFirst(target, 'automation-call'),
       automationId,
       app: ctx.app,
-      triggerData: { input: inputData, caller: ctx.automation.name, depth: newDepth },
+      triggerData: {
+        input: inputData,
+        caller: ctx.automation.name,
+        depth: newDepth,
+        // The run that started the chain, recorded with the data so a resume keeps it. A caller
+        // that lost its own hands on none: the called run then refuses a step judged on it.
+        ...chainRootArg(chainRootForCallee(ctx.automation.name, ctx.triggerData, ctx.callDepth)),
+      },
       handlers: ctx.handlers,
-      userId: ctx.automation.userId,
-      // A chain a person started by hand acts as that person at every depth, in
-      // both modes: its filters, reads and writes are held to their rules. A
-      // chain nobody started stays the system's.
-      ...(ctx.automation.startedByHand === true ? { startedByHand: true } : {}),
-      ...(ctx.automation.startedAsGuest === true ? { startedAsGuest: true } : {}),
+      ...calleeActor(ctx),
+      // A run a confidential run calls, at any depth and in either mode, is confidential too.
+      ...(ctx.automation.confidential === true ? { confidential: true } : {}),
+      // A run a mail-started run calls is mail-started too, in either mode.
+      ...mailOriginArg(
+        mailOriginForChild(ctx.automation.mailOrigin, callerRunId, input.chainWrites)
+      ),
       callDepth: newDepth,
       // A called automation is part of the same chain of writes as its caller.
       recordEventDepth: ctx.recordEventDepth,
@@ -199,6 +254,10 @@ const buildSubAutomationRun = (
       // The called run records which run fed it, and how far that run had got:
       // what it was handed is judged by what the caller had read by then.
       ...(callerRunId === undefined ? {} : { relay: relayFrom(callerRunId, input.stepIndex) }),
+      // The caller that waits keeps what the run returns: a run ending without its refs hands them on.
+      ...(callerRunId === undefined || input.mode !== 'sync' ? {} : { handRefsTo: callerRunId }),
+      // Indexed against what its caller had read when it called, whatever history either keeps.
+      ...(input.fedReads === undefined ? {} : { fedReads: input.fedReads }),
       ...(input.onRun === undefined ? {} : { onPersisted: input.onRun }),
       writeOnly: inheritedWriteOnly(ctx),
       // The temporary files its caller wrote are the called run's own too.
@@ -230,7 +289,7 @@ const calledRunFailure = (message: string, result: RunAutomationResult): Readonl
 export const buildAutomationInvoker =
   (runners: AutomationCallRunners) =>
   (ctx: StepContext, stepIndex: number): AutomationInvoker => {
-    return ({ name, inputData, mode, maxDepth, onRun }) => {
+    return ({ name, inputData, mode, maxDepth, onRun, chainWrites, fedReads }) => {
       const resolved = resolveCallTarget(ctx, name, inputData, maxDepth)
       if (!resolved.ok) return Promise.reject(resolved.error)
       const files = calledRunLedgers(ctx.automation.writtenFiles)
@@ -243,6 +302,9 @@ export const buildAutomationInvoker =
           stepIndex,
           onRun,
           files,
+          ...(chainWrites === undefined ? {} : { chainWrites }),
+          mode,
+          fedReads,
         },
         runners
       )
@@ -260,6 +322,8 @@ export const buildAutomationInvoker =
       }
       return ctx.runProgram(subRun).then((result) => {
         // The caller waited: the files the called run wrote are its own from now on.
+        // The ledger records which files the chain wrote, not whether the run succeeded: a failed
+        // callee's files and moves are real, and withholding them would orphan files and stale keys.
         handBackWrittenFiles(ctx.automation.writtenFiles, files)
         // What the callee read travels back in whatever it returns, under any
         // name: the caller's history masks it like a value it read itself.
@@ -277,3 +341,12 @@ export const buildAutomationInvoker =
       })
     }
   }
+
+/** The `chainRoot` key of a called run's data; none when the caller could not establish one. */
+const chainRootArg = (
+  chainRoot: RunChainRoot | undefined
+): { readonly chainRoot?: RunChainRoot } => (chainRoot === undefined ? {} : { chainRoot })
+
+/** The `mailOrigin` argument of a run a marked run starts; none for an unmarked one. */
+const mailOriginArg = (mailOrigin: MailOrigin | undefined): { readonly mailOrigin?: MailOrigin } =>
+  mailOrigin === undefined ? {} : { mailOrigin }

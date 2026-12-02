@@ -33,7 +33,7 @@ export const mcp = defineSection({
       slug: 'mcp-integration',
       title: 'MCP Overview',
       description:
-        'Sovrium speaks the Model Context Protocol in both directions — what separates server mode from client mode, and the environment that turns the server on.',
+        'Sovrium speaks the Model Context Protocol in both directions: what separates server mode from client mode, and the environment that turns the server on.',
       keywords: [
         'sovrium',
         'MCP',
@@ -146,7 +146,7 @@ export const mcp = defineSection({
       slug: 'mcp-security',
       title: 'Auth, RBAC and Rate Limiting',
       description:
-        'An MCP connection is an authenticated actor calling your data — the two credentials, the five layers a call passes through, and what auditing and limits catch.',
+        'An MCP connection is an authenticated actor calling your data: the two credentials, the five layers a call passes through, and what auditing and limits catch.',
       keywords: [
         'sovrium',
         'MCP auth',

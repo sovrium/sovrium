@@ -10,6 +10,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   realpath,
@@ -21,18 +22,37 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Effect, Layer } from 'effect'
-import { BackupIoError, BackupWorkspace } from '@/application/ports/services/backup-workspace'
+import {
+  BackupIoError,
+  BackupWorkspace,
+  type BackupArchiveEntry,
+} from '@/application/ports/services/backup-workspace'
 import {
   dropRestoredObjects,
   inspectPostgresTarget,
   withAppObjectsReplaced,
 } from '@/infrastructure/database/postgres-restore-target'
+import {
+  settlePostgresRestoredUploads,
+  settleSqliteBackupUploads,
+  type RestoredUploadsPlan,
+} from '@/infrastructure/database/restored-uploads'
 import { listFilesBelow } from '@/infrastructure/filesystem/list-files-below'
 import { PRIVATE_FILE_MODE } from '@/infrastructure/filesystem/private-modes'
 import { scanContentDirFiles } from '@/infrastructure/markdown/content-dir-enumerator'
 import { isProcessRunning, lockFilePathIn } from '@/infrastructure/server/lock-file'
+import { writeLocalMark } from '@/infrastructure/storage/store-mark'
+import { streamGzippedTar } from './backup-archive-stream'
 import { buildSchemaInChild, copyRows } from './backup-workspace-cross-dialect'
 import { isMissing, withReadOnlySqlite, withShortLivedPostgres } from './install-store-clients'
+
+/** The three lists of a restore's upload plan and its folder's store, and nothing else of it. */
+const pickPlan = ({ restored, leftBehind, undescribed, folderStore }: RestoredUploadsPlan) => ({
+  folderStore,
+  restored,
+  leftBehind,
+  undescribed,
+})
 
 /** Run a promise thunk, mapping any rejection to a {@link BackupIoError} naming `action`. */
 const attempt = <A>(action: string, run: () => Promise<A>) =>
@@ -111,6 +131,48 @@ const runClientTool = async (
   return new Uint8Array(output)
 }
 
+/**
+ * Run a PostgreSQL client tool with its output sent straight to a new file at
+ * `path`, readable by its owner only and created exclusively: the operating
+ * system writes the bytes, so none of them pass through this process. Resolves
+ * with the file's size; a non-zero exit removes the file and refuses with what
+ * the tool reported.
+ */
+export const runClientToolToFile = async (
+  argv: readonly string[],
+  path: string
+): Promise<number> => {
+  const handle = await open(path, 'wx', PRIVATE_FILE_MODE)
+  try {
+    const child = Bun.spawn([...argv], { stdin: 'ignore', stdout: handle.fd, stderr: 'pipe' })
+    const [errors, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
+    if (exitCode !== 0) {
+      throw new Error(`${argv[0]} exited with code ${exitCode}: ${errors.trim()}`)
+    }
+    await handle.close()
+    return (await stat(path)).size
+  } catch (cause) {
+    await handle.close().catch(() => undefined)
+    await rm(path, { force: true })
+    throw cause
+  }
+}
+
+/** Hex sha256 of a file, hashed as it streams from disk. */
+const sha256OfFile = async (path: string): Promise<string> => {
+  const hasher = new Bun.CryptoHasher('sha256')
+  for await (const chunk of Bun.file(path).stream()) hasher.update(chunk)
+  return hasher.digest('hex')
+}
+
+/** A new `0700` directory inside `parent`, which is created when missing. */
+const scratchDirectoryIn = async (parent: string): Promise<string> => {
+  await mkdir(parent, { recursive: true })
+  const directory = await mkdtemp(join(parent, '.sovrium-backup-'))
+  await chmod(directory, 0o700)
+  return directory
+}
+
 const countSqliteCatalogue = (path: string): number =>
   withReadOnlySqlite(path, (database) => {
     const row = database
@@ -134,23 +196,29 @@ const countPostgresCatalogue = (url: string): Promise<number> =>
 export const ARCHIVE_FILE_MODE = PRIVATE_FILE_MODE
 
 /**
- * Write to a sibling scratch name, then rename: a failed write leaves nothing at
- * `path`. The scratch file is CREATED with {@link ARCHIVE_FILE_MODE} by the same
- * call that writes its bytes, so no window exists in which the archive is
- * readable by anyone else — a `chmod` afterwards would leave one. A stale
- * scratch file is removed first: `wx` refuses to reuse it, because an existing
- * file would keep whatever mode it was created with.
+ * Stream the archive into a sibling scratch name, then rename: a failed write
+ * leaves nothing at `path`. The scratch file is CREATED with
+ * {@link ARCHIVE_FILE_MODE} by the call that opens it, so no window exists in
+ * which the archive is readable by anyone else — a `chmod` afterwards would
+ * leave one. A stale scratch file is removed first: `wx` refuses to reuse it,
+ * because an existing file would keep whatever mode it was created with. The
+ * archive is gzipped into place as it is written, a file entry read from disk
+ * as it goes, so its size never sets how much memory a backup holds.
  */
 export const writeArchiveAtomically = async (
   path: string,
-  entries: ReadonlyMap<string, Uint8Array>
+  entries: ReadonlyMap<string, BackupArchiveEntry>
 ): Promise<number> => {
   const partial = `${path}.partial-${process.pid}`
   try {
     await mkdir(dirname(path), { recursive: true })
-    const bytes = await new Bun.Archive(Object.fromEntries(entries), { compress: 'gzip' }).bytes()
     await rm(partial, { force: true })
-    await writeFile(partial, bytes, { mode: ARCHIVE_FILE_MODE, flag: 'wx' })
+    const handle = await open(partial, 'wx', ARCHIVE_FILE_MODE)
+    try {
+      await streamGzippedTar(handle, path, entries)
+    } finally {
+      await handle.close()
+    }
     await rename(partial, path)
     return (await stat(path)).size
   } catch (cause) {
@@ -243,11 +311,11 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
   snapshotSqlite: (databasePath: string) =>
     attempt(`copy the SQLite database ${databasePath}`, () => snapshot(databasePath)),
   hasExecutable: (name: string) => Effect.sync(() => Bun.which(name) !== null),
-  dumpPostgres: (databaseUrl: string) =>
+  dumpPostgresToFile: (databaseUrl: string, path: string) =>
     attempt('dump the PostgreSQL database with pg_dump', () =>
-      runClientTool(
+      runClientToolToFile(
         ['pg_dump', '--no-owner', '--no-privileges', '--format=plain', `--dbname=${databaseUrl}`],
-        undefined
+        path
       )
     ),
   restorePostgres: (databaseUrl: string, dump: Uint8Array, replace: boolean) =>
@@ -263,6 +331,22 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
         replace ? withAppObjectsReplaced(dump) : dump
       ).then(() => undefined)
     ),
+  settleSqliteBackupUploads: (database, uploads) =>
+    Effect.try({
+      try: () => {
+        const settled = settleSqliteBackupUploads(database, uploads.archivedKeys, uploads.folder)
+        return { ...pickPlan(settled.plan), database: settled.database }
+      },
+      catch: (cause) => new BackupIoError({ action: "read the backup's SQLite database", cause }),
+    }),
+  settlePostgresRestoredUploads: (databaseUrl, uploads) =>
+    attempt('read the restored PostgreSQL database', () =>
+      withShortLivedPostgres(
+        databaseUrl,
+        (sql) => settlePostgresRestoredUploads(sql, uploads.archivedKeys, uploads.folder),
+        { connectionTimeout: 10 }
+      ).then(pickPlan)
+    ),
   countCatalogueFiles: (database) =>
     database.dialect === 'sqlite'
       ? Effect.try({
@@ -272,18 +356,28 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
       : attempt('count the stored files', () => countPostgresCatalogue(database.url)),
   sha256: (bytes: Uint8Array) =>
     Effect.sync(() => new Bun.CryptoHasher('sha256').update(bytes).digest('hex')),
-  writeArchive: (path: string, entries: ReadonlyMap<string, Uint8Array>) =>
+  sha256File: (path: string) => attempt(`hash ${path}`, () => sha256OfFile(path)),
+  writeArchive: (path: string, entries: ReadonlyMap<string, BackupArchiveEntry>) =>
     attempt(`write ${path}`, () => writeArchiveAtomically(path, entries)),
   readArchive: (path: string) => attempt(`read ${path}`, () => readArchiveEntries(path)),
   writeFile: (path: string, bytes: Uint8Array, mode?: number) =>
     attempt(`write ${path}`, () => writeOne(path, bytes, mode)),
   removePath: (path: string) =>
     attempt(`remove ${path}`, () => rm(path, { recursive: true, force: true })),
+  writeStoreMark: (folder: string, store: string) =>
+    attempt(`write the store mark of ${folder}`, async () => {
+      const written = await writeLocalMark(folder, store)
+      if (written.kind !== 'mark' || written.identity !== store) {
+        throw new Error(`${folder} already keeps the mark of another store`)
+      }
+    }),
   createPrivateDirectory: attempt('create a private temporary directory', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'sovrium-restore-'))
     await chmod(directory, 0o700)
     return directory
   }),
+  createScratchDirectory: (parent: string) =>
+    attempt(`create a private directory in ${parent}`, () => scratchDirectoryIn(parent)),
   inspectPostgresTarget: (databaseUrl: string) =>
     // effect-promise: total -- inspectPostgresTarget catches every failure into `reachable: false`
     Effect.promise(() => inspectPostgresTarget(databaseUrl)),

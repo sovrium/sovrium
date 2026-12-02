@@ -49,12 +49,6 @@ interface TableLike {
   readonly name: string
   readonly fields: readonly FieldLike[]
   readonly unique?: ReadonlyArray<{ readonly fields: ReadonlyArray<string> }> | undefined
-  readonly indexes?:
-    | ReadonlyArray<{
-        readonly fields: ReadonlyArray<string>
-        readonly unique?: boolean | undefined
-      }>
-    | undefined
   readonly rowLevelPermissions?: unknown
 }
 
@@ -98,20 +92,15 @@ const ownOptionError = (table: TableLike): string | undefined => {
   return `Field "${found.field.name}": translatable cannot be combined with ${found.option}${on} — ${REFUSAL_REASON[found.option]}`
 }
 
-/** A table `unique` entry or unique index naming a translatable field. */
+/** A table `unique` entry naming a translatable field. */
 const uniqueEntryError = (
   table: TableLike,
   translatable: readonly string[]
 ): string | undefined => {
-  const entries = [
-    ...(table.unique ?? []).map((entry, position) => ({
-      fields: entry.fields,
-      at: `unique.${position}`,
-    })),
-    ...(table.indexes ?? []).flatMap((index, position) =>
-      index.unique === true ? [{ fields: index.fields, at: `indexes.${position}` }] : []
-    ),
-  ]
+  const entries = (table.unique ?? []).map((entry, position) => ({
+    fields: entry.fields,
+    at: `unique.${position}`,
+  }))
   const found = entries
     .map((entry) => ({ ...entry, field: entry.fields.find((name) => translatable.includes(name)) }))
     .find((entry) => entry.field !== undefined)

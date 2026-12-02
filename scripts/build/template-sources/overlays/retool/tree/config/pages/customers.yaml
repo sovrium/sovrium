@@ -1,0 +1,65 @@
+# The customers, master on the left and detail on the right. No customer is
+# chosen yet, so the right side says how to pick one; choosing a row moves to
+# /customers/<id>, the same page with that customer on the right.
+name: customers
+path: /customers
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Customers · Alder & Pine Supply
+  description: Every trade customer, its plan, what it spends and what it has bought.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.customers'
+          - type: grid
+            props:
+              className: grid grid-cols-1 gap-4 px-5 pb-5 pt-4 xl:grid-cols-[minmax(0,1fr)_360px]
+            children:
+              - type: container
+                props:
+                  className: flex min-w-0 flex-col gap-4
+                children:
+                  - $ref: ./_customers-views.yaml
+                  - component: customers-toolbar
+                  - $ref: ./_customers-table.yaml
+              - type: container
+                element: aside
+                props:
+                  aria-label: '$t:ui.customer-detail'
+                  className: flex min-h-40 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border px-6 py-10 text-center
+                children:
+                  - type: icon
+                    props:
+                      name: mouse-pointer-click
+                      size: 18
+                      className: text-muted-foreground
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm font-medium text-foreground
+                    content: '$t:ui.no-customer-selected'
+                  - type: text
+                    element: p
+                    props:
+                      className: text-sm text-muted-foreground
+                    content: '$t:ui.choose-a-row-to-see-the-customer-s-plan-spend-an'
+          - $ref: ./_customers-record.yaml

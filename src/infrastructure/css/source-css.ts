@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { appPrintsPages } from '@/domain/models/app/pages/page-print-action-service'
 import { parseEcoDesignLayer } from '@/domain/models/process-env/eco/eco-design-layer'
 import { getDesignSystemScope } from '@/infrastructure/css/design-system-scope'
 import { generateMotionStyles } from '@/infrastructure/css/styles/animation-styles-generator'
@@ -15,16 +16,21 @@ import {
 import { generateMarqueeStyles } from '@/infrastructure/css/styles/marquee-styles-generator'
 import { generateCalendarStyles } from '@/infrastructure/css/theme/calendar-styles'
 import { generateCodeBlockStyles } from '@/infrastructure/css/theme/code-block-styles-generator'
+import { generateControlScaleLayer } from '@/infrastructure/css/theme/control-scale-layer'
 import { generateDarkKeptColors } from '@/infrastructure/css/theme/dark-kept-colors'
 import {
   NEUTRAL_FLOOR_LAYER,
+  NEUTRAL_FLOOR_ROOT_DARK,
   ROLE_TOKEN_BRIDGE,
+  V1_ROOT_DARK,
   V1_ROOT_LIGHT,
   V1_THEME_REGISTRATIONS,
   V1_TOKEN_LAYER,
 } from '@/infrastructure/css/theme/default-theme-layer'
 import { generateDensityLayer } from '@/infrastructure/css/theme/density-layer'
 import { SELF_HOSTED_FONT_FACES } from '@/infrastructure/css/theme/fonts'
+import { generatePagePartsStyles } from '@/infrastructure/css/theme/page-parts-styles'
+import { generatePrintOnlyStyles, offPaper } from '@/infrastructure/css/theme/print-only-styles'
 import { generateRichTextStyles } from '@/infrastructure/css/theme/rich-text-styles'
 import { scopedTokenLayer } from '@/infrastructure/css/theme/scoped-theme-layer'
 import { generateSidebarShellStyles } from '@/infrastructure/css/theme/sidebar-shell-styles'
@@ -36,6 +42,7 @@ import {
 } from '@/infrastructure/css/theme/theme-color-generators'
 import {
   generateMotionScale,
+  generateNarrowTypeScale,
   generateSpacingScale,
   generateThemeBorderRadius,
   generateThemeBreakpoints,
@@ -55,6 +62,12 @@ import type { Design } from '@/domain/models/app/design'
  * The dynamic source CSS the compiler hands to either engine: the app's own
  * `@theme` tokens and every layer laid around them, in source order.
  */
+
+/** How a block that should stay off paper is emitted: `offPaper`, or as it is. */
+type ScreenOnly = (css: string) => string
+
+/** The block as it is, on screen and on paper alike: every app that prints no page. */
+const keepOnPaper: ScreenOnly = (css) => css
 
 /**
  * Generate the complete Tailwind `@theme` block from `app.design`.
@@ -76,8 +89,11 @@ import type { Design } from '@/domain/models/app/design'
  * siblings. That is deliberate: motion is the one token family that emitted
  * nothing before, so appending it leaves the stylesheet of every app that
  * declares no `motion` byte-identical to what it was under `theme.*`.
+ *
+ * `onScreen` is not a second design position: it says how the authored dark
+ * palette is emitted, kept off paper for an app that prints a page.
  */
-function generateDesignCSS(design?: Design): string {
+function generateDesignCSS(design?: Design, onScreen: ScreenOnly = keepOnPaper): string {
   if (!design) return ''
 
   // Narrow ONCE rather than optional-chaining each generator: every `Design`
@@ -131,7 +147,14 @@ function generateDesignCSS(design?: Design): string {
   const themeStaticBlock =
     themeTokens.length > 0 ? `@theme static {\n${themeTokens.join('\n')}\n  }` : ''
 
-  return [themeStaticBlock, authorSvBridge, darkColorOverrides].filter(Boolean).join('\n\n')
+  // A step's narrow-screen size: a media query rebinding the `@theme` variables
+  // above, so it follows them. Empty unless a step declares `below`.
+  const narrowTypeScale = generateNarrowTypeScale(declared.typeScale?.steps, declared.breakpoints)
+
+  // An app that prints keeps the authored dark palette off paper too (`buildSourceCSS`).
+  return [themeStaticBlock, narrowTypeScale, authorSvBridge, onScreen(darkColorOverrides)]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /**
@@ -174,7 +197,7 @@ export const shadcnLightVariables = (lightRoot: string = V1_ROOT_LIGHT): string 
  * Injected in `buildSourceCSS` between `STATIC_IMPORTS` and the base layer so it
  * flows through BOTH the native PostCSS path and the native-free binary path.
  */
-function buildDefaultLayer(design?: Design): string {
+function buildDefaultLayer(design?: Design, onScreen: ScreenOnly = keepOnPaper): string {
   // ECO_DESIGN_LAYER=off — operator demotes the token layer's OVERRIDE SURFACE
   // (the design-layer contract). The prestyled-by-default islands carry their own OKLCH /
   // radius / shadow defaults inline via `withVarFallback`, so the page still
@@ -202,7 +225,12 @@ function buildDefaultLayer(design?: Design): string {
   if (parseEcoDesignLayer(process.env) === 'off') {
     return `${SELF_HOSTED_FONT_FACES}\n\n  ${V1_THEME_REGISTRATIONS}\n\n  ${shadcnLightVariables()}`
   }
-  const tokenLayer = design?.baseline === 'replace' ? NEUTRAL_FLOOR_LAYER : V1_TOKEN_LAYER
+  const replaced = design?.baseline === 'replace'
+  const darkRoot = replaced ? NEUTRAL_FLOOR_ROOT_DARK : V1_ROOT_DARK
+  // An app that prints keeps its dark cascade off paper, so paper is the light palette.
+  const tokenLayer = (replaced ? NEUTRAL_FLOOR_LAYER : V1_TOKEN_LAYER).replace(darkRoot, () =>
+    onScreen(darkRoot)
+  )
   // Emit `@font-face` BEFORE the token layer so the variable face is registered
   // before the font tokens reference them. Inlined here
   // (not in V1_TOKEN_LAYER) so the token layer remains a pure token block and
@@ -231,12 +259,16 @@ function buildDefaultLayer(design?: Design): string {
 export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): string {
   const design = app?.design
   const scope = getDesignSystemScope(app)
-  const themeCSS = generateDesignCSS(design)
+  // Gated like Typeset: an app that prints no page keeps its dark blocks as they were.
+  const onScreen = appPrintsPages(app) ? offPaper : keepOnPaper
+  const themeCSS = generateDesignCSS(design, onScreen)
   // The author's density ladder. Emitted after `buildDefaultLayer` (below) so
   // its `:root` block beats the platform's `V1_DENSITY_LAYER` on source order —
   // the same same-specificity, later-wins contract the author colour block
   // relies on.
   const densityCSS = generateDensityLayer(app?.design?.density)
+  // The ladder sizing the controls: '' unless `density.controls` is `scaled`.
+  const controlScaleCSS = generateControlScaleLayer(design)
   // The SCOPED design system, emitted LAST so its selector-bound blocks sit
   // after every `:root` block the pipeline produces. Source order is not what
   // makes it win — a declaration on an element always beats an inherited value
@@ -244,7 +276,7 @@ export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): 
   // guest" and leaves no doubt for a future reader.
   const scopedCSS = scope === undefined ? '' : scopedTokenLayer({ design: scope.design })
   const animationCSS = generateMotionStyles(design?.motion, design)
-  const defaultLayerCSS = buildDefaultLayer(design)
+  const defaultLayerCSS = buildDefaultLayer(design, onScreen)
   const baseLayerCSS = generateBaseLayer(design)
   const componentsLayerCSS = generateComponentsLayer()
   const utilitiesLayerCSS = generateUtilitiesLayer()
@@ -269,6 +301,7 @@ export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): 
     STATIC_IMPORTS,
     defaultLayerCSS,
     densityCSS,
+    controlScaleCSS,
     baseLayerCSS,
     componentsLayerCSS,
     utilitiesLayerCSS,
@@ -290,6 +323,8 @@ export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): 
     // the compiled output every app is served.
     generateRichTextStyles(),
     generateSidebarShellStyles(),
+    generatePagePartsStyles(),
+    generatePrintOnlyStyles(app),
     // Typeset — rendered prose. Gated (`appSetsTypeset`): an app with no
     // markdown page, ai-chat or `typeset` class gets the empty string, which the
     // filter below drops, so its stylesheet is byte-identical to one built

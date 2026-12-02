@@ -11,20 +11,63 @@
  * the queued row (so the run id is known).
  */
 
+import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { type SecretStore } from '@/application/ports/services/secret-store'
+import { TemplateEngine } from '@/application/ports/services/template-engine'
+import { isConfidentialRun } from '@/domain/models/app/automations/confidential-run-service'
+import { mailOriginOf, type MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
+import { messageDerivedSteps } from '@/domain/models/app/automations/message-taint-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { withTriggerLanguageText } from '@/domain/models/app/tables/translatable-template-service'
 import { createParkedStepCell } from '../action-handlers/parked-step-files'
+import { createRunCallerFacts } from '../action-handlers/record/run-caller-facts'
 import { createRunWrittenFiles } from '../action-handlers/run-written-files'
 import { buildEnvLookup } from '../resolve-env-vars'
 import { buildAutomationContext, type TriggerData } from '../resolve-trigger-data'
 import { buildRunEventChannel } from './comment-event-channel'
-import { toResolvedRetry, type StepContext } from './types'
+import {
+  actingAs,
+  recordActedAs,
+  refusedRunAs,
+  resolveRunAs,
+  type RunAsAccount,
+} from './run-as-account'
+import { withWriteJournal } from './run-write-journal'
+import { stepBudgetOf } from './step-budget'
+import { readStoreVariables, type StoreVariables } from './store-variables'
+import {
+  toResolvedRetry,
+  type ExecuteAutomationRunInput,
+  type RunAccumulator,
+  type StepContext,
+} from './types'
+import { createRunCalledActions } from './unkept-runs'
 import { createCalledWriteOnlyValues, type WriteOnlyInheritance } from './write-only-values'
 import type { ActionHandler, ActionKey } from '../action-handlers'
-import type { RunLedgers } from './run-ledger-persistence'
 import type { AutomationContext } from '../action-handlers/shared'
+import type { RunLedgers } from './run-ledger-persistence'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
+
+/**
+ * What a run a request the app sent to its own origin starts inherits from
+ * the asking run: its call depth (one deeper), its record-event depth (kept,
+ * never lowered), its parent and its write-only ledger.
+ */
+export type SelfCallInheritance = Pick<
+  ExecuteAutomationRunInput,
+  | 'callDepth'
+  | 'recordEventDepth'
+  | 'relay'
+  | 'writeOnly'
+  | 'fedReads'
+  | 'handRefsTo'
+  | 'handsRefsBack'
+>
 
 /** The run's ledgers: those restored from its pause, else two empty ones. */
 const ledgersOrFresh = (ledgers: RunLedgers | undefined): RunLedgers =>
@@ -54,16 +97,29 @@ const toAutomationContext = (input: {
   readonly writeOnly?: WriteOnlyInheritance
   readonly ledgers?: RunLedgers
   readonly trigger: Trigger
+  readonly automation: { readonly confidential?: boolean | undefined }
+  readonly confidential?: boolean
+  readonly runAs?: AutomationContext['runAs']
+  readonly mailOrigin?: MailOrigin
+  readonly fedReads?: RunReads
 }): AutomationContext => ({
   name: input.name,
   id: input.automationId,
   trigger: input.trigger,
+  // The run's own mark: its automation's `confidential`, or a confidential caller's.
+  ...(isConfidentialRun(input) ? { confidential: true as const } : {}),
   ...(input.userId !== undefined ? { userId: input.userId } : {}),
   ...(input.runId !== undefined ? { runId: input.runId } : {}),
   // Kept even without a caller: a hand-started run whose caller is gone (an
   // account erased while the run waited on an approval) must write nothing,
   // never fall back to writing as the system.
   ...(input.startedByHand === true ? { startedByHand: true as const } : {}),
+  // Received mail started the run's chain: its mark (`mail-origin-service.ts`).
+  ...mailOriginOverlay(input),
+  // The account a `runAs` run acts as, handed on by a call (`run/run-as-account.ts`).
+  ...(input.runAs === undefined ? {} : { runAs: input.runAs }),
+  // What the run that fed it had read: handed on with whatever it hands on.
+  ...(input.fedReads === undefined ? {} : { fedReads: input.fedReads }),
   // A visitor's run acts as a visitor who is not signed in, never as the system.
   ...(input.startedByHand === true && input.startedAsGuest === true
     ? { startedAsGuest: true as const }
@@ -71,6 +127,7 @@ const toAutomationContext = (input: {
   // A run its trigger started reads write-only values (as the system, unless a
   // person started it); a called run inherits its caller's standing and ledger.
   writeOnly: input.writeOnly ?? { blind: false, called: createCalledWriteOnlyValues() },
+  callerFacts: createRunCallerFacts(), // its caller, read once per run by its record calls
   // One ledger per run: a step writing as nobody attaches only what this run stored.
   // A called run starts with a copy of the files its caller wrote, and with nothing read,
   // so a file its caller only read fails closed (`called-run-files.ts`). A resumed
@@ -117,6 +174,26 @@ interface BuildStepContextInput {
   /** See `StepContext.processEnv` — read from the `ProcessEnv` service by the run loop. */
   readonly processEnv: StepContext['processEnv']
   readonly ledgers?: RunLedgers
+  /** What the run executed before its pause, counted against its step ceiling (`step-budget.ts`). */
+  readonly priorStepExecutions?: number
+  /** The run is marked confidential whatever its automation says (`isConfidentialRun`). */
+  readonly confidential?: boolean
+  /** The account the run acts as through `runAs` (`run/run-as-account.ts`). */
+  readonly runAs?: AutomationContext['runAs']
+  readonly mailOrigin?: MailOrigin
+  /** What the run that fed this one had read when it handed the value over. */
+  readonly fedReads?: RunReads
+  /** The steps the run executes, as expanded: read for what derives from the message. */
+  readonly steps?: unknown
+}
+
+/** The run's mail mark, as its context carries it. */
+const mailOriginOverlay = (input: {
+  readonly mailOrigin?: MailOrigin
+  readonly trigger: Trigger
+}): { readonly mailOrigin?: MailOrigin } => {
+  const mailOrigin = mailOriginOf(input)
+  return mailOrigin === undefined ? {} : { mailOrigin }
 }
 
 /**
@@ -129,6 +206,7 @@ export const buildStepContext = (input: BuildStepContextInput): StepContext => {
   const automationContext = toAutomationContext({ ...input, name, automationId })
   return {
     app,
+    stepBudget: stepBudgetOf(processEnv, input.priorStepExecutions),
     runProgram: input.runProgram,
     envLookup: buildEnvLookup(app.env, processEnv),
     processEnv,
@@ -155,5 +233,71 @@ export const buildStepContext = (input: BuildStepContextInput): StepContext => {
       runProgram: input.runProgram,
     }),
     ...(input.propsFinal === true ? { propsFinal: true as const } : {}),
+    ...messageDerivedOf(automationContext, input.steps ?? automation.actions),
+    calledActions: createRunCalledActions(),
   }
 }
+
+/** On a mail-started run, the steps whose output derives from the message; none otherwise. */
+const messageDerivedOf = (
+  automation: AutomationContext,
+  steps: unknown
+): { readonly messageDerived?: ReadonlySet<string> } =>
+  automation.mailOrigin === undefined
+    ? {}
+    : { messageDerived: messageDerivedSteps(Array.isArray(steps) ? steps : []) }
+
+/**
+ * The environment a run's steps read: the process's, with the values read from
+ * the secret store over it. The same object when the store gave nothing.
+ */
+export const withStoreValues = (
+  env: Readonly<Record<string, string | undefined>>,
+  stored: StoreVariables
+): Readonly<Record<string, string | undefined>> =>
+  'values' in stored && Object.keys(stored.values).length > 0 ? { ...env, ...stored.values } : env
+
+/**
+ * The step context of a run as the account it acts as: its automation's
+ * `runAs`, or the one a calling run handed on, resolved now
+ * (`run-as-account.ts`), with the process environment and template engine of
+ * the running fiber. `refused` is the failed accumulator the run ends with,
+ * no step run, when no active account holds the address.
+ */
+export const actingStepContext = (
+  input: Omit<BuildStepContextInput, 'templates' | 'processEnv'> & {
+    readonly inheritedRunAs?: RunAsAccount
+    /** The steps the run executes, scanned for the secret-store variables they read. */
+    readonly steps?: unknown
+  }
+): Effect.Effect<
+  { readonly ctx: StepContext; readonly refused: RunAccumulator | undefined },
+  never,
+  AuthRepository | TemplateEngine | AutomationRunRepository | SecretStore
+> =>
+  Effect.gen(function* () {
+    const stored = yield* readStoreVariables({
+      app: input.app,
+      steps: input.steps ?? input.automation,
+    })
+    const processEnv = withStoreValues(yield* ProcessEnv, stored)
+    const templates = yield* TemplateEngine
+    const runAs = yield* resolveRunAs({
+      app: input.app,
+      declared: input.automation.runAs,
+      ...(input.inheritedRunAs === undefined ? {} : { inherited: input.inheritedRunAs }),
+      ...(input.startedByHand === true ? { startedByHand: true } : {}),
+    })
+    const acting = runAs.kind === 'account' ? actingAs(runAs.account) : {}
+    const built = buildStepContext({ ...input, ...acting, processEnv, templates })
+    const ctx = yield* withWriteJournal(built, input.automation, input.runId) // `onFailure: rollback`
+    const refused =
+      runAs.kind === 'refused'
+        ? refusedRunAs(runAs.address)
+        : 'refused' in stored
+          ? stored.refused
+          : undefined
+    // Who the steps act as, kept on the run for the console's reading.
+    if (refused === undefined) yield* recordActedAs(input.runId, ctx.automation)
+    return { ctx, refused }
+  }).pipe(Effect.withSpan('automations.acting-step-context'))

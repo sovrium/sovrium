@@ -22,13 +22,13 @@ curl -sI https://app.example.com/pricing | grep -iE 'x-render-cache|cache-contro
 
 | You see                                                    | It means                                                                        |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `miss` then `hit`, `public, max-age=300`                   | A cached page; slowness is elsewhere (images, islands, the network)             |
+| `miss` then `hit`, `public, max-age=300` and an `ETag`     | A cached page; slowness is elsewhere (images, islands, the network)             |
 | `bypass`, `public, no-cache` and an `ETag`                 | Reads table data or differs by reader; rendered per request — look at the query |
 | `bypass`, `public, max-age=60, stale-while-revalidate=300` | A dynamic page that reads no table (a `:param` route, presence)                 |
 | `bypass`, `private, no-cache`                              | A signed-in or preview render, or the operator switched the cache off           |
 | `X-Eco-Index: <letter>`                                    | The grade of this response's transfer size, A to G, when the operator has it on |
 
-Repeat a revalidated page with its tag: an empty `304` means a repeat visit is cheap until a record changes.
+Repeat a cached or revalidated page with its tag: an empty `304` means a repeat visit is cheap while the page is unchanged (for a revalidated page, until a record changes).
 
 ```bash
 etag=$(curl -sI https://app.example.com/products | awk -F': ' 'tolower($1)=="etag"{print $2}' | tr -d '\r')

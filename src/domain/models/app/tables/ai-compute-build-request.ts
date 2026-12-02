@@ -20,7 +20,22 @@
  * model/temperature/maxTokens overrides).
  */
 
-import type { AiComputeKind } from './ai-compute-baseline'
+import {
+  classificationAnswerBudget,
+  declaredPropertyCount,
+  extractionAnswerBudget,
+  sentimentAnswerBudget,
+  structuredAnswerSampling,
+  tagAnswerBudget,
+  translationAnswerBudget,
+} from '@/domain/models/app/structured-ai-answer'
+import {
+  capSummaryLength,
+  computeAiGenerateBaseline,
+  type AiComputeKind,
+} from './ai-compute-baseline'
+import { transformRecord } from './record-transformer-service'
+import type { App } from '@/domain/models/app'
 
 /** A single chat message (OpenAI-compatible). */
 export interface AiComputeChatMessage {
@@ -31,7 +46,6 @@ export interface AiComputeChatMessage {
 /** The chat request shape consumed by the worker (subset of `ChatInput`). */
 export interface AiComputeChatRequest {
   readonly messages: readonly AiComputeChatMessage[]
-  readonly model?: string
   readonly temperature?: number
   readonly maxTokens?: number
 }
@@ -45,7 +59,6 @@ export interface AiComputeChatRequest {
 export interface AiComputeRequestConfig {
   readonly prompt?: string | null
   readonly systemPrompt?: string | null
-  readonly model?: string | null
   readonly temperature?: number | null
   readonly maxTokens?: number | null
   readonly maxLength?: number | null
@@ -53,6 +66,8 @@ export interface AiComputeRequestConfig {
   readonly targetLanguage?: string
   /** Serialised JSON Schema describing the structure of extracted data (ai-extract). */
   readonly schema?: string
+  /** How many properties that schema declares (ai-extract), which sizes the answer budget. */
+  readonly schemaPropertyCount?: number
 }
 
 /** The normalized input the worker hands to the request builder. */
@@ -85,16 +100,17 @@ const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
 const languageName = (code: string): string =>
   LANGUAGE_NAMES[code] ?? LANGUAGE_NAMES[code.split('-')[0] ?? code] ?? code
 
-/** Spread the optional model/temperature/maxTokens overrides (NULL → omit). */
+/**
+ * Spread the optional temperature/maxTokens overrides of a free-form kind
+ * (NULL → omit). No field names a model: the instance's `AI_MODEL`, else the
+ * provider default, answers.
+ */
 const overrides = (
-  config: AiComputeRequestConfig,
-  defaults: { readonly temperature?: number } = {}
-): Pick<AiComputeChatRequest, 'model' | 'temperature' | 'maxTokens'> => {
-  const model = config.model ?? undefined
-  const temperature = config.temperature ?? defaults.temperature
+  config: AiComputeRequestConfig
+): Pick<AiComputeChatRequest, 'temperature' | 'maxTokens'> => {
+  const temperature = config.temperature ?? undefined
   const maxTokens = config.maxTokens ?? undefined
   return {
-    ...(model !== undefined ? { model } : {}),
     ...(temperature !== undefined ? { temperature } : {}),
     ...(maxTokens !== undefined ? { maxTokens } : {}),
   }
@@ -202,42 +218,59 @@ const buildGenerateMessages = (input: AiComputeRequestInput): readonly AiCompute
   ]
 }
 
+/** The messages of each kind; `undefined` when the input is unusable. */
+const messagesOf = (input: AiComputeRequestInput): readonly AiComputeChatMessage[] | undefined => {
+  switch (input.kind) {
+    case 'ai-summary':
+      return buildSummaryMessages(input)
+    case 'ai-categorize':
+    case 'ai-tag':
+      return buildCategorizeMessages(input)
+    case 'ai-translate':
+      return buildTranslateMessages(input)
+    case 'ai-extract':
+      return buildExtractMessages(input)
+    case 'ai-sentiment':
+      return buildSentimentMessages(input)
+    case 'ai-generate':
+      return buildGenerateMessages(input)
+  }
+}
+
+/** The answer budget of each structured kind, sized from what it asks for. */
+const STRUCTURED_ANSWER_BUDGETS: Partial<
+  Readonly<Record<AiComputeKind, (input: AiComputeRequestInput) => number>>
+> = {
+  'ai-categorize': () => classificationAnswerBudget(),
+  'ai-tag': (input) => tagAnswerBudget(input.config.categories?.length ?? 0),
+  'ai-sentiment': () => sentimentAnswerBudget(),
+  'ai-extract': (input) => extractionAnswerBudget(input.config.schemaPropertyCount ?? 0),
+  'ai-translate': (input) => translationAnswerBudget(input.source),
+}
+
+/** A structured kind's fixed sampling, or a free-form kind's own overrides. */
+const samplingOf = (
+  input: AiComputeRequestInput
+): Pick<AiComputeChatRequest, 'temperature' | 'maxTokens'> => {
+  const budget = STRUCTURED_ANSWER_BUDGETS[input.kind]
+  return budget ? structuredAnswerSampling(budget(input)) : overrides(input.config)
+}
+
 /**
  * Build the chat request for an AI-compute refinement. Returns `undefined` when
  * the input is unusable (e.g. categorize without a category list) so the caller
  * can short-circuit without invoking the provider.
  *
- * categorize + sentiment force `temperature: 0` (deterministic classification)
- * unless the field overrides it; the other kinds pass overrides through verbatim.
+ * The structured kinds (categorize, tag, sentiment, extract, translate) are
+ * always asked with temperature 0 and a budget sized from what they ask for,
+ * whatever the field declares; summary and generate pass the field's own
+ * overrides through verbatim.
  */
 export const buildAiComputeChatRequest = (
   input: AiComputeRequestInput
 ): AiComputeChatRequest | undefined => {
-  switch (input.kind) {
-    case 'ai-summary':
-      return { messages: buildSummaryMessages(input), ...overrides(input.config) }
-    case 'ai-categorize': {
-      const messages = buildCategorizeMessages(input)
-      if (!messages) return undefined
-      return { messages, ...overrides(input.config, { temperature: 0 }) }
-    }
-    case 'ai-tag': {
-      const messages = buildCategorizeMessages(input)
-      if (!messages) return undefined
-      return { messages, ...overrides(input.config, { temperature: 0 }) }
-    }
-    case 'ai-translate':
-      return { messages: buildTranslateMessages(input), ...overrides(input.config) }
-    case 'ai-extract':
-      return { messages: buildExtractMessages(input), ...overrides(input.config) }
-    case 'ai-sentiment':
-      return {
-        messages: buildSentimentMessages(input),
-        ...overrides(input.config, { temperature: 0 }),
-      }
-    case 'ai-generate':
-      return { messages: buildGenerateMessages(input), ...overrides(input.config) }
-  }
+  const messages = messagesOf(input)
+  return messages ? { messages, ...samplingOf(input) } : undefined
 }
 
 /** The per-kind extra config keys (categories/tags/targetLanguage/schema). */
@@ -249,7 +282,11 @@ const kindExtras = (
   if (kind === 'ai-tag') return { categories: field['tags'] as readonly string[] }
   if (kind === 'ai-translate') return { targetLanguage: field['targetLanguage'] as string }
   // @effect-diagnostics effect/preferSchemaOverJson:off
-  if (kind === 'ai-extract') return { schema: JSON.stringify(field['schema'] ?? {}) }
+  if (kind === 'ai-extract')
+    return {
+      schema: JSON.stringify(field['schema'] ?? {}),
+      schemaPropertyCount: declaredPropertyCount(field['schema']),
+    }
   return {}
 }
 
@@ -265,9 +302,73 @@ export const fieldToRequestConfig = (
 ): AiComputeRequestConfig => ({
   prompt: field['prompt'] as string | undefined,
   systemPrompt: field['systemPrompt'] as string | undefined,
-  model: field['model'] as string | undefined,
   temperature: field['temperature'] as number | undefined,
   maxTokens: field['maxTokens'] as number | undefined,
   maxLength: field['maxLength'] as number | undefined,
   ...kindExtras(kind, field),
 })
+
+/** What a refinement is built from: the field's kind, its sources and its config. */
+export interface RefinementField {
+  readonly type: AiComputeKind
+  readonly sourceFields: readonly string[]
+  /** `true`: the answer waits as a proposal for a person, never written into the field. */
+  readonly review?: boolean | undefined
+}
+
+/** The text a refinement reads: the field's sources, a missing one as empty, space-joined. */
+export const refinementSourceOf = (
+  sourceFields: readonly string[],
+  record: Readonly<Record<string, unknown>>
+): string =>
+  sourceFields
+    .map((sourceField) => {
+      const value = record[sourceField]
+      return value === null || value === undefined ? '' : String(value)
+    })
+    .join(' ')
+
+/**
+ * The source and the request config of one refinement, from the field's config
+ * and the record's source values. ONE builder for both engines: SQLite hands it
+ * the row it just wrote, PostgreSQL the row it reads when the refinement
+ * starts, so the provider is sent the same, whole text on either. A generate
+ * field's prompt is its template with each `{{field}}` filled from the record.
+ */
+export const refinementRequestOf = (
+  field: RefinementField,
+  record: Readonly<Record<string, unknown>>
+): { readonly source: string; readonly config: AiComputeRequestConfig } => {
+  const raw: Readonly<Record<string, unknown>> = { ...field }
+  const config = fieldToRequestConfig(field.type, raw)
+  const template = raw['prompt']
+  const prompt =
+    field.type === 'ai-generate' && typeof template === 'string'
+      ? computeAiGenerateBaseline(template, field.sourceFields, record)
+      : config.prompt
+  return { source: refinementSourceOf(field.sourceFields, record), config: { ...config, prompt } }
+}
+
+/**
+ * The refined value as the field stores it. An ai-summary field with a
+ * `maxLength` keeps the first `maxLength` characters of the model's summary,
+ * the same cut its baseline takes; every other value is stored as parsed.
+ */
+export const fitRefinedValue = (
+  kind: AiComputeKind,
+  value: unknown,
+  config: AiComputeRequestConfig
+): unknown =>
+  kind === 'ai-summary' && typeof value === 'string' && typeof config.maxLength === 'number'
+    ? capSummaryLength(value, config.maxLength)
+    : value
+
+/**
+ * A record's source values as the records API shows them (a checkbox as
+ * `true` or `false`, a date as its day), from the values as stored. What a
+ * refinement sends the provider, on both engines.
+ */
+export const showSourcesOf =
+  (app: App, tableName: string) =>
+  (stored: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+    transformRecord({ id: '', ...stored }, { app, tableName }).fields

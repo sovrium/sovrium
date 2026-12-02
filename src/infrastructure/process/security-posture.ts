@@ -43,6 +43,12 @@
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
 import { isBehindDeclaredProxy } from '@/domain/kernel/url/request-base-url'
 import { parseCorsEnvConfig, parseCorsOrigins } from '@/domain/models/process-env/cors'
+import {
+  listsPrivateOutboundHost,
+  parsePrivateOutboundHosts,
+  PRIVATE_OUTBOUND_HOSTS_VAR,
+  type PrivateOutboundHost,
+} from '@/domain/models/process-env/private-outbound-hosts'
 import { resolveTrustedProxyHops } from '@/domain/models/process-env/proxy'
 import { declaredBaseUrl } from '@/domain/models/process-env/server'
 import { resolveBindHost } from '@/domain/models/process-env/server-lifecycle'
@@ -274,6 +280,48 @@ export const isCrossSiteSessionPosture = (): boolean =>
  * the webhook/http suites can reach `127.0.0.1:42xx`.
  */
 export const isSsrfRelaxed = (): boolean => isInsecureOptOut() || isPrivateOutboundOptIn()
+
+/**
+ * The refusal of a `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` entry wider than one
+ * host (a wildcard, a range, an impossible port) or one listing an address the
+ * guard never lifts (link-local, cloud metadata), naming the variable and the
+ * entry, or `undefined` when the list is usable. Checked at boot.
+ */
+export const validatePrivateOutboundHosts = (
+  source: Readonly<Record<string, string | undefined>> = env
+): string | undefined => {
+  const reading = parsePrivateOutboundHosts(source[PRIVATE_OUTBOUND_HOSTS_VAR])
+  return reading.ok ? undefined : reading.refusal
+}
+
+/** The list as last read, keyed by the value it was read from. */
+let readList: { readonly raw: string | undefined; readonly hosts: readonly PrivateOutboundHost[] } =
+  {
+    raw: undefined,
+    hosts: [],
+  }
+
+/**
+ * The hosts `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists, read once per value
+ * of the variable (the boot refuses a malformed one before any request, so a
+ * refusal reads as nothing listed here).
+ */
+const privateOutboundHosts = (): readonly PrivateOutboundHost[] => {
+  const raw = env[PRIVATE_OUTBOUND_HOSTS_VAR]
+  if (raw === readList.raw) return readList.hosts
+  const reading = parsePrivateOutboundHosts(raw)
+  readList = { raw, hosts: reading.ok ? reading.hosts : [] }
+  return readList.hosts
+}
+
+/**
+ * Whether `url`'s host and effective port are listed in
+ * `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`: such a host may reach a private or
+ * loopback address — and nothing else is lifted for it (`validateOutboundUrl`,
+ * `host-resolution.ts`).
+ */
+export const isListedPrivateOutboundHost = (url: URL): boolean =>
+  listsPrivateOutboundHost(privateOutboundHosts(), url)
 
 // There is no encryption-key posture here: no "key missing" predicate and no
 // opt-in to a deterministic built-in key. The key is provisioned per install

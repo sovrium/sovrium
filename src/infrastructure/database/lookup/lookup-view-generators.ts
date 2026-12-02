@@ -60,7 +60,7 @@ export const generateLookupViewSQL = (
   const sanitized = sanitizeTableName(table.name)
 
   // Build JOIN clauses for forward lookups
-  const joins = buildForwardLookupJoins(lookupFields, table.fields, table.name)
+  const joins = buildForwardLookupJoins(lookupFields, table.fields, table.name, allTables)
 
   // Computed (lookup/rollup/count) column SELECT list, over the base table.
   const computedSelectClause = buildComputedSelectClause(table, allTables, dialect)

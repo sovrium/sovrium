@@ -108,7 +108,6 @@ export const TranslatableDefaultSchema = Schema.optional(
  *   type: 'single-line-text',
  *   required: true,
  *   unique: false,
- *   indexed: true,
  *   default: 'Untitled'
  * }
  * ```
@@ -136,7 +135,6 @@ export const SingleLineTextFieldSchema = BaseFieldSchema.pipe(
         type: 'single-line-text',
         required: true,
         unique: false,
-        indexed: true,
         default: 'Untitled',
       },
       {

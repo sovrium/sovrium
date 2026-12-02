@@ -59,5 +59,12 @@ export default {
   'sovrium.recordDrawer.dropFiles': 'Drop files or {browse}',
   'sovrium.recordDrawer.invalidJson': 'Enter valid JSON.',
   'sovrium.recordDrawer.saveRefused': 'You can’t change this record, or it no longer exists.',
+  'sovrium.auth.invalidCode': 'That code didn’t work. Try the code your app shows now.',
+  'sovrium.twoFactor.codesHint':
+    'Keep these codes somewhere safe: each one signs you in once if you lose your authenticator app.',
+  'sovrium.twoFactor.requiredNotice':
+    '{app} requires two-step verification for your account. Turn it on to continue.',
+  'sovrium.twoFactor.scanHint':
+    'Scan this QR code with your authenticator app, then enter the code it shows.',
   'sovrium.tree.loadFailed': '{label} couldn’t load. Reload the page to try again.',
 } as const

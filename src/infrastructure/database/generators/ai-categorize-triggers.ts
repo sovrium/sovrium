@@ -8,10 +8,13 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceContentExpr,
   buildTextArrayLiteral,
-  escapeSqlString,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -34,7 +37,7 @@ const buildGuardSql = (
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;
@@ -91,18 +94,8 @@ const CATEGORY_SELECTION_SQL = `  -- 1) Try to match a category by exact keyword
 const buildNotifySql = (sanitized: string, fieldName: string): string =>
   `  NEW.${quoteSqlIdentifier(fieldName)} = chosen;
 
-  -- Emit NOTIFY so the application layer can observe + log the classification.
-  -- Payload format: JSON with table, field, value, and a condensed source prefix.
-  notify_payload := json_build_object(
-    'kind', 'categorize',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', chosen,
-    'source', left(source_content, 500),
-    'categories', to_jsonb(categories)
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql('categorize', sanitized, fieldName)}
 
   RETURN NEW;`
 
@@ -116,7 +109,8 @@ const buildNotifySql = (sanitized: string, fieldName: string): string =>
  */
 const buildCategorizeTriggerSql = (
   field: AiCategorizeField,
-  sanitized: string
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
 ): readonly string[] => {
   const fieldName = field.name
   const functionBody = `${buildGuardSql(fieldName)}
@@ -126,6 +120,7 @@ ${CATEGORY_SELECTION_SQL}
 ${buildNotifySql(sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'categorize',
@@ -167,5 +162,7 @@ export const generateAiCategorizeTriggers = (table: Table): readonly string[] =>
   if (aiCategorizeFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiCategorizeFields.flatMap((field) => buildCategorizeTriggerSql(field, sanitized))
+  return aiCategorizeFields.flatMap((field) =>
+    buildCategorizeTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

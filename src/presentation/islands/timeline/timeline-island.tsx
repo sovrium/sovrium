@@ -5,12 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { ReadingCue } from '../parts/reading-cue'
 import { ViewEmpty, ViewError, ViewMissing, type ViewStrings } from '../parts/view-states'
 import { hasDataBinding } from '../runtime/data-binding'
 import { buildTimelineItems, type TimelineConfig } from './timeline-compute'
 import { TimelineLoading } from './timeline-skeleton'
 import { TimelineView } from './timeline-view'
+import { useTimelineGantt } from './use-timeline-gantt'
 import { TimelineResizeContext, useTimelineData } from './use-timeline-resize'
+import type { TimelineSummary } from '@/domain/models/app/pages/components/component-types/display/timeline/schema'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 import type { SystemSource } from '@/domain/models/app/pages/components/system-source'
 import type { ReactElement } from 'react'
@@ -56,8 +59,21 @@ interface TimelineIslandProps {
   readonly showToday?: boolean
   /** Draw connectors between a record and the records it follows. Default off. */
   readonly showDependencies?: boolean
-  /** Field holding the predecessor ids. Without it there is nothing to connect. */
+  /**
+   * Field holding the predecessor ids — the author's, or the table's date
+   * dependencies' predecessors link named by the server. Without it there is
+   * nothing to connect.
+   */
   readonly dependencyField?: string
+  /** Draw a one-day or end-only record as a milestone on its end date. */
+  readonly milestones?: boolean
+  /** Mark the critical path over the records and connectors drawn. */
+  readonly criticalPath?: boolean
+  /**
+   * The summary row, already withheld by the server when its field or its
+   * capacity is one this reader may not read.
+   */
+  readonly summary?: TimelineSummary
   readonly emptyMessage?: string
   /**
    * The date fields this reader may move by dragging a bar's ends, named by the
@@ -65,6 +81,12 @@ interface TimelineIslandProps {
    * or empty draws no handle; a system-source timeline is never given any.
    */
   readonly resizeFields?: readonly string[]
+  /**
+   * The one zone the timeline reads calendar days in, named by the server: UTC
+   * for a `date` start field, the zone a `datetime` start field declares when
+   * it is one the server knows. Absent is the reader's own zone.
+   */
+  readonly timeZone?: string
 }
 
 const OF = 'timeline' as const
@@ -102,6 +124,53 @@ const missingOf = (
   />
 )
 
+/** The record bindings each record is placed by. */
+const configOf = (props: TimelineIslandProps, startField: string): TimelineConfig => ({
+  startField,
+  endField: props.endField,
+  labelField: props.labelField,
+  groupBy: props.groupBy,
+  colorField: props.colorField,
+  defaultZoom: props.defaultZoom,
+  dependencyField: props.dependencyField,
+  milestones: props.milestones,
+  summaryField: props.summary?.field,
+  capacityField: props.summary?.capacityField,
+  timeZone: props.timeZone,
+})
+
+/**
+ * How the view draws them. Connectors need a field to read; the critical path
+ * is marked whenever it is declared beside `showDependencies`, over whatever
+ * connectors this reader is drawn — none when the link is hidden from her.
+ */
+const viewSwitchesOf = (props: TimelineIslandProps) => ({
+  groupBy: props.groupBy,
+  colorFieldColors: props.colorFieldColors,
+  zoom: props.defaultZoom,
+  timeZone: props.timeZone,
+  showToday: props.showToday !== false,
+  showDependencies: props.showDependencies === true && props.dependencyField !== undefined,
+  criticalPath: props.criticalPath === true && props.showDependencies === true,
+  summaryFunction: props.summary?.function,
+})
+
+/**
+ * Whether the timeline declares a Gantt extra (milestones, the critical path,
+ * a summary), whose code is in its own chunk: only such a timeline loads it.
+ */
+const asksForGantt = (props: TimelineIslandProps): boolean =>
+  props.milestones === true ||
+  props.summary !== undefined ||
+  (props.criticalPath === true && props.showDependencies === true)
+
+/** The read's failure, else the Gantt chunk's: either is drawn as a failed read. */
+const failureOf = (
+  isError: boolean,
+  error: unknown,
+  failure: { readonly error: unknown } | undefined
+): { readonly error: unknown } | undefined => (isError ? { error } : failure)
+
 /**
  * data-timeline island — client-side data-bound timeline visualisation.
  *
@@ -109,70 +178,53 @@ const missingOf = (
  * - Names the missing binding if NEITHER a `dataSource.table` NOR a
  *   `dataSource.system` read-endpoint binding is configured, or no `startField`.
  * - Returns `TimelineLoading` while the records query is in flight.
- * - Says the read failed on fetch failure.
+ * - Says the read failed on fetch failure, and when a Gantt's chunk fails to load.
  * - Says there is nothing to draw when zero records come back.
  * - Otherwise renders `TimelineView` — horizontal bars on a time axis, point
  *   markers for records lacking an end date, optional swimlanes (`groupBy`)
- *   and per-value bar colors (`colorField`).
+ *   and per-value bar colors (`colorField`), milestones, connectors, the
+ *   critical path and a summary row, all over the records the reader was given.
  *
  * The island host names the timeline (`data-component="data-timeline"`) once,
  * whatever branch is drawn inside it.
  */
-export default function TimelineIsland({
-  dataSource,
-  startField,
-  endField,
-  labelField,
-  groupBy,
-  colorField,
-  colorFieldColors,
-  defaultZoom,
-  showToday,
-  showDependencies,
-  dependencyField,
-  emptyMessage,
-  resizeFields,
-  uiStrings,
-}: TimelineIslandProps): ReactElement {
-  const { records, resize, isLoading, isError, error } = useTimelineData(dataSource, {
-    startField,
-    endField,
-    resizeFields,
-  })
+export default function TimelineIsland(props: TimelineIslandProps): ReactElement {
+  const { dataSource, startField, endField, emptyMessage, resizeFields, uiStrings } = props
+  const { records, resize, isLoading, isError, error, isPlaceholderData } = useTimelineData(
+    dataSource,
+    {
+      startField,
+      endField,
+      resizeFields,
+    }
+  )
 
   const strings = uiStrings
+  const wantsGantt = asksForGantt(props)
+  const { gantt, failure } = useTimelineGantt(wantsGantt, strings)
   if (!hasDataBinding(dataSource)) return missingOf('timeline.missingTable', strings)
   if (!startField) return missingOf('timeline.missingStartField', strings)
-  if (isLoading) return <TimelineLoading strings={strings} />
-  if (isError)
-    return <ViewError {...{ error, strings, of: OF, words: WORDS, attributes: STATE.error }} />
+  // A Gantt whose extras did not arrive is a read that failed, never a bare timeline.
+  const failed = failureOf(isError, error, failure)
+  if (failed !== undefined)
+    return <ViewError {...{ ...failed, strings, of: OF, words: WORDS, attributes: STATE.error }} />
+  // A Gantt timeline waits for its extras, so it is never first drawn without them.
+  if (isLoading || (wantsGantt && !gantt)) return <TimelineLoading strings={strings} />
 
   const empty = (
     <ViewEmpty {...{ strings, of: OF, words: WORDS, message: emptyMessage, ...EMPTY }} />
   )
   if (records.length === 0) return empty
-
-  const config: TimelineConfig = {
-    startField,
-    endField,
-    labelField,
-    groupBy,
-    colorField,
-    defaultZoom,
-    dependencyField,
-  }
-  const items = buildTimelineItems(records, config)
+  const items = buildTimelineItems(records, configOf(props, startField), gantt?.itemPart)
   if (items.length === 0) return empty
 
   return (
     <TimelineResizeContext.Provider value={resize}>
+      <ReadingCue reading={isPlaceholderData} />
       <TimelineView
         items={items}
-        groupBy={groupBy}
-        colorFieldColors={colorFieldColors}
-        zoom={defaultZoom}
-        showToday={showToday !== false}
-        showDependencies={showDependencies === true && dependencyField !== undefined}
+        gantt={gantt}
+        {...viewSwitchesOf(props)}
       />
     </TimelineResizeContext.Provider>
   )

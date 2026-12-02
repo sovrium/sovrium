@@ -16,7 +16,7 @@ import {
 import {
   oversizedRecordingRefusal,
   parseSpeechEnv,
-  resolveSpeechModel,
+  resolveSpeechTierModel,
   speechPrecedenceRefusal,
   type SpeechConfig,
 } from '@/domain/models/process-env/ai/speech'
@@ -59,7 +59,7 @@ const makeConfigured = (config: SpeechConfig, refusal: string | undefined) =>
               transcribeOverHttp({
                 config,
                 input,
-                model: resolveSpeechModel(config, input.quality ?? 'accurate', input.model),
+                model: resolveSpeechTierModel(config, input.quality ?? 'accurate'),
               })
             )
           ),

@@ -7,8 +7,10 @@
 
 /**
  * The value rules EVERY record write obeys, whatever road it came through: a
- * `rich-text` value is stored cleaned by the one canonical sanitizer, and an
- * `email` / `url` value is refused when it is not one.
+ * `rich-text` value is stored cleaned by the one canonical sanitizer, an
+ * `email` / `url` value is refused when it is not one, a whole-number column
+ * (`integer`, `rating`, `progress`) refuses a fraction, and a `duration` takes
+ * whole seconds or clock text (`1:30`, `0:45:30`), stored as seconds.
  *
  * WHERE THESE RULES RUN, AND WHY THERE. They run in the write orchestrations
  * (`application/use-cases/tables/record-*-orchestration.ts`) — the one program
@@ -33,7 +35,7 @@
  * legacy value stays editable through its other columns.
  */
 
-import { sanitizeRichTextHTML } from '@/domain/kernel/sanitize/html-sanitization'
+import { sanitizeRecordRichText } from '@/domain/kernel/sanitize/html-sanitization'
 import {
   findColumnFormatViolations,
   type FormatConstrainedFieldType,
@@ -47,6 +49,108 @@ type FieldDeclaration = {
 
 /** A write's values: column name → value. */
 type WriteValues = Readonly<Record<string, unknown>>
+
+/** The column types stored as a whole number: a fraction is refused, never rounded. */
+export const WHOLE_NUMBER_FIELD_TYPES: ReadonlySet<string> = new Set([
+  'integer',
+  'rating',
+  'progress',
+])
+
+/** The sentence refusing a value of a whole-number column that is not one. */
+export const wholeNumberMessage = (field: string): string =>
+  `Field '${field}' must be a whole number`
+
+/** The sentence refusing a duration that is neither whole seconds nor clock text. */
+export const durationMessage = (field: string): string =>
+  `Field '${field}' must be a whole number of seconds, or a time such as 1:30`
+
+/** `h:mm` or `h:mm:ss`, any number of hours, minutes and seconds from 00 to 59. */
+const CLOCK_TEXT = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/
+
+/**
+ * The seconds clock text names: `1:30` is 5400, `0:45:30` is 2730. Two-part
+ * text is always hours and minutes. `undefined` for any other text.
+ */
+export const secondsOfClockText = (text: string): number | undefined => {
+  const match = CLOCK_TEXT.exec(text.trim())
+  if (match === null) return undefined
+  const [, hours = '0', minutes = '0', seconds = '0'] = match
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)
+}
+
+/**
+ * A value read as a whole number: the number, `'refused'` when it is a
+ * fraction or text that is not a number, `undefined` when there is nothing to
+ * judge (no value, blank text, or a value of another kind the column's own
+ * rules answer).
+ */
+const wholeNumberOf = (value: unknown): number | 'refused' | undefined => {
+  if (typeof value === 'number') return Number.isInteger(value) ? value : 'refused'
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  const parsed = Number(value.trim())
+  return Number.isInteger(parsed) ? parsed : 'refused'
+}
+
+/** A duration value read as seconds: whole seconds, the text of them, or clock text. */
+const durationSecondsOf = (value: unknown): number | 'refused' | undefined => {
+  const clock = typeof value === 'string' ? secondsOfClockText(value) : undefined
+  return clock ?? wholeNumberOf(value)
+}
+
+/** One supplied value of a whole-number or duration column, judged. */
+type JudgedNumber = {
+  readonly field: string
+  readonly read: number | 'refused' | undefined
+  readonly duration: boolean
+}
+
+const judgedNumbers = (
+  tableFields: readonly FieldDeclaration[],
+  values: WriteValues
+): readonly JudgedNumber[] =>
+  tableFields.flatMap((field): readonly JudgedNumber[] => {
+    if (!Object.hasOwn(values, field.name)) return []
+    const value = values[field.name]
+    if (field.type === 'duration') {
+      return [{ field: field.name, read: durationSecondsOf(value), duration: true }]
+    }
+    return WHOLE_NUMBER_FIELD_TYPES.has(field.type)
+      ? [{ field: field.name, read: wholeNumberOf(value), duration: false }]
+      : []
+  })
+
+/**
+ * The values with every `duration` the write supplies as text of seconds or
+ * as clock text replaced by its number of seconds. Every other value, and a
+ * duration that is refused, is left as written.
+ */
+export const normaliseDurationValues = (
+  tableFields: readonly FieldDeclaration[],
+  values: WriteValues
+): Readonly<Record<string, unknown>> => {
+  const seconds = judgedNumbers(tableFields, values).flatMap((judged) =>
+    judged.duration && typeof judged.read === 'number' && values[judged.field] !== judged.read
+      ? [[judged.field, judged.read] as const]
+      : []
+  )
+  return seconds.length === 0 ? values : { ...values, ...Object.fromEntries(seconds) }
+}
+
+/**
+ * Every whole-number or duration value the write supplies that is not one, in
+ * the table's field order, each with its sentence naming the field.
+ */
+export const findWholeNumberViolations = (
+  tableFields: readonly FieldDeclaration[],
+  values: WriteValues
+): readonly FieldFormatViolation[] =>
+  judgedNumbers(tableFields, values)
+    .filter((judged) => judged.read === 'refused')
+    .map((judged) => ({
+      field: judged.field,
+      message: judged.duration ? durationMessage(judged.field) : wholeNumberMessage(judged.field),
+    }))
 
 /**
  * The developer-facing sentence for each format violation, naming the column.
@@ -77,22 +181,22 @@ export interface CheckedWriteValues {
 
 /**
  * The values with every `rich-text` string the write supplies cleaned by
- * {@link sanitizeRichTextHTML}: scripts, event handlers and script links go,
+ * {@link sanitizeRecordRichText}, the sanitizer's record profile: scripts, event handlers and script links go,
  * ordinary formatting stays. Selected by declared field TYPE, so a
  * `long-text` or `single-line-text` value holding angle brackets is left
  * byte-identical.
  */
 export const cleanRichTextValues = (
   tableFields: readonly FieldDeclaration[],
-  values: WriteValues
+  values: WriteValues,
+  /** The sanitizer's profile: a record's, unless a hosted form's answer is cleaned (no image). */
+  clean: (html: string) => string = sanitizeRecordRichText
 ): Readonly<Record<string, unknown>> => {
   const richText = new Set(tableFields.filter((f) => f.type === 'rich-text').map((f) => f.name))
   if (!Object.keys(values).some((key) => richText.has(key))) return values
   return Object.fromEntries(
     Object.entries(values).map(([key, value]) =>
-      richText.has(key) && typeof value === 'string'
-        ? [key, sanitizeRichTextHTML(value)]
-        : [key, value]
+      richText.has(key) && typeof value === 'string' ? [key, clean(value)] : [key, value]
     )
   )
 }
@@ -107,17 +211,43 @@ export const findFieldFormatViolations = (
     message: FIELD_FORMAT_MESSAGES[violation.type](violation.field),
   }))
 
-/** One write's values: cleaned, and judged against their columns' formats. */
+/** Every format and every whole number the values break, formats first. */
+const findValueViolations = (
+  tableFields: readonly FieldDeclaration[],
+  values: WriteValues
+): readonly FieldFormatViolation[] => [
+  ...findFieldFormatViolations(tableFields, values),
+  ...findWholeNumberViolations(tableFields, values),
+]
+
+/** One write's values: cleaned, durations read as seconds, and judged against their columns. */
 export const checkRecordWriteValues = (
   tableFields: readonly FieldDeclaration[],
   values: WriteValues
 ): CheckedWriteValues => ({
-  values: cleanRichTextValues(tableFields, values),
-  violations: findFieldFormatViolations(tableFields, values),
+  values: cleanRichTextValues(tableFields, normaliseDurationValues(tableFields, values)),
+  violations: findValueViolations(tableFields, values),
 })
 
 /**
- * A bulk write's rows: each cleaned, and every format any row breaks, carrying
+ * The status a refusal answers with: 400 when every violation is a value its
+ * column cannot hold as a number (a fraction, a duration that is not one),
+ * the records API's 422 when any is a malformed format.
+ */
+export const violationStatus = (
+  tableFields: readonly FieldDeclaration[],
+  violations: readonly FieldFormatViolation[]
+): 400 | 422 => {
+  const numeric = new Set(
+    tableFields
+      .filter((field) => field.type === 'duration' || WHOLE_NUMBER_FIELD_TYPES.has(field.type))
+      .map((field) => field.name)
+  )
+  return violations.every((violation) => numeric.has(violation.field)) ? 400 : 422
+}
+
+/**
+ * A bulk write's rows: each cleaned, and every value any row breaks, carrying
  * the row's position — one broken row refuses the whole batch.
  */
 export const checkRecordWriteRows = (
@@ -127,8 +257,10 @@ export const checkRecordWriteRows = (
   readonly rows: readonly Readonly<Record<string, unknown>>[]
   readonly violations: readonly FieldFormatViolation[]
 } => ({
-  rows: rows.map((row) => cleanRichTextValues(tableFields, row)),
+  rows: rows.map((row) =>
+    cleanRichTextValues(tableFields, normaliseDurationValues(tableFields, row))
+  ),
   violations: rows.flatMap((row, index) =>
-    findFieldFormatViolations(tableFields, row).map((violation) => ({ ...violation, index }))
+    findValueViolations(tableFields, row).map((violation) => ({ ...violation, index }))
   ),
 })

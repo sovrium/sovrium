@@ -1,0 +1,117 @@
+# The tea estates and merchants the products are bought from. A supplier's
+# lead time is what tells you how early to reorder its products.
+id: 1
+name: suppliers
+label: Supplier
+labelPlural: Suppliers
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: contact_email
+    label: Contact email
+    type: email
+  - id: 3
+    name: phone
+    label: Phone
+    type: phone-number
+  # Where the goods come from, the facet the toolbar filters on.
+  - id: 9
+    name: origin
+    label: Origin
+    type: single-select
+    options:
+      - India
+      - China
+      - Japan
+      - United Kingdom
+  - id: 4
+    name: lead_time_days
+    label: Lead time (days)
+    type: integer
+    min: 0
+  - id: 5
+    name: rating
+    label: Rating
+    type: rating
+    max: 5
+  # The reverse side of `products.supplier`: the drawer lists them and the
+  # count below adds them up.
+  - id: 6
+    name: products
+    label: Products
+    type: relationship
+    relatedTable: products
+    relationType: one-to-many
+  - id: 7
+    name: product_count
+    label: Products supplied
+    type: count
+    relationshipField: products
+  - id: 8
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 10
+    name: website
+    label: Website
+    type: url
+  # A button in the supplier's sheet and on its grid row that goes to the
+  # supplier's website, in the same tab: Back returns to the app.
+  - id: 11
+    name: open_website
+    label: Open website
+    type: button
+    action: url
+    url: $record.website
+  # The code the supplier's own ordering portal asks for. It is write-only:
+  # anyone who may edit the supplier can set or replace it, and no answer,
+  # export or history ever shows it back, the admin's included.
+  - id: 12
+    name: portal_code
+    label: Portal access code
+    type: single-line-text
+    writeOnly: true
+  # Stamped by config/automations/stamp-supplier-review.yaml whenever the
+  # supplier's terms are edited, so the date of the last review is always true.
+  - id: 13
+    name: reviewed_on
+    label: Terms reviewed on
+    type: date
+  # Kept by config/automations/keep-previous-lead-time.yaml whenever the lead
+  # time changes, so a slowing supplier shows the figure it used to have.
+  - id: 14
+    name: previous_lead_time_days
+    label: Previous lead time (days)
+    type: integer
+
+views:
+  - id: all_suppliers
+    name: All suppliers
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  # The suppliers to order from first when stock runs low.
+  - id: slowest_first
+    name: Slowest to deliver first
+    sorts:
+      - { field: lead_time_days, direction: desc }
+
+# Bank details typed into a note are masked for everyone but an admin: a
+# member reads an account number as its last four characters, on every page,
+# export and API answer, while the admin reads it whole.
+dataProtection:
+  - detect: iban
+    action: mask
+    fields: [notes]
+
+# Members read the suppliers; only an admin adds, edits or removes one,
+# because a supplier's terms are agreed by the operations lead.
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]

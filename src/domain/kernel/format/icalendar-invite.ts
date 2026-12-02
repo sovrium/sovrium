@@ -35,6 +35,21 @@ export interface InviteTime {
   readonly timeZone: string
 }
 
+/** Whether the event is on, maybe, or off (`STATUS`). */
+export type InviteStatus = 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED'
+
+/** How a repeating event repeats: its `RRULE` text, and the year its `UNTIL` falls in, if any. */
+export interface InviteRecurrence {
+  readonly rule: string
+  readonly untilYear?: number | undefined
+}
+
+/** A reminder's lead time before the start: a whole number of minutes, hours or days. */
+export interface InviteAlarm {
+  readonly amount: number
+  readonly unit: 'm' | 'h' | 'd'
+}
+
 /** The event an invite holds. `end` is exclusive, of the same kind as `start`. */
 export interface IcsInvite {
   readonly uid: string
@@ -44,7 +59,24 @@ export interface IcsInvite {
   readonly end: InviteDay | InviteTime
   readonly location?: string | undefined
   readonly description?: string | undefined
+  /** Absent: the file states no status. `CANCELLED` sends the file as a cancellation. */
+  readonly status?: InviteStatus | undefined
+  readonly recurrence?: InviteRecurrence | undefined
+  /** Occurrences of a repeating event that do not take place, of the same kind as `start`. */
+  readonly exdates?: readonly (InviteDay | InviteTime)[] | undefined
+  readonly alarms?: readonly InviteAlarm[] | undefined
 }
+
+/** The instant a file's `SEQUENCE` counts from: 2000-01-01T00:00:00Z. */
+const SEQUENCE_EPOCH_MS = Date.UTC(2000, 0, 1)
+
+/**
+ * The file's `SEQUENCE`: whole seconds from 2000-01-01T00:00:00Z to its
+ * `DTSTAMP`, so a file written later for the same event always supersedes an
+ * earlier one, and the value fits iCalendar's signed 32-bit integer until 2068.
+ */
+export const inviteSequence = (stampMs: number): number =>
+  Math.max(0, Math.floor((stampMs - SEQUENCE_EPOCH_MS) / 1000))
 
 const CRLF = '\r\n'
 
@@ -139,14 +171,27 @@ const observanceLines = (transition: Transition): readonly string[] => {
   ]
 }
 
+/** How many years after its start a repeating event's zone declares its changes. */
+const RECURRING_ZONE_YEARS = 5
+
 /**
  * The `VTIMEZONE` defining `zone` around `epochMs`: its offset changes over the
  * event's year and the year before (so the observance in force at the event is
- * always declared), or one fixed observance for a zone without changes.
+ * always declared) — through five years after it for a repeating event, or to
+ * the year its rule ends, whichever is sooner — or one fixed observance for a
+ * zone without changes.
  */
-const timezoneLines = (zone: string, epochMs: number): readonly string[] => {
+const timezoneLines = (
+  zone: string,
+  epochMs: number,
+  recurrence: InviteRecurrence | undefined
+): readonly string[] => {
   const year = new Date(epochMs).getUTCFullYear()
-  const transitions = transitionsOf(zone, year - 1, year)
+  const lastYear =
+    recurrence === undefined
+      ? year
+      : Math.max(year, Math.min(year + RECURRING_ZONE_YEARS, recurrence.untilYear ?? Infinity))
+  const transitions = transitionsOf(zone, year - 1, lastYear)
   const offset = zoneOffsetMinutes(epochMs, zone)
   const observances =
     transitions.length === 0
@@ -171,24 +216,56 @@ const timeLine = (name: string, time: InviteDay | InviteTime): string =>
 const textLine = (name: string, value: string | undefined): readonly string[] =>
   value === undefined || value === '' ? [] : [`${name}:${escapeIcsText(value)}`]
 
+/** A reminder's `TRIGGER`, a negative duration: `-PT15M`, `-PT2H`, `-P1D`. */
+const alarmTrigger = ({ amount, unit }: InviteAlarm): string =>
+  unit === 'd' ? `-P${String(amount)}D` : `-PT${String(amount)}${unit === 'h' ? 'H' : 'M'}`
+
+/** One display reminder showing the event's title. */
+const alarmLines = (alarm: InviteAlarm, summary: string): readonly string[] => [
+  'BEGIN:VALARM',
+  'ACTION:DISPLAY',
+  `TRIGGER:${alarmTrigger(alarm)}`,
+  `DESCRIPTION:${escapeIcsText(summary)}`,
+  'END:VALARM',
+]
+
+/**
+ * The repeat rule and the skipped occurrences of the event. The rule is not
+ * TEXT and is copied as written, but never with a line break, which would add
+ * a property.
+ */
+const recurrenceLines = (invite: IcsInvite): readonly string[] =>
+  invite.recurrence === undefined
+    ? []
+    : [
+        `RRULE:${invite.recurrence.rule.replace(/[\r\n]/g, '')}`,
+        ...(invite.exdates ?? []).map((date) => timeLine('EXDATE', date)),
+      ]
+
 /** The invite as a whole `.ics` file, CRLF-terminated and folded, served as `text/calendar`. */
 export const writeICalendarInvite = (invite: IcsInvite): string => {
-  const { start, end } = invite
+  const { start, end, status } = invite
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Sovrium//Calendar Invite//EN',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    ...(start.kind === 'zoned' ? timezoneLines(start.timeZone, start.epochMs) : []),
+    status === 'CANCELLED' ? 'METHOD:CANCEL' : 'METHOD:PUBLISH',
+    ...(start.kind === 'zoned'
+      ? timezoneLines(start.timeZone, start.epochMs, invite.recurrence)
+      : []),
     'BEGIN:VEVENT',
     `UID:${escapeIcsText(invite.uid)}`,
     `DTSTAMP:${formatIcsUtc(invite.stampMs)}`,
+    `SEQUENCE:${String(inviteSequence(invite.stampMs))}`,
     timeLine('DTSTART', start),
     timeLine('DTEND', end),
+    ...recurrenceLines(invite),
+    ...(status === undefined ? [] : [`STATUS:${status}`]),
     ...textLine('SUMMARY', invite.summary),
     ...textLine('LOCATION', invite.location),
     ...textLine('DESCRIPTION', invite.description),
+    ...(invite.alarms ?? []).flatMap((alarm) => alarmLines(alarm, invite.summary)),
     'END:VEVENT',
     'END:VCALENDAR',
   ]

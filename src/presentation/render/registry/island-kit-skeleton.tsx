@@ -47,7 +47,7 @@ export function IslandSkeleton({
   const style = useMemo(() => ({ minHeight }), [minHeight])
   return (
     <>
-      {label === undefined ? undefined : <span className="text-md block font-medium">{label}</span>}
+      {label === undefined ? undefined : <span className="block text-sm font-medium">{label}</span>}
       <div
         role="status"
         aria-busy="true"

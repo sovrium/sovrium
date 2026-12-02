@@ -1,0 +1,22 @@
+# Two interviews already booked by the candidates at the Interview stage, at
+# the same times as on their candidate records. Times are in UTC: 13:30 UTC
+# is 14:30 or 15:30 in Paris, inside the booking form's afternoon hours.
+records:
+  - key: i01
+    fields:
+      full_name: 'Noor Haddad'
+      email: noor.haddad@mailbox.example
+      starts_at: '{{today+2d 13:30}}'
+      ends_at: '{{today+2d 13:50}}'
+      seat: 0
+      status: confirmed
+      visitor_timezone: Europe/Paris
+  - key: i02
+    fields:
+      full_name: 'Hugo Lambert'
+      email: hugo.lambert@mailbox.example
+      starts_at: '{{today+4d 14:00}}'
+      ends_at: '{{today+4d 14:20}}'
+      seat: 0
+      status: confirmed
+      visitor_timezone: Europe/London

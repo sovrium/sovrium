@@ -34,15 +34,15 @@ const feedFieldName = (description: string) =>
  */
 export const TableCalendarFeedSchema = Schema.Struct({
   start: feedFieldName(
-    'The field an event starts at: a `date` or `datetime` field of this table. A `date` field makes all-day events. A row whose field is empty is left out of the feed.'
+    'The field an event starts at: a `date` or `datetime` field of this table. A `date` field makes all-day events. A row whose field is empty is left out of the feed. A lookup of a `date` or `datetime` field of one related row is accepted.'
   ),
   end: Schema.optional(
     feedFieldName(
-      'The field an event ends at, of the same type as `start`. A `date` end is the last day the event covers. Left out, or empty on a row, a `date` event lasts one day and a `datetime` event has no duration.'
+      'The field an event ends at, of the same type as `start`. A `date` end is the last day the event covers. Left out, or empty on a row, a `date` event lasts one day and a `datetime` event has no duration. A lookup of one related row is accepted.'
     )
   ),
   title: feedFieldName(
-    "The field shown as the event's title: a `single-line-text`, `long-text`, `email`, `url`, `phone-number`, `single-select` or `status` field of this table. A person who may not read it sees events without a title."
+    "The field shown as the event's title: a `single-line-text`, `long-text`, `email`, `url`, `phone-number`, `single-select` or `status` field of this table. A person who may not read it sees events without a title. A lookup of one related row, or a many-to-one or one-to-one relationship shown by its label, is accepted."
   ),
   description: Schema.optional(
     feedFieldName(

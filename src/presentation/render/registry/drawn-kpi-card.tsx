@@ -25,9 +25,13 @@ import type { ReactElement } from 'react'
 interface DrawnKpi {
   readonly props: Readonly<Record<string, unknown>>
   readonly metric: number | null
+  /** When the server read the figure: the island takes it as its first read while fresh. */
+  readonly at?: number
   readonly currentLang: string | undefined
   readonly valueClassName?: string
   readonly toneClassName?: string
+  /** The host mark naming the figure's planned read: its island starts from the page's data block. */
+  readonly planned?: Readonly<Record<string, string>>
 }
 
 /** The figure's text, as the island prints it: the neutral dash for no figure. */
@@ -55,7 +59,7 @@ const figureText = (
  */
 export function drawnKpiCard(
   elementProps: Record<string, unknown>,
-  { props, metric, currentLang, valueClassName, toneClassName }: DrawnKpi
+  { props, metric, at, currentLang, valueClassName, toneClassName, planned = {} }: DrawnKpi
 ): ReactElement {
   const label = typeof elementProps.label === 'string' ? elementProps.label : undefined
   const description =
@@ -64,7 +68,11 @@ export function drawnKpiCard(
     <div
       id={elementProps.id as string | undefined}
       data-island="kpi"
-      data-island-props={JSON.stringify({ ...props, drawn: metric })}
+      // A planned figure is in the page's data block: its props carry no copy of it.
+      data-island-props={JSON.stringify(
+        Object.keys(planned).length > 0 ? props : { ...props, drawn: metric, drawnAt: at }
+      )}
+      {...planned}
       data-island-drawn=""
       {...namedHost('kpi')}
       data-testid={elementProps['data-testid'] as string | undefined}

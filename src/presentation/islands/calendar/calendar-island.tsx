@@ -7,8 +7,10 @@
 
 import { useMemo } from 'react'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
+import { ReadingCue } from '../parts/reading-cue'
 import { ViewError, ViewMissing, type ViewStrings } from '../parts/view-states'
 import { resolvePageTimezone } from '../runtime/page-timezone'
+import { useReadWindow } from './calendar-read-window'
 import { CalendarLoading } from './calendar-skeleton'
 import { CalendarViewComponent } from './calendar-view'
 import { recordsToCalendarEvents } from './record-to-event'
@@ -44,6 +46,8 @@ interface CalendarIslandProps {
   }
   readonly dateField?: string
   readonly endDateField?: string
+  /** A checkbox that, ticked, draws a date-time event in the all-day row. */
+  readonly allDayField?: string
   readonly defaultView?: CalendarView
   readonly labelField?: string
   readonly colorField?: string
@@ -98,63 +102,46 @@ const MISSING = {
 } as const
 const FAILED = { of: 'calendar', words: WORDS } as const
 
-export default function CalendarIsland({
-  dataSource,
-  dateField,
-  endDateField,
-  defaultView,
-  labelField,
-  colorField,
-  colorFieldColors,
-  dateOnlyFields,
-  fieldTimeZones,
-  maxEventsPerDay,
-  calendarEvent,
-  calendarInteraction,
-  calendarClasses,
-  publishes,
-  uiStrings,
-}: CalendarIslandProps): ReactElement {
-  const { data, isLoading, isError, error } = useCalendarRecords(dataSource)
-  const select = useRecordSelectionToggle(publishes)
+export default function CalendarIsland(props: CalendarIslandProps): ReactElement {
+  const { dataSource, dateField, endDateField, defaultView, fieldTimeZones, maxEventsPerDay } =
+    props
+  const { calendarEvent, calendarInteraction, calendarClasses, publishes, uiStrings } = props
   const { pageZone, zoneOf } = useZones(fieldTimeZones)
+  const { window, onDrawn } = useReadWindow(pageZone)
+  const dates = { dateField, endDateField }
+  const { query, queryKey } = useCalendarRecords(dataSource, window, dates)
+  const { data, isLoading, isError, error } = query
+  const select = useRecordSelectionToggle(publishes)
+  if (!dateField) return <ViewMissing {...{ ...MISSING, strings: uiStrings }} />
+  if (isLoading) return <CalendarLoading strings={uiStrings} />
+  if (isError) return <ViewError {...{ ...FAILED, error, strings: uiStrings }} />
 
-  const strings = uiStrings
-  if (!dateField) return <ViewMissing {...{ ...MISSING, strings }} />
-  if (isLoading) return <CalendarLoading strings={strings} />
-  if (isError) return <ViewError {...{ ...FAILED, error, strings }} />
+  // The field mappings (date, end, all-day, label, colour, day-only) as declared.
+  const events = recordsToCalendarEvents(data?.records ?? [], { ...props, dateField, zoneOf })
 
-  const events = recordsToCalendarEvents(data?.records ?? [], {
-    dateField,
-    endDateField,
-    labelField,
-    colorField,
-    colorFieldColors,
-    dateOnlyFields,
-    zoneOf,
-  })
-
-  // A system source is READ-ONLY: there is no records table to write to, so the
-  // DB-table-only write affordances are gated off. `tableName` is undefined for a
-  // system source (drag-reschedule + create-modal POST are keyed on a table), and
-  // we also drop `calendarInteraction` so an onDateClick create can never fire.
-  // View switching (month/week/day) is a read-side control and stays on.
-  const isSystemSource = Boolean(dataSource?.system)
-
+  // A system source is READ-ONLY: no records table to write to, so the write
+  // affordances are off (`tableName` is undefined; drag-reschedule and the create
+  // modal are keyed on a table) and `calendarInteraction` is dropped so an
+  // onDateClick create never fires. Switching month/week/day is a read: it stays.
   return (
-    <CalendarViewComponent
-      events={events}
-      defaultView={defaultView}
-      maxEventsPerDay={maxEventsPerDay}
-      calendarEvent={calendarEvent}
-      {...(select !== undefined && { select })}
-      calendarInteraction={isSystemSource ? undefined : calendarInteraction}
-      tableName={dataSource?.table}
-      dateField={dateField}
-      endDateField={endDateField}
-      pageZone={pageZone}
-      zoneOf={zoneOf}
-      calendarClasses={calendarClasses}
-    />
+    <>
+      <ReadingCue reading={query.isPlaceholderData} />
+      <CalendarViewComponent
+        events={events}
+        defaultView={defaultView}
+        maxEventsPerDay={maxEventsPerDay}
+        calendarEvent={calendarEvent}
+        {...(select !== undefined && { select })}
+        calendarInteraction={dataSource?.system ? undefined : calendarInteraction}
+        tableName={dataSource?.table}
+        dateField={dateField}
+        endDateField={endDateField}
+        pageZone={pageZone}
+        zoneOf={zoneOf}
+        calendarClasses={calendarClasses}
+        openerKey={queryKey}
+        onDrawn={onDrawn}
+      />
+    </>
   )
 }

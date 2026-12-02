@@ -75,6 +75,8 @@ export interface AdminFormSubmissionRow {
   readonly submittedAt: Date | string
   readonly status: string | null
   readonly deletedAt: Date | string | null
+  /** The form's classification label when it accepted the submission; null when it carried none. */
+  readonly classification?: string | null
 }
 
 /**

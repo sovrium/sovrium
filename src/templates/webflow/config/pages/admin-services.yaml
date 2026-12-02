@@ -1,0 +1,59 @@
+# Every service the studio offers. A record here is a card on /services as
+# soon as it is saved, in the order of its Order number.
+name: admin-services
+path: /admin/services
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Services · Kestrel & Finch
+  description: The services on the services page, their length and the price each starts from.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Services
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: services-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: services
+                  bindTo: services-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: phase, label: Phase }
+                  - { field: length_label, label: Length }
+                  - { field: price_from, label: From }
+                  - { field: sort_order, label: Order }
+                summary:
+                  - { field: name, function: count, label: Services }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: services-record
+                emptyMessage: No services yet.
+                emptyDescription: Add the first one with New service. It is on the services page as soon as it is saved.
+                noMatchMessage: No services match these filters.
+              - $ref: ./_services-record.yaml

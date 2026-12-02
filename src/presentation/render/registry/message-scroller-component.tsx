@@ -15,14 +15,14 @@ import type { ComponentRenderer } from './component-dispatch-config'
 import type { CSSProperties } from 'react'
 
 /**
- * A bound frame's binding, as its island follows it: the table, and the
- * refresh its `dataSource` asks for. Nothing for an unbound frame.
+ * A bound frame's binding, as its island follows it: the table. Nothing for an
+ * unbound frame.
  */
 const liveSourceOf = (dataSource: unknown): Readonly<Record<string, unknown>> => {
   if (dataSource === null || typeof dataSource !== 'object') return {}
-  const { table, refreshMode, pollIntervalMs } = dataSource as Readonly<Record<string, unknown>>
+  const { table } = dataSource as Readonly<Record<string, unknown>>
   if (typeof table !== 'string') return {}
-  return { source: { table, refreshMode, pollIntervalMs } }
+  return { source: { table } }
 }
 
 /** Where the frame opens and whether it follows new turns, as its island reads them. */

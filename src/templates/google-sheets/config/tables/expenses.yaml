@@ -1,0 +1,255 @@
+# The expense sheet: one row per thing the team paid for. It is the one wide
+# table of the app, typed into like a spreadsheet; its saved views (to approve,
+# to repay, grouped by category or by person) are the tabs along its top.
+#
+# Where a spreadsheet would use a data-validation dropdown, a column here is a
+# typed field: Status only takes its four values, Category only the lines of
+# the budget sheet, Date only a date. Nothing malformed gets in.
+id: 1
+name: expenses
+label: Expense
+labelPlural: Expenses
+fields:
+  - id: 1
+    name: date
+    label: Date
+    type: date
+    required: true
+  - id: 2
+    name: merchant
+    label: Merchant
+    type: single-line-text
+    required: true
+  # A dropdown fed by another sheet: the choices are the lines of Budgets.
+  - id: 3
+    name: category
+    label: Category
+    type: relationship
+    relatedTable: budgets
+    relationType: many-to-one
+    displayField: category
+    required: true
+  - id: 4
+    name: amount
+    label: Amount
+    type: currency
+    currency: EUR
+    precision: 2
+    required: true
+  - id: 5
+    name: vat_rate
+    label: VAT rate
+    type: percentage
+    precision: 1
+    min: 0
+    max: 100
+    default: 20
+  # The VAT inside the amount, worked out from the rate: what the studio may
+  # claim back. A formula column, so nobody types it and nobody gets it wrong.
+  - id: 6
+    name: vat
+    label: VAT
+    type: formula
+    formula: ROUND(amount * vat_rate / (100 + vat_rate), 2)
+    resultType: number
+    format: currency
+    currency: EUR
+    precision: 2
+  # The person who paid. It defaults to whoever adds the row, and it decides
+  # who may read the row: a member sees only their own (see the rule below).
+  - id: 7
+    name: paid_by
+    label: Paid by
+    type: user
+    default: $currentUser
+  - id: 8
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - value: Submitted
+        color: '#8A5700'
+      - value: Approved
+        color: '#007B89'
+      - value: Reimbursed
+        color: '#6D7571'
+      - value: Rejected
+        color: '#BA3535'
+    default: Submitted
+  # What the studio owes back: the amount once it is approved, nothing before
+  # or after. The To repay view adds this column up.
+  - id: 9
+    name: to_repay
+    label: To repay
+    type: formula
+    formula: "CASE WHEN status = 'Approved' THEN amount ELSE 0 END"
+    resultType: number
+    format: currency
+    currency: EUR
+    precision: 2
+  - id: 10
+    name: billable
+    label: Rebill to client
+    type: checkbox
+    default: false
+  # The photo or PDF of the receipt, kept in the studio's own storage rather
+  # than as a link to somewhere else.
+  - id: 11
+    name: receipt
+    label: Receipt
+    type: single-attachment
+    bucket: receipts
+  - id: 12
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 13
+    name: created_at
+    label: Added
+    type: created-at
+  # Set once by the expense-reference automation, never typed.
+  - id: 14
+    name: reference
+    label: Reference
+    type: single-line-text
+  # The video room for this expense, on the office video service
+  # (`VIDEO_ROOM_URL`): everyone who opens it joins the same room.
+  - id: 15
+    name: call
+    label: Join the call
+    type: button
+    action: call
+  # The budget line the AI reads from the merchant and the notes, proposed
+  # beside the one chosen, so a wrong category stands out.
+  - id: 16
+    name: suggested_category
+    label: Suggested line
+    type: ai-categorize
+    sourceFields: [merchant, notes]
+    categories: [Travel, Meals, Office, Software, Equipment]
+    # The AI proposes; a person accepts or dismisses. Nothing is written into
+    # the cell until someone who may edit the expense accepts the proposal.
+    review: true
+    computeOn: create
+  # One sentence for the accountant on why the studio paid for it, written
+  # by the AI from the merchant, the amount and the notes.
+  - id: 17
+    name: justification
+    label: Justification
+    type: ai-generate
+    sourceFields: [merchant, amount, notes]
+    prompt: 'In one sentence for the accountant, say why a design studio paid {{amount}} euros to {{merchant}}, from these notes: {{notes}}'
+    temperature: 0.2
+
+# The saved views, each one a tab above the grid: the same rows, filtered,
+# sorted or grouped. Choosing one changes what you see, never the rows.
+views:
+  - id: all_expenses
+    name: All expenses
+    isDefault: true
+    sorts:
+      - { field: date, direction: desc }
+    # The amounts are shaded from green, the smallest, to red, the largest,
+    # the way a spreadsheet's colour scale makes the big spends stand out.
+    colors:
+      - target: amount
+        scale: { min: '#bbf7d0', max: '#fecaca' }
+  # Who spent what, on which line: grouped by who paid, then by budget line,
+  # each group with its total. Rejected expenses are left out. The Summary's
+  # Spend by person grid reads this view.
+  - id: spend_by_person
+    name: By person and line
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Rejected }
+    sorts:
+      - { field: date, direction: desc }
+    groupBy:
+      field: paid_by
+      thenBy: [{ field: category }]
+  - id: to_approve
+    name: To approve
+    filters:
+      and:
+        - { field: status, operator: equals, value: Submitted }
+    sorts:
+      - { field: date, direction: asc }
+    groupBy:
+      field: paid_by
+  - id: to_repay
+    name: To repay
+    filters:
+      and:
+        - { field: status, operator: equals, value: Approved }
+    sorts:
+      - { field: date, direction: asc }
+  - id: by_category
+    name: By category
+    sorts:
+      - { field: date, direction: desc }
+    groupBy:
+      field: category
+  - id: by_person
+    name: By person
+    sorts:
+      - { field: date, direction: desc }
+    groupBy:
+      field: paid_by
+
+# Colours a person sets on a cell herself, fill and text, as in a
+# spreadsheet: Nadia marks the rows she wants to look at again.
+cellColors: true
+
+# The assistant may read the expense sheet, as the person asking may.
+aiAccess: true
+
+# A question about one expense is asked on the expense itself, in its
+# Activity tab, and the person who paid it is told in the bell.
+comments:
+  threading: true
+
+# An expense is kept ten years after its date, the time the accounts have to
+# be kept, then a daily sweep deletes it for good.
+retention:
+  field: date
+  days: 3650
+
+# A card number typed into the notes is refused before anything is stored:
+# the error names the Notes field, never the number.
+dataProtection:
+  - detect: card-number
+    fields: [notes]
+    action: block
+
+# Everyone signed in adds and edits expenses; only an admin approves one (the
+# status column) or deletes one. A member who tries is answered 404, the same
+# answer as for a row that does not exist. Taking the whole sheet out (the
+# CSV export, a copy of a selection, a print) is the admin's: a member reads
+# her own rows on screen and nothing more leaves with her.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  export: [admin]
+  comment: [admin, member]
+  fields:
+    - field: status
+      write: [admin]
+    - field: paid_by
+      write: [admin]
+
+# What a shared spreadsheet cannot do: each member reads and edits only the
+# rows they paid for, enforced on the server for every page and every API
+# call. An admin reads and edits every row.
+rowLevelPermissions:
+  read:
+    when:
+      field: paid_by
+      operator: eq
+      value: $currentUser.id
+  write:
+    when:
+      field: paid_by
+      operator: eq
+      value: $currentUser.id

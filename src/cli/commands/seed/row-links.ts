@@ -13,10 +13,10 @@
  * row of that table exists (`writeSelfLinks`). A many-to-many link to ANOTHER
  * table is a junction row, which needs the rows at both of its ends: it orders
  * no table (`table-order.ts`), so it is written once every table's rows exist
- * (`addCreatedLinks`, or `replaceSeededLinks` on an upsert replay).
+ * (`create-rows.ts`, or `replaceSeededLinks` on an upsert replay).
  *
- * The record write itself is the seed writer's (`write.ts`), handed in as a
- * {@link WriteRowLinks}, so this module writes nothing itself.
+ * The record write itself is the seed writer's (`write.ts`, `create-rows.ts`),
+ * handed in as a {@link WriteRowLinks}, so this module writes nothing itself.
  */
 
 import { referencesOf } from '@/application/use-cases/seed/seed-values'
@@ -88,7 +88,7 @@ export const resolveDeferredLinks = (
   resolveEachRecord(context, index, table, (fields) => deferredLinksOf(table, fields))
 
 /** Only a row's links to the same table — what the second pass writes. */
-const selfLinksOf = (table: PlannedSeedTable, fields: PlannedFields): PlannedFields =>
+export const selfLinksOf = (table: PlannedSeedTable, fields: PlannedFields): PlannedFields =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => isSelfLink(table, value)))
 
 /**
@@ -129,25 +129,3 @@ export const writeSelfLinks = (
         }),
       Promise.resolve(index)
     )
-
-/**
- * Add each freshly created row's many-to-many links, once every table's rows
- * exist. The rows are new, so their link sets start empty and an add is the
- * whole write.
- */
-export const addCreatedLinks = async (
-  write: WriteRowLinks,
-  context: SeedResolveContext,
-  index: SeedKeyIndex,
-  table: PlannedSeedTable
-): Promise<SeedKeyIndex> => {
-  if (table.manyToManyFields.length === 0) return index
-  const resolved = await resolveDeferredLinks(context, index, table)
-  await table.records.reduce<Promise<void>>((previous, record, position) => {
-    const links = resolved.value[position] ?? {}
-    const id = idOfKey(resolved.index, table.name, record.key)
-    if (id === undefined || Object.keys(links).length === 0) return previous
-    return previous.then(() => write({ key: record.key, id }, links))
-  }, Promise.resolve())
-  return resolved.index
-}

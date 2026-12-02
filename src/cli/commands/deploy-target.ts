@@ -121,16 +121,23 @@ const awaitNewApp = (
   })
 
 /** Create the free address as the caller's app, once confirmed. */
-const createApp = (cloud: SignedInCloud, address: ResolvedAddress, name: string, yes: boolean) =>
+const createApp = (
+  cloud: SignedInCloud,
+  address: ResolvedAddress,
+  name: string,
+  consent: { readonly yes: boolean; readonly prompt: boolean }
+) =>
   Effect.gen(function* () {
     const { slug } = address
+    const refusal = new CliRefusal({
+      headline: `${slug} is not one of your apps on ${cloud.origin.origin}, and creating it was not confirmed — nothing was created or uploaded.`,
+      guidance: `Run the command again with --yes to create ${slug}, or name one of your apps with --app.`,
+    })
+    if (!consent.yes && !consent.prompt) return yield* refusal
     yield* confirmOrFail({
-      yes,
+      yes: consent.yes,
       question: `Create ${addressOf(cloud, slug)}?`,
-      refusal: new CliRefusal({
-        headline: `${slug} is not one of your apps on ${cloud.origin.origin}, and creating it was not confirmed — nothing was created or uploaded.`,
-        guidance: `Run the command again with --yes to create ${slug}, or name one of your apps with --app.`,
-      }),
+      refusal,
     })
     yield* submitNewApp(cloud, name, slug)
     const created = yield* awaitNewApp(cloud, slug, Date.now() + NEW_APP_WAIT_MS)
@@ -145,7 +152,12 @@ const createApp = (cloud: SignedInCloud, address: ResolvedAddress, name: string,
 export const settleTarget = (
   cloud: SignedInCloud,
   address: ResolvedAddress,
-  options: { readonly appName: string; readonly yes: boolean }
+  options: {
+    readonly appName: string
+    readonly yes: boolean
+    /** `false` under `--ci`: never ask, even on a terminal. */
+    readonly prompt?: boolean
+  }
 ): Effect.Effect<DeployTarget, CliRefusal> =>
   Effect.gen(function* () {
     const { slug } = address
@@ -154,11 +166,14 @@ export const settleTarget = (
     if (looked.kind === 'unsupported') return { slug, app: undefined, envNames: undefined }
     const found =
       looked.kind === 'free'
-        ? yield* createApp(cloud, address, options.appName, options.yes)
+        ? yield* createApp(cloud, address, options.appName, {
+            yes: options.yes,
+            prompt: options.prompt !== false,
+          })
         : looked
     if (looked.kind === 'yours' && address.source === 'name') {
       const existing = `your existing app ${slug} (${found.app.url})`
-      if (!options.yes && isInteractive()) {
+      if (!options.yes && options.prompt !== false && isInteractive()) {
         yield* confirmOrFail({
           yes: false,
           question: `Deploy to ${existing}?`,

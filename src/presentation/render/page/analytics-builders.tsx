@@ -12,28 +12,6 @@ import { renderScriptTag } from '@/presentation/render/scripts/script-renderers'
 import type { Analytics } from '@/domain/models/app/pages/meta'
 
 /**
- * Build DNS prefetch link for analytics provider
- */
-export function buildDnsPrefetchLink(
-  provider: Analytics['providers'][number],
-  providerIndex: number,
-  hidden: boolean
-): ReactElement | undefined {
-  if (!provider.dnsPrefetch) return undefined
-
-  const styleAttr = hidden ? { style: { display: 'none' } } : {}
-
-  return (
-    <link
-      key={`dns-${providerIndex}`}
-      rel="dns-prefetch"
-      href={provider.dnsPrefetch}
-      {...styleAttr}
-    />
-  )
-}
-
-/**
  * Build external scripts for analytics provider
  */
 export function buildExternalScripts(
@@ -164,8 +142,7 @@ export function buildConfigScript(
 
 /**
  * Build all elements for a single analytics provider. A provider held for the
- * `analytics` purpose keeps its tags inert until the visitor accepts, and drops
- * its DNS hint: that is a request to the provider's host too.
+ * `analytics` purpose keeps its tags inert until the visitor accepts.
  */
 export function buildProviderElements(
   provider: Analytics['providers'][number],
@@ -177,7 +154,6 @@ export function buildProviderElements(
   const consent = heldForConsent ? ANALYTICS_PURPOSE_ID : undefined
 
   return [
-    heldForConsent ? undefined : buildDnsPrefetchLink(provider, providerIndex, hidden),
     ...buildExternalScripts(provider, providerIndex, hidden, consent),
     buildInitScript(provider, providerIndex, hidden, consent),
     buildMarkerScript(provider, providerIndex, hidden),

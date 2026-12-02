@@ -11,10 +11,11 @@
  *
  * The database holds it with one live-rows unique index per declared language,
  * `<table>_<field>_<code>_key`. The `_key` suffix keeps the name apart from the
- * non-unique `idx_<table>_<field>_<code>` of an `indexed` field. Neither engine
- * names the column of an expression index when it refuses a write, so the
- * field and the language are recovered from the index name, and only that way:
- * a reverse lookup of the name against the fields the caller wrote.
+ * non-unique `idx_<table>_<field>_<code>` an earlier version built for an
+ * indexed field. Neither engine names the column of an expression index when it
+ * refuses a write, so the field and the language are recovered from the index
+ * name, and only that way: a reverse lookup of the name against the fields the
+ * caller wrote.
  *
  * Where an answer names the field, it names it with its language, `slug (fr)`.
  */

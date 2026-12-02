@@ -1,0 +1,150 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Four linked tables for a small wholesaler's stock, a page for each way of
+# looking at them (a grid, a board, a calendar, a gallery), a wide drawer
+# that opens one record in place, a dashboard built from the figures, and a
+# short form for recording a delivery. It runs on your own server, with the
+# records in your own database.
+name: copperleaf
+displayName: Copperleaf Tea Co.
+version: 1.0.0
+description: >-
+  The stock of a small loose-leaf tea wholesaler: products, suppliers,
+  warehouses and a ledger of stock movements, with grids, a board, a
+  calendar and a gallery, a dashboard of what to reorder, and a form for
+  recording deliveries.
+
+# The settings this app reads from the environment, beside the server's own.
+# All are optional: without them the app runs, and the features that need
+# them stay idle.
+env:
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the company account button.
+    required: false
+  - key: COPPERLEAF_CARRIER_URL
+    description: The carrier's address each dispatch is posted to, so it can book the collection.
+    required: false
+  - key: STOCK_SCANNER_TOKEN
+    description: The token the warehouse scanner sends as a Bearer token to the stock-count webhook. Unset, the webhook refuses every call.
+    required: false
+  - key: STOCK_INBOX
+    description: The team's inbox, sent each reorder list by email.
+    required: false
+  - key: COPPERLEAF_WEBHOOK_URL
+    description: The address every new movement is posted to, such as your bookkeeping tool's webhook.
+    required: false
+  # Read by the AI field and the AI step. Unset, the app runs without AI and
+  # nothing is drafted.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the provider has no default one.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/suppliers.yaml
+  - $ref: ./config/tables/warehouses.yaml
+  - $ref: ./config/tables/products.yaml
+  - $ref: ./config/tables/movements.yaml
+  - $ref: ./config/tables/stock-counts.yaml
+  - $ref: ./config/tables/corrections.yaml
+  - $ref: ./config/tables/reorder-lists.yaml
+  - $ref: ./config/tables/count-uploads.yaml
+
+# Where the files are kept. Both buckets are private: a product photo is
+# served to a signed-in person only, and an admin hands one to someone outside
+# the team with a signed link that expires (POST /api/buckets/product-photos/sign).
+buckets:
+  - name: product-photos
+    allowedMimeTypes: [image/avif, image/webp, image/png, image/jpeg]
+    permissions:
+      upload: [admin, member]
+      download: authenticated
+      delete: [admin]
+      sign: [admin]
+  # The count sheets uploaded from the warehouse floor, read by an automation.
+  - name: count-sheets
+    allowedMimeTypes: [text/csv]
+    permissions:
+      upload: [admin, member]
+      download: authenticated
+      delete: [admin]
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/nightly-reset.yaml
+  - $ref: ./config/automations/stamp-last-movement.yaml
+  - $ref: ./config/automations/stamp-supplier-review.yaml
+  - $ref: ./config/automations/keep-previous-lead-time.yaml
+  - $ref: ./config/automations/log-deleted-movement.yaml
+  - $ref: ./config/automations/stock-count.yaml
+  - $ref: ./config/automations/request-recount.yaml
+  - $ref: ./config/automations/reorder-list.yaml
+  - $ref: ./config/automations/route-dispatch-check.yaml
+  - $ref: ./config/automations/batch-code.yaml
+  - $ref: ./config/automations/notify-carrier.yaml
+  - $ref: ./config/automations/send-movement.yaml
+  - $ref: ./config/automations/draft-reorder.yaml
+  - $ref: ./config/automations/notify-mention.yaml
+  - $ref: ./config/automations/read-count-upload.yaml
+
+# What reaches a person. A mention in a comment is the one kind this app
+# sends: it lands in the bell at the top of the sidebar and, by default, in
+# her inbox too (sending needs the SMTP_* settings). Each person may turn
+# either off for herself.
+notifications:
+  kinds:
+    - name: mention
+      label: Mentions
+      channels: { inApp: true, email: true }
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/record-delivery.yaml
+  - $ref: ./config/forms/stock-count.yaml
+  - $ref: ./config/forms/count-upload.yaml
+
+# Listed in the order of the sidebar: the dashboard is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/products.yaml
+  - $ref: ./config/pages/products-board.yaml
+  - $ref: ./config/pages/products-gallery.yaml
+  - $ref: ./config/pages/movements.yaml
+  - $ref: ./config/pages/movements-calendar.yaml
+  - $ref: ./config/pages/movements-timeline.yaml
+  - $ref: ./config/pages/movements-trash.yaml
+  - $ref: ./config/pages/movements-record-delivery.yaml
+  - $ref: ./config/pages/movements-stock-count.yaml
+  - $ref: ./config/pages/count-upload.yaml
+  - $ref: ./config/pages/stock-counts.yaml
+  - $ref: ./config/pages/reorder-lists.yaml
+  - $ref: ./config/pages/corrections.yaml
+  - $ref: ./config/pages/suppliers.yaml
+  - $ref: ./config/pages/warehouses.yaml
+  - $ref: ./config/pages/catalogue.yaml
+  - $ref: ./config/pages/sign-in.yaml
+
+# The "Built with Sovrium" badge floats in the corner: every page fills the
+# window beside a full-height sidebar, so a line after the content would give
+# the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's grid, board, calendar and gallery listen to.
+components:
+  - $ref: ./library/block/products-toolbar.yaml
+  - $ref: ./library/block/movements-toolbar.yaml
+  - $ref: ./library/block/suppliers-toolbar.yaml
+  - $ref: ./library/block/warehouses-toolbar.yaml

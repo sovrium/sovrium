@@ -13,9 +13,10 @@
  * fill the declared-but-unregistered census.
  */
 
-import { Result } from 'effect'
 import { stripHtmlToText } from '@/domain/kernel/sanitize/html-sanitization'
+import { findPatternMatches } from '@/domain/models/app/automations/comparison-operators'
 import { toNumber } from './helper-coercion'
+import { readsFlags } from './helper-predicates'
 
 // ─── tokenisation ────────────────────────────────────────────────────────
 
@@ -263,30 +264,20 @@ export const extractAll = (input: string, kind: 'email' | 'url' | 'number'): rea
 
 /**
  * `{{matchAll value pattern [flags]}}` — every match of an author-supplied
- * regex, as an array.
+ * pattern, as an array, found by the engine's linear pattern matcher within a
+ * fixed step budget.
  *
- * The `g` flag is forced on regardless of what the author passed: without it
- * `String.prototype.matchAll` throws `TypeError`, and a helper named "matchAll"
- * that failed on a non-global pattern would be a trap rather than a tool. When
- * the pattern has a capture group, group 1 is returned per match — matching the
- * established `{{regex}}` convention.
+ * Every match is returned whether or not the author passed `g`; `i` folds
+ * case and `u` changes nothing. When the pattern has a capture group, group 1
+ * is returned per match — matching the established `{{regex}}` convention.
+ * Any other flag, or a pattern that could not be judged (one the matcher does
+ * not read, too long a text, the budget spent), gives an empty array.
  */
 export const matchAll = (input: string, pattern: string, flags: string): readonly string[] => {
-  if (pattern === '') return []
-  const withGlobal = flags.includes('g') ? flags : `${flags}g`
-  const compiled = Result.try({
-    // The pattern IS the feature: `{{matchAll}}` exists so an app author can supply a
-    // regular expression from config, and escaping it would compile the pattern as
-    // a literal and break every use. The enclosing `Result.try` catches a SYNTAX
-    // error only, so catastrophic backtracking in an operator-authored pattern is
-    // unmitigated — accepted because config is authored by the operator, who
-    // already controls the process.
-    // eslint-disable-next-line sovrium/no-dynamic-regexp -- the pattern is guaranteed an authored literal: the template engine refuses at compile time any `matchAll` call whose pattern is not a quoted string
-    try: () => new RegExp(pattern, withGlobal),
-    catch: () => undefined,
-  })
-  if (Result.isFailure(compiled)) return []
-  return [...input.matchAll(compiled.success)].map((match) => match[1] ?? match[0])
+  if (pattern === '' || !readsFlags(flags)) return []
+  const found = findPatternMatches(input, pattern, { ignoreCase: flags.includes('i') })
+  if ('notJudged' in found) return []
+  return found.map((match) => match.captures[1] ?? match.captures[0] ?? '')
 }
 
 /** Shared string coercion re-export so registrations import from one place. */

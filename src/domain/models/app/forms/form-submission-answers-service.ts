@@ -46,6 +46,12 @@ export interface AnswerForm {
 export interface AnswerWords {
   readonly translate: (text: string) => string
   readonly readableName: (name: string) => string
+  /**
+   * How a question's answer reads when the form words it itself (a duration
+   * as « 1 h 30 min », a date range as « its start to its end »), or
+   * `undefined` to read it as any other value.
+   */
+  readonly reading?: (name: string, value: unknown) => string | undefined
 }
 
 /** The key a field's answer is stored under; a section heading or a note stores none. */
@@ -88,7 +94,8 @@ const answersOf = (
       if (key === undefined || !(key in body)) return []
       const label =
         field.label === undefined ? words.readableName(key) : words.translate(field.label)
-      return [[label, answerText(body[key], field, words)]] as const
+      const read = words.reading?.(key, body[key]) ?? answerText(body[key], field, words)
+      return [[label, read]] as const
     })
   )
 
@@ -154,7 +161,8 @@ export const answersPreviewOf = (
       const label =
         field.label === undefined ? words.readableName(key) : words.translate(field.label)
       if (body === undefined) return `${label}: ${MASKED_ANSWER}`
-      const value = key in body ? answerText(body[key], field, words) : ''
+      const value =
+        key in body ? (words.reading?.(key, body[key]) ?? answerText(body[key], field, words)) : ''
       const cut =
         value.length > PREVIEW_VALUE_LENGTH ? `${value.slice(0, PREVIEW_VALUE_LENGTH)}…` : value
       return `${label}: ${cut}`

@@ -99,8 +99,11 @@ export function parseConfirmObjectConfig(raw: string | null): ConfirmObject | un
   }
 }
 
-/** Build a styled gate button (confirm / cancel affordance) without property mutation. */
-function createGateButton(opts: {
+/**
+ * Build a styled gate button (confirm / cancel affordance) without property
+ * mutation. Shared with the string-form gate of `fetch-button-runtime.ts`.
+ */
+export function createGateButton(opts: {
   readonly label: string
   readonly className: string
   readonly ariaLabel?: string
@@ -108,6 +111,9 @@ function createGateButton(opts: {
 }): HTMLButtonElement {
   const btn = document.createElement('button')
   btn.setAttribute('type', 'button')
+  // Both affordances are drawn at the small size.
+  btn.setAttribute('data-slot', 'button')
+  btn.setAttribute('data-size', 'sm')
   btn.setAttribute('class', opts.className)
   if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel)
   btn.append(opts.label)

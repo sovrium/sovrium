@@ -24,11 +24,15 @@ export class FormNotFoundError extends Data.TaggedError('FormNotFoundError')<{
  * by the form author, independent of whether the bound table column is
  * required). Surfaces as 400 in the route layer with the same
  * `fieldErrors` envelope used for column-level rejections so client UIs
- * can show a single inline error per field.
+ * can show a single inline error per field. Both sentences are written in
+ * the language the form was served in.
  */
 export class FormFieldRequiredError extends Data.TaggedError('FormFieldRequiredError')<{
   readonly fieldName: string
+  /** The sentence naming the field by its label (`form.requiredNamed`), for a JSON answer. */
   readonly message: string
+  /** The reason written under the field itself (`form.required`), which the label above already names. */
+  readonly fieldMessage: string
 }> {}
 
 /**
@@ -44,23 +48,36 @@ export class FormFieldForeignKeyError extends Data.TaggedError('FormFieldForeign
   readonly message: string
 }> {}
 
-/** The field error a reference to a row that does not exist gets. */
-export const missingRowError = (fieldName: string | undefined) =>
+/**
+ * The field error a reference to a row that does not exist gets, worded by
+ * `message` (the field's label in the served language); without one, the
+ * column alone.
+ */
+export const missingRowError = (
+  fieldName: string | undefined,
+  message?: (name: string) => string
+) =>
   new FormFieldForeignKeyError({
     fieldName: fieldName ?? '',
-    message: `${fieldName ?? ''} references a record that does not exist`.trimStart(),
+    message:
+      fieldName !== undefined && message !== undefined
+        ? message(fieldName)
+        : `${fieldName ?? ''} references a record that does not exist`.trimStart(),
   })
 
 /** A link the form did not offer, or a hidden link it did not render, is answered as a missing row. */
-export const refuseAsMissingRow = (fieldName: string | undefined) =>
-  fieldName === undefined ? Effect.void : Effect.fail(missingRowError(fieldName))
+export const refuseAsMissingRow =
+  (message: (name: string) => string) => (fieldName: string | undefined) =>
+    fieldName === undefined ? Effect.void : Effect.fail(missingRowError(fieldName, message))
 
 /**
  * Submission rejected because the form is not yet open (`availability.opensAt`
- * is in the future). Surfaces as 403 `{ error: 'form not yet open', opensAt }`.
+ * is in the future). Surfaces as 403 `{ error: 'form not yet open', message, opensAt }`.
  */
 export class FormNotYetOpenError extends Data.TaggedError('FormNotYetOpenError')<{
   readonly opensAt: string
+  /** The refusal in the language the form was served in (`form.notYetOpen`). */
+  readonly message: string
 }> {}
 
 /**

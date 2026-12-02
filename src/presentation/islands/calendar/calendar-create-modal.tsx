@@ -6,6 +6,7 @@
  */
 
 import { computeCalendarCreateBackdropClasses } from '@/presentation/design/calendar-default-classes'
+import { answerOf } from '../runtime/apply-write-words'
 import type { ReactElement } from 'react'
 
 interface CalendarCreateModalProps {
@@ -15,6 +16,8 @@ interface CalendarCreateModalProps {
   readonly dateField: string | undefined
   readonly onClose: () => void
   readonly onSubmitted?: () => void
+  /** The calendar's own query: the created event shows there, on its day, while unanswered. */
+  readonly openerKey?: readonly unknown[] | undefined
 }
 
 /**
@@ -37,28 +40,35 @@ interface CalendarCreateFormProps {
   readonly dateField: string | undefined
   readonly onClose: () => void
   readonly onSubmitted: (() => void) | undefined
+  readonly openerKey: readonly unknown[] | undefined
 }
 
 /**
- * Submit a form payload to the records endpoint. Returns whether the
- * request succeeded so the caller can decide whether to close the modal
- * or surface an error.
+ * Create the record through the page's write (`runtime/apply-write.ts`): it
+ * shows on the day clicked at once, marked as saving, every other list reads
+ * it after the answer, and a refusal says why. Resolves whether it was saved,
+ * so the modal closes or stays open with what was typed.
  */
 async function postRecord(
   tableName: string,
-  payload: Record<string, string>
-): Promise<{ readonly ok: boolean }> {
-  try {
-    const res = await fetch(`/api/tables/${tableName}/records`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    return { ok: res.ok }
-  } catch {
-    return { ok: false }
-  }
+  payload: Record<string, string>,
+  openerKey: readonly unknown[] | undefined
+): Promise<boolean> {
+  // The write entry point loads on the first write, never at mount.
+  const { beginWrite } = await import('../runtime/apply-write')
+  const write = beginWrite({
+    table: tableName,
+    kind: 'create',
+    values: payload,
+    ...(openerKey !== undefined && { opener: openerKey }),
+  })
+  const response = await fetch(`/api/tables/${tableName}/records`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...write.headers },
+    body: JSON.stringify(payload),
+  }).catch(() => undefined)
+  return write.settle(await answerOf(response))
 }
 
 /** Inner form — split from the wrapper to satisfy max-lines-per-function. */
@@ -68,12 +78,12 @@ function CalendarCreateForm({
   dateField,
   onClose,
   onSubmitted,
+  openerKey,
 }: CalendarCreateFormProps): ReactElement {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     const payload = formToJsonPayload(e.currentTarget)
-    const result = await postRecord(tableName, payload)
-    if (result.ok) {
+    if (await postRecord(tableName, payload, openerKey)) {
       onSubmitted?.()
       onClose()
     }
@@ -84,13 +94,13 @@ function CalendarCreateForm({
       onSubmit={handleSubmit}
       className="space-y-4"
     >
-      <label className="text-foreground text-md block font-medium">
+      <label className="text-foreground block text-sm font-medium">
         <span>Title</span>
         <input
           type="text"
           name="title"
           required
-          className="border-border bg-card text-foreground focus:border-ring focus:ring-ring text-md mt-1 block w-full rounded-md border px-3 py-2 shadow-sm focus:ring-1 focus:outline-none"
+          className="border-border bg-card text-foreground focus:border-ring focus:ring-ring mt-1 block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:ring-1 focus:outline-none"
         />
       </label>
       {dateField && clickedDate && (
@@ -104,13 +114,13 @@ function CalendarCreateForm({
         <button
           type="button"
           onClick={onClose}
-          className="border-border text-foreground hover:bg-muted text-md rounded border px-3 py-2 font-medium"
+          className="border-border text-foreground hover:bg-muted rounded border px-3 py-2 text-sm font-medium"
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="bg-primary text-primary-foreground hover:bg-primary-hover text-md rounded px-3 py-2 font-medium"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover rounded px-3 py-2 text-sm font-medium"
         >
           Create
         </button>
@@ -140,6 +150,7 @@ export function CalendarCreateModal({
   dateField,
   onClose,
   onSubmitted,
+  openerKey,
 }: CalendarCreateModalProps): ReactElement | undefined {
   if (!open) return undefined
   return (
@@ -169,6 +180,7 @@ export function CalendarCreateModal({
             dateField={dateField}
             onClose={onClose}
             onSubmitted={onSubmitted}
+            openerKey={openerKey}
           />
         </div>
       </div>

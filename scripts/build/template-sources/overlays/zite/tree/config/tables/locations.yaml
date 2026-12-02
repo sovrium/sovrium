@@ -1,0 +1,50 @@
+# The places the kit lives between shoots: a shelf, a cage, a locker. What
+# sits at a place is read from the equipment itself, so no count here can
+# drift from it.
+id: 1
+name: locations
+label: Location
+labelPlural: Locations
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: building
+    label: Building
+    type: single-select
+    options:
+      - Main building
+      - Annex
+      - Edit suite
+  - id: 3
+    name: note
+    label: Note
+    type: single-line-text
+  # The reverse side of `equipment.location`: the drawer of a location lists
+  # what is kept there.
+  - id: 4
+    name: equipment
+    label: Equipment
+    type: relationship
+    relatedTable: equipment
+    relationType: one-to-many
+
+# The team reads the places; only an admin adds, renames or removes
+# one, since every item of kit points at it.
+permissions:
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]
+
+aiAccess:
+  description: >-
+    The places the kit is kept. Use this when the user asks where something
+    lives or what is stored in a room.
+  operations:
+    - read
+    - list

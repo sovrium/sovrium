@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactElement } f
 import {
   computeSubmitButtonClasses,
   type ButtonVariant,
+  buttonSlotAttributes,
 } from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
@@ -28,6 +29,9 @@ import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
 import { authClient } from '../runtime/auth-client'
 import { dispatch, subscribe } from '../runtime/event-bus'
+
+/** The submit's button anatomy, and the component type it reports. */
+const SUBMIT_BUTTON_PARTS = { ...buttonSlotAttributes(), 'data-component-type': 'button' } as const
 
 /** The refetch id the two controls tell each other a change by. */
 const ACCOUNT_LINKS = 'auth:account-links'
@@ -121,8 +125,8 @@ export function AccountLinkControl(props: AccountLinkControlProps): ReactElement
       {error === undefined ? undefined : <div role="alert">{error}</div>}
       {applies ? (
         <button
+          {...SUBMIT_BUTTON_PARTS}
           type="submit"
-          data-component-type="button"
           {...pendingControlProps(pending)}
           className={computeSubmitButtonClasses(props.submitVariant)}
         >

@@ -36,6 +36,7 @@
  */
 
 import { Schema } from 'effect'
+import { tailwindClassListCheck } from '@/domain/models/app/tailwind-class-list'
 
 /**
  * How one authored column is drawn, index-aligned with `tableHeaders`.
@@ -53,11 +54,14 @@ const StaticColumnSchema = Schema.Struct({
     })
   ),
   className: Schema.optional(
-    Schema.String.annotate({
-      description:
-        "Tailwind classes on every body cell of the column, such as a mono face for a time, a muted ink for a secondary value. The header cell is styled by the table's `header` part",
-      examples: ['font-mono', 'text-muted-foreground'],
-    })
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "Tailwind classes on every body cell of the column, such as a mono face for a time, a muted ink for a secondary value. The header cell is styled by the table's `header` part",
+        examples: ['font-mono', 'text-muted-foreground'],
+      }),
+      Schema.check(tailwindClassListCheck)
+    )
   ),
 }).annotate({
   title: 'Written Table Column',

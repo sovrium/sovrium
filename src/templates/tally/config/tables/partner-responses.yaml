@@ -1,0 +1,68 @@
+# One record per agency that asks to resell Lumen Labs to its clients. The
+# partner waitlist (config/forms/partners.yaml) writes here; it is behind a
+# shared password, so only the agencies the team gave it to can answer.
+id: 3
+name: partner_responses
+label: Partner request
+labelPlural: Partner requests
+fields:
+  - id: 1
+    name: agency
+    label: Agency
+    type: single-line-text
+    required: true
+  - id: 2
+    name: contact_name
+    label: Contact
+    type: single-line-text
+    required: true
+  - id: 3
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 4
+    name: clients
+    label: Clients
+    type: integer
+    min: 0
+    max: 10000
+  - id: 5
+    name: regions
+    label: Regions
+    type: multi-select
+    options:
+      - United Kingdom
+      - Europe
+      - North America
+      - Elsewhere
+  - id: 6
+    name: notes
+    label: Notes
+    type: long-text
+  # Whether the agency would resell and set up Lumen Labs for its clients, or
+  # only send clients our way.
+  - id: 8
+    name: partner_type
+    label: Partnership
+    type: single-select
+    options:
+      - Resell and set up
+      - Refer clients only
+  - id: 7
+    name: submitted
+    label: Submitted
+    type: created-at
+
+views:
+  - id: all_partners
+    name: All partner requests
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

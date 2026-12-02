@@ -1,0 +1,389 @@
+# Thirty orders over the last three months, dated relative to the day you seed:
+# the older ones shipped, the last few days still to ship, one refunded and one
+# cancelled. AP-1042, six days old, is the order the demo files a refund on.
+records:
+  - key: ap1020
+    fields:
+      reference: AP-1020
+      customer: '@customers.fjord'
+      total: 4820.00
+      cost: 2890.00
+      status: Shipped
+      placed_at: '{{today-86d 09:40}}'
+      pieces: 4
+      white_glove: true
+      dispatched_on: '{{today-85d}}'
+      delivery_date: '{{today-83d}}'
+      tracking_number: 'CX077380FR'
+  - key: ap1021
+    fields:
+      reference: AP-1021
+      customer: '@customers.alder'
+      total: 1640.00
+      cost: 980.00
+      status: Shipped
+      placed_at: '{{today-80d 14:05}}'
+      white_glove: false
+      pieces: 2
+      dispatched_on: '{{today-79d}}'
+      delivery_date: '{{today-77d}}'
+      tracking_number: 'CX085299FR'
+  - key: ap1022
+    fields:
+      reference: AP-1022
+      customer: '@customers.dune'
+      total: 2210.00
+      cost: 1350.00
+      status: Shipped
+      placed_at: '{{today-74d 10:20}}'
+      white_glove: false
+      pieces: 9
+      dispatched_on: '{{today-73d}}'
+      delivery_date: '{{today-71d}}'
+      tracking_number: 'CX093218FR'
+  - key: ap1023
+    fields:
+      reference: AP-1023
+      customer: '@customers.cobalt'
+      total: 760.00
+      cost: 470.00
+      status: Shipped
+      placed_at: '{{today-69d 16:45}}'
+      pieces: 7
+      white_glove: true
+      dispatched_on: '{{today-68d}}'
+      delivery_date: '{{today-66d}}'
+      tracking_number: 'CX101137FR'
+  - key: ap1024
+    fields:
+      reference: AP-1024
+      customer: '@customers.ember'
+      total: 1180.00
+      cost: 700.00
+      status: Refunded
+      placed_at: '{{today-63d 11:10}}'
+      white_glove: false
+      pieces: 5
+      dispatched_on: '{{today-62d}}'
+      delivery_date: '{{today-60d}}'
+  - key: ap1025
+    fields:
+      reference: AP-1025
+      customer: '@customers.linden'
+      total: 1920.00
+      cost: 1150.00
+      status: Shipped
+      placed_at: '{{today-58d 09:05}}'
+      white_glove: false
+      pieces: 3
+      dispatched_on: '{{today-57d}}'
+      delivery_date: '{{today-55d}}'
+      tracking_number: 'CX116975FR'
+  - key: ap1026
+    fields:
+      reference: AP-1026
+      customer: '@customers.birchline'
+      total: 840.00
+      cost: 520.00
+      status: Shipped
+      placed_at: '{{today-54d 13:30}}'
+      pieces: 1
+      white_glove: true
+      dispatched_on: '{{today-53d}}'
+      delivery_date: '{{today-51d}}'
+      tracking_number: 'CX124894FR'
+  - key: ap1027
+    fields:
+      reference: AP-1027
+      customer: '@customers.juniper'
+      total: 1090.00
+      cost: 650.00
+      status: Shipped
+      placed_at: '{{today-49d 15:15}}'
+      white_glove: false
+      pieces: 8
+      dispatched_on: '{{today-48d}}'
+      delivery_date: '{{today-46d}}'
+      tracking_number: 'CX132813FR'
+  - key: ap1028
+    fields:
+      reference: AP-1028
+      customer: '@customers.grove'
+      total: 310.00
+      cost: 190.00
+      status: Shipped
+      placed_at: '{{today-45d 10:00}}'
+      white_glove: false
+      pieces: 6
+      dispatched_on: '{{today-44d}}'
+      delivery_date: '{{today-42d}}'
+      tracking_number: 'CX140732FR'
+  - key: ap1029
+    fields:
+      reference: AP-1029
+      customer: '@customers.fjord'
+      total: 3640.00
+      cost: 2180.00
+      status: Shipped
+      placed_at: '{{today-41d 09:25}}'
+      pieces: 4
+      white_glove: true
+      dispatched_on: '{{today-40d}}'
+      delivery_date: '{{today-38d}}'
+      tracking_number: 'CX148651FR'
+  - key: ap1030
+    fields:
+      reference: AP-1030
+      customer: '@customers.harbor'
+      total: 690.00
+      cost: 420.00
+      status: Cancelled
+      placed_at: '{{today-38d 17:20}}'
+      white_glove: false
+      pieces: 2
+      dispatched_on: '{{today-37d}}'
+      delivery_date: '{{today-35d}}'
+  - key: ap1031
+    fields:
+      reference: AP-1031
+      customer: '@customers.kiln'
+      total: 260.00
+      cost: 160.00
+      status: Shipped
+      placed_at: '{{today-35d 12:40}}'
+      white_glove: false
+      pieces: 9
+      dispatched_on: '{{today-34d}}'
+      delivery_date: '{{today-32d}}'
+      tracking_number: 'CX164489FR'
+  - key: ap1032
+    fields:
+      reference: AP-1032
+      customer: '@customers.alder'
+      total: 980.00
+      cost: 590.00
+      status: Shipped
+      placed_at: '{{today-31d 10:55}}'
+      pieces: 7
+      white_glove: true
+      dispatched_on: '{{today-30d}}'
+      delivery_date: '{{today-28d}}'
+      tracking_number: 'CX172408FR'
+  - key: ap1033
+    fields:
+      reference: AP-1033
+      customer: '@customers.dune'
+      total: 1560.00
+      cost: 940.00
+      status: Shipped
+      placed_at: '{{today-28d 14:30}}'
+      white_glove: false
+      pieces: 5
+      dispatched_on: '{{today-27d}}'
+      delivery_date: '{{today-25d}}'
+      tracking_number: 'CX180327FR'
+  - key: ap1034
+    fields:
+      reference: AP-1034
+      customer: '@customers.iris'
+      total: 180.00
+      cost: 110.00
+      status: Shipped
+      placed_at: '{{today-26d 11:45}}'
+      white_glove: false
+      pieces: 3
+      dispatched_on: '{{today-25d}}'
+      delivery_date: '{{today-23d}}'
+      tracking_number: 'CX188246FR'
+  - key: ap1035
+    fields:
+      reference: AP-1035
+      customer: '@customers.ember'
+      total: 920.00
+      cost: 550.00
+      status: Shipped
+      placed_at: '{{today-23d 09:50}}'
+      pieces: 1
+      white_glove: true
+      dispatched_on: '{{today-22d}}'
+      delivery_date: '{{today-20d}}'
+      tracking_number: 'CX196165FR'
+  - key: ap1036
+    fields:
+      reference: AP-1036
+      customer: '@customers.cobalt'
+      total: 640.00
+      cost: 390.00
+      status: Shipped
+      placed_at: '{{today-20d 15:35}}'
+      white_glove: false
+      pieces: 8
+      dispatched_on: '{{today-19d}}'
+      delivery_date: '{{today-17d}}'
+      tracking_number: 'CX204084FR'
+  - key: ap1037
+    fields:
+      reference: AP-1037
+      customer: '@customers.linden'
+      total: 1340.00
+      cost: 800.00
+      status: Shipped
+      placed_at: '{{today-17d 10:15}}'
+      white_glove: false
+      pieces: 6
+      dispatched_on: '{{today-16d}}'
+      delivery_date: '{{today-14d}}'
+      tracking_number: 'CX212003FR'
+  - key: ap1038
+    fields:
+      reference: AP-1038
+      customer: '@customers.birchline'
+      total: 1120.00
+      cost: 670.00
+      status: Shipped
+      placed_at: '{{today-14d 13:05}}'
+      pieces: 4
+      white_glove: true
+      dispatched_on: '{{today-13d}}'
+      delivery_date: '{{today-11d}}'
+      tracking_number: 'CX219922FR'
+  - key: ap1039
+    fields:
+      reference: AP-1039
+      customer: '@customers.juniper'
+      total: 870.00
+      cost: 520.00
+      status: Shipped
+      placed_at: '{{today-12d 16:10}}'
+      white_glove: false
+      pieces: 2
+      dispatched_on: '{{today-11d}}'
+      delivery_date: '{{today-9d}}'
+      tracking_number: 'CX227841FR'
+  - key: ap1040
+    fields:
+      reference: AP-1040
+      customer: '@customers.fjord'
+      total: 2980.00
+      cost: 1790.00
+      status: Shipped
+      placed_at: '{{today-10d 09:30}}'
+      white_glove: false
+      pieces: 9
+      dispatched_on: '{{today-9d}}'
+      delivery_date: '{{today-7d}}'
+      tracking_number: 'CX235760FR'
+  - key: ap1041
+    fields:
+      reference: AP-1041
+      customer: '@customers.harbor'
+      total: 540.00
+      cost: 330.00
+      status: Shipped
+      placed_at: '{{today-8d 14:50}}'
+      pieces: 7
+      white_glove: true
+      dispatched_on: '{{today-7d}}'
+      delivery_date: '{{today-5d}}'
+      tracking_number: 'CX243679FR'
+  - key: ap1042
+    fields:
+      reference: AP-1042
+      customer: '@customers.alder'
+      total: 1290.00
+      cost: 770.00
+      status: Shipped
+      placed_at: '{{today-6d 15:20}}'
+      white_glove: false
+      pieces: 7
+      dispatched_on: '{{today-5d}}'
+      delivery_date: '{{today-3d}}'
+      tracking_number: 'CX251598FR'
+      line_items:
+        - { sku: OAK-TBL-180, name: Oak dining table 180, quantity: 1 }
+        - { sku: OAK-CHR-01, name: Oak chair, quantity: 6 }
+  - key: ap1043
+    fields:
+      reference: AP-1043
+      customer: '@customers.grove'
+      total: 220.00
+      cost: 130.00
+      status: Shipped
+      placed_at: '{{today-5d 10:40}}'
+      white_glove: false
+      pieces: 3
+      dispatched_on: '{{today-4d}}'
+      delivery_date: '{{today-2d}}'
+      tracking_number: 'CX259517FR'
+  - key: ap1044
+    fields:
+      reference: AP-1044
+      customer: '@customers.dune'
+      total: 1780.00
+      cost: 1070.00
+      status: Paid
+      placed_at: '{{today-4d 11:25}}'
+      pieces: 1
+      white_glove: true
+      dispatched_on: '{{today-3d}}'
+      delivery_date: '{{today-1d}}'
+  - key: ap1045
+    fields:
+      reference: AP-1045
+      customer: '@customers.kiln'
+      total: 340.00
+      cost: 200.00
+      status: Paid
+      placed_at: '{{today-3d 09:15}}'
+      white_glove: false
+      pieces: 8
+      dispatched_on: '{{today-2d}}'
+      delivery_date: '{{today}}'
+  - key: ap1046
+    fields:
+      reference: AP-1046
+      customer: '@customers.ember'
+      total: 760.00
+      cost: 460.00
+      status: Paid
+      placed_at: '{{today-2d 16:30}}'
+      white_glove: false
+      pieces: 6
+      dispatched_on: '{{today-1d}}'
+      delivery_date: '{{today+1d}}'
+  - key: ap1047
+    fields:
+      reference: AP-1047
+      customer: '@customers.cobalt'
+      total: 1050.00
+      cost: 630.00
+      status: Paid
+      placed_at: '{{today-1d 10:05}}'
+      pieces: 4
+      white_glove: true
+      dispatched_on: '{{today}}'
+      delivery_date: '{{today+2d}}'
+  - key: ap1048
+    fields:
+      reference: AP-1048
+      customer: '@customers.iris'
+      total: 150.00
+      cost: 90.00
+      status: Paid
+      placed_at: '{{today 09:10}}'
+      white_glove: false
+      pieces: 2
+      dispatched_on: '{{today+1d}}'
+      delivery_date: '{{today+3d}}'
+  - key: ap1049
+    fields:
+      reference: AP-1049
+      customer: '@customers.fjord'
+      total: 2460.00
+      cost: 1480.00
+      status: Paid
+      placed_at: '{{today 08:45}}'
+      white_glove: false
+      pieces: 9
+      dispatched_on: '{{today+1d}}'
+      delivery_date: '{{today+3d}}'

@@ -1,0 +1,229 @@
+title: 'Copperleaf Tea Co.'
+tagline: |
+  Stock in linked tables you host yourself: saved views, a board, a calendar, a delivery form.
+intro: |
+  Copperleaf Tea Co.: the stock of a small loose-leaf tea wholesaler, as four linked tables
+  on your own server. Products, suppliers, warehouses and a ledger of stock movements, each
+  with a grid whose saved views answer one question apiece; a record opens wide in place,
+  label above value; the products also have a board and a gallery, the movements a calendar;
+  a dashboard shows what to reorder; short forms record a delivery and a shelf count; and
+  automations stamp, route, log and send each movement as it is written.
+audience: >-
+  A small operations team that tracks stock in linked tables: the clerks who record
+  deliveries and dispatches, and the operations lead who also owns the suppliers, the reorder
+  levels and the import of the old data.
+glance:
+  - |-
+    **Tables** (8): suppliers, warehouses, products, movements, stock counts, reorder lists,
+    corrections, count uploads
+  - |-
+    **Pages** (18): dashboard (`/`), a grid per table, products by category and as a gallery,
+    the movement calendar, the deliveries timeline, deleted movements, the delivery form and the
+    stock count inside the app, the count-sheet upload, sign-in, and the public catalogue
+    (`/catalogue`), read with no account
+  - |-
+    **Forms** (3): record-delivery (`/forms/record-delivery`), stock-count
+    (`/forms/stock-count`, one question per step) and count-upload, all signed-in, writing into
+    the movements and the count uploads
+  - |-
+    **Automations** (15): stamps on each new movement and edited supplier, a batch code from a
+    code step, a router naming who checks a dispatch, a carrier notice to
+    `COPPERLEAF_CARRIER_URL` and every movement sent to `COPPERLEAF_WEBHOOK_URL`, a log of
+    deleted movements, a scanner webhook (with `STOCK_SCANNER_TOKEN`), a recount button, a
+    reorder list run by hand and emailed to `STOCK_INBOX`, a previous lead time kept, a
+    reorder email drafted by AI (idle until `AI_PROVIDER` is set), mention notices, the
+    count-sheet reader, and nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address the team will use, such as
+        `https://stock.example.com`, and point that domain at the server. Sign-in links,
+        invitations and the company sign-in callback are all minted from it.
+      - **Try a change before it goes live**: `sovrium preview` runs the edited config as a
+        preview on your Sovrium cloud, beside the live app; once it looks right,
+        `sovrium deploy --from-preview <id>` ships that exact preview.
+      - **Product photos**: they are served to signed-in people only. To hand one to someone
+        outside the team, an admin mints a signed link that expires
+        (`POST /api/buckets/product-photos/sign`); a changed `AUTH_SECRET` revokes every link
+        at once.
+      - **The AI it asks**: `AI_PROVIDER` picks the provider the tasting notes and the reorder
+        drafts use. `AI_PROVIDER=ollama` keeps them on a local model on your own machine; a
+        hosted provider takes its key too. Unset, the app runs and nothing is drafted.
+      - **How much it holds**: `sovrium usage app.yaml` prints the bytes of the database and of
+        the stored files, and changes nothing.
+  - heading: Backups and moving it
+    body: |
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and
+        the uploads to one archive while the server runs; `sovrium restore <file>` puts that
+        snapshot back, on a stopped server.
+      - **Moving to another server**: copy this folder and the latest backup to the other
+        machine, run `sovrium restore <file>` there, then `sovrium start app.yaml`.
+      - **Bringing data from another tool**: `sovrium import` also reads other tools' exports
+        and APIs into this app; `sovrium import --help` lists the sources it reads and the
+        token each one needs.
+      - **Another starting point**: `sovrium templates` lists the other templates, and
+        `sovrium init --from baserow:<host>#<databaseId>` starts a new project from another
+        database of yours, without this demo.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A saved
+  question about a table ("below reorder level", "deliveries only") is a view in its
+  `config/tables/<table>.yaml`; a new way of looking at it is a page (a `table`, `kanban`,
+  `event-calendar` or `gallery`) plus one line in `config/pages/_shell.yaml`.
+whatsInside: |
+  An open alternative to Baserow that runs on your own server: one binary, your records in
+  your own database (SQLite by default, PostgreSQL when you set `DATABASE_URL`), and every
+  table, view and page a file you can read.
+
+  - **Dashboard** (`/`): the stock value, the products below their reorder level, the
+    movements this week and the units in stock, then what to reorder and the latest
+    movements, each read from the tables on every visit.
+  - **A grid per table**: record numbers, the first columns pinned, totals under the columns, a
+    Views switcher where each saved view answers one question (below reorder level, grouped
+    by category, deliveries only, grouped by warehouse), search, a filter bar, CSV import and
+    export.
+  - **A record opens wide**, label above value: every field, the records that link to it
+    (a supplier's products, a product's movements) and its activity.
+  - **Stock that adds itself up**: a product's "On hand" is the sum of its movements, and
+    its stock state and value are worked out from it, so nobody types a stock figure.
+  - **A board, a gallery, a calendar**: the products by category and as cards, the
+    movements on their date. Drag a card to change its category.
+  - **A delivery form** at `/movements/record-delivery` for the loading bay, which asks for the
+    delivery note number only for a delivery; a **stock count** at `/movements/stock-count`, one
+    question per step for a phone; and a page to **upload a count sheet** as CSV.
+  - **Live and shared**: the products grid updates as colleagues save, names who else has it
+    open, and edits the reorder level in place; a product's Comments tab takes @mentions,
+    which ring the bell in the sidebar.
+  - **Automations that keep the ledger honest**: a batch code per delivery, a checker per
+    dispatch, the carrier told of each dispatch, every movement sent to your bookkeeping tool,
+    a log of what was deleted and a trash to restore it from, a scanner webhook, a reorder list
+    in one click and a reorder email drafted by AI.
+  - **A public catalogue** at `/catalogue` that your customers read with no account, never a
+    price or a stock figure.
+  - Sign-up closed: an admin invites each account, and the team may also sign in with the
+    company's identity provider once it is configured. Clerks record movements and never see a price; the
+    admin owns the suppliers, the prices and every delete.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates two accounts and six weeks of stock movements, dated
+  relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Sign in as **sam.whitlow@copperleaf.example** (admin) or **lena.marsh@copperleaf.example**
+  (member), with the password you chose. Then:
+
+  1. On the **Dashboard**, read the stock value and the three products below their reorder
+     level.
+  2. Open **All products**, pick the **Below reorder level** view, and open "Assam breakfast
+     tea 250 g" to see its supplier and its movements.
+  3. Open **Record a delivery** and log 48 units of the Assam tea into Leeds: it leaves the
+     reorder view.
+  4. Open **Movement calendar** to see the delivery on today's date, then **All movements**
+     with the **Grouped by warehouse** view: the new delivery carries its batch code.
+  5. Open a product, write a comment that mentions `@Lena Marsh`, then sign in as Lena: the
+     bell in the sidebar counts it, and the prices are not shown to her.
+  6. On the **Dashboard**, press **Write a reorder list**, then open **Reorder lists**.
+  7. As Sam, open the console at `/_admin/users` and add Lena to the **Loading bay** group,
+     then sign in as Lena again: a movement's sheet now offers **Delete** under **More
+     actions**, and **Deleted movements** shows above the ledger, where she can put back a
+     movement deleted by mistake. Other members can do neither.
+env:
+  - name: 'GOOGLE_CLIENT_ID'
+    section: 'Sign-in'
+    description: |-
+      The client id of a Google OAuth app, for the "Sign in with Google" button.
+      The Google strategy is declared in config/auth.yaml; the button appears on
+      the sign-in page only once this and GOOGLE_CLIENT_SECRET are both set.
+      Register <BASE_URL>/api/auth/callback/google with Google. Unset, there is
+      no button, so none appears that cannot sign anyone in.
+    example: 'your-client-id.apps.googleusercontent.com'
+  - name: 'GOOGLE_CLIENT_SECRET'
+    section: 'Sign-in'
+    description: |-
+      The client secret of the same Google OAuth app. Without it the Google
+      button stays hidden, whatever GOOGLE_CLIENT_ID holds.
+    example: 'your-client-secret'
+  - name: 'SSO_SAML_CERT'
+    section: 'Sign-in'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML.
+      With it, and the entity id and sign-on URL in config/auth.yaml, the
+      company account button signs people in. Unset, the button cannot finish
+      a sign-in.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'STOCK_SCANNER_TOKEN'
+    section: 'Warehouse scanner'
+    description: |-
+      A long random string of your choosing. The warehouse scanner sends it as
+      Authorization: Bearer <token> to /api/automations/stock-count/webhook,
+      and a count is recorded only for a caller holding it. Unset, the webhook
+      refuses every call.
+    example: 'choose-a-token'
+  - name: 'STOCK_INBOX'
+    section: 'Team email'
+    description: |-
+      The team's own inbox. Each reorder list written from the Dashboard is
+      emailed there. Unset, the list stays in the app only. Sending needs the
+      SMTP_* settings.
+    example: 'stock@example.com'
+  - name: 'COPPERLEAF_CARRIER_URL'
+    section: 'Other tools'
+    description: |-
+      The carrier's address each new dispatch is posted to as JSON, so it can
+      book the collection. Unset, nothing is sent. An address on your own
+      network must also be listed in SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'https://carrier.example.com/hooks/dispatches'
+  - name: 'COPPERLEAF_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      The address every new movement is posted to as JSON, such as your
+      bookkeeping tool's webhook. Unset, nothing leaves the server.
+    example: 'https://books.example.com/hooks/movements'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the tasting notes and the reorder drafts use: ollama for a
+      local model on your own machine, or a hosted one with its key. Unset, the
+      app runs without AI and nothing is drafted.
+    example: 'ollama'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model to ask, when the provider has no default one.
+    example: 'llama3.1'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (Claude, ChatGPT, Cursor, any MCP client)
+      read and edit the tables, as the person whose API key or sign-in it uses.
+    example: 'true'
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, two accounts and Copperleaf Tea Co.'s products, suppliers, warehouses and six weeks of stock movements, dated relative to the day you seed"
+migrate:
+  tool: Baserow
+  fetch: 'baserow:<host>#<databaseId>'
+  tokenEnv: BASEROW_TOKEN
+  steps:
+    - 'Take the data out: in your workspace, open the workspace menu and choose Export data. The ZIP carries the tables, their views, their records, the files and the workflows, from a cloud or a self-hosted instance alike'
+    - 'Or fetch it over the API: create a database token, `export BASEROW_TOKEN=…`, then `sovrium import fetch baserow:<host>#<databaseId> --out .sovrium-imports/baserow` (the host is `https://api.baserow.io` or your own instance)'
+    - '`sovrium import <snapshot> --config app.yaml` shows what would change, where the snapshot is the ZIP or the fetched folder'
+    - '`sovrium import <snapshot> --config app.yaml --write --apply --pages` adds the tables, loads the records and writes a page per table'
+    - 'Or start from nothing: `sovrium init <dir> --from baserow:<host>#<databaseId>` scaffolds this app without its demo and runs the fetch and the import'
+  notes: |
+    Every field type with a counterpart arrives, links, lookups, rollups and counts included, with
+    the files and the grid views. Formulas are not translated: a formula becomes a field of its
+    result type, empty from a workspace export and holding its last values from the API, and the
+    report quotes the original. Kanban, calendar, gallery and form views are reported, not
+    imported: rebuild them as pages, as this app does. Workflows from a workspace export arrive as
+    disabled automations; collaborators' emails and the views do not come over the API.

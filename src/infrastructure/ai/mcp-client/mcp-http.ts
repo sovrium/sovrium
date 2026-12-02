@@ -8,6 +8,7 @@
 import { Data, Effect, Stream } from 'effect'
 import { HttpClient, HttpClientRequest } from 'effect/http'
 import { EgressPolicy, EgressTimeoutError } from '@/infrastructure/egress/bounded-http-client'
+import { egressProxyOption } from '@/infrastructure/egress/host-resolution'
 import { createEventStreamReader, messagesOf } from './mcp-json-rpc'
 import type { HttpClientResponse, HttpClientError } from 'effect/http'
 
@@ -37,6 +38,14 @@ import type { HttpClientResponse, HttpClientError } from 'effect/http'
  * stream (`elicitation/create`) and wait for her answer before it sends the
  * result, so only the response headers sit under the request deadline and the
  * caller bounds each wait for a message.
+ *
+ * ## Through the declared egress proxy
+ *
+ * With `SOVRIUM_EGRESS_PROXY` set, every request leaves through it, whatever
+ * `HTTP_PROXY` or `NO_PROXY` say (`egressProxyOption`, `respectNoProxy:
+ * false`); a proxy that cannot carry it fails the request, which is never sent
+ * directly. A host `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists is reached
+ * directly, as on every guarded egress.
  *
  * ## No redirects, and only declared origins
  *
@@ -223,6 +232,9 @@ const exchange = <A>(
         retry: false,
         redirect: 'manual',
         timeoutMs: request.timeoutMs,
+        // Through the declared egress proxy, never around it (no redirect is
+        // followed, so this one hop is the whole route).
+        ...egressProxyOption(new URL(request.url)),
       }),
       Effect.timeoutOrElse({
         duration: request.timeoutMs,

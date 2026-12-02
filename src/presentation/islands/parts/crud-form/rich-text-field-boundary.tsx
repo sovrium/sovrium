@@ -52,13 +52,17 @@ function RichTextLoading({
   value,
   placeholder,
   displayLabel,
+  formControl,
 }: Pick<
   RichTextEditorFieldProps,
-  'name' | 'value' | 'placeholder' | 'displayLabel'
+  'name' | 'value' | 'placeholder' | 'displayLabel' | 'formControl'
 >): ReactElement {
   return (
     <div data-rich-text-field={name}>
-      <label className={computeFormFieldLabelClasses()}>{displayLabel ?? name}</label>
+      {/* A hosted form draws the label itself, above the island. */}
+      {formControl === undefined && (
+        <label className={computeFormFieldLabelClasses()}>{displayLabel ?? name}</label>
+      )}
       <div
         role="status"
         aria-busy="true"

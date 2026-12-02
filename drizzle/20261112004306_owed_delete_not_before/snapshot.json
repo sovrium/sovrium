@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "46405f40-9b0c-4347-a28a-8d06b3b29046",
+  "prevIds": [
+    "4071df8e-12a4-411f-9e74-fc66b5ee76c9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "owed_object_deletes",
+        "not_before"
+      ],
+      "writes": [
+        "s|col|system.owed_object_deletes.not_before",
+        "n|col|system.owed_object_deletes.not_before",
+        "e|col|system.owed_object_deletes.not_before"
+      ],
+      "reads": [
+        "n|tbl|system.owed_object_deletes",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "owed_object_deletes",
+        "name": "not_before",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

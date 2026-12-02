@@ -37,7 +37,7 @@ const column = (heading: string): BlockNode =>
         type: 'link',
         props: {
           href: `/${heading.toLowerCase()}-${index}`,
-          className: 'text-md text-muted-foreground hover:text-foreground',
+          className: 'text-sm text-muted-foreground hover:text-foreground',
         },
         content: `[Link ${index}]`,
       })),
@@ -87,7 +87,7 @@ export const entry = defineLibraryEntry({
           grid(
             [
               stack(
-                [logo(p('product')), body(p('tagline'), 'max-w-xs text-sm sm:text-md')],
+                [logo(p('product')), body(p('tagline'), 'max-w-xs')],
                 'col-span-2 gap-3 lg:col-span-1'
               ),
               ...COLUMNS.map(column),

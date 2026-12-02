@@ -13,26 +13,25 @@ import {
   EmailAndPasswordStrategySchema,
   MagicLinkStrategySchema,
   OAuthStrategySchema,
-  PasskeysConfigSchema,
-  AuthPresenceSchema,
-  ScimConfigSchema,
-  SsoOidcConfigSchema,
-  SsoProviderSchema,
-  SsoSamlConfigSchema,
   TwoFactorConfigSchema,
 } from '@/domain/models/app/auth'
+import authEmailDomainsBody from '@/domain/models/app/auth/auth-email-domains.docs.md' with { type: 'file' }
 import authEmailPasswordBody from '@/domain/models/app/auth/auth-email-password.docs.md' with { type: 'file' }
 import authEmailTemplatesBody from '@/domain/models/app/auth/auth-email-templates.docs.md' with { type: 'file' }
 import authOverviewBody from '@/domain/models/app/auth/auth-overview.docs.md' with { type: 'file' }
-import authPasskeysBody from '@/domain/models/app/auth/auth-passkeys.docs.md' with { type: 'file' }
 import authPasswordlessBody from '@/domain/models/app/auth/auth-passwordless.docs.md' with { type: 'file' }
-import authPresenceBody from '@/domain/models/app/auth/auth-presence.docs.md' with { type: 'file' }
+import authPhoneWalletBody from '@/domain/models/app/auth/auth-phone-wallet.docs.md' with { type: 'file' }
 import authRegistrationBody from '@/domain/models/app/auth/auth-registration.docs.md' with { type: 'file' }
-import authScimBody from '@/domain/models/app/auth/auth-scim.docs.md' with { type: 'file' }
 import authSocialOauthBody from '@/domain/models/app/auth/auth-social-oauth.docs.md' with { type: 'file' }
-import authSsoBody from '@/domain/models/app/auth/auth-sso.docs.md' with { type: 'file' }
 import authStrategiesBody from '@/domain/models/app/auth/auth-strategies.docs.md' with { type: 'file' }
+import authTwoFactorPagesBody from '@/domain/models/app/auth/auth-two-factor-pages.docs.md' with { type: 'file' }
 import authTwoFactorBody from '@/domain/models/app/auth/auth-two-factor.docs.md' with { type: 'file' }
+import {
+  AnonymousStrategySchema,
+  PhoneStrategySchema,
+  WalletStrategySchema,
+} from '@/domain/models/app/auth/strategies/strategy'
+import { enterpriseArticles } from './auth-enterprise'
 import { defineArticle, defineSection } from './define'
 
 export const auth = defineSection({
@@ -67,7 +66,7 @@ export const auth = defineSection({
       slug: 'auth-strategies',
       title: 'Strategies Overview',
       description:
-        'The auth.strategies array — the three strategy types, how the discriminated union is validated, and how to pick the right one for your app.',
+        'The auth.strategies array: the sign-in types, how to pick between them, guest sign-in, and the rules validation enforces.',
       keywords: [
         'sovrium',
         'auth strategies',
@@ -82,23 +81,28 @@ export const auth = defineSection({
       order: 7010,
       sidebarLabel: 'Strategies Overview',
       body: authStrategiesBody,
-      documents: [AuthStrategySchema],
-      stories: ['US-AUTH-AUTH-STRATEGIES', 'US-AUTH-SECURITY-ENFORCEMENT'],
+      documents: [AuthStrategySchema, AnonymousStrategySchema],
+      stories: [
+        'US-AUTH-AUTH-STRATEGIES',
+        'US-AUTH-SECURITY-ENFORCEMENT',
+        'US-AUTH-ANONYMOUS-SIGN-IN',
+      ],
     }),
     defineArticle({
       slug: 'auth-email-password',
       title: 'Email & Password',
       description:
-        'The emailAndPassword strategy — password length bounds, email verification before sign-in, and automatic sign-in after sign-up.',
+        'The emailAndPassword strategy — password length, email verification, automatic sign-in after sign-up, and refusing passwords found in a breach list.',
       keywords: [
         'sovrium',
         'emailAndPassword',
         'minPasswordLength',
-        'maxPasswordLength',
         'requireEmailVerification',
         'autoSignIn',
         'password policy',
         'email verification',
+        'rejectBreachedPasswords',
+        'breached passwords',
       ],
       order: 7012,
       sidebarLabel: 'Email & Password',
@@ -119,7 +123,7 @@ export const auth = defineSection({
         'sovrium',
         'magic link',
         'magicLink',
-        'expirationMinutes',
+        'link lifetime',
         'email OTP',
         'emailOtp',
         'passwordless',
@@ -133,10 +137,32 @@ export const auth = defineSection({
       stories: ['US-AUTH-MAGIC-LINK-AUTH'],
     }),
     defineArticle({
+      slug: 'auth-phone-wallet',
+      title: 'Phone & Wallet Sign-in',
+      description:
+        'Sign people in with a code texted to their phone, or with a signature from their Ethereum or Solana wallet, without an email address.',
+      keywords: [
+        'sovrium',
+        'phone sign-in',
+        'SMS code',
+        'SMS_GATEWAY_URL',
+        'SMS_ALLOWED_COUNTRY_CODES',
+        'wallet sign-in',
+        'Sign-In With Ethereum',
+        'Sign-In With Solana',
+        'EIP-4361',
+      ],
+      order: 7015,
+      sidebarLabel: 'Phone & Wallet',
+      body: authPhoneWalletBody,
+      documents: [PhoneStrategySchema, WalletStrategySchema],
+      stories: ['US-AUTH-PHONE-SIGN-IN', 'US-AUTH-WALLET-SIGN-IN'],
+    }),
+    defineArticle({
       slug: 'auth-social-oauth',
       title: 'Social & OAuth Providers',
       description:
-        'The oauth strategy — the five supported identity providers, the environment variables their credentials load from, and how callback URLs are derived.',
+        'The oauth strategy — nineteen social sign-in providers, what each says about an address, where their credentials live, and how callbacks are derived.',
       keywords: [
         'sovrium',
         'oauth strategy',
@@ -146,6 +172,9 @@ export const auth = defineSection({
         'microsoft',
         'slack',
         'gitlab',
+        'apple',
+        'discord',
+        'linkedin',
         'CLIENT_ID',
         'CLIENT_SECRET',
         'callback URL',
@@ -161,7 +190,7 @@ export const auth = defineSection({
       slug: 'auth-registration',
       title: 'Registration Control',
       description:
-        'Decide who may create an account — allowSignUp for public self-registration, and invitation gating with invitationTokenExpiry when it is closed.',
+        'Decide who may create an account: allowSignUp for public self-registration, the open sign-up warning, and invitations when it is closed.',
       keywords: [
         'sovrium',
         'allowSignUp',
@@ -171,12 +200,33 @@ export const auth = defineSection({
         'invitationTokenExpiry',
         'admin create-user',
         'closed registration',
+        'open sign-up warning',
       ],
       order: 7018,
       sidebarLabel: 'Registration Control',
       body: authRegistrationBody,
       documents: [],
       stories: ['US-AUTH-REGISTRATION-CONTROL'],
+    }),
+    defineArticle({
+      slug: 'auth-email-domains',
+      title: 'Email Domains',
+      description:
+        'Let the people of your email domains join on their own, and keep every account of the app to the domains you list.',
+      keywords: [
+        'sovrium',
+        'auth.domains',
+        'claimed email domain',
+        'domain capture',
+        'allowedEmailDomains',
+        'email domain restriction',
+        'choosePassword',
+      ],
+      order: 7018.5,
+      sidebarLabel: 'Email Domains',
+      body: authEmailDomainsBody,
+      documents: [],
+      stories: ['US-AUTH-ORGANIZATION-DOMAINS'],
     }),
     defineArticle({
       slug: 'auth-email-templates',
@@ -226,99 +276,26 @@ export const auth = defineSection({
       stories: ['US-AUTH-TWO-FACTOR-AUTH'],
     }),
     defineArticle({
-      slug: 'auth-sso',
-      title: 'Single Sign-On (OIDC & SAML)',
+      slug: 'auth-two-factor-pages',
+      title: 'Two-Step Sign-in Pages',
       description:
-        'Declare OpenID Connect and SAML 2.0 identity providers in config — the sign-in buttons, email-domain routing, role mapping from a claim, and who may sign up.',
+        'The pages around two-step verification: the code step after the password, a security card that shows whether it is on, and what happens when codes keep failing.',
       keywords: [
         'sovrium',
-        'single sign-on',
-        'SSO',
-        'OIDC',
-        'OpenID Connect',
-        'SAML',
-        'Okta',
-        'Entra ID',
-        'Keycloak',
-        'identity provider',
-        'role mapping',
-        'domains',
+        'two-step sign-in',
+        'verifyTwoFactor',
+        'onTwoFactor',
+        'twoFactorEnabled',
+        'backup code',
+        'ACCOUNT_TEMPORARILY_LOCKED',
+        'two-factor unlock',
       ],
-      order: 7022,
-      sidebarLabel: 'Single Sign-On',
-      body: authSsoBody,
-      documents: [SsoProviderSchema, SsoOidcConfigSchema, SsoSamlConfigSchema],
-      stories: [
-        'US-AUTH-SSO-001',
-        'US-AUTH-SSO-002',
-        'US-AUTH-SSO-003',
-        'US-AUTH-SSO-004',
-        'US-AUTH-SSO-005',
-        'US-AUTH-SSO-006',
-      ],
-    }),
-    defineArticle({
-      slug: 'auth-passkeys',
-      title: 'Passkeys',
-      description:
-        'Enable passkey (WebAuthn) sign-in beside the other strategies — registering a passkey, the passkey sign-in button, and requiring one for administrators.',
-      keywords: [
-        'sovrium',
-        'passkeys',
-        'WebAuthn',
-        'FIDO2',
-        'passwordless',
-        'security key',
-        'rpName',
-        'requireForAdmin',
-      ],
-      order: 7024,
-      sidebarLabel: 'Passkeys',
-      body: authPasskeysBody,
-      documents: [PasskeysConfigSchema],
-      stories: ['US-AUTH-PASSKEYS-001', 'US-AUTH-PASSKEYS-002', 'US-AUTH-PASSKEYS-003'],
-    }),
-    defineArticle({
-      slug: 'auth-presence',
-      title: 'Presence',
-      description:
-        'Show who is online, when each person was last seen and who is typing — to the roles you name, never to anonymous visitors.',
-      keywords: [
-        'sovrium',
-        'presence',
-        'online status',
-        'last seen',
-        'typing indicator',
-        'visibleTo',
-      ],
-      order: 7025,
-      sidebarLabel: 'Presence',
-      body: authPresenceBody,
-      documents: [AuthPresenceSchema],
+      order: 7021,
+      sidebarLabel: 'Two-Step Pages',
+      body: authTwoFactorPagesBody,
+      documents: [],
       stories: [],
     }),
-    defineArticle({
-      slug: 'auth-scim',
-      title: 'SCIM Provisioning',
-      description:
-        'Let the identity provider create, update and deactivate users and group memberships over SCIM 2.0, authenticated by a bearer token from the environment.',
-      keywords: [
-        'sovrium',
-        'SCIM',
-        'SCIM 2.0',
-        'provisioning',
-        'deprovisioning',
-        'joiners and leavers',
-        'Okta',
-        'Entra ID',
-        'bearer token',
-        'groups',
-      ],
-      order: 7026,
-      sidebarLabel: 'SCIM Provisioning',
-      body: authScimBody,
-      documents: [ScimConfigSchema],
-      stories: ['US-AUTH-SCIM-001', 'US-AUTH-SCIM-002', 'US-AUTH-SCIM-003'],
-    }),
+    ...enterpriseArticles,
   ],
 })

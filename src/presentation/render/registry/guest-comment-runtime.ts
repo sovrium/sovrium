@@ -91,10 +91,10 @@ export const GUEST_COMMENT_FORM_RUNTIME = `(function () {
     li.setAttribute('data-comment-id', String(comment.id || ''));
     li.className = 'comments-item mt-3 border-t pt-3';
     var authorEl = document.createElement('p');
-    authorEl.className = 'comments-author font-medium text-md';
+    authorEl.className = 'comments-author font-medium text-sm';
     authorEl.textContent = author;
     var bodyEl = document.createElement('p');
-    bodyEl.className = 'comments-body text-md';
+    bodyEl.className = 'comments-body text-sm';
     bodyEl.textContent = content;
     li.appendChild(authorEl);
     li.appendChild(bodyEl);

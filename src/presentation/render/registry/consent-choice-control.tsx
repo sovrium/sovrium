@@ -7,6 +7,7 @@
 
 import { useContext } from 'react'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import {
   hostClassName,
@@ -16,6 +17,9 @@ import { resolveChildTranslation } from '../i18n/translation-handler'
 import { ConsentPurposesContext } from './consent-purposes-context'
 import type { Languages } from '@/domain/models/app/languages'
 import type { ReactElement } from 'react'
+
+/** The toggle's button anatomy, and the marker the consent runtime finds it by. */
+const TOGGLE_BUTTON_PARTS = { ...buttonSlotAttributes(), 'data-consent-toggle': 'true' } as const
 
 /** Shape of the schema-authored `consent-choice` component. */
 export interface ConsentChoiceComponent {
@@ -102,9 +106,9 @@ export function ConsentChoiceControl({
       className={hostClassName(elementProps, 'flex flex-col items-start gap-2')}
     >
       <button
+        {...TOGGLE_BUTTON_PARTS}
         type="button"
         hidden
-        data-consent-toggle="true"
         aria-pressed="true"
         className={TOGGLE_CLASSES}
       >

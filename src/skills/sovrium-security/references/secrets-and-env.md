@@ -6,6 +6,7 @@
 - The env block
 - What `$env` resolves, and what it never does
 - Connections
+- Secrets that are data: write-only fields
 - The two deployment secrets
 - The signing variables
 - Backups
@@ -15,7 +16,7 @@ Manual: `sovrium docs automations/automation-env-vars`, `sovrium docs automation
 
 ## Where a secret may live
 
-Only in the environment: `.env` (never committed; its names listed in `.env.example`), or the host's secret store. Never inline in the config, in a record field, in a template, in a code step's source, in a URL, or in a commit message. An inlined value is an ordinary string: run history, step outputs and the configuration views print it. A value resolved from `$env` is masked in all of them.
+Only in the environment: `.env` (never committed; its names listed in `.env.example`), or the host's secret store. Never inline in the config, in an ordinary record field (a write-only field is the exception, below), in a template, in a code step's source, in a URL, or in a commit message. An inlined value is an ordinary string: run history, step outputs and the configuration views print it. A value resolved from `$env` is masked in all of them.
 
 ## The env block
 
@@ -40,6 +41,17 @@ env:
 ## Connections
 
 Credentials for an external service go in a connection under the top-level `connections` list, referenced as `$connection.NAME`, with every secret value an `$env.NAME`. Stored OAuth tokens are encrypted with the encryption key and never shown in the console or an export. An app-wide OAuth connection is shared by every automation that names it, including runs no person started.
+
+## Secrets that are data: write-only fields
+
+A secret that belongs to a record (one client secret per hosted app, one API token per customer) cannot live in `.env`. Keep it in a `single-line-text` or `long-text` field with `writeOnly: true`, and `encrypted` on a `long-text` field to keep it out of a database dump. No read returns it, to any role; pages and edit forms see only whether it is set. Manual: `sovrium docs fields/text-fields`.
+
+Two options hand the value to an automation, and both deserve a review line of their own:
+
+- `revealWriteOnly` on a webhook authenticating a machine, which answers the value to that caller.
+- `revealWriteOnly` on a manual trigger beside `requiredRole`, which lets a run a person started read the value. Every road that starts it is held to the role, an MCP token whose owner holds the role included, and each reveal is recorded in the audit trail with the starter and the field names. Manual: `sovrium docs automation-triggers/trigger-manual-chained`.
+
+Sovrium masks what it keeps and answers (the run history, step outputs, approval messages), but a revealing automation holds the real value: a step can send it out, write it to another field, transform it past the mask, or print it from a `code` step's console into the server log. Grant the option only to automations trusted as written, and review them as you would a script holding the secret.
 
 ## The two deployment secrets
 
@@ -71,5 +83,6 @@ A `sovrium backup` archive holds every row and, when the key lives in the data d
 - [ ] every env entry holding a credential keeps secret at its default
 - [ ] the console's environment page lists no declared variable without a use (safe to remove)
 - [ ] the encryption key exists in a second, offline place
+- [ ] each automation naming revealWriteOnly → read step by step: no step sends, copies, transforms or prints the value beyond its purpose
 - [ ] a flow with verify → SIGNATURE_OTP_SECRET set; a seal key → held in the secret store, not on disk beside the app
 ```

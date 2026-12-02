@@ -1,0 +1,8 @@
+# One person opened in place. `?record=new` (or the toolbar's New team
+# member button) opens it empty.
+type: sheet
+id: team-record
+drawerSide: right
+drawerSize: lg
+dataSource:
+  table: team

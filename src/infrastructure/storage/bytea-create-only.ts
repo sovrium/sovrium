@@ -42,8 +42,8 @@ export const byteaUploadCreateOnlyIn =
           tx,
           sql`
         INSERT INTO system.file_storage_metadata
-          (key, filename, mime_type, size, storage_provider, bucket, uploaded_by_id, generated_by${pinned.column})
-        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value})
+          (key, filename, mime_type, size, storage_provider, store, bucket, uploaded_by_id, generated_by${pinned.column})
+        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value})
         ON CONFLICT (key) DO NOTHING
         RETURNING id
       `
@@ -55,7 +55,7 @@ export const byteaUploadCreateOnlyIn =
           tx,
           sql`
         INSERT INTO system.file_storage_bytea (metadata_id, content)
-        VALUES (${row.id}, ${Buffer.from(content)})
+        VALUES (${row.id}, ${Buffer.from(content.buffer, content.byteOffset, content.byteLength)})
       `
         )
         return 'written' as const

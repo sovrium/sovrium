@@ -13,6 +13,7 @@
 
 import { Effect } from 'effect'
 import { logDebug } from '@/infrastructure/logging/logger'
+import { generateJunctionMaxPerTargetTriggers } from '../generators/max-per-target-junction-triggers'
 import {
   executeSQLStatements,
   type SQLExecutionError,
@@ -28,7 +29,10 @@ import { buildTablePrimaryKeyTypesMap } from '../table-operations'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
-/** A link table to ensure: its DDL, then (PostgreSQL) the keys a rebuild may have dropped. */
+/**
+ * A link table to ensure: its DDL, then the statements run after it — on
+ * PostgreSQL the keys a rebuild may have dropped, and the link-capacity trigger.
+ */
 interface JunctionTableSpec {
   readonly name: string
   readonly ddl: string
@@ -56,7 +60,15 @@ export const collectJunctionTableSpecs = (
         dialect === 'sqlite'
           ? []
           : generateJunctionForeignKeyRestoreSQL(table, field, tableUsesView)
-      return [junctionTableName, { name: junctionTableName, ddl, restoreKeys }] as const
+      // Its `maxPerTarget` trigger, put back on every migration (dropped when the limit is removed).
+      const capacity = generateJunctionMaxPerTargetTriggers(table, field, {
+        dialect,
+        tableUsesView,
+      })
+      return [
+        junctionTableName,
+        { name: junctionTableName, ddl, restoreKeys: [...restoreKeys, ...capacity] },
+      ] as const
     })
   })
   return new Map(junctionSpecs) // deduplicated by link table name, first kept

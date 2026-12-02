@@ -9,21 +9,26 @@ import { Effect } from 'effect'
 import {
   StorageService,
   storageObjectNotFound,
+  uploadContentSize,
   uploadTargetParts,
 } from '@/application/ports/services/storage-service'
+import { s3StoreIdentity } from '@/domain/kernel/identity/store-identity'
 import { logWarning } from '@/infrastructure/logging/logger'
 import { boundedDownload } from './bounded-read'
-import { deleteFileMetadata, type CatalogWrite } from './bytea-adapter'
+import { type CatalogWrite } from './bytea-adapter'
 import { isClaimed, withoutClaimedKeys } from './catalog-claim'
 import {
   assertBucketBinding,
   catalogBucketsOf,
+  catalogFactsOf,
   findOtherSpellingIn,
   getMetadataFromCatalog,
   withSpellingLock,
-  type SpellingStore,
 } from './catalog-guards'
+import { catalogueStoredBytes } from './catalog-totals'
 import { createOnlyOutsideCatalog } from './create-only-write'
+import { deleteBytesUnlessHeld, keyInFlight } from './owed-delete-guard'
+import { deleteOwedBytes, removeCatalogRowOwingBytes } from './owed-deletes'
 import { replaceOutsideCatalog } from './replacing-write'
 import {
   createS3Client,
@@ -33,11 +38,12 @@ import {
   s3UploadCreateOnly,
 } from './s3-adapter'
 import { s3DownloadWithin, s3HashObject } from './s3-bounded-download'
-import { s3GetTotalBytes, s3List, s3ListPage } from './s3-listing'
+import { s3List, s3ListPage } from './s3-listing'
 import { warnIfS3BucketUnreachable } from './s3-reachability'
 import { attemptStorage, toStorageError } from './storage-attempt'
 import { absentWhileClaimed, s3ObjectIdentity } from './stored-object-identity'
 import { s3StoredSize, storedObjectSize } from './stored-object-size'
+import type { OwingStore } from './store-identity'
 import type { BucketBinding } from '@/application/ports/services/storage-service'
 import type { S3StorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -62,26 +68,35 @@ const unwrapS3Listing = <A>(value: A, truncated: boolean, operation: string, buc
   return value
 }
 
-/** An object store keeps letter case; normalisation is compared on every store. */
-const S3_STORE: SpellingStore = { caseInsensitive: false, provider: 's3' }
+/**
+ * The configured object store: it keeps letter case (normalisation is compared
+ * on every store), and its deletes are owed on its endpoint host and bucket.
+ */
+const s3StoreOf = (config: S3StorageEnvConfig): OwingStore => ({
+  caseInsensitive: false,
+  provider: 's3',
+  identity: s3StoreIdentity(config.endpoint, config.bucket),
+})
 
 /** The S3 provider's `upload`: bytes in `s3Bucket`, then the catalog row. */
 const s3StorageUpload =
   (
     catalog: PortableDb,
     client: Bun.S3Client,
-    s3Bucket: string
+    s3Bucket: string,
+    store: OwingStore
   ): StorageService['Service']['upload'] =>
   (key, content, mimeType, target) => {
     const { bucket, uploadedById, generatedBy, mode } = uploadTargetParts(target)
     const recorded: CatalogWrite = {
       key,
       mimeType,
-      size: content.length,
+      size: uploadContentSize(content),
       storageProvider: 's3',
       bucket,
       uploadedById,
       generatedBy,
+      store: store.identity,
     }
     const params = { client, bucket: s3Bucket, key, content, mimeType }
     const write =
@@ -89,13 +104,13 @@ const s3StorageUpload =
         ? createOnlyOutsideCatalog({
             client: catalog,
             catalog: recorded,
-            store: S3_STORE,
-            writeBytes: s3UploadCreateOnly(params),
+            store,
+            writeBytes: (recordSend) => s3UploadCreateOnly({ ...params, recordSend }),
           })
         : replaceOutsideCatalog({
             client: catalog,
             catalog: recorded,
-            store: S3_STORE,
+            store,
             writeBytes: s3Upload(params),
           })
     return write.pipe(withSpellingLock(key))
@@ -115,6 +130,40 @@ const s3Reads = (
     ),
 })
 
+/**
+ * The S3 provider's deletes. The row goes with an owed entry for its bytes, in
+ * one transaction, and the entry clears once the object is gone
+ * (`owed-deletes.ts`). Bytes are deleted only while no row owns them, under a
+ * claim on the key (`owed-delete-guard.ts`); a write in flight keeps the
+ * delete owed.
+ */
+const s3Deletes = (
+  catalog: PortableDb,
+  client: Bun.S3Client,
+  s3Bucket: string,
+  store: OwingStore
+): Pick<StorageService['Service'], 'delete' | 'deleteUncataloguedBytes'> => {
+  const guarded = (key: string) =>
+    deleteBytesUnlessHeld(catalog, store, key, s3Delete(client, s3Bucket, key))
+  return {
+    delete: (key: string, bucket: BucketBinding) =>
+      removeCatalogRowOwingBytes(catalog, store, key, bucket).pipe(
+        Effect.flatMap((removed) => {
+          if (removed === undefined) {
+            return Effect.fail(toStorageError(storageObjectNotFound(key)))
+          }
+          // Owed on another store (or on none): this store has nothing to delete.
+          if (removed.token === undefined) return Effect.void
+          return deleteOwedBytes(catalog, key, removed.token, guarded(key))
+        })
+      ),
+    deleteUncataloguedBytes: (key: string) =>
+      guarded(key).pipe(
+        Effect.flatMap((outcome) => (outcome === 'busy' ? Effect.fail(keyInFlight()) : Effect.void))
+      ),
+  }
+}
+
 /** The S3 provider: bytes in the configured bucket, metadata in the catalog `catalog` holds. */
 export const makeS3Storage = (
   config: S3StorageEnvConfig,
@@ -128,22 +177,15 @@ export const makeS3Storage = (
     // effect-promise: total -- `warnIfS3BucketUnreachable` only awaits `probeS3BucketOnce`, which converts every rejection into a value; neither has a failure mode.
     yield* Effect.promise(() => warnIfS3BucketUnreachable(client, config.endpoint, s3Bucket))
     const claimed = (key: string) => isClaimed(catalog, key)
+    const store = s3StoreOf(config)
     return StorageService.of({
-      upload: s3StorageUpload(catalog, client, s3Bucket),
+      upload: s3StorageUpload(catalog, client, s3Bucket, store),
       ...s3Reads(catalog, client, s3Bucket),
-      delete: (key: string, bucket: BucketBinding) =>
-        attemptStorage(() => deleteFileMetadata(catalog, key, bucket)).pipe(
-          Effect.flatMap((found) =>
-            found
-              ? attemptStorage(s3Delete(client, s3Bucket, key))
-              : Effect.fail(toStorageError(storageObjectNotFound(key)))
-          )
-        ),
-      deleteUncataloguedBytes: (key: string) => attemptStorage(s3Delete(client, s3Bucket, key)),
+      ...s3Deletes(catalog, client, s3Bucket, store),
       getSignedUrl: (key: string, expiresIn: number) =>
         attemptStorage(() => s3GetSignedUrl(client, s3Bucket, key, expiresIn)),
       getMetadata: getMetadataFromCatalog(catalog),
-      findOtherSpelling: findOtherSpellingIn(catalog, S3_STORE),
+      findOtherSpelling: findOtherSpellingIn(catalog, store),
       statObject: (key: string) => storedObjectSize(key, s3StoredSize(client, s3Bucket, key)),
       objectIdentity: (key: string) =>
         absentWhileClaimed(key, s3ObjectIdentity(client, s3Bucket, key), claimed),
@@ -162,10 +204,9 @@ export const makeS3Storage = (
           )
         ),
       catalogBuckets: catalogBucketsOf(catalog),
-      getTotalBytes: attemptStorage(s3GetTotalBytes(client, s3Bucket)).pipe(
-        Effect.map((total) =>
-          unwrapS3Listing(total.bytes, total.truncated, 'getTotalBytes', s3Bucket)
-        )
-      ),
+      catalogFacts: catalogFactsOf(catalog),
+      // The catalogue's sizes, as `sovrium usage` reads them: no listing of the
+      // bucket per upload, and an object another tool put there does not count.
+      getTotalBytes: attemptStorage(() => catalogueStoredBytes(catalog)),
     })
   }).pipe(Effect.withSpan('storage.make-s3-storage'))

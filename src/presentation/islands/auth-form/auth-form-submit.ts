@@ -10,7 +10,7 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { type AuthMethod } from '@/presentation/design/auth-form-types'
 import { showSuccessToast } from '../parts/crud-form/toast'
 import { authClient } from '../runtime/auth-client'
-import { executeAuthMethod, type ToastConfig } from './auth-form-methods'
+import { executeAuthMethod, FAILED, type ToastConfig } from './auth-form-methods'
 import { type AuthFormField } from './auth-form-validation'
 import { successMoveAddress } from './auth-success-move'
 import { signInDestination } from './sign-in-destination'
@@ -99,6 +99,18 @@ function handleAuthSuccess(ctx: SubmitContext): void {
 }
 
 /**
+ * What a request that went through leaves the form showing, or `undefined` when
+ * the form moves on (`handleAuthSuccess`). A request resolving to a message (a
+ * link mailed) gives way to the success page when there is one, else shows the
+ * message as a banner; a new password set gives way to its success page.
+ */
+function settledState(ctx: SubmitContext, success: string | undefined): AuthState | undefined {
+  if (ctx.hasSuccessPage === true && (success || ctx.method === 'setNewPassword'))
+    return { isPending: false, sentValues: ctx.values }
+  return success ? { success, isPending: false } : undefined
+}
+
+/**
  * Executes the auth action for the form's method.
  *
  * On a credentialed failure, fires the optional `onError` toast and surfaces the
@@ -119,8 +131,10 @@ export async function submitAuthForm(ctx: SubmitContext): Promise<void> {
       twoFactorPath: ctx.twoFactorPath,
     })
     const codePage = toSafeRedirectPath(result.navigate)
+    // Pending stays on: the page is about to change (Better Auth's client
+    // follows a continued authorize request itself).
+    if (result.continues === true) return
     if (codePage !== undefined) {
-      // Pending stays on: the page is about to change.
       globalThis.location.assign(codePage)
       return
     }
@@ -131,20 +145,12 @@ export async function submitAuthForm(ctx: SubmitContext): Promise<void> {
       fireToast(ctx.errorToast)
       return
     }
-    if (result.success) {
-      // A request that resolves to a message (a link mailed) becomes the
-      // declared success page when there is one, and the banner otherwise.
-      ctx.setState(
-        ctx.hasSuccessPage === true
-          ? { isPending: false, sentValues: ctx.values }
-          : { success: result.success, isPending: false }
-      )
-      return
-    }
-    handleAuthSuccess(ctx)
+    const settled = settledState(ctx, result.success)
+    if (settled === undefined) handleAuthSuccess(ctx)
+    else ctx.setState(settled)
   } catch (err) {
     ctx.setState({
-      error: err instanceof Error ? err.message : 'An error occurred',
+      error: err instanceof Error ? err.message : FAILED,
       isPending: false,
     })
   }

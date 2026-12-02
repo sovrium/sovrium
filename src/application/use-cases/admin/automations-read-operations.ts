@@ -29,6 +29,7 @@ import {
   type AdminRunsListInput,
 } from '@/application/use-cases/admin/automations-overview'
 import { decodeAdminRunsListQuery } from '@/application/use-cases/admin/automations-runs-query'
+import { unkeptRunsOfDay } from '@/application/use-cases/admin/automations-unkept-runs'
 import { submissionRunsFilterFor } from '@/application/use-cases/admin/form-submission-triage'
 import { resolveOperatorLanguage } from '@/application/use-cases/admin/operator-language'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
@@ -309,8 +310,13 @@ const catalog = defineAdminRead<undefined>({
   // No admin audit event: the catalog route has never written one.
   // `pausedLabel` and each trigger's reading are phrased in the operator's console language.
   read: (app, _input, request) =>
-    Effect.flatMap(resolveOperatorLanguage(request), (language) =>
-      Effect.map(buildAutomationsCatalog(app, language), (body) => ({ _tag: 'Ok', body }) as const)
+    Effect.flatMap(
+      Effect.all([resolveOperatorLanguage(request), unkeptRunsOfDay]),
+      ([language, unkept]) =>
+        Effect.map(
+          buildAutomationsCatalog(app, language, unkept),
+          (body) => ({ _tag: 'Ok', body }) as const
+        )
     ),
 })
 

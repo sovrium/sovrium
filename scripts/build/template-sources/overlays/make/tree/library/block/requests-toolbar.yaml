@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=requests-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20request&newSheet=requests-record&searchLabel=&searchPlaceholder=Search%20requests&table=requests&toolbarLabel=Request%20controls
+name: requests-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Request controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search requests
+    props:
+      aria-label: Search requests
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: requests-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: requests
+      field: status
+    publishes:
+      bindTo: requests-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: requests-filter
+    fieldsFrom:
+      table: requests
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: requests-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/requests/export?format=csv
+          filename: requests.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: requests-filter
+          state: failed
+        action:
+          action: openImport
+          table: requests
+      - type: button
+        label: New request
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: requests-filter
+          state: failed
+        action:
+          action: openSheet
+          component: requests-record

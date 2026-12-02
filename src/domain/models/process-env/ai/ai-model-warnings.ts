@@ -11,28 +11,14 @@ import {
   type SupportedAiProvider,
 } from './ai-providers'
 
-/** A model override declared on an agent (only the bits relevant to warnings). */
-export interface AgentModelOverride {
-  readonly name: string
-  readonly model?: string | undefined
-}
-
 const formatUnknownModelWarning = (provider: SupportedAiProvider, model: string): string =>
   `AI model "${model}" is not a known model for the "${provider}" provider — ` +
   `it may be a typo or a model from a different provider. The platform will still attempt to use it.`
 
-const formatAgentModelWarning = (
-  provider: SupportedAiProvider,
-  agentName: string,
-  model: string
-): string =>
-  `Agent "${agentName}" declares model "${model}", which is not a known model for the ` +
-  `"${provider}" provider — it may be a typo. The platform will still attempt to use it.`
-
 /**
- * Compute non-fatal startup warnings about model identifiers given the
- * configured provider, the default `AI_MODEL` (if any), and any agent
- * `model` overrides.
+ * Compute non-fatal startup warnings about the model identifier given the
+ * configured provider and the operator's `AI_MODEL` (if any). No agent
+ * declares a model: `AI_MODEL` is the only one there is to check.
  *
  * Providers with open-ended model catalogues (Ollama, OpenAI-compatible)
  * always yield an empty list — the platform cannot know which models a given
@@ -40,26 +26,12 @@ const formatAgentModelWarning = (
  */
 export const computeAiModelWarnings = (
   provider: SupportedAiProvider,
-  defaultModel: string | undefined,
-  agents: ReadonlyArray<AgentModelOverride>
+  defaultModel: string | undefined
 ): ReadonlyArray<string> => {
   if (providerSkipsModelValidation(provider)) return []
-
-  const defaultModelWarning =
-    defaultModel !== undefined &&
+  return defaultModel !== undefined &&
     defaultModel.trim() !== '' &&
     !isKnownModelForProvider(provider, defaultModel.trim())
-      ? [formatUnknownModelWarning(provider, defaultModel.trim())]
-      : []
-
-  const agentWarnings = agents
-    .filter(
-      (agent) =>
-        agent.model !== undefined &&
-        agent.model.trim() !== '' &&
-        !isKnownModelForProvider(provider, agent.model.trim())
-    )
-    .map((agent) => formatAgentModelWarning(provider, agent.name, (agent.model as string).trim()))
-
-  return [...defaultModelWarning, ...agentWarnings]
+    ? [formatUnknownModelWarning(provider, defaultModel.trim())]
+    : []
 }

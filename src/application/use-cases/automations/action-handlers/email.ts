@@ -15,11 +15,13 @@ import {
 import { resolveFileRef, type FileRefScope, type ResolvedFile } from './document/file-ref'
 import { failureOf, typedOwnProp, type Raw } from './document/run'
 import { bulkPrelude, decorateBulk, recordSent, type EmailBulkRequirements } from './email-bulk'
-import { templatedEmail } from './email-template-body'
+import { drawFormQuestions } from './email-form-question'
+import { droppedLinkMessage, templatedEmail } from './email-template-body'
 import { fileRefsOf } from './file/ref-origin'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome } from './shared'
 import type { EmailCssInliner } from '@/application/ports/services/email-css-inliner'
+import type { DocumentTemplateTrust } from '@/application/ports/services/template-engine'
 
 /** The services an `email/send` step reaches: the sender, and the inliner a templated body runs. */
 export type EmailStepRequirements = EmailSender | EmailCssInliner | EmailBulkRequirements
@@ -104,6 +106,8 @@ interface MessageBody {
   readonly attachments: readonly EmailAttachment[]
   /** The links the sanitizer kept as text only, their scheme being one email does not keep. */
   readonly droppedLinks: readonly DroppedLink[]
+  /** Who wrote the body: the operator, or a bucket's uploader for a stored template. */
+  readonly trust: DocumentTemplateTrust
 }
 
 /** An inline `body`: rich text, sanitized as page content; its text part derived from it. */
@@ -113,7 +117,13 @@ const inlineBody = (body: string, linkSchemes: readonly string[]): MessageBody =
   // production gateways) don't 554 on html-only messages.
   const textBody = stripHtmlToText(body).trim()
   const { html, droppedLinks } = sanitizeRichTextHTMLReportingLinks(body, { linkSchemes })
-  return { html, text: textBody === '' ? body : textBody, attachments: [], droppedLinks }
+  return {
+    html,
+    text: textBody === '' ? body : textBody,
+    attachments: [],
+    droppedLinks,
+    trust: 'authored',
+  }
 }
 
 /**
@@ -125,19 +135,16 @@ const linkSchemesOf = (props: Raw): readonly string[] => {
   return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : []
 }
 
-/**
- * One run-log warning per link the message lost the address of, naming its
- * scheme and its text — never the address, which may carry run data.
- */
-const droppedLinkWarnings = (links: readonly DroppedLink[]) =>
-  links.map((link) => ({
-    level: 'warn' as const,
-    message: `A link was removed from the email: its address uses the ${link.scheme}: scheme, which email does not keep (link text: "${link.text}").`,
-  }))
+/** One run-log warning per link the message lost the address of (`droppedLinkMessage`). */
+const droppedLinkWarnings = (links: readonly DroppedLink[], trust: DocumentTemplateTrust) =>
+  links.map((link) => ({ level: 'warn' as const, message: droppedLinkMessage(link, trust) }))
 
 /** A sent message's outcome: its id, and a warning per link it lost the address of. */
-const sentOutcome = (messageId: string, droppedLinks: readonly DroppedLink[]): ActionOutcome => {
-  const logs = droppedLinkWarnings(droppedLinks)
+const sentOutcome = (
+  messageId: string,
+  body: Pick<MessageBody, 'droppedLinks' | 'trust'>
+): ActionOutcome => {
+  const logs = droppedLinkWarnings(body.droppedLinks, body.trust)
   return { status: 'success', output: { messageId }, ...(logs.length > 0 ? { logs } : {}) }
 }
 
@@ -186,8 +193,32 @@ const readAttachments = (props: Raw, scope: FileRefScope) =>
 const totalBytes = (parts: ReadonlyArray<EmailAttachment>): number =>
   parts.reduce((sum, part) => sum + part.content.length, 0)
 
+/**
+ * The message with each form question a `formQuestion` call placed drawn in
+ * its two parts (`email-form-question.ts`), or the step's failure naming the
+ * form, before anything is sent.
+ */
+const withFormQuestions = <M extends { readonly html: string; readonly text: string }>(
+  message: M,
+  scope: FileRefScope
+) =>
+  Effect.flatMap(
+    drawFormQuestions(message, {
+      app: scope.app,
+      token: scope.runContext?.templates.formQuestionToken,
+    }),
+    (drawn) =>
+      'refusal' in drawn
+        ? Effect.fail(new EmailSendActionError({ cause: undefined, message: drawn.refusal }))
+        : Effect.succeed({ ...message, html: drawn.html, text: drawn.text })
+  )
+
 /** The message's subject, body and attachments, as its props describe them. */
 const messageBody = (props: Raw, scope: FileRefScope) =>
+  Effect.flatMap(messageParts(props, scope), (message) => withFormQuestions(message, scope))
+
+/** The message's subject, body and attachments, before any form question is drawn. */
+const messageParts = (props: Raw, scope: FileRefScope) =>
   Effect.gen(function* () {
     const files = yield* readAttachments(props, scope)
     if (props['template'] === undefined) {
@@ -208,6 +239,7 @@ const messageBody = (props: Raw, scope: FileRefScope) =>
       subject: templated.subject ?? stringProp(props, 'subject'),
       attachments: [...files, ...templated.inline],
       droppedLinks: templated.droppedLinks,
+      trust: templated.trust,
     }
   })
 
@@ -218,6 +250,22 @@ const withTrailingHtml = (html: string, trailing: string): string => {
   return close === -1
     ? `${html}${trailing}`
     : `${html.slice(0, close)}${trailing}${html.slice(close)}`
+}
+
+/**
+ * The extra headers of one message: the bulk decoration, and, on a run
+ * received mail started, `Auto-Submitted: auto-generated`, so another
+ * mailbox's automatic reply never answers it (RFC 3834).
+ */
+const headersOf = (
+  decorated: Readonly<Record<string, string>>,
+  automation: { readonly mailOrigin?: unknown } | undefined
+): { readonly headers?: Readonly<Record<string, string>> } => {
+  const headers =
+    automation?.mailOrigin === undefined
+      ? decorated
+      : { ...decorated, 'Auto-Submitted': 'auto-generated' }
+  return Object.keys(headers).length > 0 ? { headers } : {}
 }
 
 /**
@@ -267,7 +315,7 @@ export const handleEmailSend: ActionHandler = (action, app, automation, runConte
           bcc: toRecipientArray(props['bcc']),
           replyTo: toRecipientArray(props['replyTo']),
           ...(body.success.attachments.length > 0 ? { attachments: body.success.attachments } : {}),
-          ...(Object.keys(decoration.headers).length > 0 ? { headers: decoration.headers } : {}),
+          ...headersOf(decoration.headers, automation),
         })
         .pipe(
           Effect.mapError(
@@ -283,7 +331,7 @@ export const handleEmailSend: ActionHandler = (action, app, automation, runConte
       } as const satisfies ActionOutcome
     }
     yield* recordSent(decoration, intent, result.success)
-    return sentOutcome(result.success, body.success.droppedLinks)
+    return sentOutcome(result.success, body.success)
   }).pipe(
     Effect.withSpan('automations.handle-email-send', { attributes: actionAttributes(action) })
   )

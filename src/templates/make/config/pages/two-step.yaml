@@ -1,0 +1,12 @@
+# The second step for an account with two-step sign-in on: the six-digit
+# code from an authenticator app, asked after the password, or one of the
+# backup codes for a lost phone. The sign-in form sends such an account here
+# (`onTwoFactor` in sign-in.yaml); an account without it never sees this page.
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Ferrybox
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - component: auth-two-factor

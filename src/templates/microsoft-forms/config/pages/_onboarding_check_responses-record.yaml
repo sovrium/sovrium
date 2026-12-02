@@ -1,0 +1,13 @@
+# One onboarding check opened in place: every answer, the score and the
+# result, so a manager can go over the questions that were missed.
+# `?record=<id>` opens it directly.
+type: sheet
+id: onboarding_check_responses-record
+drawerSide: right
+drawerSize: md
+# Named by who asked, never by the first text of the record (the cover's
+# name, on a time-off request).
+props:
+  title: Onboarding check of $record.requester
+dataSource:
+  table: onboarding_check_responses

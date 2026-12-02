@@ -13,12 +13,16 @@ import {
 } from '@/domain/models/app/auth/permission-evaluation'
 import { resolveInheritedPermissions } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isSessionBindingValid } from '@/domain/models/app/auth/session-binding-validation'
+import { guestThreadOpens as guestThreadOpensFor } from '@/domain/models/app/tables/comment-rights-service'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
-import { isCalendarFeedRead } from './calendar-feed-read'
+import { adoptBatchedReadSession } from '@/presentation/api/runtime/batched-read-caller'
+import { withKeyScope } from './api-key-scope-gate'
+import { isFeedRead } from './calendar-feed-read'
 import { getRequestTrustedClientIp } from './client-ip'
-import { isPublicViewRead } from './public-view-read'
+import { isPublicViewRead, matchViewAggregateRead } from './public-view-read'
 import { carriesCredential } from './request-credential'
+import { releaseCallerFacts, resolveRequestSession, type SessionReader } from './stamped-session'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AdminRoleResolvable, App } from '@/domain/models/app'
 import type { Context, Next } from 'hono'
@@ -32,11 +36,7 @@ import type { Context, Next } from 'hono'
  * (ipAddress: string | null), so getSession returns Promise<unknown>.
  * The middleware handles extraction with runtime checks and explicit casts.
  */
-interface BetterAuthLike {
-  readonly api: {
-    readonly getSession: (options: { readonly headers: Headers }) => Promise<unknown>
-  }
-}
+type BetterAuthLike = SessionReader
 
 /**
  * Hono context with session attached
@@ -62,12 +62,12 @@ function processSessionResult(
     return
   }
 
-  // Trusted-proxy headers only, never the transport peer. `session.ipAddress`
-  // was written by Better Auth from its OWN header detection, so the two values
-  // are only comparable when both come from a forwarding header. Feeding the
-  // peer in here makes every session look relocated on any deployment where
-  // Better Auth recorded something else, and `isSessionBindingValid` then
-  // rejects valid sessions.
+  // The vouched address only, never the transport peer. `session.ipAddress` is
+  // the client address the server handed Better Auth when the session opened,
+  // so the two are compared only when a declared proxy vouched for this one.
+  // Feeding the peer in here makes a session look relocated whenever the peer
+  // differs from what was recorded, and `isSessionBindingValid` then rejects
+  // valid sessions.
   const currentIP = getRequestTrustedClientIp(c)
   const currentUserAgent = c.req.header('user-agent')
 
@@ -120,7 +120,6 @@ function processSessionResult(
  * app.get('/api/tables/:id', async (c) => {
  *   const session = c.var.session
  *   if (!session) return c.json({ error: 'Unauthorized' }, 401)
- *   // Use session for database queries
  * })
  * ```
  *
@@ -128,11 +127,9 @@ function processSessionResult(
  * @returns Hono middleware function
  */
 export function authMiddleware(auth: BetterAuthLike) {
-  return async (c: Context, next: Next) => {
-    // A request carrying no credential has no session to find: skip the lookup
-    // and leave the session undefined — what `getSession` would resolve anyway.
-    // It has already been counted by the per-address ceiling ahead of here.
-    if (!carriesCredential(c)) {
+  return withKeyScope(async (c: Context, next: Next) => {
+    // No credential, no session to find; a read a batch dispatched takes the batch's session.
+    if (!carriesCredential(c) || adoptBatchedReadSession(c)) {
       await next()
       return
     }
@@ -163,17 +160,19 @@ export function authMiddleware(auth: BetterAuthLike) {
         })) as { readonly session?: UserSession } | null
         processSessionResult(c, result)
       } else {
-        const result = (await auth.api.getSession({
-          headers: c.req.raw.headers,
-        })) as { readonly session?: UserSession } | null
-        processSessionResult(c, result)
+        // The identity stamp's one statement when it vouches; the auth library otherwise.
+        await resolveRequestSession(c, auth, processSessionResult)
       }
     } catch (error) {
       logError('[AUTH] Session extraction failed', error)
     }
 
-    await next()
-  }
+    try {
+      await next()
+    } finally {
+      releaseCallerFacts(c) // what the stamp vouched for holds for this request only
+    }
+  })
 }
 
 /** The 401 every session gate in this module answers. */
@@ -223,8 +222,8 @@ async function requireAuthHandler(c: ContextWithSession, next: Next) {
  * 3. **Public view read** — an anonymous `GET` on the definition or the records
  *    of a view declaring `permissions: { public: true }`, and nothing else
  *    under `/views` (the catalogue stays 401). See `public-view-read.ts`.
- * 4. **Calendar feed read** — `GET …/calendar-feed/{token}.ics`, whose token the
- *    feed route checks (see `calendar-feed-read.ts`).
+ * 4. **Feed read** — a calendar feed (`GET …/calendar-feed/{token}.ics`) or a view
+ *    feed (`…/feed.csv?key=`), each checked by its own route (`calendar-feed-read.ts`).
  *
  * Every branch injects the same minimal synthetic `guest` principal so
  * downstream middleware (`enrichUserRole`, `validateTable`) and the handlers
@@ -244,7 +243,7 @@ export function requireAuthOrGuestComment(app: TablesApp | undefined) {
     const isPublicRead =
       (isPublicTableRecordReadRequest(c) && tableOpensToEveryone(c, app, 'read')) ||
       isPublicViewRead(c, app) ||
-      isCalendarFeedRead(c)
+      isFeedRead(c)
     const isPublicCreate = isRecordCreateRequest(c) && tableOpensToEveryone(c, app, 'create')
     if (isGuestComment || isPublicRead || isPublicCreate) {
       injectGuestPrincipal(c)
@@ -266,7 +265,7 @@ export function requireAuthOrGuestComment(app: TablesApp | undefined) {
  * declare its own `guest` role, and the evaluators read the visitor role as
  * anonymous — `'authenticated'` (a table, a field, a write) never admits her.
  */
-function injectGuestPrincipal(c: ContextWithSession): void {
+export function injectGuestPrincipal(c: ContextWithSession): void {
   const guestSession: UserSession = {
     userId: GUEST_USER_ID,
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -324,15 +323,11 @@ function findRequestedTable(
  * `'authenticated'` rung or a role list on either means a signed-in caller, so
  * the visitor gets the same `401` the record gives her, and nothing is written.
  */
+/** The guest carve-out of a comment thread: the one rule a page's comment box follows too. */
 function guestThreadOpens(c: Context, app: TablesApp | undefined): boolean {
-  if (!hasGuestCommentsEnabled(c, app)) return false
-  if (!tableOpensToEveryone(c, app, 'read')) return false
-  if (c.req.method !== 'POST') return true
-  return tableOpensToEveryone(c, app, 'comment', { omittedIsOpen: true })
-}
-
-function hasGuestCommentsEnabled(c: Context, app: TablesApp | undefined): boolean {
-  return findRequestedTable(c, app)?.comments?.guestComments === true
+  const table = findRequestedTable(c, app)
+  if (table === undefined || app?.tables === undefined) return false
+  return guestThreadOpensFor(table, app.tables, c.req.method === 'POST' ? 'post' : 'read')
 }
 
 /**
@@ -342,8 +337,8 @@ function hasGuestCommentsEnabled(c: Context, app: TablesApp | undefined): boolea
  * The single-record shape anchors to one trailing segment so deeper subroutes
  * (`/comments`, `/comments/:id`, `/history`) do NOT match — they stay 401'd.
  * Writes, `/trash`, `/subscribe`, `/export` are excluded by shape. `/views/*`
- * is excluded here too: a public VIEW is admitted by its own carve-out
- * (`public-view-read.ts`), which asks of the view rather than of the table.
+ * and figures naming a `view` are excluded too: a public VIEW is admitted by its
+ * own carve-out (`public-view-read.ts`), which asks of the view, not the table.
  */
 const PUBLIC_READ_LIST_PATH = /^\/api\/tables\/[^/]+\/(?:records|aggregate)\/?$/
 const PUBLIC_READ_SINGLE_PATH = /^\/api\/tables\/[^/]+\/records\/[^/]+\/?$/
@@ -364,9 +359,9 @@ function requestsDeletedRecords(c: Context): boolean {
   return c.req.query('deleted') === 'true' || c.req.query('includeDeleted') === 'true'
 }
 
-function isPublicTableRecordReadRequest(c: Context): boolean {
-  if (c.req.method !== 'GET') return false
-  if (requestsDeletedRecords(c)) return false
+export function isPublicTableRecordReadRequest(c: Context): boolean {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return false // a HEAD reads as its GET
+  if (requestsDeletedRecords(c) || matchViewAggregateRead(c) !== undefined) return false
   const { path } = c.req
   return PUBLIC_READ_LIST_PATH.test(path) || PUBLIC_READ_SINGLE_PATH.test(path)
 }
@@ -414,7 +409,7 @@ function tableOpensToEveryone(
  * which the records route's own evaluation refuses as well; `undefined` when
  * the table declares no permissions block.
  */
-function resolveRequestedTableGrants(
+export function resolveRequestedTableGrants(
   c: Context,
   app: TablesApp | undefined
 ): ReturnType<typeof resolveInheritedPermissions> | 'closed' {
@@ -499,8 +494,8 @@ function makeAdminGuard(notFoundOnMissingSession: boolean, app?: TierApp, editor
     const { getUserRole } = await import('@/application/use-cases/tables/user-role')
     const { canEditOperations, isAdminTier } = await import('@/domain/models/app')
     const { adminPlaneNeedsPasskey } = await import('@/domain/models/app/auth/passkeys-service')
-    const role = await runDomainPromise(c, getUserRole(session.userId))
     const tierApp = app ?? {}
+    const role = await runDomainPromise(c, getUserRole(session.userId, tierApp))
     // `canEditOperations` is shared with the `edit-operations` page capability.
     const admitted = editorOnly ? canEditOperations(role, tierApp) : isAdminTier(role, tierApp)
 

@@ -34,6 +34,7 @@ export type OutboundRefusalReason =
   | 'link-local'
   | 'too-many-redirects'
   | 'cross-origin-redirect'
+  | 'not-allowed-host'
 
 /** The request itself: everything `fetch` takes but the signal and the redirect mode. */
 export type OutboundRequestInit = Readonly<Omit<RequestInit, 'signal' | 'redirect'>>
@@ -54,6 +55,15 @@ export interface OutboundRequestOptions {
    * redirect that would re-send it to another origin is refused, not followed.
    */
   readonly bodyCarriesSecret?: boolean
+  /** `false` answers a redirect as it came, unfollowed: a send must reach the address named. */
+  readonly followRedirects?: boolean
+  /** `true`: `timeoutMs` is one deadline for every hop and the body's read, not each hop's own. */
+  readonly wholeDeadline?: boolean
+  /**
+   * `true`: only a host and port `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` lists may
+   * be private or loopback; the global private-outbound lift does not apply.
+   */
+  readonly listedPrivateHostsOnly?: boolean
 }
 
 /** The final answer, its body already read up to the cap. */
@@ -77,6 +87,8 @@ export type OutboundFetchResult =
       readonly reason: OutboundRefusalReason
       /** `invalid_outbound_url_<reason>`, plus where a redirect pointed. */
       readonly message: string
+      /** The host of the address refused (the hop's, for a redirect), when it parses. */
+      readonly host?: string
     }
 
 /** A picture as the app serves it. */

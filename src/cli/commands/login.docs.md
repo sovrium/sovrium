@@ -2,7 +2,7 @@
 
 > Sign the CLI in with `sovrium login`: one click in the browser it opens (or a short code where no browser can reach this machine), and the CLI keeps an API key of yours on this machine for `sovrium deploy`.
 
-Your password never reaches the terminal. The CLI asks the cloud for a sign-in request, you approve it in a browser where you are already signed in, and the cloud hands the CLI an API key of yours, once.
+You approve the sign-in in a browser where you are already signed in, and the cloud hands the CLI an API key. Your password never reaches the terminal.
 
 ## `sovrium login`
 
@@ -27,7 +27,7 @@ Waiting for approval…
 Signed in to https://cloud.sovrium.com as Noor Haddad.
 ```
 
-The command opens the approval page in your browser and prints it too, in case the browser does not open. Approve the request there, and the browser hands the answer back to the CLI on this machine, so you compare no code. The `(request …)` line is only a reference, for an approval page that still shows a code. If the request is denied, or the browser never comes back before the request expires, the command stops with exit code `1` and stores nothing; when your browser cannot reach this machine, run `sovrium login --device`.
+The approval page opens in your browser and is printed too. Approve it, and the browser hands the answer back to the CLI. The `(request …)` line is a reference for an approval page that shows a code.
 
 ### When there is no browser here: `--device`
 
@@ -39,9 +39,18 @@ Waiting for approval…
 Signed in to https://cloud.sovrium.com as Noor Haddad.
 ```
 
-`--device` prints the page and a code to confirm, then checks back every few seconds until someone approves it from any device. The command picks this mode by itself where this machine has no browser of its own: over SSH, with `BROWSER=none`, and (unless `BROWSER` names a command) in a container, in CI, or on Linux without a display. Running without a terminal does not change the mode. A cloud that does not offer one-click sign-in is told apart by the CLI, which says so in one line and uses a code. It stops with exit code `1` if the code is denied or expires before anyone approves it. Run it again for a new code.
+Approve the code from any device. The CLI picks this mode itself over SSH, with `BROWSER=none`, and, unless `BROWSER` names a command, in a container, in CI or on Linux without a display.
 
-`BROWSER` is honoured as usual: it names the command that opens a page, with `%s` standing for the page (else the page is its last argument), and `BROWSER=none` opens nothing. `--open` is still accepted, and changes nothing: the browser already opens by default.
+`BROWSER` names the command that opens a page, with `%s` for the page (else the page is its last argument).
+
+:::details When the sign-in stops
+
+- **The request is denied, or expires** before approval. The command exits 1 and stores nothing. Run it again.
+- **Your browser cannot reach this machine.** Use `sovrium login --device`.
+- **The cloud offers no one-click sign-in.** The CLI says so in one line and uses a code.
+- **`--api-key` with a key the cloud rejects.** Nothing is written.
+
+:::
 
 ### What it stores
 
@@ -56,15 +65,9 @@ One file, `~/.sovrium/credentials.json`, readable by you alone (`0600`):
 }
 ```
 
-A machine holds one sign-in: signing in again replaces it. Every command that reads the file refuses it when other users of the machine can read it, and prints the `chmod 600` that fixes it.
-
-### Paste a key instead
-
-`--api-key <key>` skips the browser: the CLI checks the key with the cloud once and stores it if the cloud accepts it. A key the cloud does not accept is refused and nothing is written. For a CI job, setting `SOVRIUM_API_KEY` writes nothing at all (see “A key from the environment” below).
+A machine holds one sign-in; signing in again replaces it. A file other users can read is refused by every command, which prints the `chmod 600` that fixes it.
 
 ### Check and sign out
-
-`sovrium login --status` reads the file and prints the cloud, the key's id and the day you signed in, with no network call, and never the key itself. On a machine that is not signed in it says so, with exit code `1`.
 
 ```console
 $ sovrium login --status
@@ -74,16 +77,18 @@ Signed in to https://cloud.sovrium.com
   Key from /home/kofi/.sovrium/credentials.json
 ```
 
-`sovrium login --logout` revokes the key on the cloud, so it stops working everywhere, then deletes the file. A key the cloud had already revoked is forgotten; any other refusal keeps the file, so you can try again.
+`--status` makes no network call and never prints the key. It exits 1 when the machine is not signed in. `--logout` revokes the key on the cloud, then deletes the file. If the cloud refuses for another reason than an already revoked key, the file stays so you can retry.
 
 ### A key from the environment
 
-`SOVRIUM_API_KEY` takes precedence over the file for every command that signs a call: the CI case, where nothing is written to disk. The key belongs to the cloud in `SOVRIUM_HOST`, or to `https://cloud.sovrium.com` when that is unset, and is never sent to another. `--status` then prints `Key from SOVRIUM_API_KEY`; `--logout` refuses it, touching neither the cloud nor the file. Unset the variable instead.
+`SOVRIUM_API_KEY` takes precedence over the file, so a CI job writes nothing to disk. The key goes only to the cloud in `SOVRIUM_HOST`, or `https://cloud.sovrium.com` when unset. `--status` then prints `Key from SOVRIUM_API_KEY`. `--logout` refuses it: unset the variable instead.
 
-### Network rules
+:::details Network rules
 
-During a one-click sign-in the CLI listens on `127.0.0.1` only, on a port the system picks, and answers one request: `GET /callback`, the browser coming back. It stops listening as soon as the sign-in ends.
+- **A one-click sign-in listens on `127.0.0.1`** only, on a port the system picks, for one `GET /callback`. It stops when the sign-in ends.
+- **The cloud is reached over `https` only.** Plain `http` to a private or loopback address needs `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1`, for a cloud on your own network.
+- **`SOVRIUM_DISABLE_NETWORK=1`** refuses the command before any request.
 
-The cloud is reached over `https` only: an API key never crosses the internet in clear. Plain `http` is accepted for a private or loopback address when `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1` is set, for a cloud you run on your own network. With `SOVRIUM_DISABLE_NETWORK=1` the command is refused before any request.
+:::
 
-The cloud end of this is an ordinary Sovrium app with `auth.apiKeys` and `auth.deviceAuthorization` turned on; see [Device Authorization](/en/docs/device-authorization).
+The cloud side is a Sovrium app with `auth.apiKeys` and `auth.deviceAuthorization` on; see [Device Authorization](/en/docs/device-authorization).

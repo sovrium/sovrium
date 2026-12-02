@@ -13,6 +13,7 @@ import { Auth, type AuthAccountWriter } from './auth-service'
 import { runAsServerWrite } from './server-write-context'
 import type { Auth as AuthConfig } from '@/domain/models/app/auth'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { SecurityEventPublisherShape } from '@/infrastructure/telemetry/security-events/security-event-stream'
 
 // Re-export AuthError for convenience
 export { AuthError }
@@ -40,13 +41,16 @@ export { Auth }
  */
 export const createAuthLayer = (
   authConfig: AuthConfig | undefined,
-  database: DatabaseService
+  database: DatabaseService,
+  securityEvents?: SecurityEventPublisherShape
 ): Layer.Layer<Auth> => {
   // No request reaches this instance's hooks with the server's services, so
-  // its policies bind the repositories they read, over the same database.
+  // its policies bind the repositories they read, over the same database, and
+  // its security events go to the publisher of the runtime that built it.
   const authInstance = createAuthInstance(authConfig, {
     policies: makeAuthHookPolicies(database),
     database,
+    ...(securityEvents === undefined ? {} : { securityEvents }),
   })
 
   return Layer.succeed(

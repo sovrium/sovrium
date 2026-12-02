@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Crypto Verify Action (type: crypto, operator: verify)
@@ -23,7 +23,7 @@ import { ActionBaseFields } from '../base'
  * a verdict.
  */
 export const CryptoVerifyActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('crypto').pipe(
     Schema.annotate({
       description: "Constant value 'crypto' for type discrimination in discriminated unions",

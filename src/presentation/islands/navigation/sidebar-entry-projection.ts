@@ -104,3 +104,10 @@ export function toProjectedEntry(
     row: flat,
   }
 }
+
+/**
+ * The rows of a source's answer: a bare-array body IS the rows (`GET /api/tables`
+ * answers one), and `rowsKey` reads an envelope's. Anything else is no rows.
+ */
+export const sourceRows = (body: unknown, rowsKey: string): unknown =>
+  Array.isArray(body) ? body : (body as Record<string, unknown>)[rowsKey]

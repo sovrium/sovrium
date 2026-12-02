@@ -109,14 +109,10 @@ export const languageRefusal = (): APIError =>
  * be honoured should never have been stored, and the door is the one place that
  * can still say so.
  *
- * ─── DECLAREDNESS, NOT PERSISTENCE ──────────────────────────────────────────
+ * ─── DECLAREDNESS ───────────────────────────────────────────────────────────
  *
- * `findDeclaredLanguage` rather than `resolvePreferredLanguage`, deliberately:
- * the latter also answers `undefined` when the app sets
- * `persistSelection: false`, and using it here would make such an app refuse a
- * language it plainly declares — a legal value rejected for an unrelated
- * reason, reported as though the value were wrong. Persistence is honoured
- * where it belongs, on the read.
+ * `findDeclaredLanguage` asks the one question the door needs: is this a
+ * language the app declares? Either spelling (`fr`, `fr-FR`) is accepted.
  *
  * `languages` is the ACCEPTED vocabulary, built by
  * {@link acceptedPreferenceLanguages}: the host's plus the mounted console's.

@@ -59,8 +59,14 @@ import {
   runProgramAsToolResult,
 } from './tool-call-helpers'
 import { runMcpRecordCreate, runMcpRecordDelete, runMcpRecordUpdate } from './write-calls'
-import { applyCreateRules, applyUpdateRules } from './write-tool-rules'
+import {
+  applyCreateRules,
+  applyUpdateRules,
+  findFirstWhitelistViolation,
+  refuseEngineKeptNames,
+} from './write-tool-rules'
 import type { McpCaller } from './auth'
+import type { McpCallServices } from './automation-call'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App, Table } from '@/domain/models/app'
@@ -82,15 +88,14 @@ export async function handleToolsCall(
   app: App,
   caller: McpCaller,
   envelope: CallEnvelope,
-  domainContext: DomainContext
+  services: McpCallServices
 ): Promise<McpToolResult> {
-  // M-8: Manual-trigger automation tools take precedence over the
-  // table-record dispatcher because the `_automation_` infix is
-  // unambiguous (table tools end in one of the 5 CRUD operation
-  // suffixes; automation tools live under a dedicated infix).
+  const { domainContext, selfCall } = services
+  // M-8: automation tools first: the `_automation_` infix is unambiguous (table
+  // tools end in one of the 5 CRUD operation suffixes).
   const automation = resolveAutomationTool(app, envelope.toolName)
   if (automation !== undefined) {
-    return handleAutomationCall({ app, caller, automation, envelope, domainContext })
+    return handleAutomationCall({ app, caller, automation, envelope, domainContext, selfCall })
   }
 
   // M-9: Action-template tools share the same infix-based separation as
@@ -276,7 +281,8 @@ async function executeRead(input: ExecBranchInput, listed: ListedTable): Promise
 
 async function executeCreate(input: ExecBranchInput): Promise<McpToolResult> {
   const { app, authority, envelope, table, session } = input
-  const requested = checkWritePermissions(input, extractFields(envelope.args))
+  const named = refuseEngineKeptNames(input, extractFields(envelope.args), 'create')
+  const requested = checkWritePermissions(input, named)
   const fields = await applyCreateRules(ruleInput(input), requested)
 
   // The records API evaluates `create.when` on the validated row and refuses an
@@ -314,8 +320,8 @@ async function executeUpdate(input: ExecBranchInput): Promise<McpToolResult> {
     !(await rowIsInScope(input, recordId, 'write', change))
   )
     return toolFailure(-32_603, RECORD_NOT_FOUND)
-  const requested = checkWritePermissions(input, change)
-  const fields = await applyUpdateRules(ruleInput(input), requested)
+  const requested = checkWritePermissions(input, refuseEngineKeptNames(input, change, 'update'))
+  const fields = await applyUpdateRules(ruleInput(input), requested, { session, recordId })
 
   return runMcpRecordUpdate({
     ...{ app, session, tableName: table.name, recordId, fields, userRole: authority.role },
@@ -380,8 +386,8 @@ async function rowIsInScope(
 /**
  * The permission rules a write tool enforces before the value rules, in the
  * records API's order: the MCP whitelist, then field-level write permission
- * under the caller's full authority (role and groups). Throws the first
- * violation as a JSON-RPC error; returns the requested values.
+ * under the caller's full authority (role and groups), which names no field.
+ * Throws the first violation as a JSON-RPC error; returns the requested values.
  */
 function checkWritePermissions(
   input: ExecBranchInput,
@@ -392,9 +398,9 @@ function checkWritePermissions(
   if (whitelistError !== undefined) {
     return toolFailure(-32_602, `Field '${whitelistError}' is not in aiAccess.whitelistFields`)
   }
-  const writeError = findFirstFieldWriteViolation(app, table, authority, fields)
-  if (writeError !== undefined) {
-    return toolFailure(-32_602, `Cannot write to field '${writeError}': insufficient permissions`)
+  // As the create chain answers a field she may not write (or a hidden undeclared name).
+  if (findFirstFieldWriteViolation(app, table, authority, fields) !== undefined) {
+    return toolFailure(-32_603, 'Resource not found')
   }
   return fields
 }
@@ -419,23 +425,6 @@ const ruleInput = (input: ExecBranchInput) => ({
   writerId: input.caller.userId,
   domainContext: input.domainContext,
 })
-
-/**
- * When `aiAccess.fieldExposure: 'whitelist'` is set, reject any payload that
- * references a field outside `aiAccess.whitelistFields`. Returns the first
- * non-whitelisted field name, or `undefined` when the table has no whitelist
- * declared (other exposure modes pass through unchanged).
- */
-function findFirstWhitelistViolation(
-  table: Table,
-  fields: Readonly<Record<string, unknown>>
-): string | undefined {
-  const access = table.aiAccess
-  if (typeof access !== 'object') return undefined
-  if (access.fieldExposure !== 'whitelist') return undefined
-  const allowed = new Set(access.whitelistFields ?? [])
-  return Object.keys(fields).find((fieldName) => !allowed.has(fieldName))
-}
 
 /**
  * Extract the JSON-RPC params payload as a plain field map. Accepts either

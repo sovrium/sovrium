@@ -1,0 +1,170 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A team workspace: a wiki of nested pages, and three linked tables (projects,
+# tasks, meeting notes) each with a page per way of looking at it, a table, a
+# board, a timeline, a calendar or a gallery, and a drawer that opens a record
+# with its body text and the records that link to it. The assistant your team
+# already uses can read the tables over MCP. It runs on your own server, with
+# the records in your own database.
+name: larkspur
+displayName: Larkspur Labs
+version: 1.0.0
+description: >-
+  The workspace of a small product team: a wiki of how the team works, its
+  projects on a timeline and a board, the tasks of each project, and the notes
+  of every meeting, readable by an AI assistant over MCP.
+
+# The values whoever runs the app sets, each read with `$env.NAME`. Every one
+# is optional: unset, the feature it drives is off and the app says so.
+env:
+  - key: SCIM_TOKEN
+    description: Bearer token (32 characters or more) your identity provider sends to provision accounts over SCIM.
+    required: false
+  - key: SSO_SAML_CERT
+    description: Your identity provider's SAML signing certificate (PEM), for the company account button.
+    required: false
+  - key: TEAM_CHAT_WEBHOOK_URL
+    description: Your team chat's incoming webhook address; each new meeting note is posted there.
+    required: false
+  - key: TASKS_WEBHOOK_URL
+    description: An address each new task is posted to, such as another tool's webhook.
+    required: false
+  # Read by the AI steps and the assistant. Unset, the app runs without AI:
+  # the assistant says what to set, and no summary or wrap-up is written.
+  - key: AI_PROVIDER
+    description: The AI provider (ollama for a model on your own machine, or openai, anthropic…).
+    required: false
+  - key: STT_BASE_URL
+    description: The speech-to-text endpoint that turns a meeting recording into a transcript.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+tables:
+  - $ref: ./config/tables/projects.yaml
+  - $ref: ./config/tables/tasks.yaml
+  - $ref: ./config/tables/meeting_notes.yaml
+  - $ref: ./config/tables/sprints.yaml
+  - $ref: ./config/tables/onboarding_steps.yaml
+  - $ref: ./config/tables/step_ticks.yaml
+  - $ref: ./config/tables/people.yaml
+  - $ref: ./config/tables/teamspaces.yaml
+  - $ref: ./config/tables/crits.yaml
+  - $ref: ./config/tables/reminders.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/nightly-reset.yaml
+  - $ref: ./config/automations/roll-over-sprints.yaml
+  - $ref: ./config/automations/notify-mention.yaml
+  - $ref: ./config/automations/send-due-reminders.yaml
+  - $ref: ./config/automations/mark-done.yaml
+  - $ref: ./config/automations/kick-off-project.yaml
+  - $ref: ./config/automations/stamp-completion.yaml
+  - $ref: ./config/automations/close-project-tasks.yaml
+  - $ref: ./config/automations/notify-assignee.yaml
+  - $ref: ./config/automations/project-paused.yaml
+  - $ref: ./config/automations/meeting-to-chat.yaml
+  - $ref: ./config/automations/task-to-webhook.yaml
+  - $ref: ./config/automations/hand-over-work.yaml
+  - $ref: ./config/automations/request-copy.yaml
+  - $ref: ./config/automations/transcribe-recording.yaml
+  - $ref: ./config/automations/project-wrap-up.yaml
+  - $ref: ./config/automations/projects-status.yaml
+
+# The assistants. Each acts with the role it names, narrowed on every turn to
+# what the person using it may read and write.
+agents:
+  - $ref: ./config/agents/workspace.yaml
+  - $ref: ./config/agents/weekly-digest.yaml
+
+# The kinds of notification the app sends, each listed in the recipient's
+# Inbox and bell. A reminder is also emailed, unless she turns that off.
+notifications:
+  kinds:
+    - name: mention
+      label: Mentions
+      channels: { inApp: true }
+    - name: assigned
+      label: Tasks assigned to you
+      channels: { inApp: true }
+    - name: reminder
+      label: Reminders
+      channels: { inApp: true, email: true }
+
+# A form answers at /forms/<name>.
+forms:
+  - $ref: ./config/forms/remind-me.yaml
+  - $ref: ./config/forms/book-a-design-crit.yaml
+  - $ref: ./config/forms/request.yaml
+
+# Listed in the order of the sidebar: home, the wiki, then the tables.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/inbox.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/wiki-onboarding.yaml
+  - $ref: ./config/pages/wiki-tools.yaml
+  - $ref: ./config/pages/wiki-rituals.yaml
+  - $ref: ./config/pages/wiki-decisions.yaml
+  - $ref: ./config/pages/wiki-glossary.yaml
+  - $ref: ./config/pages/embed-rituals-calendar.yaml
+  - $ref: ./config/pages/projects.yaml
+  - $ref: ./config/pages/projects-timeline.yaml
+  - $ref: ./config/pages/projects-board.yaml
+  - $ref: ./config/pages/projects-gallery.yaml
+  - $ref: ./config/pages/projects-trash.yaml
+  - $ref: ./config/pages/project-history.yaml
+  - $ref: ./config/pages/tasks.yaml
+  - $ref: ./config/pages/tasks-mine.yaml
+  - $ref: ./config/pages/tasks-board.yaml
+  - $ref: ./config/pages/tasks-calendar.yaml
+  - $ref: ./config/pages/tasks-chart.yaml
+  - $ref: ./config/pages/sprints.yaml
+  - $ref: ./config/pages/meetings.yaml
+  - $ref: ./config/pages/meetings-calendar.yaml
+  - $ref: ./config/pages/meetings-feed.yaml
+  - $ref: ./config/pages/meetings-map.yaml
+  - $ref: ./config/pages/people.yaml
+  - $ref: ./config/pages/teamspace.yaml
+  - $ref: ./config/pages/design-crit.yaml
+  - $ref: ./config/pages/connect-ai.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/ai-connections.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/handbook.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/join.yaml
+  - $ref: ./config/pages/forgot-password.yaml
+  - $ref: ./config/pages/choose-password.yaml
+
+# Page views, counted in your own database with no cookie and no outside
+# service: which wiki pages the team actually reads (the console's
+# Analytics page, or GET /api/analytics/pages as an admin).
+analytics:
+  excludedPaths:
+    - /api/*
+    - /embeds/*
+
+# The "Built with Sovrium" badge floats in the corner: every page fills the
+# window beside a full-height sidebar, so a line after the content would give
+# the page a second scroll.
+badge:
+  placement: floating
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/projects-toolbar.yaml
+  - $ref: ./library/block/tasks-toolbar.yaml
+  - $ref: ./library/block/meeting-notes-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml
+  # The wiki's own block, placed on Onboarding and Tools we use.
+  - $ref: ./config/components/who-to-ask.yaml

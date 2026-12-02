@@ -1,0 +1,61 @@
+# What visitors sent from the contact page, newest first. The default view
+# keeps the ones nobody has answered yet: reply by email, then set Status to
+# Answered and the message leaves the list.
+name: admin-messages
+path: /admin/messages
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Messages · Kestrel & Finch
+  description: The messages sent from the contact page, and which still need an answer.
+  favicon: ./../favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Messages
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: messages-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: messages
+                  bindTo: messages-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: name, label: Name, frozen: true }
+                  - { field: email, label: Email }
+                  - { field: company, label: Company }
+                  - { field: status, label: Status }
+                  - { field: received_at, label: Received }
+                  - { field: brief, label: Brief }
+                summary:
+                  - { field: name, function: count, label: Messages }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: messages-record
+                emptyMessage: No messages in this view.
+                emptyDescription: A message sent from the contact page lands here as New.
+                noMatchMessage: No messages match these filters.
+              - $ref: ./_messages-record.yaml

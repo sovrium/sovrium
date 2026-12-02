@@ -205,15 +205,17 @@ const discoverConfig = async (projectDir: string): Promise<string | undefined> =
 const validateOnDisk = async (configPath: string | undefined): Promise<ConfigValidatePayload> => {
   if (configPath === undefined) return missingConfigVerdict()
   const { decodeAppConfigObject } = await import('@/application/use-cases/config/decode-app-config')
-  const { runPostDecodeChecks } = await import('./validate')
+  const { runPostDecodeChecks } = await import('./validate-post-decode-checks')
   const graph = await loadConfigGraph(configPath)
   const decoded = decodeAppConfigObject(graph.parsed, { refSources: graph.refSources })
   if (!decoded.valid) return { valid: false, findings: decoded.findings, notices: [] }
   const postDecode = await runPostDecodeChecks(decoded, graph.refSources)
+  const { validateNoticeList } = await import('./validate')
   return {
     valid: postDecode.length === 0,
     findings: postDecode.map((error) => messageAsConfigFinding(error)),
-    notices: decoded.notices,
+    // What `sovrium validate` warns about and still accepts, said to the caller too.
+    notices: await validateNoticeList(decoded, configPath),
   }
 }
 

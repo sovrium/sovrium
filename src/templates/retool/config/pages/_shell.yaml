@@ -1,0 +1,322 @@
+# The persistent navigation, included at the top of every page the team uses.
+#
+# A column holding one `sidebar` per role, each with the business's name in
+# its header, and Your account and Sign out in its footer. The
+# `sidebar` renders its entries as one navigation landmark of real links and
+# marks the current page with `aria-current`, so "where am I" is answered for
+# a screen reader too, not only by colour.
+#
+# Four sidebars, one per team role, each shown only to its role, so nobody is
+# offered a page that would answer "not found". An admin sees everything,
+# Team, Settings, Workflows and Run history included; a finance lead adds
+# Settings to what ops see; ops see the stock, the approvals queue and the
+# assistant beside the tables they work; a viewer sees the tables, read-only.
+# A customer contact has no sidebar: her portal is a page of its own.
+#
+# Below the `md` breakpoint (a phone) the sidebar leaves the layout and a menu
+# button opens the same entries in a drawer, header and footer included, so
+# Sign out is there at every width.
+type: container
+element: aside
+props:
+  className: flex w-[232px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    visibility:
+      roles: [admin]
+    drawer:
+      below: md
+      label: '$t:ui.menu'
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    # The business's name above the entries; it travels into the phone menu.
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: armchair
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: '$t:ui.alder-pine-supply'
+    # Sign out at the foot of the sidebar, and at the foot of the menu drawer
+    # on a phone, so every width has a way out.
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: link
+            props:
+              href: /account
+              className: inline-flex h-8 items-center rounded-md px-2 text-xs hover:bg-accent hover:text-accent-foreground
+            content: '$t:ui.your-account'
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: '$t:ui.sign-out'
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Back office
+        items:
+          - { label: '$t:ui.overview', href: /, icon: layout-dashboard }
+      - label: '$t:ui.sales'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.customers', href: /customers, icon: building-2, activeMatch: prefix }
+          - { label: '$t:ui.orders', href: /orders, icon: package, activeMatch: prefix }
+          - { label: '$t:ui.deliveries', href: /deliveries, icon: truck }
+          - { label: '$t:ui.stock', href: /stock, icon: warehouse }
+      - label: '$t:ui.returns'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.refund-requests', href: /refunds, icon: receipt }
+          - label: '$t:ui.approvals'
+            href: /approvals
+            icon: circle-check
+            badge:
+              endpoint: /api/tables/refunds/records?limit=1&view=refunds_pending
+              valuePath: pagination.total
+      - label: '$t:ui.help'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.assistant', href: /assistant, icon: message-square }
+      - label: '$t:ui.admin'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.team', href: /team, icon: users }
+          - { label: '$t:ui.settings', href: /settings, icon: settings }
+          - { label: '$t:ui.workflows', href: /workflows, icon: workflow }
+          - { label: '$t:ui.run-history', href: /runs, icon: history }
+  - type: sidebar
+    visibility:
+      roles: [finance]
+    drawer:
+      below: md
+      label: '$t:ui.menu'
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    # The business's name above the entries; it travels into the phone menu.
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: armchair
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: '$t:ui.alder-pine-supply'
+    # Sign out at the foot of the sidebar, and at the foot of the menu drawer
+    # on a phone, so every width has a way out.
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: link
+            props:
+              href: /account
+              className: inline-flex h-8 items-center rounded-md px-2 text-xs hover:bg-accent hover:text-accent-foreground
+            content: '$t:ui.your-account'
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: '$t:ui.sign-out'
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Back office
+        items:
+          - { label: '$t:ui.overview', href: /, icon: layout-dashboard }
+      - label: '$t:ui.sales'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.customers', href: /customers, icon: building-2, activeMatch: prefix }
+          - { label: '$t:ui.orders', href: /orders, icon: package, activeMatch: prefix }
+          - { label: '$t:ui.deliveries', href: /deliveries, icon: truck }
+          - { label: '$t:ui.stock', href: /stock, icon: warehouse }
+      - label: '$t:ui.returns'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.refund-requests', href: /refunds, icon: receipt }
+          - label: '$t:ui.approvals'
+            href: /approvals
+            icon: circle-check
+            badge:
+              endpoint: /api/tables/refunds/records?limit=1&view=refunds_pending
+              valuePath: pagination.total
+      - label: '$t:ui.help'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.assistant', href: /assistant, icon: message-square }
+      - label: '$t:ui.admin'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.settings', href: /settings, icon: settings }
+  - type: sidebar
+    visibility:
+      roles: [ops]
+    drawer:
+      below: md
+      label: '$t:ui.menu'
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    # The business's name above the entries; it travels into the phone menu.
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: armchair
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: '$t:ui.alder-pine-supply'
+    # Sign out at the foot of the sidebar, and at the foot of the menu drawer
+    # on a phone, so every width has a way out.
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: link
+            props:
+              href: /account
+              className: inline-flex h-8 items-center rounded-md px-2 text-xs hover:bg-accent hover:text-accent-foreground
+            content: '$t:ui.your-account'
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: '$t:ui.sign-out'
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Back office
+        items:
+          - { label: '$t:ui.overview', href: /, icon: layout-dashboard }
+      - label: '$t:ui.sales'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.customers', href: /customers, icon: building-2, activeMatch: prefix }
+          - { label: '$t:ui.orders', href: /orders, icon: package, activeMatch: prefix }
+          - { label: '$t:ui.deliveries', href: /deliveries, icon: truck }
+          - { label: '$t:ui.stock', href: /stock, icon: warehouse }
+      - label: '$t:ui.returns'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.refund-requests', href: /refunds, icon: receipt }
+          - label: '$t:ui.approvals'
+            href: /approvals
+            icon: circle-check
+            badge:
+              endpoint: /api/tables/refunds/records?limit=1&view=refunds_pending
+              valuePath: pagination.total
+      - label: '$t:ui.help'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.assistant', href: /assistant, icon: message-square }
+      - label: '$t:ui.admin'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.settings', href: /settings, icon: settings }
+  - type: sidebar
+    visibility:
+      roles: [viewer]
+    drawer:
+      below: md
+      label: '$t:ui.menu'
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    # The business's name above the entries; it travels into the phone menu.
+    header:
+      - type: container
+        props:
+          className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+        children:
+          - type: icon
+            props:
+              name: armchair
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            content: '$t:ui.alder-pine-supply'
+    # Sign out at the foot of the sidebar, and at the foot of the menu drawer
+    # on a phone, so every width has a way out.
+    footer:
+      - type: container
+        props:
+          className: flex items-center justify-end gap-2.5 border-t border-border px-2 py-2.5 text-sm text-muted-foreground
+        children:
+          - type: link
+            props:
+              href: /account
+              className: inline-flex h-8 items-center rounded-md px-2 text-xs hover:bg-accent hover:text-accent-foreground
+            content: '$t:ui.your-account'
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-2 text-xs
+            content: '$t:ui.sign-out'
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+    groups:
+      - landmark: Back office
+        items:
+          - { label: '$t:ui.overview', href: /, icon: layout-dashboard }
+      - label: '$t:ui.sales'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.customers', href: /customers, icon: building-2, activeMatch: prefix }
+          - { label: '$t:ui.orders', href: /orders, icon: package, activeMatch: prefix }
+          - { label: '$t:ui.deliveries', href: /deliveries, icon: truck }
+      - label: '$t:ui.returns'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.refund-requests', href: /refunds, icon: receipt }
+      - label: '$t:ui.admin'
+        landmark: Back office
+        headingLevel: 2
+        items:
+          - { label: '$t:ui.settings', href: /settings, icon: settings }

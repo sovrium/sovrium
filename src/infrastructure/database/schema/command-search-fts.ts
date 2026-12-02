@@ -48,6 +48,7 @@ import { logDebug, logWarning } from '@/infrastructure/logging/logger'
 import { getBaseTableName, shouldUseView } from '../lookup/lookup-view-generators'
 import { openSqliteDdlDatabase, runSqliteSchemaTransaction } from '../sql/dialect-ddl'
 import { postgresTransactionLike, type TransactionLike } from '../sql/sql-execution'
+import { postgresColumnTypeOf } from '../sql/sql-postgres-column-types'
 import {
   isSafeIdentifier,
   pgFtsIndexName,
@@ -60,6 +61,7 @@ import {
   sqliteFtsTableName,
   SQLITE_FTS_RECORD_ID_COLUMN,
 } from './command-search-fts-ddl'
+import { textCastsAreImmutable } from './command-search-fts-immutability'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 
@@ -75,6 +77,8 @@ export interface FtsTarget {
   readonly columns: readonly string[]
   /** The translatable columns among `columns`: maps, indexed by the text of every language. */
   readonly mapColumns?: readonly string[]
+  /** The columns among `columns` a `postgres.columns` entry types: indexed as their text form. */
+  readonly castColumns?: readonly string[]
 }
 
 /**
@@ -97,12 +101,16 @@ export const resolveTargets = (tables: readonly Table[]): readonly FtsTarget[] =
     const mapColumns = table.fields
       .filter((field) => columns.includes(field.name) && declaresTranslatable(field))
       .map((field) => field.name)
+    const castColumns = table.fields
+      .filter((field) => columns.includes(field.name) && postgresColumnTypeOf(field) !== undefined)
+      .map((field) => field.name)
     return [
       {
         queriedRelation: sanitized,
         physicalTable,
         columns,
         ...(mapColumns.length > 0 && { mapColumns }),
+        ...(castColumns.length > 0 && { castColumns }),
       },
     ]
   })
@@ -207,7 +215,12 @@ const pgObsoleteIndexNames = async (
   target: FtsTarget
 ): Promise<readonly string[]> => {
   const prefix = escapeLikeMetacharacters(pgFtsIndexPrefixFor(target.queriedRelation))
-  const keep = pgFtsIndexName(target.queriedRelation, target.columns, target.mapColumns)
+  const keep = pgFtsIndexName(
+    target.queriedRelation,
+    target.columns,
+    target.mapColumns,
+    target.castColumns
+  )
   const rows = (await tx.unsafe(
     `SELECT indexname FROM pg_indexes
      WHERE tablename = $1
@@ -229,6 +242,9 @@ const reconcilePostgresTarget = async (tx: TransactionLike, target: FtsTarget): 
   for (const name of await pgObsoleteIndexNames(tx, target)) {
     await exec(tx, `DROP INDEX IF EXISTS "${name}"`)
   }
+  // A typed column whose text form is not IMMUTABLE (a range, an enum) cannot be
+  // indexed: the palette searches that table with the same expression, unindexed.
+  if (!(await textCastsAreImmutable(tx, target.physicalTable, target.castColumns ?? []))) return
   await exec(tx, pgFtsIndexStatement(target))
 }
 

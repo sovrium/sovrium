@@ -1,0 +1,35 @@
+# Each new signup is posted, as JSON, to an address of your own: a chat
+# channel's incoming webhook, a spreadsheet script, a tool that scores leads.
+# The address is WAITLIST_WEBHOOK_URL; unset, the step is skipped and nothing
+# leaves the server.
+name: post-signup
+label: 'New signup: post it to your own tool'
+description: Send each new signup to WAITLIST_WEBHOOK_URL when it is set.
+enabled: true
+trigger:
+  type: record
+  table: waitlist_responses
+  events:
+    - create
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.WAITLIST_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: postSignup
+    type: http
+    operator: post
+    props:
+      url: $env.WAITLIST_WEBHOOK_URL
+      body:
+        name: '{{trigger.data.record.full_name}}'
+        work_email: '{{trigger.data.record.work_email}}'
+        company: '{{trigger.data.record.company}}'
+        team_size: '{{trigger.data.record.team_size}}'
+        seats: '{{trigger.data.record.seats}}'
+        source: '{{trigger.data.record.utm_source}}'

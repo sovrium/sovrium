@@ -152,6 +152,23 @@ export const formAdminItemSchema = Schema.Struct({
       examples: ['Questions from the website, answered within a day.'],
     })
   ),
+  classification: optionalField(
+    Schema.Struct({
+      label: Schema.String.annotate({
+        description: "The label, in the caller's console language (a `$t:` key resolved).",
+        examples: ['Confidential'],
+      }).pipe(Schema.check(Schema.isMinLength(1))),
+      description: optionalField(
+        Schema.String.annotate({
+          description:
+            "The sentence beside the label, in the caller's console language. Absent when the form declares none.",
+        }).pipe(Schema.check(Schema.isMinLength(1)))
+      ),
+    }).annotate({
+      description:
+        "The form's classification label and its sentence, as its configuration's `classification` declares them. Absent when the form declares none.",
+    })
+  ),
   _admin: adminEnvelopeSchema,
 }).annotate({ identifier: 'FormAdminItem' })
 

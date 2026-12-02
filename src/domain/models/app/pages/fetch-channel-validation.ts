@@ -29,7 +29,7 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 const CHANNEL_MODES: ReadonlySet<string> = new Set(['download', 'navigate'])
 
 /** What the reader sees on a control: its text, its label, else its kind. */
-function controlName(node: Readonly<Record<string, unknown>>): string {
+export function controlName(node: Readonly<Record<string, unknown>>): string {
   const props = isRecord(node['props']) ? node['props'] : {}
   const named = [node['content'], node['label'], props['label'], props['aria-label']].find(
     (value): value is string => typeof value === 'string' && value.trim() !== ''

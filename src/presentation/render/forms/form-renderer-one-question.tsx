@@ -39,19 +39,44 @@
  * `form-runtime-one-question.ts` for the inline runtime fragment.
  */
 
+import {
+  buttonSlotAttributes,
+  computeButtonDefaultClasses,
+} from '@/presentation/design/button-default-classes'
+import { FormOpening } from './form-classification-notice'
 import { FormFieldElement } from './form-field-elements'
 import { attachSectionsToNextField, type FieldWithSections } from './form-field-resolver'
 import { DescriptionText } from './form-help-text'
-import { IdempotencyKeyInput } from './form-idempotency-key'
+import { ChecklistQuestion } from './form-one-question-checklist'
+import {
+  isChecklistQuestion,
+  keepsOwnControl,
+  movesOnByItself,
+  prefillValuesOf,
+  rewriteSelectAsRadio,
+} from './form-one-question-fields'
 import { DesignedRadioQuestion } from './form-one-question-radio'
-import { RequiredLegend } from './form-required-legend'
+import {
+  FormProgressBar,
+  FormSummaryScreen,
+  PreviousButton,
+  type OneQuestionLabels,
+} from './form-one-question-screens'
 import {
   prefillValueToString,
   type PrefillValue,
   type ResolvedFormField,
 } from './form-resolved-field'
+import { SaveForLater } from './form-save-for-later'
+import { ENGLISH_ONE_QUESTION_LABELS } from './form-step-nav-labels'
+import { FormTimeLimit } from './form-time-limit'
+import type { FormClassificationView } from './form-classification-view'
+import type { SaveForLaterLabels } from './form-save-for-later-labels'
+import type { FormTimeLimitView } from './form-time-limit-view'
 
 interface OneQuestionBodyProps {
+  /** The form's classification label, worded; absent on an unlabelled form. */
+  readonly classification?: FormClassificationView | undefined
   readonly title: string
   /** The description as sanitized inline HTML (`renderInlineMarkdown`); `''` for none. */
   readonly descriptionHtml: string
@@ -67,12 +92,25 @@ interface OneQuestionBodyProps {
   readonly requiredLegend?: string
   /** The summary screen's heading, in the page language. */
   readonly reviewAnswersLabel?: string
+  /** The summary's send button: `display.submitLabel`, else the default word, in the page language. */
+  readonly submitLabel?: string
+  /** "Save and continue later", worded; absent when not offered. */
+  readonly saveForLater?: SaveForLaterLabels
+  /** The question index a resumed draft reopens at; the first one when absent. */
+  readonly resumeStep?: string
+  /** Previous, the progress bar's name and its `Question {current} of {total}`, in the page language. */
+  readonly oneQuestionLabels?: OneQuestionLabels
+  /** A timed form's time-limit block, worded. */
+  readonly timeLimit?: FormTimeLimitView
+  /** An untimed form's estimate of how long it takes, under its title. */
+  readonly duration?: string
 }
 
 function FormQuestionWrapper({
   field,
   sections,
   index,
+  activeIndex,
   prefillMap,
   lockPrefill,
 }: {
@@ -80,15 +118,17 @@ function FormQuestionWrapper({
   /** The sections declared just before this question, drawn on its screen. */
   readonly sections: ReadonlyArray<ResolvedFormField>
   readonly index: number
+  /** The question drawn on screen: the first, or the one a resumed draft reopens at. */
+  readonly activeIndex: number
   readonly prefillMap: Readonly<Record<string, PrefillValue>>
   readonly lockPrefill: boolean
 }) {
-  const isFirst = index === 0
+  const isActive = index === activeIndex
   return (
     <div
       className="form-question"
       data-question-index={String(index)}
-      {...(isFirst ? { 'data-question-active': 'true' } : { hidden: true })}
+      {...(isActive ? { 'data-question-active': 'true' } : { hidden: true })}
     >
       {sections.map((section) => (
         <FormFieldElement
@@ -103,6 +143,18 @@ function FormQuestionWrapper({
         prefillValue={prefillMap[field.name]}
         lockPrefill={lockPrefill}
       />
+      {!movesOnByItself(field) && (
+        // OK in every language: the layout's convention, read at a glance.
+        <button
+          {...buttonSlotAttributes()}
+          type="button"
+          data-component-type="button"
+          className={`form-question-ok ${computeButtonDefaultClasses()}`}
+          data-question-ok="true"
+        >
+          OK
+        </button>
+      )}
     </div>
   )
 }
@@ -121,8 +173,19 @@ function QuestionControl({
   readonly prefillValue: PrefillValue | undefined
   readonly lockPrefill: boolean
 }) {
-  const locked = lockPrefill && field.prefillEditable !== true && prefillValue !== undefined
-  if (field.inputElement !== 'radio' || field.hidden || locked) {
+  const ownControl = keepsOwnControl(field, prefillValue, lockPrefill)
+  if (isChecklistQuestion(field) && !field.hidden && !ownControl) {
+    return (
+      <ChecklistQuestion
+        field={field}
+        defaultValues={prefillValuesOf(prefillValue)}
+      />
+    )
+  }
+  // A choice with options offered on a condition keeps the form's radios,
+  // which hide and disable an option withdrawn as the answers change.
+  const conditioned = field.optionsWithdrawn !== undefined
+  if (field.inputElement !== 'radio' || field.hidden || ownControl || conditioned) {
     return (
       <FormFieldElement
         field={field}
@@ -139,74 +202,37 @@ function QuestionControl({
   )
 }
 
-function FormProgressBar({ totalQuestions }: { readonly totalQuestions: number }) {
-  return (
-    <div
-      className="form-progress-bar"
-      data-form-progress-bar="true"
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={0}
-      aria-label={`Progress: 0 of ${totalQuestions}`}
-    />
-  )
-}
-
-function FormSummaryScreen({
-  resolvedFields,
-  heading,
-}: {
-  readonly resolvedFields: ReadonlyArray<ResolvedFormField>
-  readonly heading: string
+/** Every question, the active one shown, then the hidden fields whose defaults still post. */
+function OneQuestionList(props: {
+  readonly transformedVisible: ReadonlyArray<FieldWithSections>
+  readonly hiddenFields: ReadonlyArray<ResolvedFormField>
+  readonly activeIndex: number
+  readonly prefillMap: Readonly<Record<string, PrefillValue>>
+  readonly lockPrefill: boolean
 }) {
+  const { prefillMap, lockPrefill } = props
   return (
-    <section
-      className="form-summary"
-      data-form-summary="true"
-      hidden={true}
-      aria-label={heading}
-    >
-      <h2>{heading}</h2>
-      <dl>
-        {resolvedFields.map((field) => (
-          <div
-            key={field.name}
-            className="form-summary-row"
-          >
-            <dt>{field.label}</dt>
-            <dd data-summary-for={field.name} />
-          </div>
-        ))}
-      </dl>
-      <button
-        type="submit"
-        data-component-type="button"
-        className="form-summary-submit"
-      >
-        Submit
-      </button>
-    </section>
-  )
-}
-
-/**
- * Rewrites `select` standalone fields to `radio` inside a one-question
- * layout so the runtime's per-option-label auto-advance UX
- * works (a `<select>` dropdown does not surface stable per-option labels).
- *
- * `htmlInputType` is left untouched — `RadioInput` hardcodes
- * `<input type="radio">` and never reads `htmlInputType` for the radio
- * variant. Preserving the original value reduces the surface area for
- * future bugs if a richer renderer ever consumes `htmlInputType` on radio.
- */
-function rewriteSelectAsRadio(
-  fields: ReadonlyArray<ResolvedFormField>
-): ReadonlyArray<ResolvedFormField> {
-  return fields.map((field) =>
-    field.inputElement === 'select' && field.options !== undefined && field.options.length > 0
-      ? { ...field, inputElement: 'radio' }
-      : field
+    <>
+      {props.transformedVisible.map(({ field, sections }, index) => (
+        <FormQuestionWrapper
+          key={field.name}
+          field={field}
+          sections={sections}
+          index={index}
+          activeIndex={props.activeIndex}
+          prefillMap={prefillMap}
+          lockPrefill={lockPrefill}
+        />
+      ))}
+      {props.hiddenFields.map((field) => (
+        <FormFieldElement
+          key={field.name}
+          field={field}
+          prefillValue={prefillMap[field.name]}
+          lockPrefill={lockPrefill}
+        />
+      ))}
+    </>
   )
 }
 
@@ -216,10 +242,22 @@ function OneQuestionForm({
   hiddenFields,
   prefillMap,
   lockPrefill,
-  embedded,
-  requiredLegend,
   reviewAnswersLabel = 'Review your answers',
+  resume,
+  ...opening
 }: {
+  /** The form's classification label, worded; absent on an unlabelled form. */
+  readonly classification?: FormClassificationView | undefined
+  /** Where a resumed draft reopens, and the save action when offered. */
+  readonly resume: {
+    readonly activeIndex: number
+    readonly resumed: boolean
+    readonly saveForLater: SaveForLaterLabels | undefined
+    /** The words of the copy box on the summary, when the form offers a copy. */
+    readonly answerCopy?: string | undefined
+    /** The summary's send button, worded. */
+    readonly submitLabel?: string | undefined
+  }
   readonly formAttributes: Readonly<Record<string, string>>
   readonly transformedVisible: ReadonlyArray<FieldWithSections>
   readonly hiddenFields: ReadonlyArray<ResolvedFormField>
@@ -233,43 +271,41 @@ function OneQuestionForm({
     <form
       {...formAttributes}
       data-layout="one-question"
+      {...(resume.resumed ? { 'data-resume-question': String(resume.activeIndex) } : {})}
     >
-      <IdempotencyKeyInput embedded={embedded} />
-      <RequiredLegend
-        text={requiredLegend}
+      <FormOpening
+        {...opening}
         fields={transformedVisible.map((group) => group.field)}
       />
-      {transformedVisible.map(({ field, sections }, index) => (
-        <FormQuestionWrapper
-          key={field.name}
-          field={field}
-          sections={sections}
-          index={index}
-          prefillMap={prefillMap}
-          lockPrefill={lockPrefill}
-        />
-      ))}
-      {/* Hidden fields render after the questions so their server-side
-          defaults still feed into the body on submit. */}
-      {hiddenFields.map((field) => (
-        <FormFieldElement
-          key={field.name}
-          field={field}
-          prefillValue={prefillMap[field.name]}
-          lockPrefill={lockPrefill}
-        />
-      ))}
-      {/* Summary screen is rendered INSIDE the form so the Submit
-          button natively triggers the form's submit event (which the
-          one-question runtime intercepts via a synchronous XHR). */}
+      <OneQuestionList
+        transformedVisible={transformedVisible}
+        hiddenFields={hiddenFields}
+        activeIndex={resume.activeIndex}
+        prefillMap={prefillMap}
+        lockPrefill={lockPrefill}
+      />
+      {/* Summary screen is rendered INSIDE the form so its send button
+          triggers the form's submit event, read by the runtime's one submit path. */}
       <FormSummaryScreen
         resolvedFields={transformedVisible.map((group) => group.field)}
         heading={reviewAnswersLabel}
+        {...{ answerCopy: resume.answerCopy, submitLabel: resume.submitLabel }}
       />
+      {resume.saveForLater !== undefined && (
+        <SaveForLater
+          formName={formAttributes['data-form-name'] ?? ''}
+          labels={resume.saveForLater}
+        />
+      )}
     </form>
   )
 }
 
+/**
+ * The one-question-at-a-time body (`layout: one-question`).
+ *
+ * @cssPart form:one-question
+ */
 export function FormBodyOneQuestion({
   title,
   descriptionHtml,
@@ -281,6 +317,13 @@ export function FormBodyOneQuestion({
   embedded,
   requiredLegend,
   reviewAnswersLabel,
+  saveForLater,
+  resumeStep,
+  submitLabel,
+  oneQuestionLabels = ENGLISH_ONE_QUESTION_LABELS,
+  timeLimit,
+  duration,
+  classification,
 }: OneQuestionBodyProps) {
   const TitleTag = titleAs
   // Filter out hidden fields from the question count — they render
@@ -291,7 +334,13 @@ export function FormBodyOneQuestion({
   // declared after it, and counts neither as a screen nor in the summary.
   const transformedVisible = attachSectionsToNextField(rewriteSelectAsRadio(visibleFields))
   const totalQuestions = transformedVisible.length
-  const hiddenFields = resolvedFields.filter((f) => f.hidden)
+  const resumeAt = resumeStep === undefined ? 0 : Number(resumeStep)
+  const resume = {
+    activeIndex: resumeAt < totalQuestions ? resumeAt : 0,
+    resumed: resumeStep !== undefined && resumeAt < totalQuestions,
+    saveForLater,
+    ...{ answerCopy: oneQuestionLabels.answerCopy, submitLabel },
+  }
   return (
     <>
       {title !== '' && <TitleTag className="form-title">{title}</TitleTag>}
@@ -299,25 +348,26 @@ export function FormBodyOneQuestion({
         html={descriptionHtml}
         className="form-description"
       />
-      <FormProgressBar totalQuestions={totalQuestions} />
+      <FormTimeLimit {...{ view: timeLimit, duration }} />
+      <FormProgressBar
+        totalQuestions={totalQuestions}
+        current={resume.activeIndex + 1}
+        labels={oneQuestionLabels}
+      />
       <OneQuestionForm
         formAttributes={formAttributes}
         transformedVisible={transformedVisible}
-        hiddenFields={hiddenFields}
+        hiddenFields={resolvedFields.filter((f) => f.hidden)}
         prefillMap={prefillMap}
         lockPrefill={lockPrefill}
-        embedded={embedded}
-        requiredLegend={requiredLegend}
+        {...{ embedded, requiredLegend, classification }}
         reviewAnswersLabel={reviewAnswersLabel}
+        resume={resume}
       />
-      <button
-        type="button"
-        data-component-type="button"
-        className="form-previous"
-        data-form-previous="true"
-      >
-        Previous
-      </button>
+      <PreviousButton
+        label={oneQuestionLabels.previous}
+        disabled={!resume.resumed || resume.activeIndex === 0}
+      />
     </>
   )
 }

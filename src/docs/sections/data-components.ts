@@ -7,21 +7,23 @@
 
 import calendarBody from '@/domain/models/app/pages/components/component-types/data/calendar/calendar.docs.md' with { type: 'file' }
 import chartBody from '@/domain/models/app/pages/components/component-types/data/chart/chart.docs.md' with { type: 'file' }
-import endpointFormBody from '@/domain/models/app/pages/components/component-types/data/form/form-endpoint.docs.md' with { type: 'file' }
-import dataFormBody from '@/domain/models/app/pages/components/component-types/data/form/form.docs.md' with { type: 'file' }
 import galleryBody from '@/domain/models/app/pages/components/component-types/data/gallery/gallery.docs.md' with { type: 'file' }
 import graphBody from '@/domain/models/app/pages/components/component-types/data/graph/graph.docs.md' with { type: 'file' }
 import kanbanBody from '@/domain/models/app/pages/components/component-types/data/kanban/kanban.docs.md' with { type: 'file' }
 import kpiBody from '@/domain/models/app/pages/components/component-types/data/kpi/kpi.docs.md' with { type: 'file' }
+import listMineBody from '@/domain/models/app/pages/components/component-types/data/list/list-mine.docs.md' with { type: 'file' }
 import dataListBody from '@/domain/models/app/pages/components/component-types/data/list/list.docs.md' with { type: 'file' }
 import mapBody from '@/domain/models/app/pages/components/component-types/data/map/map.docs.md' with { type: 'file' }
 import matrixBody from '@/domain/models/app/pages/components/component-types/data/matrix/matrix.docs.md' with { type: 'file' }
+import spreadsheetBody from '@/domain/models/app/pages/components/component-types/data/spreadsheet/spreadsheet.docs.md' with { type: 'file' }
 import gridEditingBody from '@/domain/models/app/pages/components/component-types/data/table/grid-editing.docs.md' with { type: 'file' }
+import tableActionsBody from '@/domain/models/app/pages/components/component-types/data/table/table-actions.docs.md' with { type: 'file' }
 import tableFormAnswersBody from '@/domain/models/app/pages/components/component-types/data/table/table-form-answers.docs.md' with { type: 'file' }
 import tableRowExpandBody from '@/domain/models/app/pages/components/component-types/data/table/table-row-expand.docs.md' with { type: 'file' }
 import dataTableBody from '@/domain/models/app/pages/components/component-types/data/table/table.docs.md' with { type: 'file' }
 import treeBody from '@/domain/models/app/pages/components/component-types/data/tree/tree.docs.md' with { type: 'file' }
 import { componentType } from './component-directives'
+import { formArticles } from './data-components-forms'
 import { defineArticle, defineSection } from './define'
 
 /**
@@ -47,7 +49,7 @@ export const section = defineSection({
       slug: 'data-components',
       title: 'Tables & Filter Bars',
       description:
-        'The data grid, with columns, selection, bulk actions, grouping and summaries, plus the filter-bar that narrows it and everything listening on the same channel.',
+        'The data grid, with columns, formats, grouping, summaries and paging, plus the filter-bar that narrows it and everything listening on the same channel.',
       keywords: ['sovrium', 'data table', 'columns', 'selection', 'bulkActions', 'summary'],
       order: 3400,
       sidebarLabel: 'Tables & Filters',
@@ -55,12 +57,10 @@ export const section = defineSection({
       documents: [componentType('table'), componentType('filter-bar')],
       stories: [
         'US-DESIGN-SYSTEM-COMPONENT-TYPES-DATA-FILTER-BAR',
-        'US-PAGES-ACCESS-ACTION-CAPABILITY-GATE',
         'US-PAGES-DATA-COMPONENTS-COLUMN-FORMAT-BYTES',
         'US-PAGES-DATA-COMPONENTS-COLUMN-FORMAT-DURATION',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-001',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-003',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-ACTION-CONFIRM',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-AI-STATUS',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-COLUMN-PRESENTATION',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-COMPOSED-TOOLBAR',
@@ -68,7 +68,6 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-GROUP-SUMMARY',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-NESTED-GROUP',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-NO-MATCH',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-OAUTH-ACTION',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-RECORD-PICKER',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-RELATIVE-TIME',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-ROW-EXPAND',
@@ -76,9 +75,9 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-SUMMARY',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-TOOLBAR-CREATE',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-VALUE-LABELS',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-VISIBLE-WHEN',
         'US-PAGES-DATA-COMPONENTS-RUNTIME-VIEWS',
         'US-PAGES-DATA-COMPONENTS-SELECT-PUBLISHES',
+        'US-PAGES-DATA-COMPONENTS-VIEW-STATE',
       ],
     }),
     defineArticle({
@@ -111,6 +110,23 @@ export const section = defineSection({
         'US-PAGES-INTERACTIVITY-AUTO-SAVE-006',
         'US-PAGES-INTERACTIVITY-CLIPBOARD-OPERATIONS-001',
         'US-PAGES-INTERACTIVITY-CLIPBOARD-OPERATIONS-002',
+      ],
+    }),
+    defineArticle({
+      slug: 'data-components-row-actions',
+      title: 'Row and Bulk Actions',
+      description:
+        'Buttons on every row of a grid, and actions on the rows a reader selects: confirmations, conditions, menus and who sees them.',
+      keywords: ['sovrium', 'data table', 'row actions', 'bulkActions', 'selection', 'visibleWhen'],
+      order: 3400.5,
+      sidebarLabel: 'Row and Bulk Actions',
+      body: tableActionsBody,
+      documents: [],
+      stories: [
+        'US-PAGES-ACCESS-ACTION-CAPABILITY-GATE',
+        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-ACTION-CONFIRM',
+        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-OAUTH-ACTION',
+        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-VISIBLE-WHEN',
       ],
     }),
     defineArticle({
@@ -151,6 +167,18 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-LIST-HIDE-WHEN-EMPTY',
         'US-PAGES-DATA-COMPONENTS-DATA-LIST-ITEM-LAYOUT',
       ],
+    }),
+    defineArticle({
+      slug: 'data-components-lists-own-rows',
+      title: "A Reader's Own Rows in a List",
+      description:
+        "dataSource.mine: each reader's own related row on every item of a list, a gallery or a progress bar, and a toggle that creates or deletes it.",
+      keywords: ['sovrium', 'list', 'mine', 'toggle', 'checklist', 'to-do', 'per-reader'],
+      order: 3402.5,
+      sidebarLabel: 'Own Rows in a List',
+      body: listMineBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'data-components-boards',
@@ -206,9 +234,11 @@ export const section = defineSection({
       documents: [componentType('event-calendar')],
       stories: [
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR',
+        'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-ALL-DAY-FIELD',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-DAY-MIN-HEIGHT',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-EVENT-CHIP-TOOLTIP',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-SYSTEM-READ-ENDPOINT-DATA-SOURCE',
+        'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-VISIBLE-PERIOD',
       ],
     }),
     defineArticle({
@@ -275,6 +305,22 @@ export const section = defineSection({
       ],
     }),
     defineArticle({
+      slug: 'data-components-spreadsheets',
+      title: 'Spreadsheets',
+      description:
+        "The spreadsheet component — one record's sheet field edited in place: a formula bar, lettered columns, numbered rows and sheet tabs.",
+      keywords: ['sovrium', 'spreadsheet', 'sheet', 'cells', 'formula bar', 'workbook'],
+      order: 3413,
+      sidebarLabel: 'Spreadsheets',
+      body: spreadsheetBody,
+      documents: [componentType('spreadsheet')],
+      stories: [
+        'US-PAGES-DATA-COMPONENTS-SHEET',
+        'US-PAGES-DATA-COMPONENTS-SHEET-CLEAN-UP',
+        'US-PAGES-DATA-COMPONENTS-SHEET-LAYOUT-AND-FIND',
+      ],
+    }),
+    defineArticle({
       slug: 'data-components-graph',
       title: 'The Graph Drawing',
       description:
@@ -318,44 +364,6 @@ export const section = defineSection({
       documents: [componentType('tree')],
       stories: ['US-PAGES-DATA-COMPONENTS-DATA-TREE-TREE'],
     }),
-    defineArticle({
-      slug: 'data-components-forms',
-      title: 'The Form Component',
-      description:
-        'form — the form that works on data already inside the app: edit a record, post to your own endpoint, sign in or up, or place a forms[] entry with formRef.',
-      keywords: ['sovrium', 'form', 'dataSource', 'fields', 'formRef', 'endpoint'],
-      order: 3416,
-      sidebarLabel: 'Form Component',
-      body: dataFormBody,
-      documents: [componentType('form')],
-      stories: [
-        'US-PAGES-AUTH-COMPONENTS',
-        'US-PAGES-AUTH-COMPONENTS-SIGN-UP-DESTINATION',
-        'US-PAGES-CRUD-COMPONENTS-002',
-        'US-PAGES-CRUD-COMPONENTS-003',
-        'US-PAGES-CRUD-COMPONENTS-005',
-        'US-PAGES-CRUD-FORM-NATIVE-LABELS',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-001',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-002',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-004',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-005',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-006',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-007',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-ASIDE',
-        'US-PAGES-DATA-COMPONENTS-DATA-FORM-FORMREF',
-      ],
-    }),
-    defineArticle({
-      slug: 'data-components-endpoint-forms',
-      title: 'Endpoint Forms',
-      description:
-        "A form that posts its fields to a URL you name: submit, switch, star and help-text controls, required and length rules, and prefill from the caller's session.",
-      keywords: ['sovrium', 'form', 'endpoint', 'required', 'minLength', 'defaultValue'],
-      order: 3418,
-      sidebarLabel: 'Endpoint Forms',
-      body: endpointFormBody,
-      documents: [],
-      stories: ['US-PAGES-DATA-COMPONENTS-DATA-FORM-CUSTOM-ENDPOINT-SUBMIT'],
-    }),
+    ...formArticles,
   ],
 })

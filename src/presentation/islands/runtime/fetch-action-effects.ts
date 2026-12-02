@@ -5,13 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { dispatch as dispatchIslandEvent } from './event-bus'
 import {
   substituteRecord,
   substituteResponse,
   substituteRecordInBody,
 } from './fetch-action-substitution'
-import { refreshServerRenderedRegions } from './refetch-server-rendered-region'
+import { reloadPage } from './page-refresh'
 import { exitLeavesPage, judgeSuccessExit, type SuccessExit } from './success-exit'
 import type { ToastControls, ToastRetry } from './toast-accessibility'
 import type {
@@ -85,7 +84,7 @@ export interface ExecuteFetchActionOptions {
    * is handed the parsed body so its message can quote `$response.<path>`.
    */
   readonly successToast?: (body: unknown) => void
-  /** The caller's own success effect (an endpoint form's reset), after `status`/`refetch`. */
+  /** The caller's own success effect (an endpoint form's reset), after `status`. */
   readonly successEffects?: () => void
   /**
    * How the Retry inside an `onError.status` alert runs the action again, when
@@ -99,12 +98,11 @@ export interface ExecuteFetchActionOptions {
 type ToastSlot = FetchAction['onSuccess'] | FetchAction['onError']
 
 /**
- * The same-page effects of a success: the `status` region, the components to
- * `refetch`, and `reload`. A fetch action's `onSuccess` carries all three; an
- * automation's carries the two refreshes.
+ * The same-page effects of a success: the `status` region and `reload`. A fetch
+ * action's `onSuccess` carries both; an automation's carries the reload.
  */
 type SameSiteSuccessEffects = Partial<
-  Pick<NonNullable<FetchAction['onSuccess']>, 'status' | 'refetch' | 'reload'>
+  Pick<NonNullable<FetchAction['onSuccess']>, 'status' | 'reload'>
 >
 
 /** A response body is "errored" under the Better-Auth envelope when its `error` is truthy. */
@@ -174,21 +172,12 @@ function retryOf(
  *    live region — the "Export généré" badge that confirms completion and STAYS
  *    on screen. `aria-label` carries the message so the region's accessible name
  *    resolves regardless of the `status` role's name-from-content rule.
- *  - `refetch`: re-read each named `props.id` so a sibling data-bound component
- *    (a DB-table `dataSource` OR a `dataSource.system` read endpoint) reflects the
- *    mutation — a freshly-created row appears without a reload. Two shapes, two
- *    routes, because they hold their rows in different places: a component that
- *    fetches its own rows is told to re-query by a `sovrium:refetch` event, while
- *    one the SERVER rendered in full has no client to tell, and is re-read by
- *    `refreshServerRenderedRegions`. Naming either kind behaves the same from the
- *    config's point of view, which is what the schema promises.
- *  - `reload`: re-request the WHOLE document so the SERVER recomposes it — the
- *    one effect `refetch` cannot express, because a refetch re-queries ONE named
- *    region and `refreshServerRenderedRegions` skips any region holding a
- *    mounted island. A value the server read before composing a byte (the page's
- *    own language, the operator's name in the chrome) is therefore unreachable
- *    from the page that changes it: the write lands, the toast says so, and the
- *    page keeps showing what it was composed with.
+ *  - `reload`: re-request the WHOLE document so the SERVER recomposes it. A
+ *    write already refreshes every element of the page reading what it
+ *    changed, but a value the server read before composing a byte (the page's
+ *    own language, the operator's name in the chrome) is no element's read:
+ *    without the reload the write lands, the toast says so, and the page keeps
+ *    showing what it was composed with.
  *
  * `reload` lives HERE rather than in any one caller because this function is the
  * single point all three write paths reach — the `fetch` action, the
@@ -199,10 +188,10 @@ function retryOf(
  *
  * The success TOAST is not suppressed and is not displayed either: the reload
  * replaces the document it would have been written into, which is exactly what
- * the key's own `description` states. Decode refuses `status` and `refetch`
- * beside `reload`, so the two writes above cannot be racing it.
+ * the key's own `description` states. Decode refuses `status` beside
+ * `reload`, so the write above cannot be racing it.
  *
- * Both are no-ops when the matching slot is absent, so every existing toast-only
+ * Each is a no-op when its slot is absent, so every existing toast-only
  * `onSuccess` is unchanged. The DOM write uses `setAttribute` / `replaceChildren`
  * (method calls) rather than property assignment, matching this module's
  * `functional/immutable-data` discipline.
@@ -220,12 +209,14 @@ function retryOf(
  *
  * Exported so a non-`fetch` runtime that produces its own 2xx (the `file-upload`
  * island's multipart submission) can run the SAME success effects without
- * re-implementing the status-region promotion + sibling-refetch dispatch.
+ * re-implementing the status-region promotion.
  */
 export function applyFetchSuccessEffects(
   onSuccess: SameSiteSuccessEffects | undefined,
-  body?: unknown
+  body?: unknown,
+  origin?: Element
 ): void {
+  markSaved(origin)
   if (!onSuccess) return
   const { status } = onSuccess
   if (status && typeof document !== 'undefined') {
@@ -241,18 +232,15 @@ export function applyFetchSuccessEffects(
       target.replaceChildren(message)
     }
   }
-  const { refetch } = onSuccess
-  if (refetch) {
-    const ids = typeof refetch === 'string' ? [refetch] : refetch
-    ids.forEach((id) => dispatchIslandEvent('sovrium:refetch', { id }))
-    // The event reaches a component that fetches its own rows. A component the
-    // SERVER rendered in full subscribes to nothing, so it is re-read by the
-    // action that named it instead — see `refetch-server-rendered-region.ts`.
-    // Not awaited: this function's contract is synchronous, and every caller
-    // treats the success effects as fire-and-forget.
-    void refreshServerRenderedRegions(ids)
-  }
-  if (onSuccess.reload === true && typeof window !== 'undefined') window.location.reload()
+  if (onSuccess.reload === true && typeof window !== 'undefined') reloadPage()
+}
+
+/**
+ * What the control's form sent is saved now (`data-saved`): drawing the page
+ * again in place does not wait for it (`navigation/spa-nav-refresh.ts`).
+ */
+function markSaved(origin: Element | undefined): void {
+  origin?.closest('form')?.setAttribute('data-saved', '')
 }
 
 /** An inline failure alert, cleared: the region goes quiet and empty. */
@@ -360,7 +348,8 @@ export function fetchSuccessLeaves(
  */
 export function buildRequestInit(
   action: FetchAction,
-  record: Record<string, unknown> | undefined
+  record: Record<string, unknown> | undefined,
+  sent: Readonly<Record<string, string>> = {}
 ): RequestInit {
   const method = action.method ?? 'GET'
   const body = substituteRecordInBody(action.body, record)
@@ -368,6 +357,7 @@ export function buildRequestInit(
   const headers = {
     ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     ...(action.headers ?? {}),
+    ...sent,
   }
   return {
     method,

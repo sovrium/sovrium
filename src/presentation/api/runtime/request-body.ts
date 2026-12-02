@@ -39,6 +39,46 @@ export const decodeJsonBody = async <S extends Schema.Top>(
   return { raw, decoded: decodeSafe(schema)(raw) }
 }
 
+/** Join chunks into one buffer. */
+const concat = (chunks: readonly Uint8Array[], total: number): Uint8Array => {
+  const joined = new Uint8Array(total)
+  chunks.reduce((offset, chunk) => {
+    joined.set(chunk, offset)
+    return offset + chunk.byteLength
+  }, 0)
+  return joined
+}
+
+/** Read `reader` to its end, or `undefined` once more than `limit` bytes arrived. */
+const readChunks = async (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  limit: number,
+  read: { readonly chunks: readonly Uint8Array[]; readonly total: number }
+): Promise<Uint8Array | undefined> => {
+  const { done, value } = await reader.read()
+  if (done) return concat(read.chunks, read.total)
+  const total = read.total + value.byteLength
+  if (total > limit) {
+    await reader.cancel()
+    return undefined
+  }
+  return readChunks(reader, limit, { chunks: [...read.chunks, value], total })
+}
+
+/**
+ * The bytes of `stream`, or `undefined` as soon as they exceed `limit`: the
+ * stream is then cancelled and nothing past the limit is kept. Counted as the
+ * bytes arrive, so a body sent without a `Content-Length` (chunked) is refused
+ * at the limit rather than held whole in memory first.
+ */
+export const readAtMost = (
+  stream: ReadableStream<Uint8Array> | null,
+  limit: number
+): Promise<Uint8Array | undefined> =>
+  stream === null
+    ? Promise.resolve(new Uint8Array(0))
+    : readChunks(stream.getReader(), limit, { chunks: [], total: 0 })
+
 /** A form post whose body the runtime could not read. */
 class FormBodyReadError extends Data.TaggedError('FormBodyReadError')<{
   readonly cause: unknown

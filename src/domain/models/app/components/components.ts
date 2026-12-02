@@ -8,17 +8,17 @@
 import { Schema } from 'effect'
 import { ComponentTemplateSchema } from './component'
 import type {
-  ComponentTemplateNameSchema,
-  TemplateInputsSchema,
-  TemplateRenderSchema,
-} from './component'
-import type { ComponentGuidanceSchema } from './guidance'
-import type {
   ComponentSlotKey,
   ComponentUnionEncoded,
   ContainerComponentType,
   SingleComponentSlot,
 } from '../pages/components/component-types'
+import type {
+  ComponentTemplateNameSchema,
+  TemplateInputsSchema,
+  TemplateRenderSchema,
+} from './component'
+import type { ComponentGuidanceSchema } from './guidance'
 
 /**
  * Array of reusable UI component templates

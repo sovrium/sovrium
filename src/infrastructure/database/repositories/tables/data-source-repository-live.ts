@@ -15,10 +15,12 @@ import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { INTRINSIC_DELETED_AT_COLUMN } from '@/domain/models/app/tables/system-fields'
 import {
+  dialectOf,
   layerOverDatabase,
   type Dialect,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
+import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageValueSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
@@ -36,7 +38,10 @@ import {
   readOneToMany,
 } from '@/infrastructure/database/table-queries'
 import { buildFilterCondition } from '@/infrastructure/database/table-queries/data-source-filter-condition'
+import { buildUserFilterConditions } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
 import { maskedRelation } from '@/infrastructure/database/table-queries/query-helpers/lookup-read-mask'
+import { buildSortTerms } from '@/infrastructure/database/table-queries/query-helpers/order-by-helpers'
+import { perValueWindowQuery } from '@/infrastructure/database/table-queries/query-helpers/per-value-window-query'
 import { readUserListHolders } from '@/infrastructure/database/table-queries/query-helpers/user-list-holders'
 import type { DataSourceQueryOptions } from '@/application/ports/repositories/tables/data-source-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
@@ -52,13 +57,10 @@ const wrap = makeDbWrap((error) => new DataSourceDatabaseError({ cause: error })
 // SQL query builders (pure functions — no DB access); one filter's condition
 // is built in `table-queries/data-source-filter-condition.ts`
 
-function buildOrderByClause(sort: readonly DataSort[]): Readonly<SQL> | undefined {
-  if (sort.length === 0) return undefined
-  const terms = sort.map(
-    (s) =>
-      sql`${sql.identifier(sanitizeTableName(s.field))} ${s.direction === 'desc' ? sql.raw('DESC') : sql.raw('ASC')}`
-  )
-  return sql`ORDER BY ${sql.join(terms, sql.raw(', '))}`
+// The order is the records list's own (`buildSortTerms`): empty values last both ways.
+function buildOrderByClause(dialect: DatabaseDialect, sort: readonly DataSort[]): Readonly<SQL> {
+  const terms = sort.map((s) => ({ field: sanitizeTableName(s.field), direction: s.direction }))
+  return sql`ORDER BY ${sql.join(buildSortTerms(terms, { dialect: dialectOf(dialect) }), sql.raw(', '))}`
 }
 
 /**
@@ -90,7 +92,7 @@ export function buildSelectQuery(
   options: DataSourceQueryOptions,
   relation: Readonly<SQL> = sql`${sql.identifier(sanitized)}`
 ): Readonly<SQL> {
-  const { fields, filter, sort, pageSize, page, liveOnly } = options
+  const { fields, filter, sort, pageSize, page, liveOnly, rowRule } = options
   const columns =
     fields && fields.length > 0
       ? sql.join(
@@ -100,20 +102,23 @@ export function buildSelectQuery(
       : sql.raw('*')
   return joinClauses([
     sql`SELECT ${columns} FROM ${relation}`,
-    buildWhereClause(dialect, filter ?? [], liveOnly === true),
-    sort && sort.length > 0 ? buildOrderByClause(sort) : undefined,
+    buildWhereClause(dialect, filter ?? [], liveOnly === true, rowRule),
+    sort && sort.length > 0 ? buildOrderByClause(dialect, sort) : undefined,
     buildLimitClause(pageSize, page),
   ])
 }
 
+/** Page conditions, live rows, and the reader's read rule as the records list compiles it. */
 export function buildWhereClause(
   dialect: DatabaseDialect,
   filter: readonly DataFilter[],
-  liveOnly = false
+  liveOnly = false,
+  rowRule?: DataSourceQueryOptions['rowRule']
 ): Readonly<SQL> | undefined {
   const conditions = [
     ...filter.map((condition) => buildFilterCondition(dialect, condition)),
     ...(liveOnly ? [sql`${sql.identifier(INTRINSIC_DELETED_AT_COLUMN)} IS NULL`] : []),
+    ...(rowRule === undefined ? [] : buildUserFilterConditions(dialect, { and: [rowRule] })),
   ]
   if (conditions.length === 0) return undefined
   return sql`WHERE ${sql.join(conditions, sql.raw(' AND '))}`
@@ -212,8 +217,7 @@ const fetchOneToManyLinks =
 /**
  * Live implementation of `DataSourceRepository`.
  *
- * Runs through the client of the `Database` service it is built over (see
- * `queryRows` above) — it never opens its own connection per query.
+ * Runs through its `Database` service's client (`queryRows`), never a connection of its own.
  *
  * **Every method now binds its values (standing rule S3).** The list/count
  * builders — `buildSelectQuery` / `buildWhereClause` / `buildFilterCondition` /
@@ -225,9 +229,8 @@ const fetchOneToManyLinks =
  *
  * The conversion had to happen in one pass, which is why it lagged the three
  * chainless methods (`fetchSingleRecord`, `fetchUserAssignments`,
- * `fetchUserAccessRoles`): the moment `buildFilterCondition` returns a bound
- * fragment, every ancestor's return type changes too — you cannot `.join()` a
- * string with a `SQL`.
+ * `fetchUserAccessRoles`): once `buildFilterCondition` returns a bound fragment,
+ * every ancestor's return type changes too (a string cannot `.join()` a `SQL`).
  *
  * Why it mattered even though no injection was demonstrated through the string
  * form. Escaping is a weaker guarantee than binding: it depends on every
@@ -240,12 +243,7 @@ const fetchOneToManyLinks =
  * writable through the records API. The filter shape was author-controlled; the
  * filter VALUE was not.
  *
- * Note this docstring once claimed every OTHER runtime query path in `src/`
- * binds its values. That was wrong; at least two others still escape a value at
- * runtime — `table-queries/query-helpers/order-by-helpers.ts`
- * (`buildSingleSelectCaseExpression`, a runtime ORDER BY) and
- * `repositories/automations/automation-digest-repository-live.ts` (a JSONB sort
- * key). No uniqueness claim is made here.
+ * Some runtime paths still escape a value (a runtime ORDER BY, a JSONB sort key).
  */
 const members: MembersOverDatabase<typeof DataSourceRepository> = {
   fetchRecords:
@@ -253,22 +251,23 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
     (tableName, options = {}) =>
       Effect.flatMap(relationOf({ db, dialect }, tableName, options.lookupMasks), (relation) =>
         wrap(async () => {
-          const query = buildSelectQuery(
-            dialect.kind,
-            sanitizeTableName(tableName),
-            options,
-            relation
-          )
-          return await queryRows<Record<string, unknown>[]>(db, dialect, query)
+          const { perValue } = options // the rows of each parent, in one read
+          const query =
+            perValue === undefined
+              ? buildSelectQuery(dialect.kind, sanitizeTableName(tableName), options, relation)
+              : perValueWindowQuery(dialect.kind, relation, { ...options, perValue })
+          const marked = decidingAccess(query, options.decidesAccess === true)
+          return await queryRows<Record<string, unknown>[]>(db, dialect, marked)
         })
       ),
 
   countRecords: (db, dialect) => (tableName, filter, options) =>
     Effect.flatMap(relationOf({ db, dialect }, tableName, options?.lookupMasks), (relation) =>
       wrap(async () => {
+        const { liveOnly, rowRule } = options ?? {}
         const query = joinClauses([
           sql`SELECT COUNT(*) AS count FROM ${relation}`,
-          buildWhereClause(dialect.kind, filter ?? [], options?.liveOnly === true),
+          buildWhereClause(dialect.kind, filter ?? [], liveOnly === true, rowRule),
         ])
         const rows = await queryRows<Array<{ count: number | string }>>(db, dialect, query)
         return toFiniteCount(rows[0]?.count)

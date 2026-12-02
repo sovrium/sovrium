@@ -1,0 +1,47 @@
+# When a deal becomes Won, three things follow at once: its company becomes a
+# Customer, a task to send its first invoice lands on the list, and its owner
+# gets an email saying so. The
+# condition reads the deal before and after the change, so editing a deal that
+# is already won starts nothing.
+#
+# The email step needs the server's mail settings (SMTP_* in `.env`). Without
+# them it fails on its own and the task is still created (`continueOnError`).
+name: deal-won
+label: Deal won — mark the customer, add the invoice task, email the owner
+description: When a deal reaches Won, make its company a Customer, add a "Send the first invoice" task and email the deal's owner.
+enabled: true
+trigger:
+  type: record
+  table: deals
+  events: [update]
+  watchFields: [stage]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.stage}}', operator: equals, value: Won }
+      - { field: '{{trigger.data.previousRecord.stage}}', operator: notEquals, value: Won }
+actions:
+  - name: makeCustomer
+    type: record
+    operator: update
+    props:
+      table: companies
+      id: '{{trigger.data.record.company}}'
+      data:
+        status: Customer
+  - name: addInvoiceTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Send the first invoice for {{trigger.data.record.name}}'
+        deal: '{{trigger.data.record.id}}'
+        status: To do
+  - name: tellOwner
+    type: email
+    operator: send
+    continueOnError: true
+    props:
+      to: '{{trigger.data.record.owner.email}}'
+      subject: '{{trigger.data.record.name}} is won'
+      body: 'The deal {{trigger.data.record.name}} moved to Won. A task to send its first invoice is on the list.'

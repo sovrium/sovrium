@@ -89,6 +89,52 @@ const topLevelOf = (path: string): string => {
   return cut === -1 ? path : path.slice(0, cut)
 }
 
+/** The paths whose leaf differs between two leaf maps, sorted. */
+const changedPaths = (
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>
+): readonly string[] =>
+  [...new Set([...before.keys(), ...after.keys()])]
+    .toSorted()
+    .filter((path) => before.get(path) !== after.get(path))
+
+/**
+ * Sorted paths grouped into one hunk per top-level key, each path rendered by
+ * `render`.
+ *
+ * Grouped by top-level key in first-appearance order, so a change to `pages`
+ * reads as one block rather than as one header per leaf. Built as a list of
+ * pairs rather than by mutating a Map: the paths are already sorted, so the
+ * first time a key is seen is its position, and `findIndex` over a handful of
+ * top-level keys costs nothing measurable.
+ */
+const renderHunks = (
+  paths: readonly string[],
+  render: (path: string) => readonly string[]
+): readonly string[] => {
+  const grouped = paths.reduce<readonly (readonly [string, readonly string[]])[]>(
+    (accumulator, path) => {
+      const key = topLevelOf(path)
+      const at = accumulator.findIndex(([existing]) => existing === key)
+      return at === -1
+        ? [...accumulator, [key, [path]] as const]
+        : accumulator.map((entry, index) =>
+            index === at ? ([key, [...entry[1], path]] as const) : entry
+          )
+    },
+    []
+  )
+  return grouped.flatMap(([key, group]) => [`@@ ${key} @@`, ...group.flatMap(render)])
+}
+
+/** The `-` then `+` lines of one changed path. */
+const changeLines =
+  (before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) =>
+  (path: string): readonly string[] => [
+    ...(before.has(path) ? [`-${path}: ${before.get(path) ?? ''}`] : []),
+    ...(after.has(path) ? [`+${path}: ${after.get(path) ?? ''}`] : []),
+  ]
+
 /**
  * The unified line rendering of the change between two boots.
  *
@@ -109,35 +155,46 @@ export const diffSnapshots = (
 
   const before = leafMap(previous)
   const after = leafMap(current)
-  const paths = [...new Set([...before.keys(), ...after.keys()])]
-    .toSorted()
-    .filter((path) => before.get(path) !== after.get(path))
+  return renderHunks(changedPaths(before, after), changeLines(before, after))
+}
 
-  // Grouped by top-level key in first-appearance order, so a change to `pages`
-  // reads as one block rather than as one header per leaf. Built as a list of
-  // pairs rather than by mutating a Map: the paths are already sorted, so the
-  // first time a key is seen is its position, and `findIndex` over a handful of
-  // top-level keys costs nothing measurable.
-  const grouped = paths.reduce<readonly (readonly [string, readonly string[]])[]>(
-    (accumulator, path) => {
-      const key = topLevelOf(path)
-      const at = accumulator.findIndex(([existing]) => existing === key)
-      return at === -1
-        ? [...accumulator, [key, [path]] as const]
-        : accumulator.map((entry, index) =>
-            index === at ? ([key, [...entry[1], path]] as const) : entry
-          )
-    },
-    []
+/** What a changed secret prints in place of its two values. */
+export const SECRET_CHANGE_NOTE = 'a secret value changed (not shown)'
+
+/** One side of a diff that masks secrets: the masked document, and the one it was masked from. */
+export interface MaskedSnapshot {
+  readonly redacted: Snapshot
+  readonly stored: Snapshot
+}
+
+/**
+ * {@link diffSnapshots} over two redacted documents, plus one `~<path>` line
+ * for each leaf whose MASKED values are equal but whose stored values differ:
+ * a rotated secret is reported by its path, and neither value is printed.
+ *
+ * The stored documents are only compared, leaf by leaf, never rendered. Both
+ * sides are versions that ran, as for the boot ledger.
+ */
+export const diffSnapshotsWithSecretChanges = (
+  previous: MaskedSnapshot,
+  current: MaskedSnapshot
+): readonly string[] => {
+  const before = leafMap(previous.redacted)
+  const after = leafMap(current.redacted)
+  const storedBefore = leafMap(previous.stored)
+  const storedAfter = leafMap(current.stored)
+  const visible = changedPaths(before, after)
+  const hidden = [...before.keys()].filter(
+    (path) =>
+      after.has(path) &&
+      before.get(path) === after.get(path) &&
+      storedBefore.get(path) !== storedAfter.get(path)
   )
-
-  return grouped.flatMap(([key, group]) => [
-    `@@ ${key} @@`,
-    ...group.flatMap((path) => [
-      ...(before.has(path) ? [`-${path}: ${before.get(path) ?? ''}`] : []),
-      ...(after.has(path) ? [`+${path}: ${after.get(path) ?? ''}`] : []),
-    ]),
-  ])
+  const hiddenSet = new Set(hidden)
+  const render = changeLines(before, after)
+  return renderHunks([...visible, ...hidden].toSorted(), (path) =>
+    hiddenSet.has(path) ? [`~${path}: ${SECRET_CHANGE_NOTE}`] : render(path)
+  )
 }
 
 /**

@@ -46,7 +46,10 @@
 
 import { cva } from 'class-variance-authority'
 import { TOKENS as T, withVarFallback as v } from '@/presentation/design/css-var'
-import type { ButtonVariantSchema } from '@/domain/models/app/pages/components/button-variant'
+import type {
+  ButtonSizeSchema,
+  ButtonVariantSchema,
+} from '@/domain/models/app/pages/components/button-variant'
 
 /**
  * Schema-aligned variant vocabulary, read off `ButtonVariantSchema`
@@ -59,8 +62,8 @@ import type { ButtonVariantSchema } from '@/domain/models/app/pages/components/b
  */
 export type ButtonVariant = typeof ButtonVariantSchema.Type
 
-/** Schema-aligned size vocabulary (`ButtonSizeSchema`): four text sizes, four square icon sizes. */
-export type ButtonSize = 'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
+/** The schema's size vocabulary (`ButtonSizeSchema`): four text sizes, four square icon sizes. */
+export type ButtonSize = typeof ButtonSizeSchema.Type
 
 /** Visual state computed by the dispatcher from `loading` + `props.disabled`. */
 export type ButtonState = 'default' | 'disabled' | 'loading'
@@ -210,3 +213,25 @@ export const computeSubmitButtonClasses = (variant: ButtonVariant | undefined): 
   const recipe = computeButtonDefaultClasses({ variant })
   return variant === 'default' ? recipe : `${recipe} btn-${variant}`
 }
+
+/**
+ * The attributes every element drawn with this recipe carries: shadcn's
+ * `data-slot="button"` and the `data-size` its recipe draws, as shadcn's
+ * `Button` stamps them (`default` included).
+ *
+ * shadcn's `Button` stamps these beside its class; a component applying the
+ * recipe to its own element spreads them, so whatever keys on the button
+ * anatomy (the block `design.density.controls: scaled` emits, a host's
+ * selector) finds every button, whoever drew it. An element whose class raises
+ * a small recipe to another height names the size that height belongs to.
+ *
+ * The part buttons of `button-variant-classes.ts` have no helper: their
+ * callers spell the two attributes beside the class, so an island drawing only
+ * part buttons does not import this module, and no shared chunk is split off.
+ */
+export const buttonSlotAttributes = (
+  size: ButtonSize = 'default'
+): { readonly 'data-slot': 'button'; readonly 'data-size': ButtonSize } => ({
+  'data-slot': 'button',
+  'data-size': size,
+})

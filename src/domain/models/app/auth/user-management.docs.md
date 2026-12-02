@@ -2,36 +2,34 @@
 
 > Where the first administrator comes from on a fresh database, and the admin API every later user passes through.
 
-Users are provisioned and managed without ever touching the database. Each operation is role-gated and audit-logged, and the whole surface exists only when authentication is configured. There is no separate flag.
-
-## Where the first admin comes from
-
-It cannot be created by another admin, because there is none, and it must not come from self-registration, because a stranger would claim the seat. Three complementary paths provision that account, and an app hosted on Sovrium Cloud has a fourth.
-
-| Path                  | For                                      | Mechanism                                                             |
-| --------------------- | ---------------------------------------- | --------------------------------------------------------------------- |
-| Environment variables | Automated deploys                        | An email and password applied on first boot                           |
-| One-time token        | Deploys that keep credentials out of env | A token printed once in the startup banner and claimed once over HTTP |
-| CLI                   | Interactive provisioning                 | `sovrium admin create <email>`, with no configuration file required   |
-| Sovrium Cloud         | Apps hosted on Sovrium Cloud             | The owner's Cloud account, bound by its id; no password at all        |
-
-### The environment-variable path
+On a fresh database, create the first admin from environment variables. Later users go through the admin API, which exists whenever the app has an auth block.
 
 ```bash
 AUTH_ADMIN_EMAIL=admin@example.com
 AUTH_ADMIN_PASSWORD=<choose a long password>
-AUTH_ADMIN_NAME=System Administrator
+AUTH_ADMIN_NAME=System Administrator # optional, default "Administrator"
 ```
 
-On first boot against a fresh database the admin is provisioned with a verified address and full access. The name is optional and defaults to "Administrator"; the password must meet the minimum length.
+The first boot creates the admin with a verified address. Later boots change nothing, so the variables can stay set.
 
-On later startups the path **no-ops**. It never creates a duplicate and never modifies an existing user, even where the address already maps to a different role, so leaving the variables set in a deployment is safe. Success is logged without the password.
+:::details When the environment variables create nothing
 
-The path is gated on a configured auth block, and is a no-op once any user exists: when no account holds the `AUTH_ADMIN_EMAIL` address either, startup warns that it was ignored, and `sovrium admin create <email>` creates it. `AUTH_ADMIN_EMAIL` set with no password, and without the Sovrium Cloud variables below, provisions nothing, and the server says so in a startup warning.
+- With no auth block, or once any user exists, nothing is created. If no account holds the address, startup warns; run `sovrium admin create <email>` instead.
+- `AUTH_ADMIN_EMAIL` without a password, and without the Sovrium Cloud variables below, creates nothing and logs a warning.
+- An existing account with that address is never modified, whatever its role.
+- The password must meet the minimum length. It is never logged.
 
-### The one-time token
+:::
 
-Booting with no admin email set **and** no users in the database generates a 256-bit token, prints it once in the startup banner, and accepts a single claim.
+## Other ways to create the first admin
+
+Run `sovrium admin create` on the server. It prompts for the password.
+
+```bash
+sovrium admin create admin@example.com --name "Ada Lovelace"
+```
+
+Or boot with no admin email and an empty database: the startup banner prints a one-time token once. Claim it within the hour:
 
 ```bash
 curl -X POST http://localhost:3000/api/admin/bootstrap/claim \
@@ -39,70 +37,79 @@ curl -X POST http://localhost:3000/api/admin/bootstrap/claim \
   -d '{ "token": "<64-hex-token>", "email": "admin@example.com", "password": "<choose a long password>", "name": "Admin" }'
 ```
 
-Three properties make the window safe to leave open:
+:::details When the bootstrap claim is refused
 
-- Only the **hash** is persisted; the plaintext is printed to stdout exactly once and never logged.
-- The token expires after an hour and can be claimed **once**: a replay answers `401`.
-- Once any admin exists the route answers **404**, so even a leaked valid token cannot reopen the window.
+- An invalid, expired or already used token answers `401`, and the rest of the body is not read.
+- An address nobody can receive mail at, or a password on the breach list, answers `400` saying why. The token stays valid for a corrected claim.
+- Once any admin exists, the route answers `404`. A leaked token cannot reopen it.
+- Only the token's hash is stored, and it is printed once, never logged.
 
-This is the path that makes "run the binary on a fresh server, open the URL, build the app live" possible.
+:::
 
-### Signing in with Sovrium Cloud
+## Signing in with Sovrium Cloud
 
-An app deployed to Sovrium Cloud opens its console with the account that deployed it. The Cloud registers the app as a sign-in client of its own and sets these variables for it; a self-hosted app sets none of them, and its config never mentions the provider:
+An app hosted on Sovrium Cloud receives these variables. With them, its console sign-in page offers **Sign in with Sovrium Cloud**.
 
-| Variable                             | Value                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `SOVRIUM_PLATFORM_SSO_ISSUER`        | The Cloud's issuer, an absolute `https` URL                                                 |
-| `SOVRIUM_PLATFORM_SSO_CLIENT_ID`     | The app's client id at the Cloud                                                            |
-| `SOVRIUM_PLATFORM_SSO_CLIENT_SECRET` | The app's client secret                                                                     |
-| `SOVRIUM_PLATFORM_SSO_ADMIN_SUBJECT` | Optional: the Cloud user id of the app's owner, which seeds the first admin of an empty app |
+| Variable                             | Value                                                    |
+| ------------------------------------ | -------------------------------------------------------- |
+| `SOVRIUM_PLATFORM_SSO_ISSUER`        | The Cloud's issuer, an absolute `https` URL              |
+| `SOVRIUM_PLATFORM_SSO_CLIENT_ID`     | The app's client id at the Cloud                         |
+| `SOVRIUM_PLATFORM_SSO_CLIENT_SECRET` | The app's client secret                                  |
+| `SOVRIUM_PLATFORM_SSO_ADMIN_SUBJECT` | Optional: the owner's Cloud user id, for the first admin |
 
-The first three go together: setting only some of them refuses to boot, naming the missing ones and never printing a value. With them set, the console sign-in page offers **Sign in with Sovrium Cloud**.
+With `AUTH_ADMIN_EMAIL`, no password and an admin subject, an empty app creates its admin with no password, bound to that Cloud user.
 
-**The first admin.** When `AUTH_ADMIN_EMAIL` is set without `AUTH_ADMIN_PASSWORD` and `SOVRIUM_PLATFORM_SSO_ADMIN_SUBJECT` names a Cloud user, an app with no user yet creates its admin with **no password**, bound to that Cloud user. No bootstrap token is printed. A password pair, when set, keeps priority.
+:::details How Cloud sign-in matches accounts
 
-**Bound by id, never by email.** A Cloud user signs in only to the account bound to their Cloud user id. Signing in never creates an account, and an email the app already knows binds nothing, so the Cloud changing an address changes nothing here. The app checks the Cloud's ID token against the keys the Cloud publishes, asks for `openid email profile` only, uses PKCE, and keeps none of the Cloud's tokens once the sign-in is done. The Cloud's endpoints are derived from its issuer rather than discovered, so the app starts, and offers the button, while the Cloud is unreachable.
+- The first three variables go together. Setting only some refuses to boot, naming the missing ones.
+- A password pair, when set, wins over the admin subject.
+- A Cloud user signs in only to the account bound to their Cloud user id. Signing in never creates an account, and a matching email binds nothing.
+- An admin with a password connects a Cloud account from their profile page. The Cloud must report the email as verified.
+- A Cloud user bound elsewhere cannot be connected. An account binds one Cloud user. Disconnecting is refused when it is the account's only way in.
+- When the Cloud's ID token carries no address, the app reads it from the Cloud's user-info answer, only when that answer names the same Cloud user as the verified token.
+- The app keeps none of the Cloud's tokens after sign-in, and starts while the Cloud is unreachable.
 
-**Connecting an existing account.** An admin who already has a password connects their Cloud account from their profile page in the console. The Cloud must report the email as verified; it may differ from the account's. A Cloud user already bound to another account cannot be connected, an account binds one Cloud user at most, and disconnecting is refused when the Cloud is the account's only way in.
+:::
 
 ## The admin API
 
-Every user-lifecycle operation runs through it. Each endpoint needs an authenticated admin session: an unauthenticated request answers `401`, and a non-admin session answers `404`. The admin surface is invisible to anyone who cannot use it, so its existence is not discoverable.
+Each endpoint needs an admin session. Without a session it answers `401`; any other role gets `404`.
 
 | Operation      | Endpoint                                   | Notes                                                         |
 | -------------- | ------------------------------------------ | ------------------------------------------------------------- |
 | Create user    | `POST /api/auth/admin/create-user`         | You choose the password, and **no email is sent**             |
-| List users     | `GET /api/auth/admin/list-users`           | Paged, with count metadata and search by email or name        |
+| List users     | `GET /api/auth/admin/list-users`           | Paged, with search by email or name                           |
 | Get user       | `GET /api/auth/admin/get-user/:id`         | Role, ban status and verification flag; `404` for unknown ids |
 | Set role       | `POST /api/auth/admin/set-role`            | A built-in or a declared custom role                          |
-| Set password   | `POST /api/auth/admin/set-user-password`   | Resets a password administratively                            |
+| Set password   | `POST /api/auth/admin/set-user-password`   | Resets a password                                             |
 | List sessions  | `GET /api/auth/admin/list-user-sessions`   | A user's active sessions                                      |
-| Revoke session | `POST /api/auth/admin/revoke-user-session` | Force-logout of one session                                   |
+| Revoke session | `POST /api/auth/admin/revoke-user-session` | Signs one session out                                         |
 | Impersonate    | `POST /api/auth/admin/impersonate-user`    | Starts and stops impersonation for support                    |
 
-### What the server refuses
+To onboard a person, send an invitation instead of `create-user`. They choose their own password, and no credential travels in a chat message.
 
-Creating a user answers `400` for a missing or malformed address, a missing password, or an address that already exists.
+**A role change that would remove the last admin able to sign in is refused.** It keeps a routine demotion from locking everyone out.
 
-An assigned role must be one the app knows about (a built-in, an operator role, or a name declared in the roles array), and anything else is refused with the valid roles listed, rather than stored verbatim. A user holds exactly one role, spelled exactly: a comma-separated list, a list of several roles, surrounding spaces, a different letter case, or an empty value are refused the same way.
+:::details What the admin API refuses
 
-A role change that would remove the last admin able to sign in is refused outright. That refusal is the one worth knowing about before you need it: it is what stops a routine demotion from locking everybody out of the instance.
+- `create-user`: a missing or malformed address, a missing password, an existing address, an address on the reserved `.invalid` domain, or an `id` in `data` answers `400`.
+- A role must be built-in, an operator role or declared in `roles`, spelled exactly. A list, spaces, another letter case or an empty value answers `400` naming the valid roles.
+- Two demotions at once that would leave no admin: the second is undone and answers `409`.
+- `PATCH /api/auth/admin/users/:id` behaves like set-role: `400`, `409`, or `404` for an unknown id.
+- A refused password set changes nothing and ends no session.
 
-Two demotions that land at the same moment cannot both pass: the count is taken again after the write, and a change that leaves no admin is put back and refused with `409`.
+:::
 
-`PATCH /api/auth/admin/users/:id` hands the write to set-role: it admits the same callers, refuses an undeclared role with `400` and the removal of the last admin with `409`, and answers `404` for an id that matches no account.
+:::details What the audit log records
 
-### What gets recorded
+- `user.role.changed` (old and new role), `user.impersonation.started` and `.stopped`, `user.banned` (with `expiresAt`, `null` for no end), `user.unbanned` and `user.password.set`. Read them at `GET /api/admin/audit-log`.
+- Each entry names the admin and the account by id. Refused requests and writes that change nothing record nothing. Re-banning records.
+- The ban reason and anything derived from a password are never recorded.
+- Entries outlive an erased account, carrying only an id. An erased admin's entries keep the admin's tier, without id or address.
 
-Every role change, impersonation, ban, lifted ban and admin-set password leaves an entry in the audit log (`GET /api/admin/audit-log`): `user.role.changed` with the previous and the new role, `user.impersonation.started` and `user.impersonation.stopped`, `user.banned` with when the ban ends (`expiresAt`, `null` for a ban without an end), `user.unbanned`, and `user.password.set`. Each names the admin who acted and the account by its id. A request that is refused (a self-ban, an unknown user, a password that is too short or too long) records nothing, and so does a write that changes nothing: setting the role a user already holds, or lifting a ban from an account that was not banned. Re-banning a banned account does record, since its end and reason were rewritten.
+:::
 
-The ban reason is never on the audit log: it is free text written about the person, it stays on the account, and it goes when the account is erased. Nothing derived from a password is ever recorded either.
+## Related reading
 
-The entries stay when the account they name is erased, because they record what an admin did, and they carry no email address or name, only an id that then resolves to no one. When the admin who acted is erased, their entries stay too, as acts with the admin's tier, and lose both their id and their address.
-
-A refused password set changes nothing at all: the target's sessions are only ended when the new password was actually written.
-
-## Creating a user is not onboarding one
-
-`create-user` requires you to invent the password and transmit it yourself, and sends the person nothing. For onboarding a real human, issue an invitation instead: it lets them set their own password and never puts a credential in a chat message.
+- **Invitations**: onboarding people who set their own password.
+- **Roles & RBAC**: the roles an admin assigns.

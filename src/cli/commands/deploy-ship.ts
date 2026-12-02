@@ -14,8 +14,9 @@
  * The intake it posts to is an {@link Intake} descriptor — its printed verb,
  * webhook path, refusal outcome and answer schema — so a sibling verb can ship
  * the same bundle through another door: `DEPLOY_INTAKE` for a live
- * deployment, `PREVIEW_INTAKE` for a preview at the app's share address.
- * `deploy.ts` and `preview.ts` follow what comes back.
+ * deployment, `PREVIEW_INTAKE` for a preview at the app's share address, a
+ * branch's for a preview per git branch. The doors and their keys live in
+ * `deploy-intake.ts`; `deploy.ts` and `preview.ts` follow what comes back.
  */
 
 import { createHash } from 'node:crypto'
@@ -29,92 +30,25 @@ import {
 } from '@/application/use-cases/server/bundle-manifest'
 import { defineFlags, flag, type FlagsOf } from '@/cli/runtime/flag-schema'
 import { CliRefusal, tryCommandPromise } from '@/cli/runtime/run-command'
-import {
-  deployMissingEnvRefusalSchema,
-  deployRefusalSchema,
-  deployRequestSchema,
-  deployResponseSchema,
-} from '@/domain/models/api/automations/automations'
-import { previewResponseSchema } from '@/domain/models/api/automations/cloud/preview'
+import { deployRequestSchema } from '@/domain/models/api/automations/automations'
+import { branchPreviewRequestSchema } from '@/domain/models/api/automations/cloud/branch-preview'
 import { bucketUploadResponseSchema } from '@/domain/models/api/buckets'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import { formatBytes, inflect } from '@/infrastructure/logging/cli-output'
 import { buildValidatedBundle } from './bundle'
-import { resolveAddress, writeLink } from './cloud-app-lookup'
+import { configNameOf, resolveAddress, writeLink, type ResolvedAddress } from './cloud-app-lookup'
 import { callCloud, callCloudThroughBusy, describeUnreachable, say } from './cloud-session'
+import { quietReporter, type DeployReporter } from './deploy-follow'
+import { intakeIdempotencyKey, intakeRefusal, type Intake } from './deploy-intake'
 import { envFileFlags, pushEnvFile, refuseMissingEnv, settleTarget } from './deploy-target'
 import type { SignedInCloud } from './cloud-sign-in'
 import type { BundleManifest } from '@/application/use-cases/server/bundle-manifest'
-import type { DeployResponse } from '@/domain/models/api/automations/automations'
-import type { PreviewResponse } from '@/domain/models/api/automations/cloud/preview'
 
 /** How long the intake request is sent again while the cloud answers 429 or 503. */
 const INTAKE_BUSY_LIMIT_MS = 2 * 60 * 1000
 
 /** The upload is abandoned after this long without a byte moving. */
 const UPLOAD_STALL_MS = 60_000
-
-/** The cloud door a shipped bundle goes through, and how the command speaks of it. */
-export interface Intake<R> {
-  /** The printed verb, and the `command` the bundle is built for. */
-  readonly verb: 'deploy' | 'preview'
-  /** The webhook path the intake request is posted to. */
-  readonly path: string
-  /** What did not happen, closing every refusal after the bundle is built. */
-  readonly outcome: string
-  /** The answer of an accepted request. */
-  readonly response: Schema.Decoder<R>
-}
-
-/** `sovrium deploy`'s door: a live deployment. */
-export const DEPLOY_INTAKE: Intake<DeployResponse> = {
-  verb: 'deploy',
-  path: '/api/automations/deploy/webhook',
-  outcome: 'nothing was deployed',
-  response: deployResponseSchema,
-}
-
-/** `sovrium preview`'s door: the same bundle, at the app's share address. */
-export const PREVIEW_INTAKE: Intake<PreviewResponse> = {
-  verb: 'preview',
-  path: '/api/automations/preview/webhook',
-  outcome: 'nothing was previewed',
-  response: previewResponseSchema,
-}
-
-/**
- * The `Idempotency-Key`: sha256 of the target app slug, a newline, and the
- * manifest without its `createdAt`. Content plus target is what "the same
- * deployment" means; the build time and the tar metadata are not.
- *
- * @public
- */
-export const deployIdempotencyKey = (app: string, manifest: BundleManifest): string => {
-  const { createdAt: _createdAt, ...content } = manifest
-  return createHash('sha256')
-    .update(`${app}\n${JSON.stringify(content)}`)
-    .digest('hex')
-}
-
-/**
- * The `Idempotency-Key` an intake is sent with. A deploy keeps
- * {@link deployIdempotencyKey}; a preview mixes in its kind — sha256 of the
- * app, `preview` and the same manifest text — so a preview and a deploy of one
- * bundle are never answered with each other.
- *
- * @public
- */
-export const intakeIdempotencyKey = (
-  verb: Intake<unknown>['verb'],
-  app: string,
-  manifest: BundleManifest
-): string => {
-  if (verb === 'deploy') return deployIdempotencyKey(app, manifest)
-  const { createdAt: _createdAt, ...content } = manifest
-  return createHash('sha256')
-    .update(`${app}\n${verb}\n${JSON.stringify(content)}`)
-    .digest('hex')
-}
 
 /** The `message` of an engine error envelope, when the body is one. */
 const errorMessageOf = (body: unknown): string | undefined =>
@@ -208,39 +142,6 @@ const intakeHeaders = (apiKey: string, idempotencyKey: string) => ({
   'Idempotency-Key': idempotencyKey,
 })
 
-/** The refusal of an answer that is not an accepted intake request. */
-const intakeRefusal = (
-  answer: { readonly status: number; readonly body: unknown },
-  { app, host }: { readonly app: string; readonly host: string },
-  { verb, outcome }: Intake<unknown>
-): CliRefusal => {
-  const refusal = Schema.decodeUnknownOption(deployRefusalSchema)(answer.body)
-  const unknownApp = Option.isSome(refusal) && refusal.value.error === 'unknown-app'
-  if (answer.status === 404 && unknownApp) {
-    return new CliRefusal({
-      headline: `No app ${app} on your account at ${host}.`,
-      guidance: `Run 'sovrium ${verb}' to create it, or create it at ${host}/apps.`,
-    })
-  }
-  // A 404 that names no app is the route itself: a cloud released before previews.
-  if (answer.status === 404 && verb === 'preview') {
-    return new CliRefusal({
-      headline: `This cloud has no previews yet — ${host} does not answer sovrium preview.`,
-      guidance: "Deploy with 'sovrium deploy', or ask the cloud's operator when previews come.",
-    })
-  }
-  const missingEnv = Schema.decodeUnknownOption(deployMissingEnvRefusalSchema)(answer.body)
-  return new CliRefusal({
-    headline: `${host} refused the ${verb === 'preview' ? 'preview' : 'deployment'} (HTTP ${answer.status}) — ${outcome}.`,
-    ...(Option.isSome(refusal) ? { detail: [refusal.value.message] } : {}),
-    guidance: Option.isSome(missingEnv)
-      ? `Set the variables it names with 'sovrium ${verb} --env <file>' or 'sovrium env push <file>', then ${verb} again.`
-      : answer.status === 404
-        ? "Check the app's address, and run 'sovrium login' if your key was revoked."
-        : 'Run the command again; if it persists, the cloud may be misconfigured.',
-  })
-}
-
 /**
  * Step 2: the intake request, answered with the deployment (new, or replayed).
  * Sent again while the cloud is busy: the `Idempotency-Key` makes a second send
@@ -254,7 +155,16 @@ const requestIntake = <R>(
 ) =>
   Effect.gen(function* () {
     const { outcome } = intake
-    const body = yield* Schema.encodeEffect(deployRequestSchema)(request).pipe(
+    const { branch } = intake
+    const encoded =
+      branch === undefined
+        ? Schema.encodeEffect(deployRequestSchema)(request)
+        : Schema.encodeEffect(branchPreviewRequestSchema)({
+            ...request,
+            branch: branch.name,
+            ...(branch.seed ? { seed: true as const } : {}),
+          })
+    const body = yield* encoded.pipe(
       Effect.mapError(
         (issue) =>
           new CliRefusal({
@@ -298,7 +208,32 @@ export interface ShipRequest {
   readonly flags: FlagsOf<typeof shipFlags>
   readonly configPath: string
   readonly explicit: string | undefined
+  /** Where the `--ci` events go; quiet when absent. */
+  readonly report?: DeployReporter
 }
+
+/**
+ * The app the bundle goes to, settled before anything is uploaded: its
+ * address, created or confirmed (never asked under `--ci`), its `--env`
+ * variables set and the variables it lacks refused.
+ */
+const settleApp = (
+  cloud: SignedInCloud,
+  request: ShipRequest,
+  address: ResolvedAddress,
+  bundled: { readonly manifest: BundleManifest; readonly document: Record<string, unknown> }
+) =>
+  Effect.gen(function* () {
+    const { manifest, document } = bundled
+    const target = yield* settleTarget(cloud, address, {
+      appName: manifest.app.name,
+      yes: request.flags.yes,
+      prompt: request.report === undefined,
+    })
+    const justSet = yield* pushEnvFile(request.flags, cloud, target, document)
+    yield* refuseMissingEnv(cloud, target, manifest.requiredEnv ?? [], justSet)
+    return { address, target }
+  })
 
 /**
  * Bundle into `directory`, settle the app, set its variables, upload and
@@ -311,31 +246,30 @@ const shipFrom = <R>(
   intake: Intake<R>
 ) =>
   Effect.gen(function* () {
-    const { flags, configPath } = request
+    const { configPath } = request
+    const report = request.report ?? quietReporter
+    // The app's address first, so `started` is said before the bundle is built.
+    const settled = yield* resolveAddress({
+      explicit: request.explicit,
+      configPath,
+      appName: yield* configNameOf(configPath),
+      origin: cloud.origin,
+    })
+    yield* report({ event: 'started', app: settled.slug, host: cloud.origin.origin })
     const { summary, bytes, manifestText, document } = yield* bundleInto(
       directory,
       configPath,
       intake.verb
     )
     const { manifest } = summary
-    const address = yield* resolveAddress({
-      explicit: request.explicit,
-      configPath,
-      appName: manifest.app.name,
-      origin: cloud.origin,
-    })
-    const target = yield* settleTarget(cloud, address, {
-      appName: manifest.app.name,
-      yes: flags.yes,
-    })
-    const justSet = yield* pushEnvFile(flags, cloud, target, document)
-    yield* refuseMissingEnv(cloud, target, manifest.requiredEnv ?? [], justSet)
+    const { address, target } = yield* settleApp(cloud, request, settled, { manifest, document })
     const app = target.slug
     yield* say(
       `Bundled ${manifest.app.name} (${inflect(manifest.entries.length, 'file')}, ${formatBytes(bytes.byteLength)}).`
     )
     const objectKey = yield* upload(cloud, app, bytes, intake.outcome)
     yield* say(`Uploaded to ${cloud.origin.origin}.`)
+    yield* report({ event: 'uploaded', objectKey })
     const deployment = yield* requestIntake(
       cloud,
       {
@@ -346,7 +280,7 @@ const shipFrom = <R>(
         engineVersion: manifest.engine.minVersion,
         manifest: manifestText,
       },
-      intakeIdempotencyKey(intake.verb, app, manifest),
+      intakeIdempotencyKey(intake.verb, app, manifest, intake.branch),
       intake
     )
     if (address.source !== 'link') yield* writeLink(configPath, cloud.origin.origin, app)

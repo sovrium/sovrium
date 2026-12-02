@@ -51,6 +51,23 @@ export const EnvVarSchema = Schema.Struct({
     )
   ),
 
+  /**
+   * Where the operator's secret store holds this variable's value, as
+   * `path#key`. Read at run time by automations, connections and the database
+   * secrets only, from the store `SECRETS_PROVIDER` names, and kept for
+   * `SECRETS_CACHE_SECONDS`.
+   */
+  fromStore: Schema.optional(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "Read this variable's value at run time from the operator's secret store (`SECRETS_PROVIDER`), as `path#key`: the secret at `path` and the key inside it, such as `billing/stripe#apiKey`. Only automations, connections and postgres.secrets may read such a variable. Without a secret store on the instance, it is read from the environment like any other.",
+        examples: ['billing/stripe#apiKey'],
+      }),
+      Schema.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}#[A-Za-z0-9._-]{1,128}$/))
+    )
+  ),
+
   /** Default value if the env var is not set at runtime */
   default: Schema.optional(
     Schema.String.pipe(

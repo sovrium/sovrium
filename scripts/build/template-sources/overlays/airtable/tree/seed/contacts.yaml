@@ -1,0 +1,140 @@
+# The people at each account. Owners name a seeded account; the rating is how
+# warm the relationship is, one to five. The phone numbers sit in the range
+# set aside in France for fiction, so none of them rings anyone.
+records:
+  - key: ines
+    fields:
+      name: Inès Marchand
+      email: ines@larch-street.example
+      phone: '+33 6 39 98 00 01'
+      company: '@companies.larch'
+      role: Owner
+      rating: 5
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-3d}}'
+  - key: paul
+    fields:
+      name: Paul Garnier
+      email: paul@larch-street.example
+      phone: '+33 6 39 98 00 02'
+      company: '@companies.larch'
+      role: Staff
+      rating: 3
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-20d}}'
+  - key: lea
+    fields:
+      name: Léa Fontaine
+      email: lea@ombre-bistro.example
+      phone: '+33 6 39 98 00 03'
+      company: '@companies.ombre'
+      role: Chef
+      rating: 4
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-6d}}'
+  - key: samir
+    fields:
+      name: Samir Haddad
+      email: samir@verger-grocers.example
+      phone: '+33 6 39 98 00 04'
+      company: '@companies.verger'
+      role: Buyer
+      rating: 4
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-2d}}'
+  - key: julie
+    fields:
+      name: Julie Perret
+      email: julie@hotel-du-quai.example
+      phone: '+33 6 39 98 00 05'
+      company: '@companies.hotel-quai'
+      role: Manager
+      rating: 3
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-12d}}'
+  - key: marc
+    fields:
+      name: Marc Aubert
+      email: marc@hotel-du-quai.example
+      phone: '+33 6 39 98 00 06'
+      company: '@companies.hotel-quai'
+      role: Accounts
+      rating: 2
+  - key: chloe
+    fields:
+      name: Chloé Vidal
+      email: chloe@latablee.example
+      phone: '+33 6 39 98 00 07'
+      company: '@companies.tablee'
+      role: Owner
+      rating: 4
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-9d}}'
+  - key: hugo
+    fields:
+      name: Hugo Lemaire
+      email: hugo@cafe-marmotte.example
+      phone: '+33 6 39 98 00 08'
+      company: '@companies.marmotte'
+      role: Manager
+      rating: 3
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-30d}}'
+  - key: amira
+    fields:
+      name: Amira Benali
+      email: amira@saison-kitchen.example
+      phone: '+33 6 39 98 00 09'
+      company: '@companies.saison'
+      role: Chef
+      rating: 5
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-1d}}'
+  - key: tom
+    fields:
+      name: Tom Girard
+      email: tom@saison-kitchen.example
+      phone: '+33 6 39 98 00 10'
+      company: '@companies.saison'
+      role: Owner
+      rating: 4
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-15d}}'
+  - key: nadia
+    fields:
+      name: Nadia Roux
+      email: nadia@panier-vert.example
+      phone: '+33 6 39 98 00 11'
+      company: '@companies.panier'
+      role: Manager
+      rating: 3
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-7d}}'
+  - key: victor
+    fields:
+      name: Victor Blanc
+      email: victor@belvedere-hotel.example
+      phone: '+33 6 39 98 00 12'
+      company: '@companies.belvedere'
+      role: Buyer
+      rating: 2
+      owner: '@user:camille.renaud@fernhill.example'
+      last_contacted: '{{today-40d}}'
+  - key: elsa
+    fields:
+      name: Elsa Morel
+      email: elsa@copper-kettle.example
+      phone: '+33 6 39 98 00 13'
+      company: '@companies.copper'
+      role: Owner
+      rating: 4
+      owner: '@user:noah.lindqvist@fernhill.example'
+      last_contacted: '{{today-4d}}'
+  - key: remi
+    fields:
+      name: Rémi Faure
+      email: remi@copper-kettle.example
+      phone: '+33 6 39 98 00 14'
+      company: '@companies.copper'
+      role: Owner
+      rating: 3

@@ -18,9 +18,11 @@ import { ActionBaseFields } from '../base'
  * `{ text, language, durationSeconds, model, segments? }`, so a following
  * `record/update` can write `{{steps.<name>.text}}` into a long-text field.
  *
- * There is no `provider` prop: the speech provider is infrastructure and is
- * resolved from `STT_PROVIDER` under `ECO_AI_PROVIDER_PRECEDENCE`, never chosen
- * per action.
+ * There is no `provider` and no `model` prop: the speech provider and its
+ * models are infrastructure, resolved from `STT_PROVIDER` under
+ * `ECO_AI_PROVIDER_PRECEDENCE` and from `STT_MODEL` (or the tier's own
+ * `STT_MODEL_FAST` / `STT_MODEL_ACCURATE`), never chosen per action. The step
+ * picks only a tier, with `quality`.
  */
 export const AiTranscribeActionSchema = Schema.Struct({
   ...ActionBaseFields,
@@ -73,16 +75,6 @@ export const AiTranscribeActionSchema = Schema.Struct({
       )
     ),
 
-    /** Exact model override */
-    model: Schema.optional(
-      TemplateStringSchema.pipe(
-        Schema.annotate({
-          description:
-            'Exact speech model to request, overriding the tier chosen by "quality" (e.g. "whisper-large-v3"). The endpoint set by STT_BASE_URL must serve it.',
-        })
-      )
-    ),
-
     /** Vocabulary hint */
     prompt: Schema.optional(
       TemplateStringSchema.pipe(
@@ -105,7 +97,7 @@ export const AiTranscribeActionSchema = Schema.Struct({
     ),
   }).annotate({
     description:
-      'The recording to transcribe, the language spoken in it, and the speech tier or model to use.',
+      'The recording to transcribe, the language spoken in it, and the speech tier to use.',
   }),
 }).pipe(
   Schema.annotate({

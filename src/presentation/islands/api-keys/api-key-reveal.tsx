@@ -27,7 +27,10 @@
  */
 
 import { useCallback, useState } from 'react'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   computeFieldDescriptionClasses,
   computeFieldLabelClasses,
@@ -138,7 +141,7 @@ export function ApiKeyReveal({ value, onDismiss }: ApiKeyRevealProps): ReactElem
       <div className="flex justify-end">
         <button
           type="button"
-          data-slot="button"
+          {...buttonSlotAttributes('sm')}
           onClick={onDismiss}
           className={computeButtonDefaultClasses({ size: 'sm' })}
         >

@@ -65,7 +65,7 @@ export const entry = defineLibraryEntry({
         {
           type: 'text',
           element: 'h1',
-          props: { className: 'text-2xl font-semibold tracking-tight text-foreground' },
+          props: { className: 'text-xl font-semibold tracking-tight text-foreground md:text-2xl' },
           content: `Edit $record.${p('titleField')}`,
         },
         {

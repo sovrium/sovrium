@@ -21,6 +21,15 @@
  * `sovrium.<key>`.
  */
 export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // ---- A grid whose table the reader may not take out in bulk (`permissions.export`) ----
+  'dataProtection.copyOff': {
+    en: 'Copying is turned off for this table.',
+    fr: 'La copie est désactivée pour cette table.',
+  },
+  'dataProtection.printOff': {
+    en: 'Printing is turned off for this table.',
+    fr: 'L’impression est désactivée pour cette table.',
+  },
   // ---- The record pickers (grid, form, standalone) and the user picker ----
   'picker.searching': { en: 'Searching…', fr: 'Recherche…' },
   'picker.noMatchingRecords': {
@@ -55,6 +64,8 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     fr: 'Les mises à jour en direct sont interrompues — reconnexion en cours. Cette vue peut ne pas afficher les dernières modifications.',
   },
   'datatable.fillHandle': { en: 'Drag to fill', fr: 'Faire glisser pour remplir' },
+  /** The hidden word on a row its reader has not read, on a table that tracks reading. */
+  'datatable.unread': { en: 'Unread', fr: 'Non lu' },
   /** `{reason}` is one refusal, as `datatable.takesNumber` words it. */
   'datatable.fillRefused': {
     en: '{reason} — that column was left unchanged.',
@@ -80,21 +91,6 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'This field declares no options to choose from',
     fr: 'Ce champ ne propose aucune option',
   },
-  /** `{fields}` names the overwritten field(s); `{writer}` who wrote over them. */
-  'datatable.conflict': {
-    en: 'Your pending change to field {fields} was overwritten by {writer}. The latest server value is now shown.',
-    fr: 'Votre modification en attente du champ {fields} a été écrasée par {writer}. La dernière valeur du serveur est maintenant affichée.',
-  },
-  'datatable.conflictFields': {
-    en: 'Your pending change to fields {fields} was overwritten by {writer}. The latest server value is now shown.',
-    fr: 'Votre modification en attente des champs {fields} a été écrasée par {writer}. La dernière valeur du serveur est maintenant affichée.',
-  },
-  'datatable.anotherUser': { en: 'another user', fr: 'un autre utilisateur' },
-  'datatable.dismissConflict': {
-    en: 'Dismiss conflict notification',
-    fr: 'Fermer la notification de conflit',
-  },
-
   // ---- A hosted form's server refusals, by the refusal's `error` slug ----
   'forms.limitReached': {
     en: 'This form has reached its submission limit',
@@ -104,15 +100,32 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'This form is no longer accepting submissions',
     fr: 'Ce formulaire n’accepte plus de réponses.',
   },
-  'forms.notYetOpen': {
-    en: 'This form is not accepting submissions yet',
-    fr: 'Ce formulaire n’accepte pas encore de réponses.',
-  },
   'forms.rateLimited': {
     en: 'Too many submissions — try again shortly',
     fr: 'Trop d’envois. Réessayez dans quelques instants.',
   },
   'forms.rejected': { en: 'This submission was rejected', fr: 'Cet envoi a été refusé.' },
+
+  // ---- A hosted form's refusals of a ranking and a grid, its one-question
+  // progress bar, its save-for-later refusal; an enrolment page's reason ----
+  /** Above an enrolment form, for an account the app requires to enrol; `{app}` is its name. */
+  'twoFactor.requiredNotice': {
+    en: '{app} requires two-step verification for your account. Turn it on to continue.',
+    fr: '{app} exige la vérification en deux étapes pour votre compte. Activez-la pour continuer.',
+  },
+  /** A required ranking left as it is, and a required grid with a statement unanswered. */
+  'form.rankingUnset': {
+    en: 'Put these in your order, or tick Keep this order.',
+    fr: 'Classez ces choix dans votre ordre, ou cochez Garder cet ordre.',
+  },
+  'form.matrixUnanswered': { en: 'Answer every row.', fr: 'Répondez à chaque ligne.' },
+  /** A one-question form's progress bar: its name, and its value in words. */
+  'form.progress': { en: 'Progress', fr: 'Progression' },
+  'form.questionOf': { en: 'Question {current} of {total}', fr: 'Question {current} sur {total}' },
+  'form.saveForLaterEmailRequired': {
+    en: 'Enter your email address.',
+    fr: 'Saisissez votre adresse e-mail.',
+  },
 
   // ---- The account forms: second step, a new key, a mailed link ----
   'auth.trustDevice': { en: 'Trust this device', fr: 'Faire confiance à cet appareil' },
@@ -122,6 +135,16 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'Check your email — a reset link has been sent',
     fr: 'Vérifiez vos e-mails — un lien de réinitialisation vous a été envoyé',
   },
+  // A sign-up answered without a session: the same words for every address.
+  'auth.checkEmail': {
+    en: 'Check your email. We sent you a link to finish creating your account.',
+    fr: 'Consultez vos e-mails : un lien pour terminer la création de votre compte vous a été envoyé.',
+  },
+  // Under the address of a claimed domain's sign-up, which asks her no password: `{domain}` is it.
+  'auth.claimedDomainHint': {
+    en: 'Addresses at {domain} choose their password from the link we email them.',
+    fr: 'Les adresses {domain} choisissent leur mot de passe depuis le lien reçu par e-mail.',
+  },
   'auth.magicLinkSent': {
     en: 'Check your email — a sign-in link has been sent',
     fr: 'Vérifiez vos e-mails — un lien de connexion vous a été envoyé',
@@ -130,6 +153,11 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   'auth.sessionEnded': {
     en: 'Your session ended — sign in to continue.',
     fr: 'Votre session a pris fin — connectez-vous pour continuer.',
+  },
+  // A magic-link sign-in page a refused link (expired, already used) came back to.
+  'auth.linkExpired': {
+    en: 'This sign-in link has expired or was already used. Ask for a new one below.',
+    fr: 'Ce lien de connexion a expiré ou a déjà servi. Demandez-en un nouveau ci-dessous.',
   },
   'apiKeys.copyOnce': {
     en: 'Copy this key now — it will not be shown again.',

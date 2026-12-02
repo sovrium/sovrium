@@ -173,7 +173,11 @@ export const SYSTEM_INTERNAL_TABLES: ReadonlyArray<InternalTableEntry> = [
   {
     schema: 'system',
     name: 'automation_runs',
-    denylistFields: [],
+    // The values an in-process start handed a run, kept while it may go on so
+    // it can resume: the trigger data shows them masked, the list never.
+    // The mutation id a run keeps, with the session that sent it, to mark its later
+    // change events: a correlation token the runs never show.
+    denylistFields: ['handedValues', 'writeMark'],
     description: 'Per-execution automation history: status, duration, error messages.',
   },
   {
@@ -251,9 +255,9 @@ export const SYSTEM_INTERNAL_TABLES: ReadonlyArray<InternalTableEntry> = [
   {
     schema: 'system',
     name: 'file_storage_bytea',
-    denylistFields: ['data'],
+    denylistFields: ['content'],
     description:
-      'PostgreSQL bytea fallback for file content. The raw bytes column is denylisted (too large for a tool response and not useful to AI).',
+      'PostgreSQL bytea fallback for file content. The `content` column holding the file bytes is withheld (too large for a tool response and not useful to AI).',
   },
   {
     schema: 'system',
@@ -301,9 +305,9 @@ export const SYSTEM_INTERNAL_TABLES: ReadonlyArray<InternalTableEntry> = [
   {
     schema: 'system',
     name: 'ai_messages',
-    denylistFields: ['embeddings'],
+    denylistFields: [],
     description:
-      'Individual AI conversation messages (role, content). The embedding vector column is denylisted: large and not useful for AI clients.',
+      'Individual AI conversation messages (role, content). Nothing is withheld: vectors live in `ai_embeddings`, and `parts` holds references only, never file text.',
   },
   {
     schema: 'system',

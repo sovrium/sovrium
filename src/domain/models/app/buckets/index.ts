@@ -13,4 +13,9 @@ export {
   type BucketName,
   type Buckets,
 } from './bucket'
-export { BucketPermissionsSchema, type BucketPermissions } from './permissions'
+export {
+  BucketFileRulesSchema,
+  BucketPermissionsSchema,
+  type BucketFileRules,
+  type BucketPermissions,
+} from './permissions'

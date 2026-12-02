@@ -2,8 +2,9 @@ name: Manual template repos publish (bootstrap & backfill)
 
 # Manually-triggered companion to release.yml's publish-templates job.
 # Use cases:
-#   - the supervised first run that CREATES the 18 sovrium/<slug> template
-#     repos (check "create missing repositories"),
+#   - a supervised run that CREATES missing template repos — sovrium/<slug>-alternative
+#     for each tool alternative, sovrium/hello-world-template for the starter
+#     (check "create missing repositories"; release.yml's job passes --create too),
 #   - re-publishing a release whose automatic publish failed,
 #   - repairing a single template repo (set "only").
 #

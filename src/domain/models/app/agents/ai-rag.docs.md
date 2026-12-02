@@ -2,30 +2,7 @@
 
 > Grounding answers in your own records and documents: what gets embedded, where the vectors live on each dialect, and why each agent's corpus is isolated.
 
-Retrieval-augmented generation lets agents and chat answer from **your application's actual data** rather than from a model's training set. Before generating a response the runtime retrieves the most relevant content from a vector-indexed knowledge base and injects it into context.
-
-It is **native** once a provider is configured: the embedding infrastructure is provisioned automatically, with nothing to declare for storage. The schema says _what_ to embed; the operator tunes _how_.
-
-## No external vector database, on either dialect
-
-| Dialect    | Storage                                         | Similarity                            |
-| ---------- | ----------------------------------------------- | ------------------------------------- |
-| PostgreSQL | A vector column, through the pgvector extension | Cosine distance computed in SQL       |
-| SQLite     | A packed 32-bit float blob                      | Cosine similarity computed in the app |
-
-The response envelope and each result's shape are identical across dialects, so a caller never branches on the storage engine, and moving from one to the other changes nothing above the repository.
-
-**One source kind needs PostgreSQL.** Document knowledge is embedded and retrieved on both dialects, so the frugal default (SQLite and a local model) gives a working RAG agent. **Table** knowledge does not: on SQLite the initial sync and the change listener that keeps it current are both skipped, and an agent retrieves nothing from its `knowledge.tables`. The skip is logged rather than raised, so such an agent answers as though the table were empty instead of failing. Point `DATABASE_URL` at PostgreSQL where you need table sources.
-
-## What gets embedded
-
-<!-- sovrium:options AgentKnowledgeSchema -->
-
-Both source kinds are optional and combine freely.
-
-### From a table
-
-Embed named fields from a table, optionally narrowed by a filter. Only text-bearing fields are worth embedding.
+`knowledge` lets an agent answer from your records and documents. Sovrium embeds them in your own database and hands the closest passages to the model on each turn.
 
 ```yaml
 agents:
@@ -38,9 +15,21 @@ agents:
         - { table: docs, fields: [content], filter: { status: published } }
 ```
 
-On PostgreSQL, a change to a source record updates its embedding automatically. That is what keeps a retrieval corpus from quietly becoming a snapshot of the day it was built. Both the initial sync and that listener are PostgreSQL-only, so on SQLite this block embeds nothing at all.
+<!-- sovrium:options AgentKnowledgeSchema -->
 
-### From documents
+## Storage
+
+Vectors live in your database: a pgvector column on PostgreSQL, a blob on SQLite. No external vector database is needed. Each agent's knowledge is its own; one agent never retrieves another's.
+
+**Table knowledge needs PostgreSQL.** On PostgreSQL, a change to a record updates its embedding. Documents work on both.
+
+:::details When an agent retrieves nothing from its tables
+
+- On SQLite, `knowledge.tables` embeds nothing. The skip is logged, and the agent answers as if the tables were empty. Point `DATABASE_URL` at PostgreSQL.
+
+:::
+
+## Documents
 
 ```yaml
 knowledge:
@@ -48,7 +37,7 @@ knowledge:
     - { path: /knowledge/product-manual.pdf, label: Product Manual }
 ```
 
-A document placed in the knowledge directory is discovered, parsed, chunked, embedded and stored without further declaration.
+Files in the knowledge directory (`AI_KNOWLEDGE_DIR`, default `./knowledge`) are found, chunked and embedded on their own.
 
 | Format     | Extension | Notes                                      |
 | ---------- | --------- | ------------------------------------------ |
@@ -56,15 +45,9 @@ A document placed in the knowledge directory is discovered, parsed, chunked, emb
 | Markdown   | `.md`     | Formatting stripped, structure kept        |
 | Plain text | `.txt`    | Ingested directly                          |
 
-## Each agent's corpus is its own
-
-A knowledge base is keyed by agent name, and one agent never retrieves another's embeddings. That isolation is what lets a support agent and a sales agent embed entirely different corpora without cross-contamination, and it is enforced by the store rather than by the prompt.
-
-Chat can additionally reach knowledge scoped to the requesting user's permissions.
-
 ## Answers that cite their sources
 
-An agent that declares knowledge searches it on every chat turn. Each passage it finds is handed to the model under a number, `[1]`, `[2]` and so on, and the model is asked to mark what it uses with those numbers. The reply then carries `citations`: one per number the answer contains, in the order it first uses them, each with the passage's `source`, `label` and `excerpt`.
+An agent with knowledge searches it on every chat turn and numbers the passages it hands the model. The reply carries `citations` for each number the answer uses.
 
 ```json
 {
@@ -80,21 +63,17 @@ An agent that declares knowledge searches it on every chat turn. Each passage it
 }
 ```
 
-A passage the answer does not mark is not cited, and a number that matches no passage the model was given is dropped. An answer that marks nothing carries no `citations`.
+A document's `source` is its `path`, its `label` the declared label or the path. A table passage names its row as `table:<name>:<recordId>`.
 
-The `source` of a document is its declared `path` and its label the declared `label`, falling back to the path. A passage from a table names its row as `table:<name>:<recordId>`. Those passages pass the same read check a search does: the model is never handed a row, or a field, the user could not read through the records API.
+:::details Which passages a turn searches and cites
 
-Which passages are searched:
+- The agent's table knowledge, plus the documents in `knowledge.documents`, or, if it lists none and `memory.knowledge.enabled` is set, the documents under `memory.knowledge.sources`.
+- At most `AI_RAG_MAX_RESULTS` passages. `AI_RAG_SIMILARITY` applies only with `memory.knowledge` enabled.
+- A number matching no passage is dropped. An answer citing nothing has no `citations`.
 
-- the agent's own table knowledge;
-- the documents it lists in `knowledge.documents`, when it lists any;
-- otherwise, with `memory.knowledge.enabled`, the documents under its `memory.knowledge.sources`.
-
-A turn retrieves at most `memory.knowledge.retrievalLimit` passages, else `AI_RAG_MAX_RESULTS`. With `memory.knowledge` enabled, a passage must reach its `similarityThreshold`. Without it, the closest passages are handed over whatever their score, and the model cites only what it uses.
+:::
 
 ## Tuning
-
-Chunking, embedding and retrieval are operator settings.
 
 | Variable                  | Controls                              | Default                |
 | ------------------------- | ------------------------------------- | ---------------------- |
@@ -106,7 +85,7 @@ Chunking, embedding and retrieval are operator settings.
 | `AI_RAG_SIMILARITY`       | The minimum score a result must reach | `0.5`                  |
 | `AI_RAG_MAX_RESULTS`      | The maximum chunks returned per query | `5`                    |
 
-Overlap exists so a sentence split across a chunk boundary is still retrievable from either side. Raising the chunk size without raising the overlap is the usual cause of an answer that misses something obviously present in the source.
+Raise the overlap when you raise the chunk size, or a sentence split across two chunks may be missed.
 
 ## Rebuilding and searching
 
@@ -115,14 +94,19 @@ Overlap exists so a sentence split across a chunk boundary is still retrievable 
 | `POST /api/ai/rag/rebuild` | Re-embeds the configured sources and persists the vectors; admin-equivalent roles only, and `404` on an app without `auth`           |
 | `POST /api/ai/rag/search`  | Embeds a query, searches, filters by threshold, and returns ranked results; `429` past the caller's AI budget (`AI_CHAT_RATE_LIMIT`) |
 
-Both behave identically on either dialect: the same authorization, the same response shape.
+From the shell, `sovrium reindex` rebuilds without an account or a running server (see **Rebuilding the AI Knowledge Index**). On PostgreSQL every boot re-embeds table knowledge; searches may return fewer table results while it runs.
 
-To rebuild from the shell instead, run `sovrium reindex`. It re-embeds the knowledge documents on either dialect and the knowledge tables on PostgreSQL, needs no account, and so also works on an app without `auth`, where the endpoint above answers `404`. On SQLite it is the only way to rebuild without a running server, since a boot there re-embeds documents but not tables. See **Rebuilding the AI Knowledge Index**.
+## Who sees a passage
 
-On an app with `auth`, a search needs a signed-in user, and it returns only what the records API would show her. A result drawn from a table comes back only when she may read that row: the table's read permission (her role, her groups and, on a table with row-level rules, the roles her assignments give her), then the table's row-level read rule. This holds whichever agent's knowledge base is searched, even one whose agent reads under a wider role. A record moved to the trash leaves the index and is never returned; restoring it embeds it again. A knowledge document is not tied to a table, so it is read through the agents that use it: a passage from a document comes back only when she may trigger (`permissions.trigger`) at least one agent that retrieves that document, either because it lists it in `knowledge.documents` or, listing none, because its `memory.knowledge` covers it. With a handbook agent open to every member and a payroll agent open to admins only, a member finds the handbook and never the payroll policy; an admin finds both. A document no agent retrieves is returned to no one. `GET /api/ai/rag/status` follows the same rule, listing only the documents she could be served.
+A search returns only what the records API would show the caller. A table passage needs her to read its row and every field it holds. A document passage needs her to be allowed to call an agent that uses that document. `GET /api/ai/rag/status` follows the same rule.
 
-A result also comes back only when she may read every field whose value it holds. A chunk's text is fixed when the record is embedded and cannot be masked afterwards, so the embedding is split instead: the fields an agent lists in `knowledge.tables[].fields` are grouped by who may read them (a field with no read permission of its own takes the table's, and the built-in default field rules count too), each group is embedded as its own chunks, and every chunk records the names of its fields. With `cost_center` readable by admins only, a member searching finds an invoice by its title, and never the chunk that holds its cost centre; an admin finds both. The check runs against the config the app is running, so narrowing a field's read permission takes effect from the next search, before anything is re-embedded. A chunk that records no field names, or names a field the table no longer declares, is never returned to anyone. A record whose listed fields carry two different read permissions costs two sets of chunks, and its title and its notes no longer share one vector.
+:::details How search results are narrowed
 
-### On the first boot after upgrading
+- On an app with `auth`, a search needs a session. The check applies even when searching the knowledge of an agent with a wider role.
+- Row checks: the table's read permission (role, groups, assignment roles), then its row-level read rule. A trashed record leaves the index; restoring it embeds it again.
+- Field checks: listed fields are embedded in separate chunks per read permission. A member searching invoices finds the title, never the admin-only `cost_center`. A changed field permission applies from the next search.
+- A chunk naming no fields, or a field the table no longer has, is returned to no one, so chunks from older versions are never served.
+- A document no agent retrieves is returned to no one.
+- A visitor signed in to nothing reaches knowledge only through an agent whose trigger is `all`: tables with `read: all`, fields she may read, rows her row rules admit.
 
-On PostgreSQL every boot already rebuilds each agent's table knowledge: it clears the agent's chunks and re-embeds them, agent by agent, through the configured provider, once the server is listening. The first boot after an upgrade does the same, with the extra chunks a split adds. While that runs, a search answers from what has been re-embedded so far, so it may return fewer table results for a moment. It never returns a chunk embedded by an earlier version: those record no field names, so they are not served even before the rebuild replaces them. To re-embed on demand, `POST /api/ai/rag/rebuild` remains available to an administrator, and `sovrium reindex` to whoever runs the binary beside the database.
+:::

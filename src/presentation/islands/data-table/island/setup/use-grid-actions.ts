@@ -7,9 +7,7 @@
 
 import { useCallback } from 'react'
 import { executeBulkAction } from '../bulk-action-execute'
-import type { SetupContext } from './setup-params'
 import type { GridInstance } from './use-grid-table'
-import type { RefreshWiring } from './use-refresh-wiring'
 import type { DataTableBulkAction } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 export type GridActions = ReturnType<typeof useGridActions>
@@ -21,20 +19,17 @@ const isDeleteAction = (action: DataTableBulkAction): boolean =>
   (action.action as { readonly operation?: string }).operation === 'delete'
 
 /** The handler the bulk bar invokes. */
-export function useGridActions(ctx: SetupContext, grid: GridInstance, refresh: RefreshWiring) {
+export function useGridActions(grid: GridInstance, strings?: Readonly<Record<string, string>>) {
   const { table } = grid
-  const { queryClient } = ctx
-  const { queryKey } = refresh
-  const strings = ctx.params.uiStrings
   const onBulkExecute = useCallback(
     (action: DataTableBulkAction) => {
-      void executeBulkAction(table, action, { queryClient, queryKey, strings }).then((done) => {
+      void executeBulkAction(table, action, strings).then((done) => {
         // Deleted rows are gone: a selection still naming them would count
         // rows that no longer exist and offer actions on nothing.
         if (done && isDeleteAction(action)) table.resetRowSelection()
       })
     },
-    [table, queryClient, queryKey, strings]
+    [table, strings]
   )
 
   return { onBulkExecute }

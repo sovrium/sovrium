@@ -31,21 +31,15 @@ import {
   resolveInterpreterStringOverrides,
   resolveTranslationPattern,
 } from '@/domain/models/app/languages/translation-resolver'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
 import {
-  computeCommentComposerFieldClasses,
   computeCommentEmptyClasses,
-  computeCommentFormClasses,
   computeCommentThreadClasses,
   computeCommentTitleClasses,
 } from '@/presentation/design/comments-default-classes'
 import { InlineScript } from '@/presentation/design/inline-script'
-import { computeInputDefaultClasses } from '@/presentation/design/input-default-classes'
-import {
-  guestFormLabelsOf,
-  guestFormRefusalAttributes,
-  type GuestFormLabels,
-} from './guest-comment-labels'
+import { stampedCanComment } from '@/presentation/render/resolve/comment-reader-render-gate'
+import { GuestCommentFormSkeleton } from './guest-comment-form'
+import { guestFormLabelsOf, type GuestFormLabels } from './guest-comment-labels'
 import { GUEST_COMMENT_FORM_RUNTIME } from './guest-comment-runtime'
 import {
   buildCommentCountIslandProps,
@@ -59,140 +53,6 @@ import {
 } from './social-components-helpers'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ReactElement } from 'react'
-
-/**
- * Stable react-perf-friendly off-screen style for the PG-02 honeypot input.
- * Hoisted to module scope so SSR re-renders don't allocate a fresh object on
- * every paint (the react-perf `jsx-no-new-object-as-prop` rule fires otherwise).
- */
-const HONEYPOT_STYLE = {
-  position: 'absolute' as const,
-  left: '-9999px',
-  height: 0,
-  width: 0,
-}
-
-// eslint-disable-next-line react-refresh/only-export-components -- server-side component-registry module, not a hot-reload candidate; helper components co-locate with the registry by convention
-function GuestCommentHoneypot(): ReactElement {
-  return (
-    <input
-      // The honeypot input is always rendered but is invisible to humans
-      // (`hidden` attribute + offscreen positioning). Bots that auto-fill
-      // every input give themselves away via this field; the create-pipeline
-      // silently 200s any submission that fills it.
-      type="text"
-      name="honeypot"
-      data-testid="honeypot-field"
-      tabIndex={-1}
-      autoComplete="off"
-      aria-hidden="true"
-      hidden
-      style={HONEYPOT_STYLE}
-    />
-  )
-}
-
-/**
- * A field row in the guest comment form: label ABOVE its control, the shape
- * every other form in the system uses.
- *
- * The three fields here had a hand-rolled chrome of their own — a `rounded`
- * border on `bg-background` at `px-2 py-1` — which is not the field the rest of
- * the product draws: it was 8px shorter, one radius step off, and bordered in
- * `border-input`, a name the token layer registers but no other control spends.
- * They call the field recipe now, so a tenant's own `design.colors` reaches the
- * one form that renders on a PUBLIC page exactly as it reaches every form
- * behind a login.
- *
- * The comment textarea is the one exception, and deliberately: it is the SAME
- * control the hydrated island draws, so it takes
- * `computeCommentComposerFieldClasses()` rather than the generic field recipe.
- * Two independent strings (say `computeInputDefaultClasses() + min-h-[100px]`
- * here and `min-h-[80px]` in the island) would make a 20px jump the moment the
- * page finished loading, from two strings nothing compared.
- */
-const COMMENT_FIELD_ROW = 'grid gap-1'
-
-const COMMENT_FIELD_LABEL = 'text-sm font-medium'
-
-/**
- * Render the guest comment form skeleton (PG-02 guest-comments). Shown in SSR
- * when the table's `comments.guestComments === true`. The form posts to the
- * existing comments API; the comment-thread hydration island layers on top
- * for the authenticated variant.
- *
- * The honeypot input is always emitted (zero-config safety) when guest
- * comments are enabled — matches the [internal ref] anti-spam floor and the
- * PG-02 locked decision.
- *
- * The comment is sent as JSON by the inline runtime, never by the form
- * itself: the form is drawn `method="post"` with its submit disabled (which
- * blocks Enter too), and the runtime enables the submit when it wires the
- * form. Otherwise a press before that script ran would fall back to the
- * browser default — a GET to the page carrying the guest's name, email and
- * comment.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- server-side component-registry module, not a hot-reload candidate; helper components co-locate with the registry by convention
-function GuestCommentFormSkeleton({
-  placeholder,
-  labels,
-  guestEmailRequired,
-  honeypotEnabled,
-}: {
-  readonly placeholder: string
-  readonly labels: GuestFormLabels
-  readonly guestEmailRequired: boolean
-  readonly honeypotEnabled: boolean
-}): ReactElement {
-  return (
-    <form
-      data-comments-form="guest"
-      data-comments-guest-email-required={String(guestEmailRequired)}
-      {...guestFormRefusalAttributes(labels)}
-      className={`comments-form ${computeCommentFormClasses()}`}
-      method="post"
-      noValidate
-    >
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.name}</span>
-        <input
-          type="text"
-          name="guestName"
-          required
-          maxLength={100}
-          className={computeInputDefaultClasses()}
-        />
-      </label>
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.email}</span>
-        <input
-          type="email"
-          name="guestEmail"
-          required={guestEmailRequired}
-          className={computeInputDefaultClasses()}
-        />
-      </label>
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.comment}</span>
-        <textarea
-          name="content"
-          required
-          maxLength={10_000}
-          placeholder={placeholder}
-          className={computeCommentComposerFieldClasses()}
-        />
-      </label>
-      {honeypotEnabled && <GuestCommentHoneypot />}
-      <button
-        type="submit"
-        disabled
-        className={`${computeButtonDefaultClasses()} justify-self-start`}
-      >
-        {labels.submit}
-      </button>
-    </form>
-  )
-}
 
 /**
  * The top of the server-drawn thread: its title, when it has one (the mounted
@@ -268,6 +128,8 @@ function renderCommentsSection(input: {
       data-comments-pagination-style={f.paginationStyle}
       data-comments-table={f.table}
       data-comments-record-id={f.recordId}
+      data-follow-table={f.table}
+      data-follow-record={f.recordId}
       data-comments-guest={String(cfg.guestComments)}
       data-comments-threading={String(cfg.threading)}
       data-comments-session-name={sessionName}
@@ -315,6 +177,12 @@ function renderCommentsSection(input: {
  * keeps its own island, its own
  * `data-component="comment-count"` marker and its own resolver.
  */
+/** The write right the page pass stamped on the component, when it stamped one. */
+const canCommentOf = (rawProps: unknown): { readonly canComment?: boolean } => {
+  const canComment = stampedCanComment(rawProps as Readonly<Record<string, unknown>> | undefined)
+  return canComment === undefined ? {} : { canComment }
+}
+
 export const commentsComponent: ComponentRenderer = (context) => {
   const { component, rawProps, elementProps, tables, session, currentLang, languages } = context
   const display = pickString(
@@ -339,6 +207,7 @@ export const commentsComponent: ComponentRenderer = (context) => {
             elementProps,
             session,
             threading: cfg.threading,
+            ...canCommentOf(rawProps),
             uiStrings: resolveInterpreterStringOverrides(
               ['comments.', 'form.saving', 'form.deleting'],
               currentLang,

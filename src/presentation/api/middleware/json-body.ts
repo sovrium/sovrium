@@ -26,7 +26,7 @@
 
 import { matchedRoutes } from 'hono/route'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import type { Context, Next } from 'hono'
+import type { Context, Hono, Next } from 'hono'
 
 /** The handlers registered as taking an HTML form post. */
 const formBodyHandlers = new WeakSet<object>()
@@ -65,14 +65,16 @@ export const routeAcceptsFormBody = (c: Context): boolean =>
   matchedRoutes(c).some((route) => formBodyHandlers.has(route.handler))
 
 /**
- * The middleware body of {@link refuseNonJsonBody}, hoisted so one function
- * serves every mount.
+ * The `415` a request whose body is not labelled JSON is answered, unless the
+ * route declared an HTML form post and the body is one; `undefined` when the
+ * request may go on. A route that must refuse other things first (the embed
+ * turn's 404s) calls it at its own place in its order.
  */
-async function refuseNonJsonBodyHandler(c: Context, next: Next) {
-  if (!carriesBody(c)) return next()
+export const nonJsonBodyRefusal = (c: Context): Response | undefined => {
+  if (!carriesBody(c)) return undefined
   const mediaType = mediaTypeOf(c.req.header('content-type'))
-  if (isJsonMediaType(mediaType)) return next()
-  if (FORM_MEDIA_TYPES.has(mediaType) && routeAcceptsFormBody(c)) return next()
+  if (isJsonMediaType(mediaType)) return undefined
+  if (FORM_MEDIA_TYPES.has(mediaType) && routeAcceptsFormBody(c)) return undefined
   return c.json(
     {
       success: false,
@@ -84,9 +86,35 @@ async function refuseNonJsonBodyHandler(c: Context, next: Next) {
 }
 
 /**
+ * The middleware body of {@link refuseNonJsonBody}, hoisted so one function
+ * serves every mount.
+ */
+async function refuseNonJsonBodyHandler(c: Context, next: Next) {
+  return nonJsonBodyRefusal(c) ?? next()
+}
+
+/**
  * Refuse, with 415, a request body that is not labelled JSON — unless the route
  * declared an HTML form post and the body is one.
  */
 export function refuseNonJsonBody() {
   return refuseNonJsonBodyHandler
 }
+
+/** An embedded agent's visitor turn, which refuses a body that is not JSON after its own 404s. */
+const EMBED_TURN_PATH = /^\/api\/agents\/[^/]+\/embed\/chat$/
+
+/**
+ * Mount {@link refuseNonJsonBody} on every AI and agent route: `/api/ai/*`
+ * and `/api/agents/*`. A browser on another site can then reach none of them
+ * with a body sent without a preflight. The routes that take a file
+ * (dictation, a chat attachment) declare it with {@link acceptsFormBody}; the
+ * embed turn runs the same check itself, after the refusals that answer an
+ * agent that is not embedded, so its order is its own.
+ */
+export const refuseNonJsonAiBodies = <H extends Hono>(hono: H): H =>
+  hono
+    .use('/api/ai/*', refuseNonJsonBodyHandler)
+    .use('/api/agents/*', async (c, next) =>
+      EMBED_TURN_PATH.test(c.req.path) ? next() : refuseNonJsonBodyHandler(c, next)
+    ) as H

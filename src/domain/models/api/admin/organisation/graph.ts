@@ -121,7 +121,11 @@ import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { withDefault } from '@/domain/models/api/schema-defaults'
-import { organisationFindingSchema, organisationFindingsBySeveritySchema } from './findings'
+import {
+  organisationAcceptedFindingSchema,
+  organisationFindingSchema,
+  organisationFindingsBySeveritySchema,
+} from './findings'
 
 /**
  * A stable identifier for a node, an edge or a finding.
@@ -257,9 +261,15 @@ export const organisationNodeSchema = Schema.Struct({
   kind: organisationNodeKindSchema,
   label: Schema.String.annotate({
     description:
-      'The display name of the thing: a table name, a role name, a person’s display name (S4: a NAME, never a field value, a token or a variable’s value). Never empty: a node the operator cannot name is a node they cannot act on.',
+      'The display name of the thing, as the app’s readers know it: a table’s `labelPlural`, else its `label`, else its name; a role’s or a team’s declared `label`, else the console’s word for a built-in role in the operator’s console language, else the name made readable (`sales-rep` → `Sales rep`); a page’s title without the app’s name, else the page name; a person’s display name (S4: a NAME, never a field value, a token or a variable’s value). The config name stays in `id`. Never empty: a node the operator cannot name is a node they cannot act on.',
   }).pipe(Schema.check(Schema.isMinLength(1))),
   family: optionalField(organisationNodeFamilySchema),
+  familyLabel: optionalField(
+    Schema.String.annotate({
+      description:
+        'The resource family as the operator’s console language names it (`Tables`, `Formulaires`), for a heading over the family’s rows. Present exactly where `family` is; absent on every other kind.',
+    }).pipe(Schema.check(Schema.isMinLength(1)))
+  ),
   level: optionalField(
     Schema.Int.annotate({
       description:
@@ -602,10 +612,11 @@ export const adminOrganisationGraphQuerySchema = Schema.Struct({
  *    before every finite count
  *  - `severity` is `critical` exactly when `blastRadius` is `"unbounded"`
  *  - `findingsCount` equals `findings.length`, and `findingsBySeverity` counts
- *    each severity and sums to it
+ *    each severity and sums to it; neither counts `acceptedFindings`
  *  - on an unfiltered read every `findings[].nodes` entry resolves to a
  *    `nodes[].id`
  *  - `family` is present on exactly the resource kinds
+ *  - `familyLabel` is present on exactly the nodes carrying `family`
  *  - `holds` / `reaches` / `writes` / `duplicateRoutes` are present on exactly
  *    the principal kinds, and agree with the edges in the same body
  *  - `ops` is present on exactly the `grant` edges
@@ -640,13 +651,19 @@ export const adminOrganisationGraphResponseSchema = Schema.Struct({
   }),
   findings: Schema.Array(organisationFindingSchema).annotate({
     description:
-      'What the map found, ordered by `blastRadius` descending with every `"unbounded"` finding above every finite one. Derived per request and never stored (ADR-022: the console is read-only): nothing pages, nothing is acknowledged, nothing persists. Empty when the configuration exposes nothing structural.',
+      'What the map found and is left to review, ordered by `blastRadius` descending with every `"unbounded"` finding above every finite one. A finding an accepted decision of the configuration accepts is listed in `acceptedFindings` instead. Derived per request and never stored (ADR-022: the console is read-only): nothing pages, nothing is dismissed from the console, nothing persists. Empty when the configuration exposes nothing structural, or when every finding is accepted.',
   }),
   findingsCount: Schema.Int.annotate({
     description:
-      'How many findings this read found, equal to `findings.length`. Published so a page can print the count without rendering the list. NOT narrowed by `?node=`, since `findings` is not.',
+      'How many findings are left to review, equal to `findings.length`: accepted findings (`acceptedFindings`) are not counted. Published so a page can print the count without rendering the list. NOT narrowed by `?node=`, since `findings` is not.',
   }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
   findingsBySeverity: organisationFindingsBySeveritySchema,
+  acceptedFindings: optionalField(
+    Schema.Array(organisationAcceptedFindingSchema).annotate({
+      description:
+        'The findings an accepted decision of the configuration accepts (`decisions[].accepts`), each with the decision that accepted it, in the order `findings` would have listed them. They are NOT in `findings`, `findingsCount` or `findingsBySeverity`, which count what is left to review. Empty or absent when no accepted decision names a finding this read raised. NOT narrowed by `?node=`, like `findings`.',
+    })
+  ),
   exceptions: Schema.Array(organisationExceptionSchema)
     .annotate({
       description:
@@ -680,6 +697,9 @@ export type AdminOrganisationGraphEdge = typeof organisationEdgeSchema.Type
 
 /** @public */
 export type AdminOrganisationGraphFinding = typeof organisationFindingSchema.Type
+
+/** @public */
+export type AdminOrganisationGraphAcceptedFinding = typeof organisationAcceptedFindingSchema.Type
 
 /** @public */
 export type AdminOrganisationGraphException = typeof organisationExceptionSchema.Type

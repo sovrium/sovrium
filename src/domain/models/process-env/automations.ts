@@ -138,3 +138,46 @@ export const parseSovriumAutomationRunRetentionDays = (
   }
   return value
 }
+
+/** The variable bounding how long a held run waits to be released. */
+export const SOVRIUM_AUTOMATION_HELD_RUN_DAYS_VAR = 'SOVRIUM_AUTOMATION_HELD_RUN_DAYS'
+
+/** How long a held run waits when the variable is unset, in days. */
+export const DEFAULT_HELD_RUN_DAYS = 7
+
+const MAX_HELD_RUN_DAYS = 90
+
+/** The value when it is a whole number of days from 1 to 90, else `undefined`. */
+const readHeldRunDays = (raw: string): number | undefined => {
+  const value = Number(raw)
+  return /^\d+$/.test(raw) && value >= 1 && value <= MAX_HELD_RUN_DAYS ? value : undefined
+}
+
+/**
+ * Read `SOVRIUM_AUTOMATION_HELD_RUN_DAYS` at boot: how many days a run flood
+ * protection held waits to be released before the hourly sweep discards it.
+ * Unset, empty or whitespace-only is {@link DEFAULT_HELD_RUN_DAYS}.
+ *
+ * @throws Error naming the variable and the value when it is not a whole number
+ *   of days between 1 and 90.
+ */
+export const parseSovriumAutomationHeldRunDays = (
+  env: Readonly<Record<string, string | undefined>>
+): number => {
+  const raw = env[SOVRIUM_AUTOMATION_HELD_RUN_DAYS_VAR]?.trim() ?? ''
+  if (raw === '') return DEFAULT_HELD_RUN_DAYS
+  const value = readHeldRunDays(raw)
+  if (value === undefined) {
+    // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
+    throw new Error(
+      `${SOVRIUM_AUTOMATION_HELD_RUN_DAYS_VAR} must be a whole number of days between 1 and ${String(MAX_HELD_RUN_DAYS)}; "${raw}" is not one.`
+    )
+  }
+  return value
+}
+
+/** The held-run window at run time: the variable, or the default when it is not valid. Never throws. */
+export const resolveAutomationHeldRunDays = (
+  env: Readonly<Record<string, string | undefined>>
+): number =>
+  readHeldRunDays(env[SOVRIUM_AUTOMATION_HELD_RUN_DAYS_VAR]?.trim() ?? '') ?? DEFAULT_HELD_RUN_DAYS

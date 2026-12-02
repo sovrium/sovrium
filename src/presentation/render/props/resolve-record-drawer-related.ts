@@ -18,6 +18,7 @@ import {
   mapComponentChildren,
   rewriteComponent,
 } from '@/presentation/render/resolve/component-rewrite'
+import { rewriteComponentSlots } from '@/presentation/render/resolve/component-slot-walk'
 import { readableFieldsOf } from './caller-table-inputs'
 import { resolveValueCurrency } from './resolve-chart-field-context'
 import {
@@ -120,7 +121,8 @@ export interface RelatedCaller {
 }
 
 /**
- * Stamp {@link RELATED_GUEST_CALLER_KEY} on every drawer declaring `related`:
+ * Stamp {@link RELATED_GUEST_CALLER_KEY} on every drawer declaring `related`,
+ * wherever it sits:
  * the caller mode when there is one, and the key removed otherwise, so an
  * author-written value never reaches the resolver.
  */
@@ -128,15 +130,19 @@ export function markRelatedGuestCaller(
   components: readonly Component[],
   mode: RelatedCallerMode | undefined
 ): readonly Component[] {
+  const markEntry = <E>(entry: E): E =>
+    typeof entry === 'string' ? entry : (mark(entryAsComponent(entry as never)) as E)
   const mark = (component: Component): Component => {
     const record = componentFields(component)
-    const withChildren = Array.isArray(component.children)
-      ? mapComponentChildren(component, (children) =>
-          children.map((child) =>
-            typeof child === 'string' ? child : mark(entryAsComponent(child))
-          )
-        )
+    const ownChildren = Array.isArray(component.children)
+      ? mapComponentChildren(component, (children) => children.map(markEntry))
       : component
+    // A drawer may sit in a slot its parent declares (a card's `footer`) or in a
+    // breakpoint's `children`, and is stamped there as among `children`.
+    const withChildren = rewriteComponentSlots(ownChildren, (entries) => {
+      const marked = entries.map(markEntry)
+      return marked.every((entry, index) => entry === entries[index]) ? entries : marked
+    })
     if (record['type'] !== 'sheet' || !Array.isArray(record['related'])) {
       return withChildren
     }

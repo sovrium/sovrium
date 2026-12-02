@@ -22,10 +22,12 @@ import { Effect } from 'effect'
 import { relayFrom, type RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import { firstMatchingTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { defaultActionHandlers } from '../action-handlers'
+import { heldReadsOf } from './run-refs-hand-over'
 import { cryptoRandomId } from './types'
 import type { TriggerData } from '../resolve-trigger-data'
 import type { ExecutedStep, ResolvedRetryConfig, RunRequirements } from './types'
 import type { App } from '@/domain/models/app'
+import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /**
@@ -42,6 +44,8 @@ export interface DispatchFailureHandlersInput {
   readonly retryConfig: ResolvedRetryConfig | undefined
   readonly startedAt: string
   readonly failedAt: string
+  /** Everything the failed run read: each handler holds its error, and is indexed against it. */
+  readonly reads?: RunReads | undefined
 }
 
 /**
@@ -67,6 +71,7 @@ export interface FailureDispatchRunners {
     readonly handlers: typeof defaultActionHandlers
     readonly userId: string | undefined
     readonly relay?: RunRelay
+    readonly fedReads?: RunReads
   }) => Effect.Effect<unknown, never, RunRequirements>
 }
 
@@ -79,6 +84,8 @@ const matchingFailureHandlers = (
   readonly trigger: Trigger
 }> =>
   (app.automations ?? []).flatMap((handler) => {
+    // A switched-off handler (`enabled: false`) does not run, as no other trigger does.
+    if (handler.enabled === false) return []
     // One handler run per failure: the first failure entry that watches it.
     const trigger = firstMatchingTrigger(
       handler,
@@ -132,6 +139,9 @@ export const dispatchFailureHandlers = (
     const handlers = matchingFailureHandlers(input.app, input.failedAutomationName)
     if (handlers.length === 0) return
     const failureTriggerData = buildFailureTriggerData(input)
+    // Everything the failed run read, its segments before a pause and what its
+    // called runs read included, resolved to refs against the rows holding them.
+    const fedReads = yield* heldReadsOf(input.runId, input.reads ?? { refs: [], calledRuns: [] })
     yield* Effect.forEach(
       handlers,
       ({ handler, trigger }) =>
@@ -152,6 +162,8 @@ export const dispatchFailureHandlers = (
             // The handler records which run fed it: what it was handed (the
             // error above all) is judged by everything the failed run had read.
             relay: relayFrom(input.runId, input.steps.length),
+            // Indexed against everything the failed run read, whatever history it keeps.
+            fedReads,
           })
         }),
       { concurrency: 1 }

@@ -62,8 +62,11 @@ const projectPath = (archivePath: string): string =>
   archivePath.startsWith('project/') ? archivePath.slice('project/'.length) : archivePath
 
 /** Two entries naming the same project path (`project/public/a` and `public/a`). */
-const duplicates = (paths: readonly string[]): readonly string[] =>
-  paths.filter((path, index) => paths.indexOf(path) !== index)
+const duplicates = (paths: readonly string[]): readonly string[] => {
+  // Each path's first index, built from the end so the first one is kept: one pass, not one per path.
+  const firstIndex = new Map(paths.map((path, index) => [path, index] as const).toReversed())
+  return paths.filter((path, index) => firstIndex.get(path) !== index)
+}
 
 /** Plan every bundled file, refusing one that would collide with another or with a generated file. */
 export const planProjectFiles = (bundle: OpenedBundle): Step<readonly PlannedFile[]> => {
@@ -81,7 +84,7 @@ export const planProjectFiles = (bundle: OpenedBundle): Step<readonly PlannedFil
     ...duplicates(paths).map((path) => `  ${path} is carried twice`),
     ...caseCollisions(paths).map(
       ([first, second]) =>
-        `  ${first} and ${second} would land on the same file on a case-insensitive disk`
+        `  ${first} and ${second} are one file on a disk that ignores letter case or accents`
     ),
   ]
   return clashes.length === 0

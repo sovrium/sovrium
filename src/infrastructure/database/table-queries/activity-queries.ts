@@ -5,18 +5,22 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { eq } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   ActivityDatabaseError,
   ActivityNotFoundError,
   type ActivityLogWithUser,
 } from '@/application/ports/repositories/analytics/activity-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
   authUsersTable,
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
+import {
+  activityLogs as activityLogsPg,
+  SHARE_ACTIONS,
+} from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -37,14 +41,15 @@ const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
  * @param activityId - Activity log ID (UUID string)
  * @returns Effect program that resolves to activity with user metadata or fails with error
  */
+/** A record's share entries are no change of it: no activity read names them. */
+const notAShareEntry = notInArray(sql`${activityLogs.action}`, [...SHARE_ACTIONS])
+
 export const getActivityById = (
   db: PortableDb,
   activityId: string
 ): Effect.Effect<ActivityLogWithUser, ActivityNotFoundError | ActivityDatabaseError> =>
   Effect.gen(function* () {
-    // Resolve the dialect-correct auth users table per call — the user table
-    // lives at `auth.user` on Postgres and `auth_user` on SQLite. Capturing it
-    // locally keeps the leftJoin and the projection columns aligned.
+    // The dialect-correct users table, resolved per call (`auth.user` or `auth_user`).
     const users = authUsersTable()
 
     const result = yield* Effect.tryPromise({
@@ -64,7 +69,7 @@ export const getActivityById = (
           })
           .from(activityLogs)
           .leftJoin(users, eq(activityLogs.userId, users.id))
-          .where(eq(activityLogs.id, activityId))
+          .where(and(eq(activityLogs.id, activityId), notAShareEntry))
           .limit(1),
       catch: (error) => new ActivityDatabaseError(error),
     })
@@ -89,7 +94,7 @@ export const getActivityById = (
       user: {
         id: row.userIdJoined ?? '',
         name: row.userName ?? '',
-        email: row.userEmail ?? '',
+        email: readableAddress(row.userEmail) ?? '',
       },
     }
 

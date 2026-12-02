@@ -33,7 +33,8 @@
  * per admitted row — to the trash, never a hard `DELETE`. So a record the
  * assistant writes carries what the same write through the records API
  * carries: its validation and authorship stamps, its activity entry, the
- * table's record automations and its webhooks, one event per row.
+ * table's record automations and its webhooks, one event per row. A create and
+ * an update are held to the records API's file reference check, for her, first.
  */
 
 import { Effect } from 'effect'
@@ -46,6 +47,7 @@ import {
   authorizeCallerWrites,
   type CallerWriteRequest,
 } from '@/application/use-cases/tables/permissions/caller-write-authority'
+import { readScopeOf } from '@/application/use-cases/tables/permissions/reader-row-scope'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import {
   createRecordWithSideEffects,
@@ -58,7 +60,8 @@ import {
 } from '@/domain/errors/business-rule-violation-error'
 import { logError } from '@/infrastructure/logging/logger'
 import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
-import { readScopeOf, resolveChatRowScope } from './chat-read-scope'
+import { chatFileReferenceRefusal } from './chat-file-references'
+import { resolveChatRowScope } from './chat-row-scope'
 import type { App } from '@/domain/models/app'
 
 /** The acting user, as a chat write knows her. */
@@ -196,13 +199,13 @@ export const commitChatCreate = (
   tableName: string,
   data: Readonly<Record<string, unknown>>
 ) =>
-  settleChatCreate(
-    tableName,
-    createRecordWithSideEffects({
-      ...callerOf(caller),
-      tableName,
-      fields: data,
-    })
+  Effect.flatMap(chatFileReferenceRefusal({ caller, tableName, data, recordIds: [] }), (refusal) =>
+    refusal === undefined
+      ? settleChatCreate(
+          tableName,
+          createRecordWithSideEffects({ ...callerOf(caller), tableName, fields: data })
+        )
+      : Effect.succeed<ChatCreateResult>({ kind: 'refused', message: refusal })
   )
 
 /**
@@ -229,6 +232,21 @@ type RowUpdate =
  * logged.
  */
 export const commitChatUpdate = (
+  caller: ChatCaller,
+  tableName: string,
+  ids: readonly string[],
+  change: Readonly<Record<string, unknown>>
+) =>
+  Effect.flatMap(
+    chatFileReferenceRefusal({ caller, tableName, data: change, recordIds: ids }),
+    (refusal) =>
+      refusal === undefined
+        ? writeChatUpdates(caller, tableName, ids, change)
+        : Effect.succeed<ChatUpdateResult>({ written: [], ruleRefusal: refusal })
+  )
+
+/** {@link commitChatUpdate} once the files the change names are admitted. */
+const writeChatUpdates = (
   caller: ChatCaller,
   tableName: string,
   ids: readonly string[],

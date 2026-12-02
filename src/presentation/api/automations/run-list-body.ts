@@ -10,6 +10,7 @@
  * reach judgement reads it (`run-step-output-reach.ts`).
  */
 
+import { withHandedValuesMasked } from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
 import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/webhook-credential-headers-service'
 import {
@@ -40,14 +41,18 @@ export const runTriggerFields = (app: App, run: PersistedRun): RunTrigger =>
 /**
  * A run's `triggerData` as a read returns it: credential headers hidden
  * (`redactRunTriggerData`), and every write-only value it carries masked — a
- * form's answer or a webhook's body bound for a write-only field.
+ * form's answer or a webhook's body bound for a write-only field, and a value
+ * an in-process start handed it (`handed-values.ts`).
  */
 export const runTriggerDataOf = (app: App, run: PersistedRun): unknown =>
-  withWriteOnlyValuesMasked(
-    app,
-    redactRunTriggerData(
-      run.triggerData,
-      app.automations?.find((a) => a.name === run.automationName)
+  withHandedValuesMasked(
+    run,
+    withWriteOnlyValuesMasked(
+      app,
+      redactRunTriggerData(
+        run.triggerData,
+        app.automations?.find((a) => a.name === run.automationName)
+      )
     )
   )
 
@@ -57,6 +62,15 @@ export const triggerNameFilterOf = (
   automationName: string | undefined,
   triggerName: string
 ): TriggerNameFilter => runTriggerNameFilterOf(app.automations, automationName, triggerName)
+
+/**
+ * The mark of a run received mail started, or a run of its chain: `origin`
+ * with the root run's id (the run's own on the root). None on any other run.
+ */
+export const runOriginOf = (
+  run: PersistedRun
+): { readonly origin?: { readonly kind: 'mail'; readonly rootRunId: string } } =>
+  run.origin === 'mail' ? { origin: { kind: 'mail', rootRunId: run.rootRunId ?? run.id } } : {}
 
 /**
  * Compute the attempt count for a run from its step rows. When a step has
@@ -89,6 +103,7 @@ const persistedRunToApi = (app: App, run: PersistedRun, steps?: ReadonlyArray<Pe
   automationName: run.automationName,
   status: run.status,
   ...runTriggerFields(app, run),
+  ...runOriginOf(run),
   triggerData: runTriggerDataOf(app, run),
   startedAt: run.startedAt,
   completedAt: run.completedAt,
@@ -97,6 +112,7 @@ const persistedRunToApi = (app: App, run: PersistedRun, steps?: ReadonlyArray<Pe
   error: run.error,
   valuesErasedAt: run.valuesErasedAt,
   resumeAt: run.resumeAt,
+  ...(run.occurrences === undefined ? {} : { occurrences: run.occurrences }),
 })
 
 /** Each listed run: its access, its body, and the run as the judgement reads it. */

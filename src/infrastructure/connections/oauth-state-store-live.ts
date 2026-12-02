@@ -59,6 +59,15 @@ export const OAuthStateStoreLive = Layer.succeed(
         catch: (cause: unknown) => new OAuthStateError({ cause }),
       }),
 
+    read: (state) =>
+      Effect.try({
+        try: () => {
+          purgeExpired(Date.now())
+          return store.get(state)
+        },
+        catch: (cause: unknown) => new OAuthStateError({ cause }),
+      }),
+
     consume: (state) =>
       Effect.try({
         try: () => {

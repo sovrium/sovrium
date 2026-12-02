@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Crypto HMAC Action (type: crypto, operator: hmac)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * Useful for webhook signature verification and secure message authentication.
  */
 export const CryptoHmacActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('crypto').pipe(
     Schema.annotate({
       description: "Constant value 'crypto' for type discrimination in discriminated unions",

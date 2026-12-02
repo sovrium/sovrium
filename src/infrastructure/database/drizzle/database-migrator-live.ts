@@ -18,8 +18,8 @@ export const DatabaseMigratorLive = Layer.succeed(
   DatabaseMigrator,
   DatabaseMigrator.of({
     migrate: (config, options) =>
-      Effect.sync(() => reserveListenerConnections(options?.listeners ?? 0)).pipe(
-        Effect.andThen(runMigrations(config))
-      ),
+      Effect.sync(() =>
+        reserveListenerConnections(options?.listeners ?? 0, options?.writeListener === true)
+      ).pipe(Effect.andThen(runMigrations(config))),
   })
 )

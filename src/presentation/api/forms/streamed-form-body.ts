@@ -1,0 +1,307 @@
+/**
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ */
+
+/**
+ * A form's multipart post, read as it arrives.
+ *
+ * Each file part is written to a spool of its own (`upload-spool.ts`) slice by
+ * slice and counted against its field's cap as the bytes arrive, so a file
+ * past the cap is refused while it is still arriving and memory holds a slice,
+ * the content judge's sample and the text fields, whatever the files weigh. A
+ * stored file is handed to the store as the spool's `Blob`, read as a stream.
+ *
+ * The text answers are held in memory, so together they are bounded by what
+ * a JSON post of the same form may carry (`API_BODY_LIMIT_BYTES`): past it the
+ * read stops, and the post is refused rather than taken without them.
+ *
+ * Every spool of a request is removed once its route has answered
+ * ({@link withFormSpools}), whatever the answer.
+ */
+
+import {
+  quotaVerdictOf,
+  type StorageRoom,
+} from '@/application/use-cases/buckets/bucket-file-programs'
+import { appendToSample, emptySample, sampleOf } from '@/domain/kernel/identity/byte-sample'
+import { uploadSpoolDirOf } from '@/domain/models/process-env/upload-spool'
+import { processUploadLedger } from '@/infrastructure/storage/upload-ledger-live'
+import { openUploadSpool, type UploadSpool } from '@/infrastructure/storage/upload-spool'
+import {
+  getRequestClientIp,
+  getRequestTrustedClientIp,
+} from '@/presentation/api/middleware/client-ip'
+import { apiBodyLimitBytes } from '@/presentation/api/middleware/request-body-limit'
+import {
+  createMultipartParser,
+  multipartBoundaryOf,
+  type MultipartEvent,
+} from '@/presentation/api/runtime/multipart-stream'
+import { readUploadBody } from '@/presentation/api/runtime/upload-body'
+import type { UploadHolding, UploadOpenRefusal } from '@/application/ports/services/upload-ledger'
+import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
+import type { StreamingSample } from '@/domain/kernel/identity/byte-sample'
+import type { Context } from 'hono'
+
+/**
+ * A posted file whose bytes wait in a spool on disk. It is a `File` to every
+ * reader of the body, and carries the sample of its two ends the content
+ * judge reads, so admitting it never reads it whole.
+ */
+export class SpooledFormFile extends File {
+  readonly #content: Blob
+  readonly sample: ByteSample
+
+  constructor(
+    content: Blob,
+    part: { readonly name: string; readonly type: string },
+    sample: ByteSample
+  ) {
+    super([], part.name, { type: part.type })
+    this.#content = content
+    this.sample = sample
+  }
+
+  /** The bytes as the store reads them: the spool, streamed from disk. */
+  get content(): Blob {
+    return this.#content
+  }
+
+  override get size(): number {
+    return this.#content.size
+  }
+
+  override arrayBuffer(): Promise<ArrayBuffer> {
+    return this.#content.arrayBuffer()
+  }
+
+  override bytes(): Promise<Uint8Array<ArrayBuffer>> {
+    return this.#content.bytes()
+  }
+
+  override stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
+    return this.#content.stream()
+  }
+
+  override text(): Promise<string> {
+    return this.#content.text()
+  }
+
+  override slice(start?: number, end?: number, contentType?: string): Blob {
+    return this.#content.slice(start, end, contentType)
+  }
+}
+
+/** How reading a form's multipart post ended. */
+export type FormBodyRead =
+  | { readonly kind: 'read'; readonly fields: Record<string, unknown> }
+  /** A file passed its field's cap while it arrived: the rest was never read. */
+  | { readonly kind: 'too-large'; readonly field: string; readonly size: number }
+  /**
+   * The files, with what the uploads in progress reserved, would pass
+   * `STORAGE_MAX_TOTAL_SIZE`: the rest was never read.
+   */
+  | { readonly kind: 'quota' }
+  /** Refused at its first file byte: too many uploads from its address, or the spool cap is full. */
+  | { readonly kind: 'refused'; readonly refusal: UploadOpenRefusal }
+  /** The text answers passed what a form post may carry in text: the rest was never read. */
+  | { readonly kind: 'text-too-large' }
+  /** A body that is not the multipart it claims, or that did not arrive whole. */
+  | { readonly kind: 'unreadable' }
+
+/** The spools a request opened, removed once its route has answered. */
+const requestSpools = new WeakMap<Request, readonly UploadSpool[]>()
+
+/** The request's place among the uploads in progress, given back once its route has answered. */
+const requestHoldings = new WeakMap<Request, UploadHolding>()
+
+const rememberSpool = (c: Context, spool: UploadSpool): void => {
+  requestSpools.set(c.req.raw, [...(requestSpools.get(c.req.raw) ?? []), spool])
+}
+
+/**
+ * Run a form route, then remove every spool its body opened: a file is
+ * stored, or refused, before the route answers, and nothing of it is kept.
+ */
+export const withFormSpools =
+  (handler: (c: Context) => Promise<Response>) =>
+  async (c: Context): Promise<Response> => {
+    try {
+      return await handler(c)
+    } finally {
+      const spools = requestSpools.get(c.req.raw) ?? []
+      requestSpools.delete(c.req.raw)
+      await Promise.all(spools.map((spool) => spool.discard()))
+      // Given back once its files are stored and catalogued, or refused.
+      requestHoldings.get(c.req.raw)?.release()
+      requestHoldings.delete(c.req.raw)
+    }
+  }
+
+/** One file part as it arrives: its field, its spool and its sample so far. */
+interface ArrivingFile {
+  readonly field: string
+  readonly name: string
+  readonly type: string
+  readonly spool: UploadSpool
+  sample: StreamingSample
+}
+
+/** Add a value under `name`, as a repeated key collects into an array. */
+const withValue = (
+  fields: Record<string, unknown>,
+  name: string,
+  value: unknown
+): Record<string, unknown> => {
+  const existing = fields[name]
+  if (existing === undefined) return { ...fields, [name]: value }
+  return { ...fields, [name]: Array.isArray(existing) ? [...existing, value] : [existing, value] }
+}
+
+/** A file part that starts: a spool of its own, removed once the route answered. */
+const arrivingFile = async (
+  c: Context,
+  part: Extract<MultipartEvent, { kind: 'file-start' }>
+): Promise<ArrivingFile> => {
+  const spool = await openUploadSpool(uploadSpoolDirOf(process.env))
+  rememberSpool(c, spool)
+  return {
+    field: part.name,
+    name: part.filename,
+    type: part.contentType,
+    spool,
+    sample: emptySample,
+  }
+}
+
+type Stop = Exclude<FormBodyRead, { kind: 'read' }>
+
+/** The fields read so far, the file arriving, and the bytes the fields and the files took. */
+interface TakerState {
+  fields: Record<string, unknown>
+  file: ArrivingFile | undefined
+  textBytes: number
+  fileBytes: number
+}
+
+/**
+ * Why the uploads in progress stop a form's next `slice` bytes, its files now
+ * `fileBytes` long, or `undefined`: past `STORAGE_MAX_TOTAL_SIZE` with what
+ * the others reserved (`507`), or past the spool cap while others hold it (`503`).
+ */
+const inProgressStop = (
+  held: { readonly room: StorageRoom | undefined; readonly holding: UploadHolding },
+  fileBytes: number,
+  slice: number
+): Stop | undefined => {
+  const quota = quotaVerdictOf(held.room, fileBytes + held.holding.othersReserved())
+  if (quota.kind === 'exceeded') return { kind: 'quota' }
+  return held.holding.reserve(slice) === 'spool-full'
+    ? { kind: 'refused', refusal: 'spool-full' }
+    : undefined
+}
+
+/**
+ * What one body is read under: each field's file cap, the text bound, the
+ * quota's room, and its place among the uploads in progress, opened at the
+ * first file byte and the same one after (or the refusal of it).
+ */
+interface TakerLimits {
+  readonly capOf: (field: string) => number | undefined
+  readonly maxTextBytes: number
+  readonly room: StorageRoom | undefined
+  readonly holding: () => UploadHolding | UploadOpenRefusal
+}
+
+/** What takes the events of one body: the fields so far, and the file arriving. */
+const createFormEventTaker = (c: Context, limits: TakerLimits) => {
+  const { capOf, maxTextBytes } = limits
+  const state: TakerState = { fields: {}, file: undefined, textBytes: 0, fileBytes: 0 }
+  const finishFile = async (): Promise<void> => {
+    const { file } = state
+    if (file === undefined) return
+    state.file = undefined
+    const content = await file.spool.finish()
+    const posted = new SpooledFormFile(content, file, sampleOf(file.sample))
+    state.fields = withValue(state.fields, file.field, posted)
+  }
+  const takeData = async (bytes: Uint8Array): Promise<Stop | undefined> => {
+    const { file } = state
+    if (file === undefined) return undefined
+    file.sample = appendToSample(file.sample, bytes)
+    const cap = capOf(file.field)
+    if (cap !== undefined && file.sample.length > cap) {
+      return { kind: 'too-large', field: file.field, size: file.sample.length }
+    }
+    // A form becomes an upload in progress with its first file byte: one without a file never is.
+    const holding = limits.holding()
+    if (typeof holding === 'string') return { kind: 'refused', refusal: holding }
+    state.fileBytes += bytes.byteLength
+    const stop = inProgressStop({ room: limits.room, holding }, state.fileBytes, bytes.byteLength)
+    if (stop === undefined) await file.spool.write(bytes)
+    return stop
+  }
+  const take = async (event: MultipartEvent): Promise<Stop | undefined> => {
+    switch (event.kind) {
+      case 'field':
+        state.textBytes += event.name.length + event.value.length
+        if (state.textBytes > maxTextBytes) return { kind: 'text-too-large' }
+        state.fields = withValue(state.fields, event.name, event.value)
+        return undefined
+      case 'file-start':
+        state.file = await arrivingFile(c, event)
+        return undefined
+      case 'file-data':
+        return takeData(event.bytes)
+      case 'file-end':
+        await finishFile()
+        return undefined
+    }
+  }
+  return { take, fields: () => state.fields }
+}
+
+/**
+ * Read a form's multipart post as it arrives. `capOf` names the largest file
+ * a field takes: a file past it stops the read there.
+ */
+export const readMultipartFormBody = async (
+  c: Context,
+  capOf: (field: string) => number | undefined,
+  room?: StorageRoom
+): Promise<FormBodyRead> => {
+  const boundary = multipartBoundaryOf(c.req.header('content-type'))
+  if (boundary === undefined) return { kind: 'unreadable' }
+  // A form with files is one upload among those in progress, from its first file byte: only
+  // the body tells whether it carries one, and a form without files spools nothing to count.
+  const holding = (): UploadHolding | UploadOpenRefusal => {
+    const held = requestHoldings.get(c.req.raw)
+    if (held !== undefined) return held
+    const opened = processUploadLedger.open({
+      address: getRequestTrustedClientIp(c) ?? getRequestClientIp(c),
+    })
+    if (typeof opened !== 'string') requestHoldings.set(c.req.raw, opened)
+    return opened
+  }
+  const maxTextBytes = apiBodyLimitBytes()
+  const parser = createMultipartParser(boundary, maxTextBytes)
+  const taker = createFormEventTaker(c, { capOf, maxTextBytes, room, holding })
+  const end = await readUploadBody<Stop>(c, async (slice) => {
+    const events = parser.feed(slice)
+    if ('kind' in events) {
+      return events.fieldTooLong === true ? { kind: 'text-too-large' } : { kind: 'unreadable' }
+    }
+    // Each event is taken before the next, as each slice is.
+    for (const event of events) {
+      const stop = await taker.take(event)
+      if (stop !== undefined) return stop
+    }
+    return undefined
+  })
+  if (end.kind === 'stopped') return end.reason
+  if (end.kind !== 'ended' || parser.end() !== undefined) return { kind: 'unreadable' }
+  return { kind: 'read', fields: taker.fields() }
+}

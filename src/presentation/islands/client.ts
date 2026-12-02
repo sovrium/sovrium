@@ -32,20 +32,47 @@
  * `page.goto()` returns.
  */
 
+// The canonical path check, which `core` and the navigation engine both import.
+// A module two features share becomes a chunk of its own, one more script on
+// every page loading both; one the loader reaches too joins the chunk the
+// loader already loads, so this import keeps such a page at one script each.
+import '@/domain/kernel/url/redirect-safety'
 import { reloadOnceForStaleChunk } from './runtime/stale-chunk-reload'
+
+/**
+ * Where the page a document opened on is left for in-page navigation, which
+ * keeps it like any page seen (`navigation/spa-nav-opening.ts` takes it, by
+ * this key and not by an import: a module shared with the engine would be one
+ * more script on every page).
+ */
+type OpeningHolder = typeof globalThis & Record<symbol, string | undefined>
 
 /** The features a page can ask for, each behind its own split point. */
 const FEATURE_LOADERS: Readonly<Record<string, () => Promise<unknown>>> = {
   core: () => import('./runtime/client-core-runtime'),
+  // In-page navigation's click interceptor, on every app page that takes part.
+  //
+  // The page's main region is read HERE, as the server sent it, and not in a
+  // chunk: this loader is a deferred module ahead of the island entry in the
+  // document, so it runs before any island draws and before `core` enables a
+  // control, while a chunk behind `import()` arrives before or after either.
+  navigation: () => {
+    ;(globalThis as OpeningHolder)[Symbol.for('sovrium-opening')] =
+      document.getElementById('main-content')?.outerHTML
+    return import('./navigation/spa-nav-interceptor')
+  },
 }
 
-/** The feature list of the page's runtime tag, `core` when there is none. */
+/**
+ * The features every runtime tag of the page names, `core` when there is none.
+ * A page can carry more than one tag (a form's account bar draws its own), and
+ * the module runs once whichever loaded it, so it reads them all.
+ */
 function requestedFeatures(): readonly string[] {
-  const declared = document
-    .querySelector<HTMLScriptElement>('script[data-sovrium-runtime]')
-    ?.dataset.sovriumRuntime?.split(/\s+/)
-    .filter((feature) => feature !== '')
-  return declared ?? ['core']
+  const tags = [...document.querySelectorAll<HTMLScriptElement>('script[data-sovrium-runtime]')]
+  return tags.length === 0
+    ? ['core']
+    : tags.flatMap((tag) => (tag.dataset.sovriumRuntime ?? '').split(/\s+/))
 }
 
 /**

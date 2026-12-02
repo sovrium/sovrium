@@ -27,8 +27,16 @@ import {
 
 type CellProps = { readonly value: unknown; readonly fieldOptions?: CellFieldOptions }
 
-/** The two-line clamp a long text takes; the full text rides on `title`. */
-const CLAMPED_TEXT = 'line-clamp-2 whitespace-normal break-words'
+/**
+ * The clamp a long text takes: as many lines as its row holds, never more, so
+ * a note never raises the row. The grid's table names its row height
+ * (`data-row-height`): one line at `short` (36px) and `medium` (44px), two at
+ * `tall` (56px), three at `extra-tall` (80px). The full text rides on `title`.
+ */
+const CLAMPED_TEXT = [
+  'line-clamp-1 whitespace-normal break-words',
+  'in-data-[row-height=tall]:line-clamp-2 in-data-[row-height=extra-tall]:line-clamp-3',
+].join(' ')
 
 /** A `single-line-text` value: the text it is. */
 export function TextCell({ value }: CellProps): React.ReactNode {
@@ -36,7 +44,7 @@ export function TextCell({ value }: CellProps): React.ReactNode {
 }
 
 /**
- * A `long-text` value, clamped to two lines so one note cannot grow a row, with
+ * A `long-text` value, clamped to the lines its row holds so one note cannot grow a row, with
  * the whole text on hover (`title`) and for a screen reader (it is all there).
  */
 export function LongTextCell({ value }: CellProps): React.ReactNode {

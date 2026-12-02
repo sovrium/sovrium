@@ -28,9 +28,9 @@
  * closed by construction: resolve the candidate against a fixed synthetic base
  * with the same WHATWG URL parser the browser and the HTTP client use, then
  * require the resulting origin to be unchanged. Any form that escapes the
- * origin fails, including forms not yet invented. The explicit `//` and `/\`
- * rejections above it are redundant with that check and kept only because they
- * state the intent at a glance.
+ * origin fails, including forms not yet invented. One same-origin form is
+ * refused too: a path that STARTS with `//` once dot segments are resolved
+ * (`/.//evil.com`), whose rebuilt string would be protocol-relative.
  *
  * Note that `javascript:` and `data:` payloads were already excluded by the
  * leading-`/` requirement (a scheme cannot follow a slash) and remain so: a
@@ -61,11 +61,14 @@ export const SAFE_ORIGIN = 'https://sovrium.invalid'
 export const isSafeRedirectPath = (value: unknown): value is string => {
   if (typeof value !== 'string' || value === '') return false
   if (!value.startsWith('/')) return false
-  // Redundant with the origin check below, but states the two best-known
-  // escapes explicitly at the point a reader looks for them.
-  if (value.startsWith('//') || value.startsWith('/\\')) return false
   try {
-    return new URL(value, `${SAFE_ORIGIN}/`).origin === SAFE_ORIGIN
+    const resolved = new URL(value, `${SAFE_ORIGIN}/`)
+    // The origin check refuses the two best-known escapes, `//evil.com` and
+    // `/\evil.com`. The path check refuses what is left once dot segments are
+    // resolved: `/.//evil.com` stays on the origin, but its path is
+    // `//evil.com`, so the string {@link toSafeRedirectPath} rebuilds from it
+    // would be protocol-relative at the sink.
+    return resolved.origin === SAFE_ORIGIN && resolved.pathname[1] !== '/'
   } catch {
     // A candidate the parser rejects outright is not a usable target either.
     return false

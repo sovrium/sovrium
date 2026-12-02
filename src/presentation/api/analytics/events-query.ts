@@ -20,6 +20,7 @@
 
 import { Effect } from 'effect'
 import { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
+import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { toEventsResponse } from '@/presentation/api/analytics/events-response'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
 import type { Context } from 'hono'
@@ -85,7 +86,7 @@ export function parseEventsQuery(
     eventType: c.req.query('event_type') || undefined,
     eventName: c.req.query('event_name') || undefined,
     from: fromStr ? new Date(fromStr) : undefined,
-    to: toStr ? new Date(toStr) : undefined,
+    to: toStr ? analyticsRangeEnd(toStr, new Date()) : undefined,
   }
 }
 

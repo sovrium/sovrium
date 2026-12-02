@@ -1,0 +1,86 @@
+# The rules everyone agrees to by signing in, linked from the sign-in page.
+# It is public, so a person can read it before they have an account. Replace
+# the text with your own: it is a plain page, and each paragraph is one
+# `text` component.
+name: terms
+path: /terms
+meta:
+  title: Terms of use · Fernhill & Co
+  description: The rules for using Fernhill & Co's app.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-start justify-center bg-muted px-5 py-12 text-foreground
+    children:
+      - type: container
+        element: article
+        props:
+          className: flex w-full max-w-2xl flex-col gap-5 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: p
+            props:
+              className: -mb-3 text-sm font-semibold text-foreground
+            content: Fernhill & Co
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Terms of use
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: This app holds the accounts, deals and posts of Fernhill & Co. By signing in, you agree to the rules below.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold text-foreground
+                content: Who may use it
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-foreground
+                content: Only the people an administrator has invited. Keep your password to yourself, and turn on two-factor sign-in from your account settings.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold text-foreground
+                content: The records
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-foreground
+                content: The records belong to Fernhill & Co. Use them for the bakery's work only, and do not copy customer details out of the app.
+          - type: container
+            element: section
+            props:
+              className: flex flex-col gap-1.5
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-base font-semibold text-foreground
+                content: What is kept about you
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-foreground
+                content: Your name, your email address and the changes you make, so the team can see who changed what. Ask an administrator to export or erase your account.
+          - type: link
+            props:
+              href: /sign-in
+              className: w-fit text-sm font-medium text-foreground underline underline-offset-4
+            content: Back to sign in

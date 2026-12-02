@@ -1,0 +1,183 @@
+# The approvals queue: every refund request waiting on the person reading it.
+# The list is the platform's own record of the approval steps paused in the
+# refund-approval workflow, read as the reader, so ops see the requests up
+# to the threshold and an admin sees them all. Approve or Reject resumes the
+# workflow, which writes the decision onto the request; the row then leaves
+# the queue and appears under Decided.
+name: approvals
+path: /approvals
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+meta:
+  title: Approvals · Alder & Pine Supply
+  description: The refund requests waiting for your decision.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.approvals'
+          - type: container
+            props:
+              className: flex flex-col gap-6 px-5 pb-5 pt-4
+            children:
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: approvals-waiting
+                  className: flex flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: approvals-waiting
+                      className: text-sm font-semibold text-foreground
+                    content: '$t:ui.waiting-for-you'
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: '$t:ui.up-to-the-threshold-in-settings-ops-or-an-admin'
+                  - type: table
+                    props:
+                      id: approvals-inbox
+                      aria-label: '$t:ui.refund-requests-waiting-for-you'
+                    dataSource:
+                      system:
+                        endpoint: /api/automations/approvals
+                        rowsKey: approvals
+                        idKey: approvalId
+                        query: { status: pending }
+                    columns:
+                      - { field: message, label: '$t:ui.request' }
+                      - { field: requestedAt, label: '$t:ui.requested', format: day-relative-time }
+                      - field: expiresAt
+                        label: '$t:ui.rejected-if-undecided'
+                        format: short-date
+                      - type: actions
+                        actions:
+                          - label: '$t:ui.approve'
+                            confirm:
+                              title: '$t:ui.approve-this-refund'
+                              message: '$t:ui.the-customer-is-paid-back-the-amount-requested-t'
+                              confirmLabel: '$t:ui.approve'
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/approve
+                              onSuccess:
+                                type: toast
+                                message: '$t:ui.refund-approved'
+                          - label: '$t:ui.reject'
+                            confirm:
+                              title: '$t:ui.reject-this-refund'
+                              message: '$t:ui.the-request-is-closed-as-rejected-ops-can-file-a'
+                              confirmLabel: '$t:ui.reject'
+                            action:
+                              type: fetch
+                              method: POST
+                              url: /api/automations/runs/$record.runId/approvals/$record.approvalId/reject
+                              onSuccess:
+                                type: toast
+                                message: '$t:ui.refund-rejected'
+                    emptyMessage: '$t:ui.nothing-is-waiting-for-you'
+                    emptyDescription: '$t:ui.a-refund-request-appears-here-when-ops-file-one'
+              # Each person's own approval limit, set by an admin on her
+              # account (the `approval_limit` attribute), and the requests
+              # waiting that it covers.
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: approvals-limit
+                  className: flex flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: approvals-limit
+                      className: text-sm font-semibold text-foreground
+                    content: '$t:ui.your-limit'
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: '$t:ui.your-limit-explained'
+                  # The requests waiting that her limit covers. A finance lead
+                  # or an admin sees the larger ones too, under Waiting for you.
+                  - type: container
+                    element: section
+                    props:
+                      aria-labelledby: approvals-within
+                      className: flex flex-col gap-2
+                    children:
+                      - type: text
+                        element: h3
+                        props:
+                          id: approvals-within
+                          className: text-sm font-medium text-foreground
+                        content: '$t:ui.within-your-limit'
+                      - type: list
+                        dataSource:
+                          table: refunds
+                          filter:
+                            - { field: decision, operator: eq, value: Pending }
+                            - field: amount
+                              operator: lte
+                              value: $currentUser.attributes.approval_limit
+                          sort:
+                            - { field: requested_at, direction: asc }
+                        listDisplay:
+                          emptyMessage: '$t:ui.nothing-waiting-is-within-your-limit-larger-requ'
+                          itemTemplate:
+                            title: $record.reason
+                            metadata:
+                              - { field: amount, format: currency }
+              - type: container
+                element: section
+                props:
+                  aria-labelledby: approvals-decided
+                  className: flex flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      id: approvals-decided
+                      className: text-sm font-semibold text-foreground
+                    content: '$t:ui.decided'
+                  - type: list
+                    dataSource:
+                      table: refunds
+                      filter:
+                        - { field: decision, operator: neq, value: Pending }
+                      sort:
+                        - { field: decided_at, direction: desc }
+                      limit: 8
+                    onRowClick:
+                      action: openSheet
+                      component: refunds-record
+                    listDisplay:
+                      emptyMessage: '$t:ui.no-decision-yet-each-request-approved-or-rejecte'
+                      itemTemplate:
+                        title: $record.for_order
+                        subtitle: $record.reason
+                        metadata:
+                          - { field: amount, format: currency }
+                          - { field: decision, format: badge }
+                          - { field: decided_at, format: relative-date }
+          - $ref: ./_refunds-record.yaml

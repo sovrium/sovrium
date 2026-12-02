@@ -57,6 +57,7 @@ import { verifySigningCode, type SigningCodeAnswer } from './challenge-verify'
 import { completeSignatureRequest } from './end-signature-request'
 import { roadRecordWriter } from './road-record-writer'
 import {
+  announceStatusCell,
   keepUntilFor,
   mailSigningLinks,
   nowInstant,
@@ -353,6 +354,7 @@ export const signSignatureRequest = Effect.fn('signatures.sign-request')(functio
     )
   )
   if (signed._tag === 'Failure') return yield* lostSignature(session, signed.failure)
+  yield* announceStatusCell(input.app, signed.success.outcome.statusCell)
   const after = yield* afterSignature(input, { session, flow }, signed.success.outcome)
   return {
     ...{ evidenceId: record.evidenceId, signedAt: now.iso },

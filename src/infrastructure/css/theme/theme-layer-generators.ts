@@ -195,7 +195,7 @@ export function buildParagraphClasses(): readonly string[] {
   // No `leading-*`: the rung emits its own line-height, and a leading class
   // WINS the merge and replaces it. `leading-relaxed` (1.625) was sitting on a
   // step whose own leading is 1.57.
-  return ['text-md', 'text-foreground']
+  return ['text-sm', 'text-foreground']
 }
 
 /**

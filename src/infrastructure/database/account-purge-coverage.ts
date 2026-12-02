@@ -50,7 +50,9 @@
  */
 
 import { PURGED_AUTH_TABLES } from './account-purge-auth-tables'
+import { AUTOMATION_ERASURE_COVERAGE } from './account-purge-automation-coverage'
 import { PERSONAL_STORE_TABLES } from './account-purge-personal-stores'
+import { SIGN_IN_ERASURE_COVERAGE } from './account-purge-sign-in-coverage'
 import { SIGNATURE_ERASURE_COVERAGE } from './account-purge-signature-coverage'
 
 export { PURGED_AUTH_TABLES }
@@ -98,6 +100,13 @@ export const PURGED_SYSTEM_TABLES = [
     reason:
       'Derived long-term memory the agent inferred ABOUT the user — personal data ' +
       'by construction. Cascades; named for the same reason.',
+  },
+  {
+    table: 'ai_member_usage',
+    column: 'user_id',
+    reason:
+      'What the member spent with each agent in each allowance period: a trail of her use. ' +
+      'Cascades; named.',
   },
   // The per-person stores: bookmarks, feed addresses, browsing, read state, presence, notices.
   ...PERSONAL_STORE_TABLES,
@@ -196,28 +205,7 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       'tag otherwise, so nothing cascaded and nothing named it. Compound predicate on ' +
       "`caller_type IN ('oauth', 'user')` so a token tag colliding with a user id is never swept.",
   },
-  'auth.account': {
-    verdict: 'delete',
-    columns: ['user_id'],
-    reason:
-      'Linked identity providers, holding the password hash and OAuth secrets. ' +
-      'Deleted explicitly by `purgeAccount` (step 9) before the user row.',
-  },
-  'auth.two_factor': {
-    verdict: 'delete',
-    columns: ['user_id'],
-    reason: 'TOTP secrets and backup codes. Deleted explicitly by `purgeAccount` (step 7).',
-  },
-  'auth.passkey': {
-    verdict: 'delete',
-    columns: ['user_id'],
-    reason: 'Passkey public keys. Deleted explicitly by `purgeAccount` (step 7); also cascades.',
-  },
-  'auth.verification': {
-    verdict: 'delete',
-    columns: [],
-    reason: 'Pending tokens, owned by id or address: see `account-purge-verification.ts`.',
-  },
+  ...SIGN_IN_ERASURE_COVERAGE,
   'system._admin_search_index': {
     verdict: 'delete',
     columns: [],
@@ -226,6 +214,14 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       "upsert that never prunes. Matched on `type = 'user' AND entity_id`. Carries " +
       'no user-shaped column, so the schema scan does not flag it — listed anyway ' +
       'because the census is what an operator reads.',
+  },
+  'system.inbound_emails': {
+    verdict: 'delete',
+    columns: ['from_address'],
+    reason:
+      'The received email the erased account sent, keyed by the lower-cased sender address the ' +
+      'email trigger recorded. Deleted by the erased VERIFIED address only, with the files it ' +
+      'stored and the runs it started, so a stranger cannot erase mail by registering an address.',
   },
   'system.email_suppressions': {
     verdict: 'delete',
@@ -295,30 +291,7 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       'sheds the creator on commit and the connection keeps serving everybody else. ' +
       'The per-user credentials on `connection_tokens` are deleted separately.',
   },
-  'system.automation_runs': {
-    verdict: 'shed',
-    columns: ['triggered_by_user_id'],
-    reason:
-      "An execution record of a workspace automation, not the user's content. " +
-      "`ON DELETE SET NULL` is the schema's documented intent — NULL is the " +
-      '"system-triggered" sentinel, so a shed run reads as system-triggered rather ' +
-      'than as a dangling id.',
-  },
-  'system.automation_pauses': {
-    verdict: 'shed',
-    columns: ['paused_by_user_id'],
-    reason:
-      'A pause acts ON a workspace automation. Deleting the pause because its author ' +
-      'left would silently RESUME an automation somebody deliberately stopped.',
-  },
-  'system.automation_approval_requests': {
-    verdict: 'shed',
-    columns: ['requested_by_id', 'approved_by_id'],
-    reason:
-      'An approval decision on a workspace automation run. `ON DELETE SET NULL` ' +
-      "sheds both stamps; deleting the request would erase another approver's " +
-      'decision and unblock a run nobody re-approved.',
-  },
+  ...AUTOMATION_ERASURE_COVERAGE,
   'auth.session': {
     verdict: 'shed',
     columns: ['impersonated_by'],
@@ -381,6 +354,14 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       'identifies the subject, so purging it would mean either deleting every delivery for the ' +
       'whole workspace (over-deletion) or joining back to rows that no longer exist. The correct ' +
       "fix is a delivery retention window, which is the F27 executor's shape, not the purge's.",
+  },
+  'system.record_shares': {
+    verdict: 'delete',
+    columns: ['shared_by', 'recipient_user_id'],
+    reason:
+      'The records the person shared and the shares naming her, deleted by `deleteRecordSharesOf` ' +
+      '(both columns also cascade off `auth.user`): a share is an access right, and an orphan ' +
+      'would be one nobody holds or nobody caps. The export lists both (`recordShares`).',
   },
   'system.file_storage_bytea': {
     verdict: 'cascade',

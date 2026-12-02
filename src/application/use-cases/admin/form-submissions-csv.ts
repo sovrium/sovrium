@@ -16,12 +16,17 @@
  */
 
 import { Schema } from 'effect'
+import { coerceCsvValue, neutraliseCsvFormula } from '@/domain/kernel/format/csv-format'
+import { htmlToTextLines } from '@/domain/kernel/sanitize/html-sanitization'
 import {
   evaluatePermission,
   OPEN_WHEN_UNDECLARED,
   permits,
   type PermissionCaller,
 } from '@/domain/models/app/auth/permission-evaluation'
+import { repeatRowLines } from '@/domain/models/app/forms/form-repeat-service'
+import { richTextQuestionsOf } from '@/domain/models/app/forms/form-rich-text-answer-service'
+import type { App } from '@/domain/models/app'
 import type { PermissionValue } from '@/domain/models/app/auth/permissions'
 import type { Form, FormField } from '@/domain/models/app/forms'
 
@@ -52,12 +57,17 @@ const fieldName = (field: FormField): string => {
   return ''
 }
 
+/** A repeating group's column: one per group, headed by its label. */
+const columnOf = (field: FormField): string =>
+  field.kind === 'repeat' ? field.label : fieldName(field)
+
 /** The CSV columns, in form-declaration order. */
 export const csvColumns = (form: Form): ReadonlyArray<string> => [
   'id',
   'submitted_at',
   'status',
-  ...form.fields.map(fieldName).filter((name) => name.length > 0),
+  'classification',
+  ...form.fields.map(columnOf).filter((name) => name.length > 0),
 ]
 
 /** A submitted value as one CSV cell: an upload by its URL or name, a list joined. */
@@ -70,26 +80,68 @@ const csvCell = (value: unknown): unknown => {
   return value ?? ''
 }
 
-/** One CSV row; a field the caller may not read is blanked, never dropped. */
+/**
+ * A group's rows as one cell: a line per row, « Label: value; Label: value »,
+ * each value neutralised on its own, so a row answer starting like a formula
+ * is read as text wherever it sits in the cell.
+ */
+const groupCell = (field: Extract<FormField, { readonly kind: 'repeat' }>, value: unknown) =>
+  repeatRowLines(
+    field.fields.map((question) => ({
+      name: question.column,
+      label: question.label ?? question.column,
+    })),
+    value,
+    (_question, answer) => String(neutraliseCsvFormula(coerceCsvValue(csvCell(answer))))
+  ).join('\n')
+
+/** The columns of a form's submissions holding a rich-text answer. */
+export const richTextAnswerNames = (app: Readonly<App>, form: Form): ReadonlySet<string> =>
+  new Set(
+    richTextQuestionsOf(
+      form.fields,
+      app.tables?.find((table) => table.name === form.submitTo.table)?.fields ?? []
+    ).map(({ name }) => name)
+  )
+
+/**
+ * A rich-text answer as one cell: its text, a line per paragraph, list item or
+ * line break, a link's words kept and its address not; never its markup.
+ */
+const richTextCell = (value: unknown): unknown =>
+  typeof value === 'string' ? htmlToTextLines(value).join('\n') : csvCell(value)
+
+/**
+ * One CSV row; a field the caller may not read is blanked, never dropped. The
+ * columns `richText` names hold a rich-text answer, written as its text.
+ */
 export const csvRow = (
   row: {
     readonly id: string
     readonly submittedAt: Date | string
     readonly status: string | null
+    readonly classification?: string | null
     readonly data: unknown
   },
   form: Form,
-  caller: PermissionCaller
+  caller: PermissionCaller,
+  richText: ReadonlySet<string> = new Set()
 ): Readonly<Record<string, unknown>> => {
   const data = (row.data ?? {}) as Readonly<Record<string, unknown>>
   const fields = form.fields
-    .map((field) => [field, fieldName(field)] as const)
-    .filter(([, name]) => name.length > 0)
-    .map(([field, name]) => [name, isFieldReadable(field, caller) ? csvCell(data[name]) : ''])
+    .map((field) => [field, columnOf(field)] as const)
+    .filter(([, column]) => column.length > 0)
+    .map(([field, column]) => {
+      if (!isFieldReadable(field, caller)) return [column, '']
+      if (field.kind === 'repeat') return [column, groupCell(field, data[field.name])]
+      return [column, richText.has(column) ? richTextCell(data[column]) : csvCell(data[column])]
+    })
   return {
     id: row.id,
     submitted_at: row.submittedAt instanceof Date ? row.submittedAt.toISOString() : row.submittedAt,
     status: row.status ?? '',
+    // The label the form carried when it accepted the submission; empty when none.
+    classification: row.classification ?? '',
     ...Object.fromEntries(fields),
   }
 }

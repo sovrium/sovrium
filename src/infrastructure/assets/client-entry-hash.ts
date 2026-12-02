@@ -86,13 +86,17 @@ export function stableEntryResponse(
   cacheControl: string
 ): Response {
   const etag = entryETag(content)
-  const headers = { 'Cache-Control': cacheControl, ETag: etag }
+  // The 304 carries the 200's `Content-Type` too, so the compression step
+  // names `Accept-Encoding` in its `Vary` as in the 200's (and then drops it).
+  const headers = {
+    'Cache-Control': cacheControl,
+    ETag: etag,
+    'Content-Type': 'application/javascript',
+  }
   if (ifNoneMatchHits(request.headers.get('If-None-Match') ?? undefined, etag)) {
     return new Response(undefined, { status: 304, headers })
   }
-  return new Response(content, {
-    headers: { ...headers, 'Content-Type': 'application/javascript' },
-  })
+  return new Response(content, { headers })
 }
 
 /**

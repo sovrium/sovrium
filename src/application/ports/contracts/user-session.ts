@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
+
 /**
  * User session interface for application layer
  *
@@ -23,6 +25,18 @@ export interface UserSession {
   readonly userAgent: string | null
   readonly impersonatedBy: string | null
   readonly activeOrganizationId: string | null
+  /**
+   * The account's stored `role` column, as the page's own session lookup read
+   * it with the session: the reads the page makes as her start from it rather
+   * than read it again. Absent when the lookup did not read one.
+   */
+  readonly storedRole?: string
   /** How the session was opened: `passkey`, or `null` for every other way in. */
   readonly signInMethod: string | null
+  /**
+   * The scope of the API key the session stands for, when the request
+   * presented one: what the key may do and where it works. Absent on every
+   * session a key did not open.
+   */
+  readonly apiKeyScope?: ApiKeyScopeAnswer
 }

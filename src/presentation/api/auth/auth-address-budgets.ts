@@ -12,7 +12,8 @@
  * client addresses; these follow the address the request names instead.
  *
  * - **One send budget** shared by every route that mails a sign-in or
- *   recovery code or link to the address in the body: at most
+ *   recovery code or link to the address in the body (a claimed domain's
+ *   password sign-up included, which mails a link to choose one): at most
  *   {@link ADDRESS_SEND_BUDGET} mails per address per rate-limit window,
  *   whichever routes asked for them.
  * - **A lock on code guesses**: {@link CODE_ATTEMPT_BUDGET} attempts at an
@@ -66,6 +67,9 @@ export const ADDRESS_SEND_PATHS: readonly string[] = [
   '/api/auth/send-verification-email',
 ]
 
+/** The sign-up route, which mails a link to choose a password to a claimed domain's address. */
+const CLAIMED_SIGN_UP_PATH = '/api/auth/sign-up/email'
+
 /** The routes that check an emailed one-time code for the body's `email`. */
 export const CODE_CHECK_PATHS: readonly string[] = [
   '/api/auth/sign-in/email-otp',
@@ -99,9 +103,12 @@ export const budgetAddressOf = (body: string): string | undefined =>
 const addressOf = async (c: Context): Promise<string | undefined> =>
   budgetAddressOf(await c.req.raw.clone().text())
 
-const guardSend = async (c: Context, next: Next) => {
+/** Whether an address's request draws on its send budget; every address, unless narrowed. */
+type DrawsOnBudget = (address: string) => boolean
+
+const guardSendWhen = (draws: DrawsOnBudget) => async (c: Context, next: Next) => {
   const address = await addressOf(c)
-  if (address !== undefined) {
+  if (address !== undefined && draws(address)) {
     const decision = sendLimiter.consume(address, {
       windowMs: getRateLimitWindowMs(),
       maxRequests: ADDRESS_SEND_BUDGET,
@@ -161,12 +168,24 @@ const guardCodeAttempt = async (c: Context, next: Next) => {
 
 /**
  * Mount the per-address budgets. Registered after the per-client rows, so a
- * request those refuse never draws on the address's budget.
+ * request those refuse never draws on the address's budget. `isClaimedAddress`
+ * names the addresses of an app's claimed domains (`auth.domains`), whose
+ * sign-up draws on the send budget; absent when the app claims none.
  */
-export const applyAuthAddressBudgetMiddleware = (honoApp: Readonly<Hono>): Readonly<Hono> => {
+export const applyAuthAddressBudgetMiddleware = (
+  honoApp: Readonly<Hono>,
+  isClaimedAddress?: DrawsOnBudget
+): Readonly<Hono> => {
+  const everyAddress = guardSendWhen(() => true)
+  // A password sign-up of a claimed domain mails a link to choose a password,
+  // as a reset request does, so it draws on the same budget.
+  const withClaimedSignUp =
+    isClaimedAddress === undefined
+      ? honoApp
+      : honoApp.use(CLAIMED_SIGN_UP_PATH, guardSendWhen(isClaimedAddress))
   const withSends = ADDRESS_SEND_PATHS.reduce<Readonly<Hono>>(
-    (app, path) => app.use(path, guardSend),
-    honoApp
+    (app, path) => app.use(path, everyAddress),
+    withClaimedSignUp
   )
   return CODE_CHECK_PATHS.reduce<Readonly<Hono>>(
     (app, path) => app.use(path, guardCodeAttempt),

@@ -6,6 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
@@ -77,6 +78,23 @@ export function buildAuthorshipJoins(
   return queryWithDeletedBy
 }
 
+/** The account a pair of joined columns names, or none when the join found nobody. */
+const authorOf = (
+  id: unknown,
+  name: unknown,
+  email: unknown
+):
+  | { readonly id: string; readonly name: string | undefined; readonly email: string | undefined }
+  | undefined =>
+  id === null || id === undefined
+    ? undefined
+    : {
+        id: id as string,
+        name: name as string | undefined,
+        // An account without an address (a guest's, one made by phone) reads with none.
+        email: readableAddress(email as string | undefined) ?? undefined,
+      }
+
 /**
  * Transform row data to include user objects for authorship fields
  */
@@ -95,33 +113,9 @@ export function transformRowWithAuthorship(
     deletedByUserEmail,
     ...recordFields
   } = row
-
-  const createdByUser =
-    createdByUserId !== null && createdByUserId !== undefined
-      ? {
-          id: createdByUserId as string,
-          name: createdByUserName as string | undefined,
-          email: createdByUserEmail as string | undefined,
-        }
-      : undefined
-
-  const updatedByUser =
-    updatedByUserId !== null && updatedByUserId !== undefined
-      ? {
-          id: updatedByUserId as string,
-          name: updatedByUserName as string | undefined,
-          email: updatedByUserEmail as string | undefined,
-        }
-      : undefined
-
-  const deletedByUser =
-    deletedByUserId !== null && deletedByUserId !== undefined
-      ? {
-          id: deletedByUserId as string,
-          name: deletedByUserName as string | undefined,
-          email: deletedByUserEmail as string | undefined,
-        }
-      : undefined
+  const createdByUser = authorOf(createdByUserId, createdByUserName, createdByUserEmail)
+  const updatedByUser = authorOf(updatedByUserId, updatedByUserName, updatedByUserEmail)
+  const deletedByUser = authorOf(deletedByUserId, deletedByUserName, deletedByUserEmail)
 
   return {
     ...recordFields,

@@ -9,10 +9,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import {
   resolveInterpreterString,
-  resolveInterpreterStringOverrides,
   resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
 import { liftActionConfirms } from '@/presentation/render/props/action-confirm-lift'
+import { withoutActionsOnUnreadableFields } from '@/presentation/render/props/drawer-action-access'
 import { recordTextFieldsOf } from '@/presentation/render/props/record-value-format'
 import {
   applyDrawerFieldAccess,
@@ -26,6 +26,7 @@ import {
   type DrawerFieldLocale,
 } from '@/presentation/render/props/resolve-record-drawer-fields'
 import {
+  recordNounOf,
   resolveGenericSheet,
   type GenericSheet,
 } from '@/presentation/render/props/resolve-record-drawer-generic'
@@ -34,9 +35,11 @@ import {
   resolveRelatedSections,
   type RelatedCaller,
 } from '@/presentation/render/props/resolve-record-drawer-related'
+import { panelMarksRead } from '@/presentation/render/props/resolve-row-expand'
 import { RELATED_CALLER_TABLES_KEY } from '@/presentation/render/resolve/caller-table-stamp'
 import { RECORD_TITLE_KEY } from '@/presentation/render/resolve/drawer-record-title-resolver'
 import { overlayLoadingLabel } from './overlay-loading-label'
+import { drawerControlLabels } from './record-drawer-control-labels'
 import { drawerCanEdit } from './record-drawer-edit-right'
 import { withSystemDateTime } from './record-drawer-system-instants'
 import type { ComponentRenderer } from './component-dispatch-config'
@@ -88,54 +91,24 @@ function authorClassName(
 }
 
 /**
- * The drawer's interpreter-provided control labels: save and close, plus the
- * CAP-8 related sections' create affordance, worded like the grid's toolbar.
+ * The sheet's `drawerSize`, which sizes a sheet bound to a record as it sizes
+ * a plain sheet: declared on the component, or in its `props`.
  */
-function drawerControlLabels(
-  currentLang: string | undefined,
-  languages: Languages | undefined
-): Readonly<Record<string, unknown>> {
-  const resolve = (key: string) => resolveInterpreterString(key, currentLang, languages)
-  return {
-    saveLabel: resolve('recordDrawer.save'),
-    savingLabel: resolve('form.saving'),
-    actionStrings: resolveInterpreterStringOverrides(['action.'], currentLang, languages),
-    closeLabel: resolve('recordDrawer.close'),
-    newRecordLabel: resolve('datatable.newRecord'),
-    cancelLabel: resolve('datatable.cancel'),
-    createFailedLabel: resolve('recordDrawer.relatedCreateFailed'),
-    saveFailedLabel: resolve('form.operationFailed'),
-    notFoundLabel: resolve('recordDrawer.notFound'),
-    readFailedLabel: resolve('recordDrawer.readFailed'),
-    retryLabel: resolve('recordDrawer.retry'),
-    // The words the island draws on its own: a footer question's Cancel, the
-    // navigation, the refusal banner's name and a refused footer write's toast.
-    builtInLabels: {
-      cancel: resolve('confirmGate.cancel'),
-      previous: resolve('recordDrawer.previous'),
-      next: resolve('recordDrawer.next'),
-      fullPage: resolve('recordDrawer.openFullPage'),
-      navigation: resolve('recordDrawer.navigation'),
-      position: resolve('recordDrawer.position'),
-      saveRefused: resolve('recordDrawer.saveRefused'),
-      createFailed: resolve('datatable.createFailed'),
-      validationError: resolve('recordDrawer.validationError'),
-      datePicker: {
-        'datePicker.pick': resolve('datePicker.pick'),
-        'datePicker.choose': resolve('datePicker.choose'),
-      },
-      writeRefusal: {
-        'rateLimit.retryIn': resolve('rateLimit.retryIn'),
-        'form.operationFailed': resolve('form.operationFailed'),
-      },
-    },
-  }
-}
+const drawerSizeOf = (
+  comp: Readonly<Record<string, unknown>>,
+  rawProps: Readonly<Record<string, unknown>> | undefined
+): unknown => comp['drawerSize'] ?? rawProps?.['drawerSize']
 
 /** The app's `design.badgeForm`, which a read-only drawer's option badges are painted in. */
 const badgeFormOf = (
   design: { readonly badgeForm?: DrawerFieldLocale['badgeForm'] } | undefined
 ) => (design?.badgeForm === undefined ? {} : { badgeForm: design.badgeForm })
+
+/** The footer actions offered to the reader: none whose condition reads a field she may not read. */
+const offeredActions = (
+  comp: Readonly<Record<string, unknown>>,
+  rawProps: Parameters<typeof readDrawerFieldAccess>[0]
+): unknown => withoutActionsOnUnreadableFields(comp['actions'], readDrawerFieldAccess(rawProps))
 
 /**
  * The drawer's field entries with every `$t:` label / description in the page
@@ -297,6 +270,22 @@ function drawerTitle(
 }
 
 /**
+ * An untitled table sheet's mark, and what one record of its table is (« Quote »),
+ * which heads a record holding no text value (« Quote 3 »).
+ */
+const recordNounProp = (
+  tables: Parameters<typeof recordTextFieldsOf>[0],
+  tableName: string | undefined,
+  currentLang: string | undefined,
+  languages: Languages | undefined
+): { readonly titleFromRecord: true; readonly recordNoun?: string } => {
+  const table = tables?.find((candidate) => candidate.name === tableName)
+  return table === undefined
+    ? { titleFromRecord: true }
+    : { titleFromRecord: true, recordNoun: recordNounOf(table, { currentLang, languages }) }
+}
+
+/**
  * A `drawer` carrying a `dataSource` — the record-detail/edit surface.
  *
  * `id`, `dataSource`, `recordFields`, `actions`, `role` and `canEdit` are
@@ -339,10 +328,11 @@ export const renderRecordBoundDrawer: ComponentRenderer = ({
   const props = {
     id: comp['id'] as string | undefined,
     title,
-    ...(titleFromRecord ? { titleFromRecord: true } : {}),
+    ...(titleFromRecord ? recordNounProp(tables, dataSource?.table, currentLang, languages) : {}),
     ...genericSheetProp({ rawProps, component, tables, languages, currentLang, session, design }),
     role,
-    table: dataSource?.table,
+    // On a table tracking reading, the panel marks the record it opens read for a signed-in reader.
+    ...{ table: dataSource?.table, ...panelMarksRead(tables, dataSource?.table, session) },
     system: dataSource?.system,
     // `recordFields` is OPTIONAL: omitting it DERIVES one control per declared
     // field of the bound table (the "one component serves every table"
@@ -354,7 +344,8 @@ export const renderRecordBoundDrawer: ComponentRenderer = ({
     // island only ever prints text.
     recordFields,
     // CAP-1: footer actions fire against the loaded record at click time.
-    actions: liftActionConfirms(comp['actions'], { currentLang, languages }),
+    // An action whose visibleWhen reads a field the reader may not read is not offered.
+    actions: liftActionConfirms(offeredActions(comp, rawProps), { currentLang, languages }),
     // CAP-5: the composed-content slot. The island places it after the record
     // and before the footer, and resolves the `$record.*` tokens it carries once
     // the record lands — they cannot be resolved here, because at SSR the drawer
@@ -370,11 +361,11 @@ export const renderRecordBoundDrawer: ComponentRenderer = ({
     navigation: comp['navigation'],
     // The author's class reaches the surface the reader sees — the host is a
     // hidden marker, and the surface is portaled out of it.
-    className: authorClassName(rawProps),
+    ...{ className: authorClassName(rawProps), drawerSize: drawerSizeOf(comp, rawProps) },
     canEdit: drawerCanEdit(comp, recordFields, tables),
     // Interpreter-provided control labels, resolved server-side so author
     // `languages.translations` overrides apply (the island cannot see them).
-    ...drawerControlLabels(currentLang, languages),
+    ...drawerControlLabels({ currentLang, languages, tables, component: comp, rawProps }),
   }
   return (
     <div

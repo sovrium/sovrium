@@ -6,7 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { text, timestamp, jsonb, index } from 'drizzle-orm/pg-core'
+import { bigint, text, timestamp, jsonb, index } from 'drizzle-orm/pg-core'
 import { users } from '../../../auth/better-auth/schema'
 import { systemSchema } from './migration-audit'
 
@@ -20,6 +20,17 @@ import { systemSchema } from './migration-audit'
  * - restore: A soft-deleted record was restored
  */
 export type ActivityAction = 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
+
+/**
+ * The actions of a record's sharing (`permissions.share`): a share made or
+ * changed, and a share removed. They are written beside the record's changes
+ * but are no change of it, so the record history and the activity feed never
+ * read them: the shares of a record are listed only to who may share it.
+ */
+export type ShareAction = 'share' | 'unshare'
+
+/** The share actions, as the record history and the activity feed leave them out. */
+export const SHARE_ACTIONS: readonly ShareAction[] = ['share', 'unshare']
 
 /**
  * Activity Log Changes Type
@@ -86,6 +97,18 @@ export const activityLogs = systemSchema.table(
     // Request context for security auditing
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+
+    // The name given to the version this entry left, or null (plain text)
+    label: text('label'),
+
+    // The order entries were written in, breaking a tie between two entries
+    // of one instant (the history is ordered by `created_at` first). Numbered
+    // from the sequence `system.activity_logs_seq_seq`, which the column owns;
+    // the entries written before the column existed hold none, so the upgrade
+    // that added it filled no row. SQLite reads the row's own `rowid` instead.
+    seq: bigint('seq', { mode: 'number' }).default(
+      sql`nextval('"system"."activity_logs_seq_seq"'::regclass)`
+    ),
   },
   (table) => [
     // Index for recent activity queries (most common)

@@ -34,7 +34,7 @@ Tool names are compiled from the app's `name`: an app named `crm` exposes `crm_c
 | --------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `sovrium:<app>_config_list_files` | none                                                             | `{ files: [{ path, sha256, bytes }] }` — the root and every `$ref` partial |
 | `sovrium:<app>_config_read_file`  | `path`                                                           | `{ path, content, sha256 }` — the whole file, verbatim                     |
-| `sovrium:<app>_config_write_file` | `path`, `content`, `expectedSha`, `acknowledgeDataLoss` optional | `{ path, sha256, snapshot, reloadHint }`                                   |
+| `sovrium:<app>_config_write_file` | `path`, `content`, `expectedSha`, `acknowledgeDataLoss` optional | `{ path, sha256, snapshot, reloadHint, notices }`                          |
 | `sovrium:<app>_config_undo`       | none                                                             | `{ snapshot, files }` — which snapshot was restored and what it changed    |
 
 Both writers are marked destructive, so a careful client asks the person before running them. That is correct; do not try to avoid it.

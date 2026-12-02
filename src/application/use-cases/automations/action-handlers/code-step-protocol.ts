@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { readCallRejection, type CallRejection } from './call-rejection'
 import type { StepLogEntry } from './shared'
 
 /**
@@ -30,21 +31,34 @@ export interface CodeStepData {
   readonly inputData: Readonly<Record<string, unknown>>
   readonly env: Readonly<Record<string, string>>
   readonly run: { readonly attempt: number }
+  /** A read model's checked params (`context.params`); absent for a code step. */
+  readonly params?: Readonly<Record<string, unknown>>
 }
 
-/** What a worker is created with (`workerData`): the code to run and its data context. */
+/**
+ * What a worker is created with (`workerData`): the code to run and its data
+ * context. `sealed` runs it in the sealed realm a read model's code runs in
+ * (`code-step-sealed-realm.ts`), where its context is its params and its
+ * action calls, and nothing of the host's.
+ */
 export interface CodeStepStart {
   readonly source: string
   readonly data: CodeStepData
+  readonly sealed?: boolean
 }
 
-/** Server → worker: the answer to one `action` call. */
+/**
+ * Server → worker: the answer to one `action` call. A failed call carries its
+ * message and, for a request that did not succeed, why in fields
+ * (`rejection`), which the worker sets on the `Error` the script catches.
+ */
 export type ToWorker = {
   readonly type: 'action-result'
   readonly id: string
   readonly ok: boolean
   readonly value?: unknown
   readonly error?: string
+  readonly rejection?: CallRejection
 }
 
 /** Which action a step called: a template by name, or a native type and operator. */
@@ -150,20 +164,22 @@ export const decodeFromWorker = (message: unknown): FromWorker | undefined => {
   return decode === undefined ? undefined : decode(message)
 }
 
-/** The answer to an `action` call: its output, or the reason it failed. */
+/** The answer to an `action` call: its output, or the reason it failed and why in fields. */
 export const actionResult = (
   id: string,
   settled:
     { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown }
-): ToWorker =>
-  settled.ok
-    ? { type: 'action-result', id, ok: true, value: settled.value }
-    : {
-        type: 'action-result',
-        id,
-        ok: false,
-        error: settled.error instanceof Error ? settled.error.message : String(settled.error),
-      }
+): ToWorker => {
+  if (settled.ok) return { type: 'action-result', id, ok: true, value: settled.value }
+  const rejection = readCallRejection(settled.error)
+  return {
+    type: 'action-result',
+    id,
+    ok: false,
+    error: settled.error instanceof Error ? settled.error.message : String(settled.error),
+    ...(rejection === undefined ? {} : { rejection }),
+  }
+}
 
 /** The class of an object that is not plain data (a list or a plain object), or `undefined`. */
 const classKind = (value: object): string | undefined => {

@@ -22,8 +22,13 @@
  *    (`deploy-follow.ts`), and once its share address answers the command
  *    prints it and the day it expires — never `Live at`.
  *
- * `--seed` is refused before anything is built: the preview starts from the
- * bundle's own `seed/` folder. So is an `--env <file>` that sets
+ * `--branch <name>` names the preview after a git branch, each branch with a
+ * preview of its own, and `--branch <name> --delete` removes it
+ * (`preview-branch.ts`). `--ci` prints progress as JSON lines, as
+ * `sovrium deploy --ci` does.
+ *
+ * `--seed` without `--branch` is refused before anything is built: the
+ * preview starts from the bundle's own `seed/` folder. So is an `--env <file>` that sets
  * `DATABASE_URL` or a credential (a name ending in `_SECRET`, `_TOKEN`, `_KEY`
  * or `_PASSWORD`), unless `--allow-production-env`: a preview answers at a
  * share address anyone with the link can open. The share address is the cloud's answer,
@@ -37,10 +42,12 @@ import { CliRefusal, withFlags } from '@/cli/runtime/run-command'
 import { explicitAddress } from './cloud-app-lookup'
 import { assertNetworkAllowed } from './cloud-session'
 import { cloudTargetFlags, signedInCloud } from './cloud-sign-in'
-import { announceAndFollow } from './deploy-follow'
-import { PREVIEW_INTAKE, ship, shipFlags } from './deploy-ship'
+import { announceAndFollow, jsonLinesReporter, quietReporter, withCiOutput } from './deploy-follow'
+import { PREVIEW_INTAKE } from './deploy-intake'
+import { ship, shipFlags } from './deploy-ship'
 import { configPathOf } from './deploy-target'
 import { readEnvFile } from './env-push'
+import { appToClean, branchOf, branchPreviewIntake, deleteBranchPreview } from './preview-branch'
 
 /** The flags `sovrium preview` reads. */
 export const previewFlags = defineFlags({
@@ -49,6 +56,9 @@ export const previewFlags = defineFlags({
   seed: flag.switch('--seed'),
   noWait: flag.switch('--no-wait'),
   allowProductionEnv: flag.switch('--allow-production-env'),
+  branch: flag.occurrence('--branch'),
+  delete: flag.switch('--delete'),
+  ci: flag.switch('--ci'),
 })
 
 type PreviewFlags = FlagsOf<typeof previewFlags>
@@ -59,9 +69,9 @@ export interface PreviewCommandOptions {
   readonly flags: PreviewFlags
 }
 
-/** `--seed` fills a live app; a preview starts from the bundle's own seed. */
+/** `--seed` fills a live app; a preview starts from the bundle's own seed, a branch preview on request. */
 const refuseSeed = (flags: PreviewFlags, slug: string | undefined) =>
-  flags.seed
+  flags.seed && !flags.branch.given
     ? Effect.fail(
         new CliRefusal({
           headline: '--seed is not available with sovrium preview — nothing was built or sent.',
@@ -97,10 +107,37 @@ const refuseProductionEnv = (flags: PreviewFlags) =>
     })
   })
 
-/** Sign-in check, ship through the preview door, and (unless `--no-wait`) follow it. */
+/** `--branch <name> --delete`: remove that one branch's preview. `--delete` alone is refused. */
+const removeBranchPreview = (options: PreviewCommandOptions, branch: string | undefined) =>
+  Effect.gen(function* () {
+    if (branch === undefined) {
+      return yield* new CliRefusal({
+        headline:
+          '--delete removes the preview of one branch, and no branch is named — nothing was sent.',
+        guidance:
+          "Name it with --branch, for example 'sovrium preview --branch feature/invoice-pdf --delete'.",
+      })
+    }
+    const explicit = yield* explicitAddress(options.flags.app)
+    yield* assertNetworkAllowed('preview')
+    const cloud = yield* signedInCloud(options.flags.host)
+    const configPath = yield* configPathOf(options.configFile)
+    const app = yield* appToClean(explicit, configPath, cloud.origin)
+    yield* deleteBranchPreview(
+      cloud,
+      { app, branch },
+      options.flags.ci ? jsonLinesReporter : quietReporter
+    )
+  })
+
+/** Sign-in check, ship through the preview door (or a branch's), and (unless `--no-wait`) follow it. */
 const preview = (options: PreviewCommandOptions) =>
   Effect.gen(function* () {
     const { flags } = options
+    // The branch name first: a name that is not a plain branch name stops everything.
+    const branch = yield* branchOf(flags.branch)
+    if (flags.delete) return yield* removeBranchPreview(options, branch)
+    const report = flags.ci ? jsonLinesReporter : quietReporter
     const explicit = yield* explicitAddress(flags.app)
     yield* refuseSeed(flags, explicit)
     yield* refuseProductionEnv(flags)
@@ -109,10 +146,11 @@ const preview = (options: PreviewCommandOptions) =>
     const configPath = yield* configPathOf(options.configFile)
     const { deployment, target } = yield* ship(
       cloud,
-      { flags, configPath, explicit },
-      PREVIEW_INTAKE
+      { flags, configPath, explicit, ...(flags.ci ? { report } : {}) },
+      branch === undefined ? PREVIEW_INTAKE : branchPreviewIntake(branch, flags.seed)
     )
     const { previewUrl } = deployment
+    const named = branch === undefined ? 'Preview' : `Preview of ${branch}`
     yield* announceAndFollow(cloud, deployment, {
       slug: target.slug,
       replayed: `Already previewed (revision ${deployment.deploymentId}).`,
@@ -120,11 +158,15 @@ const preview = (options: PreviewCommandOptions) =>
       noWait: flags.noWait,
       noWaitLines: [`Preview URL: ${previewUrl} — answers once the deployment is live.`],
       verb: 'preview',
-      arrived: () => [`Preview at ${previewUrl}.`, `Expires ${deployment.expiresAt.slice(0, 10)}.`],
+      arrived: () => [
+        `${named} at ${previewUrl}.`,
+        `Expires ${deployment.expiresAt.slice(0, 10)}.`,
+      ],
+      report,
     })
   })
 
 /** Handle `sovrium preview`: the config, and its flags. */
 export const handlePreviewCommand = withFlags(previewFlags, ({ configFile, flags }) =>
-  preview({ configFile, flags })
+  withCiOutput(flags.ci, preview({ configFile, flags }))
 )

@@ -5,71 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { fillTemplateText } from '@/domain/models/app/pages/template-input-service'
+import { interpolateTemplateVariables } from '@/domain/models/app/pages/template-variable-service'
 import { toKebabCase } from '@/presentation/design/string-utils'
 import type { ComponentEntry } from '@/presentation/render/resolve/component-rewrite'
-
-/**
- * Resolves a dot-notation path in an object
- *
- * Traverses nested objects using dot-separated path segments.
- * Returns undefined if any segment is missing or non-object.
- *
- * @param obj - The root object to traverse
- * @param path - Dot-separated path (e.g., 'user.name', 'a.b.c')
- * @returns The resolved value, or undefined if not found
- */
-function resolveDotPath(obj: Record<string, unknown>, path: string): unknown {
-  return path.split('.').reduce<unknown>((current, part) => {
-    if (current === null || typeof current !== 'object') return undefined
-    return (current as Record<string, unknown>)[part]
-  }, obj)
-}
-
-/**
- * Replaces variable placeholders in a string with actual values
- *
- * Uses regex with word boundary checking to avoid partial matches.
- * Supports dot notation for nested object access ($user.name).
- * For example, $icon will not match inside $iconColor.
- *
- * @param value - String that may contain $variable placeholders
- * @param vars - Variables for substitution (supports nested objects)
- * @returns String with all variables replaced
- *
- * @example
- * ```typescript
- * replaceVariables('$title', { title: 'Hello' })  // 'Hello'
- * replaceVariables('$price/month', { price: '49' })  // '49/month'
- * replaceVariables('box-$variant', { variant: 'primary' })  // 'box-primary'
- * replaceVariables('$user.name', { user: { name: 'Alice' } })  // 'Alice'
- * ```
- */
-function replaceVariables(value: string, vars: Record<string, unknown>): string {
-  // Step 1: Handle $varPath | default: 'value' or "value" patterns first (supports dot notation)
-  const withDefaults = value.replace(
-    /\$([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*)\s*\|\s*default:\s*['"]([^'"]*)['"]/g,
-    (_, varPath, defaultValue) => {
-      const resolved = resolveDotPath(vars, varPath)
-      if (resolved === undefined || resolved === null || typeof resolved === 'object') {
-        return defaultValue
-      }
-      return String(resolved)
-    }
-  )
-
-  // Step 2: Replace all $varPath references (supports dot notation)
-  // Use negative lookahead to avoid partial matches (e.g., $icon won't match inside $iconColor)
-  return withDefaults.replace(
-    /\$([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*)(?![a-zA-Z0-9_.])/g,
-    (match, varPath) => {
-      const resolved = resolveDotPath(vars, varPath)
-      if (resolved === undefined || resolved === null || typeof resolved === 'object') {
-        return match
-      }
-      return String(resolved)
-    }
-  )
-}
 
 /**
  * Substitutes variable values in a value
@@ -99,7 +38,7 @@ export function substituteVariableValues(value: unknown, vars?: Record<string, u
     return value
   }
 
-  return replaceVariables(value, vars)
+  return interpolateTemplateVariables(value, vars)
 }
 
 /**
@@ -151,6 +90,7 @@ export function substituteChildrenVariables<T extends ComponentEntry>(
 
     return {
       ...child,
+      ...substituteOptionValues(child, vars),
       ...substituteActiveMarker(child, vars),
       ...substitutePlacementValues(child, vars),
       props: substitutedProps,
@@ -158,6 +98,54 @@ export function substituteChildrenVariables<T extends ComponentEntry>(
       content: substitutedContent,
     }
   })
+}
+
+/**
+ * The keys of a node this module substitutes on their own terms (`props`
+ * normalises its attribute names, `children` recurses node by node, the
+ * current-item marker and a nested placement's values have their own pass),
+ * plus the ones that say WHAT the node is, which stay as written: its type, its
+ * element, and the template a nested placement names.
+ */
+const NODE_KEYS_KEPT_APART: ReadonlySet<string> = new Set([
+  'props',
+  'children',
+  'content',
+  'activeWhen',
+  'activeProps',
+  'vars',
+  'variables',
+  'type',
+  'element',
+  'component',
+  '$ref',
+])
+
+/**
+ * Substitutes the placement's variables into every other option a node of a
+ * template carries, at any depth: a code block's `filename`, a table's
+ * `columns[].label`, a list's empty message. One string pass per value
+ * (`fillTemplateText`, the walk a template declaring inputs goes through), so a
+ * value inserted is never read a second time, a name the placement does not
+ * pass stays as written (a `$record.*` binding is still a binding), and object
+ * keys are never substituted.
+ *
+ * @param node - a template node (the root's options, or a child)
+ * @param vars - the placement's values
+ * @returns only the substituted options, to spread over the node
+ */
+export function substituteOptionValues(
+  node: object,
+  vars?: Record<string, unknown>
+): Record<string, unknown> {
+  if (!vars) return {}
+  const options = Object.entries(node).filter(([key]) => !NODE_KEYS_KEPT_APART.has(key))
+  return Object.fromEntries(
+    options.map(([key, value]) => [
+      key,
+      fillTemplateText(value, (text) => substituteVariableValues(text, vars) as string),
+    ])
+  )
 }
 
 /** The two keys a placement passes its values under. */
@@ -328,7 +316,7 @@ export function substitutePropsVariables(
 
     if (typeof value === 'string') {
       // Handle partial substitution within strings (e.g., 'box-$variant' → 'box-primary')
-      return { ...acc, [normalizedKey]: replaceVariables(value, vars) }
+      return { ...acc, [normalizedKey]: interpolateTemplateVariables(value, vars) }
     } else if (value && typeof value === 'object' && !Array.isArray(value)) {
       // Recursively handle nested objects (like style props)
       return {

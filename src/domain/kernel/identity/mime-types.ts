@@ -69,6 +69,9 @@ const EXTENSION_MIME_MAP: Readonly<Record<string, string>> = /* @__PURE__ */ Obj
     xml: 'application/xml',
     // WebVTT captions. A browser refuses a `<track>` served as anything else.
     vtt: 'text/vtt',
+    // Calendar invites and contact cards, which a calendar or address book opens by type.
+    ics: 'text/calendar',
+    vcf: 'text/vcard',
     // Office documents, OpenDocument and the legacy binary formats
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -194,31 +197,33 @@ export const isDecodableImageKey = (key: string): boolean =>
   isImageKey(key) && !UNDECODABLE_IMAGE_EXTENSIONS.has(extensionOf(key) ?? '')
 
 /**
- * MIME types that are images but carry ACTIVE content a browser will execute
- * when rendered inline (embedded `<script>`, event handlers, external refs).
- * `image/svg+xml` is the canonical case — an SVG served `inline` is a stored-XSS
- * vector. Such types must be served as `attachment` (forced download) with a
- * blocking CSP, never `inline`.
+ * Whether a type may be shown INLINE: an image, except SVG, which is a
+ * document that can carry a script. The same set the serving routes allowed
+ * before the stored type was read.
  */
-const ACTIVE_IMAGE_MIME_TYPES: ReadonlySet<string> = new Set(['image/svg+xml'])
+const isInlineImageType = (type: string): boolean =>
+  type.startsWith('image/') && type !== 'image/svg+xml'
+
+/** How a route serves a stored file: shown in the page, or saved. */
+export type ServedDisposition = 'inline' | 'attachment'
 
 /**
- * True when the key names a RASTER image safe to render `inline` — an image
- * type that carries NO active content (png/jpeg/gif/webp). SVG and any other
- * active image type return `false` so the caller forces `attachment` + CSP
- * (Finding #2 — signed-download SVG XSS neutralization).
+ * The one rule every route serving a stored file follows. A file is shown
+ * inline only when the type it is STORED (and served) as AND the type its
+ * name gives both say an image other than SVG; with `pdf`, also when both say PDF (a
+ * preview frame, a chat attachment). Anything else is an `attachment`: a
+ * markup file named `.png`, an image named `.html`, an SVG, a document.
  */
-export const isInlineSafeImageKey = (key: string): boolean =>
-  isInlineSafeImageMime(inferMimeFromKey(key))
-
-/**
- * True when `mime` is a RASTER image type safe to render `inline`: an image
- * type carrying no active content. `image/svg+xml` and any other active image
- * type return `false`, as does every non-image type.
- */
-export const isInlineSafeImageMime = (mime: string): boolean => {
-  const normalised = mime.split(';')[0]?.trim().toLowerCase() ?? ''
-  return normalised.startsWith('image/') && !ACTIVE_IMAGE_MIME_TYPES.has(normalised)
+export const servedDisposition = (
+  name: string,
+  storedType: string,
+  serving: { readonly pdf: boolean } = { pdf: false }
+): ServedDisposition => {
+  const stored = canonicalMimeType(storedType)
+  const named = inferMimeFromKey(name)
+  const raster = isInlineImageType(stored) && isInlineImageType(named)
+  const pdf = serving.pdf && stored === 'application/pdf' && named === 'application/pdf'
+  return raster || pdf ? 'inline' : 'attachment'
 }
 
 /**

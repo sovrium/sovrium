@@ -1,0 +1,57 @@
+# The list of the shops that sell Fernhill & Co's bread, for anyone with the
+# link: no account, no sign-in. It reads the companies table through its
+# public view (config/tables/companies.yaml), which serves only the name and
+# the city; the table itself stays closed to visitors, so nothing else of a
+# company, such as its open deals, can reach this page.
+name: stockists
+path: /stockists
+meta:
+  title: Where to find our bread · Fernhill & Co
+  description: The shops, cafés and restaurants that sell Fernhill & Co's bread, and their city.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:px-6
+        children:
+          - type: container
+            props:
+              className: flex flex-col gap-1
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm font-medium text-muted-foreground
+                content: Fernhill & Co
+              - type: text
+                element: h1
+                props:
+                  className: text-2xl font-semibold
+                content: Where to find our bread
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: The shops, cafés and restaurants we bake for. A shop near you is missing? Ask it to fill in our stockist form.
+          - type: container
+            element: section
+            props:
+              aria-label: Our stockists
+              className: flex flex-col
+            children:
+              - type: list
+                dataSource:
+                  table: companies
+                  view: shop_list
+                listDisplay:
+                  maxItems: 100
+                  emptyMessage: No shops listed yet. Our stockists appear here once we supply them.
+                  itemTemplate:
+                    title: $record.name
+                    metadata:
+                      - { field: city }

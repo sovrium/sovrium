@@ -38,7 +38,7 @@ export const entry = defineLibraryEntry({
       props: {
         dismissible: true,
         'aria-label': 'Announcement',
-        className: 'w-full justify-center text-md',
+        className: 'w-full justify-center text-sm',
         style: {
           backgroundColor: 'var(--color-primary)',
           color: 'var(--color-primary-foreground)',

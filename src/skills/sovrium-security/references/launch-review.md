@@ -32,7 +32,6 @@ Accounts used: anonymous, <role A>, <role B>, admin
 
 ## D. Public writes                              Grade:
 - Public forms, each intended:                  <list>
-- antiSpam left at its defaults or tightened:   <list>
 - Tables with create: all, each intended:       <list>
 - Signing grants set to all:                    <list>
 - Inbound webhooks authenticated:               <list>

@@ -2,27 +2,30 @@
 
 > The credential strategy: the password policy, verification before sign-in, and the one strategy two-factor authentication can sit on.
 
-A user picks a password, it is validated and hashed server-side, and a session is issued on a successful match. It is the only strategy two-factor authentication can layer on, because TOTP enrols against a password credential.
+Users sign up with an email and a password. It is the only strategy two-factor authentication can sit on. `- type: emailAndPassword` alone is a working setup.
 
 ```yaml
 auth:
   strategies:
     - type: emailAndPassword
-      minPasswordLength: 12
-      maxPasswordLength: 128
+      minPasswordLength: 12 # 8 to 128, default 8
       requireEmailVerification: true
       autoSignIn: true
 ```
 
-<!-- sovrium:options EmailAndPasswordStrategySchema -->
+Every field that sets a password shows "At least 12 characters" under it, with your minimum, in the page language. An administrator creating an account is held to the same minimum.
 
-Every property is optional: `- type: emailAndPassword` on its own is a valid, working strategy. `minPasswordLength` defaults to 8 and accepts 6 to 128; `maxPasswordLength` defaults to 128 and accepts 8 to 256. Both bounds are enforced at their own extremes, so a configuration cannot ask for a four-character minimum.
+:::details When a password is refused for its length
 
-The minimum is also said where it applies. Every password field that sets a password (signing up, choosing a new password from a reset link, accepting an invitation, and any page form field marked `autocomplete: new-password`) shows "At least 8 characters" under it, with your `minPasswordLength` in place of 8, worded in the page language. The sign-in field asks for a password the reader already has and shows nothing.
+- `minPasswordLength` of 7 or less fails validation, naming the floor of 8.
+- A password longer than 128 characters is refused on every app.
+- An administrator's `POST /api/auth/admin/create-user` with a shorter password answers `400`, naming the minimum.
+
+:::
 
 ## Verification before sign-in
 
-With `requireEmailVerification: true`, signing up creates the account but not a usable session. A verification email is sent, rendered from the `verification` template, and sign-in is refused until the link is followed.
+With `requireEmailVerification: true`, sign-up sends a verification email and sign-in is refused until the user opens the link. Turn it on for public sign-up.
 
 ```yaml
 auth:
@@ -35,29 +38,78 @@ auth:
       text: 'Hi $name, confirm your email: $url'
 ```
 
-This is the setting that separates "anyone with an email box" from "anyone who can type an address". Turn it on for public sign-up. It matters less when accounts are created by an admin, who can mark the address verified at creation.
+It is on by default when the app also has an `oauth` strategy, an `auth.sso` provider or `allowedEmailDomains`. A federated sign-in joins an account by its email, so an unconfirmed password account could be taken over. Write `false` to turn it off anyway, for instance when only admins create accounts.
 
-It is on by default when the app also offers a federated way in (an `oauth` strategy or an `auth.sso` provider), and off otherwise. A federated provider links an existing account by its email address, so an account opened with a password on an address its owner never confirmed would otherwise be handed that owner's identity at their first federated sign-in. Write `requireEmailVerification: false` to turn it off beside a provider anyway, for instance when every account is created by an admin.
+:::details When nobody can finish signing up
 
-**Verification needs SMTP.** With no SMTP configured the app boots with email disabled, the message is never sent, and a user who signs up under this setting can never complete sign-in. That combination is worth checking on the deploy target rather than locally.
+- Verification needs SMTP. Without it the email is never sent and nobody who signs up can sign in. Check SMTP on the deploy target.
+
+:::
 
 ## Auto sign-in
 
-`autoSignIn` defaults to `true`: a successful sign-up issues a session immediately, so the user never types the password they just chose.
+`autoSignIn` (default `true`) signs the user in right after sign-up. Set it to `false` to send them to the sign-in form instead. With verification required there is no session to open until the link is followed.
 
-Set it to `false` to return them to the sign-in form instead. That is worth doing when signing up is a privileged act you want re-authenticated, and unavoidable in practice when verification is required, since there is nothing to sign into yet.
+## Password reset
 
-## Password reset ships with the strategy
+Reset ships with the strategy. A request emails a single-use link from the `resetPassword` template. The link opens your page holding the `setNewPassword` form, or `/reset-password/new` (the `auth-password-reset-new` block) when you have none.
 
-There is nothing to enable. A reset request emails a single-use link rendered from the `resetPassword` template, and an admin can also set a password directly through the admin API. The link opens the first of your pages that holds the form choosing the new password (`action: { type: auth, method: setNewPassword }`), carrying its token; with no such page it opens `/reset-password/new`, the address of the `auth-password-reset-new` block.
+```yaml
+- type: form
+  action: { type: auth, method: setNewPassword }
+```
 
-The way to the request is drawn for you too. When one of your pages holds the form that asks for a reset link (`action: { type: auth, method: resetPassword }`) and the instance has outgoing mail configured, every email sign-in form (`method: login`, `strategy: email`) draws "Forgot your password?" at the end of its Password label row, above the field, linking to that page, in the page's language. With no such page, or with no outgoing mail, the row holds the label alone, so the link never leads to a page that is not there or to a reset email that never leaves. There is no option to set, and no link to author beside the form.
+After saving, the form goes to its `onSuccess.navigate`, or shows "Your password is set. Use it to sign in." with a link to your `auth.loginPage`.
+
+Every email sign-in form draws a "Forgot your password?" link to your page holding the `resetPassword` form.
+
+:::details When "Forgot your password?" is missing
+
+- It appears only when a page holds a form with `action: { type: auth, method: resetPassword }` and outgoing mail is configured.
+
+:::
+
+## Refusing breached passwords
+
+`rejectBreachedPasswords: true` checks every new password against a list of passwords exposed in breaches.
+
+```yaml
+auth:
+  strategies:
+    - type: emailAndPassword
+      rejectBreachedPasswords: true
+```
+
+Name the list in the environment, one of:
+
+- `SOVRIUM_BREACHED_PASSWORDS_FILE`: a Pwned Passwords file (`SHA-1:count` lines, sorted by hash), searched on this machine.
+- `SOVRIUM_BREACHED_PASSWORDS_RANGE_URL`: a range service such as `https://api.pwnedpasswords.com/range/`. It receives only the first five characters of the password's SHA-1.
+
+A breached password answers `400` with `PASSWORD_BREACHED` and "This password has appeared in a data breach. Choose another one."
+
+:::details How the breach check behaves
+
+- With neither variable set, the server refuses to start, naming both. With both, the file wins.
+- The range URL must be `https`, or `http` to this machine. A request has a three-second limit.
+- If the list cannot be read or the service fails, the password is refused with `PASSWORD_CHECK_UNAVAILABLE` and "We could not check this password right now. Try again in a moment." An outage never turns the check off.
+- Checked: sign-up, password change, reset by link or code, accepted invitation, admin account creation and reset, the `auth/createUser` automation step with a `password`, and `sovrium seed` (which exits 1 naming `SOVRIUM_SEED_PASSWORD`).
+- Not checked: sign-in, `sovrium admin reset-password`, and passwords the engine generates. `sovrium admin create` only warns.
+- A breached `AUTH_ADMIN_PASSWORD` is warned about at every start, never refused.
+
+:::
 
 ## Changing the account's email
 
-A signed-in user moves their account to another address with `POST /api/auth/change-email` and a `newEmail`. Two things guard the move, because whoever holds the address receives every password reset that follows:
+A signed-in user moves to another address with `POST /api/auth/change-email` and a `newEmail`. The current address must confirm first: it gets a link, then the new address gets its own. Following that second link moves the account. See **Email Templates** for the wording.
 
-- **It needs a recent sign-in.** A session older than a day answers `403` with the code `SESSION_NOT_FRESH`, and the address stays as it is: sign in again, then ask.
-- **The current address agrees first.** When the current address is verified, it receives a message naming the new address, with a link to confirm. Nothing is sent to the new address until that link is followed; the new address then receives its own message, and following that one moves the account. Ignoring the first message leaves everything as it was. See [Email Templates](/en/docs/auth-email-templates) for the wording.
+:::details When an email change is refused
 
-A new address on a domain an identity provider owns is refused outright; see [Single Sign-On](/en/docs/auth-sso).
+- A session older than a day answers `403` with `SESSION_NOT_FRESH`. Sign in again, then ask.
+- An address on a domain an identity provider owns is refused (see **Single Sign-On**).
+- A blank address or one on the reserved `.invalid` domain answers `400`, for the person and for an administrator (`POST /api/auth/admin/update-user`). Creating an account there is refused the same way.
+
+:::
+
+## Configuration
+
+<!-- sovrium:options EmailAndPasswordStrategySchema -->

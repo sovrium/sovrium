@@ -59,8 +59,6 @@ export interface TranscribeInput {
   readonly language?: string
   /** Tier the model is resolved from; `accurate` when omitted. */
   readonly quality?: SpeechTier
-  /** Exact model, overriding the tier. */
-  readonly model?: string
   /** Vocabulary hint: names and jargon the engine should expect. */
   readonly prompt?: string
   /** Ask for per-segment timings. */

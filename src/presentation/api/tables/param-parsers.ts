@@ -17,29 +17,40 @@ import {
   type AggregatePercentile,
   type PercentileFields,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
+import {
+  AGGREGATE_VALUE_COUNTS,
+  isAggregateValueCount,
+  type AggregateValueCount,
+  type ValueCountFields,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
 import { recordReadLanguageOf } from './record-read-language'
 import type { Context } from 'hono'
 
-type AggregateParams = PercentileFields & {
-  readonly count?: boolean
-  readonly sum?: readonly string[]
-  readonly avg?: readonly string[]
-  readonly min?: readonly string[]
-  readonly max?: readonly string[]
-  /**
-   * When true, the aggregate parameter was provided in the shortcut
-   * comma-separated `field:op` form (e.g. `amount:sum,amount:count`).
-   * In that case, and when a single field is referenced, the response
-   * flattens `aggregations.sum = { field: value }` to `aggregations.sum = value`.
-   */
-  readonly shortcut?: boolean
-}
+type AggregateParams = PercentileFields &
+  ValueCountFields & {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+    /**
+     * When true, the aggregate parameter was provided in the shortcut
+     * comma-separated `field:op` form (e.g. `amount:sum,amount:count`).
+     * In that case, and when a single field is referenced, the response
+     * flattens `aggregations.sum = { field: value }` to `aggregations.sum = value`.
+     */
+    readonly shortcut?: boolean
+  }
 
 const AGGREGATE_OPS = ['sum', 'count', 'avg', 'min', 'max'] as const
-type AggregateOp = (typeof AGGREGATE_OPS)[number] | AggregatePercentile
+type AggregateOp = (typeof AGGREGATE_OPS)[number] | AggregatePercentile | AggregateValueCount
 
 function isAggregateOp(value: string): value is AggregateOp {
-  return (AGGREGATE_OPS as readonly string[]).includes(value) || isAggregatePercentile(value)
+  return (
+    (AGGREGATE_OPS as readonly string[]).includes(value) ||
+    isAggregatePercentile(value) ||
+    isAggregateValueCount(value)
+  )
 }
 
 type ShortcutEntry = { readonly field: string; readonly op: AggregateOp }
@@ -59,10 +70,19 @@ function entriesToAggregateParams(entries: readonly ShortcutEntry[]): AggregateP
   const percentiles = Object.fromEntries(
     AGGREGATE_PERCENTILES.map((p) => [p, fieldsFor(p)] as const).filter(([, f]) => f.length > 0)
   ) as PercentileFields
+  const valueCounts = Object.fromEntries(
+    AGGREGATE_VALUE_COUNTS.map((n) => [n, fieldsFor(n)] as const).filter(([, f]) => f.length > 0)
+  ) as ValueCountFields
   const hasCount = entries.some((e) => e.op === 'count')
   const hasAny =
     hasCount ||
-    sum.length + avg.length + min.length + max.length + Object.keys(percentiles).length > 0
+    sum.length +
+      avg.length +
+      min.length +
+      max.length +
+      Object.keys(percentiles).length +
+      Object.keys(valueCounts).length >
+      0
   if (!hasAny) return undefined
   return {
     ...(hasCount ? { count: true } : {}),
@@ -71,6 +91,7 @@ function entriesToAggregateParams(entries: readonly ShortcutEntry[]): AggregateP
     ...(min.length > 0 ? { min } : {}),
     ...(max.length > 0 ? { max } : {}),
     ...percentiles,
+    ...valueCounts,
     shortcut: true,
   }
 }
@@ -131,15 +152,48 @@ export function unknownPercentileIn(aggregateParam: string | undefined): string 
 }
 
 /**
- * The aggregate parameter without its percentiles: the records list shares
- * the grammar but answers a page's totals, never a population's percentiles.
+ * A value count asked without a field — `:countDistinct` in the shortcut form,
+ * `{"countEmpty":[]}` as JSON — which the grammar would otherwise drop, so a
+ * chart would get no figure and no reason. Its name, or `undefined`.
+ */
+export function valueCountWithoutFieldIn(
+  aggregateParam: string | undefined
+): AggregateValueCount | undefined {
+  const trimmed = aggregateParam?.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith('{')) {
+    const parsed = (parseAggregateParam(trimmed) ?? {}) as Readonly<Record<string, unknown>>
+    return AGGREGATE_VALUE_COUNTS.find((name) => {
+      const fields = parsed[name]
+      return (
+        fields !== undefined &&
+        (!Array.isArray(fields) ||
+          fields.length === 0 ||
+          fields.some((field) => typeof field !== 'string' || field.trim() === ''))
+      )
+    })
+  }
+  return trimmed
+    .split(',')
+    .map((part) => part.split(':').map((piece) => piece.trim()))
+    .flatMap(([field, op]) =>
+      op !== undefined && isAggregateValueCount(op) && !field ? [op] : []
+    )[0]
+}
+
+/**
+ * The aggregate parameter without its percentiles and value counts: the
+ * records list shares the grammar but answers a page's totals, never a
+ * population's percentiles or its count of different values.
  */
 const withoutPercentiles = (
   aggregate: AggregateParams | undefined
 ): AggregateParams | undefined => {
   if (aggregate === undefined) return undefined
   const kept = Object.fromEntries(
-    Object.entries(aggregate).filter(([key]) => !isAggregatePercentile(key))
+    Object.entries(aggregate).filter(
+      ([key]) => !isAggregatePercentile(key) && !isAggregateValueCount(key)
+    )
   ) as AggregateParams
   const asked = Object.keys(kept).filter((key) => key !== 'shortcut')
   return asked.length === 0 && aggregate.shortcut ? undefined : kept
@@ -174,6 +228,15 @@ const resolveOffset = (
 }
 
 /**
+ * The relationship names `?expand=` asks to embed, each once, blanks dropped.
+ * Which of them a read can honour is decided by the read itself.
+ */
+export function readExpandParam(c: Context): readonly string[] {
+  const names = (c.req.query('expand') ?? '').split(',').map((name) => name.trim())
+  return [...new Set(names.filter((name) => name.length > 0))]
+}
+
+/**
  * Parse list records query parameters
  */
 export function parseListRecordsParams(c: Context): {
@@ -187,6 +250,7 @@ export function parseListRecordsParams(c: Context): {
   readonly aggregate: AggregateParams | undefined
   readonly groupBy: string | undefined
   readonly labels: readonly RequestedLabel[]
+  readonly expand: readonly string[]
   /** The language translatable fields are served in (`servesRecordLanguage`). */
   readonly language: string | undefined
 } {
@@ -216,6 +280,7 @@ export function parseListRecordsParams(c: Context): {
     aggregate,
     groupBy,
     labels,
+    expand: readExpandParam(c),
     language: recordReadLanguageOf(c),
   }
 }

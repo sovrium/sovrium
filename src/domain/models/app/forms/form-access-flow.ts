@@ -32,6 +32,7 @@ export type FormAccessDecision =
   | { readonly kind: 'allow' }
   | { readonly kind: 'unauthorized'; readonly require: string }
   | { readonly kind: 'not-found' }
+  | { readonly kind: 'locked' }
 
 /** Minimal session shape consumed by the evaluator. */
 export interface FormAccessSession {
@@ -44,6 +45,12 @@ export interface FormAccessSession {
    * form's role array admit that role. Build it with {@link toFormAccessSession}.
    */
   readonly adminEquivalent?: boolean
+  /**
+   * The account's address as stored now, when it is confirmed: what an
+   * `emailDomains` gate judges. Absent for an unconfirmed address, which is
+   * outside every domain.
+   */
+  readonly confirmedEmail?: string
 }
 
 /**
@@ -53,14 +60,54 @@ export interface FormAccessSession {
  * reach the same verdict.
  */
 export const toFormAccessSession = (
-  session: { readonly userId: string; readonly role: string; readonly groups?: readonly string[] },
+  session: {
+    readonly userId: string
+    readonly role: string
+    readonly groups?: readonly string[]
+    readonly confirmedEmail?: string | undefined
+  },
   app: AdminRoleResolvable
 ): FormAccessSession => ({
   userId: session.userId,
   role: session.role,
   ...(session.groups !== undefined ? { groups: session.groups } : {}),
   adminEquivalent: isAdminEquivalent(session.role, app),
+  ...(session.confirmedEmail === undefined ? {} : { confirmedEmail: session.confirmedEmail }),
 })
+
+/**
+ * Whether a confirmed address belongs to one of `domains`: its part after the
+ * last `@`, matched exactly and in any letter case (a subdomain is another
+ * domain). No address admits nothing.
+ */
+export const emailDomainAdmits = (
+  domains: readonly string[],
+  confirmedEmail: string | undefined
+): boolean => {
+  const at = confirmedEmail?.lastIndexOf('@') ?? -1
+  if (confirmedEmail === undefined || at < 1) return false
+  const domain = confirmedEmail.slice(at + 1).toLowerCase()
+  return domains.some((candidate) => candidate.toLowerCase() === domain)
+}
+
+/** Whether a gate's email domains, when it names any, admit the session's confirmed address. */
+const withinEmailDomains = (
+  domains: readonly string[] | undefined,
+  session: FormAccessSession | undefined
+): boolean => domains === undefined || emailDomainAdmits(domains, session?.confirmedEmail)
+
+/**
+ * A form's access as a page that PLACES it judges it: without its email
+ * domains, which leave the form out of the page for an account outside them
+ * rather than hiding the page.
+ */
+export const placementGateOf = <A extends { readonly emailDomains?: readonly string[] }>(
+  access: A | undefined
+): Omit<A, 'emailDomains'> | undefined => {
+  if (access === undefined) return undefined
+  const { emailDomains: _emailDomains, ...gate } = access
+  return gate
+}
 
 /**
  * Evaluate a form's `access.require` against the (optional) session.
@@ -94,4 +141,36 @@ export const evaluateFormAccess = (
   if (decision.kind === 'allow') return { kind: 'allow' }
   if (decision.kind === 'unauthorized') return { kind: 'unauthorized', require: 'authenticated' }
   return { kind: 'not-found' }
+}
+
+/**
+ * The whole door of a form: `access.require` first, then its shared password.
+ *
+ * The role gate decides first, so a form a caller may not see is still answered
+ * as an unknown one (S1): no prompt tells her it exists. A form she may see that
+ * names `access.password` is `locked` until the request carries the unlock
+ * cookie for its current value (`unlocked`): the
+ * page doorway answers a password prompt, and every other doorway (a
+ * submission, a step, a draft, an edit) answers 404 and stores nothing. Every
+ * doorway decides through this one function, so none can open a form another
+ * keeps locked; a caller that cannot read an unlock cookie (an embed on a page)
+ * passes nothing and the form stays locked there.
+ */
+export const evaluateFormDoor = (
+  access:
+    | {
+        readonly require?: PermissionValue
+        readonly password?: string
+        readonly emailDomains?: readonly string[]
+      }
+    | undefined,
+  session: FormAccessSession | undefined,
+  unlocked = false
+): FormAccessDecision => {
+  const decision = evaluateFormAccess(access?.require, session)
+  if (decision.kind !== 'allow') return decision
+  // Email domains narrow the sign-in the role gate asked for: an account outside
+  // them, or whose address is not confirmed, is answered as for an unknown form.
+  if (!withinEmailDomains(access?.emailDomains, session)) return { kind: 'not-found' }
+  return access?.password !== undefined && !unlocked ? { kind: 'locked' } : decision
 }

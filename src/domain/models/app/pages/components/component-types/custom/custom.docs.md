@@ -2,9 +2,7 @@
 
 > Define a component template once in `app.components` and instantiate it across pages with `$ref` and `vars`, so a shared UI pattern has a single source of truth, plus `customHTML`, the escape hatch for markup the kit does not cover.
 
-The same UI pattern usually appears on several pages: a feature badge, a section header, a call-to-action block. Copying its component tree into each page means every future change has to be made in every copy.
-
-`app.components` is a library of named templates. Define the pattern once, with `$variable` placeholders where the content differs:
+`app.components` is a library of named templates. Define a pattern once, with `$variable` placeholders where the content differs:
 
 ```yaml
 components:
@@ -16,7 +14,7 @@ components:
       - { type: text, props: { level: p }, content: '$subtitle' }
 ```
 
-Then instantiate it from any page with `$ref`, passing the values:
+Then place it on any page with `$ref`, passing the values in `vars`:
 
 ```yaml
 pages:
@@ -29,13 +27,19 @@ pages:
           subtitle: One config file. A complete app.
 ```
 
-A template with no `$variable` placeholders is placed with `$ref` alone, and `vars` may be omitted. In a YAML or JSON config, `$ref: section-header` is a template name because it has no `/` or `.`; a value that does, like `./header.yaml`, includes a file instead (see Multi-File Configs).
+`component: section-header` is the same placement. A template with no placeholders needs no `vars`. Keep a pattern used once inline in its page.
 
-A name that matches no template in `app.components` is refused when the config is validated or the app starts, in both placement forms (`$ref: plan-card` and `component: plan-card`), so a typo never reaches a page.
+A template may place another template in its children, and pass its own variables down (`label: $title`). A placement may carry a `key`, like any component (see **The Component Model**).
 
-A placement may carry a `key` beside `vars`, like any component of the page, which names that placement for the tools that read your pages (see The Component Model). A page export draws a placement expanded, as a visitor sees it, but treats it as one node: its inside belongs to the template, and to every page that places it. The components a page passes to its slots are the exception: they are the page's own nodes, which a design tool may edit.
+:::details When a placement is refused
 
-A template may place another template the same way a page does, in any of its children: `{ component: nav-item, vars: { … } }` or `{ $ref: nav-item, vars: { … } }`. The inner placement's `vars` may read the outer template's own variables (`label: $title`), so each placement of the outer template passes its values down. A template that places itself, directly or through other templates, is refused when the config is validated or the app starts, naming the templates in the cycle (`menu → submenu → menu`).
+- A name that matches no template is refused by `sovrium validate` and at start. Check the spelling.
+- `$ref` with a `/` or `.` (`./header.yaml`) includes a file instead (see **Multi-File Configs**).
+- A template that places itself, directly or through others, is refused, naming the cycle (`menu → submenu → menu`).
+- Two templates with one name are refused. Names are kebab-case and start with a lowercase letter.
+- Names starting `console-` belong to the operator console. `sovrium validate` warns about an app template named that way.
+
+:::
 
 ## Template properties
 
@@ -49,9 +53,9 @@ A template may place another template the same way a page does, in any of its ch
 | `render`   | `named` (the default) or `transparent`: draw exactly what the tree draws written inline (see below).                          |
 | `inputs`   | The values a placement passes, by name and kind: `text`, `number`, `boolean`, `json` or `slot`.                               |
 
-## Slots: a template around the page's own components
+## Slots
 
-A template can leave a place for the components of the page that places it. Write `children: $children` on the node that should hold them (at any depth, or on the template's root), and pass those components as the placement's `children`. This is how an application shell is declared once:
+A template can hold the page's own components. Write `children: $children` on the node that should hold them, and pass them as the placement's `children`. This is how an app shell is declared once:
 
 ```yaml
 components:
@@ -78,32 +82,13 @@ pages:
         children:
           - { type: text, element: h1, content: Invoices }
           - { type: text, element: p, content: '42 invoices this quarter' }
-  - name: clients
-    path: /clients
-    components:
-      - component: app-shell
-        children:
-          - { type: text, element: h1, content: Clients }
 ```
 
-Every placement form takes `children`: `component:` and `$ref:`, with or without `vars`.
+The slotted components belong to the page: they read its record, `$t:` keys and visibility rules. The template's `vars` never reach them. Without `children`, the slot is empty. `sovrium library add block/shell-sidebar` adds a shell of this shape.
 
-| Rule                      | Detail                                                                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Whose components they are | The page's. They are read in the page's scope (the page's record, `$t:` keys and visibility rules), and a template placed among them expands like any other placement.             |
-| The template's `vars`     | Reach the template's own nodes only, never the components in the slot.                                                                                                             |
-| No `children`             | A slotted template placed without `children` draws its slot empty.                                                                                                                 |
-| One slot of each name     | `$children` is marked once per template, and so is each named slot. A template marking `$children` twice is refused.                                                               |
-| No slot                   | A placement passing `children` to a template without a slot is refused, rather than its components being dropped.                                                                  |
-| Not through a value       | A placement filling the slot with `vars: { children: … }` is refused: the slot takes a list of components.                                                                         |
-| Not inside a data node    | A slot inside a node that reads rows or repeats (`dataSource`, `contentFrom`, `repeat`, the slot's own node included) is refused: there the page's components would read each row. |
-| Tabs and steppers         | A slot on a `tabs` or `stepper` node takes exactly one component per panel or step, in order; any other count is refused.                                                          |
+### Named slots
 
-All of these are refused when the config is validated or the app starts. The library's sidebar shell block (`sovrium library add block/shell-sidebar`) is a slotted template of exactly this shape.
-
-## Named slots
-
-A shell often has more than one region a page fills, such as a breadcrumb trail in its header as well as its body. Declare each extra region as an input of kind `slot`, mark it with `children: $slots.<name>`, and fill it from the placement's `slots`:
+For a second region, such as a breadcrumb in the header, declare an input of kind `slot`, mark it with `children: $slots.<name>`, and fill it from `slots`:
 
 ```yaml
 components:
@@ -125,11 +110,20 @@ pages:
           - { type: text, element: h1, content: 'Invoice $record.number' }
 ```
 
-A named slot follows every rule of `$children`, and a slot left out draws empty. A `slots` entry the template does not declare is refused, and so is a `$slots.<name>` the template marks without declaring it. A design tool shows the components a page passes to any slot as page nodes it may edit, while the template around them stays locked.
+:::details When a slot is refused
+
+- `$children`, or one named slot, marked twice in a template. Mark it once.
+- `children` passed to a template with no slot. Add `$children` to the template.
+- `vars: { children: … }`. Pass the components as `children`.
+- A slot inside a node that reads rows or repeats (`dataSource`, `contentFrom`, `repeat`). Move the slot outside it.
+- A slot on a `tabs` or `stepper` node needs exactly one component per panel or step.
+- A `slots` entry the template does not declare, or a `$slots.<name>` with no matching input. Declare the input.
+
+:::
 
 ## Transparent templates
 
-A placed template is named by its template: its root carries `data-component`, `data-type` and a `component-<name>` test id, which a template you review on the Design System pages needs. An app's own furniture (a shell, a toolbar, a grid it repeats on every page) needs the opposite. `render: transparent` draws exactly what the same tree draws written inline at that position, attribute for attribute:
+A placed template is marked with its name, which the Design System pages need. For a shell or a toolbar, `render: transparent` draws exactly what the same tree draws inline:
 
 ```yaml
 components:
@@ -141,19 +135,11 @@ components:
       - { type: button, content: New invoice }
 ```
 
-A transparent template is not listed on the Design System pages and has no page of its own there. A design tool still treats it as a template, and an edit made inside it is refused on import. Template names starting `console-` are the operator console's own: `sovrium validate` warns about an app template named that way, which still validates.
+A transparent template is not listed on the Design System pages. A design tool still treats it as a template and refuses an edit made inside it.
 
 ## Variables
 
-A placeholder is a `$` followed by an alphanumeric name (`$title`, `$iconName`). At instantiation, `vars` supplies the values:
-
-| Rule               | Detail                                                                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Key format         | Starts with a letter, alphanumeric only: `$titleColor`, not `$title-color`.                                       |
-| Value types        | String, number, or boolean. For an input of kind `json`, any JSON list or object: see Structured Template Inputs. |
-| Where they resolve | In `props` values, in `content`, and at any depth inside `children`.                                              |
-
-The same template with different vars produces different instances:
+A placeholder is `$` and a name of letters and digits: `$titleColor`, not `$title-color`. It resolves in every value of the template, at any depth: `props`, `content`, `children`, and the options of its type, such as a code block's `filename` or a table's column labels. Object keys are never substituted, and a placeholder no placement fills stays as written. A value is a string, a number or a boolean; an input of kind `json` takes a list or an object (see **Structured Template Inputs**).
 
 ```yaml
 components:
@@ -174,17 +160,11 @@ pages:
         vars: { color: green, icon: lock, label: 'Self-hosted' }
 ```
 
-Component names must be unique across the library. A duplicate would make a `$ref` ambiguous, and it is rejected when the config is decoded.
-
-**Templates versus page components.** `app.components` holds patterns you instantiate. Anything used exactly once belongs inline in the page that uses it. A template referenced from a single place adds indirection without removing duplication.
-
 ## `customHTML`
 
-The one type that renders markup you wrote rather than markup the kit draws. It takes its HTML either from `content` or from an external file:
+Renders HTML you wrote, from `content` or from a file in `htmlSrc`. `content` substitutes `$record.*`, `$vars.*` and `$t:` like any other content.
 
-| Property  | Description                                                                       |
-| --------- | --------------------------------------------------------------------------------- |
-| `content` | Inline HTML. Substitutes `$record.*`, `$vars.*` and `$t:` like any other content. |
-| `htmlSrc` | Path to an external `.html` file, as an alternative to inline `content`.          |
-
-`customHTML` is the only component type outside the twelve published categories, and the reason is that there is nothing generic to draw: a specimen of it would be a specimen of whatever an operator happened to write. It carries `props`, `content`, `interactions`, `responsive`, `visibility` and `i18n`, and declares no options beyond `htmlSrc`.
+```yaml
+- type: customHTML
+  htmlSrc: ./widgets/booking-embed.html
+```

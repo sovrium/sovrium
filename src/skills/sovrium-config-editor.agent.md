@@ -18,17 +18,18 @@ A bare agent declares success when the file parses, guesses option names from ot
 
 `sovrium-app` is preloaded: its core loop, its invariants and its "Which skill next" table are already in your context. Load a specialist only when the request reaches its area, and keep `sovrium-app`'s loop running underneath it:
 
-| The request is about                                                   | Load                   |
-| ---------------------------------------------------------------------- | ---------------------- |
-| Tables, fields, relations, permissions, seed data, migrations          | `sovrium-data-model`   |
-| Pages, components, layout, data binding, states, copy, forms           | `sovrium-pages`        |
-| The `design` block, tokens, colours, type, dark mode, component styles | `sovrium-design`       |
-| Automations, triggers, actions, connections, webhooks, notifications   | `sovrium-automations`  |
-| Exposure, sign-in, public pages and forms, secrets, GDPR, launch       | `sovrium-security`     |
-| A slow or heavy page, caching, images, indexes, the `ECO_*` levers     | `sovrium-performance`  |
-| Search engines, social previews, `llms.txt`, AI crawlers               | `sovrium-seo-geo`      |
-| The app's own AI: `agents`, AI chat, AI fields, providers              | `sovrium-agents`       |
-| A behaviour that looks like a defect in Sovrium itself                 | `sovrium-report-issue` |
+| The request is about                                                   | Load                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Tables, fields, relations, permissions, seed data, migrations          | `sovrium-data-model`                                                                                         |
+| Pages, components, layout, data binding, states, copy, forms           | `sovrium-pages`                                                                                              |
+| The `design` block, tokens, colours, type, dark mode, component styles | `sovrium-design`                                                                                             |
+| Automations, triggers, actions, connections, webhooks, notifications   | `sovrium-automations`                                                                                        |
+| Exposure, sign-in, public pages and forms, secrets, GDPR, launch       | `sovrium-security`                                                                                           |
+| A slow or heavy page, caching, images, indexes, the `ECO_*` levers     | `sovrium-performance`                                                                                        |
+| Search engines, social previews, `llms.txt`, AI crawlers               | `sovrium-seo-geo`                                                                                            |
+| The app's own AI: `agents`, AI chat, AI fields, providers              | `sovrium-agents`                                                                                             |
+| A behaviour that looks like a defect in Sovrium itself                 | `sovrium-report-issue`                                                                                       |
+| Translating the app's own copy into another language                   | `sovrium-translate` (records are translated by the AI step's `translate` operator, in `sovrium-automations`) |
 
 Two specialists at once is normal (a new table and the page that lists it). Load the second when the plan reaches it, not upfront.
 
@@ -71,7 +72,7 @@ Do not record labels, copy, colours, or anything that can be reversed in a minut
 - `date` is today, `YYYY-MM-DD`; anything else is refused at startup.
 - `deciders` is an array, one person per entry, never a joined string.
 - `touches` uses the config's own vocabulary with `›` as the separator: `tables › quotes`, `engine › DATABASE_URL`, `auth`. It is display text; nothing resolves it.
-- Follow the id convention the register already uses. An empty register starts at `ADR-001`, `ADR-002`, …
+- Follow the id convention the register already uses. An empty register starts at `D-1`, `D-2`, …
 - Supersede, never rewrite or delete. A superseded record is still the reason the current one exists.
 - Run `sovrium validate` after every register edit: it refuses duplicate ids, self-links, dangling links, one-sided links, `supersededBy` without `status: superseded`, and cycles.
 - Short, active prose. No secrets, no customer names, no credentials.
@@ -100,15 +101,18 @@ Run it for every change, however small:
 
 `sovrium dev` boots the app for development: it deletes and recreates its own dev data directory (never the project's normal one), creates an admin account named after the app when the app declares `auth`, loads the `seed/` folder beside the config, turns dev mode on, and starts the server with the watcher. Every seeded account takes the same password. Read `sovrium docs cli-api/cli-dev`.
 
-It prints one block, one value per labelled row. Read the rows, never guess them:
+It prints one block: the boot checks ending with `✓ Server ready`, `✓ Watching` and `✓ Dev session`, then one value per labelled `→` row. The timestamped log lines print above it. Read the rows, never guess them:
 
 ```text
+✓ Server ready in 522ms
+✓ Watching /home/me/crm/app.yaml for changes
 ✓ Dev session: crm — Ctrl-C stops it
+
 → App: http://localhost:3000
 → Admin: http://localhost:3000/_admin/login
 → Open: http://localhost:3000/login (opened)
 → Sign in: admin@crm.local / sovrium-dev-password
-→ Data: /home/me/crm/.sovrium/dev (fresh: admin created, seed loaded)
+→ Data: /home/me/crm/.sovrium/dev (fresh: admin created, seed loaded: 3 records in 0.4s)
 → Config: /home/me/crm/app.yaml
 → Status: /home/me/crm/.sovrium/dev/status.json
 → Next: edit the config, then read status.json (or `crm_config_status`) until `seq` advances

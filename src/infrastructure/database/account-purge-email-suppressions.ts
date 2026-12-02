@@ -10,6 +10,8 @@ import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-
 import { emailSuppressions as suppressionsPg } from '@/infrastructure/database/drizzle/schema/email-deliverability'
 import { emailSuppressions as suppressionsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/email-deliverability'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { deleteShareEntriesNaming } from './account-purge-share-entries'
+import { deleteRecordSharesOf } from './account-purge-steps'
 import { deleteVerificationRows } from './account-purge-verification'
 import type { EmailSuppressionEntry } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import type { PortableDb } from '@/infrastructure/database'
@@ -62,7 +64,9 @@ export async function deleteEmailSuppressionsOf(
 /**
  * The rows erasure finds by the person's id or address: her pending tokens
  * (reset, deletion and invitation links, trusted devices, emailed codes —
- * `deleteVerificationRows`), then her address's mailing-list suppressions.
+ * `deleteVerificationRows`), her address's mailing-list suppressions, the
+ * record shares she made or that name her, and the share entries of the
+ * activity log that named her as a record's recipient.
  */
 export async function deleteAddressKeyedRows(
   { tx, dialect }: TransactionOn,
@@ -71,4 +75,6 @@ export async function deleteAddressKeyedRows(
 ): Promise<void> {
   await deleteVerificationRows({ tx, dialect }, userId, email)
   await deleteEmailSuppressionsOf({ tx, dialect }, email)
+  await deleteRecordSharesOf({ tx, dialect }, userId)
+  await deleteShareEntriesNaming({ tx, dialect }, { userId, email })
 }

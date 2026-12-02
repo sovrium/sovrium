@@ -204,6 +204,16 @@ const defaultFormatOf = (
   return isMoneyField(table, field, fieldName, resolvers) ? 'currency' : undefined
 }
 
+/** A field read in a format of its own that needs nothing but the field: a sheet, a percentage. */
+const ownTextFieldOf = (
+  format: 'sheet' | 'percent',
+  field: PlanField | undefined
+): RecordTextField => {
+  if (format === 'sheet') return { format }
+  const precision = field?.['precision']
+  return typeof precision === 'number' ? { format, precision } : { format }
+}
+
 /**
  * How one field reads in a sentence when the author names no format, or
  * `undefined` when it prints as stored. A system timestamp (`createdAt`,
@@ -217,10 +227,7 @@ export const recordTextFieldOf = (
   const field = planFieldOf(table, fieldName)
   const format = defaultFormatOf(table, field, fieldName, resolvers)
   if (format === undefined) return undefined
-  if (format === 'percent') {
-    const precision = field?.['precision']
-    return typeof precision === 'number' ? { format, precision } : { format }
-  }
+  if (format === 'sheet' || format === 'percent') return ownTextFieldOf(format, field)
   if (format === 'option' || format === 'options') {
     return { format, labels: resolvers.optionLabels(field) }
   }

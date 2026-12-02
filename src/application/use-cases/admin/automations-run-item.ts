@@ -17,10 +17,15 @@ import {
   type AdminAutomationRunRow,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import {
+  handedListOf,
+  withHandedValuesMasked,
+} from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { formatElapsedDuration } from '@/domain/kernel/format/duration-format'
 import { runStatusSchema, type RunStatus } from '@/domain/models/api/automations'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { entityLabelFor } from '@/domain/models/app/auth/readable-name-service'
 import {
   isFinalFailureStatus,
@@ -90,6 +95,16 @@ function runStepsLabel(
 }
 
 /**
+ * The account a run's steps acted as, as the run read names it; `null` for none
+ * or erased (the raw column is `null` then). An account without an address
+ * reads an empty address, never the engine's placeholder.
+ */
+const actedAsOf = (row: AdminAutomationRunRow): AutomationRunAdminItem['actedAs'] =>
+  row.actedAsEmail === null
+    ? null
+    : { email: readableAddress(row.actedAsEmail) ?? '', name: row.actedAsName ?? '' }
+
+/**
  * Build a canonical admin run item from a joined DB row.
  *
  * The public `runSchema` requires every field — including `startedAt`. For runs
@@ -127,7 +142,10 @@ export function buildAdminRunItem(
     automationLabel: entityLabelFor(def ?? { name: row.automationName }),
     status: coerceStatus(row.status),
     ...runTriggerOf(def, row.triggerName),
-    triggerData: withWriteOnlyValuesMasked(app, redactRunTriggerData(row.triggerData ?? null, def)),
+    triggerData: withHandedValuesMasked(
+      { handedValues: handedListOf(row.handedValues) },
+      withWriteOnlyValuesMasked(app, redactRunTriggerData(row.triggerData ?? null, def))
+    ),
     startedAt: startedAtIso,
     completedAt: toIso(row.completedAt),
     durationMs: row.durationMs,
@@ -138,6 +156,8 @@ export function buildAdminRunItem(
     ...(valuesErasedAt === null ? {} : { valuesErasedAt }),
     ...runRecordRefOf(def, row.triggerName, row.triggerData),
     recordLabel: runRecordLabel(app, def, row),
+    // Who the steps acted as: the `runAs` account or the hand-starter; none for the system.
+    actedAs: actedAsOf(row),
     // A schedule started by hand reads its schedule, then that it was started by hand.
     invokedOnDemand,
     triggerLabel: onDemandTriggerLabel(

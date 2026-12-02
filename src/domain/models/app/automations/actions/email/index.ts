@@ -13,4 +13,6 @@ export * from './send-headers'
 
 export * from './suppress'
 
+export * from './unsuppress'
+
 export * from './stats'

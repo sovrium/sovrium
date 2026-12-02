@@ -44,14 +44,10 @@ import {
   PLATFORM_SSO_PROVIDER_ID,
   parsePlatformSso,
 } from '@/domain/models/process-env/platform-sso'
-import { isEmailConfigured } from '@/infrastructure/process/env'
 import { EMBEDDED_ADMIN_PRESET } from './embedded-admin-preset.generated'
 import type { App } from '@/domain/models/app'
 
-/** The password-recovery request form, as the preset's own pages address it. */
-const PRESET_FORGOT_PASSWORD_PATH = '/forgot-password'
-
-/** Minimal structural view of a component node, for the recovery-link prune. */
+/** Minimal structural view of a component node, for the entry-point prune. */
 interface PrunableNode {
   readonly type?: string
   readonly props?: Readonly<Record<string, unknown>>
@@ -61,62 +57,6 @@ interface PrunableNode {
 
 const asNode = (value: unknown): PrunableNode | undefined =>
   typeof value === 'object' && value !== null ? (value as PrunableNode) : undefined
-
-/**
- * The sign-in card's recovery entry point.
- *
- * Matched on the preset's own MOUNT-RELATIVE href (`/forgot-password`), not on
- * a `/_admin`-prefixed one: the prune runs on the preset before any mount
- * prefixes its hrefs, so at this point the console's links are still relative
- * to whichever base will serve them.
- */
-const isRecoveryLink = (value: unknown): boolean => {
-  const node = asNode(value)
-  return node?.type === 'link' && node.props?.['href'] === PRESET_FORGOT_PASSWORD_PATH
-}
-
-/** Drop every recovery link in a component subtree, at any depth. */
-const pruneRecoveryLinks = (value: unknown): unknown => {
-  const node = asNode(value)
-  if (node === undefined || !Array.isArray(node.children)) return value
-  return {
-    ...node,
-    children: node.children.filter((child) => !isRecoveryLink(child)).map(pruneRecoveryLinks),
-  }
-}
-
-/**
- * Remove the recovery request page, and every link to it, when outgoing mail
- * is unconfigured.
- *
- * A link that opens a form that can never mail anything costs the operator a
- * round trip and their confidence in the console — a dead link is worse than no
- * link. The route layer already omits the recovery PATHS from the public
- * carve-out on a mail-less instance; this is the visible half of the same rule.
- * Dropping the PAGE is what takes the sign-in form's own "Forgot your
- * password?" with it: the form draws that link only while the app serves a
- * page holding the request form.
- *
- * Safe to bake into the memoized preset: `SMTP_HOST` is fixed for the lifetime
- * of the server process, so a pruned console can never leak into a
- * mail-configured process or vice versa.
- */
-export const pruneRecoveryEntryPoints = (app: App): App => {
-  if (isEmailConfigured() || app.pages === undefined) return app
-  const pages = app.pages
-    .filter((page) => page.path !== PRESET_FORGOT_PASSWORD_PATH)
-    .map((page) =>
-      page.components === undefined
-        ? page
-        : {
-            ...page,
-            components: page.components
-              .filter((component) => !isRecoveryLink(component))
-              .map(pruneRecoveryLinks),
-          }
-    )
-  return { ...app, pages } as App
-}
 
 /** The profile row that connects and disconnects the reader's Sovrium Cloud account. */
 export const PLATFORM_SSO_PROFILE_ROW_TEST_ID = 'profile-cloud-account'
@@ -183,9 +123,8 @@ const isPlatformSsoConfigured = (): boolean => {
 /**
  * Remove the "Sign in with Sovrium Cloud" button and the profile's Cloud
  * account row when the `SOVRIUM_PLATFORM_SSO_*` environment is unset — a
- * self-hosted app, which has no such provider to sign in with. The same rule
- * as {@link pruneRecoveryEntryPoints}, for the same reason: a control that can
- * only fail is worse than none.
+ * self-hosted app, which has no such provider to sign in with: a control that
+ * can only fail is worse than none.
  */
 export const prunePlatformSsoEntryPoints = (app: App): App => {
   if (isPlatformSsoConfigured() || app.pages === undefined) return app
@@ -204,7 +143,7 @@ export const prunePlatformSsoEntryPoints = (app: App): App => {
 
 /**
  * Process-lifetime memo — the preset is version-locked to the binary — keyed
- * on the two environment facts the prunes read, which are fixed for a server
+ * on the environment fact the prune reads, which is fixed for a server
  * process but not for a test worker that boots several in turn.
  */
 const presetCache = new Map<string, App>()
@@ -217,7 +156,7 @@ const presetCache = new Map<string, App>()
  *   an error naming itself rather than as a 404.
  */
 export const resolveAdminPresetApp = (): App => {
-  const key = `${String(isEmailConfigured())}:${String(isPlatformSsoConfigured())}`
+  const key = String(isPlatformSsoConfigured())
   const cached = presetCache.get(key)
   if (cached !== undefined) return cached
   try {
@@ -233,9 +172,7 @@ export const resolveAdminPresetApp = (): App => {
     // config: the console is Sovrium's own product UI, and a "Built with
     // Sovrium" badge on it would credit the operator's product to its vendor on
     // the one surface where the operator is unambiguously not the audience.
-    const app = prunePlatformSsoEntryPoints(
-      pruneRecoveryEntryPoints({ ...decoded, badge: false } as App)
-    )
+    const app = prunePlatformSsoEntryPoints({ ...decoded, badge: false } as App)
     presetCache.set(key, app)
     return app
   } catch (error) {

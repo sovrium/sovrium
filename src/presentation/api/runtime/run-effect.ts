@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { isAnsweredRollback } from '@/domain/errors/answered-before-commit-error'
+import { isReleasedBodyFailure } from '@/domain/errors/request-body-released-error'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { redactSecretPath } from '@/domain/kernel/url/secret-path-redaction'
 import { errorResponseSchema } from '@/domain/models/api/error'
@@ -40,11 +42,26 @@ const sanitizerLogFor = (
 ): SanitizerLog => ({
   ...DEFAULT_SANITIZER_LOG,
   where: `${c.req.method} ${redactSecretPath(c.req.path)}`,
+  // A line written with no cause (a declared trigger's bounded one) has
+  // nothing to report: its failure is reported through `report`, once.
   error: (message, cause) => {
-    reportRequestFailure(c.req.raw, cause, report)
+    if (cause !== undefined) reportRequestFailure(c.req.raw, cause, report)
     DEFAULT_SANITIZER_LOG.error(message, cause)
   },
+  report: (error) => reportRequestFailure(c.req.raw, error, report),
 })
+
+/**
+ * The status of an answer already sent in the handler's place, for a failure
+ * that only follows from it, or `undefined`. A body let go once its request was
+ * decided (`503`), and a write stopped because a deadline answered first
+ * (`504`, logged once where it stopped): this answer is never sent, so nothing
+ * is logged or reported.
+ */
+const answeredAlready = (error: unknown): 503 | 504 | undefined => {
+  if (isReleasedBodyFailure(error)) return 503
+  return isAnsweredRollback(error) ? 504 : undefined
+}
 
 /**
  * Render ANY error as the canonical Sovrium error envelope, sanitized.
@@ -88,6 +105,10 @@ export function toErrorResponse(
   // Request ID for error correlation — set by the `hono/request-id` middleware
   // (mounted first in `createHonoApp`). Falls back to a fresh UUID only if the
   // middleware was not mounted (e.g. an isolated test harness).
+  // A body let go once its request was decided: the caller has its answer
+  // already, and this one is never sent, so nothing is logged or reported.
+  const answeredBefore = answeredAlready(error)
+  if (answeredBefore !== undefined) return c.body(null, answeredBefore)
   const requestId = (c.get('requestId') as string | undefined) ?? crypto.randomUUID()
 
   // Sanitize error (removes internal details, logs full error server-side)

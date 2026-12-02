@@ -21,10 +21,10 @@ import {
   monthKeyLabeller,
   timeKeyLabeller,
 } from './chart-format'
+import type { ChartConfig } from '../parts/chart-primitives'
 import type { CartesianRowInput } from './cartesian-rows'
 import type { ChartAxisConfig, ChartFieldContext, ChartTooltipConfig } from './chart-canvas-types'
 import type { CategoryDatum } from './chart-series-shared'
-import type { ChartConfig } from '../parts/chart-primitives'
 import type { ReactElement } from 'react'
 
 /** The one series a category chart draws: the category values, in palette slot 1. */

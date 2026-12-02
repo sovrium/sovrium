@@ -14,7 +14,8 @@
  * network data kept apart, the `signed` event appended after the head the
  * locks now settle, the next signer of a sequence invited and the status cell
  * written. A claim or a move that finds the row already changed throws, and
- * the whole write rolls back.
+ * the whole write rolls back. The status cell's change is handed back in the
+ * outcome, for the caller to announce once the write committed.
  */
 
 import { sql } from 'drizzle-orm'
@@ -182,13 +183,14 @@ const signatureWrite =
       status === 'signing' && session.request.order === 'sequential'
         ? await inviteNext(tx, dialect, session, nowMs)
         : undefined
-    if (input.statusField !== undefined) {
-      await writeStatusCellOn(tx, dialect, {
-        ...{ tableName: session.request.tableName, recordId: session.request.recordId },
-        ...{ field: input.statusField, value: requestStatusOf(status) },
-      })
-    }
-    settle({ event, status, invited })
+    const statusCell =
+      input.statusField === undefined
+        ? undefined
+        : await writeStatusCellOn(tx, dialect, {
+            ...{ tableName: session.request.tableName, recordId: session.request.recordId },
+            ...{ field: input.statusField, value: requestStatusOf(status) },
+          })
+    settle({ event, status, invited, statusCell })
   }
 
 /** Run `write` with the signature's evidence attached to its transaction. */

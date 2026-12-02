@@ -24,27 +24,45 @@
  * later writer, therefore finds no row to settle and refuses: it never settles
  * the later writer's claim, and the key is settled at most once per claim.
  * What the margin alone bounds is the store: such a writer's bytes may already
- * have landed, which is why {@link CLAIM_STALE_AFTER_MS} sits far above the
- * longest bounded data call.
+ * have landed, which is why {@link CLAIM_STALE_AFTER_MS} sits above the
+ * longest a write may run.
+ *
+ * A writer about to send bytes to a free key first records it on its own
+ * marker ({@link recordClaimSend}): only such a claim can leave bytes the
+ * engine wrote at a key no row describes, so only its release owes the key a
+ * delete (`owed-deletes.ts`).
  *
  * {@link isClaim} is the ONE spelling of "this row is a claim"; every reader
  * of the catalog that must not see one goes through it or {@link notClaimed}.
  */
 
 import { and, eq, inArray, like, lt, sql, type SQL } from 'drizzle-orm'
+import { bucketUploadTimeoutMs } from '@/domain/models/process-env/bucket-upload-timeout'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /** The `storage_provider` prefix of a row whose bytes are not stored yet. */
 export const CLAIM_PROVIDER_PREFIX = 'claim:'
 
+/** The least a claim waits before it is stale, whatever the upload ceiling: fifteen minutes. */
+const CLAIM_STALE_FLOOR_MS = 15 * 60_000
+
+/** How long past the upload ceiling a claim waits: the write's own completion, with a margin. */
+const CLAIM_STALE_MARGIN_MS = 5 * 60_000
+
 /**
- * How old a claim may get before the next write to its key releases it. A
- * replacing write settles its claim as soon as its bytes are stored, and one
- * S3 data call is bounded at two minutes with its retries: a claim older than
- * this has no living writer.
+ * How old a claim may get before the next write to its key releases it, for
+ * writes bounded by `ceilingMs`. A replacing write settles its claim as soon
+ * as its bytes are stored, and an S3 write is bounded by its progress within
+ * the upload's ceiling (`BUCKET_UPLOAD_TIMEOUT_MS`): it is aborted once it
+ * stops moving, or once the ceiling passes. A claim older than the ceiling
+ * plus a margin has no living writer.
  */
-export const CLAIM_STALE_AFTER_MS = 15 * 60_000
+export const claimStaleAfterMs = (ceilingMs: number): number =>
+  Math.max(CLAIM_STALE_FLOOR_MS, ceilingMs + CLAIM_STALE_MARGIN_MS)
+
+/** {@link claimStaleAfterMs} of this server's upload ceiling, read at start. */
+export const CLAIM_STALE_AFTER_MS = claimStaleAfterMs(bucketUploadTimeoutMs())
 
 /**
  * The `storage_provider` a claim made for `provider` (`local`, `s3`) by the
@@ -52,6 +70,20 @@ export const CLAIM_STALE_AFTER_MS = 15 * 60_000
  */
 export const claimProviderOf = (provider: string, token: string): string =>
   `${CLAIM_PROVIDER_PREFIX}${provider}:${token}`
+
+/** What a claim's marker becomes once its writer is about to send bytes to the key. */
+const SENT_SUFFIX = ':sent'
+
+/** The marker a claim carries once its writer recorded that it sends bytes to the key. */
+export const sentMarkerOf = (marker: string): string => `${marker}${SENT_SUFFIX}`
+
+/**
+ * Whether a row's `storage_provider` is a claim whose writer recorded that it
+ * sends bytes to the key: the only claim whose key may hold bytes the engine
+ * wrote, and so the only one whose release owes them a delete.
+ */
+export const isSentClaim = (storageProvider: string): boolean =>
+  storageProvider.startsWith(CLAIM_PROVIDER_PREFIX) && storageProvider.endsWith(SENT_SUFFIX)
 
 /** The condition that holds for a claim, whoever's: the one test of "is a claim". */
 export const isClaim = (): SQL => {
@@ -62,14 +94,24 @@ export const isClaim = (): SQL => {
 /** The condition that leaves out every claim: what a reader of the catalog adds. */
 export const notClaimed = (): SQL => sql`not (${isClaim()})`
 
-/** Release every claim at `key` older than {@link CLAIM_STALE_AFTER_MS}, as of `nowMs`. */
-export const releaseStaleClaim = async (
+/** A claim released as stale: its marker, and the store it recorded its bytes go to. */
+export interface ReleasedClaim {
+  readonly provider: string
+  readonly store: string | null
+}
+
+/**
+ * Delete every claim at `key` older than {@link CLAIM_STALE_AFTER_MS}, as of
+ * `nowMs`, answering the claims deleted. Run it through `releaseStaleClaim`
+ * (`owed-deletes.ts`), which owes the key when a deleted claim had sent bytes.
+ */
+export const deleteStaleClaims = async (
   client: PortableDb,
   key: string,
   nowMs: number
-): Promise<void> => {
+): Promise<readonly ReleasedClaim[]> => {
   const files = fileStorageMetadataTable()
-  await client
+  const deleted = await client
     .delete(files)
     .where(
       and(
@@ -78,6 +120,8 @@ export const releaseStaleClaim = async (
         lt(files.createdAt, new Date(nowMs - CLAIM_STALE_AFTER_MS))
       )
     )
+    .returning({ provider: files.storageProvider, store: files.store })
+  return deleted
 }
 
 /** Whether the row at `key` is a claim that has not been settled. */
@@ -98,6 +142,34 @@ export interface CatalogClaim {
   readonly marker: string
 }
 
+/** The row of `claim`, whether or not its writer recorded a send: what settles and releases match. */
+export const claimRow = (claim: CatalogClaim): SQL => {
+  const files = fileStorageMetadataTable()
+  return and(
+    eq(files.key, claim.key),
+    inArray(files.storageProvider, [claim.marker, sentMarkerOf(claim.marker)])
+  ) as SQL
+}
+
+/**
+ * Record, on the claim's own marker, that its writer sends bytes to the key
+ * now: called only once the store reported the key free, just before the
+ * bytes go. `false` when the claim is no longer there (released as stale), and
+ * then the writer must not send.
+ */
+export const recordClaimSend = async (
+  client: PortableDb,
+  claim: CatalogClaim
+): Promise<boolean> => {
+  const files = fileStorageMetadataTable()
+  const recorded = await client
+    .update(files)
+    .set({ storageProvider: sentMarkerOf(claim.marker) })
+    .where(and(eq(files.key, claim.key), eq(files.storageProvider, claim.marker)))
+    .returning({ key: files.key })
+  return recorded.length > 0
+}
+
 /**
  * The claim becomes an ordinary row; `false` when it is no longer there. The
  * update matches the claim's own marker, so a claim released as stale and
@@ -108,17 +180,18 @@ export const settleClaim = async (client: PortableDb, claim: CatalogClaim): Prom
   const settled = await client
     .update(files)
     .set({ storageProvider: claim.provider })
-    .where(and(eq(files.key, claim.key), eq(files.storageProvider, claim.marker)))
+    .where(claimRow(claim))
     .returning({ key: files.key })
   return settled.length > 0
 }
 
-/** Remove the claim, and only it: its bytes could not be stored. */
+/**
+ * Remove the claim, and only it, owing nothing: its bytes were never sent, or
+ * the store answered that the key was taken, so nothing of this write is there.
+ */
 export const releaseClaim = async (client: PortableDb, claim: CatalogClaim): Promise<void> => {
   const files = fileStorageMetadataTable()
-  await client
-    .delete(files)
-    .where(and(eq(files.key, claim.key), eq(files.storageProvider, claim.marker)))
+  await client.delete(files).where(claimRow(claim))
 }
 
 /**

@@ -35,7 +35,7 @@
 import { Effect } from 'effect'
 import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
 import { AgentGuard } from '@/application/ports/services/agent-guard'
-import { mirrorApprovalCreate } from '@/application/use-cases/agents/approval'
+import { mirrorApprovalCreate, mirrorRecordOf } from '@/application/use-cases/agents/approval'
 import { recordAiActivity } from '@/application/use-cases/ai/record-ai-activity'
 import { agentActionFailureText } from '@/domain/models/app/agents/agent-action-failure-service'
 import {
@@ -45,13 +45,13 @@ import {
   waitsForHuman,
   type AgentToolRefusal,
 } from '@/domain/models/app/agents/agent-gate-validation'
+import { isAgentActionName, toolCallTable } from '@/domain/models/app/agents/agent-turn-service'
 import {
-  isAgentActionName,
-  toActionProps,
-  toolCallTable,
-} from '@/domain/models/app/agents/agent-turn-service'
-import { buildApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
+  buildApprovalRecord,
+  type ApprovalOrigin,
+} from '@/domain/models/app/agents/approval-record-service'
 import { logWarning } from '@/infrastructure/logging/logger'
+import { runAdmittedAction } from './manual-tools'
 import { bestEffort, runOtherTool } from './surface-tool-call'
 import type { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
 import type { ApprovalRepository } from '@/application/ports/repositories/ai/approval-repository'
@@ -62,6 +62,7 @@ import type {
   PendingElicitation,
 } from '@/application/ports/services/agent-approval-store'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
+import type { EmbeddedManual } from '@/application/ports/services/embedded-manual'
 import type { McpClient } from '@/application/ports/services/mcp-client'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
@@ -93,6 +94,8 @@ export interface OtherToolResult {
   readonly table?: string | undefined
   /** The tool asked the person a question: the turn waits for her answer (`ask_user`). */
   readonly elicitation?: PendingElicitation | undefined
+  /** The call named a server the environment does not declare: nothing was sent. */
+  readonly undeclaredServer?: string | undefined
 }
 
 /** The tools a surface brings to a turn. */
@@ -120,6 +123,8 @@ export interface AgentToolResult {
   readonly approvalId?: string | undefined
   /** Set when the call asked the person a question, which the turn waits on. */
   readonly elicitation?: PendingElicitation | undefined
+  /** Set when the call named an MCP server the environment does not declare. */
+  readonly undeclaredServer?: string | undefined
   /** Why the call was refused, when it was refused by the agent's gates. */
   readonly refusal?: AgentToolRefusal | 'caller-denied' | 'rate-limited' | 'queued' | undefined
 }
@@ -136,6 +141,8 @@ export interface AgentToolContext<R> {
   readonly caller?: AgentCaller | undefined
   /** On a chat turn, who is chatting — the actor of the rows a non-action tool logs. */
   readonly chatActor?: string | undefined
+  /** Where the turn's calls come from, kept on a request one of them opens; the surface by default. */
+  readonly origin?: ApprovalOrigin | undefined
   readonly tools: AgentTurnTools<R>
 }
 
@@ -147,6 +154,8 @@ export type AgentToolRequirements =
   | AiActivityLogRepository
   // the external MCP tools an agent names (`mcp-agent-tools.ts`)
   | McpClient
+  // the manual an agent's `manual.search` / `manual.read` read (`manual-tools.ts`)
+  | EmbeddedManual
 
 /** A call on a table the agent cannot reach. */
 const TABLE_NOT_ALLOWED = 'this table is not in the agent’s allowlist'
@@ -221,6 +230,7 @@ const holdForApproval = (
       action: call.name,
       payload: { action: call.name, ...call.arguments },
       requestedById: context.requestedById,
+      origin: context.origin ?? { kind: context.surface },
     })
     const store = yield* AgentApprovalStore
     yield* store.open(record, {
@@ -229,22 +239,7 @@ const holdForApproval = (
       surface: context.surface,
       caller: context.caller,
     })
-    yield* bestEffort(
-      mirrorApprovalCreate({
-        id: record.id,
-        status: record.status,
-        agentName: record.agentName,
-        actionPayload: record.actionPayload,
-        actionExecuted: record.actionExecuted,
-        timeoutSeconds: record.timeoutSeconds,
-        escalated: record.escalated,
-        executedAs: record.executedAs,
-        escalatedTo: record.escalatedTo,
-        expiresAtMs: record.expiresAtMs,
-        requestedById: record.requestedById,
-      }),
-      'approval mirror'
-    )
+    yield* bestEffort(mirrorApprovalCreate(mirrorRecordOf(record)), 'approval mirror')
     return {
       id: call.id,
       name: call.name,
@@ -308,17 +303,18 @@ const failedContent = (
     })
   })
 
+/** What running an admitted call needs besides the surface's own runner. */
+type ActionRunRequirements = AgentApprovalStore | AiActivityLogRepository | EmbeddedManual
+
 /** Steps 5–6 for an agent action: run it uninterruptibly, then log it. */
 export const runAgentAction = <R>(
   agent: Agent,
   call: ChatToolCall,
   context: AgentToolContext<R>
-): Effect.Effect<AgentToolResult, never, R | AgentApprovalStore | AiActivityLogRepository> =>
+): Effect.Effect<AgentToolResult, never, R | ActionRunRequirements> =>
   Effect.gen(function* () {
     const table = toolCallTable(call.arguments)
-    const result = yield* Effect.uninterruptible(
-      context.tools.runAction(call.name, toActionProps(call.name, call.arguments))
-    )
+    const result = yield* Effect.uninterruptible(runAdmittedAction(call, context.tools.runAction))
     const content = result.ok
       ? yield* executedContent(call, result.output, context.tools.runAction)
       : yield* failedContent(agent, call, table, result)
@@ -359,7 +355,7 @@ export const runApprovedToolCall = <R>(
   agent: Agent,
   call: ChatToolCall,
   context: AgentToolContext<R>
-): Effect.Effect<AgentToolResult, never, R | AgentApprovalStore | AiActivityLogRepository> =>
+): Effect.Effect<AgentToolResult, never, R | ActionRunRequirements> =>
   (isAgentActionName(call.name)
     ? runAgentAction(agent, call, context)
     : runOtherTool(call, context)

@@ -1,0 +1,108 @@
+# Eight equipment requests: three still waiting for Ines, three approved and
+# two declined with their reason. Costs are in euros.
+records:
+  - key: e01
+    fields:
+      submitted: '{{today-4d 11:17}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      item: 'Laptop'
+      needed_by: '{{today+14d}}'
+      estimated_cost: 1450
+      justification: 'The current machine shuts down under load twice a day.'
+      urgency: 4
+      status: 'Pending'
+  - key: e02
+    fields:
+      submitted: '{{today-3d 14:34}}'
+      submitted_by: '@user:sara.lindqvist@meridian.example'
+      requester: '@user:sara.lindqvist@meridian.example'
+      team: 'Design'
+      item: 'Software licence'
+      software_name: 'A vector design suite, team edition'
+      needed_by: '{{today+7d}}'
+      estimated_cost: 240
+      justification: 'The client hands over its brand files in this format.'
+      urgency: 3
+      status: 'Pending'
+  - key: e03
+    fields:
+      submitted: '{{today-2d 08:51}}'
+      submitted_by: '@user:kofi.mensah@meridian.example'
+      requester: '@user:kofi.mensah@meridian.example'
+      team: 'Engineering'
+      item: 'Monitor'
+      needed_by: '{{today+21d}}'
+      estimated_cost: 320
+      justification: 'A second screen for reviewing drawings beside the model.'
+      urgency: 2
+      status: 'Pending'
+  - key: e04
+    fields:
+      submitted: '{{today-12d 11:08}}'
+      submitted_by: '@user:lea.dubois@meridian.example'
+      requester: '@user:lea.dubois@meridian.example'
+      team: 'Finance'
+      item: 'Desk or chair'
+      needed_by: '{{today-3d}}'
+      estimated_cost: 410
+      justification: 'An adjustable chair, on the occupational health advice.'
+      urgency: 4
+      status: 'Approved'
+      decided_on: '{{today-10d}}'
+  - key: e05
+    fields:
+      submitted: '{{today-26d 14:25}}'
+      submitted_by: '@user:hugo.brandt@meridian.example'
+      requester: '@user:hugo.brandt@meridian.example'
+      team: 'Engineering'
+      item: 'Software licence'
+      software_name: 'A structural analysis package'
+      needed_by: '{{today-20d}}'
+      estimated_cost: 890
+      justification: 'Needed for the bridge retrofit study.'
+      urgency: 5
+      status: 'Approved'
+      decided_on: '{{today-24d}}'
+  - key: e06
+    fields:
+      submitted: '{{today-14d 08:42}}'
+      submitted_by: '@user:sara.lindqvist@meridian.example'
+      requester: '@user:sara.lindqvist@meridian.example'
+      team: 'Design'
+      item: 'Monitor'
+      needed_by: '{{today-8d}}'
+      estimated_cost: 520
+      justification: 'Colour-accurate screen for print proofs.'
+      urgency: 3
+      status: 'Approved'
+      decided_on: '{{today-12d}}'
+  - key: e07
+    fields:
+      submitted: '{{today-18d 11:59}}'
+      submitted_by: '@user:kofi.mensah@meridian.example'
+      requester: '@user:kofi.mensah@meridian.example'
+      team: 'Engineering'
+      item: 'Phone'
+      needed_by: '{{today-15d}}'
+      estimated_cost: 780
+      justification: 'Site visits need a phone that takes photos of the drawings.'
+      urgency: 2
+      status: 'Declined'
+      decided_on: '{{today-16d}}'
+      decision_note: 'Site phones are shared: borrow one from operations for each visit.'
+  - key: e08
+    fields:
+      submitted: '{{today-33d 14:16}}'
+      submitted_by: '@user:lea.dubois@meridian.example'
+      requester: '@user:lea.dubois@meridian.example'
+      team: 'Finance'
+      item: 'Laptop'
+      needed_by: '{{today-30d}}'
+      estimated_cost: 2100
+      justification: 'Faster machine for the year-end close.'
+      urgency: 3
+      status: 'Declined'
+      decided_on: '{{today-31d}}'
+      decision_note: 'The current laptop is two years old; it is renewed next spring.'

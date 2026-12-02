@@ -1,0 +1,172 @@
+title: 'Riverside Makers'
+tagline: |
+  Workshop registration in steps, with seats, a waitlist and the sheet of every answer.
+intro: |
+  Riverside Makers: a community makerspace running weekend workshops in woodworking and
+  electronics. A public form asks a few questions per step, skips the woodworking questions for
+  anyone who picked electronics, asks how well each person knows three tools, and offers the
+  workshop dates with the seats each one has left. A registration for a full date goes on its
+  waitlist. Behind a sign-in, the registrations read like a spreadsheet, checked in at the door,
+  and a summary shows the seats taken and the answers question by question.
+audience: >-
+  A small team that runs sessions people sign up for: the members who check people in and read
+  their notes, and the admin who also plans the dates, deletes registrations and brings the old
+  forms across.
+glance:
+  - '**Tables** (4): workshops, workshop_registration_responses, safety_checks, members_evening_responses'
+  - |-
+    **Pages** (8): summary (`/`), registrations (`/workshop_registration_responses`), sessions
+    (`/workshops`), calendar (`/workshops/calendar`), safety checks (`/safety-checks`), members'
+    evening (`/members-evening`), assistant (`/assistant`), sign-in
+  - |-
+    **Forms** (3): workshop-registration (`/forms/workshop-registration`, public, in four steps),
+    safety-check (`/forms/safety-check`, public, graded as a quiz), members-evening (members only)
+  - '**Automations** (4): waitlist-when-full, notify-lead, send-confirmation, send-reminders'
+  - '**Agents** (1): registrations-assistant'
+  - '**Short link**: `/register` (the form)'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root): the workbench photo above the form'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **On the makerspace's website**: the registration form may open in a popup over
+        another site. Name that site in `SOVRIUM_FORM_EMBED_ORIGINS`, such as
+        `https://www.riverside-makers.example`, then add a button carrying
+        `data-sovrium-form="workshop-registration"` and the script
+        `<BASE_URL>/forms/embed.js` to its page. The form at `/forms/workshop-registration`
+        declares `embed.enabled`; no other page of the app can be framed.
+      - **A link for a poster**: `/register` leads to the form, and
+        `/forms/workshop-registration?track=Electronics` opens it with the electronics track
+        picked.
+      - **Mail**: the copy each registrant receives, the lead maker's notice and the reminders
+        need the server's mail settings (`SMTP_*`). Without them each message is logged rather
+        than sent.
+      - **Another form beside this one**: a second form is a file under `config/forms/` with a
+        sheet of its own, a table under `config/tables/` named `<form>_responses`. The
+        members' evening form is one: copy it, rename it, and list both files in `app.yaml`.
+        `sovrium import fetch gforms:<formId>` brings another tool's form across the same way.
+  - heading: Uploads and sensitive answers
+    body: |
+      - **File questions**: the registration form takes an optional project photo, into the
+        `project-photos` bucket (images, 5 MB at most). An operator can refuse files on every
+        form of a machine with `SOVRIUM_FORM_FILE_UPLOADS=off`: the server then refuses to
+        start an app whose form asks for a file, naming the question, so remove the photo
+        question from `config/forms/workshop-registration.yaml` first.
+      - **Card numbers**: the accessibility note is typed by strangers. A `dataProtection`
+        rule on the registrations table refuses a card number pasted into it, so it is never
+        stored.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new question is a column in
+  `config/tables/workshop-registration-responses.yaml` and a field in a step of
+  `config/forms/workshop-registration.yaml`; a new date is a row in Workshops, offered by the
+  form at once.
+whatsInside: |
+  An open alternative to Google Forms for a team that takes sign-ups: the answers live in your
+  own database, and the form, its rules and its result pages are files you can read.
+
+  - **A public form** at `/forms/workshop-registration`, in steps with Back and Next and a
+    progress line, no account needed. The next step depends on an answer (electronics skips
+    the woodworking questions), a grid asks how well each person knows three tools and
+    another three skills, a scale asks how ready they feel and stars rate their last
+    workshop. The dates come from the Workshops table with the seats each one has left.
+  - **Its settings**: a link can pick the track (`?track=Electronics`), the components are
+    offered in a new order at each visit, a photo can be attached, the form closes on a date
+    or after 500 answers, a long answer can be saved and finished later, and a sent
+    registration can be corrected for a week from its private link.
+  - **Seats and a waitlist**: each workshop counts its confirmed registrations itself; a
+    registration that takes one seat too many is set to Waitlisted by an automation, and the
+    form never turns anyone away.
+  - **Mail**: each registrant receives a copy with the session, the session's lead maker a
+    notice, and a workshop's Send reminders button writes to everyone confirmed.
+  - **Registrations**: the sheet of every answer, a column per question, with Status, Checked
+    in and Note read typed into in place; views by session, for the waitlist and for the
+    accessibility notes; search, filters, CSV export, Print all, and a drawer with the whole
+    registration.
+  - **A safety check** at `/forms/safety-check`, graded as a quiz: the questions open in full
+    screen, the server scores the answers, and an organiser reviews each check on the Safety
+    checks page.
+  - **Summary** (`/`): registrations, confirmed, waiting and seats left, the seats taken by
+    session, the split by track, the tool-experience grid as one chart per tool, and the
+    accessibility notes still to read.
+  - **Workshops**: every dated session with its seats taken and left, and a calendar.
+  - **For the team**: the members' evening form, open to signed-in members only, and an
+    assistant that summarises the registrations once an AI provider is set.
+  - Sign-up closed: an admin adds each account. Members edit, only an admin deletes.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates two people's accounts (and one for the spreadsheet feed), four workshops over the coming weeks,
+  seventeen registrations (one of them on a waitlist) and three safety checks:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. In a private window, open `/register`, pick Electronics and notice the woodworking step is
+     skipped; choose the full "Intro to electronics" date and register. The confirmation offers
+     Edit your answers.
+  2. Sign in as **sam.achebe@riverside-makers.example** (admin) or
+     **priya.nair@riverside-makers.example** (member), with the password you chose. On the
+     **Summary**, one more person is on the waitlist.
+  3. Open **Registrations**, pick the **Accessibility notes** view, open the unread note and tick
+     Note read. **Print all** opens every registration laid out for paper.
+  4. Open **Safety checks**, open Jo Okoye's check, note what to go over at the bench and tick Reviewed.
+  5. Open **Workshops**, then **Calendar**: the first woodworking session has seven of its eight
+     seats taken.
+env:
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to open the registration form in a popup, separated by
+      spaces, each written https://host. Unset, no site may frame the form.
+    example: 'https://www.riverside-makers.example'
+  - name: 'SOVRIUM_FORM_FILE_UPLOADS'
+    section: 'Uploads'
+    description: |-
+      on by default. off refuses files on every form of this machine, and the
+      server then refuses to start an app whose form asks for one: remove the
+      project photo question before turning it off.
+    example: 'on'
+  - name: 'REGISTRATIONS_FEED_KEY'
+    section: 'Your spreadsheet'
+    description: |-
+      At least 32 random characters. With it, the "For a spreadsheet" view of the
+      registrations is published at
+      <BASE_URL>/api/tables/workshop_registration_responses/views/spreadsheet/feed.csv?key=<this value>,
+      which a spreadsheet links to (=IMPORTDATA in Google Sheets). A new value
+      unlinks every sheet that held the old one. Unset, the feed answers 404.
+    example: '<at least 32 random characters>'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the Assistant page uses: ollama for a model on your own
+      machine, or a hosted one with its key. Unset, the app runs without AI and
+      the page says what to set.
+    example: 'ollama'
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, two people's accounts and the spreadsheet feed's, four workshops dated from the day you seed, seventeen registrations, three safety checks; the members' evening starts with no answer"
+migrate:
+  tool: Google Forms
+  fetch: 'gforms:<formId>'
+  tokenEnv: GOOGLE_TOKEN
+  steps:
+    - 'Get an OAuth access token with the `forms.body.readonly` and `forms.responses.readonly` scopes, then `export GOOGLE_TOKEN=…`'
+    - "`sovrium import fetch gforms:<formId> --out .sovrium-imports/google-forms` (the id in the form's edit link, between `/d/` and `/edit`) downloads the form and its responses"
+    - '`sovrium import .sovrium-imports/google-forms --config app.yaml` shows what would change; add `--write --apply` to add the form and its responses table and load the responses'
+    - 'Or start from nothing: `sovrium init <dir> --from gforms:<formId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    The form answers at `/forms/<name>` and its responses land in a table named after it,
+    `<form>_responses`. Sections become steps, each row of a grid becomes a choice question of
+    its own, and a "go to section based on answer" that jumps forward is carried across. A
+    section's own "after this section, go to" setting is not readable, so sections are imported
+    in order and the report lists them to check. Quiz grading is reported, not imported (scores
+    arrive as plain numbers), and uploaded files are not copied: their names and file ids are
+    kept. Add a summary page like this app's for the new form.

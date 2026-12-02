@@ -15,6 +15,7 @@
  */
 
 import { defaultLanguageTranslator } from '@/domain/models/app/languages/translation-resolver'
+import { fieldTypeCompares } from '@/domain/models/app/pages/components/component-types/data/table/column-compare-service'
 import { pageNodeIdOf, pointerTo } from '@/domain/models/app/pages/node-identity'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { drawnCellText, drawnTableRowsOf, type SeedContext } from './page-seed'
@@ -104,6 +105,30 @@ const cellTextsOf = (
     })
   )
 
+/**
+ * The drawn columns a reader may sort by, by index — decided as the grid
+ * decides: a titled column over a field whose value compares
+ * (`fieldTypeCompares`). No config key asks for it.
+ */
+const sortableColumnsOf = (
+  context: SeedContext,
+  dataSource: Node,
+  columns: readonly Node[]
+): readonly number[] => {
+  const table = context.tables.find((candidate) => candidate.name === dataSource['table'])
+  const fields = (Array.isArray(table?.fields) ? table.fields : []) as readonly Node[]
+  const typeOf = (name: string): string | undefined => {
+    const type = fields.find((field) => field['name'] === name)?.['type']
+    return typeof type === 'string' ? type : undefined
+  }
+  return columns.flatMap((column, at) => {
+    const { field } = column
+    return typeof field === 'string' && column['label'] !== '' && fieldTypeCompares(typeOf(field))
+      ? [at]
+      : []
+  })
+}
+
 /** One grid of the board, as the prototype plays it. */
 const tableOf = (context: SeedContext, placed: PlacedNode): PrototypeTable => {
   const { node } = placed
@@ -126,7 +151,7 @@ const tableOf = (context: SeedContext, placed: PlacedNode): PrototypeTable => {
       value: condition['value'],
     })),
     ...(typeof pagination?.pageSize === 'number' ? { pageSize: pagination.pageSize } : {}),
-    sortable: columns.flatMap((column, at) => (column['sortable'] === true ? [at] : [])),
+    sortable: sortableColumnsOf(context, dataSource, columns),
     ...(typeof dataSource['bindTo'] === 'string' ? { searchBindTo: dataSource['bindTo'] } : {}),
     rowPaths: rows.map((row) => (target === undefined ? undefined : addressOf(target, row))),
     ...(target === undefined ? {} : { recordPath: target }),

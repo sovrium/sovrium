@@ -8,11 +8,12 @@
 import { useEffect, useState } from 'react'
 
 /**
- * The `searchEngine: 'fts'` half of the `search-list` island: each applied
- * query is asked of the records endpoint (`GET /api/tables/<t>/records?q=…`)
- * within the binding's own filter, and the island renders what it answers —
- * the database's word search, ranked, instead of a substring filter over the
- * rows the page happened to ship.
+ * The database half of the `search-list` island, used once its rows outgrow
+ * one records page: each applied query is asked of the records endpoint
+ * (`GET /api/tables/<t>/records?q=…`) within the binding's own filter, and the
+ * island renders what it answers — the database's word search, ranked, over a
+ * table's `fullTextSearch` fields, or its substring search where it has none.
+ * A newer query aborts the one in flight, so an older answer never lands.
  */
 
 /** Where and how to ask, as the server stamped it on the island (`_searchServer`). */
@@ -45,7 +46,7 @@ const searchUrl = (server: ServerSearch, query: string): string => {
 
 /**
  * The rows the database answers for `query`, or `undefined` when the island
- * should show the rows it was sent: no `server` (a browser-side engine) or an
+ * should show the rows it was sent: no `server` (every row is on the page) or an
  * empty query (the first rows). While a query is in flight the previous answer
  * stays on screen; a refused or failed read shows no row rather than stale ones.
  */

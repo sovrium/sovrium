@@ -1,0 +1,18 @@
+# What the beta testers said so far: one answer from Elif Demir, a tester,
+# and one from Jonas, who tries each beta release himself. Seeded answers are
+# not counted as an account's own answer, so the form still offers itself to
+# Elif and Jonas; an answer sent through the form counts, and a second one
+# from the same account is refused.
+records:
+  - key: b01
+    fields:
+      used_report: Every week
+      most_useful: The summary
+      report_rating: 4
+      anything_else: 'The Monday summary replaced our status meeting. We would like it in German too.'
+      submitted_by: '@user:elif.demir@harrowgate.example'
+  - key: b02
+    fields:
+      used_report: Once or twice
+      anything_else: 'Charts were slow to load on the train.'
+      submitted_by: '@user:jonas.weber@lumenlabs.example'

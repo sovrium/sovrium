@@ -4,34 +4,37 @@
 
 ## Record trigger
 
-Fires when records change in a watched table: `create`, `update`, `delete`, and `restore` when a deleted record is brought back from the trash. It fires whichever way the record was written: the records API, a batch call, an upsert, a form, the assistant, a CSV import or another automation, once per record. `sovrium seed` is the exception and fires nothing, and so does an import into a table that declares `import: { fireEvents: false }`.
-
-A `restore` is not a `create`: an automation that greets new records does not run again for one that already existed. On a `restore` the row is at `{{trigger.data.record.*}}` as restored, and `watchFields` does not apply.
-
-A write does not wait for the record automations it starts. The records API, a form, a form's edit link, the MCP tools and the AI chat answer as soon as the row is written, and the runs go on in the background, one after another in the order they matched. A run may not be listed yet when the write answers: a client that needs its outcome reads the run history. A stopping server finishes the runs still going within its grace period, or records them as stopped.
-
-Runs started by different writes can overlap, two writes on the same record included, up to each automation's `concurrency.limit` (five at a time by default). Each run reads the record as its own write left it, at `{{trigger.data.record.*}}`, not as it is now. To run an automation one run at a time, set its `concurrency.limit` to `1`.
+A record trigger fires once per record on `create`, `update`, `delete`, and `restore` from the trash, whichever way the record was written.
 
 ```yaml
 trigger:
   type: record
   table: orders
   events: [create, update]
-  watchFields: [status]
-  condition:
+  watchFields: [status] # only when status was touched
+  condition: # ...and the row now reads paid
     conditions:
       - field: '{{trigger.data.record.status}}'
         operator: equals
         value: paid
 ```
 
+`watchFields` asks what changed; `condition` asks what the row looks like now. Together they fire when an order goes to `paid`, and not when its address is corrected. `condition` alone fires on every edit of a matching row.
+
 <!-- sovrium:options RecordTriggerSchema -->
 
-`watchFields` and `condition` answer different questions. `watchFields` asks **what changed**; `condition` asks **what the row now looks like**. The example above fires only when `status` was touched _and_ the resulting status is `paid`. An order edited from `pending` to `paid` fires, an order whose shipping address is corrected does not.
+:::details When a write starts nothing, or starts later
 
-Using `condition` alone on an `update` event fires on every edit to a matching row, which is rarely what a notification wants.
+- `sovrium seed` fires nothing, and neither does an import into a table with `import: { fireEvents: false }`.
+- A `restore` is not a `create`, and `watchFields` does not apply to it.
+- The write answers before its runs start, so a run may not be listed yet. Read the run history for the outcome.
+- Runs of different writes overlap up to `concurrency.limit` (5 by default). Each reads the record as its own write left it. Set the limit to `1` to run one at a time.
 
-On an `update`, the `condition` can also read the row as it was **before** the change, at `{{trigger.data.previousRecord.<field>}}`. That lets a condition name a transition rather than a state: "now `paid`, and not `paid` before" starts one run when the order is paid, and none for a later edit of the paid order:
+:::
+
+### Firing on a transition
+
+On an `update`, `condition` can read the row before the change at `{{trigger.data.previousRecord.<field>}}`. "Now `paid`, and not `paid` before" starts one run when the order is paid, and none for later edits.
 
 ```yaml
 trigger:
@@ -48,19 +51,39 @@ trigger:
         value: paid
 ```
 
-A `create` or `delete` has no previous row, so there `{{trigger.data.previousRecord.<field>}}` reads as an empty value: `notEquals paid` holds and `equals draft` does not.
+On a `create` or `delete`, `previousRecord` reads empty: `notEquals paid` holds.
+
+### A record entering a view
+
+`events: [enter]` with `view` starts a run each time a write brings a record into that view's filter: an update that makes it match, or a record created already matching. Staying in, leaving and deleting start nothing.
+
+```yaml
+trigger: { type: record, table: deals, events: [enter], view: closing-this-week }
+```
+
+:::details When a view trigger is refused or silent
+
+- `enter` needs `view`, and `view` needs `enter`.
+- A view the table does not declare, a SQL view, a filter on `$currentUser`, or on a lookup, rollup or count field is refused at load.
+- A filter on a relative date (`$today`) is read at the moment of the write, as the view would list the record then. It does not fire as time passes.
+- The filter is judged as the system: row rules and field permissions do not hide a record from it.
+
+:::
 
 ### Writes by other automations
 
-A record an automation writes starts the record automations of its table, exactly as the same write through the records API does. A lead created by a webhook recipe starts the automation that watches new leads. Every record step dispatches, the batch operators included, once per record written. It does not matter where the step sits: a write made inside a branch path, inside a loop (one run per record), or by a code step through `context.actions.record.*` starts them too, under the same loop rules and depth limit as a top-level write.
+A record an automation writes starts its table's record automations, as an API write would, from any step, loop or code.
 
-A loop the configuration shows is refused at validation: an automation whose own `update` step writes a field its trigger's `watchFields` watch (or its own table at all, when the trigger declares no `watchFields` and so watches every field), and one whose `create` step writes into the table whose new records start it. The trigger's own `condition` is read first: when an `equals` or `notEquals` comparison on `{{trigger.data.record.<field>}}` in an `and` group can never hold for the value the step writes into that field (the trigger fires while `status` equals Review and the step writes Scheduled), the write cannot start another run, and it is accepted. A written value that could satisfy the condition again, the same value or one read at run time, is still refused. Two automations whose writes start each other (each one's step writes the other's table, on a field the other watches or on any field when it declares no `watchFields`, and neither trigger has a `condition`) are refused the same way, naming both automations and both tables. A cycle that hangs on a trigger `condition`, or runs through more than two automations, is decided at run time: it stops after four automation writes: a step whose write would start a record automation one level deeper fails without writing, and its run says why in run history; a write that changes no field any automation watches starts nothing and is never refused.
+:::details When a loop is refused or stopped
+
+- At validation: a step that writes a field its own trigger watches (or its own table, with no `watchFields`), a `create` into the table that starts it, and two automations whose writes start each other with no `condition`. A `condition` the written value can never meet makes the write safe.
+- At run time: a chain stops after four automation writes. The step that would go deeper fails without writing, and its run says why. A request to the app's own address past that limit answers `409`.
+
+:::
 
 ### What the trigger hands you
 
-The row is at **`{{trigger.data.record.*}}`**, also reachable as `{{trigger.record.*}}`. It is **not** flattened, so `{{trigger.data.status}}` does not resolve. It is the row as stored, whatever created it (the records API, a form submission, a dialog or another automation): its `id`, `created_at` and `updated_at`, every column the server stamped (`created-by`, `updated-by`) and every default applied, not only the answers a form posted.
-
-The run can also know who made the write: **`{{trigger.user.id}}`**, **`{{trigger.user.role}}`**, **`{{trigger.user.email}}`** and **`{{trigger.user.name}}`**, in the same shape a webhook with `auth: { type: session }` and a form trigger hand their runs. A record a signed-in person creates, updates, deletes or restores (through the records API, one row at a time or in a batch, a CSV import, the MCP tools or the AI chat) names that person, her role, her email and her name, and each row of a batch names them on its own run. When no person made the write (a step of another automation wrote the row, on any event), `id` and `role` read `system`, as the row's `created-by` column does, and `email` and `name` are empty. A visitor who has not signed in has no `trigger.user`, and neither has a record written by a form submission, nor an edit made through a form's edit link: the form's own trigger names a signed-in submitter instead. The `id` is a string on every event (create, update and delete alike), as the records API returns it, and so is a relationship value a `condition` or `watchFields` compares, in `record` and in `previousRecord`.
+The row is at `{{trigger.data.record.*}}`, or `{{trigger.record.*}}`: the stored row, with its `id`, timestamps and defaults. `{{trigger.data.status}}` does not resolve.
 
 | Path                                | Available on  | Contains                      |
 | ----------------------------------- | ------------- | ----------------------------- |
@@ -68,45 +91,46 @@ The run can also know who made the write: **`{{trigger.user.id}}`**, **`{{trigge
 | `{{trigger.data.previousRecord.*}}` | `update` only | The row before the change     |
 | `{{trigger.data.records}}`          | batch writes  | The full set of affected rows |
 
-`previousRecord` is what makes "notify when the status _left_ `draft`" expressible without storing state between runs. It is readable everywhere `record` is: in a step's props, in a `filter` step's condition, and in the trigger's own `condition`. A `create` run carries no `previousRecord` at all, and a step reading it gets an empty value rather than a stale row.
+`{{trigger.user.id}}`, `role`, `email`, `name` and `language` name who made the write. Written by another automation, `id` and `role` read `system`. A form submission or an anonymous visitor has no `trigger.user`.
 
-Both rows are shaped the same way. A single `user` field holds the user, so `{{trigger.data.record.assignee.email}}` and `{{trigger.data.previousRecord.assignee.email}}` read the address of the person assigned after and before the change. A single many-to-one `relationship` field holds the related row, so `{{trigger.data.previousRecord.customer.name}}` reads a column of the customer the record pointed to before the change. Read on its own, either field is the id it stores, wherever the reference appears: in a step's text, in a `filter` or a trigger `condition`, as a whole `inputData` value a code step receives, and in the props of a step inside a `path` branch or a `loop`. So `contact: '{{trigger.data.record.contact}}'` in a `record/create` links the new row to the same contact at any depth. A field holding several users is left as its list of ids, in both rows. A many-to-many `relationship` field reads, in `record`, as the list of ids it links to, as the records API answers it: the links are read after the write, so an update reads the record's current links whether or not it named the field, and `{{trigger.data.record.topics}}` renders them comma-separated. In `previousRecord` the field reads as the links the record had before the change: an update that moves an article from two topics to one reads the two in `previousRecord` and the one in `record`.
+A `user` field holds the person (`{{trigger.data.record.assignee.email}}`), and a many-to-one `relationship` the related row (`{{trigger.data.previousRecord.customer.name}}`). Read alone, either is its id. A many-to-many field reads as its list of ids.
 
-A field the table keeps for admins alone (its `permissions.fields` entry has a `read` list naming no role below the admin tier) is never placed in either row, nor in a related row or the reverse row inside it, whoever made the write: a step reads it as an empty value, and the run history never stores it. An automation that needs such a value reads it with a `record/read` step, which names the field on purpose. The trigger's own `condition` reads the related row a step reads (`{{trigger.data.record.customer.country}}` is the customer's country, not an empty value) and, since a condition is never stored, it reads every field of it. A checkbox of a related row reads `true` or `false` on SQLite as on PostgreSQL.
+:::details Fields the trigger leaves out
+
+- A field whose `read` list names no role below the admin tier is never in either row or in a related row, and the run history never stores it. Read it with a `record/read` step.
+- `trigger.user` still names the author when the table hides its author columns from non-admins. Leave it out of anything sent to them.
+- The trigger's own `condition` reads every field of a related row.
+
+:::
 
 ## Comment trigger
 
-Fires when a comment is created on a record in a table that has comments enabled.
+A comment trigger fires when a comment is posted on a record of a table with comments enabled.
 
 ```yaml
 trigger:
   type: comment
   table: tickets
-  when: created
+  when: created # or approved, after moderation
   filter: { mentionsOnly: true }
 ```
+
+Use `when: approved` for anything people see, so a moderated comment does not page a channel before it is cleared. `created`, the default, suits internal notifications.
 
 <!-- sovrium:options CommentTriggerSchema -->
 
 <!-- sovrium:options CommentTriggerFilterSchema -->
 
-`topLevelOnly` and `repliesOnly` are mutually exclusive.
+:::details When a comment trigger is refused or skips
 
-Pick `when` by what the automation does. `approved` is right for anything user-visible, since a moderated comment should not page a channel before a human has cleared it. `created` is right for an internal notification that wants the comment the moment it lands. `when` defaults to `created`.
+- `topLevelOnly` and `repliesOnly` together are refused.
+- A comment awaiting moderation starts nothing.
+- `respectReadPermissions` (`true` by default) skips a comment whose author may not read the record. Set it to `false` only when the automation must run for every comment.
+- An automation answering comments with comments stops after four writes, like a record chain.
 
-### Comments written by automations
-
-A comment a `comment/create` step publishes starts the table's comment automations, exactly as one posted through the comments API does. When the step writes as the app (`runAs: system`), the comment has no author: `{{trigger.comment.author.*}}` reads as empty values. A comment written while awaiting moderation starts none of them.
-
-An automation that answers comments with comments re-triggers itself. Such a chain stops where a chain of record writes stops: after four automation writes, the step that would go one level deeper fails without writing, and its run says why in run history. Record writes and comments count on the same depth.
-
-### `respectReadPermissions` is opt-out
-
-It defaults to `true`, honouring the table's row-level read predicate against the **comment's author**. Set it to `false` deliberately, and only where the automation must fire for every comment regardless of who wrote it: turning it off is what lets a run act on a record its own trigger's author could not see.
+:::
 
 ### What the trigger hands you
-
-A comment trigger supplies the comment, the record it hangs from, and two ready-made audiences, enough to notify a thread without a single lookup.
 
 | Path                                      | Type         | Contains                                                                                                                                                                                                         |
 | ----------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,18 +143,22 @@ A comment trigger supplies the comment, the record it hangs from, and two ready-
 | `$trigger.mentions`                       | UUID array   | The users the comment mentions who can read the record                                                                                                                                                           |
 | `$trigger.mentionedEmails`                | string array | Those same users' addresses, excluding the comment's own author                                                                                                                                                  |
 
-**`mentions` holds ids; `mentionedEmails` holds addresses.** Only the second is a usable recipient: `to: '{{trigger.mentions}}'` renders a comma-joined list of user ids and the send fails for want of an address.
+`mentions` holds ids, `mentionedEmails` addresses. Send to the second:
 
 ```yaml
 - name: notifyMentioned
   type: email
   operator: send
   props:
-    to: '{{trigger.mentionedEmails}}'
+    to: '{{trigger.mentionedEmails}}' # never '{{trigger.mentions}}': ids are not addresses
     subject: 'You were mentioned on {{trigger.record.title}}'
     body: '{{trigger.comment.author.name}} wrote: {{trigger.comment.body}}'
 ```
 
-A mention is either `@[<user id>]` markup in the body (what the page's comment composer writes when someone types `@` and picks a person) or an id in the create request's `mentions` array; the two are merged. A name typed by hand without picking it, such as `@Carol Dupont`, is plain text and mentions nobody. Only people who can read the record count: a mention of someone the table's `read` permission, the rows the records list admits them, or the row-level read rule refuses, or of an id that belongs to nobody, never reaches `mentions` or `mentionedEmails`, and never fires a `mentionsOnly` automation.
+:::details Who counts as mentioned
 
-`mentionedEmails` drops the comment's own author even where they mention themselves, so nobody is emailed about their own comment. Repeat mentions of one person collapse to a single address, and a mention whose user no longer exists is skipped rather than failing the run: a half-delivered notification beats a comment endpoint that swallows its own automation. Pair it with `filter: { mentionsOnly: true }` so the automation runs only when there is somebody to notify.
+- A mention is `@[<user id>]` markup (what the composer writes when someone picks a person) or an id in the request's `mentions` array. A name typed by hand mentions nobody.
+- Only people who can read the record count. A mention of anyone else, or of an unknown id, never reaches either list.
+- `mentionedEmails` drops the comment's author and repeats. A comment `comment/create` writes with `runAs: system` has no author.
+
+:::

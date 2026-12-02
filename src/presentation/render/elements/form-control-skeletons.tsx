@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { cn } from '@/presentation/design/class-merge'
 import { CalendarGlyph, ChevronDownGlyph } from '@/presentation/design/control-glyphs'
 import { computeInputDefaultClasses } from '@/presentation/design/input-default-classes'
@@ -172,6 +173,7 @@ export function DateBoxSkeleton(props: DateBoxSkeletonProps): ReactElement {
         {...props.boxAttributes}
       />
       <button
+        {...buttonSlotAttributes('icon-xs')}
         type="button"
         aria-label={props.pickLabel}
         aria-haspopup="dialog"

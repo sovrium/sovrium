@@ -19,8 +19,9 @@
  * The caller is the one those routes build (`resolveTableReadCaller`): the
  * session's role and groups, plus — on a table with row-level rules, where the
  * records route counts them — the `user_access` roles the page session already
- * carries as `effectiveRoles`. A request with no session is the visitor the
- * auth middleware names `guest`.
+ * carries as `effectiveRoles`. A request with no session is judged by the role
+ * the auth middleware gives her (`SIGNED_OUT_VISITOR_ROLE`), or by the `guest`
+ * placeholder in an app without sign-in.
  */
 
 import { Effect } from 'effect'
@@ -37,17 +38,26 @@ import {
 import { enrichRecordsWithRelatedLabels } from '@/application/use-cases/tables/record-link-enrichment'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import {
+  rowsAsReaderReads,
+  type RowReading,
+} from '@/application/use-cases/tables/rows-as-reader-reads'
+import {
   createGetPermissionsProgram,
   getViewProgram,
   listViewsProgram,
   type TableCaller,
 } from '@/application/use-cases/tables/table-operations'
 import { GUEST_USER_ID, isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { callerReaderFromSession } from '@/domain/models/app/tables/caller-record-gate-service'
 import { fieldsReadOrWritable } from '@/domain/models/app/tables/field-write-permission-service'
+import { relatedValuesRefusedTo } from '@/domain/models/app/tables/lookup-link-service'
 import { decodeUserListValuesIn } from '@/domain/models/app/tables/user-list-field-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { unlockedReadPasswordsOf } from '@/presentation/api/middleware/read-password-unlocks'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
+import { answeredFormsReader } from './answered-forms-reader'
+import { outsideRowsReader } from './outside-page-reader'
 import { readPositionReader } from './read-position-reader'
 import type {
   CallerTableView,
@@ -57,6 +67,7 @@ import type {
   ReadRecordLabels,
   ReadTableAsCaller,
 } from '@/application/ports/services/page-renderer'
+import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { TransformedRecord } from '@/domain/models/app/tables/record-transformer-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
@@ -69,7 +80,11 @@ function tableCallerOf(
 ): TableCaller {
   const reader = callerReaderFromSession(session, app)
   if (reader === undefined || isGuestSession(reader.userId)) {
-    return { role: 'guest', groups: [], anonymous: true }
+    // The role the records API judges a request with no session by: in an app
+    // with sign-in, the visitor, whom a field kept to `authenticated` refuses;
+    // in one without, the `guest` placeholder its visitor carries.
+    const role = app.auth === undefined ? GUEST_USER_ID : SIGNED_OUT_VISITOR_ROLE
+    return { role, groups: [], anonymous: true }
   }
   return { role: reader.role, groups: reader.groups, accessRoles: reader.accessRoles }
 }
@@ -113,8 +128,10 @@ const routesAnswerFor: ReadTableAsCaller = async (
 
 /**
  * The reader the records API would label a record for: the session's role and
- * groups, or the signed-out visitor. An app without auth reads everything, as
- * its pages do.
+ * groups, or the signed-out visitor (`buildSignedOutReader`). In an app without
+ * auth that visitor is the one its records API serves: the tables that open
+ * `read` to everyone, under their read rule and field grants. Only the
+ * operator console mounted into an app reads past them.
  */
 function labelReaderOf(app: Parameters<ReadRecordLabels>[0], session: SessionInfo | undefined) {
   const reader = callerReaderFromSession(session, app)
@@ -225,6 +242,23 @@ const rowRuleContextLoader = (c: Context): LoadRowRuleContext => {
  * once per table and caller for the whole request. A read that cannot be made
  * admits no row: a list drawn from it fails closed.
  */
+/**
+ * Stored rows as the records API serves them to `reading`'s reader
+ * (`rowsAsReaderReads`, every lookup road judged: a page reads no junction
+ * after). A read that fails gives no row back, so a page draws no granted field.
+ */
+const grantedRowsReader =
+  (c: Context, reading: RowReading) =>
+  async (rows: readonly Readonly<Record<string, unknown>>[]) => {
+    const answer = await runOnRequest(c, rowsAsReaderReads(reading, rows, { everyRoad: true }))
+    if (answer._tag === 'Success') return answer.success.map(({ readable }) => readable)
+    logError(
+      `[pages] the rows of ${reading.tableName} could not be read for its reader`,
+      answer.failure
+    )
+    return []
+  }
+
 const readerRowsReader = (c: Context): ReadReaderRows => {
   const loaded = new Map<string, ReturnType<ReadReaderRows>>()
   return (app, tableName, session) => {
@@ -233,7 +267,10 @@ const readerRowsReader = (c: Context): ReadReaderRows => {
     const cached = loaded.get(key)
     if (cached !== undefined) return cached
     const rows = runOnRequest(c, readerRowsOf(app, tableName, reader)).then((answer) => {
-      if (answer._tag === 'Success') return answer.success
+      if (answer._tag === 'Success') {
+        const reading = { app, tableName, reader, grants: answer.success.grants }
+        return { ...answer.success, asRead: grantedRowsReader(c, reading) }
+      }
       logError(
         `[pages] the rows of ${tableName} its reader may list could not be read`,
         answer.failure
@@ -289,18 +326,56 @@ const tableAsCallerReader =
     if (rows.admission.kind === 'no-row') {
       return { views: [], permissionMap: undefined, refused: true, formFields: formFields() }
     }
-    return answer.permissionMap === undefined ? { ...answer, formFields: formFields() } : answer
+    if (answer.permissionMap === undefined) return { ...answer, formFields: formFields() }
+    return {
+      ...answer,
+      permissionMap: withoutRefusedRelatedValues(app, tableName, session, answer),
+    }
   }
 
-/** The table API's answers a page render carries for this request. */
-export const callerTableReaders = (c: Context) => {
+/**
+ * The map's fields less the lookups, rollups and counts the records list
+ * leaves out of this reader's read (`relatedValuesRefusedTo`): a page names
+ * her only the columns her records list carries, so no grid lists, types or
+ * heads a column that reads empty for her.
+ */
+const withoutRefusedRelatedValues = (
+  app: Parameters<ReadTableAsCaller>[0],
+  tableName: string,
+  session: SessionInfo | undefined,
+  answer: CallerTableView
+): CallerTableView['permissionMap'] => {
+  const map = answer.permissionMap
+  if (map === undefined) return map
+  const refused = relatedValuesRefusedTo(
+    app,
+    tableName,
+    relatedReaderOf(labelReaderOf(app, session))
+  )
+  if (refused.size === 0) return map
+  return {
+    ...map,
+    fields: Object.fromEntries(Object.entries(map.fields).filter(([name]) => !refused.has(name))),
+  }
+}
+
+/**
+ * The table API's answers a page render carries for this request, and — given
+ * the app — the table passwords its visitor typed on a page, which the page's
+ * reads count as the records API counts them.
+ */
+export const callerTableReaders = (c: Context, app?: App) => {
   const readReaderRows = readerRowsReader(c)
   return {
+    ...(app === undefined ? {} : { unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }),
     readTableAsCaller: tableAsCallerReader(readReaderRows),
+    // A table held in an outside database is read through the records API's own compiler.
+    readOutsideRows: outsideRowsReader(c),
     readRecordLabels: recordLabelReader(c),
     loadRowRuleContext: rowRuleContextLoader(c),
     readReaderRows,
     readQueryMasks: queryMasksReader(c),
     readReadPosition: readPositionReader(c),
+    readAnsweredForms: answeredFormsReader(c),
   }
 }

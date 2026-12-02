@@ -144,3 +144,26 @@ export const buildCurrentUserDefaults = (
     .filter((name) => fields[name] === undefined || fields[name] === null || fields[name] === '')
   return Object.fromEntries(names.map((name) => [name, actorId]))
 }
+
+/** The intrinsic authorship columns, written by the engine alone. */
+const INTRINSIC_AUTHORSHIP_PERSON_COLUMNS = ['created_by', 'updated_by', 'deleted_by'] as const
+
+/**
+ * A change without any author value: every `created-by`, `updated-by` and
+ * `deleted-by` field of the table, and the intrinsic columns of the same names,
+ * are left out. No change through a route writes who made, changed or deleted a
+ * record; the engine stamps `updated-by` itself.
+ */
+export const withoutAuthorshipPersonWrites = (
+  tables: ReadonlyArray<AuthorshipTableShape> | undefined,
+  tableName: string,
+  fields: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> => {
+  const authored = new Set<string>([
+    ...INTRINSIC_AUTHORSHIP_PERSON_COLUMNS,
+    ...createdByFieldNames(tables, tableName),
+    ...updatedByFieldNames(tables, tableName),
+    ...deletedByFieldNames(tables, tableName),
+  ])
+  return Object.fromEntries(Object.entries(fields).filter(([name]) => !authored.has(name)))
+}

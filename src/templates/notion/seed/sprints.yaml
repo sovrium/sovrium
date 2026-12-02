@@ -1,0 +1,18 @@
+# Three two-week sprints around the day you seed: the one that ended
+# yesterday, the one running now, and the next one.
+records:
+  - key: s41
+    fields:
+      name: 'Sprint 41'
+      starts_on: '{{today-14d}}'
+      ends_on: '{{today-1d}}'
+  - key: s42
+    fields:
+      name: 'Sprint 42'
+      starts_on: '{{today}}'
+      ends_on: '{{today+13d}}'
+  - key: s43
+    fields:
+      name: 'Sprint 43'
+      starts_on: '{{today+14d}}'
+      ends_on: '{{today+27d}}'

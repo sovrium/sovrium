@@ -10,6 +10,11 @@ import {
   type PercentileFields,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
 import {
+  valueCountFieldsOf,
+  type ValueCountFields,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
+import {
+  maskedFieldNamesFor,
   isFieldReadableByCaller,
   isSystemField,
 } from '@/domain/models/app/tables/field-read-filter-service'
@@ -18,13 +23,14 @@ import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
-type AggregateParams = PercentileFields & {
-  readonly count?: boolean
-  readonly sum?: readonly string[]
-  readonly avg?: readonly string[]
-  readonly min?: readonly string[]
-  readonly max?: readonly string[]
-}
+type AggregateParams = PercentileFields &
+  ValueCountFields & {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+  }
 
 /**
  * The three shapes a filter node can take, read structurally rather than by
@@ -193,10 +199,16 @@ export function validateGroupByParam(groupBy: string | undefined, access: FieldA
   const table = app.tables?.find((t) => t.name === tableName)
 
   // A level the table does not have and a level the caller may not read get
-  // the same 404, so the two cannot be told apart.
+  // the same 404, so the two cannot be told apart. A level she reads masked is
+  // refused too: its group keys would be the stored values.
+  const masked = maskedFieldNamesFor(app, tableName, [
+    { role: access.userRole, groups: access.userGroups },
+  ])
   const refused = fieldNames.some(
     (fieldName) =>
-      !(table?.fields.some((f) => f.name === fieldName) ?? false) || !canRead(access, fieldName)
+      !(table?.fields.some((f) => f.name === fieldName) ?? false) ||
+      !canRead(access, fieldName) ||
+      masked.has(fieldName)
   )
   return refused ? fieldPermissionDenied(c) : undefined
 }
@@ -255,6 +267,33 @@ function nonNumericAggregateField(
 }
 
 /**
+ * Whether an aggregated field is one the read must refuse: a name the table
+ * does not have, a field the caller may not read, or a distinct count over a
+ * field she reads masked, which would count its stored values. An empty count
+ * stays: the masked text is empty exactly when the stored one is.
+ */
+const deniesAggregateField = (
+  aggregateFields: readonly string[],
+  aggregate: AggregateParams,
+  access: FieldAccessContext
+): boolean =>
+  unknownAggregateField(aggregateFields, access) !== undefined ||
+  aggregateFields.some(
+    (fieldName) => !canRead(access, fieldName) && access.grantedField?.(fieldName) !== true
+  ) ||
+  countsMaskedValues(aggregate, access)
+
+/** Whether `aggregate` counts the distinct values of a field the caller reads masked. */
+const countsMaskedValues = (aggregate: AggregateParams, access: FieldAccessContext): boolean => {
+  const counted = aggregate.countDistinct ?? []
+  if (counted.length === 0) return false
+  const masked = maskedFieldNamesFor(access.app, access.tableName, [
+    { role: access.userRole, groups: access.userGroups },
+  ])
+  return counted.some((field) => masked.has(field))
+}
+
+/**
  * Validate aggregate parameter - ensure user has permission to read aggregated fields
  */
 export function validateAggregateParam(
@@ -272,16 +311,14 @@ export function validateAggregateParam(
     ...(aggregate.min ?? []),
     ...(aggregate.max ?? []),
     ...percentileFieldsOf(aggregate),
+    // A distinct or an empty count tells what a field holds as surely as a sum does.
+    ...valueCountFieldsOf(aggregate),
   ]
 
-  // A name the table does not have and a field the caller may not read get the
-  // same 404 (S1), before the shape check below can tell them apart.
-  const inaccessibleField = aggregateFields.find(
-    (fieldName) => !canRead(access, fieldName) && access.grantedField?.(fieldName) !== true
-  )
-  if (unknownAggregateField(aggregateFields, access) !== undefined || inaccessibleField) {
-    return fieldPermissionDenied(c)
-  }
+  // A name the table does not have, a field the caller may not read and a
+  // masked one counted get the same 404 (S1), before the shape check below can
+  // tell them apart.
+  if (deniesAggregateField(aggregateFields, aggregate, access)) return fieldPermissionDenied(c)
 
   const nonNumeric = nonNumericAggregateField(aggregate, access)
   if (nonNumeric !== undefined) {

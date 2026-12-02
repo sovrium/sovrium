@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { namesCurrentUser, valueNamesCurrentUser } from '@/domain/models/app/current-user-mention'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type {
   CurrentUserPath,
@@ -23,6 +24,7 @@ import type {
  * - `$currentUser.activeAssignment` → activeAssignment
  * - `$currentUser.assignments.<tableSlug>` → assignment with tableSlug
  * - `$currentUser.assignments.<tableSlug>.<role>` → the same, kept to one grant role
+ * - `$currentUser.attributes.<name>` → a value declared in `auth.attributes`
  *
  * Returns `undefined` for any string that is not a recognized
  * `$currentUser` template.
@@ -69,7 +71,54 @@ export const normalizeCurrentUserRef = (value: unknown): CurrentUserRef | undefi
   return parseCurrentUserRef(value)
 }
 
-const SCALAR_NAMES: ReadonlySet<string> = new Set(['id', 'email', 'role', 'isUnrestricted'])
+/**
+ * What one value written in a rule or a filter is:
+ * - `literal`: it names no `$currentUser` and stands as written;
+ * - `reference`: a `$currentUser` reference the engine resolves, as `ref`;
+ * - `unresolvable`: it names `$currentUser` but is not a known spelling. A
+ *   comparison against it admits no row, under every operator.
+ */
+export type CurrentUserValueKind =
+  | { readonly kind: 'literal' }
+  | { readonly kind: 'reference'; readonly ref: CurrentUserRef }
+  | { readonly kind: 'unresolvable' }
+
+/**
+ * Classify one value: the single recognition every reader of a rule or a
+ * filter value shares ({@link namesCurrentUser}), so a value that is a
+ * reference on one path is one on every path. A list is not one value:
+ * classify its entries. A value classifies as other than `literal` exactly when
+ * it names the reader, recognised or not.
+ */
+export const classifyCurrentUserValue = (value: unknown): CurrentUserValueKind => {
+  const ref = normalizeCurrentUserRef(value)
+  if (ref !== undefined) return { kind: 'reference', ref }
+  return namesCurrentUser(value) ? { kind: 'unresolvable' } : { kind: 'literal' }
+}
+
+/**
+ * True when a value, or one entry of a list, names `$currentUser` in a spelling
+ * the engine does not resolve. A comparison against it admits no row: the
+ * whole list, never the list less that entry, which would widen a `neq`.
+ */
+export const holdsUnresolvableCurrentUser = (value: unknown): boolean =>
+  (Array.isArray(value) ? value : [value]).some(
+    (entry: unknown) => classifyCurrentUserValue(entry).kind === 'unresolvable'
+  )
+
+/** The scalar properties a `$currentUser.<name>` reference can read, each spelled as the engine knows it. */
+export const CURRENT_USER_SCALAR_NAMES = ['id', 'email', 'role', 'isUnrestricted'] as const
+
+const SCALAR_NAMES: ReadonlySet<string> = new Set(CURRENT_USER_SCALAR_NAMES)
+
+/** The name of an `auth.attributes` entry, as `$currentUser.attributes.<name>` reads it. */
+const ATTRIBUTE_NAME = /^[a-z][a-z0-9_]{0,62}$/
+
+/** `attributes.<name>` as an attribute path, or `undefined` for a name no attribute can hold. */
+const parseAttributePath = (suffix: string): CurrentUserPath | undefined => {
+  const name = suffix.slice('attributes.'.length)
+  return ATTRIBUTE_NAME.test(name) ? { kind: 'attribute', name } : undefined
+}
 
 /**
  * Parse the segment AFTER `$currentUser.` into a typed `CurrentUserPath`.
@@ -83,6 +132,7 @@ const parseCurrentUserPath = (suffix: string): CurrentUserPath | undefined => {
       name: suffix as 'id' | 'email' | 'role' | 'isUnrestricted',
     }
   }
+  if (suffix.startsWith('attributes.')) return parseAttributePath(suffix)
   if (suffix.startsWith('assignments.')) {
     const [tableSlug, role, ...rest] = suffix.slice('assignments.'.length).split('.')
     if (!tableSlug || role === '' || rest.length > 0) return undefined
@@ -94,10 +144,13 @@ const parseCurrentUserPath = (suffix: string): CurrentUserPath | undefined => {
 }
 
 /** A `$currentUser.<name>` reference that resolves to one value about the reader. */
-export type CurrentUserScalarName = 'id' | 'email' | 'role' | 'isUnrestricted'
+export type CurrentUserScalarName = (typeof CURRENT_USER_SCALAR_NAMES)[number]
 
 /** The facts about the reader a scalar reference resolves against. */
-export type CurrentUserFacts = Pick<SessionInfo, 'userId' | 'role' | 'email' | 'isUnrestricted'>
+export type CurrentUserFacts = Pick<
+  SessionInfo,
+  'userId' | 'role' | 'email' | 'isUnrestricted' | 'attributes'
+>
 
 /**
  * The reader's value for one scalar reference: their id, email (`''` when the
@@ -127,16 +180,60 @@ export type CurrentUserScalarResolution =
   | { readonly kind: 'resolved'; readonly value: string | boolean }
   | { readonly kind: 'unresolvable' }
 
+/** An account value as a comparison reads it: set, or a value the reader does not hold. */
+const attributeResolution = (value: unknown): CurrentUserScalarResolution => {
+  if (typeof value === 'boolean') return { kind: 'resolved', value }
+  if (typeof value === 'number') return { kind: 'resolved', value: String(value) }
+  return typeof value === 'string' && value !== ''
+    ? { kind: 'resolved', value }
+    : { kind: 'unresolvable' }
+}
+
 /** Resolve one value that may be a `$currentUser.<scalar>` reference, for one reader. */
 export const resolveCurrentUserScalarValue = (
   value: unknown,
   reader: CurrentUserFacts | undefined
 ): CurrentUserScalarResolution => {
-  const ref = normalizeCurrentUserRef(value)
-  if (ref === undefined) return { kind: 'literal' }
-  if (reader === undefined || ref.path.kind !== 'scalar') return { kind: 'unresolvable' }
+  const classified = classifyCurrentUserValue(value)
+  if (classified.kind !== 'reference') return classified
+  const { ref } = classified
+  if (reader === undefined) return { kind: 'unresolvable' }
+  // An account value: the reader's own, and a value she does not hold grants nothing.
+  if (ref.path.kind === 'attribute') return attributeResolution(reader.attributes?.[ref.path.name])
+  if (ref.path.kind !== 'scalar') return { kind: 'unresolvable' }
   const resolved = resolveCurrentUserScalar(ref.path.name, reader)
   return resolved === '' ? { kind: 'unresolvable' } : { kind: 'resolved', value: resolved }
+}
+
+/**
+ * A list resolved entry by entry: the ONE list resolution every reader of a
+ * rule or a filter shares (row rules, views, page filters, form choice filters
+ * and pins). A literal entry stands as written; a reference becomes what
+ * `resolveReference` answers for it (a list of values, such as the ids of an
+ * `.assignments.<table>` entry, is spread in); and an entry that does not
+ * resolve, or that names `$currentUser` in a spelling the engine does not know,
+ * leaves the whole list `undefined`, never applied in part, which would widen
+ * a `notIn` or a `neq`.
+ *
+ * @param resolveReference - The reader's value for one reference at `index`,
+ *   or `undefined` when the reader has none (no reader, no such value)
+ */
+export const resolveCurrentUserList = (
+  list: readonly unknown[],
+  resolveReference: (ref: CurrentUserRef, index: number) => unknown
+): readonly unknown[] | undefined => {
+  const entries = list.map((entry: unknown, index) => {
+    const classified = classifyCurrentUserValue(entry)
+    if (classified.kind === 'literal') return { value: entry }
+    if (classified.kind === 'unresolvable') return undefined
+    const value = resolveReference(classified.ref, index)
+    return value === undefined ? undefined : { value }
+  })
+  if (entries.some((entry) => entry === undefined)) return undefined
+  return entries.flatMap((entry) => {
+    const value = entry?.value
+    return Array.isArray(value) ? (value as readonly unknown[]) : [value]
+  })
 }
 
 /** What a comparison operand becomes for one reader — a single value or a list of them. */
@@ -156,22 +253,16 @@ export const resolveCurrentUserOperand = (
   reader: CurrentUserFacts | undefined
 ): CurrentUserOperandResolution => {
   if (!Array.isArray(operand)) return resolveCurrentUserScalarValue(operand, reader)
-  const entries = operand.map((entry: unknown) => resolveCurrentUserScalarValue(entry, reader))
-  if (entries.some((entry) => entry.kind === 'unresolvable')) return { kind: 'unresolvable' }
-  if (entries.every((entry) => entry.kind === 'literal')) return { kind: 'literal' }
-  return {
-    kind: 'resolved',
-    value: entries.map((entry, index) =>
-      entry.kind === 'resolved' ? entry.value : (operand[index] as unknown)
-    ),
-  }
+  if (!valueNamesCurrentUser(operand)) return { kind: 'literal' }
+  const resolved = resolveCurrentUserList(operand, (ref) => {
+    const scalar = resolveCurrentUserScalarValue(ref, reader)
+    return scalar.kind === 'resolved' ? scalar.value : undefined
+  })
+  return resolved === undefined ? { kind: 'unresolvable' } : { kind: 'resolved', value: resolved }
 }
 
 /** Every `$currentUser.<scalar>` written inside a longer text. */
 const SCALAR_TOKEN_IN_TEXT = /\$currentUser\.(id|email|role|isUnrestricted)(?![\w.])/g
-
-/** True when the text names the reader anywhere — any `$currentUser.` reference. */
-export const mentionsCurrentUser = (text: string): boolean => text.includes('$currentUser.')
 
 /**
  * Whether `offset` in `text` falls inside a JSON string literal: after an odd
@@ -205,7 +296,7 @@ export const substituteCurrentUserScalars = (
   text: string,
   reader: CurrentUserFacts | undefined
 ): string | undefined => {
-  if (!mentionsCurrentUser(text)) return text
+  if (!namesCurrentUser(text)) return text
   if (reader === undefined) return undefined
   const values = [...text.matchAll(SCALAR_TOKEN_IN_TEXT)].map((match) =>
     String(resolveCurrentUserScalar(match[1] as CurrentUserScalarName, reader))
@@ -220,5 +311,5 @@ export const substituteCurrentUserScalars = (
         offset
       )
   )
-  return mentionsCurrentUser(substituted) ? undefined : substituted
+  return namesCurrentUser(substituted) ? undefined : substituted
 }

@@ -1,0 +1,30 @@
+# One intake as the front desk opens it: who the patient is, how to reach
+# her, why she comes, where her intake stands and the tags the team left.
+# Never the clinical answers (the table hides them from her role), never a
+# decision and never the team's comments, which her role does not read: this
+# sheet lists its fields itself, so it draws no Comments tab and no footer
+# action.
+type: sheet
+id: patient_intake_responses-frontdesk
+visibility: { roles: [receptionist] }
+drawerSide: right
+drawerSize: md
+canEdit: false
+dataSource:
+  table: patient_intake_responses
+recordFields:
+  - { name: full_name, type: single-line-text, label: Full name }
+  - { name: date_of_birth, type: date, label: Date of birth }
+  - { name: age, type: formula, label: Age }
+  - { name: email, type: email, label: Email }
+  - { name: phone, type: phone-number, label: Phone }
+  - { name: address, type: long-text, label: Address }
+  - { name: reason, type: single-select, label: Reason for visit }
+  - { name: returning_patient, type: checkbox, label: Returning patient }
+  - { name: insurance_card, type: single-attachment, label: Insurance card }
+  - { name: tags, type: multi-select, label: Tags }
+  - { name: status, type: single-select, label: Status }
+  - { name: priority, type: single-select, label: Priority }
+  - { name: assignee, type: user, label: Practitioner }
+  - { name: referral, type: single-line-text, label: Referral }
+  - { name: submitted, type: created-at, label: Submitted }

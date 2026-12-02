@@ -7,12 +7,7 @@
 
 import { Schema } from 'effect'
 import { CssLengthSchema } from '../../../../../css-length'
-import {
-  CardClickActionSchema,
-  CrudActionSchema,
-  FillActionSchema,
-  OpenDrawerActionSchema,
-} from '../../../action'
+import { CardClickActionSchema, FillActionSchema, OpenDrawerActionSchema } from '../../../action'
 import { AggregateFunctionSchema } from '../../../shared-schemas'
 
 // ---------------------------------------------------------------------------
@@ -396,17 +391,15 @@ export const KanbanDropHookSchema = Schema.Struct({
 /**
  * Kanban drag-and-drop configuration
  *
- * Controls whether cards can be dragged between columns and how
- * changes are persisted to the database.
+ * Controls whether cards can be dragged between columns, and what runs once a
+ * drop is saved. A drop always writes the board's own axis fields (`groupBy`,
+ * and the swimlane field on a two-axis board) to the bound table; nothing in
+ * the config chooses or redirects that write.
  *
  * @example
  * ```yaml
  * drag:
  *   enabled: true
- *   persistAction:
- *     type: crud
- *     operation: update
- *     table: tasks
  * ```
  */
 export const KanbanDragSchema = Schema.Struct({
@@ -416,26 +409,6 @@ export const KanbanDragSchema = Schema.Struct({
       description: 'Enable drag-and-drop between columns (default: true)',
     })
   ),
-  /**
-   * Action that persists the group-field change after a card is dropped.
-   *
-   * Narrowed to `crud`, the only variant the drop handler dispatches on
-   * (`persistKanbanDrop` in
-   * `src/presentation/islands/kanban/persist-drop.ts`). The full
-   * `ActionSchema` is not accepted here: the other eight variants would
-   * validate and then silently return `{ ok: true }` — the card staying moved
-   * on screen and nothing ever written.
-   *
-   * Known residual gaps (NOT fixed by this narrowing, since expressing them
-   * needs more than a union):
-   * - The handler additionally requires `operation: 'update'`; a `crud` action
-   *   with `create` / `delete` still validates and does nothing.
-   * - The PATCH body is hardcoded to the groupBy field, so a configured crud
-   *   payload is ignored.
-   * - Within-column reorders never call this action at all; only cross-column
-   *   moves persist.
-   */
-  persistAction: Schema.optional(CrudActionSchema),
   /**
    * Actions run after a drop has been saved, one per column value that needs
    * one. The first hook whose `when.value` is the column the card landed in

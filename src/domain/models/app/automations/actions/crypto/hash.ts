@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 
 /**
  * Crypto Hash Action (type: crypto, operator: hash)
@@ -16,7 +16,7 @@ import { ActionBaseFields } from '../base'
  * Supports MD5, SHA-256, and SHA-512 algorithms with hex or base64 encoding.
  */
 export const CryptoHashActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('crypto').pipe(
     Schema.annotate({
       description: "Constant value 'crypto' for type discrimination in discriminated unions",

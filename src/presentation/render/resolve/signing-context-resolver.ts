@@ -17,10 +17,12 @@
  * ordinary page, whoever asks.
  *
  * Runs before every other `$`-reference pass, so a resolved value is ordinary
- * text to the rest of the pipeline; a value written into markup is escaped,
- * and one that would read as markup is pinned to text
- * (`substituteTemplatesDeep`). `$signing.record` holds only the fields the
- * flow lists; any other `$signing.record.<field>` prints empty.
+ * text to the rest of the pipeline; a value written into markup is written for
+ * the place it lands in, one that would read as markup is pinned to text, and
+ * one that begins an address is held to a web address or a site path
+ * (`substituteTemplatesDeep`, `{ held: 'signing' }`). `$signing.record` holds
+ * only the fields the flow lists; any other `$signing.record.<field>` prints
+ * empty.
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
@@ -89,7 +91,7 @@ const filledPage = (page: Page, signing: SigningPage): Page => {
     page.components === undefined
       ? undefined
       : (withPadFacts(
-          substituteTemplatesDeep(page.components, fill),
+          substituteTemplatesDeep(page.components, fill, undefined, { held: 'signing' }),
           padFactsOf(signing)
         ) as Page['components'])
   const meta =

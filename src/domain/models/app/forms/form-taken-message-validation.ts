@@ -30,19 +30,12 @@ interface TakenMessageTableShape {
   readonly name: string
   readonly fields?: ReadonlyArray<{ readonly name: string; readonly unique?: boolean }>
   readonly unique?: ReadonlyArray<{ readonly fields: readonly string[] }>
-  readonly indexes?: ReadonlyArray<{
-    readonly fields: readonly string[]
-    readonly unique?: boolean
-  }>
 }
 
 /** Whether `table` holds `column` unique on its own. */
 const holdsUnique = (table: TakenMessageTableShape, column: string): boolean =>
   (table.fields ?? []).some((field) => field.name === column && field.unique === true) ||
-  (table.unique ?? []).some((entry) => entry.fields.length === 1 && entry.fields[0] === column) ||
-  (table.indexes ?? []).some(
-    (index) => index.unique === true && index.fields.length === 1 && index.fields[0] === column
-  )
+  (table.unique ?? []).some((entry) => entry.fields.length === 1 && entry.fields[0] === column)
 
 /** The first form field whose `takenMessage` names a column held unique by nothing, as its refusal. */
 export const validateFormTakenMessages = (

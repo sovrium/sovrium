@@ -65,18 +65,27 @@ function SpinnerGlyph(): ReactElement {
   )
 }
 
+/**
+ * The button size each weight is drawn at: the ghost link beside a primary
+ * Retry is a default button, the outline one a small button. Named on the
+ * element, so a scaled density ladder sizes it with the buttons beside it.
+ */
+const SIZE_OF = { ghost: 'default', outline: 'sm' } as const
+
 /** A link to an address the server answered, opening GitHub in a new tab. */
 function GitHubLink({
   url,
   label,
   strings,
   className,
+  size,
   describedBy,
 }: {
   readonly url: string
   readonly label: string
   readonly strings: ReportStrings
   readonly className: string
+  readonly size: (typeof SIZE_OF)[keyof typeof SIZE_OF]
   readonly describedBy?: string
 }): ReactElement {
   return (
@@ -85,6 +94,7 @@ function GitHubLink({
       target="_blank"
       rel="noopener noreferrer"
       data-slot="button"
+      data-size={size}
       aria-describedby={describedBy}
       className={className}
     >
@@ -103,9 +113,11 @@ function GitHubLink({
 function BlankIssueLink({
   strings,
   className,
+  size,
 }: {
   readonly strings: ReportStrings
   readonly className: string
+  readonly size: (typeof SIZE_OF)[keyof typeof SIZE_OF]
 }): ReactElement | null {
   const read = useReportRead('/api/admin/reports/installation')
   if (read.state !== 'ready') return null
@@ -115,6 +127,7 @@ function BlankIssueLink({
       label={strings.blankIssue}
       strings={strings}
       className={className}
+      size={size}
     />
   )
 }
@@ -144,11 +157,14 @@ export function ReportProblemLink({
   readonly fallback?: boolean
 }): ReactElement | null {
   const className = variant === 'outline' ? REPORT_LINK_OUTLINE_CLASS : REPORT_LINK_CLASS
+  const size = SIZE_OF[variant]
   if (read.state === 'pending') {
     return (
       <span
         aria-disabled="true"
         data-report-pending="true"
+        data-slot="button"
+        data-size={size}
         className={PREPARING_CLASS[variant]}
       >
         <SpinnerGlyph />
@@ -161,6 +177,7 @@ export function ReportProblemLink({
       <BlankIssueLink
         strings={strings}
         className={className}
+        size={size}
       />
     )
   }
@@ -171,6 +188,7 @@ export function ReportProblemLink({
       label={label ?? strings.problem}
       strings={strings}
       className={className}
+      size={size}
       {...(hintId === undefined ? {} : { describedBy: hintId })}
     />
   )

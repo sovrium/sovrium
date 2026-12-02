@@ -1,0 +1,232 @@
+# The blog. A post moves Draft → Scheduled → Published: a draft is the
+# team's own, a scheduled post goes live on its publish date (the hourly
+# `publish-scheduled` automation flips it), and only a published post is on
+# the public pages.
+#
+# Everyone may read the table, because the public pages read it, but the
+# row-level rule below narrows every read to Published posts. So a draft or a
+# scheduled post is invisible to a visitor, to the records API and to search
+# engines alike, and its address answers 404. The team is exempt from that
+# narrowing: an editor drafts posts and reads every one, but only an admin
+# sets a post's Status, so nothing goes live, or is scheduled, without her.
+id: 3
+name: posts
+label: Post
+labelPlural: Posts
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  # The title as the French blog lists it. A post is written once, in English;
+  # its French title and summary are what a French reader sees before she
+  # opens it. translate-on-publish drafts it when the post goes live.
+  - id: 19
+    name: title_fr
+    label: French title
+    description: The title on the French pages.
+    type: single-line-text
+  # The post's address: /blog/<slug>.
+  - id: 2
+    name: slug
+    label: Slug
+    type: single-line-text
+    required: true
+    unique: true
+  # One or two sentences, under the title on a card and in search results.
+  - id: 3
+    name: summary
+    label: Summary
+    description: The English summary. Its Français tab is the French draft, copied to French summary when the post goes live.
+    type: long-text
+    required: true
+    # A post is written in one language, its title included; the summary is
+    # kept in each language the site speaks, so a French reader learns what
+    # a post is about before she opens it. translate-on-publish drafts the
+    # Français tab (keeping one a person wrote) and copies it to summary_fr,
+    # the field the French pages read.
+    translatable: true
+  - id: 4
+    name: body
+    label: Body
+    type: rich-text
+    required: true
+    fullTextSearch: true
+    toolbar: [bold, italic, link, heading, list, blockquote, image]
+    placeholder: Write the post…
+  # The image at the top of the post and on its card, at 16:9.
+  - id: 5
+    name: cover
+    label: Cover
+    type: single-attachment
+    bucket: images
+    allowedFileTypes: [image/png, image/jpeg, image/webp, image/avif]
+  - id: 6
+    name: author
+    label: Author
+    type: relationship
+    relatedTable: team
+    relationType: many-to-one
+    displayField: name
+    onDelete: restrict
+  - id: 7
+    name: tags
+    label: Tags
+    type: relationship
+    relatedTable: tags
+    relationType: many-to-many
+    displayField: name
+    allowMultiple: true
+    maxLinked: 3
+  # The day the post went, or goes, live.
+  - id: 8
+    name: published_at
+    label: Publish on
+    type: date
+  # A featured post is the large one at the top of the blog.
+  - id: 9
+    name: featured
+    label: Featured
+    type: checkbox
+    default: false
+  - id: 10
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    default: Draft
+    options:
+      - { value: Draft, color: '#737373' }
+      - { value: Scheduled, color: '#b45309' }
+      - { value: Published, color: '#15803d' }
+  - id: 11
+    name: updated_at
+    label: Last edited
+    type: updated-at
+  # The byline: the author's name, role and portrait, read through the author.
+  - id: 12
+    name: author_name
+    label: Author name
+    type: lookup
+    relationshipField: author
+    relatedField: name
+  - id: 13
+    name: author_role
+    label: Author role
+    type: lookup
+    relationshipField: author
+    relatedField: role
+  - id: 14
+    name: author_photo_url
+    label: Author photo
+    type: lookup
+    relationshipField: author
+    relatedField: photo_url
+  - id: 15
+    name: tag_names
+    label: Tag names
+    type: lookup
+    relationshipField: tags
+    relatedField: name
+  # The date as a visitor reads it, "21 October 2026", spelled out with plain
+  # string functions so it reads the same on SQLite and PostgreSQL.
+  - id: 16
+    name: date_label
+    label: Date
+    type: formula
+    formula: "CASE WHEN published_at IS NULL THEN '' ELSE CAST(substr(CAST(published_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(published_at AS TEXT), 6, 2) WHEN '01' THEN 'January' WHEN '02' THEN 'February' WHEN '03' THEN 'March' WHEN '04' THEN 'April' WHEN '05' THEN 'May' WHEN '06' THEN 'June' WHEN '07' THEN 'July' WHEN '08' THEN 'August' WHEN '09' THEN 'September' WHEN '10' THEN 'October' WHEN '11' THEN 'November' WHEN '12' THEN 'December' END || ' ' || substr(CAST(published_at AS TEXT), 1, 4) END"
+    resultType: string
+  # The same date in French, "21 octobre 2026", for the French blog.
+  - id: 20
+    name: date_label_fr
+    label: Date (French)
+    type: formula
+    formula: "CASE WHEN published_at IS NULL THEN '' ELSE CAST(substr(CAST(published_at AS TEXT), 9, 2) AS INTEGER) || ' ' || CASE substr(CAST(published_at AS TEXT), 6, 2) WHEN '01' THEN 'janvier' WHEN '02' THEN 'février' WHEN '03' THEN 'mars' WHEN '04' THEN 'avril' WHEN '05' THEN 'mai' WHEN '06' THEN 'juin' WHEN '07' THEN 'juillet' WHEN '08' THEN 'août' WHEN '09' THEN 'septembre' WHEN '10' THEN 'octobre' WHEN '11' THEN 'novembre' WHEN '12' THEN 'décembre' END || ' ' || substr(CAST(published_at AS TEXT), 1, 4) END"
+    resultType: string
+  # In a post's sheet: an AI model drafts the summary from the body, for the
+  # writer to read and edit before she saves. It needs an AI provider
+  # (AI_PROVIDER); without one the press says the action did not complete,
+  # the summary is left as it was, and an admin reads why on the run, in the
+  # console's Automations page.
+  - id: 18
+    name: draft_summary
+    type: button
+    label: Draft summary
+    action: automation
+    automation: draft-summary
+  # The cover's address in the public `images` bucket, for the top of a post
+  # and the cards of the home page.
+  - id: 17
+    name: cover_url
+    label: Cover address
+    type: formula
+    formula: "CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END"
+    resultType: string
+
+  # The summary as the French pages show it; translate-on-publish copies the
+  # summary's Français tab here each time the post goes live.
+  - id: 23
+    name: summary_fr
+    label: French summary
+    description: Shown on the French pages. Copied from the summary's Français tab when the post goes live, so write the French there.
+    type: long-text
+  # Whether the French pages list this item. Off until its French version is
+  # written, so a French page never shows English in its place.
+  - id: 22
+    name: in_french
+    label: Shown in French
+    description: 'Ticked on its own once the French title and summary are written; until then the post stays off the French pages. Untick it to keep it off.'
+    type: checkbox
+    default: false
+views:
+  - id: posts_all
+    name: All posts
+    isDefault: true
+    sorts:
+      - { field: published_at, direction: desc }
+  - id: posts_drafts
+    name: Not published yet
+    filters:
+      and:
+        - { field: status, operator: in, value: [Draft, Scheduled] }
+    sorts:
+      - { field: updated_at, direction: desc }
+  - id: posts_by_author
+    name: By author
+    sorts:
+      - { field: published_at, direction: desc }
+    groupBy:
+      field: author
+
+permissions:
+  read: all
+  create: [admin, editor]
+  update: [admin, editor]
+  delete: [admin]
+  # The comments on a post are the team's review notes on a draft: a visitor
+  # reading a published post never reads them.
+  readComments: [admin, editor]
+  fields:
+    # Publishing is the admin's: an editor's new post stays a Draft (the
+    # field's default), and her attempt to change the Status is refused.
+    - { field: status, write: [admin] }
+rowLevelPermissions:
+  read:
+    when:
+      field: status
+      operator: eq
+      value: Published
+    exemptRoles: [admin, editor]
+
+# What an AI client reaches over MCP (the operator turns the server on with
+# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
+# with her role, so a visitor's rules still hold.
+aiAccess:
+  description: >-
+    The studio's blog posts: drafts, scheduled and published, with
+    their summary, body, author and tags. Use this when the user asks what
+    was written about a subject, or wants a post found or drafted.
+  operations:
+    - read
+    - list

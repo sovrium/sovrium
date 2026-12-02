@@ -18,41 +18,28 @@
  * denied, the way that caller is already denied every tool.
  */
 
-import {
-  isPredicateGroup,
-  projectPredicateToFilter,
-  projectWhenToFilter,
-  type CurrentUserContext,
-  type RowLevelFilterNode,
-} from '@/domain/models/app/tables/row-level-evaluator-service'
+import { projectRowRule } from '@/domain/models/app/tables/row-level-rule-projection-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import type { Table } from '@/domain/models/app'
+import type {
+  CurrentUserContext,
+  RowLevelFilterNode,
+} from '@/domain/models/app/tables/row-level-evaluator-service'
 
 /**
- * Project a single-triple read predicate to a filter result. An empty `in`
- * resolves to the whole-predicate `'empty'` short-circuit (no rows). Split
- * out of `buildReadListFilter` to keep that function under the complexity cap.
- */
-const projectSingleTripleReadFilter = (
-  predicate: Parameters<typeof projectPredicateToFilter>[0],
-  ctx: CurrentUserContext
-): 'empty' | 'reject' | { readonly and: readonly RowLevelFilterNode[] } => {
-  const projected = projectPredicateToFilter(predicate, ctx)
-  if (!projected) return 'reject'
-  const isEmptyIn =
-    projected.operator === 'in' && Array.isArray(projected.value) && projected.value.length === 0
-  return isEmptyIn ? 'empty' : { and: [projected] }
-}
-
-/**
- * Build the Z-3 read-side filter for list queries. Returns:
+ * Build the Z-3 read-side filter for list queries, from the records list's own
+ * projection of the rule (`projectRowRule`). Returns:
  *   - `undefined`  → no row-level predicate (or admin bypass) — list everything
  *   - `'empty'`    → match nothing: the caller has no identity, or the
  *                    predicate resolves to no rows (e.g. no user_access rows
  *                    for the scope) — caller short-circuits
  *   - `'reject'`   → predicate could not be projected — same short-circuit
  *   - `{ and }`    → AND clause to merge with the request filter
+ *
+ * A composite group projects to a nested AND/OR filter node in which an empty
+ * `in` is scoped to its branch (rendered `IN (NULL)`), so the whole-predicate
+ * `'empty'` short-circuit applies to a single triple only.
  */
 export const buildReadListFilter = (
   table: Table,
@@ -61,17 +48,10 @@ export const buildReadListFilter = (
   const rlp = table.rowLevelPermissions
   if (!rlp?.read?.when) return undefined
   if (ctx === undefined) return 'empty'
-  if (ctx.isUnrestricted) return undefined
-
-  // [internal ref]: a composite group projects to a nested AND/OR filter node. An
-  // empty `in` inside the tree is scoped to its branch (rendered as
-  // `IN (NULL)`), so no whole-predicate `'empty'` short-circuit applies.
-  if (isPredicateGroup(rlp.read.when)) {
-    const node = projectWhenToFilter(rlp.read.when, ctx)
-    return node ? { and: [node] } : 'reject'
-  }
-
-  return projectSingleTripleReadFilter(rlp.read.when, ctx)
+  const projected = projectRowRule(rlp, 'read', ctx)
+  if (projected === 'bypass' || projected === 'no-rlp') return undefined
+  if (projected === 'empty') return 'empty'
+  return projected === undefined ? 'reject' : { and: [projected] }
 }
 
 /**

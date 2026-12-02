@@ -15,6 +15,7 @@
 
 import { eq } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
   authUsersTable,
   resolveDialectSchema,
@@ -92,15 +93,16 @@ export function listCommentAuthorEmailsForRecord(
         .from(recordComments)
         .innerJoin(users, eq(recordComments.userId, users.id))
         .where(activeCommentsByRecordId(tableKeys, recordId))
-      return rows
-        .filter(
-          (row): row is { userId: string; email: string } =>
-            typeof row.userId === 'string' &&
-            row.userId.length > 0 &&
-            typeof row.email === 'string' &&
-            row.email.length > 0
-        )
-        .map((row) => ({ userId: row.userId, email: row.email }))
+      // An author without an address (a guest, an account made by phone) is mailed nothing.
+      return rows.flatMap((row) => {
+        const email = readableAddress(row.email)
+        return typeof row.userId === 'string' &&
+          row.userId.length > 0 &&
+          email !== null &&
+          email.length > 0
+          ? [{ userId: row.userId, email }]
+          : []
+      })
     },
     catch: wrapDatabaseError('Failed to list comment author emails'),
   })
@@ -129,8 +131,8 @@ export function getUserEmailById(
         .from(users)
         .where(eq(users.id, userId))
         .limit(1)
-      const email = rows[0]?.email
-      return typeof email === 'string' && email.length > 0 ? email : undefined
+      const email = readableAddress(rows[0]?.email)
+      return email !== null && email.length > 0 ? email : undefined
     },
     catch: wrapDatabaseError('Failed to resolve user email'),
   })
@@ -152,7 +154,13 @@ export function getUserMetadataById(
     readonly userId: string
   }
 ): Effect.Effect<
-  { readonly id: string; readonly email: string; readonly name: string } | undefined,
+  | {
+      readonly id: string
+      readonly email: string
+      readonly name: string
+      readonly language?: string
+    }
+  | undefined,
   DatabaseError
 > {
   const { userId } = config
@@ -160,23 +168,20 @@ export function getUserMetadataById(
     try: async () => {
       const users = authUsersTable()
       const rows = await db
-        .select({ id: users.id, email: users.email, name: users.name })
+        .select({ id: users.id, email: users.email, name: users.name, language: users.language })
         .from(users)
         .where(eq(users.id, userId))
         .limit(1)
       const row = rows[0]
-      if (
-        !row ||
-        typeof row.id !== 'string' ||
-        typeof row.email !== 'string' ||
-        row.email.length === 0
-      ) {
-        return undefined
-      }
+      if (!row || typeof row.id !== 'string' || typeof row.email !== 'string') return undefined
       return {
         id: row.id,
-        email: row.email,
+        // An account without an address reads with an empty one; its name still reads.
+        email: readableAddress(row.email) ?? '',
         name: typeof row.name === 'string' ? row.name : '',
+        ...(typeof row.language === 'string' && row.language !== ''
+          ? { language: row.language }
+          : {}),
       }
     },
     catch: wrapDatabaseError('Failed to resolve user metadata'),

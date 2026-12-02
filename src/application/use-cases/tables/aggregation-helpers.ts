@@ -12,6 +12,13 @@ import {
   type PercentileFields,
   type PercentileFigures,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
+import {
+  flattenValueCounts,
+  zeroValueCounts,
+  type ValueCountFields,
+  type ValueCountFigures,
+  type ValueCountOutput,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
 
 /**
  * Aggregation helpers for the records list API.
@@ -22,7 +29,7 @@ import {
  * `record-groups.ts`).
  */
 
-export interface AggregateConfig extends PercentileFields {
+export interface AggregateConfig extends PercentileFields, ValueCountFields {
   readonly count?: boolean
   readonly sum?: readonly string[]
   readonly avg?: readonly string[]
@@ -42,21 +49,22 @@ type OrderedOrNull = Ordered | null
 
 export type AggregationOutput = {
   readonly [P in AggregatePercentile]?: Numeric | Record<string, Numeric>
-} & {
-  readonly count?: string | number
-  readonly sum?: Numeric | Record<string, Numeric>
-  readonly avg?: Numeric | Record<string, Numeric>
-  readonly min?: OrderedOrNull | Record<string, OrderedOrNull>
-  readonly max?: OrderedOrNull | Record<string, OrderedOrNull>
-}
+} & ValueCountOutput & {
+    readonly count?: string | number
+    readonly sum?: Numeric | Record<string, Numeric>
+    readonly avg?: Numeric | Record<string, Numeric>
+    readonly min?: OrderedOrNull | Record<string, OrderedOrNull>
+    readonly max?: OrderedOrNull | Record<string, OrderedOrNull>
+  }
 
-export type RawAggregations = PercentileFigures & {
-  readonly count?: string
-  readonly sum?: Record<string, Numeric>
-  readonly avg?: Record<string, Numeric>
-  readonly min?: Record<string, OrderedOrNull>
-  readonly max?: Record<string, OrderedOrNull>
-}
+export type RawAggregations = PercentileFigures &
+  ValueCountFigures & {
+    readonly count?: string
+    readonly sum?: Record<string, Numeric>
+    readonly avg?: Record<string, Numeric>
+    readonly min?: Record<string, OrderedOrNull>
+    readonly max?: Record<string, OrderedOrNull>
+  }
 
 /**
  * Puts one `min`/`max` answer in the form the records API reads its field as
@@ -111,13 +119,15 @@ export function answerOrderedAggregations(
 /**
  * Reshape aggregation output for the shortcut form with a single aggregated
  * field: flatten `sum: { amount: 600 }` to `sum: 600` (and `p95: { ms: 105 }` to `p95: 105`).
+ * A value count is flattened on its own, when that count names one field.
  */
 export function reshapeShortcutAggregations(
   raw: RawAggregations,
   aggregate: Readonly<AggregateConfig>
 ): AggregationOutput {
+  const valueCounts = flattenValueCounts(raw, aggregate)
   const field = singleAggregatedField(aggregate)
-  if (!field) return raw
+  if (!field) return { ...raw, ...valueCounts }
 
   const sumVal = pickFlatValue(raw.sum, field)
   const avgVal = pickFlatValue(raw.avg, field)
@@ -138,6 +148,7 @@ export function reshapeShortcutAggregations(
     ...(minVal !== undefined ? { min: minVal } : {}),
     ...(maxVal !== undefined ? { max: maxVal } : {}),
     ...percentiles,
+    ...valueCounts,
   }
 }
 
@@ -162,7 +173,7 @@ export interface GroupPartition {
 
 /**
  * The figures `?aggregate=` answers over no row at all, in the shape a read
- * over rows gives: `count` is zero, and every other figure is `null` for each
+ * over rows gives: `count` and each value count are zero, and every other figure is `null` for each
  * field it names. For a read that knows, before asking the database, that no
  * row can match.
  */
@@ -181,6 +192,7 @@ export function emptyAggregations(aggregate: Readonly<AggregateConfig>): Aggrega
   const raw = {
     ...(aggregate.count === true ? { count: '0' } : {}),
     ...Object.fromEntries(figures),
+    ...zeroValueCounts(aggregate),
   } as RawAggregations
   return aggregate.shortcut === true ? reshapeShortcutAggregations(raw, aggregate) : raw
 }

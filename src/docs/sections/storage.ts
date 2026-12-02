@@ -141,6 +141,7 @@ export const files = defineSection({
         'purge',
         'STORAGE_MAX_FILE_SIZE',
         'STORAGE_MAX_TOTAL_SIZE',
+        'BUCKET_UPLOAD_TIMEOUT_MS',
         'storage quota',
         'STORAGE_TEMP_CLEANUP_AFTER',
       ],

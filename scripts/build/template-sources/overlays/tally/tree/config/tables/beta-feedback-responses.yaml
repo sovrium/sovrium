@@ -1,0 +1,58 @@
+# One record per answer to the beta feedback form
+# (config/forms/beta-feedback.yaml). Only a signed-in person can answer it,
+# so each answer carries the account that sent it (`submitted_by`): the
+# address on it was proved by the sign-in link, never typed.
+id: 4
+name: beta_feedback_responses
+label: Beta feedback
+labelPlural: Beta feedback
+fields:
+  - id: 1
+    name: used_report
+    label: Read the report
+    type: single-select
+    required: true
+    options:
+      - Every week
+      - Once or twice
+      - Not yet
+  - id: 2
+    name: most_useful
+    label: Used most
+    type: single-select
+    options:
+      - The summary
+      - The charts
+      - The alerts
+  - id: 3
+    name: report_rating
+    label: Usefulness
+    type: rating
+    max: 5
+  - id: 4
+    name: anything_else
+    label: Anything else
+    type: long-text
+  - id: 5
+    name: submitted_by
+    label: From
+    type: created-by
+  - id: 6
+    name: submitted
+    label: Submitted
+    type: created-at
+
+views:
+  - id: all_feedback
+    name: All feedback
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+
+# The team reads every answer. A beta tester (the tester role) answers the
+# form and reads nothing here.
+permissions:
+  read: [admin, member]
+  create: [admin, member, tester]
+  update: [admin, member]
+  delete: [admin]

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { endingOfAddress, successOfEnding } from './form-endings-service'
 import type { Form } from './form'
 
 /**
@@ -28,15 +29,47 @@ export const SUBMISSION_SURFACE_PARAM = 'surface'
 export const FORM_ANSWERED_PARAM = 'submitted'
 
 /**
+ * Beside {@link FORM_ANSWERED_PARAM}, the position of the ending the server
+ * chose for that post (`?submitted=<form>&ending=2`): the page draws that
+ * ending's success page. It names one of the form's own endings, nothing else.
+ */
+export const FORM_ENDING_PARAM = 'ending'
+
+/**
+ * The query parameter a form drawn again after a refused post without
+ * JavaScript posts the address of its page under
+ * (`/api/forms/<name>/submissions?returnTo=/pulse`): the browser then stands on
+ * the submission address, which a Referer would name instead of the page.
+ */
+export const FORM_RETURN_PARAM = 'returnTo'
+
+/**
+ * Whether a success answers a post with words the page draws in the form's
+ * place: a success page, or a message. A redirect sends the post away instead.
+ */
+export const answersWithText = (
+  success: Readonly<{ readonly type: string }> | undefined
+): boolean => success?.type === 'successPage' || success?.type === 'message'
+
+/**
  * Whether a page request with `query` comes back from a post of `form`, made
- * without JavaScript, that its success page answers.
+ * without JavaScript, that its success page or its message answers.
  */
 export function answeredNatively(
-  form: Readonly<Pick<Form, 'name' | 'onSuccess'>>,
+  form: Readonly<Pick<Form, 'name' | 'onSuccess' | 'endings'>>,
   query: Readonly<Record<string, string>> | undefined
 ): boolean {
-  return form.onSuccess?.type === 'successPage' && query?.[FORM_ANSWERED_PARAM] === form.name
+  return query?.[FORM_ANSWERED_PARAM] === form.name && answersWithText(nativeSuccessOf(form, query))
 }
+
+/**
+ * The success a page drawn back after a post without JavaScript shows: the
+ * ending its address names, when it is one the form has, else the form's own.
+ */
+export const nativeSuccessOf = (
+  form: Readonly<Pick<Form, 'onSuccess' | 'endings'>>,
+  query: Readonly<Record<string, string>> | undefined
+): Form['onSuccess'] => successOfEnding(form, endingOfAddress(form, query?.[FORM_ENDING_PARAM]))
 
 /** The submission surface a posted query names: `embed` only when it says so. */
 export function submissionSurfaceOf(value: string | undefined): SubmissionSurface {
@@ -44,14 +77,14 @@ export function submissionSurfaceOf(value: string | undefined): SubmissionSurfac
 }
 
 /**
- * A submission's query split into its surface and the rest — the marker is
- * the route's, never a `$query.*` value the form reads.
+ * A submission's query split into its surface and the rest — the surface and
+ * the page to return to are the route's, never a `$query.*` value the form reads.
  */
 export function splitSubmissionSurface(query: Readonly<Record<string, string>>): {
   readonly surface: SubmissionSurface
   readonly query: Readonly<Record<string, string>>
 } {
-  const { [SUBMISSION_SURFACE_PARAM]: marker, ...rest } = query
+  const { [SUBMISSION_SURFACE_PARAM]: marker, [FORM_RETURN_PARAM]: _page, ...rest } = query
   return { surface: submissionSurfaceOf(marker), query: rest }
 }
 

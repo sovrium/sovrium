@@ -8,10 +8,11 @@
 /**
  * The output keys a run shows only to a reader who reads every run (an
  * admin-equivalent): the `journal` of an instance `health` step and the
- * `lines` of an instance `logs` step. Both are what a supervised app printed,
- * and a crashing app prints its secrets. Anyone else allowed to read the run —
- * whoever started it by hand, an approver — sees the step and the rest of its
- * output without those lines.
+ * `lines` of an instance `logs` step, both what a supervised app printed (and
+ * a crashing app prints its secrets); and the `disks`, `memory` and `cpus` of
+ * an instance `hostResources` step, the machine's figures. Anyone else allowed
+ * to read the run — whoever started it by hand, an approver — sees the step
+ * and the rest of its output without those keys.
  *
  * The lines stay admin-only wherever the run carries them: a later step that
  * substitutes them (`{{steps.probe.journal}}` into an alert) publishes them
@@ -42,8 +43,28 @@ type Json = Readonly<Record<string, unknown>>
  */
 const MCP_ACTION_RUN_PREFIX = 'mcp-action:'
 
-/** The output key each instance operator keeps for an admin-equivalent reader. */
-const ADMIN_ONLY_KEY: Readonly<Record<string, string>> = { health: 'journal', logs: 'lines' }
+/**
+ * The output keys an instance operator keeps for an admin-equivalent reader,
+ * and whether a copy of what they hold is painted over elsewhere in the run.
+ * Journal and log lines are: a crash prints secrets. The machine's figures are
+ * not secrets, and painting numbers would deface unrelated values; a later
+ * step that sends them somewhere is its author's explicit statement.
+ */
+interface AdminOnlyRule {
+  readonly keys: readonly string[]
+  readonly painted: boolean
+}
+
+const ADMIN_ONLY: Readonly<Record<string, AdminOnlyRule>> = {
+  health: { keys: ['journal'], painted: true },
+  logs: { keys: ['lines'], painted: true },
+  hostResources: { keys: ['disks', 'memory', 'cpus'], painted: false },
+}
+
+/** Every key some operator keeps for an admin-equivalent reader. */
+const ADMIN_ONLY_KEYS: readonly string[] = [
+  ...new Set(Object.values(ADMIN_ONLY).flatMap((rule) => rule.keys)),
+]
 
 /** The action tree a run of `automationName` executes, `$ref` templates expanded. */
 const actionTreeOf = (app: App, automationName: string): unknown => {
@@ -58,42 +79,45 @@ const actionTreeOf = (app: App, automationName: string): unknown => {
 }
 
 /**
- * Every instance step `node` holds that keeps a key for an admin, as
- * `[stepName, key]`, in the order a depth-first walk meets them.
+ * Every instance step `node` holds that keeps keys for an admin, as
+ * `[stepName, rule]`, in the order a depth-first walk meets them.
  */
-const adminOnlyEntries = (node: unknown): ReadonlyArray<readonly [string, string]> => {
+const adminOnlyEntries = (node: unknown): ReadonlyArray<readonly [string, AdminOnlyRule]> => {
   if (Array.isArray(node)) return node.flatMap(adminOnlyEntries)
   if (!isRecord(node)) return []
   const { type, operator, name } = node
-  const key =
-    type === 'instance' && typeof operator === 'string' ? ADMIN_ONLY_KEY[operator] : undefined
-  const own = key === undefined ? [] : [[String(name ?? ''), key] as const]
+  const rule =
+    type === 'instance' && typeof operator === 'string' ? ADMIN_ONLY[operator] : undefined
+  const own = rule === undefined ? [] : [[String(name ?? ''), rule] as const]
   return [...own, ...Object.values(node).flatMap(adminOnlyEntries)]
 }
 
 /**
- * The admin-only key of each instance step of `automationName`, by step name —
+ * The admin-only rule of each instance step of `automationName`, by step name —
  * the first one a walk meets when two steps share a name. Read once per road,
  * not once per published step: a loop of a thousand items is a thousand steps.
  */
-const adminOnlyKeysOf = (app: App, automationName: string): ReadonlyMap<string, string> =>
+const adminOnlyKeysOf = (app: App, automationName: string): ReadonlyMap<string, AdminOnlyRule> =>
   new Map(adminOnlyEntries(actionTreeOf(app, automationName)).toReversed())
 
 /**
- * The output key of the step named `stepName` that only an admin-equivalent
+ * The output keys of the step named `stepName` that only an admin-equivalent
  * reads — `journal` for an instance health step, `lines` for an instance logs
- * step — or `undefined` for any other step.
+ * step, `disks`, `memory` and `cpus` for an instance hostResources step — or
+ * none for any other step.
  */
-export const adminOnlyKeyOfStep = (
+export const adminOnlyKeysOfStep = (
   app: App,
   automationName: string,
   stepName: string
-): string | undefined => adminOnlyKeysOf(app, automationName).get(stepName)
+): readonly string[] => adminOnlyKeysOf(app, automationName).get(stepName)?.keys ?? []
 
-/** `output` without `key`, or `output` itself when it does not carry it. */
-const withoutKey = (output: unknown, key: string | undefined): unknown => {
-  if (key === undefined || !isRecord(output) || !(key in output)) return output
-  return Object.fromEntries(Object.entries(output).filter(([name]) => name !== key))
+/** `output` without `keys`, or `output` itself when it carries none of them. */
+const withoutKeys = (output: unknown, rule: AdminOnlyRule | undefined): unknown => {
+  if (rule === undefined || !isRecord(output) || !rule.keys.some((key) => key in output)) {
+    return output
+  }
+  return Object.fromEntries(Object.entries(output).filter(([name]) => !rule.keys.includes(name)))
 }
 
 /**
@@ -145,12 +169,16 @@ interface StrippableStep {
 
 /** The lines of every health and logs step in `steps`, at any depth. */
 const linesOfSteps = (
-  keys: ReadonlyMap<string, string>,
+  keys: ReadonlyMap<string, AdminOnlyRule>,
   steps: readonly StrippableStep[]
 ): readonly string[] =>
   steps.flatMap((step) => {
-    const key = keys.get(step.name)
-    const own = key !== undefined && isRecord(step.output) ? linesOf(step.output[key]) : []
+    const rule = keys.get(step.name)
+    const { output } = step
+    const own =
+      rule?.painted === true && isRecord(output)
+        ? rule.keys.flatMap((key) => linesOf(output[key]))
+        : []
     const inner = [...(step.paths ?? []), ...(step.iterations ?? [])].flatMap((run) =>
       linesOfSteps(keys, run.steps)
     )
@@ -178,13 +206,13 @@ const paintLogs = (logs: unknown, forms: readonly string[]): unknown =>
     : logs
 
 /**
- * `step` without its admin-only key, and with each line painted over in what
+ * `step` without its admin-only keys, and with each line painted over in what
  * the step CARRIES — its output, its error and its log messages — at every
  * depth. Its name, status and timings are the run's contract, never painted: a
  * log line that reads `completed` must not turn a step status into `***`.
  */
 const strippedStep = <T extends StrippableStep>(
-  keys: ReadonlyMap<string, string>,
+  keys: ReadonlyMap<string, AdminOnlyRule>,
   step: T,
   forms: readonly string[]
 ): T => {
@@ -192,7 +220,7 @@ const strippedStep = <T extends StrippableStep>(
     ...run,
     steps: run.steps.map((nested) => strippedStep(keys, nested, forms)),
   })
-  const output = withoutKey(step.output, keys.get(step.name))
+  const output = withoutKeys(step.output, keys.get(step.name))
   return {
     ...step,
     output: forms.length === 0 ? output : paintOver(output, forms),
@@ -205,7 +233,7 @@ const strippedStep = <T extends StrippableStep>(
 
 /**
  * A published step without its admin-only lines, at every depth: the key a
- * health or a logs step keeps is dropped, and each of the run's admin-only
+ * health, logs or hostResources step keeps is dropped, and each of the run's admin-only
  * `lines` is painted over wherever the step carries it.
  */
 export const stepWithoutAdminOnlyLines = <T extends StrippableStep>(
@@ -224,7 +252,7 @@ export const textWithoutAdminOnlyLines = (text: string, lines: readonly string[]
 
 /** Every admin-only line the outputs of a finished run's steps carry, keyed by step name. */
 const linesOfOutputs = (
-  keys: ReadonlyMap<string, string>,
+  keys: ReadonlyMap<string, AdminOnlyRule>,
   actions: Readonly<Record<string, unknown>>
 ): readonly string[] =>
   linesOfSteps(
@@ -261,7 +289,7 @@ export const runErrorAsSeenBy = (
 /**
  * A run's last output — every step's output shallow-merged, later steps
  * winning — without the admin-only lines: a key is dropped when the last step
- * that wrote it is a health or a logs step keeping it for an admin, and each
+ * that wrote it is an instance step keeping it for an admin, and each
  * admin-only line a step's output carries is painted over wherever it was copied.
  */
 export const lastOutputWithoutAdminOnlyLines = (
@@ -279,9 +307,9 @@ export const lastOutputWithoutAdminOnlyLines = (
         return isRecord(stepOutput) && key in stepOutput
       })
       .at(-1)
-  const dropped = Object.values(ADMIN_ONLY_KEY).filter((key) => {
+  const dropped = ADMIN_ONLY_KEYS.filter((key) => {
     const writer = key in output ? writerOf(key) : undefined
-    return writer !== undefined && keys.get(writer) === key
+    return writer !== undefined && keys.get(writer)?.keys.includes(key) === true
   })
   const kept =
     dropped.length === 0

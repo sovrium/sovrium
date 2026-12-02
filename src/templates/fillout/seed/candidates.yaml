@@ -1,0 +1,158 @@
+# One candidate per application, spread across the stages so every saved
+# view and every board column holds someone. Interviews are dated relative
+# to the day you seed, so the coming week always has some.
+#
+# Each carries a demo link key. These keys are public in this file: re-seed
+# with your own before a real deployment (a candidate the app adds gets a
+# fresh one).
+records:
+  - key: c01
+    fields:
+      full_name: 'Noor Haddad'
+      link_token: demo-c01-75066b36fdfe6036ba8767bf
+      interview_notes: 'Calm under pressure and knows latte art. Ask her to start on a Saturday.'
+      email: noor.haddad@mailbox.example
+      role: Barista
+      stage: Interview
+      application: '@application_responses.a01'
+      source: jobboard
+      referee_name: 'Jules Perrin'
+      referee_email: jules.perrin@saltandsteam.example
+      interview_at: '{{today+2d 13:30}}'
+      interviewer: '@user:marc.duval@harborandco.example'
+      notes: 'Strong on espresso; ask about weekend closing shifts.'
+  - key: c02
+    fields:
+      full_name: 'Tomás Ferreira'
+      link_token: demo-c02-761725d40ae6f631ba1ebe4d
+      email: tomas.ferreira@mailbox.example
+      role: Shift lead
+      stage: Offer
+      application: '@application_responses.a02'
+      source: referral
+      referee_name: 'Claire Bonnet'
+      referee_email: claire.bonnet@bistrolevant.example
+      interview_at: '{{today-8d 14:00}}'
+      interviewer: '@user:elise.moreau@harborandco.example'
+      notes: 'Offer sent for the Old Port café, starting next month.'
+  - key: c03
+    fields:
+      full_name: 'Amara Diallo'
+      link_token: demo-c03-652d23953ec40855b4a8167c
+      email: amara.diallo@mailbox.example
+      role: Kitchen porter
+      stage: New
+      application: '@application_responses.a03'
+      source: jobboard
+      referee_name: 'Hélène Martin'
+      referee_email: helene.martin@lyceeportuaire.example
+  - key: c04
+    fields:
+      full_name: 'Lena Vogt'
+      link_token: demo-c04-8ed1d8285054e09a7f930d08
+      email: lena.vogt@mailbox.example
+      role: Weekend server
+      stage: Screening
+      application: '@application_responses.a04'
+      source: instagram
+      referee_name: 'Sami Rahal'
+      referee_email: sami.rahal@lecomptoir.example
+  - key: c05
+    fields:
+      full_name: 'Ibrahim Kone'
+      link_token: demo-c05-2ab8437c2a70b2c9034bbdc7
+      email: ibrahim.kone@mailbox.example
+      role: Barista
+      stage: Reference check
+      application: '@application_responses.a05'
+      source: jobboard
+      referee_name: 'Anna Leroy'
+      referee_email: anna.leroy@grainhouse.example
+      interview_at: '{{today-4d 11:00}}'
+      interviewer: '@user:elise.moreau@harborandco.example'
+  - key: c06
+    fields:
+      full_name: 'Chloé Garnier'
+      link_token: demo-c06-3c2e031b55ca1e6fcbf7ddd0
+      email: chloe.garnier@mailbox.example
+      role: Weekend server
+      stage: New
+      application: '@application_responses.a06'
+      source: instagram
+      referee_name: 'Paul Girard'
+      referee_email: paul.girard@campusjobs.example
+  - key: c07
+    fields:
+      full_name: 'Mateo Rossi'
+      link_token: demo-c07-f6052e76e446966c05935296
+      email: mateo.rossi@mailbox.example
+      role: Shift lead
+      stage: Hired
+      application: '@application_responses.a07'
+      source: referral
+      referee_name: 'Inès Faure'
+      referee_email: ines.faure@portcafe.example
+      interview_at: '{{today-12d 10:00}}'
+      interviewer: '@user:elise.moreau@harborandco.example'
+  - key: c08
+    fields:
+      full_name: 'Yuki Tanaka'
+      link_token: demo-c08-a34428e7f11b462e0703db9c
+      email: yuki.tanaka@mailbox.example
+      role: Barista
+      stage: Declined
+      application: '@application_responses.a08'
+      source: jobboard
+      referee_name: 'Marie Dubois'
+      referee_email: marie.dubois@petitgrain.example
+      interview_at: '{{today-6d 16:00}}'
+      interviewer: '@user:marc.duval@harborandco.example'
+      notes: 'Took a full-time role elsewhere.'
+  - key: c09
+    fields:
+      full_name: 'Sofia Andersson'
+      link_token: demo-c09-15eb0f973078cd825c42ac45
+      email: sofia.andersson@mailbox.example
+      role: Kitchen porter
+      stage: Screening
+      application: '@application_responses.a09'
+      source: jobboard
+      referee_name: 'Karim Benali'
+      referee_email: karim.benali@labrasserie.example
+  - key: c10
+    fields:
+      full_name: 'Elias Becker'
+      link_token: demo-c10-b6c86bcddb269dbe36315336
+      email: elias.becker@mailbox.example
+      role: Barista
+      stage: New
+      application: '@application_responses.a10'
+      source: instagram
+      referee_name: 'Laura Petit'
+      referee_email: laura.petit@lyceeportuaire.example
+  - key: c11
+    fields:
+      full_name: 'Grace Mensah'
+      link_token: demo-c11-50061906baf73a8e77bd58a9
+      email: grace.mensah@mailbox.example
+      role: Weekend server
+      stage: Reference check
+      application: '@application_responses.a11'
+      source: referral
+      referee_name: 'Olivier Roux'
+      referee_email: olivier.roux@plagebleue.example
+      interview_at: '{{today-3d 09:30}}'
+      interviewer: '@user:marc.duval@harborandco.example'
+  - key: c12
+    fields:
+      full_name: 'Hugo Lambert'
+      link_token: demo-c12-ad686bacce846aae8e0da2e0
+      email: hugo.lambert@mailbox.example
+      role: Barista
+      stage: Interview
+      application: '@application_responses.a12'
+      source: jobboard
+      referee_name: 'Nadia Saidi'
+      referee_email: nadia.saidi@kiosquemer.example
+      interview_at: '{{today+4d 14:00}}'
+      interviewer: '@user:marc.duval@harborandco.example'

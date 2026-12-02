@@ -48,23 +48,25 @@ Sovrium stops a chain of automations calling each other at `maxDepth` (default 1
 - [ ] Prefer "set this value" over "increment": a replayed set is harmless, a replayed increment is not
 - [ ] Every HTTP call and code step has a timeout; the automation has one too
 - [ ] Retries only for transient failures: 429, 5xx, timeouts. Never for 4xx validation errors
-- [ ] Retry strategy exponential against a dependency that can be down; finite maxAttempts
+- [ ] Finite maxAttempts against a dependency that can be down (the engine backs off with jitter)
 - [ ] Two presets: idempotent calls retry up to 5 times; non-idempotent calls (payments, emails) retry at most once, and only with an idempotency key
 - [ ] A step whose failure changes nothing downstream (telemetry, a courtesy notice) sets continueOnError; a write a later step reads never does
 - [ ] Multi-step writes to several systems have a written compensation for each step, run in reverse, idempotent, and logged — never a silent partial success
 - [ ] Exhausted runs are handled once, centrally: an automation-failure trigger watching them
+- [ ] An XML payload is read with `data/parseXml` and written with `data/buildXml`, never parsed or assembled as text in a code step: they refuse a DOCTYPE and oversized documents, and escape every value
 ```
 
-**What Sovrium offers today** (read `sovrium docs automations/automation-retry-failure`): a `retry` block at the automation or action level (`maxAttempts` 1–10, `delayMs`, `strategy: fixed | exponential`); a timeout at the automation level (default 900000 ms of active execution, changed by `SOVRIUM_AUTOMATION_DEFAULT_TIMEOUT_MS`), at the action level, and inside an HTTP or code step; `continueOnError` per action; the `exhausted` status and the `automation-failure` trigger as a dead letter; replay that resumes from the failed step without repeating completed ones; webhook `deduplicationKey` and `deduplicationWindow`.
+**What Sovrium offers today** (read `sovrium docs automations/automation-retry-failure`): a `retry` block at the automation or action level (`maxAttempts` 1–10; each wait is exponential backoff with full jitter, up to 60 seconds, and nothing else to tune); a timeout at the automation level (default 900000 ms of active execution, changed by `SOVRIUM_AUTOMATION_DEFAULT_TIMEOUT_MS`), at the action level, and inside an HTTP or code step; `continueOnError` per action; the `exhausted` status and the `automation-failure` trigger as a dead letter; replay that resumes from the failed step without repeating completed ones; webhook `deduplicationKey` and `deduplicationWindow`.
 
-**Design as if** the rest existed. A `retry` block retries only transient failures — a network error, a timeout, an `http` answer of `408`, `429` or any `5xx` — and a `429` or `503` carrying `Retry-After` waits at least that long before the next attempt; a server asking for more than 30 seconds is not retried at all. Any other `4xx` fails at once and the run ends `failed`, not `exhausted`. There is no jitter, and each wait is capped at 30 seconds. So keep attempts low against rate-limited APIs, and prefer a scheduled catch-up (a cron with `filterNew`) over hammering. Details: `references/reliability.md`.
+**Design as if** the rest existed. A `retry` block retries only transient failures — a network error, a timeout, an `http` answer of `408`, `429` or any `5xx` — and a `429` or `503` carrying `Retry-After` waits exactly that long instead, unless the wait would end after the run's timeout, which fails the step at once. Any other `4xx` fails at once and the run ends `failed`, not `exhausted`. Each other wait is a random share of one, two, four… up to sixty seconds. So keep attempts low against rate-limited APIs, and prefer a scheduled catch-up (a cron with `filterNew`) over hammering. Details: `references/reliability.md`.
 
 ## Connections and secrets
 
 - Credentials for an external service go in a **connection** under the top-level `connections` list and are referenced as `$connection.NAME`. Manual: `sovrium docs automations/automation-connections`.
 - Every secret value is `$env.NAME`, with `NAME` declared in the app's top-level `env` block (an undeclared one refuses to boot), the value in `.env` (never committed) and the name in `.env.example`. `sovrium secret generate` prints fresh secrets to paste into `.env`.
-- Never a key or token inline in the config, in a record field, in a template, or in a code step's source.
+- Never a key or token inline in the config, in an ordinary record field, in a template, or in a code step's source. A secret that belongs to a record goes in a write-only field; an automation reads it through `revealWriteOnly` only when trusted as written (the `sovrium-security` skill has the limits; manual: `sovrium docs automation-triggers/trigger-manual-chained`).
 - An app-scoped OAuth connection is shared by every automation that references it, including cron and webhook runs that have no user.
+- An automation that carries payroll, health or banking data sets `confidential: true`: its runs keep their outline (statuses, step names, timings) and none of the values, error text included, so the run history never becomes a copy of that data. Manual: `sovrium docs automations/automation-runs`.
 
 ## Code actions
 
@@ -106,12 +108,13 @@ What it produces is a simple electronic signature with an evidence file; for an 
 
 ## Test with one record before enabling
 
+1. Run it on the host first: `sovrium automations test <name> --input <file>` runs the whole automation on trigger data you pin in a file, and after a fix `--step <step> --from-run <run id>` runs one step alone on what an earlier run carried. Both have the real side effects and record a run whose trigger name is `test`. Manual: `sovrium docs cli-api/cli-automations-test`.
 1. Point the trigger at a narrow condition (one test record, one test email address) or use a `manual` trigger copy.
-2. Fire it once: `POST /api/automations/<name>/trigger` for a manual trigger, the webhook URL `/api/automations/<name>/webhook` for a webhook, or an edit of the watched field for a record trigger.
-3. Read the run: `GET /api/automations/runs?automationName=<name>` then `GET /api/automations/runs/<id>`, or the run history in the operator console at `/_admin`.
-4. Confirm the effect through the records API or the external system, not only the run status.
-5. Fire it a second time with the same input and confirm nothing was duplicated.
-6. Only then widen the condition.
+1. Fire it once: `POST /api/automations/<name>/trigger` for a manual trigger, the webhook URL `/api/automations/<name>/webhook` for a webhook, or an edit of the watched field for a record trigger.
+1. Read the run: `GET /api/automations/runs?automationName=<name>` then `GET /api/automations/runs/<id>`, or the run history in the operator console at `/_admin`.
+1. Confirm the effect through the records API or the external system, not only the run status.
+1. Fire it a second time with the same input and confirm nothing was duplicated.
+1. Only then widen the condition.
 
 ## Verify in production
 

@@ -2,102 +2,76 @@
 
 > The anatomy of a Sovrium app: the configuration object, its root sections, and the philosophy that turns one file into a full-stack application.
 
-A Sovrium app is a single declarative **configuration object**. You describe _what_ your application is (its data, pages, forms, authentication, automations) and Sovrium turns that description into a running, full-stack web application. You do not write application code or set up a build step around it.
+A Sovrium app is one configuration object. You describe what the app is (its data, pages, forms, sign-in and automations), and Sovrium runs it as a full-stack web application.
 
-This article explains the anatomy of that configuration object so the rest of the reference makes sense. **Schema Overview** documents each root property and its options.
-
-## The configuration object
-
-Everything starts from one root object. Only `name` is required; every other section is optional and layered on as your app grows.
-
-```text
-name           App identifier (required)
-displayName    The name people read
-version        SemVer version
-description    One-line description
-badge          The "Built with Sovrium" badge (set false to remove it)
-
-tables         Data models
-pages          Server-rendered pages
-forms          Standalone forms that capture submissions
-auth           Authentication, roles, RBAC
-design         The design system (colours, type, spacing, voice, …)
-languages      Multi-language support ($t: syntax)
-
-automations    Event-driven workflows (triggers + actions)
-actions        Reusable action templates ($ref)
-connections    External-service credentials
-agents         AI agents acting under an auth role
-buckets        Named file-storage containers
-
-components     Reusable UI templates ($ref, $variable)
-palette        The command palette and what it searches
-systemSources  Platform data a page can bind to without a table
-analytics      Cookie-free, first-party analytics
-env            Declared automation env vars ($env.NAME)
-
-redirects      Permanent and temporary URL redirects
-links          Short links served under /l/
-llms           The published llms.txt
-decisions      Architecture decision records this app declares
-admin          The operator console
+```yaml
+name: crm # the only required key
+tables:
+  - id: 1
+    name: contacts
+    fields:
+      - { id: 1, name: name, type: single-line-text }
+      - { id: 2, name: email, type: email }
+pages:
+  - name: contacts
+    path: /
+    components:
+      - type: table
+        dataSource: { table: contacts }
 ```
 
-A valid app can be as small as `name: my-app`, and you add sections only when you need them.
+That file gives you a database table, a records API and a page that lists the contacts. You write no application code and set up no build step.
+
+## You declare, Sovrium builds
+
+Each section describes an outcome, and Sovrium does the work behind it. Declare a relationship field and you get the foreign key, the joined queries and the record picker. Declare an automation and you get the trigger, the steps and a history of every run.
+
+One object drives the database, the APIs, the pages and the console, so the shape of your data is never written twice.
 
 ## The root sections
 
-Each section has its own article, and the option tables there are expanded from the schema itself rather than transcribed:
+Only `name` is required. Add a section when you need it; each one has its own article.
 
-- `name`, `displayName`, `version`, `description`: **App Metadata**.
-- `tables`: data models and their field types: **Tables Overview**.
-- `pages`: server-rendered pages built from a tree of component types, with SEO and i18n: **Pages Overview**.
-- `forms`: standalone forms that capture submissions into a table or trigger an automation: **Forms Overview**.
-- `auth`: authentication strategies, roles, RBAC, sessions and two-factor: **Auth Overview**.
-- `languages`: multi-language support with `$t:` translation syntax and URL routing: **Languages**.
-- `automations` and `actions`: a trigger fires, a sequence of actions runs: **Automations Overview** and **Reusable Actions**.
-- `connections`: reusable credentials for external services: **Automations Overview**.
-- `agents`: AI agents that act on behalf of an auth role within a constrained tool set: **AI Overview**.
-- `buckets`: named storage containers with per-bucket file limits and permissions: **Buckets Overview**.
-- `components`: reusable UI templates inserted into pages via `$ref` with `$variable` substitution: **Reusable Components**.
-- `palette`: the command palette, and which tables and pages it searches: **Command Palette**.
-- `systemSources`: platform data a page can bind to without declaring a table: **System Sources**.
-- `analytics`: first-party, cookie-free analytics: **Schema Overview**.
-- `env`: environment variables declared for automations and referenced as `$env.NAME`: **Environment Variables**.
-- `redirects`: permanent and temporary URL redirects, locale-aware: **URL Redirects**.
-- `links`: short links served under `/l/`: **Short Links**.
-- `llms`: the `llms.txt` the app publishes for AI clients: **Publish llms.txt**.
-- `decisions`: architecture decision records the app declares and renders: **Decision Records**.
-- `admin`: the operator console mounted at `/_admin`: **Admin Dashboard**.
-- `badge`: the "Built with Sovrium" badge; removing it is one config line and free: **Built with Sovrium Badge**.
+| Section                                         | What it declares                                            | Read                                           |
+| ----------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| `name`, `displayName`, `version`, `description` | The app's identity                                          | **App Metadata**                               |
+| `tables`                                        | Data models and their fields                                | **Tables Overview**                            |
+| `pages`                                         | Server-rendered pages built from components                 | **Pages Overview**                             |
+| `forms`                                         | Forms that take submissions in                              | **Forms Overview**                             |
+| `auth`                                          | Sign-in, roles and permissions                              | **Authentication Overview**                    |
+| `design`                                        | Colours, type, spacing and voice                            | **Design System**                              |
+| `languages`                                     | Translations with `$t:` keys                                | **Languages**                                  |
+| `automations`, `actions`                        | Triggers and the steps they run                             | **Automations Overview**, **Reusable Actions** |
+| `connections`                                   | Credentials for outside services                            | **Automations Overview**                       |
+| `agents`                                        | AI agents acting under a role                               | **AI Overview**                                |
+| `buckets`                                       | File storage                                                | **Buckets Overview**                           |
+| `components`                                    | Reusable page pieces, placed with `$ref`                    | **Reusable Components**                        |
+| `palette`                                       | The command palette and what it searches                    | **Command Palette**                            |
+| `systemSources`                                 | Platform data a page reads without a table                  | **System Sources**                             |
+| `analytics`                                     | First-party analytics without cookies                       | **Set up analytics and visitor consent**       |
+| `env`                                           | Variables automations read as `$env.NAME`                   | **Environment Variables**                      |
+| `redirects`, `links`                            | URL redirects and short links under `/l/`                   | **URL Redirects**, **Short Links**             |
+| `llms`                                          | The `llms.txt` the app publishes                            | **Publish llms.txt**                           |
+| `decisions`                                     | Decision records the app publishes                          | **Decision Records**                           |
+| `admin`                                         | The operator console at `/_admin`                           | **Admin Dashboard**                            |
+| `badge`                                         | The "Built with Sovrium" badge, removed with `badge: false` | **Built with Sovrium Badge**                   |
 
-**Records are not a root section.** Records are the rows _inside_ your tables. They are created and queried at runtime through the REST and MCP APIs rather than declared in the config. See **Records Overview**.
+**Records are not a section.** They are the rows inside your tables, created and read at runtime through the records API, the MCP server and your pages. See **Records Overview**.
 
-## Configuration-driven philosophy
+## Validated as a whole
 
-Sovrium inverts the usual relationship between code and configuration. Instead of writing application code that occasionally reads a config file, you write configuration that Sovrium executes directly.
+Sovrium checks every section against the others before the server starts. An automation naming a missing table, an attachment field naming an undeclared bucket, or a permission naming an unknown role is refused, with the place and the fix. Run the same check yourself:
 
-You declare and Sovrium implements. Declare a relationship field and Sovrium creates the foreign key, the join queries and the linked-record UI. Declare an automation and Sovrium wires the trigger, runs the actions and records the run history.
+```bash
+sovrium validate app.yaml
+```
 
-The same object drives the database schema, the REST API, the MCP server, the rendered pages and the admin dashboard, so the shape of your data is never restated in a second place.
+## Runs on your machines
 
-Sections are validated together. A record automation that references a missing table, an attachment field pointing at an undeclared bucket, or a permission naming an unknown role are all rejected before the server starts. See **Validation & Schema Generation**.
+The app runs where you start it, on SQLite by default or PostgreSQL when you set `DATABASE_URL`. Your data and your config stay on machines you control.
 
-The config runs on your infrastructure against commodity storage: SQLite by default, PostgreSQL optional. The data and the schema stay on machines you control.
+## Related reading
 
-## The layer model
-
-Internally, Sovrium follows a four-layer architecture. You never write code in these layers for a config-only app, but the model explains _why_ the schema is shaped the way it is.
-
-- **Presentation** renders pages and serves the REST and MCP APIs. Your config touches it through `pages`, `forms`, `components` and `design`.
-- **Application** orchestrates workflows and use-cases: `automations`, `actions`, `agents`.
-- **Domain** holds pure business rules and the validated app schema itself: `tables`, `auth`, `languages`, and all validation.
-- **Infrastructure** talks to the database, file storage and external APIs: `connections`, `buckets`, `env`.
-
-The dependency direction always flows inward: presentation to application to domain, with infrastructure pointing inward too. That is why declaring data and rules (`tables`, `auth`) is independent of how they are rendered (`pages`) or persisted (`buckets`).
-
-## Next steps
-
-- **Configuration Files**: YAML, JSON, TypeScript, and multi-file configs with `$ref`.
-- **Schema Overview**: the full root-property reference.
+- **Config Files: YAML and JSON**: the file formats, and splitting a config across files with `$ref`.
+- **Schema Overview**: every root property and its options.
 - **Quick Start**: build and run your first app.

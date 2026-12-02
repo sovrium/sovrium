@@ -42,7 +42,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -72,7 +72,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$record.title|$record.slug"
             },
@@ -107,7 +107,7 @@
                   "type": "text",
                   "element": "h2",
                   "props": {
-                    "className": "text-foreground text-md font-medium"
+                    "className": "text-foreground text-sm font-medium"
                   },
                   "content": "$t:admin.links.definition.heading"
                 },
@@ -312,7 +312,7 @@
                   "type": "text",
                   "element": "h2",
                   "props": {
-                    "className": "text-foreground text-md font-medium"
+                    "className": "text-foreground text-sm font-medium"
                   },
                   "content": "$t:admin.links.manage.heading"
                 },
@@ -330,8 +330,7 @@
                     "onSuccess": {
                       "type": "toast",
                       "variant": "success",
-                      "message": "$t:admin.links.repoint.done",
-                      "refetch": "admin-link-definition"
+                      "message": "$t:admin.links.repoint.done"
                     },
                     "onError": {
                       "type": "toast",
@@ -399,8 +398,7 @@
                             "url": "/api/admin/links/$param.slug/disable",
                             "onSuccess": {
                               "type": "toast",
-                              "message": "$t:admin.links.disabled",
-                              "refetch": "admin-link-definition"
+                              "message": "$t:admin.links.disabled"
                             },
                             "onError": {
                               "type": "toast",
@@ -443,8 +441,7 @@
                             "url": "/api/admin/links/$param.slug/enable",
                             "onSuccess": {
                               "type": "toast",
-                              "message": "$t:admin.links.enabled",
-                              "refetch": "admin-link-definition"
+                              "message": "$t:admin.links.enabled"
                             },
                             "onError": {
                               "type": "toast",
@@ -526,7 +523,7 @@
                   "type": "text",
                   "element": "h2",
                   "props": {
-                    "className": "text-foreground text-md font-medium"
+                    "className": "text-foreground text-sm font-medium"
                   },
                   "content": "$t:admin.links.manage.config.heading"
                 },
@@ -534,7 +531,7 @@
                   "type": "text",
                   "element": "p",
                   "props": {
-                    "className": "text-muted-foreground max-w-2xl text-md leading-relaxed"
+                    "className": "text-muted-foreground max-w-2xl text-sm leading-relaxed"
                   },
                   "content": "$t:admin.links.manage.config.body"
                 }
@@ -787,7 +784,7 @@
                       "type": "text",
                       "element": "h2",
                       "props": {
-                        "className": "text-foreground text-md font-medium"
+                        "className": "text-foreground text-sm font-medium"
                       },
                       "content": "$t:admin.links.audience.heading"
                     },
@@ -932,7 +929,7 @@
                       "type": "text",
                       "element": "h2",
                       "props": {
-                        "className": "text-foreground text-md font-medium"
+                        "className": "text-foreground text-sm font-medium"
                       },
                       "content": "$t:admin.links.clickLog.heading"
                     },

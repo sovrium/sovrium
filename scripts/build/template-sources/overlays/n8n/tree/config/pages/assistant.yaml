@@ -1,0 +1,99 @@
+# Ask the lead-assistant agent about the leads, in plain words: which
+# qualified leads nobody has claimed, what a company asked for, which tasks
+# are open for it. It reads the tables as a member does and changes nothing. Without an AI
+# provider (AI_PROVIDER), the chat says what to set instead of answering.
+name: assistant
+path: /assistant
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Bramblewood
+  description: Ask questions about the leads and their tasks.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Assistant
+              - type: text
+                element: span
+                props:
+                  className: text-xs text-muted-foreground max-sm:hidden
+                content: Answers from the leads and their tasks
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: lead-assistant
+                    placeholder: Ask about a lead or its tasks
+                    showHistory: true
+                    chatHeight: 520
+                    props:
+                      suggestions:
+                        - Which qualified leads are still unclaimed?
+                        - What did Orbit Analytics ask for?
+                        - Which tasks are open for Partnerships?
+              # For an admin: whether the assistant's outside tool, the CRM's
+              # MCP server, is reachable. It reads the platform's own status
+              # of every MCP server an agent names, so it is never out of date.
+              - type: container
+                element: section
+                visibility:
+                  roles: [admin]
+                props:
+                  aria-label: Outside tools
+                  className: mx-auto flex w-full max-w-[760px] flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Outside tools
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: The assistant can also look up a client's past projects in the studio CRM, through the CRM's MCP server. Until the server is declared, it answers from the leads alone. To declare it, set MCP_CLIENT_SERVERS to crm=<the CRM's MCP address>, with MCP_AUTH_TYPE_CRM and MCP_AUTH_TOKEN_CRM, and restart.
+                  - type: table
+                    props:
+                      aria-label: Outside tools
+                    dataSource:
+                      system:
+                        endpoint: /api/ai/mcp/client/status
+                        rowsKey: servers
+                        idKey: name
+                    columns:
+                      - { field: name, label: Server, frozen: true }
+                      - field: status
+                        label: State
+                        valueLabels:
+                          connected: Connected
+                          undeclared: Not declared yet
+                          unavailable: Cannot be reached
+                          refused: Refused by the outbound guard
+                          error: Not answering as an MCP server
+                      - { field: toolCount, label: Tools }
+                      - { field: reason, label: Why }
+                    emptyMessage: No outside tool.
+                    emptyDescription: No agent names an MCP server.

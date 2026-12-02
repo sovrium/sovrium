@@ -7,13 +7,14 @@
 
 import { useState, useCallback } from 'react'
 import { useFieldPersistence } from './use-field-persistence'
-import type { Persistence } from './use-field-persistence'
 import type { RecordButtonConfig } from '../runtime/record-button'
+import type { Persistence } from './use-field-persistence'
 import type { CalendarWeekday } from '@/domain/kernel/format/calendar-date'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { DateRecipe } from '@/domain/kernel/format/date-recipe'
 import type { DurationDisplayFormat } from '@/domain/kernel/format/duration-format'
 import type { AutoSaveConfig } from '@/domain/models/app/pages/components/auto-save'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import type { RollupResultKind } from '@/domain/models/app/tables/rollup-currency-service'
 import type { SelectOptionLike } from '@/domain/models/app/tables/select-option'
 import type { BadgeForm, OptionChipPaint } from '@/presentation/design/option-chip-paint'
@@ -109,6 +110,8 @@ export interface FieldEditMeta {
   readonly allowCreate?: boolean
   /** `relationship` — ceiling on how many records the column may link to. */
   readonly maxLinked?: number
+  /** `relationship` — that the link has a selection: the server lists the records it offers. */
+  readonly selection?: LinkSelectionMeta
   /**
    * `relationship` — whether the current session may create in `relatedTable`.
    *
@@ -183,6 +186,8 @@ export interface FieldMeta {
    */
   readonly optionLabels?: Readonly<Record<string, readonly string[]>>
   readonly required?: boolean
+  /** The field declares a `default`: a write that leaves it out is filled with it. */
+  readonly hasDefault?: boolean
   /** Declared display properties — see {@link FieldDisplayMeta}. */
   readonly display?: FieldDisplayMeta
   /** Declared editor properties — see {@link FieldEditMeta}. */
@@ -206,6 +211,13 @@ export interface FieldMeta {
    */
   readonly readOnly?: boolean
   /**
+   * A reviewed AI field (`review: true`) the reader may write on a record she
+   * may update — marked on the server from her permission map
+   * (`caller-table-inputs.ts`). Only then does a cell offer Accept and
+   * Dismiss beside a waiting proposal; the server still judges each request.
+   */
+  readonly reviewable?: boolean
+  /**
    * What a `rollup` computes — money, a number, a list or text — resolved on
    * the server from its aggregation and source, so the grid draws it as that.
    */
@@ -218,6 +230,8 @@ interface UseInlineEditingParams {
   readonly tableName: string
   readonly fieldMeta?: FieldMetaMap
   readonly onSave?: () => void
+  /** The query of the list the edits are made in (`apply-write.ts`'s `opener`). */
+  readonly opener?: readonly unknown[]
   readonly autoSave?: AutoSaveConfig
 }
 
@@ -226,16 +240,18 @@ interface UseInlineEditingParams {
  * {@link useFieldPersistence} write layer.
  */
 function useEditingState(persistence: Persistence, isAutoSave: boolean) {
-  const { persistField, flushPendingSave, trackPendingValue } = persistence
+  const { persistField, flushPendingSave, trackPendingValue, pinVersion } = persistence
   const [editingCell, setEditingCell] = useState<EditingCell | undefined>(undefined)
 
   const startEditing = useCallback(
     (rowId: string | number, field: string, currentValue: unknown) => {
       // Switching cells while an auto-save is pending: flush it first.
       if (isAutoSave) void flushPendingSave()
+      // Her save declares the version she started from.
+      pinVersion(rowId)
       setEditingCell({ rowId, field, value: currentValue })
     },
-    [isAutoSave, flushPendingSave]
+    [isAutoSave, flushPendingSave, pinVersion]
   )
 
   const cancelEditing = useCallback(() => setEditingCell(undefined), [])
@@ -244,9 +260,12 @@ function useEditingState(persistence: Persistence, isAutoSave: boolean) {
     async (newValue: unknown) => {
       const saved = editingCell
       if (!saved) return
+      const outcome: { value: boolean | 'conflict' } = { value: false }
       try {
-        await persistField(saved.rowId, saved.field, newValue)
+        outcome.value = await persistField(saved.rowId, saved.field, newValue)
       } finally {
+        // Refused because someone else changed the record first: her value stays
+        // in the editor, to save again or discard; any other ending closes it.
         // Close the editor this save BELONGS to, never "whichever editor is
         // open now".
         //
@@ -260,7 +279,11 @@ function useEditingState(persistence: Persistence, isAutoSave: boolean) {
         // idempotent, the same reason `advanceCursorRow` anchors on the row
         // being edited rather than on the live cursor.
         setEditingCell((current) =>
-          current?.rowId === saved.rowId && current.field === saved.field ? undefined : current
+          outcome.value !== 'conflict' &&
+          current?.rowId === saved.rowId &&
+          current.field === saved.field
+            ? undefined
+            : current
         )
       }
     },
@@ -304,14 +327,14 @@ function useEditingState(persistence: Persistence, isAutoSave: boolean) {
  * and any pending save is flushed when the user moves to a different cell.
  */
 export function useInlineEditing(params: UseInlineEditingParams) {
-  const { tableName, onSave, autoSave } = params
+  const { tableName, onSave, autoSave, opener } = params
   const isAutoSave = autoSave?.saveMode === 'auto'
   const isOnBlurSave = autoSave?.saveMode === 'onBlur'
 
   // Both 'auto' and 'onBlur' modes persist edits without an explicit Enter
   // keypress and flush pending edits when the user switches cells.
   const persistsImplicitly = isAutoSave || isOnBlurSave
-  const persistence = useFieldPersistence(tableName, onSave)
+  const persistence = useFieldPersistence(tableName, onSave, opener)
   const editing = useEditingState(persistence, persistsImplicitly)
 
   return {
@@ -329,7 +352,6 @@ export function useInlineEditing(params: UseInlineEditingParams) {
     saveTarget: persistence.saveTarget,
     isAutoSave,
     isOnBlurSave,
-    autoSaveDebounceMs: autoSave?.autoSaveDebounceMs ?? 500,
     startEditing: editing.startEditing,
     cancelEditing: editing.cancelEditing,
     /**

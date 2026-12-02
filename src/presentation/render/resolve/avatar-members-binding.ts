@@ -15,7 +15,9 @@
  * records API gives it to THIS reader (`readRecordLabels`). The rows were read
  * through the records gate, so a row the reader may not read is neither drawn
  * nor counted in `+N`, and no name of it reaches the page. The group is marked
- * (`props._avatarTooltips`) so each disc names its person in a tooltip.
+ * (`props._avatarTooltips`) so each disc names its person in a tooltip. Rows
+ * read with their labels (a group in each row of a list, `nested-list-batch.ts`)
+ * are named from those, never read again.
  */
 
 import {
@@ -24,6 +26,7 @@ import {
   synthesizedComponent,
   tableBindingOf,
 } from './component-rewrite'
+import { labelsRead, recordLabelsOf } from './record-display-labels'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -74,7 +77,9 @@ export async function withAvatarMembers(
       })
     ).values(),
   ]
-  const labels = (await label?.(ctx.app, table, people, ctx.session)) ?? []
+  const labels = labelsRead(people)
+    ? people.map(recordLabelsOf)
+    : ((await label?.(ctx.app, table, people, ctx.session)) ?? [])
   return withMembers(
     component,
     labels.flatMap((labelled) => namesOf(labelled?.[userField]))

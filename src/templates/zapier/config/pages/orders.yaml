@@ -1,0 +1,64 @@
+# Every order, newest first, with its toolbar: search, the status facet, the
+# filter bar, Export CSV, Import CSV and New. The views switch between all
+# orders, the ones still to pack, and the orders grouped by channel. A row
+# opens the order in a drawer.
+name: orders
+path: /orders
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Orders · Birch & Co
+  description: Every order the shop sent in, with its status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Orders
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: orders-toolbar
+              - type: table
+                showRowNumbers: true
+                dataSource:
+                  table: orders
+                  bindTo: orders-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: order_ref, label: Order, frozen: true }
+                  - { field: customer_email, label: Customer email }
+                  - { field: total, label: Total }
+                  - { field: items, label: Items }
+                  - { field: channel, label: Channel }
+                  - { field: status, label: Status }
+                  - { field: received_at, label: Received }
+                summary:
+                  - { field: order_ref, function: count, label: Orders }
+                  - { field: total, function: sum, label: Total }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: orders-record
+                emptyMessage: No orders yet.
+                emptyDescription: A new order from the shop, the order form or a CSV appears here.
+                noMatchMessage: No orders match these filters.
+              - $ref: ./_orders-record.yaml

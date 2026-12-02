@@ -1,0 +1,42 @@
+# The settings the team changes without touching the config: one row, edited
+# on the Settings page by an admin. The refund-approval workflow reads the
+# threshold from here on every request, so a new value applies to the next
+# request at once, with no restart. This is data the app runs on, not the
+# app's configuration, which stays in these files.
+id: 4
+name: settings
+label: '$t:ui.settings'
+labelPlural: '$t:ui.settings'
+fields:
+  - id: 1
+    name: company_name
+    label: '$t:ui.company-name'
+    type: single-line-text
+    required: true
+  - id: 2
+    name: support_email
+    label: '$t:ui.support-email'
+    type: email
+  - id: 3
+    name: refund_threshold
+    label: '$t:ui.refund-approval-threshold'
+    type: currency
+    currency: EUR
+    precision: 0
+    required: true
+    default: 200
+
+permissions:
+  read: [admin, finance, ops, viewer]
+  create: [admin]
+  update: [admin, finance]
+  delete: [admin]
+  # The whole team reads the settings, a viewer included: without rules of its
+  # own a table hides its fields from a viewer, so they are stated here.
+  fields:
+    - field: company_name
+      read: [admin, finance, ops, viewer]
+    - field: support_email
+      read: [admin, finance, ops, viewer]
+    - field: refund_threshold
+      read: [admin, finance, ops, viewer]

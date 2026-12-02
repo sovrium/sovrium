@@ -14,6 +14,7 @@ import {
 import { resolveLucideIconNode } from '@/presentation/render/elements/lucide-resolver'
 import { openerProp } from '@/presentation/render/resolve/overlay-triggers'
 import { splitSlots } from '../elements/slot-children'
+import { withConfirmActionWords } from './confirm-action-words'
 import { menuPanelPartClasses } from './menu-panel-parts'
 import { typedConfirmPrompt } from './typed-confirm-prompt'
 import type { Languages } from '@/domain/models/app/languages'
@@ -42,12 +43,6 @@ const dialogButtonWords = (page: DialogSource) => ({
   cancel: resolveInterpreterString('dialog.cancel', page.currentLang, page.languages),
   confirm: resolveInterpreterString('dialog.continue', page.currentLang, page.languages),
 })
-
-/** The name of an overlay that declares no title, in the page language (`dialog.label`). */
-export const overlayUntitledLabel = (context: {
-  readonly currentLang?: string
-  readonly languages?: Languages
-}): string => resolveInterpreterString('dialog.label', context.currentLang, context.languages)
 
 /**
  * Reads a top-level component field, falling back to the same key in
@@ -155,7 +150,10 @@ export function buildAlertDialogProps(
     variant: rawProps?.['variant'] ?? 'default',
     // The island ignores an `undefined` action (confirm just closes), so always
     // include the key rather than a conditional spread — keeps complexity low.
-    action: withBoundRecordId(comp['action'] ?? rawProps?.['action'], rawProps, routeParams),
+    action: withConfirmActionWords(
+      withBoundRecordId(comp['action'] ?? rawProps?.['action'], rawProps, routeParams),
+      source
+    ),
     // Already substituted (`$record.name`, `$session.email`) by the page pass; its label beside it.
     ...typedConfirmPrompt(source, pickAlertField(comp, rawProps, 'confirmText')),
     ...alertIconProps(comp['size'], comp['icon']),
@@ -187,8 +185,7 @@ function withBoundRecordId(
  * Builds the props payload for the hydrated `dialog` island.
  *
  * Extracted from the renderer so the per-key `rawProps?.[...]` reads live in one
- * place rather than inflating the renderer's branch count — it now also has to
- * decide between the hydrated island and the `hydrate: false` zero-JS overlay.
+ * place rather than inflating the renderer's branch count.
  */
 export function buildDialogProps(
   rawProps: Record<string, unknown> | undefined,

@@ -6,7 +6,9 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
+import { seededQueryOptions, takeSeededRefusal } from '../../runtime/seed-page-data'
 import type { ViewLayout } from './view-layout'
+import type { ViewSection } from '@/domain/models/app/tables/views/section'
 
 /** One view of the table, as `GET /api/tables/:table/views` lists it. */
 export interface ListedView extends ViewLayout {
@@ -15,21 +17,58 @@ export interface ListedView extends ViewLayout {
   readonly isDefault?: boolean
   /** The view's filter node, as the reader may see it. */
   readonly filters?: unknown
+  /** The heading the switcher lists the view under, when it names one. */
+  readonly section?: ViewSection
 }
 
-/** The table's views the reader may open: the default one first, then in declaration order. */
-async function fetchViews(table: string): Promise<readonly ListedView[]> {
-  const response = await fetch(`/api/tables/${encodeURIComponent(table)}/views`, {
-    credentials: 'same-origin',
-  })
-  if (!response.ok) return []
-  const listed = (await response.json()) as unknown
-  if (!Array.isArray(listed)) return []
-  const views = listed as readonly ListedView[]
-  return [
-    ...views.filter((view) => view.isDefault === true),
-    ...views.filter((view) => view.isDefault !== true),
+/** The default view first, then the others in the order they come. */
+const defaultFirst = (views: readonly ListedView[]): readonly ListedView[] => [
+  ...views.filter((view) => view.isDefault === true),
+  ...views.filter((view) => view.isDefault !== true),
+]
+
+/** One section of the switcher: its heading and its views, the default one first. */
+export interface SwitcherSection {
+  readonly name: string
+  readonly views: readonly ListedView[]
+}
+
+/**
+ * The views as the switcher lists them: those naming no section, the default
+ * one first; then each section in the order it first appears among the
+ * declared views, its default view first. Built from the views the reader may
+ * open, so a section none of whose views she may open never appears.
+ */
+export function sectionedViews(declared: readonly ListedView[]): {
+  readonly unsectioned: readonly ListedView[]
+  readonly sections: readonly SwitcherSection[]
+} {
+  const names = [
+    ...new Set(declared.flatMap((view) => (view.section === undefined ? [] : [view.section]))),
   ]
+  return {
+    unsectioned: defaultFirst(declared.filter((view) => view.section === undefined)),
+    sections: names.map((name) => ({
+      name,
+      views: defaultFirst(declared.filter((view) => view.section === name)),
+    })),
+  }
+}
+
+/** The address of a table's views list, the key the page's data block carries it under. */
+const viewsAddress = (table: string): string => `/api/tables/${encodeURIComponent(table)}/views`
+
+/** A views list's body as the switcher keeps it: the listed views, or none. */
+const listedViewsOf = (listed: unknown): readonly ListedView[] =>
+  Array.isArray(listed) ? (listed as readonly ListedView[]) : []
+
+/** The table's views the reader may open, in declaration order. */
+async function fetchViews(table: string): Promise<readonly ListedView[]> {
+  // A refusal the page's data block carries answers the list: none, and nothing is sent.
+  if (takeSeededRefusal(viewsAddress(table)) !== undefined) return []
+  const response = await fetch(viewsAddress(table), { credentials: 'same-origin' })
+  if (!response.ok) return []
+  return listedViewsOf((await response.json()) as unknown)
 }
 
 /**
@@ -44,6 +83,8 @@ export function useTableViews(table: string, enabled = true) {
     queryFn: () => fetchViews(table),
     staleTime: Infinity,
     enabled,
+    // The page's data block lists the views when the plan read them.
+    ...seededQueryOptions(enabled ? viewsAddress(table) : undefined, listedViewsOf, Infinity),
   })
 }
 

@@ -22,8 +22,6 @@ export interface EditableCellProps {
   readonly fieldName?: string
   /** When true, edits persist automatically (debounced) without an Enter keypress. */
   readonly autoSave?: boolean
-  /** Debounce delay (ms) for auto-save. Only used when `autoSave` is true. */
-  readonly autoSaveDebounceMs?: number
   /**
    * When true, edits persist when the field loses focus (Notion-like) instead
    * of on every debounced keystroke. Used by `saveMode: 'onBlur'`.

@@ -20,7 +20,12 @@
 
 import { Clock, Duration, Effect } from 'effect'
 import { logWarning } from '@/infrastructure/logging/logger'
-import { actionKey, missingActionHandler, type ActionOutcome } from '../action-handlers'
+import {
+  actionKey,
+  missingActionHandler,
+  type ActionHandler,
+  type ActionOutcome,
+} from '../action-handlers'
 import { buildStepsResultView, resolveOwnProp } from '../action-handlers/run-context-resolution'
 import { authoredReferenceRoots, fillAuthoredReferences } from '../authored-references'
 import { answersNoCaller, readActionIdentity } from './action-identity'
@@ -29,14 +34,19 @@ import {
   buildNestedStepInvoker,
   buildTemplateInvoker,
 } from './action-invokers'
+import { keepStepChainWrites } from './chain-writes-record'
+import { messageDestinationRefusal } from './message-destination-gate'
 import { referenceAuthoredProps } from './prop-substitution'
-import { createReadTracker, trackedInvoker, withRecordedReads } from './read-tracker'
+import { stepScope, withRecordedReads } from './read-tracker'
+import { recordedViewOf } from './recorded-view'
 import { keepHandlerFilledProps, renderActionProps } from './render-action-props'
+import { admitStep, settleStep } from './step-budget'
+import { stoppedOnCancel } from './step-cancellation'
 import { withStepMetadata } from './step-metadata'
 import { foldOutcome } from './step-outcome'
-import { dispatchWithRetry } from './step-retry'
+import { readerMaskOf, readerMaskValuesOf } from './step-record'
+import { dispatchWithRetry, retryPolicyOf } from './step-retry'
 import {
-  resolveRetryForAction,
   type AutomationInvoker,
   type ExecutedStep,
   type RunAccumulator,
@@ -75,6 +85,8 @@ const fillStepProps = (
 ): {
   readonly authored: unknown
   readonly resolvedProps: StepProps
+  /** The props as the run records them: rendered from listed values already `***`. */
+  readonly recordedProps?: StepProps
   readonly final: boolean
   readonly refusal?: string
 } => {
@@ -93,23 +105,29 @@ const fillStepProps = (
     return { authored, resolvedProps: filled as StepProps, final: false }
   }
   const stepsView = buildStepsResultView(withStepMetadata(acc.actions, acc.stepMetadata))
-  const stepTemplateContext = {
+  const context = {
     ...ctx.templateContext,
     ...stepsView,
     steps: stepsView,
     // The env values an authored `$env.X` inserts, read under `$env`.
     ...authoredReferenceRoots({ envLookup: ctx.envLookup }),
   }
-  const rendered = renderActionProps({
-    type,
-    operator: operator ?? '',
-    authored,
-    context: stepTemplateContext,
-    templates: ctx.templates,
-  })
+  const renderWith = (from: Readonly<Record<string, unknown>>) =>
+    renderActionProps({
+      type,
+      operator: operator ?? '',
+      authored,
+      context: from,
+      templates: ctx.templates,
+    })
+  const rendered = renderWith(context)
+  // What the step's record keeps: the same props, rendered from listed values
+  // already `***` (`recorded-view.ts`). The step itself runs with `rendered`.
+  const recorded = recordedViewOf(acc, ctx)(context, {})
   return {
     authored,
     resolvedProps: rendered.props,
+    ...(recorded === undefined ? {} : { recordedProps: renderWith(recorded).props }),
     final: false,
     ...(rendered.refusal === undefined ? {} : { refusal: rendered.refusal }),
   }
@@ -209,12 +227,73 @@ const withStepWindow = (
   ),
 })
 
-/** What a step's action reads of its run: the `$env` values, the process environment, the template engine. */
-const runEnvironmentOf = (ctx: StepContext) => ({
+/**
+ * What a step's action reads of its run: the `$env` values, the process
+ * environment, the template engine, the call depth a request to the app's own
+ * origin starts its run one level below, and how a value it stores for readers
+ * is masked (`readerMaskOf`).
+ */
+const runEnvironmentOf = (ctx: StepContext, acc: RunAccumulator) => ({
   envLookup: ctx.envLookup,
   env: ctx.processEnv,
   templates: ctx.templates,
+  callDepth: ctx.callDepth,
+  recordEventDepth: ctx.recordEventDepth,
+  maskForReaders: readerMaskOf(acc, ctx),
+  readerMaskValues: () => readerMaskValuesOf(acc, ctx),
+  recordedView: recordedViewOf(acc, ctx),
+  ...(ctx.writeJournal === undefined ? {} : { writeJournal: ctx.writeJournal }),
 })
+
+/** The index of the action about to run: its cursor position, else the steps recorded so far. */
+const stepIndexOf = (ctx: StepContext, acc: RunAccumulator): number =>
+  (ctx.resume?.base ?? 0) + (ctx.stepPosition ?? acc.steps.length)
+
+/**
+ * A step that does not run: a `webhook/response` step of a run no webhook
+ * caller waits on is passed over; past the run's step ceiling the step is
+ * recorded failed with why, and the run fails. `undefined` when the step may
+ * run, and it is then counted against the ceiling.
+ */
+const passedOverOrRefused = (
+  acc: RunAccumulator,
+  rawAction: Readonly<Record<string, unknown>>,
+  ctx: StepContext
+): Effect.Effect<RunAccumulator | undefined> =>
+  answersNoCaller(rawAction, ctx.triggerType)
+    ? Effect.succeed(appendSkippedStep(acc, rawAction))
+    : Effect.map(admitStep(ctx.stepBudget, readActionIdentity(rawAction).name), (outcome) =>
+        outcome === undefined
+          ? undefined
+          : foldOutcome({ acc, rawAction, resolvedProps: {}, outcome, ctx, durationMs: 0 })
+      )
+
+/**
+ * The step's handler, its outcome failing on the run's step ceiling when the
+ * ceiling was reached while it ran (a refusal it caught still fails the step),
+ * or on the output bound when it returned more than one step may keep.
+ */
+const ceilingSettledHandler =
+  (ctx: StepContext, type: string, operator: string | undefined): ActionHandler =>
+  (action, app, automation, runContext) =>
+    Effect.flatMap(
+      stoppedOnCancel(
+        ctx.automation.runId,
+        (ctx.handlers.get(actionKey(type, operator)) ?? missingActionHandler)(
+          action,
+          app,
+          automation,
+          runContext
+        )
+      ),
+      (outcome) =>
+        Effect.tap(settleStep(ctx.stepBudget, readActionIdentity(action).name, outcome), (done) =>
+          // On a mail-started run, what the step wrote joins the chain's set before the next step.
+          done.status === 'success'
+            ? keepStepChainWrites(ctx.automation, action, done.output)
+            : Effect.void
+        )
+    )
 
 /** Run one action and fold its outcome, untimed: {@link executeStep} brackets it. */
 const dispatchStep = (
@@ -224,36 +303,33 @@ const dispatchStep = (
   buildAutomationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
 ): Effect.Effect<RunAccumulator, never, StepRequirements> =>
   Effect.gen(function* () {
-    // A `webhook/response` step answers the webhook caller; a run another
-    // trigger started has no caller waiting, and passes over the step.
-    if (answersNoCaller(rawAction, ctx.triggerType)) return appendSkippedStep(acc, rawAction)
-    const { authored, resolvedProps, final, refusal } = fillStepProps(acc, rawAction, ctx)
-    const tracker = createReadTracker()
-    // One call invoker per step, shared by everything the step dispatches: a
-    // call a loop, a path or a script makes is held to the same guards.
-    const scope = {
-      tracker,
-      invokeAutomation: trackedInvoker(buildAutomationInvoker(ctx, acc.steps.length), tracker),
-    }
+    const passed = yield* passedOverOrRefused(acc, rawAction, ctx)
+    if (passed !== undefined) return passed
+    const { authored, final, refusal, ...props } = fillStepProps(acc, rawAction, ctx)
+    const fold = (outcome: ActionOutcome, durationMs: number) =>
+      foldOutcome({ acc, rawAction, ...props, outcome, ctx, durationMs })
+    const scope = stepScope(acc, rawAction, ctx, buildAutomationInvoker)
+    const { tracker } = scope
     // An unregistered key FAILS the step rather than silently succeeding. Every
     // action AppSchema can declare has a handler — asserted by
     // `registry-schema-coverage.test.ts` — so no config an author can write
-    // reaches the fallback. `ref` never arrives here either: `expandRefActions`
-    // rewrites it to its target before the run loop starts.
+    // reaches the fallback. `ref` arrives here only from a cycle of templates:
+    // `expandRefActions` rewrites every other one to its target before the run
+    // loop starts, and leaves the repeated reference, which fails here.
     const { type, operator } = readActionIdentity(rawAction)
-    const handler = ctx.handlers.get(actionKey(type, operator)) ?? missingActionHandler
     const builtContext = {
       // Every earlier step's output, with how long it took and how it ended beneath it.
       previousSteps: withStepMetadata(acc.actions, acc.stepMetadata),
       triggerData: ctx.triggerData,
       rawAction,
       authoredProps: authored as Readonly<Record<string, unknown>>,
+      ...(props.recordedProps === undefined ? {} : { recordedProps: props.recordedProps }),
       ...(final ? { propsFinal: true as const } : {}),
-      ...runEnvironmentOf(ctx),
-      // The 0-indexed position of this action: the count of steps already
-      // recorded (after a resumed segment's first index) equals the index of
-      // the action about to run. The approval handler records it.
-      stepIndex: (ctx.resume?.base ?? 0) + acc.steps.length,
+      ...runEnvironmentOf(ctx, acc),
+      readsSoFar: scope.readsSoFar,
+      // The 0-indexed position of the action about to run (after a resumed segment's first
+      // index), once a jump back made it differ from the steps recorded. The approval records it.
+      stepIndex: stepIndexOf(ctx, acc),
       // A resumed segment's first action is the loop or path it re-enters.
       ...(acc.steps.length === 0 && ctx.resume?.container !== undefined
         ? { resume: ctx.resume.container }
@@ -265,22 +341,19 @@ const dispatchStep = (
       recordEvents: ctx.recordEvents,
     }
     const runContext = withExpandedTemplateVars(rawAction, builtContext)
-    // A prop a value from run data could not be placed in safely: the step
-    // fails before the action runs, so nothing is sent.
-    if (refusal !== undefined) {
-      const refused: ActionOutcome = { status: 'failure', error: refusal }
-      return foldOutcome({ acc, rawAction, resolvedProps, outcome: refused, ctx, durationMs: 0 })
-    }
+    // A prop run data could not be placed in safely, or a destination the
+    // received mail wrote: the step fails before anything is sent.
+    const stopped = refusal ?? messageDestinationRefusal(ctx, rawAction, authored)
+    if (stopped !== undefined) return fold({ status: 'failure', error: stopped }, 0)
     const { outcome, durationMs } = yield* timedDispatch({
-      handler,
-      action: { ...rawAction, props: resolvedProps },
+      handler: ceilingSettledHandler(ctx, type, operator),
+      action: { ...rawAction, props: props.resolvedProps },
       app: ctx.app,
       automation: ctx.automation,
       runContext,
-      retry: resolveRetryForAction(rawAction, ctx.automationRetry),
+      ...retryPolicyOf(rawAction, ctx),
     })
-    const tracked = withRecordedReads(outcome, rawAction, tracker)
-    return foldOutcome({ acc, rawAction, resolvedProps, outcome: tracked, ctx, durationMs })
+    return fold(withRecordedReads(outcome, rawAction, tracker), durationMs)
   })
 
 /**

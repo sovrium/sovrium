@@ -1,8 +1,8 @@
 # Records Import and Export
 
-> Moving bulk data in and out of a table three ways (a CSV wizard in the grid, an export endpoint, and spreadsheet clipboard), all of them ordinary Records writes underneath.
+> Moving bulk data in and out of a table three ways (a CSV wizard in the grid, an export endpoint, and spreadsheet clipboard), all of them ordinary Records writes underneath, and printing a view from a document laid out for paper.
 
-Clipboard needs no configuration. Import and export are controls placed on the page: a button whose action is `{ action: openImport, table }` opens the CSV wizard for that table, drawn only for a reader the table lets create records, and the library block `block/data-table-toolbar` places Import and Export CSV above a grid.
+Clipboard paste works in every grid with no configuration. Import and export are buttons you place on the page: `openImport` opens the CSV wizard for a table, for readers allowed to create records.
 
 ```yaml
 type: button
@@ -10,28 +10,11 @@ content: Import
 action: { action: openImport, table: orders }
 ```
 
+The library block `block/data-table-toolbar` places Import and Export CSV above a grid.
+
 ## CSV import
 
-Import is a **three-step wizard** (File, Columns, Check) over one named route. The file is parsed in the browser, previewed and mapped, then sent to `POST /api/tables/:tableId/records/import` in chunks of up to 100 rows. A script can post to the same route.
-
-| Step    | What happens                                                                                                                                                                          | Underlying request                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| File    | A `.csv` is parsed in the browser; the wizard names the file, its row count and the separator it found (`,`, `;` or a tab, read off the header line), and previews the first ten rows | none                                       |
-| Columns | A table lists each CSV column, its first value, the field it goes into (auto-matched, else skipped) and how that field reads it, such as `Currency · EUR` or `Single select`          | none                                       |
-| Check   | A unique field is chosen, plus skip, overwrite or create                                                                                                                              | none                                       |
-| Import  | Rows are written and a summary reports created, updated, skipped and failed separately                                                                                                | `POST /records/import`, one call per chunk |
-
-A column is matched to a field when its header is the field's name, or the field's `label` in any language the app declares. A `$t:` label is read in every language under `languages.translations`, so a spreadsheet kept in French maps onto an app whose page is read in English. Failing that, it goes to the field whose name shares the most words with the header. Every comparison ignores case and accents, so `NUMERO`, `Numero` and `numéro` all match a field labelled `Numéro`. A column that matches nothing stays on Skip, and any choice can be changed by hand before the import.
-
-The import route takes a translatable field as one key per language: `name` fills the default language, and `name.fr`, `name.de` and so on fill each other language, as in `{ "name": "Linen cap", "name.fr": "Casquette en lin" }`. A suffix naming a language the app does not declare is refused with `400`, naming the field, and nothing in the chunk is written. The import wizard offers the same targets: beside a translatable field, one per declared language, labelled with it (`name (Français)`), so a `name.fr` column maps to the French value by its header while a `name` column fills the default language, and neither overwrites the other.
-
-A column going into a single-select or status field whose values are not all among the field's options lists each unknown value with a choice of the field's options: the record stores the option chosen, never the spreadsheet's word. A value is matched before you see it to the option it spells: its value first, then its label in any language the app declares (so `Signé` finds the option whose French label is « Signé » even on a page read in English), ignoring case and accents, so `envoye` matches `Envoyé`. The options are named in the page language, and a value left on "Leave empty" leaves the field empty. The wizard's words follow the page language, and an author renames any of them under `sovrium.csvImport.<key>`.
-
-| Duplicate mode | Effect                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Skip           | Rows whose unique field matches a record you can read are left alone, checked on the server |
-| Overwrite      | The matching record is updated, as an upsert                                                |
-| Create         | A new record is inserted regardless                                                         |
+The wizard has three steps: File, Columns and Check. It parses the file in the browser, previews it, and sends rows to the import route in chunks of 100. Scripts can call the route directly:
 
 ```
 POST /api/tables/:tableId/records/import
@@ -39,21 +22,39 @@ POST /api/tables/:tableId/records/import
 → { "created": 0, "updated": 0, "skipped": 1 }
 ```
 
-`strategy` defaults to `create`; `skip` and `overwrite` need `mergeOn`, the field that identifies a duplicate. Overwrite matches the way an upsert does: `mergeOn` must be a field the importer may read, or the import answers `404` and writes nothing, and a record she may not read is never a duplicate: a row matching only such records is imported as a new one.
+| Duplicate mode | Effect                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Skip           | Rows whose unique field matches a record you can read are left alone, checked on the server |
+| Overwrite      | The matching record is updated, as an upsert                                                |
+| Create         | A new record is inserted regardless                                                         |
 
-**Import is the one bulk path that is not all-or-nothing.** Valid rows are committed and invalid ones are not, which is the opposite of the batch endpoints' single transaction, and it is the right default for a human pasting a spreadsheet, who wants the 900 good rows in and a report on the 100 bad ones. Failed rows download as a CSV carrying the original data plus an `error` column, so fixing it and re-uploading retries exactly those rows.
+`strategy` defaults to `create`; `skip` and `overwrite` need `mergeOn`. Columns are matched to fields by name or label, in any declared language, ignoring case and accents (`numero` matches `Numéro`). You can change any match by hand.
 
-Imported records pass the same field-type validation and the same field-level permissions as a batch create (or an upsert, for overwrite) and fire the table's webhooks and record automations once per row, like any other write. A table that declares `import: { fireEvents: false }` makes its imports silent: no webhook, no record automation, while every other way of writing to it still fires. Open grids still refresh.
+The wizard imports the rows it can and reports the rest. Failed rows download as a CSV with an `error` column: fix it and upload it again. A script calling the route gets all or nothing per chunk.
+
+:::details Import rules and refusals
+
+- The wizard sets aside rows missing a required value. A required field with a default may be left out of the file.
+- The route writes each chunk in one transaction: one bad value or unique clash refuses the chunk with `400` or `409`. The wizard then retries in halves, down to single rows, so every acceptable row lands.
+- A chunk answered `504` writes none of its rows. Only a cut that lands while the database is committing may keep them, so read before you send the chunk again.
+- A spent write budget or a server failure stops the import. Unsent rows are reported « Not imported: the server was busy. Import this row again later. »; re-upload the error report.
+- A single-select or status column with unknown values asks you to map each one to an option, or leave it empty. Values are matched to an option's value or label in any language first.
+- A translatable field takes one key per language: `name` fills the default, `name.fr` French. An undeclared language answers `400`, and nothing in the chunk is written.
+- `mergeOn` must be a field you may read, or the import answers `404`. A record you may not read is never a duplicate.
+- Imports pass the same validation and field permissions as a batch create, and fire webhooks and automations per row. `import: { fireEvents: false }` on a table makes imports silent.
+- The wizard's words follow the page language; rename them under `sovrium.csvImport.<key>`.
+
+:::
 
 ## Export
+
+The export endpoint streams the table as a CSV or JSON file named `<table>-<YYYY-MM-DD>`.
 
 ```
 GET /api/tables/:tableId/export?format=csv&fields=id,name,status
 GET /api/tables/:tableId/export?format=json
 GET /api/tables/:tableId/export?format=csv&recordIds=1,2,3
 ```
-
-The response streams the file with an attachment disposition, named after the table and the day it was taken.
 
 | Parameter     | Description                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------- |
@@ -63,29 +64,56 @@ The response streams the file with an attachment disposition, named after the ta
 | `fields`      | Comma-separated columns, written in the order named; omitted means every readable column |
 | `recordIds`   | Export only the named records                                                            |
 
-**The export filter is a single field–value pair, not the list grammar.** It is what the grid's own filter bar produces. To export something that bar cannot express, list the records you want through the ordinary list endpoint and pass their ids as `recordIds`.
+Values are raw, so a file re-imports cleanly: a currency exports `1250.5`, not `€1,250.50`. Columns are headed by field name, never label. `fields` may also name `id`, `createdAt` and `updatedAt`.
 
-**Both formats carry RAW values**, not the formatted ones the grid displays: a currency column exports `1250.5`, not `€1,250.50`, and an attachment column exports its storage key rather than the signed URL the read path enriches it with. So a CSV taken out of one table re-imports into another without a translation step, and neither format has to be preferred on those grounds. The difference between them is shape: CSV is one header row and one row per record, JSON an array of objects, each opening with the record's `id`. In both the column name is the FIELD NAME as declared, never its `label`. `fields` picks the columns in both formats and sets their order: `fields=amount,reference` writes the amount first. Besides the table's fields, it may name `id`, `createdAt` and `updatedAt`, the columns every record carries; dates there are ISO timestamps.
+:::details Export details you can act on
 
-**One exception to raw values, in CSV only.** A text cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet opening the file reads it as text rather than running it as a formula; number cells are written unchanged. A number field's value never gains the prefix, even a negative one, so a column of balances still sums. JSON carries every value as stored.
+- The filter is one field and one value. For anything richer, list the records through the list endpoint and pass their ids as `recordIds`.
+- In CSV, a text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so a spreadsheet reads it as text. Numbers never do.
+- In CSV, a link to several records with a `displayField` exports their names; JSON keeps the ids.
+- In CSV, a translatable field becomes one column per language (`name.en`, `name.fr`); JSON keeps the map.
+- An attachment exports its storage key, not a URL.
+- A column you may not read is absent, header included, even when `fields` names it. With no readable field, you still get `id,createdAt,updatedAt` per row.
+- A table you may not read, or whose list admits you no row, answers `404`.
 
-**A link to several records is the other exception, in CSV only.** When the link declares a `displayField`, its cell names the linked records as the grid shows them, `"Scierie du Hainaut, Quincaillerie Morel"`, rather than their ids, because a CSV is read by a person. JSON keeps the ids, for a program to follow.
+:::
 
-**A translatable field is one CSV column per declared language**, headed `name.en`, `name.fr` and so on, each holding that language's value, so the file re-imports through the import route's `name.fr` keys. JSON keeps the field as its map, `{ "en": "Linen shirt", "fr": "Chemise en lin" }`, whatever language the request asked for.
+## Emailing a list as a file
 
-The file is streamed with an attachment disposition named `<table>-<YYYY-MM-DD>` plus the extension, so a browser saves it under a name that says what it is and when it was taken.
+`openEmailExport` opens a dialog that emails the table, or a view, as a CSV or Excel file to one to ten addresses, with a message.
 
-Export honours the caller's read permissions: a column she may not read (a field a rule withholds, a link into a table she may not read, or a count, rollup or lookup read through one) is absent from the file, header included, rather than blank in it, even when `fields` names it. A caller who may read no field of the table still exports the rows the list answers her, as the list answers them: the CSV is headed `id,createdAt,updatedAt` with one line per record, and each JSON object carries the record's `id`.
+```yaml
+type: button
+content: Email this list
+action: { action: openEmailExport, table: registrations, view: everyone }
+```
 
-**A caller who may not read the table gets `404`**, with the same body a table that does not exist answers, as everywhere else in the records path: an export never tells a table kept from its caller apart from an absent one. So does a caller whose list of the table admits no row (on a table listed in `auth.scopeTables` with no assignment of hers, or under a row rule that matches nothing for her), whatever the export asks, a filter on a field kept from her or on one the table does not have included. One whose list admits only some rows exports those rows alone.
+The file is the sender's own export of the view, with her permissions. It goes from the instance's mail address, with her address as `Reply-To` once verified. A sent mail cannot be recalled.
+
+:::details Email export rules and limits
+
+- The route `POST /api/tables/:tableId/export/email` (`{ to, format, view?, message? }`) answers only when a page the sender may open has an `openEmailExport` for that table, view and format. With no such button, no route sends mail.
+- The button shows only to signed-in accounts the table's `export` permission admits.
+- `401` without a session. `404` to anyone no page admits, who may not read the table or view, whom `export` leaves out, who is impersonating, or on an instance that sends no mail.
+- One to ten addresses of at most 254 characters, no line breaks, else `400`. A repeated address is mailed once. A message holds at most 2,000 characters.
+- Per hour: 50 addresses per account, 200 per instance (shared by every sender), 3 mails to one address. Past that, `429` with `Retry-After`. Counts reset on restart and are per instance.
+- At most `SOVRIUM_FEED_MAX_ROWS` rows and `SOVRIUM_EMAIL_EXPORT_MAX_BYTES` bytes (10 MiB by default, 64 KiB to 25 MiB); a larger view answers `413`.
+- Each send is audited as "Records emailed as a file", without the addresses.
+
+:::
 
 ## Clipboard
 
-A `table` supports spreadsheet-style copy and paste, built on the same endpoints.
+Copy and paste work like a spreadsheet's, on the same endpoints.
 
 | Action     | Behaviour                                                     | Underlying request |
 | ---------- | ------------------------------------------------------------- | ------------------ |
 | Paste rows | Tab-separated data from a spreadsheet, with a mapping preview | batch create       |
 | Copy rows  | The selected rows' visible columns, as tab-separated values   | the list endpoint  |
 
-Paste maps columns onto fields, shows a preview so the change can be confirmed, and then commits through a single batch create, so a paste is atomic even though an import is not.
+A paste is confirmed on a preview, then written in one batch: all or nothing.
+
+## Related reading
+
+- **Printing Records**: a view laid out for paper, and the page as printed.
+- **AI Summaries and Drafts**: an agent summarising a view or drafting records.

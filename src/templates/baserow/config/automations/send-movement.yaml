@@ -1,0 +1,38 @@
+# Every new movement is posted as JSON to COPPERLEAF_WEBHOOK_URL, such as
+# your bookkeeping tool's webhook, so its stock figures follow the ledger.
+# It stays idle until the variable is set.
+name: send-movement
+label: New movement — send it to the bookkeeping tool
+description: POST each new movement to COPPERLEAF_WEBHOOK_URL, once it is set.
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [create]
+actions:
+  - name: onlyWithAnAddress
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.COPPERLEAF_WEBHOOK_URL
+            operator: isNotEmpty
+      onFalse: stop
+  - name: sendMovement
+    type: http
+    operator: request
+    retry:
+      maxAttempts: 3
+    props:
+      method: POST
+      url: $env.COPPERLEAF_WEBHOOK_URL
+      body:
+        id: '{{trigger.data.record.id}}'
+        ref: '{{trigger.data.record.ref}}'
+        kind: '{{trigger.data.record.kind}}'
+        product: '{{trigger.data.record.product.name}}'
+        quantity: '{{trigger.data.record.quantity}}'
+        warehouse: '{{trigger.data.record.warehouse.name}}'
+        moved_at: '{{trigger.data.record.moved_at}}'
+        note: '{{trigger.data.record.note}}'

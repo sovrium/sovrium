@@ -14,6 +14,7 @@ import { BuiltInAnalyticsSchema } from './analytics'
 import {
   validateRecordActionColumnReferences,
   validateRecordTriggerConditionFields,
+  validateRecordTriggerEnterViews,
   validateRecordTriggerWatchFields,
 } from './app-automation-field-validation'
 import {
@@ -36,6 +37,7 @@ import { AssetsSchema } from './assets'
 import { AuthSchema } from './auth'
 import { validateAllAiAccessRules } from './auth/ai-access-validation'
 import { AutomationsSchema } from './automations'
+import { validateNoAiRoadToInstance } from './automations/ai-instance-road-validation'
 import { BadgeSchema } from './badge'
 import { BucketsSchema } from './buckets'
 import { validateFieldBucketReferences } from './buckets/field-bucket-reference-validation'
@@ -56,7 +58,10 @@ import { LlmsSchema } from './llms'
 import { NameSchema } from './name'
 import { NotificationsSchema } from './notifications'
 import { PagesSchema } from './pages'
+import { pageAiActionsNeedAuth } from './pages/page-ai-action-validation'
 import { PaletteSchema } from './palette'
+import { PostgresSchema } from './postgres'
+import { ReadModelsSchema } from './read-models'
 import { RedirectsSchema } from './redirects'
 import { SignaturesSchema } from './signatures'
 import { SystemSourceCatalogSchema } from './system-sources'
@@ -339,6 +344,13 @@ export const AppSchema = Schema.Struct({
   palette: Schema.optional(PaletteSchema),
 
   /**
+   * PostgreSQL-only objects (optional): extensions, declared enum and domain
+   * types, column types keyed by `table.field`, and table access methods keyed
+   * by table. An app declaring this block runs on PostgreSQL only.
+   */
+  postgres: Schema.optional(PostgresSchema),
+
+  /**
    * Named system-source catalog (optional).
    *
    * Declares reusable system read-endpoint sources ONCE, addressable by name.
@@ -349,6 +361,15 @@ export const AppSchema = Schema.Struct({
    * When present, must declare at least one source with unique names.
    */
   systemSources: Schema.optional(SystemSourceCatalogSchema),
+
+  /**
+   * Named reads across tables (optional), read with the permissions of the
+   * reader: a `query` the engine compiles or read-only `code`. A component
+   * binds one with `dataSource: { readModel, params }`; the API serves it at
+   * `GET /api/read-models/<name>`. When present, declares at least one, under
+   * unique names.
+   */
+  readModels: Schema.optional(ReadModelsSchema),
 
   /**
    * Whether Sovrium's built-in operator console is served (optional).
@@ -410,7 +431,13 @@ export const AppSchema = Schema.Struct({
   Schema.check(Schema.makeFilter(validateAutomationTableReferences)),
   Schema.check(Schema.makeFilter(validateAutomationAuthRequirements)),
   Schema.check(Schema.makeFilter(validateAnalyticsActionRequirement)),
-  Schema.check(Schema.makeFilter(validateRecordTriggerWatchFields)),
+  // One check for both record trigger references: `pipe` takes no more arguments.
+  Schema.check(
+    Schema.makeFilter((app) => {
+      const watched = validateRecordTriggerWatchFields(app)
+      return watched === true ? validateRecordTriggerEnterViews(app) : watched
+    })
+  ),
   Schema.check(Schema.makeFilter(validateRecordTriggerConditionFields)),
   Schema.check(Schema.makeFilter(validateRecordActionColumnReferences)),
   Schema.check(Schema.makeFilter(validateActionTemplateReferences)),
@@ -422,8 +449,20 @@ export const AppSchema = Schema.Struct({
   Schema.check(Schema.makeFilter(validateFormTriggerReferences)),
   Schema.check(Schema.makeFilter(validateAutomationFailureReferences)),
   Schema.check(Schema.makeFilter((app) => validateAllFormsReferences(app))),
-  Schema.check(Schema.makeFilter((app) => validateAllAiAccessRules(app))),
-  Schema.check(Schema.makeFilter((app) => validateAllAgentApprovalRules(app))),
+  // The AI-access rules, then the AI roads to an `instance` action, in one filter.
+  Schema.check(
+    Schema.makeFilter((app) => {
+      const offered = validateAllAiAccessRules(app)
+      return offered === true ? validateNoAiRoadToInstance(app) : offered
+    })
+  ),
+  // A page AI button names its own missing `auth` before the agents' rule does.
+  Schema.check(
+    Schema.makeFilter((app) => {
+      const needsAuth = pageAiActionsNeedAuth(app)
+      return needsAuth === true ? validateAllAgentApprovalRules(app) : needsAuth
+    })
+  ),
   Schema.check(Schema.makeFilter(validateAppDeclarations))
 )
 

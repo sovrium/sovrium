@@ -1,0 +1,55 @@
+# The front desk's call-back list: the people who asked, from the short form
+# at /forms/quick-intake, to be called rather than fill in the whole intake.
+# Oldest first; tick Called once done, and the request leaves the list.
+name: call-backs
+path: /call-backs
+access:
+  require: [admin, member, receptionist]
+  redirectTo: /sign-in
+meta:
+  title: Call-backs · Brightwell Clinic
+  description: The people waiting for a call back, oldest first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Call-backs
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-prose text-sm text-muted-foreground
+                content: Each request comes from the short form at /forms/quick-intake. Call the person back, then tick Called.
+              - type: table
+                dataSource:
+                  table: quick_intake_responses
+                columns:
+                  - { field: full_name, label: Name, frozen: true }
+                  - { field: phone, label: Phone }
+                  - { field: reason, label: Reason }
+                  - { field: best_time, label: Best time }
+                  - { field: called, label: Called, editable: true }
+                  - { field: submitted, label: Asked }
+                pagination:
+                  pageSize: 50
+                emptyMessage: Nobody waits for a call back.
+                emptyDescription: A request from /forms/quick-intake appears here until someone ticks Called.

@@ -1,0 +1,164 @@
+# The persistent navigation, included at the top of every page of the desk.
+#
+# A column holding the app's name and the `sidebar`, whose footer holds the
+# sign-out button. The sidebar is drawn once per role, and `visibility` keeps
+# exactly one of them in each response:
+# - a manager (admin) gets the Approvals list and every form's responses;
+# - a member gets the forms to ask for something and their own requests;
+# - a reviewer gets the forms too, and every response, read only;
+# - the workbook feed's account gets the Summary only.
+# A page carries no link to a page its reader may not open, and those pages
+# refuse that reader too (`access` on each of them).
+#
+# The `sidebar` renders its entries as one navigation landmark of real links
+# and marks the current page with `aria-current`, so "where am I" is answered
+# for a screen reader too, not only by colour. Below the `md` breakpoint (a
+# phone) it leaves the layout and a Menu button opens the same entries in a
+# drawer, Sign out at its foot.
+type: container
+element: aside
+props:
+  className: flex w-[240px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: container
+    props:
+      className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground max-md:hidden
+    children:
+      - type: icon
+        props:
+          name: clipboard-list
+          size: 14
+          className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+      - type: text
+        element: span
+        content: Meridian Desk
+  - type: sidebar
+    visibility:
+      roles: [admin]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Desk
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+          - { label: Approvals, href: /approvals, icon: check-check }
+          - { label: My requests, href: /my-requests, icon: inbox }
+          - { label: Forms, href: /forms, icon: layout-list }
+      - label: Responses
+        landmark: Desk
+        headingLevel: 2
+        items:
+          - { label: Time off, href: /time_off_responses, icon: table }
+          - { label: Equipment, href: /equipment_responses, icon: table }
+          - { label: Onboarding checks, href: /onboarding_check_responses, icon: table }
+    # Sign out sits in the sidebar's own footer, so the phone drawer carries
+    # it too: below `md` the sidebar folds into the menu, footer included.
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in
+  - type: sidebar
+    visibility:
+      roles: [member]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Desk
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+          - { label: My requests, href: /my-requests, icon: inbox }
+          - { label: Forms, href: /forms, icon: layout-list }
+      - label: Ask for
+        landmark: Desk
+        headingLevel: 2
+        items:
+          - { label: Time off, href: /ask/time-off, icon: calendar }
+          - { label: Equipment, href: /ask/equipment, icon: laptop }
+          - { label: Onboarding check, href: /ask/onboarding-check, icon: list-checks }
+    # Sign out sits in the sidebar's own footer, so the phone drawer carries
+    # it too: below `md` the sidebar folds into the menu, footer included.
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in
+  - type: sidebar
+    visibility:
+      roles: [reviewer]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Desk
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+          - { label: All responses, href: /responses, icon: table }
+          - { label: My requests, href: /my-requests, icon: inbox }
+          - { label: Forms, href: /forms, icon: layout-list }
+      - label: Ask for
+        landmark: Desk
+        headingLevel: 2
+        items:
+          - { label: Time off, href: /ask/time-off, icon: calendar }
+          - { label: Equipment, href: /ask/equipment, icon: laptop }
+          - { label: Onboarding check, href: /ask/onboarding-check, icon: list-checks }
+    # Sign out sits in the sidebar's own footer, so the phone drawer carries
+    # it too: below `md` the sidebar folds into the menu, footer included.
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in
+  # The workbook feed's account: it only reads, so it gets the Summary.
+  - type: sidebar
+    visibility:
+      roles: [feed]
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    groups:
+      - landmark: Desk
+        items:
+          - { label: Summary, href: /, icon: chart-column }
+    # Sign out sits in the sidebar's own footer, so the phone drawer carries
+    # it too: below `md` the sidebar folds into the menu, footer included.
+    footer:
+      - type: button
+        variant: ghost
+        props:
+          className: h-8 w-full justify-start px-2 text-sm
+        content: Sign out
+        action:
+          type: auth
+          method: logout
+          onSuccess:
+            navigate: /sign-in

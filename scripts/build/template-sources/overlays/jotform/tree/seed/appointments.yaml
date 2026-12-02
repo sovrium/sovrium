@@ -1,0 +1,96 @@
+# Ten visits for the approved patients, from last week to the end of this one:
+# three attended, six booked, one cancelled. Slots are relative to the day you
+# seed, so the calendar always shows the current week. Each visit names its
+# patient as the app would copy it from the intake (a seed starts no
+# automation).
+records:
+  - key: a01
+    fields:
+      intake: '@patient_intake_responses.i01'
+      patient_name: 'Mara Lindqvist'
+      email: 'mara.lindqvist@example.com'
+      practitioner: '@user:amara.osei@brightwell.example'
+      starts_at: '{{today-6d 09:30}}'
+      room: 'Room 1'
+      status: 'Attended'
+  - key: a02
+    fields:
+      intake: '@patient_intake_responses.i02'
+      patient_name: 'Jonah Whitfield'
+      email: 'jonah.whitfield@example.com'
+      practitioner: '@user:amara.osei@brightwell.example'
+      starts_at: '{{today-5d 11:00}}'
+      room: 'Room 2'
+      status: 'Attended'
+  - key: a03
+    fields:
+      intake: '@patient_intake_responses.i03'
+      patient_name: 'Priya Raman'
+      email: 'priya.raman@example.com'
+      practitioner: '@user:ines.marchetti@brightwell.example'
+      starts_at: '{{today-2d 16:00}}'
+      room: 'Gym'
+      status: 'Attended'
+  - key: a04
+    fields:
+      intake: '@patient_intake_responses.i04'
+      patient_name: 'Lucas Moreau'
+      email: 'lucas.moreau@example.com'
+      practitioner: '@user:amara.osei@brightwell.example'
+      starts_at: '{{today 10:00}}'
+      room: 'Gym'
+      status: 'Booked'
+  - key: a05
+    fields:
+      intake: '@patient_intake_responses.i05'
+      patient_name: 'Hana Kobayashi'
+      email: 'hana.kobayashi@example.com'
+      practitioner: '@user:tomas.berg@brightwell.example'
+      starts_at: '{{today+1d 09:00}}'
+      room: 'Room 1'
+      status: 'Booked'
+  - key: a06
+    fields:
+      intake: '@patient_intake_responses.i06'
+      patient_name: 'Diego Alvarez'
+      email: 'diego.alvarez@example.com'
+      practitioner: '@user:ines.marchetti@brightwell.example'
+      starts_at: '{{today+1d 14:30}}'
+      room: 'Room 2'
+      status: 'Booked'
+  - key: a07
+    fields:
+      intake: '@patient_intake_responses.i07'
+      patient_name: 'Sofia Petrova'
+      email: 'sofia.petrova@example.com'
+      practitioner: '@user:ines.marchetti@brightwell.example'
+      starts_at: '{{today+2d 17:00}}'
+      room: 'Gym'
+      status: 'Booked'
+  - key: a08
+    fields:
+      intake: '@patient_intake_responses.i08'
+      patient_name: 'Owen Gallagher'
+      email: 'owen.gallagher@example.com'
+      practitioner: '@user:amara.osei@brightwell.example'
+      starts_at: '{{today+3d 08:30}}'
+      room: 'Room 2'
+      status: 'Booked'
+  - key: a09
+    fields:
+      intake: '@patient_intake_responses.i03'
+      patient_name: 'Priya Raman'
+      email: 'priya.raman@example.com'
+      practitioner: '@user:ines.marchetti@brightwell.example'
+      starts_at: '{{today+4d 16:00}}'
+      room: 'Gym'
+      status: 'Booked'
+  - key: a10
+    fields:
+      intake: '@patient_intake_responses.i02'
+      patient_name: 'Jonah Whitfield'
+      email: 'jonah.whitfield@example.com'
+      practitioner: '@user:amara.osei@brightwell.example'
+      starts_at: '{{today+3d 12:00}}'
+      room: 'Room 1'
+      status: 'Cancelled'

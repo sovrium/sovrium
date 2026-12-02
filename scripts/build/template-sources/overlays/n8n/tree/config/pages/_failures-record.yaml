@@ -1,0 +1,11 @@
+# One failure opened in place: the workflow, the error word for word and the
+# attempts. Set its status to Resolved once it is dealt with; it leaves the
+# Open view. An admin also reads the run's id, and finds the run, step by
+# step, in Run history (the same workflow, at the time it failed).
+type: sheet
+id: failures-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: failures
+title: $record.workflow

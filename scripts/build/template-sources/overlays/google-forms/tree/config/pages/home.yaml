@@ -1,0 +1,255 @@
+# The summary, where the team lands: who is coming, to which workshop, and
+# what they already know. Four figures, then the answers question by question,
+# as a form's summary of responses shows them, and the accessibility notes still
+# to read. Each part reads the registrations on every visit, so the page never
+# needs updating by hand; a note opens its registration in the same drawer as
+# on the Registrations page.
+name: home
+path: /
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Summary · Riverside Makers
+  description: Who registered for which workshop, the seats left, and the answers question by question.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Summary
+              # The form a visitor sees, one click away, in a new tab: a form
+              # page draws no navigation of its own.
+              - type: link
+                props:
+                  href: /forms/workshop-registration
+                  target: _blank
+                  className: ml-auto text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: Open the form
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Four figures, each computed on every visit.
+              - type: grid
+                props:
+                  className: grid grid-cols-2 gap-3 lg:grid-cols-4
+                children:
+                  - type: kpi
+                    label: Registrations
+                    dataSource:
+                      table: workshop_registration_responses
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Confirmed
+                    dataSource:
+                      table: workshop_registration_responses
+                      filter:
+                        - { field: status, operator: eq, value: Confirmed }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: On the waitlist
+                    dataSource:
+                      table: workshop_registration_responses
+                      filter:
+                        - { field: status, operator: eq, value: Waitlisted }
+                    kpiAggregate: { function: count }
+                    kpiFormat: { type: number }
+                  - type: kpi
+                    label: Seats left
+                    dataSource:
+                      table: workshops
+                      filter:
+                        - { field: status, operator: eq, value: Open }
+                    kpiAggregate: { function: sum, field: seats_left }
+                    kpiFormat: { type: number }
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  # Seats per workshop, soonest first: the question an organiser
+                  # asks before anything else. A row opens the workshop.
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Seats by session
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Seats by session
+                      - type: list
+                        dataSource:
+                          table: workshops
+                          sort:
+                            - { field: starts_at, direction: asc }
+                        onRowClick:
+                          action: openSheet
+                          component: workshops-record
+                        listDisplay:
+                          emptyMessage: No workshops yet. Add a date on the Workshops page and its seats show here.
+                          itemTemplate:
+                            title: $record.session_name
+                            metadata:
+                              - { field: seats_summary }
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Registrations by track
+                      className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: text
+                        element: h2
+                        props:
+                          className: text-sm font-semibold text-foreground
+                        content: Registrations by track
+                      # Bars, like the tool charts below: a label sits beside each
+                      # bar on the page background, readable in both themes.
+                      - type: chart
+                        chartType: bar
+                        dataSource:
+                          table: workshop_registration_responses
+                        chartAggregate:
+                          function: count
+                          groupBy: track
+                          order: option
+                          color: primary
+                        emptyMessage: Each track appears here once someone registers.
+              # The grid question, one small chart per row: how many picked each
+              # answer for that tool.
+              - type: container
+                element: section
+                props:
+                  aria-label: Tool experience
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Tool experience
+                  - type: grid
+                    props:
+                      className: grid grid-cols-1 gap-3 md:grid-cols-3
+                    children:
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Hand saw
+                          className: flex min-w-0 flex-col gap-1.5
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-xs font-medium text-muted-foreground
+                            content: Hand saw
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: workshop_registration_responses
+                              filter:
+                                - { field: track, operator: eq, value: Woodworking }
+                            chartAggregate:
+                              function: count
+                              groupBy: saw_experience
+                              order: option
+                              color: primary
+                            emptyMessage: Answers appear once someone registers for woodworking.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Chisel
+                          className: flex min-w-0 flex-col gap-1.5
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-xs font-medium text-muted-foreground
+                            content: Chisel
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: workshop_registration_responses
+                              filter:
+                                - { field: track, operator: eq, value: Woodworking }
+                            chartAggregate:
+                              function: count
+                              groupBy: chisel_experience
+                              order: option
+                              color: primary
+                            emptyMessage: Answers appear once someone registers for woodworking.
+                      - type: container
+                        element: section
+                        props:
+                          aria-label: Router
+                          className: flex min-w-0 flex-col gap-1.5
+                        children:
+                          - type: text
+                            element: h3
+                            props:
+                              className: text-xs font-medium text-muted-foreground
+                            content: Router
+                          - type: chart
+                            chartType: bar
+                            dataSource:
+                              table: workshop_registration_responses
+                              filter:
+                                - { field: track, operator: eq, value: Woodworking }
+                            chartAggregate:
+                              function: count
+                              groupBy: router_experience
+                              order: option
+                              color: primary
+                            emptyMessage: Answers appear once someone registers for woodworking.
+              - type: container
+                element: section
+                props:
+                  aria-label: Accessibility notes to read
+                  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Accessibility notes to read
+                  - type: list
+                    dataSource:
+                      table: workshop_registration_responses
+                      filter:
+                        - { field: accessibility_needs, operator: isNotEmpty }
+                        - { field: note_read, operator: eq, value: false }
+                      sort:
+                        - { field: submitted, direction: desc }
+                      limit: 6
+                    onRowClick:
+                      action: openSheet
+                      component: workshop_registration_responses-record
+                    listDisplay:
+                      maxItems: 6
+                      emptyMessage: No note to read. A registration that asks for something shows here until someone ticks Note read.
+                      itemTemplate:
+                        title: $record.accessibility_needs
+                        metadata:
+                          - { field: full_name }
+                          - { field: session }
+              - $ref: ./_workshop_registration_responses-record.yaml
+              - $ref: ./_workshops-record.yaml

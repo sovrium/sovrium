@@ -6,8 +6,8 @@
  */
 
 /**
- * The census of every engine table — `auth`, `system` and `public.audit_log`
- * — and what a reset of the app to its seed does about it.
+ * The census of every engine table — the `auth` and `system` schemas — and
+ * what a reset of the app to its seed does about it.
  *
  * A reset clears what a visitor brought with a hand-kept list of statements
  * (`seed-reset-clear.ts`). A list nobody reconciles against the schema rots
@@ -58,9 +58,16 @@ const SIGNATURE_EVIDENCE =
 /** Every engine table, as `schema.name`, and its fate under a reset. */
 export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
   // ── auth ──────────────────────────────────────────────────────────────────
+  'auth.access_request': cleared('sign-in-material'),
+  'auth.invite_link': cleared('sign-in-material'),
+  'auth.invite_link_invitation': cleared('sign-in-material'),
   'auth.account': cleared('sign-in-material'),
   'auth.api_key': cleared('sign-in-material'),
+  'auth.api_key_tombstone': cleared('sign-in-material'),
   'auth.device_code': cleared('sign-in-material'),
+  'auth.phone_code': cleared('sign-in-material'),
+  'auth.phone_code_send': cleared('sign-in-material'),
+  'auth.wallet_address': cleared('sign-in-material'),
   'auth.invitation': {
     fate: 'rebuilt',
     by: 'organisation',
@@ -110,8 +117,6 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
     how: 'unlisted accounts are erased; kept ones return to their baseline and the seed',
   },
   'auth.verification': cleared('sign-in-material'),
-  // ── public ────────────────────────────────────────────────────────────────
-  'public.audit_log': { fate: 'kept', reason: OPERATOR_RECORD },
   // ── system ────────────────────────────────────────────────────────────────
   'system._admin_search_index': {
     fate: 'unreviewed',
@@ -132,6 +137,11 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
     fate: 'unreviewed',
     reason: 'attributes AI chat turns and agent actions to their actor, a visitor included',
   },
+  'system.ai_agent_daily_usage': {
+    fate: 'kept',
+    reason:
+      'what each agent spent toward its daily token budget: an agent and a UTC day, never a person; a reset keeps the bound on spending',
+  },
   'system.ai_chat_attachments': cleared('visitor-data'),
   'system.ai_compute_status': cleared('record-scoped'),
   'system.ai_conversations': cleared('visitor-data'),
@@ -149,10 +159,18 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
     fate: 'unreviewed',
     reason: 'knowledge-base sources the assistant answers from',
   },
+  'system.ai_member_usage': {
+    fate: 'unreviewed',
+    reason:
+      'what each member spent with an agent this period; an erased account takes its rows, a kept one keeps them',
+  },
   'system.ai_messages': cleared('visitor-data'),
   'system.ai_tool_calls': cleared('visitor-data'),
   'system.analytics_events': { fate: 'kept', reason: OPERATOR_RECORD },
+  'system.audit_log': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.automation_approval_requests': { fate: 'kept', reason: AUTOMATION_STATE },
+  'system.automation_approval_tables': { fate: 'kept', reason: AUTOMATION_STATE },
+  'system.automation_approval_votes': { fate: 'kept', reason: AUTOMATION_STATE },
   'system.automation_definitions': { fate: 'kept', reason: AUTOMATION_STATE },
   'system.automation_delayed_steps': { fate: 'kept', reason: AUTOMATION_STATE },
   'system.automation_digest_buckets': {
@@ -168,12 +186,15 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
   'system.automation_pauses': { fate: 'kept', reason: AUTOMATION_STATE },
   'system.automation_run_refs': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.automation_run_steps': { fate: 'kept', reason: OPERATOR_RECORD },
+  'system.automation_run_writes': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.automation_runs': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.automation_scheduled_jobs': { fate: 'kept', reason: AUTOMATION_STATE },
+  'system.automation_unkept_runs': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.automation_state': {
     fate: 'unreviewed',
     reason: 'the key-value store the app’s automations write, which visitor-driven runs may fill',
   },
+  'system.booking_links': cleared('record-scoped'),
   'system.boot_ledger': { fate: 'kept', reason: OPERATOR_RECORD },
   'system.browser_sessions': {
     fate: 'kept',
@@ -181,7 +202,18 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
   },
   'system.calendar_feed_tokens': cleared('sign-in-feeds'),
   'system.comment_read_state': cleared('record-scoped'),
+  'system.config_applies': {
+    fate: 'kept',
+    reason:
+      'which configurations the app already applied: a reset that forgot them would announce the running configuration again',
+  },
+  'system.config_apply_runs': {
+    fate: 'kept',
+    reason:
+      'the runs an apply queued and no process started yet: a reset that forgot them would leave those runs queued forever',
+  },
   'system.connection_app_tokens': cleared('engine-caches'),
+  'system.connection_credential_requests': cleared('sign-in-feeds'),
   'system.connection_tokens': {
     fate: 'rebuilt',
     by: 'baselines',
@@ -213,7 +245,23 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
     by: 'files',
     how: 'a stored file no surviving row names is deleted once the seed is written',
   },
+  'system.form_clocks': cleared('personal-settings'),
+  'system.form_openings': {
+    fate: 'kept',
+    reason:
+      'what the engine saw of each watched form: a reset that forgot it could send a form opening twice',
+  },
   'system.form_submissions': cleared('visitor-data'),
+  'system.identity_stamp': {
+    fate: 'kept',
+    reason:
+      'one counter the database moves on every write that changes who may read what; the reset’s own writes move it, and its one row is never removed',
+  },
+  'system.inbound_emails': {
+    fate: 'kept',
+    reason:
+      'the email trigger’s record of what it received, beside the runs it started: kept as they are, and deleted with them after its retention',
+  },
   'system.links': {
     fate: 'unreviewed',
     reason: 'links minted at runtime; config-declared links are not rows here',
@@ -222,8 +270,20 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
   'system.migration_log': { fate: 'kept', reason: MIGRATION_STATE },
   'system.notification_preferences': cleared('personal-settings'),
   'system.notifications': cleared('personal-settings'),
+  'system.owed_object_deletes': {
+    fate: 'kept',
+    reason:
+      'a byte delete still owed must outlive a reset, or the bytes it stands for stay at rest',
+  },
   'system.read_state': cleared('personal-settings'),
   'system.record_comments': cleared('record-scoped'),
+  'system.record_shares': cleared('record-scoped'),
+  'system.record_translations': cleared('record-scoped'),
+  'system.replace_holds': {
+    fate: 'kept',
+    reason:
+      'a replace in flight releases its own hold when it answers, owing its bytes if they landed; a stale one is released by the sweep',
+  },
   'system.schema_checksum': { fate: 'kept', reason: MIGRATION_STATE },
   'system.search_index': cleared('record-scoped'),
   'system.search_indexes': {
@@ -239,10 +299,16 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
     fate: 'kept',
     reason: 'host material: the one-time first-admin claim',
   },
+  'system.template_runs': {
+    fate: 'kept',
+    reason:
+      "which minutes a repeating record template already ran: a reset that forgot them could create a past minute's record again",
+  },
   'system.user_access': cleared('record-scoped'),
   'system.user_favorites': cleared('personal-settings'),
   'system.user_presence': cleared('personal-settings'),
   'system.user_recent_items': cleared('personal-settings'),
+  'system.user_view_state': cleared('personal-settings'),
   'system.webhook_configs': {
     fate: 'kept',
     reason: 'operator configuration: the outgoing webhook endpoints, their secrets and events',

@@ -7,8 +7,10 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { getConnInfo } from 'hono/bun'
+import { relayedRequestHeaderNames } from '@/domain/kernel/url/client-ip'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { redactSecretPath } from '@/domain/kernel/url/secret-path-redaction'
+import { resolveTrustedClientIpHeader } from '@/domain/models/process-env/proxy'
 import { logDebug } from '@/infrastructure/logging/logger'
 import { noindexPosture } from '@/infrastructure/server/middleware/noindex-posture'
 import type { Context, MiddlewareHandler } from 'hono'
@@ -54,9 +56,6 @@ export const PREVIEW_QUERY_PARAMETER = 'preview'
 /** The start-up banner line of a token-gated preview. Never names the token. */
 export const PREVIEW_BANNER_LINE = 'Preview: only requests carrying the preview token are answered'
 
-/** The headers that say a request was relayed by a proxy. */
-const FORWARDING_HEADERS = ['Forwarded', 'X-Forwarded-For', 'X-Real-IP'] as const
-
 /** The context the cookie value is derived under, so it can never equal the token. */
 const COOKIE_DERIVATION_CONTEXT = 'sovrium-preview-cookie-v1'
 
@@ -79,7 +78,8 @@ export const isLoopbackPeer = (address: string | undefined): boolean => {
 
 /**
  * Whether a request is the supervisor's own health probe: `GET /api/health`,
- * from a loopback peer, with no forwarding header.
+ * from a loopback peer, with no header saying a proxy relayed it (the names
+ * come from the client-address rule, the named header included).
  */
 export const isExemptHealthProbe = (
   request: { readonly method: string; readonly path: string; readonly headers: Headers },
@@ -88,7 +88,9 @@ export const isExemptHealthProbe = (
   request.method === 'GET' &&
   request.path === '/api/health' &&
   isLoopbackPeer(peerAddress) &&
-  FORWARDING_HEADERS.every((name) => request.headers.get(name) === null)
+  relayedRequestHeaderNames(resolveTrustedClientIpHeader(process.env)).every(
+    (name) => request.headers.get(name) === null
+  )
 
 /**
  * The same address without its `preview` parameter, as a redirect target. A

@@ -1,0 +1,41 @@
+# The open requests, written as a CSV file by export-requests every Friday
+# at 17:00 or when an admin presses Export open requests now, for the weekly
+# call with the carrier's account manager. Each export keeps its file and how
+# many requests it holds. Admins only: the file lists customers' addresses.
+id: 6
+name: exports
+label: Export
+labelPlural: Exports
+fields:
+  - id: 1
+    name: name
+    label: Export
+    type: single-line-text
+    required: true
+  - id: 2
+    name: file
+    label: File
+    type: single-attachment
+    bucket: exports
+    allowedFileTypes: [text/csv]
+  - id: 3
+    name: requests
+    label: Requests
+    type: integer
+  - id: 4
+    name: exported_at
+    label: Exported
+    type: datetime
+
+views:
+  - id: exports_all
+    name: All exports
+    isDefault: true
+    sorts:
+      - { field: exported_at, direction: desc }
+
+permissions:
+  read: [admin]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

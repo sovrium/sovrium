@@ -72,7 +72,7 @@ const dataTable = (p: P): Readonly<Record<string, unknown>> => {
         },
       },
     ],
-    pagination: { pageSize: 10, pageSizeOptions: [10, 25, 50] },
+    pagination: { pageSize: 10 },
     emptyMessage: p('emptyMessage'),
     noMatchMessage: p('noMatchMessage'),
   }

@@ -22,9 +22,21 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { Effect, Ref } from 'effect'
+import {
+  AiComputeMarkScope,
+  AiComputeMarkTurns,
+  type AiComputeMark,
+} from '@/application/ports/contracts/ai-compute-marks'
+import { RefinementRequester } from '@/application/ports/contracts/refinement-requester'
+import { TriggerSecrets } from '@/application/ports/contracts/trigger-secrets'
 import { WebhookOutboxScope } from '@/application/ports/services/record-webhook-dispatcher'
+import { stopOnceAnswered, WriteContext } from '@/application/ports/services/write-context'
 import { DatabaseError, type PortableTx } from '@/infrastructure/database'
+import { recordAiComputeMarks } from '@/infrastructure/database/ai-compute-status-sql'
+import { stampRefinementRequester } from '@/infrastructure/database/ai-compute-trigger-payload'
+import { stopCommitOnceAnswered } from '@/infrastructure/database/answered-commit'
+import { stampTriggerSecrets } from '@/infrastructure/database/secret-settings'
 import {
   recordPendingSignatureEvidence,
   SignatureEvidenceScope,
@@ -127,6 +139,14 @@ const recordCommittedDeliveries = async (
   return planned.map((delivery) => delivery.id)
 }
 
+/** Report the accepted proposals that turned at commit to the write's mark scope, when it asks. */
+const reportTurnedMarks = (turned: readonly AiComputeMark[]): Effect.Effect<void> =>
+  Effect.flatMap(AiComputeMarkTurns, (turns) =>
+    turns === undefined || turned.length === 0
+      ? Effect.void
+      : Ref.update(turns, (held) => [...held, ...turned])
+  )
+
 /**
  * `withPromiseTransaction` for a repository write whose body is a Promise: the
  * deliveries the rows it committed owe — `changesOf` names them, the same rows
@@ -145,19 +165,28 @@ export const tryTransactionWithOutbox = <T, E>(input: {
   Effect.gen(function* () {
     const scope = yield* WebhookOutboxScope
     const evidence = yield* SignatureEvidenceScope
+    const requester = yield* RefinementRequester
+    const secrets = yield* TriggerSecrets
+    const marks = yield* AiComputeMarkScope
+    const { answered } = yield* WriteContext
     const { client, dialect } = input.database
-    const { result, recorded } = yield* withPromiseTransaction(
+    const { result, recorded, turned } = yield* withPromiseTransaction(
       client,
       async (tx) => {
+        await stampRefinementRequester(tx, dialect.kind, requester)
+        await stampTriggerSecrets(tx, dialect.kind, secrets)
         const written = await input.transaction(tx)
         const changes = input.changesOf(written)
+        const turnedMarks = await recordAiComputeMarks(tx, dialect, marks(changes))
         await recordPendingSignatureEvidence(tx, dialect, evidence, changes)
         const deliveryIds = await recordCommittedDeliveries(tx, dialect, scope, changes)
-        return { result: written, recorded: { changes, deliveryIds } }
+        stopCommitOnceAnswered(answered)
+        return { result: written, recorded: { changes, deliveryIds }, turned: turnedMarks }
       },
       input.catch
     )
     yield* Effect.try({ try: () => scope.recorded(recorded), catch: input.catch })
+    yield* reportTurnedMarks(turned)
     return result
   })
 
@@ -177,12 +206,27 @@ export const withOutboxTransaction =
     Effect.gen(function* () {
       const scope = yield* WebhookOutboxScope
       const evidence = yield* SignatureEvidenceScope
-      const { result, recorded } = yield* withTransaction(
+      const requester = yield* RefinementRequester
+      const secrets = yield* TriggerSecrets
+      const marks = yield* AiComputeMarkScope
+      const { result, recorded, turned } = yield* withTransaction(
         database.client,
         (tx) =>
           Effect.gen(function* () {
+            yield* Effect.tryPromise({
+              try: () => stampRefinementRequester(tx, database.dialect.kind, requester),
+              catch: (cause) => new DatabaseError('Failed to name the requester of a write', cause),
+            })
+            yield* Effect.tryPromise({
+              try: () => stampTriggerSecrets(tx, database.dialect.kind, secrets),
+              catch: () => new DatabaseError('Failed to hand a write its trigger secrets'),
+            })
             const written = yield* body(tx)
             const changes = changesOf(written)
+            const turned = yield* Effect.tryPromise({
+              try: () => recordAiComputeMarks(tx, database.dialect, marks(changes)),
+              catch: (cause) => new DatabaseError('Failed to mark the AI fields of a write', cause),
+            })
             // The batch roads write no signature today; one that ever does keeps its evidence here.
             yield* Effect.tryPromise({
               try: () => recordPendingSignatureEvidence(tx, database.dialect, evidence, changes),
@@ -194,11 +238,13 @@ export const withOutboxTransaction =
               catch: (cause) =>
                 new DatabaseError('Failed to record the webhook deliveries of a write', cause),
             })
-            return { result: written, recorded: { changes, deliveryIds } }
+            yield* stopOnceAnswered
+            return { result: written, recorded: { changes, deliveryIds }, turned }
           }),
         onTransactionFailure
       )
       scope.recorded(recorded)
+      yield* reportTurnedMarks(turned)
       return result
     })
 
@@ -224,7 +270,7 @@ const toOutboxRow = (row: Readonly<Record<string, unknown>>): OutboxRow => ({
  * fresh delivery is due at once (`next_attempt_at` is its write's instant); a
  * parked one only once its backoff ran out.
  */
-const claimable = (dialect: Dialect, now: number): SQL =>
+export const claimable = (dialect: Dialect, now: number): SQL =>
   sql`status = 'pending' AND next_attempt_at <= ${instant(dialect, now)}
       AND (locked_until IS NULL OR locked_until < ${instant(dialect, now)})`
 
@@ -235,7 +281,7 @@ export interface OutboxCandidate {
   readonly webhookName: string
 }
 
-const toCandidate = (row: Readonly<Record<string, unknown>>): OutboxCandidate => ({
+export const toCandidate = (row: Readonly<Record<string, unknown>>): OutboxCandidate => ({
   id: String(row['id']),
   tableName: String(row['table_name']),
   webhookName: String(row['webhook_name']),
@@ -260,35 +306,6 @@ export const listClaimableDeliveries = async (
     client,
     sql`SELECT id, table_name, webhook_name FROM ${outbox(dialect)}
          WHERE id IN (${idList}) AND ${claimable(dialect, Date.now())}`
-  )
-  return rows.map(toCandidate)
-}
-
-/**
- * Up to `limit` deliveries that are due, at most `perWebhook` of any one
- * webhook. Each webhook's oldest come first, taken in turns (every webhook's
- * oldest, then every webhook's second, and so on), so one webhook's backlog
- * never fills the batch ahead of another's due delivery. Nothing is claimed here.
- */
-export const listDueDeliveries = async (
-  { client, dialect }: DatabaseService,
-  limit: number,
-  perWebhook: number
-): Promise<readonly OutboxCandidate[]> => {
-  const rows = await executeRawOn(
-    dialect.kind,
-    client,
-    sql`SELECT id, table_name, webhook_name FROM (
-          SELECT id, table_name, webhook_name, next_attempt_at,
-                 ROW_NUMBER() OVER (
-                   PARTITION BY table_name, webhook_name ORDER BY next_attempt_at, id
-                 ) AS webhook_rank
-            FROM ${outbox(dialect)}
-           WHERE ${claimable(dialect, Date.now())}
-        ) due
-         WHERE webhook_rank <= ${perWebhook}
-         ORDER BY webhook_rank, next_attempt_at
-         LIMIT ${limit}`
   )
   return rows.map(toCandidate)
 }

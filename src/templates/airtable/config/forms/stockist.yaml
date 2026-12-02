@@ -1,0 +1,93 @@
+# The public "Stock our bread" form, the app's one page for people outside the
+# team. It answers at /forms/stockist and needs no account; each submission
+# becomes a New record in the inquiries table, and an automation
+# (config/automations/call-back-inquiry.yaml) puts a call-back on the task list.
+#
+# Nobody is emailed on submission: the address is typed by whoever fills the
+# form and nothing proves it is theirs, so a reply comes from a person once the
+# inquiry has been read. The honeypot silently drops naive bots.
+#
+# A link can fill the first answers in: /forms/stockist?business=Le%20Fournil&city=Annecy
+# opens the form with both typed, handy in an email to a shop you already met.
+# Who supplies the bread today is asked only of a business that already sells
+# some. Once sent, the visitor lands on the bakery's own thank-you page.
+id: 1
+name: stockist
+title: Stock our bread
+description: Tell Fernhill & Co about your business and we will call you back within two working days.
+access:
+  require: all
+submitTo:
+  table: inquiries
+# A visitor who made a mistake fixes it herself: the thank-you message shows a
+# private link that reopens the form with her answers, for seven days, and
+# saving it updates the same inquiry rather than sending a second one.
+editAfterSubmit:
+  window: 7d
+prefill:
+  business: $query.business
+  city: $query.city
+# A picture of the bakery's loaves across the top (public/stockist-cover.avif),
+# and no vendor badge (`badge: false` in app.yaml): a customer reads this page
+# under the bakery's name only. Add `logo: { src, alt }` here once you have a
+# mark of your own in public/.
+display:
+  submitLabel: Send
+  coverImage: { src: /stockist-cover.avif, alt: Three Fernhill loaves on a bakery counter }
+# The form takes answers until the end of 2027 or until 500 shops have asked,
+# whichever comes first; after that it shows the page below instead.
+availability:
+  closesAt: '2027-12-31T23:59:59Z'
+  maxSubmissions: 500
+  closedPage:
+    title: We are not taking new stockists for now
+    message: Our ovens are full. Write to hello@fernhill.example and we will tell you when we open the list again.
+fields:
+  - kind: table-field
+    column: business
+    label: Business name
+    required: true
+  - kind: table-field
+    column: city
+    label: City
+  - kind: table-field
+    column: name
+    label: Your name
+    autocomplete: name
+    required: true
+  - kind: table-field
+    column: email
+    label: Email
+    required: true
+  - kind: table-field
+    column: sells_bread
+    label: We already sell bread
+  - kind: table-field
+    column: supplier
+    label: Who supplies your bread today?
+    visibleWhen: { field: sells_bread, operator: eq, value: true }
+  - kind: table-field
+    column: message
+    label: What would you like to stock?
+    helpText: The breads and pastries you have in mind, and roughly how much each week.
+  - kind: table-field
+    column: needs_delivery
+    label: We need deliveries
+  # The Delivery part, its heading and its two questions, appears only for a
+  # shop that ticks We need deliveries; for any other shop it is not asked and
+  # nothing from it is stored.
+  - kind: section
+    heading: Delivery
+    visibleWhen: { field: needs_delivery, operator: eq, value: true }
+  - kind: table-field
+    column: delivery_address
+    label: Delivery address
+    visibleWhen: { field: needs_delivery, operator: eq, value: true }
+  - kind: table-field
+    column: delivery_days
+    label: Delivery days
+    visibleWhen: { field: needs_delivery, operator: eq, value: true }
+    helpText: The mornings that suit you, such as Tuesday and Friday.
+onSuccess:
+  type: redirect
+  url: /thanks

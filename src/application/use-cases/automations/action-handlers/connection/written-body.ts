@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { assembleMultipartRelated } from '@/domain/models/app/connections/operation-body-service'
 import { WrittenBodyFileError, readOperationFile } from './file-read'
 import { buildOperationRequest, encodeBody, withEncodedBody } from './request'
+import type { StarterFileGate, StarterGateRequirements } from '../starter-file-gate'
 import type {
   BodyField,
   FieldBodyPlan,
@@ -16,7 +17,6 @@ import type {
   WrittenBodyPiece,
   WrittenBodyPlan,
 } from './request'
-import type { StarterFileGate, StarterGateRequirements } from '../starter-file-gate'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 
 /** What reading a call's files needs: the starter's file gate, and the egress a URL is fetched through. */

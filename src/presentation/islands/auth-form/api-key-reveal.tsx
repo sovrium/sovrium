@@ -13,7 +13,10 @@
  */
 
 import { useState, type ReactElement } from 'react'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 
 const BUTTON_CLASSES = `${computeButtonDefaultClasses()} w-full`
@@ -49,6 +52,7 @@ export function KeyReveal({
       </label>
       {/* `data-dialog-cancel`: in a dialog, Done also closes it. */}
       <button
+        {...buttonSlotAttributes()}
         type="button"
         data-component-type="button"
         data-dialog-cancel=""

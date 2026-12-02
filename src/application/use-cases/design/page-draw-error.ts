@@ -34,3 +34,22 @@ export const pageDrawReasonOf = ({
     typeof cause === 'object' && cause !== null && 'reason' in cause ? cause.reason : undefined
   return typeof reason === 'string' ? reason : undefined
 }
+
+/**
+ * Whether a page draw error is the renderer answering no page at all at the
+ * address it was drawn at (a page bound to the reader's own row, drawn as an
+ * account that has none): the one refusal a page the export selected by itself
+ * is skipped for. A render that failed, or an answer that is not a document,
+ * still stops the export.
+ */
+export const isUnansweredPageError = (error: Pick<DesignSystemPageDrawError, 'cause'>): boolean => {
+  const { cause } = error
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    !('answer' in cause) &&
+    'path' in cause &&
+    typeof cause.path === 'string' &&
+    pageDrawReasonOf(error) !== undefined
+  )
+}

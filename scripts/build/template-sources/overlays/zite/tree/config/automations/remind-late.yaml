@@ -1,0 +1,35 @@
+# The "Remind late returns" button, for an admin only: a press marks every
+# loan that is out past its due date as reminded, and the run log says how
+# many. A member who presses it, or calls its trigger, is refused. Try it
+# without touching the records with
+# `sovrium automations test remind-late app.yaml --as <admin email>`.
+name: remind-late
+label: Remind late returns
+description: Mark every loan out past its due date as reminded.
+enabled: true
+trigger:
+  type: manual
+  label: Remind late returns
+  requiredRole: admin
+actions:
+  - name: chase
+    type: code
+    operator: runTypescript
+    props:
+      code: |
+        async function execute(context) {
+          const today = new Date().toISOString().slice(0, 10)
+          const done = await context.actions.record.update({
+            table: 'loans',
+            filter: {
+              logic: 'and',
+              conditions: [
+                { field: 'status', operator: 'equals', value: 'Out' },
+                { field: 'due_back', operator: 'lessThan', value: today },
+              ],
+            },
+            data: { reminded: true },
+          })
+          context.log.info(`Marked ${done.updated} late loans as reminded`)
+          return { reminded: done.updated }
+        }

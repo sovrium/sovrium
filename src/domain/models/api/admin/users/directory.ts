@@ -49,6 +49,7 @@ import { coercedNumber } from '@/domain/kernel/config-parsing/coerce'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { withDefault } from '../../schema-defaults'
 import { appliedQuerySchema, searchTermSchema } from '../../search-term'
+import { sortKeysSchema } from '../../sort-keys'
 
 // ─── Directory Query ─────────────────────────────────────────────────────────
 
@@ -66,10 +67,13 @@ export const DEFAULT_DIRECTORY_PAGE_SIZE = 25
  * A closed set rather than a pass-through. Accepting any key and quietly
  * ignoring the ones that cannot be served answers 200 with rows in whatever
  * order the scan yielded, under a header painting a sort arrow — and the
- * operator believes the arrow. An unsupported key is a 400.
+ * operator believes the arrow. An unsupported key is a 400. The same list is
+ * the answer's `sortKeys`, so a grid offers a sort on exactly these columns.
  */
+export const ADMIN_DIRECTORY_SORT_FIELDS = ['id', 'email', 'name', 'role', 'banned'] as const
+
 export const adminDirectorySortFieldSchema = optionalField(
-  Schema.Literals(['id', 'email', 'name', 'role', 'banned']).annotate({
+  Schema.Literals(ADMIN_DIRECTORY_SORT_FIELDS).annotate({
     description:
       'Column to order by. Omit for the storage order. Accepts the combined `field:direction` spelling a column header emits, which the route splits before validation.',
   })
@@ -205,10 +209,12 @@ export const adminDirectoryUserSchema = Schema.Struct({
     description:
       'Subject identifier of the account (`auth.user.id`). The id the row actions (set-role / ban-user / unban-user) target.',
   }).pipe(Schema.check(Schema.isMinLength(1))),
-  email: Schema.String.annotate({
-    description:
-      'Account e-mail address (`auth.user.email`). The directory’s primary column and one of the two `?q=` search keys.',
-  }).pipe(Schema.check(Schema.isMinLength(1))),
+  email: Schema.NullOr(
+    Schema.String.annotate({
+      description:
+        'Account e-mail address (`auth.user.email`). The directory’s primary column and one of the two `?q=` search keys. Null for an account without an address (a guest account, or one made by a texted code), which a search finds by its name only.',
+    }).pipe(Schema.check(Schema.isMinLength(1)))
+  ),
   name: Schema.String.annotate({
     description:
       'Account display name (`auth.user.name`). The other `?q=` search key. The column is nullable in storage; a null/absent name is coalesced to the empty string, so this is always a string (possibly empty) rather than sometimes missing: an absent key would make "this account has no name" indistinguishable from "this build does not send names".',
@@ -323,6 +329,7 @@ export const adminUsersDirectoryResponseSchema = Schema.Struct({
       'How many accounts MATCH across every page, narrowed by `?q=`, unaffected by `page`/`limit`. The pager renders its "1-25 of N" range and decides whether a next page exists from this number, so a page that omitted it could only report the rows in front of it.',
   }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
   appliedQuery: appliedQuerySchema,
+  sortKeys: sortKeysSchema,
 }).annotate({
   strictKeys: true,
   title: 'sovrium:strict-keys',

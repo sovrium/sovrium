@@ -24,9 +24,10 @@ import type {
   RenderRssFeed,
 } from '@/application/ports/services/page-renderer'
 import type { DatabaseStartupReport } from '@/application/ports/services/server-factory'
+import type { CarriedServerState } from '@/application/ports/services/server-instance'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
-
+import type { ServerListener } from '@/infrastructure/process/developer-server'
 /**
  * Server configuration options
  */
@@ -34,6 +35,12 @@ export interface ServerConfig {
   readonly app: App
   readonly port?: number
   readonly hostname?: string
+  /**
+   * The listener this server binds, as its boot resolved it: set by the boot
+   * before the app is built, read by what must judge this server and no other
+   * (wallet sign-in without `BASE_URL`).
+   */
+  readonly listener?: ServerListener
   readonly publicDir?: string
   readonly silent?: boolean
   /**
@@ -44,6 +51,10 @@ export interface ServerConfig {
    * such. That is the whole reason this is a separate flag from `silent`.
    */
   readonly reload?: boolean
+  /** Hand the banner back on the instance instead of printing it. See `StartOptions.deferBanner`. */
+  readonly deferBanner?: boolean
+  /** The state of the server a `--watch` restart replaces. See `StartOptions.carriedState`. */
+  readonly carriedState?: CarriedServerState
   /**
    * The receipt of a database startup this process already ran — its banner
    * rows are reused and the chain behind them is not repeated. See

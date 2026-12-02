@@ -11,9 +11,19 @@
  */
 
 import { Effect } from 'effect'
+import { IdentityStamp } from '@/application/ports/services/identity-stamp'
+import { findUserAddressStanding } from '@/application/use-cases/auth/find-user-email'
+import { sessionStandsUnderLimits } from '@/application/use-cases/auth/session-standing'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import { buildEffectiveRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
+import {
+  accountStandsInAllowedDomains,
+  restrictsEmailDomains,
+} from '@/domain/models/app/auth/allowed-email-domains-service'
+import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
+import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import {
   buildReadAccessPlan,
   CANONICAL_READ_POLICY,
@@ -27,9 +37,11 @@ import {
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { logError } from '@/infrastructure/logging'
-import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { runDomainPromise, type DomainServices } from '@/infrastructure/logging/request-effect'
+import { resolvesApiKeySession } from '@/presentation/api/middleware/request-credential'
 import { guardForTable, type GuardCaller, type RowLevelGuardContext } from './row-level-guard'
 import { rowStreamColumnsOf, type RowStreamColumns } from './subscription-payload'
+import type { StampSource } from './ordered-delivery'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { RowReadAdmission } from '@/domain/models/app/tables/row-read-admission-service'
@@ -116,33 +128,43 @@ export interface SubscriptionGrant {
  * periodic re-check both resolve through here, so a connection is never judged
  * by a second path that could drift from the first.
  */
-const resolveSubscriptionGrant = async (
-  c: Context,
+export const subscriptionGrantOf = (
   session: Readonly<UserSession>,
   caller: GuardCaller,
   { table, app }: { readonly table: Table; readonly app: App }
-): Promise<SubscriptionGrant> => {
-  const guard = await runDomainPromise(c, guardForTable(session, caller, table, app))
-  const effectiveRoles =
-    guard?.effectiveRoles ?? buildEffectiveRoles(caller.userRole, caller.userGroups)
-  const admitted = resolveReadPlan(table, { userRole: caller.userRole, effectiveRoles }, app, guard)
-  const reader = { role: caller.userRole, groups: caller.userGroups }
-  const { admission: rows, grants } = await runDomainPromise(
-    c,
-    readerRowsOf(app, table.name, { ...reader, session })
-  )
-  const columns = rowStreamColumnsOf(app, table, reader, grants)
-  // The handshake reports the columns her own role reads over the stream.
-  const plan = { ...admitted, columnWhitelist: columns.own }
-  const fingerprint = grantFingerprint({
-    allowed: plan.allowed,
-    columns: columns.own,
-    rows,
-    grants,
-    rowContext: guard?.current,
-  })
-  return { guard, plan, columns, rows, fingerprint }
-}
+): Effect.Effect<SubscriptionGrant, never, DomainServices> =>
+  Effect.gen(function* () {
+    const guard = yield* guardForTable(session, caller, table, app)
+    const effectiveRoles =
+      guard?.effectiveRoles ?? buildEffectiveRoles(caller.userRole, caller.userGroups)
+    const admitted = resolveReadPlan(
+      table,
+      { userRole: caller.userRole, effectiveRoles },
+      app,
+      guard
+    )
+    const reader = { role: caller.userRole, groups: caller.userGroups }
+    const { admission: rows, grants } = yield* readerRowsOf(app, table.name, { ...reader, session })
+    const columns = rowStreamColumnsOf(app, table, reader, grants)
+    // The handshake reports the columns her own role reads over the stream.
+    const plan = { ...admitted, columnWhitelist: columns.own }
+    const fingerprint = grantFingerprint({
+      allowed: plan.allowed,
+      columns: columns.own,
+      rows,
+      grants,
+      rowContext: guard?.current,
+    })
+    return { guard, plan, columns, rows, fingerprint }
+  }).pipe(Effect.withSpan('tables.subscription-grant-of'))
+
+/** {@link subscriptionGrantOf} on the services of the request `c`. */
+const resolveSubscriptionGrant = (
+  c: Context,
+  session: Readonly<UserSession>,
+  caller: GuardCaller,
+  target: { readonly table: Table; readonly app: App }
+): Promise<SubscriptionGrant> => runDomainPromise(c, subscriptionGrantOf(session, caller, target))
 
 /**
  * The grant at the handshake, or `undefined` when it could not be read.
@@ -172,11 +194,13 @@ export const resolveHandshakeGrant = (
 /**
  * The caller's account role and groups, as the table middleware resolves them
  * for a request — on the services of the request that opened the connection.
+ * The stored role is judged against the app's role vocabulary, as the records
+ * API judges it: a name the app no longer declares grants nothing.
  */
-const resolveCaller = (c: Context, userId: string): Promise<GuardCaller> =>
+export const resolveCaller = (c: Context, userId: string, app: App): Promise<GuardCaller> =>
   runDomainPromise(
     c,
-    Effect.all({ userRole: getUserRole(userId), userGroups: getUserGroups(userId) })
+    Effect.all({ userRole: getUserRole(userId, app), userGroups: getUserGroups(userId) })
   )
 
 /**
@@ -197,10 +221,93 @@ export const recheckGrant =
   async (sweep: RecheckSweep): Promise<boolean> => {
     const { c, session, table, app, fingerprint } = input
     const caller = await sweep.memo(`caller:${session.userId}`, () =>
-      resolveCaller(c, session.userId)
+      resolveCaller(c, session.userId, app)
     )
     const grant = await sweep.memo(`grant:${session.userId}:${table.name}`, () =>
       resolveSubscriptionGrant(c, session, caller, { table, app })
     )
     return grant.fingerprint === fingerprint
   }
+
+/**
+ * Whether the subscriber's account still stands under `allowedEmailDomains`,
+ * read fresh: an open connection is judged at each change it would carry, so
+ * once its address has left the listed domains, by whatever road, or when it
+ * was never proved, it carries nothing more. `undefined` on an app that lists no domain (nothing to judge).
+ */
+const addressStandingOf = (
+  c: Context,
+  session: Readonly<UserSession>,
+  app: App
+): (() => Promise<boolean>) | undefined =>
+  restrictsEmailDomains(app.auth)
+    ? () =>
+        runDomainPromise(c, findUserAddressStanding(session.userId)).then(
+          (account) => accountStandsInAllowedDomains(app.auth, account),
+          // A standing that cannot be read is not one: the connection closes.
+          () => false
+        )
+    : undefined
+
+/**
+ * Whether the connection's session still stands under `auth.sessions`, read
+ * fresh at each change it would carry: its traffic is not a use, so a session
+ * left idle past its timeout, opened past its absolute timeout, or replaced by
+ * a newer sign-in carries nothing more. `undefined` without limits, for a
+ * connection opened with an API key, which the limits do not bound: it lives
+ * while its key is accepted (the re-check sweep judges that), and for a
+ * signed-out visitor reading a public table, who holds no session at all: the
+ * limits end sessions, and there is none to end, so the visitor keeps the
+ * stream as she keeps the page.
+ */
+const sessionStandingOf = (
+  c: Context,
+  session: Readonly<UserSession>,
+  app: App
+): (() => Promise<boolean>) | undefined => {
+  // Read with the environment: a session whose identity provider is no longer on has ended.
+  // `app` is the one the connection subscribed with, captured for its lifetime: a provider
+  // renamed, removed or turned off is a change of `auth` or `env`, both in `RESTART_KEYS`
+  // (`classify-config-change.ts`), so it restarts the server and drops every socket before
+  // a stale `app` could keep a session standing. The census in
+  // `classify-config-change.test.ts` fails if either key leaves that list.
+  const limits = sessionLimitsOf(app.auth, buildEnvLookup(app.env, process.env))
+  return limits === undefined || isGuestSession(session.userId) || resolvesApiKeySession(c)
+    ? undefined
+    : () =>
+        runDomainPromise(c, sessionStandsUnderLimits(session.id, limits)).then(
+          (stands) => stands,
+          // A session that cannot be judged does not stand: the connection closes.
+          () => false
+        )
+}
+
+/**
+ * The connection's standing, read at each change it would carry: its account
+ * under `allowedEmailDomains`, and its session under `auth.sessions`.
+ * `undefined` when the app sets neither (nothing to judge).
+ */
+export const accountStandingOf = (
+  c: Context,
+  session: Readonly<UserSession>,
+  app: App
+): (() => Promise<boolean>) | undefined => {
+  const checks = [addressStandingOf(c, session, app), sessionStandingOf(c, session, app)].filter(
+    (check): check is () => Promise<boolean> => check !== undefined
+  )
+  if (checks.length === 0) return undefined
+  return async () => (await Promise.all(checks.map((check) => check()))).every(Boolean)
+}
+
+/**
+ * The newest identity stamp this server has read, as a live connection
+ * compares it before judging its reader again (`ordered-delivery.ts`), or
+ * `undefined` when the stamp vouches for nothing on this app: one that limits
+ * its sessions (judged where the auth library reads each one, and partly by
+ * time, which moves no stamp), or a server running without the stamp.
+ */
+export const stampSourceOf = async (c: Context): Promise<StampSource | undefined> =>
+  runDomainPromise(
+    c,
+    Effect.map(IdentityStamp, (stamp) => (stamp.remembers ? stamp.newestStamp : undefined))
+  ).catch(() => undefined)

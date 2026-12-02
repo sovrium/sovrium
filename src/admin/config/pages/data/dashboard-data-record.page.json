@@ -1,0 +1,146 @@
+{
+  "id": "dashboard-data-record",
+  "name": "dashboard-data-record",
+  "path": "/records/:table/:id",
+  "meta": {
+    "title": "$t:admin.meta.record"
+  },
+  "requires": ["tables"],
+  "dataSource": {
+    "table": "$param.table",
+    "mode": "single",
+    "param": "id"
+  },
+  "components": [
+    {
+      "component": "console-shell",
+      "key": "container-1",
+      "vars": {
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6"
+      },
+      "slots": {
+        "trail": [
+          {
+            "type": "breadcrumb",
+            "separator": "›",
+            "props": {
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "data-testid": "breadcrumb"
+            },
+            "derive": "path",
+            "home": {
+              "label": "$app.label"
+            },
+            "labels": {
+              "records": "$t:admin.crumb.records"
+            },
+            "currentLabel": "$record._title"
+          },
+          {
+            "component": "console-header-end",
+            "key": "chrome-end"
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "link",
+          "key": "record-back-link",
+          "props": {
+            "href": "/records/$param.table",
+            "className": "inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4",
+            "data-testid": "record-back-link"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "props": {
+                "name": "arrow-left",
+                "size": 20,
+                "aria-hidden": "true"
+              }
+            },
+            {
+              "type": "text",
+              "element": "span",
+              "content": "$t:admin.records.backTo"
+            },
+            {
+              "type": "text",
+              "element": "span",
+              "content": " "
+            },
+            {
+              "type": "text",
+              "element": "span",
+              "content": "$param.table"
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "element": "header",
+          "key": "record-header",
+          "props": {
+            "className": "flex flex-wrap items-start justify-between gap-3"
+          },
+          "children": [
+            {
+              "type": "container",
+              "element": "div",
+              "props": {
+                "className": "flex min-w-0 flex-col gap-1"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "element": "h1",
+                  "props": {
+                    "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight break-words"
+                  },
+                  "content": "$record._title"
+                },
+                {
+                  "type": "text",
+                  "element": "p",
+                  "props": {
+                    "className": "text-muted-foreground max-w-3xl text-sm"
+                  },
+                  "content": "$t:admin.records.pageBlurb"
+                }
+              ]
+            },
+            {
+              "type": "dropdown-menu",
+              "triggerLabel": "$t:admin.common.more",
+              "props": {
+                "data-testid": "record-more"
+              },
+              "menuItems": [
+                {
+                  "label": "$t:admin.records.openInSheet",
+                  "action": {
+                    "type": "navigate",
+                    "path": "/records/$param.table?record=$record.id&drawer=record-detail-drawer"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "description-list",
+          "key": "record-fields",
+          "props": {
+            "className": "[&_dd]:break-words"
+          },
+          "items": [
+            {
+              "fieldsFrom": "table"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

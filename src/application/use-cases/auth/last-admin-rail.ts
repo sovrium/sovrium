@@ -164,6 +164,17 @@ export const banUnderLastAdminRail = (
       )
       if (refusal !== undefined) return { _tag: 'Refused', message: refusal } as const
     }
+    // The ban stands: the account is signed out everywhere, as an administrator's
+    // ban does. Only now, so a refused ban ends nothing.
+    yield* repo.endUserSessions(userId).pipe(
+      Effect.tapCause((cause) =>
+        Effect.sync(() => {
+          logError('[auth] a ban stood but its sessions could not be ended', cause)
+        })
+      ),
+      // effect-swallow: logged above; the ban stands and refuses every new sign-in and API key, so the step reports the ban it made.
+      Effect.ignore
+    )
     return { _tag: 'Written', previous: undefined } as const
   }).pipe(Effect.withSpan('auth.ban-under-last-admin-rail'))
 

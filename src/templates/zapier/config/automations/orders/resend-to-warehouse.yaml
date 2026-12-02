@@ -1,0 +1,59 @@
+# Send one order to the warehouse again, from the Resend to warehouse button
+# on the order. The button is a field of the Orders table; pressing it starts
+# this workflow with that order, and the person sees how the run ended.
+#
+# A manual trigger is what lets a person start a workflow; `requiredRole:
+# member` lets the whole team press the button, not only an admin.
+name: resend-to-warehouse
+label: Resend an order to the warehouse
+description: Send one order to the warehouse again, from the button on the order.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+# An AI client connected over MCP (MCP_ENABLED=true) may press it too, as the
+# person whose key it uses: "send BC-1044 to the warehouse again".
+aiAccess:
+  description: Send one order to the warehouse again. Use it when someone says the warehouse did not get an order. Takes the order's record id.
+actions:
+  # Until the warehouse is set up, the press says so, by name, instead of
+  # failing on a missing address.
+  - name: warehouseSetUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: not-set-up
+          condition:
+            conditions:
+              - field: $env.WAREHOUSE_WEBHOOK_URL
+                operator: isEmpty
+          actions:
+            - name: sayNotSetUp
+              type: flow
+              operator: stop
+              props:
+                status: error
+                message: 'The warehouse is not set up yet: an admin sets WAREHOUSE_WEBHOOK_URL and WAREHOUSE_API_KEY.'
+        - name: set-up
+          actions: []
+  # A button run is handed the order's id, not the order: read it first.
+  - name: readOrder
+    type: record
+    operator: read
+    props:
+      table: orders
+      id: '{{trigger.input.recordId}}'
+  - name: sendToWarehouse
+    type: http
+    operator: request
+    props:
+      method: POST
+      url: $env.WAREHOUSE_WEBHOOK_URL
+      connection: warehouse
+      body:
+        ref: '{{readOrder.record.order_ref}}'
+        items: '{{readOrder.record.items}}'
+        email: '{{readOrder.record.customer_email}}'
+        resent: true

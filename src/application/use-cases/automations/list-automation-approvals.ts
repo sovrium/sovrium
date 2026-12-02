@@ -35,13 +35,15 @@ import type { App } from '@/domain/models/app'
 /**
  * Load who a signed-in user is, for the approver rule: their account id — an
  * address names the account a request pinned it to, never whoever holds the
- * address now — and their global role (`member` when the account carries none).
+ * address now — and their global role, judged against the app's declared roles (a role the app
+ * does not declare, or none at all, grants nothing).
  */
 export const loadApprovalCaller = (
-  userId: string
+  userId: string,
+  app: App
 ): Effect.Effect<ApprovalCaller, AuthDatabaseError, AuthRepository> =>
   Effect.gen(function* () {
-    const role = yield* getUserRole(userId)
+    const role = yield* getUserRole(userId, app)
     return { userId, role }
   }).pipe(Effect.withSpan('automations.load-approval-caller'))
 

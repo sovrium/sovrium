@@ -65,6 +65,8 @@ const COMPUTED_TYPES: ReadonlySet<string> = new Set([
   'count',
   'autonumber',
   'button',
+  // Written only by batches of operations, through the spreadsheet component.
+  'sheet',
   'created-at',
   'created-by',
   'updated-at',

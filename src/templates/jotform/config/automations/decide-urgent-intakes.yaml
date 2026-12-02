@@ -1,0 +1,101 @@
+# An urgent intake (a pain of 8 or more, or a visit after surgery) is not
+# left in the queue: both practitioners are asked to approve it, by email
+# with Approve and Reject links and in the app, within 48 hours, reminded
+# once a day, twice at most. It is approved once they all approve, declined
+# at the first rejection. Past 48 hours with no decision, nothing changes on
+# the intake and the practice manager is told, so a person decides.
+name: decide-urgent-intakes
+label: 'Urgent intake: ask the practitioners to decide'
+description: Ask every practitioner to approve an urgent intake within 48 hours; approve it once they all do.
+enabled: true
+trigger:
+  type: record
+  table: patient_intake_responses
+  events:
+    - create
+actions:
+  - name: intake
+    type: record
+    operator: read
+    props:
+      table: patient_intake_responses
+      id: '{{trigger.data.record.id}}'
+  - name: onlyUrgent
+    type: filter
+    operator: continue
+    props:
+      condition:
+        logic: or
+        conditions:
+          - field: '{{steps.intake.record.pain_level}}'
+            operator: greaterThanOrEqual
+            value: 8
+          - field: '{{trigger.data.record.reason}}'
+            operator: equals
+            value: Post-surgery rehab
+      onFalse: stop
+  - name: decide
+    type: approval
+    operator: request
+    props:
+      approvers: [member]
+      require: all
+      message: 'Urgent intake from {{trigger.data.record.full_name}} ({{trigger.data.record.reason}}). Approve to book the first visit.'
+      decideByEmail: true
+      timeout: 48h
+      onTimeout: reject
+      onReject: continue
+      reminders: { every: 24h, max: 2 }
+  - name: byDecision
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: timedOut
+          condition:
+            conditions:
+              - field: '{{decide.result.resolvedBy}}'
+                operator: equals
+                value: timeout
+          actions:
+            - name: tellTheManagerNoDecision
+              type: email
+              operator: send
+              props:
+                from: 'Brightwell Clinic <intake@brightwell.example>'
+                to: manager@brightwell.example
+                subject: 'No decision yet: {{trigger.data.record.full_name}}'
+                body: |
+                  <p>The urgent intake from {{trigger.data.record.full_name}} waited 48 hours with
+                  no decision. It is still in the review queue.</p>
+                  <p><a href="$env.BASE_URL/review">Open the review queue</a></p>
+        - name: approved
+          condition:
+            conditions:
+              - field: '{{decide.result.decision}}'
+                operator: equals
+                value: approved
+          actions:
+            - name: approveTheIntake
+              type: record
+              operator: update
+              props:
+                table: patient_intake_responses
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  status: Approved
+        - name: rejected
+          actions:
+            - name: declineTheIntake
+              type: record
+              operator: update
+              props:
+                table: patient_intake_responses
+                filter:
+                  conditions:
+                    - { field: id, operator: equals, value: '{{trigger.data.record.id}}' }
+                data:
+                  status: Declined

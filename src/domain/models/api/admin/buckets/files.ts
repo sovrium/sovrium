@@ -50,6 +50,7 @@ import {
 } from '../../cursor-pagination'
 import { withDefault } from '../../schema-defaults'
 import { appliedQuerySchema, searchTermSchema } from '../../search-term'
+import { sortKeysSchema } from '../../sort-keys'
 
 /**
  * Sort key for the file browser — one per COLUMN the browser renders.
@@ -72,9 +73,12 @@ import { appliedQuerySchema, searchTermSchema } from '../../search-term'
  * The server seeks the next cursor page deterministically by the
  * `(<sortKey>, id)` tuple — `id` (the unique `file_storage_metadata.id`) is
  * the tie-breaker, so two files with the same `createdAt`, `size` or folded name
- * never collapse into one cursor position.
+ * never collapse into one cursor position. The same list is the answer's
+ * `sortKeys`, so a grid offers a sort on exactly these columns.
  */
-export const bucketFilesSortSchema = Schema.Literals(['filename', 'mimeType', 'size', 'createdAt'])
+export const BUCKET_FILES_SORT_FIELDS = ['filename', 'mimeType', 'size', 'createdAt'] as const
+
+export const bucketFilesSortSchema = Schema.Literals(BUCKET_FILES_SORT_FIELDS)
   .annotate({
     description:
       'File-browser sort key, one per rendered column: `filename`, `mimeType`, `size`, `createdAt`. Default `createdAt` (newest-first). The legacy spelling `date` is accepted as an alias of `createdAt`. The two string keys order case-insensitively, identically on both engines. Combined with `order`, drives the deterministic `(<sortKey>, id)` cursor seek.',
@@ -274,6 +278,7 @@ export const bucketFilesResponseSchema = Schema.Struct({
       "Sum of all stored file sizes (bytes) in this bucket across every page, NOT just the current page, and NOT narrowed by `type` or `q`. Lets the file browser render its quota bar without a second query to `/api/admin/buckets`. Invariant across pagination AND across filtering: the quota bar answers 'how full is this bucket', which a search does not change. Mirrors the bucket's `_admin.metadata.totalBytes` from the list endpoint.",
   }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
   appliedQuery: appliedQuerySchema,
+  sortKeys: sortKeysSchema,
 }).annotate({ identifier: 'BucketFilesResponse' })
 
 /**

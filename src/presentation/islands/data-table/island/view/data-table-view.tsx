@@ -6,6 +6,7 @@
  */
 
 import { computeTableFillShellClasses } from '@/presentation/design/table-default-classes'
+import { ReadingCue } from '../../../parts/reading-cue'
 import { InlineExpandProvider } from '../../inline-expand/inline-expand-state'
 import { ArmedConfirmProvider } from '../../row-actions/armed-confirm-provider'
 import { drawsCompactFill } from '../fill-empty'
@@ -74,6 +75,7 @@ export function DataTableView(props: DataTableViewProps) {
           data-connection-status={props.connectionStatus}
           data-fill-empty={compact ? 'true' : undefined}
         >
+          <ReadingCue reading={props.reading === true} />
           <StatusBanners {...regions.banners} />
           <TableSurface {...regions.surface} />
           <ResultCountAnnouncer

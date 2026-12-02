@@ -27,7 +27,6 @@ export interface CollectOutboundClickInput {
   readonly userAgent: string
   /** IANA zone whose calendar day rotates the visitor identifier (the operator timezone). */
   readonly timeZone: string
-  readonly sessionTimeoutMinutes?: number
   /** `audience-only` stores the destination and the page without their query strings. */
   readonly profile: AnalyticsProfile
 }
@@ -59,7 +58,6 @@ export const collectOutboundClick = (
       address: input.ip,
       userAgent: input.userAgent,
       timeZone: input.timeZone,
-      sessionTimeoutMinutes: input.sessionTimeoutMinutes ?? 30,
       profile: input.profile,
     })
     const { deviceType, browserName, osName } = parseUserAgent(input.userAgent)

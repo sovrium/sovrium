@@ -29,7 +29,11 @@
  * The same budget covers the MCP endpoint wherever `MCP_MOUNT_PATH` mounts it
  * (its API-key path is the same lookup, its OAuth path an introspection call),
  * and page, `.md` twin and console requests that carry a credential — the
- * ones that make the page look a session up. A request is counted ONCE however
+ * ones that make the page look a session up — every request for a page that
+ * reads the app's data, credential or not (counted by the page pipeline, past
+ * the anonymous page cache, `admitDataPageAtCeiling`), and every request to a short
+ * link (`/l/{slug}`) or a design-system share (`/s/design-system/{token}`),
+ * credential or not, since each looks its token up. A request is counted ONCE however
  * many of these mounts it passes (an MCP mount under `/api/` passes two).
  *
  * The limiter is built per server rather than at module level:
@@ -44,6 +48,9 @@
  * addresses seen in the last two windows (see `createSlidingWindowLimiter`).
  */
 
+import { isStaticBuildRequest } from '@/application/ports/services/app-self-dispatch'
+import { isBatchedReadEnv } from '@/application/ports/services/batched-read-dispatch'
+import { declaresFunctionEndpoint } from '@/domain/models/app/automations/trigger/webhook-function-validation'
 import {
   declaresTelemetryProtocol,
   isSentryEnvelopePath,
@@ -69,33 +76,62 @@ const counted = new WeakSet<Request>()
  * NOT recorded, so sustained traffic does not keep pushing the window forward.
  * A request that already passed it (through another mount) passes straight on.
  */
-export const createApiIpCeilingMiddleware = (): MiddlewareHandler => {
+/**
+ * One ceiling: `admit` counts a request once and answers the refusal past the
+ * ceiling (nothing within it), and `middleware` is the same as a guard.
+ */
+interface IpCeiling {
+  readonly admit: (c: Context) => Response | undefined
+  readonly middleware: MiddlewareHandler
+}
+
+const createIpCeiling = (maxRequests: () => number): IpCeiling => {
   const limiter = createSlidingWindowLimiter()
-  return async (c: Context, next: Next) => {
-    if (counted.has(c.req.raw) || isIngestRequest(c.req.raw)) {
-      await next()
-      return
+  const admit = (c: Context): Response | undefined => {
+    // A read a batch dispatched in process was counted with its batch, and a
+    // page the app's own static build writes comes from no address.
+    if (
+      counted.has(c.req.raw) ||
+      isIngestRequest(c.req.raw) ||
+      isBatchedReadEnv(c.env) ||
+      isStaticBuildRequest(c.env)
+    ) {
+      return undefined
     }
     counted.add(c.req.raw)
     const { limited, retryAfter } = limiter.consume(getRequestRateLimitKey(c), {
       windowMs: getRateLimitWindowMs(),
-      maxRequests: resolveApiIpRateLimit(process.env),
+      maxRequests: maxRequests(),
     })
-    if (limited) return rateLimitedResponse(c, retryAfter)
-    await next()
+    return limited ? rateLimitedResponse(c, retryAfter) : undefined
+  }
+  return {
+    admit,
+    middleware: async (c: Context, next: Next) => {
+      const refused = admit(c)
+      if (refused !== undefined) return refused
+      await next()
+    },
   }
 }
 
-const ceilings = new WeakMap<object, MiddlewareHandler>()
+const ceilings = new WeakMap<object, IpCeiling>()
 
-/** The ONE ceiling of the server `hono` belongs to, created on first use. */
-const ceilingOf = (hono: Readonly<Hono>): MiddlewareHandler => {
+/**
+ * The ONE ceiling of the server `hono` belongs to, created on first use with
+ * `maxRequests` (`API_IP_RATE_LIMIT` when absent).
+ */
+const ipCeilingOf = (hono: Readonly<Hono>, maxRequests?: () => number): IpCeiling => {
   const existing = ceilings.get(hono)
   if (existing !== undefined) return existing
-  const created = createApiIpCeilingMiddleware()
+  const created = createIpCeiling(maxRequests ?? (() => resolveApiIpRateLimit(process.env)))
   ceilings.set(hono, created)
   return created
 }
+
+/** The ceiling's guard, for a mount. */
+const ceilingOf = (hono: Readonly<Hono>, maxRequests?: () => number): MiddlewareHandler =>
+  ipCeilingOf(hono, maxRequests).middleware
 
 /** The first segment of every `/api/<segment>/…` path a route or guard is registered under. */
 const ENGINE_SEGMENT = /^\/api\/([^/:*]+)\//
@@ -153,24 +189,41 @@ const markSentryIngestOf =
  * Mount the ceiling on every path that can reach a session lookup: all of
  * `/api/*` (the health check is registered earlier and never reaches it;
  * Better Auth's `/api/auth/*` is registered later and does), and — when the
- * app has `auth` — the form routes, canonical and custom-path, which extract a
- * session too. One middleware instance, so all of them share ONE budget per
- * address.
+ * app has `auth` — the form routes, canonical and custom-path (a form's
+ * `path` and every address under it, its results page included), which
+ * extract a session too; without it, only the posts to those addresses (a password typed
+ * at a form's prompt) and the readings of a quiz's result page (a guessed
+ * result link is a lookup of the ledger, with or without accounts). When the
+ * app declares a function endpoint, every request to `/fn/*` too, whatever its
+ * method, ahead of the session lookup and of the endpoint's own `rateLimit`.
+ * One middleware instance, so all of them share ONE budget per address.
  */
 export const applyApiIpCeiling = <T extends Hono>(
   hono: T,
   app: App,
-  authConfigured: boolean
+  authConfigured: boolean,
+  /** The requests one address may make per window; `API_IP_RATE_LIMIT` when absent. */
+  maxRequests?: () => number
 ): T => {
-  const ceiling = ceilingOf(hono)
+  const ceiling = ceilingOf(hono, maxRequests)
   const marked = declaresTelemetryProtocol(app.automations, 'sentry')
     ? (hono.use('/api/*', markSentryIngestOf(hono)) as T)
     : hono
   const withApi = marked.use('/api/*', ceiling) as T
-  if (!authConfigured) return withApi
+  const withFunctions = declaresFunctionEndpoint(app)
+    ? (withApi.use('/fn/*', ceiling) as T)
+    : withApi
+  const mount = (acc: T, path: string): T =>
+    (authConfigured ? acc.use(path, ceiling) : acc.on('POST', path, ceiling)) as T
+  // Without `auth` the GETs are not counted, but a result page's still is.
+  const result = (acc: T, path: string): T =>
+    (authConfigured ? acc : acc.on('GET', `${path}/result/:token`, ceiling)) as T
   return (app.forms ?? []).reduce<T>(
-    (acc, form) => (typeof form.path === 'string' ? (acc.use(form.path, ceiling) as T) : acc),
-    withApi.use('/forms/*', ceiling) as T
+    (acc, form) =>
+      typeof form.path === 'string'
+        ? result(mount(mount(acc, form.path), `${form.path}/*`), form.path)
+        : acc,
+    result(mount(withFunctions, '/forms/*'), '/forms/:name')
   )
 }
 
@@ -181,6 +234,19 @@ export const applyApiIpCeiling = <T extends Hono>(
  */
 export const applyMcpIpCeiling = <T extends Hono>(hono: T, mountPath: string): T =>
   hono.on(['POST', 'GET'], mountPath, ceilingOf(hono)) as T
+
+/**
+ * Mount the ceiling ahead of a route outside `/api/*` that looks a token from
+ * its path up in a store (a short link, a design-system share), for EVERY
+ * request: such a lookup happens whether or not the request carries a
+ * credential, so the credentialed-only page mount below does not bound it. A
+ * request already counted elsewhere passes straight on.
+ */
+export const applyTokenLookupIpCeiling = <T extends Hono>(
+  hono: T,
+  methods: readonly ('GET' | 'POST')[],
+  path: string
+): T => hono.on([...methods], path, ceilingOf(hono)) as T
 
 /** Built assets: never a page, never a lookup, never counted. */
 const isStaticAssetPath = (path: string): boolean => path.startsWith('/assets/')
@@ -201,3 +267,21 @@ export const applyCredentialedPageIpCeiling = <T extends Hono>(hono: T): T => {
     return ceiling(c, next)
   }) as T
 }
+
+/**
+ * Whether `c` is a page the app's own static build dispatched to write it,
+ * read off the in-process mark on its `env` alone (never a header or a missing
+ * address): such a page is neither counted here nor spends a read budget.
+ */
+export const isStaticBuildPage = (c: Context): boolean => isStaticBuildRequest(c.env)
+
+/**
+ * Count a request for a page that reads the app's data (a table, a view or a
+ * system source) against its address's ceiling, signed in or not, and answer
+ * the refusal past it: called at the door of such a page, after the anonymous
+ * page cache had nothing to serve and before anything is read. A request the
+ * ceiling already counted (one carrying a credential) is not counted again.
+ * `hono` is the server the page routes are chained on.
+ */
+export const admitDataPageAtCeiling = (c: Context, hono: Readonly<Hono>): Response | undefined =>
+  ipCeilingOf(hono).admit(c)

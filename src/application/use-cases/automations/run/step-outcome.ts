@@ -24,7 +24,7 @@ import { parkedAt } from '../action-handlers/run-park'
 import { redactSecretsForRunHistory } from '../redact-secrets'
 import { runClientErrorAfterStep } from './client-error'
 import { withMetadataOf } from './step-metadata'
-import { buildStep, maskRunSecrets, redactString, withDuration } from './step-record'
+import { buildStep, maskRunSecrets, recordPropsOf, redactString, withDuration } from './step-record'
 import { type RunAccumulator, type StepContext } from './types'
 import { writeOnlyValuesOfStep } from './write-only-values'
 
@@ -73,27 +73,57 @@ const pickReturnData = (
 const shouldPropagateFailure = (
   rawAction: Readonly<Record<string, unknown>>,
   outcome: ActionOutcome
-): boolean => outcome.status === 'failure' && rawAction['continueOnError'] !== true
+): boolean =>
+  outcome.status === 'failure' &&
+  (rawAction['continueOnError'] !== true || outcome.runCeiling !== undefined)
+
+/** What a step's pass leaves the run: every step's output by name, and their shallow merge. */
+type FoldedOutputs = Pick<RunAccumulator, 'actions' | 'lastOutput'>
 
 /**
- * Fold a step's `output` into `{ actions, lastOutput }`: append it under
- * `stepName` AND shallow-merge it into the run's rolling `lastOutput`. A
- * step with no output (or an unnamed step) leaves both unchanged.
+ * `lastOutput` rebuilt from what the segment's steps stand by: each step's output in `actions`,
+ * merged in the order of its LATEST pass, the step settling now last (nested outputs never join).
+ */
+const standingLastOutput = (
+  acc: RunAccumulator,
+  stepName: string,
+  actions: RunAccumulator['actions']
+): Readonly<Record<string, unknown>> | undefined => {
+  const names = [...acc.steps.map((step) => step.name), stepName]
+  const latest = names.filter((name, index) => name !== '' && names.lastIndexOf(name) === index)
+  const outputs = latest.flatMap((name) => (Object.hasOwn(actions, name) ? [actions[name]] : []))
+  return outputs.length === 0
+    ? undefined
+    : outputs.reduce<Readonly<Record<string, unknown>>>(
+        (merged, out) => ({ ...merged, ...out }),
+        {}
+      )
+}
+
+/**
+ * Fold a step's pass into `{ actions, lastOutput }`. A FIRST pass appends its output under
+ * `stepName` and merges it into the rolling `lastOutput` (no output: both unchanged). A LATER
+ * pass (a jump ran it again) REPLACES the earlier one: no output — a failure `continueOnError`
+ * tolerated — drops the earlier value, and `lastOutput` is rebuilt from each step's latest pass.
  */
 const foldStepOutput = (
   acc: RunAccumulator,
   stepName: string,
   out: Readonly<Record<string, unknown>> | undefined
-): {
-  readonly actions: RunAccumulator['actions']
-  readonly lastOutput: RunAccumulator['lastOutput']
-} =>
-  out !== undefined
-    ? {
-        actions: { ...acc.actions, [stepName]: out },
-        lastOutput: { ...(acc.lastOutput ?? {}), ...out },
-      }
-    : { actions: acc.actions, lastOutput: acc.lastOutput }
+): FoldedOutputs => {
+  const again = stepName !== '' && acc.steps.some((step) => step.name === stepName)
+  if (!again) {
+    return out !== undefined
+      ? {
+          actions: { ...acc.actions, [stepName]: out },
+          lastOutput: { ...(acc.lastOutput ?? {}), ...out },
+        }
+      : { actions: acc.actions, lastOutput: acc.lastOutput }
+  }
+  const { [stepName]: _earlier, ...others } = acc.actions
+  const actions = out === undefined ? others : { ...others, [stepName]: out }
+  return { actions, lastOutput: standingLastOutput(acc, stepName, actions) }
+}
 
 /**
  * Decide the new run-level status when an action propagates a failure.
@@ -152,13 +182,14 @@ const recordOf = (input: {
   readonly acc: RunAccumulator
   readonly rawAction: Readonly<Record<string, unknown>>
   readonly resolvedProps: Readonly<Record<string, unknown>>
+  readonly recordedProps?: Readonly<Record<string, unknown>> | undefined
   readonly outcome: ActionOutcome
   readonly ctx: StepContext
   readonly durationMs?: number
 }) =>
   withDuration(
     maskRunSecrets(
-      buildStep(input.rawAction, input.resolvedProps, input.outcome, input.ctx),
+      buildStep(input.rawAction, recordPropsOf(input), input.outcome, input.ctx),
       input.acc,
       input.ctx
     ),
@@ -253,7 +284,7 @@ const suspendedOrCancelled = (input: {
     const runError = redactString(outcome.cancelRun ?? 'Run cancelled', ctx.app, ctx.processEnv)
     return { ...acc, steps, runStatus: 'cancelled', runError, halted: true }
   }
-  const index = (ctx.resume?.base ?? 0) + acc.steps.length
+  const index = (ctx.resume?.base ?? 0) + (ctx.stepPosition ?? acc.steps.length)
   const parked = parkedAt(outcome.park, stepName, index)
   // A loop frame holds its item's value: redacted like every stored output,
   // so the cursor keeps no secret and matches the outputs it is restored with.
@@ -263,16 +294,17 @@ const suspendedOrCancelled = (input: {
     ctx.processEnv,
     ctx.app.connections
   ) as typeof parked.frames
-  const { resumeAt } = parked
+  const { resumeAt, awaits } = parked
   const { actions, lastOutput } = foldStepOutput(acc, stepName, outcome.output)
   return {
     ...acc,
     steps,
-    runStatus: 'waiting-delay',
+    // An approval anywhere in the run pauses it on its request, a wait on its clock.
+    runStatus: awaits === 'approval' ? 'waiting-approval' : 'waiting-delay',
     actions,
     lastOutput,
     halted: true,
-    park: { resumeAt, frames },
+    park: { resumeAt, frames, ...(awaits === undefined ? {} : { awaits }) },
   }
 }
 
@@ -312,6 +344,7 @@ export const foldOutcome = (input: {
   readonly acc: RunAccumulator
   readonly rawAction: Readonly<Record<string, unknown>>
   readonly resolvedProps: Readonly<Record<string, unknown>>
+  readonly recordedProps?: Readonly<Record<string, unknown>> | undefined
   readonly outcome: ActionOutcome
   readonly ctx: StepContext
   /** How long the step took, when its dispatcher timed it (`ExecutedStep.durationMs`). */

@@ -8,6 +8,14 @@
 import { sql } from 'drizzle-orm'
 import { DatabaseError } from '@/domain/errors'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
+import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
+import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
+import { markUpkeep } from '@/infrastructure/database/engine-write'
+import {
+  forgetCascadedActivityValues,
+  forgetRecordActivityValues,
+} from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
 import { validateColumnName, tableIdentifier, databaseTableName } from '../statement/validation'
@@ -268,20 +276,34 @@ export async function executeSoftDelete(
 
 /**
  * Execute hard delete operation
- * Promise-based for transaction use
+ * Promise-based for transaction use. `appId`: the app the record belongs to,
+ * which keys the delete of its AI-field statuses on the status table's index.
  */
 export async function executeHardDelete(
   { tx, dialect }: TransactionOn,
   tableName: string,
-  recordId: string
+  recordId: string,
+  scope: { readonly appId: string; readonly erasedForms?: readonly string[] | undefined }
 ): Promise<boolean> {
+  const { appId, erasedForms } = scope
   try {
     const tableIdent = tableIdentifier(tableName)
+    // An erasure no declared trigger may stop: not on this table, nor on one
+    // whose link to the record the database empties.
+    await markUpkeep(dialect.kind, tx)
+    // The records the database deletes with it are read while they still exist.
+    await forgetCascadedActivityValues(tx, dialect, tableName, { ids: [recordId] })
     const result = await executeRawOn(
       dialect.kind,
       tx,
       sql`DELETE FROM ${tableIdent} WHERE id = ${recordId} RETURNING id`
     )
+    // The record is gone for good: its AI-field statuses go with it.
+    const removed = result.length > 0 ? [recordId] : []
+    await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, removed)
+    await forgetRecordTranslations(tx, dialect, { tableName }, removed)
+    await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
+    await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
     return result.length > 0
   } catch (error) {
     throw new DatabaseError(`Failed to delete record ${recordId} from ${tableName}`, error)

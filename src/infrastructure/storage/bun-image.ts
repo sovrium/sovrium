@@ -115,17 +115,18 @@ const resolveHeightOnlyWidth = (meta: SourceImageMetadata, height: number): numb
  * check runs before any decode and refuses such a file without allocating for
  * it. 50 Mpx still admits every camera and phone photo in ordinary use.
  */
-const MAX_SOURCE_IMAGE_PIXELS = 50_000_000
+export const MAX_SOURCE_IMAGE_PIXELS = 50_000_000
 
 /** `error.code` of the refusal below, beside `Bun.Image`'s own `ERR_IMAGE_*` codes. */
-export const IMAGE_TOO_LARGE_CODE = 'ERR_IMAGE_TOO_LARGE'
+const IMAGE_TOO_LARGE_CODE = 'ERR_IMAGE_TOO_LARGE'
 
 /**
  * A source whose declared dimensions exceed {@link MAX_SOURCE_IMAGE_PIXELS}.
  * Carries a `code` like `Bun.Image`'s own errors, so callers branch on it the
- * same way, and a message naming the declared size and the limit.
+ * same way, and the declared `width` / `height` as data, so a caller that has
+ * to name them composes its own sentence instead of reusing this message.
  */
-class ImageTooLargeError extends Error {
+export class ImageTooLargeError extends Error {
   readonly code = IMAGE_TOO_LARGE_CODE
 
   constructor(

@@ -57,7 +57,7 @@ async function fetchMentionable(
 ): Promise<readonly MentionCandidate[]> {
   const params = new URLSearchParams(term === '' ? {} : { q: term })
   const response = await fetch(
-    `/api/tables/${source.tableName}/records/${source.recordId}/comments/mentionable?${params.toString()}`,
+    `/api/tables/${source.tableName}/records/${encodeURIComponent(source.recordId)}/comments/mentionable?${params.toString()}`,
     { credentials: 'include', signal }
   )
   if (!response.ok) {

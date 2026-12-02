@@ -1,0 +1,54 @@
+# The accounts as a tree of delivery stops: a shop whose bread is dropped
+# with another account's sits under it, so the van round reads stop by stop.
+# The nesting is the Delivered with link on each company
+# (config/tables/companies.yaml); a company delivered on its own is at the
+# top. Selecting one opens it in the same drawer as the grid.
+name: companies-groups
+path: /companies/groups
+access:
+  require: [member, editor, commenter, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Delivery groups · Fernhill & Co
+  description: The accounts grouped by the delivery stop they share.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Delivery groups
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: tree
+                # A tree reads best at the width of its longest names.
+                props:
+                  className: w-full max-w-xl
+                parentField: part_of
+                labelField: name
+                expanded: 2
+                dataSource:
+                  table: companies
+                  sort:
+                    - { field: name, direction: asc }
+                sortBy: { field: name, direction: asc }
+                onSelect:
+                  action: openSheet
+                  component: companies-record
+              - $ref: ./_companies-record.yaml

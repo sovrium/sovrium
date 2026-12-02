@@ -61,10 +61,22 @@
 
 import { isEnvVarRequired } from '@/application/use-cases/config/validate-required-env-vars'
 import { ENV_VALUE_MASK } from '@/domain/models/api/admin/env'
-import { envReferenceLocations } from '@/domain/models/app/env-reference-validation'
+import { envReferencePlaceSteps } from '@/domain/models/app/env-reference-validation'
+import { describeReferencePlace } from '@/domain/models/app/env-reference-words-service'
+import { parseSecretStore } from '@/domain/models/process-env/secret-store'
 import type { EnvDefaultState, EnvValueSource, EnvVarStatus } from '@/domain/models/api/admin/env'
 import type { App } from '@/domain/models/app'
 import type { EnvVar } from '@/domain/models/app/env'
+import type { EnvReferencePlaceSteps } from '@/domain/models/app/env-reference-validation'
+
+/** Whether the instance names a secret store (a malformed one refuses the boot). */
+const hasSecretStore = (processEnv: Readonly<Record<string, string | undefined>>): boolean => {
+  try {
+    return parseSecretStore(processEnv) !== undefined
+  } catch {
+    return false
+  }
+}
 
 /**
  * Which rung supplied this variable, computed from the OS environment directly.
@@ -78,6 +90,8 @@ function resolveSource(
   envVar: EnvVar,
   processEnv: Readonly<Record<string, string | undefined>>
 ): EnvValueSource {
+  // Read from the store inside each run: not missing, whatever the environment says.
+  if (envVar.fromStore !== undefined && hasSecretStore(processEnv)) return 'store'
   const fromOs = processEnv[envVar.key]
   if (fromOs !== undefined && fromOs !== '') return 'environment'
   if (envVar.default !== undefined && envVar.default !== '') return 'default'
@@ -123,7 +137,7 @@ function defaultStateOf(envVar: EnvVar): EnvDefaultState {
 function statusOf(
   envVar: EnvVar,
   processEnv: Readonly<Record<string, string | undefined>>,
-  usedBy: readonly string[]
+  places: readonly EnvReferencePlaceSteps[]
 ): Readonly<EnvVarStatus> {
   const source = resolveSource(envVar, processEnv)
   const isSet = source !== 'unset'
@@ -146,9 +160,15 @@ function statusOf(
     ...(disclosesDefault(envVar) ? { defaultValue: envVar.default } : {}),
     isSet,
     source,
+    // Where the store holds it, never a value.
+    ...(source === 'store' && envVar.fromStore !== undefined
+      ? { storeReference: envVar.fromStore }
+      : {}),
     masked: isSet ? ENV_VALUE_MASK : null,
     // Places only, worded as `sovrium validate` words a reference; never the value.
-    usedBy,
+    usedBy: places.map((place) => place.location),
+    // The same places, one per entry and in the same order, in an operator's words.
+    usedByPlaces: places.map((place) => describeReferencePlace(place.steps)),
   }
 }
 
@@ -167,8 +187,6 @@ export function buildEnvVarStatuses(
   app: App,
   processEnv: Readonly<Record<string, string | undefined>>
 ): ReadonlyArray<Readonly<EnvVarStatus>> {
-  const locations = envReferenceLocations(app)
-  return (app.env ?? []).map((envVar) =>
-    statusOf(envVar, processEnv, locations.get(envVar.key) ?? [])
-  )
+  const places = envReferencePlaceSteps(app)
+  return (app.env ?? []).map((envVar) => statusOf(envVar, processEnv, places.get(envVar.key) ?? []))
 }

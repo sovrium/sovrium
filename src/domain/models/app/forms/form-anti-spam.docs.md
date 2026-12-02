@@ -2,7 +2,7 @@
 
 > Keeping junk out of a public write endpoint, recording who submitted, and excluding a form from aggregate reporting.
 
-A public form is a public write endpoint. Left open it collects bot submissions and the useful ones drown. Two small blocks handle that: `antiSpam` keeps junk out, and `analytics` decides whether the form feeds aggregate reporting at all. Attribution needs no configuration.
+Every form is defended against spam and records who submitted, with no configuration. The one block you write here is `analytics`.
 
 ```yaml
 forms:
@@ -10,59 +10,87 @@ forms:
     name: contact
     title: Contact Sales
     submitTo: { table: leads }
-    antiSpam:
-      honeypot: true
-      rateLimit: { perIp: 5, perForm: 500, windowSeconds: 60 }
     analytics:
-      enabled: false
+      enabled: false # keep this form out of aggregate reporting
     fields:
       - { kind: table-field, column: email, required: true }
 ```
 
 ## Anti-spam
 
-<!-- sovrium:options AntiSpamSchema -->
+Every form carries a hidden honeypot field and accepts at most 10 submissions per visitor and 1000 for the whole form, per rolling minute. A visitor who is not signed in is counted by address, so an office behind one address shares the ten. A refused submission counts too.
 
-<!-- sovrium:options RateLimitSchema -->
+| Trigger                    | Response                   | Ledger status and reason       |
+| -------------------------- | -------------------------- | ------------------------------ |
+| Honeypot filled            | `400`, "invalid request"   | `spam` / `honeypot`            |
+| Per-visitor limit exceeded | `429` with a `Retry-After` | `spam` / `rate_limit_per_ip`   |
+| Per-form limit exceeded    | `429` with a `Retry-After` | `spam` / `rate_limit_per_form` |
 
-Every property is optional and every default is protective: a form with no `antiSpam` block is already defended. The honeypot is on, and the limits are 10 submissions per IP and 1000 for the whole form, over a rolling 60-second window.
+A spam-flagged submission writes nothing and fires nothing. Its reason is recorded for a moderator.
 
-The honeypot is a conventionally named hidden input carrying every marker that keeps a human out of it: hidden from assistive technology, out of the tab order, with autocomplete off and no visible box. A person never sees it or tabs into it; a naive bot that fills every input in the document trips it immediately.
+:::details When a form refuses submissions
 
-### How a rejection looks
+- A test posting more than ten times a minute from one address meets the limit. Spread the posts over a minute or several forms, or run behind `TRUSTED_PROXY_HOPS` and send each post from its own forwarded address.
+- A browser running no scripts gets the form back with its `429`, the answers kept and a notice to try again shortly.
+- The limits cannot be changed. A config carrying the removed `antiSpam` block is refused at load; delete it.
+- A duplicate answered from its idempotency key (see **Form Submissions**) counts against neither limit.
 
-| Trigger                 | Response                   | Ledger status and reason       |
-| ----------------------- | -------------------------- | ------------------------------ |
-| Honeypot filled         | `400`, "invalid request"   | `spam` / `honeypot`            |
-| Per-IP limit exceeded   | `429` with a `Retry-After` | `spam` / `rate_limit_per_ip`   |
-| Per-form limit exceeded | `429` with a `Retry-After` | `spam` / `rate_limit_per_form` |
-
-The client is told nothing specific, because a bot that learns **why** it was refused learns how to get past. The reason is recorded on the ledger row instead, where a moderator can review it.
-
-A form posted from a browser that runs no scripts gets a page rather than a bare refusal: past a limit, the page the form was posted from is answered again with its `429` and `Retry-After`, the answers typed back in their fields and a short notice above the form, in the page's language, asking to try again shortly.
-
-A spam-flagged submission never writes to the bound table, never fires the submit automation, and never counts against the availability cap. The submitter's address is stored only as a salted hash; the raw address is never persisted.
-
-A duplicate answered from its idempotency key (see [Form Submissions](/en/docs/form-submissions)) is not a submission: it counts against neither limit nor the availability cap. The key is not a spam defence either: a request with no key is accepted as before, and the limits above still apply to it.
-
-### A partial block does not turn the rest off
-
-Omitting `antiSpam` entirely still renders the honeypot and still enforces the per-IP limit. Writing a block that sets only the rate limit does **not** replace the honeypot default. It adds to it. To genuinely disable the trap you have to say so with `honeypot: false`.
-
-A test form that posts repeatedly from one address is the usual way this surprises people.
+:::
 
 ## Attribution
 
-When a session is present the ledger records the submitter's user id, and a bound table's created-by column is populated with it. Without one, the created-by column reads `system`.
+With a session, the submission records the submitter's user id and fills the bound table's created-by column. Without one, that column reads `system`.
 
-There is no configuration for "one submission per person". To enforce that, put a unique constraint on the bound table's column. The database is the only place a uniqueness rule cannot be raced. A second submission of a value already on file is refused and nothing is stored. Only a submitter who may read the record holding the value is told so under the field, which names it by its label in the page language; anyone else, a visitor who is not signed in included, reads the form's generic refusal, which names no field. To tell every submitter "This email is already registered", set the field's `takenMessage`, knowing it tells anyone who submits the form that the value exists.
+For one answer per account or per browser, use `availability.oneResponsePer` (see **Form Availability**). For one registration per email address, put a unique constraint on the bound table's column.
+
+:::details What a submitter sees when a value is already on file
+
+- A submitter who may read that field is told under the field. Anyone else reads the form's generic refusal.
+- Set the field's `takenMessage` to tell everyone. It then tells anyone who submits that the value exists.
+
+:::
 
 ## Analytics opt-out
 
 <!-- sovrium:options FormAnalyticsSchema -->
 
-Every successful submission feeds the aggregate analytics stream by default, which is what lets the operator console chart submissions per day and drop-off per step.
+`enabled: false` keeps a form out of the console's aggregate charts, for data such as health intake. Its submissions still show one by one.
 
-Set `enabled: false` on a form carrying data that must not appear in cross-submission aggregates: health intake, payment details, anything under legal hold. Per-submission inspection in the console is unaffected: the opt-out removes the form from the _aggregate_, not from your records.
+### Tracking pixels
 
-Aggregation is gated three times over: an operator-level environment switch, the app-wide analytics block, and this per-form flag. Any one of them off is enough to keep a form out, which is the right direction for a switch whose failure mode is publishing something.
+`trackers` adds pixels from `google-analytics` (id `G-…`), `meta-pixel` (digits) or `google-ads` (`AW-…` with a `conversionLabel`), at most one each. Each names a `consent` purpose the app declares.
+
+```yaml
+consent:
+  purposes:
+    - {
+        id: marketing,
+        label: Marketing,
+        description: Measures which campaigns bring demo requests.,
+      }
+  policyHref: /privacy
+forms:
+  - id: 1
+    name: demo-request
+    title: Request a demo
+    submitTo: { table: demo_requests }
+    analytics:
+      trackers:
+        - { provider: google-analytics, id: G-4XK2Q9PL7M, consent: marketing }
+        - { provider: meta-pixel, id: '1234567890123456', consent: marketing }
+    fields:
+      - { kind: table-field, column: work_email, required: true }
+```
+
+A tracker loads nothing until the visitor accepts its purpose, and Global Privacy Control or Do Not Track stops it. On an accepted submission it gets one conversion, with no answer, address or record id. Trackers run on the form's own page only.
+
+:::details When trackers are refused or do not run
+
+- A tracker on an app without `consent`, or naming a purpose `consent` does not declare, is refused at load. Declare the purpose.
+- Trackers beside `editAfterSubmit` or `saveAndResume` are refused at load, since those links carry a key to someone's answers. Drop one of them.
+- Google Tag Manager and your own scripts are not offered here. Use the page's `meta.analytics`.
+- Trackers do not run on a page placing the form with `formRef`, at `?embed=true`, in the launcher's frame, nor on the closed, already-answered, draft, password, edit or resume pages. The host page can listen for `sovrium:form-submitted` instead.
+- Once a tracker runs, the query leaves the address (except `lang`), so a reload opens the form without its prefill.
+- Turn off Meta's automatic advanced matching and Google's automatic detection of user-provided data in your provider accounts. No page can switch them off.
+
+:::

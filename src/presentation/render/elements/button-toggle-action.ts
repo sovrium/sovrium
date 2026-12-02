@@ -37,6 +37,20 @@ const toastOf = (response: unknown): Outcome => {
   return toast === undefined ? {} : { ...toast }
 }
 
+/**
+ * The success this press answers to: a toggle's `onSuccess` may be split by
+ * direction, `created` for the press that makes her row and `deleted` for the
+ * one that removes it; a plain `onSuccess` answers both. The marker says which
+ * way THIS press goes, so the choice is made here, as the button is drawn: the
+ * list is drawn again after each write, with the other direction's words. A
+ * direction the split leaves out shows nothing.
+ */
+const successOf = (response: unknown, marker: Node): unknown => {
+  const split = response as { readonly created?: unknown; readonly deleted?: unknown } | undefined
+  if (split === undefined || !('created' in split || 'deleted' in split)) return response
+  return String(marker['row'] ?? '') === '' ? split.created : split.deleted
+}
+
 /** The request switching her row: delete it by id when she has one, create it otherwise. */
 const switchRequest = (
   records: string,
@@ -70,8 +84,10 @@ export function crudToggleFetchAction(action: unknown, props: Node): FetchAction
     type: 'fetch',
     ...switchRequest(`/api/tables/${encodeURIComponent(table)}/records`, marker),
     onSuccess: {
-      ...toastOf(crud['onSuccess']),
-      ...(typeof region === 'string' ? { refetch: [region] } : { reload: true }),
+      ...toastOf(successOf(crud['onSuccess'], marker)),
+      // A list the item sits in is drawn again by the write itself; with none
+      // to name, the page is.
+      ...(typeof region === 'string' ? {} : { reload: true }),
     },
     onError: toastOf(crud['onError']),
   }

@@ -26,6 +26,7 @@ import { Effect } from 'effect'
 import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { parseMutationIntent } from '@/domain/models/app/agents/ai-chat-mutation-parser'
+import { mayUseField } from '@/domain/models/app/tables/field-name-write-validation'
 import {
   applyMutation,
   commitConfirmedMutation,
@@ -39,6 +40,7 @@ import { projectAppTables } from './chat-table-projection'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
 import type { App } from '@/domain/models/app'
 import type { MutationTable } from '@/domain/models/app/agents/ai-chat-mutation-parser'
+import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 
 /** Table shape carrying the permissions block needed for RBAC checks. */
 type MutationTableWithPerms = MutationTable & { readonly permissions?: unknown }
@@ -101,6 +103,22 @@ const listedMutationTables = (
     tables.filter((table) => passesChatTableGate(input.app, tables, table, input.reader)),
     input.reader
   )
+
+/**
+ * Each listed table with only the fields the person may read or write
+ * ({@link mayUseField}), the view of the table a command is parsed against:
+ * a field she may do neither with is never matched by name or by value, so
+ * no reply names it and a create sets nothing in it.
+ */
+const usableFieldsOf = (
+  app: App,
+  listed: ReadonlyArray<MutationTableWithPerms>,
+  writer: FieldWriter
+): ReadonlyArray<MutationTableWithPerms> =>
+  listed.map((table) => ({
+    ...table,
+    fields: table.fields.filter((field) => mayUseField(app, table.name, writer, field.name)),
+  }))
 
 /**
  * Resolve a user's email from the `auth.user` table for activity-log
@@ -167,8 +185,6 @@ export const evaluateMutationTurn = (input: MutationTurnInput) =>
     const tables = toMutationTables(app)
     const listed = yield* listedMutationTables(input, tables)
     if (app === undefined || listed.length === 0) return NONE
-    const intent = parseMutationIntent(input.message, listed)
-    if (intent === undefined) return NONE
 
     // Group memberships are resolved HERE, on the intent path, because the gap
     // they close is a whole-path omission and not a confirmation-replay concern
@@ -190,6 +206,11 @@ export const evaluateMutationTurn = (input: MutationTurnInput) =>
       ],
       { concurrency: 'unbounded' }
     )
+    // The command is read against the fields she may read or write: one she may
+    // do neither with is as absent as a name the table does not hold.
+    const usable = usableFieldsOf(app, listed, { role: input.userRole, groups: userGroups })
+    const intent = parseMutationIntent(input.message, usable)
+    if (intent === undefined) return NONE
     const outcome = yield* applyMutation({
       intent,
       userId: input.userId,

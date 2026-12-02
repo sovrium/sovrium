@@ -28,6 +28,10 @@ import {
   syncIndexes,
 } from '../schema-migration'
 import {
+  resolvedDefaultStatements,
+  staleResolvedDefaults,
+} from '../schema-migration/resolved-default-drift'
+import {
   executeSQL,
   executeSQLStatements,
   getExistingColumns,
@@ -108,6 +112,55 @@ const guardSqliteTypeChanges = (params: {
   })
 
 /**
+ * A date default the config now resolves to a clause the live column does not
+ * hold (a column an earlier version wrote from the same config text), migrated
+ * once: on PostgreSQL the `SET DEFAULT` statements to run; on SQLite, which
+ * cannot set a column's default in place, the table rebuilt from its
+ * definition (`'rebuilt'`). None when every column holds its default.
+ */
+const resolvedDefaultFixes = (params: {
+  readonly tx: TransactionLike
+  readonly table: Table
+  readonly existingColumns: ExistingColumns
+  readonly previousSchema?: { readonly tables: readonly object[] }
+  readonly inputs: TableDdlOptions
+}): Effect.Effect<readonly string[] | 'rebuilt', SQLExecutionError> =>
+  Effect.gen(function* () {
+    const { tx, table, existingColumns, previousSchema, inputs } = params
+    const stale = staleResolvedDefaults(table, existingColumns, tx.dialect)
+    if (stale.length === 0) return []
+    if (tx.dialect !== 'sqlite')
+      return resolvedDefaultStatements(getPhysicalTableName(table), stale)
+    yield* guardSqliteTypeChanges({ tx, table, existingColumns, previousSchema })
+    yield* recreateTableWithDataEffect({ tx, table, existingColumns, ...inputs })
+    return 'rebuilt' as const
+  })
+
+/** The column-level ALTERs a table needs, then the date defaults to set, and the drops among them. */
+const alterPlanOf = (
+  params: {
+    readonly tx: TransactionLike
+    readonly table: Table
+    readonly existingColumns: ExistingColumns
+    readonly previousSchema?: { readonly tables: readonly object[] }
+    readonly inputs: TableDdlOptions
+  },
+  defaultFixes: readonly string[]
+) => {
+  const { tx, table, existingColumns, previousSchema, inputs } = params
+  const generated = generateAlterTableStatements({
+    dialect: tx.dialect,
+    table,
+    existingColumns,
+    previousSchema,
+    tablePrimaryKeyTypes: inputs.tablePrimaryKeyTypes,
+    hasAuthConfig: inputs.hasAuthConfig,
+    physicalTableName: getPhysicalTableName(table),
+  })
+  return { statements: [...generated.statements, ...defaultFixes], drops: generated.drops }
+}
+
+/**
  * Bring one existing table's STRUCTURE up to date: recreate, ALTER, or skip.
  *
  * Decides from EXPLICIT signals, never from an empty ALTER list alone
@@ -143,15 +196,9 @@ const reconcileTableStructure = (params: {
       return
     }
 
-    const { statements: alterStatements, drops } = generateAlterTableStatements({
-      dialect: tx.dialect,
-      table,
-      existingColumns,
-      previousSchema,
-      tablePrimaryKeyTypes,
-      hasAuthConfig,
-      physicalTableName: getPhysicalTableName(table),
-    })
+    const defaultFixes = yield* resolvedDefaultFixes(params)
+    if (defaultFixes === 'rebuilt') return
+    const { statements: alterStatements, drops } = alterPlanOf(params, defaultFixes)
     if (alterStatements.length > 0) {
       // Incremental, column-level migration, less any drop SQLite would refuse.
       const plan = yield* planSqliteDrops({ tx, table, alterStatements, drops })
@@ -255,7 +302,7 @@ export const migrateExistingTableEffect = (
     yield* syncCheckConstraints(tx, table, physicalTableName)
 
     // Always sync indexes when field indexed property changes or custom indexes are modified
-    yield* syncIndexes(tx, table, previousSchema, physicalTableName)
+    yield* syncIndexes(tx, table, physicalTableName)
 
     // Apply table features (triggers, RLS) - indexes handled by syncIndexes above
     yield* applyTableFeaturesWithoutIndexes(tx, table)

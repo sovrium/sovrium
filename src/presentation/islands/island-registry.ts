@@ -90,18 +90,13 @@ export type IslandLoader = () => Promise<{
  * failures are in `[internal ref]`.
  *
  * What closes it is an SSR-emitted `<link rel="modulepreload">` in `<head>` for
- * the island types the page declares, so the chunk fetch starts at HTML-PARSE
- * time beside the entry instead of behind it. The island-type -> chunk map that
- * needs lives in `@/infrastructure/assets/island-preload-manifest`, which also
- * documents why the map is COMPUTED from the emitted bundle rather than written
- * down, and why it covers these two island types and no others.
- *
- * Two consequences for anyone editing this file. Renaming an island MODULE can
- * change its emitted chunk name and silently orphan a manifest entry — the
- * manifest logs an error and the specs above go red, which is the intended
- * failure. And a preloaded island's module must resolve to a UNIQUELY-named
- * file: `crud-form-island/index.tsx` emitted `index-<hash>.js`, one of three
- * such chunks, which is why it is now `crud-form-island/crud-form-island.tsx`.
+ * the island types the page renders, so the chunk fetch starts at HTML-PARSE
+ * time beside the entry instead of behind it. Every island type's own chunk gets
+ * one now ([internal ref] D1), traced from this object by the registry scan in
+ * `@/infrastructure/assets/island-reach`: each key must stay a property whose
+ * value is a `lazy` over an `import("./…")` or over a loader bound to one, or
+ * the scan finds no chunk for it and the page declares none (the islands still
+ * mount, later). See `@/infrastructure/assets/island-preload-manifest`.
  *
  * ONE HAZARD THAT COSTS A WHOLE SURFACE
  * -------------------------------------
@@ -140,14 +135,17 @@ const loadResizable = () => import('./resizable/resizable-island')
 const loadStepper = () => import('./disclosure/stepper-island')
 const loadSignaturePad = () => import('./form-controls/signature-pad-island')
 const loadSignaturePadFlow = () => import('./form-controls/signature-pad-flow-island')
+const loadSignaturePadForm = () => import('./form-controls/signature-pad-form-island')
 const loadSidebarGroups = () => import('./navigation/sidebar-groups-island')
 const loadSidebarBadge = () => import('./navigation/sidebar-badge-island')
 const loadSidebarDisclosure = () => import('./navigation/sidebar-disclosure-island')
-const loadSidebarCurrent = () => import('./navigation/sidebar-current-island')
 const loadSidebarDrawer = () => import('./navigation/sidebar-drawer-island')
 const loadRecordPicker = () => import('./parts/record-picker/record-picker-island')
 const loadRecordDrawer = () => import('./overlays/record-drawer-island')
 const loadPageRecordSystem = () => import('./page-record-system-island')
+// One loader for each module two keys mount, so the entry spells its import once.
+const loadDialog = () => import('./overlays/dialog-island')
+const loadSelect = () => import('./select/select-island')
 
 /**
  * Islands that must be RESOLVED before the mount pass, keyed exactly as in
@@ -172,6 +170,8 @@ export const PRIORITY_ISLAND_LOADERS: Readonly<Record<string, IslandLoader>> = {
   'signature-pad': loadSignaturePad,
   // The same pad on a flow's signing page, for the same reason.
   'signature-pad-flow': loadSignaturePadFlow,
+  // And the well of a form's signature field.
+  'signature-pad-form': loadSignaturePadForm,
   'page-record-system': loadPageRecordSystem,
   'ai-chat': loadAiChat,
   tabs: loadTabs,
@@ -180,10 +180,6 @@ export const PRIORITY_ISLAND_LOADERS: Readonly<Record<string, IslandLoader>> = {
   // Suspense boundary later silently swallows it. Same reason as `tabs`, whose
   // panel switch is the same control in a different shape.
   'sidebar-disclosure': loadSidebarDisclosure,
-  // A swapper may announce its navigation before a lazily-resolved island has
-  // mounted, and that announcement is the ONLY event ever sent for that move —
-  // miss it and the mark is stale for the rest of the session.
-  'sidebar-current': loadSidebarCurrent,
   // The FIRST gesture on a folded navigation is the press on its menu button,
   // which the server renders disabled until the island can open the drawer — so
   // a drawer that mounts one Suspense boundary later holds the reader on a
@@ -191,9 +187,6 @@ export const PRIORITY_ISLAND_LOADERS: Readonly<Record<string, IslandLoader>> = {
   'sidebar-drawer': loadSidebarDrawer,
   'record-drawer': loadRecordDrawer,
   'admin-spa-nav': loadSpaNav,
-  // The same island over an app's own pages (`sidebar.clientSideNavigation`):
-  // its click interceptor must be live before the reader's first click.
-  'spa-nav': loadSpaNav,
   command: loadCommand,
   'admin-agent-conversations': loadAdminAgentConversations,
   'file-upload': loadFileUpload,
@@ -233,6 +226,11 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // dialog it opens. Keyed by the action, not by a component type — the gate is
   // `opensImport` in `page-island-detection.ts`.
   'open-import': lazy(() => import('./data-table/import-csv-dialog/open-import-island')),
+  // A button whose action is `openEmailExport`: the button and the dialog that
+  // emails the table (or a view of it) as a file. Keyed by the action too.
+  'open-email-export': lazy(
+    () => import('./data-table/email-export-dialog/open-email-export-island')
+  ),
   // `resizable` — two panels and a handle through react-resizable-panels. It
   // takes over the SSR-rendered static split by MOVING each pane's nodes into
   // its panel, so the nested islands inside each pane survive the takeover.
@@ -245,10 +243,16 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   'signature-pad': lazy(loadSignaturePad),
   // A `signature-pad` on a flow's signing page: keyed apart so the inline pad pays nothing for it.
   'signature-pad-flow': lazy(loadSignaturePadFlow),
+  // A signature field of a form: the well alone, its mark handed to the form's submit.
+  'signature-pad-form': lazy(loadSignaturePadForm),
   // `tree` — reads its rows from the records API and nests them; lazy (eco R2).
   tree: lazy(() => import('./tree/tree-island')),
   // `map` — a dependency-free pin layer over the operator's tiles or a grid.
   map: lazy(() => import('./map/map-island')),
+  // `spreadsheet` — a record's sheet field, virtualised by @tanstack/react-virtual,
+  // which nothing else imports. The server draws its first sheet as a table under
+  // the host, so it mounts on the Suspense path.
+  spreadsheet: lazy(() => import('./sheet/sheet-island')),
   // The three record-view islands are bound in `view-type-islands.ts`, which
   // keeps each on its own lazy chunk (and all three off the universal island
   // payload).
@@ -292,12 +296,6 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // `display: contents`, so the button and list land in the row's grid as
   // though no wrapper existed. Lazy (eco R2).
   'sidebar-disclosure': lazy(loadSidebarDisclosure),
-  // `sidebar-current` — re-derives `aria-current` on the SERVER-rendered entries
-  // after a same-document navigation. Renders nothing: the entries carry inline
-  // icons and may host badge islands, so re-rendering them to change one
-  // attribute would ship the icon set to the browser. Mounted only when the
-  // sidebar declares `trackNavigation`. Lazy (eco R2).
-  'sidebar-current': lazy(loadSidebarCurrent),
   // `sidebar-drawer` — the menu button and modal drawer of a navigation folded
   // below a breakpoint (`sidebar.drawer`, and the docs layout's navigation below
   // `lg`). Renders nothing: it lifts the server-rendered navigation into a
@@ -338,13 +336,12 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   'code-editor': lazy(() => import('./form-controls/code-editor-island')),
   'date-range-picker': lazy(() => import('./date-range-picker/date-range-picker-island')),
   'filter-bar': lazy(() => import('./filter-bar/filter-bar-island')),
-  // PRIORITY like the rest, but ALSO the only two island types carrying an SSR-emitted
-  // `<link rel="modulepreload">` — the runtime preload alone loses their race
-  // against `load` (the header block has the mutation measurement). Their entry
-  // in `PRELOADED_ISLAND_CHUNK_NAMES`
-  // (`@/infrastructure/assets/island-preload-manifest`) is what makes them safe
-  // to be lazy at all; deleting it silently restores the form that renders
-  // perfectly and drops the uploaded file.
+  // PRIORITY like the rest, and the two island types whose SSR-emitted
+  // `<link rel="modulepreload">` is a correctness fix, not only a speed-up: the
+  // runtime preload alone loses their race against `load` (the header block has
+  // the mutation measurement). The page declares them from its config as well as
+  // from its markup (`island-preload-head.ts`), which is what makes them safe to
+  // be lazy at all.
   'auth-form': lazy(loadAuthForm),
   'crud-form': lazy(loadCrudForm),
   // PRIORITY so the island mounts on the mount pass, taking over the input row
@@ -353,11 +350,11 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
 
   // Base UI islands (lazy-loaded, code-split per component)
   // Phase 0
-  dialog: lazy(() => import('./overlays/dialog-island')),
-  'alert-dialog': lazy(() => import('./overlays/dialog-island')),
+  dialog: lazy(loadDialog),
+  'alert-dialog': lazy(loadDialog),
   // Phase 1 — Form Controls & Core
-  select: lazy(() => import('./select/select-island')),
-  combobox: lazy(() => import('./select/select-island')),
+  select: lazy(loadSelect),
+  combobox: lazy(loadSelect),
   // `mountIslandsWithin` (island-client.tsx) is the ONLY mount path and it keys
   // strictly off this object, so a key nothing emits is dead weight, not an
   // alias. Enforced by `[internal ref]`.
@@ -391,6 +388,8 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // picker over the skeleton the server wrote. Lazy: the skeleton holds the
   // value and refuses a click until it mounts.
   'form-field': lazy(() => import('./form-controls/form-field-island')),
+  // `booking-picker` — an appointment question's month grid and times. Lazy (eco R2).
+  'booking-picker': lazy(() => import('./form-controls/booking-picker-island')),
   // Phase 2 — Overlays & Feedback
   tooltip: lazy(() => import('./overlays/tooltip-island')),
   popover: lazy(() => import('./overlays/popover-island')),
@@ -429,13 +428,6 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // click. Mounted via a `data-island` marker in the shell chrome (outside the
   // swap region so its listeners survive content swaps).
   'admin-spa-nav': lazy(loadSpaNav),
-  // `spa-nav` — the same content-only navigation over an app's own pages.
-  // Mounted by a hidden host the page
-  // renders beside `<main id="main-content">` when its sidebar sets
-  // `clientSideNavigation`; props `{ regionId: 'main-content', scope: 'app' }`
-  // make it replace the main landmark and serve the app's pages only. PRIORITY
-  // for the same reason as the console's.
-  'spa-nav': lazy(loadSpaNav),
   // `command` — the ⌘K palette, through cmdk. In SEARCH mode its binding
   // arrives as props: `endpoint` (queried per keystroke with `?q=`),
   // `placeholder`, and `kindLabels` for the group headings. With no `endpoint`

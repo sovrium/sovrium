@@ -37,7 +37,7 @@ Manual: `sovrium docs components-more/ai-chat-component`, `sovrium docs ai/ai-ch
 
 ## Voice
 
-`voiceInput: { mode: draft | send, language, quality, maxDurationSeconds }` adds push-to-talk. The recording is transcribed by the operator's `STT_*` endpoint and never stored. `draft` (the default) puts the text in the box for review; `send` sends it at once.
+`voiceInput: { mode: draft | send, language }` adds push-to-talk. The recording is transcribed by the operator's `STT_*` endpoint, on its fast tier, and never stored; a dictation stops by itself after 300 seconds. `draft` (the default) puts the text in the box for review; `send` sends it at once.
 
 ## What chat may do
 

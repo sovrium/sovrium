@@ -5,27 +5,47 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { createAuthMiddleware, APIError } from 'better-auth/api'
+import { createAuthMiddleware } from 'better-auth/api'
+import {
+  applyChosenAccountIdRequestGuard,
+  applyUnreachableAddressRequestGuard,
+} from './account-creation-guard'
 import {
   applyAccountDeletionAfterHooks,
   applyAccountDeletionBeforeHooks,
 } from './account-deletion-hooks'
 import { applyAccountPreferenceGuards, writablePreferenceLanguages } from './account-preferences'
+import { applyAdminCreateUserPasswordGuard } from './admin-create-user-password-guard'
 import { applyAdminRoleAfterHooks, applyAdminRoleGuards } from './admin-role-guards'
 import { applyAdminUserActAfterHooks, applyAdminUserActBeforeHooks } from './admin-user-act-hooks'
+import {
+  applyAllowedDomainsRequestGuard,
+  applyAllowedDomainsTokenGuard,
+} from './allowed-domains-guard'
 import { applyApiKeyAccountBoundary } from './api-key-account-boundary-guard'
 import { applyApiKeyAdminPlaneGuard } from './api-key-admin-plane-guard'
 import { applyAuthEventAfterHooks, applyAuthEventBeforeHooks } from './auth-event-hooks'
 import { applyAvatarUrlGuard } from './avatar-url-guard'
+import { breachedPasswordGuardOf, endpointAdmitsRequest } from './breached-password-guard'
 import { applyChangeEmailFreshSessionGuard } from './change-email-fresh-session-guard'
 import {
   applyCredentialLifecycleAfterHooks,
   credentialLifecycleOf,
 } from './credential-lifecycle-hooks'
 import { applyDisplayNameGuard } from './display-name-guard'
+import {
+  applyDomainCaptureAfterHooks,
+  choosePasswordLanding,
+  domainCaptureRequestContext,
+  type DomainCaptureMail,
+} from './domain-capture-hooks'
+import { eventPublisherOf } from './hook-event-publisher'
+import { applyNetworkSignInGuard } from './network-sign-in-guard'
 import { applyOrganizationAdminGuard } from './organization-admin-guard'
 import { applyRealtimeGrantAfterHooks, applyRealtimeGrantBeforeHooks } from './realtime-grant-hooks'
+import { recordDontRememberMeUse } from './session-use-record'
 import { applySsoOwnedDomainGuard } from './sso-owned-domain-guard'
+import { applyTwoFactorRequirementGuard } from './two-factor-requirement-guard'
 import type { AuthHookContext } from './auth-database-hooks'
 import type { createEmailHandlers } from './email-handlers'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
@@ -44,34 +64,6 @@ type AuthMiddlewareCtx = Parameters<typeof createAuthMiddleware>[0] extends (
 ) => unknown
   ? C
   : never
-
-/**
- * Validate admin create-user password length (Better Auth Issue #4651 workaround).
- * The admin plugin doesn't respect emailAndPassword validation settings.
- *
- * Re-verified against Better Auth 1.6.11 (May 2026, refactor item [internal ref]):
- * STILL REQUIRED. The vendored `admin/routes.ts` `createUser` route hashes
- * `ctx.body.password` directly with no `minPasswordLength`/`maxPasswordLength`
- * check (`createUserBodySchema` declares `password: z.string().optional()` with
- * no length constraints), whereas the sibling `set-user-password` route *does*
- * validate length. The upstream bug is unfixed — keep this `before`-hook guard.
- */
-async function validateAdminCreateUserPassword(ctx: AuthMiddlewareCtx) {
-  const body = ctx.body as { password?: string }
-  if (!body?.password) return
-  const minLength = 8
-  const maxLength = 128
-  if (body.password.length < minLength) {
-    throw new APIError('BAD_REQUEST', {
-      message: `Password must be at least ${minLength} characters`,
-    })
-  }
-  if (body.password.length > maxLength) {
-    throw new APIError('BAD_REQUEST', {
-      message: `Password must not exceed ${maxLength} characters`,
-    })
-  }
-}
 
 /**
  * The paths whose answer carries a fresh set of recovery codes, and so mail
@@ -121,6 +113,73 @@ async function handleTwoFactorEnable(
   })
 }
 
+/** A claimed domain's link to choose a password: where it lands (where a reset lands), its mailer. */
+const captureMailOf = (
+  handlers: Readonly<ReturnType<typeof createEmailHandlers>> | undefined,
+  hookContext: AuthHookContext | undefined
+): DomainCaptureMail => ({
+  landing: choosePasswordLanding(hookContext?.appMeta),
+  send: handlers?.choosePassword,
+})
+
+/** The languages a written preference may name: the ones given, else the app's and the console's. */
+const preferenceLanguagesOf = (
+  given: Languages | undefined,
+  hookContext: AuthHookContext | undefined
+): Languages | undefined =>
+  given ??
+  (hookContext === undefined ? undefined : writablePreferenceLanguages(hookContext.appMeta))
+
+/**
+ * The input no endpoint may store, refused before it reads anything (400): an
+ * account id an administrator chose, an account created at, or moved to, an
+ * address nobody can reach, saying why,
+ * then a new password the breach list holds or could not check. Both are
+ * judged only for a caller the endpoint admits; anyone else gets the
+ * endpoint's own answer. A person's change of her own address is judged
+ * later ({@link refuseAddressChangeInput}), so it keeps the released
+ * order of its refusals.
+ */
+const refusingUnfitInput = (
+  authConfig: Auth | undefined,
+  hookContext: AuthHookContext | undefined
+): ((ctx: AuthMiddlewareCtx) => Promise<void>) => {
+  const refuseBreachedPassword = breachedPasswordGuardOf(authConfig, eventPublisherOf(hookContext))
+  const admits = (request: AuthMiddlewareCtx) => endpointAdmitsRequest(request, authConfig)
+  return async (ctx) => {
+    // An account's id is the engine's: none is taken from an administrator's `data`.
+    await applyChosenAccountIdRequestGuard(ctx, admits)
+    if (!SELF_ADDRESS_CHANGE_PATHS.has(ctx.path)) {
+      await applyUnreachableAddressRequestGuard(ctx, admits)
+    }
+    await refuseBreachedPassword(ctx)
+  }
+}
+
+/** The roads a person moves her own address by. */
+const SELF_ADDRESS_CHANGE_PATHS: ReadonlySet<string> = new Set([
+  '/change-email',
+  '/email-otp/request-email-change',
+  '/email-otp/change-email',
+])
+
+/**
+ * A person's move of her own address: a session too old to make one (403),
+ * then an address nobody can reach (400). Run after the refusals an address
+ * change answered before the second existed (the allowed domains, a domain an
+ * identity provider owns), so a request both refuse answers as it did.
+ */
+const refuseAddressChangeInput = async (
+  ctx: AuthMiddlewareCtx,
+  authConfig: Auth | undefined
+): Promise<void> => {
+  await applyChangeEmailFreshSessionGuard(ctx)
+  if (!SELF_ADDRESS_CHANGE_PATHS.has(ctx.path)) return
+  await applyUnreachableAddressRequestGuard(ctx, (request) =>
+    endpointAdmitsRequest(request, authConfig)
+  )
+}
+
 /**
  * Build auth hooks with request validation middleware
  *
@@ -167,28 +226,36 @@ export function buildAuthHooks(
   const hookClient = hookContext?.database.client
   // The languages a written preference may name: the app's own, plus the
   // mounted console's (see `writablePreferenceLanguages`).
-  const languages =
-    extras.languages ??
-    (hookContext === undefined ? undefined : writablePreferenceLanguages(hookContext.appMeta))
+  const languages = preferenceLanguagesOf(extras.languages, hookContext)
   const roleApp: AdminRoleResolvable = { auth: authConfig }
-  const credentials = credentialLifecycleOf(authConfig, hookContext?.appMeta)
+  const credentials = credentialLifecycleOf(authConfig, hookContext?.appMeta, hookContext?.database)
+  const captureMail = captureMailOf(handlers, hookContext)
+  const refuseUnfitInput = refusingUnfitInput(authConfig, hookContext)
   return {
     before: createAuthMiddleware(async (ctx) => {
       // An API key never reaches the account-management endpoints (404).
       applyApiKeyAdminPlaneGuard(ctx)
       // Nor any other route but whose key it is and revoking itself (404).
       await applyApiKeyAccountBoundary(ctx)
+      await refuseUnfitInput(ctx) // before the endpoint reads or stores anything (400)
+      // An address outside `allowedEmailDomains` signs up to nothing, is created
+      // by no administrator and is impersonated by none.
+      await applyAllowedDomainsRequestGuard(ctx, authConfig)
       // Strip markup from `name` on every path that writes it (sign-up, the
       // self-service update and both admin routes).
       applyDisplayNameGuard(ctx)
       // A domain an identity provider owns takes no password sign-up and no
       // self-service move of an address onto it.
       applySsoOwnedDomainGuard(ctx, authConfig)
-      // Moving the account's address asks for a recent sign-in.
-      await applyChangeEmailFreshSessionGuard(ctx)
-      if (ctx.path === '/admin/create-user') {
-        await validateAdminCreateUserPassword(ctx)
-      }
+      // Moving the account's address asks for a recent sign-in, then a reachable address.
+      await refuseAddressChangeInput(ctx, authConfig)
+      // Two-step verification stays on while the app requires it (403).
+      await applyTwoFactorRequirementGuard(ctx, authConfig)
+      // No password sign-in from where the account's network rules leave it
+      // nothing to use, refused as a wrong password is.
+      await applyNetworkSignInGuard(ctx, authConfig)
+      // An administrator creating an account is held to the app's password minimum (400).
+      applyAdminCreateUserPasswordGuard(ctx, authConfig)
       // Refuse a client-supplied `auth.user.image` on every path that can write
       // it. Better Auth stores that column verbatim and several readers project
       // it into OTHER users' browsers, so this `before` hook is the only point
@@ -208,21 +275,56 @@ export function buildAuthHooks(
       await applyRealtimeGrantBeforeHooks(ctx)
       await applyAccountDeletionBeforeHooks(ctx, roleApp, policies)
       await applyAuthEventBeforeHooks(ctx)
+      // Last: a claimed domain's password sign-up or unconfirmed sign-in runs
+      // with confirmation required (the context override it returns), and a
+      // password reset notes the account it is about.
+      return domainCaptureRequestContext(ctx, authConfig)
     }),
-    after: createAuthMiddleware(async (ctx) => {
-      if (BACKUP_CODE_PATHS.has(ctx.path) && handlers?.twoFactorBackupCodes) {
-        await handleTwoFactorEnable(ctx, handlers.twoFactorBackupCodes)
-      }
-      // A key or passkey added is mailed; two-step turned on revokes the rest.
-      await applyCredentialLifecycleAfterHooks(ctx, credentials)
-      await applyAccountDeletionAfterHooks(ctx, policies)
-      await applyAdminRoleAfterHooks(ctx, roleApp, policies)
-      await applyAdminUserActAfterHooks(ctx, policies)
-      // A grant that changed closes the account's live realtime
-      // connections, after the role guards have had the chance to undo it.
-      await applyRealtimeGrantAfterHooks(ctx)
-      // The sign-out automations, once every guard has had its say.
-      await applyAuthEventAfterHooks(ctx, hookContext)
-    }),
+    after: createAuthMiddleware((ctx) =>
+      runAfterHooks(ctx, {
+        handlers,
+        authConfig,
+        policies,
+        roleApp,
+        credentials,
+        hookContext,
+        captureMail,
+      })
+    ),
   }
+}
+
+/** What the `after` hooks run on. */
+interface AfterHookDeps {
+  readonly handlers: Readonly<ReturnType<typeof createEmailHandlers>> | undefined
+  readonly authConfig: Auth | undefined
+  readonly policies: AuthHookPolicies
+  readonly roleApp: AdminRoleResolvable
+  readonly credentials: ReturnType<typeof credentialLifecycleOf>
+  readonly hookContext: AuthHookContext | undefined
+  readonly captureMail: ReturnType<typeof captureMailOf>
+}
+
+/** Every `after` hook, in the order each one needs. */
+const runAfterHooks = async (
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+  deps: AfterHookDeps
+): Promise<unknown> => {
+  const { handlers, authConfig, policies, roleApp, credentials, hookContext, captureMail } = deps
+  if (BACKUP_CODE_PATHS.has(ctx.path) && handlers?.twoFactorBackupCodes) {
+    await handleTwoFactorEnable(ctx, handlers.twoFactorBackupCodes)
+  }
+  // A key or passkey added is mailed; two-step turned on revokes the rest.
+  await applyCredentialLifecycleAfterHooks(ctx, credentials)
+  // Under an idle timeout, a "don't remember me" session records its use too.
+  await recordDontRememberMeUse(ctx, authConfig)
+  await applyAccountDeletionAfterHooks(ctx, policies)
+  await applyAdminRoleAfterHooks(ctx, roleApp, policies)
+  await applyAdminUserActAfterHooks(ctx, policies)
+  // A changed grant closes live connections, after the role guards could undo it.
+  await applyRealtimeGrantAfterHooks(ctx)
+  await applyAuthEventAfterHooks(ctx, hookContext) // the sign-out automations, after every guard
+  // Last: the domain list's OAuth refusals, then a claimed domain's sign-up mail and reset grant.
+  const refused = await applyAllowedDomainsTokenGuard(ctx, authConfig)
+  return refused ?? applyDomainCaptureAfterHooks(ctx, authConfig, captureMail)
 }

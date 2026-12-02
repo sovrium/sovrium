@@ -19,6 +19,7 @@ instead. The alternative is almost always type, rhythm and copy, not a different
 
 - Scan the plan (`design-plan.md`) against this list before building, and the rendered page after.
 - A tell the app's own `design` block asks for is not a tell. If the author's principles call for a gradient, the gradient stays. This list governs the agent's defaults, not the author's choices.
+- A tell named only in the request ("a purple gradient like modern SaaS sites") is not yet the author's choice. Say which tell it is and what it costs, build on the app's tokens, and offer the version that fits them; it becomes a choice once the person confirms it, through the `design` block.
 - Removing a tell is a refine-mode change; it does not license a redesign.
 
 ## Visual tells

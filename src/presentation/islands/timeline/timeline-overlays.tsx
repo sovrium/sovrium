@@ -19,6 +19,7 @@
 import { computeBadgeClasses } from '@/presentation/design/badge-default-classes'
 import {
   TIMELINE_DEPENDENCY_CLASSES,
+  TIMELINE_DEPENDENCY_CRITICAL_CLASSES,
   TIMELINE_TODAY_BADGE_PLACEMENT,
   TIMELINE_TODAY_CLASSES,
 } from '@/presentation/design/timeline-anatomy-classes'
@@ -88,25 +89,34 @@ export function TimelineTodayMarker({
  * two records, and a screen reader reaching it between two bars would announce
  * an unnamed decoration. Surfacing the relationship in the accessibility tree
  * needs the predecessor's LABEL, which belongs to a named affordance rather
- * than to a hairline.
+ * than to a hairline. A connector on the critical path is drawn destructive and
+ * twice as thick; the record it ends at says so in words (`timeline-view.tsx`).
  */
 export function TimelineDependencyLinks({
   links,
+  critical,
 }: {
   readonly links: readonly TimelineLink[]
+  /** The `from:to` pairs on the critical path, when one is drawn. */
+  readonly critical?: ReadonlySet<string>
 }): ReactElement {
   return (
     <>
-      {links.map((link) => (
-        <div
-          key={`dependency-${link.fromId}-${link.toId}`}
-          data-timeline-dependency={`${link.fromId}:${link.toId}`}
-          className={TIMELINE_DEPENDENCY_CLASSES}
-          // eslint-disable-next-line react-perf/jsx-no-new-object-as-prop -- the connector's span is a per-link time-axis position; React Compiler not yet enabled in Bun
-          style={{ left: `${String(link.left)}%`, width: `${String(link.width)}%` }}
-          aria-hidden="true"
-        />
-      ))}
+      {links.map((link) => {
+        const pair = `${link.fromId}:${link.toId}`
+        const onPath = critical?.has(pair) === true
+        return (
+          <div
+            key={`dependency-${link.fromId}-${link.toId}`}
+            data-timeline-dependency={pair}
+            {...(onPath ? { 'data-timeline-critical': 'true' } : {})}
+            className={onPath ? TIMELINE_DEPENDENCY_CRITICAL_CLASSES : TIMELINE_DEPENDENCY_CLASSES}
+            // eslint-disable-next-line react-perf/jsx-no-new-object-as-prop -- the connector's span is a per-link time-axis position; React Compiler not yet enabled in Bun
+            style={{ left: `${String(link.left)}%`, width: `${String(link.width)}%` }}
+            aria-hidden="true"
+          />
+        )
+      })}
     </>
   )
 }

@@ -7,6 +7,7 @@
 
 import { Effect, Layer } from 'effect'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import { pastTheAnswer } from '@/application/ports/services/write-context'
 import { trackBackgroundRun } from './background-runs'
 import type { Context } from 'effect'
 
@@ -39,6 +40,7 @@ export const AutomationFiberBridgeLive = Layer.succeed(
   AutomationFiberBridge,
   AutomationFiberBridge.of({
     promiseRunner: runOnAutomationServices,
-    trackBackground: trackBackgroundRun,
+    // A background run goes on past its request's answer, whatever answered it.
+    trackBackground: (program) => trackBackgroundRun(pastTheAnswer(program)),
   })
 )

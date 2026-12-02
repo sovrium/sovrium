@@ -1,0 +1,15 @@
+# One panelist opened in place: the address, the response they gave, the
+# status and the interview slot. Book a slot here and it shows on the
+# Interviews calendar. `?record=new` (or the toolbar's New button) opens it
+# empty to add someone by hand.
+#
+# The sheet is titled by the panelist's status: a viewer reads where each
+# panelist stands but not her name, so a title made of the name would leave
+# her a bare number.
+type: sheet
+id: panel-record
+title: Panelist, $record.status
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: panel

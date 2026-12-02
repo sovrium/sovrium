@@ -81,6 +81,37 @@ export const FormStepSchema = Schema.Struct({
 })
 
 /** @public */
+/**
+ * The review page a multi-step form may end on: every answer listed, each with
+ * a Change button reopening its step, and the form sent from there.
+ */
+export const FormReviewSchema = Schema.Struct({
+  enabled: Schema.Boolean.annotate({
+    description:
+      'End the form on a review page listing every answer on the path the respondent took, each with a Change button that reopens its step; the form is sent from the review. Only on a `multi-step` form: a `one-question` form always ends on its summary, and a single-page form shows every answer already.',
+  }),
+  title: Schema.optional(
+    Schema.String.annotate({
+      defaultNote: 'Review your answers',
+      description: 'Heading of the review page. Accepts a `$t:` key.',
+    }).pipe(Schema.check(Schema.isMinLength(1)))
+  ),
+  description: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'Text under the review heading, such as what happens once the form is sent. Accepts a `$t:` key.',
+    })
+  ),
+}).annotate({
+  identifier: 'FormReview',
+  title: 'Form Review Page',
+  description:
+    'A review page a multi-step form ends on, where every answer can be changed before sending.',
+})
+
+/** @public */
+export type FormReview = Schema.Schema.Type<typeof FormReviewSchema>
+/** @public */
 export type GoToRule = Schema.Schema.Type<typeof GoToRuleSchema>
 /** @public */
 export type FormStep = Schema.Schema.Type<typeof FormStepSchema>

@@ -17,7 +17,7 @@
       "component": "console-shell",
       "key": "container-1",
       "vars": {
-        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0"
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0"
       },
       "slots": {
         "trail": [
@@ -25,7 +25,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -55,7 +55,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$t:admin.automations.heading"
             },
@@ -116,7 +116,6 @@
                           "system": {
                             "endpoint": "/api/admin/automations/overview",
                             "valuePath": "totals.automations",
-                            "refreshMode": "poll",
                             "pollIntervalMs": 15000
                           }
                         },
@@ -134,7 +133,6 @@
                           "system": {
                             "endpoint": "/api/admin/automations/overview",
                             "valuePath": "totals.runs_24h",
-                            "refreshMode": "poll",
                             "pollIntervalMs": 15000
                           }
                         },
@@ -152,7 +150,6 @@
                           "system": {
                             "endpoint": "/api/admin/automations/overview",
                             "valuePath": "totals.failures_24h",
-                            "refreshMode": "poll",
                             "pollIntervalMs": 15000
                           }
                         },
@@ -164,7 +161,7 @@
                             "type": "link",
                             "props": {
                               "href": "/runs?automation-runs-filter.status=failed",
-                              "className": "text-sm font-medium text-foreground underline-offset-4 hover:underline",
+                              "className": "inline-flex min-h-6 items-center text-sm font-medium text-foreground underline underline-offset-4",
                               "data-testid": "runs-show-failed"
                             },
                             "content": "$t:admin.automations.metrics.showFailed"
@@ -181,7 +178,6 @@
                           "system": {
                             "endpoint": "/api/admin/automations/overview",
                             "valuePath": "totals.success_rate",
-                            "refreshMode": "poll",
                             "pollIntervalMs": 15000
                           }
                         },
@@ -246,30 +242,6 @@
                     {
                       "type": "native-select",
                       "props": {
-                        "id": "trigger-filter",
-                        "label": "$t:admin.automations.runs.filter.trigger",
-                        "className": "flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium"
-                      },
-                      "emptyOption": {
-                        "label": "$t:admin.automations.runs.filter.allTriggers"
-                      },
-                      "publishes": {
-                        "bindTo": "automation-runs-filter",
-                        "param": "triggerName"
-                      },
-                      "dataSource": {
-                        "system": {
-                          "endpoint": "/api/admin/automations",
-                          "rowsKey": "triggerNames",
-                          "idKey": "name"
-                        },
-                        "valueKey": "name",
-                        "labelKey": "label"
-                      }
-                    },
-                    {
-                      "type": "native-select",
-                      "props": {
                         "id": "status-filter",
                         "label": "$t:admin.automations.runs.filter.status",
                         "className": "flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium"
@@ -314,46 +286,95 @@
                       ]
                     },
                     {
-                      "type": "date-range-picker",
-                      "props": {
-                        "id": "runs-period-filter",
-                        "className": "[&>div>span:first-child]:sr-only [&_button]:h-8! [&_button]:py-0! [&_button]:text-sm!"
-                      },
-                      "label": "$t:admin.automations.runs.filter.period",
-                      "placeholder": "$t:admin.automations.runs.filter.anyTime",
-                      "presets": ["today", "last-7-days", "this-month", "last-month"],
-                      "publishes": {
-                        "bindTo": "automation-runs-filter",
-                        "params": {
-                          "from": "from",
-                          "to": "to"
-                        }
-                      }
-                    },
-                    {
-                      "type": "container",
-                      "key": "routine-runs-toggle-row",
-                      "element": "div",
-                      "props": {
-                        "className": "flex items-center gap-2"
-                      },
+                      "type": "popover",
+                      "key": "runs-more-filters",
+                      "floatingAlign": "start",
                       "children": [
                         {
-                          "type": "switch",
+                          "type": "button",
+                          "variant": "outline",
                           "props": {
-                            "id": "routine-runs-toggle",
-                            "aria-label": "$t:admin.automations.runs.filter.showRoutine"
-                          },
-                          "publishes": {
-                            "bindTo": "automation-runs-filter",
-                            "param": "routine",
-                            "url": true
+                            "data-testid": "runs-filters-trigger",
+                            "label": "$t:admin.common.filters"
                           }
                         },
                         {
-                          "type": "label",
-                          "for": "routine-runs-toggle",
-                          "text": "$t:admin.automations.runs.filter.showRoutine"
+                          "type": "container",
+                          "element": "div",
+                          "props": {
+                            "className": "flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 [&_[data-slot=native-select]]:w-full",
+                            "data-testid": "runs-filters-panel"
+                          },
+                          "children": [
+                            {
+                              "type": "native-select",
+                              "props": {
+                                "id": "trigger-filter",
+                                "label": "$t:admin.automations.runs.filter.trigger",
+                                "className": "flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium"
+                              },
+                              "emptyOption": {
+                                "label": "$t:admin.automations.runs.filter.allTriggers"
+                              },
+                              "publishes": {
+                                "bindTo": "automation-runs-filter",
+                                "param": "triggerName"
+                              },
+                              "dataSource": {
+                                "system": {
+                                  "endpoint": "/api/admin/automations",
+                                  "rowsKey": "triggerNames",
+                                  "idKey": "name"
+                                },
+                                "valueKey": "name",
+                                "labelKey": "label"
+                              }
+                            },
+                            {
+                              "type": "date-range-picker",
+                              "props": {
+                                "id": "runs-period-filter",
+                                "className": "[&>div>span:first-child]:sr-only [&_button]:h-8! [&_button]:py-0! [&_button]:text-sm!"
+                              },
+                              "label": "$t:admin.automations.runs.filter.period",
+                              "placeholder": "$t:admin.automations.runs.filter.anyTime",
+                              "presets": ["today", "last-7-days", "this-month", "last-month"],
+                              "publishes": {
+                                "bindTo": "automation-runs-filter",
+                                "params": {
+                                  "from": "from",
+                                  "to": "to"
+                                }
+                              }
+                            },
+                            {
+                              "type": "container",
+                              "key": "routine-runs-toggle-row",
+                              "element": "div",
+                              "props": {
+                                "className": "flex items-center gap-2"
+                              },
+                              "children": [
+                                {
+                                  "type": "switch",
+                                  "props": {
+                                    "id": "routine-runs-toggle",
+                                    "aria-label": "$t:admin.automations.runs.filter.showRoutine"
+                                  },
+                                  "publishes": {
+                                    "bindTo": "automation-runs-filter",
+                                    "param": "routine",
+                                    "url": true
+                                  }
+                                },
+                                {
+                                  "type": "label",
+                                  "for": "routine-runs-toggle",
+                                  "text": "$t:admin.automations.runs.filter.showRoutine"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     },
@@ -408,7 +429,6 @@
                             "submissionId"
                           ]
                         },
-                        "refreshMode": "poll",
                         "pollIntervalMs": 15000
                       }
                     },
@@ -585,7 +605,8 @@
                     "countLabel": {
                       "one": "$t:admin.count.runs.one",
                       "other": "$t:admin.count.runs.other"
-                    }
+                    },
+                    "emptyDescription": "$t:admin.automations.runs.emptyGuide"
                   }
                 }
               ]
@@ -656,7 +677,6 @@
                       {
                         "field": "placeholderCount",
                         "label": "$t:admin.automations.catalog.col.setup",
-                        "width": 150,
                         "valueLabels": {
                           "1": "$t:admin.automations.catalog.needsSetup.1",
                           "2": "$t:admin.automations.catalog.needsSetup.2",
@@ -690,8 +710,7 @@
                       },
                       {
                         "field": "placeholders",
-                        "label": "$t:admin.automations.catalog.col.placeholders",
-                        "minWidth": 200
+                        "label": "$t:admin.automations.catalog.col.placeholders"
                       },
                       {
                         "type": "actions",
@@ -707,8 +726,7 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.automations.catalog.pause.toast",
-                                "variant": "success",
-                                "refetch": "automations-catalog-grid"
+                                "variant": "success"
                               },
                               "onError": {
                                 "type": "toast",
@@ -736,8 +754,7 @@
                               "method": "POST",
                               "onSuccess": {
                                 "type": "toast",
-                                "message": "$t:admin.automations.catalog.resume.toast",
-                                "refetch": "automations-catalog-grid"
+                                "message": "$t:admin.automations.catalog.resume.toast"
                               }
                             },
                             "visibleWhen": {
@@ -776,7 +793,7 @@
               "type": "text",
               "element": "p",
               "props": {
-                "className": "text-foreground text-md font-medium"
+                "className": "text-foreground text-sm font-medium"
               },
               "content": "$t:admin.automations.empty.heading"
             },
@@ -784,7 +801,7 @@
               "type": "text",
               "element": "p",
               "props": {
-                "className": "text-muted-foreground max-w-md text-md leading-relaxed"
+                "className": "text-muted-foreground max-w-md text-sm leading-relaxed"
               },
               "content": "$t:admin.automations.empty.body"
             },
@@ -792,7 +809,7 @@
               "type": "text",
               "element": "p",
               "props": {
-                "className": "text-foreground-subtle mt-1 max-w-md text-md italic"
+                "className": "text-foreground-subtle mt-1 max-w-md text-sm italic"
               },
               "content": "$t:admin.automations.empty.hint"
             }

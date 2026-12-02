@@ -16,10 +16,11 @@
  * in place of the button, a native `<select>` named by `editSelect.label` and
  * preset to the row's value; committing dispatches the action with the picked
  * value OVERRIDING `$record.<field>`, through the same row-action handler, so
- * the action's `onSuccess.refetch` re-reads the grid.
+ * the grid reads itself again after the action.
  */
 
 import { useId, useRef, useState, type ReactElement } from 'react'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { verdictAttributes, withVerdict } from '@/presentation/design/disabled-reason'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
@@ -35,8 +36,8 @@ import { RowConfirmDialog } from './row-confirm-dialog'
 import { rowOf } from './row-origin'
 import { claimTriggerFocus, requestTriggerFocus } from './trigger-focus'
 import { triggerTone, useTriggerPress } from './trigger-press'
-import type { ActionClickHandler, ActionControlLabels } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionClickHandler, ActionControlLabels } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 /** A plain button, named `button` as the page's own button component is. */
@@ -69,6 +70,7 @@ function ActionTriggerButton({
   const controlId = controlIdOf(action)
   const button = (
     <button
+      {...buttonSlotAttributes('sm')}
       {...NAMED_BUTTON}
       ref={(node) => {
         onNode(node)

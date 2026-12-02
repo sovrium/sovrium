@@ -1,0 +1,44 @@
+# Six invites across two waves: the first went out twelve days before the
+# day you seed and two of its teams have joined; the second is half sent.
+# Each points at a signup already marked Invited.
+records:
+  - key: i01
+    fields:
+      signup: '@waitlist_responses.s04'
+      wave: Wave 1
+      status: Joined
+      invited_on: '{{today-12d}}'
+      owner: '@user:priya.raman@lumenlabs.example'
+  - key: i02
+    fields:
+      signup: '@waitlist_responses.s10'
+      wave: Wave 1
+      status: Joined
+      invited_on: '{{today-12d}}'
+      owner: '@user:priya.raman@lumenlabs.example'
+  - key: i03
+    fields:
+      signup: '@waitlist_responses.s02'
+      wave: Wave 1
+      status: Sent
+      invited_on: '{{today-12d}}'
+      owner: '@user:jonas.weber@lumenlabs.example'
+  - key: i04
+    fields:
+      signup: '@waitlist_responses.s01'
+      wave: Wave 2
+      status: Sent
+      invited_on: '{{today-2d}}'
+      owner: '@user:jonas.weber@lumenlabs.example'
+  - key: i05
+    fields:
+      signup: '@waitlist_responses.s05'
+      wave: Wave 2
+      status: To send
+      owner: '@user:jonas.weber@lumenlabs.example'
+  - key: i06
+    fields:
+      signup: '@waitlist_responses.s08'
+      wave: Wave 2
+      status: To send
+      owner: '@user:jonas.weber@lumenlabs.example'

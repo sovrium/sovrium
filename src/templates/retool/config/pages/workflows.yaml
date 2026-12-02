@@ -1,0 +1,103 @@
+# The workflows of this app: each one's trigger, whether it is on, and what
+# it still needs before it can run.
+#
+# The list reads the platform's own record of the workflows declared in
+# config/automations/, so it is never out of date and never written by hand.
+# A workflow `sovrium import` brings in arrives switched off, with a To set
+# column naming what to fill in (a connection variable, a value the export
+# did not carry). Fill those in, set `enabled: true` in its file, restart, and
+# it reads On here. Admins only: the list names every workflow's internals.
+name: workflows
+path: /workflows
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Workflows · Alder & Pine Supply
+  description: Each workflow of this app, its trigger, its state and what it still needs.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.workflows'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: '$t:ui.each-workflow-is-a-trigger-and-the-steps-after-i'
+              - type: table
+                props:
+                  aria-label: '$t:ui.workflows'
+                dataSource:
+                  system:
+                    endpoint: /api/admin/automations
+                    rowsKey: items
+                    idKey: name
+                columns:
+                  - { field: label, label: '$t:ui.workflow', frozen: true }
+                  - { field: name, label: File }
+                  - { field: triggers, label: '$t:ui.trigger' }
+                  - field: state
+                    label: '$t:ui.state'
+                    # Off is quieter than On: a switched-off workflow runs nothing.
+                    cellStyle:
+                      - { when: { eq: active }, className: font-medium text-foreground }
+                      - { when: { eq: paused }, className: text-muted-foreground }
+                      - { when: { eq: disabled }, className: text-muted-foreground }
+                    valueLabels:
+                      active: 'On'
+                      paused: Paused
+                      disabled: 'Off'
+                  - { field: placeholders, label: '$t:ui.to-set' }
+                emptyMessage: '$t:ui.no-workflow-yet'
+                emptyDescription: '$t:ui.declare-one-in-config-automations-or-bring-yours'
+              # The outside servers the assistant reaches, and whether each is
+              # connected or still needs declaring in MCP_CLIENT_SERVERS.
+              - type: container
+                element: section
+                props:
+                  aria-label: '$t:ui.connections'
+                  className: flex flex-col gap-2.5 pt-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: '$t:ui.connections'
+                  - type: text
+                    element: p
+                    props:
+                      className: max-w-[68ch] text-sm text-muted-foreground
+                    content: '$t:ui.connections-explained'
+                  - type: list
+                    dataSource:
+                      system:
+                        endpoint: /api/ai/mcp/client/status
+                        rowsKey: servers
+                        idKey: name
+                    listDisplay:
+                      emptyMessage: '$t:ui.no-outside-server'
+                      itemTemplate:
+                        title: $record.name
+                        metadata:
+                          - { field: status, format: badge }

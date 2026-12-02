@@ -303,6 +303,51 @@ export const DensitySchema = Schema.Struct({
     )
   ),
 
+  /**
+   * Whether the ladder also sizes the controls Sovrium draws.
+   *
+   * ## Why a switch, and why `fixed` is the default
+   *
+   * The ladder has always carried `controlH` and `buttonH`, and no control
+   * read them: a field and a button were drawn at their recipe's own size
+   * whatever the step said, and only table rows and cells followed the step.
+   * Most shipped templates declare a ladder whose `controlH` (36px) is not the
+   * height their fields are drawn at (32px). Wiring the two numbers for every
+   * app that declares a ladder would therefore resize those apps without their
+   * authors asking. So the reach is opted into, once, and an app that does not
+   * opt in renders exactly as it did before the key existed, its stylesheet
+   * included.
+   *
+   * Spelled as two literals rather than a boolean so the absent value has a
+   * name an author can write and a reader can look up.
+   *
+   * ## What `scaled` reaches
+   *
+   * Buttons, fields, selects, menu items, tabs, sidebar entries and the
+   * buttons other components draw inside themselves (a confirmation, a sheet,
+   * a pager) take their height from the active step: `controlH` for an
+   * ordinary control, `buttonH` for a small one and for the minimum height of
+   * a menu item. Their padding grows with the height, and their text takes the
+   * `body` and `bodySmall` steps of `design.typeScale` when those are declared.
+   *
+   * A step whose `controlH` is below the 24px control floor
+   * ({@link DENSITY_FLOORS}), or whose `buttonH` is below 28px (the
+   * extra-small button measures six sevenths of it), is refused when the
+   * ladder sizes controls. Under
+   * `fixed` those two numbers reach no control, so the floor has nothing to
+   * guard there and existing configs keep decoding.
+   */
+  controls: Schema.optional(
+    Schema.Literals(['fixed', 'scaled']).pipe(
+      Schema.annotate({
+        title: 'Control Sizing',
+        description:
+          "Whether the density ladder also sizes the controls Sovrium draws. 'fixed' (the default): buttons, fields, selects, menus, tabs and sidebar entries keep their built-in size, and the ladder sizes table rows and cells only. 'scaled': each control takes its height from the active step, controlH for an ordinary control and buttonH for a small one or a menu item, its padding grows in proportion, and its text follows the body and bodySmall steps of design.typeScale when they are declared. Under 'scaled', a step whose controlH is below 24px, or whose buttonH is below 28px, is refused.",
+        examples: ['scaled'],
+      })
+    )
+  ),
+
   /** The accessibility floors. Declarable, unchangeable, and read by nothing. */
   floors: Schema.optional(DensityFloorsSchema),
 }).pipe(

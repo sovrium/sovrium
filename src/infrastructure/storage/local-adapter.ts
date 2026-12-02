@@ -6,17 +6,19 @@
  */
 
 import { constants } from 'node:fs'
-import { access, lstat, mkdir, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readdir, rename, stat, unlink } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import {
   compareStorageKeys,
   isCanonicalStorageKey,
   isStagingName,
+  isStoreMarkName,
 } from '@/domain/kernel/identity/storage-key'
 import { listFilesBelow } from '@/infrastructure/filesystem/list-files-below'
 import { PRIVATE_DIRECTORY_MODE } from '@/infrastructure/filesystem/private-modes'
 import { hashStream, readStreamWithin } from './bounded-read'
-import type { StoredObjectHash } from '@/application/ports/services/storage-service'
+import { writeContentToHandle } from './upload-content'
+import type { StoredObjectHash, UploadContent } from '@/application/ports/services/storage-service'
 
 /**
  * Validate that a local storage directory exists and is writable.
@@ -69,7 +71,7 @@ export const resolveStoragePath = (directory: string, key: string): string => {
 export const localUpload = async (
   directory: string,
   key: string,
-  content: Uint8Array
+  content: UploadContent
 ): Promise<void> => {
   const filePath = resolveStoragePath(directory, key)
   await mkdir(dirname(filePath), { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
@@ -77,7 +79,7 @@ export const localUpload = async (
 }
 
 /** Remove a file that may not be there: absent is what was asked for. */
-const unlinkIfPresent = async (path: string): Promise<void> => {
+export const unlinkIfPresent = async (path: string): Promise<void> => {
   try {
     await unlink(path)
   } catch (error) {
@@ -94,13 +96,18 @@ const unlinkIfPresent = async (path: string): Promise<void> => {
 export const localStageWrite = async (
   directory: string,
   key: string,
-  content: Uint8Array
+  content: UploadContent
 ): Promise<{ readonly commit: () => Promise<void>; readonly discard: () => Promise<void> }> => {
   const filePath = resolveStoragePath(directory, key)
   await mkdir(dirname(filePath), { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
   const stagedPath = join(dirname(filePath), `.sovrium-staging-${crypto.randomUUID()}`)
   try {
-    await writeFile(stagedPath, content, { flag: 'wx' })
+    const staged = await open(stagedPath, 'wx')
+    try {
+      await writeContentToHandle(staged, content)
+    } finally {
+      await staged.close()
+    }
   } catch (error) {
     await unlinkIfPresent(stagedPath)
     throw error
@@ -108,27 +115,6 @@ export const localStageWrite = async (
   return {
     commit: () => rename(stagedPath, filePath),
     discard: () => unlinkIfPresent(stagedPath),
-  }
-}
-
-/**
- * {@link localUpload} that replaces nothing: the file is created exclusively
- * (`wx`), so `taken` comes back when anything is already stored at `key`,
- * and what is there is left as it was.
- */
-export const localUploadCreateOnly = async (
-  directory: string,
-  key: string,
-  content: Uint8Array
-): Promise<'written' | 'taken'> => {
-  const filePath = resolveStoragePath(directory, key)
-  await mkdir(dirname(filePath), { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-  try {
-    await writeFile(filePath, content, { flag: 'wx' })
-    return 'written'
-  } catch (error) {
-    if ((error as { readonly code?: unknown }).code === 'EEXIST') return 'taken'
-    throw error
   }
 }
 
@@ -251,11 +237,14 @@ export const localList = async (directory: string, prefix: string): Promise<read
   const folder = listingFolder(directory, prefix)
   if (await folderCrossesLink(directory, folder.keyBase)) return []
   try {
-    return (await listFilesBelow(folder.path))
-      .filter((path) => !isStagedPath(path))
-      .map((path) => folder.keyBase + path)
-      .filter((key) => key.startsWith(prefix))
-      .toSorted(compareStorageKeys)
+    return (
+      (await listFilesBelow(folder.path))
+        .filter((path) => !isStagedPath(path))
+        .map((path) => folder.keyBase + path)
+        // The store's mark names the store; it is no stored object (`store-mark.ts`).
+        .filter((key) => key.startsWith(prefix) && !isStoreMarkName(key))
+        .toSorted(compareStorageKeys)
+    )
   } catch (error) {
     if (isAbsentDirectory(error)) return []
     throw error
@@ -297,7 +286,11 @@ const walkInKeyOrder = async (
   const { prefix, after, limit, out } = page
   const items = (await readDir(path))
     .filter((entry) => !entry.isSymbolicLink())
-    .filter((entry) => entry.isDirectory() || !isStagingName(entry.name))
+    .filter(
+      (entry) =>
+        entry.isDirectory() ||
+        (!isStagingName(entry.name) && !isStoreMarkName(keyBase + entry.name))
+    )
     .map((entry) =>
       entry.isDirectory()
         ? { key: `${keyBase}${entry.name}/`, path: join(path, entry.name) }
@@ -367,8 +360,8 @@ export const localGetTotalBytes = async (directory: string): Promise<number> => 
     if (isAbsentDirectory(error)) return []
     throw error
   })
-  // Bytes staged for a write in progress are no stored object's.
-  const stored = files.filter((path) => !isStagedPath(path))
+  // Bytes staged for a write in progress, and the store's mark, are no stored object's.
+  const stored = files.filter((path) => !isStagedPath(path) && !isStoreMarkName(path))
   const sizes = await Promise.all(
     stored.map(async (path) => {
       try {

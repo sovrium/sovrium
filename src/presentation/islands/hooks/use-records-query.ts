@@ -5,29 +5,25 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-  type UseQueryResult,
-} from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { keepPreviousData, type UseQueryResult } from '@tanstack/react-query'
+import { tableReads, usePlannedQuery, type PlannedReads } from '../runtime/planned-query'
 import {
   toApiConditions,
   buildSortParam,
   RECORDS_PAGE_SIZE,
-  retryUnlessRateLimited,
   retryUnlessAnswered,
   fetchTableRecords,
+  tablePageAddress,
+  tablePageOf,
 } from '../runtime/records-api'
+import { seededQueryOptions } from '../runtime/seed-page-data'
 import { fetchSystemEndpoint } from './use-system-source-fetch'
 import { fetchWholeEnvelope, readsWholeEnvelope } from './whole-envelope-policy'
+import type { SharedRecordsParams } from '../runtime/shared-filter-param'
 import type { LazySharedRequest } from './use-lazy-shared-filter'
 import type { LiveRefreshSource } from './use-realtime-subscription'
 import type { SharedFilterBindingConfig } from './use-shared-filter'
 import type { FetchResult } from './use-system-source-fetch'
-import type { SharedRecordsParams } from '../runtime/shared-filter-param'
-import type { TableRecord } from '../runtime/types'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 import type { SystemSource } from '@/domain/models/app/pages/components/system-source'
 
@@ -87,6 +83,10 @@ export interface RecordsDataSource extends SharedFilterBindingConfig, LiveRefres
   readonly view?: string
   /** The language translatable fields read in, stamped by the server (`?lang=`). */
   readonly lang?: string
+  /** The fields it draws, stamped by the server: every read asks them alone (`?fields=`). */
+  readonly readFields?: string
+  /** The other tables its records show values of, stamped by the server (`page-data-reads.ts`). */
+  readonly reads?: readonly string[]
   readonly filter?: readonly DataFilter[]
   readonly sort?: readonly DataSort[]
   /**
@@ -124,7 +124,7 @@ export interface RecordsDataSource extends SharedFilterBindingConfig, LiveRefres
  * accepts any positive integer for `limit`, so the value genuinely can exceed
  * the ceiling.
  */
-const resolvePageSize = (dataSource: RecordsDataSource | undefined): number =>
+export const resolvePageSize = (dataSource: RecordsDataSource | undefined): number =>
   dataSource?.limit !== undefined && dataSource.limit > 0
     ? Math.min(Math.floor(dataSource.limit), RECORDS_PAGE_SIZE)
     : RECORDS_PAGE_SIZE
@@ -134,7 +134,7 @@ const resolvePageSize = (dataSource: RecordsDataSource | undefined): number =>
 // ---------------------------------------------------------------------------
 
 /** A binding reduced to the values one page request depends on. */
-interface PageRequest {
+export interface PageRequest {
   readonly system: SystemSource | undefined
   readonly table: string | undefined
   readonly view: string | undefined
@@ -151,7 +151,7 @@ interface PageRequest {
  * and the difference is the whole contract: only the paging hook spends the
  * declared `limit` (see the field's own note above).
  */
-const buildPageRequest = (
+export const buildPageRequest = (
   dataSource: RecordsDataSource | undefined,
   pageSize: number,
   shared: SharedRecordsParams
@@ -161,9 +161,12 @@ const buildPageRequest = (
   view: dataSource?.view,
   sortParam: buildSortParam(dataSource?.sort),
   filterParam: shared.filterParam,
-  extraParams: dataSource?.lang
-    ? { ...shared.extraParams, lang: dataSource.lang }
-    : shared.extraParams,
+  extraParams: {
+    ...shared.extraParams,
+    ...(dataSource?.lang ? { lang: dataSource.lang } : {}),
+    // The fields the element draws, each row with only the envelope keys they name.
+    ...(dataSource?.readFields ? { fields: dataSource.readFields, envelope: 'lean' } : {}),
+  },
   pageSize,
 })
 
@@ -173,14 +176,15 @@ const buildPageRequest = (
  * (`useLazySharedFilter`) — that hook lives apart so the views that never
  * bind (a record drawer, a picker, a single record) do not load it.
  */
-const unboundRequest = (dataSource: RecordsDataSource | undefined): LazySharedRequest => ({
+export const unboundRequest = (dataSource: RecordsDataSource | undefined): LazySharedRequest => ({
   filterParam: buildFilterParam(dataSource?.filter),
   extraParams: {},
   ready: true,
 })
 
 /** A binding is present, so the query has somewhere to fetch from. */
-const isBound = (request: PageRequest): boolean => Boolean(request.system) || Boolean(request.table)
+export const isBound = (request: PageRequest): boolean =>
+  Boolean(request.system) || Boolean(request.table)
 
 /**
  * The cache key for a binding.
@@ -190,7 +194,7 @@ const isBound = (request: PageRequest): boolean => Boolean(request.system) || Bo
  * `pageSize` is in both shapes because it changes what comes back — two lists
  * on one table asking for different page sizes must not share the smaller one.
  */
-const buildPageQueryKey = (prefix: string, request: PageRequest): readonly unknown[] =>
+export const buildPageQueryKey = (prefix: string, request: PageRequest): readonly unknown[] =>
   request.system
     ? [
         `${prefix}-system`,
@@ -211,7 +215,7 @@ const buildPageQueryKey = (prefix: string, request: PageRequest): readonly unkno
       ]
 
 /** Fetch page `pageIndex` from whichever binding the request names. */
-const fetchRecordsPage = (request: PageRequest, pageIndex: number): Promise<FetchResult> => {
+export const fetchRecordsPage = (request: PageRequest, pageIndex: number): Promise<FetchResult> => {
   const { system, table, view, sortParam, filterParam, extraParams, pageSize } = request
   if (system && readsWholeEnvelope({ ...request, system }, pageIndex)) {
     return fetchWholeEnvelope(system)
@@ -230,6 +234,20 @@ const fetchRecordsPage = (request: PageRequest, pageIndex: number): Promise<Fetc
   })
 }
 
+/**
+ * What a list-family view reads: its table's records, which a write patches by
+ * id, and the tables those records show values of; a system source reads what
+ * its answer names.
+ */
+export const recordsReads = (dataSource: RecordsDataSource | undefined): PlannedReads =>
+  dataSource?.table === undefined || dataSource.system !== undefined
+    ? { reads: 'answer', class: 'rows' }
+    : {
+        reads: tableReads(dataSource.table, dataSource.reads),
+        class: 'rows',
+        rows: { table: dataSource.table, opaque: dataSource.view !== undefined },
+      }
+
 // ---------------------------------------------------------------------------
 // Records query hook
 // ---------------------------------------------------------------------------
@@ -243,151 +261,58 @@ const fetchRecordsPage = (request: PageRequest, pageIndex: number): Promise<Fetc
  * otherwise from the DB-table records API. The query is disabled until a binding
  * is present.
  */
-export function useRecordsQuery(
+/**
+ * The request a list-family view sends: one page big enough to hold the whole
+ * set — these callers render every row they receive and offer no control that
+ * could fetch a second page — unless the view is `bounded` by its declared
+ * `limit`.
+ */
+const recordsRequest = (
+  dataSource: RecordsDataSource | undefined,
+  shared: LazySharedRequest,
+  bounded: boolean
+): PageRequest =>
+  buildPageRequest(dataSource, bounded ? resolvePageSize(dataSource) : RECORDS_PAGE_SIZE, shared)
+
+/** The cache key of {@link useRecordsQuery}: where a record created from the view shows at once. */
+export const recordsQueryKey = (
   keyPrefix: string,
   dataSource: RecordsDataSource | undefined,
   shared: LazySharedRequest = unboundRequest(dataSource),
   bounded = false
-): UseQueryResult<FetchResult> {
-  // One page big enough to hold the whole set — these callers render every row
-  // they receive and offer no control that could fetch a second page — unless
-  // the view is `bounded` by its declared `limit`.
-  const pageSize = bounded ? resolvePageSize(dataSource) : RECORDS_PAGE_SIZE
-  const request = buildPageRequest(dataSource, pageSize, shared)
+): readonly unknown[] =>
+  buildPageQueryKey(`${keyPrefix}-records`, recordsRequest(dataSource, shared, bounded))
 
-  return useQuery({
+/** A view's own reader of its request, in place of the first page (a calendar's every page). */
+export type PageReader = (request: PageRequest) => Promise<FetchResult>
+
+export function useRecordsQuery(
+  keyPrefix: string,
+  dataSource: RecordsDataSource | undefined,
+  shared: LazySharedRequest = unboundRequest(dataSource),
+  bounded: boolean | PageReader = false
+): UseQueryResult<FetchResult> {
+  const request = recordsRequest(dataSource, shared, bounded === true)
+  const read = typeof bounded === 'function' ? bounded : undefined
+
+  return usePlannedQuery({
     queryKey: buildPageQueryKey(`${keyPrefix}-records`, request),
+    meta: recordsReads(dataSource),
     // Held until a bound channel has been read, so the first request is the
     // filtered one rather than everything followed by a re-fetch.
     enabled: isBound(request) && shared.ready,
     retry: retryUnlessAnswered,
-    queryFn: (): Promise<FetchResult> => fetchRecordsPage(request, 0),
+    queryFn: (): Promise<FetchResult> => (read ? read(request) : fetchRecordsPage(request, 0)),
+    // The page's data block answers the first page when the plan read it.
+    ...(read ? {} : seededQueryOptions(firstPageAddress(request, shared.ready), tablePageOf)),
     // A changed key (a filter, a sort) keeps the rows on screen until the new
     // answer lands, rather than dropping the view back to its skeleton.
     placeholderData: keepPreviousData,
   })
 }
 
-// ---------------------------------------------------------------------------
-// Paged records query — one page at a time, kept and appended
-// ---------------------------------------------------------------------------
-
-/**
- * The index of the page after the ones already fetched, or `undefined` when
- * there is nothing left.
- *
- * A page that came back EMPTY ends the walk whatever the reported total claims:
- * an endpoint whose count disagrees with its rows must not spin forever, and
- * no page at all has no next one.
- */
-const nextPageIndex = (
-  last: FetchResult | undefined,
-  all: readonly FetchResult[]
-): number | undefined => {
-  const loaded = all.reduce((sum, page) => sum + page.records.length, 0)
-  if (!last?.records.length || loaded >= last.total) return undefined
-  return all.length
-}
-
-/** What a paged view needs: the rows so far, and whether there are more. */
-export interface RecordsPages {
-  readonly records: readonly TableRecord[]
-  readonly total: number
-  /** The FIRST page is in flight, so there is nothing to render yet. */
-  readonly isLoading: boolean
-  readonly isError: boolean
-  readonly error: unknown
-  /** More rows exist beyond the ones already fetched. */
-  readonly hasMore: boolean
-  /**
-   * A LATER page is in flight, with earlier pages already on screen.
-   *
-   * Distinct from `isLoading`, and a view showing a "load more" control needs
-   * exactly this one: by the time that control is on screen the first page has
-   * resolved, so `isLoading` is false and can never become true again. Reporting
-   * progress from `isLoading` therefore yields a control that is permanently
-   * idle no matter how long a page takes.
-   *
-   * It is also true while the rows on screen are still the page the server
-   * drew and the read behind them has not answered: no page is held yet to ask
-   * for the next of, so a press or a scroll made then would only read the first
-   * page again. Reporting it as loading keeps the control busy, and an infinite
-   * list asks again once the read lands.
-   */
-  readonly isLoadingMore: boolean
-  /** Fetch the next page and APPEND it to the rows already rendered. */
-  readonly loadMore: () => void
-  /** Ask again after a failed read — what a rate-limited view's Retry spends. */
-  readonly retry: () => void
-  /** The rows are still the first page the server drew: no read has answered yet. */
-  readonly showsDrawn: boolean
-}
-
-/**
- * The accumulating sibling of {@link useRecordsQuery}: fetches ONE page at a
- * time and keeps the pages it has already fetched.
- *
- * `useRecordsQuery` requests a whole set in a single call, which is right for a
- * view that draws every row up-front. A view offering "load more" needs the
- * other shape — an initial page bounded by the binding's `limit`, and a way to
- * ask for the next one WITHOUT re-transferring what is already on screen. That
- * last clause is why this is an infinite query rather than a widening single
- * one: re-requesting page 1 with a bigger limit renders the same thing and
- * costs the whole set again on every click.
- *
- * `hasMore` is derived from the reported total rather than from a full last
- * page, so a set whose size is an exact multiple of the page size does not
- * offer one final click that loads nothing.
- */
-export function useRecordsPagesQuery(
-  keyPrefix: string,
-  dataSource: RecordsDataSource | undefined,
-  shared: LazySharedRequest = unboundRequest(dataSource),
-  drawn?: FetchResult
-): RecordsPages {
-  const request = buildPageRequest(dataSource, resolvePageSize(dataSource), shared)
-
-  const query = useInfiniteQuery({
-    queryKey: buildPageQueryKey(`${keyPrefix}-record-pages`, request),
-    enabled: isBound(request) && shared.ready,
-    retry: retryUnlessRateLimited,
-    initialPageParam: 0,
-    queryFn: ({ pageParam }): Promise<FetchResult> => fetchRecordsPage(request, pageParam),
-    getNextPageParam: nextPageIndex,
-    // Same as `useRecordsQuery`: a changed key keeps the rows already shown;
-    // before any answer, the first page the server drew stands in for it.
-    placeholderData: (previous) => previous ?? (drawn && { pages: [drawn], pageParams: [0] }),
-  })
-
-  // `fetchNextPage` resolves with the whole query result; nothing here awaits
-  // it, and an in-flight page is already reported through `query`. The wrapper
-  // exists so the caller's `onClick` is a plain void handler rather than a
-  // floating promise every call site would have to void separately.
-  const { fetchNextPage, refetch } = query
-  const loadMore = useCallback(() => {
-    void fetchNextPage()
-  }, [fetchNextPage])
-  const retry = useCallback(() => {
-    void refetch()
-  }, [refetch])
-
-  const pages = query.data?.pages ?? []
-  const last = pages.at(-1)
-  // `drawn` cannot be `undefined` here while placeholder pages show: those
-  // pages are the drawn one or the last key's, never empty.
-  const showsDrawn = pages[0] === drawn && query.isPlaceholderData
-  return {
-    records: pages.flatMap((page) => page.records),
-    total: last?.total ?? 0,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    // Read off the pages shown, placeholder ones included: `hasNextPage` reads
-    // only the cached pages, so it says "no more" over the page the server drew.
-    hasMore: nextPageIndex(last, pages) !== undefined,
-    isLoadingMore: query.isFetchingNextPage || showsDrawn,
-    loadMore,
-    retry,
-    showsDrawn,
-  }
-}
+/** The address of a table binding's first page, once it knows its question. */
+export const firstPageAddress = (request: PageRequest, ready: boolean): string | undefined =>
+  ready && request.system === undefined && request.table !== undefined
+    ? tablePageAddress({ ...request, table: request.table, pageIndex: 0 })
+    : undefined

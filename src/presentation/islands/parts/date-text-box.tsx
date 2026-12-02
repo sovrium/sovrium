@@ -211,6 +211,8 @@ function CalendarButton({
 }): ReactElement {
   return (
     <button
+      data-slot="button"
+      data-size="icon-xs"
       ref={calendar.button}
       type="button"
       aria-label={label}

@@ -43,11 +43,11 @@ import type { Context } from 'hono'
  * instead: the canonical 401 when there is no session, the sanitized error
  * envelope when the account store did not answer.
  */
-export const resolveApprovalCaller = (c: Context) =>
+export const resolveApprovalCaller = (c: Context, app: App) =>
   Effect.gen(function* () {
     const auth = requireSession(c)
     if (!auth.ok) return { ok: false, response: auth.response } as const
-    const loaded = yield* Effect.result(loadApprovalCaller(auth.session.userId))
+    const loaded = yield* Effect.result(loadApprovalCaller(auth.session.userId, app))
     if (loaded._tag === 'Failure') {
       return { ok: false, response: toErrorResponse(c, loaded.failure) } as const
     }
@@ -78,7 +78,7 @@ export function handleListApprovals(c: Context, app: App): Promise<Response> {
 
 const listApprovalsProgram = (c: Context, app: App) =>
   Effect.gen(function* () {
-    const resolved = yield* resolveApprovalCaller(c)
+    const resolved = yield* resolveApprovalCaller(c, app)
     if (!resolved.ok) return resolved.response
 
     const query = Schema.decodeUnknownResult(listAutomationApprovalsQuerySchema)({

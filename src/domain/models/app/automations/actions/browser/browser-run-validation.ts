@@ -7,13 +7,26 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { parseDuration } from '@/domain/kernel/time/parse-duration'
+import {
+  inlineStepsOf,
+  stepWalkerOf,
+  type ReachedStep,
+  type StepOwner,
+} from '@/domain/models/app/automations/reachable-steps-service'
 import { envReferencesIn } from '@/domain/models/app/env-reference-service'
 import { hostOf, isAllowedHost, writtenOutUrl } from './browser-host-service'
 import { LOCATOR_KINDS } from './step-locator'
 
 /**
  * The rules of a `browser/run` step that are refused before the app starts,
- * each naming the automation, the action and the browser step.
+ * each naming the automation or action template, the action and the browser
+ * step.
+ *
+ * They read the steps an automation or a template can run
+ * (`reachable-steps-service`): a step written in an action template is judged
+ * with the template's own variables, and again with the `$vars` of each step
+ * using it, the refusal then adding the automation (or template) whose
+ * `$vars` produced it.
  *
  * Two of them the schema also holds — a locator with exactly one way of
  * finding its element, and `confirm` only on an irreversible click — and are
@@ -26,42 +39,112 @@ import { LOCATOR_KINDS } from './step-locator'
  * which relates the step to the app's `env` declarations.
  *
  * {@link browserHoldRefusals} needs the operator's `BROWSER_HOLD_MAX_MS` and
- * is run at boot. Pure.
+ * is run at boot; it reads automations only, since a hold beyond the limit
+ * is capped at run. Pure.
  */
 
 type RawRecord = Readonly<Record<string, unknown>>
 
-/** A `browser/run` action, with the automation it belongs to. */
+/** A `browser/run` action, with how a refusal names where it is. */
 interface BrowserRunAt {
-  readonly automation: string
+  /** `Automation 'x', action 'browse'`, or `Action template 'y', action 'browse'`. */
+  readonly owner: string
+  /** `, through automation 'z'` when the `$vars` of a step using the template shaped it. */
+  readonly through: string
   readonly action: RawRecord
 }
 
-/**
- * Every `browser/run` action reachable from an automation's `actions`, however
- * deeply a `path` or a `loop` nests it. Only the keys that hold steps are
- * followed.
- */
-function browserRunsOf(value: unknown): readonly RawRecord[] {
-  if (Array.isArray(value)) return value.flatMap(browserRunsOf)
-  if (!isRecord(value)) return []
-  const self = value['type'] === 'browser' && value['operator'] === 'run' ? [value] : []
-  const props = isRecord(value['props']) ? value['props'] : {}
-  const nested = [value['actions'], value['paths'], props['actions'], props['paths']].flatMap(
-    browserRunsOf
-  )
-  return [...self, ...nested]
-}
+const isBrowserRun = (step: RawRecord): boolean =>
+  step['type'] === 'browser' && step['operator'] === 'run'
+
+const nameOf = (entry: RawRecord): string => String(entry['name'] ?? '(unnamed)')
+
+const actionLabel = (action: RawRecord): string => `action '${nameOf(action)}'`
 
 /** Every `browser/run` action of the config, with its automation's name. */
 const browserRunsOfConfig = (config: unknown): readonly BrowserRunAt[] => {
   const automations = isRecord(config) ? config['automations'] : undefined
   if (!Array.isArray(automations)) return []
   return automations.filter(isRecord).flatMap((automation) =>
-    browserRunsOf(automation['actions']).map((action) => ({
-      automation: String(automation['name'] ?? '(unnamed)'),
-      action,
-    }))
+    inlineStepsOf(automation['actions'])
+      .filter(isBrowserRun)
+      .map((action) => ({
+        owner: `Automation '${nameOf(automation)}', ${actionLabel(action)}`,
+        through: '',
+        action,
+      }))
+  )
+}
+
+const listOf = (config: RawRecord, key: 'actions' | 'automations'): readonly RawRecord[] => {
+  const list = config[key]
+  return Array.isArray(list) ? list.filter(isRecord) : []
+}
+
+/** Where a step reached from `root` is named: by the template declaring it, or by the root. */
+const reachedAt = (
+  root: StepOwner,
+  reached: ReachedStep,
+  templateActionNames: ReadonlyMap<string, string>
+): BrowserRunAt | undefined => {
+  const declaring = reached.through.at(-1)
+  // A step of a called automation is that automation's own, judged as its root.
+  if (declaring?.kind === 'automation') return undefined
+  if (declaring === undefined) {
+    const noun = root.kind === 'template' ? 'Action template' : 'Automation'
+    return {
+      owner: `${noun} '${root.name}', ${actionLabel(reached.step)}`,
+      through: '',
+      action: reached.step,
+    }
+  }
+  const caller = reached.through.at(-2) ?? root
+  // A template's own action runs under the name of the step using it: name it as declared.
+  const action = templateActionNames.get(declaring.name) ?? nameOf(reached.step)
+  return {
+    owner: `Action template '${declaring.name}', action '${action}'`,
+    through: `, through ${caller.kind === 'template' ? 'action template' : 'automation'} '${caller.name}'`,
+    action: reached.step,
+  }
+}
+
+/**
+ * Every `browser/run` action an automation or an action template can run,
+ * through templates and calls (`reachable-steps-service`), each once per set
+ * of variables it is run with.
+ */
+const reachedBrowserRuns = (config: unknown): readonly BrowserRunAt[] => {
+  if (!isRecord(config)) return []
+  const automations = listOf(config, 'automations')
+  const templates = listOf(config, 'actions')
+  const written = [
+    ...automations.map((automation) => automation['actions']),
+    ...templates.map((template) => template['action']),
+  ]
+  if (!inlineStepsOf(written).some(isBrowserRun)) return []
+  const walker = stepWalkerOf(config)
+  const templateActionNames = new Map(
+    templates.flatMap((template) => {
+      const { action } = template
+      return isRecord(action) && isBrowserRun(action)
+        ? [[nameOf(template), nameOf(action)] as const]
+        : []
+    })
+  )
+  const roots = [
+    ...templates.map((template) => ({
+      root: { kind: 'template' as const, name: nameOf(template) },
+      steps: walker.fromTemplate(template),
+    })),
+    ...automations.map((automation) => ({
+      root: { kind: 'automation' as const, name: nameOf(automation) },
+      steps: walker.fromAutomation(automation),
+    })),
+  ]
+  return roots.flatMap(({ root, steps }) =>
+    steps
+      .filter((reached) => isBrowserRun(reached.step))
+      .flatMap((reached) => reachedAt(root, reached, templateActionNames) ?? [])
   )
 }
 
@@ -76,10 +159,10 @@ const allowedHostsOf = (action: RawRecord): readonly string[] => {
   return Array.isArray(hosts) ? hosts.filter((h): h is string => typeof h === 'string') : []
 }
 
-/** `Automation 'x', action 'browse', browser step 3 (click)`. */
+/** `Automation 'x', action 'browse', browser step 3 (click)`, then where its `$vars` came from. */
 const where = (at: BrowserRunAt, step: RawRecord, index: number): string => {
   const label = typeof step['label'] === 'string' ? ` "${step['label']}"` : ''
-  return `Automation '${at.automation}', action '${String(at.action['name'] ?? '(unnamed)')}', browser step ${String(index + 1)} (${String(step['do'] ?? '?')}${label})`
+  return `${at.owner}, browser step ${String(index + 1)} (${String(step['do'] ?? '?')}${label})${at.through}`
 }
 
 /** Why a locator is refused, or `undefined`. */
@@ -135,44 +218,76 @@ const envDeclarationsOf = (config: unknown): EnvDeclarations => {
 const gotoEnvReads = (step: RawRecord): readonly string[] =>
   step['do'] === 'goto' && typeof step['url'] === 'string' ? envReferencesIn(step['url']) : []
 
+/** `$env` read otherwise than as `$env.NAME` (`{{lookup $env "NAME"}}`, `{{$env.[NAME]}}`). */
+const UNNAMED_ENV_READ = /\$env(?![A-Za-z0-9_])(?!\.[A-Z][A-Z0-9_]*)/
+
+/** Whether a `goto` step's `url` reads `$env` without naming the variable. */
+const gotoReadsUnnamedEnv = (step: RawRecord): boolean =>
+  step['do'] === 'goto' && typeof step['url'] === 'string' && UNNAMED_ENV_READ.test(step['url'])
+
 /**
  * A `goto` address is recorded in the trace and the run output, so it may read
  * only a variable declared `secret: false`. An undeclared one is left to the
- * check every `$env` reference meets (`env-reference-validation.ts`).
+ * check every `$env` reference meets (`env-reference-validation.ts`). An
+ * address reading `$env` without naming a variable may read any of them, so it
+ * is refused while any declared variable is a secret.
  */
 const gotoEnvRefusals = (
   at: BrowserRunAt,
   step: RawRecord,
   index: number,
   env: EnvDeclarations
-): readonly string[] =>
-  gotoEnvReads(step)
+): readonly string[] => [
+  ...gotoEnvReads(step)
     .filter((name) => env.declared.has(name) && !env.plain.has(name))
     .map(
       (name) =>
         `${where(at, step, index)} reads $env.${name} in \`url\`, but ${name} is not declared \`secret: false\`. A goto address is shown in the run's trace and output: declare ${name} \`secret: false\` if it holds no credential, or type the secret with a fill step.`
-    )
+    ),
+  ...(gotoReadsUnnamedEnv(step) && [...env.declared].some((name) => !env.plain.has(name))
+    ? [
+        `${where(at, step, index)} reads $env in \`url\` without naming a variable, so it can read a secret one. A goto address is shown in the run's trace and output: name each variable as $env.NAME, declared \`secret: false\`, or type the secret with a fill step.`,
+      ]
+    : []),
+]
+
+/** Every refusal of one browser action's steps. */
+const refusalsAt = (at: BrowserRunAt, env: EnvDeclarations): readonly string[] => {
+  const allowedHosts = allowedHostsOf(at.action)
+  return stepsOf(at.action).flatMap((step, index) => {
+    const refusal = stepRefusal(step, allowedHosts)
+    return [
+      ...(refusal === undefined ? [] : [`${where(at, step, index)}: ${refusal}`]),
+      ...gotoEnvRefusals(at, step, index, env),
+    ]
+  })
+}
 
 /**
  * Refuse every browser step whose locator is ambiguous, whose `confirm` sits
  * on a click not marked irreversible, whose written-out `goto` leaves
  * `allowedHosts`, or whose `goto` address reads a variable not declared
- * `secret: false`. The `env` declarations are read from `config` itself.
+ * `secret: false`: in an automation or an action template, a template's step
+ * judged with its own variables and with those of each step using it. A
+ * refusal the template's own variables already produce is not repeated for
+ * each caller. The `env` declarations are read from `config` itself.
  *
  * @returns one message per refusal, empty when every step is valid
  */
 export function validateBrowserRuns(config: unknown): readonly string[] {
   const env = envDeclarationsOf(config)
-  return browserRunsOfConfig(config).flatMap((at) => {
-    const allowedHosts = allowedHostsOf(at.action)
-    return stepsOf(at.action).flatMap((step, index) => {
-      const refusal = stepRefusal(step, allowedHosts)
-      return [
-        ...(refusal === undefined ? [] : [`${where(at, step, index)}: ${refusal}`]),
-        ...gotoEnvRefusals(at, step, index, env),
-      ]
+  const runs = reachedBrowserRuns(config)
+  const own = new Set(runs.filter((at) => at.through === '').flatMap((at) => refusalsAt(at, env)))
+  const throughCallers = runs
+    .filter((at) => at.through !== '')
+    .flatMap((at) => {
+      // The same refusals in the same order, each with and without the caller named.
+      const shaped = refusalsAt(at, env)
+      return refusalsAt({ ...at, through: '' }, env).flatMap((message, position) =>
+        own.has(message) ? [] : [shaped[position] ?? message]
+      )
     })
-  })
+  return [...new Set([...own, ...throughCallers])]
 }
 
 /** The hold a `confirm` asks for, in milliseconds, or `undefined` when it names none. */

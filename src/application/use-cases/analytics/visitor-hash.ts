@@ -16,6 +16,7 @@
 
 import { Effect } from 'effect'
 import { zonedIsoDate, zonedMinutesSinceMidnight } from '@/domain/kernel/time/zoned-calendar'
+import { SESSION_WINDOW_MINUTES } from '@/domain/models/app/analytics/session-timeout-service'
 import { truncateToNetwork } from '@/domain/models/app/analytics/visitor-network-service'
 import { VisitorSecret } from '../../ports/services/visitor-secret'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
@@ -51,7 +52,7 @@ export const computeVisitorHash = async (
 /**
  * Compute a session hash from a visitor hash and session timeout.
  *
- * Sessions are grouped by time windows based on the configured timeout.
+ * Sessions are grouped by time windows of `sessionTimeoutMinutes`.
  * A new session starts after the timeout period of inactivity.
  *
  * The window and the date are both read on the wall clock of `timeZone`, so a
@@ -82,14 +83,14 @@ export interface VisitorRequest {
   readonly userAgent: string
   /** IANA zone whose calendar day rotates the identifier (the operator timezone). */
   readonly timeZone: string
-  readonly sessionTimeoutMinutes: number
   /** Under `audience-only` the identifier is computed from the client's network, not its address. */
   readonly profile: AnalyticsProfile
 }
 
 /**
  * The visitor and session identifiers of one request, keyed by the server's
- * key of the current day.
+ * key of the current day. The session counts in the {@link SESSION_WINDOW_MINUTES}
+ * window every road shares.
  */
 export const visitorIdentifiers = (
   request: VisitorRequest
@@ -109,7 +110,7 @@ export const visitorIdentifiers = (
     )
     // effect-promise: total -- a digest over a `TextEncoder` result has no rejection path.
     const sessionHash = yield* Effect.promise(() =>
-      computeSessionHash(visitorHash, request.sessionTimeoutMinutes, request.timeZone)
+      computeSessionHash(visitorHash, SESSION_WINDOW_MINUTES, request.timeZone)
     )
     return { visitorHash, sessionHash }
   }).pipe(Effect.withSpan('analytics.visitor-identifiers'))

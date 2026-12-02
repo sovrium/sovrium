@@ -23,8 +23,8 @@ import { Schema } from 'effect'
  *
  * Exactly one source, by one of two keys, because they are two namespaces:
  *
- * - `component` — the `props.id` of one data component on the page, the same
- *   id `onSuccess.refetch` names. Only a data component (`table`, `kanban`,
+ * - `component` — the `props.id` of one data component on the page, the
+ *   element a write on the page refreshes. Only a data component (`table`, `kanban`,
  *   `list`, `kpi`, `chart` or `message-scroller`) announces a read state, so
  *   only one can be named.
  * - `channel` — a shared-filter channel: every data component whose
@@ -40,7 +40,7 @@ import { Schema } from 'effect'
  * | `empty`    | the latest settled read succeeded with no row                   |
  * | `nonEmpty` | the latest settled read succeeded with at least one row         |
  *
- * A re-read in flight (a Retry, a search, a `refetch`) keeps the previous
+ * A re-read in flight (a Retry, a search, the refresh after a write) keeps the previous
  * settled state until it settles, so the button does not flicker on every
  * keystroke. Rows are counted under whatever narrowing the read carried.
  * Over a channel the subscribers combine: `failed` if any failed, else
@@ -108,7 +108,7 @@ const sourceName = (description: string, examples: readonly string[]) =>
 /** The gate over ONE data component, named by its `props.id`. */
 export const ComponentReadStateGateSchema = Schema.Struct({
   component: sourceName(
-    'The `props.id` of a data component (`table`, `kanban`, `list`, `kpi`, `chart` or `message-scroller`) on the same page whose latest read the gate follows: the id `onSuccess.refetch` would name. A name matching no data component on the page is refused at startup.',
+    'The `props.id` of a data component (`table`, `kanban`, `list`, `kpi`, `chart` or `message-scroller`) on the same page whose latest read the gate follows, the element a write on the page refreshes. A name matching no data component on the page is refused at startup.',
     ['pending-erasures', 'tasks-grid']
   ),
   state: ReadStateListSchema,

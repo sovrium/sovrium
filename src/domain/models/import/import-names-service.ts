@@ -19,7 +19,10 @@
  * table `crm_contacts` and the automation `crm-weekly-digest`.
  */
 
-import { isReservedSqlKeyword } from '@/domain/kernel/sql/database-identifier'
+import {
+  isReservedSqlKeyword,
+  isRowBookkeepingColumnName,
+} from '@/domain/kernel/sql/database-identifier'
 
 /** The two spellings Sovrium names use. */
 export type NameStyle = 'snake' | 'kebab'
@@ -56,12 +59,15 @@ export const toKebabName = (label: string, fallback = 'item'): string =>
   toSovriumName(label, 'kebab', fallback)
 
 /**
- * A table or field name that is not a reserved SQL keyword: `key`, `order` or
- * `user` gains a suffix (`key_field`, `order_table`), which a config would
- * otherwise refuse.
+ * A table or field name that a config accepts: a reserved SQL keyword such as
+ * `key`, `order` or `user` gains a suffix (`key_field`, `order_table`), and so
+ * does a field named after a column a database keeps for its rows (`rowid`,
+ * `oid`, `ctid`… become `rowid_field`). A config would otherwise refuse both.
  */
 export const avoidReservedName = (name: string, suffix: 'field' | 'table'): string =>
-  isReservedSqlKeyword(name) ? `${name}_${suffix}` : name
+  isReservedSqlKeyword(name) || (suffix === 'field' && isRowBookkeepingColumnName(name))
+    ? `${name}_${suffix}`
+    : name
 
 /**
  * `--prefix` applied to a name, the prefix normalised to the name's style and

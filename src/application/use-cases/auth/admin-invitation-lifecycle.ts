@@ -35,13 +35,19 @@ import {
 } from '@/application/ports/services/invitations'
 import { buildAcceptInvitationUrl } from '@/application/use-cases/auth/admin-invitation'
 import { resolveInvitationExpiryMs } from '@/application/use-cases/auth/invitation-issuance'
+import {
+  withdrawByDecline,
+  withdrawByRevoke,
+} from '@/application/use-cases/auth/invitation-withdrawal'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
   InvitationMailer,
   InvitationStore,
   PendingInvitationRow,
 } from '@/application/ports/contracts/invitation-services'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { Auth } from '@/domain/models/app/auth'
+import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { InvitationLinkPage } from '@/domain/models/app/pages/invitation-link-service'
 
 /**
@@ -124,6 +130,7 @@ export const projectInvitations = (
 export type InvitationActionResult<T> =
   | { readonly status: 'ok'; readonly value: T }
   | { readonly status: 'not-found'; readonly message: string }
+  | { readonly status: 'conflict'; readonly message: string }
   | { readonly status: 'internal-error'; readonly message: string }
 
 /**
@@ -197,14 +204,21 @@ export const resendInvitation = Effect.fn('auth.resend-invitation')(function* (p
 /**
  * Revoke an outstanding invitation.
  *
- * Deleting the verification row is what makes the emailed link INERT: the
- * accept flow resolves a token by looking that row up, so once it is gone the
- * link fails closed. A revoke that only cleared an operator list would leave a
- * standing grant the operator believes they cancelled.
+ * The account ends with it when the invitation created it (erased, or banned
+ * through the last-administrator rail when it already got in another way; see
+ * {@link withdrawByRevoke}), then the row goes. When the rail refuses, the revoke answers `conflict` and writes nothing. Deleting the row is what makes the
+ * emailed link INERT: the accept flow resolves a token by looking that row up,
+ * so once it is gone the link fails closed. A revoke that only cleared an
+ * operator list would leave a standing grant the operator believes they cancelled.
  */
 export const revokeInvitation = Effect.fn('auth.revoke-invitation')(function* (
-  id: string
-): Effect.fn.Return<InvitationActionResult<string>, InvitationServiceError, Invitations> {
+  id: string,
+  app: AdminRoleResolvable
+): Effect.fn.Return<
+  InvitationActionResult<string>,
+  InvitationServiceError,
+  Invitations | AuthRepository
+> {
   const { store } = yield* Invitations
   const invitation = yield* invitationCall('find the invitation', () =>
     store.findInvitationById(id)
@@ -212,7 +226,7 @@ export const revokeInvitation = Effect.fn('auth.revoke-invitation')(function* (
   if (!invitation) {
     return { status: 'not-found', message: 'Not Found' }
   }
-  return yield* deleteInvitation(store, invitation.id)
+  return yield* withdrawByRevoke(store, invitation, app)
 })
 
 /** Push an invitation's expiry out; whether it was stored (a failure is logged). */
@@ -232,34 +246,25 @@ const refreshExpiry = (
     Effect.orElseSucceed(() => false)
   )
 
-/** Delete an invitation row that was found, answering the action's result. */
-const deleteInvitation = (
-  store: InvitationStore,
-  id: string
-): Effect.Effect<InvitationActionResult<string>> =>
-  invitationCall('revoke the invitation', () => store.deleteInvitationToken(id)).pipe(
-    Effect.as<InvitationActionResult<string>>({ status: 'ok', value: id }),
-    Effect.tapCause((cause) =>
-      Effect.sync(() => logError('[admin-invitation] Failed to revoke invitation', cause))
-    ),
-    // effect-swallow: logged above; a delete that failed answers the action's `internal-error`.
-    Effect.orElseSucceed((): InvitationActionResult<string> => ({
-      status: 'internal-error',
-      message: 'Failed to revoke invitation',
-    }))
-  )
-
 /**
  * Decline an invitation from its link — the invitee's answer, by TOKEN.
  *
- * The same deletion a revoke performs, reached from the other side: the token
- * IS the invitee's credential, so holding it is what lets her refuse. A token
+ * The token IS the invitee's credential, so holding it is what lets her refuse.
+ * A decline ends the invitation and never changes an account that can already
+ * be signed in to, whether the link is live or expired: holding a link is no
+ * right over that account. An account with no way in is erased only when the
+ * invitation created it (see {@link withdrawByDecline}). A token
  * that names no outstanding invitation is answered as not found, exactly like
  * one that never existed, so a probe learns nothing.
  */
 export const declineInvitation = Effect.fn('auth.decline-invitation')(function* (
-  token: string
-): Effect.fn.Return<InvitationActionResult<string>, InvitationServiceError, Invitations> {
+  token: string,
+  app: AdminRoleResolvable
+): Effect.fn.Return<
+  InvitationActionResult<string>,
+  InvitationServiceError,
+  Invitations | AuthRepository
+> {
   const { store } = yield* Invitations
   const invitation =
     token === ''
@@ -268,5 +273,5 @@ export const declineInvitation = Effect.fn('auth.decline-invitation')(function* 
   if (!invitation) {
     return { status: 'not-found', message: 'Not Found' }
   }
-  return yield* deleteInvitation(store, invitation.id)
+  return yield* withdrawByDecline(store, invitation, app)
 })

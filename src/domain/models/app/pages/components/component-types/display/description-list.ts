@@ -135,15 +135,39 @@ const DescriptionFieldItemSchema = Schema.Struct({
   description: 'A term whose detail is a field of the bound record, drawn by its type',
 })
 
+/**
+ * The bound record's fields, derived rather than named: the single-record
+ * counterpart of a grid's `columnsFrom: table`. It is what lets ONE page
+ * definition read a record of any table, a table its author cannot list in
+ * advance (a page at `/records/:table/:id` bound to `$param.table`).
+ *
+ * One item, not a key beside `items`: the list keeps one answer to "what pairs
+ * does it draw", so a list cannot name its pairs twice in contradiction, and an
+ * author can still lead with the fields that matter and let the rest follow.
+ */
+const DescriptionFieldsFromItemSchema = Schema.Struct({
+  fieldsFrom: Schema.Literal('table').annotate({
+    title: 'Fields From',
+    description:
+      'Draw one pair per field of the bound record’s table, in the order the table declares them, each under its field’s name and drawn by its type, as a `field` item is. A field the reader may not read is left out, and so is a field another item of the list already names. Needs a record bound from a table (`dataSource` with `mode: single`), whose table may be a `$param` reference.',
+  }),
+}).annotate({
+  identifier: 'DescriptionListFieldsFromItem',
+  title: 'Description List Derived Fields',
+  description:
+    'Every readable field of the bound record, derived from its table rather than named one by one',
+})
+
 /** One term-and-detail pair: a text detail, or a record field drawn by its type. */
 const DescriptionItemSchema = Schema.Union([
   DescriptionTextItemSchema,
   DescriptionFieldItemSchema,
+  DescriptionFieldsFromItemSchema,
 ]).annotate({
   identifier: 'DescriptionListItem',
   title: 'Description List Item',
   description:
-    'One term-and-detail pair: `detail` written as text, or `field` naming a field of the bound record drawn by its type',
+    'One term-and-detail pair: `detail` written as text, `field` naming a field of the bound record drawn by its type, or `fieldsFrom: table` standing for every readable field of the bound record',
 })
 
 export const descriptionListFields = {

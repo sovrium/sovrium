@@ -13,6 +13,10 @@ import { appRequiresAi } from '@/domain/models/app/requires-ai'
 import { appUsesStorage } from '@/domain/models/app/requires-storage'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
 import {
+  parseMcpClientEnv,
+  undeclaredAgentMcpServerWarnings,
+} from '@/domain/models/process-env/mcp-client'
+import {
   parseStorageEnvConfig,
   type StorageEnvConfig,
 } from '@/domain/models/process-env/storage/storage'
@@ -163,6 +167,24 @@ export const collectAiProviderPhases = (
 }
 
 /**
+ * Emit one warning per agent and MCP server it names that `MCP_CLIENT_SERVERS`
+ * does not declare. The agent starts without that server's tools, and nothing
+ * is sent to the server. A malformed declaration is not reported here: the MCP
+ * client layer refuses the boot on it.
+ */
+export const collectMcpClientPhases = (
+  app: Readonly<App>,
+  env: ProcessEnvShape
+): readonly StartupPhase[] => {
+  const parsed = parseMcpClientEnv(env)
+  if (!parsed.ok) return []
+  return undeclaredAgentMcpServerWarnings(app.agents ?? [], parsed.config.servers).map((label) => ({
+    label,
+    type: 'warning' as const,
+  }))
+}
+
+/**
  * Emit a success startup phase identifying the static-asset directory, IF one
  * is configured AND the directory exists on disk.
  *
@@ -190,6 +212,9 @@ export const collectPublicDirPhases = async (
     },
   ]
 }
+
+/** The `✓ Admin: <email>` row's prefix, which a caller naming the account itself leaves out. */
+export const ADMIN_PHASE_PREFIX = 'Admin: '
 
 /**
  * Emit the admin-display banner phase.
@@ -234,7 +259,7 @@ export const collectAdminPhases = (app: Readonly<App>): Promise<readonly Startup
     const found = yield* Effect.forEach(adminRoles, (role) => repo.findFirstAdmin(role))
     const admin = found.find((candidate) => candidate !== undefined)
     if (admin) {
-      return [{ label: `Admin: ${admin.email}`, type: 'success' as const }] as const
+      return [{ label: `${ADMIN_PHASE_PREFIX}${admin.email}`, type: 'success' as const }] as const
     }
     // No admin found. Distinguish "no human users yet" (silent — bootstrap-token
     // banner owns the message) from "human users exist but none are admin"

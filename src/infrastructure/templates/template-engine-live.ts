@@ -12,6 +12,7 @@ import {
   parseRendererEnv,
 } from '@/domain/models/process-env/renderer'
 import { renderDocumentTemplate } from '@/infrastructure/templates/document-template-engine'
+import { FORM_QUESTION_TOKEN } from '@/infrastructure/templates/helper-documents'
 import {
   isTemplateHelper,
   renderTemplate,
@@ -38,5 +39,6 @@ export const TemplateEngineLive = Layer.sync(TemplateEngine, () => {
     renderDocument: (template, context, options) =>
       renderDocumentTemplate(template, context, { maxOutputBytes, ...options }),
     isHelper: isTemplateHelper,
+    formQuestionToken: FORM_QUESTION_TOKEN,
   }
 })

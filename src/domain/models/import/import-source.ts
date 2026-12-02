@@ -38,6 +38,9 @@ export const IMPORT_SOURCE_TOOLS = [
   'google-sheets',
   'csv',
   'xlsx',
+  'xml',
+  'ods',
+  'xls',
   'baserow',
   'retool-database',
   'supabase',
@@ -55,13 +58,14 @@ export const IMPORT_SOURCE_TOOLS = [
   'tally',
   'fillout',
   'microsoft-forms',
+  'document',
 ] as const
 
 export const ImportSourceToolSchema = Schema.Literals(IMPORT_SOURCE_TOOLS).annotate({
   identifier: 'ImportSourceTool',
   title: 'Import Source Tool',
   description:
-    'The tool a migration reads, as the `--from` flag of `sovrium import` names it. Detection picks it when the flag is absent.',
+    'The tool a migration reads, as the `--from` flag of `sovrium import` names it. Detection picks it when the flag is absent. `document` is a PDF, a Word or OpenDocument file, a Markdown file or a picture read into a form.',
 })
 
 export type ImportSourceTool = Schema.Schema.Type<typeof ImportSourceToolSchema>
@@ -108,16 +112,23 @@ export const IMPORT_EXPORT_KINDS = [
   'postgres',
   'csv',
   'xlsx',
+  'xml',
+  'ods',
+  'xls',
   'json',
   'zip',
   'sql-dump',
+  'pdf',
+  'word',
+  'markdown',
+  'image',
 ] as const
 
 export const ImportExportKindSchema = Schema.Literals(IMPORT_EXPORT_KINDS).annotate({
   identifier: 'ImportExportKind',
   title: 'Import Export Kind',
   description:
-    'How the source was obtained: `api` and `postgres` by `sovrium import fetch`, the others as an export file the operator downloaded from the tool.',
+    'How the source was obtained: `api` and `postgres` by `sovrium import fetch`, the others as an export file the operator downloaded from the tool. `pdf`, `word`, `markdown` and `image` are documents read into a form.',
 })
 
 export type ImportExportKind = Schema.Schema.Type<typeof ImportExportKindSchema>

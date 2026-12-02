@@ -1,0 +1,151 @@
+# The meeting notes: one record per meeting, on its date and time, with who
+# came, what kind of meeting it was, the project it was about and the notes
+# themselves, written in the drawer as rich text.
+id: 3
+name: meeting_notes
+label: Meeting note
+labelPlural: Meeting notes
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: meeting_at
+    label: Date
+    type: datetime
+    required: true
+  - id: 3
+    name: attendees
+    label: Attendees
+    type: user
+    allowMultiple: true
+  - id: 4
+    name: kind
+    label: Type
+    type: single-select
+    options:
+      - { value: Weekly, color: '#5B3FA8' }
+      - { value: Planning, color: '#2F7D4F' }
+      - { value: Review, color: '#A15C07' }
+      - { value: One-to-one, color: '#7A7F8C' }
+  - id: 5
+    name: project
+    label: Project
+    type: relationship
+    relatedTable: projects
+    relationType: many-to-one
+    displayField: name
+  - id: 6
+    name: notes
+    label: Notes
+    type: rich-text
+  - id: 7
+    name: created_by
+    label: Written by
+    type: created-by
+  # The number to dial in from a phone, for those not in the room.
+  - id: 8
+    name: dial_in
+    label: Dial-in
+    type: phone-number
+  # Where the meeting was held: the London office or the Leeds studio. A
+  # meeting with a place is a pin on the meetings map.
+  - id: 9
+    name: place
+    label: Place
+    type: geolocation
+  # A sentence on what the meeting decided, written by AI from the notes once
+  # the operator sets AI_PROVIDER. It is filled again when the notes change.
+  - id: 10
+    name: summary
+    label: Summary
+    type: ai-summary
+    sourceFields: [notes]
+    prompt: In one sentence, say what this meeting decided and who does what next.
+    maxLength: 240
+  # The meeting's recording, added from the drawer. Once it is in, the
+  # transcribe-recording automation writes its transcript below, on the
+  # speech endpoint the operator sets (STT_*).
+  - id: 11
+    name: recording
+    label: Recording
+    type: multiple-attachments
+    maxFiles: 1
+    allowedFileTypes:
+      - audio/wav
+      - audio/x-wav
+      - audio/mpeg
+      - audio/mp4
+      - audio/webm
+      - audio/ogg
+  - id: 12
+    name: transcript
+    label: Transcript
+    type: long-text
+
+# The note a weekly sync starts from. It is the default for a note created
+# through the records API with no template named (a script, an AI client):
+# it starts as a Weekly note with the sync's agenda, and `"template": null`
+# starts an empty one. A note made from the New note drawer or a CSV import
+# starts empty.
+# It also writes itself: every Monday at nine, London time, the week's note
+# is created, ready for whoever runs the sync.
+templates:
+  - name: weekly
+    label: Weekly sync
+    default: true
+    repeat: { cron: '0 9 * * 1', timezone: Europe/London }
+    values:
+      title: Weekly sync
+      kind: Weekly
+      meeting_at: $now
+      dial_in: '+44 20 7946 0018'
+      notes: '<h3>Wins of the week</h3><p></p><h3>What is stuck</h3><p></p><h3>Next</h3><p></p>'
+
+# Each person subscribes to the meetings from her own calendar app, with a
+# private address the app gives her (POST /api/tables/meeting_notes/calendar-feed/token).
+calendarFeed:
+  start: meeting_at
+  title: title
+
+# Notes are kept two years after the meeting, then deleted by the daily
+# sweep: old notes are rarely read, and they name the people who came.
+retention:
+  field: meeting_at
+  days: 730
+
+views:
+  - id: meetings_recent
+    name: Most recent
+    isDefault: true
+    sorts:
+      - { field: meeting_at, direction: desc }
+  - id: meetings_by_type
+    name: By type
+    sorts:
+      - { field: meeting_at, direction: desc }
+    groupBy:
+      field: kind
+
+# The team's own notes: a guest does not read them.
+permissions:
+  read: [admin, member]
+  fields:
+    - { field: transcript, write: [admin] }
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+
+aiAccess:
+  description: >-
+    The team's meeting notes: each has a title, a date and time, the
+    attendees, a type, the project it was about and the notes (decisions and
+    actions). Use this when the user asks what was decided, when a meeting
+    took place, or what was said about a project.
+  operations:
+    - list
+    - read
+    - create
+    - update

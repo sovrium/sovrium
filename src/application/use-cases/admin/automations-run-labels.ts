@@ -36,10 +36,14 @@ export function triggerEntryLabel(
 ): string {
   const translate = (text: string): string =>
     resolveTranslationPattern(text, language, app.languages)
+  const tableNamed = (name: string) => (app.tables ?? []).find((table) => table.name === name)
   return describeTrigger(entry, language, {
-    tableLabel: (name) =>
-      tableLabelsFor((app.tables ?? []).find((table) => table.name === name) ?? { name }, translate)
-        .labelPlural,
+    tableLabel: (name) => tableLabelsFor(tableNamed(name) ?? { name }, translate).labelPlural,
+    // A field reads as its table labels it, else as its name is written.
+    fieldLabel: (table, name) => {
+      const label = tableNamed(table)?.fields.find((field) => field.name === name)?.label
+      return label === undefined || label === '' ? name : translate(label)
+    },
     formLabel: (name) => {
       const form = (app.forms ?? []).find((candidate) => candidate.name === name)
       return form === undefined ? entityLabelFor({ name }) : translate(form.title)

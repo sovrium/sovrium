@@ -1,0 +1,167 @@
+# The hiring pipeline: one candidate per application, linking it to the
+# reference and the offer answer that follow. An automation adds each new
+# application here as New; the team moves the candidate on, one stage at a
+# time, and each stage is a saved view of the grid and a column of the board.
+id: 4
+name: candidates
+label: Candidate
+labelPlural: Candidates
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+  - id: 3
+    name: role
+    label: Role
+    type: single-select
+    options:
+      - Barista
+      - Kitchen porter
+      - Shift lead
+      - Weekend server
+  - id: 4
+    name: stage
+    label: Stage
+    type: single-select
+    required: true
+    options:
+      - New
+      - Screening
+      - Interview
+      - Reference check
+      - Offer
+      - Hired
+      - Declined
+    default: New
+  - id: 5
+    name: application
+    label: Application
+    type: relationship
+    relatedTable: application_responses
+    relationType: many-to-one
+    displayField: full_name
+  - id: 6
+    name: source
+    label: Source
+    type: single-line-text
+  # Copied from the application, so the reference request knows where to go.
+  - id: 7
+    name: referee_name
+    label: Referee
+    type: single-line-text
+  - id: 8
+    name: referee_email
+    label: Referee email
+    type: email
+  - id: 9
+    name: interviewer
+    label: Interviewer
+    type: user
+  - id: 10
+    name: interview_at
+    label: Interview
+    type: datetime
+  - id: 11
+    name: notes
+    label: Notes
+    type: long-text
+  # What the interviewer noted at the interview. Readable by the Interviewers
+  # group and the admins only (see `permissions.fields` below); a member who
+  # does not interview never sees it.
+  - id: 13
+    name: interview_notes
+    label: Interview notes
+    type: long-text
+  # The key in the reference and offer links mailed for this candidate. A
+  # link must carry it for its answer to change anything (see the automations
+  # under config/automations/); the id alone is not enough, since ids are
+  # small numbers anyone could try.
+  - id: 14
+    name: link_token
+    label: Link key
+    type: single-line-text
+  - id: 12
+    name: added
+    label: Added
+    type: created-at
+
+# One saved view per stage, so each person on the team opens the list they
+# work on: the screener opens New, the interviewer Interview, and so on.
+views:
+  - id: all_candidates
+    name: All candidates
+    isDefault: true
+    sorts:
+      - { field: added, direction: desc }
+  - id: stage_new
+    name: New
+    filters:
+      and:
+        - { field: stage, operator: equals, value: New }
+    sorts:
+      - { field: added, direction: asc }
+  - id: stage_screening
+    name: Screening
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Screening }
+    sorts:
+      - { field: added, direction: asc }
+  - id: stage_interview
+    name: Interview
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Interview }
+    sorts:
+      - { field: interview_at, direction: asc }
+  - id: stage_reference_check
+    name: Reference check
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Reference check }
+    sorts:
+      - { field: added, direction: asc }
+  - id: stage_offer
+    name: Offer
+    filters:
+      and:
+        - { field: stage, operator: equals, value: Offer }
+    sorts:
+      - { field: added, direction: asc }
+  - id: candidates_by_role
+    name: By role
+    sorts:
+      - { field: added, direction: desc }
+    groupBy:
+      field: role
+
+# Every member moves candidates on; only an admin removes one.
+# The team discusses each candidate in the Comments tab of the drawer. Whoever
+# reads a candidate reads its comments, café owners included, so anything the
+# team keeps among interviewers goes in the interview notes instead; only
+# admins and members write a comment.
+comments:
+  threading: true
+
+permissions:
+  read: [admin, member, viewer]
+  comment: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # The referee's address is for the admin who asks for the reference: a
+  # member reads the candidate without it. The reference request reads it
+  # on the server (config/automations/request-reference.yaml).
+  fields:
+    - field: referee_email
+      read: [admin]
+    - field: interview_notes
+      read: [admin, 'group:interviewers']
+    - field: link_token
+      read: [admin, member]

@@ -39,6 +39,7 @@ import {
   openCursors,
   type ImportSnapshotManifest,
 } from '@/domain/models/import/snapshot-manifest'
+import { DOCUMENT_KIND_BY_EXTENSION } from '@/domain/models/import/vendors/document-file-service'
 import type { ImportExportKind } from '@/domain/models/import/import-source'
 
 /** One input file past this size is refused: 1 GiB. */
@@ -70,9 +71,13 @@ const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes)
 const KIND_BY_EXTENSION: Readonly<Record<string, ImportExportKind>> = {
   '.csv': 'csv',
   '.xlsx': 'xlsx',
+  '.xml': 'xml',
+  '.ods': 'ods',
+  '.xls': 'xls',
   '.json': 'json',
   '.zip': 'zip',
   '.sql': 'sql-dump',
+  ...DOCUMENT_KIND_BY_EXTENSION,
 }
 
 const readCapped = async (path: string, display: string): Promise<Uint8Array> => {
@@ -185,8 +190,28 @@ const readExportFolder = async (folder: string, display: string): Promise<Import
   }
 }
 
-/** Read the conversion's input: a snapshot folder, an export file, or a folder of JSON exports. */
-export const readImportInput = async (given: string): Promise<ImportInput> => {
+/**
+ * A document larger than its ceiling is refused from its size on disk, before
+ * it is opened: `SOVRIUM_IMPORT_DOCUMENT_MAX_BYTES`.
+ */
+const refuseLargeDocument = (path: string, given: string, size: number, maxBytes: number): void => {
+  if (DOCUMENT_KIND_BY_EXTENSION[extname(path).toLowerCase()] === undefined || size <= maxBytes)
+    return
+  refuse(
+    `Error: "${given}" is ${String(size)} bytes; the import reads a document of at most ${String(maxBytes)} (SOVRIUM_IMPORT_DOCUMENT_MAX_BYTES).`
+  )
+}
+
+/**
+ * Read the conversion's input: a snapshot folder, an export file, or a folder of JSON exports.
+ *
+ * @param given - the path as given on the command line.
+ * @param documentMaxBytes - the largest document (a PDF, Word, Markdown or picture file) read.
+ */
+export const readImportInput = async (
+  given: string,
+  documentMaxBytes = Number.POSITIVE_INFINITY
+): Promise<ImportInput> => {
   if (URL_INPUT.test(given)) {
     return refuse(
       `Error: "${addressForDisplay(given)}" is a URL. The conversion reads a local snapshot or export file, never the network.\n\n` +
@@ -200,6 +225,7 @@ export const readImportInput = async (given: string): Promise<ImportInput> => {
     const hasManifest = await Bun.file(join(path, IMPORT_SNAPSHOT_MANIFEST)).exists()
     return hasManifest ? readSnapshot(path, given) : readExportFolder(path, given)
   }
+  refuseLargeDocument(path, given, info.size, documentMaxBytes)
   const bytes = await readCapped(path, given)
   const extension = extname(path).toLowerCase()
   return {

@@ -16,6 +16,7 @@ import { makeByteaStorage } from './bytea-storage'
 import { makeLocalStorage } from './local-storage'
 import { findMissingS3EnvVar } from './s3-reachability'
 import { makeS3Storage } from './s3-storage'
+import { validateUploadSpoolEnv } from './upload-spool'
 
 /**
  * `parseStorageEnvConfig()` applies the dialect-aware defaults (PostgreSQL with
@@ -32,6 +33,8 @@ export const StorageServiceLive = Layer.effect(
     // misconfigured STORAGE_MAX_FILE_SIZE / STORAGE_MAX_TOTAL_SIZE values fail
     // the boot with a descriptive error rather than being silently ignored.
     validateStorageSizeLimits(process.env)
+    // UPLOAD_SPOOL_MAX_BYTES and UPLOAD_SPOOL_DIR, refused at the start, naming what is wrong.
+    validateUploadSpoolEnv(process.env)
     const missingS3Var = findMissingS3EnvVar()
     if (missingS3Var) {
       // Thrown synchronously so error.message surfaces with the canonical env-var name

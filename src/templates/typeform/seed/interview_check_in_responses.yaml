@@ -1,0 +1,6 @@
+# The check-in Tomás sent after his interview, from the email that thanked him.
+records:
+  - key: c01
+    fields:
+      interview_rating: 5
+      next_time: 'Send the questions a day ahead, so I can bring examples.'

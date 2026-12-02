@@ -8,15 +8,7 @@
 import { Server, createMcpHandler, type McpHttpHandler } from '@modelcontextprotocol/server'
 import { Context as EffectContext } from 'effect'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
-import {
-  compileConfigTools,
-  findConfigToolTableCollision,
-} from '@/application/use-cases/config/config-mcp-tools'
-import { resolveAnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
-import {
-  assertNoAdminReadToolCollision,
-  compileAdminReadTools,
-} from '@/presentation/api/mcp/admin-reads'
+import { publishedDomainContext, type DomainContext } from '@/infrastructure/logging/request-effect'
 import {
   authenticateMcpRequest,
   readBearerToken,
@@ -25,7 +17,6 @@ import {
   type McpCaller,
 } from '@/presentation/api/mcp/auth'
 import { loadPausedAutomations } from '@/presentation/api/mcp/automation-call'
-import { compileInternalTools } from '@/presentation/api/mcp/internals'
 import {
   announceIgnoredConfigWrite,
   parseAndValidateMcpEnv,
@@ -38,15 +29,16 @@ import {
   withRateLimitHeaders,
   type McpRateLimitConfig,
 } from '@/presentation/api/mcp/rate-limit'
-import { compileMcpTools, type CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 import { filterToolsForCaller } from '@/presentation/api/mcp/tool-visibility'
 import { applyMcpIpCeiling } from '@/presentation/api/middleware/api-ip-ceiling'
-import { dispatchToolsCall } from './tool-dispatch'
+import { selfCallOf } from '@/presentation/api/runtime/self-call'
+import { loopRefusalStatus } from './loop-refusal-status'
+import { compileToolCatalog } from './tool-catalog'
+import { dispatchForRequest, dispatchToolsCall } from './tool-dispatch'
 import type { McpDispatchContext } from './tool-dispatch'
 import type { AdminReadHostFactory } from '@/application/ports/services/admin-read-host'
 import type { App } from '@/domain/models/app'
 import type { ResolvedMcpEnvConfig } from '@/domain/models/process-env/mcp'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { ReadStatusDocument } from '@/presentation/api/mcp/config-tools'
 import type { Context, Hono } from 'hono'
 
@@ -180,7 +172,11 @@ export function setupMcpRoutes(
   // out of the pass-through `authInfo` the Hono handler supplies — that is how
   // per-caller `tools/list` filtering survives a shared handler.
   const mcpHandler = createMcpHandler(
-    (ctx) => buildMcpServer(readCallerFromAuthInfo(ctx.authInfo), dispatchContext),
+    (ctx) =>
+      buildMcpServer(
+        readCallerFromAuthInfo(ctx.authInfo),
+        dispatchForRequest(dispatchContext, ctx.authInfo)
+      ),
     { legacy: 'reject' }
   )
 
@@ -188,53 +184,9 @@ export function setupMcpRoutes(
   // lookup and an OAuth token an introspection call, so both count against the
   // HTTP API's budget first. `MCP_RATE_LIMIT_PER_*` still apply, per caller.
   return applyMcpIpCeiling(honoApp as Hono, config.mountPath)
+    .use(config.mountPath, loopRefusalStatus)
     .post(config.mountPath, async (c) => handleMcpRequest(c, config, mcpHandler, authenticate))
     .get(config.mountPath, async (c) => handleMcpSseGet(c, authenticate))
-}
-
-/**
- * Compile every tool family the mount may offer, refusing a config whose own
- * tools would answer to a reserved name. Each family's gate is applied here or
- * downstream in {@link filterToolsForCaller}.
- */
-const compileToolCatalog = (
-  app: App,
-  config: ResolvedMcpEnvConfig
-): ReadonlyArray<CompiledTool> => {
-  // Refused at tool-COMPILE time, where the app name and the table names are
-  // both in hand — never by letting one resolver win the name and leaving the
-  // other silently unreachable. Same reasoning as `isReservedInternalPrefix`,
-  // on an exact name rather than a prefix.
-  assertNoConfigToolCollision(app)
-
-  const userTools = compileMcpTools(app, { confirmDestructive: config.confirmDestructive })
-  // Same refusal as the config family's, on the admin read tools' exact names,
-  // and regardless of `MCP_EXPOSE_INTERNALS` so the switch never decides a boot.
-  assertNoAdminReadToolCollision(app, userTools)
-  // M-14: append the full admin-internals surface — every entry in
-  // `InternalTableRegistry` becomes a `_list` + `_read` tool pair (incl.
-  // `{appName}_system_ai_tool_calls_list`, the M-13 audit-list tool, which
-  // the registry-driven generator now emits alongside everything else).
-  // The viewer/member role-filter in `filterToolsForRole` strips ALL
-  // `_auth_*` / `_system_*` tools downstream regardless of operation.
-  const internalTools = compileInternalTools({
-    appName: app.name,
-    exposeInternals: config.exposeInternals,
-    analyticsProfile: resolveAnalyticsProfile(app.analytics),
-  })
-  // There are no config-mutation tools (config-code-only, [internal ref]): config
-  // changes ONLY by editing the app config file.
-  // A8 surface 9: four static read tools, derived from `app.name` alone and
-  // never from `app.tables[]`, so no configuration can add, remove or rename
-  // one. The role filter downstream keeps them admin-only.
-  const configTools = compileConfigTools(app.name)
-  // The admin read tools: the admin API's reads, gated by the same switch as
-  // the internals and kept admin-only by the same role filter.
-  const adminReadTools = compileAdminReadTools({
-    appName: app.name,
-    exposeInternals: config.exposeInternals,
-  })
-  return [...userTools, ...internalTools, ...configTools, ...adminReadTools]
 }
 
 /**
@@ -326,7 +278,6 @@ const handleMcpSseGet = async (c: Context, authenticate: McpAuthenticate): Promi
 const handleMcpRequest = async (
   c: Context,
   config: ResolvedMcpEnvConfig,
-
   mcpHandler: McpHttpHandler,
   authenticate: McpAuthenticate
 ): Promise<Response> => {
@@ -366,7 +317,13 @@ const handleMcpRequest = async (
       token: readBearerToken(c) ?? '',
       clientId: caller.userId ?? 'mcp-caller',
       scopes: [],
-      extra: { caller },
+      // A request a run of the app sent to itself also carries what a run it starts
+      // inherits from the asking run (`selfCallOf`), as the trigger route hands it.
+      extra: {
+        caller,
+        domainContext: publishedDomainContext(c),
+        ...selfCallOf(c, { answered: true }),
+      },
     },
   })
 
@@ -374,22 +331,4 @@ const handleMcpRequest = async (
   // decorates responses Hono itself builds, so setting them on the context
   // would silently drop them here.
   return withRateLimitHeaders(response, postRecord.headers)
-}
-
-/**
- * Refuse a config whose table names would shadow an A8 config tool.
- *
- * A table called `config` compiles to `{app}_config_read` — the same name the
- * config tool answers to. Refusing loudly, naming the table, is the only
- * option that never silently drops either the operator's data tool or the
- * surface A8 authorised.
- */
-const assertNoConfigToolCollision = (app: Readonly<App>): void => {
-  const collision = findConfigToolTableCollision((app.tables ?? []).map((table) => table.name))
-  if (collision === undefined) return
-  throw new Error(
-    `MCP tool-name collision: the table '${collision}' compiles to '${app.name}_config_read', ` +
-      `which is the name of this instance's configuration read tool. Rename the table — ` +
-      `'config' is reserved on the MCP surface for the same reason 'auth_*' and 'system_*' are.`
-  )
 }

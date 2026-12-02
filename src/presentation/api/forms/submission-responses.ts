@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { PasswordHashError } from '@/application/ports/services/password-hasher'
+import { BookingTimesUnavailableError } from '@/application/use-cases/forms/booking-busy-times-program'
 import {
   FormClosedError,
   FormFieldConstraintError,
@@ -17,23 +19,22 @@ import {
   FormRateLimitedError,
   FormSubmissionLimitError,
 } from '@/application/use-cases/forms/submit-form'
-import { isBusinessRuleViolationError } from '@/domain/errors/business-rule-violation-error'
-import { DatabaseError } from '@/domain/errors/database-error'
-import { UniqueConstraintViolationError } from '@/domain/errors/unique-constraint-violation-error'
-import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
-import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
-import { submissionResponseSchema } from '@/domain/models/api/forms/submissions'
-import { FORM_ANSWERED_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
-import { logError } from '@/infrastructure/logging/logger'
 import {
-  FormStorageQuotaError,
-  FormUndeclaredFileError,
-  FormUploadError,
-  FormUploadRefusedError,
-} from '@/presentation/api/forms/file-upload-admission'
+  BookingSlotTakenError,
+  BookingUnansweredError,
+} from '@/application/use-cases/forms/submit-form-booking'
+import { CONSTRAINT_MESSAGES } from '@/domain/errors/constraint-violation-error'
+import { DatabaseError } from '@/domain/errors/database-error'
+import { findConstraintViolation } from '@/domain/errors/driver-failure'
+import { RecordEventDepthLimitError } from '@/domain/errors/record-event-depth-limit-error'
+import { UniqueConstraintViolationError } from '@/domain/errors/unique-constraint-violation-error'
+import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
+import { FORM_RETURN_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
+import { logError } from '@/infrastructure/logging/logger'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
-import { storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
-import { shapedJson } from '@/presentation/api/runtime/run-effect'
+import { timesUnavailable } from './booking-times-unavailable'
+import { valueRefusalOf } from './data-protection-refusal'
+import { renderSubmissionErrorHtml, respondValidation400 } from './submission-error-page'
 import {
   formClosed,
   formHoneypotTripped,
@@ -42,6 +43,7 @@ import {
   formRateLimited,
   formSubmissionLimitReached,
 } from './submission-refusals'
+import { respondUploadFailure } from './submission-upload-responses'
 import type { Context } from 'hono'
 
 /*
@@ -51,38 +53,17 @@ import type { Context } from 'hono'
  */
 
 /**
- * Render a minimal HTML error page when a native browser form submission
- * fails. The user agent navigates to the API endpoint when the form posts
- * via `<form action="/api/forms/.../submissions">`, so a JSON body would
- * surface as raw text in the address bar; an HTML page with a clear error
- * message is far friendlier and lets the test assertions key on visible
- * text (`getByText(/parent.*does not exist|422/i)`).
- *
- * The status code is exposed via `data-status` and the page title; the
- * single visible element is a `<p>` carrying the error message itself.
- * Keeping the visible text to one element avoids strict-mode locator
- * collisions when assertions match multiple substrings (e.g. `/422|parent
- * does not exist/i` would otherwise resolve to both an `<h1>` and a `<p>`).
- *
- * Kept inline (no template engine) because the foundation tier renders
- * simple, untranslated text. A follow-up tier can route this through the
- * theme and i18n systems once an inline-create error UX needs more polish.
- */
-function renderSubmissionErrorHtml(message: string, statusLabel: string): string {
-  const safe = escapeHtmlAttribute(message)
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${statusLabel}</title></head><body><main class="form-error" data-status="${statusLabel}"><p>${safe}</p></main></body></html>`
-}
-
-/**
- * Resolve the redirect target for a native browser form submission: the
- * Referer's path and query, kept only when they are a same-origin path. Falls
- * back to `'/'` when no Referer was sent (some browsers strip it for
- * cross-origin posts) or when its path would leave the site — a Referer of
- * `https://host//evil.example/x` has the protocol-relative path
- * `//evil.example/x`. JSON clients never reach this branch — they get a 201 /
- * 422 JSON body.
+ * Resolve the redirect target for a native browser form submission: the page
+ * a form drawn again after a refusal names (`FORM_RETURN_PARAM`, since the
+ * browser then stands on this address), else the Referer's path and query,
+ * kept only when same-origin. Falls back to `'/'` when no Referer was sent
+ * (some browsers strip it for cross-origin posts) or when its path would leave
+ * the site — `https://host//evil.example/x` has the protocol-relative path
+ * `//evil.example/x`. JSON clients never reach this branch.
  */
 export function resolveSubmitRedirectTarget(c: Context): string {
+  const page = toSafeRedirectPath(c.req.query(FORM_RETURN_PARAM) ?? '')
+  if (page !== undefined && !page.startsWith('/api/')) return page
   const referer = c.req.header('referer')
   if (typeof referer !== 'string' || referer === '') return '/'
   // Strip the origin so the redirect stays same-origin even if the reverse
@@ -116,47 +97,19 @@ export function respondParentMissing(c: Context, isJsonClient: boolean): Respons
 }
 
 /**
- * Render a validation 400 (form-level required, column-level required, or
- * other field-rule rejection). All three shapes share the same response
- * envelope so client-side UIs can consume one path.
- *
- * A `sentence` reason already names the field by its label, so the top-level
- * message is the reason itself: the column name never reaches the page.
- */
-function respondValidation400(
-  c: Context,
-  isJsonClient: boolean,
-  fieldName: string,
-  reason: string | { readonly sentence: string }
-): Response {
-  const message = typeof reason === 'string' ? reason : reason.sentence
-  const fullMessage =
-    fieldName && typeof reason === 'string' ? `${fieldName} ${message}`.trim() : message
-  const fieldErrors = fieldName ? [{ name: fieldName, message }] : []
-  if (isJsonClient) {
-    return c.json({ error: 'validation_failed', message: fullMessage, fieldErrors }, 400)
-  }
-  return c.html(renderSubmissionErrorHtml(message, '400 — validation failed'), 400)
-}
-
-/**
- * A write the bound table's business rules refused: a 400 whose message is the
- * rule author's own sentence, with one field error per violation that names a
- * field. Returns `undefined` for any other failure.
+ * A write the bound table refused for its values (a business rule, a `block`
+ * data-protection rule): a 400 with one field error per refused field
+ * ({@link valueRefusalOf}). Returns `undefined` for any other failure.
  */
 function respondBusinessRule400(
   c: Context,
   isJsonClient: boolean,
   failure: unknown
 ): Response | undefined {
-  if (!isBusinessRuleViolationError(failure)) return undefined
-  const fieldErrors = failure.violations.flatMap((violation) =>
-    violation.field === undefined ? [] : [{ name: violation.field, message: violation.message }]
-  )
-  if (isJsonClient) {
-    return c.json({ error: 'validation_failed', message: failure.message, fieldErrors }, 400)
-  }
-  return c.html(renderSubmissionErrorHtml(failure.message, '400 — validation failed'), 400)
+  const refusal = valueRefusalOf(c, failure)
+  if (refusal === undefined) return undefined
+  if (isJsonClient) return c.json({ error: 'validation_failed', ...refusal }, 400)
+  return c.html(renderSubmissionErrorHtml(refusal.message, '400 — validation failed'), 400)
 }
 
 /**
@@ -168,12 +121,20 @@ function respondBusinessRule400(
  * - honeypot → 400 `{ error: 'invalid request' }`
  * - not-yet-open / closed / cap → 403
  */
-function respondAvailability403(c: Context, failure: unknown): Response | undefined {
+function respondAvailability403(
+  c: Context,
+  failure: unknown,
+  isJsonClient: boolean
+): Response | undefined {
+  // A start with no free place, or not offered: one answer whatever the cause.
+  if (failure instanceof BookingSlotTakenError) return slotTaken(c, isJsonClient)
+  if (failure instanceof BookingTimesUnavailableError) return timesUnavailable(c, isJsonClient)
+  if (failure instanceof BookingUnansweredError) return bookingUnanswered(c, isJsonClient, failure)
   if (failure instanceof FormHoneypotTrippedError) {
     return formHoneypotTripped(c)
   }
   if (failure instanceof FormNotYetOpenError) {
-    return formNotYetOpen(c, failure.opensAt)
+    return formNotYetOpen(c, failure.opensAt, failure.message)
   }
   if (failure instanceof FormClosedError) {
     return formClosed(c, failure.closedAt)
@@ -201,18 +162,24 @@ function respondFieldValidation400(
   // field-rule rejection) is a 400 with a `fieldErrors` envelope. The
   // catch-all 422 branch is kept for genuine server-side rejections
   // (table-validation crashes, permissions, etc.).
+  // A required field or a format (email) refusal: both reasons name the field by its label.
   if (failure instanceof FormFieldRequiredError) {
-    return respondValidation400(c, isJsonClient, failure.fieldName, failure.message)
-  }
-  // Server-side format validation (email).
-  if (failure instanceof FormFieldFormatError) {
     return respondValidation400(c, isJsonClient, failure.fieldName, {
       sentence: failure.message,
     })
   }
+  // A format refusal may name several fields at once (times, durations, ranges), in the form's order.
+  if (failure instanceof FormFieldFormatError) {
+    return respondValidation400(c, isJsonClient, failure.fieldName, {
+      sentence: failure.message,
+      ...(failure.alsoRefused === undefined ? {} : { alsoRefused: failure.alsoRefused }),
+    })
+  }
   // FK violation on user-typed (or any FK) column.
   if (failure instanceof FormFieldForeignKeyError) {
-    return respondValidation400(c, isJsonClient, failure.fieldName, failure.message)
+    return respondValidation400(c, isJsonClient, failure.fieldName, {
+      sentence: failure.message,
+    })
   }
   // A unique / CHECK / NOT NULL refusal attributed to one submitted field.
   if (failure instanceof FormFieldConstraintError) {
@@ -227,62 +194,101 @@ function respondFieldValidation400(
 }
 
 /**
- * A submission refused whole: a file under a name that takes none is a 400 whose
- * one fixed message names no field, so the posted name is never echoed; files
- * past `STORAGE_MAX_TOTAL_SIZE` are the bucket endpoint's 507, without figures.
+ * A submission an automation sent to the app's own address, refused before
+ * anything was stored because its record would start the table's record
+ * automations past the record-event depth limit: a 409, as the records API
+ * answers it, whose message names the limit. Sending it again would be refused
+ * again. Returns `undefined` for any other failure.
  */
-function respondSubmissionUploadRefusal(
+function respondRecordEventDepth409(
   c: Context,
   isJsonClient: boolean,
   failure: unknown
 ): Response | undefined {
-  if (failure instanceof FormUndeclaredFileError) {
-    return respondValidation400(c, isJsonClient, '', failure.message)
+  if (!(failure instanceof RecordEventDepthLimitError)) return undefined
+  if (isJsonClient) {
+    return c.json({ error: 'record_event_depth_limit', message: failure.message }, 409)
   }
-  if (!(failure instanceof FormStorageQuotaError)) return undefined
-  if (isJsonClient) return c.json(storageErrorBody(failure.message, 'QUOTA_EXCEEDED'), 507)
-  return c.html(renderSubmissionErrorHtml(failure.message, '507 — storage full'), 507)
+  return c.html(renderSubmissionErrorHtml(failure.message, '409 — loop stopped'), 409)
+}
+
+/** What a respondent reads on a page when what the form saves is frozen by a waiting approval. */
+const APPROVAL_LOCK_PAGE_SENTENCE =
+  'Your answers could not be sent: what this form saves is under review. Please try again later.'
+
+/**
+ * A submission refused because the table it writes, or the record it edits,
+ * is frozen by a waiting approval: a 409, as the records API answers it.
+ * Nothing was stored: the submission and its record are one transaction.
+ * Returns `undefined` for any other failure.
+ */
+function respondApprovalLock409(
+  c: Context,
+  isJsonClient: boolean,
+  failure: unknown
+): Response | undefined {
+  if (findConstraintViolation(failure) !== 'approval-lock') return undefined
+  if (isJsonClient) {
+    return c.json({ error: 'approval_lock', message: CONSTRAINT_MESSAGES['approval-lock'] }, 409)
+  }
+  return c.html(renderSubmissionErrorHtml(APPROVAL_LOCK_PAGE_SENTENCE, '409 — under review'), 409)
 }
 
 /**
- * Map a file the server would not store, or could not store, to its response.
- * Returns `undefined` for any other failure.
- *
- * - A refused type (or a bucket rule other than size) is a 400 validation
- *   answer naming the field; a refused size is a 413 naming the field.
- * - A storage failure is the server's fault: 500 with a generic message. Its
- *   cause was logged where it happened, and never reaches the visitor.
+ * A write the table refused before storing anything: a business rule's 400,
+ * the loop stop's 409, or a waiting approval's 409.
  */
-function respondUploadFailure(
+const respondWriteRefusal = (
   c: Context,
   isJsonClient: boolean,
   failure: unknown
-): Response | undefined {
-  const wholeRefusal = respondSubmissionUploadRefusal(c, isJsonClient, failure)
-  if (wholeRefusal !== undefined) return wholeRefusal
-  if (failure instanceof FormUploadRefusedError) {
-    if (failure.reason === 'type') {
-      return respondValidation400(c, isJsonClient, failure.fieldName, failure.message)
-    }
-    const message = `${failure.fieldName} ${failure.message}`
-    if (!isJsonClient)
-      return c.html(renderSubmissionErrorHtml(message, '413 — file too large'), 413)
-    const fieldErrors = [{ name: failure.fieldName, message: failure.message }]
-    return c.json({ error: 'file_too_large', message, fieldErrors }, 413)
-  }
-  if (failure instanceof FormUploadError) {
-    if (isJsonClient) return c.json({ error: 'upload_failed', message: failure.message }, 500)
-    return c.html(renderSubmissionErrorHtml(failure.message, '500 — upload failed'), 500)
-  }
-  return undefined
-}
+): Response | undefined =>
+  respondBusinessRule400(c, isJsonClient, failure) ??
+  respondRecordEventDepth409(c, isJsonClient, failure) ??
+  respondApprovalLock409(c, isJsonClient, failure)
 
 /** What a visitor reads when the write failed for a reason no field explains. */
 const SUBMISSION_NOT_STORED_MESSAGE = 'The submission could not be stored.'
 
-/** A database refusal the form flow could not attribute to a submitted field. */
+/** A storage refusal the form flow could not attribute to a submitted field, or a password it could not hash. */
 const isStorageFault = (failure: unknown): boolean =>
-  failure instanceof DatabaseError || failure instanceof UniqueConstraintViolationError
+  failure instanceof DatabaseError ||
+  failure instanceof UniqueConstraintViolationError ||
+  failure instanceof PasswordHashError
+
+/** The words of a slot taken meanwhile or never offered. */
+export const SLOT_TAKEN_MESSAGE = 'This time was just booked. Choose another one.'
+
+/** The 409 of a booking whose slot has no free place: the same body whoever holds it. */
+export const slotTaken = (c: Context, isJsonClient: boolean): Response =>
+  isJsonClient
+    ? c.json(
+        { success: false, error: 'slot_taken', message: SLOT_TAKEN_MESSAGE, code: 'CONFLICT' },
+        409
+      )
+    : c.html(renderSubmissionErrorHtml(SLOT_TAKEN_MESSAGE, '409 — time taken'), 409)
+
+/**
+ * A booking sent without a time: the question says what is missing; the
+ * form's notice only that a time is needed, so the words are not said twice.
+ */
+const bookingUnanswered = (
+  c: Context,
+  isJsonClient: boolean,
+  failure: BookingUnansweredError
+): Response => {
+  const named = `${failure.label}: choose a time`
+  return isJsonClient
+    ? c.json(
+        {
+          error: 'validation_failed',
+          message: 'Choose a time to book.',
+          fieldErrors: [{ name: failure.fieldName, message: named }],
+        },
+        400
+      )
+    : c.html(renderSubmissionErrorHtml(named, '400 — validation failed'), 400)
+}
 
 export function respondSubmissionFailure(
   c: Context,
@@ -303,14 +309,13 @@ export function respondSubmissionFailure(
   }
   // Availability + anti-spam
   // rejections produce structured 400/403 bodies callers key on.
-  const structured = respondAvailability403(c, failure)
+  const structured = respondAvailability403(c, failure, isJsonClient)
   if (structured !== undefined) return structured
-  const fieldError =
+  const refusal =
     respondFieldValidation400(c, isJsonClient, failure) ??
-    respondBusinessRule400(c, isJsonClient, failure)
-  if (fieldError !== undefined) return fieldError
-  const uploadFailure = respondUploadFailure(c, isJsonClient, failure)
-  if (uploadFailure !== undefined) return uploadFailure
+    respondWriteRefusal(c, isJsonClient, failure) ??
+    respondUploadFailure(c, isJsonClient, failure)
+  if (refusal !== undefined) return refusal
   const detail = failure instanceof Error ? failure.message : String(failure)
   // Log failures to stderr so DEBUG=sovrium:server runs surface them; the
   // raw `failure` is included so test debugging can see the underlying
@@ -324,65 +329,10 @@ export function respondSubmissionFailure(
 }
 
 /**
- * Build the success response: JSON `{ submissionId, linkedRecordId, record }`
- * for programmatic callers, 303 redirect to the Referer for native form
- * submits (so the browser navigates back to the host page).
- *
- * `record` carries ONLY the submitter-supplied bound-table columns (see
- * `SubmitFormResult`) so the client runtime can interpolate `$record.<column>`
- * into `onSuccess.redirect.url` without exposing any
- * server-computed / privileged column.
- */
-export function respondSubmissionSuccess(
-  c: Context,
-  isJsonClient: boolean,
-  result: {
-    readonly submissionId: string | null
-    readonly linkedRecordId: string | null
-    readonly record: Readonly<Record<string, unknown>>
-    /** The private edit link, for a form that declares . */
-    readonly editUrl?: string
-    /** The form a native post answers with its success page, drawn back on its page. */
-    readonly answeredForm?: string | undefined
-  }
-): Response {
-  if (isJsonClient) {
-    return shapedJson(
-      c,
-      {
-        submissionId: result.submissionId,
-        linkedRecordId: result.linkedRecordId,
-        record: result.record,
-        ...(result.editUrl === undefined ? {} : { editUrl: result.editUrl }),
-      },
-      submissionResponseSchema,
-      201
-    )
-  }
-  return c.redirect(answeredPageTarget(resolveSubmitRedirectTarget(c), result.answeredForm), 303)
-}
-
-/** The form a native post answers with its success page drawn back on its page, if it does. */
-export const answeredFormOf = (
-  form: Readonly<{ readonly name: string; readonly onSuccess?: { readonly type: string } }>
-): string | undefined => (form.onSuccess?.type === 'successPage' ? form.name : undefined)
-
-/**
- * The address a native post goes back to: its page, carrying the answered
- * marker when the form answers with a success page, so the page draws that
- * success page in the form's place. Kept a same-origin path.
- */
-function answeredPageTarget(target: string, answeredForm: string | undefined): string {
-  if (answeredForm === undefined) return target
-  const url = new URL(target, 'http://page.invalid')
-  url.searchParams.set(FORM_ANSWERED_PARAM, answeredForm)
-  return toSafeRedirectPath(`${url.pathname}${url.search}`) ?? target
-}
-
-/**
  * Multipart submissions from the inline form runtime AND from
  * programmatic clients (test fixtures, third-party API consumers) want a
- * JSON response. Detect them alongside the application/json branch so
+ * JSON response; a browser's own multipart post (a form offering a file,
+ * sent without script) asks for HTML and is answered as a native post. Detect them alongside the application/json branch so
  * the Referer-based redirect is reserved for `<form action>` posts that
  * never set Accept and therefore truly want HTML navigation back to the
  * host page.
@@ -392,7 +342,7 @@ export function detectJsonClient(c: Context): boolean {
   const acceptHeader = c.req.header('accept') ?? ''
   return (
     contentType.includes('application/json') ||
-    contentType.includes('multipart/form-data') ||
+    (contentType.includes('multipart/form-data') && !acceptHeader.includes('text/html')) ||
     acceptHeader.includes('application/json')
   )
 }

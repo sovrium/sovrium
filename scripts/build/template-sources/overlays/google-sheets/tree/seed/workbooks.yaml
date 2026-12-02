@@ -1,0 +1,14 @@
+# The studio's two workbooks. A seed writes a workbook's name and purpose,
+# never its cells: a spreadsheet document is written only through its grid,
+# so each one opens as an empty sheet ready to be typed into.
+records:
+  - key: forecast
+    fields:
+      name: 2027 forecast
+      description: Start next year's forecast here, one row per budget line and one column per month, with the VAT rate and the targets beside it.
+      owner: '@user:nadia.okafor@harbourline.example'
+  - key: suppliers
+    fields:
+      name: Supplier list
+      description: Type in every supplier the studio buys from, with its city, then tidy the list before the year-end accounts.
+      owner: '@user:nadia.okafor@harbourline.example'

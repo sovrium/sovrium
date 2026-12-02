@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { text, integer, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -367,9 +368,8 @@ export const aiActivityLogs = systemTable(
  * AI Compute Status Table — sqlite-core mirror of `schema/ai.ts`
  * `ai_compute_status` (the real-AI-provider rule for AI-compute fields, design §3 Option A).
  *
- * The observable refinement signal for AI-compute fields. Keyed by
- * `(app_id, table_name, record_id, field_name)`. Plain columns only — fully
- * portable across dialects.
+ * The observable refinement signal for AI-compute fields, keyed by
+ * `(app_id, table_name, record_id, field_name)`; plain columns, portable.
  */
 export const aiComputeStatus = systemTable(
   'ai_compute_status',
@@ -378,10 +378,11 @@ export const aiComputeStatus = systemTable(
     tableName: text('table_name').notNull(),
     recordId: text('record_id').notNull(),
     fieldName: text('field_name').notNull(),
-    /** 'pending' | 'refined' | 'failed' | 'skipped' */
+    /** 'pending' | 'refined' | 'failed' | 'skipped' | 'proposed' (`proposal` holds its text) */
     status: text('status').notNull(),
     attempt: integer('attempt').notNull().default(0),
     error: text('error'),
+    proposal: text('proposal'),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -390,6 +391,9 @@ export const aiComputeStatus = systemTable(
     primaryKey({
       columns: [table.appId, table.tableName, table.recordId, table.fieldName],
     }),
+    index('ai_compute_status_proposed_idx') // what a reviewed field's ceiling counts
+      .on(table.appId, table.tableName, table.fieldName, table.updatedAt)
+      .where(sql`status = 'proposed'`),
   ]
 )
 

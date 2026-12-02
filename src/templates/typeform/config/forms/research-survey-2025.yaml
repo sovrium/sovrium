@@ -1,0 +1,49 @@
+# Last year's survey, kept so that an old link still says something useful.
+# It closed at the end of 2025: its page answers with the closed notice
+# below, which points to this year's survey, and a submission is refused. Its
+# answers stay in the same responses table as this year's.
+id: 2
+name: research-survey-2025
+title: How did your team run research in 2025?
+access:
+  require: all
+submitTo:
+  table: research_survey_responses
+availability:
+  closesAt: '2025-12-31T23:59:59Z'
+  closedPage:
+    title: The 2025 survey is closed
+    message: Thank you to everyone who answered last year. This year's survey takes two minutes.
+    cta: { label: Answer this year's survey, href: /survey }
+# Northlight's mark above the title, kept for the day the form reopens: the
+# closed notice that answers its link today is drawn without it.
+display:
+  logo:
+    src: /northlight-mark.svg
+    alt: Northlight
+fields:
+  - { kind: table-field, column: role, label: What is your role?, required: true }
+  - {
+      kind: table-field,
+      column: team_size,
+      label: How many people work on your product?,
+      required: true,
+    }
+  - kind: table-field
+    column: research_frequency
+    label: How often does your team talk to users?
+    required: true
+  - kind: table-field
+    column: satisfaction
+    label: How happy are you with the tools you use for it?
+    required: true
+  - kind: table-field
+    column: likely_to_recommend
+    label: How likely are you to recommend those tools to a colleague?
+    required: true
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your answers are kept with this year's.
+  actions:
+    - { label: Back to the study, action: navigate, url: /study }

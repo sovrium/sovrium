@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-// sovrium-library: block/data-table-toolbar@0.38.0#cd3556ab198c
+// sovrium-library: block/data-table-toolbar@0.38.0#7c10b3ff4dfc
 
 // The toolbar above the Records grid.
 
@@ -13,7 +13,8 @@
 /**
  * The toolbar above the grid, INSTALLED from the library's `data-table-toolbar`
  * block (shadcn's "tasks" toolbar row): the search box and the filter bar on
- * the left, Export CSV, Import CSV and New on the right. `Console Block Parity`
+ * the left, one More holding Export CSV and Import CSV (`moreLabel`), and New
+ * on the right. `Console Block Parity`
  * holds it to the block; re-install with
  * `sovrium library add block/data-table-toolbar --update`.
  *
@@ -23,10 +24,9 @@
  *
  * The bindings are the table (`$param.table`), the channel and the copy.
  *
- * Export CSV is drawn only once the table holds a record the reader may read:
- * the block's `hideExportWhenEmpty` wraps it in a box bound to the table's
- * first record, which draws it once per row — so an empty table, or a read
- * that fails, draws none and the page still renders.
+ * Export CSV is offered only once the table holds a record the reader may
+ * read: with `hideExportWhenEmpty` the menu leaves it out while the grid's read
+ * is loading or empty, and both items stay but cannot be chosen while it fails.
  *
  * Import CSV opens the engine's import dialog for the table in the address.
  * The engine draws it only for a caller the table lets create records, so a
@@ -76,51 +76,38 @@ export const consoleRecordsToolbar: TemplateEncoded = {
       type: 'container',
       element: 'div',
       props: {
-        className: 'flex items-center gap-2 sm:ml-auto',
+        className: 'flex flex-wrap items-center gap-2 sm:ml-auto',
       },
       children: [
         {
-          type: 'container',
-          element: 'div',
-          props: {
-            className: 'contents [&>li]:list-none',
-          },
-          dataSource: {
-            table: '$param.table',
-            limit: 1,
-          },
-          children: [
+          type: 'dropdown-menu',
+          triggerLabel: '$t:admin.common.more',
+          menuItems: [
             {
-              type: 'button',
               label: '$t:admin.tables.export',
-              variant: 'outline',
-              size: 'sm',
-              disabledWhenRead: { channel: 'records-filter', state: 'failed' },
               action: {
                 type: 'fetch',
                 mode: 'download',
                 url: '/api/tables/$param.table/export?format=csv',
                 filename: '$param.table.csv',
               },
+              hiddenWhenRead: { channel: 'records-filter', state: ['loading', 'empty'] },
+              disabledWhenRead: { channel: 'records-filter', state: 'failed' },
+            },
+            {
+              label: '$t:admin.tables.import',
+              action: {
+                action: 'openImport',
+                table: '$param.table',
+              },
+              disabledWhenRead: { channel: 'records-filter', state: 'failed' },
             },
           ],
         },
         {
           type: 'button',
-          label: '$t:admin.tables.import',
-          variant: 'outline',
-          size: 'sm',
-          disabledWhenRead: { channel: 'records-filter', state: 'failed' },
-          action: {
-            action: 'openImport',
-            table: '$param.table',
-          },
-        },
-        {
-          type: 'button',
           label: '$t:admin.common.newRecord',
           variant: 'default',
-          size: 'sm',
           disabledWhenRead: { channel: 'records-filter', state: 'failed' },
           action: {
             action: 'openSheet',

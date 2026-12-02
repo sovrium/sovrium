@@ -12,11 +12,11 @@
  * request.
  */
 
-import { normalizeCurrentUserRef } from '@/domain/models/app/pages/current-user-ref'
 import { isRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
-import type { FormOptionVisitor } from './resolve-form-option-sources'
+import { visitorFilterValue } from './resolve-form-option-sources'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
 import type { Page } from '@/domain/models/app/pages'
+import type { CurrentUserFacts } from '@/domain/models/app/pages/current-user-ref'
 
 /**
  * The records-API operator for each collection-filter operator the query judges
@@ -86,12 +86,13 @@ type PageCondition = NonNullable<PageFilter>[number]
  */
 const submitterConditionOf = (
   condition: PageCondition,
-  visitor: FormOptionVisitor | undefined
+  reader: CurrentUserFacts | undefined
 ): PageCondition | undefined => {
-  const ref = normalizeCurrentUserRef(condition.value)
-  if (ref === undefined) return condition
-  const resolved = ref.path.kind === 'scalar' ? visitor?.[ref.path.name] : undefined
-  return typeof resolved === 'string' ? { ...condition, value: resolved } : undefined
+  // A list is resolved entry by entry, and one holding a value that cannot be
+  // resolved for her (a spelling the engine does not know included) admits nothing.
+  const value = visitorFilterValue(condition.value, reader)
+  if (value === undefined && condition.value !== undefined) return undefined
+  return value === condition.value ? condition : ({ ...condition, value } as PageCondition)
 }
 
 /**
@@ -103,11 +104,11 @@ const submitterConditionOf = (
  */
 const singleBindingClauseOf = (
   filter: PageFilter,
-  visitor: FormOptionVisitor | undefined
+  reader: CurrentUserFacts | undefined
 ): QueryFilterNode | 'nothing' | undefined => {
   const conditions = (filter ?? [])
     .filter((condition) => !isRouteParamRef(condition.value))
-    .map((condition) => submitterConditionOf(condition, visitor))
+    .map((condition) => submitterConditionOf(condition, reader))
   if (conditions.some((condition) => condition === undefined)) return 'nothing'
   return collectionClauseOf(conditions as PageFilter)
 }
@@ -115,7 +116,7 @@ const singleBindingClauseOf = (
 /** The table a page reads ONE record from, and its own clause before it is judged. */
 const configuredSourceOf = (
   page: Page,
-  visitor: FormOptionVisitor | undefined
+  reader: CurrentUserFacts | undefined
 ):
   | { readonly tableName: string; readonly clause: QueryFilterNode | 'nothing' | undefined }
   | undefined => {
@@ -129,7 +130,7 @@ const configuredSourceOf = (
   if (dataSource?.mode === 'single' && typeof dataSource.table === 'string') {
     return {
       tableName: dataSource.table,
-      clause: singleBindingClauseOf(dataSource.filter, visitor),
+      clause: singleBindingClauseOf(dataSource.filter, reader),
     }
   }
   if (page.collection === undefined) return undefined
@@ -144,9 +145,9 @@ const configuredSourceOf = (
  */
 export const recordSourceOf = (
   page: Page,
-  visitor: FormOptionVisitor | undefined
+  reader: CurrentUserFacts | undefined
 ): PageRecordSource | undefined => {
-  const source = configuredSourceOf(page, visitor)
+  const source = configuredSourceOf(page, reader)
   if (source === undefined || source.clause === 'nothing') return undefined
   return { tableName: source.tableName, pageClause: source.clause }
 }

@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { ComponentType } from 'react'
+
 /**
  * The reader-facing vocabulary of AI-compute refinement ([internal ref] Phase 2).
  *
@@ -24,6 +26,34 @@
 export interface AiFieldRefinementStatus {
   readonly status: string
   readonly error?: string
+  /**
+   * A reviewed field's waiting proposal (`proposed`), as text: shown as
+   * characters, never as markup, and never the record's value until accepted.
+   * Absent for a reader who may not read the field's every source.
+   */
+  readonly proposal?: string
+  /**
+   * Where the proposal's Accept and Dismiss act — set by the grid cell only
+   * when its reader may write the field and edit the record. Absent, the
+   * proposal is shown without them.
+   */
+  readonly review?: {
+    readonly table: string
+    readonly recordId: string | number
+    readonly field: string
+    readonly type?: string | undefined
+    /** The surface's own Accept and Dismiss, drawn beside the proposal's text (lazy). */
+    readonly Controls: ComponentType<{
+      readonly target: {
+        readonly table: string
+        readonly recordId: string | number
+        readonly field: string
+        readonly proposal: string
+        readonly type?: string | undefined
+      }
+      readonly describedBy: string
+    }>
+  }
 }
 
 /**
@@ -41,9 +71,17 @@ export const readAiRefinementStatus = (
   if (typeof block !== 'object' || block === null) return undefined
   const entry = (block as Record<string, unknown>)[fieldName]
   if (typeof entry !== 'object' || entry === null) return undefined
-  const { status, error } = entry as { status?: unknown; error?: unknown }
+  const { status, error, proposal } = entry as {
+    status?: unknown
+    error?: unknown
+    proposal?: unknown
+  }
   if (typeof status !== 'string') return undefined
-  return { status, ...(typeof error === 'string' ? { error } : {}) }
+  return {
+    status,
+    ...(typeof error === 'string' ? { error } : {}),
+    ...(typeof proposal === 'string' ? { proposal } : {}),
+  }
 }
 
 /**

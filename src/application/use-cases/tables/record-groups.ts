@@ -61,6 +61,8 @@ export const orderedAnswerFor =
 /** A group's name at one level: the value as the records API reads it, `''` when empty. */
 const nameOf = (query: RecordGroupsQuery, level: GroupLevel, value: unknown): string => {
   if (value === null || value === undefined) return ''
+  // A range is its index, which the caller names by the range's lower bound.
+  if (level.bin !== undefined) return String(Number(value))
   if (level.interval !== undefined) return String(value)
   const readable = serializeDriverRow(
     { [level.field]: value },
@@ -127,9 +129,13 @@ const mergeRows = (a: GroupedAggregationRow, b: GroupedAggregationRow): GroupedA
     ...(x.max === undefined
       ? {}
       : { max: mergeRecords(x.max, y.max, (p, q) => pickOrdered(p, q, 'max')) }),
-    // A percentile cannot be merged from two partial ones: the larger side's stands.
+    ...(x.countEmpty === undefined
+      ? {}
+      : { countEmpty: mergeRecords(x.countEmpty, y.countEmpty, (p, q) => (p ?? 0) + (q ?? 0)) }),
+    // A percentile, or a distinct count, cannot be merged from two partial
+    // ones: the larger side's stands.
     ...Object.fromEntries(
-      AGGREGATE_PERCENTILES.flatMap((p) => {
+      [...AGGREGATE_PERCENTILES, 'countDistinct' as const].flatMap((p) => {
         const figure = (a.count >= b.count ? x : y)[p]
         return figure === undefined ? [] : [[p, figure] as const]
       })

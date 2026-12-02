@@ -1,0 +1,41 @@
+# A project moved to Done gets its wrap-up: the weekly-digest agent reads the
+# project, its tasks and its meeting notes and writes a few lines on how it
+# went, kept on the project. It needs a model (AI_PROVIDER); until one is set
+# it stops quietly at its first step.
+name: project-wrap-up
+label: Project done — write its wrap-up
+description: When a project reaches Done, the weekly-digest agent writes a few lines on how it went.
+enabled: true
+trigger:
+  type: record
+  table: projects
+  events: [update]
+  watchFields: [status]
+  condition:
+    conditions:
+      - { field: '{{trigger.data.record.status}}', operator: equals, value: Done }
+actions:
+  - name: onlyWithAModel
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: $env.AI_PROVIDER, operator: isNotEmpty }
+      onFalse: stop
+  - name: review
+    type: ai
+    operator: agent
+    props:
+      agent: weekly-digest
+      task: 'Write the wrap-up of the project {{trigger.data.record.name}}, following your weekly-review skill, in at most six lines.'
+      maxSteps: 6
+      responseFormat: text
+  - name: keep
+    type: record
+    operator: update
+    props:
+      table: projects
+      id: '{{trigger.data.record.id}}'
+      data:
+        wrap_up: '{{review.result}}'

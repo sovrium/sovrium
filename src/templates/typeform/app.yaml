@@ -1,0 +1,134 @@
+# The entry point. Everything the app holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# A public survey that asks one question per screen and needs no account,
+# the table its answers land in, a summary built from those answers, and a
+# panel of the people who agreed to a follow-up interview. Around it, the
+# forms a research team runs: a short maturity quiz, last year's closed
+# survey, an interview booking in the team's free hours, and a check-in sent
+# after each interview.
+name: northlight
+displayName: Northlight
+version: 1.0.0
+description: >-
+  A research survey for product teams, one question per screen, with the
+  summary of its answers and the panel of people to interview next.
+
+# Settings read from the environment. None is needed to try the app: each
+# one opens something extra, and the app runs without it.
+env:
+  - key: BASE_URL
+    description: The address people reach this app at; the links in the emails are built on it.
+    required: false
+    default: 'http://localhost:3000'
+    secret: false
+  - key: NORTHLIGHT_TEAM_CALENDAR
+    description: >-
+      The research team calendar's secret iCal address. The interview booking hides the times it
+      shows as busy. The default is a placeholder that cannot be read, so the booking offers every
+      weekly hour until you set yours.
+    required: false
+    default: https://calendar.northlight.example/research-team.ics
+    secret: false
+  - key: RESEARCH_WEBHOOK_URL
+    description: An address each new response is posted to as JSON. Unset, nothing is sent.
+    required: false
+  - key: NORTHLIGHT_SSO_CERT
+    description: >-
+      The SAML signing certificate (PEM) of your identity provider. With it, the sign-in page
+      offers Sign in with SSO. Unset, sign-in is by email only.
+    required: false
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# The survey in English and French (open it with `?lang=fr`).
+languages:
+  $ref: ./config/languages.yaml
+
+# The purposes the cookie notice asks about, for the two trackers on the
+# interview check-in (config/forms/interview-check-in.yaml). Nothing they
+# gate loads before the visitor accepts, and refusing is as easy as
+# accepting. The survey carries no tracker.
+consent:
+  purposes:
+    - id: measurement
+      label: Measuring visits
+      description: Google Analytics counts visits to the check-in and the check-ins sent, never the answers.
+    - id: advertising
+      label: Advertising
+      description: The Meta Pixel tells the newsletter campaign which posts brought a check-in, never the answers.
+  policyHref: /privacy
+
+# Where uploaded files land: one bucket per kind of file, so each keeps its
+# own list of accepted types and its own size limit.
+buckets:
+  - name: research-plans
+    maxFileSize: 10485760
+    allowedMimeTypes: ['application/pdf']
+  - name: video-answers
+    maxFileSize: 52428800
+    allowedMimeTypes: ['video/mp4', 'video/webm', 'video/quicktime']
+  - name: signatures
+    allowedMimeTypes: ['image/png']
+
+tables:
+  - $ref: ./config/tables/research-survey-responses.yaml
+  - $ref: ./config/tables/panel.yaml
+  - $ref: ./config/tables/researchers.yaml
+  - $ref: ./config/tables/interviews.yaml
+  - $ref: ./config/tables/research-maturity-responses.yaml
+  - $ref: ./config/tables/interview-check-in-responses.yaml
+
+# A form answers at /forms/<name>, with no account.
+forms:
+  - $ref: ./config/forms/research-survey.yaml
+  - $ref: ./config/forms/research-survey-2025.yaml
+  - $ref: ./config/forms/research-maturity.yaml
+  - $ref: ./config/forms/book-an-interview.yaml
+  - $ref: ./config/forms/interview-check-in.yaml
+
+# The agent behind "Summarise the responses" (shown once an AI provider is set).
+agents:
+  - $ref: ./config/agents/insights.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/add-to-panel.yaml
+  - $ref: ./config/automations/book-from-the-form.yaml
+  - $ref: ./config/automations/notify-the-team.yaml
+  - $ref: ./config/automations/tag-the-segment.yaml
+  - $ref: ./config/automations/post-the-response.yaml
+  - $ref: ./config/automations/interview-booked.yaml
+  - $ref: ./config/automations/interview-reminders.yaml
+  - $ref: ./config/automations/send-the-check-in.yaml
+
+# Listed in the order of the sidebar: the summary is the home page.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/research-survey-responses.yaml
+  - $ref: ./config/pages/all-forms.yaml
+  - $ref: ./config/pages/answers.yaml
+  - $ref: ./config/pages/panel.yaml
+  - $ref: ./config/pages/panel-calendar.yaml
+  - $ref: ./config/pages/interviews.yaml
+  - $ref: ./config/pages/account.yaml
+  - $ref: ./config/pages/study.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+
+# No "Built with Sovrium" badge: the survey is Northlight's own front door.
+# Set `badge: true` (or `placement: floating`) to show it again.
+badge: false
+
+# The toolbar above each table's pages: search, a facet, the filter bar,
+# Export CSV, Import CSV and New. Each one is the `block/data-table-toolbar`
+# library block, installed with `sovrium library add` and published on the
+# channel its table's pages listen to.
+components:
+  - $ref: ./library/block/research-survey-responses-toolbar.yaml
+  - $ref: ./library/block/panel-toolbar.yaml

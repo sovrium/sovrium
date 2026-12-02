@@ -45,6 +45,8 @@ export interface TemplatedEmail {
   readonly inline: ReadonlyArray<EmailAttachment>
   /** The links the sanitizer kept as text only, their scheme being one email does not keep. */
   readonly droppedLinks: readonly DroppedLink[]
+  /** Who wrote the template: the operator (inline or asset) or a bucket's uploader. */
+  readonly trust: DocumentTemplateTrust
   /** The subject, when `subject` is a template source. */
   readonly subject?: string
 }
@@ -78,6 +80,20 @@ export const templateLinkSchemes = (
   trust: DocumentTemplateTrust,
   stepSchemes: readonly string[]
 ): readonly string[] => (trust === 'authored' ? stepSchemes : [])
+
+/**
+ * The run-log line for one link the message lost the address of, naming its
+ * scheme and its text, never the address, which may carry run data. A link of
+ * the operator's own body or template is lost to the step (`allowedLinkSchemes`
+ * could keep it); a bucket template keeps no extra scheme whatever the step says.
+ */
+export const droppedLinkMessage = (link: DroppedLink, trust: DocumentTemplateTrust): string => {
+  const keeper =
+    trust === 'authored'
+      ? 'which this step does not keep'
+      : 'which a template stored in a bucket does not keep'
+  return `A link was removed from the email: its address uses the ${link.scheme}: scheme, ${keeper} (link text: "${link.text}").`
+}
 
 export const templatedEmail = Effect.fn('automations.email-templated-body')(function* (
   props: Raw,
@@ -122,6 +138,7 @@ export const templatedEmail = Effect.fn('automations.email-templated-body')(func
     text,
     inline: placed.inline,
     droppedLinks,
+    trust: template.trust,
     ...(subject === undefined ? {} : { subject: subject.trim() }),
   } satisfies TemplatedEmail
 })

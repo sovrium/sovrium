@@ -28,15 +28,21 @@
  * template is not reached by the walk, and carries no id.
  *
  * Only a control with something to judge gets one: a `disabledWhen`, or a
- * `visibleWhen` on a control that starts an automation.
+ * `visibleWhen` on a control that starts an automation. A record sheet's
+ * footer action that starts an automation always gets one, whatever its
+ * condition: it acts on the record the sheet shows, so its press names that
+ * record and the server reads the input from its own read of it.
  */
 
+import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { offeredOn } from '@/domain/models/app/tables/condition-match-service'
 import {
   satisfiesFieldCondition,
   type FieldCondition,
 } from '@/domain/models/app/tables/condition-operators'
 import { findDeclaredPage } from './page-path-resolvability'
+import { substituteRecordVars } from './substitute-record-vars'
 import type { App } from '@/domain/models/app'
 
 /** The key the page renderer stamps a control id under. */
@@ -54,6 +60,12 @@ export interface RecordControl {
   readonly visibleWhen: FieldCondition | undefined
   readonly disabledWhen: FieldCondition | undefined
   readonly disabledReason: string | undefined
+  /**
+   * The `inputData` a sheet footer action declares: the server fills it from
+   * its own read of the pressed record. `undefined` for every other control,
+   * whose input is the one its press sends.
+   */
+  readonly sheetInput?: Readonly<Record<string, unknown>> | undefined
 }
 
 /** What a control is on one record. */
@@ -65,6 +77,8 @@ interface Located {
   readonly path: string
   readonly node: Node
   readonly table: string
+  /** A record sheet's footer action. */
+  readonly sheet?: true
 }
 
 const conditionOf = (value: unknown): FieldCondition | undefined =>
@@ -98,6 +112,22 @@ const rowActionsOf = (node: Node, path: string, table: string): readonly Located
   })
 }
 
+/**
+ * The footer actions of a record sheet the server judges on its record: one
+ * that starts an automation, with or without a condition, and one carrying a
+ * `visibleWhen`, whose verdict the sheet takes from the record read
+ * (`_hidden`) rather than from values it may not be sent.
+ */
+const sheetActionsOf = (node: Node, path: string, table: string): readonly Located[] => {
+  const actions = Array.isArray(node['actions']) ? node['actions'] : []
+  return actions.flatMap((item: unknown, index) =>
+    isRecord(item) &&
+    (automationOf(item['action']) !== undefined || conditionOf(item['visibleWhen']) !== undefined)
+      ? [{ path: `${path}.actions.${index}`, node: item, table, sheet: true }]
+      : []
+  )
+}
+
 /** Keys that never hold a control: the binding itself, a typed action, the action columns. */
 const NOT_NESTED: ReadonlySet<string> = new Set(['dataSource', 'action', 'columns'])
 
@@ -118,10 +148,12 @@ const locate = (value: unknown, path: string, table: string | undefined): readon
       : []
   const rowActions =
     value['type'] === 'table' && own !== undefined ? rowActionsOf(value, path, own) : []
+  const sheetActions =
+    value['type'] === 'sheet' && own !== undefined ? sheetActionsOf(value, path, own) : []
   const below = Object.entries(value)
     .filter(([key]) => !NOT_NESTED.has(key))
     .flatMap(([key, child]) => locate(child, `${path}.${key}`, own ?? table))
-  return [...self, ...rowActions, ...below]
+  return [...self, ...rowActions, ...sheetActions, ...below]
 }
 
 /** The conditioned controls of one page, each with its id. */
@@ -178,14 +210,26 @@ export const stampControlIds = <P>(page: P, pageIndex: number): P => {
   return { ...page, components: stampAt(page['components'], 'components', ids) } as P
 }
 
+/** The `inputData` a sheet footer action declares, or `{}`. */
+const sheetInputOf = (node: Node): Readonly<Record<string, unknown>> => {
+  const { action } = node
+  const input = isRecord(action) ? action['inputData'] : undefined
+  return isRecord(input) ? input : {}
+}
+
 /** A located node as a {@link RecordControl}. */
-const toControl = (id: string, table: string, node: Node, automation: string | undefined) => ({
+const toControl = (
+  { id, table, sheet }: { readonly id: string; readonly table: string; readonly sheet?: boolean },
+  node: Node,
+  automation: string | undefined
+): RecordControl => ({
   id,
   table,
   automation,
   visibleWhen: conditionOf(node['visibleWhen']),
   disabledWhen: conditionOf(node['disabledWhen']),
   disabledReason: typeof node['disabledReason'] === 'string' ? node['disabledReason'] : undefined,
+  ...(sheet === true ? { sheetInput: sheetInputOf(node) } : {}),
 })
 
 /** The button fields of `table` carrying a condition or starting an automation. */
@@ -209,7 +253,7 @@ const buttonFieldControls = (
     // An automation button is listed even with no condition, so its own route
     // finds what it presses; there is then nothing to judge on the record.
     return conditioned || automation !== undefined
-      ? [toControl(`field:${field['name']}`, table, field, automation)]
+      ? [toControl({ id: `field:${field['name']}`, table }, field, automation)]
       : []
   })
 }
@@ -229,7 +273,9 @@ export const tableControls = (app: AppForControls, table: string): readonly Reco
   ...(app.pages ?? []).flatMap((page, pageIndex) =>
     pageControlsOf(page, pageIndex)
       .filter((located) => located.table === table)
-      .map(({ id, node }) => toControl(id, table, node, automationOf(node['action'])))
+      .map(({ id, node, sheet }) =>
+        toControl({ id, table, sheet: sheet === true }, node, automationOf(node['action']))
+      )
   ),
 ]
 
@@ -272,6 +318,23 @@ export const disabledControlIds = (
     .map((control) => control.id)
 
 /**
+ * The ids of the controls not offered on `readable`, the record AS ITS READER
+ * READS IT, in config order: what the record read hands the page as `_hidden`.
+ * A `visibleWhen` that names a field she may not read hides its control
+ * whatever the operator ({@link offeredOn}), so no verdict is ever decided on
+ * a value she is not sent.
+ */
+export const hiddenControlIds = (
+  controls: readonly RecordControl[],
+  readable: Node
+): readonly string[] =>
+  controls
+    .filter(
+      (control) => control.visibleWhen !== undefined && !offeredOn(control.visibleWhen, readable)
+    )
+    .map((control) => control.id)
+
+/**
  * A matched page with its control ids stamped ({@link stampControlIds}), or the
  * match as is when its page is not one of `pages` (a page the engine
  * synthesised carries no conditioned control of the config's).
@@ -292,3 +355,24 @@ export const withDeclaredControlIds = <F extends { readonly page: unknown }>(
  */
 export const findStampedDeclaredPage = (app: App, path: string) =>
   withDeclaredControlIds(app.pages, findDeclaredPage(app, path))
+
+/** A body value that is ONE `$record.<field>` reference and nothing else. */
+const WHOLE_RECORD_REFERENCE = /^\$record\.(\w+)$/
+
+/**
+ * The input a press of a record sheet's footer action runs with: the action's
+ * declared `inputData`, each `$record.<field>` filled from `readable`, the
+ * pressed row as the presser reads it, at every depth. A value that is one
+ * reference to a list field sends the list itself, as the page does. The
+ * server builds it from its own read of the record, never from what the
+ * browser sent.
+ */
+export const sheetPressInput = (
+  control: RecordControl,
+  readable: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> =>
+  mapStringsDeep(control.sheetInput ?? {}, (value) => {
+    const field = WHOLE_RECORD_REFERENCE.exec(value)?.[1]
+    const listed = field === undefined ? undefined : readable[field]
+    return Array.isArray(listed) ? listed : substituteRecordVars(value, readable)
+  }) as Readonly<Record<string, unknown>>

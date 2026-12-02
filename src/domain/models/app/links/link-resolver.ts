@@ -17,6 +17,7 @@
  * event — lives in the route mount.
  */
 
+import { isServableLinkDestination } from './destination'
 import { linkTargets } from '.'
 import type { LinkTargetPredicate, ResolvableLinkTarget } from '.'
 
@@ -28,6 +29,8 @@ export type LinkOutcome =
   | { readonly kind: 'redirect'; readonly location: string; readonly targetIndex: number }
   | { readonly kind: 'gone'; readonly location?: string }
   | { readonly kind: 'gated' }
+  /** No target it may follow: answered as an unknown slug is, and no click counted. */
+  | { readonly kind: 'unserved' }
 
 /** The subset of a link this module needs, from config or from a database row. */
 export interface ResolvableLink {
@@ -265,6 +268,12 @@ export const eligibleTargets = (
   return unpredicated.length > 0 ? unpredicated : indexed
 }
 
+/** A destination split before its fragment: the address, then `#…` or `''`. */
+const splitFragment = (destination: string): readonly [string, string] => {
+  const hash = destination.indexOf('#')
+  return hash === -1 ? [destination, ''] : [destination.slice(0, hash), destination.slice(hash)]
+}
+
 /**
  * Merge campaign parameters onto a destination.
  *
@@ -277,13 +286,18 @@ export const eligibleTargets = (
  *
  * The QR marker is OURS, not the destination's, so it is dropped rather than
  * forwarded: leaking it would put `qr=1` into the customer's own analytics.
+ *
+ * A destination's fragment (`#plans`) is set aside first and written LAST:
+ * everything after a `#` is the fragment, so parameters written behind it
+ * would never reach the page's analytics.
  */
 export const buildDestinationUrl = (
   destination: string,
   utm: ResolvableLink['utm'],
   requestSearch: string
 ): string => {
-  const [base = '', destinationQuery = ''] = destination.split('?', 2)
+  const [addressed, fragment] = splitFragment(destination)
+  const [base = '', destinationQuery = ''] = addressed.split('?', 2)
 
   const utmEntries: ReadonlyArray<readonly [string, string | undefined]> = [
     ['utm_source', utm?.source],
@@ -310,7 +324,50 @@ export const buildDestinationUrl = (
   )
 
   const query = new URLSearchParams([...firstWins]).toString()
-  return query === '' ? base : `${base}?${query}`
+  return query === '' ? `${base}${fragment}` : `${base}?${query}${fragment}`
+}
+
+/** A dead link's answer: its `expiredTo` when it may be followed, else none. */
+const goneOutcome = (expiredTo: string | undefined): LinkOutcome =>
+  expiredTo === undefined || !isServableLinkDestination(expiredTo)
+    ? { kind: 'gone' }
+    : { kind: 'gone', location: expiredTo }
+
+/**
+ * The targets a link may send a visitor to, each with its index in the
+ * declared list: a target whose destination may not be followed is skipped as
+ * if undeclared.
+ */
+const servableTargets = (targets: ReturnType<typeof linkTargets>) =>
+  targets
+    .map((target, index) => ({ target, index }))
+    .filter((entry) => isServableLinkDestination(entry.target.to))
+
+/**
+ * The target a visitor is sent to, with its index in the DECLARED list;
+ * `'unserved'` when every declared target leaves the site by its shape,
+ * `undefined` when the link declares none.
+ */
+const chooseTarget = (
+  link: ResolvableLink,
+  context: { readonly draw: number; readonly visitor?: VisitorContext | undefined }
+) => {
+  const declared = linkTargets(link)
+  const servable = servableTargets(declared)
+  if (declared.length > 0 && servable.length === 0) return 'unserved' as const
+  const eligible = eligibleTargets(
+    servable.map((entry) => entry.target),
+    context.visitor ?? {}
+  )
+  const chosen =
+    eligible[
+      pickTargetIndex(
+        eligible.map((entry) => entry.target),
+        context.draw
+      )
+    ]
+  if (chosen === undefined) return undefined
+  return { target: chosen.target, index: servable[chosen.index]?.index ?? chosen.index }
 }
 
 /**
@@ -346,20 +403,13 @@ export const resolveLinkOutcome = (
 ): LinkOutcome => {
   const state = resolveLinkState(link, context)
   if (state !== 'active') {
-    const expiredTo = link.lifecycle?.expiredTo
-    return expiredTo === undefined ? { kind: 'gone' } : { kind: 'gone', location: expiredTo }
+    return goneOutcome(link.lifecycle?.expiredTo)
   }
 
   if (link.password !== undefined && context.passwordSatisfied !== true) return { kind: 'gated' }
 
-  const eligible = eligibleTargets(linkTargets(link), context.visitor ?? {})
-  const chosen =
-    eligible[
-      pickTargetIndex(
-        eligible.map((entry) => entry.target),
-        context.draw
-      )
-    ]
+  const chosen = chooseTarget(link, context)
+  if (chosen === 'unserved') return { kind: 'unserved' }
   if (chosen === undefined) return { kind: 'gone' }
 
   return {

@@ -9,8 +9,10 @@ import { resolveTriggerInValue } from '@/application/use-cases/automations/resol
 import {
   maskValues,
   revealableWriteOnlyValues,
-  writeOnlyValuesOfRun,
+  runValuesToMask,
 } from '@/application/use-cases/automations/run/write-only-values'
+import { isValidHeaderName } from '@/domain/models/app/automations/trigger/webhook-function-validation'
+import { logWarning } from '@/infrastructure/logging/logger'
 import type { Trigger } from './webhook-methods'
 import type { WebhookAnswer } from './webhook-revalidation'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
@@ -134,10 +136,12 @@ const revealInForce = (input: BuildResponseInput): readonly string[] | undefined
  */
 const answerSecrets = (input: BuildResponseInput): readonly string[] => {
   const called = input.result.calledWriteOnly ?? []
-  const secrets = [
-    ...writeOnlyValuesOfRun(input.app, input.automationName, input.result.actions),
-    ...called,
-  ]
+  // The run's answer to its caller: masked as its last output is (`forCaller`).
+  const secrets = runValuesToMask(
+    input.app,
+    { automationName: input.automationName, actions: input.result.actions, called },
+    { forCaller: true }
+  )
   const reveal = revealInForce(input)
   if (reveal === undefined) return secrets
   const revealed = revealableWriteOnlyValues(input.app, input.automationName, {
@@ -207,7 +211,41 @@ const answerFromTrigger = (input: BuildResponseInput): WebhookAnswer => {
  * in every other answer of a run — but for the fields the trigger's
  * `revealWriteOnly` names, to a machine.
  */
-export const buildSyncResponse = (input: BuildResponseInput): WebhookAnswer =>
-  input.result.responseOverride === undefined
-    ? answerFromTrigger(input)
-    : answerFromAction(input, input.result.responseOverride)
+/**
+ * Whether `value` can travel as the value of one header line: no control
+ * character but a tab (so no line break), and no character above U+00FF.
+ */
+const isHeaderLineValue = (value: string): boolean =>
+  Array.from(value).every((character) => {
+    const code = character.codePointAt(0) ?? 0
+    return code === 0x09 || (code >= 0x20 && code !== 0x7f && code <= 0xff)
+  })
+
+/**
+ * The answer's headers less every one that cannot travel as one header line:
+ * a name that is not a valid header name, or a value that, once its template
+ * was filled, holds a control character other than a tab or a character above
+ * U+00FF. The header is left out, the answer keeps its status and body, and
+ * the server log names the run and the header (never its value).
+ */
+const withoutBrokenHeaders = (
+  headers: Readonly<Record<string, string>>,
+  input: BuildResponseInput
+): Readonly<Record<string, string>> => {
+  const kept = Object.entries(headers).filter(([name, value]) => {
+    if (isValidHeaderName(name) && isHeaderLineValue(String(value))) return true
+    logWarning(
+      `[automation] run ${input.result.runId} of "${input.automationName}": answer header ${JSON.stringify(name)} left out, since a header line cannot carry it`
+    )
+    return false
+  })
+  return kept.length === Object.keys(headers).length ? headers : Object.fromEntries(kept)
+}
+
+export const buildSyncResponse = (input: BuildResponseInput): WebhookAnswer => {
+  const answer =
+    input.result.responseOverride === undefined
+      ? answerFromTrigger(input)
+      : answerFromAction(input, input.result.responseOverride)
+  return { ...answer, headers: withoutBrokenHeaders(answer.headers, input) }
+}

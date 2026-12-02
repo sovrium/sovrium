@@ -24,13 +24,21 @@
  */
 
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
+import { hasReadPermission } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
   declaresFieldRules,
   isFieldReadableByCaller,
   isSystemField,
+  filterFieldsReadableByAny,
 } from './field-read-filter-service'
-import { countLinksOf, relatedFieldsWithheldFrom, withFormulasOver } from './lookup-link-service'
+import {
+  countLinksOf,
+  isRowRuled,
+  relatedFieldsWithheldFrom,
+  withFormulasOver,
+  type NarrowsReader,
+} from './lookup-link-service'
 import { declaresWriteOnly } from './write-only-field-service'
 import type { RelatedReader } from './related-field-read-service'
 import type { App } from '@/domain/models/app'
@@ -155,9 +163,49 @@ const asGrantRole = (reader: RelatedReader, role: string): RelatedReader => ({
 })
 
 /**
+ * Whether `reader` reaches `tableName`, a scope table, only through the roles
+ * her assignments give her: the table declares `rowLevelPermissions` (the one
+ * place such a role counts at the table gate) and her own role and groups do
+ * not open its `read`. She then reads only the records an assignment on it
+ * names, under a role that opens the table, never every record its row rule
+ * passes. Off a scope table an assignment names no record of it, and the row
+ * rule alone decides.
+ */
+export const admittedOnlyThroughGrants = (
+  app: App,
+  tableName: string,
+  reader: RelatedReader
+): boolean => {
+  // A scope table is declared under `auth`, so an app without it has none.
+  if (reader.signedOut || !isScopeTable(app, tableName)) return false
+  if (isAdminEquivalent(reader.role, app)) return false
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  if (table?.rowLevelPermissions === undefined) return false
+  return !hasReadPermission(table, reader.role, app, reader.groups ?? [])
+}
+
+/** The rows a grant names under a role that opens `tableName` and shows a field there. */
+const rowsGrantedOpen = (
+  app: App,
+  tableName: string,
+  reader: RelatedReader,
+  grants: RowGrants
+): RowReadAdmission => {
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  const closes = emptyRowCloses(app, tableName, reader)
+  const opens = (role: string): boolean =>
+    hasReadPermission(table, role, app, reader.groups ?? []) &&
+    (!closes || recordFieldsReadableBy(app, tableName, asGrantRole(reader, role)).length > 0)
+  const ids = [...grants].filter(([, roles]) => roles.some(opens)).map(([id]) => id)
+  return ids.length === 0 ? { kind: 'no-row' } : { kind: 'granted-rows', ids }
+}
+
+/**
  * The rows of `tableName` `reader` may read, given the rows her grants name
- * on it ({@link RowGrants}; empty off a scope table). A table where an empty
- * row does not close ({@link emptyRowCloses}) is read row for row.
+ * on it ({@link RowGrants}; empty off a scope table). A reader the table opens
+ * to only through an assignment ({@link admittedOnlyThroughGrants}) reads the
+ * rows it names. A table where an empty row does not close
+ * ({@link emptyRowCloses}) is otherwise read row for row.
  */
 export const rowReadAdmission = (
   app: App,
@@ -165,6 +213,9 @@ export const rowReadAdmission = (
   reader: RelatedReader,
   grants: RowGrants
 ): RowReadAdmission => {
+  if (admittedOnlyThroughGrants(app, tableName, reader)) {
+    return rowsGrantedOpen(app, tableName, reader, grants)
+  }
   if (!emptyRowCloses(app, tableName, reader)) return { kind: 'every-row' }
   if (recordFieldsReadableBy(app, tableName, reader).length > 0) return { kind: 'every-row' }
   const reads = (role: string): boolean =>
@@ -285,6 +336,18 @@ export const readsEveryRow = (app: App, tableName: string, reader: RelatedReader
   rowReadAdmission(app, tableName, reader, new Map()).kind === 'every-row'
 
 /**
+ * The tables a lookup chain read by `reader` is judged at: each with a
+ * row-level read rule, and each whose list admits her less than every row
+ * whatever grants she holds ({@link readsEveryRow}) — a table a grant alone
+ * narrows for her. An admin-equivalent reader is narrowed by neither.
+ */
+export const narrowsReader =
+  (app: App, reader: RelatedReader): NarrowsReader =>
+  (table) =>
+    !isAdminEquivalent(reader.role, app) &&
+    (isRowRuled(table) || !readsEveryRow(app, table.name, reader))
+
+/**
  * The counts of `tableName` — with every formula built over one — that
  * `reader` does not read as the database counts them: each over a related
  * table whose list admits her less than every row, whatever grants she holds
@@ -303,4 +366,32 @@ export const countsNarrowedFor = (
       .map((link) => link.lookup)
   )
   return counts.size === 0 ? counts : withFormulasOver(app, tableName, counts)
+}
+
+/**
+ * A stored row as its reader reads it: the fields her own role and groups may
+ * read, widened by every role a grant gives her on THIS row (`callersOfRow`).
+ * The one projection the records API reads a record through, and the one a
+ * record control's press is judged and filled on, so the two never disagree on
+ * which fields she holds.
+ */
+export const rowAsReaderReads = <
+  Caller extends { readonly role: string; readonly groups?: readonly string[] },
+>(
+  input: Readonly<{
+    app: App
+    tableName: string
+    record: Readonly<Record<string, unknown>>
+    caller: Caller
+    grants: RowGrants | undefined
+    includeWriteOnly?: boolean | undefined
+    revealProtected?: boolean | undefined
+  }>
+): Readonly<Record<string, unknown>> => {
+  const { caller, grants, record, ...rest } = input
+  return filterFieldsReadableByAny({
+    ...rest,
+    record: { ...record },
+    callers: callersOfRow(caller, grants, record['id']),
+  })
 }

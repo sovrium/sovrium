@@ -34,18 +34,20 @@
  * ─── IDENTITY: THE CALLER'S, NOT THE SERVER'S ──────────────────────────────
  *
  * The read runs on the RENDER path, so it borrows the requesting session's own
- * credentials through the injected {@link SystemRowsFetcher} — the same seam
+ * credentials through the injected {@link ReadEndpointRows} — the same seam
  * `page.redirectToFirst` and the `select` option source already use. A second
  * fetcher is never added: a render-path read on the SERVER's authority would
  * hand every visitor whatever the endpoint shows an administrator (rule S1).
  *
- * ─── FAIL-CLOSED, AND SILENT ───────────────────────────────────────────────
+ * ─── FAIL-CLOSED; A FAILED READ SAYS SO, IN PLACE ──────────────────────────
  *
- * Every unresolved case yields ZERO rows: no fetcher (a caller with no HTTP
- * context — a unit test, a static build), a read that throws, an endpoint the
- * caller may not see. The component still renders its own empty state, and an
- * error would turn one unreachable endpoint into a blank page — the same
- * anti-enumeration degradation the option-source resolver takes.
+ * Every case with no data yields ZERO rows: no fetcher (a caller with no HTTP
+ * context — a unit test, a static build), an endpoint the caller may not see,
+ * an endpoint with nothing to list. The component renders its own empty state
+ * — the same anti-enumeration degradation the option-source resolver takes.
+ * A read that FAILED (a server error, the deadline, a cut connection) is not
+ * "no data": the section draws its own alert saying it could not be loaded,
+ * with Retry, and the rest of the page is drawn (`read-failure-alert.ts`).
  *
  * ─── READ-ONLY ─────────────────────────────────────────────────────────────
  *
@@ -67,11 +69,16 @@ import {
   type ComponentNode,
 } from '@/presentation/render/resolve/component-rewrite'
 import { expandDataSourceChildren } from '@/presentation/render/resolve/data-source-rows'
+import {
+  orReadFailed,
+  READ_FAILED,
+  readFailureAlert,
+} from '@/presentation/render/resolve/read-failure-alert'
 import { rowsWithText } from '@/presentation/render/resolve/system-record-text'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { RecordTextContext } from '@/presentation/render/props/record-value-format'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 
 /** Envelope default, shared with every other rows consumer. */
 const DEFAULT_ROWS_KEY = 'items'
@@ -85,6 +92,12 @@ const DEFAULT_ROWS_KEY = 'items'
  */
 const MAX_EXPANDED_ROWS = 1000
 
+/** How the walk reads a template's rows, and what it draws when that read fails. */
+interface RowsReader {
+  readonly fetchSystemRows: ReadEndpointRows | undefined
+  readonly readFailed: () => Component
+}
+
 /** The `{ system }` half of a data-source binding, as the walk reads it. */
 interface SystemBinding {
   readonly endpoint: string
@@ -93,7 +106,16 @@ interface SystemBinding {
 }
 
 /**
- * True when a node is an arbitrary row TEMPLATE over a system source.
+ * Whether a binding reads rows from an endpoint: a system source, or a read
+ * model, which is bound to its system source before it is expanded.
+ */
+const readsRowsEndpoint = (dataSource: unknown): boolean =>
+  (keyOf(dataSource, 'system') as SystemBinding | undefined)?.endpoint !== undefined ||
+  typeof keyOf(dataSource, 'readModel') === 'string'
+
+/**
+ * True when a node is an arbitrary row TEMPLATE over a system source, or over
+ * a read model, which is drawn as one (`read-model-binding.ts`).
  *
  * Three exclusions, each of which owns its own fetch and would be broken by a
  * server-side expansion underneath it:
@@ -108,11 +130,10 @@ interface SystemBinding {
  * The remaining case is the one with no other home: a plain layout node with
  * children, which is what a console card grid is.
  */
-function isSystemRowTemplate(node: unknown): node is Component {
+export function isSystemRowTemplate(node: unknown): node is Component {
   if (typeof node !== 'object' || node === null) return false
   const { dataSource, children, type } = componentFields(node)
-  const system = keyOf(dataSource, 'system') as SystemBinding | undefined
-  if (system?.endpoint === undefined) return false
+  if (!readsRowsEndpoint(dataSource)) return false
   if (!Array.isArray(children) || children.length === 0) return false
   if (keyOf(dataSource, 'mode') === 'single') return false
   if (typeof type === 'string' && ISLAND_COMPONENT_TYPES.has(type)) return false
@@ -159,20 +180,28 @@ const MAX_TEMPLATE_DEPTH = 2
 
 async function expandTemplate(
   component: Component,
-  fetchSystemRows: SystemRowsFetcher | undefined,
+  reader: RowsReader,
   depth: number
 ): Promise<Component> {
-  const system = keyOf(componentField(component, 'dataSource'), 'system') as SystemBinding
-  const rows =
-    fetchSystemRows === undefined
+  const { fetchSystemRows } = reader
+  const system = keyOf(componentField(component, 'dataSource'), 'system') as
+    SystemBinding | undefined
+  const read =
+    fetchSystemRows === undefined || system === undefined
       ? []
-      : await fetchSystemRows(
-          withStaticQuery(system.endpoint, system.query),
-          system.rowsKey ?? DEFAULT_ROWS_KEY
+      : await orReadFailed(
+          fetchSystemRows(
+            withStaticQuery(system.endpoint, system.query),
+            system.rowsKey ?? DEFAULT_ROWS_KEY
+          )
         ).catch(() => [])
 
   const { dataSource: _spent, ...rest } = componentFields(component)
   const unbound = synthesizedComponent(rest)
+  // A failed read draws the section's alert, never its empty state: it knows nothing of the rows.
+  if (read === READ_FAILED)
+    return synthesizedComponent({ ...rest, type: 'container', children: [reader.readFailed()] })
+  const rows = read
 
   // ZERO ROWS RENDER ZERO ROWS — never the template, and a list says its
   // `listDisplay.emptyMessage` instead.
@@ -212,7 +241,7 @@ async function expandTemplate(
   // the inner binding with `$record.` already substituted from its own row, so
   // the N reads are N different reads — which is the whole reason the shape is
   // worth its cost.
-  const children = await mapNode(expanded.children, fetchSystemRows, depth + 1)
+  const children = await mapNode(expanded.children, reader, depth + 1)
   const listed = asRowList(expanded, depth)
   return children === expanded.children ? listed : rewriteComponent(listed, { children })
 }
@@ -238,21 +267,17 @@ function asRowList(expanded: Component, depth: number): Component {
  * `$record.` walks no path, so a card listing its own subject's rows needs a
  * second read per card. A third level is refused here and at decode.
  */
-async function mapNode(
-  node: unknown,
-  fetchSystemRows: SystemRowsFetcher | undefined,
-  depth = 1
-): Promise<unknown> {
+async function mapNode(node: unknown, reader: RowsReader, depth = 1): Promise<unknown> {
   if (Array.isArray(node)) {
-    const mapped = await Promise.all(node.map((child) => mapNode(child, fetchSystemRows, depth)))
+    const mapped = await Promise.all(node.map((child) => mapNode(child, reader, depth)))
     return mapped.every((child, i) => child === node[i]) ? node : mapped
   }
   if (typeof node !== 'object' || node === null) return node
-  if (isSystemRowTemplate(node)) return expandTemplate(node, fetchSystemRows, depth)
+  if (isSystemRowTemplate(node)) return expandTemplate(node, reader, depth)
 
   const { children } = componentFields(node)
   if (children === undefined) return node
-  const mappedChildren = await mapNode(children, fetchSystemRows, depth)
+  const mappedChildren = await mapNode(children, reader, depth)
   if (mappedChildren === children) return node
   return { ...node, children: mappedChildren }
 }
@@ -265,14 +290,19 @@ async function mapNode(
  */
 export async function expandSystemRowTemplates(
   page: Page,
-  input: { readonly fetchSystemRows?: SystemRowsFetcher | undefined },
+  input: {
+    readonly fetchSystemRows?: ReadEndpointRows | undefined
+    readonly retryAddress?: string | undefined
+  },
   db: { readonly recordText?: RecordTextContext | undefined } = {}
 ): Promise<Page> {
   if (page.components === undefined) return page
   // Each row carries its ISO dates as text in the page language, for the
   // template's text sites; `.raw` keeps the stamp (`system-record-text.ts`).
   const fetchSystemRows = rowsWithText(input.fetchSystemRows, db.recordText)
-  const components = await mapNode(page.components, fetchSystemRows)
+  const address = input.retryAddress ?? ''
+  const readFailed = () => readFailureAlert('page.sectionReadFailed', address, db.recordText ?? {})
+  const components = await mapNode(page.components, { fetchSystemRows, readFailed })
   if (components === page.components) return page
   return { ...page, components: components as Page['components'] }
 }

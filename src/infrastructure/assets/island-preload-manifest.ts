@@ -6,11 +6,12 @@
  */
 
 /**
- * Island-type -> emitted-chunk map, so the SSR document can declare a
- * `<link rel="modulepreload">` for the islands a page actually mounts.
+ * The `<link rel="modulepreload">` set of a page: the island entry's static
+ * closure, and the chunk of each island type the page renders (with its whole
+ * sub-graph for the two form islands).
  *
- * WHY THIS EXISTS — THE RACE A RUNTIME PRELOAD CANNOT WIN
- * ------------------------------------------------------
+ * WHY THIS EXISTS — THE WATERFALL AND THE RACE
+ * -------------------------------------------
  * `src/presentation/islands/island-registry.ts` owns the general story: there is
  * exactly ONE island entry module, and a browser fetches an ES module's entire
  * static import closure before evaluating a line of it, so a static `import`
@@ -18,69 +19,55 @@
  * `import()` and buy their timing guarantee back with a runtime pass
  * (`preloadIslandsWithin`).
  *
- * Two cannot. A runtime preload buys *"resolved before the mount
- * pass"*, never *"resolved before `load`"*: the entry is a deferred module
- * script, its top-level `await` does not hold back the load event, and
- * `page.goto()` returns on `load`. The `crud-form` chunk pulls a sub-graph
- * (react-hook-form, zod, the field renderers), so it loses that race RELIABLY
- * rather than occasionally: measured over four runs with the preload
- * links suppressed, 8, 9, 9 and 10 of the seventeen specs in
+ * Without a link, the entry's own imports are found only once the entry has
+ * arrived, and an island's chunk only once the entry has run and called its
+ * loader: two levels of an import waterfall before the island's own graph even
+ * starts. A link in `<head>` starts those fetches at HTML-PARSE time instead
+ * ([internal ref] D1). It does not reduce the number of files, and it deliberately
+ * stops at each island's own chunk: see {@link islandPreloadResolver} for the
+ * measurement that ruled out declaring every module.
+ *
+ * For two islands it is also a correctness fix. A runtime preload buys
+ * *"resolved before the mount pass"*, never *"resolved before `load`"*: the
+ * entry is a deferred module script, its top-level `await` does not hold back
+ * the load event, and `page.goto()` returns on `load`. The `crud-form` chunk
+ * pulls a sub-graph (react-hook-form, the field renderers), so without the links
+ * it loses that race RELIABLY rather than occasionally: measured over four runs
+ * with the links suppressed, 8, 9, 9 and 10 of the seventeen specs in
  * `[internal ref]` failed —
- * against 17/17 passing on two runs with the links emitted.
+ * against 17/17 passing on two runs with the links emitted. Quote the RANGE,
+ * never one of those numbers: each run is a draw from a race. The failure is
+ * `setInputFiles` landing on the SSR `<input type="file">`, whose value React
+ * discards on its first render.
  *
- * Quote the RANGE, never one of those numbers. Each run is a draw from a race,
- * and an earlier revision of this docstring cited a single count as if it were a
- * constant. That reads as determinism, and invites someone meeting a run that
- * fails a different number to go looking for a second bug. The spread is itself
- * the evidence: a deterministic ordering would not wander, and no suppressed run
- * ever came back clean.
+ * HOW A TYPE IS TRACED TO ITS CHUNK
+ * --------------------------------
+ * Never by chunk name: a module resolved through a directory index emits
+ * `index-<hash>.js` (`ai-chat-island` does), indistinguishable from the other
+ * directory-index chunks. A type is traced where the browser finds it — the
+ * island registry, a module of the entry's static closure, maps each type to a
+ * loader whose body is an `import("./…")` — by the registry scan in
+ * `island-reach.ts`, the one a static build uses to decide which files to write.
+ * That scan is injected here as an {@link IslandChunkLookup}, so the two can
+ * never disagree about which chunk an island is.
  *
- * The failure is `setInputFiles` landing on the SSR `<input type="file">`, whose
- * value React discards on its first render. The form renders perfectly and
- * silently drops the file.
+ * WHY IT COVERS EVERY ISLAND TYPE, AND STAYS SCOPED PER PAGE
+ * ---------------------------------------------------------
+ * Every island type resolves, so every island a page renders gets its chunk
+ * declared. The links are still scoped to the types the page renders: a page
+ * with no island emits none, and a page mounting a menu does not declare the
+ * data table's chunk. The hrefs come from the emitted bundle only, never from
+ * config or request data.
  *
- * A `<link rel="modulepreload">` in `<head>` closes exactly that gap and nothing
- * else: the chunk fetch starts at HTML-PARSE time, in parallel with the entry
- * rather than behind it, so the entry's `import()` finds the module already in
- * the map and resolves in microtasks instead of round trips.
- *
- * WHY THE MAP IS COMPUTED AND NOT WRITTEN DOWN
- * -------------------------------------------
- * Chunk filenames are content-hashed (`crud-form-island-a1b2c3d4.js`), so the
- * href cannot be a constant. Only the `[name]` half is stable, and only because
- * Bun substitutes the BASENAME OF THE RESOLVED FILE — not of the import
- * specifier. That distinction is load-bearing rather than pedantic:
- * `import('./crud-form-island')` resolving to `crud-form-island/index.tsx` would
- * emit `index-<hash>.js`, indistinguishable from the other directory-index
- * chunks in the same build. The module is therefore named
- * `crud-form-island/crud-form-island.tsx` so the emitted name is unambiguous,
- * and {@link resolveChunk} PROVES the match is unique on every boot rather than
- * trusting it.
- *
- * Resolution cannot run the other way (specifier -> file) at request time: the
- * compiled binary ships no `src/` to resolve against, only the emitted chunk
- * names. So the name is declared here and checked against the real build.
- *
- * WHY IT COVERS TWO ISLANDS AND NOT TWELVE
- * ----------------------------------------
- * The preload link exists to buy back what a static import guaranteed, and
- * exactly two islands had that guarantee. Every other priority island already
- * passes its specs on the runtime preload path, and listing one here would put
- * bytes into the `<head>` of pages that do not need them — the opposite of what
- * the change is for. Add an entry only alongside a spec that fails without it.
+ * WHEN IT FAILS, IT FAILS OPEN
+ * ---------------------------
+ * A trace or a read that fails contributes no link and logs its cause. The page
+ * then declares fewer preloads (or none), the waterfall returns, and every
+ * island still mounts through its own `import` ([internal ref] D6). Never a broken
+ * head, never an unmounted island.
  */
 
 import { logError } from '@/infrastructure/logging/logger'
-
-/**
- * Island types whose chunk must be discoverable from the HTML, keyed by island
- * type (exactly as in `ISLANDS`), valued by the `[name]` Bun substitutes into
- * `naming.chunk` — see the header for why that is the resolved file's basename.
- */
-export const PRELOADED_ISLAND_CHUNK_NAMES: Readonly<Record<string, string>> = {
-  'auth-form': 'auth-form-island',
-  'crud-form': 'crud-form-island',
-}
 
 /** A manifest entry: island type -> the chunk paths its mount needs up front. */
 export type IslandPreloadManifest = Readonly<Record<string, readonly string[]>>
@@ -208,9 +195,9 @@ export function collectStaticClosure(
  * degraded, not broken. Throwing would instead surface as a page that renders
  * no island runtime at all, which is worse than the problem.
  *
- * The mechanical guard against this going unnoticed is
- * `[internal ref]`, which
- * fails the moment `crud-form` stops being preloaded.
+ * Used by the client runtime's named feature chunks
+ * ({@link computeChunkPreloadManifest}); island types are traced through the
+ * registry instead (see the header).
  */
 function resolveChunk(
   files: readonly string[],
@@ -228,29 +215,97 @@ function resolveChunk(
     `[${bundle}] preload manifest: expected exactly one chunk named "${chunkName}-<hash>.js" for ` +
       `"${islandType}", found ${matches.length}${matches.length > 0 ? ` (${matches.join(', ')})` : ''}. ` +
       `No modulepreload will be emitted for it, so its mount races the load event again — see ` +
-      `src/infrastructure/assets/island-preload-manifest.ts. Most likely the island module was ` +
-      `renamed (update PRELOADED_ISLAND_CHUNK_NAMES) or resolved to a directory index (give the ` +
-      `file a unique basename).`
+      `src/infrastructure/assets/island-preload-manifest.ts. Most likely the module was ` +
+      `renamed or resolved to a directory index (give the file a unique basename).`
   )
   return undefined
 }
 
+/** The chunks the registry loads for an island type; `undefined` for a type it does not name. */
+export type IslandChunkLookup = (islandType: string) => Promise<readonly string[] | undefined>
+
 /**
- * Build the island-type -> preload-chunk map for one emitted bundle.
+ * The chunk paths a page rendering `islandTypes` declares as `modulepreload`,
+ * relative to the island asset root: the entry's static closure (the entry
+ * itself excluded — the page loads it by its own `<script>`, and under a name
+ * that is not its file name in a prebuilt bundle), then each type's own chunk —
+ * with its whole static closure for a {@link SUB_GRAPH_PRELOADED_ISLANDS} type.
+ * Never rejects: a failure logs its cause and answers no links ([internal ref] D6).
+ */
+export type IslandPreloadResolver = (islandTypes: readonly string[]) => Promise<readonly string[]>
+
+/**
+ * The island types whose chunk is declared with its whole static sub-graph, the
+ * two whose mount must win the race against `load` (see the header): without
+ * the sub-graph, react-hook-form and the field renderers stay a second round
+ * trip, which is what made `crud-form` lose the race. Every other island
+ * declares its own chunk only.
+ */
+export const SUB_GRAPH_PRELOADED_ISLANDS: ReadonlySet<string> = new Set(['auth-form', 'crud-form'])
+
+/**
+ * The {@link IslandPreloadResolver} of one emitted bundle. Each closure is
+ * walked once and remembered for the life of the bundle.
  *
- * Chunks already in the ENTRY's own static closure are SUBTRACTED: the browser
- * fetches those as part of the entry's module graph regardless, so a link for
- * them would add `<head>` bytes and move nothing. What remains is exactly the
- * sub-graph that would otherwise arrive too late.
+ * WHY THE SET IS NARROW. Declaring every module of every rendered island's
+ * closure (about 85 links on a page with a menu and a navigation menu) was
+ * measured: over HTTP/1.1, the protocol `Bun.serve` speaks and the one a
+ * TLS-terminating proxy speaks to it, the browser's six connections took those
+ * links ahead of everything the body names later, and `DOMContentLoaded` and
+ * the first island mount came about three times later. So a page declares what
+ * the runtime needs to start (the entry's closure, FIRST, in document order)
+ * and each island's own chunk, and its sub-graph keeps arriving through the
+ * chunk's own imports.
+ *
+ * A type the registry does not name contributes nothing: its island cannot
+ * mount, so there is nothing of it to preload. Nothing past an `import()` is
+ * declared: that is a lazy graph the island may never open.
  *
  * @param reader - access to the emitted bundle
  * @param entryFile - the entry's path relative to the island asset root
+ * @param chunksOf - the registry scan that traces a type to its chunk
  */
-export function computeIslandPreloadManifest(
+export function islandPreloadResolver(
   reader: IslandChunkReader,
-  entryFile: string
-): Promise<IslandPreloadManifest> {
-  return computeChunkPreloadManifest(reader, entryFile, PRELOADED_ISLAND_CHUNK_NAMES, 'ISLANDS')
+  entryFile: string,
+  chunksOf: IslandChunkLookup
+): IslandPreloadResolver {
+  const closures = new Map<string, Promise<ReadonlySet<string>>>()
+  const closureOf = (path: string): Promise<ReadonlySet<string>> => {
+    const known = closures.get(path)
+    if (known !== undefined) return known
+    const walked = collectStaticClosure(reader, path)
+    closures.set(path, walked)
+    return walked
+  }
+  const declaredFor = async (islandType: string): Promise<readonly string[]> => {
+    const chunks = (await chunksOf(islandType)) ?? []
+    if (!SUB_GRAPH_PRELOADED_ISLANDS.has(islandType)) return chunks
+    const reached = await Promise.all(chunks.map(closureOf))
+    return reached.flatMap((closure) => [...closure])
+  }
+
+  return async (islandTypes) => {
+    try {
+      const [entryClosure, declared] = await Promise.all([
+        closureOf(entryFile),
+        Promise.all([...new Set(islandTypes)].map(declaredFor)),
+      ])
+      const first = [...entryClosure].filter((path) => path !== entryFile).toSorted()
+      const rest = new Set(declared.flat())
+      return [
+        ...first,
+        ...[...rest].filter((path) => path !== entryFile && !first.includes(path)).toSorted(),
+      ]
+    } catch (error) {
+      logError(
+        '[ISLANDS] preload manifest: could not trace the islands of this page; it declares no ' +
+          'modulepreload and its islands load through their own import() instead',
+        error
+      )
+      return []
+    }
+  }
 }
 
 /**

@@ -13,8 +13,10 @@ import {
   hasDeletePermissionForRoles,
   hasUpdatePermissionForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
+import { undeclaredWriteName } from '@/domain/models/app/tables/field-name-write-validation'
 import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
 import {
+  FieldValidationError,
   provideValidationContext,
   formatValidationError,
 } from '@/presentation/api/middleware/validation'
@@ -22,12 +24,15 @@ import { payloadTooLarge, notFound } from '@/presentation/api/runtime/auth-helpe
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { validateFieldWritePermissions } from '@/presentation/api/runtime/field-permission-validator'
 import {
+  undeclaredFieldMessage,
   validateAttachmentReferences,
   validateMultiSelectOptions,
   validateMultiSelectSelectionLimits,
   validateRelationshipLinkLimits,
   validateSingleSelectOptions,
 } from '@/presentation/api/tables/validation'
+import { noHeldRows, type HeldRowsOf } from './held-write-rows'
+import { validateReviewedAiValues } from './reviewed-ai-value-rules'
 import type { App } from '@/domain/models/app'
 import type {
   RecordFieldValue,
@@ -167,6 +172,27 @@ export function checkBatchFieldPermissions(config: {
 }
 
 /**
+ * Refuse a bulk write naming a field the table does not declare, with the
+ * create road's `400` naming it, to a caller who may read or write every field
+ * of the table (`undeclaredWriteName`). Anyone else is answered for such a name
+ * by the field write rule, exactly as for a field she may not write.
+ */
+export function refuseUndeclaredBulkFields(
+  c: Context,
+  app: App,
+  records: readonly { readonly fields: Record<string, unknown> }[]
+): Response | undefined {
+  const { tableName, userRole, userGroups } = getTableContext(c)
+  const writer = { role: userRole, groups: userGroups }
+  const field = records
+    .map((record) => undeclaredWriteName(app, tableName, writer, record.fields))
+    .find((name) => name !== undefined)
+  if (field === undefined) return undefined
+  const message = undeclaredFieldMessage(field)
+  return formatValidationError(new FieldValidationError({ message, field }), c)
+}
+
+/**
  * Validate stripped records have at least some writable fields
  */
 export function validateStrippedRecordsNotEmpty(config: {
@@ -231,27 +257,33 @@ export function validateStrippedRecordsNotEmpty(config: {
  * @returns a formatted response for the first offending row — 422 for a
  *   membership violation, 400 for a cardinality one — or `undefined`
  */
-export const validateBulkFieldValues = (
+export const validateBulkFieldValues = <R = never>(
   c: Context,
   app: App,
-  records: readonly { readonly fields: Record<string, unknown> }[]
+  records: readonly { readonly fields: Record<string, unknown> }[],
+  /** The stored rows each record lands on: a key they hold in that field is no new reference. */
+  heldOf: HeldRowsOf<R> = noHeldRows
 ) => {
   const { tableName, userRole, userGroups, session } = getTableContext(c)
   const withContext = provideValidationContext(app, tableName, {
     role: userRole,
     groups: userGroups,
     signedOut: isGuestSession(session.userId),
+    // The writer herself, as a create judges her: a bucket's download
+    // condition decides which files she may name by key.
+    id: session.userId,
   })
 
   return Effect.forEach(
     records,
-    (record) =>
+    (record, index) =>
       Effect.gen(function* () {
         yield* validateSingleSelectOptions(record.fields)
         yield* validateMultiSelectOptions(record.fields)
         yield* validateMultiSelectSelectionLimits(record.fields)
+        yield* validateReviewedAiValues(record.fields)
         yield* validateRelationshipLinkLimits(record.fields)
-        yield* validateAttachmentReferences(record.fields)
+        yield* validateAttachmentReferences(record.fields, yield* heldOf(index))
       }).pipe(Effect.result),
     { concurrency: 1 }
   ).pipe(

@@ -11,6 +11,7 @@ import { CODE_SCROLL_REGION_SCRIPT } from '@/presentation/render/scripts/code-sc
 import { buildConsentChoiceScript } from '@/presentation/render/scripts/consent-choice-script'
 import { MARQUEE_PAUSE_SCRIPT } from '@/presentation/render/scripts/marquee-pause-script'
 import { READER_ZONE_TIME_SCRIPT } from '@/presentation/render/scripts/reader-zone-time-script'
+import { SIDEBAR_CURRENT_MARK_SCRIPT } from '@/presentation/render/scripts/sidebar-current-mark-script'
 import { SIDEBAR_CURRENT_REVEAL_SCRIPT } from '@/presentation/render/scripts/sidebar-current-reveal-script'
 import { TABLE_SCROLL_REGION_SCRIPT } from '@/presentation/render/scripts/table-scroll-region-script'
 import type { GroupedScripts } from './page-scripts'
@@ -32,9 +33,9 @@ import type { GroupedScripts } from './page-scripts'
  * autoResizeScript (textarea grow), themeToggleScript and copyCodeScript,
  * then appends this tail: the code-block scroll regions (observers, not a
  * click), MARQUEE_PAUSE_SCRIPT, the carried-toast reader (a
- * toast the previous page carried here, shown once), the sidebar reveal,
- * shipped only on a page that draws a sidebar, the outline scroll-spy, shipped
- * only on a page that draws a `toc`, the markdown table scroll regions
+ * toast the previous page carried here, shown once), the sidebar's mark
+ * mover and reveal, shipped only on a page that draws a sidebar, the outline
+ * scroll-spy, shipped only on a page that draws a `toc`, the markdown table scroll regions
  * (observers, not a click), the `consent-choice` runtime, shipped only on a
  * page that draws one, with the privacy signals the app honours, and the
  * reader-zone writer, shipped only for an app declaring a `local` datetime.
@@ -52,12 +53,10 @@ export function buildBodyEndEnhancerTail(
     CODE_SCROLL_REGION_SCRIPT +
     MARQUEE_PAUSE_SCRIPT +
     CARRIED_TOAST_READER_SCRIPT +
-    (revealsSidebarCurrent ? SIDEBAR_CURRENT_REVEAL_SCRIPT : '') +
+    (revealsSidebarCurrent ? SIDEBAR_CURRENT_MARK_SCRIPT + SIDEBAR_CURRENT_REVEAL_SCRIPT : '') +
     (spiesToc ? TOC_SCROLLSPY_SCRIPT : '') +
     TABLE_SCROLL_REGION_SCRIPT +
-    (consentChoice === undefined
-      ? ''
-      : buildConsentChoiceScript(consentChoice, consent?.declaration)) +
+    (consentChoice ? buildConsentChoiceScript(consent?.declaration) : '') +
     (writesReaderZone ? READER_ZONE_TIME_SCRIPT : '')
   )
 }

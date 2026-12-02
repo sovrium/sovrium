@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computeTablePagerButtonClasses } from '@/presentation/design/table-default-classes'
 import type { ReactElement } from 'react'
 
@@ -32,6 +33,7 @@ export function PagerEdgeButton({
 }): ReactElement {
   return (
     <button
+      {...buttonSlotAttributes('sm')}
       type="button"
       data-pager-edge={edge}
       onClick={onClick}

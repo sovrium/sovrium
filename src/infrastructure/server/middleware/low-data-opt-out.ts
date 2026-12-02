@@ -20,14 +20,16 @@
  */
 
 import { setCookie } from 'hono/cookie'
+import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import type { Context, Hono } from 'hono'
 
 const COOKIE_NAME = 'sovrium_low_data'
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180 // ~6 months
 
 async function handleLowDataOptOut(c: Context): Promise<Response> {
-  const rawNext = c.req.query('next')
-  const next = typeof rawNext === 'string' && rawNext.startsWith('/') ? rawNext : '/'
+  // `next` arrives in the query, so only a path the one redirect check proves
+  // stays on this site is followed; anything else returns to the home page.
+  const next = toSafeRedirectPath(c.req.query('next')) ?? '/'
 
   setCookie(c, COOKIE_NAME, 'off', {
     path: '/',

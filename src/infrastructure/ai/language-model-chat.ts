@@ -34,7 +34,7 @@ import * as LanguageModel from 'effect/ai/LanguageModel'
 import {
   AiProviderError,
   AiTimeoutError,
-  type AiError as PortAiError,
+  type AiProviderFailure as PortAiError,
   type ChatChunk,
   type ChatFinishReason,
   type ChatInput,

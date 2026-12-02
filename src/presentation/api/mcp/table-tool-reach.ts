@@ -25,6 +25,7 @@ import { synthesizeCallerSession } from '@/application/use-cases/tables/list-rec
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { isAiAccessEnabled, toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
 import {
   passesTablePermission,
@@ -68,7 +69,8 @@ export const resolveTableTool = (app: App, toolName: string): ResolvedTool | und
 
   const toolTable = remainder.slice(0, lastUnderscore)
   const table = (app.tables ?? []).find((t) => toolSafeTableName(t.name) === toolTable)
-  if (table === undefined) return undefined
+  // A table held in an outside database offers no tool: this version serves it elsewhere.
+  if (table === undefined || isOutsideTable(table)) return undefined
   if (!isAiAccessEnabled(table.aiAccess)) return undefined
   if (!isOperationAllowedByAiAccess(table.aiAccess, operation)) return undefined
   return { table, operation }

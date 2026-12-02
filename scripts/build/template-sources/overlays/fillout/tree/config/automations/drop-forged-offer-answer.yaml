@@ -1,0 +1,48 @@
+# A offer answer whose link key does not match its candidate's was not sent from
+# the link mailed for that candidate (someone edited the address): it is
+# removed, so it shows nowhere and changes nothing.
+name: drop-forged-offer-answer
+label: Offer answer — remove one not sent from its link
+description: Remove an offer answer whose link key does not match its candidate.
+enabled: true
+trigger:
+  type: record
+  table: offer_acceptance_responses
+  events:
+    - create
+actions:
+  - name: matchingCandidate
+    type: record
+    operator: list
+    props:
+      table: candidates
+      limit: 1
+      filter:
+        logic: and
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.candidate}}'
+          - field: link_token
+            operator: equals
+            value: '{{trigger.data.record.link_token}}'
+  - name: onlyWhenItDoesNotMatch
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{count steps.matchingCandidate.records}}'
+            operator: equals
+            value: 0
+      onFalse: stop
+  - name: removeIt
+    type: record
+    operator: delete
+    props:
+      table: offer_acceptance_responses
+      filter:
+        conditions:
+          - field: id
+            operator: equals
+            value: '{{trigger.data.record.id}}'

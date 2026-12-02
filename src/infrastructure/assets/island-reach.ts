@@ -33,8 +33,11 @@
 
 import {
   collectStaticClosure,
+  islandPreloadResolver,
   resolveSibling,
+  type IslandChunkLookup,
   type IslandChunkReader,
+  type IslandPreloadResolver,
 } from './island-preload-manifest'
 
 /** An island file a page names, relative to `/assets/islands/`, its query dropped. */
@@ -173,6 +176,47 @@ const chunksOfType = (
   return found.length === 0 ? undefined : [...new Set(found.flat())]
 }
 
+/** Each file of a set, read and scanned for its loaders. */
+const scanFiles = (
+  reader: IslandChunkReader,
+  paths: Iterable<string>
+): Promise<readonly ScannedFile[]> =>
+  Promise.all(
+    [...paths].map(async (path) => {
+      const text = await reader.read(path).catch(() => '')
+      return { path, text, loaders: loadersOf(text) }
+    })
+  )
+
+/**
+ * The registry scan of one bundle as a lookup: the entry's closure is read and
+ * scanned once, on the first type asked for, and each type's answer is kept.
+ */
+export const registryChunkLookup = (
+  reader: IslandChunkReader,
+  entryFile: string
+): IslandChunkLookup => {
+  let scanned: Promise<readonly ScannedFile[]> | undefined
+  const answers = new Map<string, Promise<readonly string[] | undefined>>()
+  return (islandType) => {
+    const known = answers.get(islandType)
+    if (known !== undefined) return known
+    scanned ??= collectStaticClosure(reader, entryFile).then((closure) =>
+      scanFiles(reader, closure)
+    )
+    const answer = scanned.then((files) => chunksOfType(islandType, files))
+    answers.set(islandType, answer)
+    return answer
+  }
+}
+
+/** The page preload resolver of one bundle, its island types traced by the registry scan. */
+export const islandPreloadsOf = (
+  reader: IslandChunkReader,
+  entryFile: string
+): IslandPreloadResolver =>
+  islandPreloadResolver(reader, entryFile, registryChunkLookup(reader, entryFile))
+
 /** A named import clause and the specifier it imports from: `import{a as b,c}from"./x.js"`. */
 const NAMED_IMPORT = /\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g
 
@@ -272,12 +316,7 @@ export const islandReachOf = async (
   const closures = await Promise.all(named.map((file) => collectStaticClosure(reader, file)))
   const entryClosure = new Set(closures.flatMap((closure) => [...closure]))
   if (types.length === 0) return entryClosure
-  const scanned = await Promise.all(
-    [...entryClosure].map(async (path) => {
-      const text = await reader.read(path).catch(() => '')
-      return { path, text, loaders: loadersOf(text) }
-    })
-  )
+  const scanned = await scanFiles(reader, entryClosure)
   const chunks = types.map((type) => chunksOfType(type, scanned))
   if (chunks.some((chunk) => chunk === undefined)) return undefined
   const shared: SharedLoaders = new Map(

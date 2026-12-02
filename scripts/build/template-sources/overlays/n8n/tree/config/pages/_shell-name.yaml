@@ -1,0 +1,13 @@
+# The studio's name, at the head of the sidebar and of the phone's menu drawer.
+type: container
+props:
+  className: mb-2.5 flex h-9 items-center gap-2.5 px-2 text-sm font-semibold text-foreground
+children:
+  - type: icon
+    props:
+      name: workflow
+      size: 14
+      className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+  - type: text
+    element: span
+    content: Bramblewood

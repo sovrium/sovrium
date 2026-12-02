@@ -1,0 +1,42 @@
+# The research team, one record per person who interviews volunteers. Each
+# one takes the volunteers from a score up: a new volunteer goes to the
+# researcher with the highest `takes_from_score` at or below their score
+# (config/automations/add-to-panel.yaml), so the keenest teams meet the lead.
+# Change the numbers here to change the routing; no automation needs editing.
+id: 3
+name: researchers
+label: Researcher
+labelPlural: Researchers
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: account
+    label: Account
+    type: user
+    required: true
+  - id: 3
+    name: takes_from_score
+    label: Takes volunteers from score
+    type: integer
+    required: true
+    min: 0
+    max: 17
+
+views:
+  - id: all_researchers
+    name: All researchers
+    isDefault: true
+    sorts:
+      - { field: takes_from_score, direction: desc }
+
+# The team reads who interviews whom; only an admin changes the routing.
+permissions:
+  # The team's own; a viewer (a stakeholder) has no page that reads it.
+  read: [admin, member]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

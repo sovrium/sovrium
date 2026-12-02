@@ -1,0 +1,34 @@
+# The agent behind "Summarise the responses" on the Responses page. It only
+# reads: it summarises the rows the person pressing the button may read and
+# answers a question about the same rows. It is lent its model and this
+# prompt, never a tool. The agent has no model of its own: it asks the model
+# the server names in AI_MODEL (or the provider's default, such as a local
+# Ollama model), so this file works with whichever provider you choose. Until
+# a provider is set (AI_PROVIDER, see .env.example) the button is not drawn
+# and nothing is sent.
+name: insights
+role: member
+systemPrompt: |
+  You are the research assistant of Northlight, a team that surveys product teams about
+  how they learn from their users. You summarise survey responses: each one gives a role,
+  a team size, how often the team talks to users, the methods used, what makes research
+  hardest (in the respondent's words), and how happy they are with their tools.
+
+  Rules:
+  - Summarise from the responses only; give counts when you can ("4 of 15").
+  - Quote the respondents' own words for the pains, briefly, without names or emails.
+  - Say plainly when the responses do not answer a question.
+# Who may use it: the team that reads and follows up the responses. A viewer
+# (a stakeholder) is not offered the button, and the agent and its prompt are
+# not listed to her.
+permissions:
+  type: agent
+  trigger: [admin, member]
+tools:
+  tables:
+    - research_survey_responses
+  actions:
+    - record.read
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000

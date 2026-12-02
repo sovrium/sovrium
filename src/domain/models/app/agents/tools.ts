@@ -28,6 +28,8 @@ import { Schema } from 'effect'
  * - **File**: File storage operations
  * - **Browser**: Drive a browser towards a goal (`browser.use`), within the
  *   hosts and sessions of the agent's `tools.browser`
+ * - **Manual**: Search the Sovrium manual this binary carries (`manual.search`)
+ *   and read one of its articles (`manual.read`), for a help agent
  */
 export const AgentActionSchema = Schema.Literals(
   // Record operations
@@ -58,6 +60,8 @@ export const AgentActionSchema = Schema.Literals(
     'file.list',
     'file.getMetadata',
     'browser.use',
+    'manual.search',
+    'manual.read',
   ]
 ).pipe(
   Schema.annotate({

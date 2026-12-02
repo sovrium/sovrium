@@ -1,0 +1,10 @@
+# One refund request opened in place: the order, the amount, the reason and
+# the decision with who gave it and when. Only an admin edits a request by
+# hand; everyone else reads it.
+type: sheet
+id: refunds-record
+drawerSide: right
+drawerSize: md
+title: Refund request $record.ref
+dataSource:
+  table: refunds

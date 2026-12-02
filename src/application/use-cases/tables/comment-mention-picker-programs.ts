@@ -16,6 +16,7 @@ import { UserDirectoryRepository } from '@/application/ports/repositories/auth/u
 import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { assignableRoleNames } from '@/domain/models/app/auth/roles/role'
+import { readsComments } from '@/domain/models/app/tables/comment-readers-service'
 import {
   selectRecordReaders,
   type AudienceError,
@@ -57,9 +58,7 @@ const directoryAudienceOf = (
   if (app.auth === undefined || table.rowLevelPermissions !== undefined) return undefined
   if (hasReadPermissionForRoles(table, [NO_GRANT_ROLE], app)) return undefined
   return {
-    roles: [...assignableRoleNames(app)].filter((role) =>
-      hasReadPermissionForRoles(table, [role], app)
-    ),
+    roles: [...assignableRoleNames(app)].filter((role) => readsComments(table, [role], app)),
     teamMembers: (app.auth.groups ?? []).length > 0,
   }
 }

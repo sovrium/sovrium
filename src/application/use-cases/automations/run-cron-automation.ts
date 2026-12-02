@@ -23,6 +23,7 @@ import {
   type RunAutomationResult,
 } from './run-automation'
 import type { TriggerData } from './resolve-trigger-data'
+import type { SelfCallInheritance } from './run/step-context'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { AutomationRepository } from '@/application/ports/repositories/automations/automation-repository'
 import type { App } from '@/domain/models/app'
@@ -89,6 +90,16 @@ export interface RunCronAutomationOptions {
    * job it armed; omitted, it is resolved on this fire.
    */
   readonly automationId?: Effect.Effect<string, RunAutomationError, AutomationRepository>
+  /** Told the run's id once its `'queued'` row lands (`ExecuteAutomationRunInput.onPersisted`). */
+  readonly onPersisted?: (runId: string) => void
+  /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
+  readonly onAdmitted?: (runId: string) => void
+  /**
+   * A run on demand a request the app sent to itself asked for: the asking
+   * run's depths, the asking run as its relay, and its chain's write-only
+   * ledger, as a manual start asked for that way inherits them.
+   */
+  readonly selfCall?: SelfCallInheritance
 }
 
 /**
@@ -111,6 +122,9 @@ export const runCronAutomation = ({
   handlers = defaultActionHandlers,
   triggerName,
   automationId: knownAutomationId,
+  onPersisted,
+  onAdmitted,
+  selfCall,
 }: RunCronAutomationOptions): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
@@ -136,6 +150,9 @@ export const runCronAutomation = ({
       triggerData,
       handlers,
       userId: undefined,
+      ...(onPersisted === undefined ? {} : { onPersisted }),
+      ...(onAdmitted === undefined ? {} : { onAdmitted }),
+      ...selfCall,
     })
   }).pipe(Effect.withSpan('automations.run-cron-automation'))
 
@@ -156,7 +173,24 @@ export interface RunCronAutomationOnDemandOptions {
   readonly triggerData?: TriggerData
   readonly handlers?: ReadonlyMap<ActionKey, ActionHandler>
   readonly userId?: string
+  /** Told the run's id once its row lands, so a request can answer with it. */
+  readonly onPersisted?: (runId: string) => void
+  /** Told once the run holds a slot and runs. */
+  readonly onAdmitted?: (runId: string) => void
+  /** A run on demand a request the app sent to itself asked for (`selfCallOf`). */
+  readonly selfCall?: SelfCallInheritance
 }
+
+/** The run's progress callbacks and, from inside the app, its relay: handed on as given. */
+const handedOn = ({
+  onPersisted,
+  onAdmitted,
+  selfCall,
+}: Pick<RunCronAutomationOnDemandOptions, 'onPersisted' | 'onAdmitted' | 'selfCall'>) => ({
+  ...(onPersisted === undefined ? {} : { onPersisted }),
+  ...(onAdmitted === undefined ? {} : { onAdmitted }),
+  ...(selfCall === undefined ? {} : { selfCall }),
+})
 
 /**
  * Invoke a CRON-triggered automation ON DEMAND ("run now") for an authorized
@@ -188,6 +222,9 @@ export const runCronAutomationOnDemand = ({
   userRole,
   triggerData,
   handlers = defaultActionHandlers,
+  onPersisted,
+  onAdmitted,
+  selfCall,
 }: RunCronAutomationOnDemandOptions): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
@@ -232,5 +269,6 @@ export const runCronAutomationOnDemand = ({
         invokedOnDemand: true,
       },
       handlers,
+      ...handedOn({ onPersisted, onAdmitted, selfCall }),
     })
   }).pipe(Effect.withSpan('automations.run-cron-automation-on-demand'))

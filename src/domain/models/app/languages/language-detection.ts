@@ -123,10 +123,9 @@ export const LANGUAGE_PREFERENCE_COOKIE = 'sovrium_language'
  * prefix keeps answering the short code it was addressed by — see
  * a languages spec, which reads that `lang` off the wire.)
  *
- * `persistSelection: false` is honoured on the READ side as well as the write
- * side. Cookies are host-scoped rather than port-scoped, so an app that asked
- * not to remember anything can still be handed a neighbour's preference; the
- * check is what makes "do not remember" mean it.
+ * A reader's choice is always remembered; the clamp to what THIS app declares
+ * is what keeps a neighbour's preference (cookies are host-scoped, not
+ * port-scoped) from deciding the language of this one.
  *
  * @param languages - The rendered app's own languages configuration
  * @param rawPreference - The raw cookie value, as received
@@ -141,7 +140,6 @@ export function resolvePreferredLanguage(
   languages: Languages | undefined,
   rawPreference: string | undefined
 ): string | undefined {
-  if (languages?.persistSelection === false) return undefined
   return findDeclaredLanguage(languages, rawPreference)
 }
 
@@ -187,16 +185,8 @@ const findSupportedLanguage = (
 
 /**
  * Resolve the locale a raw language value means for this app — DECLAREDNESS
- * only, with no view on whether the app wants preferences remembered.
- *
- * The matching half of {@link resolvePreferredLanguage}, split out because the
- * two questions genuinely differ at the WRITE door. `persistSelection: false`
- * says "do not let a remembered preference decide what I serve", which is a
- * statement about READING; whether a value is one the app declares at all is a
- * statement about the value. Asking the read-side question at the write door
- * would make an app that turned remembering off answer 400 to a language it
- * declares — refusing a legal value for an unrelated reason, and reporting it
- * as though the value were wrong.
+ * only. The matching half of {@link resolvePreferredLanguage}, and the question
+ * the WRITE door asks of a language an account is about to store.
  *
  * Accepts either spelling, because both are things an app declares about the
  * same language: the short `code` (`fr`) and the full `locale` (`fr-FR`).

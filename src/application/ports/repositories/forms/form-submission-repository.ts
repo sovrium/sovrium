@@ -42,6 +42,16 @@ export interface AccessibleFormSubmissionRow {
 }
 
 /**
+ * Which of `formNames` (forms taking one answer per account) the account
+ * `userId` has already answered, as the submission ledger counts an answer:
+ * the reader a page render asks before it draws an embed of one.
+ */
+export type ReadAnsweredForms = (
+  formNames: readonly string[],
+  userId: string
+) => Promise<ReadonlySet<string>>
+
+/**
  * Form Submission Repository Port.
  *
  * Backs `system.form_submissions` — supports two coexisting submission
@@ -58,6 +68,13 @@ export interface AccessibleFormSubmissionRow {
  * non-deleted submissions from `ipAddress` within the last
  * `windowSeconds`. Spec contract: 10 per IP per minute.
  */
+/** One of a respondent's earlier submissions: its id, its answers and when it was made. */
+export interface EarlierSubmissionRow {
+  readonly id: string
+  readonly data: Readonly<Record<string, unknown>>
+  readonly submittedAt: Date
+}
+
 export class FormSubmissionRepository extends Context.Service<
   FormSubmissionRepository,
   {
@@ -94,6 +111,8 @@ export class FormSubmissionRepository extends Context.Service<
       readonly guestEmail?: string
       /** SHA-256 of the row's private token; the token itself is never stored. */
       readonly accessTokenHash?: string
+      /** The form's classification label at acceptance, in the app's default language. */
+      readonly classification?: string | undefined
     }) => Effect.Effect<TopLevelFormSubmissionRow, FormSubmissionDatabaseError>
     /**
      * Count non-deleted top-level submissions for `formName` whose status is
@@ -101,9 +120,36 @@ export class FormSubmissionRepository extends Context.Service<
      * counts only "real" submissions (`received` / `processing` / `done`) and
      * ignores `spam` / `failed` rows.
      */
+    /**
+     * The stored answers of the non-deleted submissions of `formName` whose
+     * status is one of `statuses`, newest first, at most `limit`. Backs a
+     * form's results summary, which reads no more than that bound.
+     */
+    readonly listAcceptedAnswers: (input: {
+      readonly formName: string
+      readonly statuses: readonly string[]
+      readonly limit: number
+    }) => Effect.Effect<readonly Readonly<Record<string, unknown>>[], FormSubmissionDatabaseError>
+    /**
+     * What tells whether the accepted answers of `formName` changed: how many
+     * non-deleted submissions have one of `statuses`, the newest one's
+     * `submitted_at`, the newest edit, the sum of their `submitted_at` and the
+     * greatest id, in one aggregate read over the form's rows: `count`, and
+     * `stamp` folding the five. Two equal stamps mean the same answers, so a
+     * results summary computed for one serves the other.
+     */
+    readonly readAcceptedAnswersStamp: (input: {
+      readonly formName: string
+      readonly statuses: readonly string[]
+    }) => Effect.Effect<
+      { readonly count: number; readonly stamp: string },
+      FormSubmissionDatabaseError
+    >
     readonly countByFormNameAndStatus: (input: {
       readonly formName: string
       readonly statuses: readonly string[]
+      /** Count only the rows this account submitted (one answer per account). */
+      readonly submitterUserId?: string
     }) => Effect.Effect<number, FormSubmissionDatabaseError>
     /**
      * Atomically reserve a submission slot under a hard `maxSubmissions`
@@ -115,21 +161,82 @@ export class FormSubmissionRepository extends Context.Service<
      * The count + insert run in one statement (`INSERT ... SELECT ... WHERE
      * (SELECT count ...) < cap`) so concurrent submissions cannot both
      * observe the same pre-insert count and overshoot the cap.
+     *
+     * `onePerSubmitter` adds the one-answer-per-account guard to the same
+     * statement: no row of `countStatuses` may already name `submitterUserId`
+     * (and none is inserted without one). Either guard may stand alone.
      */
     readonly reserveTopLevelSlot: (input: {
       readonly formName: string
       readonly formId: number
       readonly status: string
       readonly data: Record<string, unknown>
-      readonly maxSubmissions: number
+      readonly maxSubmissions?: number
       readonly countStatuses: readonly string[]
+      readonly onePerSubmitter?: boolean
+      /**
+       * The limited options this submission chooses: the row is inserted only
+       * while each of them has fewer counted rows naming it (its value under
+       * `key`, or a list holding it) than its `limit`.
+       */
+      readonly optionLimits?: ReadonlyArray<{
+        readonly key: string
+        readonly value: string
+        readonly limit: number
+      }>
       readonly linkedRecordTable?: string
       readonly linkedRecordId?: string
       /** SHA-256 hash of submitter IP. See `createTopLevel.submitterIpHash`. */
       readonly submitterIpHash?: string
       readonly userAgent?: string
       readonly submitterUserId?: string
+      /** The form's classification label at acceptance, in the app's default language. */
+      readonly classification?: string | undefined
     }) => Effect.Effect<TopLevelFormSubmissionRow | undefined, FormSubmissionDatabaseError>
+    /**
+     * How many counted rows of `formName` name each option (its value under
+     * `key`, or a list holding it), in the order given: one read, whatever the
+     * number of options.
+     */
+    /**
+     * A quiz's kept explanations (`quiz.explanations`), read in one query: the
+     * live rows whose kept column is ticked and whose question column names one
+     * of `questions`, one per question (the latest `updated_at`, then the
+     * highest id), as the question and its text.
+     */
+    readonly readKeptExplanations: (input: {
+      readonly table: string
+      readonly questionColumn: string
+      readonly textColumn: string
+      readonly keptColumn: string
+      readonly questions: readonly string[]
+    }) => Effect.Effect<
+      readonly { readonly question: string; readonly text: string }[],
+      FormSubmissionDatabaseError
+    >
+    readonly countChosenOptions: (input: {
+      readonly formName: string
+      readonly statuses: readonly string[]
+      readonly options: ReadonlyArray<{ readonly key: string; readonly value: string }>
+    }) => Effect.Effect<readonly number[], FormSubmissionDatabaseError>
+    /**
+     * The newest counted rows of `formName` the account `submitterUserId`
+     * submitted, at most `limit`, newest first: what a respondent's list of
+     * her earlier answers reads (`prefetch.earlierSubmission`).
+     */
+    readonly listSubmitterSubmissions: (input: {
+      readonly formName: string
+      readonly submitterUserId: string
+      readonly statuses: readonly string[]
+      readonly limit: number
+    }) => Effect.Effect<readonly EarlierSubmissionRow[], FormSubmissionDatabaseError>
+    /** The counted row `id` of `formName`, only when `submitterUserId` submitted it. */
+    readonly findSubmitterSubmission: (input: {
+      readonly formName: string
+      readonly submitterUserId: string
+      readonly statuses: readonly string[]
+      readonly id: string
+    }) => Effect.Effect<EarlierSubmissionRow | undefined, FormSubmissionDatabaseError>
     /**
      * Update the lifecycle status (and optional reason) on a previously
      * inserted top-level form submission. Used by the form-trigger pipeline
@@ -154,6 +261,16 @@ export class FormSubmissionRepository extends Context.Service<
       readonly formName: string
       readonly accessTokenHash: string
     }) => Effect.Effect<AccessibleFormSubmissionRow | undefined, FormSubmissionDatabaseError>
+    /** Attach the digest of a quiz respondent's result-page token to her row. */
+    readonly setResultTokenHash: (input: {
+      readonly id: string
+      readonly resultTokenHash: string
+    }) => Effect.Effect<void, FormSubmissionDatabaseError>
+    /** The live, accepted row of `formName` whose result page `resultTokenHash` opens, if any. */
+    readonly findByResultToken: (input: {
+      readonly formName: string
+      readonly resultTokenHash: string
+    }) => Effect.Effect<AccessibleFormSubmissionRow | undefined, FormSubmissionDatabaseError>
     /** Hard-delete one row (a consumed or expired draft holds personal data). */
     readonly deleteById: (input: {
       readonly id: string
@@ -173,10 +290,64 @@ export class FormSubmissionRepository extends Context.Service<
     readonly deleteDraftsOutside: (input: {
       readonly formNames: readonly string[]
     }) => Effect.Effect<number, FormSubmissionDatabaseError>
+    /**
+     * The newest autosaved draft of `formName` kept under `submitterUserId`
+     * (`saveAndResume.autosave`): status `draft`, no token. `savedAt` is its
+     * last save, which its expiry counts from.
+     */
+    readonly findAutosavedDraft: (input: {
+      readonly formName: string
+      readonly submitterUserId: string
+    }) => Effect.Effect<
+      | {
+          readonly id: string
+          readonly data: Record<string, unknown>
+          readonly savedAt: Date
+        }
+      | undefined,
+      FormSubmissionDatabaseError
+    >
+    /**
+     * Keep `data` as the one autosaved draft of `formName` under
+     * `submitterUserId`, in one transaction: every earlier one is deleted and
+     * a fresh row inserted (its expiry counts from this save), so a save that
+     * fails midway leaves the previous draft, never none.
+     */
+    readonly replaceAutosavedDraft: (input: {
+      readonly formName: string
+      readonly formId: number
+      readonly submitterUserId: string
+      readonly data: Record<string, unknown>
+    }) => Effect.Effect<void, FormSubmissionDatabaseError>
+    /** Hard-delete every autosaved draft of `formName` kept under `submitterUserId`. */
+    readonly deleteAutosavedDrafts: (input: {
+      readonly formName: string
+      readonly submitterUserId: string
+    }) => Effect.Effect<void, FormSubmissionDatabaseError>
     /** Replace a row's stored answers (an edit through the edit link). */
     readonly updateData: (input: {
       readonly id: string
       readonly data: Record<string, unknown>
+    }) => Effect.Effect<void, FormSubmissionDatabaseError>
+    /**
+     * Hold the per-form lock a reservation takes until the enclosing
+     * transaction ends: on PostgreSQL a transaction-scoped advisory lock keyed
+     * on the form's name; on SQLite nothing, its one write transaction already
+     * serialising every writer. Meaningful only inside a transaction
+     * (`RecordWriteUnit`), where it makes a count and the write it guards one
+     * step against every other submission or edit of the form.
+     */
+    readonly lockForm: (input: {
+      readonly formName: string
+    }) => Effect.Effect<void, FormSubmissionDatabaseError>
+    /**
+     * Name the record a reserved row's submission wrote: a row reserved before
+     * its record existed is told which record is its own, so the edit link
+     * reaches it.
+     */
+    readonly linkRecord: (input: {
+      readonly id: string
+      readonly linkedRecordId: string
     }) => Effect.Effect<void, FormSubmissionDatabaseError>
   }
 >()('FormSubmissionRepository') {}

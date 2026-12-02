@@ -130,7 +130,11 @@ export class AgentApprovalStore extends Context.Service<
     readonly get: (id: string) => Effect.Effect<Option.Option<ApprovalRecord>>
     /** Every approval of the agent, each as of now. */
     readonly list: (agentName: string) => Effect.Effect<ReadonlyArray<ApprovalRecord>>
-    /** Record a decision on an approval: the record with `patch` applied, or none for an unknown id. */
+    /**
+     * Record a decision on a PENDING approval: the record with `patch` applied,
+     * or none for an unknown id or one already decided, expired or decided by a
+     * concurrent caller. Checking and applying are one step.
+     */
     readonly decide: (
       id: string,
       patch: Partial<ApprovalRecord>
@@ -139,8 +143,14 @@ export class AgentApprovalStore extends Context.Service<
     readonly recordDecision: (entry: ApprovalDecisionFeedEntry) => Effect.Effect<void>
     /** Take the continuation of an approval; a second take finds none. */
     readonly takeContinuation: (id: string) => Effect.Effect<Option.Option<ApprovalContinuation>>
-    /** Mark an approved action as run under the agent's identity. */
-    readonly markExecuted: (id: string) => Effect.Effect<void>
+    /**
+     * Write what an approved call did once it ran (`execution`, and whether it
+     * executed): the record as it now reads, or none for an unknown id.
+     */
+    readonly settle: (
+      id: string,
+      patch: Pick<ApprovalRecord, 'execution' | 'actionExecuted' | 'executedAs'>
+    ) => Effect.Effect<Option.Option<ApprovalRecord>>
     /** Put one agent action on the activity feed. */
     readonly recordAction: (entry: AgentActionFeedEntry) => Effect.Effect<void>
     /** The activity feed, decisions and actions, oldest first. */

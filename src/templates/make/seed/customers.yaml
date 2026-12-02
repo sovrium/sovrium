@@ -1,0 +1,124 @@
+# The customers route-request has met, one per email address, as it keeps
+# them: the number of requests, the last one and its route. Two are Business
+# customers, so any request of theirs takes the urgent route.
+records:
+  - key: c01
+    fields:
+      email: jonas.berger@example.com
+      name: Jonas Berger
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-3d 09:12}}'
+      last_route: Standard
+  - key: c02
+    fields:
+      email: mia.lopez@example.com
+      name: Mia Lopez
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-3d 10:40}}'
+      last_route: Standard
+  - key: c03
+    fields:
+      email: ops@harbourtea.example
+      name: Harbour Tea
+      plan: Business
+      requests: 1
+      last_request_at: '{{today-3d 11:05}}'
+      last_route: Urgent
+  - key: c04
+    fields:
+      email: noah.weber@example.com
+      name: Noah Weber
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-3d 14:22}}'
+      last_route: Standard
+  - key: c05
+    fields:
+      email: lea.schmitt@example.com
+      name: Léa Schmitt
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-3d 16:48}}'
+      last_route: Urgent
+  - key: c06
+    fields:
+      email: sam.okafor@example.com
+      name: Sam Okafor
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-2d 08:55}}'
+      last_route: Standard
+  - key: c07
+    fields:
+      email: ines.costa@example.com
+      name: Inês Costa
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-2d 10:31}}'
+      last_route: Standard
+  - key: c08
+    fields:
+      email: hugo.martin@example.com
+      name: Hugo Martin
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-2d 12:02}}'
+      last_route: Fallback
+  - key: c09
+    fields:
+      email: buying@northwool.example
+      name: North Wool
+      plan: Business
+      requests: 1
+      last_request_at: '{{today-2d 15:17}}'
+      last_route: Urgent
+  - key: c10
+    fields:
+      email: emma.hall@example.com
+      name: Emma Hall
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-2d 17:40}}'
+      last_route: Standard
+  - key: c11
+    fields:
+      email: ravi.patel@example.com
+      name: Ravi Patel
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-1d 09:20}}'
+      last_route: Standard
+  - key: c12
+    fields:
+      email: lina.berg@example.com
+      name: Lina Berg
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-1d 11:03}}'
+      last_route: Standard
+  - key: c13
+    fields:
+      email: tom.reyes@example.com
+      name: Tom Reyes
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-1d 13:46}}'
+      last_route: Urgent
+  - key: c14
+    fields:
+      email: zoe.klein@example.com
+      name: Zoé Klein
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-1d 15:58}}'
+      last_route: Fallback
+  - key: c15
+    fields:
+      email: paul.adam@example.com
+      name: Paul Adam
+      plan: Standard
+      requests: 1
+      last_request_at: '{{today-1d 17:52}}'
+      last_route: Standard

@@ -1,0 +1,127 @@
+# Twelve loans: four out (two of them late), two requests waiting for
+# approval and four returned, all to the crew; and two hires to Harbour
+# Films, an outside production, both back already, one with its fee set.
+# Dates are relative to the moment the seed runs, so the late list and the
+# board always have something on them.
+records:
+  - key: l01
+    fields:
+      equipment: '@equipment.fn-cam-021'
+      crew_member: '@crew.idris'
+      status: 'Out'
+      due_back: '{{today+4d}}'
+      out_on: '{{now-4320m}}'
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Coastal documentary, week two'
+      insured: true
+  - key: l02
+    fields:
+      equipment: '@equipment.fn-aud-005'
+      crew_member: '@crew.idris'
+      status: 'Out'
+      due_back: '{{today-2d}}'
+      out_on: '{{now-8640m}}'
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Coastal documentary'
+      insured: true
+  - key: l03
+    fields:
+      equipment: '@equipment.fn-len-003'
+      crew_member: '@crew.ana'
+      status: 'Out'
+      due_back: '{{today+3d}}'
+      out_on: '{{now-1440m}}'
+      requested_by: '@user:ana.ruiz@fieldnote.example'
+      note: 'Interview day'
+  - key: l04
+    fields:
+      equipment: '@equipment.fn-lgt-001'
+      crew_member: '@crew.tomas'
+      status: 'Out'
+      due_back: '{{today-1d}}'
+      out_on: '{{now-7200m}}'
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Bakery commercial'
+  - key: l05
+    fields:
+      equipment: '@equipment.fn-len-012'
+      crew_member: '@crew.lea'
+      status: 'Requested'
+      due_back: '{{today+6d}}'
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Car commercial, exterior shots'
+  - key: l06
+    fields:
+      equipment: '@equipment.fn-aud-011'
+      crew_member: '@crew.june'
+      status: 'Requested'
+      due_back: '{{today+2d}}'
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Voice-over pick-ups'
+  - key: l07
+    fields:
+      equipment: '@equipment.fn-cam-014'
+      crew_member: '@crew.tomas'
+      status: 'Returned'
+      due_back: '{{today-10d}}'
+      out_on: '{{now-20160m}}'
+      returned_on: '{{now-14400m}}'
+      return_rating: 5
+      requested_by: '@user:marco.bellini@fieldnote.example'
+  - key: l08
+    fields:
+      equipment: '@equipment.fn-aud-002'
+      crew_member: '@crew.idris'
+      status: 'Returned'
+      due_back: '{{today-20d}}'
+      out_on: '{{now-36000m}}'
+      returned_on: '{{now-27360m}}'
+      return_rating: 4
+      requested_by: '@user:marco.bellini@fieldnote.example'
+      note: 'Coastal documentary, scouting'
+  - key: l09
+    fields:
+      equipment: '@equipment.fn-len-007'
+      crew_member: '@crew.ana'
+      status: 'Returned'
+      due_back: '{{today-8d}}'
+      out_on: '{{now-17280m}}'
+      returned_on: '{{now-11520m}}'
+      return_rating: 5
+      requested_by: '@user:ana.ruiz@fieldnote.example'
+      note: 'Portrait series'
+  - key: l10
+    fields:
+      equipment: '@equipment.fn-lgt-004'
+      crew_member: '@crew.lea'
+      status: 'Returned'
+      due_back: '{{today-15d}}'
+      out_on: '{{now-25920m}}'
+      returned_on: '{{now-21600m}}'
+      return_rating: 3
+      requested_by: '@user:marco.bellini@fieldnote.example'
+  # Hires to an outside production: no crew member carries them, the client
+  # account that asked for them is the production.
+  - key: h01
+    fields:
+      equipment: '@equipment.fn-cam-015'
+      status: 'Returned'
+      due_back: '{{today-12d}}'
+      out_on: '{{now-24480m}}'
+      returned_on: '{{now-17280m}}'
+      requested_by: '@user:jo@harbourfilms.example'
+      note: 'Harbour Films, harbour-side interviews'
+      insured: true
+      return_rating: 5
+      hire_fee: 480
+  - key: h02
+    fields:
+      equipment: '@equipment.fn-aud-006'
+      status: 'Returned'
+      due_back: '{{today-12d}}'
+      out_on: '{{now-24480m}}'
+      returned_on: '{{now-17280m}}'
+      requested_by: '@user:jo@harbourfilms.example'
+      note: 'Harbour Films, harbour-side interviews'
+      insured: true
+      return_rating: 4

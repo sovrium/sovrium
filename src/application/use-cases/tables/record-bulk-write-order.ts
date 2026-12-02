@@ -13,7 +13,11 @@
  */
 
 import { Effect } from 'effect'
-import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
+import { afterCommit } from '@/application/ports/contracts/after-commit'
+import {
+  cleanStoredRichTextRow,
+  transformRecord,
+} from '@/domain/models/app/tables/record-transformer-service'
 import { storedRowOf } from './record-stored-row'
 import type { WebhookWriteKind } from './record-webhook-outbox'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
@@ -46,14 +50,19 @@ function rowEventWithoutRequester(
   kind: WebhookWriteKind
 ): RowEvent {
   const { app, tableName, userId } = input
+  // The row as it stood is cleaned as a read serves it, like the row written.
+  const previous =
+    change.previous === undefined
+      ? undefined
+      : { ...cleanStoredRichTextRow(change.previous, { app, tableName }) }
   if (change.event === 'delete') {
-    return { app, tableName, userId, event: 'delete', record: { ...change.previous } }
+    return { app, tableName, userId, event: 'delete', record: { ...previous } }
   }
   const record = { ...storedRowOf(transformRecord(change.row ?? {}, { app, tableName })) }
   if (change.event === 'update') {
     return {
       ...{ app, tableName, userId, event: 'update' as const, record },
-      ...(change.previous === undefined ? {} : { previousRecord: { ...change.previous } }),
+      ...(previous === undefined ? {} : { previousRecord: previous }),
     }
   }
   return { app, tableName, userId, event: kind === 'restore' ? 'restore' : 'create', record }
@@ -99,16 +108,21 @@ export function orchestrateBulkWrite<A, E, RW, RA = never, RE = never, RD = neve
     const written = yield* reportFailure === undefined
       ? steps.write
       : steps.write.pipe(Effect.tapError(reportFailure))
-    if (steps.afterWrite !== undefined) yield* steps.afterWrite
     const rows = written.changes.filter((change) => change.tableName === tableName)
     const events = input.fireEvents ? rows.map((row) => rowEventOf(input, row, input.kind)) : []
-    if (events.length > 0) yield* steps.dispatchRowEvents(events)
-    yield* steps.deliverWebhooks(written.deliveryIds)
-    yield* steps.report({
-      rows: rows.length,
-      deliveries: written.deliveryIds.length,
-      events: events.length,
-    })
+    // Started once the write committed: at once, or after the enclosing unit's commit.
+    yield* afterCommit(
+      Effect.gen(function* () {
+        if (steps.afterWrite !== undefined) yield* steps.afterWrite
+        if (events.length > 0) yield* steps.dispatchRowEvents(events)
+        yield* steps.deliverWebhooks(written.deliveryIds)
+        yield* steps.report({
+          rows: rows.length,
+          deliveries: written.deliveryIds.length,
+          events: events.length,
+        })
+      })
+    )
     return written.value
   }).pipe(Effect.withSpan('tables.orchestrate-bulk-write', { attributes: { tableName } }))
 }

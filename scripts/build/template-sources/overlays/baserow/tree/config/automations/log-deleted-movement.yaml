@@ -1,0 +1,23 @@
+# A movement taken off the ledger leaves a line in the corrections log, with
+# its number, its quantity and its note, so the stock history stays
+# explainable. The movement itself waits in the trash, where an admin can
+# restore it.
+name: log-deleted-movement
+label: Movement deleted — log the correction
+description: Keep a line in the corrections log for every movement deleted from the ledger.
+enabled: true
+trigger:
+  type: record
+  table: movements
+  events: [delete]
+actions:
+  - name: logCorrection
+    type: record
+    operator: create
+    props:
+      table: corrections
+      data:
+        summary: 'Movement {{trigger.data.record.ref}} deleted ({{trigger.data.record.kind}})'
+        movement_ref: '{{trigger.data.record.ref}}'
+        quantity: '{{trigger.data.record.quantity}}'
+        note: '{{trigger.data.record.note}}'

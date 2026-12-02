@@ -32,6 +32,10 @@
  * request exists. A missing caller (no session) is refused the same way; the
  * route answers 401 before it ever gets here.
  *
+ * REPEATED: an approver of a request requiring a quorum who repeats the vote
+ * she cast is answered the request's current status, even once that vote (or
+ * a later one) closed it; a different answer is refused (409).
+ *
  * TIMEOUT: a request whose `expiresAt` has passed belongs to its
  * `onTimeout` (`approve` / `reject`), not to whoever answers next. A person who
  * answers late first applies the timeout's outcome — exactly as the sweep in
@@ -40,7 +44,9 @@
  * tick of the sweep. `escalate`, or no `onTimeout`, leaves the request open.
  *
  * OUTPUT: the approval step reads `{ decision, resolvedBy, resolverId? }` —
- * `resolvedBy` is `user` or `timeout`, `resolverId` the account that answered.
+ * `resolvedBy` is `user`, `timeout` or `quorum` (a request requiring several
+ * approvals that can no longer reach its count), `resolverId` the account
+ * whose answer decided.
  * It is written into the paused run's step row AND seeded into a resumed run.
  *
  * Re-running the tail with `skipActionNames` reuses the existing engine path. A
@@ -55,27 +61,23 @@ import {
   isPersistedApprover,
   type ApprovalCaller,
 } from '@/domain/models/app/automations/actions/approval/approver-validation'
-import { parseRelay, type RunRelay } from '@/domain/models/app/automations/run-relay-service'
-import {
-  handStarterOfStoredRun,
-  type StoredHandStarter,
-  type StoredRunStarter,
-} from '@/domain/models/app/automations/run-starter-service'
-import { triggerNamedOrFirst } from '@/domain/models/app/automations/trigger-entries-service'
+import { answerQuorum } from './answer-approval-quorum'
+import { loadApprovalRunTarget } from './approval-run-target'
+import { approvalStepOf } from './approval-step-lookup'
 import { isBrowserConfirmation, settleBrowserConfirmation } from './browser-confirmation-resume'
-import { resumePastApproval } from './resume-past-approval'
-import { dropEndedRunHistory } from './run/run-history-drop'
+import { resolveHeldBurst } from './held-burst-approval'
+import { recordDecision, resumeApproval } from './resume-approval'
+import { dropEndedTargetHistory } from './run/run-history-drop'
+import { forgetRunWrites } from './run/run-write-journal'
 import type { ActionHandler, ActionKey } from './action-handlers'
-import type { TriggerData } from './resolve-trigger-data'
+import type { ApprovalRunTarget, ApprovalRunTargetError } from './approval-run-target'
 import type {
   ExecuteAutomationRunRequirements,
   RunAutomationError,
   RunAutomationResult,
 } from './run-automation'
 import type { AutomationApprovalDatabaseError } from '@/application/ports/repositories/automations/automation-approval-repository'
-import type { AutomationRunDatabaseError } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { App } from '@/domain/models/app'
-import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /**
  * Error tags surfaced by the approval-resolution flow. Mapped to HTTP
@@ -96,19 +98,19 @@ export type ResolveApprovalError =
       readonly approvalId: string
       readonly status: string
     }
-  | { readonly _tag: 'AutomationRunNotFound'; readonly runId: string }
-  | { readonly _tag: 'AutomationNotFound'; readonly name: string }
+  /** The approver already answered this request requiring a quorum: one answer each. */
+  | { readonly _tag: 'ApprovalAlreadyAnswered'; readonly approvalId: string }
+  | ApprovalRunTargetError
   | AutomationApprovalDatabaseError
-  | AutomationRunDatabaseError
   | RunAutomationError
 
 /**
- * Result of resolving an approval. `decision` echoes the action taken;
- * `result` carries the resumed run on approve (absent on reject — the run
- * was terminated, not resumed).
+ * Result of resolving an approval: `result` is the resumed run on approve,
+ * absent on reject; `pending` when an answer to a request requiring a quorum
+ * was counted without deciding it.
  */
 export interface ResolveApprovalResult {
-  readonly decision: 'approved' | 'rejected'
+  readonly decision: 'approved' | 'rejected' | 'pending'
   readonly runId: string
   readonly approvalId: string
   readonly result?: RunAutomationResult
@@ -130,54 +132,34 @@ export interface ResolveApprovalOptions {
 export type ResolveRequirements =
   AutomationApprovalRepository | AutomationRunRepository | ExecuteAutomationRunRequirements
 
-/** The persisted `triggerData` as a `TriggerData`; a null or non-object payload reads as `{}`. */
-const coerceTriggerData = (raw: unknown): TriggerData =>
-  raw === null || raw === undefined || typeof raw !== 'object' ? {} : (raw as TriggerData)
-
 /** An approval request, located and checked against its caller and run. */
 type CheckedApproval = {
   readonly stepIndex: number
   readonly status: string
   readonly expiresAt: Date | null
-}
-
-/**
- * Who the resumed run writes as. A run a person started by hand resumes as
- * that person: the approval gates WHEN the tail runs, never WHOSE
- * rights it runs with. Any other run resumes system-side, as before — and a
- * resume after a TIMEOUT reads the same record, never the sweep's context.
- */
-type StartedBy = StoredHandStarter | { readonly userId: undefined }
-
-const startedByOf = (run: StoredRunStarter): StartedBy =>
-  handStarterOfStoredRun(run) ?? { userId: undefined }
-
-/**
- * The paused run an approval resolves: its automation and trigger entry, its
- * trigger payload, the request's position and deadline, and who it resumes as.
- */
-export interface ApprovalRunTarget {
-  readonly stepIndex: number
-  readonly expiresAt: Date | null
-  readonly automation: NonNullable<App['automations']>[number]
-  readonly trigger: Trigger
-  readonly triggerData: TriggerData
-  readonly startedBy: StartedBy
-  /** The paused run's relay, which the resumed run keeps. */
-  readonly relay: RunRelay | undefined
-  readonly filesLedger: unknown // the paused run's file ledgers, raw
+  /** The approvals a quorum needs; `null` or absent when the first answer decides. */
+  readonly requiredApprovals?: number | null
+  /** The persisted `approvers`: who may still answer. */
+  readonly approvers: unknown
 }
 
 /**
  * Load the approval row, validating the caller, the link to `runId`, and that
  * the row is still pending. Checked in that order — see the module docstring.
+ * A closed request requiring a quorum answers `repeated` (its status) to the
+ * approver repeating the vote she cast.
  */
 const loadCheckedApproval = (input: {
   readonly runId: string
   readonly approvalId: string
   readonly app: App
   readonly caller: ApprovalCaller | undefined
-}): Effect.Effect<CheckedApproval, ResolveApprovalError, AutomationApprovalRepository> =>
+  readonly decision: 'approved' | 'rejected'
+}): Effect.Effect<
+  { readonly approval: CheckedApproval } | { readonly repeated: 'approved' | 'rejected' },
+  ResolveApprovalError,
+  AutomationApprovalRepository
+> =>
   Effect.gen(function* () {
     const { runId, approvalId, app, caller } = input
     const approvalRepo = yield* AutomationApprovalRepository
@@ -196,53 +178,55 @@ const loadCheckedApproval = (input: {
       return yield* Effect.fail({ _tag: 'ApprovalRunMismatch' as const, approvalId, runId })
     }
     if (approval.status !== 'pending') {
+      const repeated = yield* repeatedOnClosed(approval, input)
+      if (repeated !== undefined) return { repeated }
       return yield* Effect.fail({
         _tag: 'ApprovalAlreadyResolved' as const,
         approvalId,
         status: approval.status,
       })
     }
-    return approval
+    return { approval }
   })
 
 /**
- * Load the paused run an approval links to and the automation it belongs to.
- * Shared by a person's resolution and the timeout sweep.
+ * The closed status of a request requiring a quorum when the caller repeats
+ * the vote she cast on it (the vote that decided it, double-clicked), else
+ * `undefined`: a different answer, or none, stays refused.
  */
-export const loadApprovalRunTarget = (input: {
-  readonly runId: string
-  readonly approval: { readonly stepIndex: number; readonly expiresAt: Date | null }
-  readonly app: App
-}): Effect.Effect<ApprovalRunTarget, ResolveApprovalError, AutomationRunRepository> =>
+const repeatedOnClosed = (
+  approval: CheckedApproval,
+  input: {
+    readonly approvalId: string
+    readonly caller: ApprovalCaller | undefined
+    readonly decision: 'approved' | 'rejected'
+  }
+): Effect.Effect<
+  'approved' | 'rejected' | undefined,
+  AutomationApprovalDatabaseError,
+  AutomationApprovalRepository
+> =>
   Effect.gen(function* () {
-    const { runId, approval, app } = input
-    const runRepo = yield* AutomationRunRepository
-    const run = yield* runRepo.findById(runId)
-    if (run === undefined) {
-      return yield* Effect.fail({ _tag: 'AutomationRunNotFound' as const, runId })
-    }
-    const automation = app.automations?.find((a) => a.name === run.automationName)
-    if (automation === undefined) {
-      return yield* Effect.fail({ _tag: 'AutomationNotFound' as const, name: run.automationName })
-    }
-    return {
-      stepIndex: approval.stepIndex,
-      expiresAt: approval.expiresAt,
-      automation,
-      trigger: triggerNamedOrFirst(automation, run.triggerName),
-      triggerData: coerceTriggerData(run.triggerData),
-      startedBy: startedByOf(run),
-      relay: parseRelay(run.relay),
-      filesLedger: run.filesLedger,
-    }
-  }).pipe(Effect.withSpan('automations.load-approval-run-target'))
+    const { status } = approval
+    if (approval.requiredApprovals === null || approval.requiredApprovals === undefined)
+      return undefined
+    if (input.caller === undefined || (status !== 'approved' && status !== 'rejected'))
+      return undefined
+    const { userId } = input.caller
+    const voters = yield* (yield* AutomationApprovalRepository).listVoters(input.approvalId)
+    const held = voters.find((voter) => voter.userId === userId)?.decision
+    return held === input.decision ? status : undefined
+  })
 
 /**
  * Who resolved a request: a person (their account id, when known), or the
  * request's own timeout.
  */
 export type ApprovalResolver =
-  { readonly by: 'user'; readonly userId: string | undefined } | { readonly by: 'timeout' }
+  | { readonly by: 'user'; readonly userId: string | undefined }
+  | { readonly by: 'timeout' }
+  /** A quorum that can no longer reach its count: no approver decided it. */
+  | { readonly by: 'quorum' }
 
 /**
  * Claim the still-pending request for `status`. The write is conditional on
@@ -274,22 +258,6 @@ const claimPendingApproval = (
     })
   })
 
-/** The paused approval step's name and its `onReject` / `onTimeout` choices. */
-const approvalStepOf = (
-  automation: NonNullable<App['automations']>[number],
-  stepIndex: number
-): { readonly name?: string; readonly onReject?: unknown; readonly onTimeout?: unknown } => {
-  const step: { readonly name?: unknown; readonly props?: unknown } | undefined =
-    automation.actions[stepIndex]
-  const props = step?.props as
-    { readonly onReject?: unknown; readonly onTimeout?: unknown } | undefined
-  return {
-    ...(typeof step?.name === 'string' ? { name: step.name } : {}),
-    onReject: props?.onReject,
-    onTimeout: props?.onTimeout,
-  }
-}
-
 /**
  * The outcome a request's timeout imposes at `nowMs`: `approved` / `rejected`
  * once its deadline has passed under `onTimeout: approve` / `reject`, and
@@ -301,7 +269,7 @@ export const timeoutOutcomeOf = (
   nowMs: number
 ): 'approved' | 'rejected' | undefined => {
   if (target.expiresAt === null || target.expiresAt.getTime() > nowMs) return undefined
-  const { onTimeout } = approvalStepOf(target.automation, target.stepIndex)
+  const { onTimeout } = approvalStepOf(target)
   if (onTimeout === 'approve') return 'approved'
   if (onTimeout === 'reject' || isBrowserConfirmation(target)) return 'rejected'
   return undefined
@@ -327,6 +295,8 @@ export interface ApplyApprovalOutcomeInput {
   readonly resolver: ApprovalResolver
   readonly app: App
   readonly handlers?: ReadonlyMap<ActionKey, ActionHandler>
+  /** The request already moved out of `pending` (the answer that decided a quorum did it). */
+  readonly claimed?: true
 }
 
 /**
@@ -340,26 +310,29 @@ export const applyApprovalOutcome = (
 ): Effect.Effect<ResolveApprovalResult, ResolveApprovalError, ResolveRequirements> =>
   Effect.gen(function* () {
     const { runId, approvalId, target, decision, resolver } = input
-    const approvalStep = approvalStepOf(target.automation, target.stepIndex)
-    yield* claimPendingApproval(approvalId, decision, resolver)
+    const approvalStep = approvalStepOf(target)
+    if (input.claimed !== true) yield* claimPendingApproval(approvalId, decision, resolver)
     if (isBrowserConfirmation(target))
       return yield* settleBrowserConfirmation({ ...input, decision })
     // The paused run's log reads what was decided and by whom, whether or not
-    // the run goes on — a rejected run is never re-run, so this is its only record.
-    const output = decisionOutput(decision, resolver)
+    // the run goes on — a rejected run is never re-run, so this is its only record;
+    // a quorum's count rides with it, whoever decided (an answer or the timeout).
+    const tally = yield* (yield* AutomationApprovalRepository).tallyVotes(approvalId)
+    const output = { ...decisionOutput(decision, resolver), ...tally }
     const runRepo = yield* AutomationRunRepository
-    yield* runRepo.recordStepOutput({ runId, stepIndex: target.stepIndex, output })
 
     if (decision === 'rejected' && approvalStep.onReject !== 'continue') {
+      yield* recordDecision(target, runId, output)
       // Terminate: the row is rejected; mark the paused run rejected. No
       // re-run — the downstream actions never execute.
       yield* runRepo.updateStatus({ id: runId, status: 'rejected' })
-      yield* dropEndedRunHistory(target.trigger, 'rejected', runId)
+      yield* forgetRunWrites(runRepo, runId)
+      yield* dropEndedTargetHistory(target, 'rejected', runId)
       return { decision, runId, approvalId } as const
     }
 
-    // Approve (or reject under `onReject: continue`): re-run the tail.
-    return yield* resumePastApproval(input, approvalStep.name, output)
+    // Approve (or reject under `onReject: continue`): the run goes on past the step.
+    return yield* resumeApproval(input, approvalStep.name, output)
   }).pipe(Effect.withSpan('automations.apply-approval-outcome'))
 
 /**
@@ -373,7 +346,19 @@ export const resolveAutomationApproval = (
 ): Effect.Effect<ResolveApprovalResult, ResolveApprovalError, ResolveRequirements> =>
   Effect.gen(function* () {
     const { runId, approvalId, decision, app, caller } = options
-    const approval = yield* loadCheckedApproval({ runId, approvalId, app, caller })
+    const decided = decision === 'reject' ? 'rejected' : 'approved'
+    const checked = yield* loadCheckedApproval({
+      runId,
+      approvalId,
+      app,
+      caller,
+      decision: decided,
+    })
+    if ('repeated' in checked) return { decision: checked.repeated, runId, approvalId } as const
+    const { approval } = checked
+    // A burst's request on its first held run releases or discards the burst.
+    const burst = yield* resolveHeldBurst({ runId, approvalId, decision: decided, app, caller })
+    if (burst !== undefined) return burst
     const target = yield* loadApprovalRunTarget({ runId, approval, app })
     const shared = {
       runId,
@@ -394,9 +379,15 @@ export const resolveAutomationApproval = (
       })
     }
 
+    if (approval.requiredApprovals !== null && approval.requiredApprovals !== undefined) {
+      return yield* answerQuorum(
+        { ...shared, decision: decided },
+        { caller, approvers: approval.approvers, applyOutcome: applyApprovalOutcome }
+      )
+    }
     return yield* applyApprovalOutcome({
       ...shared,
-      decision: decision === 'reject' ? 'rejected' : 'approved',
+      decision: decided,
       resolver: { by: 'user', userId: caller?.userId },
     })
   }).pipe(Effect.withSpan('automations.resolve-automation-approval'))

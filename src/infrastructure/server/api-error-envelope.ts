@@ -14,7 +14,7 @@
  */
 
 import { HTTPException } from 'hono/http-exception'
-import type { ApiErrorCode } from '@/domain/models/api/error'
+import type { ApiErrorCode, ErrorResponse } from '@/domain/models/api/error'
 
 /** Whether a request path belongs to the machine-facing `/api/*` surface. */
 export const isApiPath = (path: string): boolean => path === '/api' || path.startsWith('/api/')
@@ -58,3 +58,15 @@ export const apiErrorMessage = (error: unknown, status: number): string => {
   if (error instanceof HTTPException && error.message.length > 0) return error.message
   return status === 500 ? 'Internal server error' : 'Request failed'
 }
+
+/**
+ * The `503` body a listener answers with in the app's place: while the
+ * database is unreachable (the degraded listener) or once a request outlives
+ * the idle guard. The message is a fixed sentence chosen by the caller, never
+ * an error's text, so nothing of a handler or a driver reaches the client.
+ */
+export const serviceUnavailableBody = (message: string): ErrorResponse => ({
+  success: false,
+  message,
+  code: 'SERVICE_UNAVAILABLE',
+})

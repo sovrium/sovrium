@@ -14,11 +14,11 @@ import {
 import { insertApprovalRequest } from '../approval'
 import { describeSend } from './agent-actions'
 import { abandon } from './confirm'
+import type { StepRequirements } from '../../run/types'
+import type { ActionRunContext } from '../shared'
 import type { AgentProgress, AgentTraceEntry } from './agent-loop'
 import type { OutputType } from './agent-tools'
 import type { ScreenshotRef } from './run-scope'
-import type { StepRequirements } from '../../run/types'
-import type { ActionRunContext } from '../shared'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
@@ -59,6 +59,7 @@ export const parkSubmission = (input: {
   readonly runId: string
   readonly runContext: ActionRunContext | undefined
   readonly trigger: Trigger | undefined
+  readonly confidential?: boolean
   readonly session: BrowserSession
   readonly goal: string
   readonly held: readonly BrowserSend[]
@@ -79,7 +80,10 @@ export const parkSubmission = (input: {
       runId: input.runId,
       session: input.session,
       holdMs,
-      onExpire: abandon(input.runId, holdMs, input.trigger, unansweredSubmission(holdMs)),
+      onExpire: abandon(input.runId, holdMs, input.trigger, {
+        confidential: input.confidential === true,
+        error: unansweredSubmission(holdMs),
+      }),
     })
     return { holdMs }
   }).pipe(Effect.withSpan('automations.browser-agent-park'))

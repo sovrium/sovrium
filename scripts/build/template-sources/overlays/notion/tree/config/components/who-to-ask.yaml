@@ -1,0 +1,29 @@
+# A block of the wiki's own, declared once and placed on any page with
+# `component: who-to-ask`: the people to ask first, by subject. Change it here
+# and every page that places it follows.
+name: who-to-ask
+type: container
+element: section
+props:
+  aria-label: Who to ask
+  className: flex flex-col gap-2 rounded-lg border border-border bg-card p-4 text-sm
+children:
+  - type: text
+    element: h2
+    props:
+      className: text-sm font-semibold text-foreground
+    content: Who to ask
+  - type: container
+    element: ul
+    props:
+      className: flex flex-col gap-1 text-muted-foreground
+    children:
+      - type: container
+        element: li
+        content: 'Accounts, laptop and tools: Ama Owusu.'
+      - type: container
+        element: li
+        content: 'Design files and the design crit: Leo Marchetti.'
+      - type: container
+        element: li
+        content: 'Anything else: your buddy, then the team channel.'

@@ -1,0 +1,79 @@
+# Twelve notes. Sam owns five, Priya four, Ines three. Two of Sam's and one of
+# Priya's are filed under the river survey, so each of them reads six notes
+# from the API: their own, and the team's they did not write.
+records:
+  - key: n01
+    fields:
+      title: 'Culvert under the north track is half blocked'
+      body: 'Silt and branches. Water backs up after an hour of rain. Photo in the next note.'
+      tags: [field, todo]
+      owner: '@user:sam.okafor@fieldbook.example'
+      team: '@teams.river'
+  - key: n02
+    fields:
+      title: 'Drainage ditch levels, east field'
+      body: 'Three readings along the ditch, all within the usual range.'
+      tags: [field]
+      owner: '@user:sam.okafor@fieldbook.example'
+      team: '@teams.river'
+  - key: n03
+    fields:
+      title: 'Order a second tape measure'
+      body: 'The 30 m one is fraying near the hook.'
+      tags: [todo]
+      owner: '@user:sam.okafor@fieldbook.example'
+  - key: n04
+    fields:
+      title: 'Idea: log water level with the photo'
+      body: 'If the app read the gauge from the photo, one tap would do two notes.'
+      tags: [idea]
+      owner: '@user:sam.okafor@fieldbook.example'
+  - key: n05
+    fields:
+      title: 'Fence post count, south boundary'
+      body: 'Forty-two posts, four leaning. Mark them before winter.'
+      tags: [field, todo]
+      owner: '@user:sam.okafor@fieldbook.example'
+  - key: n06
+    fields:
+      title: 'Purple loosestrife along the bank'
+      body: 'A patch about four metres long, downstream of the footbridge. Invasive: report it.'
+      tags: [field]
+      owner: '@user:priya.nair@fieldbook.example'
+      team: '@teams.river'
+  - key: n07
+    fields:
+      title: 'Sketch of the reed bed'
+      body: 'Rough plan of where the reeds thin out. Scan to follow.'
+      tags: [sketch]
+      owner: '@user:priya.nair@fieldbook.example'
+  - key: n08
+    fields:
+      title: 'Sample bags are running low'
+      body: 'Twelve left. Enough for two more visits.'
+      tags: [todo]
+      owner: '@user:priya.nair@fieldbook.example'
+  - key: n09
+    fields:
+      title: 'Species list, week one'
+      body: 'Fourteen species identified so far, two of them new to the site record.'
+      tags: [field]
+      owner: '@user:priya.nair@fieldbook.example'
+  - key: n10
+    fields:
+      title: 'Offline mode: what to store'
+      body: 'The last 50 notes and their attachments, nothing older. Sync on reconnect.'
+      tags: [idea]
+      owner: '@user:ines.moreau@fieldbook.example'
+  - key: n11
+    fields:
+      title: 'Rotate the webhook secret in March'
+      body: 'Billing sends events signed with it. Update both sides the same day.'
+      tags: [todo]
+      owner: '@user:ines.moreau@fieldbook.example'
+  - key: n12
+    fields:
+      title: 'Client generated for the mobile build'
+      body: 'Ran sovrium client with the member audience. The app imports the one file.'
+      tags: [field]
+      owner: '@user:ines.moreau@fieldbook.example'

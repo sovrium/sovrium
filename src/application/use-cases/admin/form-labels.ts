@@ -132,6 +132,23 @@ export const formDescriptionOf = (
   return text === '' || text.startsWith('$t:') ? undefined : text
 }
 
+/** A form's classification label and its sentence in `language`; none for an unlabelled form. */
+const classificationOf = (
+  app: App,
+  form: Form | undefined,
+  language: ConsoleLanguage
+): { readonly classification?: { readonly label: string; readonly description?: string } } => {
+  const declared = form?.classification
+  if (declared === undefined) return {}
+  const read = (text: string) => resolveTranslationPattern(text, language, app.languages)
+  return {
+    classification: {
+      label: read(declared.label),
+      ...(declared.description === undefined ? {} : { description: read(declared.description) }),
+    },
+  }
+}
+
 /** An item of the forms read, named for people, with what the form says it is for. */
 const labelled = <T extends { readonly name: string }>(
   app: App,
@@ -144,6 +161,7 @@ const labelled = <T extends { readonly name: string }>(
     ...item,
     label: form === undefined ? readableName(item.name) : formLabelOf(app, form, language),
     ...(description === undefined ? {} : { description }),
+    ...classificationOf(app, form, language),
   }
 }
 

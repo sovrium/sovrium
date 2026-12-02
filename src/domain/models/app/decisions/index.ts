@@ -8,3 +8,4 @@
 // Schema files only. `decisions-validation` is a decode RULE reached through
 // the `Schema.check` on `DecisionsSchema`, not a property of the register.
 export * from './decision'
+export * from './accepts'

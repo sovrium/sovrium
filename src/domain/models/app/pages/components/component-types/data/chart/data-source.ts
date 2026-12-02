@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { DataSourceSchema } from '../../../data-source'
+import { ReadModelSourceSchema } from '../../../read-model-source'
 
 // ---------------------------------------------------------------------------
 // Chart data-source binding (discriminated: DB table OR system read endpoint)
@@ -93,11 +94,12 @@ export const ChartDataSourceSchema = Schema.Union([
     title: 'Chart System Data Source',
     description: 'System read-endpoint binding for the chart',
   }),
+  ReadModelSourceSchema,
 ]).annotate({
   identifier: 'ChartDataSource',
   title: 'Chart Data Source',
   description:
-    'Data binding for the chart: a DB table (series over DB rows) OR a system read endpoint (series over endpoint rows)',
+    "Data binding for the chart: a DB table (series over DB rows), a system read endpoint (series over endpoint rows), OR a read model by name (series over the answer's rows)",
 })
 
 // ---------------------------------------------------------------------------

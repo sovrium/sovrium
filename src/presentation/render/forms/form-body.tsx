@@ -13,33 +13,37 @@
  */
 
 import { type ReactNode } from 'react'
-import { effectiveAntiSpam } from '@/domain/models/app/forms/anti-spam-defaults'
-import { isGroupVisible } from '@/domain/models/app/forms/field-groups-flow'
-import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
-import {
-  computeFormGroupClasses,
-  computeFormGroupLabelClasses,
-  computeFormHelpTextClasses,
-  computeHostedFormLayoutClasses,
-} from '@/presentation/design/form-layout-classes'
+import { formTimeQuestions } from '@/domain/models/app/forms/form-field-helpers'
+import { computeHostedFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { renderInlineMarkdown } from '@/presentation/render/markdown/inline-markdown'
+import { recallOptionsOf } from './form-answer-recall'
 import { buildFormAttributes } from './form-attributes'
+import { chromeLabelsOf } from './form-chrome-labels'
+import { FormOpening } from './form-classification-notice'
+import { formClassificationOf } from './form-classification-view'
+import { withRangeStartingValues } from './form-date-time-field'
 import { resolveDocumentLang } from './form-document-lang'
-import { FormFieldElement } from './form-field-elements'
+import { durationSentenceOf } from './form-duration-sentence'
 import { resolveAllFields, resolveText, stepDescriptionsHtml } from './form-field-resolver'
+import { FlatFormFields } from './form-flat-fields'
 import { DescriptionText } from './form-help-text'
 import { HoneypotInput } from './form-honeypot'
-import { IdempotencyKeyInput } from './form-idempotency-key'
 import { FlatFormActions } from './form-layout-keys'
 import { formLayoutKeys } from './form-layout-keys-words'
 import { bodyLinkOverrides, type FormBodyLink } from './form-link-answers'
+import { runtimeOptionRules } from './form-option-conditions'
+import { quizControlsOf } from './form-quiz-controls'
 import { FormBodyMultiStep, type FormBodyShared } from './form-renderer-multi-step'
 import { FormBodyOneQuestion } from './form-renderer-one-question'
-import { RequiredLegend } from './form-required-legend'
 import { type PrefillValue, type ResolvedFormField } from './form-resolved-field'
+import { formReviewConfig } from './form-review-config'
 import { FormRuntimeMount } from './form-runtime'
 import { SaveForLater } from './form-save-for-later'
-import { resolveStepNavLabels } from './form-step-nav-labels'
+import { firstAnswerBody, type FormServeFacts } from './form-serve-facts'
+import { progressLabelsOf } from './form-step-nav-labels'
+import { stepEndsPathOf } from './form-step-progress'
+import { FormTimeLimit } from './form-time-limit'
+import { formTimeLimitView } from './form-time-limit-view'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { FormOptionSets } from '@/domain/models/app/forms/form-option-source-service'
@@ -70,10 +74,7 @@ export interface EmbeddedFormPrefillContext {
   readonly lockedKeys?: readonly string[]
 }
 
-/**
- * Mark the fields whose prefilled value stays editable although the prefill is
- * locked: those the lock does not name (`lockedKeys`).
- */
+/** Mark the prefilled fields a locked prefill leaves editable: those `lockedKeys` omits. */
 function markEditablePrefill(
   fields: readonly ResolvedFormField[],
   prefillContext: EmbeddedFormPrefillContext | undefined
@@ -113,42 +114,54 @@ function buildFormBodyShared({
 }): FormBodyShared {
   const { languages } = app
   const lockPrefill = prefillContext?.lockPrefill === true
-  const prefillMap = prefillContext?.prefill ?? {}
+  const prefillMap = withRangeStartingValues(app, form, prefillContext?.prefill ?? {})
   const lang = resolveDocumentLang(languages, activeLang)
   const overrides = bodyLinkOverrides(form, { embed, embedded, link, lang, languages })
+  const resolvedFields = markEditablePrefill(
+    resolveAllFields(app, form, activeLang, {
+      conditionValues: prefillMap,
+      ...(optionSets !== undefined ? { optionSets } : {}),
+    }),
+    prefillContext
+  )
+  const post = { embed, embedded, lockPrefill, ...overrides.post }
   return {
     title: resolveText(form.title, languages, form.name, activeLang),
     descriptionHtml: renderInlineMarkdown(resolveText(form.description, languages, '', activeLang)),
     ...(form.steps !== undefined
-      ? {
-          stepDescriptionsHtml: stepDescriptionsHtml(form.steps, languages, activeLang),
-          stepNav: resolveStepNavLabels(lang, languages),
-        }
+      ? { stepDescriptionsHtml: stepDescriptionsHtml(form.steps, languages, activeLang) }
       : {}),
-    submitLabel: resolveText(
-      form.display?.submitLabel,
-      languages,
-      resolveInterpreterString('form.submit', lang, languages),
-      activeLang
-    ),
-    resolvedFields: markEditablePrefill(
-      resolveAllFields(app, form, activeLang, {
-        conditionValues: prefillMap,
-        ...(optionSets !== undefined ? { optionSets } : {}),
-      }),
-      prefillContext
-    ),
+    ...progressLabelsOf(form, lang, languages),
+    ...chromeLabelsOf(form, lang, languages, activeLang),
+    resolvedFields,
     prefillMap,
     lockPrefill,
     titleAs: titleAs ?? 'h1',
-    requiredLegend: resolveInterpreterString('form.requiredLegend', lang, languages),
-    reviewAnswersLabel: resolveInterpreterString('form.reviewAnswers', lang, languages),
-    formAttributes: buildFormAttributes(form, { embed, embedded, lockPrefill, ...overrides.post }),
+    formAttributes: buildFormAttributes(form, post, resolvedFields),
     ...overrides.offer,
     ...(form.fieldGroups ? { fieldGroups: form.fieldGroups } : {}),
     layoutKeys: formLayoutKeys(form, lang, languages),
-    // Defaults are `honeypot: true` when antiSpam is absent.
-    ...(effectiveAntiSpam(form).honeypot ? { antiSpamHoneypot: true } : {}),
+    ...quizControlsOf(form, lang, languages),
+    ...formClassificationOf(form, languages, { lang, activeLang }),
+  }
+}
+
+/** What this serve changes on the body: a timed form's block, an email's first answer. */
+const servedOverrides = (
+  form: Form,
+  lang: string,
+  languages: App['languages'],
+  serve: FormServeFacts | undefined
+): Partial<
+  Pick<FormBodyShared, 'timeLimit' | 'resumeStep' | 'carried' | 'submitLabel' | 'duration'>
+> => {
+  const timeLimit = formTimeLimitView(form, lang, languages, serve?.clock)
+  const duration =
+    serve?.underWelcome === true ? undefined : durationSentenceOf(form, lang, languages)
+  return {
+    ...(timeLimit === undefined ? {} : { timeLimit }),
+    ...(duration === undefined ? {} : { duration }),
+    ...firstAnswerBody(form, serve?.firstAnswer, { lang, languages }),
   }
 }
 
@@ -199,6 +212,8 @@ interface FormBodyProps {
   readonly cancelLabel?: string
   /** A private link's page: where the form posts, and whether it is an edit. */
   readonly link?: FormBodyLink
+  /** This serve's facts: a timed form's signed start, an email's first answer. */
+  readonly serve?: FormServeFacts
 }
 
 /**
@@ -228,6 +243,7 @@ export function FormBody({
   omitTitle,
   cancelLabel,
   link,
+  serve,
 }: FormBodyProps) {
   const shouldMountRuntime = mountRuntime ?? !embed
   const commonProps: FormBodyShared = {
@@ -242,6 +258,7 @@ export function FormBody({
       optionSets,
       link,
     }),
+    ...servedOverrides(form, resolveDocumentLang(app.languages, activeLang), app.languages, serve),
     ...hostOverrides(omitTitle, cancelLabel),
     embedded,
   }
@@ -250,6 +267,9 @@ export function FormBody({
     <FormBodyMultiStep
       {...commonProps}
       steps={form.steps!}
+      endsPath={(stepId) =>
+        stepEndsPathOf(form, stepId, commonProps.prefillMap, formTimeQuestions(form, app.tables))
+      }
     />
   ) : form.layout === 'one-question' ? (
     <FormBodyOneQuestion {...commonProps} />
@@ -269,65 +289,43 @@ export function FormBody({
             honors `onSuccess.redirect` (GAP-H3 / a forms spec). Exactly one
             embedded form runs per page, so there is no double-binding. */}
       {shouldMountRuntime && (
-        <FormRuntimeMount
-          form={form}
-          languages={app.languages}
-          activeLang={activeLang}
-          design={app.design}
+        <BodyRuntime
+          {...{ app, form, activeLang }}
+          shared={commonProps}
         />
       )}
     </>
   )
 }
 
-/**
- * Render the flat-layout `<form>` body. When `fieldGroups[]` is declared,
- * fields render under labeled section headers in declaration order; a group
- * whose `visibleWhen` evaluates false against the (empty) initial values is
- * omitted entirely (label + fields). Fields not listed in any group render
- * after the grouped sections, preserving source order.
- */
-function renderFlatFormFields({
-  resolvedFields,
-  fieldGroups,
-  prefillMap,
-  lockPrefill,
-}: Pick<FormBodyShared, 'resolvedFields' | 'fieldGroups' | 'prefillMap' | 'lockPrefill'>) {
-  const renderField = (field: FormBodyShared['resolvedFields'][number]) => (
-    <FormFieldElement
-      key={field.name}
-      field={field}
-      prefillValue={prefillMap[field.name]}
-      lockPrefill={lockPrefill}
-    />
-  )
-  if (!fieldGroups || fieldGroups.length === 0) {
-    return <>{resolvedFields.map(renderField)}</>
-  }
-  // Initial render has no submitted values, so conditional groups evaluate
-  // against an empty map (a forms spec: conditional sections hidden first).
-  const visibleGroups = fieldGroups.filter((group) => isGroupVisible(group, {}))
-  const groupedNames = new Set<string>(visibleGroups.flatMap((g) => Array.from(g.fields)))
-  const ungrouped = resolvedFields.filter((f) => !groupedNames.has(f.name))
+/** The form's runtime, with the recall options and the review page its fields give. */
+function BodyRuntime({
+  app,
+  form,
+  activeLang,
+  shared,
+}: {
+  readonly app: App
+  readonly form: Form
+  readonly activeLang: string | undefined
+  readonly shared: FormBodyShared
+}) {
   return (
-    <>
-      {visibleGroups.map((group) => (
-        <section
-          key={group.label}
-          className={`form-group ${computeFormGroupClasses()}`}
-        >
-          <h2 className={`form-group-label ${computeFormGroupLabelClasses()}`}>{group.label}</h2>
-          {group.description !== undefined && (
-            <p className={computeFormHelpTextClasses()}>{group.description}</p>
-          )}
-          {group.fields
-            .map((name) => resolvedFields.find((f) => f.name === name))
-            .filter((f): f is FormBodyShared['resolvedFields'][number] => f !== undefined)
-            .map(renderField)}
-        </section>
-      ))}
-      {ungrouped.map(renderField)}
-    </>
+    <FormRuntimeMount
+      form={form}
+      languages={app.languages}
+      activeLang={activeLang}
+      design={app.design}
+      recallOptions={recallOptionsOf(shared.resolvedFields, form.steps)}
+      optionRules={runtimeOptionRules(shared.resolvedFields, form)}
+      clocks={formTimeQuestions(form, app.tables)}
+      review={formReviewConfig(form, shared.resolvedFields, {
+        lang: resolveDocumentLang(app.languages, activeLang),
+        activeLang,
+        languages: app.languages,
+        submitLabel: shared.submitLabel,
+      })}
+    />
   )
 }
 
@@ -340,23 +338,19 @@ function FormBodyFlat({
   fieldGroups,
   prefillMap,
   lockPrefill,
-  antiSpamHoneypot,
-  titleAs = 'h1',
+  titleAs: TitleTag = 'h1',
   embedded = false,
   cancelLabel,
   saveForLater,
   layoutKeys,
   requiredLegend,
   formAttributes: { 'data-form-name': formName = '' },
+  timeLimit,
+  duration,
+  quizControls,
+  classification,
 }: FormBodyShared) {
-  const TitleTag = titleAs
-  // Embedded/dialog bodies have no `.form-page` shell, so the standalone
-  // `.form-page`-scoped `-mt-3` never reaches them — add a positive top margin
-  // so the description reads clearly below the title (not cramped). Standalone
-  // forms left-align the submit (`sm:self-start`); embedded/dialog forms
-  // end-align it with `self-end` in the form's flex COLUMN (moot on mobile, where
-  // `w-full` fills the row) — not an auto margin, so a grid `body` part lets a
-  // `col-span-full` submit fill its row.
+  // Embedded: no `.form-page` shell, a margin under the title, the submit end-aligned.
   const descriptionClass = embedded ? 'form-description mt-2' : 'form-description'
   const submitAlign = embedded ? 'self-end' : 'sm:self-start'
   return (
@@ -366,17 +360,19 @@ function FormBodyFlat({
         html={descriptionHtml}
         className={descriptionClass}
       />
+      <FormTimeLimit {...{ view: timeLimit, duration }} />
       <form
         className={computeHostedFormLayoutClasses(layoutKeys?.labelPlacement)}
         {...formAttributes}
       >
-        {antiSpamHoneypot && <HoneypotInput />}
-        <IdempotencyKeyInput embedded={embedded} />
-        <RequiredLegend
-          text={requiredLegend}
+        <HoneypotInput />
+        <FormOpening
+          {...{ embedded, classification, requiredLegend }}
           fields={resolvedFields}
         />
-        {renderFlatFormFields({ resolvedFields, fieldGroups, prefillMap, lockPrefill })}
+        <FlatFormFields
+          {...{ resolvedFields, fieldGroups, prefillMap, lockPrefill, quizControls }}
+        />
         <FlatFormActions
           layoutKeys={layoutKeys}
           submitLabel={submitLabel}
@@ -394,5 +390,4 @@ function FormBodyFlat({
   )
 }
 
-// One-question-at-a-time body lives in `./form-renderer-one-question.tsx`
-// (sliced out so this file stays under the project's max-lines cap).
+// The one-question body lives in `./form-renderer-one-question.tsx` (max-lines cap).

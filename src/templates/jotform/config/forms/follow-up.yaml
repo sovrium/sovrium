@@ -1,0 +1,44 @@
+# A follow-up questionnaire still being written, at /forms/follow-up. As a
+# draft it does not exist for anyone but an admin, who previews it at its
+# address: what she sends is checked and not kept. Remove `draft` to publish
+# it, then link it from the reminder mail.
+id: 7
+name: follow-up
+title: How is your recovery going?
+description: Three questions, a few weeks after your last visit.
+access:
+  require: all
+availability:
+  draft: true
+submitTo:
+  storeSubmission: true
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+fields:
+  - kind: standalone
+    name: recovery
+    inputType: radio
+    label: Compared with your first visit, how do you feel?
+    required: true
+    options:
+      - { value: better, label: Much better }
+      - { value: same, label: About the same }
+      - { value: worse, label: Worse }
+  - {
+      kind: standalone,
+      name: back_to,
+      inputType: long-text,
+      label: What can you do again that you could not before?,
+    }
+  - {
+      kind: standalone,
+      name: anything_else,
+      inputType: long-text,
+      label: Anything you would like your practitioner to know?,
+    }
+onSuccess:
+  type: successPage
+  title: Thank you
+  message: Your practitioner reads your answers before your next visit.

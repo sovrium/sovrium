@@ -10,8 +10,8 @@
  *
  * ─── ONE READ, NOT TWO ─────────────────────────────────────────────────────
  *
- * A matrix needs `nodes` AND `edges`, and `systemRowsFetcher` answers with one
- * flat `body[rowsKey]`. So this pass spends `systemRecordFetcher` with NO record
+ * A matrix needs `nodes` AND `edges`, and `fetchSystemRows` answers with one
+ * flat `body[rowsKey]`. So this pass spends `fetchSystemRecord` with NO record
  * key, which returns the whole response ENVELOPE as one record — the sibling
  * reader in the same module, against the same borrowed identity. Reading twice
  * would make `GET /api/admin/organisation/graph` derive its whole graph twice
@@ -54,7 +54,7 @@
  * `component.dataSource`, finds no `table`, and answers with a
  * `table "undefined" not found` banner over the grid just drawn.
  *
- * @see src/infrastructure/egress/system-rows-fetcher.ts — the borrowed identity
+ * @see src/presentation/api/runtime/page-endpoint-readers.ts — the page's own reader
  * @see ./matrix-projection.ts — the drawing this attaches
  */
 
@@ -71,9 +71,9 @@ import {
   type TablesEnvelopeReader,
 } from '@/presentation/render/resolve/graph-tables-envelope'
 import { projectMatrix, type MatrixView } from '@/presentation/render/resolve/matrix-projection'
+import type { ReadEndpointRecord } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
-import type { SystemRecordFetcher } from '@/presentation/render/resolve/page-system-record-binding'
 
 /** The render-time field this pass attaches, read by `matrixComponent`. */
 export interface MatrixResolvedComponent {
@@ -142,7 +142,7 @@ const collectUrls = (node: unknown): readonly string[] => {
 const readEnvelopes = async (
   urls: readonly string[],
   readers: {
-    readonly fetchSystemRecord: SystemRecordFetcher | undefined
+    readonly fetchSystemRecord: ReadEndpointRecord | undefined
     readonly readTables: TablesEnvelopeReader | undefined
   }
 ): Promise<Envelopes> =>
@@ -227,7 +227,7 @@ const mapNode = (
  */
 export async function resolveMatrixGraphs(
   page: Page,
-  fetchSystemRecord: SystemRecordFetcher | undefined,
+  fetchSystemRecord: ReadEndpointRecord | undefined,
   localize?: (component: Component) => Component,
   readTables?: TablesEnvelopeReader
 ): Promise<Page> {

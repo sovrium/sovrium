@@ -7,6 +7,7 @@
 
 import { Data, Duration, Effect } from 'effect'
 import { egressRetrySchedule } from '@/infrastructure/egress/egress-retry'
+import { causeChainOf } from './storage-attempt'
 
 /**
  * How Sovrium calls an S3 endpoint: the deadline each operation runs under,
@@ -92,7 +93,27 @@ class S3TimeoutError extends Data.TaggedError('S3TimeoutError')<{
   readonly operation: string
   readonly timeoutMs: number
   readonly message: string
+  readonly cause?: unknown
 }> {}
+
+/**
+ * How long a delete owed for an upload whose answer timed out waits before a
+ * retry may run it: the client's own attempts (the first and Bun's three
+ * retries) at {@link S3_DATA_TIMEOUT_MS} each, with a margin. A request kept
+ * open longer can still land after the delete.
+ */
+export const ABANDONED_UPLOAD_WAIT_MS = 10 * 60_000
+
+/**
+ * Whether a failure, anywhere along its cause chain, is a deadline that gave
+ * up on a request still in flight: an {@link S3TimeoutError}, or the abort of
+ * a `withFetchTimeout` request. Such a request may still reach the store.
+ */
+export const isAbandonedS3Request = (error: unknown): boolean =>
+  causeChainOf(error).some((link) => {
+    const { _tag, name } = link as { readonly _tag?: unknown; readonly name?: unknown }
+    return _tag === 'S3TimeoutError' || name === 'AbortError' || name === 'TimeoutError'
+  })
 
 /**
  * The `Effect.timeoutOrElse` options for one S3 operation.
@@ -103,6 +124,8 @@ class S3TimeoutError extends Data.TaggedError('S3TimeoutError')<{
  * and `queueSize`, and nothing that cancels). So this bounds the RESPONSE, not
  * the SOCKET — the abandoned request keeps its connection until the peer gives
  * up. It bounds the caller's latency, which is the property that was missing.
+ * An upload abandoned this way may still land: the delete its key is owed waits
+ * {@link ABANDONED_UPLOAD_WAIT_MS} before any retry runs it.
  */
 export const s3Deadline = (
   operation: string,
@@ -121,6 +144,19 @@ export const s3Deadline = (
       })
     ),
 })
+
+/**
+ * The timeout a write ends with when the store stopped taking its bytes for
+ * `stallMs`: its stream failed, which aborted the write. `cause` is the
+ * client's own rejection of the aborted write.
+ */
+export const s3StallTimeout = (operation: string, stallMs: number, cause: unknown): unknown =>
+  new S3TimeoutError({
+    operation,
+    timeoutMs: stallMs,
+    message: `S3 ${operation} took no byte for ${String(stallMs)}ms and was aborted`,
+    cause,
+  })
 
 /**
  * Retry an S3 operation that is idempotent from the object store's point of

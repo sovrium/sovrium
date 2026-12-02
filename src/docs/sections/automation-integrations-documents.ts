@@ -7,6 +7,7 @@
 
 import { DocumentActionSchema } from '@/domain/models/app/automations/actions/document'
 import automationDocumentActionsBody from '@/domain/models/app/automations/actions/document-actions.docs.md' with { type: 'file' }
+import automationDocumentOfficeBody from '@/domain/models/app/automations/actions/document-office-actions.docs.md' with { type: 'file' }
 import { PdfActionSchema } from '@/domain/models/app/automations/actions/pdf'
 import automationPdfActionsBody from '@/domain/models/app/automations/actions/pdf-actions.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
@@ -46,13 +47,33 @@ export const documentActionArticles: readonly DocArticle[] = [
     body: automationDocumentActionsBody,
     documents: [DocumentActionSchema],
     stories: [
-      'US-AUTOMATIONS-ACTIONS-DOCUMENT-CONVERT',
-      'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-DOCX',
       'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-IMAGE',
       'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-PDF',
-      'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-XLSX',
       'US-AUTOMATIONS-ACTIONS-DOCUMENT-OUTPUT',
       'US-AUTOMATIONS-ACTIONS-DOCUMENT-SOCIAL-CARD',
+    ],
+  }),
+  defineArticle({
+    slug: 'automation-document-office',
+    title: 'Word, Workbooks & Conversion',
+    description:
+      'Fill a Word or Excel template, write a workbook from rows, or convert an office file, an HTML page or a picture to PDF.',
+    keywords: [
+      'sovrium',
+      'generateDocx',
+      'word template',
+      'generateXlsx',
+      'xlsx',
+      'convert to pdf',
+    ],
+    order: 5414.5,
+    sidebarLabel: 'Word, Workbooks & Conversion',
+    body: automationDocumentOfficeBody,
+    documents: [],
+    stories: [
+      'US-AUTOMATIONS-ACTIONS-DOCUMENT-CONVERT',
+      'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-DOCX',
+      'US-AUTOMATIONS-ACTIONS-DOCUMENT-GENERATE-XLSX',
       'US-AUTOMATIONS-ACTIONS-DOCUMENT-XLSX-TEMPLATE',
     ],
   }),

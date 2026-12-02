@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import {
   expandedReferenceOf,
   isComponentReferenceNode,
@@ -39,7 +40,43 @@ function substituteMetaVariables(
 }
 
 /**
- * Extracts Open Graph meta from a component's meta configuration
+ * A record value the page never filled: the reader may not read it, or no
+ * record is bound where the template was placed. Its placeholder is not a value
+ * to share.
+ */
+const UNFILLED_RECORD_VALUE = /\$record\.[A-Za-z_]/
+
+/**
+ * One Open Graph value of a template, its variables filled, or `undefined` when
+ * a record value in it was never filled.
+ */
+function filledMetaValue(
+  value: string | undefined,
+  vars: Record<string, string | number | boolean> | undefined
+): string | undefined {
+  const filled = substituteMetaVariables(value, vars)
+  return filled === undefined || UNFILLED_RECORD_VALUE.test(filled) ? undefined : filled
+}
+
+/**
+ * A template's sharing image, filled from the placement's values. An address a
+ * value filled (from a record, a route, or the author's own values) is held to
+ * the address check ({@link toSafeAssetUrl}): a web address or a path on this
+ * site is kept, anything else leaves the tag out. An address the author wrote
+ * whole is kept as written.
+ */
+function filledMetaImage(
+  value: string | undefined,
+  vars: Record<string, string | number | boolean> | undefined
+): string | undefined {
+  const filled = filledMetaValue(value, vars)
+  return filled === undefined || filled === value ? filled : toSafeAssetUrl(filled)
+}
+
+/**
+ * Extracts Open Graph meta from a component's meta configuration. A value left
+ * out (see {@link filledMetaValue}, {@link filledMetaImage}) leaves the page's
+ * own value, if any, in place.
  *
  * @param meta - Component meta configuration
  * @param vars - Variables for substitution
@@ -51,19 +88,14 @@ function extractOpenGraphFromComponentMeta(
 ): Partial<OpenGraph> | undefined {
   if (!meta) return undefined
 
-  // Build immutably without mutation
-  const withImage = meta.image ? { image: substituteMetaVariables(meta.image, vars) } : {}
-
-  const withTitle = meta.title ? { title: substituteMetaVariables(meta.title, vars) } : {}
-
-  const withDescription = meta.description
-    ? { description: substituteMetaVariables(meta.description, vars) }
-    : {}
+  const image = meta.image ? filledMetaImage(meta.image, vars) : undefined
+  const title = meta.title ? filledMetaValue(meta.title, vars) : undefined
+  const description = meta.description ? filledMetaValue(meta.description, vars) : undefined
 
   const openGraph = {
-    ...withImage,
-    ...withTitle,
-    ...withDescription,
+    ...(image !== undefined && { image }),
+    ...(title !== undefined && { title }),
+    ...(description !== undefined && { description }),
   }
 
   return Object.keys(openGraph).length > 0 ? openGraph : undefined

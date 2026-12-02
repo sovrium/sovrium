@@ -6,6 +6,7 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { fillKeyedEntry } from '@/domain/kernel/url/action-url'
 import {
   isRecordFieldRef,
   printableRecordFields,
@@ -13,13 +14,16 @@ import {
 } from '@/domain/models/app/pages/substitute-record-vars'
 import { toInertTemplateValue } from '@/presentation/design/session-template'
 import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
+import { derivedFieldsStamp, fieldItemStamp } from './description-field-stamps'
 import { editSelectRecordPatch } from './edit-select-record'
+import { readerZoneCurrentLabelOf, readerZoneDetailOf } from './reader-zone-substitution'
+import { fillAddress, isAddressProp } from './record-address-attributes'
+import { avatarRungsOf } from './record-avatar-rungs'
 import {
   substituteRecordInCrumbs,
   substituteRecordInPanels,
   withCrumbText,
 } from './record-crumb-text'
-import { recordDisplayOf } from './record-display-labels'
 
 /**
  * `$record.*` template substitution for the non-prop/content/children surfaces of
@@ -118,20 +122,35 @@ const fillConfirmText = (text: string, record: Record<string, unknown>): string 
  * enumerating the keys a value is useful in means the pass silently stops
  * covering each new one — and `$record` was the last of the four `$`-references
  * still enumerating one.
+ *
+ * An address a request is sent to, wherever a prop carries one (a fetch
+ * action's `url`, an `actionUrl`, an `uploadAction`), and an `endpoint`, take
+ * each value as ONE value — a prop of that name included (`fillKeyedEntry`).
  */
 export function substituteRecordInProps(
   props: Record<string, unknown>,
   record: Record<string, unknown>
 ): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(props).map(([key, value]) => [
-      key,
-      key === 'style'
-        ? substituteRecordInStyle(value, record)
-        : key === 'confirmText' && typeof value === 'string'
-          ? fillConfirmText(value, record)
-          : mapStringsDeep(value, (str) => substituteRecordVars(str, record)),
-    ])
+    Object.entries(props).flatMap(([key, value]) => {
+      // An address the record would open and the check refuses leaves the props.
+      if (isAddressProp(key) && typeof value === 'string') {
+        const address = fillAddress(key, value, (str) => substituteRecordVars(str, record))
+        return address === undefined ? [] : [[key, address] as const]
+      }
+      return [
+        [
+          key,
+          key === 'style'
+            ? substituteRecordInStyle(value, record)
+            : key === 'confirmText' && typeof value === 'string'
+              ? fillConfirmText(value, record)
+              : fillKeyedEntry(key, value, (str, encode) =>
+                  substituteRecordVars(str, record, encode)
+                ),
+        ] as const,
+      ]
+    })
   )
 }
 
@@ -225,30 +244,6 @@ function substituteRecordInConfirm(confirm: unknown, raw: Record<string, unknown
   }
 }
 
-/** The four rungs of an avatar's fallback chain, each of which may name the record. */
-const AVATAR_RUNGS = ['src', 'label', 'alt', 'initials'] as const
-
-/**
- * An avatar's rungs filled from the record, as a list row fills them, so an
- * avatar placed directly on a page bound to one record reads that record. An
- * attachment token was already turned into its address; an empty photo reads
- * as an empty `src`, which the avatar draws as its initials.
- */
-function avatarRungsOf(
-  component: Readonly<Record<string, unknown>>,
-  record: Record<string, unknown>
-): Readonly<Record<string, string>> {
-  if (component['type'] !== 'avatar') return {}
-  return Object.fromEntries(
-    AVATAR_RUNGS.flatMap((key) => {
-      const value = component[key]
-      return typeof value === 'string' && value.includes('$record.')
-        ? [[key, substituteRecordVars(value, record)]]
-        : []
-    })
-  )
-}
-
 /**
  * Build the spreadable `{ action?, fields?, confirmText? }` patch for a
  * collection-template component — substituting `$record.*` in an action's
@@ -298,6 +293,7 @@ export function buildRecordTemplatePatch(
     ...(typeof confirmText === 'string' && { confirmText: fillConfirmText(confirmText, record) }),
     ...(typeof currentLabel === 'string' && {
       currentLabel: substituteRecordVars(currentLabel, withCrumbText(record)),
+      ...readerZoneCurrentLabelOf(currentLabel, withCrumbText(record)),
     }),
     ...(breadcrumbItems !== undefined && { breadcrumbItems }),
     ...(items !== undefined && { items }),
@@ -305,12 +301,6 @@ export function buildRecordTemplatePatch(
     ...editSelectRecordPatch(component, record),
     ...avatarRungsOf(component as Readonly<Record<string, unknown>>, record),
   }
-}
-
-/** The printed text a page record carries for `field`, when it carries one. */
-const textOf = (prose: Readonly<Record<string, unknown>>, field: string): string | undefined => {
-  const value = prose[field]
-  return typeof value === 'string' && prose[`${field}.raw`] !== undefined ? value : undefined
 }
 
 /**
@@ -342,7 +332,9 @@ function formatSourceOf(
  * it BY ITS TYPE — the hand-off a `record-field` gets from
  * `injectRecordFieldValue`. A text entry's `detail` is prose and prints a value
  * formatted, unless it names a `format`, which reads the stored value
- * ({@link formatSourceOf}); every other string keeps the stored value.
+ * ({@link formatSourceOf}); every other string keeps the stored value. A
+ * `fieldsFrom: table` entry carries every field the record holds for the
+ * reader (`derivedFieldsStamp`).
  */
 export function withDescriptionFieldValues(
   component: { readonly type?: string; readonly items?: unknown },
@@ -353,24 +345,19 @@ export function withDescriptionFieldValues(
   const prose = withRecordText(record)
   return component.items.map((item: unknown) => {
     if (item === null || typeof item !== 'object') return item
-    const { field, detail, format } = item as {
+    const { field, detail, format, fieldsFrom } = item as {
       readonly field?: unknown
       readonly detail?: unknown
       readonly format?: unknown
+      readonly fieldsFrom?: unknown
     }
+    if (fieldsFrom === 'table') return derivedFieldsStamp(record, prose, tableName)
     return {
       ...(mapStringsDeep(item, (value) => substituteRecordVars(value, record)) as object),
       ...(typeof detail === 'string' && { detail: substituteRecordVars(detail, prose) }),
+      ...readerZoneDetailOf(detail, prose),
       ...formatSourceOf(detail, format, record, tableName),
-      ...(typeof field === 'string' && {
-        _recordValue: record[field] ?? null,
-        // A system record has no table to type its fields by: what it reads as
-        // (its date-time, its list) is the text the page record carries.
-        _recordDisplay:
-          recordDisplayOf(record, field) ??
-          (tableName === undefined ? textOf(prose, field) : undefined),
-        ...(tableName !== undefined ? { _recordTable: tableName } : {}),
-      }),
+      ...(typeof field === 'string' && fieldItemStamp(field, record, prose, tableName)),
     }
   })
 }

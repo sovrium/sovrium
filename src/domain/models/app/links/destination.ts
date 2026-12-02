@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 
 /**
  * Where a short link sends the visitor: a root-relative path on this app, or an
@@ -34,7 +35,7 @@ import { Schema } from 'effect'
  * check and would reject every legitimate off-site destination. It answers a
  * different question. This is not a second copy of it.
  */
-export const LINK_DESTINATION_PATTERN = /^(?:\/(?!\/)[^\s#]*|https?:\/\/[^\s]+)$/
+export const LINK_DESTINATION_PATTERN = /^(?:\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/
 
 /**
  * A single destination for a link target.
@@ -48,8 +49,8 @@ export const LinkDestinationSchema = Schema.String.pipe(
     identifier: 'LinkDestination',
     title: 'Link Destination',
     description:
-      'Where the short link sends the visitor: an absolute http(s) URL (the common case) or a root-relative path on this app.',
-    examples: ['https://example.com/pricing', '/pricing'],
+      'Where the short link sends the visitor: an absolute http(s) URL (the common case) or a root-relative path on this app, either of which may end in a #fragment.',
+    examples: ['https://example.com/pricing', '/pricing', '/pricing#plans'],
   }),
   Schema.check(
     Schema.isPattern(LINK_DESTINATION_PATTERN, {
@@ -74,6 +75,16 @@ export const LinkDestinationSchema = Schema.String.pipe(
  */
 export const isAbsoluteLinkDestination = (to: string): boolean =>
   to.startsWith('http://') || to.startsWith('https://')
+
+/**
+ * Whether a destination may be followed: an absolute http(s) URL, a hand-off
+ * written as one, or a path that stays on this site. A destination written as
+ * a path that a browser resolves to another site (`/\example.com`) is never
+ * followed: the one same-origin check, `isSafeRedirectPath`, decides it, for
+ * the redirect, the console and an automation alike.
+ */
+export const isServableLinkDestination = (to: string): boolean =>
+  !to.startsWith('/') || isSafeRedirectPath(to)
 
 /**
  * TypeScript type inferred from LinkDestinationSchema

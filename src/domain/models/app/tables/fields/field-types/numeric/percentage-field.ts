@@ -15,7 +15,7 @@ import { validateMinMaxRange } from '../validation-utils'
  * Specialized numeric field for storing percentage values with automatic formatting.
  * Values are stored as decimals (0-100) and displayed with the % symbol in the UI.
  * Supports configurable precision for decimal places and min/max range validation.
- * Can be marked as required, unique, or indexed. Ideal for rates, discounts,
+ * Can be marked as required or unique. Ideal for rates, discounts,
  * completion status, and other ratio-based metrics.
  *
  * Business Rules:

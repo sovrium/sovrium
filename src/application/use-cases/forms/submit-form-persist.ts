@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
+import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
 import {
   buildSyntheticSession,
   buildSystemSession,
@@ -17,10 +19,14 @@ import { withBoundSignatureColumns } from '@/application/use-cases/signatures/fo
 import { storedRowOf } from '@/application/use-cases/tables/record-stored-row'
 import { createRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { takesOneAnswerPerAccount } from '@/domain/models/app/forms/form-one-response-service'
+import { hasOptionLimits } from '@/domain/models/app/forms/form-option-limit-service'
 import { buildCreateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
 import { inWriteLanguage } from '@/domain/models/app/tables/translatable-write-service'
 import { coerceLinkedRecordId } from './submit-form-body'
+import { claimSeat, keepBookingLink, type SettledBooking } from './submit-form-booking'
 import { filterTableBoundFields } from './submit-form-field-shaping'
+import { writeRepeatRows } from './submit-form-repeat-write'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { SubmissionSurface } from '@/domain/models/app/forms/submission-ledger-service'
@@ -28,8 +34,8 @@ import type { SubmissionSurface } from '@/domain/models/app/forms/submission-led
 /**
  * Where an accepted submission is written: the bound table's record — through
  * the records API's one create path, so it fires the table's record-create
- * automations and create webhooks exactly as a records-API create does — and
- * the submission ledger.
+ * automations and create webhooks exactly as a records-API create does, once
+ * the submission's one transaction committed — and the submission ledger.
  */
 
 /** Outcome of {@link persistSubmission}: the IDs needed by the trigger + result. */
@@ -44,12 +50,6 @@ interface PersistOutcome {
   readonly linkedRecordFields?: Readonly<Record<string, unknown>>
 }
 
-/**
- * Persist a processed submission: reserve the cap slot (capped forms), write
- * the bound-table row (when `submitTo.table` is set), then write the ledger
- * row (skipped when the cap path already reserved it). Extracted from
- * `submitFormProgram` to keep the orchestrator under the complexity cap.
- */
 /**
  * Write the bound-table row for a submission (when `submitTo.table` is set).
  *
@@ -79,6 +79,8 @@ const writeBoundTableRecord = (input: {
   /** The language the visitor answered in: a translatable field's answer is filed under it. */
   readonly language: string | undefined
   readonly userAgent: string | undefined
+  /** Columns the server writes itself (a quiz's score), over anything the browser sent. */
+  readonly gradedColumns?: Readonly<Record<string, unknown>> | undefined
 }) =>
   Effect.gen(function* () {
     const { app, form, mapped, submitterUserId } = input
@@ -103,6 +105,9 @@ const writeBoundTableRecord = (input: {
         tableName,
         // As before the form took this road: no SQLite AI baseline merge here.
         isSqlite: false,
+        // Its links were judged by the form before anything was written, with
+        // the form's authority and the submitter's facts: never as an administrator.
+        linkReader: { session, role: '', judgedByForm: true },
         // A record automation reads the answers no column stores, beneath the
         // row as stored — the stamps and the defaults included.
         triggerValues: mapped,
@@ -115,7 +120,11 @@ const writeBoundTableRecord = (input: {
             app,
             tableName,
             coerceScalarsForArrayColumns(
-              coerceEmptySelectToNull(filterTableBoundFields(mapped, form), app, tableName),
+              coerceEmptySelectToNull(
+                filterTableBoundFields(mapped, form, app.tables),
+                app,
+                tableName
+              ),
               app,
               tableName
             ),
@@ -126,13 +135,36 @@ const writeBoundTableRecord = (input: {
             tableName,
             submitterUserId ?? SYSTEM_USER_ID
           ),
+          ...input.gradedColumns,
           ...signed,
         },
       })
     )
   })
 
-export const persistSubmission = (input: {
+/**
+ * Whether the ledger row is reserved, atomically, before the record is
+ * written: under a cap, one answer per account, or an option that runs out
+ * (on every surface), so the counted rows never exceed what is allowed.
+ */
+const reservesLedgerSlot = (form: Readonly<Form>): boolean =>
+  form.availability?.maxSubmissions !== undefined ||
+  takesOneAnswerPerAccount(form) ||
+  hasOptionLimits(form)
+
+/**
+ * A row reserved before its record existed is told which record is its own,
+ * so the edit link reaches the record.
+ */
+const linkReservedRow = (reservedId: string | undefined, linkedRecordId: string | undefined) =>
+  reservedId === undefined || linkedRecordId === undefined
+    ? Effect.void
+    : Effect.flatMap(FormSubmissionRepository, (repo) =>
+        repo.linkRecord({ id: reservedId, linkedRecordId })
+      )
+
+/** What one submission writes, and who answers it. */
+interface SubmissionWrite {
   readonly app: Readonly<App>
   readonly form: Readonly<Form>
   readonly surface: SubmissionSurface
@@ -142,51 +174,81 @@ export const persistSubmission = (input: {
   readonly submitterUserId: string | undefined
   /** The language the visitor answered in, `?lang=` on the submission. */
   readonly language: string | undefined
-}) =>
+  /** Columns the server writes itself on the bound row: a quiz's grade. */
+  readonly gradedColumns?: Readonly<Record<string, unknown>> | undefined
+  /** What the ledger keeps beside the answers: a quiz's `$score`, `$maxScore`, `$outcome`. */
+  readonly ledgerExtras?: Readonly<Record<string, unknown>> | undefined
+  /** The form's classification label at acceptance, kept on the ledger row. */
+  readonly classification?: string | undefined
+  /** The slot an appointment question books: the row takes the lowest free seat. */
+  readonly booking?: SettledBooking | undefined
+  /** The booking's first private link: its token's digest, and the language booked in. */
+  readonly bookingLink?: {
+    readonly digest?: string | undefined
+    readonly language?: string | undefined
+  }
+}
+
+/**
+ * The writes of one submission, in order: the ledger row reserved (a cap, one
+ * answer per account, an option that runs out), the form's record, the
+ * reserved row told which record is its own, every row of every group linked
+ * to that record, then the ledger row when none was reserved. Run inside one
+ * transaction by {@link persistSubmission}.
+ */
+const writeSubmission = (input: SubmissionWrite) =>
   Effect.gen(function* () {
     const { app, form, mapped, submitterIpHash, userAgent, submitterUserId } = input
-    // Reserve the cap slot atomically BEFORE the
-    // bound-table write so the counted-status ledger rows never exceed the
-    // cap, even under concurrency. A failed reservation fails fast and never
-    // touches the bound table.
-    const cappedSubmissionId =
-      form.availability?.maxSubmissions !== undefined
-        ? yield* reserveLedgerSlot({
-            form,
-            tables: app.tables,
-            mapped,
-            maxSubmissions: form.availability.maxSubmissions,
-            submitterIpHash,
-            userAgent,
-            submitterUserId,
-          })
-        : undefined
-
-    const linkedRecord = yield* writeBoundTableRecord({
-      ...{ app, form, mapped, submitterUserId, userAgent },
-      language: input.language,
-    })
+    // The reserved row keeps a quiz's grade beside the answers, as a written one does.
+    const kept = { ...mapped, ...input.ledgerExtras }
+    const { classification } = input
+    const reservedId = reservesLedgerSlot(form)
+      ? yield* reserveLedgerSlot({
+          ...{ form, mapped: kept, submitterIpHash, userAgent, submitterUserId, classification },
+          tables: app.tables,
+          maxSubmissions: form.availability?.maxSubmissions,
+        })
+      : undefined
+    const { language, gradedColumns } = input
+    const write = (booked: Readonly<Record<string, unknown>>) =>
+      writeBoundTableRecord({
+        ...{ app, form, mapped, submitterUserId, userAgent, language },
+        gradedColumns: { ...gradedColumns, ...booked },
+      })
+    const linkedRecord = yield* input.booking === undefined
+      ? write({})
+      : claimSeat(input.booking, write)
     const linkedRecordId = coerceLinkedRecordId(linkedRecord)
-
-    // Capped forms already reserved their ledger row above; the standard
-    // write is skipped to avoid a duplicate row.
+    yield* keepBookingLink(form, input.booking, {
+      ...{ digest: input.bookingLink?.digest, recordId: linkedRecordId },
+      language: input.bookingLink?.language,
+    })
+    yield* linkReservedRow(reservedId, linkedRecordId)
+    yield* writeRepeatRows({ app, form, mapped, parentId: linkedRecordId, submitterUserId })
     const submissionId =
-      cappedSubmissionId ??
+      reservedId ??
       (yield* writeLedgerRow({
-        form,
-        tables: app.tables,
-        surface: input.surface,
-        mapped,
-        linkedRecordId,
-        submitterIpHash,
-        userAgent,
-        submitterUserId,
+        ...{ form, tables: app.tables, surface: input.surface, mapped: kept, linkedRecordId },
+        ...{ submitterIpHash, userAgent, submitterUserId, classification },
       }))
-
     return {
       submissionId,
       linkedRecordPresent: linkedRecord !== undefined,
       linkedRecordId,
       ...(linkedRecord !== undefined && { linkedRecordFields: storedRowOf(linkedRecord) }),
     } satisfies PersistOutcome
-  }).pipe(Effect.withSpan('forms.persist-submission', { attributes: { form: input.form.name } }))
+  })
+
+/**
+ * Persist a processed submission in ONE transaction: the ledger row (reserved
+ * or not), the form's record and every row of every repeating group are stored
+ * together or not at all. Any refusal (a rule, a column check, a relationship
+ * to a missing row, a database constraint, a cap reached, an option sold out)
+ * stores nothing and takes no place of a cap or of a limited option. The
+ * table's record automations, webhook deliveries and change announcements of
+ * every row start only once it committed, in the order the rows were written.
+ */
+export const persistSubmission = (input: SubmissionWrite) =>
+  Effect.flatMap(RecordWriteUnit, (unit) => unit.inOneTransaction(writeSubmission(input))).pipe(
+    Effect.withSpan('forms.persist-submission', { attributes: { form: input.form.name } })
+  )

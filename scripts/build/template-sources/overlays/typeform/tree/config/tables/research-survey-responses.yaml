@@ -1,0 +1,245 @@
+# One record per completed survey: a column per question, the hidden field
+# that says where the respondent came from, and a score worked out from the
+# answers. The public form (config/forms/research-survey.yaml) writes here;
+# the team reads, filters and exports it.
+#
+# The table is named after the form, `<form>_responses`, the name
+# `sovrium import` gives the responses of a form it brings across, so an
+# imported survey sits beside this one under the same rule.
+id: 1
+name: research_survey_responses
+label: Response
+labelPlural: Responses
+fields:
+  - id: 1
+    name: role
+    label: Role
+    type: single-select
+    required: true
+    options:
+      - Product designer
+      - UX researcher
+      - Product manager
+      - Engineer
+      - Founder
+      - Other
+  - id: 2
+    name: team_size
+    label: Team size
+    type: single-select
+    required: true
+    options:
+      - 1–5
+      - 6–20
+      - 21–100
+      - More than 100
+  # An opinion scale from 1 (almost never) to 7 (every week).
+  - id: 3
+    name: research_frequency
+    label: Research frequency
+    type: integer
+    required: true
+    min: 1
+    max: 7
+  - id: 4
+    name: methods
+    label: Methods used
+    type: multi-select
+    options:
+      - Interviews
+      - Surveys
+      - Usability tests
+      - Analytics
+      - Diary studies
+  - id: 5
+    name: biggest_pain
+    label: Biggest pain
+    type: long-text
+  - id: 6
+    name: satisfaction
+    label: Satisfaction
+    type: rating
+    required: true
+    max: 5
+  # How likely the respondent is to recommend their current tools, 0 to 10.
+  - id: 7
+    name: likely_to_recommend
+    label: Likely to recommend
+    type: integer
+    required: true
+    min: 0
+    max: 10
+  - id: 8
+    name: join_panel
+    label: Joined the panel
+    type: checkbox
+  # Asked only of someone who said yes to a follow-up interview.
+  - id: 9
+    name: email
+    label: Email
+    type: email
+  # A hidden field, filled from the survey link: /forms/research-survey?utm_source=newsletter
+  - id: 10
+    name: utm_source
+    label: Source
+    type: single-line-text
+  # The score adds up the same answers for every response, so it is a formula
+  # here rather than a number someone types: research frequency plus twice the
+  # satisfaction, from 3 to 17. A higher score is a team that researches often
+  # and is happy with how.
+  - id: 11
+    name: score
+    label: Score
+    type: formula
+    formula: research_frequency + satisfaction * 2
+    resultType: number
+    precision: 0
+  - id: 12
+    name: submitted
+    label: Submitted
+    type: created-at
+  # The day the team last ran a study, asked as a date.
+  - id: 13
+    name: last_study
+    label: Last study
+    type: date
+  # Asked as four pictures; the answer kept is the setting's name.
+  - id: 14
+    name: interview_setting
+    label: Interview setting
+    type: single-select
+    options:
+      - Lab
+      - Office
+      - Remote
+      - Field
+  # The four research tasks in the order the respondent put them, the hardest
+  # first (`ranking` on the survey's question).
+  - id: 15
+    name: task_ranking
+    label: Hardest tasks, ranked
+    type: multi-select
+    options:
+      - Recruiting
+      - Scheduling
+      - Synthesis
+      - Sharing findings
+  # One rating per kind of tool, kept together as one value: the grid the
+  # survey draws from `matrix` on its question.
+  - id: 16
+    name: tools_rating
+    label: Tools rated
+    type: json
+  # Two optional files, each in a bucket of its own (see `buckets` in
+  # app.yaml), so each keeps its own list of accepted types.
+  - id: 17
+    name: research_plan
+    label: Research plan
+    type: single-attachment
+    bucket: research-plans
+  - id: 18
+    name: video_answer
+    label: Video answer
+    type: single-attachment
+    bucket: video-answers
+  # The survey's contact question, written once in the survey and placed by
+  # reference in the maturity quiz.
+  - id: 19
+    name: may_contact
+    label: May contact
+    type: checkbox
+  # Where a volunteer's company is, in its parts, so the team can plan a
+  # visit or pick the right time zone.
+  - id: 20
+    name: company_street
+    label: Company street
+    type: single-line-text
+  - id: 21
+    name: company_city
+    label: Company city
+    type: single-line-text
+  - id: 22
+    name: company_country
+    label: Company country
+    type: single-line-text
+  # A volunteer signs the interview consent: the signature is kept with the
+  # sentence she agreed to and the moment she signed.
+  - id: 23
+    name: interview_consent
+    label: Interview consent
+    type: signature
+    bucket: signatures
+  # Worked out by the survey, never typed: 2 for a volunteer whose team talks
+  # to users at least every other week, 1 for any other volunteer, 0 otherwise.
+  - id: 24
+    name: interview_priority
+    label: Interview priority
+    type: integer
+    min: 0
+    max: 2
+  # Set by an automation from the answers (config/automations/tag-the-segment.yaml).
+  - id: 25
+    name: segment
+    label: Segment
+    type: single-select
+    options:
+      - Heavy researcher
+      - Occasional researcher
+  # A volunteer's name, asked with her email. A drawn signature keeps the
+  # name only when she types it, so the name she gives here is what tells the
+  # team whose consent it is.
+  - id: 26
+    name: volunteer_name
+    label: Volunteer name
+    type: single-line-text
+
+views:
+  - id: all_responses
+    name: All responses
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  # The people who agreed to a follow-up interview: the panel is built from them.
+  - id: joined_panel
+    name: Joined the panel
+    filters:
+      and:
+        - { field: join_panel, operator: equals, value: true }
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: by_role
+    name: By role
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: role
+
+# The responses are open to AI: the MCP server (`sovrium mcp`) lists tools to
+# read them, and the insights agent (config/agents/insights.yaml) may summarise
+# them. Each still reads only what its caller's role may read.
+aiAccess: true
+
+# The form writes a response for a visitor with no account; inside the app the
+# team reads them all, and only an admin deletes one, since an answer cannot
+# be asked for again.
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # A stakeholder signed in as a viewer reads the answers, not the people: who
+  # a volunteer is and where to reach her (name, email, company address), her
+  # files and her signed consent stay with the research team, as the study
+  # page promises. The public survey still writes these columns: `write: all`
+  # keeps them on the form for a respondent who is not signed in. The segment
+  # is the team's own label, set by an automation.
+  fields:
+    - { field: volunteer_name, read: [admin, member], write: all }
+    - { field: email, read: [admin, member], write: all }
+    - { field: company_street, read: [admin, member], write: all }
+    - { field: company_city, read: [admin, member], write: all }
+    - { field: company_country, read: [admin, member], write: all }
+    - { field: research_plan, read: [admin, member], write: all }
+    - { field: video_answer, read: [admin, member], write: all }
+    - { field: interview_consent, read: [admin, member], write: all }
+    - { field: segment, read: authenticated, write: [admin, member] }

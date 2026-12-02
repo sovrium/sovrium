@@ -127,17 +127,18 @@ export const SuccessPageOnSuccessSchema = Schema.Struct({
       description: 'Text shown below the heading on the success page. Accepts a `$t:` key.',
     })
   ),
-  /** Optional button label that links the submitter back to the home page. */
+  /** The words of a link drawn after the actions; it goes home without `buttonHref`. */
   buttonLabel: Schema.optional(
     Schema.String.annotate({
-      description: 'Text of a single link button shown on the success page.',
+      description:
+        'Text of a link shown on the success page, after its actions; with no `buttonHref` it goes to the home page. Accepts a `$t:` key.',
     })
   ),
-  /** Optional URL the success page button links to. */
+  /** Where that link goes; it reads Continue without `buttonLabel`. */
   buttonHref: Schema.optional(
     Schema.String.annotate({
       description:
-        'Where that single link button goes. An `http://` or `https://` address, or a path on this site (`/thanks`, `thanks`, `?sent=1`, `#done`). Any other address (`javascript:`, `data:`, `mailto:`, or one starting with `//`) is refused when the config is read.',
+        'Where that link goes; with no `buttonLabel` the link reads Continue. An `http://` or `https://` address, or a path on this site (`/thanks`, `thanks`, `?sent=1`, `#done`). Any other address (`javascript:`, `data:`, `mailto:`, or one starting with `//`) is refused when the config is read.',
     }).pipe(Schema.check(formAddressCheck))
   ),
   /**
@@ -169,7 +170,9 @@ export const SuccessPageOnSuccessSchema = Schema.Struct({
 })
 
 /**
- * Redirect — navigate to another URL after submission.
+ * Redirect — navigate to another URL after submission. It leaves as soon as
+ * the answer is accepted; beside a toast, a redirect to another site waits a
+ * fixed two seconds so the toast can be read, since that site cannot show it.
  */
 export const RedirectOnSuccessSchema = Schema.Struct({
   type: Schema.Literal('redirect').annotate({
@@ -198,22 +201,6 @@ export const RedirectOnSuccessSchema = Schema.Struct({
     description:
       'Where the visitor is sent after a successful submission. Template variables such as `$record.<column>` are replaced with the values that were submitted. An `http://` or `https://` address, or a path on this site (`/thanks`, `thanks`, `?sent=1`, `#done`). Any other address (`javascript:`, `data:`, `mailto:`, or one starting with `//`) is refused when the config is read.',
   }).pipe(Schema.check(Schema.isMinLength(1)), Schema.check(formAddressCheck)),
-  /**
-   * Delay before the navigation fires, in seconds. Default 2 — gives the
-   * submitter a moment to read any flash UI rendered before the redirect.
-   * `0` triggers an immediate navigation (used by tests that need a
-   * deterministic post-submit URL assertion).
-   */
-  delaySeconds: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          'How long to wait before the redirect fires, in seconds, so the visitor can read the confirmation first. `0` navigates immediately.',
-        defaultNote: '2',
-      }),
-      Schema.check(Schema.isGreaterThanOrEqualTo(0))
-    )
-  ),
   ...formSuccessSiblingFields,
 }).annotate({
   identifier: 'RedirectOnSuccess',

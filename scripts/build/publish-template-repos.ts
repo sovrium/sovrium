@@ -7,11 +7,12 @@
 
 /**
  * Publish each `src/templates/<slug>/` directory to its standalone GitHub template
- * repository `github.com/sovrium/<slug>-template` — the auto-published mirrors
- * behind the website /apps gallery ("Use this template"). The `-template`
- * suffix is applied ONLY to the GitHub repo name; the local `src/templates/<slug>`
- * dir, the catalog key, and the `sovrium.com/apps/<slug>` website route all
- * stay on the bare slug.
+ * repository — `github.com/sovrium/<slug>-alternative` for a tool alternative,
+ * `github.com/sovrium/hello-world-template` for the starter (`repoName` below)
+ * — the auto-published mirrors behind the website /apps gallery ("Use this
+ * template"). The suffix is applied ONLY to the GitHub repo name; the local
+ * `src/templates/<slug>` dir, the catalog key, and the `sovrium.com/apps/<slug>`
+ * website route all stay on the bare slug.
  *
  * Model: MIRROR, not move. The monorepo stays the source of truth (validated
  * every commit, embedded in the binary for offline `sovrium init`); this
@@ -47,33 +48,32 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import * as Cause from 'effect/Cause'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { PUBLIC_README_BODY } from '@/cli/commands/init/scaffold-content'
-import { renderTemplateClaudeMd } from '@/cli/commands/init/template-claude-md'
-import { renderTemplateEnvExample } from '@/cli/commands/init/template-env'
 import { collectTemplateFacts, isTemplateConfigText } from '@/cli/commands/init/template-facts'
 import {
   decodeTemplateManifest,
   TEMPLATE_MANIFEST_FILE,
 } from '@/cli/commands/init/template-manifest'
-import { renderTemplateReadme, TEMPLATE_LICENSE_MIT } from '@/cli/commands/init/template-mirror'
-import { isHeadlessEntry } from '@/cli/commands/templates-catalog'
+import { writeTemplateWrappers } from '@/cli/commands/init/template-wrappers'
+import { decodeTemplateCatalog, isHeadlessEntry } from '@/cli/commands/templates-catalog'
 import { templateRepositoryUrl } from '@/cli/commands/templates-render'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 import { CommandServiceLive, spawn } from '../lib/effect/command-service'
 import { TEMPLATES_ROOT as TEMPLATES_ROOT_REL, templatesRootAbsolute } from '../lib/template-root'
 import type { CommandService } from '../lib/effect/command-service'
+import type { TemplateCatalogEntry } from '@/cli/commands/templates-catalog'
 
-const PROJECT_ROOT = join(import.meta.dir, '..', '..')
 const TEMPLATES_ROOT = templatesRootAbsolute()
 const ORG = 'sovrium'
 
@@ -109,14 +109,8 @@ const NETWORK_TIMEOUT_MS = 60_000
 export const repoName = (slug: string): string =>
   templateRepositoryUrl(slug).split('/').at(-1) ?? slug
 
-interface CatalogEntry {
-  readonly name: string
-  readonly description: string
-  readonly category: string
-  readonly topics: readonly string[]
-  /** A template with no web pages (an API or an MCP server): no `public/README.md`. */
-  readonly headless?: boolean
-}
+/** One catalogue entry, as the binary's own decoder reads it. */
+type CatalogEntry = TemplateCatalogEntry
 
 interface CliOptions {
   readonly version: string
@@ -156,12 +150,23 @@ export function parseCliOptions(argv: readonly string[]): CliOptions {
  */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
+/**
+ * The catalogue, decoded by the SAME decoder the binary uses for `sovrium
+ * templates` and `sovrium init` (`decodeTemplateCatalog`), so a catalogue the
+ * engine refuses is never published. On top of the schema, each slug must be
+ * kebab-case and its template directory must carry the files a mirror is
+ * built from.
+ */
 export function readCatalog(root: string = TEMPLATES_ROOT): Readonly<Record<string, CatalogEntry>> {
-  const raw = JSON.parse(readFileSync(join(root, 'catalog.json'), 'utf-8')) as Record<
-    string,
-    CatalogEntry
-  >
-  for (const [slug, entry] of Object.entries(raw)) {
+  const decoded = Effect.runSync(
+    decodeTemplateCatalog(readFileSync(join(root, 'catalog.json'), 'utf-8')).pipe(
+      Effect.mapError((error) => new Error(`catalog.json: ${error.message}`)),
+      Effect.result
+    )
+  )
+  if (decoded._tag === 'Failure') throw decoded.failure
+  const catalog = decoded.success
+  for (const slug of Object.keys(catalog)) {
     if (!SLUG.test(slug)) {
       throw new Error(`catalog.json key ${JSON.stringify(slug)} is not a kebab-case slug`)
     }
@@ -180,9 +185,8 @@ export function readCatalog(root: string = TEMPLATES_ROOT): Readonly<Record<stri
         `catalog.json lists "${slug}" but ${TEMPLATES_ROOT_REL}/${slug}/${TEMPLATE_MANIFEST_FILE} is missing`
       )
     }
-    if (!entry.description) throw new Error(`catalog.json entry "${slug}" has no description`)
   }
-  return raw
+  return catalog
 }
 
 /** Files never published to mirrors (runtime/dev residue). */
@@ -204,17 +208,11 @@ const readTree = (root: string, dir: string = root): ReadonlyArray<readonly [str
     ]
   })
 
-/** Write a file unless the tree already has one, creating its directory. */
-const writeIfAbsent = (path: string, content: string): void => {
-  if (existsSync(path)) return
-  mkdirSync(join(path, '..'), { recursive: true })
-  writeFileSync(path, content)
-}
-
 /**
  * Render the wrapper files of one template from its `template.yaml`, the facts
- * of its config and the engine's constants. A tree with no manifest keeps the
- * files it checks in.
+ * of its config and the engine's constants, through the writer `sovrium init`
+ * shares, asked for the published repository's set. A tree with no manifest
+ * keeps the files it checks in.
  */
 const writeRenderedWrappers = (
   slug: string,
@@ -232,14 +230,13 @@ const writeRenderedWrappers = (
   }
   const manifest = decoded.success
   const facts = collectTemplateFacts(slug, Object.fromEntries(readTree(sourceDir)), entry)
-  writeIfAbsent(join(destDir, 'CLAUDE.md'), renderTemplateClaudeMd(manifest, facts))
-  writeIfAbsent(join(destDir, '.env.example'), renderTemplateEnvExample(manifest, facts))
-  writeIfAbsent(join(destDir, 'README.md'), renderTemplateReadme(manifest, facts, slug))
-  writeIfAbsent(join(destDir, 'LICENSE'), TEMPLATE_LICENSE_MIT)
   // The same headless rule `init` applies when it decides on a `public/`.
-  if (facts.hasPublic && (entry === undefined || !isHeadlessEntry(entry))) {
-    writeIfAbsent(join(destDir, 'public', 'README.md'), PUBLIC_README_BODY)
-  }
+  const webFacing = entry === undefined || !isHeadlessEntry(entry)
+  writeTemplateWrappers(
+    destDir,
+    { slug, manifest, facts },
+    { demo: true, published: { webFacing } }
+  )
 }
 
 /**
@@ -273,7 +270,41 @@ export function buildPublishTree(
 }
 
 /**
- * The push remote carries `GH_TOKEN` in its URL; every message built from a
+ * The token must not be written to disk. A remote URL carrying it
+ * (`https://x-access-token:<token>@github.com/…`) is stored by `git clone` and
+ * `git remote add` in the clone's `.git/config`, which outlives a killed run.
+ * So the remote stays token-free and the credential is handed to each network
+ * git command through these leading `-c` options, which git never persists:
+ *
+ * - `credential.helper=` empties the helper list first, so a helper from the
+ *   user's own configuration (the macOS keychain, `store`) is never asked to
+ *   save the credential.
+ * - The inline helper answers `get` with the token read from `GH_TOKEN` in its
+ *   environment, so the token is not on the command line either.
+ *
+ * They go BEFORE the subcommand: `git clone -c` would write the option into
+ * the new clone's configuration.
+ */
+export const GIT_CREDENTIAL_ARGS: readonly string[] = [
+  '-c',
+  'credential.helper=',
+  '-c',
+  'credential.helper=!f() { test "$1" = get || return 0; echo username=x-access-token; echo "password=$GH_TOKEN"; }; f',
+]
+
+/** A git command that reaches GitHub: clone, ls-remote, push. */
+const networkGit = (...args: readonly string[]): readonly string[] => [
+  'git',
+  ...GIT_CREDENTIAL_ARGS,
+  ...args,
+]
+
+/** The token-free push remote of a slug's mirror repository. */
+export const remoteUrl = (slug: string): string => `https://github.com/${ORG}/${repoName(slug)}.git`
+
+/**
+ * The second line of defence: the remote no longer carries `GH_TOKEN`, but a
+ * git or gh message could still quote it, so every message built from a
  * command line or its stderr goes through this before it can reach a log.
  */
 const redactToken = (text: string): string => {
@@ -326,6 +357,62 @@ const run = (
         : Effect.succeed(result.stdout.trim())
     )
   )
+
+/**
+ * A push failure worth one more attempt: the network or GitHub's edge gave
+ * out, not the remote refusing the push. A rejection (non-fast-forward, a
+ * protected branch) or an auth error (401/403) would fail again identically,
+ * so those are reported at once.
+ */
+const TRANSIENT_PUSH_FAILURE =
+  /timed out|Could not resolve host|Connection (?:reset|refused|timed out)|RPC failed|early EOF|unexpected disconnect|remote end hung up|The requested URL returned error: 5\d\d|HTTP 5\d\d|Internal Server Error|Bad Gateway|Service Unavailable/i
+
+/** Whether a failed push reads as transient (see {@link TRANSIENT_PUSH_FAILURE}). */
+export const isTransientPushFailure = (message: string): boolean =>
+  !/returned error: 40[13]|Authentication failed|\[rejected\]|non-fast-forward|protected branch/i.test(
+    message
+  ) && TRANSIENT_PUSH_FAILURE.test(message)
+
+/**
+ * Run a `git push`, retrying it ONCE when the first attempt failed for a
+ * transient reason. A push is idempotent here (no force, a tag created
+ * locally only once), so a second attempt can only land what the first did
+ * not. The v0.47.0 run needed five blind re-runs of the whole job to get
+ * past a failure no log line explained.
+ */
+export const pushWithRetry = (
+  cmd: readonly string[],
+  cwd: string,
+  timeoutMs: number = NETWORK_TIMEOUT_MS
+): Effect.Effect<string, TemplatePublishError, CommandService> =>
+  run(cmd, timeoutMs, cwd).pipe(
+    Effect.catchIf(
+      (error) => isTransientPushFailure(error.message),
+      () =>
+        Effect.sync(() =>
+          console.log(`  retrying once after a transient push failure: ${cmd.join(' ')}`)
+        ).pipe(Effect.andThen(run(cmd, timeoutMs, cwd)))
+    )
+  )
+
+/** At most this many lines of a failed command's output reach the summary. */
+const FAILURE_DETAIL_LINES = 20
+
+/**
+ * The summary line of one failed slug, followed by the failure's own detail —
+ * git's stderr above all, which carries the rejection, auth or network reason
+ * — indented under it, redacted, and capped at {@link FAILURE_DETAIL_LINES}.
+ */
+export const failureSummary = (slug: string, message: string): string => {
+  const [head = '', ...rest] = redactToken(message).trimEnd().split('\n')
+  const detail = rest.map((line) => line.trimEnd()).filter((line) => line !== '')
+  const shown = detail.slice(0, FAILURE_DETAIL_LINES).map((line) => `      ${line}`)
+  const cut =
+    detail.length > FAILURE_DETAIL_LINES
+      ? [`      … ${detail.length - FAILURE_DETAIL_LINES} more line(s)`]
+      : []
+  return [`  ${slug}: FAILED — ${head}`, ...shown, ...cut].join('\n')
+}
 
 /**
  * Probe a command's outcome as DATA, never as a failure — every caller treats
@@ -414,18 +501,19 @@ const ensureRepo = (
     }
   })
 
-/** Clone main, replace the tree, commit + tag + push (no force, idempotent). */
-const pushTree = (
-  slug: string,
-  treeDir: string,
-  version: string
-): Effect.Effect<'pushed' | 'unchanged', TemplatePublishError, CommandService> =>
+/**
+ * Clone `remote`'s main into `cloneDir`, or, for an empty repository (the
+ * first publish), init one with `remote` as its origin. `remote` is token-free
+ * and the credential rides on {@link GIT_CREDENTIAL_ARGS}, so nothing written
+ * under `cloneDir` holds the token.
+ */
+export const prepareClone = (
+  remote: string,
+  cloneDir: string
+): Effect.Effect<void, TemplatePublishError, CommandService> =>
   Effect.gen(function* () {
-    const token = process.env['GH_TOKEN'] ?? ''
-    const remote = `https://x-access-token:${token}@github.com/${ORG}/${repoName(slug)}.git`
-    const cloneDir = join(treeDir, '..', `${slug}-clone`)
     const cloned = (yield* tryRun(
-      ['git', 'clone', '--depth', '1', remote, cloneDir],
+      networkGit('clone', '--depth', '1', remote, cloneDir),
       NETWORK_TIMEOUT_MS
     )).ok
     if (!cloned) {
@@ -434,6 +522,17 @@ const pushTree = (
       yield* run(['git', 'init', '-b', 'main'], LOCAL_OP_TIMEOUT_MS, cloneDir)
       yield* run(['git', 'remote', 'add', 'origin', remote], LOCAL_OP_TIMEOUT_MS, cloneDir)
     }
+  })
+
+/** Clone main, replace the tree, commit + tag + push (no force, idempotent). */
+const pushTree = (
+  slug: string,
+  treeDir: string,
+  version: string
+): Effect.Effect<'pushed' | 'unchanged', TemplatePublishError, CommandService> =>
+  Effect.gen(function* () {
+    const cloneDir = join(treeDir, '..', `${slug}-clone`)
+    yield* prepareClone(remoteUrl(slug), cloneDir)
     yield* run(['git', 'rm', '-rqf', '--ignore-unmatch', '.'], LOCAL_OP_TIMEOUT_MS, cloneDir)
     cpSync(treeDir, cloneDir, { recursive: true })
     yield* run(['git', 'add', '-A'], LOCAL_OP_TIMEOUT_MS, cloneDir)
@@ -457,15 +556,15 @@ const pushTree = (
       cloneDir
     )
     const tagExists = yield* tryRun(
-      ['git', 'ls-remote', '--tags', 'origin', `v${version}`],
+      networkGit('ls-remote', '--tags', 'origin', `v${version}`),
       NETWORK_TIMEOUT_MS,
       cloneDir
     )
     if (tagExists.ok && tagExists.out === '') {
       yield* run(['git', 'tag', `v${version}`], LOCAL_OP_TIMEOUT_MS, cloneDir)
-      yield* run(['git', 'push', 'origin', 'main', `v${version}`], NETWORK_TIMEOUT_MS, cloneDir)
+      yield* pushWithRetry(networkGit('push', 'origin', 'main', `v${version}`), cloneDir)
     } else {
-      yield* run(['git', 'push', 'origin', 'main'], NETWORK_TIMEOUT_MS, cloneDir)
+      yield* pushWithRetry(networkGit('push', 'origin', 'main'), cloneDir)
     }
     console.log(`  ${slug}: published ${version}`)
     return 'pushed' as const
@@ -493,11 +592,11 @@ const main: Effect.Effect<number, never, CommandService> = Effect.gen(function* 
     `Publishing ${slugs.length} template repo(s) at v${opts.version}${opts.dryRun ? ' [dry-run]' : ''}`
   )
 
-  const workRoot = opts.out ?? join(PROJECT_ROOT, '.template-publish')
-  // The default work dir is this script's own scratch and is emptied whole.
-  // A `--out` directory is the caller's: only the per-slug trees this run
-  // rebuilds are removed from it, never the directory itself.
-  if (opts.out === null) rmSync(workRoot, { recursive: true, force: true })
+  // The default work dir is a fresh directory under the system temp dir,
+  // outside the checkout, and is removed whole at the end. A `--out` directory
+  // is the caller's: only the per-slug trees this run rebuilds are removed
+  // from it, never the directory itself.
+  const workRoot = opts.out ?? mkdtempSync(join(tmpdir(), 'sovrium-template-publish-'))
   slugs.forEach((slug) => {
     rmSync(join(workRoot, slug), { recursive: true, force: true })
     rmSync(join(workRoot, `${slug}-clone`), { recursive: true, force: true })
@@ -533,7 +632,7 @@ const main: Effect.Effect<number, never, CommandService> = Effect.gen(function* 
           const squashed = Cause.squash(cause)
           const message = squashed instanceof Error ? squashed.message : String(squashed)
           failures.push(slug)
-          return `  ${slug}: FAILED — ${message.split('\n')[0]}`
+          return failureSummary(slug, message)
         })
       )
     )

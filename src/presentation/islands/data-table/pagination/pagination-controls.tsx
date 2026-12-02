@@ -7,10 +7,10 @@
 
 import { useCallback, useContext, type ReactNode } from 'react'
 import {
-  computeTablePagerButtonClasses,
   computeTablePagerClasses,
   computeTablePagerSelectClasses,
 } from '@/presentation/design/table-default-classes'
+import { tablePagerButtonParts } from '@/presentation/design/table-pager-default-classes'
 import { usePhoneViewport } from '../../hooks/use-phone-viewport'
 import { GridCaptionContext } from '../island/grid-caption'
 import { useGridString, useRowCount } from '../island/grid-strings'
@@ -166,7 +166,7 @@ function StepButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={computeTablePagerButtonClasses({ disabled })}
+      {...tablePagerButtonParts({ disabled })}
       aria-label={label}
     >
       {phone ? (
@@ -310,9 +310,9 @@ function BarLead({
 
 /**
  * A phone, or a bar as narrow as one (a grid in a side card): its steps become
- * chevrons and its session controls one menu, so it keeps one line.
+ * chevrons, its session controls one menu and it drops the page-size select.
  */
-function useCompactBar(trailing: PaginationControlsProps['trailing']) {
+function useCompactBar({ trailing, paged, pageSizeOptions }: PaginationControlsProps) {
   const phone = usePhoneViewport(true)
   const [barRef, narrow] = useNarrowBar()
   const compact = phone || narrow
@@ -320,6 +320,7 @@ function useCompactBar(trailing: PaginationControlsProps['trailing']) {
     barRef,
     compact,
     trailing: typeof trailing === 'function' ? trailing(compact) : trailing,
+    sizes: paged !== false && !compact ? (pageSizeOptions ?? []) : [],
   }
 }
 
@@ -341,15 +342,15 @@ const barLandmark = (paged: boolean) =>
  * declares no type of its own: the bar's 11px muted step IS the pager's voice,
  * so the summary never reads louder than the values it counts.
  *
- * On a phone the two halves do not fit one row once the page-size select
- * holds `100 / page`. The bar wraps rather than squeezing: each half keeps
- * its words on one line, and `ml-auto` keeps the controls at the end edge
- * when they drop to a second row. Squeezed, the summary broke as
- * "1–100 of / 150". The controls wrap too: at 375px the page-size select
- * and the four steps are wider than the bar, and the last step was clipped.
+ * A folded bar (a phone, or as narrow as one) leaves out the page-size select,
+ * so it stays one line; a wide numbered bar always draws it. Should the bar
+ * still overflow, it wraps rather than squeezing: each half keeps its words on
+ * one line, and `ml-auto` keeps the controls at the end edge on a second row.
+ * Squeezed, the summary broke as "1–100 of / 150", and at 375px the last step
+ * was clipped.
  */
 export function PaginationControls(props: PaginationControlsProps) {
-  const { table, total, pageSizeOptions, position = 'bottom', paged = true } = props
+  const { table, total, position = 'bottom', paged = true } = props
   const { pageIndex, pageSize } = table.state.pagination
   const pageCount = table.getPageCount()
 
@@ -360,7 +361,7 @@ export function PaginationControls(props: PaginationControlsProps) {
 
   const labels = usePagerLabels({ pageIndex, pageSize, pageCount, total, paged })
   const summary = props.reading === true && total === 0 ? '' : labels.summary
-  const bar = useCompactBar(props.trailing)
+  const bar = useCompactBar(props)
 
   return (
     <nav
@@ -379,10 +380,10 @@ export function PaginationControls(props: PaginationControlsProps) {
       />
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {bar.trailing}
-        {paged && pageSizeOptions && pageSizeOptions.length > 0 && (
+        {bar.sizes.length > 0 && (
           <PageSizeSelect
             pageSize={pageSize}
-            pageSizeOptions={pageSizeOptions}
+            pageSizeOptions={bar.sizes}
             onChange={onPageSizeChange}
           />
         )}

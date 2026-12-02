@@ -13,6 +13,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import type { AgentTurnBinding } from './agent-chat'
 import type { ChatToolScope } from './chat-tool-calling'
 import type { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
+import type { AgentGuard } from '@/application/ports/services/agent-guard'
 import type {
   AiService,
   ChatToolCall,
@@ -62,7 +63,7 @@ export const executeOtherTool = (
 ): Effect.Effect<
   { readonly content: string; readonly action: ChatAction; readonly denied: boolean },
   never,
-  AiService | BrowserDriver | BrowserSessionRepository
+  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository
 > => {
   const agent = call.name === 'browser_use' ? browserAgentOf(input.app, input.agentName) : undefined
   if (agent === undefined) {
@@ -72,7 +73,7 @@ export const executeOtherTool = (
     call.arguments !== null && typeof call.arguments === 'object'
       ? (call.arguments as Readonly<Record<string, unknown>>)
       : {}
-  return runBrowserUse(agent, args).pipe(
+  return runBrowserUse(agent, args, input.charged ?? {}).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => {
         logError('[ai-chat] browser_use stopped on a defect', cause, { agent: agent.name })

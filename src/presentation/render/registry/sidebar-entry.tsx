@@ -204,8 +204,7 @@ export const sourcePayload = (
 function buildIslandProps(
   item: SidebarNavItem,
   i18n: SidebarI18n,
-  state: DisclosureState,
-  trackNavigation: boolean
+  state: DisclosureState
 ): Record<string, unknown> {
   const { source } = item
   return {
@@ -226,7 +225,7 @@ function buildIslandProps(
     collapseLabel: state.collapseLabel,
     expanded: state.expanded,
     sectionCurrent: state.sectionCurrent,
-    track: trackNavigation,
+    track: true,
     // Named `subItems`, never `children`: island props are spread onto the
     // component, and a `children` key would be read by React as the element's
     // own children and render the sub-entries as raw objects.
@@ -358,14 +357,11 @@ export function renderDisclosureEntry(
   i18n: SidebarI18n,
   listId: string,
   /**
-   * The two things a disclosure needs from the sidebar around it, passed as one
-   * bag so the signature stays inside the four-parameter cap the linter holds
-   * every renderer to.
+   * What a disclosure needs from the sidebar around it, passed as a bag so the
+   * signature stays inside the four-parameter cap the linter holds every
+   * renderer to.
    */
-  {
-    trackNavigation,
-    rail,
-  }: { readonly trackNavigation: boolean; readonly rail?: SidebarRailBreakpoint }
+  { rail }: { readonly rail?: SidebarRailBreakpoint }
 ): ReactElement {
   const sectionCurrent = (item as Record<string, unknown>)[CURRENT_SECTION_KEY] === true
   const label = resolveChildTranslation(item.label, i18n.currentLang, i18n.languages)
@@ -390,7 +386,7 @@ export function renderDisclosureEntry(
       <span
         className="contents"
         data-island="sidebar-disclosure"
-        data-island-props={JSON.stringify(buildIslandProps(item, i18n, state, trackNavigation))}
+        data-island-props={JSON.stringify(buildIslandProps(item, i18n, state))}
       >
         {isToggle ? renderToggleRow(item, state) : renderChevronToggle(state)}
         {state.expanded && renderOpenList(item, i18n, listId, rail)}

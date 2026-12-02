@@ -154,22 +154,3 @@ export const chargeRun = (agent: Agent): void => {
   }
   checkActionRateLimit(agent.name, resolveAgentLimits(agent.limits).maxActionsPerMinute)
 }
-
-/**
- * The daily-token-budget refusal.
- *
- * Shared because `approval-routes.ts` and `schedule-routes.ts` both reach it,
- * from the execute path and the schedule path, and had grown two byte-identical
- * copies of the message. It lives beside the other execution-gate refusals
- * rather than in `agent-limits.ts`: the budget PREDICATE is a limits concern,
- * the HTTP answer to it is a gate concern — the same split `agentNotFound`
- * already makes in `agent-lookup.ts`.
- */
-export const tokenBudgetExhausted = (c: Context, agentName: string): Response =>
-  c.json(
-    errorBody({
-      error: `Daily token budget exhausted for agent '${agentName}'.`,
-      code: ApiErrorCode.RATE_LIMITED,
-    }),
-    429
-  )

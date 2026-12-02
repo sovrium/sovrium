@@ -7,6 +7,7 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { deletePendingPhoneCodes } from './account-purge-phone-codes'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
@@ -121,8 +122,9 @@ async function shedInviterFromInvitations(
 }
 
 /**
- * Run {@link verificationRowsOf} inside the erasure's transaction, then shed her
- * from the invitations she sent ({@link shedInviterFromInvitations}).
+ * Run {@link verificationRowsOf} inside the erasure's transaction, delete the
+ * codes texted to her number, then shed her from the invitations she sent
+ * ({@link shedInviterFromInvitations}).
  */
 export async function deleteVerificationRows(
   { tx, dialect }: TransactionOn,
@@ -132,5 +134,7 @@ export async function deleteVerificationRows(
   for (const statement of verificationRowsOf(dialect, userId, email)) {
     await executeRawOn(dialect.kind, tx, statement)
   }
+  // The codes texted to her confirmed number, kept apart under its keyed hash.
+  await deletePendingPhoneCodes({ tx, dialect }, userId)
   await shedInviterFromInvitations({ tx, dialect }, userId)
 }

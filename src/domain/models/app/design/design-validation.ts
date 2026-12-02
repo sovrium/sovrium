@@ -31,7 +31,9 @@
  * below are the narrowest projection each rule actually reads.
  */
 
+import { REM_BASE_PX } from './adapters/adapter-units'
 import { validateCodeTokenColors } from './code-token-validation'
+import { DENSITY_FLOORS } from './density'
 
 /** The projection of an app config these rules read. Deliberately not `App`. */
 interface DesignValidationInput {
@@ -55,7 +57,13 @@ interface DesignValidationInput {
       >
     >
     readonly ramps?: Readonly<Record<string, Readonly<Record<string, string>> | undefined>>
-    readonly density?: { readonly byZone?: Readonly<Record<string, string>> }
+    readonly density?: {
+      readonly byZone?: Readonly<Record<string, string>>
+      readonly controls?: string
+      readonly steps?: Readonly<
+        Record<string, { readonly controlH: string; readonly buttonH: string } | undefined>
+      >
+    }
     readonly typeScale?: {
       readonly families?: Readonly<Record<string, unknown>>
       readonly steps?: Readonly<Record<string, { readonly font?: string } | undefined>>
@@ -222,6 +230,44 @@ const validateDensityZoneReferences = (app: DesignValidationInput): string | tru
 }
 
 /**
+ * Rule 2b — under `density.controls: scaled`, no step sizes a control below
+ * its floor: `controlH` at 24px (`DENSITY_FLOORS.controlH`, WCAG 2.2 § 2.5.8's
+ * AA minimum), `buttonH` at 28px, because the extra-small button and the small
+ * icon button measure six sevenths of it and 28px keeps them at 24px.
+ *
+ * Only under `scaled`: under `fixed` the two heights reach no control, so the
+ * floor has nothing to guard, and configs that decode today keep decoding. A
+ * `rem` value is read at 16px to the rem.
+ *
+ * Exported because the stylesheet's control block clamps each unit at the same
+ * two values: one source, so the refusal and the clamp never disagree.
+ */
+export const SCALED_CONTROL_FLOORS_PX = { controlH: DENSITY_FLOORS.controlH, buttonH: 28 } as const
+
+/** A density dimension in px (`DIMENSION_PATTERN` guarantees a px or rem number). */
+const dimensionPx = (value: string): number =>
+  value.endsWith('rem') ? Number.parseFloat(value) * REM_BASE_PX : Number.parseFloat(value)
+
+const validateScaledControlFloor = (app: DesignValidationInput): string | true => {
+  const density = app.design?.density
+  if (density?.controls !== 'scaled' || density.steps === undefined) return true
+  const offender = Object.entries(density.steps)
+    .flatMap(([step, values]) =>
+      values === undefined
+        ? []
+        : (['controlH', 'buttonH'] as const).map((member) => ({
+            step,
+            member,
+            value: values[member],
+          }))
+    )
+    .find(({ member, value }) => dimensionPx(value) < SCALED_CONTROL_FLOORS_PX[member])
+  if (offender === undefined) return true
+  const floor = SCALED_CONTROL_FLOORS_PX[offender.member]
+  return `\`design.density.steps.${offender.step}.${offender.member}\` is ${offender.value}, below the ${floor}px floor of \`${offender.member}\` that applies when \`design.density.controls\` is \`scaled\`: under it, that value sizes real controls. Raise it to ${floor}px or more, or keep the controls \`fixed\`.`
+}
+
+/**
  * Rule 3 — every `design.typeScale.steps.*.font` names a declared font FACE.
  *
  * A step reading `font: 'titel'` is not a cosmetic mistake: the CSS generator
@@ -357,7 +403,7 @@ const validateZoneRules = (app: DesignValidationInput): string | true => {
 }
 
 /**
- * Run all six `design` cross-key rules, first failure wins.
+ * Run all seven `design` cross-key rules, first failure wins.
  *
  * Ordered deliberately: the colour rules first, because a role that names
  * nothing is a more immediate problem than the value it points at, and
@@ -395,5 +441,10 @@ export const validateAllDesignReferences = (app: DesignValidationInput): string 
   // map, so a zone map with
   // duplicate patterns has to be reported before an
   // "unknown zone" message that would send the author to the wrong line.
-  return validateDensityZoneReferences(app)
+  const densityZones = validateDensityZoneReferences(app)
+  if (densityZones !== true) return densityZones
+
+  // The control floor after the zone check: a ladder whose zone map names
+  // nothing has a more immediate problem than one of its numbers.
+  return validateScaledControlFloor(app)
 }

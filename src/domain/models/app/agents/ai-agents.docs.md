@@ -2,14 +2,12 @@
 
 > An autonomous actor that operates as a virtual user: bound to a role, working from an explicit allowlist, and auditable like a person.
 
-An agent binds to an auth role, works from an explicit allowlist of tables and actions, and can be gated by human approval, run on a schedule, and bounded by resource limits. Agents live in the top-level `agents` array.
-
-They need two things: authentication configured, because an agent is stored as a user, and a provider configured, because an agent needs a model.
+An agent is a virtual user with a role, a prompt and an allowlist of tables and actions. It needs authentication and an AI provider configured.
 
 ```yaml
 agents:
   - name: support-agent
-    role: support
+    role: support # give each agent its own role
     systemPrompt: You are a courteous support assistant. Resolve tickets accurately.
     tools:
       tables: [tickets, customers]
@@ -24,26 +22,52 @@ agents:
 
 ## An agent is a user
 
-Each one is materialised at runtime as a user row of type `agent`, with a synthetic address. That is not bookkeeping. It is the whole security design.
+Sovrium stores each agent as a user of type `agent`. It has exactly the table and field permissions of its role, and its actions appear in the activity log under its name.
 
-- The agent **inherits every table and field permission of its role**, exactly as a human would. There is no separate AI permission system to keep in sync, and no way for an agent to exceed a role you have already reasoned about.
-- Agents **cannot authenticate**. No sign-in endpoint accepts them: not a password, not a magic link, not a code. The identity exists to be authorised, never to be logged into.
-- Agent actions appear in the activity log as an agent actor, so an audit reads uniformly across humans and machines.
-- Agent users are excluded from the user list unless it is asked for them explicitly.
+Give each agent a role of its own. Reusing `member` hands the agent every right you later grant members.
 
-The rows are managed for you: created on first startup, updated when the role changes, soft-deleted when the agent leaves the configuration.
+:::details What an agent user can and cannot do
 
-### Give an agent its own role
+- No sign-in endpoint accepts an agent: no password, magic link or code.
+- Agent users are left out of the user list unless you ask for them.
+- The user row is created on first start, updated when the role changes and soft-deleted when the agent leaves the config.
 
-Reusing `member` means every capability you later grant members, you have also silently granted the agent. A dedicated role keeps the blast radius reviewable, and makes the permission diff meaningful when it changes.
+:::
 
-## Identity properties
+## Identity
+
+`systemPrompt` says who the agent is. Each entry of `instructions` is one rule, which models follow more reliably than a paragraph.
+
+```yaml
+agents:
+  - name: data-analyst
+    role: analyst
+    systemPrompt: You are an expert data analyst. Be precise and cite the records you used.
+    instructions:
+      - Never expose customer personal data in summaries.
+      - Prefer aggregates over row-level dumps.
+    temperature: 0.2 # this agent only; the model is always AI_MODEL
+    tools:
+      tables: [orders, customers]
+      actions: [record.read, record.list] # list returns a filtered set; read takes one id
+    schedule:
+      cron: '0 7 * * *'
+      timezone: UTC
+      taskPrompt: Produce the daily orders summary.
+```
+
+This agent reads two tables, writes nothing and wakes once a day.
+
+:::details When an agent definition is refused or does not answer
+
+- `name` must be kebab-case. `system` is reserved for the built-in agent.
+- `role` must be a declared role.
+- An agent naming `model` is refused at load. Every agent uses the operator's `AI_MODEL`.
+- `enabled: false` skips scheduled runs. The chat and the execute route answer `403` with `Agent '<name>' is disabled and cannot execute actions.`, and an automation's agent step fails with `agent_disabled`.
+
+:::
 
 <!-- sovrium:options AgentDefinitionSchema -->
-
-`name` is a kebab-case identifier, and `system` is reserved for the built-in agent described below; `role` must exist in the declared roles; `systemPrompt` is required. `model`, `temperature` and `maxTokens` override the provider defaults for this agent alone. A disabled agent skips its scheduled runs and cannot execute.
-
-The prompt and the instructions divide cleanly in practice: the prompt says who the agent **is**, and each instruction is one rule you would otherwise bury in a paragraph. Rules stated as separate numbered lines are followed more reliably, and they diff better in review.
 
 ## The blocks that compose onto it
 
@@ -59,9 +83,9 @@ The prompt and the instructions divide cleanly in practice: the prompt says who 
 | `mcp`         | External tools it may invoke                      |
 | `skills`      | Skill directories it may use                      |
 
-### Declare an agent's skills
+## Skills
 
-A skill is a directory holding a `SKILL.md` in the Agent Skills format: a `---` frontmatter block that declares a `name` (lowercase kebab-case) and a `description`, then a Markdown body, with any reference files beside it. `skills` lists the directories an agent may use:
+A skill is a directory holding a `SKILL.md` in the Agent Skills format: a frontmatter with a kebab-case `name` and a `description`, then a Markdown body. `skills` lists the directories an agent may use, relative to the config file.
 
 ```yaml
 agents:
@@ -73,79 +97,81 @@ agents:
       - skills/refund-policy
 ```
 
-Each path is relative to the directory that holds the config file, or to the working directory when the config is passed inline. It is written with `/`, never starts with `/`, and has no `..` segment, so a skill always lives inside the project; a directory that a symbolic link leads out of the project is refused too.
+The agent sees each skill's name and description. When a task needs one, it reads the body with its `load_skill` tool, then any file the body points to.
 
-The skills are checked when the server starts. A listed directory with no `SKILL.md`, a frontmatter without a `name` or a `description`, a `SKILL.md` over 128 KB, or two skills of one agent declaring the same name stops the boot, and the message names each file to fix. `sovrium validate` runs the same check against the directory holding the config file, so it refuses such a config before you deploy it, in the same words.
+:::details When a skill is refused
 
-### How an agent uses its skills
+- A path starting with `/`, holding `..`, or leading out of the project through a symbolic link.
+- A directory with no `SKILL.md`, a frontmatter without `name` or `description`, a `SKILL.md` over 128 KB, or two skills of one agent with the same name. These stop the boot, naming each file; `sovrium validate` reports them too.
+- At run time, `load_skill` refuses a skill the agent does not list, a path outside the skill's directory, a missing file or one over 256 KB. The agent reads the refusal and still answers.
 
-A skill costs the agent almost nothing until it needs it. From its first request, the agent's system prompt lists each of its skills by name and description, and nothing more. When a task calls for one, the agent calls its built-in `load_skill` tool with the skill's name and reads the body of the `SKILL.md`, followed by the paths of the files beside it. When the body points to one of those files, the agent calls `load_skill` again with the skill's name and the file's `path`, and reads that file.
-
-`load_skill` is offered only to an agent that lists skills, however the agent is reached. It only reads, so it never waits for an approval. An agent can load only the skills its own `skills` lists: a skill another agent lists, a path that leaves the skill's directory, a missing file, or a file over 256 KB is refused. The refusal is handed to the agent as the tool's result, so it can say so and still answer.
+:::
 
 ## How an agent is reached
 
-From a chat component, over the API at `POST /api/agents/{name}/chat`, on its own schedule, and from an automation's agent action.
+From an `ai-chat` component, from `POST /api/agents/{name}/chat`, on its schedule, from an automation's agent action, or as a widget on another website. Every caller, and every route that reads an agent back, must pass the agent's `permissions`. Its own schedule is not a caller.
 
-In a streamed chat, an agent can also ask the person it is talking to a short question and wait for the answer (a choice, a date, a yes or no) with its built-in `ask_user` tool (see [AI Chat](/en/docs/ai-chat#when-the-agent-asks-a-question)). It is offered only where someone can answer: never on a schedule or in an automation.
+## An agent never shows you more than you may read
 
-Every one of those except the schedule is a **caller**, and every caller passes the agent's trigger grant first, as does every endpoint that reads an agent back, since its definition includes the prompts and the allowlist. The agent's own cron is deliberately outside that grant: a timer is not a caller.
+The agent's role is a ceiling. When a signed-in person chats with an agent, its tools read only the rows and fields both the agent and she may read. Its record actions run as her. An admin-role agent is therefore safe to open to members.
 
-Because each agent is a distinct virtual user with its own role and allowlist, several can coexist at different privilege levels (a read-only analyst beside a write-capable triage agent) without either inheriting the other's reach.
+:::details How the agent's reach is narrowed for each caller
 
-### An agent never shows you more than you may read
+- Rows must pass both row-level read rules. Trashed rows are never read.
+- Only fields both may read are offered. Filtering or sorting on another field is refused, with the same message whatever the value.
+- The model's prompt names only the tables and fields she may read, and actions only on tables she may use them on.
+- A record action runs only where the records API lets her act, as her: her row and field rules apply, and the record names her as author. A call held for approval still runs as her.
+- An `auth` action needs a caller with admin rights. A refused action is reported to the model.
+- A visitor signed in to nothing, on an agent whose `permissions` admit `all`, reads only tables with `read: all`, live rows her row rules admit, and takes no record or `auth` action.
+- A schedule or automation run has no caller and uses the agent's own reach.
+- Conversations belong to their account and are deleted with it. `GET /api/admin/agents/<name>/conversations` names each person as `userId` and `userName`, never the email, and accepts `?userId=`, a date window and `?q=`.
 
-The agent's role is a ceiling, not a grant to whoever talks to it. When a signed-in person chats with a declared agent, the agent's record tools, which look records up and count them, read the **intersection** of the agent's reach and hers:
+:::
 
-- **Rows** must pass both the agent's and her row-level read rules, and a row in the trash is never read.
-- **Fields** are the ones both may read. The tools advertise only those columns; asking to see another one leaves it out of the answer.
-- **Filtering or sorting** on a field outside that set is refused, and the refusal reads the same whatever value was asked for, so a filter cannot reveal what a field she may not read contains.
+## An agent on another website
 
-The agent's prompt is narrowed the same way. It describes to the model one line per table, with that table's fields: when a person is chatting, those are only the tables its tools read for her and only the fields both may read, so a table she may not read, a table whose records list admits her no row, and a field she may not read are named nowhere in what the model is sent. A run with no caller, such as a schedule or an automation, has no one to narrow it to, and keeps the agent's own description. The actions it is offered are described the same way: each names only the allowlisted tables she may use it on herself.
-
-An admin-role agent is therefore safe to open to members: each member gets the answer her own permissions allow, and only a caller whose own access covers the agent's gets its full reach.
-
-The same holds for the actions an agent takes in a chat. A record action runs only where the records API would let the person chatting perform it herself on that table, and it then runs **as her**: its reads return only the rows and fields she may read, its writes meet her row-level rules and field write rules, and the records it writes name her as their author. An `auth` action needs a caller with admin rights. An action she may not take is refused before it runs, and the model is told why. A call held for approval keeps the person it was made for: once approved, it still runs as her.
-
-A visitor signed in to nothing, using an agent whose trigger grant is `all`, is narrowed the same way to what the records API serves a signed-out visitor: only the tables whose `read` is `all`, only the fields she may read there, and only live rows. The agent takes no record or `auth` action for her. An admin-role agent open to everyone therefore answers staff with its full reach and a visitor with the public part of it. The agent's own schedule has no caller, so a scheduled run reads with the agent's declared reach.
-
-Every conversation belongs to the account that held it, and is deleted with that account. The admin list of an agent's conversations, `GET /api/admin/agents/<name>/conversations`, names that person on each row as `userId` and `userName` (the display name, never the email), and `?userId=` narrows the list to the conversations one person held, together with the date window and `?q=`.
-
-## The built-in System Agent
-
-Every app has one agent it never declares: `system`. It exists as soon as a provider is configured, even in an app that declares no agents, no AI fields and no AI actions, so an operator who sets `AI_PROVIDER` gets an assistant with nothing else to write.
-
-- **It knows the app.** Its prompt is built from the app itself (its name, its description and the tables it declares), so there is nothing to author and nothing to keep in step.
-- **It only reads.** Its tools look up and count records; it cannot create, change or delete anything, and it never reads or edits the configuration. A reply asking for a change is answered without making one.
-- **It reads as you.** Each turn is scoped to the signed-in person's own table and field permissions, so it never shows a caller a row or a column they could not open themselves.
-- **It is reached like any agent**, through `POST /api/agents/system/chat` or a chat component whose `agent` is `system`, and the operator console's Welcome page talks to it by default. Its conversations are the ones no declared agent claimed.
-
-Because the name belongs to this agent, an `agents` entry called `system` fails validation. To give an assistant write access, its own prompt or a narrower allowlist, declare an agent of your own.
-
-## A worked example
+Declare `embed` on an agent and list the allowed sites in `SOVRIUM_AGENT_EMBED_ORIGINS` (see **Env Vars: AI**).
 
 ```yaml
 agents:
-  - name: data-analyst
-    role: analyst
-    systemPrompt: You are an expert data analyst. Be precise and cite the records you used.
-    instructions:
-      - Never expose customer personal data in summaries.
-      - Prefer aggregates over row-level dumps.
+  - name: bakery-help
+    role: member
+    systemPrompt: You answer visitors of the bakery about its opening hours and its bread.
     tools:
-      tables: [orders, customers]
+      tables: [opening_hours]
       actions: [record.read, record.list]
-    approval:
-      mode: none
-    limits:
-      maxActionsPerMinute: 20
-      maxTokensPerDay: 150000
-    schedule:
-      cron: '0 7 * * *'
-      timezone: UTC
-      taskPrompt: Produce the daily orders summary.
+    embed:
+      enabled: true
+      title: Ask the bakery
+      greeting: Hello! Ask me about our opening hours.
 ```
 
-Read it as a security statement rather than a feature list: this agent reads two tables and nothing else, writes nothing, needs no approval because it cannot cause harm, and wakes once a day.
+The other site adds one script, which draws a button that opens the widget:
 
-It carries both read actions deliberately. Reading one record by id is not enough to summarise a day of orders; listing is the action that returns a filtered set.
+```html
+<script
+  src="https://<your app>/agents/embed.js"
+  data-sovrium-agent="bakery-help"
+></script>
+```
+
+Whoever writes in the widget is anonymous, even when signed in to your app. **Anything in the agent's prompt, instructions and knowledge can be read by any visitor**: put nothing there you would not publish. Tell visitors on your site that what they type goes to your AI provider.
+
+:::details When an embedded agent is refused or answers `404`
+
+- Its `tools.actions` may only read: `record.read`, `record.list`, `manual.search` and `manual.read`.
+- Each table in `tools.tables` needs `permissions.read: all`. The tools read as an anonymous visitor.
+- It may hold no `tools.browser`, `mcp` or `skills`.
+- Until both `embed` and `SOVRIUM_AGENT_EMBED_ORIGINS` are set, no site may frame it. `SOVRIUM_FRAME_ANCESTORS` does not apply.
+- No `embed`, `enabled: false`, or no AI provider: the page and its turns answer `404`.
+- A turn sent from another page than the widget's answers `404`; a body that is not JSON, `415`.
+- Each turn counts against `AI_ANON_RATE_LIMIT` per `AI_ANON_RATE_WINDOW` for the visitor's address, and against the agent's `maxTokensPerDay`. Past either, it is refused. Set `maxTokens` low on a small budget.
+- The widget sends at most 20 earlier turns, trimmed to 20,000 characters. Nothing naming a visitor is stored; `GET /api/agents/{name}/usage` shows what the agent spent.
+
+:::
+
+## The built-in System Agent
+
+Every app with an AI provider has an agent named `system`, declared nowhere. It knows the app's name, description and tables. It only reads, as the signed-in person, and never changes records or config.
+
+Reach it at `POST /api/agents/system/chat`, or with an `ai-chat` whose `agent` is `system`. The operator console's Welcome page uses it. To give an assistant write access, declare your own agent.

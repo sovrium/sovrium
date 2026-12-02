@@ -31,14 +31,20 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
+import {
+  followCascades,
+  type RecordSet,
+} from '@/infrastructure/database/record-cascade-closure-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { holdsRowNaming, withWholeTables } from './account-purge-keyless-tables'
+import { asRunIndexNames } from './account-purge-run-index'
 import { idsListing } from './account-purge-user-lists'
 import { nowEpochMsSqlLiteralOn } from './sql/dialect-ddl'
 import { getExistingColumnNames } from './sql/dialect-introspection'
 import type { Dialect, TransactionOn } from './drizzle/layer'
 
 /** Record ids per table: the records an erasure deletes or empties a field of. */
-export type ErasedRecords = ReadonlyMap<string, ReadonlySet<string>>
+export type ErasedRecords = RecordSet
 
 /** A table that deletes its rows with another table's: the child and its link column. */
 export interface CascadingChild {
@@ -69,19 +75,23 @@ const MAX_CASCADE_DEPTH = 8
  * `each` over `items`, one at a time: statements share the erasure's one
  * transaction, which runs them in turn.
  */
-const inTurn = <T, R>(items: readonly T[], each: (item: T) => Promise<R>): Promise<readonly R[]> =>
+export const inTurn = <T, R>(
+  items: readonly T[],
+  each: (item: T) => Promise<R>
+): Promise<readonly R[]> =>
   items.reduce<Promise<readonly R[]>>(
     async (previous, item) => [...(await previous), await each(item)],
     Promise.resolve([])
   )
 
-const chunksOf = <T>(items: readonly T[]): readonly (readonly T[])[] =>
+/** `items` in slices of at most {@link CHUNK}, one statement each. */
+export const chunksOf = <T>(items: readonly T[]): readonly (readonly T[])[] =>
   Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, index) =>
     items.slice(index * CHUNK, (index + 1) * CHUNK)
   )
 
 /** `IN (…)` over bound values. */
-const inList = (values: readonly string[]): Readonly<SQL> =>
+export const inList = (values: readonly string[]): Readonly<SQL> =>
   sql.join(
     values.map((value) => sql`${value}`),
     sql`, `
@@ -137,33 +147,28 @@ const idsNaming = async (
 
 /**
  * The rows the config deletes with `removed` — the children linked to them
- * with `onDelete: 'cascade'` — followed down the cascade.
+ * with `onDelete: 'cascade'` — followed down the cascade, each record once.
  */
-const withCascades = async (input: {
+const withCascades = (input: {
   readonly on: TransactionOn
   readonly tables: readonly ErasureReachTable[]
   readonly removed: ErasedRecords
-  readonly depth: number
 }): Promise<ErasedRecords> => {
-  const { on, tables, removed, depth } = input
-  if (depth >= MAX_CASCADE_DEPTH || removed.size === 0) return new Map()
-  const links = [...removed].flatMap(([table, ids]) =>
-    (tables.find((candidate) => candidate.name === table)?.cascadedBy ?? []).map((child) => ({
-      child,
-      ids: [...ids],
-    }))
-  )
-  const children = await inTurn(links, async ({ child, ids }) => {
-    const columns = await existingColumns(on, child.table, [child.column])
-    const found = columns.length === 0 ? [] : await idsWhere(on, child.table, child.column, ids)
-    return [child.table, found] as const
+  const { on, tables, removed } = input
+  return followCascades({
+    start: removed,
+    maxDepth: MAX_CASCADE_DEPTH,
+    childrenOf: (table, ids) =>
+      inTurn(
+        [...(tables.find((candidate) => candidate.name === table)?.cascadedBy ?? [])],
+        async (child) => {
+          const columns = await existingColumns(on, child.table, [child.column])
+          const found =
+            columns.length === 0 ? [] : await idsWhere(on, child.table, child.column, ids)
+          return [child.table, found] as const
+        }
+      ),
   })
-  const next = children.reduce<ErasedRecords>(
-    (acc, [table, ids]) => withIds(acc, table, ids),
-    new Map()
-  )
-  const deeper = await withCascades({ on, tables, removed: next, depth: depth + 1 })
-  return [...deeper].reduce((acc, [table, ids]) => withIds(acc, table, [...ids]), next)
 }
 
 /**
@@ -180,8 +185,14 @@ export const collectErasedRecords = async (
     .map((table) => ({ ...table, name: sanitizeTableName(table.name) }))
     .filter((table) => table.name.length > 0)
   const named = await inTurn(sanitized, async (table) => {
-    const columns = [...new Set([...table.createdByColumns, ...table.namingColumns])]
+    const columns = [...new Set(['id', ...table.createdByColumns, ...table.namingColumns])]
     const present = new Set(await existingColumns(on, table.name, columns))
+    // No `id`: keyed by several fields. See `account-purge-keyless-tables.ts`.
+    if (!present.has('id')) {
+      const reading = { naming: [...present], lists: await listColumnsOf(on, table) }
+      const whole = await holdsRowNaming(on, table.name, reading, userId)
+      return { table: table.name, own: [], naming: [], whole }
+    }
     const own = await idsNaming(
       on,
       table.name,
@@ -198,15 +209,18 @@ export const collectErasedRecords = async (
     return { table: table.name, own, naming: [...naming, ...listed] }
   })
   const own = named.reduce<ErasedRecords>((acc, row) => withIds(acc, row.table, row.own), new Map())
-  const cascaded = await withCascades({ on, tables, removed: own, depth: 0 })
+  const cascaded = await withCascades({ on, tables, removed: own })
   const all = named.reduce<ErasedRecords>(
     (acc, row) => withIds(acc, row.table, row.naming),
     [...cascaded].reduce((acc, [table, ids]) => withIds(acc, table, [...ids]), own)
   )
-  return all
+  return withWholeTables(
+    all,
+    named.flatMap((row) => ('whole' in row && row.whole ? [row.table] : []))
+  )
 }
 
-/** The runs whose refs name one of `records`, or a whole table of them. */
+/** The runs whose refs name one of `records`, keyed as the run index names a table. */
 const runsReading = async (
   { tx, dialect }: TransactionOn,
   records: ErasedRecords
@@ -237,18 +251,23 @@ const forRuns = (
 const ERASED_WAIT_ERROR = 'Cancelled: the values this run waited with were erased with an account.'
 
 /**
- * The five statements that scrub a set of runs, given its `IN (…)` list. The
+ * The seven statements that scrub a set of runs, given its `IN (…)` list. The
  * first empties every run's resume cursor — a loop item's value lives there,
- * and a resumed run that crashed keeps its cursor after it ended. The last
- * cancels those still parked on a long wait, so the step after the wait never
- * acts for an erased person; they hold no values to resume with anyway.
+ * and a resumed run that crashed keeps its cursor after it ended. The last two
+ * close those still waiting, on a long wait or on an approval, so the step
+ * after the wait never acts for an erased person; they hold no values to
+ * resume with anyway. A request such a run waited on no longer awaits an
+ * answer: it is closed `rejected`, as a cancelled run's request is, so an
+ * answer in the app or from the email is answered `409` and resumes nothing.
+ * The run's cancel stays LAST: the request's statement finds its run by the
+ * `waiting-approval` status the cancel replaces.
  */
 const scrubStatementsOn = (
   dialect: Dialect
 ): readonly ((ids: Readonly<SQL>) => Readonly<SQL>)[] => [
   (ids) =>
     // sql-literal: keyword -- the dialect's own clock expression, no caller value
-    sql`UPDATE ${dialect.sql.systemTableRef('automation_runs')} SET trigger_data = NULL, error = NULL, resume_cursor = NULL, files_ledger = NULL, values_erased_at = COALESCE(values_erased_at, ${sql.raw(nowEpochMsSqlLiteralOn(dialect.kind))}) WHERE id IN (${ids})`,
+    sql`UPDATE ${dialect.sql.systemTableRef('automation_runs')} SET trigger_data = NULL, error = NULL, resume_cursor = NULL, files_ledger = NULL, handed_values = NULL, write_mark = NULL, values_erased_at = COALESCE(values_erased_at, ${sql.raw(nowEpochMsSqlLiteralOn(dialect.kind))}) WHERE id IN (${ids})`,
   (ids) =>
     sql`UPDATE ${dialect.sql.systemTableRef('automation_run_steps')} SET input = NULL, output = NULL, error = NULL, logs = NULL, reads = NULL, nested = NULL WHERE run_id IN (${ids})`,
   (ids) =>
@@ -256,7 +275,13 @@ const scrubStatementsOn = (
   (ids) =>
     sql`DELETE FROM ${dialect.sql.systemTableRef('_admin_search_index')} WHERE type = 'run' AND entity_id IN (${ids})`,
   (ids) =>
-    sql`UPDATE ${dialect.sql.systemTableRef('automation_runs')} SET status = ${'cancelled'}, error = ${ERASED_WAIT_ERROR}, resume_at = NULL, resume_cursor = NULL WHERE id IN (${ids}) AND status = ${'waiting-delay'}`,
+    // The record values a run kept to undo its writes: they go with the erased account.
+    sql`DELETE FROM ${dialect.sql.systemTableRef('automation_run_writes')} WHERE run_id IN (${ids})`,
+  (ids) =>
+    // sql-literal: keyword -- the dialect's own clock expression, no caller value
+    sql`UPDATE ${dialect.sql.systemTableRef('automation_approval_requests')} SET status = ${'rejected'}, next_reminder_at = NULL, responded_at = ${sql.raw(nowEpochMsSqlLiteralOn(dialect.kind))} WHERE status = ${'pending'} AND run_id IN (SELECT id FROM ${dialect.sql.systemTableRef('automation_runs')} WHERE id IN (${ids}) AND status = ${'waiting-approval'})`,
+  (ids) =>
+    sql`UPDATE ${dialect.sql.systemTableRef('automation_runs')} SET status = ${'cancelled'}, error = ${ERASED_WAIT_ERROR}, resume_at = NULL, resume_cursor = NULL WHERE id IN (${ids}) AND status IN (${'waiting-delay'}, ${'waiting-approval'})`,
 ]
 
 /**
@@ -276,13 +301,51 @@ export const scrubRuns = async (
 }
 
 /**
- * Scrub every run that read one of `records` (see the module header). Returns
- * how many runs were scrubbed.
+ * Delete every journal entry (`automation_run_writes`) naming one of
+ * `records`, whatever run holds it and whatever its status: an erased record
+ * is never brought back by an undo, and the values the journal kept of it go.
+ * The journal names a table as the app does, the records by their database
+ * name, so each journalled name is matched through the same sanitising.
+ */
+const forgetJournalNaming = async (
+  { tx, dialect }: TransactionOn,
+  records: ErasedRecords
+): Promise<void> => {
+  if (records.size === 0) return
+  const writes = dialect.sql.systemTableRef('automation_run_writes')
+  const journalled = await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`SELECT DISTINCT table_name FROM ${writes}`
+  )
+  const targets = journalled
+    .map((row) => String(row['table_name']))
+    .flatMap((name) => {
+      const ids = records.get(sanitizeTableName(name))
+      return ids === undefined ? [] : chunksOf([...ids]).map((chunk) => ({ name, chunk }))
+    })
+  await inTurn(targets, ({ name, chunk }) =>
+    executeRawOn(
+      dialect.kind,
+      tx,
+      sql`DELETE FROM ${writes} WHERE table_name = ${name} AND record_id IN (${inList(chunk)})`
+    )
+  )
+}
+
+/**
+ * Scrub every run that read one of `records` (see the module header), and
+ * delete every journal entry naming one of them. Returns how many runs were
+ * scrubbed.
  */
 export const scrubRunsReading = async (
   { tx, dialect }: TransactionOn,
   records: ErasedRecords
-): Promise<number> => scrubRuns({ tx, dialect }, await runsReading({ tx, dialect }, records))
+): Promise<number> => {
+  await forgetJournalNaming({ tx, dialect }, records)
+  const indexed = await asRunIndexNames({ tx, dialect }, records)
+  return scrubRuns({ tx, dialect }, await runsReading({ tx, dialect }, indexed))
+}
 
 /** A table field as the reach reads it: its name and type, and a relationship's link. */
 interface ReachField {

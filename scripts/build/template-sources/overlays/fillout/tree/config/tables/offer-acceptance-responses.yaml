@@ -1,0 +1,117 @@
+# One record per answer to an offer, given through
+# config/forms/offer-acceptance.yaml. The link carries the candidate
+# (`?candidate=<id>`); an automation then moves the candidate to Hired or
+# Declined (config/automations/record-offer-answer.yaml).
+id: 3
+name: offer_acceptance_responses
+label: Offer answer
+labelPlural: Offer answers
+fields:
+  - id: 1
+    name: candidate
+    label: Candidate
+    type: relationship
+    relatedTable: candidates
+    relationType: many-to-one
+    displayField: full_name
+  - id: 2
+    name: decision
+    label: Decision
+    type: single-select
+    required: true
+    options:
+      - Accept
+      - Decline
+  # Asked only of someone who accepts.
+  - id: 3
+    name: start_date
+    label: Start date
+    type: date
+  - id: 4
+    name: uniform_size
+    label: Uniform size
+    type: single-select
+    options:
+      - XS
+      - S
+      - M
+      - L
+      - XL
+  # Asked only of someone who declines.
+  - id: 5
+    name: decline_reason
+    label: Reason
+    type: long-text
+  - id: 6
+    name: signed_name
+    label: Signed name
+    type: single-line-text
+    required: true
+  - id: 8
+    name: offer_signature
+    label: Signature
+    type: signature
+  # Needed for the payroll. It is encrypted with the server's key and never
+  # read back through the app: the accountant enters it in the payroll tool.
+  - id: 9
+    name: social_security_number
+    label: Social security number
+    type: long-text
+    writeOnly: true
+    encrypted: true
+  - id: 10
+    name: offer_letter
+    label: Offer letter
+    type: single-attachment
+    bucket: offer-letters
+    allowedFileTypes:
+      - application/pdf
+  - id: 7
+    name: submitted
+    label: Submitted
+    type: created-at
+  # The key the link was opened with, compared with the candidate's own by
+  # the automations: an answer whose key does not match is removed.
+  - id: 11
+    name: link_token
+    label: Link key
+    type: single-line-text
+
+views:
+  - id: all_answers
+    name: All answers
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: offers_accepted
+    name: Accepted
+    filters:
+      and:
+        - { field: decision, operator: equals, value: Accept }
+    sorts:
+      - { field: start_date, direction: asc }
+  - id: offers_declined
+    name: Declined
+    filters:
+      and:
+        - { field: decision, operator: equals, value: Decline }
+    sorts:
+      - { field: submitted, direction: desc }
+
+permissions:
+  read: [admin, member, accountant]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  # The accountant needs a new hire's start date and uniform for the payroll,
+  # nothing more: no decline, no reason, no signature, no link key. The team
+  # reads every answer. The public offer form still writes these columns:
+  # `write: all` keeps them on the form for the candidate who is not signed in.
+  fields:
+    - { field: decline_reason, read: [admin, member], write: all }
+    - { field: offer_signature, read: [admin, member], write: all }
+    - { field: link_token, read: [admin, member], write: all }
+rowLevelPermissions:
+  read:
+    when: { field: decision, operator: eq, value: Accept }
+    exemptRoles: [admin, member]

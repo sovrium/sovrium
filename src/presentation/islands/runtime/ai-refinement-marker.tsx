@@ -22,7 +22,7 @@
  * did not happen is exactly the consequence that reserve exists for.
  */
 
-import { useId } from 'react'
+import { Suspense, useId, useMemo } from 'react'
 import {
   refinementExplanation,
   refinementMarkerGlyph,
@@ -146,10 +146,55 @@ function InlineMarker({
   )
 }
 
+/** The text of a proposal that waits, or `undefined`. */
+const waitingProposalOf = (status: AiFieldRefinementStatus | undefined): string | undefined =>
+  status?.status === 'proposed' ? status.proposal : undefined
+
 interface AiRefinementMarkerProps {
   /** The field's status as read from the record's `_aiCompute` block. */
   readonly status: AiFieldRefinementStatus | undefined
   readonly placement: AiRefinementExplanationPlacement
+}
+
+/**
+ * A reviewed field's waiting proposal: its text, rendered as text (React
+ * escapes it, so markup in it shows as characters), and where the cell offers
+ * them, Accept and Dismiss, each described by that text.
+ */
+function ProposalMarker({
+  proposal,
+  review,
+}: {
+  readonly proposal: string
+  readonly review: AiFieldRefinementStatus['review']
+}): ReactElement {
+  const textId = useId()
+  const target = useMemo(
+    () => (review === undefined ? undefined : { ...review, proposal }),
+    [review, proposal]
+  )
+  const Controls = review?.Controls
+  return (
+    <span
+      data-ai-proposal=""
+      className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle"
+    >
+      <span
+        id={textId}
+        className="text-muted-foreground italic"
+      >
+        {proposal}
+      </span>
+      {target !== undefined && Controls !== undefined && (
+        <Suspense fallback={null}>
+          <Controls
+            target={target}
+            describedBy={textId}
+          />
+        </Suspense>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -162,6 +207,15 @@ export function AiRefinementMarker({
   status,
   placement,
 }: AiRefinementMarkerProps): ReactElement | undefined {
+  const proposal = waitingProposalOf(status)
+  if (proposal !== undefined) {
+    return (
+      <ProposalMarker
+        proposal={proposal}
+        review={status?.review}
+      />
+    )
+  }
   const label = refinementMarkerLabel(status?.status ?? '')
   if (status === undefined || label === undefined) return undefined
 

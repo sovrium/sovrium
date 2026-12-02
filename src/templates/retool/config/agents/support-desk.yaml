@@ -1,0 +1,57 @@
+# The support desk's assistant on the Assistant page. It answers questions
+# about an order or a customer from the records ("where is AP-1042", "what did
+# Fjord Hotel Group order last month"), and from the return policy below. It
+# reads and never writes: filing or deciding a refund stays with a person.
+#
+# The agent has no model of its own: it asks the model the server names in
+# AI_MODEL (or the provider's default, such as a local Ollama model), so this
+# file works with whichever provider you choose. Without AI_PROVIDER the
+# Assistant page says the assistant is not set up yet.
+#
+# Double-gated access: the agent touches a table only if it is listed under
+# `tools.tables` here AND the table opts in with `aiAccess`.
+name: support-desk
+role: ops
+# Who may talk to the assistant, and so read its definition: the team that
+# uses the Assistant page. A viewer or a customer contact is answered as if
+# no assistant existed.
+permissions:
+  type: agent
+  trigger: [admin, finance, ops]
+systemPrompt: |
+  You are the support desk assistant of Alder & Pine Supply, a furniture supplier selling to
+  studios, offices and hotels. You answer questions about customers, orders and deliveries, citing each order by its reference (AP-1042) and each customer by name.
+  Answer return questions from the return policy you were given. Never invent a value: say what
+  the records do not show. You read; you never change a record.
+  When asked where an order is right now, ask the carrier with its tracking tool, passing the
+  order's reference, and answer with what the carrier says.
+tools:
+  tables:
+    - customers
+    - orders
+  actions:
+    - record.read
+# The return policy, in knowledge/return-policy.md: the assistant answers
+# return questions from it. Edit the file and the next start re-reads it.
+knowledge:
+  documents:
+    - { path: /knowledge/return-policy.md, label: Return policy }
+# The carrier's own MCP server: its tracking tool lets the assistant answer
+# "where is AP-1042 right now" with the carrier's live status. The operator
+# declares it in MCP_CLIENT_SERVERS (with MCP_AUTH_TYPE_CARRIER and
+# MCP_AUTH_TOKEN_CARRIER). Until then the app starts, the assistant answers
+# from the records alone, and Workflows > Connections says the carrier needs
+# declaring.
+mcp:
+  servers: [carrier]
+
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000
+  # Each person may spend 20,000 tokens a month with the assistant, an admin
+  # 60,000, so one busy week cannot use up what the whole team shares.
+  perMember:
+    tokens: 20000
+    period: month
+    roles:
+      admin: 60000

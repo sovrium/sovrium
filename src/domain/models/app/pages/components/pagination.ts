@@ -18,7 +18,7 @@ import { MAX_PAGE_SIZE } from '@/domain/kernel/sql/page-window'
  * is why this is a filter of its own rather than a bare `isLessThanOrEqualTo`;
  * it still publishes `maximum` into the JSON Schema.
  *
- * @param label how the message names the key (`pageSize`, `pageSizeOptions entry`)
+ * @param label how the message names the key (`pageSize`)
  */
 export const isWithinPageWindow = (label: string) =>
   Schema.makeFilter<number>(
@@ -38,7 +38,6 @@ export const isWithinPageWindow = (label: string) =>
  * ```yaml
  * pagination:
  *   pageSize: 25
- *   pageSizeOptions: [10, 25, 50]
  *   position: bottom
  * ```
  */
@@ -51,26 +50,6 @@ export const DataTablePaginationSchema = Schema.Struct({
         examples: [10, 25, 50],
       }),
       Schema.check(Schema.isInt(), Schema.isGreaterThan(0), isWithinPageWindow('pageSize'))
-    )
-  ),
-  /** Dropdown options for page size */
-  pageSizeOptions: Schema.optional(
-    Schema.Array(
-      Schema.Finite.annotate({
-        description: `One page size offered in the dropdown, at most ${MAX_PAGE_SIZE}`,
-      }).pipe(
-        Schema.check(
-          Schema.isInt(),
-          Schema.isGreaterThan(0),
-          isWithinPageWindow('pageSizeOptions entry')
-        )
-      )
-    ).pipe(
-      Schema.annotate({
-        description: 'Page size dropdown options',
-        examples: [[10, 25, 50, 100]],
-      }),
-      Schema.check(Schema.isMinLength(1))
     )
   ),
   /** Position of pagination controls */

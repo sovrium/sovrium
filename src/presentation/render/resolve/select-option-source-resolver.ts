@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { toOption } from '@/domain/models/app/forms/form-option-source-service'
 import {
   SELECT_OPTION_SOURCE_DEFAULT_LIMIT,
@@ -20,11 +21,13 @@ import {
   CANONICAL_READ_POLICY,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
-import { resolveSystemOptions } from '@/presentation/render/resolve/system-option-source-resolver'
+import {
+  resolveSystemOptions,
+  type SystemOptionReaders,
+} from '@/presentation/render/resolve/system-option-source-resolver'
 import { resolveFilters, scopeTablesOf } from './current-user-resolver'
 import { withFilterBarFields } from './filter-bar-fields-resolver'
 import { readRowsForCaller } from './record-read-gate'
-import type { SystemRowsFetcher } from './first-object-redirect-resolver'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type {
@@ -76,18 +79,11 @@ import type { DataSourceDb } from '@/presentation/render/resolve/data-source-con
  */
 
 /** Ambient context every binding resolution needs. */
-export interface SelectOptionSourceContext {
+export interface SelectOptionSourceContext extends SystemOptionReaders {
   readonly app: App
   readonly session: SessionInfo | undefined
   readonly cookies: Readonly<Record<string, string>> | undefined
   readonly db: DataSourceDb
-  /**
-   * Server-side reader for a SYSTEM-backed option source, borrowing the
-   * caller's own credentials. Supplied by the route layer, which is where the
-   * request origin and cookies are known; absent (a unit test, a static build)
-   * a system source resolves to no options and the control still renders.
-   */
-  readonly fetchSystemRows?: SystemRowsFetcher
 }
 
 /** A `select` node carrying either option-source binding. */
@@ -126,24 +122,23 @@ function stripBinding(component: BoundSelect): Component {
 /**
  * Decide whether this request may read the bound table's rows at all.
  *
- * Table-level `permissions.read` is the gate:
- * resolving options inlines row values into the HTML, so without it, binding a
- * dropdown to a table would be a way to exfiltrate it.
+ * Table-level `permissions.read` is the gate: resolving options inlines row
+ * values into the HTML, so binding a dropdown to a table must not widen a read.
  *
  * The field-level check is the same rule one level down — a role that may read
  * the table but not the `displayField` column must not receive that column's
  * values as option labels. Both are fail-closed: a denied read yields no
- * options rather than an error, so the control still renders (anti-enumeration,
- * rule S1).
+ * options rather than an error, so the control still renders (rule S1).
  */
 function canResolve(
   binding: SelectOptionSource,
   valueField: string,
   ctx: SelectOptionSourceContext
 ): boolean {
-  // No auth configured → a table open to the visitor is readable, every column
-  // but a write-only one, which no one reads; any other table is not.
+  // No auth: the mounted console cannot judge its host's rules, so it inlines no
+  // rows; else a table open to the visitor is readable, bar write-only columns.
   const fields = [binding.displayField, valueField]
+  if (servesMountedOperator(ctx.app)) return false
   if (!ctx.app.auth) return noAuthColumnsReadable(ctx.app, binding.table, fields)
 
   const table = (ctx.app.tables ?? []).find((t) => t.name === binding.table)
@@ -244,7 +239,7 @@ async function resolveBindingOptions(
   binding: SelectOptionSource | SelectSystemOptionSource,
   ctx: SelectOptionSourceContext
 ): Promise<readonly OptionItem[]> {
-  if (isSystemBinding(binding)) return resolveSystemOptions(binding, ctx.fetchSystemRows)
+  if (isSystemBinding(binding)) return resolveSystemOptions(binding, ctx)
 
   const valueField = binding.valueField ?? SELECT_OPTION_SOURCE_DEFAULT_VALUE_FIELD
   if (!canResolve(binding, valueField, ctx)) return []

@@ -18,6 +18,7 @@ import { isConfigToolName } from '@/application/use-cases/config/config-mcp-tool
 import { isAdminTierCaller, type McpCaller } from '@/presentation/api/mcp/auth'
 import { automationToolIsOffered } from '@/presentation/api/mcp/automation-call'
 import { passesTablePermission } from '@/presentation/api/mcp/caller-authority'
+import { toolChangesNothing } from '@/presentation/api/mcp/read-key-tools'
 import {
   authorityOnTable,
   callerListsTable,
@@ -63,7 +64,9 @@ export const filterToolsForRole = (
   const offered = tools.filter(
     (tool) =>
       (isAdminTierCaller(caller) || !isInternalTool(tool.name, app.name)) &&
-      automationToolIsOffered(app, tool.name, caller, pausedNames)
+      automationToolIsOffered(app, tool.name, caller, pausedNames) &&
+      // A read key is offered only what changes nothing (`read-key-tools.ts`).
+      (caller.readOnly !== true || toolChangesNothing(app, tool.name))
   )
   if (role !== 'viewer') return offered
   return offered.filter((tool) => !isMutatingTool(tool.name))

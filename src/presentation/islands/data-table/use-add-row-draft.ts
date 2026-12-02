@@ -14,6 +14,7 @@ import {
   isComputedFieldType,
 } from '../runtime/field-value-coercion'
 import { postRecord } from './island/create-record-data'
+import { GridQueryKeyContext } from './island/grid-query-key'
 import { GridStringsContext, type GridStrings } from './island/grid-strings'
 import type { SelectOptionLike } from '@/domain/models/app/tables/select-option'
 
@@ -100,6 +101,51 @@ function buildFields(
   }
 }
 
+/** What sending a draft needs: where it goes, what was typed, and how the row moves on. */
+interface DraftSend {
+  readonly tableName: string
+  readonly fields: Record<string, unknown>
+  readonly opener: readonly unknown[] | undefined
+  readonly onCreated: () => void
+  readonly typed: AddRowDraftState
+  readonly setState: (next: (state: AddRowDraftState) => AddRowDraftState) => void
+}
+
+/**
+ * Send a draft's record, and return the row's state meanwhile. The record shows
+ * in this grid at once, marked as saving, and in no other list until the server
+ * answers (`runtime/apply-write.ts`), so the row closes; it comes back with
+ * what was typed, and the reason, if the server refuses it.
+ */
+function sendDraft(send: DraftSend): AddRowDraftState {
+  void postDraft(send)
+  return send.opener === undefined
+    ? { ...send.typed, saving: true, error: undefined }
+    : { ...RESTING, saving: true }
+}
+
+/** The create itself, through the page's write once its entry point has loaded. */
+async function postDraft({ tableName, fields, opener, onCreated, typed, setState }: DraftSend) {
+  const { beginWrite } = await import('../runtime/apply-write')
+  const write =
+    opener === undefined
+      ? undefined
+      : beginWrite({ table: tableName, kind: 'create', values: fields, opener, inline: true })
+  const outcome = await postRecord(tableName, fields, write?.headers)
+  void write?.settle(outcome.answer)
+  if (outcome.ok) {
+    if (write === undefined) onCreated()
+    setState((later) => (later.saving ? RESTING : later))
+    return
+  }
+  setState(() => ({
+    open: true,
+    values: typed.values,
+    saving: false,
+    error: outcome.message ?? 'The record could not be created.',
+  }))
+}
+
 /**
  * The draft behind one trailing add-row: its activation, the values typed
  * into it, the refusal keeping it open, and the commit that turns it into a
@@ -118,6 +164,7 @@ export function useAddRowDraft(params: {
   const { tableName, columns, prefill, onCreated } = params
   const [state, setState] = useState<AddRowDraftState>(RESTING)
   const strings = useContext(GridStringsContext)
+  const opener = useContext(GridQueryKeyContext)
 
   const open = useCallback((): void => setState({ ...RESTING, open: true }), [])
   const discard = useCallback((): void => setState(RESTING), [])
@@ -143,21 +190,9 @@ export function useAddRowDraft(params: {
       if (refusal !== undefined) return { ...current, error: refusal }
       const { fields, refused } = buildFields(columns, values, coercionWordsFrom(strings))
       if (refused !== undefined) return { ...current, error: refused }
-      void postRecord(tableName, fields).then((outcome) => {
-        if (outcome.ok) {
-          setState(RESTING)
-          onCreated()
-          return
-        }
-        setState((later) => ({
-          ...later,
-          saving: false,
-          error: outcome.message ?? 'The record could not be created.',
-        }))
-      })
-      return { ...current, saving: true, error: undefined }
+      return sendDraft({ tableName, fields, opener, onCreated, typed: current, setState })
     })
-  }, [columns, prefill, tableName, onCreated, strings])
+  }, [columns, prefill, tableName, onCreated, strings, opener])
 
   return { state, open, discard, setValue, openEditor, closeEditor, commit }
 }

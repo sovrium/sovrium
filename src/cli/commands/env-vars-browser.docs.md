@@ -2,6 +2,13 @@
 
 > A `browser/run` step drives a real browser, and Sovrium does not ship one. On a server, browser automation is off until you turn it on and point Sovrium at a Chrome, on the machine or running as a separate service. The desktop app turns it on by itself and uses an installed Chrome or Edge, or, on a Mac without one, the system's WebKit. With no browser, a browser step fails with `browser_unavailable`, naming the variable to set.
 
+On a server, turn browser steps on and point Sovrium at a Chrome. Nothing starts until the first browser step runs.
+
+```bash
+BROWSER_PROVIDER=webview
+BROWSER_CDP_URL=http://browser:9222
+```
+
 ## Choosing the browser
 
 | Variable              | Default                                         | Purpose                                                                                                                                              |
@@ -12,13 +19,17 @@
 | `BROWSER_CDP_URL`     | unset                                           | `http://host:port` (or `ws://…`) of a Chrome already running with remote debugging. Cannot be combined with the path above                           |
 | `BROWSER_NO_SANDBOX`  | unset: the sandbox stays on                     | `1` starts the Chrome that Sovrium spawns without Chrome's own sandbox, for a host where it cannot create one                                        |
 
-With `BROWSER_BACKEND=auto`, a server uses Chrome (`BROWSER_CDP_URL`, else `BROWSER_CHROME_PATH`, else an installed Chrome, Chromium or Edge), and the desktop app prefers an installed Chrome or Edge, because only Chrome holds every request a page makes to the hosts an action lists. On WebKit, the addresses a run opens are checked, but not the files a page loads.
+With `auto`, a server uses `BROWSER_CDP_URL`, else `BROWSER_CHROME_PATH`, else an installed Chrome, Chromium or Edge. The desktop app prefers an installed Chrome or Edge. On WebKit, the addresses a run opens are checked, but not the files a page loads.
 
-When Chrome stops as soon as it starts (on Linux, usually its sandbox failing for a user without root or user namespaces), the step fails with `browser_launch_failed`, and the message names `BROWSER_NO_SANDBOX`. Setting it to `1` starts Chrome without that sandbox; prefer a Chrome running as its own service (`BROWSER_CDP_URL`) when the sites the browser visits are not ones you trust.
+:::details When Chrome stops as soon as it starts
+
+The step fails with `browser_launch_failed` and names `BROWSER_NO_SANDBOX`. On Linux this is usually the sandbox failing for a user without root or user namespaces. Set `BROWSER_NO_SANDBOX=1`, or, for sites you do not trust, run Chrome as its own service with `BROWSER_CDP_URL`.
+
+:::
 
 ## One Chrome for documents and automations
 
-Sovrium runs one Chrome per process, and the document renderer uses it too. Whichever starts it first decides how it is started for both, so the app refuses to start with `browser_config_conflict`, naming both variables, when the two would disagree:
+The document renderer shares the same Chrome. The app refuses to start with `browser_config_conflict`, naming both variables, when they disagree:
 
 - `BROWSER_CHROME_PATH` and `RENDERER_CHROME_PATH` name different executables;
 - `BROWSER_CDP_URL` and `RENDERER_CDP_URL` name different browsers;
@@ -36,11 +47,20 @@ Sovrium runs one Chrome per process, and the document renderer uses it too. Whic
 | `BROWSER_HOLD_MAX_MS`             | `600000` | Longest a run waiting for a person's confirmation keeps its browser open; a `confirm.timeout` above it refuses the boot        |
 | `BROWSER_ARTIFACT_RETENTION_DAYS` | `30`     | Days a run's screenshots are kept, counted from the run's start                                                                |
 
-An invalid value refuses the boot, with a message saying what each `BROWSER_*` variable accepts: the timeouts are positive whole numbers of milliseconds up to `2147483647`, `BROWSER_CONCURRENCY` and `BROWSER_ARTIFACT_RETENTION_DAYS` positive whole numbers, `BROWSER_CDP_URL` an `http(s)` or `ws(s)` address, and `BROWSER_NO_SANDBOX` one of `1`, `true`, `0` or `false`. The conflicts above are checked only while the browser is on. Nothing is started until the first browser step runs, so an install that never uses a browser pays nothing for it.
+:::details Values the boot refuses
+
+The message says what each variable accepts. Conflicts are checked only while the browser is on.
+
+- **Timeouts**: positive whole milliseconds up to `2147483647`.
+- **`BROWSER_CONCURRENCY`, `BROWSER_ARTIFACT_RETENTION_DAYS`**: positive whole numbers.
+- **`BROWSER_CDP_URL`**: an `http(s)` or `ws(s)` address.
+- **`BROWSER_NO_SANDBOX`**: `1`, `true`, `0` or `false`.
+
+:::
 
 ## Private networks
 
-A browser step reaches only the hosts its action lists in `allowedHosts`, and never a private-network or loopback address unless the instance allows private outbound calls with `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1`. Sovrium resolves each host name before the browser opens it (the address a redirect leads to included) and refuses one that resolves to a private-network address; a WebSocket is allowed only towards the listed hosts whose names did not resolve to one when the page was served. The browser then resolves the name again itself, so a Chrome running as a separate service should still sit on a network with no route to private ranges.
+A browser step reaches only the hosts its action lists in `allowedHosts`. It never reaches a private or loopback address unless `SOVRIUM_ALLOW_PRIVATE_OUTBOUND=1`. Each host name, redirects included, is resolved and checked before the browser opens it. A WebSocket is allowed only towards listed hosts. The browser resolves names again itself, so give a separate Chrome no route to private ranges.
 
 ## Running Chrome next to Sovrium
 
@@ -60,4 +80,4 @@ services:
     mem_limit: 1g
 ```
 
-Unlike the document renderer's Chrome, this one needs internet access to reach the sites it drives; block its route to private ranges on the host instead. A renderer pointed at the same Chrome (`RENDERER_CDP_URL` equal to `BROWSER_CDP_URL`) shares that access. Sovrium cannot pass switches to a Chrome it did not start: give that one `--webrtc-ip-handling-policy=disable_non_proxied_udp` and `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`, which a Chrome Sovrium starts always gets, so WebRTC cannot read the host's addresses. Pages never get WebRTC or WebTransport themselves: Sovrium takes both away in every page it drives, on a Chrome it started or one it connects to.
+This Chrome needs internet access to reach the sites it drives; block its route to private ranges on the host. A renderer pointed at it (`RENDERER_CDP_URL` equal to `BROWSER_CDP_URL`) shares that access. Start it with `--webrtc-ip-handling-policy=disable_non_proxied_udp` and `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`, which a Chrome Sovrium starts always gets. Pages never get WebRTC or WebTransport on either kind of Chrome.

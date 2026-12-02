@@ -21,6 +21,10 @@ import {
 } from '@/domain/models/app/design/default-design.generated'
 import { derivedForegrounds } from '@/domain/models/app/design/foreground-ink-service'
 import { derivedPrimaryInteraction } from '@/domain/models/app/design/primary-interaction-service'
+import {
+  derivedDarkSubtleInk,
+  derivedLightSubtleInk,
+} from '@/domain/models/app/design/subtle-ink-service'
 import type { DesignColors, DesignDarkColors } from '@/domain/models/app/design/colors'
 
 /**
@@ -144,11 +148,17 @@ export function generateAuthorSvBridge(colors?: DesignColors, selector = ':root'
   const derivedInks = Object.entries(derivedForegrounds(colors)).flatMap(([name, ink]) =>
     authorVarLines(name, ink, '    ')
   )
+  // Derived companion: the subtle ink, from the declared ground and muted ink
+  // (`subtle-ink-service.ts`), so it stays readable on the app's own page.
+  const subtleInk = derivedLightSubtleInk(colors)
+  const derivedSubtle =
+    subtleInk === undefined ? [] : authorVarLines('foreground-subtle', subtleInk, '    ')
   const allEntries = [
     ...svBridgeEntries,
     ...derivedBorderStrong,
     ...derivedInteraction,
     ...derivedInks,
+    ...derivedSubtle,
   ]
   if (allEntries.length === 0) return ''
 
@@ -223,10 +233,16 @@ export function generateDarkColorOverrides(
       ? [`    --sv-border-strong: ${escapeCssValue(String(darkColors['border']))};`]
       : []
 
+  // The dark subtle ink, derived from the dark ground and muted ink the app
+  // declares, as the light bridge derives the light one.
+  const subtleInk = derivedDarkSubtleInk(darkColors)
+  const derivedSubtle =
+    subtleInk === undefined ? [] : authorVarLines('foreground-subtle', subtleInk, '    ')
+
   // No chart anchor here either — see the light bridge for why slot 1 is not
   // derived from the authored primary. A `darkColors['chart-N']` an author DOES
   // declare still crosses, on the same bridge as every other role.
-  const allEntries = [...colorEntries, ...svBridgeEntries, ...derivedBorderStrong]
+  const allEntries = [...colorEntries, ...svBridgeEntries, ...derivedBorderStrong, ...derivedSubtle]
 
   return `${selector} {\n${allEntries.join('\n')}\n  }`
 }

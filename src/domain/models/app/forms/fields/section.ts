@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { VisibleWhenSchema } from '../visible-when'
+import { FormMediaSchema } from './media'
 
 /**
  * Section field — visual divider with an optional label and description.
@@ -24,6 +25,13 @@ export const SectionFieldSchema = Schema.Struct({
   description: Schema.optional(
     Schema.String.annotate({
       description: 'Introductory paragraph shown under the section heading.',
+    })
+  ),
+  /** A picture, a video, a sound, a PDF or a YouTube or Vimeo video, drawn at the section's place. */
+  media: Schema.optional(
+    FormMediaSchema.annotate({
+      description:
+        "A picture, a video, a sound, a PDF or a YouTube or Vimeo video drawn at the section's place, under its heading and description. It keeps its place when the questions are shuffled, and `visibleWhen` hides it with the section.",
     })
   ),
   /** Visibility rule for the entire section. */

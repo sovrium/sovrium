@@ -1,0 +1,10 @@
+# One signup opened in place: every answer in the form's order, the link
+# source and referrer it carried, its score and its status, and the invite
+# that links to it. Save writes a correction back; an admin also finds Delete
+# under More actions. `?record=<id>` opens it directly.
+type: sheet
+id: waitlist_responses-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: waitlist_responses

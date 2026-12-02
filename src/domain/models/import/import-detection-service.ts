@@ -17,6 +17,7 @@
  */
 
 import { isWebflowCollectionHeader, isZapierTablesHeader } from './csv-export-adapter-service'
+import { documentKindOf } from './vendors/document-file-service'
 import { isFilloutForm } from './vendors/fillout-adapter-service'
 import { isMakeBlueprint } from './vendors/make-adapter-service'
 import { isN8nExport } from './vendors/n8n-adapter-service'
@@ -69,6 +70,9 @@ const DETECTORS: readonly (readonly [ImportSourceTool, Detector])[] = [
   ['csv', (probe) => probe.extension === '.csv' && isToolCsv(probe) === undefined],
   ['zapier-tables', (probe) => isToolCsv(probe) === 'zapier-tables'],
   ['xlsx', (probe) => probe.extension === '.xlsx'],
+  ['xml', (probe) => probe.extension === '.xml'],
+  ['ods', (probe) => probe.extension === '.ods'],
+  ['xls', (probe) => probe.extension === '.xls'],
   ['n8n', (probe) => probe.json !== undefined && isN8nExport(probe.json)],
   ['make', (probe) => probe.json !== undefined && isMakeBlueprint(probe.json)],
   [
@@ -89,8 +93,28 @@ const DETECTORS: readonly (readonly [ImportSourceTool, Detector])[] = [
       isToolCsv(probe) === 'webflow' ||
       (probe.zipEntries ?? []).some((name) => /(?:^|\/)css\/[^/]+\.webflow\.css$/.test(name)),
   ],
+  // A PDF, Word, OpenDocument, Markdown or picture file, read into a form.
+  ['document', (probe) => documentKindOf(probe.extension) !== undefined],
 ]
 
 /** Every tool whose detector matches the probe, in detector order. */
 export const detectImportTools = (probe: ImportProbe): readonly ImportSourceTool[] =>
   DETECTORS.flatMap(([tool, detect]) => (detect(probe) ? [tool] : []))
+
+/** The tools whose source holds tables: the table part of a migration runs for them. */
+export const TABLE_IMPORT_TOOLS: ReadonlySet<string> = new Set<ImportSourceTool>([
+  'airtable',
+  'notion',
+  'google-sheets',
+  'csv',
+  'xlsx',
+  'xml',
+  'ods',
+  'xls',
+  'baserow',
+  'retool-database',
+  'supabase',
+  'webflow',
+  'zapier-tables',
+  'zite',
+])

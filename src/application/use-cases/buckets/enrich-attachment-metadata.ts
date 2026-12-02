@@ -22,6 +22,7 @@
  */
 
 import { Effect } from 'effect'
+import { StorageService } from '@/application/ports/services/storage-service'
 import { probeStoredFile, recordedSizeOf } from '@/application/use-cases/buckets/recorded-file-read'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import {
@@ -32,9 +33,15 @@ import {
 } from './attachment-fields'
 import { storageUnavailable } from './errors'
 import type { AttachmentStorageUnavailable } from './errors'
-import type { StorageService } from '@/application/ports/services/storage-service'
 
 /** Enrich every `single-attachment` column declaring `storeMetadata: true`. */
+/** The type the catalogue recorded when the file was stored (its judged content); the key's suffix only for a file with no row. */
+const storedTypeOf = (key: string, bucket: string) =>
+  Effect.map(
+    Effect.flatMap(StorageService, (storage) => storage.catalogFacts([key], bucket)),
+    (facts) => facts.get(key)?.contentType ?? inferMimeFromKey(key)
+  )
+
 export const enrichAttachmentMetadata = (input: {
   readonly scope: AttachmentScope
   readonly fields: Record<string, unknown>
@@ -63,17 +70,18 @@ export const enrichAttachmentMetadata = (input: {
         // The size is the one the catalogue records; the file is probed, never read whole.
         return probeStoredFile(key, bucket).pipe(
           Effect.andThen(recordedSizeOf(key, bucket)),
+          Effect.zipWith(storedTypeOf(key, bucket), (size, type) => ({ size, type })),
           Effect.mapError(
             storageUnavailable(
               f.name,
               'the referenced file could not be read to record its metadata'
             )
           ),
-          Effect.map((size) => ({
+          Effect.map(({ size, type }) => ({
             ...acc,
             [f.name]: {
               filename: stripUuidPrefix(key),
-              mimeType: inferMimeFromKey(key),
+              mimeType: type,
               size,
               url: `/api/buckets/${bucket}/files/${key}`,
             },

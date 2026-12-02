@@ -1,0 +1,38 @@
+# The registrant's copy: the session she picked and how to find the
+# workshop, sent to the address she typed on the form.
+#
+# Anyone can type any address into a public form, so this message holds only
+# what the app itself holds, the session's name from Workshops, and repeats
+# nothing the person typed, not even a name: a form that echoed typed text
+# into a mail could be used to send anyone a stranger's words. No link that
+# changes the registration either (that link is on the confirmation page
+# alone). The hidden honeypot field and the answer limit every form carries
+# bound how often it can be sent.
+name: send-confirmation
+label: 'New registration: send the registrant a copy'
+description: When the registration form is answered, email the registrant the session and what to bring.
+enabled: true
+trigger:
+  type: form
+  form: workshop-registration
+actions:
+  - name: findSession
+    type: record
+    operator: read
+    props:
+      table: workshops
+      id: '{{trigger.data.session}}'
+  - name: sendCopy
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.email}}'
+      subject: 'Your place at Riverside Makers: {{findSession.result.record.session_name}}'
+      body: |
+        <p>Hello,</p>
+        <p>You are registered for <strong>{{findSession.result.record.session_name}}</strong>.
+        If the date was full, you are on its waitlist and the lead maker will write when a seat
+        frees up.</p>
+        <p>Bring closed-toe shoes and clothes you do not mind getting dusty, and tie long hair
+        back. Doors open half an hour before the start.</p>
+        <p>Riverside Makers</p>

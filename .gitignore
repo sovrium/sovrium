@@ -44,6 +44,7 @@ id_ed25519*
 .DS_Store
 /test-results/
 /playwright-report/
+/perf-results*/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
@@ -122,3 +123,4 @@ desktop/src-tauri/sovrium-*
 src/skills/*/evals/results/
 **/skills/impeccable/scripts/bin/
 **/.impeccable/live/
+/.template-publish/

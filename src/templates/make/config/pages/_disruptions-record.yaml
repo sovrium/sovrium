@@ -1,0 +1,9 @@
+# One crossing check opened in place: the crossing, the summary, and the page
+# it came from, to read in full.
+type: sheet
+id: disruptions-record
+drawerSide: right
+drawerSize: md
+dataSource:
+  table: disruptions
+title: $record.place

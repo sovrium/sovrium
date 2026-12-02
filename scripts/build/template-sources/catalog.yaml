@@ -1,0 +1,37 @@
+# The template catalogue, as the generator reads it (see README.md beside this file).
+#
+# order: every slug of src/templates/catalog.json, in the order it is written.
+#   It must equal the overlays (overlays/<slug>/) plus the handWritten entries.
+# handWritten: entries copied into catalog.json verbatim, for the templates that
+#   are still hand-written trees under src/templates/<slug>/ rather than overlays.
+# requireFetchOwners: when true, every fetch scheme sovrium import reads must be
+#   owned by exactly one overlay's importFrom.
+
+order:
+  - hello-world
+  - airtable
+  - baserow
+  - google-sheets
+  - zite
+  - typeform
+  - tally
+  - google-forms
+  - jotform
+  - fillout
+  - microsoft-forms
+  - zapier
+  - make
+  - n8n
+  - notion
+  - webflow
+  - supabase
+  - retool
+
+handWritten:
+  hello-world:
+    name: 'Hello World'
+    description: 'The one-page starter: the first page after sovrium init.'
+    category: 'starter'
+    topics: ['sovrium', 'template', 'self-hosted', 'starter']
+
+requireFetchOwners: true

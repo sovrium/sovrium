@@ -48,15 +48,15 @@ A visibility rule that reads only what the config declares, the runtime, or the 
 
 Every page response carries `X-Render-Cache` and `Cache-Control`:
 
-| Case                                                                                   | `X-Render-Cache`   | `Cache-Control`                                                                                   |
-| -------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
-| A static or content page, first anonymous request                                      | `miss`             | `public, max-age=300`                                                                             |
-| The same page again                                                                    | `hit` (same bytes) | `public, max-age=300`                                                                             |
-| An anonymous render of a page that reads table data, or differs by reader              | `bypass`           | `public, no-cache`, with a weak `ETag`: a repeat visit gets an empty `304` until a record changes |
-| An anonymous render of another dynamic page (a `:param` route, presence with no table) | `bypass`           | `public, max-age=60, stale-while-revalidate=300`                                                  |
-| An invitation page                                                                     | `bypass`           | `private, no-store`                                                                               |
-| A signed-in or preview render                                                          | `bypass`           | `private, no-cache`                                                                               |
-| The cache switched off                                                                 | `bypass`           | `private, no-cache`                                                                               |
+| Case                                                                                   | `X-Render-Cache`   | `Cache-Control`                                                                                                                  |
+| -------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| A static or content page, first anonymous request                                      | `miss`             | `public, max-age=300`, with a weak `ETag`: after the five minutes a repeat visit gets an empty `304` while the page is unchanged |
+| The same page again                                                                    | `hit` (same bytes) | `public, max-age=300`, with the same weak `ETag`                                                                                 |
+| An anonymous render of a page that reads table data, or differs by reader              | `bypass`           | `public, no-cache`, with a weak `ETag`: a repeat visit gets an empty `304` until a record changes                                |
+| An anonymous render of another dynamic page (a `:param` route, presence with no table) | `bypass`           | `public, max-age=60, stale-while-revalidate=300`                                                                                 |
+| An invitation page                                                                     | `bypass`           | `private, no-store`                                                                                                              |
+| A signed-in or preview render                                                          | `bypass`           | `private, no-cache`                                                                                                              |
+| The cache switched off                                                                 | `bypass`           | `private, no-cache`                                                                                                              |
 
 Read them with `curl -sI <url>` twice, anonymously: a static page goes `miss` then `hit`. A `bypass` is not a fault; it is the verdict, and the table above says why. [S7][S18]
 

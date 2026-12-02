@@ -7,6 +7,7 @@
 
 import type { FieldMetaMap } from '../../../hooks/use-inline-editing'
 import type { RowActionsDisplay } from '../../row-actions/row-action-types'
+import type { KeptGridArrangement } from '../island-props'
 import type { useDataTableUiState } from '../use-ui-state'
 import type { AutoSaveConfig } from '@/domain/models/app/pages/components/auto-save'
 import type {
@@ -35,20 +36,22 @@ export interface IslandSetupParams {
    * the first read needs no views list; `undefined` when it could not tell.
    */
   readonly listedDefaultView?: string | null
+  /** The key of the first read the page data plan answers (`island-props.ts`). */
+  readonly plannedRead?: string
   readonly dataSource: {
     /** Bound DB table name — ABSENT for a system-source binding. */
     readonly table?: string
     readonly view?: string
     /** The language its translatable fields read in, stamped by the server. */
     readonly lang?: string
+    /** The fields it draws, stamped by the server (`?fields=`). */
+    readonly readFields?: string
+    /** The other tables its rows show values of, stamped by the server (`page-data-reads.ts`). */
+    readonly reads?: readonly string[]
     readonly filter?: readonly DataFilter[]
     readonly sort?: readonly DataSort[]
     /** How many rows the grid shows in all: its page size and pager total stay under it. */
     readonly limit?: number
-    /** Data refresh strategy (`'poll'` enables interval re-fetch). */
-    readonly refreshMode?: 'none' | 'poll' | 'realtime'
-    /** Poll interval in milliseconds (used when `refreshMode` is `'poll'`). */
-    readonly pollIntervalMs?: number
     /**
      * Cross-component shared-filter binding ([internal ref],
      * DB-table case). `bindTo` references a sibling publisher; when `sharedFilter`
@@ -60,7 +63,7 @@ export interface IslandSetupParams {
     /**
      * System read-endpoint binding.
      * When present the grid is read-only: rows come from the endpoint, and
-     * DB-table-only features (realtime, inline edit, crud-success refresh) are
+     * DB-table-only features (following the table, inline edit, crud-success refresh) are
      * skipped. The system source carries its own
      * `bindTo` + `sharedFilter` (the dynamic counterpart to the static `query`).
      */
@@ -78,6 +81,8 @@ export interface IslandSetupParams {
   readonly initialRowHeight: RowHeight
   readonly searchSourceId: string | undefined
   readonly tableFields: readonly string[] | undefined
+  /** The bound table tracks reading: its rows' read state is drawn, never a column. */
+  readonly tracksReading?: boolean
   readonly fieldMeta: FieldMetaMap | undefined
   /** The bound view's grouping — a grid groups only through a view. */
   readonly groupByConfig: ViewGroupBy | undefined
@@ -108,6 +113,8 @@ export interface IslandSetupParams {
   readonly rowActionsDisplay: RowActionsDisplay
   /** The page-language strings the server resolved (`rateLimit.*` among them). */
   readonly uiStrings?: Readonly<Record<string, string>> | undefined
+  /** A signed-in reader's kept arrangement and its key; absent for a visitor. */
+  readonly viewState?: KeptGridArrangement | undefined
 }
 
 /**
@@ -125,14 +132,13 @@ export interface SetupContext {
   readonly queryClient: QueryClient
   /**
    * A system-source grid reads from an endpoint, not a DB table, so it is
-   * read-only: realtime, crud-refresh and inline editing are all skipped for it.
+   * read-only: following the table, crud-refresh and inline editing are all skipped for it.
    */
   readonly isSystemSource: boolean
   /**
    * The grid reads through a view: it pages, sorts and filters through the
    * view's records route, and writes — for a reader the table lets write — go
-   * to the table's records. Realtime is skipped: the subscription is keyed on
-   * the TABLE, whose grants a visitor on a public view does not hold.
+   * to the table's records.
    */
   readonly isViewBound: boolean
   /** The bound DB table, or the empty string for a system source. */

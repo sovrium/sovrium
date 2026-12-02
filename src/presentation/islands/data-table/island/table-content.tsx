@@ -25,13 +25,13 @@ import {
   useGridInteractions,
 } from './use-grid-interactions'
 import { WARNING_STRIP_CLASS } from './warning-strip'
-import type { useFillHandle } from './use-fill-handle'
-import type { useGridCursor } from './use-grid-cursor'
 import type { AddRowConfig } from '../add-row'
 import type { InlineAutoSave } from '../data-row-types'
 import type { GroupSummaryContext } from '../group-summary'
 import type { TableContentProps } from './table-content-types'
 import type { DataTableCell, DataTableRow } from './table-features'
+import type { useFillHandle } from './use-fill-handle'
+import type { useGridCursor } from './use-grid-cursor'
 import type { ViewGroupBy } from '@/domain/models/app/tables/views/group-by'
 
 export type { TableContentProps } from './table-content-types'
@@ -166,9 +166,15 @@ const isBareEmpty = (props: TableContentProps, rows: readonly DataTableRow[]): b
   props.narrowed !== true &&
   (props.globalFilter ?? '').trim() === ''
 
-/** Whether the grid fills its column: `layout: fill`, unless it holds no row (see `fill-empty.ts`). */
+/**
+ * Whether the grid fills its column: `layout: fill`, unless it holds no row (see
+ * `fill-empty.ts`). A read that failed has not said the table holds none, so it
+ * keeps the frame and the fixed columns the loading grid drew.
+ */
 const fillsColumn = (props: TableContentProps, rows: readonly DataTableRow[]): boolean =>
-  props.layout === 'fill' && !drawsCompactFill(props.layout, { ...props, rowCount: rows.length })
+  props.layout === 'fill' &&
+  (props.unanswered === true ||
+    !drawsCompactFill(props.layout, { ...props, rowCount: rows.length }))
 
 /** The header groups of a grid drawing no header row: none, so no head. */
 const NO_HEADER_GROUPS: never[] = []

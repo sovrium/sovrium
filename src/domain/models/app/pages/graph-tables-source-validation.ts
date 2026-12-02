@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { queryViewReadRefusal } from '@/domain/models/app/tables/views/query-view-validation'
 
 /**
  * Cross-config validation of the table source of a `graph` or `matrix`.
@@ -15,7 +16,8 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
  * service map reads exactly like an app with no services. So each is resolved
  * against `tables[]` when the config is read:
  *
- *  - a node entry's `table` must be declared, its `view` declared on it, and
+ *  - a node entry's `table` must be declared, its `view` declared on it and
+ *    described by fields, filters and sorts (never written as a query), and
  *    `labelField`, `idField`, `groupField`, `stateField` and `flagField`
  *    fields of it;
  *  - a link-table edge's `table` must be declared, its `fromField` and
@@ -31,7 +33,11 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 /** What this rule reads of one declared table. */
 interface DeclaredTable {
   readonly fields: ReadonlyMap<string, string>
-  readonly views: readonly { readonly id: string; readonly name: string }[]
+  readonly views: readonly {
+    readonly id: string
+    readonly name: string
+    readonly query: boolean
+  }[]
 }
 
 const declaredTables = (config: unknown): ReadonlyMap<string, DeclaredTable> => {
@@ -54,7 +60,13 @@ const declaredTables = (config: unknown): ReadonlyMap<string, DeclaredTable> => 
             ),
             views: views.flatMap((view: unknown) =>
               isRecord(view) && typeof view['name'] === 'string'
-                ? [{ id: String(view['id'] ?? ''), name: view['name'] }]
+                ? [
+                    {
+                      id: String(view['id'] ?? ''),
+                      name: view['name'],
+                      query: typeof view['query'] === 'string',
+                    },
+                  ]
                 : []
             ),
           },
@@ -109,10 +121,16 @@ const checkNode = (
   const table = tables.get(tableName)
   if (table === undefined) return [`${at}.table: table '${tableName}' is not declared in tables`]
   const { view } = entry
+  const named =
+    typeof view === 'string' ? table.views.find((v) => v.id === view || v.name === view) : undefined
   const viewRefusal =
-    typeof view === 'string' && !table.views.some((v) => v.id === view || v.name === view)
-      ? [`${at}.view: view '${view}' not found on table '${tableName}'`]
-      : []
+    typeof view !== 'string'
+      ? []
+      : named === undefined
+        ? [`${at}.view: view '${view}' not found on table '${tableName}'`]
+        : named.query
+          ? [queryViewReadRefusal(`${at}.view`, named.id, tableName)]
+          : []
   return [
     ...viewRefusal,
     ...missingFields(entry, ['labelField', 'idField', 'groupField', 'stateField', 'flagField'], {

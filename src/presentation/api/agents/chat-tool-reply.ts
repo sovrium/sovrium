@@ -11,8 +11,11 @@
  * (its reply text is `toolTurnReply`, in the domain).
  */
 
+import { Effect } from 'effect'
 import { chatResponseSchema } from '@/domain/models/api/ai/chat'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
+import { readApproval } from './approval-store-access'
+import type { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
 import type { ChatAction, ChatResponse } from '@/domain/models/api/ai/chat'
 import type { Context } from 'hono'
 
@@ -30,6 +33,8 @@ export const respondWithActions = (
     readonly rateLimitRemaining: number | undefined
     /** The knowledge passages the reply marks, when it marks any. */
     readonly citations?: ChatResponse['citations']
+    /** The record writes the turn holds for approval; none when absent. */
+    readonly pendingApprovals?: ChatResponse['pendingApprovals']
   }
 ): Response => {
   const body: ChatResponse = {
@@ -37,6 +42,7 @@ export const respondWithActions = (
     actions: [...parts.actions],
     sessionId: parts.sessionId,
     ...(parts.citations !== undefined && { citations: parts.citations }),
+    pendingApprovals: [...(parts.pendingApprovals ?? [])],
   }
   if (parts.rateLimitRemaining !== undefined) {
     c.header('X-RateLimit-Remaining', parts.rateLimitRemaining.toString())
@@ -65,3 +71,58 @@ export const toolTurnActions = (
       ...(result.table !== undefined && { table: result.table }),
       description: `Tool ${result.name} executed.`,
     }))
+
+/** The record-write tools whose held calls the buffered reply names, with what each does. */
+const HELD_RECORD_WRITES: ReadonlyMap<string, 'create' | 'update' | 'delete'> = new Map([
+  ['record.create', 'create'],
+  ['record.update', 'update'],
+  ['record.delete', 'delete'],
+])
+
+/** One tool call of the turn, as far as the held-write list reads it. */
+interface TurnToolResult {
+  readonly name: string
+  readonly table?: string | undefined
+  readonly outcome: string
+  readonly approvalId?: string | undefined
+}
+
+/**
+ * The record writes a turn holds for approval, in the order the agent proposed
+ * them: one `{ id, tool, table, operation, expiresAt }` per held `record.create`,
+ * `record.update` or `record.delete`, its expiry read from the approval the
+ * call opened. The list comes from the caller's own turn and carries no field
+ * value. A held call that is not a record write (an email, a web request, a
+ * file) is not listed.
+ */
+export const heldRecordWrites = (
+  results: ReadonlyArray<TurnToolResult>
+): Effect.Effect<ChatResponse['pendingApprovals'], never, AgentApprovalStore> =>
+  Effect.map(
+    Effect.forEach(results, (result) => {
+      const operation = HELD_RECORD_WRITES.get(result.name)
+      const { approvalId, table } = result
+      if (
+        result.outcome !== 'pending-approval' ||
+        operation === undefined ||
+        approvalId === undefined ||
+        table === undefined
+      ) {
+        return Effect.succeed([])
+      }
+      return Effect.map(readApproval(approvalId), (approval) =>
+        approval === undefined
+          ? []
+          : [
+              {
+                id: approvalId,
+                tool: result.name,
+                table,
+                operation,
+                expiresAt: new Date(approval.expiresAtMs).toISOString(),
+              },
+            ]
+      )
+    }),
+    (entries) => entries.flat()
+  )

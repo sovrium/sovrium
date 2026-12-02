@@ -25,8 +25,8 @@
  */
 
 import { and, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
-import { auditLog } from '@/infrastructure/database/drizzle/schema/audit-log'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildAuditWhere, rowToEntry } from './drizzle-store'
 import type {

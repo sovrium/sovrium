@@ -1,0 +1,222 @@
+# The public registration form, the app's front door. It answers at
+# /forms/workshop-registration with no account and runs in steps, one per
+# section of questions, with Back and Next and a progress line.
+#
+# What makes it a sectioned form rather than one long page:
+# - the next step depends on an answer: someone who picks Electronics jumps
+#   past the woodworking questions (`goToWhen` on the first step), and each
+#   track's step is skipped for the other track (`visibleWhen` on the step);
+# - a grid question, "how well do you know each tool?", is asked one row at a
+#   time: one choice per tool, the same three answers each, required only of
+#   the woodworking track (`requiredWhen`);
+# - the dates come from the workshops table, each with the seats it has left,
+#   so a full workshop says so before anyone picks it. Picking it anyway puts
+#   the registration on the waitlist (config/automations/waitlist-when-full.yaml)
+#   rather than turning the person away.
+#
+# What it does beyond the questions:
+# - a link can choose the track for the visitor: /forms/workshop-registration?track=Electronics
+#   opens with Electronics picked (`prefill`), so a poster for the electronics
+#   bench can point straight at it;
+# - registrations close on a date and after 500 answers, with a page that says
+#   so (`availability`);
+# - a long form can be saved and finished later from a mailed link
+#   (`saveAndResume`), and a sent registration can be corrected for a week from
+#   the private link on the confirmation (`editAfterSubmit`);
+# - the form may be opened over the makerspace's own website (`embed`).
+#
+# Every jump goes forward and the form ends on one confirmation, which is what
+# `sovrium import` carries across from another tool, so a form brought in by
+# import behaves like this one.
+id: 1
+name: workshop-registration
+title: Register for a workshop
+description: |
+  Weekend workshops at Riverside Makers, for beginners and up. It takes two minutes and needs no account.
+
+  What to bring:
+  - closed-toe shoes
+  - clothes you do not mind getting dusty
+  - long hair tied back
+
+  Registrations close on **31 December 2027**.
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: workshop_registration_responses
+  # A standalone question reaches the sheet through `mapping`: "How did you
+  # hear about the workshop?" offers a typed Other answer, which a choice
+  # column would refuse, so it is written into a text column.
+  mapping:
+    heard_about: heard_about
+display:
+  submitLabel: Register
+  # The photo of the workbench above the title, on every step. The file
+  # lives in the app's public folder, so no other site learns who opened the
+  # form.
+  coverImage:
+    src: /workbench.avif
+    alt: The workbench at Riverside Makers
+  # The components are listed in a new order at each visit, so the first one
+  # offered is not the one picked most.
+  shuffle:
+    options: [components_owned]
+# A link carrying ?track=Electronics or ?track=Woodworking starts the form on
+# that track. The visitor can still change it.
+prefill:
+  track: $query.track
+availability:
+  closesAt: '2027-12-31T23:59:59Z'
+  maxSubmissions: 500
+  closedPage:
+    title: Registrations are closed
+    message: This round of workshops is full or over. The next dates are announced on the makerspace's noticeboard.
+    cta:
+      label: 'Organisers: back to the app'
+      href: /workshop_registration_responses
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+editAfterSubmit:
+  window: 7d
+# The makerspace's website may open this form in a popup. The operator names
+# the sites allowed in SOVRIUM_FORM_EMBED_ORIGINS; until then no site may.
+embed:
+  enabled: true
+fields:
+  - kind: table-field
+    column: email
+    label: Email
+    helpText: Where we send the details of your workshop.
+    autocomplete: email
+    required: true
+  - kind: table-field
+    column: full_name
+    label: Your name
+    autocomplete: name
+    required: true
+  - kind: table-field
+    column: track
+    label: Which workshop would you like to join?
+    required: true
+  - kind: table-field
+    column: readiness
+    label: How ready do you feel?
+    scale: { min: 1, max: 5, minLabel: Nervous, maxLabel: Ready }
+  - kind: table-field
+    column: last_workshop_rating
+    label: If you have been before, how was your last workshop?
+  - kind: standalone
+    name: heard_about
+    label: How did you hear about the workshop?
+    inputType: radio
+    options:
+      - { value: A friend, label: A friend }
+      - { value: Social media, label: Social media }
+      - { value: A poster, label: A poster }
+    other: { label: Somewhere else }
+  - kind: table-field
+    column: saw_experience
+    label: Hand saw
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: chisel_experience
+    label: Chisel
+    # A short video, drawn as a button: nothing is asked of YouTube until the
+    # person presses it, and the player then uses YouTube's no-cookie address.
+    # The address is a sample, and its title says so: put your own safety
+    # video's page here (a YouTube or Vimeo address) and its title, before the
+    # form goes out.
+    media:
+      type: embed
+      src: https://www.youtube.com/watch?v=M7lc1UVf-VE
+      title: 'A sample video: put your own safety video here'
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: router_experience
+    label: Router
+    requiredWhen: { field: track, operator: eq, value: Woodworking }
+  - kind: table-field
+    column: components_owned
+    label: Which of these do you already own?
+    helpText: Pick as many as apply. We lend the rest.
+    placeholder: Pick from the list
+    media:
+      type: image
+      src: /electronics-kit.avif
+      alt: A breadboard, a multimeter and a soldering iron on the bench
+  - kind: table-field
+    column: electronics_experience
+    label: How well do you know each skill?
+    # Values are written in words, the same as their labels, so the answer
+    # stored on the registration reads { "Soldering": "Some", ... }.
+    matrix:
+      rows:
+        - { value: Soldering, label: Soldering }
+        - { value: Reading a circuit diagram, label: Reading a circuit diagram }
+        - { value: Using a multimeter, label: Using a multimeter }
+      columns:
+        - { value: Never, label: Never }
+        - { value: Some, label: Some }
+        - { value: Confident, label: Confident }
+  - kind: table-field
+    column: session
+    label: Pick a date
+    helpText: Pick a date on your track. A full date still takes your name, on its waitlist.
+    required: true
+    optionsSource:
+      table: workshops
+      displayField: choice_label
+      filter: [{ field: status, operator: eq, value: Open }]
+      sort: [{ field: starts_at, direction: asc }]
+  - kind: table-field
+    column: arrival_time
+    label: When can you arrive?
+    helpText: Doors open half an hour before the start.
+  - kind: table-field
+    column: project_photo
+    label: A photo of your project (optional)
+    helpText: Something you made, so the lead maker knows where to start.
+    accept: 'image/*'
+    maxFileSize: 5242880
+  - kind: table-field
+    column: accessibility_needs
+    label: Anything we should know to make the day work for you?
+    placeholder: Access, seating, hearing, anything else
+  - kind: table-field
+    column: photo_consent
+    label: You may photograph me during the workshop
+steps:
+  - id: about-you
+    title: About you
+    fields: [email, full_name, track, readiness, last_workshop_rating, heard_about]
+    goToWhen:
+      - when: { field: track, operator: eq, value: Electronics }
+        goTo: electronics
+  - id: woodworking
+    title: Your woodworking
+    description: How well do you know each tool? Pick one answer per tool.
+    fields: [saw_experience, chisel_experience, router_experience]
+    visibleWhen: { field: track, operator: eq, value: Woodworking }
+  - id: electronics
+    title: Your electronics kit
+    fields: [components_owned, electronics_experience]
+    visibleWhen: { field: track, operator: eq, value: Electronics }
+  - id: date
+    title: Your date
+    fields: [session, arrival_time, project_photo, accessibility_needs, photo_consent]
+onSuccess:
+  type: successPage
+  title: You are registered
+  message: See you at the bench. If you picked a full date, you are on its waitlist, and the workshop lead will write as soon as a seat frees up. You can correct your answers for a week from Edit your answers.
+  # Registering a friend or a child next: the form opens again, empty. A form
+  # page draws no navigation of its own, so an organiser trying the form also
+  # gets a way back into the app.
+  actions:
+    - { label: Register someone else, action: reset }
+    - {
+        label: 'Organisers: back to the app',
+        action: navigate,
+        url: /workshop_registration_responses,
+      }

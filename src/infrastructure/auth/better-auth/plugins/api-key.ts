@@ -5,14 +5,21 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { apiKey } from '@better-auth/api-key'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { apiKey, defaultKeyHasher } from '@better-auth/api-key'
+import { APIError } from 'better-auth/api'
 import { adminAc, userAc } from 'better-auth/plugins/admin/access'
+import { parseStoredApiKeyScope } from '@/domain/models/app/auth/api-key-scope-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { endpointSucceeded } from '@/infrastructure/auth/better-auth/hook-context'
-import { devTimelineCreatedAt } from '@/infrastructure/process/server-boot-instant'
+import { logError } from '@/infrastructure/logging/logger'
+import { countRefusedPresentation, traceExpiredKeys } from '../api-key-tombstones'
+import {
+  API_KEY_SCOPE_FIELD,
+  scopeAndTraceAfterHooks,
+  scopeAndTraceBeforeHooks,
+} from './api-key-scope'
 import type { Auth } from '@/domain/models/app/auth'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import type { GenericEndpointContext } from '@better-auth/core'
 import type { Statements } from 'better-auth/plugins/access'
 
@@ -39,11 +46,10 @@ import type { Statements } from 'better-auth/plugins/access'
  *
  * HONEST LIMIT: nothing in Sovrium READS `apikey.permissions` today. The plugin
  * stores it and hands it back from `verifyApiKey`; no Sovrium authorization path
- * consults it. Recording it is what makes a future reader correct by default
- * instead of having to backfill every key ever minted — but a key does not
- * currently authorize any differently because of this column. The security
- * property that IS live is the negative one the spec pins: a caller cannot put
- * anything of their own choosing into it.
+ * consults it. What narrows a key is its `scope` beside it (`api-key-scope.ts`),
+ * which is read on every keyed request. The security property this column keeps
+ * is the negative one the spec pins: a caller cannot put anything of their own
+ * choosing into it.
  */
 const permissionsForRole = (roleName: string | null | undefined, authConfig?: Auth): Statements =>
   isAdminEquivalent(roleName ?? '', { auth: authConfig }) ? adminAc.statements : userAc.statements
@@ -103,25 +109,106 @@ type ApiKeyPlugin = ReturnType<typeof apiKey>
 type BeforeHook = ApiKeyPlugin['hooks']['before'][number]
 type HookInput = Parameters<BeforeHook['handler']>[0]
 
-const rejectBannedOwner = (hook: BeforeHook): BeforeHook => ({
+const rejectBannedOwner = (hook: BeforeHook, database?: DatabaseService): BeforeHook => ({
   ...hook,
   handler: (async (input: HookInput) => {
-    const result = await hook.handler(input)
-    const owner = (
-      input as { readonly context?: { readonly session?: { readonly user?: unknown } } }
-    ).context?.session?.user
-
-    const standing = owner as
-      { readonly banned?: unknown; readonly banExpires?: unknown } | undefined
-    // A ban's expiry stays on the real clock, as Better Auth lifts it, never on
-    // SOVRIUM_DEV_CLOCK (`SOVRIUM_DEV_CLOCK` in `env-vars.docs.md`).
-    if (isBanInForce(standing?.banned, standing?.banExpires, Date.now())) {
-      throw new APIError('UNAUTHORIZED', { message: 'User is banned' })
+    const context = input as {
+      readonly headers?: Headers
+      readonly context?: {
+        readonly session?: { readonly user?: unknown; readonly session?: object }
+        readonly adapter?: {
+          readonly findOne: (query: {
+            readonly model: string
+            readonly where: Array<{ field: string; value: string }>
+          }) => Promise<unknown>
+        }
+      }
     }
-
+    const presented = context.headers?.get('x-api-key') ?? undefined
+    const result = await presentKey(hook, input, presented, database)
+    refuseBannedOwner(context.context?.session?.user)
+    await attachScope(context.context?.session?.session, context.context?.adapter)
     return result
   }) as BeforeHook['handler'],
 })
+
+/**
+ * Refuse a key whose owner is banned now. A ban's expiry stays on the real
+ * clock, as Better Auth lifts it, never on SOVRIUM_DEV_CLOCK
+ * (`SOVRIUM_DEV_CLOCK` in `env-vars.docs.md`).
+ */
+const refuseBannedOwner = (owner: unknown): void => {
+  const standing = owner as { readonly banned?: unknown; readonly banExpires?: unknown } | undefined
+  if (isBanInForce(standing?.banned, standing?.banExpires, Date.now())) {
+    throw new APIError('UNAUTHORIZED', { message: 'User is banned' })
+  }
+}
+
+/**
+ * Run the plugin's own validation of the presented key. Expired keys are traced
+ * first, since validating an expired key deletes it; a refusal is counted
+ * against the presented key's trace, if it has one (`api-key-tombstones.ts`),
+ * and goes on as it was.
+ */
+const presentKey = async (
+  hook: BeforeHook,
+  input: HookInput,
+  presented: string | undefined,
+  database: DatabaseService | undefined
+): Promise<unknown> => {
+  if (database !== undefined) await bestEffort('expired keys', () => traceExpiredKeys(database))
+  try {
+    return await hook.handler(input)
+  } catch (error) {
+    if (database !== undefined && presented !== undefined && presented !== '') {
+      const hash = await defaultKeyHasher(presented)
+      await bestEffort('refused key', () => countRefusedPresentation(database, hash))
+    }
+    throw error
+  }
+}
+
+/** The refusal of a key whose row is gone: as a revoked key, 401. */
+const keyGone = (): APIError => new APIError('UNAUTHORIZED', { message: 'Invalid API key' })
+
+/** A trace write failing never changes the answer: it is logged, with its cause. */
+const bestEffort = async (label: string, write: () => Promise<void>): Promise<void> => {
+  try {
+    await write()
+  } catch (error) {
+    logError(`[api-key-trace] ${label} failed; the request goes on`, error)
+  }
+}
+
+/**
+ * Put the key's scope on the session it stands for (`apiKeyScope`), where every
+ * consumer of a keyed session reads it: the session's id is the key's id. A key
+ * minted before scopes reads as the full scope; one whose scope cannot be read
+ * works nowhere. A key whose row cannot be read again (revoked between its
+ * validation and this read) is refused as the revoked key it now is: a row
+ * that is gone must never read as a key minted before scopes.
+ */
+const attachScope = async (
+  session: object | undefined,
+  adapter:
+    | {
+        readonly findOne: (query: {
+          readonly model: string
+          readonly where: Array<{ field: string; value: string }>
+        }) => Promise<unknown>
+      }
+    | undefined
+): Promise<void> => {
+  if (session === undefined) return
+  const keyId = (session as { readonly id?: unknown }).id
+  if (adapter === undefined || typeof keyId !== 'string') throw keyGone()
+  const row = (await adapter.findOne({
+    model: 'apikey',
+    where: [{ field: 'id', value: keyId }],
+  })) as { readonly scope?: unknown } | null
+  if (row === null) throw keyGone()
+  Object.assign(session, { apiKeyScope: parseStoredApiKeyScope(row.scope ?? null) })
+}
 
 /**
  * Build the self-service API-key plugin when `auth.apiKeys` is enabled.
@@ -167,39 +254,18 @@ const rejectBannedOwner = (hook: BeforeHook): BeforeHook => ({
  * WHAT IS RETURNED IS NOT THE BARE VENDOR PLUGIN. Its `before` hooks are wrapped
  * by {@link rejectBannedOwner}, which is what stops a banned owner's key from
  * authenticating. Options alone cannot express that check — see that function's
- * note for why the seam has to be here.
+ * note for why the seam has to be here. The same seam traces expired keys
+ * before the plugin deletes them, counts a refused key against its trace, and
+ * puts the key's scope on the session it stands for (`apiKeyScope`), which
+ * `authMiddleware` and `/mcp` narrow it by. The model gains the server-only
+ * `scope` field, and the key routes the hooks of `api-key-scope.ts`.
  */
-/**
- * On a host pinned with `SOVRIUM_DEV_CLOCK`, a key just created is dated on the
- * development timeline, in its row (so the list reads it) and in the answer, as
- * runs and conversations are. The vendor route stamps `new Date()` and writes
- * through the bare adapter, which no database hook sees, so the stamp is set
- * once the key exists. `expiresAt` is left as the route computed it, from the
- * real clock its expiry is checked against. Production is untouched: the hook
- * matches nothing there.
- */
-const stampOnDevTimeline = {
-  matcher: (ctx: { readonly path?: string }) =>
-    ctx.path === '/api-key/create' && devTimelineCreatedAt().createdAt !== undefined,
-  handler: createAuthMiddleware(async (ctx) => {
-    const { createdAt } = devTimelineCreatedAt()
-    const { returned } = ctx.context
-    if (createdAt === undefined || !endpointSucceeded(returned) || returned instanceof Response) {
-      return
-    }
-    const created = returned as { readonly id?: unknown }
-    if (typeof created.id !== 'string') return
-    await ctx.context.adapter.update({
-      model: 'apikey',
-      where: [{ field: 'id', value: created.id }],
-      update: { createdAt, updatedAt: createdAt },
-    })
-    return ctx.json({ ...created, createdAt, updatedAt: createdAt })
-  }),
-}
-
-export const buildApiKeyPlugin = (authConfig?: Auth) => {
+export const buildApiKeyPlugin = (
+  authConfig?: Auth,
+  hookContext?: { readonly database: DatabaseService }
+) => {
   if (!authConfig?.apiKeys) return []
+  const database = hookContext?.database
 
   const plugin = apiKey({
     apiKeyHeaders: 'x-api-key',
@@ -221,10 +287,20 @@ export const buildApiKeyPlugin = (authConfig?: Auth) => {
   return [
     {
       ...plugin,
+      schema: {
+        ...plugin.schema,
+        apikey: {
+          ...plugin.schema.apikey,
+          fields: { ...plugin.schema.apikey.fields, ...API_KEY_SCOPE_FIELD },
+        },
+      },
       hooks: {
         ...plugin.hooks,
-        before: plugin.hooks.before.map(rejectBannedOwner),
-        after: [stampOnDevTimeline],
+        before: [
+          ...plugin.hooks.before.map((hook) => rejectBannedOwner(hook, database)),
+          ...scopeAndTraceBeforeHooks(database),
+        ],
+        after: scopeAndTraceAfterHooks(database),
       },
     },
   ]

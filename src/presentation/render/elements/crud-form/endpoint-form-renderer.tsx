@@ -22,9 +22,9 @@
  * On submit the runtime reads the form's `FormData`, builds a `type: 'fetch'`
  * action carrying the collected values as its `body`, and dispatches it through the
  * SHARED `executeFetchAction` — reusing the response-envelope evaluation, the
- * `onSuccess`/`onError` toast, and the `onSuccess` `status`/`refetch` client-state
- * effects (so a sibling `dataSource.system` directory grid refreshes after the
- * create). No island, no React-hydration race: the SSR `<form>` IS the live form.
+ * `onSuccess`/`onError` toast, and the `onSuccess` `status` client-state effect;
+ * the write itself refreshes a sibling `dataSource.system` directory grid after
+ * the create. No island, no React-hydration race: the SSR `<form>` IS the live form.
  *
  * Each field names its own explicit `control` (no table column type to derive
  * from); a `select` field carries `options`. The controls reuse the shared form
@@ -54,6 +54,7 @@ import { resolveInterpreterString } from '@/domain/models/app/languages/translat
 import {
   computeSubmitButtonClasses,
   type ButtonVariant,
+  buttonSlotAttributes,
 } from '@/presentation/design/button-default-classes'
 import { fieldDescriptionId } from '@/presentation/design/field-display'
 import { computeFormHelpTextClasses } from '@/presentation/design/form-layout-classes'
@@ -295,6 +296,7 @@ function renderSubmit(
 ): ReactElement {
   return (
     <button
+      {...buttonSlotAttributes()}
       type="submit"
       disabled
       data-awaits-script=""

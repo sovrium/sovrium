@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { withPrimaryReads } from '@/infrastructure/database/drizzle/read-routing'
 import { withCauseInMessage } from '@/infrastructure/database/drizzle/with-cause-in-message'
 import type { drizzleAdapter } from 'better-auth/adapters/drizzle'
 
@@ -13,6 +14,10 @@ type AuthAdapterFactory = ReturnType<typeof drizzleAdapter>
 /**
  * Wrap a Better Auth adapter factory so every rejected adapter call carries the
  * driver's message. See {@link withCauseInMessage} for why this is load-bearing.
+ *
+ * Every adapter call also reads the primary, never a read replica: sign-in,
+ * the session check and every other read of the auth tables must see what was
+ * just written (`read-routing.ts`).
  *
  * A `Proxy` rather than an explicit method-by-method wrapper: Better Auth's
  * `DBAdapter` surface (`create`, `findOne`, `findMany`, `update`, `updateMany`,
@@ -29,9 +34,9 @@ export const withDriverErrorMessages =
         const value: unknown = Reflect.get(target, property, receiver)
         if (typeof value !== 'function') return value
         return (...args: readonly unknown[]): unknown => {
-          const outcome: unknown = (value as (...a: readonly unknown[]) => unknown).apply(target, [
-            ...args,
-          ])
+          const outcome: unknown = withPrimaryReads(() =>
+            (value as (...a: readonly unknown[]) => unknown).apply(target, [...args])
+          )
           return outcome instanceof Promise
             ? outcome.catch((error: unknown) => {
                 throw withCauseInMessage(error)

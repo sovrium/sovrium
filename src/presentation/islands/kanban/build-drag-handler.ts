@@ -12,7 +12,7 @@ import {
   isCellDropId,
   isColumnDropId,
 } from './collision-detection'
-import { persistKanbanDrop, showErrorToast } from './persist-drop'
+import { persistKanbanDrop } from './persist-drop'
 import { runDropHook } from './run-drop-hook'
 import type { TableRecord } from '../runtime/types'
 import type { KanbanDrag } from '@/domain/models/app/pages/components/component-types/data/kanban/schema'
@@ -106,8 +106,8 @@ function reorderWithinCell(input: ReorderInput): readonly TableRecord[] | undefi
  * The write is unconditional: it used to be skipped outright whenever the board
  * declared no `drag` block, which — together with the `persistAction` gate that
  * used to sit inside `persistKanbanDrop` — is what made a drop paint and then
- * silently vanish on reload. `drag` now only supplies the override and the
- * failure toast, so it is passed through rather than gating.
+ * silently vanish on reload. `drag` now only supplies the drop hooks run once
+ * the write is saved.
  *
  * `updates` carries every axis the drop crossed and no more, so a lane move
  * leaves the column field alone and a diagonal move writes both in ONE request
@@ -117,8 +117,8 @@ function reorderWithinCell(input: ReorderInput): readonly TableRecord[] | undefi
  * On a board that cannot persist, the local paint IS the move: the function
  * returns before the request rather than issuing one it would have to ignore.
  *
- * A refused write puts the card where its record now is: the record as stored,
- * read again (`persist-drop.ts`), which may have moved since the board drew it.
+ * A refused write puts the card back, and the board reads the record again so
+ * it lands where the record now is (`persist-drop.ts`).
  *
  * Once the write answers OK, the board's drop hook for the new column runs on
  * the moved record (`run-drop-hook.ts`); a failed write reverts and runs none.
@@ -129,24 +129,15 @@ function moveToCell(
   updates: Readonly<Record<string, string>>
 ): void {
   const { localRecords, setLocalRecords, drag, tableName, persist, groupByField } = params
-  const previous = localRecords
   const next = localRecords.map((r) =>
     String(r['id'] ?? '') === activeId ? { ...r, ...updates } : r
   )
   setLocalRecords(next)
   if (!persist) return
-  void persistKanbanDrop({ drag, tableName: tableName ?? '' }, activeId, updates).then((result) => {
-    if (!result.ok) {
-      // Back to the record as stored when it could be read again, else as drawn before.
-      const { stored } = result
-      setLocalRecords(
-        stored === undefined
-          ? previous
-          : previous.map((r) => (String(r['id'] ?? '') === activeId ? stored : r))
-      )
-      showErrorToast(drag, result.refusal)
-      return
-    }
+  void persistKanbanDrop(tableName ?? '', activeId, updates).then((saved) => {
+    // A refused move: the write put every list back, the board's own read
+    // included, and read the record again; the board follows that read.
+    if (!saved) return
     // A hook answers to the column a card was dropped INTO: a lane-only move
     // keeps its column and asks nothing.
     const column = updates[groupByField]

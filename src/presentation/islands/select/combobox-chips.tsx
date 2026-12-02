@@ -61,12 +61,15 @@ export function ComboboxChipsField({
   inputId,
   name,
   label,
+  labelledBy,
   placeholder,
 }: {
   readonly inputId: string
   /** The field the set answers, marked on the input as a Select trigger marks its own. */
   readonly name: string | undefined
   readonly label: string | undefined
+  /** The field label's id, naming the input when it carries no name of its own. */
+  readonly labelledBy?: string | undefined
   readonly placeholder: string
 }): ReactElement {
   return (
@@ -78,7 +81,12 @@ export function ComboboxChipsField({
       <Combobox.Input
         id={inputId}
         aria-label={label}
+        {...(label === undefined && labelledBy !== undefined
+          ? { 'aria-labelledby': labelledBy }
+          : {})}
         data-name={name}
+        // The control a refusal of the field is drawn under, while no chip is chosen.
+        {...(name === undefined ? {} : { 'data-answer-of': name })}
         placeholder={placeholder}
         className={computeComboboxChipInputClasses()}
         data-slot="combobox-chip-input"

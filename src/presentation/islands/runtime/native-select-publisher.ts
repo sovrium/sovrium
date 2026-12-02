@@ -67,9 +67,17 @@ export function withAddress(use: (address: typeof NativeSelectAddress) => void):
   })
 }
 
-/** Open the page's mirrored selects and search boxes on the address, if it holds any. */
+/**
+ * Open the page's mirrored selects and search boxes on the address, if it holds
+ * any, a closed panel's among them (an island whose props draw one later), and
+ * seed the channel for an island control a closed panel holds.
+ */
 function restoreMirrored(): void {
-  if (document.querySelector(MIRRORED_SELECTOR) !== null)
+  if (
+    document.querySelector(
+      `${MIRRORED_SELECTOR},[data-island-props*="publishes-url"],[data-island-props*="&quot;url"]`
+    )
+  )
     withAddress((address) => address.restoreFromAddress(MIRRORED_SELECTOR, publish))
 }
 

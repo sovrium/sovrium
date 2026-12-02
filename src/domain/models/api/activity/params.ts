@@ -31,8 +31,17 @@ export const activityQuerySchema = Schema.Struct({
   pageSize: optionalField(Schema.String.annotate({ description: 'Items per page' })),
   tableName: optionalField(Schema.String.annotate({ description: 'Filter by table name' })),
   action: optionalField(
-    Schema.Literals(['create', 'update', 'delete', 'restore', 'permanent_delete']).annotate({
-      description: 'Filter by action',
+    Schema.Literals([
+      'create',
+      'update',
+      'delete',
+      'restore',
+      'permanent_delete',
+      'share',
+      'unshare',
+    ]).annotate({
+      description:
+        'Filter by action. `share` and `unshare` match entries only for an admin-equivalent caller; for anyone else they match nothing',
     })
   ),
   userId: optionalField(

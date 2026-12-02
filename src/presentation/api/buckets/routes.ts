@@ -30,19 +30,17 @@
 
 import { Effect } from 'effect'
 import { removeBucketFile } from '@/application/use-cases/buckets/bucket-file-programs'
+import { judgeStoredBucketFile } from '@/application/use-cases/buckets/file-rule-judgement'
 import {
   resolveDownloadBucket,
   resolveUploadBucket,
 } from '@/application/use-cases/buckets/resolve-bucket'
-import {
-  checkBucketUploadPath,
-  checkUploadFile,
-} from '@/application/use-cases/buckets/upload-policy'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import {
   bucketPermissionNeedsRole,
   isPublicBucketFile,
+  isSharedCacheableBucket,
   permitsBucketFileAction,
   type BucketFileCaller,
 } from '@/domain/models/app/buckets/bucket-file-access-validation'
@@ -52,18 +50,19 @@ import {
   resolveStoragePublicAccess,
 } from '@/domain/models/process-env/storage/storage-public-access'
 import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
-import { planDownload } from '@/presentation/api/buckets/download-response'
-import { deleteFailureResponse, persistUpload } from '@/presentation/api/buckets/file-writes'
+import { planDownload, type DownloadCacheScope } from '@/presentation/api/buckets/download-response'
+import { createHandleListBucketFiles } from '@/presentation/api/buckets/file-listing'
+import { deleteFailureResponse } from '@/presentation/api/buckets/file-writes'
+import { createHandlePostBucketFile } from '@/presentation/api/buckets/multipart-upload'
 import { refuseUnlessOwnerOrAdmin } from '@/presentation/api/buckets/object-ownership-gate'
 import { createHandleSignedServe } from '@/presentation/api/buckets/signed-download'
 import { createHandleBatchSign } from '@/presentation/api/buckets/signed-url-batch'
 import { createHandleSign, createHandleSignedUpload } from '@/presentation/api/buckets/signed-urls'
-import { defaultWriteGrant, deleteRefusal, denyWrite } from '@/presentation/api/buckets/write-gate'
+import { defaultWriteGrant, deleteRefusal } from '@/presentation/api/buckets/write-gate'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
-import { rejectUpload } from '@/presentation/api/runtime/upload-rejection'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type {
   AuthDatabaseError,
@@ -104,7 +103,7 @@ function createHandleGetBucketFile(app: App) {
     // documented model associates `permissions.download` with the private row,
     // so a declared `download` does not narrow a public bucket.
     if (isPublicBucketFile(bucket, isFilePublic(resolveStoragePublicAccess(process.env), key))) {
-      return answerDownload(c, key, bucket.name)
+      return answerDownload(c, key, bucket)
     }
 
     // Otherwise the bucket's `permissions.download` decides, falling back to
@@ -127,7 +126,13 @@ function createHandleGetBucketFile(app: App) {
           // enumeration surface, so it must never distinguish "absent" from
           // "forbidden" (S1 — a buckets bucket spec sets the anonymous half).
           if (!allowed) return notFound(c)
-          const download = planDownload(c, key, bucket.name)
+          // The bucket's download condition narrows the permission file by file; a
+          // file it refuses is answered as a key the bucket does not hold.
+          const caller = { app, bucket, userId: session?.userId }
+          if (!(yield* judgeStoredBucketFile(caller, 'download', key))) {
+            return notFound(c, 'File not found')
+          }
+          const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket))
           return Effect.isEffect(download) ? yield* download : download
         })
       )
@@ -135,9 +140,16 @@ function createHandleGetBucketFile(app: App) {
   }
 }
 
+/**
+ * Who may keep a downloaded file: any cache for a bucket nobody is checked
+ * before reading, the reader's browser alone for every other.
+ */
+const downloadCacheScope = (bucket: Bucket): DownloadCacheScope =>
+  isSharedCacheableBucket(bucket) ? 'shared' : 'reader'
+
 /** Serve a download no gate stands before: only a cache miss runs a program. */
-const answerDownload = (c: Context, key: string, bucket: string): Promise<Response> | Response => {
-  const download = planDownload(c, key, bucket)
+const answerDownload = (c: Context, key: string, bucket: Bucket): Promise<Response> | Response => {
+  const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket))
   return Effect.isEffect(download) ? runHandlerEffect(c, download) : download
 }
 
@@ -177,7 +189,7 @@ function canAct(input: {
 }) {
   const { bucket, action, session, undeclaredGrant, app } = input
   const permission = bucket.permissions?.[action]
-  return Effect.map(bucketCaller(permission, session), (caller) =>
+  return Effect.map(bucketCaller(permission, session, app), (caller) =>
     permitsBucketFileAction(permission, caller, { undeclaredGrant, app })
   )
 }
@@ -189,85 +201,13 @@ function canAct(input: {
  */
 function bucketCaller(
   permission: Parameters<typeof bucketPermissionNeedsRole>[0],
-  session: UserSession | undefined
+  session: UserSession | undefined,
+  app: App
 ): Effect.Effect<BucketFileCaller | undefined, AuthDatabaseError, AuthRepository> {
   if (session === undefined) return Effect.undefined
   return bucketPermissionNeedsRole(permission)
-    ? Effect.map(getUserRole(session.userId), (role) => ({ role }))
+    ? Effect.map(getUserRole(session.userId, app), (role) => ({ role }))
     : Effect.succeed({})
-}
-
-/**
- * Handle POST /api/buckets/:bucketName/files - Upload a file to a bucket
- *
- * Enforces per-bucket maxFileSize before authentication so oversized payloads
- * are rejected early (HTTP 413) regardless of auth state.
- * Rejects filenames containing path traversal sequences (e.g. ../).
- *
- * Gated by `permissions.upload` after file validation. `public: true` never widens
- * a write: undeclared, a public bucket admits an admin only (`defaultWriteGrant`);
- * an anonymous write needs `upload: 'all'` (401 anonymous / 404 wrong-role).
- */
-function createHandlePostBucketFile(app: App) {
-  return async (c: Context) => {
-    const bucket = resolveUploadBucket(app, c.req.param('bucketName'))
-    if (!bucket) {
-      return notFound(c, 'Bucket not found')
-    }
-
-    // Parse multipart body to access file metadata
-    const body = await c.req.parseBody()
-    const { file } = body
-    if (!file || !(file instanceof File)) {
-      return c.json(storageErrorBody('No file provided', 'BAD_REQUEST'), 400)
-    }
-
-    // Pre-authentication file rules (filename, size, MIME)
-    const rejection = checkUploadFile(bucket, file)
-    if (rejection) return rejectUpload(c, rejection)
-
-    // Optional `path` field: store the file at an explicit key (verbatim, no
-    // UUID prefix). Enables path-prefixed keys like `public/logo.png` that the
-    // STORAGE_PUBLIC_PATHS toggle matches against.
-    const explicitPath = typeof body['path'] === 'string' ? body['path'] : undefined
-    if (explicitPath !== undefined) {
-      const pathRejection = checkBucketUploadPath(bucket, explicitPath)
-      if (pathRejection) return rejectUpload(c, pathRejection)
-    }
-
-    // Permission gate — deliberately AFTER the validations above, so the 400 /
-    // 413 rejections stay reachable without a session.
-    const session = getSessionContext(c)
-    return runHandlerEffect(
-      c,
-      answerFailures(
-        c,
-        Effect.gen(function* () {
-          const allowed = yield* canAct({
-            bucket,
-            action: 'upload',
-            session,
-            undeclaredGrant: yield* defaultWriteGrant(app, bucket, session),
-            app,
-          })
-          if (!allowed) return denyWrite(c, session)
-
-          // An explicit `path` can name a key that already holds somebody's object:
-          // replacing it is a write over THAT object, judged per object.
-          const refusal = yield* refuseUnlessOwnerOrAdmin(c, {
-            app,
-            bucket,
-            action: 'upload',
-            session,
-            key: explicitPath,
-          })
-          if (refusal) return refusal
-
-          return yield* persistUpload(c, file, { bucket: bucket.name, session }, explicitPath)
-        })
-      )
-    )
-  }
 }
 
 /**
@@ -291,7 +231,7 @@ function createHandleDeleteBucketFile(app: App) {
       answerFailures(
         c,
         Effect.gen(function* () {
-          const caller = yield* bucketCaller(bucket.permissions?.delete, session)
+          const caller = yield* bucketCaller(bucket.permissions?.delete, session, app)
           const denied = deleteRefusal(c, { app, bucket, caller, session })
           if (denied !== undefined) return denied
 
@@ -308,6 +248,13 @@ function createHandleDeleteBucketFile(app: App) {
             key,
           })
           if (refusal) return refusal
+          // The delete condition narrows the permission file by file; a file it
+          // refuses is answered as a key the bucket does not hold.
+          if (
+            !(yield* judgeStoredBucketFile({ app, bucket, userId: session?.userId }, 'delete', key))
+          ) {
+            return notFound(c, 'File not found')
+          }
           // A chat attachment is deleted with its conversation only, and a file of
           // the signature namespace (evidence or a record's mark) with its own
           // retention, record or signer: here both are absent.
@@ -332,6 +279,7 @@ function createHandleDeleteBucketFile(app: App) {
 
 /**
  * Chain bucket routes onto a Hono app. Provides:
+ * - GET /api/buckets/:bucketName/files - List the files the caller may download
  * - GET /api/buckets/:bucketName/files/:filename - Download a file (auth-gated for private buckets)
  * - POST /api/buckets/:bucketName/files - Upload a file (enforces maxFileSize, auth-gated for private buckets)
  * - DELETE /api/buckets/:bucketName/files/:filename - Delete a file (auth-gated for private buckets)
@@ -346,8 +294,25 @@ export function chainBucketRoutes<T extends Hono>(honoApp: T, app: App): T {
   // `:filename{.+}` matches multi-segment storage keys (e.g. `public/logo.png`)
   // so path-prefixed public files resolve as a single `filename` param.
   const routedApp = honoApp
+    // The listing first: the greedy `:filename{.+}` route never matches it, but
+    // the order states which of the two a bare `/files` path belongs to.
+    .get(
+      '/api/buckets/:bucketName/files',
+      createHandleListBucketFiles(app, (bucket, session) =>
+        canAct({ bucket, action: 'download', session, undeclaredGrant: true, app })
+      )
+    )
     .get('/api/buckets/:bucketName/files/:filename{.+}', createHandleGetBucketFile(app))
-    .post('/api/buckets/:bucketName/files', acceptsUploadBody(createHandlePostBucketFile(app)))
+    .post(
+      '/api/buckets/:bucketName/files',
+      acceptsUploadBody(
+        createHandlePostBucketFile(app, (bucket, session) =>
+          Effect.flatMap(defaultWriteGrant(app, bucket, session), (undeclaredGrant) =>
+            canAct({ bucket, action: 'upload', session, undeclaredGrant, app })
+          )
+        )
+      )
+    )
     .on('DELETE', '/api/buckets/:bucketName/files/:filename{.+}', createHandleDeleteBucketFile(app))
     .post('/api/buckets/:bucketName/sign/batch', createHandleBatchSign(app))
     .post('/api/buckets/:bucketName/sign', createHandleSign(app))

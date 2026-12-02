@@ -1,0 +1,218 @@
+title: 'Harbor & Co'
+tagline: |
+  A careers page, seven hiring forms filled from their links, and the pipeline that moves every candidate on.
+intro: |
+  Harbor & Co: a group of three cafés by the harbour, hiring staff for the season. A public
+  careers page links each opening to the application, which opens on a welcome screen, asks four
+  short steps (in English or French), and ends on a page reviewing every answer before it is sent.
+  A reference form, an offer form with a drawn signature, an interview booking and a short barista
+  quiz follow the candidate through hiring. Behind a sign-in, the team moves each candidate from
+  New to Hired on a grid or a board, discusses them in comments and works through its tasks.
+audience: >-
+  A small team that hires through forms: the members who screen, interview and move candidates on,
+  the admin who also approves each hire and deletes records, the owners of the cafés who follow the
+  figures, and the accountant who prepares the payroll.
+glance:
+  - '**Tables** (10): application_responses, candidates, reference_responses, offer_acceptance_responses, past_jobs, staff_referrals, team_members, barista_quiz_responses, interviews, tasks'
+  - |-
+    **Pages** (16): summary (`/`, where every sign-in lands and the accountant is sent on), candidates (`/candidates`), board (`/candidates/board`),
+    interviews (`/interviews`), tasks (`/tasks`), applications (`/application_responses`),
+    references (`/reference_responses`), offer answers (`/offer_acceptance_responses`),
+    forms (`/all-forms`), quiz answers (`/quiz-answers`), new hires (`/new-hires`, the accountant's), careers (`/careers`, public), privacy (`/privacy`, public),
+    two-step sign-in (`/security`), the code step (`/two-step`), sign-in
+  - |-
+    **Forms** (7): application (`/forms/application`), reference (`/forms/reference`),
+    offer-acceptance (`/forms/offer-acceptance`), book-an-interview, barista-quiz, summer-2026
+    (closed), all public; staff-referral (`/forms/staff-referral`), for the team
+  - '**Automations** (12): add-candidate, welcome-the-application, transcribe-the-voice-note, post-the-application, prepare-the-interview, request-reference, drop-forged-reference, send-the-offer, drop-forged-offer-answer, record-offer-answer, approve-the-hire, write-the-offer-letter'
+  - '**Singletons**: auth, design, languages'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://jobs.harborandco.example`, and point that domain at the server. The reference and
+        offer emails build their links on it, and the QR code and the booking links are minted
+        from it.
+      - **Links that act only for their person**: each candidate gets a key when the app adds her;
+        the reference and offer links mailed for her carry it, and an answer whose key does not
+        match is removed and changes nothing. Set `HARBOR_LINK_SECRET` to a long random string
+        once. The demo's keys are public in `seed/`: re-seed with your own before going live.
+      - **The cookie notice**: it appears on every page until it is answered once, because the
+        barista quiz can tell Meta and Google Ads which job advert brought a visitor. The two
+        tracker ids in `config/forms/barista-quiz.yaml` are examples: put your own, or delete the
+        `trackers` block and the `consent` block in `app.yaml` together.
+      - **On the cafés' own website**: the application opts in to being framed
+        (`embed.enabled` in `config/forms/application.yaml`); list the sites allowed to show it
+        in `SOVRIUM_FORM_EMBED_ORIGINS`. Then add the launcher to a page of that site:
+        `<script src="https://jobs.harborandco.example/forms/embed.js" defer></script>` and a
+        button `<button data-sovrium-form="application" data-sovrium-mode="popup">Apply</button>`
+        (`slider`, `popover`, `side-tab` and `full-page` work too), or an
+        `<iframe src="https://jobs.harborandco.example/forms/application?embed=true">`. A form
+        that does not opt in is never framed.
+      - **CVs in your own storage**: set `STORAGE_PROVIDER=s3` with the `STORAGE_S3_*` settings and
+        every uploaded CV, voice note and offer letter is kept in that bucket rather than on the
+        server's disk.
+      - **Outside apps reading the applications**: the app is also an OAuth and OpenID Connect
+        server, so another tool can ask a person here for access to `application_responses`. Its
+        metadata is at `/.well-known/oauth-authorization-server`.
+  - heading: Forms of your own
+    body: |
+      - **Another form from one of these**: copy `config/forms/reference.yaml` to a new file, give
+        it a new `id` and `name`, and copy its table `config/tables/reference-responses.yaml` the
+        same way (new `id`, new `name`, `submitTo.table` pointing at it). Add both to `app.yaml`
+        and the form answers at `/forms/<name>`.
+      - **Going back to an earlier version**: the server keeps every configuration it started on
+        or applied, with or without `sovrium start app.yaml --watch`, under `.sovrium/history/`.
+        `sovrium history` lists them, `sovrium history diff` compares two, and
+        `sovrium history restore <id>` puts one back after checking it still validates.
+      - **Forms from other tools**: `sovrium import fetch typeform:<formId>`,
+        `sovrium import fetch jotform:<formId>` and `sovrium import fetch google-forms:<formId>`
+        bring a Typeform, a Jotform or a Google Forms form across the same way as a Fillout form
+        (see below).
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new
+  question is a column in the form's `config/tables/<form>-responses.yaml` and a field in a step
+  of `config/forms/<form>.yaml`, with its words in `config/languages.yaml`; a new link parameter is
+  a hidden field plus a `prefill` line reading `$query.<name>`.
+whatsInside: |
+  An open alternative to Fillout for a team that hires: the applications live in your own
+  database, and the forms, their rules and the pipeline are files you can read.
+
+  - **A careers page** at `/careers`, each opening linked to the application with its role chosen,
+    and a QR code of the application on the Summary for the café windows.
+  - **The application** at `/forms/application`: a welcome screen, four steps with Previous and
+    Next, a review page, Save and finish later, English and French. Its questions show what a form
+    can ask: an address in its parts, the place she travels from, a CV and a short video of the
+    cafés, the roles in a new order at each visit, a picture choice of drinks, an hourly rate in
+    euros, a start time and the dates she is away, the cafés ranked, past jobs as rows, a cover
+    letter in formatted text and a voice note written out for the team. One application per
+    email address.
+  - **More forms**: a reference with a 0 to 10 scale and a rating grid; an offer answer with a
+    drawn signature and an encrypted social security number; an interview booking in the team's
+    free hours; a barista quiz scored on the server, its answers and scores on the team's Quiz answers page; a staff referral for the team only, signed in
+    by a mailed link; last summer's form, closed with a notice.
+  - **Rules**: the years of experience only after café experience, a kitchen porter straight from
+    the role to the reference, the points for each time slot picked, the uniform size and the payroll number only for an accepted offer.
+  - **After an answer**: the candidate added with an AI summary, emails to the team and to the
+    applicant, a post to your own tool, a task for the interviewer, the reference request, an
+    admin's approval before the welcome email, and the offer letter as a PDF.
+  - **The team's side**: candidates on a grid and a board, comments on each, interviews and
+    tasks, every form with its count of answers, printable applications.
+  - **Access**: members work the pipeline, only an admin deletes and approves; the referee's
+    address is for admins, the interview notes for the Interviewers group; a café owner reads the
+    applications and the pipeline in full, references, offers, interviews and tasks staying with
+    the hiring team; the accountant reads only the accepted offers, on `/new-hires`, and must use
+    two-step sign-in. A reference and an offer answer count only from the link mailed for the
+    candidate. Single sign-on once your identity provider is set.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates four accounts, twelve applications and their candidates,
+  four references, two offer answers, two booked interviews and the team's tasks, dated relative
+  to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  The accounts, each with the password you chose: **elise.moreau@harborandco.example** (admin),
+  **marc.duval@harborandco.example** (member), **sofia.lind@harborandco.example** (viewer, a café
+  owner) and **paul.girard@harborandco.example** (accountant, asked to turn on two-step sign-in).
+
+  Then:
+
+  1. In a private window, open `/careers` and pick Barista: the application opens with the role
+     chosen. Answer the four steps, check the review page and send it.
+  2. Sign in as Elise or Marc. On **Candidates**, pick the **New** view: you are there, with a
+     summary in the notes once an AI provider is set. Open yourself and set the stage to Reference
+     check; the server log shows the reference email with its link.
+  3. Open that link (it carries `?candidate=<id>&token=<key>`) and answer as the referee: the
+     reference shows on **References**, linked to you. The same link with another key is removed.
+  4. Set your stage to Offer: the server log shows the offer email and its link. Open it, accept
+     with a start date and a signature, and find yourself in the Hired column of the **Board**; as
+     Elise, approve the hire in the console to send the welcome email.
+env:
+  - name: 'BASE_URL'
+    section: 'Your address'
+    description: |-
+      The address people reach this app at. The reference and offer emails build their links on
+      it; unset, they point at http://localhost:3000.
+    example: 'https://jobs.harborandco.example'
+  - name: 'HARBOR_LINK_SECRET'
+    section: 'Your address'
+    description: |-
+      A long random string mixed into each candidate's link key, so nobody can work one out.
+      Optional; set it once and keep it. It covers the candidates the app adds: the seeded demo
+      candidates' keys are public in `seed/candidates.yaml`, so re-seed with your own before going
+      live.
+    example: 'replace-with-a-long-random-string'
+  - name: 'HARBOR_INTERVIEW_CALENDAR'
+    section: 'Interview booking'
+    description: |-
+      The secret iCal address of the hiring manager's calendar. The booking form hides the times it
+      shows as busy. Unset, a placeholder is read and every weekly hour is offered.
+    example: 'https://calendar.example/ical/hiring-manager/private-0000000000/basic.ics'
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to show the application in a frame or a popup, separated by spaces.
+      Unset, no site may frame it.
+    example: 'https://www.harborandco.example'
+  - name: 'GEOCODER_URL'
+    section: 'Address suggestions'
+    description: |-
+      A geocoder this server asks for addresses as an applicant types hers (Photon, Nominatim or
+      Pelias). Only the typed text and the form's language are sent. Unset, the address is typed
+      in its parts.
+    example: 'https://geocoder.harborandco.example/search'
+  - name: 'HIRING_WEBHOOK_URL'
+    section: 'Other tools'
+    description: |-
+      The address each new application is posted to as JSON, such as a chat channel's incoming
+      webhook. Unset, nothing is sent. An address on your own network must also be listed in
+      SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS.
+    example: 'https://hooks.harborandco.example/applications'
+  - name: 'HARBOR_SSO_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML. With it, and the
+      addresses in config/auth.yaml, the sign-in page offers Sign in with SSO. Unset, sign-in is
+      by email only.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'STORAGE_S3_BUCKET'
+    section: 'File storage'
+    description: |-
+      The bucket the CVs, voice notes and offer letters are kept in, with STORAGE_PROVIDER=s3 and
+      the other STORAGE_S3_* settings. Unset, files stay on the server's disk.
+    example: 'harbor-and-co-cvs'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider that writes the application summaries: ollama for a model on your own machine,
+      or a hosted one with its key. Unset, the candidate is added without a summary.
+    example: 'ollama'
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, four accounts, twelve applications and their candidates, four references, two offer answers, two booked interviews and the team tasks, dated relative to the day you seed'
+migrate:
+  tool: Fillout
+  fetch: 'fillout:[eu/]<formId>'
+  tokenEnv: FILLOUT_TOKEN
+  steps:
+    - 'Create an API key in the Developer settings, then `export FILLOUT_TOKEN=…`'
+    - "`sovrium import fetch fillout:<formId> --out .sovrium-imports/fillout` (the id in the form's link; an account on the EU servers writes `fillout:eu/<formId>`) downloads the form and its submissions"
+    - '`sovrium import .sovrium-imports/fillout --config app.yaml` shows what would change; add `--write --apply` to add the form and its responses table and load the submissions'
+    - 'Or start from nothing: `sovrium init <dir> --from fillout:<formId>` scaffolds this app without its demo and runs the two steps above'
+  notes: |
+    The form answers at `/forms/<name>` and its submissions land in a table named after it,
+    `<form>_responses`. The questions, their choices, the link parameters (as hidden fields)
+    and the calculations' results are carried across. The API gives no pages, no logic and no
+    required answers, so the form arrives flat, as one page with no rules, and the report says
+    so: set the steps, the required answers and the rules by hand, using this app's forms as the
+    pattern, and add a page for the new responses like the Applications page.

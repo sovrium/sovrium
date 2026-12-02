@@ -11,9 +11,10 @@ Every option that decides who can sign in and what each visitor, member, agent o
 - [`auth`](#auth)
 - [`pages[].access`](#pagesaccess)
 - [`forms[].access`](#formsaccess)
-- [`forms[].antiSpam`](#formsantispam)
 - [`forms[].availability`](#formsavailability)
 - [`buckets[].permissions`](#bucketspermissions)
+- [`buckets[].permissions.fileRules`](#bucketspermissionsfilerules)
+- [`buckets[].permissions.fileRules.download`](#bucketspermissionsfilerulesdownload)
 - [`tables[].aiAccess`](#tablesaiaccess)
 - [`agents[].permissions`](#agentspermissions)
 - [`env[]`](#env)
@@ -26,16 +27,21 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.allowSignUp` | boolean | Whether a stranger may create an account through the enabled sign-in ways. true opens self-registration. Omitted or false, it is closed: accounts come from an admin, an invitation, or the first-admin environment variables. |
 | `sovrium docs config auth.immediateAccountDeletion` | boolean | Lets a signed-in user delete their own account at once: they ask, a confirmation link is mailed to them, and following it erases the account and everything in it. Needs outgoing email. false closes this door; the scheduled deletion, erased after a 7-day grace period, stays available either way. |
 | `sovrium docs config auth.strategies` | array | Ways a person can sign in: email and password, a magic link, a one-time code, or an external provider. Each way may appear only once. May be empty or omitted when auth.sso declares at least one identity provider (an SSO-only app); otherwise at least one is required. |
-| `sovrium docs config auth.strategies[]` | object | Authentication strategy configuration. Discriminated by `type` field: emailAndPassword, magicLink, or oauth. |
-| `sovrium docs config auth.strategies[].type` | enum | Which sign-in strategy this entry configures: emailAndPassword (an email and a password), magicLink (a one-time link sent by email) or oauth (a social provider such as Google or GitHub). |
-| `sovrium docs config auth.strategies[].minPasswordLength` | number | Minimum password length (6-128, default: 8) |
-| `sovrium docs config auth.strategies[].maxPasswordLength` | number | Maximum password length (8-256, default: 128) |
+| `sovrium docs config auth.strategies[]` | object | Authentication strategy configuration. Discriminated by `type` field: emailAndPassword, magicLink, oauth, anonymous, phone or wallet. |
+| `sovrium docs config auth.strategies[].type` | enum | Which sign-in strategy this entry configures: emailAndPassword (an email and a password), magicLink (a one-time link sent by email), oauth (a social provider such as Google or GitHub), anonymous (a guest account with no address, upgraded later), phone (a one-time code texted to a phone number) or wallet (a message signed with an Ethereum or Solana wallet). |
+| `sovrium docs config auth.strategies[].minPasswordLength` | number | The fewest characters a password may have, from 8 to 128. A password is never longer than 128 characters, whatever this says. |
 | `sovrium docs config auth.strategies[].requireEmailVerification` | boolean | Require a confirmed email address before a password account signs in. On by default beside a federated way in (an oauth strategy or an SSO provider), which links accounts by their address; off otherwise. |
 | `sovrium docs config auth.strategies[].autoSignIn` | boolean | Auto sign in after signup (default: true) |
-| `sovrium docs config auth.strategies[].expirationMinutes` | number | Link expiration time in minutes (default: 15). At most 60: a link is a credential sitting in a mailbox, so it may not outlive an hour. |
-| `sovrium docs config auth.strategies[].allowSignUp` | boolean | Whether a link asked for an address with no account creates that account. false sends links to existing accounts only, while the other sign-in ways keep auth.allowSignUp; true opens account creation by link alone. |
+| `sovrium docs config auth.strategies[].rejectBreachedPasswords` | boolean | Refuse a new password that appears in a list of passwords exposed in data breaches. The list is the operator’s: a file named by SOVRIUM_BREACHED_PASSWORDS_FILE, or a range service named by SOVRIUM_BREACHED_PASSWORDS_RANGE_URL. A password already set keeps signing in. |
+| `sovrium docs config auth.strategies[].allowSignUp` | boolean | Whether this way in may create an account for someone who has none: a magic link asked for an address with no account, a texted code confirmed for a number with no account, or a wallet signature from an address with no account. false lets only existing accounts in this way, while the other sign-in ways keep auth.allowSignUp; true opens account creation this way alone. |
 | `sovrium docs config auth.strategies[].providers` | array | OAuth providers to enable. Credentials loaded from environment variables. |
 | `sovrium docs config auth.strategies[].providers[]` | enum | Supported OAuth providers for social login |
+| `sovrium docs config auth.strategies[].role` | string | The role a guest account holds until it is upgraded. A role the app declares, held by guest accounts only: no other way of joining or of changing a role may give it, and it may not be an administrator role or the default role. |
+| `sovrium docs config auth.strategies[].deleteAfter` | string | Delete a guest account, with everything erasing an account deletes, once nobody has used it for this many days. From 1d to 365d. |
+| `sovrium docs config auth.strategies[].chains` | array | The chains whose wallets may sign in: ethereum (a message signed as EIP-4361 describes) and solana (a Sign-In With Solana message). Each listed once. |
+| `sovrium docs config auth.strategies[].chains[]` | enum | A chain whose wallets may sign in: ethereum or solana. |
+| `sovrium docs config auth.strategies[].ethereumChainIds` | array | The chain ids an Ethereum message may name: 1 is mainnet, 10 Optimism, 8453 Base. A message naming any other chain id is refused. Only with ethereum in chains. |
+| `sovrium docs config auth.strategies[].ethereumChainIds[]` | number | One Ethereum chain id, such as 1 for mainnet. |
 | `sovrium docs config auth.roles` | array | Roles of your own, on top of the built-in admin, member and viewer. Each carries a level that decides what it inherits. A built-in role may also be listed, with nothing but a `defaultLanding` (and `pickerLanding`) or a `label`, to choose where it lands after signing in or what the console calls it. |
 | `sovrium docs config auth.roles[]` | object | Custom role definition with name, optional description, hierarchy level, and post-login landing rules. |
 | `sovrium docs config auth.roles[].name` | string | Role name: lowercase, alphanumeric, hyphens. Must start with a letter. |
@@ -47,11 +53,37 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.roles[].dashboardTier` | enum | Native Admin Dashboard access tier. admin-editor = full read + write (publish); admin-viewer = read-only. admin-editor ⊇ admin-viewer. |
 | `sovrium docs config auth.roles[].canInvite` | boolean | Allows this role to invite users via POST /api/auth/admin/invite-user without being admin-equivalent. Absent means false. Does not lift the level ceiling (the invited role must be at or below this role) and does not cross tenants (the invitee inherits the inviter scope assignments). Denials remain 404. |
 | `sovrium docs config auth.defaultRole` | string | Role assigned to new users by default. Must be a built-in role (`admin`, `member`, `viewer`) or a name declared in `auth.roles`; any other name, including the admin-tier names, fails validation at startup. Defaults to member. |
-| `sovrium docs config auth.twoFactor` | boolean \| object | TOTP-based two-factor authentication |
+| `sovrium docs config auth.domains` | array | Email domains the app claims. A person with an address in one may sign up even while sign-up is closed, and joins with the claimed role once she has chosen her password through a link mailed to her address. |
+| `sovrium docs config auth.domains[]` | object | One claimed email domain and the role its people receive when they join by signing up. |
+| `sovrium docs config auth.domains[].domain` | string | The email domain the app claims: the part of an address after the @. Matched exactly and in any letter case; a subdomain is a different domain. |
+| `sovrium docs config auth.domains[].role` | string | The role a person of this domain receives once she has chosen her password through a link mailed to her address. A built-in or declared role; never an administrator role. |
+| `sovrium docs config auth.allowedEmailDomains` | array | The only email domains whose people may sign up and sign in. An address of any other domain gets no account and no session, administrators included, and credentials already issued to one are ignored. Every claimed domain must be listed. |
+| `sovrium docs config auth.allowedEmailDomains[]` | string | An email domain whose people may hold an account: the part of an address after the @. Matched exactly and in any letter case; a subdomain is a different domain. |
+| `sovrium docs config auth.attributes` | array | Values declared on each account, such as a region or a cost centre. Only an administrator sets them; a row rule or a page filter reads them as `$currentUser.attributes.<name>`, and a rule comparing with a value the account does not hold admits no row. |
+| `sovrium docs config auth.attributes[]` | object | One value every account may hold, set by an administrator and read by row rules and page filters. |
+| `sovrium docs config auth.attributes[].name` | string | The name the value is read by, as `$currentUser.attributes.<name>`: a lowercase letter, then lowercase letters, digits and underscores. |
+| `sovrium docs config auth.attributes[].type` | enum | What the value holds: a line of text, a number, true or false, or one of a list of options. |
+| `sovrium docs config auth.attributes[].label` | string | What the value is called where an administrator reads it. |
+| `sovrium docs config auth.attributes[].options` | array | The values the attribute may hold. |
+| `sovrium docs config auth.attributes[].options[]` | string | One value the attribute may hold. |
+| `sovrium docs config auth.networkAccess` | array | Address rules per role and surface. An account outside its networks is treated as signed out there, and cannot sign in from where it could reach nothing. |
+| `sovrium docs config auth.networkAccess[]` | object | The networks from which the accounts of some roles may use some surfaces of the app. |
+| `sovrium docs config auth.networkAccess[].allow` | array | The networks from which the rule lets its accounts in. A request from anywhere else is answered as if it carried no credential. |
+| `sovrium docs config auth.networkAccess[].allow[]` | string | An IPv4 or IPv6 address, or a CIDR range |
+| `sovrium docs config auth.networkAccess[].roles` | array | The roles the rule applies to. Omitted, it applies to every signed-in account. |
+| `sovrium docs config auth.networkAccess[].roles[]` | string | A role the rule applies to |
+| `sovrium docs config auth.networkAccess[].surfaces` | array | Where the rule applies: app, api, console. Omitted, it applies to all three. |
+| `sovrium docs config auth.networkAccess[].surfaces[]` | enum | app: the pages and forms; api: the HTTP API and the MCP endpoint; console: the operator console |
+| `sovrium docs config auth.twoFactor` | boolean \| object | Two-factor authentication: an authenticator app (TOTP), backup codes, and optionally a code texted to a confirmed phone number |
 | `sovrium docs config auth.twoFactor.issuer` | string | Issuer name shown in authenticator apps |
 | `sovrium docs config auth.twoFactor.backupCodes` | boolean | Generate backup codes for recovery |
 | `sovrium docs config auth.twoFactor.digits` | enum | Number of digits in TOTP code (6 or 8) |
 | `sovrium docs config auth.twoFactor.period` | number | Code rotation period in seconds |
+| `sovrium docs config auth.twoFactor.phone` | boolean | Let a person whose account holds a confirmed phone number receive her second-step code by text message, through the SMS gateway the operator configures (SMS_GATEWAY_URL, SMS_ALLOWED_COUNTRY_CODES). |
+| `sovrium docs config auth.twoFactor.required` | object | Make a second factor compulsory, for every account or for the listed roles. A person without one is sent to the enrolment page and reaches nothing else until she has enrolled. |
+| `sovrium docs config auth.twoFactor.required.enrolPage` | string | Path of the page where a person who must enrol sets up her second factor. Every other page sends her there until she has. A path on this app that the app declares as a page. |
+| `sovrium docs config auth.twoFactor.required.roles` | array | The roles whose members must enrol. Omitted, every account must. An empty list is refused. |
+| `sovrium docs config auth.twoFactor.required.roles[]` | string | A role whose members must enrol |
 | `sovrium docs config auth.apiKeys` | boolean | Enable self-service API keys: a signed-in user can create, list and revoke their own keys and authenticate /api/* requests with the x-api-key header. Keys inherit their creator’s role. |
 | `sovrium docs config auth.deviceAuthorization` | boolean | Let the sovrium CLI sign in with a short code approved in the browser: the CLI requests a code, a signed-in user approves it, and the CLI redeems it once for an API key of that user. Requires apiKeys: true. |
 | `sovrium docs config auth.emailTemplates` | object | Templates for all authentication-related emails |
@@ -63,6 +95,10 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.emailTemplates.resetPassword.subject` | string | Email subject line with optional $variable substitution |
 | `sovrium docs config auth.emailTemplates.resetPassword.text` | string | Plain text email body with optional $variable substitution |
 | `sovrium docs config auth.emailTemplates.resetPassword.html` | string | HTML email body with optional $variable substitution |
+| `sovrium docs config auth.emailTemplates.choosePassword` | object | Email template configuration with subject and body content. $variables are substituted where the email type provides them: $name, $email, $url, $otp, $codes, $organizationName, $inviterName, and $appName (the app name, in every email). |
+| `sovrium docs config auth.emailTemplates.choosePassword.subject` | string | Email subject line with optional $variable substitution |
+| `sovrium docs config auth.emailTemplates.choosePassword.text` | string | Plain text email body with optional $variable substitution |
+| `sovrium docs config auth.emailTemplates.choosePassword.html` | string | HTML email body with optional $variable substitution |
 | `sovrium docs config auth.emailTemplates.magicLink` | object | Email template configuration with subject and body content. $variables are substituted where the email type provides them: $name, $email, $url, $otp, $codes, $organizationName, $inviterName, and $appName (the app name, in every email). |
 | `sovrium docs config auth.emailTemplates.magicLink.subject` | string | Email subject line with optional $variable substitution |
 | `sovrium docs config auth.emailTemplates.magicLink.text` | string | Plain text email body with optional $variable substitution |
@@ -88,6 +124,25 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.emailTemplates.invitation.text` | string | Plain text email body with optional $variable substitution |
 | `sovrium docs config auth.emailTemplates.invitation.html` | string | HTML email body with optional $variable substitution |
 | `sovrium docs config auth.invitationTokenExpiry` | string \| number | Lifetime of single-use admin invitation tokens. Defaults to 72h when omitted. |
+| `sovrium docs config auth.accessRequests` | object | Let signed-in people ask an administrator to invite someone or to give them a role. An approver decides from the email she receives or through the API. |
+| `sovrium docs config auth.accessRequests.roles` | array | The roles a request may ask for. None of them may be an administrator role: an administrator is made by an administrator, never through a request. |
+| `sovrium docs config auth.accessRequests.roles[]` | string | A role a request may ask for. |
+| `sovrium docs config auth.accessRequests.kinds` | array | The kinds of request the app accepts: `invite` (have someone invited) and `role` (hold a role oneself). Both by default. |
+| `sovrium docs config auth.accessRequests.kinds[]` | enum | What a request may ask for: `invite` to have someone invited with a role, `role` to hold a role oneself. |
+| `sovrium docs config auth.accessRequests.requesters` | array | The roles whose members may make a request. By default, every role that is not an approver. |
+| `sovrium docs config auth.accessRequests.requesters[]` | string | A role whose members may make a request. |
+| `sovrium docs config auth.accessRequests.approvers` | array | The roles whose members decide on requests. Each must be an administrator role; by default, every administrator role of the app. |
+| `sovrium docs config auth.accessRequests.approvers[]` | string | A role whose members decide on requests. |
+| `sovrium docs config auth.inviteLinks` | object | Open invite links: a link, created through the API, that lets whoever holds it ask for an invitation to her own address with one role, until it expires, is revoked or has been used its number of times. |
+| `sovrium docs config auth.inviteLinks.roles` | array | The roles a link may grant. None of them may be an administrator role or the guest role of an anonymous strategy. |
+| `sovrium docs config auth.inviteLinks.roles[]` | string | A role a link may grant. |
+| `sovrium docs config auth.inviteLinks.creators` | array | The roles whose members may create, list and revoke links. A creator may only make a link for a role at or below her own level. |
+| `sovrium docs config auth.inviteLinks.creators[]` | string | A role whose members may create links. |
+| `sovrium docs config auth.inviteLinks.maxLifetime` | string | The longest a link may last, as a number of days such as "7d", at most "90d". A link asked for longer is refused; one asked for no lifetime lasts this long. |
+| `sovrium docs config auth.sessions` | object | How long a signed-in session may last, and whether an account may be signed in more than once. Without it, a session lasts seven days and is extended while it is used. |
+| `sovrium docs config auth.sessions.idleTimeout` | string | End a session nobody has used for this long, such as "30m" or "8h". At least 5 minutes. |
+| `sovrium docs config auth.sessions.absoluteTimeout` | string | End a session this long after it was opened, however much it is used, such as "12h" or "7d". At least 15 minutes. |
+| `sovrium docs config auth.sessions.single` | boolean | Keep one session per account: a new sign-in ends the account’s other sessions, on every device. |
 | `sovrium docs config auth.sso` | array | Identity providers users can sign in with, over OpenID Connect or SAML 2.0. Declared in config only; providers cannot be registered at runtime. |
 | `sovrium docs config auth.sso[]` | object | One single sign-on identity provider. type oidc takes an oidc block, type saml a saml block. |
 | `sovrium docs config auth.sso[].id` | string | Stable identifier of the identity provider, used in its callback URL. Lowercase letters, digits and hyphens, starting with a letter. Changing it breaks the redirect URI registered at the provider. |
@@ -122,6 +177,7 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.sso[].roleMapping.map` | object | Claim value → role name. Entries are tried in the order written; the first value the user carries decides. Only an entry written here can grant an admin role. |
 | `sovrium docs config auth.sso[].roleMapping.default` | string | The role given when no entry matches. Never an admin role. Defaults to auth.defaultRole. |
 | `sovrium docs config auth.sso[].allowSignUp` | boolean | Whether a first sign-in creates an account. false admits only accounts that already exist: invited, created by an admin, or provisioned through SCIM. |
+| `sovrium docs config auth.sso[].sessionLength` | string | End a session opened through this provider this long after sign-in, however much it is used, such as "8h": the person then signs in through the provider again. With auth.sessions.absoluteTimeout too, the shorter of the two ends it. At least 15 minutes. |
 | `sovrium docs config auth.passkeys` | boolean \| object | Passkey (WebAuthn) sign-in. A signed-in user registers a passkey, then signs in with it without a password. The relying party is derived from BASE_URL. |
 | `sovrium docs config auth.passkeys.rpName` | string | The name an authenticator shows when it saves the passkey. Defaults to the app name. |
 | `sovrium docs config auth.passkeys.requireForAdmin` | boolean | Admit an admin-tier account to the admin plane only from a session it opened with a passkey. Its password session can still register one. Over MCP, the admin-only tools need an OAuth token authorised from a passkey session; an API key never qualifies. |
@@ -154,6 +210,9 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config pages[].access.require` | enum \| array | Permission value for a single operation. 'all' (everyone), 'authenticated' (logged-in users), or role array ['admin', 'editor']. |
 | `sovrium docs config pages[].access.require[]` | string | One role name that has access: a built-in role or one declared in `auth.roles`. |
 | `sovrium docs config pages[].access.redirectTo` | string | Path a visitor who has not signed in is sent to. A signed-in person without the required role is answered 404, never redirected. |
+| `sovrium docs config pages[].access.password` | string | A shared password visitors type before they see what it guards, read from a variable the app declares in `env`, written `$env.NAME`. A literal password is refused, and so is a variable that declares a `default`: the value lives in the environment, never in the config. Changing the value locks every visitor out until they type the new one. |
+| `sovrium docs config pages[].access.emailDomains` | array | Admit only signed-in accounts whose confirmed address is in one of these email domains, matched exactly and in any letter case; a subdomain is another domain. An account whose address is not confirmed is outside every domain. Anyone else is answered 404, as for a form or page that does not exist. It narrows a sign-in, so `require` must ask for one. |
+| `sovrium docs config pages[].access.emailDomains[]` | string | One email domain: the part of an address after the @, such as "atelier-marceau.fr", with no @, wildcard, scheme or path. |
 
 ## `forms[].access`
 
@@ -162,18 +221,19 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config forms[].access` | object | Access control for a form. Reuses the shared permission model. |
 | `sovrium docs config forms[].access.require` | enum \| array | Permission value for a single operation. 'all' (everyone), 'authenticated' (logged-in users), or role array ['admin', 'editor']. |
 | `sovrium docs config forms[].access.require[]` | string | One role name that has access: a built-in role or one declared in `auth.roles`. |
-| `sovrium docs config forms[].access.redirectTo` | string | URL path to redirect unauthenticated/unauthorized submitters |
-
-## `forms[].antiSpam`
-
-| Option | Kind | What it does |
-| --- | --- | --- |
-| `sovrium docs config forms[].antiSpam` | object | Anti-spam controls for form submissions (honeypot, rate-limit) |
-| `sovrium docs config forms[].antiSpam.honeypot` | boolean | When true, server adds a hidden honeypot field; bots that fill it are blocked |
-| `sovrium docs config forms[].antiSpam.rateLimit` | object | Rate-limit configuration for form submissions |
-| `sovrium docs config forms[].antiSpam.rateLimit.perIp` | number | Maximum submissions per IP within the time window |
-| `sovrium docs config forms[].antiSpam.rateLimit.perForm` | number | Maximum submissions per form (all IPs) within the time window |
-| `sovrium docs config forms[].antiSpam.rateLimit.windowSeconds` | number | Rolling time window in seconds for rate-limit counting |
+| `sovrium docs config forms[].access.password` | string | A shared password visitors type before they see what it guards, read from a variable the app declares in `env`, written `$env.NAME`. A literal password is refused, and so is a variable that declares a `default`: the value lives in the environment, never in the config. Changing the value locks every visitor out until they type the new one. |
+| `sovrium docs config forms[].access.emailDomains` | array | Admit only signed-in accounts whose confirmed address is in one of these email domains, matched exactly and in any letter case; a subdomain is another domain. An account whose address is not confirmed is outside every domain. Anyone else is answered 404, as for a form or page that does not exist. It narrows a sign-in, so `require` must ask for one. |
+| `sovrium docs config forms[].access.emailDomains[]` | string | One email domain: the part of an address after the @, such as "atelier-marceau.fr", with no @, wildcard, scheme or path. |
+| `sovrium docs config forms[].access.countries` | object | Admits or refuses a visitor by the country of the address the request comes from, read from the GeoIP country database named in `GEOIP_DATABASE`. Write `block` or `allow`, not both. Without a readable database every visitor is refused. |
+| `sovrium docs config forms[].access.countries.block` | array | Countries whose visitors are answered as if the form did not exist. An address the database places in no country is admitted. |
+| `sovrium docs config forms[].access.countries.block[]` | string | One country, by its ISO 3166-1 alpha-2 code in capitals, such as "FR" or "GB". Only assigned codes are accepted: "UK" and "EU" are refused. |
+| `sovrium docs config forms[].access.countries.allow` | array | The only countries whose visitors are admitted; everyone else, an address the database places in no country included, is answered as if the form did not exist. |
+| `sovrium docs config forms[].access.countries.allow[]` | string | One country, by its ISO 3166-1 alpha-2 code in capitals, such as "FR" or "GB". Only assigned codes are accepted: "UK" and "EU" are refused. |
+| `sovrium docs config forms[].access.expires` | array | Roles of `require` that stop admitting their members from a given day. An account still holding another role of `require` that has not expired keeps its access. Needs `require` to be a list of roles, each role named once. |
+| `sovrium docs config forms[].access.expires[]` | object | One role of `require` and the moment it stops admitting its members. |
+| `sovrium docs config forms[].access.expires[].role` | string | A role named in `require`. |
+| `sovrium docs config forms[].access.expires[].on` | string | When the role stops admitting its members: a date (`2026-12-31`, from midnight UTC that day) or an instant with its offset (`2026-12-31T18:00:00+01:00`). |
+| `sovrium docs config forms[].access.redirectTo` | string | Where a signed-out visitor the form refuses is sent to sign in; a signed-in reader without the role is answered 404. |
 
 ## `forms[].availability`
 
@@ -183,6 +243,9 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config forms[].availability.opensAt` | string | ISO 8601 timestamp at which the form opens for submissions |
 | `sovrium docs config forms[].availability.closesAt` | string | ISO 8601 timestamp at which the form closes |
 | `sovrium docs config forms[].availability.maxSubmissions` | number | Maximum number of submissions accepted before the form auto-closes |
+| `sovrium docs config forms[].availability.oneResponsePer` | enum | Accept one answer per respondent. `account`: a signed-in account that has answered is shown an "already answered" notice and its next submission is refused, on every address of the form; it needs `access.require` to ask for a sign-in. `browser`: after an answer, a cookie carrying no answer and no identifier marks that browser, which then sees the same notice; clearing the browser data removes it, so use `account` when one answer per person must hold. Only accepted submissions count. |
+| `sovrium docs config forms[].availability.draft` | boolean | Keep the form offline while it is being written. Every address a visitor reaches it by answers as a form that does not exist, and a page placing it draws nothing of it. A signed-in admin previews it at its address: her answers are checked and not kept. Remove the key to publish the form. |
+| `sovrium docs config forms[].availability.timeLimit` | string | How long a respondent has to answer, as a number followed by m (minutes) or h (hours), from 1m to 24h. A timer counts down and the form sends the answers it holds when time runs out; a later submission is refused. A signed-in respondent keeps one clock from her first opening; a visitor who is not signed in starts again on each opening. |
 | `sovrium docs config forms[].availability.closedPage` | object | Custom closed-form UI block (title, message, optional CTA link) |
 | `sovrium docs config forms[].availability.closedPage.type` | enum | How a closed form answers. `page`, the only shape, draws the notice below in place of the form. |
 | `sovrium docs config forms[].availability.closedPage.title` | string | Heading shown to a visitor who arrives while the form is closed. Accepts a `$t:` key. |
@@ -206,6 +269,25 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config buckets[].permissions.signUpload[]` | string | One role name that has access: a built-in role or one declared in `auth.roles`. |
 | `sovrium docs config buckets[].permissions.delete` | enum \| array | Who can delete files from this bucket |
 | `sovrium docs config buckets[].permissions.delete[]` | string | One role name that has access: a built-in role or one declared in `auth.roles`. |
+
+## `buckets[].permissions.fileRules`
+
+One row per action. Every action takes the options listed for `buckets[].permissions.fileRules.download` below.
+
+| Option | Kind | What it does |
+| --- | --- | --- |
+| `sovrium docs config buckets[].permissions.fileRules` | object | A condition on each file, per action, written like a table row rule (field, operator, value, with and/or groups and $currentUser values) over uploadedBy, folder, key and mimeType. It narrows the roles the action admits; administrators and the roles in exemptRoles are not narrowed. A refused file is answered as a file that does not exist. |
+| `sovrium docs config buckets[].permissions.fileRules.upload` | object | What a file has to satisfy to be stored in this bucket, judged against its key, the caller as its uploader and its type. Also judged when an upload link is minted. |
+| `sovrium docs config buckets[].permissions.fileRules.download` | object | Which files of this bucket the caller may download. It also decides which files a listing returns and for which files a download link is minted, including the link a record reader receives for an attachment. |
+| `sovrium docs config buckets[].permissions.fileRules.delete` | object | Which files of this bucket the caller may delete. |
+
+## `buckets[].permissions.fileRules.download`
+
+| Option | Kind | What it does |
+| --- | --- | --- |
+| `sovrium docs config buckets[].permissions.fileRules.download` | object | Which files of this bucket the caller may download. It also decides which files a listing returns and for which files a download link is minted, including the link a record reader receives for an attachment. |
+| `sovrium docs config buckets[].permissions.fileRules.download.when` | object | The condition a stored file must meet for this action: a `field`, `operator`, `value` triple, or an `and`/`or` group of them. `field` is `uploadedBy`, `folder`, `key` or `mimeType`; `operator` is `eq`, `neq` or `in` (`contains` is refused, since each field holds one value); `value` is a literal or a `$currentUser` reference such as `$currentUser.id`. A file the condition does not admit is answered as a file that does not exist. |
+| `sovrium docs config buckets[].permissions.fileRules.download.exemptRoles` | array | Roles this condition does not narrow: a caller holding one acts on every file the action's permission lets her reach. Administrators are never narrowed. Each entry must be a role the app declares. |
 
 ## `tables[].aiAccess`
 
@@ -242,5 +324,6 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config env[].key` | string | Environment variable key (uppercase snake_case, e.g., API_KEY) |
 | `sovrium docs config env[].description` | string | Description of what this env var is used for |
 | `sovrium docs config env[].required` | boolean | Whether this variable must be set. Defaults to true: an unset required variable refuses to boot. |
+| `sovrium docs config env[].fromStore` | string | Read this variable's value at run time from the operator's secret store (`SECRETS_PROVIDER`), as `path#key`: the secret at `path` and the key inside it, such as `billing/stripe#apiKey`. Only automations, connections and postgres.secrets may read such a variable. Without a secret store on the instance, it is read from the environment like any other. |
 | `sovrium docs config env[].default` | string | Default value used when the environment variable is not set. If both required and default are provided, default acts as fallback. |
 | `sovrium docs config env[].secret` | boolean | Whether `default` holds a credential. Defaults to TRUE: omit it and the default is redacted wherever the config is reflected to an operator. Set `secret: false` to let a harmless default (a port, a region, a base URL) render verbatim in the configuration-as-booted view of the admin console (/_admin/changelog?view=current) instead of ***. |

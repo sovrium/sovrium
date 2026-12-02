@@ -79,6 +79,8 @@ export type PreparedData =
       readonly seed: 'loaded' | 'failed' | 'none'
       /** The seed run's own output, when it failed. */
       readonly seedOutput: string
+      /** How long the seed run took, wall clock, in milliseconds; `0` when none ran. */
+      readonly seedMs: number
     }
   | { readonly ok: false; readonly output: string }
 
@@ -103,13 +105,15 @@ export const prepareProjectData = (input: {
     if (!admin.ok) return { ok: false, output: admin.output }
   }
   if (!existsSync(join(dirname(configFile), 'seed'))) {
-    return { ok: true, adminCreated: hasAuth, seed: 'none', seedOutput: '' }
+    return { ok: true, adminCreated: hasAuth, seed: 'none', seedOutput: '', seedMs: 0 }
   }
+  const startedAt = performance.now()
   const seed = runOwnVerb(['seed', configFile, ...(input.seedArgs ?? [])], input.seedEnv ?? {})
   return {
     ok: true,
     adminCreated: hasAuth,
     seed: seed.ok ? 'loaded' : 'failed',
     seedOutput: seed.ok ? '' : seed.output,
+    seedMs: Math.round(performance.now() - startedAt),
   }
 }

@@ -23,8 +23,8 @@
  *
  * Both guards default to "off" when their spam-protection field is unset —
  * a configuration that turns ON guest comments without an explicit
- * `spamProtection` block still gets the honeypot + rate-limit floor but no
- * content-based classification. This keeps zero-config blogs from
+ * `spamProtection` block still gets the honeypot and the per-address limit
+ * every guest thread carries, but no content-based classification. This keeps zero-config blogs from
  * accidentally rejecting legitimate visitor comments that happen to
  * include a link.
  */

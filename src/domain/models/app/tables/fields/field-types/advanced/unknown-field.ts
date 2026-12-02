@@ -56,6 +56,7 @@ export const KNOWN_FIELD_TYPES = [
   'relationship',
   'rich-text',
   'rollup',
+  'sheet',
   'single-attachment',
   'single-line-text',
   'single-select',
@@ -74,12 +75,19 @@ export const KNOWN_FIELD_TYPES = [
  * does not fail on an unrecognised `type`; rejecting the value is left to the
  * two layers that can name the offending field.
  *
- * An unrecognised type is refused TWICE, and both were measured, not assumed:
+ * An unrecognised type is refused when the config is read, by every reader, with
+ * one sentence:
  *
  *   sovrium validate -> `Unknown field type "sinlge-line-text" in field "f"`
  *                       (`detectUnknownFieldTypes`, a live `runPostDecodeChecks` sweep)
- *   sovrium start    -> `Failed to generate CREATE TABLE DDL:
- *                        Unknown field type: sinlge-line-text`
+ *   sovrium start,   -> the same sentence, from the same sweep, run when the config
+ *   a reload            is read and before any table is migrated (nothing starts, and
+ *                       a refused reload keeps the previous config serving)
+ *
+ * The DDL mapper still throws `Unknown field type: sinlge-line-text` when asked
+ * for such a column. That throw is only a backstop now, for a caller that skips
+ * the read checks (the in-process test harness, for one); no start or reload
+ * reaches it.
  *
  * An earlier revision of this comment said such a field "passes schema
  * validation" and justified the deferral by "PostgreSQL transaction rollback".

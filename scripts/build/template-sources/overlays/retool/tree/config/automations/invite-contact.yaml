@@ -1,0 +1,58 @@
+# Sends a customer contact her invitation to the portal, as the `customer`
+# role, and adds her to her company's portal contacts so the portal shows
+# that company's orders and no other.
+name: invite-contact
+label: Invite a customer contact
+description: Invite a customer's contact to the portal and link her to her company.
+enabled: true
+trigger:
+  type: form
+  form: invite-contact
+actions:
+  - name: company
+    type: record
+    operator: list
+    props:
+      table: customers
+      filter:
+        conditions:
+          - { field: name, operator: equals, value: '{{trigger.data.company}}' }
+      limit: 1
+  - name: known
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '{{company.records}}', operator: isNotEmpty }
+  - name: invite
+    type: auth
+    operator: inviteUser
+    props:
+      email: '{{trigger.data.email}}'
+      name: '{{trigger.data.name}}'
+      role: customer
+  # Her company keeps its other contacts: the new one is added to them.
+  - name: contacts
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        current: '{{company.records.0.contacts}}'
+        added: '{{invite.userId}}'
+      code: |
+        async function execute(context) {
+          const current = context.inputData.current
+          const ids = Array.isArray(current) ? current.map((c) => (typeof c === 'object' ? c.id : c)) : []
+          return { ids: [...new Set([...ids, context.inputData.added])] }
+        }
+  - name: link
+    type: record
+    operator: update
+    props:
+      table: customers
+      filter:
+        conditions:
+          - { field: id, operator: equals, value: '{{company.records.0.id}}' }
+      data:
+        contacts: '{{contacts.ids}}'

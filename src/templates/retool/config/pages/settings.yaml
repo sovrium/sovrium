@@ -1,0 +1,78 @@
+# The settings the team changes while the app runs: the company's name, the
+# support address and the refund approval threshold. They are one row of the
+# settings table, edited in the drawer; the refund-approval workflow reads
+# the threshold on every new request. Admins only. The app's structure, its
+# pages, tables and workflows, is changed in the config files, never here.
+name: settings
+path: /settings
+access:
+  require: [admin, finance, ops, viewer]
+  redirectTo: /sign-in
+meta:
+  title: Settings · Alder & Pine Supply
+  description: The company details and the refund approval threshold.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.settings'
+          - type: container
+            props:
+              className: flex max-w-3xl flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: '$t:ui.a-refund-above-the-threshold-needs-an-admin-s-ap'
+              - type: list
+                props:
+                  aria-label: '$t:ui.settings'
+                dataSource:
+                  table: settings
+                  limit: 1
+                onRowClick:
+                  action: openSheet
+                  component: settings-record
+                listDisplay:
+                  emptyMessage: '$t:ui.no-settings-yet-until-a-threshold-is-set-every-r'
+                  itemTemplate:
+                    title: $record.company_name
+                    subtitle: $record.support_email
+                    metadata:
+                      - { field: refund_threshold, format: currency }
+              # The workflow reads the first settings row only: an admin adds it
+              # once, then finance or an admin opens it from the list to change it.
+              - type: button
+                visibility:
+                  roles: [admin]
+                variant: outline
+                props:
+                  className: self-start
+                content: '$t:ui.add-settings'
+                action:
+                  action: openSheet
+                  component: settings-record
+          - type: sheet
+            id: settings-record
+            drawerSide: right
+            drawerSize: sm
+            title: '$t:ui.settings'
+            dataSource:
+              table: settings

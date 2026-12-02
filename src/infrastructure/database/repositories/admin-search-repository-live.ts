@@ -23,6 +23,7 @@ import {
 } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { labelTextSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
 import { bestEffort } from '@/infrastructure/logging/best-effort'
 import {
   readConversations,
@@ -67,18 +68,24 @@ const updatedAtValue = (dialect: Dialect, date: Date): number | Date =>
 // is built once and read by operators in every language, so the kind travels as
 // `type` and is named at read time, in the reader's language.
 
-/** Read one operator table's records into index rows (id + first text column label). */
+/**
+ * Read one operator table's records into index rows (id + first text column
+ * label). A translatable column (`languageColumns`) gives its default-language
+ * text: its stored language map would title the record on SQLite and, on
+ * PostgreSQL, a `jsonb` operand beside `varchar` ones fails the whole read.
+ */
 const readTableRecords = (
   { client: db, dialect }: DatabaseService,
   displayName: string,
-  textColumns: readonly string[]
+  textColumns: readonly string[],
+  languageColumns: Readonly<Record<string, string>> = {}
 ): Promise<readonly AdminSearchUpsertRow[]> => {
   const physical = sanitizeTableName(displayName)
   // Build a label expression: COALESCE over the text columns, falling back to id.
   const labelExpr =
     textColumns.length > 0
       ? sql.join(
-          textColumns.map((column) => sql.identifier(column)),
+          textColumns.map((column) => labelTextSqlOn(dialect.kind, column, languageColumns)),
           sql`, `
         )
       : sql`id`
@@ -151,12 +158,20 @@ const readAllTableRecords = (
   tables: ReadonlyArray<{
     readonly displayName: string
     readonly textColumns: readonly string[]
+    readonly languageColumns?: Readonly<Record<string, string>>
   }>
 ) =>
   Effect.forEach(
     tables,
     (table) =>
-      wrap(() => readTableRecords({ client: db, dialect }, table.displayName, table.textColumns)),
+      wrap(() =>
+        readTableRecords(
+          { client: db, dialect },
+          table.displayName,
+          table.textColumns,
+          table.languageColumns
+        )
+      ),
     { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
   )
 

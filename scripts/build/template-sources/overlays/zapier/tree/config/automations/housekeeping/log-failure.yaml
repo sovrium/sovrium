@@ -1,0 +1,59 @@
+# The failure handler: a run that failed after its last retry is written to
+# Failures, with the workflow by the label the team reads everywhere else
+# (Run history, Workflows), the error its failing step returned, the number
+# of attempts and the run's id.
+#
+# The failure hands over the workflow's file name only, so a lookup table
+# turns it into its label. Add a line here when you add a workflow; one that
+# is missing is written by its file name.
+#
+# Sovrium already emails the people who operate the app when a run fails:
+# every admin, plus the addresses in SOVRIUM_NOTIFY_TO. So this workflow does
+# not send a second email; it puts the failure where the whole team reads it.
+# A failure handler never fires for another failure handler, so this cannot
+# loop.
+name: log-failure
+label: Failed run → Failures
+description: Write every run that failed after its last attempt to the Failures table, by the workflow's label.
+enabled: true
+trigger:
+  type: automation-failure
+actions:
+  - name: workflowNames
+    type: data
+    operator: set
+    props:
+      fields:
+        workflows:
+          - { name: check-shop-page, label: 'Every hour → check the shop page' }
+          - { name: morning-digest, label: 'Every morning → digest' }
+          - { name: ask-for-review, label: 'Order shipped → ask for a review' }
+          - { name: capture-order, label: 'New sale → order' }
+          - { name: complete-order, label: 'New order from a form, a file or an email → completed' }
+          - { name: confirm-order-form, label: 'Order form → receipt' }
+          - { name: confirm-reorder-form, label: 'Reorder form → receipt' }
+          - { name: email-to-order, label: 'Reorder email → order' }
+          - { name: import-orders, label: 'CSV of orders → orders' }
+          - { name: notify-warehouse, label: 'New web-shop order → warehouse' }
+          - { name: packing-label, label: 'Packing label (called)' }
+          - { name: poll-shop-orders, label: 'Every 15 minutes → new shop orders' }
+          - { name: resend-to-warehouse, label: 'Resend an order to the warehouse' }
+          - { name: text-owner, label: 'Large order → text the owner' }
+  - name: workflowLabel
+    type: data
+    operator: lookup
+    props:
+      input: '{{workflowNames.result.workflows}}'
+      key: name
+      value: '{{trigger.data.body.automationName}}'
+  - name: logFailure
+    type: record
+    operator: create
+    props:
+      table: failures
+      data:
+        workflow: '{{default workflowLabel.result.label trigger.data.body.automationName}}'
+        error: '{{trigger.data.body.error}}'
+        attempts: '{{trigger.data.body.attempt}}'
+        run_id: '{{trigger.data.body.runId}}'
+        failed_at: '{{now}}'

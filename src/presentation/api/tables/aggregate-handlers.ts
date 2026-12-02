@@ -10,7 +10,9 @@ import { createAggregateRecordsProgram } from '@/application/use-cases/tables/ag
 import { readerRowsOf, type ReaderRows } from '@/application/use-cases/tables/row-read-admission'
 import { aggregateRecordsResponseSchema } from '@/domain/models/api/tables/aggregate'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { readBinCut, type BinCut } from '@/domain/models/app/tables/aggregate-bins-service'
 import { describeUnknownPercentile } from '@/domain/models/app/tables/aggregate-percentile-service'
+import { describeValueCountWithoutField } from '@/domain/models/app/tables/aggregate-value-count-service'
 import { minMaxKindOf } from '@/domain/models/app/tables/min-max-order-service'
 import { fieldReadOnEveryAdmittedRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
@@ -20,10 +22,11 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { withDispatchedRowCounts } from '@/presentation/api/runtime/shared-row-counts'
 import { validateAggregateParam, validateGroupByParam } from './field-permission-validation'
 import { parseFilter } from './list-records-filter'
 import { buildSearchFilter } from './list-records-search'
-import { parseAggregateParam, unknownPercentileIn } from './param-parsers'
+import { parseAggregateParam, unknownPercentileIn, valueCountWithoutFieldIn } from './param-parsers'
 import { guardForTable } from './row-level-guard'
 import { buildListFilter, checkListReadGate, mergeFilters } from './row-level-read-helpers'
 import type { FilterStructure } from './row-level-read-helpers'
@@ -42,7 +45,8 @@ import type { Context } from 'hono'
  * aggregated and grouped fields' read check — each refusal a `404`, so a hidden
  * field and a missing one cannot be told apart (S1). A grouping wider than the
  * cap, a calendar interval on a field that holds no date, an hour or minute on
- * a field that holds no time, or a percentile outside the five, is a `400`.
+ * a field that holds no time, a percentile outside the five, a value count
+ * without a field, or bins the read cannot cut, is a `400`.
  */
 
 const INTERVALS: ReadonlySet<string> = new Set([
@@ -95,6 +99,30 @@ const readInterval = (
   return { interval: raw as GroupInterval }
 }
 
+/**
+ * The cut a binned read asks for, when it can apply: a number `groupBy`, and
+ * never beside `interval` (a date is bucketed by calendar instead). Answers a
+ * `400` response otherwise, naming both keys.
+ */
+const readBins = (
+  c: Context,
+  input: { readonly app: App; readonly tableName: string; readonly groupBy: string | undefined }
+): { readonly bins?: BinCut } | Response => {
+  const cut = readBinCut({ binWidth: c.req.query('binWidth'), binCount: c.req.query('binCount') })
+  if (cut === undefined) return {}
+  if ('refusal' in cut) return badRequest(c, cut.refusal)
+  const param = 'width' in cut ? 'binWidth' : 'binCount'
+  if (c.req.query('interval')) {
+    return badRequest(c, `${param} cannot be sent with interval: a date is bucketed by interval`)
+  }
+  if (input.groupBy === undefined) return badRequest(c, `${param} cuts a groupBy field; name one`)
+  const kind = minMaxKindOf(input.app, input.tableName, input.groupBy)
+  if (kind !== 'number' && kind !== 'unknown') {
+    return badRequest(c, `${param} cuts a number field; '${input.groupBy}' holds no number`)
+  }
+  return { bins: cut }
+}
+
 type ParsedFilter = ReturnType<typeof parseFilter> & { readonly error: false }
 
 /** A ratio's two sides, each the caller's conditions as `filter` would carry them. */
@@ -111,6 +139,7 @@ type ReadAggregateQuestion =
       readonly aggregate: ReturnType<typeof parseAggregateParam>
       readonly groupBy: string | undefined
       readonly interval: { readonly interval?: GroupInterval }
+      readonly bins: { readonly bins?: BinCut }
       readonly ratio: RatioSides | undefined
     }
 
@@ -140,15 +169,25 @@ const readRatioSides = (c: Context, access: ReadAccess): RatioSides | undefined 
   return { numerator: numerator.value, denominator: denominator.value }
 }
 
+/**
+ * The refusal of an `aggregate` entry the grammar would otherwise drop, so the
+ * figure would be missing without a reason: a percentile outside the five, or
+ * a value count with no field.
+ */
+const aggregateGrammarRefusal = (raw: string | undefined): string | undefined => {
+  const unknownPercentile = unknownPercentileIn(raw)
+  if (unknownPercentile !== undefined) return describeUnknownPercentile(unknownPercentile)
+  const fieldless = valueCountWithoutFieldIn(raw)
+  return fieldless === undefined ? undefined : describeValueCountWithoutField(fieldless)
+}
+
 /** The filter, the figures and the grouping, each checked as the list endpoint checks it. */
-const readQuestion = (c: Context, access: ReadAccess): ReadAggregateQuestion => {
+export const readQuestion = (c: Context, access: ReadAccess): ReadAggregateQuestion => {
   const { app, tableName, userRole, userGroups } = access
   const filter = parseFilter(c, app, tableName, { userRole, userGroups })
   if (filter.error) return filter.response ?? badRequest(c, 'Invalid filter')
-  const unknownPercentile = unknownPercentileIn(c.req.query('aggregate'))
-  if (unknownPercentile !== undefined) {
-    return badRequest(c, describeUnknownPercentile(unknownPercentile))
-  }
+  const grammar = aggregateGrammarRefusal(c.req.query('aggregate'))
+  if (grammar !== undefined) return badRequest(c, grammar)
   const aggregate = parseAggregateParam(c.req.query('aggregate'))
   const groupBy = readGroupBy(c)
   // A figure runs over a field the reader's grants show her on every row she lists.
@@ -159,18 +198,21 @@ const readQuestion = (c: Context, access: ReadAccess): ReadAggregateQuestion => 
     validateAggregateParam(aggregate, { ...access, c, grantedField }) ??
     validateGroupByParam(groupBy, { ...access, c })
   if (fieldError) return fieldError
+  // Before the interval, whose refusal of a number field would not name the bins.
+  const bins = readBins(c, { app, tableName, groupBy })
+  if (bins instanceof Response) return bins
   const interval = readInterval(c, { app, tableName, groupBy })
   if (interval instanceof Response) return interval
   const ratio = readRatioSides(c, access)
   if (ratio instanceof Response) return ratio
-  return { filter, aggregate, groupBy, interval, ratio }
+  return { filter, aggregate, groupBy, interval, bins, ratio }
 }
 
 /**
  * Each ratio side's full filter — the read's own AND the side's conditions,
  * under the same row rule — or `'empty'` when that rule admits nothing.
  */
-const ratioFilters = (
+export const ratioFilters = (
   build: (filter: FilterStructure) => FilterStructure | 'empty' | 'reject',
   requested: FilterStructure,
   ratio: RatioSides
@@ -182,11 +224,23 @@ const ratioFilters = (
     : { numerator, denominator }
 }
 
+/** A cut over no value: no range, the width kept when it was given. */
+const noRanges = (cut: BinCut) => ({
+  start: null,
+  width: 'width' in cut ? cut.width : null,
+  count: 0,
+})
+
 /** Every figure over no records: what a row rule admitting nothing answers. */
-const emptyAnswer = (question: { readonly groupBy?: string; readonly ratio?: RatioSides }) => ({
+export const emptyAnswer = (question: {
+  readonly groupBy?: string
+  readonly ratio?: RatioSides
+  readonly bins: { readonly bins?: BinCut }
+}) => ({
   aggregations: { count: 0 },
   ...(question.ratio ? { ratio: { numerator: 0, denominator: 0, percent: null } } : {}),
   ...(question.groupBy ? { groups: [] } : {}),
+  ...(question.bins.bins ? { bins: noRanges(question.bins.bins) } : {}),
 })
 
 /**
@@ -229,7 +283,7 @@ const aggregateResponse = (c: Context, app: App) =>
     const question = yield* readReaderQuestion(c, { app, tableName, session, userRole, userGroups })
     if (question instanceof Response) return question
     const { rows } = question
-    const { aggregate, groupBy, interval, ratio } = question
+    const { aggregate, groupBy, interval, bins, ratio } = question
 
     // `?q=` narrows the figures exactly as it narrows the list's rows, and a
     // ratio side adds its conditions to that same filter.
@@ -246,20 +300,23 @@ const aggregateResponse = (c: Context, app: App) =>
 
     return yield* respondWith(
       c,
-      createAggregateRecordsProgram({
-        session,
-        tableName,
-        app,
-        userRole,
-        userGroups,
-        readerRows: rows,
-        filter: finalFilter,
-        includeDeleted: c.req.query('includeDeleted') === 'true',
-        ...(aggregate ? { aggregate } : {}),
-        ...(groupBy ? { groupBy } : {}),
-        ...interval,
-        ...(sides ? { ratio: sides } : {}),
-      }),
+      withDispatchedRowCounts(c)(
+        createAggregateRecordsProgram({
+          session,
+          tableName,
+          app,
+          userRole,
+          userGroups,
+          readerRows: rows,
+          filter: finalFilter,
+          includeDeleted: c.req.query('includeDeleted') === 'true',
+          ...(aggregate ? { aggregate } : {}),
+          ...(groupBy ? { groupBy } : {}),
+          ...interval,
+          ...bins,
+          ...(sides ? { ratio: sides } : {}),
+        })
+      ),
       aggregateRecordsResponseSchema
     )
   })

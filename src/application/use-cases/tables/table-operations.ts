@@ -15,15 +15,16 @@ import {
 import {
   hasCreatePermissionForRoles,
   hasDeletePermissionForRoles,
-  hasReadPermissionForCaller,
   hasUpdatePermissionForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { judgeTableReadGrant } from '@/domain/models/app/auth/table-read-grant-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import {
   findViewByKey,
+  isQueryView,
   maskViewDefinition,
 } from '@/domain/models/app/tables/views/view-read-service'
 import { tableEffectiveRoles } from './user-groups'
@@ -49,6 +50,8 @@ export type TableCaller = Readonly<{
   groups: readonly string[]
   accessRoles?: readonly string[]
   anonymous?: boolean
+  /** The table passwords a visitor unlocked on a page (`readPassword`); absent, none. */
+  unlockedReadPasswords?: ReadonlySet<string>
   /**
    * The caller is admin-equivalent for the app (the built-in `admin` or the
    * app's top role), so a view grant's admin override admits her. Set by the
@@ -76,24 +79,21 @@ const withAdminEquivalence = (caller: TableCaller, app: App): TableCaller => ({
  * without a grant of its own ask, so none of them can name a table, a field or
  * a view to a caller its records refuse, nor refuse one they serve.
  *
- * It is the records route's own predicate: the inheritance- and override-aware
- * `hasReadPermissionForCaller` over the caller's role and `group:` memberships,
- * joined on a table with row-level rules by the `user_access` roles the
- * records route's row-level guard adds there (and only there). A caller marked
- * `anonymous` — a visitor with no session — reads only a table whose resolved
- * read is `'all'`, as the records route answers her: a page render reaches this
- * gate with no auth middleware in front of it.
+ * It is the records route's own verdict (`judgeTableReadGrant`) over her role,
+ * `group:` memberships and, under row-level rules, the `user_access` roles the
+ * row-level guard adds there. A caller marked `anonymous` (no session) reads a
+ * table whose resolved read is `'all'`, or one whose `readPassword` she has
+ * unlocked: a page render reaches this gate with no auth middleware before it.
  */
 export function tableReadAdmits(
   app: App,
   table: NonNullable<App['tables']>[number],
   caller: TableCaller
 ): boolean {
-  return hasReadPermissionForCaller(
-    table,
-    { effectiveRoles: tableEffectiveRoles(table, caller), signedOut: caller.anonymous === true },
-    app
-  )
+  const { unlockedReadPasswords } = caller
+  const effectiveRoles = tableEffectiveRoles(table, caller)
+  const asked = { effectiveRoles, signedOut: caller.anonymous === true, unlockedReadPasswords }
+  return judgeTableReadGrant(table, asked, app)._tag === 'Allowed'
 }
 
 /**
@@ -113,13 +113,14 @@ export function tableReadAdmits(
  * A view that declares NO block has nothing of its own to say: it inherits its
  * table's read: `tableAdmits`. What any view serves still passes the
  * reader's field grants and the table's row-level rule; this decides only
- * whether the view answers at all.
+ * whether the view answers at all. A view written as a query admits nobody.
  */
 export function viewGrantAdmits(
-  view: { readonly permissions?: unknown },
+  view: { readonly permissions?: unknown; readonly query?: unknown },
   caller: TableCaller,
   tableAdmits: boolean
 ): boolean {
+  if (isQueryView(view)) return false
   const { permissions } = view
   if (permissions === undefined || permissions === null) return tableAdmits
   if (typeof permissions === 'object' && 'public' in permissions) {
@@ -171,7 +172,6 @@ function readableTableShape(
       type: field.type,
       required: field.required,
       unique: field.unique,
-      indexed: field.indexed,
       description: undefined, // Domain model doesn't have description field
     }))
   // Convert primaryKey object to string (field name) for API response
@@ -329,9 +329,7 @@ export function createGetPermissionsProgram(
   }).pipe(Effect.withSpan('tables.create-get-permissions-program'))
 }
 
-/**
- * Map a view to response format
- */
+/** Map a view to response format; `section` is the heading the Views switcher lists it under. */
 function mapViewToResponse(view: {
   readonly id: string | number
   readonly name: string
@@ -340,6 +338,7 @@ function mapViewToResponse(view: {
   readonly fields?: unknown
   readonly groupBy?: unknown
   readonly isDefault?: boolean
+  readonly section?: string
 }): unknown {
   return {
     id: view.id,
@@ -349,6 +348,7 @@ function mapViewToResponse(view: {
     ...(view.fields !== undefined ? { fields: view.fields } : {}),
     ...(view.groupBy !== undefined ? { groupBy: view.groupBy } : {}),
     ...(view.isDefault !== undefined ? { isDefault: view.isDefault } : {}),
+    ...(view.section !== undefined ? { section: view.section } : {}),
   }
 }
 
@@ -410,9 +410,7 @@ export function getViewProgram(
     // By id OR name — the same lookup the records route and a page binding use.
     const view = findViewByKey(table.views, viewId)
 
-    if (!view) {
-      return yield* new TableNotFoundError({ message: 'View not found' })
-    }
+    if (!view) return yield* new TableNotFoundError({ message: 'View not found' })
 
     // The definition endpoint enforces the same view grant the list and record
     // endpoints do — the view's own grant when it declares one, else its

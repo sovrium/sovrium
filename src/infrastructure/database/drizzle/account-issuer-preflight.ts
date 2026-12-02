@@ -77,9 +77,8 @@ export const formatAccountCollisionMessage = (rows: readonly AccountCollisionRow
  *
  * Both drivers return loosely-typed records; counts come back as a number on
  * SQLite and can arrive as a string from Postgres. `Number()` is load-bearing
- * rather than defensive: it is also what keeps this correct if a driver hands
- * back a BigInt instead, as drizzle-orm 1.0.0-rc.4 did until the migration
- * client stopped forcing that option on.
+ * rather than defensive: it also keeps this correct if a driver is ever
+ * configured to hand back a BigInt instead.
  */
 const toCollisionRow = (row: Readonly<Record<string, unknown>>): AccountCollisionRow => ({
   providerId: String(row['provider_id'] ?? ''),

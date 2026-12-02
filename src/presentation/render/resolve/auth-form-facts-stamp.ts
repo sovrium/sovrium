@@ -7,6 +7,7 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { mountHref } from '@/domain/models/app/admin/mount-hrefs'
+import { isAppRelativeLoginPage, loginPageOf } from '@/domain/models/app/auth/login-page-service'
 import { passwordResetLandingPath } from '@/domain/models/app/pages/page-requires'
 import { getMountBasePath } from '@/infrastructure/css/mount-identity'
 import { passwordMinLengthStamp } from './password-policy-stamp'
@@ -77,6 +78,58 @@ function resetLandingStamp(app: App): (node: Node) => Node {
       : node
 }
 
+/** A form setting a new password from a link (`auth` / `setNewPassword`). */
+const isSetPasswordForm = (node: Node): boolean => {
+  const { action } = node
+  return (
+    node['type'] === 'form' &&
+    isRecord(action) &&
+    action['type'] === 'auth' &&
+    action['method'] === 'setNewPassword'
+  )
+}
+
+/**
+ * The edit stamping a `setNewPassword` form with the app's sign-in page
+ * (`action._loginPage`), when the app declares one, under the mount serving
+ * it: the « your password is set » message links there.
+ */
+function loginPageStamp(app: App): (node: Node) => Node {
+  const declared = app.auth?.loginPage
+  if (!isAppRelativeLoginPage(declared)) return (node) => node
+  const loginPage = servingMountHref(app, loginPageOf(app.auth))
+  return (node) =>
+    isSetPasswordForm(node)
+      ? { ...node, action: { ...(node['action'] as Node), _loginPage: loginPage } }
+      : node
+}
+
+/** A sign-up form (`auth` / `signup`). */
+const isSignUpForm = (node: Node): boolean => {
+  const { action } = node
+  return (
+    node['type'] === 'form' &&
+    isRecord(action) &&
+    action['type'] === 'auth' &&
+    action['method'] === 'signup'
+  )
+}
+
+/**
+ * The edit stamping a sign-up form with the domains the app claims
+ * (`action._claimedDomains`): the form asks an address of one of them no
+ * password. Only the domains reach the page, never a claim's role: a domain is
+ * the operator's configuration, not a fact about a person.
+ */
+function claimedDomainsStamp(app: App): (node: Node) => Node {
+  const domains = (app.auth?.domains ?? []).map((claim) => claim.domain.toLowerCase())
+  if (domains.length === 0) return (node) => node
+  return (node) =>
+    isSignUpForm(node)
+      ? { ...node, action: { ...(node['action'] as Node), _claimedDomains: domains } }
+      : node
+}
+
 /** A sign-in form (`auth` / `login`, the default method) declaring `credentialError`. */
 const credentialErrorOf = (node: Node): Node | undefined => {
   const { action } = node
@@ -115,7 +168,9 @@ export function credentialErrorStamp(canSendMail: boolean): (node: Node) => Node
  * The render-time facts an auth form reads off the apps and the deployment
  * around it, stamped in one walk by the page document assembly: the password
  * minimum of `policyApp` (the app whose accounts the page changes) on every
- * form, the page of `app` a reset link opens on every reset request form, and
+ * form, the page of `app` a reset link opens on every reset request form, its
+ * sign-in page on every form setting a new password, the domains it claims on
+ * every sign-up form, and
  * the refusal a sign-in form declaring `credentialError` draws on this
  * instance, which may or may not send mail.
  *
@@ -132,7 +187,9 @@ export function stampAuthFormFacts<T>(
   const withMinLength = passwordMinLengthStamp(policyApp)
   const withResetLanding = resetLandingStamp(app)
   const withCredentialError = credentialErrorStamp(canSendMail)
+  const withLoginPage = loginPageStamp(app)
+  const withClaimedDomains = claimedDomainsStamp(app)
   return stampTree(components, (node) =>
-    withCredentialError(withResetLanding(withMinLength(node)))
+    withClaimedDomains(withLoginPage(withCredentialError(withResetLanding(withMinLength(node)))))
   ) as T
 }

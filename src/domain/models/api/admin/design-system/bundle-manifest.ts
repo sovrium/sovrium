@@ -6,7 +6,7 @@
  */
 
 import { Schema } from 'effect'
-import { designSystemModeSchema } from './design-system'
+import { designSystemModeSchema } from './design-system-queries'
 
 /**
  * API contract for the portable design-system bundle's `manifest.json`.

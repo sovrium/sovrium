@@ -115,10 +115,34 @@ export const FLAG_VALUE_OPTIONS = [
   // `sovrium client --audience <role|all>`. Both lists: absent here, the role
   // would be read as the config path.
   '--audience',
+  // `sovrium automations test --step <name> --from-run <id> --input <file>`.
+  // Both lists: absent here, the value would be read as the config path.
+  '--step',
+  '--from-run',
+  '--input',
+  // `sovrium automations held --run <id>`.
+  '--run',
+  // `sovrium translations check --to fr --to de`. Both lists: absent here, `fr`
+  // would be read as the config path.
+  '--to',
+  // `sovrium preview --branch <name>`, `sovrium init --ci-workflow <forge>`. Both
+  // lists: absent here, the name or the forge would be read as the config path.
+  '--branch',
+  '--ci-workflow',
+  // `sovrium reload --message <text>`: without it here the note is read as the
+  // positional config path.
+  '--message',
 ] as const
 
 /** Commands that use two-level noun-verb dispatch (verb in 2nd positional slot). */
-export const NOUN_VERB_COMMANDS = ['admin', 'secret', 'signature'] as const
+export const NOUN_VERB_COMMANDS = [
+  'admin',
+  'secret',
+  'signature',
+  'automations',
+  'storage',
+  'translations',
+] as const
 
 /**
  * The set of flags the CLI recognizes. Anything else passed with a `--` or
@@ -155,6 +179,10 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   // `sovrium migrate --allow-destructive`. Absent from this set, the flag is
   // refused before the command runs, so the consent could never be given.
   '--allow-destructive',
+  // `sovrium migrate --encrypt-fields | --decrypt-fields`: the stored values of
+  // the write-only fields declaring `encrypted`, rewritten to envelopes or back.
+  '--encrypt-fields',
+  '--decrypt-fields',
   // `sovrium docs --full`, `sovrium docs --list-sections`.
   '--full',
   '--list-sections',
@@ -162,6 +190,9 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   // set is refused at parse time, so the machine-readable report would be
   // unreachable however completely the command implemented it.
   '--json',
+  // `sovrium advise --database --strict`: read the database read-only; exit 1 on a high finding.
+  '--database',
+  '--strict',
   // `sovrium library add --no-wire`.
   '--no-wire',
   // `sovrium library add <provider> --all [--yes]`.
@@ -193,10 +224,16 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   '--password-stdin',
   // `sovrium init --allow-code`: create a remote template that contains code.
   '--allow-code',
+  // `sovrium init --template <name> --no-demo`: the template without its declared demo.
+  '--no-demo',
   // `sovrium preview --allow-production-env`: an --env file with credentials.
   '--allow-production-env',
   // `sovrium deploy --seed`: seed the app, if-empty, once it is live.
   '--seed',
+  // `sovrium deploy --ci`, `sovrium preview --ci`: no prompt, JSON lines on stdout.
+  '--ci',
+  // `sovrium preview --branch <name> --delete`: remove that branch's preview.
+  '--delete',
   // `sovrium env push --overwrite | --redeploy`.
   '--overwrite',
   '--redeploy',
@@ -218,9 +255,15 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   '--new-pages',
   // `sovrium design-system import --pages --sidecar`: a TypeScript config's pages to sidecars.
   '--sidecar',
+  // `sovrium translations check --strict`: exit 1 when anything is reported.
+  '--strict',
+  // `sovrium refresh --view <id>`. Absent here, the id is read as the config path.
+  '--view',
 ])
 
 const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
+  // `sovrium refresh --view <id>` (see FLAG_VALUE_OPTIONS).
+  '--view',
   // `sovrium render` (see FLAG_VALUE_OPTIONS).
   '--data',
   '--out',
@@ -237,8 +280,8 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   '--publicDir',
   '--name',
   '--password',
-  // `sovrium reload --message "..."` records the
-  // operator's commit message on the new version row.
+  // `sovrium reload --message "..."` records a one-line note on the version
+  // the reload keeps in the config history.
   '--message',
   // `sovrium seed`. Absent from this set, `findUnknownFlag` rejects the flag
   // outright — a refusal that reads like operator error rather than a gap.
@@ -309,6 +352,19 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   '--state',
   // `sovrium client --audience <role|all>`.
   '--audience',
+  // `sovrium automations test --step <name> --from-run <id> --input <file>`.
+  '--step',
+  '--from-run',
+  '--input',
+  // `sovrium automations held [--release | --discard] [--run <id>]`.
+  '--release',
+  '--discard',
+  '--run',
+  // `sovrium translations check|lock --to <lang>`, repeatable.
+  '--to',
+  // `sovrium preview --branch <name>`, `sovrium init --ci-workflow github|[internal ref]|gitlab`.
+  '--branch',
+  '--ci-workflow',
 ])
 
 /** Strip `=value` from `--flag=value` so the bare flag name can be matched. */

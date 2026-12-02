@@ -1,0 +1,26 @@
+# A new member of staff whose row carries the privacy notice PDF is emailed a
+# link to sign it, as soon as the admin attaches it.
+name: send-privacy-notice
+label: 'Privacy notice attached: send it for signature'
+description: Email a staff member the privacy notice to sign once it is attached to her row.
+enabled: true
+trigger:
+  type: record
+  table: team_members
+  events:
+    - update
+  watchFields:
+    - privacy_notice
+  condition:
+    conditions:
+      - field: '{{trigger.data.record.privacy_notice}}'
+        operator: isNotEmpty
+      - field: '{{trigger.data.record.privacy_status}}'
+        operator: isEmpty
+actions:
+  - name: send
+    type: signature
+    operator: send
+    props:
+      flow: privacy_notice
+      recordId: '{{trigger.data.record.id}}'

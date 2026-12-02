@@ -18,6 +18,7 @@
 
 import { Effect } from 'effect'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
 import { NotFoundError } from '@/domain/errors'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -32,7 +33,10 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { getUserAccessRoles } from './user-groups'
 import type { LinkReader } from './linked-row-visibility'
-import type { QueryFilter } from '@/application/ports/repositories/tables/table-repository'
+import type {
+  QueryFilter,
+  QueryFilterNode,
+} from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'
 
 /** What a read of `tableName` admits its reader, and the grants behind it. */
@@ -56,7 +60,11 @@ const loadRowGrants = (
     const repo = yield* DataSourceRepository
     const roles = yield* getUserAccessRoles(userId)
     const byRole = yield* Effect.forEach(roles, (role) =>
-      repo.fetchUserAssignments(userId, tableName, role).pipe(
+      rememberedForCaller(
+        { kind: 'assignments', scope: JSON.stringify([tableName, role]) },
+        userId,
+        repo.fetchUserAssignments(userId, tableName, role)
+      ).pipe(
         Effect.tapCause((cause) =>
           Effect.sync(() =>
             logError('[PERMISSIONS] Scope grant lookup failed; reading without it', cause, {
@@ -102,24 +110,42 @@ export const readerRowsOf = (
     return { admission: rowReadAdmission(app, tableName, related, grants), grants }
   }).pipe(Effect.withSpan('tables.reader-rows-of'))
 
+const isIn = (ids: readonly string[]): QueryFilterNode => ({
+  field: 'id',
+  operator: 'in',
+  value: ids,
+})
+
+/** The rows a list admits beyond every row: the granted ones, then the ones shared with her. */
+const admittedIdsCondition = (
+  admission: RowReadAdmission,
+  sharedIds: readonly string[]
+): readonly QueryFilterNode[] => {
+  if (admission.kind !== 'granted-rows') return [isIn(sharedIds)]
+  if (sharedIds.length === 0) return [isIn(admission.ids)]
+  return [{ or: [isIn(admission.ids), isIn(sharedIds)] }]
+}
+
 /**
  * A list's filter narrowed to the rows its reader may read: unchanged for
- * every row, `id IN` the granted rows, and refused as a table that does not
- * exist when she may read none.
+ * every row, `id IN` the granted rows (or the records shared with her), and
+ * refused as a table that does not exist when she may read none and holds no
+ * share of it.
  */
 export const filterToReaderRows = (
   filter: QueryFilter | undefined,
-  admission: RowReadAdmission
+  admission: RowReadAdmission,
+  sharedIds: readonly string[] = []
 ): Effect.Effect<QueryFilter | undefined, NotFoundError> => {
-  if (admission.kind === 'no-row') {
+  if (admission.kind === 'no-row' && sharedIds.length === 0) {
     return Effect.fail(new NotFoundError('Table not found')).pipe(
       Effect.withSpan('tables.narrow-list-to-reader-rows')
     )
   }
-  const narrowed = (ids: readonly string[]): QueryFilter => ({
-    and: [...(filter?.and ?? []), { field: 'id', operator: 'in', value: ids }],
-  })
-  return Effect.succeed(admission.kind === 'every-row' ? filter : narrowed(admission.ids)).pipe(
+  const narrowed: QueryFilter = {
+    and: [...(filter?.and ?? []), ...admittedIdsCondition(admission, sharedIds)],
+  }
+  return Effect.succeed(admission.kind === 'every-row' ? filter : narrowed).pipe(
     Effect.withSpan('tables.narrow-list-to-reader-rows')
   )
 }

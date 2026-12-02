@@ -43,6 +43,7 @@ import {
   type RequestPage,
 } from '@/presentation/render/resolve/page-collection-resolver'
 import { resolvePageQueryProps } from '@/presentation/render/resolve/query-props-resolver'
+import { retryAddressOf } from '@/presentation/render/resolve/read-failure-alert'
 import { resolveReaderReferences } from '@/presentation/render/resolve/reader-reference-pass'
 import { recordLabelsOf } from '@/presentation/render/resolve/record-display-labels'
 import {
@@ -54,7 +55,10 @@ import { resolveRouteBoundForms } from '@/presentation/render/resolve/route-boun
 import { resolveRouteBoundTables } from '@/presentation/render/resolve/route-bound-table-resolver'
 import { resolvePageRouteParams } from '@/presentation/render/resolve/route-param-props-resolver'
 import { type RowLevelReadCheck } from '@/presentation/render/resolve/row-rule-read-check'
-import { stampSessionEnded } from '@/presentation/render/resolve/session-ended-stamp'
+import {
+  stampLinkExpired,
+  stampSessionEnded,
+} from '@/presentation/render/resolve/session-ended-stamp'
 import { resolvePageSigning } from '@/presentation/render/resolve/signing-context-resolver'
 import { resolveTabsLazyPanels } from '@/presentation/render/resolve/tabs-lazy-resolver'
 import { translateReferencedKeys } from '@/presentation/render/resolve/translated-references-resolver'
@@ -66,14 +70,16 @@ import { collectionAttachments } from './collection-attachments'
 import { withListedFilter } from './collection-listed-filter'
 import { resolvePageLanguage } from './page-lang-resolver'
 import { definedOnly, resolveAndFilterPage } from './page-row-scope-resolver'
+import type {
+  ReadEndpointRows,
+  ReadEndpointRecord,
+} from '@/application/ports/services/page-endpoint-reads'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-import type { SystemRowsFetcher } from '@/presentation/render/resolve/first-object-redirect-resolver'
 import type { CollectionViewerRowsReader } from '@/presentation/render/resolve/page-collection-prevnext'
-import type { SystemRecordFetcher } from '@/presentation/render/resolve/page-system-record-binding'
 
 /**
  * Turn the DECLARED page into the one this request is actually about.
@@ -187,29 +193,16 @@ interface ResolveCollectionAndFilterInput {
   readonly hostApp?: App
   /** G1: the request origin, the one `$app.*` fact only a request can answer. */
   readonly requestOrigin?: string
-  /**
-   * G1: the base this app is SERVED at, feeding `$app.basePath` — `''` for a
-   * standalone app at the site root, `/_admin` or `/ops` for a mounted console.
-   * The sibling of `requestOrigin`: the two are the halves of one address, and
-   * a page composing `$app.origin$app.basePath/x` needs both to resolve.
-   */
+  /** G1: the base this app is SERVED at (`$app.basePath`): `''` at the site root, a mount's base. */
   readonly basePath?: string
-  /**
-   * G1: the version of the SOVRIUM ENGINE serving this render, feeding
-   * `$app.engineVersion`. A process constant resolved once at boot — never a
-   * config value, and under a mount never the same number as `$app.version`.
-   */
+  /** G1: the SOVRIUM ENGINE's version (`$app.engineVersion`), a process constant, never config. */
   readonly engineVersion?: string
-  /**
-   * The path the visitor asked for, feeding `$app.path` — decoded, without the
-   * query string. On the page answering a missing address it is THAT address,
-   * not the page's own `/404`.
-   */
+  /** The path the visitor asked for (`$app.path`), decoded, without its query string. */
   readonly requestPath?: string
   /** P9: server-side reader for a SYSTEM-backed select option source. */
-  readonly fetchSystemRows?: SystemRowsFetcher
+  readonly fetchSystemRows?: ReadEndpointRows
   /** server-side reader for a page-level `{ system }` record binding. */
-  readonly fetchSystemRecord?: SystemRecordFetcher
+  readonly fetchSystemRecord?: ReadEndpointRecord
   /**
    * P10/mount: the caller's resolved powers. A mounted console renders
    * session-less, so without this the capability gates are inert there — see
@@ -226,13 +219,16 @@ interface ResolveCollectionAndFilterInput {
 /**
  * The passes reading the request itself: a signing page's `$signing`, the
  * page's invitation, its code forms, then its sign-in forms when a refused
- * session sent the reader here.
+ * session or a refused magic link sent the reader here.
  */
 const resolveRequestBoundPasses = async (input: ResolveCollectionAndFilterInput): Promise<Page> =>
-  stampSessionEnded(
-    await resolvePageTwoFactorAttempt(
-      await resolvePageInvitation(resolvePageSigning(input.matchedPage, input), input),
-      input
+  stampLinkExpired(
+    stampSessionEnded(
+      await resolvePageTwoFactorAttempt(
+        await resolvePageInvitation(resolvePageSigning(input.matchedPage, input), input),
+        input
+      ),
+      input.requestQuery
     ),
     input.requestQuery
   )
@@ -252,16 +248,24 @@ const finishedPage = async <T extends Page | object | undefined>(
     context.db.readPublicFile
   )
 
+/** A request's page, resolved: `undefined` is its 404, `unauthorized` a guarded data source. */
+type ResolvedRequestPage = RequestPage | { readonly unauthorized: true } | undefined
+
+type FinishRequestPage = (page: Page) => Promise<ResolvedRequestPage>
+type FromHeadPhase<R> = (bound: Page, finish: FinishRequestPage) => Promise<R>
+
+/** The page finished in one piece, as it was bound. */
+const finishWhole = <R>(bound: Page, finish: FinishRequestPage) => finish(bound) as Promise<R>
+
 /**
- * Apply the collection-page resolver to the matched page (if any), then the
- * standard component-filter pipeline. `undefined` when the slug resolves to no
- * readable record or fails a filter (404); `{ unauthorized: true }` when a
- * descendant data source trips the auth guard. Extracted from
- * `renderPageByPath` for its complexity cap.
+ * The collection-page resolver, then the component pipeline. `from` is handed
+ * the page once its head phase is done (its own record bound) and the step
+ * finishing it: whole by default, or in sections (`page-sections.ts`).
  */
-export async function resolveCollectionAndFilter(
-  input: ResolveCollectionAndFilterInput
-): Promise<RequestPage | { readonly unauthorized: true } | undefined> {
+export async function resolveCollectionAndFilter<R = ResolvedRequestPage>(
+  input: ResolveCollectionAndFilterInput,
+  from: FromHeadPhase<R> = finishWhole
+): Promise<R | undefined> {
   // `detectedLanguage` and `requestQuery` pass on to `resolveAndFilterPage`.
   const { app, routeParams, session, cookies, previewMode, detectedLanguage, requestQuery } = input
   // P7 then the four `$`-reference passes, in one step — see
@@ -289,41 +293,37 @@ export async function resolveCollectionAndFilter(
     bypassFilter: unfiltered,
     ...collectionGateOf(matchedPage, { app, session, db }, unfiltered),
   })
-  if (
-    collectionResolution.kind === 'not-found' ||
-    collectionResolution.kind === 'permission-blocked'
-  ) {
-    return undefined
-  }
+  if (['not-found', 'permission-blocked'].includes(collectionResolution.kind)) return undefined
   // A sheet the address opens is named by its record in the page sent.
   const rawPage = await resolveAddressedDrawerTitle(
     collectionResolution.kind === 'match' ? collectionResolution.page : matchedPage,
-    { app, session, db, requestQuery }
+    { app, session, db, requestQuery, lang }
   )
   // The record, for an embedded form's `inlinePrefill` `$record.*` (`single` is the parent's).
   const collectionRecord =
     collectionResolution.kind === 'match' ? collectionResolution.record : undefined
   // Then a `hideWhenEmpty` thread with no comment, for a reader who cannot start it, is not drawn.
-  const filtered = await resolveAndFilterPage({
-    rawPage,
-    app,
-    routeParams,
-    session,
-    cookies,
-    db,
+  const [{ fetchSystemRows, fetchSystemRecord }, { hostApp, callerCapabilities }] = [input, input]
+  const request = {
+    ...{ rawPage, app, routeParams, session, cookies, db },
     // `definedOnly`: one spread per optional member would each cost a branch.
     ...definedOnly({
       collectionRecord,
       detectedLanguage,
       requestQuery,
-      fetchSystemRows: input.fetchSystemRows,
-      fetchSystemRecord: input.fetchSystemRecord,
-      hostApp: input.hostApp,
-      callerCapabilities: input.callerCapabilities,
+      ...{ fetchSystemRows, fetchSystemRecord, hostApp, callerCapabilities },
+      retryAddress: input.requestPath && retryAddressOf(input.requestPath, requestQuery),
     }),
     urlLanguage: input.urlLanguage,
-  }).then((page) => finishedPage(page, input.matchedPage, { ...input, app, session, db }))
-  return withRecordLanguageAddresses(filtered, collectionResolution)
+  }
+  return resolveAndFilterPage(request, (bound, finish) =>
+    from(bound, async (page) =>
+      withRecordLanguageAddresses(
+        await finishedPage(await finish(page), input.matchedPage, { ...input, app, session, db }),
+        collectionResolution
+      )
+    )
+  )
 }
 
 /**

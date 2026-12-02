@@ -1,0 +1,35 @@
+# Email and password sign-in for the team, a mailed link for beta testers,
+# and closed to strangers.
+#
+# Answering the waitlist needs no account. Reading the answers does: they
+# belong to the team that asked. So nobody signs themselves up: the first
+# administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the
+# first start (see `.env.example`), and everyone else is invited by an admin
+# from Users in the console (`/_admin`), with the role that fits.
+#
+# Three roles: `member` reads every response and edits the follow-up
+# records, `admin` may also delete them, and `tester` is a beta tester, who
+# signs in with a link mailed to her address to give feedback and reads no
+# signup. Each table's `permissions` block says which is which.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve. It is the page
+# both audiences start from: the team's password form, and the way to the
+# page where a beta tester asks for her link.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+  # A sign-in link mailed to the address typed: a beta tester proves the
+  # address is hers by opening it, so her feedback carries her account.
+  - type: magicLink
+roles:
+  - name: tester
+    description: A beta tester. Signs in with a mailed link to give feedback; reads no signup.
+    level: 10
+# Anyone may turn on a second step at sign-in, a code from an authenticator
+# app, from their own account; backup codes cover a lost phone.
+twoFactor:
+  issuer: Lumen Labs
+  backupCodes: true

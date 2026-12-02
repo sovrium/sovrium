@@ -8,6 +8,7 @@
 import { Effect } from 'effect'
 import { getRecordHistoryProgram } from '@/application/use-cases/tables/activity-programs'
 import { getRecordHistoryResponseSchema } from '@/domain/models/api/tables/comments'
+import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
@@ -18,6 +19,7 @@ import {
 } from '@/presentation/api/runtime/run-effect'
 import { parseCreatedAtSortOrder } from './created-at-sort-param'
 import { handleRouteError } from './error-handlers'
+import { validatePaginationParams } from './pagination-validation'
 import { checkRecordReadGate } from './record-read-gate'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -75,15 +77,23 @@ export async function handleGetRecordHistory(c: Context, app: App) {
         // the record, so `/history` never shows what `GET /records/:id` would refuse.
         const gateError = yield* checkRecordReadGate(c, app, table, recordId)
         if (gateError) return gateError
+        // A page window the records list would refuse is refused (400) once the
+        // record is known to have a history: it is read one entry wide, so a
+        // missing record still answers its 404 (S1).
+        const paginationError = validatePaginationParams(c)
 
         const result = yield* Effect.result(
           getRecordHistoryProgram({
             session,
             tableName: table.name,
             recordId,
-            limit,
-            offset,
+            limit: paginationError ? 1 : limit,
+            offset: paginationError ? 0 : offset,
             sortOrder: parseCreatedAtSortOrder(c.req.query('sort')),
+            // `named=true` lists only the versions that carry a name
+            named: c.req.query('named') === 'true',
+            // A record's share entries name who it is shared with: an admin's history alone.
+            includesShares: isAdminEquivalent(getTableContext(c).userRole, app),
             app,
             userRole: getTableContext(c).userRole,
             userGroups: getTableContext(c).userGroups,
@@ -93,6 +103,7 @@ export async function handleGetRecordHistory(c: Context, app: App) {
         if (result._tag === 'Failure') {
           return handleRouteError(c, result.failure)
         }
+        if (paginationError) return paginationError
 
         return yield* respondWith(c, Effect.succeed(result.success), getRecordHistoryResponseSchema)
       })

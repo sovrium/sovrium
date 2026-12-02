@@ -1,0 +1,135 @@
+# The follow-ups: a tasting to book, samples to drop off, a price list to send.
+id: 4
+name: tasks
+label: Task
+labelPlural: Tasks
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: deal
+    label: Deal
+    type: relationship
+    relatedTable: deals
+    relationType: many-to-one
+    displayField: name
+    # A task is filed only against a deal still in play: the picker lists the
+    # Open deals view, and a save naming a won or lost deal is refused.
+    selection:
+      view: open_deals
+  - id: 3
+    name: due_date
+    label: Due
+    type: date
+  - id: 4
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - To do
+      - Doing
+      - Done
+    default: To do
+  - id: 5
+    name: owner
+    label: Owner
+    type: user
+    allowMultiple: false
+  - id: 6
+    name: start_date
+    label: Start
+    type: date
+  # The tasks that must be done before this one can start.
+  - id: 7
+    name: waits_on
+    label: Waits on
+    type: relationship
+    relatedTable: tasks
+    relationType: many-to-many
+    displayField: title
+  # Filled by the draft-reply automation on a call-back task, once an AI
+  # provider is set: the first lines of the reply to the shop.
+  - id: 8
+    name: draft_reply
+    label: Draft reply
+    type: long-text
+  # Ticked when a task cannot wait for its due date; the plan and the grid
+  # show the box, and a view can keep the urgent ones on top.
+  - id: 9
+    name: urgent
+    label: Urgent
+    type: checkbox
+    default: false
+  # How long the task should take, in hours and minutes.
+  - id: 10
+    name: estimate
+    label: Estimate
+    type: duration
+    format: h:mm
+
+# When a task's due date slips, every task waiting on it moves later in the
+# same write, keeping its own length: it starts the day after the latest task
+# it waits on. A task with slack before it does not move.
+dateDependencies:
+  start: start_date
+  end: due_date
+  predecessors: waits_on
+
+views:
+  - id: open_tasks
+    name: Open tasks
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: all_tasks
+    name: All tasks
+    sorts:
+      - { field: due_date, direction: asc }
+  # Each reader's own tasks, done ones included: the server fills in who is
+  # reading, so one view serves Camille hers and Noah his. The My tasks page
+  # reads through it.
+  - id: my_tasks
+    name: Mine
+    filters:
+      and:
+        - { field: owner, operator: equals, value: $currentUser.id }
+    sorts:
+      - { field: due_date, direction: asc }
+  - id: by_owner
+    name: By owner
+    sorts:
+      - { field: due_date, direction: asc }
+    groupBy:
+      field: owner
+
+# A finished year is enough history for a to-do list: once a day, a task whose
+# due date is more than a year past is deleted for good. A task with no due
+# date is kept. The sweep is quiet: no automation, webhook or history entry.
+retention:
+  field: due_date
+  days: 365
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+permissions:
+  read: [admin, member, editor, commenter, viewer]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin]
+  # A viewer reads only names and titles until a table lists field rules.
+  # These rules name her, so the task plan and the lists show her the dates
+  # and the status they are drawn from.
+  fields:
+    - { field: status, read: [admin, member, editor, commenter, viewer] }
+    - { field: due_date, read: [admin, member, editor, commenter, viewer] }
+    - { field: start_date, read: [admin, member, editor, commenter, viewer] }
+    - { field: deal, read: [admin, member, editor, commenter, viewer] }
+    - { field: owner, read: [admin, member, editor, commenter, viewer] }

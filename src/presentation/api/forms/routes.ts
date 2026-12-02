@@ -6,117 +6,63 @@
  */
 
 import { Effect } from 'effect'
-import { revalidateInlinePrefillParent } from '@/application/use-cases/forms/inline-prefill-revalidation'
 import { resolveFormOptionSources } from '@/application/use-cases/forms/resolve-form-option-sources'
-import { findFormByName, submitFormProgram } from '@/application/use-cases/forms/submit-form'
-import { trackingDeclinedUnder } from '@/domain/models/app/analytics/privacy-signals-service'
-import { evaluateAvailabilityWindow } from '@/domain/models/app/forms/form-availability-flow'
-import { hashIp, resolveIpHashSalt } from '@/infrastructure/forms/ip-hash'
+import { withRichTextAnswersDrawnBack } from '@/domain/models/app/app-form-ledger-answers-service'
+import { withoutPasswordAnswers } from '@/domain/models/app/forms/form-password-answer-service'
 import {
   denyFormAccess,
   evaluateFormAccessForRequest,
   resolveFormOptionVisitor,
+  signInOf,
 } from '@/presentation/api/forms/access-gate'
 import {
   handleEditSubmission,
   handleGetEditPage,
   handlePostDraft,
-  resolveResumeLink,
+  handlePutAutosave,
   type FormLinkState,
 } from '@/presentation/api/forms/access-link-handlers'
-import { checkSubmissionAttachmentReferences } from '@/presentation/api/forms/attachment-reference-guard'
-import { multipartFileFieldNames } from '@/presentation/api/forms/file-upload-handler'
-import { signThenUploadAnswers } from '@/presentation/api/forms/signed-answer-uploads'
 import {
   handleGetStepFragment,
   handlePostDraftReset,
   handlePostStepAdvance,
   keepStep,
-  mergeStepDraftIntoBody,
-  type StepFragmentRenderer,
 } from '@/presentation/api/forms/step-handlers'
-import { getRequestClientIp, getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
-import { answerOnce, withoutIdempotencyField } from '@/presentation/api/runtime/idempotency'
-import { microphonePolicyHeaders } from '@/presentation/api/runtime/microphone-permission'
-import { pageWriteLanguage } from '@/presentation/api/runtime/page-write-language'
+import { answerOnce } from '@/presentation/api/runtime/idempotency'
 import { answerNotFound } from '@/presentation/api/runtime/run-effect'
-import { formRecordsAudio } from '@/presentation/render/page/page-microphone-detection'
-import { answerFlowBound, isFlowBound } from './flow-signature-submission'
-import { buildPrefillContext, formForCaller } from './form-page-context'
+import { registerFormReadPages } from './address-suggestions-handler'
+import { servedFormOf } from './draft-form-gate'
+import { handleGetFormClock } from './form-clock-handler'
+import { closedReasonFor } from './form-closed-reason'
+import { asEmbeddableFormPage, serveFormEmbedLauncher } from './form-embed-framing'
+import { buildPrefillContext, servedFormFor } from './form-page-context'
+import { pageLinkFor, withEarlierAnswersList } from './form-prefetch-page'
 import { awaitForm, runFormProgram } from './form-program'
-import { answerSubmission, rememberPageApp } from './native-post-answer'
-import { submissionLinkTokens } from './submission-link-tokens'
-import { formNameRequired, formNotFound } from './submission-refusals'
+import { formQrCodeHandler } from './form-qr-handler'
+import { formPageHeaders, privatePageHeaders, serveFactsFor } from './form-serve-facts'
 import {
-  detectJsonClient,
-  respondParentMissing,
-  respondSubmissionFailure,
-} from './submission-responses'
-import type { ReadTableAsCaller } from '@/application/ports/services/page-renderer'
+  isSentByTimer,
+  isTimeUp,
+  judgeFormClock,
+  timeIsUp,
+  withoutRequiredQuestions,
+} from './form-time-limit-gate'
+import { withTrackerPolicy } from './form-tracker-policy'
+import { formPrompt, handlePostUnlock, unlockPostGuards } from './form-unlock-handlers'
+import { openCountryDatabaseFor } from './form-visitor-gate'
+import { answerRepeatedPost, answerRowChangePost, rememberPageApp } from './native-post-answer'
+import { answeredInThisBrowser } from './one-response-gate'
+import { answerPasswordPrompt } from './shared-password-door'
+import { withFormSpools } from './streamed-form-body'
+import { acceptSubmission } from './submission-acceptance'
+import { readCappedSubmission, readSubmissionBody } from './submission-fields'
+import { formNameRequired, formNotFound } from './submission-refusals'
+import { detectJsonClient } from './submission-responses'
+import type { FormRenderers } from './form-renderers'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
-import type { FormOptionSets } from '@/domain/models/app/forms/form-option-source-service'
 import type { Context, Hono } from 'hono'
-
-/**
- * Renderer callbacks injected by the server-startup wiring. Routes
- * cannot import from `presentation-rendering` directly under the
- * layer-boundary rules, so the infrastructure layer composes the route
- * registration with the rendering functions it imports legally.
- */
-/**
- * Render-time prefill inputs passed to the form renderer so `forms[].prefill`
- * `$query.<name>` / `$user.<prop>` references resolve against the request's
- * URL query and (optional) authenticated user context. Structurally matches
- * `FormPrefillContext` in presentation-rendering; redeclared here so the
- * route layer does not import a rendering module directly.
- */
-export interface FormPrefillContext {
-  readonly query: Readonly<Record<string, string>>
-  readonly user?: Readonly<Record<string, unknown>>
-  /** The choices read from tables for this request, keyed by field submit identifier. */
-  readonly optionSets?: FormOptionSets
-  /** A private link the page was opened from: a resumed draft, or an edit. */
-  readonly link?: FormLinkState
-}
-
-export interface FormRenderers {
-  readonly renderForm: (
-    app: Readonly<App>,
-    form: Readonly<Form>,
-    activeLang?: string,
-    prefillCtx?: FormPrefillContext
-  ) => string | Promise<string>
-  readonly renderEmbed: (
-    app: Readonly<App>,
-    form: Readonly<Form>,
-    activeLang?: string,
-    prefillCtx?: FormPrefillContext
-  ) => string
-  /**
-   * Multi-step fragment renderer. Returns the HTML for a single step's
-   * `<div class="form-step">` block with prefilled values from the
-   * per-session draft. Backs the `GET /api/forms/:name/steps/:stepId`
-   * endpoint and (later) the advance endpoint when it streams the next
-   * step's HTML alongside `{ nextStepId }`.
-   */
-  readonly renderStepFragment: StepFragmentRenderer['renderStepFragment']
-  /**
-   * Render the closed-form HTML for a form whose `availability` window has
-   * not yet opened (`reason: 'not-yet-open'`) or has already closed
-   * (`reason: 'closed'`). Backs the GET `/forms/:name` response so visiting
-   * a closed form shows a friendly page instead of a submittable form.
-   */
-  readonly renderClosedForm: (
-    app: Readonly<App>,
-    form: Readonly<Form>,
-    reason: 'not-yet-open' | 'closed',
-    request?: { readonly activeLang?: string; readonly opensAt?: string }
-  ) => string
-  /** The table API's answer to what this request's caller may see of a form's table. */
-  readonly readTableAsCaller?: (c: Context) => ReadTableAsCaller
-}
 
 /**
  * The GET-a-form decision chain, entered once the form has already been
@@ -131,9 +77,8 @@ export interface FormRenderers {
  * path (the alias is registered as a literal route, not `/:name`), so the
  * alias cannot simply delegate to `handleGetForm`.
  *
- * `authenticated` denials get a 401
- * page referencing the form name + access level; role denials get a 404
- * (S1 anti-enumeration), never a 403.
+ * A signed-out visitor goes to `access.redirectTo` when it is set; else an `authenticated` denial
+ * gets a 401 page, and a role denial a 404 (S1 anti-enumeration), never a 403.
  */
 const respondWithForm = (
   c: Context,
@@ -144,45 +89,53 @@ const respondWithForm = (
   Effect.gen(function* () {
     const { renderers, editLink } = view
     const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
-    const denied = denyFormAccess(c, form.name, decision, 'html')
+    // Behind its shared password: the prompt, and nothing of the form.
+    if (decision.kind === 'locked') return answerPasswordPrompt(c, app, formPrompt(c))
+    const denied = denyFormAccess(c, form.name, decision, signInOf(c, form, session))
     if (denied !== undefined) return yield* awaitForm(() => denied)
     const activeLang = c.req.query('lang')
-    // Render the closed-form UI (no submit button)
-    // when the availability window has not yet opened or has already closed.
-    // A closed form is a page the visitor is meant to read, so this is a 200 —
-    // only the submission endpoint answers 403.
-    const windowState = evaluateAvailabilityWindow(form.availability, Date.now())
-    if (windowState.kind === 'not-yet-open') {
-      return c.html(
-        renderers.renderClosedForm(app, form, 'not-yet-open', {
-          activeLang,
-          opensAt: windowState.opensAt,
-        })
+    const closed = yield* closedReasonFor(c, form, session)
+    if (closed !== undefined) {
+      // A frame on another site shows the notice too: the closed page is the form's page.
+      const notice = asEmbeddableFormPage(
+        form,
+        renderers.renderClosedForm(app, form, closed.reason, { activeLang, ...closed.at })
       )
-    }
-    if (windowState.kind === 'closed') {
-      return c.html(renderers.renderClosedForm(app, form, 'closed', { activeLang }))
+      // A notice served to one person (signed in, or an admin's preview) is hers alone too.
+      return c.html(notice.html, 200, {
+        ...notice.headers,
+        ...privatePageHeaders(form, session !== undefined),
+      })
     }
     const prefillCtx = yield* buildPrefillContext(c)
-    const shown = yield* formForCaller(c, app, form, {
+    const shown = yield* servedFormFor(c, app, form, {
       session,
       read: renderers.readTableAsCaller,
+      activeLang,
     })
     // Choices read from tables with the FORM's authority, on every serve — so a
     // public form lists rows its visitor could never read through the records
     // API, and a row added since the last load is offered on this one.
     const visitor = yield* resolveFormOptionVisitor(session)
     const optionSets = yield* resolveFormOptionSources({ app, form: shown, visitor })
-    // A private link's page: an edit, or a draft reopened from its resume link.
-    const link = editLink ?? (yield* resolveResumeLink(c, form))
+    const link = yield* pageLinkFor(c, app, { form, shown }, { editLink, session, visitor })
+    const serve = yield* serveFactsFor(c, app, shown, { session, link })
     const html = yield* awaitForm(() =>
       renderers.renderForm(app, shown, activeLang, {
         ...prefillCtx,
         optionSets,
         ...(link === undefined ? {} : { link }),
+        ...serve,
       })
     )
-    return c.html(html, 200, microphonePolicyHeaders(formRecordsAudio(form)))
+    // A form other sites may open: the bridge to the framing site, and who may frame it.
+    const { html: page, headers } = asEmbeddableFormPage(
+      form,
+      yield* withEarlierAnswersList(c, app, shown, { session, visitor, html })
+    )
+    // A form drawing tracking pixels names their hosts, and only theirs, in its policy.
+    const policy = withTrackerPolicy(shown, headers, serve)
+    return c.html(page, 200, formPageHeaders(form, policy, session !== undefined, app))
   })
 
 /**
@@ -192,80 +145,12 @@ const respondWithForm = (
 const handleGetForm = (c: Context, app: App, renderers: FormRenderers): Promise<Response> =>
   runFormProgram(
     c,
-    Effect.suspend(() => {
+    Effect.gen(function* () {
       const name = c.req.param('name')
-      const form = name ? findFormByName(app, name) : undefined
-      return form ? respondWithForm(c, app, form, { renderers }) : answerNotFound(c)
+      const form = name ? yield* servedFormOf(c, app, name) : undefined
+      return yield* form ? respondWithForm(c, app, form, { renderers }) : answerNotFound(c)
     })
   )
-
-// (handleGetFormEmbed + buildFrameAncestorsCsp removed: `forms.share` schema
-// field was cut with the share-links runtime in Task #18. Iframe embedding
-// is post-MVP and out of scope until form-level sharing returns.)
-
-/**
- * Parse the submission body in a way that handles both
- * `application/json` (programmatic clients, `request.post(...)` in tests)
- * and `application/x-www-form-urlencoded` (native browser form submits via
- * `<form action="...">`).
- *
- * The two encodings are exclusive at the wire level — Hono's `parseBody`
- * mishandles JSON streams and `req.json()` throws on form-encoded bodies —
- * so we branch on the `Content-Type` header. The native-form branch is
- * what powers the inline-create flow: a host page renders the embedded
- * form, the user clicks Submit, the browser POSTs urlencoded fields, and
- * we redirect back to the host page (or surface a 422 HTML error page).
- *
- * Returning a flat `Record<string, unknown>` keeps the downstream
- * `submitFormProgram` interface stable; the form-program performs its
- * own field-shape validation against `forms[].fields[]`.
- *
- * Empty-string entries from form-encoded bodies are dropped: native HTML
- * forms always send every input (including ones the user never touched)
- * with an empty value, and shoving `""` at PostgreSQL for `TEXT[]` /
- * numeric / date columns triggers a malformed-literal error instead of
- * the desired "treat as undefined" semantics. JSON clients are left
- * untouched because they post explicit values (or omit absent fields).
- *
- * The idempotency key field (`_idempotency`) is still in the result: the
- * submission route reads it, and every other reader takes
- * {@link readSubmissionBody}.
- */
-async function readSubmissionFields(c: Context): Promise<Record<string, unknown>> {
-  const contentType = c.req.header('content-type') ?? ''
-  if (contentType.includes('application/json')) {
-    const json = await c.req.json().catch(() => undefined)
-    return ((json as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>
-  }
-  // `parseBody({ all: true })` collects repeated keys into arrays: the inline-create
-  // flow renders a multi-value prefill (`tags` from `$parent.tags`) as several
-  // `<input type="hidden" name="tags">`; without it Hono surfaces the first.
-  const parsed = await c.req.parseBody({ all: true }).catch(() => undefined)
-  const raw = ((parsed as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>
-  return Object.fromEntries(
-    Object.entries(raw)
-      .map(([key, value]): readonly [string, unknown] => {
-        if (Array.isArray(value)) {
-          // Drop empty-string entries inside arrays so a stray `name=` from
-          // a missing checkbox doesn't poison the resulting Postgres array.
-          const filtered = value.filter((entry) => entry !== '')
-          return [key, filtered]
-        }
-        // A form encodes a line break as CRLF (a lone CR from older clients);
-        // it is stored as a JSON write would send it.
-        return [key, typeof value === 'string' ? value.replace(/\r\n?/g, '\n') : value]
-      })
-      .filter(([, value]) => {
-        if (value === '') return false
-        if (Array.isArray(value) && value.length === 0) return false
-        return true
-      })
-  )
-}
-
-/** The submitted values without the idempotency key: what a draft or an edit reads. */
-const readSubmissionBody = async (c: Context): Promise<Record<string, unknown>> =>
-  withoutIdempotencyField(await readSubmissionFields(c))
 
 type TableReader = FormRenderers['readTableAsCaller']
 
@@ -286,142 +171,44 @@ const handlePostSubmission = (c: Context, app: App, read: TableReader): Promise<
       const name = c.req.param('name')
       const isJsonClient = detectJsonClient(c)
       if (!name) return formNameRequired(c)
-      const form = findFormByName(app, name)
+      const form = yield* servedFormOf(c, app, name)
       if (!form) return formNotFound(c)
       // Enforce the form access gate before reading the
       // body. `authenticated` denial → 401; role denial → 404 (anti-enumeration).
       const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
       const denied = denyFormAccess(c, form.name, decision, 'json')
       if (denied !== undefined) return yield* awaitForm(() => denied)
+      // A timed form: a start that is missing, forged or past the limit is refused unread.
+      const clock = yield* judgeFormClock(c, form, session)
+      if (isTimeUp(clock)) return timeIsUp(c)
+      if (answeredInThisBrowser(c, form)) return yield* answerRepeatedPost(c, isJsonClient)
       // A duplicate under its idempotency key is answered here, before anything
       // below — anti-spam, availability and the cap included — counts it.
-      const body = yield* awaitForm(() => readSubmissionFields(c))
+      const body = yield* awaitForm(() => readCappedSubmission(c, app, form, isJsonClient))
+      if (body instanceof Response) return body
+      // A repeating group's add or remove button, posted without JavaScript: the page again.
+      const redrawn = withoutPasswordAnswers(form, withRichTextAnswersDrawnBack(app, form, body))
+      const rowChange = yield* awaitForm(() => answerRowChangePost(c, form, redrawn, isJsonClient))
+      if (rowChange !== undefined) return rowChange
       return yield* answerOnce(
         c,
         { scope: { kind: 'forms', name, userId: session?.userId }, body },
-        (rawBody) => acceptSubmission({ c, app, form, session, isJsonClient, read }, rawBody)
+        (rawBody) =>
+          acceptSubmission(
+            {
+              c,
+              app,
+              // The timer's submission, once the server reads the limit reached, may leave questions empty.
+              form: isSentByTimer(c, clock) ? withoutRequiredQuestions(form) : form,
+              session,
+              isJsonClient,
+              read,
+            },
+            rawBody
+          )
       )
     })
   )
-
-/** A submission past the access gate: uploads, the parent check, then the program. */
-const acceptSubmission = (
-  request: Omit<RunSubmitProgramConfig, 'formName' | 'body'> & { readonly read: TableReader },
-  rawBody: Record<string, unknown>
-) =>
-  Effect.gen(function* () {
-    const { c, app, session, isJsonClient } = request
-    if (isFlowBound(request, rawBody)) return yield* answerFlowBound(request, rawBody)
-    // Checked and kept over the fields the form offers this submitter.
-    const form = yield* formForCaller(c, app, request.form, { session, read: request.read })
-    const { name } = form
-    // An attachment value that NAMES a stored file must name one in the column's
-    // bucket that the submitter can download. Checked on the raw body — before
-    // any multipart file is uploaded, so a refusal orphans nothing — with the
-    // earlier steps' draft answers merged in, since they reach the table too.
-    const referenceError = yield* checkSubmissionAttachmentReferences({
-      app,
-      form,
-      body: mergeStepDraftIntoBody(c, form, name, rawBody),
-      uploadedFields: multipartFileFieldNames(rawBody),
-      session,
-    })
-    if (referenceError) return respondSubmissionFailure(c, isJsonClient, referenceError)
-    // [internal ref] (file-uploads): Multipart bodies may carry `File` instances on
-    // attachment fields. Upload each one to the form's resolved bucket and
-    // replace the raw File with canonical `{ url, name, size, mimeType }`
-    // metadata BEFORE the inline-prefill revalidation pass and the bound-
-    // table write. JSON / urlencoded bodies pass through untouched.
-    const uploadResult = yield* Effect.result(signThenUploadAnswers(app, form, rawBody, session))
-    if (uploadResult._tag === 'Failure') {
-      return respondSubmissionFailure(c, isJsonClient, uploadResult.failure)
-    }
-
-    // Y-5: Inline-prefill revalidation runs after the upload step: a deleted parent
-    // stops the submission after its files are stored (orphaned; no ledger row).
-    const revalidation = yield* revalidateInlinePrefillParent({
-      app,
-      formName: name,
-      referer: c.req.header('referer'),
-      submitterUserId: session?.userId,
-    })
-    if (revalidation.kind === 'parent-missing') {
-      return respondParentMissing(c, isJsonClient)
-    }
-
-    return yield* submitAndAnswer({
-      c,
-      app,
-      formName: name,
-      form,
-      // Multi-step: the browser only ever submits the LAST step's inputs, so
-      // recover the earlier steps' answers from the accumulated draft. No-op for
-      // single-page forms and for any caller that posts a complete payload.
-      body: mergeStepDraftIntoBody(c, form, name, uploadResult.success),
-      isJsonClient,
-      session,
-    })
-  })
-
-interface RunSubmitProgramConfig {
-  readonly c: Context
-  readonly app: App
-  readonly formName: string
-  /** The form as offered to this submitter (`formForCaller`). */
-  readonly form: Readonly<Form>
-  readonly body: Record<string, unknown>
-  readonly isJsonClient: boolean
-  /**
-   * The signed-in submitter, if any: their id is captured on the ledger row
-   * and the form's choice filters resolve `$currentUser`
-   * for them as the page did.
-   */
-  readonly session: Parameters<typeof resolveFormOptionVisitor>[0]
-}
-
-/**
- * Run the `submitFormProgram` Effect and convert the result to the right
- * HTTP response. Extracted from `acceptSubmission` to keep both
- * functions under the project's complexity caps.
- */
-const submitAndAnswer = (config: Readonly<RunSubmitProgramConfig>) =>
-  Effect.gen(function* () {
-    const { c, app, formName, form, body, isJsonClient, session } = config
-    const submitterUserId = session?.userId
-    const visitor = yield* resolveFormOptionVisitor(session)
-    const ipAddress = getRequestClientIp(c)
-    const userAgent = c.req.header('user-agent')
-    // An embedded form posts to `?surface=embed` (`buildFormAttributes`); the
-    // program reads that marker off the query (`splitSubmissionSurface`).
-    const query = c.req.query() as Record<string, string>
-    // S5: hash-on-write at the route boundary, so the raw IP never crosses
-    // into the application layer or persistence. A request without an IP
-    // hashes the empty string, so the ledger column stays populated and
-    // anonymous traffic shares a stable rate-limit bucket.
-    const submitterIpHash = hashIp(resolveIpHashSalt(), ipAddress ?? '')
-    const links = submissionLinkTokens(c, app, formName)
-    const program = submitFormProgram({
-      app,
-      formName,
-      form,
-      body,
-      query,
-      submitterIpHash,
-      // The anti-spam bucket counts an IPv6 client by its /64; the ledger keeps the full digest.
-      rateLimitKeyHash: hashIp(resolveIpHashSalt(), getRequestRateLimitKey(c)),
-      ...(userAgent !== undefined ? { userAgent } : {}),
-      ...(submitterUserId !== undefined ? { submitterUserId } : {}),
-      ...(visitor !== undefined ? { visitor } : {}),
-      ...links.hashes,
-      writeLanguage: pageWriteLanguage(c, app),
-      // DNT / Sec-GPC skip the submission's analytics event, as they skip a page view.
-      declinesTracking: trackingDeclinedUnder(app.analytics, (name) => c.req.header(name)),
-    })
-    const result = yield* Effect.result(program)
-    return yield* awaitForm(() =>
-      answerSubmission(c, { form, isJsonClient, answers: body, result, links })
-    )
-  })
 
 /** The four form routes that take an answer, files included: each keeps the upload-sized body limit. */
 const formUploadHandlers = (honoApp: Hono, app: App, renderers: Readonly<FormRenderers>) => {
@@ -430,16 +217,22 @@ const formUploadHandlers = (honoApp: Hono, app: App, renderers: Readonly<FormRen
     readTableAsCaller: renderers.readTableAsCaller,
   }
   return {
-    submit: acceptsUploadBody((c: Context) =>
-      handlePostSubmission(rememberPageApp(c, honoApp), app, renderers.readTableAsCaller)
+    submit: acceptsUploadBody(
+      withFormSpools((c: Context) =>
+        handlePostSubmission(rememberPageApp(c, honoApp), app, renderers.readTableAsCaller)
+      )
     ),
-    draft: acceptsUploadBody((c: Context) => handlePostDraft(c, app, submissionBody)),
-    edit: acceptsUploadBody((c: Context) => handleEditSubmission(c, app, submissionBody)),
-    advance: acceptsUploadBody((c: Context) =>
-      handlePostStepAdvance(c, app, renderers.readTableAsCaller)
+    draft: acceptsUploadBody(withFormSpools((c) => handlePostDraft(c, app, submissionBody))),
+    autosave: withFormSpools((c) => handlePutAutosave(c, app, submissionBody)),
+    edit: acceptsUploadBody(withFormSpools((c) => handleEditSubmission(c, app, submissionBody))),
+    advance: acceptsUploadBody(
+      withFormSpools((c) => handlePostStepAdvance(c, app, renderers.readTableAsCaller))
     ),
   }
 }
+
+/** The answer a form's own address gives when it has no form for this caller: none, pass on. */
+const PASS_ON = new Response(null, { status: 404 })
 
 /**
  * Chain the form routes onto the parent Hono app.
@@ -459,13 +252,23 @@ export function chainFormRoutes<T extends Hono>(
   app: App,
   renderers: Readonly<FormRenderers>
 ): T {
-  const forms = app.forms ?? []
   const uploads = formUploadHandlers(honoApp, app, renderers)
+  // The prompt's posts sit outside /api/*, so they carry its guards themselves.
+  const unlockGuards = unlockPostGuards()
+  registerFormReadPages(honoApp, app, renderers)
   const withCanonical = honoApp
+    // The launcher another website loads, before `/forms/:name` would take its name.
+    .get('/forms/embed.js', serveFormEmbedLauncher)
     .get('/forms/:name', (c) => handleGetForm(c, app, renderers))
+    .get('/forms/:name/qr.svg', formQrCodeHandler(app))
     .post('/api/forms/:name/submissions', uploads.submit)
+    // A shared password typed at the form's prompt, posted where it was drawn.
+    .post('/forms/:name', ...unlockGuards, (c) => handlePostUnlock(c, app))
+    .post('/api/forms/:name/unlock', (c) => handlePostUnlock(c, app))
     // Save and resume: keep a half-filled answer, mail its resume link.
     .post('/api/forms/:name/drafts', uploads.draft)
+    // Autosave: a signed-in respondent's answers kept under her account as she types.
+    .put('/api/forms/:name/autosave', uploads.autosave)
     // Edit after submit: the edit page, and the save (PUT, or POST from a native form).
     .get('/forms/:name/edit/:token', (c) =>
       handleGetEditPage(c, app, (form, editLink) =>
@@ -485,6 +288,8 @@ export function chainFormRoutes<T extends Hono>(
     // literally `reset`, and this must not be reachable by naming a step.
     .post('/api/forms/:name/draft/reset', (c) => handlePostDraftReset(c, app))
     .get('/api/forms/:name/steps/:stepId', (c) => handleGetStepFragment(c, app, renderers))
+    // A timed form's signed start, for a page placing it with `formRef`.
+    .get('/api/forms/:name/clock', (c) => handleGetFormClock(c, app))
 
   // Register custom-path aliases. Each form with a `path` is reachable
   // both at `/forms/{name}` (canonical) and at the configured path.
@@ -500,16 +305,29 @@ export function chainFormRoutes<T extends Hono>(
   // `form.path` in `presentation/api/middleware/api-auth-guards.ts`.
   // Without that, every caller here looks anonymous and the gate would
   // deny the users it is meant to admit.
-  return forms.reduce<T>((acc, form) => {
+  return openCountryDatabaseFor(app.forms ?? []).reduce<T>((acc, form) => {
     if (typeof form.path !== 'string') return acc
-    return acc.get(form.path, (c) =>
-      runFormProgram(
+    // The form's prompt posts its password back to this address too. A post
+    // that reaches no prompt (a draft, a caller the gate turns away, a form
+    // with no password) goes on to whatever answers an undeclared address.
+    acc.post(form.path, ...unlockGuards, async (c, next) => {
+      const answer = await handlePostUnlock(c, app, form.name, PASS_ON)
+      if (answer !== PASS_ON) return answer
+      await next()
+      return undefined
+    })
+    return acc.get(form.path, async (c, next) => {
+      const answer = await runFormProgram(
         c,
-        Effect.suspend(() => {
-          const resolved = findFormByName(app, form.name)
-          return resolved ? respondWithForm(c, app, resolved, { renderers }) : answerNotFound(c)
-        })
+        Effect.flatMap(servedFormOf(c, app, form.name), (resolved) =>
+          resolved ? respondWithForm(c, app, resolved, { renderers }) : Effect.succeed(PASS_ON)
+        )
       )
-    ) as T
+      if (answer !== PASS_ON) return answer
+      // A draft the caller may not see is no form at this address: the request
+      // goes on to whatever answers an undeclared address, as for any other.
+      await next()
+      return undefined
+    }) as T
   }, withCanonical as T)
 }

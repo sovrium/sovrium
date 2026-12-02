@@ -14,6 +14,7 @@ import {
 } from '@/presentation/design/table-default-classes'
 import { DialogFooter } from './dialog-footer'
 import { DuplicateStep } from './duplicate-step'
+import { fieldsTheFileMustFill } from './field-reading'
 import { ImportResultView } from './import-result'
 import { useImportWord } from './import-words'
 import { MappingStep } from './mapping-step'
@@ -23,8 +24,8 @@ import { UploadStep } from './upload-step'
 import { runImport, buildRecordsFromCsv } from './use-import'
 import { useImportCsvDialogState } from './use-state'
 import { WizardSteps } from './wizard-steps'
-import type { ColumnMapping, ImportResult } from './types'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { ColumnMapping, ImportResult } from './types'
 
 interface ImportCsvDialogProps {
   readonly open: boolean
@@ -67,10 +68,7 @@ function getUnmappedRequiredFields(
   const mappedFieldSet = new Set(
     editableMappings.flatMap((m) => (m.tableField !== undefined ? [m.tableField] : []))
   )
-  return Object.entries(fieldMeta)
-    .filter(([, meta]) => meta.required === true)
-    .map(([name]) => name)
-    .filter((name) => !mappedFieldSet.has(name))
+  return fieldsTheFileMustFill(fieldMeta).filter((name) => !mappedFieldSet.has(name))
 }
 
 export function ImportCsvDialog({
@@ -85,6 +83,10 @@ export function ImportCsvDialog({
   const state = useImportCsvDialogState()
   const title = useImportWord('csvImport.title', 'Import CSV')
   const importing = useImportWord('csvImport.importing', 'Importing records')
+  const busyRow = useImportWord(
+    'csvImport.busyRow',
+    'Not imported: the server was busy. Import this row again later.'
+  )
 
   const onPreviewNext = useCallback(() => {
     state.setEditableMappings(
@@ -98,7 +100,7 @@ export function ImportCsvDialog({
   const onImport = useCallback(() => {
     void (async () => {
       if (!state.rawContent || state.editableMappings.length === 0) return
-      const { validRecords, errorRows } = buildRecordsFromCsv({
+      const { validRecords, validLines, errorRows } = buildRecordsFromCsv({
         rawContent: state.rawContent,
         editableMappings: state.editableMappings,
         fieldMeta,
@@ -112,9 +114,11 @@ export function ImportCsvDialog({
         const result = await runImport({
           tableName,
           validRecords,
+          validLines,
           errorRows,
           duplicateStrategy: state.duplicateStrategy,
           uniqueField: state.uniqueField,
+          busyReason: busyRow,
         })
         state.setImportResult(result)
         onImported?.(result)
@@ -122,7 +126,7 @@ export function ImportCsvDialog({
         state.setIsImporting(false)
       }
     })()
-  }, [state, fieldMeta, tableName, onImported])
+  }, [state, fieldMeta, tableName, onImported, busyRow])
 
   if (!open) return undefined
 

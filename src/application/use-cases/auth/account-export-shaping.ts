@@ -9,6 +9,7 @@ import {
   ALL_LANGUAGES,
   localizeStoredValue,
 } from '@/domain/models/app/languages/localized-value-service'
+import { withoutHiddenEngineColumns } from '@/domain/models/app/tables/hidden-engine-column-service'
 import type {
   AccountAiFootprint,
   AccountAuditEntryRow,
@@ -34,6 +35,8 @@ export interface AuthoredRecord {
   readonly tableSlug: string
   readonly recordId: string
   readonly fields: Record<string, unknown>
+  /** The waiting proposals of its reviewed AI fields, as text by field, beside its fields. */
+  readonly proposals?: Readonly<Record<string, string>>
   readonly createdAt: string
   readonly updatedAt: string
 }
@@ -63,16 +66,28 @@ export function withLanguageMaps(
  * Shape one raw authored-record row into the export contract entry. Splits the
  * system columns (`id`, `created_at`, `updated_at`) out of `fields` and coerces
  * the two timestamps to ISO 8601 — preserved verbatim from the former route.
+ *
+ * A table keyed by several fields has no `id`: its record's id is the JSON text
+ * of its key values, as strings, in the order `keys` declares them. A key field
+ * is a declared field, so its read rules hold here too: one `row` no longer
+ * carries (withheld from this reader, or write-only) is `null` at its place, and
+ * two records may then share an id. The others are read from `keyRow`, as stored.
  */
 export function shapeAuthoredRecord(
   tableName: string,
-  row: Readonly<Record<string, unknown>>
+  row: Readonly<Record<string, unknown>>,
+  keys: readonly string[] = [],
+  keyRow: Readonly<Record<string, unknown>> = row
 ): AuthoredRecord {
-  const recordId = row['id']
+  const recordId =
+    keys.length === 0
+      ? row['id']
+      : JSON.stringify(keys.map((key) => (key in row ? String(keyRow[key]) : null)))
   const createdAt = row['created_at']
   const updatedAt = row['updated_at']
+  // The hand-colour column is formatting the engine keeps, never a field of the record.
   const fields = Object.fromEntries(
-    Object.entries(row).filter(
+    Object.entries(withoutHiddenEngineColumns(row)).filter(
       ([key]) => key !== 'id' && key !== 'created_at' && key !== 'updated_at'
     )
   )
@@ -177,6 +192,11 @@ export const shapeAiSections = (
     fact: f.fact,
     learnedAt: iso(f.createdAt),
   })),
+  aiMemberUsage: footprint.memberUsage.map((u) => ({
+    agentName: u.agentName,
+    periodStart: iso(u.periodStart),
+    tokens: u.tokens,
+  })),
   aiActivity: footprint.activity.map((a) => ({
     action: a.action,
     targetTable: a.targetTable,
@@ -194,7 +214,8 @@ const isListedEntity = (entityType: string): entityType is 'record' | 'page' =>
 /**
  * Shape the caller's favorites and recent items into the export's two
  * sections: what she kept — the entity type, its table (`null` for a page),
- * its id — and when, never a copy of the entity.
+ * its id — and when, never a copy of the entity. Her kept grid arrangements
+ * ride beside them, one entry per grid.
  */
 export const shapeEntityLists = (lists: Readonly<AccountEntityLists>) => ({
   favorites: lists.favorites.flatMap(({ entityType, tableName, entityId, createdAt }) =>
@@ -205,6 +226,11 @@ export const shapeEntityLists = (lists: Readonly<AccountEntityLists>) => ({
   recentItems: lists.recentItems.flatMap(({ entityType, tableName, entityId, viewedAt }) =>
     isListedEntity(entityType) ? [{ entityType, tableName, entityId, viewedAt: iso(viewedAt) }] : []
   ),
+  viewStates: lists.viewStates.map(({ key, state, updatedAt }) => ({
+    key,
+    state,
+    updatedAt: iso(updatedAt),
+  })),
 })
 
 /** One audit-log entry the caller made: the act only, never its metadata. */

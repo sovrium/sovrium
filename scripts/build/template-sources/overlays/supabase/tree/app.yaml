@@ -1,0 +1,131 @@
+# Fieldbook: the backend of a note-taking app, in one config file.
+#
+# The phone app that a field-survey team installs talks to this server: four
+# tables behind the REST API the engine generates from them, accounts that
+# anyone can open, rules that keep each note with the person who wrote it, a
+# private bucket for the sketches and photos attached to notes, and webhooks
+# in and out. Each table's `permissions` block says which role may do what,
+# and its `rowLevelPermissions` block which rows that person reaches; a call
+# that is not allowed answers 404.
+#
+# A few pages sit in front of it: `/` tells a developer how to call the API;
+# `/notes`, `/assistant` and `/account` are the web version of the app, for
+# the people who sign in. The operator console at `/_admin` is where an admin
+# (and, read only, the reviewer) looks at the tables, the accounts and the
+# runs.
+#
+# This file runs on SQLite, with nothing to install. `app.postgres.yaml` is
+# the same app on PostgreSQL, with what only PostgreSQL does: a database
+# function called over HTTP, a trigger, column types, an extension and a
+# table read from another database.
+#
+# Fieldbook is a fictional team; rename it, replace the tables, and it is
+# yours.
+name: fieldbook
+displayName: Fieldbook
+version: 1.0.0
+description: >-
+  The backend of a note-taking app: profiles, notes and teams behind a REST
+  API, accounts anyone can open, owner-only rows, a private bucket for files
+  and signed webhooks, with a developer page and a small web app in front.
+
+auth:
+  $ref: ./config/auth.yaml
+
+design:
+  $ref: ./config/design.yaml
+
+# Every variable below is optional: unset, the feature that reads it stays
+# off and the app runs the same. `.env.example` lists them with examples.
+env:
+  - key: FIELDBOOK_WEBHOOK_SECRET
+    description: Shared secret that signs the events webhook.
+    required: false
+  - key: NOTES_WEBHOOK_URL
+    description: Endpoint told of each new note.
+    required: false
+  - key: NOTES_WAREHOUSE_URL
+    description: Warehouse ingestion endpoint that receives every change to the notes.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_ID
+    description: Client id of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: FIELDBOOK_OIDC_CLIENT_SECRET
+    description: Client secret of Fieldbook at your OpenID Connect provider.
+    required: false
+  - key: AUTH0_CLIENT_ID
+    description: Client id of Fieldbook at Auth0.
+    required: false
+  - key: AUTH0_CLIENT_SECRET
+    description: Client secret of Fieldbook at Auth0.
+    required: false
+  - key: CLIENT_SAML_ENTITY_ID
+    description: Entity id of the client company's SAML identity provider.
+    required: false
+  - key: AI_PROVIDER
+    description: The AI provider that writes note summaries; unset, notes get none.
+    required: false
+  - key: AI_MODEL
+    description: The model to ask, when the AI provider has no default one.
+    required: false
+  - key: CLIENT_SAML_CERT
+    description: Signing certificate the client company's identity provider publishes.
+    required: false
+
+tables:
+  - $ref: ./config/tables/profiles.yaml
+  - $ref: ./config/tables/teams.yaml
+  - $ref: ./config/tables/notes.yaml
+  - $ref: ./config/tables/webhook_events.yaml
+
+# The files attached to notes. Private: a download needs a session or a
+# signed link, and a guessed key answers 404. Each file is downloaded only by
+# the person who uploaded it, and by the reviewer; anyone else gets 404.
+# Resized copies are asked for by name, `?preset=thumb`, from the sizes listed
+# in `STORAGE_TRANSFORM_PRESETS`.
+buckets:
+  - name: attachments
+    public: false
+    maxFileSize: 5242880
+    allowedMimeTypes: [image/*, application/pdf]
+    permissions:
+      upload: authenticated
+      download: authenticated
+      fileRules:
+        download:
+          when: { field: uploadedBy, operator: eq, value: $currentUser.id }
+          exemptRoles: [reviewer]
+
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/login.yaml
+  - $ref: ./config/pages/sign-up.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/reset-password.yaml
+  - $ref: ./config/pages/reset-password-new.yaml
+  - $ref: ./config/pages/notes.yaml
+  - $ref: ./config/pages/assistant.yaml
+  - $ref: ./config/pages/account.yaml
+
+agents:
+  - $ref: ./config/agents/field-assistant.yaml
+
+# The landing's footer carries its own "Built with Sovrium" line, so the
+# engine's floating badge is switched off: on a phone it would sit over the
+# code.
+badge: false
+
+automations:
+  - $ref: ./config/automations/record-event.yaml
+  - $ref: ./config/automations/note-created.yaml
+  - $ref: ./config/automations/copy-notes-to-warehouse.yaml
+  - $ref: ./config/automations/prune-webhook-events.yaml
+  - $ref: ./config/automations/welcome-profile.yaml
+  - $ref: ./config/automations/summarise-note.yaml
+
+# Two library blocks, installed with `sovrium library add`: the toolbar above
+# the notes grid (search, a tag facet, filters, export, import and New note)
+# and the second sign-in step.
+components:
+  - $ref: ./library/block/notes-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml

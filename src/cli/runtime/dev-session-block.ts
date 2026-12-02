@@ -10,10 +10,16 @@
  * a second run found already serving. Pure: every row is a fixed label an agent
  * reads, so the wording lives here, beside its unit test, and the command only
  * gathers the facts.
+ *
+ * The booted session's block is the ONE startup document of the run: the boot
+ * summary the server handed back instead of printing its banner (its identity
+ * header, `⚠` and `✓` rows) is merged in, followed by the watcher and the
+ * session rows, so each address and the account are printed once.
  */
 
 import type { DevSessionFile } from '@/cli/runtime/dev-session'
 import type { CliBlock, CliLine } from '@/infrastructure/logging/cli-output'
+import type { StartupSummaryParts } from '@/infrastructure/logging/startup-summary'
 import type { LockFileData } from '@/infrastructure/server/lock-file'
 
 /** The `Data` row's account of what this run did to the data. */
@@ -21,16 +27,30 @@ export interface DataOutcome {
   readonly kept: boolean
   readonly adminCreated: boolean
   readonly seed: 'loaded' | 'failed' | 'none'
+  /** What a loaded seed cost: the records its report says it created, and its wall time. */
+  readonly seedCost?: { readonly records: number; readonly ms: number } | undefined
 }
 
-/** `fresh: admin created, seed loaded`, `fresh: no seed/ folder`, `kept: DATABASE_URL is set, …`. */
+/** `840ms` under a second, `1.4s` from one second on. */
+const durationText = (ms: number): string => {
+  const rounded = Math.max(0, Math.round(ms))
+  return rounded < 1000 ? `${String(rounded)}ms` : `${(rounded / 1000).toFixed(1)}s`
+}
+
+/** `seed loaded: 3,130 records in 1.4s`, or `seed loaded` when the cost is unknown. */
+const loadedText = (cost: DataOutcome['seedCost']): string =>
+  cost === undefined
+    ? 'seed loaded'
+    : `seed loaded: ${cost.records.toLocaleString('en-US')} ${cost.records === 1 ? 'record' : 'records'} in ${durationText(cost.ms)}`
+
+/** `fresh: admin created, seed loaded: 3 records in 0.4s`, `fresh: no seed/ folder`, `kept: DATABASE_URL is set, …`. */
 export const dataOutcomeText = (outcome: DataOutcome): string => {
   if (outcome.kept) {
     const tail = { loaded: 'empty tables seeded', failed: 'seed failed', none: 'no seed/ folder' }
     return `kept: DATABASE_URL is set, ${tail[outcome.seed]}`
   }
   if (outcome.seed === 'none') return 'fresh: no seed/ folder'
-  const seed = outcome.seed === 'loaded' ? 'seed loaded' : 'seed failed'
+  const seed = outcome.seed === 'loaded' ? loadedText(outcome.seedCost) : 'seed failed'
   return `fresh: ${outcome.adminCreated ? `admin created, ${seed}` : seed}`
 }
 
@@ -64,15 +84,28 @@ export interface DevSessionFacts {
   readonly statusPath: string
   readonly statusTool: string
   readonly other?: OtherInstance | undefined
+  /** The boot summary the server handed back instead of printing it. */
+  readonly boot: StartupSummaryParts
+  /** What the watcher follows (`Watching … for changes`). */
+  readonly watching?: string | undefined
 }
 
 const POSTGRES_WARNING =
   'DATABASE_URL is set — dev did not reset this database (only empty tables were seeded); `sovrium seed --mode replace` resets the seeded tables; set SOVRIUM_ENCRYPTION_KEY so dev and start read one key'
 
-/** The block a booted session prints, its warnings in a second block. */
+/**
+ * The one document a booted session prints: the boot's identity header, every
+ * `⚠` (the boot's, then the session's), the boot's `✓` checks then the watcher
+ * and the session, then the `→` rows.
+ */
 export const formatDevSessionBlock = (facts: DevSessionFacts): readonly CliBlock[] => {
-  const rows: readonly CliLine[] = [
+  const { boot } = facts
+  const checks: readonly CliLine[] = [
+    ...boot.successes,
+    ...(facts.watching === undefined ? [] : [{ glyph: 'ok' as const, text: facts.watching }]),
     { glyph: 'ok', text: `Dev session: ${facts.appName} — Ctrl-C stops it` },
+  ]
+  const rows: readonly CliLine[] = [
     { glyph: 'at', text: `App: ${facts.url}` },
     ...(facts.adminUrl === undefined ? [] : [{ glyph: 'at', text: `Admin: ${facts.adminUrl}` }]),
     { glyph: 'at', text: `Open: ${facts.openUrl} (${facts.open})` },
@@ -87,14 +120,16 @@ export const formatDevSessionBlock = (facts: DevSessionFacts): readonly CliBlock
       text: `Next: edit the config, then read status.json (or \`${facts.statusTool}\`) until \`seq\` advances`,
     },
     ...(facts.other === undefined ? [] : [alsoServingLine(facts.other)]),
+    ...boot.token,
   ] as readonly CliLine[]
   const warnings: readonly CliLine[] = [
+    ...boot.warnings,
     ...(facts.data.seed === 'failed'
       ? [{ glyph: 'warn' as const, text: 'Seed: failed — booted without seed data' }]
       : []),
     ...(facts.data.kept ? [{ glyph: 'warn' as const, text: POSTGRES_WARNING }] : []),
   ]
-  return [rows, warnings]
+  return [boot.header, warnings, checks, rows]
 }
 
 /** What a second run prints about the session already serving. */

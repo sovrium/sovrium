@@ -1,0 +1,37 @@
+# Two emails on every application: one to the hiring team, its subject naming
+# the applicant and the role, and one to the applicant saying it arrived.
+#
+# With no mail server configured (SMTP_HOST unset, see .env.example) an email
+# is written to the server log instead of being sent.
+name: welcome-the-application
+label: New application — tell the team and the applicant
+description: Email the hiring team about each new application, and tell the applicant it arrived.
+enabled: true
+trigger:
+  type: record
+  table: application_responses
+  events:
+    - create
+actions:
+  - name: tellTheTeam
+    type: email
+    operator: send
+    props:
+      from: 'Harbor & Co hiring <hiring@harborandco.example>'
+      to: hiring@harborandco.example
+      subject: 'New application: {{trigger.data.record.full_name}}, {{trigger.data.record.role}}'
+      body: |
+        <p>{{trigger.data.record.full_name}} applied for {{trigger.data.record.role}}.</p>
+        <p>They are now a New candidate in the pipeline.</p>
+  - name: tellTheApplicant
+    type: email
+    operator: send
+    props:
+      from: 'Harbor & Co hiring <hiring@harborandco.example>'
+      to: '{{trigger.data.record.email}}'
+      subject: Your application to Harbor & Co
+      body: |
+        <p>Hello {{trigger.data.record.full_name}},</p>
+        <p>Thank you for applying to Harbor &amp; Co. Your application is with the
+        hiring team, and we reply to every candidate within a week.</p>
+        <p>The Harbor &amp; Co hiring team</p>

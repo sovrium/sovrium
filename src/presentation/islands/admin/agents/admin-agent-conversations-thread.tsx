@@ -72,8 +72,8 @@ function ThreadStateCard({
       aria-label={label}
       className="border-border bg-card flex min-h-64 flex-col items-center justify-center gap-2 rounded-lg border p-10 text-center"
     >
-      <p className="text-foreground text-md font-medium">{title}</p>
-      <p className="text-muted-foreground text-md max-w-sm leading-relaxed">{body}</p>
+      <p className="text-foreground text-sm font-medium">{title}</p>
+      <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">{body}</p>
       {children}
     </section>
   )
@@ -153,7 +153,7 @@ export function ConversationThread({
         <button
           type="button"
           onClick={onRetry}
-          className="text-muted-foreground hover:text-muted-foreground/80 text-md mt-1 font-medium"
+          className="text-muted-foreground hover:text-muted-foreground/80 mt-1 text-sm font-medium"
         >
           {retry}
         </button>

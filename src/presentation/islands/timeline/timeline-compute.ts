@@ -21,18 +21,26 @@ export interface TimelineConfig {
   readonly defaultZoom?: 'day' | 'week' | 'month' | 'quarter' | 'year'
   /** Field holding the record ids this record follows. */
   readonly dependencyField?: string
+  /** Draw a one-day or end-only record as a milestone on its end date. */
+  readonly milestones?: boolean
+  /** The number a summary reads off each record, and the capacity a utilization divides by. */
+  readonly summaryField?: string
+  readonly capacityField?: string
+  /** The one zone calendar days are read in, as the server named it; absent is the reader's own. */
+  readonly timeZone?: string
 }
 
 /**
  * A single resolved timeline entry. `kind: 'bar'` spans `start`→`end`;
- * `kind: 'point'` has only a `start` (renders as a diamond marker).
+ * `kind: 'point'` has only a `start` (renders as a diamond marker);
+ * `kind: 'milestone'` sits on its end date (`start` equals `end`).
  */
 export interface TimelineItem {
   readonly id: string
   readonly label: string
   readonly start: number
   readonly end?: number
-  readonly kind: 'bar' | 'point'
+  readonly kind: 'bar' | 'point' | 'milestone'
   readonly colorValue?: string
   readonly group?: string
   /**
@@ -42,6 +50,9 @@ export interface TimelineItem {
   readonly groupLabel?: string
   /** Ids of the records this one follows. Empty when it follows nothing. */
   readonly dependsOn: readonly string[]
+  /** The summary's number on this record, and its capacity, when it holds one. */
+  readonly measure?: number
+  readonly capacity?: number
 }
 
 /** A swimlane groups timeline items under a shared header label. */
@@ -100,18 +111,43 @@ function groupLabelOf(
 }
 
 /**
+ * What the Gantt's extras say of one record (`timeline-gantt-items.ts`): a
+ * milestone's placement, and the summary's number and capacity it holds.
+ */
+export interface GanttItemPart {
+  readonly placement?: Pick<TimelineItem, 'start' | 'end' | 'kind'>
+  readonly measure?: number
+  readonly capacity?: number
+}
+
+/** The extras' reader of each record under one config, from their own chunk. */
+export type GanttItemExtras = (
+  config: TimelineConfig
+) => (record: TableRecord, start: number | undefined, end: number | undefined) => GanttItemPart
+
+/** Where a record sits without the extras: a span, a point, or nowhere without a start. */
+const placementOf = (
+  start: number | undefined,
+  end: number | undefined
+): Pick<TimelineItem, 'start' | 'end' | 'kind'> | undefined => {
+  if (start === undefined) return undefined
+  return end === undefined ? { start, kind: 'point' } : { start, end, kind: 'bar' }
+}
+
+/**
  * Resolves a single record into a timeline item, or `undefined` when the
- * record has no parseable start date.
+ * record cannot be placed on the axis.
  */
 function recordToTimelineItem(
   record: TableRecord,
   index: number,
-  config: TimelineConfig
+  config: TimelineConfig,
+  extras: ReturnType<GanttItemExtras> | undefined
 ): TimelineItem | undefined {
   const start = parseDate(record[config.startField])
-  if (start === undefined) return undefined
-
   const end = config.endField ? parseDate(record[config.endField]) : undefined
+  const { placement = placementOf(start, end), ...measures } = extras?.(record, start, end) ?? {}
+  if (placement === undefined) return undefined
   const label =
     readOptionalField(record, config.labelField) ??
     String(record['id'] ?? `Item ${String(index + 1)}`)
@@ -119,13 +155,12 @@ function recordToTimelineItem(
   return {
     id: String(record['id'] ?? `timeline-item-${String(index)}`),
     label,
-    start,
-    end,
-    kind: end !== undefined ? 'bar' : 'point',
+    ...placement,
     colorValue: readOptionalField(record, config.colorField),
     group: readOptionalField(record, config.groupBy),
     ...groupLabelOf(record, config.groupBy),
     dependsOn: readDependencyIds(record, config.dependencyField),
+    ...measures,
   }
 }
 
@@ -136,10 +171,12 @@ function recordToTimelineItem(
  */
 export function buildTimelineItems(
   records: readonly TableRecord[],
-  config: TimelineConfig
+  config: TimelineConfig,
+  extras?: GanttItemExtras
 ): readonly TimelineItem[] {
+  const part = extras?.(config)
   return records.flatMap((record, index) => {
-    const item = recordToTimelineItem(record, index, config)
+    const item = recordToTimelineItem(record, index, config, part)
     return item ? [item] : []
   })
 }
@@ -183,10 +220,9 @@ export function computeTimelineBounds(items: readonly TimelineItem[]): TimelineB
     const now = Date.now()
     return { min: now, max: now + 86_400_000 }
   }
-  const starts = items.map((i) => i.start)
-  const ends = items.map((i) => i.end ?? i.start)
-  const min = Math.min(...starts)
-  const max = Math.max(...ends)
+  // Folded, never spread into `Math.min`/`Math.max`: a long list passes the engine's argument limit.
+  const min = items.reduce((least, i) => Math.min(least, i.start), Number.POSITIVE_INFINITY)
+  const max = items.reduce((most, i) => Math.max(most, i.end ?? i.start), Number.NEGATIVE_INFINITY)
   return min === max ? { min, max: max + 86_400_000 } : { min, max }
 }
 

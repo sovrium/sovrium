@@ -11,6 +11,7 @@ import { InstanceBackupActionSchema } from './backup'
 import { InstanceEngineInstallActionSchema } from './engine-install'
 import { InstanceEnginePruneActionSchema } from './engine-prune'
 import { InstanceHealthActionSchema } from './health'
+import { InstanceHostResourcesActionSchema } from './host-resources'
 import { InstanceLogsActionSchema } from './logs'
 import { InstanceRemoveActionSchema } from './remove'
 import { InstanceRestartActionSchema } from './restart'
@@ -30,12 +31,14 @@ import { InstanceUsageActionSchema } from './usage'
  * sit behind an operator gate: every handler refuses unless
  * `SOVRIUM_HOST_ACTIONS` is `1` or `true`, an app declaring one boots only with
  * it set, an app that can run `code/runTypescript` never boots with it set, and
- * none of them is ever an agent tool. The slug is the only caller-supplied
- * value that reaches a command line.
+ * none of them is ever reachable by an AI client: never an agent tool, and
+ * never in an action template or a manual automation offered with `aiAccess`.
+ * The slug is the only caller-supplied value that reaches a command line.
  */
 export const InstanceActionSchema = Schema.Union([
   InstanceStatusActionSchema,
   InstanceUsageActionSchema,
+  InstanceHostResourcesActionSchema,
   InstanceStartActionSchema,
   InstanceStopActionSchema,
   InstanceRestartActionSchema,
@@ -54,7 +57,7 @@ export const InstanceActionSchema = Schema.Union([
     identifier: 'InstanceAction',
     title: 'Instance Action',
     description:
-      'Supervise other Sovrium apps on this host: read their state and what they hold, start, stop, restart, apply a signed release, roll back, remove, probe, read logs, back up, restore, seed, and install and prune the engines they run on. Requires SOVRIUM_HOST_ACTIONS=1',
+      'Supervise other Sovrium apps on this host: read their state and what they hold, read how much room the machine has left, start, stop, restart, apply a signed release, roll back, remove, probe, read logs, back up, restore, seed, and install and prune the engines they run on. Requires SOVRIUM_HOST_ACTIONS=1',
   })
 )
 

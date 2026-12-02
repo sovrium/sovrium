@@ -6,6 +6,8 @@
  */
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-service'
+import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { isPhysicalColumnField, shouldCreateDatabaseColumn } from '../sql/sql-field-predicates'
 import { generateColumnDefinition, isFieldNotNull } from '../sql/sql-generators'
 import { isTranslatableToggle, withTranslatableToggle } from '../sql/sql-translatable-columns'
@@ -104,6 +106,11 @@ export const findColumnsToAdd = (
     return false
   })
 
+const HIDDEN_ENGINE_COLUMNS: ReadonlySet<string> = new Set([
+  CELL_COLORS_COLUMN,
+  SHEET_SUMMARIES_COLUMN,
+])
+
 /**
  * Find columns that should be dropped from the table
  * Excludes columns with type mismatches (those will be altered, not dropped)
@@ -123,6 +130,8 @@ export const findColumnsToDrop = (
     if (columnName === 'created_at') return false
     if (columnName === 'updated_at') return false
     if (columnName === 'deleted_at') return false
+    // Nor the hand colours (kept unread when `cellColors` is removed) or the sheet summaries.
+    if (HIDDEN_ENGINE_COLUMNS.has(columnName)) return false
 
     // Don't drop if it's being renamed
     if (renamedOldNames.has(columnName)) return false

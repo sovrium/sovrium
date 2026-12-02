@@ -7,6 +7,7 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { bestEffort } from '@/infrastructure/logging/best-effort'
 import { notClaimed } from '@/infrastructure/storage/catalog-claim'
@@ -167,7 +168,8 @@ export const readUsers = (
       sql`SELECT id AS entity_id, email, name, created_at FROM ${userTable} LIMIT 500`
     ).then((rows) =>
       rows.map((row): AdminSearchUpsertRow => {
-        const email = typeof row['email'] === 'string' ? row['email'] : ''
+        // An account without an address is indexed by its name: its placeholder is never searched.
+        const email = readableAddress(typeof row['email'] === 'string' ? row['email'] : null) ?? ''
         const name = typeof row['name'] === 'string' ? row['name'] : ''
         const title = email.length > 0 ? email : name || String(row['entity_id'])
         return {

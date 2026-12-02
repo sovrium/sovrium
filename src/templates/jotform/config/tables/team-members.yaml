@@ -1,0 +1,75 @@
+# The clinic's staff directory: who works here, their team and their address.
+# The incident report fills the reporter's name from her own row, and a row's
+# team keeps her account in the matching group (config/automations/
+# sync-team-groups.yaml). Every signed-in person reads it; the admin keeps it.
+id: 6
+name: team_members
+label: Team member
+labelPlural: Team
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: account
+    label: Account
+    type: user
+    allowMultiple: false
+  - id: 4
+    name: team
+    label: Team
+    type: single-select
+    options:
+      - Physiotherapy
+      - Sports medicine
+      - Front desk
+      - Practice management
+  # The clinic's privacy notice, signed by each new member of staff
+  # (config/signatures/privacy-notice.yaml). The admin attaches the PDF; the
+  # four fields after it are written by the engine alone, as she signs.
+  - id: 5
+    name: privacy_notice
+    label: Privacy notice
+    type: single-attachment
+    bucket: intake-files
+    allowedFileTypes:
+      - application/pdf
+  - id: 6
+    name: privacy_signature
+    label: Privacy notice signature
+    type: signature
+    bucket: intake-files
+  - id: 7
+    name: signed_privacy_notice
+    label: Signed privacy notice
+    type: single-attachment
+    bucket: intake-files
+  - id: 8
+    name: privacy_proof
+    label: Privacy notice proof
+    type: single-attachment
+    bucket: intake-files
+  - id: 9
+    name: privacy_status
+    label: Privacy notice
+    type: status
+    options:
+      - value: sent
+      - value: in-progress
+      - value: sealing
+      - value: completed
+      - value: declined
+      - value: cancelled
+      - value: expired
+permissions:
+  read: [admin, member, receptionist]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

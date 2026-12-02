@@ -26,7 +26,7 @@ const quoteCard = (index: number): Readonly<Record<string, unknown>> => ({
     {
       type: 'text',
       element: 'blockquote',
-      props: { className: 'text-md leading-relaxed text-foreground' },
+      props: { className: 'text-sm leading-relaxed text-foreground' },
       content: `“[A specific sentence from customer ${index}: what they did, what changed.]”`,
     },
     person('[Full name]', '[Role, organisation]'),

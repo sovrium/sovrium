@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."invite_link_invitation" ADD CONSTRAINT "invite_link_invitation_link_id_invite_link_id_fkey" FOREIGN KEY ("link_id") REFERENCES "auth"."invite_link"("id") ON DELETE CASCADE;

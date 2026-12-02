@@ -13,48 +13,41 @@
  */
 
 import { useEffect, useRef } from 'react'
-import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { dispatch, subscribe } from '@/presentation/islands/runtime/event-bus'
+import { hydrateSessionBindings } from '@/presentation/islands/runtime/session-resolver'
 import {
-  holdsChromeOutsideRegion,
   isCurrentDocument,
   isPlainLeftClick,
   resolveNavigableAnchor,
-  withinApp,
+  servedRequest,
   withinMount,
 } from './spa-nav-click'
+import { runFullNavigation } from './spa-nav-leave'
+import { ensureClientScript } from './spa-nav-partial'
 import { leaveForSignIn, sessionHasEnded, showOfflineNotice } from './spa-nav-recovery'
 import { subscribeSpaNavigation } from './spa-nav-request'
-import { performSpaSwap, type SpaRegion, type SpaSwapOutcome } from './spa-nav-swap'
+import {
+  performSpaSwap,
+  type SpaRegion,
+  type SpaSwapOutcome,
+  type SwapContext,
+} from './spa-nav-swap'
+
+/**
+ * The island runtime and the client runtime, as this island reaches them. The
+ * island runtime is imported dynamically: a static edge back to
+ * `island-client` closes a cycle through its top-level `await` (see
+ * {@link SwapContext}).
+ */
+const ISLAND_SWAP_CONTEXT: SwapContext = {
+  islands: () => import('@/presentation/islands/island-client'),
+  ensureClient: ensureClientScript,
+  fillSession: (root) => hydrateSessionBindings(root),
+}
 
 /** Holds the in-flight nav AbortController so a rapid follow-up nav can cancel it. */
 interface NavController {
   current: AbortController | undefined
-}
-
-/** A URL's path, query and fragment when it is on this document's origin. */
-const sameOriginPath = (url: string): string | undefined => {
-  try {
-    const parsed = new URL(url, window.location.href)
-    return parsed.origin === window.location.origin
-      ? parsed.href.slice(parsed.origin.length)
-      : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Run the full navigation a swap declined: to the URL the server redirected
- * to when it said so, else to the URL that was asked for.
- *
- * Both are same-origin in practice — the click resolver refuses any other
- * origin and a redirect that left it fails the fetch — and the canonical check
- * makes that a guarantee rather than an observation.
- */
-const runFullNavigation = (fallbackUrl: string, requestedUrl: string): void => {
-  const target = toSafeRedirectPath(sameOriginPath(fallbackUrl) ?? sameOriginPath(requestedUrl))
-  if (target !== undefined) window.location.assign(target)
 }
 
 /**
@@ -78,7 +71,7 @@ async function navigate(
   // eslint-disable-next-line no-param-reassign -- in-flight controller slot for rapid-click cancellation
   controllerRef.current = controller
 
-  const outcome = await performSpaSwap(url, region, controller.signal)
+  const outcome = await performSpaSwap(url, region, ISLAND_SWAP_CONTEXT, controller.signal)
   if (controller.signal.aborted) return
   if (!outcome.swapped) {
     if (!(await recover(outcome, url, controllerRef, region))) {
@@ -136,6 +129,20 @@ async function recover(
   return true
 }
 
+/**
+ * A write whose answer names no table, on the console: its named parts are
+ * drawn again in place (`runtime/apply-write-answer-drawn.ts`, loaded on the
+ * first write), so a page holding no reading island, which never loads the
+ * write runtime, shows what was written. An app's pages have their own
+ * navigation for it (`spa-nav-regions.ts`).
+ */
+const followConsoleWrites = (): (() => void) =>
+  subscribe('sovrium:crud-success', (detail) => {
+    void import('@/presentation/islands/runtime/apply-write-answer-drawn')
+      .then((drawn) => drawn.redrawAnnounced(detail))
+      .catch(() => undefined)
+  })
+
 /** The part of a URL that identifies the DOCUMENT — everything but the fragment. */
 const documentUrl = (): string => `${window.location.pathname}${window.location.search}`
 
@@ -150,18 +157,19 @@ export function useSpaNavigation(region: SpaRegion): void {
   useEffect(() => {
     const controller = controllerRef.current
     const target: SpaRegion = { regionId, scope }
-    const accepts = scope === 'app' ? withinApp : withinMount
+
+    /** Move to `address`, a page of the mount, noting it as the document shown. */
+    const moveTo = (address: Pick<URL, 'href' | 'pathname' | 'search'>): void => {
+      shownRef.current = `${address.pathname}${address.search}`
+      void navigate(address.href, /* push */ true, controller, target)
+    }
 
     const onClick = (event: MouseEvent): void => {
       if (!isPlainLeftClick(event)) return
-      // An app page carrying chrome outside its region is left by a full load.
-      if (scope === 'app' && holdsChromeOutsideRegion(regionId)) return
-      const anchor = resolveNavigableAnchor(event.target, accepts)
+      const anchor = resolveNavigableAnchor(event.target, withinMount)
       if (!anchor) return
       event.preventDefault()
-      if (isCurrentDocument(anchor)) return
-      shownRef.current = `${anchor.pathname}${anchor.search}`
-      void navigate(anchor.href, /* push */ true, controller, target)
+      if (!isCurrentDocument(anchor)) moveTo(anchor)
     }
 
     // ─── A FRAGMENT CHANGE IS NOT A NAVIGATION ───────────────────────────
@@ -192,10 +200,12 @@ export function useSpaNavigation(region: SpaRegion): void {
       scope === 'mount'
         ? subscribe('sovrium:session-ended', ({ path }) => leaveForSignIn(path))
         : () => undefined
-    const unsubscribe = subscribeSpaNavigation((url) => {
-      const parsed = new URL(url, window.location.href)
-      shownRef.current = `${parsed.pathname}${parsed.search}`
-      return navigate(url, /* push */ true, controller, target)
+    const unsubscribeWrites = scope === 'mount' ? followConsoleWrites() : () => undefined
+    // A move to a page of the mount; a refresh of this page is not the console's.
+    const unsubscribe = subscribeSpaNavigation((asked) => {
+      const { url } = servedRequest(asked, withinMount) ?? {}
+      if (url !== undefined) moveTo(new URL(url))
+      return url !== undefined
     })
 
     return () => {
@@ -203,6 +213,7 @@ export function useSpaNavigation(region: SpaRegion): void {
       window.removeEventListener('popstate', onPopState)
       unsubscribe()
       unsubscribeSessionEnded()
+      unsubscribeWrites()
       controller.current?.abort()
     }
   }, [regionId, scope])

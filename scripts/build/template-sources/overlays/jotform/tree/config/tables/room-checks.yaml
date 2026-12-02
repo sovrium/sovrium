@@ -1,0 +1,25 @@
+# The monthly room safety check each practitioner is asked to answer
+# (/room-check): what she found in the treatment rooms. Read by the admin.
+id: 10
+name: room_checks
+label: Room check
+labelPlural: Room checks
+fields:
+  - id: 1
+    name: findings
+    label: Findings
+    type: long-text
+    required: true
+  - id: 2
+    name: checked_by
+    label: Checked by
+    type: created-by
+  - id: 3
+    name: submitted
+    label: Checked
+    type: created-at
+permissions:
+  read: [admin]
+  create: [admin, member]
+  update: [admin]
+  delete: [admin]

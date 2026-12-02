@@ -9,29 +9,29 @@ import { locatedObjectNodes } from '@/domain/kernel/config-parsing/config-node-w
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 
 /**
- * Cross-config validation of `dataSource.refreshMode` on rows the server draws.
+ * Cross-config validation of a `system` read's `pollIntervalMs` on rows the
+ * server draws.
  *
- * `refreshMode` sits on the SHARED data source schema, so every data-bound
- * component decodes it, while only the components drawn in the browser can
- * follow a change. Two draw their rows on the server and run no script for
- * them, so a `refreshMode` there would be accepted and do nothing:
+ * `pollIntervalMs` sits on the SHARED system read, so every component reading
+ * an endpoint decodes it, while only the components drawn in the browser can
+ * read it again on an interval. Two draw their rows on the server and run no
+ * script for them, so an interval there would be accepted and do nothing: a
+ * write of the page draws those rows again, never a timer.
  *
  *  - a `container` with a `dataSource`, repeating its children per record;
  *  - a `list` drawing its rows from `children` rather than
  *    `listDisplay.itemTemplate`.
  *
- * Both are refused, naming `listDisplay.itemTemplate` as the live way to draw
- * the same rows. `refreshMode: 'none'` is the default spelled out, and passes.
- * A system read's own `system.refreshMode` is held to the same rule.
- * A list in `search` or `single` mode, or with neither `children` nor an item
- * template, is not refused: it ignores the key, like the other data components
- * that do not follow it yet. Runs inside `decodeAppConfigObject`, so `validate`,
- * `start` and `build` reach the same verdict.
+ * Both are refused, naming `listDisplay.itemTemplate` as the way to draw the
+ * same rows so they are re-read. A list in `search` or `single` mode, or with
+ * neither `children` nor an item template, is not refused. Runs inside
+ * `decodeAppConfigObject`, so `validate`, `start` and `build` reach the same
+ * verdict.
  */
 
-/** The way to draw server-drawn rows so they follow their table. */
-const LIVE_ALTERNATIVE =
-  'draw the rows as a list with listDisplay.itemTemplate to have them follow their table, or remove refreshMode'
+/** The way to draw server-drawn rows so they are re-read on the interval. */
+const REREAD_ALTERNATIVE =
+  'draw the rows as a list with listDisplay.itemTemplate to have them re-read, or delete pollIntervalMs'
 
 /** Why ONE typed node's binding cannot refresh, or `undefined` when it can (or declares nothing). */
 const serverDrawnReason = (node: Readonly<Record<string, unknown>>): string | undefined => {
@@ -49,22 +49,18 @@ const serverDrawnReason = (node: Readonly<Record<string, unknown>>): string | un
     : undefined
 }
 
-/** The refusal for one node, if it declares a refreshMode it cannot honour. */
+/** The refusal for one node, if its system read declares an interval it cannot honour. */
 const checkNode = (node: Readonly<Record<string, unknown>>, path: string): readonly string[] => {
   const { dataSource } = node
   if (!isRecord(dataSource)) return []
   const { system } = dataSource
-  const declared = [
-    ['dataSource.refreshMode', dataSource['refreshMode']],
-    ['dataSource.system.refreshMode', isRecord(system) ? system['refreshMode'] : undefined],
-  ].filter(([, mode]) => mode !== undefined && mode !== 'none')
-  if (declared.length === 0) return []
+  if (!isRecord(system) || system['pollIntervalMs'] === undefined) return []
   const reason = serverDrawnReason(node)
   return reason === undefined
     ? []
-    : declared.map(
-        ([key]) => `${path}.${key}: ${reason}, so nothing can refresh them — ${LIVE_ALTERNATIVE}`
-      )
+    : [
+        `${path}.dataSource.system.pollIntervalMs: ${reason}, so nothing re-reads them on an interval — ${REREAD_ALTERNATIVE}`,
+      ]
 }
 
 const walk = (node: unknown, path: string): readonly string[] =>
@@ -72,7 +68,7 @@ const walk = (node: unknown, path: string): readonly string[] =>
     typeof at['type'] === 'string' ? checkNode(at, where) : []
   )
 
-/** Report every `dataSource.refreshMode` declared on rows the server draws. */
-export function validateDataSourceRefreshModes(config: unknown): readonly string[] {
+/** Report every `system` read's `pollIntervalMs` declared on rows the server draws. */
+export function validateDataSourcePollIntervals(config: unknown): readonly string[] {
   return walk(isRecord(config) ? config['pages'] : undefined, 'pages')
 }

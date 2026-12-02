@@ -34,7 +34,6 @@ export interface CollectPageViewInput {
   /** IANA zone whose calendar day rotates the visitor identifier (the operator timezone). */
   readonly timeZone: string
   readonly acceptLanguage?: string
-  readonly sessionTimeoutMinutes?: number
   /** Which fields the row keeps: `audience-only` drops everything the visitor's browser sent beyond the page. */
   readonly profile: AnalyticsProfile
 }
@@ -85,7 +84,6 @@ export const collectPageView = (
       address: input.ip,
       userAgent: input.userAgent,
       timeZone: input.timeZone,
-      sessionTimeoutMinutes: input.sessionTimeoutMinutes ?? 30,
       profile: input.profile,
     })
 

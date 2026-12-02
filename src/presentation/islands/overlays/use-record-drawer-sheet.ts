@@ -18,8 +18,10 @@ import { drawerHeaderParts, type SheetHeaderParts } from './record-drawer-naviga
 import { EMPTY_RECORD } from './record-drawer-record-read'
 import { useRelatedSlot } from './record-drawer-related-slot'
 import { useRecordSave } from './record-drawer-save'
+import { editsThroughShare, useSharedLevel } from './record-drawer-share'
 import { visibleForRecord } from './record-drawer-visibility'
 import { useDrawerRecord, useRecordDrawer } from './use-record-drawer'
+import { useDiscardGuard, type DiscardGuard } from './use-record-drawer-discard'
 import { useDrawerHandlers } from './use-record-drawer-handlers'
 import type { DrawerAction } from './record-drawer-actions'
 import type { DrawerContentProps } from './record-drawer-content'
@@ -43,6 +45,10 @@ export interface RecordSheet {
   readonly readFailed: boolean
   /** Ask a failed table-record read again; absent for a system detail read. */
   readonly retry: (() => void) | undefined
+  /** The level of a live share naming the reader on the open record. */
+  readonly sharedLevel: string | undefined
+  /** Asks « Discard changes? » before a way out drops an unsaved edit. */
+  readonly leave: DiscardGuard
 }
 
 /** The Save of the opened record — or of the new one. */
@@ -52,21 +58,25 @@ function useSheetSave(
     readonly drawer: ReturnType<typeof useRecordDrawer>
     readonly recordFields: ReadonlyArray<RecordDrawerField>
     readonly handlers: ReturnType<typeof useDrawerHandlers>
+    readonly sharedLevel: string | undefined
   }
 ) {
   const { drawer, recordFields, handlers } = state
   const words = props.generic?.words
+  // A reader a share names is told her access ended, not that the record may be gone.
+  const lostAccess = state.sharedLevel === undefined ? undefined : props.shareWords?.lostAccess
   const saveWords = useMemo(
     () => ({
       failed: props.saveFailedLabel,
       // A sheet listing its own fields draws no generic words: the built-in one says it.
       createFailed: words?.['createFailed'] ?? props.builtInLabels?.createFailed,
       invalidJson: words?.['invalidJson'],
-      refused: props.builtInLabels?.saveRefused,
+      refused: lostAccess ?? props.builtInLabels?.saveRefused,
     }),
     [
       props.saveFailedLabel,
       props.builtInLabels?.saveRefused,
+      lostAccess,
       props.builtInLabels?.createFailed,
       words,
     ]
@@ -111,12 +121,53 @@ const failedRequestProp = (
 ): Pick<DrawerContentProps, 'failedRequest'> =>
   id === undefined ? {} : { failedRequest: { id, words: generic?.words } }
 
+/** What the drawer is bound to, as its host declared it. */
+const drawerBindingOf = (
+  props: RecordDrawerIslandProps,
+  entries: NonNullable<RecordDrawerIslandProps['recordFields']>
+) => ({
+  ...{ id: props.id, table: props.table, system: props.system, entries },
+  deepLink: props.deepLink !== false,
+  marksRead: props.marksRead === true,
+})
+
+/** A failed record read, and the retry a table-record read offers. */
+const failureOf = (systemFailed: boolean, drawer: ReturnType<typeof useRecordDrawer>) => ({
+  readFailed: systemFailed || drawer.readFailed,
+  retry: drawer.readFailed ? drawer.retry : undefined,
+})
+
+/** Whether the sheet saves: by the reader's own right, or through a share at `edit` and up. */
+const editsWith = (own: boolean | undefined, sharedLevel: string | undefined): boolean =>
+  (own ?? true) || editsThroughShare(sharedLevel)
+
+/** The sheet's name: the author's, the record's own, or a new record's. */
+const titleOf = (
+  props: RecordDrawerIslandProps,
+  labels: DrawerLabels,
+  state: {
+    readonly creating: boolean
+    readonly fields: ReadonlyArray<RecordDrawerField>
+    readonly shown: Readonly<Record<string, unknown>>
+  }
+): string =>
+  sheetTitle(
+    {
+      title: labels.title,
+      fromRecord: props.titleFromRecord === true,
+      creating: state.creating,
+      newLabel: props.generic?.newLabel,
+      noun: props.recordNoun,
+      fields: state.fields,
+    },
+    state.shown
+  )
+
 /** The drawer's state — see the module note. */
 export function useRecordSheet(props: RecordDrawerIslandProps, labels: DrawerLabels): RecordSheet {
-  const { id, table, system } = props
+  const { table, system } = props
   const declaredFields = props.recordFields ?? EMPTY_FIELDS
-  const deepLink = props.deepLink !== false
-  const drawer = useRecordDrawer({ id, table, system, deepLink, entries: declaredFields })
+  const drawer = useRecordDrawer(drawerBindingOf(props, declaredFields))
   const { open, recordId, creating } = drawer
   const [stacked, setStacked] = useState<LinkedPick | undefined>()
   useEffect(() => setStacked(undefined), [recordId, open])
@@ -129,16 +180,21 @@ export function useRecordSheet(props: RecordDrawerIslandProps, labels: DrawerLab
   const shown = creating ? EMPTY_RECORD : record
   const { recordFields, actions } = useVisibleEntries(props, declaredFields, creating, shown)
   const handlers = useDrawerHandlers(drawer.setValues, drawer.setOpen)
-  const onSave = useSheetSave(props, { drawer, recordFields, handlers })
+  const sharedLevel = useSharedLevel(table, recordId, props.shareWords !== undefined && !creating)
+  const onSave = useSheetSave(props, { drawer, recordFields, handlers, sharedLevel })
   const slotState = { open, recordId, save: labels.save, saving: labels.saving }
   const slot = useRelatedSlot(props, slotState, handlers.onClose)
-  const header = creating ? {} : drawerHeaderParts(props, { record, recordId })
+  // Only a loaded record can hold an edit: one still loading holds nothing to lose.
+  const leave = useDiscardGuard(
+    drawer.unchanged === false && drawer.loaded !== undefined && !drawer.loading
+  )
+  const header = creating ? {} : drawerHeaderParts(props, { record, recordId, guard: leave.guard })
   const content: DrawerContentProps = {
     ...{
       fields: recordFields,
       values: drawer.values,
       record: shown,
-      canEdit: props.canEdit ?? true,
+      canEdit: editsWith(props.canEdit, sharedLevel),
     },
     ...{ loading: drawer.loading, unchanged: drawer.unchanged, actions },
     ...{ onChange: handlers.onChange, onSave, onClose: handlers.onClose },
@@ -148,17 +204,9 @@ export function useRecordSheet(props: RecordDrawerIslandProps, labels: DrawerLab
     ...optionalBodyProps(handlers.error, table, props.childrenHtml, creating ? undefined : slot),
     ...failedRequestProp(handlers.requestId, props.generic),
   }
-  const title = sheetTitle(
-    {
-      title: labels.title,
-      fromRecord: props.titleFromRecord === true,
-      creating,
-      newLabel: props.generic?.newLabel,
-      fields: declaredFields,
-    },
-    shown
-  )
-  const readFailed = systemFailed || drawer.readFailed
-  const retry = drawer.readFailed ? drawer.retry : undefined
-  return { drawer, content, title, header, stacked, setStacked, readFailed, retry }
+  const title = titleOf(props, labels, { creating, fields: declaredFields, shown })
+  return {
+    ...{ drawer, content, title, header, stacked, setStacked, sharedLevel, leave },
+    ...failureOf(systemFailed, drawer),
+  }
 }

@@ -1,0 +1,66 @@
+# The second sign-in step: a person who turned on two-step sign-in (on the
+# Account page) types the code from her authenticator app here after her
+# password; the sign-in form sends her on with `onTwoFactor`. A person who has
+# lost her phone types one of the recovery codes the Account page gave her
+# into the second form instead; each recovery code signs her in once.
+name: two-step
+path: /two-step
+meta:
+  title: Enter your code · Northlight
+  description: The second sign-in step.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Enter your code
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Open your authenticator app and type the six-digit code it shows for Northlight.
+          - type: form
+            action:
+              type: auth
+              method: verifyTwoFactor
+              factor: totp
+              onSuccess: { navigate: / }
+          # The way back in without the phone: one of the ten recovery codes.
+          - type: container
+            element: section
+            props:
+              aria-label: Use a recovery code
+              className: flex flex-col gap-3 border-t border-border pt-5
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: Lost your phone?
+              - type: text
+                element: p
+                props:
+                  className: text-sm text-muted-foreground
+                content: Type one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.
+              - type: form
+                action:
+                  type: auth
+                  method: verifyTwoFactor
+                  factor: backupCode
+                  submitLabel: Sign in with a recovery code
+                  onSuccess: { navigate: / }
+          - type: link
+            props:
+              href: /sign-in
+              className: self-start text-sm font-medium text-primary underline underline-offset-4
+            content: Back to sign-in

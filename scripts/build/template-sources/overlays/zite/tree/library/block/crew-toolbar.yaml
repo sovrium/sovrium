@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=crew-filter&exportLabel=Export%20CSV&facetField=team&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20crew%20member&newSheet=crew-record&searchLabel=&searchPlaceholder=Search%20crew&table=crew&toolbarLabel=Crew%20controls
+name: crew-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Crew controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search crew
+    props:
+      aria-label: Search crew
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: crew-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Team
+      aria-label: Team
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: crew
+      field: team
+    publishes:
+      bindTo: crew-filter
+      field: team
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: crew-filter
+    fieldsFrom:
+      table: crew
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: crew-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/crew/export?format=csv
+          filename: crew.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: crew-filter
+          state: failed
+        action:
+          action: openImport
+          table: crew
+      - type: button
+        label: New crew member
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: crew-filter
+          state: failed
+        action:
+          action: openSheet
+          component: crew-record

@@ -1,0 +1,65 @@
+# One statement per customer per month: what it ordered and what it owes.
+# Written on the first of each month by the monthly-statements workflow, which
+# runs as the automation account, so each statement names who wrote it.
+#
+# Keyed by a UUID rather than a running number: a statement's address can be
+# sent to the customer without revealing how many others exist.
+id: 5
+name: statements
+label: '$t:ui.statement'
+labelPlural: Statements
+primaryKey: { type: uuid }
+fields:
+  # What a person calls the statement: the customer and its date, so a list
+  # of statements reads as such rather than as ids.
+  - id: 7
+    name: title
+    label: '$t:ui.statement'
+    type: single-line-text
+  - id: 1
+    name: customer
+    label: '$t:ui.customer'
+    type: relationship
+    relatedTable: customers
+    relationType: many-to-one
+    displayField: name
+    required: true
+  - id: 2
+    name: month
+    label: '$t:ui.month'
+    type: date
+    required: true
+  - id: 3
+    name: order_count
+    label: '$t:ui.orders'
+    type: integer
+    min: 0
+  - id: 4
+    name: total
+    label: '$t:ui.total'
+    type: currency
+    currency: EUR
+    precision: 2
+  # The references of the orders the statement covers, as a list.
+  - id: 6
+    name: order_references
+    label: Orders covered
+    type: array
+    itemType: string
+  - id: 5
+    name: written_by
+    label: '$t:ui.written-by'
+    type: created-by
+
+views:
+  - id: statements_all
+    name: All statements
+    isDefault: true
+    sorts:
+      - { field: month, direction: desc }
+
+permissions:
+  read: [admin, finance, ops]
+  create: [admin, ops]
+  update: [admin]
+  delete: [admin]

@@ -315,9 +315,13 @@ const organisationGraph = defineAdminRead<AdminOrganisationGraphQuery>({
       }
     ),
   // No admin audit event: the organisation route has never written one.
-  read: (app, query) =>
-    Effect.map(buildAdminOrganisationGraph(app, query), (graph) =>
-      answerWithSchema(adminOrganisationGraphResponseSchema, graph)
+  // Role, team and family words are phrased in the operator's console language.
+  read: (app, query, request) =>
+    Effect.map(
+      Effect.flatMap(resolveOperatorLanguage(request), (language) =>
+        buildAdminOrganisationGraph(app, query, language)
+      ),
+      (graph) => answerWithSchema(adminOrganisationGraphResponseSchema, graph)
     ),
 })
 

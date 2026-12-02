@@ -6,7 +6,12 @@
  */
 
 import { Data, Effect } from 'effect'
-import { evaluateGroup } from '@/domain/models/app/automations/condition-eval'
+import {
+  describeUnjudged,
+  judgeGroup,
+  type GroupJudgement,
+  type UnjudgedCondition,
+} from '@/domain/models/app/automations/condition-eval'
 import { groupListMemberRefusal } from '@/domain/models/app/automations/condition-validation'
 import { withStepMetadata } from '../run/step-metadata'
 import {
@@ -25,8 +30,8 @@ import {
   resolveOwnProp,
 } from './run-context-resolution'
 import { actionAttributes } from './shared'
-import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 import type { RenderedActionProps } from '../run/render-action-props'
+import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 
 /**
  * `path/branch` handler — conditional branching (n8n Switch / Make router).
@@ -44,6 +49,8 @@ import type { RenderedActionProps } from '../run/render-action-props'
  *    The schema annotation says the same.
  *
  * Output: `{ matched: readonly string[], results: Record<pathName, unknown> }`.
+ * A `matches` condition that could not be judged fails the step, naming its
+ * path, its index and the reason, and no path runs.
  * `matched` is the SELECTION half of the contract — the only place path
  * selection is observable independently of the branch bodies' side effects.
  *
@@ -133,12 +140,13 @@ const declaredPaths = (props: Readonly<Record<string, unknown>>): ReadonlyArray<
  * condition is re-resolved against the run context first, because the raw
  * action still carries `{{trigger.data.plan}}` in its `field` positions.
  */
-const pathMatches = (path: DeclaredPath, runContext: ActionRunContext): boolean => {
-  if (path.condition === undefined) return true
-  return evaluateGroup(
-    resolveOwnProp(runContext, path.condition) as Readonly<Record<string, unknown>>
-  )
+const pathJudgement = (path: DeclaredPath, runContext: ActionRunContext): GroupJudgement => {
+  if (path.condition === undefined) return { passed: true, unjudged: [] }
+  return judgeGroup(resolveOwnProp(runContext, path.condition) as Readonly<Record<string, unknown>>)
 }
+
+/** A path condition that was not judged (counted as no match): its path, index and reason. */
+type UnjudgedPathCondition = { readonly path: string } & UnjudgedCondition
 
 /**
  * Run every selected branch as ONE promise chain so declaration order is
@@ -245,6 +253,7 @@ const selectionOf = (
   runContext: ActionRunContext
 ): {
   readonly selected: ReadonlyArray<DeclaredPath>
+  readonly unjudged: readonly UnjudgedPathCondition[]
   readonly from?: { readonly run: BranchRun; readonly resume: SequenceResume }
 } => {
   const { resume } = runContext
@@ -252,12 +261,16 @@ const selectionOf = (
     const chosen = resume.frame.selected ?? []
     const remaining = chosen.slice(Math.max(0, chosen.indexOf(resume.frame.branch ?? '')))
     const selected = remaining.flatMap((name) => paths.filter((path) => path.name === name))
-    return { selected, from: resumedBranchRun(resume) }
+    return { selected, unjudged: [], from: resumedBranchRun(resume) }
   }
-  const matching = paths.filter((path) => pathMatches(path, runContext))
+  const judged = paths.map((path) => ({ path, judgement: pathJudgement(path, runContext) }))
+  const matching = judged.filter((each) => each.judgement.passed).map((each) => each.path)
+  const unjudged = judged.flatMap((each) =>
+    each.judgement.unjudged.map((condition) => ({ path: each.path.name, ...condition }))
+  )
   // `first-match` is the default when `mode` is absent (schema annotation).
   const allMatching = String(props['mode'] ?? 'first-match') === 'all-matching'
-  return { selected: allMatching ? matching : matching.slice(0, 1) }
+  return { selected: allMatching ? matching : matching.slice(0, 1), unjudged }
 }
 
 export const handlePathBranch: ActionHandler = (action, _app, _automation, runContext) =>
@@ -278,7 +291,11 @@ export const handlePathBranch: ActionHandler = (action, _app, _automation, runCo
       )
       .find((reason) => reason !== undefined)
     if (refusal !== undefined) return fail(`path.branch refused: ${refusal}`)
-    const { selected, from } = selectionOf(paths, props, runContext)
+    const { selected, unjudged, from } = selectionOf(paths, props, runContext)
+    // A condition that could not be judged fails the branch: no path runs.
+    if (unjudged.length > 0) {
+      return fail(`path.branch failed: ${unjudged.map(describeUnjudged).join('; ')}`)
+    }
     const names = runContext.resume?.frame.selected ?? selected.map((path) => path.name)
 
     return yield* Effect.tryPromise({

@@ -14,9 +14,9 @@ import { EditorPopover } from './editor-popover'
 import { PickerPanel } from './picker-footnotes'
 import { PickerSearchBox } from './picker-search-box'
 import { usePickerSelection } from './use-picker-selection'
-import type { CellEditorProps } from './editor-contract'
 import type { CreateRelatedOutcome } from '../../parts/record-candidates'
 import type { CandidatePage } from '../../parts/use-candidate-search'
+import type { CellEditorProps } from './editor-contract'
 import type { ReactElement } from 'react'
 
 /**

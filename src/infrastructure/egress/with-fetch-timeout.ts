@@ -33,15 +33,16 @@
  * hop; a caller whose redirects are legitimate and whose target is fixed (the
  * release download, a configured AI endpoint) passes `redirect: 'follow'`.
  *
- * Caller-supplied `init.signal` is intentionally NOT supported in the v1
- * API. None of the current six call sites pass one; if a future caller
- * needs to compose two signals, extend this helper to merge them with
- * `AbortSignal.any([init.signal, controller.signal])` (Bun + Node 20+).
+ * A caller's own signal is not read from `init`: it is the fourth argument,
+ * `abortSignal`, merged with the deadline's (`AbortSignal.any`), so either
+ * one aborts the request — a cancelled automation run stops its request in
+ * flight this way.
  */
 export async function withFetchTimeout(
   input: RequestInfo | URL,
   init: Readonly<Omit<RequestInit, 'signal'>>,
-  timeoutMs: number
+  timeoutMs: number,
+  abortSignal?: AbortSignal
 ): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -49,7 +50,10 @@ export async function withFetchTimeout(
     return await fetch(input, {
       ...init,
       redirect: init.redirect ?? 'manual',
-      signal: controller.signal,
+      signal:
+        abortSignal === undefined
+          ? controller.signal
+          : AbortSignal.any([controller.signal, abortSignal]),
     })
   } finally {
     clearTimeout(timer)

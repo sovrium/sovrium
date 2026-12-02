@@ -93,6 +93,7 @@ import {
   resolvesToPublicDeclaredPage,
 } from '@/domain/models/app/pages/page-path-resolvability'
 import { varyOnAcceptLanguage } from '@/presentation/api/runtime/vary'
+import { routingAppFor } from './page-language-request'
 import type { EmbeddedAppMount } from '../../../application/ports/contracts/embedded-app-mount'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { App } from '@/domain/models/app'
@@ -321,10 +322,12 @@ export function setupUrlCanonicalizationRoutes(
   honoApp: Readonly<Hono>,
   config: HonoAppConfig
 ): Readonly<Hono> {
-  const { app } = config
+  // Outside a preview, a draft address resolves to nothing here and is the target
+  // of no redirect, as an address that does not exist (`routingAppFor`).
+  const app = routingAppFor(config)
   // Resolved once, here, and shared by both handlers — see `reservedPrefixesFor`.
   const reservedPrefixes = reservedPrefixesFor(config.adminMounts ?? [])
   const withTrailingSlash = honoApp.get('*', handleTrailingSlash(app, reservedPrefixes))
-  if (!app.languages) return withTrailingSlash
+  if (!config.app.languages) return withTrailingSlash
   return withTrailingSlash.get('*', handleLanguageFallback(app, reservedPrefixes))
 }

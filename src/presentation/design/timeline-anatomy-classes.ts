@@ -22,6 +22,10 @@
  *     div[data-slot=timeline-row]      one record's track
  *       div[data-slot=timeline-bar]    primary, or the record colour with a readable label
  *         span[data-slot=timeline-handle]
+ *       div[data-slot=timeline-milestone]  a diamond on its end date (`milestones`)
+ *       div[data-slot=timeline-summary]  one cell per period (`summary`)
+ *     (those two in `islands/timeline/timeline-gantt-parts.tsx`, with the
+ *     Gantt's extras, so a plain timeline downloads none of their classes)
  *     div[data-slot=timeline-axis]     the dates, in the muted foreground
  *     div[data-slot=timeline-today]    a primary rule with a "Today" Badge
  *
@@ -90,6 +94,14 @@ export const TIMELINE_TODAY_BADGE_PLACEMENT = 'absolute bottom-1 left-0 -transla
 /** A connector from a record to the one it follows. */
 export const TIMELINE_DEPENDENCY_CLASSES =
   'pointer-events-none absolute top-0 h-1/2 min-w-px border-r border-b border-l border-muted-foreground'
+
+/** A connector on the critical path: destructive, and twice as thick, so it reads without colour. */
+export const TIMELINE_DEPENDENCY_CRITICAL_CLASSES =
+  'pointer-events-none absolute top-0 h-1/2 min-w-0.5 border-r-2 border-b-2 border-l-2 border-destructive'
+
+/** A bar on the critical path: a destructive outline over its fill (a shape, not only a hue). */
+export const TIMELINE_BAR_CRITICAL_CLASSES =
+  'ring-2 ring-destructive ring-offset-1 ring-offset-card'
 
 // ──────────────────────────────────────────────────────────────────────────────
 // RAIL

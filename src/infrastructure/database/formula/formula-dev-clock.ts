@@ -18,6 +18,7 @@
  * execute.ts`), so a pinned day never outlives the setting that pinned it.
  */
 
+import { replacePinnedClockReads } from '@/domain/models/app/tables/formula-clock-reads-service'
 import { readSovriumDevClock } from '@/domain/models/process-env/dev-clock'
 
 /** The comment a trigger written against a pinned clock carries. */
@@ -56,15 +57,6 @@ const clockLiterals = (
       }
 }
 
-/**
- * Every clock read a formula can spell, outside a string literal, with the
- * optional precision argument the SQL-standard keywords take
- * (`CURRENT_TIMESTAMP(0)`), so the argument is replaced with the call rather
- * than left dangling after a literal.
- */
-const CLOCK_CALL =
-  /\b(CURRENT_DATE|CURRENT_TIMESTAMP|CURRENT_TIME|LOCALTIMESTAMP|LOCALTIME)\b(?:\s*\(\s*\d*\s*\))?|\b(NOW|TRANSACTION_TIMESTAMP|STATEMENT_TIMESTAMP|CLOCK_TIMESTAMP)\s*\(\s*\)/gi
-
 /** Which kind of value the clock read named `name` returns. */
 const kindOf = (name: string): ClockKind => {
   switch (name.toUpperCase()) {
@@ -100,13 +92,7 @@ export const pinFormulaClock = (
   const segments = sql.split("'")
   const rewritten = segments
     .map((segment, index) =>
-      index % 2 === 1
-        ? segment
-        : segment.replace(
-            CLOCK_CALL,
-            (_call, keyword: string | undefined, fn: string | undefined) =>
-              literals[kindOf(keyword ?? fn ?? '')]
-          )
+      index % 2 === 1 ? segment : replacePinnedClockReads(segment, (name) => literals[kindOf(name)])
     )
     .join("'")
   return rewritten === sql ? sql : `${rewritten} /* ${DEV_CLOCK_MARKER} */`

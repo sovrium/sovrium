@@ -171,6 +171,7 @@ export function ReadErrorNotice({
       <RateLimitedNotice
         onRetry={onRetry}
         strings={strings}
+        error={error}
       />
     )
   }

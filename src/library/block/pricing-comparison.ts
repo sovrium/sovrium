@@ -62,7 +62,7 @@ export const entry = defineLibraryEntry({
                 // `table` restates the element's own display: a table written
                 // only through `tableRows` counts as contentless, and an
                 // undeclared display would let it shrink to its columns.
-                props: { className: 'table min-w-[36rem] text-md' },
+                props: { className: 'table min-w-[36rem] text-sm' },
                 classes: {
                   parts: {
                     header: 'px-4 py-3 text-sm text-muted-foreground',

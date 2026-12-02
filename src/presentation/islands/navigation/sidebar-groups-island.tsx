@@ -8,7 +8,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { computeSidebarGroupListClasses } from '@/presentation/design/sidebar-default-classes'
 import { buildSystemQueryUrl } from '../runtime/system-query-url'
-import { toProjectedEntry, type ProjectedEntry } from './sidebar-entry-projection'
+import { sourceRows, toProjectedEntry, type ProjectedEntry } from './sidebar-entry-projection'
 import { FetchedEntry } from './sidebar-fetched-entry'
 import { rowMarks } from './sidebar-row-marks'
 import { useFetchedSidebarCurrent } from './use-fetched-sidebar-current'
@@ -105,8 +105,7 @@ async function fetchEntries(
       headers: { Accept: 'application/json' },
     })
     if (!response.ok) return []
-    const body = (await response.json()) as Record<string, unknown>
-    const rows = body[props.rowsKey]
+    const rows = sourceRows(await response.json(), props.rowsKey)
     if (!Array.isArray(rows)) return []
     return rows.flatMap((row: Readonly<Record<string, unknown>>) => {
       const entry = toProjectedEntry(row, props)

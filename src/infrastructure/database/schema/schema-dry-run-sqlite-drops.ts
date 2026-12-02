@@ -12,9 +12,9 @@ import {
   readHandMadeObjects,
   skippedObjectLine,
 } from '../table-operations/sqlite-hand-made-objects'
-import type { TableChange } from './schema-dry-run'
 import type { ColumnDrop } from '../schema-migration/column-detection'
 import type { TransactionLike } from '../sql/sql-execution'
+import type { TableChange } from './schema-dry-run'
 import type { Table } from '@/domain/models/app/tables'
 
 /**

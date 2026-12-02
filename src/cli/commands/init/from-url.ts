@@ -56,13 +56,11 @@ import { printableUrl } from '@/cli/commands/init/from-url-provenance'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { detectFormatFromUrl } from '@/domain/kernel/config-parsing/format-detection'
 import { isFileRefValue } from '@/domain/kernel/config-parsing/ref-value-kind'
+import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
 import { parseSchemaContent } from '@/domain/models/app/app-content-parsing'
 import { codeStepsOf } from '@/domain/models/app/automations/code-steps-service'
 import { fetchFollowingRedirects } from '@/infrastructure/egress/follow-redirects'
-import {
-  isPrivateOutboundHost,
-  validateOutboundUrl,
-} from '@/infrastructure/egress/validate-outbound-url'
+import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import {
   isPrivateOutboundOptIn,
   validatePostureFlags,

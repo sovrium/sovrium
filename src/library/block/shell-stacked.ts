@@ -115,7 +115,7 @@ export const entry = defineLibraryEntry({
           props: { className: 'border-b border-border px-4 py-7 sm:px-8' },
           children: [
             stack(
-              [appTitle(p('title')), para(p('description'), 'text-md text-muted-foreground')],
+              [appTitle(p('title')), para(p('description'), 'text-sm text-muted-foreground')],
               'gap-1'
             ),
           ],

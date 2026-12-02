@@ -1,0 +1,260 @@
+# The kit: one record per item, with the tag on its label. Nobody types
+# whether an item is out: "Availability" is worked out from its loans on
+# every read, so approving a loan or marking it returned is what moves it.
+id: 3
+name: equipment
+label: Equipment
+labelPlural: Equipment
+fields:
+  # The tag on the label, the name people say across the studio.
+  - id: 1
+    name: asset_tag
+    label: Asset tag
+    type: single-line-text
+    required: true
+    unique: true
+  - id: 2
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 3
+    name: category
+    label: Category
+    type: single-select
+    required: true
+    options:
+      - Camera
+      - Lens
+      - Audio
+      - Lighting
+  # The state of the item itself, which a person decides after looking at it.
+  - id: 4
+    name: condition
+    label: Condition
+    type: single-select
+    required: true
+    options:
+      - Good
+      - Worn
+      - In repair
+      - Retired
+    default: Good
+  - id: 5
+    name: location
+    label: Location
+    type: relationship
+    relatedTable: locations
+    relationType: many-to-one
+    displayField: name
+  - id: 6
+    name: purchase_price
+    label: Purchase price
+    type: currency
+    currency: EUR
+    precision: 0
+  - id: 7
+    name: purchased_on
+    label: Purchased on
+    type: date
+  # Kept in the item-photos bucket (app.yaml), which takes images only.
+  - id: 8
+    name: photo
+    label: Photo
+    type: multiple-attachments
+    bucket: item-photos
+    maxFiles: 4
+    allowedFileTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+  # The reverse side of `loans.equipment`, read by the two fields below.
+  - id: 9
+    name: loans
+    label: Loans
+    type: relationship
+    relatedTable: loans
+    relationType: one-to-many
+  # How many loans of the item are out right now: 0 or 1 in practice.
+  - id: 10
+    name: out_count
+    label: Out
+    type: rollup
+    relationshipField: loans
+    relatedField: ref
+    aggregation: COUNT
+    filters: { field: status, operator: equals, value: Out }
+  # When the open loan is due back, if the item is out.
+  - id: 11
+    name: due_back
+    label: Due back
+    type: rollup
+    relationshipField: loans
+    relatedField: due_back
+    aggregation: MAX
+    filters: { field: status, operator: equals, value: Out }
+  # The word the grid, the catalogue and the assistant read. An import cannot
+  # carry a formula across, so this one is written here, in the template.
+  - id: 12
+    name: availability
+    label: Availability
+    type: formula
+    formula: "CASE WHEN condition IN ('In repair', 'Retired') THEN condition WHEN out_count > 0 THEN 'Checked out' ELSE 'Available' END"
+    resultType: string
+  - id: 13
+    name: notes
+    label: Notes
+    type: long-text
+  - id: 14
+    name: updated_at
+    label: Last modified
+    type: updated-at
+  # How to handle and clean the item, with the formatting a checklist needs:
+  # a list of steps, a word in bold. The sheet shows it formatted.
+  - id: 15
+    name: care_notes
+    label: Care notes
+    type: rich-text
+  # What travels with the item, picked from one list so a check at the cage
+  # door reads the same for every case.
+  - id: 16
+    name: accessories
+    label: Comes with
+    type: multi-select
+    options:
+      - Hard case
+      - Batteries
+      - Charger
+      - Rain cover
+      - Cables
+  # What a crew member has to carry, to a tenth of a kilogram.
+  - id: 17
+    name: weight_kg
+    label: Weight (kg)
+    type: decimal
+    precision: 1
+    min: 0
+  # How much of its first capacity the battery still holds, for the items
+  # that run on one. An item below 80 % goes on the list to replace.
+  - id: 18
+    name: battery_health
+    label: Battery health
+    type: percentage
+    precision: 0
+    min: 0
+    max: 100
+  # How long a flat battery takes to charge, stored in seconds and shown as
+  # hours and minutes: the night before a shoot, this says when to plug in.
+  - id: 19
+    name: charge_time
+    label: Charge time
+    type: duration
+  # The kit the studio also hires to outside productions, and its price for
+  # a day. Only these items show on the public hire catalogue (/hire).
+  - id: 20
+    name: for_hire
+    label: For hire
+    type: checkbox
+  - id: 21
+    name: day_rate
+    label: Day rate
+    type: currency
+    currency: EUR
+    precision: 0
+  # One line for the hire catalogue, written by the AI from the item's name,
+  # category and what comes with it, when the item is added. It needs an AI
+  # provider (AI_PROVIDER); without one the line stays empty and the
+  # catalogue shows the rest.
+  - id: 22
+    name: listing_blurb
+    label: Hire listing
+    type: ai-generate
+    sourceFields: [name, category, accessories]
+    prompt: 'In one plain sentence of at most 20 words, say what a film crew would hire the {{name}} ({{category}}, comes with {{accessories}}) for. No adjectives of praise.'
+
+# Each view is a named question about the kit, listed in the grid's Views
+# switcher, with its own filter, sort and grouping kept for everyone.
+views:
+  - id: all_equipment
+    name: All equipment
+    isDefault: true
+    sorts:
+      - { field: asset_tag, direction: asc }
+    # The team's own question about the kit; a client has the hire view.
+    permissions: { read: [admin, member] }
+  - id: available
+    name: Available now
+    filters:
+      and:
+        - { field: availability, operator: equals, value: Available }
+    sorts:
+      - { field: asset_tag, direction: asc }
+    # The team's own question about the kit; a client has the hire view.
+    permissions: { read: [admin, member] }
+  - id: by_category
+    name: Grouped by category
+    sorts:
+      - { field: asset_tag, direction: asc }
+    groupBy:
+      field: category
+    # The public hire catalogue: the items for hire, with what a production
+    # needs to choose (name, category, day rate, the listing line, whether it is
+    # free) and nothing the cage keeps for itself.
+    # `public: true` opens this view, and only this view, to a visitor.
+    # The team's own question about the kit; a client has the hire view.
+    permissions: { read: [admin, member] }
+  - id: for_hire
+    name: For hire
+    fields: [name, category, day_rate, listing_blurb, availability]
+    filters:
+      and:
+        - { field: for_hire, operator: isTrue, value: true }
+    sorts:
+      - { field: category, direction: asc }
+      - { field: name, direction: asc }
+    permissions: { public: true }
+
+# The team reads the whole kit. A client reads what the public hire catalogue
+# shows: the items for hire (the row rule below), with their name, category,
+# day rate, listing line and availability, plus the condition that
+# availability is worked out from (the field rules), and nothing else the cage
+# keeps for itself. Only an admin adds or deletes an item,
+# because its loans hang from it; the camera team may also edit an item, to
+# keep a camera's condition up to date.
+permissions:
+  read: [admin, member, client]
+  create: [admin]
+  update: [admin, 'group:camera-team']
+  delete: [admin]
+  fields:
+    - { field: asset_tag, read: [admin, member] }
+    - { field: location, read: [admin, member] }
+    - { field: purchase_price, read: [admin, member] }
+    - { field: purchased_on, read: [admin, member] }
+    - { field: photo, read: [admin, member] }
+    - { field: notes, read: [admin, member] }
+    - { field: care_notes, read: [admin, member] }
+    - { field: accessories, read: [admin, member] }
+    - { field: weight_kg, read: [admin, member] }
+    - { field: battery_health, read: [admin, member] }
+    - { field: charge_time, read: [admin, member] }
+    - { field: updated_at, read: [admin, member] }
+    # Counted over every loan, a client's hires and the crew's alike: a client
+    # reads whether an item is free ("Availability"), never until when the
+    # crew has it out.
+    - { field: due_back, read: [admin, member] }
+
+# A client reads only the items the studio hires out; the team reads them all.
+rowLevelPermissions:
+  read:
+    when: { field: for_hire, operator: eq, value: true }
+    exemptRoles: [admin, member]
+
+aiAccess:
+  description: >-
+    The camera, lens, audio and lighting kit. Use this when the user asks what
+    is available, what is out, where an item is kept or what it is worth.
+  operations:
+    - read
+    - list

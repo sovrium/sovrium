@@ -7,8 +7,8 @@
 
 import { useState, type MouseEvent } from 'react'
 import { requestTriggerFocus } from './trigger-focus'
-import type { ActionClickHandler } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionClickHandler } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 /**

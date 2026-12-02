@@ -5,18 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { answerOf } from '../../runtime/apply-write-words'
 import { renderToast } from '../../runtime/toast'
-import { toastWriteRefusal } from '../../runtime/write-refusal'
 import type { DataTableInstance } from './table-features'
 import type { DataTableBulkAction } from '@/domain/models/app/pages/components/component-types/data/table/schema'
-import type { QueryClient } from '@tanstack/react-query'
-
-interface BulkActionContext {
-  readonly queryClient: QueryClient
-  readonly queryKey: readonly unknown[]
-  /** The page-language strings, for a refusal's toast. */
-  readonly strings?: Readonly<Record<string, string>> | undefined
-}
 
 type BulkCrudAction = {
   readonly type: 'crud'
@@ -63,6 +55,10 @@ function encodeBulkBody(crudAction: BulkCrudAction, ids: readonly string[]): URL
   })
 }
 
+/** A bulk change's values, as a record of fields. */
+const isValues = (data: unknown): data is Readonly<Record<string, unknown>> =>
+  typeof data === 'object' && data !== null && !Array.isArray(data)
+
 /**
  * Render the toast configured under the matching `onSuccess`/`onError` slot.
  */
@@ -90,7 +86,8 @@ function renderBulkToast(crudAction: BulkCrudAction, outcome: 'success' | 'error
 export async function executeBulkAction(
   table: DataTableInstance,
   action: DataTableBulkAction,
-  { queryClient, queryKey, strings }: BulkActionContext
+  /** The page-language strings, for a refusal's toast. */
+  strings?: Readonly<Record<string, string>>
 ): Promise<boolean> {
   // OpenDrawerAction uses `action: openSheet` instead of `type`; only the
   // `crud` variant supports the bulk-records workflow, so any non-typed or
@@ -105,20 +102,25 @@ export async function executeBulkAction(
     .getFilteredSelectedRowModel()
     .rows.map((row) => String(row.original['id'] ?? ''))
 
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      body: encodeBulkBody(crudAction, ids),
-    })
-    if (response.ok) {
-      renderBulkToast(crudAction, 'success')
-      await queryClient.invalidateQueries({ queryKey })
-      return true
-    }
-    if (!toastWriteRefusal(response, strings)) renderBulkToast(crudAction, 'error')
-    return false
-  } catch {
-    renderBulkToast(crudAction, 'error')
-    return false
-  }
+  const { authorWords, beginWrite } = await import('../../runtime/apply-write')
+  // The page's write (`runtime/apply-write.ts`): deleted rows leave every list
+  // at once and come back if the server refuses; a delete says so once, with one
+  // Undo for them all, unless the author's own toast speaks instead.
+  const write = beginWrite({
+    table: crudAction.table,
+    kind: crudAction.operation === 'delete' ? 'delete' : 'update',
+    ids,
+    // A change of known values moves every selected record at once (a card to its new column).
+    ...(isValues(crudAction.data) && { values: crudAction.data }),
+    ...authorWords(crudAction),
+    strings,
+  })
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: write.headers,
+    body: encodeBulkBody(crudAction, ids),
+  }).catch(() => undefined)
+  const saved = await write.settle(await answerOf(response))
+  if (saved || response?.status !== 429) renderBulkToast(crudAction, saved ? 'success' : 'error')
+  return saved
 }

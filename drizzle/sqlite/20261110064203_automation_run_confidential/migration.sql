@@ -1,0 +1,1 @@
+ALTER TABLE `system_automation_runs` ADD `confidential` integer DEFAULT false NOT NULL;

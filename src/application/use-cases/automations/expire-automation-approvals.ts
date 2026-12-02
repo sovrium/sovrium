@@ -22,6 +22,11 @@
  * deadline but before the next tick applies the timeout first and is refused
  * (see `resolve-automation-approval.ts`).
  *
+ * It then judges every pending request requiring a quorum again, and rejects
+ * one that can no longer reach its count because an approver can no longer
+ * answer (`approval-quorum-judgement.ts`), its output reading `resolvedBy:
+ * quorum`.
+ *
  * The sweep pages through the expired rows oldest deadline first, stepping past
  * the ones it leaves open, and resolves at most 200 per run. The claim inside
  * `applyApprovalOutcome` is a compare-and-set on `pending`, so a sweep that
@@ -32,9 +37,10 @@
 import { Clock, Effect } from 'effect'
 import { AutomationApprovalRepository } from '@/application/ports/repositories/automations/automation-approval-repository'
 import { logError } from '@/infrastructure/logging/logger'
+import { cannotAnswerOf } from './approval-quorum-judgement'
+import { loadApprovalRunTarget } from './approval-run-target'
 import {
   applyApprovalOutcome,
-  loadApprovalRunTarget,
   timeoutOutcomeOf,
   type ResolveApprovalError,
   type ResolveRequirements,
@@ -58,6 +64,9 @@ const MAX_RESOLVED_PER_SWEEP = 200
  * it is answered, and the sweep's "left open" rows tell the operator so.
  */
 const MAX_PAGES_PER_SWEEP = 10
+
+/** The pending quorums judged again per page of a sweep. */
+const MAX_REJUDGED_PER_SWEEP = 200
 
 /** "This request stays open" — the union member, not a throwaway void. */
 const LEFT_OPEN: string | undefined = undefined
@@ -164,8 +173,76 @@ const sweepPages = (input: {
   })
 
 /**
- * Resolve every pending request past its deadline by its `onTimeout`,
- * answering the ids resolved, in deadline order. One at a time, so two
+ * Judge one pending request requiring a quorum again (`approval-quorum-judgement.ts`):
+ * answers its id when it can no longer reach its count and was rejected.
+ */
+const rejudgeOne = (
+  row: AutomationApprovalRow,
+  app: App
+): Effect.Effect<string | undefined, never, ResolveRequirements> =>
+  Effect.gen(function* () {
+    if (row.runId === null) return LEFT_OPEN
+    const cannotAnswer = yield* cannotAnswerOf(row, app)
+    if (cannotAnswer.size === 0) return LEFT_OPEN
+    const decided = yield* (yield* AutomationApprovalRepository).rejudgeQuorum({
+      requestId: row.id,
+      cannotAnswer,
+    })
+    if (decided === undefined) return LEFT_OPEN
+    const target = yield* loadApprovalRunTarget({ runId: row.runId, approval: row, app })
+    yield* applyApprovalOutcome({
+      runId: row.runId,
+      approvalId: row.id,
+      target,
+      decision: decided,
+      resolver: { by: 'quorum' },
+      app,
+      claimed: true,
+    })
+    return row.id
+  }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError('[approval-expiry] pending quorum not judged again', cause, {
+          'sovrium.automation.run': row.runId ?? '',
+        })
+      )
+    ),
+    // effect-swallow: logged above — one request that cannot be judged must not keep the others waiting; it is judged again on the next tick.
+    Effect.catchCause(() => Effect.succeed(LEFT_OPEN))
+  )
+
+/**
+ * Judge every pending request requiring a quorum again, rejecting those that
+ * can no longer reach their count (see the module header): answers their ids.
+ * The requests are read a page at a time, oldest first, each page past the
+ * last one read, so every pending request is judged, not only the oldest page;
+ * at most {@link MAX_PAGES_PER_SWEEP} pages a sweep. One at a time, so two
+ * requests of one automation never end side by side.
+ */
+const rejudgeQuorumRequests = (
+  app: App,
+  after?: { readonly createdAt: Date; readonly id: string },
+  pagesLeft = MAX_PAGES_PER_SWEEP
+): Effect.Effect<readonly string[], AutomationApprovalDatabaseError, ResolveRequirements> =>
+  Effect.gen(function* () {
+    const rows = yield* (yield* AutomationApprovalRepository).listPendingQuorum({
+      limit: MAX_REJUDGED_PER_SWEEP,
+      ...(after === undefined ? {} : { after }),
+    })
+    const judged = yield* Effect.forEach(rows, (row) => rejudgeOne(row, app))
+    const rejected = judged.flatMap((id) => (id === undefined ? [] : [id]))
+    const last = rows.at(-1)
+    if (last === undefined || rows.length < MAX_REJUDGED_PER_SWEEP || pagesLeft <= 1)
+      return rejected
+    const next = { createdAt: last.createdAt, id: last.id }
+    return [...rejected, ...(yield* rejudgeQuorumRequests(app, next, pagesLeft - 1))]
+  }).pipe(Effect.withSpan('automations.rejudge-quorum-requests'))
+
+/**
+ * Resolve every pending request past its deadline by its `onTimeout`, then
+ * reject every pending request requiring a quorum that can no longer reach its
+ * count, answering the ids resolved, in that order. One at a time, so two
  * requests of one automation never resume side by side.
  */
 export const expireAutomationApprovals = (
@@ -173,11 +250,12 @@ export const expireAutomationApprovals = (
 ): Effect.Effect<readonly string[], AutomationApprovalDatabaseError, ResolveRequirements> =>
   Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis
-    return yield* sweepPages({
+    const expired = yield* sweepPages({
       app,
       nowMs,
       after: undefined,
       pagesLeft: MAX_PAGES_PER_SWEEP,
       resolved: [],
     })
+    return [...expired, ...(yield* rejudgeQuorumRequests(app))]
   }).pipe(Effect.withSpan('automations.expire-automation-approvals'))

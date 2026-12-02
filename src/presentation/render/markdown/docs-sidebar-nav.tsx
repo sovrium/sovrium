@@ -68,7 +68,7 @@ interface DocsSidebarNavProps {
 type Parts = DocsSidebarNavProps['parts']
 
 const ENTRY_BASE_CLASS =
-  'block rounded-md px-3 py-1.5 text-md transition-colors duration-150 border-l-2'
+  'block rounded-md px-3 py-1.5 text-sm transition-colors duration-150 border-l-2'
 const ENTRY_ACTIVE_CLASS = `${ENTRY_BASE_CLASS} border-border-strong bg-popover font-medium text-foreground`
 const ENTRY_INACTIVE_CLASS = `${ENTRY_BASE_CLASS} border-transparent text-muted-foreground hover:bg-popover/60 hover:text-foreground`
 
@@ -177,7 +177,7 @@ const renderGroup = (
 // measured against the live rendered header and revisited if the header's row
 // heights change. The height budget subtracts the same 6.5rem so the sidebar
 // fills to the viewport bottom.
-const NAV_WRAPPER_CLASS = `border-border shrink-0 overflow-y-auto text-md ${DOCS_NAV_FRAME_CLASSES} lg:border-r lg:py-8 lg:pr-4`
+const NAV_WRAPPER_CLASS = `border-border shrink-0 overflow-y-auto text-sm ${DOCS_NAV_FRAME_CLASSES} lg:border-r lg:py-8 lg:pr-4`
 
 /**
  * Resolve the active tab for a set of groups: the tab owning the current
@@ -273,7 +273,7 @@ const renderSidebarSearch = (
 }
 
 const ZONE_BUTTON_BASE_CLASS =
-  'flex w-full items-center rounded-md px-3 py-1.5 text-md font-medium transition-colors duration-150'
+  'flex w-full items-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150'
 const ZONE_BUTTON_ACTIVE_CLASS = `${ZONE_BUTTON_BASE_CLASS} bg-popover text-foreground`
 const ZONE_BUTTON_INACTIVE_CLASS = `${ZONE_BUTTON_BASE_CLASS} text-muted-foreground hover:bg-popover/60 hover:text-foreground`
 

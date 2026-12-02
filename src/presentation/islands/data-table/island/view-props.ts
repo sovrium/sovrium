@@ -5,18 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import type { SelectionExportProps } from './selection-export'
-import type { TableContentProps } from './table-content'
-import type { DataTableColumnDef, DataTableInstance } from './table-features'
-import type { SaveIndicatorSettings } from './use-island-setup'
-import type { useDataTableUiState } from './use-ui-state'
 import type { EditingCell, FieldMetaMap, SaveStatus } from '../../hooks/use-inline-editing'
-import type { DetectedConflict } from '../../hooks/use-realtime-reconciliation'
 import type { RealtimeConnectionState } from '../../hooks/use-realtime-subscription'
 import type { CellCommit, DataTableRowClickAction, InlineAutoSave } from '../data-row-types'
 import type { InlineExpandConfig } from '../inline-expand/inline-expand-context'
 import type { SummaryAggregations } from '../summary-aggregate'
 import type { SessionControlsProps } from '../view-options/session-controls'
+import type { SelectionExportProps } from './selection-export'
+import type { TableContentProps } from './table-content'
+import type { DataTableColumnDef, DataTableInstance } from './table-features'
+import type { SaveIndicatorSettings } from './use-island-setup'
+import type { useDataTableUiState } from './use-ui-state'
 import type {
   DataTableBulkAction,
   DataTableColumn,
@@ -44,6 +43,10 @@ export interface DataTableViewProps {
   readonly allColumns: readonly DataTableColumnDef[]
   readonly totalRecords: number
   readonly isLoading: boolean
+  /** Reading again for a filter, a sort or a page turn, the previous rows still drawn. */
+  readonly reading?: boolean
+  /** Read the page after the one shown, once the pager is in view. */
+  readonly readNextPage?: () => void
   /**
    * The rows have no answer to count: still being read, or the read failed
    * before any row arrived. The pager then states no total at all.
@@ -106,7 +109,7 @@ export interface DataTableViewProps {
   /** Drawn inside another component: an empty grid is compact and headerless. */
   readonly embedded?: boolean
   /** `rows` draws each row as a two-line item below the `sm` breakpoint. */
-  readonly phoneLayout?: 'scroll' | 'rows'
+  readonly phoneLayout?: 'scroll' | 'rows' | 'rows-always'
   /** Where the reader's view options sit; `toolbar` draws one View menu above the rows. */
   readonly viewOptions?: 'bottom-bar' | 'toolbar'
   /** The channel the grid listens on, which names the toolbar the View menu joins. */
@@ -163,6 +166,7 @@ export interface DataTableViewProps {
    * not hold — so the selection export is not offered.
    */
   readonly isViewBound: boolean
+  readonly canExport?: boolean
   /**
    * Read-only system-source grid:
    * the rows come from a read endpoint, not a DB table. When true, the
@@ -179,16 +183,14 @@ export interface DataTableViewProps {
    */
   readonly systemExportEndpoint?: string
   readonly onBulkExecute: (action: DataTableBulkAction) => void
-  /** Realtime conflict surfaced when a concurrent edit overwrote displayed values. */
-  readonly conflict?: DetectedConflict
-  /** Dismisses the active realtime conflict toast. */
-  readonly onDismissConflict?: () => void
   /**
-   * Logical realtime transport connectivity.
-   * Undefined when the data source is not in `realtime` refresh mode.
+   * The page's app connection's connectivity: undefined on
+   * a page holding none (a visitor's), and for a grid that follows no table.
    */
   readonly connectionStatus?: RealtimeConnectionState
   readonly ui: ReturnType<typeof useDataTableUiState>
+  /** A signed-in reader's Reset view, while her arrangement differs from the author's. */
+  readonly onResetView?: (() => void) | undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -215,10 +217,8 @@ export interface StatusBannersProps {
    * because the two call for opposite responses.
    */
   readonly saveConflict?: string
-  readonly conflict?: DetectedConflict
-  readonly onDismissConflict?: () => void
   /**
-   * Realtime transport state, when the data source declares one. The
+   * The page's app connection's state, for a grid following its table. The
    * `data-connection-status` attribute on the container has always carried
    * this, but an attribute is invisible: a grid whose live connection is stuck
    * retrying rendered identically to a healthy one, so a reader could keep
@@ -231,7 +231,7 @@ export interface StatusBannersProps {
 /** The rows themselves, plus the footer. */
 export interface GridBodyProps {
   readonly grid: TableContentProps
-  readonly phoneLayout?: 'scroll' | 'rows'
+  readonly phoneLayout?: 'scroll' | 'rows' | 'rows-always'
   readonly table: DataTableInstance
   readonly totalRecords: number
   /** The rows have no answer to count yet — see `DataTableViewProps.unanswered`. */
@@ -251,6 +251,8 @@ export interface GridBodyProps {
    */
   readonly isLoadingMore: boolean
   readonly onLoadMore?: () => void
+  /** Read the page after the one shown, once the pager is in view. */
+  readonly readNextPage?: () => void
   /**
    * What acts on the checked rows, on a grid whose rows can be checked: drawn in
    * the bottom bar's left half once anything is checked. Its presence alone

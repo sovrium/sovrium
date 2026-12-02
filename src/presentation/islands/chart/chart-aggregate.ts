@@ -15,8 +15,8 @@ import {
 } from '@/domain/models/app/tables/aggregate-reduce-service'
 import { readDisplayText } from '../runtime/record-display-label'
 import { resolveSeriesColor } from './chart-config'
-import type { ChartSeriesConfig } from './chart-series-shared'
 import type { TableRecord } from '../runtime/types'
+import type { ChartSeriesConfig } from './chart-series-shared'
 
 /**
  * Client-side aggregation for chart components.
@@ -44,10 +44,13 @@ const readOrdering = (ordering: CategoryOrdering) =>
   typeof ordering === 'string' ? { fallback: ordering, numeric: false } : ordering
 
 export interface ChartAggregateConfig {
-  readonly function: AggregateFunction
+  /** A value count is answered by the aggregate read only, never reduced here. */
+  readonly function: AggregateFunction | 'countDistinct' | 'countEmpty'
   readonly field?: string
   readonly groupBy: string
   readonly interval?: DateInterval
+  /** A number grouping field cut into ranges by the aggregate read. */
+  readonly bins?: { readonly width: number } | { readonly count: number }
   readonly order?: CategoryOrder
   /** The aggregated series' colour — a theme role or a hex value. */
   readonly color?: string
@@ -136,12 +139,15 @@ export function aggregateRecords(
   options?: readonly ChartCategoryOption[],
   fallback: CategoryOrder = 'label'
 ): readonly AggregatedDatum[] {
+  const fn = config.function
+  // A value count is about every matching record: a page of records cannot answer it.
+  if (fn === 'countDistinct' || fn === 'countEmpty') return []
   // Group raw numeric values (or `1`s for count) by their X-axis key.
   const buckets = records.reduce<Readonly<Record<string, readonly number[]>>>((acc, record) => {
     const key = groupKey(record, config)
     if (key === undefined) return acc
 
-    if (config.function === 'count') {
+    if (fn === 'count') {
       return { ...acc, [key]: [...(acc[key] ?? []), 1] }
     }
 
@@ -156,13 +162,16 @@ export function aggregateRecords(
     const label = labels[key]
     return {
       key,
-      value: reduceAggregate(config.function, buckets[key] ?? []),
+      value: reduceAggregate(fn, buckets[key] ?? []),
       ...(label === undefined ? {} : { label }),
     }
   })
   const filled = [...data, ...emptyBuckets(Object.keys(buckets), config)]
   const ordering = { fallback, numeric: config.numericKeys === true }
-  return foldPastLimit(orderCategories(filled, config.order, options, ordering), buckets, config)
+  return foldPastLimit(orderCategories(filled, config.order, options, ordering), buckets, {
+    ...config,
+    function: fn,
+  })
 }
 
 /**
@@ -198,7 +207,7 @@ export const OTHER_CATEGORY_KEY = '\u0000other'
 function foldPastLimit(
   data: readonly AggregatedDatum[],
   buckets: Readonly<Record<string, readonly number[]>>,
-  config: ChartAggregateConfig
+  config: ChartAggregateConfig & { readonly function: AggregateFunction }
 ): readonly AggregatedDatum[] {
   const { limit } = config
   if (limit === undefined || data.length <= limit) return data

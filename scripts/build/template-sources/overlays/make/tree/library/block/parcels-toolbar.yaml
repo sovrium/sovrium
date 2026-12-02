@@ -1,0 +1,53 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=parcels-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=&newLabel=&newSheet=&searchLabel=&searchPlaceholder=Search%20parcels&table=parcels&toolbarLabel=Parcel%20controls
+name: parcels-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Parcel controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search parcels
+    props:
+      aria-label: Search parcels
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: parcels-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: parcels
+      field: status
+    publishes:
+      bindTo: parcels-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: parcels-filter
+    fieldsFrom:
+      table: parcels
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: parcels-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/parcels/export?format=csv
+          filename: parcels.csv

@@ -1,0 +1,103 @@
+# Every run of every workflow, newest first: how it ended, when, how long it
+# took, how far it went and the error of a run that failed. The search box
+# finds the runs of one workflow by its name, or a failed run by the words of
+# its error. A row opens the
+# run step by step in the admin console: a condition or switch step there
+# names the path the run took, and each step shows its input and output.
+#
+# The platform keeps these runs in the app's own database, for 90 days unless
+# the server sets SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS; 36500 keeps them for
+# as long as the server lives. Admins only, since a run carries the data its
+# steps read.
+name: runs
+path: /runs
+access:
+  require: [admin]
+  redirectTo: /sign-in
+meta:
+  title: Run history · Bramblewood
+  description: Every run of every workflow, with how it ended and why.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Run history
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              # Its words reach the runs list as `q`, through the `runs` channel.
+              - type: search-input
+                placeholder: Search runs by workflow or error
+                props:
+                  aria-label: Search runs
+                  className: max-w-[360px]
+                publishes: { bindTo: runs, param: q }
+              - type: table
+                props:
+                  aria-label: Runs
+                dataSource:
+                  system:
+                    endpoint: /api/admin/automations/runs
+                    rowsKey: items
+                    idKey: id
+                    totalKey: total
+                    pollIntervalMs: 15000
+                    bindTo: runs
+                    sharedFilter: {}
+                columns:
+                  - { field: automationLabel, label: Workflow, frozen: true }
+                  - { field: triggerLabel, label: Trigger }
+                  # The status the run stored, in the words of this app.
+                  - field: status
+                    label: Status
+                    # A run that did not finish reads in the destructive colour,
+                    # so a failure stands out of a column of successes.
+                    cellStyle:
+                      - {
+                          when: { in: [failed, exhausted, timed-out, completed-with-errors] },
+                          className: font-medium text-destructive,
+                        }
+                    valueLabels:
+                      completed: Succeeded
+                      completed-with-errors: Partly failed
+                      failed: Failed
+                      exhausted: Failed after retries
+                      timed-out: Timed out
+                      skipped: Stopped by a condition
+                      cancelled: Cancelled
+                      rejected: Rejected
+                      queued: Queued
+                      running: Running
+                      waiting-approval: Waiting for approval
+                      waiting-delay: Waiting
+                  - { field: startedAt, label: Started, format: day-relative-time }
+                  - { field: durationMs, label: Duration, format: duration, align: right }
+                  # How far the run went, counting its top-level steps: a test
+                  # lead the first condition stopped reads 1 of 5. Which path a
+                  # run took is in the run itself, and in the lead's Verdict and Team.
+                  - { field: stepsLabel, label: Steps run }
+                  - { field: error, label: Error, truncate: true }
+                pagination:
+                  pageSize: 25
+                onRowClick:
+                  type: navigate
+                  path: /_admin/runs/$record.id
+                emptyMessage: No run yet.
+                emptyDescription: 'A run appears here each time a workflow starts: from a webhook, a form, a schedule, a button or another workflow.'

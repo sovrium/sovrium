@@ -34,12 +34,15 @@ import { PickerControl } from '../parts/crud-form/record-picker-chrome'
 import { useRecordPicker } from '../parts/crud-form/use-record-picker'
 import { RefusalLine } from './record-drawer-refusal-line'
 import type { FieldDef } from '../parts/crud-form/field-def'
+import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 
 /** The drawer entry a link control is drawn for — see `RecordDrawerField`. */
 export interface DrawerLinkEntry {
   readonly name: string
   readonly relatedTable?: string
   readonly displayField?: string
+  /** That the link has a selection: the server lists the records it offers. */
+  readonly selection?: LinkSelectionMeta
   readonly required?: boolean
   /** The label carries a visible `*`, hidden from assistive technology. */
   readonly requiredMark?: boolean
@@ -60,6 +63,8 @@ export interface LinkFieldProps {
   readonly onChange: (name: string, value: string) => void
   /** Why the link was refused — a blank required link, or the server's reason. */
   readonly error?: string | undefined
+  /** Every value of the record as edited so far: what the link's `selection` reads. */
+  readonly values?: Readonly<Record<string, string>>
   readonly children?: ReactNode
 }
 
@@ -73,6 +78,7 @@ const toFieldDef = (field: DrawerLinkEntry, label: string): FieldDef => ({
   displayLabel: label,
   ...(field.relatedTable === undefined ? {} : { relatedTable: field.relatedTable }),
   ...(field.displayField === undefined ? {} : { displayField: field.displayField }),
+  ...(field.selection === undefined ? {} : { selection: field.selection }),
   ...(field.required === true ? { required: true } : {}),
   ...(field.description === undefined ? {} : { description: field.description }),
 })
@@ -164,15 +170,16 @@ export function LinkField({
   disabled,
   onChange,
   error,
+  values,
   children,
 }: LinkFieldProps): ReactElement {
   const inputId = useId()
   const fieldDef = toFieldDef(field, label)
-  const picker = useRecordPicker({ field: fieldDef, value, onChange })
+  const picker = useRecordPicker({ field: fieldDef, value, onChange, ...(values && { values }) })
   return (
     <fieldset
       disabled={disabled}
-      className="text-md flex min-w-0 flex-col gap-1 disabled:opacity-60"
+      className="flex min-w-0 flex-col gap-1 text-sm disabled:opacity-60"
     >
       <label
         htmlFor={inputId}

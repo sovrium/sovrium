@@ -12,7 +12,11 @@ import { buildEnvLookup } from '@/application/use-cases/automations/resolve-env-
 import { webhookDeduplicatedResponseSchema } from '@/domain/models/api/automations/automations'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
-import { getRequestClientIp, getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
+import {
+  getRequestClientIp,
+  getRequestRateLimitKey,
+  getRequestStoredIp,
+} from '@/presentation/api/middleware/client-ip'
 import { presentsApiKeyOnly } from '@/presentation/api/middleware/request-credential'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { refuseFullQueue } from './webhook-admission'
@@ -85,12 +89,13 @@ const findWebhookAutomation = (app: App, name: string, pausedNames: ReadonlySet<
   if (automation === undefined) return undefined
   if (!isAutomationOperationallyEnabled(automation, pausedNames)) return undefined
   // The webhook ENTRY, with its own auth; never another entry of the automation.
-  // A protocol entry answers only at its protocol's paths (telemetry-ingest-handler.ts).
+  // A protocol entry answers only at its protocol's paths (telemetry-ingest-handler.ts),
+  // a function endpoint only at `/fn/<path>` (function-endpoint-handler.ts).
   const trigger = triggerOfType(automation, 'webhook')
-  return trigger?.protocol === undefined ? trigger : undefined
+  return trigger?.protocol === undefined && trigger?.path === undefined ? trigger : undefined
 }
 
-const queryToRecord = (c: Context): Readonly<Record<string, string>> => {
+export const queryToRecord = (c: Context): Readonly<Record<string, string>> => {
   const queries = c.req.queries()
   return Object.fromEntries(
     Object.entries(queries).map(([k, v]) => [k, Array.isArray(v) ? (v[0] ?? '') : (v ?? '')])
@@ -99,7 +104,7 @@ const queryToRecord = (c: Context): Readonly<Record<string, string>> => {
 
 // ── Gate stages ──────────────────────────────────────────────────────────────
 
-interface GateContext {
+export interface GateContext {
   readonly name: string
   readonly trigger: WebhookTrigger
   readonly method: Method
@@ -108,6 +113,8 @@ interface GateContext {
   readonly envLookup: Readonly<Record<string, string>>
   readonly queryRecord: Readonly<Record<string, string>>
   readonly caller: TriggerRequester | undefined
+  /** The operational pauses the door read, handed to the run so it reads them once. */
+  readonly pausedNames?: ReadonlySet<string>
 }
 type WebhookGateFailure =
   | Effect.Error<typeof loadPausedAutomationNames>
@@ -117,7 +124,7 @@ type GateResult =
   | { readonly status: 'pass'; readonly ctx: GateContext }
   | { readonly status: 'reject'; readonly response: Response }
 
-const validateBodyAndQuery = (
+export const validateBodyAndQuery = (
   ctx: {
     readonly trigger: WebhookTrigger
     readonly body: unknown
@@ -137,7 +144,7 @@ const validateBodyAndQuery = (
   return undefined
 }
 
-const runRateLimitGate = (
+export const runRateLimitGate = (
   c: Context,
   name: string,
   trigger: WebhookTrigger
@@ -187,7 +194,7 @@ const lookupAndMethodGate = (
  * schema validation all run BEFORE it so a malformed duplicate cannot poison
  * the cache.
  */
-const runDedupGate = (
+export const runDedupGate = (
   c: Context,
   input: Pick<GateContext, 'name' | 'trigger' | 'method' | 'queryRecord'> & {
     readonly body: unknown
@@ -217,7 +224,7 @@ const runDedupGate = (
  * The request body as bytes, read once, and as the text auth signs over. The
  * bytes stay for a multipart body, whose file parts the text would corrupt.
  */
-const readRawBody = (c: Context, method: Method) =>
+export const readRawBody = (c: Context, method: Method) =>
   method === 'GET'
     ? Effect.succeed({ bytes: new Uint8Array(), text: '' })
     : // effect-promise: total -- a body that cannot be read is read as none.
@@ -259,18 +266,24 @@ const runWebhookGates = (c: Context, app: App) =>
     if (duplicate !== undefined) return { status: 'reject', response: duplicate }
     return {
       status: 'pass',
-      ctx: { name, trigger, method, body, envLookup, queryRecord, caller },
+      ctx: { name, trigger, method, body, envLookup, queryRecord, caller, pausedNames },
     }
   })
 
+/** The client address a run keeps: none for a request the app made to its own origin, in process. */
+const storedIpOf = (c: Context): { readonly ip?: string } => {
+  const ip = getRequestStoredIp(c)
+  return ip === undefined ? {} : { ip }
+}
+
 /** What a run keeps of the request: auth, caller and dedup read the live one before this. */
-const buildTriggerData = (c: Context, gate: GateContext): TriggerData => ({
+export const buildTriggerData = (c: Context, gate: GateContext): TriggerData => ({
   method: gate.method,
   path: c.req.path,
   body: gate.body,
   headers: recordedHeaders(c.req, gate.trigger),
   query: gate.queryRecord,
-  ip: getRequestClientIp(c),
+  ...storedIpOf(c),
   ...(gate.caller === undefined ? {} : { requester: gate.caller }),
 })
 
@@ -296,6 +309,7 @@ const webhookResponse = (c: Context, app: App) =>
       triggerData: buildTriggerData(c, gate.ctx),
       ...(caller !== undefined ? { userId: caller.id } : {}),
       actsAsSystem: webhookActsAsSystem(trigger, presentsApiKeyOnly(c)),
+      ...(gate.ctx.pausedNames !== undefined ? { pausedNames: gate.ctx.pausedNames } : {}),
     }
     return trigger.respondImmediately === true
       ? // effect-promise: total -- settles on the run's id, or a stand-in when the run never queued.

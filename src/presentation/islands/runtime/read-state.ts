@@ -13,7 +13,7 @@ import type { ReadState, ReadStateGate } from '@/domain/models/app/pages/compone
  * it (`hiddenWhenRead`, `disabledWhenRead`).
  *
  * A data island announces the state of its latest read here, under the
- * `props.id` a sibling's `onSuccess.refetch` names and the shared-filter
+ * `props.id` a write of the page refreshes and the shared-filter
  * channel its `dataSource.bindTo` subscribes to. Each announcement redraws
  * every gated button on the page. The server drew each one as it stands
  * before any read (`loading`), so a page whose islands have not mounted yet
@@ -65,8 +65,18 @@ const holds = (element: Element, attribute: string): boolean => {
   }
 }
 
+/**
+ * The event every redraw also dispatches on `document`, carrying the states
+ * announced so far, for an island that gates its own rows (a `dropdown-menu`,
+ * `use-read-gated-menu-items.ts`) without importing this module; that island
+ * asks for the current states with {@link READ_STATES_REQUEST} when it mounts.
+ */
+const READ_STATES_EVENT = 'sovrium:read-states'
+const READ_STATES_REQUEST = 'sovrium:read-states-request'
+
 /** Redraw every gated button on the page from the states announced so far. */
 function applyReadGates(): void {
+  document.dispatchEvent(new CustomEvent(READ_STATES_EVENT, { detail: [...announced.values()] }))
   document.querySelectorAll(`[${HIDDEN_GATE}]`).forEach((element) => {
     element.toggleAttribute('hidden', holds(element, HIDDEN_GATE))
   })
@@ -98,6 +108,8 @@ export function forgetReadState(key: object): void {
   announced.delete(key)
   applyReadGates()
 }
+
+document.addEventListener(READ_STATES_REQUEST, () => applyReadGates())
 
 // A press on a button its read disables does nothing: swallowed in the capture
 // phase, before the delegated action runtimes on `document` see it.

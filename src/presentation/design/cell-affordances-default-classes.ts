@@ -45,14 +45,13 @@
  * Recipe mirrors {@link ./field-affordances-default-classes}: layout / spacing
  * stay raw Tailwind utilities; color / radius / shadow / motion thread through
  * {@link withVarFallback} so `app.design.*` overrides still win at the CSS
- * cascade. Helper file lives in `src/presentation/islands/` (alongside the
- * islands that consume it) so the affordances hydrate client-side inside the
- * data-table island. The `presentation-component → presentation-island` layer
- * boundary disallows island imports from `ui/sections/`.
+ * cascade. A value drawn straight on a cell takes {@link ON_FILL_INK} beside
+ * its theme colour, so it reads on a filled row in both modes.
  */
 
 import { computeBadgeClasses } from '@/presentation/design/badge-default-classes'
 import { TOKENS as T, withVarFallback as v } from '@/presentation/design/css-var'
+import { ON_FILL_INK as INK } from '@/presentation/design/table-body-default-classes'
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Shared building blocks
@@ -133,13 +132,12 @@ export const computeLinkedRecordPillClasses = (): string =>
   [PILL_LAYOUT, RADIUS_FULL, REFERENCE_PILL_SURFACE, 'truncate'].join(' ')
 
 /**
- * Compute the default className for the wrap container that holds multiple
- * linked-record pills (lookup / rollup that resolves to N values).
- * `flex-wrap` so a row of many references wraps within the column rather than
- * forcing horizontal scroll; `gap-1` matches the pill-to-pill rhythm.
+ * The line of a cell's several chips: ONE line, as a grid row is one line.
+ * Chips past the column's edge leave it for a « +N » chip (`ChipLine`); the
+ * first may shrink, every other keeps its width, so a chip is whole or gone.
  */
-export const computeLinkedRecordWrapClasses = (): string =>
-  'inline-flex flex-wrap items-center gap-1'
+export const computeChipLineClasses = (gap: 'gap-1' | 'gap-1.5' = 'gap-1'): string =>
+  `flex min-w-0 flex-nowrap items-center ${gap} overflow-hidden [&>:first-child]:min-w-0 [&>:not(:first-child)]:shrink-0`
 
 // ──────────────────────────────────────────────────────────────────────────────
 // STATUS — colored bg pill (tone-driven per status option)
@@ -169,26 +167,26 @@ export const computeLinkedRecordWrapClasses = (): string =>
  * (`option-colors.spec.ts` reads the resolved pixel and holds it).
  *
  * An author who chose `badgeForm: 'outline'` or `'outline-dot'` for the column
- * keeps the `outline` badge: that is the quiet form they asked for.
+ * keeps the `outline` badge: that is the quiet form they asked for. An outline
+ * has no surface of its own, so on a filled row its label takes the row's ink
+ * ({@link ON_FILL_INK}) rather than the theme foreground the fill was not
+ * chosen against.
  */
 export const computeStatusPillClasses = ({
   form,
 }: { readonly form?: 'filled' | 'outline' | 'outline-dot' | undefined } = {}): string =>
-  [
-    computeBadgeClasses({
-      variant: form === 'outline' || form === 'outline-dot' ? 'outline' : 'secondary',
-    }),
-    'max-w-full',
-  ].join(' ')
+  form === 'outline' || form === 'outline-dot'
+    ? [computeBadgeClasses({ variant: 'outline' }), 'max-w-full', INK].join(' ')
+    : [computeBadgeClasses({ variant: 'secondary' }), 'max-w-full'].join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
 // FORMULA — read-only formatted value (kind-dispatched)
 // ──────────────────────────────────────────────────────────────────────────────
 
 const FORMULA_KIND_MAP: Record<FormulaKind, string> = {
-  number: ['tabular-nums', `text-foreground`].join(' '),
-  text: `text-foreground`,
-  date: `text-muted-foreground`,
+  number: ['tabular-nums', `text-foreground`, INK].join(' '),
+  text: `text-foreground ${INK}`,
+  date: `text-muted-foreground ${INK}`,
   error: ['italic', `text-destructive`].join(' '),
 }
 
@@ -233,7 +231,7 @@ export const computeGeolocationClasses = (): string => 'inline-flex items-center
  * row.
  */
 export const computeGeolocationCoordClasses = (): string =>
-  ['font-mono tabular-nums text-(length:--sv-density-text)', `text-foreground`].join(' ')
+  ['font-mono tabular-nums text-(length:--sv-density-text)', `text-foreground`, INK].join(' ')
 
 /**
  * Compute the default className for the small pin glyph that prefixes the
@@ -241,7 +239,7 @@ export const computeGeolocationCoordClasses = (): string =>
  * competing with the coordinate readout it precedes.
  */
 export const computeGeolocationPinClasses = (): string =>
-  ['inline-flex items-center text-xs leading-none', `text-muted-foreground`].join(' ')
+  ['inline-flex items-center text-xs leading-none', `text-muted-foreground`, INK].join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
 // JSON — single-line truncated mono preview
@@ -261,7 +259,7 @@ export const computeGeolocationPinClasses = (): string =>
 export const computeJsonPreviewClasses = (): string =>
   [
     'inline-block max-w-full truncate font-mono text-(length:--sv-density-text)',
-    `text-foreground`,
+    `text-foreground ${INK}`,
   ].join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -270,9 +268,9 @@ export const computeJsonPreviewClasses = (): string =>
 
 /**
  * Compute the default className for the wrap container that holds multiple
- * array-value chips. Mirrors the linked-record wrap recipe so a column of
- * "list of values" cells (array of strings, array of numbers, …) has a
- * consistent visual rhythm with relational cells.
+ * array-value chips WHERE THEY MAY WRAP: the record sheet and a phone row,
+ * whose height follows what they hold. A grid row keeps its chips on one line
+ * (`computeChipLineClasses`).
  */
 export const computeArrayChipsWrapClasses = (): string =>
   'inline-flex flex-wrap items-center gap-1 max-w-full'
@@ -307,7 +305,7 @@ export const computeArrayChipClasses = (): string => computeStatusPillClasses()
 export const computeCodeInlineClasses = (): string =>
   [
     'inline-block max-w-full truncate font-mono text-(length:--sv-density-text)',
-    `text-foreground`,
+    `text-foreground ${INK}`,
   ].join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -346,7 +344,7 @@ export const computeRatingRowClasses = (): string =>
  * disabled foreground it read as a greyed-out control the reader could not use.
  */
 export const computeRatingGlyphClasses = ({ filled = false }: { filled?: boolean } = {}): string =>
-  filled ? `text-foreground [&_svg]:fill-current` : `text-input`
+  `${filled ? 'text-foreground [&_svg]:fill-current' : 'text-input'} ${INK}`
 
 /**
  * Compute the className for one rank of a rating scale drawn as a native radio
@@ -416,7 +414,7 @@ export const computeColorSwatchClasses = (): string =>
  * tabular so a column of codes aligns character for character.
  */
 export const computeColorCodeClasses = (): string =>
-  ['font-mono text-(length:--sv-density-text) tabular-nums', `text-muted-foreground`].join(' ')
+  ['font-mono text-(length:--sv-density-text) tabular-nums', `text-muted-foreground`, INK].join(' ')
 
 /**
  * Compute the className for a barcode readout. A fixed-advance face is the
@@ -424,13 +422,13 @@ export const computeColorCodeClasses = (): string =>
  * proportional digits defeat that.
  */
 export const computeBarcodeClasses = (): string =>
-  ['font-mono text-(length:--sv-density-text) tabular-nums', `text-foreground`].join(' ')
+  ['font-mono text-(length:--sv-density-text) tabular-nums', `text-foreground`, INK].join(' ')
 
 /**
  * Compute the className for a formatted duration. `tabular-nums` so a column
  * of `h:mm` readouts aligns at the colon.
  */
-export const computeDurationClasses = (): string => ['tabular-nums', `text-foreground`].join(' ')
+export const computeDurationClasses = (): string => `tabular-nums text-foreground ${INK}`
 
 /**
  * Compute the className for a boolean check / cross glyph. Neutral on both
@@ -443,7 +441,7 @@ export const computeCheckboxGlyphClasses = ({
 }: { checked?: boolean } = {}): string =>
   [
     'inline-flex items-center text-xs leading-none',
-    checked ? `text-foreground` : `text-muted-foreground`,
+    `${checked ? 'text-foreground' : 'text-muted-foreground'} ${INK}`,
   ].join(' ')
 
 /**
@@ -470,7 +468,7 @@ export const computeAttachmentEntryClasses = (): string =>
  * its storage key — the key is a path the reader never chose and cannot use.
  */
 export const computeAttachmentLinkClasses = (): string =>
-  ['inline-block max-w-full truncate underline underline-offset-2', `text-foreground`].join(' ')
+  `inline-block max-w-full truncate underline underline-offset-2 text-foreground ${INK}`
 
 /**
  * Compute the className for the small page glyph that precedes an attachment's

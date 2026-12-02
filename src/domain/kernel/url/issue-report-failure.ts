@@ -5,7 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { REDACTED_REPORT_VALUE } from '@/domain/kernel/sanitize/issue-report-redaction'
+import {
+  REDACTED_REPORT_VALUE,
+  redactValues,
+  textOf,
+  type SecretValue,
+  type SecretWord,
+} from '@/domain/kernel/sanitize/issue-report-redaction'
 import {
   buildIssueReportUrl,
   computeErrorSignature,
@@ -99,47 +105,91 @@ export const bugReportFields = (
 
 /**
  * Whether an environment variable's name marks its value as secret: a name
- * holding `SECRET`, `PASSWORD` or `TOKEN`, ending in `_KEY`, or `DATABASE_URL`.
+ * holding `SECRET`, `PASSWORD` or `TOKEN`, ending in `_KEY`, `DATABASE_URL`,
+ * or `DATABASE_READ_REPLICA_URLS` (its addresses carry passwords).
  */
 export const isSecretEnvName = (name: string): boolean =>
-  /SECRET|PASSWORD|TOKEN/i.test(name) || /_KEY$/i.test(name) || /^DATABASE_URL$/i.test(name)
+  /SECRET|PASSWORD|TOKEN/i.test(name) ||
+  /_KEY$/i.test(name) ||
+  /^DATABASE_(?:URL|READ_REPLICA_URLS)$/i.test(name)
 
 /** A value shorter than this is not searched for: it would match ordinary words. */
 const MIN_SECRET_LENGTH = 6
 
+/** A database password shorter than this is not searched for on its own, only within its address. */
+const MIN_PASSWORD_ALONE_LENGTH = 8
+
+/** Whether `text` is an address with a password in it (`scheme://user:password@host`). */
+const isUrlWithPassword = (text: string): boolean =>
+  /^[a-z][a-z0-9+.-]*:\/\//i.test(text) && URL.canParse(text) && new URL(text).password !== ''
+
+/** The comma-separated parts of a value, each trimmed: one address of a list is named alone. */
+const partsOf = (value: string): readonly string[] =>
+  value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+
+/** `text` percent-decoded, or as written when it does not decode. */
+const decodedOrSelf = (text: string): string => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/** The password of an address, as written in it and decoded, each to be removed where it stands alone. */
+const passwordsOf = (address: string): readonly SecretWord[] => {
+  const written = new URL(address).password
+  return [written, decodedOrSelf(written)].map((word) => ({ word }))
+}
+
 /**
- * The values of the secret-named variables in `env`, longest first, so a
- * value containing another is replaced whole.
+ * The secrets a variable's value holds: the whole value of a secret-named
+ * variable, and of any variable whose value holds an address with a password,
+ * and each address of a comma-separated list on its own, and the
+ * percent-encoded form of each of them, as a connection string passed in a
+ * query parameter prints it; and, for every address with a password, that
+ * password alone, as written and decoded, from 8 characters and only where it
+ * stands as a word of its own.
+ */
+const secretsOf = (name: string, value: string): readonly SecretValue[] => {
+  const parts = partsOf(value)
+  const withPassword = parts.filter(isUrlWithPassword)
+  if (!isSecretEnvName(name) && withPassword.length === 0) return []
+  const whole = [value, ...(parts.length > 1 ? parts : [])]
+  const alone = withPassword
+    .flatMap(passwordsOf)
+    .filter((secret) => secret.word.length >= MIN_PASSWORD_ALONE_LENGTH)
+  return [...whole, ...whole.map(encodeURIComponent), ...alone]
+}
+
+/**
+ * The values of the secret variables in `env`, longest first, so a value
+ * containing another is replaced whole.
  */
 export const secretEnvValues = (
   env: Readonly<Record<string, string | undefined>>
-): readonly string[] =>
+): readonly SecretValue[] =>
   Array.from(
-    new Set(
+    new Map(
       Object.entries(env)
-        .filter(
-          ([name, value]) => isSecretEnvName(name) && (value?.length ?? 0) >= MIN_SECRET_LENGTH
-        )
-        .map(([, value]) => value ?? '')
-    )
-  ).toSorted((a, b) => b.length - a.length)
+        .flatMap(([name, value]) => secretsOf(name, value ?? ''))
+        .filter((secret) => textOf(secret).length >= MIN_SECRET_LENGTH)
+        .map((secret) => [typeof secret === 'string' ? `v:${secret}` : `w:${secret.word}`, secret])
+    ).values()
+  ).toSorted((a, b) => textOf(b).length - textOf(a).length)
 
 /** What a report's text is cleaned of before it leaves the machine. */
 export interface ReportScrub {
-  /** Values never to print, wherever they appear (secret variables' values). */
-  readonly secretValues: readonly string[]
+  /** Values never to print (secret variables' values): wherever they appear, or alone for a {@link SecretWord}. */
+  readonly secretValues: readonly SecretValue[]
   /** The project's directory, in every spelling it may appear in (a symlink's target too). */
   readonly projectDirs: readonly string[]
   /** The home directory. */
   readonly home: string | undefined
 }
-
-/** `text` with each of `values` replaced by the redaction marker. */
-export const redactValues = (text: string, values: readonly string[]): string =>
-  values.reduce(
-    (current, value) => (value === '' ? current : current.split(value).join(REDACTED_REPORT_VALUE)),
-    text
-  )
 
 /**
  * A stack frame's location under Sovrium's own `src/` tree, rewritten as the

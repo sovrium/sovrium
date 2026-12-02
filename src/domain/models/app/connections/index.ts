@@ -6,4 +6,7 @@
  */
 
 export * from './connection'
+export * from './file-transfer'
 export * from './operations'
+export * from './ssh'
+export * from './sql-source'

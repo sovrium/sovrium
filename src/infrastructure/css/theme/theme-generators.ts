@@ -234,6 +234,56 @@ export function generateThemeTypeScale(steps?: TypeScaleSteps): string {
 }
 
 /**
+ * Tailwind's own `sm` breakpoint, the threshold a step's `below.sm` reads when
+ * the app declares no `design.breakpoints.sm`: the same value `max-sm:` uses.
+ */
+const DEFAULT_SM_BREAKPOINT = '40rem'
+
+/**
+ * The narrow-screen sizes of the type scale: one media query below the app's
+ * `sm` breakpoint re-declaring `--text-<step>` (and its leading) for every step
+ * that declares `below.sm`, so the `text-<step>` utility and anything reading
+ * the variable follow it without a `max-sm:` class.
+ *
+ * Outside `@theme`, which cannot hold a media query; the values only rebind
+ * variables `@theme static` already put on `:root`. Returns `''` when no step
+ * declares `below`, so such an app's stylesheet is unchanged.
+ *
+ * The threshold is `design.breakpoints.sm`, the value `generateThemeBreakpoints`
+ * hands Tailwind for its `sm` variants, else Tailwind's own default, and the
+ * query is Tailwind's `max-sm:` form (`width <`), so "below sm" means the same
+ * thing here as in a class.
+ *
+ * The variables are rebound on `:root` by default. The design-system console's
+ * scoped preview passes its scope selector instead, so the query rebinds the
+ * operator's sizes inside the scope and leaves the host's alone: the query is
+ * the viewport's either way, which is what the app does at the same width.
+ *
+ * @param steps - the authored `design.typeScale.steps`.
+ * @param breakpoints - the authored `design.breakpoints`.
+ * @param selector - the rule the variables are rebound under.
+ */
+export function generateNarrowTypeScale(
+  steps?: TypeScaleSteps,
+  breakpoints?: DesignBreakpoints,
+  selector = ':root'
+): string {
+  const declarations = TYPE_SCALE_STEPS.flatMap((step) => {
+    const narrow = steps?.[step]?.below?.sm
+    if (narrow === undefined) return []
+    return [
+      `      --text-${step}: ${escapeCssValue(narrow.size)};`,
+      ...(narrow.lineHeight === undefined
+        ? []
+        : [`      --text-${step}--line-height: ${escapeCssValue(String(narrow.lineHeight))};`]),
+    ]
+  })
+  if (declarations.length === 0) return ''
+  const threshold = breakpoints?.['sm'] ?? DEFAULT_SM_BREAKPOINT
+  return `@media (width < ${escapeCssValue(threshold)}) {\n    ${selector} {\n${declarations.join('\n')}\n    }\n  }`
+}
+
+/**
  * Generate Tailwind `@theme` motion tokens from `design.motion`.
  *
  * ## Why this exists at all

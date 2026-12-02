@@ -25,6 +25,7 @@
  */
 
 import { measureContrast } from '@/domain/kernel/color/color-contrast'
+import { WCAG_AA_LARGE_TEXT_RATIO } from '@/domain/kernel/color/wcag-levels'
 
 /** The surface roles that carry a `-foreground` companion. */
 export const FOREGROUND_BEARING_ROLES = [
@@ -43,13 +44,10 @@ const LIGHT_INK = '#ffffff'
 /** Dark ink: the platform's near-black body text. */
 const DARK_INK = '#09090b'
 
-/** The minimum ratio light ink must reach to be kept (WCAG large text / UI). */
-const LIGHT_INK_FLOOR = 3
-
 /** The ink a surface colour is read in. */
 export const readableInkFor = (surface: string): string => {
   const light = measureContrast(LIGHT_INK, surface)
-  return light === undefined || light.ratio >= LIGHT_INK_FLOOR ? LIGHT_INK : DARK_INK
+  return light === undefined || light.ratio >= WCAG_AA_LARGE_TEXT_RATIO ? LIGHT_INK : DARK_INK
 }
 
 /**

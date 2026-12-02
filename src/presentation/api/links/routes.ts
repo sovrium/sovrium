@@ -37,6 +37,7 @@ import { Effect } from 'effect'
 import { requestSearch } from '@/domain/kernel/url/request-search'
 import { renderLinkGatePage } from '@/domain/models/app/links/link-gate-page'
 import { QR_MARKER_PARAM, resolveLinkOutcome } from '@/domain/models/app/links/link-resolver'
+import { applyTokenLookupIpCeiling } from '@/presentation/api/middleware/api-ip-ceiling'
 import { answerNotFound, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { creditedClicks, recordClick, visitorContext } from './link-click-analytics'
 import {
@@ -90,7 +91,8 @@ export function setupLinkRoutes(honoApp: Readonly<Hono>, app: App): Readonly<Hon
         // So it is applied as a floor over whatever the definition
         // says rather than merged into it — an operator killing a link during an
         // incident must not be able to bring back one the config has switched off.
-        if (overlayDisabled) return isSvg ? respondWithQr(c, GONE, token) : respondGone(c, GONE)
+        if (overlayDisabled)
+          return isSvg ? yield* respondWithQr(c, GONE, token) : respondGone(c, GONE)
 
         // effect-promise: total -- a body that cannot be parsed reads as no password.
         const supplied = yield* Effect.promise(() => submittedPassword(c))
@@ -105,8 +107,10 @@ export function setupLinkRoutes(honoApp: Readonly<Hono>, app: App): Readonly<Hon
 
         // A QR code encodes the link's ADDRESS, not its destination, so a gate is
         // irrelevant to it — the visitor meets the gate when they follow the code.
-        if (isSvg) return respondWithQr(c, outcome, token)
+        if (isSvg) return yield* respondWithQr(c, outcome, token)
         if (outcome.kind === 'gone') return respondGone(c, outcome)
+        // A destination it may not follow: answered as an unknown slug is, no click counted.
+        if (outcome.kind === 'unserved') return yield* answerNotFound(c)
         if (outcome.kind === 'gated') {
           // `no-store` for the same reason the redirect carries it, and one more:
           // a cached interstitial would keep prompting after the gate was removed.
@@ -130,5 +134,9 @@ export function setupLinkRoutes(honoApp: Readonly<Hono>, app: App): Readonly<Hon
       })
     )
 
-  return honoApp.get('/l/:token', handle).post('/l/:token', handle)
+  // The per-address ceiling first: every request here looks its slug up, with
+  // or without a credential, so each one is counted (api-ip-ceiling.ts).
+  return applyTokenLookupIpCeiling(honoApp as Hono, ['GET', 'POST'], '/l/:token')
+    .get('/l/:token', handle)
+    .post('/l/:token', handle)
 }

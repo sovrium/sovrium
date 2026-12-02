@@ -67,8 +67,13 @@ export const substitutableInputsOf = (
   return entries.length === 0 ? undefined : new Map(entries)
 }
 
-/** The tokens of one string: `$$`, then each declared name, longest first. */
+/**
+ * The tokens of one string: `$$`, then each declared name, longest first. A
+ * template declaring no input has no tokens of its own, so the pattern matches
+ * nothing: its `$$` stays as written and all of its text is `interpolateRest`'s.
+ */
 const tokenPatternOf = (inputs: ReadonlyMap<string, DeclaredInput>): Readonly<RegExp> => {
+  if (inputs.size === 0) return /(?!)/g
   const names = [...inputs.keys()].toSorted((a, b) => b.length - a.length)
   return new RegExp(`\\$\\$|\\$(${names.join('|')})(?![a-zA-Z0-9_])`, 'g')
 }
@@ -214,6 +219,30 @@ export const expandTemplateInputs = (
   const { value, drawn } = expandRecord(template, [], state, TEMPLATE_META_KEYS)
   return { node: value as Readonly<Record<string, unknown>>, drawn }
 }
+
+const NO_INPUTS: ReadonlyMap<string, DeclaredInput> = new Map()
+
+/**
+ * A value of a template that declares no input, every string in it filled by
+ * `interpolateRest`, at any depth and under any key, by the same walk as
+ * {@link expandTemplateInputs}. Object keys are never substituted, the slot
+ * markers (`$children`, `$slots.<name>`) are left for the slot fill, and `$$`
+ * is left as written: the escape belongs to templates that declare inputs.
+ *
+ * @param value - a template value (a node, an option, a list…)
+ * @param interpolateRest - the plain substitution of one string
+ * @returns the value with its text filled
+ */
+export const fillTemplateText = (
+  value: unknown,
+  interpolateRest: (text: string) => string
+): unknown =>
+  expandValue(value, [], {
+    inputs: NO_INPUTS,
+    vars: {},
+    pattern: tokenPatternOf(NO_INPUTS),
+    interpolateRest,
+  }).value
 
 /** A `json` input a template writes inside a longer string, and the string. */
 export interface EmbeddedJsonInput {

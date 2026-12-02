@@ -14,12 +14,15 @@
 
 import {
   anonymousGrant,
-  servesNoAuthVisitor,
+  servesMountedOperator,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import { toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
+import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import {
   hasCreatePermissionForRoles,
   hasDeletePermissionForRoles,
+  hasExportPermissionForRoles,
   hasInlineEditDefaultForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { rewriteComponent } from './component-rewrite'
@@ -89,6 +92,8 @@ function signedInWriteGates(ctx: WriteGateContext, session: SessionInfo) {
     _canUpdate: hasInlineEditDefaultForRoles(ctx.table, roles, ctx.app),
     // The selection's Delete, offered as the records API's bulk delete accepts it.
     _canDelete: hasDeletePermissionForRoles(ctx.table, roles, ctx.app),
+    // A copy of a selection and the print of the page, as the CSV export admits her.
+    _canExport: hasExportPermissionForRoles(ctx.table, roles, ctx.app),
     // Per-relationship-field create gates. Stamped alongside the two
     // table-level gates because this is the one layer holding BOTH the session
     // and `app.tables` — the picker's create affordance needs the second
@@ -120,6 +125,7 @@ function noAuthVisitorWriteGates(ctx: WriteGateContext): Record<string, unknown>
     ...(refused(ctx.table, 'create') && { _canCreate: false }),
     ...(refused(ctx.table, 'update') && { _canUpdate: false }),
     ...(refused(ctx.table, 'delete') && { _canDelete: false }),
+    ...(!hasExportPermissionForRoles(ctx.table, [GUEST_USER_ID], ctx.app) && { _canExport: false }),
     ...(relatedRefused.length > 0 && { _canCreateRelated: Object.fromEntries(relatedRefused) }),
   }
 }
@@ -158,7 +164,7 @@ function noAuthVisitorWriteGates(ctx: WriteGateContext): Record<string, unknown>
 export function withWritePermissionGates(ctx: WriteGateContext): Component {
   if (ctx.component.type !== 'table') return ctx.component
   if (!ctx.app.auth) {
-    if (!servesNoAuthVisitor(ctx.app)) return ctx.component
+    if (servesMountedOperator(ctx.app)) return ctx.component
     const visitor = noAuthVisitorWriteGates(ctx)
     return rewriteComponent(ctx.component, {
       props: { ...(ctx.component.props ?? {}), ...visitor },
@@ -171,9 +177,34 @@ export function withWritePermissionGates(ctx: WriteGateContext): Component {
           _canCreate: false,
           _canUpdate: false,
           _canDelete: false,
+          _canExport: hasExportPermissionForRoles(ctx.table, [SIGNED_OUT_VISITOR_ROLE], ctx.app),
           _canCreateRelated: Object.fromEntries(
             Object.keys(relatedCreateGates(ctx)).map((name) => [name, false])
           ),
         }
   return rewriteComponent(ctx.component, { props: { ...(ctx.component.props ?? {}), ...gates } })
 }
+
+/**
+ * The export courtesy of every OTHER component drawing a table's records (a
+ * list, a board, a gallery, a calendar, a card, a record drawer): `_canExport:
+ * false` when its reader is outside the table's export audience, so the page
+ * refuses its copy and leaves its records out of the print exactly as a grid's.
+ * A grid carries it with its write gates ({@link withWritePermissionGates}).
+ */
+export function withExportCourtesy(
+  component: Component,
+  ctx: { readonly app: App; readonly session: SessionInfo | undefined }
+): Component {
+  if (component.type === 'table') return component
+  const binding = (component as { readonly dataSource?: { readonly table?: unknown } }).dataSource
+  const table = ctx.app.tables?.find((candidate) => candidate.name === binding?.table)
+  if (table === undefined || table.permissions?.export === undefined) return component
+  const roles = exportCourtesyRoles(ctx.session)
+  if (hasExportPermissionForRoles(table, roles, ctx.app)) return component
+  return rewriteComponent(component, { props: { ...(component.props ?? {}), _canExport: false } })
+}
+
+/** The roles an export courtesy is judged on: the session's, else the signed-out visitor's. */
+const exportCourtesyRoles = (session: SessionInfo | undefined): readonly string[] =>
+  session === undefined ? [SIGNED_OUT_VISITOR_ROLE] : writeGateRoles(session)

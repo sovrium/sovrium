@@ -126,17 +126,3 @@ export const deriveOptionChipColors = (hex: string): OptionChipColors | undefine
     border: toHex(mix(fill, foreground, BORDER_MIX)),
   }
 }
-
-/**
- * The WCAG 2.x contrast ratio between two `#RRGGBB` colours, or `undefined` if
- * either is unparseable. Exported for the unit tests that pin the AA floor
- * {@link deriveOptionChipColors} claims.
- */
-export const contrastRatio = (a: string, b: string): number | undefined => {
-  const first = parseHex(a)
-  const second = parseHex(b)
-  if (!first || !second) return undefined
-  const l1 = relativeLuminance(first)
-  const l2 = relativeLuminance(second)
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-}

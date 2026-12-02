@@ -36,7 +36,7 @@ import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { canInviteRole, isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
-import type { App } from '@/domain/models/app'
+import type { AdminRoleResolvable, App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { Context } from 'hono'
 
@@ -97,7 +97,7 @@ export const requireAdminCaller = (
   c: Context,
   app: Readonly<App> | undefined
 ) =>
-  Effect.map(resolveCaller(authInstance, c), (caller) => {
+  Effect.map(resolveCaller(authInstance, c, app ?? {}), (caller) => {
     if (caller instanceof Response) return caller
     if (!isAdminEquivalent(caller.role, app ?? {})) return denyNotFound(c)
     return { session: caller.session }
@@ -121,7 +121,7 @@ const denyNotFound = (c: Context): Response => notFound(c, 'Not Found')
  * Extracted so both guards below share ONE authentication path. They differ only
  * in the authorization predicate they then apply.
  */
-const resolveCaller = (authInstance: AuthInstance, c: Context) =>
+const resolveCaller = (authInstance: AuthInstance, c: Context, app: AdminRoleResolvable) =>
   Effect.gen(function* () {
     const callerSession = (yield* Effect.tryPromise({
       try: () => authInstance.api.getSession({ headers: c.req.raw.headers }),
@@ -135,7 +135,7 @@ const resolveCaller = (authInstance: AuthInstance, c: Context) =>
       )
     }
 
-    const role = yield* getUserRole(callerSession.session.userId)
+    const role = yield* getUserRole(callerSession.session.userId, app)
     if (role === undefined) return denyNotFound(c)
 
     return { session: callerSession, role }
@@ -170,7 +170,7 @@ export const requireInviteCaller = (
   app: Readonly<App> | undefined,
   invitedRole: string | undefined
 ) =>
-  Effect.map(resolveCaller(authInstance, c), (caller) => {
+  Effect.map(resolveCaller(authInstance, c, app ?? {}), (caller) => {
     if (caller instanceof Response) return caller
     if (!canInviteRole(caller.role, invitedRole, app ?? {})) return denyNotFound(c)
     return caller

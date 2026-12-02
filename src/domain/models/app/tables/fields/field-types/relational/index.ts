@@ -6,5 +6,6 @@
  */
 
 export * from './relationship-field'
+export * from './relationship-selection'
 export * from './lookup-field'
 export * from './rollup-field'

@@ -13,12 +13,19 @@
  */
 
 import { Effect } from 'effect'
+import {
+  FormClockRepository,
+  type FormClockDatabaseError,
+} from '@/application/ports/repositories/forms/form-clock-repository'
 import { lastSeenOfProgram } from '@/application/use-cases/auth/user-presence-programs'
 import {
   exportMyNotificationsProgram,
   toNotificationView,
 } from '@/application/use-cases/automations/notification-programs'
 import { listReadPositionsProgram } from '@/application/use-cases/tables/read-state-programs'
+import { loadAccessRequestExport, type AccessRequestExport } from './account-export-access-requests'
+import type { AccessRequestRepository } from '@/application/ports/repositories/auth/access-request-repository'
+import type { AccountDatabaseError } from '@/application/ports/repositories/auth/account-repository'
 import type {
   UserPresenceDatabaseError,
   UserPresenceRepository,
@@ -34,10 +41,19 @@ import type {
 
 /** What reading the social sections can fail with. */
 export type SocialErrors =
-  ReadStateDatabaseError | UserPresenceDatabaseError | NotificationDatabaseError
+  | ReadStateDatabaseError
+  | UserPresenceDatabaseError
+  | NotificationDatabaseError
+  | FormClockDatabaseError
+  | AccountDatabaseError
 
 /** The stores the social sections are read from. */
-export type SocialServices = ReadStateRepository | UserPresenceRepository | NotificationRepository
+export type SocialServices =
+  | ReadStateRepository
+  | UserPresenceRepository
+  | NotificationRepository
+  | FormClockRepository
+  | AccessRequestRepository
 
 /** The social sections, as the export payload carries them. */
 export interface SocialExport {
@@ -46,6 +62,7 @@ export interface SocialExport {
     readonly recordId: string
     readonly lastReadAt: string
   }[]
+  readonly formClocks: readonly { readonly form: string; readonly startedAt: string }[]
   readonly presence: { readonly lastSeen: string | null }
   readonly notifications: readonly Omit<ReturnType<typeof toNotificationView>, 'id'>[]
   readonly notificationPreferences: readonly {
@@ -56,6 +73,8 @@ export interface SocialExport {
       readonly digest: boolean
     }
   }[]
+  /** Her pending access requests, with the address and the note she wrote. */
+  readonly accessRequests: readonly AccessRequestExport[]
 }
 
 /** Gather and shape the caller's social sections of the export. */
@@ -66,11 +85,17 @@ export const loadSocialExport = (
     const positions = yield* listReadPositionsProgram(userId)
     const lastSeen = yield* lastSeenOfProgram([userId])
     const received = yield* exportMyNotificationsProgram(userId)
+    const clocks = yield* (yield* FormClockRepository).listForUser(userId)
+    const accessRequests = yield* loadAccessRequestExport(userId)
     return {
       readState: positions.map((position) => ({
         table: position.tableName,
         recordId: position.recordId,
         lastReadAt: position.lastReadAt.toISOString(),
+      })),
+      formClocks: clocks.map((clock) => ({
+        form: clock.formName,
+        startedAt: clock.startedAt.toISOString(),
       })),
       presence: { lastSeen: lastSeen.get(userId)?.toISOString() ?? null },
       notifications: received.notifications.map((stored) => {
@@ -81,5 +106,6 @@ export const loadSocialExport = (
         kind,
         channels: { inApp, email, digest },
       })),
+      accessRequests,
     }
   }).pipe(Effect.withSpan('account.load-social-export'))

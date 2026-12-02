@@ -1,0 +1,60 @@
+# The follow-up checks of the urgent requests: three per request, a day
+# apart, written by route-request's urgent route. The To do view lists the
+# checks still to make, the earliest due first; open one to read which request it is for,
+# call the customer back, and mark it Done.
+name: follow-ups
+path: /follow-ups
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Follow-ups · Ferrybox
+  description: The follow-up checks of the urgent requests, the earliest due first.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Follow-ups
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: Each urgent request is checked three times, a day apart. Call the customer back on the day, then mark the check Done.
+              - type: table
+                props:
+                  aria-label: Follow-ups
+                dataSource:
+                  table: follow_ups
+                columns:
+                  - { field: request_ref, label: Request, frozen: true }
+                  - { field: check_number, label: Check }
+                  - { field: due_on, label: Due }
+                  - { field: status, label: Status }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: follow-ups-record
+                emptyMessage: No follow-up to make.
+                emptyDescription: Each urgent request adds three checks here, a day apart.
+              - $ref: ./_follow-ups-record.yaml

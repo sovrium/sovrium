@@ -24,13 +24,13 @@ import {
   CANONICAL_READ_POLICY,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import {
   readerContextOf,
-  visitorRowRule,
+  readerRowRule,
   type RowRuleReader,
   type RowRuleTable,
-} from '@/domain/models/app/tables/visitor-row-rule-service'
+} from '@/domain/models/app/tables/reader-row-rule-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { PageSeed, PageSeedAccount, PageSeedRow } from './page-seed-folder'
 import type { App } from '@/domain/models/app'
 
@@ -57,7 +57,7 @@ export const readableRowsOf = (
 ): readonly PageSeedRow[] => {
   if (account === undefined) return rows
   const reader = readerOf(app, account)
-  const rule = visitorRowRule(tableOf(app, table) as RowRuleTable | undefined, reader)
+  const rule = readerRowRule(tableOf(app, table) as RowRuleTable | undefined, reader)
   if (rule.kind === 'all') return rows
   if (rule.kind === 'none') return []
   const context = readerContextOf(reader, new Map())

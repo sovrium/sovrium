@@ -7,11 +7,12 @@
 
 import { lookup } from 'node:dns/promises'
 import { Effect } from 'effect'
+import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
 import {
-  isPrivateOutboundHost,
   validateOutboundUrl,
   type OutboundUrlReason,
 } from '@/infrastructure/egress/validate-outbound-url'
+import { isEgressHostAllowed } from '@/infrastructure/process/egress-posture'
 import { isSsrfRelaxed } from '@/infrastructure/process/security-posture'
 
 /**
@@ -28,6 +29,13 @@ import { isSsrfRelaxed } from '@/infrastructure/process/security-posture'
  * 2. What the NAME resolves to: a public-looking name whose A/AAAA records
  *    point inside the network is refused too. `validateOutboundUrl` cannot see
  *    that, by design (it does no I/O).
+ *
+ * And whatever the opt-out, a host `SOVRIUM_EGRESS_ALLOW_HOSTS` does not name
+ * is refused before anything is resolved or sent: the servers are the
+ * operator's declarations, but they receive the app's data and steer the
+ * agents, so the deployment's egress list holds for them as for every other
+ * app-steered request. The requests themselves leave through the declared
+ * egress proxy (`mcp-http.ts`).
  *
  * The lookup and the connection are two resolutions, so a name whose record
  * changes between them (DNS rebinding) is not closed here: that needs
@@ -82,6 +90,13 @@ export const checkMcpServerAddress = (
     })
   }
   const { hostname } = validation.url
+  if (!isEgressHostAllowed(validation.url)) {
+    return Effect.succeed({
+      ok: false,
+      refused: true,
+      reason: `the host ${hostname} is not allowed by SOVRIUM_EGRESS_ALLOW_HOSTS`,
+    })
+  }
   if (isSsrfRelaxed() || isIpLiteral(hostname)) return Effect.succeed({ ok: true })
   return Effect.tryPromise({
     try: () => resolve(hostname),

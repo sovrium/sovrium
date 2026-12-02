@@ -62,7 +62,7 @@ import type { Context, Hono } from 'hono'
  */
 const admitsCaller = (callerId: string, userId: string, app: App) =>
   Effect.gen(function* () {
-    const role = yield* getUserRole(callerId)
+    const role = yield* getUserRole(callerId, app)
     if (!isAdminEquivalent(role, app)) return false
     return yield* (yield* AuthRepository).userExists(userId)
   })

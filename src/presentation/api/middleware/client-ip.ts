@@ -7,53 +7,63 @@
 
 import { getConnInfo } from 'hono/bun'
 import {
-  hasUntrustedForwardingHeader,
-  resolveClientIp,
-  resolveTrustedForwardedIp,
+  automationCallerKey,
+  selfDispatchMark,
+} from '@/application/ports/services/app-self-dispatch'
+import {
+  CLIENT_IP_FALLBACK,
+  clientAddressNoticeOf,
+  resolveClientAddress,
+  resolveCountryGateAddress,
+  resolveVouchedAddress,
+  type ClientAddressNotice,
+  type ClientAddressSettings,
+  type HeaderReader,
 } from '@/domain/kernel/url/client-ip'
 import { toRateLimitKey } from '@/domain/kernel/url/rate-limit-key'
 import {
   parseTrustedProxyHops,
+  resolveTrustedClientIpHeader,
   TRUSTED_PROXY_HOPS_DEFAULT,
 } from '@/domain/models/process-env/proxy'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import type { Context } from 'hono'
 
 /**
- * Request-scoped client-IP resolution for Hono.
+ * Request-scoped reading of the client's address for Hono.
  *
- * The security rule itself is pure and lives in `@/domain/kernel/url/client-ip`;
- * this module is only the adapter that feeds it the two things that require a
- * live request — the headers and the transport peer — plus the operator's
- * declared hop count.
+ * The rule itself is pure and lives in `@/domain/kernel/url/client-ip`; this
+ * module feeds it the request's headers, the connection's peer and the
+ * operator's declarations (`TRUSTED_PROXY_HOPS`, `TRUSTED_CLIENT_IP_HEADER`),
+ * and writes the three notices an operator needs, each once per process.
  *
+ * Besides the pure rule, it is the only reader of a forwarding header and of
+ * the connection's peer in `src/` (a unit test reads the tree to hold that).
  * It lives under `api/middleware/` because that is the one element type the
- * ESLint layer boundaries let all three families of caller reach: API routes,
- * other middleware, and the infrastructure server route-setup that wires them.
- * Every abuse control keys through here so a forged forwarding header cannot
- * buy a fresh bucket at one endpoint that it cannot buy at another.
+ * ESLint layer boundaries let API routes, other middleware and the server's
+ * composition reach.
  */
 
 let cachedHops: number | undefined
-
-let warnedUntrustedHeader = false
+let cachedSettings: ClientAddressSettings | undefined
 
 /**
- * Hop count for this process, decoded once.
+ * Hop count for this process, decoded once. Every caller judging a forwarding
+ * header reads it here, so they all agree with the address this module keys on.
  *
  * A present-but-invalid `TRUSTED_PROXY_HOPS` throws out of the domain parser.
  * Here that is caught and degraded to the safe default rather than 500-ing
  * every request: refusing to serve is a worse outcome than keying strictly, and
  * the error is logged so the operator can see the cause.
  */
-const trustedProxyHops = (): number => {
+export const trustedProxyHops = (): number => {
   if (cachedHops !== undefined) return cachedHops
   const resolved = ((): number => {
     try {
       return parseTrustedProxyHops(process.env)
     } catch (error) {
       logError(
-        '[client-ip] TRUSTED_PROXY_HOPS is not a valid hop count — falling back to 0 (no forwarding header trusted)',
+        '[client-ip] TRUSTED_PROXY_HOPS is not a valid hop count, falling back to 0 (no forwarding header trusted)',
         error
       )
       return TRUSTED_PROXY_HOPS_DEFAULT
@@ -63,27 +73,51 @@ const trustedProxyHops = (): number => {
   return resolved
 }
 
-/**
- * Warn once when a request arrives carrying a forwarding header that this
- * deployment is configured not to trust. Silence here is the failure mode we
- * are avoiding: an operator who put Caddy in front but never set
- * `TRUSTED_PROXY_HOPS` would see every visitor collapse into the proxy's own
- * bucket and have nothing in the logs pointing at the cause.
- */
-const warnIfHeaderIgnored = (input: {
-  readonly forwardedFor: string | undefined
-  readonly realIp: string | undefined
-  readonly cfConnectingIp: string | undefined
-  readonly trustedProxyHops: number
-}): void => {
-  if (warnedUntrustedHeader) return
-  if (!hasUntrustedForwardingHeader(input)) return
-  warnedUntrustedHeader = true
-
-  logWarning(
-    '[client-ip] request carried a forwarding header (X-Forwarded-For / X-Real-IP / CF-Connecting-IP) but TRUSTED_PROXY_HOPS is unset, so it was ignored and rate limits are keyed on the connecting peer. If this app really sits behind a reverse proxy, set TRUSTED_PROXY_HOPS to the number of proxies in front of it (Caddy/nginx/Scalingo: 1; Cloudflare in front of Caddy: 2).'
-  )
+/** The operator's declarations for this process, decoded once. */
+export const clientAddressSettings = (): ClientAddressSettings => {
+  if (cachedSettings !== undefined) return cachedSettings
+  const settings: ClientAddressSettings = {
+    trustedProxyHops: trustedProxyHops(),
+    clientIpHeader: resolveTrustedClientIpHeader(process.env),
+  }
+  cachedSettings = settings
+  return settings
 }
+
+/** The sentence each notice writes to the server log. */
+export const clientAddressNoticeText = (notice: ClientAddressNotice): string => {
+  switch (notice.kind) {
+    case 'undeclared-proxy':
+      return "[client-ip] a request carried a forwarding header (X-Forwarded-For, Forwarded, X-Real-IP or CF-Connecting-IP) but TRUSTED_PROXY_HOPS is unset, so it was ignored and the client address is the connecting peer. If this app sits behind a reverse proxy, set TRUSTED_PROXY_HOPS to the number of proxies in front of it (Caddy, nginx, Traefik, Scalingo or Fly: 1; Cloudflare in front of your own proxy: 2), and TRUSTED_CLIENT_IP_HEADER if your proxy writes the client's address only into a header such as CF-Connecting-IP or X-Real-IP."
+    case 'short-chain':
+      return `[client-ip] a request carried ${notice.header} but its X-Forwarded-For holds fewer entries than TRUSTED_PROXY_HOPS (${notice.hops}), so ${notice.header} was not read and the client address is the connecting peer. If your proxy writes the client's address only into ${notice.header}, set TRUSTED_CLIENT_IP_HEADER=${notice.header}.`
+    case 'no-named-address':
+      return `[client-ip] a request arrived without a single address in ${notice.header} (TRUSTED_CLIENT_IP_HEADER), so the client address is the connecting peer. Check that every request reaches the app through the proxy that sets ${notice.header}.`
+  }
+}
+
+/**
+ * A notice writer that writes each kind of notice once, whatever the request
+ * that shows it next: a log line per request would bury the server log.
+ */
+export const makeClientAddressNotifier = (
+  write: (line: string) => void
+): ((notice: ClientAddressNotice | undefined) => void) => {
+  const written = new Set<ClientAddressNotice['kind']>()
+  return (notice) => {
+    if (notice === undefined || written.has(notice.kind)) return
+    written.add(notice.kind)
+    write(clientAddressNoticeText(notice))
+  }
+}
+
+const notify = makeClientAddressNotifier((line) => logWarning(line))
+
+/** The request's headers, read case-insensitively. */
+const headerReaderOf =
+  (c: Context): HeaderReader =>
+  (name) =>
+    c.req.header(name)
 
 /**
  * Peer address of the underlying connection, or `undefined` when the adapter
@@ -102,27 +136,42 @@ const socketPeerOf = (c: Context): string | undefined => {
 }
 
 /**
- * The address to key rate limits, spam guards and abuse counters on.
+ * The automation whose request to the app's own origin this is, read off the
+ * in-process mark on `env` alone: no header, query or body can claim it.
+ */
+const inProcessCaller = (c: Context): string | undefined =>
+  selfDispatchMark(c.env)?.caller?.automation
+
+/** The key prefix only an in-process request carries; an address spelling it is no address. */
+const AUTOMATION_KEY_PREFIX = automationCallerKey('')
+
+/**
+ * The address to key rate limits, spam guards and abuse counters on: the
+ * vouched address, else the connection's peer, else a constant.
  *
  * Always returns a usable key — never `undefined` — so no caller can
- * accidentally skip a limiter because an address was missing.
+ * accidentally skip a limiter because an address was missing. A request an
+ * automation made to the app's own origin, in process, has no address: it is
+ * keyed `automation:<name>` under every budget, a key no address can produce.
  */
 export const getRequestClientIp = (c: Context): string => {
-  const forwardedFor = c.req.header('x-forwarded-for')
-  const realIp = c.req.header('x-real-ip')
-  const cfConnectingIp = c.req.header('cf-connecting-ip')
-  const hops = trustedProxyHops()
-
-  warnIfHeaderIgnored({ forwardedFor, realIp, cfConnectingIp, trustedProxyHops: hops })
-
-  return resolveClientIp({
-    forwardedFor,
-    realIp,
-    cfConnectingIp,
-    socketPeer: socketPeerOf(c),
-    trustedProxyHops: hops,
-  })
+  const caller = inProcessCaller(c)
+  if (caller !== undefined) return automationCallerKey(caller)
+  const header = headerReaderOf(c)
+  const settings = clientAddressSettings()
+  notify(clientAddressNoticeOf(header, settings))
+  const { clientAddress } = resolveClientAddress(header, socketPeerOf(c), settings)
+  return clientAddress.startsWith(AUTOMATION_KEY_PREFIX) ? CLIENT_IP_FALLBACK : clientAddress
 }
+
+/**
+ * The client address to STORE for this request (a form submission's address,
+ * a draft's hashed address), or `undefined` when it has none: a request an
+ * automation made to the app's own origin, in process, came from no address,
+ * so nothing records `127.0.0.1` or any other for it.
+ */
+export const getRequestStoredIp = (c: Context): string | undefined =>
+  inProcessCaller(c) === undefined ? getRequestClientIp(c) : undefined
 
 /**
  * The key every per-address rate limit counts this request under: the client
@@ -135,7 +184,7 @@ export const getRequestClientIp = (c: Context): string => {
 export const getRequestRateLimitKey = (c: Context): string => toRateLimitKey(getRequestClientIp(c))
 
 /**
- * The address a trusted proxy vouched for, or `undefined` when none did.
+ * The address a declared proxy vouched for, or `undefined` when none did.
  *
  * Deliberately does NOT fall back to the transport peer. Rate limiting wants an
  * address for every request; comparing a stored address against a live one only
@@ -143,9 +192,15 @@ export const getRequestRateLimitKey = (c: Context): string => toRateLimitKey(get
  * comparison silently turns "no information" into "different information".
  */
 export const getRequestTrustedClientIp = (c: Context): string | undefined =>
-  resolveTrustedForwardedIp({
-    forwardedFor: c.req.header('x-forwarded-for'),
-    realIp: c.req.header('x-real-ip'),
-    cfConnectingIp: c.req.header('cf-connecting-ip'),
-    trustedProxyHops: trustedProxyHops(),
-  })
+  resolveVouchedAddress(headerReaderOf(c), clientAddressSettings())
+
+/**
+ * The address a form's country rule may look up, or `undefined` when none may:
+ * behind a declared proxy, only the vouched address; with none declared, the
+ * connection's peer unless the request carries a forwarding header; never for
+ * a request an automation made in process.
+ */
+export const getRequestCountryAddress = (c: Context): string | undefined =>
+  inProcessCaller(c) === undefined
+    ? resolveCountryGateAddress(headerReaderOf(c), socketPeerOf(c), clientAddressSettings())
+    : undefined

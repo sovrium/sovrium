@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2b23d508-55da-4a06-bb2d-b6ff21512357",
+  "prevIds": [
+    "97c2b0c1-5def-4464-8d90-d9ae9d77263d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "auth",
+        "access_request",
+        "deciding_since"
+      ],
+      "writes": [
+        "s|col|auth.access_request.deciding_since",
+        "n|col|auth.access_request.deciding_since",
+        "e|col|auth.access_request.deciding_since"
+      ],
+      "reads": [
+        "n|tbl|auth.access_request",
+        "n|sch|auth"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "auth",
+        "table": "access_request",
+        "name": "deciding_since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# Places at the clinic's seasonal sports clinics, one row per sign-up: the
+# winter clinic, closed since 31 March 2026, and the summer one, open from
+# 1 May 2027 for forty places.
+id: 8
+name: sports_clinic_signups
+label: Sports clinic sign-up
+labelPlural: Sports clinic sign-ups
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: email
+    label: Email
+    type: email
+    required: true
+  - id: 3
+    name: sport
+    label: Sport
+    type: single-select
+    options:
+      - Running
+      - Football
+      - Skiing
+      - Tennis
+      - Cycling
+      - Other
+  - id: 4
+    name: season
+    label: Season
+    type: single-select
+    options:
+      - Winter 2026
+      - Summer 2027
+  - id: 5
+    name: submitted
+    label: Signed up
+    type: created-at
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

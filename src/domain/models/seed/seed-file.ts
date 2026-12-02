@@ -23,7 +23,7 @@
  * second layout.
  *
  * ```
- * src/templates/crm/
+ * src/templates/airtable/
  *   config/tables/{companies,contacts,deals}.yaml
  *   seed/{companies,contacts,deals}.yaml     <- same names
  *   seed/assets/*.{avif,png}                 <- optional binaries
@@ -136,7 +136,7 @@ export const SeedRecordSchema = Schema.Struct({
   fields: Schema.Record(Schema.String, Schema.Unknown).pipe(
     Schema.annotate({
       description:
-        'Column values for this row. String values may carry @<table>.<key> references, @asset:<file> references, or {{today±Nd}} tokens. `created_at` is the one system column a seed may set: it is written on insert and never updated.',
+        "Column values for this row. String values may carry @<table>.<key> references, @asset:<file> references, or {{today±Nd}} tokens. `created_at` is the one system column a seed may set: it is written on insert and never updated. `created_by: '@user:<email>'` names the row's author, written on insert only.",
     })
   ),
 }).pipe(

@@ -1,0 +1,94 @@
+# A customer contact's own page, where she lands after signing in: her
+# company's orders, newest first, with their delivery day, and the way to ask
+# for a return. The orders' row rule serves her only her company's orders, so
+# the list needs no filter of its own. No sidebar: she reaches no other page.
+# Sign out sits in the header, at every width.
+name: portal
+path: /portal
+access:
+  require: [admin, customer]
+  redirectTo: /sign-in
+meta:
+  title: Your orders · Alder & Pine Supply
+  description: Your company's orders with Alder & Pine Supply, and a return request.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        element: header
+        props:
+          className: flex h-14 items-center gap-3 border-b border-border px-5
+        children:
+          - type: icon
+            props:
+              name: armchair
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1 text-sm font-semibold
+            content: '$t:ui.alder-pine-supply'
+          - type: link
+            props:
+              href: /account
+              className: inline-flex h-8 items-center rounded-md px-3 text-sm hover:bg-accent hover:text-accent-foreground
+            content: '$t:ui.your-account'
+          - type: button
+            variant: ghost
+            props:
+              className: h-8 px-3 text-sm
+            content: '$t:ui.sign-out'
+            action:
+              type: auth
+              method: logout
+              onSuccess:
+                navigate: /sign-in
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-8
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight
+            content: '$t:ui.your-orders'
+          - type: container
+            element: section
+            props:
+              aria-label: '$t:ui.your-orders'
+              className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+            children:
+              - type: list
+                dataSource:
+                  table: orders
+                  sort:
+                    - { field: placed_at, direction: desc }
+                listDisplay:
+                  emptyMessage: '$t:ui.no-orders-yet-your-orders-appear-here-once-we-re'
+                  itemTemplate:
+                    title: $record.reference
+                    metadata:
+                      - { field: status }
+                      - { field: delivery_date, format: short-date }
+                      - { field: total, format: currency }
+          - type: container
+            element: section
+            props:
+              aria-label: '$t:ui.ask-for-a-return'
+              className: flex min-w-0 flex-col gap-2
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold
+                content: '$t:ui.something-wrong-with-a-delivery'
+              - type: link
+                props:
+                  href: /forms/return-request
+                  className: inline-flex h-9 w-fit items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted
+                content: '$t:ui.ask-for-a-return'

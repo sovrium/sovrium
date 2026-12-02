@@ -23,6 +23,7 @@
  */
 
 import { isEmptyCell } from '@/domain/kernel/matching/empty-value'
+import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { checkboxLiteralOf } from '@/domain/models/app/tables/checkbox-literal-service'
 import { listValuesOf } from '@/domain/models/app/tables/record-text-service'
@@ -116,9 +117,26 @@ function choiceChips(
   return undefined
 }
 
-/** A choice as its chips, a file list as its links; `undefined` for a value read as text. */
+/** A web address as a link to it, as a grid cell draws it; its text alone when it is not one. */
+function urlLink(value: unknown): ReactNode {
+  const text = String(value)
+  const href = toSafeAssetUrl(text)
+  return href === undefined ? (
+    text
+  ) : (
+    <a
+      href={href}
+      className="text-primary underline"
+    >
+      {text}
+    </a>
+  )
+}
+
+/** A choice as its chips, a file list or an address as its links; `undefined` for text. */
 function structuredDetail(type: string, value: unknown, meta: FieldMeta | undefined): ReactNode {
   if (ATTACHMENT_FIELD_TYPES.has(type)) return renderAttachmentLinks(value, meta)
+  if (type === 'url') return urlLink(value)
   return choiceChips(type, value, meta?.options)
 }
 

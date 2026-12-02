@@ -2,56 +2,61 @@
 
 > Self-service data export and account erasure: authenticated end users download their data footprint or schedule an irreversible hard delete with a grace period, with the erasure census and its known residuals stated in full.
 
-Sovrium gives end users self-service control over their personal data, satisfying the core GDPR rights without operator intervention. An authenticated user can download a machine-readable copy of their data footprint, and can schedule an irreversible erasure of their account on a timeline that stays reversible until the moment it is not.
+Signed-in users can download their own data and erase their own account, with no operator involved. Both endpoints act only on the caller, identified by the session:
 
-This article states exactly what each endpoint covers, and where its boundaries are. An operator answering a data-subject request needs the second half as much as the first.
+```text
+GET  /api/account/export
+POST /api/account/delete   { "confirm": true }
+```
 
-These are end-user endpoints. They act on the caller's own data, scoped exclusively by the authenticated session; no id is ever taken from the request body.
+## Export a user's data (Articles 15 and 20)
 
-## Data export (Articles 15 and 20)
-
-`GET /api/account/export` returns the caller's personal-data footprint as structured JSON, satisfying the **right of access** and the **right to data portability**.
+`GET /api/account/export` returns the caller's data as JSON, covering the right of access and the right to data portability. It takes no body or parameters.
 
 ```text
 GET /api/account/export
 Cookie: <session cookie>
 ```
 
-No request body, query or path parameters: the user id comes only from the session. The response aggregates these sources for the caller:
+The export holds the caller's profile, sessions, linked accounts, authored records, form submissions, audit-trail entries, AI history, favourites, signatures, approval answers, mailing-list suppressions, received email and recent items. Secrets are never included: no password hash, OAuth token, second-factor secret or API key.
 
-- **Profile**: the caller's user row.
-- **Sessions**: the caller's session rows.
-- **Linked accounts**: the caller's OAuth providers and email/password credential, **with all secret material omitted**.
-- **Authored records**: every table record the caller authored, across every table declaring a `created-by` field, with the fields the caller may read. A field, a link, or a count, rollup or lookup that the caller's read rules withhold is left out of the export, as it is left out of every other read; an access request covering it is served from the operator side, by an admin reading or exporting the record.
-- **Form submissions**: every form submission the caller made. Anonymous submissions belong to nobody and are never adopted into somebody's export.
-- **Audit trail**: every admin audit-log entry the caller made, newest first, as `{ action, occurredAt, resourceType, resourceId, result }`. The entry's metadata is left out, because it can describe somebody else (a role change carries the target's roles). Entries in which the caller was only the account acted upon (their role was changed, for example) are another person's act and are not listed.
-- **Chat files** (`aiChatAttachments`): every file the caller attached to a chat, with its name, size, type and the conversation it was sent in. The bytes are downloaded separately while the file exists.
-- **AI conversations** (`aiConversations`): every conversation the caller held with an assistant, newest first, each with every message oldest first, verbatim on both sides, and the ids of the files sent in it. A tool the assistant called is listed by its id and name only.
-- **AI facts** (`aiFacts`): what agents remember about the caller, with the fact as stored, its namespace, the agent, and when it was learned.
-- **AI activity** (`aiActivity`): every AI activity-feed entry that names the caller, newest first: their own chat turns, and each action an agent recorded as done for them, with the agent's name and, when the feed recorded it, where the agent ran (a chat, an automation or a schedule).
-- **AI tool calls** (`aiToolCalls`): every tool call the caller made through an AI client, newest first: the tool, the role it ran as, the transport and session, whether it succeeded, its error code and its latency.
-- **Favourites** (`favorites`): every record or page the caller keeps among her favourites and has not removed, newest first: what it is (`record` or `page`), the table of a record (`null` for a page), its id, and when she kept it.
-- **Signatures** (`signatures`): every signature the caller gave from her account, oldest first: the signing request, the flow and her role in it (absent for a signature given on a record outside any flow), the table, the record and the field, when she signed, how (`drawn` or `typed`), the statement she agreed to, how she was identified, and the contact details the evidence keeps of her, in clear. Nothing of another signer of the same request is listed.
-- **Mailing-list suppressions** (`emailSuppressions`): every category the caller's address no longer receives (`null` when it receives none), why (`unsubscribe`, `bounce` or `complaint`), and since when, newest first.
-- **Recent items** (`recentItems`): every record or page kept as recently opened for the caller, most recent first, with the same three values and when she last opened it. Neither list copies the record itself: it stays reachable, under today's permissions, through the records API.
+:::details What each section of the export holds
 
-**The order is stable.** Form submissions, audit-trail entries and the AI sections are listed newest first; entries stamped with the same instant follow by id, highest first, so two exports of the same account list the same entries in the same order.
+| Section                    | Holds                                                                                                                                                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile, sessions          | The caller's user row and session rows.                                                                                                                                                                                                      |
+| Linked accounts            | OAuth providers and the email/password credential, with every secret removed.                                                                                                                                                                |
+| Authored records           | Every record the caller created (through any `created-by` field, whatever its column name), or that names her in a required or primary-key `user` field. Each once, with only the fields she may read. Exactly what erasure deletes as hers. |
+| Form submissions           | Every submission she made. Anonymous submissions belong to nobody.                                                                                                                                                                           |
+| Audit trail                | Entries she made, as `{ action, occurredAt, resourceType, resourceId, result }`, without metadata. Entries where she was only the target are not listed.                                                                                     |
+| `aiChatAttachments`        | Files she attached to a chat: name, size, type, conversation. Bytes download separately.                                                                                                                                                     |
+| `aiConversations`          | Every conversation, with every message on both sides, verbatim. A tool call shows only its id and name.                                                                                                                                      |
+| `aiFacts`                  | What agents remember about her: the fact, namespace, agent and date.                                                                                                                                                                         |
+| `aiMemberUsage`            | Tokens she spent per agent allowance and period.                                                                                                                                                                                             |
+| `aiActivity`               | AI activity entries naming her: her chat turns, and actions an agent recorded as done for her.                                                                                                                                               |
+| `aiToolCalls`              | Tool calls she made through an AI client: tool, role, transport, session, outcome, error code, latency.                                                                                                                                      |
+| `favorites`, `recentItems` | Records and pages she kept or opened: kind, table, id, date. The records themselves stay behind today's permissions.                                                                                                                         |
+| `signatures`               | Signatures she gave from her account, with the request, flow, role, record, field, method, statement and her identification details.                                                                                                         |
+| `approvalAnswers`          | Her answers to automation approval requests, including multi-approver votes.                                                                                                                                                                 |
+| `emailSuppressions`        | Categories her address no longer receives, why (`unsubscribe`, `bounce`, `complaint`) and since when.                                                                                                                                        |
+| `inboundEmails`            | Emails an email trigger received from her verified address: subject (first 200 characters), size, date, run and attachments. Bodies are not stored.                                                                                          |
 
-**Authorship is matched by field type, not by column name.** A `created-by` field may carry whatever column name your config gives it: `author`, `submitted_by`, or the literal `created_by`. The export resolves the column from the declared field **type**, so a table naming its authorship field `author` is scanned like any other. Earlier releases matched the literal name only, and returned an empty list with a `200` for such tables, a subject-access response that denied the caller's own records existed.
+Lists run newest first, except conversation messages, signatures and received email, which run oldest first. Ties break by id, so two exports list the same entries in the same order.
 
-**Secrets are never exported.** Password hashes, OAuth tokens, second-factor secrets and API keys are stripped from the export. The withholding is deliberate: a live bearer token in a JSON download is a security defect, not a data-subject right.
+:::
 
-**What the AI sections leave out, and why.** The arguments of a tool call, and the input, output and error text a tool call recorded, are withheld: they hold the records the tool read or wrote, which describe other people, and a copy frozen at call time could hand the caller records their role no longer lets them read. The records themselves stay reachable, under today's permissions, through the records API. The bookkeeping metadata stored on conversations and facts is left out too, and so are the caller's own id and address, which every listed AI entry would only repeat.
+:::details What the export leaves out
 
-### What the export does not yet carry
+- A field, link, count, rollup or lookup the caller's read rules withhold. Serve an access request for it from the console, as an admin.
+- Tool-call arguments, inputs, outputs and errors, which describe other people's records.
+- Comments, row-level access grants, the activity feed and uploaded files. Erasure deletes these, but the export does not list them yet. Serve an access request covering them from the console.
+- A record of a table keyed by several fields has no `id`. It is named by its key values as a JSON array of strings, and a key field the caller cannot read is `null`.
 
-The export is narrower than erasure. Erasure hard-deletes several further categories the export payload does not currently offer, among them comments, row-level access grants, the activity feed, and uploaded files. Widening the export contract to match is a change to the published response schema and is tracked separately; the asymmetry is held against a recorded baseline in the erasure census, so it cannot grow silently.
+:::
 
-To satisfy an access request covering one of those categories today, serve it from the operator side through the admin dashboard.
+## Erase an account (Article 17)
 
-## Account deletion and erasure (Article 17)
-
-`POST /api/account/delete` lets a user request irreversible erasure of their account, satisfying the **right to erasure**. Deletion follows a **scheduled-erasure model with a seven-day grace period**; the immediate door below replaces the grace period with a link mailed to the account.
+`POST /api/account/delete` schedules the caller's erasure seven days out:
 
 ```text
 POST /api/account/delete
@@ -61,63 +66,99 @@ Content-Type: application/json
 { "confirm": true }
 ```
 
-1. **Schedule**: `{ "confirm": true }` marks the erasure seven days out, revokes all of the caller's sessions so they are logged out everywhere, writes a `account.deletion.scheduled` audit event, and returns `202 Accepted`. Nothing is deleted yet. The last admin who can still sign in is refused with `409`, and nothing is scheduled.
-2. **Cancel**: during the window the user signs back in and sends `{ "cancel": true }`, which clears the schedule and returns `200 OK`.
-3. **Purge**: automatically, after the window, a job that runs once an hour (at a minute fixed per instance, derived from the app name and printed when the server starts) **hard-deletes** the caller's identity, credentials, authored records and every other row the erasure census classifies as theirs; sheds their identifier from rows belonging to other people; then writes an `account.deletion.purged` audit event.
+1. **Schedule.** `{ "confirm": true }` signs the user out everywhere, records `account.deletion.scheduled` and returns `202 Accepted`. Nothing is deleted yet.
+2. **Cancel.** Within seven days, the user signs back in and sends `{ "cancel": true }`, which returns `200 OK`.
+3. **Purge.** After seven days an hourly job hard-deletes the account and everything that is the user's, removes their identifier from other people's rows, and records `account.deletion.purged`. The startup log prints the minute the job runs. Open pages on a changed table read it again and receive nothing naming the user or their rows.
 
-If the account due for erasure is the last one that can administer the app, the sweep leaves it in place and tries again every hour; it is erased by the first sweep after someone else holds the admin role. The pending erasure stays visible to its owner, who can still cancel it, and the audit trail records `account.deletion.deferred` once.
+A request with neither flag returns `400`. The last admin who can still sign in is refused with `409`.
 
-A bare `POST` with neither flag is rejected with `400`, so a request sent by mistake schedules nothing.
+:::details The last admin's erasure is deferred
 
-### Immediate deletion by mailed link
+If the account due for erasure is the only one left that can administer the app, the hourly job skips it and records `account.deletion.deferred` once. It is erased by the first run after someone else holds the admin role. Its owner can still cancel meanwhile.
 
-A user can also delete their account immediately (`auth.immediateAccountDeletion`, on by default when email is configured): `POST /api/auth/delete-user` mails a confirmation link; following it while signed in as that account erases the account with the same sweep as the scheduled purge, and signs the browser out. The link is valid for 24 hours and works once. With `auth.immediateAccountDeletion: false`, or on an instance that cannot send email, the endpoint answers `404` and the scheduled deletion above remains the way out.
+:::
 
-The last admin who can sign in is refused on both doors, with `409`. The trail records `account.deletion.requested` on the request and `account.deletion.purged` on the erasure.
+### Delete at once by mailed link
 
-> **Upgrade note.** Immediate deletion arrived after 0.29.1, and it is **on by default**: an app upgrading from 0.29.1 or earlier with email configured lets every signed-in user erase their own account without the seven-day window, by following a mailed link, the moment it restarts. That is what the right to erasure asks for; if your app must keep the seven-day window as the only way out (a legal hold, a review before erasure), set `auth.immediateAccountDeletion: false` before the new version starts. 0.29.1 does not know that key and refuses it, so add it after `sovrium update` and check it with `sovrium validate` before you restart. The confirmation link is mailed through the `accountDeletion` email template, whose meaning changed with it: read Email Templates before you upgrade if your app customises that template.
+With email configured, `POST /api/auth/delete-user` mails a confirmation link. Following it while signed in as that account erases the account at once and signs the browser out. The link works once, for 24 hours. The trail records `account.deletion.requested`, then `account.deletion.purged`.
 
-## What erasure actually removes
+To keep the seven-day window as the only way out, set `auth.immediateAccountDeletion: false`. With that setting, or without email, the endpoint returns `404`.
 
-The purge is not limited to the auth tables. It sweeps a **census** of every table that references a user, and each table carries one of three explicit verdicts. The census lives in `src/infrastructure/database/account-purge-coverage.ts` and is checked mechanically against the live database schema: adding a user-referencing table without classifying it fails the build, so the list below cannot quietly fall behind the code.
+:::details Upgrading from 0.29.1 or earlier
 
-**Deleted**: the rows are the user's own content and are physically removed. Identity and credentials, including sessions, linked accounts, verifications, second factors and API keys; the whole OAuth family, **access tokens included**; organization, team and invitation rows; authored table records; records the config deletes with their authored records (`onDelete: 'cascade'`); form submissions, with the analytics events that name them under `analytics.profile: full`; comments and read state; row-level grants held by the user; AI conversations, derived facts, tool calls and activity rows, an agent's recorded action done for the user included; favourites, recent items; the mailing-list suppressions of the user's address, so an erased person is no longer remembered as having left a list; third-party connection tokens; every file the user uploaded (through a bucket, a signed upload URL, a record attachment, a form she submitted while signed in, or the avatar), with its bytes, on every storage provider; the activity feed; the operator search-index projection; the webhook deliveries about the user or her records, owed or already sent, with their delivery-log entries.
+Immediate deletion is on by default as soon as the new version starts. To keep only the seven-day window, add `auth.immediateAccountDeletion: false` after `sovrium update` (0.29.1 refuses the key), check it with `sovrium validate`, then restart. The confirmation email uses the `accountDeletion` template: review it if you customised it.
 
-**Shed**: the row belongs to somebody else, so the identifier is removed and the row stands. Grants the user **issued** to other people; published short links they created; shared workspace connections; automation pauses and approval decisions, and the account that started a run; every field naming the user in a record somebody else wrote (a user field, a last-editor or deleted-by stamp), with the lookups and formulas reading it; the moderator stamp on other people's comments; the audit trail's actor reference and actor email address.
+:::
 
-**Scrubbed**: an automation run stays in the app's history, but what it read does not. Every run that read one of the user's records, a record naming the user, or a record removed with the user's own keeps its steps, statuses and timings, and loses its trigger data, every step's input, output, error and logs, and its own error; it is marked "values erased" with the date, and leaves the operator search. Each run records which records it read (through its trigger, record steps, agent tool calls and script calls), so this is exact, not a search for the user's id. Runs recorded before 0.30.0 kept no such record, so the upgrade scrubs them once, the same way. A run still waiting for an approval is scrubbed at the first start after it ends.
+## What erasure removes
 
-**Exempt**: no linkage to purge, or a deliberate retention, each with a stated reason. The canonical audit log, retained as the accountability record; content embeddings.
+Erasure covers every table that references a user, not only the sign-in tables. Each table gets one verdict, and the build fails if a new one is left unclassified.
 
-Over-deletion is a failure mode too. Deleting a grant because its _issuer_ closed their account would revoke a third party's live access; deleting a published short URL would break traffic other systems depend on. Those rows are shed, not destroyed.
+**Deleted**: the user's own data.
 
-**One category is deliberately kept: the audit trail.** The entries the user made stay, as acts carrying the actor's tier, with both their id and their email address removed. The `account.deletion.purged` event outlives the user it describes too, with the erased address preserved in its metadata, the only place the address survives. Destroying the audit trail to satisfy erasure would destroy the evidence that the erasure happened. Deleting the data and proving the data was deleted are two separate obligations.
+- Identity, sessions, credentials, second factors, API keys and OAuth tokens; organization, team and invitation rows.
+- Authored records, and the records the config cascades from them (`onDelete: 'cascade'`); form submissions, with their analytics events under `analytics.profile: full`.
+- Comments and read state; grants the user holds; favourites and recent items; the address's mailing-list suppressions; connection tokens.
+- AI conversations, facts, allowance spending, tool calls and activity.
+- Every file the user uploaded, on every storage provider.
+- The activity feed, the operator search index, and webhook deliveries about the user or their records.
 
-### Known residuals
+**Shed**: the row belongs to someone else, so only the user's identifier goes.
 
-Erasure is thorough inside the database transaction. These are the boundaries of that transaction:
+- Grants the user issued to others, short links they published, and shared connections.
+- Automation pauses, approval decisions and run starters.
+- User fields, last-editor and deleted-by stamps in other people's records, with the lookups and formulas that read them.
+- Moderator stamps on other people's comments, and the audit trail's actor id and email.
 
-- **Files that name no uploader.** Erasure finds a person's files by the uploader the storage catalog records. A file stored before uploaders were recorded, or through a road with no signed-in person behind it (an anonymous form, an automation, `sovrium seed`) names nobody. Those files survive erasure; find them by key in the operator console and delete them there. A form stores a file only under a field it declares that takes a file, so every file an anonymous form stored is listed, with its key, under that field of the submission that carried it.
-- **An object store that refuses the delete.** On the local filesystem and an object store the bytes are deleted after the database transaction commits, so a rolled-back erasure never destroys a file. A store that refuses that delete leaves an object nothing references any more; the server log names its key (`[account-purge] object <key> survived erasure`), and it is yours to remove.
-- **Webhook delivery payloads.** A delivery payload captures the record verbatim, and the delivery table is keyed to a webhook rather than to a person. There is no predicate on it that identifies the subject, so it is exempt; bound its lifetime with a delivery retention window if your threat model requires it.
-- **Content embeddings.** Embeddings index content, never a person. An embedding of a record the erased user authored outlives that record's deletion, because the purge does not know which record ids it removed. This affects every record delete, not only an erased user's, and is tracked on the record-delete path.
-- **Values from outside the app.** A webhook's request body, an anonymous form's answers, and text someone typed into a field (a name in a text field, an id pasted into a JSON value) name nobody the platform can match. Erasure does not reach them, in records or in the runs that captured them.
+**Scrubbed**: an automation run that read the user's records, or was handed a value by such a run, keeps its steps and timings but loses its trigger data, step inputs, outputs, errors and logs. It is marked "values erased" and leaves the operator search. A run still waiting for an approval is scrubbed at the first start after it ends.
+
+**Kept**: the audit trail. The user's entries stay, without their id or email, and `account.deletion.purged` keeps the erased address in its metadata as proof the erasure happened. Content embeddings are kept too.
+
+:::details What erasure cannot reach
+
+Act on these yourself when you answer an erasure request.
+
+- **Files that name no uploader.** A file stored by an anonymous form, an automation, `sovrium seed`, or before uploaders were recorded survives. Find it by key in the console and delete it. An anonymous form's files are listed under the submission's file field.
+- **Webhook delivery payloads** copy the record and name no person. Set a delivery retention window to bound them.
+- **Content embeddings** of a deleted record outlive it, for every record delete.
+- **Values from outside the app**: a webhook body, an anonymous form's answers, or a name typed into a text or JSON field. Erasure cannot match them, in records or in runs.
+- **Backups.** A restored backup brings back files whose delete was still owed. Delete them from the old store yourself, and treat the archive as holding them until it expires.
+- **Incomplete multipart uploads** in an object store. Add a bucket lifecycle rule that aborts them.
+- **An empty file left by a crash** on local disk, with no record. Delete one the console does not list.
+- **Files written by hand** into the storage directory or bucket under a name Sovrium uses can be deleted as an upload's bytes. Do not write there.
+
+:::
+
+:::details When a storage delete is still owed
+
+File bytes are deleted after the database commits. A delete the store refuses stays owed and is retried at every erasure sweep, hourly and at each start. The log counts owed deletes without naming files, and no route serves those files.
+
+- `sovrium storage owed` lists the deletes still owed on every store.
+- A delete is owed on the store that held the file, named in the log as `local:` with the folder's `.sovrium-store` id, or `s3:` with the endpoint host and bucket. Configure that store again and the deletes run.
+- For a store you retired, delete its objects yourself, then run `sovrium storage forget-owed <store>`. The store in use cannot be forgotten.
+- Files stored before stores were recorded are owed under `local:unknown-location` or `s3:unknown-location`. Those never run on their own: delete the objects yourself, then `forget-owed` the store.
+- After renaming an endpoint or copying a bucket, run `sovrium storage moved <old store>` once the files are all there.
+- One bucket reached by a virtual-hosted and a path-style address counts as two stores. Keep one spelling of the endpoint. Two stores on one host whose endpoints differ only by path count as one: do not move between them while deletes are owed.
+- An object-store upload that gave up after two minutes is owed a delete ten minutes later, in case the request still lands. A request held open longer can leave a file with no record.
+- Moving or remounting a local upload folder is not a change of store.
+
+:::
 
 ## Hard delete, not soft delete
 
-Erasure performs **physical row removal**, not the soft-delete tombstone used elsewhere in the platform. Every row classified as deleted above is gone from the database, and no code path restores it.
+Erasure physically removes rows, and nothing restores them. Ordinary deletes elsewhere are recoverable. The only other hard delete is `DELETE /api/tables/:tableId/records/:recordId?permanent=true`, reserved to admins on every table; a non-admin gets `404`.
 
-This is the deliberate exception to Sovrium's soft-delete-by-default posture: ordinary deletes are recoverable tombstones, whereas an erasure destroys the row outright. The other way to reach a hard delete is `DELETE /api/tables/:tableId/records/:recordId?permanent=true`, reserved for the admin role on **every** table. It is not something table permissions can grant, and it answers `404` rather than `403` for a non-admin caller.
+## Privacy by default
 
-What erasure does **not** claim is that every trace of the person is gone from every system you run. The audit trail is kept on purpose, third-party rows are shed rather than destroyed, and the residuals above sit outside the transaction. An operator answering an erasure request should read those three lists as the honest boundary of what the platform does for them, and cover the remainder themselves.
+The analytics tracker sets no cookie, stores nothing in the browser, and respects Do Not Track and Global Privacy Control. The default `analytics.profile: audience-only` records paths without query strings, the referring host, device, browser, system, language and a visitor id rotated daily.
 
-## Privacy by design
+`full` adds page titles, full referrers, UTM values, screen size and per-visitor ids. Whether you need visitor consent is yours to assess: see **Set up analytics and visitor consent**.
 
-Beyond the self-service rights, privacy is built into the platform defaults.
+A signed-in user carries two strictly necessary cookies, so neither needs consent. The session cookie is `HttpOnly` and lasts as long as the session (see **Sessions**).
 
-The analytics tracker sets no cookie and stores nothing in the browser, and Do Not Track and Global Privacy Control are respected. What it records depends on `analytics.profile`. Under `audience-only`, the default, it records page paths without their query string, the referring host, device, browser, operating system and language, and a server-computed visitor identifier rotated daily; short-link clicks, QR scans and form submissions share one identifier. Under `full` it also records page titles, full referrers, UTM values, screen size, and per-visitor identifiers on short-link clicks, QR scans and form submissions. Declaring an `analytics` consent purpose holds the tracker until a visitor accepts; the events the server records itself stay outside that hold. Whether your visitors must consent before it runs is yours to assess: see **Set up analytics and visitor consent**.
+The session mark, `sovrium-session-mark` (`__Host-sovrium-session-mark` over HTTPS), holds a one-way digest of the session so a cached page is never shown to the wrong session. It names nobody and is cleared with the session. A visitor who never signs in carries neither.
 
-An erasure request hard-deletes the row instead of flagging it. Soft-deleted rows, by contrast, stay recoverable and are not purged on a timer; when they go is your decision, not a platform default. All personal data stays on your server, and nothing is shipped to a third party.
+Soft-deleted rows are not purged on a timer; when they go is your decision. All personal data stays on your server.
 
 ## Related reading
 

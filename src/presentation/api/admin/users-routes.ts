@@ -58,7 +58,7 @@ const DIRECTORY_CSV_COLUMNS = ['id', 'email', 'name', 'role', 'banned'] as const
  */
 const csvRow = (user: {
   readonly id: string
-  readonly email: string
+  readonly email: string | null
   readonly name: string
   readonly role: string
   readonly banned: boolean

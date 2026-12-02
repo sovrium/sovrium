@@ -113,6 +113,13 @@ export const explainLaunchFailure = (
  * no STUN request, both outside the interception. Full Chrome reads the first
  * switch and the headless shell the second, so both are set (measured on each:
  * four candidates, two of them the host's public addresses, without; none with).
+ *
+ * `--use-mock-keychain` keeps Chrome off the macOS Keychain. From Chrome 159
+ * on, a page of the default profile whose requests are intercepted (`Fetch`
+ * on `*`) never has its first request paused while Chrome waits on the
+ * Keychain for its storage key: the navigation hangs until the deadline
+ * (measured on 156 and 159, with and without the switch). The profile is a
+ * throwaway one, so a mock key costs nothing; other systems ignore the switch.
  */
 const chromeArgv = (sandboxOff: boolean): string[] => [
   '--hide-scrollbars',
@@ -122,6 +129,7 @@ const chromeArgv = (sandboxOff: boolean): string[] => [
   '--disable-dev-shm-usage',
   '--disable-extensions',
   '--mute-audio',
+  '--use-mock-keychain',
   ...(sandboxOff ? ['--no-sandbox'] : []),
 ]
 

@@ -227,7 +227,7 @@ export interface AgentTurnBinding {
   readonly role: string
   /** Agent prompt + auto-generated table context, template-resolved. */
   readonly systemPrompt: string
-  /** Per-agent model override, when declared. */
+  /** The instance model (`AI_MODEL`), when set; else the provider default answers. */
   readonly model?: string
   /** Effective temperature — always defined, so it always reaches the wire. */
   readonly temperature: number
@@ -277,8 +277,8 @@ export const resolveAgentTurnBinding = (
   // SOME model on the wire. Through the port an absent model means "use the
   // provider's own default" (`llama3.1` on Ollama, the configured default on a
   // cloud provider) — strictly better than shipping a model name no real
-  // provider serves. The agent override still wins, then `AI_MODEL`
-  const model = agent.model ?? process.env.AI_MODEL
+  // provider serves. An agent declares no model: the operator's `AI_MODEL` decides.
+  const model = process.env.AI_MODEL
   const toolTables = resolveAgentToolTables(app, agent)
   return {
     name: agent.name,

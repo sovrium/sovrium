@@ -7,7 +7,11 @@
 
 import { dirname, join, relative } from 'node:path'
 import { Data, Effect } from 'effect'
-import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
+import {
+  BackupWorkspace,
+  type BackupArchiveEntry,
+  type BackupIoError,
+} from '@/application/ports/services/backup-workspace'
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -24,7 +28,6 @@ import {
   type BackupManifestStorage,
 } from './backup-manifest'
 import { collectConfigEntries, toEntryPath } from './config-tree-entries'
-import type { BackupIoError } from '@/application/ports/services/backup-workspace'
 
 /** Where the database lives, as the process environment resolved it. */
 export type BackupDatabaseSource =
@@ -88,31 +91,94 @@ const collectProjectEntries = (configPath: string) =>
 /** The one database entry, and the manifest path naming it. */
 interface DatabaseEntry {
   readonly path: BackupManifest['database']['path']
-  readonly bytes: Uint8Array
+  readonly content: BackupArchiveEntry
 }
 
-/** The database entry: an online SQLite copy, or a `pg_dump` plain-SQL dump. */
-const collectDatabaseEntry = (database: BackupDatabaseSource) =>
+/** The name of the PostgreSQL dump inside the backup's private scratch directory. */
+const DUMP_FILE_NAME = 'dump.sql'
+
+/** Refuse a SQLite database that is not there, before anything is read. */
+const refuseMissingSqlite = (database: BackupDatabaseSource) =>
+  Effect.gen(function* () {
+    if (database.dialect !== 'sqlite') return undefined
+    const workspace = yield* BackupWorkspace
+    if (yield* workspace.pathExists(database.path)) return undefined
+    return yield* refuse(
+      `There is no database at ${database.path}`,
+      "Start the app once with 'sovrium start' so it creates its database, or point SOVRIUM_DATA_DIR at the data directory to back up."
+    )
+  })
+
+/** An online SQLite copy, taken with SQLite's own `VACUUM INTO`. */
+const snapshotEntry = (databasePath: string) =>
   Effect.gen(function* () {
     const workspace = yield* BackupWorkspace
-    if (database.dialect === 'postgres') {
-      const dump: DatabaseEntry = {
-        path: POSTGRES_ENTRY,
-        bytes: yield* workspace.dumpPostgres(database.url),
-      }
-      return dump
-    }
-    if (!(yield* workspace.pathExists(database.path))) {
-      return yield* refuse(
-        `There is no database at ${database.path}`,
-        "Start the app once with 'sovrium start' so it creates its database, or point SOVRIUM_DATA_DIR at the data directory to back up."
-      )
-    }
     const copy: DatabaseEntry = {
       path: SQLITE_ENTRY,
-      bytes: yield* workspace.snapshotSqlite(database.path),
+      content: yield* workspace.snapshotSqlite(databasePath),
     }
     return copy
+  })
+
+/** A `pg_dump` plain-SQL dump written into `scratch`, archived from there, never held in memory. */
+const dumpEntry = (databaseUrl: string, scratch: string) =>
+  Effect.gen(function* () {
+    const workspace = yield* BackupWorkspace
+    const dumpPath = join(scratch, DUMP_FILE_NAME)
+    const size = yield* workspace.dumpPostgresToFile(databaseUrl, dumpPath)
+    const dump: DatabaseEntry = { path: POSTGRES_ENTRY, content: { path: dumpPath, size } }
+    return dump
+  })
+
+/**
+ * Run `use` with the database entry. A PostgreSQL dump goes into a private
+ * directory created beside the archive, on the archive's own disk rather than
+ * a temporary file system whose pages may count as the process's memory, and
+ * that directory is removed whatever `use` ends with.
+ */
+const withDatabaseEntry = <A, E, R>(
+  database: BackupDatabaseSource,
+  archivePath: string,
+  use: (entry: DatabaseEntry) => Effect.Effect<A, E, R>
+) =>
+  Effect.gen(function* () {
+    if (database.dialect === 'sqlite')
+      return yield* Effect.flatMap(snapshotEntry(database.path), use)
+    const workspace = yield* BackupWorkspace
+    return yield* Effect.acquireUseRelease(
+      workspace.createScratchDirectory(dirname(archivePath)),
+      (scratch) => Effect.flatMap(dumpEntry(database.url, scratch), use),
+      (scratch) =>
+        workspace.removePath(scratch).pipe(
+          Effect.tapCause((cause) =>
+            Effect.logWarning(
+              `backup: the temporary directory ${scratch} could not be removed`,
+              cause
+            )
+          ),
+          // Swallowed on purpose: the backup's outcome stands; the warning names the leftover.
+          Effect.ignore
+        )
+    )
+  })
+
+/** An entry's size and sha256, a file entry hashed from disk. */
+const describeEntry = (entry: { readonly path: string; readonly content: BackupArchiveEntry }) =>
+  Effect.gen(function* () {
+    const workspace = yield* BackupWorkspace
+    const { content } = entry
+    if (content instanceof Uint8Array) {
+      return {
+        path: entry.path,
+        size: content.byteLength,
+        sha256: yield* workspace.sha256(content),
+      }
+    }
+    return {
+      path: entry.path,
+      size: content.size,
+      sha256: yield* workspace.sha256File(content.path),
+    }
   })
 
 /** The key entry when the key is a file; nothing when the environment supplies it. */
@@ -172,6 +238,32 @@ const preflight = (database: BackupDatabaseSource) =>
     return undefined
   })
 
+/** What a backup's manifest records beyond the request itself. */
+interface ManifestParts {
+  readonly appName: string
+  readonly configRel: string
+  readonly databasePath: BackupManifest['database']['path']
+  readonly storage: BackupManifestStorage
+  readonly files: BackupManifest['files']
+}
+
+/** The manifest of a backup: what it holds, and every entry's size and sha256. */
+const buildManifest = (request: BackupRequest, parts: ManifestParts): BackupManifest => ({
+  format: BACKUP_FORMAT,
+  formatVersion: BACKUP_FORMAT_VERSION,
+  engineVersion: request.engineVersion,
+  createdAt: request.now.toISOString(),
+  app: { name: parts.appName, config: `${PROJECT_PREFIX}${toEntryPath(parts.configRel)}` },
+  database: { dialect: request.database.dialect, path: parts.databasePath },
+  encryptionKey:
+    request.encryptionKey.source === 'file'
+      ? { source: 'file', path: KEY_ENTRY }
+      : { source: 'environment', variable: KEY_ENVIRONMENT_VARIABLE, included: false },
+  storage: parts.storage,
+  excluded: [ENV_FILE_EXCLUSION],
+  files: parts.files,
+})
+
 /**
  * `sovrium backup`: one gzipped tar holding the database, the key, the config
  * tree and the local uploads, with a manifest of every entry's sha256.
@@ -186,42 +278,45 @@ export const createBackup = (
     yield* preflight(request.database)
     const workspace = yield* BackupWorkspace
     const config = yield* collectProjectEntries(request.configPath)
-    const database = yield* collectDatabaseEntry(request.database)
+    yield* refuseMissingSqlite(request.database)
     const keyEntries = yield* collectKeyEntries(request.encryptionKey)
-    const storage = yield* collectStorage(request.storage, request.database)
-    const entries = [database, ...keyEntries, ...config.entries, ...storage.entries]
-    const files = yield* Effect.forEach(entries, (entry) =>
-      Effect.map(workspace.sha256(entry.bytes), (sha256) => ({
-        path: entry.path,
-        size: entry.bytes.byteLength,
-        sha256,
-      }))
-    )
     const configRel = relative(dirname(request.configPath), request.configPath)
     const appName = config.name ?? configRel.replace(/\.[^.]+$/, '')
-    const manifest: BackupManifest = {
-      format: BACKUP_FORMAT,
-      formatVersion: BACKUP_FORMAT_VERSION,
-      engineVersion: request.engineVersion,
-      createdAt: request.now.toISOString(),
-      app: { name: appName, config: `${PROJECT_PREFIX}${toEntryPath(configRel)}` },
-      database: { dialect: request.database.dialect, path: database.path },
-      encryptionKey:
-        request.encryptionKey.source === 'file'
-          ? { source: 'file', path: KEY_ENTRY }
-          : { source: 'environment', variable: KEY_ENVIRONMENT_VARIABLE, included: false },
-      storage: storage.record,
-      excluded: [ENV_FILE_EXCLUSION],
-      files,
-    }
     const archivePath =
       request.outputPath ?? join(request.workingDirectory, defaultArchiveName(appName, request.now))
-    const archiveBytes = yield* workspace.writeArchive(
-      archivePath,
-      new Map([
-        [MANIFEST_ENTRY, new TextEncoder().encode(`${JSON.stringify(manifest, undefined, 2)}\n`)],
-        ...entries.map((entry): readonly [string, Uint8Array] => [entry.path, entry.bytes]),
-      ])
+    return yield* withDatabaseEntry(request.database, archivePath, (database) =>
+      Effect.gen(function* () {
+        const storage = yield* collectStorage(request.storage, request.database)
+        const entries = [
+          database,
+          ...[...keyEntries, ...config.entries, ...storage.entries].map((entry) => ({
+            path: entry.path,
+            content: entry.bytes,
+          })),
+        ]
+        const files = yield* Effect.forEach(entries, describeEntry)
+        const manifest = buildManifest(request, {
+          appName,
+          configRel,
+          databasePath: database.path,
+          storage: storage.record,
+          files,
+        })
+        const manifestBytes = new TextEncoder().encode(
+          `${JSON.stringify(manifest, undefined, 2)}\n`
+        )
+        const archiveBytes = yield* workspace.writeArchive(
+          archivePath,
+          new Map<string, BackupArchiveEntry>([
+            [MANIFEST_ENTRY, manifestBytes],
+            ...entries.map((entry): readonly [string, BackupArchiveEntry] => [
+              entry.path,
+              entry.content,
+            ]),
+          ])
+        )
+        const summary: BackupSummary = { archivePath, archiveBytes, manifest }
+        return summary
+      })
     )
-    return { archivePath, archiveBytes, manifest }
   }).pipe(Effect.withSpan('server.create-backup'))

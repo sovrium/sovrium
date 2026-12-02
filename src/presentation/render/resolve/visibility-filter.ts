@@ -35,7 +35,11 @@ import {
 } from '@/domain/models/app/pages/component-session-visibility-service'
 import { gateCommandRows } from '@/presentation/render/resolve/command-row-gate'
 import { isComponentReferenceNode } from '@/presentation/render/resolve/component-reference'
-import { pruneFooterSlot } from '@/presentation/render/resolve/mounted-write-gate'
+import {
+  rewriteComponentSlots,
+  rewriteTemplateLists,
+  type ComponentListEntry,
+} from '@/presentation/render/resolve/component-slot-walk'
 import { collectOverlayTargets, overlayIdOf } from '@/presentation/render/resolve/overlay-triggers'
 import { labelsFollowingChildren } from '@/presentation/render/resolve/record-visibility'
 import type { App } from '@/domain/models/app'
@@ -136,19 +140,31 @@ export function pruneNodes(nodes: readonly unknown[], rule: PruneRule): readonly
 }
 
 /**
- * Walk a SURVIVING node: reshape it, then prune its `children`, every
- * `responsive` breakpoint's `children` and a sidebar's `footer`. A component
- * REFERENCE (inlined before these passes, so one still here has no subtree) and
- * a string child are returned as-is. Every position is walked because every one
- * is RENDERED server-side: a gated node a walk skipped would ship to every
- * reader — the exact leak exclusion exists to stop.
+ * Walk a SURVIVING node: reshape it, then prune its `children`, every slot its
+ * type declares (a card's `footer`, an item's `header`, a sidebar's `header`,
+ * read from the slot table through `rewriteComponentSlots`, a one-component
+ * slot coming back `undefined` once dropped) and every `responsive`
+ * breakpoint's `children`, then its card templates and a specimen's component
+ * (`rewriteTemplateLists`: the island serialises them for every reader, so a
+ * gate there is judged here, `visibility.record` excepted, which no pass here
+ * reads). A component REFERENCE (inlined before these passes,
+ * so one still here has no subtree) and a string child are returned as-is.
+ * Every position is walked because every one is RENDERED server-side: a gated
+ * node a walk skipped would ship to every reader, the exact leak exclusion
+ * exists to stop.
  */
 function pruneNode(node: unknown, rule: PruneRule): unknown {
   if (typeof node !== 'object' || node === null) return node
   if (isComponentReferenceNode(node as Page['components'][number])) return node
   const reshaped = rule.reshape === undefined ? node : rule.reshape(node)
-  const walked = pruneResponsiveChildren(pruneChildren(reshaped, rule), rule)
-  return pruneFooterSlot(walked, (nodes) => pruneNodes(nodes, rule))
+  const pruneList = (entries: readonly ComponentListEntry[]): readonly ComponentListEntry[] => {
+    const kept = pruneNodes(entries, rule) as typeof entries
+    return isSameList(kept, entries) ? entries : kept
+  }
+  return rewriteTemplateLists(
+    rewriteComponentSlots(pruneChildren(reshaped, rule), pruneList),
+    pruneList
+  )
 }
 
 /**
@@ -172,23 +188,6 @@ function pruneChildren(node: object, rule: PruneRule): object {
     children: pruned,
     ...labelsFollowingChildren(node, children as readonly unknown[], rule.keep),
   }
-}
-
-/** Prune `responsive.<bp>.children` for every breakpoint that declares any. */
-function pruneResponsiveChildren(node: object, rule: PruneRule): object {
-  const { responsive } = node as { readonly responsive?: unknown }
-  if (typeof responsive !== 'object' || responsive === null) return node
-  const entries = Object.entries(responsive as Record<string, unknown>)
-  const pruned = entries.map(([breakpoint, variant]) => {
-    const { children } = (variant ?? {}) as { readonly children?: readonly unknown[] }
-    if (!Array.isArray(children) || children.length === 0) return [breakpoint, variant] as const
-    const kept = pruneNodes(children, rule)
-    return isSameList(kept, children)
-      ? ([breakpoint, variant] as const)
-      : ([breakpoint, { ...(variant as Record<string, unknown>), children: kept }] as const)
-  })
-  if (pruned.every(([, variant], i) => variant === entries[i]?.[1])) return node
-  return { ...(node as Record<string, unknown>), responsive: Object.fromEntries(pruned) }
 }
 
 /**

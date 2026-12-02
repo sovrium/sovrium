@@ -5,16 +5,19 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { useLiveRefresh } from '../hooks/use-realtime-subscription'
+import { systemReadDoor } from '../runtime/batched-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import {
   fetchSystemEnvelope,
+  seededSystemEnvelope,
   SystemEnvelopeReadError,
+  SYSTEM_ENVELOPE_READS,
   systemEnvelopeQueryKey,
   type SystemEnvelopeResult,
 } from '../runtime/system-envelope-query'
-import type { ChartFetchResult } from './use-chart-records'
 import type { TableRecord } from '../runtime/types'
+import type { ChartFetchResult } from './use-chart-records'
 import type { ChartSystemSource } from '@/domain/models/app/pages/components/component-types/data/chart'
 
 /**
@@ -43,14 +46,17 @@ import type { ChartSystemSource } from '@/domain/models/app/pages/components/com
  * same envelope; `rowsKey` is applied in `select`, so two charts reading
  * different arrays of one envelope share the request too. A refused read
  * (401/403/404) and any other failure surface as the error they always did.
- * A sibling's `onSuccess.refetch` naming this chart's host re-reads it; a
- * system binding has no table, so it never polls or subscribes.
+ * A write naming this chart's host re-reads it; a system binding has no
+ * table, so it never follows one.
  */
 export function useChartSystemRecords(system: ChartSystemSource | undefined) {
-  const query = useQuery({
+  const query = usePlannedQuery({
     queryKey: systemEnvelopeQueryKey(system),
+    meta: SYSTEM_ENVELOPE_READS,
     enabled: Boolean(system?.endpoint),
-    queryFn: () => fetchSystemEnvelope(system),
+    queryFn: () => fetchSystemEnvelope(system, systemReadDoor(system?.endpoint)),
+    // The page's data block answers the first read when the plan did.
+    ...seededSystemEnvelope(system),
     select: (result: SystemEnvelopeResult): ChartFetchResult => {
       if (result.kind === 'denied') throw chartReadError(result.status, result.body)
       const json = (result.envelope ?? {}) as Record<string, unknown>

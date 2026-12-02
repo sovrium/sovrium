@@ -1,0 +1,22 @@
+# Two interviews volunteers booked themselves through the booking form, the
+# same two the panel shows as Scheduled with Maya and Luca. Times are relative
+# to the day you seed.
+records:
+  - key: b01
+    fields:
+      full_name: Maya Lindgren
+      email: maya.lindgren@harbourline.example
+      starts_at: '{{today+2d 14:00}}'
+      ends_at: '{{today+2d 14:30}}'
+      seat: 1
+      status: confirmed
+      visitor_timezone: Europe/Stockholm
+  - key: b02
+    fields:
+      full_name: Luca Ferri
+      email: luca.ferri@oakpath.example
+      starts_at: '{{today+4d 16:00}}'
+      ends_at: '{{today+4d 16:30}}'
+      seat: 1
+      status: confirmed
+      visitor_timezone: Europe/Rome

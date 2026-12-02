@@ -1,0 +1,29 @@
+# Last summer's application, kept at its old address: links to it still
+# circulate on job boards and in messages. Since it closed on 30 September
+# 2026 it shows a short notice pointing to this season's openings, and
+# refuses any answer posted to it.
+id: 7
+name: summer-2026
+title: Apply for summer 2026
+description: Our application for the summer 2026 season.
+access:
+  require: all
+submitTo:
+  table: application_responses
+availability:
+  closesAt: '2026-09-30T23:59:59Z'
+  closedPage:
+    title: Applications for summer 2026 are closed
+    message: Our summer team is complete. This season's openings are on our careers page.
+    cta:
+      label: See this season's openings
+      href: /careers
+fields:
+  - kind: table-field
+    column: full_name
+    label: What is your full name?
+    required: true
+  - kind: table-field
+    column: email
+    label: What is your email address?
+    required: true

@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { looseIsoDateTime, uri } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { MUTATION_ID_PATTERN } from '../write-receipt'
 
 // ---------------------------------------------------------------------------
 // Realtime record payload
@@ -46,6 +47,10 @@ export const realtimeRecordPayloadSchema = Schema.Struct({
  *
  * The `subscriptionId` echoes the client-supplied handshake id so a single
  * transport connection can multiplex several table subscriptions.
+ *
+ * `mutationId` is set only on the frames sent to connections opened with the
+ * session that made the write, so the tab that wrote recognises its own echo
+ * and no one else can correlate a change with the person who made it.
  */
 export const realtimeChangeEventSchema = Schema.Struct({
   type: Schema.Literal('change').annotate({ description: 'Event type identifier' }),
@@ -70,6 +75,12 @@ export const realtimeChangeEventSchema = Schema.Struct({
     realtimeRecordPayloadSchema.annotate({
       description: 'Previous record payload (present for update events only)',
     })
+  ),
+  mutationId: optionalField(
+    Schema.String.annotate({
+      description:
+        'The mutation id of the write that caused this event, present only on connections opened with the writing session, so a page recognises its own change',
+    }).pipe(Schema.check(Schema.isPattern(MUTATION_ID_PATTERN)))
   ),
   timestamp: looseIsoDateTime({ description: 'ISO 8601 timestamp of the change' }),
 })
@@ -128,6 +139,12 @@ export const realtimeResyncEventSchema = Schema.Struct({
   reason: Schema.Literal('bulk-change').annotate({
     description: 'Why the subscriber should read the table again instead of applying row events',
   }),
+  mutationId: optionalField(
+    Schema.String.annotate({
+      description:
+        'The mutation id of the write that caused this event, present only on connections opened with the writing session, so a page recognises its own change',
+    }).pipe(Schema.check(Schema.isPattern(MUTATION_ID_PATTERN)))
+  ),
   timestamp: looseIsoDateTime({ description: 'ISO 8601 timestamp of the write' }),
 })
 

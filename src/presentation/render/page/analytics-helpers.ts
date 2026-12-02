@@ -13,8 +13,6 @@ import {
 } from '@/domain/kernel/matching/localized-path'
 import { fillRoutePattern } from '@/domain/kernel/matching/route-matcher'
 import { isPathExcludedFromAnalytics } from '@/domain/models/app/analytics/excluded-paths-service'
-import { resolvePrivacySignals } from '@/domain/models/app/analytics/privacy-signals-service'
-import { resolveSessionTimeout } from '@/domain/models/app/analytics/session-timeout-service'
 import { getSupportedLanguageCodes } from '@/domain/models/app/languages/language-detection'
 import type { DeclaredPagePath } from '@/domain/kernel/matching/localized-path'
 import type { App } from '@/domain/models/app'
@@ -24,20 +22,15 @@ import type { Languages } from '@/domain/models/app/languages'
 import type { AnalyticsBeaconSettings } from '@/presentation/render/page/analytics-beacon-script'
 
 /**
- * Everything the inlined tracker reads from the analytics config: the session
- * timeout and the privacy signals it honours, each at its documented default,
- * and the app's `consent` block, which can hold it back.
+ * Everything the inlined tracker reads from the app beyond its name: the
+ * app's `consent` block, which can hold it back. The privacy signals and the
+ * session window are the same on every app, so nothing else is read.
  */
 export function extractBeaconSettings(
-  analytics: BuiltInAnalytics | undefined,
   consent?: Consent,
   languages?: Languages
 ): AnalyticsBeaconSettings {
-  return {
-    sessionTimeoutMinutes: resolveSessionTimeout(analytics),
-    ...resolvePrivacySignals(analytics),
-    ...(consent === undefined ? {} : { consent: { declaration: consent, languages } }),
-  }
+  return consent === undefined ? {} : { consent: { declaration: consent, languages } }
 }
 
 /**

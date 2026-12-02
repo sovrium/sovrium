@@ -27,9 +27,9 @@ import { ATTACHMENT_REFERENCE_REFUSAL } from '@/application/use-cases/buckets/va
 import { fieldReadNoWider } from '@/domain/models/app/tables/field-read-audience-service'
 import { inputCarriesRunBytes, stepFileInputs, type StepFileInput } from '../step-file-inputs'
 import { GeneratedFileWriteError } from './output-error'
-import type { Raw } from './run'
 import type { RunWrittenFiles } from '../run-written-files'
 import type { AutomationContext } from '../shared'
+import type { Raw } from './run'
 import type { App } from '@/domain/models/app'
 
 /** The record and field `attachTo` writes. */

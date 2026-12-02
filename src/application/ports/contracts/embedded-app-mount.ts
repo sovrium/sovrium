@@ -49,17 +49,6 @@ export interface EmbeddedAppMount {
   readonly publicPaths: ReadonlySet<string>
 
   /**
-   * The subset of {@link publicPaths} that is public only while outgoing mail
-   * is configured.
-   *
-   * A recovery form that can never mail anything is worse than no form at all,
-   * so without mail these are absent rather than broken. "Is SMTP configured"
-   * is a deployment fact identical for every caller, so gating on it leaks
-   * nothing about any user and the anti-enumeration posture is untouched.
-   */
-  readonly mailGatedPublicPaths: ReadonlySet<string>
-
-  /**
    * Public paths an ALREADY-SIGNED-IN admin is bounced off, because there is
    * nothing there for them.
    *

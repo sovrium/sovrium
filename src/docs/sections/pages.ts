@@ -14,20 +14,19 @@ import { EntranceAnimationSchema } from '@/domain/models/app/pages/components/in
 import { HoverInteractionSchema } from '@/domain/models/app/pages/components/interactions/hover'
 import { InteractionsSchema } from '@/domain/models/app/pages/components/interactions/interactions'
 import { ScrollInteractionSchema } from '@/domain/models/app/pages/components/interactions/scroll'
-import { ContentDirSchema } from '@/domain/models/app/pages/content-dir'
 import { DataSourceSchema } from '@/domain/models/app/pages/data-source'
 import interactionsBody from '@/domain/models/app/pages/interactions.docs.md' with { type: 'file' }
 import interactivityScriptsBody from '@/domain/models/app/pages/interactivity-scripts.docs.md' with { type: 'file' }
 import { PageLayoutSchema } from '@/domain/models/app/pages/layout'
-import { MarkdownSchema } from '@/domain/models/app/pages/markdown'
 import { PageSchema } from '@/domain/models/app/pages/page'
-import pagesCollectionsBody from '@/domain/models/app/pages/pages-collections.docs.md' with { type: 'file' }
+import pageActionsBody from '@/domain/models/app/pages/page-actions.docs.md' with { type: 'file' }
 import pagesDataBindingBody from '@/domain/models/app/pages/pages-data-binding.docs.md' with { type: 'file' }
 import pagesLayoutsAccessBody from '@/domain/models/app/pages/pages-layouts-access.docs.md' with { type: 'file' }
 import pagesOverviewBody from '@/domain/models/app/pages/pages-overview.docs.md' with { type: 'file' }
 import pagesReferencesBody from '@/domain/models/app/pages/pages-references.docs.md' with { type: 'file' }
 import pagesRelativeDatesBody from '@/domain/models/app/pages/pages-relative-dates.docs.md' with { type: 'file' }
 import pagesRoutingBody from '@/domain/models/app/pages/pages-routing.docs.md' with { type: 'file' }
+import pagesSingleRecordBody from '@/domain/models/app/pages/pages-single-record.docs.md' with { type: 'file' }
 import { PageParamPropSchema } from '@/domain/models/app/pages/params'
 import { PageQueryPropSchema } from '@/domain/models/app/pages/query'
 import {
@@ -40,6 +39,7 @@ import { PageWindowSchema } from '@/domain/models/app/pages/window'
 import { SystemSourceSchema } from '@/domain/models/app/system-sources/system-source'
 import systemSourcesBody from '@/domain/models/app/system-sources/system-sources.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { contentArticles } from './pages-content'
 
 /**
  * Pages — the section manifest.
@@ -112,7 +112,7 @@ export const section = defineSection({
       slug: 'pages-data-binding',
       title: 'Data Binding',
       description:
-        'Bind a page or component to a table with `dataSource` — filters, sorts, modes, pagination, route binding, and the channel a publisher and a subscriber share.',
+        'Bind a page or component to a table with `dataSource`: filters, sorts, modes, pagination, route binding, and the channel a publisher and a subscriber share.',
       keywords: [
         'sovrium',
         'dataSource',
@@ -135,14 +135,27 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-001',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-002',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-003',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-004',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-005',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-006',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-008',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-ROUTE-PARAM-BEYOND-ROWS',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-TABLE-BOUND-LIST',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-TABLE-ROUTE-PARAM',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-VIEW-OR-TABLE',
+      ],
+    }),
+    defineArticle({
+      slug: 'pages-single-record',
+      title: 'Single Records, Search & Permissions',
+      description:
+        'Bind one record with `mode: single`, search as the visitor types with `mode: search`, show attachment files, and what each visitor sees.',
+      keywords: ['sovrium', 'single', 'record page', 'search', 'attachments', 'permissions'],
+      order: 3008.5,
+      sidebarLabel: 'Single Records & Search',
+      body: pagesSingleRecordBody,
+      documents: [],
+      stories: [
+        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-004',
+        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-005',
+        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-006',
       ],
     }),
     defineArticle({
@@ -225,51 +238,7 @@ export const section = defineSection({
       documents: [],
       stories: ['US-PAGES-DATA-COMPONENTS-DATA-BINDING-RELATIVE-DATE-FILTER'],
     }),
-    defineArticle({
-      slug: 'pages-collections',
-      title: 'Collection & Markdown Pages',
-      description:
-        'Generate one route per table record with `collection`, render a page body from markdown, and fan a whole directory of markdown files into a navigable section.',
-      keywords: [
-        'sovrium',
-        'collection pages',
-        'slugField',
-        'markdown',
-        'frontmatter',
-        'toc',
-        'contentDir',
-        'content directory',
-        'sidebar',
-        'RSS',
-      ],
-      order: 3012,
-      sidebarLabel: 'Collections & Markdown',
-      body: pagesCollectionsBody,
-      documents: [MarkdownSchema, ContentDirSchema],
-      stories: [
-        'US-PAGES-COLLECTION-PAGES',
-        'US-I18N-RECORD-CONTENT-012',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-001',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-002',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-003',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-004',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-005',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-006',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-007',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-008',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-009',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-010',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-011',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-012',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-013',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-014',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-015',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-016',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-017',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-018',
-        'US-PAGES-LAYOUT-MARKDOWN-PAGES-019',
-      ],
-    }),
+    ...contentArticles,
     defineArticle({
       slug: 'pages-layouts-access',
       title: 'Layouts, Sidebars & Access',
@@ -292,9 +261,10 @@ export const section = defineSection({
       order: 3016,
       sidebarLabel: 'Layouts & Access',
       body: pagesLayoutsAccessBody,
-      documents: [PageLayoutSchema, PageAccessExtendedSchema],
+      documents: [PageAccessExtendedSchema, PageLayoutSchema],
       stories: [
         'US-PAGES-ACCESS-COMPONENT-CAPABILITY-GATE',
+        'US-PAGES-ACCESS-COMPONENT-DATA-GATE',
         'US-PAGES-ACCESS-COMPONENT-DECLARES-GATE',
         'US-PAGES-ACCESS-COMPONENT-QUERY-GATE',
         'US-PAGES-ACCESS-COMPONENT-RUNTIME-GATE',
@@ -355,7 +325,7 @@ export const section = defineSection({
       slug: 'interactions',
       title: 'Interactions & Auto-Save',
       description:
-        'Declarative client-side behaviour — click, hover, scroll and entrance triggers, action response handlers, and inline-edit auto-save.',
+        'Declarative client-side behaviour: click, hover, scroll and entrance triggers, inline-edit auto-save, and reorderable lists.',
       keywords: [
         'sovrium',
         'interactions',
@@ -368,7 +338,6 @@ export const section = defineSection({
         'onError',
         'toast',
         'auto-save',
-        'refetch',
       ],
       order: 3634,
       sidebarLabel: 'Interactions & Auto-Save',
@@ -390,6 +359,19 @@ export const section = defineSection({
         'US-PAGES-INTERACTIVITY-INTERACTIONS-001',
         'US-PAGES-INTERACTIVITY-INTERACTIONS-002',
         'US-PAGES-INTERACTIVITY-INTERACTIONS-004',
+      ],
+    }),
+    defineArticle({
+      slug: 'page-actions',
+      title: 'Actions & Responses',
+      description:
+        'What a button or form does with `action`, what follows with `onSuccess` and `onError`, and how the page shows and refreshes the result.',
+      keywords: ['sovrium', 'action', 'onSuccess', 'onError', 'toast', 'refetch', 'reload', 'fill'],
+      order: 3635,
+      sidebarLabel: 'Actions & Responses',
+      body: pageActionsBody,
+      documents: [],
+      stories: [
         'US-PAGES-INTERACTIVITY-INTERACTIVE-PATTERNS-ACTION-EFFECTS',
         'US-PAGES-INTERACTIVITY-INTERACTIVE-PATTERNS-FILL',
       ],

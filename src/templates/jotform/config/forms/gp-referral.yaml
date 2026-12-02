@@ -1,0 +1,39 @@
+# The referral form for partner doctors, at /forms/gp-referral, behind one
+# password the clinic shares with the practices it works with
+# (BRIGHTWELL_GP_PASSWORD). A referral lands in the same review queue as a
+# patient's own intake, its referring practice in the Referral column.
+#
+# The password opens the form, not the intakes: a doctor sees nothing the
+# clinic holds. Changing the variable locks every doctor out until they type
+# the new one; unset, the form stays locked.
+id: 4
+name: gp-referral
+title: Refer a patient
+description: For partner doctors. The patient is contacted within one working day to book a first visit.
+access:
+  require: all
+  password: $env.BRIGHTWELL_GP_PASSWORD
+submitTo:
+  table: patient_intake_responses
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+  submitLabel: Send the referral
+fields:
+  - { kind: table-field, column: full_name, label: Patient's full name, required: true }
+  - { kind: table-field, column: date_of_birth, label: Patient's date of birth, required: true }
+  - { kind: table-field, column: email, label: Patient's email, required: true }
+  - { kind: table-field, column: phone, label: Patient's phone, required: true }
+  - { kind: table-field, column: reason, label: Reason for the referral, required: true }
+  - kind: table-field
+    column: referral
+    label: Your practice
+    helpText: The practice's name or code, so the clinic can write back to you.
+    required: true
+onSuccess:
+  type: successPage
+  title: Thank you, the referral is in
+  message: The clinic contacts the patient within one working day and writes back to your practice once the first visit is booked.
+  actions:
+    - { label: Refer another patient, action: navigate, url: /forms/gp-referral }

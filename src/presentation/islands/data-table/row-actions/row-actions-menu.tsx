@@ -11,11 +11,12 @@ import {
   computeMenuPopupClasses,
   computeMenuSeparatorClasses,
 } from '../../overlays/menu-default-classes'
+import { ScaledWord } from '../../runtime/scaled-word'
 import { useGridString } from '../island/grid-strings'
 import { RowActionMenuItem, RowMenuGate, type RowActionEntryProps } from './row-action-menu-item'
 import { rowOf } from './row-origin'
-import type { ActionClickHandler, ActionControlLabels } from './row-action-types'
 import type { TableRecord } from '../../runtime/types'
+import type { ActionClickHandler, ActionControlLabels } from './row-action-types'
 import type { ActionColumnItem } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
 /** One action the row shows, under the key its confirm gate is stored by. */
@@ -106,15 +107,20 @@ function RowActionsPopup({
 }
 
 /** The trigger's name: the column's header (else "Actions") for the row. */
-function useTriggerName(columnLabel: string | undefined, rowName: string | number): string {
+function useTriggerName(
+  columnLabel: string | undefined,
+  rowName: string | number
+): { readonly name: string; readonly word: string } {
   const defaultLabel = useGridString('datatable.rowActions.label', 'Actions')
   const positional = useGridString('datatable.rowActions.row', 'row {number}', {
     number: rowName,
   })
-  return useGridString('datatable.rowActions.open', '{label} for {row}', {
-    label: columnLabel === undefined || columnLabel.trim() === '' ? defaultLabel : columnLabel,
+  const word = columnLabel === undefined || columnLabel.trim() === '' ? defaultLabel : columnLabel
+  const name = useGridString('datatable.rowActions.open', '{label} for {row}', {
+    label: word,
     row: typeof rowName === 'number' ? positional : rowName,
   })
+  return { name, word }
 }
 
 /**
@@ -149,7 +155,7 @@ export function RowActionsMenu({
   readonly rowName: string | number
 }): ReactElement {
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const openLabel = useTriggerName(columnLabel, rowName)
+  const { name: openLabel, word } = useTriggerName(columnLabel, rowName)
   const origin = () => rowOf(triggerRef.current)
   // One key per row: the row id the action keys already start with.
   const focusKey = `${(shown[0]?.key ?? '').split('::')[0] ?? ''}::menu`
@@ -173,6 +179,7 @@ export function RowActionsMenu({
           className={TRIGGER}
         >
           {ELLIPSIS}
+          <ScaledWord word={word} />
         </Menu.Trigger>
         <RowActionsPopup entries={entries} />
       </Menu.Root>

@@ -13,7 +13,9 @@ import { DesignSchema } from '@/domain/models/app/design/design'
 import designComponentsBody from '@/domain/models/app/design/design-components.docs.md' with { type: 'file' }
 import designDensityBody from '@/domain/models/app/design/design-density.docs.md' with { type: 'file' }
 import designMdBody from '@/domain/models/app/design/design-md.docs.md' with { type: 'file' }
+import designPagesExportBody from '@/domain/models/app/design/design-pages-export.docs.md' with { type: 'file' }
 import designPagesImportBody from '@/domain/models/app/design/design-pages-import.docs.md' with { type: 'file' }
+import designTokensImportBody from '@/domain/models/app/design/design-tokens-import.docs.md' with { type: 'file' }
 import designTypeScaleBody from '@/domain/models/app/design/design-type-scale.docs.md' with { type: 'file' }
 import designBody from '@/domain/models/app/design/design.docs.md' with { type: 'file' }
 import { FontConfigItemSchema } from '@/domain/models/app/design/fonts'
@@ -172,6 +174,39 @@ export const section = defineSection({
       body: designDensityBody,
       documents: [DensitySchema, DensityStepSchema],
       stories: ['US-THEMING-ISLANDS-DATA-TABLE-PANELS', 'US-THEMING-ISLANDS-DATA-TABLE-SURFACE'],
+    }),
+    defineArticle({
+      slug: 'design-tokens-import',
+      title: 'Importing Design Tokens',
+      description:
+        'Bring tokens from Figma, Penpot, Tokens Studio, Claude Design, DTCG, CSS or a DESIGN.md back into the `design` key, and how the config is written.',
+      keywords: [
+        'sovrium',
+        'design-system import',
+        'design tokens',
+        'Figma Variables',
+        'Tokens Studio',
+        'Penpot',
+        'DTCG',
+        'Style Dictionary',
+      ],
+      order: 3602.5,
+      sidebarLabel: 'Importing Design Tokens',
+      body: designTokensImportBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'design-pages-export',
+      title: 'Exporting Pages to Design Tools',
+      description:
+        'Hand a designer your pages, drawn as the app draws them, for Claude Design, Figma or Penpot: the flags, the files, and what each tool receives.',
+      keywords: ['sovrium', 'design-system', 'pages', 'export', 'Figma', 'Penpot', 'Claude Design'],
+      order: 3602.8,
+      sidebarLabel: 'Exporting Pages',
+      body: designPagesExportBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'design-pages-import',

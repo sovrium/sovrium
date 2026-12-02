@@ -47,7 +47,10 @@ export const accountApiKeyRowSchema = Schema.Struct({
 export const accountMemberRowSchema = Schema.Struct({
   id: text('User id — the `target` of setRole'),
   name: text('Display name'),
-  email: text('Email address'),
+  email: Schema.NullOr(Schema.String).annotate({
+    description:
+      'Email address; null for an account that has none (a guest, or one made by a texted code)',
+  }),
   image: optionalText('Avatar URL'),
   role: text('The member’s role'),
   joinedAt: optionalText('ISO 8601 instant the account was created'),

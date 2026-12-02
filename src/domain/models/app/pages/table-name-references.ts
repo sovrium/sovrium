@@ -147,9 +147,11 @@ const bindingsOn = (
 ): readonly TableNameBinding[] => {
   const { type } = node
   if (typeof type === 'string' && REPORTED_BY_ANOTHER_RULE.has(type)) return []
-  // An `openImport` action carries no `type`; it is named by its `action`.
-  const isImport = node['action'] === 'openImport'
-  const surface = typeof type === 'string' ? type : isImport ? `${path} (openImport)` : path
+  // An `openImport` or page AI action carries no `type`; it is named by its `action`.
+  const opener = node['action']
+  const isImport =
+    opener === 'openImport' || opener === 'openAiSummary' || opener === 'openAiDrafts'
+  const surface = typeof type === 'string' ? type : isImport ? `${path} (${String(opener)})` : path
 
   const named = [
     ['dataSource.table', boundTableName(node['dataSource'])],

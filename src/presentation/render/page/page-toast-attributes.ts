@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { WRITE_UI_STRINGS } from '@/domain/models/app/languages/interpreter-ui-strings-write'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { resolveComponentStyle } from '@/presentation/design/resolve-component-classes'
 import type { ComponentStyle, Design } from '@/domain/models/app/design'
@@ -22,6 +23,20 @@ const ATTRIBUTE_SAFE_VARIANT = /^[a-z][a-z0-9-]*$/
  */
 export const resolveToastDismissName = (lang: string, languages: Languages | undefined): string =>
   resolveInterpreterString(TOAST_DISMISS_KEY, lang, languages)
+
+/**
+ * The words a page says about its own writes (`write.*`), in the page language,
+ * those that differ from the English the browser falls back on. Empty on an
+ * English page with no override, so its markup is unchanged.
+ */
+const writeWordsOf = (lang: string, languages: Languages | undefined): Record<string, string> => {
+  const differing = Object.keys(WRITE_UI_STRINGS)
+    .map((key) => [key, resolveInterpreterString(key, lang, languages)] as const)
+    .filter(([key, word]) => word !== WRITE_UI_STRINGS[key]?.['en'])
+  return differing.length === 0
+    ? {}
+    : { 'data-write-words': JSON.stringify(Object.fromEntries(differing)) }
+}
 
 /** The classes `design.components.toast` puts on one variant's toasts, root part folded. */
 const toastVariantClasses = (design: Design, style: ComponentStyle): Record<string, string> =>
@@ -46,6 +61,8 @@ const toastVariantClasses = (design: Design, style: ComponentStyle): Record<stri
  *  - `data-toast-dismiss-label`: the close button's name, written only when it
  *    differs from the English default the renderers already fall back on, so an
  *    English page with no override is unchanged.
+ *  - `data-write-words`: the words a page says about its own writes, as JSON,
+ *    only those that differ from English (`islands/runtime/apply-write.ts`).
  *  - `data-toast-class`: `design.components.toast` for every toast, its root
  *    part and its states folded; `data-toast-class-<variant>` the same for one
  *    variant's toasts, with that variant's classes added. A renderer uses the
@@ -57,10 +74,12 @@ export function pageToastAttributes(
   languages: Languages | undefined
 ): Readonly<Record<string, string>> {
   const dismiss = resolveToastDismissName(lang, languages)
-  const label: Record<string, string> =
-    dismiss === resolveToastDismissName('en', undefined)
+  const label: Record<string, string> = {
+    ...(dismiss === resolveToastDismissName('en', undefined)
       ? {}
-      : { 'data-toast-dismiss-label': dismiss }
+      : { 'data-toast-dismiss-label': dismiss }),
+    ...writeWordsOf(lang, languages),
+  }
   const style = (design?.components as Readonly<Record<string, ComponentStyle>> | undefined)?.[
     'toast'
   ]

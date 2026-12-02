@@ -73,6 +73,7 @@ axes:
       containers: Helper services (a fake AI server) the tests boot; harness only.
       fixtures: Shared test data and app configs used by every domain.
       helpers: Shared test helpers used by every domain.
+      perf: Measurement specs of the performance check (bun run perf:check); harness only.
 
   # The kind of bug. On Bugs, exactly one.
   bug:

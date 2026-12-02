@@ -36,7 +36,9 @@ const turnResponses = {
   400: errorResponse('Invalid request body'),
   401: errorResponse('Not authenticated'),
   404: errorResponse('Conversation or message not found'),
-  429: errorResponse('Chat rate limit exceeded'),
+  429: errorResponse(
+    'Chat rate limit exceeded, or the member has spent her allowance with the agent for the period (code MEMBER_AI_LIMIT, with resetsAt)'
+  ),
   502: errorResponse('AI provider error'),
   500: errorResponse('Failed to save the conversation'),
 }

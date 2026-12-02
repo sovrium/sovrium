@@ -28,7 +28,7 @@
  *    nothing. The browser is closed either way, unless it is held.
  */
 
-import { Effect, Exit, Option, Ref } from 'effect'
+import { Effect, Option, Ref } from 'effect'
 import { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
 import { BrowserDriver, type BrowserSession } from '@/application/ports/services/browser-driver'
 import { logError } from '@/infrastructure/logging/logger'
@@ -45,6 +45,7 @@ import {
   readIdempotencyKey,
   resumedFrom,
   shotStore,
+  withMaskedAddresses,
   writeIdempotencyKey,
   type BrowserRunOptions,
 } from './run-support'
@@ -328,7 +329,7 @@ const runInSession = (input: {
       seenOwnApp,
       beforeSubmit: beforeSubmitOf(submitting, automation, stateKey),
       ...(resumed === undefined ? {} : { confirmedIndex: resumed.index }),
-      healPolicy: healPolicyOf(input.action, input.app),
+      healPolicy: healPolicyOf(input.action),
     }
     const runMs = options.runMs ?? driver.limits.runTimeoutMs
     const result = yield* playWithin(scope, start, runMs, submitting)
@@ -366,8 +367,9 @@ export const handleBrowserRun = decodedHandler(
         automation,
         runContext,
         stateKey,
-      }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : opened.session.close)))
+      }).pipe(Effect.onError(() => opened.session.close))
     }).pipe(
+      Effect.map((outcome) => withMaskedAddresses(outcome, app, runContext)),
       Effect.catchTag('AutomationStateDatabaseError', (error) =>
         Effect.succeed(failed(`the idempotency key could not be read: ${String(error.cause)}`))
       ),

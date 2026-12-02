@@ -1,0 +1,22 @@
+# The Calais depot's system, on the depot's own network: its API answers where a
+# parcel is, given its tracking number. Declared once, with the key the depot
+# gave you (DEPOT_API_KEY, sent in the `x-api-key` header) and the one
+# operation the workflows call; chase-parcel calls it by name. Both values
+# are placeholders: set DEPOT_API_URL to your depot system's API root, and
+# list its host and port in SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS when it sits
+# on a private address (see the scaffold's notes).
+name: depot-api
+label: Calais depot system
+description: The Calais depot's own system, which says where a parcel is. chase-parcel asks it for a parcel held at Calais.
+type: apiKey
+baseUrl: $env.DEPOT_API_URL
+props:
+  key: $env.DEPOT_API_KEY
+  header: x-api-key
+operations:
+  - name: get-parcel
+    method: GET
+    path: /parcels/{tracking}
+    summary: Where a parcel is, by its tracking number
+    params:
+      tracking: { in: path, type: string, required: true }

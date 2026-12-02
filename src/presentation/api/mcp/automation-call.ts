@@ -33,6 +33,7 @@
 
 import { Effect } from 'effect'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
+import { writeOnlyValuesOfRun } from '@/application/use-cases/automations/run/write-only-values'
 import { runErrorAsSeenBy } from '@/application/use-cases/automations/run-admin-only-output'
 import {
   type RunAutomationError,
@@ -42,12 +43,18 @@ import { runManualAutomation } from '@/application/use-cases/automations/run-man
 import { lastOutputAsSeenBy } from '@/application/use-cases/automations/run-person-address-mask'
 import { isAiAccessEnabled } from '@/domain/models/app/auth/ai-access'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { instanceStepReachedBy } from '@/domain/models/app/automations/ai-instance-reach-service'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import { mayStartAutomationByName } from '@/domain/models/app/automations/manual-trigger-role-service'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
+import {
+  runWithinAnswerBudget,
+  type AcceptedRun,
+} from '@/presentation/api/runtime/run-within-answer-budget'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type { McpCaller } from './auth'
+import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
 import type { Automation } from '@/domain/models/app/automations'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
@@ -82,6 +89,10 @@ export const resolveAutomationTool = (app: App, toolName: string): Automation | 
   if (automation === undefined) return undefined
   if (!isAiAccessEnabled(automation.aiAccess)) return undefined
   if (!hasTriggerOfType(automation, 'manual')) return undefined
+  // No AI road reaches an instance step: such an automation is not a tool, whatever the decode let through.
+  if (instanceStepReachedBy(app, { kind: 'automation', name: automationName }) !== undefined) {
+    return undefined
+  }
   return automation
 }
 
@@ -205,6 +216,26 @@ const buildAutomationResultBody = (
 }
 
 /**
+ * A run that outlasts the request: its id and status, and where to read it
+ * once it ends, the admin read tool or the REST address.
+ */
+const acceptedRunBody = (app: App, accepted: AcceptedRun) => ({
+  runId: accepted.runId,
+  status: accepted.status,
+  message: `The run goes on in the background. Read it with ${app.name}_admin_automation_run_read or at GET /api/automations/runs/${accepted.runId}.`,
+})
+
+/**
+ * The services a tool call runs on: the request's domain services, and what a
+ * run an automation tool starts inherits from the run that asked, for a
+ * request the app sent to itself.
+ */
+export interface McpCallServices {
+  readonly domainContext: DomainContext
+  readonly selfCall?: SelfCallInheritance | undefined
+}
+
+/**
  * Bundle the dispatcher inputs into a single record so the public entry
  * point stays under the project-wide `max-params` limit (4). Same pattern
  * as `ExecuteToolInput` in the table-record dispatcher.
@@ -215,6 +246,13 @@ export interface HandleAutomationCallInput {
   readonly caller: McpCaller
   readonly automation: Automation
   readonly envelope: CallEnvelope
+  /**
+   * A call a run of the app made to its own MCP address, in process: the run
+   * it starts records the asking run as its relay, is indexed against what that
+   * run had read, hands it the refs of its answer and shares its chain's
+   * write-only ledger, as the trigger route's run does.
+   */
+  readonly selfCall?: SelfCallInheritance | undefined
 }
 
 /**
@@ -231,20 +269,41 @@ export const handleAutomationCall = async (
   input: HandleAutomationCallInput
 ): Promise<McpToolResult> => {
   const { app, caller, automation, envelope } = input
-  const program = runManualAutomation({
-    name: automation.name,
-    app,
-    userRole: callerRoleForManualTrigger(caller),
-    triggerData: { body: envelope.args },
-    byName: true,
-    ...(caller.userId !== undefined ? { userId: caller.userId } : {}),
-  })
+  // A run still queued or running when the request's budget runs out is
+  // answered with its id, and goes on in the background.
+  const program = runWithinAnswerBudget((progress) =>
+    Effect.result(
+      runManualAutomation({
+        name: automation.name,
+        app,
+        userRole: callerRoleForManualTrigger(caller),
+        triggerData: { body: envelope.args },
+        byName: true,
+        overMcp: true,
+        ...(caller.userId !== undefined ? { userId: caller.userId } : {}),
+        onPersisted: progress.persisted,
+        onAdmitted: progress.admitted,
+        ...(input.selfCall === undefined ? {} : { selfCall: input.selfCall }),
+      }).pipe(
+        // The asking chain's ledger notes every write-only value the run read, revealed ones included.
+        Effect.tap((result) =>
+          Effect.sync(() =>
+            input.selfCall?.writeOnly?.called.record(
+              writeOnlyValuesOfRun(app, automation.name, result.actions)
+            )
+          )
+        )
+      )
+    )
+  )
 
   // The services come from the set the server resolved at boot. An MCP tool
   // call has no Hono context to read them off — the SDK owns the request — so
   // the dispatcher carries the resolved context from the mount instead.
-  const outcome = await runOnDomain(input.domainContext, Effect.result(program))
+  const run = await runOnDomain(input.domainContext, program)
+  if (run._tag === 'Accepted') return toolSuccess(acceptedRunBody(app, run.accepted))
 
+  const { outcome } = run
   if (outcome._tag === 'Failure') {
     return automationErrorToJsonRpc(outcome.failure)
   }

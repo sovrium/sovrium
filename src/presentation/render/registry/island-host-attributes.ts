@@ -16,6 +16,8 @@
  * the host forwards.
  */
 
+import { menuHasReadGatedRow } from '@/domain/models/app/pages/read-state-gate-validation'
+
 /** The `data-component-type` the renderer stamped on the element props, if any. */
 export const hostComponentType = (elementProps: Record<string, unknown>): string | undefined => {
   const type = elementProps['data-component-type']
@@ -53,4 +55,26 @@ export const namedHost = (
   ...describing,
   'data-component': name,
   'data-component-type': name,
+})
+
+/**
+ * The attributes of a `dropdown-menu`'s host: the island it mounts (none when
+ * the menu is drawn open, a specimen), its props, its test id, and a mark when
+ * one of its top-level rows carries a read gate (`hiddenWhenRead`,
+ * `disabledWhenRead`); startup refuses one on a sub-menu row.
+ * The mark is what makes the page load the gates' runtime, which data islands
+ * fetch only on a page holding a gated control: a menu's rows are not in the
+ * document until it opens.
+ */
+export const dropdownMenuHost = (
+  elementProps: Record<string, unknown>,
+  props: { readonly menuItems?: unknown },
+  depicted: boolean
+): Readonly<Record<string, string | undefined>> => ({
+  'data-island': depicted ? undefined : 'dropdown-menu',
+  'data-component-type': hostComponentType(elementProps),
+  'data-island-props': depicted ? undefined : JSON.stringify(props),
+  'data-specimen-open': depicted ? 'true' : undefined,
+  'data-testid': elementProps['data-testid'] as string | undefined,
+  'data-read-disabled-when': menuHasReadGatedRow(props.menuItems) ? '' : undefined,
 })

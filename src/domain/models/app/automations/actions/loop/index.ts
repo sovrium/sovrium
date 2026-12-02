@@ -8,3 +8,4 @@
 export * from './loop-action'
 
 export * from './each'
+export * from './repeat'

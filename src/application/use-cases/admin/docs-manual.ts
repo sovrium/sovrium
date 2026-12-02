@@ -32,34 +32,15 @@
  */
 
 import { astOf } from '@/domain/models/app/design/type-introspection'
+import { detailsBlockRefusal } from './docs-details-blocks'
 import { directiveIdentifiers, renderArticle } from './docs-markdown'
+import { refused } from './docs-rendering'
 import type { BehaviourStory, DirectiveRegistry } from './docs-markdown'
 import type { DocsDirectiveError, Rendering } from './docs-rendering'
+import type { ManualArticle, ManualSection } from '@/application/ports/services/embedded-manual'
 import type { SchemaNode } from '@/domain/models/app/design/type-introspection'
 
-/** One article, as a section manifest declares it. */
-export interface ManualArticle {
-  readonly slug: string
-  readonly title: string
-  readonly description: string
-  readonly keywords: readonly string[]
-  readonly order: number
-  readonly sidebarLabel: string
-  /** Repo-relative path to the fragment, as the embedded payload keys it. */
-  readonly body: string
-  /** The schemas this article's directives name, in directive order. */
-  readonly documents: readonly unknown[]
-  readonly stories: readonly string[]
-}
-
-/** One section of the manual. */
-export interface ManualSection {
-  readonly slug: string
-  readonly title: string
-  readonly order: number
-  readonly tab: string
-  readonly articles: readonly ManualArticle[]
-}
+export type { ManualArticle, ManualSection } from '@/application/ports/services/embedded-manual'
 
 /** An article together with the section a reader reaches it through. */
 export interface LocatedArticle {
@@ -195,14 +176,18 @@ export const embeddedDocKey = (body: string): string => {
  * Render one article: its prose, its expanded tables, its Behaviour block.
  *
  * Fails with UnknownDocsDirectiveError / EmptyDocsDirectiveError when the
- * fragment and its manifest have come apart.
+ * fragment and its manifest have come apart, and with MalformedDocsDetailsError
+ * when a `:::details` block is unclosed or holds another block. The block's
+ * lines themselves are printed as written.
  */
 export const renderManualArticle = (input: {
   readonly article: ManualArticle
   readonly body: string
   readonly behaviour: readonly BehaviourStory[]
-}): Rendering<string, DocsDirectiveError> =>
-  renderArticle({
+}): Rendering<string, DocsDirectiveError> => {
+  const malformed = detailsBlockRefusal(input.body, embeddedDocKey(input.article.body))
+  if (malformed !== undefined) return refused(malformed)
+  return renderArticle({
     title: input.article.title,
     description: input.article.description,
     body: withoutLeadingHeading(input.body),
@@ -212,6 +197,7 @@ export const renderManualArticle = (input: {
     registry: directiveRegistryFor(input.article, input.body),
     behaviour: input.behaviour,
   })
+}
 
 // =============================================================================
 // Indexes

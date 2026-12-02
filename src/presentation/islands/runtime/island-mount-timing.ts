@@ -188,19 +188,26 @@ const onUse = (event: Event): void => {
   wake(host)
 }
 
-/** Listen for use and for a print on the page, and build the observer, once. */
+/**
+ * Listen for use and for a print on the page, and build the observer, once.
+ * The near margin is set twice: `rootMargin` widens the viewport, and
+ * `scrollMargin` widens every panel that scrolls on its own between a host and
+ * the viewport, which would otherwise clip a host just under its edge. A
+ * browser without `scrollMargin` mounts such a host as it comes into view.
+ */
 function ensureWatching(): IntersectionObserver {
   if (observer) return observer
   ;['pointerover', 'focusin', 'pointerdown', 'keydown', 'input'].forEach((type) =>
     document.addEventListener(type, onUse, true)
   )
   window.addEventListener('beforeprint', wakeAll)
+  const near = `${NEAR_PX}px 0px`
   observer = new IntersectionObserver(
     (entries) =>
       entries.forEach((entry) => {
         if (entry.isIntersecting) wake(entry.target as HTMLElement)
       }),
-    { rootMargin: `${NEAR_PX}px 0px` }
+    { rootMargin: near, scrollMargin: near }
   )
   return observer
 }

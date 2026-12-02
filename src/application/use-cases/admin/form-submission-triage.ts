@@ -31,13 +31,23 @@ import {
   AdminFormsRepository,
   type AdminSubmissionTriageRow,
 } from '@/application/ports/repositories/forms/admin-forms-repository'
+import { htmlToTextLines } from '@/domain/kernel/sanitize/html-sanitization'
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import { submissionAutomationNames } from '@/domain/models/app/automations/trigger-entries-service'
+import {
+  dateTimeQuestionsOf,
+  durationText,
+  rangeText,
+} from '@/domain/models/app/forms/form-date-time-answer-service'
+import { richTextQuestionsOf } from '@/domain/models/app/forms/form-rich-text-answer-service'
 import {
   answersPreviewOf,
   type AnswerWords,
 } from '@/domain/models/app/forms/form-submission-answers-service'
-import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import {
+  resolveInterpreterString,
+  resolveTranslationPattern,
+} from '@/domain/models/app/languages/translation-resolver'
 import type { FormSubmissionDetailItem } from './form-submissions-overview'
 import type { App } from '@/domain/models/app'
 
@@ -64,11 +74,33 @@ const formOf = (app: App, formName: string) => app.forms?.find((form) => form.na
  * The words a form's answers are read with: its labels in the app's default
  * language, and a readable name for a field that declares no label.
  */
-export const answerWordsOf = (app: App): AnswerWords => {
+export const answerWordsOf = (app: App, form?: NonNullable<App['forms']>[number]): AnswerWords => {
   const lang = app.languages?.default ?? 'en'
   return {
     translate: (text) => resolveTranslationPattern(text, lang, app.languages),
     readableName,
+    ...(form === undefined ? {} : { reading: dateTimeReading(app, form, lang) }),
+  }
+}
+
+/** A form's durations and date ranges read in words, in the app's default language, and its rich text as text. */
+const dateTimeReading = (
+  app: App,
+  form: NonNullable<App['forms']>[number],
+  lang: string
+): NonNullable<AnswerWords['reading']> => {
+  const columns = app.tables?.find((table) => table.name === form.submitTo.table)?.fields
+  const kinds = new Map(
+    dateTimeQuestionsOf(form.fields, columns).map((question) => [question.name, question.kind])
+  )
+  const word = (key: string): string => resolveInterpreterString(key, lang, app.languages)
+  // A rich-text answer reads as its text, a line per paragraph, never its markup.
+  const richText = new Set(richTextQuestionsOf(form.fields, columns ?? []).map((q) => q.name))
+  return (name, value) => {
+    if (richText.has(name) && typeof value === 'string') return htmlToTextLines(value).join('\n')
+    const kind = kinds.get(name)
+    if (kind === 'duration') return durationText(value, word('form.durationValue'))
+    return kind === 'range' ? rangeText(value, word('form.rangeValue')) : undefined
   }
 }
 
@@ -120,7 +152,7 @@ type PreviewOf = (item: FormSubmissionDetailItem) => string | undefined
 const previewReaderOf = (app: App, formName: string): PreviewOf => {
   const form = formOf(app, formName)
   if (form === undefined) return () => undefined
-  const words = answerWordsOf(app)
+  const words = answerWordsOf(app, form)
   return (item) => answersPreviewOf(form, item.body, words)
 }
 

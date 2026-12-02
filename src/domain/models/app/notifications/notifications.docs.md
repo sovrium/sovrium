@@ -2,7 +2,7 @@
 
 > Declare the kinds of notification your app sends; each person lists hers, marks them read and chooses, per kind, whether they reach her in the app, by email or in a digest.
 
-The engine keeps notifications for you: each one belongs to its recipient, and nobody else can list it, open it or mark it read. Your app declares no table and writes no access rule for them.
+Declare the kinds of notification your app sends. Each person gets her own list, marks them read, and picks per kind how they reach her. You declare no table or access rule.
 
 ```yaml
 notifications:
@@ -21,11 +21,23 @@ notifications:
 
 ## Kinds and channels
 
-A kind names what happened. Its `channels` are where a notification of that kind goes until the recipient changes them: `inApp` (listed in her notifications, on unless turned off), `email` (sent to her account address through the app's email transport) and `digest` (kept for a later periodic summary that this version does not yet send: a notification kept only for the digest is neither listed nor emailed, and is removed `retention.days` after it was created). A `notification` step names one of the declared kinds; a kind the configuration does not declare is refused when it is loaded.
+A `notification` step names one of these kinds. Its `channels` are the defaults until the recipient changes them:
+
+- `inApp`: listed in her notifications (on unless turned off);
+- `email`: sent to her account address through the app's email transport;
+- `digest`: kept for a periodic summary.
+
+:::details What happens to a digest-only notification
+
+This version does not send the digest yet. A notification kept only for the digest is neither listed nor emailed, and is deleted `retention.days` after it was created.
+
+A `notification` step naming a kind the config does not declare is refused when the config loads.
+
+:::
 
 ## Reading and marking
 
-Every route requires a session and answers for the caller alone. Another person's notification answers `404`, exactly as an id that does not exist.
+Every route needs a session and answers for the caller alone. Another person's notification answers `404`.
 
 | Route                                | Does                                                                     |
 | ------------------------------------ | ------------------------------------------------------------------------ |
@@ -35,14 +47,116 @@ Every route requires a session and answers for the caller alone. Another person'
 | `GET /api/notifications/preferences` | Her channels for each declared kind, the kind's defaults where unchanged |
 | `PUT /api/notifications/preferences` | Changes the channels it names, per kind                                  |
 
-Listing marks nothing read: only the notification she opens is marked, and marking all read is an explicit action.
+Listing marks nothing read. A notification stores which record it is about, not a copy of it, so opening the record applies her current permissions.
 
-A notification stores the table and id of the record it is about, never a copy of its fields. Opening that record reads it under her permissions at that moment, so a record she may no longer read answers `404`.
+## A reminder a person sets for herself
 
-## Retention
+A reminder is a row in a table you declare, delivered by one `cron` automation:
 
-Once a day, notifications read more than `retention.days` days ago (90 by default) are deleted for good. An unread notification listed in the app is never deleted by this rule. A notification kept only for the digest is never listed, so never read: it is deleted `retention.days` days after it was created.
+```yaml
+name: atelier
+auth:
+  strategies:
+    - type: emailAndPassword
+tables:
+  - id: 1
+    name: tasks
+    fields:
+      - { id: 1, name: title, type: single-line-text, required: true }
+    permissions: { read: authenticated, create: authenticated }
+  - id: 2
+    name: reminders
+    fields:
+      - {
+          id: 1,
+          name: task,
+          type: relationship,
+          relatedTable: tasks,
+          relationType: many-to-one,
+          displayField: title,
+        }
+      - { id: 2, name: remind_at, type: datetime, required: true }
+      - { id: 3, name: note, type: single-line-text, required: true }
+      - { id: 4, name: sent_at, type: datetime }
+      - { id: 5, name: person, type: created-by } # stamped on create, never sent
+    permissions:
+      read: authenticated
+      create: authenticated
+      update: authenticated
+      delete: authenticated
+    rowLevelPermissions:
+      read: { when: { field: person, operator: eq, value: $currentUser.id } }
+      write: { when: { field: person, operator: eq, value: $currentUser.id } }
+      delete: { when: { field: person, operator: eq, value: $currentUser.id } }
+notifications:
+  kinds:
+    - name: reminder
+      label: Reminders
+      channels: { inApp: true, email: true }
+forms:
+  - id: 1
+    name: new-reminder
+    title: Remind me
+    submitTo: { table: reminders }
+    access: { require: authenticated }
+    fields:
+      - { kind: table-field, column: task }
+      - { kind: table-field, column: remind_at, label: Remind me at }
+      - { kind: table-field, column: note, label: Note }
+pages:
+  - name: task
+    path: /tasks/:id
+    access: authenticated
+    dataSource: { table: tasks, mode: single, param: id }
+    components:
+      - { type: text, element: h1, content: $record.title }
+      - type: form
+        formRef: new-reminder
+        inlinePrefill: { prefill: { task: $parent.id }, lockPrefill: true }
+automations:
+  - name: send-due-reminders
+    trigger: { type: cron, expression: every 5 minutes }
+    actions:
+      - name: due
+        type: record
+        operator: list
+        props:
+          table: reminders
+          filter:
+            logic: and
+            conditions:
+              - { field: remind_at, operator: lessThanOrEqual, value: '{{now}}' }
+              - { field: sent_at, operator: isEmpty }
+          sort: [{ field: remind_at }]
+          limit: 500
+      - name: deliverEach
+        type: loop
+        operator: each
+        props:
+          items: '{{due.records}}'
+          continueOnItemError: true
+          actions:
+            - name: notifyPerson
+              type: notification
+              operator: create
+              props:
+                kind: reminder
+                recipients: '{{loop.item.person}}'
+                source: { table: tasks, recordId: '{{loop.item.task}}' }
+                title: 'Reminder: {{loop.item.note}}'
+            - name: markSent
+              type: record
+              operator: update
+              props: { table: reminders, id: '{{loop.item.id}}', data: { sent_at: '{{now}}' } }
+```
 
-## Personal data
+- `person` is stamped with the signed-in person on create, and the row rules keep each reminder to her. Anyone else gets `404`.
+- The form on the task's page locks the task, so she picks only the time and the note.
+- Every five minutes the automation, running as the app, notifies each due reminder whose `sent_at` is empty, then stamps it. Pick another period (`every minute`) for other precision.
+- A failed notification stays unstamped and is retried on the next run. Moving the time of a reminder already sent does not resend it: set a new one.
 
-Notifications and notification preferences belong to the person they are about: both are listed in her account export and deleted, not hidden, when her account is erased.
+## Retention and personal data
+
+Once a day, notifications read more than `retention.days` ago (90 by default) are deleted. An unread in-app notification is never deleted by this rule.
+
+Notifications and preferences appear in the person's account export and are deleted when her account is erased, together with the reminders her `created-by` field names.

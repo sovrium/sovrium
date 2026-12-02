@@ -4,21 +4,7 @@
 
 ## Data: transforms in flight
 
-Nine operators, all pure: each reads from earlier steps and produces a new value.
-
-| Operator      | Props                                     | Does                                                                  |
-| ------------- | ----------------------------------------- | --------------------------------------------------------------------- |
-| `set`         | `value` or `fields`                       | Sets one value, or named fields, for later steps to read              |
-| `aggregate`   | `input`, `function`, `field?`, `groupBy?` | Reduces an array: sum, average, min, max or count, optionally grouped |
-| `sort`        | `input`, `field`, `direction?`            | Sorts an array by a field                                             |
-| `limit`       | `input`, `count`                          | Takes the first `count` items                                         |
-| `deduplicate` | `input`, `key`                            | Removes duplicate items by a key                                      |
-| `merge`       | `left`, `right`, `joinKey?`               | Merges two arrays, joined on a key or concatenated                    |
-| `split`       | `input`, `size`                           | Chunks an array into sub-arrays                                       |
-| `compare`     | `left`, `right`, `key`                    | Diffs two arrays into added, removed and unchanged                    |
-| `lookup`      | `input`, `key`, `value`                   | Finds the **first** item whose key field equals a value               |
-
-<!-- sovrium:options DataActionSchema -->
+Each `data` operator reads earlier steps and produces a new value.
 
 ```yaml
 - name: revenueByRegion
@@ -26,20 +12,40 @@ Nine operators, all pure: each reads from earlier steps and produces a new value
   operator: aggregate
   props:
     input: '{{fetchOrders.result}}'
-    function: sum
+    function: sum # also average, min, max, count, collect
     field: amount
     groupBy: region
 ```
 
-Three behaviours worth knowing before designing around them:
+| Operator      | Props                                                                 | Does                                                                           |
+| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `set`         | `value` or `fields`                                                   | Sets one value, or named fields, for later steps to read                       |
+| `aggregate`   | `input`, `function`, `field?`, `groupBy?`                             | Reduces an array: sum, average, min, max, count or collect, optionally grouped |
+| `sort`        | `input`, `field`, `direction?`                                        | Sorts an array by a field                                                      |
+| `limit`       | `input`, `count`                                                      | Takes the first `count` items                                                  |
+| `deduplicate` | `input`, `key`                                                        | Removes duplicate items by a key                                               |
+| `merge`       | `left`, `right`, `joinKey?`, `rightKey?`, `by?`, `keep?`, `multiple?` | Merges two arrays: concatenated, joined on a key, or paired by position        |
+| `split`       | `input`, `size`                                                       | Chunks an array into sub-arrays                                                |
+| `compare`     | `left`, `right`, `key`                                                | Diffs two arrays into added, removed and unchanged                             |
+| `lookup`      | `input`, `key`, `value`                                               | Finds the **first** item whose key field equals a value                        |
+| `parseCsv`    | `csv`, `header?`, `delimiter?`, `maxBytes?`, `maxRows?`               | Reads CSV text into rows, every value kept as text                             |
+| `splitOut`    | `input`, `field`, `as?`, `keep?`, `maxItems?`                         | Turns each item holding a list into one item per element                       |
+| `lineItems`   | `fields`, `separator?`                                                | Zips parallel lists, or separated text, into one object per position           |
 
-- **`aggregate` needs `field`** for sum, average, min and max. Only `count` may omit it.
-- **`lookup` returns one item**, not a keyed map: it is a find, not an index.
-- **`set` takes exactly one of `value` and `fields`.** `value` is one template string, read back at `steps.<name>.value`. `fields` holds named values, read back at `{{<name>.result.<field>}}` (see below).
+**Parsing & Joining Data** covers `parseXml`, `buildXml`, `parseCsv`, `splitOut`, `lineItems` and `merge`.
+
+<!-- sovrium:options DataActionSchema -->
+
+:::details Surprises in data operators
+
+- `aggregate` needs `field` for sum, average, min and max; only `count` omits it.
+- `lookup` returns the first matching item, not a keyed map.
+
+:::
 
 ### `set` with named fields
 
-`fields` is the shape of n8n's Edit Fields (Set) node and Make's Set variable(s): each name becomes a key of the step's result.
+`set` takes one template in `value`, read at `steps.<name>.value`, or named `fields`, read at `{{<name>.result.<field>}}`.
 
 ```yaml
 - name: lead
@@ -47,26 +53,30 @@ Three behaviours worth knowing before designing around them:
   operator: set
   props:
     fields:
-      tier: '{{trigger.data.plan}}'
-      label: 'Lead from {{trigger.data.source}}'
+      tier: '{{trigger.data.plan}}' # a lone reference keeps its type
+      label: 'Lead from {{trigger.data.source}}' # text around it makes a string
       score: 42
       address:
-        city: '{{trigger.data.city}}'
-- name: notify
-  type: http
-  operator: post
-  props:
-    url: https://hooks.example.com/leads
-    body: { tier: '{{lead.result.tier}}', city: '{{lead.result.address.city}}' }
+        city: '{{trigger.data.city}}' # read as {{lead.result.address.city}}
 ```
 
-A string is a template: a lone `{{path}}` keeps the type of what it names (a number stays a number, a list stays a list), and text around a reference makes a string. A number, boolean, null, list or object is kept as written, and the strings inside a list or an object are templates too, so `{{lead.result.address.city}}` reads one level down.
+:::details When `set` is refused
 
-A name starts with a letter or an underscore and holds only letters, digits and underscores, up to 64 characters; `result` is reserved, because every step output is also read under `.result`. `validate` names a name it refuses, and refuses a step holding both `value` and `fields`, or an empty `fields`. Inside a `loop/each`, every iteration computes its own fields, and a later step of the same iteration reads that iteration's values.
+- `value` and `fields` together, or an empty `fields`.
+- A field name that is not a letter or underscore followed by letters, digits and underscores, up to 64 characters. `result` is reserved.
+
+:::
 
 ## State: a key-value store across runs
 
-Six operators persisting values **between** runs: counters, cursors, deduplication markers, anything a single run cannot hold.
+`state` keeps values between runs: counters, cursors, deduplication markers.
+
+```yaml
+- name: bumpCounter
+  type: state
+  operator: increment # atomic; a negative amount decrements
+  props: { key: 'orders:{{trigger.data.record.region}}', namespace: metrics }
+```
 
 | Operator    | Props                                                            | Does                                           |
 | ----------- | ---------------------------------------------------------------- | ---------------------------------------------- |
@@ -79,25 +89,18 @@ Six operators persisting values **between** runs: counters, cursors, deduplicati
 
 <!-- sovrium:options StateActionSchema -->
 
-```yaml
-- name: bumpCounter
-  type: state
-  operator: increment
-  props: { key: 'orders:{{trigger.data.record.region}}', namespace: metrics }
-```
-
-`increment` is atomic, which is what makes it usable as a counter under concurrency where a read-then-write pair would lose updates. A negative `amount` decrements.
-
-Both optional scoping properties are format-constrained, and a value outside the format fails when the configuration is decoded rather than at runtime:
+:::details When `namespace` or `ttl` is refused
 
 | Property    | Format                                                          | Accepted                | Refused            |
 | ----------- | --------------------------------------------------------------- | ----------------------- | ------------------ |
 | `namespace` | Lowercase kebab-case, starting with a letter                    | `metrics`, `sync-state` | `Metrics`, `my_ns` |
 | `ttl`       | A number followed by `ms`, `s`, `m`, `h`, `d` or `y` (365 days) | `30s`, `24h`, `1y`      | `1 hour`, `3600`   |
 
-### `filterNew`: act only on what appeared since the last run
+:::
 
-Most APIs have no webhook for what matters, so the recipe is a `cron` trigger, an `http` step fetching the latest page, and the work, for the items that are new. `filterNew` keeps the items of `input` whose `key` it has not returned before, and remembers them for the next run.
+### `filterNew`: only what appeared since the last run
+
+For an API with no webhook, poll on a `cron` trigger and keep only the new items. `filterNew` keeps the items whose `key` it has not returned before.
 
 ```yaml
 - name: newTransactions
@@ -106,22 +109,24 @@ Most APIs have no webhook for what matters, so the recipe is a `cron` trigger, a
   props:
     input: '{{steps.fetch.body.transactions}}'
     key: transaction_id
-    cursor: { field: settled_at, stateKey: bank-last-settled }
+    cursor: { field: settled_at, stateKey: bank-last-settled } # store the highest value seen
     namespace: bank
 ```
 
-- `key` identifies an item. An item whose key was returned before is dropped, even if its other fields changed.
-- `cursor` orders items by `field` (an ISO date or a number). Items at or below the stored value are dropped, and the highest value returned is stored under `stateKey`, where a `state` / `get` step before the request can read it to ask the API only for later items.
-- `initial` defaults to `skip`: the first run returns nothing and remembers everything already there, so switching the automation on does not replay history. `emit` returns everything.
-- `remember` (1 000 by default) is how many keys are kept, most recent first. Set it above the largest page the API returns.
+The output is `items`, in arrival order, and `count`. The first run returns nothing and remembers what is there (`initial: skip`); set `initial: emit` to return it.
 
-The step's output is `items` (the new items, in the order they came) and `count`. Memory is per automation, per step name and per `namespace`, so two automations polling the same API each see every new item once. What a step returns is remembered as soon as the step completes.
+:::details When an item is dropped or returned again
+
+- An item whose key was returned before is dropped, even if other fields changed.
+- With `cursor`, items at or below the stored value are dropped.
+- Only `remember` keys are kept (1,000, most recent first). Set it above the API's largest page.
+- Memory is per automation, step name and `namespace`.
+
+:::
 
 ## Filter: gating the run
 
-One operator, deciding whether the workflow proceeds.
-
-<!-- sovrium:options FilterContinueActionSchema -->
+`filter/continue` decides whether the run goes on. Use it to narrow a trigger that cannot narrow itself, such as an auth trigger.
 
 ```yaml
 - name: onlyPaid
@@ -133,9 +138,9 @@ One operator, deciding whether the workflow proceeds.
         - field: '{{trigger.data.record.status}}'
           operator: equals
           value: paid
-    onFalse: stop
+    onFalse: stop # or skip: move to the next action
 ```
 
-`onFalse` is `stop`, which halts the run, or `skip`, which moves to the next action. It defaults to `stop`.
+When both outcomes must do something, use a `path` branch.
 
-This is the tool for narrowing a trigger that cannot narrow itself: an auth trigger fires on every sign-up, and a filter as the first step reduces it to the sign-ups the automation is about. Reach for a branch instead when both outcomes need to _do_ something: a filter has only one live path.
+<!-- sovrium:options FilterContinueActionSchema -->

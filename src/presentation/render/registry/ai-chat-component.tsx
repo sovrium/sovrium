@@ -150,25 +150,21 @@ const resolveSuggestions = (
 interface VoiceInputProps {
   readonly mode?: 'draft' | 'send'
   readonly language?: string
-  readonly quality?: 'fast' | 'accurate'
-  readonly maxDurationSeconds?: number
 }
 
 /**
  * Read `voiceInput` off the COMPONENT, where AppSchema validates it — not off
  * `props`, the open bag `suggestions` and `allowedTables` still live in. The pipeline
  * hands every renderer the whole component (`ComponentDispatchConfig.component`),
- * which is already decoded, so this only picks the four keys it knows.
+ * which is already decoded, so this only picks the two keys it knows.
  */
 const readVoiceInput = (component: unknown): VoiceInputProps | undefined => {
   const declared = (component as { readonly voiceInput?: unknown } | undefined)?.voiceInput
   if (typeof declared !== 'object' || declared === null) return undefined
-  const { mode, language, quality, maxDurationSeconds } = declared as Record<string, unknown>
+  const { mode, language } = declared as Record<string, unknown>
   return {
     ...((mode === 'draft' || mode === 'send') && { mode }),
     ...(typeof language === 'string' && { language }),
-    ...((quality === 'fast' || quality === 'accurate') && { quality }),
-    ...(typeof maxDurationSeconds === 'number' && { maxDurationSeconds }),
   }
 }
 

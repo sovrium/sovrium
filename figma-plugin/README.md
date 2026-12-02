@@ -78,7 +78,7 @@ If the download does not start, the exported text is also shown in the plugin, r
 The document format is not defined here. It is the CLI's contract,
 `src/domain/models/api/admin/design-system/adapter-figma-pages.ts`, which the plugin imports and
 bundles, so the plugin and the CLI cannot disagree about it. It builds against
-`@figma/plugin-typings` 1.142.0, pinned exactly in the root `package.json`.
+`@figma/plugin-typings` 1.143.0, pinned exactly in the root `package.json`.
 
 ## Gates
 

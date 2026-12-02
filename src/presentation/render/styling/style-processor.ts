@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { floorGivingWayTo } from '@/presentation/design/component-floor'
 import { resolveGalleryAspectRatio } from '@/presentation/design/gallery-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
@@ -270,7 +271,14 @@ export function buildFinalClassName(config: BuildClassNameConfig): string | unde
         .join(' ')
   // `design.components` joins as the APP layer, and its accessibility floor
   // rides with the entrance/scroll chrome that was already unremovable.
-  const floor = [entranceClass, scrollClass, config.designStyles?.floor].filter(Boolean).join(' ')
+  // A yielding floor (a link's focus underline) first gives way to the
+  // operator's and the author's classes; every other floor token holds.
+  const designFloor = floorGivingWayTo(
+    config.designStyles?.floor ?? '',
+    config.designStyles?.root,
+    customClass
+  )
+  const floor = [entranceClass, scrollClass, designFloor].filter(Boolean).join(' ')
   const classes = resolveClasses(recipe, config.designStyles?.root, customClass, floor)
   return classes || undefined
 }

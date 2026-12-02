@@ -224,9 +224,38 @@ export function useDomInputSync({ editor, name, onChange }: UseDomInputSyncArgs)
   return domLength
 }
 
+/**
+ * Whether the editor's content passes its `maxLength` (`length`, the HTML it
+ * posts, as the server counts it), and, on a hosted form (`mark`), the
+ * text box marked `aria-invalid` while it does. The mark is set and removed
+ * on the contenteditable itself, which the form's own error marks share, so it
+ * is removed only when this hook set it.
+ */
+export function useOverLimit({
+  editor,
+  length,
+  maxLength,
+  mark,
+}: {
+  readonly editor: Editor | null
+  readonly length: number
+  readonly maxLength: number | undefined
+  readonly mark: boolean
+}): boolean {
+  const over = maxLength !== undefined && maxLength > 0 && length > maxLength
+  useEffect(() => {
+    if (!editor || !mark || !over) return
+    const dom = editor.view.dom as HTMLElement
+    dom.setAttribute('aria-invalid', 'true')
+    return () => dom.removeAttribute('aria-invalid')
+  }, [editor, mark, over])
+  return over
+}
+
 interface UsePasteImageArgs {
   readonly editor: Editor | null
-  readonly bucket: string
+  /** Where a pasted image is uploaded; none, and a paste uploads nothing. */
+  readonly bucket: string | undefined
 }
 
 /**
@@ -238,7 +267,7 @@ interface UsePasteImageArgs {
  */
 export function usePasteImage({ editor, bucket }: UsePasteImageArgs) {
   useEffect(() => {
-    if (!editor) return
+    if (!editor || bucket === undefined) return
     const dom = editor.view.dom as HTMLElement
     const onPaste = (e: ClipboardEvent) => {
       const file = extractImageFile(e.clipboardData)

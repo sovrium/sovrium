@@ -36,6 +36,7 @@
 
 import { parseJsonArrayCell, parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
 import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
+import { isPublicAttachmentBucket } from '@/domain/models/app/buckets/bucket-file-access-validation'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
@@ -203,7 +204,7 @@ export function attachmentAddressing(input: {
   const columns: readonly ColumnAddress[] = [...names].map((field) => {
     const bucket = resolveFieldBucket(app, tableName, field) ?? SYSTEM_BUCKET_NAME
     const declared = app.buckets?.find((candidate) => candidate.name === bucket)
-    return { field, bucket, isPublic: defaultPublic || declared?.public === true }
+    return { field, bucket, isPublic: isPublicAttachmentBucket(declared, defaultPublic) }
   })
   return {
     rewrite: <T>(tree: T): T => rewriteBound(tree, names) as T,

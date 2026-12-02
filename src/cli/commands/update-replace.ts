@@ -10,7 +10,7 @@
  * release archive, verify it, and swap it in place of the running binary.
  */
 
-import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
@@ -20,6 +20,8 @@ import {
   announceSkippedChecksum,
   verifyRelease,
 } from '@/cli/commands/update-verify'
+import { swapRunningBinary, type SwapFileSystem } from '@/cli/commands/update-windows-swap'
+import { readZipEntry } from '@/cli/commands/update-zip'
 import { refuseCommand } from '@/cli/runtime/run-command'
 import {
   RELEASE_DOWNLOAD_STALL_TIMEOUT_MS,
@@ -203,7 +205,7 @@ const extractArchive = async (
 
 /** Swap the extracted binary in for the running one, clearing macOS quarantine on the way. */
 const installExtracted = async (tempDir: string, stamp: string): Promise<string> => {
-  const currentBinary = process.env.SOVRIUM_UPDATE_INSTALL_PATH || process.execPath
+  const currentBinary = binaryToReplace()
   const failure = await replaceBinary(join(tempDir, 'sovrium'), currentBinary, stamp, (staged) => {
     if (process.platform === 'darwin') {
       Bun.spawnSync(['xattr', '-d', 'com.apple.quarantine', staged])
@@ -216,6 +218,69 @@ const installExtracted = async (tempDir: string, stamp: string): Promise<string>
   return currentBinary
 }
 
+/** The real file system, for the Windows swap. */
+export const nodeSwapFileSystem: SwapFileSystem = { rename, writeFile, unlink }
+
+/** The binary `sovrium update` replaces: the running one, unless a test names another. */
+export const binaryToReplace = (): string =>
+  process.env.SOVRIUM_UPDATE_INSTALL_PATH || process.execPath
+
+/** The one file at the root of the Windows release zip. */
+const WINDOWS_ARCHIVE_ENTRY = 'sovrium-windows-x64.exe'
+
+/**
+ * Windows: read the executable out of the verified zip and swap it in for the
+ * running one (see `update-windows-swap`). Every failure exits non-zero; only
+ * a failed rename back leaves something for the operator to do by hand.
+ */
+const installWindows = async (archiveBuffer: Buffer, archive: string): Promise<string> => {
+  printProgress('Extracting')
+  const currentBinary = binaryToReplace()
+  const extracted: Buffer | Error = (() => {
+    try {
+      return readZipEntry(archiveBuffer, WINDOWS_ARCHIVE_ENTRY)
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error))
+    }
+  })()
+  if (extracted instanceof Error) {
+    return refuseCommand({
+      headline: `Could not extract ${archive}. Nothing was replaced.`,
+      detail: [extracted.message],
+      guidance: 'Retry the update — the download may be truncated or corrupt.',
+    })
+  }
+  const outcome = await swapRunningBinary(extracted, currentBinary, nodeSwapFileSystem)
+  if (outcome.kind === 'unchanged')
+    return refuseCommand(replaceFailure(outcome.error, currentBinary))
+  if (outcome.kind === 'stranded') {
+    return refuseCommand({
+      headline: `Could not replace ${currentBinary}, nor put the previous binary back.`,
+      detail: [
+        outcome.error instanceof Error ? outcome.error.message : String(outcome.error),
+        `The previous binary is at ${outcome.oldPath}.`,
+      ],
+      guidance: `Rename ${outcome.oldPath} back to ${currentBinary}, then re-run 'sovrium update'.`,
+    })
+  }
+  return currentBinary
+}
+
+/** The release target of this machine; Windows ships an x64 build only. */
+const releaseTarget = (): string => {
+  if (process.platform === 'win32') return 'windows-x64'
+  const os = process.platform === 'darwin' ? 'darwin' : 'linux'
+  return `${os}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`
+}
+
+/** macOS and Linux: untar the verified archive, then rename the new binary over the current one. */
+const extractAndInstall = async (archiveBuffer: Buffer, archive: string): Promise<string> => {
+  const stamp = `${Date.now()}`
+  const tempDir = join(tmpdir(), `sovrium-update-${stamp}`)
+  await extractArchive(archiveBuffer, archive, tempDir)
+  return installExtracted(tempDir, stamp)
+}
+
 /**
  * Download a new binary version and replace the current one.
  */
@@ -224,10 +289,8 @@ export const downloadAndReplace = async (
   currentVersion: string,
   insecureSkipChecksum: boolean
 ): Promise<void> => {
-  const os = process.platform === 'darwin' ? 'darwin' : 'linux'
-  const arch = process.arch === 'arm64' ? 'arm64' : 'x64'
-  const target = `${os}-${arch}`
-  const archive = `sovrium-${version}-${target}.tar.gz`
+  const target = releaseTarget()
+  const archive = `sovrium-${version}-${target}.${target.startsWith('windows-') ? 'zip' : 'tar.gz'}`
   const url = releaseAssetUrl(version, archive, process.env)
   if (insecureSkipChecksum) announceSkippedChecksum()
 
@@ -241,10 +304,11 @@ export const downloadAndReplace = async (
     insecureSkipChecksum,
   })
 
-  const stamp = `${Date.now()}`
-  const tempDir = join(tmpdir(), `sovrium-update-${stamp}`)
-  await extractArchive(archiveBuffer, archive, tempDir)
-  const currentBinary = await installExtracted(tempDir, stamp)
+  // The swap happens only here, after both checks above have passed.
+  const currentBinary =
+    process.platform === 'win32'
+      ? await installWindows(archiveBuffer, archive)
+      : await extractAndInstall(archiveBuffer, archive)
 
   // No `→` line: the replaced path is already named in a ✓ phase, and a locator
   // must not be invented just to fill the slot (T10).

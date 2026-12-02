@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { computeTableEditorFooterClasses } from '@/presentation/design/table-default-classes'
 import { useImportWord } from './import-words'
 import type { ImportResult, ImportWizardStep, CsvPreview } from './types'
@@ -35,6 +38,7 @@ function FooterButton({
 }) {
   return (
     <button
+      {...buttonSlotAttributes('sm')}
       type="button"
       className={computeButtonDefaultClasses({ variant, size: 'sm' })}
       disabled={disabled}

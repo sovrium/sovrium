@@ -1,0 +1,224 @@
+# Nine posts: seven published, one scheduled for next week, and one draft.
+#
+# The split is the point. The blog, the home page and a post's own page show
+# Published posts only, so the other two prove the rule is doing something:
+# they are on the Posts page behind the sign-in, and their addresses answer
+# 404 in public. Every date is relative to the day the seed runs, so the demo
+# never ages; `--today <YYYY-MM-DD>` pins them to one day.
+#
+# Bodies are HTML because `body` is a `rich-text` field. They pass through the
+# sanitizer on render, so only the tags the editor's toolbar produces are
+# worth writing here: h2, p, ul/li, blockquote, strong, em, a.
+records:
+  - key: calmer-onboarding
+    fields:
+      in_french: true
+      title: Shipping a calmer onboarding
+      title_fr: 'Une inscription plus calme'
+      slug: calmer-onboarding
+      status: Published
+      featured: true
+      published_at: '{{today-3d}}'
+      cover: '@asset:cover-calmer-onboarding.avif'
+      author: '@team.mina'
+      tags: ['@tags.interface', '@tags.research']
+      summary:
+        en: "Three changes that halved the drop-off on a ferry operator's sign-up, and the one we tried first that made it worse."
+        fr: "Trois changements qui ont divisé par deux les abandons à l'inscription d'un armateur de ferries, et celui que nous avions d'abord essayé, qui a tout aggravé."
+      summary_fr: "Trois changements qui ont divisé par deux les abandons à l'inscription d'un armateur de ferries, et celui que nous avions d'abord essayé, qui a tout aggravé."
+      body: |-
+        <p>The sign-up had eleven fields and a progress bar that lied. People
+        left at step two, where we asked for a date of birth nobody needed yet.</p>
+        <h2>What we changed</h2>
+        <ul>
+          <li>We asked for the email first and saved it, so leaving was not losing.</li>
+          <li>We moved every question the first trip did not need to after the first trip.</li>
+          <li>We replaced the progress bar with the number of questions left.</li>
+        </ul>
+        <h2>What made it worse</h2>
+        <p>A friendly illustration on each step. It pushed the button below the
+        fold on a small phone, and taps on <em>Continue</em> dropped by a fifth.</p>
+        <blockquote>Calm is mostly removal.</blockquote>
+  - key: research-in-a-week
+    fields:
+      in_french: true
+      title: User research in one week, without cutting corners
+      title_fr: 'La recherche utilisateur en une semaine, sans rien bâcler'
+      slug: research-in-a-week
+      status: Published
+      published_at: '{{today-10d}}'
+      cover: '@asset:cover-research-in-a-week.avif'
+      author: '@team.ines'
+      tags: ['@tags.research', '@tags.process']
+      summary:
+        en: 'Five interviews, one synthesis afternoon and a decision on Friday. The schedule we use when a client cannot wait a month.'
+        fr: 'Cinq entretiens, un après-midi de synthèse et une décision le vendredi. Le calendrier que nous suivons quand un client ne peut pas attendre un mois.'
+      summary_fr: 'Cinq entretiens, un après-midi de synthèse et une décision le vendredi. Le calendrier que nous suivons quand un client ne peut pas attendre un mois.'
+      body: |-
+        <p>A month of research is a luxury most product teams do not have. A
+        week is enough when the question is narrow and the people are booked
+        before Monday.</p>
+        <h2>The week</h2>
+        <ul>
+          <li><strong>Monday</strong>: one question, written down and agreed.</li>
+          <li><strong>Tuesday to Thursday</strong>: five interviews, notes the same day.</li>
+          <li><strong>Friday morning</strong>: synthesis on one wall.</li>
+          <li><strong>Friday afternoon</strong>: the decision, with the client in the room.</li>
+        </ul>
+        <p>What we never cut: recruiting people who match the question.</p>
+  - key: handover
+    fields:
+      in_french: true
+      title: A handover developers can actually use
+      title_fr: 'Une passation dont les développeurs se servent vraiment'
+      slug: handover
+      status: Published
+      published_at: '{{today-18d}}'
+      cover: '@asset:cover-handover.avif'
+      author: '@team.ruth'
+      tags: ['@tags.process']
+      summary:
+        en: 'Components named the way the code names them, every state drawn, and a week sitting next to the team that builds it.'
+        fr: "Des composants nommés comme le code les nomme, chaque état dessiné, et une semaine assis à côté de l'équipe qui construit."
+      summary_fr: "Des composants nommés comme le code les nomme, chaque état dessiné, et une semaine assis à côté de l'équipe qui construit."
+      body: |-
+        <p>Most design handovers fail in the second week, when the first
+        question comes up and the designer has moved on.</p>
+        <h2>What we hand over</h2>
+        <ul>
+          <li>Components named after the client's own code, not ours.</li>
+          <li>Every state: empty, loading, error, too long, no permission.</li>
+          <li>A list of the decisions we made and why, in plain sentences.</li>
+        </ul>
+        <p>And a person: one of us sits with the developers for the first week.</p>
+  - key: empty-states
+    fields:
+      in_french: true
+      title: 'Empty states are onboarding'
+      title_fr: "Les écrans vides font partie de l'accueil"
+      slug: empty-states
+      status: Published
+      published_at: '{{today-27d}}'
+      cover: '@asset:cover-empty-states.avif'
+      author: '@team.jonah'
+      tags: ['@tags.writing', '@tags.interface']
+      summary:
+        en: 'The first screen most people see is an empty list. Say what it will hold and give them the one action that fills it.'
+        fr: "Le premier écran que voient la plupart des gens est une liste vide. Dites ce qu'elle contiendra et donnez la seule action qui la remplit."
+      summary_fr: "Le premier écran que voient la plupart des gens est une liste vide. Dites ce qu'elle contiendra et donnez la seule action qui la remplit."
+      body: |-
+        <p>An empty list is the first screen of almost every product, and it
+        is usually the one nobody designed.</p>
+        <h2>Two sentences</h2>
+        <p>Say what this place will hold. Then name the one action that fills
+        it. Everything else, the illustration included, is optional.</p>
+  - key: forms
+    fields:
+      in_french: true
+      title: Fewer questions, better answers
+      title_fr: 'Moins de questions, de meilleures réponses'
+      slug: fewer-questions
+      status: Published
+      published_at: '{{today-41d}}'
+      cover: '@asset:cover-forms.avif'
+      author: '@team.jonah'
+      tags: ['@tags.writing']
+      summary:
+        en: 'Every question on a form costs a few people. How we decide which ones earn their place.'
+        fr: "Chaque question d'un formulaire fait fuir quelques personnes. Comment nous décidons lesquelles méritent leur place."
+      summary_fr: "Chaque question d'un formulaire fait fuir quelques personnes. Comment nous décidons lesquelles méritent leur place."
+      body: |-
+        <p>Every field on a form loses someone. The question is never whether
+        a field is useful, but whether it is worth that person.</p>
+        <h2>Our test</h2>
+        <p>If nobody would make a different decision with the answer, the
+        question goes.</p>
+  - key: design-review
+    fields:
+      in_french: true
+      title: How we run a design review in thirty minutes
+      title_fr: 'Comment nous menons une revue de design en trente minutes'
+      slug: design-review
+      status: Published
+      published_at: '{{today-55d}}'
+      cover: '@asset:cover-design-review.avif'
+      author: '@team.tobi'
+      tags: ['@tags.process', '@tags.interface']
+      summary:
+        en: 'One screen, one question, one decision. A review format that ends on time and leaves a written trace.'
+        fr: "Un écran, une question, une décision. Un format de revue qui finit à l'heure et laisse une trace écrite."
+      summary_fr: "Un écran, une question, une décision. Un format de revue qui finit à l'heure et laisse une trace écrite."
+      body: |-
+        <p>A design review that runs long has no question. Ours start with
+        one, written at the top of the board.</p>
+        <ul>
+          <li>Five minutes: the question and the screen.</li>
+          <li>Twenty minutes: comments that answer the question, nothing else.</li>
+          <li>Five minutes: the decision, written down.</li>
+        </ul>
+  - key: tables
+    fields:
+      in_french: true
+      title: 'Designing tables people read every day'
+      title_fr: "Dessiner des tableaux que l'on lit tous les jours"
+      slug: tables-people-read
+      status: Published
+      published_at: '{{today-70d}}'
+      cover: '@asset:cover-tables.avif'
+      author: '@team.tobi'
+      tags: ['@tags.interface']
+      summary:
+        en: "Dense is not the same as cluttered. What we keep and what we drop when a table is someone's whole working day."
+        fr: 'Dense ne veut pas dire encombré. Ce que nous gardons et ce que nous retirons quand un tableau est toute une journée de travail.'
+      summary_fr: 'Dense ne veut pas dire encombré. Ce que nous gardons et ce que nous retirons quand un tableau est toute une journée de travail.'
+      body: |-
+        <p>When a table is someone's working day, density is a feature.
+        Clutter is not.</p>
+        <h2>What we keep</h2>
+        <p>Aligned numbers, a frozen first column, and a count under it.</p>
+        <h2>What we drop</h2>
+        <p>Zebra stripes, icons that repeat the column title, and colour that
+        means nothing.</p>
+  - key: accessibility
+    fields:
+      in_french: false
+      title: The accessibility audit we run on every project
+      slug: accessibility-audit
+      status: Scheduled
+      published_at: '{{today+7d}}'
+      cover: '@asset:cover-accessibility.avif'
+      author: '@team.ines'
+      tags: ['@tags.interface', '@tags.process']
+      summary: >-
+        Keyboard first, then contrast, then a screen reader on the three
+        screens that matter most.
+      body: |-
+        <p>Every project we ship gets the same audit, in the same order,
+        before anyone calls it done.</p>
+        <h2>Keyboard first</h2>
+        <p>We put the mouse away and do the three main tasks with Tab, Enter
+        and Escape. Anything we cannot reach, or cannot see focus on, is a
+        bug.</p>
+        <h2>Then contrast, then a screen reader</h2>
+        <p>Text and controls against their background, in light and dark.
+        Then a screen reader on the three screens that matter most, listening
+        for what it says before what it shows.</p>
+  - key: pricing-page
+    fields:
+      in_french: false
+      title: What we learned redesigning a pricing page
+      slug: pricing-page
+      status: Draft
+      cover: '@asset:cover-pricing-page.avif'
+      author: '@team.jonah'
+      tags: ['@tags.writing']
+      summary: >-
+        Three versions, two weeks of calls, and the one change that moved
+        sign-ups: saying who each plan is for.
+      body: |-
+        <p>The client's pricing page listed features. Visitors read it,
+        compared columns, and left to think about it.</p>
+        <h2>Who it is for</h2>
+        <p>We rewrote each plan's heading as the person it suits: a
+        freelancer, a team of five, a company with a buyer. The prices did
+        not change. Sign-ups did.</p>

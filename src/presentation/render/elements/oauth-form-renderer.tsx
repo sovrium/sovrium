@@ -6,8 +6,12 @@
  */
 
 import { type ReactElement } from 'react'
+import { providerBrandName } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { oauthSubmitLabel } from '@/presentation/design/auth-form-types'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   resolveOnSuccessRedirect,
   type AuthFormAction,
@@ -43,6 +47,7 @@ function renderOAuthSkeleton(config: {
       method="post"
     >
       <button
+        {...buttonSlotAttributes()}
         type="submit"
         disabled
         data-component-type="button"
@@ -93,10 +98,11 @@ export function renderOAuthForm(
 ): ReactElement {
   const provider = action.provider ?? ''
   const callbackUrl = resolveOnSuccessRedirect(action, context.landingPath)
-  // The action's own label (`submitLabel`, `$t:` resolved), else "Sign in with <Provider>".
+  // The action's own label (`submitLabel`, `$t:` resolved), else "Sign in with <Provider>",
+  // the provider named as it writes itself ("GitHub", "X"); the island draws this label.
   const label =
     action.submitLabel === undefined
-      ? oauthSubmitLabel(provider)
+      ? oauthSubmitLabel(providerBrandName(provider))
       : localize(action.submitLabel, context.lang, context.languages)
 
   const islandProps = JSON.stringify({

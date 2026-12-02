@@ -51,6 +51,18 @@ export type AuthFormAction = {
    * link opens with its token (`auth-form-facts-stamp.ts`). Never authored.
    */
   readonly _resetLanding?: string
+  /**
+   * Stamped by the page pass on a `setNewPassword` form of an app declaring
+   * `auth.loginPage`: that page, under the mount serving the app, which the
+   * « your password is set » message links to. Never authored.
+   */
+  readonly _loginPage?: string
+  /**
+   * Stamped by the page pass on a `signup` form of an app claiming domains
+   * (`auth.domains`): the claimed domains, in lower case, and nothing else of
+   * the claims. Never authored.
+   */
+  readonly _claimedDomains?: readonly string[]
   /** Stamped by the invitation pass: the query key the page reads its token from. */
   readonly _invitationParam?: string
   /** `login`: the page an account still owing its two-step code is sent to. */
@@ -66,8 +78,16 @@ export type AuthFormAction = {
     readonly loginPage: string
     readonly destination?: string
   }
+  /**
+   * Stamped on an `enableTwoFactor` form drawn for an account the compulsory
+   * two-step rule holds (`two-factor-requirement-stamp.ts`): the app's name,
+   * which the notice above the form says. Never authored.
+   */
+  readonly _enrolmentRequiredBy?: string
   /** Stamped on a sign-in form whose page was reached from a refused session. Never authored. */
   readonly _sessionEnded?: boolean
+  /** Stamped on a magic-link sign-in form whose page was reached from a refused link. Never authored. */
+  readonly _linkExpired?: boolean
   /** Custom submit-button label (supports `$t:key`). Overrides the built-in. */
   readonly submitLabel?: string
   /** Custom in-flight (pending) submit-button label (supports `$t:key`). */
@@ -125,6 +145,10 @@ export interface AuthFormRenderContext {
  * each role to its own `defaultLanding`. When `landingPath` is not configured
  * the mode degrades gracefully to no redirect. Any other `onSuccess` shape
  * uses the explicit `navigate` path unchanged.
+ *
+ * A magic-link sign-in naming no destination lands on `auth.landingPath` too:
+ * its mailed link opens a page of its own, and the landing is where a reader
+ * just signed in goes. A password form naming none stays on its page instead.
  */
 export function resolveOnSuccessRedirect(
   action: AuthFormAction,
@@ -132,7 +156,16 @@ export function resolveOnSuccessRedirect(
 ): string | undefined {
   if (action.onSuccess?.type === 'role-landing') return landingPath
   // A code form naming no destination: where the waiting sign-in was headed.
-  return action.onSuccess?.navigate ?? action._twoFactor?.destination
+  const named = action.onSuccess?.navigate ?? action._twoFactor?.destination
+  const mailedLink = (action.method ?? 'login') === 'login' && action.strategy === 'magicLink'
+  return named ?? (mailedLink ? landingPath : undefined)
+}
+
+/** What an auth form gives way to once sent: a title, a message, a link onward. */
+export interface AuthSuccessPageView {
+  readonly title?: string
+  readonly message?: string
+  readonly link?: { readonly href: string; readonly label: string }
 }
 
 /**
@@ -140,9 +173,7 @@ export function resolveOnSuccessRedirect(
  * its title and message — `$form.<field>` in them is filled in by the island
  * from what the reader typed.
  */
-export function successPageOf(
-  action: AuthFormAction
-): { readonly title?: string; readonly message?: string } | undefined {
+export function successPageOf(action: AuthFormAction): AuthSuccessPageView | undefined {
   const { onSuccess } = action
   if (onSuccess?.type !== 'successPage') return undefined
   return {

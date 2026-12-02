@@ -23,8 +23,10 @@
  *   PostgreSQL drops it in place; SQLite, whose constraint lives in the stored
  *   `CREATE TABLE` text, rebuilds the table.
  * - `stray` — a live-rows index of a field no longer unique or renamed, or a
- *   unique index declared with a `where` that the catalog holds without one. Dropped on both
- *   engines; the index sync builds the declared shape again.
+ *   unique index declared with a `where` that the catalog holds without one, or an
+ *   ordinary index holding a declared unique index's name. Dropped on both
+ *   engines; the index sync builds the declared shape again (and a build over
+ *   records that break the rule refuses the migration).
  * - `missing` — a declared uniqueness the catalog does not enforce yet, which the
  *   duplicate pre-flight probes before anything is changed.
  *
@@ -52,6 +54,7 @@ import {
   declaredLanguageIndexes,
   type DeclaredLanguageIndex,
 } from '../sql/sql-language-unique-indexes'
+import { uniqueIndexesOf } from '../sql/sql-unique-indexes'
 import { sqliteCheckClausesCurrent } from './sqlite-check-drift'
 import type { Table } from '@/domain/models/app/tables'
 
@@ -66,18 +69,24 @@ export interface LiveUniqueIndex {
   readonly origin: unknown
   /** `1` / `true` when the index carries a `WHERE`. */
   readonly partial: unknown
+  /**
+   * `0` / `false` for an ordinary (non-unique) index, listed only so one holding
+   * the name of a declared unique index is rebuilt as unique; absent or truthy
+   * for a unique one.
+   */
+  readonly uniq?: unknown
 }
 
 /** A {@link LiveUniqueIndex} with the table it belongs to. */
 type CatalogRow = LiveUniqueIndex & { readonly tbl: unknown }
 
-const SQLITE_COLUMNS = `il.name AS name, il.origin AS origin, il.partial AS partial, (SELECT COUNT(*) FROM pragma_index_info(il.name)) AS ncols, (SELECT ii.name FROM pragma_index_info(il.name) AS ii WHERE ii.seqno = 0) AS col`
+const SQLITE_COLUMNS = `il.name AS name, il.origin AS origin, il.partial AS partial, il."unique" AS uniq, (SELECT COUNT(*) FROM pragma_index_info(il.name)) AS ncols, (SELECT ii.name FROM pragma_index_info(il.name) AS ii WHERE ii.seqno = 0) AS col`
 
-const SQLITE_TABLE = `SELECT ${SQLITE_COLUMNS} FROM pragma_index_list($1) AS il WHERE il."unique" = 1`
+const SQLITE_TABLE = `SELECT ${SQLITE_COLUMNS} FROM pragma_index_list($1) AS il`
 
-const SQLITE_ALL = `SELECT m.name AS tbl, ${SQLITE_COLUMNS} FROM sqlite_master AS m JOIN pragma_index_list(m.name) AS il WHERE m.type = 'table' AND il."unique" = 1`
+const SQLITE_ALL = `SELECT m.name AS tbl, ${SQLITE_COLUMNS} FROM sqlite_master AS m JOIN pragma_index_list(m.name) AS il WHERE m.type = 'table'`
 
-const POSTGRES_ALL = `SELECT t.relname AS tbl, ic.relname AS name, CASE c.contype WHEN 'p' THEN 'pk' WHEN 'u' THEN 'u' ELSE 'c' END AS origin, i.indpred IS NOT NULL AS partial, i.indnatts AS ncols, a.attname AS col FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace LEFT JOIN pg_constraint c ON c.conindid = i.indexrelid AND c.conrelid = i.indrelid AND c.contype IN ('p', 'u') LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0] WHERE i.indisunique AND n.nspname = current_schema()`
+const POSTGRES_ALL = `SELECT t.relname AS tbl, ic.relname AS name, CASE c.contype WHEN 'p' THEN 'pk' WHEN 'u' THEN 'u' ELSE 'c' END AS origin, i.indpred IS NOT NULL AS partial, i.indisunique AS uniq, i.indnatts AS ncols, a.attname AS col FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace LEFT JOIN pg_constraint c ON c.conindid = i.indexrelid AND c.conrelid = i.indrelid AND c.contype IN ('p', 'u') LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0] WHERE n.nspname = current_schema()`
 
 const POSTGRES_TABLE = `${POSTGRES_ALL} AND t.relname = $1`
 
@@ -114,15 +123,35 @@ const toCatalogIndex = (row: LiveUniqueIndex): CatalogIndex => ({
 
 const named = (list: readonly CatalogIndex[]): readonly string[] => list.map((index) => index.name)
 
-/** The names of every index `table` declares under `indexes`. */
-const declaredIndexNames = (table: Table): ReadonlySet<string> =>
-  new Set((table.indexes ?? []).map((index) => index.name))
+/** The names of the unique indexes `table`'s `unique` rules become. */
+const uniqueIndexNames = (table: Table): ReadonlySet<string> =>
+  new Set(uniqueIndexesOf(table).map((index) => index.name))
+
+/** Whether the catalog lists `row` as an ordinary (non-unique) index. */
+const isOrdinary = (row: LiveUniqueIndex): boolean =>
+  row.uniq !== undefined && row.uniq !== null && Number(row.uniq) === 0
+
+/**
+ * The ordinary indexes holding the name of a unique index `table` declares: the
+ * unique index is built under that name only once they are gone (the build is
+ * `IF NOT EXISTS`), so they are dropped first.
+ */
+const ordinaryHoldingUniqueNames = (
+  table: Table,
+  rows: readonly LiveUniqueIndex[]
+): readonly string[] => {
+  const declared = uniqueIndexNames(table)
+  return rows
+    .filter(isOrdinary)
+    .map((row) => String(row.name))
+    .filter((name) => declared.has(name))
+}
 
 /** The names of the unique indexes declared with a `where` on `table`. */
 const partialIndexNames = (table: Table): ReadonlySet<string> =>
   new Set(
-    (table.indexes ?? [])
-      .filter((index) => index.unique === true && 'where' in index && !!index.where)
+    uniqueIndexesOf(table)
+      .filter((index) => index.where !== undefined)
       .map((index) => index.name)
   )
 
@@ -143,7 +172,7 @@ export const uniqueShapeDrift = (
       .filter((field) => isBtreeUniqueField(field) && !live.has(field.name))
       .map((field) => field.name)
   )
-  const indexes = rows.map(toCatalogIndex)
+  const indexes = rows.filter((row) => !isOrdinary(row)).map(toCatalogIndex)
   const singles = indexes.filter((index) => index.single && index.col !== undefined)
   const isLiveIndex = (index: CatalogIndex): boolean =>
     index.origin === 'c' &&
@@ -166,7 +195,7 @@ export const uniqueShapeDrift = (
     index.name.startsWith(`${tableConstraintPrefix(relation)}_`) &&
     index.name.endsWith('_key') &&
     index.name !== liveUniqueIndexName(relation, String(index.col)) &&
-    !declaredIndexNames(table).has(index.name)
+    !uniqueIndexNames(table).has(index.name)
   const languages = languageIndexDrift(table, relation, indexes)
   return {
     legacy: named(singles.filter((i) => i.origin === 'u' && !keyed.has(String(i.col)))),
@@ -174,6 +203,7 @@ export const uniqueShapeDrift = (
       ...named(singles.filter((i) => (isLiveIndex(i) && !live.has(String(i.col))) || renamed(i))),
       ...named(indexes.filter((i) => i.origin === 'c' && !i.partial && partial.has(i.name))),
       ...languages.stray,
+      ...ordinaryHoldingUniqueNames(table, rows),
     ],
     missing: [...live].filter((col) => !enforced(col)),
     missingKeyed: [...keyed].filter((col) => !enforced(col)),
@@ -204,7 +234,7 @@ const languageIndexDrift = (
       expressions.filter(
         (index) =>
           !wanted.has(index.name) &&
-          !declaredIndexNames(table).has(index.name) &&
+          !uniqueIndexNames(table).has(index.name) &&
           languageUniqueTargetOf(index.name, relation, textFields) !== undefined
       )
     ),

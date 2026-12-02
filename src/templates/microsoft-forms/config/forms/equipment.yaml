@@ -1,0 +1,81 @@
+# Asking for equipment. It answers at /forms/equipment once signed in, and
+# in the desk at /ask/equipment, in two steps with Previous and Next, and
+# ends on one confirmation. The person who asked is then mailed a PDF of
+# their answers (config/automations/equipment-receipt.yaml).
+#
+# - `requester` is a hidden field filled from the signed-in account.
+# - The questions follow the answers: a software licence asks which
+#   software, a laptop asks for a supplier's quote. Each rule sits in the
+#   same step as the item it depends on.
+id: 2
+name: equipment
+title: Ask for equipment
+description: Say what you need, by when and why. Your manager approves or declines the request.
+access:
+  require: authenticated
+  redirectTo: /sign-in
+layout: multi-step
+submitTo:
+  table: equipment_responses
+prefill:
+  requester: $user.id
+display:
+  submitLabel: Send the request
+fields:
+  - kind: table-field
+    column: team
+    label: Your team
+    required: true
+  - kind: table-field
+    column: item
+    label: What do you need?
+    required: true
+    # A short video above the question, served from this app's public
+    # folder with its captions: what operations needs in a request, and
+    # what a supplier's quote looks like. Replace it with your own; keep
+    # a captions file beside it, so a colleague who cannot play the sound
+    # reads it.
+    media:
+      type: video
+      src: /media/equipment-request.mp4
+      title: What a good equipment request holds
+      captions: /media/equipment-request.en.vtt
+  - kind: table-field
+    column: software_name
+    label: Which software?
+    placeholder: Its name and edition
+    visibleWhen: { field: item, operator: eq, value: 'Software licence' }
+    requiredWhen: { field: item, operator: eq, value: 'Software licence' }
+  - kind: table-field
+    column: quote
+    label: "A supplier's quote"
+    helpText: A PDF or a screenshot of the model and its price.
+    visibleWhen: { field: item, operator: eq, value: 'Laptop' }
+  - kind: table-field
+    column: needed_by
+    label: Needed by
+    required: true
+  - kind: table-field
+    column: estimated_cost
+    label: Roughly what does it cost?
+  - kind: table-field
+    column: justification
+    label: Why do you need it?
+    required: true
+  - kind: table-field
+    column: urgency
+    label: How urgent is it?
+    helpText: 1 can wait, 5 blocks your work today.
+    required: true
+  - kind: table-field
+    column: requester
+    hidden: true
+steps:
+  - { id: what, fields: [team, item, software_name, quote, requester] }
+  - { id: why, fields: [needed_by, estimated_cost, justification, urgency] }
+onSuccess:
+  type: successPage
+  title: Your request is sent
+  message: Your manager decides from the Approvals list. Follow it under My requests.
+  actions:
+    - { label: Go to My requests, action: navigate, url: /my-requests }

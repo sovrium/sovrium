@@ -280,7 +280,7 @@ const emptyStateCard: TemplateEncoded = {
         {
           type: 'text',
           element: 'p',
-          props: { className: 'text-foreground text-md font-semibold' },
+          props: { className: 'text-foreground text-sm font-semibold' },
           content: '$title',
         },
         {

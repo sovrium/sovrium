@@ -68,7 +68,10 @@ export const entry = defineLibraryEntry({
           type: 'text',
           element: 'h1',
           props: {
-            className: lineClass(p('titleVisibility'), 'text-2xl font-semibold tracking-tight'),
+            className: lineClass(
+              p('titleVisibility'),
+              'text-xl font-semibold tracking-tight md:text-2xl'
+            ),
           },
           content: p('title'),
         },

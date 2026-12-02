@@ -55,6 +55,7 @@ import {
   isOpenSpecimen,
   openDateRangePanelElement,
 } from '@/presentation/render/resolve/open-specimen-markup'
+import { pageLocaleOf } from '../i18n/page-locale'
 import { IslandSkeleton } from './island-kit-skeleton'
 import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
@@ -160,6 +161,7 @@ const dateRangePickerComponent: ComponentRenderer = ({
   const c = asRecord(component)
   const props = defined({
     uiStrings: resolveInterpreterStringOverrides(['dateRangePicker.'], currentLang, languages),
+    locale: pageLocaleOf(currentLang, languages),
     label: pick(c, rawProps, 'label'),
     name: pick(c, rawProps, 'name'),
     value: pick(c, rawProps, 'value'),

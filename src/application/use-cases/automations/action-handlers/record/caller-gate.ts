@@ -31,12 +31,19 @@ import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
+import { readonlyFieldWriteMessage } from '@/domain/models/app/tables/computed-field-write-validation'
+import {
+  ENGINE_WRITE_COLUMNS,
+  engineKeptWriteName,
+  namesEngineColumn,
+  type EngineWrite,
+} from '@/domain/models/app/tables/field-name-write-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildGuestSession, buildSyntheticSession } from '../../build-guest-session'
-import { admittedReadScope, type RunReadScope } from '../run-read-admission'
+import { admittedReadScope, heldToReaderMasks, type RunReadScope } from '../run-read-admission'
 import { recordEventLoopRefusal } from './events'
+import { engineNameWriterOf, starterSessionOf } from './run-starter'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
-import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
@@ -59,7 +66,7 @@ export const unknownAccountOutcome = (
   error: automation?.startedByHand === true ? CALLER_REFUSAL : named,
 })
 
-type GateRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type GateRequirements = AuthRepository | DataSourceRepository | TableRepository
 
 /**
  * The account a record write is attributed to by default: the caller of a run
@@ -72,17 +79,6 @@ export const writerActorOf = (automation: AutomationContext): string =>
   automation.startedByHand === true && automation.userId !== undefined
     ? automation.userId
     : SYSTEM_USER_ID
-
-/**
- * The session a hand-started run's record steps are judged as: its starter's,
- * the visitor's for a run a visitor who is not signed in started (the records
- * API's rules for such a visitor), or `undefined` when it no longer names
- * anyone — a run that then reads and writes nothing.
- */
-const starterSessionOf = (automation: AutomationContext): UserSession | undefined => {
-  if (automation.startedAsGuest === true) return buildGuestSession()
-  return automation.userId === undefined ? undefined : buildSyntheticSession(automation.userId)
-}
 
 /**
  * Whether every write in `requests` is allowed for the run's caller. Always
@@ -108,6 +104,95 @@ export const callerMayWrite = (
   )
 }
 
+/** Where a record step writes, and the run it writes in. */
+export interface RecordStepTarget {
+  readonly app: App
+  readonly automation: AutomationContext
+  readonly tableName: string
+}
+
+/**
+ * The readonly sentence a record step fails with when one of `payloads`, the
+ * values it is about to write to `tableName`, names a column the engine keeps
+ * that the table does not declare as a field its writer may read or write
+ * (`engineKeptWriteName`, the records API's first rule), or `undefined`.
+ * Judged in EVERY run, whoever started it: a step's keys may be filled by a
+ * template from a webhook body or an earlier step's output, so a key in a run
+ * nobody started is not always its author's. No record step needs these
+ * columns: `record/delete` moves a row to the trash, and authorship is stamped.
+ *
+ * A declared created-at, updated-at or deleted-at field is refused too,
+ * whatever its name: the engine stamps those dates.
+ *
+ * Who writes matters only for a field the table declares under such a name or
+ * of such a type, so the starter of a run is read then, and only then.
+ */
+export const engineKeptPayloadRefusal = (
+  { app, automation, tableName }: RecordStepTarget,
+  payloads: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  write: EngineWrite
+): Effect.Effect<string | undefined, never, GateRequirements> =>
+  Effect.gen(function* () {
+    const bySystem = engineKeptWriteName({ app, tableName, writer: 'system' }, payloads, write)
+    // A declared date field outside the engine's names, refused to the system,
+    // may be one the starter may not use: she is judged herself then too.
+    const judgeStarter =
+      bySystem === undefined
+        ? namesEngineColumn(payloads)
+        : !ENGINE_WRITE_COLUMNS.has(bySystem.toLowerCase())
+    const writer = judgeStarter ? yield* engineNameWriterOf(app, automation, tableName) : 'system'
+    const attempted =
+      writer === 'system'
+        ? bySystem
+        : engineKeptWriteName({ app, tableName, writer }, payloads, write)
+    return attempted === undefined ? undefined : readonlyFieldWriteMessage(attempted)
+  }).pipe(Effect.withSpan('automations.engine-kept-payload-refusal'))
+
+/** The values a create or update request writes. */
+const valuesOf = (
+  request: Exclude<CallerWriteRequest, { readonly op: 'delete' }>
+): Readonly<Record<string, unknown>> => (request.op === 'create' ? request.fields : request.change)
+
+/**
+ * {@link engineKeptPayloadRefusal} over a step's write requests: the first
+ * create or update naming a column the engine keeps. A delete writes no value.
+ */
+export const engineKeptRefusal = (
+  app: App,
+  automation: AutomationContext,
+  requests: readonly CallerWriteRequest[]
+): Effect.Effect<string | undefined, never, GateRequirements> =>
+  Effect.forEach(
+    requests.flatMap((request) =>
+      // A delete writes no value.
+      request.op === 'delete'
+        ? []
+        : [{ tableName: request.tableName, write: request.op, fields: valuesOf(request) }]
+    ),
+    ({ tableName, write, fields }) =>
+      engineKeptPayloadRefusal({ app, automation, tableName }, [fields], write)
+  ).pipe(
+    Effect.map((refusals) => refusals.find((refusal) => refusal !== undefined)),
+    Effect.withSpan('automations.engine-kept-refusal')
+  )
+
+/**
+ * The error a step reports when one of `requests` names a column the engine
+ * keeps ({@link engineKeptRefusal}) or is refused to the run's caller
+ * ({@link callerMayWrite}), or `undefined` when every write may go ahead.
+ */
+export const callerWriteError = (
+  app: App,
+  automation: AutomationContext,
+  requests: readonly CallerWriteRequest[]
+): Effect.Effect<string | undefined, never, GateRequirements> => {
+  return Effect.gen(function* () {
+    const engineKept = yield* engineKeptRefusal(app, automation, requests)
+    if (engineKept !== undefined) return engineKept
+    return (yield* callerMayWrite(app, automation, requests)) ? undefined : CALLER_REFUSAL
+  }).pipe(Effect.withSpan('automations.caller-write-error'))
+}
+
 /**
  * The failed outcome for a refused step, or `undefined` when the caller may
  * perform every write in `requests`. A `'batch'` write is refused outright to
@@ -125,6 +210,8 @@ export const callerRefusal = (
   GateRequirements
 > =>
   Effect.gen(function* () {
+    const engineKept = yield* engineKeptRefusal(app, automation, requests)
+    if (engineKept !== undefined) return { status: 'failure', error: engineKept } as const
     const visitorBatch = shape === 'batch' && automation.startedAsGuest === true
     if (visitorBatch || !(yield* callerMayWrite(app, automation, requests))) {
       return { status: 'failure', error: CALLER_REFUSAL } as const
@@ -148,7 +235,7 @@ const callerLinkRefusal = (
   requests: readonly CallerWriteRequest[]
 ): Effect.Effect<string | undefined, never, GateRequirements> =>
   Effect.gen(function* () {
-    const reader = yield* runLinkReader(automation)
+    const reader = yield* runLinkReader(app, automation)
     if (reader === undefined) return undefined
     const byTable = requests.flatMap((request) => (request.op === 'create' ? [request] : []))
     const verdicts = yield* Effect.forEach(byTable, (request) =>
@@ -234,12 +321,13 @@ export const runReadAccess = (
     const scope = yield* callerReadScope(app, session, tableName)
     if (scope === undefined) return { kind: 'refused' } as const
     const reader = yield* callerLinkReader(
+      app,
       automation.startedAsGuest === true ? undefined : automation.userId
     )
     const admitted = yield* admittedReadScope({ app, tableName, scope, reader })
-    return admitted === undefined
-      ? ({ kind: 'refused' } as const)
-      : ({ kind: 'scoped', ...admitted } as const)
+    if (admitted === undefined) return { kind: 'refused' } as const
+    const held = heldToReaderMasks(admitted, { app, tableName, reader, automation })
+    return { kind: 'scoped', ...held } as const
   }).pipe(
     Effect.withSpan('automations.run-read-access', { attributes: { 'table.name': tableName } })
   )
@@ -251,21 +339,25 @@ export const runReadAccess = (
  * theirs would — and nobody for any other run, which clears every link.
  */
 export const runLinkReader = (
+  app: App,
   automation: AutomationContext
 ): Effect.Effect<LinkReader | undefined, never, AuthRepository> =>
   Effect.gen(function* () {
     const { userId } = automation
     if (automation.startedByHand !== true) return undefined
-    if (automation.startedAsGuest === true) return yield* callerLinkReader(undefined)
-    if (userId === undefined) return undefined
-    return yield* callerLinkReader(userId)
+    if (automation.startedAsGuest !== true && userId === undefined) return undefined
+    // The run writes as the app: a link `selection` does not limit it.
+    const starter = automation.startedAsGuest === true ? undefined : userId
+    const caller = yield* callerLinkReader(app, starter)
+    return { ...caller, writesAsApp: true as const }
   }).pipe(Effect.withSpan('automations.run-link-reader'))
 
 /**
- * A caller as a {@link LinkReader}: the signed-in user `userId` with her role
- * and groups, or a visitor who is not signed in when `userId` is `undefined`.
+ * A caller as a {@link LinkReader}: the signed-in user `userId` with her role as `app`
+ * judges it, and her groups; or a signed-out visitor when `userId` is `undefined`.
  */
 export const callerLinkReader = (
+  app: App,
   userId: string | undefined
 ): Effect.Effect<LinkReader, never, AuthRepository> =>
   Effect.gen(function* () {
@@ -276,5 +368,5 @@ export const callerLinkReader = (
     // effect-swallow: an unreadable role reads as no role at all, which grants nothing — it can only NARROW what is read.
     const role = yield* auth.getUserRole(userId).pipe(Effect.orElseSucceed(() => undefined))
     const groups = yield* getUserGroups(userId)
-    return { session: buildSyntheticSession(userId), role: toGrantingRole(role), groups }
+    return { session: buildSyntheticSession(userId), role: toGrantingRole(role, app), groups }
   }).pipe(Effect.withSpan('automations.caller-link-reader'))

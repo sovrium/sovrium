@@ -30,7 +30,10 @@
 
 import vm from 'node:vm'
 import { workerData } from 'node:worker_threads'
+import { callRejectionError, readCallRejection } from './call-rejection'
 import { renderArgument } from './code-log-collector'
+import { runSealed } from './code-step-sealed-realm'
+import { sealWorkerScope } from './code-step-worker-seal'
 import type {
   ActionTarget,
   CodeStepData,
@@ -202,22 +205,61 @@ const settleCall = (message: ToWorker): void => {
   // eslint-disable-next-line functional/immutable-data, functional/no-expression-statements -- the table of calls awaiting the server's answer
   pending.delete(message.id)
   if (message.ok) return waiting.resolve(message.value)
-  return waiting.reject(new Error(message.error ?? 'action failed'))
+  // The fields of a failed request (`code`, `status`, `headers`) ride on the
+  // `Error` the script catches, read back through the same shape check.
+  return waiting.reject(
+    callRejectionError(message.error ?? 'action failed', readCallRejection(message.rejection))
+  )
 }
 
 /** The start the server created this worker with, or `undefined` when it is not one. */
 const startOf = (value: unknown): CodeStepStart | undefined => {
   if (value === null || typeof value !== 'object') return undefined
-  const { source, data } = value as Readonly<Record<string, unknown>>
+  const { source, data, sealed } = value as Readonly<Record<string, unknown>>
   return typeof source === 'string' && data !== null && typeof data === 'object'
-    ? { source, data: data as CodeStepData }
+    ? { source, data: data as CodeStepData, sealed: sealed === true }
     : undefined
+}
+
+/** The sealed realm's bridge: an action call as text, asked of the server, answered as text. */
+const sealedCall = (target: string, props: string): Promise<string> => {
+  const { type, operator } = JSON.parse(target) as {
+    readonly type: string
+    readonly operator: string
+  }
+  return callAction(
+    { kind: 'native', type, operator },
+    JSON.parse(props) as Record<string, unknown>
+  ).then(
+    (value) => JSON.stringify({ ok: true, value: value ?? null }),
+    (error: unknown) =>
+      JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) })
+  )
+}
+
+/** Run a read model's code in the sealed realm, and post how it ended (its rows as JSON text). */
+const runSealedStep = (start: CodeStepStart): void => {
+  const params = JSON.stringify(start.data.params ?? {})
+  // The worker loses its network, files, processes, timers and modules before the code runs.
+  // eslint-disable-next-line sovrium/no-double-assertion, functional/no-expression-statements -- a worker's global scope, emptied by name
+  sealWorkerScope(globalThis as unknown as Record<string, unknown>)
+  runSealed(start.source, params, sealedCall).then((outcome) => {
+    port.postMessage(
+      outcome.ok
+        ? { type: 'done', ok: true, output: { json: outcome.json } }
+        : { type: 'done', ok: false, error: outcome.error }
+    )
+  })
 }
 
 /** Run the step this worker was created for, and post how it ended. */
 const runStep = (start: CodeStepStart | undefined): void => {
   if (start === undefined) {
     port.postMessage({ type: 'done', ok: false, error: 'code action received no code to run' })
+    return
+  }
+  if (start.sealed === true) {
+    runSealedStep(start)
     return
   }
   execute(start.source, start.data).then(

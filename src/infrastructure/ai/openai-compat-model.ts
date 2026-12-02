@@ -28,6 +28,7 @@
 import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat'
 import { Effect, Layer, Redacted, Stream } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
+import { resolveAnswerCap } from '@/domain/models/app/agents/answer-cap-service'
 import { boundedHttpClientLayer } from '@/infrastructure/egress/bounded-http-client'
 import type { ProviderCallFor } from './language-model-chat'
 import type * as LanguageModel from 'effect/ai/LanguageModel'
@@ -93,13 +94,15 @@ export const openAiCompatLanguageModelLayer = (
         transformClient: normaliseNullToolCalls,
       })
     ),
-    Layer.provide(boundedHttpClientLayer())
+    // A provider is an outside party: no trace header leaves with its requests.
+    Layer.provide(boundedHttpClientLayer({ traceContext: false }))
   )
 
 /** Sampling defaults the adapter applies when a call names none. */
 export interface SamplingDefaults {
   readonly temperature: number
-  readonly maxTokens: number
+  /** The instance's `AI_MAX_TOKENS`, when set; the answer cap resolver supplies the rest. */
+  readonly maxTokens: number | undefined
 }
 
 /**
@@ -112,7 +115,7 @@ export const openAiCompatCall =
     const overrides = {
       model,
       temperature: input.temperature ?? defaults.temperature,
-      max_output_tokens: input.maxTokens ?? defaults.maxTokens,
+      max_output_tokens: resolveAnswerCap(input.maxTokens, defaults.maxTokens),
       strictJsonSchema: false,
       ...(input.responseFormat !== undefined && { response_format: input.responseFormat }),
     }

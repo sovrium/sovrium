@@ -2,7 +2,7 @@
 
 > Splitting a form across screens: the three layout modes, step definitions, branching, and the display overrides.
 
-`layout` chooses how a form's fields are presented: all at once, split into steps with previous and next navigation, or one field per screen. Steps support conditional skipping and branching, so the path through the form adapts to the answers.
+`layout: multi-step` splits a form into steps with Previous and Next buttons. Each step lists the fields it shows.
 
 ```yaml
 forms:
@@ -21,25 +21,21 @@ forms:
       - { id: goals, title: Your goals, fields: [use_case] }
 ```
 
-| Mode           | Presents                                                              |
-| -------------- | --------------------------------------------------------------------- |
-| `single-page`  | Every field on one page. The default; steps are ignored               |
-| `multi-step`   | Fields grouped into steps with previous and next navigation           |
-| `one-question` | One field per screen, advancing automatically, on the same step model |
+| Mode           | Presents                                                |
+| -------------- | ------------------------------------------------------- |
+| `single-page`  | Every field on one page. The default; steps are ignored |
+| `multi-step`   | Fields grouped into steps with Previous and Next        |
+| `one-question` | One field per screen, on the same step model            |
 
 ## Step definitions
 
 <!-- sovrium:options FormStepSchema -->
 
-Each step's `fields` names entries from the parent `fields` array (a standalone field's `name`, or a table-bound field's `column`) and needs at least one. `id` is unique within the form.
+A step's `fields` names fields of the form (a standalone field's `name`, a table field's `column`). Next checks only that step's answers. The server keeps earlier steps' answers until the form is sent, and forgets an unfinished draft 30 minutes after its last step.
 
 ## Navigation and branching
 
-By default a multi-step form advances linearly. Two mechanisms override that.
-
-**Skipping a step** is a step-level `visibleWhen`: when the condition is false the step leaves the sequence entirely.
-
-**Branching** is `goToWhen`. The first matching rule wins and jumps to its target; if none match, the linear next step is taken.
+A step-level `visibleWhen` takes the step out of the sequence. `goToWhen` jumps to another step: the first matching rule wins, otherwise the next step follows.
 
 <!-- sovrium:options GoToRuleSchema -->
 
@@ -57,16 +53,21 @@ steps:
   - id: sales
     title: Talk to sales
     fields: [company, seats]
-    visibleWhen: { field: plan, operator: eq, value: enterprise }
+    visibleWhen: { field: plan, operator: eq, value: enterprise } # off everyone else's path
 ```
 
-A `goTo` must name a step that exists in the same form.
+When no visible step follows, the step shows the send button in place of Next.
 
-Pairing a branch with the target's own `visibleWhen`, as above, is the pattern worth copying: the branch routes the enterprise answer to the sales step, and the visibility rule keeps that step out of everybody else's linear path.
+:::details When a step rule is refused or exposed
+
+- A `goTo` naming a step the form does not have is refused when the config is read.
+- Every step's rules reach the browser with the values they compare. Never put a secret in one; gate the form with `access.password` or `access` instead.
+
+:::
 
 ## One question at a time
 
-The `one-question` layout presents a single field per screen for a focused, conversational experience. It reuses the same step model, typically one field per step, and the same skipping and branching apply.
+`layout: one-question` shows one field per screen, usually one field per step, with the same branching. A single choice moves on once picked. Every other question waits for Enter or **OK**. A progress bar fills above the questions.
 
 ```yaml
 forms:
@@ -90,34 +91,71 @@ forms:
 
 ## Display overrides
 
-`display` adjusts how the form looks without touching submission semantics.
+`display` changes how the form looks, never what it stores.
+
+```yaml
+display:
+  submitLabel: Complete registration
+  theme: { primaryColor: '#4f46e5', borderRadius: 0.5rem }
+```
+
+- `submitLabel` and `pendingLabel` name the submit button, and its text while sending.
+- `coverImage` and `logo` draw above the title on every step. The cover is cropped from its centre to a 3:1 frame. `favicon` replaces the tab icon.
+- `shuffle` reorders questions within their step, and the options of the fields named, at each visit.
+- `welcome` opens the form on a start screen, on a first visit only. `welcome: {}` uses every default.
+- `progress` shows a count or a percentage, with a bar. `timeToComplete: '6m'` prints "Takes about 6 minutes" under the title.
+- `questionNumbers: true` numbers the questions shown, in the order drawn.
+
+A `section` or a question takes `media`: an `image`, a `video`, an `audio`, a `pdf` or an `embed` of a YouTube or Vimeo video. Nothing loads before it is wanted, and an embed contacts YouTube or Vimeo only when pressed.
 
 <!-- sovrium:options FormDisplaySchema -->
 
-`submitLabel` defaults to "Submit" and accepts a translation key, as every user-facing string here does.
+:::details When a display option is refused
 
-While a submission is on its way, the submit button is disabled, draws a spinner in place of any icon, and reads `pendingLabel`: "Sending…" by default, in the page language ("Envoi…" in French). A second press, or Enter in a field, sends nothing more. If the server refuses the submission, the button comes back as it was, each field it names shows its error, focus moves to the first of those fields (or back to the button when none is named), and `onError` follows. A multi-step form's Next does the same while its step is checked, always with the built-in word; `pendingLabel` applies to the final submit.
+- An image, favicon or media address that is not a path on this site or an `https://` address. A `pdf` and a video's `captions` must be files of this site. An `embed` must be a YouTube or Vimeo video page.
+- `progress` on a single-page form, and `timeToComplete` beside `availability.timeLimit`.
+- A `{{name}}` in a welcome text: nothing is answered yet.
+- A `reset` success beside `availability.oneResponsePer`.
 
-The progress bar is **not** configurable: `multi-step` and `one-question` always render one, and `single-page` has no step boundary to advance through, so it never does. Field layout is likewise fixed at a single column.
+An image or file read from another site shows that site the visitor's IP address. Files in the app's public folder tell no one. A form placed with `formRef` draws no cover, logo, favicon or welcome.
+
+:::
+
+## Review before sending
+
+`review` ends a multi-step form on a page listing every answer, each with a **Change** button that reopens its step. The form is sent from there.
 
 ```yaml
 forms:
-  - id: 3
-    name: registration
-    title: Event registration
+  - id: 1
+    name: grant-application
+    title: Grant application
     layout: multi-step
-    display:
-      submitLabel: Complete registration
-      theme:
-        primaryColor: '#4f46e5'
-        borderRadius: 0.5rem
-    submitTo: { table: registrations }
-    fields:
-      - { kind: table-field, column: first_name, required: true }
-      - { kind: table-field, column: last_name, required: true }
-      - { kind: table-field, column: email, required: true }
-      - { kind: table-field, column: dietary_notes }
+    submitTo: { table: applications }
+    display: { submitLabel: Send application }
+    review:
+      enabled: true
+      title: Check your application
+      description: Nothing is sent until you press Send application.
     steps:
-      - { id: name, title: Your name, fields: [first_name, last_name] }
-      - { id: contact, title: Contact and preferences, fields: [email, dietary_notes] }
+      - { id: about, title: About you, fields: [full_name, email] }
+      - { id: project, title: Your project, fields: [category, notes] }
+    fields:
+      - { kind: table-field, column: full_name, label: Full name, required: true }
+      - { kind: table-field, column: email, label: Email, required: true }
+      - kind: standalone
+        name: category
+        label: Category
+        inputType: radio
+        required: true
+        options: [{ value: arts, label: Arts and culture }, { value: science, label: Science }]
+      - { kind: table-field, column: notes, label: 'Anything else?' }
 ```
+
+:::details Where the review is not drawn
+
+- `review` on a single-page or one-question form is refused when the config is read.
+- Without JavaScript the form keeps its steps and is sent from the last one, with no review.
+- A refusal from the server reopens the step holding the first refused field.
+
+:::

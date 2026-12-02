@@ -1,0 +1,132 @@
+# Each person's own account, for every role: two-step sign-in (a code from
+# an authenticator app after the password, with backup codes for a lost
+# phone) and API keys, for an AI client over MCP or a script that acts as
+# her. The depot dispatcher must turn two-step sign-in on: until she has,
+# every page sends her here (config/auth.yaml), and the form says why.
+# Turning it on signs out her other sessions and revokes the API keys she
+# already had, so a key is made after two-step sign-in, not before.
+name: account
+path: /account
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Account · Ferrybox
+  description: Your two-step sign-in and your API keys.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Account
+          - type: container
+            props:
+              className: flex max-w-[560px] flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: h2
+                props:
+                  className: text-sm font-semibold text-foreground
+                content: Two-step sign-in
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  className: text-sm text-foreground
+                content: Two-step sign-in is on. Each sign-in asks for a code from your authenticator app after your password.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  aria-label: Get new backup codes
+                action:
+                  type: auth
+                  method: regenerateBackupCodes
+                  submitLabel: Get new backup codes
+                  onSuccess: { navigate: /account }
+              # Turning it off asks for the password. The depot dispatcher is
+              # not offered it: two-step sign-in is required of her role.
+              - type: form
+                visibility:
+                  when: authenticated
+                  roles: [admin, member]
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  aria-label: Turn off two-step sign-in
+                action:
+                  type: auth
+                  method: disableTwoFactor
+                  submitLabel: Turn off two-step sign-in
+                  submitVariant: outline
+                  onSuccess: { navigate: /account }
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  className: text-sm text-muted-foreground
+                content: Type your password, then scan the code with an authenticator app and type the six digits it shows. Keep the backup codes somewhere safe, for the day your phone is lost.
+              - type: form
+                visibility:
+                  when: authenticated
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  aria-label: Turn on two-step sign-in
+                action:
+                  type: auth
+                  method: enableTwoFactor
+                  submitLabel: Turn on two-step sign-in
+                  onSuccess: { navigate: /account }
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  roles: [dispatcher]
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                props:
+                  className: text-sm text-muted-foreground
+                content: The depot computer is shared, so two-step sign-in stays on for your role.
+              # API keys: for the support team at once, for the dispatcher once
+              # two-step sign-in is on (before that, every request of hers but
+              # the enrolment is refused, a key included).
+              - type: container
+                visibility:
+                  when: authenticated
+                  roles: [admin, member]
+                children:
+                  - $ref: ./_account-keys.yaml
+              - type: container
+                visibility:
+                  when: authenticated
+                  roles: [dispatcher]
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: true }
+                children:
+                  - $ref: ./_account-keys.yaml
+              - type: text
+                element: p
+                visibility:
+                  when: authenticated
+                  roles: [dispatcher]
+                  condition: { field: $user.twoFactorEnabled, operator: eq, value: false }
+                props:
+                  className: pt-4 text-sm text-muted-foreground
+                content: Your API keys appear here once two-step sign-in is on.

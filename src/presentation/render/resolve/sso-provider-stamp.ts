@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isSsoProviderOn } from '@/domain/models/app/auth/sso/sso-service'
+import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import type { App } from '@/domain/models/app'
 import type { Component } from '@/domain/models/app/pages/components'
 
@@ -20,7 +22,9 @@ export interface StampedSsoProvider {
 
 /**
  * Stamp the providers an `auth` form with `strategy: 'sso'` draws a button for
- * into its props: every `auth.sso` entry, or only the one its `provider` names.
+ * into its props: every `auth.sso` entry that is on (its `$env.` values set,
+ * `isSsoProviderOn`), or only the one its `provider` names. A provider that is
+ * off draws no button and routes no email domain.
  * Only the id, the label and the domains travel — the domains so the control
  * can route an email without asking the server, and nothing a browser should
  * not hold. Any other component comes back unchanged.
@@ -36,8 +40,10 @@ export const withSsoProviders = (component: Component, app: App): Component => {
   if (component.type !== 'form' || action?.type !== 'auth' || action.strategy !== 'sso') {
     return component
   }
+  const envLookup = buildEnvLookup(app.env, process.env)
   const providers: readonly StampedSsoProvider[] = (app.auth?.sso ?? [])
     .filter((provider) => typeof action.provider !== 'string' || provider.id === action.provider)
+    .filter((provider) => isSsoProviderOn(provider, envLookup))
     .map((provider) => ({
       id: provider.id,
       label: provider.label,

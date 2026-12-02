@@ -8,12 +8,13 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
+  aiStatusKeyOf,
   buildAiComputeTriggerStatements,
+  buildRefinementNotifySql,
   buildSourceChangedExpr,
   buildSourceContentExpr,
-  escapeSqlString,
-  sqlNumberLiteral,
-  sqlTextLiteral,
+  type AiStatusKey,
+  trimWhitespaceSql,
 } from './ai-field-triggers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -62,7 +63,7 @@ const buildTranslateGuardSql = (fieldName: string, sourceFields: readonly string
   END IF;
 
   -- NULL result when source content is empty
-  IF source_content IS NULL OR btrim(source_content) = '' THEN
+  IF source_content IS NULL OR ${trimWhitespaceSql('source_content')} = '' THEN
     NEW.${quoteSqlIdentifier(fieldName)} = NULL;
     RETURN NEW;
   END IF;`
@@ -73,45 +74,19 @@ const buildTranslateGuardSql = (fieldName: string, sourceFields: readonly string
  * The deterministic synchronous placeholder is the trimmed source content
  * itself — PostgreSQL triggers cannot make outbound HTTP calls, so the column
  * is filled with the (untranslated) source text inside the INSERT transaction.
- * The NOTIFY payload carries `kind: 'translate'`, the source text, and the
- * target language so the `AiComputeListener` invokes the translation prompt
- * path against the configured AI provider (observational — the trigger value
- * is authoritative for the synchronous SELECT immediately after INSERT, like
- * the categorize/summary patterns).
+ * The notification ({@link buildRefinementNotifySql}) starts the translation,
+ * which reads the whole source from the row when it runs (the trigger value is
+ * authoritative for the synchronous SELECT immediately after INSERT).
  */
 const buildTranslateNotifySql = (
   field: AiTranslateField,
   sanitized: string,
   fieldName: string
 ): string => {
-  const targetLanguageLiteral = `'${escapeSqlString(field.targetLanguage)}'`
-  const promptLiteral = sqlTextLiteral(field.prompt)
-  const systemPromptLiteral = sqlTextLiteral(field.systemPrompt)
-  const modelLiteral = sqlTextLiteral(field.model)
-  const temperatureLiteral = sqlNumberLiteral(field.temperature, 'real')
-  const maxTokensLiteral = sqlNumberLiteral(field.maxTokens, 'int')
+  return `  NEW.${quoteSqlIdentifier(fieldName)} = ${trimWhitespaceSql('source_content')};
 
-  return `  NEW.${quoteSqlIdentifier(fieldName)} = btrim(source_content);
-
-  -- Emit NOTIFY so the application layer can observe + log the translate
-  -- compute event and invoke the AI provider for the canonical translation.
-  -- Payload format: JSON with kind discriminator, table, field, source,
-  -- targetLanguage, and configuration overrides.
-  notify_payload := json_build_object(
-    'kind', '${TRANSLATE_PAYLOAD_KIND}',
-    'table', '${escapeSqlString(sanitized)}',
-    'field', '${escapeSqlString(fieldName)}',
-    'record_id', NEW.id,
-    'value', NEW.${quoteSqlIdentifier(fieldName)},
-    'source', left(source_content, 4000),
-    'targetLanguage', ${targetLanguageLiteral},
-    'prompt', ${promptLiteral},
-    'systemPrompt', ${systemPromptLiteral},
-    'model', ${modelLiteral},
-    'temperature', ${temperatureLiteral},
-    'maxTokens', ${maxTokensLiteral}
-  )::text;
-  PERFORM pg_notify('sovrium_ai_compute', notify_payload);
+  -- Start the refinement: the notification names the work, never the record's content.
+${buildRefinementNotifySql(TRANSLATE_PAYLOAD_KIND, sanitized, fieldName)}
 
   RETURN NEW;`
 }
@@ -124,7 +99,8 @@ const buildTranslateNotifySql = (
  */
 const buildTranslateTriggerSql = (
   field: AiTranslateField,
-  sanitized: string
+  sanitized: string,
+  statusKey: AiStatusKey | undefined
 ): readonly string[] => {
   const fieldName = field.name
   const functionBody = `${buildTranslateGuardSql(fieldName, field.sourceFields)}
@@ -132,6 +108,7 @@ const buildTranslateTriggerSql = (
 ${buildTranslateNotifySql(field, sanitized, fieldName)}`
 
   return buildAiComputeTriggerStatements({
+    statusKey,
     sanitized,
     fieldName,
     kindSlug: 'translate',
@@ -157,5 +134,7 @@ export const generateAiTranslateTriggers = (table: Table): readonly string[] => 
   if (aiTranslateFields.length === 0) return []
 
   const sanitized = sanitizeTableName(table.name)
-  return aiTranslateFields.flatMap((field) => buildTranslateTriggerSql(field, sanitized))
+  return aiTranslateFields.flatMap((field) =>
+    buildTranslateTriggerSql(field, sanitized, aiStatusKeyOf(table))
+  )
 }

@@ -5,15 +5,28 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
 import { isGroupReference, stripGroupPrefix } from '@/domain/models/app/auth/groups/group-reference'
 import {
   DENY_WHEN_UNDECLARED,
   evaluatePermission,
   NO_GRANT_ROLE,
   permits,
+  SIGNED_OUT_VISITOR_ROLE,
   type PermissionCaller,
 } from '@/domain/models/app/auth/permission-evaluation'
 import { assignableRoleNames, isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import {
+  declaresMaskRules,
+  maskedEditsOf,
+  maskedFieldsFor,
+  maskRecordFields,
+  withoutMaskedEchoes,
+  type BlockedValue,
+  type MaskReader,
+} from './data-protection-service'
+import { formulaInputsOf } from './formula-read-set-service'
+import { isHiddenEngineColumn } from './hidden-engine-column-service'
 import {
   isStoredValue,
   isWriteOnlyField,
@@ -98,8 +111,23 @@ function shouldExcludeForViewer(fieldName: string, fieldType: string): boolean {
  * Structural shape of a table needed to evaluate the built-in default rules.
  */
 type FieldBearingTable = {
-  readonly fields: readonly { readonly name: string; readonly type: string }[]
+  readonly fields: readonly {
+    readonly name: string
+    readonly type: string
+    readonly relationType?: string | undefined
+    readonly narrowToReadable?: boolean | undefined
+  }[]
 }
+
+/**
+ * A link to many records opted in with `narrowToReadable: true`: the one field
+ * the viewer default shows anyway, narrowed downstream to the linked records she
+ * may read. Any other relation type, or a missing one, keeps it hidden.
+ */
+const isNarrowedToManyLink = (field: FieldBearingTable['fields'][number]): boolean =>
+  field.type === 'relationship' &&
+  field.narrowToReadable === true &&
+  (field.relationType === 'many-to-many' || field.relationType === 'one-to-many')
 
 /**
  * Check if field should be excluded based on the built-in default read rules.
@@ -124,6 +152,9 @@ function isFieldExcludedByDefaultRules(
 
   // Viewer role, and a caller whose stored role grants nothing: most
   // restrictive access
+  // `narrowToReadable` lifts the `viewer` branch only; a stored role that
+  // grants nothing still reads no link.
+  if (userRole === 'viewer' && isNarrowedToManyLink(field)) return false
   if (userRole === 'viewer' || userRole === NO_GRANT_ROLE) {
     return shouldExcludeForViewer(fieldName, field.type)
   }
@@ -135,6 +166,22 @@ function isFieldExcludedByDefaultRules(
 
   return false
 }
+
+/** The `read` a field's own `permissions.fields` entry declares, if any. */
+const declaredReadRuleOf = (app: App, tableName: string, fieldName: string) =>
+  app.tables
+    ?.find((candidate) => candidate.name === tableName)
+    ?.permissions?.fields?.find((entry) => entry.field === fieldName)?.read
+
+/**
+ * Whether `fieldName` is an engine column readable to every reader of the
+ * record (identity, timestamps, authorship metadata, answered at the record's
+ * root): one the table gives no `read` rule of its own. A field the table
+ * declares under such a name with a `read` rule follows that rule, on every
+ * read, like any other field.
+ */
+const isOpenEngineColumn = (app: App, tableName: string, fieldName: string): boolean =>
+  isSystemField(fieldName) && declaredReadRuleOf(app, tableName, fieldName) === undefined
 
 /**
  * Canonical predicate: may this CALLER read `fieldName` on `tableName`?
@@ -158,13 +205,17 @@ function isFieldExcludedByDefaultRules(
  * 0. A `writeOnly` field is readable by no caller, admin-equivalent included.
  * 1. Admin-equivalent roles (the app's resolved top role + built-in `admin`)
  *    bypass every field-level read restriction.
- * 2. System fields (id, timestamps, authorship metadata) are always readable.
+ * 2. System fields (id, timestamps, authorship metadata) are readable, unless
+ *    the table declares a field under that name with a `read` rule of its
+ *    own: that rule then decides, as step 3 does for any field.
  * 3. When the table declares `permissions.fields`, an entry carrying a `read`
  *    decides (role and `group:` entries alike); a missing entry (or one without
  *    `read`) inherits the table-level permission and is readable.
  * 4. Otherwise the built-in default rules apply.
  * 5. A field absent from `table.fields` is readable — existence is a separate
  *    concern, validated by the callers that need a 400.
+ * 6. A formula is readable only when every field it reads, directly or through
+ *    another formula, is readable too (`formulaInputsOf`, conservative).
  */
 export function isFieldReadableByCaller(
   app: App,
@@ -175,8 +226,20 @@ export function isFieldReadableByCaller(
   // 0. A write-only field is read by no caller, the admin included: the one
   // rule the admin bypass below does not cross.
   if (isWriteOnlyField(app, tableName, fieldName)) return false
-  return isFieldReadableUnderFieldRules(app, tableName, caller, fieldName)
+  // The engine's hidden columns are no field (the hand colours reach a reader as `_cellColors`).
+  if (isHiddenEngineColumn(fieldName)) return false
+  return isFieldReadableUnderFieldRules(app, tableName, asFieldReader(app, caller), fieldName)
 }
+
+/**
+ * The caller a field's READ grant is judged for. The visitor of an app with no
+ * `auth` block (the `guest` placeholder every request of such an app carries)
+ * is a reader with no session, as she is everywhere else: she holds a field
+ * open to `all`, never one kept to `authenticated` or to a list of roles, which
+ * nobody can sign in to hold there. Every other caller is judged as she is.
+ */
+export const asFieldReader = (app: App, caller: PermissionCaller): PermissionCaller =>
+  isNoAuthVisitor(caller.role ?? '', app) ? { ...caller, role: SIGNED_OUT_VISITOR_ROLE } : caller
 
 /**
  * The ordinary field rules, without the write-only refusal: steps 1–5 of
@@ -186,6 +249,39 @@ export function isFieldReadableByCaller(
  * no `write` audience of its own.
  */
 export function isFieldReadableUnderFieldRules(
+  app: App,
+  tableName: string,
+  caller: PermissionCaller,
+  fieldName: string
+): boolean {
+  if (!isOwnFieldReadable(app, tableName, caller, fieldName)) return false
+  // A formula is read only by a reader who may read every field it reads,
+  // directly or through another formula: left out for any other reader
+  // exactly as the field she may not read, on every door that asks here.
+  const table = app.tables?.find((t) => t.name === tableName)
+  return [...formulaInputsOf(table, fieldName)].every(
+    (input) =>
+      !isWriteOnlyField(app, tableName, input) && isOwnFieldReadable(app, tableName, caller, input)
+  )
+}
+
+/**
+ * Whether `caller` reads `fieldName` by its OWN rule, before what a formula
+ * reads is judged: write-only refused, then steps 1–5 of
+ * {@link isFieldReadableByCaller}. Asked only where a formula's own grant is
+ * compared with what its inputs allow (the validate notice).
+ */
+export const isFieldReadableByOwnRule = (
+  app: App,
+  tableName: string,
+  caller: PermissionCaller,
+  fieldName: string
+): boolean =>
+  !isWriteOnlyField(app, tableName, fieldName) &&
+  isOwnFieldReadable(app, tableName, asFieldReader(app, caller), fieldName)
+
+/** Steps 1–5 of {@link isFieldReadableByCaller} for the field's own rule alone. */
+function isOwnFieldReadable(
   app: App,
   tableName: string,
   caller: PermissionCaller,
@@ -201,9 +297,7 @@ export function isFieldReadableUnderFieldRules(
   // override.
   if (isAdminEquivalent(userRole, app)) return true
 
-  // Always readable: system fields (including authorship metadata). These are
-  // transformed by record-transformer into root-level camelCase properties.
-  if (isSystemField(fieldName)) return true
+  if (isOpenEngineColumn(app, tableName, fieldName)) return true
 
   const table = app.tables?.find((t) => t.name === tableName)
 
@@ -218,6 +312,31 @@ export function isFieldReadableUnderFieldRules(
   }
 
   return !isFieldExcludedByDefaultRules(fieldName, userRole, table)
+}
+
+/**
+ * Whether `caller` reads `fieldName` of `tableName` only because it is a link
+ * to many records that says `narrowToReadable`: the built-in viewer default
+ * would hide it, and the opt-in lifts exactly that. The opt-in shows the
+ * link's own records; a lookup, rollup or count read through the link is not
+ * opted in with it, so the callers that judge such values ask this.
+ */
+export function isReadOnlyThroughNarrowing(
+  app: App,
+  tableName: string,
+  caller: PermissionCaller,
+  fieldName: string
+): boolean {
+  const role = asFieldReader(app, caller).role ?? ''
+  if (role !== 'viewer' || isAdminEquivalent(role, app)) return false
+  const table = app.tables?.find((t) => t.name === tableName)
+  if (table === undefined || table.permissions?.fields !== undefined) return false
+  const field = table.fields.find((f) => f.name === fieldName)
+  return (
+    field !== undefined &&
+    isNarrowedToManyLink(field) &&
+    shouldExcludeForViewer(fieldName, field.type)
+  )
 }
 
 /**
@@ -256,6 +375,8 @@ export function filterReadableFields<T extends Record<string, unknown>>(
     caller: PermissionCaller
     record: T
     includeWriteOnly?: boolean | undefined
+    /** Read `mask` data-protection values whole: an automation, acting for the app. */
+    revealProtected?: boolean | undefined
   }>
 ): Readonly<Record<string, unknown>> {
   const { app, tableName, caller, record } = params
@@ -265,12 +386,129 @@ export function filterReadableFields<T extends Record<string, unknown>>(
   // One predicate, applied per field. Keeping this in step with the query-side
   // validators is the point: a field the response strips must not remain
   // queryable, and a field the response returns must remain queryable.
-  return Object.keys(record).reduce<Record<string, unknown>>((acc, fieldName) => {
-    if (!readable(app, tableName, caller, fieldName)) {
+  const kept = Object.keys(record).reduce<Record<string, unknown>>((acc, fieldName) => {
+    // The engine's hidden columns are no field for any reader, an automation nobody started included.
+    if (isHiddenEngineColumn(fieldName) || !readable(app, tableName, caller, fieldName)) {
       return acc // Omit the field from the response
     }
     return { ...acc, [fieldName]: record[fieldName] }
   }, {})
+  return params.revealProtected === true ? kept : maskedForCallers(app, tableName, [caller], kept)
+}
+
+/**
+ * Whether the caller reads a field of `tableName` whole: she may read it and
+ * reads it unmasked. The masked set is computed once, so the predicate may be
+ * asked of every field of a row.
+ */
+export const unmaskedFieldReader = (
+  app: App,
+  tableName: string,
+  caller: PermissionCaller
+): ((fieldName: string) => boolean) => {
+  const masked = maskedFieldNamesFor(app, tableName, [caller])
+  return (fieldName) =>
+    !masked.has(fieldName) && isFieldReadableByCaller(app, tableName, caller, fieldName)
+}
+
+/** The fields of `tableName` the callers read masked: none of them is revealed the value. */
+export function maskedFieldNamesFor(
+  app: App,
+  tableName: string,
+  callers: readonly PermissionCaller[]
+): ReadonlySet<string> {
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  if (!declaresMaskRules(table)) return new Set()
+  return maskedFieldsFor(table, maskReaderOf(app, callers))
+}
+
+/**
+ * An update's fields, less each masked field whose sent value is the masked
+ * text the callers read of the stored value: sending a record back as read
+ * keeps the stored number.
+ */
+export function withoutMaskedEchoesFor(
+  scope: Readonly<{ app: App; tableName: string; callers: readonly PermissionCaller[] }>,
+  change: Readonly<Record<string, unknown>>,
+  stored: Readonly<Record<string, unknown>> | undefined
+): Readonly<Record<string, unknown>> {
+  const { app, tableName, callers } = scope
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  if (!declaresMaskRules(table)) return change
+  return withoutMaskedEchoes(table, change, stored, maskReaderOf(app, callers))
+}
+
+/**
+ * An update's `fields` as its writer sends them, less each masked field sent
+ * back as she reads it ({@link withoutMaskedEchoesFor}). A write no person
+ * made (no `userRole`) sends what it read, which an automation reads unmasked.
+ */
+export function withoutWriterMaskedEchoes(
+  write: Readonly<{
+    app: App
+    tableName: string
+    fields: Readonly<Record<string, unknown>>
+    userRole?: string | undefined
+    userGroups?: readonly string[] | undefined
+  }>,
+  stored: Readonly<Record<string, unknown>> | undefined
+): Readonly<Record<string, unknown>> {
+  if (write.userRole === undefined) return write.fields
+  const callers = [{ role: write.userRole, groups: write.userGroups ?? [] }]
+  return withoutMaskedEchoesFor(
+    { app: write.app, tableName: write.tableName, callers },
+    write.fields,
+    stored
+  )
+}
+
+/**
+ * The masked fields of an update its writer sent back edited from their masked
+ * text ({@link maskedEditsOf}); none for a write no person made.
+ */
+export function writerMaskedEdits(
+  write: Readonly<{
+    app: App
+    tableName: string
+    fields: Readonly<Record<string, unknown>>
+    userRole?: string | undefined
+    userGroups?: readonly string[] | undefined
+  }>,
+  stored: Readonly<Record<string, unknown>> | undefined
+): readonly BlockedValue[] {
+  if (write.userRole === undefined) return []
+  const table = write.app.tables?.find((candidate) => candidate.name === write.tableName)
+  const callers = [{ role: write.userRole, groups: write.userGroups ?? [] }]
+  return maskedEditsOf(table, write.fields, stored, maskReaderOf(write.app, callers))
+}
+
+/** Who reads a masked value, as the data-protection rules judge her. */
+const maskReaderOf = (app: App, callers: readonly PermissionCaller[]): MaskReader => ({
+  isAdmin: callers.some(
+    (caller) =>
+      caller.adminEquivalent === true ||
+      (caller.role !== undefined && isAdminEquivalent(caller.role, app))
+  ),
+  roles: callers.flatMap((caller) => [
+    ...(caller.role === undefined ? [] : [caller.role]),
+    ...(caller.groups ?? []).map((group) => `group:${group}`),
+  ]),
+})
+
+/**
+ * The `mask` data-protection rules of `tableName` applied to what the callers
+ * read: a field is shown whole when one of them is an administrator or holds
+ * a role (or group) its rule's `revealTo` lists, and masked otherwise.
+ */
+export function maskedForCallers(
+  app: App,
+  tableName: string,
+  callers: readonly PermissionCaller[],
+  record: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  const table = app.tables?.find((candidate) => candidate.name === tableName)
+  if (!declaresMaskRules(table)) return record
+  return maskRecordFields(table, record, maskReaderOf(app, callers))
 }
 
 /**
@@ -285,13 +523,20 @@ export function filterFieldsReadableByAny<T extends Record<string, unknown>>(
     callers: readonly PermissionCaller[]
     record: T
     includeWriteOnly?: boolean | undefined
+    revealProtected?: boolean | undefined
   }>
 ): Readonly<Record<string, unknown>> {
-  const { callers, ...rest } = params
-  return callers.reduce<Readonly<Record<string, unknown>>>(
-    (readable, caller) => ({ ...readable, ...filterReadableFields({ ...rest, caller }) }),
+  const { callers, revealProtected, ...rest } = params
+  const readable = callers.reduce<Readonly<Record<string, unknown>>>(
+    (merged, caller) => ({
+      ...merged,
+      ...filterReadableFields({ ...rest, caller, revealProtected: true }),
+    }),
     {}
   )
+  return revealProtected === true
+    ? readable
+    : maskedForCallers(rest.app, rest.tableName, callers, readable)
 }
 
 /**
@@ -310,11 +555,33 @@ export function writeOnlyPresence(
   }>
 ): Readonly<Record<string, boolean>> | undefined {
   const { app, tableName, caller, record } = params
+  const reader = asFieldReader(app, caller)
   const names = writeOnlyFieldNames(app, tableName).filter((name) =>
-    isFieldReadableUnderFieldRules(app, tableName, caller, name)
+    isFieldReadableUnderFieldRules(app, tableName, reader, name)
   )
   if (names.length === 0) return undefined
   return Object.fromEntries(names.map((name) => [name, isStoredValue(record[name])]))
+}
+
+/**
+ * The `_writeOnly` block a records-API answer carries beside `fields`, as a
+ * spread: `{ _writeOnly: { <field>: true | false } }` for the write-only fields
+ * the caller could read under the ordinary field rules, judged on the STORED
+ * row (the value itself never reaches the answer). Empty when the table has no
+ * such field, or when no caller is named — a write answered as stored.
+ */
+export const writeOnlyBlock = (input: {
+  readonly app?: App | undefined
+  readonly tableName: string
+  readonly userRole?: string | undefined
+  readonly userGroups?: readonly string[] | undefined
+  readonly record: Readonly<Record<string, unknown>>
+}): { readonly _writeOnly?: Readonly<Record<string, boolean>> } => {
+  const { app, tableName, userRole, record } = input
+  if (app === undefined || userRole === undefined || userRole === '') return {}
+  const caller = { role: userRole, groups: input.userGroups ?? [] }
+  const presence = writeOnlyPresence({ app, tableName, caller, record })
+  return presence === undefined ? {} : { _writeOnly: presence }
 }
 
 const isValueMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -419,11 +686,27 @@ const declaredReadList = (
  * an admin-only field included. The records API's admin bypass is deliberately
  * not counted: counted, no field would ever qualify.
  *
+ * A formula qualifies when a field it reads does, directly or through another
+ * formula.
+ *
  * Used where a value leaves the app without a caller to judge it against, so a
  * field nobody may read never does: a webhook payload, its previous values and
  * changed fields, and a test send's sample.
  */
-export const isFieldReadByNoOne = (app: App, tableName: string, fieldName: string): boolean => {
+export const isFieldReadByNoOne = (app: App, tableName: string, fieldName: string): boolean =>
+  isOwnFieldReadByNoOne(app, tableName, fieldName) ||
+  [...formulaInputsOf(tableOf(app, tableName), fieldName)].some((input) =>
+    isOwnFieldReadByNoOne(app, tableName, input)
+  )
+
+/** The table of `app` named `tableName`, if declared. */
+const tableOf = (app: App, tableName: string) =>
+  app.tables?.find((candidate) => candidate.name === tableName)
+
+/** {@link isFieldReadByNoOne} on the field's own rule, before what a formula reads. */
+const isOwnFieldReadByNoOne = (app: App, tableName: string, fieldName: string): boolean => {
+  // The engine's hidden columns are no field: never carried in a payload as one.
+  if (isHiddenEngineColumn(fieldName)) return true
   if (isWriteOnlyField(app, tableName, fieldName)) return true
   const read = declaredReadList(app, tableName, fieldName)
   if (read === undefined) return false
@@ -453,14 +736,31 @@ export const withoutFieldsReadByNoOne = (
  * to the app's top role, see `isAdminEquivalent`) and none of which is a
  * `group:` reference; `read: []` qualifies too. No entry, an entry without
  * `read`, `'all'`, `'authenticated'`, and any list naming a role below the admin
- * tier or a group do not. System columns never do.
+ * tier or a group do not. An engine column never does unless the table declares
+ * a field under its name with a `read` rule of its own, which then decides as
+ * for any field (the column carries the root author value too, so it goes with it).
+ *
+ * A formula qualifies when a field it reads does, directly or through another
+ * formula.
  *
  * Used where a row leaves for an audience that is not one caller: the data a
  * record trigger hands its run, which every step may forward and run history
  * stores.
  */
-export const isFieldAdminOnly = (app: App, tableName: string, fieldName: string): boolean => {
-  if (isSystemField(fieldName)) return false
+export const isFieldAdminOnly = (app: App, tableName: string, fieldName: string): boolean =>
+  isOwnFieldAdminOnly(app, tableName, fieldName) ||
+  [...formulaInputsOf(tableOf(app, tableName), fieldName)].some((input) =>
+    isOwnFieldAdminOnly(app, tableName, input)
+  )
+
+/** {@link isFieldAdminOnly} on the field's own rule, before what a formula reads. */
+const isOwnFieldAdminOnly = (app: App, tableName: string, fieldName: string): boolean => {
+  // The engine's hidden columns are no field: never carried in an automation's record.
+  if (isHiddenEngineColumn(fieldName)) return true
+  // The engine-name rule every read follows: an engine column stays unless the
+  // table gives a field under its name a read rule of its own (a rule names a
+  // declared field only, `table-permission-fields-validation.ts`).
+  if (isOpenEngineColumn(app, tableName, fieldName)) return false
   // A write-only field is narrower still: kept from the admin too, so never
   // carried where admin-only fields are not.
   if (isWriteOnlyField(app, tableName, fieldName)) return true

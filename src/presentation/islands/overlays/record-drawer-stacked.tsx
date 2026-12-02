@@ -17,6 +17,7 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { DrawerContent } from './record-drawer-content'
 import { SheetFooter } from './record-drawer-footer'
+import { LoadedRecordContext } from './record-drawer-held-names'
 import { ReadFailed } from './record-drawer-read-failed'
 import { useTableRecordRead } from './record-drawer-record-read'
 import { useRecordSave } from './record-drawer-save'
@@ -108,7 +109,7 @@ export function StackedRecordBody(props: StackedRecordProps): ReactElement {
       </>
     )
   return (
-    <>
+    <LoadedRecordContext.Provider value={read.record}>
       {backButton}
       <DrawerContent
         fields={section.fields}
@@ -132,10 +133,10 @@ export function StackedRecordBody(props: StackedRecordProps): ReactElement {
         words={words}
         canEdit={section.canEdit}
         loading={read.loading}
-        unchanged={holdsLoadedValues(values, read.baseline)}
+        unchanged={holdsLoadedValues(values, read.baseline, section.fields)}
         save={save}
         onCancel={onBack}
       />
-    </>
+    </LoadedRecordContext.Provider>
   )
 }

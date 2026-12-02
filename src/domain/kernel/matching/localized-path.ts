@@ -107,6 +107,15 @@ export const languageOwnAddresses = (
   })
 
 /**
+ * The address a route pattern is published at in an app declaring ONE
+ * language: the path as declared, unprefixed, since there is no other
+ * language to tell apart. A `:lang` segment is still filled in, and a path
+ * already naming the language keeps its literal address.
+ */
+export const oneLanguageAddress = (language: string, path: string): string =>
+  declaresLanguageSegment(path) ? withLanguagePrefix(language, path) : path
+
+/**
  * Every address a per-language path is served at, in declaration order. A
  * plain string path gives none: where it is served depends on the languages
  * the app declares, which {@link languageAlternates} reads.

@@ -6,13 +6,7 @@
  */
 
 import { authoredReferenceRoots } from '../authored-references'
-import { hydratedFieldIdOf } from '../hydrated-field-reference'
-import {
-  buildAutomationContext,
-  isTemplateHelperName,
-  lookupPath,
-  resolveTriggerInString,
-} from '../resolve-trigger-data'
+import { buildAutomationContext, resolveRunContextValue } from '../resolve-trigger-data'
 import {
   handlerFilledPropsFor,
   renderActionProps,
@@ -46,51 +40,6 @@ import type { TemplateRenderer } from '@/application/ports/services/template-eng
  * operator — so it stays separate). Two verbatim copies is already worth
  * one source of truth.
  */
-
-/** Matches a string that is *exactly* one `{{ path.to.value }}` template
- *  (no surrounding text) — those unwrap to the raw value at that path,
- *  preserving arrays/objects. */
-const SIMPLE_PATH = /^\{\{\s*([\w.]+)\s*\}\}$/
-
-/**
- * Resolve a prop value against the run context, recursively:
- *  - whole-string `{{path}}` → raw value at that path (arrays/objects survive),
- *    except a hydrated relationship or user field, which is its id
- *  - interpolated string (`"order-{{trigger.data.id}}"`) → string substitution
- *  - array / object → recurse into each element / value
- *  - scalar non-string (numbers like `count: 2`) → returned verbatim
- */
-export const resolveRunContextValue = (
-  value: unknown,
-  context: Readonly<Record<string, unknown>>,
-  templates: TemplateRenderer
-): unknown => {
-  if (typeof value === 'string') {
-    const whole = SIMPLE_PATH.exec(value.trim())
-    if (whole === null) return resolveTriggerInString(value, context, templates)
-    const name = whole[1] as string
-    const found = lookupPath(context, name)
-    // A trigger's relationship or user field, referenced whole, is its id, as
-    // it is at the top level of a run (see `../hydrated-field-reference`).
-    const hydratedId = hydratedFieldIdOf(found)
-    if (hydratedId !== undefined) return hydratedId
-    // A helper (`{{now}}`) is rendered, as it is at the top level of a run. Only
-    // a helper: an unknown path stays `undefined` rather than rendering to ''.
-    return found === undefined && isTemplateHelperName(name, templates)
-      ? resolveTriggerInString(value, context, templates)
-      : found
-  }
-  if (Array.isArray(value)) return value.map((v) => resolveRunContextValue(v, context, templates))
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [
-        k,
-        resolveRunContextValue(v, context, templates),
-      ])
-    )
-  }
-  return value
-}
 
 /** The action's props as authored, ready for the template pass (see
  *  `ActionRunContext.authoredProps`) — or, for final props, the props as
@@ -221,7 +170,14 @@ export const fillNestedActionProps = (
   runContext: ActionRunContext,
   context: Readonly<Record<string, unknown>>
 ): RenderedActionProps => {
-  if (!isContainer(action)) return renderNestedActionProps(action, context, runContext.templates)
+  if (!isContainer(action)) {
+    const rendered = renderNestedActionProps(action, context, runContext.templates)
+    // What its record keeps: the same props, rendered from listed values already `***`.
+    const recorded = runContext.recordedView?.(context, runContext.previousSteps)
+    if (recorded === undefined) return rendered
+    const { props } = renderNestedActionProps(action, recorded, runContext.templates)
+    return { ...rendered, recordedProps: props }
+  }
   const own = nestedTemplateVars(action, (vars) =>
     resolveRunContextValue(vars, context, runContext.templates)
   )

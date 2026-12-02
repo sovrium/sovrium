@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=waitlist-responses-filter&exportLabel=Export%20CSV&facetField=team_size&facetLabel=Team%20size&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20signup&newSheet=waitlist_responses-record&searchLabel=&searchPlaceholder=Search%20signups&table=waitlist_responses&toolbarLabel=Signup%20controls
+name: waitlist-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Signup controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search signups
+    props:
+      aria-label: Search signups
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: waitlist-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Team size
+      aria-label: Team size
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: waitlist_responses
+      field: team_size
+    publishes:
+      bindTo: waitlist-responses-filter
+      field: team_size
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: waitlist-responses-filter
+    fieldsFrom:
+      table: waitlist_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: waitlist-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/waitlist_responses/export?format=csv
+          filename: waitlist_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: waitlist-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: waitlist_responses
+      - type: button
+        label: New signup
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: waitlist-responses-filter
+          state: failed
+        action:
+          action: openSheet
+          component: waitlist_responses-record

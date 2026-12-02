@@ -37,12 +37,13 @@ export const CheckConstraintSchema = Schema.Struct({
   ),
 
   /**
-   * SQL check expression
+   * A condition in the formula language over the table's fields
    */
   check: Schema.String.pipe(
     Schema.annotate({
       title: 'Check Expression',
-      description: 'PostgreSQL boolean expression that must evaluate to TRUE for valid data',
+      description:
+        "A condition every row must meet, written in the formula language over the table's fields: compare fields with the formula's operators and call formula functions (`amount > 0`, `end_date > start_date`). The database enforces it on every write.",
       examples: [
         '(is_active = false) OR (email IS NOT NULL)',
         'price > 0',

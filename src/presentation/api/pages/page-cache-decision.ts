@@ -19,6 +19,8 @@
 import { Effect } from 'effect'
 import { ContentDirReader } from '@/application/ports/services/content-dir-reader'
 import { computeAppRenderChecksum } from '@/domain/models/app/app-render-checksum'
+import { carriesAuthorizeRequest } from '@/domain/models/app/auth/authorize-resume-service'
+import { isRefusedLinkQuery } from '@/domain/models/app/auth/magic-link-refusal-service'
 import { isSessionEndedQuery } from '@/domain/models/app/auth/session-ended-marker'
 import { FORM_ANSWERED_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
 import { getPageCacheKey } from '@/domain/models/app/pages/page-cache-key'
@@ -32,6 +34,7 @@ import { pageWindowVariantKey, resolvePageWindow } from '@/domain/models/app/pag
 import { parseEcoPageCache } from '@/domain/models/process-env/eco/eco-page-cache'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { isDevCacheDisabled } from '@/infrastructure/process/env'
+import { carriesCredential } from '@/presentation/api/middleware/request-credential'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { RenderablePathCacheability } from '@/domain/models/app/pages/page-cacheability'
@@ -76,6 +79,19 @@ export const PRIVATE_CACHE_CONTROL = 'private, no-cache'
  */
 export const PER_VISIT_CACHE_CONTROL = 'private, no-store'
 
+/**
+ * Whether a request carried a credential (`carriesCredential`), on a server
+ * that reads sessions at all: such a request is answered for its sender alone,
+ * whoever it resolved to. Where no session is read, a credential resolves
+ * nobody, on a page or through its API, and changes nothing.
+ */
+export const credentialOf = (
+  c: Context,
+  server: { readonly getSession?: unknown }
+): { readonly carriesCredential: boolean } => ({
+  carriesCredential: server.getSession !== undefined && carriesCredential(c),
+})
+
 /** The pre-render disposition of one page request. */
 export interface PageCacheDecision {
   /** Whether the cache may be read from and written to for this request. */
@@ -90,8 +106,8 @@ export interface PageCacheDecision {
  * Decide, before any rendering happens, whether this request may use the page
  * cache — and what `Cache-Control` a bypass should carry.
  *
- * The cache is usable only for an anonymous, non-preview request to a
- * `'static'` or `'content'` path while `ECO_PAGE_CACHE` is on. Everything else
+ * The cache is usable only for an anonymous, non-preview request carrying no
+ * credential to a `'static'` or `'content'` path while `ECO_PAGE_CACHE` is on. Everything else
  * renders fresh; a session or preview render (or a cache-off render) must stay
  * private, while an anonymous bypass of a dynamic path is still shareable
  * downstream — revalidated on every visit when the page reads record data,
@@ -104,18 +120,31 @@ export function decidePageCache(
     readonly session?: SessionInfo
     readonly previewMode?: boolean
     readonly requestQuery?: Readonly<Record<string, string>>
+    /** The table passwords this visitor typed on a page (`readPassword`). */
+    readonly unlockedReadPasswords?: ReadonlySet<string>
+    /** A draft language previewed (`page-language-request.ts`). */
+    readonly servesDraftLanguages?: boolean
+    /**
+     * Whether the request carried a credential (a session cookie, an API key,
+     * an `Authorization` header). Such a request is answered for its sender
+     * alone, never stored nor shared, even when no session resolved from it.
+     */
+    readonly carriesCredential?: boolean
   }
 ): PageCacheDecision {
   const cacheEnabled = parseEcoPageCache(process.env) === 'on' && !isDevCacheDisabled()
-  // A sign-in page told its reader's session ended says so for that reader only.
+  // A sign-in page told its reader's session ended, or her link was refused, says so for her only.
   const anonymousRender =
     request.session === undefined &&
+    request.carriesCredential !== true &&
     request.previewMode !== true &&
-    !isSessionEndedQuery(request.requestQuery)
+    !isSessionEndedQuery(request.requestQuery) &&
+    !isRefusedLinkQuery(request.requestQuery)
   const shareableBypass = cacheEnabled && anonymousRender
   const classification = classifyRenderablePath(app, path)
-  // A page drawn back after a form posted without JavaScript answers one visitor.
-  if (request.requestQuery?.[FORM_ANSWERED_PARAM] !== undefined) {
+  // A page drawn back after a form posted without JavaScript, or for a visitor
+  // holding a table password, answers one visitor.
+  if (answersOneVisitor(request)) {
     return { usable: false, bypassCacheControl: PER_VISIT_CACHE_CONTROL, classification }
   }
   return {
@@ -126,10 +155,28 @@ export function decidePageCache(
 }
 
 /**
+ * Whether a render answers one visitor alone: a page drawn back after a form
+ * posted without JavaScript, one drawn for a visitor who typed a table's
+ * password on a page, who reads records other visitors do not, a draft
+ * language a preview draws for its reader, or a sign-in page carrying an
+ * application's authorize request (once she is signed in, the same address
+ * sends her on). No such copy is stored or shared.
+ */
+const answersOneVisitor = (request: {
+  readonly requestQuery?: Readonly<Record<string, string>>
+  readonly unlockedReadPasswords?: ReadonlySet<string>
+  readonly servesDraftLanguages?: boolean
+}): boolean =>
+  (request.unlockedReadPasswords?.size ?? 0) > 0 ||
+  request.requestQuery?.[FORM_ANSWERED_PARAM] !== undefined ||
+  carriesAuthorizeRequest(request.requestQuery) ||
+  request.servesDraftLanguages === true
+
+/**
  * The `Cache-Control` a bypass carries: never stored for an invitation page or
  * a page reading the visitor's own cookie (a two-step code page);
  * otherwise private unless the render is anonymous
- * with the cache on; otherwise revalidated on every visit when the page reads
+ * with the cache on, and private for a page drawn for its reader (a spreadsheet); otherwise revalidated on every visit when the page reads
  * record data, and briefly shareable when it varies only with its URL.
  */
 function bypassCacheControlFor(
@@ -139,7 +186,7 @@ function bypassCacheControlFor(
   if (classification.page?.invitation !== undefined || classification.perVisit === true) {
     return PER_VISIT_CACHE_CONTROL
   }
-  if (!shareableBypass) return PRIVATE_CACHE_CONTROL
+  if (!shareableBypass || classification.perReader === true) return PRIVATE_CACHE_CONTROL
   return classification.readsRecordData
     ? REVALIDATED_PAGE_CACHE_CONTROL
     : SHARED_BYPASS_CACHE_CONTROL

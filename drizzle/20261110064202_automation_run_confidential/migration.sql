@@ -1,0 +1,1 @@
+ALTER TABLE "system"."automation_runs" ADD COLUMN "confidential" boolean DEFAULT false NOT NULL;

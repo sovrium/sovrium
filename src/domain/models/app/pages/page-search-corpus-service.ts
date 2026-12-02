@@ -6,11 +6,11 @@
  */
 
 import { primaryPagePath } from '@/domain/kernel/matching/localized-path'
-import { evaluateFormAccess, toFormAccessSession } from '@/domain/models/app/forms/form-access-flow'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import { isHiddenInLanguage } from '@/domain/models/app/pages/component-i18n-service'
 import { isArticleReadable } from './content-dir-access'
 import { extractMatchExcerpt, stripMarkdownToPlainText } from './content-dir-excerpt'
-import { readEmbeddedFormRef } from './embedded-form-ref'
+import { embeddedFormRefs, isListablePage, opensOnePage } from './page-access-check'
 import type { PageAccess } from './access'
 import type { Page } from './page'
 import type { App } from '@/domain/models/app'
@@ -25,8 +25,8 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
  * text components, or a `contentDir` article's markdown — never a value rendered
  * from a record: one role's rows must not surface in another role's results.
  *
- * The filter is `checkPageAccess`, the check the router applies when the reader
- * opens the page. NOT `isPublicPage`: that is the static index's predicate, and
+ * The filter is `isListablePage`, built on the check the router applies when the
+ * reader opens the page. NOT `isPublicPage`: that is the static index's predicate, and
  * the static file must stay public-only whatever this corpus answers. The router
  * composes ONE more gate on top of it — a page embedding a `formRef` the reader
  * may not use answers 404 — and the corpus composes the same one, so a page the
@@ -95,84 +95,47 @@ const isOutsideTheCorpus = (component: Readonly<Record<string, unknown>>): boole
   )
 }
 
+/**
+ * The text a page shows, in `lang`, the language the document is indexed in: a
+ * subtree that language hides (`i18n.<lang>.hidden`) is not on its page, so it
+ * is not in the corpus either.
+ */
 const collectComponentText = (
   node: unknown,
-  resolve: (text: string) => string
+  resolve: (text: string) => string,
+  lang: string | undefined
 ): readonly string[] => {
   if (typeof node === 'string') return [resolve(node)]
   if (node === null || typeof node !== 'object') return []
   const component = node as Readonly<Record<string, unknown>>
-  if (isOutsideTheCorpus(component)) return []
+  if (isOutsideTheCorpus(component) || isHiddenInLanguage(component, lang)) return []
   const own = typeof component['content'] === 'string' ? [resolve(component['content'])] : []
   const children = Array.isArray(component['children'])
-    ? component['children'].flatMap((child) => collectComponentText(child, resolve))
+    ? component['children'].flatMap((child) => collectComponentText(child, resolve, lang))
     : []
   return [...own, ...children]
 }
 
-type Templates = App['components']
-
-const templateNamed = (name: string, templates: Templates): unknown =>
-  (templates ?? []).find((template) => (template as { readonly name?: unknown }).name === name)
-
-/** The template a `{ component: name }` / `{ $ref: name }` node names, if any. */
-const referenceName = (node: Readonly<Record<string, unknown>>): string | undefined => {
-  if (typeof node['component'] === 'string') return node['component']
-  return typeof node['$ref'] === 'string' ? node['$ref'] : undefined
-}
-
-/**
- * Every `formRef` reachable from `node`: every nested value, and every template
- * a reference names (each expanded once per path, so a cycle ends).
- *
- * WIDER than the router's walk on purpose. The router skips a subtree hidden
- * from the session by `visibility`; this walk cannot evaluate that rule in the
- * domain, so it counts the form anyway. The cost is a page left out of a search
- * it could have appeared in — never a page the router would refuse appearing.
- */
-const collectFormRefs = (
-  node: unknown,
-  templates: Templates,
-  expanding: ReadonlySet<string>
-): readonly string[] => {
-  if (Array.isArray(node))
-    return node.flatMap((item) => collectFormRefs(item, templates, expanding))
-  if (node === null || typeof node !== 'object') return []
-  const record = node as Readonly<Record<string, unknown>>
-  const ref = readEmbeddedFormRef(record)
-  const own = ref === undefined ? [] : [ref]
-  const name = referenceName(record)
-  const referenced =
-    name !== undefined && !expanding.has(name)
-      ? collectFormRefs(templateNamed(name, templates), templates, new Set([...expanding, name]))
-      : []
-  const nested = Object.values(record).flatMap((value) =>
-    typeof value === 'object' ? collectFormRefs(value, templates, expanding) : []
-  )
-  return [...own, ...referenced, ...nested]
-}
-
 /** The forms a page embeds by `formRef`, templates followed. */
-const pageFormRefs = (page: Page, app: App): readonly string[] => [
-  ...new Set(collectFormRefs(page.components ?? [], app.components, new Set())),
-]
+const pageFormRefs = (page: Page, app: App): readonly string[] =>
+  embeddedFormRefs(page.components, app)
 
 const translatorFor =
   (app: App) =>
   (text: string): string =>
     resolveTranslationPattern(text, app.languages?.default ?? 'en', app.languages)
 
-/** The declared, navigable pages (no `:param` segment) as search documents. */
+/** The declared pages whose address opens one page (no `:param`, no `*`) as search documents. */
 export const declaredPageDocuments = (app: App): readonly PageSearchDocument[] => {
   const resolve = translatorFor(app)
   return (app.pages ?? []).flatMap((page): readonly PageSearchDocument[] => {
     // A path per language is found at its default-language address.
     const url = primaryPagePath(page.path, app.languages?.default)
-    if (url.includes(':')) return []
+    if (!opensOnePage(url)) return []
     const metaTitle = typeof page.meta?.title === 'string' ? resolve(page.meta.title) : ''
     const title = metaTitle.length > 0 ? metaTitle : page.name
     const text = (page.components ?? [])
-      .flatMap((component) => collectComponentText(component, resolve))
+      .flatMap((component) => collectComponentText(component, resolve, app.languages?.default))
       .join(' ')
       .replace(/\s+/g, ' ')
       .trim()
@@ -216,31 +179,21 @@ export const articleDocument = (
 })
 
 /**
- * Whether every form a document's page embeds admits the reader — the router's
- * second gate. A `formRef` naming no declared form is ignored, as on a visit.
+ * The router's whole verdict on opening a document's page — `isListablePage`,
+ * the judgement every engine-built page list reads (access, embedded forms, no
+ * shared password, an address that opens one page) — then an article's own
+ * `access`.
  */
-const embeddedFormsAdmit = (
-  formRefs: readonly string[],
-  app: App,
-  session: SessionInfo | undefined
-): boolean => {
-  const formSession = session === undefined ? undefined : toFormAccessSession(session, app)
-  return formRefs.every((ref) => {
-    const form = app.forms?.find((candidate) => candidate.name === ref)
-    return (
-      form === undefined || evaluateFormAccess(form.access?.require, formSession).kind === 'allow'
-    )
-  })
-}
-
-/** The router's whole verdict on opening a document's page: access, then embedded forms. */
 const isReadableBy = (
-  document: Pick<PageSearchDocument, 'access' | 'articleAccess' | 'formRefs'>,
+  document: Pick<PageSearchDocument, 'url' | 'access' | 'articleAccess' | 'formRefs'>,
   app: App,
   session: SessionInfo | undefined
 ): boolean =>
-  isArticleReadable(document.access, document.articleAccess, app, session) &&
-  embeddedFormsAdmit(document.formRefs, app, session)
+  isListablePage(
+    { path: document.url, access: document.access, formRefs: document.formRefs },
+    app,
+    session
+  ) && isArticleReadable(document.access, document.articleAccess, app, session)
 
 /**
  * The documents this reader may open — the router's own page-access check, then
@@ -261,11 +214,15 @@ export const documentsReadableBy = (
  * out of the config's sight. Only then is the session read.
  */
 export const hasGatedPage = (app: App): boolean =>
-  (app.pages ?? []).some(
-    (page) =>
-      page.contentDir !== undefined ||
-      !isReadableBy({ access: page.access, formRefs: pageFormRefs(page, app) }, app, undefined)
-  )
+  (app.pages ?? []).some((page) => {
+    if (page.contentDir !== undefined) return true
+    const url = primaryPagePath(page.path, app.languages?.default)
+    // A pattern address is listed to no one, so it never splits the answer.
+    return (
+      opensOnePage(url) &&
+      !isReadableBy({ url, access: page.access, formRefs: pageFormRefs(page, app) }, app, undefined)
+    )
+  })
 
 /**
  * Match `query` (case-insensitive substring) against title + name, and against

@@ -30,6 +30,8 @@ import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { emptyListRecordsResponseSchema } from '@/domain/models/api/tables/tables'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
+import { viewFilterConditions } from '@/domain/models/app/tables/views/view-read-service'
+import { readPasswordsForRecordsRead } from '@/presentation/api/middleware/read-password-unlocks'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
@@ -67,6 +69,17 @@ export type FilterStructure =
       readonly and?: readonly FilterNode[]
     }
   | undefined
+
+/**
+ * A view's `filters` as the list's filter structure. Shared with the view
+ * records route through `view-read-service`, so `?view=` and
+ * `/views/:v/records` narrow to the same rows — an `or`-rooted view filter
+ * included, which a hand-written normaliser here would drop.
+ */
+export function viewFilterStructure(rawFilters: unknown): FilterStructure {
+  const conditions = viewFilterConditions(rawFilters)
+  return conditions.length === 0 ? undefined : { and: conditions }
+}
 
 export const NOT_FOUND_RESPONSE = (c: Context): Response => notFound(c)
 
@@ -111,12 +124,16 @@ export const EMPTY_TRASH_RESPONSE = (c: Context): Response =>
  */
 function tableReadVerdict(input: ReadGateInput): Verdict {
   const { c, app, table, userRole, userGroups, guard } = input
-  if (guard) return Effect.runSync(authorizeRead(table, guard))
+  // The table passwords she typed on a page, on the reads that take them: the
+  // verdict counts them for a visitor only.
+  const unlockedReadPasswords = readPasswordsForRecordsRead(c, app)
+  if (guard) return Effect.runSync(authorizeRead(table, { ...guard, unlockedReadPasswords }))
   const session = getSessionContext(c)
   return judgeTableGrant(table, 'read', {
     effectiveRoles: buildEffectiveRoles(userRole, userGroups),
     allTables: app,
     signedOut: session === undefined || isGuestSession(session.userId),
+    unlockedReadPasswords,
   })
 }
 

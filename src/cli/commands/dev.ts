@@ -11,7 +11,8 @@
  * Every run wipes and recreates a dedicated data directory (`.sovrium/dev/`),
  * creates a predictable admin account, loads `seed/`, turns dev mode on (the
  * panel showing that account on every page), boots the watcher through
- * `handleStartCommand`, prints a block an agent can act on, and opens the
+ * `handleStartCommand` with its banner deferred, prints ONE block an agent can
+ * act on (the boot summary, the watcher and the session), and opens the
  * sign-in page. A second run while one is live attaches to it instead.
  *
  * ## Why the static imports are so few
@@ -64,6 +65,7 @@ import {
   type LockFileData,
 } from '@/infrastructure/server/lock-file'
 import { getStatusFilePath, readStatusDocument } from '@/infrastructure/server/status-file'
+import type { StartedSession } from './start'
 import type { App } from '@/domain/models/app'
 
 /** Options forwarded from the CLI dispatcher. */
@@ -74,6 +76,8 @@ export interface DevCommandOptions {
   /** `--external-database`: the `DATABASE_URL` database is meant for development. */
   readonly externalDatabase: boolean
   readonly publicDir?: string | false
+  /** `--as <email>`: the account `seed/` is loaded as, instead of the system. */
+  readonly as?: string | undefined
 }
 
 /** Where the panel's "Learn more" link points when the environment names nothing else. */
@@ -115,6 +119,9 @@ const printRunningSession = async (
   )
 }
 
+/** What {@link prepareData} did to the data: the admin, the seed, and what the seed cost. */
+type PreparedOutcome = Pick<DataOutcome, 'adminCreated' | 'seed' | 'seedCost'>
+
 /** Create the dev admin and load `seed/`, as children; exit 1 when the admin cannot be created. */
 const prepareData = (input: {
   readonly app: App
@@ -122,21 +129,42 @@ const prepareData = (input: {
   readonly devDir: string
   readonly email: string
   readonly password: string
-}): Pick<DataOutcome, 'adminCreated' | 'seed'> => {
+  readonly as: string | undefined
+}): Promise<PreparedOutcome> => {
   const { app, configFile, devDir, email, password } = input
+  const reportPath = join(devDir, 'dev-seed-report.json')
   const prepared = prepareProjectData({
     hasAuth: app.auth !== undefined,
     configFile,
     email,
     password,
-    seedArgs: ['--report', join(devDir, 'dev-seed-report.json')],
+    seedArgs: [...['--report', reportPath], ...(input.as === undefined ? [] : ['--as', input.as])],
     seedEnv: { SOVRIUM_SEED_PASSWORD: password },
   })
   if (!prepared.ok) {
     return stopCommand(1, `Error: could not create the dev account ${email}.\n${prepared.output}`)
   }
   if (prepared.seed === 'failed') printStderr(prepared.seedOutput)
-  return { adminCreated: prepared.adminCreated, seed: prepared.seed }
+  const outcome = { adminCreated: prepared.adminCreated, seed: prepared.seed }
+  if (prepared.seed !== 'loaded') return Promise.resolve(outcome)
+  return createdRecordsIn(reportPath).then((records) =>
+    records === undefined ? outcome : { ...outcome, seedCost: { records, ms: prepared.seedMs } }
+  )
+}
+
+/** The records a seed report says the run created, summed over its tables; `undefined` when unreadable. */
+const createdRecordsIn = async (reportPath: string): Promise<number | undefined> => {
+  try {
+    const report = JSON.parse(await readFile(reportPath, 'utf-8')) as {
+      readonly tables?: ReadonlyArray<{ readonly created?: unknown }>
+    }
+    return (report.tables ?? []).reduce(
+      (sum, table) => sum + (typeof table.created === 'number' ? table.created : 0),
+      0
+    )
+  } catch {
+    return undefined
+  }
 }
 
 /** Why the browser was, or was not, asked to open `url`; opens it when it may. */
@@ -164,6 +192,7 @@ const refuseInvalidConfig = async (configFile: string): Promise<void> => {
 export const devFlags = defineFlags({
   noOpen: flag.switch('--no-open'),
   externalDatabase: flag.switch('--external-database'),
+  as: flag.value('--as'),
 })
 
 /**
@@ -177,6 +206,7 @@ export const handleDevCommand = withFlagsAsync(devFlags, ({ configFile, publicDi
     publicDir,
     open: !flags.noOpen,
     externalDatabase: flags.externalDatabase,
+    as: flags.as,
   })
 )
 
@@ -259,12 +289,12 @@ const runDevSession = async (options: DevCommandOptions): Promise<void> => {
   const kept = (process.env['DATABASE_URL'] ?? '') !== ''
   if (!kept) await rm(devDir, { recursive: true, force: true })
   ensurePrivateDirectory(devDir)
-  const prepared = prepareData({ app, configFile, devDir, email, password })
+  const prepared = await prepareData({ app, configFile, devDir, email, password, as: options.as })
   prefillDevMode(app, email, password)
 
-  const { handleStartCommand } = await import('./start')
-  const started = await handleStartCommand(configFile, true, options.publicDir)
-  if (started === undefined) return
+  const { startEmbedded } = await import('./start')
+  // The banner and the `[watch]` line are handed back, for the one block below.
+  const started = await startEmbedded(configFile, options.publicDir)
   const facts = {
     app,
     started,
@@ -283,7 +313,7 @@ const runDevSession = async (options: DevCommandOptions): Promise<void> => {
 /** Record the session, print its block and open the browser. */
 const printBootedSession = async (input: {
   readonly app: App
-  readonly started: { readonly server: { readonly url: string; readonly config: App } }
+  readonly started: Pick<StartedSession, 'server' | 'watching'>
   readonly configFile: string
   readonly devDir: string
   readonly email: string
@@ -291,13 +321,14 @@ const printBootedSession = async (input: {
   readonly options: DevCommandOptions
   readonly other: OtherInstance | undefined
   readonly kept: boolean
-  readonly prepared: Pick<DataOutcome, 'adminCreated' | 'seed'>
+  readonly prepared: PreparedOutcome
 }): Promise<void> => {
   const { app, started, devDir, email, password, options } = input
-  const { adminConsoleLocator } = await import('@/infrastructure/server/startup-phase-report')
+  const { adminConsoleLocator, deferredStartupParts } =
+    await import('@/infrastructure/server/startup-phase-report')
   const { configToolName } = await import('@/application/use-cases/config/config-mcp-tools')
   const { resolveListenUnix } = await import('@/domain/models/process-env/server-lifecycle')
-  const { url } = started.server
+  const { url, startupReport } = started.server
   const openUrl = devOpenUrl(app, url)
   const signIn = app.auth === undefined ? undefined : { email, password }
   await writeDevSession(devDir, {
@@ -322,6 +353,11 @@ const printBootedSession = async (input: {
       statusPath: getStatusFilePath(),
       statusTool: configToolName(app.name, 'status'),
       other: input.other,
+      boot: deferredStartupParts(
+        started.server.config,
+        startupReport ?? { phases: [], durationMs: 0 }
+      ),
+      watching: started.watching,
     })
   )
 }

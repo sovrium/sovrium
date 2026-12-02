@@ -16,7 +16,7 @@
  */
 
 import { SchemaIssue } from 'effect'
-import { formatPath, nodeKindFromSegments } from './decode-findings'
+import { formatPath, inputOf, nodeKindFromSegments } from './decode-findings'
 import { walkDecodeIssue } from './decode-issue-walk'
 import { comparePositions, documentPosition, refusedKeyMessage } from './decode-source-attribution'
 import { suggestKey } from './key-suggestion'
@@ -29,6 +29,14 @@ import type {
   RawLeafFinding,
 } from './decode-findings'
 
+/** What a hint may read about the node that refused a key. */
+export interface ExcessKeyNode {
+  /** The `name` the rejecting node was written with, when it has one. */
+  readonly name?: string | undefined
+  /** The config as parsed, for a hint that names an enclosing node. */
+  readonly document?: unknown
+}
+
 /**
  * Where a value written under a name that no longer exists now lives — the
  * app's own migration knowledge, handed to the reporter. Each answers
@@ -39,10 +47,21 @@ export interface DecodeHints {
   readonly excessKey: (
     path: string,
     discriminant: string | undefined,
-    key: string
+    key: string,
+    node?: ExcessKeyNode
   ) => string | undefined
   /** What a retired component `type` is now called. */
   readonly retiredComponentType: (value: string) => string | undefined
+  /**
+   * Why a value of another union's discriminant is no longer offered, read
+   * with the document so the hint can name the node that holds it.
+   */
+  readonly retiredDiscriminantValue?: (
+    discriminant: string,
+    value: string,
+    segments: readonly (string | number)[],
+    document: unknown
+  ) => string | undefined
   /** What a rejected union value written under a retired action name is now. */
   readonly retiredAction: (input: unknown) => string | undefined
   /** The decoder's lines for a refused value, with a retired-value hint appended. */
@@ -113,9 +132,22 @@ const writtenDiscriminant = (input: unknown, name: string): string | undefined =
   return typeof value === 'string' ? value : undefined
 }
 
+/** Why an unknown discriminant value is retired, when a hint knows it. Pure. */
+const retiredValueMigration = (
+  finding: RawFinding & { readonly kind: 'unknown-discriminant' },
+  value: string | undefined,
+  hints: DecodeHints,
+  document: unknown
+): string | undefined =>
+  value === undefined
+    ? undefined
+    : (hints.retiredComponentType(value) ??
+      hints.retiredDiscriminantValue?.(finding.discriminant, value, finding.segments, document))
+
 const toDecodeFinding = (
   finding: Exclude<RawFinding, RawLeafFinding>,
-  hints: DecodeHints
+  hints: DecodeHints,
+  document: unknown
 ): DecodeFinding => {
   if (finding.kind === 'check-failure') {
     return { kind: 'check-failure', path: formatPath(finding.segments), message: finding.message }
@@ -130,7 +162,7 @@ const toDecodeFinding = (
       nodeKind: nodeKindFromSegments(finding.segments),
       accepted: finding.accepted,
       suggestion: value === undefined ? undefined : suggestKey(value, finding.accepted),
-      migration: value === undefined ? undefined : hints.retiredComponentType(value),
+      migration: retiredValueMigration(finding, value, hints, document),
     }
   }
   if (finding.kind === 'union-mismatch') {
@@ -155,7 +187,10 @@ const toDecodeFinding = (
         : undefined,
     accepted: finding.accepted,
     suggestion: suggestKey(finding.key, finding.accepted),
-    migration: hints.excessKey(path, finding.discriminant, finding.key),
+    migration: hints.excessKey(path, finding.discriminant, finding.key, {
+      name: finding.nodeName,
+      document,
+    }),
   }
 }
 
@@ -176,7 +211,7 @@ export const collectDecodeFindings = (
         finding.kind !== 'decoder-leaf' &&
         (finding.kind !== 'check-failure' || finding.confirmed === true)
     )
-    .map((finding) => toDecodeFinding(finding, hints))
+    .map((finding) => toDecodeFinding(finding, hints, inputOf(issue)))
 
 /** One entry per (path, complaint). Pure. */
 const dedupeFindings = (findings: readonly RawFinding[]): readonly RawFinding[] =>
@@ -218,7 +253,7 @@ export const collectDecodeProblems = (
               path: formatPath(finding.segments),
               lines: hints.retiredValueLines(decoderLines(finding), document, finding.segments),
             }
-          : toDecodeFinding(finding, hints),
+          : toDecodeFinding(finding, hints, document ?? inputOf(issue)),
     })
   )
   if (document === undefined) return problems.map(({ finding }) => finding)

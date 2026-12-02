@@ -9,8 +9,11 @@
  * Who can reach an agent, and what that forbids it to hold.
  *
  * An agent is addressable by people unless its `permissions.trigger` is
- * `'none'`: then no one may chat with it, call it or decide for it, and it runs
- * only from automation `ai/agent` steps and its own `schedule`. Code is the one
+ * `'none'`: then no one may chat with it or call it, and it runs only from
+ * automation `ai/agent` steps and its own `schedule`. Its held calls are still
+ * decided, by admins (and the app's top role) alone, on the approvals routes:
+ * deciding chooses none of its inputs, it allows or stops a call the
+ * operator's own automation produced. Code is the one
  * action an addressable agent may not hold: code an operator writes into an
  * automation step is the operator's, while code a model writes in reply to a
  * person is that person's, run on the server with its files.

@@ -1,0 +1,41 @@
+# Questions about the spending, asked in plain words: "which budget line is
+# over?", "what did Tom spend on travel?". The assistant reads the sheets the
+# person may read and names the rows it relied on.
+name: assistant
+path: /assistant
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Harbourline Studio
+  description: Ask questions about the studio's spending.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: flex-1 text-[15px] font-semibold text-foreground
+                content: Assistant
+          - type: container
+            props:
+              className: flex w-full max-w-3xl flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: ai-chat
+                agent: spending-assistant
+                placeholder: Ask about an expense, a budget line or what is left this month
+                showHistory: true
+                chatHeight: 520

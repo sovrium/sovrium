@@ -6,6 +6,7 @@
  */
 
 import { Cron, DateTime, Result, Schema } from 'effect'
+import { isWordedSchedule, translateSchedulePhrase } from './schedule-phrase-service'
 import { TriggerHistorySchema } from './trigger-history'
 import { TriggerNameSchema } from './trigger-name'
 
@@ -47,7 +48,7 @@ export const CronTriggerSchema = Schema.Struct({
   expression: Schema.String.pipe(
     Schema.annotate({
       description:
-        'Cron expression (e.g., "0 9 * * 1-5"). Standard 5-field or 6-field with seconds. ' +
+        'Cron expression (e.g., "0 9 * * 1-5"), standard 5-field or 6-field with seconds, or a schedule in plain English: "every 15 minutes", "every weekday at 9:30am", "every monday, wednesday and friday at 8:00", "on the 1st of every month at 07:00". A count steps from the top of its unit, as cron does. ' +
         'No @daily/@hourly/@weekly aliases: use the equivalent numeric expression instead.',
     })
   ),
@@ -86,12 +87,14 @@ export const CronTriggerSchema = Schema.Struct({
             })
       if (zone !== undefined && Result.isFailure(zone)) return `Invalid IANA timezone: ${timezone}`
       const parsed = Cron.parse(expression, zone?.success)
-      if (Result.isFailure(parsed)) {
-        const cause = parsed.failure as { readonly message?: string }
-        const detail = cause.message ?? String(parsed.failure)
-        return `Invalid cron expression "${expression}": ${detail}`
-      }
-      return undefined
+      if (Result.isSuccess(parsed)) return undefined
+      // Not cron syntax: a schedule in words, translated at load (`schedule-phrase-service.ts`).
+      const phrase = translateSchedulePhrase(expression)
+      if (phrase.ok) return undefined
+      if (isWordedSchedule(expression)) return phrase.reason
+      const cause = parsed.failure as { readonly message?: string }
+      const detail = cause.message ?? String(parsed.failure)
+      return `Invalid cron expression "${expression}": ${detail}`
     })
   ),
   Schema.annotate({

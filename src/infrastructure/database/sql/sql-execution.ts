@@ -7,6 +7,7 @@
 
 import { Data, Effect } from 'effect'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+import type { Database as BunSqlite } from 'bun:sqlite'
 
 /**
  * Type definition for a database transaction that can execute raw SQL.
@@ -22,11 +23,12 @@ export interface TransactionLike {
   readonly unsafe: (sql: string, params?: readonly unknown[]) => Promise<readonly unknown[]>
   /**
    * The engine this connection speaks, set by the adapter that opened it
-   * ({@link postgresTransactionLike} or `sqliteTransactionLike`). Migration
-   * code that shapes SQL for one engine reads it here instead of asking the
-   * environment again.
+   * ({@link postgresTransactionLike} or `sqliteTransactionLike`): migration
+   * code reads it here instead of asking the environment again.
    */
   readonly dialect: DatabaseDialect
+  /** A SQLite adapter's handle: the single-statement executor prepares on it itself. */
+  readonly sqliteClient?: Readonly<BunSqlite>
 }
 
 /**
@@ -358,6 +360,12 @@ export const getExistingViews = (
     SELECT viewname
     FROM pg_views
     WHERE schemaname = 'public'
+      -- An extension's own views (PostGIS's, for one) belong to the extension.
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass AND d.deptype = 'e'
+          AND d.objid = format('%I.%I', schemaname, viewname)::regclass
+      )
   `
       ).pipe(
         Effect.map((result) => (result as readonly ViewNameResult[]).map((row) => row.viewname))

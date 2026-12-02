@@ -8,15 +8,14 @@
 /**
  * The client runtime's `core` feature, lazily imported by `islands/client.ts`
  * (`/assets/client.js`) and split into `/assets/client-chunks/`. It initializes
- * on evaluation, once per document. Provides modal lifecycle, toast
- * notifications, and filter form handling.
+ * on evaluation, once per document. Provides toast notifications and
+ * filter form handling.
  *
  * Auth and CRUD form handling has been migrated to React islands:
  * - AuthFormIsland (src/presentation/islands/auth-form-island.tsx)
  * - CrudFormIsland (src/presentation/islands/crud-form-island.tsx)
  *
  * This script handles remaining non-island interactivity:
- * - Modal open/close lifecycle (data-modal-trigger, Escape key, backdrop click)
  * - Toast notifications
  * - Filter/search/sort form submission (URL param updates)
  * - Standalone `type: 'fetch'` button dispatch (incl. its dispatch modes +
@@ -24,6 +23,7 @@
  * - The `fill` action, from a button or an island's `sovrium:fill` event
  * - The `seek` action, from a button or an island's `sovrium:seek` event
  * - The `clipboard` action, from a button
+ * - The page's `print` action, from a button (its code is a split chunk)
  *
  * Everything here binds through {@link delegate} — one listener on `document`,
  * matched per event — rather than by sweeping the document for elements at load
@@ -39,7 +39,7 @@ import { setupNativeSelectPublishers } from '@/presentation/islands/runtime/nati
 import { setupSearchInputPublishers } from '@/presentation/islands/runtime/search-input-publisher'
 import { hydrateSessionBindings } from '@/presentation/islands/runtime/session-resolver'
 import { runErrorOutcome, runSuccessOutcome } from './action-outcome'
-import { automationPressHeaders } from './automation-press-headers'
+import { sendPress, type PressFollowUp } from './automation-press-headers'
 import { delegate, bindActionButtons, parseActionInput } from './client-event-delegate'
 import { warnInBrowser } from './client-log'
 import { showToast } from './client-toast'
@@ -52,58 +52,6 @@ import { withPending } from './pending-control'
 import { setupSeekHandlers } from './seek-runtime'
 import { reloadOnceForStaleChunk } from './stale-chunk-reload'
 import { exitLeavesPage, exitOutcome, judgeSuccessExit } from './success-exit'
-
-// ─── Modal lifecycle ────────────────────────────────────────────────────────
-
-function openModal(modalId: string): void {
-  const modal = document.getElementById(modalId)
-  if (!modal) return
-  const dialog = modal.querySelector('[role="dialog"]') || modal
-  dialog.removeAttribute('hidden')
-  dialog.setAttribute('aria-hidden', 'false')
-  const focusable = dialog.querySelector<HTMLElement>(
-    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-  )
-  focusable?.focus()
-}
-
-/** A dialog holding a pending control waits for it: Escape and the backdrop do nothing. */
-function closeModal(dialog: HTMLElement): void {
-  if (dialog.querySelector('[data-pending="true"]') !== null) return
-  dialog.setAttribute('hidden', '')
-  dialog.setAttribute('aria-hidden', 'true')
-}
-
-function setupModalHandlers(): void {
-  delegate<HTMLElement>('click', '[data-modal-trigger]', (trigger) => {
-    const modalId = trigger.getAttribute('data-modal-trigger')
-    if (modalId) openModal(modalId)
-  })
-
-  // The INVERSE of the lookup this replaces. That one walked dialog → parent →
-  // backdrop and bound there, which needs the dialog to already exist. A click
-  // hands us the backdrop instead, so the dialog is looked up beside it — the
-  // same parent, the same pair, resolved at the moment it is needed.
-  delegate<HTMLElement>('click', '[data-backdrop]', (backdrop) => {
-    const dialog = backdrop.parentElement?.querySelector<HTMLElement>('[role="dialog"]')
-    if (dialog) closeModal(dialog)
-  })
-
-  // A control inside a `hydrate: false` dialog asking it to close (`action-outcome.ts`):
-  // a programmatic close, so a pending control inside does not hold it.
-  document.addEventListener('sovrium:close-dialog', (event) => {
-    const panel = (event.target as Element | null)?.closest?.('[role="dialog"]')
-    const container = panel?.parentElement
-    if (container?.hasAttribute('data-modal-container')) container.style.display = 'none'
-  })
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      const openDialog = document.querySelector('[role="dialog"]:not([hidden])')
-      if (openDialog) closeModal(openDialog as HTMLElement)
-    }
-  })
-}
 
 // ─── Filter/search/sort form handling ───────────────────────────────────────
 
@@ -163,8 +111,11 @@ function setupFilterFormHandlers(): void {
   })
 }
 
-/** Show the toast a button's `data-on-<outcome>-*` attributes declare, if any. */
-function showOutcomeToast(button: Element, outcome: 'success' | 'error'): void {
+/**
+ * Show the toast a button's `data-on-<outcome>-*` attributes declare, if any.
+ * `started` is the server's own words for an awaited run that outlasts the request.
+ */
+function showOutcomeToast(button: Element, outcome: 'success' | 'error' | 'started'): void {
   const message = button.getAttribute(`data-on-${outcome}-message`)
   if (message) {
     showToast(message, { variant: button.getAttribute(`data-on-${outcome}-variant`) ?? undefined })
@@ -177,7 +128,9 @@ function showOutcomeToast(button: Element, outcome: 'success' | 'error'): void {
  * `onSuccess` unless the run `failed`, `onError` when it did. A refused press
  * (non-2xx) or a network failure shows `onError` in either mode; a
  * fire-and-forget press shows `onSuccess` once its start is ACCEPTED — never
- * before the POST has answered, so a refused start never says "done".
+ * before the POST has answered, so a refused start never says "done". An
+ * awaited press answered `202` (its run outlasts the request) shows neither:
+ * it says, in the page language, that the run goes on in the background.
  *
  * From the press to that answer the button is pending (`withPending`): the
  * word is `data-action-pending-label`, resolved by the server in the page
@@ -185,8 +138,9 @@ function showOutcomeToast(button: Element, outcome: 'success' | 'error'): void {
  */
 async function pressAutomation(
   button: HTMLElement,
-  name: string
-): Promise<{ readonly sent: 'success' | 'error'; readonly body?: unknown }> {
+  name: string,
+  after: PressFollowUp
+): Promise<{ readonly sent: 'success' | 'error'; readonly body?: unknown } | undefined> {
   const awaitValue = button.getAttribute('data-action-await') === 'true'
   const inputData = parseActionInput(button.getAttribute('data-action-input'))
   // A button drawn on a record names it, so the server judges the press on it.
@@ -194,13 +148,18 @@ async function pressAutomation(
     ? parseActionInput(button.getAttribute('data-action-press'))
     : undefined
   try {
-    const response = await fetch(`/api/automations/${encodeURIComponent(name)}/form-action`, {
-      method: 'POST',
-      headers: automationPressHeaders(),
-      body: JSON.stringify(press === undefined ? { inputData } : { inputData, press }),
-    })
+    // What its run wrote refreshes the page in place, unless the page is drawn again anyway.
+    const response = await sendPress(
+      name,
+      JSON.stringify(press === undefined ? { inputData } : { inputData, press }),
+      after
+    )
     const body = (await response.json().catch(() => undefined)) as
       { readonly status?: unknown } | undefined
+    const started = awaitValue && response.status === 202
+    // An awaited run answered `202` has neither succeeded nor failed yet: no outcome
+    // follows, only the words the server stamped in the page language.
+    if (started) return void showOutcomeToast(button, 'started')
     const failed = !response.ok || (awaitValue && body?.status === 'failed')
     return { sent: failed ? 'error' : 'success', body }
   } catch {
@@ -210,8 +169,9 @@ async function pressAutomation(
 }
 
 /**
- * A success then re-reads the components `data-on-success-refetch` names or
- * redraws the page (`-reload`), through the same effects a fetch action runs,
+ * A success then redraws the page when `data-on-success-reload` asks, through
+ * the same effects a fetch action runs (what the run wrote is refreshed on the
+ * page by the write itself),
  * closes the overlay the button sits in and moves on, as its
  * `data-on-success-close` / `-navigate` ask (`action-outcome.ts`); a success
  * that leaves or redraws the page keeps the button pending until it goes.
@@ -222,10 +182,8 @@ function setupAutomationButtonHandlers(): void {
     if (!name) return
     const label = button.getAttribute('data-action-pending-label') ?? 'Running…'
     const navigate = button.getAttribute('data-on-success-navigate') ?? undefined
-    // Both are drawn only when asked for (`successExitAttributes`): present
-    // means `reload: true`, and the ids are joined by single spaces.
+    // Drawn only when asked for (`successExitAttributes`): present means `reload: true`.
     const reload = button.hasAttribute('data-on-success-reload')
-    const refetch = button.getAttribute('data-on-success-refetch')?.split(' ')
     const allowOrigins = button.getAttribute('data-on-success-allow-origins')?.split(' ')
     // `$response.<path>` reads the run's answer, judged before anything is shown.
     const exitOf = (body: unknown) =>
@@ -237,14 +195,14 @@ function setupAutomationButtonHandlers(): void {
     const keepPending = (press: { readonly sent: string; readonly body?: unknown } | undefined) =>
       press?.sent === 'success' && (reload || exitLeavesPage(exitOf(press.body)))
     const pressed = await withPending(button, { label, keepPending }, () =>
-      pressAutomation(button, name)
+      pressAutomation(button, name, { reload })
     )
     if (pressed === undefined) return
     const exit = pressed.sent === 'success' ? exitOf(pressed.body) : 'refused'
     if (exit === 'refused') return runErrorOutcome(button, () => showOutcomeToast(button, 'error'))
     runSuccessOutcome(button, {
       toast: () => showOutcomeToast(button, 'success'),
-      effects: () => applyFetchSuccessEffects({ refetch, reload }),
+      effects: () => applyFetchSuccessEffects({ reload }, undefined, button),
       close: button.getAttribute('data-on-success-close') === 'true',
       ...exitOutcome(exit),
     })
@@ -297,10 +255,14 @@ function setupAuthButtonHandlers(): void {
  * The work itself lives in `session-resolver.ts`, beside the fetch, so a
  * surface that mounts AFTER this page-load pass — a lazily-hydrated island
  * injecting its own trigger content — re-runs the same fill instead of growing
- * a second one.
+ * a second one. A region an app's in-page navigation swapped in asks for its
+ * own pass with a bubbling `sovrium:fill-session` (`spa-nav-engine.ts`).
  */
 function setupSessionBoundChrome(): void {
   hydrateSessionBindings(document)
+  document.addEventListener('sovrium:fill-session', (event) => {
+    if (event.target instanceof Element) hydrateSessionBindings(event.target)
+  })
 }
 
 /**
@@ -328,17 +290,29 @@ function followChannelRegions(): void {
     void import('./channel-region-refresh').catch(reloadOnceForStaleChunk)
 }
 
+/**
+ * The page's `print` action: its code is a split chunk fetched on the first
+ * press (`print-runtime.ts`), handed the core's toast so it imports nothing.
+ */
+function setupPrintHandlers(): void {
+  bindActionButtons('print', (button) => {
+    void import('./print-runtime')
+      .then(({ printPage }) => printPage(button, showToast))
+      .catch(reloadOnceForStaleChunk)
+  })
+}
+
 // ─── Initialization ─────────────────────────────────────────────────────────
 
 function initClientRuntime(): void {
   setupFilterFormHandlers()
-  setupModalHandlers()
   setupAutomationButtonHandlers()
   setupAuthButtonHandlers()
   setupFetchButtonHandlers()
   setupFillHandlers()
   setupSeekHandlers()
   setupClipboardHandlers()
+  setupPrintHandlers()
   setupEndpointFormHandlers(dispatchToastResponse)
   setupSessionBoundChrome()
   setupNativeSelectPublishers()

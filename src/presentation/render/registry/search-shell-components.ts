@@ -63,11 +63,9 @@ export const searchShellComponents: Partial<Record<DispatchableComponentType, Co
           words: resolvePageSearchWords(currentLang, languages),
         })
       }
-      const debounceMs = c['debounceMs'] as number | undefined
       const minQueryLength = c['minQueryLength'] as number | undefined
       return Renderers.renderSearchInput({
         props: elementProps,
-        debounceMs,
         minQueryLength,
         defaultPlaceholder,
         defaultLabel: resolveInterpreterString('search.label', currentLang, languages),

@@ -7,7 +7,8 @@
 
 import { DEFAULT_QUALITY } from '@/domain/models/app/buckets/image-transform-params'
 import {
-  IMAGE_TOO_LARGE_CODE,
+  ImageTooLargeError,
+  MAX_SOURCE_IMAGE_PIXELS,
   MIME_BY_IMAGE_FORMAT,
   runImagePipeline,
   type ImageOutputFormat,
@@ -67,12 +68,27 @@ export interface ImageTransformSuccess {
 export type ImageTransformFailureReason =
   'undecodable' | 'unsupported-format' | 'too-large' | 'failed'
 
-/** A transform that could not be produced, for the route to turn into HTTP. */
-export interface ImageTransformFailure {
-  readonly ok: false
-  readonly reason: ImageTransformFailureReason
-  readonly message: string
-}
+/**
+ * A transform that could not be produced, for the route to turn into HTTP.
+ *
+ * `message` is the pipeline's own text, kept for the server's log; no response
+ * quotes it. A `too-large` failure carries the declared dimensions and the
+ * pixel limit as numbers, so the route composes the sentence it answers with.
+ */
+export type ImageTransformFailure =
+  | {
+      readonly ok: false
+      readonly reason: Exclude<ImageTransformFailureReason, 'too-large'>
+      readonly message: string
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'too-large'
+      readonly message: string
+      readonly width: number
+      readonly height: number
+      readonly pixelLimit: number
+    }
 
 /** Outcome of {@link applyImageTransform}. */
 export type ImageTransformOutcome = ImageTransformSuccess | ImageTransformFailure
@@ -135,15 +151,34 @@ export const resolveTransformOutputFormat = (
  */
 const resolveQuality = (params: TransformParams): number => params.quality ?? DEFAULT_QUALITY
 
-/** `Bun.Image` sets a stable `error.code`; branch on it rather than the message. */
-const failureReasonFor = (error: unknown): ImageTransformFailureReason => {
+/**
+ * `Bun.Image` sets a stable `error.code`; branch on it rather than the message.
+ * The oversized source is told apart by its class instead (see `failureFor`),
+ * since only that error carries the numbers its refusal names.
+ */
+const failureReasonFor = (error: unknown): Exclude<ImageTransformFailureReason, 'too-large'> => {
   const code = (error as { readonly code?: unknown } | null)?.code
   if (code === 'ERR_IMAGE_DECODE_FAILED' || code === 'ERR_IMAGE_UNKNOWN_FORMAT') {
     return 'undecodable'
   }
   if (code === 'ERR_IMAGE_FORMAT_UNSUPPORTED') return 'unsupported-format'
-  if (code === IMAGE_TOO_LARGE_CODE) return 'too-large'
   return 'failed'
+}
+
+/** The failure outcome for a pipeline rejection: its reason, its text, and its numbers. */
+const failureFor = (error: unknown): ImageTransformFailure => {
+  const message = error instanceof Error ? error.message : String(error)
+  if (error instanceof ImageTooLargeError) {
+    return {
+      ok: false,
+      reason: 'too-large',
+      message,
+      width: error.width,
+      height: error.height,
+      pixelLimit: MAX_SOURCE_IMAGE_PIXELS,
+    }
+  }
+  return { ok: false, reason: failureReasonFor(error), message }
 }
 
 /**
@@ -180,10 +215,6 @@ export const applyImageTransform = async (
     })
     return { ok: true, bytes, ...(outputFormat !== undefined && { format: outputFormat }) }
   } catch (error) {
-    return {
-      ok: false,
-      reason: failureReasonFor(error),
-      message: error instanceof Error ? error.message : String(error),
-    }
+    return failureFor(error)
   }
 }

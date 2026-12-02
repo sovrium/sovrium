@@ -6,4 +6,6 @@
  */
 
 /** A refusal or failure during the write phase. Message is printed verbatim. */
-export class SeedWriteError extends Error {}
+export class SeedWriteError extends Error {
+  readonly _tag = 'SeedWriteError'
+}

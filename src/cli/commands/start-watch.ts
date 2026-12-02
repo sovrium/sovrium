@@ -12,8 +12,9 @@ import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-re
 import { printJournal, printJournalWarning } from '@/infrastructure/logging/cli-output'
 import { formatRuntimeError } from '@/infrastructure/logging/format-runtime-error'
 import { onReloadRequest } from '@/infrastructure/server/lock-file-cleanup'
+import { takeReloadNote } from '@/infrastructure/server/reload-note'
+import { recordBoot } from './boot-history'
 import { createConfigGraphWatcher } from './config-graph-watcher'
-import { snapshotConfigGraph } from './config-snapshot-history'
 import { createReloadScheduler } from './reload-scheduler'
 import { reloadServer } from './reload-server'
 import { commitReload, readGraphSignature, reportFailedReload } from './watch-reload-outcome'
@@ -21,6 +22,7 @@ import type { ReloadFailure, ReloadServerParams } from './reload-server'
 import type { WatchContext, WatchState } from './watch-reload-outcome'
 import type { ConfigChangeVerdict } from '@/application/use-cases/config/classify-config-change'
 import type { StartOptions } from '@/application/use-cases/server/start-server-options'
+import type { BootCapture } from '@/cli/runtime/boot-graph-capture'
 
 /** What `sovrium start` hands the reload path once the server is up. */
 export interface ReloadSession {
@@ -35,10 +37,14 @@ export interface ReloadSession {
   readonly options: StartOptions
   /** `--watch`: a save reloads too, not only `sovrium reload`. */
   readonly watch: boolean
+  /** `false` when the caller prints the `Watching …` fact in its own document (`sovrium dev`). */
+  readonly announceWatching?: boolean
   /** The root file's text just before the boot read it, when it was readable. */
   readonly bootConfigText?: string
   /** When the boot began reading the config graph (`Date.now()`). */
   readonly bootReadStartedAt?: number
+  /** The graph's bytes as the boot read them, by absolute path: what its version holds. */
+  readonly bootGraph?: BootCapture
 }
 
 /** The graph watcher of a start WITHOUT `--watch`: it follows no file. */
@@ -81,6 +87,14 @@ const unexpectedFailure = (
 })
 
 /**
+ * The note `sovrium reload --message` left beside its signal, taken (and so
+ * removed) whatever the outcome: a refused reload records nothing, its note
+ * included, and must not hand it to the next one. A save has no note.
+ */
+const reloadMessageOf = (requested: boolean): Promise<string | null> =>
+  requested ? takeReloadNote() : Promise.resolve(null)
+
+/**
  * One debounced save or `sovrium reload`, from fingerprint to verdict.
  * `requested` marks a reload the operator asked for: it runs even when no
  * file changed, because the command waits for its verdict.
@@ -92,6 +106,7 @@ const runReload = async (
 ): Promise<void> => {
   const { state } = ctx
   const startedAt = Date.now()
+  const message = await reloadMessageOf(requested)
 
   // Read the fingerprint BEFORE the reload, and commit it only once the
   // reload succeeds. Reading it afterwards would capture any edit made
@@ -155,6 +170,7 @@ const runReload = async (
     durationMs,
     kind: announcedVerdict?.kind,
     reason: announcedVerdict?.kind === 'restart' ? announcedVerdict.reason : undefined,
+    message,
   })
 }
 
@@ -248,13 +264,52 @@ const createWatchContext = (
     options: session.options,
     state,
     tag: session.watch ? 'watch' : 'reload',
-    history: session.watch,
     graphWatcher: session.watch ? createConfigGraphWatcher(schedule) : NO_FILE_WATCHER,
     describeChangedFile: (changedPath) => {
       const fromRoot = relative(rootDir, changedPath)
       return fromRoot.startsWith('..') ? changedPath : fromRoot
     },
   }
+}
+
+/**
+ * The end of a `--watch` boot: catch a save that landed while the boot read
+ * the config, record the boot, and say what is watched.
+ *
+ * A save that landed while the boot was reading the config fired before the
+ * watcher existed, and the fingerprint was taken of the SAVED bytes — so it
+ * would pass as already served. What the boot started from tells them apart:
+ * when the root no longer holds the text it read, or any file of the graph was
+ * modified after the read began, the save is reloaded now, once.
+ *
+ * The order is what loses nothing: the watcher is up before the fingerprint
+ * is read, and the fingerprint is read before this comparison, so a save
+ * lands either before the comparison (which sees it) or after the
+ * fingerprint (which the watcher's own event then finds different).
+ */
+const settleWatchedBoot = async (
+  session: ReloadSession,
+  ctx: WatchContext,
+  reloadNow: () => void
+): Promise<string> => {
+  const { state } = ctx
+  if (await graphChangedDuringBoot(session, state.watchedFiles)) {
+    state.lastSignature = ''
+    reloadNow()
+  }
+  // Recorded either way: the version holds the bytes the boot read.
+  await recordBoot(session.configFile, session.bootGraph)
+
+  // The root is always part of the set (a graph is never empty), so every
+  // other watched file is a linked one.
+  const linkedCount = Math.max(0, ctx.graphWatcher.size() - 1)
+  const { configFile } = session
+  const watching =
+    linkedCount > 0
+      ? `Watching ${configFile} and ${linkedCount} linked file${linkedCount === 1 ? '' : 's'} for changes`
+      : `Watching ${configFile} for changes`
+  if (session.announceWatching !== false) printJournal('watch', watching)
+  return watching
 }
 
 /**
@@ -269,8 +324,11 @@ const createWatchContext = (
  * sent the moment the lock file exists finds someone listening. Without
  * `--watch` nothing is followed and every reload is one the operator asked
  * for, so the graph is not walked at boot: the reload reads it.
+ *
+ * Answers what a `--watch` boot watches (`Watching … for changes`), or
+ * `undefined` without `--watch`.
  */
-export const holdReloadPath = async (session: ReloadSession): Promise<void> => {
+export const holdReloadPath = async (session: ReloadSession): Promise<string | undefined> => {
   const { configFile, server } = session
   const state: WatchState = {
     currentServer: server,
@@ -307,44 +365,9 @@ export const holdReloadPath = async (session: ReloadSession): Promise<void> => {
   state.watchedFiles = initialFiles
   state.lastSignature = await readGraphSignature(initialFiles)
 
-  if (!session.watch) return
-
-  // A save that landed while the boot was reading the config fired before the
-  // watcher existed, and the fingerprint above was taken of the SAVED bytes —
-  // so it would pass as already served. What the boot started from tells them
-  // apart: when the root no longer holds the text it read, or any file of the
-  // graph was modified after the read began, the save is reloaded now, once.
-  //
-  // The order is what loses nothing: the watcher is up before the fingerprint
-  // is read, and the fingerprint is read before this comparison, so a save
-  // lands either before the comparison (which sees it) or after the
-  // fingerprint (which the watcher's own event then finds different).
-  const savedDuringBoot = await graphChangedDuringBoot(session, initialFiles)
-  if (savedDuringBoot) {
-    state.lastSignature = ''
-    reloadScheduler.schedule(resolve(configFile))
+  if (!session.watch) {
+    await recordBoot(configFile, session.bootGraph)
+    return undefined
   }
-
-  // The boot is an accepted config, so it is snapshotted. Undo after the very
-  // first edit has to land HERE — without this entry the history after one
-  // change holds only the state the user is trying to leave.
-  //
-  // Not when a save landed during the boot: the files on disk are then the
-  // SAVED bytes, which have not served, and the history holds served configs
-  // only. The reload just scheduled records them if they are accepted.
-  //
-  // The name it answers is discarded — see the reload-path call above.
-  if (!savedDuringBoot) {
-    await snapshotConfigGraph(configFile, initialFiles, state.currentAnchor.configHash)
-  }
-
-  // The root is always part of the set (a graph is never empty), so every
-  // other watched file is a linked one.
-  const linkedCount = Math.max(0, ctx.graphWatcher.size() - 1)
-  printJournal(
-    'watch',
-    linkedCount > 0
-      ? `Watching ${configFile} and ${linkedCount} linked file${linkedCount === 1 ? '' : 's'} for changes`
-      : `Watching ${configFile} for changes`
-  )
+  return settleWatchedBoot(session, ctx, () => reloadScheduler.schedule(resolve(configFile)))
 }

@@ -29,7 +29,9 @@ import {
   writeOnlyColumnsOf,
   writeOnlyFieldNames,
 } from '@/domain/models/app/tables/write-only-field-service'
-import { redactSecretsInValue } from '../redact-secrets'
+import { redactSecretsInValue, runHistorySecretValues } from '../redact-secrets'
+import { runSecretValues } from './secret-props'
+import type { ActionIdentity } from './action-identity'
 import type { App } from '@/domain/models/app'
 
 /** The string values `row` holds at `names`, at its top level and under `fields`. */
@@ -99,13 +101,31 @@ export const writeOnlyValuesOfStep = (
   return [...new Set([...own, ...carried])]
 }
 
-/** `value` with every one of `secrets` painted over with `***`, in every string it holds. */
+/**
+ * The spellings a value takes once a step serialises it without changing it:
+ * itself, and its JSON-string and URL-component escapes where they differ. A
+ * value with a quote or a backslash carried inside a JSON text an `http` step
+ * was answered, or a value in a query string, otherwise matches no secret.
+ */
+const spellingsOf = (secret: string): readonly string[] => {
+  const json = JSON.stringify(secret).slice(1, -1)
+  const url = encodeURIComponent(secret)
+  return [secret, ...(json === secret ? [] : [json]), ...(url === secret ? [] : [url])]
+}
+
+/**
+ * `value` with every one of `secrets` painted over with `***`, in every string
+ * it holds — in its escaped spellings too ({@link spellingsOf}). A value a step
+ * transformed otherwise (base64, a hash, a case change) is not recognised.
+ */
 export const maskValues = <T>(value: T, secrets: readonly string[]): T =>
   secrets.length === 0
     ? value
     : (redactSecretsInValue(
         value,
-        Object.fromEntries(secrets.map((secret, index) => [String(index), secret]))
+        Object.fromEntries(
+          secrets.flatMap(spellingsOf).map((secret, index) => [String(index), secret])
+        )
       ) as T)
 
 /** Every record step of an action tree (paths and loops included), by name, with its table. */
@@ -145,6 +165,79 @@ export const writeOnlyValuesOfRun = (
       : writeOnlyValuesOfStep(app, { type: 'record', props: { table } }, output)
   })
   return [...new Set([...own, ...writeOnlyValuesIn(app, actions)])]
+}
+
+/** A step as a run records it: its identity, and the props it was given. */
+export type RecordedStep = ActionIdentity & {
+  readonly props?: Readonly<Record<string, unknown>> | undefined
+}
+
+/**
+ * What {@link runValuesToMask} reads of a run: the steps it recorded, with
+ * their live outputs by step name (`actions`), what it was handed
+ * (`triggerData`), what the runs it called read (`called`, the chain's
+ * ledger), and the write-only values of the step being recorded, not yet
+ * among `steps` (`current`).
+ */
+export interface RunValuesSource {
+  readonly automationName: string
+  /** Absent when only the outputs are kept: the values are then read by step name. */
+  readonly steps?: ReadonlyArray<RecordedStep> | undefined
+  readonly actions: Readonly<Record<string, unknown>>
+  readonly triggerData?: unknown
+  readonly called: readonly string[]
+  readonly current?: readonly string[] | undefined
+  /** The process environment the run started with, which its `$env` values resolve from. */
+  readonly processEnv?: Readonly<Record<string, string | undefined>> | undefined
+}
+
+/**
+ * Every value a run masks for a reader, in one list: the only place its
+ * classes are named, in this order —
+ *
+ *  1. the secrets earlier steps answered ({@link runSecretValues}), a minted
+ *     client secret;
+ *  2. the write-only values each record step wrote or read
+ *     ({@link writeOnlyValuesOfStep}; by step name when no steps are given,
+ *     {@link writeOnlyValuesOfRun});
+ *  3. every value held under a write-only name in what the steps answered or
+ *     the run was handed ({@link writeOnlyValuesIn});
+ *  4. what the runs it called read;
+ *  5. the step being recorded's own write-only values;
+ *  6. the `$env` values and the literal connection secrets the run history
+ *     hides ({@link runHistorySecretValues}).
+ *
+ * The step records and an approval request's message mask all six. The run's
+ * last output is the answer to the caller who started the run, not a record:
+ * `forCaller` leaves out the values the run produced for that caller on
+ * purpose (classes 1 and 6), and it is never given the trigger data the caller
+ * sent.
+ */
+export const runValuesToMask = (
+  app: App,
+  run: RunValuesSource,
+  options: { readonly forCaller?: boolean } = {}
+): readonly string[] => {
+  const forCaller = options.forCaller === true
+  const { steps, actions } = run
+  const answered = forCaller || steps === undefined ? [] : runSecretValues(steps, actions)
+  const recorded =
+    steps === undefined
+      ? writeOnlyValuesOfRun(app, run.automationName, actions)
+      : steps.flatMap((step) => writeOnlyValuesOfStep(app, step, actions[step.name]))
+  const declared = forCaller
+    ? []
+    : runHistorySecretValues(app.env, run.processEnv ?? {}, app.connections)
+  return [
+    ...new Set([
+      ...answered,
+      ...recorded,
+      ...writeOnlyValuesIn(app, [actions, run.triggerData]),
+      ...run.called,
+      ...(run.current ?? []),
+      ...declared,
+    ]),
+  ]
 }
 
 /** The field names `reveal` (`table.field` entries) names on `table`. */
@@ -219,6 +312,17 @@ export const withWriteOnlyValuesMasked = (app: App, value: unknown): unknown =>
   maskValues(value, writeOnlyValuesIn(app, value))
 
 /**
+ * A run's trigger data with every value an in-process start handed it
+ * ({@link WriteOnlyInheritance.handed}) masked: what a row that keeps no list
+ * of them stores (the fallback insert of an ended run). A row that may still
+ * go on keeps the data whole and the list beside it (`handed-values.ts`).
+ */
+export const withHandedMasked = <T>(
+  triggerData: T,
+  writeOnly: Pick<WriteOnlyInheritance, 'handed'> | undefined
+): T => maskValues(triggerData, writeOnly?.handed ?? [])
+
+/**
  * The write-only values the runs a run called had read, gathered as each call
  * returns. What a callee hands back carries them under any name — a `token`, a
  * sentence — so the caller's history masks them by value, like a value it read
@@ -255,4 +359,22 @@ export const createCalledWriteOnlyValues = (): CalledWriteOnlyValues => {
 export interface WriteOnlyInheritance {
   readonly blind: boolean
   readonly called: CalledWriteOnlyValues
+  /**
+   * The `table.field` names a run started by hand reads as stored, its manual
+   * trigger's `revealWriteOnly` (`manual-reveal.ts`). Given only by the start
+   * road that checked the starter's role; a called run's inheritance never
+   * carries it, nor does a resumed or replayed run.
+   */
+  readonly reveal?: ReadonlySet<string> | undefined
+  /** The road the reveal was asked over, for its audit entry: an MCP tool; else the API. */
+  readonly revealedOver?: 'mcp' | undefined
+  /**
+   * The values the run that asked for this one in process held masked when it
+   * asked: what it read or was handed, its ledger included. This run's records
+   * mask them as their own (`step-record.ts`, its stored trigger data), while
+   * its steps use them whole. Kept apart from `called` on purpose: a handed
+   * value is not one this run read, so it may still answer it to the run that
+   * asked, and the ledger keeps flowing one way. Handed on down the chain.
+   */
+  readonly handed?: readonly string[] | undefined
 }

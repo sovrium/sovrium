@@ -2,69 +2,46 @@
 
 > What you can change about the built-in admin console (whether it is served at all, and how your own design paints it), plus the accessibility floor no configuration can remove.
 
-The admin dashboard is a Sovrium app, embedded in the binary and served from yours. That makes a question inevitable, so this page answers it plainly: **you configure whether the console is served, and how it looks. Nothing else.**
-
-**The operator does not edit the admin config; they edit only their own `design`. Any other modification is code, and therefore a fork.**
-
-That clause is the whole boundary. Everything below is what it means in practice.
-
-## What you configure
-
-One key, two states:
+You choose whether the operator console is served, and your `design` paints it. Nothing else about it is configurable: its pages, navigation and words ship with the release.
 
 ```yaml
-admin: false
+admin: false # serve no console at /_admin; omit it, or write true, to serve it
 ```
 
-`admin` is a **boolean**, and that is the whole of it. Omit the key, or write `admin: true`, and the console is served at `/_admin`; write `admin: false` and it is served nowhere. The path is fixed, so there is nothing to place. Anything that is not a boolean, whether an object, a path string or `null`, is refused at boot rather than silently ignored. That refusal is deliberate: a key that looked like it configured the console, and quietly did not, would be worse than no key at all.
+`SOVRIUM_ADMIN=off` removes the console for one deployment and wins over `admin: true`, without failing the boot. The path `/_admin` is fixed; put a reverse proxy in front to serve it elsewhere.
 
-The base path `/_admin` is not configurable either. Making it movable would turn "is this request inside the console?" into a question the public carve-out, the stylesheet cache key and the subtree collision check each had to re-answer from config. An operator who wants the console on another address already has a reverse proxy, which is where that decision belongs.
+To change the console's words or structure, switch it off and build your own pages.
 
-`SOVRIUM_ADMIN=off` in the environment serves it nowhere too, which is the difference between the two: whether the console belongs to this application is an application fact and belongs in the config file, while an emergency kill switch is a deployment fact and belongs to whoever holds the environment, who may not be whoever holds the config. The environment WINS over `admin: true`, and it never fails boot for disagreeing with it.
+:::details When `admin` or a route is refused
 
-## What you cannot rename
+- `admin` must be `true` or `false`. An object, a path or `null` is refused at boot.
+- The console owns `/_admin` and every `/_admin/**` path. A page, form or redirect under it is refused at boot, naming both.
 
-Nothing the console says. Its headings, its breadcrumbs, its table columns and its empty states are its own, there is no override key for them, and every deployment of a release reads them identically.
+:::
 
-That follows from what the console is rather than from a policy laid over it. The console is an ordinary Sovrium app, written in the same declarative config surface yours is and compiled into the binary as a preset, so the words it publishes belong to that app and not to yours. An operator who wants different words, or a different structure behind them, switches this console off and builds their own; the pieces are the config surface you already write.
+## What your design changes
 
-## What the console looks like
+The console wears your colours, typefaces, radius, elevation, motion and component styling. Anything you did not declare keeps Sovrium's value, one token at a time: declaring `design.colors.primary` moves the console's primary and nothing else.
 
-**Yours, on Sovrium's floor.**
+Its sizes stay its own, large so anyone can read and hit them: 48px controls, 17px body text, 15px secondary text, 32px page headings (28px on a phone).
 
-The console is **prebuilt**. It ships inside the binary, version-locked to the release, and `admin: false` turns it off so you can build your own instead. What it is never changes. What it _looks like_ is another matter: your `design` cascades into it, so the console wears your colours, your spacing, your density and your component styling, and keeps Sovrium's reference values for everything you did not declare.
-
-**The console's default design system can be 100 % overridden. It can never be removed.** Both halves are load-bearing.
-
-### What cascades
-
-The keys of your `design` that cascade, each taken as you wrote it:
-
-| Key                   | Reaches                                                                                                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `design`              | Your **colour roles** above all: the console's chrome paints from `background`, `foreground`, `primary` and their siblings in some 350 places. Radii, fonts and spacing follow wherever a step you named matches a utility the console uses. |
-| `typeScale`           | Emitted into the console's stylesheet, so your steps are defined there. The console's own pages draw none of them today, so declaring a ladder does not yet change how the console reads.                                                    |
-| `density`             | Row height, control height, gap and text size. The console's tables and lists read the ladder directly.                                                                                                                                      |
-| `components`          | Your classes on every engine component the console draws.                                                                                                                                                                                    |
-| `ramps`, `colorRoles` | Carried, and read today by the design-system pages rather than by the stylesheet.                                                                                                                                                            |
-
-Everything else in `design` stays Sovrium's, and each for its own reason:
+| Key                   | Reaches                                                                                                                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `design`              | Your **colour roles** above all: the console's chrome paints from `background`, `foreground`, `primary` and their siblings in some 350 places. Radii and fonts follow wherever a step you named matches a utility the console uses. |
+| `typeScale`           | Your `families` only: the console is set in your typefaces. Your steps do not reach it, and the console keeps its own text sizes.                                                                                                   |
+| `components`          | Your classes on every engine component the console draws, without their size classes (heights, widths, padding, margin, gap, font sizes and leading). A `replace: true` is not carried.                                             |
+| `ramps`, `colorRoles` | Carried, and read today by the design-system pages rather than by the stylesheet.                                                                                                                                                   |
 
 | Not cascaded                     | Why                                                                                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spacing`, `density`             | Sizes. The console keeps its own spacing and control sizes, so your ladder never makes it denser or looser.                                       |
 | `zones`                          | A map from _your_ route patterns to zones. Against console paths it matches nothing, so importing it would leave the console with no zone at all. |
 | `logo`                           | Identity, not a token. The console is Sovrium's; putting your mark on it would credit our product to you.                                         |
 | `voice`, `principles`, `imagery` | Writing and asset guidance for the surfaces _you_ author. The console's own words are ours.                                                       |
 
-### Where the defaults come from when you declare nothing
+## The floor you cannot remove
 
-Not from a merge, and the distinction matters if you are reasoning about precedence. Sovrium's reference token layer is emitted into every stylesheet before anything you wrote, so an undeclared token resolves to Sovrium's value **one token at a time**, in the console exactly as on your own pages. Declaring `design.colors.primary` moves the console's primary and nothing else; every other token keeps the reference. You never have to restate a value to keep it.
-
-### What you cannot take away
-
-The accessibility floor. `design.components` lets you restyle an engine component type across the whole app, and `replace: true` drops Sovrium's recipe for that type outright. That is a legitimate thing to want, and the single most damaging class list you could write, because a button with no focus ring loses the page for a keyboard user. So the floor is applied **after** your classes, in the console and in your own app alike. You can make a console button look like anything. You cannot make it unfocusable.
-
-That is the guarantee behind "never removed": you can replace every value, and the console still starts, still renders, and still works with a keyboard.
+Your classes are added to the console's own recipe, never put in its place, and the focus ring is applied after them. You can make a console button look like anything; you cannot make it unfocusable. Whatever you declare, the console still starts, renders and works with a keyboard.
 
 ## What is never yours
 
@@ -76,29 +53,17 @@ That is the guarantee behind "never removed": you can replace every value, and t
 | Its identity          | Its logo, its voice, its zone map. You restyle the console; you do not rebrand it.                               |
 | Configuration editing | There is none, here or anywhere in the self-hosted product. Config is code; you change an app by editing a file. |
 
-The last row is worth stating twice: the console is itself written as a config file, which invites the idea that it could edit one. It does not make configuration editable. A visual config-editing plane exists. It is part of hosted Sovrium Cloud, and it is deliberately not in the binary you self-host.
+Your config can only remove a page whose capability is off: the **API keys** page answers `404` while `auth.apiKeys` is off. It never adds one.
 
-## Which pages the console serves
+## Working on the console itself
 
-The console drops pages your instance has no use for. An **API keys** page on an instance where `auth.apiKeys` is off is a nav entry leading somewhere empty, so it is not served at all: it `404`s and appears in no listing.
-
-That is the one way your config changes the console's _shape_, and it works in one direction only: a page can be absent because a capability is, never present because you asked for it.
-
-## The mount owns its whole subtree
-
-`/_admin` answers `/_admin` and every `/_admin/**` path. An operator page, form or redirect underneath it is a NAMED boot failure rather than a silently shadowed route, because shadowing quietly is the worse failure: you would ship a page that never renders, or displace part of the console you need in order to diagnose it.
-
-## Restyling the console itself
-
-Only by working in the Sovrium repository, on the release rather than on an instance, which is exactly what "any other modification is code, and therefore a fork" means.
-
-The console is `src/admin/`. It declares no `design` of its own: it renders on Sovrium's native default, shadcn/ui's base-nova theme with the Geist fonts, and takes your app's `design` like any page your instance serves. Contributors preview it with:
+The console lives in Sovrium's own repository, in `src/admin/`, so changing it is a contribution to Sovrium. Preview it there with hot reload:
 
 ```bash
 bun run app:admin
 ```
 
-That boots the console standalone with hot reload, so an edit to its pages is visible on the next save. One detail worth knowing before you conclude something is broken: it boots `src/admin/preview.ts` rather than `src/admin/app.ts`, because `app.ts` deliberately declares no `auth` block and a console nobody can sign into answers `404` on every data page. The preview adds that one block, so sign in at `/login` with the `AUTH_ADMIN_*` credentials from `src/admin/.env.example`.
+This boots `src/admin/preview.ts`, which adds the `auth` block `app.ts` leaves out. Sign in at `/login` with the `AUTH_ADMIN_*` credentials from `src/admin/.env.example`.
 
 ## Related reading
 

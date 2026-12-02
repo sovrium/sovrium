@@ -1,0 +1,62 @@
+# Every Monday morning the sales inbox receives the deals still in play, the
+# largest first, so the week starts with the ones that matter most. Anyone on
+# the team can also send it now, from the console's automations or over the
+# API (POST /api/automations/pipeline-digest/trigger).
+#
+# Three steps a digest usually needs: read the rows (`record/list`), put them
+# in the order the reader wants (`data/sort`), and write them into one email
+# with `{{#each}}`. Until SALES_INBOX is set the run stops at its first step,
+# as a success, so a fresh copy of the app sends nothing.
+name: pipeline-digest
+label: Pipeline digest — email the open deals
+description: Email SALES_INBOX the open deals, the largest amount first, every Monday or on demand.
+enabled: true
+triggers:
+  - name: weekly
+    type: cron
+    expression: '0 8 * * 1'
+    timezone: Europe/Paris
+  - name: now
+    type: manual
+    label: Send the pipeline digest now
+    requiredRole: member
+actions:
+  - name: onlyWithAnInbox
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.SALES_INBOX
+            operator: isNotEmpty
+      onFalse: stop
+  - name: openDeals
+    type: record
+    operator: list
+    props:
+      table: deals
+      filter:
+        conditions:
+          - field: stage
+            operator: in
+            value: [Lead, Qualified, Proposal, Negotiation]
+  - name: largestFirst
+    type: data
+    operator: sort
+    props:
+      input: '{{openDeals.records}}'
+      field: amount
+      direction: desc
+  - name: sendDigest
+    type: email
+    operator: send
+    props:
+      to: $env.SALES_INBOX
+      subject: 'Your open pipeline this week'
+      body: |
+        <p>The deals still in play, the largest first:</p>
+        <ul>
+        {{#each largestFirst.result}}
+          <li>{{this.name}}: {{formatCurrency this.amount "EUR"}}, {{this.stage}}</li>
+        {{/each}}
+        </ul>

@@ -1,0 +1,111 @@
+# A teamspace's own page, at /teams/<address>: what it is for and the team's
+# open tasks (the tasks tagged with its name); the Design teamspace also leads
+# to its crits. Its record is read as the visitor, so someone outside the
+# teamspace is answered 404, as for a teamspace that does not exist. The sidebar's Teamspaces section
+# lists each reader only the teamspaces she belongs to.
+name: teamspace
+path: /teams/:slug
+access:
+  require: [admin, member, viewer]
+  redirectTo: /sign-in
+dataSource:
+  table: teamspaces
+  mode: single
+  param: slug
+meta:
+  title: Teamspace · Larkspur Labs
+  description: A teamspace and what its team keeps there.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: $record.name
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: text
+                element: p
+                props:
+                  className: max-w-[68ch] text-sm text-muted-foreground
+                content: $record.purpose
+              # The team's open tasks: the tasks tagged with the teamspace's
+              # name (Design, Engineering), soonest due first.
+              - type: container
+                element: section
+                props:
+                  aria-label: Open tasks of the team
+                  className: flex max-w-[760px] flex-col gap-2.5
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Open tasks of the team
+                  - type: list
+                    dataSource:
+                      table: tasks
+                      filter:
+                        - { field: tags, operator: contains, value: $record.name }
+                        - { field: status, operator: neq, value: Done }
+                      sort:
+                        - { field: due_date, direction: asc }
+                      limit: 20
+                    listDisplay:
+                      emptyMessage: No open task carries this team's tag. Tag a task with it to list it here.
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-center justify-between gap-3 py-1 text-sm
+                        children:
+                          - type: link
+                            props:
+                              href: /tasks?record=$record.id
+                              className: font-medium text-foreground underline-offset-2 hover:underline
+                            content: $record.title
+                          - type: text
+                            element: span
+                            props:
+                              className: text-xs text-muted-foreground
+                            content: $record.status
+              # The design team's own places: its crits (for the Design group)
+              # and the page where anyone books one.
+              - type: container
+                element: section
+                visibility: { record: { field: slug, eq: design } }
+                props:
+                  aria-label: Design crits
+                  className: flex max-w-[760px] flex-col gap-2
+                children:
+                  - type: text
+                    element: h2
+                    props:
+                      className: text-sm font-semibold text-foreground
+                    content: Design crits
+                  - type: link
+                    visibility: { roles: [admin, 'group:design'] }
+                    props:
+                      href: /design/crit
+                      className: w-fit text-sm font-medium text-primary underline-offset-2 hover:underline
+                    content: The crits booked with Ama
+                  - type: link
+                    props:
+                      href: /forms/book-a-design-crit
+                      className: w-fit text-sm font-medium text-primary underline-offset-2 hover:underline
+                    content: Book a design crit

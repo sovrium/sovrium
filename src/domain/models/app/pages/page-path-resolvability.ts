@@ -134,7 +134,7 @@ export function findDeclaredPage(app: App, path: string): DeclaredPageMatch | un
  * redirect toward a path that then renders the gated page — the leak, restored
  * through the back door.
  */
-function findDeclaredPageAcrossLanguagePasses(
+export function findDeclaredPageAcrossLanguagePasses(
   app: App,
   path: string
 ): DeclaredPageMatch | undefined {

@@ -1,0 +1,246 @@
+# Every form the app declares, in one place: its address (opened in a new
+# tab, as a visitor sees it), who may answer it, where it stands, and how
+# many answers it has. Forms are declared in
+# config/forms/, one file each, so this page is the team's map of them; a new
+# form gets a card here by hand.
+name: all-forms
+path: /all-forms
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Forms · Lumen Labs
+  description: Every form of Lumen Labs, its address and its answers.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Forms
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: grid
+                props:
+                  className: grid grid-cols-1 gap-3 lg:grid-cols-2
+                children:
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Waitlist
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Waitlist
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Public
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Anyone can join, no account needed. Each signup lands in Signups.
+                      - type: kpi
+                        label: Signups
+                        dataSource:
+                          table: waitlist_responses
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: link
+                        props:
+                          href: /forms/waitlist
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/waitlist
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Partner waitlist
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Partner waitlist
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Password
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: For agencies the team gave the shared password to. Requests land in Partners.
+                      - type: kpi
+                        label: Requests
+                        dataSource:
+                          table: partner_responses
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: link
+                        props:
+                          href: /forms/partners
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/partners
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Beta feedback
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Beta feedback
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Sign-in
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Beta testers answer after signing in with a mailed link.
+                      - type: kpi
+                        label: Answers
+                        dataSource:
+                          table: beta_feedback_responses
+                        kpiAggregate: { function: count }
+                        kpiFormat: { type: number }
+                      - type: link
+                        props:
+                          href: /forms/beta-feedback
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/beta-feedback
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Pilot in the UK and France
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Pilot in the UK and France
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Two countries
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Open to visitors from the United Kingdom and France once a country database is set. Applications land in Signups.
+                      - type: link
+                        props:
+                          href: /forms/pilot
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/pilot
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: Private beta
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: Private beta
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Closed
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: Closed since 30 June 2026. Old links show that it is full and point to the waitlist.
+                      - type: link
+                        props:
+                          href: /forms/private-beta
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/private-beta
+                  - type: container
+                    element: section
+                    props:
+                      aria-label: For larger teams
+                      className: flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5
+                    children:
+                      - type: container
+                        props:
+                          className: flex items-baseline justify-between gap-3
+                        children:
+                          - type: text
+                            element: h2
+                            props:
+                              className: text-sm font-semibold text-foreground
+                            content: For larger teams
+                          - type: text
+                            element: span
+                            props:
+                              className: rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground
+                            content: Draft
+                      - type: text
+                        element: p
+                        props:
+                          className: text-sm text-muted-foreground
+                        content: 'Not published. Only an admin sees it, and nothing sent from it is kept.'
+                      - type: link
+                        props:
+                          href: /forms/enterprise
+                          target: _blank
+                          className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                        content: /forms/enterprise

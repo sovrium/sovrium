@@ -5,54 +5,64 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-// Better Auth Drizzle table definitions — sqlite-core mirror.
-//
-// Faithful mirror of `infrastructure/auth/better-auth/schema-tables.ts`. SQLite
-// has no schemas, so the `pgSchema('auth')` namespace becomes an `auth_` table
-// name prefix via the `authTable()` helper. Same exported symbol names, same
-// column names, so a future barrel swap is transparent.
+// The sqlite-core mirror of `auth/better-auth/schema-tables.ts`: same symbols and columns, the
+// `pgSchema('auth')` namespace an `auth_` table prefix (`authTable()`).
 
+import { sql } from 'drizzle-orm'
 import { index, integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { authTable } from './table-helpers'
 
-// Better Auth Tables (using native table names in the logical "auth" namespace)
-// The `auth_` prefix prevents conflicts with user-defined application tables.
-export const users = authTable('user', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
-  image: text('image'),
-  // The account's own interface language — see the Postgres twin in
-  // `auth/better-auth/schema-tables.ts` for why it is engine-owned and nullable.
-  language: text('language'),
-  // The account's own email preferences — see the Postgres twin for why they are
-  // NOT NULL DEFAULT true where `language` is nullable.
-  notifyAutomationAlerts: integer('notify_automation_alerts', { mode: 'boolean' })
-    .notNull()
-    .default(true),
-  notifyWeeklyDigest: integer('notify_weekly_digest', { mode: 'boolean' }).notNull().default(true),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .$defaultFn(() => new Date())
-    .$onUpdate(() => new Date()),
-  // Admin plugin fields
-  role: text('role'),
-  banned: integer('banned', { mode: 'boolean' }).default(false),
-  banReason: text('ban_reason'),
-  banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
-  // Two-factor plugin fields
-  twoFactorEnabled: integer('two_factor_enabled', { mode: 'boolean' }).default(false),
-  // GDPR erasure (Art. 17): hard-deleted once `scheduledErasureAt <= NOW()`, NULL when none
-  // is pending. camelCase-quoted to match the Better Auth naming convention callers use.
-  scheduledErasureAt: integer('scheduledErasureAt', { mode: 'timestamp_ms' }),
-  // Agents mirrored from `app.agents[]` (written on PostgreSQL only; kept in step with it).
-  type: text('type'),
-  deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
-})
+// Better Auth tables, native names, `auth_`-prefixed apart from the app's own tables.
+export const users = authTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+    image: text('image'),
+    language: text('language'), // see the Postgres twin (`schema-tables.ts`) for these three
+    notifyAutomationAlerts: integer('notify_automation_alerts', { mode: 'boolean' })
+      .notNull()
+      .default(true),
+    notifyWeeklyDigest: integer('notify_weekly_digest', { mode: 'boolean' })
+      .notNull()
+      .default(true),
+    attributes: text('attributes'), // admin-set `auth.attributes` as JSON text; NULL holds none
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+    // Admin plugin fields
+    role: text('role'),
+    banned: integer('banned', { mode: 'boolean' }).default(false),
+    banReason: text('ban_reason'),
+    banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
+    // Two-factor plugin fields
+    twoFactorEnabled: integer('two_factor_enabled', { mode: 'boolean' }).default(false),
+    // GDPR erasure (Art. 17): hard-deleted once due, NULL when none is pending (camelCase-quoted).
+    scheduledErasureAt: integer('scheduledErasureAt', { mode: 'timestamp_ms' }),
+    // Agents mirrored from `app.agents[]` (written on PostgreSQL only; kept in step with it).
+    type: text('type'),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+    isAnonymous: integer('is_anonymous', { mode: 'boolean' }).notNull().default(false), // a guest
+    phoneNumber: text('phone_number'),
+    phoneNumberVerified: integer('phone_number_verified', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+  },
+  (table) => [
+    uniqueIndex('user_phone_number_confirmed_uidx')
+      .on(table.phoneNumber)
+      .where(sql`${table.phoneNumberVerified}`), // The guest retention sweep reads guests by id, a page at a time.
+    index('user_anonymous_id_idx')
+      .on(table.id)
+      .where(sql`${table.isAnonymous}`),
+  ]
+)
 
 export const sessions = authTable(
   'session',
@@ -140,10 +150,7 @@ export const twoFactors = authTable(
     secret: text('secret').notNull(),
     backupCodes: text('backup_codes').notNull(),
     verified: integer('verified', { mode: 'boolean' }).default(true),
-    // Better Auth 1.6.x TOTP verification-rate-limiting fields: the failed
-    // attempt counter and the lockout expiry the plugin reads/writes on
-    // /two-factor/verify-totp. Absent columns make the Drizzle adapter throw
-    // "field does not exist" and 500 the enable/verify endpoints.
+    // The TOTP attempt counter and lockout the plugin reads (absent, enable/verify answer 500).
     failedVerificationCount: integer('failed_verification_count').default(0),
     lockedUntil: integer('locked_until', { mode: 'timestamp_ms' }),
   },
@@ -410,49 +417,5 @@ export const oauthConsents = authTable(
   (table) => [
     index('oauthConsent_userId_idx').on(table.userId),
     index('oauthConsent_clientId_idx').on(table.clientId),
-  ]
-)
-
-// API-key plugin table (`@better-auth/api-key`, model name `apikey`).
-// Faithful sqlite-core mirror of the pg `apiKeys` table: same property names,
-// same column names, `integer({ mode: 'boolean' })` for the two flags and
-// `integer({ mode: 'timestamp_ms' })` for the five dates. SQLite integers are
-// already 64-bit, so the pg `bigint` distinction collapses here.
-export const apiKeys = authTable(
-  'api_key',
-  {
-    id: text('id').primaryKey(),
-    configId: text('config_id').notNull().default('default'),
-    name: text('name'),
-    start: text('start'),
-    prefix: text('prefix'),
-    key: text('key').notNull(),
-    referenceId: text('reference_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    refillInterval: integer('refill_interval'),
-    refillAmount: integer('refill_amount'),
-    lastRefillAt: integer('last_refill_at', { mode: 'timestamp_ms' }),
-    enabled: integer('enabled', { mode: 'boolean' }).default(true),
-    rateLimitEnabled: integer('rate_limit_enabled', { mode: 'boolean' }).default(true),
-    rateLimitTimeWindow: integer('rate_limit_time_window'),
-    rateLimitMax: integer('rate_limit_max'),
-    requestCount: integer('request_count').default(0),
-    remaining: integer('remaining'),
-    lastRequest: integer('last_request', { mode: 'timestamp_ms' }),
-    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
-    permissions: text('permissions'),
-    metadata: text('metadata'),
-  },
-  (table) => [
-    index('apiKey_referenceId_idx').on(table.referenceId),
-    index('apiKey_configId_idx').on(table.configId),
   ]
 )

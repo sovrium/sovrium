@@ -1,0 +1,59 @@
+# A patient books a 45-minute visit herself, at /forms/book-a-visit: she
+# picks a day and a time in her own time zone among the practitioners' free
+# hours. The booking is a visit of the appointments table, which the team
+# sees on its Calendar; her confirmation email carries a private link to
+# cancel or move it, and a reminder goes the day before
+# (config/automations/remind-visit.yaml).
+#
+# The practitioners' calendar hides the times they are away or busy: set its
+# secret iCal address in BRIGHTWELL_PRACTITIONER_CALENDAR. Until then the
+# placeholder address cannot be read and every weekly hour is offered.
+id: 3
+name: book-a-visit
+title: Book a visit
+description: Choose a 45-minute visit with a Brightwell practitioner. You can cancel or move it from the email we send.
+access:
+  require: all
+submitTo:
+  table: appointments
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+  submitLabel: Book this time
+fields:
+  - kind: table-field
+    column: patient_name
+    label: Your name
+    required: true
+  - kind: table-field
+    column: email
+    label: Your email
+    required: true
+  - kind: appointment
+    name: slot
+    label: Choose a time
+    bind:
+      {
+        start: starts_at,
+        end: ends_at,
+        seat: seat,
+        status: booking_status,
+        timezone: visitor_timezone,
+      }
+    email: email
+    timezone: Europe/London
+    duration: 45m
+    bufferAfter: 15m
+    minimumNotice: 24h
+    weeklyHours:
+      monday: [{ from: '08:00', to: '12:00' }, { from: '13:00', to: '19:00' }]
+      tuesday: [{ from: '08:00', to: '12:00' }, { from: '13:00', to: '19:00' }]
+      wednesday: [{ from: '08:00', to: '12:00' }, { from: '13:00', to: '19:00' }]
+      thursday: [{ from: '08:00', to: '12:00' }, { from: '13:00', to: '19:00' }]
+      friday: [{ from: '08:00', to: '12:00' }, { from: '13:00', to: '17:00' }]
+    busyTimes:
+      sources:
+        - { name: practitioners, url: $env.BRIGHTWELL_PRACTITIONER_CALENDAR }
+      whenUnavailable: open
+    manage: { cancel: true, reschedule: true, until: 24h }

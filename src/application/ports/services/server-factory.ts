@@ -12,7 +12,10 @@ import type {
   PageRenderResult,
   RenderRssFeed,
 } from '@/application/ports/services/page-renderer'
-import type { ServerInstance } from '@/application/ports/services/server-instance'
+import type {
+  CarriedServerState,
+  ServerInstance,
+} from '@/application/ports/services/server-instance'
 import type { AuthConfigRequiredForUserFields } from '@/domain/errors/auth-config-required-error'
 import type { CSSCompilationError } from '@/domain/errors/css-compilation-error'
 import type { SchemaInitializationError } from '@/domain/errors/schema-initialization-error'
@@ -103,6 +106,10 @@ export interface ServerFactoryConfig {
    * See `StartOptions.reload` for why this is not `silent`.
    */
   readonly reload?: boolean
+  /** Hand the banner back on the instance instead of printing it. See `StartOptions.deferBanner`. */
+  readonly deferBanner?: boolean
+  /** The state of the server a `--watch` restart replaces. See `StartOptions.carriedState`. */
+  readonly carriedState?: CarriedServerState
   /**
    * The receipt of a database startup this process already ran — so this server
    * reuses its banner rows instead of repeating the chain behind them.

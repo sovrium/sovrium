@@ -7,10 +7,13 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { envReferencesIn } from './env-reference-service'
+import { singular } from './env-reference-words-service'
+import { storeVariableReadOutside, storeVariableReadOutsideRuns } from './env-store-service'
+import type { EnvPathStep } from './env-reference-words-service'
 
-/** The slice of the app this rule reads by name: the variables it declares. */
+/** The slice of the app this rule reads by name: the variables it declares, and which the store holds. */
 export interface AppForEnvReferenceValidation {
-  readonly env?: ReadonlyArray<{ readonly key: string }>
+  readonly env?: ReadonlyArray<{ readonly key: string; readonly fromStore?: string }>
 }
 
 /** One step of the way from the app's root to a string. */
@@ -18,12 +21,21 @@ interface PathPart {
   readonly text: string
   /** A list entry named after its `name` (or `slug`, `key`, `id`). */
   readonly named: boolean
+  /** The same step, as data: the key it goes through and the entry it enters. */
+  readonly step: EnvPathStep
 }
 
 /** One `$env.NAME` reference, where it was written. */
 interface EnvReference {
   readonly location: string
+  readonly steps: readonly EnvPathStep[]
   readonly name: string
+}
+
+/** One place a variable is referenced: its words as `sovrium validate` says them, and its steps. */
+export interface EnvReferencePlaceSteps {
+  readonly location: string
+  readonly steps: readonly EnvPathStep[]
 }
 
 /** The keys a list entry is known by, in order of preference. */
@@ -36,13 +48,6 @@ const entryName = (entry: unknown): string | undefined => {
     (value) => typeof value === 'string' && value !== ''
   )
   return typeof name === 'string' ? name : undefined
-}
-
-/** `webhooks` → `webhook`, `properties` → `property`; anything else as written. */
-const singular = (key: string): string => {
-  if (key.endsWith('ies')) return `${key.slice(0, -3)}y`
-  if (key.endsWith('s') && !key.endsWith('ss')) return key.slice(0, -1)
-  return key
 }
 
 /** The path as a reader would say it: `Table 'orders' webhook 'relay' auth.token`. */
@@ -58,9 +63,13 @@ const renderLocation = (parts: readonly PathPart[]): string => {
 /** The part naming entry `index` of the list held under `key`. */
 const entryPart = (key: string, index: number, entry: unknown): PathPart => {
   const name = entryName(entry)
-  return name === undefined
-    ? { text: `${key}[${String(index)}]`, named: false }
-    : { text: `${singular(key)} '${name}'`, named: true }
+  if (name === undefined) return { text: `${key}[${String(index)}]`, named: false, step: { key } }
+  const label = isRecord(entry) && typeof entry['label'] === 'string' ? entry['label'] : undefined
+  return {
+    text: `${singular(key)} '${name}'`,
+    named: true,
+    step: { key, entry: label === undefined || label === '' ? { name } : { name, label } },
+  }
 }
 
 /**
@@ -74,13 +83,18 @@ const referencesUnder = (
 ): readonly EnvReference[] => {
   if (typeof value === 'string') {
     const location = renderLocation(parts)
-    return envReferencesIn(value).map((name) => ({ location, name }))
+    const steps = parts.map((part) => part.step)
+    return envReferencesIn(value).map((name) => ({ location, steps, name }))
   }
   if (typeof value !== 'object' || value === null || ancestors.includes(value)) return []
   const lineage = [...ancestors, value]
   if (Array.isArray(value)) {
     return value.flatMap((item, index) =>
-      referencesUnder(item, [...parts, { text: `[${String(index)}]`, named: false }], lineage)
+      referencesUnder(
+        item,
+        [...parts, { text: `[${String(index)}]`, named: false, step: {} }],
+        lineage
+      )
     )
   }
   return Object.entries(value).flatMap(([key, child]) =>
@@ -88,7 +102,7 @@ const referencesUnder = (
       ? child.flatMap((entry, index) =>
           referencesUnder(entry, [...parts, entryPart(key, index, entry)], [...lineage, child])
         )
-      : referencesUnder(child, [...parts, { text: key, named: false }], lineage)
+      : referencesUnder(child, [...parts, { text: key, named: false, step: { key } }], lineage)
   )
 }
 
@@ -104,10 +118,30 @@ const referencingConfiguration = (app: object): Readonly<Record<string, unknown>
  * walked, and a name nothing references has no entry.
  */
 export const envReferenceLocations = (app: object): ReadonlyMap<string, readonly string[]> =>
-  referencesUnder(referencingConfiguration(app), [], []).reduce((byName, { name, location }) => {
-    const seen = byName.get(name) ?? []
-    return seen.includes(location) ? byName : new Map([...byName, [name, [...seen, location]]])
-  }, new Map<string, readonly string[]>())
+  new Map(
+    [...envReferencePlaceSteps(app)].map(([name, places]) => [
+      name,
+      places.map((place) => place.location),
+    ])
+  )
+
+/**
+ * {@link envReferenceLocations} with each place's steps beside its words, so a
+ * reader can name the place in an operator's words (`describeReferencePlace`).
+ * Same names, same places, same order.
+ */
+export const envReferencePlaceSteps = (
+  app: object
+): ReadonlyMap<string, readonly EnvReferencePlaceSteps[]> =>
+  referencesUnder(referencingConfiguration(app), [], []).reduce(
+    (byName, { name, location, steps }) => {
+      const seen = byName.get(name) ?? []
+      return seen.some((place) => place.location === location)
+        ? byName
+        : new Map([...byName, [name, [...seen, { location, steps }]]])
+    },
+    new Map<string, readonly EnvReferencePlaceSteps[]>()
+  )
 
 /**
  * A configuration may reference only the variables it declares.
@@ -132,8 +166,27 @@ export const validateAllEnvReferences = (app: AppForEnvReferenceValidation): tru
   const refusal = referencesUnder(referencingConfiguration(app), [], []).find(
     (reference) => !declared.has(reference.name)
   )
-  if (refusal === undefined) return true
-  return `${refusal.location} references $env.${refusal.name}, a variable the app does not declare — declare ${refusal.name} in app.env`
+  if (refusal !== undefined) {
+    return `${refusal.location} references $env.${refusal.name}, a variable the app does not declare — declare ${refusal.name} in app.env`
+  }
+  // A variable the secret store holds is read when a run starts, so only automations
+  // and connections may read it: anything else resolves at render or boot.
+  if (!(app.env ?? []).some((variable) => variable.fromStore !== undefined)) return true
+  const placesByTopLevel = new Map(
+    Object.entries(referencingConfiguration(app)).map(([key, value]) => [
+      key,
+      envReferenceLocations({ [key]: value }),
+    ])
+  )
+  return (
+    storeVariableReadOutside({ env: app.env, placesByTopLevel }) ??
+    storeVariableReadOutsideRuns({
+      app: referencingConfiguration(app),
+      env: app.env,
+      locationsOf: envReferenceLocations,
+    }) ??
+    true
+  )
 }
 
 /**

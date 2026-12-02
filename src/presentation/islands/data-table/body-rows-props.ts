@@ -5,11 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { EditingCell, FieldMetaMap, SaveStatus } from '../hooks/use-inline-editing'
 import type { AddRowConfig } from './add-row'
 import type { DataTableRowClickAction, CellCommit, InlineAutoSave } from './data-row'
 import type { FrozenOffsets } from './frozen-columns'
 import type { GroupSummaryContext } from './group-summary'
-import type { EditingCell, FieldMetaMap, SaveStatus } from '../hooks/use-inline-editing'
 import type { CellRange, GridCursor } from './island/grid-cursor-model'
 import type { DataTableCell, DataTableColumnDef, DataTableRow } from './island/table-features'
 import type { ViewGroupBy } from '@/domain/models/app/tables/views/group-by'

@@ -1,0 +1,44 @@
+# What was taken off the ledger. A movement deleted by mistake waits in the
+# trash; this log keeps a line for every deletion, written by
+# config/automations/log-deleted-movement.yaml, so the stock history stays
+# explainable even after the trash is emptied.
+id: 6
+name: corrections
+label: Correction
+labelPlural: Corrections
+fields:
+  - id: 1
+    name: summary
+    label: Summary
+    type: single-line-text
+    required: true
+  - id: 2
+    name: movement_ref
+    label: Movement ref
+    type: integer
+  - id: 3
+    name: quantity
+    label: Quantity
+    type: integer
+  - id: 4
+    name: note
+    label: Note
+    type: single-line-text
+  - id: 5
+    name: logged_at
+    label: Logged
+    type: created-at
+
+views:
+  - id: all_corrections
+    name: Latest first
+    isDefault: true
+    sorts:
+      - { field: logged_at, direction: desc }
+
+# Only the automation writes here; an admin may tidy the log.
+permissions:
+  read: authenticated
+  create: [admin]
+  update: [admin]
+  delete: [admin]

@@ -1,0 +1,140 @@
+title: 'Harbourline Studio'
+tagline: |
+  A team's spreadsheet workspace: an expense sheet you type into, budgets, free-form workbooks and a monthly report.
+intro: |
+  Harbourline Studio: the expenses of a small design studio, kept against a monthly budget per
+  category. The expense sheet is typed into like a spreadsheet, with formula and dropdown
+  columns, totals under the columns and saved views along its top; the budget sheet works out
+  what each category has spent and what is left; the workbooks hold free-form spreadsheets of
+  cells and formulas, such as next year's forecast; and the summary is the monthly report. Each
+  member reads only the expenses they paid for, and the admin closes the month for review.
+audience: >-
+  A small team that keeps a shared sheet of expenses, or any list it types into: the members
+  who log their own rows, and the admin who approves them, sets the budgets and imports the old
+  spreadsheet.
+glance:
+  - '**Tables** (3): expenses, budgets, workbooks'
+  - "**Pages** (13): summary (`/`), the expense sheet (`/expenses`), an expense's history (`/expenses/:id/history`), the budget sheet (`/budgets`), the workbooks (`/workbooks`, `/workbooks/:id`), submit an expense (`/submit-expense`), trash (`/trash`), account (`/account`), assistant (`/assistant`), the published budgets (`/shared/budgets`), sign-in (`/sign-in`) and its two-step code page (`/two-step`)"
+  - '**Forms** (1): submit-expense'
+  - '**Automations** (6): expense-reference, expense-submitted, expense-status, close-the-month, read-an-invoice, nightly-reset (idle unless `SOVRIUM_SELF_SEED=reset`)'
+  - '**Agents** (1): spending-assistant (read only)'
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A new column
+  is a field in `config/tables/`, and a column worked out from others is a `formula` field; a new
+  tab of the expense sheet is a view on the table itself; a new sheet is a table, a page over it
+  and one line in `config/pages/_shell.yaml`.
+whatsInside: |
+  An open alternative to Google Sheets for a team's spreadsheet work: your rows live in your own
+  database, each member sees only their own expenses, and every column, view and page is a file
+  you can read.
+
+  - **Summary** (`/`): the monthly report. What was spent, what waits for approval, what is owed
+    back and the VAT to reclaim; spend by category and by person; how the amounts spread; the
+    budget lines with what is left. Narrow it to one budget line, or print it as a PDF.
+  - **The expense sheet** (`/expenses`): typed into like a spreadsheet, with formula and dropdown
+    columns, totals under them, saved views along the top, a colour scale on the amounts, and a
+    timeline of the month. Submit an expense with its receipt, print the sheet, email it to the
+    accountant, comment on a row, read a supplier's PDF invoice into it, and look back through an
+    expense's versions.
+  - **Month-end close**: the admin closes the month; the expense and budget sheets freeze until
+    she approves the review.
+  - **Workbooks** (`/workbooks`): free-form spreadsheets of cells and formulas, several sheets
+    each, with a Name box, a Formula bar, a Data menu (split text, remove duplicates, goal seek),
+    merges, frozen rows and find and replace. A new workbook starts as one empty sheet.
+  - **The budget sheet** (`/budgets`): what each category may spend in a month, with Spent and
+    Remaining added up from the expenses.
+  - **Around the sheets**: a bell telling each person when an expense of theirs changes status,
+    an assistant answering questions about the spending, a trash where deleted expenses wait,
+    two-step sign-in each person turns on, single sign-on, and the budgets published read-only at
+    `/shared/budgets`.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates three accounts, four weeks of expenses dated relative to
+  today, and two workbooks:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  sovrium start app.yaml
+  ```
+
+  Sign in as **nadia.okafor@harbourline.example** (admin) or **tom.berger@harbourline.example**
+  (member), with the password you chose. Then:
+
+  1. As Tom, open **Expenses**: only his own rows show. Submit one with **Submit an expense**; it
+     lands as Submitted.
+  2. As Nadia, pick the **To approve** view and change a Status cell to Approved: Tom's bell
+     tells him.
+  3. Open **Workbooks**, then **2027 forecast**, and type a figure and a formula such as
+     `=SUM(B2:B13)`.
+  4. Open the **Summary**, pick Travel in **Budget line**, and read what is left.
+  5. As Nadia, press **Close the month** on Expenses: both sheets freeze until she approves or
+     rejects the review in **Month-end review**, above the sheet.
+env:
+  - name: 'SOVRIUM_TIMEZONE'
+    section: 'The studio'
+    example: 'Europe/Paris'
+    description: |-
+      The time zone the studio works in: the time an expense was added, and the day the nightly
+      sweeps run, are read in it.
+  - name: 'APPROVALS_INBOX'
+    section: 'The studio'
+    description: |-
+      The address that receives each expense submitted for approval. Unset, nothing is emailed and
+      the expenses still wait in the To approve view.
+  - name: 'AI_PROVIDER'
+    section: 'AI (optional)'
+    description: |-
+      Which AI answers the Assistant page, proposes the Suggested line, writes the Justification
+      and reads a supplier's invoice into its expense (attach the invoice as a PDF to have it read;
+      a photo holds no text).
+      Unset, these AI features stay off and say so. Set it to `ollama` for a model run on this
+      machine, or to a hosted provider together with its `AI_API_KEY`.
+  - name: 'AI_MODEL'
+    section: 'AI (optional)'
+    description: |-
+      The model Read the invoice asks, on the provider AI_PROVIDER names: one that provider
+      serves, such as a model you pulled into Ollama.
+  - name: 'VIDEO_ROOM_URL'
+    section: 'The studio'
+    description: |-
+      The address of your video service (a Jitsi Meet server, for instance). Each expense's Join
+      the call button opens its own room there. Unset, the button is not drawn.
+  - name: 'COMPANY_SSO_CLIENT_ID'
+    section: 'Single sign-on (optional)'
+    description: |-
+      The client id your identity provider gave this app. Set it with COMPANY_SSO_CLIENT_SECRET, and put
+      your issuer and email domain in config/auth.yaml. Unset, the sign-in page offers no company
+      account.
+  - name: 'COMPANY_SSO_CLIENT_SECRET'
+    section: 'Single sign-on (optional)'
+    description: |-
+      The client secret your identity provider gave this app.
+demo:
+  seed: true
+  glance: "**Demo data**: `seed/`, three accounts and Harbourline Studio's budget lines and expenses, dated relative to the day you seed"
+migrate:
+  tool: Google Sheets
+  fetch: 'sheets:<spreadsheetId>'
+  tokenEnv: GOOGLE_TOKEN
+  steps:
+    - 'Get an OAuth access token with the read-only scope `https://www.googleapis.com/auth/spreadsheets.readonly` (the OAuth 2.0 Playground gives one that lasts an hour), then `export GOOGLE_TOKEN=…`'
+    - "`sovrium import fetch sheets:<spreadsheetId> --out .sovrium-imports/sheets` (the id between `/d/` and `/edit` in the sheet's link) downloads every sheet with its formats and dropdowns"
+    - '`sovrium import .sovrium-imports/sheets --config app.yaml` shows what would change; add `--write --apply --pages` to add the tables, load the rows and write a page per table'
+    - 'No token? Download the spreadsheet as `.xlsx` (or a sheet as `.csv`) and run `sovrium import ./export.xlsx --config app.yaml --write --apply --pages` instead'
+    - "Next year's two new budget lines come as an Excel workbook, `import/budget-lines-2027.xlsx`: `sovrium import import/budget-lines-2027.xlsx --config app.yaml --write` adds them as a sheet of their own, ready to seed. An older `.xls` workbook or an OpenDocument `.ods` file is read the same way"
+    - 'Or start from nothing: `sovrium init <dir> --from sheets:<spreadsheetId>` scaffolds this app without its demo and runs the fetch and the import'
+  notes: |
+    Each sheet, or each table a sheet declares, becomes a table, typed from its values and its
+    own formats: a dropdown becomes a choice field with its options, a checkbox a checkbox, a
+    currency format a currency field. A column is typed only as narrowly as every value allows,
+    so one stray value (a decimal written with a dot on a sheet set to a comma locale, say) makes
+    the whole column text: fix the cell, or change the field after the import. Formulas keep the
+    value the sheet last computed; write them again as formula fields, as this app does. Sheets
+    holding only a chart are reported, not imported.

@@ -6,7 +6,9 @@
  */
 
 import { fetchCoalesced } from './coalesced-read'
+import { seededQueryOptions, takeSeededRefusal } from './seed-page-data'
 import { buildSystemQueryUrl } from './system-query-url'
+import type { PlannedReads } from './planned-query'
 
 /**
  * ONE cache entry per system read on a page, whoever reads it.
@@ -38,7 +40,12 @@ interface SystemEnvelopeSource {
  * refusal means for it. The body is kept for the reader that shows it.
  */
 export type SystemEnvelopeResult =
-  | { readonly kind: 'envelope'; readonly envelope: unknown }
+  | {
+      readonly kind: 'envelope'
+      readonly envelope: unknown
+      /** The tables the endpoint's answer named as what it read (`X-Sovrium-Read-Set`). */
+      readonly reads?: readonly string[]
+    }
   | { readonly kind: 'denied'; readonly status: number; readonly body: string }
 
 const REFUSED_STATUSES: ReadonlySet<number> = new Set([401, 403, 404])
@@ -54,6 +61,27 @@ export class SystemEnvelopeReadError extends Error {
   }
 }
 
+/**
+ * What an envelope read reads: whatever its answer names. An endpoint whose
+ * answer names nothing is read again after any write of the page.
+ */
+export const SYSTEM_ENVELOPE_READS: PlannedReads = { reads: 'answer', class: 'derived' }
+
+/** The tables a read set header names, or `undefined` when there is none to read. */
+const readSetOf = (header: string | null): readonly string[] | undefined => {
+  try {
+    const { tables } = JSON.parse(header ?? '') as { readonly tables?: unknown }
+    return Array.isArray(tables)
+      ? tables.flatMap((entry: unknown) => {
+          const { table } = (entry ?? {}) as { readonly table?: unknown }
+          return typeof table === 'string' ? [table] : []
+        })
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The cache key every reader of one system read shares. */
 export const systemEnvelopeQueryKey = (
   system: SystemEnvelopeSource | undefined
@@ -62,15 +90,38 @@ export const systemEnvelopeQueryKey = (
 /**
  * Read the envelope, credentialed: system reads are session-gated. Coalesced
  * with any identical read in flight — a sidebar badge counting from the same
- * envelope as a tile is the same request.
+ * envelope as a tile is the same request. `read` is the door: a figure or a
+ * chart hands in the one that sends a read model's read with the page's batch
+ * (`systemReadDoor`).
  */
 export async function fetchSystemEnvelope(
-  system: SystemEnvelopeSource | undefined
+  system: SystemEnvelopeSource | undefined,
+  read: (url: string) => Promise<Response> = fetchCoalesced
 ): Promise<SystemEnvelopeResult> {
   if (!system?.endpoint) return { kind: 'denied', status: 0, body: '' }
-  const res = await fetchCoalesced(buildSystemQueryUrl(system))
+  // A refusal the page's data block carries is this read's answer: nothing is sent.
+  const refused = takeSeededRefusal(buildSystemQueryUrl(system))
+  if (refused !== undefined && REFUSED_STATUSES.has(refused.status))
+    return { kind: 'denied', ...refused }
+  const res = await read(buildSystemQueryUrl(system))
   if (REFUSED_STATUSES.has(res.status))
     return { kind: 'denied', status: res.status, body: await res.text() }
   if (!res.ok) throw new SystemEnvelopeReadError(res.status, await res.text())
-  return { kind: 'envelope', envelope: (await res.json()) as unknown }
+  const reads = readSetOf(res.headers.get('x-sovrium-read-set'))
+  return {
+    kind: 'envelope',
+    envelope: (await res.json()) as unknown,
+    ...(reads !== undefined && { reads }),
+  }
 }
+
+/**
+ * The options a system read starting from the page's data block adds: the
+ * envelope the server read for this reader, as the query's first data, when
+ * the block carries one (`seed-page-data.ts`). Nothing otherwise.
+ */
+export const seededSystemEnvelope = (system: SystemEnvelopeSource | undefined) =>
+  seededQueryOptions(
+    system?.endpoint ? buildSystemQueryUrl(system) : undefined,
+    (envelope: unknown): SystemEnvelopeResult => ({ kind: 'envelope', envelope })
+  )

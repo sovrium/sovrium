@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=contacts-filter&exportLabel=Export%20CSV&facetField=role&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=contacts-record&searchLabel=&searchPlaceholder=Search%20contacts&table=contacts&toolbarLabel=Contact%20controls
+name: contacts-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Contact controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search contacts
+    props:
+      aria-label: Search contacts
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: contacts-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Role
+      aria-label: Role
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: contacts
+      field: role
+    publishes:
+      bindTo: contacts-filter
+      field: role
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: contacts-filter
+    fieldsFrom:
+      table: contacts
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: contacts-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/contacts/export?format=csv
+          filename: contacts.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: contacts-filter
+          state: failed
+        action:
+          action: openImport
+          table: contacts
+      - type: button
+        label: New contact
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: contacts-filter
+          state: failed
+        action:
+          action: openSheet
+          component: contacts-record

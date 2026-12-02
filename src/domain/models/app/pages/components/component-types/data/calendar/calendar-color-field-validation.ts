@@ -22,7 +22,7 @@ import { collectComponentsOfType } from '@/domain/models/app/pages/components/co
 type RawRecord = Readonly<Record<string, unknown>>
 
 /** The declared type of `field` on `table`, or `undefined` when either is unknown. */
-function fieldType(config: unknown, table: string, field: string): unknown {
+export function fieldType(config: unknown, table: string, field: string): unknown {
   const tables = isRecord(config) && Array.isArray(config['tables']) ? config['tables'] : []
   const declared = tables.find(
     (entry: unknown): entry is RawRecord => isRecord(entry) && entry['name'] === table

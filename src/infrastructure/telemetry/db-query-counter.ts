@@ -151,6 +151,12 @@ export const recordDbRowsReturned = (rows: number): void => {
  */
 export const currentDbQueryCount = (): number => storage.getStore()?.count ?? 0
 
+/**
+ * Whether a box is current: the statement being sent belongs to a request or
+ * to a run, not to the server's own housekeeping.
+ */
+export const isDbCostCounted = (): boolean => storage.getStore() !== undefined
+
 /** A snapshot of the three database-cost counters of the current box. */
 export interface DbCostSnapshot {
   readonly statements: number

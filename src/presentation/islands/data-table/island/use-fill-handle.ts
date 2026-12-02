@@ -15,9 +15,9 @@ import {
 } from '../../runtime/field-value-coercion'
 import { cursorOfCell, rectangleBetween, type GridCursor } from './grid-cursor-model'
 import { GridStringsContext } from './grid-strings'
-import type { DataTableGridColumn, DataTableRow } from './table-features'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
 import type { CellCommit } from '../data-row-types'
+import type { DataTableGridColumn, DataTableRow } from './table-features'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 
 /**

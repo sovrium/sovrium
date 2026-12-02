@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-// sovrium-library: block/page-header@0.42.0#3ebad81a08b5
+// sovrium-library: block/page-header@0.42.0#262c5d9a1b99
 
 // The design-system page heading: one h1, its text passed as `content`.
 
@@ -48,7 +48,7 @@ export const consolePageHeader: TemplateEncoded = {
       type: 'text',
       element: 'h1',
       props: {
-        className: 'text-2xl font-semibold tracking-tight',
+        className: 'text-xl font-semibold tracking-tight md:text-2xl',
         'data-design-kit-type': 'text',
       },
       content: '$content',

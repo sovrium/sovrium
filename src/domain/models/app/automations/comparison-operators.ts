@@ -27,6 +27,13 @@
  */
 
 import { isEmptyValue } from '@/domain/kernel/matching/empty-value'
+import { matchFirst, type PatternMatch } from '@/domain/kernel/matching/linear-pattern'
+import {
+  compilePattern,
+  isProgram,
+  type PatternProgram,
+} from '@/domain/kernel/matching/linear-pattern-program'
+import { isRunnablePattern, PATTERN_MAX_CHARACTERS } from '@/domain/kernel/matching/pattern-shape'
 
 /** Canonical string form used for equality, substring and regex comparisons. */
 const formatComparable = (value: unknown): string => {
@@ -94,26 +101,112 @@ const compareOrdered = (lhs: unknown, expected: unknown): number | undefined => 
   return compareStrings(lhs, expected)
 }
 
+/** The most matcher steps one judgement of one pattern on one text may spend: tens of milliseconds. */
+export const AUTOMATION_PATTERN_MAX_STEPS = 1_000_000
+
+/** The most code points of text a pattern is run over: the formula language's text cap. */
+const PATTERN_MAX_TEXT = 32 * 1024
+
+/** Why a pattern was not judged. */
+export type PatternNotJudged =
+  'pattern-unreadable' | 'pattern-too-long' | 'pattern-too-large' | 'text-too-long' | 'over-budget'
+
+/** A judgement that did not happen: why, and the construct for an unreadable pattern. */
+export interface PatternUnjudged {
+  readonly notJudged: PatternNotJudged
+  readonly construct?: string
+}
+
+/** One judgement of a pattern on a text: whether it matched, or why it was not judged. */
+export type PatternJudgement = { readonly matched: boolean } | PatternUnjudged
+
+const notJudged = (reason: PatternNotJudged, construct?: string): PatternUnjudged =>
+  construct === undefined ? { notJudged: reason } : { notJudged: reason, construct }
+
 /**
- * Compile a regex from the user-provided pattern. Failure (invalid syntax)
- * fails closed — the condition does not match on broken regexes rather than
- * blowing up the request that produced the event.
+ * The program of `pattern`, held to the formula language's caps before any
+ * text is read: at most 256 characters, a construct the linear matcher reads,
+ * a program within its ceiling, and the shared shape check. A group that
+ * repeats around a repeat is read: the program's ceiling alone decides what is
+ * too large.
  */
-const tryRegexTest = (lhs: unknown, pattern: unknown): boolean => {
-  if (typeof pattern !== 'string') return false
-  try {
-    // The pattern IS the feature: the `matchesRegex` condition exists so an app
-    // author can express a match in config, and escaping it would compile the
-    // pattern as a literal and break every rule that uses it. The `catch` below
-    // fails closed on invalid SYNTAX only — catastrophic backtracking in an
-    // operator-authored pattern still runs, on the automation-evaluation path.
-    // Accepted because config is authored by the operator, who already controls
-    // the process.
-    // eslint-disable-next-line sovrium/no-dynamic-regexp -- operator-supplied pattern is the documented feature
-    return new RegExp(pattern).test(formatComparable(lhs))
-  } catch {
-    return false
+/** What the shape check refuses when the compile read the pattern: named, never quoted. */
+export const REFUSED_SPELLING = 'a back-reference or look-around spelling'
+
+const preparePattern = (pattern: string, ignoreCase: boolean): PatternProgram | PatternUnjudged => {
+  if ([...pattern].length > PATTERN_MAX_CHARACTERS) return notJudged('pattern-too-long')
+  const compiled = compilePattern(pattern, ignoreCase)
+  if (compiled === 'tooLarge') return notJudged('pattern-too-large')
+  if (!isProgram(compiled)) return notJudged('pattern-unreadable', compiled.unread)
+  if (isRunnablePattern(pattern)) return compiled
+  // A fixed phrase, never the pattern: a pattern filled from run data must not reach the run's error.
+  return notJudged('pattern-unreadable', REFUSED_SPELLING)
+}
+
+/** Why `pattern` cannot be judged on any text, or undefined when it can. */
+export const patternRefusalOf = (pattern: string): PatternUnjudged | undefined => {
+  const prepared = preparePattern(pattern, false)
+  return 'notJudged' in prepared ? prepared : undefined
+}
+
+/** Whether `text` holds more code points than a pattern is run over, a long text judged by its length. */
+const isTextTooLong = (text: string): boolean =>
+  text.length > PATTERN_MAX_TEXT &&
+  (text.length > PATTERN_MAX_TEXT * 2 || [...text].length > PATTERN_MAX_TEXT)
+
+/** A step budget of `maxSteps`, answering no once spent. */
+const budgetOf = (maxSteps: number): ((steps: number) => boolean) => {
+  const state = { left: maxSteps }
+  return (steps) => {
+    if (steps > state.left) return false
+    // eslint-disable-next-line functional/immutable-data, functional/no-expression-statements -- the budget's own counter, local to one judgement
+    state.left -= steps
+    return true
   }
+}
+
+/** How a pattern is looked for: case folded or not, how many matches, within how many steps. */
+export interface PatternSearch {
+  readonly ignoreCase?: boolean
+  readonly limit?: number
+  readonly maxSteps?: number
+}
+
+/**
+ * The first `limit` matches of `pattern` in `text` on the kernel's linear
+ * matcher, within the step budget; or why they were not looked for.
+ */
+export const findPatternMatches = (
+  text: string,
+  pattern: string,
+  search: PatternSearch = {}
+): readonly PatternMatch[] | PatternUnjudged => {
+  const prepared = preparePattern(pattern, search.ignoreCase === true)
+  if ('notJudged' in prepared) return prepared
+  if (isTextTooLong(text)) return notJudged('text-too-long')
+  const budget = budgetOf(search.maxSteps ?? AUTOMATION_PATTERN_MAX_STEPS)
+  const found = matchFirst(prepared, text, budget, search.limit ?? Number.POSITIVE_INFINITY)
+  return found === 'over' ? notJudged('over-budget') : found
+}
+
+/** Whether `pattern` matches `text`, case as written, within `maxSteps` matcher steps. */
+export const judgePattern = (
+  text: string,
+  pattern: string,
+  maxSteps = AUTOMATION_PATTERN_MAX_STEPS
+): PatternJudgement => {
+  const found = findPatternMatches(text, pattern, { limit: 1, maxSteps })
+  return 'notJudged' in found ? found : { matched: found.length > 0 }
+}
+
+/** The judgement of a `matches` condition: a pattern that is not text matches nothing. */
+export const judgeMatches = (lhs: unknown, pattern: unknown): PatternJudgement =>
+  typeof pattern === 'string' ? judgePattern(formatComparable(lhs), pattern) : { matched: false }
+
+/** `matches` as a boolean: a judgement that did not happen is no match. */
+const tryRegexTest = (lhs: unknown, pattern: unknown): boolean => {
+  const judgement = judgeMatches(lhs, pattern)
+  return 'matched' in judgement && judgement.matched
 }
 
 /**

@@ -28,7 +28,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Effect, Option, Schema } from 'effect'
-import { CliRefusal } from '@/cli/runtime/run-command'
+import { CliRefusal, fromAsyncValue } from '@/cli/runtime/run-command'
 import { deployRequestSchema } from '@/domain/models/api/automations/automations'
 import {
   APP_ADDRESS_PATTERN,
@@ -41,6 +41,7 @@ import { deriveAppSlug } from '@/domain/models/app/name-service'
 import { renderStderr } from '@/infrastructure/logging/cli-output'
 import { callCloud, describeUnreachable, say } from './cloud-session'
 import { resolveProjectRoot } from './option-parsing'
+import { loadConfigForValidationWithSources } from './validate'
 import type { SignedInCloud } from './cloud-sign-in'
 import type { ValueFlagReading } from '@/cli/runtime/flag-schema'
 import type { AppAddressApp, CloudLink } from '@/domain/models/api/automations/cloud/app-address'
@@ -149,6 +150,14 @@ const addressFromName = (name: string): Effect.Effect<string, CliRefusal> => {
     })
   )
 }
+
+/** The `name` the config declares, or `''` when it declares none. */
+export const configNameOf = (configPath: string) =>
+  fromAsyncValue(async () => {
+    const { parsed } = await loadConfigForValidationWithSources(configPath)
+    const name = (parsed as { readonly name?: unknown } | null)?.name
+    return typeof name === 'string' ? name : ''
+  })
 
 /**
  * `--app`, else the link written for this cloud, else the config `name`.

@@ -1,0 +1,89 @@
+# Every parcel a request named, as write-parcels wrote them one by one: its
+# tracking number, the request it came from, its status, when the carrier's
+# feed last moved it and when someone last chased it. The Missing view lists
+# the ones to chase; a parcel opens with its two actions, Chase with the
+# depot and Ask the carrier to redeliver. The depot dispatcher works here.
+name: parcels
+path: /parcels
+access:
+  require: [admin, member, dispatcher]
+  redirectTo: /sign-in
+meta:
+  title: Parcels · Ferrybox
+  description: Every parcel the requests named, with its status.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Parcels
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: parcels-toolbar
+              # The support team's grid: a parcel opens with its two actions.
+              - type: table
+                visibility:
+                  roles: [admin, member]
+                dataSource:
+                  table: parcels
+                  bindTo: parcels-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: tracking, label: Tracking number, frozen: true }
+                  - { field: request_ref, label: Request }
+                  - { field: status, label: Status }
+                  - { field: depot, label: Depot }
+                  - { field: reported_at, label: Reported }
+                  - { field: carrier_event_at, label: Carrier update }
+                  - { field: chased_at, label: Last chase }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: parcels-record
+                emptyMessage: No parcels yet.
+                emptyDescription: Each parcel a request names lands here, one row per tracking number.
+                noMatchMessage: No parcels match these filters.
+              # The depot dispatcher's grid: a parcel opens without them.
+              - type: table
+                visibility:
+                  roles: [dispatcher]
+                dataSource:
+                  table: parcels
+                  bindTo: parcels-filter
+                  sharedFilter: {}
+                columns:
+                  - { field: tracking, label: Tracking number, frozen: true }
+                  - { field: request_ref, label: Request }
+                  - { field: status, label: Status }
+                  - { field: depot, label: Depot }
+                  - { field: reported_at, label: Reported }
+                  - { field: carrier_event_at, label: Carrier update }
+                  - { field: chased_at, label: Last chase }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: parcels-depot-record
+                emptyMessage: No parcels yet.
+                emptyDescription: Each parcel a request names lands here, one row per tracking number.
+                noMatchMessage: No parcels match these filters.
+              - $ref: ./_parcels-record.yaml
+              - $ref: ./_parcels-depot-record.yaml

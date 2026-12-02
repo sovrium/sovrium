@@ -11,11 +11,10 @@ import { useReadState } from '../hooks/use-read-state'
 import { useLiveRefresh } from '../hooks/use-realtime-subscription'
 import {
   buildFilterParam,
-  useRecordsPagesQuery,
   type FetchResult,
   type RecordsDataSource,
-  type RecordsPages,
 } from '../hooks/use-records-query'
+import { useRecordsPagesQuery, type RecordsPages } from './use-records-pages-query'
 
 /**
  * Data-source shape accepted by the list island. A type alias of the shared
@@ -39,13 +38,20 @@ export type ListRecordsDataSource = RecordsDataSource
  *
  * `drawn` is the first page the server drew for this reader: it stands in
  * until the first answer lands, so mounting wipes nothing the page showed.
+ * When the server stamped it settled (`at`), it IS the first answer, fresh
+ * for the client's stale time from when the server read it.
  *
- * A `dataSource.refreshMode` reads the pages again on its interval or on a
- * change to the table (`useLiveRefresh`).
+ * `listBody` names the field the list draws as each row's body: every read
+ * asks the server to answer each row with it prepared for display.
+ *
+ * A `system` read's `pollIntervalMs` reads the pages again on its interval
+ * (`useLiveRefresh`); a list over a table follows it over the page's
+ * connection.
  */
 export function useListRecords(
   dataSource: ListRecordsDataSource | undefined,
-  drawn?: FetchResult
+  drawn?: FetchResult,
+  listBody?: string
 ): RecordsPages {
   const pages = useRecordsPagesQuery(
     'list',
@@ -54,7 +60,8 @@ export function useListRecords(
       { bindTo: dataSource?.bindTo, sharedFilter: dataSource?.sharedFilter },
       buildFilterParam(dataSource?.filter)
     ),
-    drawn
+    drawn,
+    listBody
   )
   useLiveRefresh(dataSource, pages.retry)
   // What the list last read, for the buttons that follow it (`hiddenWhenRead`).

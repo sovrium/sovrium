@@ -1,0 +1,29 @@
+# The "Ask for a reference" button on a deal. A press runs this automation as
+# the person who pressed it, with the deal's id: it reads the deal's contact
+# and puts a task on the list to ask that person for a reference.
+name: ask-reference
+label: Ask for a reference
+description: From a deal's button, add a task to ask the deal's contact for a reference.
+enabled: true
+trigger:
+  type: manual
+  label: Ask for a reference
+  requiredRole: member
+actions:
+  - name: deal
+    type: record
+    operator: read
+    props: { table: deals, id: '{{trigger.input.recordId}}' }
+  - name: contact
+    type: record
+    operator: read
+    props: { table: contacts, id: '{{steps.deal.record.contact}}' }
+  - name: addReferenceTask
+    type: record
+    operator: create
+    props:
+      table: tasks
+      data:
+        title: 'Ask {{steps.contact.record.name}} for a reference'
+        deal: '{{trigger.input.recordId}}'
+        status: To do

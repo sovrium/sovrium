@@ -1,0 +1,131 @@
+# Email and password sign-in, closed to strangers.
+#
+# The records of a tables app belong to a team, so nobody signs themselves up:
+# the first administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD`
+# on the first start (see `.env.example`), and everyone else is added by an
+# admin with `sovrium admin create <email>`.
+#
+# The base roles: `member` reads every table and adds or edits records, and
+# `admin` may also delete them. Each table's `permissions` block says which is
+# which, so a new table states its own rule rather than inheriting one (on
+# deals, for one, only an admin or an editor changes an amount).
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve.
+loginPage: /sign-in
+
+# Where each person lands. The site's own address, /, is a routing page: a
+# signed-in person who opens it, or who signs in, is sent on to her role's
+# page, the team to the Overview (/overview) and a stockist to her own portal,
+# the one page she may open; a visitor not signed in is sent to sign in.
+landingPath: /
+
+roles:
+  - name: admin
+    defaultLanding: /overview
+  - name: member
+    defaultLanding: /overview
+  - name: viewer
+    defaultLanding: /overview
+  # Two team roles between member and viewer, as a base's collaborators have:
+  # an editor works the deals like a member and may also change their amounts;
+  # a commenter reads them and joins the discussion, but edits nothing. The
+  # built-in viewer reads and nothing more: every field of the deals, whose
+  # field rules name her, and on the other tables their names and titles
+  # only, the engine's default for a viewer until a table lists field rules.
+  # Give a role from the console's Users page, with Change role.
+  - name: editor
+    label: Editor
+    description: Works the deals like a member, and may change their amounts.
+    level: 60
+    defaultLanding: /overview
+  - name: commenter
+    label: Commenter
+    description: Reads the deals and comments on them, but edits nothing.
+    level: 20
+    defaultLanding: /overview
+  # A role below the team for the shops the bakery supplies. A stockist reads
+  # her own orders on /portal and nothing else: every table but deals is
+  # closed to her, and on deals a row rule keeps only the ones she is the
+  # contact of (config/tables/deals.yaml).
+  - name: stockist
+    label: Stockist
+    description: A shop the bakery supplies. Reads its own orders on the portal.
+    level: 5
+    defaultLanding: /portal
+
+# API keys, for the outside tools that read or write the records: a person
+# signed in mints one, names it after the tool that holds it, and the tool
+# sends it in the `x-api-key` header. A key acts with its owner's role, read
+# live on every request, so a member's key never does more than the member.
+# Mint the tools' keys from the integrations account (seed/users.yaml) rather
+# than from a person's own.
+apiKeys: true
+
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+    # Declaring single sign-on below would otherwise ask every password
+    # account to confirm its address first; the demo accounts are made by an
+    # admin, so they keep signing in as before.
+    requireEmailVerification: false
+
+# Single sign-on with your company's identity provider (Okta, Entra ID,
+# Google Workspace, OneLogin…) over SAML 2.0. Once SSO_SAML_CERT is set, the
+# sign-in page shows a "Sign in with your company account" button; until then
+# it shows none. The metadata to give the
+# provider is served at
+# <BASE_URL>/api/auth/sso/saml2/sp/metadata?providerId=company. Replace the
+# entity id and the sign-on URL with the ones your provider publishes, and
+# put its signing certificate in SSO_SAML_CERT: until it is set, the button
+# cannot finish a sign-in. Nobody gets an account this way that an admin did
+# not add first (`allowSignUp: false`). Add `domains: [your-company.com]` to
+# send everyone on that domain to the provider instead of the password form.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.fernhill.example/metadata
+      entryPoint: https://idp.fernhill.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+
+# Two-factor sign-in, offered to every account: a person turns it on for
+# herself from her account settings, scanning a code with an authenticator app,
+# and keeps the backup codes for a lost phone. Nobody is forced to.
+twoFactor:
+  issuer: Fernhill & Co
+  backupCodes: true
+
+# Groups cut across roles: a person keeps her role and may belong to any
+# number of groups. The Sales group may delete a deal, which other members may
+# not (see `permissions.delete` in config/tables/deals.yaml). Who belongs to it
+# is decided at runtime, by an admin in the console's Users page, never here.
+groups:
+  - name: sales
+    label: Sales
+    description: The people who run the deals, allowed to delete one.
+
+# The invitation an admin sends a colleague, in the bakery's own words.
+# `$inviterName` is the name on the inviting admin's account and `$url` the
+# link that sets the new password. Sending needs SMTP_* in `.env`.
+emailTemplates:
+  invitation:
+    subject: '$inviterName invites you to Fernhill & Co'
+    text: |
+      Hello $name,
+
+      $inviterName has added you to Fernhill & Co, where the team keeps its
+      accounts, deals and tasks.
+
+      Choose your password to sign in: $url
+
+# Provisioning from the identity provider your organisation already runs
+# (Okta, Entra ID, Google Workspace…): it creates, updates and deactivates the
+# accounts here over SCIM 2.0, at `<BASE_URL>/api/scim/v2`, with the bearer
+# token in SCIM_TOKEN (at least 32 characters). Until it is set, the endpoints
+# answer 404 to everyone.
+scim:
+  token: $env.SCIM_TOKEN

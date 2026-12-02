@@ -23,7 +23,7 @@
       "component": "console-shell",
       "key": "container-1",
       "vars": {
-        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6 min-h-0"
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0"
       },
       "slots": {
         "trail": [
@@ -31,7 +31,7 @@
             "type": "breadcrumb",
             "separator": "›",
             "props": {
-              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
               "data-testid": "breadcrumb"
             },
             "derive": "path",
@@ -62,7 +62,7 @@
               "type": "text",
               "element": "h1",
               "props": {
-                "className": "text-foreground text-2xl font-semibold tracking-tight"
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
               },
               "content": "$record.label"
             },
@@ -101,7 +101,7 @@
           "key": "admin-surface-content-2-2",
           "element": "div",
           "props": {
-            "className": "flex min-h-0 min-w-0 flex-1 flex-col pt-2 [&>[role=toolbar]]:mb-4"
+            "className": "flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3"
           },
           "children": [
             {
@@ -163,7 +163,7 @@
                             "capability": "administer-accounts"
                           },
                           "props": {
-                            "className": "flex items-center gap-2"
+                            "className": "flex min-h-13 items-center gap-3"
                           },
                           "children": [
                             {
@@ -180,7 +180,10 @@
                             {
                               "type": "label",
                               "for": "submissions-reveal",
-                              "text": "$t:admin.forms.reveal"
+                              "text": "$t:admin.forms.reveal",
+                              "props": {
+                                "className": "flex min-h-13 cursor-pointer items-center"
+                              }
                             }
                           ]
                         },
@@ -192,7 +195,7 @@
                             "target": "_blank",
                             "rel": "noopener noreferrer",
                             "aria-label": "$t:admin.forms.openForm",
-                            "className": "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted"
+                            "className": "inline-flex h-13 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-muted"
                           }
                         },
                         {
@@ -218,7 +221,7 @@
                               "variant": "outline",
                               "props": {
                                 "aria-label": "$t:admin.forms.export.region",
-                                "className": "border-border text-foreground-subtle hover:text-foreground inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-md"
+                                "className": "shrink-0"
                               },
                               "action": {
                                 "type": "fetch",
@@ -327,7 +330,8 @@
                         "countLabel": {
                           "one": "$t:admin.count.submissions.one",
                           "other": "$t:admin.count.submissions.other"
-                        }
+                        },
+                        "phoneLayout": "rows"
                       }
                     },
                     {
@@ -543,7 +547,7 @@
                           "type": "text",
                           "element": "h2",
                           "props": {
-                            "className": "text-foreground text-md font-medium"
+                            "className": "text-foreground text-sm font-medium"
                           },
                           "content": "$t:admin.forms.dropOff.heading"
                         },

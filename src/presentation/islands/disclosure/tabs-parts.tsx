@@ -86,6 +86,7 @@ function TabTrigger({
   const label = countedTabLabel(tab.label, useTabCount(tab.count), tab.countLabel, tab.showZero)
   return (
     <Tabs.Tab
+      data-slot="tabs-trigger"
       value={tab.id}
       disabled={tab.disabled}
       className={computeTabClasses({ orientation })}

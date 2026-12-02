@@ -7,10 +7,14 @@
 
 import { Effect, Schema } from 'effect'
 import { AppValidationError } from '@/application/errors/app-validation-error'
-import { languageOwnAddresses } from '@/domain/kernel/matching/localized-path'
+import {
+  findPageRoute,
+  languageOwnAddresses,
+  oneLanguageAddress,
+} from '@/domain/kernel/matching/localized-path'
 import { AppSchema } from '@/domain/models/app'
+import { isPagePublishedIn } from '@/domain/models/app/pages/page-languages-service'
 import { getPublicPagePaths } from '@/domain/models/app/pages/public-pages'
-import { withStaticBuildNavigation } from '@/domain/models/app/pages/static-build-navigation-service'
 import { logDebug } from '@/infrastructure/logging'
 import type { CSSCompilationError } from '@/application/ports/services/css-compiler'
 import type { PageRenderer as PageRendererService } from '@/application/ports/services/page-renderer'
@@ -30,13 +34,35 @@ type ServerFactory = ServerFactoryService['Service']
 type PageRenderer = PageRendererService['Service']
 type StaticSiteGenerator = StaticSiteGeneratorService['Service']
 
-// Every page below renders through `withStaticBuildNavigation`: a static host
-// answers no partial request, so a sidebar that leaves `clientSideNavigation`
-// out renders as off in a build, and only an explicit `true` keeps the swap.
+// A static build renders the app as a server does: its pages take part in
+// in-page navigation, and on a static host the navigation swaps the region of
+// the whole document the host answers (`islands/navigation/spa-nav-document.ts`).
 
 /**
  * Generate static files for multi-language configuration
  */
+/**
+ * The addresses one language's pass writes: each language its own prefixed set.
+ * An app declaring a single language also writes each page at its unprefixed
+ * address, the one its canonical and its sitemap name, beside the `/{lang}`
+ * alias the server answers too, so a static host serves both.
+ */
+const passAddresses = (
+  paths: readonly string[],
+  code: string,
+  languageCodes: readonly string[]
+): readonly string[] => {
+  const own = languageOwnAddresses(paths, code, languageCodes)
+  if (languageCodes.length !== 1) return own
+  return [...new Set([...paths.map((path) => oneLanguageAddress(code, path)), ...own])]
+}
+
+/** Whether the page answering `path` is published in `code`; an unmatched path is kept. */
+const isPathPublishedIn = (app: App, path: string, code: string): boolean => {
+  const match = findPageRoute(app.pages ?? [], path)
+  return match === undefined || isPagePublishedIn(match.page, app.languages, code)
+}
+
 export const generateMultiLanguageFiles = (
   validatedApp: App,
   outputDir: string,
@@ -61,9 +87,6 @@ export const generateMultiLanguageFiles = (
     logDebug('[ssg] generating multi-language static site...')
     const supportedLanguages = validatedApp.languages!.supported
     const languageCodes = supportedLanguages.map((language) => language.code)
-    // Rewritten once for the whole pass: every language render and the root
-    // index below start from the same build-mode app.
-    const staticApp = withStaticBuildNavigation(validatedApp)
 
     // Generate files for each language using Effect.forEach
     const langFiles = yield* Effect.forEach(
@@ -73,7 +96,7 @@ export const generateMultiLanguageFiles = (
           logDebug(`Generating pages for language: ${lang.code}...`)
 
           // Replace tokens for this language
-          const langApp = replaceAppTokens(staticApp, lang.code)
+          const langApp = replaceAppTokens(validatedApp, lang.code)
 
           // Validate the language-specific app
           const validatedLangApp = yield* Schema.decodeEffect(AppSchema)(langApp).pipe(
@@ -102,8 +125,11 @@ export const generateMultiLanguageFiles = (
           // where the root pass below writes them last.
           // Filter to publicly-emittable pages — see getPublicPagePaths and
           // The pages public search requirement for the access-leak regression.
-          const pagePaths = languageOwnAddresses(
-            [...getPublicPagePaths(validatedLangApp.pages), ...recordPagePaths],
+          // A page not published in this language writes no file for it.
+          const pagePaths = passAddresses(
+            [...getPublicPagePaths(validatedLangApp.pages), ...recordPagePaths].filter((path) =>
+              isPathPublishedIn(validatedLangApp, path, lang.code)
+            ),
             lang.code,
             languageCodes
           )
@@ -141,7 +167,7 @@ export const generateMultiLanguageFiles = (
     // Generate root index.html with default language
     logDebug('Generating root index.html with default language...')
     const defaultLang = validatedApp.languages!.default
-    const defaultLangApp = replaceAppTokens(staticApp, defaultLang)
+    const defaultLangApp = replaceAppTokens(validatedApp, defaultLang)
     const validatedDefaultApp = yield* Schema.decodeEffect(AppSchema)(defaultLangApp).pipe(
       Effect.mapError((error) => new AppValidationError(error))
     )
@@ -191,7 +217,7 @@ export const generateSingleLanguageFiles = (
     // No multi-language - generate normally
     logDebug('Creating application instance...')
     const renderApp = yield* serverFactory.buildRenderApp({
-      app: withStaticBuildNavigation(validatedApp),
+      app: validatedApp,
       renderPage: pageRenderer.renderPage,
       renderNotFoundPage: pageRenderer.renderNotFound,
       renderErrorPage: pageRenderer.renderError,

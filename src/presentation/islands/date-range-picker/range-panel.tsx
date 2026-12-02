@@ -24,6 +24,8 @@ interface CalendarInput {
   readonly pendingStart: Date | undefined
   readonly onDayClick: (day: Date) => void
   readonly onMonthChange: (month: Date) => void
+  /** The page language's BCP 47 locale: the caption, the weekday names and each day's name. */
+  readonly locale?: string | undefined
 }
 
 interface RangePanelProps extends CalendarInput {
@@ -145,6 +147,7 @@ function RangeCalendar({
   pendingStart,
   onDayClick,
   onMonthChange,
+  locale,
 }: CalendarInput & { readonly months: 1 | 2 }): ReactElement {
   const bounds = useMemo(() => calendarBounds(minDate, maxDate), [minDate, maxDate])
   const period = range ?? (pendingStart ? { from: pendingStart } : undefined)
@@ -158,6 +161,7 @@ function RangeCalendar({
   )
   return (
     <Calendar
+      lang={locale}
       mode="range"
       numberOfMonths={months}
       month={viewMonth}

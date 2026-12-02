@@ -12,6 +12,7 @@ import {
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
 import { parseDuration } from '@/domain/kernel/time/parse-duration'
+import { unreachableAddressRefusal } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
   InvitationAuthEngine,
@@ -104,11 +105,12 @@ export type InviteUserResult = InviteUserSuccess | InviteUserFailure
  * we never expose it and we never insert a credential account row, so the
  * user has no usable login until they accept the invitation).
  *
- * If the user exists but has NOT yet linked a credential account, we treat
- * them as "pending" and re-issue a fresh token (clearing any stale ones).
+ * If the user exists but has no way to sign in at all (no password, linked
+ * identity, passkey, confirmed number or confirmed address), we treat them as
+ * "pending" and re-issue a fresh token (clearing any stale ones).
  *
- * If the user exists AND has a credential password, the email is already a
- * fully-onboarded user and we surface 422 to the caller.
+ * If the user exists AND has any way to sign in, the email is already an
+ * onboarded user and we surface 422 to the caller.
  */
 /** The invitee's account, ready for a token, or why there is none. */
 export type InvitedUserOutcome =
@@ -117,6 +119,12 @@ export type InvitedUserOutcome =
       readonly user: { readonly id: string; readonly email: string; readonly name: string }
       /** `true` when the account was already there, still waiting on its invitation. */
       readonly existed: boolean
+      /**
+       * Whether an invitation created the account: `true` for a new one; for an
+       * existing one, what its cleared invitations recorded (`undefined` when one
+       * of them, from an earlier version, does not say), else `false`.
+       */
+      readonly provisioned: boolean | undefined
     }
   | InviteUserFailure
 
@@ -126,14 +134,20 @@ export const findOrCreateInvitedUser = Effect.fn('auth.find-or-create-invited-us
     readonly name: string
     readonly role: string
   }): Effect.fn.Return<InvitedUserOutcome, InvitationServiceError, InvitationIssuer> {
+    // No account at an address nobody can reach, whoever invites: told why.
+    const unreachable = unreachableAddressRefusal(input.email)
+    if (unreachable !== undefined) return { status: 'invalid-input', message: unreachable }
     const { store, engine } = yield* InvitationIssuer
     const existing = yield* invitationCall('find the invitee', () =>
       store.findUserByEmail(input.email)
     )
 
     if (existing) {
-      const onboarded = yield* invitationCall('read the invitee credential', () =>
-        store.userHasCredentialPassword(existing.id)
+      // Onboarded: the account has any way in already (a password, a linked
+      // identity, a passkey, a confirmed number or address). Only an account
+      // with none is still waiting on its invitation.
+      const onboarded = yield* invitationCall('read the invitee ways in', () =>
+        store.hasAnyWayToSignIn(existing.id)
       )
       if (onboarded) {
         return {
@@ -143,11 +157,12 @@ export const findOrCreateInvitedUser = Effect.fn('auth.find-or-create-invited-us
           userId: existing.id,
         } satisfies InviteUserFailure
       }
-      // Pending user — clear any stale invitation tokens and re-issue.
-      yield* invitationCall('clear the stale invitations', () =>
+      // Pending user — clear any stale invitation tokens and re-issue. An
+      // invitation that created the account passes that fact on to its successor.
+      const provisioned = yield* invitationCall('clear the stale invitations', () =>
         store.deletePendingInvitationsForUser(existing.id)
       )
-      return { outcome: 'ready', user: existing, existed: true } as const
+      return { outcome: 'ready', user: existing, existed: true, provisioned } as const
     }
 
     // Brand new user. Better Auth's admin createUser requires a password, so
@@ -176,6 +191,7 @@ export const findOrCreateInvitedUser = Effect.fn('auth.find-or-create-invited-us
       outcome: 'ready',
       user: { id: createdUserId, email: input.email, name: input.name },
       existed: false,
+      provisioned: true,
     } as const
   }
 )
@@ -218,6 +234,7 @@ const persistInvitation = (
     readonly userId: string
     readonly expiresAt: Readonly<Date>
     readonly invitedBy: string | undefined
+    readonly provisioned: boolean | undefined
   }
 ): Effect.Effect<boolean> =>
   invitationCall('store the invitation', () =>
@@ -238,7 +255,8 @@ const persistInvitation = (
 /**
  * Mint a single-use token for `userId` and store it, expiring after
  * `expiresInMs` when the caller names a lifetime, else after the app's
- * `auth.invitationTokenExpiry`. `undefined` when the row could not be written.
+ * `auth.invitationTokenExpiry`, recording whether an invitation created the
+ * account (`provisioned`). `undefined` when the row could not be written.
  */
 export const mintInvitationToken = Effect.fn('auth.mint-invitation-token')(function* (
   params: {
@@ -246,13 +264,14 @@ export const mintInvitationToken = Effect.fn('auth.mint-invitation-token')(funct
     readonly inviterId?: string | undefined
     readonly expiresInMs?: number | undefined
   },
-  userId: string
+  userId: string,
+  provisioned: boolean | undefined
 ) {
   const { store } = yield* InvitationIssuer
   const token = generateInvitationToken()
   const lifetimeMs = params.expiresInMs ?? resolveInvitationExpiryMs(params.authConfig)
   const expiresAt = new Date(Date.now() + lifetimeMs)
-  const row = { token, userId, expiresAt, invitedBy: params.inviterId }
+  const row = { token, userId, expiresAt, invitedBy: params.inviterId, provisioned }
   return (yield* persistInvitation(store, row)) ? token : undefined
 })
 
@@ -271,7 +290,7 @@ export const issueInvitation = Effect.fn('auth.issue-invitation')(function* (par
 }): Effect.fn.Return<InviteUserResult, InvitationServiceError, InvitationIssuer> {
   const found = yield* findOrCreateInvitedUser(params.invitee)
   if ('status' in found) return found
-  const token = yield* mintInvitationToken(params, found.user.id)
+  const token = yield* mintInvitationToken(params, found.user.id, found.provisioned)
   return token === undefined
     ? ({
         status: 'internal-error',

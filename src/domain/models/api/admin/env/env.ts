@@ -87,12 +87,19 @@ export const ENV_VALUE_MASK = '***'
  *   - `environment` — `process.env[key]` held a non-empty value
  *   - `default`     — OS env was absent or empty; the declared `default` won
  *   - `unset`       — neither; the variable resolves to the empty string
+ *   - `store`       — the variable is read from the secret store, inside each
+ *                     run (`fromStore`, with a store configured): not missing
  *
  * This is the field that earns the endpoint. `isSet` alone cannot distinguish
  * "configured on this box" from "silently coasting on a default", and that
  * distinction is the whole diagnostic.
  */
-export const envValueSourceSchema = Schema.Literals(['environment', 'default', 'unset']).annotate({
+export const envValueSourceSchema = Schema.Literals([
+  'environment',
+  'default',
+  'unset',
+  'store',
+]).annotate({
   description: 'Which rung of the resolution order supplied this variable value',
 })
 
@@ -198,6 +205,12 @@ export const envVarStatusSchema = Schema.Struct({
       'Whether this instance resolved a non-empty value for the key, from any rung. Equivalent to source !== "unset"; kept as its own field because it is the flag the UI renders.',
   }),
   source: envValueSourceSchema,
+  storeReference: optionalField(
+    Schema.String.annotate({
+      description:
+        'Where the secret store holds the variable, as `path#key`; present only when `source` is `store`. Never a value.',
+    })
+  ),
   masked: Schema.NullOr(
     Schema.Literal(ENV_VALUE_MASK).annotate({
       description:
@@ -208,6 +221,23 @@ export const envVarStatusSchema = Schema.Struct({
     description:
       'Where the configuration references this variable as `$env.KEY`, one entry per place, in document order, worded as `sovrium validate` words an undeclared reference (e.g. "Connection \'crm\' props.clientSecret"). Empty when nothing references it: the variable is declared but unused. Names places only, never the value.',
   }),
+  usedByPlaces: optionalField(
+    Schema.Array(
+      Schema.Struct({
+        kind: Schema.String.annotate({
+          description:
+            'What the place is, as a singular lower-case noun: the kind of the innermost named entry holding the reference (`webhook`, `action`, `connection`). The Used by count is composed from it (« 2 webhooks »).',
+        }),
+        words: Schema.String.annotate({
+          description:
+            'The place in plain words: the outermost named entry by its declared label, else its name made readable, then each inner named entry as its kind and name, then the setting, e.g. "Orders → webhook Billing bearer, Auth token". Never a configuration path.',
+        }),
+      }).annotate({ identifier: 'EnvVarPlace' })
+    ).annotate({
+      description:
+        'The places of `usedBy`, in the same order and one per entry, named for an operator who never read the configuration. Empty when nothing references the variable.',
+    })
+  ),
 }).annotate({ identifier: 'EnvVarStatus' })
 
 /** @public */

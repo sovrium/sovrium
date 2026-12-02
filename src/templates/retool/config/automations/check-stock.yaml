@@ -1,0 +1,60 @@
+# "Check stock" in an order's row menu on Orders asks the team's stock service, over HTTP,
+# whether every line of the order is on the shelf. The service's address is
+# STOCK_SERVICE_URL; it answers { in_stock, missing }.
+name: check-stock
+label: Check stock
+description: Ask the stock service whether an order's lines are on the shelf.
+enabled: true
+trigger:
+  type: manual
+  label: Check stock
+  requiredRole: ops
+actions:
+  # Without its settings the run fails here naming what to set, so the
+  # button reports a failure rather than a success; with them it does the
+  # work and its last step writes the `message` the run keeps.
+  - name: setUp
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: Not set up
+          condition:
+            conditions:
+              - field: $env.STOCK_SERVICE_URL
+                operator: isEmpty
+          actions:
+            - name: notSetUp
+              type: code
+              operator: runTypescript
+              props:
+                code: |
+                  async function execute() {
+                    throw new Error('The stock service is not set up yet: set STOCK_SERVICE_URL, then restart.')
+                  }
+        - name: Set up
+          actions: []
+  - name: order
+    type: record
+    operator: read
+    props: { table: orders, id: '{{trigger.input.recordId}}' }
+  - name: ask
+    type: http
+    operator: request
+    props:
+      method: POST
+      url: $env.STOCK_SERVICE_URL
+      body:
+        reference: '{{order.record.reference}}'
+        lines: '{{order.record.line_items}}'
+  - name: done
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        message: 'Stock for {{order.record.reference}}: {{ask.body.in_stock}} in stock, missing {{ask.body.missing}}.'
+      code: |
+        async function execute(context) {
+          return { message: context.inputData.message }
+        }

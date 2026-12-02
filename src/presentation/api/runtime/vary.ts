@@ -21,6 +21,10 @@
  *    a French visitor whose redirect then never runs at all;
  *  - the unprefixed-path language fallback 302, whose target is chosen from the
  *    header outright;
+ *  - every answer to a page asked at an address with no `/{lang}/` segment and
+ *    no remembered choice: the page drawn in the detected language, its `302`
+ *    to that language's address, and the not-found page written in it
+ *    (`negotiatedPageAddress`);
  *  - the trailing-slash 301, but ONLY on the branch where the stripped path is
  *    reachable via that same language fallback. A 301 is heuristically
  *    cacheable and browsers keep it near-permanently, so mislabelling it is the

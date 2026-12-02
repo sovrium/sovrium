@@ -1,0 +1,42 @@
+# A call another system makes when something happens on its side: a payment
+# went through, a subscription ended, a check failed. Where a hosted backend
+# would run a small function, this is a webhook and two steps.
+#
+# The caller signs the raw body with the shared secret and sends the hex
+# HMAC-SHA256 in `X-Signature` as `sha256=<hex>`; the trigger checks it before
+# any step runs and answers 401 otherwise. With `FIELDBOOK_WEBHOOK_SECRET`
+# unset every call is refused, so the endpoint stays closed until you choose a
+# secret.
+#
+#   body='{"source":"billing","event":"subscription.renewed"}'
+#   sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$FIELDBOOK_WEBHOOK_SECRET" | cut -d' ' -f2)
+#   curl -H "X-Signature: sha256=$sig" -H "content-type: application/json" \
+#     -d "$body" localhost:3000/api/automations/record-event/webhook
+#
+# The row lands in `webhook_events`, and the caller gets its id back.
+name: record-event
+trigger:
+  type: webhook
+  method: POST
+  auth:
+    type: hmac
+    header: X-Signature
+    prefix: 'sha256='
+    secret: $env.FIELDBOOK_WEBHOOK_SECRET
+actions:
+  - name: record
+    type: record
+    operator: create
+    props:
+      table: webhook_events
+      data:
+        source: '{{trigger.data.body.source}}'
+        event: '{{trigger.data.body.event}}'
+        payload: '{{trigger.data.body.detail}}'
+  - name: answer
+    type: webhook
+    operator: response
+    props:
+      status: 201
+      body:
+        id: '{{steps.record.result.id}}'

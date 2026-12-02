@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { UserStanding } from './user-standing'
 import type { Effect } from 'effect'
 
 /**
@@ -48,6 +49,24 @@ export class AuthRepository extends Context.Service<
       userId: string
     ) => Effect.Effect<string | undefined, AuthDatabaseError>
     /**
+     * The values an administrator set on the account (`auth.attributes`), read
+     * fresh from the account on every call so a change applies from the next
+     * request. `{}` for an account holding none, or one that does not exist.
+     * Optional so a double that does not provide it reads as an account with
+     * no attribute, which a rule comparing with one admits no row for.
+     */
+    readonly findUserAttributesById?: (
+      userId: string
+    ) => Effect.Effect<Readonly<Record<string, unknown>>, AuthDatabaseError>
+    /**
+     * The account's address as stored NOW, when it is confirmed (`emailVerified`),
+     * else `undefined`: no account, no address, or one not confirmed. What an
+     * email-domain gate judges, read on every request rather than from a session.
+     */
+    readonly findConfirmedEmailById: (
+      userId: string
+    ) => Effect.Effect<string | undefined, AuthDatabaseError>
+    /**
      * The email of each of `userIds`, in one query, keyed by user id. An id no
      * account holds, or whose account has no address, is absent from the map.
      */
@@ -86,7 +105,8 @@ export class AuthRepository extends Context.Service<
       AuthDatabaseError
     >
     /**
-     * The display name and email of each of `userIds`, in ONE query, keyed by
+     * The display name and email of each of `userIds`, and the language it
+     * saved as stored (absent when none), in ONE query, keyed by
      * user id — the bulk form of {@link findUserContactById}, so a list of
      * records names its people in one lookup rather than one per row. An id no
      * account holds, or whose account has no address, is absent from the map;
@@ -95,7 +115,10 @@ export class AuthRepository extends Context.Service<
     readonly findUserContactsByIds: (
       userIds: readonly string[]
     ) => Effect.Effect<
-      ReadonlyMap<string, { readonly name: string; readonly email: string }>,
+      ReadonlyMap<
+        string,
+        { readonly name: string; readonly email: string; readonly language?: string }
+      >,
       AuthDatabaseError
     >
     readonly getUserRole: (userId: string) => Effect.Effect<string | undefined, AuthDatabaseError>
@@ -142,15 +165,15 @@ export class AuthRepository extends Context.Service<
      * The accounts a `user` picker offers, each labelled by its name — or, for
      * an account with none, by its email with the mailbox masked, since the
      * directory reaches every signed-in visitor — ordered by that label, at
-     * most `limit` of them, in ONE query.
-     *
-     * Only `id`, `name` and `email` are read; nothing else of an account
-     * leaves the table.
+     * most `limit` of them, in ONE query. A banned account is not offered; given
+     * `roles` (a field's `candidates`), only the accounts holding one, in the
+     * query. The role is read for the server alone and never reaches a page.
      */
     readonly listAccountChoices: (
-      limit: number
+      limit: number,
+      roles?: readonly string[]
     ) => Effect.Effect<
-      ReadonlyArray<{ readonly id: string; readonly label: string }>,
+      ReadonlyArray<{ readonly id: string; readonly label: string; readonly role?: string }>,
       AuthDatabaseError
     >
     readonly updateUserRole: (
@@ -174,6 +197,14 @@ export class AuthRepository extends Context.Service<
      */
     readonly isActiveUser: (userId: string) => Effect.Effect<boolean, AuthDatabaseError>
     /**
+     * Which of `userIds` name an account that may still act, as
+     * {@link isActiveUser} judges each one: in one read. An empty list reads
+     * nothing.
+     */
+    readonly activeUserIdsOf: (
+      userIds: readonly string[]
+    ) => Effect.Effect<ReadonlySet<string>, AuthDatabaseError>
+    /**
      * This user's role, distinguishing "no such user" from "user with no role".
      *
      * {@link getUserRole} conflates them — both answer `undefined` — which is
@@ -186,10 +217,14 @@ export class AuthRepository extends Context.Service<
      * So: `undefined` means no row; `{ role: null }` means a row whose `role`
      * column is NULL. The two are different answers and callers that care can
      * tell them apart without a second query.
+     *
+     * The row also says whether the account has a confirmed second factor, so
+     * the same read judges it against compulsory enrolment
+     * (`auth.twoFactor.required`).
      */
     readonly findUserRole: (
       userId: string
-    ) => Effect.Effect<{ readonly role: string | null } | undefined, AuthDatabaseError>
+    ) => Effect.Effect<UserStanding | undefined, AuthDatabaseError>
     /**
      * How the session `sessionId` was opened — its `sign_in_method`, `'passkey'`
      * when a passkey opened it — or `undefined` when no such session exists or
@@ -200,12 +235,10 @@ export class AuthRepository extends Context.Service<
     readonly findSessionSignInMethod: (
       sessionId: string
     ) => Effect.Effect<string | undefined, AuthDatabaseError>
-    /**
-     * Ban a user account: sets `banned = true`, and `ban_reason` only when a
-     * reason is supplied (an absent reason leaves the column untouched, matching
-     * Better Auth's optional ban-reason semantics).
-     */
+    /** Write a ban: `banned = true`, and `ban_reason` only when a reason is supplied. */
     readonly banUser: (userId: string, reason?: string) => Effect.Effect<void, AuthDatabaseError>
+    /** Sign an account out everywhere: every session ends and its live connections close. */
+    readonly endUserSessions: (userId: string) => Effect.Effect<void, AuthDatabaseError>
     /**
      * Re-enable a previously banned account — the inverse of {@link banUser}.
      * Writes an explicit `banned = false` (rather than null) so the column
@@ -348,5 +381,17 @@ export class AuthRepository extends Context.Service<
       readonly roles: readonly string[]
       readonly preference: NotificationPreference
     }) => Effect.Effect<readonly string[], AuthDatabaseError>
+    /**
+     * The accounts holding ANY of `roles`, not banned, with an email: who an
+     * approval request naming those roles is emailed to. Ordered by email, at
+     * most `limit`. An empty `roles` reads nothing.
+     */
+    readonly findActiveAccountsWithRoles: (input: {
+      readonly roles: readonly string[]
+      readonly limit: number
+    }) => Effect.Effect<
+      readonly { readonly id: string; readonly email: string }[],
+      AuthDatabaseError
+    >
   }
 >()('AuthRepository') {}

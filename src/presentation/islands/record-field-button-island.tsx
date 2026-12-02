@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { followAddress } from './runtime/follow-address'
+import { followContact } from './runtime/follow-contact'
 import { RecordButtonCore, type RecordButtonConfig } from './runtime/record-button-core'
 import type { ReactNode } from 'react'
 
@@ -18,6 +20,14 @@ interface RecordFieldButtonIslandProps {
   /** Set when the server disabled the button on this record, with its reason. */
   readonly disabledOnRecord?: { readonly reason: string | undefined }
 }
+
+/**
+ * Follow the finished `url` the server filled under the navigation rule: a web
+ * address as it is, and a mail or a phone address the config wrote by handing
+ * it to the reader's own program. Anything else is followed nowhere.
+ */
+const followFinished = (href: string, _record: unknown, newTab?: boolean): boolean =>
+  followAddress(href, { openInNewTab: newTab === true }) || followContact(href)
 
 /**
  * record-field-button island — a `record-field` naming a `button` field on the
@@ -45,6 +55,7 @@ export default function RecordFieldButtonIsland({
       table={table}
       recordId={recordId}
       strings={uiStrings}
+      follow={followFinished}
       {...(disabledOnRecord === undefined ? {} : { disabledOnRecord })}
     />
   )

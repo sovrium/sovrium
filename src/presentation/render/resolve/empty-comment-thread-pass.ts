@@ -26,13 +26,17 @@
  * A thread whose record is not bound, or a render with no comment reader (a
  * static build), is left as written: without a count there is nothing to judge.
  * `display: count` never reads the key.
+ *
+ * The same pass draws every `comments` component, thread or count, by the
+ * reader's comment rights (`commentRightsOf`): a reader outside the table's
+ * comment readers is drawn neither, and any other gets the component stamped
+ * with whether she may write ({@link COMMENT_RIGHTS_KEY}), which the thread's
+ * renderer hands its island so the comment box and Reply follow it.
  */
 
 import { servesNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
-import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
-import { isOpenToEveryone, toPermissionValue } from '@/domain/models/app/auth/permission-evaluation'
-import { hasCommentPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
-import { writeGateRoles } from '@/presentation/render/resolve/write-permission-gates'
+import { takesGuestComments } from '@/domain/models/app/tables/comment-rights-service'
+import { COMMENT_RIGHTS_KEY, commentRightsOf } from './comment-reader-render-gate'
 import {
   componentFields,
   entryAsComponent,
@@ -62,21 +66,52 @@ interface HideableThread {
 const stringOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
 
-/** The bound thread of a `comments` component that sets `hideWhenEmpty`, else `undefined`. */
-function hideableThreadOf(component: Component, app: App): HideableThread | undefined {
-  if (component.type !== 'comments') return undefined
-  // The component's own key first, then its `props` — the renderer's precedence.
+/** A `comments` component's key: its own first, then its `props` — the renderer's precedence. */
+function threadKeyOf(component: Component): (key: string) => unknown {
   const own = componentFields(component)
   const props = componentFields(component.props ?? {})
-  const keyOf = (key: string): unknown => own[key] ?? props[key]
-  if (keyOf('hideWhenEmpty') !== true || keyOf('display') === 'count') return undefined
+  return (key) => own[key] ?? props[key]
+}
+
+/** The bound thread of a `comments` component (either display), else `undefined`. */
+function boundThreadOf(component: Component, app: App): HideableThread | undefined {
+  if (component.type !== 'comments') return undefined
+  const keyOf = threadKeyOf(component)
   const recordId = stringOf(keyOf('recordId'))
   const table = app.tables?.find((t) => t.name === stringOf(keyOf('table')))
   return table === undefined || recordId === undefined ? undefined : { table, recordId }
 }
 
-const guestCommentsOn = (table: Table): boolean =>
-  (table.comments as { readonly guestComments?: unknown } | undefined)?.guestComments === true
+/** The bound thread of a `comments` component that sets `hideWhenEmpty`, else `undefined`. */
+function hideableThreadOf(component: Component, app: App): HideableThread | undefined {
+  if (component.type !== 'comments') return undefined
+  const keyOf = threadKeyOf(component)
+  if (keyOf('hideWhenEmpty') !== true || keyOf('display') === 'count') return undefined
+  return boundThreadOf(component, app)
+}
+
+/** The table a `comments` component (either display, bound to a record or not) draws from. */
+function commentsTableOf(component: Component, app: App): Table | undefined {
+  if (component.type !== 'comments') return undefined
+  const name = stringOf(threadKeyOf(component)('table'))
+  return app.tables?.find((t) => t.name === name)
+}
+
+/**
+ * A `comments` component as this reader is drawn it: nothing when she is
+ * outside its table's comment readers (no thread, no count, not a zero), else
+ * the component stamped with whether she may write (`canComment`).
+ */
+function withReaderRights(node: Component, ctx: EmptyThreadContext): Component | undefined {
+  const table = commentsTableOf(node, ctx.app)
+  if (table === undefined) return node
+  const rights = commentRightsOf(table, ctx.app, ctx.session)
+  if (!rights.canReadComments) return undefined
+  const props = componentFields(node.props ?? {})
+  return rewriteComponent(node, {
+    props: { ...props, [COMMENT_RIGHTS_KEY]: { canComment: rights.canComment } },
+  })
+}
 
 /**
  * Whether a signed-out reader is served the thread at all. In an app with
@@ -84,32 +119,13 @@ const guestCommentsOn = (table: Table): boolean =>
  * comments; anywhere else her thread is empty whatever the record holds.
  */
 const anonymousReadsThread = (table: Table, app: App): boolean =>
-  servesNoAuthVisitor(app) || guestCommentsOn(table)
-
-/**
- * Whether this reader may add a comment, as the comments API decides it: the
- * `comment` grant for a signed-in reader (the admin override included), and for
- * a signed-out one guest comments on a table whose `comment` grant is open to
- * everyone or not declared. An app with no `auth` serves every visitor by its
- * no-auth rule.
- */
-function readerMayComment(table: Table, ctx: EmptyThreadContext): boolean {
-  const { app, session } = ctx
-  if (session === undefined) {
-    if (servesNoAuthVisitor(app)) return hasCommentPermissionForRoles(table, [GUEST_USER_ID], app)
-    const grant = (table.permissions as { readonly comment?: unknown } | undefined)?.comment
-    return (
-      guestCommentsOn(table) && (grant === undefined || isOpenToEveryone(toPermissionValue(grant)))
-    )
-  }
-  if (session.isUnrestricted === true) return true
-  return hasCommentPermissionForRoles(table, writeGateRoles(session), app)
-}
+  servesNoAuthVisitor(app) || takesGuestComments(table)
 
 /** `true` when the thread is empty for this reader and she cannot start it. */
 async function drawsNothing(thread: HideableThread, ctx: EmptyThreadContext): Promise<boolean> {
   const read = ctx.db.readCommentSummaries
-  if (read === undefined || readerMayComment(thread.table, ctx)) return false
+  if (read === undefined || commentRightsOf(thread.table, ctx.app, ctx.session).canComment)
+    return false
   if (ctx.session === undefined && !anonymousReadsThread(thread.table, ctx.app)) return true
   const summaries = await read(thread.table, [thread.recordId])
   return (summaries.get(thread.recordId)?.count ?? 0) === 0
@@ -122,23 +138,25 @@ async function withoutEmptyThreads(
   const kept = await Promise.all(
     components.map(async (item): Promise<ComponentEntry | undefined> => {
       if (typeof item === 'string' || 'component' in item || '$ref' in item) return item
-      const node = entryAsComponent(item)
+      const node = withReaderRights(entryAsComponent(item), ctx)
+      if (node === undefined) return undefined
       const thread = hideableThreadOf(node, ctx.app)
       if (thread !== undefined && (await drawsNothing(thread, ctx))) return undefined
-      if (!node.children || node.children.length === 0) return item
+      if (!node.children || node.children.length === 0) return node
       return rewriteComponent(node, { children: await withoutEmptyThreads(node.children, ctx) })
     })
   )
   return kept.filter((item) => item !== undefined)
 }
 
-/** True when some `comments` component of the tree sets `hideWhenEmpty` — the pass's only trigger. */
+/** True when the tree holds a `comments` component: the pass's only trigger. */
 const asksToHide = (components: readonly unknown[]): boolean =>
-  JSON.stringify(components).includes('"hideWhenEmpty":true')
+  JSON.stringify(components).includes('"type":"comments"')
 
 /**
  * The page less each `hideWhenEmpty` thread that is empty for a reader who
- * cannot comment. A page with no such thread — or no page (a 404, a refused
+ * cannot comment, and less each thread of a table whose comment readers
+ * (`permissions.readComments`) leave this reader out. A page with no such thread — or no page (a 404, a refused
  * reader) — is returned as it came, unread.
  */
 export async function withoutEmptyCommentThreads<T extends Page | object | undefined>(

@@ -9,6 +9,10 @@
  * `sovrium deploy [config] [--app <slug>] [--host <url>] [--yes] [--env <file>] [--no-wait] [--seed]`
  * `sovrium deploy [config] --from-preview <id> [--app <slug>] [--host <url>] [--no-wait] [--seed]`
  *
+ * Under `--ci` the command never asks a question, prints its progress as one
+ * JSON object per line on standard output (`deploy-follow.ts`) and its human
+ * lines on standard error.
+ *
  * Ship an app to the Sovrium cloud this machine is signed in to:
  *
  * 1. bundle it exactly as `sovrium bundle` does, into a temporary file;
@@ -51,9 +55,16 @@ import { CliRefusal, withFlags } from '@/cli/runtime/run-command'
 import { explicitAddress, readLink } from './cloud-app-lookup'
 import { assertNetworkAllowed } from './cloud-session'
 import { cloudTargetFlags, signedInCloud } from './cloud-sign-in'
-import { announceAndFollow } from './deploy-follow'
+import {
+  announceAndFollow,
+  jsonLinesReporter,
+  quietReporter,
+  withCiOutput,
+  type DeployReporter,
+} from './deploy-follow'
+import { DEPLOY_INTAKE } from './deploy-intake'
 import { requestPromotion } from './deploy-promote'
-import { DEPLOY_INTAKE, ship, shipFlags } from './deploy-ship'
+import { ship, shipFlags } from './deploy-ship'
 import { configPathOf } from './deploy-target'
 import type { SignedInCloud } from './cloud-sign-in'
 import type { DeployResponse } from '@/domain/models/api/automations/automations'
@@ -64,9 +75,12 @@ export const deployFlags = defineFlags({
   ...shipFlags,
   seed: flag.switch('--seed'),
   noWait: flag.switch('--no-wait'),
+  ci: flag.switch('--ci'),
   fromPreview: flag.named('--from-preview'),
   /** `--env` in both spellings, for refusing it under `--from-preview`. */
   envNamed: flag.named('--env'),
+  /** `--only`, read only to refuse it: one file cannot be deployed alone yet. */
+  only: flag.named('--only'),
 })
 
 type DeployFlags = FlagsOf<typeof deployFlags>
@@ -76,6 +90,21 @@ export interface DeployCommandOptions {
   readonly configFile: string | undefined
   readonly flags: DeployFlags
 }
+
+/**
+ * `--only` is a flag `sovrium import` reads, so the parser accepts it here too;
+ * deploying one file alone does not exist yet, so it is refused before anything
+ * is built or sent, rather than ignored while the whole config ships.
+ */
+const refuseOnly = (flags: DeployFlags): Effect.Effect<void, CliRefusal> =>
+  flags.only.given
+    ? Effect.fail(
+        new CliRefusal({
+          headline: 'sovrium deploy --only is not available yet.',
+          guidance: 'Deploy the whole config, without --only.',
+        })
+      )
+    : Effect.void
 
 /** `--seed` seeds once the deployment is live, so it cannot return before it is. */
 const refuseSeedWithoutWait = (flags: DeployFlags): Effect.Effect<void, CliRefusal> =>
@@ -111,16 +140,22 @@ const seedWhenLive = (
 const followDeployment = (
   cloud: SignedInCloud,
   flags: DeployFlags,
-  accepted: { readonly deployment: DeployResponse; readonly slug: string; readonly url: string }
+  accepted: {
+    readonly deployment: DeployResponse
+    readonly slug: string
+    readonly url: string
+    readonly report: DeployReporter
+  }
 ) =>
   Effect.gen(function* () {
-    const { deployment, slug } = accepted
+    const { deployment, slug, report } = accepted
     const id = deployment.deploymentId
     const ended = yield* announceAndFollow(cloud, deployment, {
       slug,
       replayed: `Already deployed (revision ${id}).`,
       url: deployment.url === '' ? accepted.url : deployment.url,
       noWait: flags.noWait,
+      report,
     })
     if (ended !== undefined && flags.seed) {
       yield* seedWhenLive(cloud, { id, app: slug, ended })
@@ -171,6 +206,8 @@ const promotedApp = (explicit: string | undefined, configPath: string, origin: U
 const deploy = (options: DeployCommandOptions) =>
   Effect.gen(function* () {
     const { flags } = options
+    yield* refuseOnly(flags)
+    const report = flags.ci ? jsonLinesReporter : quietReporter
     yield* refuseSeedWithoutWait(flags)
     const promoted = flags.fromPreview.given ? yield* previewToPromote(flags) : undefined
     const explicit = yield* explicitAddress(flags.app)
@@ -179,22 +216,24 @@ const deploy = (options: DeployCommandOptions) =>
     const configPath = yield* configPathOf(options.configFile)
     if (promoted !== undefined) {
       const slug = yield* promotedApp(explicit, configPath, cloud.origin)
+      yield* report({ event: 'started', app: slug, host: cloud.origin.origin })
       const deployment = yield* requestPromotion(cloud, slug, promoted)
-      return yield* followDeployment(cloud, flags, { deployment, slug, url: '' })
+      return yield* followDeployment(cloud, flags, { deployment, slug, url: '', report })
     }
     const { deployment, target } = yield* ship(
       cloud,
-      { flags, configPath, explicit },
+      { flags, configPath, explicit, ...(flags.ci ? { report } : {}) },
       DEPLOY_INTAKE
     )
     yield* followDeployment(cloud, flags, {
       deployment,
       slug: target.slug,
       url: target.app?.url ?? '',
+      report,
     })
   })
 
 /** Handle `sovrium deploy`: the config, and its flags. */
 export const handleDeployCommand = withFlags(deployFlags, ({ configFile, flags }) =>
-  deploy({ configFile, flags })
+  withCiOutput(flags.ci, deploy({ configFile, flags }))
 )

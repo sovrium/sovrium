@@ -44,6 +44,9 @@ export * from './schema-tables'
 export * from './schema-oauth-resource-tables'
 export * from './schema-passkey-tables'
 export * from './schema-device-tables'
+export * from './schema-phone-tables'
+export * from './schema-wallet-tables'
+export * from './schema-api-key-tombstone-tables'
 
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert

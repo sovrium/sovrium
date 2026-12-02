@@ -32,7 +32,7 @@
  * around already-sanitised user content.
  */
 
-import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { escapeHtmlAttribute, escapeHtmlText } from '@/domain/kernel/sanitize/html-escaping'
 import type { MarkdownDirective } from '@/domain/kernel/markdown/markdown-renderer'
 import type { Design } from '@/domain/models/app/design'
 
@@ -179,6 +179,19 @@ const renderIcon = (attrs: Readonly<Record<string, string>>, _innerHtml: string)
 }
 
 /**
+ * Render the `details` directive as a native, closed `<details>` element: the
+ * browser gives the click, the Tab stop and Enter/Space, so no island ships.
+ * The summary is the opening line's remainder taken verbatim as PLAIN text and
+ * HTML-escaped here (this splice runs after the sanitiser, so escaping is what
+ * keeps a smuggled tag inert); a line naming nothing reads "Details". The body
+ * is the already-rendered, already-sanitised inner markdown.
+ */
+const renderDetails = (headerText: string, innerHtml: string): string => {
+  const summary = headerText.length > 0 ? headerText : 'Details'
+  return `<details data-component="details" class="md-details my-4 rounded-md border px-4 py-2"><summary class="cursor-pointer font-medium">${escapeHtmlText(summary)}</summary>${innerHtml}</details>`
+}
+
+/**
  * Resolve a single directive to its component HTML string. Unknown directive
  * names fall through to their inner markdown rendered verbatim
  * — the spec contract is "do not 500; the inner
@@ -198,6 +211,8 @@ const resolveDirectiveHtml = (
       return renderCta(innerHtml)
     case 'icon':
       return renderIcon(directive.attrs, innerHtml)
+    case 'details':
+      return renderDetails(directive.headerText, innerHtml)
     default:
       // Unknown directive: pass the inner markdown through verbatim. It is
       // already rendered + sanitised at this point, so this is the safe

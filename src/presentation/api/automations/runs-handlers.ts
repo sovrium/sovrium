@@ -51,7 +51,7 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { resolveApprovalCaller } from './approvals-handlers'
-import { closeCancelledRun } from './run-cancellation'
+import { CANCELLABLE_RUN_STATUSES, closeCancelledRun } from './run-cancellation'
 import { gateReadableRun, type Gated } from './run-read-handlers'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -77,7 +77,7 @@ export const gateActionableRun = (c: Context, app: App, id: string) =>
     // synthesised one-step run — has no manual trigger to re-check: admin only.
     const automation = app.automations?.find((a) => a.name === gate.value.run.automationName)
     if (starter === undefined || automation === undefined) return refused
-    const role = yield* Effect.result(getUserRole(starter))
+    const role = yield* Effect.result(getUserRole(starter, app))
     if (role._tag === 'Failure') {
       return { ok: false, response: toErrorResponse(c, role.failure) } as Gated<ReadableRun>
     }
@@ -205,21 +205,6 @@ export function handleReplayRunById(c: Context, app: App): Promise<Response> | R
 }
 
 /**
- * The statuses a run can still be cancelled from: it waits for a slot, runs,
- * or waits for an approval (`pending` and `retrying` are never written by the
- * engine; a client that reads one may still cancel it). Every other status is
- * an ended run.
- */
-const CANCELLABLE_RUN_STATUSES: ReadonlySet<string> = new Set([
-  'queued',
-  'running',
-  'waiting-approval',
-  'waiting-delay',
-  'pending',
-  'retrying',
-])
-
-/**
  * Handle POST /api/automations/runs/:id/cancel
  *
  * Mark a run as `'cancelled'` in `system.automation_runs` AND fire the
@@ -293,6 +278,9 @@ const resolveApprovalErrorResponse = (c: Context, error: ResolveApprovalError) =
       409
     )
   }
+  if (error._tag === 'ApprovalAlreadyAnswered') {
+    return c.json({ success: false, message: 'You already answered this request' }, 409)
+  }
   return notFound(c, 'Approval not found')
 }
 
@@ -329,7 +317,7 @@ export function handleResolveApproval(
     answerFailures(
       c,
       Effect.gen(function* () {
-        const resolved = yield* resolveApprovalCaller(c)
+        const resolved = yield* resolveApprovalCaller(c, app)
         if (!resolved.ok) return resolved.response
 
         const result = yield* Effect.result(

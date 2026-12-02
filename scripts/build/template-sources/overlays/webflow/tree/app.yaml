@@ -1,0 +1,176 @@
+# The entry point. Everything the site holds is declared in the files under
+# config/, each pulled in by a `$ref`, so one change touches one small file.
+#
+# Kestrel & Finch is a fictional product design studio. Its public site is the
+# front door: a home page, a blog, the team, the case studies and a contact
+# form, open to anyone. The blog posts, the team and the case studies are
+# tables, so a page lists them and one page per record shows each one. Behind
+# a sign-in, the people who write add and publish posts, keep the team and
+# the case studies current, and answer the messages the contact form brings.
+name: kestrel-finch
+displayName: Kestrel & Finch
+version: 1.0.0
+description: >-
+  A product design studio's website: a blog, a team page and case studies
+  kept in tables, a contact form, and a sign-in for the people who write.
+
+auth:
+  $ref: ./config/auth.yaml
+
+# The settings an operator gives the site from the environment. None is
+# required: the site runs without them, and each feature that reads one stays
+# off, or says why it did nothing, until it is set.
+env:
+  - key: SSO_SAML_CERT
+    description: The identity provider's signing certificate. Until it is set, the company sign-in button is not drawn.
+    required: false
+  - key: SCIM_TOKEN
+    description: The bearer token your identity provider sends to add and remove the team's accounts over SCIM.
+    required: false
+  - key: STUDIO_CRM_WEBHOOK_URL
+    description: The address each contact message is POSTed to (your CRM's webhook). Unset, nothing is sent.
+    required: false
+  - key: SITE_WEBHOOK_URL
+    description: The address told of each post that goes live (a newsletter tool, a chat channel). Unset, nothing is sent.
+    required: false
+  - key: AI_MODEL
+    description: The model the Draft summary button asks, on the instance's AI provider (AI_PROVIDER).
+    required: false
+  - key: CLIENT_PREVIEW_PASSWORD
+    description: The password a client types to open /preview. Until it is set, the page lets nobody in.
+    required: false
+
+design:
+  $ref: ./config/design.yaml
+
+# English and French, with every word of the pages as a translation key.
+languages:
+  $ref: ./config/languages.yaml
+
+# The covers, the gallery images and the portraits: a public bucket, so a
+# visitor's browser loads them with no session; nothing else is stored in it.
+buckets:
+  - name: images
+    public: true
+  # The briefs visitors attach to the contact form: private, read by the team
+  # only, never by another visitor. A brief is a PDF of 10 MB at most.
+  - name: briefs
+    maxFileSize: 10485760
+    allowedMimeTypes: [application/pdf]
+    permissions:
+      upload: [admin, editor]
+      download: [admin, editor]
+      delete: [admin]
+
+# Three content tables the public pages read, the tags a post is filed
+# under, and the messages the contact form writes.
+tables:
+  - $ref: ./config/tables/team.yaml
+  - $ref: ./config/tables/tags.yaml
+  - $ref: ./config/tables/posts.yaml
+  - $ref: ./config/tables/case-studies.yaml
+  - $ref: ./config/tables/services.yaml
+  - $ref: ./config/tables/messages.yaml
+
+# The contact form answers on /contact and at /forms/contact, with no account.
+forms:
+  - $ref: ./config/forms/contact.yaml
+
+# Automations run on the server, with their history kept in your own database.
+automations:
+  - $ref: ./config/automations/publish-scheduled.yaml
+  - $ref: ./config/automations/notify-new-message.yaml
+  - $ref: ./config/automations/confirm-to-visitor.yaml
+  - $ref: ./config/automations/send-message-to-crm.yaml
+  - $ref: ./config/automations/announce-published-post.yaml
+  - $ref: ./config/automations/date-published-post.yaml
+  - $ref: ./config/automations/draft-summary.yaml
+  - $ref: ./config/automations/translate-on-publish.yaml
+  - $ref: ./config/automations/show-in-french.yaml
+
+# The team's assistant, on /admin/assistant. It needs an AI provider
+# (AI_PROVIDER, local-first by default); without one the page says what to set.
+agents:
+  - $ref: ./config/agents/site-help.yaml
+
+# The public pages first, in the order of the site's navigation, then the
+# pages behind the sign-in.
+pages:
+  - $ref: ./config/pages/home.yaml
+  - $ref: ./config/pages/work.yaml
+  - $ref: ./config/pages/case-study.yaml
+  - $ref: ./config/pages/services.yaml
+  - $ref: ./config/pages/blog.yaml
+  - $ref: ./config/pages/post.yaml
+  - $ref: ./config/pages/search.yaml
+  - $ref: ./config/pages/team.yaml
+  - $ref: ./config/pages/contact.yaml
+  - $ref: ./config/pages/process-en.yaml
+  - $ref: ./config/pages/process-fr.yaml
+  - $ref: ./config/pages/privacy.yaml
+  - $ref: ./config/pages/preview.yaml
+  - $ref: ./config/pages/not-found.yaml
+  - $ref: ./config/pages/sign-in.yaml
+  - $ref: ./config/pages/two-step.yaml
+  - $ref: ./config/pages/admin-posts.yaml
+  - $ref: ./config/pages/admin-case-studies.yaml
+  - $ref: ./config/pages/admin-services.yaml
+  - $ref: ./config/pages/admin-team.yaml
+  - $ref: ./config/pages/admin-messages.yaml
+  - $ref: ./config/pages/admin-assistant.yaml
+  - $ref: ./config/pages/admin-account.yaml
+
+# The public footer says what the site is built with on its own row, so the
+# engine's floating badge is switched off.
+badge: false
+
+# Old addresses keep working: a site moved from another builder kept its
+# posts under /posts/<slug>, and a link to one lands on the same post here
+# with a permanent (301) redirect.
+redirects:
+  - from: /posts/:slug
+    to: /blog/:slug
+
+# The site's own visit counts, read by an admin in the console (Analytics).
+# Nothing is counted for a visitor who has not accepted "Measuring visits" in
+# the consent banner, and the team's pages and the API are never counted.
+# A browser that sends Do Not Track or Global Privacy Control is never
+# counted either.
+analytics:
+  excludedPaths:
+    - /admin/*
+    - /api/*
+
+# The banner that asks a visitor before anything measures her visit: the
+# site's own counts above and Google Tag Manager on the public pages. Refuse
+# all leaves both off.
+consent:
+  purposes:
+    - id: analytics
+      label: $t:consent.analytics.label
+      description: $t:consent.analytics.description
+  policyHref: /privacy
+  expiresAfterDays: 180
+
+# /llms.txt and /llms-full.txt for an AI assistant reading the site: the
+# How we work guide in full, and a line for each public page that has a
+# description (the home page, work, services, blog, team, contact).
+llms:
+  title: Kestrel & Finch
+  description: A product design studio in Lyon and Leeds. Research, design sprints and handovers for products people finish.
+  includeConfigPages: true
+
+# Reusable page pieces, placed with `component: <name>`. The sections of the
+# public pages are blocks installed from the Sovrium library with
+# `sovrium library add`, and so is the toolbar above each table the team
+# edits.
+components:
+  - $ref: ./library/block/hero-split-image.yaml
+  - $ref: ./library/block/cta-banner.yaml
+  - $ref: ./library/block/not-found-centered.yaml
+  - $ref: ./library/block/posts-toolbar.yaml
+  - $ref: ./library/block/case-studies-toolbar.yaml
+  - $ref: ./library/block/team-toolbar.yaml
+  - $ref: ./library/block/messages-toolbar.yaml
+  - $ref: ./library/block/services-toolbar.yaml
+  - $ref: ./library/block/auth-two-factor.yaml

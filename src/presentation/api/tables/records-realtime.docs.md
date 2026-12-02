@@ -1,61 +1,8 @@
 # Real-Time Subscriptions
 
-> How a data-bound view stays current without a reload: the three refresh strategies, the endpoints behind them, and the message contract a programmatic client reads.
+> How a data-bound view stays current without a reload, the endpoints behind it, and the messages a programmatic client reads.
 
-A data source declares a `refreshMode` and the engine does the rest: `poll` re-fetches on an interval, `realtime` subscribes to the table's change feed and reads again as change events arrive. External integrations subscribe through the same endpoints.
-
-| Endpoint                                 | What it is                                                |
-| ---------------------------------------- | --------------------------------------------------------- |
-| `GET /api/tables/:tableId/subscribe`     | The change feed for one table.                            |
-| `GET /api/tables/:tableId/subscribe/sse` | The same handler, under a name that says which transport. |
-| `GET /api/realtime/presence`             | Who else is on a page right now. Not a change feed.       |
-
-**The transport is chosen by your request, not by the path.** Both subscribe paths run the same handler: a request carrying `Upgrade: websocket` is upgraded and driven over a socket, and anything else is served as Server-Sent Events. The `/sse` suffix is an alias that documents intent; it does not force the transport, and the bare path is not WebSocket-only.
-
-A subscription is always to ONE table. There is no endpoint that subscribes to every table at once, so a client that needs several opens several, and that has to fit inside the per-user connection cap below.
-
-## Choosing a refresh strategy
-
-`refreshMode` sits on a component's `dataSource` and accepts three values.
-
-| `refreshMode` | Behaviour                                                    |
-| ------------- | ------------------------------------------------------------ |
-| `none`        | Fetch once when the page renders. The default                |
-| `poll`        | Re-fetch on an interval, with no connection to manage        |
-| `realtime`    | Follow the table's change feed and read again on each change |
-
-```yaml
-pages:
-  - name: Live Dashboard
-    path: /dashboard
-    components:
-      - type: table
-        dataSource:
-          table: orders
-          filter:
-            - field: status
-              operator: eq
-              value: processing
-          sort:
-            - field: createdAt
-              direction: desc
-          refreshMode: realtime
-```
-
-Poll mode is the right answer more often than it looks: it needs no connection budget, survives every proxy, and a ten-second interval is indistinguishable from live for most dashboards.
-
-```yaml
-dataSource:
-  table: inventory
-  refreshMode: poll
-  pollIntervalMs: 10000
-```
-
-`pollIntervalMs` falls back to 30 seconds and accepts 1,000 to 300,000. The floor stops a mistyped interval from turning one page into a load test. It is ignored outside `poll` mode rather than refused, so leaving it in place while switching to `realtime` is harmless.
-
-### Which components follow it
-
-The components drawn in the browser follow their table: a `table` bound to its table, a `list` drawn with `listDisplay.itemTemplate`, a `kanban`, a `kpi` and a `chart`. On a change, each reads again exactly what it read on load (a KPI and a chart their aggregate figure, a list, a board and a grid their rows), so a live dashboard keeps the read cost it had.
+A signed-in reader's page follows its tables with nothing to configure. A programmatic client subscribes to a table's change feed through the endpoints below.
 
 ```yaml
 pages:
@@ -63,7 +10,7 @@ pages:
     path: /inbox
     components:
       - type: list
-        dataSource: { table: conversations, refreshMode: realtime }
+        dataSource: { table: conversations } # follows other people's changes on its own
         listDisplay:
           itemTemplate: { title: $record.contact, subtitle: $record.last_message }
       - type: kpi
@@ -72,23 +19,55 @@ pages:
           table: conversations
           filter:
             - { field: unread, operator: eq, value: true }
-          refreshMode: realtime
         kpiAggregate: { function: count }
 ```
 
-In `realtime` mode a list, a board, a KPI and a chart read again when the feed announces a change and once each time the feed reconnects, which covers a change made while it was between streams. They read on a 3-second interval only while the feed is not connected: while it first opens, during a reconnect, or after the browser gives up on it. A `table` in `realtime` mode also reads every 3 seconds while connected. The difference shows on a write made straight to the database, outside the engine, which the feed never announces: a `table` shows it within a few seconds, while a list, a board, a KPI and a chart show it only at the next change on that table or the next reconnect. This keeps a live dashboard inside the limit of 100 table reads a minute per client address, which a 3-second interval on every component would quickly spend.
+## What a signed-in reader sees
 
-Rows the server draws cannot follow a change, because no script runs for them: a `container` with a `dataSource`, and a `list` whose rows come from `children`. `sovrium validate` refuses `refreshMode` on them; draw the same rows as a `list` with `listDisplay.itemTemplate` to have them live. A `table` bound to one of its table's views does not refresh on its own, whatever its `refreshMode`: it keeps the view's rows as they were when the page loaded. The other data components (a search-mode list, a gallery, a calendar, a timeline, a map, a matrix, a tree and a graph) do not read `refreshMode` yet.
+A `table`, a `list` drawn with `listDisplay.itemTemplate`, a `kanban`, a `kpi` and a `chart` follow other people's changes. Every write made on the page refreshes what it changed.
 
-A component reading a system endpoint rather than a table declares its refresh on the read itself, `dataSource.system.refreshMode`, which accepts `none` and `poll` with its own `pollIntervalMs`. `realtime` is refused there at load, since an endpoint has no change feed. **System Sources** has the details.
+A visitor who is not signed in holds no connection. Her page reads when it loads and after her own writes.
 
-### One subscription per table
+A platform endpoint has no change feed. Re-read it on an interval:
 
-Components that follow the same table on one page share one subscription to it: a KPI, a chart, a board and a list over `deals` cost one connection, not four. Components over two tables cost two. Each signed-in person may hold ten at once (see [Connection budget](#connection-budget)), so what counts is how many tables a page follows in `realtime` mode, times the tabs open on it, not how many components it has.
+```yaml
+pages:
+  - name: Users
+    path: /users
+    components:
+      - type: list
+        dataSource:
+          system:
+            endpoint: /api/admin/users
+            rowsKey: users
+            pollIntervalMs: 10000 # without it, the endpoint is read once
+        listDisplay:
+          itemTemplate: { title: $record.name }
+```
 
-## What the stream carries
+:::details What a page follows, and what it does not
 
-`refreshMode: realtime` subscribes to the table's subscribe endpoint, over Server-Sent Events. The server pushes every committed change from **any** source, not only from the client that is listening: a single-record write, a batch create, update, delete or restore, an upsert, a restore from the trash, a hosted form submission, an automation step, an MCP tool call, and the child rows a delete cascades to (a cascaded soft delete arrives as a `delete` on the child table, a cascaded set-null as an `update`).
+- A list, a grid, a board, a gallery or a calendar takes an edit or a removal in place, and a new record where it can place it. Counts, charts and figures read again, once per burst of changes.
+- A record she is editing keeps what she typed, and a notice says someone else changed it.
+- The page holds one connection. Each change is judged for her as a subscription is: a record she may not read sends nothing, a record leaving her view is removed, hidden fields are never sent.
+- A list whose filter, search or sort the browser cannot judge reads itself again. A write of more than a hundred records is one read of each element.
+- Her own changes are recognised on the page that made them, and arrive as anyone else's on her other tabs.
+- A `table` bound to one of its table's views keeps the view's rows as they were when the page loaded.
+- Rows the server draws (a `container` with a `dataSource`, a `list` whose rows come from `children`) are drawn again after a write on the page, not when another person changes the table. Draw them as a `list` with `listDisplay.itemTemplate` to have them follow it.
+- A system read's polling and its refusals are in **System Sources**.
+
+:::
+
+## Subscribing from your own client
+
+Each table has one change feed. A request with `Upgrade: websocket` gets a WebSocket; anything else gets Server-Sent Events.
+
+```
+GET /api/tables/orders/subscribe       # WebSocket or Server-Sent Events
+GET /api/tables/orders/subscribe/sse   # the same handler, named for its transport
+```
+
+The feed pushes every committed change, whatever made it: API writes, batches, forms, automations, MCP tools and cascades.
 
 ```json
 { "type": "change", "event": "insert", "record": { "id": "42", "fields": {} } }
@@ -98,40 +77,7 @@ Components that follow the same table on one page share one subscription to it: 
 { "type": "heartbeat", "timestamp": "2026-04-05T12:00:00Z" }
 ```
 
-Insert and update events carry the full record, already filtered by the caller's field permissions; a delete carries the id alone. Both `record` and `oldRecord` hold the table's declared fields only, as a record's `fields` do on the records API. A relationship value in `record` or `oldRecord` is the related record's id as a string, as on the records API, and a checkbox is `true` or `false` in both, whichever database the app runs on. An attachment field carries the file's storage key, not the download URL a read of the record returns; read the record when you need a link. A lookup that copies a value from a table with a row-level read rule the subscriber is subject to is left out of the event, because the stream cannot tell which of the linked records they may read; read the record to get it. A subscription `filter` is judged only on the fields the subscriber may read. A restored record arrives as an `insert`, the inverse of the delete that removed it; an upsert announces an `insert` for each row it creates and an `update` for each row it matches. The upgrade requires a session (an unauthenticated one answers `401`) and a valid table slug, or `404`.
-
-### Large writes arrive as one `resync`
-
-A write sends one `change` event per row, up to **100 rows of one table**. A write that changes more rows of a table than that (a large batch or import, a wide cascade, an automation step looping over many records) sends a single `resync` notice for the table instead. It carries no row; answer it by reading the table again. A subscriber receives it only when at least one of the changed rows, as it stood before or after the write, is one their row-level read rule shows them. The limit is counted per table and per write, and an automation step counts as one write however many records it touches.
-
-## A subscriber sees the rows the records API shows them
-
-A subscription answers to the same read rules as a read of the table's records. It is opened for exactly the people the records API lets list the table (their role, their groups and, on a table with a row-level rule, the roles assigned to them per record), provided a list of the table returns them at least one row; anyone else is answered `404` exactly as for a table that does not exist: the same status and the same body, `{"success":false,"error":"Not Found","message":"Resource not found","code":"NOT_FOUND"}`, including when their access could not be read at all.
-
-On a table the records API reads row by row (one listed in `auth.scopeTables`, one with field rules, or one with a write-only field), a subscriber whose own role reads no field of it lists only the rows a grant admits them to, so their stream carries the changes of those rows only, and of no other row. Each change is then judged for each subscriber against the table's row-level read rule:
-
-- an insert or an update is delivered when the row, as changed, is one they may read;
-- an update that brings a row into their view carries the row as changed only, never the values it held while hidden from them;
-- an update that takes a row they could see out of their view is delivered as a `delete` of its id, with no fields, so the client drops it;
-- a delete is delivered when they could read the row before it was deleted;
-- any other change is not delivered at all.
-
-The `X-Subscription-Fields` response header lists the fields the subscriber's own role reads on the table: the role-level set. An event for a row a per-record grant opens to them may carry more fields than the header names (those the grant's role reads on that row), so a client that needs to know which fields an event holds reads them from the event, not from the header. For a subscriber with no grant, the header names exactly the fields their events carry.
-
-## A change to the subscriber's access closes the subscription
-
-Who the subscriber is (their roles, their groups and the records assigned to them) is read when the subscription opens. When it changes, the subscriber's open connections are closed, and the client reconnects and is judged again: with the new access it gets a stream with the new columns and rows; with none it gets the `404` of a table that does not exist, and stops.
-
-- **Through the engine, at once.** Changing a user's role, banning them, adding them to or removing them from a group, removing them from the organisation, deleting or renaming a group they belong to, granting or withdrawing a per-record role: each closes that user's live connections as soon as the change stands. A refused request closes nothing.
-- **Anywhere else, within 30 seconds.** Every open WebSocket has its access read again every 30 seconds and is closed when it now reads differently: no longer allowed, other readable columns, other rows. That covers a grant edited directly in the database. A Server-Sent-Events stream never lives longer than 25 seconds, and every reconnect is judged afresh.
-
-A WebSocket closed this way receives close code **`4001`** with the reason `grant-changed`; reconnect on it as on any drop. A Server-Sent-Events stream ends, and `EventSource` reconnects on its own.
-
-A connection also ends with the session it was opened with. Signing out, revoking the session, or its expiry closes a WebSocket with code **`4401`** and the reason `session-ended`, and ends a Server-Sent-Events stream; only that session's connections close, so the same person's other devices keep theirs. Revoking all of a person's sessions, a ban, removing their account or scheduling its deletion ends every session, and so every connection, the same way. Do not reconnect on `4401`: the handshake would answer `401`. Sign in again, then subscribe. An expiry or a session removed outside the engine is caught within 30 seconds.
-
-> **Upgrade note.** Up to 0.29.1, a subscription outlived both a change of access and the end of its session. Both now close it, so a client written for 0.29.1 sees closes it never saw before. Tell them apart by code: on **`4001`** (`grant-changed`) reconnect straight away, as on any drop; on **`4401`** (`session-ended`) stop, send the person to sign in, and subscribe again afterwards. A client that reconnects on every close loops on `401` after a sign-out, the usual symptom of a generic retry-on-close handler.
-
-Every message is a discriminated union keyed on `type`, and a WebSocket frame and an SSE `data:` event carry the identical shape, so a client swapping transports needs no second parser.
+A write that changes more than 100 rows of a table sends one `resync` instead: read the table again. Merge each event into the row you hold, or re-read the record. An event is not a full read.
 
 | `type`              | Purpose                                                                        |
 | ------------------- | ------------------------------------------------------------------------------ |
@@ -145,24 +91,94 @@ Every message is a discriminated union keyed on `type`, and a WebSocket frame an
 | `presence-sync`     | The full presence snapshot, sent once on join                                  |
 | `connection-status` | Transport connectivity                                                         |
 
-The `change` payload mirrors the Records API's `{ id, fields }` envelope, so one reader serves both, but an event is not a copy of what a read returns: an attachment arrives as its storage key rather than a download URL, and a lookup the stream withholds is absent rather than empty. A client that caches records merges an event into the row it holds, or reads the record again, instead of replacing the row with the event.
+:::details What an event holds
 
-## The stream is scoped by the data source
+- Insert and update carry the record's declared fields you may read; a delete carries only the id. Links are string ids, checkboxes `true` or `false`.
+- An attachment arrives as its storage key, not a download URL. A lookup from a table with a row-level rule that applies to you is left out. Read the record for either.
+- A restored record arrives as an `insert`. An upsert sends `insert` for created rows and `update` for matched ones. A cascaded soft delete arrives as a `delete` on the child table, a cascaded set-null as an `update`.
+- An update that changes only a record's many-to-many links arrives as an `update` of that record.
+- A subscription inherits the data source's `filter` and `sort`. A row edited out of the filter arrives as that transition, so you can drop it.
+- WebSocket frames and SSE `data:` events carry the same shapes.
 
-A subscription inherits the data source's `filter` and `sort`, so a client receives only the changes that still concern it. A row edited out of the filtered set is delivered as the transition rather than silently dropped, which is what lets the client remove it instead of holding a stale row forever.
+:::
+
+## Who receives what
+
+A subscriber gets the rows the records API would list her. Anyone else gets the `404` of a table that does not exist; without a session, `401`.
+
+:::details How each change is judged per subscriber
+
+- An insert or update is delivered when she may read the row as changed. A row entering her view carries only its new values.
+- A row leaving her view arrives as a `delete` of its id. A delete arrives when she could read the row before.
+- On a table read row by row (`auth.scopeTables`, field rules, a write-only field), a subscriber whose role reads no field gets only the rows a grant opens.
+- A `resync` reaches her only when one of the changed rows is one she may read.
+- `X-Subscription-Fields` lists the fields her role reads. An event for a row a record grant opens may carry more; read the fields from the event.
+- A subscription `filter` is judged only on fields she may read.
+- The `404` body is `{"success":false,"error":"Not Found","message":"Resource not found","code":"NOT_FOUND"}`.
+
+:::
+
+## When a subscription closes
+
+| Close code | Reason          | What to do                                                   |
+| ---------- | --------------- | ------------------------------------------------------------ |
+| `4001`     | `grant-changed` | Reconnect at once; the new access is judged on the handshake |
+| `4401`     | `session-ended` | Do not reconnect. Send the person to sign in, then subscribe |
+
+A Server-Sent-Events stream lives at most 25 seconds and simply ends; `EventSource` reconnects on its own.
+
+:::details What closes a subscription
+
+- A change of role, groups, organisation membership or record grants, or a ban, closes that person's connections at once. A change made outside the engine, such as in the database, is caught within 30 seconds.
+- Signing out, revoking the session or its expiry closes only that session's connections. Revoking all sessions, a ban, or deleting the account closes them all.
+- Up to 0.29.1, neither closed a subscription. A client that reconnects on every close loops on `401` after a sign-out: handle `4401` apart.
+
+:::
+
+## What a write answers
+
+Every write answer carries `X-Sovrium-Wrote`, naming the tables it changed that you may read, with ids and each table's write generation. Send `X-Sovrium-Mutation-Id` (1 to 64 letters, digits, `-` or `_`) and your own sessions' change events carry it back. Act on the receipt; never wait for the echo, which may come before or after the answer.
+
+```json
+{ "tables": [{ "table": "orders", "generation": 12, "ids": ["41", "42"] }], "pending": true }
+```
+
+:::details Reading the receipt
+
+- `gone` lists records you could read before the write and can no longer read: drop them without a read. They are also in `ids`. A deleted record is in `ids` only.
+- Past 100 ids or 4,096 bytes, tables are listed without `ids` and `gone`: read them again. `incomplete: true` means tables were dropped: read everything the page shows again.
+- `pending: true` means a run the write started was still running; its later writes arrive as change events with your mutation id.
+- A write refused before writing has no receipt. One that changed nothing you may read answers `{"tables":[]}`.
+- The engine's own write routes send the receipt too. An approval decision names what the resumed run wrote. A bucket, signature, link, pause or design-system write names the tables it changed, most often none.
+- A write to the user directory or to your own account (a ban, a role, a group, an invitation, a session, your name or picture) answers `{"tables":[],"incomplete":true}`: read again everything the page shows.
+- A malformed `X-Sovrium-Mutation-Id` answers `400`. It is not a permission and not a one-time token, and no run records it.
+- Webhooks, function endpoints, manual triggers and page buttons also answer `X-Sovrium-Read-Set`: the tables their run read, and the tables those rows draw a value from (a lookup, a rollup, a count, a linked record's label).
+- Send a write's generation back on a read as `X-Sovrium-Min-Generation` (`{"orders": 12}`). A server that has not seen it yet reads the table from the database and keeps no copy of the answer.
+- With several server processes, an event may arrive without your mutation id.
+
+:::
 
 ## Presence and conflicts
 
-A page declaring `presence: true` makes the server broadcast join, leave and snapshot messages scoped by page path, so a team can see who else is looking at the same rows before two people edit one. The page shows who is there as an avatar group (Reference: shadcn/ui Avatar): one small avatar per person, however many tabs she has open, showing her photo or her initials, with a dot saying she is here now and her name on hover; the names of everyone there are written beside the group.
+A page with `presence: true` shows who else is on it, as an avatar group with one avatar per person (Reference: shadcn/ui Avatar). On a page showing one record, such as `/orders/42`, presence belongs to that record.
 
-Presence follows the page's audience. `GET /api/realtime/presence?pagePath=…` is served only when `pagePath` is a declared page that sets `presence: true` and whose `access` admits the caller, the decision a visit to the page is judged on. A page the caller may not open, a page without presence and a path that is no page all answer the same `404`, and name nobody; a caller is never shown in presence on a page she may not open.
+When a concurrent edit overwrites a pending optimistic change, the server sends `conflict` and its value wins. To refuse the overwrite instead, send `updatedAt` on the `PATCH` (see **Create, Read and Update**).
 
-On a page that shows one record (`path: /orders/:id` with a `dataSource` in `mode: single`, on the page itself or on one of its components), presence belongs to the record at its address: the page reports the address it is on (`/orders/42`, not `/orders/:id`), so two people on two orders do not see each other. Presence at that address is served only when the caller may read the record there, judged as the records API judges it: the table's `read` permission, its row-level read rule, then the rows a list of the table returns her; a page binding several records this way needs every one of them readable. A record she may not read, and an address that names no record (`/orders/999`), answer the same `404` as a path that is no page.
+:::details Presence access and limits
 
-A presence stream ends with the access it was opened on, like a record subscription's stream. A change to the viewer's role, groups or record assignments, a ban, or the end of the session she opened it with ends her stream at once; so does a write that moves the record she is watching out of her row-level read rule, deletes it, or moves it off the address. The others on the page receive her `leave`, and a reconnect is judged afresh: `404` without access, `401` without a session. A presence stream does not count toward the per-user cap on record subscriptions: it has a cap of its own, **ten presence streams per user**, and an eleventh is answered `429` with a `Retry-After` header, exactly as an eleventh record subscription is. One user at her cap does not affect anyone else's.
+- `GET /api/realtime/presence?pagePath=…` answers only for a declared page with `presence: true` that you may open. Otherwise `404`, naming nobody.
+- On a record page, you must be able to read that record. An address naming no record answers `404`.
+- Losing access, or the record moving out of your view or off the address, ends your presence stream; the others get your `leave`.
+- Ten presence streams per person, apart from the ten record subscriptions. The eleventh of either answers `429` with `Retry-After`.
 
-Realtime drives an optimistic flow: the client applies its edit immediately, then reconciles. Where a concurrent edit overwrote a pending change the server emits a `conflict` message and the server's value prevails. A record `PATCH` may also carry an `updatedAt` token, which turns a lost update into a `409` instead of a silent overwrite.
+:::
 
 ## Connection budget
 
-Client and server share one frozen set of transport constants: reconnect backoff of 1, 2, 4 and 8 seconds, a 30-second ceiling on reconnect delay, a 30-second heartbeat, **ten record subscriptions per user** and, separately, ten presence streams per user, a five-minute idle timeout, a one-minute presence-stale timeout, fifty presence entries per page, at most 100 row events per table per write before a `resync`, and a 30-second access re-check on every open WebSocket. The per-user connection cap is the one worth planning around: a page costs one connection per table it follows in `realtime` mode, so a user with several tabs open on realtime pages reaches it faster than it looks.
+Each person may hold ten record subscriptions. A programmatic client opens one per table it follows, so plan several tabs or tables against that cap.
+
+:::details Transport constants
+
+Reconnect backoff 1, 2, 4 and 8 seconds, capped at 30. Heartbeat every 30 seconds. Idle timeout five minutes. Presence goes stale after one minute, with at most fifty entries per page. Open WebSockets re-check access every 30 seconds.
+
+:::

@@ -8,8 +8,8 @@
 import { useMemo } from 'react'
 import { withColumnDisplayFields } from './island-setup-helpers'
 import { gridPagination } from './setup/row-cap'
-import type { DataTableIslandProps } from './island-props'
 import type { DataTableRowClickAction } from '../data-row-types'
+import type { DataTableIslandProps } from './island-props'
 import type {
   DataTableColumn,
   DataTableSelection,
@@ -141,12 +141,14 @@ export function toSetupParams(props: DataTableIslandProps) {
     isViewBound: props.isViewBound === true,
     hasViewSwitcher: props.viewSwitcher !== undefined,
     listedDefaultView: props.viewSwitcher?.defaultView,
+    plannedRead: props.plannedRead,
     paginationConfig: gridPagination(props.pagination, props.dataSource),
     selectionConfig: gridSelection(props),
     publishesSelection: props.publishes !== undefined,
-    initialRowHeight: props.rowHeight ?? 'medium',
+    initialRowHeight: props.rowHeight ?? 'short',
     searchSourceId: props.searchSourceId,
     tableFields: props.tableFields,
+    tracksReading: props.tracksReading === true,
     fieldMeta: props.fieldMeta,
     groupByConfig: props.groupBy,
     summaryConfig: props.summary,
@@ -158,6 +160,7 @@ export function toSetupParams(props: DataTableIslandProps) {
     cancelLabel: props.cancelLabel ?? DEFAULT_CANCEL_LABEL,
     rowActionsDisplay: props.rowActions?.display ?? 'inline',
     uiStrings: props.uiStrings,
+    viewState: props.viewState,
   }
 }
 

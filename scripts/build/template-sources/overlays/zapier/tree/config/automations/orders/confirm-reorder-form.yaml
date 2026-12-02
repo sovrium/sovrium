@@ -1,0 +1,23 @@
+# An answer to the wholesale reorder form starts this workflow, by the
+# form's name: the reorder is already a New wholesale order in Orders, and
+# waits on the Approvals page until an admin prices and takes it
+# (complete-order). This emails the stockist a receipt that says so.
+name: confirm-reorder-form
+label: Reorder form → receipt
+description: Email the stockist a receipt for each answer to the wholesale reorder form.
+enabled: true
+trigger:
+  type: form
+  form: wholesale
+actions:
+  - name: sendReceipt
+    type: email
+    operator: send
+    props:
+      to: '{{trigger.data.customer_email}}'
+      subject: 'We have your reorder {{trigger.data.order_ref}}'
+      body: |
+        <p>Thank you. Your reorder {{trigger.data.order_ref}} for
+        {{trigger.data.items}} items is with us. We price it and confirm by
+        email before it ships.</p>
+        <p>Birch &amp; Co</p>

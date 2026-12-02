@@ -21,6 +21,8 @@ interface DatePickerIslandProps {
   readonly datePickerMode?: 'single' | 'range'
   readonly disabled?: boolean
   readonly name?: string
+  /** The page language's BCP 47 locale, for the calendar's caption, weekdays and day names. */
+  readonly locale?: string
   /** The picker's words in the page language (`datePicker.*`), where they differ from English. */
   readonly uiStrings?: Readonly<Record<string, string>>
 }
@@ -44,6 +46,7 @@ function TriggerButton({
     <button
       type="button"
       id={id}
+      data-slot="date-picker-trigger"
       onClick={onClick}
       disabled={disabled}
       aria-haspopup="dialog"
@@ -90,6 +93,7 @@ export default function DatePickerIsland({
   datePickerMode = 'single',
   disabled = false,
   name,
+  locale,
   uiStrings,
 }: DatePickerIslandProps): ReactElement {
   const state = useDatePickerState({
@@ -133,6 +137,7 @@ export default function DatePickerIsland({
           singleValue={state.singleValue}
           rangeValue={state.rangeValue}
           onDayClick={state.handleDayClick}
+          locale={locale}
         />
       )}
     </span>

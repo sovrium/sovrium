@@ -6,15 +6,7 @@
  */
 
 import { Effect } from 'effect'
-import { StorageService } from '@/application/ports/services/storage-service'
 import {
-  readOtherSpelling,
-  readStoredObjectOwner,
-} from '@/application/use-cases/buckets/bucket-file-programs'
-import {
-  constraintRefusalMessage,
-  constraintsForSign,
-  uploadTypeAllowed,
   withUploader,
   type SignRequestBody,
   type UploadConstraints,
@@ -27,21 +19,17 @@ import {
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
 import { checkBucketUploadPath } from '@/application/use-cases/buckets/upload-policy'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
-import {
-  signedUploadResponseSchema,
-  signedUrlResponseSchema,
-} from '@/domain/models/api/buckets/files'
+import { signedUrlResponseSchema } from '@/domain/models/api/buckets/files'
 import { canSignBucketUrl } from '@/domain/models/app/buckets/bucket-sign-validation'
 import { verifySignedUrl } from '@/domain/models/app/buckets/signed-url-service'
-import { objectAlreadyStored, signedUploadFailure } from '@/presentation/api/buckets/file-writes'
-import { fileExists } from '@/presentation/api/buckets/signed-download'
+import { boundConstraints, refuseLink } from '@/presentation/api/buckets/signed-link-conditions'
 import {
-  payloadTooLarge,
-  storageErrorBody,
-  notFound,
-} from '@/presentation/api/runtime/auth-helpers'
+  storeSignedUpload,
+  type SignedUploadParams,
+} from '@/presentation/api/buckets/signed-upload-store'
+import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import {
   answerFailures,
   respondWith,
@@ -91,43 +79,13 @@ export function buildSignedUrl(spec: SignedUrlSpec): {
   return mintSignedUrl(request, {
     secret: signingSecret(),
     now: Date.now(),
-    origin: new URL(c.req.url).origin,
+    origin: resolveRequestBaseUrl(c),
   })
 }
-
-/**
- * Whether the bucket already holds an object at `path`, read from the catalog
- * without touching the bytes. A signed upload writes a NEW object: replacing
- * one goes through the upload route, where the object's owner is checked
- * first. An unreadable catalog answers `false` here — the write that
- * follows reads the same catalog and surfaces the outage itself.
- */
-export const objectStoredAt = (path: string, bucket: string) =>
-  Effect.all([readStoredObjectOwner({ key: path, bucket }), readOtherSpelling({ key: path })]).pipe(
-    // effect-swallow: an unreadable catalog answers `false` here; the write that follows reads the same catalog and surfaces the outage itself.
-    Effect.result,
-    Effect.map((result) => {
-      if (result._tag === 'Failure') return false
-      const [exact, other] = result.success
-      // A second spelling of an object this bucket holds is that object.
-      return exact.stored || other?.bucket === bucket
-    })
-  )
 
 /** The signer an upload URL names (`by`), or `undefined` for an anonymous one. */
 const uploaderOf = (query: Readonly<Record<string, string>>): string | undefined =>
   query['by'] === undefined || query['by'] === '' ? undefined : query['by']
-
-/** Parameters for a verified signed-upload request. */
-interface SignedUploadParams {
-  readonly bucket: string
-  readonly path: string
-  readonly token: string
-  readonly expires: number
-  readonly contentType: string
-  readonly maxSize: number
-  readonly uploadedBy: string | undefined
-}
 
 /**
  * Parse and HMAC-verify the query string of a PUT against
@@ -167,66 +125,6 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
   }
 
   return { bucket: bucketName, path, token, expires, contentType, maxSize, uploadedBy }
-}
-
-/**
- * Enforce the token-bound `contentType` / `maxSize` constraints and write the
- * verified upload to storage. Extracted from {@link createHandleSignedUpload}
- * to keep that handler under the per-function complexity threshold.
- *
- * - Wrong `Content-Type` vs. the bound constraint, or — when the URL bound
- *   none — a type the bucket's `allowedMimeTypes` refuses → 400
- * - Body larger than the bound `maxSize` → 413
- * - The bucket already holds an object at the path → 409
- * - Storage write failure → 500
- * - Stored successfully → 200, attributed to the person who signed the URL
- */
-async function storeSignedUpload(
-  c: Context,
-  bucketConfig: Bucket,
-  params: SignedUploadParams
-): Promise<Response> {
-  const { path, contentType, maxSize, bucket, uploadedBy } = params
-  const requestType = c.req.header('content-type')?.split(';')[0]?.trim() ?? ''
-
-  if (!uploadTypeAllowed(bucketConfig, contentType, requestType)) {
-    return c.json(storageErrorBody('Content type not allowed', 'BAD_REQUEST'), 400)
-  }
-
-  const body = new Uint8Array(await c.req.arrayBuffer())
-  if (body.byteLength > maxSize) {
-    return payloadTooLarge(c, 'Upload exceeds the maximum allowed size')
-  }
-
-  return runHandlerEffect(
-    c,
-    Effect.gen(function* () {
-      // Signing refused a stored key; the key may have been taken since.
-      if (yield* objectStoredAt(path, bucket)) return objectAlreadyStored(c)
-
-      const mimeType = requestType !== '' ? requestType : inferMimeFromKey(path)
-      const storage = yield* StorageService
-      // Create-only: a file stored at the path since the check above is kept (409).
-      const result = yield* Effect.result(
-        storage.upload(path, body, mimeType, {
-          bucket,
-          uploadedById: uploadedBy,
-          mode: 'create-only',
-        })
-      )
-      if (result._tag === 'Failure') {
-        // A token names bucket and path independently, so a caller who may sign here
-        // can aim one at a key another bucket owns. Storage refuses that write as
-        // not-found; answer 404 like an absent key, keeping the boundary hidden (S1).
-        return signedUploadFailure(c, (result.failure as { readonly cause?: unknown }).cause)
-      }
-      return yield* respondWith(
-        c,
-        Effect.succeed({ success: true, path }),
-        signedUploadResponseSchema
-      )
-    })
-  )
 }
 
 /**
@@ -279,7 +177,7 @@ export const refuseUnlessSignable = (
 ) =>
   Effect.gen(function* () {
     const session = getSessionContext(c)
-    const userRole = session ? yield* getUserRole(session.userId) : undefined
+    const userRole = session ? yield* getUserRole(session.userId, app) : undefined
     if (operations.every((operation) => canSignBucketUrl(bucket, operation, userRole, app))) {
       return undefined
     }
@@ -289,35 +187,18 @@ export const refuseUnlessSignable = (
   })
 
 /**
- * Download URLs must reference an existing file; upload URLs must not — a
- * signed upload writes a NEW object. The refusal, or `undefined`.
- */
-const refuseByStoredObject = (
-  c: Context,
-  operation: 'download' | 'upload',
-  path: string,
-  bucket: string
-) =>
-  operation === 'download'
-    ? Effect.map(fileExists(path, bucket), (exists) =>
-        exists ? undefined : notFound(c, 'File not found')
-      )
-    : Effect.map(objectStoredAt(path, bucket), (stored) =>
-        stored ? objectAlreadyStored(c) : undefined
-      )
-
-/**
  * Build the signed-URL response for an already permission-checked request, or
  * an error response. Extracted from {@link createHandleSign} to keep that
  * handler under the per-function complexity threshold.
  */
 const buildSignResponse = (
   c: Context,
-  bucket: Bucket,
+  target: { readonly app: App; readonly bucket: Bucket },
   operation: 'download' | 'upload',
   body: SignRequestBody
 ) =>
   Effect.gen(function* () {
+    const { app, bucket } = target
     const bucketName = bucket.name
     const { path } = body
     if (typeof path !== 'string' || path.length === 0) {
@@ -334,15 +215,11 @@ const buildSignResponse = (
 
     // Upload URLs carry HMAC-bound contentType / maxSize constraints, clamped
     // to the bucket, and the signer the object will be attributed to.
-    const constraints = constraintsForSign(operation, body, {
-      bucket,
-      uploadedBy: getSessionContext(c)?.userId,
-    })
-    if (constraints === 'invalid' || constraints === 'type-not-allowed') {
-      return c.json(storageErrorBody(constraintRefusalMessage(constraints), 'BAD_REQUEST'), 400)
-    }
+    const bound = boundConstraints(c, { bucket, operation, path, body })
+    if (bound instanceof Response) return bound
+    const { constraints, type } = bound
 
-    const refusal = yield* refuseByStoredObject(c, operation, path, bucketName)
+    const refusal = yield* refuseLink(c, { app, bucket, operation, path, type })
     if (refusal) return refusal
 
     const { signedUrl, expiresAt } = buildSignedUrl({
@@ -391,7 +268,7 @@ export function createHandleSign(app: App) {
           const refusal = yield* refuseUnlessSignable(c, app, bucket, [operation])
           if (refusal) return refusal
 
-          return yield* buildSignResponse(c, bucket, operation, body)
+          return yield* buildSignResponse(c, { app, bucket }, operation, body)
         })
       )
     )

@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { CurrencyCodeSchema } from '@/domain/models/app/tables/fields/field-types/currency-display'
+import { tailwindClassListCheck } from '@/domain/models/app/tailwind-class-list'
 
 // ---------------------------------------------------------------------------
 // ListItemMetadataSchema
@@ -73,11 +74,14 @@ export const ListItemMetadataSchema = Schema.Struct({
    * component does.
    */
   className: Schema.optional(
-    Schema.String.annotate({
-      description:
-        "Tailwind classes on this metadata entry in every row, layered over the list's `meta` part, for the one detail that must read differently from the others",
-      examples: ['font-medium text-error'],
-    })
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "Tailwind classes on this metadata entry in every row, layered over the list's `meta` part, for the one detail that must read differently from the others",
+        examples: ['font-medium text-error'],
+      }),
+      Schema.check(tailwindClassListCheck)
+    )
   ),
 }).annotate({
   title: 'List Item Metadata',
@@ -125,6 +129,18 @@ export const ListItemTemplateSchema = Schema.Struct({
     Schema.String.annotate({
       description: 'Image URL using $record.* variable reference',
       examples: ['$record.thumbnail', '$record.avatar'],
+    })
+  ),
+  /**
+   * The record's body, drawn whole under the title and subtitle (a feed): a
+   * rich-text field as its sanitised formatting, a long text with its line
+   * breaks, any other field as its displayed value. Never truncated.
+   */
+  body: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'A $record.<field> reference drawn whole under the title and subtitle of each row, as a feed shows each item with its page: a rich-text field keeps its formatting, a long text its line breaks. Never cut short.',
+      examples: ['$record.notes', '$record.body'],
     })
   ),
   /** Badge text (e.g., '$record.status') */

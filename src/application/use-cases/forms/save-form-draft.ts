@@ -11,13 +11,24 @@ import { EmailSender } from '@/application/ports/services/email-sender'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import {
   DEFAULT_DRAFT_EXPIRES_IN,
   draftableAnswers,
   formLinkExpiry,
 } from '@/domain/models/app/forms/form-access-link-service'
+import { otherAnswersAsDrawn } from '@/domain/models/app/forms/form-other-choice-service'
+import { withoutPasswordAnswers } from '@/domain/models/app/forms/form-password-answer-service'
+import {
+  coerceQuestionAnswers,
+  questionShapesOf,
+} from '@/domain/models/app/forms/form-question-answers-service'
+import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
+import { validResumeStep, withResumeStep } from '@/domain/models/app/forms/form-resume-step-service'
 import { withoutWriteOnlyValues } from '@/domain/models/app/tables/write-only-field-service'
+import { refuseBlockedAnswers } from './refuse-blocked-answers'
 import { FormFieldFormatError, FormNotFoundError, findFormByName } from './submit-form'
+import { withRichTextAnswersRead } from './submit-form-answer-checks'
 import { checkRateLimit } from './submit-form-rate-limit'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -58,7 +69,7 @@ const mailResumeLink = Effect.fn('forms.mail-resume-link')(function* (input: {
   const mailer = yield* EmailSender
   yield* mailer.send({
     to: address,
-    fromName: app.name,
+    fromName: mailDisplayNameOf(app),
     ...resumeMail({ title: titleOf(form.title, form.name), link, expiresAt }),
   })
 })
@@ -66,13 +77,44 @@ const mailResumeLink = Effect.fn('forms.mail-resume-link')(function* (input: {
 /**
  * The answers a draft keeps (`draftableAnswers`), less any bound for a
  * write-only column: the ledger is read by people, and keeps no copy of one.
+ * A shaped question's answer is read as the submission reads it first: a
+ * matrix's rows, posted one key each, folded into its one answer, a scale's
+ * number as a number, and a ranking kept only once it was set.
  */
-const keptDraftAnswers = (
+export const keptDraftAnswers = (
   app: App,
   form: Form,
   answers: Readonly<Record<string, unknown>>
-): Readonly<Record<string, unknown>> =>
-  withoutWriteOnlyValues(app, form.submitTo.table, draftableAnswers(form, app.tables, answers))
+): Readonly<Record<string, unknown>> => {
+  const columns = app.tables?.find((table) => table.name === form.submitTo.table)?.fields ?? []
+  // An Other choice is kept as the text typed, as the submission would store it.
+  const shaped = coerceQuestionAnswers(
+    questionShapesOf(form.fields, columns),
+    // A repeating group's rows posted one key each are kept as one list; rich text as stored.
+    otherAnswersAsDrawn(
+      form.fields,
+      withRichTextAnswersRead(app, form, foldRepeatRows(form, answers))
+    )
+  )
+  // A draft keeps no password: the respondent types it again when she sends.
+  return withoutPasswordAnswers(
+    form,
+    withoutWriteOnlyValues(app, form.submitTo.table, draftableAnswers(form, app.tables, shaped))
+  )
+}
+
+/** The address a draft is kept under, trimmed, or the refusal of one that is not an address. */
+const draftAddress = (email: string): Effect.Effect<string, FormFieldFormatError> => {
+  const address = email.trim()
+  return isValidEmail(address)
+    ? Effect.succeed(address)
+    : Effect.fail(
+        new FormFieldFormatError({
+          fieldName: 'email',
+          message: 'email must be a valid email address',
+        })
+      )
+}
 
 /**
  * Keep a half-filled answer to a form that declares `saveAndResume`, and mail
@@ -92,6 +134,8 @@ export const saveFormDraftProgram = (config: {
   readonly form?: Readonly<Form>
   readonly email: string
   readonly answers: Readonly<Record<string, unknown>>
+  /** The step (or question) it was saved on, where a multi-step or one-question form reopens. */
+  readonly step?: string
   readonly token: string
   readonly tokenHash: string
   /** The submitter's address digests, as a submission is limited by (see `checkRateLimit`). */
@@ -105,10 +149,10 @@ export const saveFormDraftProgram = (config: {
     if (declared?.saveAndResume?.enabled !== true) {
       return yield* new FormNotFoundError({ formName })
     }
-    // A draft keeps only what its submitter was offered.
+    // A draft keeps only what its submitter was offered, held to the table's block rules.
     const form = { ...(config.form ?? declared), saveAndResume: declared.saveAndResume }
-    // A save mails a link, so it is held to the form's submission limits: the
-    // endpoint must not become a way to send mail to any address at will.
+    yield* refuseBlockedAnswers(app, form, config.answers)
+    // A save mails a link, so the form's submission limits hold: no mail to any address at will.
     yield* checkRateLimit({
       form,
       tables: app.tables,
@@ -117,19 +161,13 @@ export const saveFormDraftProgram = (config: {
       rateLimitKeyHash: config.rateLimitKeyHash,
       userAgent: config.userAgent,
     })
-    const address = email.trim()
-    if (!isValidEmail(address)) {
-      return yield* new FormFieldFormatError({
-        fieldName: 'email',
-        message: 'email must be a valid email address',
-      })
-    }
-    const repo = yield* FormSubmissionRepository
-    yield* repo.createTopLevel({
+    const address = yield* draftAddress(email)
+    const resumeStep = validResumeStep(form, config.step)
+    yield* (yield* FormSubmissionRepository).createTopLevel({
       formName: form.name,
       formId: form.id,
       status: 'draft',
-      data: { ...keptDraftAnswers(app, form, config.answers) },
+      data: { ...withResumeStep(keptDraftAnswers(app, form, config.answers), resumeStep) },
       guestEmail: address,
       accessTokenHash: tokenHash,
     })

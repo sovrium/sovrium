@@ -1,0 +1,99 @@
+# A client's own page, where she lands after signing in: the hires her
+# production asked for, newest first, and the way to ask for another. The
+# loans table's row rule serves her only the loans she asked for herself, so
+# the list needs no filter of its own. Sign out sits in the header, at every
+# width.
+name: hire-mine
+path: /hire/mine
+access:
+  require: [admin, client]
+  redirectTo: /sign-in
+meta:
+  title: My hires · Fieldnote Studios
+  description: The kit your production hired, and a new request.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: min-h-screen bg-background text-foreground
+    children:
+      - type: container
+        element: header
+        props:
+          className: flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2
+        children:
+          - type: icon
+            props:
+              name: clapperboard
+              size: 14
+              className: box-content rounded-sm bg-primary p-1 text-primary-foreground
+          - type: text
+            element: span
+            props:
+              className: flex-1 text-sm font-semibold
+            content: Fieldnote Studios
+          # The page's controls as one group at the end of the row: on a narrow
+          # phone the group moves under the studio's name in one piece.
+          - type: container
+            props:
+              className: ml-auto flex items-center gap-3
+            children:
+              - type: link
+                props:
+                  href: /hire
+                  className: inline-flex h-8 items-center rounded-md px-3 text-sm font-medium hover:bg-muted
+                content: Hire catalogue
+              - type: button
+                variant: ghost
+                props:
+                  className: h-8 px-3 text-sm
+                content: Sign out
+                action:
+                  type: auth
+                  method: logout
+                  onSuccess:
+                    navigate: /sign-in
+              # Her notifications: a hire of hers confirmed lands here. Last in the
+              # row, so its panel, which opens from the bell's right edge towards
+              # the left, stays on the screen of a phone.
+              - type: notification-bell
+                emptyLabel: Nothing new. When the studio confirms a hire, it shows up here.
+                sourceHrefs:
+                  loans: /hire/mine?hire={recordId}
+      - type: container
+        props:
+          className: mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-8
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight
+            content: My hires
+          - type: container
+            element: section
+            props:
+              aria-label: Your hires
+              className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+            children:
+              - type: list
+                dataSource:
+                  table: loans
+                  sort:
+                    - { field: created_at, direction: desc }
+                listDisplay:
+                  emptyMessage: No hires yet. Pick an item below, or browse the hire catalogue first.
+                  itemTemplate:
+                    title: $record.equipment
+                    metadata:
+                      - { field: status }
+                      - { field: due_back, format: short-date }
+                      - { field: hire_fee, format: currency }
+          - type: container
+            element: section
+            props:
+              aria-label: Ask for a hire
+              className: flex min-w-0 flex-col gap-2.5
+            children:
+              - type: form
+                formRef: request-hire

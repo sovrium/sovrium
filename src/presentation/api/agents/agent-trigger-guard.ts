@@ -80,7 +80,8 @@ const UNDECLARED_TRIGGER: PermissionValue = 'authenticated'
 
 /**
  * A grant the guard decides: a permission, or `'none'`, the agent's own
- * `permissions.trigger` value that admits no person at all, admins included.
+ * `permissions.trigger` value that admits no person at all, admins included
+ * (its approvals alone open to admins: {@link checkApprovalsPermission}).
  */
 type AgentGrant = PermissionValue | 'none'
 
@@ -156,7 +157,7 @@ const judgeAll = (
   const decideAll = (role: string | undefined): readonly boolean[] =>
     permissions.map((permission) => decide(permission, session, role, app))
   return session && needsRole(permissions)
-    ? Effect.map(getUserRole(session.userId), decideAll)
+    ? Effect.map(getUserRole(session.userId, app ?? {}), decideAll)
     : Effect.sync(() => decideAll(undefined))
 }
 
@@ -200,6 +201,28 @@ export const checkTriggerPermission = (
   Effect.map(judgeAll(c, [triggerGrantOf(agent)], app), ([verdict]) =>
     verdict === true ? undefined : agentNotFound(c)
   )
+
+/**
+ * The gate of an agent's APPROVALS routes (list, read, approve, reject): its
+ * trigger grant, except for an agent no person may address
+ * (`permissions.trigger: 'none'`), whose held calls are decided by
+ * admin-equivalent callers alone (the built-in `admin`, or the app's top
+ * role). Anyone else gets the 404 an undeclared agent gets. Every other route
+ * of such an agent stays closed to every person through
+ * {@link checkTriggerPermission}.
+ */
+export const checkApprovalsPermission = (
+  c: Context,
+  agent: Agent,
+  app: AdminRoleResolvable | undefined
+): Effect.Effect<Response | undefined, AuthDatabaseError, AuthRepository> => {
+  if (triggerGrantOf(agent) !== 'none') return checkTriggerPermission(c, agent, app)
+  const session = getSessionContext(c)
+  if (session === undefined || app === undefined) return Effect.succeed(agentNotFound(c))
+  return Effect.map(getUserRole(session.userId, app), (role) =>
+    isAdminEquivalent(role, app) ? undefined : agentNotFound(c)
+  )
+}
 
 /**
  * May this request's caller reach each of these agents? One verdict per agent,

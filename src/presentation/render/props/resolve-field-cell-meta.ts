@@ -9,6 +9,7 @@ import {
   clockRecipeOf,
   fieldDateTimeRecipeOf,
 } from '@/domain/models/app/tables/datetime-display-service'
+import { selectionMetaOf } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 import {
   rollupResultKind,
   type RollupResultKind,
@@ -170,9 +171,13 @@ export function resolveFieldDisplayMeta(
 
 /** Pick the declared editor properties a field carries, or `undefined` when it carries none. */
 export function resolveFieldEditMeta(
-  field: Readonly<Record<string, unknown>>
+  field: Readonly<Record<string, unknown>>,
+  /** The field's table: a link's selection travels as its meta only (`selectionMetaOf`). */
+  tableName?: string
 ): Record<string, unknown> | undefined {
-  return pickDeclaredKeys(field, EDIT_META_KEYS)
+  const picked = pickDeclaredKeys(field, EDIT_META_KEYS)
+  const selection = tableName === undefined ? undefined : selectionMetaOf(tableName, field)
+  return selection === undefined ? picked : { ...picked, selection }
 }
 
 /**

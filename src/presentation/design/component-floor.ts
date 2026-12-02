@@ -81,6 +81,7 @@
  * per-part table instead, under the stricter entry rule documented on it.
  */
 
+import { cn } from './class-merge'
 import type {
   ComponentPartName,
   PartClassMap,
@@ -111,24 +112,77 @@ const LINK_FOCUS_CLASS = [
   'focus-visible:decoration-ring',
 ].join(' ')
 
+/** The link floor's mark: the underline drawn on keyboard focus. */
+const LINK_FOCUS_MARK = 'focus-visible:underline'
+
+/**
+ * One engine type's root floor.
+ *
+ * `yields` is absent on a floor that holds against every layer. When present,
+ * the floor GIVES WAY, token by token, to the operator's and the author's
+ * classes: a floor token whose merge group either layer already sets, under the
+ * same variant, leaves the list, because that layer has made its own decision
+ * about the property. The map names the tokens that exist only to serve
+ * another (token → the token it serves): such a token leaves with the one it
+ * serves.
+ */
+interface RootFloor {
+  readonly classes: string
+  readonly yields?: Readonly<Record<string, string>>
+}
+
 /**
  * Per-engine-type floor for the component ROOT.
  *
  * Keyed by engine component type. A type absent from this table has no floor,
  * which is the honest answer for the ~81 types whose root is not the focusable
  * element.
+ *
+ * The control rings hold: a ring is the only focus mark those elements draw,
+ * and nothing else stands in for it. A link yields: its underline is a style
+ * an author or an operator may legitimately replace, and the outline removal
+ * in the same block exists only because the underline replaces the browser's
+ * focus outline. When the underline gives way, the removal goes with it, so the
+ * browser's own outline marks the focused link and keyboard focus stays
+ * visible.
  */
-const ROOT_FLOOR: Readonly<Record<string, string>> = {
+const ROOT_FLOOR: Readonly<Record<string, RootFloor>> = {
   // `<button>` — base-nova's button focus block, which the recipe emits.
-  button: CONTROL_FOCUS_RING,
+  button: { classes: CONTROL_FOCUS_RING },
   // `<input>` / `<textarea>` — shadcn/ui's control focus block, which
   // `computeInputDefaultClasses` and `computeTextareaDefaultClasses` emit.
-  input: CONTROL_FOCUS_RING,
-  textarea: CONTROL_FOCUS_RING,
+  input: { classes: CONTROL_FOCUS_RING },
+  textarea: { classes: CONTROL_FOCUS_RING },
   // `<a>` — an underline rather than a ring; see `LINK_FOCUS_CLASS`.
-  link: LINK_FOCUS_CLASS,
+  link: {
+    classes: LINK_FOCUS_CLASS,
+    yields: { 'focus-visible:outline-none': LINK_FOCUS_MARK },
+  },
 }
 
+/**
+ * Every token of a yielding floor, mapped to the token whose fate it shares:
+ * itself, or the token it serves.
+ */
+const YIELDING_TOKENS: ReadonlyMap<string, string> = new Map(
+  Object.values(ROOT_FLOOR).flatMap((floor) =>
+    floor.yields === undefined
+      ? []
+      : floor.classes
+          .split(' ')
+          .map((token): readonly [string, string] => [token, floor.yields?.[token] ?? token])
+  )
+)
+
+/**
+ * Whether the layers above already set `token`'s merge group under its
+ * variant. Read through the one shared merge: `token` survives a merge with
+ * the layers laid after it exactly when none of them conflicts with it.
+ */
+const isSetBy = (token: string, setters: ReadonlyArray<string | undefined>): boolean =>
+  !cn(token, ...setters)
+    .split(' ')
+    .includes(token)
 /**
  * Per-engine-type floor for the parts that are NOT the root.
  *
@@ -163,9 +217,11 @@ const ROOT_FLOOR: Readonly<Record<string, string>> = {
  *
  * `form.submit` passes the same way, on both form surfaces: the server draws
  * the `<button type="submit">` with the button recipe. A form's `input` part is
- * NOT floored: its controls take their focus treatment from two different
- * places (the element rule of the component layer on a hosted form, a
- * `focus:` recipe on a page form), so no one block replays either.
+ * floored with the same control ring, laid after the author's `input` classes
+ * on every text box, number box, list and date control, so a form's classes
+ * cannot remove the focus ring a keyboard user follows. A form's `option`
+ * classes land on a choice's wrapper and never reach its control, so its ring
+ * needs no floor.
  *
  * `select.trigger` is the island entry: it is Base UI's
  * `Select.Trigger`, the `role="combobox"` button that `plain-select.tsx`
@@ -193,8 +249,9 @@ const PART_FLOOR: PartFloors = {
   // ghost button, whose focus block is the control ring.
   'language-switcher': { link: CONTROL_FOCUS_RING },
   // The submit of a hosted form and of a page form — both drawn with the
-  // button recipe, whose block this is.
-  form: { submit: CONTROL_FOCUS_RING },
+  // button recipe, whose block this is — and every text box, number box, list
+  // and date control (`input`), which take the same control ring.
+  form: { submit: CONTROL_FOCUS_RING, input: CONTROL_FOCUS_RING },
 }
 
 /** Shared empty map, so an unfloored type costs no allocation per render. */
@@ -209,7 +266,38 @@ const NO_PART_FLOOR: PartClassMap = {}
  * @param type - The engine component type being rendered.
  * @returns The non-overridable class list for that type's root.
  */
-export const componentFloorFor = (type: string): string => ROOT_FLOOR[type] ?? ''
+export const componentFloorFor = (type: string): string => ROOT_FLOOR[type]?.classes ?? ''
+
+/**
+ * A floor with the tokens that give way to the layers above it removed.
+ *
+ * Only the tokens of a yielding floor ever leave (see {@link RootFloor}); every
+ * other token of `floor` is returned as it came, so a control ring, an entrance
+ * animation or any other unremovable class riding in the same string holds. A
+ * token leaves when a layer sets its merge group under the same variant, or
+ * when the token it serves leaves.
+ *
+ * Also applied to a recipe that carries the same block: the recipe sits below
+ * the layers, so the token the floor gave up would otherwise come back from it.
+ *
+ * @param floor - The floor (or recipe) class list.
+ * @param setters - The operator's and the author's classes, in that order.
+ * @returns `floor` without the tokens that gave way.
+ */
+export const floorGivingWayTo = (
+  floor: string,
+  ...setters: ReadonlyArray<string | undefined>
+): string => {
+  if (floor === '' || setters.every((setter) => setter === undefined || setter === '')) return floor
+  return floor
+    .split(' ')
+    .filter((token) => {
+      const serves = YIELDING_TOKENS.get(token)
+      if (serves === undefined) return true
+      return !isSetBy(token, setters) && !isSetBy(serves, setters)
+    })
+    .join(' ')
+}
 
 /**
  * The floors for one engine component type's non-root parts, keyed by part.
@@ -222,6 +310,11 @@ export const componentFloorFor = (type: string): string => ROOT_FLOOR[type] ?? '
  */
 export const componentPartFloorsFor = (type: string): PartClassMap =>
   (PART_FLOOR as Readonly<Record<string, PartClassMap | undefined>>)[type] ?? NO_PART_FLOOR
+
+/** The engine types whose root floor gives way to the layers above it, for tests. */
+export const YIELDING_COMPONENT_TYPES: readonly string[] = Object.keys(ROOT_FLOOR).filter(
+  (type) => ROOT_FLOOR[type]?.yields !== undefined
+)
 
 /** The engine types that carry a root floor, for tests and the console. */
 export const FLOORED_COMPONENT_TYPES: readonly string[] = Object.keys(ROOT_FLOOR)

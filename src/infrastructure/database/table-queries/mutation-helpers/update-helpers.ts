@@ -7,14 +7,19 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { StaleWriteError, ValidationError } from '@/domain/errors'
+import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
+import { sheetWriteMarkOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-write-validation'
 import { signatureKeptRefusal } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
 import { isLanguageMerge } from '@/domain/models/app/tables/translatable-write-service'
+import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError, type PortableTx } from '@/infrastructure/database'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageMergeSql } from '@/infrastructure/database/sql/sql-translatable-writes'
+import { bindJsonTextOn } from '@/infrastructure/database/sql/sql-utils'
 import { validateColumnName, tableIdentifier } from '../statement/validation'
 import { encodeColumnValue, givenEntries } from './column-value-encoding'
 import { rowAfterTriggers } from './record-fetch-helpers'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
@@ -56,14 +61,24 @@ export async function validateFieldsNotEmpty(
  * An absent entry still means the JSONB-for-everything fallback, which is the
  * safe default: a JSONB literal written to a genuine array column fails loudly,
  * whereas guessing `text[]` for a JSONB column would silently corrupt data.
+ *
+ * `encrypted` is REQUIRED for the same reason, as on `buildInsertClauses`: each
+ * non-empty value of an encrypted write-only column is sealed into its envelope
+ * here, and no caller can forget to ask.
  */
 export function buildUpdateSetClauseCRUD(
   dialect: DatabaseDialect,
   entries: readonly (readonly [string, unknown])[],
-  arrayColumnTypes: Readonly<Record<string, string>>
+  arrayColumnTypes: Readonly<Record<string, string>>,
+  encrypted: EncryptedColumns
 ): Readonly<ReturnType<typeof sql.join>> {
-  const setClauses = entries.map(([key, value]) => {
+  const setClauses = entries.map(([key, given]) => {
     validateColumnName(key)
+    // A sheet document the engine computed is stored as the text its batch serialised once.
+    const sheet = sheetWriteMarkOf(given)
+    if (sheet !== undefined)
+      return sql`${sql.identifier(key)} = ${bindJsonTextOn(dialect, sheet.serialized)}`
+    const value = sealWrittenValue(given, encrypted.get(key))
     // A translatable field's write merges into its stored map, never replaces it.
     const written = isLanguageMerge(value)
       ? languageMergeSql(dialect, key, value)
@@ -71,6 +86,58 @@ export function buildUpdateSetClauseCRUD(
     return sql`${sql.identifier(key)} = ${written}`
   })
   return sql.join(setClauses, sql.raw(', '))
+}
+
+/** A sheet's summary, recorded beside its document by the same update, under the field's id. */
+export interface SheetSummaryWrite {
+  /** The field's id, as text: the key the summary is recorded under. */
+  readonly key: string
+  readonly summary: unknown
+}
+
+const SUMMARY_KEY = /^[A-Za-z0-9_-]{1,64}$/
+
+/**
+ * The summaries column as stored, keeping only the entries under `kept`: an
+ * entry whose id the table no longer declares as a sheet is dropped.
+ */
+const keptSummaries = (dialect: DatabaseDialect, kept: readonly string[]): Readonly<SQL> => {
+  const column = sql.identifier(SHEET_SUMMARIES_COLUMN)
+  const keys = sql.join(
+    kept.map((key) => sql`${key}`),
+    sql.raw(', ')
+  )
+  const among = kept.length === 0 ? sql`FALSE` : sql`key IN (${keys})`
+  return dialect === 'sqlite'
+    ? sql`(SELECT json_group_object(key, json(value)) FROM json_each(COALESCE(${column}, '{}')) WHERE ${among})`
+    : sql`(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each(COALESCE(${column}, '{}'::jsonb)) WHERE ${among})`
+}
+
+/**
+ * The summaries column set to itself with each written sheet's summary under
+ * its field's id, in the SAME update as the document: a list then never reads
+ * the summary of a document that was not stored. The other sheet fields'
+ * summaries are kept as they are; an entry under an id the table no longer
+ * declares as a sheet (`kept`) is dropped.
+ */
+export const sheetSummariesSet = (
+  dialect: DatabaseDialect,
+  writes: readonly SheetSummaryWrite[],
+  kept: readonly string[]
+): Readonly<SQL> => {
+  const column = sql.identifier(SHEET_SUMMARIES_COLUMN)
+  const merged = writes.reduce<Readonly<SQL>>(
+    (current, { key, summary }) => {
+      if (!SUMMARY_KEY.test(key))
+        throw new DatabaseError(`Invalid sheet summary key: ${key}`, undefined)
+      const json = JSON.stringify(summary)
+      return dialect === 'sqlite'
+        ? sql`json_set(${current}, ${`$."${key}"`}, json(${json}))`
+        : sql`jsonb_set(${current}, ARRAY[${key}::text], ${json}::text::jsonb)`
+    },
+    keptSummaries(dialect, kept)
+  )
+  return sql`${column} = ${merged}`
 }
 
 /**
@@ -107,6 +174,36 @@ export const columnsAreEmpty = (columns: readonly string[]): Readonly<SQL> =>
 export const emptyColumnsGuard = (columns: readonly string[]): Readonly<SQL> =>
   columns.length === 0 ? sql`` : sql` AND ${columnsAreEmpty(columns)}`
 
+/** A `sheet` column a write holds only while the stored document is still at `version`. */
+export interface FieldVersionCondition {
+  readonly column: string
+  readonly version: number
+}
+
+/**
+ * `AND <version of the stored document> = <version read> …` for each sheet
+ * column the write conditions on (an empty column is a document at version 0),
+ * evaluated in the UPDATE's own `WHERE`: of two batches computed on the same
+ * version, the second matches nothing.
+ */
+const fieldVersionsGuard = (
+  dialect: Dialect,
+  conditions: readonly FieldVersionCondition[] = []
+): Readonly<SQL> =>
+  conditions.length === 0
+    ? sql``
+    : sql` AND ${sql.join(
+        conditions.map(({ column, version }) => {
+          validateColumnName(column)
+          const stored =
+            dialect.kind === 'sqlite'
+              ? sql`json_extract(${sql.identifier(column)}, '$.version')`
+              : sql`(${sql.identifier(column)}->>'version')::bigint`
+          return sql`COALESCE(${stored}, 0) = ${version}`
+        }),
+        sql` AND `
+      )}`
+
 /**
  * The first of `columns` the row holds a value in, read after an UPDATE that
  * matched nothing: the write found it filled, so it is refused as the write-once
@@ -141,12 +238,13 @@ async function refuseUnwrittenRow(
     readonly tableName: string
     readonly recordId: string
     readonly expectedUpdatedAtMs?: number | undefined
+    readonly fieldVersions?: readonly FieldVersionCondition[]
   },
   emptyColumns: readonly string[]
 ): Promise<never> {
   const filled = await filledColumnOf(tx, dialect, target, emptyColumns)
   if (filled !== undefined) throw signatureKeptRefusal(filled)
-  if (target.expectedUpdatedAtMs !== undefined) {
+  if (target.expectedUpdatedAtMs !== undefined || (target.fieldVersions ?? []).length > 0) {
     throw new StaleWriteError(
       `Record ${target.recordId} in ${target.tableName} changed since it was read`,
       target.recordId
@@ -183,10 +281,12 @@ export async function executeRecordUpdateCRUD(
     readonly expectedUpdatedAtMs?: number | undefined
     /** Columns the write fills only while they are empty. */
     readonly emptyColumns?: readonly string[]
+    /** Sheet columns the write holds only while their document keeps its version. */
+    readonly fieldVersions?: readonly FieldVersionCondition[]
   },
   setClause: Readonly<ReturnType<typeof sql.join>>
 ): Promise<Record<string, unknown>> {
-  const { tableName, recordId, expectedUpdatedAtMs, emptyColumns = [] } = target
+  const { tableName, recordId, expectedUpdatedAtMs, emptyColumns = [], fieldVersions } = target
   const tokenGuard =
     expectedUpdatedAtMs === undefined
       ? sql``
@@ -195,7 +295,7 @@ export async function executeRecordUpdateCRUD(
     const result = await executeRawOn(
       dialect.kind,
       tx,
-      sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id = ${recordId}${tokenGuard}${emptyColumnsGuard(emptyColumns)} RETURNING *`
+      sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id = ${recordId}${tokenGuard}${emptyColumnsGuard(emptyColumns)}${fieldVersionsGuard(dialect, fieldVersions)} RETURNING *`
     )
     if (result.length === 0) await refuseUnwrittenRow(tx, dialect, target, emptyColumns)
     return { ...(await rowAfterTriggers({ tx, dialect }, tableName, result[0]!)) }

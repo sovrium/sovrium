@@ -8,6 +8,7 @@
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { computeChartShellClasses } from '@/presentation/design/chart-default-classes'
 import { resolveLucideIconNode } from '@/presentation/render/elements/lucide-resolver'
+import { plannedReadHostMark } from '@/presentation/render/page/page-data-payload'
 import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import { islandLoadingLabel, islandUiStrings } from './island-loading-label'
 import { islandFallback, specimenEmpty } from './specimen-island-states'
@@ -144,6 +145,7 @@ export const islandChartComponent: ComponentRenderer = ({
       id={elementProps.id as string | undefined}
       data-island="chart"
       data-island-props={propsJson}
+      {...plannedReadHostMark('chart', islandProps)}
       {...namedHost('chart')}
       data-chart-type={chartType}
       data-testid={elementProps['data-testid'] as string | undefined}

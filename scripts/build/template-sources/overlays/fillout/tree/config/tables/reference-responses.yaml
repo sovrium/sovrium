@@ -1,0 +1,114 @@
+# One record per reference given through config/forms/reference.yaml. The
+# referee opens a link carrying the candidate (`?candidate=<id>`), so the
+# answer lands linked to the right person without anyone picking them.
+id: 2
+name: reference_responses
+label: Reference
+labelPlural: References
+fields:
+  # A hidden field, filled from the link the referee received.
+  - id: 1
+    name: candidate
+    label: Candidate
+    type: relationship
+    relatedTable: candidates
+    relationType: many-to-one
+    displayField: full_name
+  - id: 2
+    name: referee_name
+    label: Referee
+    type: single-line-text
+    required: true
+  - id: 3
+    name: referee_email
+    label: Referee email
+    type: email
+    required: true
+  - id: 4
+    name: relationship
+    label: Relationship
+    type: single-select
+    required: true
+    options:
+      - Manager
+      - Colleague
+      - Teacher
+      - Other
+  - id: 5
+    name: known_for
+    label: Known for
+    type: single-select
+    options:
+      - Less than a year
+      - One to three years
+      - More than three years
+  - id: 6
+    name: reliability
+    label: Reliability
+    type: rating
+    required: true
+    max: 5
+  - id: 7
+    name: would_rehire
+    label: Would rehire
+    type: single-select
+    required: true
+    options:
+      - 'Yes'
+      - 'No'
+      - Not sure
+  # Asked only when the referee would not, or is not sure they would, rehire.
+  - id: 8
+    name: rehire_concern
+    label: Concern
+    type: long-text
+  - id: 9
+    name: comments
+    label: Comments
+    type: long-text
+  - id: 11
+    name: recommend
+    label: Would recommend (0 to 10)
+    type: integer
+    min: 0
+    max: 10
+  - id: 12
+    name: ratings
+    label: Ratings
+    type: json
+  - id: 10
+    name: submitted
+    label: Submitted
+    type: created-at
+  # The key the link was opened with, compared with the candidate's own by
+  # the automations: an answer whose key does not match is removed.
+  - id: 13
+    name: link_token
+    label: Link key
+    type: single-line-text
+
+views:
+  - id: all_references
+    name: All references
+    isDefault: true
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: references_with_concern
+    name: With a concern
+    filters:
+      and:
+        - { field: would_rehire, operator: notEquals, value: 'Yes' }
+    sorts:
+      - { field: submitted, direction: desc }
+  - id: references_by_relationship
+    name: By relationship
+    sorts:
+      - { field: submitted, direction: desc }
+    groupBy:
+      field: relationship
+
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

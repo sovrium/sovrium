@@ -60,6 +60,7 @@ export function PickerSuggestions({
           failedLabel: pickerWord(words, 'picker.loadFailed'),
           searchingLabel: pickerWord(words, 'picker.searching'),
         })}
+        searching={search.loading ? pickerWord(words, 'picker.searching') : undefined}
       />
       <CandidateFooter
         shown={search.candidates.length}

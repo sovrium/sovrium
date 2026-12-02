@@ -35,7 +35,8 @@ import { findTableByName } from '@/domain/models/app/tables/table-lookup-service
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { buildGuestSession } from '../build-guest-session'
 import { blockedRequestFailure, httpStatusFailure, requestFailure } from './http-failure'
-import { asRecord, resolvedProps, upsertItem, type GateRequirements } from './record/batch'
+import { resolvedProps, upsertItem, type GateRequirements } from './record/batch'
+import { asRecord } from './record/batch-items'
 import { errorMessageOf } from './record/filters'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
@@ -64,7 +65,8 @@ const fetchFeed = (
     Effect.map((sent): { readonly body: string } | ActionOutcome => {
       if (!sent.ok) {
         return blockedRequestFailure(
-          `The feed address is not allowed by the outbound guard (${sent.reason}): ${sent.message}`
+          `The feed address is not allowed by the outbound guard (${sent.reason}): ${sent.message}`,
+          sent.reason
         )
       }
       const body = outboundText(sent.response)

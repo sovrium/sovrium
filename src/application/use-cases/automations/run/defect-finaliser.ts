@@ -21,7 +21,7 @@
  * `finalised` flag, so a completed run is never finalised twice.
  */
 
-import { Cause, Effect, Exit, Ref } from 'effect'
+import { Cause, Effect, Ref } from 'effect'
 import {
   AutomationRunRepository,
   type RunDefect,
@@ -35,8 +35,7 @@ import { describeKeptFailure } from '@/infrastructure/logging/internal-error-rep
 import { logError } from '@/infrastructure/logging/logger'
 import { finaliseRun } from './run-persistence'
 import type { TriggerData } from '../resolve-trigger-data'
-import type { App } from '@/domain/models/app'
-import type { Trigger } from '@/domain/models/app/automations/trigger'
+import type { ExecuteAutomationRunInput } from './types'
 
 /** What the guard needs to close a run the normal path did not. */
 export interface AdmittedRun {
@@ -49,8 +48,11 @@ export interface AdmittedRun {
   /** A person started the run by hand: a fallback row keeps the marker. */
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
-  /** The run as it was started: its trigger decides what the closed run keeps. */
-  readonly source: { readonly app: App; readonly name: string; readonly trigger: Trigger }
+  /** The run as started: its trigger decides what the closed run keeps; what it was handed is masked. */
+  readonly source: Pick<
+    ExecuteAutomationRunInput,
+    'app' | 'name' | 'trigger' | 'writeOnly' | 'handRefsTo'
+  >
   /** Set to `true` by `finaliseAndRelease` once the run's row is finalised. */
   readonly finalised: Ref.Ref<boolean>
 }
@@ -130,14 +132,10 @@ export const finaliseOnAbandon = <A, R>(
   run: AdmittedRun
 ): Effect.Effect<A, never, R | AutomationRunRepository> =>
   program.pipe(
-    Effect.onExit((exit) =>
-      Exit.isSuccess(exit)
-        ? Effect.void
-        : Ref.get(run.finalised).pipe(
-            Effect.flatMap((finalised) =>
-              finalised ? Effect.void : closeAbandonedRun(run, exit.cause)
-            )
-          )
+    Effect.onError((cause) =>
+      Ref.get(run.finalised).pipe(
+        Effect.flatMap((finalised) => (finalised ? Effect.void : closeAbandonedRun(run, cause)))
+      )
     ),
     Effect.withSpan('automations.finalise-on-abandon')
   )

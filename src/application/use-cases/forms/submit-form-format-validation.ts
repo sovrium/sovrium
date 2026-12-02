@@ -25,9 +25,17 @@
  */
 
 import { Data, Effect } from 'effect'
+import {
+  findColumnBoundRefusal,
+  type BoundedColumn,
+} from '@/domain/models/app/tables/column-bounds-validation'
 import { findColumnFormatViolations } from '@/domain/models/app/tables/column-formats-validation'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import { engineMessageForReader, fieldLabelForReader } from './submit-form-messages'
+import {
+  columnSentenceForReader,
+  engineMessageForReader,
+  fieldLabelForReader,
+} from './submit-form-messages'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { FormatConstrainedFieldType } from '@/domain/models/app/tables/column-formats-validation'
@@ -40,6 +48,8 @@ import type { FormatConstrainedFieldType } from '@/domain/models/app/tables/colu
 export class FormFieldFormatError extends Data.TaggedError('FormFieldFormatError')<{
   readonly fieldName: string
   readonly message: string
+  /** The other fields refused with it, in the form's order, each with its own reason. */
+  readonly alsoRefused?: ReadonlyArray<{ readonly name: string; readonly message: string }>
 }> {}
 
 /**
@@ -93,11 +103,26 @@ export const validateFieldFormats = (
   const table = findTableByName(app.tables, form.submitTo.table)
   if (!table) return Effect.void
 
-  const violations = findColumnFormatViolations(boundColumnDeclarations(form, table), body)
-  const first = violations[0]
-  if (!first) return Effect.void
-
   const reader = { app, lang }
+  const columns = boundColumnDeclarations(form, table)
+  const violations = findColumnFormatViolations(columns, body)
+  const first = violations[0]
+  if (!first) {
+    // A number out of its column's range, or a choice it does not offer, named by the rule it broke.
+    const bound = findColumnBoundRefusal(columns as readonly BoundedColumn[], body)
+    if (bound === undefined) return Effect.void
+    return Effect.fail(
+      new FormFieldFormatError({
+        fieldName: bound.field,
+        message: columnSentenceForReader(reader, form, {
+          key: bound.key,
+          column: bound.field,
+          values: bound.values,
+        }),
+      })
+    )
+  }
+
   return Effect.fail(
     new FormFieldFormatError({
       fieldName: first.field,

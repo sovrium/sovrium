@@ -21,6 +21,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
 import { readFieldErrors } from '../runtime/write-refusal'
+import { writeThrough } from '../runtime/write-through'
 import { isStructured, type RecordDrawerField } from './record-drawer-field'
 import { toEntryWireValue, type Values } from './record-drawer-values'
 import type { RelatedSection } from './record-drawer-related'
@@ -94,7 +95,11 @@ function refusalOf(
     : { kind: 'fields', fields: Object.fromEntries(fields) }
 }
 
-/** POST the filled values plus the link back to the opened record. */
+/**
+ * POST the filled values plus the link back to the opened record, through the
+ * page's write entry point: every element reading the related table, this
+ * section included, reads it again on the answer. The form says a refusal.
+ */
 async function createRelatedRecord(
   section: RelatedSection,
   entries: readonly RecordDrawerField[],
@@ -103,14 +108,19 @@ async function createRelatedRecord(
 ): Promise<CreateRefusal> {
   const filled = entries.filter((entry) => (values[entry.name] ?? '').trim() !== '')
   const fields = Object.fromEntries(filled.map((entry) => [entry.name, wireValueOf(entry, values)]))
-  const response = await fetch(`/api/tables/${encodeURIComponent(section.table)}/records`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...fields, [section.field]: linkValue }),
-  })
-  if (response.ok) return NO_REFUSAL
-  const body: unknown = await response.json().catch(() => undefined)
-  return refusalOf(response.status, body, entries)
+  const { ok, answer } = await writeThrough(
+    { table: section.table, kind: 'create', quiet: true },
+    (headers) =>
+      fetch(`/api/tables/${encodeURIComponent(section.table)}/records`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ ...fields, [section.field]: linkValue }),
+      })
+  )
+  if (ok) return NO_REFUSAL
+  return answer.status === undefined
+    ? { kind: 'failed' }
+    : refusalOf(answer.status, answer.body, entries)
 }
 
 /**

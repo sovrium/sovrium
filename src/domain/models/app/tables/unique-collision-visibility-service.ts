@@ -57,20 +57,15 @@ export type UniqueCollisionAnswer = 'conflict' | 'out-of-reach'
 export interface UniqueBearingTable {
   readonly fields: readonly { readonly name: string; readonly unique?: boolean }[]
   readonly unique?: readonly { readonly fields: readonly string[] }[]
-  readonly indexes?: readonly {
-    readonly fields: readonly string[]
-    readonly unique?: boolean
-  }[]
 }
 
 /**
- * Every set of fields the table holds unique: a field's own `unique`, a
- * top-level `unique` entry, and a unique index — one field or several.
+ * Every set of fields the table holds unique: a field's own `unique` and a
+ * top-level `unique` entry — one field or several.
  */
 export const uniqueFieldSetsOf = (table: UniqueBearingTable): readonly (readonly string[])[] => [
   ...table.fields.filter((field) => field.unique === true).map((field) => [field.name]),
   ...(table.unique ?? []).map((entry) => entry.fields),
-  ...(table.indexes ?? []).filter((index) => index.unique === true).map((index) => index.fields),
 ]
 
 /** The table's uniqueness rules, each field set once — a value collides on any of them. */

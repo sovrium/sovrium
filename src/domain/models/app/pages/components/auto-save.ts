@@ -63,11 +63,9 @@ export const SaveIndicatorPositionSchema = Schema.Literals(['inline', 'toast', '
  *
  * @example
  * ```yaml
- * # Airtable-like: auto-save with 500ms debounce
+ * # Airtable-like: saved 500 ms after the last keystroke, status always shown
  * autoSave:
  *   saveMode: auto
- *   autoSaveDebounceMs: 500
- *   showSaveIndicator: true
  *   saveIndicatorPosition: inline
  *
  * # Notion-like: save on blur
@@ -84,27 +82,10 @@ export const AutoSaveConfigSchema = Schema.Struct({
   saveMode: Schema.optional(
     SaveModeSchema.annotate({
       description:
-        "Save trigger strategy: 'auto' (debounced), 'onBlur' (field blur), 'manual' (button). Default: 'manual'.",
+        "Save trigger strategy: 'auto' (saved 500 ms after the last keystroke), 'onBlur' (field blur), 'manual' (button). Default: 'manual'. With 'auto' or 'onBlur' the save status (Saving… / Saved / Error) is always shown.",
     })
   ),
   /** Debounce delay in milliseconds for auto save mode (min: 100, default: 500) */
-  autoSaveDebounceMs: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description: 'Debounce delay for auto-save in milliseconds (default: 500, min: 100)',
-        examples: [300, 500, 1000],
-      }),
-      Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(100))
-    )
-  ),
-  /** Show a save status indicator (default: true when saveMode is auto or onBlur) */
-  showSaveIndicator: Schema.optional(
-    Schema.Boolean.annotate({
-      description:
-        'Display a save status indicator (Saving… / Saved / Error). Default: true when saveMode is auto or onBlur.',
-    })
-  ),
-  /** Where to display the save indicator */
   saveIndicatorPosition: Schema.optional(SaveIndicatorPositionSchema),
 }).annotate({
   identifier: 'AutoSaveConfig',

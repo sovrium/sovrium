@@ -23,9 +23,10 @@ import {
   formLayoutProps,
   readAutoSaveConfig,
 } from './crud-form-island-props'
-import { applyRecordLocks } from './crud-form-record-locks'
+import { applyRecordLocks, withHeldLabels } from './crud-form-record-locks'
 import { readFormSections, renderSectionedFields } from './crud-form-sections'
 import { renderSkeletonField, renderUpdateSkeletonField } from './crud-form-skeleton'
+import { withWriteOnlyControls, writeOnlyNamesOf } from './crud-form-write-only'
 import type { ElementProps } from '../html-element-renderer'
 import type {
   CrudFieldOverride,
@@ -168,10 +169,12 @@ function readLayout(component?: Component): string | undefined {
  */
 function readableFieldDefs(
   fields: readonly ResolvedFieldDef[],
-  unreadable: unknown
+  unreadable: unknown,
+  writeOnly: ReadonlySet<string>
 ): readonly ResolvedFieldDef[] {
   if (!Array.isArray(unreadable) || unreadable.length === 0) return fields
-  const withheld = new Set(unreadable as readonly string[])
+  // A write-only field is unread by everyone, and drawn empty: set-or-replace.
+  const withheld = new Set((unreadable as readonly string[]).filter((n) => !writeOnly.has(n)))
   return fields.filter((field) => !withheld.has(field.name))
 }
 
@@ -186,12 +189,16 @@ export function renderCrudUpdateForm(
   const record = (props._record ?? {}) as Record<string, unknown>
   const isReadOnly = props._readOnly === true
   const table = tables?.find((t) => t.name === action.table)
-  const resolvedFields = updateFieldDefsForReader(
-    readableFieldDefs(
-      buildResolvedFieldDefs(tables, action.table, component, buckets),
-      props._unreadableFields
+  const resolvedFields = withWriteOnlyControls(
+    updateFieldDefsForReader(
+      readableFieldDefs(
+        buildResolvedFieldDefs(tables, action.table, component, buckets),
+        props._unreadableFields,
+        writeOnlyNamesOf(table)
+      ),
+      { table, component, readOnly: isReadOnly }
     ),
-    { table, component, readOnly: isReadOnly }
+    { table, record, context }
   )
   // The form is named after ONE record's table, as its people read it.
   const formName = `Edit ${tableLabel(table ?? { name: action.table }, (text) => localize(text, context))}`
@@ -204,9 +211,10 @@ export function renderCrudUpdateForm(
   // every skeleton field as `disabled: true` (rendering the inputs disabled
   // but still visible) and suppress the Save button so the form can't even
   // attempt a submit.
-  const fields = isReadOnly
+  const locked = isReadOnly
     ? rawFields.map((f) => ({ ...f, disabled: true }))
     : applyRecordLocks(rawFields, record)
+  const fields = withHeldLabels(locked, props._heldLabels)
   const recordId = String(record['id'] ?? '')
   const layout = readLayout(component)
   const sections = readFormSections(component, (text) => localize(text, context))

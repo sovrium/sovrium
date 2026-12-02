@@ -78,7 +78,7 @@ export const errorResponseSchema = Schema.Struct({
     'INTERNAL_ERROR',
     'SERVICE_UNAVAILABLE',
     'STORAGE_ERROR',
-    // `buckets.ts` `transformFailureResponse` emits this literal on the 500
+    // `download-response.ts` `transformFailureResponse` emits this literal on the 500
     // image-transform-failure path. Folding it into the generic STORAGE_ERROR
     // would lose a distinguishable failure ("the encoder ran and failed") — the
     // only signal that separates it from an unreachable object store.
@@ -135,6 +135,63 @@ export const errorResponseSchema = Schema.Struct({
     // to the RECORD (the balance the condition reads), never a retry or a
     // different body, and `message` carries the author's `disabledReason`.
     'ACTION_DISABLED',
+    // 400 on a record write a table's `block` data-protection rule refused: a
+    // covered field holds a card number, an IBAN or a national id. Not
+    // VALIDATION_ERROR: the repair is to remove the value, never to reformat it.
+    'DATA_PROTECTION_BLOCKED',
+    // 409 on a write an automation sent to the app's own address from a run
+    // already at the record-event depth limit, refused before anything was
+    // written. Not CONFLICT: retrying never helps, the repair is a condition
+    // in the automations that stops the loop, and `message` names the limit.
+    'RECORD_EVENT_DEPTH_LIMIT',
+    // 429 on a turn a signed-in member starts with an agent whose allowance
+    // per member she has spent for the period. Not RATE_LIMITED: a slower pace
+    // frees nothing, the allowance comes back only at `resetsAt`.
+    'MEMBER_AI_LIMIT',
+    // 429 on a model call of an agent whose daily token budget cannot hold
+    // it, with `Retry-After` set to the next midnight UTC. Not RATE_LIMITED: a
+    // slower pace frees nothing, the budget comes back only with the next day.
+    'AGENT_DAILY_BUDGET',
+    // 503 on a table whose rows live in an outside database that cannot be
+    // reached, refuses the sign-in, fails TLS or runs past its time, with
+    // `Retry-After`. Not SERVICE_UNAVAILABLE: the app answers, only that one
+    // table's source does not, and the repair is the operator's database.
+    'SOURCE_UNAVAILABLE',
+    // 409 on a write to a table whose rows live in an outside database, refused
+    // by one of that database's own constraints. Not CONFLICT: the rule that
+    // refused it is the outside database's, which the app does not hold.
+    'SOURCE_REFUSED_WRITE',
+    // The sign-in and account codes. Each is answered on an /api/auth/* route
+    // with its own repair, which a bare BAD_REQUEST would hide:
+    //
+    //   PASSWORD_BREACHED — 400; the new password appears in the operator's
+    //     breach list: choose another one.
+    //   PASSWORD_CHECK_UNAVAILABLE — 400; the breach list could not be read:
+    //     the same password may be tried again in a moment.
+    //   ALREADY_SIGNED_IN — 400; a guest sign-in sent with a session open:
+    //     sign out first.
+    //   ROLE_RESERVED_FOR_GUESTS — 400; a road other than guest sign-in naming
+    //     the guest role: pick another role.
+    //   CANNOT_IMPERSONATE_GUEST — 400; an administrator acting as a guest
+    //     account: there is nothing to act as.
+    //   PHONE_NUMBER_INVALID / PHONE_NUMBER_NOT_ALLOWED — 400; a number not in
+    //     international form, or outside the calling codes the operator allows.
+    //   PHONE_CODE_INVALID — 400; a texted code refused, whatever the reason.
+    //   TOO_MANY_CODES — 429; too many codes asked for one number: wait.
+    //   PHONE_NUMBER_UNAVAILABLE — 409; the number is confirmed on another
+    //     account.
+    //   SMS_UNAVAILABLE — 503; the operator's SMS gateway did not take the code.
+    'PASSWORD_BREACHED',
+    'PASSWORD_CHECK_UNAVAILABLE',
+    'ALREADY_SIGNED_IN',
+    'ROLE_RESERVED_FOR_GUESTS',
+    'CANNOT_IMPERSONATE_GUEST',
+    'PHONE_NUMBER_INVALID',
+    'PHONE_NUMBER_NOT_ALLOWED',
+    'PHONE_CODE_INVALID',
+    'TOO_MANY_CODES',
+    'PHONE_NUMBER_UNAVAILABLE',
+    'SMS_UNAVAILABLE',
   ]).annotate({ description: 'Machine-readable error code' }),
   details: optionalField(
     Schema.Array(Schema.String).annotate({ description: 'Optional error details' })
@@ -153,6 +210,12 @@ export const errorResponseSchema = Schema.Struct({
   errors: optionalField(
     Schema.Array(fieldErrorSchema).annotate({
       description: 'The same attribution in the accumulating field-error shape',
+    })
+  ),
+  resetsAt: optionalField(
+    Schema.String.annotate({
+      description:
+        'With MEMBER_AI_LIMIT, when the member allowance starts again (ISO 8601, UTC): the next midnight for a daily allowance, the first day of the next month for a monthly one',
     })
   ),
   requestId: optionalField(
@@ -200,6 +263,22 @@ export const ApiErrorCode = {
   GATEWAY_TIMEOUT: 'GATEWAY_TIMEOUT',
   IDEMPOTENCY_MISMATCH: 'IDEMPOTENCY_MISMATCH',
   ACTION_DISABLED: 'ACTION_DISABLED',
+  RECORD_EVENT_DEPTH_LIMIT: 'RECORD_EVENT_DEPTH_LIMIT',
+  MEMBER_AI_LIMIT: 'MEMBER_AI_LIMIT',
+  AGENT_DAILY_BUDGET: 'AGENT_DAILY_BUDGET',
+  SOURCE_UNAVAILABLE: 'SOURCE_UNAVAILABLE',
+  SOURCE_REFUSED_WRITE: 'SOURCE_REFUSED_WRITE',
+  PASSWORD_BREACHED: 'PASSWORD_BREACHED',
+  PASSWORD_CHECK_UNAVAILABLE: 'PASSWORD_CHECK_UNAVAILABLE',
+  ALREADY_SIGNED_IN: 'ALREADY_SIGNED_IN',
+  ROLE_RESERVED_FOR_GUESTS: 'ROLE_RESERVED_FOR_GUESTS',
+  CANNOT_IMPERSONATE_GUEST: 'CANNOT_IMPERSONATE_GUEST',
+  PHONE_NUMBER_INVALID: 'PHONE_NUMBER_INVALID',
+  PHONE_NUMBER_NOT_ALLOWED: 'PHONE_NUMBER_NOT_ALLOWED',
+  PHONE_CODE_INVALID: 'PHONE_CODE_INVALID',
+  TOO_MANY_CODES: 'TOO_MANY_CODES',
+  PHONE_NUMBER_UNAVAILABLE: 'PHONE_NUMBER_UNAVAILABLE',
+  SMS_UNAVAILABLE: 'SMS_UNAVAILABLE',
 } as const
 
 export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode]

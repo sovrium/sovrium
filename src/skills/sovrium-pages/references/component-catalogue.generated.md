@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every component type a page can place (113), by category, with what it is for. Reach for the type whose purpose matches the job before composing one out of smaller parts; the article named under each category lists its options.
+Every component type a page can place (115), by category, with what it is for. Reach for the type whose purpose matches the job before composing one out of smaller parts; the article named under each category lists its options.
 
 ## Contents
 
@@ -84,6 +84,7 @@ Read: `sovrium docs data-components`
 | `map` | Records placed as pins at their location, with a list twin a keyboard can use. |
 | `matrix` | Two sets of things crossed, each intersection a glyph rather than a word: rows and columns are nodes of the graph `dataSource` names, and a cell is the edge between them. |
 | `questionnaire` | A questionnaire: one question per screen, answered by choosing, with a count of how many remain. |
+| `spreadsheet` | A spreadsheet over one record: several sheets of free cells holding values or formulas, edited in place with a formula bar. |
 | `table` | A Data Table: the records of a table as a grid (sorting, filtering, grouping, selection, paging), or the rows you write in the config. |
 | `tree` | The records of one table nested under their parents, opened branch by branch. |
 
@@ -151,6 +152,7 @@ Read: `sovrium docs components-presentation/navigation-components`
 
 | Type | What it is for |
 | --- | --- |
+| `backlinks` | The pages that link to this one, each a link the reader may follow. |
 | `breadcrumb` | A Breadcrumb: where the reader is, as a path they can climb back up. |
 | `command` | A Command palette: search everything from anywhere, opened with a keyboard shortcut. |
 | `context-menu` | A Context Menu of actions on the thing under the pointer, opened on right click. |

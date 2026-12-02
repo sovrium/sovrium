@@ -23,7 +23,7 @@ import { subscribe } from './event-bus'
  * A re-read after a WRITE must not join a request either: one still in flight
  * when the write lands was answered from the rows before it, and joining it
  * hands the re-read that old answer — the uploaded file missing from the grid
- * that was told to show it. So a sibling's `sovrium:refetch` (fired after its
+ * that was told to show it. So a `sovrium:refetch` (fired after its
  * write succeeded) forgets every read in flight, and so does a grid's own
  * refresh ({@link forgetReadsInFlight}). Each caller receives its own `Response`,
  * rebuilt from the one body, so each can read it once as a `fetch` response

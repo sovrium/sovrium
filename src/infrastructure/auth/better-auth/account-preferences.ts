@@ -20,6 +20,7 @@
 
 import { parseSovriumAdmin } from '@/domain/models/process-env/admin'
 import { ADMIN_PRESET_LANGUAGES } from '@/infrastructure/assets/embedded-admin-preset.generated'
+import { PROFILE_WRITING_ROUTES } from './account-opening-routes'
 import {
   acceptedPreferenceLanguages,
   applyLanguagePreferenceGuard,
@@ -48,7 +49,29 @@ type AuthMiddlewareCtx = Parameters<typeof createAuthMiddleware>[0] extends (
 export const ACCOUNT_PREFERENCE_FIELDS = {
   language: { type: 'string', required: false, input: true },
   ...NOTIFICATION_PREFERENCE_ADDITIONAL_FIELDS,
+  // The values an administrator sets (`auth.attributes`). `input: false`: no
+  // client door writes them, and `applyAccountAttributesGuard` drops the key
+  // from every self-service body before Better Auth would refuse it.
+  attributes: { type: 'json', required: false, input: false },
 } as const
+
+/**
+ * Drop `attributes` from every door that writes an account's own fields — the
+ * sign-up, the self-service update and the administrator's create and update
+ * — so a person can never set a value that grants her rows (mass assignment),
+ * and an administrator writes them only through `set-user-attributes`, which
+ * validates and audits them. Dropped rather than refused: the rest of the
+ * request is answered as if the key had not been sent.
+ */
+const applyAccountAttributesGuard = (ctx: AuthMiddlewareCtx): void => {
+  const location = PROFILE_WRITING_ROUTES.get(ctx.path)
+  if (location === undefined) return
+  const body = ctx.body as Record<string, unknown> | undefined
+  const holder = location === 'data' ? body?.['data'] : body
+  if (typeof holder === 'object' && holder !== null && 'attributes' in holder) {
+    delete (holder as Record<string, unknown>)['attributes']
+  }
+}
 
 /**
  * Run every preference guard for one request. The language guard refuses a
@@ -61,6 +84,7 @@ export async function applyAccountPreferenceGuards(
   app: AdminRoleResolvable
 ): Promise<void> {
   applyLanguagePreferenceGuard(ctx, languages)
+  applyAccountAttributesGuard(ctx)
   await applyNotificationPreferenceGuard(ctx, app)
 }
 

@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=posts-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=Status&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20post&newSheet=posts-record&searchLabel=&searchPlaceholder=Search%20posts&table=posts&toolbarLabel=Post%20controls
+name: posts-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Post controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search posts
+    props:
+      aria-label: Search posts
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: posts-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: posts
+      field: status
+    publishes:
+      bindTo: posts-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: posts-filter
+    fieldsFrom:
+      table: posts
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: posts-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/posts/export?format=csv
+          filename: posts.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: posts-filter
+          state: failed
+        action:
+          action: openImport
+          table: posts
+      - type: button
+        label: New post
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: posts-filter
+          state: failed
+        action:
+          action: openSheet
+          component: posts-record

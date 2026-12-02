@@ -9,9 +9,12 @@ import { Schema } from 'effect'
 import { RetryConfigSchema } from '../retry'
 
 /**
- * Base fields shared by all action types (at top level, NOT in props)
+ * Base fields every step carries (at top level, NOT in props), including a
+ * step that runs in memory and cannot fail transiently: a `date`, `data`,
+ * `crypto` or `flow` operator, `filter/continue`, `path/branch` and
+ * `automation/return`. Such a step spreads these fields alone.
  */
-export const ActionBaseFields = {
+export const InMemoryActionBaseFields = {
   /** Unique step name within the automation (used for template variable references) */
   name: Schema.String.pipe(
     Schema.annotate({
@@ -28,9 +31,6 @@ export const ActionBaseFields = {
     )
   ),
 
-  /** Per-action retry config (overrides automation-level retry) */
-  retry: Schema.optional(RetryConfigSchema),
-
   /** Continue execution even if this action fails */
   continueOnError: Schema.optional(
     Schema.Boolean.pipe(
@@ -40,6 +40,19 @@ export const ActionBaseFields = {
       })
     )
   ),
+}
+
+/**
+ * Base fields of every step that reaches the network, the database, a
+ * connection, a browser, a shell, an AI provider or a file: the in-memory
+ * fields plus `retry` and `timeout`, which only mean something for a step that
+ * can fail transiently or wait on another system.
+ */
+export const ActionBaseFields = {
+  ...InMemoryActionBaseFields,
+
+  /** Per-action retry config (overrides automation-level retry) */
+  retry: Schema.optional(RetryConfigSchema),
 
   /**
    * Per-action timeout (ms). When the action's execution exceeds this
@@ -47,7 +60,7 @@ export const ActionBaseFields = {
    * with an `error` describing the timeout. Distinct from any action-type
    * specific `props.timeout` (e.g. `code.props.timeout` for the sandbox
    * race) — this top-level field is enforced uniformly by the run loop
-   * for ALL action types (delay, http, code, …).
+   * for every step that takes it (delay, http, code, …).
    *
    * Range: 1_000 – 900_000 ms. A single step is capped at 15 minutes; the
    * whole run (`automation.timeout`) may go to one hour.

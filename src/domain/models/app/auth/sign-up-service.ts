@@ -56,13 +56,18 @@ export const hasFederatedProvider = (
 /**
  * Whether a password account must confirm its address before it signs in: the
  * `emailAndPassword` strategy's own `requireEmailVerification` wins when
- * written; otherwise on beside a federated provider, off without one. Without
- * a password strategy there is no password account to hold, so it is off.
+ * written; otherwise on beside a federated provider or an `allowedEmailDomains`
+ * list (an address counts as inside the list only once its owner proved it),
+ * off otherwise. Without a password strategy there is no password account to
+ * hold, so it is off.
  */
 export const resolveRequireEmailVerification = (
-  authConfig: Pick<Auth, 'strategies' | 'sso'> | undefined
+  authConfig: Pick<Auth, 'strategies' | 'sso' | 'allowedEmailDomains'> | undefined
 ): boolean => {
   const strategy = authConfig?.strategies?.find((entry) => entry.type === 'emailAndPassword')
   if (strategy?.type !== 'emailAndPassword') return false
-  return strategy.requireEmailVerification ?? hasFederatedProvider(authConfig)
+  return (
+    strategy.requireEmailVerification ??
+    (hasFederatedProvider(authConfig) || authConfig?.allowedEmailDomains !== undefined)
+  )
 }

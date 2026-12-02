@@ -46,15 +46,13 @@ function searchInputGroup(input: ReactElement): ReactElement {
 /**
  * Configuration for {@link renderSearchInput}.
  *
- * `debounceMs` and `minQueryLength` are top-level schema fields (siblings of
- * `props`) on the `search-input` component, NOT inside `props`. The dispatcher
- * extracts them via `component.debounceMs` / `component.minQueryLength` and
- * passes them here — the same lookup contract as {@link RenderPageSearchConfig}
+ * `minQueryLength` is a top-level schema field (a sibling of `props`) on the
+ * `search-input` component, NOT inside `props`. The dispatcher extracts it via
+ * `component.minQueryLength` and passes it here — the same lookup contract as {@link RenderPageSearchConfig}
  * and the other top-level-fielded components (textarea, time-picker, …).
  */
 export interface RenderSearchInputConfig {
   readonly props: ElementProps
-  readonly debounceMs?: number
   readonly minQueryLength?: number
   /** The placeholder when the author declares none, in the page language. */
   readonly defaultPlaceholder?: string
@@ -96,17 +94,16 @@ function publisherAttributes(publishes: unknown): Record<string, string | undefi
  * author's className is merged onto the root through `resolveClasses`, so it
  * beats the recipe on any same-property conflict.
  *
- * `debounceMs` / `minQueryLength` are stamped onto the INNER `<input>` as
- * `data-search-debounce` / `data-search-min-length`, beside the channel it
- * publishes on — the subscriber reads all of them off the input it hears. Each attribute is emitted ONLY when the author declared the
- * field: an absent attribute means "0", and the reading subscriber owns that
- * default. Stamping a phantom fallback here would make the markup claim a
- * behaviour the config never asked for.
+ * `minQueryLength` is stamped onto the INNER `<input>` as
+ * `data-search-min-length`, beside the channel it publishes on — the subscriber
+ * reads both off the input it hears. The attribute is emitted ONLY when the
+ * author declared the field: an absent attribute means "0", and the reading
+ * subscriber owns that default. The pause before a typed term is sent is the
+ * engine's, not the box's, so no attribute carries it.
  */
 export function renderSearchInput(config: RenderSearchInputConfig): ReactElement {
   const {
     props,
-    debounceMs,
     minQueryLength,
     defaultPlaceholder = 'Search...',
     defaultLabel = 'Search',
@@ -132,7 +129,6 @@ export function renderSearchInput(config: RenderSearchInputConfig): ReactElement
           data-slot="input-group-control"
           className={computeInputGroupFieldClasses()}
           {...publisherAttributes(config.publishes)}
-          data-search-debounce={debounceMs === undefined ? undefined : String(debounceMs)}
           data-search-min-length={minQueryLength === undefined ? undefined : String(minQueryLength)}
         />
       )}

@@ -1,0 +1,45 @@
+# Where a beta tester asks for a sign-in link: she types the address her
+# invite went to, and a link that signs her in arrives there. On its own page
+# so the team's password form and this one never share a screen.
+name: sign-in-link
+path: /sign-in/link
+meta:
+  title: Get a sign-in link · Lumen Labs
+  description: Sign in to Lumen Labs with a link sent to your email.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Get a sign-in link
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Type the address your invite went to.
+          - type: form
+            props:
+              id: sign-in-link-form
+            action:
+              type: auth
+              method: login
+              strategy: magicLink
+              onSuccess:
+                type: successPage
+                title: Check your inbox
+                message: If $form.email has an account, a sign-in link is on its way. It works for 30 minutes.
+          - type: link
+            props:
+              href: /sign-in
+              className: w-fit text-sm text-muted-foreground underline underline-offset-4
+            content: Sign in with a password instead

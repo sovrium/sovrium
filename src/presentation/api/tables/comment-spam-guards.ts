@@ -38,9 +38,8 @@ import type { Context } from 'hono'
  */
 
 /**
- * PG-02 locked defaults for the per-table comment spam-protection knobs.
- * Applied at the gate boundary when the schema omits a value but the
- * surrounding feature requires a floor (e.g. `guestComments: true`).
+ * The limit every guest comment thread carries: at most five comments per
+ * address per minute. The engine's figure, not the config's.
  */
 const DEFAULT_RATE_LIMIT_PER_IP = 5
 const DEFAULT_RATE_WINDOW_SECONDS = 60
@@ -55,7 +54,6 @@ const DEFAULT_RATE_LIMIT_PER_FORM = 1000 // permissive global ceiling — [inter
 interface CommentsGateConfig {
   readonly guestComments?: boolean
   readonly spamProtection?: {
-    readonly rateLimitPerIp?: number
     readonly maxLinksBeforeModeration?: number
     readonly blockedWords?: ReadonlyArray<string>
   }
@@ -66,24 +64,20 @@ function readCommentsConfig(table: NonNullable<App['tables']>[number]): Comments
 }
 
 /**
- * Resolve the rate-limit policy. Sovrium guarantees a rate-limit floor
- * whenever `guestComments: true` is set on the table — even when no
- * `spamProtection.rateLimitPerIp` is configured — so a misconfigured
- * blog cannot accidentally open the front door to a comment flood.
+ * Resolve the rate-limit policy: a table that takes guest comments always
+ * carries the per-address limit, so a blog cannot open its front door to a
+ * comment flood.
  *
- * Returns `undefined` when guest comments are off AND no explicit
- * `rateLimitPerIp` knob is set (authenticated-only comment threads
- * inherit the session-scoped rate-limiting Sovrium already applies at
- * the auth layer; we don't double-limit them here).
+ * Returns `undefined` when guest comments are off: authenticated-only comment
+ * threads inherit the session-scoped rate-limiting Sovrium already applies at
+ * the auth layer, and are not limited twice here.
  */
 export function resolveRateLimitPolicy(
   table: NonNullable<App['tables']>[number]
 ): RateLimitPolicy | undefined {
-  const cfg = readCommentsConfig(table)
-  const explicit = cfg.spamProtection?.rateLimitPerIp
-  if (!cfg.guestComments && explicit === undefined) return undefined
+  if (readCommentsConfig(table).guestComments !== true) return undefined
   return {
-    perIp: explicit ?? DEFAULT_RATE_LIMIT_PER_IP,
+    perIp: DEFAULT_RATE_LIMIT_PER_IP,
     perForm: DEFAULT_RATE_LIMIT_PER_FORM,
     windowSeconds: DEFAULT_RATE_WINDOW_SECONDS,
   }

@@ -32,15 +32,15 @@ type NotFoundRenderFacts = Pick<
 
 /**
  * Builds the built-in analytics tracking script HTML tag for injection into error pages.
- * The SAME tracker a page inlines, so the fallback not-found page reads the
- * operator's privacy-signal settings and escapes the app name exactly as a page
+ * The SAME tracker a page inlines, so the fallback not-found page honours the
+ * browser's privacy signals and escapes the app name exactly as a page
  * does — a second copy of the script here once drifted on both counts.
  */
 function buildAnalyticsScriptTag(app: App): string | undefined {
   if (app.analytics === undefined || app.analytics === false) return undefined
   const script = buildAnalyticsBeaconScript(
     app.name || 'app',
-    extractBeaconSettings(app.analytics, app.consent, app.languages)
+    extractBeaconSettings(app.consent, app.languages)
   )
   return `<script>${script}</script>`
 }

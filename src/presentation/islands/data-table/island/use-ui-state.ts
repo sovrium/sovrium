@@ -6,6 +6,8 @@
  */
 
 import { useCallback, useState } from 'react'
+import { keptGrouping } from './kept-arrangement'
+import type { ViewState } from '@/domain/models/api/tables/view-state'
 import type { DataTableColumn } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 import type { GridRowHeight } from '@/presentation/design/table-body-default-classes'
 
@@ -22,6 +24,18 @@ export type SessionGrouping = { readonly field?: string } | undefined
  * `{ id }` through that view.
  */
 export type SessionView = { readonly id?: string } | undefined
+
+/**
+ * The layout of the default view the grid opened on, when it opened on one: the
+ * columns it shows and their order, and the field it groups by. It is part of
+ * the author's arrangement, so the reader's kept arrangement is measured
+ * against it rather than against the grid's columns alone.
+ */
+export interface OpeningLayout {
+  readonly visibility?: Readonly<Record<string, boolean>>
+  readonly order?: readonly string[]
+  readonly group?: string
+}
 
 /**
  * The visibility a grid opens with: every field column declared
@@ -41,25 +55,30 @@ export const startingVisibility = (
 /**
  * Local UI state for the data-table island: column visibility and order, which
  * groups the reader has collapsed or opened, and the grouping and row height the
- * reader picked from the bottom bar. It lasts for the reader's visit and is
- * stored nowhere — not in the address, not per user: a lasting grouping is a
- * table view's `groupBy`, a lasting row height the grid's `rowHeight`.
+ * reader picked from the bottom bar. A signed-in reader starts from the
+ * arrangement she keeps (`kept`, stamped by the server); the grid stores it again
+ * as she changes it (`use-kept-view-state.ts`). A visitor's lasts for the visit.
  *
  * Kept separate from `useDataTableState` (which is concerned with TanStack
  * Table's controlled state — sorting/pagination/density) so the orchestrator's
  * hook count and complexity stay below the size limits.
  */
-export function useDataTableUiState(columns: readonly DataTableColumn[] | undefined) {
-  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() =>
-    startingVisibility(columns)
-  )
-  const [columnOrder, setColumnOrder] = useState<string[]>([])
+export function useDataTableUiState(
+  columns: readonly DataTableColumn[] | undefined,
+  kept: ViewState | undefined
+) {
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() => ({
+    ...startingVisibility(columns),
+    ...kept?.columnVisibility,
+  }))
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => [...(kept?.columnOrder ?? [])])
   // Groups whose open/closed state the reader has flipped, keyed by group path.
   // Stored as a readonly array — toggling rewrites the array verbatim.
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlyArray<string>>([])
-  const [grouping, setGrouping] = useState<SessionGrouping>(undefined)
-  const [rowHeight, setRowHeight] = useState<GridRowHeight | undefined>(undefined)
+  const [grouping, setGrouping] = useState<SessionGrouping>(() => keptGrouping(kept))
+  const [rowHeight, setRowHeight] = useState<GridRowHeight | undefined>(kept?.rowHeight)
   const [view, setView] = useState<SessionView>(undefined)
+  const [opening, setOpening] = useState<OpeningLayout | undefined>(undefined)
 
   /** Collapse / expand a single group by its key. */
   const toggleGroupCollapsed = useCallback((groupValue: string) => {
@@ -81,5 +100,8 @@ export function useDataTableUiState(columns: readonly DataTableColumn[] | undefi
     setRowHeight,
     view,
     setView,
+    kept,
+    opening,
+    setOpening,
   }
 }

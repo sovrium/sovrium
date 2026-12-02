@@ -5,9 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { FORM_WORD_KEYS, formWordLanguageOf, formWordTagOf, shipsFormWords } from './form-words'
 import {
   ENGINE_KEY_PREFIX,
   LEGACY_BARE_ENGINE_KEYS,
+  RENAMED_ENGINE_KEYS,
   RETIRED_ENGINE_KEYS,
 } from './interpreter-ui-strings'
 import type { Languages } from './language'
@@ -39,10 +41,18 @@ export const ENGINE_KEY_UNPREFIXED_TOKEN = 'engine-key-unprefixed'
 /** The greppable token of the notice for an override of a retired engine key. */
 export const ENGINE_KEY_RETIRED_TOKEN = 'engine-key-retired'
 
+/** The greppable token of the notice for an override written under a key's former name. */
+export const ENGINE_KEY_RENAMED_TOKEN = 'engine-key-renamed'
+
+/** The greppable token of the notice for a form served in a language the engine does not ship. */
+export const FORM_WORDS_FALLBACK_TOKEN = 'form-words-fallback'
+
 /** The tokens of the engine-key notices, which the server also prints once at startup. */
 export const ENGINE_KEY_NOTICE_TOKENS: readonly string[] = [
   ENGINE_KEY_UNPREFIXED_TOKEN,
   ENGINE_KEY_RETIRED_TOKEN,
+  ENGINE_KEY_RENAMED_TOKEN,
+  FORM_WORDS_FALLBACK_TOKEN,
 ]
 
 const LEGACY_BARE_KEYS: ReadonlySet<string> = new Set(LEGACY_BARE_ENGINE_KEYS)
@@ -110,14 +120,99 @@ export const collectRetiredEngineKeyNotices = (
   ]
 }
 
+/** Each former prefixed name, with the key that replaced it. */
+const RENAMED_PREFIXED_KEYS: ReadonlyMap<string, { readonly to: string; readonly until: string }> =
+  new Map(
+    Object.entries(RENAMED_ENGINE_KEYS).map(([to, renamed]) => [
+      `${ENGINE_KEY_PREFIX}${renamed.from}`,
+      { to: `${ENGINE_KEY_PREFIX}${to}`, until: renamed.until },
+    ])
+  )
+
 /**
- * Every engine-key notice for a config: bare legacy spellings, then
- * overrides of retired keys.
+ * The `engine-key-renamed` notice for a config, naming every override written
+ * under a key's former name, the name that replaced it, and the release that
+ * stops reading the former one — or no notice at all. The override still
+ * rewords the engine's text while the new name is absent.
  *
  * @param languages - The config's `languages` block
- * @returns Zero, one or two notices
+ * @returns Zero or one notice
  */
-export const collectEngineKeyNotices = (languages: Languages | undefined): readonly string[] => [
+export const collectRenamedEngineKeyNotices = (
+  languages: Languages | undefined
+): readonly string[] => {
+  const occurrences = Object.entries(languages?.translations ?? {}).flatMap(([code, dictionary]) =>
+    Object.keys(dictionary).flatMap((key) => {
+      const renamed = RENAMED_PREFIXED_KEYS.get(key)
+      return renamed === undefined
+        ? []
+        : [
+            `${languagePath(code)}['${key}'] was renamed '${renamed.to}'; the old name is still read, and stops being read in ${renamed.until}`,
+          ]
+    })
+  )
+  if (occurrences.length === 0) return []
+  return [`${ENGINE_KEY_RENAMED_TOKEN}: ${occurrences.join(', ')}. Rename the key.`]
+}
+
+/** The language a form's words fall back to: the fallback, else the default, else English. */
+const formWordsFallbackOf = (languages: Languages, code: string): string =>
+  [languages.fallback, languages.default].find(
+    (candidate): candidate is string =>
+      candidate !== undefined &&
+      candidate !== code &&
+      shipsFormWords(formWordTagOf(candidate, languages))
+  ) ?? 'en'
+
+/** A declared language's label, or English's own name for English. */
+const labelOf = (languages: Languages, code: string): string =>
+  languages.supported.find((entry) => entry.code === code)?.label ??
+  (code === 'en' ? 'English' : code)
+
+/**
+ * The `form-words-fallback` notices of an app with a form: one per declared
+ * language the engine does not ship a form's words in, naming the language the
+ * words fall back to and how many of them the app has not written there.
+ *
+ * @param languages - The config's `languages` block
+ * @param hasForm - Whether the app declares a form
+ * @returns One notice per such language, or none
+ */
+export const collectFormWordsFallbackNotices = (
+  languages: Languages | undefined,
+  hasForm: boolean
+): readonly string[] => {
+  if (languages === undefined || !hasForm) return []
+  return languages.supported.flatMap(({ code, label }) => {
+    // A language is read by its declared locale: `zh` declared `zh-TW` ships no words.
+    if (shipsFormWords(formWordTagOf(code, languages))) return []
+    const written = languages.translations?.[code] ?? {}
+    const count = FORM_WORD_KEYS.filter(
+      (key) => written[`${ENGINE_KEY_PREFIX}${key}`] === undefined
+    ).length
+    if (count === 0) return []
+    const fallback = formWordsFallbackOf(languages, code)
+    return [
+      `${FORM_WORDS_FALLBACK_TOKEN}: forms served in ${label} (${code}) show ${count} built-in words in ${labelOf(languages, fallback)} (${formWordLanguageOf(fallback) ?? fallback}); add ${ENGINE_KEY_PREFIX}<key> entries under ${languagePath(code)} to word them`,
+    ]
+  })
+}
+
+/**
+ * Every engine-key notice for a config: bare legacy spellings, overrides of
+ * retired keys, overrides under a former name, then the languages a form's
+ * words fall back from.
+ *
+ * @param languages - The config's `languages` block
+ * @param forms - The config's forms, if any
+ * @returns The notices, in that order
+ */
+export const collectEngineKeyNotices = (
+  languages: Languages | undefined,
+  forms?: readonly unknown[]
+): readonly string[] => [
   ...collectUnprefixedEngineKeyNotices(languages),
   ...collectRetiredEngineKeyNotices(languages),
+  ...collectRenamedEngineKeyNotices(languages),
+  ...collectFormWordsFallbackNotices(languages, (forms ?? []).length > 0),
 ]

@@ -32,6 +32,7 @@
  */
 
 import { Schema } from 'effect'
+import { DecisionAcceptsSchema } from './accepts'
 import { collectDecisionRegisterViolations } from './decisions-validation'
 
 /**
@@ -104,8 +105,8 @@ export const DecisionSchema = Schema.Struct({
   id: Schema.String.pipe(
     Schema.annotate({
       description:
-        'Register identifier, unique within app.decisions. Free-form: ADR-007, DEC-083, RFC-12 are all accepted',
-      examples: ['ADR-007', 'DEC-083'],
+        'Register identifier, unique within app.decisions. Free-form: D-7, RFC-12, 0007-postgres are all accepted',
+      examples: ['D-7', 'RFC-12'],
     }),
     Schema.check(Schema.isMinLength(1))
   ),
@@ -186,7 +187,7 @@ export const DecisionSchema = Schema.Struct({
       Schema.annotate({
         description:
           'Id of the decision this one replaces. The replaced record must declare supersededBy pointing back',
-        examples: ['ADR-002'],
+        examples: ['D-2'],
       }),
       Schema.check(Schema.isMinLength(1))
     )
@@ -197,11 +198,13 @@ export const DecisionSchema = Schema.Struct({
       Schema.annotate({
         description:
           'Id of the decision that replaced this one. Requires status: superseded, and the replacing record must declare supersedes pointing back',
-        examples: ['ADR-007'],
+        examples: ['D-7'],
       }),
       Schema.check(Schema.isMinLength(1))
     )
   ),
+  /** The permission findings this decision accepts, applied while it is accepted */
+  accepts: Schema.optional(DecisionAcceptsSchema),
 }).annotate({
   identifier: 'Decision',
   title: 'Decision',

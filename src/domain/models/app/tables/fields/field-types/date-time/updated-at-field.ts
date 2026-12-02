@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { BaseFieldSchema } from '../base-field'
+import { MomentDisplayFields } from './moment-display-fields'
 
 /**
  * Updated At Field
@@ -22,7 +23,6 @@ import { BaseFieldSchema } from '../base-field'
  *   id: 1,
  *   name: 'updated_at',
  *   type: 'updated-at',
- *   indexed: true
  * }
  * ```
  */
@@ -33,6 +33,7 @@ export const UpdatedAtFieldSchema = BaseFieldSchema.pipe(
         description: "Constant value 'updated-at' for type discrimination in discriminated unions",
       })
     ),
+    ...MomentDisplayFields,
   }),
   Schema.annotate({
     title: 'Updated At Field',
@@ -43,7 +44,6 @@ export const UpdatedAtFieldSchema = BaseFieldSchema.pipe(
         id: 1,
         name: 'updated_at',
         type: 'updated-at',
-        indexed: true,
       },
     ],
   })

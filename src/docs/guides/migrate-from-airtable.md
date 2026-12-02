@@ -2,7 +2,7 @@
 
 > Move an Airtable base to a self-hosted Sovrium app with `sovrium import`: fetch the base read-only, preview the conversion, read the report, then write and seed the tables, links, formulas, files and collaborators.
 
-You have an Airtable base and want to own it: self-hosted, config-as-code, no per-seat pricing. `sovrium import` reads the base once, read-only, and turns it into Sovrium tables and seed files. You can repeat the conversion as often as you like before you switch over.
+`sovrium import` reads an Airtable base once, read-only, and turns it into Sovrium tables and seed files. Repeat the conversion as often as you like before you switch over.
 
 ## Before you start
 
@@ -16,9 +16,9 @@ auth:
     - type: emailAndPassword
 ```
 
-The `auth` block matters for collaborator fields: with it, each collaborator becomes an account the person can claim later; without it, collaborators are kept as email addresses.
+With an `auth` block, each collaborator becomes an account the person can claim. Without one, collaborators stay email addresses.
 
-Then create a personal access token in Airtable's Builder Hub, with the `data.records:read` and `schema.bases:read` scopes and access to the base (add `workspacesAndBases:read` if the base has a form view). Copy the base id, the part of the base's link that starts with `app`.
+In Airtable's Builder Hub, create a personal access token with the `data.records:read` and `schema.bases:read` scopes and access to the base. Add `workspacesAndBases:read` if the base has a form view. Copy the base id, the part of its link that starts with `app`.
 
 ## 1. Fetch a snapshot
 
@@ -27,7 +27,7 @@ export AIRTABLE_TOKEN=pat…
 sovrium import fetch airtable:appX9kQ2vLmN7 --out .sovrium-imports/crm
 ```
 
-The fetch reads the schema, every record and every attachment, sending only read requests, and writes them to a folder you keep. The token stays in your environment: it is never written to the snapshot, the config or the output. A large base that stops halfway resumes when you run the same command again.
+The fetch reads the schema, records and attachments into a folder you keep. The token is never written anywhere. A fetch that stops halfway resumes when you run it again.
 
 ## 2. Preview the migration
 
@@ -35,11 +35,11 @@ The fetch reads the schema, every record and every attachment, sending only read
 sovrium import .sovrium-imports/crm --config app.yaml
 ```
 
-A dry run is the default: it prints the report and writes nothing. Run it as often as you like; the same snapshot always gives the same result.
+A dry run is the default: it prints the report and writes nothing.
 
 ## 3. Read the report
 
-The report says what was created and what did not come across as it was. A typical base reads like this:
+The report lists what was created and what did not come across as it was:
 
 ```text
 Tables (2):
@@ -58,28 +58,31 @@ TODO (1):
       rollup(Projects, budget)
 ```
 
-Most fields keep their type: links become relationships, lookups and counts read through them, select options keep their order and colour, and formulas are translated when every function they use has a Sovrium counterpart. A formula or a rollup that does not translate keeps its last values and lands in the **TODO** list, quoted as Airtable wrote it. The full mapping is in [Migrating From Airtable and Notion](/en/docs/cli-import-airtable-notion).
+Links become relationships, lookups and counts read through them, and select options keep their order and colour. A formula is translated when every function it uses has a Sovrium counterpart. One that does not keeps its last values and lands in the **TODO** list. The full mapping is in [Migrating From Airtable and Notion](/en/docs/cli-import-airtable-notion).
 
 ## 4. Write and seed
 
 ```bash
 sovrium import .sovrium-imports/crm --config app.yaml --write --apply
-```
-
-`--write` adds the tables to `app.yaml` (or writes one sidecar file per table beside a TypeScript config) and the records to `seed/import/`, which holds your real data and is added to `.gitignore`. `--apply` then seeds them. Running the same command again changes nothing. On the day you switch over, fetch a fresh snapshot into a new folder (a folder that already holds a finished snapshot keeps it) and convert that one: rows merge on the Airtable record id, so new records are added and changed ones updated.
-
-```bash
 sovrium start app.yaml
 ```
 
-Open `/_admin/records` to check the tables and their records.
+`--write` adds the tables to `app.yaml` and the records to `seed/import/`, which is added to `.gitignore`. `--apply` seeds them. Check the result at `/_admin/records`.
+
+:::details Re-importing on the day you switch over
+
+- Fetch a fresh snapshot into a **new** folder: a folder that holds a finished snapshot keeps it.
+- Rows merge on the Airtable record id, so new records are added and changed ones updated. Running the same command twice changes nothing.
+- With a TypeScript config, `--write` writes one sidecar file per table beside it.
+
+:::
 
 ## 5. Rebuild the automations
 
-Airtable's Web API does not expose automations, Interfaces or scripts, so the import cannot bring them across: the report lists them as readable through the Airtable MCP server, not imported. Rebuild each automation as a Sovrium automation on the imported table, usually a `record` trigger and a few steps, and switch them on one at a time, checking each run under `/_admin/runs`. If an n8n or Make workflow fed the base, import it with [Migrating Automations](/en/docs/cli-import-automations): its Airtable steps become record steps on the imported tables.
+Airtable's API does not expose automations, Interfaces or scripts. Rebuild each automation on the imported table, usually a `record` trigger and a few steps. Switch them on one at a time, checking runs under `/_admin/runs`. An n8n or Make workflow that fed the base imports with [Migrating Automations](/en/docs/cli-import-automations).
 
 ## What does not come across
 
-- **Views**: a grid view becomes a table view of the same name; kanban, calendar, gallery, form, timeline and Gantt views are reported. Rebuild them as pages and their data components.
-- **Rollups**: Airtable's API does not say how a rollup aggregates, so each keeps its last values. Replace it with a Sovrium rollup field from the TODO list.
+- **Views**: a grid view becomes a table view of the same name. Kanban, calendar, gallery, form, timeline and Gantt views are reported; rebuild them as pages.
+- **Rollups** keep their last values. Replace each with a Sovrium rollup field from the TODO list.
 - **AI text and synced fields** are kept as long text.

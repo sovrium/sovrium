@@ -1,0 +1,76 @@
+# One scoping task per service a lead asks for. A lead carries the services
+# it wants as a list (`services: [Website, Brand identity]`), and the
+# capture-lead workflow walks that list one item at a time, writing a task
+# for each with the lead it came from and the team that owns it.
+id: 2
+name: tasks
+label: Task
+labelPlural: Tasks
+fields:
+  - id: 1
+    name: title
+    label: Task
+    type: single-line-text
+    required: true
+  - id: 2
+    name: service
+    label: Service
+    type: single-select
+    options:
+      - Brand identity
+      - Website
+      - Product design
+      - Illustration
+  - id: 3
+    name: company
+    label: Company
+    type: single-line-text
+  - id: 4
+    name: lead_email
+    label: Lead email
+    type: email
+  - id: 5
+    name: team
+    label: Team
+    type: single-select
+    options:
+      - Sales
+      - Partnerships
+      - Self-serve
+  - id: 6
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - To do
+      - Doing
+      - Done
+    default: To do
+  - id: 7
+    name: created_at
+    label: Created
+    type: datetime
+
+views:
+  - id: tasks_open
+    name: Open
+    isDefault: true
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Done }
+    sorts:
+      - { field: created_at, direction: desc }
+  - id: tasks_all
+    name: All tasks
+    sorts:
+      - { field: created_at, direction: desc }
+
+# The assistant reads the tasks too, to answer what is open for a lead.
+aiAccess: true
+
+permissions:
+  read: authenticated
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

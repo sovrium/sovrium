@@ -13,13 +13,16 @@
  * The console renders without a session, so the record sheet it draws cannot
  * ask the table's update rule itself; the mount, which holds the session,
  * answers it here with the rule the records API applies
- * (`hasUpdatePermission`), and the sheet reads the mark
+ * (`hasUpdatePermissionForRoles`), and the sheet reads the mark
  * ({@link CALLER_READ_ONLY_KEY}). A sheet that offered Save to a reader the
  * API refuses would be painting a control the backend turns down.
  */
 
 import { toGroupReference } from './groups/group-reference'
-import { hasUpdatePermission } from './permission-evaluator-service'
+import {
+  hasUpdatePermissionForRoles,
+  type hasUpdatePermission,
+} from './permission-evaluator-service'
 import { withReadableTableLabels, type LabelTranslator } from './readable-name-service'
 import type { SessionInfo } from './session-info'
 
@@ -72,11 +75,24 @@ export const consoleTableView = <T extends ConsoleTable>(
     ...(Object.keys(labels).length === 0 ? {} : { [IMPORT_FIELD_LABELS_KEY]: labels }),
     ...(Object.keys(optionLabels).length === 0 ? {} : { [IMPORT_OPTION_LABELS_KEY]: optionLabels }),
   }
+  return mayUpdate(table, caller) ? labelled : { ...labelled, [CALLER_READ_ONLY_KEY]: true }
+}
+
+/**
+ * Whether the caller may update the table's records, judged on her role, then a
+ * `group:<name>` per membership: the shape the records API's write judgement reads.
+ */
+const mayUpdate = (
+  table: ConsoleTable,
+  caller: {
+    readonly session: SessionInfo | undefined
+    readonly tables: Parameters<typeof hasUpdatePermission>[2]
+  }
+): boolean => {
   const { session } = caller
-  const groups = (session?.groups ?? []).map(toGroupReference)
-  const mayUpdate =
-    session !== undefined && hasUpdatePermission(table, session.role, caller.tables, groups)
-  return mayUpdate ? labelled : { ...labelled, [CALLER_READ_ONLY_KEY]: true }
+  if (session === undefined) return false
+  const roles = [session.role, ...(session.groups ?? []).map(toGroupReference)]
+  return hasUpdatePermissionForRoles(table, roles, caller.tables)
 }
 
 /**

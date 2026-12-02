@@ -24,7 +24,10 @@ import { timestampSchema } from '../common'
 export const userSchema = Schema.Struct({
   ...Schema.Struct({
     id: Schema.String.annotate({ description: 'Unique user identifier' }),
-    email: email({ description: 'User email address' }),
+    email: Schema.NullOr(email({ description: 'User email address' })).annotate({
+      description:
+        'User email address; null for an account that has none (a guest account, or one made by a texted code)',
+    }),
     name: Schema.NullOr(Schema.String.annotate({ description: 'User display name' })),
     image: optionalField(Schema.NullOr(uri({ description: 'User avatar URL' }))),
     emailVerified: Schema.Boolean.annotate({ description: 'Whether email is verified' }),
@@ -709,3 +712,77 @@ export const twoFactorUnlockResponseSchema = Schema.Struct({
 
 /** @public */
 export type TwoFactorUnlockResponse = Schema.Schema.Type<typeof twoFactorUnlockResponseSchema>
+
+/**
+ * `POST /api/auth/admin/set-user-attributes` request: the account and the
+ * values to set on it, `null` clearing one. The values are judged against
+ * `auth.attributes` by the route, which names a refused attribute.
+ */
+export const adminSetUserAttributesRequestSchema = Schema.Struct({
+  userId: Schema.String.annotate({ description: 'The account to change' }).pipe(
+    Schema.check(Schema.isMinLength(1))
+  ),
+  attributes: Schema.Record(
+    Schema.String,
+    Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])
+  ).annotate({ description: 'Each attribute to set, by name; `null` clears it' }),
+})
+
+/** `POST /api/auth/admin/set-user-attributes` response: the account's values as they now stand. */
+export const adminSetUserAttributesResponseSchema = Schema.Struct({
+  success: Schema.Literal(true),
+  userId: Schema.String.annotate({ description: 'The account changed' }),
+  attributes: Schema.Record(
+    Schema.String,
+    Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])
+  ).annotate({ description: 'Every value the account now holds' }),
+})
+
+/**
+ * Wallet sign-in wire contracts (`POST /api/auth/wallet/nonce`,
+ * `POST /api/auth/sign-in/wallet`).
+ *
+ * The client asks for a nonce, writes it into the message the wallet signs
+ * (EIP-4361 for Ethereum, Sign-In With Solana for Solana), and sends the
+ * message with its signature. The session answer is the ordinary sign-in
+ * answer (`signInResponseSchema`).
+ */
+
+const walletChainSchema = Schema.Literals(['ethereum', 'solana']).annotate({
+  description: 'The chain of the wallet signing in: ethereum or solana.',
+})
+
+/** @public */
+export const walletNonceRequestSchema = Schema.Struct({
+  chain: walletChainSchema,
+}).annotate({ identifier: 'WalletNonceRequest' })
+
+/** @public */
+export type WalletNonceRequest = Schema.Schema.Type<typeof walletNonceRequestSchema>
+
+/** @public */
+export const walletNonceResponseSchema = Schema.Struct({
+  nonce: Schema.String.annotate({
+    description:
+      'The value to write on the message’s Nonce line: letters and digits, used once, and only within five minutes of the message’s Issued At.',
+  }),
+}).annotate({ identifier: 'WalletNonceResponse' })
+
+/** @public */
+export type WalletNonceResponse = Schema.Schema.Type<typeof walletNonceResponseSchema>
+
+/** @public */
+export const walletSignInRequestSchema = Schema.Struct({
+  chain: walletChainSchema,
+  message: Schema.String.annotate({
+    description:
+      'The message the wallet signed, exactly as signed: an EIP-4361 message for ethereum, a Sign-In With Solana message for solana. Its domain is this app’s host, its URI an address of this app, its nonce one this app issued.',
+  }).check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  signature: Schema.String.annotate({
+    description:
+      'The signature: 65 bytes in 0x-prefixed hex for ethereum (r, s, v), 64 bytes in base58 for solana.',
+  }).check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+}).annotate({ identifier: 'WalletSignInRequest' })
+
+/** @public */
+export type WalletSignInRequest = Schema.Schema.Type<typeof walletSignInRequestSchema>

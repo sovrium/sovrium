@@ -1,0 +1,21 @@
+# Only a change of a supplier's lead time starts this one (`watchFields`): it
+# keeps the lead time the supplier had before, so a supplier that is getting
+# slower shows it beside its new figure, and the reorder levels can follow.
+name: keep-previous-lead-time
+label: Lead time changed — keep the previous one
+description: When a supplier's lead time changes, keep the one it had before as "Previous lead time".
+enabled: true
+trigger:
+  type: record
+  table: suppliers
+  events: [update]
+  watchFields: [lead_time_days]
+actions:
+  - name: keepLeadTime
+    type: record
+    operator: update
+    props:
+      table: suppliers
+      id: '{{trigger.data.record.id}}'
+      data:
+        previous_lead_time_days: '{{trigger.data.previousRecord.lead_time_days}}'

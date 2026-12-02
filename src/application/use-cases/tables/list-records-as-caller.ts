@@ -19,6 +19,7 @@
 
 import { Effect } from 'effect'
 import { createListRecordsProgram } from './list-records-program'
+import type { RequestedLabel } from './relationship-display-fields'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type {
   QueryFilter,
@@ -85,6 +86,8 @@ export const listRecordsAsCaller = (input: {
   readonly sort?: string
   readonly limit?: number
   readonly offset?: number
+  /** Relationship labels the door asks for, under each record's `_display`. */
+  readonly labels?: readonly RequestedLabel[]
 }) => {
   const filter = mergeFilters(input.rowFilter, input.clauses ?? [])
   return createListRecordsProgram({
@@ -97,6 +100,7 @@ export const listRecordsAsCaller = (input: {
     ...(input.sort === undefined ? {} : { sort: input.sort }),
     limit: input.limit,
     offset: input.offset,
+    ...(input.labels === undefined ? {} : { labels: input.labels }),
   }).pipe(
     Effect.withSpan('tables.list-records-as-caller', {
       attributes: { 'table.name': input.tableName },

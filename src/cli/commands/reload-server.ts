@@ -8,16 +8,15 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { classifyConfigChange } from '@/application/use-cases/config/classify-config-change'
-import { lazyImportCli, lazyImportIndex } from '@/cli/runtime/lazy-modules'
+import { lazyImportCli } from '@/cli/runtime/lazy-modules'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
-import { servedAppOf } from '@/domain/models/app/app-served-config-service'
-import { hasPageSearchComponent } from '@/domain/models/app/pages/has-page-search'
 import { searchIndexDir } from '@/domain/models/process-env/data-dir'
-import { printJournalWarning } from '@/infrastructure/logging/cli-output'
 import { formatRuntimeError } from '@/infrastructure/logging/format-runtime-error'
 import { computeConfigHash } from '@/infrastructure/server/lock-file'
+import { appOperatorEnvRefusal } from '@/infrastructure/server/validate-app-operator-env'
 import { asMissingRefRefusal } from './missing-ref-refusal'
 import { restartServer } from './reload-restart'
+import { rebuildSearchIndex } from './reload-search-index'
 import type { ConfigChangeVerdict } from '@/application/use-cases/config/classify-config-change'
 import type { StartOptions } from '@/application/use-cases/server/start-server-options'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
@@ -163,59 +162,6 @@ export const resolveConfigAnchor = async (
     : { configHash: computeConfigHash(JSON.stringify(inlineConfig)), configPath: '' }
 
 /**
- * Whether a config declares a page-scoped `search-input`, and therefore wants the
- * search artifacts materialized.
- *
- * The reload path holds the encoded `AppEncoded`; `hasPageSearchComponent`
- * reads only `.pages` and `.components` as an untyped tree, so it takes the
- * authored config as it is.
- *
- * The BOOT path no longer comes through here: `startServer` asks the same
- * question of the already-decoded `App` (`resolveEffectivePublicDir` in
- * `application/use-cases/server/start-server.ts`) and needs no cast at all.
- */
-const needsSearchIndex = (rawApp: AppEncoded): boolean => hasPageSearchComponent(rawApp)
-
-/**
- * Build the page-search index for a config, reporting failures to `onError`.
- *
- * The index is a BUILD ARTIFACT, not a lazily-computed response: it is written
- * under the data directory (`searchIndexDir`, never the app's `public/`
- * folder) and the static-asset route then serves it as an ordinary file. The BOOT emission belongs to `startServer` now, so this is
- * the RELOAD half only — a `--watch` developer who adds a page would otherwise
- * watch it render correctly and stay unfindable, silently, because the search
- * box keeps working and simply returns nothing. It runs before the watcher
- * reports the reload done, so "the page is live" and "the page is findable"
- * become true together.
- *
- * A failure is always swallowed: an index that could not be built must not
- * take the server down with it. `onError` decides only how it is REPORTED —
- * the watcher labels its line `[watch]`.
- */
-const buildSearchIndex = async (
-  rawApp: AppEncoded,
-  searchDir: string,
-  onError: (error: unknown) => void
-): Promise<void> => {
-  const { prebuildSearchIndex } = await lazyImportIndex()
-  // `await`, not `return`: the indexer resolves with a value this function
-  // deliberately does not surface, and returning `.catch(onError)` directly
-  // would widen the result to `boolean | void`.
-  await prebuildSearchIndex(rawApp, searchDir).catch(onError)
-}
-
-/** Rebuild the page-search index for a reloaded config. */
-const rebuildSearchIndex = async (rawApp: AppEncoded, searchDir: string): Promise<void> => {
-  if (!needsSearchIndex(rawApp)) return
-  return buildSearchIndex(rawApp, searchDir, (error) => {
-    // A WARNING, not an error (T41): the reload itself succeeded and the pages
-    // are live — only the search index behind them is stale. A multi-line cause
-    // is split into stamped continuation rows by the printer.
-    printJournalWarning('watch', `Search index not rebuilt: ${formatRuntimeError(error)}`)
-  })
-}
-
-/**
  * Reload the server from a changed config file.
  *
  * Called when any file of the config graph changes during `--watch`. Loads the
@@ -244,13 +190,19 @@ export const reloadServer = async (params: ReloadServerParams): Promise<ReloadOu
   if ('failure' in loaded) return loaded.failure
 
   const { rawApp, files, app, authoredTableIds, anchor, verdict } = loaded
-  if (verdict.kind === 'hot') {
-    // A hot reload serves the same app as a boot or restart, so it keeps the
-    // pages a missing capability hides. The snapshot keeps the decoded app,
-    // which is what the next save is classified against.
-    await params.currentServer.reload(servedAppOf(app, process.env).app, anchor.configHash)
-    return finishReload(params, { server: params.currentServer, files, app, rawApp, anchor })
+  // A save the operator's environment refuses is refused as at start, on either
+  // path, before anything is swapped or stopped: the running config keeps serving.
+  const operatorRefusal = appOperatorEnvRefusal(app, process.env)
+  if (operatorRefusal !== undefined) {
+    return refused(params, {
+      files,
+      phase: 'preflight',
+      refusals: [operatorRefusal],
+      findings: [messageAsConfigFinding(operatorRefusal)],
+      error: undefined,
+    })
   }
+  if (verdict.kind === 'hot') return hotSwap(params, loaded)
 
   // The expensive path. Ask everything that is answerable while the listener is
   // still bound, BEFORE touching it — a refusal here costs the operator a log
@@ -258,9 +210,8 @@ export const reloadServer = async (params: ReloadServerParams): Promise<ReloadOu
   const { preflightRestartReload } = await import('./reload-preflight')
   const refusals = await preflightRestartReload(app, authoredTableIds)
   if (refusals.length > 0) {
-    // A pre-flight refusal is prose with no position — it relates declarations
-    // the decoder already accepted individually — so each one is published
-    // whole under an empty path rather than given an invented one.
+    // Prose with no position (it relates declarations the decoder accepted one
+    // by one): each is published whole under an empty path.
     return refused(params, {
       files,
       phase: 'preflight',
@@ -286,6 +237,34 @@ export const reloadServer = async (params: ReloadServerParams): Promise<ReloadOu
   }
 
   return finishReload(params, { server: restarted.server, files, app, rawApp, anchor })
+}
+
+/**
+ * The in-place path. Every gate a start runs is asked before the swap: a save a
+ * gate refuses is a refused configuration in the gate's own words, and the
+ * server keeps serving. The swap then derives the served app itself, as a boot
+ * does (the pages a missing capability hides, the operator's switches, the
+ * roles a row rule exempts); the snapshot keeps the decoded app, which is what
+ * the next save is classified against.
+ */
+const hotSwap = async (
+  params: ReloadServerParams,
+  loaded: Exclude<LoadedConfig, { readonly failure: ReloadFailure }>
+): Promise<ReloadOutcome> => {
+  const { rawApp, files, app, anchor } = loaded
+  const { preflightHotReload } = await import('./reload-preflight')
+  const gates = await preflightHotReload(app, process.env)
+  if (gates.length > 0) {
+    return refused(params, {
+      files,
+      phase: 'preflight',
+      refusals: gates,
+      findings: gates.map((refusal) => messageAsConfigFinding(refusal)),
+      error: undefined,
+    })
+  }
+  await params.currentServer.reload(app, anchor.configHash)
+  return finishReload(params, { server: params.currentServer, files, app, rawApp, anchor })
 }
 
 /** A failure that never touched the listener. */
@@ -335,6 +314,19 @@ const loadFailure = async (params: ReloadServerParams, thrown: unknown): Promise
   })
 }
 
+/** A save refused when read for a reason `sovrium validate` gives, with its sentence: `kept`, at `load`. */
+const refuseOnRead = async (
+  params: ReloadServerParams,
+  files: ReadonlyArray<string>,
+  decoded: Readonly<{ readonly raw: unknown; readonly app: App }>
+): Promise<ReloadFailure | undefined> => {
+  const { configFileReadRefusals } = await import('./validate-post-decode-checks')
+  const onRead = await configFileReadRefusals(decoded, params.filePath, params.options.publicDir)
+  return onRead === undefined
+    ? undefined
+    : refused(params, { files, phase: 'load', refusals: [], ...onRead })
+}
+
 /**
  * Read the config graph, decode it, and classify the save — every step of which
  * happens while the running server is untouched, so any failure here is `kept`
@@ -374,6 +366,9 @@ const loadAndDecode = async (params: ReloadServerParams): Promise<LoadedConfig> 
       }),
     }
   }
+
+  const readRefusal = await refuseOnRead(params, files, decoded)
+  if (readRefusal !== undefined) return { failure: readRefusal }
 
   const anchor = await resolveConfigAnchor(filePath, rawApp)
   const verdict = classifyConfigChange(currentApp, decoded.app)

@@ -10,11 +10,51 @@
  * with a non-`text` `renderAs` renders a read-only block — json, list,
  * key-value or code — instead of an editable text input, so nested data reads
  * readably rather than mangling to `[object Object]` under `String(value)`.
+ *
+ * A key-value block names each key by the entry's `keyLabels`, else in
+ * sentence case (`retry_after` reads « Retry after »), and reads a list of
+ * plain values as a list in the page language (`a, b, and c`). The stored
+ * value keeps its keys.
  */
 
+import { readableName } from '@/domain/models/app/auth/readable-name-service'
+import { computeTableEmptyValueClasses } from '@/presentation/design/table-default-classes'
+import { resolvePageLocale } from '../runtime/page-locale'
 import type { ReactElement } from 'react'
 
 type RawRecord = Record<string, unknown>
+
+/** The words a key reads under: the entry's label for it, else the key in sentence case. */
+type KeyLabeller = (key: string) => string
+
+/**
+ * A labeller over an entry's `keyLabels`. Own keys only: a stored key named
+ * `constructor` or `toString` must not read the map's prototype.
+ */
+const keyLabeller =
+  (keyLabels: Readonly<Record<string, string>> | undefined): KeyLabeller =>
+  (key) =>
+    keyLabels !== undefined && Object.hasOwn(keyLabels, key)
+      ? (keyLabels[key] ?? readableName(key))
+      : readableName(key)
+
+/** A list holding only strings, numbers and booleans. */
+const isPlainList = (value: unknown): value is ReadonlyArray<string | number | boolean> =>
+  Array.isArray(value) &&
+  value.every((item) => ['string', 'number', 'boolean'].includes(typeof item))
+
+/** A list of plain values joined as a list in the page language, its values as stored. */
+const joinedList = (values: ReadonlyArray<string | number | boolean>): string => {
+  const items = values.map(String)
+  try {
+    return new Intl.ListFormat(resolvePageLocale(), {
+      type: 'conjunction',
+      style: 'long',
+    }).format(items)
+  } catch {
+    return items.join(', ')
+  }
+}
 
 /** Parse a JSON string into its structured value; leave non-JSON / non-string untouched. */
 function coerceStructured(value: unknown): unknown {
@@ -29,6 +69,7 @@ function coerceStructured(value: unknown): unknown {
 /** Render a leaf readably; serialize a nested object/array instead of `[object Object]`. */
 function formatScalar(value: unknown): string {
   if (value === null || value === undefined) return ''
+  if (isPlainList(value)) return joinedList(value)
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }
@@ -70,18 +111,38 @@ function renderObjectPairs(value: unknown): ReactElement[] {
   ))
 }
 
-/** One `term → value` pair of a key-value block: the term above, the value under it. */
-function TermPairs({ entries }: { readonly entries: ReadonlyArray<readonly [string, unknown]> }) {
+/** The mark a key holding nothing prints: the dash an empty grid cell prints, muted. */
+const EMPTY_MARK = <span className={computeTableEmptyValueClasses()}>—</span>
+
+/** Whether a leaf holds nothing: absent, `null` or the empty text. */
+const isEmptyLeaf = (value: unknown): boolean =>
+  value === undefined || value === null || value === ''
+
+/**
+ * One `term → value` pair of a key-value block: the term above, the value under
+ * it, or the empty mark. A group's pairs sit one step in (`nested`).
+ */
+function TermPairs({
+  entries,
+  labelOf,
+  nested = false,
+}: {
+  readonly entries: ReadonlyArray<readonly [string, unknown]>
+  readonly labelOf: KeyLabeller
+  readonly nested?: boolean
+}) {
   return (
-    <dl className="flex flex-col gap-3">
+    <dl
+      className={nested ? 'border-border flex flex-col gap-3 border-l pl-3' : 'flex flex-col gap-3'}
+    >
       {entries.map(([name, val]) => (
         <div
           key={name}
           className="flex flex-col gap-0.5"
         >
-          <dt className="text-muted-foreground text-xs font-medium">{name}</dt>
+          <dt className="text-muted-foreground text-xs font-medium">{labelOf(name)}</dt>
           <dd className="text-foreground text-sm break-words whitespace-pre-wrap">
-            {formatScalar(val)}
+            {isEmptyLeaf(val) ? EMPTY_MARK : formatScalar(val)}
           </dd>
         </div>
       ))}
@@ -95,7 +156,13 @@ function TermPairs({ entries }: { readonly entries: ReadonlyArray<readonly [stri
  * the answers under it. The plain pairs come first, then the groups, each in
  * its own order.
  */
-function KeyValueBlock({ data }: { readonly data: unknown }): ReactElement {
+function KeyValueBlock({
+  data,
+  labelOf,
+}: {
+  readonly data: unknown
+  readonly labelOf: KeyLabeller
+}): ReactElement {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return <div className="flex flex-col gap-1">{renderObjectPairs(data)}</div>
   }
@@ -106,16 +173,25 @@ function KeyValueBlock({ data }: { readonly data: unknown }): ReactElement {
   const groups = entries.filter((entry): entry is [string, RawRecord] => isGroup(entry[1]))
   return (
     <div className="flex flex-col gap-3">
-      {pairs.length > 0 && <TermPairs entries={pairs} />}
+      {pairs.length > 0 && (
+        <TermPairs
+          entries={pairs}
+          labelOf={labelOf}
+        />
+      )}
       {groups.map(([title, group]) => (
         <div
           key={title}
           role="group"
-          aria-label={title}
+          aria-label={labelOf(title)}
           className="flex flex-col gap-1"
         >
-          <p className="text-foreground text-sm font-medium">{title}</p>
-          <TermPairs entries={Object.entries(group)} />
+          <p className="text-muted-foreground text-xs font-medium">{labelOf(title)}</p>
+          <TermPairs
+            entries={Object.entries(group)}
+            labelOf={labelOf}
+            nested
+          />
         </div>
       ))}
     </div>
@@ -147,14 +223,24 @@ function StructuredList({ data }: { readonly data: unknown }): ReactElement {
 export function StructuredValue({
   renderAs,
   value,
+  keyLabels,
 }: {
   readonly renderAs: string
   /** The stored value; a JSON string is parsed into the structure it holds. */
   readonly value: unknown
+  /** A key-value block's words for its keys, already resolved server-side. */
+  readonly keyLabels?: Readonly<Record<string, string>> | undefined
 }): ReactElement {
   const data = coerceStructured(value)
   if (renderAs === 'list') return <StructuredList data={data} />
-  if (renderAs === 'key-value') return <KeyValueBlock data={data} />
+  if (renderAs === 'key-value') {
+    return (
+      <KeyValueBlock
+        data={data}
+        labelOf={keyLabeller(keyLabels)}
+      />
+    )
+  }
   if (renderAs === 'code') {
     return (
       <pre className={PRE_CLASS}>

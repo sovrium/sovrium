@@ -1,0 +1,59 @@
+# Score one lead again, and route it again: after a call changed its plan or
+# its budget. The scoring itself is qualify-lead's, the sub-workflow every
+# road into Leads shares, run by complete-lead.
+#
+# The whole team may start it: the Score again action on a lead, the API
+# (`POST /api/automations/rescore-lead/trigger` with `{"leadId": …}`), or an
+# AI client the person connected over MCP. `requiredRole: member` is what
+# shares it: a member sees it among the workflows she may start, and none of
+# the others.
+#
+# 1. It stamps the lead's Score asked; complete-lead, which runs as the app,
+#    scores and routes it through qualify-lead.
+# 2. A few seconds later it reads the lead again and answers with one
+#    sentence, which the person who pressed Score again reads ("Harlow Books
+#    scores 70: Sales, Qualified.").
+name: rescore-lead
+label: Score a lead again
+description: Score one lead again and hand it to its team, from the Score again action on the lead.
+enabled: true
+trigger:
+  type: manual
+  requiredRole: member
+  inputSchema:
+    type: object
+    properties:
+      leadId: { type: [string, number], description: The id of the lead to score again }
+# An AI client connected over MCP (MCP_ENABLED=true) may run it too, as the
+# person whose key it uses: "score Orbit Analytics again".
+aiAccess:
+  description: Score one lead again and hand it to its team. Takes the lead's record id as leadId.
+actions:
+  # A member may not write the score, so this run only asks: it stamps the
+  # lead, and complete-lead (which runs as the app) scores and routes it.
+  - name: askForScore
+    type: record
+    operator: update
+    props:
+      table: leads
+      id: '{{default trigger.input.leadId trigger.input.recordId}}'
+      data:
+        rescore_requested_at: '{{now}}'
+  - name: giveItAMoment
+    type: delay
+    operator: wait
+    props:
+      duration: 4s
+  - name: readLead
+    type: record
+    operator: read
+    props:
+      table: leads
+      id: '{{default trigger.input.leadId trigger.input.recordId}}'
+  # What the person who pressed Score again reads.
+  - name: answer
+    type: data
+    operator: set
+    props:
+      fields:
+        message: '{{readLead.record.company}} scores {{readLead.record.score}}: {{readLead.record.team}}, {{readLead.record.verdict}}.'

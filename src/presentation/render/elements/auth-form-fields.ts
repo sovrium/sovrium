@@ -113,7 +113,54 @@ export function resolveAuthFormFields(
       }))
     }
   }
-  // A second-factor step names its code by `factor`.
+  // A second-factor step names its code by `factor`; the form's own `fields` word it.
   const variant = action.strategy ?? action.factor
-  return withListedName(defaultAuthFields(method, variant), method, action.fields)
+  return withDeclaredFields(
+    withListedName(defaultAuthFields(method, variant), method, action.fields),
+    component
+  )
+}
+
+/** A form-level `fields` entry, as read off the component. */
+interface DeclaredField {
+  readonly field: string
+  readonly label?: unknown
+  readonly placeholder?: unknown
+  readonly description?: unknown
+}
+
+const isDeclaredField = (entry: unknown): entry is DeclaredField =>
+  typeof entry === 'object' &&
+  entry !== null &&
+  typeof (entry as { readonly field?: unknown }).field === 'string'
+
+/** The string a declared entry sets for `key`, when it sets one. */
+const declaredWord = (entry: DeclaredField, key: 'label' | 'placeholder' | 'description') =>
+  typeof entry[key] === 'string' ? { [key]: entry[key] } : {}
+
+/**
+ * A table-less auth form's own `fields`: an entry naming a built-in field
+ * (`email`, `password`) sets its label, placeholder and description. A label
+ * the author sets is theirs, so the built-in label's catalogue key is dropped.
+ * `required` never makes a built-in field optional, and an entry naming no
+ * built-in field adds nothing. (A bound form reads its fields off its table.)
+ */
+function withDeclaredFields(
+  fields: readonly AuthFormField[],
+  component: Component | undefined
+): readonly AuthFormField[] {
+  const declared = (component as { readonly fields?: unknown } | undefined)?.fields
+  if (!Array.isArray(declared)) return fields
+  const byName = new Map(declared.filter(isDeclaredField).map((entry) => [entry.field, entry]))
+  return fields.map((field) => {
+    const entry = byName.get(field.name)
+    if (entry === undefined) return field
+    const { labelKey: _builtIn, ...authored } = field
+    return {
+      ...(typeof entry.label === 'string' ? authored : field),
+      ...declaredWord(entry, 'label'),
+      ...declaredWord(entry, 'placeholder'),
+      ...declaredWord(entry, 'description'),
+    }
+  })
 }

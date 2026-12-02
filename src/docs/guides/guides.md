@@ -2,7 +2,7 @@
 
 > Task-based guides for building with Sovrium. Each answers one question with a complete, runnable config.
 
-Practical, task-based walkthroughs. Each answers one question with a complete, runnable config you can copy, run and adapt. New to Sovrium? Start with **Quick Start**, then come back here.
+Each guide answers one question with a runnable config to copy and adapt. New to Sovrium? Start with **Quick Start**.
 
 ## Deploy
 
@@ -15,7 +15,7 @@ Get a Sovrium app into production.
 
 ## Migrate to Sovrium
 
-Bring an existing tool in-house, self-hosted and config-as-code. Each guide walks through `sovrium import`, which converts the tool you are leaving into Sovrium config and seed files.
+Each guide walks through `sovrium import`, which turns the tool you are leaving into Sovrium config and seed files.
 
 - **Migrate from Airtable**: import a base with its links, formulas and files.
 - **Migrate from Notion**: import a database with its relations and people.
@@ -51,4 +51,4 @@ Run a Sovrium app for the long haul.
 
 ## Suggest a guide
 
-Missing a guide you need, such as a deployment target, an integration or a migration? Open a guide-request issue at `https://github.com/sovrium/sovrium/issues` and we will prioritize it.
+Missing a deployment target, an integration or a migration? Open a guide-request issue at `https://github.com/sovrium/sovrium/issues`.

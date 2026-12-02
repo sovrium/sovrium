@@ -31,13 +31,17 @@ import { fileImportSpecifier, posixRelative } from '../lib/posix-path'
 import {
   CLIENT_CHUNKS_DIR,
   describeNonCanonicalNodeModules,
+  distDirFromArgv,
   nonCanonicalNodeModulesRefusal,
   PAGE_SEARCH_RUNTIME_FILE,
 } from '../lib/runtime-assets'
 import { THROWAWAY_RUNTIME_MANIFEST_ENV } from '../lib/throwaway-runtime-manifest'
 
 const PROJECT_ROOT = join(import.meta.dir, '..', '..')
-const DIST_DIR = join(PROJECT_ROOT, 'dist')
+// `--dist-dir` moves where the assets are READ from (the drift gate's scratch
+// build); the specifiers written below always name `dist/`, where the binary
+// build puts them.
+const DIST_DIR = distDirFromArgv(Bun.argv, join(PROJECT_ROOT, 'dist'))
 const ISLAND_DIR = join(DIST_DIR, 'island-chunks')
 const CLIENT_SCRIPTS_DIR = join(DIST_DIR, 'client-scripts')
 const CLIENT_CHUNKS_PATH = join(DIST_DIR, CLIENT_CHUNKS_DIR)
@@ -149,8 +153,8 @@ const clientChunkEntries = clientChunkFiles.map(
 // Refuse to embed zero-byte assets: served through Bun.file() they collapse to
 // a bodiless 204 that browsers reject as an ES module, killing hydration.
 const emptyAssets = imports
-  .map((i) => i.importPath.replace(`${REL_ROOT}/`, ''))
-  .filter((rel) => statSync(join(PROJECT_ROOT, rel)).size === 0)
+  .map((i) => i.importPath.replace(`${REL_ROOT}/dist/`, ''))
+  .filter((rel) => statSync(join(DIST_DIR, rel)).size === 0)
 if (emptyAssets.length > 0) {
   printStderr(`refusing to embed zero-byte asset(s): ${emptyAssets.join(', ')}`)
   process.exit(1)
@@ -212,8 +216,8 @@ const newestSourceMtime = BUNDLE_ONLY_SOURCE_DIRS.filter((dir) => existsSync(dir
   .reduce((newest, abs) => Math.max(newest, statSync(abs).mtimeMs), 0)
 
 const stalest = imports
-  .map((i) => i.importPath.replace(`${REL_ROOT}/`, ''))
-  .map((rel) => ({ rel, mtimeMs: statSync(join(PROJECT_ROOT, rel)).mtimeMs }))
+  .map((i) => i.importPath.replace(`${REL_ROOT}/dist/`, ''))
+  .map((rel) => ({ rel, mtimeMs: statSync(join(DIST_DIR, rel)).mtimeMs }))
   .reduce<{ rel: string; mtimeMs: number } | null>(
     (oldest, a) => (oldest === null || a.mtimeMs < oldest.mtimeMs ? a : oldest),
     null

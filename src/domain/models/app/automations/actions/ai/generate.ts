@@ -8,7 +8,6 @@
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
-import { AiActionProviderSchema } from './provider'
 
 /**
  * AI Generate Action (type: ai, operator: generate)
@@ -30,16 +29,6 @@ export const AiGenerateActionSchema = Schema.Struct({
     })
   ),
   props: Schema.Struct({
-    /** LLM provider — optional, advisory (see {@link AiActionProviderSchema}) */
-    provider: AiActionProviderSchema,
-
-    /** Model identifier */
-    model: TemplateStringSchema.pipe(
-      Schema.annotate({
-        description: 'Model name (e.g., "gpt-4o", "claude-sonnet-4-20250514", "llama3")',
-      })
-    ),
-
     /** User prompt */
     prompt: TemplateStringSchema.pipe(
       Schema.annotate({
@@ -95,7 +84,8 @@ export const AiGenerateActionSchema = Schema.Struct({
       )
     ),
   }).annotate({
-    description: 'What to generate: the prompt, the model, and the limits on the answer.',
+    description:
+      "What to generate: the prompt and the limits on the answer. The model is the operator's `AI_MODEL`.",
   }),
 }).pipe(
   Schema.annotate({

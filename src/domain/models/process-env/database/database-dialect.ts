@@ -123,6 +123,19 @@ const parseSqliteUrl = (raw: string): string => {
   return path.resolve(strippedPath)
 }
 
+/** A PostgreSQL address's scheme, case-insensitive (RFC 3986). */
+const POSTGRES_SCHEME = /^postgres(ql)?:\/\//i
+
+/**
+ * The engine an environment selects, by `DATABASE_URL`'s scheme alone: a
+ * `postgres://` or `postgresql://` address is PostgreSQL, anything else (unset
+ * included) SQLite. Never throws: a malformed SQLite address is refused by
+ * {@link parseDatabaseDialectConfig} at boot, not here.
+ */
+export const databaseDialectOf = (
+  env: Readonly<Record<string, string | undefined>>
+): DatabaseDialect => (POSTGRES_SCHEME.test(env['DATABASE_URL'] ?? '') ? 'postgres' : 'sqlite')
+
 /**
  * Resolve the active database dialect from environment variables.
  *
@@ -151,7 +164,7 @@ export const parseDatabaseDialectConfig = (
   //    into the SQLite parser's typo path — refusing a correct production URL.
   //    This is a CASE fix, not an ALIAS one: `postgresql+psycopg://` and
   //    `jdbc:postgresql://` are other tools' dialects and stay unsupported.
-  if (databaseUrl && /^postgres(ql)?:\/\//i.test(databaseUrl)) {
+  if (databaseUrl && POSTGRES_SCHEME.test(databaseUrl)) {
     return Schema.decodeSync(PostgresDialectSchema)({
       dialect: 'postgres',
       databaseUrl,

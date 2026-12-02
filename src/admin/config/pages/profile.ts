@@ -60,8 +60,8 @@
 //    so the choice is real from the next request onward and invisible until
 //    one happens. `onSuccess.reload: true` makes that request immediately; the
 //    same document comes back in the new language, sidebar and breadcrumb
-//    included, which `refetch` could never do because it skips any region
-//    holding a mounted island. The trade is priced by the schema, which refuses
+//    included, which the refresh after a write does not do: it redraws what the
+//    write concerns, not the shell. The trade is priced by the schema, which refuses
 //    `reload` beside `status`: the confirmation cannot outlive the document, so
 //    the switch itself is the confirmation.
 //

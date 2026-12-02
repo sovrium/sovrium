@@ -1,0 +1,73 @@
+# The launch note: a short public page the podcast episode points to, and
+# where each thank-you page leads. It stands in for the article on your own
+# website; put your own words here, or send the endings to your site.
+name: launch
+path: /launch
+access: all
+meta:
+  title: Lumen Labs is opening · Lumen Labs
+  description: Lumen Labs opens to its first teams in waves this winter.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: mx-auto flex min-h-screen w-full max-w-lg flex-col gap-8 bg-background px-5 py-12 text-foreground
+    children:
+      - type: container
+        props:
+          className: flex flex-col gap-2
+        children:
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight
+            content: Lumen Labs is opening
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: A weekly report of your team's numbers, written for you every Monday.
+      - type: container
+        element: section
+        props:
+          className: flex flex-col gap-2
+        children:
+          - type: text
+            element: h2
+            props:
+              className: text-base font-semibold
+            content: How the waves work
+          - type: text
+            element: p
+            props:
+              className: text-sm leading-relaxed
+            content: We open seats a few teams at a time, so each one gets a first report set up by hand. The teams that fit a wave best are invited first, and everyone on the waitlist hears from us before the next one.
+      - type: container
+        element: section
+        props:
+          className: flex flex-col gap-2
+        children:
+          - type: text
+            element: h2
+            props:
+              className: text-base font-semibold
+            content: What the first report holds
+          - type: text
+            element: p
+            props:
+              className: text-sm leading-relaxed
+            content: Four figures you pick, a chart of the week against the last one, and a short note on what changed. It arrives by email and stays in your workspace.
+      - type: link
+        props:
+          href: /forms/waitlist
+          className: inline-flex h-9 w-fit items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90
+        content: Join the waitlist
+      # Shown only to someone signed in (the team, a tester): the way back
+      # into the app, which a visitor has no use for.
+      - type: link
+        props:
+          href: /
+          className: w-fit text-sm text-muted-foreground underline underline-offset-4
+          visibility: { when: authenticated }
+        content: Back to Lumen Labs

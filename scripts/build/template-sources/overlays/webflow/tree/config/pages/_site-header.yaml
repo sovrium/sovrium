@@ -1,0 +1,72 @@
+# The bar at the top of every public page: the studio's name, the sections of
+# the site and its search, and the one action the site exists for. On a phone
+# the sections move to a second row that scrolls sideways, so every one of
+# them stays one tap away, and Contact in that row stands in for the call to
+# action, so the header keeps two rows.
+type: container
+element: header
+props:
+  # The engine wraps every page in its own `main`, and a header inside `main`
+  # is not the page's banner on its own: the role says so.
+  role: banner
+  className: relative z-20 flex flex-none flex-wrap items-center gap-x-8 gap-y-2 border-b border-border bg-background px-10 py-3 max-md:px-4
+children:
+  - type: link
+    props:
+      href: /
+      className: flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground no-underline
+    children:
+      - type: image
+        props:
+          src: /favicon.svg
+          alt: ''
+          className: size-6
+      - type: text
+        element: span
+        content: Kestrel & Finch
+  - type: container
+    element: nav
+    props:
+      aria-label: '$t:nav.sections'
+      className: flex items-center gap-6 text-sm max-md:order-last max-md:w-full max-md:gap-5 max-md:overflow-x-auto
+    children:
+      - type: link
+        props:
+          href: /work
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.work'
+      - type: link
+        props:
+          href: /services
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.services'
+      - type: link
+        props:
+          href: /blog
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.blog'
+      - type: link
+        props:
+          href: /team
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.team'
+      - type: link
+        props:
+          href: /contact
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.contact'
+      - type: link
+        props:
+          href: /search
+          className: whitespace-nowrap text-muted-foreground no-underline hover:text-foreground
+        content: '$t:nav.search'
+  - type: container
+    props:
+      className: grow
+  # English or French: the choice is remembered, and every page follows it.
+  - type: language-switcher
+  - type: link
+    props:
+      href: /contact
+      className: inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground no-underline hover:bg-primary-hover max-sm:hidden
+    content: '$t:cta.getInTouch'

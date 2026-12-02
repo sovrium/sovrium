@@ -10,8 +10,11 @@ import {
   pickCandidateSlugs,
   resolveActiveAssignmentForScope,
 } from '@/domain/models/app/auth/active-assignment-cookie'
+import { valueNamesCurrentUser } from '@/domain/models/app/current-user-mention'
 import {
-  normalizeCurrentUserRef,
+  classifyCurrentUserValue,
+  holdsUnresolvableCurrentUser,
+  resolveCurrentUserList,
   resolveCurrentUserScalarValue,
 } from '@/domain/models/app/pages/current-user-ref'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -106,8 +109,16 @@ export const resolveFilter = async (
   filter: DataFilter,
   ctx: CurrentUserResolutionContext
 ): Promise<FilterResolution> => {
-  const ref = normalizeCurrentUserRef(filter.value)
-  if (!ref) return { kind: 'ok', filter }
+  // A value naming `$currentUser` in a spelling the engine does not know, or a
+  // list holding one, matches no row: never the list compared as text, which a
+  // `neq` would turn into every row.
+  if (holdsUnresolvableCurrentUser(filter.value)) {
+    return { kind: 'ok', filter: { ...filter, operator: 'in', value: [] } }
+  }
+  if (Array.isArray(filter.value)) return resolveListFilter(filter, filter.value, ctx)
+  const classified = classifyCurrentUserValue(filter.value)
+  if (classified.kind !== 'reference') return { kind: 'ok', filter }
+  const { ref } = classified
 
   // Defense-in-depth: any $currentUser reference REQUIRES a session.
   if (!ctx.session) return { kind: 'unauthorized' }
@@ -123,6 +134,34 @@ export const resolveFilter = async (
     return { kind: 'ok', filter: { ...filter, operator: 'in', value: [] } }
   }
   return { kind: 'ok', filter: { ...filter, value: resolved } }
+}
+
+/**
+ * A filter whose value is a list, resolved entry by entry as a row rule's is
+ * ({@link resolveCurrentUserList}): her own value in place of each reference,
+ * the ids of an `.assignments.<table>` entry spread in. A list naming the
+ * reader needs a session, as a single reference does; one entry the reader has
+ * no value for leaves the whole list matching no row.
+ */
+const resolveListFilter = async (
+  filter: DataFilter,
+  list: readonly unknown[],
+  ctx: CurrentUserResolutionContext
+): Promise<FilterResolution> => {
+  if (!valueNamesCurrentUser(list)) return { kind: 'ok', filter }
+  if (!ctx.session) return { kind: 'unauthorized' }
+  const values = await Promise.all(
+    list.map((entry) => {
+      const classified = classifyCurrentUserValue(entry)
+      return classified.kind === 'reference' ? resolveRef(classified.ref, ctx) : undefined
+    })
+  )
+  const resolved = resolveCurrentUserList(list, (_ref, index) =>
+    values[index] === NO_READER_VALUE ? undefined : values[index]
+  )
+  return resolved === undefined
+    ? { kind: 'ok', filter: { ...filter, operator: 'in', value: [] } }
+    : { kind: 'ok', filter: { ...filter, value: resolved as DataFilter['value'] } }
 }
 
 /**
@@ -153,12 +192,13 @@ export const resolveFilters = async (
 }
 
 /**
- * Returns true when at least one filter contains a `$currentUser` reference
- * (in either object or string-template form).
+ * Returns true when at least one filter names `$currentUser` — a reference in
+ * either form, a spelling the engine does not resolve, or a list entry that is
+ * one of them — so the filter is read by {@link resolveFilters}.
  */
 export const hasCurrentUserRef = (filters: readonly DataFilter[] | undefined): boolean => {
   if (!filters || filters.length === 0) return false
-  return filters.some((f) => normalizeCurrentUserRef(f.value) !== undefined)
+  return filters.some((f) => valueNamesCurrentUser(f.value))
 }
 
 // ---------------------------------------------------------------------------
@@ -170,6 +210,16 @@ const isAssignmentRef = (ref: CurrentUserRef): boolean =>
 
 /** What {@link resolveRef} answers for a scalar the reader does not have. */
 const NO_READER_VALUE: unique symbol = Symbol('no reader value')
+
+/** The account's value of one attribute; one it holds no value for matches no row. */
+const attributeOf = (
+  session: NonNullable<CurrentUserResolutionContext['session']>,
+  name: string
+): string | number | boolean | typeof NO_READER_VALUE => {
+  const value = session.attributes?.[name]
+  if (typeof value === 'number' || typeof value === 'boolean') return value
+  return typeof value === 'string' && value !== '' ? value : NO_READER_VALUE
+}
 
 const resolveRef = async (
   ref: CurrentUserRef,
@@ -186,9 +236,13 @@ const resolveRef = async (
     return ctx.fetchAssignments(session.userId, ref.path.tableSlug, ref.path.role)
   }
 
+  if (ref.path.kind === 'attribute') return attributeOf(session, ref.path.name)
+
   // activeAssignment — read the active-scope cookie set by P-6 with
-  // server-side validation and tamper-resistant fallback.
-  return resolveActiveAssignment(session.userId, ctx)
+  // server-side validation and tamper-resistant fallback. No active scope is a
+  // value the reader does not have: no row, never the empty text a row can hold.
+  const active = await resolveActiveAssignment(session.userId, ctx)
+  return active === '' ? NO_READER_VALUE : active
 }
 
 /**

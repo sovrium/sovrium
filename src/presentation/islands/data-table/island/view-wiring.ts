@@ -7,11 +7,11 @@
 
 import { gridPagination, pagerPagination } from './setup/row-cap'
 import { effectiveSelection } from './setup/use-grid-table'
+import type { DataTableRowClickAction } from '../data-row-types'
 import type { DataTableIslandProps } from './island-props'
 import type { readFailureWiring } from './read-failure-wiring'
 import type { useDataTableIslandSetup } from './use-island-setup'
 import type { DataTableViewProps } from './view-props'
-import type { DataTableRowClickAction } from '../data-row-types'
 
 /**
  * The data-table island's VIEW wiring: how its props, its setup and its read
@@ -75,6 +75,8 @@ function readViewProps({ props, setup, failure }: ViewWiringInput) {
     allColumns: setup.allColumns,
     totalRecords: failure.totalRecords,
     isLoading: setup.isLoading,
+    reading: setup.reading,
+    readNextPage: setup.readNextPage,
     unanswered: failure.unanswered,
     paginationConfig: failure.failedEmpty
       ? undefined
@@ -89,6 +91,7 @@ function readViewProps({ props, setup, failure }: ViewWiringInput) {
     narrowed: setup.narrowed,
     connectionStatus: setup.connectionStatus,
     ui: setup.ui,
+    onResetView: setup.onResetView,
   }
 }
 
@@ -132,6 +135,7 @@ function writeViewProps({ props, setup, readOnly, onRowClickAction }: ViewWiring
     canCreate: !readOnly && props.canCreate !== false,
     canDelete: !readOnly && props.canDelete !== false,
     isViewBound: props.isViewBound === true,
+    canExport: props.canExport !== false,
     selectedCount: Object.keys(setup.rowSelection).length,
     editingCell: editing.editingCell,
     autoSave: setup.inlineAutoSave,
@@ -147,8 +151,6 @@ function writeViewProps({ props, setup, readOnly, onRowClickAction }: ViewWiring
     onCellCommit: editing.commitCellValue,
     onRefresh: setup.handleRefresh,
     onBulkExecute: setup.onBulkExecute,
-    conflict: setup.conflict,
-    onDismissConflict: setup.dismissConflict,
   }
 }
 

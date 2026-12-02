@@ -30,6 +30,7 @@ import {
   searchAnyColumn,
   startsWithLiteral,
 } from '@/infrastructure/database/sql/dialect-sql-helpers'
+import { bucketFileRuleCondition } from '@/infrastructure/database/table-queries/bucket-file-rule-condition'
 import { notClaimed } from '@/infrastructure/storage/catalog-claim'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -261,6 +262,10 @@ const listFilesImpl = async (
     not(startsWithLiteral(files.key, CHAT_ATTACHMENT_KEY_PREFIX)),
     ...buildTypeConditions(filters),
     ...buildSearchConditions(filters),
+    ...(filters.keyPrefix === undefined ? [] : [startsWithLiteral(files.key, filters.keyPrefix)]),
+    ...(filters.fileRule === undefined
+      ? []
+      : [bucketFileRuleCondition(dialect, filters.scope.bucket, filters.fileRule)]),
     ...buildCursorConditions(filters),
   ]
 

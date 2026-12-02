@@ -14,6 +14,7 @@ import { StorageService } from '@/application/ports/services/storage-service'
 import { TypeScriptValidator } from '@/application/ports/services/typescript-validator'
 import { validateAiConfiguration } from '@/application/use-cases/ai/validate-ai-configuration'
 import { validateEcoAiRouting } from '@/application/use-cases/ai/validate-eco-ai-routing'
+import { checkBreachListAtBoot } from '@/application/use-cases/auth/breached-password-boot'
 import { reapInterruptedRuns } from '@/application/use-cases/automations/reap-interrupted-runs'
 import { decodeAppConfigObject } from '@/application/use-cases/config/decode-app-config'
 import {
@@ -275,6 +276,8 @@ const createServerInstance = (
     configHash: options.configHash,
     configPath: options.configPath,
     reload: options.reload,
+    deferBanner: options.deferBanner,
+    ...(options.carriedState === undefined ? {} : { carriedState: options.carriedState }),
     databaseStartup: deps.databaseStartup,
     renderPage: deps.pageRenderer.renderPage,
     renderNotFoundPage: deps.pageRenderer.renderNotFound,
@@ -311,6 +314,8 @@ export const startServer = (
     const served = servedBootAppOf(yield* decodeAndValidateApp(app), yield* ProcessEnv)
     const { app: validatedApp, authoredTableIds, notices: bootNotices } = served
     yield* validateBootEnvironment(validatedApp)
+    // The breach list a password check names must serve; a breached first-admin password is warned about.
+    yield* checkBreachListAtBoot(validatedApp)
     // No encryption-key gate here. A server does not refuse to boot without
     // `SOVRIUM_ENCRYPTION_KEY`; it runs on a key it provisions for
     // itself (`infrastructure/crypto/root-secret.ts`), resolved at the composition

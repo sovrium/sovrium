@@ -1,0 +1,67 @@
+# The way in for the clinic's people. Sign-up is closed (config/auth.yaml), so
+# this page only signs people in; an admin adds new accounts with
+# `sovrium admin create`. Patients never need it: the intake, the call-back
+# form and the booking answer without an account.
+#
+# An account with two-step sign-in turned on is sent on to /two-step for its
+# code. The single sign-on button appears once the identity provider is set
+# in the environment (BRIGHTWELL_SSO_CERT).
+name: sign-in
+path: /sign-in
+meta:
+  title: Sign in · Brightwell Clinic
+  description: Sign in to Brightwell Clinic's intakes and appointments.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    element: div
+    props:
+      className: flex min-h-screen items-center justify-center bg-muted px-5 py-12
+    children:
+      - type: container
+        props:
+          className: flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm
+        children:
+          - type: container
+            props:
+              className: flex items-center gap-2.5 text-sm font-semibold text-foreground
+            children:
+              - type: image
+                props:
+                  src: /brightwell-mark.svg
+                  alt: ''
+                  className: size-6
+              - type: text
+                element: span
+                content: Brightwell Clinic
+          - type: text
+            element: h1
+            props:
+              className: text-[22px] font-semibold tracking-tight text-foreground
+            content: Sign in
+          - type: form
+            props:
+              id: sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: email
+              onSuccess:
+                navigate: /
+              onTwoFactor:
+                navigate: /two-step
+          - type: form
+            props:
+              id: sso-sign-in-form
+            action:
+              type: auth
+              method: login
+              strategy: sso
+              onSuccess:
+                navigate: /
+          # Sign-up is closed, so a forgotten password goes through an admin.
+          - type: text
+            element: p
+            props:
+              className: text-sm text-muted-foreground
+            content: Forgot your password? Ask the practice manager to reset it.

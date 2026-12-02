@@ -38,7 +38,12 @@ import {
   type InstallMethod,
 } from '@/cli/commands/update-install-method'
 import { fetchLatestVersion, lookupFailure } from '@/cli/commands/update-latest-version'
-import { downloadAndReplace } from '@/cli/commands/update-replace'
+import {
+  binaryToReplace,
+  downloadAndReplace,
+  nodeSwapFileSystem,
+} from '@/cli/commands/update-replace'
+import { removeLeftoverOldBinary } from '@/cli/commands/update-windows-swap'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { UPDATE_HELP_TEXT } from '@/cli/runtime/update-help'
@@ -84,8 +89,8 @@ const showUpdateHelp = (): void => {
  * - homebrew/scoop → run the package manager (keeps its version ledger correct)
  * - docker         → print the `docker pull` instruction (a container can't self-update)
  * - desktop        → decline and name the Sovrium app, which owns the update
- * - binary         → self-replace from GitHub Releases (Unix); Windows raw binaries
- *                    are directed to Scoop/Docker (no running-exe overwrite)
+ * - binary         → self-replace from GitHub Releases; on Windows the running
+ *                    `.exe` is renamed to `.exe.old` and the new one written in its place
  */
 const runUpdateCommand = async (options?: Readonly<UpdateCommandOptions>): Promise<void> => {
   // `sovrium update --help` shows the update-specific help. The global
@@ -135,14 +140,10 @@ const runUpdateCommand = async (options?: Readonly<UpdateCommandOptions>): Promi
     return
   }
 
-  // installMethod === 'binary'
+  // installMethod === 'binary'. A previous Windows update parked the old binary
+  // as `<exe>.old`; it can be deleted once nothing runs from it (best effort).
   if (process.platform === 'win32') {
-    printLine(
-      'A running Windows executable cannot replace itself — nothing was updated.\n\n' +
-        'Install via Scoop or Docker so the manager owns the swap, or download the new\n' +
-        'binary from https://github.com/sovrium/sovrium/releases'
-    )
-    return
+    await removeLeftoverOldBinary(binaryToReplace(), nodeSwapFileSystem)
   }
 
   if (isNetworkDisabled()) {

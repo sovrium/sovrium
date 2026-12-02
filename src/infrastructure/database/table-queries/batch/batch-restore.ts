@@ -291,8 +291,9 @@ export const batchRestoreRecords =
             : wrapDatabaseError(`Failed to restore records in ${tableName}`)(error)
       )
 
-      yield* logRestoreActivities(db, session, tableName, restoredRecords)
+      // Reported first: its tables move before anything else runs after the commit.
       yield* reportCommittedRows(insertedRowChanges(tableName)(restoredRecords))
+      yield* logRestoreActivities(db, session, tableName, restoredRecords)
 
       return restoredRecords.length
     })

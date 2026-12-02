@@ -1,0 +1,150 @@
+# The support requests the help form sends in. Each one arrives by the
+# route-request workflow, which the form calls with a POST, or is typed in by
+# hand, or imported from a CSV. The workflow writes the route it took into
+# `route`, so the table says for every request which of the router's routes
+# handled it; an agent re-routes one by hand by dragging its card on
+# Requests by route.
+id: 1
+name: requests
+label: Request
+labelPlural: Requests
+fields:
+  - id: 1
+    name: request_ref
+    label: Request
+    type: single-line-text
+    required: true
+  - id: 2
+    name: customer_email
+    label: Customer email
+    type: email
+    required: true
+  - id: 3
+    name: subject
+    label: Subject
+    type: single-line-text
+    required: true
+  - id: 4
+    name: category
+    label: Category
+    type: single-select
+    options:
+      - Delivery
+      - Billing
+      - Account
+      - Other
+    default: Other
+  # 1 (can wait) to 5 (a parcel is lost today). The urgent route reads it.
+  - id: 5
+    name: priority
+    label: Priority
+    type: integer
+  # Which route of the router handled the request. Fallback is the route
+  # that runs when no filter matched.
+  - id: 6
+    name: route
+    label: Route
+    type: single-select
+    options:
+      - Urgent
+      - Standard
+      - Fallback
+  # How many parcels the request names: write-parcels returns the count of
+  # the parcels it wrote, and route-request keeps it here.
+  - id: 7
+    name: parcels
+    label: Parcels
+    type: integer
+  - id: 8
+    name: status
+    label: Status
+    type: single-select
+    required: true
+    options:
+      - Open
+      - Handled
+    default: Open
+  # When the request reached the app: stamped by route-request for one from
+  # the help form, by complete-request for one typed in or imported.
+  - id: 9
+    name: received_at
+    label: Received
+    type: datetime
+  - id: 10
+    name: notes
+    label: Notes
+    type: long-text
+  # A check digit a code step works out from the digits of the reference,
+  # so an agent reading a reference over the phone can tell a mistyped one:
+  # FB-2046 gives 2 + 0 + 4 + 6 = 12, so 2.
+  - id: 11
+    name: check_digit
+    label: Check digit
+    type: integer
+  # For a request filed under Other, the category the AI model suggests from
+  # its subject, so the requests to sort by hand come with a first guess.
+  # Empty without an AI provider, and for a request in another category.
+  - id: 12
+    name: suggested_category
+    label: Suggested category
+    type: single-select
+    options:
+      - Delivery
+      - Billing
+      - Account
+  # How the request came in: from the help form (route-request writes it),
+  # or typed in by an agent or imported from a CSV, which complete-request
+  # then routes the same way.
+  - id: 13
+    name: source
+    label: Came in by
+    type: single-select
+    options:
+      - Help form
+      - By hand
+    default: By hand
+
+views:
+  - id: requests_all
+    name: All requests
+    isDefault: true
+    sorts:
+      - { field: received_at, direction: desc }
+  - id: requests_urgent
+    name: Urgent
+    filters:
+      and:
+        - { field: route, operator: equals, value: Urgent }
+    sorts:
+      - { field: received_at, direction: asc }
+  - id: requests_fallback
+    name: Fallback
+    filters:
+      and:
+        - { field: route, operator: equals, value: Fallback }
+    sorts:
+      - { field: received_at, direction: asc }
+  - id: requests_by_route
+    name: By route
+    sorts:
+      - { field: received_at, direction: desc }
+    groupBy:
+      field: route
+
+# The support assistant may read this table (config/agents/support-assistant.yaml).
+aiAccess: true
+
+# Agents work the requests; only an admin deletes one. The depot dispatcher
+# reads no request: they hold the customers' addresses. The count, the check
+# digit and the suggested category are the workflows' to write, so a person
+# reads them and never types them (an admin may correct one).
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]
+  fields:
+    - { field: parcels, read: [admin, member], write: [admin] }
+    - { field: check_digit, read: [admin, member], write: [admin] }
+    - { field: suggested_category, read: [admin, member], write: [admin] }
+    - { field: source, read: [admin, member], write: [admin] }

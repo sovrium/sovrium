@@ -7,18 +7,33 @@
 
 import { saveForLaterOffer } from './form-save-for-later-labels'
 import type { FormLinkState } from './form-prefill-resolver'
-import type { PrefillValue } from './form-resolved-field'
+import type { MatrixPrefill, PrefillValue } from './form-resolved-field'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
+
+/** A list of texts: a set of choices, a ranking's order, a statement's columns. */
+const isTextList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+
+/** A stored matrix answer: each statement's column, or its columns. */
+const isMatrixAnswer = (value: unknown): value is MatrixPrefill =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((entry) => typeof entry === 'string' || isTextList(entry))
+
+/** One row of a repeating group: its answers, by column. */
+const isMatrixAnswerOrRow = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A stored answer as an input's starting value; anything else is left out. */
 const asPrefillValue = (value: unknown): PrefillValue | undefined => {
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return value
   }
-  if (Array.isArray(value) && value.every((entry) => typeof entry === 'string')) {
-    return value as readonly string[]
-  }
+  if (isTextList(value) || isMatrixAnswer(value)) return value
+  // A repeating group's rows: each row's answers.
+  if (Array.isArray(value) && value.every(isMatrixAnswerOrRow)) return value
   return undefined
 }
 
@@ -41,6 +56,10 @@ export interface FormBodyLink {
   readonly editing?: boolean
   /** A resume link that found nothing: the page says so, never why. */
   readonly unavailable?: boolean
+  /** The step (or question) a resumed draft reopens at. */
+  readonly step?: string
+  /** The earlier submission the page starts from (`?from=`), posted back with the answers. */
+  readonly from?: string
 }
 
 /** What a private link, and the save-for-later offer, change on a body. */
@@ -58,12 +77,20 @@ export function bodyLinkOverrides(
   return {
     // Where it posts, and the language its answers are filed under (an app
     // declaring languages): a translatable field's answer is the page's language.
-    post: { action: link?.action, lang: where.languages === undefined ? undefined : where.lang },
-    offer: saveForLaterOffer(form, {
-      standalone: !where.embed && !where.embedded,
-      editing: link?.editing === true,
-      lang: where.lang,
-      languages: where.languages,
-    }),
+    // A page started from an earlier submission names it again, so the server reads it back.
+    post: {
+      action: link?.action,
+      lang: where.languages === undefined ? undefined : where.lang,
+      from: link?.from,
+    },
+    offer: {
+      ...saveForLaterOffer(form, {
+        standalone: !where.embed && !where.embedded,
+        editing: link?.editing === true,
+        lang: where.lang,
+        languages: where.languages,
+      }),
+      ...(link?.step === undefined ? {} : { resumeStep: link.step }),
+    },
   }
 }

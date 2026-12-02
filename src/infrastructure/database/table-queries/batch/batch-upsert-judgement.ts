@@ -21,7 +21,7 @@ import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   upsertCreateKey,
-  type InTransactionRuleJudge,
+  type UpsertRuleJudge,
   type JudgedRows,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import { DatabaseError } from '@/infrastructure/database'
@@ -78,7 +78,7 @@ export const judgedMatch = (
   on: TransactionOn,
   tableName: string,
   match: { readonly index: number; readonly existing: Readonly<Record<string, unknown>> },
-  judge: InTransactionRuleJudge | undefined
+  judge: UpsertRuleJudge | undefined
 ): Effect.Effect<void, BusinessRuleViolationError | DatabaseError> => {
   if (judge === undefined) return Effect.void
   const recordId = String(match.existing['id'])
@@ -101,8 +101,8 @@ export const judgedMatch = (
  */
 export const judgedCreate = (
   create: { readonly index: number; readonly fields: Readonly<Record<string, unknown>> },
-  judge: InTransactionRuleJudge | undefined
-): Effect.Effect<void, BusinessRuleViolationError> => {
+  judge: UpsertRuleJudge | undefined
+): Effect.Effect<void, BusinessRuleViolationError | DatabaseError> => {
   const refusal = judge?.(new Map([[upsertCreateKey(create.index), create.fields]]))
   return refusal === undefined ? Effect.void : Effect.fail(refusal)
 }
@@ -178,7 +178,7 @@ export const judgedUpsert = (
       readonly fieldsToMergeOn: readonly string[]
       readonly hiddenIds: readonly string[]
     }
-    readonly judge: InTransactionRuleJudge | undefined
+    readonly judge: UpsertRuleJudge | undefined
   }
 ): Effect.Effect<void, BusinessRuleViolationError | DatabaseError> => {
   const { merge, judge } = params

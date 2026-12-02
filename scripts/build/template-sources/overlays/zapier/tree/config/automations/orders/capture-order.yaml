@@ -1,0 +1,287 @@
+# A sale becomes an order: the shop POSTs each sale here, and the order lands
+# in the Orders table, with its buyer, its lines and its packing label.
+#
+# Read it top to bottom, one step after another, as you would read a workflow
+# in any automation tool: a trigger, then its steps in order.
+#
+#  1. The trigger is a webhook. POST a JSON body (`ref`, `email`, `total`,
+#     `items`, `channel`, and optionally `notes` and `lines`) to
+#       /api/automations/capture-order/webhook
+#     with the header `Authorization: Bearer <ORDERS_WEBHOOK_TOKEN>`. A
+#     request without the token is refused with a 401 and runs nothing. Send
+#     JSON with `Content-Type: application/json`: a body that is not valid
+#     JSON is answered 500.
+#  2. A condition drops the shop's test orders: a body with `"test": true`
+#     stops the run there, as a success. The sample below is such a test
+#     order, so running this workflow by hand from the console tries every
+#     step up to here and writes nothing.
+#  3. A wholesale sale of 1,000 euros or more waits for an admin to approve
+#     it before anything is written. It shows on the Approvals page; a
+#     rejected one ends the run with no order.
+#  4. The buyer is found by email, or added the first time.
+#  5. A running number, kept between runs, gives the order the next one.
+#  6. The order is written, with its owner from the follow-up rules. Its
+#     company and its notes in English are AI fields of the table: they
+#     fill themselves once the order exists.
+#  7. A code step writes the packing note, and the packing-label workflow,
+#     called with the order's details, answers with the label.
+#  8. The lines of the sale become order lines, one per article, whether the
+#     shop sends them as a list (`lines`) or the stall's card reader sends
+#     two comma-separated lists (`skus`, `quantities`).
+#  9. Branches. Every branch whose condition holds runs, in order, so a
+#     large order from the market stall runs both: a large order emails the
+#     owner, and a market-stall order is marked Packed, since it left with
+#     its buyer.
+#
+# At most five runs at once: a burst of sales waits its turn instead of
+# racing for the running number. A flood of sales is held for review: list
+# what was held with `sovrium automations held capture-order`, then release
+# it with `--release` or drop it with `--discard`.
+name: capture-order
+label: New sale → order
+description: Turn each sale the shop POSTs into an order, then route it by size and channel.
+enabled: true
+# A run that fails halfway undoes the records it wrote, newest first, so a
+# sale is either a whole order (buyer, order, lines) or nothing. Replay it
+# from Run history once the cause is fixed.
+onFailure: rollback
+concurrency:
+  limit: 5
+  # A burst of more than 60 sales in a minute is not the shop: it is a loop
+  # or a replay gone wrong. The runs past that are held, not run, and an
+  # approval asks an admin to release or discard them.
+  floodProtection:
+    runs: 60
+    withinSeconds: 60
+    approvers: all-admins
+triggers:
+  - name: shop
+    type: webhook
+    method: POST
+    auth:
+      type: bearer
+      token: $env.ORDERS_WEBHOOK_TOKEN
+  # An admin may also start it by hand with a sale of her own, from the
+  # console or POST /api/automations/capture-order/trigger: a sale with
+  # "test": true tries the workflow up to the condition and writes nothing.
+  - name: by-hand
+    type: manual
+actions:
+  - name: skipTestOrders
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{trigger.data.body.test}}'
+            operator: notEquals
+            value: true
+      onFalse: stop
+  - name: holdLargeWholesale
+    type: path
+    operator: branch
+    props:
+      mode: first-match
+      paths:
+        - name: large-wholesale
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.channel}}'
+                operator: equals
+                value: Wholesale
+              - field: '{{trigger.data.body.total}}'
+                operator: greaterThanOrEqual
+                value: 1000
+          actions:
+            - name: approveLargeWholesale
+              type: approval
+              operator: request
+              props:
+                approvers: all-admins
+                message: 'Wholesale order {{trigger.data.body.ref}} of {{formatCurrency trigger.data.body.total "EUR" "en-GB"}} from {{trigger.data.body.email}}: take it?'
+                options:
+                  - { value: approve, label: Take the order }
+                  - { value: reject, label: Turn it down }
+                timeout: 7d
+                onTimeout: reject
+        # Every other sale goes straight on.
+        - name: other-sales
+          actions: []
+  - name: findBuyer
+    type: record
+    operator: upsert
+    props:
+      table: buyers
+      filter:
+        conditions:
+          - field: email
+            operator: equals
+            value: '{{trigger.data.body.email}}'
+      data:
+        email: '{{trigger.data.body.email}}'
+  - name: nextNumber
+    type: state
+    operator: increment
+    props:
+      key: order-number
+      namespace: orders
+  - name: findFollowUp
+    type: record
+    operator: list
+    props:
+      table: follow_up_rules
+      filter:
+        conditions:
+          - field: channel
+            operator: equals
+            value: '{{trigger.data.body.channel}}'
+      limit: 1
+  - name: createOrder
+    type: record
+    operator: create
+    props:
+      table: orders
+      data:
+        order_ref: '{{trigger.data.body.ref}}'
+        customer_email: '{{trigger.data.body.email}}'
+        buyer: '{{findBuyer.id}}'
+        total: '{{trigger.data.body.total}}'
+        items: '{{trigger.data.body.items}}'
+        channel: '{{trigger.data.body.channel}}'
+        notes: '{{trigger.data.body.notes}}'
+        sequence: '{{nextNumber.value}}'
+        owner: '{{findFollowUp.records.0.person}}'
+        received_at: '{{now}}'
+  - name: packingNote
+    type: code
+    operator: runTypescript
+    props:
+      inputData:
+        items: '{{trigger.data.body.items}}'
+        channel: '{{trigger.data.body.channel}}'
+      code: |
+        async function execute(context) {
+          const items = Number(context.inputData.items ?? 0)
+          const box = items > 20 ? 'a carton' : items > 5 ? 'a box' : 'an envelope'
+          return { note: `Pack ${items} items in ${box}` }
+        }
+  - name: packingLabel
+    type: automation
+    operator: call
+    props:
+      name: packing-label
+      mode: sync
+      inputData:
+        ref: '{{trigger.data.body.ref}}'
+        channel: '{{trigger.data.body.channel}}'
+        items: '{{trigger.data.body.items}}'
+  - name: completeOrder
+    type: record
+    operator: update
+    props:
+      table: orders
+      id: '{{createOrder.result.id}}'
+      data:
+        packing_note: '{{packingNote.result.note}}'
+        packing_label: '{{packingLabel.result.label}}'
+  - name: writeLines
+    type: path
+    operator: branch
+    props:
+      mode: all-matching
+      paths:
+        - name: line-list
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.lines}}'
+                operator: isNotEmpty
+          actions:
+            - name: eachLine
+              type: loop
+              operator: each
+              props:
+                items: '{{trigger.data.body.lines}}'
+                actions:
+                  - name: writeLine
+                    type: record
+                    operator: create
+                    props:
+                      table: order_lines
+                      data:
+                        of_order: '{{createOrder.result.id}}'
+                        order_ref: '{{trigger.data.body.ref}}'
+                        sku: '{{loop.item.sku}}'
+                        qty: '{{loop.item.qty}}'
+        - name: basket-lists
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.skus}}'
+                operator: isNotEmpty
+          actions:
+            - name: zipBasket
+              type: data
+              operator: lineItems
+              props:
+                fields:
+                  sku: '{{trigger.data.body.skus}}'
+                  qty: '{{trigger.data.body.quantities}}'
+            - name: eachBasketLine
+              type: loop
+              operator: each
+              props:
+                items: '{{zipBasket.result}}'
+                actions:
+                  - name: writeBasketLine
+                    type: record
+                    operator: create
+                    props:
+                      table: order_lines
+                      data:
+                        of_order: '{{createOrder.result.id}}'
+                        order_ref: '{{trigger.data.body.ref}}'
+                        sku: '{{loop.item.sku}}'
+                        qty: '{{loop.item.qty}}'
+  - name: route
+    type: path
+    operator: branch
+    props:
+      mode: all-matching
+      paths:
+        - name: large-order
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.total}}'
+                operator: greaterThanOrEqual
+                value: 200
+          actions:
+            # The owner hears of a large order twice, on purpose: this email
+            # at once, and a text from text-owner ten minutes later only if
+            # the order is still waiting to be packed.
+            - name: tellOwner
+              type: email
+              operator: send
+              props:
+                to: lou.martin@birchandco.example
+                subject: 'Large order: {{trigger.data.body.ref}}'
+                body: |
+                  <p>{{trigger.data.body.ref}} came in at {{trigger.data.body.total}} €
+                  for {{trigger.data.body.items}} items. It is in Orders.</p>
+        - name: market-stall
+          condition:
+            conditions:
+              - field: '{{trigger.data.body.channel}}'
+                operator: equals
+                value: Market stall
+          actions:
+            - name: markPacked
+              type: record
+              operator: update
+              props:
+                table: orders
+                filter:
+                  conditions:
+                    - field: id
+                      operator: equals
+                      value: '{{createOrder.result.id}}'
+                data:
+                  status: Packed

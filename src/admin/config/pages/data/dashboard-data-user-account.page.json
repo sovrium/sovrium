@@ -37,7 +37,7 @@
                 "type": "breadcrumb",
                 "separator": "›",
                 "props": {
-                  "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+                  "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
                   "data-testid": "breadcrumb"
                 },
                 "derive": "path",
@@ -79,6 +79,30 @@
           },
           "children": [
             {
+              "type": "link",
+              "key": "user-back-link",
+              "props": {
+                "href": "/users",
+                "className": "inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4",
+                "data-testid": "user-back-link"
+              },
+              "children": [
+                {
+                  "type": "icon",
+                  "props": {
+                    "name": "arrow-left",
+                    "size": 20,
+                    "aria-hidden": "true"
+                  }
+                },
+                {
+                  "type": "text",
+                  "element": "span",
+                  "content": "$t:admin.common.back.users"
+                }
+              ]
+            },
+            {
               "type": "container",
               "key": "identity",
               "element": "div",
@@ -115,7 +139,7 @@
                           "type": "text",
                           "element": "h1",
                           "props": {
-                            "className": "text-foreground text-2xl font-semibold tracking-tight"
+                            "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
                           },
                           "content": "$record.name"
                         },
@@ -129,11 +153,22 @@
                           "badgeVariant": "success",
                           "visibility": {
                             "record": {
-                              "field": "banned",
-                              "eq": false
+                              "field": "status",
+                              "eq": "active"
                             }
                           },
                           "content": "$t:admin.users.state.active"
+                        },
+                        {
+                          "type": "badge",
+                          "badgeVariant": "outline",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "unclaimed"
+                            }
+                          },
+                          "content": "$t:admin.users.status.unclaimed"
                         },
                         {
                           "type": "badge",
@@ -235,13 +270,7 @@
                         "responseEnvelope": "better-auth",
                         "onSuccess": {
                           "type": "toast",
-                          "message": "$t:admin.users.roleUpdated",
-                          "refetch": [
-                            "admin-user-account-header",
-                            "admin-user-account-actions",
-                            "admin-user-account-facts",
-                            "admin-user-account-danger"
-                          ]
+                          "message": "$t:admin.users.roleUpdated"
                         }
                       }
                     },
@@ -276,13 +305,7 @@
                         },
                         "onSuccess": {
                           "type": "toast",
-                          "message": "$t:admin.users.groupsUpdated",
-                          "refetch": [
-                            "admin-user-account-header",
-                            "admin-user-account-actions",
-                            "admin-user-account-facts",
-                            "admin-user-account-danger"
-                          ]
+                          "message": "$t:admin.users.groupsUpdated"
                         }
                       }
                     },
@@ -310,14 +333,23 @@
                         "responseEnvelope": "better-auth",
                         "onSuccess": {
                           "type": "toast",
-                          "message": "$t:admin.users.unbanned",
-                          "refetch": [
-                            "admin-user-account-header",
-                            "admin-user-account-actions",
-                            "admin-user-account-facts",
-                            "admin-user-account-danger"
-                          ]
+                          "message": "$t:admin.users.unbanned"
                         }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "label": "$t:admin.users.exportData",
+                      "variant": "outline",
+                      "size": "sm",
+                      "props": {
+                        "type": "button"
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "mode": "download",
+                        "url": "/api/admin/users/$record.id/export",
+                        "filename": "$record.email.json"
                       }
                     }
                   ]
@@ -356,7 +388,7 @@
                     {
                       "type": "description-list",
                       "props": {
-                        "className": "px-4",
+                        "className": "px-4 [&_dd]:break-words",
                         "data-testid": "user-account-facts"
                       },
                       "items": [
@@ -417,7 +449,7 @@
                   "type": "text",
                   "element": "h2",
                   "props": {
-                    "className": "text-foreground text-md font-medium"
+                    "className": "text-foreground text-sm font-medium"
                   },
                   "content": "$t:admin.users.account.access.heading"
                 },
@@ -468,23 +500,19 @@
                     "columns": [
                       {
                         "field": "table_slug",
-                        "label": "$t:admin.common.table",
-                        "sortable": false
+                        "label": "$t:admin.common.table"
                       },
                       {
                         "field": "record_labels",
-                        "label": "$t:admin.common.records",
-                        "sortable": false
+                        "label": "$t:admin.common.records"
                       },
                       {
                         "field": "role",
-                        "label": "$t:admin.common.role",
-                        "sortable": false
+                        "label": "$t:admin.common.role"
                       },
                       {
                         "field": "created_at",
                         "label": "$t:admin.users.granted",
-                        "sortable": false,
                         "format": "short-date"
                       }
                     ],
@@ -507,7 +535,7 @@
                   "type": "text",
                   "element": "h2",
                   "props": {
-                    "className": "text-foreground text-md font-medium"
+                    "className": "text-foreground text-sm font-medium"
                   },
                   "content": "$t:admin.users.account.roles.heading"
                 },
@@ -653,13 +681,7 @@
                                 "responseEnvelope": "better-auth",
                                 "onSuccess": {
                                   "type": "toast",
-                                  "message": "$t:admin.users.sessionsEnded",
-                                  "refetch": [
-                                    "admin-user-account-header",
-                                    "admin-user-account-actions",
-                                    "admin-user-account-facts",
-                                    "admin-user-account-danger"
-                                  ]
+                                  "message": "$t:admin.users.sessionsEnded"
                                 }
                               }
                             }
@@ -707,13 +729,7 @@
                                 "responseEnvelope": "better-auth",
                                 "onSuccess": {
                                   "type": "toast",
-                                  "message": "$t:admin.users.banned",
-                                  "refetch": [
-                                    "admin-user-account-header",
-                                    "admin-user-account-actions",
-                                    "admin-user-account-facts",
-                                    "admin-user-account-danger"
-                                  ]
+                                  "message": "$t:admin.users.banned"
                                 }
                               }
                             }

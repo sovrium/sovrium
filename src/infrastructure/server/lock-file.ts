@@ -94,14 +94,24 @@ export const removeLockFile = async (): Promise<void> => {
 }
 
 /**
- * Check if a process with the given PID is still running
+ * Check if a process with the given PID is still running.
+ *
+ * `kill(pid, 0)` sends nothing; it asks whether the process exists. `EPERM`
+ * means it exists and belongs to another account, so it is running: a lock
+ * that account's server holds is held, and nothing may start or restart over
+ * it. Only `ESRCH` (no such process), or any other failure, reads as gone.
+ *
+ * @param kill - The signal call, replaceable to prove each answer
  */
-export const isProcessRunning = (pid: number): boolean => {
+export const isProcessRunning = (
+  pid: number,
+  kill: (pid: number, signal: number) => unknown = process.kill
+): boolean => {
   try {
-    process.kill(pid, 0)
+    kill(pid, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    return (error as { readonly code?: unknown } | undefined)?.code === 'EPERM'
   }
 }
 

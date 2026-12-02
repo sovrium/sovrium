@@ -30,7 +30,7 @@ import {
 import { EmailSender } from '@/application/ports/services/email-sender'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
 import { durationToMs } from '@/domain/kernel/time/parse-duration'
-import { displayNameOf } from '@/domain/models/app/display-name-service'
+import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { signatureReminderMail } from '@/domain/models/app/signatures/signature-reminder-service'
 import { signingLinkPath } from '@/domain/models/app/signatures/signature-request-service'
 import { nowInstant, signingPagePath, type SignatureFlowOf } from './signature-request-effects'
@@ -47,9 +47,9 @@ const mailReminder = (
     const origin = yield* (yield* ServerOrigin).current
     yield* (yield* EmailSender).send({
       to: candidate.email,
-      fromName: displayNameOf(app),
+      fromName: mailDisplayNameOf(app),
       ...signatureReminderMail({
-        ...{ appName: displayNameOf(app), displayName: candidate.displayName ?? '' },
+        ...{ appName: mailDisplayNameOf(app), displayName: candidate.displayName ?? '' },
         link: `${origin}${signingLinkPath(input.path, input.token)}`,
         expiresAt:
           candidate.expiresAtMs === undefined

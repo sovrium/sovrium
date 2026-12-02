@@ -6,11 +6,20 @@
  */
 
 import type { EmbeddedAppMount } from '@/application/ports/contracts/embedded-app-mount'
+import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
+import type {
+  PlannedReadMade,
+  ReadEndpointAnswer,
+  ReadEndpointPage,
+} from '@/application/ports/services/page-endpoint-reads'
+import type { PageRegions } from '@/application/ports/services/page-regions'
 import type {
   FetchSitemapRecords,
   PageRenderResult,
   RenderRssFeed,
 } from '@/application/ports/services/page-renderer'
+import type { PageSections } from '@/application/ports/services/page-sections'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { ViewerIdentity } from '@/domain/models/app/pages/component-session-visibility-service'
@@ -59,6 +68,13 @@ export interface HonoAppConfig {
    * half-mounted surface.
    */
   readonly adminMounts?: readonly EmbeddedAppMount[]
+  /**
+   * Whether this server serves draft languages (`PAGES_PREVIEW_DRAFT_LANGUAGES`),
+   * as the environment was decoded once when the server started. INJECTED by
+   * the composition root like `adminMounts`: no route reads the environment
+   * again, inside a request's context or outside it. Absent means no.
+   */
+  readonly draftLanguagesServed?: boolean
   readonly renderPage: (
     app: App,
     path: string,
@@ -85,6 +101,14 @@ export interface HonoAppConfig {
         endpoint: string,
         rowsKey: string
       ) => Promise<readonly Record<string, unknown>[]>
+      /** The same read with the total the route reports: see the port (`page-renderer.ts`). */
+      readonly fetchSystemPage?: ReadEndpointPage
+      /** A read's whole answer: see the port (`page-renderer.ts`). */
+      readonly fetchSystemAnswer?: ReadEndpointAnswer
+      /** Which planned reads this render may draw from: see the port (`page-endpoint-reads.ts`). */
+      readonly plannedReadMade?: PlannedReadMade
+      readonly sections?: PageSections // a page that may be sent in parts (`page-sections.ts`)
+      readonly regions?: PageRegions // some of its regions alone (`page-regions.ts`)
       /**
        * The SINGLE-RECORD sibling, for a page-level `{ system }`
        * binding. Unlike the rows reader above, its absence is MEANINGFUL rather
@@ -108,6 +132,10 @@ export interface HonoAppConfig {
       readonly viewerIdentity?: ViewerIdentity | undefined
       /** A design-system specimen, drawn on sample readers: see the port (`page-renderer.ts`). */
       readonly specimen?: boolean
+      /** A mounted page's bound record, read for its operator: see the port (`bound-record-operator.ts`). */
+      readonly boundRecordOperator?: BoundRecordOperator
+      /** The table passwords the visitor typed on a page: see the port (`page-renderer.ts`). */
+      readonly unlockedReadPasswords?: ReadonlySet<string>
     }
   ) => PageRenderResult | Promise<PageRenderResult>
   readonly renderNotFoundPage: (
@@ -145,4 +173,20 @@ export interface HonoAppConfig {
    * `headers`.
    */
   readonly endedSession?: (headers: Headers) => readonly SessionCookie[] | undefined
+  /**
+   * The session `getSession` resolved for the request carrying `headers`, or
+   * `undefined` when it resolved none. Read after `getSession` ran on the same
+   * `headers`: every read the page makes as its reader adopts it, so the
+   * reader is resolved once per page, from the page's own request.
+   */
+  readonly resolvedSession?: (headers: Headers) => UserSession | undefined
+  /**
+   * Record one read a page's render made of the app's own API in the request's
+   * page timings (`Server-Timing`): its interval, and the endpoint as
+   * configured (placeholders unfilled), when the reader knows it.
+   */
+  readonly recordEndpointRead?: (
+    interval: { readonly start: number; readonly end: number },
+    configuredEndpoint: string | undefined
+  ) => void
 }

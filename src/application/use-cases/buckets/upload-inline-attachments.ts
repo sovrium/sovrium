@@ -22,7 +22,7 @@
  * different file than the one it meant.
  *
  * An inline value is an upload, so it is held to what an upload to the
- * column's bucket is held to (`checkUploadFile`): a `name` that is one path
+ * column's bucket is held to (`judgeBucketUpload`, the type its content shows): a `name` that is one path
  * segment — it becomes the tail of the storage key, and `../` there would name
  * another file's bytes on a local disk — the bucket's size cap and MIME types;
  * and to the column's own `maxFileSize`, `allowedFileTypes` and `maxFiles`,
@@ -38,10 +38,12 @@
  */
 
 import { Effect } from 'effect'
+import { noteFileStoredForWrite } from '@/application/ports/services/files-stored-for-write'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { stopOnceAnswered } from '@/application/ports/services/write-context'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
-import { checkUploadFile } from '@/application/use-cases/buckets/upload-policy'
-import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
+import { checkUploadShape, judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
+import { judgeUpload } from '@/domain/kernel/identity/upload-claims'
 import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
 import {
   attachmentFieldsOf,
@@ -105,11 +107,19 @@ const uploadInlinePayload = (
   Effect.gen(function* () {
     const storage = yield* StorageService
     const bytes = Uint8Array.from(Buffer.from(payload.content, 'base64'))
-    const mimeType = payload.mimeType ?? inferMimeFromKey(payload.name)
+    // Stored, and served, as the most specific of what its content bears out.
+    const mimeType = judgeUpload(
+      bytes,
+      { name: payload.name, mimeType: payload.mimeType ?? '' },
+      'name'
+    ).stored
     const key = `${crypto.randomUUID()}-${payload.name}`
-    yield* storage
-      .upload(key, bytes, mimeType, target)
-      .pipe(Effect.mapError(storageUnavailable(fieldName, 'the supplied file could not be stored')))
+    const unstored = storageUnavailable(fieldName, 'the supplied file could not be stored')
+    // A request answered in its handler's place stores nothing more.
+    yield* Effect.mapError(stopOnceAnswered, unstored)
+    yield* storage.upload(key, bytes, mimeType, target).pipe(Effect.mapError(unstored))
+    // Removed again if the record it is stored for is stopped before its commit.
+    yield* noteFileStoredForWrite({ key, bucket: target.bucket })
     return { key, name: payload.name, mimeType, size: bytes.length }
   })
 
@@ -136,24 +146,28 @@ const payloadRefusal = (
   const bucket = resolveUploadBucket(scope.app, bucketForField(scope, fieldName))
   if (bucket === undefined) return 'the column is bound to no bucket'
   const size = decodedSize(payload.content)
-  const type = payload.mimeType ?? inferMimeFromKey(payload.name)
-  const upload = checkUploadFile(bucket, { name: payload.name, size, type })
-  return upload?.message ?? fieldRuleRefusal(scope, fieldName, { name: payload.name, size })
+  const shape = checkUploadShape(bucket, { name: payload.name, size })
+  if (shape !== undefined) return shape.message
+  const bytes = Uint8Array.from(Buffer.from(payload.content, 'base64'))
+  const declared = { name: payload.name, bytes, declaredType: payload.mimeType ?? '' }
+  const judged = judgeBucketUpload(bucket, declared)
+  if ('reason' in judged) return judged.message
+  return fieldRuleRefusal(scope, fieldName, { name: payload.name, size, vouched: judged.vouched })
 }
 
 /** Why a file of `name` and `size` breaks the column's own `maxFileSize` or `allowedFileTypes`. */
 const fieldRuleRefusal = (
   scope: Readonly<AttachmentScope>,
   fieldName: string,
-  file: { readonly name: string; readonly size: number }
+  file: { readonly name: string; readonly size: number; readonly vouched: readonly string[] }
 ): string | undefined => {
   const field = attachmentFieldsOf(scope).find((candidate) => candidate.name === fieldName)
   if (field?.maxFileSize !== undefined && file.size > field.maxFileSize) {
     return `file size ${file.size} bytes exceeds the maximum of ${field.maxFileSize} bytes`
   }
   const allowed = field?.allowedFileTypes ?? []
-  return allowed.length > 0 && !isMimeTypeAllowed(inferMimeFromKey(file.name), allowed)
-    ? `file type not allowed; allowed file types: ${allowed.join(', ')}`
+  return allowed.length > 0 && !file.vouched.some((type) => isMimeTypeAllowed(type, allowed))
+    ? `file '${file.name}' is not a type this column takes: its content is not what its name or declared type says; allowed file types: ${allowed.join(', ')}`
     : undefined
 }
 

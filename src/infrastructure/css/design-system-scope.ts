@@ -28,8 +28,8 @@
  * design-system specimens address (the admin design system specs), it still
  * carries the operator's own `components[]` classes into the candidate corpus —
  * which the chrome cascade does not, since the chrome draws none of them — and
- * it is still an input to the console's stylesheet identity and to
- * `canServePrecompiledFile`. Collapsing it into the chrome cascade is a real
+ * it is still an input to the console's stylesheet identity and to its
+ * compile key, which the pre-compiled stamp digests. Collapsing it into the chrome cascade is a real
  * simplification and a separate change, owned by the design-system console,
  * with its own proof that the specimens still distinguish the two subtrees.
  *

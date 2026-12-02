@@ -25,7 +25,7 @@ import { listMemberFragmentOn } from './table-queries/server-operator-fragment'
 import type { Dialect, TransactionOn } from './drizzle/layer'
 
 /** "`column` lists `userId`", on `dialect`. */
-const listNamesUser = (dialect: Dialect, column: string, userId: string): Readonly<SQL> =>
+export const listNamesUser = (dialect: Dialect, column: string, userId: string): Readonly<SQL> =>
   listMemberFragmentOn(dialect.kind, sql.identifier(column), userId)
 
 /** `column` less every occurrence of `userId`, keeping the others in their order. */

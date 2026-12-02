@@ -11,6 +11,7 @@ import {
   InvitationKitError,
   type InvitationKit,
 } from '@/application/ports/services/invitation-issuer'
+import { displayNameOf } from '@/domain/models/app/display-name-service'
 import { mountedInvitationPages } from '@/domain/models/app/pages/invitation-link-service'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 
@@ -53,9 +54,10 @@ export const ConfigInvitationIssuerLive: Layer.Layer<ConfigInvitationIssuer, nev
               return {
                 services: createInvitationServices(instance, {
                   database,
+                  app,
                   linkPages: () => mountedInvitationPages(adminMountsFor(app)),
                 }),
-                mailer: createEmailHandlers(app.auth, app.name, undefined, app.languages),
+                mailer: createEmailHandlers(app.auth, displayNameOf(app), undefined, app.languages),
               }
             },
             catch: (cause) => new InvitationKitError({ cause }),

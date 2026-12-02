@@ -121,9 +121,12 @@ export const ChartMissingAxes = ({ strings }: { readonly strings: ViewStrings })
 export function ChartFailure({
   error,
   strings,
+  onRetry,
 }: {
   readonly error: unknown
   readonly strings: ViewStrings
+  /** Ask again: a refused read (a spent read budget) offers it. */
+  readonly onRetry: () => void
 }): ReactElement {
   return (
     <ViewError
@@ -131,6 +134,7 @@ export function ChartFailure({
       words={WORDS}
       error={error}
       strings={strings}
+      onRetry={onRetry}
       attributes={STATE.error}
     />
   )

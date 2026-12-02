@@ -6,14 +6,12 @@
  */
 
 import { Effect } from 'effect'
-import { OutboundHttp, outboundText } from '@/application/ports/services/outbound-http'
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/domain/kernel/time/timeouts'
-import { parseJsonResponseBody } from '@/domain/kernel/url/json-response-body'
 import { appendQueryObject } from '@/domain/kernel/url/query-string'
 import { connectionHeaderRefusal, resolveConnectionHeaders, withAuthQuery } from './auth-headers'
 import { boundTarget } from './credential-binding'
 import { decodedHandler } from './decoded-handler'
-import { blockedRequestFailure, httpStatusFailure, requestFailure } from './http-failure'
+import { performHttpWithResponseOutput } from './http-perform'
 import {
   HttpDeleteSettings,
   HttpGetSettings,
@@ -22,6 +20,7 @@ import {
   HttpPutSettings,
   HttpRequestSettings,
 } from './http-settings'
+import { outboundRequestSite } from './outbound-refusal-log'
 import { actionAttributes, serializeActionBody } from './shared'
 import type { DecodedAction, TypedActionHandler } from './decoded-handler'
 import type { HttpBodyVerbAction, HttpCommonProps } from './http-settings'
@@ -87,7 +86,8 @@ const missingUrl = (operator: string): ActionOutcome => ({
 const runHttpRequest: TypedActionHandler<DecodedAction<typeof HttpRequestSettings>> = (
   action,
   app,
-  automation
+  automation,
+  runContext
 ) =>
   Effect.gen(function* () {
     const { props } = action
@@ -112,6 +112,7 @@ const runHttpRequest: TypedActionHandler<DecodedAction<typeof HttpRequestSetting
       headers,
       body,
       timeoutMs: timeoutMsOf(props),
+      site: outboundRequestSite(action, automation, runContext),
     })
   }).pipe(
     Effect.withSpan('automations.handle-http-request', { attributes: actionAttributes(action) })
@@ -120,105 +121,29 @@ const runHttpRequest: TypedActionHandler<DecodedAction<typeof HttpRequestSetting
 export const handleHttpRequest = decodedHandler(HttpRequestSettings, runHttpRequest)
 
 /**
- * The hard cap on a captured response body, in BYTES: the body is read up to
- * it and the rest is never downloaded, so a misbehaving upstream can neither
- * swell run-history memory nor hold the run open with an answer that never
- * ends. Hitting it is reported as `truncated` — past the cap the JSON parse of
- * the mutilated text fails, so no structured `body` is exposed, and nothing
- * else would distinguish that from an endpoint that genuinely returned nothing
- * (the motivating case being a wide Google Sheets `values.get`,
- */
-const RESPONSE_BODY_CAP = 65_536
-
-/**
- * Perform an outbound HTTP request and surface the response as `output` so
- * subsequent steps can read it via `context.steps.<name>.response.{status,
- * headers, body}`. Used by the convenience operators (`http/get`, `http/post`
- * today; put/patch/delete will land as their specs activate). The general
- * `http/request` handler above keeps its narrower contract — its specs
- * predate the response-output shape and don't assert against it.
- *
- * `body` is the already-serialised payload; callers (e.g. the POST handler)
- * own the encoding + Content-Type decision so this helper stays
- * method-agnostic.
- */
-const performHttpWithResponseOutput = (input: {
-  readonly url: string
-  readonly method: string
-  readonly headers: Record<string, string>
-  readonly body?: string | undefined
-  readonly timeoutMs: number
-  readonly credentialHeaders?: readonly string[] | undefined
-}): Effect.Effect<ActionOutcome, never, OutboundHttp> =>
-  Effect.gen(function* () {
-    const { url, method, headers, body: requestBody, timeoutMs, credentialHeaders } = input
-    const { guardedFetch } = yield* OutboundHttp
-    // SSRF guard on the URL AND on every redirect hop: a misconfigured or
-    // hostile target can't steer the http/* action handler to internal services.
-    return yield* guardedFetch(
-      url,
-      { method, headers, ...(requestBody !== undefined ? { body: requestBody } : {}) },
-      { timeoutMs, maxBodyBytes: RESPONSE_BODY_CAP, credentialHeaders: credentialHeaders ?? [] }
-    ).pipe(
-      Effect.map((sent): ActionOutcome => {
-        // A refusal of the outbound guard: nothing was sent (`error.code: 'blocked'`).
-        if (!sent.ok) return blockedRequestFailure(sent.message)
-        const { response } = sent
-        const { truncated } = response
-        const body = outboundText(response)
-        const responseHeaders: Readonly<Record<string, string>> = Object.fromEntries(
-          response.headers.entries()
-        )
-        // `truncated` is emitted only when true: an absent key keeps the envelope
-        // of every under-cap response byte-identical to what it has always been.
-        const responseEnvelope = {
-          status: response.status,
-          headers: responseHeaders,
-          body,
-          ...(truncated ? { truncated: true } : {}),
-        }
-        // Expose a STRUCTURED, JSON-parsed `body` ALONGSIDE the raw-text
-        // `response.body` so a later step can read a field via
-        // `{{steps.X.body.<key>}}`. The raw text stays at
-        // `{{steps.X.response.body}}` for back-compat. Non-JSON responses leave
-        // `parsedBody` undefined → only the raw envelope is exposed.
-        const parsedBody = parseJsonResponseBody(body, responseHeaders)
-        const parsedBodyField = parsedBody !== undefined ? { body: parsedBody } : {}
-        if (!response.ok) {
-          return httpStatusFailure(response.status, body, {
-            response: responseEnvelope,
-            ...parsedBodyField,
-          })
-        }
-        return { status: 'success', output: { response: responseEnvelope, ...parsedBodyField } }
-      }),
-      // Sent and unanswered: a timeout, an unresolved host, a refused or
-      // reset connection, an untrusted certificate (`error.code`).
-      Effect.catchTag('OutboundTransportError', (failure) =>
-        Effect.succeed(requestFailure(failure.cause))
-      )
-    )
-  })
-
-/**
  * `http/get` handler — convenience operator over `performHttpWithResponseOutput`
  * with method preset to `GET`. The schema (`HttpGetActionSchema`) refuses a
  * `body`, on every road the action comes by; this handler never reads one.
  */
-export const handleHttpGet = decodedHandler(HttpGetSettings, (action, app, automation) =>
-  Effect.gen(function* () {
-    const { props } = action
-    if (props.url === '') return missingUrl('get')
-    const target = yield* connectedTarget(props, app, automation)
-    if ('status' in target) return target
-    return yield* performHttpWithResponseOutput({
-      url: target.url,
-      credentialHeaders: target.merged.credentialHeaders,
-      method: 'GET',
-      headers: target.merged.headers,
-      timeoutMs: timeoutMsOf(props),
-    })
-  }).pipe(Effect.withSpan('automations.handle-http-get', { attributes: actionAttributes(action) }))
+export const handleHttpGet = decodedHandler(
+  HttpGetSettings,
+  (action, app, automation, runContext) =>
+    Effect.gen(function* () {
+      const { props } = action
+      if (props.url === '') return missingUrl('get')
+      const target = yield* connectedTarget(props, app, automation)
+      if ('status' in target) return target
+      return yield* performHttpWithResponseOutput({
+        url: target.url,
+        credentialHeaders: target.merged.credentialHeaders,
+        method: 'GET',
+        headers: target.merged.headers,
+        timeoutMs: timeoutMsOf(props),
+        site: outboundRequestSite(action, automation, runContext),
+      })
+    }).pipe(
+      Effect.withSpan('automations.handle-http-get', { attributes: actionAttributes(action) })
+    )
 )
 
 /**
@@ -351,7 +276,7 @@ const buildPostRequestBody = (
  */
 const runHttpBodyVerb =
   (method: 'POST' | 'PUT' | 'PATCH'): TypedActionHandler<HttpBodyVerbAction> =>
-  (action, app, automation) =>
+  (action, app, automation, runContext) =>
     Effect.gen(function* () {
       const { props } = action
       if (props.url === '') return missingUrl(method.toLowerCase())
@@ -371,6 +296,7 @@ const runHttpBodyVerb =
         headers,
         body,
         timeoutMs: timeoutMsOf(props),
+        site: outboundRequestSite(action, automation, runContext),
       })
     })
 
@@ -394,25 +320,28 @@ export const handleHttpPatch = decodedHandler(HttpPatchSettings, runHttpBodyVerb
  * one (e.g. bulk-deletion payloads) but does NOT default a Content-Type — the
  * caller sets one explicitly when needed.
  */
-export const handleHttpDelete = decodedHandler(HttpDeleteSettings, (action, app, automation) =>
-  Effect.gen(function* () {
-    const { props } = action
-    if (props.url === '') return missingUrl('delete')
-    const target = yield* connectedTarget(props, app, automation)
-    if ('status' in target) return target
-    const bodyResult = yield* Effect.result(serializeActionBody(props.body))
-    if (bodyResult._tag === 'Failure') {
-      return { status: 'failure', error: bodyResult.failure.message } as const
-    }
-    return yield* performHttpWithResponseOutput({
-      url: target.url,
-      credentialHeaders: target.merged.credentialHeaders,
-      method: 'DELETE',
-      headers: target.merged.headers,
-      body: bodyResult.success,
-      timeoutMs: timeoutMsOf(props),
-    })
-  }).pipe(
-    Effect.withSpan('automations.handle-http-delete', { attributes: actionAttributes(action) })
-  )
+export const handleHttpDelete = decodedHandler(
+  HttpDeleteSettings,
+  (action, app, automation, runContext) =>
+    Effect.gen(function* () {
+      const { props } = action
+      if (props.url === '') return missingUrl('delete')
+      const target = yield* connectedTarget(props, app, automation)
+      if ('status' in target) return target
+      const bodyResult = yield* Effect.result(serializeActionBody(props.body))
+      if (bodyResult._tag === 'Failure') {
+        return { status: 'failure', error: bodyResult.failure.message } as const
+      }
+      return yield* performHttpWithResponseOutput({
+        url: target.url,
+        credentialHeaders: target.merged.credentialHeaders,
+        method: 'DELETE',
+        headers: target.merged.headers,
+        body: bodyResult.success,
+        timeoutMs: timeoutMsOf(props),
+        site: outboundRequestSite(action, automation, runContext),
+      })
+    }).pipe(
+      Effect.withSpan('automations.handle-http-delete', { attributes: actionAttributes(action) })
+    )
 )

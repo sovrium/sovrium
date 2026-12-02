@@ -86,7 +86,7 @@ export const entry = defineLibraryEntry({
                         {
                           type: 'text',
                           element: 'h3',
-                          props: { className: 'text-md font-semibold text-foreground' },
+                          props: { className: 'text-sm font-semibold text-foreground' },
                           content: p('title'),
                         },
                         span(p('subtitle'), 'text-sm text-muted-foreground'),

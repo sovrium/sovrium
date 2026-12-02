@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import {
   computeTableDialogBodyClasses,
   computeTableDropZoneClasses,
@@ -35,7 +38,10 @@ export function UploadStep({ noDataError, onFileChange }: UploadStepProps) {
           className="sr-only"
           onChange={onFileChange}
         />
-        <span className={computeButtonDefaultClasses({ variant: 'secondary', size: 'sm' })}>
+        <span
+          {...buttonSlotAttributes('sm')}
+          className={computeButtonDefaultClasses({ variant: 'secondary', size: 'sm' })}
+        >
           {browse}
         </span>
       </label>

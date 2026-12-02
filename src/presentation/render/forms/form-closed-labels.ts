@@ -22,18 +22,22 @@ export interface FormClosedLabels {
   readonly closed: string
   readonly notYetOpen: string
   readonly notYetOpenAt: (opensAt: string) => string
+  /** One answer per respondent: shown to a respondent who has answered. */
+  readonly answered: string
 }
 
 const EN: FormClosedLabels = {
-  closed: 'This form is closed and no longer accepting submissions.',
+  closed: 'This form is closed.',
   notYetOpen: 'This form is not yet open.',
   notYetOpenAt: (opensAt) => `This form is not yet open. It opens at ${opensAt}.`,
+  answered: 'You have already answered this form. Thank you.',
 }
 
 const FR: FormClosedLabels = {
-  closed: 'Ce formulaire est fermé et n’accepte plus de réponses.',
+  closed: 'Ce formulaire est fermé.',
   notYetOpen: 'Ce formulaire n’est pas encore ouvert.',
   notYetOpenAt: (opensAt) => `Ce formulaire n’est pas encore ouvert. Il ouvrira le ${opensAt}.`,
+  answered: 'Vous avez déjà répondu à ce formulaire. Merci.',
 }
 
 /**

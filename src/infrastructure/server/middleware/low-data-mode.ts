@@ -24,6 +24,8 @@
  *      (those whose `href` contains `icon` or `display`) and inline
  *      `font-family` declarations of decorative families — this matches
  * the user-story acceptance criteria for [internal ref].
+ *   4. The font preloads, early connections and fetch priorities the render
+ *      wrote are removed (`dropEarlyHints`).
  *
  * The middleware is registered globally so any page route (including the
  * `DefaultHomePage` fallback used by the bare `{ name: 'test-app' }`
@@ -139,11 +141,25 @@ function dropNonEssentialInlineBlocks(html: string): string {
 }
 
 /**
+ * Drop the hints that spend a connection or bytes ahead of need: font
+ * preloads, early connections and fetch priorities. The visitor asked the page
+ * not to, and the page cache serves one HTML to both variants, so the render
+ * cannot leave them out itself. The images stay; they are simply fetched in
+ * the browser's own order.
+ */
+export function dropEarlyHints(html: string): string {
+  return html
+    .replace(/<link\b(?=[^>]*\brel=["']preload["'])(?=[^>]*\bas=["']font["'])[^>]*>/gi, '')
+    .replace(/<link\b(?=[^>]*\brel=["']preconnect["'])[^>]*>/gi, '')
+    .replace(/(<[a-z][^<>]*?)\s+fetchpriority=(?:"[^"]*"|'[^']*')/gi, '$1')
+}
+
+/**
  * Apply every low-data transformation in order. Pure for easy unit testing.
  */
 function applyLowDataTransforms(html: string, currentPath: string): string {
   return injectFooterBadge(
-    downshiftIslands(dropDecorativeFontLinks(dropNonEssentialInlineBlocks(html))),
+    downshiftIslands(dropDecorativeFontLinks(dropNonEssentialInlineBlocks(dropEarlyHints(html)))),
     currentPath
   )
 }

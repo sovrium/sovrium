@@ -30,8 +30,8 @@ import { MatrixAxisSchema, MatrixCellSchema, MatrixDataSourceSchema } from './sc
  *
  * A matrix is a static drawing of a read: nothing on it is dragged, typed into
  * or re-fetched. So the grid is produced by the SSR renderer, which fetches
- * the bound endpoint with the caller's own credentials on the render path —
- * the pattern `systemRowsFetcher` / `systemRecordFetcher` already establish —
+ * the bound endpoint as the page.s own reader on the render path —
+ * the pattern `fetchSystemRows` / `fetchSystemRecord` already establish —
  * and ships HTML. Consequences, all deliberate:
  *
  *  - no `React.lazy` entry, no `ISLANDS` registration, no

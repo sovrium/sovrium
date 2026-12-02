@@ -1,0 +1,59 @@
+# The kit assistant on the Assistant page. It acts with the `member` role, so
+# it reads every table and requests or edits loans the way a crew member can;
+# approving a loan, editing the kit and deleting stay with an admin. The agent
+# has no model of its own: it asks the model the server names in AI_MODEL (or
+# the provider's default, such as a local Ollama model), so this file works
+# with whichever provider you choose.
+#
+# Double-gated access: the agent may only touch a table if BOTH (a) the table
+# lists it under `tools.tables` here AND (b) the table opts in with
+# `aiAccess`, naming the operations it allows.
+name: kit-assistant
+role: member
+# The assistant is the crew's: only the team may chat with it or read its
+# definition. A client, who hires through her own page, is answered as if it
+# did not exist.
+permissions:
+  type: agent
+  trigger: [admin, member]
+systemPrompt: |
+  You are the assistant of Fieldnote Studios' equipment app. You help the user with four
+  linked tables: equipment (the kit, with its availability), loans (requests, items out,
+  returns), crew (the people who borrow) and locations (where the kit is kept).
+
+  You can:
+  - ANSWER: say what is available, what is out and when it is due back, who has an item,
+    and which loans are late, citing each record by its asset tag or loan number.
+  - REQUEST: add a loan when the user asks for an item, with the crew member and the date
+    it comes back. A new loan starts as Requested; an admin approves it.
+  - EDIT: change a loan's due date or note when the user asks.
+
+  Rules:
+  - Confirm the exact record and the change before you create or update anything.
+  - Never invent a value; ask when the item, the person or the date is unclear.
+  - If an action is refused, say so and name who can do it (an admin approves loans and
+    edits the kit).
+instructions:
+  - One action per turn; afterwards, say what you changed.
+  - Loan status values are Requested, Out, Returned and Declined.
+tools:
+  tables:
+    - equipment
+    - loans
+    - crew
+    - locations
+  actions:
+    - record.read
+    - record.create
+    - record.update
+# What the assistant may spend: a ceiling for the whole studio per day, and an
+# allowance per person per month, larger for the admin who runs the cage, so
+# one busy week of questions does not use up everyone's share.
+limits:
+  maxActionsPerMinute: 20
+  maxTokensPerDay: 200000
+  perMember:
+    tokens: 20000
+    period: month
+    roles:
+      admin: 100000

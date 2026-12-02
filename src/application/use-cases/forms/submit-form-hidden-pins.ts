@@ -41,7 +41,8 @@
  * reads the query string is not pinned. A key a literal or `$user` source
  * accounts for costs no read; any other key costs one existence query per
  * record source — `column = key` under the submitter's read clause, at most one
- * row back — so the cost follows the submission, never the size of the table.
+ * row back — so the number of reads follows the submission. Each read is as
+ * fast as the column's lookup: on a column with no index it scans the table.
  * The check stops at the first key no source holds, and reads nothing at all
  * when the submission leaves the pinned fields empty.
  */
@@ -78,9 +79,9 @@ import {
   translatableFieldNamesOf,
   translatedCondition,
 } from '@/domain/models/app/tables/translatable-query-service'
+import { visitorReaderOf, type FormOptionVisitor } from './resolve-form-option-sources'
 import { submittedKeysOf } from './submit-form-offered-links'
 import { recordSourceOf, type PageRecordSource } from './submit-form-pin-sources'
-import type { FormOptionVisitor } from './resolve-form-option-sources'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
@@ -196,7 +197,7 @@ const recordReads = (
 ): readonly (PageRecordSource & { readonly column: string })[] => {
   const reads = pin.embeddings.flatMap(({ page, source }) => {
     if (source.kind !== 'record' || !pageAdmits(app, page, submitter)) return []
-    const recordSource = recordSourceOf(page, submitter.visitor)
+    const recordSource = recordSourceOf(page, visitorReaderOf(submitter.visitor, app))
     return recordSource === undefined ? [] : [{ ...recordSource, column: source.column }]
   })
   const keyOf = (read: Readonly<(typeof reads)[number]>): string =>

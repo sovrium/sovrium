@@ -30,8 +30,16 @@ import {
   planAnnouncements,
   type AnnouncedRowChange,
 } from '@/domain/models/app/tables/realtime-announcement-service'
-import { RESYNC_ROWS_KEY } from '@/domain/models/app/tables/realtime-row-scope-service'
+import {
+  withMutationEcho,
+  type MutationEcho,
+} from '@/domain/models/app/tables/realtime-mutation-echo-service'
+import {
+  RESYNC_EVERY_READER,
+  RESYNC_ROWS_KEY,
+} from '@/domain/models/app/tables/realtime-row-scope-service'
 import { publishToChannel } from './channel-manager'
+import { keepTableChange } from './recent-table-changes'
 
 /**
  * Channel-name convention for a table's record-change stream.
@@ -81,6 +89,14 @@ interface PublishRecordChangeInput {
   readonly oldRecord?: Record<string, unknown> | undefined
   /** Who produced the change. Defaults to `'user'`; the AI refinement write-back passes `'ai-refine'`. */
   readonly origin?: RecordChangeOrigin
+  /** The write's mutation id and its session, for the subscriptions of that session only. */
+  readonly echo?: MutationEcho | undefined
+}
+
+/** Publish on a table's channel, keeping the change a few seconds for a page whose connection opens late. */
+const publishTableChange = (channel: string, event: Readonly<Record<string, unknown>>): void => {
+  keepTableChange(channel, event)
+  publishToChannel(channel, event)
 }
 
 /**
@@ -99,7 +115,7 @@ const toRecordPayload = (
 
 /** Publish one row's change event on its table's channel. */
 const publishRowChange = (input: PublishRecordChangeInput): void => {
-  const { appId, tableName, event, record, oldRecord, origin } = input
+  const { appId, tableName, event, record, oldRecord, origin, echo } = input
   // The id as the records API names it — a string on every event, whether the
   // caller handed over the API record (create) or a driver row (delete).
   const recordId = String(input.recordId)
@@ -113,7 +129,33 @@ const publishRowChange = (input: PublishRecordChangeInput): void => {
     ...(oldRecord !== undefined ? { oldRecord: toRecordPayload(recordId, oldRecord) } : {}),
     ...(origin !== undefined ? { origin } : {}),
   }
-  publishToChannel(tableChannel(appId, tableName), changeEvent)
+  publishTableChange(tableChannel(appId, tableName), withMutationEcho(changeEvent, echo))
+}
+
+/**
+ * The `resync` notice of one table, as every publisher sends it: the table,
+ * the reason and the time, plus what each subscriber is judged on (the changed
+ * rows, or {@link RESYNC_EVERY_READER}), which the subscription strips.
+ */
+const publishResync = (
+  appId: string,
+  tableName: string,
+  judgedOn: readonly Readonly<Record<string, unknown>>[] | typeof RESYNC_EVERY_READER,
+  echo: MutationEcho | undefined
+): void => {
+  publishTableChange(
+    tableChannel(appId, tableName),
+    withMutationEcho(
+      {
+        type: 'resync',
+        table: tableName,
+        reason: 'bulk-change',
+        timestamp: new Date().toISOString(),
+        [RESYNC_ROWS_KEY]: judgedOn,
+      },
+      echo
+    )
+  )
 }
 
 /**
@@ -125,6 +167,8 @@ const publishRowChange = (input: PublishRecordChangeInput): void => {
  * `change` event per row; past that, one `resync` notice carrying the changed
  * rows for each subscriber's read rule to be judged on (the subscription
  * strips them before anything reaches the wire). See `planAnnouncements`.
+ * With `asResync`, every table is announced as that one judged `resync`,
+ * however few rows changed: a write no `change` may carry (a colour set by hand).
  *
  * Fire-and-forget and synchronous: pushing onto the in-memory listener set
  * cannot fail in a way that should block the write's response. A table with
@@ -134,18 +178,18 @@ export const publishRecordChanges = (input: {
   readonly appId: string
   readonly changes: readonly AnnouncedRowChange[]
   readonly origin?: RecordChangeOrigin
+  readonly echo?: MutationEcho | undefined
+  /** One `resync` per table, judged on its rows, whatever their count (a colour set by hand). */
+  readonly asResync?: boolean | undefined
 }): void => {
-  const { appId, changes, origin } = input
-  const plan = planAnnouncements(changes, REALTIME_TRANSPORT_CONFIG.maxChangeEventsPerWrite)
+  const { appId, changes, origin, echo } = input
+  const plan = planAnnouncements(
+    changes,
+    input.asResync === true ? 0 : REALTIME_TRANSPORT_CONFIG.maxChangeEventsPerWrite
+  )
   plan.forEach((entry) => {
     if (entry.kind === 'resync') {
-      publishToChannel(tableChannel(appId, entry.tableName), {
-        type: 'resync',
-        table: entry.tableName,
-        reason: 'bulk-change',
-        timestamp: new Date().toISOString(),
-        [RESYNC_ROWS_KEY]: entry.rows,
-      })
+      publishResync(appId, entry.tableName, entry.rows, echo)
       return
     }
     entry.changes.forEach((change) =>
@@ -157,9 +201,32 @@ export const publishRecordChanges = (input: {
         record: change.record,
         oldRecord: change.oldRecord,
         ...(origin === undefined ? {} : { origin }),
+        echo,
       })
     )
   })
+}
+
+/**
+ * Tell every reader of each table to read it again: one `resync` notice per
+ * table (a table named twice is told once), carrying the table's name and
+ * nothing else — no row, no id, no field — and delivered to every subscriber
+ * whose grant lets her read the table, without judging a row.
+ *
+ * For the engine's own bulk writes, whose rows are not known one by one or
+ * must not be named: an account erasure (a row id published at that moment
+ * would tie the row to the person erased, standing rule S5) and a seed run (an
+ * operator act on the app's own state, not a series of record changes). Only
+ * `echo` may ride along, and only to the writer's own session.
+ */
+export const publishTableResyncs = (input: {
+  readonly appId: string
+  readonly tableNames: readonly string[]
+  readonly echo?: MutationEcho | undefined
+}): void => {
+  new Set(input.tableNames).forEach((tableName) =>
+    publishResync(input.appId, tableName, RESYNC_EVERY_READER, input.echo)
+  )
 }
 
 /**

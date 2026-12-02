@@ -27,7 +27,7 @@ import { Schema } from 'effect'
  * - `SOVRIUM_LOG_FORMAT` — `text` (the default) or `json`, one object per line
  *   for a log collector.
  * - `SOVRIUM_REQUEST_IDLE_TIMEOUT_S` — how long a request may go without an
- *   answer before the listener closes its connection (10 s, Bun's default).
+ *   answer before the listener gives up on it and answers `503` (10 s).
  *
  * Plain functions over a `process.env`-shaped record, like their siblings in
  * this directory: a parser throws an `Error` naming the variable and the value,
@@ -53,7 +53,7 @@ export const SOVRIUM_IDLE_EXIT_SECONDS_VAR = 'SOVRIUM_IDLE_EXIT_SECONDS'
 /** The shortest idle window accepted: anything shorter restarts the app between visits. */
 export const MIN_IDLE_EXIT_SECONDS = 30
 
-/** How long a request may wait for its answer before the listener cuts it. */
+/** How long the server may stay silent on a request before the listener cuts it. */
 export const SOVRIUM_REQUEST_IDLE_TIMEOUT_S_VAR = 'SOVRIUM_REQUEST_IDLE_TIMEOUT_S'
 
 /** The listener's idle guard when nothing widens it: Bun's own default. */
@@ -61,6 +61,13 @@ export const DEFAULT_REQUEST_IDLE_TIMEOUT_SECONDS = 10
 
 /** The widest idle guard Bun can hold: its listener refuses anything above. */
 export const MAX_REQUEST_IDLE_TIMEOUT_SECONDS = 255
+
+/**
+ * The longest the server keeps a request silent and still answers it itself:
+ * Bun's widest timeout, 255 s, closes no earlier than 252 s, so the server's own
+ * answer comes at 251 s at the latest, a guard above it included.
+ */
+export const MAX_SILENT_ANSWER_SECONDS = 251
 
 /** The shape of every line the server writes. */
 export const SOVRIUM_LOG_FORMAT_VAR = 'SOVRIUM_LOG_FORMAT'
@@ -104,7 +111,7 @@ export const ServerLifecycleEnvSchema = Schema.Struct({
     Schema.String.pipe(
       Schema.annotate({
         description:
-          'Seconds a request may wait for its answer before the connection is cut, 1 to 255, default 10 (SOVRIUM_REQUEST_IDLE_TIMEOUT_S)',
+          'Seconds the server may stay silent on a request before it answers 503, 1 to 255, default 10 (SOVRIUM_REQUEST_IDLE_TIMEOUT_S)',
         examples: ['60'],
       })
     )

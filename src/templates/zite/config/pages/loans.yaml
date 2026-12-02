@@ -1,0 +1,115 @@
+# Every loan as a grid. The Views switcher answers one question at a time:
+# what is open, what waits for approval, what came back, and the reader's own
+# loans. The board and the late list are two more pages over the same table.
+name: loans
+path: /loans
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Loans · Fieldnote Studios
+  description: Every loan of the kit, from request to return.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Loans
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: loans-toolbar
+              - type: table
+                showRowNumbers: true
+                rowHeight: short
+                rowActions: { display: menu }
+                dataSource:
+                  table: loans
+                  bindTo: loans-filter
+                  sharedFilter: {}
+                # The editable columns work like a spreadsheet: click a cell,
+                # move with the arrow keys, press Enter to edit and Escape to
+                # leave it unchanged. A cell is editable only for a reader who
+                # may write its field, so the status stays with an admin; the
+                # number still opens the loan in the drawer.
+                columns:
+                  - { field: ref, label: Ref, frozen: true }
+                  - { field: equipment, label: Item, frozen: true }
+                  - { field: crew_member, label: Crew member }
+                  - { field: status, label: Status }
+                  - { field: due_back, label: Due back, format: short-date, editable: true }
+                  - { field: insured, label: Insured, editable: true }
+                  - { field: out_on, label: Out on }
+                  - { field: returned_on, label: Returned on }
+                  - { field: return_rating, label: On return }
+                  - { field: requested_by, label: Requested by, visible: hidden }
+                  - { field: note, label: Note, editable: true }
+                  # The same loan again, for the next shoot of the same crew
+                  # member, in the row's … menu: a new request, waiting for
+                  # approval like any other.
+                  - type: actions
+                    label: Actions
+                    actions:
+                      - label: Duplicate
+                        icon: copy
+                        action:
+                          type: fetch
+                          method: POST
+                          url: /api/tables/loans/records/$record.id/duplicate
+                          # The copy starts over as a request: its own number,
+                          # no out or return time of its own yet.
+                          body:
+                            fields: { status: Requested, out_on: null, returned_on: null }
+                  # For the admin only (the column is absent for everyone
+                  # else): on a hire with a fee, ask the payment provider for a
+                  # checkout page (config/automations/hire-checkout.yaml). The
+                  # press waits for the run and says how it ended: a page made,
+                  # or payments not set up.
+                  - type: actions
+                    label: Actions
+                    capability: admin-console
+                    actions:
+                      - label: Send payment link
+                        icon: credit-card
+                        visibleWhen: { field: hire_fee, gt: 0 }
+                        action:
+                          type: automation
+                          name: hire-checkout
+                          inputData: { recordId: $record.id }
+                          await: true
+                          pendingLabel: Sending…
+                          onSuccess:
+                            toast:
+                              variant: success
+                              message: The payment provider made a checkout page for this hire and emails it to the client.
+                          onError:
+                            toast:
+                              variant: error
+                              message: No payment link was made. Payments are not set up yet; an admin sets STRIPE_SECRET_KEY.
+                summary:
+                  - { field: ref, function: count, label: Loans }
+                pagination:
+                  pageSize: 50
+                onRowClick:
+                  action: openSheet
+                  component: loans-record
+                emptyMessage: No loans yet.
+                emptyDescription: A loan starts as a request. Send one with Request gear, and it waits here for approval.
+                noMatchMessage: No loans match these filters.
+              - $ref: ./_loans-record.yaml

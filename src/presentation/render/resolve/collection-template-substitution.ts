@@ -19,6 +19,7 @@ import {
 import { readsAnotherRecord } from './bound-node-record'
 import { componentField, entryAsComponent, rewriteComponent } from './component-rewrite'
 import { walkComponentSlots, type ComponentListEntry } from './component-slot-walk'
+import { withReaderZoneChildren } from './reader-zone-substitution'
 import {
   expandRepeat,
   isRepeating,
@@ -30,7 +31,7 @@ import {
   injectRecordFieldValue,
   substituteRecordInContent,
   substituteRecordInDataSource,
-  withPlainTextPin,
+  withContentPins,
 } from './record-substitution'
 import { buildRecordTemplatePatch, substituteRecordInProps } from './record-template-substitution'
 import { filterChildrenForRecord, labelsFollowingRecord } from './record-visibility'
@@ -72,9 +73,9 @@ export function substituteRecordInCollectionTemplate(
   // lone object token in a `code` node as JSON.
   const { printable, json } = pageScopeReads(component, record, scope)
   const resolvedContent = substituteRecordInContent(componentField(component, 'content'), printable)
-  const baseProps = withPlainTextPin(
+  const baseProps = withContentPins(
     component.props ? substituteRecordInProps(component.props, printable) : component.props,
-    resolvedContent.forcePlainText
+    resolvedContent
   )
   const baseContent = json ?? resolvedContent.content
   const templatePatch = buildRecordTemplatePatch(component, record, tableName)
@@ -103,7 +104,9 @@ export function substituteRecordInCollectionTemplate(
         : substituteRecordInCollectionTemplate(entryAsComponent(child), record, tableName, scope)
     )
   const children = component.children ?? []
+  const props = withReaderZoneChildren(own.props, children, printable)
   return rewriteComponent(own, {
+    ...(props !== own.props && { props }),
     ...walkComponentSlots(component, walk),
     children: walk(children),
     ...labelsFollowingRecord(own, children, record),

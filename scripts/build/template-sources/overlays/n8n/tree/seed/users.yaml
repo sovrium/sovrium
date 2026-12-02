@@ -1,0 +1,12 @@
+# The demo accounts, created before any table is filled so records can name
+# them (`'@user:<email>'`).
+#
+# No password is written here: every account takes `SOVRIUM_SEED_PASSWORD`
+# from the environment, so a password never lands in a file you might commit.
+users:
+  - email: dana.reyes@bramblewood.example
+    name: Dana Reyes
+    role: admin
+  - email: leo.hart@bramblewood.example
+    name: Leo Hart
+    role: member

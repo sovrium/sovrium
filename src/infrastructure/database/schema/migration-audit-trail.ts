@@ -155,10 +155,13 @@ const calculateChecksum = (tables: readonly object[]): string => {
 const jsonTextParam = (dialect: DatabaseDialect, position: number): string =>
   dialect === 'sqlite' ? `$${position}` : `CAST(CAST($${position} AS text) AS jsonb)`
 
-/**
- * Generate checksum for the current schema state
- * Uses SHA-256 hash of the JSON-serialized schema
- */
+/** The placeholder for epoch milliseconds into `applied_at`: UTC `timestamp` (PostgreSQL), as-is (SQLite). */
+const appliedAtParam = (dialect: DatabaseDialect, position: number): string =>
+  dialect === 'sqlite'
+    ? `$${position}`
+    : `(to_timestamp(CAST($${position} AS double precision) / 1000) AT TIME ZONE 'UTC')`
+
+/** The checksum of the current schema state: SHA-256 of the JSON-serialized schema. */
 export const generateSchemaChecksum = (app: App): string => {
   const schemaSnapshot = createSchemaSnapshot(app)
   return calculateChecksum(schemaSnapshot.tables)
@@ -176,13 +179,8 @@ export const recordMigration = (
     const checksum = generateSchemaChecksum(app)
     const schemaSnapshot = createSchemaSnapshot(app)
 
-    // Get the next version number
-    const versionQuery = `
-      SELECT COALESCE(MAX(version), 0) + 1 as next_version
-      FROM ${systemTable(tx, sovriumMigrationHistory)}
-    `
+    const versionQuery = `SELECT COALESCE(MAX(version), 0) + 1 as next_version FROM ${systemTable(tx, sovriumMigrationHistory)}`
     const versionResult = yield* executeSQL(tx, versionQuery)
-    // executeSQL returns an array directly, not {rows, rowCount}
     const nextVersion =
       (versionResult[0] as { next_version: number } | undefined)?.next_version ?? 1
 
@@ -191,11 +189,12 @@ export const recordMigration = (
     // NOTE: JSON.stringify is appropriate here - serializing trusted data for storage, not validation
     // @effect-diagnostics effect/preferSchemaOverJson:off
     const schemaJson = JSON.stringify(schemaSnapshot)
+    // Applied on the server's clock, which stored names are read against (`table-name-history-service.ts`).
     const insertSQL = `
-      INSERT INTO ${systemTable(tx, sovriumMigrationHistory)} (version, checksum, schema)
-      VALUES ($1, $2, ${jsonTextParam(tx.dialect, 3)})
+      INSERT INTO ${systemTable(tx, sovriumMigrationHistory)} (version, checksum, schema, applied_at)
+      VALUES ($1, $2, ${jsonTextParam(tx.dialect, 3)}, ${appliedAtParam(tx.dialect, 4)})
     `
-    yield* executeSQL(tx, insertSQL, [nextVersion, checksum, schemaJson])
+    yield* executeSQL(tx, insertSQL, [nextVersion, checksum, schemaJson, Date.now()])
     logDebug('[migrations] migration recorded', { version: String(nextVersion) })
   })
 

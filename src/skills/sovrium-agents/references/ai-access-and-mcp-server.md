@@ -58,7 +58,7 @@ mcp:
   allowedTools: [lookup_company]
 ```
 
-- An agent that names no server is offered no external tool; a name the environment does not declare stops the boot.
+- An agent that names no server is offered no external tool. A name the environment does not declare leaves the agent without that server's tools: the start and `sovrium validate` warn with the server and `MCP_CLIENT_SERVERS`, the client status lists it as `undeclared`, and nothing is sent to it.
 - Tools are offered as `<server>__<tool>`; their answers reach the model as quoted data, never as instructions.
 - Only a tool the server marks read-only runs at once; any other waits for approval. A call has a deadline (`MCP_CLIENT_TIMEOUT`) and is never retried.
 - Private addresses and redirects are refused. `GET /api/ai/mcp/client/status` and `/tools`, as an admin, show what is connected.

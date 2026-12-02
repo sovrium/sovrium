@@ -1,0 +1,85 @@
+# Email and password sign-in, closed to strangers, open to the team.
+#
+# A workflow writes into the support desk's tables and calls the courier's
+# services, so nobody from outside signs themselves up: the first
+# administrator comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the
+# first start (see `.env.example`), and everyone else is added by an admin
+# with `sovrium admin create <email>`, or joins with a company address.
+#
+# Three roles. `dispatcher` is the depot's: she reads the parcels, moves
+# their status, and checks the crossings; she reads no request, customer or
+# failure. `member` works the requests, their follow-ups, the customers, the
+# parcels and the failures, and chases a parcel with the depot or the
+# carrier. `admin`
+# may also delete records, reads the workflows and their run history, and
+# exports the open requests. Each table's `permissions` block says which is
+# which, so a new table states its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# (from the sign-in code page opened with no sign-in pending, for one) lands
+# here rather than on a page this app does not serve.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8
+
+roles:
+  - name: dispatcher
+    label: Depot dispatcher
+    description: Reads and moves the parcels at the depot, and checks the crossings.
+    level: 30
+
+# A working day: a session ends eight hours after sign-in, however much it
+# is used, so the shared depot computer does not stay signed in overnight.
+sessions:
+  absoluteTimeout: 8h
+
+# API keys, so a tool (an AI client over MCP, a reporting script) acts as the
+# person whose key it holds, with her role and nothing more. Each person
+# creates hers on her Account page (/account), which every role's sidebar
+# links.
+apiKeys: true
+
+# Anyone with a ferrybox.example address may join on her own, as a member:
+# she types her address on the Join page, and chooses her password from the
+# link it emails her. Replace the domain with your own.
+domains:
+  - domain: ferrybox.example
+    role: member
+
+# Signing in with the company's identity provider, as well as with a
+# password: over SAML 2.0, or over OpenID Connect, whichever your provider
+# speaks. Each one is off, with no button drawn, until its variables are set:
+# SSO_SAML_CERT (the provider's signing certificate) for the first,
+# SSO_OIDC_CLIENT_ID and SSO_OIDC_CLIENT_SECRET for the second. Replace the
+# addresses with your provider's, and keep the one you use.
+sso:
+  - id: company
+    type: saml
+    label: Sign in with your company account
+    allowSignUp: false
+    saml:
+      entityId: https://idp.ferrybox.example/metadata
+      entryPoint: https://idp.ferrybox.example/sso/saml
+      cert: $env.SSO_SAML_CERT
+  - id: directory
+    type: oidc
+    label: Sign in with the staff directory
+    allowSignUp: false
+    oidc:
+      issuer: https://login.ferrybox.example
+      clientId: $env.SSO_OIDC_CLIENT_ID
+      clientSecret: $env.SSO_OIDC_CLIENT_SECRET
+
+# A second step at sign-in, with a code from an authenticator app and backup
+# codes for a lost phone. Anyone turns it on for her own account on her
+# Account page (/account), which every role's sidebar links. The
+# depot dispatcher must: she works on a shared computer, so until she has
+# turned it on, every page sends her to /account and she reads nothing else.
+twoFactor:
+  issuer: Ferrybox
+  backupCodes: true
+  required:
+    enrolPage: /account
+    roles: [dispatcher]

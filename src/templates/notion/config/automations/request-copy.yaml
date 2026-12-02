@@ -1,0 +1,42 @@
+# A copy of each request sent from the request form goes by email to the
+# admins listed in People, with the address to answer, so a request never
+# waits for someone to open the task list. Sending needs SMTP_* set.
+name: request-copy
+label: Request received — email the admins a copy
+description: Email each admin in the People directory a copy of every request sent from the request form.
+enabled: true
+trigger:
+  type: form
+  form: request
+actions:
+  - name: admins
+    type: record
+    operator: list
+    props:
+      table: people
+      filter:
+        conditions:
+          - { field: standing, operator: equals, value: Admin }
+          - { field: email, operator: isNotEmpty }
+      limit: 20
+  - name: tellEach
+    type: loop
+    operator: each
+    props:
+      items: '{{admins.records}}'
+      continueOnItemError: true
+      actions:
+        - name: send
+          type: email
+          operator: send
+          props:
+            to: '{{loop.item.email}}'
+            subject: 'New request: {{trigger.data.title}}'
+            body: |
+              A request came in from the request form and is now a task in To do.
+
+              {{trigger.data.title}}
+
+              {{trigger.data.notes}}
+
+              Answer {{trigger.data.requested_by}} within a week.

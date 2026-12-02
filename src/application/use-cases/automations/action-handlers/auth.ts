@@ -77,7 +77,7 @@ import {
   recordRoleChange,
   recordUnban,
 } from '@/application/use-cases/auth/record-user-acts'
-import { isAssignableRole } from '@/domain/models/app/auth/roles'
+import { isGivableRole } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { roleChangeOf } from '@/domain/models/app/auth/roles/role-write-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { unknownAccountOutcome } from './record/caller-gate'
@@ -174,10 +174,10 @@ export const handleAuthAssignRole: ActionHandler = (action, app, automation) =>
     // an automation and `POST /api/auth/admin/set-role` can never disagree about
     // what a valid role is. The previous local set omitted the admin-tier names,
     // which made `operator` provisionable over HTTP but not by an automation.
-    if (userId !== '' && !isAssignableRole(role, app)) {
+    if (userId !== '' && !isGivableRole(role, app)) {
       return {
         status: 'failure',
-        error: `auth.assignRole: '${role}' is not a valid role name (expected a built-in role, an admin-tier role, or one declared in auth.roles)`,
+        error: `auth.assignRole: '${role}' is not a valid role name (expected a built-in role, an admin-tier role, or one declared in auth.roles, never the guest role of the anonymous strategy)`,
       } as const satisfies ActionOutcome
     }
 
@@ -342,7 +342,7 @@ const provisionUser = (
         ? input.password
         : `${crypto.randomUUID().replace(/-/g, '')}A1!`
     const { userId } = yield* (yield* ConfigAccountProvisioner)
-      .createUser(app.auth, { email: input.email, name: input.name, password, role: input.role })
+      .createUser(app.auth, { ...input, password, passwordChosen: password === input.password })
       .pipe(
         Effect.mapError(
           ({ cause }) =>
@@ -390,10 +390,10 @@ export const handleAuthCreateUser: ActionHandler = (action, app, _automation) =>
       } as const satisfies ActionOutcome
     }
 
-    if (role !== undefined && !isAssignableRole(role, app)) {
+    if (role !== undefined && !isGivableRole(role, app)) {
       return {
         status: 'failure',
-        error: `auth.createUser: '${role}' is not a valid role name (expected a built-in role, an admin-tier role, or one declared in auth.roles)`,
+        error: `auth.createUser: '${role}' is not a valid role name (expected a built-in role, an admin-tier role, or one declared in auth.roles, never the guest role of the anonymous strategy)`,
       } as const satisfies ActionOutcome
     }
 

@@ -2,12 +2,7 @@
 
 > A signed-in user's own profile picture: two endpoints with no user id in either path, and an image URL nothing else may write.
 
-The account is always the caller's, so one user can never write another's avatar.
-
-| Endpoint                     | Behaviour                                                                   |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `POST /api/account/avatar`   | Multipart upload under the field name `file`; answers `201` with the URL    |
-| `DELETE /api/account/avatar` | Clears the picture and removes the stored object; answers `200`, idempotent |
+A signed-in user sets their own picture with `POST /api/account/avatar`. There is no user id in the path, so nobody can write another person's avatar.
 
 ```bash
 curl -X POST https://app.example.com/api/account/avatar \
@@ -15,11 +10,11 @@ curl -X POST https://app.example.com/api/account/avatar \
   -F "file=@portrait.png"
 ```
 
-The URL lands on the user's `image`, which is what the user directory projects and what an account export reports.
+The answer is `201` with the URL, stored on the user's `image`. `DELETE /api/account/avatar` clears it and answers `200`, even when there was none.
 
-## A "change my picture" control on a page
+## A "change my picture" control
 
-No component of its own is needed: three ordinary components make the whole control. An `avatar` reads the caller's picture from `$session.image`, falling back to their initials. A `file-upload` posts the chosen file to `POST /api/account/avatar` as soon as it is picked, under the `file` field the endpoint expects. A `button` with a `fetch` action sends `DELETE` to the same address. Both name the region holding the avatar in `refetch`, so the picture changes in place without a reload.
+An `avatar` shows `$session.image`, a `file-upload` posts to the endpoint, and a `button` sends `DELETE`. Each write draws the avatar again, with nothing to declare.
 
 ```yaml
 pages:
@@ -33,14 +28,13 @@ pages:
           - { type: avatar, src: $session.image, label: $session.name, size: lg }
       - type: file-upload
         accept: image/png,image/jpeg,image/webp
-        maxFileSize: 5242880
+        maxFileSize: 5242880 # refuse a wrong file before it is sent
         uploadAction: /api/account/avatar
         props: { label: Change picture }
         onSuccess:
           type: toast
           variant: success
           message: Picture updated
-          refetch: account-picture
         onError:
           type: toast
           variant: destructive
@@ -56,59 +50,42 @@ pages:
             type: toast
             variant: success
             message: Picture removed
-            refetch: account-picture
 ```
-
-`accept` and `maxFileSize` mirror what the endpoint accepts, so a wrong file is refused before it is sent; the endpoint checks again either way. The page needs a signed-in visitor, since the picture is always the caller's own.
 
 ## Where the picture is stored
 
-Nothing has to be declared. An app with no buckets at all still accepts a profile picture: the engine keeps one of its own under the same `avatars` name the minted URL carries, and serves it back from there. Profile pictures are a feature the binary provides, so they cannot depend on the host app having configured storage on their behalf.
+You declare nothing. Sovrium keeps avatars in a private store of its own and serves them to any signed-in caller. An anonymous caller gets `404`.
 
-**The engine-owned location is private, and private is not the same as invisible.** A stored avatar is served to any **signed-in** caller. An avatar only its owner could load is not an avatar, since a member directory and every comment draw it beside a name. An **anonymous** caller gets `404` rather than `403`, so the URL can never be used to work out which accounts carry a picture.
-
-Declare a bucket named `avatars` when you want different rules, and the rules you write are the ones that apply. The engine-owned location is a fallback, never an override, so an app already serving public avatars keeps serving them.
+To change the rules, declare a bucket named `avatars`. Its rules apply instead.
 
 ```yaml
 buckets:
   - name: avatars
-    public: true
+    public: true # logged-out visitors see pictures too
     maxFileSize: 2097152
 ```
 
-`public: true` hands the picture to logged-out visitors too, which is what a public profile page needs. With no declared bucket, or a bucket omitting the cap, the ceiling is 5 MB; over it answers `413`.
+## Accepted files
 
-## What is accepted
+PNG, JPEG and WebP, up to 5 MB or the `avatars` bucket's `maxFileSize`. Sovrium reads the file's real format and ignores the filename and the declared content type.
 
-The filename you send is **ignored**, and so is the content type you declare. The bytes are decoded, the real container header is read, and the extension is derived from that.
+:::details When an upload or an `image` write is refused
 
-| Format | Stored as |
-| ------ | --------- |
-| PNG    | `.png`    |
-| JPEG   | `.jpg`    |
-| WebP   | `.webp`   |
+| Outcome                             | Status |
+| ----------------------------------- | ------ |
+| No session                          | `401`  |
+| No `file` field in the body         | `400`  |
+| Not a decodable PNG, JPEG or WebP   | `400`  |
+| Over the bucket's cap, or over 5 MB | `413`  |
 
-Anything else, including a file that merely claims to be one of the three, answers `400` and leaves the existing avatar untouched.
+- A refused upload leaves the current avatar in place.
+- `image` cannot be set by hand. A non-null `image` sent to the update-user endpoint, sign-up or the admin user endpoints answers `400`, even a URL into your own bucket. Upload through the avatar endpoint instead.
+- `image: null` clears the picture. Leaving `image` out leaves it alone.
 
-Discarding the filename removes a whole class of problem rather than checking for it. The filename is the one part of an upload entirely chosen by the uploader, so path traversal, null bytes and an extension that disagrees with the content stop being checks that could be wrong and become shapes that cannot arrive. Reading the container header rather than the declared type means HTML calling itself an image is refused here, instead of being stored and later served from your own origin.
+:::
 
-## The image URL is not writable
+Erasing an account removes its stored avatar.
 
-`image` cannot be set by hand. Sending one to the update-user endpoint (or to sign-up, or to the admin user endpoints) answers `400`.
+## Related reading
 
-Every non-null value is refused, including a well-formed URL pointing at your own avatars bucket. Shape would prove the URL points at this instance; it would not prove the object belongs to the caller, and that is the thing worth proving.
-
-Sending `image: null` is permitted and clears the picture. Omitting the field entirely leaves it alone, so an ordinary name change still works.
-
-## Outcomes
-
-| Outcome                           | Status                     |
-| --------------------------------- | -------------------------- |
-| Uploaded                          | `201` with the `image` URL |
-| Deleted, or already absent        | `200`                      |
-| No session                        | `401`                      |
-| No `file` field in the body       | `400`                      |
-| Not a decodable PNG, JPEG or WebP | `400`                      |
-| Over the bucket cap, or over 5 MB | `413`                      |
-
-Erasing an account removes the stored avatar object along with the row.
+- **Buckets Overview**: declaring a bucket and its rules.

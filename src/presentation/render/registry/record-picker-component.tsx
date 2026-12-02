@@ -88,7 +88,7 @@ export const recordPickerComponent: ComponentRenderer = ({
           resolveInterpreterString('recordPicker.search', currentLang, languages)
         }
         placeholder={pickerProps.placeholder as string | undefined}
-        className="border-border bg-background text-foreground text-md w-full rounded-md border px-3 py-2"
+        className="border-border bg-background text-foreground w-full rounded-md border px-3 py-2 text-sm"
       />
     </div>
   )

@@ -35,7 +35,7 @@ import type { Context } from 'hono'
  *   - Unauthenticated → 401
  *   - Connection missing → 404
  *   - Non-admin → 404 (enumeration-prevention pattern Z-3, mirrors
- *     `gateAdminForAppScope` in `connections/index.ts` — a 403 would
+ *     `gateAppScope` in `app-scope-gate.ts` — a 403 would
  *     leak the existence of the connection to non-admins, so the
  *     response is identical to "connection not found").
  * Closes [internal ref] from the C-4 audit (was previously 403).
@@ -94,8 +94,12 @@ const deriveAdminStatus = (expiresAt: Date | undefined): 'connected' | 'expired'
  * necessary work — it is one query written N times.
  */
 const dropAdminUsers = <T extends { readonly userId: string }>(app: App, entries: readonly T[]) =>
-  Effect.map(getUserRoles(entries.map((entry) => entry.userId)), (roles) =>
-    entries.filter((entry) => !isAdminEquivalent(roles.get(entry.userId) ?? '', app))
+  Effect.map(
+    getUserRoles(
+      entries.map((entry) => entry.userId),
+      app
+    ),
+    (roles) => entries.filter((entry) => !isAdminEquivalent(roles.get(entry.userId) ?? '', app))
   )
 
 /** Every user holding a token of the connection called `name`. */
@@ -133,11 +137,11 @@ export function handleListUsers(c: Context, app: App): Promise<Response> {
         // Z-3 enumeration-prevention: non-admin callers receive 404 (same
         // wire shape as "connection doesn't exist") rather than 403, so the
         // endpoint leaks no signal about which admin-only connections exist.
-        // Mirrors `gateAdminForAppScope` for `app`-scoped /authorize, /status,
+        // Mirrors `gateAppScope` for `app`-scoped /authorize, /status,
         // /disconnect routes; this listing endpoint is admin-only regardless
         // of the connection's `scope` (per-user roster is sensitive even for
         // user-scope connections — a member should not enumerate peers).
-        const role = yield* getUserRole(session.userId)
+        const role = yield* getUserRole(session.userId, app)
         if (!isAdminEquivalent(role, app)) return notFound(c, 'Connection not found')
 
         // [internal ref]: only OAuth2 connections have per-user token rows. Returning

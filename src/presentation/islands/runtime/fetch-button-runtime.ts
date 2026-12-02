@@ -7,6 +7,7 @@
 
 import { executeFetchAction } from '@/presentation/islands/runtime/action-executor'
 import {
+  createGateButton,
   openFetchConfirmObjectGate,
   parseConfirmObjectConfig,
   resolveGateLabels,
@@ -89,22 +90,6 @@ function parseFetchActionConfig(raw: string | null): FetchAction | undefined {
   } catch {
     return undefined
   }
-}
-
-/** Build a styled gate button (the confirm / cancel affordance) for the inline alertdialog. */
-function createGateButton(opts: {
-  label: string
-  className: string
-  ariaLabel?: string
-  onClick: () => void
-}): HTMLButtonElement {
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  btn.className = opts.className
-  if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel)
-  btn.textContent = opts.label
-  btn.addEventListener('click', opts.onClick)
-  return btn
 }
 
 /**
@@ -214,7 +199,7 @@ export function setupFetchButtonHandlers(): void {
     // toast (incl. `duration` / `actionLabel` / `actionUrl`) is rendered here so
     // those fields — which the executor's bare `renderToast(message, variant)`
     // would drop — are preserved. The executor itself applies the additive
-    // `onSuccess.status` / `onSuccess.refetch` client-state effects on success.
+    // `onSuccess.status` client-state effect on success.
     //
     // While the request is open the button is pending (`withPending`) when the
     // server stamped it an in-flight word — every mode but `navigate` and

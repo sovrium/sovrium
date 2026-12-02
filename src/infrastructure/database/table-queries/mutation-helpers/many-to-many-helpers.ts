@@ -7,6 +7,7 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { junctionKeyColumns } from '@/infrastructure/database/sql/sql-junction-tables'
 import { wrapDatabaseError } from '../statement/error-handling'
@@ -89,7 +90,7 @@ const junctionInsert = ({ junction, aTable, bTable, aId, bId }: JunctionRow): Re
   const [aCol, bCol] = junctionKeyColumns(aTable, bTable)
   // Composite primary key (aCol, bCol) makes ON CONFLICT DO NOTHING idempotent
   // on both dialects — re-linking an existing pair is a no-op, not an error.
-  return sql`INSERT INTO ${sql.identifier(junction)} (${sql.identifier(aCol)}, ${sql.identifier(bCol)}) VALUES (${coerceId(aId)}, ${coerceId(bId)}) ON CONFLICT DO NOTHING`
+  return sql`INSERT INTO ${sql.identifier(junction)} (${sql.identifier(aCol)}, ${sql.identifier(bCol)}) VALUES (${coerceId(aId)}, ${coerceId(bId)}) ON CONFLICT DO NOTHING RETURNING 1 AS written`
 }
 
 /** Each junction row a source record's links name: its own, then the reciprocal mirror. */
@@ -123,23 +124,38 @@ const buildLinkStatements = (input: LinkManyToManyInput): readonly Readonly<SQL>
   junctionRowsOf(input).map(junctionInsert)
 
 /**
+ * Run `statements` on an open transaction, one after the other, and answer how
+ * many junction rows they wrote between them: each answers the row it added or
+ * removed, and none when the pair stands as asked.
+ */
+const runJunctionStatements = (
+  { tx, dialect }: TransactionOn,
+  statements: readonly Readonly<SQL>[]
+): Promise<number> =>
+  statements.reduce<Promise<number>>(
+    (prev, statement) =>
+      prev.then(async (written) => {
+        const rows = await executeRawOn(dialect.kind, tx, statement)
+        return written + rows.length
+      }),
+    Promise.resolve(0)
+  )
+
+/**
  * Write a record's junction rows on an OPEN transaction, one statement after
  * the other — for a caller that must commit or roll back the links together
- * with the record itself (a single or batch create, an update).
+ * with the record itself (a single or batch create, an update). Answers how
+ * many rows it added: none when every pair is linked.
  */
 export const writeManyToManyLinksInTransaction = (
-  { tx, dialect }: TransactionOn,
+  on: TransactionOn,
   input: LinkManyToManyInput
-): Promise<unknown> =>
-  buildLinkStatements(input).reduce<Promise<unknown>>(
-    (prev, statement) => prev.then(() => executeRawOn(dialect.kind, tx, statement)),
-    Promise.resolve(undefined)
-  )
+): Promise<number> => runJunctionStatements(on, buildLinkStatements(input))
 
 /** A single DELETE of the junction row that pairs `aTable` (aId) with `bTable` (bId). */
 const junctionDelete = ({ junction, aTable, bTable, aId, bId }: JunctionRow): Readonly<SQL> => {
   const [aCol, bCol] = junctionKeyColumns(aTable, bTable)
-  return sql`DELETE FROM ${sql.identifier(junction)} WHERE ${sql.identifier(aCol)} = ${coerceId(aId)} AND ${sql.identifier(bCol)} = ${coerceId(bId)}`
+  return sql`DELETE FROM ${sql.identifier(junction)} WHERE ${sql.identifier(aCol)} = ${coerceId(aId)} AND ${sql.identifier(bCol)} = ${coerceId(bId)} RETURNING 1 AS written`
 }
 
 /** Every junction DELETE for a source record (own junction + reciprocal mirror). */
@@ -149,16 +165,13 @@ const buildUnlinkStatements = (input: LinkManyToManyInput): readonly Readonly<SQ
 /**
  * Remove a record's named junction rows on an OPEN transaction — the inverse of
  * {@link writeManyToManyLinksInTransaction}, for a write that must commit or
- * roll back the removal together with the record itself.
+ * roll back the removal together with the record itself. Answers how many
+ * rows it removed: none when no named pair is linked.
  */
 export const removeManyToManyLinksInTransaction = (
-  { tx, dialect }: TransactionOn,
+  on: TransactionOn,
   input: LinkManyToManyInput
-): Promise<unknown> =>
-  buildUnlinkStatements(input).reduce<Promise<unknown>>(
-    (prev, statement) => prev.then(() => executeRawOn(dialect.kind, tx, statement)),
-    Promise.resolve(undefined)
-  )
+): Promise<number> => runJunctionStatements(on, buildUnlinkStatements(input))
 
 /** A many-to-many field to resolve for a set of source records. */
 export interface ManyToManyReadField {
@@ -170,7 +183,8 @@ export interface ManyToManyReadField {
 
 export interface ReadManyToManyInput {
   readonly sourceTable: string
-  readonly sourceIds: readonly (string | number)[]
+  /** The records to read the links of; `'every'` reads every record's, with no id list. */
+  readonly sourceIds: readonly (string | number)[] | 'every'
   readonly fields: readonly ManyToManyReadField[]
 }
 
@@ -181,11 +195,13 @@ export type ManyToManyResult = Record<string, Record<string, readonly (string | 
 const readFieldRows = (
   { client: db, dialect }: DatabaseService,
   sourceTable: string,
-  sourceIds: readonly (string | number)[],
+  sourceIds: ReadManyToManyInput['sourceIds'],
   field: ManyToManyReadField
 ): Promise<ReadonlyArray<Record<string, unknown>>> => {
   const junction = field.linkTable
   const [srcCol, relCol] = junctionKeyColumns(sourceTable, field.relatedTable)
+  const select = sql`SELECT ${sql.identifier(srcCol)} AS src, ${sql.identifier(relCol)} AS rel FROM ${sql.identifier(junction)}`
+  if (sourceIds === 'every') return executeRawOn(dialect.kind, db, select)
   const idList = sql.join(
     sourceIds.map((id) => sql`${coerceId(id)}`),
     sql.raw(', ')
@@ -193,7 +209,7 @@ const readFieldRows = (
   return executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT ${sql.identifier(srcCol)} AS src, ${sql.identifier(relCol)} AS rel FROM ${sql.identifier(junction)} WHERE ${sql.identifier(srcCol)} IN (${idList})`
+    sql`${select} WHERE ${sql.identifier(srcCol)} IN (${idList})`
   )
 }
 
@@ -201,11 +217,12 @@ const readFieldRows = (
 const foldFieldRows = (
   rows: ReadonlyArray<Record<string, unknown>>
 ): Readonly<Record<string, readonly (string | number)[]>> =>
-  rows.reduce<Record<string, (string | number)[]>>((acc, row) => {
-    const src = String(row.src)
-    const rel = row.rel as string | number
-    return { ...acc, [src]: [...(acc[src] ?? []), rel] }
-  }, {})
+  Object.fromEntries(
+    [...Map.groupBy(rows, (row) => String(row.src))].map(([src, held]) => [
+      src,
+      held.map((row) => row.rel as string | number),
+    ])
+  )
 
 /**
  * Resolve every many-to-many field's value for the given source records from
@@ -263,7 +280,8 @@ export interface ManyToManyHoldersInput {
  * `relatedTable` links at least one of `relatedIds` — membership, answered
  * from the link table. Every id is bound (S3); the related key column is read
  * as text so one comparison serves an integer key and a text key alike, on
- * both engines.
+ * both engines. It decides what a row rule admits, so it is read on the
+ * primary beside a read replica (`decidingAccess`).
  */
 export const readManyToManyHolders = (
   { client: db, dialect }: DatabaseService,
@@ -281,7 +299,9 @@ export const readManyToManyHolders = (
       const rows = await executeRawOn(
         dialect.kind,
         db,
-        sql`SELECT DISTINCT ${sql.identifier(srcCol)} AS src FROM ${sql.identifier(junction)} WHERE CAST(${sql.identifier(relCol)} AS TEXT) IN (${ids})`
+        decidingAccess(
+          sql`SELECT DISTINCT ${sql.identifier(srcCol)} AS src FROM ${sql.identifier(junction)} WHERE CAST(${sql.identifier(relCol)} AS TEXT) IN (${ids})`
+        )
       )
       return rows.map((row) => row['src'] as string | number)
     },

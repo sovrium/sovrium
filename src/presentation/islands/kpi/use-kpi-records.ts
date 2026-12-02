@@ -5,12 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import {
   createRecordsClient,
   createViewRecordsClient,
 } from '@/presentation/islands/runtime/rpc-client'
 import { useLazySharedFilter } from '../hooks/use-lazy-shared-filter'
+import { figureReads, usePlannedQuery } from '../runtime/planned-query'
 import { retryFaultsOnly } from '../runtime/read-failure'
 import type { LiveRefreshSource } from '../hooks/use-realtime-subscription'
 import type { SharedFilterBindingConfig } from '../hooks/use-shared-filter'
@@ -43,7 +43,7 @@ export function buildFilterParam(filters: readonly DataFilter[] | undefined): st
 }
 
 /** One page of records — through the bound view's route when there is one, so the view's filter applies. */
-export const requestRecords = (
+const requestRecords = (
   table: string,
   view: string | undefined,
   query: Readonly<Record<string, string>>
@@ -57,6 +57,8 @@ export const requestRecords = (
 
 export interface KpiRecordsDataSource extends SharedFilterBindingConfig, LiveRefreshSource {
   readonly table: string
+  /** The other tables its figure reads values of, stamped by the server (`page-data-reads.ts`). */
+  readonly reads?: readonly string[]
   readonly view?: string
   readonly filter?: readonly DataFilter[]
 }
@@ -81,8 +83,9 @@ export function useKpiRecords(dataSource: KpiRecordsDataSource | undefined) {
 
   const queryKey = ['kpi-records', dataSource?.table, dataSource?.view, filterParam, extraParams]
 
-  return useQuery({
+  return usePlannedQuery({
     queryKey,
+    meta: figureReads(dataSource),
     enabled: Boolean(dataSource?.table) && shared.ready,
     retry: retryFaultsOnly,
     queryFn: async (): Promise<KpiFetchResult> => {

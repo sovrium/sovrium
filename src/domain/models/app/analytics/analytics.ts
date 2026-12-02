@@ -23,8 +23,9 @@ import { Schema } from 'effect'
  * - No cookies: a server-computed visitor identifier, rotated daily, counts
  *   unique visitors
  * - No external dependencies
- * - Honors Do Not Track and Global Privacy Control by default
- *   (respectDoNotTrack: true, respectGlobalPrivacyControl: true)
+ * - Always honours Do Not Track and Global Privacy Control: a visitor whose
+ *   browser sends either signal is never recorded (no option turns it off)
+ * - One visitor's events within 30 minutes count as one session (fixed)
  * - Configurable data retention
  *
  * @example
@@ -39,7 +40,6 @@ import { Schema } from 'effect'
  * {
  *   retentionDays: 90,
  *   excludedPaths: ['/admin/*', '/api/*'],
- *   sessionTimeout: 15
  * }
  * ```
  */
@@ -73,7 +73,7 @@ export const BuiltInAnalyticsSchema = Schema.Union([
       Schema.Array(
         Schema.String.annotate({
           description:
-            'One glob pattern. A path matching it records no event: `/admin/*` excludes everything beneath `/admin`. On a multilingual app, `/en/pricing` excludes the English page only, and `/pricing` excludes that page in every language.',
+            'One glob pattern: `*` stands for any run of characters, `/` included; every other character, `?` included, stands for itself. A path matching it records no event: `/admin/*` excludes everything beneath `/admin`. On a multilingual app, `/en/pricing` excludes the English page only, and `/pricing` excludes that page in every language.',
         })
       ).pipe(
         Schema.annotate({
@@ -81,34 +81,6 @@ export const BuiltInAnalyticsSchema = Schema.Union([
           description: 'Glob patterns for paths excluded from tracking',
         })
       )
-    ),
-
-    /**
-     * Whether to honor the Do Not Track browser setting (optional).
-     *
-     * When true, visitors with DNT:1 header will not be tracked.
-     * Defaults to true.
-     */
-    respectDoNotTrack: Schema.optional(
-      Schema.Boolean.annotate({
-        description: 'Records nothing for a visitor whose browser asks not to be tracked.',
-        defaultNote: 'true',
-      })
-    ),
-
-    /**
-     * Whether to honor the Global Privacy Control signal (optional).
-     *
-     * Sibling of `respectDoNotTrack`. Only the exact `Sec-GPC: 1` request header
-     * (and `navigator.globalPrivacyControl === true` in the tracker) is the
-     * signal. Defaults to true.
-     */
-    respectGlobalPrivacyControl: Schema.optional(
-      Schema.Boolean.annotate({
-        description:
-          'Records nothing for a visitor whose browser sends the Global Privacy Control signal (`Sec-GPC: 1`).',
-        defaultNote: 'true',
-      })
     ),
 
     /**
@@ -127,24 +99,6 @@ export const BuiltInAnalyticsSchema = Schema.Union([
         defaultNote: 'audience-only',
       })
     ),
-
-    /**
-     * Session timeout in minutes (optional).
-     *
-     * Time of inactivity before a new session is created.
-     * Must be between 1 and 120 minutes. Defaults to 30 minutes.
-     */
-    sessionTimeout: Schema.optional(
-      Schema.Finite.pipe(
-        Schema.annotate({
-          title: 'Session Timeout',
-          description:
-            'The session window in minutes (1-120) for page views, outbound clicks, short-link clicks and QR scans: events of one visitor in one window count as one session.',
-          defaultNote: '30',
-        }),
-        Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 120 }))
-      )
-    ),
   }),
 ]).pipe(
   Schema.annotate({
@@ -157,7 +111,6 @@ export const BuiltInAnalyticsSchema = Schema.Union([
       {
         retentionDays: 90,
         excludedPaths: ['/admin/*', '/api/*'],
-        sessionTimeout: 15,
       },
       false,
     ],

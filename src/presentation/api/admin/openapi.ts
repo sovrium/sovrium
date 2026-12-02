@@ -7,11 +7,16 @@
 
 import { Schema } from 'effect'
 import { ADMIN_READ_OPERATIONS } from '@/application/use-cases/admin/admin-read-registry'
+import {
+  liftEmailSuppressionRequestSchema,
+  liftEmailSuppressionResponseSchema,
+} from '@/domain/models/api/admin/email/suppressions'
 import { clearTransformCacheResponseSchema } from '@/domain/models/api/admin/storage/transform-cache'
 import {
   adminUserGroupsUpdateRequestSchema,
   adminUserGroupsUpdateResponseSchema,
 } from '@/domain/models/api/admin/users/groups'
+import { accountExportResponseSchema } from '@/domain/models/api/auth/account/account'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import { toAdminReadRouteSpec } from '@/presentation/api/admin/read-operation-routes'
 import {
@@ -52,6 +57,26 @@ export const adminGroup: StaticGroupSpec = {
       },
     },
     {
+      method: 'delete',
+      pathTemplate: '/api/admin/email/suppressions',
+      summary: 'Put an address back on a mailing list',
+      description:
+        'Takes an address off the suppression list, for one `category` or, without it, ' +
+        'every entry of the address. The address travels in the JSON body, never in the ' +
+        'URL. An entry recorded for a bounce or a complaint is lifted only with ' +
+        '`force: true`; without it nothing is lifted and the answer is 409 naming the ' +
+        'reason. Each lift writes one `email.suppression.lifted` audit entry naming the ' +
+        'category, never the address. Admin only; every other caller receives 404.',
+      operationIdBase: 'deleteAdminEmailSuppressions',
+      request: { body: effectJsonBody(liftEmailSuppressionRequestSchema) },
+      responses: {
+        200: effectJsonResponse(liftEmailSuppressionResponseSchema, 'How many entries went'),
+        400: effectJsonResponse(errorResponseSchema, 'Not exactly one address'),
+        404: effectJsonResponse(errorResponseSchema, 'Not an administrator'),
+        409: effectJsonResponse(errorResponseSchema, 'A bounce or complaint entry, without force'),
+      },
+    },
+    {
       method: 'put',
       pathTemplate: '/api/admin/users/{userId}/groups',
       summary: "Set an account's groups",
@@ -79,6 +104,28 @@ export const adminGroup: StaticGroupSpec = {
         400: effectJsonResponse(errorResponseSchema, 'Not a list of names, or an undeclared group'),
         404: effectJsonResponse(errorResponseSchema, 'Not an administrator, or no such account'),
         422: effectJsonResponse(errorResponseSchema, 'A group would exceed its maxMembers'),
+      },
+    },
+    {
+      method: 'get',
+      pathTemplate: '/api/admin/users/{userId}/export',
+      summary: "Export a person's data",
+      description:
+        "Everything the instance holds about one person, in the shape of the person's own " +
+        'export (`GET /api/account/export`), with the fields her read rules withhold from her ' +
+        'included. A write-only value is exported to no one, and a row someone else authored ' +
+        'is not hers. Each export writes one `user.data.exported` audit entry. ' +
+        'Admin-equivalent callers only; every other caller, and an unknown account, receives 404.',
+      operationIdBase: 'exportAdminUserData',
+      parameters: effectParameters(
+        Schema.Struct({
+          userId: Schema.String.annotate({ description: 'The account whose data is exported' }),
+        }),
+        'path'
+      ),
+      responses: {
+        200: effectJsonResponse(accountExportResponseSchema, "The person's data"),
+        404: effectJsonResponse(errorResponseSchema, 'Not an administrator, or no such account'),
       },
     },
   ],

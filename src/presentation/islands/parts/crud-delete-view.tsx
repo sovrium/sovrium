@@ -10,8 +10,10 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { cn } from '@/presentation/design/class-merge'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
+import { leaveDeletedRecord, showsRecord } from '../runtime/deleted-record-exit'
+import { followAddress } from '../runtime/follow-address'
 import { ObjectConfirmDialog } from '../runtime/inline-confirm-dialog'
-import { toastWriteFailure, toastWriteRefusal } from '../runtime/write-refusal'
+import { deleteThrough } from '../runtime/write-through'
 import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
 
 interface FormState {
@@ -96,33 +98,24 @@ function buildDeleteFormAction(table: string, recordId: string): string {
 }
 
 /**
- * Post the delete form from the script, once. A refusal because the writes
- * were too many keeps the reader on the page with a toast saying how long to
- * wait; an accepted delete goes where the form would have gone (or reloads the
- * page when that place is not one of the app's own paths); any other answer,
- * and a lost connection, is said once in a toast. The delete is never sent a
+ * Delete from the script, once, through the page's write entry point: the
+ * record leaves every list at once, « Deleted. » offers Undo, and a refusal is
+ * said once in a toast, the record put back. An accepted delete goes where the
+ * form would have gone, in place; with no address of the app to go to, a page
+ * showing the deleted record moves away from it. The delete is never sent a
  * second time: a page without scripts posts the form itself, and only then.
  */
 async function submitDeleteForm(
-  form: HTMLFormElement,
+  table: string,
+  recordId: string,
   redirectUrl: string,
   strings: Readonly<Record<string, string>> | undefined
 ): Promise<void> {
-  const response = await fetch(form.action, {
-    method: 'POST',
-    body: new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v)])),
-    headers: { accept: 'application/json' },
-    credentials: 'same-origin',
-    redirect: 'manual',
-  }).catch(() => undefined)
-  if (response !== undefined && toastWriteRefusal(response, strings)) return
-  if (response === undefined || (response.type !== 'opaqueredirect' && !response.ok)) {
-    toastWriteFailure(strings)
-    return
-  }
+  const { ok } = await deleteThrough(table, recordId, { strings })
+  if (!ok) return
   const target = toSafeRedirectPath(redirectUrl)
-  if (target === undefined) window.location.reload()
-  else window.location.assign(target)
+  if (target !== undefined) followAddress(target)
+  else if (showsRecord(table, recordId)) await leaveDeletedRecord()
 }
 
 function DeleteFormButton({
@@ -148,9 +141,7 @@ function DeleteFormButton({
     event.preventDefault()
     if (busy) return
     setSending(true)
-    void submitDeleteForm(event.currentTarget, redirectUrl, strings).finally(() =>
-      setSending(false)
-    )
+    void submitDeleteForm(table, recordId, redirectUrl, strings).finally(() => setSending(false))
   }
   return (
     <form

@@ -1,0 +1,49 @@
+# The private beta's sign-up, kept after it closed: links to it are still in
+# old posts and emails, so a visitor who follows one learns what happened and
+# where to go instead, rather than finding a page that does not exist.
+# `closesAt` closed it at the end of June 2026; a post sent to it now is
+# refused.
+id: 5
+name: private-beta
+title: Join the private beta
+description: The first fifty teams to try Lumen Labs before the public waitlist.
+access:
+  require: all
+submitTo:
+  table: waitlist_responses
+availability:
+  closesAt: '2026-06-30T23:59:59Z'
+  closedPage:
+    title: The private beta is full
+    message: All fifty places were taken by the end of June 2026. Join the waitlist instead and we will invite you as seats open up.
+    cta:
+      label: Join the waitlist
+      href: /forms/waitlist
+fields:
+  - kind: table-field
+    column: full_name
+    label: Your name
+    required: true
+  - kind: table-field
+    column: work_email
+    label: Work email
+    required: true
+  - kind: table-field
+    column: team_size
+    label: How many people are on your team?
+    required: true
+  - kind: table-field
+    column: seats
+    label: How many seats would you need?
+    required: true
+  - kind: table-field
+    column: consent
+    label: You may email me about the beta
+    required: true
+onSuccess:
+  type: successPage
+  title: You are in the private beta
+  message: We will write with your access in the next few days.
+  # A way on from the thank-you: the launch note, a page of this app.
+  actions:
+    - { label: Read the launch note, action: navigate, url: /launch }

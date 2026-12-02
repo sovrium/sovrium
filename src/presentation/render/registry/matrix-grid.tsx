@@ -57,13 +57,26 @@ const NOTICE_CLASS =
 // The parts take shadcn/ui's Table anatomy (`table-header`, `table-row`,
 // `table-head`, `table-cell`) on a div grid: the accessible twin below is the
 // only `<table>` on the page, and the drawing is one `role="img"`.
-const COLUMN_HEAD_CLASS = 'w-16 shrink-0 truncate text-center text-xs font-medium text-foreground'
-const ROW_HEAD_CLASS = 'w-40 shrink-0 truncate px-2 text-sm font-medium text-foreground'
+//
+// A heading is drawn WHOLE: it wraps between its words
+// rather than being cut, so « Warehouse lead » reads as two lines in its column
+// and never as « Wareh… ». A word longer than the column still breaks rather
+// than spilling into its neighbour's.
+//
+// On a narrow screen the drawing scrolls sideways inside its own box (the
+// `overflow-x-auto` wrapper in `matrix-component.tsx`), and the row names and
+// the band captions are `sticky` to its left edge, so a row keeps its name
+// beside whichever column has been scrolled into view.
+const COLUMN_HEAD_CLASS =
+  'w-20 shrink-0 text-center text-xs leading-tight font-medium text-balance wrap-break-word text-foreground'
+const STICKY_CLASS = 'sticky left-0 z-10 bg-background'
+const ROW_HEAD_CLASS = `${STICKY_CLASS} flex w-40 shrink-0 flex-col px-2 py-1 text-sm font-medium text-foreground`
+const ROW_DETAIL_CLASS = 'truncate text-xs font-normal text-muted-foreground'
 const ROW_CLASS =
   'flex items-center gap-1 border-b border-border transition-colors hover:bg-muted/50'
-const CELL_CLASS = 'flex h-8 w-16 shrink-0 items-center justify-center font-mono text-xs'
+const CELL_CLASS = 'flex h-8 w-20 shrink-0 items-center justify-center font-mono text-xs'
 const EMPTY_CELL_CLASS = `${CELL_CLASS} text-muted-foreground`
-const BAND_CLASS = 'px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground'
+const BAND_CLASS = 'sticky left-0 w-fit px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground'
 const CORNER_LIT = 'h-1.5 w-1.5 bg-foreground'
 const CORNER_UNLIT = 'h-1.5 w-1.5 bg-border'
 
@@ -133,7 +146,7 @@ function MatrixGroup({ group }: { readonly group: MatrixRowGroupView }): ReactEl
           data-slot="matrix-band"
           className={BAND_CLASS}
         >
-          {group.value}
+          {group.label ?? group.value}
         </div>
       )}
       {group.rows.map((row) => (
@@ -150,9 +163,12 @@ function MatrixGroup({ group }: { readonly group: MatrixRowGroupView }): ReactEl
             // Same reason as the column head. A resource name is likelier to
             // overrun than a grant source's — a page path can be long — and a
             // row nobody can name is a row nobody can act on.
-            title={row.label}
+            title={row.detail === undefined ? row.label : `${row.label} (${row.detail})`}
           >
-            {row.label}
+            <span className="truncate">{row.label}</span>
+            {row.detail === undefined ? undefined : (
+              <span className={ROW_DETAIL_CLASS}>{row.detail}</span>
+            )}
           </div>
           {row.cells.map((cell) => (
             <MatrixCell
@@ -189,10 +205,10 @@ function MatrixColumnBand({ group }: { readonly group: MatrixColumnGroupView }):
           data-slot="matrix-band"
           className={BAND_CLASS}
         >
-          {group.value}
+          {group.label ?? group.value}
         </div>
       )}
-      <div className="flex items-center gap-1">
+      <div className="flex items-end gap-1">
         {group.columns.map((column) => (
           <div
             key={column.id}
@@ -239,7 +255,7 @@ export function MatrixGrid({
         data-slot="table-header"
         className="border-border flex items-end gap-1 border-b pb-2"
       >
-        <div className="w-40 shrink-0" />
+        <div className={`${STICKY_CLASS} w-40 shrink-0 self-stretch`} />
         {view.columnGroups.map((group, index) => (
           <MatrixColumnBand
             key={group.value ?? `band-${String(index)}`}

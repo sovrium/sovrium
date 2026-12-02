@@ -27,6 +27,8 @@ import {
   type DecodeHints,
 } from '@/domain/kernel/config-parsing/decode-problems'
 import { formatDecodeReport } from '@/domain/kernel/config-parsing/decode-report-format'
+import { nameFileServerConnection } from './connections/file-server-report-service'
+import { retiredTrackerProviderHint } from './forms/form-tracker-service'
 import { migrationHintForRetiredComponentType } from './pages/components/component-types/retired-types'
 import {
   appendRetiredValueHint,
@@ -43,8 +45,10 @@ import type { SchemaIssue } from 'effect'
 const APP_DECODE_HINTS: DecodeHints = {
   excessKey: migrationHintForExcessKey,
   retiredComponentType: migrationHintForRetiredComponentType,
+  retiredDiscriminantValue: retiredTrackerProviderHint,
   retiredAction: migrationHintForRetiredAction,
-  retiredValueLines: appendRetiredValueHint,
+  retiredValueLines: (lines, document, segments) =>
+    nameFileServerConnection(appendRetiredValueHint(lines, document, segments), document, segments),
 }
 
 /**

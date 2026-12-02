@@ -1,0 +1,73 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=projects-filter&exportLabel=Export%20CSV&facetField=status&facetLabel=&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=New%20project&newSheet=projects-record&searchLabel=&searchPlaceholder=Search%20projects&table=projects&toolbarLabel=Project%20controls
+name: projects-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Project controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search projects
+    props:
+      aria-label: Search projects
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: projects-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Status
+      aria-label: Status
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: projects
+      field: status
+    publishes:
+      bindTo: projects-filter
+      field: status
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: projects-filter
+    fieldsFrom:
+      table: projects
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: projects-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/projects/export?format=csv
+          filename: projects.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: projects-filter
+          state: failed
+        action:
+          action: openImport
+          table: projects
+      - type: button
+        label: New project
+        variant: default
+        size: sm
+        disabledWhenRead:
+          channel: projects-filter
+          state: failed
+        action:
+          action: openSheet
+          component: projects-record

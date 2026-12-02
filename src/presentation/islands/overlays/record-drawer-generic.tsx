@@ -8,8 +8,8 @@
 /**
  * The body of a GENERIC record sheet — one bound to a table that declares
  * neither `recordFields` nor `related`: the record's controls in one
- * list in field order, under tabs (Details, then Activity, Comments and Access
- * where its reader is offered them), "Linked from" under the fields, the
+ * list in field order, under tabs (Details, then Activity, Comments, Access and
+ * Permissions where its reader is offered them), "Linked from" under the fields, the
  * header's Copy link and More actions, and — under Details, the one tab that
  * edits — a sticky footer with the last change, Cancel and Save.
  *
@@ -27,7 +27,9 @@ import { CommentsPanel } from './record-drawer-comments-tab'
 import { DrawerContent, type DrawerContentProps } from './record-drawer-content'
 import { SheetFooter } from './record-drawer-footer'
 import { LinkedFrom, type LinkedFromSection, type LinkedPick } from './record-drawer-linked-from'
+import { PermissionsPanel } from './record-drawer-permissions-tab'
 import { RecordMenu } from './record-drawer-record-menu'
+import { commentsThroughShare } from './record-drawer-share'
 import { SheetTabs, type SheetTab } from './record-drawer-tabs'
 import type { ReactElement } from 'react'
 
@@ -37,6 +39,7 @@ export interface GenericSheet {
     readonly activity: boolean
     readonly comments?: Readonly<Record<string, unknown>>
     readonly access: boolean
+    readonly permissions: boolean
   }
   readonly canDelete: boolean
   readonly newLabel: string
@@ -63,6 +66,8 @@ export interface GenericBodyProps {
   readonly cancelLabel: string | undefined
   readonly onClose: () => void
   readonly onPick: (pick: LinkedPick) => void
+  /** The level of a share of the record she holds, when she holds one. */
+  readonly sharedLevel?: string | undefined
 }
 
 /** The label a history entry names a field by, or `''` for one the sheet does not show. */
@@ -73,10 +78,17 @@ const labelLookup =
     return field === undefined || field.readOnly === true ? '' : (field.label ?? field.name)
   }
 
-/** The Comments tab, when the table declares comments and its reader is signed in. */
+/**
+ * The Comments tab, when the table declares comments and its reader is signed
+ * in and may read them — by her role, as the server judged it, or through a
+ * share of the record at `comment` and up, which lets her write in it too.
+ */
 function commentsTab(props: GenericBodyProps, recordId: string): readonly SheetTab[] {
-  const thread = props.generic.tabs.comments
-  if (thread === undefined) return []
+  const judged = props.generic.tabs.comments
+  if (judged === undefined) return []
+  const shared = commentsThroughShare(props.sharedLevel)
+  if (judged['readsComments'] === false && !shared) return []
+  const thread = shared ? { ...judged, canComment: true } : judged
   const label = props.generic.words['comments'] ?? 'Comments'
   const panel = () => (
     <CommentsPanel
@@ -89,7 +101,7 @@ function commentsTab(props: GenericBodyProps, recordId: string): readonly SheetT
   return [{ slug: 'comments', label, panel }]
 }
 
-/** The Activity and Access tabs, each when its reader is offered it. */
+/** The Activity, Access and Permissions tabs, each when its reader is offered it. */
 function readTabs(props: GenericBodyProps, recordId: string): readonly SheetTab[] {
   const { generic, table, content } = props
   const { words } = generic
@@ -108,6 +120,13 @@ function readTabs(props: GenericBodyProps, recordId: string): readonly SheetTab[
       words={words}
     />
   )
+  const permissions = () => (
+    <PermissionsPanel
+      table={table}
+      recordId={recordId}
+      words={words}
+    />
+  )
   return [
     ...(generic.tabs.activity
       ? [{ slug: 'activity', label: words['activity'] ?? 'Activity', panel: activity }]
@@ -115,6 +134,9 @@ function readTabs(props: GenericBodyProps, recordId: string): readonly SheetTab[
     ...commentsTab(props, recordId),
     ...(generic.tabs.access
       ? [{ slug: 'access', label: words['access'] ?? 'Access', panel: access }]
+      : []),
+    ...(generic.tabs.permissions
+      ? [{ slug: 'permissions', label: words['permissions'] ?? 'Permissions', panel: permissions }]
       : []),
   ]
 }

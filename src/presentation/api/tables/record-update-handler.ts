@@ -13,6 +13,7 @@ import { updateRecordResponseSchema } from '@/domain/models/api/tables/tables'
 import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
@@ -71,6 +72,16 @@ export function updateResponse(config: {
   readonly clientUpdatedAt?: string
   /** `replace`: a posted many-to-many list is the whole set the form keeps. */
   readonly linkLists?: 'replace'
+  /** What the change's history entry records beside its values (a restore's entry id). */
+  readonly auditContext?: Readonly<Record<string, string>>
+  /**
+   * Whether writing a reviewed AI field's waiting proposal ACCEPTS it. Stated
+   * by every caller, never defaulted: only a person's update of one record
+   * (the JSON verb, the native edit form) passes `true`; a restore passes `false`.
+   */
+  readonly acceptsProposals: boolean
+  /** The answer to the written record; absent, the record as an update answers it. */
+  readonly answer?: (updated: unknown) => Response
   readonly c: Context
 }) {
   const { session, tableName, recordId, allowedData, app, userRole, clientUpdatedAt, c } = config
@@ -87,13 +98,19 @@ export function updateResponse(config: {
       linkReader: getLinkReader(c),
       ...(clientUpdatedAt === undefined ? {} : { expectedUpdatedAt: clientUpdatedAt }),
       ...(config.linkLists === undefined ? {} : { linkLists: config.linkLists }),
+      ...(config.auditContext === undefined ? {} : { auditContext: config.auditContext }),
       forgetDerivedVariants: evictTransformCacheForKey,
-      origin: new URL(c.req.url).origin,
+      origin: resolveRequestBaseUrl(c),
+      acceptsProposals: config.acceptsProposals,
     }).pipe(withWebhookReceipt(c)),
     {
       onFailure: (error) => updateFailureResponse(c, error),
       onSuccess: (updated) =>
-        updated === undefined ? notFound(c) : shapedJson(c, updated, updateRecordResponseSchema),
+        updated === undefined
+          ? notFound(c)
+          : (config.answer ?? ((record) => shapedJson(c, record, updateRecordResponseSchema)))(
+              updated
+            ),
     }
   )
 }

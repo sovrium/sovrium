@@ -50,6 +50,10 @@ export class ActivityNotFoundError {
  * Activity history entry with user metadata
  */
 export interface ActivityHistoryEntry {
+  /** The entry's identifier: the version it left is restored or named through it. */
+  readonly id: string
+  /** The name given to the version this entry left, or null. */
+  readonly label: string | null
   readonly action: string
   readonly createdAt: Date
   readonly changes: unknown
@@ -70,6 +74,10 @@ export class ActivityRepository extends Context.Service<
       readonly offset?: number
       /** `desc` reads newest first; absent (or `asc`) keeps oldest first. */
       readonly sortOrder?: 'asc' | 'desc'
+      /** Only the entries whose version carries a name (`?named=true`). */
+      readonly named?: boolean
+      /** List the record's `share` and `unshare` entries too: an admin's history alone. */
+      readonly includesShares?: boolean
     }) => Effect.Effect<
       {
         readonly entries: readonly ActivityHistoryEntry[]
@@ -81,6 +89,17 @@ export class ActivityRepository extends Context.Service<
       readonly session: Readonly<UserSession>
       readonly tableName: string
       readonly recordId: string
+    }) => Effect.Effect<boolean, DatabaseError>
+    /**
+     * Name (or, with `null`, unname) the version entry `entryId` of one record
+     * left. Reaches only an entry of that table and record still within the
+     * history's retention; answers whether one was named.
+     */
+    readonly labelHistoryEntry: (config: {
+      readonly tableName: string
+      readonly recordId: string
+      readonly entryId: string
+      readonly label: string | null
     }) => Effect.Effect<boolean, DatabaseError>
     /** One audit-log entry by id, joined to its author's name and email. */
     readonly getActivityById: (

@@ -7,6 +7,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { computeTableCellEditorClasses } from '@/presentation/design/table-default-classes'
+import { AUTO_SAVE_DEBOUNCE_MS } from '../runtime/auto-save-debounce'
 import { resolveInputType } from './editors/editor-registry'
 import type { EditableCellProps } from './editing/editable-cell-types'
 import type { TabDirection } from './island/tab-target'
@@ -60,7 +61,6 @@ interface TextEditorProps {
   readonly recordId?: string | number
   readonly fieldName?: string
   readonly autoSave?: boolean
-  readonly autoSaveDebounceMs?: number
   readonly saveOnBlur?: boolean
   readonly onAutoSave?: (newValue: unknown) => void | Promise<void>
   readonly onTrackValue?: (newValue: unknown) => void
@@ -116,11 +116,7 @@ function flushPendingEditViaBeacon(
  * - A `pagehide`/`beforeunload` listener flushes any still-pending edit via a
  *   keepalive fetch so a navigation before the debounce window does not drop it.
  */
-function useDebouncedAutoSave(
-  props: TextEditorProps,
-  debounceMs: number,
-  onFire: (value: string) => void
-) {
+function useDebouncedAutoSave(props: TextEditorProps, onFire: (value: string) => void) {
   const { tableName, recordId, fieldName } = props
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pendingValueRef = useRef<string | undefined>(undefined)
@@ -138,7 +134,7 @@ function useDebouncedAutoSave(
       timerRef.current = undefined
       pendingValueRef.current = undefined
       onFire(value)
-    }, debounceMs)
+    }, AUTO_SAVE_DEBOUNCE_MS)
   }
 
   useEffect(() => {
@@ -175,15 +171,11 @@ function useDebouncedAutoSave(
  * instead the edit is persisted when the input loses focus (Notion-like).
  */
 function AutoSaveTextEditor(props: TextEditorProps): ReactElement {
-  const { inputType, fieldName, autoSaveDebounceMs, saveOnBlur, onAutoSave, onTrackValue } = props
+  const { inputType, fieldName, saveOnBlur, onAutoSave, onTrackValue } = props
   const { localValue, setLocalValue, inputRef } = useTextEditorState(props.value)
 
   const fireAutoSave = (value: string) => void Promise.resolve(onAutoSave?.(value))
-  const { schedule, cancelTimer } = useDebouncedAutoSave(
-    props,
-    autoSaveDebounceMs ?? 500,
-    fireAutoSave
-  )
+  const { schedule, cancelTimer } = useDebouncedAutoSave(props, fireAutoSave)
 
   const handleChange = (next: string) => {
     setLocalValue(next)
@@ -336,7 +328,6 @@ export function TextEditor(
       recordId={props.recordId}
       fieldName={props.fieldName}
       autoSave={props.autoSave}
-      autoSaveDebounceMs={props.autoSaveDebounceMs}
       saveOnBlur={props.saveOnBlur}
       onAutoSave={props.onAutoSave}
       onTrackValue={props.onTrackValue}

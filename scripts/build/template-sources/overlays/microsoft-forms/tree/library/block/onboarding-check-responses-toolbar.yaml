@@ -1,0 +1,63 @@
+# sovrium-library: block/data-table-toolbar@0.47.1
+# sovrium-library-params: channel=onboarding-check-responses-filter&exportLabel=Export%20CSV&facetField=team&facetLabel=Team&hideExportWhenEmpty=&importLabel=Import%20CSV&newLabel=&newSheet=&searchLabel=&searchPlaceholder=Search%20checks&table=onboarding_check_responses&toolbarLabel=Check%20controls
+name: onboarding-check-responses-toolbar
+type: container
+element: div
+props:
+  role: toolbar
+  aria-label: Check controls
+  className: flex flex-wrap items-center gap-2
+children:
+  - type: search-input
+    placeholder: Search checks
+    props:
+      aria-label: Search checks
+      className: 'h-8 w-full sm:w-[150px] lg:w-[250px]'
+    publishes:
+      bindTo: onboarding-check-responses-filter
+      param: q
+  - type: select
+    props:
+      placeholder: Team
+      aria-label: Team
+      className: h-8 w-auto
+    multiple: true
+    optionsFrom:
+      table: onboarding_check_responses
+      field: team
+    publishes:
+      bindTo: onboarding-check-responses-filter
+      field: team
+      operator: in
+  - type: filter-bar
+    publishes:
+      bindTo: onboarding-check-responses-filter
+    fieldsFrom:
+      table: onboarding_check_responses
+  - type: container
+    element: div
+    props:
+      className: flex items-center gap-2 sm:ml-auto
+    children:
+      - type: button
+        label: Export CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: onboarding-check-responses-filter
+          state: failed
+        action:
+          type: fetch
+          mode: download
+          url: /api/tables/onboarding_check_responses/export?format=csv
+          filename: onboarding_check_responses.csv
+      - type: button
+        label: Import CSV
+        variant: outline
+        size: sm
+        disabledWhenRead:
+          channel: onboarding-check-responses-filter
+          state: failed
+        action:
+          action: openImport
+          table: onboarding_check_responses

@@ -74,6 +74,7 @@ import {
 } from '@/domain/models/app/pages/component-tree-has-type'
 import { isCurrentUserRef } from '@/domain/models/app/pages/current-user-ref'
 import { readEmbeddedFormRef } from '@/domain/models/app/pages/embedded-form-ref'
+import { hasSharedPassword } from './password-page-lookup-service'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { Page } from '@/domain/models/app/pages'
@@ -117,6 +118,7 @@ type DynamicSignalId =
   | 'session'
   | 'twoFactorCode'
   | 'itemList'
+  | 'boundRead'
 
 /** Whether a node is a form checking a two-step code. */
 const isTwoFactorCodeForm = (node: Readonly<Record<string, unknown>>): boolean => {
@@ -125,17 +127,42 @@ const isTwoFactorCodeForm = (node: Readonly<Record<string, unknown>>): boolean =
   return action?.type === 'auth' && action.method === 'verifyTwoFactor'
 }
 
+/**
+ * Whether the page embeds a form taking one answer per respondent: the form or
+ * its "already answered" notice is drawn from the reader's own marker cookie.
+ */
+const embedsOneAnswerForm = (app: App, page: Page, placed: PlacedTemplates): boolean =>
+  someRenderedNode(page.components ?? [], placed, (node) => {
+    const name = readEmbeddedFormRef(node)
+    return (app.forms ?? []).some(
+      (form) => form.name === name && form.availability?.oneResponsePer !== undefined
+    )
+  })
+
+/** A form's one-answer marker, or the page's own unlock cookie: read per visitor. */
+const readsVisitorMarker = (app: App, page: Page, placed: PlacedTemplates): boolean =>
+  embedsOneAnswerForm(app, page, placed) || hasSharedPassword(page)
+
+/**
+ * Whether a node is a spreadsheet: it carries a record's sheet document as its
+ * reader may read it, and her editing controls when she may write it, so the
+ * page is drawn for one reader and kept by no cache shared between readers.
+ */
+const isSpreadsheet = (node: Readonly<Record<string, unknown>>): boolean =>
+  node['type'] === 'spreadsheet'
+
 /** A sidebar whose fold is read back from the reader's cookie on every request. */
 const isRememberingSidebar = (node: Readonly<Record<string, unknown>>): boolean =>
   node['type'] === 'sidebar' &&
-  (node['collapsible'] === 'icon' || node['collapsible'] === 'offcanvas') &&
-  node['persist'] !== 'none'
+  (node['collapsible'] === 'icon' || node['collapsible'] === 'offcanvas')
 
 /**
  * The `visibility` keys that read nothing about the session: what the page
  * declares, what the server runs, the address's declared query values (which
- * key the cached copy already), and a record or repeat element's comparison
- * with a literal (one naming the reader trips `reader`). Every other key —
+ * key the cached copy already), a record or repeat element's comparison
+ * with a literal (one naming the reader trips `reader`), and the medium (`media`
+ * only stamps the node for the stylesheet; the browser picks screen or paper).
+ * Every other key —
  * `when`, `roles`, `capability`, `unlessCapability`, `condition`, or one this
  * list does not know — draws a node for one reader and not another.
  */
@@ -147,16 +174,40 @@ const SESSION_FREE_VISIBILITY_KEYS: ReadonlySet<string> = new Set([
   'query',
   'record',
   'item',
+  'media',
 ])
 
 /**
  * Whether `node` carries a `visibility` gate whose answer depends on the
- * session. Fail closed: a gate key not known to be session-free counts.
+ * session. Fail closed: a gate key not known to be session-free counts. A
+ * `backlinks` list counts too: it lists only the pages its reader may open.
  */
 const holdsSessionGate = (node: object): boolean => {
-  const { visibility } = node as { readonly visibility?: unknown }
+  const { visibility, type } = node as { readonly visibility?: unknown; readonly type?: unknown }
+  if (type === 'backlinks') return true
   if (typeof visibility !== 'object' || visibility === null) return false
   return Object.keys(visibility).some((key) => !SESSION_FREE_VISIBILITY_KEYS.has(key))
+}
+
+/**
+ * Whether a node reads rows for its reader outside a `dataSource`: a `code`
+ * block folding an endpoint's rows into its text (`contentFrom`), or an inline
+ * form whose field draws its choices from a source (`optionsSource`). Each is
+ * read per request, as the reader, so its bytes are record data.
+ */
+const readsBoundRows = (node: Readonly<Record<string, unknown>>): boolean => {
+  const fold = node['contentFrom'] as { readonly endpoint?: unknown } | undefined
+  if (typeof fold === 'object' && fold !== null && typeof fold.endpoint === 'string') return true
+  const { fields } = node
+  return (
+    Array.isArray(fields) &&
+    fields.some(
+      (field: unknown) =>
+        typeof field === 'object' &&
+        field !== null &&
+        typeof (field as Readonly<Record<string, unknown>>)['optionsSource'] === 'object'
+    )
+  )
 }
 
 /** Whether the page's authored structured data carries an `itemList` source. */
@@ -226,6 +277,10 @@ const DYNAMIC_PAGE_SIGNALS: readonly {
   // An `itemList` in the page's structured data is built from a table's rows,
   // read for each reader, exactly as a bound list is.
   { id: 'itemList', trips: (page) => declaresItemList(page) },
+  {
+    id: 'boundRead',
+    trips: (page, placed) => someRenderedNode(page.components ?? [], placed, readsBoundRows),
+  },
 ]
 
 /**
@@ -294,6 +349,7 @@ const RECORD_BACKED_SIGNALS: ReadonlySet<DynamicSignalId> = new Set<DynamicSigna
   'reader',
   'session',
   'itemList',
+  'boundRead',
 ])
 
 /**
@@ -418,6 +474,12 @@ export interface RenderablePathCacheability {
    * never stored anywhere, not even briefly by a browser. Absent when it does not.
    */
   readonly perVisit?: true
+  /**
+   * The page is drawn for its reader alone (a spreadsheet: the document as she
+   * may read it, her editing controls): rendered fresh on every request and
+   * answered `private`, even to a visitor who is not signed in. Absent when it is not.
+   */
+  readonly perReader?: true
 }
 
 /** The verdict for a path that resolves to no authored page. */
@@ -478,7 +540,11 @@ const matchedVerdictsByApp = new WeakMap<App, WeakMap<Page, RenderablePathCachea
 function memoisedMatchedVerdict(app: App, page: Page): RenderablePathCacheability {
   const known = matchedVerdictsByApp.get(app)?.get(page)
   if (known !== undefined) return known
-  const verdict = withLandingRevalidated(app, classifyMatchedPage(app, page))
+  const verdict = withPerReader(
+    app,
+    page,
+    withLandingRevalidated(app, classifyMatchedPage(app, page))
+  )
   const verdicts = matchedVerdictsByApp.get(app) ?? new WeakMap()
   // eslint-disable-next-line functional/no-expression-statements -- memoization of a pure function over an immutable input is referentially transparent
   verdicts.set(page, verdict)
@@ -497,8 +563,23 @@ function classifyMatchedPage(app: App, page: Page): RenderablePathCacheability {
   const placed = placedTemplatesOf(page.components ?? [], app.components ?? [])
   const readsRecords = readsRecordData(page, placed)
   const remembersFold = someRenderedNode(page.components ?? [], placed, isRememberingSidebar)
+  const answersOnce = readsVisitorMarker(app, page, placed)
   const perVisit =
-    remembersFold || someRenderedNode(page.components ?? [], placed, isTwoFactorCodeForm)
-  const verdict = remembersFold ? 'dynamic' : prefillVerdict(app, page, placed)
+    remembersFold ||
+    answersOnce ||
+    someRenderedNode(page.components ?? [], placed, isTwoFactorCodeForm)
+  const verdict = remembersFold || answersOnce ? 'dynamic' : prefillVerdict(app, page, placed)
   return { verdict, page, readsRecordData: readsRecords, ...(perVisit && { perVisit: true }) }
+}
+
+/** A page holding a spreadsheet is drawn for its reader alone: dynamic, reading records, private. */
+const withPerReader = (
+  app: App,
+  page: Page,
+  verdict: RenderablePathCacheability
+): RenderablePathCacheability => {
+  const placed = placedTemplatesOf(page.components ?? [], app.components ?? [])
+  return someRenderedNode(page.components ?? [], placed, isSpreadsheet)
+    ? { ...verdict, verdict: 'dynamic', readsRecordData: true, perReader: true }
+    : verdict
 }

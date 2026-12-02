@@ -9,12 +9,13 @@
  * A submission's files, in order: its signature answers authored first (the
  * drawing taken out of the body and stored as evidence), then every other
  * multipart file uploaded to its attachment field. A refused signature stops
- * the submission before any attachment is stored.
+ * the submission before any attachment is stored. A draft's preview
+ * (`keep: false`) runs every check of both and stores nothing.
  */
 
 import { Effect } from 'effect'
 import { captureFormSignatures } from '@/application/use-cases/signatures/capture-form-signatures'
-import { transformMultipartFiles } from './file-upload-handler'
+import { checkMultipartFiles, transformMultipartFiles } from './file-upload-handler'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -22,8 +23,10 @@ export const signThenUploadAnswers = (
   app: Readonly<App>,
   form: Readonly<Form>,
   body: Readonly<Record<string, unknown>>,
-  submitter?: { readonly userId: string }
+  answering: { readonly submitter: { readonly userId: string } | undefined; readonly keep: boolean }
 ) =>
-  Effect.flatMap(captureFormSignatures(app, form, body, submitter), (signed) =>
-    transformMultipartFiles(app, form, signed, submitter)
+  Effect.flatMap(captureFormSignatures(app, form, body, answering), (signed) =>
+    answering.keep
+      ? transformMultipartFiles(app, form, signed, answering.submitter)
+      : checkMultipartFiles(app, form, signed)
   )

@@ -1,0 +1,14 @@
+# The open alternative to an internal-tool builder: the back office of a small
+# business, written as config. Customers on one side and the selected customer
+# on the other, orders with a refund request one click away, an approvals
+# queue that knows who may decide which amount, a dashboard on a period you
+# pick, every way to sign in, settings the team edits, and the workflow
+# behind the approvals with every run kept. It has its own tree: no archetype,
+# the shell and the sign-in pages written out here.
+archetype: none
+name: 'Retool alternative'
+description: 'Alder & Pine Supply: customers, orders, refund approvals, a dashboard.'
+category: internal
+topics: ['sovrium', 'template', 'self-hosted', 'internal-tools', 'back-office', 'approvals']
+importFrom: [retool-database, retool-workflows, retool-classic]
+replaces: [app-starter, company-os]

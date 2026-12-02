@@ -17,7 +17,7 @@ import {
   computePopoverHeaderClasses,
   computePopoverTitleClasses,
 } from './popover-default-classes'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 interface PopoverIslandProps {
   readonly title?: string
@@ -27,6 +27,8 @@ interface PopoverIslandProps {
   readonly triggerHtml?: string
   readonly triggerLabel?: string
   readonly triggerId?: string
+  /** The declared button's size, named on the trigger beside its slot. */
+  readonly triggerSize?: string
   readonly childrenHtml?: string
   readonly className?: string
   readonly id?: string
@@ -88,6 +90,60 @@ function PopoverHeading({
 }
 
 /**
+ * A popover opened from a control another island draws, for an island that
+ * cannot pay for Base UI up front: it reaches this by the same `import()` the
+ * island registry uses, and hands over the control's element, which becomes the
+ * popover's trigger once this chunk has arrived. So the panel behaves as every
+ * other popover does: Escape and a press outside close it and hand focus back
+ * to the control, and Tab past its last control closes it and moves on in the
+ * page order. Base UI's positioner keeps it on screen whatever container the
+ * control sits in: aligned to the control's end, it flips to the side that has
+ * room, and on a narrow screen it is never wider than the screen less a 16 px
+ * gutter on each side.
+ */
+export function AnchoredPopover({
+  open,
+  onOpenChange,
+  trigger,
+  label,
+  className,
+  children,
+}: {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly trigger: ReactElement
+  readonly label: string
+  readonly className?: string
+  readonly children: ReactNode
+}): ReactElement {
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <Popover.Trigger render={trigger} />
+      <Popover.Portal container={modalPortalContainer}>
+        <Popover.Positioner
+          side="bottom"
+          align="end"
+          sideOffset={8}
+          collisionPadding={16}
+          className={computeFloatingPositionerClasses()}
+        >
+          <Popover.Popup
+            aria-label={label}
+            data-slot="popover-content"
+            className={`${computePopoverContentClasses()} max-w-[calc(100vw-2rem)] ${className ?? ''}`}
+          >
+            {children}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+/**
  * Popover island — wraps Base UI Popover for floating content panels.
  *
  * Shows rich content in a floating panel triggered by click.
@@ -101,6 +157,7 @@ export default function PopoverIsland({
   triggerHtml,
   triggerLabel,
   triggerId,
+  triggerSize,
   childrenHtml,
   className,
   id,
@@ -118,6 +175,7 @@ export default function PopoverIsland({
     >
       <Popover.Trigger
         data-slot="popover-trigger"
+        data-size={triggerSize}
         className={className}
         id={triggerId ?? id}
         data-testid={testId}

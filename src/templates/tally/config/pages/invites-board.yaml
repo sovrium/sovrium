@@ -1,0 +1,65 @@
+# The invites as a board, one column per status. Dragging a card to another
+# column changes its status, the same edit as picking it in the drawer: To
+# send, then Sent once the email is out, then Joined once the team signs in.
+name: invites-board
+path: /invites/board
+access:
+  require: [admin, member]
+  redirectTo: /sign-in
+meta:
+  title: Invites board · Lumen Labs
+  description: The invites by status; drag a card to move an invite on.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Invites board
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - component: invites-toolbar
+              - type: kanban
+                dataSource:
+                  table: invites
+                  bindTo: invites-filter
+                  sharedFilter: {}
+                  sort:
+                    - { field: invited_on, direction: desc }
+                kanbanGroupBy:
+                  field: status
+                  columnSizing: fill
+                drag:
+                  enabled: true
+                emptyColumnMessage: No invites here.
+                card:
+                  children:
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-[13px] font-medium leading-[18px] text-foreground
+                      content: $record.signup
+                  footer:
+                    - { field: wave }
+                    - { field: invited_on, format: short-date }
+                    - { field: owner, format: avatar }
+                  onClick:
+                    action: openSheet
+                    component: invites-record
+              - $ref: ./_invites-record.yaml

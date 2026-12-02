@@ -127,11 +127,14 @@ export const applyDatabaseMigrations = async (
     await import('@/domain/models/process-env/database/database-dialect')
   const { runMigrations } = await import('@/infrastructure/database/drizzle/migrate')
   const { initializeSchema } = await import('@/infrastructure/database/schema/schema-initializer')
+  const { withOwnTablesOnly } = await import('@/domain/models/app/tables/source-service')
   // A Promise helper every database verb awaits; the run stays here for them.
   return Effect.runPromise(
     Effect.gen(function* () {
       yield* runMigrations(parseDatabaseDialectConfig(process.env))
-      yield* initializeSchema(app, options)
+      // As at start: the engine's database never holds a table whose rows live
+      // in an outside database, so the CLI creates none for it either.
+      yield* initializeSchema(withOwnTablesOnly(app), options)
     })
   )
 }
@@ -218,4 +221,54 @@ export const planDatabaseRefusals = async (
       )
     )
   )
+}
+
+/** What `sovrium refresh` learned of one view: refreshed, or the reason it was not. */
+export interface ViewRefreshOutcome {
+  readonly viewId: string
+  readonly failure: string | undefined
+}
+
+/**
+ * Recompute each of `views` on the PostgreSQL database `DATABASE_URL` names,
+ * one after the other, then close the connection. A view PostgreSQL refuses to
+ * recompute, or that runs past the recompute's time limit, keeps its rows; its
+ * reason is reported and the next view still runs. Gated on the engine itself,
+ * whatever its caller checked: on SQLite there is nothing to recompute, and
+ * every view answers that it is always current. Here because this file is the
+ * one CLI file that may open the database without the runtime (`cli-database`).
+ */
+export const refreshMaterializedViews = async (
+  views: ReadonlyArray<{ readonly viewId: string; readonly concurrently: boolean }>
+): Promise<readonly ViewRefreshOutcome[]> => {
+  const { parseDatabaseDialectConfig } =
+    await import('@/domain/models/process-env/database/database-dialect')
+  if (parseDatabaseDialectConfig(process.env).dialect !== 'postgres') {
+    return views.map((view) => ({ viewId: view.viewId, failure: undefined }))
+  }
+  const { getDb, releaseDbClient } = await import('@/infrastructure/database/drizzle/db-bun')
+  const { getPgDb } = await import('@/infrastructure/database/drizzle/portable-db')
+  const { describeRefreshFailure, refreshMaterializedView } =
+    await import('@/infrastructure/database/views/materialized-view-refresh')
+  const client = getPgDb({ client: getDb(), dialect: { kind: 'postgres' } })
+  const refreshOne = (view: (typeof views)[number]) =>
+    Effect.runPromise(
+      refreshMaterializedView(client, view).pipe(
+        Effect.match({
+          onSuccess: (): ViewRefreshOutcome => ({ viewId: view.viewId, failure: undefined }),
+          onFailure: (error): ViewRefreshOutcome => ({
+            viewId: view.viewId,
+            failure: describeRefreshFailure(error),
+          }),
+        })
+      )
+    )
+  try {
+    return await views.reduce<Promise<readonly ViewRefreshOutcome[]>>(
+      async (done, view) => [...(await done), await refreshOne(view)],
+      Promise.resolve([])
+    )
+  } finally {
+    await releaseDbClient()
+  }
 }

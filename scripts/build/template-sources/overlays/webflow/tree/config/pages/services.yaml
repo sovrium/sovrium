@@ -1,0 +1,149 @@
+# What the studio sells: one card per service from the `services` table, in
+# its Order, each with its phase, its length and the price it starts from.
+# A project is quoted after the first call, so every card leads to Contact.
+name: services
+path: /services
+scripts:
+  $ref: ./_site-scripts.yaml
+meta:
+  title: '$t:services.meta.title'
+  description: '$t:services.meta.description'
+  favicon: ./favicon.svg
+  analytics:
+    $ref: ./_site-analytics.yaml
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: section
+        props:
+          className: mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: container
+            props:
+              className: flex max-w-2xl flex-col gap-3
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+                content: '$t:nav.services'
+              - type: text
+                element: p
+                props:
+                  className: text-lg text-pretty text-muted-foreground
+                content: '$t:services.intro'
+          # The English list. Hidden on the French pages, which list only what is
+          # translated.
+          - type: container
+            i18n:
+              fr: { hidden: true }
+            children:
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    body: '!gap-2 !pt-4'
+                dataSource:
+                  table: services
+                  sort:
+                    - field: sort_order
+                      direction: asc
+                gridColumns: { mobile: 1, md: 2 }
+                emptyMessage: '$t:services.empty'
+                galleryCard:
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.servicePhase'
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-xl font-semibold text-foreground
+                      content: $record.name
+                    - type: text
+                      element: p
+                      props:
+                        className: text-base text-muted-foreground
+                      content: $record.summary
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm font-medium text-foreground
+                      content: '$t:services.from'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:services.length'
+          # The French list: only the items whose French version is written (ticked
+          # "Shown in French"), and a plain way to everything, in English.
+          - type: container
+            i18n:
+              en: { hidden: true }
+            props:
+              className: flex flex-col gap-6
+            children:
+              - type: link
+                props:
+                  href: /en/services
+                  className: w-fit text-sm font-medium text-primary underline-offset-4 hover:underline
+                content: '$t:fr.services.all'
+              - type: gallery
+                classes:
+                  parts:
+                    grid: '!gap-6 !p-0'
+                    body: '!gap-2 !pt-4'
+                dataSource:
+                  filter:
+                    - field: in_french
+                      operator: eq
+                      value: true
+                    - field: name_fr
+                      operator: isNotEmpty
+                    - field: summary_fr
+                      operator: isNotEmpty
+                  table: services
+                  sort:
+                    - field: sort_order
+                      direction: asc
+                gridColumns: { mobile: 1, md: 2 }
+                emptyMessage: '$t:fr.services.empty'
+                galleryCard:
+                  children:
+                    - type: text
+                      element: span
+                      props:
+                        className: text-xs font-medium uppercase tracking-wider text-muted-foreground
+                      content: '$t:card.servicePhase'
+                    - type: text
+                      element: h2
+                      props:
+                        className: text-xl font-semibold text-foreground
+                      content: $record.name_fr
+                    - type: text
+                      element: p
+                      props:
+                        className: text-base text-muted-foreground
+                      content: $record.summary_fr
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm font-medium text-foreground
+                      content: '$t:services.from'
+                    - type: text
+                      element: p
+                      props:
+                        className: text-sm text-muted-foreground
+                      content: '$t:services.length'
+          - type: link
+            props:
+              href: /contact
+              className: inline-flex h-10 w-fit items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground no-underline hover:bg-primary-hover
+            content: '$t:services.cta'
+      - $ref: ./_site-footer.yaml

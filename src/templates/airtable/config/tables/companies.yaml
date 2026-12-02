@@ -1,0 +1,136 @@
+# The cafés, restaurants and shops the bakery sells to. One record per
+# account; its people and its deals link back to it, and the three figures at
+# the end are read through those links, never typed in.
+id: 1
+name: companies
+label: Company
+labelPlural: Companies
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: industry
+    label: Industry
+    type: single-select
+    options:
+      - Café
+      - Restaurant
+      - Grocery
+      - Hotel
+      - Caterer
+  - id: 3
+    name: city
+    label: City
+    type: single-line-text
+  - id: 4
+    name: website
+    label: Website
+    type: url
+  - id: 5
+    name: notes
+    label: Notes
+    type: long-text
+  # The reverse side of `contacts.company` and `deals.company`: the drawer
+  # lists them, and the two figures below add up the deals.
+  - id: 6
+    name: contacts
+    label: Contacts
+    type: relationship
+    relatedTable: contacts
+    relationType: one-to-many
+  - id: 7
+    name: deals
+    label: Deals
+    type: relationship
+    relatedTable: deals
+    relationType: one-to-many
+  # The value still in play with this account: deals before Won or Lost.
+  - id: 9
+    name: open_value
+    label: Open value
+    type: rollup
+    relationshipField: deals
+    relatedField: amount
+    aggregation: SUM
+    filters: { field: stage, operator: in, value: [Lead, Qualified, Proposal, Negotiation] }
+  - id: 10
+    name: deal_count
+    label: Deal count
+    type: count
+    relationshipField: deals
+  - id: 11
+    name: created_at
+    label: Created
+    type: created-at
+  # The account a shop's bread is dropped with, when two shops sit on one
+  # stop of the van round: a link back to this same table. The Delivery
+  # groups page nests each company under the one it is delivered with.
+  - id: 12
+    name: part_of
+    label: Delivered with
+    type: relationship
+    relatedTable: companies
+    relationType: many-to-one
+    displayField: name
+  # The code printed on the account's delivery labels, scanned at the door.
+  # Stored as text, so a leading zero survives.
+  - id: 13
+    name: account_code
+    label: Account code
+    type: barcode
+    format: code128
+  # Where the shop is, as latitude and longitude: one pin on the Company map.
+  - id: 14
+    name: location
+    label: Location
+    type: geolocation
+  # Prospect until the account's first deal is won; the deal-won automation
+  # moves it to Customer (config/automations/deal-won.yaml).
+  - id: 15
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - { value: Prospect, color: '#e2e8f0' }
+      - { value: Customer, color: '#dcfce7' }
+    default: Prospect
+
+# A view is a saved way of looking at the table: the grid on the Companies page
+# lists them in its Views switcher, and each one keeps its own filter, sort and
+# grouping for everyone.
+views:
+  - id: all_companies
+    name: All companies
+    isDefault: true
+    sorts:
+      - { field: name, direction: asc }
+  - id: by_industry
+    name: By industry
+    sorts:
+      - { field: name, direction: asc }
+    groupBy:
+      field: industry
+  # The public list of stockists on /stockists. A public view opens past the
+  # sign-in, to anyone with the link, and serves only the fields it names:
+  # the name and the city, never a company's open deals or notes.
+  - id: shop_list
+    name: Shop list
+    fields: [name, city]
+    sorts:
+      - { field: name, direction: asc }
+    permissions: { public: true }
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+# Every signed-in member reads and edits the accounts; only an admin deletes
+# one, because a company carries its contacts and deals with it.
+permissions:
+  read: [admin, member, editor, commenter, viewer]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin]

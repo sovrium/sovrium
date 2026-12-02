@@ -1,0 +1,46 @@
+# The support desk's assistant: ask it about an order, a customer or a refund
+# and it answers from the records and the return policy, citing each order by
+# its reference. It reads and never writes. It needs AI_PROVIDER in .env;
+# without it the chat says the assistant is not set up.
+name: assistant
+path: /assistant
+access:
+  require: [admin, finance, ops]
+  redirectTo: /sign-in
+meta:
+  title: Assistant · Alder & Pine Supply
+  description: Ask about an order, a customer or a refund.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: '$t:ui.assistant'
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: mx-auto flex w-full max-w-[760px] flex-col
+                children:
+                  - type: ai-chat
+                    agent: support-desk
+                    placeholder: '$t:ui.ask-where-an-order-is-what-a-customer-bought-or'
+                    showHistory: true
+                    chatHeight: 520

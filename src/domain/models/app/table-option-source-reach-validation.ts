@@ -23,6 +23,7 @@
  */
 
 import { isFieldReadableByCaller } from './tables/field-read-filter-service'
+import { formulaDirectReads, formulaInputsOf } from './tables/formula-read-set-service'
 import { declaresWriteOnly } from './tables/write-only-field-service'
 import type { App } from './app'
 
@@ -86,34 +87,35 @@ const relatedSource = (
 }
 
 /**
- * Every identifier a formula spells, outside its single-quoted string literals.
- *
- * Deliberately NOT the formula validator's reference extractor: that one drops
- * function names and SQL keywords, and `text`, `date`, `year` or `count` are
- * both keywords and legal column names — a formula over a `long-text` column
- * named `text` would reach nothing. Over-reading is the safe direction here;
- * the caller intersects with the table's declared columns, so a function name
- * that names no column falls away on its own. Double-quoted spans are kept,
- * since in SQL they quote an identifier, not a string.
+ * A formula reads every column of its own table its text names in any
+ * spelling: the first step of its read set ({@link formulaDirectReads}), the
+ * one reading every decision about what a formula reads asks. The walk below
+ * follows a formula over a formula itself, so a chain past its bound is
+ * refused rather than vouched for.
  */
-const formulaIdentifiers = (formula: string): ReadonlyArray<string> =>
-  (formula.replace(/'[^']*'/g, ' ').match(/[a-z_][a-z0-9_]*/gi) ?? []).map((token) =>
-    token.toLowerCase()
-  )
-
-/** A formula reads every column of its own table its expression names. */
 const formulaSources = (
   tables: ReadonlyArray<ReachTableShape>,
   table: string,
   column: ReachColumnShape
 ): ReadonlyArray<ReachNode> => {
-  const declared = new Set(
-    (tables.find((candidate) => candidate.name === table)?.fields ?? []).map((f) => f.name)
-  )
-  return [...new Set(formulaIdentifiers(column.formula ?? ''))]
-    .filter((name) => declared.has(name) && name !== column.name)
-    .map((field) => ({ table, field }))
+  const declared = tables.find((candidate) => candidate.name === table)
+  if (declared?.fields === undefined) return []
+  return formulaDirectReads({ fields: declared.fields }, column.name).map((field) => ({
+    table,
+    field,
+  }))
 }
+
+/**
+ * Every column of `fields` the formula column `column` reads, in any spelling,
+ * directly or through another formula: its read set ({@link formulaInputsOf}),
+ * for a feature that may not import the tables feature itself. Empty for a
+ * column that is no formula.
+ */
+export const formulaColumnReads = (
+  fields: ReadonlyArray<ReachColumnShape>,
+  column: string
+): ReadonlySet<string> => formulaInputsOf({ fields }, column)
 
 /** The `(table, field)` pairs ONE column's value is read from, one step down. */
 const directSources = (

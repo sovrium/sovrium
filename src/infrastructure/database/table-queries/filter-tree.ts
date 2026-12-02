@@ -90,6 +90,21 @@ export const compileFilterTree = (
   )
 }
 
+/** An instant written in ISO 8601: its first ten characters are the day it is written for. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
+
+/** One literal read as its day when it is an instant. */
+const asDay = (literal: unknown): unknown =>
+  typeof literal === 'string' && INSTANT.test(literal) ? literal.slice(0, 10) : literal
+
+/**
+ * A literal compared with a `date` field, read as its day when it is an
+ * instant: PostgreSQL reads it so when it casts the literal to a date, and
+ * SQLite, which compares the stored day as text, then agrees.
+ */
+const dayLiteralOf = (value: unknown): unknown =>
+  Array.isArray(value) ? value.map(asDay) : asDay(value)
+
 /** A condition whose literal is read through the type of the field it names. */
 const conditionWithFieldLiteral = (
   condition: ViewFilterCondition,
@@ -97,7 +112,8 @@ const conditionWithFieldLiteral = (
 ): ViewFilterCondition => {
   if (fields === undefined || condition.value === undefined) return condition
   const type = fields.find((field) => field.name === condition.field)?.type
-  const value = fieldLiteralOf(type, condition.value)
+  const value =
+    type === 'date' ? dayLiteralOf(condition.value) : fieldLiteralOf(type, condition.value)
   return value === condition.value ? condition : { ...condition, value }
 }
 

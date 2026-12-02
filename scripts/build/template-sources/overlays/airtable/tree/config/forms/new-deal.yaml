@@ -1,0 +1,41 @@
+# The team's two-step form for a new deal, placed inside the app at
+# /deals/new (config/pages/deals-new.yaml): first what is sold, then to whom.
+# The contact is picked afterwards in the deal's drawer: its choices depend on
+# the company, and a form draws its choices before anything is typed.
+# Only someone signed in to the team may open or send it; each answer adds
+# one deal, which starts at Lead.
+id: 3
+name: new-deal
+title: New deal
+description: What you are selling, then which account it is for.
+access:
+  require: [admin, member, editor]
+  redirectTo: /sign-in
+submitTo:
+  table: deals
+layout: multi-step
+display:
+  submitLabel: Add the deal
+fields:
+  - kind: table-field
+    column: name
+    label: Deal
+    required: true
+    helpText: The account and what it buys, such as "Larch Street — summer loaf".
+  - kind: table-field
+    column: amount
+    label: Amount
+  - kind: table-field
+    column: close_date
+    label: Close date
+  - kind: table-field
+    column: company
+    label: Company
+    required: true
+    helpText: Contact comes next, in the deal's drawer, where only this company's people are offered.
+steps:
+  - { id: deal, title: The deal, fields: [name, amount, close_date] }
+  - { id: company, title: Company, fields: [company] }
+onSuccess:
+  type: redirect
+  url: /deals

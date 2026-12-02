@@ -1,0 +1,246 @@
+# The job application, the app's front door. It answers at
+# /forms/application with no account, in English or French: a welcome screen,
+# four short steps with Previous and Next, then a page reviewing every answer
+# before anything is sent. A candidate on a phone never faces a wall of
+# questions, and can save the form and finish it later from a mailed link.
+#
+# Two things come from the link rather than from the candidate:
+# - `?role=Barista` chooses the role before the form opens; each opening on
+#   /careers shares its own link, and the candidate can still change it;
+# - `?source=jobboard` is kept with the application without being asked, so
+#   the summary can say which board brought people in.
+#
+# Rules:
+# - the years of experience are asked only of someone who has worked in a
+#   café or a restaurant, in the same step as that question;
+# - a kitchen porter goes from the role step straight to the reference: the
+#   experience step asks what a front-of-house role needs.
+#
+# The questions are translation keys, so the French version (opened with
+# `?lang=fr`) lives beside the English one in config/languages.yaml. The step
+# titles and the past-jobs rows are written in English: those words do not
+# take a key yet.
+id: 1
+name: application
+title: $t:forms.application.title
+description: $t:forms.application.description
+access:
+  require: all
+layout: multi-step
+submitTo:
+  table: application_responses
+prefill:
+  role: $query.role
+  source: $query.source
+# The cafés' own website may show the form in a frame (the scaffold notes say
+# how); a form that does not opt in is never framed.
+embed:
+  enabled: true
+# A candidate may stop and come back: the link is mailed to the address she
+# gives, and the draft is kept for two weeks.
+saveAndResume:
+  enabled: true
+  expiresIn: 14d
+review:
+  enabled: true
+# A summary of the applications by role and by availability, for the owners of
+# the cafés (the viewer role) and the hiring team, at
+# /forms/application/results. It counts the applications sent through this
+# form (the demo's seeded rows are not), and figures appear once there is one.
+results:
+  audience: [admin, member, viewer]
+  minAnswers: 1
+  questions:
+    - { name: role }
+    - { name: availability }
+# The card a chat app or a social network draws when the link is shared.
+meta:
+  image: /share/application.png
+  imageAlt: A barista pouring milk into a cup at a harbour café counter
+display:
+  submitLabel: $t:forms.application.submit
+  logo:
+    src: /harbor-logo.svg
+    alt: Harbor & Co
+  welcome:
+    startLabel: $t:forms.application.start
+  # No role is always offered first.
+  shuffle:
+    options: [role]
+# The cafés' own shape: a pill for the buttons, square answer boxes.
+classes:
+  parts:
+    input: rounded-none
+    submit: rounded-full
+fields:
+  - kind: table-field
+    column: full_name
+    label: $t:forms.application.full_name
+    required: true
+  - kind: table-field
+    column: email
+    label: $t:forms.application.email
+    required: true
+    width: half
+  - kind: table-field
+    column: phone
+    label: $t:forms.application.phone
+    width: half
+  - kind: standalone
+    name: home_address
+    inputType: address
+    label: $t:forms.application.home_address
+    address:
+      autocomplete: true
+  - kind: table-field
+    column: travel_from
+    label: $t:forms.application.travel_from
+    helpText: $t:forms.application.travel_from_help
+  - kind: table-field
+    column: cv
+    label: $t:forms.application.cv
+    helpText: $t:forms.application.cv_help
+    required: true
+    media:
+      type: video
+      src: /media/cafes.mp4
+      title: $t:forms.application.video_title
+  - kind: table-field
+    column: role
+    label: $t:forms.application.role
+    required: true
+  - kind: table-field
+    column: best_drink
+    label: $t:forms.application.best_drink
+    options:
+      - { value: Espresso, label: Espresso, image: /drinks/espresso.avif }
+      - { value: Flat white, label: Flat white, image: /drinks/flat-white.avif }
+      - { value: Cappuccino, label: Cappuccino, image: /drinks/cappuccino.avif }
+      - { value: Filter, label: Filter, image: /drinks/filter.avif }
+  - kind: table-field
+    column: hourly_rate
+    label: $t:forms.application.hourly_rate
+  - kind: table-field
+    column: availability
+    label: $t:forms.application.availability
+    helpText: $t:forms.application.availability_help
+    required: true
+  # A calculation chosen by the answers: one point for each time slot she ticks.
+  # The first case that holds gives the value, so the three-slot case comes first.
+  # It is drawn read-only on the same step; the server recomputes it on send and
+  # refuses a value that disagrees, so the number cannot be typed in.
+  - kind: calculation
+    name: availability_points
+    label: $t:forms.application.availability_points
+    helpText: $t:forms.application.availability_points_help
+    format: number
+    formula: '{{0}}'
+    cases:
+      - when:
+          and:
+            - { field: availability, operator: contains, value: Weekday mornings }
+            - { field: availability, operator: contains, value: Weekday evenings }
+            - { field: availability, operator: contains, value: Weekends }
+        formula: '{{3}}'
+      - when:
+          or:
+            - and:
+                - { field: availability, operator: contains, value: Weekday mornings }
+                - { field: availability, operator: contains, value: Weekday evenings }
+            - and:
+                - { field: availability, operator: contains, value: Weekday mornings }
+                - { field: availability, operator: contains, value: Weekends }
+            - and:
+                - { field: availability, operator: contains, value: Weekday evenings }
+                - { field: availability, operator: contains, value: Weekends }
+        formula: '{{2}}'
+      - when: { field: availability, operator: notEmpty }
+        formula: '{{1}}'
+  - kind: table-field
+    column: start_time
+    label: $t:forms.application.start_time
+  - kind: table-field
+    column: away_from
+    rangeEnd: away_until
+    label: $t:forms.application.away
+  - kind: table-field
+    column: cafe_ranking
+    label: $t:forms.application.cafe_ranking
+    ranking: true
+  - kind: table-field
+    column: worked_in_cafe
+    label: $t:forms.application.worked_in_cafe
+  - kind: table-field
+    column: years_experience
+    label: $t:forms.application.years_experience
+    visibleWhen: { field: worked_in_cafe, operator: eq, value: true }
+    requiredWhen: { field: worked_in_cafe, operator: eq, value: true }
+  - kind: repeat
+    name: past_jobs
+    label: Past jobs
+    rowLabel: Past job
+    addLabel: Add a past job
+    table: past_jobs
+    link: application
+    maxRows: 5
+    fields:
+      - { kind: table-field, column: employer, label: Employer }
+      - { kind: table-field, column: role, label: Role }
+      - { kind: table-field, column: years, label: Years }
+  - kind: table-field
+    column: cover_letter
+    label: $t:forms.application.cover_letter
+  - kind: table-field
+    column: voice_note
+    label: $t:forms.application.voice_note
+    helpText: $t:forms.application.voice_note_help
+    recordAudio:
+      maxDurationSeconds: 120
+  - kind: table-field
+    column: why_us
+    label: $t:forms.application.why_us
+  - kind: table-field
+    column: referee_name
+    label: $t:forms.application.referee_name
+    helpText: $t:forms.application.referee_help
+    required: true
+  - kind: table-field
+    column: referee_email
+    label: $t:forms.application.referee_email
+    required: true
+  - kind: table-field
+    column: source
+    hidden: true
+steps:
+  - id: you
+    title: About you
+    fields: [full_name, email, phone, home_address, travel_from, cv]
+  - id: role
+    title: The role
+    fields:
+      [
+        role,
+        best_drink,
+        hourly_rate,
+        availability,
+        availability_points,
+        start_time,
+        away_from,
+        cafe_ranking,
+      ]
+    goToWhen:
+      - when: { field: role, operator: eq, value: Kitchen porter }
+        goTo: reference
+  - id: experience
+    title: Your experience
+    visibleWhen: { field: role, operator: neq, value: Kitchen porter }
+    fields: [worked_in_cafe, years_experience, past_jobs, cover_letter, voice_note, why_us]
+  - id: reference
+    title: A reference
+    fields: [referee_name, referee_email, source]
+onSuccess:
+  type: successPage
+  title: $t:forms.application.thanks_title
+  message: $t:forms.application.thanks_message
+  actions:
+    - { label: Back to the openings, action: navigate, url: /careers }

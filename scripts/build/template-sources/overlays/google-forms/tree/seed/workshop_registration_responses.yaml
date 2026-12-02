@@ -1,0 +1,255 @@
+# Seventeen registrations across the four sessions: the first woodworking
+# session has seven of its eight seats taken, the electronics bench that
+# afternoon is full with one person on the waitlist, and two people left an
+# accessibility note. The tool-experience answers, the readiness scale, the
+# arrival times and the electronics grid are mixed on purpose, so the summary
+# has something to show. Five returning makers rated
+# their last workshop. Each registration came in on its own day over the last
+# two and a half weeks (`created_at`), so Submitted and its sorts mean something.
+records:
+  - key: r01
+    fields:
+      email: jo.okoye@mail.example
+      full_name: 'Jo Okoye'
+      track: Woodworking
+      saw_experience: 'Some'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w1'
+      photo_consent: false
+      status: Confirmed
+      readiness: 3
+      arrival_time: '09:30'
+      created_at: '{{today-17d 09:12}}'
+  - key: r02
+    fields:
+      email: lena.brandt@mail.example
+      full_name: 'Lena Brandt'
+      track: Woodworking
+      saw_experience: 'Some'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w1'
+      photo_consent: true
+      status: Confirmed
+      readiness: 4
+      arrival_time: '09:45'
+      last_workshop_rating: 5
+      created_at: '{{today-16d 11:40}}'
+  - key: r03
+    fields:
+      email: marcus.hale@mail.example
+      full_name: 'Marcus Hale'
+      track: Woodworking
+      saw_experience: 'Confident'
+      chisel_experience: 'Never used'
+      router_experience: 'Some'
+      session: '@workshops.w1'
+      accessibility_needs: 'I use a wheelchair; a bench at sitting height would help.'
+      photo_consent: true
+      status: Confirmed
+      readiness: 2
+      arrival_time: '09:40'
+      created_at: '{{today-15d 14:05}}'
+  - key: r04
+    fields:
+      email: aiko.tanaka@mail.example
+      full_name: 'Aiko Tanaka'
+      track: Woodworking
+      saw_experience: 'Confident'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w1'
+      photo_consent: true
+      status: Confirmed
+      readiness: 5
+      arrival_time: '09:50'
+      last_workshop_rating: 4
+      created_at: '{{today-14d 16:30}}'
+  - key: r05
+    fields:
+      email: ruth.mensah@mail.example
+      full_name: 'Ruth Mensah'
+      track: Woodworking
+      saw_experience: 'Confident'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w1'
+      photo_consent: false
+      status: Confirmed
+      readiness: 3
+      arrival_time: '09:30'
+      created_at: '{{today-13d 19:55}}'
+  - key: r06
+    fields:
+      email: diego.alvarez@mail.example
+      full_name: 'Diego Alvarez'
+      track: Woodworking
+      saw_experience: 'Never used'
+      chisel_experience: 'Some'
+      router_experience: 'Some'
+      session: '@workshops.w1'
+      photo_consent: true
+      status: Confirmed
+      readiness: 4
+      arrival_time: '09:45'
+      created_at: '{{today-12d 20:18}}'
+  - key: r07
+    fields:
+      email: hannah.kowalski@mail.example
+      full_name: 'Hannah Kowalski'
+      track: Woodworking
+      saw_experience: 'Never used'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w1'
+      photo_consent: true
+      status: Confirmed
+      readiness: 4
+      arrival_time: '09:40'
+      last_workshop_rating: 5
+      created_at: '{{today-11d 08:47}}'
+  - key: r08
+    fields:
+      email: omar.farouk@mail.example
+      full_name: 'Omar Farouk'
+      track: Electronics
+      components_owned: []
+      session: '@workshops.w2'
+      photo_consent: true
+      status: Confirmed
+      readiness: 2
+      arrival_time: '13:50'
+      electronics_experience:
+        { Soldering: Some, 'Reading a circuit diagram': Never, 'Using a multimeter': Some }
+      created_at: '{{today-10d 12:22}}'
+  - key: r09
+    fields:
+      email: grace.liu@mail.example
+      full_name: 'Grace Liu'
+      track: Electronics
+      components_owned: ['Breadboard', 'Soldering iron', 'Microcontroller board']
+      session: '@workshops.w2'
+      photo_consent: false
+      status: Confirmed
+      readiness: 5
+      arrival_time: '13:30'
+      electronics_experience:
+        { Soldering: Never, 'Reading a circuit diagram': Never, 'Using a multimeter': Never }
+      created_at: '{{today-9d 17:10}}'
+  - key: r10
+    fields:
+      email: tomasz.wrona@mail.example
+      full_name: 'Tomasz Wrona'
+      track: Electronics
+      components_owned: ['Breadboard']
+      session: '@workshops.w2'
+      accessibility_needs: 'Hard of hearing: I lip-read, so please face me when you explain.'
+      photo_consent: true
+      status: Confirmed
+      note_read: true
+      readiness: 3
+      arrival_time: '13:45'
+      last_workshop_rating: 4
+      electronics_experience:
+        { Soldering: Confident, 'Reading a circuit diagram': Some, 'Using a multimeter': Confident }
+      created_at: '{{today-8d 21:03}}'
+  - key: r11
+    fields:
+      email: ines.duarte@mail.example
+      full_name: 'Ines Duarte'
+      track: Electronics
+      components_owned: ['Breadboard', 'Microcontroller board', 'Soldering iron']
+      session: '@workshops.w2'
+      photo_consent: true
+      status: Confirmed
+      readiness: 4
+      arrival_time: '13:40'
+      electronics_experience:
+        { Soldering: Some, 'Reading a circuit diagram': Some, 'Using a multimeter': Never }
+      created_at: '{{today-7d 10:35}}'
+  - key: r12
+    fields:
+      email: felix.moreau@mail.example
+      full_name: 'Felix Moreau'
+      track: Electronics
+      components_owned: ['Soldering iron']
+      session: '@workshops.w2'
+      photo_consent: true
+      status: Confirmed
+      readiness: 3
+      arrival_time: '13:50'
+      electronics_experience:
+        { Soldering: Some, 'Reading a circuit diagram': Never, 'Using a multimeter': Some }
+      created_at: '{{today-6d 13:58}}'
+  - key: r13
+    fields:
+      email: nadia.petrova@mail.example
+      full_name: 'Nadia Petrova'
+      track: Electronics
+      components_owned: ['Multimeter', 'Soldering iron', 'Breadboard']
+      session: '@workshops.w2'
+      photo_consent: false
+      status: Confirmed
+      readiness: 5
+      arrival_time: '13:30'
+      last_workshop_rating: 5
+      electronics_experience:
+        { Soldering: Never, 'Reading a circuit diagram': Never, 'Using a multimeter': Never }
+      created_at: '{{today-5d 18:44}}'
+  - key: r14
+    fields:
+      email: kwame.boateng@mail.example
+      full_name: 'Kwame Boateng'
+      track: Electronics
+      components_owned: ['Multimeter', 'Breadboard']
+      session: '@workshops.w2'
+      photo_consent: true
+      status: Waitlisted
+      readiness: 2
+      arrival_time: '13:45'
+      electronics_experience:
+        { Soldering: Confident, 'Reading a circuit diagram': Some, 'Using a multimeter': Confident }
+      created_at: '{{today-4d 07:59}}'
+  - key: r15
+    fields:
+      email: elsa.lindqvist@mail.example
+      full_name: 'Elsa Lindqvist'
+      track: Woodworking
+      saw_experience: 'Confident'
+      chisel_experience: 'Never used'
+      router_experience: 'Some'
+      session: '@workshops.w3'
+      photo_consent: true
+      status: Confirmed
+      readiness: 4
+      arrival_time: '09:40'
+      created_at: '{{today-3d 15:16}}'
+  - key: r16
+    fields:
+      email: rafael.costa@mail.example
+      full_name: 'Rafael Costa'
+      track: Woodworking
+      saw_experience: 'Never used'
+      chisel_experience: 'Never used'
+      router_experience: 'Never used'
+      session: '@workshops.w3'
+      photo_consent: true
+      status: Confirmed
+      readiness: 3
+      arrival_time: '09:50'
+      created_at: '{{today-2d 19:02}}'
+  - key: r17
+    fields:
+      email: maya.iyer@mail.example
+      full_name: 'Maya Iyer'
+      track: Electronics
+      components_owned: []
+      session: '@workshops.w4'
+      photo_consent: false
+      status: Confirmed
+      readiness: 4
+      arrival_time: '13:30'
+      electronics_experience:
+        { Soldering: Some, 'Reading a circuit diagram': Some, 'Using a multimeter': Never }
+      created_at: '{{today-1d 11:11}}'

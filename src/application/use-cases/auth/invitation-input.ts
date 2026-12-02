@@ -6,6 +6,7 @@
  */
 
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
+import { guestRoleRefusal } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { assignableRoleNames, isAssignableRole } from '@/domain/models/app/auth/roles'
 import type { InviteUserFailure } from './invitation-issuance'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
@@ -36,6 +37,18 @@ const displayNameFromEmail = (email: string): string => {
  * directly. Keeping validation here means the route handler stays focused
  * on HTTP plumbing.
  */
+/**
+ * Why an invitation may not carry `role`: a role the app does not know, or the
+ * guest role of the anonymous strategy, which only a guest sign-in gives.
+ */
+const inviteRoleRefusal = (role: string, app: AdminRoleResolvable): string | undefined => {
+  if (!isAssignableRole(role, app)) {
+    const valid = [...assignableRoleNames(app)].toSorted().join(', ')
+    return `Role '${role}' is not assignable. Valid roles: ${valid}.`
+  }
+  return guestRoleRefusal(app, role)
+}
+
 export const validateInviteInput = (
   body: {
     readonly email?: unknown
@@ -83,13 +96,8 @@ export const validateInviteInput = (
   // Same predicate and same message shape as the Better Auth write boundary, so
   // the two paths cannot drift into disagreeing about what a valid role is.
   const role = body.role.trim()
-  if (!isAssignableRole(role, app)) {
-    const valid = [...assignableRoleNames(app)].toSorted().join(', ')
-    return {
-      status: 'invalid-input',
-      message: `Role '${role}' is not assignable. Valid roles: ${valid}.`,
-    }
-  }
+  const roleRefused = inviteRoleRefusal(role, app)
+  if (roleRefused !== undefined) return { status: 'invalid-input', message: roleRefused }
   // Reject any password field — invitation flow is passwordless by design.
   if (body.password !== undefined) {
     return {

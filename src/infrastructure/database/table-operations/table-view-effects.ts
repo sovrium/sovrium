@@ -21,6 +21,8 @@ import {
   generateLookupViewSQL,
   generateLookupViewTriggers,
 } from '../lookup/lookup-view-generators'
+import { viewQueryRefusal } from '../schema/config-sql-statements'
+import { executeSingleStatement, refuseBoot } from '../sql/single-statement-execution'
 import {
   executeSQL,
   executeSQLStatements,
@@ -155,32 +157,13 @@ const addReadOnlyTriggers = (
   })
 
 /**
- * Issue a `REFRESH MATERIALIZED VIEW` if the view is materialized on the ACTIVE
- * dialect AND configured to refresh on migration; otherwise do nothing.
- *
- * Gated on `emitsMaterializedView`, not on `view.materialized`: under SQLite the
- * declaration degrades to a plain VIEW, `REFRESH MATERIALIZED VIEW` is not
- * SQLite syntax, and there is nothing to refresh anyway — a plain view is
- * always live.
- */
-const maybeRefreshMaterializedView = (
-  tx: TransactionLike,
-  view: TableView,
-  viewIdStr: string
-): Effect.Effect<void, SQLExecutionError> =>
-  Effect.gen(function* () {
-    if (emitsMaterializedView(view, tx.dialect) && view.refreshOnMigration) {
-      yield* executeSQL(tx, `REFRESH MATERIALIZED VIEW ${quoteSqlIdentifier(viewIdStr)}`)
-    }
-  })
-
-/**
  * Create table views (user-defined VIEWs from table.views configuration)
  * Called after all tables and lookup views have been created
  */
 export const createTableViewsEffect = (
   tx: TransactionLike,
-  table: Table
+  table: Table,
+  allTables: readonly Table[] = []
 ): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
     // Views are dropped globally in schema-initializer.ts before this function is called
@@ -199,15 +182,21 @@ export const createTableViewsEffect = (
       // Convert view.id to string (ViewId can be number or string)
       const viewIdStr = String(view.id)
 
-      // Drop existing view or materialized view (if any)
+      // Drop existing view or materialized view (if any). Recreating a
+      // materialized view computes its rows, so every migration that reaches
+      // this step recomputes it: no separate REFRESH is needed.
       yield* dropExistingView(tx, view, viewIdStr)
 
       // Create view (regular or materialized), from this view's own statement:
       // a search of every statement by id text picked the wrong one whenever an
       // id occurs inside another view's statement (a view `order` over `orders`).
-      const createSQL = generateViewSQL(table, view, tx.dialect)
+      const createSQL = generateViewSQL(table, view, tx.dialect, { allTables })
       if (createSQL) {
-        yield* executeSQL(tx, createSQL)
+        yield* executeSingleStatement(tx, createSQL).pipe(
+          Effect.catchTag('SeveralStatementsError', () =>
+            Effect.fail(refuseBoot(viewQueryRefusal(viewIdStr, table.name)))
+          )
+        )
 
         // For regular (non-materialized) views, add read-only triggers.
         // `emitsMaterializedView`, not `view.materialized`: on SQLite a
@@ -216,9 +205,6 @@ export const createTableViewsEffect = (
         if (!emitsMaterializedView(view, tx.dialect)) {
           yield* addReadOnlyTriggers(tx, view.id)
         }
-
-        // Refresh materialized view if requested
-        yield* maybeRefreshMaterializedView(tx, view, viewIdStr)
       }
     }
   })

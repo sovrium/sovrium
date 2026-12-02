@@ -1,0 +1,43 @@
+# The delivery form inside the app, beside the sidebar, so the person at the
+# loading bay keeps the navigation and a way to sign out. The form itself is
+# config/forms/record-delivery.yaml, also served on its own at
+# /forms/record-delivery.
+name: movements-record-delivery
+path: /movements/record-delivery
+access:
+  require: authenticated
+  redirectTo: /sign-in
+meta:
+  title: Record a delivery · Copperleaf Tea Co.
+  description: Log what arrived; the product's stock on hand updates as soon as you send it.
+  favicon: ./favicon.svg
+components:
+  - type: container
+    props:
+      className: flex h-screen overflow-hidden bg-background text-foreground max-md:flex-col
+    children:
+      - $ref: ./_shell.yaml
+      - type: container
+        element: div
+        props:
+          className: flex min-w-0 flex-1 flex-col overflow-y-auto
+        children:
+          - type: container
+            props:
+              className: flex h-12 flex-none items-center gap-3 border-b border-border bg-background px-5
+            children:
+              - type: text
+                element: h1
+                props:
+                  className: text-[15px] font-semibold text-foreground
+                content: Stock movements
+          - type: container
+            props:
+              className: flex flex-col gap-4 px-5 pb-5 pt-4
+            children:
+              - type: container
+                props:
+                  className: max-w-xl
+                children:
+                  - type: form
+                    formRef: record-delivery

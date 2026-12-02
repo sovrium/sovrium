@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { deriveSubkey } from '@/infrastructure/crypto/root-secret'
+import { deriveSubkey, provisionRootSecret } from '@/infrastructure/crypto/root-secret'
 
 /**
  * The signing secret behind sessions, cookies and signed storage URLs.
@@ -30,6 +30,13 @@ import { deriveSubkey } from '@/infrastructure/crypto/root-secret'
 const AUTH_SALT = 'sovrium-auth-salt'
 
 /**
+ * The derived secret, computed once per process (scrypt is deliberately slow)
+ * and keyed by the root secret it came from, so a root secret resolved anew
+ * derives anew. The value is the same as ever: only its cost changes.
+ */
+let derived: { readonly root: string; readonly secret: string } | undefined
+
+/**
  * Resolve the effective auth secret: the operator's `AUTH_SECRET` when set,
  * otherwise a stable value derived from the root secret.
  *
@@ -39,5 +46,9 @@ const AUTH_SALT = 'sovrium-auth-salt'
 export const resolveAuthSecret = (): string => {
   const explicit = process.env['AUTH_SECRET']
   if (typeof explicit === 'string' && explicit.length > 0) return explicit
-  return deriveSubkey(AUTH_SALT).toString('hex')
+  const root = provisionRootSecret().secret
+  if (derived?.root !== root) {
+    derived = { root, secret: deriveSubkey(AUTH_SALT).toString('hex') }
+  }
+  return derived.secret
 }

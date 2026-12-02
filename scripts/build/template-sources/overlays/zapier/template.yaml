@@ -1,0 +1,324 @@
+title: 'Birch & Co'
+tagline: |
+  A small shop's workflows: orders from a webhook, a form, a feed and email, approvals, and every run kept.
+intro: |
+  Birch & Co: an online stationery shop wiring its shop, its warehouse and its team together.
+  Each sale the shop sends to a webhook becomes an order, with its buyer, its lines, its
+  running number and its packing label, routed by its size and its channel; a wholesale sale of
+  1,000 euros or more waits for an admin's approval first. Orders also come from a public form,
+  a CSV a stockist sends, the shop's feed and reorder emails. A schedule emails the team the
+  last day's figures every morning; the warehouse can hear about each web-shop order once
+  you switch that workflow on; a shipped order asks
+  for a review two days later; and a run that fails is written down where the whole team reads
+  it.
+audience: >-
+  A small team that automates its daily routine: the members who pack the orders and read the
+  failures, a seasonal helper who only reads them, and the admin who owns the workflows, reads
+  their runs, decides the approvals and brings the old workflows across.
+glance:
+  - '**Tables** (6): orders, order lines, buyers, follow-up rules, digests, failures'
+  - |-
+    **Pages** (15): overview (`/`), workflows, run history and approvals (admin), orders, my
+    orders, orders board, deleted orders (admin), buyers, digests, failures, assistant,
+    sign-in, join, choose a password; forms at `/forms/order` (public) and
+    `/forms/wholesale` (behind a password)
+  - |-
+    **Workflows** (15), in two folders: `orders/` (capture-order, complete-order, packing-label,
+    import-orders, poll-shop-orders, confirm-order-form, confirm-reorder-form, email-to-order,
+    notify-warehouse, resend-to-warehouse, text-owner, ask-for-review) and `housekeeping/` (morning-digest, check-shop-page,
+    log-failure)
+  - '**Connections** (3): warehouse, birch-shop, twilio'
+  - "**Agents** (2): orders-assistant, which reads the orders for the team and changes nothing; shop-help, a chat button for the shop website's visitors"
+  - '**Singletons**: auth, design'
+  - '**Static assets**: `public/` (served at the site root)'
+glanceClose: |
+  Config is pre-split: `app.yaml` is the entry point and `$ref`s the files under `config/`.
+sections:
+  - heading: Every way a workflow starts here
+    body: |
+      - **A webhook**: capture-order (each sale, bearer `ORDERS_WEBHOOK_TOKEN`) and
+        import-orders (a CSV of orders, same token).
+      - **A schedule**: morning-digest (08:00), poll-shop-orders (every 15 minutes),
+        check-shop-page (every hour).
+      - **A change in a table**: complete-order (a new order that did not come by the webhook:
+        buyer, number, owner, label, and the approval of a big or unpriced wholesale one),
+        notify-warehouse and text-owner (a new order), ask-for-review (an order turned Shipped).
+      - **A form**: confirm-order-form and confirm-reorder-form (an answer to either form).
+      - **An email**: email-to-order (a reorder relayed by your mail server).
+      - **Another workflow**: packing-label (called by capture-order), log-failure (any run that
+        failed after its retries).
+      - **A person**: resend-to-warehouse (the button on an order), capture-order by hand.
+  - heading: Running it for real
+    body: |
+      - **Your own domain**: set `BASE_URL` to the address people will use, such as
+        `https://orders.example.com`. Sign-in links and the approval emails are minted from it.
+      - **Inside another site**: `SOVRIUM_FRAME_ANCESTORS=https://www.example.com` lets that site
+        embed the app's pages in a frame, the order form at `/forms/order` included.
+      - **A burst of sales**: capture-order runs five at a time, and past 60 in a minute it holds
+        the rest for review. `sovrium automations held capture-order` lists them; add
+        `--release` to run them in order, or `--discard` to drop them.
+      - **Try a change before it goes live**: `sovrium preview` runs the edited config beside the
+        live app; `sovrium deploy --from-preview <id>` ships that exact preview.
+      - **An earlier version of a workflow**: every configuration the server started on is kept
+        under `.sovrium/history`; `sovrium history diff` compares two and
+        `sovrium history restore` puts one back.
+      - **Snapshots**: `sovrium backup app.yaml` writes the database, the key, the config and the
+        uploads to one archive; `sovrium restore <file>` puts it back.
+      - **Another starting point**: `sovrium templates` lists the other templates.
+  - heading: What leaves the server
+    body: |
+      Every outside address is a placeholder until you set it, and each workflow that needs one
+      is recorded as skipped, naming the variable, until you do: the warehouse
+      (`WAREHOUSE_WEBHOOK_URL`, `WAREHOUSE_API_KEY`), the shop (`SHOP_URL`, `SHOP_FEED_URL`,
+      `SHOP_PAGE_URL`, `SHOP_API_KEY`), Twilio, your mail server (`SMTP_*`) and the AI provider
+      (`AI_PROVIDER`). The outbound guard refuses an address that is private, loopback or
+      link-local; to allow one service on your own network, list its host and port in
+      `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS`, such as `warehouse.internal:8080`. Logs and
+      traces go to your collector with `OTEL_EXPORTER_OTLP_ENDPOINT`.
+  - heading: Letting the assistant use another tool
+    body: |
+      orders-assistant names one outside MCP server, `shop`, in `mcp.servers` in
+      `config/agents/orders-assistant.yaml`: your shop platform's, to check a payment, a refund
+      or a product's stock. Servers are the operator's to declare, never the config's: set
+      `MCP_CLIENT_SERVERS` (`shop=https://shop.example.com/mcp`) and its credential in
+      `MCP_AUTH_TYPE_SHOP` and `MCP_AUTH_TOKEN_SHOP`. Until then the assistant starts without
+      the shop's tools, the start and `sovrium validate` warn, and the Workflows page lists the
+      shop as Not declared yet.
+assistant: |
+  Run `sovrium skills` in this directory to write the Agent Skills for the Sovrium version you
+  run into `.claude/skills/`; start from `sovrium-automations` for any change to a workflow. A
+  workflow is one file under `config/automations/`: a trigger, then its steps in the order they
+  run. A table it writes to is a file under `config/tables/`, with a page of its own under
+  `config/pages/`, and an outside service it calls is a connection in
+  a file under `config/connections/`.
+whatsInside: |
+  An open alternative to Zapier for a small team: the workflows run inside your own app, the
+  records they write live in your own database, and every run is kept there too, for as long
+  as you choose.
+
+  - **Workflows** (`/workflows`, admin): each workflow, its trigger, whether it is on, and what
+    it still needs before it can run. One you import arrives switched off, with that list.
+  - **Run history** (`/runs`, admin): every run of every workflow, how it ended, when and how
+    long it took, and a failed run's error. A row opens the run step by step.
+  - **Approvals** (`/approvals`, admin): the big or unpriced wholesale orders, from any road,
+    and the emailed reorders, waiting for a decision before they go on.
+  - **Orders**: a grid with search, a status facet, filters, CSV export and import, views for
+    the orders to pack and by channel, a drawer per order with its lines, a board from New to
+    Shipped, **My orders** for the ones you follow up, and the deleted ones, ready to restore.
+  - **Buyers**, with the follow-up rules that give each order its owner.
+  - **Digests**: the figures of each morning's email, with a line about the day.
+  - **Failures**: each run that failed after its retries, with its error in plain words, until
+    someone marks it resolved. A failure is kept a year.
+  - **Assistant**: ask about the orders, the buyers or a failure.
+  - Sign-up closed, except to a work address at the shop's own domain. Viewers read the orders
+    and may ask for more; members pack and ship; only an admin deletes.
+
+  Everything is declared in [`app.yaml`](./app.yaml) and the [`config/`](./config) tree:
+  no application code. Edit the config, restart, done.
+whatToTry: |
+  Load the demo data first. It creates three accounts, fifteen orders with their buyers,
+  six digests and two failures, dated relative to today:
+
+  ```bash
+  SOVRIUM_SEED_PASSWORD=choose-a-password sovrium seed app.yaml
+  ORDERS_WEBHOOK_TOKEN=choose-a-token sovrium start app.yaml
+  ```
+
+  Then:
+
+  1. Send an order to the webhook, as the shop would:
+
+     ```bash
+     curl -X POST http://localhost:3000/api/automations/capture-order/webhook \
+       -H 'Authorization: Bearer choose-a-token' -H 'Content-Type: application/json' \
+       -d '{"ref":"BC-1046","email":"you@example.com","total":240,"items":12,"channel":"Market stall","lines":[{"sku":"NB-A5-DOT","qty":12}]}'
+     ```
+
+     The body must be JSON: anything else is answered 500.
+
+  2. Sign in as **lou.martin@birchandco.example** (admin), with the password you chose. The
+     **Overview** counts the new order; in **Orders** it is already Packed, since it came from
+     the market stall, with its number, its packing label and its line.
+  3. Open **Run history**: the run is at the top, with the branches it took. Open it to read
+     each step's input and output.
+  4. Send a wholesale sale of 1,500 euros the same way (`"channel":"Wholesale"`): no order yet.
+     Open **Approvals**, take it, and it appears in **Orders**, given to Ari to follow up.
+  5. Sign in as **ari.cohen@birchandco.example** (member), open **My orders**, then the
+     **Orders board** and drag an order from New to Packed; mark the open failure resolved in
+     **Failures**.
+  6. Sign in as **noa.levi@birchandco.example** (viewer): she reads the orders and changes
+     nothing.
+env:
+  - name: 'ORDERS_WEBHOOK_TOKEN'
+    section: 'The order webhooks (required)'
+    description: |-
+      The bearer token the shop must send to /api/automations/capture-order/webhook
+      and /api/automations/import-orders/webhook. The app refuses to start without
+      it. Generate one with: sovrium secret generate
+  - name: 'WAREHOUSE_WEBHOOK_URL'
+    section: 'The warehouse'
+    description: |-
+      The address the warehouse takes orders at. notify-warehouse ships switched
+      off: set this and WAREHOUSE_API_KEY, then change its enabled to true. The
+      Resend to warehouse button on an order uses it at once.
+    example: 'https://warehouse.example.com/orders'
+  - name: 'WAREHOUSE_API_KEY'
+    section: 'The warehouse'
+    description: |-
+      The key the warehouse gave you, sent as a bearer token by the warehouse
+      connection. Unset, every call to the warehouse is recorded as skipped.
+    example: 'your-warehouse-api-key'
+  - name: 'SHOP_URL'
+    section: 'The shop'
+    description: |-
+      The shop's own address. The birch-shop connection signs only requests to it.
+    example: 'https://shop.example.com'
+  - name: 'SHOP_FEED_URL'
+    section: 'The shop'
+    description: |-
+      The shop's order feed, read every 15 minutes by poll-shop-orders, as JSON
+      with an `orders` list.
+    example: 'https://shop.example.com/orders.json'
+  - name: 'SHOP_PAGE_URL'
+    section: 'The shop'
+    description: |-
+      The shop's home page, read every hour by check-shop-page.
+    example: 'https://shop.example.com/'
+  - name: 'SHOP_API_KEY'
+    section: 'The shop'
+    description: |-
+      The shop's API key, sent with each read of the feed. Unset, each poll is
+      recorded as skipped.
+    example: 'your-shop-api-key'
+  - name: 'SUPPLIER_FEED_URL'
+    section: 'The shop'
+    description: |-
+      Your supplier's RSS or Atom feed. The morning digest lists the items that
+      are new since the day before. Unset, the digest goes out without them.
+    example: 'https://paper-mill.example.com/feed.xml'
+  - name: 'TWILIO_ACCOUNT_SID'
+    section: 'Text messages'
+    description: |-
+      Your Twilio account id and auth token, for text-owner, which texts the owner
+      about each order of 200 euros or more. Unset, each text is recorded as skipped.
+    example: 'ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  - name: 'TWILIO_AUTH_TOKEN'
+    section: 'Text messages'
+    description: 'Your Twilio auth token.'
+    example: 'your-twilio-auth-token'
+  - name: 'TWILIO_FROM'
+    section: 'Text messages'
+    description: 'The Twilio number the texts are sent from, in international form.'
+    example: '+33700000000'
+  - name: 'OWNER_PHONE'
+    section: 'Text messages'
+    description: 'The phone the large-order texts go to, in international form.'
+    example: '+33600000000'
+  - name: 'INBOUND_MAIL_TOKEN'
+    section: 'Reorders by email'
+    description: |-
+      The bearer token your mail server sends when it relays a reorder to
+      /api/automations/email-to-order/email. Unset, every message is refused.
+      Generate one with: sovrium secret generate
+  - name: 'WHOLESALE_FORM_PASSWORD'
+    section: 'The wholesale reorder form'
+    description: |-
+      The password you give the shops that stock you, to open
+      /forms/wholesale. Unset, the form stays shut. Change it and every
+      stockist types the new one.
+  - name: 'SSO_SAML_CERT'
+    section: 'Identity provider'
+    description: |-
+      The signing certificate (PEM) your identity provider publishes for SAML.
+      With it, and the entity id and sign-on URL in config/auth.yaml, the sign-in
+      page offers to sign in with a company account. Unset, the button is not drawn.
+    example: '-----BEGIN CERTIFICATE-----…'
+  - name: 'SCIM_TOKEN'
+    section: 'Identity provider'
+    description: |-
+      A bearer token of 32 characters or more. Give it, with the base URL
+      <BASE_URL>/api/scim/v2, to the identity provider that should create and
+      deactivate the accounts here. Unset, the SCIM endpoints answer 404.
+    example: 'a-long-random-string-of-at-least-32-characters'
+  - name: 'AI_PROVIDER'
+    section: 'AI'
+    description: |-
+      The provider the assistant, the AI fields and the digest's summary use:
+      ollama for a model on your own machine, or a hosted one with its key.
+      Unset, the app runs without AI.
+    example: 'ollama'
+  - name: 'SOVRIUM_FORM_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to show the order form as a pop-up, such as your shop's
+      own website. Add `<script src="<BASE_URL>/forms/embed.js">` and a button
+      with `data-sovrium-form="order"` there. Unset, no other site may show it.
+    example: 'https://shop.example.com'
+  - name: 'SOVRIUM_AGENT_EMBED_ORIGINS'
+    section: 'Your website'
+    description: |-
+      The sites allowed to show the shop-help chat button, which answers
+      visitors about delivery and returns. Add `<script
+      src="<BASE_URL>/agents/embed.js" data-sovrium-agent="shop-help">` there.
+      It needs AI_PROVIDER too. Unset, no other site may show it.
+    example: 'https://shop.example.com'
+  - name: 'AI_MODEL'
+    section: 'AI'
+    description: |-
+      The model to ask, when the provider has no default one.
+    example: 'llama3.2'
+  - name: 'AI_API_KEY'
+    section: 'AI'
+    description: |-
+      The key of a hosted AI provider. Not needed for ollama on your own machine.
+    example: 'your-provider-api-key'
+  - name: 'MCP_ENABLED'
+    section: 'AI clients'
+    description: |-
+      Set to true to let an AI client (Claude, ChatGPT, any MCP client) read the
+      orders and resend one to the warehouse, as the person whose API key it
+      uses. Each person creates her key on her Account page.
+    example: 'true'
+  - name: 'MCP_CLIENT_SERVERS'
+    section: 'AI clients'
+    description: |-
+      The shop platform's MCP server, which the assistant uses to check a payment, a
+      refund or a product's stock. Unset, it starts without those tools.
+    example: 'shop=https://shop.example.com/mcp'
+  - name: 'MCP_AUTH_TYPE_SHOP'
+    section: 'AI clients'
+    description: |-
+      How the shop's MCP server checks who calls it: bearer, header or none.
+    example: 'bearer'
+  - name: 'MCP_AUTH_TOKEN_SHOP'
+    section: 'AI clients'
+    description: |-
+      The key the shop platform gave you for its MCP server.
+    example: 'your-shop-mcp-token'
+  - name: 'SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS'
+    section: 'Run history'
+    description: |-
+      How many days an ended run is kept, 90 when unset. 36500 keeps every run for as
+      long as the server lives.
+    example: '36500'
+  - name: 'SMTP_HOST'
+    section: 'Email'
+    description: "Without SMTP_HOST, the workflows' and approvals' emails are logged instead of sent."
+demo:
+  seed: true
+  glance: '**Demo data**: `seed/`, three accounts, fifteen orders with their buyers and lines, six digests and two failures, dated relative to the day you seed'
+migrate:
+  tool: Zapier
+  steps:
+    - 'Export your workflows: `Zapfile.json` from **Settings › Data management › Export my data** (or the **Export Zaps** download of the list)'
+    - '`sovrium import ./Zapfile.json --config app.yaml` shows what would change; then `sovrium import ./Zapfile.json --config app.yaml --write --apply` writes the workflows'
+    - 'Each imported workflow lands disabled with a TODO list: set the connection variables it names, then switch it on (`enabled: true`) and restart'
+    - 'Tables: download each one as CSV, then `sovrium import ./table.csv --config app.yaml --write --apply`'
+  notes: |
+    There is no API a command-line tool can read the workflows with, so the import works from the
+    export file, never from your account. Catch Hook and Schedule triggers, Paths, Filters, Delay,
+    webhooks and Code steps are carried across; Paths become branches where every matching
+    branch runs. A Formatter step is a TODO unless its transform has an exact
+    equivalent, a Code step becomes a stub that keeps its code as comments, and no connection
+    travels with an export: reconnect each app by setting the variables the report lists. The
+    Workflows page lists what each imported workflow still needs.

@@ -161,54 +161,6 @@ export const OAuth2PropsSchema = Schema.Struct({
       })
     )
   ),
-  /**
-   * Internal test-mode escape hatch read ONLY by the E2E harness's token
-   * seeding (`[internal ref]`, run by the harness
-   * `signUp` fixture). The server ignores it: it never seeds connection
-   * tokens, in any environment. By default the harness upserts a
-   * sentinel-shaped token with `expiresAt = now + 1h` so that
-   * encryption-at-rest specs have a row to assert against without driving
-   * a real OAuth round-trip. The deepened token-refresh specs need the
-   * OPPOSITE: a non-sentinel token with `expiresAt < now()` so the very
-   * next automation trigger sees an expired token and fires a refresh
-   * request. `_test.seedExpired: true` (or `_test.seedExpiredFor`) flips
-   * the harness into that mode.
-   *
-   * The leading underscore in the field name signals "internal test
-   * affordance, not a public schema feature" — exposed in the schema
-   * only because Effect Schema's default is to STRIP unknown keys
-   * during decoding, which would erase this flag before the harness
-   * ever sees it in the decoded config. Keeping it visible is the price
-   * of preserving it.
-   */
-  _test: Schema.optional(
-    Schema.Struct({
-      seedExpired: Schema.optional(
-        Schema.Boolean.annotate({
-          description:
-            'Internal test hint: seeds an already-expired token so the refresh path can be exercised. Ignored in production.',
-        })
-      ),
-      /**
-       * Per-user variant: only seed an expired token for the listed
-       * email addresses; other users get the default (sentinel or
-       * authorized-loopback) seeder behavior. Used by the
-       * cross-user-isolation specs to
-       * fail Alice's refresh while leaving Bob's row untouched.
-       */
-      seedExpiredFor: Schema.optional(
-        Schema.Array(Schema.String).annotate({
-          description:
-            'Internal test hint: seeds the expired token only for these email addresses. Ignored in production.',
-        })
-      ),
-    }).pipe(
-      Schema.annotate({
-        description:
-          'Internal: test-mode seeder hints. Ignored in production (NODE_ENV=production no-ops the seeder).',
-      })
-    )
-  ),
 }).pipe(
   Schema.annotate({
     identifier: 'OAuth2Props',

@@ -39,29 +39,12 @@ const AutoApproveSchema = Schema.Struct({
 /**
  * Spam Protection Configuration (PG-02)
  *
- * Per-table spam guards layered on top of [internal ref]'s always-on rate-limit/IP-hash
- * floor. Honeypot, link-threshold, and blocked-word checks all run server-side
- * in the comment-create pipeline so a direct API call cannot bypass them.
+ * Per-table moderation policy (link threshold, blocked words) layered on top of
+ * the protection every guest thread carries: a honeypot, and at most five
+ * comments per address per minute. Every check runs server-side in the
+ * comment-create pipeline so a direct API call cannot bypass it.
  */
 const SpamProtectionSchema = Schema.Struct({
-  /** Render a hidden honeypot input; filled submissions are silently discarded (HTTP 200, no comment created). */
-  honeypot: Schema.optional(
-    Schema.Boolean.pipe(
-      Schema.annotate({
-        description:
-          'Render a hidden honeypot input; submissions with non-empty honeypot value return 200 OK silently (default: true when guest comments enabled)',
-      })
-    )
-  ),
-  /** Max comments per IP per minute. 6th submission returns 429. */
-  rateLimitPerIp: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          'Max comments per IP per minute; the (N+1)th submission within the window returns 429 (default: 5)',
-      })
-    )
-  ),
   /** Comments containing more links than this are auto-set to status: 'pending'. */
   maxLinksBeforeModeration: Schema.optional(
     Schema.Finite.pipe(
@@ -85,7 +68,7 @@ const SpamProtectionSchema = Schema.Struct({
     identifier: 'CommentsSpamProtection',
     title: 'Comment Spam Protection',
     description:
-      'Per-table spam guards (honeypot, rate limit, link threshold, blocked words) layered on top of the anti-spam floor that is always on',
+      'Per-table moderation policy (link threshold, blocked words), on top of the honeypot and the limit of five comments per address per minute every guest thread carries',
   })
 )
 
@@ -170,8 +153,8 @@ export const CommentsConfigSchema = Schema.Struct({
   autoApprove: Schema.optional(AutoApproveSchema),
 
   /**
-   * Per-table spam protection (PG-02). When `guestComments: true` and this is
-   * unset, conservative defaults are applied at the create-pipeline boundary.
+   * Per-table moderation policy (PG-02): a link threshold and blocked words.
+   * The honeypot and the per-address limit are always on for guest comments.
    */
   spamProtection: Schema.optional(SpamProtectionSchema),
 }).pipe(

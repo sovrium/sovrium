@@ -99,19 +99,12 @@ export function judgeCreateCommentBody(c: Context, body: unknown): CreateComment
  * the request body contains a non-empty `honeypot` value, silently discard
  * the submission by returning HTTP 200 with `{ discarded: true }`. The 200
  * status (not 201) signals "accepted-but-not-created" to bots without leaking
- * which guard caught them. Always-on safety: enabled by default whenever
- * `guestComments: true`, even without an explicit `spamProtection.honeypot`
- * setting (zero-config safety floor per the PG-02 locked decision).
+ * which guard caught them. Always on whenever `guestComments: true`: it is
+ * the engine's guard, and the config has no switch for it.
  */
 export function isHoneypotEnabled(table: NonNullable<App['tables']>[number]): boolean {
-  const cfg = (table.comments ?? {}) as {
-    guestComments?: boolean
-    spamProtection?: { honeypot?: boolean }
-  }
-  if (!cfg.guestComments) return false
-  // Default: honeypot is on when guest comments are enabled. Disable only when
-  // explicitly set to `false`.
-  return cfg.spamProtection?.honeypot !== false
+  const cfg = (table.comments ?? {}) as { guestComments?: boolean }
+  return cfg.guestComments === true
 }
 
 export function readHoneypotValue(body: unknown): string | undefined {

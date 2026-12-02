@@ -45,6 +45,13 @@ const submitAnswers = async (
     },
     body: JSON.stringify(body),
   }).catch(() => undefined)
+  // What the answers wrote shows in every element of the page reading it: the
+  // answer's receipt, handed to the page's write entry point through its alias.
+  const receipt = response?.ok === true ? response.headers.get('X-Sovrium-Wrote') : null
+  if (receipt !== null) {
+    const detail = { table: '', operation: 'create', receipt }
+    document.dispatchEvent(new CustomEvent('sovrium:crud-success', { detail }))
+  }
   return response?.ok === true
 }
 

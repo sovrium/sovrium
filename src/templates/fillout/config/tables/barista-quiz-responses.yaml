@@ -1,0 +1,40 @@
+# One record per barista quiz (config/forms/barista-quiz.yaml). The score is
+# worked out by the form from the correct answers and written here, so the
+# team can compare applicants at a glance.
+id: 8
+name: barista_quiz_responses
+label: Barista quiz
+labelPlural: Barista quizzes
+fields:
+  - id: 1
+    name: full_name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: espresso_shots
+    label: Shots in a doppio
+    type: single-line-text
+  - id: 3
+    name: milk_for_flat_white
+    label: Milk for a flat white
+    type: single-line-text
+  - id: 4
+    name: grind_for_filter
+    label: Grind for filter
+    type: single-line-text
+  - id: 5
+    name: score
+    label: Score
+    type: integer
+    min: 0
+    max: 3
+  - id: 6
+    name: submitted
+    label: Submitted
+    type: created-at
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

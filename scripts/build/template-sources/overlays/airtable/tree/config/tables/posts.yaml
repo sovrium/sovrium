@@ -1,0 +1,96 @@
+# The newsletter and social posts that keep the accounts buying: the winter
+# menu, a new loaf, a stockist in the spotlight. Planned on a calendar, moved
+# on a board, browsed as cards.
+id: 5
+name: posts
+label: Post
+labelPlural: Posts
+fields:
+  - id: 1
+    name: title
+    label: Title
+    type: single-line-text
+    required: true
+  - id: 2
+    name: status
+    label: Status
+    type: single-select
+    options:
+      - Idea
+      - Draft
+      - Scheduled
+      - Published
+    default: Idea
+  - id: 3
+    name: channels
+    label: Channels
+    type: multi-select
+    options:
+      - Newsletter
+      - Instagram
+      - LinkedIn
+      - Website
+  # The day it goes out. An idea has none, which keeps it off the calendar
+  # until someone gives it a date.
+  - id: 4
+    name: publish_on
+    label: Publish on
+    type: date
+  - id: 5
+    name: brief
+    label: Brief
+    type: rich-text
+  - id: 6
+    name: images
+    label: Images
+    type: multiple-attachments
+    maxFiles: 6
+    allowedFileTypes:
+      - image/avif
+      - image/webp
+      - image/png
+      - image/jpeg
+  - id: 7
+    name: author
+    label: Author
+    type: user
+    allowMultiple: false
+  # The deal a post supports, when it features an account.
+  - id: 8
+    name: related_deal
+    label: Related deal
+    type: relationship
+    relatedTable: deals
+    relationType: many-to-one
+    displayField: name
+
+views:
+  - id: all_posts
+    name: All posts
+    isDefault: true
+    sorts:
+      - { field: publish_on, direction: asc }
+  - id: not_published
+    name: Not published
+    filters:
+      and:
+        - { field: status, operator: notEquals, value: Published }
+    sorts:
+      - { field: publish_on, direction: asc }
+
+# An AI client may read and edit this table once the operator sets
+# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
+aiAccess: true
+
+permissions:
+  read: [admin, member, editor, commenter, viewer]
+  create: [admin, member, editor]
+  update: [admin, member, editor]
+  delete: [admin]
+  # A viewer reads only names and titles until a table lists field rules.
+  # These rules name her, so the calendar, the board and the gallery show her
+  # each post's date and status like everyone else.
+  fields:
+    - { field: status, read: [admin, member, editor, commenter, viewer] }
+    - { field: publish_on, read: [admin, member, editor, commenter, viewer] }
+    - { field: channels, read: [admin, member, editor, commenter, viewer] }

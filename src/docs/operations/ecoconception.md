@@ -2,21 +2,18 @@
 
 > Environmental footprint as a platform property: performance-first by default, frugality opt-in via `ECO_*` variables, measured by the `X-Eco-Index` header.
 
-Sovrium treats environmental footprint as a property of the platform itself. It is free on every instance, the operator sets it through environment variables, and each response can report its measured weight. Owning your data and minimising its environmental cost both work against infrastructure that nobody on your side runs or can inspect.
+Sovrium is fast and light by default. To trade some fidelity for a smaller footprint, set `ECO_*` environment variables on the instance:
 
-The eco posture lives in `ECO_*` environment variables, the twin of `DATABASE_URL`, `STORAGE_PROVIDER` and `AI_PROVIDER`. It is **never** part of the app schema: a schema author must not be able to change the environmental posture for the end users of their app.
+```bash
+ECO_MODE=strict              # turns on the low-data default
+ECO_LOW_DATA_DEFAULT=respect-client
+```
 
-## Core principles
+These are operator settings. The app config has no `eco` block, so an app's author cannot change them for its users.
 
-Levers that trade experience for footprint default to the experience-first setting. You opt _in_ to frugality, and nothing is quietly degraded on your behalf. Where a choice is both smaller and faster (modern image encoding, the page cache, lazy-loaded islands), Sovrium is built that way and there is no toggle for it.
+## The `ECO_*` variables
 
-The eco posture is set in environment variables, and schema fields for eco are explicitly rejected. Its effect is measured: the platform commits to an `X-Eco-Index` response header graded from real transfer size, and eco badges without a measured number are forbidden.
-
-This direction was reversed deliberately. Sovrium was originally frugal by default, with operators opting _out_. That inverted in 2026: a platform that silently lowers fidelity is making a choice that belongs to you.
-
-## The `ECO_*` contract
-
-Every variable below has an enforcement point in the binary: that is the entry criterion for this table. A setting that is only read and echoed back is not a lever, and several such names were removed rather than documented.
+Levers that cost the visitor something are off until you turn them on. Choices that are both smaller and faster, such as modern image formats and lazy-loaded scripts, are built in with no switch.
 
 | Variable                     | Default       | Options                                    | Purpose                                                                                          |
 | ---------------------------- | ------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -29,60 +26,57 @@ Every variable below has an enforcement point in the binary: that is the entry c
 | `ECO_DESIGN_LAYER`           | `on`          | `on`, `off`                                | Emit the design-token override layer. `off` falls back to inline defaults.                       |
 | `ECO_FORM_ANALYTICS`         | `on`          | `on`, `off`                                | Set `off` to stop recording form analytics events.                                               |
 
-`ECO_MODE` recognises those three values and nothing else. If you previously ran `ECO_MODE=off`, write `lenient` to keep the relaxed posture; `on` and `auto` already meant `balanced` and can be dropped. Carry out that migration before you upgrade: those retired spellings are no longer ignored, they stop the boot.
+The page cache, the `X-Eco-Index` header and local-first AI are on by default because they cost the visitor nothing. See **AI Eco Routing** for the AI precedence.
 
-### An unrecognised value refuses the boot
+:::details When a value stops the start
 
-Set one of these variables to something outside its options column and Sovrium does not start. The refusal names the variable, quotes what you typed, and lists what it accepts. It runs at startup before the server binds a port, so a typo lands in your deploy log instead of surfacing hours later on whichever request first happened to read that lever.
+- A value outside its options column stops the start. The error names the variable, quotes the value and lists what it accepts.
+- An unset variable keeps its default. Case and surrounding spaces are ignored: `ECO_INDEX_HEADER=" Off "` reads as `off`.
+- `ECO_MODE=off` is refused: write `lenient` instead. `ECO_MODE=on` and `auto` are refused too: remove them, since they meant `balanced`. Change them before you upgrade.
+- `ECO_AI_PROVIDER_PRECEDENCE` is the exception: an unknown value, including a different case such as `Local-First`, falls back to `local-first` without an error.
 
-**An unset variable is not a typo.** A variable you never set keeps its documented default, so an instance that configures no `ECO_*` variable at all boots exactly as it always did. Only a value that is present and unrecognised is refused, and surrounding whitespace and letter case are forgiven, so `ECO_INDEX_HEADER=" Off "` is read as `off`.
-
-Seven of the eight levers behave this way: every row of the table above **except** `ECO_AI_PROVIDER_PRECEDENCE`, which still resolves an unrecognised value to `local-first`, and which is additionally case-sensitive: `Local-First` falls back without complaint. That exception is deliberate.
-
-The reasoning is the one that already governs the app config, which rejects a property name it does not know: **the config refuses an unknown key, so the environment refuses an unknown value.** Resolving quietly to a default makes a typo indistinguishable from a variable you never set, and those two mean opposite things. `ECO_PAGE_CACHE=0` used to read as `on`, so an operator chasing a stale page went on serving cached HTML while believing the cache was off. `ECO_MODE=strcit` ran `balanced`, and the dashboard confirmed `balanced` without ever saying the typed value had been discarded.
-
-**You opt in to frugality, not out of it.** This is the one rule for the whole `ECO_*` family. The levers that trade experience for footprint ship in their experience-first setting: `ECO_LOW_DATA_DEFAULT` is `off` and `ECO_MODE` is `balanced`, and you set them to turn frugality on. The choices that cost the end user nothing, such as modern image encoding, have no knob, because there is no reason to want them off.
-
-A few levers already default to the eco-aligned setting, because that setting costs no experience. You change them only to opt out:
-
-- `ECO_PAGE_CACHE=on` serves cached page HTML, which is both faster and lighter.
-- `ECO_INDEX_HEADER=on` reports each response's weight, which costs nothing to send.
-- `ECO_AI_PROVIDER_PRECEDENCE=local-first` answers from a local model when one is reachable. This default comes from data sovereignty first, and it is also the frugal route. See [AI Eco Routing](/en/docs/ai-eco-routing).
-
-Image transcoding is one of the choices with no knob. Server-side transforms encode to WebP, roughly a quarter to a third fewer bytes than JPEG at the same visual quality, with transparency kept. That is not configurable per instance. An automation that needs another codec passes an output format on the action itself.
-
-AVIF would be smaller still, and it is deliberately not offered as a runtime output: the runtime Sovrium's transforms run on carries no AV1 encoder on Linux, so an AVIF option would have worked on some hosts and failed on the ones the binary and the container image actually run on.
-
-## Already-aligned foundations
-
-Several Sovrium decisions serve frugality before any `ECO_*` variable is touched:
-
-- **Standalone binary distribution**: one static binary, no separate runtime, fewer dependencies at boot.
-- **SQLite and local-storage zero-config defaults**: a single process, with no managed cloud database required.
-- **Server rendering with islands**: only the active island ships; heavy editors lazy-load.
-- **The programmatic CSS compiler**: compiled per theme on demand and cached in memory, with no megabyte static stylesheet.
-- **Soft delete instead of hard accumulation**: deleted rows stay recoverable and countable rather than silently duplicated.
-- **The local-first AI option**: local inference avoids cross-continental round trips.
+:::
 
 ## Low-data mode
 
-`ECO_LOW_DATA_DEFAULT` controls how aggressively Sovrium down-shifts asset weight for end users. When `on`, low-data variants (lower-resolution images, simpler renders) are served by default; with `respect-client`, the posture follows the visitor's `Save-Data` and reduced-data client hints; `off` always serves the full variant.
+`ECO_LOW_DATA_DEFAULT` serves lighter variants, such as lower-resolution images and simpler renders:
 
-Low-data mode **down-shifts gracefully**: it never refuses to render a chart or a rich-text editor. Paternalistic feature-blocking is an explicit anti-pattern: eco posture lowers fidelity, it does not break a user's workflow.
+- `on` serves them to every visitor.
+- `respect-client` serves them to visitors whose browser sends `Save-Data` or a reduced-data hint.
+- `off` always serves the full variant.
+
+Low-data mode lowers fidelity but never refuses to render a chart or an editor.
+
+## Images
+
+Server-side image transforms encode to WebP, about a quarter to a third smaller than JPEG at the same quality, with transparency kept. There is no instance setting. An automation that needs another format passes it on the action. AVIF is not offered as a transform output, because the Linux runtime has no AV1 encoder.
+
+## Compressed answers
+
+Sovrium gzips pages, data, scripts and stylesheets over 1 KB for any browser that accepts it. Event streams, small answers, fonts and images go as they are. There is nothing to configure.
+
+:::details Compression behind a reverse proxy
+
+- A proxy that compresses too (Caddy's `encode`, nginx's `gzip`) leaves an already-encoded answer alone. A proxy that removes `Accept-Encoding` gets plain answers and compresses them itself.
+- Cached pages still revalidate: `If-None-Match` answers `304`, with the same `Vary` header as the full answer.
+- A background or framed request started by another site gets an uncompressed answer. A visitor who follows a link from elsewhere still gets the compressed page.
+
+:::
 
 ## Measurement: `X-Eco-Index`
 
-When `ECO_INDEX_HEADER=on`, page responses carry an `X-Eco-Index` header graded A to G from the response transfer size against fixed tiered thresholds. You can observe the footprint of every response instead of taking it on trust.
+With `ECO_INDEX_HEADER=on`, every page response carries an `X-Eco-Index` grade from A to G, based on its transfer size. It measures bytes only. It is not a Lighthouse or EcoIndex score.
 
-Read the grade for what it measures: response **bytes**, nothing more. It is not a Lighthouse score and not an EcoIndex score, and it does not inspect what the page contains.
+## What frugal by default already means
 
-## Anti-patterns
+Before any `ECO_*` variable, Sovrium:
 
-- **Greenwashing badges**: rendering an "eco mode on" badge without a measured footprint number.
-- **Paternalistic feature blocking**: refusing to render content because of an eco posture; always down-shift gracefully.
-- **A paid eco tier**: gating eco features behind a licence key. All eco posture is free in self-hosted mode.
-- **Schema-level eco config**: adding an `eco` block to the app config. Eco is operator-controlled; use environment variables.
-- **Hardcoded cloud AI calls**: bypassing `ECO_AI_PROVIDER_PRECEDENCE`. Always route through the precedence resolver.
+- ships one binary with no separate runtime;
+- runs on SQLite and local storage, with no managed database required;
+- renders on the server and sends only the scripts a page uses, loading heavy editors on demand;
+- loads the form runtime once per page, however many forms it draws;
+- compiles CSS per theme and caches it, with no large static stylesheet;
+- can answer AI calls from a local model.
 
 ## Related reading
 

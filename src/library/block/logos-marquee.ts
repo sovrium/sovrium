@@ -59,7 +59,7 @@ export const entry = defineLibraryEntry({
       children: [
         flex(
           [
-            small(p('intro'), 'flex-none whitespace-nowrap text-md text-muted-foreground'),
+            small(p('intro'), 'flex-none whitespace-nowrap text-sm text-muted-foreground'),
             {
               type: 'container',
               props: { className: 'min-w-0 flex-1' },

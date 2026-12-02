@@ -18,7 +18,7 @@ import type { TableRecord } from '../runtime/types'
 export function useBoardRecords(
   dataSource: (RecordsDataSource & { readonly pagination?: BoardPagination }) | undefined
 ) {
-  const { data, isLoading, isError, error } = useKanbanRecords(dataSource)
+  const { data, isLoading, isError, error, isPlaceholderData } = useKanbanRecords(dataSource)
   const [localRecords, setLocalRecords] = useState<readonly TableRecord[]>([])
   // Re-synced DURING render rather than in an effect, so the board never draws
   // one frame of empty columns between the read landing and its copy.
@@ -33,6 +33,8 @@ export function useBoardRecords(
     // The cards drawn: all of them, or the pages an `infinite` board has revealed.
     ...useBoardWindow(localRecords, dataSource?.pagination),
     isLoading,
+    // A read a filter started, the previous cards still drawn meanwhile.
+    reading: isPlaceholderData,
     isError,
     error,
   }

@@ -15,10 +15,12 @@ import {
   FormulaFieldSchema,
   GeolocationFieldSchema,
   JsonFieldSchema,
+  SheetFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/advanced'
 import buttonFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/button-fields.docs.md' with { type: 'file' }
 import computedFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/computed-fields.docs.md' with { type: 'file' }
 import formulaFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/formula-fields.docs.md' with { type: 'file' }
+import formulaFunctionsBody from '@/domain/models/app/tables/fields/field-types/advanced/formula-functions.docs.md' with { type: 'file' }
 import structuredFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/structured-fields.docs.md' with { type: 'file' }
 import {
   AiCategorizeFieldSchema,
@@ -29,6 +31,7 @@ import {
   AiTagFieldSchema,
   AiTranslateFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/ai'
+import aiReviewBody from '@/domain/models/app/tables/fields/field-types/ai/ai-review.docs.md' with { type: 'file' }
 import aiFieldsBody from '@/domain/models/app/tables/fields/field-types/ai/ai.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
@@ -65,7 +68,6 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     stories: [
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-ARRAYS',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-CORE',
-      'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-DATE-TIME',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-ERROR-HANDLING',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-LOGICAL',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-MATH',
@@ -75,8 +77,31 @@ export const derivedFieldArticles: readonly DocArticle[] = [
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-ROLLUP',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-STRINGS',
       'US-TABLES-FIELD-TYPES-SYSTEM-SPECIAL-FIELDS-IN-FORMULAS',
-      'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-TRIGGER-COMPUTED-CROSS-DIALECT',
       'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-USE-CASES',
+    ],
+  }),
+  defineArticle({
+    slug: 'formula-functions',
+    title: 'Formula Functions and Engines',
+    description:
+      'Which formula functions work on SQLite and PostgreSQL, the date functions that answer the same on both, and how a formula reads the clock.',
+    keywords: [
+      'sovrium',
+      'formula',
+      'sqlite',
+      'postgresql',
+      'days_between',
+      'add_days',
+      'date_part_utc',
+      'LPAD',
+    ],
+    order: 2280.5,
+    sidebarLabel: 'Formula Functions',
+    body: formulaFunctionsBody,
+    documents: [],
+    stories: [
+      'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-DATE-TIME',
+      'US-TABLES-FIELD-TYPES-ADVANCED-FORMULA-TRIGGER-COMPUTED-CROSS-DIALECT',
     ],
   }),
   defineArticle({
@@ -114,13 +139,15 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     slug: 'structured-fields',
     title: 'Structured Fields',
     description:
-      'Five field types holding a value with more shape than a string or a number — nested data, lists, colours, source code and coordinates.',
+      'Six field types holding a value with more shape than a string or a number — nested data, lists, spreadsheets, colours, source code and coordinates.',
     keywords: [
       'sovrium',
       'json field',
       'array field',
       'itemType',
       'maxItems',
+      'sheet field',
+      'spreadsheet',
       'color field',
       'code field',
       'geolocation',
@@ -131,6 +158,7 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     documents: [
       JsonFieldSchema,
       ArrayFieldSchema,
+      SheetFieldSchema,
       ColorFieldSchema,
       CodeFieldSchema,
       GeolocationFieldSchema,
@@ -185,5 +213,24 @@ export const derivedFieldArticles: readonly DocArticle[] = [
       'US-TABLES-FIELD-TYPES-AI-AI-TAG',
       'US-TABLES-FIELD-TYPES-AI-AI-TRANSLATE',
     ],
+  }),
+  defineArticle({
+    slug: 'ai-field-review',
+    title: 'Reviewed AI Values',
+    description:
+      "Have a person accept or dismiss each AI field value before it is stored, with the model's answer waiting as a proposal.",
+    keywords: [
+      'sovrium',
+      'review',
+      'proposal',
+      'ai fields',
+      'accept suggestion',
+      'AI_PROPOSALS_MAX_PER_FIELD',
+    ],
+    order: 2292,
+    sidebarLabel: 'Reviewed AI Values',
+    body: aiReviewBody,
+    documents: [],
+    stories: ['US-TABLES-FIELD-TYPES-AI-AI-REVIEW'],
   }),
 ]

@@ -178,3 +178,19 @@ export const readRelationships = (xml: string): ReadonlyMap<string, string> =>
  */
 export const resolveRelTarget = (base: string, target: string): string =>
   target.startsWith('/') ? target.slice(1) : `${base}${target}`
+
+/**
+ * `xl/styles.xml` -> each `cellXfs` index's number format: its custom
+ * `formatCode`, or `builtin:<id>` for a built-in format (`builtin:14` is a
+ * date, `builtin:22` a date and time). `undefined` for the General format.
+ * Read by `sovrium import`, which types a column by the format its cells show.
+ */
+export const readStyleFormatCodes = (xml: string): ReadonlyArray<string | undefined> => {
+  const customs = readCustomNumFmts(xml)
+  const block = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? ''
+  return allMatches(block, XF_PATTERN).map((m) => {
+    const id = Number(attrOf(m[1] ?? '', 'numFmtId'))
+    if (!Number.isFinite(id) || id === 0) return undefined
+    return customs.get(id) ?? `builtin:${String(id)}`
+  })
+}

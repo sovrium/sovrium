@@ -37,6 +37,7 @@
  */
 
 import { measureContrast, overlayColor } from '@/domain/kernel/color/color-contrast'
+import { WCAG_AA_TEXT_RATIO } from '@/domain/kernel/color/wcag-levels'
 import { CODE_TOKEN_ROLES } from './code'
 import { canonicalColorName, INHERITED_COLOR_TOKENS } from './inherited-tokens'
 
@@ -50,7 +51,7 @@ export interface CodeTokenDesignInput {
 }
 
 /** The ratio every declared role must reach, on every ground, in both schemes. */
-const CODE_TOKEN_FLOOR = 4.5
+const CODE_TOKEN_FLOOR = WCAG_AA_TEXT_RATIO
 
 /** How much of the ink an added or highlighted line lays over the block. */
 const LINE_TINT_ALPHA = 0.05

@@ -16,7 +16,7 @@
  * path with `/` for each `.` (`spacing.4` is `spacing/4`).
  */
 
-import { REM_BASE_PX, roundTo } from '../adapter-units'
+import { remToPx } from '../adapter-units'
 import type { PageDesignTreeNode } from '@/domain/models/api/admin/design-system/page-design-tree'
 
 /** A design tree node's layout. */
@@ -34,7 +34,7 @@ export const cssLengthInPx = (value: string): number | undefined => {
   if (match === null) return undefined
   const amount = Number(match[1])
   if (match[2] === undefined) return amount === 0 ? 0 : undefined
-  return match[2] === 'rem' ? roundTo(amount * REM_BASE_PX) : amount
+  return match[2] === 'rem' ? remToPx(amount) : amount
 }
 
 /** The Figma variable name of a token path: `spacing.4` is `spacing/4`. */

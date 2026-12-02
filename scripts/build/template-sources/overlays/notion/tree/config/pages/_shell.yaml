@@ -1,0 +1,146 @@
+# The persistent navigation, included at the top of every working page.
+#
+# Two sidebars, one per audience, each drawn only for its own roles: the
+# team's (admin and member), and a guest's, which lists only what a guest
+# reads. Each opens with the workspace's name, the search and the bell, and
+# ends with Account and Sign out. Then the page tree: Home, the wiki with its
+# nested pages, the teamspaces the reader belongs to, then one group per
+# table with one entry per way of looking at it. A table's saved views sit in
+# the Views switcher above its rows, so the sidebar stays one line per page.
+# The admin's own pages (the trash, the AI connections) are left out of a
+# member's sidebar.
+#
+# The `sidebar` renders the entries as one navigation landmark of real links
+# and marks the current page with `aria-current`. Below the `md` breakpoint (a
+# phone) it leaves the layout and a menu button opens the same entries, with
+# the header and the footer, in a drawer, so a page gets the whole width.
+type: container
+element: aside
+props:
+  className: flex w-[248px] flex-none flex-col gap-0.5 border-r border-border bg-muted px-2.5 py-3 max-md:contents
+children:
+  - type: sidebar
+    visibility: { roles: [admin, member] }
+    drawer:
+      below: md
+      label: Menu
+    # Sidebar clicks swap only the main region; revisited pages open from cache.
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-header.yaml
+    footer:
+      - $ref: ./_shell-footer.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Home, href: /, icon: house }
+          - { label: Inbox, href: /inbox, icon: inbox }
+          - { label: My tasks, href: /tasks/mine, icon: circle-check }
+          - { label: Assistant, href: /assistant, icon: sparkles }
+      # The page tree. A page with pages under it opens onto them.
+      - label: Wiki
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - label: Onboarding
+            href: /wiki/onboarding
+            icon: book-open
+            defaultExpanded: true
+            children:
+              - { label: Tools we use, href: /wiki/onboarding/tools }
+          - { label: Team rituals, href: /wiki/rituals, icon: repeat }
+          - { label: Decision log, href: /wiki/decisions, icon: scale }
+          - { label: Glossary, href: /wiki/glossary, icon: book-a }
+      # The teamspaces the reader belongs to, read from the teamspaces table:
+      # its row rule keeps each reader's own, so nobody is shown a teamspace
+      # she is not in.
+      - label: Teamspaces
+        landmark: Workspace
+        headingLevel: 2
+        source:
+          endpoint: /api/tables/teamspaces/records
+          rowsKey: records
+          labelKey: name
+          hrefTemplate: /teams/{slug}
+          icon: users-round
+      - label: Projects
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: All projects, href: /projects, icon: table }
+          - { label: Timeline, href: /projects/timeline, icon: gantt-chart }
+          - { label: Board, href: /projects/board, icon: kanban }
+          - { label: Gallery, href: /projects/gallery, icon: layout-grid }
+          - { label: Trash, href: /projects/trash, icon: trash-2, capability: administer-accounts }
+      - label: Tasks
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          # The count beside the table is the tasks still open.
+          - label: All tasks
+            href: /tasks
+            icon: table
+            badge:
+              endpoint: /api/tables/tasks/records?limit=1&view=tasks_open
+              valuePath: pagination.total
+          - { label: Board, href: /tasks/board, icon: kanban }
+          - { label: Calendar, href: /tasks/calendar, icon: calendar-days }
+          - { label: Chart, href: /tasks/chart, icon: chart-column }
+          - { label: Sprints, href: /sprints, icon: iteration-cw }
+      - label: Meeting notes
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: All notes, href: /meetings, icon: notebook-pen }
+          - { label: Calendar, href: /meetings/calendar, icon: calendar }
+          - { label: Feed, href: /meetings/feed, icon: rows-3 }
+          - { label: Map, href: /meetings/map, icon: map-pin }
+      - label: Team
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: People, href: /people, icon: users }
+          - { label: Connect your AI, href: /connect-ai, icon: plug }
+          - {
+              label: AI connections,
+              href: /ai-connections,
+              icon: cable,
+              capability: administer-accounts,
+            }
+  # A guest's sidebar: the wiki, the projects and the tasks she reads.
+  - type: sidebar
+    visibility: { roles: [viewer] }
+    drawer:
+      below: md
+      label: Menu
+    props:
+      className: flex min-h-0 flex-col gap-0.5 md:flex-1
+    header:
+      - $ref: ./_shell-header-guest.yaml
+    footer:
+      - $ref: ./_shell-footer.yaml
+    groups:
+      - landmark: Workspace
+        items:
+          - { label: Home, href: /, icon: house }
+      - label: Wiki
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - label: Onboarding
+            href: /wiki/onboarding
+            icon: book-open
+            defaultExpanded: true
+            children:
+              - { label: Tools we use, href: /wiki/onboarding/tools }
+          - { label: Team rituals, href: /wiki/rituals, icon: repeat }
+          - { label: Decision log, href: /wiki/decisions, icon: scale }
+          - { label: Glossary, href: /wiki/glossary, icon: book-a }
+      - label: Work
+        landmark: Workspace
+        headingLevel: 2
+        items:
+          - { label: Projects, href: /projects, icon: table }
+          - { label: Timeline, href: /projects/timeline, icon: gantt-chart }
+          - { label: Tasks, href: /tasks, icon: list-checks }

@@ -1,0 +1,62 @@
+# Work shared with one client before it is public. The page asks for a
+# password, the one in CLIENT_PREVIEW_PASSWORD, and shows nothing of itself
+# until it is typed: send it to the client with the link. It is left out of
+# the sitemap, the search and the feeds. A password guards the page, not a
+# table, so the page holds its own text and reads no table.
+name: preview
+path: /preview
+access:
+  require: all
+  password: $env.CLIENT_PREVIEW_PASSWORD
+meta:
+  title: Client preview · Kestrel & Finch
+  description: Work in progress, shared with one client before it is public.
+  favicon: ./favicon.svg
+  noindex: true
+components:
+  - type: container
+    props:
+      className: flex min-h-screen flex-col bg-background text-foreground
+    children:
+      - $ref: ./_site-header.yaml
+      - type: container
+        element: article
+        props:
+          className: mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-10 py-16 max-md:px-4 max-md:py-10
+        children:
+          - type: text
+            element: p
+            props:
+              className: text-sm font-medium uppercase tracking-wider text-muted-foreground
+            content: For Harbour Lines · not public yet
+          - type: text
+            element: h1
+            props:
+              className: text-4xl font-semibold tracking-tight text-foreground max-md:text-3xl
+            content: Client preview
+          - type: text
+            element: p
+            props:
+              className: text-lg text-pretty text-muted-foreground
+            content: The new booking flow after week two of the design sprint. Five people tried it on Thursday; four booked a crossing without help.
+          - type: image
+            props:
+              src: /hero.avif
+              alt: Three screens of the new booking flow, side by side
+              className: aspect-video w-full rounded-lg border border-border bg-muted object-cover
+          - type: text
+            element: h2
+            props:
+              className: mt-4 text-2xl font-semibold tracking-tight text-foreground
+            content: What changed since week one
+          - type: text
+            element: p
+            props:
+              className: text-base leading-7 text-foreground
+            content: The date comes first and the fare second, so nobody picks a fare that is gone by the time they choose the day. The passenger details moved after the payment summary.
+          - type: text
+            element: p
+            props:
+              className: text-base leading-7 text-foreground
+            content: Reply to Mina with what you would change before Friday's test.
+      - $ref: ./_site-footer.yaml

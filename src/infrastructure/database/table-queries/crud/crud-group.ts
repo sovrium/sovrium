@@ -28,6 +28,7 @@ import {
   parsePercentileResult,
   rankForPercentiles,
 } from '../query-helpers/percentile-selects'
+import { buildValueCountSelects, parseValueCountResult } from '../query-helpers/value-count-selects'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { validateColumnName } from '../statement/validation'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
@@ -35,6 +36,10 @@ import type {
   PercentileFields,
   PercentileFigures,
 } from '@/domain/models/app/tables/aggregate-percentile-service'
+import type {
+  ValueCountFields,
+  ValueCountFigures,
+} from '@/domain/models/app/tables/aggregate-value-count-service'
 import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-service'
 import type { DatabaseError, PortableTx } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -52,20 +57,32 @@ import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 /** A UTC bucket a date (day and up) or datetime (any) column can be grouped by. */
 export type GroupInterval = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
 
-/** One grouping level: a column, optionally bucketed by calendar interval. */
+/**
+ * A number column cut into ranges: each row's range index is
+ * `floor(round((v - origin) ÷ divisor, 9))`, clamped to `lastIndex` when set.
+ */
+export interface GroupBinSpec {
+  readonly origin: number
+  readonly divisor: number
+  readonly lastIndex?: number
+}
+
+/** One grouping level: a column, optionally bucketed by calendar interval or cut into ranges. */
 export interface GroupLevelSpec {
   readonly field: string
   readonly interval?: GroupInterval
+  readonly bin?: GroupBinSpec
 }
 
 /** The aggregate spec a caller asks for, in the list endpoint's shape. */
-type AggregationSpec = PercentileFields & {
-  readonly count?: boolean
-  readonly sum?: readonly string[]
-  readonly avg?: readonly string[]
-  readonly min?: readonly string[]
-  readonly max?: readonly string[]
-}
+type AggregationSpec = PercentileFields &
+  ValueCountFields & {
+    readonly count?: boolean
+    readonly sum?: readonly string[]
+    readonly avg?: readonly string[]
+    readonly min?: readonly string[]
+    readonly max?: readonly string[]
+  }
 
 /** One group as the database answered it. */
 export interface GroupedAggregationRow {
@@ -73,7 +90,9 @@ export interface GroupedAggregationRow {
   readonly values: readonly unknown[]
   readonly count: number
   /** Figures of the group, parsed as the whole-list aggregation parses them. */
-  readonly aggregations: ReturnType<typeof parseAggregationResult> & PercentileFigures
+  readonly aggregations: ReturnType<typeof parseAggregationResult> &
+    PercentileFigures &
+    ValueCountFigures
   /** Per averaged field, how many of the group's rows carried a value. */
   readonly valued: Readonly<Record<string, number>>
 }
@@ -109,6 +128,7 @@ const ROW_NUMBER = '__sovrium_rn'
 const GROUP_COUNT = '__sovrium_group_count'
 const groupAlias = (index: number): string => `__sovrium_g${String(index)}`
 const valuedAlias = (field: string): string => `__sovrium_valued_${field}`
+const binAlias = (index: number): string => `__sovrium_bin${String(index)}`
 
 const INTERVALS: ReadonlySet<GroupInterval> = new Set(['day', 'week', 'month', 'quarter', 'year'])
 
@@ -146,9 +166,42 @@ const sqliteBucket = (column: Readonly<SQL>, interval: GroupInterval): Readonly<
   return sql`printf('%s-%02d-01', strftime('%Y', ${column}), ((CAST(strftime('%m', ${column}) AS INTEGER) - 1) / 3) * 3 + 1)`
 }
 
-/** The expression a level groups on: the column itself, or its calendar bucket. */
-const levelExpression = (dialect: Dialect, level: GroupLevelSpec): Readonly<SQL> => {
+/**
+ * A row's range index under `bin`, on each engine. The quotient is rounded to
+ * nine decimals before the floor, so 0.3 ÷ 0.1 lands in range 3 on both; the
+ * origin and the divisor are bound. PostgreSQL rounds a `numeric` only.
+ */
+const binIndex = (dialect: Dialect, field: string, bin: GroupBinSpec): Readonly<SQL> => {
+  const column = sql.identifier(field)
+  const index =
+    dialect.kind === 'sqlite'
+      ? sql`floor(round((CAST(${column} AS REAL) - ${bin.origin}) / ${bin.divisor}, 9))`
+      : sql`floor(round((CAST(${column} AS numeric) - CAST(${bin.origin} AS numeric)) / CAST(${bin.divisor} AS numeric), 9))`
+  if (bin.lastIndex === undefined) return index
+  // PostgreSQL's `least` skips a NULL, which would clamp an empty value into the last range.
+  return dialect.kind === 'sqlite'
+    ? sql`min(${bin.lastIndex}, ${index})`
+    : sql`CASE WHEN ${column} IS NULL THEN NULL ELSE least(CAST(${bin.lastIndex} AS numeric), ${index}) END`
+}
+
+/**
+ * Each binned level's range index as a column of the grouped relation, so the
+ * statement groups on a name: a bound value spelled twice (in the SELECT and
+ * the GROUP BY) is two parameters PostgreSQL cannot tell are equal.
+ */
+const binColumns = (dialect: Dialect, config: GroupedAggregationConfig): Readonly<SQL> => {
+  const columns = config.levels.flatMap((level, index) => {
+    if (level.bin === undefined) return []
+    validateColumnName(level.field)
+    return [sql`${binIndex(dialect, level.field, level.bin)} AS ${sql.identifier(binAlias(index))}`]
+  })
+  return columns.length === 0 ? sql`` : sql`, ${sql.join(columns, sql`, `)}`
+}
+
+/** The expression a level groups on: the column itself, its calendar bucket, or its range. */
+const levelExpression = (dialect: Dialect, level: GroupLevelSpec, index: number): Readonly<SQL> => {
   validateColumnName(level.field)
+  if (level.bin !== undefined) return sql`${sql.identifier(binAlias(index))}`
   const column = sql`${sql.identifier(level.field)}`
   if (level.interval === undefined) return column
   return dialect.kind === 'sqlite'
@@ -170,7 +223,9 @@ const groupStatement = (
   config: GroupedAggregationConfig,
   depth: number
 ): Readonly<SQL> => {
-  const expressions = config.levels.slice(0, depth).map((level) => levelExpression(dialect, level))
+  const expressions = config.levels
+    .slice(0, depth)
+    .map((level, index) => levelExpression(dialect, level, index))
   const keys = sql.join(
     expressions.map(
       (expression, index) => sql`${expression} AS ${sql.identifier(groupAlias(index))}`
@@ -188,6 +243,7 @@ const groupStatement = (
         ].join(', ')
       ),
       ...buildPercentileSelects(config.aggregate, dialect.kind),
+      ...buildValueCountSelects(config.aggregate),
     ],
     sql`, `
   )
@@ -212,8 +268,9 @@ const groupSource = (
   whereClause: Readonly<SQL>,
   config: GroupedAggregationConfig
 ): Readonly<SQL> => {
+  const bins = binColumns(dialect, config)
   if (config.order.kind !== 'first-seen') {
-    return sql`(SELECT * FROM ${relation}${whereClause}) AS "__sovrium_grouped"`
+    return sql`(SELECT *${bins} FROM ${relation}${whereClause}) AS "__sovrium_grouped"`
   }
   const { sort, app, primaryKey, caseFoldedSortFields } = config.order
   const orderBy = buildOrderByClause(sort, app, config.tableName, {
@@ -222,7 +279,7 @@ const groupSource = (
     caseFolded: caseFoldedSortFields,
   })
   // sql-literal: identifier -- ROW_NUMBER is a module constant
-  return sql`(SELECT *, ROW_NUMBER() OVER (${orderBy}) AS "${sql.raw(ROW_NUMBER)}" FROM ${relation}${whereClause}) AS "__sovrium_grouped"`
+  return sql`(SELECT *${bins}, ROW_NUMBER() OVER (${orderBy}) AS "${sql.raw(ROW_NUMBER)}" FROM ${relation}${whereClause}) AS "__sovrium_grouped"`
 }
 
 /** One database row of a depth, read back into a {@link GroupedAggregationRow}. */
@@ -236,6 +293,7 @@ const toGroupRow = (
   aggregations: {
     ...parseAggregationResult(row, aggregate),
     ...parsePercentileResult(row, aggregate),
+    ...parseValueCountResult(row, aggregate),
   },
   valued: Object.fromEntries(
     (aggregate.avg ?? []).map((field) => [field, Number(row[valuedAlias(field)])])

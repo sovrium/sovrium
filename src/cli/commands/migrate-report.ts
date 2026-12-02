@@ -280,7 +280,8 @@ export const dryRunBlocks = (
  *
  * These are the three facts nobody could obtain during the v0.23.0 outage
  * without opening a database tunnel by hand: which engine, which folder, and
- * where the migration set actually stands.
+ * where the migration set actually stands — plus what the config would change
+ * in its own tables, since "current" has to mean both machines are.
  */
 export const checkBlocks = (
   state: MigrationFolderState,
@@ -320,6 +321,19 @@ export const checkBlocks = (
           },
         ]
 
+  // What the config would change in its own tables, with the rows `--dry-run`
+  // prints for them. A database whose engine migrations are current but whose
+  // config tables are behind the config is NOT at the current schema, so these
+  // count toward the verdict's wording below as pending engine migrations do.
+  const planned = configTableChanges.filter((change) => change.kind !== 'unchanged')
+  const plannedChanges: CliBlock =
+    planned.length === 0
+      ? []
+      : [
+          { text: `Pending config table changes: ${planned.length}` },
+          ...planned.flatMap(changeLine),
+        ]
+
   // Layer B counts toward the verdict. The two-machine `sovrium migrate` design names "a type coercion over
   // populated rows" as the dynamic migrator's failure class, so printing
   // "Safe to migrate." over one would be the under-reporting that decision
@@ -332,11 +346,11 @@ export const checkBlocks = (
 
   const verdict: CliBlock = blocked
     ? []
-    : pending.length === 0
+    : pending.length === 0 && planned.length === 0
       ? [{ glyph: 'ok', text: 'No pending migrations. This database is at the current schema.' }]
       : [{ glyph: 'ok', text: 'Safe to migrate.' }]
 
-  return [counts, listing, configTables, verdict]
+  return [counts, listing, configTables, plannedChanges, verdict]
 }
 
 /**

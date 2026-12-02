@@ -6,6 +6,7 @@
  */
 
 import { useId, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { OverlayCloseGlyph } from '@/presentation/design/overlay-close-glyph'
 import {
@@ -132,7 +133,7 @@ function DrawerPanel({
       >
         <button
           type="button"
-          data-slot="button"
+          {...buttonSlotAttributes('icon-sm')}
           data-sidebar-drawer-close=""
           {...invoker(id, 'close')}
           aria-label={closeLabel}

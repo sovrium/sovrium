@@ -1,0 +1,55 @@
+# When a product falls under its reorder level, the AI drafts the email to
+# its supplier into the product's "Reorder draft", to read and send by hand.
+# Only a change of the stock figures starts it, and it stays idle until
+# AI_PROVIDER is set.
+name: draft-reorder
+label: Below reorder level — draft the reorder email with AI
+description: Draft a reorder email to the supplier when a product falls under its reorder level, once an AI provider is set.
+enabled: true
+trigger:
+  type: record
+  table: products
+  events: [update]
+  watchFields: [reorder_level]
+actions:
+  - name: onlyWithAProvider
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: $env.AI_PROVIDER
+            operator: isNotEmpty
+      onFalse: stop
+  - name: product
+    type: record
+    operator: read
+    props: { table: products, id: '{{trigger.data.record.id}}' }
+  - name: onlyBelowLevel
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - field: '{{steps.product.record.stock_state}}'
+            operator: equals
+            value: Reorder
+      onFalse: stop
+  - name: draft
+    type: ai
+    operator: generate
+    props:
+      systemPrompt: You write short, plain order emails for Copperleaf Tea Co., a loose-leaf tea wholesaler.
+      prompt: |
+        Write a three-sentence email to our supplier asking to reorder
+        {{steps.product.record.name}}. We hold {{steps.product.record.on_hand}} units and
+        reorder at {{steps.product.record.reorder_level}}.
+      maxTokens: 300
+  - name: saveDraft
+    type: record
+    operator: update
+    props:
+      table: products
+      id: '{{trigger.data.record.id}}'
+      data:
+        reorder_draft: '{{draft.text}}'

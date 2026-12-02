@@ -2,11 +2,11 @@
 
 > Ask the people a record names to sign its PDF from a link of their own, verify them by email code, and keep the evidence file until its retention ends.
 
-You keep contracts in a table, each with a PDF, and you want the person a contract names to sign it from her inbox, without an account, and to keep a record of how she signed that you can check years later. What a signing flow produces is a simple electronic signature with an evidence file. For an advanced or qualified signature, use a signature provider through a connection.
+A signing flow mails the person a record names a link to sign its PDF, without an account, and keeps an evidence file you can check years later. It produces a simple electronic signature.
 
-## The whole app
+## 1. Declare the flow
 
-This config is complete: a table holding the contract and the fields the flow writes back, the page signers land on, the flow itself, and an automation that sends a request whenever a contract is created.
+This config is complete: the table, the page signers land on, the flow, and an automation that sends a request when a contract is created.
 
 ```yaml
 name: contracts-app
@@ -65,11 +65,15 @@ automations:
         props: { flow: employment_contract }
 ```
 
-Check it with `sovrium validate app.yaml`. Every name the flow uses is checked: the table, the document field, each signer's `signature` field, the `output` fields and the page, which must carry a `:token` segment in its path.
+Run `sovrium validate app.yaml`. It checks every name the flow uses, and that the page path carries a `:token` segment.
 
-## Set the environment
+:::details When you need an advanced or qualified signature
 
-Signing links are mailed, so the server needs a mail transport and its public address. A flow that verifies by code also needs the secret the codes come from:
+A signing flow produces a simple electronic signature. For an advanced or qualified one, use a signature provider through a connection.
+
+:::
+
+## 2. Set the environment
 
 ```bash
 BASE_URL=https://contracts.example.com
@@ -79,23 +83,28 @@ SMTP_PASS=<the mailbox password>
 SIGNATURE_OTP_SECRET=<openssl rand -hex 32>
 ```
 
-Without `SIGNATURE_OTP_SECRET`, a config with `verify` refuses to start and names the flow. The seal and the timestamp authority are optional and come later; see the last step.
+Links go out by email, so the server needs a mail transport and its public address. Without `SIGNATURE_OTP_SECRET`, a config with `verify` refuses to start and names the flow.
 
-## Send a request
+## 3. Send a request
 
-Create a contract with a PDF in `draft_pdf` and an address in `employee_email`. The automation runs, the engine copies the PDF and records its fingerprint, and the employee receives a link. From then on the request owns the document: a write to `draft_pdf` is refused while the request is open, and `signed_pdf`, `proof_pdf`, `signing_status` and `employee_signature` are written by the engine only, whoever asks.
+Create a contract with a PDF in `draft_pdf` and an address in `employee_email`. The automation runs and the employee receives a link.
 
-A `signature/send` step fails, with a code a later step can read, when the record holds no document, when the PDF is one the engine refuses (encrypted, already signed, too large, carrying scripts), or when a signer has no address. [Signing Flows](/en/docs/signing-flows) lists every code.
+:::details When a request is open, or `signature/send` fails
+
+- **While the request is open, a write to `draft_pdf` is refused.** `signed_pdf`, `proof_pdf`, `signing_status` and the `signature` field are written by the engine only.
+- **The step fails with a code** when the record has no document, the PDF is refused (encrypted, already signed, too large, carrying scripts), or a signer has no address. [Signing Flows](/en/docs/signing-flows) lists every code.
+
+:::
 
 ## What the signer sees
 
-The link opens `contract_signing` without an account. The server swaps the link for a short signing session, so the token leaves the address bar, and the page reads the request through `$signing`: here the contract's title, which `surface.fields` lets it read, and the signer's name. The `signature-pad` shows the statement frozen for her, a link to the document she is signing, then asks for the code mailed to her before she draws or types her signature. She can also decline, with a reason.
+The link opens `contract_signing` without an account. The page shows the frozen statement and a link to the document, asks for the code mailed to her, then lets her draw or type her signature. She can also decline, with a reason.
 
-A link that is unknown, expired, already used or withdrawn shows one neutral page that names nothing of the request.
+An unknown, expired, used or withdrawn link shows one neutral page that names nothing of the request.
 
-## Follow the request
+## 4. Follow the request
 
-A `signature` trigger runs an automation on each event of a request: `sent`, `signed`, `declined`, `cancelled`, `completed`, `sealed` or `expired`. To tell the team when a contract is fully signed:
+A `signature` trigger runs on each event: `sent`, `signed`, `declined`, `cancelled`, `completed`, `sealed` or `expired`. To tell the team when a contract is fully signed:
 
 ```yaml
 automations:
@@ -112,20 +121,28 @@ automations:
           data: { requestId: '{{trigger.signature.requestId}}' }
 ```
 
-A `signature/cancel` step withdraws the open request of a record, with an optional reason recorded in the evidence; the signer never sees that reason.
+A `signature/cancel` step withdraws a record's open request. Its optional reason goes in the evidence; the signer never sees it.
 
-## Seal and timestamp the result
+## 5. Seal and timestamp the result
 
-When the request completes, the engine writes the signed PDF, with each signer's mark at its `placement`, and the proof file. To show that both left your server unchanged, set the organisation's seal; to anchor the evidence in time outside your server, set a timestamp authority. Both are environment variables, described in [Signing Keys](/en/docs/signing-keys).
+On completion, the engine writes the signed PDF, each mark at its `placement`, and the proof file. To prove both left your server unchanged, set the organisation's seal. To anchor the evidence in time, set a timestamp authority. Both are environment variables, described in [Signing Keys](/en/docs/signing-keys).
 
 ## Keep, erase and verify
 
-The evidence of each request is kept for `evidence.keep` after the request ends, six years here, and deleted within the hour after that, whatever happens to the record or the accounts in the meantime. A signer who asks to be erased before then is erased by an administrator: her contact details and the values that tie her to the log go, the log still verifies. The signed document and the proof file keep the name she signed with until `keep` ends.
-
-An administrator downloads a request's export from `GET /api/signatures/requests/<request id>/export`, and anyone holding it checks it offline:
+The evidence is kept for `evidence.keep` after the request ends (six years here), then deleted within the hour. An administrator downloads a request's export from `GET /api/signatures/requests/<request id>/export`, and anyone holding it checks it offline:
 
 ```bash
 sovrium signature verify contract-export.json
 ```
 
 See [Verifying a Signing Export](/en/docs/signature-verify) for what each check proves.
+
+:::details Erasing a signer before `keep` ends
+
+- Her contact details and the values that tie her to the log go. The log still verifies.
+- The signed document and the proof file keep the name she signed with until `keep` ends.
+- An administrator erases the signer of any request, including one whose record is deleted.
+- An operator who is not an administrator erases only on a request whose page she may open. Any other request answers as not found, and nothing is erased.
+- The evidence (`…/evidence`) and the export answer a console reader only when the request's page opens for her.
+
+:::

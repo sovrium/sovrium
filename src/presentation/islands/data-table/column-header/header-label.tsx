@@ -6,7 +6,11 @@
  */
 
 import { flexRender } from '@tanstack/react-table'
-import { computeTableSortButtonClasses } from '@/presentation/design/table-default-classes'
+import {
+  computeTableCheckboxHeaderRowClasses,
+  computeTableSortButtonClasses,
+  computeTableSortRowClasses,
+} from '@/presentation/design/table-default-classes'
 import { headerLabelAlignClass } from '../column-align'
 import { useGridString } from '../island/grid-strings'
 import { SortGlyph } from './sort-glyph'
@@ -51,12 +55,14 @@ export function HeaderLabel({
   const label = header.isPlaceholder
     ? undefined
     : flexRender(header.column.columnDef.header, header.getContext())
-  const rowClass = `flex items-center gap-1 ${headerLabelAlignClass(header.column.columnDef.meta?.align)}`
+  const { meta } = header.column.columnDef
+  const rowClass = `flex items-center gap-1 ${headerLabelAlignClass(meta?.align)}`
   if (!sortable) {
-    return <div className={rowClass}>{label}</div>
+    const reach = meta?.selection === true ? ` ${computeTableCheckboxHeaderRowClasses()}` : ''
+    return <div className={`${rowClass}${reach}`}>{label}</div>
   }
   return (
-    <div className={rowClass}>
+    <div className={`${rowClass} ${computeTableSortRowClasses()}`}>
       <button
         type="button"
         data-sort-control="true"

@@ -22,6 +22,7 @@ import {
   transformCommentRow,
   type CommentQueryRow,
 } from './comment-row-transform'
+import { paginate } from './pagination-bounds'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
@@ -261,8 +262,7 @@ function executeListCommentsQuery(
 
   // Apply pagination
   if (options?.limit !== undefined) {
-    const paginatedQuery = sortedQuery.limit(options.limit)
-    return options.offset !== undefined ? paginatedQuery.offset(options.offset) : paginatedQuery
+    return paginate(sortedQuery.$dynamic(), options.limit, options.offset)
   }
 
   return sortedQuery

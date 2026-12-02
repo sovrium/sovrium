@@ -65,6 +65,41 @@ const answerOf = (body: Readonly<Record<string, unknown>>, name: string) =>
     }
   })
 
+/**
+ * The body with the answer to the form's flow-bound signature field taken out:
+ * what a draft's preview checks, since a preview signs nothing, records no
+ * evidence and leaves its signing request where it was.
+ */
+export const withoutFlowSignature = (
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>
+): Record<string, unknown> => {
+  const bound = flowBoundSignatureOf(form)
+  if (bound === undefined) return { ...body }
+  const parts = new Set([bound.name, `${bound.name}.typedName`, `${bound.name}.consent`])
+  return Object.fromEntries(Object.entries(body).filter(([key]) => !parts.has(key)))
+}
+
+/**
+ * The form a draft's preview is checked against: its flow-bound signature
+ * field asks for no answer, neither `required` nor `requiredWhen`, since the
+ * preview took that answer out (`withoutFlowSignature`). Every other field is
+ * checked as the real form checks it, so a preview refuses nothing the real
+ * form accepts.
+ */
+export const withoutFlowSignatureRequirement = (form: Readonly<Form>): Readonly<Form> => {
+  const bound = flowBoundSignatureOf(form)
+  if (bound === undefined) return form
+  return {
+    ...form,
+    fields: form.fields.map((field) => {
+      if (field.kind !== 'signature' || field.name !== bound.name) return field
+      const { required: _required, requiredWhen: _requiredWhen, ...rest } = field
+      return rest
+    }),
+  } as Form
+}
+
 /** A refused signature, as the contract answers it. */
 const refusedResponse = (c: Context, failure: unknown): Response => {
   if (failure instanceof NotFoundError) return formNotFound(c)

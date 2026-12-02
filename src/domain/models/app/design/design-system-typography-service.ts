@@ -12,6 +12,7 @@
  * but with no DTCG member to carry them). Pure projections of `design.typeScale`.
  */
 
+import { SOVRIUM_EXTENSION_KEY } from '@/domain/models/api/admin/design-system'
 import { INHERITED_FONT_TOKENS } from '@/domain/models/app/design/inherited-tokens'
 import { parseDimensionValue } from '@/domain/models/app/design/token-value-dtcg-service'
 import { TYPE_SCALE_STEPS } from '@/domain/models/app/design/type-scale'
@@ -136,6 +137,29 @@ export const collectUnmappableFontFields = (
 const trackingOf = (raw: string | undefined) =>
   raw === undefined ? undefined : parseDimensionValue(raw)
 
+type NarrowStep = NonNullable<NonNullable<TypeScaleSteps[keyof TypeScaleSteps]>['below']>['sm']
+
+/**
+ * A step's `below.sm` as the token's Sovrium extension: the narrow size and
+ * leading in the composite's own members, so a reader finds them spelled the
+ * way the wide ones are. `undefined` for a step with no narrow size (or, past
+ * decode unreachably, one whose size DTCG cannot carry).
+ */
+export const narrowExtensionOf = (narrow: NarrowStep | undefined) => {
+  const size = narrow === undefined ? undefined : parseDimensionValue(narrow.size)
+  if (narrow === undefined || size === undefined) return undefined
+  return {
+    [SOVRIUM_EXTENSION_KEY]: {
+      below: {
+        sm: {
+          fontSize: size,
+          ...(narrow.lineHeight === undefined ? {} : { lineHeight: narrow.lineHeight }),
+        },
+      },
+    },
+  } as const
+}
+
 export const projectTypography = (
   typeScale: TypeScaleSteps | undefined,
   fonts: TypeScale['families']
@@ -156,6 +180,7 @@ export const projectTypography = (
 
         const face = declared.font === undefined ? undefined : fonts?.[declared.font]
         const tracking = trackingOf(declared.letterSpacing)
+        const narrow = narrowExtensionOf(declared.below?.sm)
 
         return [
           [
@@ -169,6 +194,7 @@ export const projectTypography = (
                 ...(tracking === undefined ? {} : { letterSpacing: tracking }),
                 ...(declared.lineHeight === undefined ? {} : { lineHeight: declared.lineHeight }),
               },
+              ...(narrow === undefined ? {} : { $extensions: narrow }),
             },
           ] as const,
         ]

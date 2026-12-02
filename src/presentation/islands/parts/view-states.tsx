@@ -173,6 +173,7 @@ export function ViewError({
       <RateLimitedNotice
         onRetry={onRetry}
         strings={strings}
+        error={error}
       />
     )
   const message = wordOf(strings, `${of}.loadFailed`, words).replace('{error}', () =>

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "automation_approval_requests_record_lock_idx" ON "system"."automation_approval_requests" ("record_table","record_id") WHERE status = 'pending' AND record_lock = true;

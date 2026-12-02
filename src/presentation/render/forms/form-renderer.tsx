@@ -21,7 +21,7 @@
  */
 
 import { renderToString } from 'react-dom/server'
-import { markdownToText } from '@/domain/kernel/markdown/markdown-to-text'
+import { answeredNatively } from '@/domain/models/app/forms/submission-ledger-service'
 import { findDeclaredDirection } from '@/domain/models/app/languages/language-detection'
 import * as literalTokens from '@/domain/models/app/pages/literal-token-service'
 import { getVersionedCssPath } from '@/infrastructure/css/versioned-css-path'
@@ -29,26 +29,29 @@ import { resolveBadge } from '@/presentation/render/page/badge-placement'
 import { DevNotice } from '@/presentation/render/page/dev-notice'
 import { IslandImportMap } from '@/presentation/render/page/island-entry-script'
 import { SovriumBadge } from '@/presentation/render/page/sovrium-badge'
+import { FormAccountBar } from './form-account-bar'
 import { FormBody } from './form-body'
 import { resolveDocumentLang } from './form-document-lang'
-import {
-  resolveAllFields,
-  resolveFormDensityStep,
-  resolveText,
-  stepDescriptionsHtml,
-  stepItems,
-} from './form-field-resolver'
+import { resolveFormDensityStep } from './form-field-resolver'
 import { FormHead } from './form-head'
 import { withLinkAnswers } from './form-link-answers'
+import { NativeSuccessPage } from './form-native-success-page'
+import { applyHostedFormStyle } from './form-own-style'
 import { FormPageMain } from './form-page-main'
 import {
   resolveFormPrefill,
   type FormLinkState,
   type FormPrefillContext,
 } from './form-prefill-resolver'
-import { FormBodyStep } from './form-renderer-multi-step'
-import { type PrefillValue } from './form-resolved-field'
-import { resolveStepNavLabels } from './form-step-nav-labels'
+import { type PrefillValue, type ScalarPrefillValue } from './form-resolved-field'
+import {
+  editablePrefill,
+  serveFactsOf,
+  withFirstAnswer,
+  type FormServeFacts,
+} from './form-serve-facts'
+import { resolveFormPageHead } from './form-sharing-card'
+import { FormTrackers } from './form-trackers'
 import { prefillColumnsOf } from './record-prefill-resolver'
 import type { EmbeddedFormPrefillContext } from './form-body'
 import type { App } from '@/domain/models/app'
@@ -65,14 +68,25 @@ import type { FormOptionSets } from '@/domain/models/app/forms/form-option-sourc
  */
 function FormPageChrome({
   app,
+  form,
+  serve,
   lang,
 }: {
   readonly app: App
+  readonly form: Form
+  readonly serve: FormServeFacts | undefined
   readonly lang?: string
 }): React.JSX.Element {
   const badgePlacement = resolveBadge(app.badge)
   return (
     <>
+      <FormTrackers
+        app={app}
+        form={form}
+        lang={lang}
+        framed={serve?.framed === true}
+        carriesToken={serve?.carriesToken === true}
+      />
       {badgePlacement !== undefined && (
         <SovriumBadge
           lang={lang}
@@ -99,10 +113,52 @@ function FormIslandEntry({ file }: { readonly file: string | undefined }) {
   )
 }
 
+/** A post without JavaScript came back: the success its answers chose, in the form's place. */
+function AnsweredMain({
+  app,
+  form,
+  query,
+  activeLang,
+}: {
+  readonly app: App
+  readonly form: Form
+  readonly query: Readonly<Record<string, string>> | undefined
+  readonly activeLang: string | undefined
+}) {
+  return (
+    <main
+      className="form-page"
+      data-form-name={form.name}
+    >
+      <NativeSuccessPage {...{ app, form, context: { query, activeLang, titleAs: 'h1' } }} />
+    </main>
+  )
+}
+
+/** The page's `<main>`: the form, or the success a post without JavaScript came back to. */
+function FormPageContent(
+  props: Parameters<typeof FormPageMain>[0] & {
+    readonly query: Readonly<Record<string, string>> | undefined
+  }
+) {
+  const { app, form, query, activeLang } = props
+  return answeredNatively(form, query) ? (
+    <AnsweredMain {...{ app, form, query, activeLang }} />
+  ) : (
+    <FormPageMain {...props} />
+  )
+}
+
 /**
  * Standalone form page React component. Renders a complete HTML document
  * for SSR — the form posts to `/api/forms/{name}/submissions` via the
  * native `<form action>` attribute and a regular `submit` button.
+ *
+ * The document's direction follows its language, exactly as a page's does:
+ * without `dir` an Arabic form lays its labels and inputs out left to right.
+ * Standalone prefill (literal / $query / $user) renders as editable initial
+ * values, so it routes through the prefill context with `lockPrefill: false`;
+ * an empty map is treated as "no prefill".
  */
 function FormPage({
   app,
@@ -113,6 +169,9 @@ function FormPage({
   optionSets,
   link,
   islandEntryFile,
+  origin,
+  serve,
+  query,
 }: {
   readonly app: App
   readonly form: Form
@@ -122,45 +181,38 @@ function FormPage({
   readonly optionSets?: FormOptionSets
   readonly link?: FormLinkState
   readonly islandEntryFile?: string | undefined
+  readonly origin?: string | undefined // a sharing image is a full address on it
+  readonly serve?: FormServeFacts
+  readonly query?: Readonly<Record<string, string>> | undefined // `?submitted=`: a native post back
 }) {
   const { languages } = app
   const documentLang = resolveDocumentLang(languages, activeLang)
-  // The document's direction follows its language, exactly as a page's does:
-  // without `dir` an Arabic form lays its labels and inputs out left to right.
-  const direction = findDeclaredDirection(languages, documentLang)
-  // Standalone prefill (literal / $query / $user) renders as editable
-  // initial values, so it routes through the prefill context with
-  // `lockPrefill: false`. An empty map is treated as "no prefill".
-  const prefillContext =
-    prefill && Object.keys(prefill).length > 0 ? { prefill, lockPrefill: false } : undefined
+  const prefillContext = editablePrefill(prefill)
 
   return (
     <html
       lang={documentLang}
-      dir={direction}
+      dir={findDeclaredDirection(languages, documentLang)}
       data-density={resolveFormDensityStep(app, form)}
     >
       <FormHead
-        title={resolveText(form.title, languages, form.name, activeLang)}
-        // The description renders as inline markdown on the page; a search result
-        // or a link preview shows the meta verbatim, so it keeps the words only.
-        description={markdownToText(resolveText(form.description, languages, '', activeLang))}
+        {...resolveFormPageHead(form, { languages, activeLang, origin })}
         cssHref={getVersionedCssPath(app)}
-        design={app.design}
+        app={app}
+        {...(form.display?.favicon === undefined ? {} : { favicon: form.display.favicon })}
       />
       <body>
-        <FormPageMain
-          app={app}
-          form={form}
-          embed={embed}
-          activeLang={activeLang}
-          prefillContext={prefillContext}
-          optionSets={optionSets}
-          link={link}
+        <FormAccountBar
+          {...{ app, form, embed }}
+          lang={documentLang}
+          reader={serve}
+        />
+        <FormPageContent
+          {...{ app, form, embed, activeLang, prefillContext, optionSets, link, serve, query }}
         />
         {!embed && (
           <FormPageChrome
-            app={app}
+            {...{ app, form, serve }}
             lang={documentLang}
           />
         )}
@@ -203,12 +255,12 @@ export function resolveFormStartingValues(
   app: Readonly<App>,
   form: Readonly<Form>,
   prefillCtx: FormPrefillContext
-): Readonly<Record<string, PrefillValue>> {
-  const { prefill } = form as { readonly prefill?: Readonly<Record<string, PrefillValue>> }
+): Readonly<Record<string, ScalarPrefillValue>> {
+  const { prefill } = form as { readonly prefill?: Readonly<Record<string, ScalarPrefillValue>> }
   const fieldDefaults = Object.fromEntries(
     form.fields.flatMap((field) => {
       const f = field as {
-        readonly defaultValue?: PrefillValue
+        readonly defaultValue?: ScalarPrefillValue
         readonly name?: string
         readonly column?: string
       }
@@ -221,6 +273,17 @@ export function resolveFormStartingValues(
   const columns = prefillColumnsOf(app.tables, form.submitTo.table)
   return resolveFormPrefill({ ...fieldDefaults, ...(prefill ?? {}) }, { ...prefillCtx, columns })
 }
+
+/** The page's starting values: the form's own, a link's answers, an email's first answer. */
+const startingValuesOf = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  prefillCtx: FormPrefillContext | undefined
+) =>
+  withFirstAnswer(
+    withLinkAnswers(resolveStandalonePrefill(app, form, prefillCtx), prefillCtx?.link),
+    prefillCtx?.firstAnswer
+  )
 
 /**
  * Render a complete HTML document for the given form, prefixed with a
@@ -245,13 +308,18 @@ function renderFormDocument(opts: {
       form={form as Form}
       embed={embed}
       activeLang={activeLang}
-      prefill={withLinkAnswers(resolveStandalonePrefill(app, form, prefillCtx), prefillCtx?.link)}
+      prefill={startingValuesOf(app, form, prefillCtx)}
       {...(prefillCtx?.optionSets !== undefined ? { optionSets: prefillCtx.optionSets } : {})}
       {...(prefillCtx?.link === undefined ? {} : { link: prefillCtx.link })}
       islandEntryFile={prefillCtx?.islandEntryFile}
+      origin={prefillCtx?.origin}
+      serve={serveFactsOf(prefillCtx)}
+      query={prefillCtx?.query}
     />
   )
-  return literalTokens.releaseLiteralTokens(`<!DOCTYPE html>\n${html}`)
+  return literalTokens.releaseLiteralTokens(
+    `<!DOCTYPE html>\n${applyHostedFormStyle(html, app.design, form as Form)}`
+  )
 }
 
 export function renderFormPage(
@@ -270,76 +338,6 @@ export function renderEmbedFormPage(
   prefillCtx?: FormPrefillContext
 ): string {
   return renderFormDocument({ app, form, embed: true, activeLang, prefillCtx })
-}
-
-/**
- * Render a single step's HTML fragment for a multi-step form.
- *
- * Returns a `<div class="form-step">` block — title, description, fields from the draft, actions row.
- *
- * Consumed by:
- *   - `GET /api/forms/:name/steps/:stepId` — server-mediated navigation
- *     between steps (Previous button, deep-link back to a step).
- *   - The advance endpoint, which answers `{ nextStepId }`; the runtime
- *     then fetches that step's HTML here.
- *
- * `draftValues` is keyed by the field's submitter-facing identifier
- * (`column` for table-bound, `name` for standalone). Values flow into
- * the per-field `prefillValue` slot so each input gets a `value=...`
- * attribute on the SSR render.
- *
- * Returns the empty string when the form is not multi-step or the step
- * id is not registered.
- */
-export interface StepFragmentState {
-  /** The per-session draft, keyed by each field's submit identifier. */
-  readonly draftValues: Readonly<Record<string, unknown>>
-  /** The choices read from tables for this request, as the full page carries them. */
-  readonly optionSets?: FormOptionSets
-  /** The reader's language, as the page the step belongs to was served in. */
-  readonly activeLang?: string
-  /** The query string of the page the form was opened on: a `$query` prefill fills every step. */
-  readonly query?: Readonly<Record<string, string>>
-}
-
-export function renderFormStepFragment(
-  authoredApp: Readonly<App>,
-  authoredForm: Readonly<Form>,
-  stepId: string,
-  { draftValues, optionSets = {}, activeLang, query = {} }: StepFragmentState
-): string {
-  const app = literalTokens.protectLiteralTokensInApp(authoredApp as App)
-  const form = literalTokens.protectLiteralTokensDeep(authoredForm)
-  const steps = form.steps ?? []
-  const stepIndex = steps.findIndex((s) => s.id === stepId)
-  if (stepIndex < 0) return ''
-  const step = steps[stepIndex]!
-  // Evaluated against the draft, so a condition on an earlier step's answer
-  // is already applied to this step as served.
-  const resolvedFields = resolveAllFields(app as App, form as Form, activeLang, {
-    conditionValues: draftValues,
-    optionSets,
-  })
-  // The page's starting values, under every answer the visitor already gave (the draft).
-  const prefillMap: Readonly<Record<string, PrefillValue>> = {
-    ...resolveFormStartingValues(app as App, form as Form, { query, optionSets }),
-    ...(draftValues as Readonly<Record<string, PrefillValue>>),
-  }
-  return literalTokens.releaseLiteralTokens(
-    renderToString(
-      <FormBodyStep
-        step={step}
-        stepIndex={stepIndex}
-        isFirst={stepIndex === 0}
-        isLast={stepIndex === steps.length - 1}
-        stepFields={stepItems(resolvedFields, step.fields)}
-        prefillMap={prefillMap}
-        lockPrefill={false}
-        descriptionHtml={stepDescriptionsHtml([step], app.languages, activeLang)[step.id] ?? ''}
-        labels={resolveStepNavLabels(resolveDocumentLang(app.languages, activeLang), app.languages)}
-      />
-    )
-  )
 }
 
 /**
@@ -376,8 +374,8 @@ export function renderEmbeddedFormBody(
   // `embed={false}` so the embedded form gets standalone-like attributes (no
   // `data-embed`) and `mountRuntime` so the inline client runtime is emitted —
   // it intercepts the submit and honors `onSuccess.redirect` instead of the
-  // native 303-to-Referer (GAP-H3 / a forms spec). Exactly one embedded form
-  // runs per host page, so the runtime's single-form lookup never collides.
+  // native 303-to-Referer (GAP-H3 / a forms spec). A page loads ONE shared
+  // runtime, which binds every form config on it (a dialog's form included).
   //
   // `activeLang` (P9) localizes the embedded form's `$t:` strings to the host
   // page's locale; `opts.titleAs` (P8) optionally demotes the form-title

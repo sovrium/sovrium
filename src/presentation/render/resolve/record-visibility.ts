@@ -70,6 +70,9 @@ function readRecordCondition(
  * A node declaring no `visibility.record` is always visible — the
  * backward-compatible default every already-shipped row template relies on.
  * A string child (raw text in a template) declares nothing and is never gated.
+ * A gate on a presence flag (`_writeOnly.<field>`) reads the record's
+ * `_writeOnly` block in the shared matcher, and draws under no operator when
+ * the reader was given no flag for that field.
  */
 export function isVisibleForRecord(
   node: object | string,
@@ -206,10 +209,10 @@ function isVisibleForElement(node: object | string, element: unknown): boolean {
  * calls for is not in the document at all, and the page keeps offering the
  * branch the record has left (a Disable beside a link already disabled). The
  * parent is the smallest node that holds both branches, so it is the region a
- * write has to redraw: every `onSuccess.refetch` on the page names it too, and
- * the browser re-reads it from a fresh render
- * (`islands/runtime/refetch-server-rendered-region.ts`), where the server
- * decides the gates again rather than the browser re-deciding them.
+ * write has to redraw: it carries an `id`, so a write naming no table draws it
+ * again from a fresh render (`islands/runtime/apply-write-answer-drawn.ts`),
+ * where the server decides the gates again rather than the browser
+ * re-deciding them.
  *
  * The region keeps the author's `id`, or takes one derived from its position in
  * the AUTHORED tree, which names the same node in every render whatever the
@@ -220,7 +223,7 @@ export const RECORD_GATED_REGION_ATTRIBUTE = 'data-record-region'
 /**
  * Stamp {@link RECORD_GATED_REGION_ATTRIBUTE} (and an `id` when the author gave
  * none) on every node of a page bound to one record that has a child gated on
- * that record, and add those ids to every `onSuccess.refetch` on the page. Run
+ * that record. Run
  * on the tree as authored, before the gates drop anything. Stops at a node
  * holding its own `dataSource`, whose rows its gates read instead, and at an
  * unexpanded reference. A page with no gated child is returned as it was.
@@ -229,8 +232,7 @@ export function markRecordGatedRegions(
   entries: readonly ComponentListEntry[]
 ): readonly ComponentListEntry[] {
   const stamped = stampRegions(entries, 'record-region')
-  const ids = regionIdsOf(stamped)
-  return ids.length === 0 ? entries : (withRegionRefetch(stamped, ids) as typeof entries)
+  return regionIdsOf(stamped).length === 0 ? entries : stamped
 }
 
 function stampRegions(
@@ -268,25 +270,3 @@ const regionIdsOf = (value: unknown): readonly string[] => {
       : []
   return [...own, ...regionIdsOf(children)]
 }
-
-/** Every `onSuccess.refetch` below `value`, with the region ids added. */
-const withRegionRefetch = (value: unknown, ids: readonly string[]): unknown => {
-  if (Array.isArray(value)) return value.map((item) => withRegionRefetch(item, ids))
-  if (typeof value !== 'object' || value === null) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => {
-      const refetch = key === 'onSuccess' ? keyOfRefetch(child) : undefined
-      return [
-        key,
-        refetch === undefined
-          ? withRegionRefetch(child, ids)
-          : { ...(child as object), refetch: [...new Set([...[refetch].flat(), ...ids])] },
-      ]
-    })
-  )
-}
-
-const keyOfRefetch = (onSuccess: unknown): string | readonly string[] | undefined =>
-  typeof onSuccess === 'object' && onSuccess !== null
-    ? ((onSuccess as { readonly refetch?: string | readonly string[] }).refetch ?? undefined)
-    : undefined

@@ -69,7 +69,7 @@ export function AmountField(props: TypedFieldProps): ReactElement {
   return (
     <label
       data-field={field.name}
-      className="text-md flex flex-col gap-1"
+      className="flex flex-col gap-1 text-sm"
     >
       <span className="text-muted-foreground">
         {label}

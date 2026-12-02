@@ -8,7 +8,6 @@
 import { buildPageViewTracker } from '@/domain/models/app/analytics/page-view-tracker-service'
 import { analyticsConsentHold } from '@/domain/models/app/consent/consent-version-service'
 import { generateClickDelegateScript } from '@/presentation/render/scripts/click-delegate-script'
-import type { PrivacySignalSettings } from '@/domain/models/app/analytics/privacy-signals-service'
 import type { Consent } from '@/domain/models/app/consent'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -20,9 +19,7 @@ export type PageConsent = {
 }
 
 /** What the beacon reads from the app's `analytics` settings. */
-export type AnalyticsBeaconSettings = PrivacySignalSettings & {
-  /** `analytics.sessionTimeout`, default 30 */
-  readonly sessionTimeoutMinutes: number
+export type AnalyticsBeaconSettings = {
   /** The app's `consent` block, when it declares one. */
   readonly consent?: PageConsent
 }
@@ -37,8 +34,8 @@ export type AnalyticsBeaconSettings = PrivacySignalSettings & {
  * Deliberately hand-minified rather than built: it must run BEFORE anything else
  * on the page, so it ships as an inline script with no fetch of its own.
  *
- * It reads the operator's Do Not Track and Global Privacy Control settings, and
- * sends nothing from a browser reporting a signal they honour. When the app
+ * It sends nothing from a browser reporting Do Not Track or Global Privacy
+ * Control, on every app. When the app
  * declares an `analytics` purpose it also holds until that purpose is accepted.
  *
  * @param appName - `page.name`, reported as the analytics app identifier
@@ -52,9 +49,7 @@ export function buildAnalyticsBeaconScript(
   return buildPageViewTracker({
     endpoint: '/api/analytics/collect',
     appName,
-    privacySignals: settings,
     ...(consentHold === undefined ? {} : { consentHold }),
-    extraDeclarations: `,sessionTimeout=${settings.sessionTimeoutMinutes}`,
     epilogue: generateClickDelegateScript(),
   })
 }

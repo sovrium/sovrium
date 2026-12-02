@@ -23,8 +23,13 @@
 import { Effect } from 'effect'
 import {
   AuditLogRepository,
+  AuditLogWriteError,
   type AuditListFilter,
 } from '@/application/ports/repositories/admin/audit-log-repository'
+import {
+  InProcessCaller,
+  type InProcessCalledBy,
+} from '@/application/ports/services/app-self-dispatch'
 import { resolveResourceType } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { logWarning } from '@/infrastructure/logging/logger'
 import type {
@@ -62,6 +67,36 @@ export interface EmitAuditInput {
 }
 
 /**
+ * The entry `input` describes, under its catalog resource type. Written while
+ * the app answers a request an automation made to its own origin (`calledBy`),
+ * it says so: `transport: 'automation'` and `metadata.calledBy`. The actor
+ * stays the person whose credential the request carried.
+ */
+const auditEntryOf = (
+  input: EmitAuditInput,
+  resourceType: string,
+  calledBy: InProcessCalledBy | undefined
+): Readonly<AuditLogEntry> => {
+  const metadata = calledBy === undefined ? input.metadata : { ...input.metadata, calledBy }
+  return {
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    action: input.action,
+    actor: input.actor,
+    resource: input.resourceName
+      ? { type: resourceType, id: input.resourceId, name: input.resourceName }
+      : { type: resourceType, id: input.resourceId },
+    severity: input.severity,
+    result: input.result,
+    // First-class transport — every entry carries a closed-enum canal value.
+    // Defaults to `api` (every admin emit today happens over the REST API);
+    // config-mutation handlers override it with the real transport.
+    transport: calledBy === undefined ? (input.transport ?? 'api') : 'automation',
+    ...(metadata ? { metadata } : {}),
+  }
+}
+
+/**
  * Emit one audit-log entry.
  *
  * Persists through the `AuditLogRepository` port, whose write is total: a
@@ -82,26 +117,29 @@ export const emitAuditEvent = (
       )
       return
     }
-
-    const entry: Readonly<AuditLogEntry> = {
-      id: crypto.randomUUID(),
-      timestamp: new Date().toISOString(),
-      action: input.action,
-      actor: input.actor,
-      resource: input.resourceName
-        ? { type: resourceType, id: input.resourceId, name: input.resourceName }
-        : { type: resourceType, id: input.resourceId },
-      severity: input.severity,
-      result: input.result,
-      // First-class transport — every entry carries a closed-enum canal value.
-      // Defaults to `api` (every admin emit today happens over the REST API);
-      // config-mutation handlers override it with the real transport.
-      transport: input.transport ?? 'api',
-      ...(input.metadata ? { metadata: input.metadata } : {}),
-    }
-
-    yield* (yield* AuditLogRepository).append(entry)
+    const calledBy = yield* InProcessCaller
+    yield* (yield* AuditLogRepository).append(auditEntryOf(input, resourceType, calledBy))
   }).pipe(Effect.withSpan('admin.audit-log.emit', { attributes: { action: input.action } }))
+
+/**
+ * Emit one audit-log entry BEFORE an action that must not go ahead unrecorded,
+ * failing when the entry is not stored: an action missing from the catalog,
+ * or a store that did not take the row. The caller withholds the action on
+ * failure, where {@link emitAuditEvent} would have absorbed it.
+ */
+export const emitAuditEventOrFail = (
+  input: EmitAuditInput
+): Effect.Effect<void, AuditLogWriteError, AuditLogRepository> =>
+  Effect.gen(function* () {
+    const resourceType = resolveResourceType(input.action)
+    if (!resourceType) {
+      return yield* new AuditLogWriteError({
+        cause: `action "${input.action}" is not in the audit catalog`,
+      })
+    }
+    const calledBy = yield* InProcessCaller
+    yield* (yield* AuditLogRepository).appendOrFail(auditEntryOf(input, resourceType, calledBy))
+  }).pipe(Effect.withSpan('admin.audit-log.emit-or-fail', { attributes: { action: input.action } }))
 
 /** List entries matching the optional filter, newest first. */
 export const listAuditEvents = (

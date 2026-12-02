@@ -53,17 +53,21 @@ export function OptionBadge({
   )
 }
 
-/** A person as the grid draws one: an avatar of their initials beside the name. */
+/**
+ * A person as the grid draws one: an avatar of their initials beside the name.
+ * The initials are drawn by CSS from `data-initials`, not as text, so a control
+ * named by its content (the sheet's people picker) shows exactly the names its
+ * accessible name holds, never "AO Ama Owusu" against "Ama Owusu".
+ */
 export function UserChip({ name }: { readonly name: string }): ReactElement {
   return (
     <span className={computeUserPillClasses()}>
       <span
         aria-hidden="true"
         data-component-type="avatar"
-        className={computeUserAvatarClasses()}
-      >
-        {deriveInitials(name) || '?'}
-      </span>
+        data-initials={deriveInitials(name) || '?'}
+        className={`${computeUserAvatarClasses()} before:content-[attr(data-initials)]`}
+      />
       <span className={computeUserNameClasses()}>{name}</span>
     </span>
   )

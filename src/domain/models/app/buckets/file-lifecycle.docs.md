@@ -2,70 +2,65 @@
 
 > When a file's bytes actually go away, the two size caps that bound storage, and reading current usage.
 
-A file stays until something removes it. Two things can: an explicit delete, or the permanent removal of the record that referenced it. Everything else, including a soft-deleted record, leaves the bytes in place.
+A file stays until you delete it, purge the record that holds it, or replace the attachment. Trashing a record keeps its files, so a restore brings them back.
 
-## Files follow their records
+| The record or its attachment is… | The file is…                          |
+| -------------------------------- | ------------------------------------- |
+| trashed, then restored           | kept                                  |
+| purged                           | removed once the purge commits        |
+| hard-deleted                     | **kept**, with nothing pointing at it |
+| replaced, or cleared to null     | the previous file is removed          |
+| still referenced by another one  | kept, even during a purge             |
 
-Attachments follow the soft-delete-by-default posture, so file presence tracks **record presence** rather than the delete request.
-
-| What happens to the record     | What happens to the file                          |
-| ------------------------------ | ------------------------------------------------- |
-| Soft-deleted, the default      | Kept; a restore brings the attachment back intact |
-| Restored                       | Nothing to do: the bytes never left               |
-| Purged                         | The row is dropped, then removed from storage     |
-| Hard-deleted                   | **Kept.** The row goes; the bytes are orphaned    |
-| Its attachment replaced        | The previous file is removed                      |
-| Its attachment cleared to null | The previous file is removed                      |
-| Its key referenced by another  | Kept, even during a purge                         |
-
-Two rows deserve attention.
-
-The last one saves you: before deleting bytes during a purge, Sovrium checks whether any **other** record still points at the same key (soft-deleted records included), so two records sharing one upload cannot orphan each other.
-
-The hard-delete row is the trap. It drops the row **without touching storage**. Purge is what you want when the file must go too, and it cleans both sides. Both are reserved for an admin-equivalent role (see Roles & RBAC); the ordinary `delete` grant only ever trashes.
-
-Purge is irreversible, with no intermediate state. The bytes go only once the row's removal has committed, so a purge the table's business rules refuse, or one that fails, leaves every file in place. A record already in the trash can be purged too, and takes its files with it. A plain delete is the reversible one; reach for purge only when you mean erasure.
+Purge when the file must go too. Purging and hard-deleting need an admin-equivalent role (see **Roles & RBAC**).
 
 ## Size caps
 
-Two operator limits bound uploads, and both are validated at boot: set either to a non-positive or non-numeric value and the server refuses to start rather than silently ignoring your cap.
+```bash
+STORAGE_MAX_FILE_SIZE=20971520 # one upload, 100 MB when unset; a bucket's maxFileSize overrides it
+STORAGE_MAX_TOTAL_SIZE=10737418240 # every stored byte, unlimited when unset
+```
 
-| Variable                 | Default   | Bounds                                                |
-| ------------------------ | --------- | ----------------------------------------------------- |
-| `STORAGE_MAX_FILE_SIZE`  | 100 MB    | One upload; a bucket's own `maxFileSize` overrides it |
-| `STORAGE_MAX_TOTAL_SIZE` | unlimited | Every stored byte in the application, summed          |
+An upload over the file cap answers `413`. One that would push the total past its cap answers `507`.
 
-An oversized upload answers `413`; one that would push the total past the quota answers `507`. With no total set there is no quota check at all.
+`STORAGE_MAX_TOTAL_SIZE` counts every stored file, whatever store it was saved to: files still kept in the database count after a move to S3. Run `sovrium storage transfer bytea` to move them. On S3 the total is the sizes Sovrium recorded, so an object another tool put in the bucket does not count.
 
-**Uploads are buffered, not streamed.** The request body is read into memory before the size check runs, so a 100 MB cap means a 100 MB allocation on an accepted request. Set the per-file cap to the smallest number your app can actually live with, and treat it as a **memory budget** instead of a policy preference.
+:::details Limits on uploads and request bodies
 
-**The same caps bound every request body.** A route that takes a file accepts a body as large as the largest upload the deployment allows (the highest bucket `maxFileSize`, or `STORAGE_MAX_FILE_SIZE`, whichever is larger), plus 1 MB for the multipart envelope, and never less than 25 MB, so a file over a small limit is still refused by its route with an answer naming that limit; with the defaults that is 101 MB. Every other API route, sign-in included, accepts at most `API_BODY_LIMIT_BYTES`, 1 MB by default. A larger body answers `413` before the route reads it, so a sign-in form or a public endpoint cannot be made to buffer more than a JSON call needs.
+- The server refuses to start when either cap is zero, negative or not a number.
+- An upload waits in a temporary file until it has arrived and passed every check. Set `UPLOAD_SPOOL_DIR` to keep these files on a disk with room for uploads in progress. On `tmpfs` they are held in memory.
+- Every cap counts the bytes received, so an upload past one is refused while still arriving, and nothing of it is kept.
+- With `s3` or `local` storage, memory stays bounded. `bytea` holds a file in memory once while writing it: store large files on `s3` or `local`.
+- An upload stops with `504`, storing nothing, when less than 1 KiB per second arrives over `API_TIMEOUT_MS`, or after `BUCKET_UPLOAD_TIMEOUT_MS` (ten minutes) in all. The idle guard does not cut it, and the same ceiling bounds storing it.
+- An upload answered `504` stores nothing. Only a cut that lands while the file is being recorded may keep it: read the path before uploading again.
+- A request the bucket refuses whatever its body (no upload right, an invalid or expired signed URL, a declared size over a cap or the quota) is refused as soon as its headers arrive.
+- A route that takes a file accepts a body up to the largest file cap plus 1 MB, and never less than 25 MB.
+- Every other API route accepts `API_BODY_LIMIT_BYTES`, 1 MB by default. A larger body answers `413`.
+
+:::
+
+:::details Limits on uploads in progress
+
+- The quota counts uploads still arriving. An upload that would pass `STORAGE_MAX_TOTAL_SIZE` with them answers `507` while it arrives. Try again once they finish.
+- `UPLOAD_SPOOL_MAX_BYTES` (512 MiB) caps what uploads in progress hold together. Past it a new upload answers `503` with `Retry-After`. A single upload is never refused by it.
+- One client address can have 8 uploads in progress. A ninth answers `429` with `Retry-After`.
+- `UPLOAD_SPOOL_DIR` must be a directory only the server's user can open, or the server refuses to start and names the path. Files left there by a crashed server can be deleted while no server uses the directory.
+
+:::
 
 ## Reading current usage
 
 ```bash
-curl https://app.example.com/api/admin/buckets/overview \
-  -H "Cookie: $ADMIN_SESSION"
+curl https://app.example.com/api/admin/buckets/overview -H "Cookie: $ADMIN_SESSION" # bytes, files, buckets
+curl https://app.example.com/api/admin/buckets -H "Cookie: $ADMIN_SESSION"          # each bucket and its rules
 ```
 
-The endpoint is open to the admin and operator roles, and reports what is stored **right now** rather than what is allowed. Compare the total against your own quota to know how much headroom is left.
-
-Both the byte total and the file count are read live from the storage backend instead of being tracked in a counter, so deleting files lowers them immediately. The bucket count is the built-in `system` bucket plus every bucket the configuration declares, and one whose provider does not resolve reports zero.
-
-`GET /api/admin/buckets` lists those buckets one per row, each with its own file count and bytes under `_admin.metadata`, and with the upload rules it declares: `public`, `maxFileSize` in bytes and `allowedMimeTypes` verbatim, wildcards such as `image/*` included. A rule a bucket leaves out reads `false`, `null` and `null` (`maxFileSize: null` means `STORAGE_MAX_FILE_SIZE` applies, `allowedMimeTypes: null` that every type is accepted), and the built-in `system` bucket always reads that way. A console states the rules beside an upload before a file is refused.
-
-### Upload history
-
-The series block answers **when** those bytes landed, which a total cannot. Each point reports the upload count and byte sum for one interval, read from the storage catalogue. Every upload path and every backend writes there, so the series summed across the window equals the total.
-
-The period defaults to 24 hours and also accepts seven and thirty days, returning hourly or daily points. Each point is labelled by the instant its interval **opens**, and the window is measured back from the moment you call rather than snapped to clock hours or midnight. The period never affects the totals.
-
-The catalogue holds only files that still exist, so deleting one lowers the interval it was uploaded into.
+Admins and operators read what is stored now, live from the backend. The overview's series block counts uploads per hour over 24 hours, or per day over seven or thirty. A rule a bucket leaves out reads `null`: the global cap, or every type.
 
 ## Automation temp files
 
-An automation writing scratch files puts them under a temp prefix. Those are reclaimed **opportunistically**: a temp write sweeps anything older than the threshold. Nothing is scheduled, so the value is an age rather than an interval. A process sweeps at most once per minute (or once per threshold, when the threshold is shorter), so a temp file lives at least the threshold and at most the threshold plus that minute, provided something writes a temp file again.
+An automation's scratch files are swept once older than `STORAGE_TEMP_CLEANUP_AFTER`, 24 hours by default, when the next one is written.
 
-`STORAGE_TEMP_CLEANUP_AFTER` defaults to 24 hours in milliseconds. Set it to `0` to disable app-level sweeping entirely. That is the right choice when the object store's own lifecycle rule already reclaims the prefix.
-
-Any other malformed value falls back to 24 hours rather than disabling the sweep, because silently unbounded growth is the worse failure of the two.
+```bash
+STORAGE_TEMP_CLEANUP_AFTER=0 # in milliseconds; 0 stops sweeping, a malformed value means 24 hours
+```

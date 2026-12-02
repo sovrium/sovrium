@@ -6,8 +6,8 @@
  */
 
 /**
- * What the automation and run routes answer, beside the single run detail
- * (`runDetailSchema`) and the trigger body (`triggerResponseSchema`).
+ * What the automation and run routes answer, beside the trigger body
+ * (`triggerResponseSchema`).
  *
  * A listed run is read from a stored row, so these schemas promise what the
  * column does and no more: one row an older engine wrote must not turn a whole
@@ -17,8 +17,9 @@
 
 import { Schema } from 'effect'
 import { describedUnknown } from '@/domain/kernel/config-parsing/described-ref'
+import { looseIsoDateTime, uuid } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
-import { stepResultSchema } from '../automations'
+import { runSchema, stepResultSchema } from '../automations'
 
 // ─── Automation list ─────────────────────────────────────────────────────────
 
@@ -68,6 +69,21 @@ const listedRunFields = {
     description:
       "Name of the trigger that started this run: the trigger's own `name`, else its type. A run recorded before triggers had names reads as its automation's first trigger.",
   }),
+  // Optional until the run read writes it: the published contract never
+  // promises a field the binary does not return.
+  origin: optionalField(
+    Schema.Struct({
+      kind: Schema.Literal('mail').annotate({
+        description: 'mail: the run was started from received mail, or by a run that was',
+      }),
+      rootRunId: Schema.String.annotate({
+        description: 'The run that received the mail; this run itself when it is the root',
+      }),
+    }).annotate({
+      description:
+        'Present when the run belongs to a chain a received email started: every write and outbound call of its agents waits for a person, and no destination may come from the message',
+    })
+  ),
   triggerData: optionalField(
     describedUnknown(
       'Trigger payload data, credentials and write-only values hidden; null when the reader may not read it'
@@ -90,6 +106,14 @@ const listedRunFields = {
   ),
   attempt: Schema.Int.annotate({ description: 'Retry attempt number (1 = first attempt)' }),
 }
+
+/** On the run a read model keeps for a repeated failure: its count. Absent on every other run. */
+const keptFailureOccurrences = optionalField(
+  Schema.Int.annotate({
+    description:
+      'On the run a read model keeps for a failure: how many times that read model failed that way within the same clock hour, this run included (1 until it fails that way again). Absent on every other run.',
+  })
+)
 
 /** The fields that close a run row: why it stopped, and what happened to its values. */
 const listedRunTailFields = {
@@ -115,6 +139,7 @@ const listedRunTailFields = {
       })
     )
   ),
+  occurrences: keptFailureOccurrences,
 }
 
 /** One run of `GET /api/automations/runs`. */
@@ -164,6 +189,48 @@ export const listRunsByNameResponseSchema = Schema.Array(
 /** @public */
 export type ListRunsByNameResponse = typeof listRunsByNameResponseSchema.Type
 
+// ─── Run Detail Schema ───────────────────────────────────────────────────────
+
+const runAttemptSchema = Schema.Struct({
+  attemptNumber: Schema.Int.annotate({ description: 'Attempt number, 1 for the first try' }),
+  timestamp: looseIsoDateTime({ description: 'When the attempt settled' }),
+  error: optionalField(
+    Schema.String.annotate({ description: 'Why the attempt failed, with secrets masked' })
+  ),
+}).annotate({ description: 'One attempt of a step retried under a retry policy' })
+
+export const runDetailSchema = Schema.Struct({
+  ...runSchema.fields,
+  attempts: Schema.Array(runAttemptSchema).annotate({
+    description:
+      'Attempt history of the last step that ran under a retry policy, oldest first. Empty when no step was retried.',
+  }),
+  steps: Schema.Array(stepResultSchema).annotate({ description: 'Step-by-step execution results' }),
+  approvalId: optionalField(
+    Schema.NullOr(
+      uuid({
+        description:
+          'Id of the approval request this run is waiting on, to post to its approve or reject endpoint. Null when the run has no approval step.',
+      })
+    )
+  ),
+  parentRunId: optionalField(
+    Schema.NullOr(Schema.String).annotate({
+      description:
+        'Id of the run whose automation call started this one. Null when no call did (a failure handler is not a caller), or when the reader may not read that run.',
+    })
+  ),
+  childRunIds: optionalField(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'Ids of the runs the automation calls of this run started, oldest first, limited to the runs the reader may read.',
+    })
+  ),
+  occurrences: keptFailureOccurrences,
+})
+
+export type RunDetail = typeof runDetailSchema.Type
+
 // ─── Run control ─────────────────────────────────────────────────────────────
 
 /** `POST /api/automations/runs/:id/cancel`. */
@@ -193,8 +260,9 @@ export const resolveApprovalResponseSchema = Schema.Struct({
   success: Schema.Literal(true).annotate({ description: 'The request was resolved' }),
   runId: Schema.String.annotate({ description: 'ID of the run the request paused' }),
   approvalId: Schema.String.annotate({ description: 'ID of the approval request' }),
-  status: Schema.Literals(['approved', 'rejected']).annotate({
-    description: 'approved: the run resumed; rejected: the run was terminated',
+  status: Schema.Literals(['approved', 'rejected', 'pending']).annotate({
+    description:
+      'The request after this answer. approved: the run resumed; rejected: the run was terminated; pending: the request requires several approvals and still waits for others. An approver repeating the answer she already gave is answered the current status, and her answer is counted once',
   }),
 })
 

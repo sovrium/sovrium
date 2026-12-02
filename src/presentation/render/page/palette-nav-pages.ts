@@ -10,7 +10,7 @@ import { primaryPagePath } from '@/domain/kernel/matching/localized-path'
 import { mountHref } from '@/domain/models/app/admin/mount-hrefs'
 import { findDeclaredLanguageCode } from '@/domain/models/app/languages/language-detection'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
-import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
+import { isListablePage } from '@/domain/models/app/pages/page-access-check'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
@@ -30,8 +30,9 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
  *
  * The label is looked up per declared page, so an entry leading to a page the
  * app does not serve (one `requires` pruned) offers nothing — a match is never a
- * dead end — and a page whose `access` refuses the caller is left out, the
- * question the page route asks.
+ * dead end — and a page the caller is not served is left out (`isListablePage`:
+ * the page route's question, then its embedded forms, no shared password, and
+ * an address that opens one page).
  */
 
 /** One page the palette can go to: its address, as the browser reaches it. */
@@ -118,7 +119,7 @@ export const paletteNavPages = (
     const own = primaryPagePath(page.path, language)
     const path = base === '' ? own : mountHref(base, own)
     const label = labels.get(path)
-    if (label === undefined || !checkPageAccess(page.access, app, session).allowed) return []
+    if (label === undefined || !isListablePage({ ...page, path: own }, app, session)) return []
     return [
       {
         name: page.name ?? own,
@@ -127,6 +128,22 @@ export const paletteNavPages = (
       },
     ]
   })
+}
+
+/**
+ * The words the app's navigation names `page` with in `lang`, by the same
+ * lookup the palette offers pages under, or `undefined` when no navigation
+ * entry leads to it. The caller decides first whether the reader may open it.
+ */
+export const navLabelOfPage = (
+  app: App,
+  page: NonNullable<App['pages']>[number],
+  lang: string
+): string | undefined => {
+  const { labels, base } = navLabelsOf(app)
+  const own = primaryPagePath(page.path, findDeclaredLanguageCode(app.languages, lang))
+  const label = labels.get(base === '' ? own : mountHref(base, own))
+  return label === undefined ? undefined : resolveTranslationPattern(label, lang, app.languages)
 }
 
 /** A table the caller may read, under the words its records page is named with. */
@@ -159,9 +176,13 @@ export const paletteTablePages = (
     if (!own.endsWith(TABLE_SEGMENT)) return []
     const parent = own.slice(0, -TABLE_SEGMENT.length)
     const label = labels.get(at(parent))
-    if (label === undefined || !checkPageAccess(page.access, app, session).allowed) return []
+    if (label === undefined) return []
     const heading = resolveTranslationPattern(label, options.lang, app.languages)
-    return tables.map((table) => ({
+    // Each table's address is judged: the page drawn per table opens once per table.
+    const listed = tables.filter((table) =>
+      isListablePage({ ...page, path: `${parent}/${table.name}` }, app, session)
+    )
+    return listed.map((table) => ({
       name: `${page.name ?? own}/${table.name}`,
       path: at(`${parent}/${table.name}`),
       title: `${heading} › ${table.label}`,

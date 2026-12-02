@@ -1,0 +1,37 @@
+# A block of your own, declared once and placed on any page: the shops of one
+# city to visit on the next delivery round, nearest name first. A page places
+# it with `component: delivery-round` and the city in `vars`; change the list
+# here and every placement follows.
+name: delivery-round
+type: container
+element: section
+inputs:
+  city: { kind: text }
+props:
+  aria-label: Delivery round
+  data-testid: delivery-round
+  className: flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 py-3.5
+children:
+  - type: text
+    element: h2
+    props:
+      className: text-sm font-semibold text-foreground
+    content: Delivery round · $city
+  - type: list
+    dataSource:
+      table: companies
+      filter:
+        - { field: city, operator: eq, value: $city }
+      sort:
+        - { field: name, direction: asc }
+      limit: 8
+    onRowClick:
+      action: openSheet
+      component: companies-record
+    listDisplay:
+      maxItems: 8
+      emptyMessage: No shop to visit in this city. Add a company with this city to plan the round.
+      itemTemplate:
+        title: $record.name
+        metadata:
+          - { field: industry }

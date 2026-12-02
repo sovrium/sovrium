@@ -30,6 +30,7 @@ function extractCalendarProps(
     dataSource: elementProps.dataSource,
     dateField: elementProps.dateField,
     endDateField: elementProps.endDateField,
+    allDayField: elementProps.allDayField,
     defaultView: elementProps.defaultView,
     labelField: elementProps.labelField,
     colorField: elementProps.colorField,

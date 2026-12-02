@@ -17,8 +17,8 @@ import * as Renderers from '../elements'
 import { inlineDrawingOf } from '../resolve/inline-svg-resolver'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import { qrCodeComponent } from './qr-code-component'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
 import type { ElementProps } from '../elements/html-element-renderer'
+import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
 
 /** One image in its variant's renderer: `avatar`, `thumbnail`, `hero`, or the bare default. */
 const renderImageVariant = (variant: string | undefined, props: ElementProps): ReactElement => {

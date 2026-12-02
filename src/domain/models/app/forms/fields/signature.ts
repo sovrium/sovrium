@@ -6,7 +6,8 @@
  */
 
 import { Schema } from 'effect'
-import { commonFieldProps } from '../form-field-props'
+import { formQuestionClassName } from '../classes'
+import { commonFieldProps, FormQuestionWidthSchema } from '../form-field-props'
 
 /**
  * Where a form signature is stored besides the submission.
@@ -89,6 +90,10 @@ export const SignatureFieldSchema = Schema.Struct({
     )
   ),
   bind: Schema.optional(SignatureFieldBindSchema),
+  /** How much of a row the question takes; questions share a row while their widths fit. */
+  width: Schema.optional(FormQuestionWidthSchema),
+  /** Classes on this question's wrapper. */
+  className: formQuestionClassName,
   ...commonFieldProps,
 }).annotate({
   identifier: 'SignatureField',

@@ -16,6 +16,7 @@ import decisionsBody from '@/domain/models/app/decisions/decisions.docs.md' with
 import { InstallSchema } from '@/domain/models/app/install'
 import installBody from '@/domain/models/app/install/install.docs.md' with { type: 'file' }
 import { LanguagesSchema } from '@/domain/models/app/languages'
+import languagesEngineTextBody from '@/domain/models/app/languages/languages-engine-text.docs.md' with { type: 'file' }
 import languagesBody from '@/domain/models/app/languages/languages.docs.md' with { type: 'file' }
 import { LinkLifecycleSchema, LinkSchema } from '@/domain/models/app/links'
 import shortLinksBody from '@/domain/models/app/links/links.docs.md' with { type: 'file' }
@@ -145,14 +146,27 @@ export const section = defineSection({
       documents: [LanguagesSchema],
       stories: [
         'US-FORMS-I18N',
-        'US-I18N-INTERPRETER-UI-STRINGS',
-        'US-I18N-INTERPRETER-UI-STRINGS-ISLANDS',
+        'US-FORMS-I18N-LANGUAGES',
         'US-I18N-MULTI-LANGUAGE-APPS-001',
         'US-I18N-MULTI-LANGUAGE-APPS-002',
         'US-I18N-MULTI-LANGUAGE-APPS-003',
         'US-I18N-MULTI-LANGUAGE-APPS-004',
         'US-I18N-MULTI-LANGUAGE-APPS-005',
+        'US-I18N-PER-LANGUAGE-COMPONENTS',
+        'US-I18N-PER-LANGUAGE-PUBLISHING',
       ],
+    }),
+    defineArticle({
+      slug: 'languages-engine-text',
+      title: 'Engine Interface Text',
+      description:
+        "Rename the words Sovrium draws itself, from a grid's pager to a form's error messages, per language, under the reserved `sovrium.` prefix.",
+      keywords: ['sovrium', 'languages', 'translations', 'interface text', 'i18n', 'sovrium. keys'],
+      order: 9020.5,
+      sidebarLabel: 'Engine interface text',
+      body: languagesEngineTextBody,
+      documents: [],
+      stories: ['US-I18N-INTERPRETER-UI-STRINGS', 'US-I18N-INTERPRETER-UI-STRINGS-ISLANDS'],
     }),
     defineArticle({
       slug: 'redirects',

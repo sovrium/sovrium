@@ -7,13 +7,10 @@
 
 import { Effect } from 'effect'
 import { deriveSlugFromBody, isValidSlugFormat } from '@/domain/kernel/identity/slug'
-import {
-  AUTHORSHIP_TABLE_COLUMNS,
-  INTRINSIC_TABLE_COLUMNS,
-} from '@/domain/models/app/tables/system-fields'
+import { undeclaredWriteName } from '@/domain/models/app/tables/field-name-write-validation'
 import { FieldFormatError, FieldValidationError, ValidationContext } from '../middleware/validation'
 import {
-  validateReadonlyIdField,
+  validateEngineKeptColumns,
   validateReadonlyComputedFields,
   validateRequiredFields,
   filterAllowedFields,
@@ -29,8 +26,11 @@ import {
   validateMultiSelectSelectionLimits,
 } from './multi-select-rules'
 import { validateRelationshipLinkLimits } from './relationship-rules'
+import { validateReviewedAiValues } from './reviewed-ai-value-rules'
 import { validateSingleSelectOptions } from './single-select-rules'
 import type { FieldPermissionError, FieldStorageError } from '../middleware/validation'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { StorageService } from '@/application/ports/services/storage-service'
 
 /**
@@ -88,35 +88,31 @@ function applySlugAutoDerive(
   })
 }
 
-/** Column names the engine keeps on its own, which a write may name without declaring them. */
-const ENGINE_COLUMNS: ReadonlySet<string> = new Set([
-  ...INTRINSIC_TABLE_COLUMNS,
-  ...AUTHORSHIP_TABLE_COLUMNS,
-])
+/** The sentence every road refuses a field the table does not declare with. */
+export const undeclaredFieldMessage = (field: string): string =>
+  `Field '${field}' is not declared on this table`
 
 /**
- * Refuse a create naming a field the table does not declare, with a 400 that
- * names it. Left to the database, such a name answered a 500 on SQLite and a
- * 400 naming nothing on PostgreSQL — a misspelt key read as a server fault.
+ * Refuse a write naming a field the table does not declare, with a 400 that
+ * names it, to a caller who may read or write every field of the table
+ * (`undeclaredWriteName`): the table definition shows her every name already.
+ * Left to the database, such a name answered a 500 on SQLite and a 400 naming
+ * nothing on PostgreSQL.
  *
- * Run AFTER the field-permission step, so a declared field the caller may not
- * write still answers the anti-enumeration 404 it always did; only a name no
- * field of the table carries reaches this rule.
+ * Anyone else is answered for it by the field-permission step, exactly as for
+ * a field she may not write (`hiddenWriteNames`), which runs BEFORE this rule
+ * on every door: so this rule never names a field to her.
  */
 function validateDeclaredFields(
-  fields: Record<string, unknown>
+  fields: Readonly<Record<string, unknown>>
 ): Effect.Effect<void, FieldValidationError, ValidationContext> {
   return Effect.gen(function* () {
     const ctx = yield* ValidationContext
-    const table = ctx.app.tables?.find((t) => t.name === ctx.tableName)
-    if (!table) return
-    const declared = new Set(table.fields.map((f) => f.name))
-    const unknown = Object.keys(fields).find(
-      (name) => !declared.has(name) && !ENGINE_COLUMNS.has(name)
-    )
+    const writer = { role: ctx.userRole, groups: ctx.userGroups }
+    const unknown = undeclaredWriteName(ctx.app, ctx.tableName, writer, fields)
     if (unknown === undefined) return
     return yield* new FieldValidationError({
-      message: `Field '${unknown}' is not declared on this table`,
+      message: undeclaredFieldMessage(unknown),
       field: unknown,
     })
   })
@@ -137,25 +133,24 @@ export function validateRecordCreation(
 ): Effect.Effect<
   Record<string, unknown>,
   FieldValidationError | FieldPermissionError | FieldFormatError | FieldStorageError,
-  ValidationContext | StorageService
+  ValidationContext | StorageService | AuthRepository | DataSourceRepository
 > {
   return Effect.gen(function* () {
-    // Step 1: Check readonly 'id' field
-    yield* validateReadonlyIdField(requestedFields)
+    // Step 1: a column the engine keeps, judged on the names alone, first
+    yield* validateEngineKeptColumns(requestedFields)
 
-    // Step 2: Reject writes to system-managed / computed field TYPES.
+    // Steps 2-3: the NAMES, for the whole payload, before any value. A field
+    // she may not write — and a name the table does not declare, on a table
+    // holding a field she may neither read nor write — is the 404; then a name
+    // the table does not declare, to a caller who knows every field, the 400.
+    const { allowedData, forbiddenFields } = yield* filterAllowedFields(requestedFields)
+    yield* validateFieldWritePermissions(forbiddenFields)
+    yield* validateDeclaredFields(allowedData)
+
+    // Step 4: Reject writes to system-managed / computed field TYPES.
     // A user-declared `default` is an overridable fallback, NOT a write-lock
     // — only computed/system field TYPES are readonly here.
     yield* validateReadonlyComputedFields(requestedFields)
-
-    // Step 3: Filter fields based on write permissions
-    const { allowedData, forbiddenFields } = yield* filterAllowedFields(requestedFields)
-
-    // Step 4: Check for forbidden fields
-    yield* validateFieldWritePermissions(forbiddenFields)
-
-    // Step 4b: Refuse a field the table does not declare (400 naming it)
-    yield* validateDeclaredFields(allowedData)
 
     // Step 5: Slug-convention validation BEFORE auto-derive so an invalid
     // explicit slug fails fast with FieldFormatError (HTTP 422), without
@@ -186,6 +181,8 @@ export function validateRecordCreation(
     // all. This is the seam where both engines enforce one contract.
     yield* validateSingleSelectOptions(slugAppliedData)
     yield* validateMultiSelectOptions(slugAppliedData)
+    // A reviewed AI field's value, as its type declares it now (400).
+    yield* validateReviewedAiValues(slugAppliedData)
 
     // Step 8c: Reject a `multi-select` selection above `maxSelections` (400).
     // Cardinality follows the `maxFiles` precedent, not the format one — see
@@ -223,18 +220,6 @@ export function validateRecordCreation(
 }
 
 /**
- * The engine-managed columns no update may write. A create has its own rule
- * (`validateReadonlyIdField` + the computed-type rule); an update is refused
- * on these three names before any permission is consulted.
- */
-const READONLY_UPDATE_FIELDS: ReadonlySet<string> = new Set(['id', 'created_at', 'updated_at'])
-
-/** The first engine-managed column an update payload names, if any. */
-export const findReadonlyUpdateField = (
-  fields: Readonly<Record<string, unknown>>
-): string | undefined => Object.keys(fields).find((field) => READONLY_UPDATE_FIELDS.has(field))
-
-/**
  * Every per-VALUE rule an update enforces, in create-path order: column
  * formats, `single-select` / `status` membership, `multi-select` membership
  * then cardinality, a `relationship` column's `maxLinked` cap, attachment
@@ -268,19 +253,24 @@ export const findReadonlyUpdateField = (
  * met.
  */
 export function checkRecordUpdateValues(
-  fields: Record<string, unknown>
+  fields: Record<string, unknown>,
+  /** The stored rows the update lands on: a key each holds in that field is no new reference. */
+  held: readonly Readonly<Record<string, unknown>>[] = []
 ): Effect.Effect<
   Record<string, unknown>,
   FieldValidationError | FieldFormatError | FieldStorageError,
-  ValidationContext | StorageService
+  ValidationContext | StorageService | AuthRepository | DataSourceRepository
 > {
   return Effect.gen(function* () {
+    // The names first: a field the table does not declare, to a caller told so.
+    yield* validateDeclaredFields(fields)
     yield* validateFieldFormats(fields)
     yield* validateSingleSelectOptions(fields)
     yield* validateMultiSelectOptions(fields)
     yield* validateMultiSelectSelectionLimits(fields)
+    yield* validateReviewedAiValues(fields)
     yield* validateRelationshipLinkLimits(fields)
-    yield* validateAttachmentReferences(fields)
+    yield* validateAttachmentReferences(fields, held)
     yield* validateAttachmentConstraints(fields)
     const persisted = yield* uploadInlineAttachmentContent(fields)
     return yield* enrichAttachmentMetadata(persisted)

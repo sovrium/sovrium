@@ -1,0 +1,19 @@
+# Email and password sign-in, closed to strangers.
+#
+# Answering a form needs no account. Reading the answers does: they belong to
+# the team that asked. So nobody signs themselves up: the first administrator
+# comes from `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` on the first start
+# (see `.env.example`), and everyone else is added by an admin with
+# `sovrium admin create <email>`.
+#
+# Two roles: `member` reads every response and edits the follow-up records,
+# and `admin` may also delete them. Each table's `permissions` block says which
+# is which, so a new table states its own rule rather than inheriting one.
+allowSignUp: false
+defaultRole: member
+# The app's own sign-in page, so every link the engine draws back to sign-in
+# lands here rather than on a page this app does not serve.
+loginPage: /sign-in
+strategies:
+  - type: emailAndPassword
+    minPasswordLength: 8

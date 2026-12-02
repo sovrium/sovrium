@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { ActivityRepository } from '@/application/ports/repositories/analytics/activity-repository'
 import { NotFoundError } from '@/domain/errors'
 import { filterChangesReadableByAny } from '@/domain/models/app/tables/field-read-filter-service'
+import { servedEntryChanges } from '@/domain/models/app/tables/record-version-service'
 import { callersOfRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { readerRowsOf } from './row-read-admission'
 import type { UserMetadataWithImage } from '@/application/ports/contracts/user-metadata'
@@ -17,6 +18,7 @@ import type { ActivityHistoryEntry } from '@/application/ports/repositories/anal
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
+import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
 
 /**
  * Get record history configuration
@@ -29,6 +31,10 @@ interface GetRecordHistoryConfig {
   readonly offset?: number
   /** `desc` reads newest first; absent (or `asc`) keeps oldest first. */
   readonly sortOrder?: 'asc' | 'desc'
+  /** Only the entries whose version carries a name (`?named=true`). */
+  readonly named?: boolean
+  /** List the record's `share` and `unshare` entries too: an admin-equivalent caller's history. */
+  readonly includesShares?: boolean
   /**
    * The app and the caller's role, which decide the fields a history entry may
    * show. A history entry IS the record's values, before and after, so it is
@@ -77,24 +83,69 @@ type ChangesReader = (changes: unknown) => unknown
 const changesReaderOf = (
   config: GetRecordHistoryConfig
 ): Effect.Effect<ChangesReader, never, DataSourceRepository> => {
-  const { app, tableName, session, recordId } = config
-  const caller = { role: config.userRole, groups: config.userGroups ?? [] }
-  return readerRowsOf(app, tableName, { ...caller, session }).pipe(
-    Effect.map(({ grants }) => {
-      const callers = callersOfRow(caller, grants, recordId)
-      return (changes: unknown) => filterChangesReadableByAny({ app, tableName, callers, changes })
-    })
+  const { app, tableName } = config
+  return recordHistoryCallersProgram(config).pipe(
+    Effect.map(
+      (callers) => (changes: unknown) =>
+        filterChangesReadableByAny({ app, tableName, callers, changes })
+    )
   )
 }
 
 /**
- * Format activity history entry for API response
+ * Who a record's history is read as: the caller, then the caller holding each
+ * role a record grant gives her on that record, her groups kept. The history
+ * shows a field read by any of them, and a restore of a version writes back
+ * and names exactly the fields they read whole (`readsWholeByAny`): one read
+ * verdict, asked with the same callers.
  */
-function formatActivityEntry(entry: ActivityHistoryEntry, readable: ChangesReader) {
+export const recordHistoryCallersProgram = (
+  config: Pick<
+    GetRecordHistoryConfig,
+    'app' | 'tableName' | 'session' | 'recordId' | 'userRole'
+  > & {
+    readonly userGroups?: readonly string[]
+  }
+): Effect.Effect<readonly PermissionCaller[], never, DataSourceRepository> => {
+  const { app, tableName, session, recordId } = config
+  const caller = { role: config.userRole, groups: config.userGroups ?? [] }
+  return readerRowsOf(app, tableName, { ...caller, session }).pipe(
+    Effect.map(({ grants }) => callersOfRow(caller, grants, recordId)),
+    Effect.withSpan('tables.record-history-callers')
+  )
+}
+
+/** One history entry as the history read serves it. */
+export interface ServedHistoryEntry {
+  readonly id: string
+  readonly label: string | null
+  readonly restoredFrom?: string
+  readonly action: string
+  readonly createdAt: string
+  readonly changes: unknown
+  readonly user: HistoryActor | undefined
+  readonly userName: string | null
+}
+
+/**
+ * Format activity history entry for API response: its id and its version's
+ * name, the entry a restore restored (lifted out of the stored change set), and
+ * the values under the caller's read rules, rich text cleaned with the record
+ * profile. A label is a name, not a field value: it is served as the text it is.
+ */
+function formatActivityEntry(
+  entry: ActivityHistoryEntry,
+  readable: ChangesReader,
+  scope: { readonly app: App; readonly tableName: string }
+): ServedHistoryEntry {
+  const served = servedEntryChanges(entry.changes, scope)
   return {
+    id: entry.id,
+    label: entry.label,
+    ...(served.restoredFrom === undefined ? {} : { restoredFrom: served.restoredFrom }),
     action: entry.action,
     createdAt: entry.createdAt.toISOString(),
-    changes: readable(entry.changes),
+    changes: readable(served.changes),
     user: toHistoryActor(entry.user),
     // Flat, so a page's row template can print it; null when no person made it
     userName: entry.user?.name ?? null,
@@ -106,13 +157,7 @@ function formatActivityEntry(entry: ActivityHistoryEntry, readable: ChangesReade
  */
 export function getRecordHistoryProgram(config: GetRecordHistoryConfig): Effect.Effect<
   {
-    readonly history: readonly {
-      readonly action: string
-      readonly createdAt: string
-      readonly changes: unknown
-      readonly user: HistoryActor | undefined
-      readonly userName: string | null
-    }[]
+    readonly history: readonly ServedHistoryEntry[]
     readonly total: number
     readonly pagination: {
       readonly limit: number
@@ -139,10 +184,17 @@ export function getRecordHistoryProgram(config: GetRecordHistoryConfig): Effect.
       limit,
       offset,
       sortOrder: config.sortOrder,
+      named: config.named,
+      ...(config.includesShares === true ? { includesShares: true } : {}),
     })
 
-    // If record doesn't exist in table AND has no activity logs, it truly doesn't exist
-    if (!recordExists && total === 0) {
+    // If record doesn't exist in table AND has no activity logs, it truly doesn't
+    // exist. A named-only read counts every entry for that, named or not.
+    const anyEntry =
+      config.named === true && !recordExists
+        ? (yield* activityRepo.getRecordHistory({ session, tableName, recordId, limit: 1 })).total
+        : total
+    if (!recordExists && anyEntry === 0) {
       return yield* Effect.fail(new NotFoundError('Record not found'))
     }
 
@@ -152,7 +204,9 @@ export function getRecordHistoryProgram(config: GetRecordHistoryConfig): Effect.
 
     // Format response
     return {
-      history: entries.map((entry) => formatActivityEntry(entry, readable)),
+      history: entries.map((entry) =>
+        formatActivityEntry(entry, readable, { app: config.app, tableName })
+      ),
       total,
       pagination: {
         limit: resolvedLimit,
@@ -162,3 +216,45 @@ export function getRecordHistoryProgram(config: GetRecordHistoryConfig): Effect.
     }
   }).pipe(Effect.withSpan('tables.get-record-history-program'))
 }
+
+/**
+ * Every entry of one record's history still within retention, oldest first: the
+ * walk a version is rebuilt from. Read whole, whatever the caller may see: what
+ * a restore writes is judged afterwards, field by field, so the work done is the
+ * same whichever fields she may read.
+ */
+export const readRecordVersionEntriesProgram = (config: {
+  readonly session: Readonly<UserSession>
+  readonly tableName: string
+  readonly recordId: string
+}): Effect.Effect<readonly ActivityHistoryEntry[], DatabaseError, ActivityRepository> =>
+  Effect.gen(function* () {
+    const activityRepo = yield* ActivityRepository
+    const { entries } = yield* activityRepo.getRecordHistory({ ...config, sortOrder: 'asc' })
+    return entries
+  }).pipe(Effect.withSpan('tables.read-record-version-entries-program'))
+
+/**
+ * Name (or, with `null`, unname) the version an entry of one record left, and
+ * answer the entry as the caller's history shows it. The caller was gated as a
+ * restore is; an entry of another record or past retention names nothing.
+ */
+export const labelRecordVersionProgram = (
+  config: GetRecordHistoryConfig & { readonly entryId: string; readonly label: string | null }
+): Effect.Effect<
+  ServedHistoryEntry | undefined,
+  DatabaseError,
+  ActivityRepository | DataSourceRepository
+> =>
+  Effect.gen(function* () {
+    const activityRepo = yield* ActivityRepository
+    const { tableName, recordId, entryId, label } = config
+    const named = yield* activityRepo.labelHistoryEntry({ tableName, recordId, entryId, label })
+    if (!named) return undefined
+    const readable = yield* changesReaderOf(config)
+    const entries = yield* readRecordVersionEntriesProgram(config)
+    const entry = entries.find((candidate) => candidate.id === entryId)
+    return entry === undefined
+      ? undefined
+      : formatActivityEntry(entry, readable, { app: config.app, tableName })
+  }).pipe(Effect.withSpan('tables.label-record-version-program'))

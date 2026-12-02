@@ -93,6 +93,13 @@ export const AuthEmailTemplatesSchema = Schema.Struct({
   verification: Schema.optional(AuthEmailTemplateSchema),
   /** Password reset email */
   resetPassword: Schema.optional(AuthEmailTemplateSchema),
+  /**
+   * The email a sign-up of a claimed domain (`auth.domains`) receives: a link
+   * to choose the password of an account that has none yet ($url, $name,
+   * $email, $appName). Separate from `resetPassword`, whose words speak of a
+   * password the reader already had.
+   */
+  choosePassword: Schema.optional(AuthEmailTemplateSchema),
   /** Magic link login email */
   magicLink: Schema.optional(AuthEmailTemplateSchema),
   /** Email OTP code email */

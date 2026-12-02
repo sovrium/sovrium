@@ -1,0 +1,26 @@
+# Each person's own calendar. `scope: user` keeps one token per person: Leo
+# connects his calendar once (Connect my calendar, on the Leads page), and a
+# discovery call he books from a lead lands in his calendar, not in a shared
+# one. The client id and secret come from your Google Cloud project; register
+# <BASE_URL>/api/connections/google-calendar/callback as its redirect address.
+name: google-calendar
+label: Calendar
+description: Each team member's own calendar, where book-discovery-call puts the call.
+type: oauth2
+baseUrl: https://www.googleapis.com/calendar/v3
+props:
+  provider: google
+  clientId: $env.GOOGLE_CALENDAR_CLIENT_ID
+  clientSecret: $env.GOOGLE_CALENDAR_CLIENT_SECRET
+  scopes: ['https://www.googleapis.com/auth/calendar.events']
+  scope: user
+operations:
+  - name: create-event
+    method: POST
+    path: /calendars/primary/events
+    summary: Add an event to the person's own calendar
+    params:
+      summary: { in: body, type: string, required: true }
+      description: { in: body, type: string }
+      start: { in: body, type: object, required: true }
+      end: { in: body, type: object, required: true }

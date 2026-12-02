@@ -37,7 +37,16 @@
 import { extractGroupNames } from '../auth/groups/group-reference'
 
 /** Table-level permission operations whose arrays may reference groups. */
-const PERMISSION_OPS = ['read', 'comment', 'create', 'update', 'delete'] as const
+const PERMISSION_OPS = [
+  'read',
+  'readComments',
+  'export',
+  'share',
+  'comment',
+  'create',
+  'update',
+  'delete',
+] as const
 
 /** Minimal shape needed to validate table permission group references. */
 interface AppForTablePermissionValidation {

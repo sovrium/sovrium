@@ -46,9 +46,10 @@ import {
   computeDescriptionTermClasses,
   type DescriptionListLayout,
 } from '../../design/display-default-classes'
-import { readerZoneText } from '../elements/reader-zone-time'
+import { readerZoneSegmentsText, readerZoneText } from '../elements/reader-zone-time'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { formatRecordValue, readerZoneReadingOf } from '../props/record-value-format'
+import { expandDerivedItems } from './description-list-derived-items'
 import { renderFieldDetail } from './description-list-field-detail'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
@@ -75,6 +76,8 @@ interface DescriptionItem {
   /** The stored value a formatted text detail reads, stamped by the binding pass. */
   readonly _formatValue?: unknown
   readonly _formatField?: string
+  /** A text detail's local moments, stamped by the binding pass (`reader-zone-substitution.ts`). */
+  readonly _readerZoneDetail?: unknown
 }
 
 /** What a row's `<dd>` reads, given the render context a field detail needs. */
@@ -130,7 +133,11 @@ function detailOf(item: DescriptionItem, context: DetailContext): ReactNode {
   if (item.field === undefined && item.format !== undefined) {
     return formattedTextDetail(item, item.format, context)
   }
-  if (item.field === undefined) return item.detail === '' ? undefined : item.detail
+  if (item.field === undefined) {
+    return item.detail === ''
+      ? undefined
+      : readerZoneSegmentsText(item.detail, item._readerZoneDetail)
+  }
   if (item._recordDisplay !== undefined) return item._recordDisplay
   return renderFieldDetail({
     fieldName: item.field,
@@ -255,8 +262,9 @@ export const descriptionListComponent: ComponentRenderer = ({
 }) => {
   const context: DetailContext = { tables, lang: currentLang ?? 'en-US', languages }
   const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  // A `fieldsFrom: table` entry stands for the bound record's readable fields.
   const items = Array.isArray(source['items'])
-    ? (source['items'] as readonly DescriptionItem[])
+    ? expandDerivedItems(source['items'] as readonly DescriptionItem[], context)
     : []
   const layout: DescriptionListLayout = source['layout'] === 'stacked' ? 'stacked' : 'rows'
   const dividers = dividersOf(source, layout)

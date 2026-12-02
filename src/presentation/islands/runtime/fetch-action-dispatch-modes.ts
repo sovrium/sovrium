@@ -7,7 +7,7 @@
 
 import { renderActionToast, applyFetchSuccessEffects } from './fetch-action-effects'
 import { substituteRecord } from './fetch-action-substitution'
-import { followAddress } from './follow-address'
+import { followRecordAddress, sendableAddress } from './request-address'
 import { saveBlob } from './save-blob'
 import type { FetchActionResult, ExecuteFetchActionOptions } from './fetch-action-effects'
 import type { FetchAction } from '@/domain/models/app/pages/components/action'
@@ -32,32 +32,26 @@ const DISPATCHED: FetchActionResult = { ok: true, status: 0, body: undefined }
 
 /**
  * Drive the browser to the action's `url` (CSV export, server-driven redirect),
- * in a new tab when `openInNewTab` asks for one — only once the substituted
- * address passes the canonical safe-address check.
+ * in a new tab when `openInNewTab` asks for one or the row holds an address on
+ * another site — only once the filled address is one the navigation rule
+ * follows (`recordDestination`, loaded on the first press that needs it).
  */
-export function performNavigate(
+export async function performNavigate(
   action: FetchAction,
   options: ExecuteFetchActionOptions
-): FetchActionResult | Promise<FetchActionResult> {
-  const address = substituteRecord(action.url, options.record)
-  return action.bindTo === undefined
-    ? navigateTo(address, action, options)
-    : withChannelParams(address, action).then(
-        (url) => navigateTo(url, action, options),
-        () => refuseNavigation(action, options)
-      )
-}
-
-/** Follow `url`, or report the refusal of an address that is not a web address. */
-function navigateTo(
-  url: string,
-  action: FetchAction,
-  options: ExecuteFetchActionOptions
-): FetchActionResult {
-  if (followAddress(url, { openInNewTab: action.openInNewTab })) return DISPATCHED
-  // Not a web address (a row storing `javascript:…`): nothing is followed, and
+): Promise<FetchActionResult> {
+  // A channel's params join the address once the rule has judged it.
+  const onChannel =
+    action.bindTo === undefined ? undefined : (href: string) => withChannelParams(href, action)
+  const followed = await followRecordAddress(
+    action.url,
+    options.record,
+    action.openInNewTab,
+    onChannel
+  ).catch(() => false)
+  // No destination (a row storing `javascript:…`): nothing is followed, and
   // the action reports the refusal the way a failed request does.
-  return refuseNavigation(action, options)
+  return followed ? DISPATCHED : refuseNavigation(action, options)
 }
 
 /** Nothing was followed: said the way a failed request is. */
@@ -75,16 +69,19 @@ function refuseNavigation(
  * routes through the browser's download manager and bypasses the page network),
  * then the response Blob is saved through a `download`-attributed anchor named by
  * `filename`. The credentialed fetch also reaches session-bound endpoints (the
- * GDPR archive) the same way the public buckets API is reached.
+ * GDPR archive) the same way the public buckets API is reached. Each
+ * `$record.<field>` value is filled into the `url` as one value
+ * (`sendableAddress`).
  */
 export async function performDownload(
   action: FetchAction,
   options: ExecuteFetchActionOptions
 ): Promise<FetchActionResult> {
-  const address = substituteRecord(action.url, options.record)
   const filename = action.filename ? substituteRecord(action.filename, options.record) : ''
   const again = () => void performDownload(action, options)
   try {
+    // An address that cannot be requested fails as an unreachable server does.
+    const address = await sendableAddress(action.url, options.record)
     const url = action.bindTo === undefined ? address : await withChannelParams(address, action)
     const res = await fetch(url, { method: 'GET', credentials: 'include' })
     if (!res.ok) {

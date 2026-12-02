@@ -46,3 +46,24 @@ export const presentsApiKeyOnly = (c: Context): boolean =>
   present(c.req.header('x-api-key')) &&
   !hasSessionCookie(c.req.header('cookie')) &&
   !present(c.req.header('authorization'))
+
+/**
+ * Whether the session a request resolves stands for an API key rather than a
+ * sign-in: an `x-api-key` with no `Authorization` header. The API-key plugin
+ * resolves the key whenever the header is present, a session cookie beside it
+ * or not, and refuses the request when the key is not accepted; an
+ * `Authorization` header sends the request down the bearer road, which drops
+ * the key. Such a session's id is the key's, never a session row's, so the
+ * limits that bound sign-in sessions (`auth.sessions`) do not judge it.
+ */
+export const resolvesApiKeySession = (c: Context): boolean =>
+  present(c.req.header('x-api-key')) && !present(c.req.header('authorization'))
+
+/**
+ * Whether the session a request resolves through the auth library is a key's:
+ * any `x-api-key`. The API-key plugin resolves the key whenever the header is
+ * present, a session cookie beside it or not, so a cookie sent alongside a key
+ * never makes the session a person's. A route that judges a person's own acts
+ * (a key may not act as her) asks this, never {@link presentsApiKeyOnly}.
+ */
+export const resolvesKeyThroughLibrary = (c: Context): boolean => present(c.req.header('x-api-key'))

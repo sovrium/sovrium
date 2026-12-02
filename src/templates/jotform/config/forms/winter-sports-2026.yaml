@@ -1,0 +1,25 @@
+# Last winter's sports clinic, closed since 31 March 2026. A patient who still
+# holds the link reads why, and is led to the intake that is open. Posting to
+# it is refused, so nothing more is kept.
+id: 5
+name: winter-sports-2026
+title: Winter sports clinic 2026
+access:
+  require: all
+submitTo:
+  table: sports_clinic_signups
+availability:
+  closesAt: '2026-03-31T23:59:59Z'
+  closedPage:
+    title: The winter sports clinic is closed
+    message: The winter clinic ended in March. For an injury now, start an intake and the team books your first visit.
+    cta: { label: Start an intake, href: /forms/patient-intake }
+display:
+  logo:
+    src: /brightwell-logo.svg
+    alt: Brightwell Clinic logo
+fields:
+  - { kind: table-field, column: full_name, label: Your name, required: true }
+  - { kind: table-field, column: email, label: Your email, required: true }
+  - { kind: table-field, column: sport, label: Your sport }
+  - { kind: table-field, column: season, hidden: true, defaultValue: Winter 2026 }

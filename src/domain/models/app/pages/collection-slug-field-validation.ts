@@ -47,10 +47,6 @@ interface TableForSlugValidation {
   readonly name: string
   readonly fields: ReadonlyArray<FieldForSlugValidation>
   readonly unique?: ReadonlyArray<{ readonly fields: ReadonlyArray<string> }>
-  readonly indexes?: ReadonlyArray<{
-    readonly fields: ReadonlyArray<string>
-    readonly unique?: boolean
-  }>
 }
 
 /** Minimal app shape this validation reads. */
@@ -187,10 +183,7 @@ export const validateCollectionSlugFields = (app: AppForSlugFieldValidation): tr
 /** Whether `field` of `table` holds one value per record: its own `unique`, or a one-field unique constraint. */
 const isUniqueField = (table: TableForSlugValidation, field: string): boolean =>
   table.fields.some((candidate) => candidate.name === field && candidate.unique === true) ||
-  (table.unique ?? []).some((entry) => entry.fields.length === 1 && entry.fields[0] === field) ||
-  (table.indexes ?? []).some(
-    (index) => index.unique === true && index.fields.length === 1 && index.fields[0] === field
-  )
+  (table.unique ?? []).some((entry) => entry.fields.length === 1 && entry.fields[0] === field)
 
 /**
  * One warning per collection page naming one translatable slug field that is

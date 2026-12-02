@@ -32,6 +32,7 @@ import type {
   PersistedRun,
   RunReaderScope,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { KeptWriteMark } from '@/application/ports/services/write-context'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
@@ -44,6 +45,30 @@ const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqli
 /** A nullable Date as ISO 8601 (or null): the run timestamps are present-or-null, never absent. */
 export const toIso = (value: Readonly<Date> | null | undefined): string | null =>
   value instanceof Date ? value.toISOString() : null
+
+/** The values a run was handed, as stored: absent when it holds none. */
+const handedValuesOf = (stored: unknown): { readonly handedValues?: readonly string[] } => {
+  const list = typeof stored === 'string' ? (JSON.parse(stored) as unknown) : stored
+  const values = Array.isArray(list)
+    ? list.filter((value): value is string => typeof value === 'string')
+    : []
+  return values.length === 0 ? {} : { handedValues: values }
+}
+
+/** The mutation id a run keeps, as stored (JSON text on SQLite): absent when it keeps none. */
+const writeMarkOf = (stored: unknown): { readonly writeMark?: KeptWriteMark } => {
+  const mark = typeof stored === 'string' ? (JSON.parse(stored) as unknown) : stored
+  if (mark === null || typeof mark !== 'object') return {}
+  const { mutationId, sessionId } = mark as Readonly<Record<string, unknown>>
+  return typeof mutationId === 'string'
+    ? {
+        writeMark: {
+          mutationId,
+          sessionId: typeof sessionId === 'string' ? sessionId : undefined,
+        },
+      }
+    : {}
+}
 
 /**
  * Map a raw Drizzle row to the public `PersistedRun` shape, joining the
@@ -61,15 +86,23 @@ export const toRun = (
   startedAt: toIso(runRow.startedAt),
   completedAt: toIso(runRow.completedAt),
   durationMs: runRow.durationMs,
+  stepExecutions: runRow.stepExecutions,
+  confidential: runRow.confidential,
   error: runRow.error,
   triggeredByUserId: runRow.triggeredByUserId,
   startedByHand: runRow.startedByHand,
   startedAsGuest: runRow.startedAsGuest,
   triggerName: runRow.triggerName ?? null,
   relay: runRow.relay,
+  origin: runRow.origin,
+  rootRunId: runRow.rootRunId,
   valuesErasedAt: toIso(runRow.valuesErasedAt),
   resumeAt: toIso(runRow.resumeAt),
+  ...(runRow.resumeCursor === null ? {} : { resumeCursor: runRow.resumeCursor }),
+  ...(runRow.occurrences === null ? {} : { occurrences: runRow.occurrences }),
   filesLedger: runRow.filesLedger ?? null,
+  ...handedValuesOf(runRow.handedValues),
+  ...writeMarkOf(runRow.writeMark),
   ...(runRow.defectClass !== null && runRow.defectSignature !== null
     ? {
         defect: {
@@ -89,6 +122,12 @@ const relayNamesNoRun = (dialect: Dialect): SQL =>
   dialect.kind === 'sqlite'
     ? sql`json_extract(${automationRuns.relay}, '$.run') IS NULL`
     : sql`(${automationRuns.relay} ->> 'run') IS NULL`
+
+/** The runs whose relay names `runId`: those it handed its data to, the id bound. */
+export const relayNamesRunId = (dialect: Dialect, runId: string): SQL =>
+  dialect.kind === 'sqlite'
+    ? sql`json_extract(${automationRuns.relay}, '$.run') = ${runId}`
+    : sql`(${automationRuns.relay} ->> 'run') = ${runId}`
 
 /** Leave out the runs of the automations named: those only an admin reads. */
 const exceptAutomationsFilter = (names: readonly string[]): ReadonlyArray<SQL> =>
@@ -140,6 +179,7 @@ const buildListFilters = (options: ListRunsOptions, dialect: Dialect): ReadonlyA
     ...statusFilter,
     ...triggerNameFilter(options.triggerName),
     ...readableByFilters(options.readableBy, dialect),
+    ...(options.relayedFrom === undefined ? [] : [relayNamesRunId(dialect, options.relayedFrom)]),
   ]
 }
 

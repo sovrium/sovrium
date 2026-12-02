@@ -95,6 +95,6 @@ export const admitPageAction = (
     }
     if (triggerOfType(automation, 'manual')?.requiredRole === undefined) return admission
     // The declared role is read for the same caller the page rule was judged on.
-    const role = session === undefined ? undefined : yield* getUserRole(session.userId)
+    const role = session === undefined ? undefined : yield* getUserRole(session.userId, app)
     return mayRunManualAutomation(automation, app, role) ? admission : undefined
   })

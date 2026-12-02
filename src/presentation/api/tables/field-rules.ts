@@ -30,7 +30,10 @@ import {
   findWritableComputedFieldWrites,
   readonlyFieldWriteMessage,
 } from '@/domain/models/app/tables/computed-field-write-validation'
-import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
+import {
+  engineKeptWriteName,
+  hiddenWriteNames,
+} from '@/domain/models/app/tables/field-name-write-validation'
 import { findFieldFormatViolations } from '@/domain/models/app/tables/record-write-values-validation'
 import { findMissingRequiredFieldNames } from '@/domain/models/app/tables/required-fields-validation'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
@@ -42,6 +45,8 @@ import {
   ValidationContext,
 } from '../middleware/validation'
 import type { FieldErrorDetail } from '../middleware/validation'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type {
   AttachmentRuleViolation,
@@ -49,15 +54,24 @@ import type {
 } from '@/application/use-cases/buckets/errors'
 
 /**
- * Validate that 'id' field is not in the request (readonly)
+ * Refuse a create naming a column the engine keeps (`engineKeptWriteName`):
+ * `id` always, and `created_at`, `updated_at`, `deleted_at` or an authorship
+ * column the table declares no field of that the writer may read or write.
+ * Judged first, before any field permission; a field hidden from her is none.
  */
-export function validateReadonlyIdField(
+export function validateEngineKeptColumns(
   fields: Record<string, unknown>
-): Effect.Effect<void, FieldValidationError, never> {
-  if ('id' in fields) {
-    return new FieldValidationError({ message: "Cannot write to readonly field 'id'", field: 'id' })
-  }
-  return Effect.void
+): Effect.Effect<void, FieldValidationError, ValidationContext> {
+  return Effect.gen(function* () {
+    const { app, tableName, userRole, userGroups } = yield* ValidationContext
+    const writer = { role: userRole, groups: userGroups }
+    const attempted = engineKeptWriteName({ app, tableName, writer }, [fields], 'create')
+    if (attempted === undefined) return
+    return yield* new FieldValidationError({
+      message: readonlyFieldWriteMessage(attempted),
+      field: attempted,
+    })
+  })
 }
 
 /**
@@ -184,26 +198,22 @@ export function filterAllowedFields(
 > {
   return Effect.gen(function* () {
     const ctx = yield* ValidationContext
-    const table = ctx.app.tables?.find((t) => t.name === ctx.tableName)
 
     // The one field write rule every door asks (`forbiddenWriteFields`): an
     // admin-equivalent role owns every field; a field whose `write` rule names
     // an audience is the role's only when the rule names it; and a field with no
     // `write` rule is writable exactly when the caller may READ it, groups
-    // included. A field the table does not declare is left to the existence
-    // checks.
-    const forbiddenFields = forbiddenWriteFields(
-      ctx.app,
-      ctx.tableName,
-      { role: ctx.userRole, groups: ctx.userGroups },
-      Object.fromEntries(
-        Object.entries(fields).filter(([name]) => table?.fields?.some((f) => f.name === name))
-      )
+    // included. A name the table does not declare is answered as such a field too, where
+    // the table holds a field she may neither read nor write (`hiddenWriteNames`).
+    // A value the app author wrote (a record template's) is never judged by the caller's rule.
+    const caller = { role: ctx.userRole, groups: ctx.userGroups }
+    const forbiddenFields = hiddenWriteNames(ctx.app, ctx.tableName, caller, fields).filter(
+      (name) => ctx.authorFields?.has(name) !== true
     )
 
     // Filter out forbidden fields. Reservation is TYPE-driven, never NAME-driven:
     // the genuinely readonly fields (`id`, and the computed/system-managed field
-    // TYPES) are rejected LOUDLY upstream by `validateReadonlyIdField` /
+    // TYPES) are rejected LOUDLY upstream by `validateEngineKeptColumns` /
     // `validateReadonlyComputedFields`. A name-based strip here would instead drop
     // the column silently and still report 201/200 — which is data loss, not
     // protection. Tenant isolation is by SCHEMA (`auth.*` / `system.*`), so an
@@ -302,23 +312,22 @@ export function validateAttachmentConstraints(
 }
 
 /**
- * Refuse a record write whose attachment columns reference a file outside the
- * column's bucket or outside the writer's reach (catalog row, catalog bucket,
- * bucket `download` permission — all three, one message).
+ * Refuse a record write whose attachment columns reference a file outside the column's bucket or
+ * outside the writer's reach (catalog row, catalog bucket, bucket `download` grant — all three,
+ * one message). A key each `held` row (the stored rows an update lands on) holds there is not new.
  *
- * The refusal is a `FieldValidationError`, so it renders through the shared
- * field-scoped 400 envelope: the body names the column and never says which of
- * the three conditions failed. A visitor who is not signed in — the session's
- * identity says so, whatever her role is called — is treated as anonymous. A
- * catalog that cannot be read at all
- * is not a verdict and renders as the storage-unavailable 503.
+ * The refusal is a `FieldValidationError`, so it renders through the shared field-scoped 400
+ * envelope: the body names the column and never says which of the three conditions failed. A
+ * visitor who is not signed in — the session's identity says so, whatever her role is called — is
+ * treated as anonymous. A catalog that cannot be read at all is not a verdict: storage 503.
  */
 export function validateAttachmentReferences(
-  fields: Record<string, unknown>
+  fields: Record<string, unknown>,
+  held: readonly Readonly<Record<string, unknown>>[] = []
 ): Effect.Effect<
   void,
   FieldValidationError | FieldStorageError,
-  ValidationContext | StorageService
+  ValidationContext | StorageService | AuthRepository | DataSourceRepository
 > {
   return Effect.gen(function* () {
     const ctx = yield* ValidationContext
@@ -327,8 +336,8 @@ export function validateAttachmentReferences(
       fields,
       writer: ctx.signedOut
         ? { authenticated: false }
-        : { authenticated: true, role: ctx.userRole },
-      publicAccess: resolveStoragePublicAccess(process.env),
+        : { authenticated: true, role: ctx.userRole, userId: ctx.writerId },
+      ...{ publicAccess: resolveStoragePublicAccess(process.env), held },
     }).pipe(
       Effect.mapError((error) =>
         error._tag === 'AttachmentReferenceRefused'

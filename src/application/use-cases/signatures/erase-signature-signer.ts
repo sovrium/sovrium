@@ -95,6 +95,8 @@ const removeMarks = (keys: readonly string[]) =>
 
 /** Erase `signer` of request `requestId`; resolves to the `erased` event. */
 export const eraseSignatureSigner = (input: {
+  /** The app whose record holds the signature: its open pages are told once erased. */
+  readonly appId: string
   readonly requestId: string
   readonly signer: string
   readonly reason?: SignatureErasureReason | undefined
@@ -123,7 +125,8 @@ export const eraseSignatureSigner = (input: {
         signer.fieldName === undefined
           ? undefined
           : {
-              ...{ tableName: request.tableName, recordId: request.recordId },
+              ...{ appId: input.appId, tableName: request.tableName },
+              recordId: request.recordId,
               field: signer.fieldName,
               redact: (cell) => erasedSignatureByEvidence(cell, ids),
             },

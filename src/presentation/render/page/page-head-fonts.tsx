@@ -74,8 +74,8 @@ export function ThemeFonts({
 }
 
 /**
- * Renders Google Fonts with performance optimizations
- * Includes preconnect hints for fonts.googleapis.com and fonts.gstatic.com
+ * Renders the Google Fonts stylesheet. Its two origins are connected to early
+ * by the page's preconnect hints (`page-head-preconnects.tsx`).
  */
 export function GoogleFonts({
   googleFonts,
@@ -85,20 +85,9 @@ export function GoogleFonts({
   if (!googleFonts) return undefined
 
   return (
-    <>
-      <link
-        rel="preconnect"
-        href="https://fonts.googleapis.com"
-      />
-      <link
-        rel="preconnect"
-        href="https://fonts.gstatic.com"
-        crossOrigin="anonymous"
-      />
-      <link
-        rel="stylesheet"
-        href={googleFonts}
-      />
-    </>
+    <link
+      rel="stylesheet"
+      href={googleFonts}
+    />
   )
 }

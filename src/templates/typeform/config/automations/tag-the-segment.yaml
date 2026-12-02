@@ -1,0 +1,21 @@
+# Each new response is tagged with a segment, so the team can filter on it:
+# a team that talks to users often (6 or 7 on the scale) is a Heavy
+# researcher, any other an Occasional researcher.
+name: tag-the-segment
+label: New response — tag its segment
+description: Set each new response's segment from how often the team talks to users.
+enabled: true
+trigger:
+  type: record
+  table: research_survey_responses
+  events:
+    - create
+actions:
+  - name: heavyOrOccasional
+    type: record
+    operator: update
+    props:
+      table: research_survey_responses
+      id: '{{trigger.data.record.id}}'
+      data:
+        segment: '{{#if (gte trigger.data.record.research_frequency 6)}}Heavy researcher{{else}}Occasional researcher{{/if}}'

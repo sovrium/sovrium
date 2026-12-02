@@ -42,6 +42,7 @@ import {
   type BundleImported,
   type BundleView,
   type CodeStep,
+  type ImportRoad,
   type ProjectRef,
   type StatePayload,
 } from '../bridge'
@@ -95,13 +96,13 @@ interface ViewContext {
  */
 const CATEGORY_ORDER = [
   'starter',
+  'tables',
+  'forms',
+  'automations',
   'website',
-  'blog',
-  'docs',
-  'business',
+  'workspace',
   'internal',
-  'portal',
-  'apiAi',
+  'backend',
 ] as const
 
 const categoryRank = (category: string): number => {
@@ -114,7 +115,7 @@ const categoryRank = (category: string): number => {
  *
  * ONE flat grid, deliberately. Grouping the tiles under category headings was
  * tried and reverted: a heading has to span the grid, which forces a row break,
- * and six of the eight categories hold one or two templates — so every one of
+ * and most categories hold one or two templates — so every one of
  * them stranded its tiles beside two empty columns and the gallery grew by half
  * a screen to say something the descriptions already say ("a WordPress
  * alternative", "an Airtable alternative"). The order carries the same signal
@@ -395,6 +396,13 @@ const discardBundle = (context: ViewContext): void => {
 }
 
 /**
+ * The waiting and refusal words for the road the address came by: a starter
+ * app or a configuration. A view that carries no road keeps the neutral words.
+ */
+const waitCopy = (road: ImportRoad | undefined) =>
+  road === undefined ? bundleCopy : bundleCopy.byRoad[road]
+
+/**
  * The ONE consent dialog a bundle link gets. Everything the decision is made on
  * is above the button: who it came from, whether the publisher is verified,
  * what it is, how big, and whether it brings demo data — then where it goes.
@@ -407,8 +415,8 @@ const bundleDialog = (context: ViewContext, view: BundleView): HTMLElement => {
       h(
         'section',
         { class: 'panel panel--centred', role: 'status' },
-        h('h1', { class: 'panel__title' }, bundleCopy.fetchingTitle),
-        h('p', { class: 'panel__lead' }, bundleCopy.fetchingLead(view.host)),
+        h('h1', { class: 'panel__title' }, waitCopy(view.road).fetchingTitle),
+        h('p', { class: 'panel__lead' }, waitCopy(view.road).fetchingLead(view.host)),
         h(
           'div',
           { class: 'form__actions form__actions--centred' },
@@ -433,8 +441,8 @@ const bundleDialog = (context: ViewContext, view: BundleView): HTMLElement => {
       h(
         'section',
         { class: 'panel panel--error' },
-        h('h1', { class: 'panel__title' }, bundleCopy.refusedTitle),
-        h('p', { class: 'panel__lead' }, bundleCopy.refusedLead(view.host)),
+        h('h1', { class: 'panel__title' }, waitCopy(view.road).refusedTitle),
+        h('p', { class: 'panel__lead' }, waitCopy(view.road).refusedLead(view.host)),
         h('p', { class: 'panel__meta' }, view.reason),
         h(
           'div',
@@ -771,7 +779,7 @@ const gallery = (context: ViewContext): HTMLElement =>
     ),
     // Recents first when there are any. This screen is the first thing a
     // returning user sees after closing a project, and making them scroll past
-    // nineteen templates to reach the one they were working on yesterday gets
+    // every template to reach the one they were working on yesterday gets
     // the priority exactly backwards. On a genuine first run there are none,
     // so the gallery is unchanged for the person it was designed for.
     recentsList(context),

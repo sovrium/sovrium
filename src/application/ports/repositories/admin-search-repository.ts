@@ -111,6 +111,8 @@ export class AdminSearchRepository extends Context.Service<
       readonly tables: ReadonlyArray<{
         readonly displayName: string
         readonly textColumns: readonly string[]
+        /** Each translatable text column, with the language that titles it: the default. */
+        readonly languageColumns?: Readonly<Record<string, string>>
       }>
       readonly extraRows: readonly AdminSearchUpsertRow[]
       /** Each form's title for people, by form name: a submission is titled by it. */

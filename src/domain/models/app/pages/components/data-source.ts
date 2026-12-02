@@ -43,6 +43,8 @@ export const FilterOperatorSchema = Schema.Literals([
  * - `activeAssignment` — `$currentUser.activeAssignment` returns the
  *   `{ tableSlug, recordId }` object selected by the tenant switcher (P-6),
  *   or `null` when the user has only one assignment in any scope
+ * - `attribute` — `$currentUser.attributes.<name>`, a value an administrator
+ *   set on the account (`auth.attributes`)
  *
  * The `tableSlug` segment of an `assignment` path is validated against
  * `auth.scopeTables` at startup, and its `role` against `auth.roles`.
@@ -68,6 +70,13 @@ export const CurrentUserPathSchema = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal('activeAssignment'),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('attribute'),
+    name: Schema.String.annotate({
+      description:
+        'A value declared in `auth.attributes` that an administrator set on the signed-in account. String form: `$currentUser.attributes.<name>`. An account holding no value for it matches no row.',
+    }).pipe(Schema.check(Schema.isMinLength(1))),
   }),
 ]).annotate({
   identifier: 'CurrentUserPath',
@@ -284,24 +293,6 @@ export const PaginationSchema = Schema.Struct({
 })
 
 /**
- * Search engine backend for data source queries.
- *
- * - `client`: JavaScript filtering in browser (default, small datasets)
- * - `fts`: the database answers each query, as the records endpoint's `?q=`
- *   does — a ranked word search over the table's `fullTextSearch` long-text
- *   fields (SQLite FTS5 / PostgreSQL tsvector), the substring search when the
- *   table declares none
- * - `trigram`: reserved (fuzzy matching, typo-tolerance)
- * - `hybrid`: reserved (ranked words with a fuzzy fallback)
- */
-export const SearchEngineSchema = Schema.Literals(['client', 'fts', 'trigram', 'hybrid']).annotate({
-  identifier: 'SearchEngine',
-  title: 'Search Engine',
-  description:
-    "Search backend. 'client' (the default) filters the fetched rows in the browser; 'fts' sends each query to the database, which searches the table's fullTextSearch fields by word from an index, ranked. 'trigram' and 'hybrid' are reserved names that validate and behave exactly like 'client'.",
-})
-
-/**
  * Data source mode
  *
  * - `list`: Fetches multiple records (default)
@@ -313,32 +304,6 @@ export const DataSourceModeSchema = Schema.Literals(['list', 'single', 'search']
   description:
     "Data fetching mode: 'list' (multiple), 'single' (one record), 'search' (interactive)",
 })
-
-/**
- * Data source refresh mode
- *
- * Controls how a data-bound component keeps its data in sync after the
- * initial load:
- *
- * - `none` (default): Data is fetched once on load; no further refresh.
- * - `poll`: The component re-fetches on a fixed interval (see
- *   `pollIntervalMs`).
- * - `realtime`: The component subscribes to live change events for the
- *   bound table and refreshes when records change.
- *
- * Works with all data source modes (`list`, `single`, `search`) and every
- * section type that uses a `dataSource` (data-table, list, chart, kanban,
- * calendar, kpi, gallery, form).
- */
-export const RefreshModeSchema = Schema.Literals(['none', 'poll', 'realtime']).annotate({
-  identifier: 'RefreshMode',
-  title: 'Refresh Mode',
-  description:
-    "Data refresh strategy: 'none' (fetch once), 'poll' (fixed interval), 'realtime' (live change events)",
-})
-
-/** @public */
-export type RefreshMode = Schema.Schema.Type<typeof RefreshModeSchema>
 
 /**
  * Shared-filter binding — the param-mapping companion to `bindTo`.
@@ -355,8 +320,7 @@ export type RefreshMode = Schema.Schema.Type<typeof RefreshModeSchema>
  *
  * This is purely additive: it reuses the existing `bindTo` id-reference (it does
  * NOT introduce a second publisher-id namespace) and is INERT when `bindTo` is
- * absent — mirroring how `pollIntervalMs` is silently ignored without
- * `refreshMode: poll`.
+ * absent.
  *
  * @example
  * ```yaml
@@ -541,7 +505,6 @@ export type ViewerRowLookup = Schema.Schema.Type<typeof ViewerRowLookupSchema>
  *   table: products
  *   mode: search
  *   searchFields: [name, description]
- *   debounceMs: 300
  *   limit: 20
  * ```
  */
@@ -614,7 +577,7 @@ export const DataSourceSchema = Schema.Struct({
   view: Schema.optional(
     Schema.String.annotate({
       description:
-        "Id or name of one of the bound table's declared views. The component then reads through that view: its filters, sorts, grouping and fields apply on the server, and a public view lets a page with no access rule show the records to visitors who are not signed in. With a view set, filter, sort and fields are owned by the view and may not be repeated here.",
+        "Id or name of one of the bound table's declared views, described by fields, filters and sorts; a view written as a query is refused, since it is never served as records. The component, or the page whose own `dataSource` names it, then reads through that view however its records are drawn: its filters, sorts, grouping and fields apply on the server, a filter bar's conditions narrow within the view, and a public view lets a page with no access rule show the records to visitors who are not signed in. With a view set, filter, sort and fields are owned by the view and may not be repeated here.",
       examples: ['open_campaigns'],
     })
   ),
@@ -659,13 +622,6 @@ export const DataSourceSchema = Schema.Struct({
       examples: ['slug', 'id'],
     })
   ),
-  /** Search engine backend (search mode only) */
-  searchEngine: Schema.optional(
-    SearchEngineSchema.annotate({
-      description:
-        "Search backend for this data source (default: 'client'). 'fts' ships only the first `limit` rows and answers each query from the database, over the fields the records endpoint's `q` searches, and searchFields does not narrow it; 'trigram' and 'hybrid' search as 'client' does.",
-    })
-  ),
   /** Fields to search across (search mode only) */
   searchFields: Schema.optional(
     Schema.Array(
@@ -678,16 +634,6 @@ export const DataSourceSchema = Schema.Struct({
         examples: [['name', 'description']],
       }),
       Schema.check(Schema.isMinLength(1))
-    )
-  ),
-  /** Debounce delay for search input in milliseconds */
-  debounceMs: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description: 'Debounce delay for search input (ms)',
-        examples: [300, 500],
-      }),
-      Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0))
     )
   ),
   /** Maximum number of rows the component shows in all */
@@ -720,41 +666,6 @@ export const DataSourceSchema = Schema.Struct({
     })
   ),
   /**
-   * How the bound data is refreshed after the initial load (default: none).
-   *
-   * Honoured by the components drawn in the browser: a `table` bound to its
-   * table, a `list` drawn with `listDisplay.itemTemplate`, a `kanban`, a `kpi`
-   * and a `chart`. Components following the same table on one page share one
-   * subscription. Refused on rows the server draws (a `container` with a
-   * `dataSource`, a `list` without an item template); ignored by a `table`
-   * bound to one of its table's views.
-   */
-  refreshMode: Schema.optional(
-    RefreshModeSchema.annotate({
-      description:
-        "Data refresh strategy for this binding (default: 'none'). 'poll' re-reads every pollIntervalMs; 'realtime' subscribes to the table's change feed, one subscription per table per page. Honoured by a table bound to its table, a list drawn with listDisplay.itemTemplate, a kanban, a kpi and a chart; refused on rows the server draws (a container with a dataSource, a list without an item template); ignored by a table bound to one of its table's views.",
-    })
-  ),
-  /**
-   * Poll interval in milliseconds (used when `refreshMode` is `poll`).
-   *
-   * Must be between 1000 (1s minimum, prevents request floods) and 300000
-   * (5min maximum). Defaults to 30000 (30s) when `refreshMode` is `poll` and
-   * no interval is specified. Silently ignored when `refreshMode` is not
-   * `poll`.
-   */
-  pollIntervalMs: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        description:
-          "Polling interval in milliseconds for refreshMode: poll (min 1000, max 300000). Defaults to 30000 when omitted, and is ignored unless refreshMode is 'poll'.",
-        defaultNote: '30000',
-        examples: [3000, 5000, 10_000],
-      }),
-      Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1000, maximum: 300_000 }))
-    )
-  ),
-  /**
    * The reader's own related row, joined onto every item as `$record.<as>`.
    * See `DataSourceMineSchema`.
    */
@@ -780,5 +691,3 @@ export type SortDirection = Schema.Schema.Type<typeof SortDirectionSchema>
 export type PaginationStyle = Schema.Schema.Type<typeof PaginationStyleSchema>
 /** @public */
 export type DataSourceMode = Schema.Schema.Type<typeof DataSourceModeSchema>
-/** @public */
-export type SearchEngine = Schema.Schema.Type<typeof SearchEngineSchema>

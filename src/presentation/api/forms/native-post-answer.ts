@@ -17,7 +17,8 @@
  * would serve her: the access gate, the language and the cache rules are the
  * ones every page passes through. A post over the form's rate limit is answered
  * `429` with the same page, the limit's notice above the form in the page's
- * language, and its `Retry-After`. Anything else keeps its existing answer.
+ * language, and its `Retry-After`. A success printing a quiz's grade is
+ * answered `200` with its page, the grade printed. Anything else keeps its answer.
  */
 
 import {
@@ -28,17 +29,35 @@ import {
   FormRateLimitedError,
 } from '@/application/use-cases/forms/submit-form'
 import { isBusinessRuleViolationError } from '@/domain/errors/business-rule-violation-error'
+import { successOfEnding } from '@/domain/models/app/forms/form-endings-service'
 import { FORM_ANSWERED_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
-import { markRefusedFields, withFormNotice } from '@/presentation/render/forms/form-refused-markup'
+import {
+  markRefusedFields,
+  withFormNotice,
+  withPrintedSuccessMessage,
+} from '@/presentation/render/forms/form-refused-markup'
+import { awaitForm } from './form-program'
+import { formAlreadyAnswered } from './one-response-gate'
+import { gradedMessage, releasedScore } from './quiz-success-message'
+import {
+  REPEAT_ROWS_HEADER,
+  repeatRowsHeaderOf,
+  requestedRowCountsOf,
+  rowChangeOf,
+} from './repeat-row-posts'
+import { formNotFound } from './submission-refusals'
+import { resolveSubmitRedirectTarget, respondSubmissionFailure } from './submission-responses'
 import {
   answeredFormOf,
-  resolveSubmitRedirectTarget,
-  respondSubmissionFailure,
+  answeredPageTarget,
+  endingRedirectTarget,
   respondSubmissionSuccess,
-} from './submission-responses'
+  type AcceptedSubmission,
+} from './submission-success'
 import type { SubmitFormResult } from '@/application/use-cases/forms/submit-form'
+import type { Form } from '@/domain/models/app/forms'
 import type { Result } from 'effect'
 import type { Context, Hono } from 'hono'
 
@@ -58,12 +77,15 @@ export const rememberPageApp = (c: Context, honoApp: Hono): Context => {
 function fieldErrorsOf(
   failure: unknown
 ): readonly { readonly name: string; readonly message: string }[] {
-  if (
-    failure instanceof FormFieldRequiredError ||
-    failure instanceof FormFieldFormatError ||
-    failure instanceof FormFieldForeignKeyError ||
-    failure instanceof FormFieldConstraintError
-  ) {
+  // Under the field, an empty required one reads the browser's own words.
+  if (failure instanceof FormFieldRequiredError) {
+    return [{ name: failure.fieldName, message: failure.fieldMessage }]
+  }
+  // A format refusal may name several fields at once, each drawn under its own question.
+  if (failure instanceof FormFieldFormatError) {
+    return [{ name: failure.fieldName, message: failure.message }, ...(failure.alsoRefused ?? [])]
+  }
+  if (failure instanceof FormFieldForeignKeyError || failure instanceof FormFieldConstraintError) {
     return failure.fieldName ? [{ name: failure.fieldName, message: failure.message }] : []
   }
   if (failure instanceof FieldValidationError && failure.field !== undefined) {
@@ -77,6 +99,30 @@ function fieldErrorsOf(
   return []
 }
 
+/**
+ * The header the page drawn again for a refused post is asked with: the form's
+ * page then opens on the questions rather than on its welcome. Sent by anyone
+ * else, it only skips that welcome.
+ */
+const REDRAW_HEADER = 'x-sovrium-form-redraw'
+
+/** What a form page's request says of a redraw: the page opens on the questions. */
+export const redrawnPageLink = (
+  c: Context
+): { readonly redrawn: true; readonly answers?: Readonly<Record<string, unknown>> } | undefined => {
+  if (c.req.header(REDRAW_HEADER) !== '1') return undefined
+  // A repeating group is drawn with the rows posted; their answers are written in after.
+  const rows = Object.entries(requestedRowCountsOf(c))
+  return rows.length === 0
+    ? { redrawn: true }
+    : {
+        redrawn: true,
+        answers: Object.fromEntries(
+          rows.map(([group, count]) => [group, Array.from({ length: count }, () => ({}))])
+        ),
+      }
+}
+
 /** The request headers a page drawn again for this visitor keeps: her session and language. */
 const VISITOR_HEADERS = ['cookie', 'accept-language', 'user-agent'] as const
 
@@ -87,12 +133,40 @@ const withoutAnsweredMarker = (target: string): string => {
   return `${url.pathname}${url.search}`
 }
 
+/** A page drawn again for the visitor, the address it was drawn from, and its own policies. */
+interface PostedPage {
+  readonly html: string
+  readonly page: string
+  readonly headers: Readonly<Record<string, string>>
+}
+
 /**
- * The page a native post came from, drawn again for this visitor — or
- * `undefined` when there is none to draw (no same-origin referring page, an
- * API address, a page that does not answer with HTML).
+ * The headers of the page drawn again that its answer keeps: who may frame it
+ * and what it may load (an embeddable form, a form drawing media), and the
+ * features it grants (a recorder's microphone). Without them a refused post in
+ * a frame on another site would be refused the frame.
  */
-async function drawPostedPage(c: Context): Promise<string | undefined> {
+const PAGE_POLICY_HEADERS = ['content-security-policy', 'permissions-policy'] as const
+
+const pagePoliciesOf = (page: Response): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    PAGE_POLICY_HEADERS.flatMap((name) => {
+      const value = page.headers.get(name)
+      return value === null ? [] : [[name, value]]
+    })
+  )
+
+/**
+ * The page a native post came from, drawn again for this visitor (at `address`
+ * when given, else without the answered marker) — or `undefined` when there is
+ * none to draw (no same-origin referring page, an API address, a page that
+ * does not answer with HTML).
+ */
+async function drawPostedPage(
+  c: Context,
+  answers: Readonly<Record<string, unknown>> = {},
+  address?: (target: string) => string
+): Promise<PostedPage | undefined> {
   const honoApp = PAGE_APPS.get(c.req.raw)
   const target = resolveSubmitRedirectTarget(c)
   if (honoApp === undefined || target.startsWith('/api/')) return undefined
@@ -102,9 +176,21 @@ async function drawPostedPage(c: Context): Promise<string | undefined> {
       return value === undefined ? [] : [[name, value]]
     })
   )
-  const page = await honoApp.request(withoutAnsweredMarker(target), { headers })
+  // A repeating group is drawn with as many rows as were posted, so each answer finds its field.
+  const rows = repeatRowsHeaderOf(answers)
+  const page = await honoApp.request((address ?? withoutAnsweredMarker)(target), {
+    headers: {
+      ...headers,
+      [REDRAW_HEADER]: '1',
+      ...(rows === undefined ? {} : { [REPEAT_ROWS_HEADER]: rows }),
+    },
+  })
   if (!page.ok || !(page.headers.get('content-type') ?? '').includes('text/html')) return undefined
-  return page.text()
+  return {
+    html: await page.text(),
+    page: withoutAnsweredMarker(target),
+    headers: pagePoliciesOf(page),
+  }
 }
 
 /**
@@ -124,10 +210,37 @@ export async function answerRefusedNativePost(
 ): Promise<Response | undefined> {
   const errors = refused.isJsonClient ? [] : fieldErrorsOf(refused.failure)
   if (errors.length === 0) return undefined
-  const page = await drawPostedPage(c)
-  if (page === undefined) return undefined
-  const html = markRefusedFields(page, formName, { errors, answers: refused.answers })
-  return html === undefined ? undefined : c.html(html, 400)
+  const drawn = await drawPostedPage(c, refused.answers)
+  if (drawn === undefined) return undefined
+  const html = markRefusedFields(drawn.html, formName, {
+    errors,
+    answers: refused.answers,
+    page: drawn.page,
+  })
+  return html === undefined ? undefined : c.html(html, 400, drawn.headers)
+}
+
+/**
+ * A form posted without JavaScript by a repeating group's add or remove
+ * button: its page drawn again for this visitor with one row more or less and
+ * every answer kept, nothing submitted. `undefined` when there is no page to
+ * draw, and the caller refuses the post.
+ */
+export async function answerRowChangePost(
+  c: Context,
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>,
+  isJsonClient: boolean
+): Promise<Response | undefined> {
+  const answers = isJsonClient ? undefined : rowChangeOf(form, body)
+  if (answers === undefined) return undefined
+  const drawn = await drawPostedPage(c, answers)
+  const html =
+    drawn === undefined
+      ? undefined
+      : markRefusedFields(drawn.html, form.name, { errors: [], answers, page: drawn.page })
+  // No page to draw: refused as an unknown form's post is.
+  return html === undefined ? formNotFound(c) : c.html(html, 200, drawn?.headers)
 }
 
 /** The language a drawn page is written in, from its `<html lang>`. */
@@ -151,37 +264,50 @@ async function answerRateLimitedNativePost(
 ): Promise<Response | undefined> {
   const { failure } = refused
   if (refused.isJsonClient || !(failure instanceof FormRateLimitedError)) return undefined
-  const page = await drawPostedPage(c)
+  const drawn = await drawPostedPage(c, refused.answers)
   const answered =
-    page === undefined
+    drawn === undefined
       ? undefined
-      : markRefusedFields(page, formName, { errors: [], answers: refused.answers })
+      : markRefusedFields(drawn.html, formName, {
+          errors: [],
+          answers: refused.answers,
+          page: drawn.page,
+        })
   if (answered === undefined) return undefined
   const message = resolveInterpreterString('forms.rateLimited', pageLanguageOf(answered))
   const html = withFormNotice(answered, formName, message)
   if (html === undefined) return undefined
-  return c.html(html, 429, { 'Retry-After': String(failure.retryAfterSec) })
+  return c.html(html, 429, {
+    ...drawn?.headers,
+    'Retry-After': String(failure.retryAfterSec),
+  })
 }
 
 /**
  * The response to a submission the program has answered: a refusal (drawn on
  * its page for a native post that names fields), or the success — the JSON
- * answer, or a native post sent back to its page, with the success page in the
- * form's place for a `successPage` form.
+ * answer naming the ending the server chose, or a native post sent back to its
+ * page (with that success page in the form's place) or, when the ending
+ * redirects, to the address its config declares.
  */
 export async function answerSubmission(
   c: Context,
   submission: {
-    readonly form: Readonly<{
-      readonly name: string
-      readonly onSuccess?: { readonly type: string }
-    }>
+    readonly form: Readonly<Pick<Form, 'name' | 'onSuccess' | 'endings' | 'quiz'>>
     readonly isJsonClient: boolean
     readonly answers: Readonly<Record<string, unknown>>
     readonly result: Result.Result<SubmitFormResult, unknown>
     readonly links: {
       readonly editUrlFor: (submissionId: string | null) => { readonly editUrl?: string }
+      readonly resultUrlFor?: (submissionId: string | null) => { readonly resultUrl?: string }
+      readonly manageUrlFor?: (booked: unknown) => { readonly manageUrl?: string }
     }
+    /** What became of the copy of the answers she asked for, when she did. */
+    readonly answerCopy?: AcceptedSubmission['answerCopy']
+    /** The results page the confirmation links to, when the respondent may read it. */
+    readonly resultsUrl?: string | undefined
+    /** A `$t:` text resolved in the language the form was served in. */
+    readonly translate?: ((text: string) => string) | undefined
   }
 ): Promise<Response> {
   const { form, isJsonClient, answers, result } = submission
@@ -192,9 +318,63 @@ export async function answerSubmission(
       (await answerRateLimitedNativePost(c, form.name, refusal))
     return page ?? respondSubmissionFailure(c, isJsonClient, result.failure)
   }
-  return respondSubmissionSuccess(c, isJsonClient, {
-    ...result.success,
+  const { ending } = result.success
+  const success = successOfEnding(form, ending)
+  const away = isJsonClient || ending === undefined ? undefined : endingRedirectTarget(success)
+  if (away !== undefined) return c.redirect(away, 303)
+  return answerAccepted(c, isJsonClient, {
+    submissionId: result.success.submissionId,
+    linkedRecordId: result.success.linkedRecordId,
+    record: result.success.record,
     ...submission.links.editUrlFor(result.success.submissionId),
-    answeredForm: answeredFormOf(form),
+    ...submission.links.manageUrlFor?.(result.success.booking),
+    answeredForm: answeredFormOf(form, success),
+    ending,
+    answerCopy: submission.answerCopy,
+    resultsUrl: submission.resultsUrl,
+    ...gradedMessage(success, result.success.quiz, submission.translate),
+    ...submission.links.resultUrlFor?.(result.success.submissionId),
+    ...releasedScore(submission.form, result.success.quiz),
   })
 }
+
+/**
+ * A native post whose success prints a quiz's grade (`message`), answered
+ * `200` with its success drawn and the grade printed, since an address would
+ * let it be forged; `undefined` for any other success, or with no page to draw.
+ */
+async function gradedNativePage(
+  c: Context,
+  accepted: AcceptedSubmission
+): Promise<Response | undefined> {
+  const { answeredForm, message } = accepted
+  if (message === undefined || answeredForm === undefined) return undefined
+  const drawn = await drawPostedPage(c, {}, (target) => answeredPageTarget(target, accepted))
+  const html = drawn && withPrintedSuccessMessage(drawn.html, answeredForm, message)
+  if (html === undefined) return undefined
+  return c.html(html, 200, { ...drawn?.headers, 'Cache-Control': 'private, no-store' })
+}
+
+/** An accepted submission's answer: its graded page for a native post, else as always. */
+async function answerAccepted(
+  c: Context,
+  isJsonClient: boolean,
+  accepted: AcceptedSubmission
+): Promise<Response> {
+  const page = isJsonClient ? undefined : await gradedNativePage(c, accepted)
+  return page ?? respondSubmissionSuccess(c, isJsonClient, accepted)
+}
+
+/**
+ * A repeat answer to a form taking one answer, posted without JavaScript: the
+ * page it was posted from, drawn again for this visitor, which now carries the
+ * form's "already answered" notice (and, on the form's own page, her way back
+ * and Sign out), refused `403`. A JSON client, or a post with no page to draw,
+ * keeps the plain refusal.
+ */
+export const answerRepeatedPost = (c: Context, isJsonClient: boolean) =>
+  awaitForm(async () => {
+    const drawn = isJsonClient ? undefined : await drawPostedPage(c)
+    if (drawn === undefined) return formAlreadyAnswered(c, isJsonClient)
+    return c.html(drawn.html, 403, { ...drawn.headers, 'Cache-Control': 'private, no-store' })
+  })

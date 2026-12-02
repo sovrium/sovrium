@@ -12,6 +12,7 @@ import {
   type AutomationPauseReason,
   type AutomationPauseRow,
 } from '@/application/ports/repositories/automations/automation-pause-repository'
+import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { readSovriumDevClock } from '@/domain/models/process-env/dev-clock'
 import {
   authUsersTable,
@@ -70,7 +71,7 @@ const members: MembersOverDatabase<typeof AutomationPauseRepository> = {
         // Display name first, email as the fallback identifier, null when the
         // account was erased. Never a fabricated placeholder — the console
         // renders "unknown" from the null rather than being told a name.
-        pausedBy: row.userName ?? row.userEmail ?? null,
+        pausedBy: row.userName ?? readableAddress(row.userEmail),
         pausedAt: row.pausedAt,
         // The column is free text in storage; only the platform writes it, with
         // the one value the contract names.

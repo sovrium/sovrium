@@ -20,7 +20,10 @@
 
 import { useContext, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react'
 import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-match-service'
-import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
+import {
+  computeButtonDefaultClasses,
+  buttonSlotAttributes,
+} from '@/presentation/design/button-default-classes'
 import { renderCardChild, substitute, type CardChildClasses } from '../kanban/card-template'
 import { renderToast } from '../runtime/toast'
 import { GalleryViewerRowsContext, type GalleryViewerRows } from './gallery-classes-context'
@@ -33,10 +36,19 @@ type Node = Readonly<Record<string, unknown>>
 const recordCondition = (child: Node): FieldCondition | undefined =>
   (child['visibility'] as { readonly record?: FieldCondition } | undefined)?.record
 
-/** The toast a crud action's outcome declares. */
-const outcomeToast = (action: Node, outcome: 'onSuccess' | 'onError') =>
-  (action[outcome] as { readonly toast?: { message?: string; variant?: string } } | undefined)
-    ?.toast
+type Toast = { readonly message?: string; readonly variant?: string }
+type Outcome = { readonly toast?: Toast; readonly created?: Outcome; readonly deleted?: Outcome }
+
+/**
+ * The toast a crud action's outcome declares. A toggle's `onSuccess` may be
+ * split by direction: `created` when the press made her row, `deleted` when it
+ * removed it; a direction the split leaves out shows nothing.
+ */
+const outcomeToast = (action: Node, outcome: 'onSuccess' | 'onError', created: boolean) => {
+  const slot = action[outcome] as Outcome | undefined
+  const split = slot !== undefined && ('created' in slot || 'deleted' in slot)
+  return split ? (created ? slot.created : slot.deleted)?.toast : slot?.toast
+}
 
 /** A numeric id sent as a number, as a relationship is written. */
 const idValue = (raw: unknown): unknown =>
@@ -96,15 +108,17 @@ function CardButton({
     if (!toggles || own === undefined || busy) return
     setBusy(true)
     const item = String(record['id'])
+    const creates = own.rows[item] === null || own.rows[item] === undefined
     const row = await switchRow(own, item).catch(() => undefined)
     setBusy(false)
-    const toast = outcomeToast(action, row === undefined ? 'onError' : 'onSuccess')
+    const toast = outcomeToast(action, row === undefined ? 'onError' : 'onSuccess', creates)
     if (toast?.message !== undefined) renderToast(toast.message, toast.variant)
     if (row !== undefined) own.setRow(item, row)
   }
   const row = own?.rows[String(record['id'])]
   return (
     <button
+      {...buttonSlotAttributes('sm')}
       type="button"
       aria-pressed={toggles ? row !== null && row !== undefined : undefined}
       disabled={busy}

@@ -37,7 +37,11 @@ import {
   type RouteParamLookup,
 } from '@/domain/models/app/tables/route-param-lookup-service'
 import { decodeStoredJsonColumns } from '@/domain/models/app/tables/stored-json-service'
-import { readRecordForCaller, readRowsForCaller } from './record-read-gate'
+import { readRecordForCaller } from './caller-record-read'
+import { readRowsForCaller } from './record-read-gate'
+import { boundViewOf, readViewRowsForCaller } from './view-route-rows'
+import type { NestedListBatch } from './nested-list-batch'
+import type { CallerRowsQuery } from './record-read-gate'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 
 type ReadRecordInput = Parameters<typeof readRecordForCaller>[0]
@@ -50,6 +54,8 @@ export type BoundRowAt = { readonly param: string; readonly value: string } | 'f
 export interface SingleBindingQuery {
   readonly filter?: readonly DataFilter[]
   readonly sort?: readonly DataSort[]
+  /** One of the table's declared views: the record is the one its route serves. */
+  readonly view?: string | number
 }
 
 /**
@@ -61,6 +67,8 @@ export async function readBoundRecordForCaller(
   input: Omit<ReadRecordInput, 'at'> & {
     readonly at: BoundRowAt
     readonly binding: SingleBindingQuery | undefined
+    /** The one read the copies of this binding in each row of a list share. */
+    readonly batch?: NestedListBatch | undefined
   }
 ): Promise<RecordRow | undefined> {
   const record = await readBoundRow(input)
@@ -69,42 +77,83 @@ export async function readBoundRecordForCaller(
   return record === undefined ? undefined : decodeStoredJsonColumns(table, record)
 }
 
+/** A binding naming no declared view: its row is read through the records gate. */
+const NOT_VIEWED = Symbol('not viewed')
+
+/**
+ * The first row a view's route serves the reader among those `filter` keeps,
+ * when the binding names one of its table's views: a record the view leaves
+ * out is then missing, for a reader the table admits too. A route segment
+ * compared with a field the view leaves out names no record: the route cannot
+ * be asked about that field, and dropping the condition would answer the
+ * view's first row for any address.
+ */
+async function readThroughView(
+  reader: Pick<ReadRecordInput, 'app' | 'tableName' | 'db'>,
+  binding: SingleBindingQuery | undefined,
+  filter: readonly DataFilter[]
+): Promise<RecordRow | undefined | typeof NOT_VIEWED> {
+  const viewed = boundViewOf(reader.app, { table: reader.tableName, view: binding?.view })
+  if (viewed === undefined) return NOT_VIEWED
+  if (filter.some((condition) => viewed.leftOut.has(condition.field))) return undefined
+  return (await readViewRowsForCaller(viewed, { filter, pageSize: 1 }, reader.db)).rows[0]
+}
+
+/** The condition naming the route segment's row; none for the first row the reader may read. */
+const pinOf = (at: RouteParamLookup | 'first-readable'): readonly DataFilter[] =>
+  at === 'first-readable' ? [] : [{ field: at.field, operator: 'eq', value: at.value }]
+
 /** The bound row as the driver hands it back (see {@link readBoundRecordForCaller}). */
 async function readBoundRow(
   input: Parameters<typeof readBoundRecordForCaller>[0]
 ): Promise<RecordRow | undefined> {
-  const { binding, at: bound, fields, ...reader } = input
-  const at = bound === 'first-readable' ? bound : lookupOf(reader, bound)
+  const { binding, at: bound, fields, batch, ...reader } = input
+  const at = bound === 'first-readable' ? bound : lookupOf(reader, bound, binding)
   if (at === undefined) return undefined
   const filter = binding?.filter ?? []
+  const pin = pinOf(at)
+  const viewed = await readThroughView(reader, binding, [...filter, ...pin])
+  if (viewed !== NOT_VIEWED) return viewed
   if (filter.length === 0) return readRecordForCaller({ ...reader, at, fields })
-  const pin: readonly DataFilter[] =
-    at === 'first-readable' ? [] : [{ field: at.field, operator: 'eq', value: at.value }]
-  const { rows } = await readRowsForCaller({
-    ...reader,
-    query: {
-      filter: [...filter, ...pin],
-      ...(binding?.sort !== undefined ? { sort: binding.sort } : {}),
-      ...(fields !== undefined ? { fields } : {}),
-      pageSize: 1,
-      page: 1,
-    },
-  })
+  const query = {
+    filter: [...filter, ...pin],
+    ...(binding?.sort !== undefined ? { sort: binding.sort } : {}),
+    ...(fields !== undefined ? { fields } : {}),
+  }
+  return firstRowOf(reader, query, batch)
+}
+
+/** The first row `query` matches for the reader, from her batch's one read when it is a copy's. */
+async function firstRowOf(
+  reader: Omit<ReadRecordInput, 'at' | 'fields'>,
+  matching: CallerRowsQuery,
+  batch: NestedListBatch | undefined
+): Promise<RecordRow | undefined> {
+  const query = { ...matching, pageSize: 1, page: 1 }
+  const readAll = (asked: CallerRowsQuery) => readRowsForCaller({ ...reader, query: asked })
+  const { rows } = (await batch?.(reader.tableName, query, readAll)) ?? (await readAll(query))
   return rows[0]
 }
 
 /**
  * The column and value a route segment is compared with, or `undefined` for no
  * row. A table the config does not declare has no columns to read, so its
- * segment keeps naming the column it is named after.
+ * segment keeps naming the column it is named after. Through a view, a column
+ * is readable when the view serves it: its route, and its grant, decide who
+ * reads it, as they do for the record itself.
  */
 function lookupOf(
   { app, tableName, session }: Pick<ReadRecordInput, 'app' | 'tableName' | 'session'>,
-  segment: Exclude<BoundRowAt, 'first-readable'>
+  segment: Exclude<BoundRowAt, 'first-readable'>,
+  binding: SingleBindingQuery | undefined
 ): RouteParamLookup | undefined {
   const table = app.tables?.find((candidate) => candidate.name === tableName)
   if (table === undefined) return { field: segment.param, value: segment.value }
+  const viewed = boundViewOf(app, { table: tableName, view: binding?.view })
   // A column the reader may not read names no record for her (no query is run).
-  const readable = columnReadableBy(app, tableName, callerReaderFromSession(session, app))
+  const readable =
+    viewed === undefined
+      ? columnReadableBy(app, tableName, callerReaderFromSession(session, app))
+      : (field: string) => !viewed.leftOut.has(field)
   return routeParamLookupOf(table, segment, { scopeTables: app.auth?.scopeTables, readable })
 }

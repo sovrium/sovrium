@@ -1,0 +1,44 @@
+# The team's two-week sprints. A task is planned in one; every night the
+# roll-over-sprints automation moves what an ended sprint left unfinished
+# into the sprint after it, so nothing open is left behind in the past.
+id: 4
+name: sprints
+label: Sprint
+labelPlural: Sprints
+fields:
+  - id: 1
+    name: name
+    label: Name
+    type: single-line-text
+    required: true
+  - id: 2
+    name: starts_on
+    label: Starts
+    type: date
+    required: true
+  - id: 3
+    name: ends_on
+    label: Ends
+    type: date
+    required: true
+  - id: 4
+    name: tasks
+    label: Tasks
+    type: relationship
+    relatedTable: tasks
+    relationType: one-to-many
+
+views:
+  - id: sprints_by_date
+    name: By date
+    isDefault: true
+    sorts:
+      - { field: starts_on, direction: asc }
+
+# The admin plans the sprints; the team and a guest read them (a guest sees
+# which sprint a task is planned in).
+permissions:
+  read: [admin, member, viewer]
+  create: [admin]
+  update: [admin]
+  delete: [admin]

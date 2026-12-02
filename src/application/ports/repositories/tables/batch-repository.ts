@@ -7,7 +7,11 @@
 
 import { Context, Data } from 'effect'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type {
+  InTransactionRuleJudge,
+  UpsertRuleJudge,
+} from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type { BatchRecordLinkWrites } from '@/application/ports/repositories/tables/record-links'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
 import type {
   BusinessRuleViolationError,
@@ -16,6 +20,7 @@ import type {
   UniqueConstraintViolationError,
   ValidationError,
 } from '@/domain/errors'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Effect } from 'effect'
 
 /** Why a batch restore fails: a missing id, a unique value a live record holds, a rule, or the database. */
@@ -42,6 +47,15 @@ export interface BatchCreateLink {
   readonly linkTable: string
   readonly mirrorLinkTable?: string | undefined
 }
+
+/**
+ * The fields an upsert row writes, given the record it matched (`undefined`
+ * when it inserts one).
+ */
+export type UpsertRowDrafter = (
+  fields: Readonly<Record<string, unknown>>,
+  matched: Readonly<Record<string, unknown>> | undefined
+) => Readonly<Record<string, unknown>>
 
 /**
  * Upsert operation result
@@ -78,9 +92,11 @@ export class BatchRepository extends Context.Service<
       session: Readonly<UserSession>,
       tableName: string,
       recordsData: readonly Record<string, unknown>[],
-      written?: {
+      written: {
         readonly links?: readonly (readonly BatchCreateLink[])[] | undefined
         readonly accounts?: readonly AccountReference[]
+        /** The write-only columns stored encrypted, sealed by the INSERT builder. */
+        readonly encrypted: EncryptedColumns
       }
     ) => Effect.Effect<readonly Record<string, unknown>[], DatabaseError | ValidationError>
 
@@ -96,25 +112,38 @@ export class BatchRepository extends Context.Service<
         readonly id: string
         readonly fields?: Record<string, unknown>
       }[],
-      written?: {
+      written: {
         readonly accounts?: readonly AccountReference[] | undefined
         readonly judge?: InTransactionRuleJudge | undefined
         /** Columns written only while empty (signatures): a filled one refuses the batch. */
         readonly writeOnce?: readonly string[] | undefined
+        /** The write-only columns stored encrypted, sealed by the SET builder. */
+        readonly encrypted: EncryptedColumns
+        /** Per record id, the reviewed AI fields whose proposal the batch accepts. */
+        readonly acceptedProposals?: Readonly<Record<string, readonly string[]>> | undefined
+        /** Per record id, the many-to-many links its lists add and remove, written with the rows. */
+        readonly links?: Readonly<Record<string, BatchRecordLinkWrites>> | undefined
       }
     ) => Effect.Effect<
       readonly Record<string, unknown>[],
       DatabaseError | ValidationError | BusinessRuleViolationError
     >
 
-    /** Delete every record in one transaction, the rules judged inside it as for `batchUpdate`. */
+    /**
+     * Delete every record in one transaction, the rules judged inside it as for
+     * `batchUpdate`. `appId`, the app's name, keys the delete of the records'
+     * AI-field statuses on their index.
+     */
     readonly batchDelete: (
       session: Readonly<UserSession>,
       tableName: string,
       recordIds: readonly string[],
-      options?: {
+      options: {
         readonly permanent?: boolean | undefined
         readonly judge?: InTransactionRuleJudge | undefined
+        readonly appId: string
+        /** The forms booking into the table: their submission goes with a record deleted for good. */
+        readonly erasedForms?: readonly string[] | undefined
       }
     ) => Effect.Effect<number, DatabaseError | BusinessRuleViolationError>
 
@@ -156,11 +185,19 @@ export class BatchRepository extends Context.Service<
          * row matches under its position, and the row a row matching none
          * will insert under `upsertCreateKey`, judged as a create. A refusal
          * writes none of the upsert's rows, the rows it would have created
-         * included.
+         * included. It may also answer a conflict ({@link UpsertRuleJudge}).
          */
-        readonly judge?: InTransactionRuleJudge | undefined
+        readonly judge?: UpsertRuleJudge | undefined
         /** Columns a matched row has written only while empty (signatures), as on `batchUpdate`. */
         readonly writeOnce?: readonly string[] | undefined
+        /** The write-only columns stored encrypted, sealed by both builders. */
+        readonly encrypted: EncryptedColumns
+        /**
+         * The fields a row writes once the record it matches is known (none
+         * for a row it inserts): on SQLite, the AI fields' first drafts merged
+         * in, as a single write merges them. Absent: the row as sent.
+         */
+        readonly drafted?: UpsertRowDrafter | undefined
       }
     ) => Effect.Effect<
       UpsertResult,

@@ -132,6 +132,8 @@ export const EXCLUDED_TYPES: Readonly<Record<string, string>> = {
   form: 'Renders a live submit control, over the fields you declare on it or writing a record back to the table it binds; a preview frame may carry no write path (ADR-022 A3 clause 2).',
   questionnaire:
     'Submits each answer through the form it names; a preview frame may carry no write path (ADR-022 A3 clause 2).',
+  spreadsheet:
+    'Writes every edit of a cell back to the record it shows, through the sheet operations endpoint; a preview frame may carry no write path (ADR-022 A3 clause 2).',
 }
 
 /**
@@ -237,6 +239,8 @@ export const COMPONENT_TYPE_PURPOSES: Readonly<Record<string, string>> = {
   list: 'Records as rows with a title, a subtitle and a trailing value.',
   matrix:
     'Two sets of things crossed, each intersection a glyph rather than a word: rows and columns are nodes of the graph `dataSource` names, and a cell is the edge between them.',
+  spreadsheet:
+    'A spreadsheet over one record: several sheets of free cells holding values or formulas, edited in place with a formula bar.',
   questionnaire:
     'A questionnaire: one question per screen, answered by choosing, with a count of how many remain.',
   table:
@@ -295,6 +299,7 @@ export const COMPONENT_TYPE_PURPOSES: Readonly<Record<string, string>> = {
     'Events on a line: declared in the config, or every record of a table between two dates.',
 
   // navigation
+  backlinks: 'The pages that link to this one, each a link the reader may follow.',
   breadcrumb: 'A Breadcrumb: where the reader is, as a path they can climb back up.',
   command: 'A Command palette: search everything from anywhere, opened with a keyboard shortcut.',
   'context-menu':

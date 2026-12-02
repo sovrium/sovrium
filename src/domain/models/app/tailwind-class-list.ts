@@ -27,16 +27,31 @@ import { Schema } from 'effect'
  * stylesheet.
  *
  * Such a class is not a styling choice; it is an outbound request declared in a
- * styling field. Five CSS constructs do it, and this schema refuses all five
- * inside an arbitrary value:
+ * styling field. The rule has two halves, read in this order.
  *
- * | Construct      | What it actually does                                             |
- * | -------------- | ----------------------------------------------------------------- |
- * | `url(`         | Fetches a resource — any origin, on every render                  |
- * | `image-set(`   | The same, with a resolution-picked set of them                    |
- * | `attr(`        | Reads a DOM attribute into rendered content                       |
- * | `expression(`  | Legacy IE construct that EXECUTES script from a stylesheet        |
- * | `@import`      | Pulls a remote stylesheet into the document                       |
+ * **Characters, over the whole token, in two passes.** First, a class may not
+ * hold a backslash, a semicolon, a brace or a control character (U+0000 to
+ * U+001F, U+007F) anywhere. None belongs in a class name. The backslash is the
+ * one that lets a CSS escape spell a function name the text check below would
+ * not read; the semicolon and the braces are the ones that can add a
+ * declaration or a rule. Read first, so a backslash is always reported as a
+ * backslash. Second, a double quote is held only around an attribute
+ * selector's value (`[data-state="open"]`: right after `=`, right before `]`,
+ * letters, digits, `-`, `_`, `.`, `:` or `/` between), in a class holding no
+ * single quote; the compiler writes such a class in a single-quoted directive,
+ * which it cannot close.
+ *
+ * **Functions, inside an arbitrary segment, in any letter case:**
+ *
+ * | Construct                    | What it actually does                                 |
+ * | ---------------------------- | ----------------------------------------------------- |
+ * | `url(`, `src(`               | Fetches a resource, any origin, on every render       |
+ * | `image(`, `image-set(`       | The same, as an image or a resolution-picked set      |
+ * | `cross-fade(`                | Blends images it fetches                              |
+ * | `element(`                   | Draws another element of the page as an image         |
+ * | `attr(`                      | Reads a DOM attribute into rendered content           |
+ * | `expression(`                | Legacy IE construct that EXECUTES script              |
+ * | `@import`                    | Pulls a remote stylesheet into the document           |
  *
  * ## What stays legal, deliberately
  *
@@ -81,21 +96,28 @@ import { Schema } from 'effect'
  * container-query classes.
  */
 
-/** The five constructs refused inside an arbitrary value. Order is report order. */
+/** The remedy of every construct that loads or draws another resource. */
+const ASSET_REMEDY =
+  'Reference an asset through `design.imagery` or a `design.*` token and use the generated utility instead.'
+
+/**
+ * The constructs refused inside an arbitrary value. Order is report order, and
+ * each needle is matched against the segment lowered in ASCII only: CSS reads a
+ * function name in ASCII letters, without escapes, and the backslash that would
+ * spell one otherwise is refused by the character rule before this list is read.
+ * `image-set(` covers `-webkit-image-set(`, `cross-fade(` and `element(` their
+ * prefixed forms, since the needle is a substring of each.
+ */
 const FORBIDDEN_CONSTRUCTS: ReadonlyArray<{
   readonly needle: string
   readonly remedy: string
 }> = [
-  {
-    needle: 'url(',
-    remedy:
-      'Reference an asset through `design.imagery` or a `design.*` token and use the generated utility instead.',
-  },
-  {
-    needle: 'image-set(',
-    remedy:
-      'Reference an asset through `design.imagery` or a `design.*` token and use the generated utility instead.',
-  },
+  { needle: 'url(', remedy: ASSET_REMEDY },
+  { needle: 'src(', remedy: ASSET_REMEDY },
+  { needle: 'image(', remedy: ASSET_REMEDY },
+  { needle: 'image-set(', remedy: ASSET_REMEDY },
+  { needle: 'cross-fade(', remedy: ASSET_REMEDY },
+  { needle: 'element(', remedy: ASSET_REMEDY },
   {
     needle: 'attr(',
     remedy:
@@ -112,6 +134,98 @@ const FORBIDDEN_CONSTRUCTS: ReadonlyArray<{
   },
 ]
 
+/** The printable characters no class name holds anywhere, as the refusal names them. */
+const REFUSED_CHARACTERS: Readonly<Record<string, string>> = {
+  '\\': 'a backslash',
+  ';': 'a semicolon',
+  '{': 'an opening brace',
+  '}': 'a closing brace',
+}
+
+/** True for U+0000 to U+001F and U+007F. */
+const isControlCharacter = (character: string): boolean => {
+  const code = character.codePointAt(0) ?? 0
+  return code <= 0x1f || code === 0x7f
+}
+
+/** `U+0007`: how a control character is written back in a refusal. */
+const codePointName = (character: string): string =>
+  `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
+
+/** What the refusal calls `character`, or `undefined` when the first pass lets it through. */
+const refusedCharacterName = (character: string): string | undefined =>
+  REFUSED_CHARACTERS[character] ??
+  (isControlCharacter(character) ? `the control character ${codePointName(character)}` : undefined)
+
+/** The tokens of a class list: split on whitespace, empties dropped. */
+const tokensOf = (value: string): readonly string[] =>
+  value.split(/\s+/).filter((token) => token.length > 0)
+
+/** A token as a refusal quotes it: each control character written as its code point. */
+const shownToken = (characters: readonly string[]): string =>
+  characters
+    .map((character) => (isControlCharacter(character) ? codePointName(character) : character))
+    .join('')
+
+/** What an attribute selector's quoted value may hold: letters, digits, `-`, `_`, `.`, `:`, `/`. */
+const QUOTED_VALUE_CHARACTER = /^[\p{L}\p{N}\-_.:/]$/u
+
+/**
+ * The index of the first double quote of `characters` from `from` on that is
+ * not one of an accepted pair, or `-1`. A pair opens right after `=` and
+ * closes right before `]`, holding only {@link QUOTED_VALUE_CHARACTER}s; the
+ * caller has already refused a token holding a single quote. For a pair that
+ * does not close, or holds another character, the opening quote is reported.
+ */
+const strayDoubleQuote = (characters: readonly string[], from: number): number => {
+  const open = characters.indexOf('"', from)
+  if (open === -1) return -1
+  if (characters[open - 1] !== '=') return open
+  const close = characters.indexOf('"', open + 1)
+  if (close === -1 || characters[close + 1] !== ']') return open
+  const inside = characters.slice(open + 1, close)
+  if (!inside.every((character) => QUOTED_VALUE_CHARACTER.test(character))) return open
+  return strayDoubleQuote(characters, close + 1)
+}
+
+/** The first refusal of a pass over every token, or `true`. */
+const firstRefusal = (
+  value: string,
+  refusalOf: (characters: readonly string[]) => string | undefined
+): string | true =>
+  tokensOf(value)
+    .map((token) => refusalOf(Array.from(token)))
+    .find((refusal) => refusal !== undefined) ?? true
+
+/**
+ * The first pass: a backslash, a semicolon, a brace or a control character,
+ * anywhere in any token. Read before the double quote, so a backslash is
+ * always reported as a backslash.
+ */
+const otherCharacterRefusal = (characters: readonly string[]): string | undefined => {
+  const index = characters.findIndex((character) => refusedCharacterName(character) !== undefined)
+  if (index === -1) return undefined
+  const what = refusedCharacterName(characters[index] ?? '')
+  return `\`className\` may not carry a backslash, a semicolon, a brace or a control character (found ${what} at character ${index + 1} of \`${shownToken(characters)}\`). No class name holds one: write the class without it instead.`
+}
+
+/**
+ * The second pass: a double quote is held only around an attribute selector's
+ * value (`[data-state="open"]`), in a token holding no single quote. The
+ * position counts characters from 1 inside the token.
+ */
+const doubleQuoteRefusal = (characters: readonly string[]): string | undefined => {
+  const index = characters.includes("'") ? characters.indexOf('"') : strayDoubleQuote(characters, 0)
+  if (index === -1) return undefined
+  return `\`className\` may hold a double quote only around an attribute selector's value, as in \`[data-state="open"]\`, holding letters, digits, \`-\`, \`_\`, \`.\`, \`:\` or \`/\`, in a class without a single quote (found a double quote at character ${index + 1} of \`${shownToken(characters)}\`). Write the value in single quotes instead.`
+}
+
+/** The character rule, both passes in order, returning the first refusal or `true`. */
+const characterViolation = (value: string): string | true => {
+  const other = firstRefusal(value, otherCharacterRefusal)
+  return other === true ? firstRefusal(value, doubleQuoteRefusal) : other
+}
+
 /**
  * The arbitrary-value segment of one class token, or `undefined` when it has
  * none. See the module doc for why this runs to the end of the token.
@@ -123,22 +237,21 @@ const arbitrarySegment = (token: string): string | undefined => {
   return first === -1 ? undefined : token.slice(first)
 }
 
+/** Lower case in ASCII only, the letters CSS reads a function name in. */
+const asciiLowerCase = (text: string): string =>
+  text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+
 /**
- * Validate one class list, returning the offending construct's message or
- * `true`.
- *
- * Exported as a plain predicate because two callers need the SAME message: the
- * schema below, and the record-level check on `ComponentPropsSchema`, which
- * validates the `className` / `class` values of a `Schema.Record` it cannot
- * reach with a per-value schema.
+ * The first refused construct of `value`, as its refusal, or `true`.
+ * `ignore` rewrites a token's segment before it is read (a form's widening
+ * removes the `url()` calls it admits); the refusal quotes the token as written.
  */
-export const validateTailwindClassList = (value: string): string | true => {
-  const violation = value
-    .split(/\s+/)
+const functionViolation = (value: string, ignore: (segment: string) => string): string | true => {
+  const violation = tokensOf(value)
     .flatMap((token) => {
       const segment = arbitrarySegment(token)
       if (segment === undefined) return []
-      const lowered = segment.toLowerCase()
+      const lowered = asciiLowerCase(ignore(segment))
       const construct = FORBIDDEN_CONSTRUCTS.find((candidate) => lowered.includes(candidate.needle))
       return construct ? [{ token, construct }] : []
     })
@@ -149,23 +262,56 @@ export const validateTailwindClassList = (value: string): string | true => {
 }
 
 /**
+ * The character rule alone, returning its refusal or `true`. Exported for the
+ * form class rule, which reads it before its own `url()` widening so a
+ * backslash is always reported as a backslash.
+ */
+export const validateClassCharacters = (value: string): string | true => characterViolation(value)
+
+/**
+ * The function rule with a widening: `admitted` removes from a segment the
+ * calls a class list may make (a form's `url()` naming a path on this site).
+ * Exported for the form class rule; the refusal quotes the token as written.
+ */
+export const validateClassFunctions = (
+  value: string,
+  admitted: (segment: string) => string
+): string | true => functionViolation(value, admitted)
+
+/**
+ * Validate one class list, returning the first refusal or `true`: the
+ * character rule first, then the function rule.
+ *
+ * Exported as a plain predicate because several callers need the SAME message:
+ * the schema below, the plain-string class keys that carry the check, and the
+ * record-level check on `ComponentPropsSchema`, which validates the
+ * `className` / `class` values of a `Schema.Record` it cannot reach with a
+ * per-value schema.
+ */
+export const validateTailwindClassList = (value: string): string | true => {
+  const characters = characterViolation(value)
+  return characters === true ? functionViolation(value, (segment) => segment) : characters
+}
+
+/** The class rule as a check, for a class key that carries its own description. */
+export const tailwindClassListCheck = Schema.makeFilter((value: string) =>
+  validateTailwindClassList(value)
+)
+
+/**
  * A Tailwind class list: space-separated utilities, arbitrary values allowed,
- * asset-fetching and script-executing CSS constructs refused.
+ * characters no class name holds refused, and constructs that load or draw
+ * another resource, or execute script, refused inside an arbitrary value.
  */
 export const TailwindClassListSchema = Schema.String.pipe(
   Schema.annotate({
     identifier: 'TailwindClassList',
     title: 'Tailwind Class List',
     description:
-      'Space-separated Tailwind utilities. Arbitrary values (`bg-[oklch(…)]`, `text-(length:--sv-density-text)`) and `$var` substitution tokens are allowed; `url(`, `image-set(`, `attr(`, `expression(` and `@import` are refused inside an arbitrary value.',
+      'Space-separated Tailwind utilities. Arbitrary values (`bg-[oklch(…)]`, `text-(length:--sv-density-text)`) and `$var` substitution tokens are allowed. A class may not hold a backslash, a semicolon, a brace or a control character, nor a double quote except around the value of an attribute selector (`[data-state="open"]`), and an arbitrary value may not call `url(`, `src(`, `image(`, `image-set(`, `cross-fade(`, `element(`, `attr(`, `expression(` or `@import`, in any letter case.',
     examples: ['p-4 md:p-8', 'bg-[oklch(0.5_0.1_250)] text-(length:--sv-density-text)', ''],
   }),
-  Schema.check(
-    Schema.makeFilter((value: string) => {
-      const violation = validateTailwindClassList(value)
-      return violation === true ? true : violation
-    })
-  )
+  Schema.check(tailwindClassListCheck)
 )
 
 /** @public */

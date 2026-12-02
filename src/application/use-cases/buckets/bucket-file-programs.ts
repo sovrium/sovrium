@@ -30,7 +30,11 @@ import {
 } from '@/application/ports/services/storage-service'
 import { readRecordedFile } from '@/application/use-cases/buckets/recorded-file-read'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
-import type { StorageError, StoredSpelling } from '@/application/ports/services/storage-service'
+import type {
+  StorageError,
+  StoredSpelling,
+  UploadContent,
+} from '@/application/ports/services/storage-service'
 import type { TransformParams } from '@/domain/models/app/buckets/image-transform-params'
 
 /**
@@ -72,8 +76,9 @@ export const readBucketFile = (input: {
  * comes through here — it may still be transcoded.
  *
  * When the transform produced a concrete output format the content type reflects
- * THAT format; otherwise it falls back to the stored filename's suffix, which is
- * the only other evidence of what the bytes are.
+ * THAT format; otherwise it is the type the catalogue recorded when the file was
+ * stored (the type its content was judged to be), and the key's suffix only for
+ * a file the catalogue has no row for.
  */
 export const produceTransformedFile = (input: {
   readonly key: string
@@ -93,19 +98,25 @@ export const produceTransformedFile = (input: {
       input.acceptHeader
     )
     if (!transformed.ok) return yield* new ImageTransformRejected({ failure: transformed })
+    if (transformed.contentType !== undefined) {
+      return { bytes: transformed.bytes, contentType: transformed.contentType }
+    }
+    const facts = yield* (yield* StorageService).catalogFacts([input.key], input.bucket)
     return {
       bytes: transformed.bytes,
-      contentType: transformed.contentType ?? inferMimeFromKey(input.key),
+      contentType: facts.get(input.key)?.contentType ?? inferMimeFromKey(input.key),
     }
   }).pipe(Effect.withSpan('buckets.produce-transformed-file'))
 
 /**
  * Write a file's bytes into a bucket under an already-resolved key, recording
  * `uploadedById` — the signed-in person behind the write — as its uploader.
+ * `content` is the bytes, or an upload spooled as it arrived, which the store
+ * reads as a stream.
  */
 export const storeBucketFile = (input: {
   readonly key: string
-  readonly content: Uint8Array
+  readonly content: UploadContent
   readonly mimeType: string
   readonly bucket: string
   readonly uploadedById?: string
@@ -171,36 +182,57 @@ export type QuotaVerdict =
   | { readonly kind: 'allowed' }
   | { readonly kind: 'exceeded'; readonly projected: number; readonly cap: number }
 
+/** How much the deployment-wide storage cap leaves: the cap and what is stored now. */
+export interface StorageRoom {
+  readonly cap: number
+  readonly used: number
+}
+
 /**
- * Decide whether one more upload fits under `STORAGE_MAX_TOTAL_SIZE`.
+ * The room `STORAGE_MAX_TOTAL_SIZE` leaves: `undefined` when there is no cap,
+ * or when the total cannot be read. Read ONCE before an upload streams in, so
+ * the bytes can be counted against it as they arrive ({@link quotaVerdictOf}).
  *
  * The cap is an operator lever, so an unset or unparseable value means "no cap"
- * rather than "no uploads". A probe that FAILS also allows the write: the upload
+ * rather than "no uploads". A probe that FAILS also means no cap: the upload
  * itself is about to touch the same backend and will surface any genuine
  * connectivity problem with a better message than a quota check could — and
  * refusing every upload because the total could not be read would turn a
  * read-side outage into a write-side one.
  */
-export const checkStorageQuota = (
-  incomingSize: number
-): Effect.Effect<QuotaVerdict, never, StorageService> =>
+export const readStorageRoom: Effect.Effect<StorageRoom | undefined, never, StorageService> =
   ProcessEnv.pipe(
     Effect.flatMap((env) => {
       const cap = totalSizeCapOf(env)
-      if (cap === undefined) return Effect.succeed({ kind: 'allowed' } as const)
+      if (cap === undefined) return Effect.undefined
       return Effect.gen(function* () {
-        const storage = yield* StorageService
-        const used = yield* storage.getTotalBytes
-        const projected = used + incomingSize
-        return projected > cap
-          ? ({ kind: 'exceeded', projected, cap } as const)
-          : ({ kind: 'allowed' } as const)
+        const used = yield* (yield* StorageService).getTotalBytes
+        return { cap, used }
       }).pipe(
-        // effect-swallow: an unreadable total must not block a write. The upload that follows touches the same backend and reports a real outage itself; see this function's doc comment.
-        Effect.orElseSucceed(() => ({ kind: 'allowed' }) as const),
-        Effect.withSpan('buckets.check-quota')
+        // effect-swallow: an unreadable total must not block a write; the store the upload goes to reports a real outage itself (see this constant's doc comment).
+        Effect.orElseSucceed(() => undefined),
+        Effect.withSpan('buckets.read-storage-room')
       )
     })
+  )
+
+/** Whether `incomingSize` more bytes fit in `room`; no room read means no cap. */
+export const quotaVerdictOf = (
+  room: StorageRoom | undefined,
+  incomingSize: number
+): QuotaVerdict => {
+  if (room === undefined) return { kind: 'allowed' }
+  const projected = room.used + incomingSize
+  return projected > room.cap ? { kind: 'exceeded', projected, cap: room.cap } : { kind: 'allowed' }
+}
+
+/** Decide whether one more upload of `incomingSize` bytes fits under `STORAGE_MAX_TOTAL_SIZE`. */
+export const checkStorageQuota = (
+  incomingSize: number
+): Effect.Effect<QuotaVerdict, never, StorageService> =>
+  readStorageRoom.pipe(
+    Effect.map((room) => quotaVerdictOf(room, incomingSize)),
+    Effect.withSpan('buckets.check-quota')
   )
 
 /** `STORAGE_MAX_TOTAL_SIZE` as a positive byte count, or `undefined` for "no cap". */

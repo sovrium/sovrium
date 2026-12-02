@@ -12,9 +12,9 @@
 
 /**
  * The dialog and alert-dialog anatomy, as base-nova draws it: one class string
- * per `data-slot`, read by the hydrated dialog island AND by the zero-JS dialog
- * the server draws (`hydrate: false`), which is why it lives here rather than
- * beside the island.
+ * per `data-slot`, read by the dialog islands and by the open specimen the
+ * server draws (`open-overlay-specimen.tsx`), which is why it lives here rather
+ * than beside an island.
  *
  * Every string is base-nova's own, minus the `cn-*` style hooks the shadcn CLI
  * rewrites at install time (they name no CSS here). The surfaces bind shadcn's
@@ -128,25 +128,6 @@ export const computeDialogDescriptionClasses = (kind: DialogKind = 'dialog'): st
 
 /** The corner close button. */
 export const computeDialogCloseClasses = (): string => DIALOG_CLOSE
-
-/**
- * The zero-JS dialog (`hydrate: false`) is the same anatomy laid out without a
- * script: its root is the full-screen centring layer the click enhancer shows
- * and hides, so the overlay sits inside it (`absolute`) and the content is a
- * flow box (`relative`) rather than a `fixed`, translated popup. No
- * `data-open` ever lands on it, so it carries no motion.
- */
-const STATIC_DIALOG_OVERLAY =
-  'absolute inset-0 bg-black/10 supports-backdrop-filter:backdrop-blur-xs'
-
-const STATIC_DIALOG_CONTENT =
-  'relative grid max-h-full w-full max-w-[calc(100%-2rem)] gap-4 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm'
-
-/** The overlay of the server-drawn dialog. */
-export const computeStaticDialogOverlayClasses = (): string => STATIC_DIALOG_OVERLAY
-
-/** The content box of the server-drawn dialog. */
-export const computeStaticDialogContentClasses = (): string => STATIC_DIALOG_CONTENT
 
 /**
  * `sheet-overlay`: the same tint, fading with the sheet on Base UI's

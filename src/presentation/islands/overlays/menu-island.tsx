@@ -9,6 +9,7 @@ import { Menu } from '@base-ui/react/menu'
 import { useRef, type ReactElement } from 'react'
 import { MenuPanel } from './menu-panel'
 import { MenuTriggerButton } from './menu-trigger-content'
+import { useReadGatedMenuItems } from './use-read-gated-menu-items'
 import { useSessionBoundTrigger } from './use-session-bound-trigger'
 import type { MenuIslandProps } from './menu-island-props'
 import type { MenuItem } from './menu-item-types'
@@ -48,6 +49,9 @@ export default function MenuIsland({
   const hoverEnabled = triggerProps.triggerLabel !== undefined && openOnHover === true
   useSessionBoundTrigger()
   const host = useRef<HTMLDivElement | null>(null)
+  // Rows the page's reads leave out or disable; nothing left to choose, no trigger.
+  const shownItems = useReadGatedMenuItems(menuItems)
+  if (shownItems === undefined) return <div ref={host} />
   return (
     <div ref={host}>
       <Menu.Root>
@@ -57,7 +61,7 @@ export default function MenuIsland({
           hoverEnabled={hoverEnabled}
         />
         <MenuPanel
-          menuItems={menuItems}
+          menuItems={shownItems}
           floatingSide={floatingSide}
           floatingAlign={floatingAlign}
           popupVariant={popupVariant}

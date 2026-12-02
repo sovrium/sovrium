@@ -97,6 +97,87 @@ const DIMENSION_PATTERN = /^-?(?:\d+\.?\d*|\.\d+)(?:px|rem)$/
 const TRACKING_PATTERN = /^-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em)$/
 
 /**
+ * A step's rendered size: a number with `px` or `rem` ({@link DIMENSION_PATTERN}).
+ *
+ * A factory rather than one shared schema so each position carries its own
+ * `description`, annotated BEFORE the pattern check, which is the order in which
+ * a description reaches the published JSON Schema and the manual.
+ */
+const stepSize = (description: string) =>
+  Schema.String.pipe(
+    Schema.annotate({
+      title: 'Font Size',
+      description,
+      examples: ['3rem', '1.125rem', '14px'],
+    }),
+    Schema.check(
+      Schema.isPattern(DIMENSION_PATTERN, {
+        message:
+          'A type-scale `size` must be a number followed by `px` or `rem` (e.g. `3rem`, `14px`). Fluid values such as `clamp(…)` are not a scale step — apply them as a utility class on the element that needs them.',
+      })
+    )
+  )
+
+/**
+ * Leading, as a UNITLESS RATIO — `1.2`, not `'1.2'` and not `'48px'`.
+ *
+ * DTCG types `lineHeight` as a `number`, not a `dimension`, and that matches
+ * the better practice independently: a ratio survives a size change, whereas
+ * a fixed `48px` leading silently becomes wrong the moment the step is
+ * retuned. This is the one member whose type differs from its inert
+ * predecessor on the FACE, which was a free string.
+ */
+const stepLineHeight = (description: string) =>
+  Schema.Finite.pipe(
+    Schema.annotate({
+      title: 'Line Height',
+      description,
+      examples: [1.1, 1.5],
+    }),
+    Schema.check(
+      Schema.isGreaterThan(0, { message: 'A type-scale `lineHeight` must be greater than 0' })
+    )
+  )
+
+/**
+ * A step's size and leading on a narrow screen, below the `sm` breakpoint.
+ *
+ * Only the two quantities a phone changes: weight, tracking and face stay the
+ * step's own. The size keeps the step's units and the leading stays a ratio, so
+ * the narrow rung serialises to the token document exactly as the wide one does.
+ */
+const TypeScaleNarrowStepSchema = Schema.Struct({
+  size: stepSize('Rendered size of this step below the `sm` breakpoint, in `px` or `rem`'),
+  lineHeight: Schema.optional(
+    stepLineHeight('Leading below the `sm` breakpoint, as a unitless ratio of that size')
+  ),
+}).pipe(
+  Schema.annotate({
+    identifier: 'TypeScaleNarrowStep',
+    title: 'Narrow-Screen Step',
+    description: "The step's size, and optionally its leading, below the `sm` breakpoint",
+    examples: [{ size: '40px', lineHeight: 1.4 }],
+  })
+)
+
+/**
+ * The breakpoints a step may declare a different size below. Only `sm` today:
+ * a closed Struct, so any other key is refused by name at the decode boundary
+ * rather than silently ignored.
+ */
+const TypeScaleBelowSchema = Schema.Struct({
+  sm: TypeScaleNarrowStepSchema,
+}).pipe(
+  Schema.annotate({
+    identifier: 'TypeScaleBelow',
+    title: 'Below Breakpoint',
+    description:
+      "Sizes this step takes below a breakpoint. `sm` is the only breakpoint accepted; it is emitted as a media query on the step's CSS variables",
+    examples: [{ sm: { size: '40px', lineHeight: 1.4 } }],
+  })
+)
+
+/**
  * One step of the type scale.
  *
  * `size` is the only required member: a step declaring nothing but a size is a
@@ -109,41 +190,10 @@ export const TypeScaleStepSchema = Schema.Struct({
    *
    * Required, and restricted to the two units DTCG's `dimension` type permits.
    */
-  size: Schema.String.pipe(
-    Schema.annotate({
-      title: 'Font Size',
-      description: 'Rendered size of this step, in `px` or `rem`',
-      examples: ['3rem', '1.125rem', '14px'],
-    }),
-    Schema.check(
-      Schema.isPattern(DIMENSION_PATTERN, {
-        message:
-          'A type-scale `size` must be a number followed by `px` or `rem` (e.g. `3rem`, `14px`). Fluid values such as `clamp(…)` are not a scale step — apply them as a utility class on the element that needs them.',
-      })
-    )
-  ),
+  size: stepSize('Rendered size of this step, in `px` or `rem`'),
 
-  /**
-   * Leading, as a UNITLESS RATIO — `1.2`, not `'1.2'` and not `'48px'`.
-   *
-   * DTCG types `lineHeight` as a `number`, not a `dimension`, and that matches
-   * the better practice independently: a ratio survives a size change, whereas
-   * a fixed `48px` leading silently becomes wrong the moment the step is
-   * retuned. This is the one member whose type differs from its inert
-   * predecessor on the FACE, which was a free string.
-   */
-  lineHeight: Schema.optional(
-    Schema.Finite.pipe(
-      Schema.annotate({
-        title: 'Line Height',
-        description: 'Leading as a unitless ratio of the font size',
-        examples: [1.1, 1.5],
-      }),
-      Schema.check(
-        Schema.isGreaterThan(0, { message: 'A type-scale `lineHeight` must be greater than 0' })
-      )
-    )
-  ),
+  /** Leading, as a UNITLESS RATIO — see {@link stepLineHeight}. */
+  lineHeight: Schema.optional(stepLineHeight('Leading as a unitless ratio of the font size')),
 
   /**
    * Weight, reusing the faces' own 100–900 ladder rather than restating it.
@@ -210,12 +260,20 @@ export const TypeScaleStepSchema = Schema.Struct({
       )
     )
   ),
+
+  /**
+   * The size and leading this step takes on a narrow screen, below the `sm`
+   * breakpoint. Emitted as a media query on `--text-<step>` and its leading, so
+   * every element reading the step follows it, and carried into the token
+   * document. Absent, the step keeps one size at every width.
+   */
+  below: Schema.optional(TypeScaleBelowSchema),
 }).pipe(
   Schema.annotate({
     identifier: 'TypeScaleStep',
     title: 'Type Scale Step',
     description:
-      'One named step of the type scale: its size, and optionally its leading, weight, tracking and face',
+      'One named step of the type scale: its size, and optionally its leading, weight, tracking, face and narrow-screen size',
     examples: [
       { size: '3rem', lineHeight: 1.1, weight: 700, letterSpacing: '-0.02em', font: 'title' },
     ],

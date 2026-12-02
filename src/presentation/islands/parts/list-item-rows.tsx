@@ -12,7 +12,6 @@
  * `search/search-list-renderers.tsx`, so a `list` does not load them.
  */
 
-import React from 'react'
 import {
   substituteRecordVars,
   withDisplayLabels,
@@ -40,6 +39,7 @@ import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-for
 import type { RecordTextFields } from '@/domain/models/app/tables/record-text-service'
 import type { ListRowClasses } from '@/presentation/design/list-row-classes'
 import type { OptionChipPaint } from '@/presentation/design/option-chip-paint'
+import type React from 'react'
 
 /**
  * What the server answered about the bound table's fields, so a row prints a

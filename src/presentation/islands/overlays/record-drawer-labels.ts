@@ -36,6 +36,12 @@ export interface DrawerBuiltInLabels {
   readonly createFailed?: string
   /** The name of the banner a refused save shows (`recordDrawer.validationError`). */
   readonly validationError?: string
+  /**
+   * The question a sheet holding an unsaved edit asks before letting it go:
+   * `question`, `body` (`{title}` filled), `keep` and `discard`
+   * (`recordDrawer.discardQuestion`, `…Body`, `recordDrawer.keepEditing`, `recordDrawer.discard`).
+   */
+  readonly discardQuestion?: Readonly<Record<string, string>>
   /** The date picker's words, keyed by catalogue key (`datePicker.pick`, `datePicker.choose`). */
   readonly datePicker?: Readonly<Record<string, string>>
   /** A refused write's toast words, keyed by catalogue key (`rateLimit.retryIn`, …). */

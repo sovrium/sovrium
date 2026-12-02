@@ -144,13 +144,9 @@ export default {
   // both would give the operator two overlapping keyboard entry points.
   palette: { enabled: false },
 
-  // No `design`. The console renders on the binary's native default — shadcn/ui,
-  // base-nova with Geist — and inherits the host app's design like every page
-  // that instance serves. Its scheme follows the operator (the engine default
-  // `colorScheme` is `system`), and its code blocks follow that scheme with
-  // shadcn/ui's light and dark pair, which no config chooses. Declaring a
-  // `design` here would only restate the default. `app.test.ts` holds the key
-  // absent.
+  // No `design`. The console takes the host app's whole `design`, its sizes
+  // included, like every page the instance serves, and draws the engine's own
+  // default when the host declares none. `app.test.ts` holds this block absent.
 
   // Every page MOUNT-RELATIVE. The console is served at one fixed base,
   // `/_admin`, and the mount primitive prefixes each path with it at render

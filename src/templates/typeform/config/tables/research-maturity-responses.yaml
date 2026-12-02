@@ -1,0 +1,42 @@
+# One record per maturity quiz taken at /forms/research-maturity: the two
+# answers, the contact question it shares with the survey, and the score the
+# server works out from the answers (never typed, never sent by the browser).
+id: 5
+name: research_maturity_responses
+label: Quiz answer
+labelPlural: Quiz answers
+fields:
+  - id: 1
+    name: talks_to_users
+    label: Talks to users
+    type: single-line-text
+  - id: 2
+    name: shares_findings
+    label: Shares findings
+    type: single-line-text
+  - id: 3
+    name: may_contact
+    label: May contact
+    type: checkbox
+  - id: 4
+    name: score
+    label: Score
+    type: integer
+  - id: 5
+    name: taken
+    label: Taken
+    type: created-at
+
+views:
+  - id: all_quiz_answers
+    name: All quiz answers
+    isDefault: true
+    sorts:
+      - { field: taken, direction: desc }
+
+permissions:
+  # The team's own; a viewer (a stakeholder) has no page that reads it.
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin]

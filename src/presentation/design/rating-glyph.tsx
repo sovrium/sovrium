@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Circle, Heart, Star } from 'lucide-react'
+import { Circle, Heart, Star, ThumbsUp } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactElement } from 'react'
 
@@ -16,14 +16,15 @@ import type { ReactElement } from 'react'
  * ONE glyph for every surface that draws a rating — the server-drawn reading
  * and input, the hosted form, the data table's cell and the form island — so
  * a declared `style` reads the same everywhere: `stars` draws `Star`, `hearts`
- * `Heart`, `circles` `Circle`, and an unknown style falls back to stars. The
+ * `Heart`, `circles` `Circle`, `thumbs` `ThumbsUp`, and an unknown style falls
+ * back to stars. The
  * icon is sized in `em`, so the rating's own type step (`size`) sizes it.
  *
  * `filled` paints the earned state here. A surface that repaints without
  * script (the server-drawn input, whose earned state is its checked radio)
  * leaves it unset and fills the icon from CSS instead (`[&_svg]:fill-current`).
  *
- * Three static named imports: each tree-shakes to its own geometry, never the
+ * Four static named imports: each tree-shakes to its own geometry, never the
  * icon set (see `lucide-glyph.tsx` for what the namespace import costs).
  */
 
@@ -31,6 +32,7 @@ const RATING_ICONS: Readonly<Record<string, LucideIcon>> = {
   stars: Star,
   hearts: Heart,
   circles: Circle,
+  thumbs: ThumbsUp,
 }
 
 const GLYPH_CLASS = 'size-[1em] shrink-0'

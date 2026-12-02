@@ -2,11 +2,11 @@
 
 > Filter on a day or an instant relative to the request (`$today`, `$startOfMonth`, `$now-1h`), so a view of what is due or what just happened stays right on the day it is read.
 
-A `dataSource` filter compares a field with a fixed value. A relative token in place of that value names a day or an instant counted from the moment the page is read, so the same config lists what is due this fortnight, this month or in the last hour without anyone editing it. **Data Binding** documents the filter itself and its operators.
+Put a relative token in a `dataSource` filter value, or in the filter of a `visibility.data` gate, and the page lists what is due this fortnight or what happened in the last hour, without anyone editing it.
 
 ## Relative days
 
-A filter value may name a day relative to the day the page is read: `$today`, `$today+Nd` and `$today-Nd` for N days, `$today+Nw` and `$today-Nw` for N weeks, `$startOfMonth` and `$startOfNextMonth`. Each is resolved on the server for every request to a calendar day (the server's UTC day), on both SQLite and PostgreSQL, so a view of what is due in the next two weeks is right on the day it is read rather than on the day a record was saved. The records API resolves the same tokens in its `filter` parameter. So do the conditions a filter bar publishes on a channel, read from the page address, when a list drawn through a row template follows them; any other value beginning with `$` in the address is ignored.
+`$today`, `$today+Nd` and `$today-Nd` count days, `$today+Nw` and `$today-Nw` count weeks. `$startOfMonth` and `$startOfNextMonth` anchor to months. Each resolves per request to a day of the instance's time zone: `SOVRIUM_TIMEZONE`, else UTC. Compared with a date-time field, a day starts at that zone's midnight.
 
 ```yaml
 name: my-app
@@ -27,11 +27,15 @@ pages:
             - { field: due_on, operator: lte, value: $today+14d }
 ```
 
-Months and years are anchors, never offsets: they have no fixed length. A value beginning with `$today` or `$startOf` that is not one of these tokens, `$today+1m` for example, is refused at boot, naming the tokens a filter may use.
+The records API resolves the same tokens in its `filter` parameter.
+
+## In a view's filters
+
+The same tokens work in the `filters` of a table view, resolved each time the view's rows are read rather than on the day the view was declared. A record automation watching such a view for records entering it reads the date when the record is written: a record that comes into the view only because the days pass starts nothing. In a view, a value outside the grammar is warned about rather than refused, and matches no record; it will be refused from the next release. The same holds for the `filters` of a count, a rollup or a lookup field.
 
 ## Relative instants
 
-A filter on a `datetime` field may name an instant relative to the request instead: `$now`, and `$now+N` / `$now-N` with `m` for minutes, `h` for hours, `d` for days or `w` for weeks. `$now-1h` is the last hour, `$now-24h` the last day to the minute, where `$today-1d` reaches back to the start of yesterday. Each is resolved on the server, once per request, to a UTC instant rounded down to the minute, so a page using one changes at most once a minute. A value beginning with `$now` outside these tokens (`$now-1y`, `$now-90s`) is refused at boot.
+On a `datetime` field, `$now` and `$now±N` count `m` minutes, `h` hours, `d` days or `w` weeks. `$now-24h` reaches back a day to the minute; `$today-1d` reaches the start of yesterday.
 
 ```yaml
 name: my-app
@@ -51,7 +55,15 @@ pages:
             - { field: checked_at, operator: gte, value: $now-1h }
 ```
 
-A window the reader picks (the last hour, day or week from a selector) is a page's `window`, filtered on `$window.start`; `$now` is for a window the page fixes.
+`$now` resolves to the minute, so the page changes at most once a minute. `$now` tokens name an instant and do not depend on the zone. For a window the reader picks from a selector, use the page's `window` and filter on `$window.start`.
+
+:::details When a token is refused or ignored
+
+- Months and years have no fixed length, so `$today+1m` is refused at boot. Use `$startOfMonth` or `$startOfNextMonth`.
+- Any other value starting with `$today`, `$startOf` or `$now` (`$now-1y`, `$now-90s`) is refused at boot, naming the tokens you may use.
+- A filter bar's conditions read from the page address resolve these tokens too. Any other `$` value in the address is ignored.
+
+:::
 
 ## Related reading
 

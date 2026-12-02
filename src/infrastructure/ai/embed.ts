@@ -9,7 +9,11 @@ import { Effect } from 'effect'
 import { AiProviderError } from '@/application/ports/services/ai-service'
 import { egressRetrySchedule, isRetryableHttpStatus } from '@/infrastructure/egress/egress-retry'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
-import type { AiError, EmbedInput, EmbedReply } from '@/application/ports/services/ai-service'
+import type {
+  AiProviderFailure as AiError,
+  EmbedInput,
+  EmbedReply,
+} from '@/application/ports/services/ai-service'
 
 /**
  * Embedding generation helpers for the RAG pipeline (the AI RAG requirement-*).

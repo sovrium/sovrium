@@ -6,10 +6,7 @@
  */
 
 import { buildPageViewTracker } from '@/domain/models/app/analytics/page-view-tracker-service'
-import type {
-  PrivacySignalSettings,
-  TrackerConsentHold,
-} from '@/domain/models/app/analytics/privacy-signals-service'
+import type { TrackerConsentHold } from '@/domain/models/app/analytics/privacy-signals-service'
 
 /**
  * The tracker served at `/assets/analytics.js`.
@@ -27,13 +24,11 @@ import type {
 export function generateTrackingScript(
   endpoint: string,
   appName: string,
-  privacySignals: PrivacySignalSettings,
   consentHold?: TrackerConsentHold
 ): string {
   return buildPageViewTracker({
     endpoint,
     appName,
-    privacySignals,
     ...(consentHold === undefined ? {} : { consentHold }),
   })
 }

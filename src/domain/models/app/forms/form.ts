@@ -9,20 +9,29 @@ import { Schema } from 'effect'
 import { isOpenToEveryone } from '@/domain/models/app/auth/permission-evaluation'
 import { FormAccessSchema } from './access'
 import { FormAnalyticsSchema } from './analytics'
-import { AntiSpamSchema } from './anti-spam'
 import { FormAvailabilitySchema } from './availability'
-import { FormDisplaySchema } from './display'
+import { FormClassesSchema, FormClassNameSchema } from './classes'
+import { FormClassificationSchema } from './classification'
+import { FormDesignSchema, FormDisplaySchema } from './display'
 import { FormEditAfterSubmitSchema } from './edit-after-submit'
+import { FormEmailQuestionSchema } from './email-question'
+import { FormEmbedSchema } from './embed'
+import { FormAnswerCopySchema, FormEndingsSchema } from './endings'
 import { FormFieldGroupSchema } from './field-groups'
 import { FormFieldSchema } from './fields'
+import { FormMetaSchema } from './meta'
 import { FormNameSchema } from './name'
 import { FormOnErrorSchema } from './on-error'
 import { FormOnSuccessSchema, formOnSuccessConflict } from './on-success'
 import { FormPathSchema } from './path'
+import { FormPrefetchSchema } from './prefetch'
 import { PrefillSchema } from './prefill'
+import { FormQuizSchema } from './quiz'
+import { FormResultsSchema } from './results'
 import { FormSaveAndResumeSchema } from './save-and-resume'
-import { FormStepSchema } from './steps'
+import { FormReviewSchema, FormStepSchema } from './steps'
 import { SubmitToSchema } from './submit-to'
+import type { PermissionValue } from '@/domain/models/app/auth/permissions'
 
 /**
  * Form Layout Mode
@@ -40,6 +49,10 @@ export const FormLayoutModeSchema = Schema.Literals([
   title: 'Form Layout Mode',
   description: 'Form rendering layout mode',
 })
+
+/** Whether everyone, signed in or not, may answer the form. */
+const isPublicForm = (form: { readonly access?: { readonly require: PermissionValue } }): boolean =>
+  form.access?.require === undefined || isOpenToEveryone(form.access.require)
 
 /**
  * Form Schema
@@ -97,6 +110,8 @@ export const FormSchema = Schema.Struct({
       })
       .pipe(Schema.check(Schema.isMinLength(1)))
   ),
+  /** A review page a multi-step form ends on. */
+  review: Schema.optional(FormReviewSchema),
   /** Field grouping inside single-page layouts. */
   fieldGroups: Schema.optional(
     Schema.Array(FormFieldGroupSchema)
@@ -128,18 +143,40 @@ export const FormSchema = Schema.Struct({
   ),
   /** Display / cosmetic options. */
   display: Schema.optional(FormDisplaySchema),
+  /** Classes on the parts of this form, by part and by state. */
+  classes: Schema.optional(FormClassesSchema),
+  /** Classes on the form's outermost element. */
+  className: Schema.optional(FormClassNameSchema),
+  /** Colours and corner radii for this form alone. */
+  design: Schema.optional(FormDesignSchema),
+  /** A classification label shown on the form and kept with each answer. */
+  classification: Schema.optional(FormClassificationSchema),
+  /** How a shared link previews the form, and whether search engines index it. */
+  meta: Schema.optional(FormMetaSchema),
+  /** Lets the form be opened over another website by the launcher script. */
+  embed: Schema.optional(FormEmbedSchema),
+  /** Lets an email step draw the form's first question inside a message. */
+  emailQuestion: Schema.optional(FormEmailQuestionSchema),
   /** Access control (public / authenticated / role-restricted). */
   access: Schema.optional(FormAccessSchema),
   /** Availability window and submission cap. */
   availability: Schema.optional(FormAvailabilitySchema),
-  /** Anti-spam controls (honeypot, rate limit). */
-  antiSpam: Schema.optional(AntiSpamSchema),
   /** Per-form analytics opt-out (default: enabled). */
   analytics: Schema.optional(FormAnalyticsSchema),
+  /** A results summary respondents may read at the form's `/results` address. */
+  results: Schema.optional(FormResultsSchema),
   /** Prefill map: form field → `$query`/`$user` reference or literal default. */
   prefill: Schema.optional(PrefillSchema),
+  /** Values fetched for a signed-in respondent: her own record, or an earlier submission. */
+  prefetch: Schema.optional(FormPrefetchSchema),
+  /** An answer key, points and outcomes grading the form as a quiz. */
+  quiz: Schema.optional(FormQuizSchema),
   /** Post-submit success behavior. */
   onSuccess: Schema.optional(FormOnSuccessSchema),
+  /** Several endings chosen by the answers, tried before `onSuccess`. */
+  endings: Schema.optional(FormEndingsSchema),
+  /** A copy of the answers mailed to the respondent when she asks for it. */
+  answerCopy: Schema.optional(FormAnswerCopySchema),
   /** On-error behavior. */
   onError: Schema.optional(FormOnErrorSchema),
   /** Partial save behind a token, resumed from a link sent by email. */
@@ -183,6 +220,31 @@ export const FormSchema = Schema.Struct({
       const conflict = form.onSuccess === undefined ? true : formOnSuccessConflict(form.onSuccess)
       return conflict === true ? true : `Form "${form.name}": ${conflict}`
     })
+  ),
+  // Three settings that only make sense on one side of the public line: an
+  // embeddable form must be one everyone may answer (a frame on another site
+  // carries no session cookie), while one answer per account and an autosaved
+  // draft both need an account to key to.
+  Schema.check(
+    Schema.makeFilter((form) =>
+      form.embed?.enabled === true && (!isPublicForm(form) || form.access?.password !== undefined)
+        ? `Form "${form.name}": embed.enabled needs a form everyone may answer, with no access.password; a frame on another site receives no session cookie and no unlock cookie`
+        : true
+    )
+  ),
+  Schema.check(
+    Schema.makeFilter((form) =>
+      form.availability?.oneResponsePer === 'account' && isPublicForm(form)
+        ? `Form "${form.name}": availability.oneResponsePer "account" needs access.require to ask for a sign-in; use "browser" on a form everyone may answer`
+        : true
+    )
+  ),
+  Schema.check(
+    Schema.makeFilter((form) =>
+      form.saveAndResume?.autosave === true && isPublicForm(form)
+        ? `Form "${form.name}": saveAndResume.autosave needs access.require to ask for a sign-in, to key the draft to an account; an anonymous respondent keeps the mailed link`
+        : true
+    )
   ),
   Schema.annotate({
     identifier: 'Form',

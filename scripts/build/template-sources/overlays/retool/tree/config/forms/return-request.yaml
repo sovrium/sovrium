@@ -1,0 +1,44 @@
+# The form a customer contact fills in to send something back, linked from
+# her portal. She signs in first, and chooses the order among her own
+# company's: the form files the refund request itself, holding the order to
+# the orders she may read, so another company's order is never offered and a
+# submission naming one is refused with nothing filed. The refund approval
+# takes it from there, and config/automations/return-request.yaml sends her a
+# receipt.
+id: 1
+name: return-request
+title: '$t:ui.ask-for-a-return'
+access:
+  require: [admin, finance, ops, customer]
+  redirectTo: /sign-in
+description: Tell us which order, what went wrong and what you ask for. We answer within two working days.
+submitTo:
+  table: refunds
+  automation: return-request
+  storeSubmission: true
+display:
+  submitLabel: '$t:ui.send-my-request'
+# Once sent, the form is replaced by the thank-you: it cannot be sent again as
+# it stands, and a second identical request the refund approval folds away.
+onSuccess:
+  type: successPage
+  title: '$t:ui.request-sent'
+  message: '$t:ui.thank-you-we-have-your-request-and-answer-within'
+fields:
+  - kind: table-field
+    column: for_order
+    label: '$t:ui.order-reference'
+    required: true
+    helpText: '$t:ui.one-of-your-company-s-orders'
+  - kind: table-field
+    column: contact_email
+    label: '$t:ui.your-email'
+    required: true
+  - kind: table-field
+    column: amount
+    label: '$t:ui.amount-asked-for-eur'
+    required: true
+  - kind: table-field
+    column: reason
+    label: '$t:ui.what-went-wrong'
+    required: true

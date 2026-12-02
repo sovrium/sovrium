@@ -1,0 +1,7 @@
+# One team, so a shared note has somewhere to live: Sam and Priya work the
+# same river survey. Ines is not a member, and reads its notes as an admin.
+records:
+  - key: river
+    fields:
+      name: 'River survey'
+      members: ['@user:sam.okafor@fieldbook.example', '@user:priya.nair@fieldbook.example']

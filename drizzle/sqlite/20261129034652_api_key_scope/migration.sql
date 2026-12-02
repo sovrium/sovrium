@@ -1,0 +1,1 @@
+ALTER TABLE `auth_api_key` ADD `scope` text;

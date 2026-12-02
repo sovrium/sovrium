@@ -26,6 +26,7 @@ import {
   analyticsTopReferrersResponseSchema,
 } from '@/domain/models/api/analytics/analytics'
 import { listEventsResponseSchema } from '@/domain/models/api/analytics/analytics-events'
+import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { isPathExcludedFromAnalytics } from '@/domain/models/app/analytics/excluded-paths-service'
 import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-signals-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -83,12 +84,10 @@ function parseAnalyticsQuery(
   const parsed = decodeSafe(analyticsQuerySchema)({ from: fromStr, to: toStr, granularity })
   if (!parsed.success) return undefined
 
-  // Round `to` up to the end of its second so that the query range captures
-  // all events within the same wall-clock second.  Without this, sub-second
-  // differences between the client timestamp and server-side NOW() can exclude
-  // rows that logically fall within the requested window.
-  const toDate = new Date(parsed.data.to)
-  const toEndOfSecond = new Date(Math.ceil(toDate.getTime() / 1000) * 1000 + 999)
+  // A calendar-day `to` includes that whole UTC day. A date-time `to` is rounded
+  // up to the end of its second: sub-second differences between the client's
+  // clock and the server's would otherwise exclude events of that same second.
+  const toEnd = analyticsRangeEnd(parsed.data.to, new Date(), { endOfSecond: true })
 
   // Which event population (and named event) to aggregate; the shared where-clause
   // pins `page_view` by default and answers EMPTY for an unrecognised value.
@@ -98,7 +97,7 @@ function parseAnalyticsQuery(
   return {
     appName,
     from: new Date(parsed.data.from),
-    to: toEndOfSecond,
+    to: toEnd,
     granularity: parsed.data.granularity,
     ...(eventType === undefined ? {} : { eventType }),
     ...(eventName === undefined ? {} : { eventName }),
@@ -117,11 +116,7 @@ interface AnalyticsRouteConfig {
   readonly excludedPaths?: readonly string[]
   /** The app's language codes: an excluded path naming none matches in every language. */
   readonly languages: readonly string[]
-  readonly respectDoNotTrack: boolean
-  readonly respectGlobalPrivacyControl: boolean
   readonly profile: AnalyticsProfile
-  /** `analytics.sessionTimeout`, resolved to its 30-minute default. */
-  readonly sessionTimeout: number
   /**
    * The link table as the config declares it, for naming the destination
    * each recorded `targetIndex` resolves to.
@@ -155,7 +150,7 @@ async function handleCollect(c: CollectContext, config: AnalyticsRouteConfig): P
   // An excluded path, or a `DNT: 1` / `Sec-GPC: 1` visitor: answered alike, nothing stored
   if (
     isPathExcludedFromAnalytics(excludedPaths, pagePath, config.languages) ||
-    requestDeclinesTracking(config, (name) => c.req.header(name))
+    requestDeclinesTracking((name) => c.req.header(name))
   ) {
     return c.body(null, 204)
   }
@@ -186,7 +181,6 @@ async function handleCollect(c: CollectContext, config: AnalyticsRouteConfig): P
             utmContent: body.ux,
             utmTerm: body.ut,
             profile: config.profile,
-            sessionTimeoutMinutes: config.sessionTimeout,
           }),
           purgeOldAnalyticsData(appName, retentionDays, resolveOperatorTimezone(process.env)),
         ],
@@ -230,7 +224,7 @@ function requireAdminSession(c: Context, app: Roles) {
     if (!session) {
       return unauthorized(c)
     }
-    const role = yield* getUserRole(session.userId)
+    const role = yield* getUserRole(session.userId, app)
     // Admin-equivalent: the built-in `admin` and the app's top role. The route
     // middleware in front of these handlers admits the whole console tier; this
     // is the data door, so it asks the narrower question every data door asks.

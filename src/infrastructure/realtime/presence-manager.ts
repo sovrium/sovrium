@@ -72,6 +72,12 @@ export interface PresenceRegistry {
     address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
   ) => PresenceMembership
   /**
+   * Look at a page without joining it: the page's entries as they are, and a
+   * membership whose `touch` and `leave` do nothing, since nobody was added and
+   * no `join` was broadcast.
+   */
+  readonly watch: (page: Pick<PresenceAddress, 'appId' | 'pagePath'>) => PresenceMembership
+  /**
    * Reap the entries last seen before `now - staleAfterMs`, broadcasting each
    * one's `leave`. Answers how many were reaped.
    */
@@ -201,6 +207,13 @@ const reapIn = (
   }, 0)
 }
 
+/** A membership that holds nothing: what a join answers with no server running. */
+const NO_MEMBERSHIP: PresenceMembership = {
+  snapshot: [],
+  touch: () => undefined,
+  leave: () => undefined,
+}
+
 /** A fresh registry with nobody on any page, broadcasting through `channels`. */
 export const makePresenceRegistry = (
   channels: Pick<ChannelRegistry, 'publish'>,
@@ -210,18 +223,17 @@ export const makePresenceRegistry = (
   const wiring: PresenceWiring = { channels, maxEntriesPerPage }
   return {
     join: (address) => joinIn(pages, wiring, address),
+    watch: ({ appId, pagePath }) => ({
+      ...NO_MEMBERSHIP,
+      snapshot: [...(pages.get(presenceChannel(appId, pagePath))?.values() ?? [])].map(
+        (tracked) => tracked.entry
+      ),
+    }),
     reapStale: (now, staleAfterMs) => reapIn(pages, wiring, now, staleAfterMs),
     clear: () => {
       pages.clear()
     },
   }
-}
-
-/** A membership that holds nothing: what a join answers with no server running. */
-const NO_MEMBERSHIP: PresenceMembership = {
-  snapshot: [],
-  touch: () => undefined,
-  leave: () => undefined,
 }
 
 /**
@@ -241,3 +253,12 @@ const NO_MEMBERSHIP: PresenceMembership = {
 export const joinPresence = (
   address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
 ): PresenceMembership => currentRealtimeHub()?.presence.join(address) ?? NO_MEMBERSHIP
+
+/**
+ * Look at who is on a page without being shown there, on the running server's
+ * hub: the page's current entries and nothing registered or broadcast. What a
+ * caller who may read presence but must never appear in it is answered with.
+ */
+export const watchPresence = (
+  page: Pick<PresenceAddress, 'appId' | 'pagePath'>
+): PresenceMembership => currentRealtimeHub()?.presence.watch(page) ?? NO_MEMBERSHIP

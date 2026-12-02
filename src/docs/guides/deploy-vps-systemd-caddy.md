@@ -2,11 +2,11 @@
 
 > Run the Sovrium binary as a systemd service behind Caddy for automatic HTTPS, with no Docker.
 
-You have a Linux VPS and want the Sovrium binary to run as a managed service with automatic HTTPS.
+Run the Sovrium binary on a Linux VPS as a systemd service, behind Caddy for automatic HTTPS.
 
-## Run it as a service
+## 1. Install the binary
 
-Install the binary to a fixed system path. The install script defaults to `~/.sovrium`, which is the wrong place for a service that runs as a dedicated user, so point it somewhere stable:
+Create a service user and its directory, then install the binary to a fixed path:
 
 ```bash
 sudo useradd --system --home /srv/app --shell /usr/sbin/nologin sovrium
@@ -15,11 +15,19 @@ sudo env SOVRIUM_INSTALL_DIR=/opt/sovrium sh -c \
   'curl -fsSL https://sovrium.com/install | sh -s -- --no-modify-path'
 ```
 
-`useradd --system` does not create the home directory, so `install -d` is not optional: without it the service fails to start with `200/CHDIR`. The `sudo env` form matters too: default sudoers policy rejects a bare `sudo VAR=value …`.
+The binary lands at `/opt/sovrium/bin/sovrium`. Put your config at `/srv/app/app.yaml`.
 
-That lands the binary at `/opt/sovrium/bin/sovrium`. Put your config at `/srv/app/app.yaml`. The unit below runs with `/srv/app` as its working directory, so `ExecStart` names it relatively.
+:::details When a step fails
 
-Keep credentials out of the unit file: everything in `/etc/systemd/system/` is world-readable. Put the environment in a mode-`600` file instead, which is also where any provider credentials belong when you add them:
+- **The service fails with `200/CHDIR`**: `useradd --system` creates no home directory. Run the `install -d` line.
+- **sudo refuses `sudo VAR=value …`**: use the `sudo env` form shown.
+- **The binary lands in `~/.sovrium`**: the install script's default. Set `SOVRIUM_INSTALL_DIR`.
+
+:::
+
+## 2. Write the environment file
+
+Unit files are world-readable, so the environment goes in a mode-`600` file:
 
 ```bash
 sudo install -m 600 -o root -g root /dev/null /etc/sovrium.env
@@ -32,19 +40,18 @@ TRUSTED_PROXY_HOPS=1
 EOF
 ```
 
-The quoted `<<'EOF'` is deliberate: an unquoted heredoc would expand substitutions in your shell before `sudo` ever runs.
+There is no secret here. On first start, Sovrium writes its encryption key to `/srv/app/.sovrium/encryption-key`, beside the database. **Back up the key file with the database**: without it, stored credentials cannot be decrypted.
 
-**No secret in that file, and that is not an omission.** This host has a durable disk, so on first start Sovrium generates its own encryption key and writes it to `/srv/app/.sovrium/encryption-key`, mode `0600`, owned by the service user, beside the SQLite database it protects. The session-signing secret derives from that key, so there is nothing else to generate and nothing to keep in sync.
+:::details Choices in this file
 
-One obligation comes with it: **the key file is part of your backup.** Take it with the database: a database restored without its key leaves stored credentials nobody can decrypt. The first restart confirms the key is stable: the banner reads `Encryption key: from /srv/app/.sovrium/encryption-key`, not `generated at`.
+- **`BASE_URL`** is the `https://` address Caddy serves. A `localhost` value turns off the CSRF origin check and `Secure` cookies.
+- **`TRUSTED_PROXY_HOPS=1`** trusts Caddy's forwarded address, so rate limits count per visitor. Raise it to `2` for a CDN in front of Caddy, no higher.
+- **To manage the key yourself**, add `SOVRIUM_ENCRYPTION_KEY` here before the first start. No key file is written.
+- **The quoted `<<'EOF'`** stops your shell from expanding the content before `sudo` runs.
 
-To manage the value yourself instead, add `SOVRIUM_ENCRYPTION_KEY` to `/etc/sovrium.env` before the first start and no key file is written at all.
+:::
 
-`TRUSTED_PROXY_HOPS=1` is what tells Sovrium that Caddy is the only thing in front of it, so the client address Caddy forwards is believed and rate limits apply per visitor. Omit it and every request looks like it came from Caddy, putting all your visitors in one shared rate-limit budget. If you later add a CDN in front of Caddy, raise it to `2`, and no higher than the number of proxies you actually run.
-
-`BASE_URL` must be the `https://` address Caddy serves, even though the binary itself listens on `localhost:3000`. Sovrium decides its security posture from `BASE_URL`, not from the address it listens on: a `localhost` `BASE_URL` would make it treat the deployment as local, turning off the cross-site request (CSRF) origin check and dropping the `Secure` attribute from session cookies for every visitor who comes in through Caddy.
-
-Then define the unit:
+## 3. Define the unit
 
 ```ini
 # /etc/systemd/system/sovrium.service
@@ -80,11 +87,11 @@ CapabilityBoundingSet=
 WantedBy=multi-user.target
 ```
 
-`ProtectSystem=strict` makes the whole filesystem read-only except the paths in `ReadWritePaths`, so `SOVRIUM_DATA_DIR` must sit under `/srv/app`. On a host running several apps, add `MemoryMax=` so one runaway process cannot take down its neighbours.
+`ProtectSystem=strict` leaves only `ReadWritePaths` writable, so `SOVRIUM_DATA_DIR` must sit under `/srv/app`. On a host with several apps, add `MemoryMax=`.
 
-Front it with Caddy for TLS. It fetches and renews the certificate for you. Install it first if the host does not have it; Caddy's own apt repository has to be added before the package resolves.
+## 4. Put Caddy in front
 
-Then replace the default site with your own:
+Install Caddy from its own apt repository. Point `app.example.com` at the server's IP, then replace the default site:
 
 ```text
 # /etc/caddy/Caddyfile
@@ -93,15 +100,17 @@ app.example.com {
 }
 ```
 
-Point `app.example.com` at the server's public IP before reloading. Caddy issues the certificate on the first request, and the ACME challenge fails without working DNS.
+Caddy fetches the certificate on the first request. It fails without working DNS.
 
-## Verify
+## 5. Start and verify
 
 ```bash
 sudo systemctl enable --now sovrium && sudo systemctl reload caddy
 sudo grep -c . /etc/sovrium.env    # expect 5: every variable landed
 curl -fsS https://app.example.com/ >/dev/null && echo "up"
 ```
+
+After a restart, the banner reads `Encryption key: from /srv/app/.sovrium/encryption-key`, not `generated at`.
 
 ## Next
 

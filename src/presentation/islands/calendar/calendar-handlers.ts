@@ -83,7 +83,7 @@ export async function persistEventDrop(args: {
   readonly patch: Record<string, string>
 }): Promise<{ readonly ok: boolean; readonly refusal?: string | undefined }> {
   const { tableName, recordId, patch } = args
-  const url = `/api/tables/${tableName}/records/${recordId}`
+  const url = `/api/tables/${tableName}/records/${encodeURIComponent(recordId)}`
   try {
     const res = await fetch(url, {
       method: 'PATCH',

@@ -7,7 +7,7 @@
 
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
-import { ActionBaseFields } from '../base'
+import { InMemoryActionBaseFields } from '../base'
 import { DiffUnitProp, isValidTimezone, TimezoneProp } from './props'
 
 /**
@@ -39,7 +39,7 @@ import { DiffUnitProp, isValidTimezone, TimezoneProp } from './props'
  * data. Two places to express one predicate is worse than one place.
  */
 export const DateDiffActionSchema = Schema.Struct({
-  ...ActionBaseFields,
+  ...InMemoryActionBaseFields,
   type: Schema.Literal('date').pipe(
     Schema.annotate({
       description: "Constant value 'date' for type discrimination in discriminated unions",

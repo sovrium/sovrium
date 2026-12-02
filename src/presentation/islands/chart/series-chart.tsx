@@ -16,6 +16,7 @@ import { seriesConfig, seriesKey } from './chart-config'
 import { dayKeyLabeller, formatAxisValue, timeKeyLabeller } from './chart-format'
 import { numericValue, xKeys } from './chart-series-shared'
 import { barPaintOf, useChartShape, type ChartBarColorRule } from './chart-shape'
+import type { TableRecord } from '../runtime/types'
 import type { CartesianMark } from './cartesian-marks'
 import type { CartesianRowInput } from './cartesian-rows'
 import type {
@@ -25,7 +26,6 @@ import type {
   ChartType,
 } from './chart-canvas-types'
 import type { ChartAxisDisplay, ChartSeriesConfig } from './chart-series-shared'
-import type { TableRecord } from '../runtime/types'
 import type { ReactElement } from 'react'
 
 /**

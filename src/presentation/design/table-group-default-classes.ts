@@ -209,8 +209,8 @@ export const computeTableAddRowClasses = (): string => `bg-background`
  * Compute the default className for the `+ New row` trigger.
  *
  * Muted at rest, full strength on hover — an affordance that is available
- * without asking to be used. `text-sm` (12px) rather than the 14px that
- * shipped: the trigger sat one step ABOVE the values it adds to.
+ * without asking to be used. `text-sm`, the step of the values it adds to,
+ * rather than the `text-md` that shipped a step ABOVE them.
  */
 export const computeTableAddRowTriggerClasses = (): string =>
   ['text-sm font-medium', `text-muted-foreground`, `hover:text-foreground`].join(' ')

@@ -1,0 +1,35 @@
+# Keep an analytics warehouse in step with the notes: every create, update
+# and delete is sent, in the order it happened, to `NOTES_WAREHOUSE_URL`, an
+# ingestion endpoint of your warehouse or pipeline. `change` says what
+# happened; the title, body, team and owner are the note as it now reads.
+#
+# Unset, the step is skipped and nothing leaves the server.
+name: copy-notes-to-warehouse
+# One trigger per event, each named for the change it sends: a run reads
+# the name of the trigger that started it at `{{trigger.name}}`.
+triggers:
+  - { name: created, type: record, table: notes, events: [create] }
+  - { name: updated, type: record, table: notes, events: [update] }
+  - { name: deleted, type: record, table: notes, events: [delete] }
+actions:
+  # Unset, the run ends here, as a success: nothing to send.
+  - name: onlyWhenSet
+    type: filter
+    operator: continue
+    props:
+      condition:
+        conditions:
+          - { field: '$env.NOTES_WAREHOUSE_URL', operator: isNotEmpty }
+      onFalse: stop
+  - name: send
+    type: http
+    operator: post
+    props:
+      url: $env.NOTES_WAREHOUSE_URL
+      body:
+        change: '{{trigger.name}}'
+        id: '{{trigger.data.record.id}}'
+        title: '{{trigger.data.record.title}}'
+        body: '{{trigger.data.record.body}}'
+        team: '{{trigger.data.record.team}}'
+        owner: '{{trigger.data.record.owner}}'

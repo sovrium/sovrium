@@ -37,21 +37,32 @@ import {
 } from '../mutation-helpers/rule-judgement'
 import {
   runUpdateRecordTransaction,
-  updateActivityChanges,
+  committedUpdateChanges,
   type UpdateRecordInput,
 } from '../mutation-helpers/update-transaction'
 import { logActivity } from '../query-helpers/activity-log-helpers'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { wrapCreateRecordFailure, wrapUpdateRecordFailure } from './crud-write-failure'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type { PermanentDeleteOptions } from '@/application/ports/repositories/tables/record-delete-port'
 import type {
   AccountReference,
+  RecordWriteExtras,
   UpdateRecordFailure,
 } from '@/application/ports/repositories/tables/record-write-accounts'
 import type { App } from '@/domain/models/app'
+import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
+
+/** One INSERT: who writes, where, the values, and the columns sealed on the way. */
+interface CreateRecordInput {
+  readonly session: Readonly<Session>
+  readonly tableName: string
+  readonly fields: Readonly<Record<string, unknown>>
+  readonly encrypted: EncryptedColumns
+}
 
 /**
  * Run the per-INSERT body inside a database transaction. Extracted so the
@@ -61,17 +72,15 @@ import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/l
  */
 async function executeCreateRecordTx(
   on: TransactionOn,
-  session: Readonly<Session>,
-  tableName: string,
-  fields: Readonly<Record<string, unknown>>
+  { session, tableName, fields, encrypted }: CreateRecordInput
 ): Promise<Readonly<Record<string, unknown>>> {
-  const fieldsWithAuthorship = await injectCreateAuthorship(fields, session.userId, on, tableName)
+  const authored = await injectCreateAuthorship(fields, session.userId, on, tableName)
   // Introspect array-typed columns so multi-select (`text[]`) and JSONB
   // columns receiving arrays (e.g. `multiple-attachments`) get the
   // correct literal form. Only columns with array values need the
   // lookup, so the round-trip is skipped on the common scalar-only path.
-  const arrayColumnTypes = await resolveArrayColumnTypes(on, tableName, [fieldsWithAuthorship])
-  const clauses = buildInsertClauses(on.dialect.kind, fieldsWithAuthorship, arrayColumnTypes)
+  const arrayColumnTypes = await resolveArrayColumnTypes(on, tableName, [authored])
+  const clauses = buildInsertClauses(on.dialect.kind, authored, arrayColumnTypes, encrypted)
   // Execute the INSERT directly: this helper is already inside a promise the
   // caller's `Effect.tryPromise` owns, so there is no Effect to run here.
   // `RETURNING *` is supported by both PostgreSQL and SQLite (≥ 3.35). The view-backed-table write rule(b):
@@ -88,17 +97,14 @@ async function executeCreateRecordTx(
 async function executeCreateRecordWithLinksTx(
   tx: Readonly<PortableTx>,
   dialect: Dialect,
-  input: {
-    readonly session: Readonly<Session>
-    readonly tableName: string
-    readonly fields: Readonly<Record<string, unknown>>
+  input: CreateRecordInput & {
     readonly links: readonly ManyToManyLink[]
     readonly accounts?: readonly AccountReference[]
   }
 ): Promise<Readonly<Record<string, unknown>>> {
-  const { session, tableName, fields, links } = input
+  const { tableName, links } = input
   await confirmAccountsInTransaction(tx, dialect, input.accounts)
-  const row = await executeCreateRecordTx({ tx, dialect }, session, tableName, fields)
+  const row = await executeCreateRecordTx({ tx, dialect }, input)
   const sourceId = row['id'] as string | number
   return writeManyToManyLinksInTransaction(
     { tx, dialect },
@@ -122,10 +128,7 @@ export const createRecord =
     session: Readonly<Session>,
     tableName: string,
     fields: Readonly<Record<string, unknown>>,
-    written: {
-      readonly links?: readonly ManyToManyLink[]
-      readonly accounts?: readonly AccountReference[]
-    } = {}
+    written: RecordWriteExtras<ManyToManyLink>
   ): Effect.Effect<
     Record<string, unknown>,
     DatabaseError | UniqueConstraintViolationError | ForeignKeyViolationError
@@ -138,8 +141,7 @@ export const createRecord =
           database: { client: db, dialect },
           transaction: (tx) =>
             executeCreateRecordWithLinksTx(tx, dialect, {
-              ...{ session, tableName, fields, accounts: written.accounts },
-              links: written.links ?? [],
+              ...{ ...written, session, tableName, fields, links: written.links ?? [] },
             }),
           changesOf: (row) => [{ tableName, event: 'insert', recordId: String(row['id']), row }],
           // The caller's own keys, taken BEFORE authorship injection: only a
@@ -148,7 +150,10 @@ export const createRecord =
         })
       )
 
-      // Log activity for record creation
+      // Reported first, logged after (here and below): its tables move before anything else runs.
+      yield* reportCommittedRows([
+        { tableName, event: 'insert', recordId: String(record.id), row: record },
+      ])
       yield* logActivity(db, {
         session,
         tableName,
@@ -156,9 +161,6 @@ export const createRecord =
         recordId: String(record.id),
         changes: { after: record },
       })
-      yield* reportCommittedRows([
-        { tableName, event: 'insert', recordId: String(record.id), row: record },
-      ])
 
       return record
     })
@@ -188,17 +190,18 @@ function logRecordUpdateActivity(
   })
 }
 
-/** The row an update wrote, when it wrote one — reported to the change stream and the outbox. */
+/** The record an update changed, its row or its links — reported to the change stream and the outbox. */
 const updatedRowChanges = (
   tableName: string,
   recordId: string,
   outcome: {
     readonly updatedRecord: Row
     readonly recordBefore: Row | undefined
-    readonly rowWritten?: boolean
+    readonly rowWritten: boolean
+    readonly linksWritten?: boolean
   }
 ): readonly CommittedRowChange[] =>
-  outcome.rowWritten === false || outcome.updatedRecord['id'] === undefined
+  !(outcome.rowWritten || outcome.linksWritten) || outcome.updatedRecord['id'] === undefined
     ? []
     : [
         {
@@ -233,7 +236,7 @@ export const updateRecord =
   ): Effect.Effect<Record<string, unknown>, UpdateRecordFailure> => {
     const wrap = wrapUpdateRecordFailure(tableName, Object.keys(params.fields))
     return Effect.gen(function* () {
-      const { recordBefore, updatedRecord, rowWritten } = yield* traceDbQuery(
+      const outcome = yield* traceDbQuery(
         'update',
         tableName,
         tryTransactionWithOutbox({
@@ -250,18 +253,17 @@ export const updateRecord =
               : wrap(error),
         })
       )
-      if (!rowWritten) return updatedRecord
-
+      const { recordBefore, updatedRecord, writtenRow: written = updatedRecord } = outcome
+      // Reported whether the row or only its links changed; the activity entry records a row.
+      yield* reportCommittedRows(updatedRowChanges(tableName, recordId, outcome))
+      if (!outcome.rowWritten) return updatedRecord
       yield* logRecordUpdateActivity(db, {
         session,
         tableName,
         recordId,
-        changes: updateActivityChanges(params, recordBefore, updatedRecord),
+        changes: yield* committedUpdateChanges(recordId, params, recordBefore, written),
         app: params.app,
       })
-      yield* reportCommittedRows(
-        updatedRowChanges(tableName, recordId, { updatedRecord, recordBefore })
-      )
 
       return updatedRecord
     })
@@ -290,7 +292,7 @@ export const deleteRecord =
     session: Readonly<Session>,
     tableName: string,
     recordId: string,
-    options: { readonly app?: DeleteAppSchema; readonly judge?: InTransactionRuleJudge } = {}
+    options: { readonly app: DeleteAppSchema; readonly judge?: InTransactionRuleJudge }
   ): Effect.Effect<
     { success: boolean; setNullPerformed: boolean; restrictViolation: boolean },
     DatabaseError | BusinessRuleViolationError
@@ -314,6 +316,7 @@ export const deleteRecord =
         })
       )
 
+      yield* reportCommittedRows(result.committed)
       if (result.success && result.recordBeforeData) {
         yield* logActivity(db, {
           session,
@@ -323,7 +326,6 @@ export const deleteRecord =
           changes: { before: result.recordBeforeData },
         })
       }
-      yield* reportCommittedRows(result.committed)
 
       return {
         success: result.success,
@@ -344,7 +346,7 @@ export const deleteRecord =
  * @param session - Better Auth session
  * @param tableName - Name of the table
  * @param recordId - Record ID
- * @param judge - the table's business rules, judged on the row inside the delete's transaction
+ * @param options - `judge`, the table's rules judged in the transaction; `appId`, the app's name
  * @returns Effect resolving to success boolean
  */
 export const permanentlyDeleteRecord =
@@ -353,7 +355,7 @@ export const permanentlyDeleteRecord =
     session: Readonly<Session>,
     tableName: string,
     recordId: string,
-    judge?: InTransactionRuleJudge
+    { judge, ...scope }: PermanentDeleteOptions
   ): Effect.Effect<boolean, DatabaseError | BusinessRuleViolationError> => {
     return Effect.gen(function* () {
       const result = yield* traceDbQuery(
@@ -366,9 +368,9 @@ export const permanentlyDeleteRecord =
             if (judge !== undefined) {
               await judgePermanentDeleteInTransaction({ tx, dialect }, tableName, [recordId], judge)
             }
-            // Fetch record before deletion for activity logging
+            // The record before its deletion, for the activity log; a booking's submission goes with it.
             const recordBeforeData = await fetchRecordById({ tx, dialect }, tableName, recordId)
-            const success = await executeHardDelete({ tx, dialect }, tableName, recordId)
+            const success = await executeHardDelete({ tx, dialect }, tableName, recordId, scope)
             return { success, recordBeforeData: success ? recordBeforeData : undefined }
           },
           changesOf: ({ recordBeforeData: previous }) =>
@@ -381,6 +383,9 @@ export const permanentlyDeleteRecord =
 
       // Log activity for permanent delete (outside transaction)
       if (result.success && result.recordBeforeData) {
+        yield* reportCommittedRows([
+          { tableName, event: 'delete', recordId, previous: result.recordBeforeData },
+        ])
         yield* logActivity(db, {
           session,
           tableName,
@@ -388,9 +393,6 @@ export const permanentlyDeleteRecord =
           recordId,
           changes: { before: result.recordBeforeData },
         })
-        yield* reportCommittedRows([
-          { tableName, event: 'delete', recordId, previous: result.recordBeforeData },
-        ])
       }
 
       return result.success

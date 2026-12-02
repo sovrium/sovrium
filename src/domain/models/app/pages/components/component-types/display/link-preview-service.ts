@@ -145,15 +145,23 @@ const nodesOf = (nodes: unknown): readonly WalkedNode[] =>
       )
     : []
 
+const NO_PREVIEW_FIELDS: ReadonlyMap<string, readonly string[]> = new Map()
+
 /**
- * The fields whose addresses are read when a record is stored, by table: the
- * `$record.<field>` content of every `bubble` with `linkPreviews: true` in the
- * turn template of a `message-scroller` bound to that table.
+ * Per page list, the previewing fields it declares. Every record write asks
+ * (see the announcing scope), and walking every page of a large app once per
+ * row cost a seed of a few thousand rows a fifth of its time; a reload builds
+ * new pages, so the memo never serves a stale answer.
  */
-export function linkPreviewFieldsOf(app: {
-  readonly pages?: readonly { readonly components?: unknown }[]
-}): ReadonlyMap<string, readonly string[]> {
-  const pairs = (app.pages ?? []).flatMap((page) =>
+const previewFieldsByPages = new WeakMap<
+  readonly { readonly components?: unknown }[],
+  ReadonlyMap<string, readonly string[]>
+>()
+
+const previewFieldsOfPages = (
+  pages: readonly { readonly components?: unknown }[]
+): ReadonlyMap<string, readonly string[]> => {
+  const pairs = pages.flatMap((page) =>
     nodesOf(page.components)
       .filter((node) => node.type === 'message-scroller')
       .flatMap((frame) => {
@@ -168,6 +176,20 @@ export function linkPreviewFieldsOf(app: {
     const known = byTable.get(table) ?? []
     return known.includes(field) ? byTable : new Map([...byTable, [table, [...known, field]]])
   }, new Map())
+}
+
+/**
+ * The fields whose addresses are read when a record is stored, by table: the
+ * `$record.<field>` content of every `bubble` with `linkPreviews: true` in the
+ * turn template of a `message-scroller` bound to that table.
+ */
+export function linkPreviewFieldsOf(app: {
+  readonly pages?: readonly { readonly components?: unknown }[]
+}): ReadonlyMap<string, readonly string[]> {
+  const { pages } = app
+  return pages === undefined
+    ? NO_PREVIEW_FIELDS
+    : previewFieldsByPages.getOrInsertComputed(pages, previewFieldsOfPages)
 }
 
 /** The addresses one stored record holds in its previewing fields, normalised and distinct. */

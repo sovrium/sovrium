@@ -27,9 +27,9 @@ import { Basemap, Markers } from './map-layers'
 import { clusterMarkers, readLatLng, toFrame, type LatLng } from './map-projection'
 import { useFrameWidth, useMapView } from './use-map-frame'
 import { useOpenPin } from './use-open-pin'
-import type { MapItem, PinClick } from './map-types'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 import type { TableRecord } from '../runtime/types'
+import type { MapItem, PinClick } from './map-types'
 
 interface MapIslandProps {
   readonly dataSource?: RecordsDataSource

@@ -8,39 +8,23 @@
 import {
   fillHrefTemplate,
   findFirstObjectSource,
+  pickFirstObject,
   type FirstObjectSource,
 } from '@/domain/models/app/pages/first-object-redirect'
 import { flattenRecordFields } from '@/domain/models/app/pages/record-envelope'
 import { readRowsForCaller } from './record-read-gate'
+import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-
-/**
- * Reads one page of rows from a system read ENDPOINT, server-side.
- *
- * Injected rather than implemented here because the presentation layer knows
- * neither the request origin nor the caller's cookies, and both are required:
- * a redirect computed from rows the visitor cannot see would leak the existence
- * of the first object. The live implementation lives beside the Hono context in
- * `page-render-pipeline.ts` and forwards the request's own credentials.
- *
- * Absent (a caller with no HTTP context — a unit test, a static build) the
- * redirect simply does not fire and the page renders, which is the same
- * degradation as an empty collection.
- */
-export type SystemRowsFetcher = (
-  endpoint: string,
-  rowsKey: string
-) => Promise<readonly Record<string, unknown>[]>
 
 /** What reading the first row needs: the visitor, and the readers to read with. */
 interface FirstRowContext {
   readonly app: App
   readonly session: SessionInfo | undefined
   readonly db: DataSourceDb
-  readonly fetchSystemRows?: SystemRowsFetcher
+  readonly fetchSystemRows?: ReadEndpointRows
 }
 
 /**
@@ -58,6 +42,10 @@ interface FirstRowContext {
  * state is what the operator sees. The same reasoning covers an unreachable
  * source, a failed read, and a template whose placeholders the first row cannot
  * fill.
+ *
+ * A system list opens on its first row that holds something (`rowCount` above
+ * zero), else its first row (`pickFirstObject`): Records lands on a table with
+ * records rather than on an empty one's empty state.
  *
  * The first row is the first one the records API would list the visitor: the
  * Location header names it whatever the page then shows, so a table she may
@@ -103,5 +91,5 @@ async function readFirstRow(
   }
   if (ctx.fetchSystemRows === undefined) return undefined
   const rows = await ctx.fetchSystemRows(source.endpoint, source.rowsKey).catch(() => [])
-  return rows[0]
+  return pickFirstObject(rows)
 }
